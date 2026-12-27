@@ -22,6 +22,8 @@ const wait = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 
 export const asked = message => message.match(/^Check: *(.*)$/m)?.[1].split(/\s+/).filter(Boolean) ?? []
 export const branchFor = own => `native-now-${own.replace(/^native-/, '').replace(/[^\w.-]+/g, '-')}`
 
+const nameFor = (cwd, args) => branchFor(execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd, encoding: 'utf8' }).trim()) + (args.includes('--joined') ? '-joined' : '')
+
 /**
  * What the run's jobs say: `none` while no machine has begun, `busy`, then `passed`, `failed`, or `broken` when it ended without
  * a check. Not the run's own end: a job that only watches may still wait for a machine then. The devbox's job also ends
@@ -50,7 +52,7 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
   if (git('status', '--porcelain')) return say('NOTHING WAS CHECKED. Commit first: only committed files go to GitHub.'), 3
   const was = git('rev-parse', 'HEAD^{tree}')
   onto ??= git('merge-base', 'origin/native-release-prep', 'HEAD')
-  const own = git('rev-parse', '--abbrev-ref', 'HEAD'), branch = branchFor(own) + (args.includes('--joined') ? '-joined' : '')
+  const own = git('rev-parse', '--abbrev-ref', 'HEAD'), branch = nameFor(cwd, args)
   // No [skip ci] in it: that would start nothing.
   const commit = git('commit-tree', 'HEAD^{tree}', '-p', onto, '-m', `Check of ${own}`, '-m', `Check: ${args.join(' ')}`)
   git('push', '-q', '-f', 'origin', `${commit}:refs/heads/${branch}`)
@@ -88,10 +90,16 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
       if (to && there) keepPictures(got, path.join(to, there.platform), say)
       if (code < 3) call(cwd, 'run', 'cancel', id)
       // All that join.mjs would test: it needn't again.
-      if (!code && args.includes('--joined')) remember(cwd, was)
+      if (!code && args.includes('--joined') && !args.includes('--windows')) remember(cwd, was)
       return code
     } finally { fs.rmSync(got, { recursive: true, force: true }) }
   } finally { try { git('push', '-q', 'origin', '--delete', branch) } catch {} }
+}
+
+/** Ends the check that this branch has going there. The one that waits for it hears that it ended. */
+export function stopGithub (cwd, args, call = gh) {
+  const branch = nameFor(cwd, args), r = call(cwd, 'run', 'list', '--branch', branch, '--json', 'databaseId,status')
+  for (const run of r.code ? [] : JSON.parse(r.text || '[]')) if (run.status !== 'completed') call(cwd, 'run', 'cancel', String(run.databaseId))
 }
 
 /** The new pictures in place of the old ones, naming those that changed. Each kind of machine draws letters its own way. */

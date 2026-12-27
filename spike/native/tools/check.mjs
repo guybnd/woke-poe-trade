@@ -6,6 +6,7 @@
 //   node tools/check.mjs --devbox [p1-map]  on Guy's devbox, and compiled for Windows there. By itself when the game is
 //                                           open or the PC is busy; needs Guy's own network (devbox.mjs)
 //   node tools/check.mjs --github [p1-map]  your last commit, on GitHub: when there is no way to the devbox
+//   --both: everything on the devbox, and on GitHub at the same time only the modules that need Windows (--windows)
 //   --joined: also what join.mjs has to know, the tests and compile check of all that uses your module
 // One build, not optimised, the same files as for the preview and join.mjs: a module's tests and its pictures are one
 // program. Tests and pictures run at the same time. It names the
@@ -18,11 +19,11 @@ import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { modules, picked, runsHere } from './affected.mjs'
+import { modules, onWindows, picked, runsHere } from './affected.mjs'
 import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
 import { alike } from './test/png.mjs'
-import { asked, onGithub } from './github.mjs'
+import { asked, onGithub, stopGithub } from './github.mjs'
 import { devbox, onDevbox } from './devbox.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -91,9 +92,27 @@ async function pictures (program, only) {
   return { ...r, names, now, last, changed: changedPictures(names, last, now) }
 }
 
+/** Two machines at once, each with its part. `one` runs a check there, `stop` ends the one on GitHub. */
+export async function both (one, stop) {
+  const windows = one('--github', '--windows'), linux = await one('--devbox', '--linux')
+  // No way to the devbox: GitHub does it all.
+  if (linux) stop()
+  const there = await windows
+  return linux === 3 ? one('--github') : linux || there
+}
+
 async function main (argv) {
+  const at = argv.indexOf('--onto'), [, onto] = at < 0 ? [] : argv.splice(at, 2)
+  if (argv.includes('--both')) {
+    const rest = argv.filter(a => a !== '--both'), was = sum(native), from = Date.now()
+    const one = async (...a) => (await run(process.execPath, [fileURLToPath(import.meta.url), ...a, ...rest, ...(onto ? ['--onto', onto] : [])], { env: { ...process.env, WOKE_NO_NOTES: '1' }, each: l => { console.log(`${a[0] === '--github' ? 'GitHub' : 'devbox'} | ${l}`); return true } })).code
+    const code = devbox(native) ? await both(one, () => stopGithub(native, rest)) : await one('--github')
+    note(native, 'build', from, Date.now(), { waited: 0, command: 'check on two machines' })
+    if (!code && rest.includes('--joined')) remember(native, was)
+    return code
+  }
   const away = (where, args) => {
-    const from = Date.now(), code = where(native, { args, to: path.join(native, 'out/away') })
+    const from = Date.now(), code = where(native, { args, onto, to: path.join(native, 'out/away') })
     if (code < 3) note(native, 'check', from)
     return code
   }
@@ -118,10 +137,10 @@ async function main (argv) {
 
 async function check (argv) {
   const from = Date.now(), at = argv.indexOf('--base'), base = at < 0 ? [] : argv.splice(at, 2)
-  const joined = argv.includes('--joined'), only = argv.filter(a => !a.startsWith('--')), all = modules(), was = sum(native), { a, done } = picked(base, all, joined ? was : null)
+  const joined = argv.includes('--joined'), windows = argv.includes('--windows'), only = argv.filter(a => !a.startsWith('--')), all = modules(), was = sum(native), { files, a, done } = picked(base, all, joined ? was : null)
   // For joining all that a merge tests, in one go. Not what passed here before and nothing since could change.
-  const wanted = !joined && a.changed.length ? a.changed : a.tests, here = wanted.filter(runsHere), which = here.filter(m => !done.has(m))
-  if (here.length < wanted.length) console.log(`Not tested here: ${wanted.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows. join.mjs has them run there.`)
+  const wanted = !joined && a.changed.length ? a.changed : a.tests, here = (windows ? onWindows(files, wanted) : wanted).filter(runsHere), which = here.filter(m => !done.has(m))
+  if (!windows && here.length < wanted.length) console.log(`Not tested here: ${wanted.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows. join.mjs has them run there.`)
   if (!wanted.length) { console.log('No module changed: nothing to check.'); return 0 }
   if (which.length < here.length) console.log(`Passed already: ${here.filter(m => done.has(m)).join(', ')}`)
   const lines = [], said = [], build = !which.length ? { code: 0, out: [], ms: 0 } : await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
@@ -153,7 +172,8 @@ async function check (argv) {
     if (d.code) console.log(d.out.join('\n'))
   }
   if (bad.length || drawn.some(d => d.code)) return 1
-  if (!joined) return 0
+  // Beside it the devbox compiles all of it for Windows.
+  if (!joined || windows) return 0
   // --no-check: the devbox compiles all of it for Windows meanwhile.
   const rest = await run(process.execPath, ['tools/affected.mjs', '--run', '--profile', 'quick', ...base, ...argv.filter(a => a === '--no-check')])
   console.log(`  joined   ${s(rest.ms)}  ${rest.code ? 'FAILED: what uses it' : 'what uses it compiles, and its tests pass'}`)

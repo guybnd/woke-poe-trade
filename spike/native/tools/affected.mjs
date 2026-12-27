@@ -215,9 +215,10 @@ async function partIds (files) {
 export const runsHere = m => process.platform === 'win32' || !['app', 'web'].includes(m)
 /** Those with tests that only run on Windows. */
 const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin', 'web']
-/** Whether a change has to be tested on Windows: it reaches such a module, or one of its files is for Windows only or has tests for it. */
-export function needsWindows (files, tests, read = f => { try { return fs.readFileSync(path.join(native, '../..', f), 'utf8') } catch { return '' } }) {
-  return tests.some(m => ON_WINDOWS.includes(m)) || files.some(f => f.startsWith(PREFIX) && f.endsWith('.rs') && (/\/win(dows)?(\.rs$|\/)/.test(f) || /^#!\[cfg\(windows\)\]|cfg\(all\(test, windows\)\)|^#\[cfg\(windows\)\]\r?\n(pub(\(crate\))? )?mod \w+ \{/m.test(read(f))))
+/** The modules a change has to have tested on Windows: it reaches one with such tests, or one of its files is for Windows only or has tests for it. */
+export function onWindows (files, tests, read = f => { try { return fs.readFileSync(path.join(native, '../..', f), 'utf8') } catch { return '' } }) {
+  const own = files.filter(f => f.startsWith(PREFIX + 'crates/') && f.endsWith('.rs') && (/\/win(dows)?(\.rs$|\/)/.test(f) || /^#!\[cfg\(windows\)\]|cfg\(all\(test, windows\)\)|^#\[cfg\(windows\)\]\r?\n(pub(\(crate\))? )?mod \w+ \{/m.test(read(f)))).map(f => f.slice(PREFIX.length).split('/')[1])
+  return [...new Set([...tests.filter(m => ON_WINDOWS.includes(m)), ...own])]
 }
 
 /** What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change. */
@@ -227,7 +228,7 @@ export function picked (argv, all, was) {
   const since = (files, base) => files.includes(PREFIX + 'Cargo.lock') ? newVersions(at(base), argv.includes('--commit') ? at(argv[argv.indexOf('--commit') + 1]) : fs.readFileSync(path.join(native, 'Cargo.lock'), 'utf8')) : undefined
   const outside = since(files, base), a = affected(files, all, outside)
   const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was) : new Set()
-  return { a, outside, done }
+  return { files, a, outside, done }
 }
 
 async function main (argv) {
