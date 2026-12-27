@@ -3,6 +3,7 @@ pub mod admin;
 pub mod again;
 pub mod answers;
 pub mod front;
+pub mod keyboard;
 pub mod lifted;
 pub mod meaning;
 pub mod quick;
