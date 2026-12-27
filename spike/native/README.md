@@ -27,7 +27,10 @@ The steps and limits: "How a feature is made here" in `CLAUDE.md`. In Git Bash, 
 | While writing | the one test: `node tools/turn.mjs cargo test -p woke-panel <name>` |
 | A release, or measuring speed | `node tools/turn.mjs cargo build --release -p woke-app --bin woke-app` |
 
-- `turn.mjs` lets one build run at a time, first come, first served. It only works if everyone uses it.
+- `turn.mjs` lets one build run at a time, first come, first served.
+  - On the laptop `cargo` itself takes a turn, in every worktree and script, once `node tools/line/install.mjs status` says On. Just call `cargo`, in the background; `turn.mjs` before it does no harm. `cargo.exe` refuses to build without a turn. What compiles nothing (`metadata`, `tree`, `fmt`, `--version`) goes straight through, and `cargo run` gives the turn back before the program starts (not with `turn.mjs` before it: then the program holds the turn while it is open). On and off: `tools/line/install.mjs`, also in `C:\GitHub\woke\tools\line\cargo`; `off` always works, without a turn too. Everybody then uses the `turn.mjs` in `C:\GitHub\woke\tools\line`: after a change to it, run `on` again.
+  - Don't wait for a moment without `cargo.exe` in a script: with others in the line it may never come. Call `cargo`, and it waits for its turn.
+  - `--release-first` goes before everything that waits. Only for the one who makes the release, and for what it waits for.
   - A short build goes before a long one that came up to ten minutes earlier. A release build, `affected.mjs`, `warm.mjs`, `make.sh`, and `cargo test` for more than two modules or with none named count as long; `--long` or `--short` before the command says it yourself.
   - While Path of Exile is open it waits and keeps its place. `--no-wait` ends with exit code 3 instead.
   - It stops a command (exit code 124) after 30 minutes, a long one after 60, and one that does nothing at all for 5: a test that hangs would hold up everybody. `--minutes <n>` for one that needs more, such as a first release build while the PC is busy.
