@@ -1,0 +1,23 @@
+// node --test tools/check.test.mjs
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { changedPictures, errors, programs } from './check.mjs'
+
+test('only test programs are run, and the module they belong to is known', () => {
+  const a = (test, executable, kind) => JSON.stringify({ reason: 'compiler-artifact', profile: { test }, executable, manifest_path: path.join('crates', 'panel', 'Cargo.toml'), target: { name: 'woke_panel', kind: [kind] } })
+  const got = programs([a(false, null, 'lib'), a(true, 'x.exe', 'lib'), a(true, 'y.exe', 'test'), '   Compiling woke-panel', JSON.stringify({ reason: 'build-finished' })])
+  assert.deepEqual(got.map(p => [p.file, p.lib, p.dir]), [['x.exe', true, path.join('crates', 'panel')], ['y.exe', false, path.join('crates', 'panel')]])
+})
+test('of a failed build only the errors are shown', () => {
+  const said = ['   Compiling a', 'warning: unused', ' --> a.rs', '', 'error[E0308]: mismatched types', ' --> b.rs:3:1', '  | long', '', 'error: could not compile', '']
+  assert.deepEqual(errors(said), ['error[E0308]: mismatched types\n --> b.rs:3:1\n  | long', 'error: could not compile'])
+})
+test('a picture is named when it is new or looks different', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const at = (d, n, text) => { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.writeFileSync(path.join(dir, d, n + '.png'), text) }
+  at('was', 'same', '1'); at('now', 'same', '1'); at('was', 'other', '1'); at('now', 'other', '2'); at('now', 'new', '1')
+  assert.deepEqual(changedPictures(['same', 'other', 'new', 'not drawn'], path.join(dir, 'was'), path.join(dir, 'now')), ['other', 'new'])
+})

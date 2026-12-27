@@ -7,22 +7,26 @@
 // - Conflicts: nothing changes, it names the files. Merge origin/native-release-prep by hand and start it again.
 // - Code that affected.mjs --run has passed already isn't tested twice.
 // - Somebody else was quicker: it takes theirs in and tests again, three times at most.
-// - All module tests run on GitHub after it. While a release is being built there, the push has [skip ci], or it would
-//   end that build; the next join after it tests both.
+// - It starts nothing on GitHub (the push has [skip ci]): all tests run there once per release, and nobody waits for them.
+// - It ends with where the feature's time went (times.mjs). When its first line says TELL GUY, do that at once.
+// - Another build has the PC: it waits two minutes, then stops and says whose.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { passed, remember } from './passed.mjs'
+import { keep, lines, note, now } from './times.mjs'
 
-const TARGET = 'native-release-prep', REPO = 'guybnd/woke-poe-trade'
+const TARGET = 'native-release-prep'
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-const releasing = () => JSON.parse(execFileSync('gh', ['run', 'list', '-R', REPO, '--workflow', 'native-release.yml', '--branch', TARGET, '--limit', '5', '--json', 'status'], { encoding: 'utf8' })).some(r => r.status !== 'completed')
-const check = () => spawnSync('node', ['tools/turn.mjs', 'node', 'tools/affected.mjs', '--run', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status === 0
+/** What turn.mjs ends with when it didn't build: the game is open, or its patience was over. */
+const BUSY = [3, 4]
+const check = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
 
-/** `ask`: what GitHub and cargo answer, for the test. */
-export function join (cwd, { dry = false, busy = releasing, test = check, say = console.log } = {}) {
+/** `test`: 0 when the tests passed, for the test of this. */
+export function join (cwd, { dry = false, test = check, say = console.log } = {}) {
+  const began = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const ok = (...a) => { try { git(...a); return true } catch { return false } }
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
@@ -33,19 +37,27 @@ export function join (cwd, { dry = false, busy = releasing, test = check, say = 
     git('fetch', '-q', 'origin', TARGET)
     const theirs = git('rev-parse', `origin/${TARGET}`)
     if (ok('merge-base', '--is-ancestor', 'HEAD', theirs)) return say('It is in the release branch already.'), 0
-    const quiet = busy() ? ' [skip ci]' : ''
+    const quiet = ' [skip ci]'
     if (!ok('merge-base', '--is-ancestor', theirs, 'HEAD') && !ok('merge', '-q', '--no-edit', '-m', `Join ${TARGET} into ${branch}${quiet}`, theirs)) {
       const files = git('diff', '--name-only', '--diff-filter=U'); ok('merge', '--abort')
       return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${TARGET} by hand, then start this again.`), 1
     }
     if (passed(cwd)) say('These very files passed their tests already.')
-    else if (test()) remember(cwd)
-    else return say('STOPPED: the tests failed on the joined code. Nothing was pushed.'), 1
-    // One commit on the release branch per feature, and its message decides whether GitHub starts.
+    else {
+      const code = test()
+      if (BUSY.includes(code)) return say('STOPPED: nothing was tested, as the PC is busy (see above). Nothing was pushed.'), code
+      if (code) return say('STOPPED: the tests failed on the joined code. Nothing was pushed.'), 1
+      remember(cwd)
+    }
+    // One commit on the release branch per feature.
     const commit = git('commit-tree', 'HEAD^{tree}', '-p', theirs, '-p', 'HEAD', '-m', `${own}${quiet}`, '-m', `Joined from ${branch}.`)
     if (dry) return say(`Would push ${commit.slice(0, 9)} to ${TARGET}: ${own}${quiet}`), 0
     if (ok('push', '-q', 'origin', `${commit}:refs/heads/${TARGET}`)) {
-      say(`Joined: ${commit.slice(0, 9)} is in ${TARGET}. ${quiet ? 'A release is being built, so all tests run after the next join.' : 'All tests run on GitHub now.'}`)
+      note(cwd, 'join', began)
+      const times = now(cwd)
+      say([`Joined: ${commit.slice(0, 9)} is in ${TARGET}.`, ...lines(times)].join('\n'))
+      keep(cwd, own, times)
+      note(cwd, 'joined')
       // It landed, so its own branch on GitHub isn't needed any more.
       git('fetch', '-q', 'origin')
       if (ok('merge-base', '--is-ancestor', `origin/${branch}`, commit)) ok('push', '-q', 'origin', '--delete', branch)

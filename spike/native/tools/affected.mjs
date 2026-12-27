@@ -12,8 +12,8 @@
 //   tests    the changed modules' own, and those of the modules in SHOWS that put their results on screen
 //   check    everything that uses a changed module still compiles
 //   parts    the app test's parts for the changed modules (tools/test), for a change in how the app behaves
-// All tests run on GitHub after a merge (native-release.yml). Before it only these, so a change waits for its own
-// tests and for no others: resizing a trade search never tests the screen reader.
+// All tests run on GitHub once per release (native-release.yml), never for one feature. A change waits for these and for
+// no others: resizing a trade search never tests the screen reader. While you work: tools/check.mjs.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -84,7 +84,7 @@ const PICTURE = /\.(png|webp|jpe?g|svg|gif|ico)$/
 
 /**
  * The modules that name a data file: by its own name, or else by the nearest folder that has a name of its own. The
- * modules that get at it through another one aren't asked: what they show of it is tested after the merge.
+ * modules that get at it through another one aren't asked: what they show of it is tested with the release.
  */
 function named (full, all) {
   const parts = full.split('/'), file = parts.pop(), stem = file.replace(/\.(meta\.)?[a-z0-9]+(\.gz)?$/i, '')
@@ -192,7 +192,7 @@ export function ownBase (otherwise, ask = git) {
   try { return ask('rev-parse', '--verify', '--quiet', `${otherwise}^{commit}`)[0] } catch { return ask('rev-parse', 'HEAD^')[0] }
 }
 
-function changedFiles (argv) {
+export function changedFiles (argv) {
   const after = flag => { const i = argv.indexOf(flag); return i < 0 ? null : argv[i + 1] }
   const commit = after('--commit')
   if (commit) return { files: git('diff-tree', '--no-commit-id', '--name-only', '-r', '-m', commit), base: `${commit}^` }
