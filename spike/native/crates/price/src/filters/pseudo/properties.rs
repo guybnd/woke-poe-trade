@@ -183,24 +183,27 @@ fn weapon(ctx: &mut Ctx) -> Result<(), Error> {
     // The shares that pick and hide rows leave chaos out; Total DPS counts it, as the site does.
     let dps = parts.phys.value + parts.ele.value;
     let small = |part: f64| part / dps < 0.67;
+    let ele_on = elemental && !small(parts.ele.value);
+    let phys_on = physical && !small(parts.phys.value) && bought_for_physical(item, poe2);
 
     let kinds = [physical, elemental, there(Some(parts.chaos.value))];
     if kinds.iter().filter(|&&k| k).count() >= 2 {
-        ctx.push_prop(Prop::new("Total DPS: #", "item.total_dps", Some(parts.total), physical && elemental))?;
+        // One DPS row starts ticked: the kind that makes up most of it, else the total.
+        let ticked = physical && elemental && !ele_on && !phys_on;
+        ctx.push_prop(Prop::new("Total DPS: #", "item.total_dps", Some(parts.total), ticked))?;
     }
     if elemental {
         let small = small(parts.ele.value);
         ctx.push_prop(Prop {
             hidden: small.then_some("filters.hide_ele_dps"),
-            ..Prop::new("Elemental DPS: #", "item.elemental_dps", Some(parts.ele), !small)
+            ..Prop::new("Elemental DPS: #", "item.elemental_dps", Some(parts.ele), ele_on)
         })?;
     }
     if physical {
         let small = small(parts.phys.value);
-        let ticked = bought_for_physical(item, poe2) && !small;
         ctx.push_prop(Prop {
             hidden: small.then_some("filters.hide_phys_dps"),
-            ..Prop::new("Physical DPS: #", "item.physical_dps", Some(parts.phys), ticked)
+            ..Prop::new("Physical DPS: #", "item.physical_dps", Some(parts.phys), phys_on)
         })?;
     }
     // A PoE 2 caster weapon has no attack speed.

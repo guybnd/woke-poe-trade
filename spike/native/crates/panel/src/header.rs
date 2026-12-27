@@ -96,7 +96,7 @@ impl Panel {
             let list: Vec<AnyElement> = part.iter().filter_map(|n| self.num_chip(*n, slim, window, cx)).collect();
             columns.push(div().flex().flex_col().gap(px(if slim { 2. } else { 6. })).children(list));
         }
-        let level_line: Vec<AnyElement> = nums.iter().filter_map(|n| self.num_chip(*n, false, window, cx)).collect();
+        let level_line: Vec<AnyElement> = nums.iter().filter_map(|n| self.num_chip(*n, slim, window, cx)).collect();
         let colours = self.preset().filters.socket_colours.is_some()
             .then(|| Num::COLOURS.into_iter().filter_map(|n| self.num_chip(n, true, window, cx)).collect::<Vec<_>>());
 

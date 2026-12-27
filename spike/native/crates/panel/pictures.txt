@@ -27,3 +27,7 @@ p1-map-many | poe1 | name:Map | 800 | map=many | map=kinds
 p1-map-bad | poe1 | items/map-rare-t16-deadly | 1200 | map=bad=Hexproof
 p2-map-numbers | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=min=Stones 100 | map=save=Juicy 16s | map=min=Rarity 60 | map=save=Cheap runs
 p2-map-sort | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=list | map=sort=Pack
+# A weapon starts with one DPS row and no filler; its header and numbers take as few lines as fit.
+p1-weapon | poe1 | items/rare-sword-ele-chaos | 1000
+p2-weapon | poe2 | pictures/poe2-trap | 1000
+p2-weapon-runes | poe2 | poe2/BowThreeAugments | 1000

@@ -30,7 +30,7 @@ pub fn list_of<'a>(tables: &'a Tables, item: &ParsedItem) -> Option<&'a WantedMo
         Ring => "Ring",
         Quiver => "Quiver",
         Claw | Dagger | OneHandedAxe | OneHandedMace | OneHandedSword | TwoHandedAxe | TwoHandedMace
-        | TwoHandedSword | Warstaff | Bow | Spear | Flail | Talisman | Crossbow => "Attack weapon",
+        | TwoHandedSword | Warstaff | Bow | Spear | Flail | Talisman | Crossbow | Trap => "Attack weapon",
         Wand | Sceptre | RuneDagger | Staff => "Caster weapon",
         _ => return None,
     };
@@ -143,6 +143,13 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
     // Rows the player's own choice decides take no place from the list, or one each.
     let (open, own): (Vec<usize>, Vec<usize>) = (0..rows.len()).filter(|&i| rows[i].hidden.is_none()).partition(|&i| choice(&env.ticks, &rows[i]).is_none());
     let always = own.iter().filter(|&&i| rows[i].tag != property && choice(&env.ticks, &rows[i]) == Some(true)).count();
+    // A total made only of mods its gear never sells on: a weapon's resistances.
+    for &i in &open {
+        let f = &rows[i];
+        if f.tag == FilterTag::Type(ModifierType::Pseudo) && !f.sources.is_empty() && f.sources.iter().all(|s| on_list(&list.never, s)) {
+            rows[i].disabled = true;
+        }
+    }
     let having = |test: &dyn Fn(&StatFilter, &StatSource) -> bool| -> Vec<usize> {
         let fits = |&i: &usize| rows[i].tag != property && rows[i].sources.iter().any(|s| test(&rows[i], s));
         open.iter().copied().filter(fits).collect()

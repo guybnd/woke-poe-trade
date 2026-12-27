@@ -46,7 +46,7 @@ const ATTACK_WEAPONS = [
   ItemCategory.Claw, ItemCategory.Dagger, ItemCategory.OneHandedAxe, ItemCategory.OneHandedMace,
   ItemCategory.OneHandedSword, ItemCategory.TwoHandedAxe, ItemCategory.TwoHandedMace,
   ItemCategory.TwoHandedSword, ItemCategory.Warstaff, ItemCategory.Bow, ItemCategory.Spear,
-  ItemCategory.Flail, ItemCategory.Talisman, ItemCategory.Crossbow
+  ItemCategory.Flail, ItemCategory.Talisman, ItemCategory.Crossbow, ItemCategory.Trap
 ]
 const CASTER_WEAPONS = [ItemCategory.Wand, ItemCategory.Sceptre, ItemCategory.RuneDagger, ItemCategory.Staff]
 
@@ -135,6 +135,11 @@ useRarePicker({
     const pref = (f: StatFilter) => prefs[tickKey(f)]
     const open = filters.filter(f => !f.hidden && pref(f) == null)
     const always = filters.filter(f => !f.hidden && f.tag !== FilterTag.Property && pref(f) === 'on').length
+
+    // A total made only of mods its gear never sells on: a weapon's resistances.
+    for (const f of open) {
+      if (f.tag === FilterTag.Pseudo && f.sources.length && f.sources.every(s => onList(list.never, s))) f.disabled = true
+    }
 
     // Wanted mods first, best tier first; then other tier 1-2 mods, rarest
     // spawn first (a rare mod is less often filler). isTop leaves never mods out.

@@ -149,3 +149,23 @@ fn your_own_choices_count_among_the_four() {
         assert!(others >= ticked.len() - 1, "{game:?}: {others}");
     }
 }
+
+/// A rare weapon starts with one DPS row, and never with an attribute or life on kill, whatever their tier.
+#[test]
+fn a_weapon_starts_with_one_dps_row_and_no_filler() {
+    let root = native().join("../../renderer/public");
+    let on = |game: Game, text: &str| -> Vec<String> {
+        let data = GameData::load(&root, game).unwrap();
+        let tables = Tables::load(&root.join("data"), game).unwrap();
+        let item = woke_core::parse(&data, text).unwrap();
+        let p = create_presets(&data, &tables, &item, &Options::new("Standard")).unwrap();
+        woke_price::actions::rows(&p.presets[0].stats).filter(|f| !f.disabled).map(|f| f.stat_ref.clone()).collect()
+    };
+    let trap = std::fs::read_to_string(native().join("../../testing/fixtures/pictures/poe2-trap.txt")).unwrap().replace("\r\n", "\n");
+    assert_eq!(on(Game::Poe2, &trap), ["Elemental DPS: #"]);
+    // As much of one as of the other: the total.
+    let even = trap.replace("Physical Damage: 46-88", "Physical Damage: 246-288");
+    assert_eq!(on(Game::Poe2, &even), ["Total DPS: #"]);
+    let sword = "Item Class: One Hand Swords\nRarity: Rare\nDoom Edge\nJewelled Foil\n--------\nOne Handed Sword\nPhysical Damage: 120-220 (augmented)\nElemental Damage: 5-10 (augmented)\nCritical Strike Chance: 5.50%\nAttacks per Second: 1.60\n--------\nItem Level: 84\n--------\n{ Prefix Modifier \"Flaring\" (Tier: 1) \u{2014} Damage, Physical, Attack }\nAdds 22(20-25) to 45(41-46) Physical Damage\n{ Suffix Modifier \"of the Gods\" (Tier: 1) \u{2014} Attribute }\n+52(51-55) to Strength\n{ Suffix Modifier \"of the Vampire\" (Tier: 1) \u{2014} Life, Attack }\nGrants 5(4-5) Life per Enemy Hit\n{ Suffix Modifier \"of the Magma\" (Tier: 1) \u{2014} Elemental, Fire, Resistance }\n+47(46-48)% to Fire Resistance\n";
+    assert_eq!(on(Game::Poe1, sword), ["Physical DPS: #"]);
+}

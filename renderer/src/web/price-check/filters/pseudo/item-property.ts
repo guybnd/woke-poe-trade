@@ -197,14 +197,19 @@ function weaponProps (ctx: FiltersCreationContext) {
   const { aps, apsSources, phys, ele, chaos, total } = weaponDps(item)
   const add = (row: Parameters<typeof propToFilter>[0]) => { ctx.filters.push(propToFilter(row, ctx)) }
 
+  // Shares of the two together, without chaos.
+  const isSmall = (part: StatRoll) => part.value / (phys.value + ele.value) < MAIN_SHARE
+  const elePicked = Boolean(item.weaponELEMENTAL) && !isSmall(ele)
+  const physPicked = Boolean(item.weaponPHYSICAL) && !isSmall(phys) &&
+    (poe2 ? POE2_PHYSICAL_WEAPONS : PHYSICAL_WEAPONS).has(item.category!)
+
   if ([item.weaponPHYSICAL, item.weaponELEMENTAL, chaos.value].filter(Boolean).length >= 2) {
-    // Picked for physical with elemental. With chaos as the second kind it waits unpicked.
-    const picked = item.weaponPHYSICAL && item.weaponELEMENTAL
+    // One DPS row starts picked: the kind that makes up most of it, else the total.
+    // With chaos as the second kind it waits unpicked.
+    const picked = item.weaponPHYSICAL && item.weaponELEMENTAL && !elePicked && !physPicked
     add({ ref: 'Total DPS: #', tradeId: 'item.total_dps', roll: total, sources: [], disabled: !picked })
   }
 
-  // Shares of the two together, without chaos.
-  const isSmall = (part: StatRoll) => part.value / (phys.value + ele.value) < MAIN_SHARE
   if (item.weaponELEMENTAL) {
     const small = isSmall(ele)
     add({
@@ -212,19 +217,18 @@ function weaponProps (ctx: FiltersCreationContext) {
       tradeId: 'item.elemental_dps',
       roll: ele,
       sources: [],
-      disabled: small,
+      disabled: !elePicked,
       hidden: small ? 'filters.hide_ele_dps' : undefined
     })
   }
   if (item.weaponPHYSICAL) {
     const small = isSmall(phys)
-    const isWanted = (poe2 ? POE2_PHYSICAL_WEAPONS : PHYSICAL_WEAPONS).has(item.category!)
     add({
       ref: 'Physical DPS: #',
       tradeId: 'item.physical_dps',
       roll: phys,
       sources: [],
-      disabled: small || !isWanted,
+      disabled: !physPicked,
       hidden: small ? 'filters.hide_phys_dps' : undefined
     })
   }
