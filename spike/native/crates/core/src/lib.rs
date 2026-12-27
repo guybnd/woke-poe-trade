@@ -8,6 +8,7 @@
 //! # Ok::<(), woke_core::DataError>(())
 //! ```
 
+pub mod classes;
 pub mod data;
 pub mod js;
 pub mod parser;

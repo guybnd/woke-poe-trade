@@ -28,11 +28,7 @@ impl Gems {
 }
 /// "Ice Nova of Frostbolts" is Ice Nova.
 fn plain_of<'a>(table: &HashMap<String, Gem>, name: &'a str) -> Option<&'a str> { name.rsplit_once(" of ").map(|n| n.0).filter(|n| !n.is_empty() && !table.contains_key(name) && table.contains_key(*n)) }
-const CLASSES: [&str; 7] = ["Duelist", "Marauder", "Ranger", "Scion", "Shadow", "Templar", "Witch"];
-fn classes(mask: &str) -> String {
-    let of = |on: bool| CLASSES.iter().zip(mask.bytes().chain(std::iter::repeat(b'0'))).filter(|(_, m)| (*m == b'1') == on).map(|c| *c.0).collect::<Vec<_>>();
-    match of(true).len() { 7 => "Every class".into(), 5.. => format!("Every class but {}", of(false).join(" and ")), _ => of(true).join(", ") }
-}
+use woke_core::classes::named as classes;
 /// Where one the campaign never gives comes from: its line under the name, and the side's.
 fn drop_of(all: &Gems, name: &str) -> Option<(String, Vec<String>)> {
     if let Some(d) = all.drops.get(name) {

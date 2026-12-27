@@ -180,12 +180,7 @@ impl Offers for Zones2 {
 
 // ---- where to get a gem (PoE 1) ----
 
-const CLASSES: [&str; 7] = ["Duelist", "Marauder", "Ranger", "Scion", "Shadow", "Templar", "Witch"];
-fn classes(mask: &str) -> String {
-    let of = |on: bool| CLASSES.iter().enumerate().filter(|(i, _)| (mask.as_bytes().get(*i) == Some(&b'1')) == on).map(|(_, n)| *n).collect::<Vec<_>>();
-    let names = of(true);
-    match names.len() { 7 => "Every class".into(), 5.. => format!("Every class but {}", of(false).join(" and ")), _ => names.join(", ") }
-}
+use woke_core::classes::named as classes;
 /// Where the gems the campaign never gives come from (gem-drops.ts, as goldens/campaign/search.golden.ts writes it).
 #[derive(Deserialize, Clone)]
 struct Drop { sub: String, text: Vec<String>, #[serde(default)] voidstone: bool }
