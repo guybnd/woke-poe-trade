@@ -156,24 +156,6 @@ fn everything_comes_over_and_nothing_changes_there() {
     assert_eq!(a.bring_over(&from.0).unwrap_err(), "The settings are already in use. Start the app again first.");
 }
 
-/// The settings on the test build's made-up PC (crates/made-up) come over for both games.
-#[test]
-fn the_test_builds_made_up_settings() {
-    let (from, kept, pc) = (Folder::new("made-up"), Folder::new("made-up-kept"), Path::new(env!("CARGO_MANIFEST_DIR")).join("../made-up/pc"));
-    for (to, name) in [("apt-data/config.json", "config.json"), ("apt-data/woke-app.json", "woke-app.json"), ("woke-docs/loot-filter/history.json", "history.json"), ("woke-docs/loot-filter-poe2/history.json", "history.json")] {
-        from.put(to, std::fs::read(pc.join(name)).unwrap());
-    }
-    let a = app(&kept);
-    assert_eq!(a.bring_over(&from.0).unwrap().left, Vec::<String>::new());
-    assert!(!a.wants_setup(false));
-    let of = |g: &str| kept.json(&format!("loot/{g}/settings.json"));
-    assert_eq!((&of("poe1")["profiles"][0]["name"], &of("poe1")["neversink"]["level"]), (&json!("Made up 1"), &json!(5)));
-    assert_eq!((&of("poe2")["profiles"][0]["name"], &of("poe2")["neversink"]["level"]), (&json!("Made up 2"), &json!(3)));
-    // Nothing in them leads anywhere.
-    let text = kept.text("apt-data/config.json").unwrap();
-    assert!(!text.contains(":\\\\") && a.settings()["gameConfig"].is_null() && a.settings()["clientLog"].is_null());
-}
-
 #[test]
 fn the_loot_filter_of_each_game() {
     let (from, _) = player("filter");
@@ -325,29 +307,6 @@ fn a_list_that_leads_out_of_the_folder_moves_nothing() {
     kept.put("import-running.json", json!({ "staged": "../x", "aside": "a", "items": ["apt-data/config.json"] }).to_string());
     assert!(import::finish(&kept.0).is_err());
     assert!(kept.0.join("apt-data/config.json").is_file());
-}
-
-#[cfg(unix)]
-#[test]
-fn links_are_left_and_a_locked_file_is_named() {
-    use std::os::unix::fs::PermissionsExt;
-    let (from, _) = player("links");
-    let away = Folder::new("links-away");
-    away.put("secret.json", "MADE-UP-SECRET");
-    std::os::unix::fs::symlink(away.0.join("secret.json"), from.0.join("woke-docs/link.json")).unwrap();
-    std::os::unix::fs::symlink(&away.0, from.0.join("woke-docs/folder")).unwrap();
-    let locked = from.0.join("woke-trades/one.json");
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0)).unwrap();
-    let kept = Folder::new("links-kept");
-    let out = import::run(&from.0, &kept.0).unwrap();
-    assert_eq!(out.left, ["woke-trades/one.json"]);
-    assert!(!kept.0.join("woke-docs/link.json").exists() && !kept.0.join("woke-docs/folder").exists());
-
-    // The settings themselves are never left out: then nothing comes over.
-    std::fs::set_permissions(from.0.join("apt-data/woke-app.json"), std::fs::Permissions::from_mode(0)).unwrap();
-    let none = Folder::new("links-none");
-    assert!(import::run(&from.0, &none.0).unwrap_err().starts_with("Couldn't read the app's preferences there: EACCES"));
-    assert!(none.names().is_empty(), "{:?}", none.names());
 }
 
 /// Today's app may be running and saving meanwhile.

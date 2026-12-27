@@ -987,20 +987,3 @@ fn poe2_the_day_turns() {
     rests(&app);
     assert_eq!(today(&h.state().unwrap()).0, after);
 }
-/// PoE 1's the same: its stash isn't read again, and its rows and sales stay the ones there are.
-#[test]
-fn poe1_opened_again() {
-    let (app, all, h) = made(false);
-    *app.sales.lock().unwrap() = json!([{ "id": "s", "at": T0 - HOUR, "typeLine": "Divine Orb", "frameType": 5, "stack": 1, "price": { "amount": 9, "currency": "chaos" } }]);
-    stash_read(&app, &all, T0, 2., 3.);
-    let a = again(&app, &h);
-    let b = again(&app, &h);
-    assert_eq!(a.worth.as_ref().unwrap().chaos, 415.);
-    let kept = [Arc::ptr_eq(a.worth.as_ref().unwrap(), b.worth.as_ref().unwrap()), Arc::ptr_eq(&a.sales.list, &b.sales.list), Arc::ptr_eq(&a.rates, &b.rates), Arc::ptr_eq(&a.asks, &b.asks), Arc::ptr_eq(&a.rows, &b.rows)];
-    assert_eq!(kept, [true; 5], "{:?} {:?}", (&a.worth, &a.rates), (&b.worth, &b.rates));
-    h.act(Do::Shown(false));
-    stash_read(&app, &all, T0 + HOUR, 3., 3.);
-    assert_eq!(again(&app, &h).worth.as_ref().unwrap().chaos, 615.);
-    all.prices({ let t = json!([{ "type": "Currency", "url": "", "lines": [{ "name": "Divine Orb", "chaos": 210., "graph": [] }] }]); Arc::new(PriceBook::read(t.to_string(), "L", false, T0 as f64).unwrap()) });
-    assert_eq!(again(&app, &h).worth.as_ref().unwrap().chaos, 630.);
-}

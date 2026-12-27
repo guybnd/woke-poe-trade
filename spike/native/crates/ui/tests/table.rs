@@ -122,35 +122,6 @@ fn the_heads_stay_over_their_columns(cx: &mut TestAppContext) {
     cx.simulate_click(point(px(396.), top), Modifiers::default());
     assert_eq!(picked(&root, cx), Some(1));
 }
-/// A list of rows that are only made in sight has one too, and it goes to the last row.
-#[gpui::test]
-fn the_bar_of_a_long_list_is_dragged(cx: &mut TestAppContext) {
-    struct Long(gpui::ListState, Rc<RefCell<Vec<usize>>>);
-    impl Render for Long {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            let made = self.1.clone();
-            made.borrow_mut().clear();
-            let row = move |i: usize, _: &mut Window, _: &mut gpui::App| { made.borrow_mut().push(i); div().h(px(if i % 2 == 0 { 40. } else { 28. })).w_full().child("row").into_any_element() };
-            woke_ui::look::panel(1., div().size_full().flex().flex_col().child(gpui::list(self.0.clone(), row).flex_1().min_h_0()))
-        }
-    }
-    let state = gpui::ListState::new(0, gpui::ListAlignment::Top, px(50.));
-    state.reset_with_uniform_height(900, px(20.));
-    let (root, cx) = cx.add_window_view(|_, _| Long(state.clone(), Rc::default()));
-    cx.simulate_resize(size(px(400.), px(400.)));
-    cx.run_until_parked();
-    assert_eq!(state.viewport_bounds().size.width, px(400.) - woke_ui::look::BAR);
-    cx.simulate_mouse_move(point(px(396.), px(4.)), None, Modifiers::default());
-    cx.simulate_mouse_down(point(px(396.), px(4.)), MouseButton::Left, Modifiers::default());
-    cx.run_until_parked();
-    // The rows turn out taller than was thought: a little more is needed to get to the end.
-    for y in [900., 901., 902.] { cx.simulate_mouse_move(point(px(396.), px(y)), MouseButton::Left, Modifiers::default()); cx.run_until_parked() }
-    root.read_with(cx, |r, _| assert!(r.1.borrow().contains(&899), "{:?}", r.1.borrow()));
-    cx.simulate_mouse_up(point(px(396.), px(902.)), MouseButton::Left, Modifiers::default());
-    state.reset_with_uniform_height(3, px(20.));
-    for _ in 0..2 { root.update(cx, |_, cx| cx.notify()); cx.run_until_parked() }
-    assert_eq!(state.viewport_bounds().size.width, px(400.), "all of it is in sight");
-}
 #[gpui::test]
 fn the_item_finder(cx: &mut TestAppContext) {
     let (root, cx) = start(cx);

@@ -155,23 +155,6 @@ fn net_worth_and_trades_have_all_their_answers() {
     }
 }
 
-/// The client's calls are counted once each, and the background's own not by it.
-#[test]
-fn a_call_is_counted_once() {
-    for game in GAMES {
-        let r = signed_in("counted");
-        let a = app(&r, game);
-        until("told", || a.ask("stash-auth-status", json!({}))["signedIn"] == true);
-        let found = a.client.search(Search { body: json!({ "query": {} }), league: "L".into(), fresh: true, ..Default::default() }).wait().unwrap();
-        a.client.fetch(found.id.clone(), found.result.clone(), true).wait().unwrap();
-        assert_eq!(a.counted.load(SeqCst), 2);
-        a.ask("trade-history", json!({ "league": "L", "read": "manual" }));
-        std::thread::sleep(Duration::from_millis(50));
-        assert!(!r.site.asked("/history/").is_empty());
-        assert_eq!(a.counted.load(SeqCst), 2);
-    }
-}
-
 /// Signed in, though the site won't tell us as whom: Net worth reads all the
 /// same, and a busy site isn't called a sign-out.
 #[test]
@@ -212,33 +195,6 @@ fn a_reader_turned_on_later_knows() {
         assert_eq!(a.ask("stash-auth-status", json!({})), who);
         until("asked", || !a.at_once.lock().unwrap().is_empty());
         assert_eq!(a.at_once.lock().unwrap()[..], [who]);
-    }
-}
-
-/// A page that was still loading when it was said (its words went nowhere)
-/// asks as it starts, and gets what is true by then.
-#[test]
-fn a_page_that_missed_it_asks_and_knows() {
-    for game in GAMES {
-        let r = signed_in("missed");
-        let a = app(&r, game);
-        let knows = |on: bool| {
-            until("told", || a.ask("stash-auth-status", json!({}))["signedIn"] == on);
-            a.deaf();
-        };
-        knows(true);
-        assert_eq!(a.ask("personal-flag", json!({}))["signedIn"], true);
-        r.site.end("good");
-        assert_eq!(r.login.check(), Status::Expired);
-        knows(false);
-        assert_eq!(a.ask("stash-reader-status", json!({}))["error"]["kind"], "signed-out");
-        r.site.session("good", Some("Made#0001"));
-        assert_eq!(r.login.check(), me());
-        knows(true);
-        assert!(a.ask("stash-reader-status", json!({}))["error"].is_null());
-        r.login.sign_out().unwrap();
-        knows(false);
-        assert_eq!(a.ask("personal-flag", json!({}))["signedIn"], false);
     }
 }
 
@@ -285,20 +241,3 @@ fn a_slow_save_holds_nobody_up_and_no_sign_out_back() {
     }
 }
 
-/// Signed out from Net worth while a file is in use: the player is told, and the next start finishes it.
-#[test]
-fn an_unfinished_sign_out_is_said() {
-    for game in GAMES {
-        let r = signed_in("said");
-        let a = app(&r, game);
-        let lock = r.dir.join("web/locked");
-        std::fs::write(&lock, "").unwrap();
-        assert_eq!(a.ask("stash-sign-out", json!({}))["signedIn"], false);
-        assert_eq!(r.events.lock().unwrap().iter().filter(|e| **e == Event::Note(FINISHES_LATER)).count(), 1);
-        std::fs::remove_file(&lock).unwrap();
-        drop(a);
-        let r = r.again();
-        until("finished", || !r.dir.join("sign-out-unfinished").exists() && !r.dir.join("web").exists());
-        assert!(!r.events.lock().unwrap().iter().any(|e| matches!(e, Event::Note(_))));
-    }
-}

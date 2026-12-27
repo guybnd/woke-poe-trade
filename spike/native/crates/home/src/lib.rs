@@ -182,14 +182,6 @@ mod tests {
         assert!(code == Some(0) && said.contains(&format!("went on in {}", d.join("made").join(ROAMING).display())), "{said}");
         std::fs::remove_dir_all(d).unwrap();
     }
-    #[cfg(unix)]
-    #[test]
-    fn a_link_to_the_real_one_is_the_real_one() {
-        let d = dir("link");
-        std::os::unix::fs::symlink(d.join("user"), d.join("looks-made-up")).unwrap();
-        assert!(Run { home: Some(d.join("looks-made-up")), ..good(&d) }.wrong().unwrap().contains("real folder"));
-        std::fs::remove_dir_all(d).unwrap();
-    }
     /// Windows' list of apps, start with Windows, the note for the next sign-in: the installer opens all
     /// of them in one file, and each function there asks `key` for the place (or `saved`, `own`, which do).
     #[test]

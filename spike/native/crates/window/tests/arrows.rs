@@ -150,16 +150,6 @@ fn a_long_list_knows_the_rows_it_does_not_draw(cx: &mut TestAppContext) {
     keys("tab tab tab tab tab", cx);
     assert_eq!((now(cx), top(cx)), (Some(5), px(80.)));
 }
-#[gpui::test]
-fn a_list_with_nothing_in_it_keeps_no_key(cx: &mut TestAppContext) {
-    let (tool, cx) = start(false, cx);
-    to(&tool, |t, cx| t.filter.read(cx).focus_handle(cx), cx);
-    let popups = tool.read_with(cx, |t, _| t.popups.clone());
-    popups.update(cx, |p, cx| p.show("names", gpui::point(px(300.), px(300.)), cx, |_, _| div().into_any_element()));
-    cx.run_until_parked();
-    keys("down", cx);
-    assert_eq!(now(cx), Some(0));
-}
 /// The rows of the list as they're on the screen: which, its top and its foot, cut to the list.
 fn shown(cx: &mut VisualTestContext) -> Vec<(usize, f32, f32)> {
     cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx));

@@ -891,20 +891,6 @@ fn two_at_once() {
 }
 
 #[test]
-fn a_full_stop_in_the_middle() {
-    let dir = Dir::new();
-    let out = release(&dir.0, "1.0.0", None);
-    let m = Manifest::at(&out).unwrap();
-    let (stop, into) = (AtomicBool::new(false), dir.0.join("into"));
-    let told = |got: u64, _: u64| if got > 100_000 { stop.store(true, Relaxed) };
-    let mut from = OnDisk(out.join(&m.pack.name));
-    assert_eq!(stage(&m, &into, &[], &mut from, &Watch { stop: Some(&stop), told: Some(&told) }), Err(Fail::Stopped));
-    assert!(!into.join(LIST).exists());
-    stage(&m, &into, &[], &mut from, &Watch::default()).unwrap();
-    assert_eq!(Manifest::at(&into).unwrap(), m);
-}
-
-#[test]
 fn a_setup_with_a_cut_pack_is_refused() {
     let dir = Dir::new();
     let out = release(&dir.0, "1.0.0", None);

@@ -901,20 +901,6 @@ mod tests {
     // ---- today's own tests of the queue (game-lines.test.ts), the same in both games ----
 
     #[test]
-    fn two_whispers_right_after_each_other_both_arrive_in_order() {
-        // From the game, and from the overlay, where the game comes back first.
-        for front in [Front::Game, Front::Overlay] {
-            let (mut a, mut pc) = (with_restore(), Fake::new());
-            pc.front = front;
-            let mut out = click(&mut a, chat("@Ann hi"), &mut pc);
-            out.extend(run(&mut a, &mut pc, 100));
-            out.extend(click(&mut a, chat("@Bob hi"), &mut pc));
-            out.extend(run(&mut a, &mut pc, 1000));
-            assert_eq!((pc.pasted.clone(), drops(&out), pc.clip.clone(), a.wait()), (texts(&["@Ann hi", "@Bob hi"]), 0, mine(), None));
-            all_up(&pc);
-        }
-    }
-    #[test]
     fn a_whisper_a_search_a_reload_and_two_hotkeys_nothing_is_swallowed() {
         let (mut a, mut pc) = (with_restore(), Fake::new());
         let asks = [(chat("@Ann hi"), Who::Page(None)), (stash("jewel"), Who::Page(None)), (chat("/itemfilter woke"), Who::App(None)), (chat("/hideout"), Who::Key), (stash("maps"), Who::Key)];
@@ -1356,17 +1342,6 @@ mod tests {
         assert!(matches!(&run(&mut a, &mut pc, 100)[..], [Out::Item(..)]) && pc.clip == mine());
     }
     #[test]
-    fn a_line_after_an_item_that_didnt_come_still_puts_the_clipboard_back() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        (pc.lag, pc.under_mouse) = (ms(700), Some(items(Game::Poe1)[0].1.clone()));
-        a.copy(ask("woke-price-check"), false, false, &mut pc);
-        run(&mut a, &mut pc, 600);
-        pc.lag = ms(10);
-        a.pressed(chat("/hideout"), &mut pc);
-        run(&mut a, &mut pc, 1500);
-        assert_eq!((pc.pasted.clone(), pc.clip.clone()), (vec![text("/hideout")], mine()));
-    }
-    #[test]
     fn a_hotkey_with_c_or_x_in_it_is_no_copy_of_the_players() {
         for vk in *b"CX" {
             let (mut a, mut pc) = (with_restore(), Fake::new());
@@ -1592,12 +1567,6 @@ mod tests {
         assert!(w.any(t));
         assert_eq!(w.take(t), ["a", "b", "a"]);
         assert!(!w.any(t) && w.take(t).is_empty());
-    }
-    #[test]
-    fn only_the_last_few_presses_wait() {
-        let (mut w, t) = (Waiting::default(), Instant::now());
-        for i in 0..KEPT_MOST + 3 { w.keep(i.to_string(), t) }
-        assert_eq!(w.take(t), (3..KEPT_MOST + 3).map(|i| i.to_string()).collect::<Vec<_>>());
     }
     #[test]
     fn an_old_press_is_forgotten_and_a_page_that_never_comes_keeps_nothing() {

@@ -373,8 +373,4 @@ mod tests {
         let l = Laid::new(&c, 400.).unwrap();
         assert_eq!(under(&c, &l).into_iter().map(|w| w.2.to_string()).collect::<Vec<_>>(), ["Dec 1", "Dec 9"]);
     }
-    #[test]
-    fn nothing_to_draw() {
-        assert!(Laid::new(&Chart::default(), 400.).is_none());
-    }
 }

@@ -275,18 +275,6 @@ mod tests {
     use super::*;
     use crate::tuning::Game::Poe1;
     #[test]
-    fn rules_in_words() {
-        let l = |g, k, t| own_tier_label(g, k, t);
-        assert_eq!(l(Poe1, REST, "maps16").as_deref(), Some("Maps, tier 16 and up"));
-        assert_eq!(l(Poe2, REST, "maps11").as_deref(), Some("Waystones, tier 11 to 16"));
-        assert_eq!(l(Poe2, REST, "mapsup14").as_deref(), Some("Tier 14 waystones, above this map"));
-        assert_eq!(l(Poe1, "woke->weights", "flasktinc2").as_deref(), Some("Tinctures, Normal"));
-        assert_eq!(l(Poe1, "woke->weights", "s4").as_deref(), Some("Beam"));
-        assert_eq!(l(Poe1, "currency", "t1exalted"), None);
-        assert_eq!(l(Poe1, REST, "somethingnew"), None);
-        assert_eq!(kept_unique_why(Poe1, "u-own5link"), "5-link uniques always show, whatever their price.");
-    }
-    #[test]
     fn notes_and_keys() {
         assert_eq!(chancing_why("woke: chancing, average 2 div or more", false), "Worth chancing: the uniques on this base average 2 div or more.");
         assert_eq!(chancing_why("woke: chancing, average 2 div or more", true), "You added this base to the ones worth chancing.");

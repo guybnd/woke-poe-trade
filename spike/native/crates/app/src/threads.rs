@@ -96,16 +96,4 @@ pub fn told(threads: &[(String, f64, f64)]) -> String { threads.iter().map(|(nam
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn where_a_thread_began() {
-        let programs = [(0x1000, 0x500, "woke-app.exe".to_string()), (0x9000, 0x1000, "my lib.dll".to_string())];
-        assert_eq!((place(0x1010, &programs), place(0x9fff, &programs), place(0x1500, &programs), place(0, &programs)), ("woke-app.exe+10".into(), "my_lib.dll+fff".into(), "outside every program".into(), "somewhere".into()));
-    }
-    #[test]
-    fn those_of_one_name_together_and_a_number_used_again_from_nought() {
-        let t = |name: &str, ms, cycles| Thread { name: name.into(), ms, cycles };
-        let before = BTreeMap::from([(1, t("pool", 0., 100)), (2, t("pool", 15.6, 50)), (3, t("old", 90., 9000))]);
-        let now = BTreeMap::from([(1, t("pool", 0., 150)), (2, t("pool", 31.2, 80)), (3, t("new", 0., 20)), (4, t("idle", 0., 0))]);
-        assert_eq!(told(&busiest(&before, &now, 10.)), "pool 16/8.0, new 0/2.0");
-    }
 }

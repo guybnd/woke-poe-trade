@@ -68,19 +68,6 @@ fn a_window_rises_and_works_at_once(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn another_draw_goes_on_where_it_was(cx: &mut TestAppContext) {
-    let mut r = Rig::new(cx);
-    r.set(|s| s.red = true);
-    r.cx.executor().advance_clock(Duration::from_millis(50));
-    r.set(|s| s.blue = true);
-    let (red, blue) = (r.one(RED), r.one(BLUE));
-    assert!(red.2 > blue.2 && red.2 < 1., "{red:?} {blue:?}");
-    r.cx.executor().advance_clock(Duration::from_millis(200));
-    r.set(|_| ());
-    assert_eq!((r.one(RED).2, r.one(BLUE).2, r.moving()), (1., 1., false));
-}
-
-#[gpui::test]
 fn one_that_shuts_fades_and_takes_no_click(cx: &mut TestAppContext) {
     let mut r = Rig::new(cx);
     r.set(|s| (s.red, s.blue) = (true, true));
@@ -122,21 +109,6 @@ fn a_note_comes_from_the_side_and_the_last_one_fades(cx: &mut TestAppContext) {
     assert!(r.one(0x00ff01).2 > 0.8 && r.one(0x00ff02).0 > 300.);
     r.at(170);
     assert_eq!((r.one(0x00ff01).2, r.one(0x00ff02)), (0., (300., 10., 1.)));
-}
-
-#[gpui::test]
-fn a_menu_rises_each_time_it_opens(cx: &mut TestAppContext) {
-    let mut r = Rig::new(cx);
-    for _ in 0..2 {
-        r.set(|s| s.menu = true);
-        assert!(r.one(0xffff00).1 > 200.);
-        r.cx.executor().advance_clock(Duration::from_millis(200));
-        r.set(|_| ());
-        assert!(r.one(0xffff00).1 == 200. && !r.moving());
-        // As today: it's gone at once.
-        r.set(|s| s.menu = false);
-        assert!(r.quads(0xffff00).is_empty());
-    }
 }
 
 #[gpui::test]

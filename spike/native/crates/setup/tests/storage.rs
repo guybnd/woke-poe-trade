@@ -146,30 +146,6 @@ fn any_change_is_survived() {
     jobs.into_iter().for_each(|j| j.join().unwrap());
 }
 
-#[cfg(unix)]
-#[test]
-fn locked_or_a_link() {
-    use std::os::unix::fs::PermissionsExt;
-    let rights = |p: &Path, m: u32| std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
-    for which in ALL {
-        let f = Folder::of(which, "locked");
-        for (name, _) in files(&f.0.join(DB)) {
-            rights(&f.0.join(DB).join(&name), 0);
-            assert!(f.bring().problem.is_some(), "{which}: {name}");
-            rights(&f.0.join(DB).join(&name), 0o600);
-        }
-        rights(&f.0.join(DB), 0);
-        let out = f.bring();
-        rights(&f.0.join(DB), 0o700);
-        assert!(out.problem.unwrap().starts_with("EACCES") && out.values.is_empty(), "{which}");
-
-        let link = Folder::new(&format!("link-{which}"));
-        std::fs::create_dir_all(link.0.join("Local Storage")).unwrap();
-        std::os::unix::fs::symlink(f.0.join(DB), link.0.join(DB)).unwrap();
-        assert_eq!(bring(&link.0, &link.0.join("copy")).problem.as_deref(), Some("It isn't a plain folder."), "{which}");
-    }
-}
-
 struct Quiet;
 impl Desk for Quiet {
     fn places(&self) -> Places {

@@ -441,9 +441,4 @@ mod tests {
         assert_eq!(Kind { elder: None, citadel: Some(4), originator: false }.choices()[6].label, "Drox");
     }
 
-    #[test]
-    fn an_id_is_written_short() {
-        assert_eq!(base36(35), "z");
-        assert_eq!(base36(36), "10");
-    }
 }

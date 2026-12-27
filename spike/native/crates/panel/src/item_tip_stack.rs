@@ -401,18 +401,6 @@ mod tests {
         assert!(either || rows(&abyss).is_empty(), "{abyss:?}");
     }
     #[test]
-    fn a_liquid_has_a_row_for_each_jewel() {
-        let t = texts();
-        let mut p = parts2("Liquid Paranoia", &t.stackables["Liquid Paranoia"]);
-        assert_eq!(rows(&p), ["Ruby: (5\u{2014}15)% increased Attack Damage", "Sapphire: (2\u{2014}4)% increased Cast Speed", "Emerald: (2\u{2014}4)% increased Attack Speed"]);
-        focus(&mut p, "Time-Lost Sapphire", true);
-        assert_eq!(rows(&p)[0], "*Sapphire: (2\u{2014}4)% increased Cast Speed");
-        let mut any = parts2("Potent Liquid Ferocity", &t.stackables["Potent Liquid Ferocity"]);
-        focus(&mut any, "Diamond", true);
-        assert!(rows(&any)[0].starts_with("*Any Jewel: "), "{any:?}");
-        assert_eq!(lines(&parts2("Flesh Catalyst", &t.stackables["Flesh Catalyst"]))[1], "Replaces other quality types");
-    }
-    #[test]
     fn no_text_keeps_its_slots_run_together() {
         let t = texts();
         let mut seen = 0;

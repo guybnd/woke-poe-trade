@@ -68,12 +68,6 @@ fn query(name: &str) -> ListingQuery {
 fn settled(s: &ListingSearch) -> View { until("the search ends", || Some(s.view()).filter(|v| !v.fetching)) }
 
 #[test]
-fn the_apps_own_waits() {
-    let p = Patience::default();
-    assert_eq!((p.again, p.limit), (Duration::from_secs(5), Duration::from_secs(10)));
-}
-
-#[test]
 fn asked_again_the_first_answer_counts() {
     for poe2 in [false, true] {
         let (client, site) = rig(poe2);

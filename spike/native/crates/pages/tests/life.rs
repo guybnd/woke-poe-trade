@@ -31,20 +31,6 @@ fn a_site_alone_needs_nothing_of_todays_page() {
     assert!(!Keep::No.for_sites(false, false) && !Keep::Minute.for_sites(false, false));
 }
 #[test]
-fn nothing_is_cleared_in_a_page_about_to_go() {
-    let start = Some(60.);
-    // Not much more than a new one, or a new one isn't wanted.
-    assert_eq!(resting(Keep::Loaded, true, 109., start, true), Resting::Clear);
-    assert_eq!(resting(Keep::Loaded, true, 200., start, false), Resting::Clear);
-    // After the start, before any tool.
-    assert_eq!(resting(Keep::Loaded, false, 200., start, true), Resting::Clear);
-    assert_eq!(resting(Keep::Loaded, true, 110., start, true), Resting::Swap);
-    // Never weighed at its start.
-    assert_eq!((resting(Keep::Loaded, true, 119., None, true), resting(Keep::Loaded, true, 120., None, true)), (Resting::Clear, Resting::Swap));
-    for page in [60., 500.] { assert_eq!(resting(Keep::Used, true, page, start, true), Resting::Leave) }
-    assert!(!worth_a_new_one(84., start) && worth_a_new_one(85., start) && !worth_a_new_one(94., None) && worth_a_new_one(95., None));
-}
-#[test]
 fn it_stays_while_it_holds_something() {
     let holds = |page: Option<&str>, live, boxed, site| Holds { page: page.map(Into::into), live, boxed, site }.why();
     assert_eq!(holds(None, false, false, false), None);

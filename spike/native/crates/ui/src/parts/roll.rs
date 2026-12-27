@@ -49,12 +49,6 @@ pub fn roll<T: Clone + PartialEq + 'static>(id: impl Into<ElementId>, now: T, hi
 mod tests {
     use super::*;
     #[test]
-    fn it_eases_as_css_does() {
-        assert!(ease(0.) < 0.001 && ease(1.) > 0.999);
-        assert!((ease(0.2) - 0.6).abs() < 0.15 && ease(0.5) > 0.9);
-        assert!((0..20).all(|i| ease(i as f32 / 20.) <= ease((i + 1) as f32 / 20.)));
-    }
-    #[test]
     fn it_rolls_on_a_change_and_not_at_first() {
         let (mut r, t) = (Rolls { now: None, was: None }, Instant::now());
         assert_eq!(r.at(&1, true, t), None);

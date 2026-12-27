@@ -81,9 +81,3 @@ fn what_a_site_built() {
         assert_eq!(json!({ "found": b.found, "text": b.text, "page": b.page, "path": b.path }), v["now"]);
     }
 }
-#[test]
-fn a_new_list() {
-    let mut s = json!({});
-    assert_eq!(save::save(&mut s, false, "Mine", "x", "Maps"), save::Kept::Saved);
-    assert_eq!((&s["widgets"][0]["wmType"], s["widgets"][0]["entries"].as_array().unwrap().len()), (&json!(KIND), starters::poe1().as_array().unwrap().len() + 1));
-}

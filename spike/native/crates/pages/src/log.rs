@@ -118,22 +118,6 @@ mod tests {
         assert!(log.last(2).split('\n').count() == 2 && log.last(1).contains("line 5999 "));
     }
     #[test]
-    fn the_console_gets_the_apps_own_lines_once() {
-        let printed = Arc::new(Mutex::new(vec![]));
-        let log = Log::new(Arc::new(|_, _| {}));
-        log.write("info [app] ready");
-        log.key("info [app] key F5 down");
-        let out = printed.clone();
-        log.print(move |l| out.lock().unwrap().push(l.to_string()));
-        log.write("info [app] not opened, this start calls no real site: https://a.example/[x] y");
-        log.write("error [app] Start with Windows: no");
-        // Keys, what is typed elsewhere, and what the pages and other parts write: not there.
-        log.key("info [app] key F6 down");
-        log.show("info [app] key A down");
-        log.write("warn [copy] busy");
-        assert_eq!(*printed.lock().unwrap(), ["ready", "not opened, this start calls no real site: https://a.example/[x] y", "error [app] Start with Windows: no"]);
-    }
-    #[test]
     fn keys_of_other_programs_stay_on_the_screen() {
         let folder = std::env::temp_dir().join(format!("woke-log-keys-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);

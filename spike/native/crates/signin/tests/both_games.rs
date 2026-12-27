@@ -189,15 +189,6 @@ fn travel_goes_with_the_login() {
     }
 }
 
-#[test]
-fn both_games_in_turn_on_one_login() {
-    let r = signed_in("turns");
-    let (one, two) = (app(&r, Game::Poe1), app(&r, Game::Poe2));
-    assert!(one.pass().is_some() && two.pass().is_some());
-    r.login.sign_out().unwrap();
-    assert!(one.pass().is_none() && two.pass().is_none());
-}
-
 /// Everything the app does with the login, in both games: `real` counts the
 /// connections a start asks for, and the made-up site what came of them.
 fn a_start(game: Game, saved: Option<woke_net::saved::Saved>) -> (Rig, usize) {

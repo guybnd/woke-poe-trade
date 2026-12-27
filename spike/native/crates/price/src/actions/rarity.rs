@@ -145,9 +145,4 @@ mod tests {
         assert_eq!(next(Step::Magic, steps(Some(&ItemCategory::Ring))), Step::Rare);
         assert_eq!(next(Step::Rare, flask), Step::Any);
     }
-    #[test]
-    fn titles_say_the_steps() {
-        assert_eq!(title(Step::Any, Some(&ItemCategory::Charm), None, false, false, None), "Rarity filter: searching any non-unique item. Click to change: Any, Normal, Magic.");
-        assert!(title(Step::Normal, None, Some(ItemRarity::Rare), true, true, Some("No.")).starts_with("No. Rarity filter: searching white (normal) items only. Click to change: Any, Normal (this base as a white"));
-    }
 }

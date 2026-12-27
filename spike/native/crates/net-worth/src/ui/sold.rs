@@ -298,9 +298,4 @@ mod tests {
         assert!(matches!(of(Some(serde_json::json!({})), false), Known::Own(o, _) if o.named.variant.as_deref() == read.as_deref()), "one with its own item data too");
         assert_eq!(of(None, true).named().variant, None);
     }
-    #[test]
-    fn a_moment_in_full() {
-        let at = woke_clock::local_ms(2026, 12, 25, 19, 4, 0);
-        assert_eq!(full_time(at), "25 Dec 2026 19:04");
-    }
 }

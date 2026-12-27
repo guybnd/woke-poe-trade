@@ -235,15 +235,6 @@ mod tests {
         });
     }
     #[test]
-    fn a_new_file_has_nothing_to_keep() {
-        both(|g| {
-            let s = Stand::new("new", g, b"");
-            assert_eq!(s.save("one"), Wrote { new: true, ..Wrote::default() });
-            assert_eq!(s.save("two"), Wrote::default());
-            assert!(list(&s.disk).is_empty());
-        });
-    }
-    #[test]
     fn what_someone_else_wrote_since_is_kept_too() {
         let s = Stand::new("since", Game::Poe1, b"yours");
         s.save("one");

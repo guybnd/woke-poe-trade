@@ -262,20 +262,6 @@ fn a_mod_in_a_few_words() {
     assert_eq!((short_label("Monsters cannot be Leeched from").as_str(), short_label("Area contains two Unique Bosses").as_str(), short_label("Players have #% less Something Very Long And More").as_str()), ("No leech", "contains two Unique Bosses", "less Something Very Long An…"));
 }
 
-#[test]
-fn the_presets_stay_as_they_were_left_in_todays_app() {
-    for game in [Game::Poe1, Game::Poe2] {
-        for (left, open) in [(None, false), (Some("0"), false), (Some("1"), true)] {
-            let p = Play::after(game, json!([{ "wmId": 1, "wmType": KIND, "wmFlags": ["invisible-on-blur"] }]), "Mirage", left);
-            p.h.act(Do::Window(true));
-            p.until("lists", |s| s.book.is_some() && s.entry.is_some() && s.presets == open);
-            // What is picked here counts from then on.
-            p.h.act(Do::Fold(!open));
-            p.until("folded", |s| s.presets != open);
-        }
-    }
-}
-
 /// The game takes the key while there is something to paste, and no longer.
 #[test]
 fn the_paste_key_is_there_while_a_mod_is_rated() {

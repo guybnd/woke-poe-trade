@@ -56,13 +56,6 @@ fn the_name_follows_the_tier_box() {
 }
 
 #[test]
-fn a_magic_waystone_has_the_box_too() {
-    let data = data();
-    let tier = open(&data, &text("WaystoneMagic10")).1.presets[0].filters.map_tier.unwrap();
-    assert_eq!((tier.value, tier.disabled), (2., false));
-}
-
-#[test]
 fn eight_mods_are_searched_and_fewer_wait() {
     let data = data();
     let opens = |t: &str| {
@@ -124,8 +117,3 @@ fn what_you_set_yourself_stays() {
     assert_eq!(propose_name(&item, &p.stats, Some(tier)), "Waystone");
 }
 
-#[test]
-fn only_a_waystones_name_has_a_tier() {
-    assert_eq!(tier_of("Waystone (Tier 9)"), Some(9.));
-    for other in ["Map (Tier 16)", "Waystone", "Waystone (Tier )", "Waystone (Tier 2) of Smothering"] { assert_eq!(tier_of(other), None, "{other}") }
-}

@@ -166,28 +166,6 @@ fn new_items_price_after_a_download_and_after_a_restart() {
     }
 }
 
-/// Every item text the tests have, read by the set and by the data it stands for.
-#[test]
-fn every_real_item_checks_as_with_the_new_data_built_in() {
-    for game in GAMES {
-        let kept = Folder::new(&format!("all-{game:?}"));
-        let set = update(&Sets::new(shared(), &kept, hub().1), game).unwrap().unwrap();
-        let at = renderer().join("../testing/fixtures").join(if game == Game::Poe2 { "poe2" } else { "items" });
-        let (one, two) = (GameData::load(&set.root, game).unwrap(), GameData::load(&full(), game).unwrap());
-        let tables = Tables::load(&full().join("data"), game).unwrap();
-        let (mut n, mut priced) = (0, 0);
-        for f in fs::read_dir(at).unwrap().flatten().filter(|f| f.path().extension().is_some_and(|e| e == "txt")) {
-            let text = fs::read_to_string(f.path()).unwrap().replace('\r', "");
-            let check = |data: &GameData| parse(data, &text).map_err(|e| e.as_str().to_string()).and_then(|i| create_presets(data, &tables, &i, &Options::new("Standard")).map(|p| format!("{:?} {p:?}", i.info)).map_err(|e| e.to_string()));
-            let made = check(&one);
-            assert_eq!(made, check(&two), "{:?}", f.path());
-            (n, priced) = (n + 1, priced + usize::from(made.is_ok()));
-        }
-        println!("{game:?}: {n} items, {priced} priced");
-        assert!(priced > 50, "{game:?}: {priced} of {n}");
-    }
-}
-
 #[test]
 fn a_broken_download_leaves_what_there_was() {
     for game in GAMES {

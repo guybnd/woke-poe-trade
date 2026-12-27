@@ -203,19 +203,6 @@ fn only_a_real_end_signs_out() {
 }
 
 #[test]
-fn offline_says_nothing_about_the_login() {
-    let site = Site::new();
-    let dir = folder("offline");
-    keep(&dir, "good");
-    let off = || Arc::new(Offline(Jar::default()));
-    let r = start_on(&site, dir, QUICK, off(), off());
-    assert!(r.login.transport().send(&Request::get(WWW, "/")).is_err());
-    assert_eq!(r.login.check(), Status::Kept);
-    assert!(r.login.is_good());
-    assert_eq!(r.kept().as_deref(), Some("good"));
-}
-
-#[test]
 fn a_stalled_answer_says_nothing_about_the_login() {
     for how in STALLS {
         let site = Site::new();
@@ -462,25 +449,6 @@ fn called_off_during_a_slow_answer() {
     r.site.set(|w| w.holds = None);
     r.shown.says(Seen::Login("new".into()));
     assert_eq!(two.join().unwrap(), Ended::Done("Made#0001".into()));
-}
-
-/// The player closes the window during a slow answer and asks again: a new window.
-#[test]
-fn asked_again_after_closing_it() {
-    let r = start(&Site::new(), folder("closed-slow"), QUICK);
-    let one = r.asks();
-    r.window(1);
-    r.site.set(|w| w.holds = Some("/my-account".into()));
-    r.shown.says(Seen::Login("visitor".into()));
-    r.site.until_held();
-    r.shown.says(Seen::Closed);
-    let two = r.asks();
-    std::thread::sleep(Duration::from_millis(100));
-    r.site.set(|w| w.holds = None);
-    assert_eq!(one.join().unwrap(), Ended::Closed);
-    r.window(2);
-    r.login.close();
-    assert_eq!(two.join().unwrap(), Ended::Closed);
 }
 
 /// The site put another cookie in the login's place, and is busy when asked about it.

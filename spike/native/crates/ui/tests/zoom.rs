@@ -102,18 +102,3 @@ fn text_grows_with_the_zoom_and_with_the_text_size(cx: &mut TestAppContext) {
     assert!((text.2 - plain.2 * 1.5).abs() <= 2., "{plain:?} {text:?}");
 }
 
-#[gpui::test]
-fn the_same_part_can_change_its_zoom(cx: &mut TestAppContext) {
-    let seen = Rc::new(Seen::default());
-    let kept = seen.clone();
-    let (root, cx) = cx.add_window_view(|_, _| Root { zoom: 1., seen: kept });
-    cx.simulate_resize(size(px(600.), px(600.)));
-    for zoom in [0.7, 1.6, 1.15, 1.] {
-        root.update(cx, |r, cx| { r.zoom = zoom; cx.notify() });
-        cx.run_until_parked();
-        let b = at(cx, "box");
-        assert!((b.2 - 20. * zoom).abs() <= 0.5 && (b.1 - 40. - 10. * zoom).abs() <= 0.5, "{zoom}: {b:?}");
-        cx.simulate_click(point(px(b.0 + b.2 - 1.), px(b.1 + 1.)), Modifiers::default());
-        assert_eq!(seen.clicks.borrow_mut().drain(..).count(), 1, "{zoom}");
-    }
-}

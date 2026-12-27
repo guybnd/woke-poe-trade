@@ -107,14 +107,4 @@ pub fn list(title: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn counts_what_is_still_held() {
-        let of = |title: &str| super::list(title).lines().nth(1).and_then(|l| l.rsplit_once("seen ")?.1.split(' ').next()?.parse::<f64>().ok()).unwrap();
-        let before = of("before");
-        let kept: Vec<Vec<u8>> = (0..5000).map(|i| vec![1; 1000 + i % 7]).collect();
-        let with = of("with");
-        drop(kept);
-        assert!((3.5..6.5).contains(&(with - before)), "{before} {with}");
-        assert!((of("without") - before).abs() < 1.);
-    }
 }

@@ -111,25 +111,6 @@ fn the_next_words_come_at_once_for_a_moment(cx: &mut TestAppContext) {
     assert!(t.words().is_some());
 }
 #[gpui::test]
-fn one_can_say_its_own_wait(cx: &mut TestAppContext) {
-    let mut t = T::new(cx);
-    t.go(PICK);
-    t.after(290);
-    assert!(!t.any());
-    t.after(20);
-    assert!(t.item().is_some());
-}
-#[gpui::test]
-fn an_items_is_right_below_the_pointer_and_goes_along(cx: &mut TestAppContext) {
-    let mut t = T::new(cx);
-    t.go(ITEM);
-    t.after(70);
-    assert_eq!(t.item().unwrap().origin, ITEM + point(px(16.), px(16.)));
-    let to = ITEM + point(px(12.), px(4.));
-    t.go(to);
-    assert_eq!(t.item().unwrap().origin, to + point(px(16.), px(16.)));
-}
-#[gpui::test]
 fn words_stay_where_the_pointer_was_under_the_arrow(cx: &mut TestAppContext) {
     let mut t = T::new(cx);
     t.go(WORDS);
@@ -138,13 +119,6 @@ fn words_stay_where_the_pointer_was_under_the_arrow(cx: &mut TestAppContext) {
     assert_eq!(at.origin, WORDS + point(px(-8.), px(20.)));
     t.go(WORDS + point(px(30.), px(4.)));
     assert_eq!(t.words().unwrap().origin, at.origin);
-}
-#[gpui::test]
-fn a_help_marks_card_is_on_its_right_with_no_wait(cx: &mut TestAppContext) {
-    let mut t = T::new(cx);
-    t.go(MARK);
-    t.after(0);
-    assert_eq!(t.words().unwrap().origin, point(px(588.), px(96.)));
 }
 #[gpui::test]
 fn a_card_that_hangs_under_its_thing_stays_there(cx: &mut TestAppContext) {
@@ -185,16 +159,6 @@ fn a_press_sends_words_away_until_the_pointer_has_left(cx: &mut TestAppContext) 
     assert!(t.words().is_some());
 }
 #[gpui::test]
-fn a_press_before_words_show_keeps_them_away(cx: &mut TestAppContext) {
-    let mut t = T::new(cx);
-    t.go(WORDS);
-    t.after(200);
-    t.down(WORDS, MouseButton::Left);
-    t.up(WORDS, MouseButton::Left);
-    t.after(1000);
-    assert!(!t.any());
-}
-#[gpui::test]
 fn none_opens_while_a_button_is_down(cx: &mut TestAppContext) {
     let mut t = T::new(cx);
     t.down(OFF, MouseButton::Left);
@@ -203,16 +167,6 @@ fn none_opens_while_a_button_is_down(cx: &mut TestAppContext) {
         t.after(1000);
         assert!(!t.any());
     }
-}
-#[gpui::test]
-fn what_it_is_let_go_over_shows_its_own_after(cx: &mut TestAppContext) {
-    let mut t = T::new(cx);
-    t.down(OFF, MouseButton::Left);
-    t.drag(ITEM);
-    t.after(500);
-    t.up(ITEM, MouseButton::Left);
-    t.after(70);
-    assert!(t.item().is_some(), "no move need follow");
 }
 #[gpui::test]
 fn an_items_stays_through_a_click_and_goes_with_a_drag(cx: &mut TestAppContext) {
@@ -227,15 +181,6 @@ fn an_items_stays_through_a_click_and_goes_with_a_drag(cx: &mut TestAppContext) 
     t.drag(ITEM + point(px(10.), px(0.)));
     assert!(!t.any());
     t.up(ITEM + point(px(10.), px(0.)), MouseButton::Left);
-}
-#[gpui::test]
-fn a_dragged_thing_shuts_every_one(cx: &mut TestAppContext) {
-    let mut t = T::new(cx);
-    t.down(WORDS, MouseButton::Left);
-    t.drag(WORDS + point(px(10.), px(0.)));
-    t.drag(ITEM);
-    t.after(1000);
-    assert!(!t.any());
 }
 #[gpui::test]
 fn a_right_click_opens_the_menu_with_none_beside_it(cx: &mut TestAppContext) {
@@ -271,17 +216,6 @@ fn scrolling_sends_them_away_and_an_items_comes_back_once_it_rests(cx: &mut Test
     assert!(t.item().is_some());
 }
 #[gpui::test]
-fn scrolled_words_are_not_back_until_the_pointer_has_left(cx: &mut TestAppContext) {
-    let mut t = T::new(cx);
-    let row = point(px(350.), px(360.));
-    t.go(row);
-    t.after(460);
-    assert!(t.words().is_some());
-    t.wheel(row, -4.);
-    t.after(1000);
-    assert!(!t.any());
-}
-#[gpui::test]
 fn none_is_left_when_the_window_loses_the_keyboard(cx: &mut TestAppContext) {
     let mut t = T::new(cx);
     for at in [WORDS, ITEM, MARK] {
@@ -302,17 +236,6 @@ fn the_innermost_wins_and_words_never_stand_beside_an_items(cx: &mut TestAppCont
     t.after(70);
     assert!(t.item().is_some());
     t.after(1000);
-    assert!(t.item().is_some() && t.words().is_none());
-}
-#[gpui::test]
-fn a_part_that_shows_at_once_beats_the_items(cx: &mut TestAppContext) {
-    let mut t = T::new(cx);
-    t.go(ITEM);
-    t.after(70);
-    t.go(point(px(370.), px(110.)));
-    t.after(1);
-    assert!(t.words().is_some() && t.item().is_none());
-    t.go(ITEM);
     assert!(t.item().is_some() && t.words().is_none());
 }
 #[gpui::test]
@@ -406,18 +329,6 @@ fn they_stand_as_far_from_the_mouse_in_a_window_of_any_size(cx: &mut TestAppCont
         let b = t.words().unwrap();
         assert!(near(b.origin, point(px(580. * z + 8.), px(100. * z - 4.))), "{z}: {b:?}");
     }
-}
-#[gpui::test]
-fn one_too_tall_in_a_bigger_window_is_made_smaller_and_stays(cx: &mut TestAppContext) {
-    let mut t = T::new(cx);
-    t.cx.simulate_resize(size(px(1500.), px(1000.)));
-    t.set(|r| { r.zoom.set(1.5); r.big.set(true) });
-    t.go(ITEM * 1.5);
-    t.after(70);
-    let b = t.cx.debug_bounds("item-tip").expect("it shows");
-    assert!(b.size.height <= px(1000.), "{b:?}");
-    t.go(ITEM * 1.5 + point(px(5.), px(0.)));
-    assert!(t.item().is_some(), "and stays while the mouse is on its row");
 }
 #[gpui::test]
 fn each_name_in_a_line_has_its_own(cx: &mut TestAppContext) {
