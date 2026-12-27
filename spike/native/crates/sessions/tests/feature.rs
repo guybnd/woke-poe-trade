@@ -99,14 +99,10 @@ fn until(what: &str, h: &Handle<Sessions>, f: impl Fn(&State) -> bool) -> Arc<St
     }
 }
 fn log(app: &Fake, path: &str, poe2: bool) -> Opened { Opened { path: path.into(), poe2, id: 1, at: app.file.lock().unwrap().len() as u64 } }
-/// One moment for the whole run: lines written so many seconds apart stay that far apart when a second passes in between.
-fn now() -> i64 {
-    static NOW: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
-    *NOW.get_or_init(|| woke_base::time::now_ms() / 1000 * 1000)
-}
+fn now() -> i64 { woke_base::time::now_ms() / 1000 * 1000 }
 /// A line written so many seconds ago.
-fn ago(s: i64, text: &str) -> String {
-    let at = now() - s * 1000;
+fn ago(s: i64, text: &str) -> String { line_at(now() - s * 1000, text) }
+fn line_at(at: i64, text: &str) -> String {
     let ((y, m, d), (h, min)) = (local_date(at), time_of_day(at));
     format!("{y}/{m:02}/{d:02} {h:02}:{min:02}:{:02} 1 a [INFO Client 1] {text}", at / 1000 % 60)
 }
@@ -185,6 +181,9 @@ fn an_evening_with_the_app_closed_and_then_a_map() {
 #[test]
 fn a_map_you_just_left() {
     for game in [Game::Poe1, Game::Poe2] {
+        // From one moment: these lines stay as far apart as they say, also when a second passes in between.
+        let start_at = now();
+        let ago = |s: i64, text: &str| line_at(start_at - s * 1000, text);
         let two = game == Game::Poe2;
         let app = Arc::new(Fake::default());
         *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 1, "wmType": "woke-session-analytics" }] }));
