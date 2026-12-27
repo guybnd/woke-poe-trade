@@ -66,11 +66,13 @@ impl Play {
 fn one_key_walks_a_sale() {
     for g in BOTH {
         let mut p = play(g);
-        p.whisper("Kaltenhalt");
+        let first = p.whisper("Kaltenhalt");
         assert!(p.said()[0].starts_with("Kaltenhalt: Tabula Rasa"), "{:?}", p.said());
         assert_eq!((p.d.count(), p.h.pings, p.d.in_dock()), (1, 1, true));
         p.wait(1000);
         p.whisper("Second");
+        // The newer one is in front until you pick.
+        p.d.pick(&first);
         p.press("step");
         assert_eq!(p.h.chat, ["/invite Kaltenhalt"]);
         // A double press is one.
