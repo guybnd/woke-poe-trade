@@ -349,7 +349,7 @@ impl Panel {
     pub(crate) fn shut_map_parts(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let m = &mut self.maps;
         let open = m.menu.take().is_some() || m.naming.take().is_some() || m.reward.take().is_some()
-            || std::mem::take(&mut m.kinds_open) || m.picking.take().is_some();
+            || std::mem::take(&mut m.kinds_open) || m.picking.take().is_some() || m.finder.take().is_some();
         let typed = !open && m.adding.as_ref().is_some_and(|(f, _)| f.read(cx).is_focused(window) && !f.read(cx).text().is_empty());
         if typed && let Some((f, _)) = &m.adding { f.update(cx, |f, cx| f.set("", cx)) }
         if open || typed { cx.notify() }

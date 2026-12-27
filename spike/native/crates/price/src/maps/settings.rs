@@ -182,10 +182,10 @@ pub const HIGH_VALUE: [&str; 8] = [
     "#% increased Rarity of Items found in Map", "Monsters have #% increased Effectiveness", "Map has #% increased number of Rare Monsters", "Map has #% increased Monster Rarity",
     "#% increased Pack Size in Map", "Unique Monsters have # additional Rare Modifier", "Map has # additional random Modifier", "Map has #% increased Magic Monsters",
 ];
-/// What a saved tablet search does with a mod: `Off` is kept in sight, greyed out.
+/// What a saved tablet search does with a mod: `Some` counts towards "any of these", `Off` is kept in sight, greyed out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Picked { Has, Not, #[default] Off }
+pub enum Picked { Has, Some, Not, #[default] Off }
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TabletLine {
@@ -207,7 +207,7 @@ pub struct TabletSearch {
     /// At least this many uses left.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uses: Option<f64>,
-    /// How many of the wanted mods a tablet needs. None: all it can have.
+    /// How many of the "any of these" mods a tablet needs. None: there are none of those.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub need: Option<usize>,
     pub lines: Vec<TabletLine>,

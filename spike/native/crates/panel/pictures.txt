@@ -28,6 +28,8 @@ p1-map-bad | poe1 | items/map-rare-t16-deadly | 1200 | map=bad=Hexproof
 p2-map-numbers | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=min=Stones 100 | map=save=Juicy 16s | map=min=Rarity 60 | map=save=Cheap runs
 p2-map-sort | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=list | map=sort=Pack
 # The number tiles: their icons, and words only where there is room.
+p2-tablet | poe2 | poe2/TabletRareRemnant | 1000
+p2-tablet-any | poe2 | poe2/TabletRareRemnant | 1200 | map=any=Pack Size | map=any=Rarity of Items | map=any=Quantity of Waystones | map=need=2 | map=list
 p1-tiles-shield | poe1 | items/rare-shield-fractured-res | 1000
 p1-tiles-armour | poe1 | items/rare-body-armour-ar-ev-es | 1000
 # A weapon starts with one DPS row and no filler; its header is two lines high, its numbers one where they fit.

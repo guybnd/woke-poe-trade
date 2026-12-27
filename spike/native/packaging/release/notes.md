@@ -2,7 +2,7 @@
 
 ### New in 2.0.3
 
-- **Tablet search (PoE 2):** tablets have a search box of their own in the price check. Pick the type and the uses left, and press a mod to want it, never have it or switch it off. High value mods start in the search. "Tablet needs 1, 2 or all of my mods" finds partial matches, and you can save your searches.
+- **Tablet search (PoE 2):** tablets have a search box of their own in the price check. Pick the type and the uses left, and set each mod to Must, Any or Never. For example: two mods it must have, and any two of a few others. High value mods start in the search, and you can save your searches.
 - **Weapons in the price check** start on one damage line: total DPS, or physical when that is over 75% of it. Attributes, resistances, leech and life on kill are no longer ticked from the start.
 - **Icons on the numbers:** DPS, attack speed, crit, armour, evasion, energy shield, ward and block have the game's own symbols.
 - **Maps and waystones:** drag, scroll or type any number, also past your own item's. Search and Search bulk use the same filters, and the mod list sorts by what a mod adds (PoE 2), or by name or rating (PoE 1). Press the Safe or Risky line to see the mods behind it, and press a rating to change it. Waystone mods start unrated, and "Want" is now called "Good".
