@@ -1,8 +1,9 @@
 //! Skip, careful or run on real maps, by your ratings (goldens/price/maps-poe1).
-use crate::world::{ONE, lines, same};
+use crate::world::{ONE, lines, root, same};
 use serde_json::json;
 use woke_core::parse;
 use woke_price::maps::check;
+use woke_price::maps::poe2::{self, WaystoneMods};
 use woke_price::maps::settings::{MapMods, Rating, Ratings};
 
 fn verdict(v: check::Verdict) -> &'static str { match v { check::Verdict::Skip => "skip", check::Verdict::Careful => "careful", check::Verdict::Run => "run" } }
@@ -28,4 +29,21 @@ fn poe1_maps() {
         }
     }
     assert_eq!(wrong, 0);
+}
+
+/// PoE 2: two copied tablets, by the same ratings.
+#[test]
+fn a_good_and_a_bad_tablet() {
+    let read = |f: &str| std::fs::read(root().join(f)).unwrap();
+    let mods = WaystoneMods::read(&read("renderer/public/data/poe2/waystone-mods.json")).unwrap();
+    let mut set = MapMods::default();
+    set.poe2.tablet.ratings.rate(&["Monsters have #% increased Effectiveness"], Rating::Deadly);
+    let said = |file: &str| {
+        let text = String::from_utf8(read(&format!("testing/fixtures/poe2/{file}.txt"))).unwrap();
+        let r = poe2::read(&text, &mods, &set.poe2).expect("a tablet");
+        let bad: Vec<String> = r.mods.iter().filter(|m| m.2 == Rating::Deadly).map(|m| m.0.clone()).collect();
+        (verdict(r.verdict), r.headline, bad)
+    };
+    assert_eq!(said("TabletRareRemnant"), ("run", "Nothing you marked Bad".into(), vec![]));
+    assert_eq!(said("TabletCorruptedFiveMods"), ("skip", "1 mod your build can't run".into(), vec!["Monsters have 15% increased Effectiveness".into()]));
 }
