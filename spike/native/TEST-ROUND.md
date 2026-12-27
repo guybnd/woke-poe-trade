@@ -1,6 +1,6 @@
-# The full test round
+# The full test round before 2.0.0
 
-One round over the whole app, once every feature is in: before Guy plays it, not after each merge. Every line is done in PoE 1 and PoE 2 unless it names one. A feature's own tests run at the end of that feature, on its branch.
+The one round over the whole app before its first release, kept for its numbers and its means of measuring. **It isn't repeated**, for a feature or a release: see "How a feature is made here" in `CLAUDE.md`.
 
 What comes out goes in PROVEN.md: build, game, result, one line each. A failure goes to the thread that made the part, with the app's log. The round goes on past it. Only what failed is run again.
 
@@ -15,12 +15,6 @@ What comes out goes in PROVEN.md: build, game, result, one line each. A failure 
 ## 1. By itself on the laptop (no one needed)
 
 The test script does most of it: `node tools/test/run.mjs` plays every part in both games, about two hours, and `--failed` plays again what didn't pass. WINDOWS-LIST.md says what each part shows and what is left for a person. The rows below are what has to be true at the end of it, with the means for those that no part covers.
-
-First, on any new build, what has never passed on Windows or last failed there: 40 minutes tell most of what a two hour round would. On 25 December, 09:40 in Brisbane, 32 of the 197 parts that are written hadn't run yet:
-
-```
-node tools/test/run.mjs --only all-tools-over-tools,price-alert,app-log,performance-page,essence-scan/settings-words,picking-a-new-hotkey,price-check-pinned,tool-hotkeys/switched-off,map-and-item-strips/one-set,look-settings,look-settings/motion,tips-and-tours,game-choice,own-window-title,ready-note,second-start,fullscreen-warning,crash-reports,app-notices,reminders,other-tool-windows,regex-and-search-tools,save-from-poe-re,path-of-building-files,market,tool-data,other-tool-windows/campaign,alert-live-search,poe-1-tool-windows,stacked-decks,filter-level-keys/quickly,screenshots
-```
 
 Seven on the list have no part yet: `start-with-windows`, `installer`, `updates`, `previous-version`, `app-log/other-program`, `your-build-in-the-filter/tests`, `notes-over-the-game/several`. Those are done by hand, or by the installer's own test (`native-spike-installer`).
 
