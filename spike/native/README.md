@@ -62,7 +62,7 @@ Smaller ones: `play` (what the game's log says), `live` (new league data without
 | Change | Files |
 |---|---|
 | A chip or number row on a price check | `price/src/filters/item_filters.rs` (chips) or `stat_filters.rs` (mods); what starts ticked: `tweaks.rs`; what is sent: `price/src/trade/request.rs` |
-| A column or a row of the listings | `net/src/table/columns.rs`, `rows.rs`; drawn in `panel/src/listings.rs`, its words in `listing_words.rs` |
+| A column or a row of the listings | `net/src/table/columns.rs`, `rows.rs`; drawn in `panel/src/listings/drawn.rs`, its words in `listing_words.rs` |
 | The search box of maps and waystones | `price/src/maps/`, drawn in `panel/src/map_board.rs`, `map_strip.rs` |
 | A setting of a tool | `options.rs` in the tool's own module (how: `options/src/lib.rs`), drawn by `settings-window/src/ui/rows.rs` |
 | An icon over the game | `dock/src/play/tools/`, one file each |
