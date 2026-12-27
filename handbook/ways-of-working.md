@@ -37,7 +37,7 @@ Every visible change is shown as a mockup before it's built, and Guy answers ins
 The `woke-ship-pr` skill runs this end to end.
 
 1. **Worktree per change.** Never work in the main clone. Never a separate clone.
-2. **Checks.** Typecheck, lint, unit tests. Use `scripts\woke-check.cmd` (see CLAUDE.md: it avoids stuttering the game while Guy plays). GitHub requires the master checks to be green before a merge. Test only the modules the change reaches (native app: `node tools/affected.mjs` in `spike/native`), once, when the work is done. Everything runs once per release.
+2. **Checks.** Typecheck, lint, unit tests. Use `scripts\woke-check.cmd` (see CLAUDE.md: it avoids stuttering the game while Guy plays). GitHub requires the master checks to be green before a merge. Test only the modules the change reaches (native app: `node tools/affected.mjs` in `spike/native`), once, when the work is done. What a release of the native app tests is under "Releases of the native app" below.
 3. **Adversarial review.** A separate reviewer, not the author, does a bug pass on the diff, once, at the end; fix what it finds.
    - Always: new features, bigger changes, and anything touching prices, trade searches, saved settings, sign-in or the updater, even two lines.
    - Not needed: a small fix in one module with a test that failed before and passes now.
@@ -63,11 +63,36 @@ Guy's laptop has 16 GB, and one native build uses nearly all of it.
   - Call `cargo run` without `turn.mjs` before it. By itself it gives the turn back before the program opens; behind `turn.mjs` the program holds up everybody while it is open.
   - If builds stop working because of the queue: `node C:/GitHub/woke/tools/line/cargo/install.mjs off` makes `cargo` itself again, at any time, also with the line stuck. `status` says whether it is on. Tell Guy when you switch it off.
 - **The release goes first.** `--release-first` in that command goes before everything that waits. Only the session that owns the release uses it, or one it asks to: nothing checks this.
-- **Big test runs go to GitHub.** The laptop does quick builds, pictures and the tests of one or two modules. For the rest, push a `native-spike-<name>` branch with `[run]` in the newest commit's message: GitHub compiles it, draws the pictures and runs the tests that `tools/affected.mjs` picks. Everything runs on the `native-release` branches.
+- **Big test runs go to GitHub.** The laptop does quick builds, pictures and the tests of one or two modules. For the rest, push a `native-spike-<name>` branch with `[run]` in the newest commit's message: GitHub compiles it, draws the pictures and runs the tests that `tools/affected.mjs` picks. Every module test runs on the `native-release` branches.
 - **About three sessions that build native code at a time.** Before starting another, look at the queue (`C:\GitHub\woke\cache\build-line`). Reading, planning and GitHub work can go alongside.
 - **One session owns a release.** It merges finished work into the release branch as it lands and says what is in and what is left out. The others hand it a commit that compiles, not a folder of uncommitted files.
 - **Commit as you go**, on your own branch: at the latest when a piece compiles, before its full tests.
 - **Related work goes to the session already on it.** Look at the running sessions before starting one on the same files or subject.
+
+### How much to test the native app
+
+Guy, 27 December 2026: the thick set of tests was for the rewrite, "we dont need this when we add some fucking ICONS to a button!!!" These four win over any older text here that asks for more:
+
+- **No redundant tests.** One test for each thing a player would notice breaking, or that could lose their data. No second one with other items, no comparison with the old app once the behaviour has a test of its own, no extra rounds.
+- **Nothing on screen that can be shown another way.** An app test part (`tools/test`) is only for what real Windows decides: the overlay above the game, hotkeys, the clipboard, focus, starting and updating. What a window shows or works out is a module test.
+- **A change runs its own feature's tests.** Resizing a trade search never tests the screen reader. `node tools/affected.mjs` picks them; all module tests run on GitHub after the merge.
+- **An end-to-end run takes less than 5 minutes,** all of it, not each test. What's too slow is made quicker or goes.
+
+The aim: a single feature from design to merged in 20 minutes.
+
+### Releases of the native app
+
+2.0.2 took over 12 hours: fixes went in one at a time, and each meant a new build and the same tests again on Guy's screen. Guy, 27 December 2026: "solve this once and for all".
+
+- **One build per release.** The session that owns the release sets a time. What is finished by then is joined and built once; what comes later goes into the next release. Nothing is added to a build that is being tested. The only reason for a second build is a new fault in the app that its tests find.
+- **On Guy's laptop, only the app parts the changes touch.** Each once, under 5 minutes in all, at a time Guy gives. `node tools/affected.mjs --base <the last release's tag>` in `spike/native` names them. What passed isn't played again. A part plays more than once only for a fault that comes and goes: write down the number of tries and the reason before the first one.
+- **Everything else off Guy's screen, on GitHub:** the module tests and the release's own run. Nobody plays all app parts on the laptop. Pictures are drawn off the screen too, on GitHub or with `C:\GitHub\woke\pictures.sh`.
+- **Before the round on the laptop,** three things have to be right: the lid is open, Windows gives exact frame times (`press probe` says so), and nothing can pop up over the app, Claude's notifications included. The test runner will say in its first ten seconds which one isn't. Until that's built, whoever starts the round looks.
+
+Not rules yet, they wait for Guy's yes:
+
+- A test that fails by its own mistake is repaired, and doesn't hold up a release once the app is shown to be right.
+- A fault that the last release had too doesn't stop the next one, unless Guy says so.
 
 ### Merge conflicts
 
