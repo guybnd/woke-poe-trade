@@ -1,0 +1,37 @@
+Item Class: Traps
+Rarity: Rare
+Hate Contraption
+Brazier Trap
+--------
+Trap
+Quality: +20% (augmented)
+Physical Damage: 46-88 (augmented)
+Fire Damage: 89-112 (fire)
+Cold Damage: 97-147 (cold)
+Lightning Damage: 4-80 (lightning)
+Critical Hit Chance: 10.00%
+Attacks per Second: 1.70
+--------
+Requires: Level 65, 80 Dex, 80 Int
+--------
+Sockets: S
+--------
+Item Level: 82
+--------
+{ Implicit Modifier }
+Physical Damage is Pinning
+--------
+{ Prefix Modifier "Crystalising" (Tier: 2) — Damage, Elemental, Cold, Attack }
+Adds 97(82-98) to 147(124-148) Cold Damage
+
+{ Prefix Modifier "Buzzing" (Tier: 6) — Damage, Elemental, Lightning, Attack }
+Adds 4(1-4) to 80(60-87) Lightning Damage
+
+{ Prefix Modifier "Blasting" (Tier: 3) — Damage, Elemental, Fire, Attack }
+Adds 89(77-90) to 112(110-135) Fire Damage
+
+{ Suffix Modifier "of the Phantom" (Tier: 2) — Attribute }
++28(28-30) to Dexterity
+
+{ Suffix Modifier "of Carnage" (Tier: 1) }
+Gain 73(69-84) Life per enemy killed

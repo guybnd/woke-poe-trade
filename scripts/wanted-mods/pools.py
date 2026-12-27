@@ -13,7 +13,7 @@ GROUPS = {
     'Helmet': ['Helmet'], 'Body Armour': ['Body Armour'], 'Gloves': ['Gloves'], 'Boots': ['Boots'],
     'Shield': ['Shield', 'Buckler'], 'Focus': ['Focus'], 'Belt': ['Belt'], 'Amulet': ['Amulet'], 'Ring': ['Ring'],
     'Quiver': ['Quiver'],
-    'Attack weapon': ['One Hand Mace', 'Two Hand Mace', 'Spear', 'Warstaff', 'Talisman', 'Bow', 'Crossbow'],
+    'Attack weapon': ['One Hand Mace', 'Two Hand Mace', 'Spear', 'Warstaff', 'Talisman', 'Bow', 'Crossbow', 'TrapTool'],
     'Caster weapon': ['Wand', 'Staff', 'Sceptre'],
   },
 }

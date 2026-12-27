@@ -90,7 +90,7 @@ fn of_stat(s: &Stat) -> Option<MapMod> {
 fn roll((low, high): (f64, f64)) -> String {
     if low == high { num(low) } else if low < 0. || high < 0. { format!("{} to {}", num(low), num(high)) } else { format!("{}-{}", num(low), num(high)) }
 }
-fn filled(m: &Family) -> String {
+pub(super) fn filled(m: &Family) -> String {
     let rolls = m.tiers.last().map_or(&[][..], Vec::as_slice);
     let all = m.lines.join("\n");
     let mut parts = all.split('#');

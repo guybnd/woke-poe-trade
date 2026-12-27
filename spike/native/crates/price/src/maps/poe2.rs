@@ -231,7 +231,7 @@ pub fn expedition(ref_name: &str, data: &Remnants, set: &MapMods) -> Option<Fact
     if !set.strip_on_price_check || !is_expedition(ref_name) { return None }
     let saga = saga(ref_name);
     let ratings = &set.poe2.expedition.ratings;
-    // Bad and Care only: a Want is a reason to go, not a warning.
+    // Bad and Care only: a Good one is a reason to go, not a warning.
     let mut rows: Vec<Row> = data.remnant.iter().filter_map(|m| {
         let key = m.lines.join("\n");
         let rating = ratings.get(&key).filter(|r| *r < Rating::Good)?;
@@ -258,7 +258,11 @@ mod tests {
     #[test]
     fn a_waystone_reads_its_mods_and_numbers() {
         let data = WaystoneMods::read(DATA.as_bytes()).unwrap();
-        let f = waystone(ITEM, &data, &MapMods::default()).unwrap();
+        // Nothing is rated from the start.
+        assert!(waystone(ITEM, &data, &MapMods::default()).unwrap().rows.is_empty());
+        let mut set = MapMods::default();
+        set.poe2.waystone.ratings = Ratings::of([("#% maximum Player Resistances", Rating::Warn)]);
+        let f = waystone(ITEM, &data, &set).unwrap();
         assert_eq!((f.badge, f.headline.as_str()), ("Risky", "1 mod to be careful with"));
         assert_eq!((f.side, f.meets), (Side::Numbers([56., 0., 95., 2.]), [None; 4]));
         let own = |highlight: &str| super::super::shared::read(&serde_json::json!({ "profiles": [{ "id": 1 }], "poe2": { "waystone": { "highlight": highlight, "mins": { "rarity": 60, "waystones": 95, "revives": 0 } } } })).unwrap();
@@ -266,7 +270,6 @@ mod tests {
         assert_eq!(waystone(ITEM, &data, &own("bad")).unwrap().meets, [None; 4]);
         assert_eq!(f.rows.len(), 1);
         assert_eq!(f.rows[0].key, "#% maximum Player Resistances");
-        let mut set = MapMods::default();
         set.poe2.waystone.ratings = Ratings::default();
         assert_eq!(waystone(ITEM, &data, &set).unwrap().headline, "1 mod I couldn't read, so check before you run it");
     }

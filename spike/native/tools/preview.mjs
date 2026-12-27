@@ -72,8 +72,7 @@ function machine () {
 }
 function assets () {
   const own = path.join(native, 'out', 'assets')
-  if (fs.existsSync(own)) return own
-  if (spawnSync(process.execPath, [path.join(native, 'tools/assets/pack.mjs')], { stdio: 'ignore' }).status === 0) return own
+  if (spawnSync(process.execPath, [path.join(native, 'tools/assets/pack.mjs'), '--if-changed'], { stdio: 'ignore' }).status === 0 || fs.existsSync(path.join(own, 'fonts'))) return own
   fs.rmSync(own, { recursive: true, force: true })
   const other = elsewhere('out', 'assets', 'fonts')
   if (!other) throw new Wrong('No fonts and art yet: run "npm ci" in renderer, then this again.')

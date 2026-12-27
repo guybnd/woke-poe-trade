@@ -19,13 +19,13 @@ pub enum Rating {
 impl Rating {
     pub const ALL: [Rating; 4] = [Rating::Deadly, Rating::Warn, Rating::Good, Rating::Ok];
     pub fn word(self) -> &'static str {
-        match self { Self::Deadly => "Bad", Self::Warn => "Care", Self::Good => "Want", Self::Ok => "\u{2013}" }
+        match self { Self::Deadly => "Bad", Self::Warn => "Care", Self::Good => "Good", Self::Ok => "\u{2013}" }
     }
     pub fn title(self) -> &'static str {
         match self {
             Self::Deadly => "Bad: your build can't run it",
             Self::Warn => "Care: runnable, but watch out",
-            Self::Good => "Want: adds to the juice score",
+            Self::Good => "Good: you want it",
             Self::Ok => "Not rated",
         }
     }
@@ -177,6 +177,42 @@ impl Farms {
     }
 }
 
+/// The tablet mods that sell a tablet: rated Good until you say otherwise, so they start in its search.
+pub const HIGH_VALUE: [&str; 8] = [
+    "#% increased Rarity of Items found in Map", "Monsters have #% increased Effectiveness", "Map has #% increased number of Rare Monsters", "Map has #% increased Monster Rarity",
+    "#% increased Pack Size in Map", "Unique Monsters have # additional Rare Modifier", "Map has # additional random Modifier", "Map has #% increased Magic Monsters",
+];
+/// What a saved tablet search does with a mod: `Off` is kept in sight, greyed out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Picked { Has, Not, #[default] Off }
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TabletLine {
+    /// What its rating is saved under.
+    pub key: String,
+    pub state: Picked,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+}
+/// A tablet search you saved.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TabletSearch {
+    pub id: String,
+    pub name: String,
+    /// "Breach". None: any type.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// At least this many uses left.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uses: Option<f64>,
+    /// How many of the wanted mods a tablet needs. None: all it can have.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub need: Option<usize>,
+    pub lines: Vec<TabletLine>,
+}
+
 /// Your own Farming button: the strip's picks, saved.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -222,17 +258,17 @@ pub struct Poe2 {
     pub waystone: Tab, pub tablet: Tab, pub expedition: Tab,
     #[serde(flatten)]
     pub farms: Farms,
+    #[serde(rename = "tabletSearches", skip_serializing_if = "Vec::is_empty")]
+    pub tablet_searches: Vec<TabletSearch>,
     /// The least you want of a waystone's rarity, pack size, waystones and revives; none while the search lights up those to skip. Set in Map mods only.
     #[serde(skip)]
     pub least: [Option<f64>; 4],
 }
 impl Default for Poe2 {
     fn default() -> Poe2 {
-        let ratings = Ratings::of([
-            ("#% maximum Player Resistances", Rating::Warn),
-            ("Players have #% less Recovery Rate of Life and Energy Shield", Rating::Warn),
-        ]);
-        Poe2 { waystone: Tab { ratings }, tablet: Tab::default(), expedition: Tab::default(), farms: Farms::default(), least: [None; 4] }
+        // Nothing on a waystone is risky until you say so.
+        let tablet = Tab { ratings: Ratings::of(HIGH_VALUE.map(|m| (m, Rating::Good))) };
+        Poe2 { waystone: Tab::default(), tablet, expedition: Tab::default(), farms: Farms::default(), tablet_searches: vec![], least: [None; 4] }
     }
 }
 
