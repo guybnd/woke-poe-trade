@@ -24,10 +24,9 @@ export function devbox (cwd) {
 /** What ssh needs to get there without asking anybody. */
 export const reach = box => ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8']
 
-/** 0: passed there. 1: failed there. 3: nothing was checked, as there is no devbox or it doesn't answer. */
-export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = console.log } = {}) {
-  if (!box) return 3
-  const from = Date.now(), git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
+/** Has devbox.sh go through these files there. What it packs is in `to`. Its code, or null when it can't be reached. */
+function send (cwd, { args, to, onto, box, say }) {
+  const git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
   const how = reach(box), [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : process.platform === 'linux' ? ['setsid', '--wait', 'bash'] : ['bash']
   onto ??= git(['merge-base', 'origin/native-release-prep', 'HEAD'])
   const was = sum(cwd)
@@ -35,13 +34,27 @@ export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = c
   const name = `${path.basename(git(['rev-parse', '--show-toplevel'])).replace(/[^\w-]/g, '')}-${process.pid}`
   try { git(['push', '-q', `${box.host ? `ssh://${box.host}` : ''}${box.work}/native-checks`, `${commit}:refs/checks/${name}`], box.host ? { GIT_SSH_COMMAND: `ssh ${how.map(h => `'${h}'`).join(' ')}` } : {}) } catch (e) {
     say(`The devbox doesn't answer${/denied|refused|timed out|resolve/i.exec(String(e.stderr))?.[0] ? ` (${/denied|refused|timed out|resolve/i.exec(String(e.stderr))[0]})` : ''}: it needs Guy's own network.`)
-    return 3
+    return null
   }
-  const got = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-check-'))
+  const out = fs.openSync(to, 'w')
+  try { return spawnSync(shell, [...via, '-s', box.work, name, commit, onto, ...args], { input: fs.readFileSync(script, 'utf8').replaceAll('\r\n', '\n'), stdio: ['pipe', out, 'inherit'] }).status ?? 1 } finally { fs.closeSync(out) }
+}
+/** The test programs of these modules for Windows, compiled there: the packet's file, or null when it has none (built.mjs). */
+export function programsFor (cwd, modules, { to, onto, box = devbox(cwd), say = console.log } = {}) {
+  if (!box) return null
+  const from = Date.now(), code = send(cwd, { args: [`--programs=${modules}`], to, onto, box, say })
+  if (code !== 0 || !fs.statSync(to).size) return say('No finished programs from the devbox: GitHub compiles them itself, which takes 5 minutes more.'), null
+  say(`The programs are ready: ${Math.round((Date.now() - from) / 1000)} s, ${(fs.statSync(to).size / 2 ** 20).toFixed(1)} MB.`)
+  return to
+}
+
+/** 0: passed there. 1: failed there. 3: nothing was checked, as there is no devbox or it doesn't answer. */
+export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = console.log } = {}) {
+  if (!box) return 3
+  const from = Date.now(), got = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-check-'))
   try {
-    const packed = path.join(got, 'pictures.tar'), out = fs.openSync(packed, 'w')
-    const code = spawnSync(shell, [...via, '-s', box.work, name, commit, onto, ...args], { input: fs.readFileSync(script, 'utf8').replaceAll('\r\n', '\n'), stdio: ['pipe', out, 'inherit'] }).status ?? 1
-    fs.closeSync(out)
+    const packed = path.join(got, 'pictures.tar'), code = send(cwd, { args, to: packed, onto, box, say })
+    if (code === null) return 3
     if (code === 255) return say('The devbox went away while it checked. Nothing is known.'), 3
     if (fs.statSync(packed).size) { spawnSync('tar', ['-xf', 'pictures.tar'], { cwd: got }); fs.rmSync(packed) }
     let there

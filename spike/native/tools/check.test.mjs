@@ -6,7 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { both, changedPictures, errors, failures, inTurn, left, passing, programs, there } from './check.mjs'
+import { both, changedPictures, errors, failures, inTurn, left, passing, there } from './check.mjs'
+import { programs } from './built.mjs'
 import { madeFrom, outOfDate } from './dock-data.mjs'
 
 test('only test programs are run, and the module they belong to is known', () => {
