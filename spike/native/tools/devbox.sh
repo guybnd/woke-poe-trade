@@ -96,7 +96,9 @@ if ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
 fi
 # New art too, else it is blank in the pictures.
 node tools/assets/pack.mjs --if-changed > /dev/null
-WOKE_CHECK_AWAY=1 $work/heavy --gb 6 node tools/check.mjs --base "$base" --no-check "$@"
+# What the tests write is thrown away after, so nothing waits until it is safe on the disk: with others compiling, the
+# tests of live took over 5 minutes for that, and 8 seconds without.
+WOKE_CHECK_AWAY=1 $work/heavy --gb 6 $(command -v eatmydata) node tools/check.mjs --base "$base" --no-check "$@"
 code=$?
 whole || { [ $code = 0 ] && code=1; }
 [ -d out/check ] && tar -C out/check -c . >&3
