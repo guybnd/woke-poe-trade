@@ -958,13 +958,13 @@ fn a_summary_comes_and_goes_by_itself() {
         at(&mut c, 9_000.);
         on(&mut c, true);
         assert!(!c.pop.as_ref().unwrap().takes);
-        at(&mut c, 9_100.);
+        at(&mut c, 9_099.);
         on(&mut c, false);
         at(&mut c, 9_500.);
         assert!(!c.pop.as_ref().unwrap().takes, "{g:?}: only passed by");
         on(&mut c, true);
-        at(&mut c, 9_750.);
-        assert!(c.pop.as_ref().unwrap().takes);
+        at(&mut c, 9_600.);
+        assert!(c.pop.as_ref().unwrap().takes, "{g:?}: a quick click is its own");
         at(&mut c, 30_000.);
         assert!(c.summary().is_some(), "{g:?}: the mouse is on it");
         on(&mut c, false);
@@ -974,19 +974,36 @@ fn a_summary_comes_and_goes_by_itself() {
         at(&mut c, 32_500.);
         assert!(c.summary().is_none());
 
-        // It came up under the mouse: that is meant for what lies there.
+        // It came up under the mouse: the next click is meant for what lies there, a later one for it.
         put(&mut c, true);
         at(&mut c, 32_600.);
         on(&mut c, true);
-        at(&mut c, 34_000.);
+        assert_eq!(c.next(), Some(T0 + 33_400.));
+        at(&mut c, 33_399.);
         assert!(!c.pop.as_ref().unwrap().takes);
+        at(&mut c, 33_400.);
+        assert!(c.pop.as_ref().unwrap().takes, "{g:?}: with the mouse never off it");
+        // It still goes by itself.
+        assert_eq!(c.next(), Some(T0 + 40_500.));
         // The next in its place, with the mouse still there.
         put(&mut c, true);
-        at(&mut c, 36_000.);
+        at(&mut c, 34_199.);
         assert!(!c.pop.as_ref().unwrap().takes);
+        at(&mut c, 34_200.);
+        assert!(c.pop.as_ref().unwrap().takes);
+        // Dragged from there, it isn't gone the moment it is let go.
+        c.carry_pop(true);
+        at(&mut c, 45_000.);
+        c.carry_pop(false);
+        at(&mut c, 45_001.);
+        assert!(c.summary().is_some() && c.pop.as_ref().unwrap().takes, "{g:?}");
+        put(&mut c, true);
         on(&mut c, false);
         on(&mut c, true);
-        at(&mut c, 36_250.);
+        at(&mut c, 45_401.);
+        on(&mut c, false);
+        on(&mut c, true);
+        at(&mut c, 45_501.);
         assert!(c.pop.as_ref().unwrap().takes, "{g:?}: gone and back");
         // Dragged, it keeps the mouse, wherever that is for a moment, and stays.
         c.carry_pop(true);
