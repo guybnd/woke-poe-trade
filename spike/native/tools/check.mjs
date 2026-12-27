@@ -22,7 +22,7 @@ import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
 import { alike } from './test/png.mjs'
 import { asked, onGithub } from './github.mjs'
-import { onDevbox } from './devbox.mjs'
+import { devbox, onDevbox } from './devbox.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const LIMIT = 60
@@ -87,7 +87,7 @@ async function main (argv) {
   if (argv.includes('--github')) return away(onGithub, argv.filter(a => a !== '--github'))
   if (argv.includes('--devbox')) return away(onDevbox, argv.filter(a => a !== '--devbox'))
   if (!process.env.GITHUB_ACTIONS && !process.env.WOKE_CHECK_AWAY) {
-    const code = await check(argv)
+    const box = devbox(native), code = box && !box.host && !argv.includes('--base') ? 3 : await check(argv)
     if (![3, 4].includes(code) || argv.includes('--base')) return code
     const there = away(onDevbox, argv)
     if (there === 3) console.log('NOTHING WAS CHECKED. Commit, then node tools/check.mjs --github does it there.')
