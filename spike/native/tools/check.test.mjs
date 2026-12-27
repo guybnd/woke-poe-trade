@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { both, changedPictures, errors, failures, inTurn, left, programs, there } from './check.mjs'
+import { both, changedPictures, errors, failures, inTurn, left, passing, programs, there } from './check.mjs'
 import { madeFrom, outOfDate } from './dock-data.mjs'
 
 test('only test programs are run, and the module they belong to is known', () => {
@@ -30,6 +30,7 @@ test('on GitHub it compares with the commit it was sent for, not with what the w
   assert.deepEqual(there(['--base', 'abc'], 'Check of x\n\nCheck: --joined --windows=signin'), ['--base', 'HEAD^', '--joined', '--windows=signin'])
   assert.deepEqual(there(['--base', 'abc'], 'A feature'), ['--base', 'abc'])
 })
+test('what passed counts, also when another module failed', () => assert.deepEqual(passing(['panel', 'price', 'ui'], [{ dir: '/x/crates/price' }]), ['panel', 'ui']))
 test('the tests that failed are named', () => {
   assert.deepEqual(failures(['failures:', '', '---- a::b stdout ----', 'why', '', 'failures:', '    a::b', '    c', '', 'test result: FAILED. 1 passed; 2 failed']), ['a::b', 'c'])
   assert.deepEqual(failures(['killed']), [])
@@ -68,7 +69,7 @@ test('somebody else merged in between: only what theirs reaches of ours is teste
   // panel is built from price, not the other way round.
   const half = after('crates/panel/src/lib.rs'); assert.ok(half.skip.includes('price') && !half.skip.includes('panel') && half.need.includes('app'), String(half.skip))
   // A test file alters nothing but its own module.
-  const test = after('crates/core/tests/goldens.rs'); assert.ok(test.skip.includes('price') && test.skip.includes('app'), String(test.skip))
+  const test = after(git(['ls-tree', '-r', '--name-only', 'HEAD', 'spike/native/crates/core/tests']).split('\n').find(f => f.endsWith('.rs')).slice('spike/native/'.length)); assert.ok(test.skip.includes('price') && test.skip.includes('app'), String(test.skip))
   // How everything is compiled.
   assert.deepEqual(after('Cargo.toml').skip, [])
 })
