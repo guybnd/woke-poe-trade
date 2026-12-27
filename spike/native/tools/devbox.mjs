@@ -1,6 +1,7 @@
 // The check (check.mjs) on Guy's devbox, straight over his own network: for when Path of Exile is open on the laptop.
 // The files go as they are, committed or not, and never through GitHub. check.mjs and join.mjs use it by themselves.
 // Who it is stands in a file beside the worktrees and not here, as this repository is public.
+// On the devbox itself that file has no host: its workspaces use the same test folder, which is compiled already.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -23,19 +24,19 @@ export function devbox (cwd) {
 export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = console.log } = {}) {
   if (!box) return 3
   const from = Date.now(), git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
-  const how = ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8']
+  const how = ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8'], [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : ['bash']
   const was = sum(cwd)
   onto ??= git(['merge-base', 'origin/native-release-prep', 'HEAD'])
   const commit = git(['commit-tree', was, '-p', onto, '-m', 'Check'])
   const name = `${path.basename(git(['rev-parse', '--show-toplevel'])).replace(/[^\w-]/g, '')}-${process.pid}`
-  try { git(['push', '-q', `ssh://${box.host}${box.work}/native-checks`, `${commit}:refs/checks/${name}`], { GIT_SSH_COMMAND: `ssh ${how.map(h => `'${h}'`).join(' ')}` }) } catch (e) {
+  try { git(['push', '-q', `${box.host ? `ssh://${box.host}` : ''}${box.work}/native-checks`, `${commit}:refs/checks/${name}`], box.host ? { GIT_SSH_COMMAND: `ssh ${how.map(h => `'${h}'`).join(' ')}` } : {}) } catch (e) {
     say(`The devbox doesn't answer${/denied|refused|timed out|resolve/i.exec(String(e.stderr))?.[0] ? ` (${/denied|refused|timed out|resolve/i.exec(String(e.stderr))[0]})` : ''}: it needs Guy's own network.`)
     return 3
   }
   const got = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-check-'))
   try {
     const packed = path.join(got, 'pictures.tar'), out = fs.openSync(packed, 'w')
-    const code = spawnSync('ssh', [...how, box.host, 'bash', '-s', box.work, name, commit, onto, ...args], { input: fs.readFileSync(script, 'utf8').replaceAll('\r\n', '\n'), stdio: ['pipe', out, 'inherit'] }).status ?? 1
+    const code = spawnSync(shell, [...via, '-s', box.work, name, commit, onto, ...args], { input: fs.readFileSync(script, 'utf8').replaceAll('\r\n', '\n'), stdio: ['pipe', out, 'inherit'] }).status ?? 1
     fs.closeSync(out)
     if (code === 255) return say('The devbox went away while it checked. Nothing is known.'), 3
     if (fs.statSync(packed).size) { spawnSync('tar', ['-xf', 'pictures.tar'], { cwd: got }); fs.rmSync(packed) }
