@@ -139,7 +139,36 @@ async fn drawn(win: AnyWindowHandle, cx: &mut AsyncApp) {
 }
 #[cfg(windows)]
 fn picture(win: AnyWindowHandle, cx: &mut AsyncApp) -> Option<image::RgbaImage> { win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx); w.render_to_image() }).ok()?.map_err(|e| eprintln!("no picture: {e}")).ok() }
-/// Once two pictures `rest` apart are the same: what other threads read has come. 10 s at most.
+/// What the processor has done for this program so far: a tool that still reads or reckons something shows here,
+/// whatever its window says meanwhile.
+#[cfg(windows)]
+fn worked() -> Duration {
+    #[link(name = "kernel32")]
+    unsafe extern "system" { fn GetCurrentProcess() -> isize; fn GetProcessTimes(process: isize, from: *mut u64, to: *mut u64, kernel: *mut u64, user: *mut u64) -> i32; }
+    let mut t = [0u64; 4];
+    let [from, to, kernel, user] = &mut t;
+    unsafe { GetProcessTimes(GetCurrentProcess(), from, to, kernel, user) };
+    Duration::from_nanos((t[2] + t[3]) * 100)
+}
+#[cfg(not(windows))]
+fn worked() -> Duration {
+    let all = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
+    // In hundredths of a second, behind the name, which may have spaces.
+    let n = |i: usize| all.rsplit(')').next().and_then(|r| r.split_whitespace().nth(i)?.parse::<u64>().ok()).unwrap_or(0);
+    Duration::from_millis((n(11) + n(12)) * 10)
+}
+/// Once it has nothing more to do: twice in a row hardly any work. 30 s at most.
+async fn idle(win: AnyWindowHandle, cx: &mut AsyncApp) {
+    let (end, mut calm) = (Instant::now() + Duration::from_secs(30), 0);
+    while calm < 2 && Instant::now() < end {
+        // What it has read shows only in a new drawing, and that may ask for more.
+        drawn(win, cx).await;
+        let before = worked();
+        cx.background_executor().timer(Duration::from_millis(200)).await;
+        if worked() - before < Duration::from_millis(30) { calm += 1 } else { calm = 0 }
+    }
+}
+/// Once two pictures `rest` apart are the same. 10 s at most.
 #[cfg(windows)]
 async fn settled(win: AnyWindowHandle, rest: u64, cx: &mut AsyncApp) -> Option<image::RgbaImage> {
     let end = Instant::now() + Duration::from_secs(10);
@@ -166,7 +195,13 @@ async fn work(win: AnyWindowHandle, words: &[String], cx: &mut AsyncApp) -> Resu
             "key" => { Keystroke::parse_with_os(to, OS).map_err(|e| e.to_string())?; vec![json!({ "key": to })] }
             "type" => to.chars().map(|c| json!({ "key": match c { ' ' => "space".into(), c => c.to_lowercase().to_string() }, "typed": c.to_string() })).collect(),
             "click" | "right" | "hover" | "scroll" => {
-                let at = place(to, win, cx).ok_or_else(|| format!("no \"{to}\" here. There is: {}", names()))?;
+                // It may still be on its way.
+                let end = Instant::now() + Duration::from_secs(5);
+                let at = loop {
+                    if let Some(at) = place(to, win, cx) { break at }
+                    if Instant::now() > end { return Err(format!("no \"{to}\" here. There is: {}", names())) }
+                    drawn(win, cx).await;
+                };
                 let button = u8::from(what == "right");
                 match what.as_str() {
                     "hover" => vec![json!({ "move": at })],
@@ -188,8 +223,7 @@ fn place(name: &str, win: AnyWindowHandle, cx: &mut AsyncApp) -> Option<[f32; 2]
     WHERE.with_borrow(|[areas, words]| areas.iter().rev().chain(words.iter().rev()).find(|p| p.0 == name).map(|(_, [x, y, w, h])| [(*x as f32 + *w as f32 / 2.) / scale, (*y as f32 + *h as f32 / 2.) / scale]))
 }
 
-/// `loads`: it shows a stand-in until it has read what it needs.
-pub fn open(title: String, (size, loads): (Size<Pixels>, bool), cx: &mut App, make: impl FnOnce(&mut Window, &mut App) -> Stage + 'static) {
+pub fn open(title: String, size: Size<Pixels>, cx: &mut App, make: impl FnOnce(&mut Window, &mut App) -> Stage + 'static) {
     let folder = std::env::var_os("LOOK_BOX").map(PathBuf::from);
     let pic = std::env::var_os("LOOK_PIC").map(PathBuf::from);
     // Of the same view only: another one has other things in those places.
@@ -212,14 +246,17 @@ pub fn open(title: String, (size, loads): (Size<Pixels>, bool), cx: &mut App, ma
         let stage = opened.await.unwrap_or_else(|e| panic!("no window: {e}"));
         let win: AnyWindowHandle = stage.into();
         #[cfg(windows)]
-        if let Some(file) = pic { std::process::exit(pictured(win, (size, loads), &file, cx).await) }
+        if let Some(file) = pic { std::process::exit(pictured(win, size, &file, cx).await) }
         #[cfg(not(windows))]
-        let _ = (pic, loads);
+        let _ = pic;
         let Some(folder) = folder else {
             // look.sh takes the picture, once this is said.
             if let Some(words) = std::env::var("LOOK_DO").ok().and_then(|w| serde_json::from_str::<Vec<String>>(&w).ok()) {
                 places::on();
-                match work(win, &words, cx).await { Ok(()) => println!("look done"), Err(e) => println!("{e}\nlook wrong") }
+                idle(win, cx).await;
+                let went = work(win, &words, cx).await;
+                idle(win, cx).await;
+                match went { Ok(()) => println!("look done"), Err(e) => println!("{e}\nlook wrong") }
             }
             return
         };
@@ -295,17 +332,21 @@ fn frameless(w: &Window) {
     if let Ok(h) = HasWindowHandle::window_handle(w) && let RawWindowHandle::Win32(h) = h.as_raw() { unsafe { SetWindowLongPtrW(h.hwnd.get(), STYLE, POPUP); } }
 }
 #[cfg(windows)]
-async fn pictured(win: AnyWindowHandle, (size, loads): (Size<Pixels>, bool), file: &Path, cx: &mut AsyncApp) -> i32 {
+async fn pictured(win: AnyWindowHandle, size: Size<Pixels>, file: &Path, cx: &mut AsyncApp) -> i32 {
     // Never shown, a window has no size of its own yet. One with a frame can't be bigger than the screen.
     let _ = win.update(cx, |_, w, _| { frameless(w); w.resize(size) });
     let end = Instant::now() + Duration::from_secs(5);
-    while win.update(cx, |_, w, _| { let now = w.viewport_size(); now.width < size.width - px(1.) || now.height < size.height - px(1.) }).unwrap_or(false) && Instant::now() < end { cx.background_executor().timer(Duration::from_millis(10)).await }
-    let words: Vec<String> = std::env::var("LOOK_DO").ok().and_then(|w| serde_json::from_str(&w).ok()).unwrap_or_default();
-    // What it reads first comes in place of a stand-in, which stays the same for as long.
-    if loads {
-        let (first, end) = (picture(win, cx), Instant::now() + Duration::from_secs(10));
-        while picture(win, cx) == first && Instant::now() < end { cx.background_executor().timer(Duration::from_millis(50)).await }
+    let mut asked = size;
+    while Instant::now() < end {
+        cx.background_executor().timer(Duration::from_millis(10)).await;
+        let Ok(now) = win.update(cx, |_, w, _| w.viewport_size()) else { break };
+        let over = gpui::size(now.width - size.width, now.height - size.height);
+        if over.width.abs() < px(1.) && over.height.abs() < px(1.) { break }
+        // It reckons with a frame that this window hasn't.
+        if asked == size && over.width > px(-1.) && over.height > px(-1.) { asked = gpui::size(size.width - over.width, size.height - over.height); let _ = win.update(cx, |_, w, _| w.resize(asked)); }
     }
-    let went = match work(win, &words, cx).await { Ok(()) => shot(win, file, 250, cx).await, e => e };
+    idle(win, cx).await;
+    let words: Vec<String> = std::env::var("LOOK_DO").ok().and_then(|w| serde_json::from_str(&w).ok()).unwrap_or_default();
+    let went = match work(win, &words, cx).await { Ok(()) => { if !words.is_empty() { idle(win, cx).await } shot(win, file, 100, cx).await } e => e };
     went.map_or_else(|e| { eprintln!("{e}"); 1 }, |_| 0)
 }
