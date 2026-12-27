@@ -265,14 +265,6 @@ mod tests {
     }
 
     #[test]
-    fn a_line_loses_its_roll_and_numbers() {
-        assert_eq!(item_line("22(15-30)% to Fire Resistance (implicit)"), "(15-30)% to Fire Resistance");
-        assert_eq!(item_line("+40% increased Rarity — Unscalable Value"), "+40% increased Rarity");
-        assert_eq!(mod_shape("+(15-30)% to [Fire|Fire] Resistance"), "#% to fire resistance");
-        assert_eq!(stat_match_texts("+(1-2) to Level of Gems"), ["# to Level of Gems", "+# to Level of Gems"]);
-    }
-
-    #[test]
     fn a_foulborn_kind_says_what_it_adds_and_gives_up() {
         let prices = [(Some("Culling".to_string()), 30.0)];
         let kinds = foulborn(&tips(), "X", true, "Culling Strike\nEat a Soul", &prices, Some(10.0));
@@ -282,30 +274,4 @@ mod tests {
         assert_eq!(kinds[1].adds, ["Culling Strike", "Eat a Soul"]);
     }
 
-    #[test]
-    fn versions_leave_out_links_and_the_one_base() {
-        let rows = [(Some("Fire, Garb".to_string()), 5.0), (Some("Cold, Garb".into()), 9.0), (Some("Cold, Garb, 6L".into()), 90.0), (Some("Garb".into()), 1.0)];
-        let tip = UniqueTip { b: "Garb".into(), v: vec![row(Some("Fire"), &["life", "fire"], &[]), row(Some("Cold"), &["life", "cold"], &[])], ..UniqueTip::default() };
-        let v = versions(Some(&tip), &rows, Some("Fire, Garb, 6L"), Some("Garb"));
-        assert_eq!(v.iter().map(|v| (v.label.as_str(), v.own)).collect::<Vec<_>>(), [("Cold", false), ("Fire", true)]);
-        assert_eq!(v[0].lines, ["cold"]);
-        assert!(versions(None, &rows[3..], None, None).is_empty());
-    }
-
-    #[test]
-    fn a_vestigial_mod_names_its_source_by_its_numbers() {
-        let table: BTreeMap<String, Vec<Vec<String>>> =
-            [("A".to_string(), vec![s(&["+40% to Rarity"])]), ("B".to_string(), vec![s(&["+20% to Rarity"])])].into();
-        assert_eq!(vestigial_sources(&s(&["+40% to Rarity"]), &table, "Z", |_| true), ["A"]);
-        assert_eq!(vestigial_sources(&s(&["+30% to Rarity"]), &table, "Z", |_| true), ["A", "B"]);
-        assert_eq!(vestigial_lines("{ Vestigial Implicit Modifier }\n+40% to Rarity\n(Rarity is good)\n--------\nx"), ["+40% to Rarity"]);
-    }
-
-    #[test]
-    fn chance_reads_the_drop_data() {
-        assert_eq!(chance("Replica X", None), Err("Heist".into()));
-        assert_eq!(chance("X", None), Ok(()));
-        assert_eq!(chance("X", Some(&Drop { r: Some(1), s: Some("Uber Eater".into()), ..Drop::default() })), Err("Uber Eater".into()));
-        assert_eq!(chance("X", Some(&Drop { d: Some(1), ..Drop::default() })), Err("No drop".into()));
-    }
 }

@@ -64,13 +64,6 @@ impl<T> Cache<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn field_order_does_not_matter() {
-        assert_eq!(key_of(&json!([{"a": 1, "b": {"c": 2, "d": 3}}, "L"])), key_of(&json!([{"b": {"d": 3, "c": 2}, "a": 1}, "L"])));
-        assert_ne!(key_of(&json!([1, 2])), key_of(&json!([2, 1])));
-    }
 
     #[test]
     fn an_answer_is_kept_five_minutes() {

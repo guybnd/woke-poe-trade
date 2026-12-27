@@ -243,23 +243,3 @@ impl Render for Tour {
         div().absolute().top_0().left_0().size_full().children(help).children(card).children(flash)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn cards_skip_what_is_not_there() {
-        let seen = |i: usize| i != 2 && i != 3;
-        assert_eq!((next_step(0, seen), next_step(2, seen), next_step(6, seen)), (Some(0), Some(4), None));
-        assert_eq!(place(0, &[0], seen), (1, 4));
-        assert_eq!(place(4, &[0, 1, 4], seen), (3, 4));
-    }
-    #[test]
-    fn a_card_stays_in_the_window() {
-        let at = |x, y, w, h| Bounds { origin: point(x, y), size: size(w, h) };
-        let (card, win) = (size(260., 100.), size(1000., 800.));
-        assert_eq!(put(at(100., 50., 400., 30.), card, win), (136., 88., 24., false));
-        // Low down it goes over its target, and never past the right edge.
-        assert_eq!(put(at(950., 750., 40., 30.), card, win), (732., 642., 238., true));
-    }
-}

@@ -60,8 +60,6 @@ impl Panel {
             let _ = this.update(cx, |this, cx| if this.who_hover.button && this.online.is_none() { this.open_online(under, bulk, cx) });
         }).detach();
     }
-    #[cfg(test)]
-    pub(crate) fn online_is_bulk(&self) -> Option<bool> { self.online.as_ref().map(|o| o.bulk) }
     fn leave_online(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(CROSSING).await;

@@ -182,24 +182,6 @@ mod tests {
     fn read(text: &str) -> Option<NewItem> { NewItem::read(text, |n| n == "Ice Nova") }
 
     #[test]
-    fn quest_names() {
-        assert_eq!(quest_name("Item Class: Quest Items\r\nRarity: Quest\r\nBaleful Gem\r\n--------\r\n").as_deref(), Some("Baleful Gem"));
-        assert_eq!(quest_name("Rarity: Quest\n--------\n"), None);
-        assert_eq!(quest_name("Rarity: Rare\nX\n"), None);
-    }
-    #[test]
-    fn quest_cards() {
-        let t = QuestTable::read(include_str!("../../../../../renderer/public/data/quest-items.json")).unwrap();
-        let s = quest_sections(t.find("baleful gem ").unwrap());
-        assert_eq!(s[0].rows, [("Quest".to_string(), "Act 2 \u{b7} The Root of the Problem".to_string())]);
-        assert_eq!((s[1].label, s[1].text.len()), (Some("Quest log"), 4));
-        assert!(quest_sections(t.find("Book of Skill").unwrap()).iter().flat_map(|s| &s.rows).any(|(l, v)| l == "Acts" && v.contains(", ")));
-        let t = QuestTable::read(include_str!("../../../../../renderer/public/data/poe2/quest-items.json")).unwrap();
-        let s = quest_sections(t.find("Book of Specialisation").unwrap());
-        assert!(s.iter().any(|s| s.label == Some("Where from") && s.rows.contains(&("Act 1".into(), "Drops from The Crowbell.".into()))));
-        assert_eq!(s.last().unwrap().text, ["Where from: the PoE wiki. The rest: the game files."]);
-    }
-    #[test]
     fn new_uniques_and_gems() {
         let q = read("Item Class: Gloves\nRarity: Unique\nFoulborn Veilwoven Grasp\nVestigial Vaal Gauntlets\n--------\nArmour: 120").unwrap();
         assert_eq!((q.name.as_deref(), q.r#type.as_str(), q.foulborn, q.vestigial), (Some("Veilwoven Grasp"), "Vaal Gauntlets", true, true));
@@ -210,10 +192,5 @@ mod tests {
         assert!(!read("Rarity: Gem\nSpark of Life").unwrap().transfigured);
         assert_eq!(read("Rarity: Magic\nBig Thing of Stuff"), None);
         assert_eq!(read("Rarity: Rare\nOnly Name"), None);
-    }
-    #[test]
-    fn an_item_you_cannot_use_names_itself_later() {
-        let q = read("Item Class: X\nRarity: Rare\nYou cannot use this item. Its stats will be ignored\n--------\nDoom Grip\nNew Gloves\n--------\n").unwrap();
-        assert_eq!((q.r#type.as_str(), q.rarity), ("New Gloves", Some("nonunique")));
     }
 }

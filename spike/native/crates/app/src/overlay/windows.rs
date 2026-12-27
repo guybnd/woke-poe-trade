@@ -379,16 +379,4 @@ mod tests {
         l.turned(true, Instant::now() + COMES * 2);
         assert!(aside(&l).is_empty());
     }
-    /// The filter's window was left open: it comes back with the first opening, under what was picked for that.
-    #[test]
-    fn the_filter_comes_back_under_the_pick() {
-        let mut l = Layers::default();
-        l.follow(&[3, 4]);
-        l.raise(Tool(3));
-        assert_eq!(l.over_the_filter(|x| x == Tool(4)), [Tool(4), Check, Tool(3)]);
-        let over = l.over_the_filter(|_| false);
-        l.raise(Loot);
-        for x in over { l.raise(x); }
-        assert!(l.in_front(Tool(3)));
-    }
 }

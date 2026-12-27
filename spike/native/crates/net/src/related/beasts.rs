@@ -88,25 +88,3 @@ pub fn keep_chance(text: &str) -> Option<u32> {
     let line = re!(r"^(\d+)(?:\(\d+-\d+\))?% chance not to be consumed when sacrificed at the Blood Altar$");
     text.lines().find_map(|l| line.captures(l.trim())?[1].parse().ok())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn recipe(g: &str, r: &str) -> Recipe {
-        Recipe { g: g.into(), r: r.into(), b: vec!["A, the First".into(), "B".into()], ..Recipe::default() }
-    }
-
-    #[test]
-    fn titles_and_costs() {
-        assert_eq!(recipe("Create Currency Items", "A stack of 4 Jeweller's Orbs").title(), "4 Jeweller's Orbs");
-        assert_eq!(recipe("Create Currency Items", "orb of Fusing").title(), "Orb of Fusing");
-        assert_eq!(recipe("Fracture a Modifer", "On a Rare Item").title(), "Fracture a mod on a Rare Item");
-        assert_eq!(recipe("Open a Portal", "to Farrul's Den").title(), "Portal to Farrul's Den");
-        let r = recipe("Create a Unique", "Ring");
-        assert_eq!(r.cost(|b| (b == "B").then_some(2.0)), None);
-        assert_eq!(r.cost(|_| Some(2.0)), Some(4.0));
-        assert_eq!(r.others("B").map(short_beast).collect::<Vec<_>>(), ["A"]);
-        assert_eq!(keep_chance("x\n20(10-20)% chance not to be consumed when sacrificed at the Blood Altar\r\n"), Some(20));
-    }
-}

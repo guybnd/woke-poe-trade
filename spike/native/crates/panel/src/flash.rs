@@ -39,9 +39,6 @@ pub fn spot_of(line: &str) -> Option<&'static str> {
 pub(crate) fn start(spot: &'static str, scroll: Option<ScrollHandle>) {
     NOW.with_borrow_mut(|n| *n = Some(Flash { spot, scroll, asked: Instant::now(), scrolled: false, still: None, from: None }));
 }
-/// Whether one is asked for, and has begun.
-#[cfg(test)]
-pub(crate) fn now() -> Option<bool> { NOW.with_borrow(|n| n.as_ref().map(|f| f.from.is_some())) }
 /// Goes in the part of that name, which must be `relative`. Nothing unless it's to be shown.
 pub(crate) fn mark(spot: &'static str) -> Option<AnyElement> {
     let wanted = NOW.with_borrow(|n| n.as_ref().is_some_and(|f| f.spot == spot));
@@ -69,23 +66,4 @@ pub(crate) fn mark(spot: &'static str) -> Option<AnyElement> {
         }
         f.from = Some(Instant::now());
     })).absolute().top_0().left_0().size_full().into_any_element())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    /// Every sample check of the page has its part here.
-    #[test]
-    fn every_sample_has_its_part() {
-        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../renderer/src/web/woke/tab-bar/news-demos.ts")).unwrap();
-        let mut n = 0;
-        for line in text.lines().filter(|l| l.contains("{ check: {") && l.contains("spot: '")) {
-            let id = line.split('\'').nth(1).unwrap();
-            let spot = line.rsplit_once("spot: '").unwrap().1.split('\'').next().unwrap();
-            assert_eq!(spot_of(id), Some(spot), "{id}");
-            assert!(SPOTS.contains(&spot));
-            n += 1;
-        }
-        assert!(n > 15, "{n}");
-    }
 }

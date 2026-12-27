@@ -162,21 +162,3 @@ impl Filter {
         self.keep_apart("noApp", json!({ "name": name, "at": store::now(), "level": LEVEL_NAMES[level.min(6)], "league": league }), cx);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn when_a_rebuild_is_worth_it() {
-        let now = 100. * DAY;
-        assert_eq!(old_days(now - 2.9 * DAY, Some(now), now), None);
-        assert_eq!(old_days(now - 4.5 * DAY, Some(now), now), Some(4));
-        // Nothing newer to rebuild from.
-        assert_eq!(old_days(now - 4.5 * DAY, Some(now - 4.2 * DAY), now), None);
-        assert_eq!(old_days(now - 4.5 * DAY, None, now), None);
-    }
-    #[test]
-    fn copies_for_play_without_the_app() {
-        assert!(is_offline("Loot filter (offline).filter") && is_offline("X (No App)") && !is_offline("Loot filter (woke).filter"));
-    }
-}

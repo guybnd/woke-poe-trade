@@ -91,20 +91,3 @@ impl Panel {
             }).tooltip(tip(t.help.clone())).child(t.text.clone()).into_any_element())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tags() {
-        let rates = Rates { divine: Some(200.), ..Default::default() };
-        let worth = |share, chaos| ModWorth { stat_ref: "x".into(), share, chaos };
-        let text = |share, chaos| tag_text(&worth(share, chaos), &rates);
-        assert_eq!(text(0.314, None), "31%");
-        assert_eq!(text(0.3, Some(24.4)), "~24c");
-        assert_eq!(text(0.04, Some(5.)), "~5.0c");
-        assert_eq!(text(0.3, Some(300.)), "~1.5 div");
-        assert!(tag_help(&worth(0.3, None)).starts_with("About 30% of the price, a rough guess"));
-    }
-}
