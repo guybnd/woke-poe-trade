@@ -1,40 +1,28 @@
 # Writing parts of the Windows test
 
+The whole run has five minutes for both games, and it's nearly full. So first: can a Rust test show it? Only
+what needs real Windows gets a part, in one game unless they really differ, joined to a start that is there
+already (a start costs 5 to 10 s). Something new and long takes the place of something else.
+
 What the script does and how it's run: `README.md`. A small whole part to copy from:
-`parts/loot-filter.mjs`, `filter-help-page`, with its made-up app in `fake/loot-filter.mjs`
-and its tests in `loot-filter.test.mjs`.
+`filter-first-save` in `parts/tools.mjs`, with its tests in `tools.test.mjs`.
 
 ## Whose file
 
 | File in `parts/` | What |
 |---|---|
-| `price-check.mjs` | the price check over the game |
-| `toolbar.mjs` | the toolbar and its cards, pins, notes, All tools |
-| `settings.mjs` | the Settings pages |
-| `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
-| `pointers.mjs` | the mouse pointers over the toolbar and a tool's window, and the gold line round what they are on |
-| `ctrl-space.mjs` | the Ctrl + Space search. Its first functions open and read it, for any part |
-| `campaign.mjs` | the Campaign guide, the Run timer and the Labyrinth |
-| `trade-windows.mjs` | Trades and Trade searches. `trades-read.mjs` reads them, and offers on Trades' card, for any part |
-| `boss-runs.mjs` | Boss runs: its window, icon and card |
-| `small-tools.mjs` | League mechanics, Regex library, Challenges and Scrying. `site-page.mjs` puts a made-up page at a real site's address, or reads the real one with `--live` |
-| `library-window.mjs` | No parts: the Regex library's window and its site, for parts that need a window to do something with |
-| `map-mods.mjs` | Map mods and the card of a copied map. `rowOf`, `rate` and `ratingsOf` for any part that rates a mod |
-| `scan-results.mjs` | the windows of Essence scan, Expedition Solver, Soul cores and Wickerman, the scan area box, and a scan's key with no page running |
-| `craft-windows.mjs` | Craft and its pin, Lab gems and its part of the Labyrinth's card |
-| `market-windows.mjs` | Market with its alerts, Flips, Stacked decks and Disenchant |
-| `item-info.mjs` | Item info. `pageOf` says which page it's on, for any part that opens one |
-| `jewel-windows.mjs` | the Jewel searcher's tabs and Watcher's Eye finder |
-| `atlas.mjs` | Atlas strategies: its tree, the unsaved question, import, loadout, and its icon and card. PoE 1. `treeOf`, `near` and `linkOf` make a plan of the tree the app comes with |
-| `menus.mjs` | a press on empty screen with a menu open, in the price check, two tools, the loot filter and on the toolbar |
-| `log.mjs` | lines of the game's log: areas, sessions, trades, and going on with no tool open |
-| `loot-filter.mjs`, `loot-editor.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
+| `stops.mjs` | the guard, first in every run |
+| `game.mjs` | the game and its keys: the price check's key, the clipboard, who has the keyboard, a hung overlay. PoE 1. The long ones are `named` |
+| `basics.mjs` | a second start, the overlay, a site in a tool, an offer in the game's log, falling over, and the other game. PoE 2, then PoE 1 |
+| `tools.mjs` | the price check's window, the first save of the loot filter, what the app takes at rest, and a scan key that reads the screen. One start a game |
+| `settings-page.mjs`, `windows.mjs` | No parts: the pages of Settings, and tools a player has had for a while |
+| `library-window.mjs`, `site-page.mjs` | No parts: the Regex library's window, and a made-up page at a real site's address |
+| `trades-read.mjs` | No parts: reads a tool's window, and the offers on Trades' card |
 
-Write in your own area's file, on your own branch, and send the coordinator the hash. All are
-registered in `run.mjs`. Shared, so not yours to change: `run`, `runner`, `safe`, `session`,
+Write in the file your part fits, on your own branch, and send the coordinator the hash. Only what
+`run.mjs` registers is played. Shared, so not yours to change: `run`, `runner`, `safe`, `session`,
 `player`, `png` and `site.mjs`, `examples/press.rs`, `fake/drive.mjs` and `fake/pc.mjs`. Missing
 something there? Ask the thread "Finish the native game actions" and it's added for all.
-`windows-list.json` is made by `tools/windows_list.py`: don't edit it for a part you wrote.
 
 ## A part
 
@@ -51,11 +39,10 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 
 - `start` and `part` come from `player.mjs`. 60 is the part's time in seconds. Give about twice
   what it takes; past it the part is a FAIL and the app is shut.
-- The id is the row's id in `windows-list.json`. A part that proves other rows, or more than one,
-  says so in a last argument: `{ covers: ['pins', 'dock-layout'] }`; one that is on no list says
-  `{ covers: [] }`. A long one that no usual run should play says `named: true`: only `--only` with its id starts it. Two parts with one id, two that prove the same row, or an id that isn't on the
-  list: the run stops before it starts anything.
-- **Both games, always.** `ctx.game` is 1 or 2. Use a real item of each from `testing/fixtures`.
+- Two parts with one id: the run stops before it starts anything. A long one that no usual run
+  should play says `named: true` in a last argument: only `--only` with its id starts it.
+- **Both games only where they differ**, as with a tool of one game. Else `games: [1]` or `[2]`, and a
+  Rust test holds the other. `ctx.game` is 1 or 2. Use a real item of each from `testing/fixtures`.
 - Put parts that need the same start in one area. They run in the order they stand in. Another
   area only for other settings or prices, or for what has to begin on a new player's folder.
 - Each part leaves the app as it found it: windows shut, settings back, no key held. After your
@@ -69,7 +56,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 
 | | |
 |---|---|
-| `run` | the row's `run` in the list. `import`, `filter-in-game` and `desktop` start the app as a player does: see below |
+| `run` | a short name for the start. `filter-in-game` and `desktop` start the app as a player does: see below |
 | `title` | the stand-in game's window: it has to end in 1 or 2, which tells the app the game |
 | `page: true` | starts the page of today's app with the app and keeps it, for the few parts that ask it. A player has it only while a tool shows a site |
 | `change: c => {}` | the settings: a new player's of that game, to change in place |
@@ -91,7 +78,7 @@ the game's log.
 `before` runs for the first start only: `ctx.again()` finds what the app left. Give it again,
 `ctx.again({ before: ... })`, to change files in between.
 
-**As a player starts it.** A part of the runs `import`, `filter-in-game` or `desktop` asks for it
+**As a player starts it.** A part of the runs `filter-in-game` or `desktop` asks for it
 by that name in `run`, and by nothing more. The app then gets `--test`, and no `--title` unless
 you give one (`filter-in-game` needs one), so it goes by the game's real window name, which the
 stand-in has. The made-up user is a folder beside the app's own then: `s.user`, and
@@ -150,7 +137,7 @@ filter, its card, notes. `dock` is the toolbar over the game: `icon <id>`, `card
 `button ...`. With the overlay open the toolbar's names are under `overlay`: `all-tools`,
 `layout`, `tool-<number>`, `grip`, `tip <the tool's name>` while its tooltip is up, a menu's rows
 by their words, pins and icon menus. With the game minimised or another program in front both lists
-are empty; whether the windows are gone too is what `p.act('ours')` says (parts/away.mjs). A place that several rows have carries their number:
+are empty; whether the windows are gone too is what `p.act('ours')` says. A place that several rows have carries their number:
 `row-3`. The names now are in the log, `overlay where {...}`.
 
 **Notes**: several can be up at once, each with an Undo, and all of those are called
@@ -196,8 +183,8 @@ Windows. That a part passes here says nothing about the real app.
 Before a part saves one it asks `await p.filters(folder)`: the folder the app says it saves to. Any
 other than the made-up user's of this start ends the whole run, and so does a start that says such
 a folder by itself. The real game folders' `.filter` files are compared before and after by name,
-size and time, and the results only give their number. A filter that isn't ours, for a test:
-`MINE` of `parts/loot-filter.mjs`; `whole(file)` reads one of ours only when all of it is there.
+size and time, and the results only give their number. `whole(file)`
+of `parts/tools.mjs` reads one of ours only when all of it is there.
 
 What the filter's window calls its places can be tried on Linux, on the real one: `cargo run -p
 woke-filter-ui --example pages <out> by-name` clicks them by those names in both games and lists what

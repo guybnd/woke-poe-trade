@@ -1,4 +1,4 @@
-// What the parts of settings.mjs and import.mjs share: a price check, the window of Settings, what is
+// For parts that use Settings: a price check, the window of Settings, what is
 // saved, and a file another program holds.
 import fs from 'node:fs'
 import path from 'node:path'
