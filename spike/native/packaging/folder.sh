@@ -82,7 +82,8 @@ console.log(Object.entries(r("package-lock.json")).filter(([k, p]) => k && !p.op
     if "$MAKENSIS" -V1 "$(path "$dir/t.nsi")" > "$dir/log" 2>&1 && [ -s "$dir/t.exe" ]; then ok "NSIS $("$MAKENSIS" -VERSION | tr -d '\r'), $MAKENSIS"; else no "an NSIS that works: $MAKENSIS says $(tail -3 "$dir/log")"; fi
   fi
   rm -rf "$dir"
-  if [ $windows = no ] && [ "$(ls "${GPUI_SHADERS_DIR:-/none}"/*.cso 2> /dev/null | wc -l)" != 16 ]; then no "GPUI_SHADERS_DIR with the 16 shaders: only Windows can make them"; fi
+  # release/make.sh says so when it doesn't make the app: nothing else needs them.
+  if [ $windows = no ] && [ -z "${WOKE_NO_APP:-}" ] && [ "$(ls "${GPUI_SHADERS_DIR:-/none}"/*.cso 2> /dev/null | wc -l)" != 16 ]; then no "GPUI_SHADERS_DIR with the 16 shaders: only Windows can make them"; fi
   v=$(df -Pk "$native" | awk 'NR == 2 { print int($4 / 1048576) }')
   [ "$v" -ge 8 ] && ok "$v GB free on this disk" || no "8 GB free on this disk: it has $v"
   [ $bad = 0 ] && echo "Everything is there." || { echo "STOPPED: something is missing. Nothing was built or changed."; return 1; }

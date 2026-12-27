@@ -21,6 +21,9 @@ exe=; path() { echo "$1"; }; windows=no
 case $(uname -s) in MINGW*|MSYS*) windows=yes; exe=.exe; path() { cygpath -w "$1"; }; out=$(cygpath -u "$out"); [ ! -d /c/GitHub/woke/tools/rust ] || . "$native/env.sh" ;; esac
 [ "$only" = parts ] || [[ $v =~ ^([2-9]|[1-8][0-9])\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "STOPPED: $v isn't one of native's numbers, 2.0.0 to 89.x.x (README, \"The number\")"; exit 2; }
 [ ! -e "$out" ] || { echo "STOPPED: $out is there already"; exit 2; }
+# The shaders go into the app only. "parts" makes everything but that.
+[ "$only" != parts ] || export WOKE_NO_APP=yes
+[ -z "${WOKE_SHADERS:-}" ] || export GPUI_SHADERS_DIR=$WOKE_SHADERS
 "$pack/folder.sh" check
 eval "export $("$pack/folder.sh" nsis)"
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang
@@ -65,9 +68,7 @@ dist=$root/renderer/dist
 [ -n "${WOKE_PARTS:-}" ] || page
 say "the pictures"
 node tools/assets/pack.mjs
-if [ -n "${WOKE_SHADERS:-}" ]; then
-  GPUI_SHADERS_DIR=$WOKE_SHADERS; export GPUI_SHADERS_DIR
-elif [ $windows = yes ]; then
+if [ $windows = yes ] && [ -z "${WOKE_SHADERS:-}" ]; then
   say "the shaders"
   cargo run --locked --release --manifest-path "$(path "$native/tools/shaders/Cargo.toml")" -- "$(path "$native/vendor/gpui_renderer_d3d11/src/shaders.hlsl")" "$(path "$work/shaders")"
   GPUI_SHADERS_DIR=$(path "$work/shaders"); export GPUI_SHADERS_DIR
