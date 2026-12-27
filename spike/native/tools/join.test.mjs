@@ -1,0 +1,54 @@
+// node --test tools/join.test.mjs
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { join } from './join.mjs'
+
+function place (t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'join-')), far = path.join(dir, 'far.git')
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }))
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+  Object.assign(process.env, env)
+  const run = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  run(dir, 'init', '-q', '--bare', far)
+  const clone = name => { const at = path.join(dir, name); run(dir, 'clone', '-q', far, at); run(at, 'config', 'core.hooksPath', ''); return at }
+  const write = (at, file, text, message = file) => { fs.writeFileSync(path.join(at, file), text); run(at, 'add', '.'); run(at, 'commit', '-q', '-m', message) }
+  const other = clone('other'); run(other, 'checkout', '-q', '-b', 'native-release-prep'); write(other, 'a.txt', '1'); run(other, 'push', '-q', 'origin', 'native-release-prep')
+  const here = clone('here'); run(here, 'checkout', '-q', '-b', 'map-box', 'origin/native-release-prep')
+  const said = [], go = more => join(here, { busy: () => false, test: () => true, say: x => said.push(x), ...more })
+  return { run, write, other, here, said, go, tip: () => run(far, 'log', '-1', '--format=%s', 'native-release-prep'), far }
+}
+
+test('a feature is joined with what others did, tested once, and its own branch goes', t => {
+  const p = place(t); let tests = 0
+  p.write(p.here, 'b.txt', '1', 'Map box: tighter'); p.run(p.here, 'push', '-q', 'origin', 'map-box')
+  p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  assert.equal(p.go({ test: () => { tests++; return true } }), 0, p.said.join('\n'))
+  assert.equal(p.tip(), 'Map box: tighter'); assert.equal(tests, 1)
+  assert.deepEqual(p.run(p.far, 'ls-tree', '--name-only', 'native-release-prep').split('\n'), ['a.txt', 'b.txt', 'c.txt'])
+  assert.equal(p.run(p.far, 'branch', '--list', 'map-box'), '')
+  assert.equal(p.go(), 0); assert.match(p.said.at(-1), /already/)
+})
+test('failed tests, conflicts and loose changes push nothing', t => {
+  const p = place(t)
+  p.write(p.here, 'a.txt', 'mine'); assert.equal(p.go({ test: () => false }), 1); assert.equal(p.tip(), 'a.txt')
+  p.write(p.other, 'a.txt', 'theirs', 'theirs'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  assert.equal(p.go(), 1); assert.match(p.said.at(-1), /conflicts in\n {2}a\.txt/)
+  assert.equal(p.run(p.here, 'status', '--porcelain'), ''); assert.equal(p.tip(), 'theirs')
+  fs.writeFileSync(path.join(p.here, 'loose.txt'), ''); assert.equal(p.go(), 2)
+})
+test('somebody else is quicker: theirs goes in and is tested too', t => {
+  const p = place(t); let tests = 0
+  p.write(p.here, 'b.txt', '1', 'Mine')
+  const slow = () => { if (++tests === 1) { p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep') } return true }
+  assert.equal(p.go({ test: slow }), 0); assert.equal(tests, 2); assert.equal(p.tip(), 'Mine')
+  assert.ok(p.run(p.far, 'ls-tree', '--name-only', 'native-release-prep').includes('c.txt'))
+})
+test('a release being built is left alone, and --try pushes nothing', t => {
+  const p = place(t)
+  p.write(p.here, 'b.txt', '1', 'Mine'); assert.equal(p.go({ dry: true }), 0); assert.equal(p.tip(), 'a.txt')
+  assert.equal(p.go({ busy: () => true, test: () => assert.fail('tested twice') }), 0); assert.equal(p.tip(), 'Mine [skip ci]')
+})

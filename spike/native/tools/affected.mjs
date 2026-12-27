@@ -18,6 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { remember, sum } from './passed.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PREFIX = 'spike/native/'
@@ -233,11 +234,14 @@ async function main (argv) {
   if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', '))
   console.log(`\ncargo ${test.join(' ')}${check ? `\ncargo ${check.join(' ')}` : ''}`)
   if (!argv.includes('--run')) return 0
+  const was = sum(native)
   for (const args of [test, argv.includes('--no-check') ? null : check].filter(Boolean)) {
     const t = Date.now(), r = spawnSync('cargo', args, { cwd: native, stdio: 'inherit' })
     console.log(`cargo ${args[0]}: ${r.status === 0 ? 'fine' : 'FAILED'} in ${Math.round((Date.now() - t) / 1000)} s`)
     if (r.status !== 0) return r.status ?? 1
   }
+  // join.mjs doesn't test these very files again. Only for all of this branch's work.
+  if (!argv.some(a => ['--base', '--commit', '--else', '--no-check'].includes(a))) remember(native, was)
   return 0
 }
 
