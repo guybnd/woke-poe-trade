@@ -11,6 +11,8 @@ trap 'git -C $repo update-ref -d refs/checks/$name; rm -f /tmp/check-$name.*' EX
 trap 'exit 143' TERM
 me=$$ up=$PPID; [ $up -gt 1 ] && ( while kill -0 $me 2> /dev/null; do kill -0 $up 2> /dev/null || kill -TERM -- -$me; sleep 2; done ) &
 turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
+# A short check may use the whole machine; long compiles there take 4 (lane.sh).
+export CARGO_BUILD_JOBS=14
 . $work/rust/env.sh
 # The answers the tests compare with were recorded in this time zone.
 export TZ=Australia/Sydney VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
