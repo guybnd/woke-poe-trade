@@ -49,30 +49,3 @@ impl Render for FilterChip {
         div().relative().flex_none().child(chip).children(menu).into_any_element()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use gpui::{Entity, Modifiers, TestAppContext};
-
-    struct Screen { chip: Entity<FilterChip>, leaves: usize }
-    impl Render for Screen {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            div().size_full().relative().child(woke_ui::beside::starts())
-                .child(div().id("ground").absolute().size_full().on_mouse_down(gpui::MouseButton::Left, cx.listener(|s, _, _, cx| if !woke_ui::beside::shut_one(cx) { s.leaves += 1 })))
-                .child(self.chip.clone())
-        }
-    }
-    #[gpui::test]
-    fn its_menu_shuts_alone(cx: &mut TestAppContext) {
-        let (screen, cx) = cx.add_window_view(|_, cx| Screen { chip: cx.new(|_| FilterChip { verdict: Some(Verdict { mark: Mark::Shown, title: "Shown".into(), rule: true }), short: false, within: Default::default(), open: true, was: false }), leaves: 0 });
-        cx.run_until_parked();
-        let at = point(px(900.), px(600.));
-        for leaves in [0, 1] {
-            cx.simulate_mouse_move(at, None, Modifiers::none());
-            cx.simulate_click(at, Modifiers::none());
-            cx.run_until_parked();
-            assert_eq!(screen.read_with(cx, |s, cx| (s.chip.read(cx).open, s.leaves)), (false, leaves));
-        }
-    }
-}

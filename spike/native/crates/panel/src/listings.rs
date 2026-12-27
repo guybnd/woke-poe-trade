@@ -610,19 +610,19 @@ impl Panel {
         }).detach();
     }
 
-    /// Asks the same once more; the first request stays open.
-    #[cfg(test)]
-    pub(crate) fn can_ask_again(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.search.stage() == woke_net::trade::ask::Stage::Ready) }
     #[cfg(test)]
     pub(crate) fn open_sellers(&mut self, cx: &mut Context<Self>) {
         if let Some(l) = self.listings.as_mut() { l.open = l.table.listings.iter().map(|g| g.listing.account_name.clone()).collect() }
         self.recount(cx);
     }
+    /// Asks the same once more; the first request stays open.
     #[cfg(test)]
-    pub(crate) fn asks_shown(&self) -> Vec<f64> { self.listings.as_ref().map_or(vec![], |l| l.table.lines.iter().map(|x| l.table.listings[x.row.members[0]].listing.price_amount).collect()) }
+    pub(crate) fn can_ask_again(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.search.stage() == woke_net::trade::ask::Stage::Ready) }
     /// The trade site's wait is over: the next tick searches.
     #[cfg(test)]
     pub(crate) fn end_wait(&mut self) { if let Some(l) = self.listings.as_mut() { l.wait = Some((Instant::now(), Duration::ZERO)) } }
+    #[cfg(test)]
+    pub(crate) fn asks_shown(&self) -> Vec<f64> { self.listings.as_ref().map_or(vec![], |l| l.table.lines.iter().map(|x| l.table.listings[x.row.members[0]].listing.price_amount).collect()) }
     #[cfg(test)]
     pub(crate) fn is_silent(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.no_answer) }
     #[cfg(test)]
@@ -956,12 +956,6 @@ impl Panel {
         let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality() && !t.no_quality, self.six_sockets() && !t.no_sockets].into_iter().filter(|on| *on).count();
         Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + Self::runes_width(t) + t.columns[..t.fit].iter().map(stat_width).sum::<f32>()
             + if t.columns.len() > t.fit { MORE } else { 0. } + 56. + if self.seller == Seller::No { 0. } else { SELLER }
-    }
-    /// The stat columns shown, whether your own coin's price is, and whether it all fits.
-    #[cfg(test)]
-    pub(crate) fn table_fits(&self) -> Option<(usize, bool, bool)> {
-        let t = &self.listings.as_ref()?.table;
-        (!t.lines.is_empty()).then(|| (t.fit, t.any_yours, self.used(t) - Self::gives(t) <= self.room() + 0.01))
     }
     fn price_width(t: &Table) -> f32 {
         t.snug.map_or(98. + if t.any_yours { 79. } else { 0. }, |s| s.price)

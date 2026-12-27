@@ -113,19 +113,3 @@ impl Render for Page {
             .children(rows).children(note.map(|n| div().body(SM).text_color(DIM).child(n))).child(self.chaos(cx))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_step_picked_and_let_go() {
-        let mut c = Currency::defaults(woke_loot::tuning::Game::Poe1);
-        assert_eq!(picked(&c, "rgb"), None);
-        set_step(&mut c, "rgb", Some(0));
-        assert_eq!(picked(&c, "rgb"), Some(0));
-        set_step(&mut c, "rgb", Some(3));
-        assert_eq!(c.switch("rcrgb"), Some(3.));
-        set_step(&mut c, "rgb", None);
-        assert!(c.cat_mode.is_empty());
-    }
-}

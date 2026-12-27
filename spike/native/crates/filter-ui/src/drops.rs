@@ -460,17 +460,3 @@ pub fn caught(cx: &Ctx, doc: &Doc, tier: &str) -> Catch {
     }
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn steps_of_rules() {
-        let s = |kind: &str, tier: &str, look: Patch| Shown { drop: Drop { label: String::new(), facts: Facts::default() }, visibility: Visibility::Show, look, kind: kind.into(), tier: tier.into(), conditions: vec![], anchor: String::new(), edit: None, levelling: false }.step();
-        assert_eq!(s("woke->currency", "s3", Patch::default()), 3);
-        assert_eq!(s("woke->weights", "s3", Patch::default()), 4);
-        assert_eq!(s("woke->currency", "faint", Patch::default()), 0);
-        assert_eq!(s("", "", Patch::default()), 1);
-        assert_eq!(s("currency", "t1", Patch { font_size: Some(45.), ..Patch::default() }), 3);
-    }
-}

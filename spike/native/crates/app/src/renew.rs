@@ -1,6 +1,5 @@
 //! May the tools' page be loaded anew for a window that stays empty? The last
 //! step there is, never while it loses something, and never one after the other.
-//! Pure, so it is tested without a window (crates/pages/tests/renew.rs).
 use std::time::{Duration, Instant};
 
 /// A new page that didn't help isn't tried again before this.

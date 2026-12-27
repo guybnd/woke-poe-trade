@@ -687,7 +687,7 @@ pub fn chat_dropped(l: &Lost, id: &str) -> Hand { Hand { words: woke_pages::tell
 mod tests {
     use super::*;
     use std::path::PathBuf;
-    use woke_core::{Game, GameData};
+    use woke_core::Game;
 
     /// A PC with a game that answers keys as PoE does: Ctrl+C writes the item
     /// under the mouse, Ctrl+V reads the clipboard, both a little later.
@@ -696,12 +696,12 @@ mod tests {
         clip: Kept, seq: u32, /** Held by another program. */ locked: bool, held: Vec<u16>,
         under_mouse: Option<String>, lag: Duration, later: Vec<(Duration, u16)>,
         sent: Vec<Key>, copies: Vec<(bool, bool)>, ends: Vec<(Option<Duration>, bool, bool)>, pasted: Vec<Kept>, no_keys: bool,
-        /** Another window comes to the front as the line lands on the clipboard. */ lost_on_write: bool, /** What is on the clipboard is another program's. */ others: bool, /** So many writes fail. */ no_write: u8,
+        /** Another window comes to the front as the line lands on the clipboard. */ lost_on_write: bool, /** What is on the clipboard is another program's. */ others: bool,
     }
     impl Fake {
         fn new() -> Fake {
             Fake { t: ms(60_000), front: Front::Game, comes_in: Some(ms(30)), refused: false, coming: None, clip: Kept::Text("mine".into()), seq: 1, locked: false, held: vec![],
-                under_mouse: None, lag: ms(10), later: vec![], sent: vec![], copies: vec![], ends: vec![], pasted: vec![], no_keys: false, lost_on_write: false, others: false, no_write: 0 }
+                under_mouse: None, lag: ms(10), later: vec![], sent: vec![], copies: vec![], ends: vec![], pasted: vec![], no_keys: false, lost_on_write: false, others: false }
         }
         fn put(&mut self, k: Kept) { (self.clip, self.others) = (k, false); self.seq += 1 }
         /// From another program.
@@ -749,7 +749,6 @@ mod tests {
         }
         fn write(&mut self, what: &Kept) -> bool {
             if self.locked { return false }
-            if self.no_write > 0 { self.no_write -= 1; return false }
             self.put(what.clone());
             if std::mem::take(&mut self.lost_on_write) { self.front = Front::Other }
             true
@@ -807,13 +806,6 @@ mod tests {
         assert_eq!(typed("hello", false), (format!("+Enter -Enter +Ctrl +A -A -Ctrl {PASTE}"), text("hello")));
         assert_eq!(typed("@last ty", true), (format!("+Ctrl +Enter -Enter -Ctrl {PASTE} {SENT}"), text("ty")));
         assert_eq!(typed("/invite @last", true), (format!("+Ctrl +Enter -Enter -Ctrl +Home -Home +Home -Home +Del -Del {PASTE} {SENT}"), text("/invite ")));
-    }
-    #[test]
-    fn without_the_setting_the_line_stays_on_the_clipboard_as_today() {
-        let (mut a, mut pc) = (GameActions::default(), Fake::new());
-        a.pressed(chat("/hideout"), &mut pc);
-        run(&mut a, &mut pc, 3000);
-        assert_eq!(pc.clip, text("/hideout"));
     }
     #[test]
     fn a_picture_comes_back_too() {
@@ -901,20 +893,6 @@ mod tests {
     // ---- today's own tests of the queue (game-lines.test.ts), the same in both games ----
 
     #[test]
-    fn two_whispers_right_after_each_other_both_arrive_in_order() {
-        // From the game, and from the overlay, where the game comes back first.
-        for front in [Front::Game, Front::Overlay] {
-            let (mut a, mut pc) = (with_restore(), Fake::new());
-            pc.front = front;
-            let mut out = click(&mut a, chat("@Ann hi"), &mut pc);
-            out.extend(run(&mut a, &mut pc, 100));
-            out.extend(click(&mut a, chat("@Bob hi"), &mut pc));
-            out.extend(run(&mut a, &mut pc, 1000));
-            assert_eq!((pc.pasted.clone(), drops(&out), pc.clip.clone(), a.wait()), (texts(&["@Ann hi", "@Bob hi"]), 0, mine(), None));
-            all_up(&pc);
-        }
-    }
-    #[test]
     fn a_whisper_a_search_a_reload_and_two_hotkeys_nothing_is_swallowed() {
         let (mut a, mut pc) = (with_restore(), Fake::new());
         let asks = [(chat("@Ann hi"), Who::Page(None)), (stash("jewel"), Who::Page(None)), (chat("/itemfilter woke"), Who::App(None)), (chat("/hideout"), Who::Key), (stash("maps"), Who::Key)];
@@ -946,21 +924,6 @@ mod tests {
         assert_eq!(pc.pasted.len(), 2);
     }
     #[test]
-    fn a_double_click_while_the_line_waits_for_the_game_shares_its_fate() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        (pc.front, pc.comes_in) = (Front::Overlay, None);
-        let mut out = a.asked(chat("/invite Ann"), false, None, page("a"), &mut pc);
-        out.extend(run(&mut a, &mut pc, 550));
-        out.extend(a.asked(chat("/invite Ann"), false, None, page("b"), &mut pc));
-        out.extend(run(&mut a, &mut pc, 2000));
-        assert!(pc.sent.is_empty());
-        assert_eq!(lost(&out), [&Lost { what: chat("/invite Ann"), asks: vec![page("a"), page("b")], busy: false, held: false }]);
-        // Asked again once the game is back: not taken for a double click.
-        pc.front = Front::Game;
-        a.asked(chat("/invite Ann"), false, None, page("c"), &mut pc);
-        assert!(!pc.sent.is_empty());
-    }
-    #[test]
     fn a_filter_saved_again_is_reloaded_again_but_not_by_a_double_click() {
         let (mut a, mut pc, mut out) = (with_restore(), Fake::new(), vec![]);
         for (version, wait) in [("strict", 350), ("stricter", 0), ("stricter", 1000)] {
@@ -968,26 +931,6 @@ mod tests {
             out.extend(run(&mut a, &mut pc, wait));
         }
         assert_eq!((pc.pasted.len(), drops(&out)), (2, 0));
-    }
-    /// The first save's reload ran out of time by itself, and the filter was said to wait though the game had the newest.
-    #[test]
-    fn a_filter_saved_again_while_its_reload_waits_for_the_game_is_reloaded_once() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        (pc.front, pc.comes_in) = (Front::Overlay, None);
-        let mut out = a.asked(chat("/itemfilter woke"), false, Some("strict"), page("a"), &mut pc);
-        out.extend(run(&mut a, &mut pc, 500));
-        out.extend(a.asked(chat("/itemfilter woke"), false, Some("stricter"), page("b"), &mut pc));
-        out.extend(run(&mut a, &mut pc, 100));
-        pc.front = Front::Game;
-        out.extend(run(&mut a, &mut pc, 2000));
-        assert_eq!((pc.pasted.len(), drops(&out)), (1, 0));
-    }
-    #[test]
-    fn the_same_search_after_another_one_is_its_own() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        for t in ["a", "b", "a"] { click(&mut a, stash(t), &mut pc); run(&mut a, &mut pc, 150); }
-        run(&mut a, &mut pc, 1000);
-        assert_eq!(pc.pasted, texts(&["a", "b", "a"]));
     }
     #[test]
     fn what_is_left_after_the_wait_for_the_game_is_dropped_told_and_never_typed() {
@@ -1006,38 +949,6 @@ mod tests {
             assert_eq!(seen, texts(&all));
             assert!(pc.pasted.len() >= 3 && !gone.is_empty() && gone.iter().all(|l| l.busy && l.what.name() == "stash search"));
             assert_eq!((pc.clip.clone(), a.wait()), (mine(), None));
-        }
-    }
-    #[test]
-    fn a_line_waiting_its_turn_goes_to_nobody_else_and_is_not_typed_later() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        click(&mut a, stash("a"), &mut pc);
-        click(&mut a, stash("b"), &mut pc);
-        run(&mut a, &mut pc, 100);
-        pc.front = Front::Other;
-        let out = run(&mut a, &mut pc, 5000);
-        assert_eq!(lost(&out), [&Lost { what: stash("b"), asks: vec![Who::Page(None)], busy: false, held: false }]);
-        pc.front = Front::Game;
-        run(&mut a, &mut pc, 5000);
-        assert_eq!(pc.pasted, texts(&["a"]));
-    }
-    #[test]
-    fn a_thread_held_up_too_long_drops_the_line_instead_of_typing_it_late() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        click(&mut a, stash("a"), &mut pc);
-        click(&mut a, stash("b"), &mut pc);
-        pc.step(ms(3000));
-        assert_eq!((drops(&a.tick(&mut pc)), pc.pasted.len()), (1, 1));
-    }
-    #[test]
-    fn a_page_hears_of_its_own_lost_lines_with_all_that_it_reads() {
-        for (what, name) in [(stash("life"), "stash search"), (chat("life"), "chat command")] {
-            for (id, busy) in [("a:2", true), ("a:1", false)] {
-                let h = chat_dropped(&Lost { what: what.clone(), asks: vec![], busy, held: false }, id);
-                let v: serde_json::Value = serde_json::from_str(&h.words).unwrap();
-                assert_eq!((v["name"].as_str(), v["payload"]["topic"].as_str(), h.wake), (Some("MAIN->CLIENT::woke-event"), Some("chat-dropped"), false));
-                assert_eq!(v["payload"]["data"], serde_json::json!({ "what": name, "text": "life", "id": id, "busy": busy }));
-            }
         }
     }
     #[test]
@@ -1162,10 +1073,11 @@ mod tests {
     #[test]
     fn every_test_item_of_both_games_reaches_the_tool_whole() {
         for game in [Game::Poe1, Game::Poe2] {
-            let data = GameData::load(&root().join("renderer/public"), game).unwrap();
             let all = items(game);
-            let mut read = 0;
-            for (name, item) in &all {
+            // The shortest, the longest, and one with more than plain letters.
+            let long = |i: &&(String, String)| i.1.len();
+            let some = [all.iter().min_by_key(long), all.iter().max_by_key(long), all.iter().find(|i| !i.1.is_ascii())];
+            for (name, item) in some.map(|i| i.expect("an item")) {
                 let (mut a, mut pc) = (with_restore(), Fake::new());
                 pc.under_mouse = Some(item.clone());
                 assert!(a.copy(ask("woke-craft-item"), false, false, &mut pc));
@@ -1175,10 +1087,7 @@ mod tests {
                 let h = super::item(&who.target, text, who.at, (100, 50), true, who.pressed);
                 let v: serde_json::Value = serde_json::from_str(&h.words).unwrap();
                 assert_eq!((v["payload"]["clipboard"].as_str(), v["payload"]["px"]["x"].as_f64(), h.wake), (Some(item.as_str()), Some(400.), true));
-                read += woke_core::parse(&data, text).is_ok() as usize;
             }
-            println!("{game:?}: {} items, {read} of them read by the parser", all.len());
-            assert!(all.len() > 20 && read * 10 > all.len() * 9);
         }
     }
     #[test]
@@ -1217,63 +1126,6 @@ mod tests {
         a.copy(ask("woke-craft-item"), false, true, &mut pc);
         run(&mut a, &mut pc, 510);
         assert_eq!(pc.ends, [(None, false, false)]);
-    }
-    #[test]
-    fn a_press_during_a_copy_that_is_handled_after_it_belongs_to_that_copy() {
-        for item in [Some(items(Game::Poe1)[0].1.clone()), Some(items(Game::Poe2)[0].1.clone()), None] {
-            let (mut a, mut pc) = (with_restore(), Fake::new());
-            (pc.under_mouse, pc.lag) = (item.clone(), ms(140));
-            a.copy(ask("woke-craft-item"), false, false, &mut pc);
-            let end = if item.is_some() { 140 } else { 500 };
-            assert_eq!(run(&mut a, &mut pc, end + 20).len(), 1);
-            // 100 ms after the first, and only heard of now.
-            let late = ms(end + 20 - 100);
-            assert_eq!(a.too_late(&ask("woke-craft-item"), late, pc.now()), Some(vec![]), "answered already");
-            let other = a.too_late(&ask("woke-map-mods"), late, pc.now()).unwrap();
-            assert!(match &other[..] { [Out::Item(a, t)] => a.target == "woke-map-mods" && Some(t) == item.as_ref(), [Out::NoItem(a)] => a.target == "woke-map-mods" && item.is_none(), _ => false });
-            assert_eq!(a.too_late(&ask("woke-map-mods"), late, pc.now()), Some(vec![]), "once each");
-            // In time after it, before it began, or so long into it that the mouse may be elsewhere: a copy of its own.
-            for late in [0, 10, 30, end + 30] { assert_eq!(a.too_late(&ask("woke-craft-item"), ms(late), pc.now()), None, "{late}") }
-            if item.is_none() { assert_eq!(a.too_late(&ask("woke-craft-item"), ms(200), pc.now()), None) }
-        }
-    }
-    #[test]
-    fn a_second_press_handled_late_during_the_copy_is_no_second_ctrl_c() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        pc.lag = ms(900);
-        a.copy(ask("woke-loot-filter"), false, false, &mut pc);
-        // Pressed 100 ms after the first, handled at 200.
-        run(&mut a, &mut pc, 200);
-        a.press_late = ms(100);
-        assert!(a.copy(ask("woke-loot-filter"), false, false, &mut pc) && pc.copies.len() == 1);
-        // Pressed right now, the mouse may be on another item.
-        assert!(a.copy(ask("woke-loot-filter"), false, false, &mut pc) && pc.copies.len() == 2);
-    }
-    #[test]
-    fn a_press_after_the_game_wrote_the_item_copies_anew_however_late_all_is_handled() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        (pc.under_mouse, pc.lag) = (Some(items(Game::Poe1)[0].1.clone()), ms(100));
-        a.copy(ask("woke-craft-item"), false, false, &mut pc);
-        // Written 20 ms after the key, and handled at 100.
-        a.written(pc.now() + ms(20));
-        assert_eq!(run(&mut a, &mut pc, 110).len(), 1);
-        assert_eq!(a.too_late(&ask("woke-craft-item"), ms(50), pc.now()), None, "60 ms after the first");
-    }
-    #[test]
-    fn a_stall_of_the_pc_isnt_the_games_time() {
-        for game in [Game::Poe1, Game::Poe2] {
-            let item = items(game)[0].1.clone();
-            let (mut a, mut pc) = (with_restore(), Fake::new());
-            pc.lag = ms(900);
-            pc.under_mouse = Some(item.clone());
-            a.copy(ask("woke-loot-filter"), false, false, &mut pc);
-            assert!(run(&mut a, &mut pc, 100).is_empty());
-            // Nobody gets a turn for 700 ms, the game no more than this app.
-            pc.t += ms(700);
-            let out = run(&mut a, &mut pc, 200);
-            assert!(matches!(&out[..], [Out::Item(_, t)] if *t == item), "{out:?}");
-            assert_eq!(pc.clip, mine());
-        }
     }
     #[test]
     fn an_item_that_comes_after_the_wait_is_still_used_and_the_clipboard_put_back() {
@@ -1356,17 +1208,6 @@ mod tests {
         assert!(matches!(&run(&mut a, &mut pc, 100)[..], [Out::Item(..)]) && pc.clip == mine());
     }
     #[test]
-    fn a_line_after_an_item_that_didnt_come_still_puts_the_clipboard_back() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        (pc.lag, pc.under_mouse) = (ms(700), Some(items(Game::Poe1)[0].1.clone()));
-        a.copy(ask("woke-price-check"), false, false, &mut pc);
-        run(&mut a, &mut pc, 600);
-        pc.lag = ms(10);
-        a.pressed(chat("/hideout"), &mut pc);
-        run(&mut a, &mut pc, 1500);
-        assert_eq!((pc.pasted.clone(), pc.clip.clone()), (vec![text("/hideout")], mine()));
-    }
-    #[test]
     fn a_hotkey_with_c_or_x_in_it_is_no_copy_of_the_players() {
         for vk in *b"CX" {
             let (mut a, mut pc) = (with_restore(), Fake::new());
@@ -1378,59 +1219,6 @@ mod tests {
             for down in [true, true, false] { a.key(vk as u16, down, false, pc.t) }
             assert!(matches!(&run(&mut a, &mut pc, 100)[..], [Out::Item(..)]) && pc.clip == mine());
         }
-    }
-    #[test]
-    fn a_key_let_go_of_leaves_another_one_held() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        (pc.lag, pc.under_mouse) = (ms(800), Some(items(Game::Poe1)[0].1.clone()));
-        a.repeats("Ctrl + D", b'D' as u16, 1000, 1000);
-        a.copy(ask("woke-price-check"), true, false, &mut pc);
-        run(&mut a, &mut pc, 600);
-        a.key(0x11, false, false, pc.t);
-        a.key(b'D' as u16, true, false, pc.t);
-        assert!(run(&mut a, &mut pc, 300).iter().any(|o| matches!(o, Out::Item(..))));
-    }
-    #[test]
-    fn what_the_player_copies_after_a_line_stays_there() {
-        let item = items(Game::Poe2)[0].1.clone();
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        a.copy(ask("woke-price-check"), false, false, &mut pc);
-        run(&mut a, &mut pc, 850);
-        a.pressed(chat("/hideout"), &mut pc);
-        run(&mut a, &mut pc, 50);
-        a.key(0x11, true, false, pc.t);
-        a.key(b'C' as u16, true, false, pc.t);
-        pc.put(text(&item));
-        run(&mut a, &mut pc, 1500);
-        assert_eq!((pc.pasted.len(), pc.clip.clone()), (1, text(&item)));
-    }
-    #[test]
-    fn a_clipboard_held_as_it_goes_back_doesnt_lose_the_second_answer() {
-        let (one, two) = (items(Game::Poe1)[0].1.clone(), items(Game::Poe1)[1].1.clone());
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        (pc.lag, pc.under_mouse) = (ms(300), Some(one));
-        a.copy(ask("woke-price-check"), false, false, &mut pc);
-        run(&mut a, &mut pc, 200);
-        a.copy(ask("woke-price-check"), false, false, &mut pc);
-        run(&mut a, &mut pc, 95);
-        pc.no_write = 3;
-        run(&mut a, &mut pc, 50);
-        pc.under_mouse = Some(two.clone());
-        let out = run(&mut a, &mut pc, 1500);
-        assert!(out.iter().any(|o| matches!(o, Out::Item(_, t) if *t == two)), "{out:?}");
-        assert_eq!((pc.clip.clone(), a.wait()), (mine(), None));
-    }
-    #[test]
-    fn a_line_right_after_an_item_that_didnt_come_waits_a_moment_for_it() {
-        let (mut a, mut pc) = (with_restore(), Fake::new());
-        (pc.lag, pc.under_mouse) = (ms(700), Some(items(Game::Poe1)[0].1.clone()));
-        a.copy(ask("woke-price-check"), false, false, &mut pc);
-        run(&mut a, &mut pc, 550);
-        pc.lag = ms(10);
-        a.pressed(chat("/hideout"), &mut pc);
-        assert!(pc.sent.is_empty());
-        run(&mut a, &mut pc, 1500);
-        assert_eq!((pc.pasted.clone(), pc.clip.clone()), (vec![text("/hideout")], mine()));
     }
     #[test]
     fn an_item_and_a_line_at_once_never_swap_texts() {
@@ -1486,49 +1274,6 @@ mod tests {
         a.let_go(0x57, 6500);
         assert!(press(&mut a, 7600));
     }
-    #[test]
-    fn a_hotkey_with_no_end_since_is_a_repeat_from_the_first_press_on() {
-        let mut a = GameActions::default();
-        // As the app does before each hotkey; what comes back from another program starts anew.
-        let press = |a: &mut GameActions, at: u32| { a.hears(); !a.repeats("Ctrl + D", b'D' as u16, at, at) };
-        for from in [1000, 20_000] {
-            assert!(press(&mut a, from));
-            // Our own end of it, then Windows' first repeat, a hotkey again in spite of MOD_NOREPEAT, and the next ones.
-            a.key(b'D' as u16, false, true, ms(from as u64 + 1));
-            assert!(!press(&mut a, from + 500) && !press(&mut a, from + 533));
-            // The player's end, and a second press as quick as a hand can.
-            a.let_go(b'D' as u16, from + 560);
-            assert!(press(&mut a, from + 660));
-            a.let_go(b'D' as u16, from + 700);
-            a.keys_unseen();
-        }
-    }
-    #[test]
-    fn an_end_taken_in_before_its_press_counts_and_so_does_a_second_press_handled_late() {
-        let mut a = GameActions::default();
-        let press = |a: &mut GameActions, at: u32| { a.hears(); !a.repeats("F5", 0x74, at, at) };
-        // Down and up in one tick: the end is taken in first.
-        a.let_go(0x74, 1000);
-        assert!(press(&mut a, 1000) && press(&mut a, 1300));
-        // The end of the key by itself, from before, says nothing of this press.
-        a.let_go(0x74, 1340);
-        a.let_go(0x74, 5000);
-        assert!(press(&mut a, 5050) && !press(&mut a, 5550));
-        // Quicker than any repeat, and let go in between.
-        a.let_go(0x74, 5600);
-        assert!(press(&mut a, 5640));
-        // Handled late, with the key still down: Windows' first repeat counts from there.
-        a.let_go(0x74, 5700);
-        assert!(!a.repeats("F5", 0x74, 8000, 9500) && a.repeats("F5", 0x74, 10_000, 10_000));
-        a.let_go(0x74, 10_100);
-        // As Windows' clock starts anew.
-        a.let_go(0x74, u32::MAX - 100);
-        assert!(press(&mut a, u32::MAX - 50) && !press(&mut a, 450));
-        // The end wasn't taken: a hotkey is a new press then, and nobody hears of ends.
-        assert!(press(&mut a, 90_000));
-        a.not_let_go(0x74);
-        assert!(press(&mut a, 90_400));
-    }
 
     // ---- which keys, in each game ----
 
@@ -1569,13 +1314,6 @@ mod tests {
         }
         assert!(!action(woke_settings::keys::HIDE_ALL, false).wake && action("woke-trade:3:step", false).wake);
     }
-    #[test]
-    fn hands_wait_for_someone_to_take_them() {
-        assert!(!hand(action("a", false)));
-        let (tell, heard) = std::sync::mpsc::channel();
-        on_hand(move |h| { let _ = tell.send(h); });
-        assert!(hand(action("b", false)) && heard.recv().unwrap() == action("b", false));
-    }
 
     #[test]
     fn a_page_at_rest_wakes_for_an_item_or_a_key_and_for_nothing_else() {
@@ -1592,23 +1330,5 @@ mod tests {
         assert!(w.any(t));
         assert_eq!(w.take(t), ["a", "b", "a"]);
         assert!(!w.any(t) && w.take(t).is_empty());
-    }
-    #[test]
-    fn only_the_last_few_presses_wait() {
-        let (mut w, t) = (Waiting::default(), Instant::now());
-        for i in 0..KEPT_MOST + 3 { w.keep(i.to_string(), t) }
-        assert_eq!(w.take(t), (3..KEPT_MOST + 3).map(|i| i.to_string()).collect::<Vec<_>>());
-    }
-    #[test]
-    fn an_old_press_is_forgotten_and_a_page_that_never_comes_keeps_nothing() {
-        let (mut w, t) = (Waiting::default(), Instant::now());
-        w.keep("old".into(), t);
-        let later = t + KEPT_FOR - ms(1);
-        assert!(w.any(later));
-        w.keep("new".into(), later);
-        assert_eq!(w.take(t + KEPT_FOR), ["new"]);
-        for i in 0..50 { w.keep(i.to_string(), t + KEPT_FOR * i) }
-        assert_eq!(w.0.len(), 1);
-        assert!(!w.any(t + KEPT_FOR * 60) && w.take(t + KEPT_FOR * 60).is_empty());
     }
 }

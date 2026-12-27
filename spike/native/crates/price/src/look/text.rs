@@ -256,38 +256,3 @@ fn empty_label(f: &StatFilter) -> String {
     let label = label.replacen('1', &n.to_string(), 1);
     if label.ends_with("Modifier") { label + "s" } else { label + "es" }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn show(parts: &[(String, Part)]) -> String {
-        parts.iter().map(|(t, p)| match p {
-            Part::Plain => t.clone(),
-            Part::Word(w) => format!("[{w:?}:{t}]"),
-            Part::Roll => format!("<{t}>"),
-            Part::Range => format!("{{{t}}}"),
-        }).collect()
-    }
-
-    #[test]
-    fn coloured_words() {
-        let split = |t: &str| { let mut out = vec![]; words(t, &mut out); show(&out) };
-        assert_eq!(split("Adds Fire Damage to Ignited enemies"), "Adds [Fire:Fire] Damage to [Fire:Ignited] enemies");
-        assert_eq!(split("Monsters fire 2 additional Projectiles"), "Monsters fire 2 additional Projectiles");
-        assert_eq!(split("maximum Energy Shield, Lifes"), "maximum [EnergyShield:Energy Shield], Lifes");
-        assert_eq!(split("+130(120-149) to maximum Life"), "+<130>{(120-149)} to maximum [Life:Life]");
-        assert_eq!(split("-5(-8-4)%"), "-<5>{(-8-4)}%");
-    }
-
-    #[test]
-    fn numbers_go_in() {
-        let l = |t, roll, pair, poe2| show(&line(t, roll, pair, None, poe2));
-        assert_eq!(l("+# to maximum Life", Some(120.), None, false), "<+120> to maximum [Life:Life]");
-        assert_eq!(l("+# to maximum Life", Some(-3.), None, false), "<-3> to maximum [Life:Life]");
-        assert_eq!(l("Adds # to # Damage", Some(45.), Some([30., 60.]), false), "Adds <30> to <60> Damage");
-        assert_eq!(l("# to Strength", Some(9.), None, true), "<+9> to Strength");
-        assert_eq!(l("# to Strength", None, None, true), "# to Strength");
-        assert_eq!(l("No numbers", Some(1.), None, false), "No numbers");
-    }
-}

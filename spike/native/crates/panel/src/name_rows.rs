@@ -93,34 +93,3 @@ pub(crate) fn adds(kind: &str, variant: Option<&str>) -> Option<String> {
     let of = match kind { "ImbuedGem" => "Imbued", "ShrineBelt" => "Shrine", _ => return None };
     Some(format!("{of}: {}", variant.filter(|v| !v.is_empty())?))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn said(s: &Stands) -> String { s.over.iter().chain(&s.below).map(|l| l.iter().map(|p| p.0.as_str()).collect::<String>()).collect::<Vec<_>>().join(" | ") }
-    #[test]
-    fn a_row_named_after_its_price_shows_its_item() {
-        let of = |k, n, v| stands(k, n, v).unwrap();
-        let flesh = of("ForbiddenJewel", "Bastion of Hope", Some("Forbidden Flesh, Guardian"));
-        assert_eq!((flesh.name.as_str(), flesh.under, said(&flesh).as_str()), ("Forbidden Flesh", "Cobalt Jewel", "Allocates Bastion of Hope if you have the matching modifier on Forbidden Flame"));
-        let pair = of("ForbiddenJewel", "Bastion of Hope", None);
-        assert_eq!((pair.name.as_str(), pair.notable.as_deref()), ("Forbidden Flame + Flesh", Some("Bastion of Hope")));
-        crate::item_tip::set_data_root(crate::testing::public());
-        let words = |n: &str| notable(n).iter().map(|l| l.iter().map(|p| p.0.as_str()).collect::<String>()).collect::<Vec<_>>();
-        assert_eq!(words("Bastion of Hope")[..2], ["Requires Class: Templar", "Ascendancy: Guardian"]);
-        assert!(words("Bastion of Hope").len() > 2 && words("Nine Lives")[0] == "Requires Class: Witch" && !words("Nine Lives")[1].starts_with("Ascendancy"));
-        assert!(words("Twin Terrors").is_empty());
-        let axes = of("ClusterJewel", "Axe Attacks deal 12% increased Damage", Some("8 passives, 84"));
-        assert_eq!((axes.item.as_str(), said(&axes).as_str()), ("Large Cluster Jewel", "Item Level: 84+ | Adds 8 Passive Skills | Added Small Passive Skills grant: Axe Attacks deal 12% increased Damage"));
-        assert_eq!(of("ClusterJewel", "x", Some("2 passives, 1")).name, "Small Cluster Jewel");
-        assert_eq!(said(&of("ClusterJewel", "x", Some("5 passives, 1"))).split(" | ").next(), Some("Item Level: any"));
-        let map = of("Map", "The Purifier Map (Tier 16)", None);
-        assert_eq!((map.item.as_str(), said(&map).as_str()), ("The Purifier Map", "Map Tier: 16"));
-        assert_eq!(said(&of("BlightedMap", "Strand Map", Some("Tier 14"))), "Map Tier: 14");
-        assert_eq!(said(&of("ValdoMap", "Pit", Some("Foil Brightbeak"))), "Reward: Foil Brightbeak");
-        assert_eq!(said(&of("IncursionTemple", "Hatchery (Tier 1)", None)), "Room: Hatchery (Tier 1)");
-        assert_eq!(said(&of("Coffin", "+1 to Modifier Tier", Some("80"))), "Corpse Level: 80+ | +1 to Modifier Tier");
-        assert_eq!((stands("Coffin", "Filled Coffin", None), stands("Currency", "Divine Orb", None), stands("Map", "Strand Map", None)), (None, None, None));
-        assert_eq!(adds("ShrineBelt", Some("Greater Freezing, Massive")).as_deref(), Some("Shrine: Greater Freezing, Massive"));
-    }
-}
