@@ -904,3 +904,21 @@ fn poe2_the_day_turns() {
     rests(&app);
     assert_eq!(today(&h.state().unwrap()).0, after);
 }
+/// What an unidentified unique sells for can be looked up by another window at any time.
+#[test]
+fn poe2_an_unidentified_one_looked_up_later() {
+    let (app, _all, h) = made(true);
+    let d = data(true);
+    let u = d.items("\"namespace\":\"UNIQUE\"", &[]).find(|i| woke_net::prices::variable::is_variable(&i.ref_name, true) && {
+        let one = woke_net_worth::item::Item { type_line: i.unique.as_ref().unwrap().base.clone(), frame: 3, icon: i.icon.clone(), ..Default::default() };
+        woke_net_worth::item::Uniques::read(&d).by_art(&one) == Some(&*i.ref_name)
+    }).expect("one that is told by its picture");
+    let mut it = orb("1", &u.unique.as_ref().unwrap().base, 1, "accessory", Value::Null);
+    (it["frameType"], it["icon"]) = (json!(3), json!(u.icon));
+    *app.sync.lock().unwrap() = synced("L", T0, json!([it]));
+    let s = again(&app, &h);
+    assert_eq!((sum(&s), s.two.as_ref().unwrap().unpriced), (Some(0.), 1));
+    *app.unids.lock().unwrap() = json!({ u.ref_name.to_string(): 77 });
+    assert_eq!(sum(&again(&app, &h)), Some(77.));
+    assert_eq!(sum(&again(&app, &h)), Some(77.));
+}

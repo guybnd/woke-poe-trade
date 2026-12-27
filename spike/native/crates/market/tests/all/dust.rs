@@ -88,3 +88,5 @@ fn ticks_limits_and_counts() {
     assert_eq!((s.bought.len(), &s.counts, app.ops().iter().filter(|o| *o == "ninja-overview").count()), (1, &None, 6));
     end(&all, &app);
 }
+#[test]
+fn what_is_typed() { for c in lines("dust-typed") { let t = c[0].as_str().unwrap(); same(t, json!([Limit::Dust.read(t), Limit::Gold.read(t)]), &json!([c[1], c[2]])) } }

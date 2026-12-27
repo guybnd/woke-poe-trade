@@ -271,4 +271,36 @@ mod tests {
         let mode = |m: &str, skip: bool| of(serde_json::json!({ "skipThin": skip, "priceModes": { "Yoke of Suffering": m }, "dropToggles": { id: { "Decaying Fragment": false } } }));
         assert_eq!([mode("min", false), mode("median", false), mode("median", true), mode("unid", false)], [0.5, 1.5, 2., 0.]);
     }
+    #[test]
+    fn no_map_price_no_profit() {
+        let f = facts_at(&|_| None, &Prefs::default());
+        assert!(f.columns.iter().all(|c| c.profit.is_none() && c.loot == 0.));
+        assert!(f.vaults.iter().all(|v| v.typical.is_none()));
+    }
+    /// The shares, vaults and typical picks today's app gives (goldens/price/maps-golden.ts).
+    #[test]
+    fn as_todays_app() {
+        use std::io::{BufRead, BufReader};
+        let file = std::fs::File::open(concat!(env!("CARGO_MANIFEST_DIR"), "/../../goldens/price/maps-poe1.ndjson.gz")).expect("goldens");
+        let today = BufReader::new(flate2::read::GzDecoder::new(file)).lines()
+            .map(|l| serde_json::from_str::<serde_json::Value>(&l.unwrap()).unwrap()).find(|g| g["nightmare"].is_array()).expect("a line for it");
+        // As in the golden script: one chaos a letter of its name.
+        let f = facts_at(&|name| Some(name.encode_utf16().count() as f64), &Prefs::default());
+        let maps = today["nightmare"].as_array().unwrap();
+        assert_eq!(maps.len(), f.columns.len());
+        for m in maps {
+            let map = MAPS.iter().find(|x| m[0] == x.name).expect("map");
+            let column = f.columns.iter().find(|c| c.name == map.name).unwrap();
+            assert_eq!(m[2], f.vaults[column.vault.unwrap()].name.as_str());
+            for part in m[1].as_array().unwrap() {
+                let share = copies(map, part[0].as_str().unwrap().strip_suffix(" Fragment").unwrap(), PER_KILL);
+                assert!((share - part[1].as_f64().unwrap()).abs() < 1e-9, "{} {part}: {share}", map.name);
+            }
+        }
+        for v in today["vaults"].as_array().unwrap() {
+            let mine = f.vaults.iter().find(|m| v[0] == m.name.as_str()).expect("vault");
+            assert_eq!(v[1], serde_json::json!(mine.maps), "{}", mine.name);
+            assert!((mine.typical.unwrap() - v[2].as_f64().unwrap()).abs() < 1e-6, "{}: {:?}, today {}", mine.name, mine.typical, v[2]);
+        }
+    }
 }

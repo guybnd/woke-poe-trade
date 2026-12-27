@@ -7,6 +7,7 @@ use woke_feature::*;
 use woke_map_mods::entry::Entry;
 use woke_map_mods::feature::{CARD, Card, Count, Do, KIND, List, MapMods, Shown};
 use woke_map_mods::token::Min;
+use woke_map_mods::poe2::trials::Danger;
 use woke_price::maps::settings::Rating;
 use woke_settings::Game;
 
@@ -258,4 +259,26 @@ fn the_paste_key_is_there_while_a_mod_is_rated() {
         p.h.act(Do::Rate(list, vec![key.into(), "Area contains two Unique Bosses".into()], Rating::Ok));
         until("nothing rated good", &|k| k.is_none());
     }
+}
+#[test]
+fn what_the_poe2_window_changes() {
+    use woke_map_mods::search::Number;
+    let p = Play::new(Game::Poe2, json!([]), "Dawn of the Hunt");
+    p.copy(WAYSTONE, 100.);
+    p.h.act(Do::Window(true));
+    p.does(Do::Number(Number::Rarity, Some(40.)), |e| e.numbers() == [(Number::Rarity, 40.)]);
+    p.does(Do::Tab("tablet"), |e| e.raw["poe2"]["kind"] == "tablet");
+    // Another tab keeps the paste key's.
+    p.does(Do::Tab("planner"), |e| e.raw["poe2"]["tab"] == "planner" && e.raw["poe2"]["kind"] == "tablet");
+    p.does(Do::Remnant("A\nB".into(), Rating::Deadly), |e| e.set.poe2.expedition.ratings.get("A\nB") == Some(Rating::Deadly));
+    let two = p.until("book", |s| s.book.is_some()).book.clone().unwrap();
+    let trials = two.two().unwrap().trials.as_ref().unwrap();
+    let key = trials.chaos[0].key();
+    p.does(Do::Trial(key.clone(), Danger::Deadly), |e| e.raw["poe2"]["trials"]["ratings"][&key] != Value::Null);
+    let plan = p.until("plan", |s| s.plan.is_some()).plan.clone().unwrap();
+    p.h.act(Do::PlanTick(plan.rows[0].key.clone()));
+    p.h.act(Do::PlanCount(Count::Tier, 15.));
+    p.until("tier", |s| s.plan.as_ref().unwrap().tier == 15.);
+    p.h.act(Do::Trade);
+    p.until("trade", |_| p.app.did.lock().unwrap().iter().any(|d| d.starts_with("link https://www.pathofexile.com/trade2/search/poe2/Dawn%20of%20the%20Hunt?q=")));
 }
