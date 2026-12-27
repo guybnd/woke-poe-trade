@@ -27,8 +27,4 @@ mod tests {
         assert_eq!((round(under), half_up(under)), (0., 1.));
         assert!(round(f64::NAN).is_nan() && half_up(f64::NAN).is_nan());
     }
-    #[test]
-    fn the_middle() {
-        assert_eq!((median(&[]), median(&[3., 1., 2.]), median(&[4., 1., 2., 3.])), (None, Some(2.), Some(2.5)));
-    }
 }

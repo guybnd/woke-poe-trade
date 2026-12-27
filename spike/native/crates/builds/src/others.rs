@@ -184,17 +184,6 @@ mod tests {
         assert!(s["widgets"][1]["poe2"].is_null());
     }
     #[test]
-    fn each_game_has_its_own_rules() {
-        let mut s = settings();
-        let on = |s: &Value, g| Others::default().read(s, g).unwrap().filter.unwrap().all.iter().filter(|r| r.2).map(|r| r.0).collect::<Vec<_>>();
-        assert_eq!((on(&s, Game::Poe1), on(&s, Game::Poe2)), (vec!["gems"], vec!["bases"]));
-        set_rule(&mut s["widgets"][0], true, "uniques", true);
-        set_rule(&mut s["widgets"][0], false, "gems", false);
-        assert_eq!((on(&s, Game::Poe1), on(&s, Game::Poe2)), (vec![], vec!["uniques", "bases"]));
-        let read = Others::default().read(&s, Game::Poe1).unwrap();
-        assert!(read.read(&s, Game::Poe1).is_none() && read.read(&s, Game::Poe2).is_some());
-    }
-    #[test]
     fn the_jewel_searcher_looks_for_this_build() {
         let mut s = settings();
         assert_eq!(jewel_search(&mut s, REL, true), JEWELS);

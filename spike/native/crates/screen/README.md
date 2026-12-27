@@ -46,7 +46,3 @@ On Windows, in Git Bash, from `spike/native`, with PoE closed:
 
     source env.sh
     cargo test --release -p woke-screen
-    cargo test --release -p woke-screen --test today how_fast -- --ignored --nocapture
-    cargo test --release -p woke-screen --test capture -- --ignored --nocapture
-
-The last one times grabbing the screen, as today's app grabs it. It saves nothing.

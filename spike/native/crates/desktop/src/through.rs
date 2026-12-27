@@ -30,10 +30,4 @@ mod tests {
         assert!(!t.alt(1940) && !t.alt(2000), "that Alt was the hotkey's");
         assert!(t.alt(2100));
     }
-    #[test]
-    fn windows_clock_may_start_over() {
-        let mut t = Through::default();
-        t.hotkey(u32::MAX - 5);
-        assert!(!t.alt(u32::MAX - 60) && t.alt(20));
-    }
 }

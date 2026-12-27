@@ -1,5 +1,5 @@
 // What is drawn over the game's own tree, as TreeOverlay.vue and AtlasOverlay.vue put it
-// together. Read by crates/builds/tests/overlay.rs and crates/on-tree/tests/atlas.rs.
+// together. Read by crates/builds/tests/all/overlay.rs and crates/on-tree/tests/atlas.rs.
 import fs from 'fs'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'

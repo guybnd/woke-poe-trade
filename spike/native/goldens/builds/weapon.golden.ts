@@ -1,6 +1,6 @@
 // What a PoE 1 build's weapons do, as today's item tooltip works it out: every
 // item of goldens/loot/build-poe1, and made-up mods on each kind of base. Read by
-// crates/builds/tests/weapon.rs. PoE 2's have no numbers of their own today.
+// crates/builds/tests/all/weapon.rs. PoE 2's have no numbers of their own today.
 import fs from 'fs'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'
