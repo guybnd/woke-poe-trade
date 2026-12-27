@@ -90,6 +90,8 @@ fn a_press_before_it_was_ever_used() {
         p.told();
         p.copy(text, 100.);
         p.until("other side", |_| p.app.entry(CARD)["anchor"]["pos"] == "cl");
+        // The place is written before the card is opened: without this wait the fourth opening came after the cut.
+        p.until("each press opened it", |_| p.app.did.lock().unwrap().len() == 4);
         p.app.did.lock().unwrap().truncate(2);
         // Another tool's copy isn't ours.
         p.all.told(topics::ITEM, &json!({ "target": "price-check", "text": "x", "position": { "x": 1, "y": 1 } }));
