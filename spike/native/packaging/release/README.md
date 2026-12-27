@@ -12,7 +12,7 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 | `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |
 | `notes.md` | the text of the GitHub release |
 | `../real.json` | the real app: its names and addresses. `../last-of-today.mjs` sets the last version of today's app |
-| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with every test, in groups at the same time, and the signed build record. A new module is tested in the group `rest` by itself. The PC there is set to Melbourne time, which the recorded answers are from. Starts only by hand, once per release: a push or a merge starts nothing. It can't make a release |
+| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with every test, the ones on a screen too, and the signed build record. The test programs are compiled on Linux and run on Windows (`tools/release-tests.mjs`); a new module is in by itself. The PC there is set to Melbourne time, which the recorded answers are from. Starts only by hand, once per release: a push or a merge starts nothing. It can't make a release |
 
 ## The number
 
@@ -115,7 +115,7 @@ Merging a feature starts nothing on GitHub. The long run happens once, when a re
 2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"`. GitHub builds that
    version and runs every test. It takes the branch as it is at that moment: what lands later isn't in it. To take
    that in too, end the run with `gh run cancel <run>` and start it again. Without the words it is a dry run.
-   Start nothing else on GitHub until it is done: this account gets about 20 machines at once, a release takes 12 of
+   Start nothing else on GitHub until it is done: this account gets about 20 machines at once, a release takes 5 of
    them, and whatever finds none waits. On 27 December 2026 a run waited because the others' checks had them all.
 3. The files wait in a draft release, `native-ahead-<version>`. Only who may write to the repository sees it, and it is
    never published itself. Until then, about a minute, they are on the run's page, which is public.
@@ -127,8 +127,12 @@ Merging a feature starts nothing on GitHub. The long run happens once, when a re
    well, take this step out of here.
 6. The rollout, below.
 
+The tests on a screen play the app in both games (`tools/test/README.md`). They play one compiled in the same run with
+quicker settings, not the very program that goes out. Their logs and pictures stay on the run's page for a week, as `screen`.
+
 A failed test stops the release: the files get no build record, and `testers` refuses files without one. A test that
-is wrong itself is put right first. For one that failed by chance: `gh run rerun <run> --failed`.
+is wrong itself is put right first. For one that failed by chance: `gh run rerun <run> --failed`,
+on the same day, as what the tests run is kept that long.
 
 **On Linux or on Windows.** The programs for players are compiled on GitHub's Linux machine, which is about 10 minutes
 quicker. The way back is one more word in the same line, `-f built_on=windows`: same steps, same checks, same signing.
