@@ -11,7 +11,9 @@ if ! command -v cc > /dev/null || ! command -v cargo > /dev/null; then
   T=$1 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   version=$(sed -n 's/^ARG RUST_VERSION=//p' "$here/Dockerfile" | tr -d '\r')
   sha=$(sed -n 's/^ARG RUST_SHA256=//p' "$here/Dockerfile" | tr -d '\r')
-  packages=$(grep -oP '(?<=--no-install-recommends )build-essential .*(?= \\)|^ +libwayland-dev .*(?= \\)' "$here/Dockerfile" | tr '\n' ' ')
+  packages=$(grep -oP '(?<=--no-install-recommends )build-essential .*(?= \\)|^ +libwayland-dev .*(?= \\)' "$here/Dockerfile" | tr '\n' ' ') || true
+  if [ -z "$version" ] || [ -z "$sha" ] || [ -z "$packages" ]; then
+    echo "scripts/devbox-runner/Dockerfile here doesn't name Rust and the packages for the native check: take it from the same branch as native-tools.sh."; return 1; fi
   key=$(cat "$here/Dockerfile" "${BASH_SOURCE[0]}" | sha256sum | cut -c1-64)
   if [ "$(cat "$T/ready" 2> /dev/null)" != "$key" ]; then (
     set -euo pipefail
@@ -39,7 +41,7 @@ if ! command -v cc > /dev/null || ! command -v cargo > /dev/null; then
     rm -rf unpacked rust.tar.xz debs cache lists
     echo "$key" > ready
   )
-  [ "$(cat "$T/ready" 2> /dev/null)" = "$key" ] || return 1; fi
+  [ "$(cat "$T/ready" 2> /dev/null)" = "$key" ] || { echo "The tools for the native check couldn't be fetched or unpacked: see above."; return 1; }; fi
   export PATH="$T/bin:$PATH:$T/rust/bin:$T/root/usr/bin"
   export LD_LIBRARY_PATH="$T/root/usr/lib/x86_64-linux-gnu"
   export PKG_CONFIG_SYSROOT_DIR="$T/root" PKG_CONFIG_LIBDIR="$T/root/usr/lib/x86_64-linux-gnu/pkgconfig:$T/root/usr/share/pkgconfig"
