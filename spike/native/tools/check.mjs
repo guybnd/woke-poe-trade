@@ -107,15 +107,22 @@ export async function both (one, stop, need) {
 /** On GitHub the commit says what to do. Its parent is what it is compared with, whatever the workflow thinks. */
 export const there = (argv, message) => { const rest = [...argv, ...asked(message)], at = rest.indexOf('--base'); if (at >= 0 && message.startsWith('Check of ')) rest[at + 1] = 'HEAD^'; return rest }
 
-/** The modules whose tests for this change need Windows. */
-const needs = onto => { const { files, a } = picked(['--base', onto ?? execFileSync('git', ['merge-base', 'origin/native-release-prep', 'HEAD'], { cwd: native, encoding: 'utf8' }).trim()], modules(), null); return onWindows(files, a.tests) }
+/** What a merge still has to test. `need`: the modules among it that need Windows. `skip`: those that passed already, on
+    whatever machine, and that nothing since could change: a second round because somebody else merged in between tests
+    only what theirs reaches of ours. */
+export function left (which, was, all = modules()) {
+  const { files, a, done } = picked(which, all, was)
+  return { need: onWindows(files, a.tests).filter(m => !done.has(m)), skip: a.tests.filter(m => done.has(m)) }
+}
 
 async function main (argv) {
   const at = argv.indexOf('--onto'), [, onto] = at < 0 ? [] : argv.splice(at, 2)
   if (argv.includes('--both')) {
-    const rest = argv.filter(a => a !== '--both'), was = sum(native), from = Date.now()
+    const was = sum(native), from = Date.now(), { need, skip } = left(['--base', onto ?? execFileSync('git', ['merge-base', 'origin/native-release-prep', 'HEAD'], { cwd: native, encoding: 'utf8' }).trim()], was)
+    const rest = [...argv.filter(a => a !== '--both'), ...(skip.length ? [`--skip=${skip}`] : [])]
+    if (skip.length) console.log(`Passed before, and nothing since could change it: ${skip.join(', ')}`)
     const one = async (...a) => (await run(process.execPath, [fileURLToPath(import.meta.url), ...a, ...rest, ...(onto ? ['--onto', onto] : [])], { env: { ...process.env, WOKE_NO_NOTES: '1' }, each: l => { console.log(`${a[0] === '--github' ? 'GitHub' : 'devbox'} | ${l}`); return true } })).code
-    const code = devbox(native) ? await both(one, () => stopGithub(native, rest), needs(onto)) : await one('--github')
+    const code = devbox(native) ? await both(one, () => stopGithub(native, rest), need) : await one('--github')
     note(native, 'build', from, Date.now(), { waited: 0, command: 'check on two machines' })
     if (!code && rest.includes('--joined')) remember(native, was)
     return code
@@ -147,7 +154,10 @@ async function main (argv) {
 
 async function check (argv) {
   const from = Date.now(), at = argv.indexOf('--base'), base = at < 0 ? [] : argv.splice(at, 2)
-  const joined = argv.includes('--joined'), windows = argv.find(a => a.startsWith('--windows='))?.slice(10).split(',').filter(Boolean), only = argv.filter(a => !a.startsWith('--')), all = modules(), was = sum(native), { files, a, done } = picked(base, all, joined ? was : null)
+  const names = flag => argv.find(a => a.startsWith(flag))?.slice(flag.length).split(',').filter(Boolean), joined = argv.includes('--joined'), windows = names('--windows='), skip = names('--skip='), was = sum(native)
+  // They passed on another machine, and are the same here.
+  if (skip?.length) remember(native, was, skip)
+  const only = argv.filter(a => !a.startsWith('--')), all = modules(), { files, a, done } = picked(base, all, joined ? was : null)
   // For joining all that a merge tests, in one go. Not what passed here before and nothing since could change.
   const wanted = !joined && a.changed.length ? a.changed : a.tests, here = (windows ?? wanted).filter(runsHere), which = here.filter(m => !done.has(m))
   if (!windows && here.length < wanted.length) console.log(`Not tested here: ${wanted.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows. join.mjs has them run there.`)

@@ -9,8 +9,8 @@ import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { keepPictures } from './github.mjs'
-import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
+import { sum } from './passed.mjs'
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'devbox.sh')
 /** `{ "host": "name@address", "key": "C:/...", "work": "/home/..." }`, in the cache folder all worktrees share. */
@@ -26,8 +26,8 @@ export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = c
   if (!box) return 3
   const from = Date.now(), git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
   const how = ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8'], [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : process.platform === 'linux' ? ['setsid', '--wait', 'bash'] : ['bash']
-  const was = sum(cwd)
   onto ??= git(['merge-base', 'origin/native-release-prep', 'HEAD'])
+  const was = sum(cwd)
   const commit = git(['commit-tree', was, '-p', onto, '-m', 'Check'])
   const name = `${path.basename(git(['rev-parse', '--show-toplevel'])).replace(/[^\w-]/g, '')}-${process.pid}`
   try { git(['push', '-q', `${box.host ? `ssh://${box.host}` : ''}${box.work}/native-checks`, `${commit}:refs/checks/${name}`], box.host ? { GIT_SSH_COMMAND: `ssh ${how.map(h => `'${h}'`).join(' ')}` } : {}) } catch (e) {
@@ -47,7 +47,6 @@ export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = c
     note(cwd, 'build', from, from + all, { waited: Math.max(0, all - (there?.ms ?? all)), command: 'check on the devbox' })
     if (to && there) keepPictures(got, path.join(to, there.platform), say)
     say(`${code ? 'FAILED' : 'Fine'} on the devbox: ${Math.round(all / 1000)} s in all.`)
-    if (!code && args.includes('--joined') && !args.includes('--linux')) remember(cwd, was)
     return code ? 1 : 0
   } finally { fs.rmSync(got, { recursive: true, force: true }) }
 }
