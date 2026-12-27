@@ -6,7 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use woke_net::http::Headers;
 
 /// Sixty for sale. `page` answers a page of listings in its own way, by which page it is.
-fn sells(page: impl Fn(usize) -> Option<Result<Response, String>> + Send + Sync + 'static) -> (Trade, Arc<AtomicUsize>) {
+fn sells(page: impl Fn(usize) -> Option<Result<Response, String>> + Send + Sync + 'static) -> (Trade, Arc<AtomicUsize>) { sold_by(|i| format!("row{i}"), page) }
+/// `who`: whose each listing is.
+fn sold_by(who: impl Fn(u32) -> String + Send + Sync + 'static, page: impl Fn(usize) -> Option<Result<Response, String>> + Send + Sync + 'static) -> (Trade, Arc<AtomicUsize>) {
     let pages = Arc::new(AtomicUsize::new(0));
     let count = pages.clone();
     (Arc::new(move |req| {
@@ -18,7 +20,7 @@ fn sells(page: impl Fn(usize) -> Option<Result<Response, String>> + Send + Sync 
         let mut answer = super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| json!({
             "id": id, "item": { "ilvl": 84, "identified": true }, "listing": {
                 "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": id[3..].parse::<u32>().unwrap() + 1, "currency": "chaos" },
-                "account": { "name": format!("{id}#1234"), "lastCharacterName": id, "online": {} }, "whisper": "@x hi" }
+                "account": { "name": format!("{}#1234", who(id[3..].parse().unwrap())), "lastCharacterName": id, "online": {} }, "whisper": "@x hi" }
         })).collect::<Vec<_>>() }))?;
         // As the real site: every answer says how much it allows.
         answer.headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:60:60"), ("X-Rate-Limit-Ip-State", "1:60:0")]);
@@ -73,19 +75,26 @@ fn a_refused_page_counts_down_and_asks_nothing_poe1(cx: &mut TestAppContext) { a
 
 /// The next item in the window, or another window: pages still waiting their turn aren't sent.
 fn an_item_gone_asks_no_more_pages(game: Game, name: &str, cx: &mut TestAppContext) {
+    // Nine of ten are one seller's: it loads on for more sellers, to the last page.
+    let who = |i: u32| if i % 10 == 0 { format!("row{i}") } else { "one".into() };
+    {
+        let (site, pages) = sold_by(who, |_| None);
+        let mut o = open(game, &item(game, name), site, |p, _| p, cx);
+        o.step("search");
+        o.until("all six pages", |_, _| pages.load(Ordering::Relaxed) == 6);
+    }
     let (tell, wait) = std::sync::mpsc::channel::<()>();
     let wait = std::sync::Mutex::new(wait);
-    // Nine of ten are one seller's: it loads on until enough sellers are in.
-    let (site, pages) = sells(move |n| { if n == 0 { let _ = wait.lock().unwrap().recv(); } None });
+    let (site, pages) = sold_by(who, move |n| { if n == 0 { let _ = wait.lock().unwrap().recv(); } None });
     let mut o = open(game, &item(game, name), site, |p, _| p, cx);
     o.step("search");
-    o.until("the first page asked for", |_, _| pages.load(Ordering::Relaxed) >= 1);
+    // These two go out together, and the second can be a while after the first on a busy machine.
+    o.until("the first two pages asked for", |_, _| pages.load(Ordering::Relaxed) == 2);
     o.panel.update(o.cx, |p, _| p.listings = None);
-    let before = pages.load(Ordering::Relaxed);
     tell.send(()).unwrap();
     std::thread::sleep(Duration::from_millis(150));
     o.cx.run_until_parked();
-    assert!(before <= 2 && pages.load(Ordering::Relaxed) == before, "{before} then {}", pages.load(Ordering::Relaxed));
+    assert_eq!(pages.load(Ordering::Relaxed), 2);
 }
 
 #[gpui::test]

@@ -1,5 +1,5 @@
-// OCR tests: the vision worker's code (opencv + tesseract, as shipped with
-// APT) reads the screenshots in fixtures/screens, and the overlay's parsers
+// OCR tests: the vision worker's code (tesseract, as shipped with the
+// app) reads the screenshots in fixtures/screens, and the overlay's parsers
 // turn the text into map mods / essences. Each screenshot's .json says what
 // should come out. They're real 2560x1440 game screenshots, blacked out away
 // from the tooltip to keep them small; main/ocr-bench reads the same ones and
@@ -17,8 +17,8 @@ import { parseAreaModLines } from '../../renderer/src/web/woke/death-recap/area-
 const require = createRequire(import.meta.url)
 const SCREENS = path.resolve(__dirname, '../fixtures/screens')
 const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.resolve(__dirname, '../.cache/cv-ocr')
-const haveOcr = fs.existsSync(path.join(OCR_DIR, 'opencv.js'))
-// The model the app's scans read with (map-scan.ts useScanModel).
+const haveOcr = fs.existsSync(path.join(OCR_DIR, 'tesseract-core-simd.js'))
+// The model the app's scans read with (map-scan.ts readScanModel).
 const SCAN_MODEL = path.resolve(__dirname, '../../renderer/public/data/ocr/poe.traineddata')
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -174,6 +174,14 @@ describe.skipIf(!haveOcr)('OCR on game screenshots', () => {
       expect(mono?.essences.map(e => e.name), `read:\n${lines.join('\n')}`).toEqual(screen.essences)
     })
   }
+
+  it("an essence label's monster mods are not read, only its essences", () => {
+    const img = loadScreen('essence-real-21.png')
+    const at = { cursor: { x: 1780, y: 710 }, instant: true, stableSig: null, lastReadSig: null }
+    const read = (r: { lineImages: unknown[] }) => r.lineImages.map(l => V.ocrLine(l))
+    expect(read(V.scanTooltip(img, at)).length).toBe(5)
+    expect(read(V.scanEssenceLabel(img, at))).toEqual(['Wailing Essence of Doubt', 'Weeping Essence of Woe'])
+  })
 
   for (const screen of screens('essence-all')) {
     it(`whole-screen essence read finds every label in ${screen.file}`, () => {

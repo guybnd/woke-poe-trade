@@ -3,19 +3,14 @@
 use crate::saved::{UNCATEGORIZED, View, each, folder_names, text, whole};
 use serde_json::{Value, json};
 use woke_price::saved_search::set_up;
+use woke_tree::saved::{self, entries, entry, id};
 use woke_tree::{Change, paths};
 
 /// The game's list in the tool's entry, made the first time something is put into it.
 pub fn list_mut(tool: &mut Value, poe2: bool) -> &mut Value {
     set_up(tool);
-    if poe2 && !tool["poe2"].is_object() { tool["poe2"] = json!({}) }
-    let list = if poe2 { &mut tool["poe2"] } else { tool };
-    if !list["entries"].is_array() { list["entries"] = json!([]) }
-    list
+    saved::list_mut(tool, poe2)
 }
-fn entries(list: &mut Value) -> &mut Vec<Value> { list["entries"].as_array_mut().expect("list_mut makes it") }
-fn id(e: &Value) -> i64 { whole(&e["id"]).unwrap_or(0) }
-fn entry(list: &mut Value, of: i64) -> Option<&mut Value> { entries(list).iter_mut().find(|e| id(e) == of) }
 fn put(v: &mut Value, key: &str, to: Option<Value>) {
     match to { Some(to) => v[key] = to, None => if let Some(o) = v.as_object_mut() { o.remove(key); } }
 }
@@ -42,16 +37,12 @@ pub fn apply(list: &mut Value, change: &Change) {
             }
             if let Some(last) = list["lastFolder"].as_str().filter(|l| paths::is_under(l, from)) { list["lastFolder"] = paths::moved(last, from, to).into() }
         }
-        // One that came meanwhile goes last.
-        Change::Order(ids) => entries(list).sort_by_key(|e| ids.iter().position(|i| *i == id(e)).unwrap_or(usize::MAX)),
-        Change::Refile(i, folder) => if let Some(e) = entry(list, *i) { e["category"] = folder.as_str().into() },
-        Change::Rename(i, name) => if let Some(e) = entry(list, *i) { e["name"] = name.as_str().into() },
         Change::Folders(f) => {
             set_folders(list, f.kept.iter().cloned());
             list["closedFolders"] = json!(f.closed);
         }
         Change::OwnOrder => list["sort"] = "manual".into(),
-        Change::Select(_) | Change::Open(_) | Change::Remove(_) | Change::Copy(_) | Change::Note(_) | Change::Focus(_) => {}
+        _ => saved::apply(list, change),
     }
 }
 /// The builds whose Trades tab shows a folder go on showing it (build-links.ts). `poe2`: whose list it is.

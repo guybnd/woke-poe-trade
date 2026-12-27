@@ -13,7 +13,7 @@ export default {
   root: path.resolve(here, '../../../../renderer'),
   resolve: {
     alias: [
-      { find: /^vue-i18n$/, replacement: path.join(here, 'i18n.ts') },
+      { find: /^@\/web\/i18n$/, replacement: path.join(here, 'i18n.ts') },
       ...Object.entries(base.resolve!.alias as Record<string, string>).map(([find, replacement]) => ({ find, replacement }))
     ]
   },

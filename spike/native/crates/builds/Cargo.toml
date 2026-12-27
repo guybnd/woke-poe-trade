@@ -18,7 +18,6 @@ woke-pob = { path = "../pob" }
 woke-search-rows = { path = "../search-rows" }
 woke-searches = { path = "../searches" }
 woke-settings = { path = "../settings" }
-woke-price = { path = "../price" }
 woke-tree = { path = "../tree" }
 woke-ui = { path = "../ui" }
 woke-window = { path = "../window" }

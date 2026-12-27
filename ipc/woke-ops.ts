@@ -202,6 +202,8 @@ export interface WokeOps {
   // App and settings
   'perf-stats': Op<NoArgs, Json>
   'ocr-check': Op<NoArgs, { ok: boolean, message: string | null }>
+  // Loads the screen reader ahead of a read (a scan tool's window was opened).
+  'ocr-warm': Op<NoArgs, { ok: boolean }>
   'hotkey-failures': Op<NoArgs, { failed: string[] }>
   'game-binds': Op<NoArgs, Json[]>
   // Which game this start is for (main/src/woke/game.ts), and the Settings choice.

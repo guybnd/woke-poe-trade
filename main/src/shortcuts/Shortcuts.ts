@@ -3,6 +3,7 @@ import { uIOhook, UiohookKey, UiohookWheelEvent } from '../../native/uiohook'
 import { noteHotkeyFailures } from '../woke/hotkey-failures'
 import { pickActions } from './pick-actions'
 import { makeRepeatGuard } from './repeat-guard'
+import { KeyLog } from './key-log'
 import { isModKey, KeyToElectron, mergeTwoHotkeys, RESERVED_SHORTCUTS, RESCUE_HOTKEY } from '../../../ipc/KeyToCode'
 import { typeInChat, stashSearch } from './text-box'
 import { WidgetAreaTracker } from '../windowing/WidgetAreaTracker'
@@ -29,7 +30,6 @@ const DOUBLE_CLICK_MS = 500
 
 type LineKind = 'stash search' | 'chat command'
 interface GameLine { key: string, at: number, ids: string[] }
-const UiohookToName = Object.fromEntries(Object.entries(UiohookKey).map(([k, v]) => ([v, k])))
 
 export class Shortcuts {
   // woke: last key press anywhere, for whenKeysIdle.
@@ -65,7 +65,8 @@ export class Shortcuts {
       return
     }
     if (this.overlay.isInteractable) {
-      if (!this.overlay.isFocused) {
+      // The overlay can be open with the game still in front: Windows refused it.
+      if (!this.overlay.isFocused && !this.poeWindow.hasFocus) {
         dropped()
         return
       }
@@ -137,8 +138,10 @@ export class Shortcuts {
 
   private isKeyRepeat = makeRepeatGuard()
   private actions: ShortcutAction[] = []
+  private hotkeysOn = false
   private stashScroll = false
   private logKeys = false
+  private readonly keyLog = new KeyLog()
   private areaTracker: WidgetAreaTracker
   private clipboard: HostClipboard
 
@@ -165,17 +168,13 @@ export class Shortcuts {
     this.clipboard = new HostClipboard(logger)
     this.registerRescue()
 
-    this.poeWindow.on('active-change', (isActive) => {
-      process.nextTick(() => {
-        if (isActive === this.poeWindow.isActive) {
-          if (isActive) {
-            this.register()
-          } else {
-            this.unregister()
-          }
-        }
-      })
+    const followFront = () => process.nextTick(() => {
+      if (this.wantsHotkeys === this.hotkeysOn) return
+      if (this.wantsHotkeys) this.register()
+      else this.unregister()
     })
+    this.poeWindow.on('active-change', followFront)
+    this.poeWindow.onBlur(followFront)
 
     this.server.onEventAnyClient('CLIENT->MAIN::user-action', (e) => {
       if (e.action === 'stash-search') {
@@ -201,12 +200,12 @@ export class Shortcuts {
     uIOhook.on('keydown', () => { this.lastKeyAt = Date.now() })
     uIOhook.on('keydown', (e) => {
       if (!this.logKeys) return
-      const pressed = eventToString(e)
+      const pressed = this.keyLog.keydown(e, [RESCUE_HOTKEY, ...this.actions.map(action => action.shortcut)])
       this.logger.write(`debug [Shortcuts] Keydown ${pressed}`)
     })
     uIOhook.on('keyup', (e) => {
       if (!this.logKeys) return
-      this.logger.write(`debug [Shortcuts] Keyup ${UiohookToName[e.keycode] || 'not_supported_key'}`)
+      this.logger.write(`debug [Shortcuts] Keyup ${this.keyLog.keyup(e)}`)
     })
 
     uIOhook.on('wheel', (e) => {
@@ -229,6 +228,7 @@ export class Shortcuts {
     restoreClipboard: boolean
   ) {
     this.stashScroll = stashScroll
+    if (this.logKeys !== logKeys) this.keyLog.reset()
     this.logKeys = logKeys
     this.clipboard.updateOptions(restoreClipboard)
 
@@ -253,13 +253,20 @@ export class Shortcuts {
     // woke: hotkeys used to register only on the next game focus change, so
     // settings that arrived while the game had focus (e.g. the app starting
     // with the game already focused) left new hotkeys dead until an alt-tab.
-    if (this.poeWindow.isActive) {
+    if (this.wantsHotkeys) {
       this.unregister()
       this.register()
     }
   }
 
+  // isActive turns false as the overlay asks for the front. Windows can refuse
+  // it: the player is still in the game then, and needs the hotkeys.
+  private get wantsHotkeys () {
+    return this.poeWindow.isActive || (this.poeWindow.hasFocus && !this.overlay.isFocused)
+  }
+
   private register () {
+    this.hotkeysOn = true
     // woke: keys another program holds, for the toolkit's clash warning.
     const failed: string[] = []
     for (const entry of this.actions) {
@@ -347,6 +354,7 @@ export class Shortcuts {
   }
 
   private unregister () {
+    this.hotkeysOn = false
     globalShortcut.unregisterAll()
     this.registerRescue()
   }
@@ -410,25 +418,6 @@ function isStashArea (mouse: UiohookWheelEvent, poeWindow: GameWindow): boolean 
 
   return (mouse.y > (poeWindow.bounds.y + poeWindow.bounds.height * 154 / 1600) &&
           mouse.y < (poeWindow.bounds.y + poeWindow.bounds.height * 1192 / 1600))
-}
-
-function eventToString (e: { keycode: number, ctrlKey: boolean, altKey: boolean, shiftKey: boolean }) {
-  const { ctrlKey, shiftKey, altKey } = e
-
-  let code = UiohookToName[e.keycode]
-  if (!code) return 'not_supported_key'
-
-  if (code === 'Shift' || code === 'Alt' || code === 'Ctrl') return code
-
-  if (ctrlKey && shiftKey && altKey) code = `Ctrl + Shift + Alt + ${code}`
-  else if (shiftKey && altKey) code = `Shift + Alt + ${code}`
-  else if (ctrlKey && shiftKey) code = `Ctrl + Shift + ${code}`
-  else if (ctrlKey && altKey) code = `Ctrl + Alt + ${code}`
-  else if (altKey) code = `Alt + ${code}`
-  else if (ctrlKey) code = `Ctrl + ${code}`
-  else if (shiftKey) code = `Shift + ${code}`
-
-  return code
 }
 
 function shortcutToElectron (shortcut: string) {

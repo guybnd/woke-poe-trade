@@ -40,7 +40,7 @@ use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
-use woke_desktop::{answers::{self, Beat, Look, Opening}, front::{self, Before, Last}, lifted::{End, Lifted}, quick, snip, through::Through, turns::Turns};
+use woke_desktop::{answers::{self, Beat, Look, Opening}, front::{self, Before, Last}, lifted::{End, Lifted}, meaning, quick, snip, through::Through, turns::Turns};
 use woke_pages::Said;
 use woke_web::above;
 use woke_settings::keys::RESCUE;
@@ -906,7 +906,7 @@ fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
     if let Some((held, _)) = with(|s| s.own_place().and_then(|i| parse_keys(&s.hotkeys[i].shortcut))).filter(|k| k.1 == vk as u32) {
         OWN_HELD.store(with(|s| { s.own_key.told(down, at); s.own_key.held() }), Ordering::SeqCst);
         // No hotkey any more, and Windows gives it to nobody: the overlay has the front, and its thread is at a picture.
-        if down && overlay_unaware(at) && own_beside(held) && own_acts(false, at) {
+        if down && known().unaware(at) && own_beside(held) && own_acts(false, at) {
             log("the overlay's own key before the overlay's thread had the keyboard: it shuts");
             OWN_DONE_KEY.store(vk as u32, Ordering::SeqCst);
             OWN_DONE.store(at, Ordering::SeqCst);
@@ -921,34 +921,31 @@ fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
     }
     // The game got it too: nothing can be done about that.
     let since = with(|s| { s.escape_at = Some(at); quick::escape_after(s.check_at, at) });
-    let after = since.is_some();
     // 0 or less: by the two times it would have been the earlier one, and the check opened.
     if let Some(ms) = since {
         if actions.escaped() { log(format!("Escape after an item's key, during its copy: nothing opens for it, {ms} ms by Windows' clock")) }
         // So that a check that opens in spite of an Escape, with no line at all, means that Windows never told of that key.
         else if ms <= 3000 { log(format!("Escape {ms} ms after an item's key, with no copy under way")) }
     }
-    if after && (with(|s| !s.open) && lock(&OPENING).end()) {
-        not_opened(false);
-        log("Escape right after the check's key, before the overlay was in front: it stays shut");
+    use meaning::Escape;
+    let means = meaning::escape(&known(), &mut lock(&OPENING), at);
+    if matches!(means, Escape::CheckStaysShut | Escape::OwnStaysShut) { not_opened(false) }
+    match means {
+        Escape::NotOurs => return,
+        Escape::CheckStaysShut => return log("Escape right after the check's key, before the overlay was in front: it stays shut"),
+        Escape::CheckShuts => log("Escape right after the check's key, before the overlay was in front: it shuts"),
+        Escape::OwnStaysShut | Escape::OwnShuts => log("Escape right after the overlay's key, before the overlay was in front: it shuts"),
+        Escape::ShutsUnaware => {
+            log("Escape before the overlay's thread had the keyboard: it shuts");
+            ESCAPE_DONE.store(at, Ordering::SeqCst);
+        }
     }
-    else if after && with(|s| s.open && s.check_front.is_some_and(|front| quick::before(at, front))) {
-        log("Escape right after the check's key, before the overlay was in front: it shuts");
-        focus_game_now();
-    }
-    else if own_opening_ends() || with(|s| s.open && s.own_front.is_some_and(|front| quick::before(at, front))) {
-        log("Escape right after the overlay's key, before the overlay was in front: it shuts");
-        focus_game_now();
-    }
-    else if overlay_unaware(at) {
-        log("Escape before the overlay's thread had the keyboard: it shuts");
-        ESCAPE_DONE.store(at, Ordering::SeqCst);
-        focus_game_now();
-    }
+    focus_game_now();
 }
-/// The overlay had the front then, and its thread had yet to hear of it.
-fn overlay_unaware(at: u32) -> bool {
-    with(|s| s.open && !s.kept) && match KNOWS_AT.load(Ordering::SeqCst) { 0 => true, knows => !quick::before(knows, at) }
+/// What [`meaning`] goes by.
+fn known() -> meaning::Known {
+    let (leaving, knows) = (LEAVING.load(Ordering::SeqCst), KNOWS_AT.load(Ordering::SeqCst));
+    with(|s| meaning::Known { open: s.open, kept: s.kept, leaving, own_opens: s.own_opens, check_at: s.check_at, check_front: s.check_front, own_front: s.own_front, knows })
 }
 /// With just what belongs beside the overlay's own key: Space alone is typed.
 fn own_beside(m: HOT_KEY_MODIFIERS) -> bool {
@@ -972,14 +969,21 @@ fn own_ignored(repeats: bool, at: u32) {
 fn own_key_pressed(at: u32) {
     with(|s| s.check_at = None);
     stop_track();
+    let known = meaning::Known { leaving: LEAVING.swap(false, Ordering::SeqCst), ..known() };
+    let means = meaning::own_key(&known, &mut lock(&OPENING));
     // Shut already, but for Windows' word on it.
-    if LEAVING.swap(false, Ordering::SeqCst) && with(|s| std::mem::take(&mut s.open)) {
+    if known.leaving && with(|s| std::mem::take(&mut s.open)) {
         IS_OPEN.store(false, Ordering::SeqCst);
         emit(Event::Focus { game: true, overlay: false });
     }
-    if with(|s| s.open) { focus_game_now() }
-    else if own_opening_ends() { log("the overlay's own key again, before the overlay was there: it stays shut") }
-    else if open_overlay(true).is_some() {
+    match means {
+        meaning::Own::Shuts => focus_game_now(),
+        meaning::Own::StaysShut => { not_opened(false); log("the overlay's own key again, before the overlay was there: it stays shut") }
+        meaning::Own::Opens => own_key_opens(at),
+    }
+}
+fn own_key_opens(at: u32) {
+    if open_overlay(true).is_some() {
         OWN_OPENS.fetch_add(1, Ordering::SeqCst);
         with(|s| (s.own_opens, s.own_asked) = (true, Some(at)));
     }

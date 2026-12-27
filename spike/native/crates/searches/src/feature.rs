@@ -8,7 +8,7 @@ use crate::saved::{Saved, Search, Sort, View};
 use crate::{levelling, link};
 use serde_json::Value;
 use std::sync::Arc;
-use woke_feature::{Cx, Feature, Played, Sound};
+use woke_feature::{Cx, Feature, Note, Notes, Played, Sound};
 use woke_tree::Change;
 
 pub const KIND: &str = "woke-trade-searches";
@@ -23,8 +23,6 @@ pub struct Site {
     /// It brings new results by itself: `woke_pages::signed::LIVE_ROWS` is run on it every `live::EVERY`, seen or not.
     pub live: bool,
 }
-#[derive(Clone, Debug, PartialEq)]
-pub struct Note { pub n: u32, pub text: String, pub undo: bool }
 
 #[derive(Clone, Debug)]
 pub struct Shown {
@@ -88,9 +86,8 @@ pub enum Do {
     Settings,
 }
 
-struct Said { n: u32, text: String, undo: Option<Undo> }
 #[derive(Default)]
-pub struct Searches { poe2: bool, league: String, /** Its entry in the settings, as last read. */ tool: Value, saved: Arc<Saved>, site: Option<Site>, live: Live, visits: u32, notes: u32, note: Option<Said> }
+pub struct Searches { poe2: bool, league: String, /** Its entry in the settings, as last read. */ tool: Value, saved: Arc<Saved>, site: Option<Site>, live: Live, visits: u32, notes: Notes<Undo> }
 
 impl Searches {
     pub fn new() -> Searches { Searches::default() }
@@ -112,8 +109,7 @@ impl Searches {
         out
     }
     fn say(&mut self, text: impl Into<String>, undo: Option<Undo>, cx: &mut Cx<Self>) {
-        self.notes += 1;
-        self.note = Some(Said { n: self.notes, text: text.into(), undo });
+        self.notes.say(text, undo);
         cx.changed();
     }
     fn open(&mut self, id: i64, at: Where, cx: &mut Cx<Self>) {
@@ -173,7 +169,7 @@ impl Feature for Searches {
     fn state(&self) -> Shown {
         Shown {
             poe2: self.poe2, saved: self.saved.clone(), league: self.league.clone(), follow: self.tool["followLeague"] != false, ping: self.tool["liveAlert"] == true, keys: self.tool["enableHotkeys"] != false,
-            site: self.site.clone(), live: self.live.clone(), note: self.note.as_ref().map(|s| Note { n: s.n, text: s.text.clone(), undo: s.undo.is_some() }),
+            site: self.site.clone(), live: self.live.clone(), note: self.notes.now(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) {
@@ -186,7 +182,7 @@ impl Feature for Searches {
         if was.game != cx.played().game {
             // The other game's list: what was open or could be undone was this one's.
             self.close();
-            self.note = None;
+            self.notes = self.notes.cleared();
             (self.poe2, self.tool) = (cx.played().poe2(), Value::Null);
             self.saved = Arc::default();
             self.read(cx);
@@ -212,11 +208,11 @@ impl Feature for Searches {
                 self.say(format!("Deleted \"{folder}\". Its searches are at the top."), Some(undo), cx)
             },
             Do::Copied(n) => self.say(if n == 1 { "Copied the trade link".into() } else { format!("Copied {n} trade links") }, None, cx),
-            Do::Undo(n) => if let Some(undo) = self.note.take_if(|s| s.n == n).and_then(|s| s.undo) {
+            Do::Undo(n) => if let Some(Some(undo)) = self.notes.take(n) {
                 self.at_list(cx, |l| change::undo(l, undo));
                 cx.changed();
             },
-            Do::NoteOver(n) => if self.note.take_if(|s| s.n == n).is_some() { cx.changed() },
+            Do::NoteOver(n) => if self.notes.take(n).is_some() { cx.changed() },
             Do::Rows(visit, rows) => if self.site.as_ref().is_some_and(|s| s.visit == visit && s.live) {
                 let had = self.live.clone();
                 if self.live.hear(rows) && self.tool["liveAlert"] == true { cx.sound(Sound::LiveSearch) }

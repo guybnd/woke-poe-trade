@@ -1,0 +1,1 @@
+- Website: the PoE 2 passive tree picture shows a finished build on the 1.0 tree, all joined up.

@@ -7,6 +7,7 @@
 //! they come and then saves. `Tree` holds only what isn't saved: the picks, the
 //! field that's open and the drag.
 pub mod paths;
+pub mod saved;
 use paths::{Arrow, Drop, No, clean};
 
 #[derive(Clone, Debug, PartialEq)]
