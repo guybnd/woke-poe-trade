@@ -11,6 +11,7 @@ use woke_core::parser::item::ItemRarity;
 use woke_core::{GameData, Namespace, ParsedItem};
 
 pub const SAVED_FROM_PRICE_CHECK: &str = "Saved from price check";
+const WINDOW: &str = "woke-trade-searches";
 const UNCATEGORIZED: &str = "Uncategorized";
 /// The most letters the name box takes.
 pub const NAME_MAX: usize = 120;
@@ -129,6 +130,18 @@ pub fn set_up(widget: &mut Value) {
     if !widget["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "uninitialized")) { return }
     (widget["wmFlags"], widget["wmTitle"]) = (json!(["invisible-on-blur"]), "Trade searches".into());
     for (key, new) in [("anchor", json!({ "pos": "tl", "x": 10, "y": 12 })), ("enableHotkeys", true.into()), ("entries", json!([]))] { if widget[key].is_null() { widget[key] = new } }
+}
+
+/// `edit` gets the Trade searches window's settings. A player who never opened that window
+/// has none: `edit` gets a new one, kept only when something was changed in it.
+pub fn in_window(settings: &mut Value, edit: &mut dyn FnMut(&mut Value) -> bool) -> bool {
+    let Some(all) = settings["widgets"].as_array_mut() else { return false };
+    if let Some(w) = all.iter_mut().find(|w| w["wmType"] == WINDOW) { return edit(w) }
+    let id = all.iter().filter_map(|w| w["wmId"].as_i64()).max().unwrap_or(0) + 1;
+    let mut new = json!({ "wmId": id, "wmType": WINDOW, "wmTitle": "", "wmWants": "hide", "wmZorder": null, "wmFlags": ["uninitialized"] });
+    let changed = edit(&mut new);
+    if changed { all.push(new) }
+    changed
 }
 
 /// Saves it in the window's settings. False when nothing changed.
@@ -284,6 +297,20 @@ mod tests {
             assert!(save(&mut w, poe2, &ask("One", "Mine", A, None)));
             assert_eq!((&w["wmFlags"], &w["wmWants"], &w["enableHotkeys"], &w["liveAlert"], list(&w, poe2)["entries"].as_array().unwrap().len()), (&json!(["invisible-on-blur"]), &json!("hide"), &json!(true), &json!(true), 1));
             assert_eq!(w["entries"].as_array().unwrap().len(), usize::from(!poe2));
+        }
+    }
+    #[test]
+    fn without_the_window_a_save_makes_it() {
+        for poe2 in [false, true] {
+            let mut s = json!({ "widgets": [{ "wmId": 7, "wmType": "menu" }] });
+            let before = s.clone();
+            // Looking, as the bookmark and its box do, leaves nothing behind.
+            assert!(!in_window(&mut s, &mut |w| { assert_eq!(SavedList::read(w, poe2).unwrap().entries, []); false }));
+            assert_eq!(s, before);
+            assert!(in_window(&mut s, &mut |w| save(w, poe2, &ask("One", "Mine", A, None))));
+            assert!(in_window(&mut s, &mut |w| save(w, poe2, &ask("Two", "Mine", B, None))));
+            let all = s["widgets"].as_array().unwrap();
+            assert_eq!((all.len(), &all[1]["wmId"], &all[1]["wmType"], &all[1]["wmTitle"], list(&all[1], poe2)["entries"].as_array().unwrap().len()), (2, &json!(8), &json!(WINDOW), &json!("Trade searches"), 2));
         }
     }
     #[test]
