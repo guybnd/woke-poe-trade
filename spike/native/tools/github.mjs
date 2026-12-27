@@ -12,6 +12,7 @@ import { alike } from './test/png.mjs'
 import { PACKET, unfit } from './built.mjs'
 import { devbox } from './devbox.mjs'
 import { here } from './private.mjs'
+import { keep as keepShaky, said as shakyIn } from './shaky.mjs'
 
 export const WORKFLOW = '.github/workflows/native-check.yml'
 /** Until GitHub has made a run of it: a few seconds. */
@@ -119,7 +120,7 @@ export function onGithub (cwd, { args = [], to, onto, packet, say = console.log,
       const ran = there?.ms ?? 0, all = Date.now() - from
       // So that times.mjs tells the wait for a machine from the checking.
       note(cwd, 'build', from, from + all, { waited: all - ran, command: 'check on GitHub' })
-      if (there) say(there.text)
+      if (there) { say(there.text); keepShaky(cwd, shakyIn(there.text), 'GitHub') }
       else say(call(cwd, 'run', 'view', id, '--log-failed').text.split('\n').slice(-60).map(l => l.split('\t').slice(2).join(' ').replace(/^\S+Z /, '')).join('\n'))
       say(`${['Fine', 'FAILED'][code] ?? 'NOTHING WAS CHECKED: setting up failed'} there: ${Math.round(all / 1000)} s in all, ${Math.round((all - ran) / 1000)} of them waiting and setting up.`)
       if (to && there) keepPictures(got, path.join(to, there.platform), say)

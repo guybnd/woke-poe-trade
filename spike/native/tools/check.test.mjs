@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { both, changedPictures, errors, failures, inTurn, left, passing, there } from './check.mjs'
+import { both, changedPictures, errors, failures, inTurn, left, passing, there, testRun } from './check.mjs'
 import { programs } from './built.mjs'
 
 test('only test programs are run, and the module they belong to is known', () => {
@@ -38,6 +38,19 @@ test('what passed counts, also when another module failed', () => assert.deepEqu
 test('the tests that failed are named', () => {
   assert.deepEqual(failures(['failures:', '', '---- a::b stdout ----', 'why', '', 'failures:', '    a::b', '    c', '', 'test result: FAILED. 1 passed; 2 failed']), ['a::b', 'c'])
   assert.deepEqual(failures(['killed']), [])
+})
+test('a test that hangs is stopped with all it started, and named; a slow one that goes on is not', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hangs-')), pid = path.join(dir, 'pid'), alive = p => { try { process.kill(p, 0); return true } catch { return false } }
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 9, retryDelay: 200 }))
+  // Made to look like a test program: it takes no arguments, so node gets its code from the environment.
+  const go = (code, quiet) => { fs.writeFileSync(path.join(dir, 'x.cjs'), code); process.env.NODE_OPTIONS = `--require ${path.join(dir, 'x.cjs').replaceAll('\\', '/')}`; try { return testRun(process.execPath, dir, quiet) } finally { delete process.env.NODE_OPTIONS } }
+  const from = Date.now(), r = await go(`if (!process.env.INNER) { console.log('test a::quick ... ok'); for (const n of ['a::late', 'a::stuck']) console.log('test ' + n + ' has been running for over 60 seconds'); console.log('test a::late ... ok')
+    const c = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e3)'], { env: { ...process.env, INNER: '1' }, stdio: 'inherit' }); require('fs').writeFileSync(${JSON.stringify(pid)}, String(c.pid)) } setInterval(() => {}, 1e3)`, 2500)
+  assert.ok(r.hung && r.code); assert.deepEqual(r.going, ['a::stuck']); assert.match(r.out[0], /IT HANGS.*a::stuck/); assert.ok(Date.now() - from < 20_000)
+  for (let i = 0; i < 50 && alive(Number(fs.readFileSync(pid, 'utf8'))); i++) await new Promise(resolve => setTimeout(resolve, 100))
+  assert.ok(!alive(Number(fs.readFileSync(pid, 'utf8'))), 'what it started is still there')
+  const slow = await go("let n = 0; const i = setInterval(() => { process.stdout.write('.'); if (++n === 8) { clearInterval(i); console.log('\\ntest result: ok. 8 passed; 0 failed') } }, 500)", 2500)
+  assert.ok(!slow.hung && !slow.code); assert.match(slow.out.join('\n'), /8 passed/)
 })
 test('of a failed build only the errors are shown', () => {
   const said = ['   Compiling a', 'warning: unused', ' --> a.rs', '', 'error[E0308]: mismatched types', ' --> b.rs:3:1', '  | long', '', 'error: could not compile', '']
