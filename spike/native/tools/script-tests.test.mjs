@@ -12,7 +12,7 @@ test('the two that read all source always, and a script\'s own', () => {
 })
 test('what plays the on-screen tests: all its tests, or only the one that changed', () => {
   const all = () => ['player.test.mjs', 'runner.test.mjs', 'source.test.mjs'], of = (...f) => runnerTests(named(f), all)
-  assert.deepEqual(of('crates/panel/src/row.rs', 'tools/join.mjs', 'tools/test/README.md'), [])
+  assert.deepEqual(of('crates/panel/src/row.rs', 'tools/join.mjs', 'tools/test/README.md', 'tools/test/words-kept.json'), [])
   assert.deepEqual(of('tools/test/runner.test.mjs'), ['tools/test/runner.test.mjs']); assert.deepEqual(of('tools/test/source.test.mjs'), [])
   assert.deepEqual(of('tools/test/fake/pc.mjs'), ['tools/test/player.test.mjs', 'tools/test/runner.test.mjs'])
   assert.equal(failed(['ok 1', 'not ok 2 - x', '  why']), 'not ok 2 - x\n  why')
