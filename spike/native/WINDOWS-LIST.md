@@ -153,7 +153,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 
 ## Run `import`
 
-**Only with a build that has 95f0f447d**: an older one can touch the real user's folders. Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. A start WITHOUT `--title` (with it nothing is taken over) and an empty kept folder. In the made-up home, `AppData/Roaming/woke-poe-trade` is a made-up folder of today's app (the one `goldens/setup/storage.mjs --keep` and `crates/setup/tests/all/import.rs` make), copied fresh for each part. Take a list of every file's hash before and after.
+**Only with a build that has 95f0f447d**: an older one can touch the real user's folders. Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. A start WITHOUT `--title` (with it nothing is taken over) and an empty kept folder. In the made-up home, `AppData/Roaming/woke-poe-trade` is a made-up folder of today's app (the one `goldens/setup/storage.mjs --keep` and `crates/setup/tests/import.rs` make), copied fresh for each part. Take a list of every file's hash before and after.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
