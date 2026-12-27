@@ -9,6 +9,9 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { note } from './times.mjs'
 import { remember } from './passed.mjs'
 import { alike } from './test/png.mjs'
+import { PACKET, unfit } from './built.mjs'
+import { devbox } from './devbox.mjs'
+import { here } from './private.mjs'
 
 export const WORKFLOW = '.github/workflows/native-check.yml'
 /** Until GitHub has made a run of it: a few seconds. */
@@ -44,11 +47,18 @@ export const repoOf = url => url.trim().match(/[/:]([^/:]+\/[^/]+?)(\.git)?\/?$/
 const repo = cwd => { try { return repoOf(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd, encoding: 'utf8' })) } catch { return undefined } }
 const gh = (cwd, ...a) => { const GH_REPO = repo(cwd), r = spawnSync('gh', a, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...(GH_REPO ? { GH_REPO } : {}) } }); return { code: r.status ?? 1, text: (r.stdout ?? '').trim(), error: (r.stderr ?? String(r.error ?? '')).trim() } }
 
+/** The last commit's files with the packet among them. */
+function along (cwd, packet) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-along-')), git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') } }).trim()
+  try { git('read-tree', 'HEAD'); git('update-index', '--add', '--cacheinfo', `100644,${git('hash-object', '-w', '--no-filters', packet)},${PACKET}`); return git('write-tree') } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+}
+
 /**
  * 0: passed there. 1: failed there. 3 or 4: nothing was checked, and it has said why.
  * `args` for check.mjs there; `to`: a folder for the pictures; `call` is gh, for the test of this.
+ * `packet`: a file with the finished test programs, which goes along so that nothing is compiled there (built.mjs).
  */
-export function onGithub (cwd, { args = [], to, onto, say = console.log, call = gh, pause = wait } = {}) {
+export function onGithub (cwd, { args = [], to, onto, packet, say = console.log, call = gh, pause = wait } = {}) {
   const from = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const top = git('rev-parse', '--show-toplevel')
@@ -56,9 +66,11 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
   if (git('status', '--porcelain')) return say('NOTHING WAS CHECKED. Commit first: only committed files go to GitHub.'), 3
   const was = git('rev-parse', 'HEAD^{tree}')
   onto ??= git('merge-base', 'origin/native-release-prep', 'HEAD')
+  const why = packet ? unfit(packet, here(cwd, devbox(cwd))) : []
+  if (why.length) { say(`THE FINISHED PROGRAMS STAY HERE, as the repository is public: ${why.slice(0, 5).join('; ')}${why.length > 5 ? `; and ${why.length - 5} more` : ''}. GitHub compiles them itself, 5 minutes more. Say so in your report.`); packet = undefined }
   const own = git('rev-parse', '--abbrev-ref', 'HEAD'), branch = nameFor(cwd, args)
   // No [skip ci] in it: that would start nothing.
-  const commit = git('commit-tree', 'HEAD^{tree}', '-p', onto, '-m', `Check of ${own}`, '-m', `Check: ${args.join(' ')}`)
+  const commit = git('commit-tree', packet ? along(cwd, packet) : 'HEAD^{tree}', '-p', onto, '-m', `Check of ${own}`, '-m', `Check: ${args.join(' ')}`)
   git('push', '-q', '-f', 'origin', `${commit}:refs/heads/${branch}`)
   try {
     let id, url
@@ -69,7 +81,7 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
       else pause(2000)
     }
     say(`On GitHub: ${url}`)
-    for (const l of savedBuild(cwd, call)) say(l)
+    if (!packet) for (const l of savedBuild(cwd, call)) say(l)
     let is = 'none'
     while (['none', 'busy'].includes(is)) {
       const r = call(cwd, 'run', 'view', id, '--json', 'status,jobs')
