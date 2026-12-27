@@ -25,6 +25,7 @@ import { note } from './times.mjs'
 import { alike } from './test/png.mjs'
 import { asked, onGithub, stopGithub } from './github.mjs'
 import { devbox, onDevbox } from './devbox.mjs'
+import { canRun, madeFrom, outOfDate } from './dock-data.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const LIMIT = 60
@@ -141,6 +142,11 @@ async function check (argv) {
   // For joining all that a merge tests, in one go. Not what passed here before and nothing since could change.
   const wanted = !joined && a.changed.length ? a.changed : a.tests, here = (windows ? onWindows(files, wanted) : wanted).filter(runsHere), which = here.filter(m => !done.has(m))
   if (!windows && here.length < wanted.length) console.log(`Not tested here: ${wanted.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows. join.mjs has them run there.`)
+  if (!windows && madeFrom(files)) {
+    const old = canRun() ? await outOfDate(run) : 'The toolbar\'s data has to be compared, and renderer/node_modules isn\'t here: node tools/check.mjs --devbox does it.'
+    if (old) { console.log(old); return 1 }
+    console.log('The toolbar\'s data matches the website\'s code.')
+  }
   if (!wanted.length) { console.log('No module changed: nothing to check.'); return 0 }
   if (which.length < here.length) console.log(`Passed already: ${here.filter(m => done.has(m)).join(', ')}`)
   const lines = [], said = [], build = !which.length ? { code: 0, out: [], ms: 0 } : await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })

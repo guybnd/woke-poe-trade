@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { both, changedPictures, errors, failures, inTurn, programs } from './check.mjs'
+import { madeFrom, outOfDate } from './dock-data.mjs'
 
 test('only test programs are run, and the module they belong to is known', () => {
   const a = (test, executable, kind) => JSON.stringify({ reason: 'compiler-artifact', profile: { test }, executable, manifest_path: path.join('crates', 'panel', 'Cargo.toml'), target: { name: 'woke_panel', kind: [kind] } })
@@ -36,4 +37,9 @@ test('a picture is named when it is new or looks different', t => {
   const at = (d, n, text) => { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.writeFileSync(path.join(dir, d, n + '.png'), text) }
   at('was', 'same', '1'); at('now', 'same', '1'); at('was', 'other', '1'); at('now', 'other', '2'); at('now', 'new', '1')
   assert.deepEqual(changedPictures(['same', 'other', 'new', 'not drawn'], path.join(dir, 'was'), path.join(dir, 'now')), ['other', 'new'])
+})
+test('the toolbar\'s data is compared when what it is made from changes', async () => {
+  assert.ok(madeFrom(['renderer/src/web/woke/tab-bar/news/x.ts'])); assert.ok(madeFrom(['spike/native/crates/dock/data/poe2.json'])); assert.ok(!madeFrom(['renderer/public/data/x.json', 'spike/native/crates/dock/src/lib.rs']))
+  assert.equal(await outOfDate(async () => ({ code: 0, out: [] })), '')
+  assert.match(await outOfDate(async (_, args, how) => { assert.equal(how.env.WOKE_CHECK, '1'); return { code: 1, out: ['x', 'poe2.json is out of date'] } }), /poe2\.json is out of date\nFrom renderer/)
 })

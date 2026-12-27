@@ -65,6 +65,7 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
       else pause(2000)
     }
     say(`On GitHub: ${url}`)
+    for (const l of savedBuild(cwd, call)) say(l)
     let is = 'none'
     while (['none', 'busy'].includes(is)) {
       const r = call(cwd, 'run', 'view', id, '--json', 'status,jobs')
@@ -94,6 +95,14 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
       return code
     } finally { fs.rmSync(got, { recursive: true, force: true }) }
   } finally { try { git('push', '-q', 'origin', '--delete', branch) } catch {} }
+}
+
+/** What is wrong with the builds GitHub keeps, if anything: without master's each check there compiles everything. */
+export function savedBuild (cwd, call = gh) {
+  const master = call(cwd, 'cache', 'list', '--ref', 'refs/heads/master', '--key', 'dated-draw-', '--json', 'key'), all = call(cwd, 'api', 'repos/{owner}/{repo}/actions/cache/usage'), said = []
+  try { if (!master.code && !JSON.parse(master.text).length) said.push('TELL GUY: GitHub has dropped the saved build, so this takes over 20 minutes instead of about 8. To make it again: gh workflow run native-head-start.yml --ref master') } catch {}
+  try { const gb = JSON.parse(all.text).active_caches_size_in_bytes / 2 ** 30; if (gb > 8) said.push(`GitHub keeps ${gb.toFixed(1)} of 10 GB of saved builds. Over 10 it drops the one that every check starts from: gh cache list, and delete your own.`) } catch {}
+  return said
 }
 
 /** Ends the check that this branch has going there. The one that waits for it hears that it ended. */
