@@ -63,18 +63,16 @@ fn edged((side, rows): (AffixSide, Vec<AnyElement>)) -> AnyElement {
         .children(tones(side).map(|t| div().absolute().left_0().top_0().bottom_0().w(px(3.)).bg(t.edge))).into_any_element()
 }
 
-/// What a number tile says on hover: its range on this item, and what a click does.
-fn cell_help(cell: &Cell, on: bool) -> String {
-    let (name, text) = (cell.name, &cell.text);
-    let max = cell.range.as_ref().map_or(String::new(), |r| if r.at_max {
-        format!("{name} {text} is at its max: {}.\n", r.note)
-    } else {
-        format!("{name} {text}, from {} to {} on this item. Max: {}.\n", r.min, r.max, r.note)
-    });
-    if cell.row.is_none() { return format!("{max}{name}: nothing on this item can change it") }
-    if cell.fixed && !on { return format!("{name} is the same on every copy unless a corruption, enchant or quality raised it. Click to search at least yours.") }
-    let click = if on { format!("Click to stop searching {name}.") } else { format!("Click to search {name}. Searches only when you press Search.") };
-    max + &click + if cell.fill.is_none() { " No bar: nothing on this item can roll it." } else { " Bar: how close its rolls came to their max." }
+/// What a number tile says on hover: its name, and its range on this item.
+fn cell_help(cell: &Cell) -> String {
+    let own = format!("{} {}", cell.name, cell.text);
+    if cell.fixed { return format!("{own}\nOnly a corruption, enchant or quality changes it") }
+    match &cell.range {
+        None => own,
+        Some(r) if r.at_max => format!("{own}, {}", if r.note.is_empty() { "max" } else { &r.note }),
+        Some(r) if r.note.is_empty() => format!("{own}\n{} to {}", r.min, r.max),
+        Some(r) => format!("{own}\n{} to {} ({})", r.min, r.max, r.note),
+    }
 }
 
 impl Panel {
@@ -146,12 +144,12 @@ impl Panel {
         div().flex().flex_wrap().items_center().min_h(look::tall(BAR)).whitespace_nowrap().label(px(11.5)).line_height(look::tall(BAR)).bg(CHIP_GROUND)
             .children(has_all.then(|| div().placed("all").flex().flex_none().items_center().h(look::tall(BAR)).pl(px(8.)).pr(px(6.)).cursor_pointer()
                 .text_color(if none { DIM } else { FG }).hover(|s| s.text_color(GOLD_HI)).child(glyph)
-                .tooltip(tip(if !none { "Untick every mod. Searches only when you press Search." } else { "Tick the mods back. Searches only when you press Search." }))
+                .tooltip(tip(if !none { "Untick every mod" } else { "Tick the mods back" }))
                 .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
             .child(div().placed("fold").folds(self.list_open).flex().flex_none().items_center().gap(px(5.)).pr(px(8.)).when(!has_all, |d| d.pl(px(8.))).cursor_pointer()
                 .text_color(FG).hover(|s| s.text_color(GOLD_HI))
                 .child(self.counted()).child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(8.)).text_color(DIM))
-                .tooltip(tip(if self.list_open { "Fold the mods away. Doesn't change the search." } else { "Show the mods" }))
+                .tooltip(tip(if self.list_open { "Hide the mods" } else { "Show the mods" }))
                 .on_click(cx.listener(|this, _, _, cx| { this.list_open = !this.list_open; cx.notify() })))
             .children(self.roll_strip(cx))
     }
@@ -161,7 +159,7 @@ impl Panel {
         let word = if hidden == 1 { "filter" } else { "filters" };
         (hidden > 0).then(|| div().placed("hidden").flex().justify_center().items_center().h(look::tall(BAR)).label(px(11.5)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD_HI))
             .child(if self.hidden_too { format!("Hide {hidden} {word}") } else { format!("+ {hidden} hidden {word}") })
-            .tooltip(tip("Hidden filters, such as rolls that can't vary. Click to show them. Doesn't change the search."))
+            .tooltip(tip("Hidden filters, such as rolls that can't vary"))
             .on_click(cx.listener(|this, _, _, cx| { this.hidden_too = !this.hidden_too; this.changed(cx) })).into_any_element())
     }
     fn counted(&self) -> String {
@@ -185,7 +183,7 @@ impl Panel {
                 if has_button || !matches!(side, AffixSide::Prefix | AffixSide::Suffix) { return used.opacity(0.8).into_any_element() }
                 let on = empty.is_some_and(|at| !self.stats()[at].head().disabled);
                 used.placed(word).debug_selector(|| word.into()).underline().cursor_pointer().text_color(if on { GOLD_HI } else { GOLD }).hover(|s| s.text_color(GOLD_HI))
-                    .tooltip(tip(self.full_help(side, s.open, on)))
+                    .tooltip(tip(self.empty_help(side)))
                     .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.toggle_empty(side)))).into_any_element()
             }))
             .child(div().flex_1().h(px(1.)).bg(tones(side).map_or(LINE, |t| t.line)))
@@ -195,26 +193,16 @@ impl Panel {
                 div().placed(("empty", id.0 as usize)).px(px(6.)).line_height(relative(1.35)).rounded(px(2.)).border_1().border_color(FRAME_HI).text_color(GOLD).cursor_pointer()
                     .when(!on, |d| d.border_dashed()).when(on, |d| d.bg(CHIP_ON).text_color(GOLD_HI))
                     .hover(|h| h.bg(CHIP_ON).text_color(GOLD_HI))
-                    .tooltip(tip(self.empty_help(side, s.open)))
+                    .tooltip(tip(self.empty_help(side)))
                     .child(format!("{} {} empty", if on { "\u{2713}" } else { "+" }, s.open))
                     .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.tick(id))))
             }))
             .into_any_element()
     }
 
-    fn empty_help(&self, side: AffixSide, open: usize) -> String {
+    fn empty_help(&self, side: AffixSide) -> String {
         let side = if side == AffixSide::Prefix { "prefix" } else { "suffix" };
-        let what = if self.data.is_poe2() { "open" } else { "open (or crafted)" };
-        format!("This item has {open} {what} {side} slot{}. Click to search for copies with room for a {side} too; click again to take that line off.", if open == 1 { "" } else { "s" })
-    }
-
-    /// The same where the item has no room, or can't take a mod.
-    fn full_help(&self, side: AffixSide, open: usize, on: bool) -> String {
-        let side = if side == AffixSide::Prefix { "prefix" } else { "suffix" };
-        if on { return format!("Click to stop searching for an empty {side}.") }
-        let own = if open > 0 { format!("Nothing can be added to this item any more.") } else { format!("This item has every {side} it can have.") };
-        let what = if self.data.is_poe2() { "an empty" } else { "an empty (or crafted)" };
-        format!("{own} Click to search for copies with {what} {side} instead.")
+        format!("Only items with an open{} {side}", if self.data.is_poe2() { "" } else { " (or crafted)" })
     }
 
     fn tiles(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -245,7 +233,7 @@ impl Panel {
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.))
             .flex_grow(1.).when(joined, |d| d.ml(px(-1.)))
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT))
-            .tooltip(tip(cell_help(cell, on)))
+            .tooltip(tip(cell_help(cell)))
             .children(stat_tiles::icon_of(cell).map(|i| div().flex_none().ml(px(-2.)).child(picture(i, stat_tiles::ICON))))
             .child(div().num(px(16.)).font_weight(gpui::FontWeight::MEDIUM).text_color(if on { GOLD_HI } else { FG }).child(cell.text.clone()))
             .when(fit.word(cell), |d| d.child(div().num(XS).semibold().text_color(DIM).child(cell.label.to_uppercase())))
@@ -279,10 +267,10 @@ impl Panel {
                 d.child(gpui::canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full())
                     .on_hover(cx.listener(move |this, on: &bool, _, cx| this.runes_hover(Some((id, spot.clone())), *on, cx)))
             } else { d.tooltip(tip(if not {
-                format!("{}\nLeaves out listings with this line from a rune or soul core.\nClick or Alt + Click to search with it again.", chip.full)
-            } else if on { format!("{}\nClick to stop searching for it.", chip.full) } else {
-                let more = if can_exclude(row) { " Alt + Click or right-click: leave it out." } else { "" };
-                format!("{}\nClick to search for it. Searches when you press Search.{more}", chip.full)
+                format!("{}\nLeaves out listings with this line from a rune or soul core", chip.full)
+            } else if on { chip.full.clone() } else {
+                let more = if can_exclude(row) { "\nAlt + Click or right-click: leave it out" } else { "" };
+                format!("{}{more}", chip.full)
             })) })
             .when(not, |d| d.child("Not"))
             .children(self.chip_art(id, &chip))

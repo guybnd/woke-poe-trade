@@ -1,0 +1,1 @@
+- Price check: the hover texts on the DPS, defence and mod buttons are down to the facts, such as "Elemental DPS 282, 240 to 328". No more explaining what a click does.
