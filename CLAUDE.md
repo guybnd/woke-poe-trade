@@ -8,9 +8,9 @@ From `spike/native`, in Git Bash, after `source env.sh`:
 
 1. **Start:** on the devbox with `lane.sh take` ("Where to run things"). Elsewhere a worktree of your own from `origin/native-release-prep`, then copy the compiled files (`spike/native/README.md`, "Building").
 2. **Look at it in the live preview**, on every machine, not in a build of the whole app. Linux: `./look.sh live filter poe2`. A new tool comes with its view in the preview (`crates/look`). `GAP: the preview on Windows is being built.`
-3. **Check once, when the work is done:** `node tools/affected.mjs --run`, only the changed feature's tests. `GAP: the check that stays under 1 minute is being built.`
+3. **Check once, when the work is done:** `node tools/check.mjs`, only the changed modules' tests, and pictures where a module has them. `node tools/check.mjs <part of a picture's name>` draws only those. `GAP: it takes about 2 to 3 minutes on the devbox and GitHub, not yet under 1, and only the price check has pictures.`
 4. **Merge at once:** commit, then `node tools/join.mjs`. It takes in the newest `native-release-prep`, runs the picked tests on the joined code unless they passed already, and pushes. On a conflict it changes nothing and names the files. `--try` does all but the push.
-5. **Report it with the total time**, design to merged.
+5. **Report it with the total time**, design to merged. `join.mjs` ends with it, and `node tools/times.mjs` shows it so far. Run `node tools/times.mjs designed` when the design is agreed. If it says TELL GUY, do that at once.
 
 - **Only the changed feature's tests.** Resizing a trade search never tests the screen reading.
 - **No on-screen test where another way works.** All on-screen tests together, both games, stay under 5 minutes.
@@ -32,10 +32,10 @@ When something looks wrong and isn't settled, flag it as open until Guy confirms
 
 **New feature threads for the native app run on the devbox**, three at most. Threads already going finish where they are.
 
-- **Start there** with `~/work/native-tools/lane.sh take <branch>`: a kept workspace, already compiled, on a new branch from `native-release-prep`. `GAP: the workspaces are being compiled for the first time.`
+- **Start there** with `~/work/native-tools/lane.sh take <branch>`: a kept workspace, already compiled, on a new branch from `native-release-prep`.
 - **When it has landed:** `lane.sh free <branch>`. No other worktrees or build folders for the native app there. Build folders (`target`) unused for 3 days are deleted at night, workspaces and their files are not.
 - **Everything heavy there goes through `~/work/heavy`**: the machine is shared with other projects.
-- **A thread on the laptop checks on the devbox too.** `GAP: check.mjs, which does that, isn't joined yet.`
+- **A thread on the laptop checks on the devbox too.** `check.mjs` goes there by itself while the game is open or the PC is busy; `--devbox` asks for it. If the devbox can't be reached: `--github`, which tests the last commit, in public.
 - **Only what needs real Windows goes to GitHub:** on-screen tests, Windows-only parts, the release. `GAP: the on-screen tests' GitHub job isn't proven yet.`
 - **Other work** goes to whichever machine is free, the laptop last. `GAP: the home PC has no runner registered now.`
 

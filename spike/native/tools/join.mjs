@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { passed, remember, sum } from './passed.mjs'
 import { keep, lines, note, now } from './times.mjs'
 import { onGithub } from './github.mjs'
-import { onDevbox } from './devbox.mjs'
+import { devbox, onDevbox } from './devbox.mjs'
 import { ON_WINDOWS, affected, changedFiles, modules } from './affected.mjs'
 
 const TARGET = 'native-release-prep'
@@ -28,7 +28,7 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** What turn.mjs ends with when it didn't build: the game is open, or its patience was over. */
 const BUSY = [3, 4]
 const here = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
-const check = theirs => { const code = here(); if (!BUSY.includes(code)) return code; const there = affected(changedFiles(['--base', theirs]).files, modules()).tests.some(m => ON_WINDOWS.includes(m)) ? 3 : onDevbox(native, { args: ['--joined'], onto: theirs }); return there === 3 ? onGithub(native, { args: ['--joined'], onto: theirs }) : there }
+const check = theirs => { const box = devbox(native), code = box && !box.host ? 3 : here(); if (!BUSY.includes(code)) return code; const there = affected(changedFiles(['--base', theirs]).files, modules()).tests.some(m => ON_WINDOWS.includes(m)) ? 3 : onDevbox(native, { args: ['--joined'], onto: theirs }); return there === 3 ? onGithub(native, { args: ['--joined'], onto: theirs }) : there }
 
 const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || files.some(f => f.endsWith('Cargo.lock')) }
 
