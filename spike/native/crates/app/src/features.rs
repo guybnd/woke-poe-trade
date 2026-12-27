@@ -157,7 +157,7 @@ fn saved_searches(host: &Weak<Host>, poe2: bool) -> woke_panel::Searches {
     let (host, game) = (host.clone(), if poe2 { Game::Poe2 } else { Game::Poe1 });
     std::rc::Rc::new(move |edit, _| {
         let Some(host) = host.upgrade() else { return };
-        host.change(|v| if woke_settings::is_on(game, v, KIND) && let Some(w) = v["widgets"].as_array_mut().and_then(|all| all.iter_mut().find(|w| w["wmType"] == KIND)) { edit(w); });
+        host.change(|v| if woke_settings::is_on(game, v, KIND) { woke_price::saved_search::in_window(v, edit); });
     })
 }
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature

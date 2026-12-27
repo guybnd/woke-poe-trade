@@ -1,0 +1,1 @@
+- **Price check:** the button to save a search now always shows next to Trade. It was missing until you had opened Trade searches once.
