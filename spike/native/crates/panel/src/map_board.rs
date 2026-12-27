@@ -63,8 +63,9 @@ fn edge(r: Rating) -> Rgba { match r { Rating::Deadly => DOWN, Rating::Warn => W
 fn short(label: &'static str) -> &'static str { match label { "Waystones" => "Stones", "Mon. rarity" => "Monsters", _ => board::tile_name(label) } }
 /// The names over a mod's two buttons.
 fn two_names() -> gpui::Div {
-    let name = |word: &'static str, ink: Rgba| div().flex().flex_none().justify_center().w(px(24.)).whitespace_nowrap().text_color(ink).child(word);
-    div().flex().flex_none().gap(px(4.)).text_size(XS).line_height(px(14.)).child(name("Must", UP)).child(name("Never", DOWN))
+    // Each as near its button's middle as leaves a gap: "Never" is wider than one.
+    let name = |word: &'static str, ink: Rgba| div().flex().flex_none().whitespace_nowrap().text_color(ink).child(word);
+    div().flex().flex_none().w(px(52.)).text_size(XS).line_height(px(14.)).child(name("Must", UP).w(px(21.)).justify_end()).child(name("Never", DOWN).pl(px(5.)))
 }
 fn heading(words: &'static str, ink: Rgba) -> gpui::Div { div().label(MD).text_color(ink).child(words) }
 
@@ -223,7 +224,8 @@ impl Panel {
             cells.push((wide, part(("farm", i).into()).cursor_pointer()
                 .map(|d| if on { d.bg(ACCENT).text_color(ON_ACCENT) } else { d.bg(RAISED).hover(|s| s.text_color(FG).bg(CHIP_GROUND)) })
                 .tooltip(tip(if keeps { format!("{}\n\n{more}", b.title) } else { b.title.clone() }))
-                .when(pictured, |d| d.child(self.goal_icon(b.goal, 16.)))
+                // The signs are gold: on a gold button they stand on a dark plate.
+                .when(pictured, |d| d.child(div().flex_none().rounded(px(2.)).when(on, |d| d.bg(ZONE)).child(self.goal_icon(b.goal, 16.))))
                 .child(renamed.unwrap_or_else(|| div().min_w_0().truncate().child(b.name.clone()).into_any_element()))
                 // PoE 2 has no Any: the lit one goes off again.
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_farm(if on && poe2 { board::NONE } else { &id }, cx)))
@@ -461,7 +463,7 @@ impl Panel {
             .child(line("add-map-mod").border_color(if field.read(cx).is_focused(window) { ACCENT } else { GOLD_FADE }).child(icon('\u{2b}', px(10.)).text_color(GOLD)).child(div().flex_1().min_w_0().child(field))
                 .child(div().seen("shut-list").flex_none().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip("Close the list")).child(icon('\u{f00d}', px(12.))).on_click(cx.listener(|this, _, _, cx| { this.maps.picking = None; cx.notify() }))))
             .child(div().flex().flex_col().gap(px(5.)).p(px(6.)).border_1().border_t_0().border_color(GOLD_FADE).child(div().flex().child(tabs)).children(self.sorts(sort, cx))
-                .when(n > 0, |d| d.child(div().flex().items_end().gap(px(6.)).pr(px(2.)).child(div().flex_1())
+                .when(n > 0, |d| d.child(div().flex().items_end().gap(px(6.)).pr(px(15.)).child(div().flex_1())
                     .when_some(match sort { Sort::Adds(l) => Some(l), _ => None }, |d, l| d.child(div().flex_none().text_size(XS).line_height(px(14.)).text_color(ACCENT).child(short(l)))).child(two_names())))
                 .child(body)
                 .child(div().flex().items_center().gap(px(6.)).pt(px(5.)).border_t_1().border_color(LINE).text_size(XS).text_color(DIM)
@@ -520,7 +522,7 @@ impl Panel {
             "goal" => if let Some(b) = farm(&f) { self.pick_farm(&b.id, cx) },
             "farm-menu" => if let Some(of) = farm(&f) { self.maps.menu = Some(MapMenu::Farm { at: at_row(self), of }) },
             "replace" => if let Some(b) = farm(&f) { self.replace_farm(&b.id, cx) },
-            "save" => { self.save_farm(text, 1); self.changed(cx) }
+            "save" => { self.save_farm(text, 1 + f.farms.len() as u64); self.changed(cx) }
             "unwanted" => self.board_step(cx, |s, at, with, set, _| s.never_unwanted(at, with, set)),
             "sort" => if let Some(s) = Sort::of(self.data.is_poe2()).iter().find(|s| matches!(s, Sort::Adds(l) if short(l) == text) || format!("{s:?}") == text) { self.pick_sort(*s, cx) },
             // `min=Stones 120`, higher than its own too.

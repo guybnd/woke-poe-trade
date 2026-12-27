@@ -762,7 +762,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         add(name, (woke_panel::WIDTH + 40., 900.), 700, Box::new(move |w, cx| {
             let About { item, data, market, league, chances, .. } = shop.about(site, &text);
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
-            let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();
+            let presets = create_presets(&data, &tables, &item, &Options { map_search: true, ..Options::new(&league) }).unwrap();
             // Each picture starts on a fresh profile.
             let own = kept.join("kit").join(name).join("game");
             let _ = std::fs::remove_dir_all(&own);
