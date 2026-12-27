@@ -121,7 +121,7 @@ async function check (argv) {
   const joined = argv.includes('--joined'), only = argv.filter(a => !a.startsWith('--')), all = modules(), was = sum(native), { a, done } = picked(base, all, joined ? was : null)
   // For joining all that a merge tests, in one go. Not what passed here before and nothing since could change.
   const wanted = !joined && a.changed.length ? a.changed : a.tests, here = wanted.filter(runsHere), which = here.filter(m => !done.has(m))
-  if (here.length < wanted.length) console.log('Not tested here: app, whose tests need Windows. join.mjs has them run there.')
+  if (here.length < wanted.length) console.log(`Not tested here: ${wanted.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows. join.mjs has them run there.`)
   if (!wanted.length) { console.log('No module changed: nothing to check.'); return 0 }
   if (which.length < here.length) console.log(`Passed already: ${here.filter(m => done.has(m)).join(', ')}`)
   const lines = [], said = [], build = !which.length ? { code: 0, out: [], ms: 0 } : await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })

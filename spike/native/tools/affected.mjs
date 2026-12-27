@@ -211,10 +211,14 @@ async function partIds (files) {
   return ids
 }
 
-/** Built from Windows' own libraries: on another machine it isn't even compiled. */
-export const runsHere = m => process.platform === 'win32' || m !== 'app'
-/** Those with tests that only run on Windows: such a feature's last check needs that. */
-export const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin']
+/** Built from Windows' own libraries: on another machine there is nothing of them to test. */
+export const runsHere = m => process.platform === 'win32' || !['app', 'web'].includes(m)
+/** Those with tests that only run on Windows. */
+const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin', 'web']
+/** Whether a change has to be tested on Windows: it reaches such a module, or one of its files is for Windows only or has tests for it. */
+export function needsWindows (files, tests, read = f => { try { return fs.readFileSync(path.join(native, '../..', f), 'utf8') } catch { return '' } }) {
+  return tests.some(m => ON_WINDOWS.includes(m)) || files.some(f => f.startsWith(PREFIX) && f.endsWith('.rs') && (/\/win(dows)?(\.rs$|\/)/.test(f) || /^#!\[cfg\(windows\)\]|cfg\(all\(test, windows\)\)/m.test(read(f))))
+}
 
 /** What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change. */
 export function picked (argv, all, was) {
@@ -237,7 +241,7 @@ async function main (argv) {
   const check = a.check.length ? ['check', ...profile, '--tests', ...p(a.check)] : null
   console.log(`changed  ${[a.everything ? `something every module is built from${outside?.length ? ` (${outside.join(', ')})` : ''}` : '', a.changed.join(', ')].filter(Boolean).join(', ') || 'only files that tests read'}`)
   console.log(`tests    ${a.tests.length} of ${Object.keys(all).length} modules: ${a.tests.join(', ')}${left.length < a.tests.length ? `; passed already: ${a.tests.filter(m => done.has(m)).join(', ')}` : ''}`)
-  if (!a.tests.every(runsHere)) console.log('         not here: app, whose tests need Windows')
+  if (!a.tests.every(runsHere)) console.log(`         not here: ${a.tests.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows`)
   console.log(`check    ${a.check.length} more still have to compile`)
   const ids = await partIds(a.parts)
   console.log(ids.length ? `parts    only if the app behaves differently, and only those that show it:\n         node tools/test/run.mjs --only ${ids.join(',')}` : 'parts    none for this')
