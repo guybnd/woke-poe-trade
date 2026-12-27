@@ -289,6 +289,14 @@ impl Panel {
         cx.notify();
     }
 
+    /// A number's drag goes on past the window's edge: the ones on the right have no room there.
+    pub(crate) fn drag_beyond(&self, cx: &mut Context<Self>) -> Option<impl gpui::IntoElement + use<>> {
+        if !matches!(self.drag, Some(Drag::Number { .. })) { return None }
+        let panel = cx.entity().downgrade();
+        Some(gpui::canvas(|_, _, _| (), move |bounds, _, window, _| window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+            if phase == gpui::DispatchPhase::Bubble && !bounds.contains(&e.position) { let _ = panel.update(cx, |p, cx| p.drag_to(e, cx)); }
+        })).absolute().inset_0())
+    }
     pub(crate) fn drag_to(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
         // It was let go where the window didn't see it, over the game.
         if e.pressed_button.is_none() && self.drag.is_some() { self.drag = None; return cx.notify() }

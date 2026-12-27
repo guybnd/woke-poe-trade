@@ -3625,9 +3625,11 @@ mod map_search {
         o.cx.run_until_parked();
         let poe2 = game == Game::Poe2;
         // PoE 2 starts with no farming button.
-        if poe2 { assert!(o.cx.debug_bounds("farm-0").is_none()); o.step("map=tile=Rarity"); o.step("map=save=Rare"); o.step("map=goal=Rare") }
+        if poe2 { assert!(o.cx.debug_bounds("farm-0").is_none()); o.step("map=tile=Rarity"); o.step("map=save=Rare") }
         for part in ["map-board", "farm-0", "save-template", "add-map-mod", "my-unwanted", "many-mods"] { assert!(o.cx.debug_bounds(part).is_some(), "{part}") }
         assert!(o.cx.debug_bounds("map-head").is_none() && o.cx.debug_bounds("mod-list").is_none());
+        // A saved one is lit once saved, and there it goes off with a press.
+        if poe2 { press(&mut o, "farm-0"); assert!(board(&o).tiles.iter().all(|t| !t.on)) }
         press(&mut o, "farm-0");
         assert!(board(&o).farms[0].on && board(&o).tiles.iter().any(|t| t.on));
         // The buttons are one joined bar, and a number is one line, asked for or not.
