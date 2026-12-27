@@ -1,15 +1,21 @@
 # Runs on the devbox, sent there by devbox.mjs: the check of one commit, and does everything still compile for Windows?
 #   bash -s <its work folder> <name> <commit> <base> [what check.mjs is asked]
 # What it says goes to stderr; the pictures, packed, are all there is on stdout. Ends with 1 when something failed.
-# Two folders, so that Overseer's compile checks and this don't hold each other up; one check at a time in each.
+# One folder for the compile check, which takes seconds, and two for the tests: two checks at a time, a third waits.
 set -uo pipefail
 work=$1 name=$2 commit=$3 base=$4; shift 4
-repo=$work/native-checks; here=$work/native-tests
+repo=$work/native-checks
 exec 3>&1 1>&2
 trap 'git -C $repo update-ref -d refs/checks/$name; rm -f /tmp/check-$name.*' EXIT
+# Stopped on the laptop, it stops here too: else it would hold its folder, and the memory it asked for, to the end.
+trap 'exit 143' TERM
+me=$$ up=$PPID; [ $up -gt 1 ] && ( while kill -0 $me 2> /dev/null; do kill -0 $up 2> /dev/null || kill -TERM -- -$me; sleep 2; done ) &
 turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
+# A short check may use the whole machine; long compiles there take 4 (lane.sh).
+export CARGO_BUILD_JOBS=14
 . $work/rust/env.sh
-export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
+# The answers the tests compare with were recorded in this time zone.
+export TZ=Australia/Sydney VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
 
 compiles () {
   turn $repo
@@ -19,9 +25,13 @@ compiles () {
   $work/heavy --gb 5 cargo check --workspace --all-targets --keep-going --target x86_64-pc-windows-gnullvm > /tmp/check-$name.windows 2>&1
 }
 from=$(date +%s)
-( compiles; echo "$? $(( $(date +%s) - from ))" > /tmp/check-$name.code ) &
+( compiles; echo "$? $(( $(date +%s) - from ))" > /tmp/check-$name.code ) & compiling=$!
 
-turn $here
+# Whichever is free first.
+said=; while :; do
+  for here in $work/native-tests $work/native-tests-2; do exec 9> $here.lock; flock -n 9 && break 2; done
+  [ -n "$said" ] || echo "Two checks have the devbox: this one is next."; said=1; sleep 1
+done
 [ -d $here ] || git -C $repo worktree add -q --detach $here "$commit"
 cd $here && git checkout -q --detach -f "$commit" && cd spike/native && rm -rf out/check || exit 3
 if [ ! -d out/assets/fonts ] || ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
@@ -29,7 +39,7 @@ if [ ! -d out/assets/fonts ] || ! cmp -s $here/renderer/package-lock.json out/as
 fi
 WOKE_CHECK_AWAY=1 $work/heavy --gb 6 node tools/check.mjs --base "$base" --no-check "$@"
 code=$?
-wait
+wait $compiling
 read -r windows took < /tmp/check-$name.code
 if [ "$windows" = 0 ]; then echo "  windows  $(printf %5d "$took") s  the whole app and all tests compile"
 else
@@ -38,5 +48,8 @@ else
 fi
 [ -d out/check ] && tar -C out/check -c . >&3
 # Over 60 GB it starts afresh, so it never fills the disk.
-for t in $repo $here; do gb=$(du -s --block-size=1G $t/spike/native/target 2> /dev/null | cut -f1); [ "${gb:-0}" -gt 60 ] && rm -rf $t/spike/native/target; done
+for t in $repo $here; do
+  [ -n "$(find $t.sized -mtime -1 2> /dev/null)" ] && continue; touch $t.sized # Once a day: counting takes a while.
+  gb=$(du -s --block-size=1G $t/spike/native/target 2> /dev/null | cut -f1); [ "${gb:-0}" -gt 60 ] && rm -rf $t/spike/native/target
+done
 exit $code

@@ -8,7 +8,7 @@ use crate::loadout::{Thread, Total, cap, filtered, totals, warnings};
 use crate::model::Model;
 use crate::strategies::{Edit, MOST, SLOTS, Set, Strategy, THREAD_TYPES};
 use crate::tree::{decode, diff};
-use gpui::{AnyElement, App, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, PathBuilder, Render, Rgba, ScrollEvent, ScrollHandle, SharedString, Task, Window, canvas, div, point, prelude::*, px, relative};
+use gpui::{AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, PathBuilder, Render, Rgba, ScrollEvent, ScrollHandle, SharedString, Task, Window, canvas, div, point, prelude::*, px, relative};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -82,7 +82,7 @@ impl Loadout {
     }
     fn set(&self, what: Set) { self.feature.act(Do::Edit(Edit::Of(self.id, what))) }
     fn copy(&mut self, text: String, what: &str, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        if !woke_ui::copy(text, cx) { return self.feature.act(Do::Say(woke_ui::NOT_COPIED.into())) }
         self.copied = Some((what.into(), cx.spawn(async move |this, cx| { cx.background_executor().timer(COPIED).await; let _ = this.update(cx, |this, cx| { this.copied = None; cx.notify() }); })));
         cx.notify()
     }

@@ -6,7 +6,7 @@ use super::frame::{Frame, Framed, note_box, shell};
 use super::listings::Market;
 use super::ninja::coin_file;
 use super::{Kit, Panel, PanelEvent, Sources};
-use gpui::{AnyElement, App, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, ScrollHandle, Subscription, Task, Window, div, prelude::*, px, relative};
+use gpui::{AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, ScrollHandle, Subscription, Task, Window, div, prelude::*, px, relative};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use woke_core::Namespace;
@@ -160,8 +160,8 @@ impl Odd {
         trade_link(&opts, &self.league, &item.link_body(), None)
     }
     fn copy(&mut self, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(self.text.clone()));
-        self.copied = true;
+        self.copied = woke_ui::copy(&*self.text, cx);
+        if !self.copied { return cx.notify() }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(1500)).await;
             let _ = this.update(cx, |this, cx| { this.copied = false; cx.notify() });

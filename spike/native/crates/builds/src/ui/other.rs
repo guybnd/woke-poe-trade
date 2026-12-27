@@ -7,7 +7,7 @@ use crate::change::regex_folder;
 use crate::feature::{Build, Do, Shown};
 use crate::open::Open;
 use crate::others::{Regex, folders, searches_in};
-use gpui::{AnyElement, App, ClipboardItem, Context, MouseButton, MouseDownEvent, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, MouseButton, MouseDownEvent, SharedString, Window, div, prelude::*, px};
 use std::time::Duration;
 use woke_base::time::now_ms;
 use woke_net::prices::units::ago_phrase;
@@ -162,8 +162,7 @@ impl BuildsWindow {
     fn search(&self, id: i64, at: Where) { if let Some(h) = &self.searches { h.act(Search::Open(id, at)) } }
 }
 fn copied(text: &str, cx: &mut Context<BuildsWindow>) {
-    cx.write_to_clipboard(ClipboardItem::new_string(text.into()));
-    cx.emit(woke_window::Say::Note("Copied".into(), None));
+    cx.emit(woke_window::Say::Note(if woke_ui::copy(text, cx) { "Copied" } else { woke_ui::NOT_COPIED }.into(), None));
 }
 /// The build's own notes, in PoB's colours.
 fn coloured(raw: &str) -> gpui::StyledText {
