@@ -141,11 +141,8 @@ quicker. The way back is one more word in the same line, `-f built_on=windows`: 
 The players' build and the tests are compiled from nothing every time, and a release saves nothing at GitHub: its room
 there (10 GB) is for the build that every feature's check starts from.
 
-2.0.3 was the first release this way: draft, build record, the clean public page and the update from 2.0.2 from the real
-address were all seen to work on 27 December 2026. One thing wasn't seen yet, so take this out once it was:
-
-- **The early stop**: when the job "The page and the starter" fails, the players' build ends within a minute or so. Only
-  seen when something is wrong there. If the build goes on instead, end the run by hand: `gh run cancel <run>`.
+A run stops early, without waiting for the rest, when "Ready to compile" fails; the players' build also stops when "The
+page and the starter" does. Without a mistake it took 18 minutes on 27 December 2026.
 
 `testers <folder>`, then `everybody <version>`: native's players first, then those who still have today's app, and it
 becomes "latest". Each release needs its setup and `latest.yml` for them.
