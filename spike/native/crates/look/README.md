@@ -28,7 +28,7 @@ Prices are the saved ones the checks use and nothing is fetched. Settings and fi
 ## How an edit gets to the window
 
 - **Windows**: it watches `crates`, builds only what this view uses, and opens the new window over the old one: same place, same size, and what you clicked, typed and scrolled is done again in it. Until the new one is there the old one stays. Code that doesn't compile leaves the last good window open, with the error in it.
-  - Clicks are done again by their place. If your edit moves a button, click it again yourself. `stop` and open it anew to start over.
+  - What you clicked is found again by its name, also when your edit moved it. If your edit took it out, that click is left out. `stop` and open it anew to start over.
   - It doesn't use dx: dx 0.7.10 links for Microsoft's compiler only, and this project builds with llvm-mingw.
 - **Linux**: gpui's hot-reload with dx puts the new code in the running window, on a screen nobody sees (`look.sh`, which this command calls).
 - On Windows `do` takes a name or a word in the window, or a place (`200,100`). On Linux it takes a place.
