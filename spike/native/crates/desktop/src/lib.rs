@@ -4,6 +4,7 @@ pub mod again;
 pub mod answers;
 pub mod front;
 pub mod lifted;
+pub mod meaning;
 pub mod quick;
 pub mod shot;
 pub mod snip;
