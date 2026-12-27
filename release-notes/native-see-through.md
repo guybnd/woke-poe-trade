@@ -1,0 +1,1 @@
+- Overlay: on some PCs the whole game turned black behind the open overlay. Two ways that can happen are closed.

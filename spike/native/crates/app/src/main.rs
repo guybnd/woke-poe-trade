@@ -52,9 +52,24 @@ mod verdict;
 mod wakes;
 mod web;
 
+/// A switch of the drawing toolkit's, which other programs drawn with it know too (Zed): with it no window is see-through,
+/// and the whole game is black behind the overlay. A PC may have it set for one of those. Only Wine can't do without.
+/// Whether it was set, for the log.
+fn see_through() -> bool {
+    use windows::{Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress}, core::{s, w}};
+    const OFF: &str = "GPUI_DISABLE_DIRECT_COMPOSITION";
+    // SAFETY: ntdll is in every process, and at the start of `main` there is no other thread yet.
+    unsafe {
+        if std::env::var_os(OFF).is_none() || GetModuleHandleW(w!("ntdll.dll")).is_ok_and(|m| GetProcAddress(m, s!("wine_get_version")).is_some()) { return false }
+        std::env::remove_var(OFF);
+    }
+    true
+}
+
 fn main() {
     // A test build makes its made-up PC, or ends here.
     woke_made_up::begin();
+    let was_off = see_through();
     // A copy setup put here has a starter beside it, which writes down a crash of
     // any process of the app and opens it again: first, so nothing is missed.
     let here = woke_install::guard::join();
@@ -88,6 +103,7 @@ fn main() {
         if !again::alone() { return }
     }
     faults::keep_log();
+    if was_off { faults::note("GPUI_DISABLE_DIRECT_COMPOSITION is set on this PC: not followed, the game would be black behind the overlay") }
     memory::step("the program's own start");
     memory::follow();
     wakes::follow();
