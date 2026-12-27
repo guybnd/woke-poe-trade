@@ -1588,7 +1588,8 @@ fn place() {
         if overlay == 0 { return }
         if show && !IsWindowVisible(hwnd(overlay)).as_bool() { crate::overlay::mark("window shown") }
     }
-    overlay_window::ask(wait, |o| o.shown = show);
+    let typing = with(|s| s.typing);
+    overlay_window::ask(wait, |o| (o.shown, o.typing) = (show, typing));
 }
 
 /// What was pressed on the overlay before the game got everything back, or long ago with the overlay shut by now.
