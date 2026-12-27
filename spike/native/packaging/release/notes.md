@@ -3,12 +3,15 @@
 ### New in 2.0.4
 
 - **Past searches:** a clock button on the price check opens your last 200 searches in each game, with the item, its mods and the price then. Point at one to see its filters and the listings it found, click to keep it open, and press Search again for today's prices. Looking back never asks the trade site. The list starts with the searches you make from this version on.
+- **Last searches while you play:** they have an icon among those you see while playing. It comes with your first search and shows the item and its price. Point at it for the last five, and click one to open it as it was. The × takes it away until you search again.
+- **The price check** grows out of the item you check, or out of that icon. With animations off in Settings it shows at once.
 - **Trades:** buyers of the same item share one card, with your own item's tooltip. Check price compares it with similar listings, and can set a better price or tell the buyer it was a mistake. The "Offer rows" setting is gone.
 
 ### Fixed in 2.0.4
 
 - **Price check:** the button to save a search now always shows next to Trade. It was missing until you had opened Trade searches once.
 - **"Running as admin":** the app no longer says this about Path of Exile when the game only stands still while it loads.
+- **Trades:** History and the sound switch on the Trades icon's card work also if you never opened the Trades window. Clicking them did nothing before.
 
 ### New in 2.0.3, if you skipped it
 
