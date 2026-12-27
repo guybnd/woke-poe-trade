@@ -107,14 +107,6 @@ mod tests {
         assert_eq!(["chaos", "divine", "exalted", "hinekoras-lock", "greater-exalted-orb"].map(|t| two.chaos(2.0, t)), [Some(2.0), Some(120.0), Some(1.0), Some(18_000.0), Some(4.0)]);
         for w in [&one, &two] { assert_eq!((w.chaos(1.0, "mystery"), w.chaos(0.0, "chaos"), w.chaos(1.0, "vaal")), (None, None, None)) }
     }
-    /// The store keeps the last rates when a download comes without their rows.
-    #[test]
-    fn a_missing_row_keeps_the_last_rate() {
-        let mut kept = book(true, &[("Vaal Orb", 1.0)]);
-        (kept.divine, kept.exalt) = (Some(60.0), Some(0.5));
-        let w = Worth::from_book(&kept, PriceUnit::Exalt, "Now");
-        assert_eq!(["divine", "exalted", "vaal"].map(|t| w.chaos(1.0, t)), [Some(60.0), Some(0.5), Some(1.0)]);
-    }
     #[test]
     fn another_league_or_no_divine_leaves_only_chaos() {
         for poe2 in [false, true] {

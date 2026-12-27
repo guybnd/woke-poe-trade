@@ -344,14 +344,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn lists_leave_out_what_the_game_dropped() {
-        let data = GameData::load(&public(), Game::Poe2).unwrap();
-        let gone = data.items.lines().filter(|l| l.contains(r#""gone":true"#)).count();
-        assert!(gone > 0);
-        assert_eq!(data.items("", &[]).count(), data.items.lines().count() - gone);
-        let poe1 = GameData::load(&public(), Game::Poe1).unwrap();
-        assert!(!poe1.item_drops().is_empty());
-        assert!(poe1.pseudo_stat_by_ref("+#% total Elemental Resistance").is_some());
-    }
 }

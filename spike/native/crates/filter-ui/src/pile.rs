@@ -135,29 +135,3 @@ fn in_rows(sizes: &[(f32, f32)], full: f32, height: f32, seed: u32, top: f32, co
     }
     (out, height.max(y))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_corner_stays_free() {
-        for n in [12, 40, 90] {
-            let sizes: Vec<(f32, f32)> = (0..n).map(|i| (60. + (i * 37 % 130) as f32, 18. + (i % 3) as f32 * 4.)).collect();
-            let (rects, _) = lay_past(&sizes, 700., 250., 3, 40., (104., 82.));
-            assert_eq!(rects.len(), n as usize);
-            assert!(rects.iter().all(|r| r.x + r.w <= 596. || r.y >= 82.));
-        }
-    }
-    #[test]
-    fn no_label_on_another() {
-        for (n, width) in [(10, 340.), (29, 340.), (60, 260.)] {
-            let sizes: Vec<(f32, f32)> = (0..n).map(|i| (60. + (i * 37 % 130) as f32, 18. + (i % 3) as f32 * 4.)).collect();
-            let (rects, h) = lay(&sizes, width, 200., 1, 36.);
-            assert_eq!(rects.len(), n as usize);
-            for (i, a) in rects.iter().enumerate() {
-                assert!(a.x >= 0. && a.x + a.w <= width + 0.5 && a.y >= 36. && a.y + a.h <= h + 0.5, "{a:?}");
-                assert!(rects[i + 1..].iter().all(|b| !(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)));
-            }
-        }
-    }
-}

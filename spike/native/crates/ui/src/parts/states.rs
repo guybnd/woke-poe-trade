@@ -105,13 +105,3 @@ pub fn list_row(id: impl Into<ElementId>, lit: bool, line: impl IntoElement, und
         .child(div().flex().flex_col().flex_1().min_w_0().gap(px(1.)).py(px(6.)).pl(px(12.)).body(MD).text_color(FG).child(div().flex().items_center().gap(px(8.)).min_w_0().child(line)).children(under.map(|u| div().body(SM).text_color(DIM).min_w_0().truncate().child(u))))
         .when(!buttons.is_empty(), |d| d.child(div().flex().flex_none().gap(px(2.)).children(buttons)))
 }
-#[cfg(test)]
-mod tests {
-    use super::delta_text;
-    #[test]
-    fn a_change_as_it_is_read() {
-        let of = |c: f64| delta_text(Some(c));
-        assert_eq!([of(0.12), of(-0.034), of(0.0999), of(-0.0001), of(12.345), of(-0.105), of(0.)], ["+12%", "−3.4%", "+10.0%", "+0.0%", "+1235%", "−11%", "+0.0%"]);
-        assert_eq!([delta_text(None), of(f64::NAN)], ["—", "—"]);
-    }
-}

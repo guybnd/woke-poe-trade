@@ -264,8 +264,6 @@ impl GemView {
         *self = next;
         cx.notify();
     }
-    #[cfg(test)]
-    pub(crate) fn levels(&self) -> Option<(i64, i64, i64)> { self.level }
     /// A notch of the wheel is a level; a touchpad's small steps add up to one. False
     /// at either end, where the list under the pointer scrolls on.
     pub(crate) fn wheel(&mut self, up: f32, window: &mut Window, cx: &mut Context<Self>) -> bool {

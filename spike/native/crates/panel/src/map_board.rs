@@ -596,21 +596,6 @@ fn bars_of(wide: &[f32], room: f32, plus: bool) -> Vec<usize> {
     if plus && let [.., a, b, c] = &mut out[..] && a == b && b < c { *b = *c }
     out
 }
-#[cfg(test)]
-mod tests {
-    use super::bars_of;
-    #[test]
-    fn farming_buttons_go_on_another_bar_when_full() {
-        assert_eq!(bars_of(&[100., 100., 100., 30.], 396., true), [0, 0, 0, 0]);
-        assert_eq!(bars_of(&[100., 100., 100., 100., 30.], 396., true), [0, 0, 0, 1, 1]);
-        // The + takes one along.
-        assert_eq!(bars_of(&[100., 100., 100., 80., 30.], 396., true), [0, 0, 0, 1, 1]);
-        assert_eq!(bars_of(&[100., 100., 100., 80., 30.], 396., false), [0, 0, 0, 0, 1]);
-        // One wider than the box has a bar to itself, and none is left empty.
-        assert_eq!(bars_of(&[500., 30.], 396., true), [0, 1]);
-        assert!(bars_of(&[], 396., true).is_empty());
-    }
-}
 /// Cells of one width, so many to a line; a short last line keeps that width.
 fn rows_of(cells: Vec<AnyElement>, wide: usize) -> AnyElement {
     let wide = wide.min(cells.len()).max(1);

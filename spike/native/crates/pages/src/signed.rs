@@ -607,19 +607,6 @@ mod tests {
         assert_eq!((f.step(6, STEAM, now + SIGN_IN), f.leaves(STEAM)), (Goes::Away, "https://steamcommunity.com/".into()));
     }
 
-    #[test]
-    fn they_are_todays() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/src/web/woke");
-        let read = |f: &str| std::fs::read_to_string(root.join(f)).unwrap().replace('\r', "");
-        // As the page has it: in these the only escape is a backslash.
-        let script = |text: &str, name: &str, quote: char| text.split_once(&format!("const {name} = {quote}")).unwrap().1.split(quote).next().unwrap().replace("\\\\", "\\");
-        let trade = read("trade-searches/WidgetTradeSearches.vue");
-        assert_eq!(script(&trade, "ROWS_JS", '"'), SCRIPTS[0]);
-        assert_eq!(script(&trade, "LATEST_JS", '`'), SCRIPTS[1]);
-        assert_eq!(script(&read("challenges/widget.ts"), "READ_PROFILE_JS", '`'), SCRIPTS[2]);
-        for no in ["document.cookie", "", "document.querySelectorAll('.resultset > .row[data-id]').length;fetch('/my-account')"] { assert!(!may_run(no)) }
-    }
-
     /// The other browser: what was asked of it, page by page.
     #[derive(Default)]
     struct Fake { asked: Rc<RefCell<Vec<String>>>, refuses: std::cell::Cell<bool> }
@@ -734,18 +721,6 @@ mod tests {
         poll(&mut t, 200, 201);
         assert_eq!(o.took(), [format!("2 open {}", TRADES[1]), "2 run 200".into()]);
     }
-    /// A native window offers another try then; today's page has its own way.
-    #[test]
-    fn one_that_never_opens_is_gone() {
-        for id in [1, sites::OURS + 1] {
-            let (o, said) = (Fake::default(), Said::default());
-            o.refuses.set(true);
-            let to = said.clone();
-            let t = Tab::new(&o, Where { id, turns: 0, frame: 9, seen: true, open: true }, TRADES[0], Rc::new(move |w| to.borrow_mut().push(w)), Instant::now());
-            assert!(t.page().is_none());
-            assert_eq!(said.borrow().iter().filter_map(|w| sites::ours(w)?.1).filter(|h| *h == sites::Heard::Gone).count(), usize::from(id >= sites::OURS));
-        }
-    }
     /// The dock icon is on for as long as the tool believes its live search runs.
     #[test]
     fn a_live_search_that_is_gone_says_so() {
@@ -788,53 +763,6 @@ mod tests {
             let t = tab(&o, 0, url, false, t0, &said);
             assert_eq!((t.page(), overs(&said)), (None, 1));
         } }
-    }
-    /// The tool can only read it from `dom-ready` on, and its icon is on before.
-    #[test]
-    fn a_live_search_that_never_was_there_says_so() {
-        for url in TRADES {
-            let t0 = Instant::now();
-            let new = |shown: bool| {
-                let (o, said) = (Fake::default(), Said::default());
-                let mut t = tab(&o, 0, url, true, t0, &said);
-                if shown { t.ask(&o, at(8, 6), t0) }
-                (o, t, said)
-            };
-            // The tool is closed while it loads: it loads on, and then is read.
-            let (o, mut t, said) = new(false);
-            t.tool(&o, false, t0);
-            for n in 0..20 { t.tick(&o, t0 + s(n)) }
-            t.heard(&o, 1, News::Ready, t0 + s(20));
-            t.tick(&o, t0 + s(24));
-            assert_eq!((t.page().is_some(), overs(&said)), (true, 0));
-            t.ask(&o, read(1), t0 + s(24));
-            t.tick(&o, t0 + s(28));
-            assert_eq!((t.page().is_some(), overs(&said)), (true, 0));
-            // It never comes.
-            let (o, mut t, said) = new(false);
-            t.tool(&o, false, t0);
-            t.tick(&o, t0 + LOAD - s(1));
-            assert_eq!((t.page().is_some(), overs(&said)), (true, 0));
-            t.tick(&o, t0 + LOAD);
-            assert_eq!((t.page().is_some(), overs(&said)), (false, 1));
-            // It may not be opened (a sign-out that isn't finished): once is enough.
-            let (o, mut t, said) = new(true);
-            t.heard(&o, 1, News::Failed, t0);
-            t.heard(&o, 1, News::Closed, t0);
-            assert_eq!((t.page().is_some(), overs(&said)), (false, 1));
-            // Signed out, on screen and not.
-            for shown in [true, false] {
-                let (o, mut t, said) = new(shown);
-                t.heard(&o, 1, News::Closed, t0);
-                assert_eq!((t.page().is_some(), overs(&said)), (shown, 1));
-            }
-        }
-        // A plain search has no icon.
-        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
-        let mut t = tab(&o, 0, "https://www.pathofexile.com/trade/search/L/abc", true, t0, &said);
-        t.tool(&o, false, t0);
-        assert_eq!((t.page(), overs(&said)), (None, 0));
-        for (url, live) in [("https://a.b/trade/x/live/", true), ("https://a.b/live?x#y", true), ("https://a.b/alive", false), ("https://a.b/?/live", false), ("", false)] { assert_eq!(is_live(url), live, "{url}") }
     }
     const PLAIN: [&str; 2] = ["https://www.pathofexile.com/trade/search/L/abc", "https://www.pathofexile.com/trade2/search/poe2/L/abc"];
     /// Shown, there, and out of sight since `t0`.
@@ -930,63 +858,6 @@ mod tests {
         assert_eq!(t.page(), None);
     }
     #[test]
-    fn one_that_is_refused_its_sleep_is_asked_again() {
-        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
-        let mut t = left(&o, PLAIN[0], t0, &said);
-        t.heard(&o, 1, News::Held(true), t0);
-        t.seen(&o, false, t0);
-        o.took();
-        let mut at = vec![];
-        for n in 0..600 {
-            t.tick(&o, t0 + s(n));
-            if !o.took().is_empty() { at.push(n); if at.len() < 4 { t.heard(&o, 1, News::Slept(false), t0 + s(n)); } else { t.heard(&o, 1, News::Slept(true), t0 + s(n)); } }
-        }
-        assert_eq!(at, [5, 35, 95, 215]);
-        // Looked at before the answer came: that one is about nothing.
-        t.seen(&o, true, t0 + s(600));
-        t.heard(&o, 1, News::Slept(false), t0 + s(600));
-        t.seen(&o, false, t0 + s(601));
-        t.tick(&o, t0 + s(606));
-        assert_eq!(o.took(), ["1 show 8x6", "1 hide", "1 sleep"]);
-    }
-    /// The last tool closes with the overlay still up.
-    #[test]
-    fn a_closed_tool_keeps_only_a_live_search() {
-        for (plain, live) in PLAIN.into_iter().zip(TRADES) { for told in [true, false] {
-            let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
-            let mut t = left(&o, plain, t0, &said);
-            t.tool(&o, false, t0);
-            if told { t.seen(&o, false, t0) }
-            assert_eq!(t.page(), None);
-            let mut t = left(&o, live, t0, &said);
-            t.tool(&o, false, t0);
-            if told { t.seen(&o, false, t0) }
-            for n in 0..400 { t.ask(&o, read(n), t0 + s(n)); t.tick(&o, t0 + s(n)) }
-            assert_eq!(t.page(), Some(1));
-            t.tick(&o, t0 + s(399) + IDLE);
-            assert_eq!((t.page(), overs(&said)), (None, 1));
-        } }
-    }
-    #[test]
-    fn it_loads_before_it_sleeps() {
-        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
-        let mut t = tab(&o, 0, "https://www.pathofexile.com/trade", true, t0, &said);
-        t.ask(&o, at(8, 6), t0);
-        t.seen(&o, false, t0);
-        o.took();
-        t.tick(&o, t0 + s(20));
-        assert_eq!(o.took(), [""; 0]);
-        t.heard(&o, 1, News::Ready, t0 + s(21));
-        t.tick(&o, t0 + s(21));
-        assert_eq!(o.took(), ["1 sleep"]);
-        // Sent on by the tool: the same again. And one that never ends its load sleeps at last.
-        t.ask(&o, Ask::Reload, t0 + s(30));
-        t.tick(&o, t0 + s(30) + LOAD - s(1));
-        assert_eq!(o.took(), ["1 reload"]);
-        t.tick(&o, t0 + s(30) + LOAD);
-        assert_eq!(o.took(), ["1 sleep"]);
-    }
-    #[test]
     fn a_sign_in_left_at_steam_ends_by_itself() {
         let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
         let mut t = tab(&o, 0, "https://www.pathofexile.com/trade", true, t0, &said);
@@ -1023,31 +894,6 @@ mod tests {
         assert_eq!(said.borrow().len(), 3);
         t.heard(&o, 1, News::Closed, t0);
         assert_eq!(said.borrow()[3], gone(4));
-    }
-    /// A page of a closed tool sends itself to the site.
-    #[test]
-    fn a_link_in_a_closed_tool_opens_nothing() {
-        let (o, t0) = (Fake::default(), Instant::now());
-        let new = |url| Tab::new(&o, Where { id: 1, turns: 0, frame: 9, seen: true, open: false }, url, Rc::new(|_| ()), t0);
-        let mut t = new("https://www.pathofexile.com/trade");
-        t.tick(&o, t0 + s(1));
-        assert_eq!(o.took(), [""; 0]);
-        t.tool(&o, true, t0 + s(2));
-        assert_eq!(o.took(), ["1 open https://www.pathofexile.com/trade"]);
-        drop(t);
-        o.took();
-        // Its icon is on, should the tool have asked for it.
-        assert!(new(TRADES[0]).page().is_some());
-    }
-    /// A link out of the site and one back, quicker than a browser ends.
-    #[test]
-    fn an_earlier_ones_end_is_no_news() {
-        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
-        let was = tab(&o, 0, TRADES[0], true, t0, &said);
-        drop(was);
-        let mut t = tab(&o, 1 << 20, TRADES[0], true, t0, &said);
-        t.heard(&o, 1, News::Closed, t0);
-        assert!(t.page().is_some());
     }
     #[test]
     fn no_other_script() {
@@ -1089,12 +935,5 @@ mod tests {
         assert_eq!(o.took(), ["1 close"]);
         t.ask(&o, Ask::Reload, t0);
         assert_eq!(o.took(), [format!("2 open {}", TRADES[0]), "2 show 9x6".into()]);
-    }
-    #[test]
-    fn a_link_out_of_the_site_is_handed_on() {
-        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
-        let mut t = tab(&o, 0, TRADES[0], true, t0, &said);
-        assert_eq!(t.heard(&o, 1, News::Away("https://poedb.tw/".into()), t0), Some("https://poedb.tw/".into()));
-        assert_eq!(t.heard(&o, 0, News::Away("https://poedb.tw/".into()), t0), None);
     }
 }

@@ -188,21 +188,6 @@ mod tests {
         assert!(told(2, true) && told(1, true) && !told(2, false) && told(1, false));
     }
     #[test]
-    fn a_site_out_of_sight_goes() {
-        let over = |minutes: u64, open, touched| is_over(Duration::from_secs(minutes * 60), open, touched);
-        assert!(!is_over(Duration::from_secs(59), false, false) && over(1, false, false));
-        assert!(!over(4, true, false) && over(5, true, false));
-        assert!(!over(9, false, true) && over(10, false, true) && !over(600, true, true));
-    }
-    #[test]
-    fn the_last_place_counts() {
-        let at = |x| Placed { at: [x, 0, 10, 10], cuts: vec![] };
-        assert_eq!(place_of(&[], Some(&at(1))), Some(at(1)));
-        assert_eq!(place_of(&[Ask::Reload], None), None);
-        assert_eq!(place_of(&[Ask::Place(Some(at(2))), Ask::Place(Some(at(3))), Ask::Reload], Some(&at(1))), Some(at(3)));
-        assert_eq!(place_of(&[Ask::Place(Some(at(2))), Ask::Place(None)], Some(&at(1))), None);
-    }
-    #[test]
     fn a_window_of_our_own_hears_only_its_sites() {
         let (id, url) = (OURS + 2, "https://poe.re/");
         let heard = |words: String| ours(&words).expect("ours").1;

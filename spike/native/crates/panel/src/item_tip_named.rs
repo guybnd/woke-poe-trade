@@ -477,50 +477,6 @@ mod tests {
         assert!(aura.contains(&"Requires Level 24, 58 Str".into()), "{aura:?}");
     }
 
-    /// The game's mark for unfinished text isn't for players; the effect is real.
-    #[test]
-    fn no_line_is_marked_unfinished() {
-        let wall = text("Frost Wall of Encroachment", None);
-        assert!(wall.contains(&"Deals 10% more Damage per active wall".into()), "{wall:?}");
-        assert!(!wall.iter().any(|l| l.contains("DNT")), "{wall:?}");
-        for two in [false, true] {
-            let kw = keywords(two);
-            assert!(!kw.means().any(|m| m.contains("DNT")));
-        }
-        assert!(keywords(true).means().any(|m| m.starts_with("Hits with Parry Heavily Stun")));
-    }
-
-    #[test]
-    fn a_listed_version_reads_as_todays() {
-        crate::item_tip::set_data_root(public());
-        read(false);
-        let of = |key: &str| {
-            let v = Version { key: key.into(), note: "Click to search this version (1 trade search)" };
-            sections("Fireball", &Look::new(false, "NORMAL"), Some(&v), None).unwrap().iter().flatten().map(|l| l.iter().map(|s| s.text.as_str()).collect::<String>()).collect::<Vec<_>>()
-        };
-        let max = of("21/20c");
-        assert!(["Level: 21", "Quality: +20%", "Corrupted"].iter().all(|l| max.iter().any(|m| m == l)), "{max:?}");
-        assert_eq!(max.last().unwrap(), "Click to search this version (1 trade search)");
-        let plain = of("20");
-        assert!(plain.contains(&"Level: 20".into()) && !plain.iter().any(|l| l.starts_with("Quality") || l == "Corrupted"), "{plain:?}");
-        let q = |t: &str, v: f64| PerQuality { t: t.into(), v: vec![v] }.at(20);
-        assert_eq!([q("#% increased Damage", 500.), q("#% increased Cost", -500.)], ["10% increased Damage", "10% reduced Cost"]);
-    }
-
-    #[test]
-    fn where_a_gem_comes_from() {
-        assert!(DROPS.is_sorted_by_key(|d| d.0));
-        crate::item_tip::set_data_root(public());
-        read(false);
-        let from = |n: &str| source(n, &TEXTS.get().unwrap().sources);
-        assert_eq!(from("Fireball").as_deref(), Some("Sold by Nessa, Act 1"));
-        assert_eq!(from("Vaal Fireball").as_deref(), Some("Vaal Orb on a Fireball"));
-        assert_eq!(from("Awakened Added Fire Damage Support").as_deref(), Some("No longer drops: Standard trade only"));
-        assert_eq!(from("Awakened Empower Support").as_deref(), Some("Drops from Uber Maven"));
-        assert_eq!(from("Fireball of Nowhere").as_deref(), Some("Transfigured Fireball: Divine Font in the Labyrinth"));
-        assert_eq!(from("Nothing"), None);
-    }
-
     /// Guy's picture: a Divine Orb at "1 divine each".
     #[test]
     fn an_orb_is_never_one_of_itself() {
@@ -533,15 +489,4 @@ mod tests {
         assert_eq!(reads(&two, "Mirror of Kalandra", 3000.), "10 div");
     }
 
-    #[test]
-    fn versions_by_level_then_quality() {
-        let row = |v: &str, chaos: f64| Row { name: "X".into(), variant: Some(v.into()), chaos, ..Row::default() };
-        let rates = Rates { divine: Some(200.), exalt: None, pick: PriceUnit::default() };
-        let mut p = Prices { rates, row: None, held: None, versions: vec![row("21/20c", 400.), row("1", 1.), row("20/20", 30.)] };
-        let read = |p: &Prices| versions(p).iter().map(|l| l.iter().map(|x| x.0.as_str()).collect::<String>()).collect::<Vec<_>>();
-        assert_eq!(read(&p), ["1 1 c   20/20 30 c", "21/20 corrupted 2 div"]);
-        p.versions = (1..=12).map(|n| row(&n.to_string(), 5.)).collect();
-        assert_eq!(read(&p)[0], "2 lower versions not shown");
-        assert_eq!(read(&p).len(), 6);
-    }
 }

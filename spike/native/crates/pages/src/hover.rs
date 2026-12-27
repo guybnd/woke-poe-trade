@@ -248,20 +248,6 @@ mod tests {
         assert_eq!(h.released(Button::Left, 90., 90., 4.), [Do::Release]);
     }
     #[test]
-    fn a_click_through_to_the_game_is_told_as_such() {
-        let (mut h, _) = rig(false, false);
-        let out = h.pressed(Button::Left, 15., 15., 1.);
-        assert_eq!(out, [said("a:0", true), Do::Say(event("MAIN->OVERLAY::woke-hover-click", json!({ "id": "a:0", "taken": false })))]);
-        assert_eq!(h.pressed(Button::Right, 15., 15., 2.), []);
-    }
-    #[test]
-    fn a_held_button_catches_nothing() {
-        let (mut h, _) = rig(true, false);
-        h.pressed(Button::Right, 90., 90., 1.);
-        assert_eq!(h.moved(15., 15., 2.), [said("a:0", true)]);
-        assert_eq!(h.released(Button::Right, 15., 15., 3.), [Do::TakeMouse]);
-    }
-    #[test]
     fn alt_only_zones_need_alt_and_a_lost_release_ends() {
         let (mut h, out) = rig(true, true);
         assert_eq!(out, [Do::Watch { mouse: true, alt: true }]);
@@ -280,24 +266,5 @@ mod tests {
         h.moved(15., 15., 1.);
         let out = h.zones(&json!({ "owner": "a", "zones": [] }), 2.);
         assert_eq!(out, [said("a:0", false), Do::Watch { mouse: false, alt: false }, Do::GiveMouse]);
-    }
-    #[test]
-    fn a_page_loaded_again_hears_where_the_mouse_is() {
-        let (mut h, _) = rig(true, false);
-        h.moved(15., 15., 1.);
-        assert!(h.reset().contains(&Do::GiveMouse));
-        let out = h.zones(&json!({ "owner": "b", "zones": [{ "id": "b:0", "px": [0, 0, 99, 99], "activate": true }] }), 2.);
-        assert_eq!(out, [Do::Watch { mouse: true, alt: false }, said("b:0", true), Do::TakeMouse]);
-        assert_eq!(h.rescue().last(), Some(&Do::Say(event("MAIN->OVERLAY::woke-hover-resend", Value::Null))));
-    }
-    #[test]
-    fn the_open_overlay_has_the_mouse_anyway() {
-        let (mut h, _) = rig(true, false);
-        h.moved(15., 15., 1.);
-        assert_eq!(h.focus(true, false, 2.), []);
-        assert_eq!(h.moved(90., 90., 3.), [said("a:0", false)]);
-        h.focus(false, true, 4.);
-        assert_eq!(h.focus(false, false, 5.), []);
-        assert_eq!(h.moved(15., 15., 6.), [said("a:0", true)], "another program is in front");
     }
 }

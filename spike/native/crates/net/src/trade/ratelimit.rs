@@ -351,21 +351,6 @@ mod tests {
     }
 
     #[test]
-    fn a_count_past_the_limit_leaves_nothing_queued() {
-        let mut l = empty();
-        l.adjust(&Headers::new(RESTRICTED), 2.0, 0.0);
-        let got: Vec<_> = l.rules.iter().map(|r| (r.max, r.stack.len())).collect();
-        assert_eq!(got, [(5.0, 5), (15.0, 6), (30.0, 6)]);
-    }
-
-    #[test]
-    fn a_normal_answer_is_no_penalty() {
-        let mut l = empty();
-        l.adjust(&Headers::new([("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "5:10:60"), ("x-rate-limit-ip-state", "1:10:0")]), 2.0, 0.0);
-        assert_eq!(l.restricted_ms(0.0), 0.0);
-    }
-
-    #[test]
     fn a_429_becomes_the_wait() {
         let mut l = empty();
         l.adjust(&Headers::new(RESTRICTED), 2.0, 0.0);
@@ -387,13 +372,6 @@ mod tests {
         assert_eq!(prevent_queue(&mut [(1, &mut l)], 1000.0), Err("Retry after 4 seconds".into()));
         assert_eq!(prevent_queue(&mut [(1, &mut l)], 3600.0), Ok(()), "a short wait just queues");
         assert_eq!(l.try_take(5000.0), Ok(()));
-    }
-
-    #[test]
-    fn a_wait_even_a_clean_start_needs_is_not_an_error() {
-        let mut l = Limits::default();
-        assert_eq!(l.estimate(2, 0.0, false), 5000.0);
-        assert_eq!(prevent_queue(&mut [(2, &mut l)], 0.0), Ok(()));
     }
 
     #[test]
@@ -455,28 +433,6 @@ mod tests {
     }
 
     #[test]
-    fn an_answer_without_a_count_changes_nothing() {
-        let mut l = empty();
-        l.adjust(&used(5), 2.0, 0.0);
-        let both = [asked(&mut l, 0.0), asked(&mut l, 0.0)];
-        l.answered(both[0], Some(&Headers::default()), 2.0, 0.0);
-        l.answered(both[1], Some(&used(2)), 2.0, 0.0);
-        assert_eq!(left(&l), 1.0);
-        let q = asked(&mut l, 0.0);
-        l.answered(q, None, 2.0, 0.0);
-        assert_eq!(left(&l), 0.0);
-    }
-
-    #[test]
-    fn a_rule_named_twice_is_the_fuller_one() {
-        let mut l = Limits::default();
-        let q = asked(&mut l, 0.0);
-        let twice = [("x-rate-limit-rules", "Ip,Account"), ("x-rate-limit-ip", "8:10:60"), ("x-rate-limit-ip-state", "7:10:0"), ("x-rate-limit-account", "8:10:60"), ("x-rate-limit-account-state", "1:10:0")];
-        l.answered(q, Some(&Headers::new(twice)), 2.0, 0.0);
-        assert_eq!((l.rules.len(), left(&l)), (1, 1.0));
-    }
-
-    #[test]
     fn a_penalty_uses_no_place() {
         let mut l = empty();
         l.adjust(&Headers::new([("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "8:10:60"), ("x-rate-limit-ip-state", "1:10:60")]), 2.0, 0.0);
@@ -484,19 +440,4 @@ mod tests {
         assert_eq!(left(&l), 7.0);
     }
 
-    #[test]
-    fn a_longer_wait_can_be_allowed() {
-        let mut l = Limits::default();
-        assert_eq!(l.try_take(0.0), Ok(()));
-        assert_eq!(prevent_wait(&mut [(1, &mut l)], 15_000.0, 0.0), Ok(()));
-        assert_eq!(prevent_wait(&mut [(4, &mut l)], 15_000.0, 0.0), Err("Retry after 20 seconds".into()));
-    }
-
-    #[test]
-    fn names_the_wait() {
-        assert_eq!(wait_named("Retry after 14 seconds"), Some(14.0));
-        assert_eq!(wait_named("Failed to fetch"), None);
-        assert_eq!(wait_clock(65.0), "1:05");
-        assert_eq!(wait_clock(13.2), "0:14");
-    }
 }

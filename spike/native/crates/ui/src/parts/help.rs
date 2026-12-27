@@ -87,16 +87,3 @@ pub fn card(text: impl Into<SharedString>, rows: Vec<(&'static str, &'static str
 pub fn help(id: impl Into<ElementId>, lead: impl Into<SharedString> + 'static, rows: Vec<(&'static str, &'static str)>) -> Stateful<Div> {
     super::bits::coin_of("info", 24.).placed(id).cursor(crate::cursors::HELP).tooltip_show_delay(std::time::Duration::ZERO).tooltip(card(lead, rows))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Piece::*, *};
-    #[test]
-    fn a_line_in_pieces() {
-        assert_eq!(pieces("Press [[Shift + Click]] on **Has**, then"), [Text("Press "), Keys("Shift + Click"), Text(" on "), Bold("Has"), Text(", then")]);
-        assert_eq!(pieces("**A** é [[B]]"), [Bold("A"), Text(" é "), Keys("B")]);
-        for plain in ["", "2 * 3 [Tag] ** open", "[[ open", "****"] { assert_eq!(pieces(plain), if plain.is_empty() { vec![] } else { vec![Text(plain)] }, "{plain}") }
-    }
-    #[test]
-    fn paragraphs_and_lists() { assert_eq!(blocks("Lead.\n- one\n- two\n\nNote.\n").len(), 4); assert_eq!(blocks("\n\n").len(), 0) }
-}

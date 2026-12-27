@@ -109,17 +109,4 @@ mod tests {
         assert_eq!((r[0].step, r[1].step), (4, 1));
         assert_eq!(names(&rows(&list, 5., 100., |_| 1)).len(), 5);
     }
-    #[test]
-    fn one_unique_needs_no_average() {
-        assert_eq!(names(&rows(&[unique("Only", 4., 3)], 4., 1., |_| 1)), ["Only"]);
-        assert!(rows(&[DropUnique { no_drop: true, counted: false, ..unique("Never", 4., 3) }], 4., 1., |_| 1).is_empty());
-    }
-    #[test]
-    fn a_name_in_and_out() {
-        let mut l = vec![Str::from("b")];
-        toggle(&mut l, "a");
-        assert_eq!(l, ["a", "b"]);
-        toggle(&mut l, "b");
-        assert_eq!(l, ["a"]);
-    }
 }

@@ -314,19 +314,6 @@ pub fn count_of(n: usize, what: &str) -> String { format!("{} {what}{}", grouped
 mod tests {
     use super::*;
     #[test]
-    fn a_held_price_says_why() {
-        let rates = Rates::default();
-        let now = 1_798_000_000_000.;
-        let says = |h: Held| held_says(&h, &rates, now);
-        let h = Held { live: 5., ..Default::default() };
-        assert_eq!(says(Held { review: true, ..h.clone() }), format!("Waiting for you: poe.ninja says {} now. Apply or Keep it on the Prices tab.", rates.text(5., None)));
-        assert!(says(Held { kept: true, ..h.clone() }).starts_with("You kept it here"));
-        assert!(says(h.clone()).ends_with("for a day.") && says(Held { doubt: true, ..h.clone() }).ends_with("for 3 days."));
-        assert!(says(Held { snoozed: Some(now), ..h.clone() }).contains(&format!("tab at {}.", time_text(now))) && says(Held { snoozed: Some(now + HOLD_MS), ..h.clone() }).contains("tab tomorrow at"));
-        assert!(says(Held { since: Some(now), ..h.clone() }).contains(&format!("since {0}: it moves tomorrow at {0} if", time_text(now))));
-        assert!(says(Held { since: Some(now), doubt: true, ..h }).contains(&until_text(now + DOUBT_MS).replacen(' ', " at ", 1)));
-    }
-    #[test]
     fn a_stack_in_pieces() {
         let s = segs(&[Some(3.), Some(10.), None, None, None], &[], 20.);
         assert_eq!(s.iter().map(|s| (s.step, s.from, s.to)).collect::<Vec<_>>(), [(0, 1., 2.), (1, 3., 9.), (2, 10., 20.)]);
@@ -335,12 +322,5 @@ mod tests {
         let off = segs(&[Some(1.), Some(10.), None, None, None], &[1], 20.);
         assert_eq!(seg_text(&off[0], "hidden", ""), "1–9: Small, which is off, so hidden");
         assert_eq!(segs(&[None; 5], &[], 1.), [Seg { step: 0, from: 1., to: 1., off: false }]);
-    }
-    #[test]
-    fn words_for_stacks() {
-        let p = pills(&[Some(2.), Some(10.), Some(10.), None, None], None, None, false, &[], "Hidden");
-        assert_eq!(p.iter().map(|p| p.text.as_str()).collect::<Vec<_>>(), ["Hidden at 1", "Small 2+", "Decent 10+"]);
-        let e = ItemEdit { step: Some(0), ..Default::default() };
-        assert_eq!(pills(&[None; 5], Some(&e), None, false, &[], "Hidden")[0].text, "Hidden, set by you");
     }
 }

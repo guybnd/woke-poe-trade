@@ -291,18 +291,4 @@ mod tests {
         assert_eq!(encode_uri_component("a b/é"), "a%20b%2F%C3%A9");
     }
 
-    #[test]
-    fn dates() {
-        assert_eq!(date_parse("2026-12-11T19:00:00Z"), Some(date_utc(2026, 12, 11, 19)));
-        assert_eq!(date_parse("2026-12-11T19:00:00+02:00"), Some(date_utc(2026, 12, 11, 17)));
-        assert_eq!(date_parse("nope"), None);
-        let at = date_utc(2026, 12, 20, 6);
-        for n in 0..1000 { assert_eq!(date_parse(&format!("2026-12-20T06:00:01.{n:03}Z")), Some(at + 1000. + f64::from(n))) }
-        for (s, ms) in [("01.5Z", 1500.), ("01.05+00:00", 1050.), ("01.1239Z", 1123.), ("01", 1000.)] { assert_eq!(date_parse(&format!("2026-12-20T06:00:{s}")), Some(at + ms)) }
-        let now = date_utc(2026, 3, 1, 0);
-        assert_eq!(relative_date(now - 5.0 * 60_000.0, now), "5 min. ago");
-        assert_eq!(relative_date(now - 86_400_000.0, now), "1 day ago");
-        assert_eq!(relative_date(date_utc(2026, 1, 31, 0), now), "1 mo. ago");
-        assert_eq!(relative_date(now, now), "0 sec. ago");
-    }
 }

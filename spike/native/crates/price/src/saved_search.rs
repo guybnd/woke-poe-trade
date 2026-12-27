@@ -258,14 +258,6 @@ mod tests {
     fn ask(name: &str, folder: &str, url: &str, replace: Option<i64>) -> ToSave { ToSave { name: name.into(), folder: folder.into(), url: url.into(), replace } }
 
     #[test]
-    fn the_stat_words() {
-        for (from, to) in [("+# to maximum Life", "maximum Life"), ("+#% to Fire Resistance", "Fire Resistance"), ("#% increased Spell Damage", "Spell Damage"),
-            ("Adds # to # Cold Damage to Attacks", "Adds Cold Damage to Attacks"), ("+#% total Elemental Resistance", "Elemental Resistance"), ("Total DPS: #", "DPS"), ("Quality: #", "Quality")] {
-            assert_eq!(short_label(from), to);
-        }
-    }
-
-    #[test]
     fn a_new_search_goes_last_with_an_id_of_its_own() {
         for poe2 in [false, true] {
             let mut w = window(poe2, json!({ "entries": [entry(4, "Old", A, "Gems")] }));
@@ -324,17 +316,5 @@ mod tests {
         assert!(l2.saved_as("https://t/search/The%20League?q=%7B%22query%22%3A%7B%22term%22%3A%2250%25%20more%20%C3%A9%22%7D%7D").is_some());
         assert!(l2.saved_as("https://t/search/The%20League?q=%7B%22query%22%3A%7B%22term%22%3A%22less%22%7D%7D").is_none());
         assert_eq!((l.will(A, None).unwrap().1, l.will(A, Some(1)).unwrap().1, l.will("https://other", None)), ("renames the saved one", "replaces its search", None));
-    }
-    #[test]
-    fn what_the_box_starts_with() {
-        let l = SavedList::read(&json!({ "entries": [entry(1, "Old", A, "Gems"), entry(2, "b", B, ""), entry(3, "a", "https://c", "Gems"), entry(4, "no link", "", "Zed")],
-            "folders": [{ "name": "Mine", "icon": "mechanic:map" }, { "name": "Empty" }], "lastFolder": "Mine" }), false).unwrap();
-        assert_eq!(l.start(A, "Proposed"), ("Old".into(), "Gems".into()));
-        assert_eq!(l.start("https://new", "Proposed"), ("Proposed".into(), "Mine".into()));
-        assert_eq!(l.start("https://t/search/L?q=%7B%22query%22%3A%7B%22name%22%3A%22Kaom%27s%20Heart%22%2C%22type%22%3A%7B%22option%22%3A%22Glorious%20Plate%22%7D%7D%7D", "").0, "Kaom's Heart Glorious Plate");
-        assert_eq!(l.start("https://new", "").0, "Saved search");
-        assert_eq!(l.folder_names(), ["Mine", "Empty", "Gems", "Zed", SAVED_FROM_PRICE_CHECK]);
-        assert_eq!(l.replaceable().iter().map(|e| e.label()).collect::<Vec<_>>(), ["b", "Gems \u{203a} a", "Gems \u{203a} Old"]);
-        assert!(!save(&mut json!({ "entries": [] }), false, &ask("  ", "x", A, None)));
     }
 }

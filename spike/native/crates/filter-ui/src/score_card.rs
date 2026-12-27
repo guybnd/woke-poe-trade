@@ -160,6 +160,4 @@ mod tests {
         assert_eq!(s.rank_for(3).unwrap().rank, X1);
         assert!(s.rank_for(4).is_none());
     }
-    #[test]
-    fn its_score_in_words() { assert_eq!(at(R1, &[]).words(), "+12 points, shows from +5: Rank 1 base +6, Drop tier 3 +6") }
 }

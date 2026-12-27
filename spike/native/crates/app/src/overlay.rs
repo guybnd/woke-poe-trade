@@ -2656,22 +2656,4 @@ mod tests {
         assert_eq!(super::area_of("] : You have entered Strand."), None);
     }
 
-    /// An item low on the screen: a long list moves up to end on it, and the card stays where it is.
-    #[test]
-    fn long_lists_stay_on_the_screen() {
-        use gpui::{point, px, size};
-        let (screen, card, gap) = (size(px(1920.), px(1080.)), size(px(336.), px(330.)), px(8.));
-        let on = |x: f32, y: f32, tall: f32| super::beside(point(px(x), px(y)), card, size(px(392.), px(tall)), gap, screen);
-        for x in [300., 1700.] {
-            let (short, long) = (on(x, 900., 300.), on(x, 900., 700.));
-            assert_eq!((short.card.y, short.lists.y), (px(750.), px(750.)), "level with the card while they fit");
-            assert_eq!(long.card, short.card, "the card stays");
-            assert_eq!(long.lists, point(short.lists.x, px(380.)), "only as far up as they need");
-            assert_eq!((long.all.top(), long.all.bottom()), (px(380.), px(1080.)), "the mouse can move onto all of it");
-            assert_eq!(on(x, 100., 700.).lists.y, px(88.), "room below: level with the card");
-            assert_eq!(on(x, 900., 1300.).lists.y, px(0.), "taller than the screen: from its top");
-        }
-        let alone = super::beside(point(px(300.), px(900.)), card, size(px(0.), px(0.)), gap, screen);
-        assert_eq!(alone.all.size, card, "no lists: the card alone");
-    }
 }

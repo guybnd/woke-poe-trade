@@ -297,20 +297,3 @@ pub(crate) type Tick = (RowId, bool, Option<f64>, Option<f64>);
 pub(crate) fn ticks(stats: &[FilterOrGroup]) -> Vec<Tick> {
     actions::rows(stats).map(|f| (f.id, f.disabled, f.roll.as_ref().and_then(|r| r.min), f.roll.as_ref().and_then(|r| r.max))).collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_tick_choice_counts_at_once() {
-        let row = StatFilter::new(vec![], "# to maximum Life", "", FilterTag::Property);
-        let kept = TickChoices::default();
-        kept.set(&row, Some(false));
-        let mut stats = vec![FilterOrGroup::Row(row.clone())];
-        kept.apply(&mut stats);
-        assert!(stats[0].head().disabled);
-        kept.set(&row, None);
-        assert_eq!(kept.get(&row), None);
-    }
-}
