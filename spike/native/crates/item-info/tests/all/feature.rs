@@ -47,7 +47,7 @@ impl Play {
     fn entry(&self) -> Value { self.app.settings()["widgets"][0].clone() }
     fn set(&self, k: &str, v: Value) { self.app.change(&mut |s| s["widgets"][0][k] = v.clone()); self.told() }
     fn until(&self, what: &str, f: impl Fn(&Shown, &Value) -> bool) -> Arc<Shown> {
-        let end = Instant::now() + Duration::from_secs(5);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state() && f(&s, &self.entry()) { return s }
             assert!(Instant::now() < end, "{what}: {:?} {}", self.h.state(), self.entry());

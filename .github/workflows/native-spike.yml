@@ -1,5 +1,6 @@
 # Throwaway: builds the native spike (spike/native) on a Windows machine with a
-# desktop session and checks items with real key presses. Never merged to master.
+# desktop session and checks items with real key presses. For native-spike branches
+# only: what every pull request gets is native-tests.yml.
 # Runs only when the newest commit's message has [run] in it.
 name: Native spike
 on:

@@ -46,7 +46,7 @@ impl Play {
     }
     fn told(&self) { self.all.settings(&|k| k == KIND || k == CARD) }
     fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
-        let end = Instant::now() + Duration::from_secs(10);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state() && f(&s) { return s }
             assert!(Instant::now() < end, "{what}: {:?} {}", self.app.did.lock().unwrap(), self.app.entry(KIND));

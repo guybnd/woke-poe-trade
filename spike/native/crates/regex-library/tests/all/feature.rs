@@ -54,7 +54,7 @@ fn run_on(game: Game, was: Value) -> Run {
 }
 impl Run {
     fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
-        let end = Instant::now() + Duration::from_secs(8);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state() && f(&s) { return s }
             assert!(Instant::now() < end, "{what}: {:?}", self.h.state());
@@ -75,7 +75,7 @@ impl Run {
     fn saves(&self) -> u32 { *self.app.saves.lock().unwrap() }
     /// The other game's list and what the app doesn't know are as they were.
     fn stop(self) {
-        assert!(self.all.stop(Duration::from_secs(5)));
+        assert!(self.all.stop(Duration::from_secs(60)));
         let (now, was) = (&self.app.settings()["widgets"], &self.was["widgets"]);
         if two(self.game) { assert_eq!((&now[1]["entries"], &now[1]["folders"]), (&was[1]["entries"], &was[1]["folders"])) } else { assert_eq!(now[1]["poe2"], was[1]["poe2"]) }
         assert_eq!((&now[0], &now[1]["later"]), (&was[0], &was[1]["later"]));

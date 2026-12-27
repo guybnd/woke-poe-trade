@@ -28,6 +28,7 @@ on:
       - renderer/scripts/refresh-poe2-data.mjs
       - renderer/scripts/poe2-stat-build.mjs
       - renderer/scripts/poe2-item-build.mjs
+      - renderer/scripts/build-poe2-game-art.mjs
       - renderer/scripts/released-apps.mjs
       - renderer/scripts/build-poe2-client-strings.mjs
       - renderer/src/assets/bump-data-version.mjs

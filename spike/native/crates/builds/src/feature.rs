@@ -15,7 +15,7 @@ use std::sync::Arc;
 use woke_base::names::by_name;
 use woke_core::GameData;
 use woke_core::weapon::Weapons;
-use woke_feature::{Asked, Cx, Feature, Lane, Played, topics};
+use woke_feature::{Asked, Cx, Feature, Lane, Note, Notes, Played, topics};
 use woke_net::prices::units::{PriceUnit, Rates};
 use woke_pob::Entry;
 use woke_pob::gems::Gems2;
@@ -40,9 +40,6 @@ pub trait Outside: Send + Sync + 'static {
 pub struct Build { pub id: i64, pub e: Arc<Entry> }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Me { pub name: String, pub class: String, pub level: Option<i64>, pub act: Option<i64> }
-/// What Undo takes back is the feature's; the window only knows that there is something.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Note { pub n: u32, pub text: String, pub undo: bool, /** You were playing: it comes up over the game, not in the window. */ pub over_game: bool }
 
 /// The build that's looked at.
 #[derive(Clone)]
@@ -215,7 +212,6 @@ enum Undo {
 /// A build's file moved, and the folder it was in.
 #[derive(Clone)]
 struct Went { to: String, folder: String }
-struct Said { n: u32, text: String, undo: Option<Undo>, over_game: bool }
 /// A build's file as last read. The same text is the same build: nothing is worked out anew.
 struct Kept { rel: String, xml: Arc<str>, d: Arc<Details> }
 
@@ -272,8 +268,7 @@ pub struct Builds {
     others: Others,
     unit: PriceUnit,
     rates: Rates,
-    notes: u32,
-    note: Option<Said>,
+    notes: Notes<Undo>,
 }
 
 fn answer(a: Asked) -> Result<Value, String> { a.and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) }
@@ -284,7 +279,7 @@ impl Builds {
         Builds {
             outside, poe2: false, tool: Arc::default(), campaign: Value::Null, me: Me::default(), dir: String::new(), entries: vec![], builds: Arc::default(), ids: HashMap::new(), last_id: 0, read: false, loading: false, error: None,
             picked: None, kept: vec![], unread: HashMap::new(), look: None, in_use: None, opening: false, waits: false, met: false, asks: Default::default(), passives: None, no_passives: None, weapons: None, reading_passives: false, free: Arc::default(), gems2: None, needs: None,
-            character: Character::default(), live_saved: 0., hint: None, want: (false, false, false), timeless: None, costs: None, asked: 0, importing: false, imported: (0, None), rename: None, trouble: None, others: Others::default(), unit: PriceUnit::default(), rates: Rates::default(), notes: 0, note: None,
+            character: Character::default(), live_saved: 0., hint: None, want: (false, false, false), timeless: None, costs: None, asked: 0, importing: false, imported: (0, None), rename: None, trouble: None, others: Others::default(), unit: PriceUnit::default(), rates: Rates::default(), notes: Notes::default(),
         }
     }
     fn mine(&self) -> &Value { mine(&self.tool, self.poe2) }
@@ -293,8 +288,7 @@ impl Builds {
         more
     }
     fn say(&mut self, text: impl Into<String>, undo: Option<Undo>, cx: &mut Cx<Self>) {
-        self.notes += 1;
-        self.note = Some(Said { n: self.notes, text: text.into(), undo, over_game: false });
+        self.notes.say(text, undo);
         cx.changed();
     }
     fn active(&self) -> Option<String> { self.mine()["activeBuild"].as_str().filter(|r| !r.is_empty()).map(Into::into) }
@@ -400,7 +394,7 @@ impl Builds {
         let Some(rel) = rel else { return };
         let Some(Some(f)) = self.save(cx, |w| change::use_for(w, &name, &rel)) else { return };
         self.say(format!("Now using {} for {name}", leaf(&rel)), Some(Undo::Follow(f)), cx);
-        if let Some(n) = &mut self.note { n.over_game = true }
+        self.notes.over_game()
     }
 
     // ---- reading a build ----
@@ -809,14 +803,14 @@ impl Feature for Builds {
             poe2: self.poe2, tool: self.tool.clone(), dir: self.dir.clone(), builds: self.builds.clone(), error: self.error.clone(), loading: self.loading, picked: self.look.clone(), in_use: self.in_use.clone(), unread: self.active().and_then(|r| self.unread.get(&r).cloned()), me: self.me.clone(),
             got: got.is_object().then(|| Arc::new(words(&got["gemsGot"]).into_iter().collect())), character: self.character.clone(), passives: self.passives.clone(), no_passives: self.no_passives.clone(), weapons: self.weapons.clone(), gems2: self.gems2.clone(),
             timeless: self.timeless.clone(), costs: self.costs.clone(), rates: self.rates, others: self.others.clone(), importing: self.importing, imported: self.imported.clone(), rename: self.rename, trouble: self.trouble.clone(),
-            note: self.note.as_ref().map(|s| Note { n: s.n, text: s.text.clone(), undo: s.undo.is_some(), over_game: s.over_game }),
+            note: self.notes.now(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) { self.start_game(cx) }
     fn settings(&mut self, cx: &mut Cx<Self>) { self.look_at_settings(cx) }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.game == cx.played().game { return }
-        let (outside, notes, imported) = (self.outside.clone(), self.notes, self.imported.0);
+        let (outside, notes, imported) = (self.outside.clone(), self.notes.cleared(), self.imported.0);
         *self = Builds { notes, imported: (imported, None), want: self.want, last_id: self.last_id, ..Builds::new(outside) };
         self.start_game(cx);
     }
@@ -936,8 +930,8 @@ impl Feature for Builds {
                     Err(e) => cx.log(&format!("PoB builds: Timeless jewels weren't read: {e}")),
                 });
             }
-            Do::Undo(n) => if let Some(u) = self.note.take_if(|s| s.n == n).and_then(|s| s.undo) { cx.changed(); self.undo(u, cx) },
-            Do::NoteOver(n) => if self.note.take_if(|s| s.n == n).is_some() { cx.changed() },
+            Do::Undo(n) => if let Some(Some(u)) = self.notes.take(n) { cx.changed(); self.undo(u, cx) },
+            Do::NoteOver(n) => if self.notes.take(n).is_some() { cx.changed() },
         }
     }
 }

@@ -176,17 +176,17 @@ const SPRITE_SIZE = 64
 
 // Ink, gold and dark are fixed per pixel, so they're worked out once per
 // image (the placement search re-reads the same pixels thousands of times),
-// with per-column and per-row prefix counts for the line coverage checks.
+// with running counts, so how many are in a line or a box is a few look-ups.
 interface Px {
   w: number
   h: number
   data: Uint8Array
   ink: Uint8Array
-  gold: Uint8Array
   dark: Uint8Array
-  inkCol: Int32Array
-  goldCol: Int32Array
-  goldRow: Int32Array
+  // Ink above row y in column x, at y * w + x.
+  inkAbove: Int32Array
+  // Gold above and left of (x, y), at y * (w + 1) + x.
+  goldSum: Int32Array
 }
 
 const pxCache = new WeakMap<Uint8Array, Px>()
@@ -199,29 +199,30 @@ function pixels (img: BgraImage): Px {
   const d = img.data
   const n = w * h
   const ink = new Uint8Array(n)
-  const gold = new Uint8Array(n)
   const dark = new Uint8Array(n)
-  for (let i = 0; i < n; i++) {
-    const [hu, s, v] = hsv(d[i * 4 + 2], d[i * 4 + 1], d[i * 4])
-    ink[i] = s > 0.28 || v < 0.35 ? 1 : 0
-    gold[i] = hu >= 35 && hu <= 58 && s > 0.35 && v > 0.35 ? 1 : 0
-    dark[i] = v < DARK_LINE_MAX_VALUE ? 1 : 0
-  }
-  const inkCol = new Int32Array(w * (h + 1))
-  const goldCol = new Int32Array(w * (h + 1))
-  for (let x = 0; x < w; x++) {
-    const base = x * (h + 1)
-    for (let y = 0; y < h; y++) {
-      inkCol[base + y + 1] = inkCol[base + y] + ink[y * w + x]
-      goldCol[base + y + 1] = goldCol[base + y] + gold[y * w + x]
+  const inkAbove = new Int32Array(n + w)
+  const goldSum = new Int32Array((w + 1) * (h + 1))
+  for (let y = 0, i = 0; y < h; y++) {
+    let goldInRow = 0
+    for (let x = 0; x < w; x++, i++) {
+      const b = d[i * 4]
+      const g = d[i * 4 + 1]
+      const r = d[i * 4 + 2]
+      // hsv() without the hue, which only a possible gold needs.
+      const v = Math.max(r, g, b) / 255
+      const s = v < 1e-9 ? 0 : (v - Math.min(r, g, b) / 255) / v
+      if (s > 0.28 || v < 0.35) ink[i] = 1
+      if (v < DARK_LINE_MAX_VALUE) dark[i] = 1
+      // Gold's hue has red highest and blue lowest.
+      if (s > 0.35 && v > 0.35 && r >= g && g >= b) {
+        const hue = hsv(r, g, b)[0]
+        if (hue >= 35 && hue <= 58) goldInRow++
+      }
+      inkAbove[i + w] = inkAbove[i] + ink[i]
+      goldSum[(y + 1) * (w + 1) + x + 1] = goldSum[y * (w + 1) + x + 1] + goldInRow
     }
   }
-  const goldRow = new Int32Array((w + 1) * h)
-  for (let y = 0; y < h; y++) {
-    const base = y * (w + 1)
-    for (let x = 0; x < w; x++) goldRow[base + x + 1] = goldRow[base + x] + gold[y * w + x]
-  }
-  const px = { w, h, data: d, ink, gold, dark, inkCol, goldCol, goldRow }
+  const px = { w, h, data: d, ink, dark, inkAbove, goldSum }
   pxCache.set(img.data, px)
   return px
 }
@@ -238,8 +239,13 @@ function inkColumnCount (px: Px, x: number, y0: number, y1: number) {
   const a = Math.max(0, y0)
   const b = Math.min(px.h - 1, y1)
   if (b < a) return 0
-  const base = x * (px.h + 1)
-  return px.inkCol[base + b + 1] - px.inkCol[base + a]
+  return px.inkAbove[(b + 1) * px.w + x] - px.inkAbove[a * px.w + x]
+}
+
+// Gold pixels in a box, both ends included, inside the image.
+function goldIn (px: Px, x0: number, y0: number, x1: number, y1: number) {
+  const n = px.w + 1
+  return px.goldSum[(y1 + 1) * n + x1 + 1] - px.goldSum[y0 * n + x1 + 1] - px.goldSum[(y1 + 1) * n + x0] + px.goldSum[y0 * n + x0]
 }
 
 // Gold pixels in row y over columns x0..x1 (clamped to the image).
@@ -247,8 +253,7 @@ function goldCount (px: Px, x0: number, x1: number, y: number) {
   const a = Math.max(0, x0)
   const b = Math.min(px.w - 1, x1)
   if (b < a || y < 0 || y >= px.h) return 0
-  const base = y * (px.w + 1)
-  return px.goldRow[base + b + 1] - px.goldRow[base + a]
+  return goldIn(px, a, y, b, y)
 }
 
 // Gold pixels in column x over rows y0..y1 (clamped to the image).
@@ -256,8 +261,26 @@ function goldColumnCount (px: Px, x: number, y0: number, y1: number) {
   const a = Math.max(0, y0)
   const b = Math.min(px.h - 1, y1)
   if (b < a || x < 0 || x >= px.w) return 0
-  const base = x * (px.h + 1)
-  return px.goldCol[base + b + 1] - px.goldCol[base + a]
+  return goldIn(px, x, a, x, b)
+}
+
+// Share of gold in the frame `edge` pixels wide around the inside of a box,
+// over what of it is inside the image.
+function goldInFrame (px: Px, box: Rect, edge: number) {
+  let total = 0
+  let gold = 0
+  const count = (inset: number, sign: number) => {
+    const x0 = Math.max(0, box.x + inset)
+    const y0 = Math.max(0, box.y + inset)
+    const x1 = Math.min(px.w, box.x + box.width - inset) - 1
+    const y1 = Math.min(px.h, box.y + box.height - inset) - 1
+    if (x1 < x0 || y1 < y0) return
+    total += sign * (x1 - x0 + 1) * (y1 - y0 + 1)
+    gold += sign * goldIn(px, x0, y0, x1, y1)
+  }
+  count(0, 1)
+  count(edge, -1)
+  return total === 0 ? 0 : gold / total
 }
 
 // ---- Cells ----
@@ -622,23 +645,7 @@ function findRuns (flags: boolean[], mergeGap: number): Array<{ start: number, e
 
 // Share of gold in the cell's outer border ring.
 function goldHueRingProportion (px: Px, cell: Rect) {
-  const ringPx = Math.max(1, trunc(Math.min(cell.width, cell.height) * 0.12))
-  let total = 0
-  let gold = 0
-  for (let y = cell.y; y < cell.y + cell.height; y++) {
-    if (y < 0 || y >= px.h) continue
-    const nearTop = y - cell.y < ringPx
-    const nearBottom = cell.y + cell.height - 1 - y < ringPx
-    for (let x = cell.x; x < cell.x + cell.width; x++) {
-      const nearLeft = x - cell.x < ringPx
-      const nearRight = cell.x + cell.width - 1 - x < ringPx
-      if (!(nearTop || nearBottom || nearLeft || nearRight)) continue
-      if (x < 0 || x >= px.w) continue
-      total++
-      if (px.gold[y * px.w + x] === 1) gold++
-    }
-  }
-  return total === 0 ? 0 : gold / total
+  return goldInFrame(px, cell, Math.max(1, trunc(Math.min(cell.width, cell.height) * 0.12)))
 }
 
 // Share of gold in a band just outside the cell: the parchment around a real
@@ -648,19 +655,7 @@ function ambientGoldProportion (px: Px, cell: Rect) {
   const gap = Math.max(2, round(side * AMBIENT_GAP_RATIO))
   const band = Math.max(2, round(side * AMBIENT_BAND_RATIO))
   const o = gap + band
-  let total = 0
-  let gold = 0
-  for (let y = cell.y - o; y < cell.y + cell.height + o; y++) {
-    if (y < 0 || y >= px.h) continue
-    for (let x = cell.x - o; x < cell.x + cell.width + o; x++) {
-      if (x < 0 || x >= px.w) continue
-      const inInner = x >= cell.x - gap && x < cell.x + cell.width + gap && y >= cell.y - gap && y < cell.y + cell.height + gap
-      if (inInner) continue
-      total++
-      if (px.gold[y * px.w + x] === 1) gold++
-    }
-  }
-  return total === 0 ? 0 : gold / total
+  return goldInFrame(px, { x: cell.x - o, y: cell.y - o, width: cell.width + 2 * o, height: cell.height + 2 * o }, band)
 }
 
 // ---- Keys ----
@@ -907,8 +902,7 @@ export function detectTextRows (img: BgraImage): Array<{ y: number, height: numb
 function scanText (img: BgraImage): TextScan {
   const w = img.width
   const h = img.height
-  const masked = keepBlackAndNeighbors(img)
-  const bin = preprocessForOcr(masked, w, h)
+  const bin = preprocessForOcr(img, keepBlackAndNeighbors(img))
   let crop = findContentBounds(bin, w, h)
   const textColX = trunc(w * PANEL_LEFT_FRACTION)
   if (crop) {
@@ -919,49 +913,52 @@ function scanText (img: BgraImage): TextScan {
   return { rows: detectRowPositions(bin, w, region), bin, scanX: region.x, scanRight: region.x + region.width }
 }
 
-// Keeps a 13x13 neighbourhood around every near-black pixel (the text), white
-// elsewhere. RGB out, 3 bytes per pixel.
+// The 13x13 neighbourhood around every near-black pixel (the text), a byte
+// per pixel: 1 kept. The rest counts as white.
 function keepBlackAndNeighbors (img: BgraImage): Uint8Array {
   const w = img.width
   const h = img.height
   const d = img.data
-  const keep = new Uint8Array(w * h)
+  // Rows still kept for each column, counting down from the last black there.
+  const left = new Uint8Array(w)
+  const near = new Uint8Array(w * h)
   // 1440p+ renders more detail: stricter, so rune art doesn't pass as text.
   const t = w >= 600 ? 13 : 15
+  // Along each row first: 6 pixels either side of a black one.
   for (let y = 0; y < h; y++) {
+    let until = 0
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4
       if (d[i] > t || d[i + 1] > t || d[i + 2] > t) continue
-      const y0 = Math.max(0, y - 6)
-      const y1 = Math.min(h - 1, y + 6)
-      const x0 = Math.max(0, x - 6)
-      const x1 = Math.min(w - 1, x + 6)
-      for (let ny = y0; ny <= y1; ny++) keep.fill(1, ny * w + x0, ny * w + x1 + 1)
+      const to = Math.min(w, x + 7)
+      near.fill(1, y * w + Math.max(until, x - 6), y * w + to)
+      until = to
     }
   }
-  const out = new Uint8Array(w * h * 3)
-  for (let p = 0; p < w * h; p++) {
-    const b = d[p * 4]
-    const g = d[p * 4 + 1]
-    const r = d[p * 4 + 2]
-    // RuneTracker's own overlay bracket (bright yellow); kept for parity.
-    if (r > 200 && g > 200 && b < 100) keep[p] = 0
-    if (keep[p]) {
-      out[p * 3] = r
-      out[p * 3 + 1] = g
-      out[p * 3 + 2] = b
-    } else {
-      out[p * 3] = out[p * 3 + 1] = out[p * 3 + 2] = 255
+  // Then 6 rows up and down.
+  const keep = new Uint8Array(w * h)
+  for (let y = -6; y < h; y++) {
+    const ahead = (y + 6) * w
+    for (let x = 0; x < w; x++) {
+      if (y + 6 < h && near[ahead + x] === 1) left[x] = 13
+      if (left[x] === 0) continue
+      left[x]--
+      if (y >= 0) keep[y * w + x] = 1
     }
   }
-  return out
+  // RuneTracker's own overlay bracket (bright yellow); kept for parity.
+  for (let p = 0; p < w * h; p++) if (d[p * 4 + 2] > 200 && d[p * 4 + 1] > 200 && d[p * 4] < 100) keep[p] = 0
+  return keep
 }
 
 // Adaptive-mean binarization keeping only text-coloured dark pixels. One byte
 // per pixel out: 0 text, 255 not (or grey levels when nearly all went black).
-function preprocessForOcr (rgb: Uint8Array, w: number, h: number): Uint8Array {
+function preprocessForOcr (img: BgraImage, keep: Uint8Array): Uint8Array {
+  const w = img.width
+  const h = img.height
+  const d = img.data
   const gray = new Uint8Array(w * h)
-  for (let p = 0; p < w * h; p++) gray[p] = (77 * rgb[p * 3] + 150 * rgb[p * 3 + 1] + 29 * rgb[p * 3 + 2]) >> 8
+  for (let p = 0; p < w * h; p++) gray[p] = keep[p] === 0 ? 255 : (77 * d[p * 4 + 2] + 150 * d[p * 4 + 1] + 29 * d[p * 4]) >> 8
 
   const radius = Math.min(10, Math.max(4, idiv(Math.min(w, h), 40)))
   const bias = Math.min(20, Math.max(6, idiv(BINARIZATION_THRESHOLD - 100, 6)))
@@ -975,20 +972,19 @@ function preprocessForOcr (rgb: Uint8Array, w: number, h: number): Uint8Array {
     }
   }
 
-  const bin = new Uint8Array(w * h)
+  const bin = new Uint8Array(w * h).fill(255)
   for (let y = 0; y < h; y++) {
     const y0 = Math.max(0, y - radius)
     const y1 = Math.min(h - 1, y + radius)
     for (let x = 0; x < w; x++) {
+      const p = y * w + x
+      // White is never darker than what's around it.
+      if (keep[p] === 0) continue
       const x0 = Math.max(0, x - radius)
       const x1 = Math.min(w - 1, x + radius)
       const area = (x1 - x0 + 1) * (y1 - y0 + 1)
       const sum = integral[(y1 + 1) * iw + x1 + 1] - integral[(y1 + 1) * iw + x0] - integral[y0 * iw + x1 + 1] + integral[y0 * iw + x0]
-      const mean = idiv(sum, Math.max(1, area))
-      const p = y * w + x
-      let v = gray[p] + bias < mean ? 0 : 255
-      if (v === 0 && !isLikelyTextColor(rgb[p * 3], rgb[p * 3 + 1], rgb[p * 3 + 2])) v = 255
-      bin[p] = v
+      if (gray[p] + bias < idiv(sum, area) && isLikelyTextColor(d[p * 4 + 2], d[p * 4 + 1], d[p * 4])) bin[p] = 0
     }
   }
 

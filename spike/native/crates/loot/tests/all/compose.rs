@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use woke_loot::build_rules::BuildInput;
 use woke_loot::compose::{self, Config, HoldInput, Input, Mods, Snapshot};
 use woke_loot::step_hold::StepHold;
-use woke_loot::{Str, doc, dust, id_mods, tuning::*};
+use woke_loot::{GameTables, Str, doc, dust, id_mods, tuning::*};
 
 #[derive(Deserialize)]
 struct In {
@@ -69,21 +69,51 @@ fn without_item(v: &Value) -> Value {
     v
 }
 
+/// Four at a time: one after the other they took as long as all the other tests here together.
 fn run(game: Game, name: &str) {
     let t = tables(game);
-    let poe2 = game == Game::Poe2;
     let affixes: id_mods::AffixTable = woke_loot::ranks::json(&renderer().join("public/data/affix-tiers.json")).unwrap();
     let dust = dust::Table::load(&renderer().join("public")).unwrap();
     // Parsed one by one: all of them at once take half a GB.
     let extras: Vec<Box<serde_json::value::RawValue>> = golden(&format!("compose-extras-{name}"));
-    let (mut n, mut slowest) = (0, (0.0, String::new()));
-    let mut failed: Vec<String> = Vec::new();
-    let mut shown: Vec<String> = Vec::new();
-    let mut hold: Option<StepHold> = None;
     let file = format!("compose-{name}");
     let mut all = each(&file);
+    // Those of a "hold" follow on from each other, so they stay together.
+    let mut groups = Vec::new();
     for e in extras {
         let c = all.next().expect("a text for every extra");
+        if !c.id.starts_with("hold") || c.id.ends_with(" 0") {
+            groups.push(Vec::new());
+        }
+        groups.last_mut().expect("a hold starts at 0").push((c, e));
+    }
+    assert!(all.next().is_none(), "more texts than extras");
+    let n: usize = groups.iter().map(Vec::len).sum();
+    // The longest first.
+    groups.sort_by_key(|g| std::cmp::Reverse(g.len()));
+    let groups = std::sync::Mutex::new(groups.into_iter());
+    let next = || groups.lock().unwrap().next();
+    let work = || {
+        let mut bad = Vec::new();
+        while let Some(group) = next() {
+            bad.extend(wrong(game, &t, &affixes, &dust, group));
+        }
+        bad
+    };
+    let bad: Vec<(String, String)> = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..4).map(|_| s.spawn(work)).collect();
+        threads.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    let failed: Vec<&str> = bad.iter().map(|b| b.0.as_str()).collect();
+    let shown: Vec<&str> = bad.iter().take(8).map(|b| b.1.as_str()).collect();
+    assert!(failed.is_empty(), "{name}: {} of {n} differ: {}\n{}", failed.len(), failed.join(", "), shown.join("\n"));
+}
+/// Those of a group that differ, and in what.
+fn wrong(game: Game, t: &GameTables, affixes: &id_mods::AffixTable, dust: &dust::Table, group: Vec<(Text, Box<serde_json::value::RawValue>)>) -> Vec<(String, String)> {
+    let poe2 = game == Game::Poe2;
+    let mut hold: Option<StepHold> = None;
+    let mut failed = Vec::new();
+    for (c, e) in group {
         let e: Extra = serde_json::from_str(e.get()).unwrap();
         let i: In = serde_json::from_value(c.input).unwrap();
         let mut raw = i.config;
@@ -108,23 +138,15 @@ fn run(game: Game, name: &str) {
             rare_bases: b.rare_bases,
             weapon_classes: b.weapon_classes,
         });
-        if c.id.starts_with("hold") && c.id.ends_with(" 0") {
-            hold = None;
-        }
         let x = Input {
             prices: Some(&snap),
             build: build.as_ref(),
-            mods: Some(Mods { table: &affixes, seed: None }),
+            mods: Some(Mods { table: affixes, seed: None }),
             hold: i.now.map(|now| HoldInput { hold: hold.as_ref(), league: "Test", now, doubt: None }),
             start: i.start,
-            dust: Some(&dust),
+            dust: Some(dust),
         };
-        let from = std::time::Instant::now();
-        let out = compose::build(&t, &cfg, &x);
-        let took = from.elapsed().as_secs_f64();
-        if took > slowest.0 {
-            slowest = (took, c.id.clone());
-        }
+        let out = compose::build(t, &cfg, &x);
         let mut bad: Vec<String> = diff(&doc::serialize(&out.doc, &[]), &c.text).into_iter().collect();
         let statuses: Statuses = out.statuses.iter().map(|s| (s.id.to_string(), (s.ok, s.blocks, s.message.as_ref().map(|m| m.to_string())))).collect();
         bad.extend(same("statuses", &statuses, &json!(e.statuses)));
@@ -140,17 +162,12 @@ fn run(game: Game, name: &str) {
             // From today's own answer, so one wrong step doesn't fail the rest.
             hold = StepHold::read(&e.hold);
         }
-        n += 1;
         if !bad.is_empty() {
-            failed.push(c.id.clone());
-            if shown.len() < 8 {
-                shown.push(format!("== {}\n{}", c.id, bad.join("\n")));
-            }
+            let what = format!("== {}\n{}", c.id, bad.join("\n"));
+            failed.push((c.id, what));
         }
     }
-    eprintln!("{name}: {n} filters, slowest {:.2} s ({})", slowest.0, slowest.1);
-    assert!(all.next().is_none(), "more texts than extras");
-    assert!(failed.is_empty(), "{name}: {} of {n} differ: {}\n{}", failed.len(), failed.join(", "), shown.join("\n"));
+    failed
 }
 #[test]
 fn poe1() {

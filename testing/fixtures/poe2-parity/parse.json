@@ -3996,11 +3996,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {
@@ -4045,11 +4041,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {
@@ -7472,11 +7464,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {
@@ -7538,11 +7526,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {
@@ -7791,11 +7775,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {
@@ -7847,11 +7827,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {
@@ -10086,11 +10062,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {
@@ -10142,11 +10114,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {
@@ -14324,11 +14292,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {
@@ -14431,11 +14395,7 @@
      ],
      "filters": {
       "trade_filters": {
-       "filters": {
-        "collapse": {
-         "option": "true"
-        }
-       }
+       "filters": {}
       },
       "type_filters": {
        "filters": {

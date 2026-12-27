@@ -8,11 +8,9 @@ use crate::save::{self, Kept};
 use crate::poe2;
 use serde_json::{Value, json};
 use std::sync::Arc;
-use woke_feature::{Cx, Feature, Played};
+use woke_feature::{Cx, Feature, Note, Notes, Played};
 use woke_tree::Change;
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Note { pub n: u32, pub text: String, pub undo: bool }
 
 #[derive(Clone, Debug)]
 pub struct Shown {
@@ -43,9 +41,8 @@ pub enum Do {
     NoteOver(u32),
 }
 
-struct Said { n: u32, text: String, undo: Option<Undo> }
 #[derive(Default)]
-pub struct Regexes { poe2: bool, /** Its entry in the settings, as last read. */ tool: Value, library: Arc<Library>, put: Option<(u32, i64)>, count: u32, note: Option<Said> }
+pub struct Regexes { poe2: bool, /** Its entry in the settings, as last read. */ tool: Value, library: Arc<Library>, put: Option<(u32, i64)>, notes: Notes<Undo> }
 
 impl Regexes {
     fn read(&mut self, cx: &mut Cx<Self>) {
@@ -60,8 +57,7 @@ impl Regexes {
         out
     }
     fn say(&mut self, text: impl Into<String>, undo: Option<Undo>, cx: &mut Cx<Self>) {
-        self.count += 1;
-        self.note = Some(Said { n: self.count, text: text.into(), undo });
+        self.notes.say(text, undo);
         cx.changed();
     }
     fn search(&self, id: i64, cx: &Cx<Self>) { if let Some(r) = self.library.get(id) { cx.search_stash(&r.typed) } }
@@ -94,7 +90,7 @@ impl Feature for Regexes {
     type Do = Do;
 
     fn state(&self) -> Shown {
-        Shown { poe2: self.poe2, library: self.library.clone(), keys: self.tool["enableHotkeys"] != false, put: self.put, note: self.note.as_ref().map(|s| Note { n: s.n, text: s.text.clone(), undo: s.undo.is_some() }) }
+        Shown { poe2: self.poe2, library: self.library.clone(), keys: self.tool["enableHotkeys"] != false, put: self.put, note: self.notes.now() }
     }
     fn start(&mut self, cx: &mut Cx<Self>) {
         self.poe2 = cx.played().poe2();
@@ -104,7 +100,7 @@ impl Feature for Regexes {
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.game == cx.played().game { return }
         // The other game's list: what could be undone was this one's.
-        (self.poe2, self.tool, self.library, self.put, self.note) = (cx.played().poe2(), Value::Null, Arc::default(), None, None);
+        (self.poe2, self.tool, self.library, self.put, self.notes) = (cx.played().poe2(), Value::Null, Arc::default(), None, self.notes.cleared());
         self.read(cx);
         cx.changed();
     }
@@ -114,8 +110,7 @@ impl Feature for Regexes {
             Do::Search(id) => self.search(id, cx),
             Do::Sort(s) => { self.at_list(cx, |l| change::sort(l, s)); }
             Do::Put(was, draft) => if let Some(id) = self.at_list(cx, |l| change::put(l, was.as_ref().map(|w| (w.0, w.1.as_str())), &draft)) {
-                self.count += 1;
-                self.put = Some((self.count, id));
+                self.put = Some((self.notes.next(), id));
                 cx.changed();
             },
             Do::RemoveFolder(folder) => if let Some(undo) = self.at_list(cx, |l| change::remove_folder(l, &folder)) {
@@ -129,11 +124,11 @@ impl Feature for Regexes {
                 self.say(how.words(), None, cx)
             }
             Do::Say(text) => self.say(text, None, cx),
-            Do::Undo(n) => if let Some(undo) = self.note.take_if(|s| s.n == n).and_then(|s| s.undo) {
+            Do::Undo(n) => if let Some(Some(undo)) = self.notes.take(n) {
                 self.at_list(cx, |l| change::undo(l, undo));
                 cx.changed();
             },
-            Do::NoteOver(n) => if self.note.take_if(|s| s.n == n).is_some() { cx.changed() },
+            Do::NoteOver(n) => if self.notes.take(n).is_some() { cx.changed() },
         }
     }
 }

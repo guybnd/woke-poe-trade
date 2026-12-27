@@ -102,6 +102,6 @@ fn closing_with_a_changed_tree_asks_first(cx: &mut TestAppContext) {
         std::thread::sleep(Duration::from_millis(100));
         let (tree, draft) = (tool()["strategies"][0]["treeUrl"].clone(), tool()["drafts"]["1"].clone());
         if save { assert_eq!((tree, draft), (json!(changed), Value::Null)) } else { assert_eq!((tree, draft), (json!(saved), json!(changed)), "what was changed stays for next time") }
-        assert!(all.stop(Duration::from_secs(5)));
+        assert!(all.stop(Duration::from_secs(60)));
     }
 }

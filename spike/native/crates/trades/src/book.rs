@@ -23,7 +23,7 @@ fn at_thanks(dir: Dir) -> usize { match dir { Dir::Sell => 2, Dir::Buy => 1 } }
 
 /// Every line you can send for an offer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Reply { Step(Step), Busy, Sold, Still, /** Your own whisper once more. */ Again }
+pub enum Reply { Step(Step), Busy, Sold, Still, /** Your own whisper once more. */ Again, /** You listed it for too little. */ Wrong }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -82,6 +82,9 @@ pub struct Offer {
     /// In the history: you removed it, and it's only there so that a restart doesn't open it again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub removed_at: Option<i64>,
+    /// Buying: you asked them to trade. No step of the saved ones, which are the old app's.
+    #[serde(skip)]
+    pub asked: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +93,21 @@ pub enum StepState { Done, Missed, Now, Todo }
 impl Offer {
     pub fn is_open(&self) -> bool { self.closed.is_none() }
     pub fn next(&self) -> Option<Step> { steps(self.dir).get(self.step).copied() }
+    /// What the key and the lit button send next: `next`, with a trade before the thanks when you buy.
+    pub fn turn(&self) -> Option<Step> { if self.dir == Dir::Buy && self.step == 1 && !self.asked && !self.traded { Some(Step::Trade) } else { self.next() } }
+    /// The steps as they are drawn, and where each stands.
+    pub fn bar(&self) -> Vec<(Step, StepState)> {
+        if self.dir == Dir::Sell { return steps(self.dir).iter().map(|s| (*s, self.state(*s))).collect() }
+        let trade = if self.asked || self.traded || self.step > 1 { StepState::Done } else if self.step == 1 { StepState::Now } else { StepState::Todo };
+        let thanks = if trade == StepState::Now { StepState::Todo } else { self.state(Step::Thanks) };
+        vec![(Step::Hideout, self.state(Step::Hideout)), (Step::Trade, trade), (Step::Thanks, thanks)]
+    }
+    /// Those with the same are buyers of one item of yours: they share a card. Anything in bulk, and what you buy, has its own.
+    pub fn card(&self) -> String {
+        if self.dir == Dir::Buy || self.bulk { return self.id.clone() }
+        let (price, tab) = (self.price.as_ref().map(|p| format!("{} {}", p.amount, p.currency)), self.tab.as_ref().map(|t| format!("{} {} {}", t.left, t.top, t.name)));
+        format!("{}|{}|{}", self.item, price.unwrap_or_default(), tab.unwrap_or_default())
+    }
     /// How far the game's log alone says it is.
     fn reached(&self) -> usize {
         if self.traded { at_thanks(self.dir) } else if self.in_area && self.dir == Dir::Sell { TRADE } else { 0 }
@@ -250,7 +268,7 @@ impl Book {
         self.offers.push(Offer {
             item: a.item.clone(), qty: a.qty, price: a.price.clone(), league: a.league.clone(), tab: a.tab.clone(), note: a.note.clone(), bulk: a.bulk,
             id: id.clone(), dir, who: who.into(), body: body.into(), at, last_at: at, repeats: 0, step: 0, missed: None, in_area: false, traded: false, offline: false,
-            messages: vec![], skipped_at: None, acted_at: None, closed_at: None, closed: None, reopened_at: None, removed_at: None,
+            messages: vec![], skipped_at: None, acted_at: None, closed_at: None, closed: None, reopened_at: None, removed_at: None, asked: false,
         });
         Did { added: Some(id), ..Did::default() }
     }
@@ -278,6 +296,7 @@ impl Book {
         let was = (o.acted_at, o.standing(), o.step, o.in_area, o.last_at);
         (o.acted_at, o.skipped_at) = (Some(at), None);
         self.target = Some((o.who.clone(), at));
+        if reply == Reply::Step(Step::Trade) && o.dir == Dir::Buy { o.asked = true }
         let mut was_done = true;
         if let Reply::Step(step) = reply && let Some(i) = steps(o.dir).iter().position(|s| *s == step) {
             was_done = i < o.step && !o.lost(step);
@@ -285,7 +304,7 @@ impl Book {
             if !was_done && let Some(m) = &mut o.missed { m.retain(|s| *s != step) }
         }
         match (reply, o.dir) {
-            (Reply::Sold, _) => o.close(Closed::Dismissed, at),
+            (Reply::Sold | Reply::Wrong, _) => o.close(Closed::Dismissed, at),
             (Reply::Step(Step::Kick), Dir::Sell) => o.close(if o.traded { Closed::Done } else { Closed::Dismissed }, at),
             (Reply::Step(Step::Thanks), Dir::Buy) => o.close(Closed::Done, at),
             _ => {}
@@ -305,6 +324,7 @@ impl Book {
             m.retain(|x| *x != s);
             m.push(s);
         }
+        if l.reply == Reply::Step(Step::Trade) && o.dir == Dir::Buy { o.asked = false }
         o.settle();
         // They left with their item, or asked for the same again: it stays closed.
         let over = o.traded && in_area && !o.in_area || again;

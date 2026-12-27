@@ -14,6 +14,8 @@ const scanKey = (key: string | null) => (config: any) => { // eslint-disable-lin
 }
 const area = (id: string) => `2026/12/18 20:49:09 18884906 1186a8a3 [DEBUG Client 34092] Generating level 80 area "${id}" with seed 666232010`
 const SLOW = { timeout: 20_000 }
+// The read key's test leaves main's scan running, which the next file's would find on.
+test.use({ ownApp: 'expedition-hint' })
 const TIP = /On the Runeshape Combinations panel, press/
 
 test('PoE 2 Expedition card: the scan key tip, gone for good with ×', async ({ overlay }) => {

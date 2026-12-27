@@ -6,7 +6,7 @@ publish = false
 
 [features]
 # Every view. tools/preview.mjs builds only the one it opens: the fewer crates, the sooner an edit shows.
-default = ["price", "filter", "dock", "map-mods", "settings", "market", "boss-runs", "net-worth"]
+default = ["price", "filter", "dock", "map-mods", "settings", "market", "boss-runs", "net-worth", "trades"]
 # price and map
 price = ["dep:woke-price", "dep:woke-panel"]
 # filter and card
@@ -18,14 +18,12 @@ settings = ["tools", "dep:woke-settings-window", "dep:flate2"]
 market = ["tools", "dep:woke-market", "dep:woke-panel"]
 boss-runs = ["tools", "dep:woke-boss-runs", "dep:woke-panel"]
 net-worth = ["tools", "dep:woke-net-worth", "dep:woke-play", "dep:woke-panel"]
+trades = ["tools", "dep:woke-trades", "dep:woke-panel"]
 # What the windows of the tools stand in.
 tools = ["dep:woke-base", "dep:woke-window", "dep:woke-feature", "dep:woke-choices", "dep:woke-net", "dep:woke-settings"]
 
 [[example]]
 name = "filter_speed"
-required-features = ["filter"]
-[[example]]
-name = "held"
 required-features = ["filter"]
 
 [dependencies]
@@ -48,6 +46,7 @@ woke-market = { path = "../market", optional = true }
 woke-boss-runs = { path = "../boss-runs", optional = true }
 woke-net-worth = { path = "../net-worth", optional = true }
 woke-play = { path = "../play", optional = true }
+woke-trades = { path = "../trades", optional = true }
 flate2 = { version = "1", optional = true }
 env_logger = "0.11"
 log = "0.4"

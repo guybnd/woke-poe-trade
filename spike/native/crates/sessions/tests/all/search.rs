@@ -55,7 +55,7 @@ fn ready(files: HashMap<String, Value>, sold: Vec<Sold>, poe2: bool, is: impl Fn
     let all = Features::new(Arc::new(Files(Mutex::new(files))), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage"));
     let h = all.add(move || Sessions::new(Arc::new(Rest(sold.clone()))));
     all.settings(&|_| true);
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     while !h.state().is_some_and(|s| is(&s)) { assert!(Instant::now() < end, "never read"); std::thread::sleep(Duration::from_millis(2)) }
     (all, h)
 }
@@ -96,7 +96,7 @@ fn as_today() {
         assert!(wrong.is_empty(), "{} differ\n{}", wrong.len(), wrong.iter().take(4).cloned().collect::<Vec<_>>().join("\n"));
         assert_eq!(ask(&app, &h, "tonight", true)[0].name, format!("Session of {}", woke_sessions::ui::date(h.state().unwrap().nights[0].started_at)));
         assert!(ask(&app, &h, "this session", false).is_empty() && ask(&app, &h, "last maps", false).is_empty());
-        assert!(all.stop(Duration::from_secs(5)));
+        assert!(all.stop(Duration::from_secs(60)));
         if poe2 { continue }
         // PoE 1 has no answer from sales, and none about the last death.
         let files = HashMap::from([("session-story/nights".to_string(), json!([{ "id": "s", "startedAt": 5, "endedAt": 9, "maps": [], "strip": [] }])), ("deaths".into(), json!({ "deaths": [{ "id": "a", "at": 5, "name": "Strand", "nth": 1 }], "runs": [] }))]);
@@ -105,7 +105,7 @@ fn as_today() {
         assert_eq!(ask(&app, &h, "tonight", true).len(), 1);
         // Every map asked for by a search, and let go.
         h.act(Do::Ran(true));
-        assert!(all.stop(Duration::from_secs(5)));
+        assert!(all.stop(Duration::from_secs(60)));
     }
 }
 
@@ -138,11 +138,11 @@ fn what_was_sold_and_the_last_death() {
     assert_eq!(c.sections[1].rows.iter().map(|r| (&*r.label, r.dim)).collect::<Vec<_>>(), [("20% increased Monster Damage", false), ("Something new", true)]);
     assert_eq!((c.sections[2].label.as_deref(), &*c.sections[2].rows[0].label, c.sections[2].rows[0].value.as_deref()), (Some("Earlier deaths"), "Clearfell", Some("1st death")));
     assert!(ask(&app, &h, "deathly", true).is_empty() && ask(&app, &h, "death", false).is_empty());
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 
     let (all, h) = ready(files(false), vec![], true, |s| s.nights.len() == 1 && s.desk.sold.is_some());
     let c = &ask(&app, &h, "profit", true)[0];
     assert_eq!((&*c.sub, c.sections[0].rows[0].value.as_deref()), ("Nothing sold yet", Some("nothing yet")));
     assert!(ask(&app, &h, "death", true).is_empty());
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }

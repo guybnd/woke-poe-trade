@@ -1,0 +1,1 @@
+- **Overlay:** It now goes away when you switch to another program or minimise the game, also when a price check opened without Windows giving it the keyboard. Before, it could stay on top of the other program until you went back to the game.

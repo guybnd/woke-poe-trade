@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 use woke_base::text::trim;
-use woke_feature::{Asked, Cx, Feature, Lane, Played, topics};
+use woke_feature::{Asked, Cx, Feature, Lane, Note, Notes, Played, topics};
 use woke_net::prices::list::List as Prices;
 use woke_net::prices::units::Rates;
 use woke_regex_library::save::{self, Entry, Gone, Kept};
@@ -25,8 +25,6 @@ const WORTH_DOCS: &str = "net-worth";
 /// The tree the app came with is up because the download failed: it's tried again after this long.
 const RETRY: i64 = 60_000;
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Note { pub n: u32, pub text: String, pub undo: bool }
 /// Of Net worth's runs with a strategy's name.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Earned { pub runs: u64, pub maps: u64, pub fights: u64, /** In chaos. */ pub per_hour: Option<f64>, pub per_map: Option<f64> }
@@ -103,7 +101,6 @@ pub enum Do {
     NoteOver(u32),
 }
 enum Undo { Strategies(ops::Undo), Threads(i64, Vec<Thread>), Regex(Gone), Library }
-struct Said { n: u32, text: String, undo: Option<Undo> }
 struct Picture { id: u32, how: How, /** Base64 of the file, until it's imported: another tree's data reads it again. */ data: Arc<Vec<u8>>, lines: Vec<bool>, rings: Vec<bool> }
 
 pub struct Atlas {
@@ -112,8 +109,7 @@ pub struct Atlas {
     /// The number of its entry in the settings.
     at: i64,
     now: Shown,
-    count: u32,
-    note: Option<Said>,
+    notes: Notes<Undo>,
     /// Net worth's runs by name, of this league.
     board: Value,
     // ---- the tree's data ----
@@ -132,7 +128,7 @@ pub struct Atlas {
     reading: bool,
 }
 impl Atlas {
-    pub fn new(own: fn() -> PathBuf) -> Atlas { Atlas { own, at: 0, now: Shown::default(), count: 0, note: None, board: Value::Null, url: String::new(), getting: false, old: false, wanted: false, spare: None, pictures: vec![], look: None, reading: false } }
+    pub fn new(own: fn() -> PathBuf) -> Atlas { Atlas { own, at: 0, now: Shown::default(), notes: Notes::default(), board: Value::Null, url: String::new(), getting: false, old: false, wanted: false, spare: None, pictures: vec![], look: None, reading: false } }
 
     fn read(&mut self, cx: &mut Cx<Self>) {
         if self.now.poe2 { return }
@@ -158,8 +154,7 @@ impl Atlas {
     }
     fn edit(&mut self, e: Edit, cx: &mut Cx<Self>) { let now = cx.now() as f64; self.set(cx, |s, at| ops::edit(s, at, &e, now)); }
     fn say(&mut self, text: impl Into<String>, undo: Option<Undo>, cx: &mut Cx<Self>) {
-        self.count += 1;
-        self.note = Some(Said { n: self.count, text: text.into(), undo });
+        self.notes.say(text, undo);
         cx.changed();
     }
     fn price(&mut self, cx: &Cx<Self>) {
@@ -401,7 +396,7 @@ impl Feature for Atlas {
     type State = Shown;
     type Do = Do;
 
-    fn state(&self) -> Shown { Shown { note: self.note.as_ref().map(|s| Note { n: s.n, text: s.text.clone(), undo: s.undo.is_some() }), ..self.now.clone() } }
+    fn state(&self) -> Shown { Shown { note: self.notes.now(), ..self.now.clone() } }
     fn start(&mut self, cx: &mut Cx<Self>) {
         self.now.poe2 = cx.played().poe2();
         if self.now.poe2 { return }
@@ -412,8 +407,8 @@ impl Feature for Atlas {
     fn prices(&mut self, cx: &mut Cx<Self>) { if !self.now.poe2 { self.price(cx); cx.changed() } }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.game != cx.played().game {
-            let (own, count, done, new) = (self.own, self.count, self.now.import.done, self.now.new);
-            *self = Atlas { count, now: Shown { new, import: Import { done, ..Import::default() }, ..Shown::default() }, ..Atlas::new(own) };
+            let (own, notes, done, new) = (self.own, self.notes.cleared(), self.now.import.done, self.now.new);
+            *self = Atlas { notes, now: Shown { new, import: Import { done, ..Import::default() }, ..Shown::default() }, ..Atlas::new(own) };
             cx.changed();
             return self.start(cx)
         }
@@ -426,7 +421,7 @@ impl Feature for Atlas {
         match what {
             Do::Tree(all) => self.tree(all, cx),
             Do::Edit(e) => self.edit(e, cx),
-            Do::New(folder) => if let Some(id) = self.add(&[(Strategy { name: "New strategy".into(), folder, ..Strategy::default() }, vec![])], cx).first() { self.count += 1; self.now.new = Some((self.count, *id)); cx.changed() },
+            Do::New(folder) => if let Some(id) = self.add(&[(Strategy { name: "New strategy".into(), folder, ..Strategy::default() }, vec![])], cx).first() { self.now.new = Some((self.notes.next(), *id)); cx.changed() },
             Do::Duplicate(id) => { let now = cx.now() as f64; self.set(cx, |s, at| ops::duplicate(s, at, id, now)); }
             Do::SaveAs(id, name) => {
                 let was = self.now.library.get(id).map(|s| s.shown().to_string()).unwrap_or_default();
@@ -466,7 +461,7 @@ impl Feature for Atlas {
             Do::DropShot(id) => { self.pictures.retain(|p| p.id != id); self.count_up(cx) }
             Do::ImportOver => { self.over(); cx.changed() }
             Do::Say(text) => self.say(text, None, cx),
-            Do::Undo(n) => if let Some(undo) = self.note.take_if(|s| s.n == n).and_then(|s| s.undo) {
+            Do::Undo(n) => if let Some(Some(undo)) = self.notes.take(n) {
                 match undo {
                     Undo::Strategies(u) => { self.set(cx, |s, at| ops::undo(s, at, u)); }
                     Undo::Threads(id, all) => self.edit(Edit::Of(id, Set::Threads(all)), cx),
@@ -475,7 +470,7 @@ impl Feature for Atlas {
                 }
                 cx.changed()
             },
-            Do::NoteOver(n) => if self.note.take_if(|s| s.n == n).is_some() { cx.changed() },
+            Do::NoteOver(n) => if self.notes.take(n).is_some() { cx.changed() },
         }
     }
 }

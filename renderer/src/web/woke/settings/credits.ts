@@ -22,7 +22,7 @@ const TODAY_ONLY: Credit[] = [
   { name: 'electron-overlay-window', url: 'https://github.com/SnosMe/electron-overlay-window', use: 'Keeps the overlay on top of the game.', license: 'MIT' },
   { name: 'uiohook-napi', url: 'https://github.com/SnosMe/uiohook-napi', use: 'Global hotkeys, from Node.', license: 'MIT' },
   { name: 'libuiohook', url: 'https://github.com/kwhat/libuiohook', use: 'The keyboard and mouse hook underneath uiohook-napi.', license: 'LGPL-3.0' },
-  { name: 'OpenCV', url: 'https://opencv.org/', use: 'Finds things on screen for scans.', license: 'Apache-2.0' }
+  { name: 'OpenCV', url: 'https://opencv.org/', use: 'The colour and scaling sums our scans follow.', license: 'Apache-2.0' }
 ]
 const NATIVE_ONLY: Credit[] = [
   { name: 'GPUI', url: 'https://www.gpui.rs/', use: 'Draws the price check, the loot filter and the toolbar.', license: 'Apache-2.0' },

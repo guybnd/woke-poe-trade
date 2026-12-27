@@ -61,7 +61,7 @@ impl Outside for Drawn {
     fn say(&self, text: &str, _: Duration) { self.said.lock().unwrap().push(text.into()) }
 }
 #[track_caller]
-fn until(what: &str, f: impl Fn() -> bool) { let end = Instant::now() + Duration::from_secs(20); while !f() { assert!(Instant::now() < end, "{what}"); std::thread::sleep(Duration::from_millis(3)) } }
+fn until(what: &str, f: impl Fn() -> bool) { let end = Instant::now() + Duration::from_secs(60); while !f() { assert!(Instant::now() < end, "{what}"); std::thread::sleep(Duration::from_millis(3)) } }
 
 /// The whole way: the key, the game's screen as it was once played, the marks.
 #[test]

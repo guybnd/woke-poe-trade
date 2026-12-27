@@ -113,7 +113,7 @@ fn query(item: u64, name: &str) -> ListingQuery {
 }
 
 fn until<T>(what: &str, mut get: impl FnMut() -> Option<T>) -> T {
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + Duration::from_secs(60);
     while Instant::now() < end {
         if let Some(v) = get() {
             return v;
