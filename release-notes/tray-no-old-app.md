@@ -1,0 +1,1 @@
+- The menu of the icon by the clock no longer offers to go back to 1.330.47, the old app. Settings › Install & updates still has it.

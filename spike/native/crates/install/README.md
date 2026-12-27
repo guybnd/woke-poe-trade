@@ -76,7 +76,7 @@ Programs\woke-poe-trade-new, -left, -moving.json, -mend.exe    only while files 
   close, asks once more, and only then exchanges the two, name by name after a list of it. An error
   puts every file back and opens today's app again; after a power cut Windows does it at the next sign-in.
   No answer from the server counts as no. Today's app in another folder than the usual: it says so, and nothing changes.
-- **Back**: Settings › Install & updates, or the menu by the clock. A new version that ends badly three times in
+- **Back**: Settings › Install & updates. A new version that ends badly three times in
   its first minute goes back by itself. One that isn't up (`guard::ready()`) after 90 seconds asks, and goes back by
   itself after 5 minutes. A copy of the starter in Windows' temp folder does it. When the
   kept folder isn't whole, today's own setup does it: the one in its updater's folder, or a download.
