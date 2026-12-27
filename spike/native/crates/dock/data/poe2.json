@@ -697,6 +697,32 @@
  },
  "news": [
   {
+   "id": "map-search-numbers-poe2",
+   "since": "2.0.3",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: drag or scroll a waystone's numbers past its own, sort mods by what they add, and save your searches",
+   "search": "Waystone (Tier 15)",
+   "show": true
+  },
+  {
+   "id": "bulk-least",
+   "since": "2.0.3",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: Search bulk shows sellers with 5 or more. Scroll or drag its number to change how many",
+   "show": false
+  },
+  {
    "id": "loot-chancing-chase",
    "since": "2.0.2",
    "games": [
@@ -1215,15 +1241,15 @@
   }
  ],
  "toolIcons": {
-  "woke-loot-filter": {
-   "name": "",
-   "art": null,
-   "fa": "fa-filter"
-  },
   "price-check": {
    "name": "",
    "art": null,
    "fa": "fa-window-maximize"
+  },
+  "woke-loot-filter": {
+   "name": "",
+   "art": null,
+   "fa": "fa-filter"
   },
   "settings": {
    "name": "",

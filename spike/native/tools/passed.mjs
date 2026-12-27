@@ -7,6 +7,8 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 
 const git = (cwd, args, env = {}) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...env } }).trim()
+/** WOKE_PASSED: one file for several folders of one repository on one machine, as on the devbox. */
+const list = cwd => process.env.WOKE_PASSED || at(cwd, 'woke-passed')
 const at = (cwd, name) => path.resolve(cwd, git(cwd, ['rev-parse', '--git-path', name]))
 
 export function sum (cwd) {
@@ -20,7 +22,7 @@ export function sum (cwd) {
   } finally { fs.rmSync(index, { force: true }) }
 }
 /** The newest first. */
-function all (cwd) { try { return fs.readFileSync(at(cwd, 'woke-passed'), 'utf8').split('\n').filter(Boolean).reverse().map(l => { const [tree, modules] = l.split(' '); return { tree, modules: modules?.split(',') } }) } catch { return [] } }
+function all (cwd) { try { return fs.readFileSync(list(cwd), 'utf8').split('\n').filter(Boolean).reverse().map(l => { const [tree, modules] = l.split(' '); return { tree, modules: modules?.split(',') } }) } catch { return [] } }
 
 /** `reaches`: whether a change of these files can reach any module at all. Else what passed before them still counts. */
 export const passed = (cwd, now = sum(cwd), reaches = () => true) => all(cwd).filter(p => !p.modules).slice(0, 5).some(({ tree }) => {
@@ -28,7 +30,7 @@ export const passed = (cwd, now = sum(cwd), reaches = () => true) => all(cwd).fi
   try { return !reaches(git(cwd, ['diff', '--name-only', tree, now]).split('\n').filter(Boolean)) } catch { return false }
 })
 /** Nothing is noted when a file was changed while the tests ran. */
-export function remember (cwd, was, modules) { if (was === sum(cwd)) fs.appendFileSync(at(cwd, 'woke-passed'), was + (modules ? ` ${modules.join(',')}` : '') + '\n') }
+export function remember (cwd, was, modules) { if (was === sum(cwd)) fs.appendFileSync(list(cwd), was + (modules ? ` ${modules.join(',')}` : '') + '\n') }
 
 /**
  * The modules whose tests passed and would give the same again: nothing they are built from or read is different now.
@@ -36,7 +38,7 @@ export function remember (cwd, was, modules) { if (was === sum(cwd)) fs.appendFi
  */
 export function still (cwd, reached, now = sum(cwd)) {
   const ok = new Set()
-  for (const { tree, modules } of all(cwd).filter(p => p.modules).slice(0, 5)) {
+  for (const { tree, modules } of all(cwd).filter(p => p.modules).slice(0, 20)) {
     let files
     try { files = tree === now ? [] : git(cwd, ['diff', '--name-only', tree, now]).split('\n').filter(Boolean) } catch { continue }
     const hit = files.length ? reached(files, tree) : []

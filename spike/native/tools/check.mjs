@@ -18,7 +18,7 @@ import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { affected, changedFiles, modules, runsHere } from './affected.mjs'
+import { modules, picked, runsHere } from './affected.mjs'
 import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
 import { alike } from './test/png.mjs'
@@ -115,15 +115,17 @@ async function main (argv) {
 
 async function check (argv) {
   const from = Date.now(), at = argv.indexOf('--base'), base = at < 0 ? [] : argv.splice(at, 2)
-  const only = argv.filter(a => !a.startsWith('--')), all = modules(), a = affected(changedFiles(base).files, all)
-  const wanted = a.changed.length ? a.changed : a.tests, which = wanted.filter(runsHere)
-  if (which.length < wanted.length) console.log('Not tested here: app, whose tests need Windows. join.mjs has them run there.')
-  if (!which.length) { console.log('No module changed: nothing to check.'); return 0 }
-  const was = sum(native), lines = [], said = [], build = await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
+  const joined = argv.includes('--joined'), only = argv.filter(a => !a.startsWith('--')), all = modules(), was = sum(native), { a, done } = picked(base, all, joined ? was : null)
+  // For joining all that a merge tests, in one go. Not what passed here before and nothing since could change.
+  const wanted = !joined && a.changed.length ? a.changed : a.tests, here = wanted.filter(runsHere), which = here.filter(m => !done.has(m))
+  if (here.length < wanted.length) console.log('Not tested here: app, whose tests need Windows. join.mjs has them run there.')
+  if (!wanted.length) { console.log('No module changed: nothing to check.'); return 0 }
+  if (which.length < here.length) console.log(`Passed already: ${here.filter(m => done.has(m)).join(', ')}`)
+  const lines = [], said = [], build = !which.length ? { code: 0, out: [], ms: 0 } : await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
   if ([3, 4].includes(build.code)) { console.log(said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'); return build.code }
   if (build.out.some(l => l.includes('ENOENT'))) { console.log('cargo was not found: source env.sh first.'); return 1 }
   if (build.code) { console.log(errors(said).join('\n\n') || said.slice(-20).join('\n')); console.log(`\nThe build FAILED after ${s(build.ms).trim()}.`); return 1 }
-  const found = programs(lines), draws = found.filter(p => p.lib && fs.existsSync(path.join(p.dir, 'pictures.txt')))
+  const found = programs(lines), draws = found.filter(p => p.lib && (a.changed.length ? a.changed : a.tests).includes(path.basename(p.dir)) && fs.existsSync(path.join(p.dir, 'pictures.txt')))
   const testing = Date.now(), size = p => fs.statSync(p.file).size, drawing = Promise.all(draws.map(p => pictures(p, only)))
   const one = async p => ({ ...p, ...await run(p.file, ['-q'], { cwd: p.dir }) })
   const tested = await inTurn(found.sort((a, b) => size(b) - size(a)), AT_ONCE, one), drawn = await drawing, alone = []
@@ -136,7 +138,7 @@ async function check (argv) {
   const took = Date.now() - from
   note(native, 'check', from)
   // join.mjs doesn't run these again as long as nothing they need is changed.
-  if (!bad.length) remember(native, was, which)
+  if (!bad.length && which.length) remember(native, was, here)
   console.log(`\n${bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
   console.log(`  build    ${s(build.ms)}  ${which.join(', ')}`)
   console.log(`  tests    ${s(tests)}  ${count} passed${alone.length ? `, only when run alone: ${alone.join(', ')}` : ''}${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)
@@ -146,12 +148,12 @@ async function check (argv) {
     if (d.code) console.log(d.out.join('\n'))
   }
   if (bad.length || drawn.some(d => d.code)) return 1
-  if (!argv.includes('--joined')) return 0
+  if (!joined) return 0
   // --no-check: the devbox compiles all of it for Windows meanwhile.
-  const joined = await run(process.execPath, ['tools/affected.mjs', '--run', '--profile', 'quick', ...base, ...argv.filter(a => a === '--no-check')])
-  console.log(`  joined   ${s(joined.ms)}  ${joined.code ? 'FAILED: what uses it' : 'what uses it compiles, and its tests pass'}`)
-  if (joined.code) console.log(errors(joined.out).join('\n\n') || joined.out.slice(-40).join('\n'))
-  return joined.code ? 1 : 0
+  const rest = await run(process.execPath, ['tools/affected.mjs', '--run', '--profile', 'quick', ...base, ...argv.filter(a => a === '--no-check')])
+  console.log(`  joined   ${s(rest.ms)}  ${rest.code ? 'FAILED: what uses it' : 'what uses it compiles, and its tests pass'}`)
+  if (rest.code) console.log(errors(rest.out).join('\n\n') || rest.out.slice(-40).join('\n'))
+  return rest.code ? 1 : 0
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) process.exitCode = await main(process.argv.slice(2))

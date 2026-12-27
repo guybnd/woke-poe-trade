@@ -38,10 +38,10 @@ It watches `crates`, builds only what this view uses, and opens the new window o
 On the PC you look from, with the preview open over there:
 
 ```
-node tools/preview.mjs see ~/work/native-lane-1
+node tools/preview.mjs see
 ```
 
-It prints an address. The page shows a new picture after every change; clicks and scrolls go back to the window. All of it runs over ssh: nothing is opened on the other machine, and only this PC can open the address. It uses `cache/dbx.sh` in a folder above the repository, or the script that `WOKE_DEVBOX` names: one that runs its argument there. For a phone, send the picture of `shot` into the chat.
+It takes the preview opened last in the devbox's workspaces; name a folder there for another one (`see ~/work/native-lane-1`). It prints an address. The page shows a new picture after every change; clicks and scrolls go back to the window. All of it runs over ssh: nothing is opened on the other machine, and only this PC can open the address. It uses `cache/dbx.sh` in a folder above the repository, or the script that `WOKE_DEVBOX` names: one that runs its argument there. For a phone, send the picture of `shot` into the chat.
 
 ## Good to know
 
