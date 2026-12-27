@@ -49,3 +49,16 @@ fn every_item_draws_poe1(cx: &mut TestAppContext) {
 fn every_item_draws_poe2(cx: &mut TestAppContext) {
     every_item_draws(Game::Poe2, &["RareItem", "RareRingResLife", "UniqueItem", "UnidentifiedUnique", "SkillGemSockets", "WaystoneMagic", "RareTimeLostSapphire", "UniqueRelic", "CharmQuality", "TabletRareRemnant", "UniqueBriskwrapCorrupted3Sockets", "DjinnBarya"], cx)
 }
+
+/// Told where it will stand, a check isn't drawn a second time only to put it there.
+#[gpui::test]
+fn the_first_drawing_is_already_in_place(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+        // It fills the test's window.
+        let told = std::rc::Rc::new(std::cell::Cell::new(None));
+        let kept = told.clone();
+        let o = open(game, &item(game, name), empty(), move |p, _| { p.frame.will_stand(0., 0., 1920.); kept.set(Some(p.frame.at.get())); p }, cx);
+        let (told, untold) = (told.get().unwrap(), gpui::Bounds::default());
+        o.panel.read_with(o.cx, |p, _| assert!(p.frame.stands_as_told(told) && !p.frame.stands_as_told(untold), "{game:?}: {told:?}, drawn at {:?}", p.frame.at.get()));
+    }
+}

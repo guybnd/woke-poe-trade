@@ -4,7 +4,7 @@ use woke_base::place::Sides;
 use super::{Checked, Open, Overlay, Shown};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
-use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, point, px, size, prelude::*};
+use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
 use woke_panel::Edge;
 use woke_ui::tips;
@@ -83,8 +83,7 @@ impl Overlay {
         // Where it will be, so the first drawing is already right.
         // The window counts in its own pixels.
         let z = self.check_zoom();
-        let at = gpui::bounds(point(px(f.left as f32 / z), px(f.top as f32 / z)), size(px(f.width as f32 / z), px(0.)));
-        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.update, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, update, key, craft, font) });
+        view.frame(cx, |v| { v.will_stand(f.left as f32 / z, f.top as f32 / z, f.width as f32 / z); (v.width, v.tall, v.moved, v.banner, v.update, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, update, key, craft, font) });
         self.menu_moved(cx);
         cx.notify();
     }
