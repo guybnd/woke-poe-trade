@@ -279,6 +279,9 @@ pub fn back(t: &mut Try, item: &std::path::Path) {
     wait(700);
     let open = t.ours();
     go(OFF);
+    // The stand-in is a dark blue, darkened a little by the overlay. Black: the window hides the game.
+    let beside = shot::read(woke_desktop::shot::Rect { x: OFF.0 + 40, y: OFF.1, w: 1, h: 1 });
+    t.say("the game shows beside the open overlay", open && beside.as_ref().is_ok_and(|p| p[0] >= 0x20 && p[0] > p[2]), format!("{beside:?}"));
     side();
     t.say("the mouse's Back beside everything goes back to the game", open && t.playing(), format!("game in front {}", t.playing()));
     let up = said().iter().any(|l| l.contains("panicked"));
