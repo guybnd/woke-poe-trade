@@ -5,8 +5,7 @@ use std::collections::BTreeMap;
 use woke_loot::build_rules::BuildInput;
 use woke_loot::compose::{self, Config, HoldInput, Input, Mods, Snapshot};
 use woke_loot::step_hold::StepHold;
-use woke_loot::tables::GameTables;
-use woke_loot::{Str, doc, dust, id_mods, tuning::*};
+use woke_loot::{GameTables, Str, doc, dust, id_mods, tuning::*};
 
 #[derive(Deserialize)]
 struct In {
