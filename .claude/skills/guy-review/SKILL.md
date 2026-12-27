@@ -11,11 +11,11 @@ Run this before you post a result, open or merge a PR, show a mockup, or send a 
 
 - **Simple fix: just do it.** No options card for a clear bug, typo, failing check or small gap. Say what you did and carry on.
 - **Merge when the project's checks pass** (CI or local, whichever the project rules say). Never ask. "you keep always asking me when to merge and i always say merge it seems like a redundant step". Even a native change: "Why do i need to decide". Ask first only for destructive migrations, data loss, security, billing, releases and tags.
-- **Watch CI yourself.** CI notifications are unreliable. He waited an hour after "merge when finished": "CI doesnt take an hour".
+- **Watch the checks a merge needs yourself**, in the background. Never wait for a release's long run. He waited an hour after "merge when finished": "CI doesnt take an hour".
 - **Don't park reversible work on "say go".** Threads that ended on "tell me when I can stop dev" or "say go and I'll start" sat for two days until he came back with "Think we can check now no?". If it can be undone, do it and report. Never wait for him to leave the game or finish what he's doing.
 - **Tickets and a plan, then proof.** "Did we not work with tickets and plans", "We must adhere to our dev practices". Multi-part work gets an epic with a ticket per pick or piece before coding, never a private list in thread notes. A claim like "matches the mock" or "fixed" comes with its proof (frames side by side, a test that failed before), or it is not made. When he finds a gap, give the cause and the fix, never "you're right" alone.
 - **Read what he already answered before asking.** Artifact picks don't wake you. Twice he was told a pick was "still open" after he had made it. Read the pick store, the thread and the ticket first; status lines in memory can be stale.
-- **Check your own output before he does.** He once flagged the same visual flaw four times before an agent measured it. Take the screenshots, look at every state at every size the product supports, post the pictures. When he says "look yourself", render it and screenshot it; never ask him to check.
+- **Check your own output before he does.** He once flagged the same visual flaw four times before an agent measured it. Look at what you changed, in the live preview where the project has one, and post the pictures. When he says "look yourself", render it and screenshot it; never ask him to check.
 - **Answer "what else?"** He often asks "What else should be done here?" Name the next obvious gaps yourself, and fix the small ones on the way.
 - **Close the loop on adjacent surfaces.** A fix on one screen also reaches every other place that shows the same number or data. A feature also asks: AI/agent access? Search, home screen, calendar? Every platform? "lets close all gaps", "we need some infra to make sure that when adding a feature we check if it needs assistant / other module exposure".
 - **Make it reusable when it fits.** He often wants a one-off generalised ("something generic for other projects too").
@@ -75,7 +75,7 @@ Ask, in his voice: "Is this done, or did you leave me a step? Why does it work? 
 
 - Game first: nothing stays on screen during play. Situational info lives behind a hover icon; only one-off popups tied to an action (price check, map check) show by themselves.
 - Price check: one line per mod on the main screen (extra forms fold under the pseudo row), and no extra trade searches unless he clicks for one.
-- Ship flow: adversarial bug review, local checks, self-merge with a standalone `gh pr merge N --squash` once checks pass, then put it on the dev build with woke-dev.cmd right away and move the Event Horizon ticket to Done. Report only when it's live or blocked.
+- Ship flow and time limits: "How a feature is made here" in CLAUDE.md, and the `woke-ship-pr` skill. Is the total time in the report?
 - RAM matters: packaged idle about 233 MB against a 240 MB target, allJs fixed at 5120 KB, startupJs strict. Measure packaged, not dev.
 - Speak PoE: game words, game art and the game-look panels; check tooltips against the real game. Check 1080p and 4K, not only 1440p.
 - Item data changes need the data-version bump, because master data ships to players at once.
