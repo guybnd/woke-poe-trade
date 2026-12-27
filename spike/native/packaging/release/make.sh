@@ -9,8 +9,8 @@
 # With a version, "parts" also makes a whole release around a stand-in for the app, checks it as the real one is
 # checked and throws it away: what is wrong beside the app shows in minutes, and not after the long compile.
 #
-# On Windows in Git Bash (GitHub's machine: .github/workflows/native-release.yml), or on Linux to
-# try it. The programs have neither lock of the test builds, so the folder's setup is the real app:
+# On Linux, as GitHub does it (.github/workflows/native-release.yml), or on Windows in Git Bash. The shaders' compiler
+# is only on Windows, which makes them itself; Linux takes them from WOKE_SHADERS=<folder>. The programs have neither lock of the test builds, so the folder's setup is the real app:
 # never start it on a PC that isn't meant to get it.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pack=$(cd "$here/.." && pwd); native=$(cd "$pack/.." && pwd); root=$(cd "$native/../.." && pwd)
@@ -65,7 +65,9 @@ dist=$root/renderer/dist
 [ -n "${WOKE_PARTS:-}" ] || page
 say "the pictures"
 node tools/assets/pack.mjs
-if [ $windows = yes ]; then
+if [ -n "${WOKE_SHADERS:-}" ]; then
+  GPUI_SHADERS_DIR=$WOKE_SHADERS; export GPUI_SHADERS_DIR
+elif [ $windows = yes ]; then
   say "the shaders"
   cargo run --locked --release --manifest-path "$(path "$native/tools/shaders/Cargo.toml")" -- "$(path "$native/vendor/gpui_renderer_d3d11/src/shaders.hlsl")" "$(path "$work/shaders")"
   GPUI_SHADERS_DIR=$(path "$work/shaders"); export GPUI_SHADERS_DIR
@@ -78,7 +80,7 @@ if [ -n "${WOKE_PARTS:-}" ]; then
   say "the parts from the other machine"
   for _ in $(seq 180); do [ ! -e "$parts/ready" ] || break; sleep 5; done
   [ -e "$parts/ready" ] || { echo "STOPPED: the other machine's parts never came"; exit 2; }
-  cp "$parts/woke-start.exe" "$work/bin/"; cp "$parts/woke-pack$exe" "$work/"; dist=$parts/page
+  cp "$parts/woke-start.exe" "$work/bin/"; cp "$parts/woke-pack$exe" "$work/"; chmod +x "$work/woke-pack$exe"; dist=$parts/page
 else
   small
   cp "$t/$W/release/woke-start.exe" "$work/bin/"; cp "$t/release/woke-pack$exe" "$work/"
