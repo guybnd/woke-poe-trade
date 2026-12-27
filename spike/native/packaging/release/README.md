@@ -124,10 +124,8 @@ Merging a feature starts nothing on GitHub. The long run happens once, when a re
 A failed test stops the release: the files get no build record, and `testers` refuses files without one. A test that
 is wrong itself is put right first. For one that failed by chance: `gh run rerun <run> --failed`.
 
-The players' build is compiled from nothing every time. The tests keep other people's libraries, compiled, from one release
-to the next, one saved copy for each group. Only a `native-release…` branch saves them, and only when a library or
-the workflow changed. GitHub throws a copy out after 7 days without use; the tests then compile the libraries again,
-which takes some minutes more and changes nothing else.
+The players' build and the tests are compiled from nothing every time, and a release saves nothing at GitHub: its room
+there (10 GB) is for the build that every feature's check starts from.
 
 `testers <folder>`, then `everybody <version>`: native's players first, then those who still have today's app, and it
 becomes "latest". Each release needs its setup and `latest.yml` for them.

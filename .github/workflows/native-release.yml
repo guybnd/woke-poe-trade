@@ -247,8 +247,9 @@ jobs:
         while read -r id; do gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"; done < left.txt
 
   # Every test there is, with the release's own toolchain. A new module is in "rest" by itself.
-  # Only other people's libraries are kept from one release to the next. Our own modules are always
-  # compiled from nothing here, and the players' build above takes nothing that was kept.
+  # Nothing is kept from one release to the next. Nine copies of the libraries took 4.5 of the 10 GB that GitHub
+  # has room for, and it threw out the one every feature's check starts from. They saved the tests about 10
+  # minutes, and a release few or none: the players' build beside them takes about as long.
   tests:
     name: Tests, ${{ matrix.name }}
     needs: asked
@@ -273,26 +274,6 @@ jobs:
     - *node
     - *rust
     - *packages
-    # Named dated-<what>-<64 signs>-<commit>, so native-head-start.yml on master clears the older ones away.
-    # GitHub lets a branch read only what it saved itself, and what master did.
-    - id: libraries
-      run: echo "key=dated-tests-$GROUP-$HASH-" >> "$GITHUB_OUTPUT"
-      env:
-        GROUP: ${{ matrix.name }}
-        HASH: ${{ hashFiles('spike/native/Cargo.lock', 'spike/native/Cargo.toml', 'spike/native/vendor/**', '.github/workflows/native-release.yml') }}
-    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      id: saved
-      with:
-        path: &kept |
-          ~/.cargo/registry/index
-          ~/.cargo/registry/cache
-          spike/native/target
-        key: ${{ steps.libraries.outputs.key }}${{ github.sha }}
-        restore-keys: |
-          ${{ steps.libraries.outputs.key }}
-          dated-tests-${{ matrix.name }}-
-    - run: node tools/keep-dates.mjs
-      working-directory: spike/native
     - run: node tools/assets/pack.mjs
       working-directory: spike/native
     - run: node --test tools/affected.test.mjs tools/join.test.mjs tools/keep-dates.test.mjs tools/turn.test.mjs tools/warm.test.mjs
@@ -321,28 +302,11 @@ jobs:
         SEARCH: search search-box settings-window look
         APP: app
     - name: Compile the tests
-      id: compiled
       run: cargo test --locked --no-run --target "$TRIPLE" $WHICH
       working-directory: spike/native
     - name: Run the tests
       run: cargo test --locked --no-fail-fast --target "$TRIPLE" $WHICH
       working-directory: spike/native
-    # Kept only by a release branch, and only when the libraries changed: 10 GB is all there is.
-    - name: Only the libraries are kept
-      id: keep
-      # A copy that fails costs the next release minutes, never this one its tests.
-      continue-on-error: true
-      if: "!cancelled() && steps.compiled.outcome == 'success' && startsWith(github.ref, 'refs/heads/native-release') && !startsWith(steps.saved.outputs.cache-matched-key, steps.libraries.outputs.key)"
-      run: |
-        find target -mindepth 3 -maxdepth 5 -name 'woke[-_]*' -prune -exec rm -rf {} +
-        rm -rf target/debug/incremental "target/$TRIPLE/debug/incremental"
-        du -sm target
-      working-directory: spike/native
-    - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      if: "!cancelled() && steps.keep.outcome == 'success'"
-      with:
-        path: *kept
-        key: ${{ steps.saved.outputs.cache-primary-key }}
 
   # The record that GitHub built these files. Only when every test passed.
   sign:
