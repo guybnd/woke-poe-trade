@@ -137,14 +137,18 @@ export function modules (root = native) {
       const m = line.match(/path = "\.\.\/([^"/]+)"/)
       if (m) (section.includes('dev-dependencies') ? forTests : uses).add(m[1])
     }
-    out[name] = { package: text.match(/^name = "([^"]+)"/m)[1], uses, forTests, files: rust(path.join(root, 'crates', name)) }
+    const files = rust(path.join(root, 'crates', name))
+    // Files of another module that this one takes in by their path, as "app/src/held.rs": its tests change with them.
+    const borrows = [...new Set(files.flatMap(t => [...t.matchAll(/"\/?(?:\.\.\/)+([a-z][a-z-]*\/[^"{]+)/g)].map(m => m[1].replace(/mod\.rs$/, ''))))]
+    out[name] = { package: text.match(/^name = "([^"]+)"/m)[1], uses, forTests, files, borrows }
   }
   return out
 }
 
 /** `files` as git names them, from the repository's root. `outside`: what newVersions said, if somebody asked it. */
 export function affected (files, all, outside) {
-  const changed = new Set(), reads = new Set(), unknown = []
+  // `felt`: those that others notice. A module's test files are its own business.
+  const changed = new Set(), felt = new Set(), reads = new Set(), unknown = []
   // Nothing says which modules feel it: all of them are compiled, and a few are tested.
   let everything = false
   for (const full of files) {
@@ -156,13 +160,19 @@ export function affected (files, all, outside) {
     if (/^Cargo\.(toml|lock)$/.test(f)) { everything = true; BASICS.forEach(m => reads.add(m)); continue }
     if (f.startsWith('vendor/')) { if (!/\.md$/.test(f)) { everything = true; DRAWING.forEach(m => reads.add(m)) } continue }
     const module = f.match(/^crates\/([^/]+)\//)?.[1]
-    if (module && all[module]) { if (!/\.md$/.test(f)) changed.add(module); continue }
+    if (module && all[module]) {
+      if (/\.md$/.test(f)) continue
+      changed.add(module)
+      if (!f.startsWith(`crates/${module}/tests/`)) felt.add(module)
+      for (const m in all) if (m !== module && all[m].borrows?.some(b => f.startsWith(`crates/${b}`))) reads.add(m)
+      continue
+    }
     if (!NOTHING.some(r => r.test(f))) unknown.push(f)
   }
   const tests = new Set([...changed, ...reads])
-  for (const m of changed) for (const s of SHOWS[m] ?? []) tests.add(s)
+  for (const m of felt) for (const s of SHOWS[m] ?? []) tests.add(s)
   // Whatever uses a changed module, straight or through another; then those whose tests use any of these.
-  const reached = new Set(changed), queue = [...changed]
+  const reached = new Set(felt), queue = [...felt]
   while (queue.length) {
     const m = queue.pop()
     for (const [name, x] of Object.entries(all)) if (x.uses.has(m) && !reached.has(name)) { reached.add(name); queue.push(name) }
@@ -173,7 +183,7 @@ export function affected (files, all, outside) {
     changed: [...changed].sort(),
     tests: [...tests].sort(),
     check: [...reached].filter(m => !tests.has(m)).sort(),
-    parts: [...new Set([...changed].flatMap(m => PARTS[m] ?? []))].sort(),
+    parts: [...new Set([...felt].flatMap(m => PARTS[m] ?? []))].sort(),
     unknown
   }
 }
