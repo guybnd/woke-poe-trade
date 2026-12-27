@@ -429,3 +429,17 @@ fn only_a_rares() {
     assert!(up.len() == 1 && up[0].mark.is_none());
     assert!(magic(vec![ItemMod { mark: marked(Mark::Forge), ..ItemMod::new(Gen::Prefix) }]).is_empty());
 }
+/// An entry from before the window kept its place is put in the middle once; one you moved stays.
+#[test]
+fn starts_in_the_middle_once() {
+    let mut d = Desk::new(false, Duration::from_secs(70));
+    d.until("started", |_| true);
+    let entry = |d: &Desk| d.app.settings.lock().unwrap()["widgets"][0].clone();
+    assert_eq!((entry(&d)["anchor"].clone(), entry(&d)["moved"] == true), (json!({ "pos": "cc", "x": 50, "y": 50 }), true));
+    let own = json!({ "pos": "tl", "x": 3, "y": 4 });
+    d.app.change(&mut |s| s["widgets"][0]["anchor"] = own.clone());
+    d.all.settings(&|_| true);
+    d.h.act(Do::Shown(true));
+    d.until("bases", |s| s.bases.is_some());
+    assert_eq!(entry(&d)["anchor"], own);
+}

@@ -214,4 +214,16 @@ mod tests {
         assert!(before(100, 116) && before(100, 100) && !before(116, 100));
         assert!(before(u32::MAX - 5, 10) && !before(10, u32::MAX - 5), "the clock starts over");
     }
+    #[test]
+    fn without_the_keyboards_word_it_is_as_before() {
+        let mut k = OwnKey::default();
+        assert!(k.acts(false, 1000) && !k.acts(true, 1000) && !k.held());
+        // It went down here and up where nobody told: the key isn't dead for that.
+        k.told(true, 2000);
+        assert!(k.acts(false, 2000));
+        assert!(!k.acts(false, 3000));
+        assert!(k.acts(false, 3200), "a hotkey, with no word of the key itself");
+        k.told(true, 9000);
+        assert!(k.acts(true, 9000), "and the window's, with one");
+    }
 }

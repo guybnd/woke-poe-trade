@@ -466,3 +466,13 @@ fn a_closed_line_comes_back_with_another_price() {
         }
     }
 }
+#[test]
+fn a_time_of_zero_keeps_the_lines_as_long_as_offers_are_open() {
+    let mut p = play_with(Game::Poe2, json!({ "bubbleSeconds": 0, "ping": false }));
+    let id = p.whisper("Kaltenhalt");
+    assert_eq!((p.d.lines()[0].stays, p.h.pings), (Stays::Listed, 0));
+    p.wait(20 * 60_000);
+    assert_eq!(p.said().len(), 1);
+    p.d.dismiss(&id, &mut p.h);
+    assert!(p.said().is_empty());
+}

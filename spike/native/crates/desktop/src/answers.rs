@@ -370,4 +370,16 @@ mod tests {
         d.answered();
         assert!(!d.silent(8, ms(5000)) && !d.silent(8, ms(9000)), "slow once, and once more much later");
     }
+    #[test]
+    fn a_second_check_takes_the_place_of_the_first() {
+        let mut pc = Pc::new();
+        pc.hang(900);
+        pc.check("ring");
+        pc.go(500);
+        pc.check("belt");
+        pc.go(300);
+        assert!(!pc.open);
+        pc.go(300);
+        assert!(pc.open && pc.shown == ["belt"] && pc.notes == 0);
+    }
 }

@@ -225,3 +225,24 @@ fn changed_removed_and_back() {
     assert_eq!(app.tool()["countCheap"], false);
     end(&all, &app);
 }
+#[test]
+fn nothing_in_poe2() {
+    let t = now_ms();
+    let session = json!({ "id": "s", "league": "L", "startedAt": t - 30 * MIN, "lastAt": t - 20 * MIN, "draws": ["The Doctor"], "deckChaos": 2, "divine": 90 });
+    let (app, all, h) = made(tool(json!({ "session": session })), "L", fine);
+    all.played(Played::new(game(true), "Two"));
+    all.settings(&on(KIND));
+    h.act(Do::Look(true));
+    all.log_opened(Opened { path: "log2".into(), poe2: true, id: 5, at: 1 });
+    all.log_lines("log2", &[line(t, "The Doctor").0], |_| Some(t), 0);
+    std::thread::sleep(Duration::from_millis(40));
+    let s = h.state().unwrap();
+    assert!(s.poe2 && s.now.is_none() && s.hit.is_none());
+    assert_eq!((app.ops().len(), &app.tool()["session"]["id"]), (0, &json!("s")));
+    // Back in PoE 1 it ends as it should, into PoE 1's files.
+    all.played(Played::new(game(false), "L"));
+    all.prices(priced());
+    open(&all, 1);
+    at(&h, "saved", |s| s.now.is_none() && s.saved == 1);
+    end(&all, &app);
+}

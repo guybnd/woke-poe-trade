@@ -258,6 +258,10 @@ mod tests {
     const PLAYING: Seen = Seen { game: true, ..SHUT };
     const OPEN: Seen = Seen { open: true, ..SHUT };
 
+    /// What `on_foreground` makes of an event, in short.
+    fn told(front: Front, seen: Seen) -> Seen {
+        match front { Front::Game => PLAYING, Front::Ours => OPEN, Front::Other => SHUT, Front::Nobody => seen }
+    }
 
     #[test]
     fn the_games_own_window_is_the_one_in_both_games() {
@@ -318,5 +322,24 @@ mod tests {
         assert_eq!(turn(&mut k, SITES), Some(None));
         k.held(None);
         assert_eq!(turn(&mut k, PAGE), None);
+    }
+    #[test]
+    fn the_same_game_again_is_seen_whatever_the_order() {
+        // It closed with a tool open. The new window's only event came with nobody in front yet.
+        let seen = told(Front::Nobody, SHUT);
+        assert_eq!(seen, SHUT);
+        assert!(missed(Front::Game, seen), "the hotkeys stay dead");
+        let seen = told(Front::Game, seen);
+        assert!(seen.game && !missed(Front::Game, seen));
+        // Its event came while the last program was still in front.
+        assert!(missed(Front::Game, told(Front::Other, SHUT)));
+    }
+    #[test]
+    fn nothing_is_done_twice() {
+        for (front, seen) in [(Front::Game, PLAYING), (Front::Ours, OPEN), (Front::Ours, Seen { typing: true, ..SHUT }), (Front::Other, SHUT),
+            // Windows refused the overlay the front: it stays open over the game.
+            (Front::Game, Seen { kept: true, ..OPEN }),
+            // The hotkeys stay on, the way back from there.
+            (Front::Nobody, PLAYING), (Front::Nobody, OPEN), (Front::Nobody, SHUT)] { assert!(!missed(front, seen), "{front:?} {seen:?}") }
     }
 }
