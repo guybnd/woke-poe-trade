@@ -96,9 +96,3 @@ fn news(who: &'static str, corner: (i32, i32)) -> Option<String> {
     let line = serde_json::json!({ "areas": areas, "words": words }).to_string();
     TOLD.with_borrow_mut(|t| (t.get(who) != Some(&line)).then(|| { t.insert(who, line.clone()); line }))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use gpui::{point, px, size};
-}

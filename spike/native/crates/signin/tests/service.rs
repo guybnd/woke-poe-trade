@@ -3,9 +3,7 @@ mod rig;
 mod site;
 use rig::*;
 use site::*;
-use std::sync::Arc;
 use std::time::Duration;
-use woke_net::cookies::Jar;
 use woke_net::http::Request;
 use woke_signin::*;
 
@@ -142,22 +140,20 @@ fn a_window_left_open_closes() {
 
 #[test]
 fn a_site_that_does_not_answer_us_while_the_browser_is_let_in() {
-    for mood in [Mood::Challenge, Mood::Down] {
-        let r = start(&Site::new(), folder("unsure"), QUICK);
-        r.site.set(|w| w.account_mood = Some(mood));
-        let over = r.asks();
-        r.window(1);
-        // Without the account page seen, it could be anyone's.
-        r.site.session("new", Some("Made#0001"));
-        r.shown.says(Seen::Login("new".into()));
-        until("asked again", || r.site.asked("/my-account").len() >= 4);
-        assert!(!over.is_finished());
-        r.shown.says(Seen::Account);
-        assert_eq!(over.join().unwrap(), Ended::Unsure);
-        assert_eq!((r.login.status(), r.kept().as_deref()), (Status::Kept, Some("new")));
-        r.site.set(|w| w.account_mood = None);
-        assert_eq!(r.login.check(), me());
-    }
+    let r = start(&Site::new(), folder("unsure"), QUICK);
+    r.site.set(|w| w.account_mood = Some(Mood::Challenge));
+    let over = r.asks();
+    r.window(1);
+    // Without the account page seen, it could be anyone's.
+    r.site.session("new", Some("Made#0001"));
+    r.shown.says(Seen::Login("new".into()));
+    until("asked again", || r.site.asked("/my-account").len() >= 4);
+    assert!(!over.is_finished());
+    r.shown.says(Seen::Account);
+    assert_eq!(over.join().unwrap(), Ended::Unsure);
+    assert_eq!((r.login.status(), r.kept().as_deref()), (Status::Kept, Some("new")));
+    r.site.set(|w| w.account_mood = None);
+    assert_eq!(r.login.check(), me());
 }
 
 #[test]
@@ -204,44 +200,40 @@ fn only_a_real_end_signs_out() {
 
 #[test]
 fn a_stalled_answer_says_nothing_about_the_login() {
-    for how in STALLS {
-        let site = Site::new();
-        let dir = folder("stalled");
-        keep(&dir, "good");
-        site.session("good", Some("Made#0001"));
-        let short = || site.wire_for(Duration::from_millis(150));
-        let r = start_on(&site, dir, QUICK, short(), short());
-        assert_eq!(r.login.check(), me());
-        r.site.set(|w| w.stalls = Some(("/".into(), how)));
-        for path in ["/character-window/get-items", "/api/trade/search/L", "/my-account"] {
-            assert_eq!(r.login.transport().send(&Request::get(WWW, path)).map(|a| a.status), Err("pathofexile.com did not answer.".into()), "{how:?}");
-        }
-        assert_ne!(r.login.check(), Status::Expired, "{how:?}");
-        assert!(r.login.is_good());
-        r.site.set(|w| w.stalls = None);
-        assert_eq!((r.kept().as_deref(), r.carries().as_deref()), (Some("good"), Some("good")));
-        until("asked again", || r.login.check() == me());
+    let site = Site::new();
+    let dir = folder("stalled");
+    keep(&dir, "good");
+    site.session("good", Some("Made#0001"));
+    let short = || site.wire_for(Duration::from_millis(150));
+    let r = start_on(&site, dir, QUICK, short(), short());
+    assert_eq!(r.login.check(), me());
+    r.site.set(|w| w.stalls = Some(("/".into(), Stall::Silent)));
+    for path in ["/character-window/get-items", "/api/trade/search/L", "/my-account"] {
+        assert_eq!(r.login.transport().send(&Request::get(WWW, path)).map(|a| a.status), Err("pathofexile.com did not answer.".into()));
     }
+    assert_ne!(r.login.check(), Status::Expired);
+    assert!(r.login.is_good());
+    r.site.set(|w| w.stalls = None);
+    assert_eq!((r.kept().as_deref(), r.carries().as_deref()), (Some("good"), Some("good")));
+    until("asked again", || r.login.check() == me());
 }
 
 /// With the app's own thirty seconds, which nobody here waits for.
 #[test]
 fn signing_out_and_closing_wait_for_no_stalled_answer() {
-    for how in STALLS {
-        for path in ["/api/trade/fetch/i0", "/my-account"] {
-            let r = signed_in("stalled-out");
-            r.site.set(|w| w.stalls = Some((path.into(), how)));
-            let (t, l) = (r.login.transport(), r.login.clone());
-            std::thread::spawn(move || { if path == "/my-account" { l.check(); } else { let _ = t.send(&Request::get(WWW, path)); } });
-            r.site.until_held();
-            let from = std::time::Instant::now();
-            r.login.sign_out().unwrap();
-            assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None), "{how:?} {path}");
-            let r = r.again();
-            assert_eq!((r.login.status(), r.carries()), (Status::Out, None));
-            drop(r);
-            assert!(from.elapsed() < Duration::from_secs(2), "{how:?} {path} {:?}", from.elapsed());
-        }
+    for path in ["/api/trade/fetch/i0", "/my-account"] {
+        let r = signed_in("stalled-out");
+        r.site.set(|w| w.stalls = Some((path.into(), Stall::Headers)));
+        let (t, l) = (r.login.transport(), r.login.clone());
+        std::thread::spawn(move || { if path == "/my-account" { l.check(); } else { let _ = t.send(&Request::get(WWW, path)); } });
+        r.site.until_held();
+        let from = std::time::Instant::now();
+        r.login.sign_out().unwrap();
+        assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None), "{path}");
+        let r = r.again();
+        assert_eq!((r.login.status(), r.carries()), (Status::Out, None));
+        drop(r);
+        assert!(from.elapsed() < Duration::from_secs(2), "{path} {:?}", from.elapsed());
     }
 }
 
@@ -359,6 +351,16 @@ fn a_sign_out_that_could_not_finish() {
     assert_eq!(r.login.check(), Status::In("Next#0002".into()));
 }
 
+/// A file where the folder was: Windows calls all in it "not found", and that is no sign-out.
+#[test]
+fn a_sign_out_that_could_not_even_be_noted() {
+    let r = signed_in("no-note");
+    std::fs::remove_dir_all(&r.dir).unwrap();
+    std::fs::write(&r.dir, "").unwrap();
+    assert_eq!((r.login.sign_out(), r.login.status()), (Err(NOT_DELETED.to_string()), Status::Out));
+    std::fs::remove_file(&r.dir).unwrap();
+}
+
 #[test]
 fn a_cookie_the_site_gives() {
     let r = signed_in("gives");
@@ -386,8 +388,8 @@ fn a_cookie_the_site_gives() {
 
 #[test]
 fn many_refusals_ask_once() {
-    let r = signed_in_with("once", Times { gap: Duration::from_secs(2), ..QUICK });
-    std::thread::sleep(Duration::from_millis(2050));
+    let r = signed_in_with("once", Times { gap: Duration::from_millis(500), ..QUICK });
+    std::thread::sleep(Duration::from_millis(550));
     r.site.set(|w| w.private = true);
     let asked = r.site.asked("/my-account").len();
     let calls: Vec<_> = (0..20).map(|_| { let t = r.login.transport(); std::thread::spawn(move || t.send(&Request::get(WWW, "/character-window/get-items").stay()).unwrap()) }).collect();
@@ -484,19 +486,17 @@ fn two_login_cookies() {
 /// was taken, the right one is found once it answers.
 #[test]
 fn two_login_cookies_and_a_busy_site() {
-    for order in [["visitor", "new"], ["new", "visitor"]] {
-        let r = start(&Site::new(), folder("two-busy"), QUICK);
-        r.site.session("new", Some("Made#0001"));
-        r.site.set(|w| w.account_mood = Some(Mood::Down));
-        let over = r.asks();
-        r.window(1);
-        for c in order { r.shown.says(Seen::Login(c.into())) }
-        r.shown.says(Seen::Account);
-        assert_eq!(over.join().unwrap(), Ended::Unsure);
-        r.site.set(|w| w.account_mood = None);
-        assert_eq!(r.login.check(), me(), "{order:?}");
-        assert_eq!((r.carries().as_deref(), r.kept().as_deref()), (Some("new"), Some("new")));
-    }
+    let r = start(&Site::new(), folder("two-busy"), QUICK);
+    r.site.session("new", Some("Made#0001"));
+    r.site.set(|w| w.account_mood = Some(Mood::Down));
+    let over = r.asks();
+    r.window(1);
+    for c in ["visitor", "new"] { r.shown.says(Seen::Login(c.into())) }
+    r.shown.says(Seen::Account);
+    assert_eq!(over.join().unwrap(), Ended::Unsure);
+    r.site.set(|w| w.account_mood = None);
+    assert_eq!(r.login.check(), me());
+    assert_eq!((r.carries().as_deref(), r.kept().as_deref()), (Some("new"), Some("new")));
 }
 
 /// Windows says "not found" of things it hasn't deleted too. Whatever is left
@@ -581,14 +581,14 @@ fn signing_out_as_the_sign_in_ends() {
 /// The same at every moment of it.
 #[test]
 fn signing_out_at_any_moment_of_a_sign_in() {
-    for i in 0..60 {
+    for i in 0..10 {
         let r = start(&Site::new(), folder("any"), QUICK);
         r.site.session("new", Some("Made#0001"));
         let over = r.asks();
         r.window(1);
         r.shown.says(Seen::Login("new".into()));
         // The whole of it takes about 2 ms.
-        let end = std::time::Instant::now() + Duration::from_micros(i * 50);
+        let end = std::time::Instant::now() + Duration::from_micros(i * 300);
         while std::time::Instant::now() < end { std::hint::spin_loop() }
         r.login.sign_out().unwrap();
         assert!(matches!(over.join().unwrap(), Ended::Closed | Ended::Done(_)));

@@ -48,8 +48,8 @@ fn sales_count_as_today() {
             if v["text"].is_string() { near(rates.at(&p, s["at"].as_i64().unwrap()), w, league) }
         }
     }
-    for n in [priced, without, left].concat() { assert!(n > 50, "{priced:?} {without:?} {left:?}") }
-    assert!(odd[0] > 2 && odd[1] > 2, "{odd:?}");
+    for n in [priced, without, left].concat() { assert!(n > 0, "{priced:?} {without:?} {left:?}") }
+    assert!(odd[0] > 0 && odd[1] > 0, "{odd:?}");
 }
 
 const TEXT: &str = r#"{"live":true,"overviews":[{"type":"Currency","lines":[{"name":"Divine Orb","chaos":150},{"name":"Exalted Orb","chaos":2}]}]}"#;

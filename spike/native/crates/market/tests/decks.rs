@@ -141,23 +141,21 @@ fn counted_once_with_no_window() {
 #[test]
 fn cards_a_second_apart_are_counted_once() {
     let t = now_ms() / 1000 * 1000;
-    for ago in [MIN, 60 * MIN] {
-        let drawn = vec![line(t - ago - 1000, "The Doctor"), line(t - ago - 1000 + 1, "The Nurse"), line(t - ago, "Rain of Chaos")];
-        let (mut tool, mut starts) = (tool(json!({})), vec![]);
-        for _ in 0..3 {
-            let (app, all, h) = made(tool, "L", fine);
-            *app.old.lock().unwrap() = drawn.clone();
-            all.settings(&on(KIND));
-            all.prices(priced());
-            open(&all, 1);
-            at(&h, "read back", |_| true);
-            std::thread::sleep(Duration::from_millis(60));
-            starts.push((h.state().unwrap().now.as_ref().map_or(0, |n| n.decks), saved(&app).len()));
-            end(&all, &app);
-            tool = app.tool();
-        }
-        assert_eq!(starts, if ago == MIN { [(3, 0); 3] } else { [(0, 1), (0, 0), (0, 0)] });
+    let drawn = vec![line(t - MIN - 1000, "The Doctor"), line(t - MIN - 1000 + 1, "The Nurse"), line(t - MIN, "Rain of Chaos")];
+    let (mut tool, mut starts) = (tool(json!({})), vec![]);
+    for _ in 0..3 {
+        let (app, all, h) = made(tool, "L", fine);
+        *app.old.lock().unwrap() = drawn.clone();
+        all.settings(&on(KIND));
+        all.prices(priced());
+        open(&all, 1);
+        at(&h, "read back", |_| true);
+        std::thread::sleep(Duration::from_millis(60));
+        starts.push((h.state().unwrap().now.as_ref().map_or(0, |n| n.decks), saved(&app).len()));
+        end(&all, &app);
+        tool = app.tool();
     }
+    assert_eq!(starts, [(3, 0); 3]);
 }
 #[test]
 fn an_old_one_waits_for_the_log_and_for_prices() {

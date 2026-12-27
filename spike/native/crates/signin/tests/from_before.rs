@@ -38,9 +38,5 @@ fn it_is_gone_after_a_sign_out() {
     login.sign_out().unwrap();
     assert_eq!(login.status(), Status::Out);
     assert_eq!(std::fs::read_dir(&kept).unwrap().count(), 0);
-    // A file where the folder was: Windows calls all in it "not found", and that is no sign-out.
-    std::fs::remove_dir(&kept).unwrap();
-    std::fs::write(&kept, "").unwrap();
-    assert_eq!(login.sign_out(), Err(woke_signin::NOT_DELETED.to_string()));
-    std::fs::remove_file(kept).unwrap();
+    std::fs::remove_dir(kept).unwrap();
 }

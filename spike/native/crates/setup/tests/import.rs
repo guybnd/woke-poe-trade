@@ -107,7 +107,7 @@ fn player(name: &str) -> (Folder, String) {
     f.put("woke-docs/price-log/a.json.tmp", "half");
     f.put("woke-docs/price-log/a.json.broken-1700000000000", "half");
     f.put("woke-character/x.json", "2");
-    for secret in ["Network/Cookies", "Cookies", "Local State", "Local Storage/leveldb/1.ldb", "Partitions/x/Cookies", "Preferences", "lockfile", "Session Storage/2.ldb"] {
+    for secret in ["Network/Cookies", "Cookies", "Local State", "Partitions/x/Cookies", "Preferences", "lockfile", "Session Storage/2.ldb"] {
         f.put(secret, "MADE-UP-SECRET");
     }
     for own in ["live-data/items.json", "crash-reports/a.json", "rollback/setup.exe", "logs/x.log"] {
@@ -119,6 +119,7 @@ fn player(name: &str) -> (Folder, String) {
 #[test]
 fn everything_comes_over_and_nothing_changes_there() {
     let (from, text) = player("all");
+    from.put("Local Storage/leveldb/1.ldb", "MADE-UP-SECRET");
     let before = from.all();
     let kept = Folder::new("all-kept");
     assert_eq!(import::look(&from.0).unwrap(), import::Found { setup_done: true, widgets: serde_json::from_str::<Value>(&text).unwrap()["widgets"].as_array().unwrap().len(), poe2: true });
@@ -207,7 +208,8 @@ fn refuses_what_it_cannot_read_and_writes_nothing() {
     let newer = "Those settings are from a newer version than this app knows.";
     let damaged = "The settings file there is damaged. Start the app you had once: it puts its own copy back.";
     let switches = "The settings file there is damaged.";
-    for (name, config, why) in [
+    // At once: a damaged one is tried for a second.
+    std::thread::scope(|s| for (name, config, why) in [
         ("none", None, "There are no settings in that folder."),
         ("half", Some("{\"widgets\":[".to_string()), damaged),
         ("no-windows", Some(v(json!({ "configVersion": 18 }))), damaged),
@@ -218,16 +220,18 @@ fn refuses_what_it_cannot_read_and_writes_nothing() {
         ("woke-unset", Some(v(json!({ "configVersion": 18, "widgets": [], "woke": {} }))), switches),
         ("woke-6", Some(v(json!({ "configVersion": 18, "widgets": [], "woke": { "version": 6 } }))), newer),
     ] {
-        let (from, kept) = (Folder::new(name), Folder::new(&format!("{name}-kept")));
-        if let Some(c) = config {
-            from.put("apt-data/config.json", c);
-        }
-        let before = from.all();
-        assert_eq!(import::look(&from.0).unwrap_err(), why, "{name}");
-        assert_eq!(import::run(&from.0, &kept.0).unwrap_err(), why, "{name}");
-        assert_eq!(from.all(), before, "{name}");
-        assert!(kept.names().is_empty(), "{name}: {:?}", kept.names());
-    }
+        s.spawn(move || {
+            let (from, kept) = (Folder::new(name), Folder::new(&format!("{name}-kept")));
+            if let Some(c) = config {
+                from.put("apt-data/config.json", c);
+            }
+            let before = from.all();
+            if why != damaged { assert_eq!(import::look(&from.0).unwrap_err(), why, "{name}") }
+            assert_eq!(import::run(&from.0, &kept.0).unwrap_err(), why, "{name}");
+            assert_eq!(from.all(), before, "{name}");
+            assert!(kept.names().is_empty(), "{name}: {:?}", kept.names());
+        });
+    });
     // One of an earlier release comes over as it is, and is brought up to date here.
     let (from, kept) = (Folder::new("older-one"), Folder::new("older-one-kept"));
     let old = v(json!({ "configVersion": 18, "widgets": [], "league": "Mine", "woke": { "version": 3, "setupDone": true, "off": ["atlas"] } }));
@@ -264,7 +268,7 @@ fn a_crash_halfway_is_finished_at_the_next_start() {
         f.put("woke-docs/mine.json", "4");
     };
     let items = ["apt-data/config.json", "apt-data/woke-app.json", "loot/poe1", "loot/poe2", "woke-docs", "woke-market"];
-    for steps in 0..=items.len() * 2 {
+    for steps in [0, 1, 7, items.len() * 2] {
         let kept = Folder::new("crash-kept");
         old(&kept);
         // The staged copy and its list, as `run` leaves them before it moves anything.
@@ -312,9 +316,8 @@ fn a_list_that_leads_out_of_the_folder_moves_nothing() {
 /// Today's app may be running and saving meanwhile.
 #[test]
 fn while_the_other_app_saves() {
-    let (from, text) = player("busy");
-    // Nothing to wait for there: this is about the settings.
-    std::fs::remove_dir_all(from.0.join("Local Storage")).unwrap();
+    let (from, text) = (Folder::new("busy"), woke_settings::Book::of(Game::Poe1).default.to_string());
+    from.put("apt-data/config.json", &text);
     let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let saver = {
         let (stop, file, text) = (stop.clone(), from.0.join("apt-data/config.json"), text.clone());
@@ -326,7 +329,7 @@ fn while_the_other_app_saves() {
             }
         })
     };
-    for i in 0..20 {
+    for i in 0..5 {
         let kept = Folder::new(&format!("busy-kept-{i}"));
         import::run(&from.0, &kept.0).unwrap();
         assert_eq!(kept.text("apt-data/config.json").unwrap(), text);
@@ -344,7 +347,6 @@ fn start(kept: &Folder, from: Option<&Path>) -> Option<bool> {
 #[test]
 fn a_failed_takeover_is_offered_and_never_repeats_by_itself() {
     let (from, text) = player("again");
-    let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
     from.put("apt-data/config.json", "{\"widgets\":[");
     let kept = Folder::new("again-kept");
     let before = from.all();
@@ -387,8 +389,9 @@ fn a_failed_takeover_is_offered_and_never_repeats_by_itself() {
 
 #[test]
 fn a_takeover_that_left_something_is_offered_too() {
-    // This made-up storage isn't one.
     let (from, _) = player("partly");
+    // This made-up storage isn't one.
+    from.put("Local Storage/leveldb/1.ldb", "no");
     let kept = Folder::new("partly-kept");
     assert_eq!(start(&kept, Some(&from.0)), Some(true));
     assert!(takeover::problem(&kept.0).unwrap().partly);
@@ -420,7 +423,6 @@ fn whose_settings_come_over() {
 #[test]
 fn a_player_who_was_here_already_gets_what_is_missing() {
     let (from, _) = player("late");
-    let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
     let kept = Folder::new("late-kept");
     let both = |at: &str, theirs: Value, mine: Value| {
         from.put(at, theirs.to_string());
@@ -486,7 +488,6 @@ fn a_player_who_was_here_already_gets_what_is_missing() {
 #[test]
 fn a_player_who_went_back_and_came_again() {
     let (from, _) = player("came-again");
-    let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
     let kept = Folder::new("came-again-kept");
     for g in ["", "-poe2"] {
         from.put(&format!("woke-trades{g}/L.json"), json!([{ "id": "a", "at": 1 }]).to_string());
@@ -555,17 +556,22 @@ fn nothing_is_added_before_or_after_a_takeover() {
     assert_eq!(from.all(), before);
 }
 
-#[cfg(unix)]
+#[cfg(windows)]
 #[test]
 fn a_locked_file_is_tried_at_three_starts() {
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::windows::fs::OpenOptionsExt;
     let (from, _) = player("held");
     let kept = Folder::new("held-kept");
     kept.put("apt-data/config.json", "{\"configVersion\":18,\"widgets\":[]}");
-    std::fs::set_permissions(from.0.join("woke-trades/one.json"), std::fs::Permissions::from_mode(0)).unwrap();
-    for _ in 0..3 {
-        assert_eq!(catch_up::once(&kept.0, || Some(from.0.clone())).unwrap().left, ["woke-trades/one.json"]);
-    }
+    let _held = std::fs::File::options().read(true).share_mode(0).open(from.0.join("woke-trades/one.json")).unwrap();
+    let left = || assert_eq!(catch_up::once(&kept.0, || Some(from.0.clone())).unwrap().left, ["woke-trades/one.json"]);
+    left();
+    // Each start waits for it. The second one is only written down.
+    let mut second = kept.json("caught-up.json");
+    assert_eq!((&second["tries"], &second["done"]), (&json!(1), &json!(false)));
+    second["tries"] = 2.into();
+    kept.put("caught-up.json", second.to_string());
+    left();
     assert_eq!(catch_up::once(&kept.0, || Some(from.0.clone())), None);
 }
 
@@ -733,7 +739,6 @@ const LOGIN: &[&str] = &["web/EBWebView/Default/Network/Cookies", "web/EBWebView
 #[test]
 fn a_start_with_settings_on_both_sides() {
     let (from, _) = player("both");
-    let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
     let (today, native) = two_ways();
     from.put("apt-data/config.json", today.to_string());
     let kept = Folder::new("both-kept");
@@ -772,38 +777,33 @@ fn a_start_with_settings_on_both_sides() {
 /// Native settings from before native had settings pages, and a login.
 #[test]
 fn a_start_after_a_build_from_before_the_settings_pages() {
-    for cut in [false, true] {
-        let (from, _) = player("older");
-        let (today, native) = two_ways();
-        from.put("apt-data/config.json", today.to_string());
-        let kept = Folder::new("older-kept");
-        kept.put("settings.json", native.to_string());
-        kept.put("apt-data/woke-app.json", json!({ "stashReaderChosen": true, "stashReader": true, "stashSignedIn": true }).to_string());
-        LOGIN.iter().for_each(|f| kept.put(f, "MADE-UP-LOGIN"));
-        let (before, login) = (from.all(), kept.all());
-        assert_eq!(start(&kept, Some(&from.0)), Some(true));
-        if cut {
-            // The app ended right here: the next start goes on.
-            assert_eq!((start(&kept, Some(&from.0)), kept.json("apt-data/config.json")), (None, today.clone()));
-        }
-        catch_up::older(&kept.0);
-        catch_up::done(&kept.0);
-        assert_eq!(kept.json("apt-data/config.json"), woke_setup::join::join(&native, &today, false).0);
-        assert_eq!((kept.json("settings.json"), &kept.json("apt-data/woke-app.json")["stashSignedIn"]), (native, &json!(true)));
-        assert!(LOGIN.iter().all(|f| kept.all()[*f] == login[*f]));
-        assert!(catch_up::note(&kept.0).unwrap().folder.join("settings.json").is_file());
-        assert_eq!(from.all(), before);
-        let now = kept.text("apt-data/config.json");
-        catch_up::older(&kept.0);
-        assert_eq!((catch_up::once(&kept.0, || panic!("done")), kept.text("apt-data/config.json")), (None, now));
-    }
+    let (from, _) = player("older");
+    let (today, native) = two_ways();
+    from.put("apt-data/config.json", today.to_string());
+    let kept = Folder::new("older-kept");
+    kept.put("settings.json", native.to_string());
+    kept.put("apt-data/woke-app.json", json!({ "stashReaderChosen": true, "stashReader": true, "stashSignedIn": true }).to_string());
+    LOGIN.iter().for_each(|f| kept.put(f, "MADE-UP-LOGIN"));
+    let (before, login) = (from.all(), kept.all());
+    assert_eq!(start(&kept, Some(&from.0)), Some(true));
+    // The app ended right here: the next start goes on.
+    assert_eq!((start(&kept, Some(&from.0)), kept.json("apt-data/config.json")), (None, today.clone()));
+    catch_up::older(&kept.0);
+    catch_up::done(&kept.0);
+    assert_eq!(kept.json("apt-data/config.json"), woke_setup::join::join(&native, &today, false).0);
+    assert_eq!((kept.json("settings.json"), &kept.json("apt-data/woke-app.json")["stashSignedIn"]), (native, &json!(true)));
+    assert!(LOGIN.iter().all(|f| kept.all()[*f] == login[*f]));
+    assert!(catch_up::note(&kept.0).unwrap().folder.join("settings.json").is_file());
+    assert_eq!(from.all(), before);
+    let now = kept.text("apt-data/config.json");
+    catch_up::older(&kept.0);
+    assert_eq!((catch_up::once(&kept.0, || panic!("done")), kept.text("apt-data/config.json")), (None, now));
 }
 
 /// Another version of the settings: nothing is written, and it is tried at three starts.
 #[test]
 fn settings_of_another_version_are_left() {
     let (from, _) = player("version");
-    let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
     let mut today = shared();
     today["configVersion"] = 19.into();
     from.put("apt-data/config.json", today.to_string());

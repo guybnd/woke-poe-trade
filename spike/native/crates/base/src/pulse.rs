@@ -152,7 +152,7 @@ mod tests {
     /// As the look at who is in front and the one at the log do: each wakes the processor alone otherwise.
     #[test]
     fn two_with_the_same_wait_come_together_whenever_they_began() {
-        for apart in [20, 80, 110, 150, 200] {
+        for apart in [20, 150] {
             // A waking comes some ms late, as Windows has it.
             for late in [0, 9] {
                 let (a, b, from) = (Arc::default(), Arc::default(), Instant::now());

@@ -1,5 +1,5 @@
 //! What the search finds, held against today's for the same words
-//! (goldens/search, about 500 searches a game).
+//! (goldens/search).
 mod common;
 use common::*;
 use serde_json::{Value, json};
@@ -44,7 +44,7 @@ fn rows_as_today(game: &str) {
     let own = |l: &str| ["Prices", MODS, "Other items", "Tools", "Do it now", "Settings", "Saved", "Recent"].contains(&l) || l.starts_with("Uniques on ");
     let mut wrong = vec![];
     let mut rows = 0;
-    for l in &app.searches {
+    for l in &app.searches.of(one_of_each(app.poe2)) {
         let q = l["q"].as_str().unwrap();
         let got = app.find(q);
         for s in l["found"].as_array().unwrap() {
@@ -75,13 +75,14 @@ fn poe1_rows() { rows_as_today("poe1") }
 #[test]
 fn poe2_rows() { rows_as_today("poe2") }
 
-/// Today's own groups, folded and counted here.
-fn folds_as_today(game: &str) {
-    let app = App::new(game);
+/// Today's own groups with long lists, folded and counted here.
+#[test]
+fn poe2_folds() {
+    let app = App::new("poe2");
     let mut wrong = vec![];
-    for l in &app.searches {
+    let all = app.searches.of(&["plan", "fragment", "divin", "abyss", "build"]);
+    for l in &all {
         let q = l["q"].as_str().unwrap();
-        if woke_search::text::letters_of(q) < 2 { continue }
         let found: Vec<_> = l["found"].as_array().unwrap().iter().map(|s| woke_search::found::Section::new(s["label"].as_str().unwrap(), s["entries"].as_array().unwrap().iter().map(|e| {
             Entry { under: e["under"] == true, ..Entry::new(e["id"].as_str().unwrap(), e["name"].as_str().unwrap(), "", What::Card(Default::default())) }
         }).collect())).collect();
@@ -97,7 +98,5 @@ fn folds_as_today(game: &str) {
         let got: Vec<Value> = chips(&found, &Value::Null, app.poe2).iter().map(|c| json!([format!("{:?}", c.0).to_lowercase(), c.1])).collect();
         check(&mut wrong, &format!("{q:?} chips"), &got.into(), &l["chips"]);
     }
-    done(wrong, app.searches.len());
+    done(wrong, all.len());
 }
-#[test]
-fn poe2_folds() { folds_as_today("poe2") }

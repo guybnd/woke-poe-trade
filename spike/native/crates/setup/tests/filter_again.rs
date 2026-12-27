@@ -70,14 +70,12 @@ fn all(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     out
 }
 fn need(v: &Value) -> f64 { v["presets"]["weights"]["need"].as_f64().unwrap() }
-/// Each game, with what each of the builds wrote in it.
+/// Each game, with what one of the builds wrote in it.
 fn each(name: &str, f: impl Fn(&Pc, Game, f64, &Value)) {
-    for (i, b) in BUILDS.iter().enumerate() {
+    for ((g, id, bad), b) in GAMES.into_iter().zip(BUILDS) {
         let all: Value = serde_json::from_str(b).unwrap();
-        for (g, id, bad) in GAMES {
-            assert_eq!(need(&all[id]["fresh"]), bad, "the fault is in what is tested");
-            f(&Pc::new(&format!("{name}-{i}"), id), g, bad, &all[id]);
-        }
+        assert_eq!(need(&all[id]["fresh"]), bad, "the fault is in what is tested");
+        f(&Pc::new(name, id), g, bad, &all[id]);
     }
 }
 /// Another player's filter from today's app: a line and a level of its own, saved there.

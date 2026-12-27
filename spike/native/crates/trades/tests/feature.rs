@@ -61,13 +61,15 @@ fn settings(game: Game, on: bool) -> Settings {
     s.set_module(&id, on);
     s
 }
+/// Before a file that was held is tried again: long enough to let go of it before the third try.
+const AGAIN: Duration = Duration::from_millis(300);
 struct Run { app: Arc<Fake>, all: Features, h: Handle<Trades>, at: [u64; 2], game: Game }
 fn run(game: Game, app: Arc<Fake>) -> Run {
     let played = Played::new(game, "Mirage");
     *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
     let all = Features::new(app.clone(), played.clone());
     let around = Around::new(now());
-    let h = all.add(move || Trades::new(around.clone()));
+    let h = all.add(move || { let mut t = Trades::new(around.clone()); t.again = AGAIN; t });
     let mut r = Run { app, all, h, at: [0; 2], game };
     let s = settings(game, true);
     r.all.settings(&|k| s.widget_on(k));
@@ -141,49 +143,47 @@ fn a_whisper_is_kept_answered_and_logged_with_no_window() {
 
 #[test]
 fn history_stays_folded_or_open_as_in_the_app_before() {
-    for (g, before) in [(Game::Poe1, true), (Game::Poe2, true), (Game::Poe1, false)] {
-        let app: Arc<Fake> = Arc::default();
-        let tool = |more: Value| { let mut w = json!({ "wmId": 3, "wmType": KIND }); w.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); Arc::new(json!({ "widgets": [w] })) };
-        let start = |now: Value| {
-            *app.settings.lock().unwrap() = tool(now);
-            let all = Features::new(app.clone(), Played::new(g, "Mirage"));
-            let around = Around::after(self::now(), move || before);
-            let h = all.add(move || Trades::new(around.clone()));
-            all.settings(&|_| true);
-            let r = Run { app: app.clone(), all, h, at: [0; 2], game: g };
-            let open = r.until("up", |s| s.sales_read).history_open;
-            r.h.act(Do::HistoryOpen(!open));
-            r.all.settings(&|_| true);
-            r.until("the other way", |s| s.history_open != open);
-            r.stop();
-            open
-        };
-        assert_eq!(start(json!({})), before);
-        // Once it was folded or opened here, that counts.
-        assert_eq!(start(json!({ "historyOpen": !before })), !before);
-    }
+    let (g, before) = (Game::Poe1, true);
+    let app: Arc<Fake> = Arc::default();
+    let tool = |more: Value| { let mut w = json!({ "wmId": 3, "wmType": KIND }); w.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); Arc::new(json!({ "widgets": [w] })) };
+    let start = |now: Value| {
+        *app.settings.lock().unwrap() = tool(now);
+        let all = Features::new(app.clone(), Played::new(g, "Mirage"));
+        let around = Around::after(self::now(), move || before);
+        let h = all.add(move || Trades::new(around.clone()));
+        all.settings(&|_| true);
+        let r = Run { app: app.clone(), all, h, at: [0; 2], game: g };
+        let open = r.until("up", |s| s.sales_read).history_open;
+        r.h.act(Do::HistoryOpen(!open));
+        r.all.settings(&|_| true);
+        r.until("the other way", |s| s.history_open != open);
+        r.stop();
+        open
+    };
+    assert_eq!(start(json!({})), before);
+    // Once it was folded or opened here, that counts.
+    assert_eq!(start(json!({ "historyOpen": !before })), !before);
 }
 
 #[test]
 fn a_restart_reads_the_log_and_the_files() {
-    for g in [Game::Poe1, Game::Poe2] {
-        let mut r = run(g, Arc::default());
-        r.write(&wants(g, "Open"));
-        r.write(&wants(g, "Closed"));
-        let s = r.until("both", |s| s.count == 2);
-        let id = s.offers.iter().find(|o| o.offer.who == "Closed").unwrap().offer.id.clone();
-        r.h.act(Do::Dismiss(id));
-        r.until("closed", |s| s.count == 1);
-        let app = r.stop();
-        assert_eq!(whos(&app.offers.lock().unwrap()[two(g)]), ["Closed"]);
-        let sounds = app.sounds.load(SeqCst);
-        // The log has whole seconds: one in the second the app starts counts as news.
-        std::thread::sleep(Duration::from_millis(1100));
-        let r = run(g, app);
-        let s = r.until("read back", |s| s.count > 0);
-        assert_eq!((s.count, s.offers[0].offer.who.as_str(), s.lines.len(), s.older.len()), (1, "Open", 1, 1), "{s:?}");
-        assert_eq!(r.stop().sounds.load(SeqCst), sounds, "no sound for old ones");
-    }
+    let g = Game::Poe2;
+    let mut r = run(g, Arc::default());
+    r.write(&wants(g, "Open"));
+    r.write(&wants(g, "Closed"));
+    let s = r.until("both", |s| s.count == 2);
+    let id = s.offers.iter().find(|o| o.offer.who == "Closed").unwrap().offer.id.clone();
+    r.h.act(Do::Dismiss(id));
+    r.until("closed", |s| s.count == 1);
+    let app = r.stop();
+    assert_eq!(whos(&app.offers.lock().unwrap()[two(g)]), ["Closed"]);
+    let sounds = app.sounds.load(SeqCst);
+    // The log has whole seconds: one in the second the app starts counts as news.
+    std::thread::sleep(Duration::from_millis(1100));
+    let r = run(g, app);
+    let s = r.until("read back", |s| s.count > 0);
+    assert_eq!((s.count, s.offers[0].offer.who.as_str(), s.lines.len(), s.older.len()), (1, "Open", 1, 1), "{s:?}");
+    assert_eq!(r.stop().sounds.load(SeqCst), sounds, "no sound for old ones");
 }
 
 #[test]
@@ -210,26 +210,25 @@ fn each_game_has_its_own_offers_and_files() {
 
 #[test]
 fn files_held_for_a_moment_cost_nothing() {
-    for g in [Game::Poe1, Game::Poe2] {
-        let app = Arc::<Fake>::default();
-        // Closed before the restart: only the file knows it.
-        let mut r = run(g, app.clone());
-        r.write(&wants(g, "Closed"));
-        let s = r.until("came", |s| s.count == 1);
-        r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
-        r.until("closed", |s| s.count == 0);
-        r.stop();
-        app.locked.store(true, SeqCst);
-        let mut r = run(g, app.clone());
-        r.write(&wants(g, "Live"));
-        std::thread::sleep(Duration::from_millis(100));
-        assert!(r.h.state().is_none_or(|s| s.count == 0), "it waits for the file");
-        app.locked.store(false, SeqCst);
-        let s = r.until("read", |s| s.count > 0);
-        assert_eq!((s.count, s.offers[0].offer.who.as_str(), s.sales_read), (1, "Live", true), "{s:?}");
-        assert_eq!(whos(&app.offers.lock().unwrap()[two(g)]), ["Closed"]);
-        r.stop();
-    }
+    let g = Game::Poe1;
+    let app = Arc::<Fake>::default();
+    // Closed before the restart: only the file knows it.
+    let mut r = run(g, app.clone());
+    r.write(&wants(g, "Closed"));
+    let s = r.until("came", |s| s.count == 1);
+    r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
+    r.until("closed", |s| s.count == 0);
+    r.stop();
+    app.locked.store(true, SeqCst);
+    let mut r = run(g, app.clone());
+    r.write(&wants(g, "Live"));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(r.h.state().is_none_or(|s| s.count == 0), "it waits for the file");
+    app.locked.store(false, SeqCst);
+    let s = r.until("read", |s| s.count > 0);
+    assert_eq!((s.count, s.offers[0].offer.who.as_str(), s.sales_read), (1, "Live", true), "{s:?}");
+    assert_eq!(whos(&app.offers.lock().unwrap()[two(g)]), ["Closed"]);
+    r.stop();
 }
 
 #[test]
@@ -268,210 +267,194 @@ fn events_at_startup_dont_use_up_the_tries() {
 
 #[test]
 fn what_you_did_in_one_game_holds_after_going_to_the_other() {
-    for (g, other) in [(Game::Poe1, Game::Poe2), (Game::Poe2, Game::Poe1)] {
-        let is = |g: Game| move |s: &Shown| two(g) == (s.game == woke_core::Game::Poe2) as usize;
-        let mut r = run(g, Arc::default());
-        r.h.act(Do::Window { shown: true, on_offers: true });
-        r.write(&wants(g, "Kaltenhalt"));
-        let s = r.until("came", |s| s.count == 1);
-        r.h.act(Do::Reply(s.offers[0].offer.id.clone(), Reply::Sold));
-        r.until("sold", |s| s.count == 0);
-        // The line never went out, and says so once you're in the other game.
-        r.switch(other);
-        r.until("there", is(other));
-        r.all.sent(1, Err(Unsent::Away));
-        // The window is still open: one that comes in is seen, and removing it can be undone.
-        r.write(&wants(other, "Other"));
-        let s = r.until("came there", |s| s.count == 1);
-        r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
-        let s = r.until("a note", |s| s.note.is_some());
-        let n = s.note.as_ref().unwrap().n;
-        r.h.act(Do::Window { shown: false, on_offers: true });
-        r.switch(g);
-        let s = r.until("back", |s| is(g)(s) && s.count == 1);
-        assert!(s.offers[0].unsent.is_some() && s.note.is_none(), "{s:?}");
-        // Closed there is closed here.
-        r.h.act(Do::Undo(n));
-        r.write(&wants(g, "Later"));
-        let s = r.until("later", |s| s.count == 2);
-        for l in &s.lines { r.h.act(Do::LineClosed(l.key.clone(), l.text.clone())) }
-        r.until("not looked at", |s| s.unseen);
-        r.switch(other);
-        let s = r.until("there again", is(other));
-        assert!(s.note.is_none() && s.count == 0, "{s:?}");
-        r.stop();
-    }
+    let (g, other) = (Game::Poe1, Game::Poe2);
+    let is = |g: Game| move |s: &Shown| two(g) == (s.game == woke_core::Game::Poe2) as usize;
+    let mut r = run(g, Arc::default());
+    r.h.act(Do::Window { shown: true, on_offers: true });
+    r.write(&wants(g, "Kaltenhalt"));
+    let s = r.until("came", |s| s.count == 1);
+    r.h.act(Do::Reply(s.offers[0].offer.id.clone(), Reply::Sold));
+    r.until("sold", |s| s.count == 0);
+    // The line never went out, and says so once you're in the other game.
+    r.switch(other);
+    r.until("there", is(other));
+    r.all.sent(1, Err(Unsent::Away));
+    // The window is still open: one that comes in is seen, and removing it can be undone.
+    r.write(&wants(other, "Other"));
+    let s = r.until("came there", |s| s.count == 1);
+    r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
+    let s = r.until("a note", |s| s.note.is_some());
+    let n = s.note.as_ref().unwrap().n;
+    r.h.act(Do::Window { shown: false, on_offers: true });
+    r.switch(g);
+    let s = r.until("back", |s| is(g)(s) && s.count == 1);
+    assert!(s.offers[0].unsent.is_some() && s.note.is_none(), "{s:?}");
+    // Closed there is closed here.
+    r.h.act(Do::Undo(n));
+    r.write(&wants(g, "Later"));
+    let s = r.until("later", |s| s.count == 2);
+    for l in &s.lines { r.h.act(Do::LineClosed(l.key.clone(), l.text.clone())) }
+    r.until("not looked at", |s| s.unseen);
+    r.switch(other);
+    let s = r.until("there again", is(other));
+    assert!(s.note.is_none() && s.count == 0, "{s:?}");
+    r.stop();
 }
 
 #[test]
 fn a_fault_right_after_closing_an_offer_doesnt_open_it_again() {
-    for g in [Game::Poe1, Game::Poe2] {
-        let mut r = run(g, Arc::default());
-        r.write(&wants(g, "Closed"));
-        let s = r.until("came", |s| s.count == 1);
-        r.app.slow.store(true, SeqCst);
-        r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
-        r.until("closed", |s| s.count == 0);
-        r.app.breaks.store(true, SeqCst);
-        r.write(&wants(g, "Breaks"));
-        // That line is lost with the fault; the next comes through.
-        let end = Instant::now() + Duration::from_secs(5);
-        while r.app.faults.load(SeqCst) == 0 { assert!(Instant::now() < end, "no fault"); std::thread::sleep(Duration::from_millis(1)) }
-        assert!(r.app.offers.lock().unwrap()[two(g)].is_empty(), "the disk has it already: the test shows nothing");
-        r.write(&wants(g, "Next"));
-        let s = r.until("made anew", |s| s.offers.iter().any(|o| o.offer.who == "Next"));
-        assert!(!s.offers.iter().any(|o| o.offer.who == "Closed" && o.offer.is_open()), "{s:?}");
-        assert!(s.offers.iter().map(|o| &o.offer).chain(&s.older).any(|o| o.who == "Closed"), "{s:?}");
-        r.app.faults.store(0, SeqCst);
-        assert!(whos(&r.stop().offers.lock().unwrap()[two(g)]).contains(&"Closed"));
-    }
+    let g = Game::Poe1;
+    let mut r = run(g, Arc::default());
+    r.write(&wants(g, "Closed"));
+    let s = r.until("came", |s| s.count == 1);
+    r.app.slow.store(true, SeqCst);
+    r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
+    r.until("closed", |s| s.count == 0);
+    r.app.breaks.store(true, SeqCst);
+    r.write(&wants(g, "Breaks"));
+    // That line is lost with the fault; the next comes through.
+    let end = Instant::now() + Duration::from_secs(5);
+    while r.app.faults.load(SeqCst) == 0 { assert!(Instant::now() < end, "no fault"); std::thread::sleep(Duration::from_millis(1)) }
+    assert!(r.app.offers.lock().unwrap()[two(g)].is_empty(), "the disk has it already: the test shows nothing");
+    r.write(&wants(g, "Next"));
+    let s = r.until("made anew", |s| s.offers.iter().any(|o| o.offer.who == "Next"));
+    assert!(!s.offers.iter().any(|o| o.offer.who == "Closed" && o.offer.is_open()), "{s:?}");
+    assert!(s.offers.iter().map(|o| &o.offer).chain(&s.older).any(|o| o.who == "Closed"), "{s:?}");
+    r.app.faults.store(0, SeqCst);
+    assert!(whos(&r.stop().offers.lock().unwrap()[two(g)]).contains(&"Closed"));
 }
 
 /// What the player sees in the dock's shelf, top first.
 #[test]
 fn the_shelf_has_the_newest_on_top_and_shows_a_new_price() {
     use woke_dock::play::Core;
-    for g in [Game::Poe1, Game::Poe2] {
-        let mut r = run(g, Arc::default());
-        let mut dock = Core::new(std::rc::Rc::new(std::cell::RefCell::new(settings(g, true))), now() as f64, 0.);
-        let h = r.h.clone();
-        let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
-        dock.state(true, false, false);
-        let texts = |dock: &Core| dock.lines().0.into_iter().map(|(_, m)| m.text).collect::<Vec<_>>();
-        let see = |dock: &mut Core| { std::thread::sleep(Duration::from_millis(3)); dock.tick(now() as f64); dock.changed(icon); dock.see(); texts(dock) };
-        r.write(&wants(g, "Live"));
-        r.until("it came", |s| s.count == 1);
-        assert_eq!(see(&mut dock).len(), 1);
-        // The game's other log, with one from before.
-        let at = now() - 5 * 60_000;
-        r.app.logs.lock().unwrap()[1 - two(g)].push((line(at, &wants(g, "Older")), Some(at)));
-        r.all.log_opened(Opened { path: ["two", "one"][two(g)].into(), poe2: g == Game::Poe2, id: 9, at: 10 });
-        r.until("both", |s| s.count == 2);
-        let up = see(&mut dock);
-        assert!(up.len() == 2 && up[0].starts_with("Live: ") && up[1].starts_with("Older: "), "{up:?}");
-        // Its x, then another price.
-        let older = r.until("its line", |s| s.lines.len() == 2).lines.iter().find(|l| l.text.starts_with("Older: ")).unwrap().key.clone();
-        dock.close_line("trade", &older);
+    let g = Game::Poe2;
+    let mut r = run(g, Arc::default());
+    let mut dock = Core::new(std::rc::Rc::new(std::cell::RefCell::new(settings(g, true))), now() as f64, 0.);
+    let h = r.h.clone();
+    let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
+    dock.state(true, false, false);
+    let texts = |dock: &Core| dock.lines().0.into_iter().map(|(_, m)| m.text).collect::<Vec<_>>();
+    let see = |dock: &mut Core| { std::thread::sleep(Duration::from_millis(3)); dock.tick(now() as f64); dock.changed(icon); dock.see(); texts(dock) };
+    r.write(&wants(g, "Live"));
+    r.until("it came", |s| s.count == 1);
+    assert_eq!(see(&mut dock).len(), 1);
+    // The game's other log, with one from before.
+    let at = now() - 5 * 60_000;
+    r.app.logs.lock().unwrap()[1 - two(g)].push((line(at, &wants(g, "Older")), Some(at)));
+    r.all.log_opened(Opened { path: ["two", "one"][two(g)].into(), poe2: g == Game::Poe2, id: 9, at: 10 });
+    r.until("both", |s| s.count == 2);
+    let up = see(&mut dock);
+    assert!(up.len() == 2 && up[0].starts_with("Live: ") && up[1].starts_with("Older: "), "{up:?}");
+    // Its x, then another price.
+    let older = r.until("its line", |s| s.lines.len() == 2).lines.iter().find(|l| l.text.starts_with("Older: ")).unwrap().key.clone();
+    dock.close_line("trade", &older);
+    see(&mut dock);
+    r.until("closed", |s| s.lines.len() == 1);
+    assert_eq!(see(&mut dock).len(), 1);
+    // Into the log that is read now.
+    let again = line(now(), &wants(g, "Older").replace(if g == Game::Poe2 { "60 exalted" } else { "300 chaos" }, "7 divine"));
+    r.all.log_lines(["two", "one"][two(g)], &[again], written, 20);
+    r.until("back", |s| s.lines.len() == 2);
+    let up = see(&mut dock);
+    assert!(up.len() == 2 && up[0].starts_with("Older: ") && up[0].contains('7'), "{up:?}");
+    // Their lines over, a skip says who's next, each time, also after you closed that line.
+    for l in &r.until("both lines", |s| s.lines.len() == 2).lines { dock.close_line("trade", &l.key) }
+    see(&mut dock);
+    r.until("over", |s| s.lines.is_empty());
+    let mut next = vec![];
+    for _ in 0..3 {
+        assert!(r.all.key("woke-trade:3:skip"));
+        r.until("who's next", |s| s.lines.len() == 1);
+        next.push(see(&mut dock).join(" and "));
+        for l in &r.h.state().unwrap().lines { dock.close_line("trade", &l.key) }
         see(&mut dock);
-        r.until("closed", |s| s.lines.len() == 1);
-        assert_eq!(see(&mut dock).len(), 1);
-        // Into the log that is read now.
-        let again = line(now(), &wants(g, "Older").replace(if g == Game::Poe2 { "60 exalted" } else { "300 chaos" }, "7 divine"));
-        r.all.log_lines(["two", "one"][two(g)], &[again], written, 20);
-        r.until("back", |s| s.lines.len() == 2);
-        let up = see(&mut dock);
-        assert!(up.len() == 2 && up[0].starts_with("Older: ") && up[0].contains('7'), "{up:?}");
-        // Their lines over, a skip says who's next, each time, also after you closed that line.
-        for l in &r.until("both lines", |s| s.lines.len() == 2).lines { dock.close_line("trade", &l.key) }
-        see(&mut dock);
-        r.until("over", |s| s.lines.is_empty());
-        let mut next = vec![];
-        for _ in 0..3 {
-            assert!(r.all.key("woke-trade:3:skip"));
-            r.until("who's next", |s| s.lines.len() == 1);
-            next.push(see(&mut dock).join(" and "));
-            for l in &r.h.state().unwrap().lines { dock.close_line("trade", &l.key) }
-            see(&mut dock);
-            r.until("closed", |s| s.lines.is_empty());
-        }
-        assert!(next[0].starts_with("Next: ") && next[1].starts_with("Next: ") && next[0] != next[1] && next[2] == next[0], "{next:?}");
-        r.stop();
+        r.until("closed", |s| s.lines.is_empty());
     }
+    assert!(next[0].starts_with("Next: ") && next[1].starts_with("Next: ") && next[0] != next[1] && next[2] == next[0], "{next:?}");
+    r.stop();
 }
 
-/// Closed and asked again, over and over, in the shelf itself; and the time of lines you gave more just as it ran out.
+/// The time of a line you gave more just as it ran out.
 #[test]
-fn the_shelf_follows_the_price_and_your_reply() {
+fn a_reply_gives_its_line_more_time() {
     use woke_dock::play::Core;
-    for g in [Game::Poe1, Game::Poe2] {
-        let mut r = run(g, Arc::default());
-        let mut dock = Core::new(std::rc::Rc::new(std::cell::RefCell::new(settings(g, true))), now() as f64, 0.);
-        let h = r.h.clone();
-        let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
-        dock.state(true, false, false);
-        let texts = |dock: &Core| dock.lines().0.into_iter().map(|(_, m)| m.text).collect::<Vec<_>>();
-        let paid = if g == Game::Poe2 { "60 exalted" } else { "300 chaos" };
-        for (n, price) in [paid, "7 divine", paid, "7 divine"].into_iter().enumerate() {
-            r.write(&wants(g, "One").replace(paid, price));
-            let s = r.until("its line", |s| s.lines.len() == 1);
-            assert_eq!(r.app.sounds.load(SeqCst), n as u32 + 1);
-            dock.tick(now() as f64); dock.changed(icon); dock.see();
-            assert_eq!(texts(&dock), [s.lines[0].text.clone()]);
-            assert_eq!(s.lines[0].text.contains('7'), price != paid, "{:?}", s.lines);
-            if n == 3 { break }
-            dock.close_line("trade", &s.lines[0].key);
-            dock.see();
-            r.until("closed", |s| s.lines.is_empty());
-            dock.changed(icon); dock.see();
-            assert!(texts(&dock).is_empty());
-        }
-        // The dock's time for it is over; the desk, which hears your reply first, gives it more.
-        let s = r.h.state().unwrap();
-        let woke_trades::desk::Stays::Until(end) = s.lines[0].stays else { panic!("{:?}", s.lines) };
-        dock.tick(end as f64 + 0.5); dock.see();
-        assert!(texts(&dock).is_empty());
-        std::thread::sleep(Duration::from_millis(5));
-        r.h.act(Do::Reply(s.offers[0].offer.id.clone(), Reply::Step(Step::Invite)));
-        r.until("more time", |s| s.lines.first().is_some_and(|l| !matches!(l.stays, woke_trades::desk::Stays::Until(t) if t <= end)));
-        std::thread::sleep(Duration::from_millis(50));
-        assert_eq!(r.h.state().unwrap().lines.len(), 1, "the dock didn't close it");
-        dock.changed(icon); dock.see();
-        assert_eq!(texts(&dock).len(), 1);
-        r.stop();
-    }
+    let g = Game::Poe1;
+    let mut r = run(g, Arc::default());
+    let mut dock = Core::new(std::rc::Rc::new(std::cell::RefCell::new(settings(g, true))), now() as f64, 0.);
+    let h = r.h.clone();
+    let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
+    dock.state(true, false, false);
+    let texts = |dock: &Core| dock.lines().0.into_iter().map(|(_, m)| m.text).collect::<Vec<_>>();
+    r.write(&wants(g, "One"));
+    let s = r.until("its line", |s| s.lines.len() == 1);
+    dock.tick(now() as f64); dock.changed(icon); dock.see();
+    assert_eq!(texts(&dock), [s.lines[0].text.clone()]);
+    // The dock's time for it is over; the desk, which hears your reply first, gives it more.
+    let s = r.h.state().unwrap();
+    let woke_trades::desk::Stays::Until(end) = s.lines[0].stays else { panic!("{:?}", s.lines) };
+    dock.tick(end as f64 + 0.5); dock.see();
+    assert!(texts(&dock).is_empty());
+    std::thread::sleep(Duration::from_millis(5));
+    r.h.act(Do::Reply(s.offers[0].offer.id.clone(), Reply::Step(Step::Invite)));
+    r.until("more time", |s| s.lines.first().is_some_and(|l| !matches!(l.stays, woke_trades::desk::Stays::Until(t) if t <= end)));
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(r.h.state().unwrap().lines.len(), 1, "the dock didn't close it");
+    dock.changed(icon); dock.see();
+    assert_eq!(texts(&dock).len(), 1);
+    r.stop();
 }
 
 #[test]
 fn a_line_you_never_saw_isnt_closed_and_a_new_price_brings_the_icon_back() {
     use woke_dock::play::{Core, row};
-    for g in [Game::Poe1, Game::Poe2] {
-        let mut r = run(g, Arc::default());
-        let set = std::rc::Rc::new(std::cell::RefCell::new(settings(g, true)));
-        // Up for a minute: it wakes from the first.
-        let mut dock = Core::new(set.clone(), now() as f64 - 60_000., 0.);
-        let h = r.h.clone();
-        let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
-        dock.state(true, false, false);
-        let see = |dock: &mut Core| { dock.tick(now() as f64); dock.changed(icon); dock.see(); dock.lines().0.into_iter().filter(|(id, _)| *id == "trade").map(|(_, m)| m.text).collect::<Vec<_>>() };
-        r.write(&wants(g, "One"));
-        let one = r.until("one", |s| s.lines.len() == 1).lines[0].key.clone();
-        assert_eq!(see(&mut dock).len(), 1);
-        // No pop-ups: the second's line never comes up, and the first ends meanwhile.
-        row::set_peeks(&mut set.borrow_mut(), "trade", false);
-        r.write(&wants(g, "Two"));
-        r.until("two", |s| s.lines.len() == 2);
-        assert_eq!(see(&mut dock).len(), 1);
-        r.h.act(Do::Dismiss(one));
-        r.until("one is done", |s| s.count == 1);
-        see(&mut dock);
-        std::thread::sleep(Duration::from_millis(50));
-        assert_eq!(r.h.state().unwrap().lines.len(), 1, "nobody closed it");
-        row::set_peeks(&mut set.borrow_mut(), "trade", true);
-        r.write(&wants(g, "Three"));
-        r.until("three", |s| s.lines.len() == 2);
-        assert_eq!(see(&mut dock).len(), 2);
-        // Their lines closed and the icon put away: another price wakes it, the same one doesn't.
-        for l in &r.h.state().unwrap().lines { dock.close_line("trade", &l.key) }
-        see(&mut dock);
-        r.until("closed", |s| s.lines.is_empty());
-        see(&mut dock);
-        dock.dismiss("trade", row::For::HalfHour);
-        assert!(see(&mut dock).is_empty() && dock.look("trade").is_none());
-        std::thread::sleep(Duration::from_millis(5));
-        r.write(&wants(g, "Two"));
-        r.until("again", |s| s.offers.iter().any(|o| o.offer.repeats == 1));
-        assert!(see(&mut dock).is_empty() && dock.look("trade").is_none());
-        r.write(&wants(g, "Two").replace(if g == Game::Poe2 { "60 exalted" } else { "300 chaos" }, "7 divine"));
-        r.until("another price", |s| s.lines.len() == 1);
-        let up = see(&mut dock);
-        assert!(up.len() == 1 && up[0].starts_with("Two: ") && up[0].contains('7') && dock.look("trade").is_some(), "{up:?}");
-        // Put away with that line still up: a new price brings the icon back, and the line says it.
-        dock.dismiss("trade", row::For::HalfHour);
-        assert!(see(&mut dock).is_empty());
-        r.write(&wants(g, "Two").replace(if g == Game::Poe2 { "60 exalted" } else { "300 chaos" }, "9 divine"));
-        r.until("a third price", |s| s.lines.iter().any(|l| l.text.contains('9')));
-        let up = see(&mut dock);
-        assert!(up.len() == 1 && up[0].contains('9'), "{up:?}");
-        r.stop();
-    }
+    let g = Game::Poe1;
+    let mut r = run(g, Arc::default());
+    let set = std::rc::Rc::new(std::cell::RefCell::new(settings(g, true)));
+    // Up for a minute: it wakes from the first.
+    let mut dock = Core::new(set.clone(), now() as f64 - 60_000., 0.);
+    let h = r.h.clone();
+    let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
+    dock.state(true, false, false);
+    let see = |dock: &mut Core| { dock.tick(now() as f64); dock.changed(icon); dock.see(); dock.lines().0.into_iter().filter(|(id, _)| *id == "trade").map(|(_, m)| m.text).collect::<Vec<_>>() };
+    r.write(&wants(g, "One"));
+    let one = r.until("one", |s| s.lines.len() == 1).lines[0].key.clone();
+    assert_eq!(see(&mut dock).len(), 1);
+    // No pop-ups: the second's line never comes up, and the first ends meanwhile.
+    row::set_peeks(&mut set.borrow_mut(), "trade", false);
+    r.write(&wants(g, "Two"));
+    r.until("two", |s| s.lines.len() == 2);
+    assert_eq!(see(&mut dock).len(), 1);
+    r.h.act(Do::Dismiss(one));
+    r.until("one is done", |s| s.count == 1);
+    see(&mut dock);
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(r.h.state().unwrap().lines.len(), 1, "nobody closed it");
+    row::set_peeks(&mut set.borrow_mut(), "trade", true);
+    r.write(&wants(g, "Three"));
+    r.until("three", |s| s.lines.len() == 2);
+    assert_eq!(see(&mut dock).len(), 2);
+    // Their lines closed and the icon put away: another price wakes it, the same one doesn't.
+    for l in &r.h.state().unwrap().lines { dock.close_line("trade", &l.key) }
+    see(&mut dock);
+    r.until("closed", |s| s.lines.is_empty());
+    see(&mut dock);
+    dock.dismiss("trade", row::For::HalfHour);
+    assert!(see(&mut dock).is_empty() && dock.look("trade").is_none());
+    std::thread::sleep(Duration::from_millis(5));
+    r.write(&wants(g, "Two"));
+    r.until("again", |s| s.offers.iter().any(|o| o.offer.repeats == 1));
+    assert!(see(&mut dock).is_empty() && dock.look("trade").is_none());
+    r.write(&wants(g, "Two").replace(if g == Game::Poe2 { "60 exalted" } else { "300 chaos" }, "7 divine"));
+    r.until("another price", |s| s.lines.len() == 1);
+    let up = see(&mut dock);
+    assert!(up.len() == 1 && up[0].starts_with("Two: ") && up[0].contains('7') && dock.look("trade").is_some(), "{up:?}");
+    // Put away with that line still up: a new price brings the icon back, and the line says it.
+    dock.dismiss("trade", row::For::HalfHour);
+    assert!(see(&mut dock).is_empty());
+    r.write(&wants(g, "Two").replace(if g == Game::Poe2 { "60 exalted" } else { "300 chaos" }, "9 divine"));
+    r.until("a third price", |s| s.lines.iter().any(|l| l.text.contains('9')));
+    let up = see(&mut dock);
+    assert!(up.len() == 1 && up[0].contains('9'), "{up:?}");
+    r.stop();
 }

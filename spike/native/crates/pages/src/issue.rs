@@ -172,7 +172,7 @@ mod tests {
     }
     #[test]
     fn never_past_the_limit_nor_inside_a_character() {
-        for limit in 400..420 {
+        for limit in [400, 401, 402] {
             let i = build(&Draft { kind: "idea", title: "中".repeat(200), text: "文".repeat(9000), error: "é".repeat(4000), ..Default::default() }, &Names::default(), limit);
             assert!(i.url.len() <= limit);
             let q = i.url.split_once('?').unwrap().1;

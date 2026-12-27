@@ -117,22 +117,3 @@ How a line goes away:
     for (kind, why) in QUIET { out += &format!("| {} (`{kind}`) | {why} |\n", name(kind)) }
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{Book, Settings};
-    use std::path::{Path, PathBuf};
-
-    fn repo() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..") }
-    fn ids(all: &[&Need]) -> Vec<&'static str> { all.iter().map(|n| n.id).collect() }
-    /// As a new player has it, with these switched off.
-    fn wanted(game: Game, off: &[&str], native: &[&str], done: &str) -> Vec<&'static str> {
-        let mut s = Settings::new(game, Book::of(game).default.clone());
-        for id in off { s.set_module(id, false) }
-        ids(&left(game, |k| s.widget_on(k), |id| s.module_on(id), |k| native.contains(&k), done))
-    }
-
-    fn leak(s: &str) -> &'static str { Box::leak(s.to_string().into_boxed_str()) }
-
-}

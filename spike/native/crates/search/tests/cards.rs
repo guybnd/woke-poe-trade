@@ -1,4 +1,4 @@
-//! Every answer, card for card and line for line as today's.
+//! Every kind of answer, card for card and line for line as today's.
 mod common;
 use common::*;
 use serde_json::Value;
@@ -39,7 +39,7 @@ fn cards_as_today(game: &str) {
     let kind = |id: &str| id.split([':', '|']).next().unwrap_or("").to_string();
     let (mut wrong, mut checked) = (BTreeMap::<String, (usize, Vec<String>)>::new(), 0);
     let mut missing: BTreeMap<String, usize> = Default::default();
-    for l in &app.searches {
+    for l in &app.searches.of(one_of_each(app.poe2)) {
         let q = l["q"].as_str().unwrap();
         let mut got: BTreeMap<String, Value> = Default::default();
         let mut order: BTreeMap<String, Vec<String>> = Default::default();

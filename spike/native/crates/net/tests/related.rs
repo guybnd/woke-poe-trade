@@ -63,7 +63,16 @@ fn compare(game: Game, name: &str) {
     let book = PriceBook::read(head["blob"].as_str().unwrap().into(), head["league"].as_str().unwrap(), data.is_poe2(), head["now"].as_f64().unwrap()).unwrap();
     let rates = book.rates(PriceUnit::default());
     let (mut n, mut wrong) = (0, vec![]);
-    for case in lines {
+    let mut seen = std::collections::HashMap::<String, usize>::new();
+    for (i, case) in lines.enumerate() {
+        // One in a hundred, and three with each kind of list.
+        let kinds = case["list"]["sections"].as_array().into_iter().flatten().filter_map(|s| s["key"].as_str()?.split(':').next());
+        let few = kinds.fold(false, |few, k| {
+            let n = seen.entry(k.into()).or_default();
+            *n += 1;
+            *n <= 3 || few
+        });
+        if !few && i % 100 != 0 && case["list"]["error"].is_null() { continue }
         let item = parse(&data, case["text"].as_str().unwrap()).unwrap();
         let list = Ask { data: &data, item: &item, book: &book, rates, tips: &tips, no_full_stack: false, has_vaults: true }.list();
         let mut want = case["list"].clone();

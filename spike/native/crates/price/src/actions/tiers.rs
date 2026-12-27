@@ -463,9 +463,3 @@ impl Panel<'_> {
         Some(js::max(own.max, self.tiers?.best(self, f)?))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-}

@@ -79,7 +79,9 @@ fn as_today() {
         let files = HashMap::from([(format!("{story}/nights"), night), (format!("{story}/recent-maps"), json!([map("Strand", 2), map("Dunes", 3)]))]);
         let (all, h) = ready(files, vec![], poe2, |s| s.nights.len() == 1 && s.maps.len() == 2);
         let (mut wrong, mut seen) = (vec![], 0);
-        for l in &app.searches {
+        // Those with an answer of Sessions, and some without.
+        let typed = app.searches.of(if poe2 { &["this session", "last maps", "maps", "map", "death", "session profit", "the"] } else { &["this session", "last maps", "runs", "strand map", "the"] });
+        for l in &typed {
             let q = l["q"].as_str().unwrap();
             let mine = |c: &Value| ["answer:session-story", "answer:map-history", "answer:session-profit", "poe2-death-last"].iter().any(|id| c["id"] == **id);
             // The day is written "Mon 14 Dec" here, as in the window, and is this PC's: the goldens' was another's.
@@ -89,11 +91,20 @@ fn as_today() {
             seen += today.len();
             if ours != today { wrong.push(format!("{q:?}\n  ours  {ours:?}\n  today {today:?}")) }
         }
-        println!("{game}: {seen} answers in {} searches", app.searches.len());
+        println!("{game}: {seen} answers in {} searches", typed.len());
         assert!(seen >= 2);
         assert!(wrong.is_empty(), "{} differ\n{}", wrong.len(), wrong.iter().take(4).cloned().collect::<Vec<_>>().join("\n"));
         assert_eq!(ask(&app, &h, "tonight", true)[0].name, format!("Session of {}", woke_sessions::ui::date(h.state().unwrap().nights[0].started_at)));
         assert!(ask(&app, &h, "this session", false).is_empty() && ask(&app, &h, "last maps", false).is_empty());
+        assert!(all.stop(Duration::from_secs(5)));
+        if poe2 { continue }
+        // PoE 1 has no answer from sales, and none about the last death.
+        let files = HashMap::from([("session-story/nights".to_string(), json!([{ "id": "s", "startedAt": 5, "endedAt": 9, "maps": [], "strip": [] }])), ("deaths".into(), json!({ "deaths": [{ "id": "a", "at": 5, "name": "Strand", "nth": 1 }], "runs": [] }))]);
+        let (all, h) = ready(files, vec![], false, |s| s.nights.len() == 1 && s.deaths.deaths.len() == 1);
+        assert!(ask(&app, &h, "profit", true).is_empty() && ask(&app, &h, "death", true).is_empty());
+        assert_eq!(ask(&app, &h, "tonight", true).len(), 1);
+        // Every map asked for by a search, and let go.
+        h.act(Do::Ran(true));
         assert!(all.stop(Duration::from_secs(5)));
     }
 }
@@ -133,17 +144,5 @@ fn what_was_sold_and_the_last_death() {
     let c = &ask(&app, &h, "profit", true)[0];
     assert_eq!((&*c.sub, c.sections[0].rows[0].value.as_deref()), ("Nothing sold yet", Some("nothing yet")));
     assert!(ask(&app, &h, "death", true).is_empty());
-    assert!(all.stop(Duration::from_secs(5)));
-}
-/// PoE 1 has no answer from sales, and none about the last death.
-#[test]
-fn poe1_has_neither() {
-    let app = App::new("poe1");
-    let files = HashMap::from([("session-story/nights".to_string(), json!([{ "id": "s", "startedAt": 5, "endedAt": 9, "maps": [], "strip": [] }])), ("deaths".into(), json!({ "deaths": [{ "id": "a", "at": 5, "name": "Strand", "nth": 1 }], "runs": [] }))]);
-    let (all, h) = ready(files, vec![], false, |s| s.nights.len() == 1 && s.deaths.deaths.len() == 1);
-    assert!(ask(&app, &h, "profit", true).is_empty() && ask(&app, &h, "death", true).is_empty());
-    assert_eq!(ask(&app, &h, "tonight", true).len(), 1);
-    // Every map asked for by a search, and let go.
-    h.act(Do::Ran(true));
     assert!(all.stop(Duration::from_secs(5)));
 }

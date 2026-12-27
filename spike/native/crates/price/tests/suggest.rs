@@ -41,7 +41,7 @@ fn compare(game: Game, name: &str) {
         check("mine", list(&build, &own, &own));
     }
     println!("{name}: {lists} compared, {wrong} differ");
-    assert!(wrong == 0 && lists > 150);
+    assert!(wrong == 0 && lists > 40);
 }
 
 #[test]

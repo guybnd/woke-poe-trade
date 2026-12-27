@@ -1,4 +1,8 @@
-# Parser goldens
+# Goldens
+
+What today's app answers, written down for the tests. Only as many cases as it takes to have every kind of thing in them: after making those of `craft`, `price`, `market`, `trades`, `sessions`, `net-worth` or `searches` again, run `node goldens/thin.mjs` (from `spike/native`; a name such as `price/price-poe1` for one file), which leaves out the rest. A new kind of case needs a rule there only if its keys don't tell it apart.
+
+## The parser
 
 Today's TypeScript parser's answer for every item text of the fixtures and of the renderer's tests. `crates/core/tests/goldens.rs` compares the Rust reader with them.
 

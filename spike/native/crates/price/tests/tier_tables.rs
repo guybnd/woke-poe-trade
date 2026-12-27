@@ -54,6 +54,6 @@ fn run(game: Game, name: &str, least: usize) {
 }
 
 #[test]
-fn poe1() { run(Game::Poe1, "tiers-poe1.ndjson.gz", 60) }
+fn poe1() { run(Game::Poe1, "tiers-poe1.ndjson.gz", 10) }
 #[test]
-fn poe2() { run(Game::Poe2, "tiers-poe2.ndjson.gz", 100) }
+fn poe2() { run(Game::Poe2, "tiers-poe2.ndjson.gz", 30) }

@@ -3,7 +3,7 @@
 #[path = "../../app/src/life.rs"]
 #[allow(dead_code)]
 mod life;
-use life::{ENDS, Holds, Keep, Resting, Then, ends_in, resting, then, worth_a_new_one};
+use life::{ENDS, Holds, Keep, Then, ends_in, then};
 use std::time::Duration;
 
 const S: Duration = Duration::from_secs(1);

@@ -36,7 +36,7 @@ fn as_today() {
             same("read", n, json!({ "mods": mods, "weak": weak }), &l["read"]);
         }
     }
-    assert!(copied >= 12 && read > 1500, "{copied} {read}");
+    assert!(copied >= 12 && read > 30, "{copied} {read}");
 }
 
 /// As today's own tests have it (renderer/test/woke/poe2-death-recap.test.ts).

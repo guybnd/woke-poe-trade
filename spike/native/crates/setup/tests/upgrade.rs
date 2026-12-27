@@ -75,8 +75,13 @@ fn differs(a: &Value, b: &Value) -> String {
     format!("{keys:?}, windows only here {:?}, only there {:?}", only(a, b), only(b, a))
 }
 
+/// Files with every kind of backup beside them, and others with a good one.
+const EVERY: [&str; 2] = ["cut in the middle", "missing"];
+const GOOD: [&str; 12] = ["good", "empty", "no windows", "no window at all", "zeros", "a mark in front", "half an emoji", "older", "newer", "unsaid", "without the price check", "switches damaged"];
+
 fn check(name: &str, game: Game) {
-    let all = lines(name);
+    let all: Vec<Value> = lines(name).into_iter().filter(|c| EVERY.iter().any(|n| c["name"] == *n) || c["beside"] == "good" && GOOD.iter().any(|n| c["name"] == *n)).collect();
+    assert_eq!(all.len(), EVERY.len() * 4 + GOOD.len());
     let mut wrong = vec![];
     let mut better = 0;
     for (i, case) in all.iter().enumerate() {
@@ -117,7 +122,6 @@ fn check(name: &str, game: Game) {
     }
     println!("{name}: {} whole files, {better} where native keeps more", all.len());
     assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong.join("\n"));
-    assert!(all.len() > 100);
 }
 #[test] fn poe1() { check("poe1", Game::Poe1) }
 #[test] fn poe2() { check("poe2", Game::Poe2) }
@@ -204,7 +208,7 @@ fn settings_that_cannot_be_used_never_take_the_place_of_good_ones() {
 /// The page's first ask and the game's window come at the same moment.
 #[test]
 fn a_change_of_games_during_the_first_load_counts() {
-    for i in 0..12 {
+    for i in 0..3 {
         let f = Folder::new(&format!("race-{i}"));
         let mut v = old();
         v["filler"] = Value::from_iter((0..20_000).map(|n| json!({ "id": n })));
@@ -212,7 +216,7 @@ fn a_change_of_games_during_the_first_load_counts() {
         let a = f.start(Game::Poe1);
         std::thread::scope(|s| {
             s.spawn(|| a.settings());
-            std::thread::sleep(Duration::from_millis(i * 3));
+            std::thread::sleep(Duration::from_millis(i * 12));
             a.playing(Game::Poe2);
         });
         assert!(a.settings()["widgets"].as_array().unwrap().iter().any(|w| w["wmType"] == "woke-runeshape-scan"), "{i}");

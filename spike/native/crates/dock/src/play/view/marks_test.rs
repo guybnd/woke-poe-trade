@@ -6,7 +6,6 @@ use serde_json::json;
 use std::sync::Arc;
 use woke_settings::{Book, Settings};
 
-
 struct Stage(Entity<Play>, f32);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(rgb(0x5a82b4)).child(woke_ui::look::window(self.1, self.0.clone())) }
@@ -41,8 +40,8 @@ fn marks_lie_over_the_next_icon() {
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
     cx.update(dressed);
-    for game in [Game::Poe1, Game::Poe2] { for active in [false, true] { for zoom in [0.9, 1., 1.5] {
-        let how = (game, active, zoom);
+    for active in [false, true] {
+        let how = (Game::Poe2, active, 1.5);
         // The bubble's lit rim, all the way round its right side.
         let (shot, [a, _]) = picture(&mut cx, "count", how, json!({ "badge": "5" }));
         let z = a.size.height / SLOT;
@@ -58,7 +57,7 @@ fn marks_lie_over_the_next_icon() {
         };
         assert_eq!(white(json!({}), &mut cx), 0, "{how:?}");
         assert!(white(json!({ "stack": { "text": "888888888" } }), &mut cx) > 3, "{how:?}: the number is cut off by the next icon");
-    } } }
+    }
 }
 
 /// The game shows through an icon's slot as in today's app, and a card has the game's stone, not one flat colour.
@@ -67,12 +66,10 @@ fn grounds_are_as_todays() {
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
     cx.update(dressed);
-    for game in [Game::Poe1, Game::Poe2] {
-        let (shot, [a, b]) = picture(&mut cx, "ground", (game, false, 1.), json!({ "card": { "h": 200, "parts": [] } }));
-        let at = |x: f32, y: f32| shot.get_pixel(x as u32, y as u32).0;
-        let slot = at(b.left() + 10., b.bottom() - 10.);
-        assert!((40..70).contains(&slot[2]), "{game:?}: the slot is {slot:?}");
-        let card: std::collections::HashSet<_> = (0..60).flat_map(|x| (0..60).map(move |y| (x, y))).map(|(x, y)| at(a.left() + 100. + x as f32, a.top() - 200. + y as f32)).collect();
-        assert!(card.len() > 8 && card.iter().all(|p| p[0] < 90), "{game:?}: {} colours in the card's ground", card.len());
-    }
+    let (shot, [a, b]) = picture(&mut cx, "ground", (Game::Poe1, false, 1.), json!({ "card": { "h": 200, "parts": [] } }));
+    let at = |x: f32, y: f32| shot.get_pixel(x as u32, y as u32).0;
+    let slot = at(b.left() + 10., b.bottom() - 10.);
+    assert!((40..70).contains(&slot[2]), "the slot is {slot:?}");
+    let card: std::collections::HashSet<_> = (0..60).flat_map(|x| (0..60).map(move |y| (x, y))).map(|(x, y)| at(a.left() + 100. + x as f32, a.top() - 200. + y as f32)).collect();
+    assert!(card.len() > 8 && card.iter().all(|p| p[0] < 90), "{} colours in the card's ground", card.len());
 }

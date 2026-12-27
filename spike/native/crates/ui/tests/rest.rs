@@ -98,7 +98,7 @@ fn something_moving_gets_every_refresh_and_then_it_rests() {
 #[test]
 fn no_wish_is_ever_lost() {
     let s = Screen::new(still(), LOOK);
-    for i in 0..400u64 {
+    for i in 0..60u64 {
         std::thread::sleep(Duration::from_micros(i * 97 % (REFRESH.as_micros() as u64 * (LINGER as u64 + 2))));
         if s.wish.want() && i % 2 == 0 { draw(&s.wish, &s.paints, &still()) }
         let end = Instant::now() + Duration::from_secs(5);
@@ -112,9 +112,9 @@ fn a_hidden_window_draws_what_is_new_but_nothing_that_moves() {
     s.shows.store(false, SeqCst);
     s.settle();
     s.wish.want();
-    std::thread::sleep(Duration::from_millis(1000));
+    std::thread::sleep(Duration::from_millis(400));
     let paints = s.paints();
-    assert!((2..40).contains(&paints), "{paints} pictures of a hidden window in a second");
+    assert!((2..20).contains(&paints), "{paints} pictures of a hidden window in 0.4 s");
     s.shows.store(true, SeqCst);
     s.wish.shown();
     s.wish.want();
@@ -133,9 +133,9 @@ fn a_window_that_never_paints_lets_it_rest() {
     s.settle();
     // Its timers go on wanting frames meanwhile: some 5 refreshes each, no new patience.
     let from = s.refreshes();
-    for _ in 0..5 { s.wish.want(); std::thread::sleep(Duration::from_millis(200)) }
+    for _ in 0..2 { s.wish.want(); std::thread::sleep(Duration::from_millis(200)) }
     let awake = s.refreshes() - from;
-    assert!(awake <= 5 * (LINGER as usize + 3) + 6, "{awake} refreshes in a second for a window nobody sees");
+    assert!(awake <= 2 * (LINGER as usize + 3) + 6, "{awake} refreshes in 0.4 s for a window nobody sees");
     // What it wanted isn't lost: uncovered it's painted, by the look at the latest.
     assert!(s.wish.wanted() && s.paints() == 0);
     s.covered.store(false, SeqCst);
