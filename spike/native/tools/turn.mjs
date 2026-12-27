@@ -1,4 +1,4 @@
-// Runs a command when it's this one's turn: one native build at a time on a PC.
+// Runs a command when it's this one's turn: one native build at a time on Guy's laptop. Elsewhere it runs at once (lineOf).
 //
 //   node tools/turn.mjs cargo build --profile fast -p woke-app --bin woke-app
 //
@@ -15,6 +15,7 @@
 // instead (exit code 4) once it has waited n minutes, for whoever would only hear of it at the end.
 // It also waits for builds started without it, but no longer than 15 minutes.
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -248,17 +249,29 @@ function keep (from, waited, words) {
 }
 
 /** `refuse`: without a turn already, it only says this. */
+const LINE = 'C:\\GitHub\\woke\\cache\\build-line'
+/**
+ * The folder of the line; none on a machine that needs no line. It is for Guy's laptop, whose 16 GB hold one build at a
+ * time, and none beside the game. The devbox, the PC at home and GitHub's machines build at once, as many as come.
+ */
+export function lineOf (env = process.env, memory = os.totalmem(), there = windows && fs.existsSync(path.dirname(LINE))) {
+  return env.WOKE_BUILD_LINE || (there && memory < 24 * 2 ** 30 ? LINE : null)
+}
+
 export async function main (argv, refuse) {
   let o
   try { o = options(argv) } catch (e) { console.error(e.message); return 2 }
   if (!o.command.length) { console.error('node tools/turn.mjs [--short | --long | --release-first] [--minutes <n>] [--patience <n>] [--no-wait] <command>'); return 2 }
-  const dir = process.env.WOKE_BUILD_LINE || 'C:\\GitHub\\woke\\cache\\build-line'
-  const look = Number(process.env.WOKE_TURN_LOOK) || MINUTE
+  const dir = lineOf(), look = Number(process.env.WOKE_TURN_LOOK) || MINUTE
+  const what = `${o.command.map(w => path.basename(w)).join(' ').slice(0, 120)} (${process.cwd().replaceAll('\\', '/').match(/\/wt\/([^/]+)/)?.[1] ?? process.cwd()})`
+  if (!dir) {
+    const start = Date.now()
+    try { const code = await run(o.command, o.minutes, {}, look); keep(start, 0, what); return code } catch (e) { console.error(e.message); return 1 }
+  }
   const has = above(dir)
   try { if (await has()) return await run(o.command, o.minutes, {}, look) } catch (e) { console.error(e.message); return 1 }
   if (refuse) { console.error(refuse); return 2 }
 
-  const what = `${o.command.map(w => path.basename(w)).join(' ').slice(0, 120)} (${process.cwd().replaceAll('\\', '/').match(/\/wt\/([^/]+)/)?.[1] ?? process.cwd()})`
   const mine = ticket(dir, process.pid, Date.now(), o.kind, o.first, what), began = Date.now()
   const beat = setInterval(() => { try { fs.writeFileSync(path.join(dir, mine), what) } catch {} }, 30_000)
   const out = code => {

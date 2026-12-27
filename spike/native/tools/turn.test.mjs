@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { isLong, line, links, ticket, take, leave, options, tree, whose, worked } from './turn.mjs'
+import { isLong, line, lineOf, links, ticket, take, leave, options, tree, whose, worked } from './turn.mjs'
 
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'turn-'))
 const all = () => true
@@ -200,4 +200,11 @@ test('for real: with patience it ends with code 4 and says who has the PC, and t
   assert.equal(b.code, 4, b.text); assert.match(b.text, /Waited less than a minute for the PC\. .*setTimeout.* has had it/)
   assert.equal((await a.ended).code, 0)
   assert.ok(!fs.readdirSync(d).some(f => /ticket|turn/.test(f)))
+})
+test('only a PC with the shared folder and little memory has a line', () => {
+  const gb = 2 ** 30
+  assert.match(lineOf({}, 16 * gb, true), /build-line$/)
+  assert.equal(lineOf({}, 32 * gb, true), null)
+  assert.equal(lineOf({}, 16 * gb, false), null)
+  assert.equal(lineOf({ WOKE_BUILD_LINE: 'x' }, 64 * gb, false), 'x')
 })
