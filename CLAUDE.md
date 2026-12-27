@@ -32,7 +32,7 @@ When something looks wrong and isn't settled, flag it as open until Guy confirms
 
 **New feature threads for the native app run on the devbox**, three at most. Threads already going finish where they are.
 
-- **Start there** with `~/work/native-tools/lane.sh take <branch>`: a kept workspace, already compiled, on a new branch from `native-release-prep`. `GAP: the workspaces are being compiled for the first time.`
+- **Start there** with `~/work/native-tools/lane.sh take <branch>`: a kept workspace, already compiled, on a new branch from `native-release-prep`.
 - **When it has landed:** `lane.sh free <branch>`. No other worktrees or build folders for the native app there. Build folders (`target`) unused for 3 days are deleted at night, workspaces and their files are not.
 - **Everything heavy there goes through `~/work/heavy`**: the machine is shared with other projects.
 - **A thread on the laptop checks on the devbox too.** `GAP: check.mjs, which does that, isn't joined yet.`
