@@ -50,22 +50,7 @@ const QUESTS: [&str; 14] = [
     "Enemy at the Gate", "Mercy Mission", "Breaking Some Eggs", "The Caged Brute", "The Siren's Cadence", "Intruders in Black", "Sharp and Cruel",
     "The Root of the Problem", "Lost in Love", "Sever the Right Hand", "A Fixture of Fate", "Breaking the Seal", "The Eternal Nightmare", "Fallen from Grace",
 ];
-/// The gems' table has a letter for each of these.
-pub const CLASSES: [&str; 7] = ["Duelist", "Marauder", "Ranger", "Scion", "Shadow", "Templar", "Witch"];
-/// The class of a name in the log or a build, which may be an ascendancy's: its place in `CLASSES`.
-pub fn class(name: &str) -> Option<usize> {
-    Some(match name {
-        "Duelist" | "Slayer" | "Gladiator" | "Champion" => 0,
-        "Marauder" | "Juggernaut" | "Berserker" | "Chieftain" => 1,
-        // The tree still calls the Warden "Raider".
-        "Ranger" | "Raider" | "Warden" | "Deadeye" | "Pathfinder" => 2,
-        "Scion" | "Ascendant" | "Reliquarian" => 3,
-        "Shadow" | "Assassin" | "Saboteur" | "Trickster" => 4,
-        "Templar" | "Inquisitor" | "Hierophant" | "Guardian" => 5,
-        "Witch" | "Necromancer" | "Occultist" | "Elementalist" => 6,
-        _ => return None,
-    })
-}
+pub use woke_core::classes::{CLASSES, of as class};
 impl From {
     pub fn is_reward(&self) -> bool { self.3 == "q" }
     fn place(&self) -> i64 { self.0 * 100 + QUESTS.iter().position(|q| *q == self.1).unwrap_or(99) as i64 }

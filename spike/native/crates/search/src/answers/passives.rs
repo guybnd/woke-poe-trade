@@ -50,12 +50,6 @@ struct Recipe { of: usize }
 
 /// The Viridian Wildwood has a Warden of its own; the Ranger's is still "Raider" in the file.
 fn shown(ascendancy: &str) -> &str { match ascendancy { "Warden" => "Warden of the Maji", "Raider" => "Warden", a => a } }
-const CLASSES: [(&str, &[&str]); 7] = [
-    ("Marauder", &["Juggernaut", "Berserker", "Chieftain"]), ("Duelist", &["Slayer", "Gladiator", "Champion"]),
-    ("Ranger", &["Deadeye", "Warden", "Pathfinder"]), ("Shadow", &["Assassin", "Trickster", "Saboteur"]),
-    ("Witch", &["Necromancer", "Elementalist", "Occultist"]), ("Templar", &["Inquisitor", "Hierophant", "Guardian"]),
-    ("Scion", &["Ascendant", "Reliquarian"]),
-];
 
 impl Tree {
     pub fn of(w: &World) -> Arc<Tree> { w.kept(|w| if w.poe2 { Tree::poe2(w) } else { Tree::poe1(w) }) }
@@ -92,7 +86,7 @@ impl Tree {
             if seen.insert((kind, name.clone())) { out.push(Passive::new(&name, kind, &c.stats)) }
         }
         let gives = givers(&w.json::<Ordered<UniqueTip>>("tips/uniques.json"), &out);
-        Tree::made(out, CLASSES.iter().map(|c| (c.0.into(), c.1.iter().map(|a| (*a).into()).collect())).collect(), gives)
+        Tree::made(out, woke_core::classes::CLASSES.iter().zip(woke_core::classes::ASCENDANCIES).map(|c| ((*c.0).into(), c.1.iter().map(|a| (*a).into()).collect())).collect(), gives)
     }
     fn poe2(w: &World) -> Tree {
         #[derive(Default, Deserialize)]
