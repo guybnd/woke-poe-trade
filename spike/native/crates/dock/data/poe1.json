@@ -168,7 +168,7 @@
  "news": [
   {
    "id": "last-searches",
-   "since": "2.0.5",
+   "since": "2.0.4",
    "games": [
     "poe1",
     "poe2"
