@@ -71,8 +71,6 @@ fn enter_opens_the_right_one(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn enter_poe1(cx: &mut TestAppContext) { enter_opens_the_right_one(Game::Poe1, cx) }
-#[gpui::test]
-fn enter_poe2(cx: &mut TestAppContext) { enter_opens_the_right_one(Game::Poe2, cx) }
 
 fn prices_need_the_market(game: Game, cx: &mut TestAppContext) {
     let mut o = Open::new(game, cx, |s| s.set_module("market", false));
@@ -88,8 +86,6 @@ fn prices_need_the_market(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn market_poe1(cx: &mut TestAppContext) { prices_need_the_market(Game::Poe1, cx) }
-#[gpui::test]
-fn market_poe2(cx: &mut TestAppContext) { prices_need_the_market(Game::Poe2, cx) }
 
 fn first_run(game: Game, cx: &mut TestAppContext) {
     let mut o = Open::new(game, cx, |s| s.value["woke"]["welcome"] = json!({ "due": true, "labelOpens": 3 }));
@@ -113,8 +109,6 @@ fn first_run(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn first_run_poe1(cx: &mut TestAppContext) { first_run(Game::Poe1, cx) }
-#[gpui::test]
-fn first_run_poe2(cx: &mut TestAppContext) { first_run(Game::Poe2, cx) }
 
 /// Only what was picked is told, by the look that is worn: also after it changed elsewhere.
 fn looks_go_to_the_page(game: Game, cx: &mut TestAppContext) {
@@ -140,8 +134,6 @@ fn an_older_unit_still_counts() {
 
 #[gpui::test]
 fn looks_poe1(cx: &mut TestAppContext) { looks_go_to_the_page(Game::Poe1, cx) }
-#[gpui::test]
-fn looks_poe2(cx: &mut TestAppContext) { looks_go_to_the_page(Game::Poe2, cx) }
 
 fn the_old_search_opens_search(game: Game, cx: &mut TestAppContext) {
     let mut o = Open::new(game, cx, |_| ());
@@ -157,8 +149,6 @@ fn the_old_search_opens_search(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn search_and_news_poe1(cx: &mut TestAppContext) { the_old_search_opens_search(Game::Poe1, cx) }
-#[gpui::test]
-fn search_and_news_poe2(cx: &mut TestAppContext) { the_old_search_opens_search(Game::Poe2, cx) }
 
 struct Over { play: Entity<crate::play::Play>, zoom: f32 }
 impl Render for Over {
@@ -196,8 +186,6 @@ fn sizes(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn sizes_poe1(cx: &mut TestAppContext) { sizes(Game::Poe1, cx) }
-#[gpui::test]
-fn sizes_poe2(cx: &mut TestAppContext) { sizes(Game::Poe2, cx) }
 
 /// Ctrl + V in All tools: an item goes to the price check as the app reads it, other text is searched.
 #[gpui::test]

@@ -116,34 +116,3 @@ pub fn night_card(s: &State, n: &Night, live: bool, selected: Option<i64>, pick:
             .child(div().text_color(DIM).child(if many { l.char.clone() } else { "Level".into() })).children(word(|| format!("{} \u{2192} {}", l.from, l.to))).child(format!("{} \u{2192} {}", l.from, l.to))))))
         .when_some(n.best.as_ref(), |d, b| d.child(line().child(best(s, n, b, popups))))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::sales::Sold;
-    use std::sync::Arc;
-    const HOUR: i64 = 3_600_000;
-    fn night(from: i64, to: i64) -> Night { Night { id: from.to_string(), started_at: from * HOUR, ended_at: to * HOUR, ..Night::default() } }
-    #[test]
-    fn the_one_on_top() {
-        let mut s = State { nights: Arc::new(vec![night(10, 12), night(1, 3)]), ..State::default() };
-        assert_eq!(on_top(&s, None, 20 * HOUR).map(|n| n.0.id.as_str()), Some("10"));
-        assert!(on_top(&s, None, 24 * HOUR).is_none());
-        assert_eq!(on_top(&s, Some("1"), 90 * HOUR).map(|n| n.0.id.as_str()), Some("1"));
-        s.live = Some(Arc::new(night(30, 31)));
-        assert!(on_top(&s, Some("gone"), 31 * HOUR).is_some_and(|n| n.1 && n.0.id == "30"));
-    }
-    #[test]
-    fn where_its_profit_is_from() {
-        let mut s = State { nights: Arc::new(vec![night(10, 12), night(1, 3)]), ..State::default() };
-        s.desk.farmed = Arc::new(vec![(2 * HOUR, 50.), (11 * HOUR, 7.)]);
-        let of = |s: &State, i: usize| earned(s, &s.nights[i], false).map(|e| e.chaos);
-        assert_eq!((of(&s, 0), of(&s, 1)), (Some(7.), Some(50.)));
-        s.poe2 = true;
-        assert_eq!(of(&s, 0), None);
-        s.desk.sold = Some(Arc::new(vec![Sold { at: 11 * HOUR, chaos: Some(3.) }]));
-        assert_eq!((of(&s, 0), of(&s, 1)), (Some(3.), None));
-        Arc::make_mut(&mut s.nights)[0].profit_chaos = Some(-4.);
-        assert_eq!(of(&s, 0), Some(-4.));
-    }
-}

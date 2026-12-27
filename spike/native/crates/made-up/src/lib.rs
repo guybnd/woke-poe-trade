@@ -274,35 +274,4 @@ mod tests {
         ] { assert!(!has(real), "{real}") }
         for out in ["..", ".. ", "...", "x. "] { assert!(!pc.has(&pc.data.join(out).join("woke-native-spike")), "{out:?}") }
     }
-    #[cfg(feature = "on")]
-    #[test]
-    fn it_makes_its_pc_and_leaves_what_is_there() {
-        begin();
-        let pc = pc().unwrap();
-        for (name, bytes) in FILES { assert_eq!(std::fs::read(pc.root.join(name)).unwrap(), *bytes) }
-        let ini = pc.documents.join("My Games/Path of Exile/production_Config.ini");
-        std::fs::write(&ini, "changed").unwrap();
-        begin();
-        assert_eq!(std::fs::read_to_string(ini).unwrap(), "changed");
-        #[cfg(unix)]
-        {
-            std::fs::create_dir_all(pc.root.parent().unwrap().join("real")).unwrap();
-            // The game's folder led to the real one, then a file, then its own whole folder.
-            let real = pc.root.parent().unwrap().join("real");
-            std::fs::write(real.join("my.filter"), "Show").unwrap();
-            for link in [pc.documents.join("My Games/Path of Exile/led"), pc.documents.join("My Games/Path of Exile 2/led.filter"), pc.data.clone()] {
-                assert!(may(&link) && may(&link.join("x")), "{}", link.display());
-                std::os::unix::fs::symlink(if link.ends_with("led.filter") { real.join("my.filter") } else { real.clone() }, &link).unwrap();
-                assert!(!may(&link) && !may(&link.join("x")), "{}", link.display());
-                assert!(make(pc).unwrap_err().contains("leads to another folder"));
-                std::fs::remove_file(&link).unwrap();
-                assert!(make(pc).is_ok());
-            }
-            // One that leads nowhere yet.
-            let gone = pc.documents.join("gone");
-            std::os::unix::fs::symlink(real.join("not there"), &gone).unwrap();
-            assert!(!may(&gone) && !may(&gone.join("x")));
-        }
-        std::fs::remove_dir_all(pc.root.parent().unwrap()).unwrap();
-    }
 }

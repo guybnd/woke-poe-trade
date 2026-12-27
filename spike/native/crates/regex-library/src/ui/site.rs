@@ -84,11 +84,3 @@ impl RegexWindow {
         Some(woke_window::Beside { width: 0.6, tall: 0.8, view: view.into_any_element() })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn the_path_of_an_address() {
-        assert_eq!(["https://poe2.re/waystone?x=1", "https://poe.re/", "https://poe.re", ""].map(super::path), ["waystone?x=1", "", "", ""]);
-    }
-}

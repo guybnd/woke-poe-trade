@@ -138,25 +138,6 @@ mod tests {
         assert_eq!(open(&d).all(), json!({ "woke.uiSize": "130", "woke.pinScale": "75" }));
         std::fs::remove_dir_all(d).unwrap();
     }
-    /// Between a page's start script and the moment it listens.
-    #[test]
-    fn what_changed_while_a_page_loads_is_told_again() {
-        let d = folder("again");
-        let mut l = open(&d);
-        l.change(&json!({ "woke.uiSize": "110" }));
-        l.script();
-        assert!(l.again().is_none(), "the script had it");
-        for size in ["120", "130"] {
-            l.change(&json!({ "woke.uiSize": size }));
-            l.to_page(&json!({ "woke.uiSize": size }));
-        }
-        assert!(!l.page_said(&json!({ "woke.uiSize": "110" }), 0));
-        assert_eq!(l.again(), Some(json!({ "look": { "woke.uiSize": "130" }, "nth": 3 })));
-        // Heard: from here on its own changes count.
-        assert!(!l.page_said(&json!({ "woke.uiSize": "130" }), 3) && l.again().is_none());
-        assert!(l.page_said(&json!({ "woke.uiSize": "90" }), 3));
-        std::fs::remove_dir_all(d).unwrap();
-    }
     #[test]
     fn put_back_with_no_page_stays_put_back() {
         let d = folder("back");

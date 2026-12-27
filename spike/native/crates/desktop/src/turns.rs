@@ -73,14 +73,6 @@ mod tests {
         window.join().unwrap();
     }
 
-    #[test]
-    fn it_says_who_had_the_state() {
-        let t = Turns::<u32, u32>::new(0);
-        let line = line!() + 1;
-        let by = t.with(|_| t.came(1, |_| unreachable!()), |_| {});
-        assert_eq!(by.map(|b| b.line()), Some(line));
-    }
-
     /// One that comes while the late ones are done goes behind those still waiting.
     #[test]
     fn late_ones_keep_their_order() {

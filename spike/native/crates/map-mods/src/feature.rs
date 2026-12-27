@@ -161,6 +161,8 @@ pub struct MapMods {
     settings: Arc<Value>,
     /// The paste key's text was made of other ratings, or of older lists.
     stale: bool,
+    /// `FIRST`, or shorter in tests.
+    first: Duration,
 }
 impl Default for MapMods { fn default() -> MapMods { MapMods::new() } }
 
@@ -181,7 +183,9 @@ fn placed(settings: &mut Value, game: woke_settings::Game, kind: &str) -> i64 {
 
 impl MapMods {
     pub fn new() -> MapMods { MapMods::after(Box::new(|_| None)) }
-    pub fn after(before: Before) -> MapMods { MapMods { before, open_before: [None; 2], poe2: false, entry: None, book: None, failed: false, texts: Texts::default(), searches: vec![], plan: None, copied: None, card: None, note: None, notes: 0, window: false, card_seen: false, card_at: None, settings: Arc::default(), stale: false } }
+    pub fn after(before: Before) -> MapMods { MapMods { before, open_before: [None; 2], poe2: false, entry: None, book: None, failed: false, texts: Texts::default(), searches: vec![], plan: None, copied: None, card: None, note: None, notes: 0, window: false, card_seen: false, card_at: None, settings: Arc::default(), stale: false, first: FIRST } }
+    #[doc(hidden)]
+    pub fn first(mut self, first: Duration) -> MapMods { self.first = first; self }
     fn retry(&mut self) { if self.failed || self.book.as_ref().is_some_and(|b| !b.whole()) { self.forget() } }
     fn kept(&mut self, text: &str, cx: &mut Cx<Self>) { self.settings = cx.settings(); self.say(text); cx.changed() }
     fn ask_before(&mut self) {
@@ -454,7 +458,7 @@ impl Feature for MapMods {
         self.settings = cx.settings();
         self.take(cx);
         self.stale = true;
-        cx.tick_in(FIRST);
+        cx.tick_in(self.first);
     }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.game == cx.played().game { return }
@@ -475,7 +479,7 @@ impl Feature for MapMods {
     fn told(&mut self, topic: &str, data: &Value, cx: &mut Cx<Self>) {
         match topic {
             topics::ITEM if data["target"] == KIND && !cx.is_copy() => self.press(data, cx),
-            topics::DATA => { self.forget(); self.stale = true; if self.needed() { self.again(cx) } else { cx.tick_in(FIRST) } }
+            topics::DATA => { self.forget(); self.stale = true; if self.needed() { self.again(cx) } else { cx.tick_in(self.first) } }
             _ => {}
         }
     }

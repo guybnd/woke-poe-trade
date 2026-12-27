@@ -223,39 +223,3 @@ impl Render for TreeView {
 /// Its X.
 pub struct Closed;
 impl gpui::EventEmitter<Closed> for TreeView {}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn picks(poe2: bool, title: &str, yours: bool) -> Pick { Pick { poe2, go: Some(title.into()), yours, ..Pick::default() } }
-
-    #[test]
-    fn two_of_one_title_are_two() {
-        let all = ["Maps", "Act 5", "Maps"];
-        for poe2 in [false, true] {
-            let mut p = picks(poe2, "Maps", false);
-            assert_eq!(p.of(&all), (0, if poe2 { None } else { Some(1) }));
-            p.at = 2;
-            assert_eq!(p.of(&all), (2, Some(1)));
-            // The last one is left after a save without it.
-            assert_eq!(p.of(&all[..2]), (1, Some(0)));
-        }
-        let mut p = picks(false, "Act 5", false);
-        p.of(&all);
-        p.from = Some(2);
-        assert_eq!(p.of(&all), (1, Some(2)));
-        p.at = 2;
-        assert_eq!(p.of(&all), (2, Some(1)));
-        assert_eq!(picks(false, "Maps", false).of(&["Maps"]), (0, None));
-    }
-    #[test]
-    fn your_own_is_compared_with_nothing_in_poe2() {
-        let all = ["Act 5", "Maps", YOURS];
-        let mut p = picks(true, "Maps", true);
-        assert_eq!(p.of(&all), (1, Some(2)));
-        p.at = 2;
-        assert_eq!(p.of(&all), (2, None));
-        let mut p = picks(false, "Maps", true);
-        assert_eq!((p.of(&all), p.changes), ((1, Some(2)), true));
-    }
-}

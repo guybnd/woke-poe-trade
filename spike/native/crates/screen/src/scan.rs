@@ -79,7 +79,7 @@ struct One {
 struct View { mouse: (i32, i32), size: (i32, i32), area: Option<[f64; 4]>, first: bool, crop: Rect }
 struct All { scans: [One; 2], owner: Option<Kind>, waiting: Vec<Kind>, area: Option<[f64; 4]>, threads: Vec<JoinHandle<()>>, gone: bool }
 
-struct Inner { game: Arc<dyn Game>, marks: Arc<Marks>, emit: Emit, ocr: Arc<Ocr>, all: Mutex<All>, wake: Condvar, rest: Later, /** The last read of every label. Kept as long as the reader. */ last: Arc<Mutex<Option<Arc<Labels>>>>, listening: AtomicBool, /** Shorter in tests. */ minute: Duration }
+struct Inner { game: Arc<dyn Game>, marks: Arc<Marks>, emit: Emit, ocr: Arc<Ocr>, all: Mutex<All>, wake: Condvar, rest: Later, /** The last read of every label. Kept as long as the reader. */ last: Arc<Mutex<Option<Arc<Labels>>>>, listening: AtomicBool, /** Shorter in tests. */ minute: Duration, /** How many times as often it looks, in tests. */ faster: u32 }
 pub struct Scans(Arc<Inner>);
 
 /// What a frame held. `sig`: tells one panel from another. `lines`: read now.
@@ -87,13 +87,13 @@ pub struct Scans(Arc<Inner>);
 pub struct Seen { pub sig: Option<String>, pub lines: Option<Vec<String>>, pub data: Option<Value> }
 
 impl Scans {
-    pub fn new(game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, minute: Duration, marks: Arc<Marks>) -> Scans {
+    pub fn new(game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, minute: Duration, faster: u32, marks: Arc<Marks>) -> Scans {
         let now = Instant::now();
         let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, ends: None, run: 0, hidden: 0, due: now, in_frame: false, soon: false, why: None, again: false, told: None, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
         let all = Mutex::new(All { scans: KINDS.map(one), owner: None, waiting: vec![], area: None, threads: vec![], gone: false });
         let (reader, last) = (ocr.clone(), Arc::<Mutex<Option<Arc<Labels>>>>::default());
         let old = last.clone();
-        Scans(Arc::new(Inner { marks, game, emit, ocr, all, wake: Condvar::new(), last, rest: Later::new(move || { *old.lock().anyway() = None; reader.rest() }), listening: AtomicBool::new(false), minute }))
+        Scans(Arc::new(Inner { marks, game, emit, ocr, all, wake: Condvar::new(), last, rest: Later::new(move || { *old.lock().anyway() = None; reader.rest() }), listening: AtomicBool::new(false), minute, faster }))
     }
 
     pub fn marks(&self) -> Arc<Marks> { self.0.marks.clone() }
@@ -355,7 +355,7 @@ impl Inner {
         (s.active_at, s.read_at, s.due) = (now, now, now);
         s.mouse = self.game.cursor();
     }
-    fn soon(&self, s: &mut One) { if s.in_frame { s.soon = true } else { s.due = Instant::now() + QUICK } }
+    fn soon(&self, s: &mut One) { if s.in_frame { s.soon = true } else { s.due = Instant::now() + QUICK / self.faster } }
 
     /// One scan has the screen; another waits, and goes on when this one stops.
     fn claim(&self, all: &mut All, kind: Kind) {
@@ -416,7 +416,8 @@ impl Inner {
             let s = &mut all.scans[kind as usize];
             if s.run != run { return }
             s.in_frame = false;
-            s.due = Instant::now() + if std::mem::take(&mut s.soon) || s.why.is_some() { QUICK } else { kind.frame() };
+            let wait = if std::mem::take(&mut s.soon) || s.why.is_some() { QUICK } else { kind.frame() };
+            s.due = Instant::now() + wait / self.faster;
             // Nothing to read at once: the reader is loaded while it waits.
             if !warm && s.running && !s.paused {
                 warm = true;
