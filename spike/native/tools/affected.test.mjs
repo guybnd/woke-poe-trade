@@ -47,7 +47,7 @@ test('a lock file with the same outside versions says nothing by itself', () => 
   assert.ok(affected(files, all, ['serde']).everything)
 })
 test('words need no tests, and an unknown file is said', () => {
-  assert.deepEqual(of('STATUS.md', 'crates/look/README.md').tests, [])
+  assert.deepEqual(of('old/STATUS.md', 'crates/look/README.md').tests, [])
   assert.deepEqual(of('packaging/build.sh').unknown, ['packaging/build.sh'])
 })
 test('recorded answers and shared items test what reads them', () => {
