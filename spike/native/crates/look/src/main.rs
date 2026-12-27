@@ -59,6 +59,8 @@ fn view(what: &str) -> Option<View> {
         "boss-runs" => tool(tools::boss_runs),
         #[cfg(feature = "net-worth")]
         "net-worth" => tool(tools::net_worth),
+        #[cfg(feature = "trades")]
+        "trades" => tool(tools::trades),
         _ => return None,
     })
 }
@@ -77,7 +79,7 @@ fn main() {
     let ask = Ask { poe2, item: own.unwrap_or(usual.into()), public, kept: std::env::temp_dir().join(format!("woke-look-{}", std::process::id())) };
     let icons = ask.public.join("../../testing/fixtures/icons");
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
-    #[cfg(any(feature = "price", feature = "dock", feature = "map-mods", feature = "market", feature = "boss-runs", feature = "net-worth"))]
+    #[cfg(any(feature = "price", feature = "dock", feature = "map-mods", feature = "market", feature = "boss-runs", feature = "net-worth", feature = "trades"))]
     woke_panel::item_tip::set_data_root(ask.public.clone());
     let View { make, size: (w, h), inner, screen } = view(&what).unwrap_or_else(|| panic!("{what}? It isn't a view, or not one this was built with"));
     // Settings › Look: LOOK_SET="woke.textScale=150 woke.uiSize=160".

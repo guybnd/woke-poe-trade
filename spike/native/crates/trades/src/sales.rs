@@ -3,6 +3,7 @@ use crate::book::{Dir, Offer};
 use crate::read::Price;
 use serde::{Deserialize, Serialize};
 use woke_core::js;
+use woke_net::prices::book::PriceBook;
 
 /// As it is in a league's file, which today's app and Sessions read too.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -81,6 +82,15 @@ pub fn delta(o: &Offer, price: &dyn Fn(&str) -> Option<f64>) -> Option<f64> {
     let paid = chaos(o.price.as_ref(), price)?;
     let one = if o.item == "Chaos Orb" { 1. } else { price(&o.item)? };
     (one > 0. && o.qty > 0.).then(|| paid / (one * o.qty) - 1.)
+}
+/// The same for one unique or divination card too: a rare has no price of its own, and a gem's hangs on its level.
+pub fn delta_of_any(o: &Offer, book: &PriceBook) -> Option<f64> {
+    let price = |n: &str| book.worth(n);
+    if o.bulk { return delta(o, &price) }
+    let item = o.item.replace(',', " ").split_whitespace().collect::<Vec<_>>().join(" ");
+    let unique = item.match_indices(' ').rev().find_map(|(at, _)| book.by_name("UNIQUE", &item[..at]));
+    let one = unique.or_else(|| book.by_name("DIVINATION_CARD", &item))?.chaos;
+    (one > 0.).then(|| chaos(o.price.as_ref(), &price)).flatten().map(|c| c / one - 1.)
 }
 /// Over its worth is good when you sell, under it when you buy.
 pub fn good(dir: Dir, delta: f64) -> bool { if dir == Dir::Buy { delta <= 0. } else { delta >= 0. } }

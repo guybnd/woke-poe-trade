@@ -45,7 +45,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
     let host = host.clone();
     let around = Around::after(woke_base::time::now_ms(), move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_trades::feature::FOLD).is_some_and(|v| v == "1")));
-    to.add(move || Trades::new(around.clone()));
+    to.add(move || Trades::new(around.clone()).with(Arc::new(boss_runs::Asks { root })));
     to.add(Searches::new);
     to.add(Options::new);
     let runs = kept.clone();

@@ -1,28 +1,28 @@
 //! The Trades window, as it was in WidgetTrade.vue: your offers, and the sales
 //! log. Everything it shows is in `Shown`, everything it does is a `Do`. The
 //! offers' rows are the dock card's too.
+mod card;
 mod dock;
 mod history;
 mod item;
 mod log;
 mod offer;
 
+use card::cards;
 pub use dock::TradesIcon;
 use crate::feature::{Do, KIND, Shown, Trades};
 use futures::StreamExt;
-use gpui::{AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, Stateful, Task, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, Stateful, Task, Window, div, prelude::*, px};
 use crate::replies;
 use serde_json::{Value, json};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
-use woke_base::time::now_ms;
 use woke_core::Game;
 use woke_feature::Handle;
 use woke_ui::parts::bits::keys;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
-use woke_ui::parts::popup::Popups;
 use woke_ui::parts::price::coin_file;
 use woke_ui::parts::reach::ByKey;
 use woke_ui::parts::states::age_light;
@@ -115,6 +115,8 @@ fn small(id: impl Into<gpui::ElementId>, lit: bool) -> Stateful<Div> {
 fn nothing(id: &'static str, file: &'static str, words: &'static str, title: &'static str) -> Stateful<Div> {
     div().placed(id).flex().flex_none().flex_col().items_center().gap(px(8.)).px(px(PAD)).py(px(20.)).body(MD).text_color(DIM).child(picture(file, 24.)).child(words).tooltip(tip(title))
 }
+
+/// What is good news, and what is not.
 fn signed(ink_up: bool) -> Rgba { if ink_up { UP } else { DOWN } }
 
 impl Body for TradesWindow {
@@ -158,17 +160,9 @@ impl Render for TradesWindow {
                 let set = s.step_key.is_none().then(|| { let tell = tell.clone(); button("set-next-step").reach().child(icon('\u{f11c}', XS)).child("Set next-step key").on_click(move |_, _, _| tell(Do::Settings)) });
                 nothing("no-offers", coin_file("div", s.game == Game::Poe2), "No open offers", "Trade whispers you get (and send) show up here and in the trade icon while you play.").children(set)
             });
-            page.children(none).children(offers(&s, Some(&self.at.popups), &tell)).children(history::history(&s, self.older, more, Some(&self.at.popups), &tell))
+            page.children(none).children(cards(&s, &self.at.popups, &tell)).children(history::history(&s, self.older, more, &self.at.popups, &tell))
         };
         root.children(problem).child(head).child(self::page("trades-tabs", page, window, cx)).child(self.foot(&s, &tell, window, cx))
     }
 }
 
-/// Every offer in the queue and those that just closed: in the window and in the dock's card.
-fn offers(s: &Shown, popups: Option<&Entity<Popups>>, tell: &Tell) -> Vec<AnyElement> {
-    let now = now_ms();
-    s.offers.iter().enumerate().map(|(i, r)| {
-        let look = offer::Look { now, game: s.game, rows: s.rows, first: i == 0, open: s.expanded.as_ref() == Some(&r.offer.id), key: s.step_key.as_deref().filter(|_| s.front.as_ref() == Some(&r.offer.id)), popups };
-        offer::offer(&r.offer, Some(r), look, tell)
-    }).collect()
-}
