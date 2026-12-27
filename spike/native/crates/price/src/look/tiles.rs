@@ -102,7 +102,8 @@ fn has_roll_ranges(item: &ParsedItem) -> bool {
 
 type Found<'a> = Option<(usize, &'a StatFilter)>;
 
-struct Making<'a> { found: Found<'a>, value: f64, dp: usize, suffix: &'static str, computed: Option<Range>, note: &'a str, quality: bool }
+/// `note` is the quality its maximum assumes, if any. Without one it has no range.
+struct Making<'a> { found: Found<'a>, value: f64, dp: usize, suffix: &'static str, computed: Option<Range>, note: Option<&'a str>, quality: bool }
 
 impl Making<'_> {
     fn cell(self, key: &'static str, label: &'static str, paint: Vec<Paint>, fill: Option<f64>) -> Cell {
@@ -111,7 +112,7 @@ impl Making<'_> {
             key, label, name: label, text: fixed(self.value, self.dp) + self.suffix, fill, paint,
             row: self.found.map(|f| f.0), fixed: row.is_some_and(is_fixed), range: None,
         };
-        if fill.is_some() && !self.note.is_empty() { c.range = self.range(&c) }
+        if fill.is_some() { c.range = self.range(&c) }
         c
     }
 
@@ -131,7 +132,7 @@ impl Making<'_> {
         if value > range.max + step + 1e-9 { return None }
         let at_max = value >= range.max - if self.quality { 2. } else { 1. } * step - 1e-9;
         let show = |n: f64| fixed(n, self.dp) + self.suffix;
-        Some(CellRange { min: show(range.min.min(value)), max: show(range.max.max(value)), note: self.note.into(), at_max })
+        Some(CellRange { min: show(range.min.min(value)), max: show(range.max.max(value)), note: self.note?.into(), at_max })
     }
 }
 
@@ -147,10 +148,8 @@ pub fn build(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup]) -> Opt
     let prop = |id: &str| rows().find(|(_, f)| is_header_row(f) && f.trade_id[0] == id);
     if !rows().any(|(_, f)| is_header_row(f)) { return None }
 
-    let note = "these mods at their top rolls";
     let quality = trade_max_quality(item);
-    let note_q = if quality > 0. { format!("{note}, at {quality}% quality") } else { note.into() };
-    let note_base = format!("the base and {note_q}");
+    let at_quality = if quality > 0. { format!("max at {quality}% quality") } else { String::new() };
     let bounds_fill = |f: Found| {
         let r = f?.1.roll.as_ref()?;
         roll_fill(r.value, r.bounds?.min, r.bounds?.max)
@@ -174,26 +173,26 @@ pub fn build(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup]) -> Opt
         let phys = d.phys.value > 0.;
         let mut strip = vec![Making {
             found: big, value: shown(d.total.value, big), dp: 0, suffix: "",
-            computed: Some(Range { min: d.total.min, max: d.total.max }), note: if phys { &note_q } else { note }, quality: phys,
+            computed: Some(Range { min: d.total.min, max: d.total.max }), note: Some(if phys { &at_quality } else { "" }), quality: phys,
         }.cell("dps", "DPS", vec![Paint::Plain], roll_fill(d.total.value, d.total.min, d.total.max))];
         if present.len() > 1 {
             for (key, roll, found, paint) in present {
                 let phys = key == "phys";
                 strip.push(Making {
                     found, value: shown(roll.value, found), dp: 0, suffix: "",
-                    computed: Some(Range { min: roll.min, max: roll.max }), note: if phys { &note_q } else { note }, quality: phys,
+                    computed: Some(Range { min: roll.min, max: roll.max }), note: Some(if phys { &at_quality } else { "" }), quality: phys,
                 }.cell(key, key, paint, roll_fill(roll.value, roll.min, roll.max)));
             }
         }
         out.groups.push(strip);
         let aps = prop("item.aps");
         if let Some(v) = value(aps) {
-            out.groups.push(vec![Making { found: aps, value: v, dp: 2, suffix: "", computed: Some(Range { min: d.aps.min, max: d.aps.max }), note, quality: false }
+            out.groups.push(vec![Making { found: aps, value: v, dp: 2, suffix: "", computed: Some(Range { min: d.aps.min, max: d.aps.max }), note: Some(""), quality: false }
                 .cell("aps", "aps", vec![Paint::Plain], roll_fill(d.aps.value, d.aps.min, d.aps.max))]);
         }
         let crit = prop("item.crit");
         if let Some(v) = value(crit) {
-            out.groups.push(vec![Making { found: crit, value: v, dp: 1, suffix: "%", computed: None, note, quality: false }
+            out.groups.push(vec![Making { found: crit, value: v, dp: 1, suffix: "%", computed: None, note: Some(""), quality: false }
                 .cell("crit", "crit", vec![Paint::Plain], bounds_fill(crit))]);
         }
         let s = d.split;
@@ -209,16 +208,16 @@ pub fn build(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup]) -> Opt
         ] {
             let found = prop(id);
             if let Some(v) = value(found) {
-                out.groups.push(vec![Making { found, value: v, dp: 0, suffix: "", computed: None, note: &note_base, quality: true }.cell(key, label, vec![paint], bounds_fill(found))]);
+                out.groups.push(vec![Making { found, value: v, dp: 0, suffix: "", computed: None, note: Some(&at_quality), quality: true }.cell(key, label, vec![paint], bounds_fill(found))]);
             }
         }
         let block = prop("item.block");
         if let Some(v) = value(block) {
-            out.groups.push(vec![Making { found: block, value: v, dp: 0, suffix: "%", computed: None, note, quality: false }.cell("block", "block", vec![Paint::Plain], bounds_fill(block))]);
+            out.groups.push(vec![Making { found: block, value: v, dp: 0, suffix: "%", computed: None, note: Some(""), quality: false }.cell("block", "block", vec![Paint::Plain], bounds_fill(block))]);
         }
         let base = prop("item.base_percentile");
         if let Some(v) = value(base) {
-            out.groups.push(vec![Making { found: base, value: v, dp: 0, suffix: "%", computed: None, note: "", quality: false }.cell("base", "base", vec![Paint::Plain], roll_fill(v, 0., 100.))]);
+            out.groups.push(vec![Making { found: base, value: v, dp: 0, suffix: "%", computed: None, note: None, quality: false }.cell("base", "base", vec![Paint::Plain], roll_fill(v, 0., 100.))]);
         }
     }
     if out.groups.is_empty() { return None }
