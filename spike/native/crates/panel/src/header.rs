@@ -2,7 +2,6 @@
 use woke_ui::places::Placed as _;
 use super::numbers::Num;
 use super::Panel;
-use super::list::TabFit;
 use super::magic_menu::Scope;
 use gpui::{AnimationExt as _, AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::data::Namespace;
@@ -81,7 +80,6 @@ impl Panel {
     }
 
     pub(crate) fn header(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        self.fit_tab(window, cx);
         let name = self.heading();
         let base = self.base_name(&name);
         let steps = self.scopes().len() > 1;
@@ -132,8 +130,7 @@ impl Panel {
             base: base.map(small),
             switches: tabs.into_iter().chain(self.switches(cx)).collect(),
             facts,
-            // With the roll buttons on their own line, it leads that.
-            filter: self.filter_chip.clone().filter(|_| self.tab_fit != TabFit::Apart),
+            filter: self.filter_chip.clone(),
             flat: (!level_line.is_empty()).then(|| div().flex().flex_wrap().justify_end().gap(px(4.)).children(level_line).into_any_element()),
             stack: (!columns.is_empty()).then(|| div().flex().gap(px(6.)).children(columns).into_any_element()),
         }.into_any_element()
@@ -197,6 +194,12 @@ impl Panel {
                 })).into_any_element());
         }
         out.extend(self.many_chip(cx));
+        // The base's price is this button as well, where there is one.
+        if self.can_price_as_base() && !self.has_base_price() {
+            out.push(chip("as-base", self.facts.base).child("As base")
+                .tooltip(tip("Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo."))
+                .on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());
+        }
         let exact = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };
         if let Some(sub) = &exact.sub {
             let name = sub.search.name.clone().or_else(|| sub.search.base_type.clone()).unwrap_or_default();

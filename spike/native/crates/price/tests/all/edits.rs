@@ -94,7 +94,7 @@ fn another_cluster_type_is_another_search() {
     assert_eq!(o.query(), start);
 }
 
-/// "By value": a mod nobody pays for may roll anything.
+/// "Smart": a mod nobody pays for may roll anything.
 #[test]
 fn poe1_goes_by_what_a_mod_is_worth() {
     let mut o = Open::of(&ONE, RING);
@@ -103,7 +103,7 @@ fn poe1_goes_by_what_a_mod_is_worth() {
     assert_eq!([0, 2, 3].map(|i| o.min(i)), [Some(143.), Some(62.), Some(9.)]);
 }
 
-/// Each row of a PoE 2 item with everything ticked: its text, its roll, and its min after "By value".
+/// Each row of a PoE 2 item with everything ticked: its text, its roll, and its min after "Smart".
 fn by_wanted(name: &str) -> Vec<(String, f64, Option<f64>)> {
     let mut o = Open::of(&TWO, &format!("poe2/{name}.txt"));
     let list = list_of(&TWO.tables, &o.item).expect("a list");
