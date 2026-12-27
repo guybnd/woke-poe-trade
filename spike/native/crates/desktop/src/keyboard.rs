@@ -38,6 +38,31 @@ pub fn turn(seen: Seen, now: Moment) -> Option<Seen> {
     }
 }
 
+/// The overlay has opened, and Windows was asked to give it the front: what came of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opened {
+    /// It has the keyboard, and the hotkeys are off.
+    Has,
+    /// It was given the front, and has yet to take it.
+    Comes,
+    /// It lies over the game, which keeps the keyboard and its hotkeys: [`Seen::kept`].
+    Kept,
+    /// The player is in another program by now: it goes again.
+    Elsewhere,
+}
+/// `given`: Windows' own answer. `front`: who is in front after it, [`Front::Other`] for another program only. `game`: it runs.
+pub fn opened(given: bool, front: Front, game: bool) -> Opened {
+    match front {
+        // Also where Windows said yes and did nothing.
+        Front::Game => Opened::Kept,
+        Front::Nobody if given => Opened::Comes,
+        // The game had it last, and its hotkeys are the way back to it.
+        Front::Nobody if game => Opened::Kept,
+        Front::Other if !given => Opened::Elsewhere,
+        Front::Ours | Front::Nobody | Front::Other => Opened::Has,
+    }
+}
+
 /// Whether the rest of the app hears of it. Not of a box on the dock: for it the game was in front all along.
 pub fn is_told(was: Seen, is: Seen) -> bool { !(is.typing || was.typing && is.game) }
 
@@ -98,6 +123,26 @@ mod tests {
         story(OPEN, &[(boxed, OPEN)]);
         assert!(!is_told(PLAYING, TYPING) && !is_told(TYPING, PLAYING), "for the app the game was in front all along");
         assert!(is_told(TYPING, SHUT) && is_told(TYPING, OPEN) && is_told(PLAYING, OPEN) && is_told(OPEN, PLAYING));
+    }
+    #[test]
+    fn an_opening_ends_with_the_keyboard_without_it_or_not_at_all() {
+        assert_eq!(opened(true, Front::Ours, true), Opened::Has);
+        assert_eq!(opened(false, Front::Ours, true), Opened::Has, "a click on it was faster than the answer");
+        // Refused, and a yes that did nothing: Escape and the hotkeys still work, and no key is lost to either.
+        assert_eq!((opened(false, Front::Game, true), opened(true, Front::Game, true)), (Opened::Kept, Opened::Kept));
+        assert_eq!(opened(false, Front::Nobody, true), Opened::Kept);
+        assert_eq!(opened(true, Front::Nobody, true), Opened::Comes);
+        assert_eq!(opened(false, Front::Other, true), Opened::Elsewhere, "it would lie over that program and take its clicks");
+        // Opened from the menu by the clock with no game.
+        assert_eq!((opened(true, Front::Nobody, false), opened(false, Front::Nobody, false)), (Opened::Comes, Opened::Has));
+    }
+    /// Without the keyboard it stays open whatever Windows tells of the game after it, and what comes of it is one of `turn`'s.
+    #[test]
+    fn what_an_opening_leaves_is_nothing_amiss() {
+        for (front, game, seen) in [(Front::Game, GAME, KEPT), (Front::Ours, OVERLAY, OPEN)] {
+            assert_eq!(opened(false, front, true) == Opened::Kept, seen.kept);
+            assert!(!missed(front, seen) && turn(seen, game).unwrap_or(seen) == seen);
+        }
     }
     /// What `look_front` finds amiss is put right by one more look, and then nothing is.
     #[test]
