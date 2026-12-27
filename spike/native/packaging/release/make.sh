@@ -39,6 +39,9 @@ if [ "$only" = parts ]; then
   cp "$t/$W/release/woke-start.exe" "$t/release/woke-pack$exe" "$work/parts/"
   mv "$work/parts" "$out"; rm -rf "$work"; say "READY: the parts, in $out"; exit
 fi
+# build.sh asks this at the end. Asked here too, as it takes seconds and the app 20 minutes.
+say "is the toolbar's data today's?"
+(cd "$root/renderer" && WOKE_CHECK=1 node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/dock/dock.config.mts)
 dist=$root/renderer/dist
 [ -n "${WOKE_PARTS:-}" ] || page
 say "the pictures"
