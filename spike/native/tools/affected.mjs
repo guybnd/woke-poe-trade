@@ -216,19 +216,23 @@ export const runsHere = m => process.platform === 'win32' || m !== 'app'
 /** Those with tests that only run on Windows: such a feature's last check needs that. */
 export const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin']
 
-async function main (argv) {
-  const { files, base } = changedFiles(argv), all = modules()
+/** What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change. */
+export function picked (argv, all, was) {
+  const { files, base } = changedFiles(argv)
   const at = c => execFileSync('git', ['show', `${c}:${PREFIX}Cargo.lock`], { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 })
   const since = (files, base) => files.includes(PREFIX + 'Cargo.lock') ? newVersions(at(base), argv.includes('--commit') ? at(argv[argv.indexOf('--commit') + 1]) : fs.readFileSync(path.join(native, 'Cargo.lock'), 'utf8')) : undefined
   const outside = since(files, base), a = affected(files, all, outside)
+  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was) : new Set()
+  return { a, outside, done }
+}
+
+async function main (argv) {
+  const all = modules(), was = argv.includes('--run') ? sum(native) : null, { a, outside, done } = picked(argv, all, was)
   const p = names => names.flatMap(m => ['-p', all[m].package])
   const profile = argv.includes('--profile') ? ['--profile', argv[argv.indexOf('--profile') + 1]] : []
   // For the workflow's later steps: which modules changed, each between two spaces.
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed= ${a.everything ? 'everything' : a.changed.join(' ')} \n`)
   if (!a.tests.length) { console.log('No module changed: no Rust tests needed.'); if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', ')); return 0 }
-  const was = argv.includes('--run') ? sum(native) : null
-  // What check.mjs has tested already, and nothing since could change.
-  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was) : new Set()
   const left = a.tests.filter(m => !done.has(m) && runsHere(m)), test = left.length ? ['test', '--tests', ...profile, ...p(left)] : null
   const check = a.check.length ? ['check', ...profile, '--tests', ...p(a.check)] : null
   console.log(`changed  ${[a.everything ? `something every module is built from${outside?.length ? ` (${outside.join(', ')})` : ''}` : '', a.changed.join(', ')].filter(Boolean).join(', ') || 'only files that tests read'}`)
