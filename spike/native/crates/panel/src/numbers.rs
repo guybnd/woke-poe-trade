@@ -235,7 +235,7 @@ impl Panel {
         self.edit_num(n, |f| number::nudge_chip(f, if max { End::Max } else { End::Min }, by, top));
         self.changed(cx);
     }
-    fn wheel(&mut self, id: NumberBox, e: &ScrollEvent, cx: &mut Context<Self>) {
+    pub(crate) fn wheel(&mut self, id: NumberBox, e: &ScrollEvent, cx: &mut Context<Self>) {
         // The header's chips don't scroll, so theirs is always meant for them.
         if !matches!(id, NumberBox::Head(..)) {
             if let Some(up) = wheel::notch(id, e, cx) { self.step(id, up, cx) }
@@ -270,7 +270,6 @@ impl Panel {
         let y = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
         if y != 0. { self.step(NumberBox::Bulk, y > 0., cx) }
     }
-    #[cfg(test)]
     pub(crate) fn switch_num(&mut self, n: Num, cx: &mut Context<Self>) { self.edit_num(n, |f| f.disabled = !f.disabled); self.changed(cx) }
     /// A header number turns on as it's clicked or tabbed into.
     pub(crate) fn enter_box(&mut self, id: NumberBox, cx: &mut Context<Self>) {
@@ -387,6 +386,8 @@ impl Panel {
 
     /// "Quality 20": the word switches it, ‹ and › show while pointed at.
     pub(crate) fn num_chip(&mut self, n: Num, slim: bool, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        // A tablet's box has a chip for it.
+        if n == Num::Uses && self.maps.tablet_facts.is_some() { return None }
         let f = self.num(n)?;
         let (h, text) = if slim { (look::tall(16.), px(12.)) } else { (look::tall(24.), MD) };
         let on = !f.disabled;

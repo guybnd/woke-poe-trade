@@ -4,5 +4,6 @@ mod ask;
 mod client;
 mod goldens;
 mod refresh;
+mod related;
 mod travel;
 mod viscera;
