@@ -88,7 +88,7 @@ impl Panel {
         let level = self.level_shown();
         let nums: Vec<Num> = Num::CHIPS.into_iter()
             .filter(|n| self.num(*n).is_some() && (!matches!(n, Num::ItemLevel | Num::RequiredLevel) || *n == level)).collect();
-        // Three stand slim beside the name and switches; a fourth starts a second column.
+        // Never higher than the two lines beside it: three stand slim beside the name and switches; a fourth starts a second column.
         let slim = nums.len() >= 3;
         let rows = if slim { 3 } else { 2 };
         let mut columns = Vec::new();
@@ -96,7 +96,7 @@ impl Panel {
             let list: Vec<AnyElement> = part.iter().filter_map(|n| self.num_chip(*n, slim, window, cx)).collect();
             columns.push(div().flex().flex_col().gap(px(if slim { 2. } else { 6. })).children(list));
         }
-        let level_line: Vec<AnyElement> = nums.iter().filter_map(|n| self.num_chip(*n, slim, window, cx)).collect();
+        let level_line: Vec<AnyElement> = nums.iter().filter_map(|n| self.num_chip(*n, false, window, cx)).collect();
         let colours = self.preset().filters.socket_colours.is_some()
             .then(|| Num::COLOURS.into_iter().filter_map(|n| self.num_chip(n, true, window, cx)).collect::<Vec<_>>());
 

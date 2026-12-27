@@ -1,1 +1,1 @@
-- **Price check:** a rare weapon starts with one DPS line, and without attributes, resistances, leech or life on kill, traps included. Its header and numbers take less room.
+- **Price check:** a rare weapon starts with one DPS line, and without attributes, resistances, leech or life on kill, traps included. Its numbers fit on one line.
