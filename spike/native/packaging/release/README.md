@@ -127,6 +127,17 @@ is wrong itself is put right first. For one that failed by chance: `gh run rerun
 The players' build and the tests are compiled from nothing every time, and a release saves nothing at GitHub: its room
 there (10 GB) is for the build that every feature's check starts from.
 
+**Watch these at 2.0.3.** The workflow was rebuilt after 2.0.2, and its dry run was green on 27 December 2026
+(27 minutes). A dry run can't show these four, so look at each one, and take its line out here once it was seen:
+
+- **The draft** (job `keep`): `gh release view native-ahead-2.0.3` lists every file of SHA256SUMS.txt, and says draft.
+- **The build record** (job `sign`): it starts only after the build, the parts and all tests are green. Then
+  `gh attestation verify <file> -R guybnd/woke-poe-trade` passes for the downloaded setup. `testers` refuses files without it.
+- **Off the public page** (job `clear`): the run's page has no files left once the draft has them. The dry run cleared the
+  page and starter there, but had no release files to take away.
+- **The early stop**: when the job "The page and the starter" fails, the players' build ends within a minute or so. Only
+  seen when something is wrong there. If the build goes on instead, end the run by hand: `gh run cancel <run>`.
+
 `testers <folder>`, then `everybody <version>`: native's players first, then those who still have today's app, and it
 becomes "latest". Each release needs its setup and `latest.yml` for them.
 
