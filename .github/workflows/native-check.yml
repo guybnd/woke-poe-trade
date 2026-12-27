@@ -163,6 +163,10 @@ jobs:
           spike/native/target
         key: dated-draw-none
         restore-keys: dated-draw-
+    # The copy is made on windows-latest. Its newer Visual C++ compiled the reader's C++, which this one's linker can't
+    # take ("unresolved external symbol __std_..."): here that is compiled again, when the check needs it.
+    - if: hashFiles('spike/native/windows-tests.tgz') == ''
+      run: if [ "$ImageOS" = win22 ]; then cargo clean -p woke-screen --profile quick; fi
     - run: node tools/keep-dates.mjs
       if: hashFiles('spike/native/windows-tests.tgz') == ''
     - run: npm ci --ignore-scripts --no-audit --no-fund
