@@ -200,6 +200,7 @@ pub(crate) fn one_search(item: &woke_core::ParsedItem, all: &mut woke_price::Pre
     plain
 }
 impl Maps {
+    pub(crate) fn opened(plain: bool) -> Self { Maps { plain, ..Default::default() } }
     pub(crate) fn shut_lists(&mut self) {
         self.kinds_open = false;
         self.shut_at = Some(Instant::now());
