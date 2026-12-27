@@ -54,7 +54,9 @@ jobs:
         # tools/github.mjs asks for this. Linux doesn't compile what only Windows has.
         if grep -qE '^Check:.*--joined' <<< "$MESSAGE"; then github "the last check before a feature lands needs Windows"; fi
         case "$MODE" in spill|always) ;; *) github "the devbox is switched off" ;; esac
-        [[ "$SEEN" =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - SEEN )) -lt 300 ] || github "the devbox wasn't heard from in 5 minutes"
+        # Nothing there at all: the devbox has no heartbeat yet (devbox-runner.sh update sets it up), so it's
+        # tried, and "taken" sees whether it answers.
+        [ -z "$SEEN" ] || { [[ "$SEEN" =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - SEEN )) -lt 300 ]; } || github "the devbox wasn't heard from in 5 minutes"
         # Two runners there take tests. Jobs that wait or run, in every other run that uses them.
         n=0
         for workflow in test.yml native-check.yml; do for status in queued in_progress; do
