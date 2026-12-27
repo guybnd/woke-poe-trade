@@ -70,7 +70,7 @@
   "why": "Older than the check. Shorten it when you change it."
  },
  {
-  "file": "panel/src/listings.rs",
+  "file": "panel/src/listings/drawn.rs",
   "text": "Show only the loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for this mod, so this filters the listings already loaded.",
   "why": "Older than the check. Shorten it when you change it."
  },
