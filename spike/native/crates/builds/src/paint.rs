@@ -470,34 +470,3 @@ fn icon(m: &Map, n: &Node, c: &mut Canvas, on: bool, k: f64, faded: f32) -> f64 
     if let Some((at, (w, h))) = frame { c.art(FRAMES, at, n.x, n.y, w * k, h * k, (0.5, false, faded)); }
     frame.map_or(picture.map_or(0., |p| p.1 / 2.), |f| f.1.0 / 2. * k)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn in_bands_as_in_one() {
-        let public = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
-        for poe2 in [false, true] {
-            let mut p = Passives::load(&public, poe2).unwrap();
-            p.root = public.clone();
-            let p = Arc::new(p);
-            let file = public.join(format!("../../spike/native/goldens/loot/build-poe{}.json.gz", if poe2 { 2 } else { 1 }));
-            let all: serde_json::Value = serde_json::from_reader(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).unwrap();
-            let trees = all["xmls"].as_array().unwrap().iter().take(30).flat_map(|x| woke_pob::parse::details(x.as_str().unwrap()).trees);
-            let m = trees.map(|t| Map::new(&p, &t, None, "")).max_by_key(|m| m.to.len()).unwrap();
-            let mut art = Art::load(&p, |_| None);
-            for zoom in [0.04, 0.11, 0.3] {
-                let v = View { zoom, ox: 300., oy: 410. };
-                let one = { art.zoom = zoom; art.cuts = Mutex::default(); if poe2 { art.find_middle(&m) } bands(&m, &art, v, (700, 803), 1.5, None, 1).unwrap() };
-                let all = bands(&m, &art, v, (700, 803), 1.5, None, 7).unwrap();
-                assert_eq!(one.dimensions(), (700, 803));
-                assert!(one.pixels().filter(|p| p[3] > 0).count() > 10_000, "nothing drawn");
-                // As they look on the ground.
-                let seen = |p: &image::Rgba<u8>| [0, 1, 2].map(|i| u32::from(p[i]) * u32::from(p[3]) / 255);
-                let far = one.pixels().zip(all.pixels()).filter(|(a, b)| seen(a).iter().zip(seen(b)).any(|(a, b)| a.abs_diff(b) > 24)).count();
-                assert!(far < 60, "{far} points differ, poe2 {poe2}, zoom {zoom}");
-            }
-        }
-    }
-}

@@ -1,5 +1,5 @@
 // What a build means for its window (build-model.ts, gems.ts, uncut.ts), for the
-// builds of goldens/loot/build-<game>. Read by crates/pob/tests/model.rs.
+// builds of goldens/loot/build-<game>. Read by crates/pob/tests/all/model.rs.
 import fs from 'fs'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'

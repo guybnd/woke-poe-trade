@@ -142,6 +142,10 @@ mod tests {
     /// One test: a browser this process started is ended with all of them.
     #[test]
     fn only_browsers_of_our_own() {
+        // One that another test opened may still be ending: it would count as ours.
+        let _one = crate::tests::BROWSER.lock().unwrap_or_else(|e| e.into_inner());
+        let until = Instant::now() + Duration::from_secs(10);
+        while processes().iter().any(|p| p.2 && p.1 == std::process::id()) { assert!(Instant::now() < until, "a browser of another test stays"); std::thread::sleep(Duration::from_millis(20)) }
         let kept = std::env::temp_dir().join(format!("woke-ending-{}", std::process::id()));
         let exe = kept.join(ENGINE);
         let folder = |name: &str| { let d = kept.join(name); std::fs::create_dir_all(d.join("EBWebView")).unwrap(); d };

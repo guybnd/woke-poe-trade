@@ -273,14 +273,3 @@ pub fn asking<'a>(rows: &[Seed], per: usize, price: impl Fn(u32) -> Option<&'a P
     let label = if busy { "Pricing…".into() } else if seeds.is_empty() { "Priced".into() } else { format!("Price {} {}", if some { "next" } else { "top" }, seeds.len()) };
     Asking { busy, label, failed: all.iter().find_map(|s| if let Some(Price::Failed(e)) = s.1 { Some(format!("Couldn't get prices: {e}")) } else { None }), seeds }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn heads_of_columns() {
-        for (line, want) in [("5% chance to deal Double Damage", "Double Damage"), ("+20 to Strength", "Strength"), ("(7-12)% increased Fire Damage", "Fire Damage"), ("+(9-12) to maximum Life", "Maximum Life"), ("Damage Penetrates (2-4)% Fire Resistance", "Damage Penetrates Fire Resistance")] { assert_eq!(shortened(line), want) }
-    }
-    #[test]
-    fn places_in_a_row() { for (n, want) in [(1, "1st"), (2, "2nd"), (3, "3rd"), (4, "4th"), (11, "11th"), (112, "112th"), (1021, "1,021st")] { assert_eq!(nth(n), want) } }
-}

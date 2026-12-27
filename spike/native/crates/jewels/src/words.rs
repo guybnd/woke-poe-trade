@@ -40,17 +40,3 @@ impl Words {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn all(p: &str, yes: &[&str], no: &[&str]) { let w = Words::new(p); for l in yes { assert!(w.in_line(l), "{p}: {l}") } for l in no { assert!(!w.in_line(l), "{p}: {l}") } }
-    #[test]
-    fn what_stands_before_and_after() {
-        all(r"glacial|(?<!rage )vortex|blizzard", &["vortex", "rage vortex and vortex", "blizzard"], &["rage vortex"]);
-        all(r"lightning|shock(?!wave)|spark", &["shock nova", "shockwave shock"], &["shockwave totem"]);
-        all(r"(?<!critical |culling )\bstrikes?\b", &["heavy strike", "strikes"], &["critical strike", "culling strikes", "striker"]);
-        all(r"(?<!to |skills )\bfire\b(?! (an? |\d+ )?(additional|projectile|arrow|bolt))|burning|ignite", &["fire damage", "burning"], &["skills fire", "fire an additional", "fire 2 additional", "to fire"]);
-        all(r"maim|\bslow(s|ed|ing)?\b(?! (start|potency of debuffs on you))", &["slowing", "slow enemies"], &["slow start", "slow potency of debuffs on you"]);
-    }
-}

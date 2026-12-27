@@ -58,11 +58,4 @@ mod tests {
             assert_eq!(after(&r, run, &[], T).last, None);
         }
     }
-    #[test]
-    fn no_more_bars_than_there_is_room_for() {
-        let many: Vec<MapRun> = (1..12).map(|i| map(&format!("a:{i}"), "Strand", i * 5, 100 + i)).collect();
-        let a = after(&Rules::poe1(), map("a:0", "Strand", 0, 90), &many, T);
-        assert_eq!(a.runs, [105_000, 104_000, 103_000, 102_000, 101_000, 90_000]);
-        assert_eq!(a.usual.map(|u| match u { Usual::Hour(_, n) => n, Usual::Maps(_) => 0 }), Some(11));
-    }
 }

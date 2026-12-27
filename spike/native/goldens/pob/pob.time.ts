@@ -1,4 +1,4 @@
-// How long today's app takes; crates/pob/tests/today.rs `how_fast` times the
+// How long today's app takes; crates/pob/tests/all/today.rs `how_fast` times the
 // same work on the same files. Medians in ms.
 import fs from 'fs'
 import os from 'os'

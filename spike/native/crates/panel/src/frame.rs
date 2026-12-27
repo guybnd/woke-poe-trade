@@ -90,6 +90,12 @@ impl Frame {
             at: Rc::default(), menu: Rc::default(), menus: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
+    /// Before its first drawing: where it will stand, its border included. That drawing is right then, and needs no second one.
+    pub fn will_stand(&self, left: f32, top: f32, width: f32) {
+        if self.at.get().size.width == px(0.) { self.at.set(bounds(point(px(left + BORDER), px(top + BORDER)), size(px(width - 2. * BORDER), px(0.)))) }
+    }
+    #[cfg(test)]
+    pub(crate) fn stands_as_told(&self, told: Bounds<Pixels>) -> bool { !elsewhere(told, self.at.get()) }
     /// Round a menu that may reach past the window: the app feels the mouse on that part too.
     pub(crate) fn reaches(&self, menu: impl IntoElement) -> Div { reaches(&self.menus, menu) }
     /// For a part of the window that draws a menu of its own (`reaches`).
@@ -124,6 +130,14 @@ impl Frame {
             _ => {}
         }
     }
+}
+
+/// The window's own line round it. What is measured of it (`Frame::at`) is inside that.
+const BORDER: f32 = 1.;
+/// Not where it was thought to be, so what is placed by it is drawn again. Less than a pixel is only rounding.
+fn elsewhere(was: Bounds<Pixels>, now: Bounds<Pixels>) -> bool {
+    let off = |a: Pixels, b: Pixels| (a - b).abs() >= px(1.);
+    off(was.left(), now.left()) || off(was.top(), now.top()) || off(was.size.width, now.size.width)
 }
 
 /// What both kinds of window have: a price check, and a check that isn't one.
@@ -181,7 +195,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     div().relative().w_full().map(|d| match f.tall { Some(h) => d.max_h(px(h)), None => d.max_h_full() }).flex().flex_col().pt(px(TITLE)).pb(px(11.)).px(px(11.))
         .border_1().border_color(c(0)).text_color(FG).occlude()
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
-        .child(canvas(move |b, w, cx| if { let was = at.replace(b); was.origin != b.origin || was.size.width != b.size.width } { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
+        .child(canvas(move |b, w, cx| if elsewhere(at.replace(b), b) { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .child(art::floor(set)).child(tells)
         .children(update).children(banners)
         .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(gpui::selectable("words", content)))

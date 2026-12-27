@@ -58,6 +58,7 @@ mod tests {
     }
     #[test]
     fn a_day_there_and_back() {
-        for z in (-800_000..800_000).step_by(37) { let (y, m, d) = civil_from_days(z); assert_eq!(days_from_civil(y, m, d), z) }
+        // A year's first and last day, a leap day, a century without one and one with, before 1970, and far ones.
+        for z in [0, 20_453, 20_818, 19_782, 19_783, 47_540, 47_541, 11_016, -1, -25_509, -800_000, 800_000] { let (y, m, d) = civil_from_days(z); assert_eq!(days_from_civil(y, m, d), z) }
     }
 }

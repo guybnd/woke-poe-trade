@@ -44,12 +44,12 @@ pub(crate) struct Picking {
 #[cfg(test)]
 impl Picking { pub fn sort(&self) -> Sort { self.sort } }
 
-/// What a rating is called in this box.
+/// What a rating is called.
 pub(crate) fn rating_word(r: Rating) -> &'static str {
     match r { Rating::Deadly => "Bad", Rating::Warn => "Care", Rating::Good => "Good", Rating::Ok => "Not rated" }
 }
 /// A part by its name: for the app tests on the screen, and for those of this crate off it.
-trait Seen: InteractiveElement + ParentElement {
+pub(super) trait Seen: InteractiveElement + ParentElement {
     fn seen(self, id: impl Into<gpui::ElementId>) -> gpui::Stateful<Self> {
         let id = id.into();
         let name = id.clone();
@@ -62,12 +62,12 @@ fn edge(r: Rating) -> Rgba { match r { Rating::Deadly => DOWN, Rating::Warn => W
 /// What a number is called where there's little room.
 fn short(label: &'static str) -> &'static str { match label { "Waystones" => "Stones", "Mon. rarity" => "Monsters", _ => board::tile_name(label) } }
 /// The names over a mod's two buttons.
-fn two_names() -> gpui::Div {
+pub(super) fn two_names() -> gpui::Div {
     // Each as near its button's middle as leaves a gap: "Never" is wider than one.
     let name = |word: &'static str, ink: Rgba| div().flex().flex_none().whitespace_nowrap().text_color(ink).child(word);
     div().flex().flex_none().w(px(52.)).text_size(XS).line_height(px(14.)).child(name("Must", UP).w(px(21.)).justify_end()).child(name("Never", DOWN).pl(px(5.)))
 }
-fn heading(words: &'static str, ink: Rgba) -> gpui::Div { div().label(MD).text_color(ink).child(words) }
+pub(super) fn heading(words: &'static str, ink: Rgba) -> gpui::Div { div().label(MD).text_color(ink).child(words) }
 
 impl Panel {
     /// One step of the box, on the open preset.
@@ -180,22 +180,50 @@ impl Panel {
         let tone = verdict_colour(verdict);
         let words_ink = match verdict { Some(Verdict::Skip) => DOWN, Some(Verdict::Careful) => WARN, _ => DIM };
         let fold = self.is_nightmare() && tool_on(BOSS_RUNS);
-        Some(div().seen("map-head").flex().items_center().gap(px(8.))
+        let behind = self.behind_verdict();
+        let (many, listed) = (!behind.is_empty(), self.maps.why_open);
+        let head = div().seen("map-head").flex().items_center().gap(px(8.))
             .child(div().flex_none().px(px(6.)).py(px(1.)).rounded(px(2.)).text_size(XS).line_height(px(15.)).semibold().map(|d| match tone { Some(t) => d.bg(t).text_color(ON_ACCENT), None => d.bg(HIGH).text_color(DIM) }).child(badge))
-            .child(div().seen("headline").flex_1().min_w_0().truncate().text_size(SM).text_color(words_ink).when(!words.is_empty(), |d| d.tooltip(tip(words.clone()))).child(words.clone()))
+            .child(div().seen("headline").flex_1().min_w_0().truncate().text_size(SM).text_color(words_ink).when(!words.is_empty(), |d| d.tooltip(tip(if many { "The mods behind this, each with its rating. Press to see them." } else { "What this one's mods come to, by your ratings" })))
+                .when(many, |d| d.flex().items_center().gap(px(5.)).cursor_pointer().hover(|s| s.text_color(FG)).on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.maps.why_open = !this.maps.why_open; cx.notify() })))
+                .child(div().min_w_0().truncate().child(words.clone())).when(many, |d| d.child(chevron(listed))))
             .when_some(juice, |d, j| d.child(div().seen("juice").flex().items_center().gap(px(4.)).tooltip(tip("Juice: how much this map gives, by your weights in Map mods")).child(div().text_size(XS).text_color(DIM).child("Juice")).child(div().num(MD).semibold().text_color(ACCENT).child(num(j)))))
             .when_some(f.base, |d, (on, title)| d.child(tool("base-map", on).tooltip(tip(title)).child(self.plain_map(16.)).child(if self.data.is_poe2() { "Plain waystone" } else { "Plain map" })
                 .on_click(cx.listener(|this, _, _, cx| this.board_step(cx, |s, at, _, _, _| s.toggle_base(at))))))
             .child(help("map-help", if self.data.is_poe2() { HELP_2 } else { HELP_1 }))
-            .when(fold, |d| d.cursor_pointer().child(chevron(open)).on_click(cx.listener(move |this, _, _, cx| this.open_mods(!open, cx))))
-            .into_any_element())
+            .when(fold, |d| d.cursor_pointer().child(chevron(open)).on_click(cx.listener(move |this, _, _, cx| this.open_mods(!open, cx))));
+        Some(div().flex().flex_col().gap(px(3.)).child(head).when(listed, |d| d.children(behind.into_iter().enumerate().map(|(i, (text, rating, of))| {
+            let ink = edge(rating);
+            div().seen(("why", i)).flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(4.)).py(px(2.)).min_h(px(23.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(ink).bg(faint(ink, 0.08))
+                .child(div().seen(("why-text", i)).flex_1().min_w_0().text_color(FG).tooltip(mod_tip(rating.title(), &text, Vec::<&str>::new())).child(text.replace('\n', ", "))).child(self.rate_tag(("why-rate", i), of, rating, cx))
+        }))).into_any_element())
+    }
+    /// The mods that make it risky or worse, the worst first.
+    fn behind_verdict(&self) -> Vec<(String, Rating, Rated)> {
+        if self.item.mods_lost { return vec![] }
+        let mut out: Vec<(String, Rating, Rated)> = match (&self.maps.poe2, &self.maps.check) {
+            (Some(p), _) => p.rows.iter().map(|r| (r.tip.clone(), r.rating, Rated::Poe2(p.tab, r.key.clone()))).collect(),
+            (None, Some(c)) if !self.data.is_poe2() => c.mods.iter().map(|m| (m.text.clone(), m.rating, Rated::Map(m.matcher.clone()))).collect(),
+            _ => vec![],
+        };
+        out.retain(|r| r.1 < Rating::Good);
+        out.sort_by_key(|r| r.1);
+        out
+    }
+    /// A mod's rating, which opens the menu of all four. Without one it shows under the mouse only.
+    fn rate_tag(&self, id: (&'static str, usize), of: Rated, now: Rating, cx: &mut Context<Self>) -> AnyElement {
+        rating_box(div().seen(id), now).w(px(44.)).flex().items_center().justify_center().gap(px(3.)).cursor_pointer().child(if now == Rating::Ok { "Rate" } else { rating_word(now) }).child(icon('\u{f0d7}', px(8.)))
+            .when(now == Rating::Ok, |d| d.border_color(LINE_STRONG).opacity(0.).group_hover("rated-mod", |s| s.opacity(1.)).hover(|s| s.text_color(FG)))
+            .tooltip(tip(if now == Rating::Ok { "Rate this mod" } else { "Press to change its rating" }))
+            .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); this.maps.menu = Some(MapMenu::Rate { at: e.position(), of: of.clone(), now }); cx.notify() }))
+            .into_any_element()
     }
     pub(crate) fn plain_map(&self, size: f32) -> AnyElement { if self.data.is_poe2() { self.orb("Waystone (Tier 15)", size) } else { picture(super::map_strip::PLAIN_MAP, size) } }
 
     // ---- farming ----
 
     /// With the Map mods tool off nothing is saved or rated: neither is offered.
-    fn keeps(&self) -> bool { self.kit.maps.set().on }
+    pub(super) fn keeps(&self) -> bool { self.kit.maps.set().on }
     fn goal_icon(&self, g: Option<Goal>, size: f32) -> AnyElement {
         match g {
             Some(Goal::Atlas) => self.prop_icon("Maps", size),
@@ -330,7 +358,7 @@ impl Panel {
     }
     fn rated(&self, key: &str) -> Rated { if self.data.is_poe2() { Rated::Poe2(poe2::Tab::Waystone, key.into()) } else { Rated::Map(key.into()) } }
     /// The two buttons of a mod: the lit one says where it is, and takes it out again.
-    fn two_buttons(&self, id: (&'static str, usize), now: State, cx: &mut Context<Self>, set: impl Fn(&mut Panel, State, &mut Context<Panel>) + Clone + 'static) -> AnyElement {
+    pub(super) fn two_buttons(&self, id: (&'static str, usize), now: State, cx: &mut Context<Self>, set: impl Fn(&mut Panel, State, &mut Context<Panel>) + Clone + 'static) -> AnyElement {
         let button = |n: usize, to: State, sign: char, ink: Rgba, title: &'static str| {
             let (on, set) = (now == to, set.clone());
             div().seen((id.0, id.1 * 2 + n)).flex().flex_none().items_center().justify_center().w(px(24.)).h(px(19.)).border_1().rounded(px(2.)).cursor_pointer()
@@ -338,9 +366,10 @@ impl Panel {
                 .tooltip(tip(title)).child(icon(sign, px(11.)))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); set(this, if on { State::Any } else { to }, cx) }))
         };
+        let tablet = self.maps.tablet_facts.is_some();
         div().flex().flex_none().gap(px(4.))
-            .child(button(0, State::Has, '\u{f00c}', UP, if now == State::Has { "In Must have. Click to take it out." } else { "Must have: only maps with this mod" }))
-            .child(button(1, State::Not, '\u{f05e}', DOWN, if now == State::Not { "In Never. Click to take it out." } else { "Never: only maps without this mod" }))
+            .child(button(0, State::Has, '\u{f00c}', UP, if now == State::Has { "In Must have. Click to take it out." } else if tablet { "Want it: tablets with this mod" } else { "Must have: only maps with this mod" }))
+            .child(button(1, State::Not, '\u{f05e}', DOWN, if now == State::Not { "In Never. Click to take it out." } else if tablet { "Never: only tablets without this mod" } else { "Never: only maps without this mod" }))
             .into_any_element()
     }
     fn picked_row(&self, list: &'static str, i: usize, r: &Row, state: State, cx: &mut Context<Self>) -> AnyElement {
@@ -354,7 +383,8 @@ impl Panel {
         let ids = match list { "must" => ("must-set", "must-text", "must-drop"), "never" => ("never-set", "never-text", "never-drop"), _ => ("map-state", "map-mod-text", "own-drop") };
         let row = match list { "must" => ("must-mod", i), "never" => ("never-mod", i), _ => ("map-mod", i) };
         let (pick, key, rating) = (r.pick, rated.map(|k| self.rated(&k)), r.rating);
-        div().seen(row).flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(4.)).py(px(2.)).min_h(px(23.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(tint.unwrap_or(edge(rating)))
+        let tag = key.clone().map(|of| self.rate_tag((match list { "must" => "must-rate", "never" => "never-rate", _ => "own-rate" }, i), of, rating, cx));
+        div().seen(row).group("rated-mod").flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(4.)).py(px(2.)).min_h(px(23.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(tint.unwrap_or(edge(rating)))
             .map(|d| match tint { Some(t) => d.bg(faint(t, 0.13)), None => d.hover(|s| s.bg(CHIP_GROUND)) })
             .when_some(key, |d, of| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
@@ -366,6 +396,7 @@ impl Panel {
             .when_some(r.any_of.as_ref().zip(pick), |d, (a, pick)| d.child(div().seen(("any-of", i)).flex().flex_none().items_center().gap(px(3.)).text_size(XS).text_color(if a.on { FG } else { DIM }).whitespace_nowrap().cursor(woke_ui::cursors::ROW)
                 .tooltip(tip(a.title.clone())).child(tick_box(a.on, px(12.)).when(a.on, |d| d.text_color(ACCENT))).child(format!("any {}", a.label))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if let Pick::Own(id) = pick { this.board_step(cx, |s, at, _, _, _| s.toggle_any_of(at, id)) } }))))
+            .children(tag)
             .when_some(pick, |d, pick| d.child(self.two_buttons((ids.0, i), state, cx, move |this, to, cx| this.move_mod(pick, to, cx)))
                 .when(state != State::Any, |d| d.child(div().seen((ids.2, i)).flex().flex_none().items_center().justify_center().w(px(18.)).h(px(19.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
                     .tooltip(tip("Take it out of the search")).child(icon('\u{f00d}', px(11.))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.move_mod(pick, State::Any, cx) })))))

@@ -1,5 +1,5 @@
 // What a build costs, and your character beside one: gear, gems, jewels, resistances,
-// what to get next and the build file made of it. Read by crates/builds/tests/character.rs.
+// what to get next and the build file made of it. Read by crates/builds/tests/all/character.rs.
 import fs from 'fs'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'

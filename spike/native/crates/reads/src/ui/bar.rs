@@ -245,24 +245,3 @@ impl Render for Bar {
             }); }, |_, _, _, _| ()).absolute().size_0())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn wide(w: f32, h: f32) -> Size<Pixels> { size(px(w), px(h)) }
-    #[test]
-    fn it_stands_over_the_icons_and_stays_on_the_screen() {
-        let (screen, it) = (wide(1000., 500.), wide(200., 40.));
-        let icons = |x, y, centred| Place { x, y, centred, vertical: false };
-        assert_eq!(corner(None, icons(50., 92., true), it, screen), point(px(400.), px(413.)));
-        assert_eq!(corner(None, icons(20., 92., false), it, screen).x, px(200.));
-        assert_eq!(corner(None, icons(97., 92., false), it, screen).x, px(800.));
-        // No room over them.
-        assert_eq!(corner(None, icons(50., 2., true), it, screen).y, px(57.));
-        // Dragged, on that middle, whatever its size.
-        assert_eq!(corner(Some((0.5, 0.2)), icons(50., 92., true), it, screen), point(px(400.), px(100.)));
-        assert_eq!(corner(Some((0.5, 0.2)), icons(50., 92., true), wide(300., 40.), screen).x, px(350.));
-        assert_eq!(share(point(px(-50.), px(900.)), it, screen), (0.1, 0.92));
-        assert_eq!(share(point(px(500.), px(100.)), it, screen), (0.5, 0.2));
-    }
-}

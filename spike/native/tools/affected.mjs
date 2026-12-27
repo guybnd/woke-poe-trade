@@ -11,14 +11,14 @@
 // Three layers:
 //   tests    the changed modules' own, and those of the modules in SHOWS that put their results on screen
 //   check    everything that uses a changed module still compiles
-//   parts    the app test's parts for the changed modules (tools/test), for a change in how the app behaves
+//   parts    the few on-screen parts of the changed modules (tools/test), only when keys, the mouse or the game's side changed
 // All tests run on GitHub once per release (native-release.yml), never for one feature. A change waits for these and for
 // no others: resizing a trade search never tests the screen reader. While you work: tools/check.mjs.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { remember, still, sum } from './passed.mjs'
+import { fileURLToPath } from 'node:url'
+import { remember, same, still, sum } from './passed.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PREFIX = 'spike/native/'
@@ -37,40 +37,23 @@ export const SHOWS = {
   sessions: ['trades']
 }
 
-/** A module's files in tools/test/parts. */
+/** The on-screen parts (tools/test, by name) that show what only real Windows can show of a module. Most need none. */
 export const PARTS = {
-  atlas: ['atlas'],
-  background: ['log'],
-  'boss-runs': ['boss-runs'],
-  builds: ['builds'],
-  campaign: ['campaign'],
-  challenges: ['small-tools'],
-  craft: ['craft-windows'],
-  desktop: ['desktop'],
-  dock: ['toolbar'],
-  'filter-ui': ['loot-filter', 'loot-editor'],
-  'item-info': ['item-info'],
-  jewels: ['jewel-windows'],
-  loot: ['loot-filter'],
-  'map-mods': ['map-mods'],
-  market: ['market-windows'],
-  mechanics: ['small-tools'],
-  'net-worth': ['net-worth'],
-  over: ['over'],
-  panel: ['price-check'],
-  price: ['price-check'],
-  reads: ['reads', 'scan-results'],
-  'regex-library': ['small-tools'],
-  screen: ['reads'],
-  scrying: ['small-tools'],
-  'search-box': ['ctrl-space'],
-  searches: ['trade-windows'],
-  sessions: ['sessions'],
-  settings: ['settings'],
-  'settings-window': ['settings'],
-  setup: ['import'],
-  tab: ['tab'],
-  trades: ['trade-windows']
+  app: ['overlay-and-check', 'idle-over-the-game', 'alt-see-through', 'hung-open', 'refused-by-windows', 'other-game'],
+  background: ['second-start', 'crash', 'idle-over-the-game'],
+  desktop: ['item-keys', 'game-typing', 'other-program'],
+  dock: ['dock-mouse'],
+  'filter-ui': ['filter-first-save'],
+  loot: ['filter-first-save'],
+  pages: ['site-in-a-tool'],
+  panel: ['price-check-window'],
+  price: ['price-check-window'],
+  reads: ['scan-key-from-the-start'],
+  'regex-library': ['site-in-a-tool'],
+  screen: ['scan-key-from-the-start'],
+  trades: ['offer-heard'],
+  web: ['site-in-a-tool'],
+  window: ['overlay-and-check', 'hide-and-back']
 }
 
 /** For a change that reaches every module, or that nothing here knows: a few modules that use most of the others. */
@@ -100,6 +83,17 @@ function named (full, all) {
   return []
 }
 
+/** The same for a picture of the app: by its folder as it is below images, by its file name, by the folders above. Not by a word alone:
+    "armour" and "stats" are in most modules, and one small picture had half of them tested, some on Windows. */
+function shown (at, all) {
+  const parts = at.split('/'), file = parts.pop(), bare = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const who = r => Object.keys(all).filter(m => all[m].files.some(t => r.test(t)))
+  const inside = n => { const folder = parts.slice(0, n).join('/'); return new RegExp(`${PLAIN.has(folder) ? 'images/' : '["/]'}${bare(folder)}/`) }
+  const looks = [...(parts.length > 1 ? [inside(parts.length)] : []), new RegExp(`(^|[^\\w-])${bare(file)}\\b`), ...parts.map((_, i) => inside(parts.length - i))]
+  for (const r of looks) { const by = who(r); if (by.length) return by }
+  return []
+}
+
 /** Files outside the modules that tests read. null: not such a file. [] : no module names it, main says so. */
 export function readers (full, all) {
   const golden = full.match(/^spike\/native\/goldens\/(?:([^/]+)\/)?/)
@@ -110,6 +104,9 @@ export function readers (full, all) {
     return Object.keys(all).filter(m => m === (golden[1] ?? 'core') || all[m].files.some(t => t.includes('goldens') && (whole.test(t) || piece.test(t))))
   }
   if (full.startsWith('spike/native/tests-items/')) return Object.keys(all).filter(m => all[m].files.some(t => t.includes('tests-items')))
+  if (/\.md$/.test(full)) return null
+  const picture = PICTURE.test(full) && full.match(/^renderer\/public\/images\/(.+)$/)
+  if (picture) return shown(picture[1], all)
   return full.startsWith('testing/fixtures/') || full.startsWith('renderer/public/') || /^renderer\/src\/.*\.(json|txt|css)$/.test(full) ? named(full, all) : null
 }
 
@@ -212,17 +209,9 @@ export function changedFiles (argv) {
   return { files: [...new Set([...git('diff', '--name-only', base), ...fresh])], base }
 }
 
-async function partIds (files) {
-  const ids = []
-  for (const f of files) {
-    const areas = (await import(pathToFileURL(path.join(native, 'tools/test/parts', f + '.mjs')).href)).default
-    for (const a of areas ?? []) for (const p of a.parts) if (!p.named) ids.push(p.id)
-  }
-  return ids
-}
-
 /** Built from Windows' own libraries: on another machine there is nothing of them to test. */
-export const runsHere = m => process.platform === 'win32' || !['app', 'web'].includes(m)
+export const ONLY_WINDOWS = ['app', 'web']
+export const runsHere = m => process.platform === 'win32' || !ONLY_WINDOWS.includes(m)
 /** Those with tests that only run on Windows. */
 const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin', 'web']
 /** The modules a change has to have tested on Windows: it reaches one with such tests, or one of its files is for Windows only or has tests for it. */
@@ -231,14 +220,21 @@ export function onWindows (files, tests, read = f => { try { return fs.readFileS
   return [...new Set([...tests.filter(m => ON_WINDOWS.includes(m)), ...own])]
 }
 
-/** What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change. */
+/**
+ * What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change.
+ * When only others changed something since, by what the release branch got, theirs reaches what it had tested for itself:
+ * the rest that is built on it has to compile, as after any change. When this branch changed something, all built on it.
+ */
 export function picked (argv, all, was) {
   const { files, base } = changedFiles(argv)
   const at = c => execFileSync('git', ['show', `${c}:${PREFIX}Cargo.lock`], { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 })
   const since = (files, base) => files.includes(PREFIX + 'Cargo.lock') ? newVersions(at(base), argv.includes('--commit') ? at(argv[argv.indexOf('--commit') + 1]) : fs.readFileSync(path.join(native, 'Cargo.lock'), 'utf8')) : undefined
   const outside = since(files, base), a = affected(files, all, outside)
-  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was, Object.keys(all)) : new Set()
-  return { files, a, outside, done }
+  const done = was ? still(native, (now, tree, onto) => {
+    const x = affected(now, all, since(now, tree)), both = now.filter(f => files.includes(f)), theirs = !both.length || same(native, both, [onto, tree], [base, was])
+    return x.everything ? null : theirs ? x.tests : [...x.tests, ...x.check]
+  }, was, Object.keys(all)) : new Set()
+  return { files, a, outside, done, base }
 }
 
 async function main (argv) {
@@ -254,8 +250,7 @@ async function main (argv) {
   console.log(`tests    ${a.tests.length} of ${Object.keys(all).length} modules: ${a.tests.join(', ')}${left.length < a.tests.length ? `; passed already: ${a.tests.filter(m => done.has(m)).join(', ')}` : ''}`)
   if (!a.tests.every(runsHere)) console.log(`         not here: ${a.tests.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows`)
   console.log(`check    ${a.check.length} more still have to compile`)
-  const ids = await partIds(a.parts)
-  console.log(ids.length ? `parts    only if the app behaves differently, and only those that show it:\n         node tools/test/run.mjs --only ${ids.join(',')}` : 'parts    none for this')
+  console.log(a.parts.length ? `parts    only if the keys, the mouse or the game's side changed, which no Rust test shows:\n         node tools/test/run.mjs --only ${a.parts.join(',')}` : 'parts    none for this')
   if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', '))
   console.log(['', ...[test, check].filter(Boolean).map(c => `cargo ${c.join(' ')}`)].join('\n'))
   if (!argv.includes('--run')) return 0

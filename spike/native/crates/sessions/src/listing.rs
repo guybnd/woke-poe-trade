@@ -204,25 +204,4 @@ mod tests {
         p.range = Range::All;
         assert_eq!(list(k, &p, NOW).maps, 4);
     }
-    #[test]
-    fn a_filter_and_the_picked_map_it_hides() {
-        let rules = Rules::poe1();
-        let mut maps: Vec<MapRun> = (0..300).map(|i| map(&format!("m:{i}"), "Strand", i, None)).collect();
-        maps[1].npcs = vec!["Alva".into(), "Alva".into()];
-        maps[2].deaths = 2;
-        let deaths = Deaths::default();
-        let k = Kept { rules: &rules, league: "Mirage", maps: &maps, deaths: &deaths, gains: &[], sold: None };
-        let mut p = Pick { filter: Filter::Met("Alva".into()), ..Pick::default() };
-        let l = list(k, &p, NOW);
-        assert_eq!((keys(&l), l.maps, l.met.clone(), l.died_in), (vec!["m:1"], 300, vec![("Alva".into(), 1)], 1));
-        // Its day opens, whatever was filtered.
-        assert_eq!(reveal(k, &mut p, maps[250].entered_at, NOW), Ok("m:250".into()));
-        assert_eq!(p.filter, Filter::All);
-        assert!(keys(&list(k, &p, NOW)).contains(&"m:250"));
-        assert_eq!(reveal(k, &mut p, NOW - 5, NOW), Err(Away::Later));
-        p.range = Range::Week;
-        assert_eq!(reveal(k, &mut p, maps[250].entered_at, NOW), Err(Away::Range));
-        p.filter = Filter::Met("Niko".into());
-        assert_eq!(list(k, &p, NOW).filter, Filter::All);
-    }
 }

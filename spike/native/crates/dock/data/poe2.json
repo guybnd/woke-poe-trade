@@ -697,6 +697,58 @@
  },
  "news": [
   {
+   "id": "weapon-one-dps",
+   "since": "2.0.3",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: weapons start on total DPS, or physical when that is most of it, with no filler mods ticked",
+   "show": false
+  },
+  {
+   "id": "stat-tile-icons",
+   "since": "2.0.3",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: DPS, crit, armour, evasion and more have the game's own icons",
+   "show": false
+  },
+  {
+   "id": "tablet-search-poe2",
+   "since": "2.0.3",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: search tablets by type and mods. High value mods start in the search, and you can save your searches",
+   "search": "Expedition Tablet",
+   "show": true
+  },
+  {
+   "id": "map-risky-list",
+   "since": "2.0.3",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: press the Safe or Risky line of a map to see the mods behind it, and press a rating to change it",
+   "show": false
+  },
+  {
    "id": "map-search-numbers-poe2",
    "since": "2.0.3",
    "games": [

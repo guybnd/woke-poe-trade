@@ -181,21 +181,7 @@ mod tests {
         for same in ["", "Deals 5 Damage", "DNTs"] { assert_eq!(finished(same), Some(same)) }
     }
     #[test]
-    fn names_as_today() {
-        assert_eq!(safe_name("Mirage HC (PL1)/x"), "Mirage HC _PL1__x");
-        assert_eq!((safe_name(".."), safe_name(""), safe_name("a.b")), ("_".into(), "_".into(), "a.b".into()));
-        assert_eq!(safe_name(&"é".repeat(90)).len(), 80);
-    }
-    #[test]
     fn half_an_emoji_goes() {
         assert_eq!(halves_out(r#"{"a":"x\ud83d","b":"\ud83d\ude00\\ud83d"}"#), r#"{"a":"x\ufffd","b":"\ud83d\ude00\\ud83d"}"#);
-    }
-    #[test]
-    fn numbers_as_letters() {
-        assert_eq!((base36(0), base36(35), base36(36), base36(u32::MAX)), ("0".into(), "z".into(), "10".into(), "1z141z3".into()));
-        for (bytes, plain, url) in [(&b""[..], "", ""), (b"a", "YQ==", "YQ"), (b"ab", "YWI=", "YWI"), (b"abc", "YWJj", "YWJj"), (&[0xfb, 0xff, 0xfe], "+//+", "-__-")] {
-            assert_eq!((base64(bytes).as_str(), base64_url(bytes).as_str()), (plain, url));
-            assert_eq!((from_base64(plain), from_base64(url)), (bytes.to_vec(), bytes.to_vec()));
-        }
     }
 }

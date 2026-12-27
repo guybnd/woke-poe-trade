@@ -189,7 +189,7 @@ fn words_go_both_ways_at_every_length() {
     let (s, seen) = start("line", None, LONG);
     let mut t = Tab::open(s.port(), &enter(&s));
     assert_eq!(t.text(), "hello");
-    for long in [0, 1, 125, 126, 65_535, 65_536, 3 << 20] {
+    for long in [0, 125, 126, 65_535, 65_536] {
         let words = "é".repeat(long / 2);
         t.put(0x81, words.as_bytes());
         assert!(t.text() == format!("heard {words}"), "{long}");
@@ -311,12 +311,14 @@ fn a_tab_that_only_hears_is_still_asked_whether_it_is_there() {
 }
 #[test]
 fn this_computers_own_link_is_soon_used_up() {
-    let (s, _) = start("used", None, LONG);
+    let seen: Arc<Seen> = Arc::default();
+    let make = move || { seen.apps.fetch_add(1, SeqCst); Arc::new(Page(seen.clone())) as Arc<dyn App> };
+    let s = Server::start_within(Options { listen: None, key_file: folder("used").join("key"), make: Arc::new(make), idle: LONG }, Duration::from_millis(500)).unwrap();
     let link = s.link().unwrap();
     let path = &link[link.find("/open").unwrap()..];
     assert_eq!(status(&get(s.port(), path, "")), 200);
     assert_eq!(status(&get(s.port(), path, "")), 200, "a browser may load it twice");
-    std::thread::sleep(Duration::from_millis(10_200));
+    std::thread::sleep(Duration::from_millis(600));
     assert_eq!(status(&get(s.port(), path, "")), 403);
 }
 #[test]

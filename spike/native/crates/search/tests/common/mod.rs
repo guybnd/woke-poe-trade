@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use woke_core::data::{Game as Data, GameData};
 use woke_net::prices::book::PriceBook;
 use woke_search::found::Section;
@@ -20,7 +20,32 @@ impl Offers for Silent {
     fn look_up(&self, _: &str, _: &Cx) -> Vec<Card> { vec![] }
 }
 
-pub struct App { pub poe2: bool, pub searches: Vec<Value>, pub now: f64, pub start: Option<f64>, pub settings: Settings, pub prices: Prices, pub search: Search, offers: Vec<Arc<dyn Offers>> }
+/// Today's answers, a search a line. Read when a test asks for them: most need none.
+pub struct Searches(PathBuf, OnceLock<Vec<Value>>);
+impl Searches {
+    fn lines(&self) -> impl Iterator<Item = String> { BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(&self.0).expect("goldens"))).lines().map(Result::unwrap) }
+    /// Those for these words alone.
+    pub fn of(&self, words: &[&str]) -> Vec<Value> {
+        let starts: Vec<String> = words.iter().map(|q| format!("{{\"q\":{},", json!(q))).collect();
+        let found: Vec<Value> = self.lines().filter(|l| starts.iter().any(|s| l.starts_with(s))).map(|l| serde_json::from_str(&l).unwrap()).collect();
+        assert_eq!(found.len(), words.len(), "some of these weren't written down");
+        found
+    }
+    pub fn all(&self) -> &[Value] { self.1.get_or_init(|| self.lines().skip(1).map(|l| serde_json::from_str(&l).unwrap()).collect()) }
+    pub fn len(&self) -> usize { self.all().len() }
+}
+impl<'a> IntoIterator for &'a Searches {
+    type Item = &'a Value;
+    type IntoIter = std::slice::Iter<'a, Value>;
+    fn into_iter(self) -> Self::IntoIter { self.all().iter() }
+}
+/// Searches that have every label, kind of answer and kind of row between them.
+pub fn one_of_each(poe2: bool) -> &'static [&'static str] {
+    if poe2 { &["", "50 / 7", "all flasks", "anoint life", "bases for boots", "best waystone mods for effectiveness", "blood mist", "boots movement speed", "boots rune mods", "breeding mod", "countdown", "dic", "divine trend", "dps 45-87 1.5", "exaltd orb", "expedition", "fire penetration", "flips", "gold juice", "headhunter vs mageblood", "keys", "last maps", "loot filter", "mageblood", "megalo", "minion supports", "movers", "of the titan", "omen of wh", "pale sovereign", "precursor tablet", "quality gems", "reforge", "regex spirit 30", "remnant crit", "sagas", "sale", "skill levels", "splinters", "thawing charm", "this session", "uncut support", "unid belt", "unid gold ring", "unid ruby ring", "unid silk robe", "unid utility belt", "unidentified heavy belt", "unique maps", "uniques under 5 div", "vaal orb", "waystone 16", "waystone planner", "witchhunter", "xp 80 70"] }
+    else { &["", "2 d", "70x38", "an", "anoint life", "arakaal", "bo", "body armour mods", "boots level 20", "catalyst life", "claw bases", "curse gems", "di", "divine orb history", "dps 45-87 1.5", "elementalist", "essence", "ex", "forbidden", "harvest", "headhunter", "headhuntr", "iir", "jeweller", "jewellers", "kaom's heart vs belly of the beast", "keys", "lab reset", "last maps", "league end", "listed", "ma", "mageblod", "megalo", "net worth", "nightmare", "regex ms", "res", "ring mods", "run", "sacrifice", "scry", "syndicate", "teal oil", "th", "the d", "this session", "timeless", "top weapons", "trade", "trade ring", "valdo headhunter", "watcher's eye", "worth selling", "xp 80 t1", "zealotry"] }
+}
+
+pub struct App { pub poe2: bool, pub searches: Searches, pub now: f64, pub start: Option<f64>, pub settings: Settings, pub prices: Prices, pub search: Search, offers: Vec<Arc<dyn Offers>> }
 impl App {
     pub fn new(game: &str) -> App {
         // Today's answers were written down in Sydney, and some say the hour there.
@@ -28,9 +53,8 @@ impl App {
         unsafe { std::env::set_var("TZ", "Australia/Sydney") }
         let poe2 = game == "poe2";
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let file = std::fs::File::open(here.join(format!("../../goldens/search/found-{game}.ndjson.gz"))).expect("goldens");
-        let mut lines = BufReader::new(flate2::read::GzDecoder::new(file)).lines().map(|l| serde_json::from_str::<Value>(&l.unwrap()).unwrap());
-        let mut first = lines.next().unwrap();
+        let searches = Searches(here.join(format!("../../goldens/search/found-{game}.ndjson.gz")), OnceLock::new());
+        let mut first: Value = serde_json::from_str(&searches.lines().next().unwrap()).unwrap();
         let root: PathBuf = here.join("../../../../renderer/public");
         let data = Arc::new(GameData::load(&root, if poe2 { Data::Poe2 } else { Data::Poe1 }).unwrap());
         let mut text = first["prices"].as_str().unwrap().to_string();
@@ -44,7 +68,7 @@ impl App {
         let world = World::new(data, &root);
         // Today's app doesn't know them.
         world.kept(|_| woke_net::related::tips::GrantedSkills::default());
-        App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(world), offers }
+        App { poe2, searches, now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(world), offers }
     }
     pub fn ask<T>(&self, run: impl FnOnce(&Ask) -> T) -> T {
         // The stash reader was on when they were written down, and its page of the settings wasn't in yet.

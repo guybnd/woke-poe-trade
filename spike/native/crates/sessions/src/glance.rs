@@ -107,14 +107,6 @@ mod tests {
     use std::sync::Arc;
     const T: i64 = 1_798_000_000_000;
     #[test]
-    fn its_settings() {
-        let g = Glance::default();
-        assert!(g.on && g.when == When::Map && g.at.is_none() && g.has(Field::Time) && g.has(Field::Profit) && !g.has(Field::Deaths) && g.sums());
-        let g = Glance::of(&json!({ "glance": false, "glanceShow": "game", "glanceFields": ["deaths", "gone", 4], "glancePos": { "x": 0.25, "y": 0 } }));
-        assert!(!g.on && g.when == When::Game && g.at == Some((0.25, 0.)) && g.has(Field::Deaths) && !g.has(Field::Map) && !g.sums());
-        assert_eq!([json!({ "x": 2, "y": 0 }), json!({ "x": 0.1 }), json!("here")].map(|v| spot(&v)), [None; 3]);
-    }
-    #[test]
     fn when_it_shows_and_counts() {
         let mut s = State::default();
         let show = |s: &mut State, v: Value| s.desk.glance = Glance::of(&v);

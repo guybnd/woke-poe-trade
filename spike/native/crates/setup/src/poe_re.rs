@@ -29,16 +29,21 @@ fn is_open(from: &Path) -> bool {
 
 /// Before any page is there. What there is to say of it.
 pub fn once(kept: &Path, source: impl FnOnce() -> Option<PathBuf>) -> Vec<String> {
+    once_with(kept, source, &storage::WAITS)
+}
+/// For tests: with waits of their own.
+#[doc(hidden)]
+pub fn once_with(kept: &Path, source: impl FnOnce() -> Option<PathBuf>, waits: &[u64]) -> Vec<String> {
     let had = |file: &str| read_text(&kept.join(file)).ok().and_then(|t| parse(&t)).unwrap_or_default();
     let todo: Vec<_> = SITES.into_iter().map(|(site, file)| (site, file, had(file))).filter(|(.., had)| had["done"] != true).collect();
     if todo.is_empty() { return vec![] }
     let Some(from) = source() else { return vec![] };
     if import::apart(&from, kept).is_err() { return vec![] }
     if is_open(&from) { return vec!["filters saved on poe.re and poe2.re, and ticks in the challenge guide: the app you had is open, so they come at a later start".into()] }
-    todo.into_iter().filter_map(|(site, file, had)| one(kept, &from, site, file, had["tries"].as_i64().unwrap_or(0) + 1)).collect()
+    todo.into_iter().filter_map(|(site, file, had)| one(kept, &from, site, file, had["tries"].as_i64().unwrap_or(0) + 1, waits)).collect()
 }
-fn one(kept: &Path, from: &Path, site: &str, file: &str, tries: i64) -> Option<String> {
-    let got = storage::bring_of(from, &kept.join(COPY), &format!("https://{site}"), &wanted);
+fn one(kept: &Path, from: &Path, site: &str, file: &str, tries: i64, waits: &[u64]) -> Option<String> {
+    let got = storage::bring_of(from, &kept.join(COPY), &format!("https://{site}"), &wanted, waits);
     // Opened meanwhile: what was read may be half of a save.
     if is_open(from) { return None }
     let done = got.problem.is_none() || tries >= TRIES;
