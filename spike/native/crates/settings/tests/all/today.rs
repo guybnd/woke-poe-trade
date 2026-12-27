@@ -144,3 +144,22 @@ fn the_filter_steps_for_a_new_player() {
         for k in ["Alt + BracketRight", "Alt + BracketLeft"] { assert!(keys.iter().any(|x| x.shortcut == k), "{game:?} {k}") }
     }
 }
+
+/// What the overlay's own key and an item's key mean (woke-desktop, meaning.rs) names no game: these two are what it goes by.
+#[test]
+fn the_overlays_key_and_an_items_key_are_the_same_in_both_games() {
+    let of = |game: Game| {
+        let mut s = Settings::new(game, woke_settings::Book::of(game).default.clone());
+        s.value["overlayKey"] = "Shift + Space".into();
+        // On a tool's key as well: the overlay's wins, being the way back to the settings.
+        s.value["woke"]["hideAllHotkey"] = "Shift + Space".into();
+        let kept = keys::pick(s.shortcuts()).keep;
+        let own: Vec<Shortcut> = kept.iter().filter(|k| k.action == woke_settings::Action::ToggleOverlay).cloned().collect();
+        assert_eq!(own.iter().map(|k| k.shortcut.as_str()).collect::<Vec<_>>(), ["Shift + Space"], "{game:?}");
+        assert_eq!(kept.iter().filter(|k| k.shortcut == "Shift + Space").count(), 1, "{game:?}");
+        let check: Vec<Shortcut> = kept.into_iter().filter(|k| matches!(&k.action, woke_settings::Action::CopyItem { target, .. } if target == keys::PRICE_CHECK)).collect();
+        assert!(!check.is_empty(), "{game:?}");
+        (own, check)
+    };
+    assert_eq!(of(Game::Poe1), of(Game::Poe2));
+}
