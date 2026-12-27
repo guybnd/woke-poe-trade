@@ -258,7 +258,8 @@ pub fn trades(ask: &Ask, w: &mut Window, cx: &mut App) -> AnyView {
     let ring = json!({ "id": "own", "name": "Storm Circle", "typeLine": "Iron Ring", "baseType": "Iron Ring", "frameType": 2, "icon": "", "price": { "amount": 15, "currency": shop.unit() }, "tab": { "name": "~b/o 15", "x": 0, "y": 15 }, "tip": shop::ring("own") });
     let now = woke_base::time::now_ms();
     let (poe2, unit) = (ask.poe2, shop.unit());
-    let asks = format!("Hi, I would like to buy your Storm Circle Iron Ring listed for 15 {unit} in {LEAGUE} (stash tab \"~b/o 15\"; position: left 1, top 16)");
+    let place = "stash tab \"~b/o 15\"; position: left 1, top 16";
+    let asks = format!("Hi, I would like to buy your Storm Circle Iron Ring listed for 15 {unit} in {LEAGUE} ({place})");
     let lines = [format!("@From Tarnmoor: {asks}"), format!("@From Kessa_Bolt: {asks}"), format!("@From AToBong: {asks}"),
         format!("@From OrbHaulier: Hi, I'd like to buy your 10 Divine Orb for my 3950 {} in {LEAGUE}.", if poe2 { "Exalted Orb" } else { "Chaos Orb" }),
         format!("@To FrostLedger: Hi, I would like to buy your Dream Fragments Sapphire Ring listed for 8 {unit} in {LEAGUE} (stash tab \"Sell\"; position: left 4, top 2)")];

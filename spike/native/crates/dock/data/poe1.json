@@ -167,6 +167,14 @@
  "kinds": {},
  "news": [
   {
+   "id": "trades-price-check",
+   "since": "2.0.4",
+   "wmType": "woke-trade",
+   "name": "Trades",
+   "note": "New: buyers of one item share a card, and one click says if your price is too low",
+   "show": false
+  },
+  {
    "id": "weapon-one-dps",
    "since": "2.0.3",
    "games": [
@@ -203,14 +211,6 @@
    "topic": "Maps",
    "name": "Price check",
    "note": "New: press the Safe or Risky line of a map to see the mods behind it, and press a rating to change it",
-   "show": false
-  },
-  {
-   "id": "trades-price-check",
-   "since": "2.0.3",
-   "wmType": "woke-trade",
-   "name": "Trades",
-   "note": "New: buyers of one item share a card, and one click says if your price is too low",
    "show": false
   },
   {
@@ -897,15 +897,15 @@
   }
  ],
  "toolIcons": {
-  "price-check": {
-   "name": "",
-   "art": null,
-   "fa": "fa-window-maximize"
-  },
   "woke-trade": {
    "name": "",
    "art": "/images/art/bust-of-emperor-caspiro.png",
    "fa": "fa-handshake"
+  },
+  "price-check": {
+   "name": "",
+   "art": null,
+   "fa": "fa-window-maximize"
   },
   "woke-loot-filter": {
    "name": "",
