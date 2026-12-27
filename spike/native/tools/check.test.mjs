@@ -64,14 +64,20 @@ test('somebody else merged in between: only what theirs reaches of ours is teste
     for (const f of files) git(['update-index', '--cacheinfo', `100644,${git(['hash-object', '-w', '--stdin'], { input: git(['cat-file', 'blob', `${onto}:spike/native/${f}`]) + '\n// more\n' })},spike/native/${f}`])
     return git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit-tree', git(['write-tree']), '-p', onto, '-m', 'x'])
   }
-  const tree = c => git(['rev-parse', c + '^{tree}']), ours = ['crates/price/src/lib.rs', 'crates/app/src/main.rs'], first = tree(commit('HEAD', ...ours)), after = (...theirs) => { const c = commit(commit('HEAD', ...theirs), ...ours); return left(['--commit', c], tree(c)) }
-  assert.deepEqual(left(['--commit', commit('HEAD', ...ours)], first), { need: ['app'], skip: [], nothing: false })
+  const tree = c => git(['rev-parse', c + '^{tree}']), ours = ['crates/price/src/lib.rs', 'crates/app/src/main.rs'], first = tree(commit('HEAD', ...ours)), after = (...theirs) => { const c = commit(commit('HEAD', ...theirs), ...ours); const { base, ...got } = left(['--commit', c], tree(c)); return got }
+  const { base: _, ...all } = left(['--commit', commit('HEAD', ...ours)], first); assert.deepEqual(all, { need: ['app'], skip: [], nothing: false })
   fs.writeFileSync(process.env.WOKE_PASSED, first + '\n')
   const apart = after('tools/join.mjs'); assert.ok(apart.skip.includes('price') && apart.skip.includes('panel') && apart.skip.includes('app')); assert.deepEqual([apart.need, apart.nothing], [[], true])
-  // core is what price is built from, and app is built from all of them.
-  const overlap = after('crates/core/src/lib.rs'); assert.ok(!['price', 'panel', 'app'].some(m => overlap.skip.includes(m)), String(overlap.skip)); assert.ok(overlap.need.includes('app') && !overlap.nothing)
+  // Their change of core has price tested, which shows what it gives. panel and app are built on it too: they have to compile.
+  const overlap = after('crates/core/src/lib.rs'); assert.ok(!overlap.skip.includes('price') && ['panel', 'app'].every(m => overlap.skip.includes(m)), String(overlap.skip)); assert.deepEqual([overlap.need, overlap.nothing], [[], false])
+  // Both changed one file, each in its own place: what this branch did there is as before, when it is known what that was built on.
+  const top2 = f => { git(['read-tree', 'HEAD']); git(['update-index', '--cacheinfo', `100644,${git(['hash-object', '-w', '--stdin'], { input: '// theirs\n' + git(['cat-file', 'blob', `HEAD:spike/native/${f}`]) + '\n' })},spike/native/${f}`]); return git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit-tree', git(['write-tree']), '-p', 'HEAD', '-m', 'x']) }
+  const shared = commit(top2(ours[0]), ...ours); assert.ok(left(['--commit', shared], tree(shared)).need.includes('app'))
+  fs.writeFileSync(process.env.WOKE_PASSED, `${first} - ${git(['rev-parse', 'HEAD'])}\n`); const known = left(['--commit', shared], tree(shared)); assert.ok(known.skip.includes('app') && !known.skip.includes('price'), String(known.skip))
+  // Once it changed something of its own since, all that is built on that is tested again.
+  const more = commit('HEAD', ...ours, 'crates/net/src/lib.rs'), own2 = left(['--commit', more], tree(more)); assert.ok(own2.need.includes('app') && !own2.skip.includes('panel'), String(own2.skip))
   // panel is built from price, not the other way round.
-  const half = after('crates/panel/src/lib.rs'); assert.ok(half.skip.includes('price') && !half.skip.includes('panel') && half.need.includes('app'), String(half.skip))
+  const half = after('crates/panel/src/lib.rs'); assert.ok(half.skip.includes('price') && !half.skip.includes('panel') && !half.need.length, String(half.skip))
   // A test file alters nothing but its own module.
   const test = after(git(['ls-tree', '-r', '--name-only', 'HEAD', 'spike/native/crates/core/tests']).split('\n').find(f => f.endsWith('.rs')).slice('spike/native/'.length)); assert.ok(test.skip.includes('price') && test.skip.includes('app'), String(test.skip))
   // Only the Windows half passed: app has no other. screen has, so here it is still to be tested.

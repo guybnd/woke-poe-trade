@@ -77,7 +77,7 @@ function joined (cwd, { dry = false, test = check, scripts = () => 0, reaches, l
       const code = test(theirs)
       if (BUSY.includes(code)) return say('STOPPED: nothing was tested, as every machine is busy (see above). Nothing was pushed.'), code
       if (code) return say('STOPPED: the tests failed on the joined code. Nothing was pushed.'), 1
-      remember(cwd, was)
+      remember(cwd, was, undefined, theirs)
     }
     // One commit on the release branch per feature.
     const commit = git('commit-tree', 'HEAD^{tree}', '-p', theirs, '-p', 'HEAD', '-m', own, '-m', `Joined from ${branch}.`)

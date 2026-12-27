@@ -18,7 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { remember, still, sum } from './passed.mjs'
+import { remember, same, still, sum } from './passed.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PREFIX = 'spike/native/'
@@ -246,14 +246,21 @@ export function onWindows (files, tests, read = f => { try { return fs.readFileS
   return [...new Set([...tests.filter(m => ON_WINDOWS.includes(m)), ...own])]
 }
 
-/** What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change. */
+/**
+ * What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change.
+ * When only others changed something since, by what the release branch got, theirs reaches what it had tested for itself:
+ * the rest that is built on it has to compile, as after any change. When this branch changed something, all built on it.
+ */
 export function picked (argv, all, was) {
   const { files, base } = changedFiles(argv)
   const at = c => execFileSync('git', ['show', `${c}:${PREFIX}Cargo.lock`], { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 })
   const since = (files, base) => files.includes(PREFIX + 'Cargo.lock') ? newVersions(at(base), argv.includes('--commit') ? at(argv[argv.indexOf('--commit') + 1]) : fs.readFileSync(path.join(native, 'Cargo.lock'), 'utf8')) : undefined
   const outside = since(files, base), a = affected(files, all, outside)
-  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was, Object.keys(all)) : new Set()
-  return { files, a, outside, done }
+  const done = was ? still(native, (now, tree, onto) => {
+    const x = affected(now, all, since(now, tree)), both = now.filter(f => files.includes(f)), theirs = !both.length || same(native, both, [onto, tree], [base, was])
+    return x.everything ? null : theirs ? x.tests : [...x.tests, ...x.check]
+  }, was, Object.keys(all)) : new Set()
+  return { files, a, outside, done, base }
 }
 
 async function main (argv) {

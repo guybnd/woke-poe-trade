@@ -116,21 +116,21 @@ export const passing = (modules, bad) => modules.filter(m => !bad.some(t => path
     whatever machine, and that nothing since could change: a second round because somebody else merged in between tests
     only what theirs reaches of ours. */
 export function left (which, was, all = modules()) {
-  const { files, a, done } = picked(which, all, was)
+  const { files, a, done, base } = picked(which, all, was)
   const skip = a.tests.filter(m => done.has(m) || (ONLY_WINDOWS.includes(m) && done.has(`${m}@windows`)))
-  return { need: onWindows(files, a.tests).filter(m => !done.has(m) && !done.has(`${m}@windows`)), skip, nothing: skip.length > 0 && skip.length === a.tests.length && !madeFrom(files) && !runnerTests(files).length }
+  return { base, need: onWindows(files, a.tests).filter(m => !done.has(m) && !done.has(`${m}@windows`)), skip, nothing: skip.length > 0 && skip.length === a.tests.length && !madeFrom(files) && !runnerTests(files).length }
 }
 
 async function main (argv) {
   const at = argv.indexOf('--onto'), [, onto] = at < 0 ? [] : argv.splice(at, 2)
   if (argv.includes('--both')) {
-    const was = sum(native), from = Date.now(), { need, skip, nothing } = left(['--base', onto ?? execFileSync('git', ['merge-base', 'origin/native-release-prep', 'HEAD'], { cwd: native, encoding: 'utf8' }).trim()], was)
+    const was = sum(native), from = Date.now(), { need, skip, nothing, base } = left(['--base', onto ?? execFileSync('git', ['merge-base', 'origin/native-release-prep', 'HEAD'], { cwd: native, encoding: 'utf8' }).trim()], was)
     const rest = [...argv.filter(a => a !== '--both'), ...(skip.length ? [`--skip=${skip}`] : [])]
     if (skip.length) console.log(`Passed before, and nothing since could change it: ${skip.join(', ')}${nothing ? '. No test is left, only whether the whole compiles.' : ''}`)
     const one = async (...a) => (await run(process.execPath, [fileURLToPath(import.meta.url), ...a, ...rest, ...(onto ? ['--onto', onto] : [])], { env: { ...process.env, WOKE_NO_NOTES: '1' }, each: l => { console.log(`${a[0] === '--github' ? 'GitHub' : 'devbox'} | ${l}`); return true } })).code
-    const code = devbox(native) ? await both(one, () => stopGithub(native, rest), need, nothing, need => remember(native, was, need.map(m => `${m}@windows`))) : await one('--github')
+    const code = devbox(native) ? await both(one, () => stopGithub(native, rest), need, nothing, need => remember(native, was, need.map(m => `${m}@windows`), base)) : await one('--github')
     note(native, 'build', from, Date.now(), { waited: 0, command: 'check on two machines' })
-    if (!code && rest.includes('--joined')) remember(native, was)
+    if (!code && rest.includes('--joined')) remember(native, was, undefined, base)
     return code
   }
   const away = (where, args) => {
@@ -161,9 +161,9 @@ async function main (argv) {
 async function check (argv) {
   const from = Date.now(), at = argv.indexOf('--base'), base = at < 0 ? [] : argv.splice(at, 2)
   const names = flag => argv.find(a => a.startsWith(flag))?.slice(flag.length).split(',').filter(Boolean), joined = argv.includes('--joined'), windows = names('--windows='), skip = names('--skip='), was = sum(native)
+  const only = argv.filter(a => !a.startsWith('--')), all = modules(), { files, a, done, base: onto } = picked(base, all, joined ? was : null)
   // They passed on another machine, and are the same here.
-  if (skip?.length) remember(native, was, skip)
-  const only = argv.filter(a => !a.startsWith('--')), all = modules(), { files, a, done } = picked(base, all, joined ? was : null)
+  if (skip?.length) { remember(native, was, skip, onto); for (const m of skip) done.add(m) }
   // For joining all that a merge tests, in one go. Not what passed here before and nothing since could change.
   const wanted = !joined && a.changed.length ? a.changed : a.tests, here = (windows ?? wanted).filter(runsHere), which = here.filter(m => !done.has(m))
   if (!windows && here.length < wanted.length) console.log(`Not tested here: ${wanted.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows. join.mjs has them run there.`)
@@ -199,7 +199,7 @@ async function check (argv) {
   note(native, 'check', from)
   // These aren't run again as long as nothing they need is changed, also when others failed.
   const good = passing(here, bad)
-  if (which.length && good.length) remember(native, was, good)
+  if (which.length && good.length) remember(native, was, good, onto)
   console.log(`\n${bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
   console.log(`  build    ${s(build.ms)}  ${which.join(', ')}`)
   console.log(`  tests    ${s(tests)}  ${count} passed${alone.length ? `, only when run alone: ${alone.join(', ')}` : ''}${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)
