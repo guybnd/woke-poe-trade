@@ -5,8 +5,9 @@ Only for what no other test can show, and only the parts of what changed: `--onl
     node tools/test/run.mjs
 
 **It plays on GitHub, never on Guy's PC.** It takes the keyboard and the mouse, so on a PC where somebody may work it
-doesn't start. Push a `native-spike*` branch with `[parts]` in the newest commit's message: the job "parts" builds the
-app, plays the set over a stand-in game in both games, and keeps the summary, logs and pictures as `parts`. Only when
+doesn't start. Every release run plays it, and a release isn't signed when it fails (`native-release.yml`, the jobs
+"The app for the screen" and "Tests, on a screen"): the set over a stand-in game, in both games. The summary, logs and
+pictures stay on the run's page as `screen` for a week. Nothing else starts it, and a push doesn't. Only when
 Guy asks for it on their own PC: `--on-this-pc`, from `spike/native`, with Path of Exile, today's app and the native app
 closed, and the PC left alone meanwhile, unlocked. Ctrl+C ends it at any moment; what was done so far is written down.
 
