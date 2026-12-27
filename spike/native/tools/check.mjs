@@ -26,7 +26,7 @@ import { alike } from './test/png.mjs'
 import { asked, onGithub, stopGithub } from './github.mjs'
 import { devbox, onDevbox } from './devbox.mjs'
 import { canRun, madeFrom, outOfDate } from './dock-data.mjs'
-import { args as testing, failed as failedOf, runnerTests } from './script-tests.mjs'
+import { args as scriptArgs, failed as failedOf, runnerTests } from './script-tests.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const LIMIT = 60
@@ -173,7 +173,7 @@ async function check (argv) {
   }
   const scripts = windows ? [] : runnerTests(files)
   if (scripts.length) {
-    const r = await run(process.execPath, testing(scripts))
+    const r = await run(process.execPath, scriptArgs(scripts))
     console.log(`${r.code ? `${failedOf(r.out) || r.out.slice(-30).join('\n')}\nFAILED` : 'Fine'} in ${Math.round(r.ms / 1000)} s: ${scripts.join(', ')}`)
     if (r.code) return 1
   }

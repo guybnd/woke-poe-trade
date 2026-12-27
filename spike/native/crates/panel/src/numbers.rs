@@ -389,7 +389,7 @@ impl Panel {
         // A tablet's box has a chip for it.
         if n == Num::Uses && self.maps.tablet_facts.is_some() { return None }
         let f = self.num(n)?;
-        let (h, text) = if slim { (look::tall(17.), px(12.)) } else { (look::tall(24.), MD) };
+        let (h, text) = if slim { (look::tall(16.), px(12.)) } else { (look::tall(24.), MD) };
         let on = !f.disabled;
         let ink = if on { GOLD_HI } else { c(0x8f897e) };
         let both = matches!(n, Num::ItemLevel | Num::RequiredLevel) && self.num(Num::ItemLevel).is_some() && self.num(Num::RequiredLevel).is_some();

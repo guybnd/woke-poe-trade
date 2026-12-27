@@ -256,9 +256,9 @@ impl Panel {
     fn tiles(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = &self.layout;
         if l.tiles.is_none() && l.chips.is_empty() { return None }
+        // All on one line where they fit; a weapon with three damage types has one for its DPS.
         let groups = l.tiles.iter().flat_map(|t| &t.groups).map(|g| {
-            let in_strip = g.len() > 1;
-            div().flex().flex_grow(1.).when(in_strip, |d| d.w_full())
+            div().flex().flex_none().flex_grow(1.).when(g.len() > 3, |d| d.w_full())
                 .children(g.iter().enumerate().map(|(i, cell)| self.tile(cell, i > 0, cx)))
         }).collect::<Vec<_>>();
         let chips = l.chips.iter().map(|at| self.chip(*at, cx)).collect::<Vec<_>>();

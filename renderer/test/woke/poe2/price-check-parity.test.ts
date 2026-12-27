@@ -124,13 +124,13 @@ describe('PoE 2 price check parity', () => {
 describe('PoE 1 unchanged', () => {
   beforeAll(loadGameData)
 
-  it('"Elemental Damage:" still adds up, and a mace still leaves physical DPS off', () => {
+  it('"Elemental Damage:" still adds up, and a mace searches its physical DPS as a sword does', () => {
     expect(parseItem(fixture('items/rare-sword-ele-chaos.txt')).weaponELEMENTAL).toBe(105.5 + 116)
     const sword = presetsOf(fixture('items/rare-sword-local-phys.txt'))
     expect(row(sword.active, 'Physical DPS: #')?.disabled).toBe(false)
     const mace = presetsOf(fixture('items/rare-sword-local-phys.txt')
       .replace('Two Hand Swords', 'Two Hand Maces').replace('Reaver Sword', 'Coronal Maul').replace('\nTwo Hand Sword\n', '\nTwo Hand Mace\n'))
-    expect(row(mace.active, 'Physical DPS: #')?.disabled).toBe(true)
+    expect(row(mace.active, 'Physical DPS: #')?.disabled).toBe(false)
   })
 
   it('the open-affix row keeps its PoE 1 wording and crafted-mod search', () => {

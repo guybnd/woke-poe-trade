@@ -88,7 +88,7 @@ impl Panel {
         let level = self.level_shown();
         let nums: Vec<Num> = Num::CHIPS.into_iter()
             .filter(|n| self.num(*n).is_some() && (!matches!(n, Num::ItemLevel | Num::RequiredLevel) || *n == level)).collect();
-        // Three stand slim beside the name and switches; a fourth starts a second column.
+        // Never higher than the two lines beside it: three stand slim beside the name and switches; a fourth starts a second column.
         let slim = nums.len() >= 3;
         let rows = if slim { 3 } else { 2 };
         let mut columns = Vec::new();
