@@ -4,6 +4,7 @@
 mod common;
 mod card;
 mod card_keys;
+mod early;
 mod editor;
 mod follow;
 mod my_build;

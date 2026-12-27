@@ -2,7 +2,7 @@
 use gpui::{Context, IntoElement, Modifiers, Render, RenderImage, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px, size};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 use woke_ui::parts::blocks::{At, Bar, Block, PLAIN, blocks};
-use woke_ui::parts::chart::{Chart, Hover, Line, chart};
+use woke_ui::parts::chart::{Chart, Hover, Line, Says, chart};
 use woke_ui::parts::{on, zoomable::zoomable};
 
 #[derive(Default)]
@@ -15,7 +15,7 @@ impl Render for Root {
         div().size_full().flex().flex_col()
             .child(div().debug_selector(|| "blocks".into()).w(px(188.)).child(blocks("b", &[bar(&[1., 1.]), bar(&[1.])], self.lit, on(move |at, _, cx| a.update(cx, |s, cx| { s.lit = at; cx.notify() })))))
             .child(div().debug_selector(|| "chart".into()).w(px(300.)).child(chart("c", Chart { lines: vec![Line::price(line.clone())], ..Default::default() },
-                Some(Hover::points(self.part, on(move |p, _, cx| b.update(cx, |s, cx| { s.part = p; cx.notify() })), line, move |p| { read.borrow_mut().push(p.0); vec![] })))))
+                Some(Hover::points(self.part, on(move |p, _, cx| b.update(cx, |s, cx| { s.part = p; cx.notify() })), line, move |p| { read.borrow_mut().push(p.0); Says::Lines(vec![]) })))))
             .child(div().debug_selector(|| "picture".into()).size(px(100.)).child(zoomable("p", Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(400, 300))])), self.big, on(move |big, _, cx| c.update(cx, |s, cx| { s.big = big; cx.notify() })), w, cx)))
     }
 }

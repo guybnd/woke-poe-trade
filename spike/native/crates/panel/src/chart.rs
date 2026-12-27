@@ -15,7 +15,7 @@ use woke_net::prices::history::{
 use woke_net::prices::units::Show;
 use woke_net::trade::leagues::league_day;
 use woke_ui::theme::*;
-use woke_ui::parts::chart::{self as drawn, Dots, Hover, Line, Mark, Reading, Side};
+use woke_ui::parts::chart::{self as drawn, Compared, Dots, Hover, Line, Mark, Reading, Says, Side};
 use woke_ui::parts::on;
 use woke_ui::widgets::tip;
 
@@ -291,31 +291,29 @@ impl Chart {
         let points = self.series(range);
         let (ghost, divines) = (self.ghost(range, &points), self.divines(&points));
         let near = |list: &[Point], ts: f64| list.iter().copied().min_by(|a, b| (a.ts - ts).abs().total_cmp(&(b.ts - ts).abs()));
-        let plain = |t: String| (SharedString::from(t), false);
-        let bold = |t: String| (SharedString::from(t), true);
+        let poe2 = self.about.poe2();
         if let (Some(last), true) = (&self.last, ghost.len() >= 2) {
             // Each line's point of the same league day; past today only last league has one.
             let past = ts > points.last()?.ts + DAY_MS / 2.;
             let at = if past { near(&ghost, ts)?.ts } else { near(&points, ts)?.ts };
             let own = same_day_point(&points, last.start, at).filter(|_| !past);
             let was = same_day_point(&last.points, last.start, at);
-            let mut says = vec![vec![plain(format!("League day {}", league_day(last.start, at)))]];
-            if let Some(p) = own {
-                says.push(vec![bold(self.about.league.clone()), plain(format!(" {}: {}", self.local.date(p.ts), self.price(p.chaos, divines)))]);
-            }
-            if let Some(p) = was {
-                says.push(vec![bold(last.league.clone()), plain(format!(" (last league) {}: {}", self.local.date(p.ts - last.shift), self.price(p.chaos, divines)))]);
-            }
+            let row = |line: Line, name: &str, note: &'static str, ts: f64, chaos: f64| Compared {
+                ink: line.ink, dashed: !line.dash.is_empty(), name: name.to_string().into(), note: note.into(),
+                day: self.local.date(ts).into(), price: self.price(chaos, divines), main: note.is_empty(),
+            };
+            let rows = own.map(|p| row(Line::price(vec![]), &self.about.league, "", p.ts, p.chaos)).into_iter()
+                .chain(was.map(|p| row(Line::before(vec![]), &last.league, "(last league)", p.ts - last.shift, p.chaos))).collect();
+            let says = Says::Compared { when: format!("League day {}", league_day(last.start, at)).into(), rows, poe2 };
             let dot = was.and_then(|p| Some(((same_day_point(&ghost, last.start, at)?.ts, p.chaos), 2.6, LAST_DOT)));
-            return Some(Reading { at: own.map_or(at, |p| p.ts), dots: own.map(|p| ((p.ts, p.chaos), 3., ACCENT)).into_iter().chain(dot).collect(), says: says.into_iter().map(Into::into).collect() });
+            return Some(Reading { at: own.map_or(at, |p| p.ts), dots: own.map(|p| ((p.ts, p.chaos), 3., ACCENT)).into_iter().chain(dot).collect(), says });
         }
         let p = near(&points, ts)?;
         // The app's own prices are times of day; poe.ninja's are daily.
         let timed = matches!(range, ChartRange::Day | ChartRange::Mine);
         let when = if timed { format!("{}, {}", self.local.day(p.ts), self.local.time(p.ts)) } else { self.local.day(p.ts) };
         let prices = point_prices(p.chaos, &self.about.market.prices.book().rates(self.about.unit));
-        let rest: String = prices[1..].iter().map(|t| format!(" · {t}")).collect();
-        Some(Reading { at: p.ts, dots: vec![((p.ts, p.chaos), 3., ACCENT)], says: vec![vec![plain(when)].into(), vec![bold(prices[0].clone()), plain(rest)].into()] })
+        Some(Reading { at: p.ts, dots: vec![((p.ts, p.chaos), 3., ACCENT)], says: Says::Price { when: when.into(), prices, poe2 } })
     }
 
     fn drawing(&self, range: ChartRange, cx: &mut Context<Self>) -> Option<AnyElement> {

@@ -1,8 +1,6 @@
 //! Enter in the loot filter's search box lands on the item, also in the first moments of a start, before prices
 //! are in. Both games.
-#[path = "../../loot/tests/common/mod.rs"]
-mod common;
-use common::*;
+use crate::common::*;
 use gpui::{Entity, Focusable, TestAppContext, VisualTestContext, px, size};
 use std::sync::Arc;
 use std::time::Duration;
