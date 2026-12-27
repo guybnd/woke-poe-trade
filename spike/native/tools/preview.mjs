@@ -262,7 +262,9 @@ async function ask (what) {
   throw new Wrong('The window did not answer in 30 s.')
 }
 
-const sh = (...args) => { const r = spawnSync('bash', [path.join(native, 'look.sh'), ...args], { stdio: 'inherit' }); if (r.status !== 0) process.exitCode = r.status ?? 1 }
+const sh = (...args) => { const r = spawnSync('bash', [path.join(native, 'look.sh'), ...args], { stdio: 'inherit', env: { ...process.env, ...shEnv } }); if (r.status !== 0) process.exitCode = r.status ?? 1 }
+
+const shEnv = {}
 
 async function main ([what, ...rest]) {
   if (!what || /^(-h|--help|help)$/.test(what)) return console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 11).map(l => l.replace(/^\/\/ ?/, '')).join('\n'))
@@ -277,6 +279,7 @@ async function main ([what, ...rest]) {
     const p = plan(rest.slice(1)), folder = path.resolve(rest[0])
     if (windows) return pictures(folder, p, machine())
     fs.mkdirSync(folder, { recursive: true })
+    shEnv.WOKE_NATIVE_ASSETS = assets()
     const does = xdotool(p.does)
     for (const v of p.views) for (const g of p.games.length ? p.games : ['poe1', 'poe2']) sh('pic', path.join(folder, `${v}-${g}.png`), v, g, ...(p.item ? [p.item] : []), ...(does.length ? ['--', ...does] : []))
     return
@@ -284,6 +287,8 @@ async function main ([what, ...rest]) {
   const p = plan([what, ...rest])
   if (p.does.length) throw new Wrong('Open it first, then: node tools/preview.mjs do <do>')
   if (windows) return live(p, machine())
+  // Only what this view uses is built, here too.
+  Object.assign(shEnv, { WOKE_NATIVE_ASSETS: assets(), LOOK_PARTS: VIEWS[p.views[0]] })
   sh('live', p.views[0], p.games[0] ?? 'poe1', ...(p.item ? [p.item] : []))
 }
 

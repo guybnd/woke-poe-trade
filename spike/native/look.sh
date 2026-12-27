@@ -16,7 +16,7 @@ found=$(up rust/env.sh); TOOLS=${LOOK_TOOLS:-${found%/env.sh}}
 [ -f "$TOOLS/env.sh" ] && . "$TOOLS/env.sh"
 X=$TOOLS/x11/usr
 export PATH=$PATH:$X/bin:$TOOLS/dx LD_LIBRARY_PATH=$X/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
-export WOKE_NATIVE_DATA=$(readlink -f ../../renderer/public) WOKE_NATIVE_ASSETS=$PWD/out/assets
+export WOKE_NATIVE_DATA=$(readlink -f ../../renderer/public) WOKE_NATIVE_ASSETS=${WOKE_NATIVE_ASSETS:-$PWD/out/assets}
 export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}
 HEAVY=$(command -v heavy || up heavy)
 # In one line, what is missing and how to get it.
@@ -42,7 +42,7 @@ screen() {
   export DISPLAY=:$(tr -d '\n' < "$1/display")
 }
 picture() { python3 crates/look/picture.py "$1/Xvfb_screen0" "$2" "$DISPLAY"; }
-assets() { [ -d out/assets ] || node tools/assets/pack.mjs; }
+assets() { [ -d "$WOKE_NATIVE_ASSETS" ] || node tools/assets/pack.mjs; }
 # A process is kept with the moment it started, so an old note never ends a stranger that got its number.
 born() { awk '{ sub(/.*\) /, ""); print $20 }' "/proc/$1/stat" 2>/dev/null || true; }
 note() { echo "$1 $(born "$1")" > "$2"; }
@@ -84,7 +84,7 @@ case $cmd in
       chmod +x "$RUN/bin/cargo"; export PATH=$RUN/bin:$PATH
     fi
     # dx wants a terminal.
-    setsid script -qfc "stty cols 200 rows 50; dx serve --desktop --hot-patch --addr 127.0.0.1 --port $port --package woke-look --features hot-reload --interactive false" "$RUN/live/log" > /dev/null 2>&1 < /dev/null & note $! "$RUN/live/dx.pid"
+    setsid script -qfc "stty cols 200 rows 50; dx serve --desktop --hot-patch --addr 127.0.0.1 --port $port --package woke-look --no-default-features --features ${LOOK_PARTS:-default},hot-reload --interactive false" "$RUN/live/log" > /dev/null 2>&1 < /dev/null & note $! "$RUN/live/dx.pid"
     echo "building; first time takes minutes (look.sh log)"
     picture "$RUN/live" "$RUN/live/first.png"
     touch "$RUN/live/up"
