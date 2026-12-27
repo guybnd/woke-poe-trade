@@ -101,7 +101,8 @@ node tools/assets/pack.mjs --if-changed > /dev/null
 WOKE_CHECK_AWAY=1 $work/heavy --gb 6 $(command -v eatmydata) node tools/check.mjs --base "$base" --no-check "$@"
 code=$?
 whole || { [ $code = 0 ] && code=1; }
-[ -d out/check ] && tar -C out/check -c . >&3
+# Over the network as few bytes as possible (parcel.mjs); on this machine as they are.
+[ -d out/check ] && if [ -n "${WOKE_FAR:-}" ]; then node tools/parcel.mjs out/check >&3; else tar -C out/check -c . >&3; fi
 # Over 60 GB it starts afresh, so it never fills the disk.
 for t in $repo $repo-2 $repo-3 $neutral/1 $neutral/2 $neutral/3 $here; do
   [ -d $t ] || continue

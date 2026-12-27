@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { devbox, onDevbox, programsFor } from './devbox.mjs'
+import { compiled, devbox, onDevbox, programsFor } from './devbox.mjs'
 
 function place (t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'devbox-')), main = path.join(dir, 'main')
@@ -20,6 +20,11 @@ test('it is found beside the worktrees, and a PC without that file has none', t 
   assert.equal(devbox(main), null); assert.equal(onDevbox(main, { say: assert.fail }), 3)
   fs.mkdirSync(path.join(dir, 'cache')); fs.writeFileSync(path.join(dir, 'cache/devbox.json'), '{"host":"h","key":"k"}')
   assert.deepEqual(devbox(main), { host: 'h', key: 'k' })
+})
+test('a worktree that has compiled nothing is told from one that has, also when that was broken off', t => {
+  const { main } = place(t), ui = path.join(main, 'target/quick/build/woke-ui/0123456789abcdef/out')
+  assert.equal(compiled(main), false); fs.mkdirSync(ui, { recursive: true }); fs.writeFileSync(path.join(ui, 'libwoke_ui.rmeta'), ''); assert.equal(compiled(main), false)
+  fs.writeFileSync(path.join(ui, 'libwoke_ui.rlib'), ''); assert.equal(compiled(main), true)
 })
 test('no answer: nothing is known, loose files stay as they are', t => {
   const { main, git } = place(t), said = []
