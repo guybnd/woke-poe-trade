@@ -20,7 +20,6 @@ boss-runs = ["tools", "dep:woke-boss-runs", "dep:woke-panel"]
 net-worth = ["tools", "dep:woke-net-worth", "dep:woke-play", "dep:woke-panel"]
 # What the windows of the tools stand in.
 tools = ["dep:woke-window", "dep:woke-feature", "dep:woke-choices", "dep:woke-net", "dep:woke-settings"]
-# Code edits show in the running window, on Linux (look.sh). Never on in the app.
 
 [[example]]
 name = "filter_speed"
