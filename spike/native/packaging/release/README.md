@@ -120,12 +120,7 @@ Merging a feature starts nothing on GitHub. The long run happens once, when a re
 3. The files wait in a draft release, `native-ahead-<version>`. Only who may write to the repository sees it, and it is
    never published itself. Until then, about a minute, they are on the run's page, which is public.
 4. `gh release download native-ahead-<version> -D <folder>`, `verify.mjs <folder> <version> <version before>`.
-5. **For 2.0.3, the release stops here until Guy says it's good.** It is the first one whose programs are compiled on
-   Linux. Guy runs the setup of that folder on their own PC, over the 2.0.2 they have, and plays with it over the real
-   game. GitHub's machine has no graphics card and no game, so nothing else shows this. Without Guy's yes: no
-   `testers`, no `everybody`. If it isn't good, build it again with `-f built_on=windows`. Once 2.0.3 is out and
-   well, take this step out of here.
-6. The rollout, below.
+5. The rollout, below.
 
 The tests on a screen play the app in both games (`tools/test/README.md`). They play one compiled in the same run with
 quicker settings, not the very program that goes out. Their logs and pictures stay on the run's page for a week, as `screen`.
@@ -140,17 +135,9 @@ quicker. The way back is one more word in the same line, `-f built_on=windows`: 
 The players' build and the tests are compiled from nothing every time, and a release saves nothing at GitHub: its room
 there (10 GB) is for the build that every feature's check starts from.
 
-**Watch these at 2.0.3.** The workflow was rebuilt after 2.0.2, and its dry run was green on 27 December 2026
-(27 minutes). A dry run can't show these, so look at each one, and take its line out here once it was seen:
+2.0.3 was the first release this way: draft, build record, the clean public page and the update from 2.0.2 from the real
+address were all seen to work on 27 December 2026. One thing wasn't seen yet, so take this out once it was:
 
-- **The draft** (job `keep`): `gh release view native-ahead-2.0.3` lists every file of SHA256SUMS.txt, and says draft.
-- **The build record** (job `sign`): it starts only after the build, the parts and all tests are green. Then
-  `gh attestation verify <file> -R guybnd/woke-poe-trade` passes for the downloaded setup. `testers` refuses files without it.
-  It is the first record for files made on Linux.
-- **The update from 2.0.2**: after `everybody 2.0.3`, a PC that still has 2.0.2 gets it by itself, opens again and has its
-  settings. Tried on GitHub's machine with a stand-in for the download, never yet from the real address.
-- **Off the public page** (job `clear`): the run's page has no files left once the draft has them. The dry run cleared the
-  page and starter there, but had no release files to take away.
 - **The early stop**: when the job "The page and the starter" fails, the players' build ends within a minute or so. Only
   seen when something is wrong there. If the build goes on instead, end the run by hand: `gh run cancel <run>`.
 
