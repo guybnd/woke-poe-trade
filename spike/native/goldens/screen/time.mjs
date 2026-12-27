@@ -32,12 +32,6 @@ const common = {
 await esbuild.build({ ...common, entryPoints: [path.join(root, 'main/src/vision/link-worker.ts')], outfile: path.join(out, 'vision.js') })
 await esbuild.build({ ...common, entryPoints: [path.join(here, 'time-run.ts')], outfile: path.join(out, 'run.js') })
 process.env.WOKE_ROOT = root
-if (process.env.WOKE_CAPTURE) {
-  // Real Electron with a window, started by today-app.mjs.
-  await esbuild.build({ ...common, alias: { '@': common.alias['@'] }, external: ['electron'], entryPoints: [path.join(here, 'capture-run.ts')], outfile: path.join(out, 'capture.js') })
-  console.log(`BUILT ${path.join(out, 'capture.js')}`)
-  process.exit(0)
-}
 await require(path.join(out, 'run.js')).run(Number(process.argv[2] ?? 15), Number(process.argv[3]) || 0)
 fs.rmSync(out, { recursive: true })
 process.exit(0)
