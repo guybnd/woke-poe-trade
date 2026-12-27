@@ -15,7 +15,7 @@ use woke_install::identity::Identity;
 use woke_install::layout::{Note, Ready, Root, State};
 use woke_install::pack::{self, Fail, LIST, Manifest, OnDisk, Watch, stage};
 use woke_install::rules::is_game;
-use woke_install::update::{App, Updater, there_is, waiting, waits as waits_for};
+use woke_install::update::{App, Updater, fetching, there_is, waiting, waits as waits_for};
 use woke_install::{Version, fetch, now_ms};
 
 // ---------- A server that can misbehave ----------
@@ -196,6 +196,9 @@ fn an_update_goes_in_at_the_next_start() {
     u.begin();
     reaches(&u, "update-downloaded");
     assert_eq!(u.state()["version"], "1.0.1");
+    let last = app.told.lock().unwrap().iter().filter(|(what, _)| what == "updater-state").filter_map(|(_, s)| fetching(s)).last();
+    assert_eq!(last, Some(("1.0.1".into(), Some(1.))), "it said how far the download was");
+    assert_eq!(fetching(&u.state()), None);
     assert_eq!(pc.root.state().current, Some(v("1.0.0")), "the one in use stays until the start");
     is_right(&pc.root, "1.0.0", &pc.dir.0);
     is_right(&pc.root, "1.0.1", &pc.dir.0);
