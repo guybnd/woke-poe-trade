@@ -245,7 +245,7 @@ fn is_word(ch: char) -> bool { ch.is_ascii_alphanumeric() || ch == '_' }
 /// The coloured word at the start of `rest`.
 fn coloured(rest: &str) -> Option<(usize, u32)> {
     let ends = |n: usize| !rest[n..].starts_with(is_word);
-    if let Some((w, c)) = WORDS.iter().find(|(w, _)| rest.starts_with(w) && ends(w.len())) { return Some((w.len(), *c)) }
+    if let Some((w, c)) = WORDS.iter().find(|(w, _)| rest.starts_with(w) && ends(w.len()) && (*w != "Fire" || !woke_price::look::text::fires(&rest[w.len()..]))) { return Some((w.len(), *c)) }
     AILMENTS.iter().find_map(|(stem, tails, c)| {
         let tail = rest.strip_prefix(stem)?;
         tails.iter().find(|t| tail.starts_with(**t) && ends(stem.len() + t.len())).map(|t| (stem.len() + t.len(), *c))

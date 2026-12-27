@@ -42,12 +42,19 @@ fn is_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
+/// "Skills Fire an additional Projectile", "Attacks that Fire Projectiles": what they do, not the damage.
+/// `after`: what comes after the word. Only a space: a number is put in there.
+pub fn fires(after: &str) -> bool {
+    let mut words = after.split_ascii_whitespace().skip_while(|w| matches!(*w, "an" | "additional") || w.starts_with(['#', '+']) || w.starts_with(|c: char| c.is_ascii_digit()));
+    words.next().map_or(after.ends_with(' '), |w| w.starts_with("Projectile"))
+}
+
 /// The coloured word at the start of `text`, and its length.
 fn word_at(text: &str) -> Option<(usize, Word)> {
     WORDS.iter().find_map(|(stem, ends, word)| {
         let rest = text.strip_prefix(stem)?;
         let end = ends.iter().find(|e| rest.strip_prefix(**e).is_some_and(|r| !r.starts_with(is_word)))?;
-        Some((stem.len() + end.len(), *word))
+        (*stem != "Fire" || !fires(rest)).then_some((stem.len() + end.len(), *word))
     })
 }
 
@@ -255,4 +262,31 @@ fn empty_label(f: &StatFilter) -> String {
     if n == 1. { return label.into() }
     let label = label.replacen('1', &n.to_string(), 1);
     if label.ends_with("Modifier") { label + "s" } else { label + "es" }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn show(parts: &[(String, Part)]) -> String {
+        parts.iter().map(|(t, p)| match p {
+            Part::Plain => t.clone(),
+            Part::Word(w) => format!("[{w:?}:{t}]"),
+            Part::Roll => format!("<{t}>"),
+            Part::Range => format!("{{{t}}}"),
+        }).collect()
+    }
+
+    #[test]
+    fn coloured_words() {
+        let split = |t: &str| { let mut out = vec![]; words(t, &mut out); show(&out) };
+        assert_eq!(split("Adds Fire Damage to Ignited enemies"), "Adds [Fire:Fire] Damage to [Fire:Ignited] enemies");
+        assert_eq!(split("Monsters fire 2 additional Projectiles"), "Monsters fire 2 additional Projectiles");
+        for t in ["Grenade Skills Fire an additional Projectile", "Skills Fire 2 additional Projectiles for 4 seconds", "Attacks that Fire Projectiles Consume up to 1 additional Steel Shard"] { assert_eq!(split(t), t) }
+        assert_eq!(split("+30% to Fire and Cold Resistances"), "+30% to [Fire:Fire] and [Cold:Cold] Resistances");
+        assert_eq!(split("maximum Energy Shield, Lifes"), "maximum [EnergyShield:Energy Shield], Lifes");
+        assert_eq!(split("+130(120-149) to maximum Life"), "+<130>{(120-149)} to maximum [Life:Life]");
+        assert_eq!(split("-5(-8-4)%"), "-<5>{(-8-4)}%");
+        assert_eq!(show(&line("Grenade Skills Fire # additional Projectiles", Some(2.), None, None, true)), "Grenade Skills Fire <2> additional Projectiles");
+    }
 }
