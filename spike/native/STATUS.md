@@ -1,6 +1,6 @@
 # Native app: status, 24 December 2026
 
-Guy picked: go, and keep today's fade. Work goes on here, on `native-spike`. It never merges to master and nothing has shipped.
+Guy picked: go, and keep today's fade. Work goes on here, on `native-spike`.
 
 The shape is direction C: price check, loot filter, dock and hotkeys native; every other tool is today's own page in one browser window, there only while a tool is open.
 
