@@ -48,5 +48,8 @@ else
 fi
 [ -d out/check ] && tar -C out/check -c . >&3
 # Over 60 GB it starts afresh, so it never fills the disk.
-for t in $repo $here; do gb=$(du -s --block-size=1G $t/spike/native/target 2> /dev/null | cut -f1); [ "${gb:-0}" -gt 60 ] && rm -rf $t/spike/native/target; done
+for t in $repo $here; do
+  [ -n "$(find $t.sized -mtime -1 2> /dev/null)" ] && continue; touch $t.sized # Once a day: counting takes a while.
+  gb=$(du -s --block-size=1G $t/spike/native/target 2> /dev/null | cut -f1); [ "${gb:-0}" -gt 60 ] && rm -rf $t/spike/native/target
+done
 exit $code
