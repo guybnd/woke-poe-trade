@@ -1,9 +1,11 @@
-# One command that tests the native app on Windows
+# The on-screen tests on Windows
+
+Only for what no other test can show, and only the parts of what changed: `--only <parts>`.
 
     node tools/test/run.mjs
 
-From `spike/native`, with Path of Exile, today's app and the native app closed. It
-plays every part in PoE 1, then in PoE 2, over a stand-in game. It takes the
+From `spike/native`, with Path of Exile, today's app and the native app closed. Without
+`--only` it plays every part in PoE 1, then in PoE 2, over a stand-in game. It takes the
 keyboard and the mouse: leave the PC alone meanwhile, unlocked. Ctrl+C ends it at
 any moment; what was done so far is written down.
 
