@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { both, changedPictures, errors, failures, inTurn, programs, there } from './check.mjs'
+import { execFileSync } from 'node:child_process'
+import { both, changedPictures, errors, failures, inTurn, left, programs, there } from './check.mjs'
 import { madeFrom, outOfDate } from './dock-data.mjs'
 
 test('only test programs are run, and the module they belong to is known', () => {
@@ -47,4 +48,27 @@ test('the toolbar\'s data is compared when what it is made from changes', async 
   assert.ok(madeFrom(['renderer/src/web/woke/tab-bar/news/x.ts'])); assert.ok(madeFrom(['spike/native/crates/dock/data/poe2.json'])); assert.ok(!madeFrom(['renderer/public/data/x.json', 'spike/native/crates/dock/src/lib.rs']))
   assert.equal(await outOfDate(async () => ({ code: 0, out: [] })), '')
   assert.match(await outOfDate(async (_, args, how) => { assert.equal(how.env.WOKE_CHECK, '1'); return { code: 1, out: ['x', 'poe2.json is out of date'] } }), /poe2\.json is out of date\nFrom renderer/)
+})
+test('somebody else merged in between: only what theirs reaches of ours is tested again', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'left-')); t.after(() => { delete process.env.WOKE_PASSED; fs.rmSync(dir, { recursive: true, force: true }) })
+  process.env.WOKE_PASSED = path.join(dir, 'passed')
+  const git = (args, more) => execFileSync('git', args, { cwd: top, encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') }, ...more }).trim(), top = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+  /** The files of this commit with a line more in these: a commit on top of `onto`. */
+  const commit = (onto, ...files) => {
+    git(['read-tree', onto])
+    for (const f of files) git(['update-index', '--cacheinfo', `100644,${git(['hash-object', '-w', '--stdin'], { input: git(['cat-file', 'blob', `${onto}:spike/native/${f}`]) + '\n// more\n' })},spike/native/${f}`])
+    return git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit-tree', git(['write-tree']), '-p', onto, '-m', 'x'])
+  }
+  const tree = c => git(['rev-parse', c + '^{tree}']), ours = ['crates/price/src/lib.rs', 'crates/app/src/main.rs'], first = tree(commit('HEAD', ...ours)), after = (...theirs) => { const c = commit(commit('HEAD', ...theirs), ...ours); return left(['--commit', c], tree(c)) }
+  assert.deepEqual(left(['--commit', commit('HEAD', ...ours)], first), { need: ['app'], skip: [] })
+  fs.writeFileSync(process.env.WOKE_PASSED, first + '\n')
+  const apart = after('tools/join.mjs'); assert.ok(apart.skip.includes('price') && apart.skip.includes('panel') && apart.skip.includes('app')); assert.deepEqual(apart.need, [])
+  // core is what price is built from, and app is built from all of them.
+  const overlap = after('crates/core/src/lib.rs'); assert.ok(!['price', 'panel', 'app'].some(m => overlap.skip.includes(m)), String(overlap.skip)); assert.ok(overlap.need.includes('app'))
+  // panel is built from price, not the other way round.
+  const half = after('crates/panel/src/lib.rs'); assert.ok(half.skip.includes('price') && !half.skip.includes('panel') && half.need.includes('app'), String(half.skip))
+  // A test file alters nothing but its own module.
+  const test = after('crates/core/tests/goldens.rs'); assert.ok(test.skip.includes('price') && test.skip.includes('app'), String(test.skip))
+  // How everything is compiled.
+  assert.deepEqual(after('Cargo.toml').skip, [])
 })
