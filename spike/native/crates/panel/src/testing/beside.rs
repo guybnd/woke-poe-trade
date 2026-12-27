@@ -1,0 +1,73 @@
+//! Every menu of the check over the empty screen.
+use super::*;
+
+/// A menu that is open, and the empty screen behind the check: the first press there shuts the menu, the next one leaves.
+struct Beside { panel: Entity<Panel>, focus: gpui::FocusHandle, leaves: usize }
+
+impl gpui::Render for Beside {
+    fn render(&mut self, _: &mut gpui::Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        use gpui::prelude::*;
+        gpui::div().track_focus(&self.focus).size_full().relative().child(woke_ui::beside::starts())
+            .child(gpui::div().id("ground").absolute().size_full().on_mouse_down(gpui::MouseButton::Left, cx.listener(|s, _, _, cx| if !woke_ui::beside::shut_one(cx) { s.leaves += 1 })))
+            .child(gpui::div().absolute().top_0().left_0().w(gpui::px(520.)).h(gpui::px(900.)).occlude().child(self.panel.clone()))
+    }
+}
+
+impl Open<'_> {
+    pub(crate) fn shuts_beside(self, what: &str, is_open: impl Fn(&Panel) -> bool) {
+        self.shuts(what, |o| o.panel.read_with(o.cx, |p, _| is_open(p)))
+    }
+    fn shuts(mut self, what: &str, is_open: impl Fn(&mut Self) -> bool) {
+        let empty = gpui::point(gpui::px(1900.), gpui::px(850.));
+        let panel = self.panel.clone();
+        self.cx.simulate_resize(gpui::size(gpui::px(2000.), gpui::px(900.)));
+        // Else no box hears that it lost the keyboard.
+        self.cx.update(|w, _| w.activate_window());
+        let screen = self.cx.update(|w, cx| w.replace_root(cx, |_, cx| Beside { panel: panel.clone(), focus: cx.focus_handle(), leaves: 0 }));
+        self.cx.run_until_parked();
+        assert!(is_open(&mut self), "{what} is open");
+        for leaves in [0, 1] {
+            self.cx.simulate_mouse_move(empty, None, gpui::Modifiers::none());
+            self.cx.simulate_click(empty, gpui::Modifiers::none());
+            self.cx.run_until_parked();
+            let open = is_open(&mut self);
+            assert_eq!((open, screen.read_with(self.cx, |s, _| s.leaves)), (false, leaves), "{what}, press {}", leaves + 1);
+        }
+    }
+}
+
+fn every_menu_shuts_alone(game: Game, cx: &mut TestAppContext) {
+    let poe2 = game == Game::Poe2;
+    let (rare, magic, map) = if poe2 { ("RareItem", "MagicRingLifeCast", "RareWaystoneT15Corrupted") } else { ("rare-ring", "magic-ring", "map-rare-t16") };
+    type Is = fn(&Panel) -> bool;
+    let menus: [(&str, &str, Is); 10] = [
+        ("menu=", rare, |p| p.menu.is_some()), ("group=", rare, |p| p.adding.menu.is_some()), ("online", rare, |p| p.online.is_some()),
+        ("look", rare, |p| !p.frame_shut()), ("league", rare, |p| !p.frame_shut()), ("magic-menu", magic, |p| p.magic_menu.is_some()),
+        ("map=kinds", map, |p| p.maps.kinds_open), ("map=list", map, |p| p.maps.picking.is_some()), (if poe2 { "map=save=Mine" } else { "map=farm-menu=Any" }, map, |p| p.maps.menu.is_some()), ("unit", rare, |p| p.parts.as_ref().is_some_and(|p| p.unit_menu.is_some())),
+    ];
+    for (step, name, is) in menus {
+        // Only PoE 1's maps are of a kind.
+        if poe2 && step == "map=kinds" { continue }
+        let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        o.step(step);
+        // PoE 2's farming buttons are the saved ones alone.
+        if step == "map=save=Mine" { o.step("map=farm-menu=Mine") }
+        o.shuts_beside(&format!("{game:?} {step}"), is);
+    }
+    let o = open(game, &item(game, rare), empty(), |p, _| p, cx);
+    let at = gpui::point(gpui::px(40.), gpui::px(40.));
+    o.panel.update(o.cx, |p, cx| p.open_name_menu(&crate::item_menu::Named::Item("Mageblood".into()), at, cx));
+    o.shuts_beside("an item's own menu", |p| p.item_menu.is_some());
+    let o = open(game, &item(game, map), empty(), |p, _| p, cx);
+    o.panel.update(o.cx, |p, cx| { p.maps.menu = Some(crate::maps::MapMenu::Profiles(at)); cx.notify() });
+    o.shuts_beside("a map's menu", |p| p.maps.menu.is_some());
+}
+
+#[gpui::test]
+fn every_menu_shuts_alone_poe1(cx: &mut TestAppContext) {
+    every_menu_shuts_alone(Game::Poe1, cx);
+    let mut o = open(Game::Poe1, &item(Game::Poe1, "unique-forbidden-flame-unnatural-strength"), empty(), |p, _| p, cx);
+    o.until("the classes", |p, _| p.has_classes());
+    o.panel.update(o.cx, |p, cx| { p.picking.class_open = true; cx.notify() });
+    o.shuts_beside("the list of classes", |p| p.picking.class_open);
+}

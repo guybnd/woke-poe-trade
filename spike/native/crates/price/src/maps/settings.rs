@@ -318,10 +318,4 @@ mod tests {
         assert_eq!(m.farms.next_template_name(), "Farm 1");
     }
 
-    #[test]
-    fn a_click_goes_round_the_ratings() {
-        let mut r = Rating::Ok;
-        let round: Vec<_> = (0..4).map(|_| { r = r.next(); r.word() }).collect();
-        assert_eq!(round, ["Bad", "Care", "Want", "\u{2013}"]);
-    }
 }

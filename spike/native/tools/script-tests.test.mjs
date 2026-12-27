@@ -8,5 +8,6 @@ test('the two that read all source always, and a script\'s own', () => {
   assert.deepEqual(of('crates/panel/src/row.rs'), always); assert.deepEqual(of(), always)
   assert.deepEqual(of('tools/join.mjs', 'tools/nothing.mjs', 'tools/check.test.mjs'), [...always, 'tools/join.test.mjs', 'tools/check.test.mjs'])
   assert.deepEqual(of('tools/line/cargo.mjs', 'tools/keep-dates.mjs'), always)
-  assert.ok(of('tools/test/player.mjs').includes('tools/test/player.test.mjs'))
+  assert.ok(of('tools/test/run.mjs').includes('tools/test/player.test.mjs'))
+  assert.deepEqual(of('tools/test/source.test.mjs'), always); assert.ok(!of('tools/test/words.test.mjs').includes('tools/test/player.test.mjs'))
 })

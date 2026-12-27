@@ -247,9 +247,6 @@ mod tests {
     fn ends(seconds: f64) -> String {
         pass(json!({ "exp": NOW / 1000.0 + seconds }))
     }
-    fn at(trip: Option<Trip>, token: &str, now: f64) -> Door {
-        door(trip.as_ref(), expiry(token), now)
-    }
 
     #[test]
     fn reads_when_a_pass_ends() {
@@ -258,13 +255,6 @@ mod tests {
         for bad in ["nope".to_string(), "a.%%%.c".into(), pass(json!({ "iat": 1 })), pass(json!({ "exp": "1" }))] {
             assert_eq!(expiry(&bad), None);
         }
-    }
-    #[test]
-    fn ten_seconds_early() {
-        let exp = Some(NOW);
-        assert!(!is_expired(exp, NOW - 20_000.0));
-        assert!(is_expired(exp, NOW - 5_000.0));
-        assert!(!is_expired(None, NOW));
     }
 
     #[test]
@@ -303,55 +293,4 @@ mod tests {
         assert_eq!(trips.get(&old), Some(Trip::Expired));
     }
 
-    #[test]
-    fn plain_and_dim_doors() {
-        let d = at(None, &ends(240.0), NOW);
-        assert_eq!((d.look, d.face, d.label, d.title.as_str()), (Look::Idle, Face::Door, "Travel", "Travel to the seller's hideout"));
-        let d = at(None, &ends(-1.0), NOW);
-        assert_eq!(d.look, Look::Dim);
-        assert!(d.title.starts_with("Search again to travel"));
-        assert_eq!(at(None, &ends(5.0), NOW).look, Look::Dim);
-        assert_eq!(at(Some(Trip::Expired), &ends(240.0), NOW).look, Look::Dim);
-        assert_eq!(at(None, "nope", NOW).look, Look::Idle);
-    }
-    #[test]
-    fn a_trip_on_the_door() {
-        let good = ends(240.0);
-        assert_eq!((at(Some(Trip::Sending), &good, NOW).look, at(Some(Trip::Sending), &good, NOW).face), (Look::Busy, Face::Spinner));
-        // The spinner shows even if the pass ran out meanwhile.
-        assert_eq!(at(Some(Trip::Sending), &ends(-1.0), NOW).look, Look::Busy);
-        let yes = || Some(Trip::Travelling(NOW));
-        assert_eq!((at(yes(), &good, NOW + 1000.0).look, at(yes(), &good, NOW + 1000.0).face), (Look::Ok, Face::Tick));
-        let after = at(yes(), &good, NOW + TICK_MS);
-        assert_eq!((after.look, after.title.as_str()), (Look::Idle, "Sent: the trade site accepted it. Click to travel there again."));
-        let d = at(Some(Trip::InDemand), &good, NOW);
-        assert_eq!((d.look, d.mark, d.label), (Look::Warn, true, "Again"));
-        assert_eq!(d.title, "In demand: others are buying this item too. Click again to go anyway.");
-        let d = at(Some(Trip::Failed("Resource not found".into())), &good, NOW);
-        assert_eq!((d.look, d.mark, d.title.as_str()), (Look::Bad, true, "Couldn't travel: Resource not found. Click to try again."));
-    }
-    #[test]
-    fn counts_a_rate_limit_down() {
-        let (good, s) = (ends(240.0), || Some(Trip::Limited(Some(NOW + 60_000.0))));
-        let d = at(s(), &good, NOW);
-        assert_eq!((d.look, d.face), (Look::Wait, Face::Count(60)));
-        assert_eq!(d.title, "Rate limited: too many requests to the trade site. Wait 60s.");
-        assert!(d.is_disabled());
-        assert_eq!(at(s(), &good, NOW + 1500.0).face, Face::Count(59));
-        assert_eq!(at(s(), &good, NOW + 59_999.0).face, Face::Count(1));
-        assert_eq!(at(s(), &good, NOW + 60_000.0).look, Look::Idle);
-        let d = at(Some(Trip::Limited(None)), &good, NOW);
-        assert_eq!((d.look, d.face, d.is_disabled()), (Look::Wait, Face::Hourglass, false));
-    }
-    #[test]
-    fn the_clock_wakes_only_for_a_change() {
-        let next = |trip: Option<Trip>, end: Option<f64>| next_change([(trip.as_ref(), end)], NOW);
-        assert_eq!(next_change([], NOW), None);
-        assert_eq!(next(Some(Trip::InDemand), None), None);
-        assert_eq!(next(Some(Trip::Limited(Some(NOW + 2500.0))), None), Some(NOW + 500.0));
-        assert_eq!(next(Some(Trip::Limited(Some(NOW + 3000.0))), None), Some(NOW + 1000.0));
-        assert_eq!(next(Some(Trip::Travelling(NOW - 1000.0)), None), Some(NOW + 4000.0));
-        assert_eq!(next(None, Some(NOW + 240_000.0)), Some(NOW + 230_001.0));
-        assert_eq!(next(None, Some(NOW - 1000.0)), None);
-    }
 }

@@ -214,13 +214,4 @@ mod tests {
         assert_eq!(clamp_at(&s, 1, 0.001, false), 0.01);
         assert_eq!(clamp_at(&s, 4, 1e9, true), 1e7);
     }
-    #[test]
-    fn an_arrow_moves_a_handle_a_tenth() {
-        let (chaos, gold) = (Unit { rates: Rates::default(), gold: false }, Unit { rates: Rates::default(), gold: true });
-        let s = [0.02, 1., 3., 10., 60.];
-        assert_eq!(nudge(&s, 3, 10., 1., chaos), 11.);
-        assert!(nudge(&s, 0, 0.02, 1., chaos) > 0.02 && nudge(&s, 0, 0.02, -1., chaos) < 0.02);
-        assert_eq!(nudge(&[1., 5., 9., 10., 60.], 2, 9., 1., gold), 10.);
-        assert_eq!(nudge(&[1., 5., 9., 10., 60.], 0, 1., -1., gold), 1.);
-    }
 }

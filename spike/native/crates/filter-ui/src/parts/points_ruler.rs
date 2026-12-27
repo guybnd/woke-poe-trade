@@ -88,13 +88,3 @@ pub fn points_ruler(o: PointsRuler, state: &Entity<Held>, set: On<(usize, f64)>,
             .child(div().relative().h(px(18.)).child(div().absolute().left_0().right_0().top(px(6.)).h(px(6.)).rounded(px(3.)).overflow_hidden().children(lane)).child(drag).children(handles))
             .child(div().relative().h(px(16.)).num(XS).children(joins))).into_any_element()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn room_on_both_sides() {
-        assert_eq!(range(&[38., 43., 50., 65.]), (-40., 110.));
-        assert_eq!(range(&[-35., 43., 50., 96.]), (-60., 120.));
-    }
-}

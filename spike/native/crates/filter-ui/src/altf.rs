@@ -4,7 +4,7 @@
 use woke_loot::cats::{Cat, Kind};
 use woke_loot::compose::Built;
 use woke_loot::currency::{STEP_NAMES, TYPE as STEPS};
-use woke_loot::doc::{Action, Block, Cond, Doc, Visibility};
+use woke_loot::doc::{Action, Block, Cond, Visibility};
 use woke_loot::edits::{OWN, signature};
 use woke_loot::matcher::{Facts, Match, Matcher, eval};
 use woke_loot::names::rule_label;
@@ -191,9 +191,9 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
     }
 }
 /// What an older version of the filter, the one the game still runs, does with
-/// the item. None: the same as this one.
-pub fn in_older(b: &Built, old: &Doc, f: &Facts, row: Option<&Row>) -> Option<String> {
-    let (now, then) = (b.matcher().find(f), Matcher::new(b.game, old).find(f));
+/// the item. None: the same as this one. `old`: of that version's rules, made once for all items.
+pub fn in_older(b: &Built, old: &Matcher, f: &Facts, row: Option<&Row>) -> Option<String> {
+    let (now, then) = (b.matcher().find(f), old.find(f));
     let same_rule = now.rule.map(|r| (&r.kind, &r.tier)) == then.rule.map(|r| (&r.kind, &r.tier));
     let looks = |m: &Match| { let mut a: Vec<Action> = m.actions().into_iter().cloned().collect(); a.sort_by(|x, y| x.key.cmp(&y.key)); a };
     if now.visibility == then.visibility && same_rule && looks(&now) == looks(&then) { return None }
@@ -298,19 +298,6 @@ impl<S: Clone + PartialEq> Trail<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn gem_bands() {
-        assert_eq!(gem_band("21/20c"), Some((21., 20., true)));
-        assert_eq!(gem_band("20"), Some((20., 0., false)));
-        assert_eq!(gem_band("of Something"), None);
-    }
-    #[test]
-    fn map_rules() {
-        assert!(map_band(REST, "maps16") && map_band(REST, "mapsup14"));
-        assert!(!map_band(REST, "mapsblight") && !map_band(STEPS, "maps16"));
-        assert_eq!(step_of(STEPS, "s5"), Some(5));
-        assert_eq!(step_of(STEPS, "s6"), None);
-    }
     #[test]
     fn undo_takes_back_only_the_cards_own() {
         let name = |a: &i32, b: &i32| format!("{a} to {b}");

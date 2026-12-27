@@ -95,8 +95,8 @@ async function pictures (program, only) {
 
 /** Two machines at once, each with its part. `one` runs a check there, `stop` ends the one on GitHub. `need`: the modules
     that need Windows, by name: if GitHub worked them out itself and found none, it would pass without testing anything. */
-export async function both (one, stop, need) {
-  if (!need.length) { const code = await one('--devbox'); return code === 3 ? one('--github') : code }
+export async function both (one, stop, need, nothing) {
+  if (!need.length) { const code = await one('--devbox', ...(nothing ? ['--compile'] : [])); return code === 3 ? one('--github') : code }
   const windows = one('--github', `--windows=${need}`), linux = await one('--devbox', '--linux')
   // No way to the devbox: GitHub does it all.
   if (linux) stop()
@@ -112,17 +112,18 @@ export const there = (argv, message) => { const rest = [...argv, ...asked(messag
     only what theirs reaches of ours. */
 export function left (which, was, all = modules()) {
   const { files, a, done } = picked(which, all, was)
-  return { need: onWindows(files, a.tests).filter(m => !done.has(m)), skip: a.tests.filter(m => done.has(m)) }
+  const skip = a.tests.filter(m => done.has(m))
+  return { need: onWindows(files, a.tests).filter(m => !done.has(m)), skip, nothing: skip.length > 0 && skip.length === a.tests.length && !madeFrom(files) }
 }
 
 async function main (argv) {
   const at = argv.indexOf('--onto'), [, onto] = at < 0 ? [] : argv.splice(at, 2)
   if (argv.includes('--both')) {
-    const was = sum(native), from = Date.now(), { need, skip } = left(['--base', onto ?? execFileSync('git', ['merge-base', 'origin/native-release-prep', 'HEAD'], { cwd: native, encoding: 'utf8' }).trim()], was)
+    const was = sum(native), from = Date.now(), { need, skip, nothing } = left(['--base', onto ?? execFileSync('git', ['merge-base', 'origin/native-release-prep', 'HEAD'], { cwd: native, encoding: 'utf8' }).trim()], was)
     const rest = [...argv.filter(a => a !== '--both'), ...(skip.length ? [`--skip=${skip}`] : [])]
-    if (skip.length) console.log(`Passed before, and nothing since could change it: ${skip.join(', ')}`)
+    if (skip.length) console.log(`Passed before, and nothing since could change it: ${skip.join(', ')}${nothing ? '. No test is left, only whether the whole compiles.' : ''}`)
     const one = async (...a) => (await run(process.execPath, [fileURLToPath(import.meta.url), ...a, ...rest, ...(onto ? ['--onto', onto] : [])], { env: { ...process.env, WOKE_NO_NOTES: '1' }, each: l => { console.log(`${a[0] === '--github' ? 'GitHub' : 'devbox'} | ${l}`); return true } })).code
-    const code = devbox(native) ? await both(one, () => stopGithub(native, rest), need) : await one('--github')
+    const code = devbox(native) ? await both(one, () => stopGithub(native, rest), need, nothing) : await one('--github')
     note(native, 'build', from, Date.now(), { waited: 0, command: 'check on two machines' })
     if (!code && rest.includes('--joined')) remember(native, was)
     return code

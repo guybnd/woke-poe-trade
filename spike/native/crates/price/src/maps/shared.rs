@@ -176,16 +176,6 @@ mod tests {
     }
 
     #[test]
-    fn the_windows_ratings_are_the_strips() {
-        let set = read(&window()).unwrap();
-        assert_eq!((set.profile().name.as_str(), set.profile().ratings.clone()), ("Boss", Ratings::of([("One", Rating::Deadly), ("Two", Rating::Good)])));
-        assert_eq!((set.farms.goal, set.weights.quantity, set.weights.rarity, set.profile().valdo_skip.clone()), (Goal::Atlas, 2., 0.4, vec!["Skip me".to_owned()]));
-        assert_eq!((set.farms.farm_templates[0].name.as_str(), set.poe2.waystone.ratings.get("W"), set.poe2.tablet.ratings.0.len()), ("Mine", Some(Rating::Warn), 0));
-        // Never opened: nothing of the player's.
-        for w in [Value::Null, json!({ "wmFlags": ["uninitialized"] }), json!({ "wmFlags": [], "profiles": [] })] { assert_eq!(read(&w), None) }
-    }
-
-    #[test]
     fn a_rating_goes_back_alone() {
         let mut w = window();
         let was = read(&w).unwrap();

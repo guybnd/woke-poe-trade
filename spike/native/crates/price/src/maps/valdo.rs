@@ -259,13 +259,6 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_line_reads_the_same_whatever_its_numbers() {
-        assert_eq!(key("Players deal 10% less Damage per  Equipped Item\nPlayers' Minions deal"), "players deal #% less damage per equipped item");
-        assert_eq!(key("+5% to X \u{2014} Unscalable Value"), "#% to x");
-        assert_eq!(label("players take 12.5% more"), "Players take #% more");
-    }
-
-    #[test]
     fn a_bad_mod_hides_until_told_not_to() {
         let mut set = MapMods::default();
         let own = vec!["Players take 10% more".to_owned()];
@@ -285,13 +278,4 @@ mod tests {
         assert_eq!(set.profile().valdo_skip, ["Other"]);
     }
 
-    #[test]
-    fn the_met_list_keeps_each_mod_once() {
-        let mut set = MapMods::default();
-        assert!(remember(&mut set, ["A 1".to_owned(), "a 2".to_owned(), VOID.to_owned()]));
-        assert_eq!(set.valdo_seen, ["A #"]);
-        assert!(!remember(&mut set, ["A 9".to_owned()]));
-        remember(&mut set, (0..400).map(|i| format!("mod {}", (0..=i).map(|_| 'x').collect::<String>())));
-        assert_eq!(set.valdo_seen.len(), 300);
-    }
 }

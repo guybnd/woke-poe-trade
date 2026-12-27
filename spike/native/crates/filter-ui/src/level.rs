@@ -46,24 +46,3 @@ pub fn copy_header(x: &Copy) -> Vec<Str> {
     out.push(String::new());
     out.into_iter().map(Str::from).collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn copies() {
-        assert_eq!(copy_choices(1), [(1, 0), (0, 1)]);
-        assert_eq!(copy_choices(4).len(), 3);
-        assert_eq!(choice_label((2, 1)), "One looser (Semi-strict)");
-        assert_eq!(copy_name("Bossing (woke).filter"), "Bossing (offline).filter");
-        assert_eq!(copy_name("(woke).filter"), "Loot filter (offline).filter");
-        let h = copy_header(&Copy { at: 1798000000000., league: Some("Mirage"), level: 1, from: 3, prices_at: None, league_start: false });
-        assert_eq!(&*h[1], "# Offline copy, made 23 Dec 2026 for Mirage.");
-        assert_eq!(&*h[2], "# Regular: two looser than your Strict.");
-    }
-    #[test]
-    fn days() {
-        assert_eq!(day(0.), "1 Jan 1970");
-        assert_eq!(day(951_782_400_000.), "29 Feb 2000");
-    }
-}

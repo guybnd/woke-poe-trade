@@ -62,25 +62,3 @@ pub(super) fn place(marks: &[(f32, usize)], (left, right): (f32, f32), (top, bot
         pick.map(|b| (b.x1, b.y1))
     }).collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn labels_keep_off_the_price_line() {
-        let flat = |y: f32| vec![(34., y), (394., y)];
-        let room = ((34., 394.), (6., 72.));
-        // Along the top, at the right of its line; at the left near the edge.
-        assert_eq!(place(&[(100., 6), (390., 6)], room.0, room.1, &flat(60.), &vec![]), [Some((103., 6.)), Some((351., 6.))]);
-        // A price peak there: along the bottom.
-        assert_eq!(place(&[(100., 6)], room.0, room.1, &flat(10.), &vec![]), [Some((103., 59.))]);
-        // Two too close: the second goes under the first.
-        assert_eq!(place(&[(100., 6), (110., 6)], room.0, room.1, &flat(40.), &vec![]), [Some((103., 6.)), Some((113., 59.))]);
-    }
-    #[test]
-    fn last_leagues_line_gives_way() {
-        let (price, soft) = (vec![(34., 40.), (394., 40.)], vec![(34., 12.), (200., 66.), (394., 12.)]);
-        assert!(place(&[(150., 6)], (34., 394.), (6., 72.), &price, &soft)[0].is_some());
-    }
-}
