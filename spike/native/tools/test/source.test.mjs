@@ -111,7 +111,7 @@ const ELSEWHERE = [
   ['its browser is up', 'web/src/window.rs', 'app/src/tools.rs', 'cx.emit(ToolsEvent::Log(format!("tools: {e}")))'],
   ['again and again: it is closed', 'web/src/window.rs', 'app/src/tools.rs', 'cx.emit(ToolsEvent::Log(format!("tools: {e}")))'],
   ['note: ', 'app/src/overlay.rs', 'app/src/overlay.rs', 'if self.log { println!("note: {text}") }'],
-  ['Loot filter: ', 'filter-ui/src/model.rs', 'drawn'], ['Click into the game first', 'app/src/overlay.rs', 'drawn'],
+  ['Loot filter: ', 'filter-ui/src/model.rs', 'drawn'], ['Click into the game first', 'app/src/overlay/loot_filter.rs', 'drawn'],
   ['Open the passive tree first', 'on-tree/src/feature.rs', 'drawn'], ['Watching ', 'panel/src/item_menu.rs', 'drawn']
 ]
 test('each line that a part waits for is one the app prints with --log, once', () => {
@@ -150,7 +150,7 @@ test('whatever shuts when something beside it is pressed does it through woke_ui
   const uses = files.filter(f => fs.readFileSync(f, 'utf8').split('\n').some(l => /\bon_mouse_down_out\b/.test(l.replace(/\/\/.*/, '')))).map(f => path.relative(NATIVE, f).replaceAll('\\', '/'))
   assert.deepEqual(uses, [helper], 'use .shuts_beside(cx, |this, cx| ...) of woke_ui::beside::Beside in its place')
   // The press starts anew under all else, and the ground asks before it leaves.
-  const app = fs.readFileSync(path.join(NATIVE, 'crates/app/src/overlay.rs'), 'utf8')
+  const app = fs.readFileSync(path.join(NATIVE, 'crates/app/src/overlay/drawn.rs'), 'utf8')
   const starts = app.indexOf('.child(woke_ui::beside::starts())'), root = app.lastIndexOf('.key_context("Overlay")', starts)
   assert.ok(root > 0 && starts > root && !/\.child(ren)?\(/.test(app.slice(root, starts)), 'the first thing in the overlay is woke_ui::beside::starts()')
   assert.match(app, /if !woke_ui::beside::shut_one\(cx\) \{ this\.leave\(cx\) \}/)
