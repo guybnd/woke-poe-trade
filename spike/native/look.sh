@@ -92,6 +92,7 @@ case $cmd in
     ;;
   do) live; xdotool "$@" ;;
   shot) live; picture "$RUN/live" "$1" ;;
+  follow) needs; exec python3 crates/look/follow.py "$RUN/live" ;;
   log) tail -n "${1:-40}" "$RUN/live/log" ;;
   stop) stop ;;
   *) sed -n '2,11s/^# \{0,1\}//p' "$0" ;;

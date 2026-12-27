@@ -5,6 +5,7 @@
 //   node tools/preview.mjs do <do>                                        works the open one
 //   node tools/preview.mjs shot <file.png>                                its picture now
 //   node tools/preview.mjs stop
+//   node tools/preview.mjs see <folder>                                 the one open on the devbox, in this PC's browser
 //
 // <do>: click <what>, right <what>, hover <what>, scroll <what> <lines>, key <key>, type <text>, one after the other.
 // <what> is a place in the picture ("200,100") or, on Windows, a name or a word in the window.
@@ -267,12 +268,22 @@ const sh = (...args) => { const r = spawnSync('bash', [path.join(native, 'look.s
 const shEnv = {}
 
 async function main ([what, ...rest]) {
-  if (!what || /^(-h|--help|help)$/.test(what)) return console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 11).map(l => l.replace(/^\/\/ ?/, '')).join('\n'))
+  if (!what || /^(-h|--help|help)$/.test(what)) return console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 12).map(l => l.replace(/^\/\/ ?/, '')).join('\n'))
   if (what === 'stop') return windows ? console.log(await stop() ? 'Closed.' : 'Nothing is open.') : sh('stop')
   if (what === 'do') return windows ? ask({ words: rest }) : sh('do', ...xdotool(rest))
   if (what === 'shot') {
     if (!rest[0]) throw new Wrong('shot <file.png>')
     return windows ? ask({ words: [], shot: path.resolve(rest[0]) }) : sh('shot', path.resolve(rest[0]))
+  }
+  if (what === 'see') {
+    const { see, devbox } = await import('./preview-see.mjs')
+    const there = devbox(above)
+    if (!there) throw new Wrong('Which machine? Put in WOKE_DEVBOX the path of a script that runs its argument there.')
+    if (!rest[0]) throw new Wrong('see <the folder there>, for example ~/work/native-lane-1')
+    const { url, ended } = await see(there, rest[0])
+    console.log(`The window open in ${rest[0]}: ${url}\nOnly this computer can open that address. End this program to close it.`)
+    process.exitCode = await ended
+    return
   }
   if (what === 'pictures') {
     if (!rest[0] || Object.hasOwn(VIEWS, rest[0])) throw new Wrong('pictures <folder> <view...>: which folder?')
