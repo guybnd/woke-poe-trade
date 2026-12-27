@@ -482,7 +482,8 @@ impl SettingsWindow {
                 } else { number_box(key, woke_ui::steps::Steps::within(from, to).at(now.as_f64().unwrap_or(0.)), 64., on(move |n: f64, w, cx| if n >= from && n <= to { set(woke_options::num(n), w, cx) } else { w.refresh() }), w, cx) };
                 div().flex().flex_none().items_center().gap(px(6.)).child(field).when(!unit.is_empty(), |d| d.child(div().text_color(DIM).child(unit))).into_any_element()
             }
-            Control::Text { at, placeholder, wrong, whole } => {
+            Control::Text { at, placeholder, stands, wrong, whole } => {
+                let placeholder = stands.as_ref().map(|f| f(&see)).filter(|t| !t.is_empty()).map_or_else(|| placeholder.clone(), SharedString::from);
                 let (now, set) = (see.get(at), self.sets(cell, at, name, true, cx));
                 let (bad, width) = (wrong.as_ref().and_then(|f| f(text(&now))), if r.wide { 1000. } else if options { 216. } else { 260. });
                 let set = on(move |t: String, w: &mut Window, cx: &mut App| set(t.into(), w, cx));

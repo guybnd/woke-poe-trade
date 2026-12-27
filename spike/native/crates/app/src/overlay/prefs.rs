@@ -13,7 +13,9 @@ impl Overlay {
     /// What the Price check page says, for the next checks and the trade client.
     pub(super) fn apply_choices(&self, cx: &mut Context<Self>) {
         let c = Choices::read(&self.settings.borrow().value, self.game == Game::Poe2);
-        if let Some((m, _)) = &self.market { m.client.set_options(ClientOptions { api_latency_seconds: c.latency, account_name: c.account.clone(), ..m.client.options() }) }
+        // One typed in Settings goes before who is signed in.
+        let account = Some(c.account.trim()).filter(|a| !a.is_empty()).or(self.health.account.as_deref()).unwrap_or_default().to_string();
+        if let Some((m, _)) = &self.market { m.client.set_options(ClientOptions { api_latency_seconds: c.latency, account_name: account, ..m.client.options() }) }
         if let Some(b) = &self.books { b.kit.set_player(c); b.kit.choices.know(Ticks::read(&self.settings.borrow().value)); b.kit.set_unit(woke_choices::unit(&self.settings.borrow().value, self.game == Game::Poe2)) }
         self.know_maps(cx);
         self.lend(cx);

@@ -1,4 +1,5 @@
-//! Your last searches in the price check: the last one's item and price on the icon, five in its card.
+//! Your last searches in the price check: the last one's item on the icon, five in its card.
+//! No chip on the icon: that says something waits for you, and a past search doesn't.
 //! It comes with your first search and stays until you dismiss it, which holds until the next one.
 use super::super::look::{Choice, Look};
 use super::super::view::Ink;
@@ -39,8 +40,6 @@ impl Tool for LastSearches {
         let last = self.all.first();
         Look {
             art: last.and_then(|e| picture(&e.named())), icon: "fas fa-history".into(), game_click: true,
-            // Of "1 div / 12,000" only the coin's side: it's a corner of an icon.
-            price: last.and_then(|e| e.price.clone()).map(|p| p.split(" / ").next().unwrap_or_default().to_string()),
             head: Some(Choice::new("Dismiss until your next search", "fas fa-times", "dismiss")),
             menu: vec![Choice::new("All past searches", "fas fa-history", "all"), Choice::new("Dismiss until your next search", "fas fa-times", "dismiss")],
             ..Look::of(w.facts, ID, NAME, last.is_some() && !self.gone)

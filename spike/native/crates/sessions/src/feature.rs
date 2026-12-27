@@ -356,9 +356,9 @@ impl Book {
         self.save_draft(false, x);
         let d = self.rec.nights.draft();
         // Once a minute at most while nothing changes.
-        let sig = d.map(|d| format!("{}:{}:{}:{}:{}:{}:{:?}", d.started_at, d.segs.len(), d.deaths.len(), d.levels.len(), d.segs.last().map_or("", |s| &s.name), d.last_at / 60_000, d.afk_at)).unwrap_or_default();
+        let sig = d.map(|d| format!("{:?}:{}:{}:{}:{}:{}:{}:{:?}", self.divine, d.started_at, d.segs.len(), d.deaths.len(), d.levels.len(), d.segs.last().map_or("", |s| &s.name), d.last_at / 60_000, d.afk_at)).unwrap_or_default();
         if self.live_sig.as_ref() == Some(&sig) { return }
-        self.live = d.filter(|d| d.has_play(&self.rules)).map(|d| Arc::new(night::summarize(&self.rules, d, d.last_at)));
+        self.live = d.filter(|d| d.has_play(&self.rules)).map(|d| Arc::new(Night { divine: self.divine, ..night::summarize(&self.rules, d, d.last_at) }));
         self.live_sig = Some(sig);
     }
     /// On a new area, and at most once a minute otherwise.

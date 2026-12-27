@@ -23,7 +23,7 @@ fn place(group: &str, key: &str) -> Option<&'static str> {
             "map_tier" | "map_packsize" | "map_iir" | "map_bonus" | "map_magic_monsters" | "map_rare_monsters"
             | "map_revives",
         ) => "map_filters",
-        ("trade_filters", "price" | "collapse" | "indexed") => "trade_filters",
+        ("trade_filters", "price" | "collapse" | "indexed" | "account") => "trade_filters",
         _ => return None,
     })
 }

@@ -829,7 +829,8 @@ fn the_last_searches_come_with_the_first_and_go_until_the_next() {
         assert!(!ids(&c).contains(&id), "nothing was searched yet");
         let one = |ts: f64, price: Value| json!({ "slot": 0, "key": "k", "ts": ts, "league": "Standard", "name": "Massive Mitts", "refName": "Massive Mitts", "rarity": "Rare", "mods": "Life", "price": price });
         c.tell(id, "kept", &json!([one(T0, "4 div".into()), one(T0 - 1., Value::Null)]));
-        assert_eq!(c.look(id).unwrap().price.as_deref(), Some("4 div"));
+        // Nothing waits for you there: no chip.
+        assert!(c.look(id).is_some_and(|l| l.price.is_none() && l.badge.is_none()));
         c.said();
         let past = |c: &mut Core| c.said().into_iter().filter_map(|e| if let PlayEvent::Past { ts, all } = e { Some((ts, all)) } else { None }).collect::<Vec<_>>();
         // A click on the icon is the last one, a line its own, the foot all of them.
@@ -842,7 +843,7 @@ fn the_last_searches_come_with_the_first_and_go_until_the_next() {
         c.act(id, "dismiss", "");
         assert!(!ids(&c).contains(&id));
         c.tell(id, "kept", &json!([one(T0 + 1., "1 div / 12,000".into())]));
-        assert_eq!(c.look(id).unwrap().price.as_deref(), Some("1 div"));
+        assert!(ids(&c).contains(&id));
         // Put away for good it stays away.
         c.dismiss(id, For::Always);
         c.tell(id, "kept", &json!([one(T0 + 2., Value::Null)]));

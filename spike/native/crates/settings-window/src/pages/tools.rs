@@ -174,9 +174,9 @@ pub fn lab_gems(_: bool) -> Page {
     ])
 }
 pub fn challenges(_: bool) -> Page {
-    Page::new("woke-challenges").part("", vec![
-        Row::text("account", "Account name", all("accountName"), "Name#1234").whole().hint("No login needed, but your profile has to be public for progress to sync. Manual ticks work without it.")
-            .shown(|see| if text(&see.all()["accountName"]).trim().is_empty() { "Set it to sync progress from your profile".into() } else { String::new() }),
+    Page::new("woke-challenges").ask("stash-auth-status", json!({})).part("", vec![
+        super::general::account_name("Name#1234").hint("No login needed, but your profile has to be public for progress to sync. Manual ticks work without it.")
+            .shown(|see| if text(&see.all()["accountName"]).trim().is_empty() && super::general::signed_name(see.facts()).is_empty() { "Set it to sync progress from your profile".into() } else { String::new() }),
         Row::switch("dock", "Show an icon in the dock", tool("dockIcon"), false).hint("With your count and the next challenges."),
         Row::text("url", "Guide page", tool("url"), "https://craniumviolence.github.io/").wide().whole(),
     ])

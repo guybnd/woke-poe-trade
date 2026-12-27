@@ -1,0 +1,4 @@
+- Account name: signed in to pathofexile.com, you no longer have to type it. Your own listings light up in the price check and the challenge guide syncs with the account you're signed in with. A name typed in Settings still goes first.
+- Trades (PoE 2): Check price finds your own listing again. It searched everybody's listings instead of yours.
+- Sessions: the bar over the game and tonight's card show profit in divines once it's worth one, instead of thousands of exalts.
+- Last searches: no price chip on the toolbar icon any more. It looked like something was waiting for you.
