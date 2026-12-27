@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { join } from './join.mjs'
+import { join, placeOf } from './join.mjs'
 
 function place (t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'join-')), far = path.join(dir, 'far.git')
@@ -72,4 +72,23 @@ test('what reaches no module is joined without a test, whatever the others did m
 test('a script test that fails stops it, also when no module is reached', t => {
   const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool'); const was = p.tip(); let seen
   assert.equal(p.go({ scripts: files => { seen = files; return 1 }, reaches: () => false }), 1); assert.deepEqual(seen, ['tool.mjs']); assert.equal(p.tip(), was)
+})
+test('behind somebody it tests its own at once, waits before the push, and tests theirs then', t => {
+  const p = place(t), did = []; p.write(p.here, 'b.txt', '1', 'Mine')
+  let ahead = true
+  const line = (branch, files) => { did.push(`place ${branch} ${files}`); return { done: () => did.push('done'), turn: () => { did.push('turn'); if (!ahead) return false; ahead = false; p.write(p.other, 'c.txt', '1', 'First'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep'); return true } } }
+  assert.equal(p.go({ line, test: () => { did.push('test'); return 0 } }), 0); assert.equal(p.tip(), 'Mine')
+  assert.deepEqual(did, ['place map-box b.txt', 'test', 'turn', 'test', 'turn', 'done'])
+})
+test('whoever was ahead went in with nothing: it is pushed without another test; a place is given back when it stops, and --try takes none', t => {
+  const p = place(t); let tests = 0, done = 0; p.write(p.here, 'b.txt', '1', 'Mine'); const line = () => ({ done: () => done++, turn: () => true })
+  assert.equal(p.go({ dry: true, line: () => assert.fail('a place') }), 0)
+  p.write(p.here, 'b.txt', '2', 'Mine'); assert.equal(p.go({ line, test: () => 1 }), 1); assert.equal(done, 1)
+  assert.equal(p.go({ line, test: () => { tests++; return 0 } }), 0); assert.deepEqual([tests, done, p.tip()], [1, 2, 'Mine'])
+})
+test('tools and clean-up go behind; what everything is built from reaches all', () => {
+  const of = (f, behind = false) => placeOf([`spike/native/${f}`], behind)
+  assert.deepEqual(of('tools/join.mjs'), { behind: true, tests: [], reaches: [] })
+  const row = of('crates/panel/src/lib.rs'); assert.ok(!row.behind && row.tests.includes('panel') && row.reaches.includes('app')); assert.ok(of('crates/panel/src/lib.rs', true).behind)
+  assert.deepEqual(of('Cargo.toml').reaches, ['*'])
 })

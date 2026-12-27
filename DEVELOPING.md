@@ -28,51 +28,6 @@ npm ci
 npm run dev
 ```
 
-# Dev preview (woke)
-
-For quick iteration on Windows: a dedicated clone runs the app in dev mode, with
-hot reload for the renderer and an automatic Electron restart for `main/`.
-
-Setup, once: clone the repo to `<folder>\woke-poe-trade-dev` and copy
-`scripts\woke-dev.cmd` and `scripts\woke-dev.ps1` to `<folder>`, outside the
-clone, so switching branches never touches the running script.
-
-```shell
-woke-dev              # restart on the current branch
-woke-dev <branch>     # switch to the branch (fetched from origin) and restart
-woke-dev status       # show what is running
-woke-dev stop         # stop the dev copy
-woke-dev packaged     # stop the dev copy and start the packaged build
-```
-
-- It stops the packaged build first: all builds share one data folder and
-  single-instance lock, so a second copy quits silently.
-- It refuses to switch branches while the clone has uncommitted changes, and
-  leaves the running app alone when it does.
-- It reinstalls dependencies only when a lockfile or patch changed.
-- Vite and Electron run detached, so they outlive the shell that started them.
-  Logs go to `<folder>\.woke-dev`.
-- The tray icon's tooltip reads `Woke PoE Trade DEV (<branch>)` in the dev copy.
-- Settings save to the real config, shared with the packaged build, and each
-  start keeps a copy in `<folder>\.woke-dev\config-backups`. Branches from before
-  this change don't save. A plain `npm run dev` never saves. Theme, scale and
-  other browser-stored preferences are separate for dev and packaged.
-- No DevTools window opens unless `WOKE_DEVTOOLS=1` is set (it sat over the
-  game). The debug port below still works without it.
-- The overlay can be inspected on the debug port `127.0.0.1:9333`.
-- Follow master: every start also starts a detached follower. While the dev copy
-  runs on `master`, it fetches `origin/master` each minute and, when master
-  moves, waits 90 s (so a run of merges costs one restart) and runs
-  `woke-dev master`. It idles on any other branch, while the dev copy is
-  stopped, or when local master has commits of its own. A failed reload waits
-  30 minutes unless master moves again, and if it left the dev copy down the
-  follower keeps retrying every 30 minutes rather than leaving it off. A reload
-  is killed after 20 minutes. `stop` and `packaged` end it, and `status` shows
-  it. It writes to `<folder>\.woke-dev\auto-reload.log`. After you copy in a new
-  `woke-dev.ps1`, the running follower restarts on it a minute later.
-- Runs never overlap: each start, switch, `stop` or `packaged` holds
-  `<folder>\.woke-dev\run.lock`, and a second one waits for the first.
-
 # Testing (woke)
 
 Every pull request runs `.github/workflows/test.yml`: unit tests
