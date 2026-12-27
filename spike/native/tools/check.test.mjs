@@ -69,7 +69,7 @@ test('somebody else merged in between: only what theirs reaches of ours is teste
   // panel is built from price, not the other way round.
   const half = after('crates/panel/src/lib.rs'); assert.ok(half.skip.includes('price') && !half.skip.includes('panel') && half.need.includes('app'), String(half.skip))
   // A test file alters nothing but its own module.
-  const test = after('crates/core/tests/goldens.rs'); assert.ok(test.skip.includes('price') && test.skip.includes('app'), String(test.skip))
+  const test = after(git(['ls-tree', '-r', '--name-only', 'HEAD', 'spike/native/crates/core/tests']).split('\n').find(f => f.endsWith('.rs')).slice('spike/native/'.length)); assert.ok(test.skip.includes('price') && test.skip.includes('app'), String(test.skip))
   // How everything is compiled.
   assert.deepEqual(after('Cargo.toml').skip, [])
 })
