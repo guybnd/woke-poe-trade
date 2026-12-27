@@ -10,12 +10,10 @@ pub use site::led;
 use crate::art;
 use crate::feature::{Do, KIND, Searches, Shown, Where};
 use crate::saved::{Sort, View};
-use futures::StreamExt;
 use gpui::{AnyElement, App, ClipboardItem, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, SharedString, Window, div, point, prelude::*, px};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::Duration;
 use woke_base::time::now_ms;
 use woke_feature::Handle;
 use woke_tree::{At as Place, Change, Kind, List};
@@ -29,11 +27,9 @@ use woke_ui::parts::search::search;
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{button, item_picture, tip};
-use woke_window::{At, Body, Head, Say, Spec, Tall};
+use woke_window::{At, Body, Head, Say, Spec, Tall, follow_with, pass_on};
 
 const PAD: f32 = 12.;
-/// How long the frame shows a note.
-const NOTE: Duration = Duration::from_millis(5200);
 const VIEWS: [(View, char, &str); 4] = [(View::All, '\u{f03a}', "All"), (View::Pinned, '\u{f08d}', "Pinned"), (View::Recent, '\u{f1da}', "Recently opened"), (View::Live, '\u{f0e7}', "Live searches")];
 
 pub struct SearchesWindow {
@@ -60,8 +56,7 @@ impl Focusable for SearchesWindow { fn focus_handle(&self, _: &App) -> FocusHand
 
 impl SearchesWindow {
     pub fn new(at: At, feature: Handle<Searches>, w: &mut Window, cx: &mut Context<Self>) -> SearchesWindow {
-        let mut rings = feature.watch();
-        cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
+        follow_with(&feature, cx, Self::hear);
         let filter = cx.new(|cx| Field::new("Filter every folder by name, tag…", w, cx));
         cx.subscribe(&filter, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.saved.filtered(); cx.notify() }).detach();
         let saved = SavedTree::new(&at.popups, w, cx);
@@ -72,12 +67,7 @@ impl SearchesWindow {
     /// A new note goes to the window's foot.
     fn hear(&mut self, cx: &mut Context<Self>) {
         self.flash(cx);
-        let Some(note) = self.state().filter(|_| self.seen).and_then(|s| s.note.clone()).filter(|n| n.n != self.told) else { return };
-        self.told = note.n;
-        let (n, feature) = (note.n, self.feature.clone());
-        cx.emit(Say::Note(note.text.into(), note.undo.then(|| on(move |(), _: &mut Window, _: &mut App| feature.act(Do::Undo(n))))));
-        let feature = self.feature.clone();
-        cx.spawn(async move |_, cx| { cx.background_executor().timer(NOTE).await; feature.act(Do::NoteOver(n)) }).detach();
+        pass_on(self.state().filter(|_| self.seen).and_then(|s| s.note.clone()), &mut self.told, &self.feature, Do::Undo, Do::NoteOver, cx);
     }
     fn typed(&self, cx: &App) -> String { self.filter.read(cx).text().trim().to_string() }
     fn view(&mut self, v: View, cx: &mut Context<Self>) {
