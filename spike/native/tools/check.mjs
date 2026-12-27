@@ -6,6 +6,7 @@
 //   node tools/check.mjs --devbox [p1-map]  on Guy's devbox, and compiled for Windows there. By itself when the game is
 //                                           open or the PC is busy; needs Guy's own network (devbox.mjs)
 //   node tools/check.mjs --github [p1-map]  your last commit, on GitHub: when there is no way to the devbox
+//   --both: everything on the devbox, and on GitHub at the same time only the modules that need Windows (--windows=a,b)
 //   --joined: also what join.mjs has to know, the tests and compile check of all that uses your module
 // One build, not optimised, the same files as for the preview and join.mjs: a module's tests and its pictures are one
 // program. Tests and pictures run at the same time. It names the
@@ -18,12 +19,13 @@ import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { modules, picked, runsHere } from './affected.mjs'
+import { modules, onWindows, picked, runsHere } from './affected.mjs'
 import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
 import { alike } from './test/png.mjs'
-import { asked, onGithub } from './github.mjs'
+import { asked, onGithub, stopGithub } from './github.mjs'
 import { devbox, onDevbox } from './devbox.mjs'
+import { canRun, madeFrom, outOfDate } from './dock-data.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const LIMIT = 60
@@ -63,6 +65,9 @@ export function programs (lines) {
 /** Only the errors of what the compiler said: a block each, up to its empty line. */
 export const errors = lines => lines.join('\n').split(/\n(?=(?:error|warning)[:[])/).filter(b => /^error[:[]/.test(b)).map(b => b.split('\n\n')[0].trimEnd())
 
+/** Which tests failed, as the program ends its output: their names, each on a line. */
+export const failures = out => { const at = out.lastIndexOf('failures:'); return at < 0 ? [] : out.slice(at + 1).filter(l => /^ {4}\S+$/.test(l)).map(l => l.trim()) }
+
 /** The pictures that aren't what they were, and the new ones. */
 export function changedPictures (names, before, after) {
   return names.filter(n => fs.existsSync(path.join(after, n + '.png')) && !alike(path.join(before, n + '.png'), path.join(after, n + '.png')))
@@ -88,9 +93,35 @@ async function pictures (program, only) {
   return { ...r, names, now, last, changed: changedPictures(names, last, now) }
 }
 
+/** Two machines at once, each with its part. `one` runs a check there, `stop` ends the one on GitHub. `need`: the modules
+    that need Windows, by name: if GitHub worked them out itself and found none, it would pass without testing anything. */
+export async function both (one, stop, need) {
+  if (!need.length) { const code = await one('--devbox'); return code === 3 ? one('--github') : code }
+  const windows = one('--github', `--windows=${need}`), linux = await one('--devbox', '--linux')
+  // No way to the devbox: GitHub does it all.
+  if (linux) stop()
+  const there = await windows
+  return linux === 3 ? one('--github') : linux || there
+}
+
+/** On GitHub the commit says what to do. Its parent is what it is compared with, whatever the workflow thinks. */
+export const there = (argv, message) => { const rest = [...argv, ...asked(message)], at = rest.indexOf('--base'); if (at >= 0 && message.startsWith('Check of ')) rest[at + 1] = 'HEAD^'; return rest }
+
+/** The modules whose tests for this change need Windows. */
+const needs = onto => { const { files, a } = picked(['--base', onto ?? execFileSync('git', ['merge-base', 'origin/native-release-prep', 'HEAD'], { cwd: native, encoding: 'utf8' }).trim()], modules(), null); return onWindows(files, a.tests) }
+
 async function main (argv) {
+  const at = argv.indexOf('--onto'), [, onto] = at < 0 ? [] : argv.splice(at, 2)
+  if (argv.includes('--both')) {
+    const rest = argv.filter(a => a !== '--both'), was = sum(native), from = Date.now()
+    const one = async (...a) => (await run(process.execPath, [fileURLToPath(import.meta.url), ...a, ...rest, ...(onto ? ['--onto', onto] : [])], { env: { ...process.env, WOKE_NO_NOTES: '1' }, each: l => { console.log(`${a[0] === '--github' ? 'GitHub' : 'devbox'} | ${l}`); return true } })).code
+    const code = devbox(native) ? await both(one, () => stopGithub(native, rest), needs(onto)) : await one('--github')
+    note(native, 'build', from, Date.now(), { waited: 0, command: 'check on two machines' })
+    if (!code && rest.includes('--joined')) remember(native, was)
+    return code
+  }
   const away = (where, args) => {
-    const from = Date.now(), code = where(native, { args, to: path.join(native, 'out/away') })
+    const from = Date.now(), code = where(native, { args, onto, to: path.join(native, 'out/away') })
     if (code < 3) note(native, 'check', from)
     return code
   }
@@ -107,7 +138,8 @@ async function main (argv) {
   const from = Date.now(), text = [], log = console.log
   // Without the pictures' names: they are looked at, and compared, where they are sent to.
   console.log = (...a) => { const l = a.join(' '); if (/^ {11}\S/.test(l)) return; text.push(l.replace(/, \d+ look different from last time/, '')); log(text.at(-1)) }
-  const code = await check(process.env.WOKE_CHECK_AWAY ? argv : [...argv, ...asked(execFileSync('git', ['log', '-1', '--format=%B'], { cwd: native, encoding: 'utf8' }))])
+  const last = () => execFileSync('git', ['log', '-1', '--format=%B'], { cwd: native, encoding: 'utf8' })
+  const code = await check(process.env.WOKE_CHECK_AWAY ? argv : there(argv, last()))
   fs.mkdirSync(path.join(native, 'out/check'), { recursive: true })
   fs.writeFileSync(path.join(native, 'out/check/check.json'), JSON.stringify({ code, ms: Date.now() - from, platform: process.platform, text: text.join('\n') }))
   return code
@@ -115,11 +147,17 @@ async function main (argv) {
 
 async function check (argv) {
   const from = Date.now(), at = argv.indexOf('--base'), base = at < 0 ? [] : argv.splice(at, 2)
-  const joined = argv.includes('--joined'), only = argv.filter(a => !a.startsWith('--')), all = modules(), was = sum(native), { a, done } = picked(base, all, joined ? was : null)
+  const joined = argv.includes('--joined'), windows = argv.find(a => a.startsWith('--windows='))?.slice(10).split(',').filter(Boolean), only = argv.filter(a => !a.startsWith('--')), all = modules(), was = sum(native), { files, a, done } = picked(base, all, joined ? was : null)
   // For joining all that a merge tests, in one go. Not what passed here before and nothing since could change.
-  const wanted = !joined && a.changed.length ? a.changed : a.tests, here = wanted.filter(runsHere), which = here.filter(m => !done.has(m))
-  if (here.length < wanted.length) console.log('Not tested here: app, whose tests need Windows. join.mjs has them run there.')
-  if (!wanted.length) { console.log('No module changed: nothing to check.'); return 0 }
+  const wanted = !joined && a.changed.length ? a.changed : a.tests, here = (windows ?? wanted).filter(runsHere), which = here.filter(m => !done.has(m))
+  if (!windows && here.length < wanted.length) console.log(`Not tested here: ${wanted.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows. join.mjs has them run there.`)
+  if (!windows && madeFrom(files)) {
+    const old = canRun() ? await outOfDate(run) : 'The toolbar\'s data has to be compared, and renderer/node_modules isn\'t here: node tools/check.mjs --devbox does it.'
+    if (old) { console.log(old); return 1 }
+    console.log('The toolbar\'s data matches the website\'s code.')
+  }
+  if (windows && (!here.length || here.some(m => !all[m]))) { console.log(`NOTHING WAS TESTED: --windows needs modules by name, not "${windows}".`); return 1 }
+  if (!wanted.length && !windows) { console.log('No module changed: nothing to check.'); return 0 }
   if (which.length < here.length) console.log(`Passed already: ${here.filter(m => done.has(m)).join(', ')}`)
   const lines = [], said = [], build = !which.length ? { code: 0, out: [], ms: 0 } : await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
   if ([3, 4].includes(build.code)) { console.log(said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'); return build.code }
@@ -131,7 +169,7 @@ async function check (argv) {
   const tested = await inTurn(found.sort((a, b) => size(b) - size(a)), AT_ONCE, one), drawn = await drawing, alone = []
   // Some measure time, and fail when the machine is too busy: each of a few that failed once more, with nothing beside it.
   const failed = tested.filter(t => t.code)
-  if (failed.length < 7) for (const t of failed) { const r = await one(t); if (!r.code) { alone.push(t.name); tested[tested.indexOf(t)] = r } }
+  if (failed.length < 7) for (const t of failed) { const r = await one(t); if (!r.code) { alone.push(`${path.basename(t.dir)}: ${failures(t.out).join(', ') || t.name}`); tested[tested.indexOf(t)] = r } }
   const tests = Date.now() - testing
   const bad = tested.filter(t => t.code), count = tested.reduce((n, t) => n + Number(t.out.join('\n').match(/(\d+) passed/)?.[1] ?? 0), 0)
   for (const t of bad) console.log(`\n${t.name} FAILED\n${t.out.join('\n')}`)
@@ -142,13 +180,16 @@ async function check (argv) {
   console.log(`\n${bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
   console.log(`  build    ${s(build.ms)}  ${which.join(', ')}`)
   console.log(`  tests    ${s(tests)}  ${count} passed${alone.length ? `, only when run alone: ${alone.join(', ')}` : ''}${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)
+  const slow = tested.filter(t => t.ms > 15000).sort((a, b) => b.ms - a.ms).slice(0, 4)
+  if (slow.length) console.log(`           slowest: ${slow.map(t => `${path.basename(t.dir)} ${t.name} ${Math.round(t.ms / 1000)} s`).join(', ')}`)
   for (const d of drawn) {
     console.log(`  pictures ${s(d.ms)}  ${d.names.length} drawn, ${d.changed.length} look different from last time`)
     for (const n of d.changed) console.log(`           ${path.join(d.now, n + '.png')}`)
     if (d.code) console.log(d.out.join('\n'))
   }
   if (bad.length || drawn.some(d => d.code)) return 1
-  if (!joined) return 0
+  // Beside it the devbox compiles all of it for Windows.
+  if (!joined || windows) return 0
   // --no-check: the devbox compiles all of it for Windows meanwhile.
   const rest = await run(process.execPath, ['tools/affected.mjs', '--run', '--profile', 'quick', ...base, ...argv.filter(a => a === '--no-check')])
   console.log(`  joined   ${s(rest.ms)}  ${rest.code ? 'FAILED: what uses it' : 'what uses it compiles, and its tests pass'}`)

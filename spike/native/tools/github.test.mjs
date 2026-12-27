@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { WORKFLOW, asked, branchFor, onGithub, state } from './github.mjs'
+import { WORKFLOW, asked, branchFor, onGithub, state, savedBuild, stopGithub } from './github.mjs'
 import { noted } from './times.mjs'
 import { passed } from './passed.mjs'
 
@@ -68,4 +68,14 @@ test('the job that did the check says how it went', () => {
 test('names', () => {
   assert.equal(branchFor('native-waystone-redesign'), 'native-now-waystone-redesign'); assert.equal(branchFor('claude/x y'), 'native-now-claude-x-y')
   assert.deepEqual(asked('Check of x\n\nCheck: \n'), []); assert.deepEqual(asked('Map box: tighter'), [])
+})
+test('a check of this branch that is still going is ended, and no other', t => {
+  const p = place(t), asked = []
+  stopGithub(p.here, ['--joined'], (cwd, ...a) => { asked.push(a.join(' ')); return { code: 0, text: JSON.stringify([{ databaseId: 1, status: 'completed' }, { databaseId: 2, status: 'in_progress' }]) } })
+  assert.match(asked[0], /--branch native-now-\S+-joined /); assert.deepEqual(asked.slice(1), ['run cancel 2'])
+})
+test('it says so when the saved build is gone or there is no room for it', () => {
+  const of = (keys, gb) => savedBuild('.', (cwd, what) => ({ code: 0, text: JSON.stringify(what === 'cache' ? keys : { active_caches_size_in_bytes: gb * 2 ** 30 }) })).map(l => l.slice(0, 30))
+  assert.deepEqual(of([{ key: 'dated-draw-1' }], 6), []); assert.match(of([], 6)[0], /TELL GUY/); assert.match(of([{ key: 'x' }], 8.4)[0], /8\.4 of 10 GB/)
+  assert.deepEqual(savedBuild('.', () => ({ code: 1, text: '' })), [])
 })
