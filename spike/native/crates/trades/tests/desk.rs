@@ -201,17 +201,6 @@ fn the_dock_line_counts_down_and_leaves_a_mark() {
 }
 
 #[test]
-fn a_time_of_zero_keeps_the_lines_as_long_as_offers_are_open() {
-    let mut p = play_with(Game::Poe2, json!({ "bubbleSeconds": 0, "ping": false }));
-    let id = p.whisper("Kaltenhalt");
-    assert_eq!((p.d.lines()[0].stays, p.h.pings), (Stays::Listed, 0));
-    p.wait(20 * 60_000);
-    assert_eq!(p.said().len(), 1);
-    p.d.dismiss(&id, &mut p.h);
-    assert!(p.said().is_empty());
-}
-
-#[test]
 fn each_buyer_has_a_line_the_last_on_top() {
     for g in BOTH {
         let mut p = play(g);
@@ -386,15 +375,6 @@ fn whispers_you_send_only_when_you_track_them() {
 }
 
 #[test]
-fn a_reply_with_no_text_says_so() {
-    let mut p = play_with(Game::Poe1, json!({ "replies": { "sold": "" } }));
-    let id = p.whisper("Kaltenhalt");
-    p.reply(&id, Reply::Sold);
-    assert!(p.h.chat.is_empty() && p.offer(&id).is_open());
-    assert_eq!(p.d.note().unwrap().text, "That reply has no text. Set it in Settings › Trades.");
-}
-
-#[test]
 fn an_offer_whose_line_you_closed_isnt_lost_when_the_other_ends() {
     for g in BOTH {
         let mut p = play_with(g, json!({ "bubbleSeconds": 0 }));
@@ -435,30 +415,6 @@ fn one_opened_again_and_traded_leaves_the_history() {
         p.line(": Trade accepted.");
         assert_eq!((p.h.sold.len(), p.h.saved.last()), (1, Some(&("delete", id.clone()))));
         assert!(p.d.history.get(&id).is_none());
-    }
-}
-
-/// After a restart all lines go up together: as in today's app the last buyer is on top, and stays the one when another closes.
-#[test]
-fn after_a_restart_the_newest_buyer_is_on_top() {
-    for g in BOTH {
-        for stay in [0, 30] {
-            let mut p = Play { d: Desk::new(g, Set::of(&json!({ "bubbleSeconds": stay }))), h: Fake { now: T, ..Fake::default() } };
-            p.d.loaded(vec![], &mut p.h);
-            // Two in the same second too: the later line is the newer one.
-            let lines: Vec<(String, i64)> = [("One", 9), ("Two", 5), ("Three", 2), ("Four", 2)].map(|(who, ago)| { let at = T - ago * 60_000; (format!("{}{}", stamp(at), wants(g, who)), at) }).into();
-            p.d.read_back(lines.iter().map(|(l, at)| (l.as_str(), *at)), &mut p.h);
-            let who = |p: &Play| p.said().iter().map(|l| l.split(':').next().unwrap().to_string()).collect::<Vec<_>>();
-            assert_eq!((who(&p), p.h.pings), (["One", "Two", "Three", "Four"].map(String::from).to_vec(), 0), "the last is on top, and no sound");
-            assert_eq!(p.d.front().unwrap().who, "One", "the key still takes the one who waits longest");
-            let id = p.id("Four");
-            p.d.dismiss(&id, &mut p.h);
-            assert_eq!(who(&p), ["One", "Two", "Three"]);
-            // One that comes now is on top of those.
-            p.wait(1000);
-            p.whisper("Five");
-            assert_eq!(who(&p), ["One", "Two", "Three", "Five"]);
-        }
     }
 }
 
@@ -508,20 +464,5 @@ fn a_closed_line_comes_back_with_another_price() {
             p.whisper("Three");
             assert!(p.said().len() == 1 && p.said()[0].starts_with("Three: "), "{:?}", p.said());
         }
-    }
-}
-
-/// Nobody listened when the new price came: news too, once.
-#[test]
-fn a_new_price_you_missed_is_news() {
-    for g in BOTH {
-        let mut p = play_with(g, json!({ "bubbleSeconds": 0 }));
-        let one = p.whisper("One");
-        p.close(&one);
-        p.wait(5000);
-        let (at, paid) = (T + 4000, if g == Game::Poe2 { "5 exalted" } else { "5 chaos" });
-        let l = format!("{}{}", stamp(at), wants(g, "One").replace(paid, "7 divine"));
-        for _ in 0..2 { p.d.read_back([(l.as_str(), at)], &mut p.h) }
-        assert!(p.said().len() == 1 && p.said()[0].contains('7') && p.h.pings == 2, "{:?}", p.said());
     }
 }

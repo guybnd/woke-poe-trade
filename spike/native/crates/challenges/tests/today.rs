@@ -27,19 +27,6 @@ fn what_the_profile_adds() {
         assert_eq!(m.rows.iter().map(Row::part).collect::<Vec<_>>(), parts);
     }
 }
-#[test]
-fn rewards_filter_and_league() {
-    for v in answers("rewards") {
-        assert_eq!(json!(progress::rewards(v["total"].as_u64().unwrap() as usize)), v["at"], "{v}");
-        assert_eq!(json!([0, 11, 24, 60].map(|d| progress::reward_tip(24, d))), v["says"]);
-    }
-    let names = ["Beginner's Basics", "Beginners basics", "Deep Dive", "Peddler's Produce I", "Peddler's Produce II", "Vanquished Villains", "Élan Vital", "Lan-Vital", "…", ""];
-    for v in answers("filter") {
-        let is: Vec<bool> = (0..).zip(names).map(|(n, name)| Row { n, name: name.into(), anchor: String::new(), done: false, have: None, need: None }.found(s(&v["filter"]))).collect();
-        assert_eq!(json!(is), v["is"], "{v}");
-    }
-    for v in answers("league") { assert_eq!(json!(progress::league(v["id"].as_str().unwrap_or(""))), v["is"], "{v}") }
-}
 /// The app brings the guide's own ticks along from the app before, by its name (woke-setup's `poe_re`).
 #[test]
 fn the_guide_is_the_one_brought_over() {

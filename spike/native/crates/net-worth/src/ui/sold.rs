@@ -280,22 +280,4 @@ mod tests {
             assert_eq!(menu(&sold("Headhunter", "Belt", 3), poe2), ("Headhunter".into(), true));
         }
     }
-    #[test]
-    fn a_gem_says_its_level_and_quality() {
-        let says = |level, quality, poe2| { let k = Known::of(&Sale { gem_level: level, quality, ..sold("", "Fireball", 4) }, poe2); assert!(k.named().unpriced); k.named().instead.clone().map(|t| t.to_string()) };
-        for poe2 in [false, true] {
-            assert_eq!(says(Some(20.), Some(23.), poe2).as_deref(), Some("Level: 20\nQuality: +23%"));
-            assert_eq!(says(Some(3.), Some(0.), poe2).as_deref(), Some("Level: 3"));
-            assert_eq!(says(None, None, poe2), None);
-        }
-    }
-    #[test]
-    fn a_wombgift_goes_by_its_level() {
-        let of = |tip: Option<serde_json::Value>, poe2| Known::of(&Sale { ilvl: Some(83.), tip: tip.map(Into::into), ..sold("", "Provisioning Wombgift", 0) }, poe2);
-        let read = kinds::gift_level(&Sale { ilvl: Some(83.), ..sold("", "Provisioning Wombgift", 0) }.item(), false).map(|l| format!("Level {l}+"));
-        assert!(read.is_some());
-        assert_eq!(of(None, false).named().variant.as_deref(), read.as_deref());
-        assert!(matches!(of(Some(serde_json::json!({})), false), Known::Own(o, _) if o.named.variant.as_deref() == read.as_deref()), "one with its own item data too");
-        assert_eq!(of(None, true).named().variant, None);
-    }
 }

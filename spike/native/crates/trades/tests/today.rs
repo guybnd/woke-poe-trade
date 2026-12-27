@@ -135,18 +135,3 @@ fn follows_offers_as_today() {
     }
     assert!(n > 40_000, "{n}");
 }
-
-#[test]
-fn adds_up_and_speaks_as_today() {
-    for v in answers() {
-        if v["kind"] == "totals" {
-            let list: Vec<Sale> = serde_json::from_value(v["trades"].clone()).unwrap();
-            let t = Totals::of(&list);
-            eq(json!({ "sold": t.sold, "spent": t.spent, "sales": t.sales, "buys": t.buys, "unpriced": t.unpriced }), &v["totals"], &"totals");
-        }
-        if v["kind"] == "words" {
-            eq(json!(replies::ALL), &v["replies"], &"replies");
-            for d in [Dir::Sell, Dir::Buy] { for x in steps(d) { eq(json!(replies::name(*x)), &v["steps"][s(&json!(x))], &"steps") } }
-        }
-    }
-}

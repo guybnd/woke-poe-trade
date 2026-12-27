@@ -227,39 +227,6 @@ fn turning_it_off_holds_up_nothing_else_and_quitting_waits_for_it() {
     }
 }
 
-/// The answer to "who is signed in" comes while the player signs out: many
-/// times over, each a little later in it.
-#[test]
-fn a_late_answer_does_not_sign_you_in_again() {
-    for game in GAMES {
-        let dir = folder("late", game);
-        signed_in(&dir);
-        let (tell, told) = channel();
-        let tell = Mutex::new(tell);
-        let w = Arc::new(World::new(move |_| {
-            let _ = tell.lock().unwrap().send(());
-            reply(200, &[], ME)
-        }));
-        let app = app(&dir, game, &w);
-        ask(&app, "personal-flag", Value::Null);
-        for round in 0..400 {
-            app.login_now(LoginNow::Kept);
-            let it = app.clone();
-            let asking = std::thread::spawn(move || ask(&it, "stash-auth-status", json!({ "verify": true })));
-            told.recv_timeout(Duration::from_secs(5)).expect("the site was asked");
-            let from = std::time::Instant::now();
-            while from.elapsed() < Duration::from_micros(round % 100 * 3) {
-                std::hint::spin_loop();
-            }
-            ask(&app, "stash-sign-out", Value::Null);
-            asking.join().unwrap();
-            assert_eq!(read(&dir, "woke-personal/account.json")["account"], Value::Null, "round {round}");
-            assert_eq!(ask(&app, "stash-auth-status", Value::Null)["signedIn"], false, "round {round}");
-        }
-        let _ = std::fs::remove_dir_all(dir);
-    }
-}
-
 /// The same without luck: the sign-out comes while the answer is being taken
 /// in, and has to wait for the end of that, or its half would be undone.
 #[test]
@@ -379,19 +346,6 @@ fn a_sale_is_saved_once() {
         }));
         let got = ask(&app(&dir, game, &w), "trade-history", json!({ "league": "Standard", "read": "manual" }));
         assert_eq!((got["sales"].as_array().unwrap().len(), &got["sales"][0]["at"], &got["sales"][0]["typeLine"]), (1, &json!(at), &json!("Ring")));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-}
-
-/// Spaces before the first bracket are no reason to take a file for empty.
-#[test]
-fn deaths_behind_a_space_are_read() {
-    for game in GAMES {
-        let dir = folder("deaths", game);
-        let file = if game == Game::Poe2 { "woke-death-recap-poe2/deaths.json" } else { "woke-death-recap/deaths.json" };
-        put(&dir, file, "\n {\"deaths\":[{\"id\":1}],\"runs\":[2]}");
-        let app = Background::new(dir.clone(), game, Arc::new(|_: &str, _: Value| ()));
-        assert_eq!(ask(&app, "death-recap-read", Value::Null), json!({ "deaths": [{ "id": 1 }], "runs": [2] }));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

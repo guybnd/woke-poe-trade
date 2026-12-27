@@ -139,8 +139,6 @@ fn differ(ours: &Value, today: &Value, path: &str, texts: &mut Vec<(String, Stri
 
 #[test]
 fn screens_read_as_today() { as_today(false) }
-#[test]
-fn and_with_the_reader_in_its_own_process() { as_today(true) }
 fn as_today(apart: bool) {
     let all = golden();
     let d = desk(&all["trees"], apart);

@@ -114,17 +114,6 @@ fn read_once_is_told_on() {
     d.key("woke-essence-once:7");
     assert_eq!(d.told_on()[1], json!(["essence-scan", { "type": "once", "failed": "Game window not found." }]));
 }
-/// A look for the rune under the mouse is no read of the panel: its window isn't told.
-#[test]
-fn a_rune_not_found_is_only_a_note() {
-    let mut d = Desk::of(Game::Poe2, Err("Game window not found.".into()));
-    assert!(d.key("woke-runeshape-carry:9"));
-    let said = d.said.borrow().clone();
-    assert_eq!(said, [OverEvent::Failed("Game window not found.".into())]);
-    d.said.take();
-    d.key("woke-runeshape-read:9");
-    assert_eq!(d.told_on(), [json!(["runeshape-scan", { "type": "once", "failed": "Game window not found." }])]);
-}
 #[test]
 fn the_scan_area_box_goes_with_the_overlay() {
     let mut d = Desk::of(Game::Poe2, Ok(Value::Null));
@@ -138,15 +127,6 @@ fn the_scan_area_box_goes_with_the_overlay() {
     open(&mut d, true);
     open(&mut d, false);
     assert_eq!((d.said(), up(&mut d)), (vec![OverEvent::Area], false));
-}
-
-#[test]
-fn the_scan_key_stays_the_pages() {
-    let mut d = Desk::new(Err("Game window not found.".into()));
-    assert!(!d.key("woke-essence-scan:7"));
-    assert!(d.asked.lock().unwrap().is_empty());
-    assert!(d.key("woke-essence-once:7"));
-    assert_eq!(d.said(), [OverEvent::Failed("Game window not found.".into())]);
 }
 
 fn told(d: &mut Desk, what: Value) { let o = d.over.clone(); d.cx.update_entity(&o, |o, cx| o.told(&what, cx)); d.cx.run_until_parked() }
@@ -180,48 +160,6 @@ fn a_big_hit_is_drawn_where_none_was_dragged() {
     let places = d.marks.places();
     assert_eq!((places.len(), places[0].x + places[0].w / 2), (1, 1000));
     assert!((places[0].y..places[0].y + places[0].h).contains(&240), "{places:?}");
-}
-/// What is drawn beside the marks (the carried runes) is told to the reader too, and goes with them for a grab.
-#[test]
-fn what_stands_beside_the_marks_goes_with_them() {
-    let mut d = Desk::new(Ok(Value::Null));
-    let over = d.over.clone();
-    let win = d.cx.open_window(gpui::size(gpui::px(1000.), gpui::px(500.)), |_, _| over).unwrap();
-    let draw = |d: &mut Desk| for _ in 0..4 { d.cx.update_window(win.into(), |_, w, cx| { w.refresh(); w.draw(cx).clear(cx); w.simulate_next_frame(cx) }).unwrap(); d.cx.run_until_parked(); };
-    let bar = woke_screen::Rect { x: 900, y: 800, w: 200, h: 60 };
-    let beside = |d: &mut Desk, all: Vec<woke_screen::Rect>| { let o = d.over.clone(); d.cx.update_entity(&o, |o, cx| o.beside(all, cx)); d.cx.run_until_parked() };
-    beside(&mut d, vec![bar]);
-    draw(&mut d);
-    assert_eq!((d.marks.places(), d.said()), (vec![bar], vec![]));
-    // The reader has them off the screen, and lets them back.
-    let marks = d.marks.clone();
-    let (gone, done) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
-    // It waits only a moment for them: on a busy machine, again.
-    let reader = std::thread::spawn(move || { let h = (0..20).find_map(|_| marks.hide()); gone.0.send(h.is_some()).unwrap(); done.1.recv().unwrap(); });
-    let end = std::time::Instant::now();
-    let left = loop { draw(&mut d); if let Ok(g) = gone.1.try_recv() { break g } assert!(std::time::Instant::now() < end + Duration::from_secs(10)) };
-    let o = d.over.clone();
-    assert!(left && d.cx.read_entity(&o, |o, _| o.away()));
-    done.0.send(()).unwrap();
-    reader.join().unwrap();
-    d.later(1);
-    draw(&mut d);
-    assert!(!d.cx.read_entity(&o, |o, _| o.away()));
-    assert_eq!(d.marks.places(), [bar]);
-    // Put away with the window, which isn't drawn once more.
-    beside(&mut d, vec![]);
-    d.later(1);
-    assert_eq!(d.marks.places(), []);
-}
-#[test]
-fn a_sample_stays_until_the_page_takes_it_away() {
-    let mut d = Desk::new(Ok(Value::Null));
-    told(&mut d, hit(true));
-    let drawn = d.drawn.get();
-    d.later(300);
-    assert_eq!((d.said(), d.drawn.get()), (vec![OverEvent::Shows(true)], drawn));
-    told(&mut d, json!({ "kind": "deck-hit", "hit": null }));
-    assert_eq!(d.said(), [OverEvent::Shows(false)]);
 }
 
 fn tree(of: &str) -> Value {

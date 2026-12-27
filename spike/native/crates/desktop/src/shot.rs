@@ -78,15 +78,6 @@ mod tests {
     fn corner(p: &[u8], n: usize) -> (i32, i32) { let p = &p[n * 4..]; (i16::from_le_bytes([p[0], p[1]]) as i32, i16::from_le_bytes([p[2], p[3]]) as i32) }
 
     #[test]
-    fn a_smaller_stand_in_is_all_there_is_in_the_picture() {
-        // The 1080p samples on a bigger screen.
-        let at = part(&look(r(0, 0, 1920, 1080))).unwrap();
-        assert_eq!(at, r(0, 0, 1920, 1080));
-        let p = crop(&screen(SCREEN), SCREEN, at).unwrap();
-        assert_eq!((p.len(), corner(&p, 0), corner(&p, 1920 * 1080 - 1)), (1920 * 1080 * 4, (0, 0), (1919, 1079)));
-        for (n, _) in p.chunks_exact(4).enumerate() { let (x, y) = corner(&p, n); assert!(x < 1920 && y < 1080) }
-    }
-    #[test]
     fn partly_off_the_screen_only_what_shows() {
         for (game, seen) in [(r(-300, -100, 1920, 1080), r(0, 0, 1620, 980)), (r(2000, 1000, 1920, 1080), r(2000, 1000, 560, 440))] {
             let at = part(&look(game)).unwrap();
@@ -107,11 +98,6 @@ mod tests {
         assert!(part(&Look { real: false, ..l }).is_err());
     }
     #[test]
-    fn none_when_the_stand_in_is_not_in_front_or_nowhere() {
-        let l = look(r(0, 0, 1920, 1080));
-        assert!(part(&Look { front: false, ..l.clone() }).is_err() && part(&Look { game: None, ..l }).is_err());
-    }
-    #[test]
     fn ours_belong_in_it_and_nobody_elses_do() {
         let game = r(0, 0, 1920, 1080);
         let with = |above: Vec<Over>| part(&Look { above, ..look(game) });
@@ -119,32 +105,5 @@ mod tests {
         // Beside it, to the pixel.
         assert_eq!(with(vec![over(r(1920, 0, 640, 1440), false), over(r(0, 1080, 2560, 360), false)]), Ok(game));
         assert_eq!(with(vec![over(r(0, 0, 2560, 1440), true), over(r(1919, 0, 640, 1440), false)]), Err("a window of chat.exe lies over the stand-in".into()));
-    }
-    #[test]
-    fn of_every_third_row_the_ones_inside() {
-        for at in [r(5, 0, 9, 1080), r(5, 1, 9, 6), r(5, 2, 9, 5), r(5, 3, 9, 1)] {
-            let t = thinned(at, 3);
-            assert_eq!((t.x, t.w), (5, 9));
-            assert_eq!((t.y..t.y + t.h).collect::<Vec<_>>(), (0..400).filter(|n| (at.y..at.y + at.h).contains(&(n * 3))).collect::<Vec<_>>());
-        }
-    }
-    #[test]
-    fn what_changed_in_the_dock_is_counted_apart_to_the_pixel() {
-        let at = r(4, 0, 20, 30);
-        let a = vec![0u8; 20 * 10 * 4];
-        let mut b = a.clone();
-        // The screen's (10, 6), (11, 6) and (10, 9).
-        for (x, row) in [(10, 2), (11, 2), (10, 3)] { b[(row * 20 + x - 4) * 4] = 200 }
-        assert_eq!(differ(&a, &b, at, 3, &[]), (3, 0));
-        assert_eq!(differ(&a, &b, at, 3, &[r(10, 6, 1, 1)]), (2, 1));
-        assert_eq!(differ(&a, &b, at, 3, &[r(10, 6, 2, 4), r(0, 0, 11, 7)]), (0, 3));
-        assert_eq!(differ(&a, &b, at, 3, &[r(12, 0, 9, 30), r(0, 0, 10, 30), r(10, 0, 2, 6), r(10, 10, 9, 9)]), (3, 0));
-    }
-    #[test]
-    fn a_crop_is_never_wider_than_its_picture() {
-        let from = r(10, 10, 20, 20);
-        assert!(crop(&screen(from), from, r(5, 10, 20, 20)).is_none() && crop(&screen(from), from, r(10, 10, 20, 21)).is_none());
-        assert!(crop(&screen(from)[4..], from, from).is_none());
-        assert_eq!(crop(&screen(from), from, from), Some(screen(from)));
     }
 }

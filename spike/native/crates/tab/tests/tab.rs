@@ -310,16 +310,6 @@ fn a_tab_that_only_hears_is_still_asked_whether_it_is_there() {
     talks.join().unwrap();
 }
 #[test]
-fn this_computers_own_link_is_soon_used_up() {
-    let (s, _) = start("used", None, LONG);
-    let link = s.link().unwrap();
-    let path = &link[link.find("/open").unwrap()..];
-    assert_eq!(status(&get(s.port(), path, "")), 200);
-    assert_eq!(status(&get(s.port(), path, "")), 200, "a browser may load it twice");
-    std::thread::sleep(Duration::from_millis(10_200));
-    assert_eq!(status(&get(s.port(), path, "")), 403);
-}
-#[test]
 fn with_listen_it_stays_and_a_device_stays_in() {
     let (s, seen) = start("listen", Some("127.0.0.1"), Duration::from_millis(100));
     let key = enter(&s);

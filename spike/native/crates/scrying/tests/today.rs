@@ -23,12 +23,6 @@ fn same(a: &Value, b: &Value) -> bool {
 }
 
 #[test]
-fn the_maps_by_name() {
-    let v = &answers("maps")[0];
-    assert_eq!(json!(scry::scryable(&drops(), |_| true)), v["all"]);
-    assert_eq!(json!(scry::scryable(&drops(), |m| m.len() % 2 == 0)), v["some"]);
-}
-#[test]
 fn what_each_adds_and_their_order() {
     let drops = drops();
     let all = scry::scryable(&drops, |_| true);

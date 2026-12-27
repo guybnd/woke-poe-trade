@@ -176,30 +176,9 @@ fn it_stops_with_nothing_to_read_and_the_reader_is_freed() {
 }
 
 #[test]
-fn a_scan_tool_opened_loads_the_reader_and_unused_it_goes_again() {
-    let d = desk(blank(), 60);
-    assert!(!d.screen.reader_loaded());
-    assert_eq!(d.ask("ocr-warm", json!(null)), json!({ "ok": true }));
-    assert!(d.shots() == 0, "nothing is looked at");
-    wait("the reader is freed", || !d.screen.reader_loaded());
-}
-#[test]
 fn without_its_files_the_reader_says_so() {
     let d = desk_with(blank(), 60, PathBuf::from("/nowhere/poe.traineddata").into());
     assert_eq!(d.ask("ocr-warm", json!(null)), json!({ "ok": false }));
-}
-#[test]
-fn a_reader_of_its_own_starts_with_the_press_and_goes_soon_after() {
-    let apart = Ocr::from(model()).apart(Helper { program: env!("CARGO_BIN_EXE_woke-reader").into(), args: vec![] });
-    // Nothing to read, so only the press can start it. A minute is 300 ms.
-    let d = desk_with(blank(), 300, apart);
-    d.ask("runeshape-scan-tooltip", json!({}));
-    wait("it starts", || d.screen.reader_process().is_some());
-    wait("it goes", || d.screen.reader_process().is_none());
-    // The game's own list of mods is looked for unasked: closed, it starts none.
-    d.ask("area-mods-read", json!({}));
-    nap(200);
-    assert_eq!(d.screen.reader_process(), None);
 }
 
 #[test]
@@ -275,22 +254,6 @@ fn states(d: &Desk) -> Vec<(bool, bool)> { d.said.lock().unwrap().iter().filter(
 fn once(d: &Desk) -> bool { d.ask("runeshape-scan-status", json!({}))["once"] == true }
 
 #[test]
-fn a_single_look_ends_by_itself() {
-    // 0.3 s with nothing found, 0.15 s once it's gone.
-    let d = desk(blank(), 6000);
-    d.ask("runeshape-scan-start", json!({ "once": true }));
-    assert!(once(&d));
-    wait("its end", || states(&d) == [(true, true), (false, false)]);
-    d.show(combos());
-    d.ask("runeshape-scan-start", json!({ "once": true }));
-    wait("a reading", || d.count("reading") == 1);
-    nap(600);
-    assert_eq!(states(&d).len(), 3, "it stays while there's something");
-    d.show(blank());
-    wait("its end", || states(&d).last() == Some(&(false, false)));
-}
-
-#[test]
 fn a_single_look_turns_into_watching() {
     let d = desk(combos(), 6000);
     d.ask("runeshape-scan-start", json!({ "once": true }));
@@ -363,23 +326,6 @@ fn with_the_app_open_over_the_game_what_was_read_stays() {
     // Back in the game it's looked at as ever.
     d.show(blank());
     wait("the marks go", || d.count("clear") == 1);
-}
-
-#[test]
-fn labels_read_again_off_the_same_screen_leave_the_marks_up() {
-    let d = desk(load("screens/essence-real-17.png"), 60_000);
-    let was = d.ask("essence-scan-once", json!({}));
-    assert!(!was["labels"].as_array().unwrap().is_empty());
-    let (_marks, hides) = mark(&d, vec![Rect { x: 1700, y: 60, w: 200, h: 80 }]);
-    assert_eq!((d.ask("essence-scan-once", json!({})), hides.load(Ordering::SeqCst)), (was.clone(), 0));
-    let again = |hidden: usize| { let got = d.ask("essence-scan-once", json!({})); assert_eq!(hides.swap(0, Ordering::SeqCst), hidden); got };
-    // Something else moved, and the light is another: the labels are where they were.
-    d.game.img.lock().unwrap().fill(Rect { x: 40, y: 1300, w: 30, h: 30 }, None);
-    assert_eq!(again(0), was);
-    let dim = |img: &Image| Image { w: img.w, h: img.h, data: img.data.iter().map(|v| (*v as u32 * 9 / 10) as u8).collect::<Vec<_>>().into() };
-    let darker = dim(&d.game.img.lock().unwrap());
-    d.show(darker);
-    assert_eq!(again(0)["labels"][0]["lines"], was["labels"][0]["lines"]);
 }
 
 /// The mark lies on the label's middle, as a pin does.

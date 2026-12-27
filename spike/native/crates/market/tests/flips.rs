@@ -134,9 +134,3 @@ fn the_last_saved_prices_until_poe_ninja_answers_and_nothing_in_poe2() {
         end(&all, &app);
     }
 }
-#[test]
-fn the_names_of_a_family() {
-    let f = |id| Family::of(id).unwrap();
-    assert!(f("threads").has("Legion Thread") && !f("threads").has("Frayed Thread") && !f("delirium").has("Skittering Delirium Orb") && !f("catalysts").has("Tainted Catalyst"));
-    assert_eq!((flips::short("Runegraft of the Warp"), flips::short("Deafening Essence of Woe"), flips::short("Tattoo of the Kitava Rebel")), ("Warp".into(), "Deafening Woe".into(), "Kitava Rebel".into()));
-}

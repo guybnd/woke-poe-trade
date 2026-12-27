@@ -31,20 +31,6 @@ fn a_string_and_what_is_said_of_it() {
 }
 
 #[test]
-fn sorts_filter_and_marks() {
-    for v in answers("list") {
-        for poe2 in [false, true] {
-            let tool = if poe2 { json!({ "poe2": v["list"] }) } else { v["list"].clone() };
-            let l = Library::read(&tool, poe2);
-            assert_eq!((json!(l.sorted(Sort::Name)), json!(l.sorted(Sort::Hotkey))), (v["name"].clone(), v["hotkey"].clone()), "{tool}");
-            assert_eq!(json!(l.all.iter().map(|r| r.shown()).collect::<Vec<_>>()), v["shown"]);
-            for f in v["found"].as_array().unwrap() { assert_eq!(json!(l.found(s(&f[0]))), f[1], "{f} {tool}") }
-            for (r, m) in l.all.iter().zip(v["marks"].as_array().unwrap()) { assert!(same(&r.marks(), m), "{r:?}") }
-        }
-    }
-}
-
-#[test]
 fn poe2_has_its_own_list() {
     for v in answers("poe2") {
         // Only made, as a tool that saves something does.

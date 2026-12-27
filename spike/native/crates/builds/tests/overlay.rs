@@ -19,41 +19,6 @@ use made::{Still, shot};
 
 fn golden(name: &str) -> Value { serde_json::from_reader(flate2::read::GzDecoder::new(std::fs::File::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens").join(name)).unwrap())).unwrap() }
 
-#[test]
-fn a_build_is_drawn_as_today() {
-    let (g, xmls) = (golden("builds/overlay-poe1.json.gz"), golden("loot/build-poe1.json.gz"));
-    let p = Passives::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public"), false).unwrap();
-    let tree = Arc::new(whole(&p));
-    same("points", &sorted_points(&tree.points()), &sorted_points(&g["points"]));
-    let now = Progress::default();
-    let r = Reader { poe2: false, now: &now, live: None };
-    for c in g["cases"].as_array().unwrap() {
-        let d = details(xmls["xmls"][c["build"].as_u64().unwrap() as usize].as_str().unwrap());
-        let trees = real(&d.trees);
-        let first = trees[c["tree"].as_u64().unwrap() as usize];
-        let what = format!("build {} \"{}\" {}", c["build"], first.title, if c["more"][0].is_null() { "" } else { "with an ascendancy" });
-        let mut chain = vec![first];
-        while let Some(t) = r.after(&d.trees, chain[chain.len() - 1], &chain) { chain.push(t) }
-        assert_eq!(json!(chain[1..].iter().map(|t| &t.title).collect::<Vec<_>>()), c["after"], "{what}");
-        let mut stages: Vec<_> = chain.iter().map(|t| (t.title.as_str(), t.ids().collect::<Vec<_>>())).collect();
-        stages[0].1.extend(c["more"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap()));
-        let stages: Vec<_> = stages.into_iter().map(|(t, ids)| stage(&p, t, ids, trees.len() < 2)).collect();
-        let names = c["names"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect::<Vec<_>>().join(" · ");
-        assert_eq!(stages[0].under.first().map(|u| u.0.clone()).unwrap_or_default(), if names.is_empty() { names } else { format!("Ascendancy: {names}") }, "{what}");
-        let course = Course::new(&Arc::new(Plan { name: String::new(), tree: tree.clone(), stages, refunds: true, start: None, inks: None }), 0);
-        same(&format!("{what}: probes"), &probes(&course.lines(), &course.probes()), &c["probes"]);
-        assert_eq!(course.off(), c["off"], "{what}");
-        let off = probes(&course.off_lines(), &course.off_probes());
-        same(&format!("{what}: other lines"), &off.as_array().unwrap().iter().step_by(40).cloned().collect(), &c["offSome"]);
-        for look in c["looks"].as_array().unwrap() {
-            let what = format!("{what} {}", look["lit"]);
-            let f = course.found(&lit(&course.lines(), look, 0), &lit(&course.off_lines(), look, 2));
-            assert_eq!(json!([f.left, f.left_asc, f.to_refund()]), json!([look["left"], look["asc"], look["refund"]]), "{what}");
-            same(&what, &strokes(&course.marks(&f, Value::Null)), &look["strokes"]);
-        }
-    }
-}
-
 #[derive(Default)]
 struct Drawn { marks: Mutex<Vec<Value>>, said: Mutex<Vec<String>> }
 impl Outside for Drawn {

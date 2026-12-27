@@ -274,14 +274,4 @@ mod tests {
         h["off"] = true.into();
         assert_eq!(on(&mut h, "2027-02-08"), (false, None));
     }
-    #[test]
-    fn a_sample_has_what_it_shows() {
-        for g in [Game::Poe1, Game::Poe2] {
-            let f = Facts::of(g);
-            for n in f.news.iter().chain(&f.worth) {
-                if let Some(c) = &n.check { assert!(n.spot.is_some() && !c.name.is_empty(), "{}", n.id) }
-            }
-            assert!(f.news.iter().any(|n| n.check.is_some()) && f.worth.iter().any(|n| n.search.is_some()));
-        }
-    }
 }

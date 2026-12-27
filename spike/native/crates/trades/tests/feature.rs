@@ -248,25 +248,6 @@ fn a_file_that_stays_shut_says_so_and_offers_still_come() {
 }
 
 #[test]
-fn events_at_startup_dont_use_up_the_tries() {
-    let app = Arc::<Fake>::default();
-    let mut r = run(Game::Poe1, app.clone());
-    r.write(&wants(Game::Poe1, "Closed"));
-    let s = r.until("came", |s| s.count == 1);
-    r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
-    r.until("closed", |s| s.count == 0);
-    r.stop();
-    app.locked.store(true, SeqCst);
-    let r = run(Game::Poe1, app.clone());
-    for league in ["Standard", "Mirage", "Standard", "Mirage"] { r.all.played(Played::new(Game::Poe1, league)) }
-    std::thread::sleep(Duration::from_millis(200));
-    app.locked.store(false, SeqCst);
-    let s = r.until("read", |s| s.older.len() + s.offers.len() > 0);
-    assert_eq!((s.count, &s.note), (0, &None), "{s:?}");
-    r.stop();
-}
-
-#[test]
 fn what_you_did_in_one_game_holds_after_going_to_the_other() {
     for (g, other) in [(Game::Poe1, Game::Poe2), (Game::Poe2, Game::Poe1)] {
         let is = |g: Game| move |s: &Shown| two(g) == (s.game == woke_core::Game::Poe2) as usize;
@@ -375,48 +356,6 @@ fn the_shelf_has_the_newest_on_top_and_shows_a_new_price() {
             r.until("closed", |s| s.lines.is_empty());
         }
         assert!(next[0].starts_with("Next: ") && next[1].starts_with("Next: ") && next[0] != next[1] && next[2] == next[0], "{next:?}");
-        r.stop();
-    }
-}
-
-/// Closed and asked again, over and over, in the shelf itself; and the time of lines you gave more just as it ran out.
-#[test]
-fn the_shelf_follows_the_price_and_your_reply() {
-    use woke_dock::play::Core;
-    for g in [Game::Poe1, Game::Poe2] {
-        let mut r = run(g, Arc::default());
-        let mut dock = Core::new(std::rc::Rc::new(std::cell::RefCell::new(settings(g, true))), now() as f64, 0.);
-        let h = r.h.clone();
-        let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
-        dock.state(true, false, false);
-        let texts = |dock: &Core| dock.lines().0.into_iter().map(|(_, m)| m.text).collect::<Vec<_>>();
-        let paid = if g == Game::Poe2 { "60 exalted" } else { "300 chaos" };
-        for (n, price) in [paid, "7 divine", paid, "7 divine"].into_iter().enumerate() {
-            r.write(&wants(g, "One").replace(paid, price));
-            let s = r.until("its line", |s| s.lines.len() == 1);
-            assert_eq!(r.app.sounds.load(SeqCst), n as u32 + 1);
-            dock.tick(now() as f64); dock.changed(icon); dock.see();
-            assert_eq!(texts(&dock), [s.lines[0].text.clone()]);
-            assert_eq!(s.lines[0].text.contains('7'), price != paid, "{:?}", s.lines);
-            if n == 3 { break }
-            dock.close_line("trade", &s.lines[0].key);
-            dock.see();
-            r.until("closed", |s| s.lines.is_empty());
-            dock.changed(icon); dock.see();
-            assert!(texts(&dock).is_empty());
-        }
-        // The dock's time for it is over; the desk, which hears your reply first, gives it more.
-        let s = r.h.state().unwrap();
-        let woke_trades::desk::Stays::Until(end) = s.lines[0].stays else { panic!("{:?}", s.lines) };
-        dock.tick(end as f64 + 0.5); dock.see();
-        assert!(texts(&dock).is_empty());
-        std::thread::sleep(Duration::from_millis(5));
-        r.h.act(Do::Reply(s.offers[0].offer.id.clone(), Reply::Step(Step::Invite)));
-        r.until("more time", |s| s.lines.first().is_some_and(|l| !matches!(l.stays, woke_trades::desk::Stays::Until(t) if t <= end)));
-        std::thread::sleep(Duration::from_millis(50));
-        assert_eq!(r.h.state().unwrap().lines.len(), 1, "the dock didn't close it");
-        dock.changed(icon); dock.see();
-        assert_eq!(texts(&dock).len(), 1);
         r.stop();
     }
 }

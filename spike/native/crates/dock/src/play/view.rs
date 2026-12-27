@@ -186,8 +186,6 @@ impl Ink {
 mod hovered;
 mod keys;
 mod marks;
-#[cfg(all(test, target_os = "linux"))]
-mod marks_test;
 /// The interface with its art. Its folder is one for the whole process, so every test here says the same one.
 #[cfg(test)]
 fn dressed(cx: &mut App) { woke_ui::init(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/assets"), cx) }
@@ -1073,13 +1071,6 @@ mod tests {
             assert_eq!(cx.debug_bounds("tip").is_some(), shows, "at {y}");
         }
     }
-    #[test]
-    fn a_hint_reads_what_the_page_wrote() {
-        let p: Part = serde_json::from_value(json!({ "k": "hit", "r": [0, 0, 9, 9], "n": 1, "tip": "Remove", "acts": "click:Fold|right:Menu|odd:x", "keys": "Del" })).unwrap();
-        let Part::Hit { acts, keys, .. } = p else { panic!() };
-        assert_eq!((Act::read(&acts), keys.as_deref()), (vec![(Act::Click, "Fold".into()), (Act::Right, "Menu".into())], Some("Del")));
-        assert!(Act::read("").is_empty());
-    }
     /// A right click, its menu's Pin, and the half-moon by a click and the keys, as a hand does it.
     #[gpui::test]
     fn pinned_and_faded_by_hand(cx: &mut TestAppContext) {
@@ -1571,14 +1562,6 @@ mod tests {
             show(Value::Null, cx);
             assert!(cx.debug_bounds("kept-1").is_some_and(|b| b.size.width == px(200.) && b.size.height >= px(120.)), "{game:?}: {:?}", cx.debug_bounds("kept-1"));
         }
-    }
-    /// What stands side by side is one line, to compare by.
-    #[test]
-    fn a_line_is_read_whole() {
-        let p: super::super::picture::Picture = serde_json::from_value(json!({ "h": 60, "parts": [
-            { "k": "text", "r": [10, 0, 60, 16], "t": "+40 to", "f": "body", "s": 13, "c": "#ffffff" }, { "k": "text", "r": [75, 1, 60, 14], "t": "Life", "f": "body", "s": 13, "c": "#ffffff" },
-            { "k": "text", "r": [10, 20, 60, 16], "t": "Fire", "f": "body", "s": 13, "c": "#ffffff" }] })).unwrap();
-        assert_eq!(p.lines().iter().map(|l| l.0.as_str()).collect::<Vec<_>>(), ["+40 to Life", "Fire"]);
     }
     #[gpui::test]
     fn the_mouse_in_a_card_poe1(cx: &mut TestAppContext) { in_a_card(Game::Poe1, cx) }

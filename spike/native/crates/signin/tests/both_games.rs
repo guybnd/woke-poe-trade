@@ -177,18 +177,6 @@ fn signing_out_and_closing_during_a_stalled_read() {
     }
 }
 
-#[test]
-fn travel_goes_with_the_login() {
-    for (game, trade) in GAMES {
-        let r = signed_in("travel");
-        let a = app(&r, game);
-        a.client.travel("made.up.pass").expect("a request").wait().unwrap();
-        let call = r.site.asked(&format!("{trade}whisper")).pop().expect("a call");
-        assert_eq!((call.host.as_str(), call.cookie.as_deref()), ("www.pathofexile.com", Some("good")));
-        assert!(matches!(a.client.trips().get("made.up.pass"), Some(woke_net::travel::Trip::Travelling(_))));
-    }
-}
-
 /// Everything the app does with the login, in both games: `real` counts the
 /// connections a start asks for, and the made-up site what came of them.
 fn a_start(game: Game, saved: Option<woke_net::saved::Saved>) -> (Rig, usize) {

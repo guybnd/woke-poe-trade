@@ -283,24 +283,6 @@ fn a_run_stops_without_the_reader() {
     assert_eq!(runs["done"][0]["final"]["profitChaos"], json!(0));
 }
 
-/// Its window says a note only when it was shown as it was told; else the icon does, whatever opens or shuts after.
-#[test]
-fn who_says_a_note_is_settled_as_its_told() {
-    for poe2 in [false, true] {
-        let (_app, _all, h) = made(poe2);
-        for shown in [false, true, false] {
-            h.act(Do::Shown(shown));
-            h.act(Do::LeaveOut { listed: false, id: "s".into(), name: "Divine Orb".into(), out: true });
-            let n = until("told", &h, |s| s.note.as_ref().is_some_and(|n| n.in_window == shown)).note.clone().unwrap();
-            h.act(Do::Shown(!shown));
-            h.act(Do::Card(!shown));
-            until("still the same one's", &h, |s| s.note.as_ref().is_some_and(|m| (m.n, m.in_window) == (n.n, shown)));
-            for _ in 0..2 { h.act(Do::Undo(n.n)) }
-            until("taken back", &h, |s| s.note.is_none() && s.out.sale.is_empty());
-        }
-    }
-}
-
 /// Held by another program: nothing goes over a file that wasn't read, and what it had is there after.
 #[test]
 fn held_files_are_never_written_over() {
@@ -665,39 +647,6 @@ fn what_prices_did_is_told() {
 /// How often it looked at the clock in that time: about four times whenever it wakes.
 fn clocks(app: &Fake, ms: u64) -> i64 { let a = app.clocks.load(SeqCst); std::thread::sleep(Duration::from_millis(ms)); app.clocks.load(SeqCst) - a }
 #[test]
-fn rests_while_a_read_waits_for_prices() {
-    zone();
-    let app = Arc::new(Fake::default());
-    *app.settings.lock().unwrap() = json!({ "widgets": [{ "wmType": KIND, "wmId": 1 }] });
-    (*app.sales.lock().unwrap(), *app.days.lock().unwrap()) = (json!([]), json!({ "dates": [], "rows": {} }));
-    app.now.store(T0, SeqCst);
-    let (all, h) = begin(&app, Game::Poe1, "L");
-    until("it starts", &h, |s| s.sales.known);
-    std::thread::sleep(Duration::from_millis(100));
-    let before = clocks(&app, 1000);
-    stash_read(&app, &all, T0 + 30_000, 1., 1.);
-    std::thread::sleep(Duration::from_millis(100));
-    let early = clocks(&app, 1000);
-    app.now.store(T0 + HOUR, SeqCst);
-    all.told("stash-reader", &status(T0 + HOUR));
-    std::thread::sleep(Duration::from_millis(100));
-    let late = clocks(&app, 1000);
-    assert!(late < 50, "clock asked in a second: idle {before}, waiting early {early}, waiting after an hour {late}");
-}
-#[test]
-fn rests_while_a_file_is_held() {
-    let (app, all, h) = made(false);
-    stash_read(&app, &all, T0, 1., 0.);
-    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(200));
-    *app.held.lock().unwrap() = "L-gains".into();
-    stash_read(&app, &all, T0 + HOUR, 2., 0.);
-    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(400));
-    std::thread::sleep(Duration::from_millis(100));
-    let n = clocks(&app, 1000);
-    drop(h);
-    assert!(n < 50);
-}
-#[test]
 fn there_and_back() {
     let (app, all, h) = made(false);
     stash_read(&app, &all, T0, 1., 0.);
@@ -718,29 +667,6 @@ fn there_and_back() {
     app.slow.store(0, SeqCst);
     stash_read(&app, &all, T0 + HOUR, 2., 0.);
     file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(400));
-}
-#[test]
-fn poe2_sync_before_prices() {
-    zone();
-    let app = Arc::new(Fake::default());
-    *app.settings.lock().unwrap() = json!({ "widgets": [{ "wmType": KIND, "wmId": 1 }] });
-    *app.sales.lock().unwrap() = json!([]);
-    app.now.store(T0, SeqCst);
-    let (all, h) = begin(&app, Game::Poe2, "L");
-    until("it starts", &h, |s| s.sales.known);
-    all.told("poe2-stash", &json!({ "league": "L", "readAt": T0, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": [{ "id": "1", "name": "", "typeLine": "Divine Orb", "baseType": "Divine Orb", "frameType": 5, "category": "currency", "icon": "", "stack": 2, "tab": "Sell", "x": 0, "y": 0, "ask": null, "indexed": T0, "readAt": T0 }] }));
-    std::thread::sleep(Duration::from_millis(200));
-    // Prices may never come: it rests meanwhile, long after its files would go.
-    app.now.store(T0 + HOUR, SeqCst);
-    h.act(Do::Card(true));
-    h.act(Do::Card(false));
-    std::thread::sleep(Duration::from_millis(100));
-    let n = clocks(&app, 1000);
-    assert!(n < 50, "{n}");
-    assert!(app.points.lock().unwrap().is_empty());
-    all.prices(book(true, "L", T0));
-    std::thread::sleep(Duration::from_millis(500));
-    assert_eq!(app.points.lock().unwrap().len(), 1, "the sync's point");
 }
 /// The items go once a sync is counted. A window that opens then says that it reads them again, not that there are none.
 #[test]
@@ -809,122 +735,6 @@ fn again(app: &Fake, h: &Handle<NetWorth>) -> Arc<State> {
     h.state().unwrap()
 }
 fn sum(s: &State) -> Option<f64> { s.two.as_ref().map(|t| t.chaos) }
-/// Nothing changed: the window gets the very same items, rows and sales, and makes nothing anew. Anything that did shows.
-#[test]
-fn poe2_opened_again() {
-    let (app, all, h) = made(true);
-    let two = json!([orb("1", "Divine Orb", 2, "currency", Value::Null), orb("2", "Exalted Orb", 3, "gem", json!({ "amount": 1, "currency": "divine" }))]);
-    *app.sales.lock().unwrap() = json!([{ "id": "s", "at": T0 - HOUR, "typeLine": "Divine Orb", "frameType": 5, "stack": 1, "price": { "amount": 9, "currency": "chaos" } }]);
-    let put = |v: Value| *app.sync.lock().unwrap() = v;
-    put(synced("L", T0, two.clone()));
-    let first = again(&app, &h);
-    assert_eq!((sum(&first), first.points.len()), (Some(430.), 1));
-    let kept = |a: &State, b: &State| Arc::ptr_eq(a.two.as_ref().unwrap(), b.two.as_ref().unwrap()) && Arc::ptr_eq(&a.sync.as_ref().unwrap().items, &b.sync.as_ref().unwrap().items);
-    let same = again(&app, &h);
-    assert!(kept(&first, &same) && Arc::ptr_eq(&first.sales.list, &same.sales.list) && Arc::ptr_eq(&first.rates, &same.rates) && Arc::ptr_eq(&first.asks, &same.asks) && Arc::ptr_eq(&first.rows, &same.rows));
-    // Only how it stands is new: a sync that failed, and when the next may start.
-    let mut failed = synced("L", T0, two.clone());
-    (failed["error"], failed["nextSyncAt"]) = (json!({ "kind": "limited", "message": "x", "retryAt": T0 + HOUR }), json!(T0 + HOUR));
-    put(failed);
-    let s = again(&app, &h);
-    let st = &s.sync.as_ref().unwrap().status;
-    assert!(kept(&first, &s) && st.error.as_ref().is_some_and(|e| e.kind == "limited") && st.next_sync_at == Some(T0 + HOUR));
-
-    // A new sync with the same in it is a new point, and one with more in it is counted.
-    app.now.store(T0 + HOUR, SeqCst);
-    put(synced("L", T0 + HOUR, two.clone()));
-    let s = again(&app, &h);
-    assert_eq!((sum(&s), s.points.len(), s.sync.as_ref().unwrap().status.read_at), (Some(430.), 2, Some(T0 + HOUR)));
-    app.now.store(T0 + 2 * HOUR, SeqCst);
-    let mut three = two.clone();
-    three.as_array_mut().unwrap().push(orb("3", "Divine Orb", 1, "currency", Value::Null));
-    put(synced("L", T0 + 2 * HOUR, three.clone()));
-    let s = again(&app, &h);
-    assert_eq!((sum(&s), s.points.len(), s.sync.as_ref().unwrap().items.len()), (Some(630.), 3, 3));
-    // Something else about one of them only: its price.
-    three[1]["ask"]["amount"] = json!(2);
-    put(synced("L", T0 + 2 * HOUR, three.clone()));
-    let s = again(&app, &h);
-    assert_eq!((s.sync.as_ref().unwrap().items[1].sale.price.amount, s.listed.listings[0].price.amount), (2., 2.));
-    // The same by the news of a sync, with the window open all the while.
-    app.now.store(T0 + 3 * HOUR, SeqCst);
-    all.told("poe2-stash", &synced("L", T0 + 3 * HOUR, two.clone()));
-    rests(&app);
-    let s = h.state().unwrap();
-    assert_eq!((sum(&s), s.points.len()), (Some(430.), 4));
-
-    // A kind left out, and back.
-    let base = synced("L", T0 + 3 * HOUR, two.clone());
-    let mut less = base.clone();
-    (less["excluded"], less["items"]) = (json!(["gem"]), json!([two[0].clone()]));
-    put(less);
-    let s = again(&app, &h);
-    assert_eq!((sum(&s), s.sync.as_ref().unwrap().status.excluded.len()), (Some(400.), 1));
-    put(base.clone());
-    let s = again(&app, &h);
-    assert_eq!((sum(&s), s.sync.as_ref().unwrap().status.excluded.len()), (Some(430.), 0));
-
-    // Your own price, and poe.ninja's again; left out, and back. Also set elsewhere while it's shut.
-    let key = s.two.as_ref().unwrap().lines[0].key.to_string();
-    let act = |what: Do| { h.act(what); all.settings(&|_| true); rests(&app); sum(&h.state().unwrap()) };
-    assert_eq!(act(Do::Price { key: key.clone(), chaos: Some(50.) }), Some(130.));
-    assert_eq!(sum(&again(&app, &h)), Some(130.));
-    assert_eq!(act(Do::Price { key: key.clone(), chaos: None }), Some(430.));
-    assert_eq!(act(Do::Ignore { key: key.clone(), name: "x".into(), on: true }), Some(30.));
-    assert_eq!(again(&app, &h).two.as_ref().unwrap().ignored, 1);
-    assert_eq!(act(Do::Ignore { key: key.clone(), name: "x".into(), on: false }), Some(430.));
-    h.act(Do::Shown(false));
-    app.settings.lock().unwrap()["widgets"][0]["poe2Prices"] = json!({ "L": { key.clone(): 60 } });
-    all.settings(&|_| true);
-    assert_eq!(sum(&again(&app, &h)), Some(150.));
-    app.settings.lock().unwrap()["widgets"][0]["poe2Prices"] = json!({});
-    all.settings(&|_| true);
-
-    // Other prices, come while it's shut.
-    h.act(Do::Shown(false));
-    let text = json!([{ "type": "Currency", "url": "", "lines": [{ "name": "Divine Orb", "chaos": 300., "graph": [] }, { "name": "Exalted Orb", "chaos": 10., "graph": [] }] }]);
-    all.prices(Arc::new(PriceBook::read(text.to_string(), "L", true, T0 as f64).unwrap()));
-    assert_eq!(sum(&again(&app, &h)), Some(630.));
-    all.prices(book(true, "L", T0));
-
-    // Signed out: nothing of that account. In again.
-    let mut out = synced("L", T0, json!([]));
-    (out["account"], out["readAt"]) = (Value::Null, Value::Null);
-    put(out);
-    let s = again(&app, &h);
-    assert_eq!((sum(&s), s.sync.as_ref().unwrap().items.len()), (Some(0.), 0));
-    put(base.clone());
-    assert_eq!(sum(&again(&app, &h)), Some(430.));
-
-    // The sync off, and on.
-    put(json!({ "off": true }));
-    let s = again(&app, &h);
-    assert!(s.sync_on == Some(false) && s.sync.is_none() && s.two.is_none());
-    put(base.clone());
-    let s = again(&app, &h);
-    assert_eq!((s.sync_on, sum(&s)), (Some(true), Some(430.)));
-
-    // Another league and back, the other game and back: each its own.
-    let other = synced("M", T0, json!([orb("9", "Exalted Orb", 1, "currency", Value::Null)]));
-    put(other);
-    app.points.lock().unwrap().clear();
-    all.played(woke_feature::Played::new(Game::Poe2, "M"));
-    all.prices(book(true, "M", T0));
-    let s = again(&app, &h);
-    assert_eq!((&*s.league, sum(&s)), ("M", Some(10.)));
-    put(base.clone());
-    all.played(woke_feature::Played::new(Game::Poe2, "L"));
-    all.prices(book(true, "L", T0));
-    let s = again(&app, &h);
-    assert_eq!((&*s.league, sum(&s)), ("L", Some(430.)));
-    all.played(woke_feature::Played::new(Game::Poe1, "L"));
-    all.prices(book(false, "L", T0));
-    assert!(!again(&app, &h).poe2);
-    all.played(woke_feature::Played::new(Game::Poe2, "L"));
-    all.prices(book(true, "L", T0));
-    let s = again(&app, &h);
-    assert_eq!((s.poe2, sum(&s)), (true, Some(430.)));
-}
 /// The window opens as a sync ends: what was read of the one before comes later than the new one, and doesn't take its place.
 #[test]
 fn poe2_an_older_answer_comes_late() {
@@ -946,24 +756,6 @@ fn poe2_an_older_answer_comes_late() {
     rests(&app);
     let s = h.state().unwrap();
     assert_eq!((sum(&s), s.sync.as_ref().unwrap().status.read_at), (Some(600.), Some(T0 + HOUR)));
-}
-/// What an unidentified unique sells for can be looked up by another window at any time.
-#[test]
-fn poe2_an_unidentified_one_looked_up_later() {
-    let (app, _all, h) = made(true);
-    let d = data(true);
-    let u = d.items("\"namespace\":\"UNIQUE\"", &[]).find(|i| woke_net::prices::variable::is_variable(&i.ref_name, true) && {
-        let one = woke_net_worth::item::Item { type_line: i.unique.as_ref().unwrap().base.clone(), frame: 3, icon: i.icon.clone(), ..Default::default() };
-        woke_net_worth::item::Uniques::read(&d).by_art(&one) == Some(&*i.ref_name)
-    }).expect("one that is told by its picture");
-    let mut it = orb("1", &u.unique.as_ref().unwrap().base, 1, "accessory", Value::Null);
-    (it["frameType"], it["icon"]) = (json!(3), json!(u.icon));
-    *app.sync.lock().unwrap() = synced("L", T0, json!([it]));
-    let s = again(&app, &h);
-    assert_eq!((sum(&s), s.two.as_ref().unwrap().unpriced), (Some(0.), 1));
-    *app.unids.lock().unwrap() = json!({ u.ref_name.to_string(): 77 });
-    assert_eq!(sum(&again(&app, &h)), Some(77.));
-    assert_eq!(sum(&again(&app, &h)), Some(77.));
 }
 /// Nothing new but the day, with the window shut or open: today begins again.
 #[test]

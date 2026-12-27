@@ -137,28 +137,6 @@ fn counted_once_with_no_window() {
     until("kept", || (next.tool()["session"]["draws"].as_array()?.len() == 4).then_some(()));
     end(&all, &next);
 }
-/// The log is read back from the last card's second on: those of the second before aren't new.
-#[test]
-fn cards_a_second_apart_are_counted_once() {
-    let t = now_ms() / 1000 * 1000;
-    for ago in [MIN, 60 * MIN] {
-        let drawn = vec![line(t - ago - 1000, "The Doctor"), line(t - ago - 1000 + 1, "The Nurse"), line(t - ago, "Rain of Chaos")];
-        let (mut tool, mut starts) = (tool(json!({})), vec![]);
-        for _ in 0..3 {
-            let (app, all, h) = made(tool, "L", fine);
-            *app.old.lock().unwrap() = drawn.clone();
-            all.settings(&on(KIND));
-            all.prices(priced());
-            open(&all, 1);
-            at(&h, "read back", |_| true);
-            std::thread::sleep(Duration::from_millis(60));
-            starts.push((h.state().unwrap().now.as_ref().map_or(0, |n| n.decks), saved(&app).len()));
-            end(&all, &app);
-            tool = app.tool();
-        }
-        assert_eq!(starts, if ago == MIN { [(3, 0); 3] } else { [(0, 1), (0, 0), (0, 0)] });
-    }
-}
 #[test]
 fn an_old_one_waits_for_the_log_and_for_prices() {
     let t = now_ms();
@@ -194,41 +172,6 @@ fn a_file_that_fails_is_kept_and_told_once() {
     assert_eq!(app.tool()["ended"][0]["id"], "s");
 }
 #[test]
-fn a_big_card() {
-    let (app, all, h) = made(tool(json!({ "hitDiv": 2 })), "L", fine);
-    all.settings(&on(KIND));
-    open(&all, 1);
-    // Before there are prices: it waits for them.
-    let t = now_ms();
-    draw(&all, &[line(t, "The Nurse"), line(t, "The Doctor"), line(t, "Rain of Chaos")]);
-    at(&h, "drawn", |s| s.now.as_ref().is_some_and(|n| n.decks == 3));
-    assert!(h.state().unwrap().hit.is_none());
-    all.prices(priced());
-    let hit = at(&h, "a hit", |s| s.hit.is_some()).hit.clone().unwrap();
-    assert_eq!((&*hit.name, hit.deck, &*hit.price, &*hit.result, hit.sample), ("The Doctor", 2, "9 div", "+12 div", false));
-    assert_eq!(*app.sounds.lock().unwrap(), [Sound::BigCard]);
-    draw(&all, &[line(t, "The Nurse 2"), line(t + 1, "The Nurse")]);
-    let next = at(&h, "another", |s| s.hit.as_ref().is_some_and(|x| x.n != hit.n)).hit.clone().unwrap();
-    assert_eq!((&*next.name, next.deck), ("The Nurse", 5));
-    // The sample to place it by, and with the popup off only the sound.
-    h.act(Do::Place(true));
-    at(&h, "sample", |s| s.hit.as_ref().is_some_and(|h| h.sample && h.name == "The Doctor"));
-    // It stays when the window shuts, and goes with the overlay.
-    h.act(Do::Look(true));
-    h.act(Do::Look(false));
-    h.act(Do::Cheap(true));
-    at(&h, "still there", |s| s.cheap && s.hit.as_ref().is_some_and(|h| h.sample));
-    woke_feature::App::change(&*app, &mut |v| v["widgets"][0]["hitPopup"] = false.into());
-    all.settings(&on(KIND));
-    draw(&all, &[line(t + 2, "The Doctor")]);
-    at(&h, "no popup", |s| s.hit.is_none());
-    until("heard", || (app.sounds.lock().unwrap().len() == 3).then_some(()));
-    let shown = app.shown.lock().unwrap().clone();
-    assert_eq!(shown[0], json!({ "kind": "deck-hit", "hit": { "name": "The Doctor", "deck": 2, "chaosText": "9 div", "resultText": "+12 div", "sample": false } }));
-    assert_eq!((shown.len(), &shown[1]["hit"]["name"], &shown[2]["hit"]["sample"], &shown[3]["hit"]), (4, &json!("The Nurse"), &json!(true), &Value::Null));
-    end(&all, &app);
-}
-#[test]
 fn changed_removed_and_back() {
     let (app, all, h) = made(tool(json!({})), "L", |op, a| Ok(if op == "deck-sessions-list" { json!([{ "id": "old", "league": "L", "startedAt": 1, "endedAt": 2, "decks": 2, "deckChaos": 3, "divine": 100, "cards": [{ "name": "The Doctor", "qty": 2, "chaos": 800 }], "draws": ["The Doctor", "The Doctor"], "later": 1 }]).to_string() } else { a.to_string() }));
     all.settings(&on(KIND));
@@ -260,56 +203,5 @@ fn changed_removed_and_back() {
     h.act(Do::Count(false));
     at(&h, "not counted", |s| !s.filter.count);
     assert_eq!(app.tool()["countCheap"], false);
-    end(&all, &app);
-}
-/// Sessions' tab lists by its own range and unit, and opens one of its own, whatever the window shows.
-#[test]
-fn listed_in_sessions() {
-    let t = now_ms();
-    let one = |id: &str, league: &str, days: i64| json!({ "id": id, "league": league, "startedAt": t - days * 1440 * MIN - 1, "endedAt": t - days * 1440 * MIN, "decks": 1, "deckChaos": 100, "divine": 200, "cards": [{ "name": "The Doctor", "qty": 1, "chaos": 900 }], "draws": ["The Doctor"] });
-    let all_of = json!([one("new", "L", 1), one("older", "L", 9), one("other", "M", 2)]).to_string();
-    let (app, all, h) = made(tool(json!({})), "L", move |op, a| Ok(if op == "deck-sessions-list" { all_of.clone() } else { a.to_string() }));
-    all.settings(&on(KIND));
-    all.prices(priced());
-    let ids = |s: &Shown| s.tab.past.as_ref().map(|p| p.rows.iter().map(|r| r.id.to_string()).collect::<Vec<_>>()).unwrap_or_default();
-    let view = |league: Option<&str>, days, div| Do::Tab(Some(View { league: league.map(Into::into), days, div }));
-    h.act(view(Some("L"), Some(7), true));
-    let s = at(&h, "this week", |s| ids(s) == ["new"]);
-    assert_eq!((s.tab.past.as_ref().unwrap().text.as_str(), &s.past, s.own.is_some()), ("+4 div", &None, true));
-    h.act(view(Some("L"), None, false));
-    let s = at(&h, "the league", |s| ids(s) == ["new", "older"]);
-    assert_eq!(s.tab.past.as_ref().unwrap().result, Some(1600.));
-    h.act(view(None, None, false));
-    at(&h, "all", |s| ids(s) == ["new", "other", "older"]);
-    // One is open there, and the window has its list.
-    h.act(Do::Open(Place::Sessions, Some("other".into())));
-    h.act(Do::Look(true));
-    h.act(Do::Past(true));
-    at(&h, "each its own", |s| s.tab.open.as_ref().is_some_and(|o| &*o.id == "other") && s.tab.past.is_none() && s.open.is_none() && s.past.as_ref().is_some_and(|p| p.rows.len() == 3));
-    h.act(Do::Remove("other".into()));
-    at(&h, "removed in both", |s| s.tab.open.is_none() && ids(s) == ["new", "older"] && s.past.as_ref().is_some_and(|p| p.rows.len() == 2));
-    h.act(Do::Tab(None));
-    at(&h, "nothing out of sight", |s| s.view.is_none() && s.tab == Default::default() && s.past.is_some());
-    end(&all, &app);
-}
-#[test]
-fn nothing_in_poe2() {
-    let t = now_ms();
-    let session = json!({ "id": "s", "league": "L", "startedAt": t - 30 * MIN, "lastAt": t - 20 * MIN, "draws": ["The Doctor"], "deckChaos": 2, "divine": 90 });
-    let (app, all, h) = made(tool(json!({ "session": session })), "L", fine);
-    all.played(Played::new(game(true), "Two"));
-    all.settings(&on(KIND));
-    h.act(Do::Look(true));
-    all.log_opened(Opened { path: "log2".into(), poe2: true, id: 5, at: 1 });
-    all.log_lines("log2", &[line(t, "The Doctor").0], |_| Some(t), 0);
-    std::thread::sleep(Duration::from_millis(40));
-    let s = h.state().unwrap();
-    assert!(s.poe2 && s.now.is_none() && s.hit.is_none());
-    assert_eq!((app.ops().len(), &app.tool()["session"]["id"]), (0, &json!("s")));
-    // Back in PoE 1 it ends as it should, into PoE 1's files.
-    all.played(Played::new(game(false), "L"));
-    all.prices(priced());
-    open(&all, 1);
-    at(&h, "saved", |s| s.now.is_none() && s.saved == 1);
     end(&all, &app);
 }

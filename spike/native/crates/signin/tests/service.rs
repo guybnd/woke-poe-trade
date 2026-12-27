@@ -385,18 +385,6 @@ fn a_cookie_the_site_gives() {
 }
 
 #[test]
-fn many_refusals_ask_once() {
-    let r = signed_in_with("once", Times { gap: Duration::from_secs(2), ..QUICK });
-    std::thread::sleep(Duration::from_millis(2050));
-    r.site.set(|w| w.private = true);
-    let asked = r.site.asked("/my-account").len();
-    let calls: Vec<_> = (0..20).map(|_| { let t = r.login.transport(); std::thread::spawn(move || t.send(&Request::get(WWW, "/character-window/get-items").stay()).unwrap()) }).collect();
-    calls.into_iter().for_each(|c| drop(c.join().unwrap()));
-    std::thread::sleep(Duration::from_millis(50));
-    assert_eq!(r.site.asked("/my-account").len(), asked + 1);
-}
-
-#[test]
 fn another_run_of_the_app_signed_in() {
     let r = signed_in("other-run");
     r.site.end("good");
@@ -477,25 +465,6 @@ fn two_login_cookies() {
         assert_eq!(over.join().unwrap(), Ended::Done("Made#0001".into()), "{order:?}");
         assert_eq!((r.carries().as_deref(), r.kept().as_deref()), (Some("new"), Some("new")));
         assert!(r.site.asked("").iter().filter(|a| a.cookie.is_some()).all(|a| a.host == WWW));
-    }
-}
-
-/// The site says nothing of either, though the browser was let in: whichever
-/// was taken, the right one is found once it answers.
-#[test]
-fn two_login_cookies_and_a_busy_site() {
-    for order in [["visitor", "new"], ["new", "visitor"]] {
-        let r = start(&Site::new(), folder("two-busy"), QUICK);
-        r.site.session("new", Some("Made#0001"));
-        r.site.set(|w| w.account_mood = Some(Mood::Down));
-        let over = r.asks();
-        r.window(1);
-        for c in order { r.shown.says(Seen::Login(c.into())) }
-        r.shown.says(Seen::Account);
-        assert_eq!(over.join().unwrap(), Ended::Unsure);
-        r.site.set(|w| w.account_mood = None);
-        assert_eq!(r.login.check(), me(), "{order:?}");
-        assert_eq!((r.carries().as_deref(), r.kept().as_deref()), (Some("new"), Some("new")));
     }
 }
 

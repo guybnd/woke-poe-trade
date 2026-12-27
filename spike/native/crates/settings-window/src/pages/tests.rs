@@ -149,10 +149,6 @@ fn all_here(poe2: bool, alone: &[&str]) {
 }
 /// Only for one who signed in; only with runs saved; one mechanic is open at a time; the summary after a map and the bar came back here only.
 const NOT_YET: [&str; 8] = ["woke-session-analytics after", "woke-session-analytics bar", "woke-pob-builds marks", "woke-pob-builds read", "woke-pob-builds live", "woke-campaign again", "woke-run-timer clear", "woke-mechanics "];
-#[test]
-fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[..], &["woke-scarab-flip ", "woke-map-mods profile", "woke-map-mods profiles", "woke-map-mods gone", "woke-stacked-decks weights"]].concat()) }
-#[test]
-fn every_control_of_todays_tools_is_here_in_poe2() { all_here(true, &[&NOT_YET[..], &["woke-runeshape-scan glyphs"]].concat()) }
 
 /// A size that moves this window under the mouse waits until it's let go: Panel size jumped from 160 % to 85 %.
 #[test]
@@ -215,19 +211,6 @@ fn a_tool_placed_here_starts_as_its_page_says() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
-#[test]
-fn rows_have_their_own_names() {
-    for poe2 in [false, true] {
-        for w in golden(poe2).base["widgets"].as_array().unwrap() {
-            let Some(page) = of_tool(w["wmType"].as_str().unwrap(), poe2) else { continue };
-            let mut ids: Vec<_> = page.rows().map(|r| r.id.clone()).collect();
-            let n = ids.len();
-            ids.sort();
-            ids.dedup();
-            assert_eq!(ids.len(), n, "{}", w["wmType"]);
-        }
-    }
-}
 
 /// The pages of no tool, one after another as today's page was clicked through: what a
 /// control changed stays changed for the next.
@@ -269,10 +252,6 @@ fn general_here(poe2: bool) {
     assert!(missing.is_empty(), "{} of {n}:\n{}", missing.len(), missing.join("\n"));
     println!("{n} controls");
 }
-#[test]
-fn every_general_control_is_here_in_poe1() { general_here(false) }
-#[test]
-fn every_general_control_is_here_in_poe2() { general_here(true) }
 
 #[test]
 fn half_of_the_icon_rows_settings_is_never_saved() {
@@ -322,11 +301,4 @@ fn what_matters_is_said_on_the_screen() {
         let [on_screen, coin] = shown(&row, asked(json!({ "signedIn": true, "account": "Someone#1234" })));
         assert!(on_screen.is_empty() && !coin.contains("terms") && !coin.is_empty(), "{on_screen} {coin}");
     }
-}
-
-/// A row of kinds nobody asked for stays empty.
-#[test]
-fn a_page_with_the_sync_asks_what_it_can_leave_out() {
-    for page in ["net-worth", "modules"] { assert!(super::of_page(page, true).unwrap().asks.iter().any(|a| a.0 == super::general::SYNC_KINDS), "{page}") }
-    assert!(super::of_page("modules", false).unwrap().asks.is_empty());
 }

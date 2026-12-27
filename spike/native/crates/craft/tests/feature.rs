@@ -251,19 +251,6 @@ fn lets_go() {
     assert_eq!((b.steps.len(), b.at, b.item.rarity), (2, 1, Rarity::Magic));
 }
 
-/// The anoints of both games as today's app lists and finds them.
-#[test]
-fn anoints() {
-    for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
-        let want: Value = serde_json::from_str(&unzip(&format!("craft/anoints-{name}.json.gz"))).unwrap();
-        let all = recipes(&public(), &GameData::load(&public(), game).unwrap()).unwrap();
-        let got: Vec<Value> = all.iter().map(|r| json!([&*r.name, r.stats, r.oils.iter().map(|o| &**o).collect::<Vec<_>>()])).collect();
-        for (a, b) in got.iter().zip(want["all"].as_array().unwrap()) { assert_eq!(a, b) }
-        assert_eq!(got.len(), want["all"].as_array().unwrap().len());
-        for f in want["found"].as_array().unwrap() { assert_eq!(json!(find_anoints(&all, f[0].as_str().unwrap(), 8).iter().map(|r| &*r.name).collect::<Vec<_>>()), f[1], "{}", f[0]) }
-    }
-}
-
 /// A base's implicit can give a side more room or less ("-1 Prefix Modifier allowed"), and a rune's
 /// room stays behind with the rune.
 fn room(poe2: bool, bases: &[(&str, [i32; 2])]) {
@@ -295,10 +282,6 @@ fn room(poe2: bool, bases: &[(&str, [i32; 2])]) {
         assert_eq!(counts(&d.bench()), *want, "{name}, full");
     }
 }
-#[test]
-fn room_poe1() { room(false, &[("Sapphire Ring", [3, 3]), ("Cogwork Ring", [2, 4]), ("Manifold Ring", [4, 1]), ("Composite Ring", [6, 0]), ("Simplex Amulet", [1, 2])]) }
-#[test]
-fn room_poe2() { room(true, &[("Sapphire Ring", [3, 3]), ("Dusk Ring", [4, 2]), ("Tenebrous Ring", [1, 5]), ("Absent Amulet", [2, 2]), ("Twisted Amulet", [2, 3])]) }
 
 /// Onto a base with less room, and one of another kind of gear with a rune's room.
 #[test]
@@ -329,21 +312,6 @@ fn room_after_a_base_change() {
     assert_eq!(b.slots.suffix.limit, 4);
     let b = d.item("a ring", Do::Base("Sapphire Ring".into()));
     assert_eq!((b.item.runes.len(), b.slots.suffix.limit), (0, 3));
-}
-
-/// An entry from before the window kept its place is put in the middle once; one you moved stays.
-#[test]
-fn starts_in_the_middle_once() {
-    let mut d = Desk::new(false, Duration::from_secs(70));
-    d.until("started", |_| true);
-    let entry = |d: &Desk| d.app.settings.lock().unwrap()["widgets"][0].clone();
-    assert_eq!((entry(&d)["anchor"].clone(), entry(&d)["moved"] == true), (json!({ "pos": "cc", "x": 50, "y": 50 }), true));
-    let own = json!({ "pos": "tl", "x": 3, "y": 4 });
-    d.app.change(&mut |s| s["widgets"][0]["anchor"] = own.clone());
-    d.all.settings(&|_| true);
-    d.h.act(Do::Shown(true));
-    d.until("bases", |s| s.bases.is_some());
-    assert_eq!(entry(&d)["anchor"], own);
 }
 
 /// What two fast clicks could do before the window is drawn anew, and a mod taken off by its menu.

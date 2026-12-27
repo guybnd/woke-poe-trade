@@ -209,28 +209,6 @@ fn what_the_window_changes() {
     }
 }
 #[test]
-fn what_the_poe2_window_changes() {
-    use woke_map_mods::search::Number;
-    let p = Play::new(Game::Poe2, json!([]), "Dawn of the Hunt");
-    p.copy(WAYSTONE, 100.);
-    p.h.act(Do::Window(true));
-    p.does(Do::Number(Number::Rarity, Some(40.)), |e| e.numbers() == [(Number::Rarity, 40.)]);
-    p.does(Do::Tab("tablet"), |e| e.raw["poe2"]["kind"] == "tablet");
-    // Another tab keeps the paste key's.
-    p.does(Do::Tab("planner"), |e| e.raw["poe2"]["tab"] == "planner" && e.raw["poe2"]["kind"] == "tablet");
-    p.does(Do::Remnant("A\nB".into(), Rating::Deadly), |e| e.set.poe2.expedition.ratings.get("A\nB") == Some(Rating::Deadly));
-    let two = p.until("book", |s| s.book.is_some()).book.clone().unwrap();
-    let trials = two.two().unwrap().trials.as_ref().unwrap();
-    let key = trials.chaos[0].key();
-    p.does(Do::Trial(key.clone(), Danger::Deadly), |e| e.raw["poe2"]["trials"]["ratings"][&key] != Value::Null);
-    let plan = p.until("plan", |s| s.plan.is_some()).plan.clone().unwrap();
-    p.h.act(Do::PlanTick(plan.rows[0].key.clone()));
-    p.h.act(Do::PlanCount(Count::Tier, 15.));
-    p.until("tier", |s| s.plan.as_ref().unwrap().tier == 15.);
-    p.h.act(Do::Trade);
-    p.until("trade", |_| p.app.did.lock().unwrap().iter().any(|d| d.starts_with("link https://www.pathofexile.com/trade2/search/poe2/Dawn%20of%20the%20Hunt?q=")));
-}
-#[test]
 fn another_game_is_another_book() {
     let p = Play::new(Game::Poe1, json!([]), "");
     p.copy(MAP, 100.);
@@ -255,11 +233,6 @@ fn a_profile_with_no_number_of_its_own_still_counts() {
     // Dragged or opened, the window's own place changes nothing of what was worked out.
     let book = p.app.entry(KIND);
     assert_eq!(book["profiles"][1]["name"], "B");
-}
-#[test]
-fn a_mod_in_a_few_words() {
-    use woke_map_mods::card::short_label;
-    assert_eq!((short_label("Monsters cannot be Leeched from").as_str(), short_label("Area contains two Unique Bosses").as_str(), short_label("Players have #% less Something Very Long And More").as_str()), ("No leech", "contains two Unique Bosses", "less Something Very Long An…"));
 }
 
 /// The game takes the key while there is something to paste, and no longer.

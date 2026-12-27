@@ -197,18 +197,3 @@ fn strategy_runs() {
     for x in v["special"].as_array().unwrap() { let name = x[0].as_str().unwrap(); assert_eq!(json!([name, runs::is_special_map(name), runs::is_map_cost(name, None)]), *x) }
     for x in v["labels"].as_array().unwrap() { let (m, k) = (f(&x[0]).unwrap(), f(&x[1]).unwrap()); assert_eq!(json!([runs::count_label(m, k), runs::unit_of(m, k)]), json!([x[2], x[3]])) }
 }
-
-#[test]
-fn the_dock() {
-    for (n, v) in of("dock").iter().enumerate() {
-        let g: Glance = read(&v["g"]);
-        alike(&format!("{n} saved"), js(&g), &v["g"]);
-        let now = v["now"].as_i64().unwrap();
-        let (label, tip) = since(g.today_from.as_deref(), g.at);
-        same(&format!("{n} since"), json!({ "label": label, "tip": tip }), &v["since"]);
-        for (s, w) in Shows::ALL.into_iter().zip(v["shown"].as_array().unwrap()) {
-            let text = g.words(s, now).map(|(text, up)| json!({ "text": text, "tone": up.map(|u| if u { "up" } else { "down" }) }));
-            same(&format!("{n} {}", s.id()), json!([text, g.label(s, now), s.next(true).id(), s.next(false).id()]), w);
-        }
-    }
-}

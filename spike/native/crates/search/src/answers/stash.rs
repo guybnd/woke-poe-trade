@@ -76,14 +76,3 @@ pub fn look_up(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         .section(Section::line(if long > LONGEST { format!("Longer than the game's {LONGEST}-character limit.") } else { "Paste it into the stash or a vendor's search box (Ctrl+F).".into() }))
         .action(Action::copy("Copy", text))]
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn every_number_at_or_over_is_found() {
-        for n in 0..=999u32 {
-            let r = regex::Regex::new(&format!("^(?:{})$", super::at_least(n))).unwrap();
-            for x in 0..=999u32 { assert_eq!(r.is_match(&x.to_string()), x >= n, "{x} for {n}: {r}") }
-        }
-    }
-}

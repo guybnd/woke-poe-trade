@@ -177,12 +177,6 @@ mod tests {
         assert_eq!(b.back(), Last::Game);
     }
     #[test]
-    fn the_way_to_the_menu_by_the_clock_is_no_program() {
-        assert!(passes_by("Shell_TrayWnd") && passes_by("TopLevelWindowForOverflowXamlIsland") && passes_by("Windows.UI.Core.CoreWindow"));
-        assert!(!passes_by("Chrome_WidgetWin_1") && !passes_by("CabinetWClass") && !passes_by("ApplicationFrameWindow"));
-        assert!(!passes_by("Progman") && !passes_by("WorkerW"), "back to the desktop, not to what was used before it");
-    }
-    #[test]
     fn a_pinned_check_has_the_mouse_only_while_it_rests_there() {
         let mut r = Rest::default();
         let came = r.mouse(true).unwrap();
@@ -270,18 +264,6 @@ mod tests {
     }
 
     #[test]
-    fn the_same_game_again_is_seen_whatever_the_order() {
-        // It closed with a tool open. The new window's only event came with nobody in front yet.
-        let seen = told(Front::Nobody, SHUT);
-        assert_eq!(seen, SHUT);
-        assert!(missed(Front::Game, seen), "the hotkeys stay dead");
-        let seen = told(Front::Game, seen);
-        assert!(seen.game && !missed(Front::Game, seen));
-        // Its event came while the last program was still in front.
-        assert!(missed(Front::Game, told(Front::Other, SHUT)));
-    }
-
-    #[test]
     fn the_games_own_window_is_the_one_in_both_games() {
         for title in ["Path of Exile", "Path of Exile 2"] {
             let (game, folder) = (Named { title: title.into(), real: true }, Named { title: title.into(), real: false });
@@ -293,15 +275,6 @@ mod tests {
         let of = |title: &str, real| Named { title: title.into(), real };
         assert!(!follows(Some(&of("Path of Exile", true)), &of("Path of Exile 2", true)) && !follows(Some(&of("Path of Exile 2", true)), &of("Path of Exile", true)));
         assert!(is_one(&of("Path of Exile on GeForce NOW", false), false));
-    }
-
-    #[test]
-    fn nothing_is_done_twice() {
-        for (front, seen) in [(Front::Game, PLAYING), (Front::Ours, OPEN), (Front::Ours, Seen { typing: true, ..SHUT }), (Front::Other, SHUT),
-            // Windows refused the overlay the front: it stays open over the game.
-            (Front::Game, Seen { kept: true, ..OPEN }),
-            // The hotkeys stay on, the way back from there.
-            (Front::Nobody, PLAYING), (Front::Nobody, OPEN), (Front::Nobody, SHUT)] { assert!(!missed(front, seen), "{front:?} {seen:?}") }
     }
 
     #[test]

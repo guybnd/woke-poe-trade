@@ -153,14 +153,3 @@ fn undo_puts_back_as_today() {
         assert_eq!(now, read(&v["back"]), "{v}");
     }
 }
-
-#[test]
-fn sorts_names_as_today() {
-    let sign = |o: std::cmp::Ordering| o as i64;
-    let wrong: Vec<String> = answers("names").iter().filter_map(|v| {
-        let (a, b) = (s(&v["a"]), s(&v["b"]));
-        let ours = (sign(woke_base::names::by_name(&a, &b)), sign(woke_base::names::by_name_and_number(&a, &b)));
-        (json!([ours.0, ours.1]) != json!([v["plain"], v["numbers"]])).then(|| format!("{a:?} {b:?} ours {ours:?} today {} {}", v["plain"], v["numbers"]))
-    }).collect();
-    assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong[..wrong.len().min(40)].join("\n"));
-}

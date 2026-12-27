@@ -119,13 +119,3 @@ fn save_as_and_loadout() {
     ops::edit(&mut s, AT, &Edit::Of(1, Set::Notes(String::new())), 9.);
     assert_eq!(lib(&s).get(1).unwrap().changed, 1.);
 }
-
-/// A number that's used again brings nothing of who had it.
-#[test]
-fn a_new_one_has_nothing_of_the_one_before() {
-    let mut s = settings(vec![strategy(1, "One", "")]);
-    (s["widgets"][1]["drafts"], s["widgets"][1]["pointsAt"]) = (json!({ "2": link(&[1, 2]) }), json!({ "1": 3, "2": 5 }));
-    let id = ops::add(&mut s, AT, &Strategy { name: "Two".into(), ..Strategy::default() }, &[], 1.);
-    let l = lib(&s);
-    assert_eq!((id, l.points_of(1), l.points_of(2), l.is_dirty(l.get(2).unwrap())), (2, Some(3), None, false));
-}

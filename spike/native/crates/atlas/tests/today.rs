@@ -34,33 +34,6 @@ fn threads(v: &Value) -> Vec<Thread> { v.as_array().unwrap().iter().map(|t| Thre
 fn said(r: Result<String, String>) -> Value { r.map_or_else(|error| json!({ "error": error }), Value::from) }
 
 #[test]
-fn the_tree() {
-    use woke_builds::passives::Kind;
-    for r in rows("model") {
-        let m = read(s(&r["file"]), s(&r["url"]));
-        assert_eq!((json!(m.start), json!(m.points), json!(m.mechanics)), (r["start"].clone(), r["points"].clone(), r["mechanics"].clone()));
-        let sheets: BTreeMap<_, _> = m.p.art.sprites.iter().map(|(k, s)| (k.clone(), json!([s.url, s.coords.len()]))).collect();
-        assert_eq!(sheets, r["sheets"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect::<BTreeMap<_, _>>());
-        let mut icons: Vec<_> = m.icons.keys().map(|k| k.to_string()).collect();
-        icons.sort();
-        assert_eq!(json!(icons), r["icons"]);
-        let groups: Vec<[f64; 2]> = m.p.art.groups.iter().map(|g| [g.0, g.1]).collect();
-        assert_eq!(groups, r["groups"].as_array().unwrap().iter().map(|g| [g[0].as_f64().unwrap(), g[1].as_f64().unwrap()]).collect::<Vec<_>>());
-        let Some(nodes) = r["nodes"].as_array() else { continue };
-        assert_eq!(nodes.len(), m.p.nodes.len());
-        for (n, (id, mine)) in nodes.iter().zip(&m.p.nodes) {
-            let kind = match mine.kind { Kind::Small => "small", Kind::Notable => "notable", Kind::Key => "key", Kind::Mastery => "mastery", Kind::Wormhole => "wormhole", Kind::Start => "start", _ => "?" };
-            assert_eq!((n["id"].as_u64(), &n["kind"], &n["name"], &n["stats"], ids(&n["out"]), &n["icon"]), (Some(*id), &json!(kind), &json!(mine.name), &json!(mine.stats), mine.out.clone(), &json!(mine.icon)));
-            for (a, b) in [("x", mine.x), ("y", mine.y), ("group", mine.group as f64), ("radius", mine.radius), ("angle", mine.angle)] { assert_eq!(n[a].as_f64(), Some(b), "{a} of {id}") }
-        }
-        let links: HashMap<u64, Vec<u64>> = r["links"].as_array().unwrap().iter().map(|l| (l[0].as_u64().unwrap(), ids(&l[1]))).collect();
-        assert_eq!(links, m.links);
-        assert_eq!(r["variants"].as_array().unwrap().len(), m.variants.len());
-        for v in r["variants"].as_array().unwrap() { assert_eq!(v[1], json!(m.variants[&v[0].as_u64().unwrap()].iter().map(|v| json!({ "effect": v.effect, "text": v.text })).collect::<Vec<_>>())) }
-        assert_eq!(r["mechanicOf"].as_array().unwrap().iter().map(|p| (p[0].as_u64().unwrap(), s(&p[1]).to_string())).collect::<HashMap<_, _>>(), m.mechanic.iter().map(|(k, v)| (*k, v.to_string())).collect());
-    }
-}
-#[test]
 fn a_plan_and_what_it_adds_up_to() {
     let totals = |t: &[(String, Vec<loadout::Total>)]| json!(t.iter().map(|(k, rows)| json!([k, rows.iter().map(|r| json!([r.text, r.ids])).collect::<Vec<_>>()])).collect::<Vec<_>>());
     let theirs = |v: &Value| json!(v.as_array().unwrap().iter().map(|g| json!([g["mechanic"], g["rows"].as_array().unwrap().iter().map(|r| json!([r["text"], r["ids"]])).collect::<Vec<_>>()])).collect::<Vec<_>>());

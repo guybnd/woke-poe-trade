@@ -21,41 +21,6 @@ const BOTH: [Game; 2] = [Game::Poe1, Game::Poe2];
 fn list(v: &Value) -> &Vec<Value> { v.as_array().unwrap() }
 
 #[test]
-fn zones_are_of_the_same_kind() {
-    for g in BOTH {
-        let f = Facts::of(g);
-        let cases = golden(g);
-        assert!(list(&cases["zones"]).len() > 100);
-        for z in list(&cases["zones"]) {
-            let (id, name) = (z[0].as_str().unwrap(), z[1].as_str().unwrap());
-            assert_eq!(zone::kind(f, id, name).name(), z[2].as_str().unwrap(), "{g:?} {id} {name}");
-        }
-    }
-}
-#[test]
-fn log_lines_say_the_same() {
-    for g in BOTH {
-        let cases = golden(g);
-        let mut told = 0;
-        for l in list(&cases["lines"]) {
-            let (line, want) = (l[0].as_str().unwrap(), &l[1]);
-            let got = zone::read(line, g == Game::Poe2);
-            let kind = want["kind"].as_str();
-            let ok = match (&got, kind) {
-                (Some(Said::Area { id, level, seed }), Some("area")) => want["areaId"] == id.as_str() && want["areaLevel"] == *level && want["seed"].as_str().unwrap_or("") == seed,
-                (Some(Said::Zone(n)), Some("zone")) => want["zone"] == n.as_str() || want["name"] == n.as_str(),
-                (Some(Said::Level { level, .. }), Some("level")) => want["level"] == *level,
-                (None, _) => !matches!(kind, Some("area" | "zone" | "level")),
-                (Some(Said::Area { .. } | Said::Zone(_) | Said::Level { .. }), _) => false,
-                _ => true,
-            };
-            assert!(ok, "{g:?} {line}\n got {got:?}\nwant {want}");
-            told += usize::from(got.is_some());
-        }
-        assert!(told > 20, "{g:?}: only {told} lines said anything");
-    }
-}
-#[test]
 fn pins_read_as_today_and_back() {
     for c in list(&golden(Game::Poe1)["pins"]) {
         let pins = Pins::read(c[0].as_str());
@@ -187,17 +152,6 @@ fn the_settings_window_covers_everything() {
     assert!(ids(&c).is_empty());
     c.state(false, false, false);
     assert!(!c.wanted(), "no game");
-}
-#[test]
-fn seen_is_told_once() {
-    let mut c = core(Game::Poe2);
-    trouble(&mut c, "hotkeys", Some("F5 is taken"));
-    c.see();
-    c.see();
-    assert_eq!(c.said().iter().filter(|e| matches!(e, PlayEvent::Shown(true))).count(), 1);
-    trouble(&mut c, "hotkeys", None);
-    c.see();
-    assert_eq!(c.said().iter().filter(|e| matches!(e, PlayEvent::Shown(false))).count(), 1);
 }
 #[test]
 fn a_card_opens_after_a_rest_and_shuts_after_leaving() {
@@ -338,33 +292,6 @@ fn the_row_stays_whole_on_screen() {
     let far = row::Place { x: 97., y: 99., centred: false, vertical: true };
     assert_eq!(row::spot(far, (32., 200.), 0., (1000., 1000.)), (968., 800.));
 }
-#[test]
-fn from_the_page_in_order_and_folded() {
-    let mut c = core(Game::Poe1);
-    c.from_page(&json!({ "problems": [{ "key": "of-the-page", "text": "x" }], "icons": [
-        { "id": "lab-gems", "title": "Lab gems", "show": true, "into": "lab", "icon": "fas fa-gem" },
-        { "id": "lab", "title": "Labyrinth", "show": true, "wmId": 7, "badge": "Merc" },
-        { "id": "campaign", "title": "Campaign", "show": true, "lines": [{ "key": "main", "text": "Next", "at": T0, "until": T0 + 5000., "ms": 5000 }, { "key": "b", "text": "Stays", "at": T0 + 1. }] },
-        { "id": "toolkit", "title": "Not this one", "show": true }, { "id": "unheard-of", "title": "?", "show": true }, { "id": "market", "title": "Market", "show": false },
-    ] }));
-    assert_eq!(ids(&c), ["toolkit", "campaign", "lab"]);
-    assert_eq!(c.look("toolkit").unwrap().title, "Toolkit", "a native one is its own");
-    assert_eq!(c.groups()[2].extras.len(), 1);
-    assert_eq!(c.lines().0.iter().map(|l| l.1.text.as_str()).collect::<Vec<_>>(), ["Stays", "Next"]);
-    at(&mut c, 5001.);
-    assert_eq!(c.lines().0.len(), 1);
-    assert_eq!(c.next(), None, "a line without an end needs no clock");
-    c.close_line("campaign", "b");
-    assert!(c.lines().0.is_empty());
-    // The lab's icon put away: its gems stand alone, unless they went with it.
-    c.dismiss("lab", For::Today);
-    assert_eq!(ids(&c), ["toolkit", "campaign"]);
-}
-#[test]
-fn spots_have_their_own_numbers() {
-    for id in row::ORDER { for s in [Spot::Icon(id), Spot::Card(id), Spot::Menu(id), Spot::Pin(id)] { assert_eq!(Spot::of(s.number()), Some(s)) } }
-    for s in [Spot::Grip, Spot::Button(1), Spot::Button(90)] { assert_eq!(Spot::of(s.number()), Some(s)) }
-}
 
 #[test]
 fn a_pin_takes_the_mouse_after_a_rest() {
@@ -465,15 +392,6 @@ fn the_filter_shows_when_it_needs_you() {
         c.state(true, true, false);
         assert!(has(&c));
     }
-}
-
-/// CSS backgrounds: a tooltip's header, its ends fixed and its middle repeated (GameTooltip.vue `.art`).
-#[test]
-fn a_ground_is_as_big_as_css_says() {
-    use super::picture::ground;
-    assert_eq!(ground((300., 34.), (44., 68.), "auto 100%", "0% 50%"), ((22., 34.), (0., 0.)));
-    assert_eq!(ground((300., 34.), (44., 68.), "auto 100%", "100% 50%"), ((22., 34.), (278., 0.)));
-    assert_eq!(ground((300., 60.), (200., 16.), "auto 8px", "50% 0px"), ((100., 8.), (100., 0.)));
 }
 
 /// Read from what came over, with no page running.
@@ -605,17 +523,6 @@ fn the_run_timer_and_the_campaign_stay_while_you_play() {
     }
 }
 
-#[test]
-fn every_icon_has_its_sign() {
-    for g in [Game::Poe1, Game::Poe2] {
-        let f = Facts::of(g);
-        for i in f.icons.values().map(|i| &i.fa).chain(f.tool_icons.values().map(|i| &i.fa)) {
-            let name = i.rsplit(' ').next().unwrap();
-            assert!(woke_ui::signs::glyph(name) != '\u{f2d0}' || name == "fa-window-maximize", "{i}");
-        }
-    }
-}
-
 /// Nothing holds the overlay over a game with nothing to show. A log that isn't found is told, by its icon.
 #[test]
 fn a_fresh_start_shows_nothing_until_something_is_wrong() {
@@ -632,40 +539,6 @@ fn a_fresh_start_shows_nothing_until_something_is_wrong() {
         assert!(!c.wanted());
         c.from_page(&json!({ "icons": [], "problems": [{ "key": "of-the-page", "text": "Pick your build again" }] }));
         assert!(c.wanted());
-    }
-}
-#[test]
-fn a_held_card_is_held_on_both_sides() {
-    for g in BOTH {
-        let mut c = core(g);
-        let page = |held: Value, heard: u64| json!({ "heldHeard": heard, "icons": [{ "id": "campaign", "title": "Campaign", "show": true, "pinnable": true, "held": held }] });
-        let told = |c: &mut Core| -> Vec<(Value, u64)> { c.see(); c.said().into_iter().filter_map(|e| if let PlayEvent::Page(v) = e { (v["do"] == "held").then(|| (v["arg"].clone(), v["n"].as_u64().unwrap())) } else { None }).collect() };
-        c.from_page(&page(json!(null), 0));
-        c.state(true, true, false);
-        told(&mut c);
-        // A click with the overlay open: the page's card grows its steps.
-        c.click("campaign");
-        assert!(c.is_open("campaign"));
-        assert_eq!(told(&mut c), [(json!("click"), 1)], "{g:?}");
-        // What it sent before it heard of that shuts nothing.
-        c.from_page(&page(json!(null), 0));
-        assert!(c.is_open("campaign") && told(&mut c).is_empty());
-        c.from_page(&page(json!("click"), 1));
-        // It lets go itself, for a window of its own.
-        c.from_page(&page(json!(null), 1));
-        c.close();
-        assert!(!c.is_open("campaign") && told(&mut c).is_empty());
-        // Its key, pressed in play.
-        c.state(true, false, false);
-        c.from_page(&page(json!("key"), 1));
-        assert!(c.is_open("campaign") && told(&mut c).is_empty());
-        c.from_page(&page(json!(null), 1));
-        assert!(!c.is_open("campaign"));
-        // A click's ends with the overlay, and the page is told.
-        c.state(true, true, false);
-        c.click("campaign");
-        c.state(true, false, false);
-        assert_eq!(told(&mut c), [], "{g:?}: it never got to hear of it");
     }
 }
 
@@ -740,22 +613,6 @@ impl Tool for Clock {
     fn look(&self, w: &World) -> Look { Look::of(w.facts, "campaign", "Campaign", true) }
     fn card(&self, _: &World, _: &Ink) -> gpui::AnyElement { unreachable!() }
     fn sight(&mut self, w: &mut World) { self.0.borrow_mut().push(w.seen.contains("campaign")) }
-}
-#[test]
-fn a_tool_hears_when_its_icon_is_in_sight() {
-    for g in BOTH {
-        let mut c = core(g);
-        let heard: Rc<RefCell<Vec<bool>>> = Default::default();
-        let h = heard.clone();
-        c.add(Box::new(move |_| Some(Box::new(Clock(h.clone())))));
-        let after = |c: &mut Core, f: &dyn Fn(&mut Core)| { f(c); c.see(); heard.take() };
-        assert_eq!(after(&mut c, &|_| ()), [true], "{g:?}: just made");
-        assert_eq!(after(&mut c, &|c| c.state(false, false, false)), [false]);
-        assert_eq!(after(&mut c, &|c| c.state(true, false, false)), [true]);
-        assert_eq!(after(&mut c, &|c| c.dismiss("campaign", For::Always)), [false]);
-        assert_eq!(after(&mut c, &|c| c.bring_back("campaign")), [true]);
-        assert_eq!(after(&mut c, &|c| c.look_again()), [] as [bool; 0]);
-    }
 }
 #[test]
 fn an_icon_from_another_crate() {

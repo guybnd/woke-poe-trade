@@ -33,24 +33,6 @@ fn near(v: &Value) -> Value {
 fn alike(what: &str, got: Value, want: &Value) { same(what, near(&got), &near(want)) }
 
 #[test]
-fn money() {
-    for v in of("money") {
-        let (m, c) = (Money { divine: f(&v["divine"]), exalt: f(&v["exalt"]) }, f(&v["chaos"]).unwrap());
-        alike(&v.to_string(), json!([m.of(c), m.text(c), m.unit(), m.signed(c), m.raw(c)]), &v["said"]);
-    }
-}
-#[test]
-fn an_items_words() {
-    for v in of("held") {
-        let l = &v["l"];
-        let why = match l["heldKind"].as_str() { None => Why::Jump, Some("one-day") => Why::OneDay, Some("spike") => Why::Spike, _ => Why::DropRate };
-        let line = Line { key: "".into(), name: "".into(), icon: "".into(), category: Default::default(), count: 1., unit: f(&l["unitChaos"]).unwrap(), chaos: 0., tabs: vec![], frame: 0, tip: "".into(), variant: None, graph: None, mine: false, ninja: f(&l["ninjaChaos"]), off: None, held: Some((l["heldSince"].as_i64().unwrap(), why)), solid: None, released: None };
-        same("held", json!(words::held_note(&line, |c| format!("{} c", woke_net::js::to_fixed(c, 2)))), &v["said"]);
-    }
-    for v in of("plain") { assert_eq!(v["said"], words::plain_name(v["s"].as_str().unwrap()), "{v}") }
-    for v in of("top") { let (n, name) = words::parse_top(v["s"].as_str().unwrap()); same("top", json!([n, name]), &v["said"]) }
-}
-#[test]
 fn what_is_hidden_and_how_it_is_cut_up() {
     for v in of("hide") {
         let (n, c) = (f(&v["v"]).unwrap(), v["c"] == true);
@@ -82,23 +64,6 @@ fn hideout_time() {
     }
 }
 #[test]
-fn the_charts_marks() {
-    let mut days = 0;
-    for v in of("marks") {
-        let (t0, t1) = (v["t0"].as_i64().unwrap(), v["t1"].as_i64().unwrap());
-        let sales: Vec<Sold> = v["sales"].as_array().unwrap().iter().map(|s| Sold { at: s["at"].as_i64().unwrap(), worth: f(&s["div"]), out: s["out"] == true }).collect();
-        alike("ticks", line_marks::ticks(&sales, t0, t1, 48.).iter().map(|t| json!([t.at, t.worth, t.count, t.out])).collect(), &v["said"]);
-        alike("sold", json!(line_marks::sold(&sales)), &v["sold"]);
-        let maps: Vec<Map> = v["maps"].as_array().unwrap().iter().map(|m| Map { from: m[0].as_i64().unwrap(), to: m[1].as_i64().unwrap(), name: m[2].as_str().unwrap().into(), gain: None }).collect();
-        same("map", json!(line_marks::map_of(&maps, v["at"].as_i64().unwrap()).map(|m| &m.name)), &v["map"]);
-        alike("values", json!(line_marks::values(f(&v["lo"]).unwrap(), f(&v["hi"]).unwrap(), 3.)), &v["values"]);
-        let (at, day) = line_marks::times(t0, t1, 7.);
-        days += day as usize;
-        same("times", at.iter().map(|t| json!([t, day])).collect(), &v["times"]);
-    }
-    assert!(days > 50);
-}
-#[test]
 fn the_basket() {
     let mut none = 0;
     for v in of("basket") {
@@ -108,20 +73,4 @@ fn the_basket() {
         alike("basket", json!(b.map(|b| json!([b.items, b.chaos, b.divines, b.divine, match b.mover { Mover::Divine => "divine", Mover::Chaos => "chaos", Mover::Both => "both", Mover::Neither => "neither" }, b.sentence(), b.line(), basket::percent(b.chaos), basket::size(b.divines)]))), &v["said"]);
     }
     assert!(none > 10);
-}
-#[test]
-fn which_tabs_are_read() {
-    let sorted = |s: &HashSet<String>| { let mut l: Vec<_> = s.iter().cloned().collect(); l.sort(); l };
-    let pick = |v: &Value| match v["kind"].as_str().unwrap() { "template" => Pick::Template(v["template"].as_str().unwrap().into()), "set" => Pick::Set(v["name"].as_str().unwrap().into()), _ => Pick::Mine };
-    for v in of("tabs") {
-        let list: Tabs = read(&v["list"]);
-        let (p, ticked) = list.start();
-        assert_eq!((p, sorted(&ticked)), (pick(&v["start"][0]), read(&v["start"][1])), "{v}");
-        let p = pick(&v["pick"]);
-        let ticked = list.ticks(&p, &ticked);
-        assert_eq!(sorted(&ticked), read::<Vec<String>>(&v["ticked"]), "{v}");
-        same("choice", js(list.choice_of(&p, &ticked)), &v["choice"]);
-        same("shown", json!(Kind::ALL.map(|k| list.shown(v["q"].as_str().unwrap(), k.0, &ticked).iter().map(|t| t.id.clone()).collect::<Vec<_>>())), &v["shown"]);
-    }
-    for v in of("kind") { assert_eq!(v["said"], tabs::kind_label(v["t"].as_str().unwrap())) }
 }

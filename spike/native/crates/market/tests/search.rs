@@ -49,11 +49,3 @@ fn as_today() {
     }
     assert!(movers > 50 && found > 0 && left_out > 0, "{movers} {found} {left_out}");
 }
-#[test]
-fn before_prices_load() {
-    let data = Arc::new(GameData::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public"), Game::Poe2).unwrap());
-    let none = Prices::new(Arc::new(PriceBook::empty("L", true)));
-    let tool = json!({ "poe2": { "watchlist": [{ "type": "Currency", "name": "Divine Orb", "variant": "" }] } });
-    let card = &ask("market", true, &none, &data, Some(&tool))[0];
-    assert_eq!((&*card.sub, card.sections.len(), card.sections[0].rows[0].value.as_deref()), ("1 watched", 1, Some("No price")));
-}

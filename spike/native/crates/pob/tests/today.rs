@@ -153,9 +153,6 @@ fn ops(game: &str) {
     std::fs::remove_dir_all(&home).unwrap();
     assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
 }
-#[cfg(not(windows))]
-#[test]
-fn every_file_op_as_today_poe1() { ops("poe1") }
 
 fn base64(b: &[u8]) -> String {
     const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

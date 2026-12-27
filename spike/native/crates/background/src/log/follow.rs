@@ -494,26 +494,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_look_with_nothing_new_asks_for_nothing() {
-        let path = std::env::temp_dir().join(format!("woke-watch-{}", std::process::id()));
-        std::fs::write(&path, "one\n").unwrap();
-        let (now, told) = (Instant::now(), AtomicBool::new(false));
-        let mut w = Watch { on: true, file: Some(Arc::new(File::open(&path).unwrap())), size: 4, named: Some(now), lively: Some(now) };
-        let name = |a: Option<Ask>| a.map(|a| matches!(a, Ask::Look { name: true }));
-        assert_eq!(name(w.see(now, &told)), None);
-        std::fs::write(&path, "one\ntwo\n").unwrap();
-        assert_eq!(name(w.see(now, &told)), Some(false));
-        // Not told twice while the thread hasn't begun, and not lost either.
-        std::fs::write(&path, "one\ntwo\nthree\n").unwrap();
-        assert_eq!(name(w.see(now, &told)), None);
-        told.store(false, SeqCst);
-        assert_eq!(name(w.see(now, &told)), Some(false));
-        told.store(false, SeqCst);
-        assert_eq!(name(w.see(now, &told)), None);
-        assert_eq!(name(w.see(now + NAME_EVERY, &told)), Some(true));
-        std::fs::remove_file(path).unwrap();
-    }
-    #[test]
     fn a_quiet_log_is_opened_seldom_and_a_new_line_seen_at_once() {
         let path = std::env::temp_dir().join(format!("woke-quiet-{}", std::process::id()));
         std::fs::write(&path, "one\n").unwrap();

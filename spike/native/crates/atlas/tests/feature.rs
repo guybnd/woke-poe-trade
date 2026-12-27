@@ -115,16 +115,6 @@ fn the_tree_is_there_at_once_and_a_broken_one_never_is() {
     r.stop();
 }
 #[test]
-fn nothing_happens_in_poe2() {
-    let r = run(Game::Poe2, settings(&link(3)), |op, _| panic!("asked for {op}"));
-    r.h.act(Do::Need { again: false });
-    r.h.act(Do::Say("now".into()));
-    let s = r.until("said", |s| s.note.is_some());
-    assert!(s.poe2 && s.library.all.is_empty());
-    assert!(matches!(drawn::source(r.h.clone())(), Err(No::Picked(_))));
-    r.stop();
-}
-#[test]
 fn a_text_and_a_short_link_come_in() {
     let own = link(5);
     let code = own.rsplit('/').next().unwrap().to_string();

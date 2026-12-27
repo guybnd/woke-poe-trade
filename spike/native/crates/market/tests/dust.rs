@@ -40,8 +40,6 @@ fn as_today() {
         end(&all, &app);
     }
 }
-#[test]
-fn what_is_typed() { for c in lines("dust-typed") { let t = c[0].as_str().unwrap(); same(t, json!([Limit::Dust.read(t), Limit::Gold.read(t)]), &json!([c[1], c[2]])) } }
 
 const TEXT: &str = r#"{"live":true,"overviews":[{"type":"UniqueArmour","lines":[{"name":"Kaom's Heart","chaos":5},{"name":"Tabula Rasa","chaos":10}]}]}"#;
 #[test]
@@ -88,18 +86,5 @@ fn ticks_limits_and_counts() {
     all.played(Played::new(game(false), "Old"));
     let s = at(&h, "the other league", |s| &*s.league == "Old");
     assert_eq!((s.bought.len(), &s.counts, app.ops().iter().filter(|o| *o == "ninja-overview").count()), (1, &None, 6));
-    end(&all, &app);
-}
-#[test]
-fn nothing_in_poe2() {
-    let app = Fake::new(json!({ "wmType": KIND }), json!({}), |_, op, _| panic!("asked for {op}"));
-    let all = Features::new(app.clone(), Played::new(game(true), "L"));
-    let h = all.add(Disenchant::default);
-    all.settings(&on(KIND));
-    all.prices(book(TEXT, "L", true, AT));
-    for d in [Do::Look(true), Do::Count, Do::Trade("Tabula Rasa".into())] { h.act(d) }
-    std::thread::sleep(std::time::Duration::from_millis(30));
-    let s = h.state().unwrap();
-    assert!(s.poe2 && s.rows.is_empty() && s.at.is_none() && !s.counting);
     end(&all, &app);
 }

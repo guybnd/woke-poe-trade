@@ -47,8 +47,3 @@ pub fn said(e: &io::Error, call: &str, path: Option<&Path>, to: Option<&Path>) -
     }
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-}

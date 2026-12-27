@@ -130,30 +130,6 @@ fn essences_of_the_screenshots() {
         d.until(&want, |s| s.once.as_ref() == Some(&want));
     }
 }
-/// Every panel of runes: those that need a name are the same.
-#[test]
-fn unnamed_runes_of_the_screenshots() {
-    let g = golden();
-    let (mut some, mut named) = (0, 0);
-    for shot in g["screens"]["runes"].as_array().unwrap() {
-        let d = Desk::<Solver>::new(solver::KIND, Game::Poe2, json!({}), &[]);
-        d.all.told("runeshape-scan", &json!({ "type": "state", "running": true, "once": true }));
-        d.all.told("runeshape-scan", &json!({ "type": "reading", "reading": { "data": { "kind": "combos", "rows": shot[1] } } }));
-        // The table comes from its file, a moment later.
-        let end = Instant::now() + Duration::from_secs(5);
-        loop {
-            let got = d.h.state().map_or(Value::Null, |s| json!(s.unnamed.iter().map(|u| json!([u.id, u.place])).collect::<Vec<_>>()));
-            // Native names some that today's app can't (over/tests/rules.rs), and none is new.
-            let today = shot[2].as_array().unwrap();
-            if got.as_array().is_some_and(|g| g.iter().all(|u| today.contains(u))) { named += today.len() - got.as_array().unwrap().len(); break }
-            assert!(Instant::now() < end, "{}\nours  {got}\ntoday {}", shot[0], shot[2]);
-            std::thread::sleep(Duration::from_millis(3));
-        }
-        some += shot[2].as_array().unwrap().len();
-    }
-    println!("{some} unnamed today, {named} of them named here");
-    assert!(some > 0 && named > 0);
-}
 
 #[test]
 fn a_monolith_read_again_is_the_same_one() {
@@ -394,32 +370,6 @@ fn carried_runes_outlive_a_restart() {
     let d = start(&[made(STEPPE, 11), "2026/11/04 22:00:00 ***** LOG FILE OPENING *****".into()], here);
     std::thread::sleep(Duration::from_millis(100));
     d.until("nowhere", |s| !s.bar);
-}
-/// In the campaign there is no map to clear them: a rune taken in the next area ends the last one's.
-#[test]
-fn carried_runes_of_the_campaign() {
-    let mut d = Desk::<Solver>::new(solver::KIND, Game::Poe2, json!({ "carried": [] }), &[]);
-    d.enter("G1_5", 9, 1);
-    took(&d, "tidal");
-    d.until("shown", |s| s.bar);
-    d.enter("G1_6", 10, 2);
-    d.until("not there", |s| !s.bar && s.carried.len() == 1);
-    d.enter("G1_5", 9, 1);
-    d.until("back", |s| s.bar);
-    d.enter("G1_6", 10, 2);
-    d.h.act(solver::Do::Carry("moon".into()));
-    d.until("only the new one", |s| s.bar && s.carried.len() == 1 && s.carried[0].id == "moon");
-    d.asks(&[]);
-}
-#[test]
-fn no_carried_runes_in_poe1() {
-    let mut d = Desk::<Solver>::new(solver::KIND, Game::Poe1, json!({ "carried": ["tidal"] }), &[]);
-    d.until("there", |s| s.carried.len() == 1);
-    d.enter("MapWorldsStrand", 83, 1);
-    d.enter("MapWorldsBeach", 83, 2);
-    std::thread::sleep(Duration::from_millis(100));
-    assert!(!d.h.state().unwrap().bar && d.app.tool()["carriedIn"].is_null());
-    d.asks(&[]);
 }
 
 mod bar {

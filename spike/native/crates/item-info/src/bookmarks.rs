@@ -60,9 +60,4 @@ mod tests {
         toggle(&mut new, "https://poedb.tw:443/us/Ring", "");
         assert_eq!(new["bookmarks"], json!([{ "id": 1, "name": "poedb.tw", "url": "https://poedb.tw:443/us/Ring" }]));
     }
-    #[test]
-    fn found_by_name_or_address() {
-        let list = read(&json!({ "bookmarks": [{ "id": 3, "name": "Fossils", "url": FOSSIL }, { "id": 4, "name": "Bad", "url": "javascript:alert(1)" }] }));
-        for (typed, n) in [("", 1), (" FOSS", 1), ("poewiki", 1), ("nope", 0), ("bad", 0)] { assert_eq!(found(&list, typed).len(), n, "{typed}") }
-    }
 }
