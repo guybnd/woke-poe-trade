@@ -78,6 +78,7 @@ fn keep(w: &Window) {
     write(&file, &DID.with_borrow(|did| json!({ "look": std::env::var("LOOK").unwrap_or_default(), "kind": kind, "at": at, "front": w.is_window_active(), "did": did })));
 }
 
+const OS: OperatingSystem = if cfg!(windows) { OperatingSystem::Windows } else { OperatingSystem::Linux };
 /// One thing that was done, done again.
 fn again(e: &Value, w: &mut Window, cx: &mut App) {
     let at = |v: &Value| point(px(v[0].as_f64().unwrap_or(0.) as f32), px(v[1].as_f64().unwrap_or(0.) as f32));
@@ -100,7 +101,7 @@ fn again(e: &Value, w: &mut Window, cx: &mut App) {
         w.dispatch_event(PlatformInput::Scroll(ScrollEvent { position: p, delta, modifiers, ..Default::default() }), cx);
     } else if let Some(p) = e.get("move").map(at) {
         moved(p, None, cx)
-    } else if let Some(k) = e["key"].as_str().and_then(|k| Keystroke::parse(k).ok()) {
+    } else if let Some(k) = e["key"].as_str().and_then(|k| Keystroke::parse_with_os(k, OS).ok()) {
         let typed = e["typed"].as_str().map(str::to_string);
         w.dispatch_keystroke(Keystroke { key_char: typed.or(k.key_char.clone()), ..k }, cx);
     }
@@ -136,7 +137,7 @@ async fn work(win: AnyWindowHandle, words: &[String], cx: &mut AsyncApp) -> Resu
         let to = words.next().ok_or(format!("{what} what?"))?;
         settled(win, 60, cx).await;
         let steps: Vec<Value> = match what.as_str() {
-            "key" => { Keystroke::parse(to).map_err(|e| e.to_string())?; vec![json!({ "key": to })] }
+            "key" => { Keystroke::parse_with_os(to, OS).map_err(|e| e.to_string())?; vec![json!({ "key": to })] }
             "type" => to.chars().map(|c| json!({ "key": match c { ' ' => "space".into(), c => c.to_lowercase().to_string() }, "typed": c.to_string() })).collect(),
             "click" | "right" | "hover" | "scroll" => {
                 let at = place(to, win, cx).ok_or_else(|| format!("no \"{to}\" here. There is: {}", names()))?;
@@ -177,16 +178,16 @@ pub fn open(title: String, size: Size<Pixels>, cx: &mut App, make: impl FnOnce(&
         window_bounds: Some(bounds), focus, show: pic.is_none(),
         titlebar: Some(TitlebarOptions { title: Some(title.into()), ..Default::default() }), ..Default::default()
     }, move |w, cx| { let stage = make(w, cx); cx.new(|_| stage) });
-    let stage = opened.unwrap_or_else(|e| panic!("no window: {e}"));
-    let win: AnyWindowHandle = stage.into();
-    #[cfg(windows)]
-    if let Some(file) = pic { return cx.spawn(async move |cx| std::process::exit(pictured(win, &file, cx).await)).detach() }
-    #[cfg(not(windows))]
-    let _ = pic;
-    let Some(folder) = folder else { return };
     // The one that started this is gone, so nobody would ever close it.
-    std::thread::spawn(|| { let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink()); std::process::exit(0) });
+    if folder.is_some() { std::thread::spawn(|| { let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink()); std::process::exit(0) }); }
     cx.spawn(async move |cx| {
+        let stage = opened.await.unwrap_or_else(|e| panic!("no window: {e}"));
+        let win: AnyWindowHandle = stage.into();
+        #[cfg(windows)]
+        if let Some(file) = pic { std::process::exit(pictured(win, &file, cx).await) }
+        #[cfg(not(windows))]
+        let _ = pic;
+        let Some(folder) = folder else { return };
         settled(win, 40, cx).await;
         let did = before.map(|b| b["did"].as_array().cloned().unwrap_or_default()).unwrap_or_default();
         for e in &did { let _ = win.update(cx, |_, w, cx| again(e, w, cx)); drawn(win, cx).await }
@@ -200,7 +201,7 @@ pub fn open(title: String, size: Size<Pixels>, cx: &mut App, make: impl FnOnce(&
             keep(w);
             cx.notify();
         });
-        cx.update(|cx| cx.intercept_keystrokes(|e, w, _| note(json!({ "key": e.keystroke.unparse(), "typed": e.keystroke.key_char }), w)).detach());
+        cx.update(|cx| cx.intercept_keystrokes(|e, w, _| note(json!({ "key": e.keystroke.unparse(OS), "typed": e.keystroke.key_char }), w)).detach());
         println!("look open");
         let mut said = Value::Null;
         loop {

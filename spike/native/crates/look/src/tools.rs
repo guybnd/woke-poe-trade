@@ -126,7 +126,11 @@ pub fn market(ask: &Ask, w: &mut Window, cx: &mut App) -> AnyView {
     items(ask);
     let book = prices(ask);
     fn saved(op: &str, _: &Value) -> Option<Value> { Some(match op { "market-save" => Value::Null, "market-latest" | "market-daily-date" | "market-daily-item" => json!([]), _ => return None }) }
-    desk(ask, plain(), Box::new(saved), woke_market::Market::default, move |a| a.prices(book), woke_market::ui::MarketWindow::new, w, cx)
+    // Made before the window, which looks back in what it saved.
+    let past = std::rc::Rc::new(std::cell::OnceCell::new());
+    let mine = past.clone();
+    let ready = move |a: &Features| { let _ = past.set(a.add(woke_market::Recorder::default)); a.settings(&|_| true); a.prices(book) };
+    desk(ask, plain(), Box::new(saved), woke_market::Market::default, ready, move |at, h, w, cx| woke_market::ui::MarketWindow::new(at, h, mine.get().expect("the saved prices").clone(), w, cx), w, cx)
 }
 #[cfg(feature = "boss-runs")]
 pub fn boss_runs(ask: &Ask, w: &mut Window, cx: &mut App) -> AnyView {
