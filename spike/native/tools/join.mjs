@@ -3,10 +3,12 @@
 //   node tools/join.mjs             the newest release branch goes into this one, the picked tests run on the
 //                                   joined code (affected.mjs), then it is pushed
 //   node tools/join.mjs --try       all of it but the push
+//   node tools/join.mjs --behind    lets every feature in line go first: for clean-up. A change of tools does by itself
 //
 // - Conflicts: nothing changes, it names the files. Merge origin/native-release-prep by hand and start it again.
 // - Code that affected.mjs --run has passed already isn't tested twice.
-// - Somebody else was quicker: it takes theirs in and tests again, three times at most.
+// - One after the other, by who came first (place.mjs): the others test their own code meanwhile, and wait before the push.
+// - Somebody else was quicker all the same: it takes theirs in and tests what theirs reaches.
 // - The push starts nothing on GitHub, as no workflow listens to this branch: all tests run there once per release, and
 //   nobody waits for them. So its commits carry no [skip ci]: with that, the release's pull request would get no checks.
 // - It ends with where the feature's time went (times.mjs). When its first line says TELL GUY, do that at once.
@@ -20,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { passed, remember, sum } from './passed.mjs'
 import { keep, lines, note, now } from './times.mjs'
 import { devbox } from './devbox.mjs'
+import { takePlace } from './place.mjs'
 import { madeFrom } from './dock-data.mjs'
 import { runnerTests, runScriptTests } from './script-tests.mjs'
 import { affected, changedFiles, modules } from './affected.mjs'
@@ -34,14 +37,26 @@ const check = theirs => { const box = devbox(native), { files } = changedFiles([
 
 const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || madeFrom(files) || runnerTests(files).length > 0 || files.some(f => f.endsWith('Cargo.lock')) }
 
-/** `test`: 0 when the tests passed, for the test of this. `scripts`: the same for the script tests, by the files that changed. */
-export function join (cwd, { dry = false, test = check, scripts = () => 0, reaches, say = console.log } = {}) {
+/** The place in line of a change of these files. */
+export function placeOf (files, behind, all = modules()) {
+  const a = affected(files, all), tests = a.everything ? ['*'] : a.tests
+  return { behind: behind || !(tests.length + a.check.length), tests, reaches: a.everything ? ['*'] : [...a.tests, ...a.check] }
+}
+
+/** `test`: 0 when the tests passed, for the test of this. `scripts`: the same for the script tests, by the files that changed.
+    `line`: takes the place in line, or null without one. */
+export function join (cwd, how = {}) {
+  let place
+  try { return joined(cwd, { ...how, line: (...a) => { place = how.line?.(...a); return place } }) } finally { place?.done() }
+}
+function joined (cwd, { dry = false, test = check, scripts = () => 0, reaches, line, say = console.log }) {
   const began = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const ok = (...a) => { try { git(...a); return true } catch { return false } }
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
   if (branch === 'HEAD' || branch === 'master' || branch.startsWith('native-release')) return say(`STOPPED: ${branch} isn't a feature's branch`), 2
   if (git('status', '--porcelain')) return say('STOPPED: commit your changes first'), 2
+  let place
   for (let round = 1; round <= ROUNDS; round++) {
     git('fetch', '-q', 'origin', TARGET)
     const theirs = git('rev-parse', `origin/${TARGET}`)
@@ -54,6 +69,7 @@ export function join (cwd, { dry = false, test = check, scripts = () => 0, reach
       return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${TARGET} by hand, then start this again.`), 1
     }
     const was = sum(cwd), files = git('diff', '--name-only', theirs, 'HEAD').split('\n').filter(Boolean)
+    if (!dry) place ??= line(branch, files) ?? { turn: () => false }
     if (scripts(files)) return say('STOPPED: a script test failed on the joined code (see above). Nothing was pushed.'), 1
     if (reaches && !reaches(files)) say('Nothing here that a test could notice.')
     else if (passed(cwd, was, reaches)) say('What the tests need passed them already.')
@@ -66,6 +82,8 @@ export function join (cwd, { dry = false, test = check, scripts = () => 0, reach
     // One commit on the release branch per feature.
     const commit = git('commit-tree', 'HEAD^{tree}', '-p', theirs, '-p', 'HEAD', '-m', own, '-m', `Joined from ${branch}.`)
     if (dry) return say(`Would push ${commit.slice(0, 9)} to ${TARGET}: ${own}`), 0
+    // Those ahead may have gone in meanwhile: then theirs comes in first. That is no round of its own.
+    if (place.turn()) { git('fetch', '-q', 'origin', TARGET); if (git('rev-parse', `origin/${TARGET}`) !== theirs) { round--; continue } }
     if (ok('push', '-q', 'origin', `${commit}:refs/heads/${TARGET}`)) {
       note(cwd, 'join', began)
       const times = now(cwd)
@@ -82,4 +100,4 @@ export function join (cwd, { dry = false, test = check, scripts = () => 0, reach
   return say(`STOPPED: the release branch moved ${ROUNDS} times. Start this again.`), 1
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = join(native, { dry: process.argv.includes('--try'), scripts: runScriptTests, reaches })
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = join(native, { dry: process.argv.includes('--try'), line: (branch, files) => takePlace(native, { branch, ...placeOf(files, process.argv.includes('--behind')) }), scripts: runScriptTests, reaches })

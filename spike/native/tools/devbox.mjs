@@ -21,11 +21,14 @@ export function devbox (cwd) {
   } catch { return null }
 }
 
+/** What ssh needs to get there without asking anybody. */
+export const reach = box => ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8']
+
 /** 0: passed there. 1: failed there. 3: nothing was checked, as there is no devbox or it doesn't answer. */
 export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = console.log } = {}) {
   if (!box) return 3
   const from = Date.now(), git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
-  const how = ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8'], [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : process.platform === 'linux' ? ['setsid', '--wait', 'bash'] : ['bash']
+  const how = reach(box), [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : process.platform === 'linux' ? ['setsid', '--wait', 'bash'] : ['bash']
   onto ??= git(['merge-base', 'origin/native-release-prep', 'HEAD'])
   const was = sum(cwd)
   const commit = git(['commit-tree', was, '-p', onto, '-m', 'Check'])
