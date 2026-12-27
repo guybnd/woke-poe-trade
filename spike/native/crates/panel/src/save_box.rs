@@ -87,7 +87,7 @@ pub fn bookmark(high: f32, saved: bool, press: impl Fn(Bounds<Pixels>, &mut Wind
 }
 
 impl Panel {
-    /// Where searches are saved. Without it, or without a Trade searches window, there is no bookmark.
+    /// Where searches are saved. Without it (Trade searches is switched off) there is no bookmark.
     pub fn with_searches(mut self, searches: Searches, cx: &mut Context<Self>) -> Panel {
         self.saving = Saving::new(searches, cx);
         if let Some(s) = &self.saving { cx.observe(s, |this: &mut Panel, _, cx| { this.saved_shown(cx); cx.notify() }).detach() }

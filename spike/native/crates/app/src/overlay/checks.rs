@@ -42,7 +42,7 @@ impl Overlay {
         let s = self.settings.borrow();
         let (settings, this) = (self.settings.clone(), cx.weak_entity());
         let searches: Searches = Rc::new(move |edit, cx| {
-            let changed = settings.borrow_mut().widget_mut(TRADE_SEARCHES).is_some_and(edit);
+            let changed = woke_price::saved_search::in_window(&mut settings.borrow_mut().value, edit);
             if !changed { return }
             // The check asking is in use until this is done.
             let this = this.clone();
