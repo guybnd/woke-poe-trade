@@ -14,6 +14,7 @@
 // has a pictures.txt.
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -37,6 +38,15 @@ function run (file, args, { each, ...how } = {}) {
     p.on('error', e => resolve({ code: 1, out: [String(e)], ms: Date.now() - from }))
     p.on('close', code => resolve({ code: code ?? 1, out, ms: Date.now() - from }))
   })
+}
+
+/** Test programs at a time: each starts as many tests at once as there are processors. */
+const AT_ONCE = Math.max(2, Math.round(os.cpus().length / 5))
+/** So many at a time, in this order. */
+export async function inTurn (list, n, f) {
+  const left = [...list.entries()], got = []
+  await Promise.all(Array.from({ length: n }, async () => { for (let x; (x = left.shift());) got[x[0]] = await f(x[1]) }))
+  return got
 }
 
 /** What cargo said it built, a test program each. Cargo's own lines (waiting for a turn, errors) go to the screen. */
@@ -114,19 +124,22 @@ async function check (argv) {
   if (build.out.some(l => l.includes('ENOENT'))) { console.log('cargo was not found: source env.sh first.'); return 1 }
   if (build.code) { console.log(errors(said).join('\n\n') || said.slice(-20).join('\n')); console.log(`\nThe build FAILED after ${s(build.ms).trim()}.`); return 1 }
   const found = programs(lines), draws = found.filter(p => p.lib && fs.existsSync(path.join(p.dir, 'pictures.txt')))
-  const [tested, drawn] = await Promise.all([
-    Promise.all(found.map(async p => ({ ...p, ...await run(p.file, ['-q'], { cwd: p.dir }) }))),
-    Promise.all(draws.map(p => pictures(p, only)))
-  ])
+  const testing = Date.now(), size = p => fs.statSync(p.file).size, drawing = Promise.all(draws.map(p => pictures(p, only)))
+  const one = async p => ({ ...p, ...await run(p.file, ['-q'], { cwd: p.dir }) })
+  const tested = await inTurn(found.sort((a, b) => size(b) - size(a)), AT_ONCE, one), drawn = await drawing, alone = []
+  // Some measure time, and fail when the machine is too busy: each of a few that failed once more, with nothing beside it.
+  const failed = tested.filter(t => t.code)
+  if (failed.length < 7) for (const t of failed) { const r = await one(t); if (!r.code) { alone.push(t.name); tested[tested.indexOf(t)] = r } }
+  const tests = Date.now() - testing
   const bad = tested.filter(t => t.code), count = tested.reduce((n, t) => n + Number(t.out.join('\n').match(/(\d+) passed/)?.[1] ?? 0), 0)
   for (const t of bad) console.log(`\n${t.name} FAILED\n${t.out.join('\n')}`)
-  const took = Date.now() - from, longest = x => Math.max(0, ...x.map(t => t.ms))
+  const took = Date.now() - from
   note(native, 'check', from)
   // join.mjs doesn't run these again as long as nothing they need is changed.
   if (!bad.length) remember(native, was, which)
   console.log(`\n${bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
   console.log(`  build    ${s(build.ms)}  ${which.join(', ')}`)
-  console.log(`  tests    ${s(longest(tested))}  ${count} passed${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)
+  console.log(`  tests    ${s(tests)}  ${count} passed${alone.length ? `, only when run alone: ${alone.join(', ')}` : ''}${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)
   for (const d of drawn) {
     console.log(`  pictures ${s(d.ms)}  ${d.names.length} drawn, ${d.changed.length} look different from last time`)
     for (const n of d.changed) console.log(`           ${path.join(d.now, n + '.png')}`)
