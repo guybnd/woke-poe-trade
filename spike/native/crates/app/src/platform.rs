@@ -2341,12 +2341,11 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     let now = since_start();
     with(|s| { s.hotkey = (now, keys); s.plays_on.hotkey(main, at) });
     LAST_KEY.store(now.as_millis() as u64, Ordering::Relaxed);
-    // An item's Alt goes up for the copy itself, and is watched from then on.
     let copies = matches!(hk.action, Action::CopyItem { .. });
     // The Ctrl that is down is that of a copy under way.
     let ours = with(|s| s.lifted.has_ctrl());
-    let up: Vec<INPUT> = parts.iter().rev().filter(|k| if hk.keep_mod_keys { mod_vk(k).is_none() } else { !(copies && (**k == "Alt" || **k == "Ctrl" && ours)) })
-        .filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).map(|v| key(v, false)).collect();
+    let ups = keyboard::lets_go(&parts, hk.keep_mod_keys, copies, ours);
+    let up: Vec<INPUT> = ups.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).map(|v| key(v, false)).collect();
     // Alt among them: it isn't pressed again.
     if !hk.keep_mod_keys && !copies { with(|s| s.lifted.forget(End::Taken)); check_again() }
     send_keys(&up);
