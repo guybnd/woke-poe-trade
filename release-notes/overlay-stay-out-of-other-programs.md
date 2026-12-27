@@ -1,0 +1,1 @@
+- **Overlay:** After switching to another program with a price check still open, moving the mouse could bring the game in front of that program, or turn the app's hotkeys on there. Both now wait until you're back in the game.

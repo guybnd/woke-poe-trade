@@ -17,7 +17,7 @@ Read by the global pick-page skill. Keep it short; update it in the PR that chan
 - `In game · PoE 2 · <what>` / `Woke overlay · PoE 2 · <tool>` when a section is about PoE 2.
 
 ## Screenshots
-- Running overlay: CDP at 127.0.0.1:9333 on the dev build (`woke-dev.cmd status`). Never open extra windows over PoE while Guy plays.
+- Never open extra windows over PoE while Guy plays.
 - Fake-game specs (`testing/`) for screens that need game state. Most mocks are rebuilt from theme.css and game-look.css without a screenshot.
 
 ## Words

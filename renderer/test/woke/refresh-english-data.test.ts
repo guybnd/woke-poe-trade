@@ -1,15 +1,40 @@
 // scripts/refresh-english-data.mjs: what a refresh writes over the shipped files.
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import fs, { readFileSync } from 'node:fs'
+import os from 'node:os'
 import { join } from 'node:path'
 import * as script from '../../../scripts/refresh-english-data.mjs'
 import { buildStats } from '../../scripts/poe2-stat-build.mjs'
 import { finishSources, rebuiltItems } from '../../scripts/refresh-poe2-data.mjs'
 import { readSnapshot, shortGroups } from '../../../scripts/poe2-trade-sync.mjs'
 
-const { settle, moreThanDate, bodyOf, newClashes } = script as any
+const { settle, moreThanDate, bodyOf, newClashes, filesIn, differ, putFolder } = script as any
 const nd = (...rows: any[]) => rows.map(r => JSON.stringify(r)).join('\n') + '\n'
 const item = (name: string, more: any = {}) => ({ name, refName: name, namespace: 'ITEM', ...more })
+
+describe('a folder of pictures', () => {
+  it('a list checked out with Windows line endings is no change', () => {
+    const list = (text: string) => new Map([['art/files.json', Buffer.from(text)]])
+    expect(differ(list('["a"]\r\n'), list('["a"]\n'))).toEqual([])
+    expect(differ(list('["a"]\r\n'), list('["b"]\n'))).toEqual(['art/files.json'])
+  })
+  it('names what a run added, took or changed, and a failed run puts it all back', () => {
+    const root = fs.mkdtempSync(join(os.tmpdir(), 'woke-pictures-'))
+    try {
+      fs.mkdirSync(join(root, 'art/a'), { recursive: true })
+      for (const n of ['kept', 'gone', 'other']) fs.writeFileSync(join(root, `art/a/${n}.png`), n)
+      const had = filesIn('art', root)
+      expect(differ(had, filesIn('art', root))).toEqual([])
+      fs.rmSync(join(root, 'art/a/gone.png'))
+      fs.writeFileSync(join(root, 'art/a/other.png'), 'new look')
+      fs.mkdirSync(join(root, 'art/b'))
+      fs.writeFileSync(join(root, 'art/b/new.png'), 'new')
+      expect(differ(had, filesIn('art', root))).toEqual(['art/a/gone.png', 'art/a/other.png', 'art/b/new.png'])
+      putFolder('art', had, root)
+      expect(differ(had, filesIn('art', root))).toEqual([])
+    } finally { fs.rmSync(root, { recursive: true, force: true }) }
+  })
+})
 
 describe('settle', () => {
   const a = item('Iron Ring', { tags: ['ring', 'low'] })

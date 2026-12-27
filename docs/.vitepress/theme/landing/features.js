@@ -499,7 +499,7 @@ export const FEATURES = [
     poe2: 'The build\'s gems by the uncut gem that cuts each: skill, spirit or support, and the level it has to be. Click one once you have it.' },
   { id: 'tree', name: 'Passive tree',
     poe1: 'The build\'s tree over the game. Step through its loadouts, with the points each one adds or drops marked.',
-    poe2: 'The build\'s tree over the game, with the passives of each weapon set ringed.' },
+    poe2: 'The build\'s tree over the game. Passives that only count for one weapon set are ringed in that set\'s colour.' },
   { id: 'character', name: 'Your character',
     poe1: 'Your own character beside the build: resistances, attributes, gems you can\'t use yet and the gear still to buy. It reads the character once you sign in to pathofexile.com.',
     poe2: 'Your own character beside the build: resistances, attributes, skills you can\'t use yet and the gear still to buy.' },

@@ -232,10 +232,14 @@ export function toggleWeaponClass (p: Presets, buildWeapons: string[] | null, cl
 }
 
 // Look, cluster prices and chancing bases are on from the start, so they only
-// count once changed from it.
-export const asShipped = (p: Presets, k: string): boolean => k === 'look'
-  ? !lookChanges(p.look)
-  : (k === 'clusterPrices' || k === 'chancing') && JSON.stringify(p[k]) === JSON.stringify(defaultPresets()[k])
+// count once changed from it. A number a save is too old to have (chancing's
+// `chase`) reads as shipped.
+export const asShipped = (p: Presets, k: string): boolean => {
+  if (k === 'look') return !lookChanges(p.look)
+  if (k !== 'clusterPrices' && k !== 'chancing') return false
+  const fresh = defaultPresets()[k]
+  return JSON.stringify({ ...fresh, ...p[k] }) === JSON.stringify(fresh)
+}
 const ON_FROM_START = ['look', 'clusterPrices', 'chancing']
 export function presetsOn (p: Presets): boolean {
   return Object.entries(p).some(([k, v]) => ON_FROM_START.includes(k) ? !asShipped(p, k) : v.on)

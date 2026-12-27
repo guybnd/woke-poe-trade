@@ -22,6 +22,7 @@ export interface RumourPanelGeometry {
 // The header's letters: near-white, unsaturated.
 const LETTER_MIN_V = 0.78
 const LETTER_MAX_S = 0.1
+const LETTER_MIN_CHANNEL = Math.floor(255 * LETTER_MIN_V * (1 - LETTER_MAX_S))
 // Parchment rows: unsaturated, mid-bright.
 const PARCH_MIN_V = 0.42
 const PARCH_MAX_V = 0.86
@@ -37,38 +38,32 @@ const LINE_MIN_H = 0.012
 const MAX_RUMOURS = 5
 const LINE_TARGET_H = 34
 
-function pixel (img: ImageData, x: number, y: number): { s: number, v: number } {
-  const i = (y * img.width + x) * 4
-  const b = img.data[i]
-  const g = img.data[i + 1]
-  const r = img.data[i + 2]
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  return { v: max / 255, s: max === 0 ? 0 : (max - min) / max }
-}
-
-function isLetter (img: ImageData, x: number, y: number) {
-  const p = pixel(img, x, y)
-  return p.v >= LETTER_MIN_V && p.s <= LETTER_MAX_S
-}
-
 function isParch (img: ImageData, x: number, y: number) {
-  const p = pixel(img, x, y)
-  return p.v >= PARCH_MIN_V && p.v <= PARCH_MAX_V && p.s <= PARCH_MAX_S
+  const i = (y * img.width + x) * 4
+  const max = Math.max(img.data[i], img.data[i + 1], img.data[i + 2])
+  const v = max / 255
+  return v >= PARCH_MIN_V && v <= PARCH_MAX_V && (max - Math.min(img.data[i], img.data[i + 1], img.data[i + 2])) / max <= PARCH_MAX_S
 }
 
 function isInk (img: ImageData, x: number, y: number) {
-  return pixel(img, x, y).v <= INK_MAX_V
+  const i = (y * img.width + x) * 4
+  return Math.max(img.data[i], img.data[i + 1], img.data[i + 2]) / 255 <= INK_MAX_V
 }
 
-// Longest run of `test` pixels on row y between x0 and x1, allowing gaps of
-// `gap` (the button's letters break it).
-function longestRun (img: ImageData, y: number, x0: number, x1: number, gap: number, test: (x: number) => boolean) {
+// Longest run of letter pixels on row y, allowing gaps of `gap` (between the
+// button's letters).
+function longestLetterRun (img: ImageData, y: number, gap: number) {
+  const d = img.data
   let best = { start: 0, end: -1 }
   let start = -1
   let last = -1
-  for (let x = x0; x < x1; x++) {
-    if (!test(x)) continue
+  for (let x = 0, i = y * img.width * 4; x < img.width; x++, i += 4) {
+    // Bright and near-grey: no channel can be darker than this. Most of the
+    // screen stops here.
+    if (d[i] < LETTER_MIN_CHANNEL) continue
+    const max = Math.max(d[i], d[i + 1], d[i + 2])
+    const min = Math.min(d[i], d[i + 1], d[i + 2])
+    if (max / 255 < LETTER_MIN_V || (max - min) / max > LETTER_MAX_S) continue
     if (start < 0 || x - last > gap + 1) start = x
     last = x
     if (last - start > best.end - best.start) best = { start, end: last }
@@ -94,7 +89,7 @@ function findHeaders (img: ImageData, refH: number): Rect[] {
     band = null
   }
   for (let y = 0; y < img.height; y++) {
-    const run = longestRun(img, y, 0, img.width, gap, x => isLetter(img, x, y))
+    const run = longestLetterRun(img, y, gap)
     const w = run.end - run.start + 1
     const ok = w >= minW && w <= maxW
     if (ok && band && y - band.lastY <= 2 && run.start < band.x1 && run.end > band.x0) {
@@ -279,31 +274,43 @@ export function readRumourLines (img: ImageData, g: RumourPanelGeometry, readLin
 // mods: the widest blue mod line, for the tooltip's width.
 export interface MapTooltipGeometry { title: Rect, biome: Rect, mods: Rect }
 
-function isBlue (img: ImageData, x: number, y: number) {
-  const i = (y * img.width + x) * 4
-  const b = img.data[i]
-  const g = img.data[i + 1]
-  const r = img.data[i + 2]
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  if (max < 128 || max === 0 || (max - min) / max < 0.25) return false
-  // Hue between cyan-blue and violet.
-  return b === max && r < b && (b - g) > 25
+export interface BlueMask {
+  // A byte per pixel, 1 where it's blue.
+  at: Uint8Array
+  // How many blue ones each row has: most rows of a screen have next to none.
+  inRow: Int32Array
 }
 
-function isBright (img: ImageData, x: number, y: number) {
-  const i = (y * img.width + x) * 4
-  return Math.max(img.data[i], img.data[i + 1], img.data[i + 2]) >= 105 && !isBlue(img, x, y)
+export function blueMask (img: ImageData): BlueMask {
+  const d = img.data
+  const at = new Uint8Array(img.width * img.height)
+  const inRow = new Int32Array(img.height)
+  for (let y = 0, p = 0, i = 0; y < img.height; y++) {
+    let n = 0
+    for (let x = 0; x < img.width; x++, p++, i += 4) {
+      const b = d[i]
+      if (b < 128) continue
+      const g = d[i + 1]
+      const r = d[i + 2]
+      // Hue between cyan-blue and violet.
+      if (r < b && b - g > 25 && (b - Math.min(g, r)) / b >= 0.25) { at[p] = 1; n++ }
+    }
+    inRow[y] = n
+  }
+  return { at, inRow }
 }
 
-// Bands of rows where `test` holds for at least `min` pixels in [x0, x1),
-// gaps of `gap` rows merged. Top to bottom.
-function bands (y0: number, y1: number, x0: number, x1: number, min: number, gap: number, test: (x: number, y: number) => boolean): Array<[number, number]> {
+function isBright (img: ImageData, blue: BlueMask, x: number, y: number) {
+  const i = (y * img.width + x) * 4
+  return Math.max(img.data[i], img.data[i + 1], img.data[i + 2]) >= 105 && blue.at[y * img.width + x] === 0
+}
+
+// Bands of rows where `enough` says there's text, gaps of `gap` rows merged.
+// Top to bottom.
+function bands (y0: number, y1: number, gap: number, enough: (y: number) => boolean): Array<[number, number]> {
   const out: Array<[number, number]> = []
   for (let y = y0; y < y1; y++) {
-    let n = 0
-    for (let x = x0; x < x1 && n < min; x++) if (test(x, y)) n++
-    if (n < min) continue
+    if (!enough(y)) continue
     const last = out[out.length - 1]
     if (last && y - last[1] <= gap + 1) last[1] = y
     else out.push([y, y])
@@ -330,7 +337,8 @@ function widestRun (x0: number, x1: number, y0: number, y1: number, gap: number,
   return best
 }
 
-export function findMapTooltip (img: ImageData, cursor: { x: number, y: number }, refH = img.height): MapTooltipGeometry | null {
+// `blueAt`: the image's blueMask, when more than one place is looked at.
+export function findMapTooltip (img: ImageData, cursor: { x: number, y: number }, refH = img.height, blueAt = blueMask(img)): MapTooltipGeometry | null {
   const W = img.width
   const H = img.height
   const x0 = Math.max(0, Math.round(cursor.x - refH * 0.75))
@@ -338,9 +346,16 @@ export function findMapTooltip (img: ImageData, cursor: { x: number, y: number }
   const y0 = Math.max(0, Math.round(cursor.y - refH * 0.8))
   const y1 = Math.min(H, Math.round(cursor.y + refH * 0.8))
   if (x1 - x0 < 10 || y1 - y0 < 10) return null
-  const blueOf = (x: number, y: number) => isBlue(img, x, y)
+  const blueOf = (x: number, y: number) => blueAt.at[y * W + x] === 1
+  const minBlue = Math.max(4, Math.round(refH * 0.015))
+  const blueRow = (y: number) => {
+    if (blueAt.inRow[y] < minBlue) return false
+    let n = 0
+    for (let i = y * W + x0; i < y * W + x1; i++) n += blueAt.at[i]
+    return n >= minBlue
+  }
   const minH = Math.max(3, Math.round(refH * 0.008))
-  const blue = bands(y0, y1, x0, x1, Math.max(4, Math.round(refH * 0.015)), Math.round(refH * 0.004), blueOf).filter(([a, b]) => b - a + 1 >= minH)
+  const blue = bands(y0, y1, Math.round(refH * 0.004), blueRow).filter(([a, b]) => b - a + 1 >= minH)
   // The first blue line of a block: nothing blue just above it.
   const tops = blue.filter((b, i) => i === 0 || b[0] - blue[i - 1][1] > refH * 0.03)
   tops.sort((a, b) => Math.abs(a[0] - cursor.y) - Math.abs(b[0] - cursor.y))
@@ -353,8 +368,13 @@ export function findMapTooltip (img: ImageData, cursor: { x: number, y: number }
     const half = mods.width / 2 + refH * 0.05
     const wx0 = Math.max(0, Math.round(cx - half))
     const wx1 = Math.min(W, Math.round(cx + half))
-    const brightOf = (x: number, y: number) => isBright(img, x, y)
-    const above = bands(Math.max(0, Math.round(top - refH * 0.16)), top, wx0, wx1, 2, Math.round(refH * 0.003), brightOf)
+    const brightOf = (x: number, y: number) => isBright(img, blueAt, x, y)
+    const brightRow = (y: number) => {
+      let n = 0
+      for (let x = wx0; x < wx1 && n < 2; x++) if (brightOf(x, y)) n++
+      return n === 2
+    }
+    const above = bands(Math.max(0, Math.round(top - refH * 0.16)), top, Math.round(refH * 0.003), brightRow)
       .filter(([a, b]) => b - a + 1 >= minH)
     if (above.length < 2) continue
     const biomeBand = above[above.length - 1]

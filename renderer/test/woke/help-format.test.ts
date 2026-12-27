@@ -11,7 +11,10 @@ const ROOT = path.resolve(__dirname, '../../src/web/woke')
 
 // Help text other threads are rewriting right now. Each entry is temporary:
 // take it out once that file's "?" texts are converted.
-const PENDING: string[] = []
+const PENDING: string[] = [
+  // The tip's three short sentences, word for word what 2.0.2 shows.
+  'settings/AboutPage.vue'
+]
 
 // A help text built at run time from data, so the scan can't read it whole.
 // Name the file and the expression, and why it stays short.
