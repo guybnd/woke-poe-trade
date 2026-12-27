@@ -64,3 +64,8 @@ test('it is named after its own newest commit, also when the release branch was 
   p.run(p.here, 'fetch', '-q'); p.run(p.here, 'merge', '-q', '--no-edit', 'origin/native-release-prep')
   assert.equal(p.go(), 0, p.said.join('\n')); assert.equal(p.tip(), 'A tick only when it was copied [skip ci]')
 })
+test('what reaches no module is joined without a test, whatever the others did meanwhile', t => {
+  const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool')
+  p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  assert.equal(p.go({ test: () => assert.fail('tested'), reaches: files => files.some(f => f.endsWith('.txt')) }), 0); assert.equal(p.tip(), 'A tool [skip ci]')
+})

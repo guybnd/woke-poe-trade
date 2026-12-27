@@ -52,7 +52,8 @@ export function join (cwd, { dry = false, test = check, reaches, say = console.l
       return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${TARGET} by hand, then start this again.`), 1
     }
     const was = sum(cwd)
-    if (passed(cwd, was, reaches)) say('What the tests need passed them already.')
+    if (reaches && !reaches(git('diff', '--name-only', theirs, 'HEAD').split('\n').filter(Boolean))) say('Nothing here that a test could notice.')
+    else if (passed(cwd, was, reaches)) say('What the tests need passed them already.')
     else {
       const code = test(theirs)
       if (BUSY.includes(code)) return say('STOPPED: nothing was tested, as every machine is busy (see above). Nothing was pushed.'), code
