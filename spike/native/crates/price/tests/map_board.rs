@@ -6,10 +6,10 @@ use woke_core::parser::item::ItemRarity;
 use woke_core::parser::meta::ItemCategory;
 use woke_core::{Game, GameData, Namespace, ParsedItem, parse};
 use woke_price::maps::board::{self, Facts, With};
-use woke_price::maps::catalog::{Catalog, Tab};
+use woke_price::maps::catalog::{Catalog, Sort, Tab};
 use woke_price::maps::check::{MapCheck, check};
 use woke_price::maps::poe2::WaystoneMods;
-use woke_price::maps::settings::{MapMods, Rating};
+use woke_price::maps::settings::{MapMods, Rating, Template};
 use woke_price::maps::strip::{At, Strip};
 use woke_price::maps::State;
 use woke_price::tables::Tables;
@@ -79,6 +79,8 @@ impl Open {
 }
 fn id_of(b: &Books, text: &str) -> String { b.list.mods.iter().find(|m| m.text.contains(text)).unwrap().trade_id[0].clone() }
 
+/// The button that asks for nothing: PoE 2 has none, there a saved one goes off again.
+fn off(b: &Books) -> &'static str { if b.data.is_poe2() { board::NONE } else { "goal-any" } }
 /// PoE 2 calls it Ignited Ground.
 fn burning(b: &Books) -> &'static str { if b.data.is_poe2() { "Ignited Ground" } else { "Burning Ground" } }
 
@@ -91,7 +93,7 @@ fn by_name_it_starts_blank_with_every_number() {
         assert_ne!(o.active, "filters.preset_bulk", "{name}");
         let f = o.facts();
         assert_eq!((f.by_name, f.tiles.len(), f.must.len(), f.never.len(), f.own.len(), f.many), (true, 6, 0, 0, 0, Some(false)), "{name}");
-        assert!(f.farms.last().unwrap().on && f.tiles.iter().all(|t| !t.on && t.value.is_none()), "{name}");
+        assert!(f.farms.last().is_none_or(|f| f.on) && f.farms.is_empty() == b.data.is_poe2() && f.tiles.iter().all(|t| !t.on && t.value.is_none()), "{name}");
         assert_eq!((o.asks("and"), o.asks("not"), o.numbers()), (vec![], vec![], json!({})), "{name}");
         let q = o.query();
         assert!(o.preset.filters.quality.is_none(), "{name}");
@@ -144,11 +146,56 @@ fn a_farming_button_asks_for_its_numbers() {
     assert_eq!(o.lit(), ["Rarity", "Pack", "Currency"]);
     o.farm("goal-any");
     assert!(o.lit().is_empty());
-    let mut o = Open::named(&TWO, "Waystone (Tier 15)", MapMods::default());
-    for (id, label) in [("goal-rarity", "Rarity"), ("goal-pack", "Pack"), ("goal-waystones", "Waystones"), ("goal-monsters", "Mon. rarity")] { o.farm(id); assert_eq!(o.lit(), [label]) }
-    assert_eq!(o.numbers().as_object().unwrap().len(), 1);
-    // PoE 1's buttons are its own.
-    assert_eq!(o.set.farms.goal, woke_price::maps::settings::Goal::Any);
+}
+
+/// A better one than your own is looked for: the wheel, a drag and typing go over its number, and Revives stay from one to six.
+#[test]
+fn a_number_goes_over_the_maps_own() {
+    for (b, file, label) in [(&ONE, "items/map-rare-t16-330.txt", "Drops"), (&TWO, "poe2/RareWaystoneT15Corrupted.txt", "Waystones")] {
+        let mut o = Open::copied(b, file, MapMods::default());
+        let tile = |o: &mut Open| o.facts().tiles.iter().find(|t| t.label == label).cloned().unwrap();
+        let own = tile(&mut o).value.unwrap();
+        o.with(|s, at, _, _| s.drag_min(at, label, own));
+        assert!(o.with(|s, at, _, _| s.wheel(at, label, true)), "{file}");
+        assert_eq!((tile(&mut o).on, tile(&mut o).min), (true, Some(own + 1.)), "{file}");
+        assert_eq!(o.with(|s, at, _, _| s.type_min(at, label, Some(own + 30.))), Some(own + 30.), "{file}");
+        assert!(o.numbers().as_object().unwrap().values().any(|v| v["min"] == own + 30.), "{file}: {}", o.numbers());
+        o.with(|s, at, _, _| s.drag_min(at, label, -5.));
+        assert_eq!(tile(&mut o).min, Some(0.), "{file}");
+        // Nothing found: this is the one to lower first.
+        o.with(|s, at, _, _| s.drag_min(at, label, own * 3.));
+        let f = o.facts();
+        assert_eq!(board::lower_first(&f.tiles, b.data.is_poe2()).map(|t| t.label), Some(label), "{file}");
+    }
+    let mut o = Open::copied(&TWO, "poe2/RareWaystoneT15Corrupted.txt", MapMods::default());
+    for (n, min) in [(9., 6.), (0., 1.), (3., 3.)] {
+        o.with(|s, at, _, _| s.drag_min(at, "Revives", n));
+        assert_eq!(o.facts().tiles.iter().find(|t| t.label == "Revives").unwrap().min, Some(min));
+    }
+}
+
+#[test]
+fn the_list_goes_by_what_a_mod_adds() {
+    let set = MapMods::default();
+    let list = &TWO.list;
+    for &by in Sort::of(true) {
+        let Sort::Adds(label) = by else { panic!("{by:?}") };
+        let mut hits = list.list("", Tab::All, &set);
+        list.sort(&mut hits, by, &set);
+        let all: Vec<f64> = hits.iter().map(|i| list.mods[*i].added(label)).collect();
+        assert!(all[0] > 0. && all.is_sorted_by(|a, b| a >= b), "{label}: {all:?}");
+    }
+    assert_eq!(Sort::first(true, ["Revives", "Pack", "Effect"]), Sort::Adds("Pack"));
+    assert_eq!((Sort::first(true, []), Sort::first(false, ["Pack"])), (Sort::Adds("Rarity"), Sort::Name));
+    let mut set = MapMods::default();
+    let key = |t: &str| ONE.list.mods.iter().find(|m| m.text.contains(t)).unwrap().key.clone();
+    let ratings = &mut set.profile_mut().ratings;
+    ratings.rate(&[&key("Hexproof")], Rating::Good);
+    ratings.rate(&[&key("Chilled Ground")], Rating::Deadly);
+    let mut hits = ONE.list.list("", Tab::All, &set);
+    ONE.list.sort(&mut hits, Sort::Rating, &set);
+    let rated = |i: usize| ONE.list.rating(&ONE.list.mods[i], &set);
+    assert_eq!((rated(hits[0]), rated(*hits.last().unwrap())), (Rating::Good, Rating::Deadly));
 }
 
 #[test]
@@ -170,7 +217,7 @@ fn a_saved_button_brings_the_whole_search_back() {
         assert_eq!((again.asks("and"), again.asks("not"), again.numbers(), again.query()["filters"].take()), want, "{name}");
         // The next button takes its mods out again, and leaves one put in by hand.
         again.put(burning(b), State::Not);
-        again.farm("goal-any");
+        again.farm(off(b));
         assert_eq!((again.facts().must.len(), again.facts().never.len(), again.facts().many), (0, 1, Some(false)), "{name}");
     }
 }
@@ -186,7 +233,7 @@ fn the_next_button_leaves_what_you_picked() {
         o.farm(&id);
         assert_eq!(o.facts().many, Some(true), "{name}");
         o.with(|s, at, _, _| { s.toggle_many(at); s.toggle_many(at) });
-        o.farm("goal-any");
+        o.farm(off(b));
         assert_eq!((o.facts().many, o.query()["filters"]["misc_filters"]["filters"]["corrupted"]["option"].as_str()), (Some(false), Some("false")), "{name}");
     }
     // A copied map: your own pick stays, its numbers go back to its own.
@@ -210,7 +257,7 @@ fn the_next_button_leaves_what_you_picked() {
 
 #[test]
 fn a_built_in_button_can_be_replaced_and_put_back() {
-    for ((b, name), id) in BY_NAME.into_iter().zip(["goal-currency", "goal-rarity"]) {
+    for ((b, name), id) in [(BY_NAME[0], "goal-currency")] {
         let poe2 = b.data.is_poe2();
         let mut o = Open::named(b, name, MapMods::default());
         o.put("Chilled Ground", State::Not);
@@ -224,6 +271,24 @@ fn a_built_in_button_can_be_replaced_and_put_back() {
         next.farm(id);
         assert!(next.asks("not").is_empty() && !next.lit().is_empty(), "{name}");
     }
+}
+
+/// PoE 2's built-in buttons are gone: one that was changed is a saved search now.
+#[test]
+fn a_changed_button_of_poe2_is_a_saved_search() {
+    let mut set = MapMods::default();
+    set.poe2.farms.goal = woke_price::maps::settings::Goal::Pack;
+    set.poe2.farms.farm_templates.push(Template { id: "goal-rarity".into(), name: "Rarity".into(), on: vec!["Rarity".into()], min: [("Rarity".to_owned(), 60.)].into(), ..Default::default() });
+    let mut o = Open::copied(&TWO, "poe2/RareWaystoneT15Corrupted.txt", set);
+    let plain = Open::copied(&TWO, "poe2/RareWaystoneT15Corrupted.txt", MapMods::default()).query();
+    let farms = o.facts().farms;
+    assert_eq!(farms.iter().map(|f| (f.name.as_str(), f.goal, f.on)).collect::<Vec<_>>(), [("Rarity", None, false)]);
+    assert_eq!(o.query(), plain, "the goal picked before does nothing now");
+    // This one has 56.
+    o.farm("goal-rarity");
+    assert_eq!((o.lit(), o.facts().farms[0].on, o.facts().tiles[0].min), (vec!["Rarity"], true, Some(60.)));
+    o.farm(board::NONE);
+    assert_eq!((o.query(), o.facts().farms[0].on), (plain, false));
 }
 
 #[test]
@@ -267,8 +332,9 @@ fn a_copied_one_lists_its_own_mods() {
     }
 }
 
+/// A number set by hand is asked for as it was set, on whatever map: more than it has too. One left alone goes by the map.
 #[test]
-fn a_farming_button_never_asks_a_copied_map_for_more_than_it_has() {
+fn a_saved_number_stays_as_it_was_set() {
     let mut o = Open::named(&ONE, "Map", MapMods::default());
     o.with(|s, at, w, set| {
         s.press_tile(at, "Drops");
@@ -281,12 +347,19 @@ fn a_farming_button_never_asks_a_copied_map_for_more_than_it_has() {
     assert!(o.facts().farms.iter().any(|f| f.id == id && f.on), "remembered for the next map");
     let f = o.facts();
     let tile = |l: &str| f.tiles.iter().find(|t| t.label == l).unwrap();
-    assert_eq!((tile("Drops").min, tile("Div cards").on), (Some(72.), false));
+    assert_eq!((tile("Drops").min, tile("Div cards").on), (Some(500.), false));
     // Any is the map as it was made.
     let mut plain = Open::copied(&ONE, "items/map-rare-t16-330.txt", MapMods::default());
     o.farm("goal-any");
     assert_eq!(o.query(), plain.query());
     assert_eq!(o.facts().tiles, plain.facts().tiles);
+    // Saved from a copied one: Rarity by hand, the rest as they were.
+    let file = "poe2/RareWaystoneT15Corrupted.txt";
+    let mut o = Open::copied(&TWO, file, MapMods::default());
+    o.with(|s, at, _, _| { s.drag_min(at, "Rarity", 40.); if at.preset.stats.iter().any(|f| f.head().trade_id[0] == "item.map_pack_size" && f.head().disabled) { s.press_tile(at, "Pack") } });
+    o.with(|s, at, w, set| s.save_farm(at, w, set, "Mine", 5));
+    let t = o.set.poe2.farms.farm_templates[0].clone();
+    assert_eq!((t.min_pct.contains_key("Rarity"), t.min_pct.contains_key("Pack"), t.min["Rarity"]), (false, true, 40.));
 }
 
 /// Without the box every check is as it was: the goldens hold it to that.

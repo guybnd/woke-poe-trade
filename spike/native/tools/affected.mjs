@@ -12,13 +12,13 @@
 //   tests    the changed modules' own, and those of the modules in SHOWS that put their results on screen
 //   check    everything that uses a changed module still compiles
 //   parts    the app test's parts for the changed modules (tools/test), for a change in how the app behaves
-// All tests run on GitHub after a merge (native-release.yml). Before it only these, so a change waits for its own
-// tests and for no others: resizing a trade search never tests the screen reader.
+// All tests run on GitHub once per release (native-release.yml), never for one feature. A change waits for these and for
+// no others: resizing a trade search never tests the screen reader. While you work: tools/check.mjs.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { remember, sum } from './passed.mjs'
+import { remember, still, sum } from './passed.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PREFIX = 'spike/native/'
@@ -84,7 +84,7 @@ const PICTURE = /\.(png|webp|jpe?g|svg|gif|ico)$/
 
 /**
  * The modules that name a data file: by its own name, or else by the nearest folder that has a name of its own. The
- * modules that get at it through another one aren't asked: what they show of it is tested after the merge.
+ * modules that get at it through another one aren't asked: what they show of it is tested with the release.
  */
 function named (full, all) {
   const parts = full.split('/'), file = parts.pop(), stem = file.replace(/\.(meta\.)?[a-z0-9]+(\.gz)?$/i, '')
@@ -192,7 +192,7 @@ export function ownBase (otherwise, ask = git) {
   try { return ask('rev-parse', '--verify', '--quiet', `${otherwise}^{commit}`)[0] } catch { return ask('rev-parse', 'HEAD^')[0] }
 }
 
-function changedFiles (argv) {
+export function changedFiles (argv) {
   const after = flag => { const i = argv.indexOf(flag); return i < 0 ? null : argv[i + 1] }
   const commit = after('--commit')
   if (commit) return { files: git('diff-tree', '--no-commit-id', '--name-only', '-r', '-m', commit), base: `${commit}^` }
@@ -211,30 +211,35 @@ async function partIds (files) {
   return ids
 }
 
+/** Built from Windows' own libraries: on another machine it isn't even compiled. */
+export const runsHere = m => process.platform === 'win32' || m !== 'app'
+/** Those with tests that only run on Windows: such a feature's last check needs that. */
+export const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin']
+
 async function main (argv) {
   const { files, base } = changedFiles(argv), all = modules()
-  let outside
-  if (files.includes(PREFIX + 'Cargo.lock')) {
-    const at = c => execFileSync('git', ['show', `${c}:${PREFIX}Cargo.lock`], { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 })
-    outside = newVersions(at(base), argv.includes('--commit') ? at(argv[argv.indexOf('--commit') + 1]) : fs.readFileSync(path.join(native, 'Cargo.lock'), 'utf8'))
-  }
-  const a = affected(files, all, outside)
+  const at = c => execFileSync('git', ['show', `${c}:${PREFIX}Cargo.lock`], { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 })
+  const since = (files, base) => files.includes(PREFIX + 'Cargo.lock') ? newVersions(at(base), argv.includes('--commit') ? at(argv[argv.indexOf('--commit') + 1]) : fs.readFileSync(path.join(native, 'Cargo.lock'), 'utf8')) : undefined
+  const outside = since(files, base), a = affected(files, all, outside)
   const p = names => names.flatMap(m => ['-p', all[m].package])
   const profile = argv.includes('--profile') ? ['--profile', argv[argv.indexOf('--profile') + 1]] : []
   // For the workflow's later steps: which modules changed, each between two spaces.
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed= ${a.everything ? 'everything' : a.changed.join(' ')} \n`)
   if (!a.tests.length) { console.log('No module changed: no Rust tests needed.'); if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', ')); return 0 }
-  const test = ['test', ...profile, ...p(a.tests)]
+  const was = argv.includes('--run') ? sum(native) : null
+  // What check.mjs has tested already, and nothing since could change.
+  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was) : new Set()
+  const left = a.tests.filter(m => !done.has(m) && runsHere(m)), test = left.length ? ['test', '--tests', ...profile, ...p(left)] : null
   const check = a.check.length ? ['check', ...profile, '--tests', ...p(a.check)] : null
   console.log(`changed  ${[a.everything ? `something every module is built from${outside?.length ? ` (${outside.join(', ')})` : ''}` : '', a.changed.join(', ')].filter(Boolean).join(', ') || 'only files that tests read'}`)
-  console.log(`tests    ${a.tests.length} of ${Object.keys(all).length} modules: ${a.tests.join(', ')}`)
+  console.log(`tests    ${a.tests.length} of ${Object.keys(all).length} modules: ${a.tests.join(', ')}${left.length < a.tests.length ? `; passed already: ${a.tests.filter(m => done.has(m)).join(', ')}` : ''}`)
+  if (!a.tests.every(runsHere)) console.log('         not here: app, whose tests need Windows')
   console.log(`check    ${a.check.length} more still have to compile`)
   const ids = await partIds(a.parts)
   console.log(ids.length ? `parts    only if the app behaves differently, and only those that show it:\n         node tools/test/run.mjs --only ${ids.join(',')}` : 'parts    none for this')
   if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', '))
-  console.log(`\ncargo ${test.join(' ')}${check ? `\ncargo ${check.join(' ')}` : ''}`)
+  console.log(['', ...[test, check].filter(Boolean).map(c => `cargo ${c.join(' ')}`)].join('\n'))
   if (!argv.includes('--run')) return 0
-  const was = sum(native)
   for (const args of [test, argv.includes('--no-check') ? null : check].filter(Boolean)) {
     const t = Date.now(), r = spawnSync('cargo', args, { cwd: native, stdio: 'inherit' })
     console.log(`cargo ${args[0]}: ${r.status === 0 ? 'fine' : 'FAILED'} in ${Math.round((Date.now() - t) / 1000)} s`)

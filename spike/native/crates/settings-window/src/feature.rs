@@ -112,7 +112,7 @@ fn updater_line(i: &Value, facts: &Value) -> Value {
         "update-not-available" => (format!("Up to date · checked {}", crate::says::ago(&i["checkedAt"], facts)), false, false),
         "error" => ("Couldn't check for updates".into(), true, false),
         "update-available" if i["noDownloadReason"].is_string() => (format!("{v} available"), true, false),
-        "update-available" => (format!("Downloading {v}"), false, false),
+        "update-available" => (i["progress"].as_f64().map_or(format!("Downloading {v}"), |p| format!("Downloading {v} · {:.0}%", p * 100.)), false, false),
         "update-downloaded" if i["blocked"] == true => (format!("{v} waits"), false, false),
         "update-downloaded" => (format!("{v} ready"), false, true),
         _ => return Value::Null,
@@ -382,6 +382,8 @@ mod tests {
         assert!(!own("update-not-available", false), "the answer to the check stays");
         assert!(!own("update-downloaded", true), "nor while one runs");
         assert!(own_word(&json!({ "updater": {} })), "before any check it's the updater's");
+        let line = |progress: Value| updater_line(&json!({ "state": "update-available", "version": "2.0.2", "noDownloadReason": null, "progress": progress }), &Value::Null)["text"].clone();
+        assert_eq!((line(Value::Null), line(json!(0.29))), (json!("Downloading 2.0.2"), json!("Downloading 2.0.2 · 29%")));
     }
     #[test]
     fn only_what_changed_goes_out() {

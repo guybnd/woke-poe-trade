@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { isLong, line, links, ticket, take, leave, options, tree, worked } from './turn.mjs'
+import { isLong, line, lineOf, links, ticket, take, leave, options, tree, whose, worked } from './turn.mjs'
 
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'turn-'))
 const all = () => true
@@ -73,6 +73,16 @@ test('a short one goes before a long one, but not one that came ten minutes late
   const d = folder(), long = ticket(d, 11, 0, 'long'), soon = ticket(d, 12, 9 * MINUTE), late = ticket(d, 13, 11 * MINUTE), next = ticket(d, 14, MINUTE, 'long')
   assert.deepEqual(line(d, Date.now(), all), [soon, long, next, late])
 })
+test('one for the release goes before all others, whichever version of this file looks', () => {
+  const d = folder(), now = 1_798_290_000_000
+  const long = ticket(d, 11, now, 'long'), short = ticket(d, 12, now + 1000), b = ticket(d, 14, now + 3000, 'long', true), a = ticket(d, 13, now + 2000, 'short', true)
+  assert.deepEqual(line(d, Date.now(), all), [a, b, short, long])
+  const old = `${String(now - 5000).padStart(15, '0')}-15.ticket`; fs.writeFileSync(path.join(d, old), '')
+  assert.deepEqual(line(d, Date.now(), all), [a, b, old, long, short])
+  // The first version sorts by name and takes the number behind the first dash.
+  assert.equal(fs.readdirSync(d).filter(f => f.endsWith('.ticket')).sort()[0], a)
+  assert.equal(a.split('-')[1].split('.')[0], '13')
+})
 test('with a ticket of the first version in the line, the time alone counts, as it does there', () => {
   const d = folder(), long = ticket(d, 11, 0, 'long'), short = ticket(d, 12, MINUTE)
   assert.deepEqual(line(d, Date.now(), all), [short, long])
@@ -110,6 +120,7 @@ test('what a script of a script started is found by Git Bash\'s own list, and an
 test('options end where the command begins', () => {
   assert.deepEqual(options(['--minutes', '90', '--no-wait', 'cargo', 'test', '--release']), { wait: false, minutes: 90, kind: 'long', command: ['cargo', 'test', '--release'] })
   assert.deepEqual(options(['cargo', 'check']), { wait: true, minutes: 30, kind: 'short', command: ['cargo', 'check'] })
+  assert.deepEqual(options(['--release-first', 'bash', 'make.sh']), { wait: true, first: true, minutes: 60, kind: 'long', command: ['bash', 'make.sh'] })
   assert.throws(() => options(['--minutes', 'cargo']))
   assert.throws(() => options(['--release', 'cargo']))
 })
@@ -164,4 +175,36 @@ test('for real: one that is killed is passed over', async () => {
 test('for real: a command that asks for a turn while it has one goes on', async () => {
   const d = folder(), a = start(d, [process.execPath, file, ...js('process.exit(5)')])
   assert.equal((await a.ended).code, 5)
+})
+test('between two steps of a release no long one starts, a short one does', () => {
+  const d = folder(), lives = () => true, long = ticket(d, 1, 1000, 'long'), short = ticket(d, 2, 900000, 'short')
+  fs.writeFileSync(path.join(d, 'release'), '')
+  assert.equal(take(d, long, lives), false)
+  fs.rmSync(path.join(d, long))
+  assert.equal(take(d, short, lives), true)
+  leave(d, short)
+  const again = ticket(d, 1, 1000, 'long'), old = Date.now() / 1000 - 600
+  fs.utimesSync(path.join(d, 'release'), old, old)
+  assert.equal(take(d, again, lives), true)
+})
+test('one that waits is told who has the PC, since when, and what to do', () => {
+  const d = folder(), lives = () => true, a = ticket(d, 1, 1, 'short', false, 'cargo build (map-box)')
+  assert.ok(take(d, a, lives))
+  ticket(d, 2, 2, 'short', false, 'cargo test (other)'); const c = ticket(d, 3, 3)
+  const five = Date.now() / 1000 - 300; fs.utimesSync(path.join(d, 'turn'), five, five)
+  assert.match(whose(d, c, 120000, Date.now(), lives), /^Waited 2 minutes for the PC\. cargo build \(map-box\) has had it for 5 minutes, and 1 more is before this one\. .*GitHub.*Guy/)
+})
+test('for real: with patience it ends with code 4 and says who has the PC, and the line goes on', async () => {
+  const d = folder(), a = start(d, js('setTimeout(()=>{},4000)')); await held(d)
+  const b = await start(d, ['--patience', '0.02', ...js('0')]).ended
+  assert.equal(b.code, 4, b.text); assert.match(b.text, /Waited less than a minute for the PC\. .*setTimeout.* has had it/)
+  assert.equal((await a.ended).code, 0)
+  assert.ok(!fs.readdirSync(d).some(f => /ticket|turn/.test(f)))
+})
+test('only a PC with the shared folder and little memory has a line', () => {
+  const gb = 2 ** 30
+  assert.match(lineOf({}, 16 * gb, true), /build-line$/)
+  assert.equal(lineOf({}, 32 * gb, true), null)
+  assert.equal(lineOf({}, 16 * gb, false), null)
+  assert.equal(lineOf({ WOKE_BUILD_LINE: 'x' }, 64 * gb, false), 'x')
 })

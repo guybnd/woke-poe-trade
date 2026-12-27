@@ -1,4 +1,4 @@
-// Reads the pictures `press` and `guard` take: 8 bits a colour, with or without alpha.
+// Reads the pictures `press`, `guard` and the check take: 8 bits a colour, with or without alpha.
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 
@@ -51,6 +51,14 @@ export class Picture {
   changed (other, rect, but = []) {
     return this.share(rect, (r, g, b, x, y) => { const i = (y * other.w + x) * other.each, d = other.data; return Math.max(Math.abs(d[i] - r), Math.abs(d[i + 1] - g), Math.abs(d[i + 2] - b)) > 16 }, but)
   }
+}
+/** Two picture files that look the same: the graphics card draws a pixel a shade lighter now and then. */
+export function alike (one, two) {
+  try {
+    if (fs.readFileSync(one).equals(fs.readFileSync(two))) return true
+    const [a, b] = [Picture.read(one), Picture.read(two)]
+    return a.w === b.w && a.h === b.h && a.each === b.each && a.data.every((v, i) => Math.abs(v - b.data[i]) < 4)
+  } catch { return false }
 }
 export const cross = (a, b) => { const x = Math.max(a[0], b[0]), y = Math.max(a[1], b[1]); return [x, y, Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - x), Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - y)] }
 export const grown = ([x, y, w, h], by) => [x - by, y - by, w + 2 * by, h + 2 * by]

@@ -141,11 +141,11 @@ mod tests {
     #[test]
     fn a_search_has_the_name_todays_app_gives_it() {
         use std::io::Read;
-        use woke_core::{Game, GameData, parse};
+        use woke_core::{Game, parse};
         let native = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().find(|p| p.join("goldens").is_dir()).expect("spike folder");
         let public = native.join("../../renderer/public");
         for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
-            let data = GameData::load(&public, game).expect("game data");
+            let data = crate::testing::game_data(game);
             let tables = woke_price::tables::Tables::load(&public.join("data"), game).expect("tables");
             let (mut text, mut same, mut other) = (String::new(), 0, vec![]);
             let file = std::fs::File::open(native.join(format!("goldens/price/names-{name}.ndjson.gz"))).expect("goldens");

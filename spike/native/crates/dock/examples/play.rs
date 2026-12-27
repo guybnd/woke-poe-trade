@@ -26,9 +26,10 @@ fn staged(scene: &Value, still: bool, cx: &mut App) -> Entity<Play> {
     let big = |k: &str| scene["look"][k].as_f64().unwrap_or(100.) as f32;
     look::set(Look { ui_size: big("size"), text: big("text"), ..Look::default() }, cx);
     let game = if scene["game"] == "poe2" { Game::Poe2 } else { Game::Poe1 };
-    let settings = Rc::new(RefCell::new(Settings::new(game, scene["config"].clone())));
+    let settings = Rc::new(RefCell::new(Settings::new(game, if scene["config"].is_null() { woke_settings::Book::of(game).default.clone() } else { scene["config"].clone() })));
     cx.new(|cx| {
         let mut p = Play::new(settings, 0., cx);
+        if scene["update"].is_object() { p.tell("update", "state", &scene["update"], cx) }
         if still { p.still = scene["now"].as_f64() }
         p.state(true, false, false, cx);
         let lines: Vec<String> = scene["lines"].as_array().unwrap().iter().map(|l| l.as_str().unwrap().to_owned()).collect();

@@ -54,6 +54,12 @@ impl Clock for Fast {
     fn sleep(&self, ms: f64) { std::thread::sleep(Duration::from_secs_f64(ms / 200_000.)) }
 }
 
+/// A game's data, read once for all tests: each on its own took most of their time, and gigabytes.
+pub(crate) fn game_data(game: Game) -> Arc<GameData> {
+    static BOTH: [std::sync::OnceLock<Arc<GameData>>; 2] = [const { std::sync::OnceLock::new() }; 2];
+    BOTH[(game == Game::Poe2) as usize].get_or_init(|| Arc::new(GameData::load(&public(), game).unwrap())).clone()
+}
+
 pub(crate) struct Open<'a> { pub panel: Entity<Panel>, pub cx: &'a mut VisualTestContext }
 
 /// `with`: what the app would add before the market. The check has not searched yet.
@@ -64,7 +70,7 @@ pub(crate) fn open<'a>(game: Game, text: &str, trade: Trade, with: impl FnOnce(P
 pub(crate) fn open_made<'a>(game: Game, made: impl FnOnce(&Arc<GameData>) -> woke_core::ParsedItem, trade: Trade, with: impl FnOnce(Panel, &mut Context<Panel>) -> Panel + 'static, cx: &'a mut TestAppContext) -> Open<'a> {
     cx.executor().allow_parking();
     super::item_tip::set_data_root(public());
-    let data = Arc::new(GameData::load(&public(), game).unwrap());
+    let data = game_data(game);
     let folder = public().join("data");
     static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let kept = std::env::temp_dir().join(format!("woke-panel-{}-{}", std::process::id(), COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
@@ -99,6 +105,8 @@ impl Open<'_> {
         }
     }
 }
+
+mod waystone_box;
 
 mod saving {
     use super::*;
@@ -458,6 +466,17 @@ mod troubles {
         let mut o = open(game, &item(game, name), site, |p, _| p, cx);
         o.step("search");
         o.until("all of them, a seller's copies in one row", |p, _| p.settled() && p.loaded() == 20 && lines(p) == 8);
+        // Five at least to begin with: nobody has them, and the ones with four are offered.
+        o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| lines(p)), 0, "{game:?}");
+        o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(1600.)));
+        o.cx.run_until_parked();
+        let fewer = o.cx.debug_bounds("fewer").expect("the others are offered").center();
+        o.cx.simulate_click(fewer, gpui::Modifiers::none());
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| (lines(p), p.kit.maps.bulk_least())), (4, 5), "{game:?}");
+        o.panel.update(o.cx, |p, cx| { p.toggle_bulk(cx); p.set_bulk_least(4., cx) });
         for (on, rows) in [(true, 4), (false, 8)] {
             o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
             o.cx.run_until_parked();
@@ -502,7 +521,7 @@ mod troubles {
         o.cx.run_until_parked();
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.asks_shown()), [1., 2., 4.], "{game:?}");
         // Bulk has whoever has more than one, at whatever price.
-        o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
+        o.panel.update(o.cx, |p, cx| { p.set_bulk_least(2., cx); p.toggle_bulk(cx) });
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.asks_shown()), [1.], "{game:?}");
     }
     #[gpui::test]
@@ -1095,7 +1114,7 @@ mod drawing {
         let mut names: Vec<String> = std::fs::read_dir(fixtures().join(if game == Game::Poe2 { "poe2" } else { "items" })).unwrap()
             .map(|f| f.unwrap().file_name().into_string().unwrap()).filter_map(|n| n.strip_suffix(".txt").map(Into::into)).collect();
         names.sort();
-        let data = GameData::load(&public(), game).unwrap();
+        let data = game_data(game);
         let tables = Tables::load(&public().join("data"), game).unwrap();
         let (mut drawn, mut totals) = (0, 0);
         for name in names {
@@ -1851,7 +1870,7 @@ mod header {
         use std::io::Read;
         crate::item_tip::set_data_root(public());
         for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
-            let data = GameData::load(&public(), game).unwrap();
+            let data = game_data(game);
             let tables = Tables::load(&public().join("data"), game).unwrap();
             let mut text = String::new();
             let file = public().join(format!("../../spike/native/goldens/price/rolled-{name}.ndjson.gz"));
@@ -2620,7 +2639,7 @@ mod shown {
     fn alt_keeps_a_tooltip(game: Game, keyword: bool, cx: &mut TestAppContext) {
         cx.executor().allow_parking();
         super::super::item_tip::set_data_root(public());
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         super::super::related::read_tips(&data);
         let (_, cx) = cx.add_window_view(|_, _| Rows(data));
         cx.simulate_resize(size(px(1200.), px(800.)));
@@ -2669,7 +2688,7 @@ mod shown {
         cx.executor().allow_parking();
         crate::item_tip::set_data_root(public());
         woke_ui::places::on();
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         let (_, cx) = cx.add_window_view(|_, _| Listed { data, item: Arc::new(item) });
         cx.simulate_resize(size(px(1200.), px(800.)));
         cx.simulate_mouse_move(point(px(20.), px(310.)), None, Modifiers::none());
@@ -2734,7 +2753,7 @@ mod shown {
         cx.executor().allow_parking();
         crate::item_tip::set_data_root(public());
         woke_ui::places::on();
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         prepare(&data);
         while !is_prepared(&data) { std::thread::sleep(Duration::from_millis(5)) }
         let tips = super::super::related::read_tips(&data).unwrap();
@@ -2780,7 +2799,7 @@ mod shown {
     fn table<'a>(game: Game, names: [&'static str; 2], cx: &'a mut TestAppContext) -> (Entity<KeptTips>, &'a mut VisualTestContext) {
         cx.executor().allow_parking();
         super::super::item_tip::set_data_root(public());
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         super::super::related::read_tips(&data);
         let tips = cx.update(KeptTips::host);
         let kept = tips.clone();
@@ -3062,7 +3081,7 @@ mod asked_for {
     }
     fn by_name(game: Game, unique: (&str, &str), base: (&str, ItemCategory), gem: &str) {
         crate::item_tip::set_data_root(public());
-        let data = GameData::load(&public(), game).unwrap();
+        let data = game_data(game);
         let made = |v: Value| asked(&data, "VIRTUAL_ITEM", &v);
         let u = made(named(unique.0, "UNIQUE", Some(unique.1))).unwrap();
         assert_eq!((u.info.ref_name.as_str(), u.info.unique.as_ref().unwrap().base.as_str()), unique);
@@ -3089,7 +3108,7 @@ mod asked_for {
             (Game::Poe1, &["Headhunter", "Watcher's Eye", "Leather Belt", "Expedition Logbook", "Chronicle of Atzoatl", "Divine Orb", "The Doctor", "Enlighten Support", "Vaal Grace", "Craicic Croaker", "Incandescent Invitation"][..]),
             (Game::Poe2, &["Headhunter", "Heavy Belt", "Exalted Orb", "Iron Rune", "Fireball"][..]),
         ] {
-            let data = GameData::load(&public(), game).unwrap();
+            let data = game_data(game);
             use woke_core::Namespace::*;
             for name in all {
                 let info = [Unique, Gem, DivinationCard, Item, CapturedBeast].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned()).unwrap_or_else(|| panic!("{name}"));
@@ -3099,7 +3118,7 @@ mod asked_for {
                 assert_eq!(serde_json::to_value(&got).unwrap(), sent, "{name}");
             }
         }
-        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let data = game_data(Game::Poe1);
         // Each base of a unique on several is its own item, and one asked for as it drops has no mods.
         for i in data.items_by_ref(woke_core::Namespace::Unique, "Grand Spectrum").unwrap() {
             let mut v = named("Grand Spectrum", "UNIQUE", i.unique.as_ref().map(|u| u.base.as_str()));
@@ -3544,13 +3563,15 @@ mod beside {
         let menus: [(&str, &str, Is); 10] = [
             ("menu=", rare, |p| p.menu.is_some()), ("group=", rare, |p| p.adding.menu.is_some()), ("online", rare, |p| p.online.is_some()),
             ("look", rare, |p| !p.frame_shut()), ("league", rare, |p| !p.frame_shut()), ("magic-menu", magic, |p| p.magic_menu.is_some()),
-            ("map=kinds", map, |p| p.maps.kinds_open), ("map=list", map, |p| p.maps.picking.is_some()), ("map=farm-menu=Any", map, |p| p.maps.menu.is_some()), ("unit", rare, |p| p.parts.as_ref().is_some_and(|p| p.unit_menu.is_some())),
+            ("map=kinds", map, |p| p.maps.kinds_open), ("map=list", map, |p| p.maps.picking.is_some()), (if poe2 { "map=save=Mine" } else { "map=farm-menu=Any" }, map, |p| p.maps.menu.is_some()), ("unit", rare, |p| p.parts.as_ref().is_some_and(|p| p.unit_menu.is_some())),
         ];
         for (step, name, is) in menus {
             // Only PoE 1's maps are of a kind.
             if poe2 && step == "map=kinds" { continue }
             let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
             o.step(step);
+            // PoE 2's farming buttons are the saved ones alone.
+            if step == "map=save=Mine" { o.step("map=farm-menu=Mine") }
             o.shuts_beside(&format!("{game:?} {step}"), is);
         }
         let o = open(game, &item(game, rare), empty(), |p, _| p, cx);
@@ -3608,18 +3629,27 @@ mod map_search {
         let mut o = blank(game, cx);
         o.cx.simulate_resize(gpui::size(gpui::px(520.), gpui::px(1400.)));
         o.cx.run_until_parked();
+        let poe2 = game == Game::Poe2;
+        // PoE 2 starts with no farming button.
+        if poe2 { assert!(o.cx.debug_bounds("farm-0").is_none()); o.step("map=tile=Rarity"); o.step("map=save=Rare") }
         for part in ["map-board", "farm-0", "save-template", "add-map-mod", "my-unwanted", "many-mods"] { assert!(o.cx.debug_bounds(part).is_some(), "{part}") }
         assert!(o.cx.debug_bounds("map-head").is_none() && o.cx.debug_bounds("mod-list").is_none());
+        // A saved one is lit once saved, and there it goes off with a press.
+        if poe2 { press(&mut o, "farm-0"); assert!(board(&o).tiles.iter().all(|t| !t.on)) }
         press(&mut o, "farm-0");
         assert!(board(&o).farms[0].on && board(&o).tiles.iter().any(|t| t.on));
         // The buttons are one joined bar, and a number is one line, asked for or not.
         let mut at = |what: &'static str| o.cx.debug_bounds(what).unwrap_or_else(|| panic!("no {what}"));
-        let (bar, first, save) = (at("farm-bar-0"), at("farm-0"), at("save-template"));
+        let (bar, first, save) = (at(if poe2 { "farm-bar-1" } else { "farm-bar-0" }), at("farm-0"), at("save-template"));
         assert!(first.origin.y == save.origin.y && bar.contains(&first.center()) && bar.contains(&save.center()));
         for label in ["Rarity", "Pack"] { assert!(at(label).size.height <= gpui::px(27.), "{label}: {:?}", at(label)) }
-        // The list stays open while mods are put on both sides.
+        // The list stays open while mods are put on both sides, with the numbers in sight.
         press(&mut o, "add-map-mod");
-        assert!(o.cx.debug_bounds("mod-list").is_some() && o.cx.debug_bounds("farm-0").is_none());
+        assert!(o.cx.debug_bounds("mod-list").is_some() && o.cx.debug_bounds("farm-0").is_none() && o.cx.debug_bounds("Rarity").is_some());
+        // It goes by the number searched for; in PoE 1 by name.
+        assert_eq!(o.cx.debug_bounds("listed-adds-0").is_some(), poe2);
+        press(&mut o, "mod-sort-1");
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.maps.picking.as_ref().map(|p| p.sort())), Some(woke_price::maps::catalog::Sort::of(poe2)[1]));
         press(&mut o, "listed-set-0");
         press(&mut o, "listed-set-3");
         assert_eq!((board(&o).must.len(), board(&o).never.len()), (1, 1));
@@ -3635,7 +3665,8 @@ mod map_search {
         o.step("map=save=Mine");
         let b = board(&o);
         assert!(b.farms.last().unwrap().on && b.farms.last().unwrap().name == "Mine");
-        o.step("map=goal=Any");
+        if poe2 { press(&mut o, "farm-1") } else { o.step("map=goal=Any") }
+        assert!(poe2 || board(&o).farms.iter().any(|f| f.on));
         assert_eq!((board(&o).never.len(), board(&o).many), (1, Some(true)), "what you put in by hand stays");
         o.step("map=goal=Mine");
         assert_eq!((board(&o).never.len(), board(&o).many), (1, Some(true)));
@@ -3648,7 +3679,7 @@ mod map_search {
     /// A mod rated while the list shows the unwanted ones joins it, and one click puts it in Never.
     fn rating_reaches_the_list(game: Game, cx: &mut TestAppContext) {
         let mut o = blank(game, cx);
-        o.step("map=list=Unwanted");
+        o.step("map=list=Rated bad");
         let before = board(&o).unwanted.0;
         o.step("map=bad=Chilled Ground");
         assert_eq!(board(&o).unwanted, (before + 1, before + 1));

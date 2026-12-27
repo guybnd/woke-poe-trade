@@ -1,13 +1,46 @@
-// Which exact files have passed their picked tests in this worktree: by git's own sum of all of them, kept in its folder.
+// What has passed its tests in this worktree, by git's own sum of all files, kept in the worktree's git folder:
+//   <sum>                 all picked tests and the compile check (affected.mjs --run)
+//   <sum> panel,ui        the tests of these modules (check.mjs)
+// The sum is of the files as they are, committed or not: the commit of these very files has the same one.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 
-const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-const list = cwd => path.resolve(cwd, git(cwd, 'rev-parse', '--git-path', 'woke-passed'))
-/** null with anything uncommitted: then the sum doesn't say what was tested. */
-const sum = cwd => git(cwd, 'status', '--porcelain') ? null : git(cwd, 'rev-parse', 'HEAD^{tree}')
+const git = (cwd, args, env = {}) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...env } }).trim()
+const at = (cwd, name) => path.resolve(cwd, git(cwd, ['rev-parse', '--git-path', name]))
 
-export function passed (cwd) { const s = sum(cwd); try { return s !== null && fs.readFileSync(list(cwd), 'utf8').split('\n').includes(s) } catch { return false } }
-export function remember (cwd, was = sum(cwd)) { if (was && was === sum(cwd)) fs.appendFileSync(list(cwd), was + '\n') }
-export { sum }
+export function sum (cwd) {
+  if (!git(cwd, ['status', '--porcelain'])) return git(cwd, ['rev-parse', 'HEAD^{tree}'])
+  // Beside the real list of what is staged, which stays as it is.
+  const index = at(cwd, `woke-index-${process.pid}`), env = { GIT_INDEX_FILE: index }
+  try {
+    fs.copyFileSync(at(cwd, 'index'), index)
+    git(git(cwd, ['rev-parse', '--show-toplevel']), ['add', '-A'], env)
+    return git(cwd, ['write-tree'], env)
+  } finally { fs.rmSync(index, { force: true }) }
+}
+/** The newest first. */
+function all (cwd) { try { return fs.readFileSync(at(cwd, 'woke-passed'), 'utf8').split('\n').filter(Boolean).reverse().map(l => { const [tree, modules] = l.split(' '); return { tree, modules: modules?.split(',') } }) } catch { return [] } }
+
+/** `reaches`: whether a change of these files can reach any module at all. Else what passed before them still counts. */
+export const passed = (cwd, now = sum(cwd), reaches = () => true) => all(cwd).filter(p => !p.modules).slice(0, 5).some(({ tree }) => {
+  if (tree === now) return true
+  try { return !reaches(git(cwd, ['diff', '--name-only', tree, now]).split('\n').filter(Boolean)) } catch { return false }
+})
+/** Nothing is noted when a file was changed while the tests ran. */
+export function remember (cwd, was, modules) { if (was === sum(cwd)) fs.appendFileSync(at(cwd, 'woke-passed'), was + (modules ? ` ${modules.join(',')}` : '') + '\n') }
+
+/**
+ * The modules whose tests passed and would give the same again: nothing they are built from or read is different now.
+ * `reached`: the modules that a change of these files can reach, from the files as they were then.
+ */
+export function still (cwd, reached, now = sum(cwd)) {
+  const ok = new Set()
+  for (const { tree, modules } of all(cwd).filter(p => p.modules).slice(0, 5)) {
+    let files
+    try { files = tree === now ? [] : git(cwd, ['diff', '--name-only', tree, now]).split('\n').filter(Boolean) } catch { continue }
+    const hit = files.length ? reached(files, tree) : []
+    if (hit) for (const m of modules) if (!hit.includes(m)) ok.add(m)
+  }
+  return ok
+}

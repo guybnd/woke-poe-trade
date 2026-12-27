@@ -719,6 +719,10 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("map-poe2-waystone", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &[]),
         ("map-poe2-bad", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &["map=bad=less Recovery"]),
         ("map-poe2-list", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &["map=has=Abyss", "map=list=Prefix"]),
+        ("map-poe2-higher", true, poe2("RareWaystoneT15Corrupted"), Site::Empty, &["map=min=Stones 150", "map=min=Revives 3", "map=save=Juicy", "search"]),
+        ("map-poe2-saved", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &["map=min=Stones 100", "map=save=Juicy 16s", "map=min=Rarity 60", "map=save=Cheap runs"]),
+        ("map-poe2-sort", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &["map=list", "map=sort=Pack"]),
+        ("map-higher", false, map("map-rare-t16-330"), Site::Empty, &["map=min=Drops 120", "map=save=Mine", "search"]),
         ("map-poe2-tablet", true, poe2("TabletCorruptedFiveMods"), Site::Offers, &[]),
         ("map-poe2-logbook", true, poe2("Logbook"), Site::Offers, &[]), ("map-poe2-saga", true, poe2("SagaOlroth"), Site::Offers, &[]),
         ("window-doors", false, armour.clone(), Site::Doors, &["search"] as &'static [&'static str]), ("window-doors-over", false, armour.clone(), Site::Doors, &["search", "over=3"]),
@@ -758,7 +762,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         add(name, (woke_panel::WIDTH + 40., 900.), 700, Box::new(move |w, cx| {
             let About { item, data, market, league, chances, .. } = shop.about(site, &text);
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
-            let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();
+            let presets = create_presets(&data, &tables, &item, &Options { map_search: true, ..Options::new(&league) }).unwrap();
             // Each picture starts on a fresh profile.
             let own = kept.join("kit").join(name).join("game");
             let _ = std::fs::remove_dir_all(&own);
@@ -859,7 +863,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("waiting-old", false, armour.clone(), Site::Listed, "Covens", &["search", "later:click=maximum Life"]),
         ("top-folded", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["mods-fold"]),
         ("tabs-pseudo", false, one.item("rare-eldritch"), Site::Listed, "Covens", &[]), ("tabs-base", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["area=filters.preset_base_item"]),
-        ("tabs-map", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["craft"]), ("tabs-map-bulk", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["area=filters.preset_bulk"]),
+        ("tabs-map", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["craft"]), ("tabs-map-bulk", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["bulk"]),
         ("tabs-waystone-poe2", true, read("poe2/RareWaystoneT15Corrupted"), Site::Listed, "Forbidden Rites", &[]), ("tabs-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["area=filters.preset_base_item"]),
         ("unid-pick", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &[]), ("unid-taken", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &["take", "list"]),
         ("unid-pick-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &[]), ("unid-taken-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &["take", "list"]),
