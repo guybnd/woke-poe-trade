@@ -47,17 +47,26 @@ pub struct Keys {
     down: u16,
     /// When Win and Shift alone were last seen held.
     ready: Option<u64>,
+    /// The key that asked on its press, until it's let go: its release doesn't ask again, whatever went down since.
+    asked: Option<u16>,
 }
 impl Keys {
     /// True: a snip is asked for. `held`: what is held with the key now.
     pub fn told(&mut self, key: u16, down: bool, held: Held, now: u64) -> bool {
         const S: u16 = 0x53;
+        /// Shift and Win: either, left, right.
+        const HOLDS: [u16; 5] = [0x10, 0xA0, 0xA1, 0x5B, 0x5C];
         let both = Held { win: true, shift: true, ..Held::default() };
         if down {
             if held == both { self.ready = Some(now) }
-            return std::mem::replace(&mut self.down, key) != key && is_key(key, held)
+            let asks = std::mem::replace(&mut self.down, key) != key && is_key(key, held);
+            // A new Win + Shift is a new snip, also when the last release was never told.
+            if asks { self.asked = Some(key) } else if HOLDS.contains(&key) { self.asked = None }
+            return asks
         }
+        let asked = self.asked.take_if(|k| *k == key).is_some();
         if self.down == key { self.down = 0; return false }
+        if asked { return false }
         is_key(key, held) || key == S && self.ready.take().is_some_and(|at| now.saturating_sub(at) <= TOGETHER)
     }
 }

@@ -1,0 +1,1 @@
+- **Price check** opens with one drawing of its window fewer. **Print Screen** and Win + Shift + S count once, also when another key goes down while they're held.
