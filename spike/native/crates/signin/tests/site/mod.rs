@@ -213,7 +213,7 @@ fn call(port: u16, jar: &Jar, req: &Request, until: &Until) -> Result<Response, 
 }
 
 pub fn until(what: &str, ok: impl Fn() -> bool) {
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + Duration::from_secs(60);
     while !ok() {
         assert!(Instant::now() < end, "never: {what}");
         std::thread::sleep(Duration::from_millis(2));

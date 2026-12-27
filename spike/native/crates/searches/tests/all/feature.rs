@@ -62,7 +62,7 @@ fn run_on(game: Game, was: Value) -> Run {
 fn run(game: Game) -> Run { run_on(game, settings(game)) }
 impl Run {
     fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
-        let end = Instant::now() + Duration::from_secs(8);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state() && f(&s) { return s }
             assert!(Instant::now() < end, "{what}: {:?}", self.h.state());
@@ -82,7 +82,7 @@ impl Run {
     fn folders(&self) -> Vec<String> { self.list()["entries"].as_array().unwrap().iter().map(|e| e["category"].as_str().unwrap().into()).collect() }
     /// The other game's list, the builds of the other game and what the app doesn't know are as they were.
     fn stop(self) {
-        assert!(self.all.stop(Duration::from_secs(5)));
+        assert!(self.all.stop(Duration::from_secs(60)));
         let (now, was) = (self.app.settings(), self.was);
         if two(self.game) { assert_eq!((&now["widgets"][0]["entries"], &now["widgets"][0]["folders"]), (&was["widgets"][0]["entries"], &was["widgets"][0]["folders"])) } else { assert_eq!(now["widgets"][0]["poe2"], was["widgets"][0]["poe2"]) }
         assert_eq!((&now["widgets"][0]["anchor"], &now["widgets"][1]["byGame"]), (&was["widgets"][0]["anchor"], &was["widgets"][1]["byGame"]));

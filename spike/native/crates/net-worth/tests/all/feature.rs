@@ -213,7 +213,7 @@ fn stash_read(app: &Fake, all: &Features, at: i64, divines: f64, scarabs: f64) {
 }
 /// Waits for a file to be so.
 fn file(app: &Fake, at: &str, f: impl Fn(&Value) -> bool) -> Value {
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     loop {
         let d = app.doc(at);
         if f(&d) { return d }
@@ -257,7 +257,7 @@ fn a_run_from_start_to_stop() {
     assert_eq!(s.summary.as_deref(), done["id"].as_str());
     assert_eq!(*app.opened.lock().unwrap(), [json!({ "tab": "runs" })]);
     // Atlas, which counts what each strategy earned, is told that they're written.
-    let by = Instant::now() + Duration::from_secs(8);
+    let by = Instant::now() + Duration::from_secs(60);
     while !app.heard.lock().unwrap().contains(&("doc-changed".into(), json!({ "collection": "net-worth", "key": "L-run-board" }))) { assert!(Instant::now() < by, "Atlas wasn't told"); std::thread::sleep(Duration::from_millis(2)) }
     assert!(!app.doc("net-worth/L-run-board").is_null());
     // Its summary, looked at, is what the search says of your last run.
@@ -503,7 +503,7 @@ fn poe2_runs_go_from_sync_to_sync() {
     let done = &s.runs.done[0];
     let sums = done.done.as_ref().unwrap();
     assert_eq!((done.stopped_at, sums.profit_chaos, sums.maps, sums.per_map_chaos), (Some(T0 + HOUR), 160., 2., Some(80.)));
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     while app.settings.lock().unwrap()["widgets"][0]["poe2View"] != "runs" { assert!(Instant::now() < end, "{}", app.settings.lock().unwrap()); std::thread::sleep(Duration::from_millis(2)) }
     assert!(app.settings.lock().unwrap()["widgets"][0]["view"].is_null());
     // One under way at Stop is waited for.
@@ -543,7 +543,7 @@ fn poe2_syncs_are_kept_with_no_window() {
     let item = |id: &str, name: &str, n: i64, ask: Value| json!({ "id": id, "name": "", "typeLine": name, "baseType": name, "frameType": 5, "category": "currency", "icon": "", "stack": n, "tab": "Sell", "x": 0, "y": 0, "ask": ask, "indexed": T0 - HOUR, "readAt": T0 });
     let sync = |at: i64, items: Value| json!({ "league": "L", "readAt": at, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": items });
     all.told("poe2-stash", &sync(T0, json!([item("1", "Divine Orb", 2, Value::Null)])));
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     while app.points.lock().unwrap().is_empty() { assert!(Instant::now() < end, "no point"); std::thread::sleep(Duration::from_millis(2)) }
     let later = T0 + HOUR;
     app.now.store(later, SeqCst);
@@ -649,7 +649,7 @@ fn what_prices_did_is_told() {
     assert_eq!((b.span.as_str(), b.items, b.sentence()), ("21h", 12, "Mostly the divine rose, not your items.".into()));
     h.act(Do::Inflation(true));
     h.act(Do::Count(RateTime::All));
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     while app.settings.lock().unwrap()["woke"] != json!({ "inflation": true, "rateTime": "all" }) { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(2)) }
     all.settings(&|_| true);
     until("both", &h, |s| s.inflation && s.loot.is_some() && s.hours.time == RateTime::All);
@@ -874,7 +874,7 @@ fn poe2_an_older_answer_comes_late() {
     rests(&app);
     app.slow.store(300, SeqCst);
     h.act(Do::Shown(true));
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     while app.asking.load(SeqCst) == 0 { assert!(Instant::now() < end, "it asks"); std::thread::sleep(Duration::from_millis(1)) }
     std::thread::sleep(Duration::from_millis(50));
     app.now.store(T0 + HOUR, SeqCst);

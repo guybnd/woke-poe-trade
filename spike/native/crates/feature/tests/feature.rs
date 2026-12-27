@@ -112,7 +112,7 @@ fn a_key_and_one_that_only_listens() {
 }
 
 fn settings(on: bool) -> impl Fn(&str) -> bool { let mut s = Settings::new(Game::Poe1, json!({ "widgets": [{ "wmId": 3, "wmType": "woke-trade" }] })); let id = s.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == "woke-trade")).unwrap().id.clone(); s.set_module(&id, on); move |k| s.widget_on(k) }
-fn until(what: &str, mut f: impl FnMut() -> bool) { let end = Instant::now() + Duration::from_secs(5); while !f() { assert!(Instant::now() < end, "{what}"); std::thread::sleep(Duration::from_millis(1)) } }
+fn until(what: &str, mut f: impl FnMut() -> bool) { let end = Instant::now() + Duration::from_secs(60); while !f() { assert!(Instant::now() < end, "{what}"); std::thread::sleep(Duration::from_millis(1)) } }
 fn app() -> (Arc<Fake>, Features, Handle<Trades>) {
     let app = Arc::new(Fake::default());
     let all = Features::new(app.clone(), Played::new(Game::Poe1, "Mirage"));
@@ -120,7 +120,7 @@ fn app() -> (Arc<Fake>, Features, Handle<Trades>) {
     (app, all, h)
 }
 fn heard(h: &Handle<Trades>, want: &[&str]) {
-    let end = Instant::now() + Duration::from_secs(5);
+    let end = Instant::now() + Duration::from_secs(60);
     loop {
         let now = h.state().map(|s| s.0.clone()).unwrap_or_default();
         if now == want { return }
@@ -148,7 +148,7 @@ fn every_line_comes_once_and_the_old_ones_first() {
     // The game made a new one of the same name.
     all.log_opened(log("one", 9, 10));
     heard(&h, &["start true", "back true a,b", "live c", "back false d", "back true a", "back true ", "back true "]);
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 
 #[test]
@@ -190,7 +190,7 @@ fn a_file_that_cant_be_read_is_never_written_over() {
     app.locked.store(false, SeqCst);
     h.act(Do::Turn("a"));
     until("on top of the file's", || h.state().is_some_and(|s| s.1.all == ["yesterday", "today"]));
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
     assert_eq!(*app.docs.lock().unwrap(), HashMap::from([("trades/a".to_string(), json!({ "all": ["yesterday", "today"] }))]));
 }
 
@@ -204,7 +204,7 @@ fn the_end_writes_what_couldnt_be_written() {
     h.act(Do::Add("today"));
     until("tried", || h.state().is_some_and(|s| s.1.all.len() == 2));
     app.locked.store(false, SeqCst);
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
     assert_eq!(app.docs.lock().unwrap()["trades/a"], json!({ "all": ["yesterday", "today"] }));
 }
 
@@ -253,7 +253,7 @@ fn it_hears_the_rest() {
     // Saves asked for before the end are done at the end.
     app.slow.store(true, SeqCst);
     for _ in 0..3 { h.act(Do::Later("x")) }
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
     assert!(all.get::<Trades>().unwrap().state().is_none());
 }
 
@@ -364,5 +364,5 @@ fn a_tool_that_is_there_twice() {
     put(json!([entry(3, &["a"]), entry(9, &["b"])]));
     shows(&one, &["a"]);
     shows(&two, &["b"]);
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }

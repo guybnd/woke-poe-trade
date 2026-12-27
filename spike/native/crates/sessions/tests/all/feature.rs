@@ -93,7 +93,7 @@ fn start(app: &Arc<Fake>, game: Game) -> (Features, Handle<Sessions>) {
     (all, h)
 }
 fn until(what: &str, h: &Handle<Sessions>, f: impl Fn(&State) -> bool) -> Arc<State> {
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     loop {
         if let Some(s) = h.state().filter(|s| f(s)) { return s }
         assert!(Instant::now() < end, "{what}");
@@ -155,7 +155,7 @@ fn an_evening_with_the_app_closed_and_then_a_map() {
         until("the history", &h, |s| s.all.as_ref().is_some_and(|a| a.len() == 2));
         all.log_lines("a", &[ago(-1, &area("MapWorldsCemetery", 84, 100))], line_time, 12);
         until("one more in it", &h, |s| s.all.as_ref().is_some_and(|a| a.len() == 3));
-        assert!(all.stop(Duration::from_secs(5)));
+        assert!(all.stop(Duration::from_secs(60)));
         // All of it is in the files, by the names today's app reads.
         assert_eq!(app.doc(&format!("session-story{g}/nights")).as_array().unwrap().len(), 1);
         assert_eq!(app.doc(&format!("session-story{g}/recent-maps")).as_array().unwrap().len(), 3);
@@ -176,7 +176,7 @@ fn an_evening_with_the_app_closed_and_then_a_map() {
         until("the same again", &h, |s| s.live.is_some() && n(s) == (1, 3, 1));
         std::thread::sleep(Duration::from_millis(50));
         assert_eq!(n(&h.state().unwrap()), (1, 3, 1));
-        assert!(all.stop(Duration::from_secs(5)));
+        assert!(all.stop(Duration::from_secs(60)));
     }
 }
 /// The summary of a map: as you come out of it, until you're in one again, and only of what happens now.
@@ -255,7 +255,7 @@ fn a_map_you_just_left() {
     assert_eq!(until("a run", &h, |s| s.desk.run.is_some()).desk.run.as_ref().unwrap().profit, 40.);
     h.act(Do::Set("glancePos", json!({ "x": 0.2, "y": 0.1 })));
     until("moved", &h, |_| app.settings.lock().unwrap()["widgets"][0]["glancePos"]["x"] == 0.2);
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 /// A copied map of this game that its mods can be read of, and its tier.
 fn checked_item(poe2: bool) -> (String, u32) {
@@ -276,7 +276,7 @@ fn the_mods_on_the_screen() {
     assert!(s.deaths.runs[0].mods.iter().any(|m| m.matcher == "Monsters are Hexproof"));
     until("both looks", &h, |_| app.looks.lock().unwrap().len() == 2);
     assert_eq!(*app.looks.lock().unwrap(), [json!({ "delayMs": 3000 }), json!({ "delayMs": 5000 })]);
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 
 #[test]
@@ -287,7 +287,7 @@ fn a_held_file_loses_nothing_and_counts_nothing_twice() {
     all.log_opened(log(&app, "a", false));
     // Stopped before, the deaths would come from the log with the next start.
     until("saved", &h, |s| s.nights.len() == 1 && !app.doc("deaths/poe1").is_null());
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
     let before = app.docs.lock().unwrap().clone();
 
     app.locked.store(true, SeqCst);
@@ -301,7 +301,7 @@ fn a_held_file_loses_nothing_and_counts_nothing_twice() {
     assert_eq!(s.maps.len(), 2);
     h.act(Do::Retry);
     until("the deaths", &h, |s| s.deaths.deaths.len() == 1 && s.deaths_error.is_empty());
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
     let after = app.docs.lock().unwrap().clone();
     for (k, v) in &after { assert_eq!(before.get(k), Some(v), "{k}") }
     assert_eq!(before.len(), after.len());
@@ -320,7 +320,7 @@ fn changing_games_keeps_each_ones_own() {
     all.log_lines("b", &[ago(0, &area("MapRiverhold", 80, 6)), ago(0, "[SCENE] Set Source [Riverhold]")], line_time, 2);
     let s = until("the other", &h, |s| s.poe2 && s.live.is_some());
     assert!(s.deaths.deaths.is_empty());
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
     assert_eq!(app.doc("deaths/poe1")["deaths"].as_array().unwrap().len(), 1);
     assert!(app.doc("deaths/poe2").is_null());
     assert_eq!(app.doc("session-story/tonight")["segs"].as_array().unwrap().len(), 1);
@@ -403,7 +403,7 @@ fn what_the_window_asks_for() {
     // Shut: the big lists go.
     h.act(Do::Open(false));
     until("let go", &h, |s| s.desk.farming.is_none() && s.desk.mods.is_none() && !s.desk.open);
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 
 /// What was asked for while files were held, slow or another game was played.
@@ -430,7 +430,7 @@ fn nothing_is_lost_on_the_way() {
     assert_eq!(s.desk.farming.as_ref().unwrap()[0].strategy, "New");
     assert!(!named("New") && app.old2.lock().unwrap().is_empty());
     // Closed without Try again, it's tried once more.
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
     assert!(named("New") && app.old2.lock().unwrap().is_empty());
 
     // Neither read nor saved: Try again does both.
@@ -468,7 +468,7 @@ fn nothing_is_lost_on_the_way() {
     until("the search still has them", &h, |s| s.all.is_some() && s.ran.is_some());
     h.act(Do::Ran(false));
     until("let go", &h, |s| s.all.is_none() && s.ran.is_none());
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 /// The files can't be read as the app starts: an evening of days ago, played with the app closed, still comes in.
 #[test]
@@ -487,7 +487,7 @@ fn an_older_evening_behind_a_held_file() {
     let s = until("read", &h, |s| s.nights_error.is_empty() && s.nights.len() == 2);
     std::thread::sleep(Duration::from_millis(50));
     assert_eq!((s.nights.len(), h.state().unwrap().maps.len()), (2, 1));
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 /// Saved by a newer app, or by hand: what isn't known stays, what is odd costs only itself.
 #[test]

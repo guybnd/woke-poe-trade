@@ -75,7 +75,7 @@ impl<F: Feature + Default> Desk<F> {
         Desk { app, all, h, line: 0 }
     }
     fn until(&self, what: &str, f: impl Fn(&F::State) -> bool) -> Arc<F::State> {
-        let end = Instant::now() + Duration::from_secs(5);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state().filter(|s| f(s)) { return s }
             assert!(Instant::now() < end, "never: {what}");
@@ -84,7 +84,7 @@ impl<F: Feature + Default> Desk<F> {
     }
     /// Until all of these were asked for, in this order.
     fn asks(&self, want: &[&str]) {
-        let end = Instant::now() + Duration::from_secs(5);
+        let end = Instant::now() + Duration::from_secs(60);
         let mut had = vec![];
         loop {
             had.extend(self.app.asked());

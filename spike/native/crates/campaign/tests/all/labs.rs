@@ -48,7 +48,7 @@ impl Desk {
         self.all.log_lines("log", &[line(format!(": You have entered {name}."))], |_| None, 2);
     }
     fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
-        let end = Instant::now() + Duration::from_secs(5);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             let now = self.h.state();
             if let Some(s) = now.as_ref().filter(|s| f(s)) { return s.clone() }

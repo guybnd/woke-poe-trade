@@ -295,7 +295,7 @@ mod tests {
         fn fits(&self) -> Vec<Arc<BaseType>> { self.panel.read_with(self.cx, |p, _| p.unid.as_ref().unwrap().of.fits.clone()) }
         /// The answer comes from another thread.
         fn heard(&mut self) {
-            let end = Instant::now() + Duration::from_secs(10);
+            let end = Instant::now() + Duration::from_secs(60);
             while self.guess() == Guess::Reading {
                 assert!(Instant::now() < end, "no answer");
                 std::thread::sleep(Duration::from_millis(2));

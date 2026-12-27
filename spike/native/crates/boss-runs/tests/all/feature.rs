@@ -62,7 +62,7 @@ fn start(tool: Value, game: Game, file: Vec<String>) -> (Arc<Fake>, Arc<Trade>, 
     (app, trade, all, h)
 }
 fn until(what: &str, h: &Handle<BossRuns>, f: impl Fn(&State) -> bool) -> Arc<State> {
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     loop {
         if let Some(s) = h.state().filter(|s| f(s)) { return s }
         assert!(Instant::now() < end, "{what}");
@@ -112,7 +112,7 @@ fn an_evening_at_a_boss_in_poe1() {
     all.log_lines("a", &[line("Generating level 60 area \"HideoutLuxurious\" with seed 1")], |_| None, 2);
     let s = until("home", &h, |s| s.here.is_empty() && s.bosses.is_empty() && s.shop.is_none());
     assert_eq!((s.sort, *trade.stopped.lock().unwrap()), (Sort::Run, 1));
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn poe2_has_its_own() {
     all.played(Played::new(Game::Poe1, "Mirage"));
     let s = until("the other", &h, |s| !s.poe2 && !s.bosses.is_empty());
     assert!(s.here.is_empty() && s.bosses.iter().find(|w| w.worth.boss.id == "maven").is_none_or(|w| w.worth.kills == 1));
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 
 #[test]

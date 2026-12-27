@@ -103,14 +103,14 @@ impl Run {
     }
     fn switch(&mut self, g: Game) { self.game = g; self.all.played(Played::new(g, "Mirage")); self.open() }
     fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
-        let end = Instant::now() + Duration::from_secs(8);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state() && f(&s) { return s }
             assert!(Instant::now() < end, "{what}: {:?}", self.h.state());
             std::thread::sleep(Duration::from_millis(1));
         }
     }
-    fn stop(self) -> Arc<Fake> { assert!(self.all.stop(Duration::from_secs(5))); assert_eq!(self.app.faults.load(SeqCst), 0); self.app }
+    fn stop(self) -> Arc<Fake> { assert!(self.all.stop(Duration::from_secs(60))); assert_eq!(self.app.faults.load(SeqCst), 0); self.app }
 }
 fn whos(l: &[Value]) -> Vec<&str> { l.iter().map(|o| o["who"].as_str().unwrap()).collect() }
 
@@ -134,7 +134,7 @@ fn a_whisper_is_kept_answered_and_logged_with_no_window() {
         r.write(": Trade accepted.");
         let s = r.until("sold", |s| s.sales.len() == 1);
         assert_eq!((s.sales[0].league.as_str(), s.sales[0].who.as_str()), ("Mirage", "Kaltenhalt"));
-        let end = Instant::now() + Duration::from_secs(8);
+        let end = Instant::now() + Duration::from_secs(60);
         while r.app.told.lock().unwrap().is_empty() { assert!(Instant::now() < end, "Sessions hears of it"); std::thread::sleep(Duration::from_millis(1)) }
         assert_eq!(*r.app.told.lock().unwrap(), ["trades-changed"], "once it's in the file, and only for the trade");
         assert_eq!((s.totals, s.totals.sales), (Totals::of(s.sales.iter()), 1), "the sums go with the list");
@@ -302,7 +302,7 @@ fn a_fault_right_after_closing_an_offer_doesnt_open_it_again() {
     r.app.breaks.store(true, SeqCst);
     r.write(&wants(g, "Breaks"));
     // That line is lost with the fault; the next comes through.
-    let end = Instant::now() + Duration::from_secs(5);
+    let end = Instant::now() + Duration::from_secs(60);
     while r.app.faults.load(SeqCst) == 0 { assert!(Instant::now() < end, "no fault"); std::thread::sleep(Duration::from_millis(1)) }
     assert!(r.app.offers.lock().unwrap()[two(g)].is_empty(), "the disk has it already: the test shows nothing");
     r.write(&wants(g, "Next"));

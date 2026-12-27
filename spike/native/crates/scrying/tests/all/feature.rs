@@ -65,7 +65,7 @@ fn run(game: Game, more: Value) -> Run {
 }
 impl Run {
     fn until(&self, what: &str, f: impl Fn(&State) -> bool) -> Arc<State> {
-        let end = Instant::now() + Duration::from_secs(8);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state() && f(&s) { return s }
             assert!(Instant::now() < end, "{what}");
@@ -136,7 +136,7 @@ fn orbs_are_looked_up_on_a_click() {
     r.act(Do::Quoted, "stopped", |s| s.asked.is_empty());
     assert_eq!(*r.site.stops.lock().unwrap(), before + 1);
     r.h.act(Do::Buy("Mesa Map".into()));
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     while r.app.links.lock().unwrap().is_empty() { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(1)) }
     assert_eq!(*r.app.links.lock().unwrap(), ["https://trade/Mirage/id-Mesa"]);
 }

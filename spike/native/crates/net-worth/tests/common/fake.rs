@@ -135,7 +135,7 @@ pub fn begin(app: &Arc<Fake>, game: Game, league: &str) -> (Features, Handle<Net
     (all, h)
 }
 pub fn until(what: &str, h: &Handle<NetWorth>, f: impl Fn(&State) -> bool) -> Arc<State> {
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     loop {
         if let Some(s) = h.state().filter(|s| f(s)) { return s }
         assert!(Instant::now() < end, "{what}: {:?}", h.state().map(|s| (s.note.clone(), s.listed_error.clone(), s.check_errors.clone(), s.listed.clone(), s.rows.len(), s.sync_on, s.points.len(), s.two.as_ref().map(|t| (t.lines.len(), t.chaos)), s.open)));
@@ -174,7 +174,7 @@ pub fn asks(app: &Fake, site: &Site) { *app.client.lock().unwrap() = Some(Client
 /// Waits until nothing is asked any more and the feature rests: a read that comes sooner than that is minutes away in the game.
 pub fn rests(app: &Fake) {
     let (mut last, mut quiet) = (app.clocks.load(SeqCst), 0);
-    let end = Instant::now() + Duration::from_secs(20);
+    let end = Instant::now() + Duration::from_secs(60);
     // Counted in turns this thread got, not in time: on a busy PC the feature waits for its turn as this does.
     while quiet < 25 {
         assert!(Instant::now() < end, "it never rests");

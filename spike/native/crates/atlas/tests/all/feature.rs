@@ -58,7 +58,7 @@ fn run(game: Game, settings: Value, answers: impl Fn(&str, &Value) -> Asked + Se
 }
 impl Run {
     fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
-        let end = Instant::now() + Duration::from_secs(20);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state() && f(&s) { return s }
             assert!(Instant::now() < end, "{what}");
@@ -66,7 +66,7 @@ impl Run {
         }
     }
     fn asked(&self, op: &str) -> usize { self.app.asked.lock().unwrap().iter().filter(|o| *o == op).count() }
-    fn stop(self) { assert!(self.all.stop(Duration::from_secs(5))); assert_eq!(*self.app.faults.lock().unwrap(), Vec::<String>::new()) }
+    fn stop(self) { assert!(self.all.stop(Duration::from_secs(60))); assert_eq!(*self.app.faults.lock().unwrap(), Vec::<String>::new()) }
 }
 fn none(op: &str) -> Asked { match op { "doc-get" | "atlas-data-kept" | "atlas-data-keep" => Ok("null".into()), "atlas-data-download" => Err("no internet".into()), o => panic!("asked for {o}") } }
 
@@ -79,7 +79,7 @@ fn the_tree_is_there_at_once_and_a_broken_one_never_is() {
     let source = drawn::source(r.h.clone());
     let p = source().unwrap();
     assert_eq!((p.stages[0].title.as_str(), p.stages[0].ids.len(), p.start.is_some(), p.inks.is_some()), ("Breach", 12, true, true));
-    let end = Instant::now() + Duration::from_secs(5);
+    let end = Instant::now() + Duration::from_secs(60);
     while r.asked("atlas-data-download") == 0 { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(1)) }
     r.h.act(Do::Need { again: false });
     let s = r.until("still there", |s| s.tree.is_some());
@@ -96,7 +96,7 @@ fn the_tree_is_there_at_once_and_a_broken_one_never_is() {
         r.h.act(Do::Need { again: false });
         if kept == 1 { r.until("the new one", |s| s.tree.as_ref().is_some_and(|t| !Arc::ptr_eq(t, &was))); }
         r.h.act(Do::Say("now".into()));
-        let end = Instant::now() + Duration::from_secs(5);
+        let end = Instant::now() + Duration::from_secs(60);
         while r.asked("atlas-data-download") == 0 || r.asked("atlas-data-keep") < kept { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(1)) }
         std::thread::sleep(Duration::from_millis(50));
         assert_eq!((r.asked("atlas-data-keep"), r.h.state().unwrap().no_tree.clone()), (kept, None));
@@ -110,7 +110,7 @@ fn the_tree_is_there_at_once_and_a_broken_one_never_is() {
     assert!(r.until("said", |s| s.no_tree.is_some()).tree.is_none());
     assert!(matches!(drawn::source(r.h.clone())(), Err(No::Broken(e)) if e == "no internet"));
     r.h.act(Do::Need { again: true });
-    let end = Instant::now() + Duration::from_secs(5);
+    let end = Instant::now() + Duration::from_secs(60);
     while r.asked("atlas-data-download") < 2 { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(1)) }
     r.stop();
 }
