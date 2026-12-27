@@ -9,8 +9,8 @@
 # With a version, "parts" also makes a whole release around a stand-in for the app, checks it as the real one is
 # checked and throws it away: what is wrong beside the app shows in minutes, and not after the long compile.
 #
-# On Windows in Git Bash (GitHub's machine: .github/workflows/native-release.yml), or on Linux to
-# try it. The programs have neither lock of the test builds, so the folder's setup is the real app:
+# On Linux, as GitHub does it (.github/workflows/native-release.yml), or on Windows in Git Bash. The shaders' compiler
+# is only on Windows, which makes them itself; Linux takes them from WOKE_SHADERS=<folder>. The programs have neither lock of the test builds, so the folder's setup is the real app:
 # never start it on a PC that isn't meant to get it.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); pack=$(cd "$here/.." && pwd); native=$(cd "$pack/.." && pwd); root=$(cd "$native/../.." && pwd)
@@ -21,6 +21,9 @@ exe=; path() { echo "$1"; }; windows=no
 case $(uname -s) in MINGW*|MSYS*) windows=yes; exe=.exe; path() { cygpath -w "$1"; }; out=$(cygpath -u "$out"); [ ! -d /c/GitHub/woke/tools/rust ] || . "$native/env.sh" ;; esac
 [ "$only" = parts ] || [[ $v =~ ^([2-9]|[1-8][0-9])\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "STOPPED: $v isn't one of native's numbers, 2.0.0 to 89.x.x (README, \"The number\")"; exit 2; }
 [ ! -e "$out" ] || { echo "STOPPED: $out is there already"; exit 2; }
+# The shaders go into the app only. "parts" makes everything but that.
+[ "$only" != parts ] || export WOKE_NO_APP=yes
+[ -z "${WOKE_SHADERS:-}" ] || export GPUI_SHADERS_DIR=$WOKE_SHADERS
 "$pack/folder.sh" check
 eval "export $("$pack/folder.sh" nsis)"
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang
@@ -65,7 +68,7 @@ dist=$root/renderer/dist
 [ -n "${WOKE_PARTS:-}" ] || page
 say "the pictures"
 node tools/assets/pack.mjs
-if [ $windows = yes ]; then
+if [ $windows = yes ] && [ -z "${WOKE_SHADERS:-}" ]; then
   say "the shaders"
   cargo run --locked --release --manifest-path "$(path "$native/tools/shaders/Cargo.toml")" -- "$(path "$native/vendor/gpui_renderer_d3d11/src/shaders.hlsl")" "$(path "$work/shaders")"
   GPUI_SHADERS_DIR=$(path "$work/shaders"); export GPUI_SHADERS_DIR
@@ -78,7 +81,7 @@ if [ -n "${WOKE_PARTS:-}" ]; then
   say "the parts from the other machine"
   for _ in $(seq 180); do [ ! -e "$parts/ready" ] || break; sleep 5; done
   [ -e "$parts/ready" ] || { echo "STOPPED: the other machine's parts never came"; exit 2; }
-  cp "$parts/woke-start.exe" "$work/bin/"; cp "$parts/woke-pack$exe" "$work/"; dist=$parts/page
+  cp "$parts/woke-start.exe" "$work/bin/"; cp "$parts/woke-pack$exe" "$work/"; chmod +x "$work/woke-pack$exe"; dist=$parts/page
 else
   small
   cp "$t/$W/release/woke-start.exe" "$work/bin/"; cp "$t/release/woke-pack$exe" "$work/"
