@@ -6,7 +6,7 @@
 - **Last searches while you play:** they have an icon among those you see while playing. It comes with your first search and shows the item and its price. Point at it for the last five, and click one to open it as it was. The × takes it away until you search again.
 - **The price check** grows out of the item you check, or out of that icon. With animations off in Settings it shows at once.
 - **Trades:** buyers of the same item share one card, with your own item's tooltip. Check price compares it with similar listings, and can set a better price or tell the buyer it was a mistake. The "Offer rows" setting is gone.
-- **Price charts:** the box at your mouse shows the coins themselves, with the price in the unit you look at in front. On the league view, this league and the last stand one under the other.
+- **Price charts:** the box at your mouse shows coins instead of words. On the league view, this league and the last stand one under the other.
 
 ### Fixed in 2.0.4
 
