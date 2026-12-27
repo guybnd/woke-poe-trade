@@ -1,7 +1,7 @@
 //! What moves, how far and for how long, as today's app has it (motion.ts, theme.css). A part is there and works
 //! from its first frame on: only its picture moves, with nothing drawn anew for it (`gpui::Moving`). With animations
 //! off, by the app's setting or by Windows' own, nothing of this is done at all.
-use gpui::{AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Moving, Pixels, Position, SharedString, Style, Window, bezier, evenly, from_below, point, prelude::*, px};
+use gpui::{AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Moving, Pixels, Point, Position, SharedString, Style, Window, bezier, evenly, from_below, point, prelude::*, px};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -11,6 +11,8 @@ const fn ms(n: u64) -> Duration { Duration::from_millis(n) }
 pub fn ease(x: f32) -> f32 { bezier(0.2, 0.8, 0.2, 1., x) }
 /// A window or a menu that opens (`.w-enter`).
 pub fn opens() -> Moving { Moving::new().slide(from_below(6.), ms(120), ease).fade(0., 1., ms(120), ease) }
+/// A window that grows out of what was pressed: a search on the toolbar, an item in the game.
+pub fn grows(out_of: Point<Pixels>) -> Moving { Moving::new().grow(out_of, 0.08, ms(200), ease).fade(0.2, 1., ms(200), ease) }
 /// A window that shuts (`w-close`).
 pub fn shuts() -> Moving { Moving::new().fade(1., 0., SHUTS, evenly) }
 pub const SHUTS: Duration = ms(120);

@@ -8,7 +8,7 @@ use crate::{
     AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, HitboxId, Hsla,
     NativeViewId, Path, PathTiles, Pixels, Point, Radians, ScaledPixels, Size, TimedTransformation,
     bounds_tree::BoundsTree,
-    moves::{Groups, STILL, placed, widened},
+    moves::{Groups, STILL, Way, placed, widened},
 };
 use smallvec::SmallVec;
 use std::{
@@ -147,51 +147,62 @@ impl Scene {
         }
         let poses = self.groups.poses(now);
         macro_rules! place {
-            ($list:ident, |$to:ident, $was:ident, $seen:ident| $faint:expr) => {
+            ($list:ident, |$to:ident, $was:ident, $seen:ident, $way:ident| $faint:expr) => {
                 for (index, group, $was) in &self.moved.$list {
                     let Some($to) = self.$list.get_mut(*index as usize) else { continue };
-                    let (by, $seen, mask) = placed(&poses, *group, $was.content_mask.bounds);
-                    $to.bounds = shifted(widened(&poses, *group, $was.bounds), by);
+                    let ($way, $seen, mask) = placed(&poses, *group, $was.content_mask.bounds);
+                    $to.bounds = $way.bounds(widened(&poses, *group, $was.bounds));
                     $to.content_mask.bounds = mask;
                     $faint
                 }
             };
         }
-        place!(shadows, |to, was, seen| {
-            
+        place!(shadows, |to, was, seen, way| {
             to.color = was.color.opacity(seen);
+            to.blur_radius = was.blur_radius * way.k;
+            to.corner_radii = was.corner_radii.map(|v| *v * way.k);
+            to.shape_corner_radii = was.shape_corner_radii.map(|v| *v * way.k);
         });
         for (index, group, was) in &self.moved.shadows {
             let Some(to) = self.shadows.get_mut(*index as usize) else { continue };
-            let (by, ..) = placed(&poses, *group, was.content_mask.bounds);
-            to.shape_bounds = shifted(widened(&poses, *group, was.shape_bounds), by);
+            let (way, ..) = placed(&poses, *group, was.content_mask.bounds);
+            to.shape_bounds = way.bounds(widened(&poses, *group, was.shape_bounds));
         }
-        place!(quads, |to, was, seen| {
+        place!(quads, |to, was, seen, way| {
+            to.corner_radii = was.corner_radii.map(|v| *v * way.k);
+            to.border_widths = was.border_widths.map(|v| *v * way.k);
             to.background = was.background.opacity(seen);
             to.border_color = was.border_color.opacity(seen);
         });
-        place!(underlines, |to, was, seen| to.color = was.color.opacity(seen));
-        place!(subpixel_sprites, |to, was, seen| to.color = was.color.opacity(seen));
-        place!(polychrome_sprites, |to, was, seen| to.opacity = was.opacity * seen);
+        place!(underlines, |to, was, seen, way| {
+            to.color = was.color.opacity(seen);
+            to.thickness = was.thickness * way.k;
+        });
+        place!(subpixel_sprites, |to, was, seen, _way| to.color = was.color.opacity(seen));
+        place!(polychrome_sprites, |to, was, seen, way| {
+            to.opacity = was.opacity * seen;
+            to.corner_radii = was.corner_radii.map(|v| *v * way.k);
+        });
         for (index, group, was) in &self.moved.monochrome_sprites {
             let Some(to) = self.monochrome_sprites.get_mut(*index as usize) else { continue };
-            let (by, seen, mask) = placed(&poses, *group, was.content_mask.bounds);
+            let (way, seen, mask) = placed(&poses, *group, was.content_mask.bounds);
             // One that turns has just been turned to where it is now.
             let (color, turned) = if to.animation == SpriteAnimationId::NONE { (was.color, was.transformation) } else { (to.color, to.transformation) };
             to.color = color.opacity(seen);
             to.transformation = turned;
-            to.transformation.translation[0] += by.x;
-            to.transformation.translation[1] += by.y;
+            // It turns first, as it was painted: smaller around the corner of the screen, and then to its place.
+            to.bounds = Way { k: way.k, ..Way::STILL }.bounds(was.bounds);
+            to.transformation.translation = [turned.translation[0] * way.k + way.by.x, turned.translation[1] * way.k + way.by.y];
             to.content_mask.bounds = mask;
         }
         for (index, group, was) in &self.moved.paths {
             let Some(to) = self.paths.get_mut(*index as usize) else { continue };
-            let (by, seen, mask) = placed(&poses, *group, was.paint.content_mask.bounds);
-            to.bounds = shifted(was.bounds, by);
-            to.paint.bounds = shifted(was.paint.bounds, by);
+            let (way, seen, mask) = placed(&poses, *group, was.paint.content_mask.bounds);
+            to.bounds = way.bounds(was.bounds);
+            to.paint.bounds = way.bounds(was.paint.bounds);
             to.paint.content_mask.bounds = mask;
             to.paint.color = was.paint.color.opacity(seen);
-            to.by = by;
+            to.way = way;
         }
     }
 
@@ -613,10 +624,6 @@ impl Scene {
             native_views_iter: self.native_views.iter().peekable(),
         }
     }
-}
-
-fn shifted(bounds: Bounds<ScaledPixels>, by: Point<f32>) -> Bounds<ScaledPixels> {
-    Bounds { origin: Point::new(ScaledPixels(bounds.origin.x.0 + by.x), ScaledPixels(bounds.origin.y.0 + by.y)), size: bounds.size }
 }
 
 /// Sorts small `(key, index)` pairs instead of the primitives themselves, then moves each
@@ -1481,8 +1488,8 @@ pub struct PaintedPath {
     bounds: Bounds<ScaledPixels>,
     tiles: Rc<PathTiles>,
     paint: PathPaint,
-    /// How far off its curves are, on its way.
-    by: Point<f32>,
+    /// Where its curves are, on its way.
+    way: Way,
 }
 
 #[expect(missing_docs)]
@@ -1509,7 +1516,7 @@ impl PaintedPath {
             bounds: tiles.painted_bounds(),
             tiles: Rc::new(tiles),
             paint,
-            by: Point::default(),
+            way: Way::STILL,
         }
     }
 
@@ -1526,23 +1533,23 @@ impl PaintedPath {
         let paint_index = paints.len() as u32;
         let curve_start = curves.len() as u32;
         paints.push(self.paint);
-        if self.by == Point::default() {
+        if self.way == Way::STILL {
             curves.extend_from_slice(self.tiles.curves());
         } else {
             curves.extend(self.tiles.curves().iter().map(|curve| PathCurve {
-                p0: curve.p0 + self.by,
-                p1: curve.p1 + self.by,
+                p0: self.way.point(curve.p0),
+                p1: self.way.point(curve.p1),
                 ..*curve
             }));
         }
         tiles.extend(self.tiles.tiles().iter().map(|tile| PathTile {
             paint: paint_index,
             curve_start: curve_start + tile.curve_start,
-            top_left: tile.top_left + self.by,
-            bottom_right: tile.bottom_right + self.by,
-            reference: tile.reference + self.by,
-            curves_top_left: tile.curves_top_left + self.by,
-            curves_bottom_right: tile.curves_bottom_right + self.by,
+            top_left: self.way.point(tile.top_left),
+            bottom_right: self.way.point(tile.bottom_right),
+            reference: self.way.point(tile.reference),
+            curves_top_left: self.way.point(tile.curves_top_left),
+            curves_bottom_right: self.way.point(tile.curves_bottom_right),
             ..*tile
         }));
     }

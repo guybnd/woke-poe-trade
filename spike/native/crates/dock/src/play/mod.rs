@@ -60,6 +60,8 @@ pub enum PlayEvent {
     Overlay,
     /// The overlay opens, at this page of the settings, or at the one of this kind of tool ("woke-…").
     Settings(String),
+    /// A search of before, in the price check: its time, and whether the list of all of them opens with it.
+    Past { ts: f64, all: bool },
     /// Typed into the stash's search.
     Search(String),
     Copy(String),
@@ -748,7 +750,7 @@ impl Core {
         let s = self.world.settings.borrow();
         s.book().modules.iter().find(|m| m.id == own && self.world.facts.modules.contains(&m.id)).map(|m| (m.id.clone(), m.name.clone()))
     }
-    pub fn name(&self, id: Id) -> String { if id == tools::update::ID { return "App update".into() } self.world.facts.icons.get(id).filter(|_| id != "pob-builds").map(|i| i.name.clone()).or_else(|| self.look(id).map(|l| l.title.clone())).unwrap_or_default() }
+    pub fn name(&self, id: Id) -> String { if id == tools::update::ID { return "App update".into() } if id == tools::past::ID { return tools::past::NAME.into() } self.world.facts.icons.get(id).filter(|_| id != "pob-builds").map(|i| i.name.clone()).or_else(|| self.look(id).map(|l| l.title.clone())).unwrap_or_default() }
     pub fn dismiss(&mut self, id: Id, how: For) {
         self.close();
         let Some(title) = self.look(id).map(|l| l.title.clone()) else { return };

@@ -8,7 +8,7 @@ use woke_ui::parts::moves;
 const RED: u32 = 0xff0000;
 const BLUE: u32 = 0x0000ff;
 #[derive(Default)]
-struct Stage { red: bool, blue: bool, note: Option<u64>, menu: bool, clicks: Rc<Cell<usize>>, drawn: Rc<Cell<usize>> }
+struct Stage { red: bool, blue: bool, grown: bool, note: Option<u64>, menu: bool, clicks: Rc<Cell<usize>>, drawn: Rc<Cell<usize>> }
 struct View(Rc<RefCell<Stage>>);
 impl Render for View {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -18,6 +18,7 @@ impl Render for View {
         let mut all = vec![];
         if s.red { all.push(moves::window(1, window(RED, 100., s.clicks.clone()))) }
         if s.blue { all.push(moves::window(2, window(BLUE, 120., s.clicks.clone()))) }
+        if s.grown { all.push(moves::part(3, div().absolute().left(px(200.)).top(px(100.)).size(px(100.)).rounded(px(10.)).border_2().border_color(rgb(0xffffff)).bg(rgb(0x102030)).occlude().on_mouse_down(MouseButton::Left, { let n = s.clicks.clone(); move |_, _, _| n.set(n.get() + 1) }).child(div().text_color(rgb(0x00ffff)).child("Grown"))).comes(|| moves::grows(point(px(40.), px(300.))))) }
         let windows = moves::come_and_go("windows", all, w, cx);
         let notes = moves::come_and_go("notes", s.note.map(|n| moves::note(n, div().absolute().left(px(300.)).top(px(10.)).size(px(20.)).bg(rgb(0x00ff00 + n as u32)))).into_iter().collect(), w, cx);
         div().size_full().children(windows).children(notes).children(s.menu.then(|| moves::menu("menu", div().absolute().left(px(5.)).top(px(200.)).size(px(30.)).bg(rgb(0xffff00)))))
@@ -155,4 +156,35 @@ fn a_part_that_opens_glides_and_so_does_what_is_under_it(cx: &mut TestAppContext
     r.cx.update(|_, cx| cx.set_reduce_motion(true));
     set(&mut r, (false, false));
     assert_eq!((r.one(0xffff00).1, r.moving()), (40., false));
+}
+
+/// A price check comes out of the item, or out of its icon: all of it small and at that spot, and in its place for a click.
+#[gpui::test]
+fn a_window_grows_out_of_a_point(cx: &mut TestAppContext) {
+    let mut r = Rig::new(cx);
+    r.set(|s| s.grown = true);
+    let scale = r.cx.update(|w, _| w.scale_factor());
+    let at = |r: &mut Rig, ms: u64| {
+        r.at(ms);
+        let all = r.quads(0x102030);
+        // One with round corners is drawn in parts, its border apart.
+        let line = r.cx.update(|w, _| w.painted_quads()).iter().map(|q| q.border_widths.top.0).fold(0., f32::max);
+        let round = all.iter().map(|q| q.corner_radii.top_left.0).fold(0., f32::max);
+        let b = all.iter().map(|q| q.bounds).reduce(|a, b| a.union(&b)).unwrap();
+        [b.origin.x.0, b.origin.y.0, b.size.width.0, b.size.height.0, round, line].map(|v| v / scale)
+    };
+    assert_eq!(r.click(250., 150.), 1);
+    let mut last = 0.;
+    for ms in [0, 20, 60, 120] {
+        let [x, y, w, h, round, line] = at(&mut r, ms);
+        let k = w / 100.;
+        assert!(k > last && k < 1., "{ms}: {k}");
+        last = k;
+        // Its spot stays where it is, and all of it is as much smaller.
+        for (is, end, spot) in [(x, 200., 40.), (y, 100., 300.)] { assert!((is - (spot + (end - spot) * k)).abs() < 0.1, "{ms}: {is}") }
+        assert!((h - w).abs() < 0.1 && (round - 10. * k).abs() < 0.1 && (line - 2. * k).abs() < 0.1, "{ms}: {k} {w} {h} {round} {line}");
+    }
+    let there = at(&mut r, 400);
+    assert!(there.iter().zip([200., 100., 100., 100., 10., 2.]).all(|(a, b)| (a - b).abs() < 0.1), "{there:?}");
+    assert!(!r.moving());
 }

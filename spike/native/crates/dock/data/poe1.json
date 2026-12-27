@@ -167,6 +167,19 @@
  "kinds": {},
  "news": [
   {
+   "id": "last-searches",
+   "since": "2.0.5",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: your last searches have an icon among those you see while playing. Point at it for the last five, click one to open it",
+   "show": false
+  },
+  {
    "id": "trades-price-check",
    "since": "2.0.4",
    "wmType": "woke-trade",
@@ -910,15 +923,15 @@
   }
  ],
  "toolIcons": {
-  "woke-trade": {
-   "name": "",
-   "art": "/images/art/bust-of-emperor-caspiro.png",
-   "fa": "fa-handshake"
-  },
   "price-check": {
    "name": "",
    "art": null,
    "fa": "fa-window-maximize"
+  },
+  "woke-trade": {
+   "name": "",
+   "art": "/images/art/bust-of-emperor-caspiro.png",
+   "fa": "fa-handshake"
   },
   "woke-loot-filter": {
    "name": "",

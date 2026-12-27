@@ -102,6 +102,8 @@ impl Overlay {
         if focus { platform::open_overlay_now() }
         cx.notify();
     }
+    /// A place on the screen, on the overlay's window.
+    pub(super) fn on_window(&self, at: (i32, i32)) -> Point<Pixels> { point(px((at.0 - self.rect.x) as f32 / self.scale), px((at.1 - self.rect.y) as f32 / self.scale)) }
     pub(super) fn keep_span(&mut self, span: Span) {
         if self.span != span { self.span = span; place::save(checks::SPAN, &span.word()) }
     }
@@ -122,8 +124,7 @@ impl Overlay {
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
             // `hear` has the window it needs.
-            PanelEvent::Check(_) | PanelEvent::Uniques(_) | PanelEvent::MapMods | PanelEvent::Past => {}
-            PanelEvent::PastKept => this.past_kept(cx),
+            PanelEvent::Check(_) | PanelEvent::Uniques(_) | PanelEvent::MapMods | PanelEvent::Past | PanelEvent::PastKept => {}
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
@@ -185,8 +186,8 @@ impl Overlay {
         self.shut_past(cx);
         if !matches!(shown, Shown::Ready) { self.shut_alone(None, cx) }
         self.layers.raise(Layer::Check);
-        let fade = fade_now();
-        let comes = if matches!(shown, Shown::Rule { .. }) { Some(moves::opens()) } else if matches!(shown, Shown::Ready) { Some(moves::ready_comes()) } else { (!fade.is_zero()).then(|| gpui::Moving::new().fade(SEEN, 1., fade, |t| 1. - (1. - t).powi(5))) };
+        let (fade, grows) = (fade_now(), self.grows_from.take().filter(|_| matches!(shown, Shown::Window(_))));
+        let comes = if matches!(shown, Shown::Rule { .. }) { Some(moves::opens()) } else if matches!(shown, Shown::Ready) { Some(moves::ready_comes()) } else { (!fade.is_zero()).then(|| grows.map_or_else(|| gpui::Moving::new().fade(SEEN, 1., fade, |t| 1. - (1. - t).powi(5)), moves::grows)) };
         self.open = Some(Open { shown, fade: Some(fade), comes, _events: events });
         // Without a fade nothing depends on how long one takes.
         if !fade_now().is_zero() { time_drawing(window) }
@@ -241,6 +242,8 @@ impl Overlay {
         if let View::Check(p) = &checked.view && flash.is_none() && back.is_none() && { self.tips_here(cx); self.count_check() } { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
         (self.last, self.carded) = (Some(checked.clone()), None);
+        // By its key, the mouse is on the item.
+        if !copied.is_zero() { self.grows_from = Some(self.on_window(at)) }
         self.show(Shown::Window(checked), events, pressed, copied, window, cx);
         self.stand(cx);
         // One before it, just unpinned, no longer goes with the mouse.
@@ -332,7 +335,7 @@ impl Overlay {
         let host = self.host.clone();
         let art: woke_panel::ArtLook = Arc::new(move |args| host.ask("unid-art-guess", &args).and_then(Result::ok).and_then(|a| serde_json::from_str(&a).ok()).unwrap_or_default());
         let links = self.links(cx);
-        Some(View::Check(cx.new(|cx| {
+        let panel = cx.new(|cx| {
             let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_art(art).with_unid(cx);
             panel = links.add(panel, cx);
             if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
@@ -341,7 +344,10 @@ impl Overlay {
             panel.stays_open(stays);
             match live { Ask::Now => panel.search(false, false, cx), Ask::Itself | Ask::Back { .. } => panel.begin(cx), Ask::Wanted => panel.begin_for(true, cx), Ask::No => {} }
             panel
-        })))
+        });
+        // Also once the window is shut: a search is kept a moment after it was made.
+        cx.subscribe(&panel, |this, _, e: &PanelEvent, cx| if matches!(e, PanelEvent::PastKept) { this.past_kept(cx) }).detach();
+        Some(View::Check(panel))
     }
     /// The pin key: pins or unpins the window, or brings the last check back pinned.
     pub(super) fn pin_pressed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
