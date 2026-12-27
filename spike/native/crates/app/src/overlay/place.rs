@@ -42,6 +42,10 @@ impl Overlay {
         let real = |v: f64| (v * scale) as i32;
         Rect { x: self.rect.x + real(f.left), y: self.rect.y + real(f.top), w: real(f.width), h: real(f.tallest(self.screen())) }
     }
+    fn real(&self, b: gpui::Bounds<Pixels>) -> Rect {
+        let real = |v: Pixels| (f32::from(v) * self.scale) as i32;
+        Rect { x: self.rect.x + real(b.origin.x), y: self.rect.y + real(b.origin.y), w: real(b.size.width), h: real(b.size.height) }
+    }
     /// The window as it is drawn, which on a short check is less.
     pub(super) fn ground(&self, right: bool) -> Rect {
         let drawn = (f32::from(self.drawn.get().size.height) * self.scale) as i32;
@@ -58,6 +62,8 @@ impl Overlay {
         let at = match &self.open { Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) if (self.pinned || self.leaves) && !self.covered => Some(self.ground(*right)), _ => None };
         // An open menu counts as the window, wherever it reaches.
         let at = at.map(|r| self.check_menu.map_or(r, |m| r.with(m)));
+        // So does the list of past searches, with the gap up to it.
+        let at = at.map(|r| if self.past.is_some() { let b = self.beside_drawn.get(); r.with(self.real(b)) } else { r });
         platform::send(Cmd::Zone(at));
         self.check_area(at.filter(|_| self.rest.takes()));
     }

@@ -23,6 +23,14 @@ macro_rules! names {
                 s.serialize_str(self.as_str())
             }
         }
+        impl<'de> serde::Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                match &*std::borrow::Cow::<str>::deserialize(d)? {
+                    $($text => Ok(Self::$name),)*
+                    other => Err(serde::de::Error::custom(format!("no {} is called {other}", stringify!($type)))),
+                }
+            }
+        }
     };
 }
 

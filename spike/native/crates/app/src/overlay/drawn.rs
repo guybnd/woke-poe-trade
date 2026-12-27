@@ -46,7 +46,12 @@ impl Overlay {
                         .child(look::check(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
                             w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
                         }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()).child(up()).child(go_back()))
-                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::check(z, s)).child(up()).child(go_back())))
+                    .children(match &self.past { Some(p) => Some(look::check(z, p.list.clone())), None => side.clone().map(|s| look::check(z, s)) }.map(|s| {
+                        let (felt, me) = (self.beside_drawn.clone(), cx.entity().downgrade());
+                        stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(s).child(up()).child(go_back()).child(canvas(move |b, w, cx| if felt.replace(b) != b {
+                            w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| if this.past.is_some() { this.redrawn() }); });
+                        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
+                    }))
             }
             Shown::Rule { card, right } => {
                 // Beside the game's side panel, half way down.

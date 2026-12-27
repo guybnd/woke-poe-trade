@@ -5,7 +5,7 @@ impl Overlay {
     /// A menu or list open over the check goes before the check itself.
     pub(super) fn check_back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(Open { shown: Shown::Window(c), .. }) = self.open.as_ref().filter(|_| !self.hidden && self.by_itself(cx).is_none() && !self.dock.read(cx).has_popup()) else { return false };
-        c.view.back_out(w, cx)
+        c.view.back_out(w, cx) || self.shut_past(cx)
     }
     /// Draws a sample item unseen, so the first real check is as quick as the next.
     pub(super) fn warm(&mut self, game: Game, cx: &mut Context<Self>) -> bool {
@@ -122,7 +122,8 @@ impl Overlay {
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
             // `hear` has the window it needs.
-            PanelEvent::Check(_) | PanelEvent::Uniques(_) | PanelEvent::MapMods => {}
+            PanelEvent::Check(_) | PanelEvent::Uniques(_) | PanelEvent::MapMods | PanelEvent::Past => {}
+            PanelEvent::PastKept => this.past_kept(cx),
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
@@ -180,6 +181,8 @@ impl Overlay {
     }
     pub(super) fn show(&mut self, shown: Shown, events: Vec<Subscription>, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         self.count += 1;
+        // Another check: the list goes with the one it stood beside.
+        self.shut_past(cx);
         if !matches!(shown, Shown::Ready) { self.shut_alone(None, cx) }
         self.layers.raise(Layer::Check);
         let fade = fade_now();
@@ -268,6 +271,7 @@ impl Overlay {
         let View::Check(panel) = &checked.view else { return events };
         events.push(cx.subscribe_in(panel, window, |this: &mut Overlay, _, e: &PanelEvent, w, cx| match e {
             PanelEvent::Check(item) => this.check_related(item, w, cx),
+            PanelEvent::Past => this.toggle_past(w, cx),
             PanelEvent::MapMods => this.open_tool(None, "woke-map-mods", &serde_json::Value::Null, w, cx),
             PanelEvent::Uniques(on) => if let Some(Open { shown: Shown::Window(Checked { side: Some(side), .. }), .. }) = &this.open { side.clone().update(cx, |s, cx| s.set_bases(on.clone(), cx)) },
             _ => {}
@@ -454,7 +458,7 @@ impl Overlay {
     /// The widest part of the screen beside the window and its list, for the trade site.
     pub(super) fn beside(&self, cx: &App) -> Rect {
         let (right, list) = match &self.open {
-            Some(Open { shown: Shown::Window(c), .. }) => (c.right, c.side.as_ref().is_some_and(|s| !s.read(cx).is_empty())),
+            Some(Open { shown: Shown::Window(c), .. }) => (c.right, self.past.is_some() || c.side.as_ref().is_some_and(|s| !s.read(cx).is_empty())),
             _ => (false, false),
         };
         let (all, window) = (self.rect, self.area(right));
