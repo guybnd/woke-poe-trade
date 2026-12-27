@@ -188,7 +188,8 @@ fn place(name: &str, win: AnyWindowHandle, cx: &mut AsyncApp) -> Option<[f32; 2]
     WHERE.with_borrow(|[areas, words]| areas.iter().rev().chain(words.iter().rev()).find(|p| p.0 == name).map(|(_, [x, y, w, h])| [(*x as f32 + *w as f32 / 2.) / scale, (*y as f32 + *h as f32 / 2.) / scale]))
 }
 
-pub fn open(title: String, size: Size<Pixels>, cx: &mut App, make: impl FnOnce(&mut Window, &mut App) -> Stage + 'static) {
+/// `loads`: it shows a stand-in until it has read what it needs.
+pub fn open(title: String, (size, loads): (Size<Pixels>, bool), cx: &mut App, make: impl FnOnce(&mut Window, &mut App) -> Stage + 'static) {
     let folder = std::env::var_os("LOOK_BOX").map(PathBuf::from);
     let pic = std::env::var_os("LOOK_PIC").map(PathBuf::from);
     // Of the same view only: another one has other things in those places.
@@ -211,9 +212,9 @@ pub fn open(title: String, size: Size<Pixels>, cx: &mut App, make: impl FnOnce(&
         let stage = opened.await.unwrap_or_else(|e| panic!("no window: {e}"));
         let win: AnyWindowHandle = stage.into();
         #[cfg(windows)]
-        if let Some(file) = pic { std::process::exit(pictured(win, size, &file, cx).await) }
+        if let Some(file) = pic { std::process::exit(pictured(win, (size, loads), &file, cx).await) }
         #[cfg(not(windows))]
-        let _ = pic;
+        let _ = (pic, loads);
         let Some(folder) = folder else { return };
         settled(win, 40, cx).await;
         let did = before.map(|b| b["did"].as_array().cloned().unwrap_or_default()).unwrap_or_default();
@@ -278,12 +279,26 @@ async fn shot(win: AnyWindowHandle, file: &Path, rest: u64, cx: &mut AsyncApp) -
     Ok(())
 }
 #[cfg(windows)]
-async fn pictured(win: AnyWindowHandle, size: Size<Pixels>, file: &Path, cx: &mut AsyncApp) -> i32 {
-    // Never shown, a window has no size of its own yet.
-    let _ = win.update(cx, |_, w, _| w.resize(size));
+fn frameless(w: &Window) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    #[link(name = "user32")]
+    unsafe extern "system" { fn SetWindowLongPtrW(window: isize, which: i32, value: isize) -> isize; }
+    const STYLE: i32 = -16;
+    const POPUP: isize = 0x8000_0000;
+    if let Ok(h) = HasWindowHandle::window_handle(w) && let RawWindowHandle::Win32(h) = h.as_raw() { unsafe { SetWindowLongPtrW(h.hwnd.get(), STYLE, POPUP); } }
+}
+#[cfg(windows)]
+async fn pictured(win: AnyWindowHandle, (size, loads): (Size<Pixels>, bool), file: &Path, cx: &mut AsyncApp) -> i32 {
+    // Never shown, a window has no size of its own yet. One with a frame can't be bigger than the screen.
+    let _ = win.update(cx, |_, w, _| { frameless(w); w.resize(size) });
     let end = Instant::now() + Duration::from_secs(5);
-    while win.update(cx, |_, w, _| w.viewport_size().width < size.width - px(1.)).unwrap_or(false) && Instant::now() < end { cx.background_executor().timer(Duration::from_millis(10)).await }
+    while win.update(cx, |_, w, _| { let now = w.viewport_size(); now.width < size.width - px(1.) || now.height < size.height - px(1.) }).unwrap_or(false) && Instant::now() < end { cx.background_executor().timer(Duration::from_millis(10)).await }
     let words: Vec<String> = std::env::var("LOOK_DO").ok().and_then(|w| serde_json::from_str(&w).ok()).unwrap_or_default();
+    // What it reads first comes in place of a stand-in, which stays the same for as long.
+    if loads {
+        let (first, end) = (picture(win, cx), Instant::now() + Duration::from_secs(10));
+        while picture(win, cx) == first && Instant::now() < end { cx.background_executor().timer(Duration::from_millis(50)).await }
+    }
     let went = match work(win, &words, cx).await { Ok(()) => shot(win, file, 250, cx).await, e => e };
     went.map_or_else(|e| { eprintln!("{e}"); 1 }, |_| 0)
 }

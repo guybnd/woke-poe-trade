@@ -89,6 +89,6 @@ fn main() {
         woke_ui::init(assets.as_ref(), cx);
         if std::env::var_os("LOOK_WHERE").is_some() { woke_ui::places::on() }
         woke_ui::look::set(look, cx);
-        live::open(format!("woke-look {what}"), size(px(w), px(h)), cx, move |window, cx| live::Stage::new(make(&ask, window, cx), inner, zoom, cx));
+        live::open(format!("woke-look {what}"), (size(px(w), px(h)), what == "card"), cx, move |window, cx| live::Stage::new(make(&ask, window, cx), inner, zoom, cx));
     });
 }
