@@ -108,6 +108,9 @@ export async function both (one, stop, need, nothing) {
 /** On GitHub the commit says what to do. Its parent is what it is compared with, whatever the workflow thinks. */
 export const there = (argv, message) => { const rest = [...argv, ...asked(message)], at = rest.indexOf('--base'); if (at >= 0 && message.startsWith('Check of ')) rest[at + 1] = 'HEAD^'; return rest }
 
+/** The modules of which no test program failed. */
+export const passing = (modules, bad) => modules.filter(m => !bad.some(t => path.basename(t.dir) === m))
+
 /** What a merge still has to test. `need`: the modules among it that need Windows. `skip`: those that passed already, on
     whatever machine, and that nothing since could change: a second round because somebody else merged in between tests
     only what theirs reaches of ours. */
@@ -193,8 +196,9 @@ async function check (argv) {
   for (const t of bad) console.log(`\n${t.name} FAILED\n${t.out.join('\n')}`)
   const took = Date.now() - from
   note(native, 'check', from)
-  // join.mjs doesn't run these again as long as nothing they need is changed.
-  if (!bad.length && which.length) remember(native, was, here)
+  // These aren't run again as long as nothing they need is changed, also when others failed.
+  const good = passing(here, bad)
+  if (which.length && good.length) remember(native, was, good)
   console.log(`\n${bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
   console.log(`  build    ${s(build.ms)}  ${which.join(', ')}`)
   console.log(`  tests    ${s(tests)}  ${count} passed${alone.length ? `, only when run alone: ${alone.join(', ')}` : ''}${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)

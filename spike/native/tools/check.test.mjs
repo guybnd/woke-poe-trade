@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { both, changedPictures, errors, failures, inTurn, left, programs, there } from './check.mjs'
+import { both, changedPictures, errors, failures, inTurn, left, passing, programs, there } from './check.mjs'
 import { madeFrom, outOfDate } from './dock-data.mjs'
 
 test('only test programs are run, and the module they belong to is known', () => {
@@ -30,6 +30,7 @@ test('on GitHub it compares with the commit it was sent for, not with what the w
   assert.deepEqual(there(['--base', 'abc'], 'Check of x\n\nCheck: --joined --windows=signin'), ['--base', 'HEAD^', '--joined', '--windows=signin'])
   assert.deepEqual(there(['--base', 'abc'], 'A feature'), ['--base', 'abc'])
 })
+test('what passed counts, also when another module failed', () => assert.deepEqual(passing(['panel', 'price', 'ui'], [{ dir: '/x/crates/price' }]), ['panel', 'ui']))
 test('the tests that failed are named', () => {
   assert.deepEqual(failures(['failures:', '', '---- a::b stdout ----', 'why', '', 'failures:', '    a::b', '    c', '', 'test result: FAILED. 1 passed; 2 failed']), ['a::b', 'c'])
   assert.deepEqual(failures(['killed']), [])
