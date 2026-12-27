@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { WORKFLOW, asked, branchFor, onGithub, state, savedBuild, stopGithub } from './github.mjs'
+import { WORKFLOW, asked, branchFor, onGithub, state, repoOf, savedBuild, stopGithub } from './github.mjs'
 import { noted } from './times.mjs'
 import { passed } from './passed.mjs'
 
@@ -78,4 +78,7 @@ test('it says so when the saved build is gone or there is no room for it', () =>
   const of = (keys, gb) => savedBuild('.', (cwd, what) => ({ code: 0, text: JSON.stringify(what === 'cache' ? keys : { active_caches_size_in_bytes: gb * 2 ** 30 }) })).map(l => l.slice(0, 30))
   assert.deepEqual(of([{ key: 'dated-draw-1' }], 6), []); assert.match(of([], 6)[0], /TELL GUY/); assert.match(of([{ key: 'x' }], 8.4)[0], /8\.4 of 10 GB/)
   assert.deepEqual(savedBuild('.', () => ({ code: 1, text: '' })), [])
+})
+test('gh is asked about our repository, whatever other one this was forked from', () => {
+  for (const url of ['https://github.com/guybnd/woke-poe-trade.git\n', 'https://x:y@github.com/guybnd/woke-poe-trade', 'git@github.com:guybnd/woke-poe-trade.git']) assert.equal(repoOf(url), 'guybnd/woke-poe-trade')
 })
