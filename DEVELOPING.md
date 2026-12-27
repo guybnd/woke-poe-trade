@@ -1,77 +1,10 @@
-How the native app is made: `CLAUDE.md`, "How a feature is made here". This file is about master: the old overlay, the website and the item data.
+How the native app is made: `CLAUDE.md`, "How a feature is made here". This file is about the rest: the pages it shows, the website and the item data.
 
 # How this works
 
-There are 2 main parts of the app:
-
-1. renderer: this is the HTML/Javascript-based UI rendered within the Electron container. This runs Vue.js, a React-like Javascript framework for rendering front-end.
-2. main: includes the main app (written in Electron). Handles keyboard shortcuts, brings up the UI and overlays.
-
-Note that these 2 both depend on each other, and one cannot run without the other.
-
-# How to develop
-
-The most up-to-date instructions can always be derived from CI:
-
-[.github/workflows/test.yml](.github/workflows/test.yml) (tests) and [.github/workflows/release.yml](.github/workflows/release.yml)
-
-Here's what that looks like as of 2026-08-01.
-
-```shell
-cd renderer
-npm ci
-npm run dev
-
-# In a second shell
-cd main
-npm ci
-npm run dev
-```
-
-# Dev preview (woke)
-
-For quick iteration on Windows: a dedicated clone runs the app in dev mode, with
-hot reload for the renderer and an automatic Electron restart for `main/`.
-
-Setup, once: clone the repo to `<folder>\woke-poe-trade-dev` and copy
-`scripts\woke-dev.cmd` and `scripts\woke-dev.ps1` to `<folder>`, outside the
-clone, so switching branches never touches the running script.
-
-```shell
-woke-dev              # restart on the current branch
-woke-dev <branch>     # switch to the branch (fetched from origin) and restart
-woke-dev status       # show what is running
-woke-dev stop         # stop the dev copy
-woke-dev packaged     # stop the dev copy and start the packaged build
-```
-
-- It stops the packaged build first: all builds share one data folder and
-  single-instance lock, so a second copy quits silently.
-- It refuses to switch branches while the clone has uncommitted changes, and
-  leaves the running app alone when it does.
-- It reinstalls dependencies only when a lockfile or patch changed.
-- Vite and Electron run detached, so they outlive the shell that started them.
-  Logs go to `<folder>\.woke-dev`.
-- The tray icon's tooltip reads `Woke PoE Trade DEV (<branch>)` in the dev copy.
-- Settings save to the real config, shared with the packaged build, and each
-  start keeps a copy in `<folder>\.woke-dev\config-backups`. Branches from before
-  this change don't save. A plain `npm run dev` never saves. Theme, scale and
-  other browser-stored preferences are separate for dev and packaged.
-- No DevTools window opens unless `WOKE_DEVTOOLS=1` is set (it sat over the
-  game). The debug port below still works without it.
-- The overlay can be inspected on the debug port `127.0.0.1:9333`.
-- Follow master: every start also starts a detached follower. While the dev copy
-  runs on `master`, it fetches `origin/master` each minute and, when master
-  moves, waits 90 s (so a run of merges costs one restart) and runs
-  `woke-dev master`. It idles on any other branch, while the dev copy is
-  stopped, or when local master has commits of its own. A failed reload waits
-  30 minutes unless master moves again, and if it left the dev copy down the
-  follower keeps retrying every 30 minutes rather than leaving it off. A reload
-  is killed after 20 minutes. `stop` and `packaged` end it, and `status` shows
-  it. It writes to `<folder>\.woke-dev\auto-reload.log`. After you copy in a new
-  `woke-dev.ps1`, the running follower restarts on it a minute later.
-- Runs never overlap: each start, switch, `stop` or `packaged` holds
-  `<folder>\.woke-dev\run.lock`, and a second one waits for the first.
+1. `spike/native`: the app players get, in Rust.
+2. `renderer`: its pages, in Vue.
+3. `main`: what is left of the old Electron app. The app itself, its installer and its release workflow are gone (the last version is the tag `v1.330.47`). Its background code stays because the page tests run the pages on it (`testing/fake-host`), and the native build takes the icons and the licence list from `main/build`. `main/ocr-files` stays for players on 1.330.47, who download from it.
 
 # Testing (woke)
 
@@ -188,22 +121,10 @@ times over:
 A Playwright update that needs new system packages, or a change to these files,
 needs `devbox-runner.sh update`.
 
-## Checks the old overlay no longer gets
-
-The native app replaced the overlay, so since 27 December 2026 GitHub no longer
-builds the overlay's Windows installer, holds it to the budgets in
-`testing/perf` or starts the real Electron app on pull requests and master. All
-three still run by hand: `npm run package` in `main/`, `npm run test:perf` and
-`npm run test:electron` in `testing/`. Do that before another 1.x release:
-`release.yml` still builds one, but nothing has tried its installer since. To
-bring the jobs back, revert the commit that wrote this and put "Windows package"
-back among master's required checks.
-
 ## Runner on the laptop
 
 **It has no job any more:** it was for "Windows package", which built the old
-overlay's installer on pull requests and stopped on 27 December 2026 (see "Checks
-the old overlay no longer gets"). `uninstall` removes it from the laptop.
+overlay's installer on pull requests and stopped on 27 December 2026. `uninstall` removes it from the laptop.
 
 `scripts/windows-runner/windows-runner.ps1` keeps one GitHub Actions runner on
 a Windows machine (label `woke-windows`) for "Windows package". The owner's runs
@@ -226,32 +147,6 @@ again.
   stops giving jobs to one about a month behind: run `update`. Unlike the devbox
   there is no container here: what a job writes in its own user's folders stays.
 
-## Stand-in game test (Windows)
-
-`npm run test:windows` in `testing/` runs the real app over a plain window with
-the game's title, for both games, with an empty data folder and no internet. It
-checks that the overlay finds the game, follows a move, a resize and a minimise,
-gives and takes focus, and that hotkeys fire and are let go. Build `main` and
-`renderer` first. It presses real keys for about a minute a game, so ask
-whoever is at the PC. `-- --hidden` runs only the start, out of sight, without
-keys. Run it for any change to `main/native`, `main/src/windowing` or
-`main/src/shortcuts`.
-
-# How to build
-
-```shell
-cd renderer
-npm ci
-npm run build
-
-cd ../main
-npm ci
-npm run build
-# We want to sign with a distribution certificate to ensure other users can
-# install without errors
-CSC_NAME="Certificate name in Keychain" npm run package
-```
-
 # The website editor
 
 Guy edits the landing page's texts and features on a private artifact page, built from `docs/scripts/editor`. The page holds the site's content as it was when the page was published, and stores only what Guy changed, so an older page never brings an old text back.
@@ -268,23 +163,15 @@ it never mixes with a normal Awakened PoE Trade install. On first run it copies
 data from `%APPDATA%\awakened-poe-trade` when that folder belongs to an earlier
 build of this app (or just the settings when it's plain APT).
 
-1. Gather the notes: `node scripts/release-notes.mjs` prints every note since
-   the last release (`release-next-notes.md`, then each PR's file in
-   `release-notes/`). `--fold` moves the files into `release-next-notes.md`.
-2. Bump `version` in `main/package.json` (see **Version numbers** below).
-3. Push a tag `v<version>` (for example `v1.330.0`).
-4. `.github/workflows/release.yml` builds the Windows installer and uploads it
-   to a **draft** release. Players and the auto-updater only see it once the
-   draft is published on GitHub.
+How a version is built and put out: `spike/native/packaging/release/README.md`.
 
 ### Discord announcements
 
 Every published release posts to the Discord announcements channel: version,
 its notes (the release body without the install how-to and SmartScreen line,
 cut to fit with a link to the rest) and links to the installer and
-the release page. `.github/workflows/discord-release.yml` does it, run
-by `release.yml` right after it publishes, or by GitHub when a draft is
-published by hand.
+the release page. `.github/workflows/discord-release.yml` does it, started
+by `spike/native/packaging/release/rollout.mjs`.
 
 Set up once:
 
@@ -304,24 +191,11 @@ runs the workflow from the release's own commit): run it by hand from master.
 
 ### Version numbers
 
-From 3.30 on, versions are `major.LEAGUE.patch`, with the game's league patch
-written as a number: 3.30 is `330`, so its releases are `1.330.0`, `1.330.1`
-and so on, and a 4.0 league starts at `1.400.0`. The first release of a new
-league sets the middle number and resets the patch to 0; every release after
-it within the league raises the patch. The major number only changes for a
-break in the app itself. The releases before this scheme are 0.1.0 to 0.4.3;
-1.330.0 sorts after them, so installs update as usual.
+The app's numbers run from 2.0.0 on, with the leagues beside them as a label from
+`renderer/src/web/woke/shared/leagues.json` (`spike/native/packaging/release/README.md`).
+The old app's were `1.LEAGUE.patch` (3.30 was `330`), up to 1.330.47.
 
-The release workflow refuses a version that doesn't follow this, and the
-game patch for saved search stamps (`renderer/src/web/woke/shared/leagues.json`)
-moves with the middle number. The native app has its own numbers, from 2.0.0
-on, with the leagues beside them as a label from that same file
-(`spike/native/packaging/release/README.md`).
-
-`npm run package` in `main/` unpacks the OCR files (`main/ocr-files`, Brotli,
-hashes in `manifest.json`) into `main/build/cv-ocr` first
-(`build/unpack-ocr.mjs`), so essence scan and Sessions work out
-of the box. An installed app that lost them downloads the same packed files
+The OCR files are in `main/ocr-files` (Brotli, hashes in `manifest.json`). An installed app that lost them downloads the same packed files
 from its own release tag, so never move or rename `main/ocr-files`. To change
 one, see `main/ocr-files/README.md`. Files marked `retired` there (OpenCV) are for app versions up to 1.330.47 only and don't ship.
 

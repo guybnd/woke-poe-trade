@@ -1,6 +1,6 @@
 // Unpacks our own copies of the OCR files (ocr-files/, Brotli) as plain files,
 // each checked against the manifest. Run by itself it fills build/cv-ocr,
-// which electron-builder ships with the installer; `--retired <folder>` fills
+// where the tests and the website find them; `--retired <folder>` fills
 // a folder of your choice, with the files only older app versions load too.
 // @ts-check
 import { createHash } from 'crypto'

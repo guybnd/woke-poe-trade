@@ -16,7 +16,6 @@
   ],
   "altf-card-head.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -293,7 +292,6 @@
   ],
   "help-hint.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -334,7 +332,6 @@
   ],
   "item-rows.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -343,7 +340,6 @@
   ],
   "item-tip.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -378,7 +374,6 @@
   ],
   "loot-filter-chancing.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -386,7 +381,6 @@
   ],
   "loot-filter-editor.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -394,7 +388,6 @@
   ],
   "loot-filter-extra-socket.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -411,7 +404,6 @@
   ],
   "loot-filter-own.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -419,7 +411,6 @@
   ],
   "loot-filter-pin.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -435,7 +426,6 @@
   ],
   "button-frame.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/public/images/poe-ui/",
    "renderer/public/images/poe2-ui/",
    "renderer/src/parser/",
@@ -445,7 +435,6 @@
   ],
   "loot-filter-polish.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -454,7 +443,6 @@
   ],
   "loot-filter-extra-score.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -462,7 +450,6 @@
   ],
   "loot-filter-poe2-weights.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -470,7 +457,6 @@
   ],
   "loot-filter-tiers.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -478,7 +464,6 @@
   ],
   "loot-filter-weights.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -486,7 +471,6 @@
   ],
   "loot-filter-wheel.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -757,7 +741,6 @@
   ],
   "panel-layers.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -765,7 +748,6 @@
   ],
   "picks.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -1371,7 +1353,6 @@
   ],
   "tab-rail.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -1532,7 +1513,6 @@
   ],
   "window-keys.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -1566,7 +1546,6 @@
   ],
   "loot-filter-exceptional.spec.ts": [
    "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
