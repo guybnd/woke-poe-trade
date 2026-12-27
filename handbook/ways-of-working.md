@@ -42,7 +42,7 @@ The `woke-ship-pr` skill runs this end to end.
    - Always: new features, bigger changes, and anything touching prices, trade searches, saved settings, sign-in or the updater, even two lines.
    - Not needed: a small fix in one module with a test that failed before and passes now.
    - Exceptions: loot filter PRs run in fast mode, and tiny visual or wording-only fixes (CSS, copy, icons, layout tweaks with no logic change) skip the separate review.
-4. **Notes.** A user-facing note in `release-notes/<branch>.md` (one bullet). A player-facing feature also gets a What's new line in `renderer/src/web/woke/tab-bar/news/<branch>.ts` (rules in CLAUDE.md). Bug fixes and polish get no What's new line.
+4. **Notes.** A user-facing note in `release-notes/<branch>.md` (one bullet). A player-facing feature also gets a What's new line in `renderer/src/web/woke/tab-bar/news/<branch>.ts` (fields in that folder's README). Bug fixes and polish get no What's new line.
 5. **Proof.** The PR body has a `## Proof` section before merge:
    - **Tests:** the ones added or run, by file, and what was checked in PoE 1 and in PoE 2.
    - **Before/after:** for a fix, the new test's failing line from before the fix (write the test first), then passing. For a visible change, pictures from the live preview.

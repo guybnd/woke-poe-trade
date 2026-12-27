@@ -18,7 +18,7 @@ Guy's standing flow. Don't ask him for any step here; report when it's live, blo
 ## 2. Notes that ship with it
 
 - `release-notes/<branch>.md`: one user-facing bullet in its own file, so notes never conflict.
-- A player-facing feature also gets a What's new line in its own file, `renderer/src/web/woke/tab-bar/news/<branch>.ts` (rules in CLAUDE.md): new `id`, `since` = package version patch + 1, `note` starting "New: ", a real Show me target (tab + spot, or a sample in `NEWS_DEMOS`) or no Show me. Bug fixes and polish get no What's new line.
+- A player-facing feature also gets a What's new line in its own file, `renderer/src/web/woke/tab-bar/news/<branch>.ts` (fields in that folder's README): new `id`, `since` = the native release it ships in, `note` starting "New: ", a real Show me target (tab + spot, or a sample in `NEWS_DEMOS`) or no Show me. Bug fixes and polish get no What's new line.
 
 ## 3. Review
 
