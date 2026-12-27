@@ -99,6 +99,8 @@ impl Tool for TradesIcon {
         match act {
             // The line that was clicked, or none: they may have come a step further under the mouse.
             "step" => if let Some((name, id)) = arg.split_once(' ') && let Some(next) = self.state(w).and_then(|s| s.cards.iter().find(|c| s.offers[c.picked].offer.id == id)?.next).filter(|r| card::verb(*r) == name) { self.feature.act(Do::Reply(id.into(), next)) },
+            // Its line in the shelf was clicked: the card opens with that buyer in front.
+            "line" => self.feature.act(Do::Pick(arg.into())),
             "clear" => self.feature.act(Do::ClearAll),
             "ping" => self.feature.act(Do::Ping(!pings(w))),
             "undo" => if let Ok(n) = arg.parse() { self.note_over = None; self.feature.act(Do::Undo(n)) },

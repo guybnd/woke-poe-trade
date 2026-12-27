@@ -126,6 +126,8 @@ pub struct Desk {
     replayed: bool,
     /// Its card in the dock is open.
     card: bool,
+    /// Put in front by the open card, not by you: over with it.
+    kept_front: Option<String>,
     /// Its window is on screen, and on its offers.
     window: bool,
     on_offers: bool,
@@ -146,18 +148,25 @@ impl Desk {
     pub fn new(game: Game, set: Set) -> Desk {
         Desk {
             game, set, book: Book::default(), history: History::default(), sales: Arc::default(), sales_error: None, sales_read: false, open: Open::Front, unseen: vec![], bubble: None, lingers: None, put_away: HashSet::new(), anew: 0, told: 0,
-            said: vec![], unsent: HashMap::new(), waiting: vec![], last_sent: 0, note: None, notes: game as u32, removed_until: 0, kept: vec![], sold: HashMap::new(), replayed: false, card: false, window: false, on_offers: false,
+            said: vec![], unsent: HashMap::new(), waiting: vec![], last_sent: 0, note: None, notes: game as u32, removed_until: 0, kept: vec![], sold: HashMap::new(), replayed: false, card: false, kept_front: None, window: false, on_offers: false,
         }
     }
 
     // ---- what is shown ----
 
     fn follows(&self, o: &Offer) -> bool { self.set.buying || o.dir == Dir::Sell }
-    /// Open ones as the key takes them, then those that just closed.
+    /// The open ones as they are shown and as the key takes them: selling before buying, skipped ones behind the
+    /// rest, who is in your area first, then the newest whisper.
+    fn queue(&self) -> Vec<&Offer> {
+        let mut q: Vec<&Offer> = self.book.offers.iter().filter(|o| o.is_open()).collect();
+        q.sort_by_key(|o| (o.dir == Dir::Buy, o.skipped_at.unwrap_or(0), !o.in_area, std::cmp::Reverse(o.last_at)));
+        q
+    }
+    /// Open ones in that order, then those that just closed.
     pub fn shown(&self) -> Vec<&Offer> {
         let mut closed: Vec<&Offer> = self.book.offers.iter().filter(|o| !o.is_open() && o.closed != Some(Closed::Expired)).collect();
         closed.sort_by_key(|o| std::cmp::Reverse(o.closed_at));
-        self.book.queue().into_iter().filter(|o| self.follows(o)).chain(closed).collect()
+        self.queue().into_iter().filter(|o| self.follows(o)).chain(closed).collect()
     }
     /// The one that shows all of itself, and that the key acts on: what is lit is what it sends.
     pub fn front(&self) -> Option<&Offer> {
@@ -279,6 +288,8 @@ impl Desk {
     fn announce(&mut self, id: &str, h: &mut impl Hands) {
         if self.book.get(id).is_none_or(|o| o.dir != Dir::Sell) { return }
         self.told += 1;
+        // The newest is in front, unless you are looking at another.
+        if !self.card && !(self.window && self.on_offers) { self.open = Open::Front }
         self.put_away.retain(|(i, _)| i != id);
         // In the open card or window you see it come in.
         if !self.card && !(self.window && self.on_offers) && !self.unseen.iter().any(|u| u == id) { self.unseen.push(id.into()) }
@@ -314,6 +325,7 @@ impl Desk {
         self.sold.retain(|c, _| cards.contains(c));
         // The next one opens by itself after there was none.
         if self.front().is_none() { self.open = Open::Front }
+        self.keep_front();
         // The last one's line is over: the next takes its place. None left, or you closed
         // the line of each: an offer you didn't look at gets its "!" now.
         if let Some(id) = &self.bubble {
@@ -351,7 +363,16 @@ impl Desk {
 
     // ---- what you do ----
 
-    pub fn card(&mut self, open: bool) { self.card = open; if open { self.unseen.clear() } }
+    /// While it's open what is in front stays: another whisper doesn't take the button from under the mouse.
+    pub fn card(&mut self, open: bool) {
+        if !open && let Some(id) = self.kept_front.take() && self.open == Open::One(id) { self.open = Open::Front }
+        self.card = open;
+        if open { self.unseen.clear(); self.keep_front() }
+    }
+    fn keep_front(&mut self) {
+        let stands = matches!(&self.open, Open::One(id) if self.book.get(id).is_some_and(Offer::is_open));
+        if self.card && !stands && let Some(id) = self.front().map(|o| o.id.clone()) { (self.open, self.kept_front) = (Open::One(id.clone()), Some(id)) }
+    }
     pub fn window(&mut self, shown: bool, on_offers: bool) { (self.window, self.on_offers) = (shown, on_offers); if shown && on_offers { self.unseen.clear() } }
     /// Brings an offer to the front.
     pub fn pick(&mut self, id: &str) {

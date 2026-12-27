@@ -1,0 +1,2 @@
+- Trades: the newest whisper is in front on the icon's card, not the oldest one still open. A buyer who is in your hideout still goes first, and with the card open the buyer in front stays put.
+- Toolbar: click a line beside the icons to open that icon's card. A trade line opens Trades with that buyer in front.

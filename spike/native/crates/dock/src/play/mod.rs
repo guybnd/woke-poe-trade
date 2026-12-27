@@ -711,6 +711,11 @@ impl Core {
         if self.held.remove(id).is_none() { self.held.insert(id, Held::Key); }
         self.tell_open();
     }
+    /// One of its lines in the shelf was clicked: its card opens and stays, never shuts. The tool hears which one first (`act("line", key)`).
+    pub fn open_line(&mut self, id: Id, key: &str) {
+        if self.native(id) { self.act(id, "line", key) }
+        if !self.pins.has(id) && !self.is_open(id) { self.hold(id) }
+    }
     /// Something in a card, a menu or a head was clicked.
     pub fn act(&mut self, id: Id, act: &str, arg: &str) {
         match self.tools.iter_mut().find(|t| t.id() == id) {
