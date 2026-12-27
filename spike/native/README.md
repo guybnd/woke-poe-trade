@@ -83,7 +83,7 @@ The steps and limits: "How a feature is made here" in `CLAUDE.md`. In Git Bash, 
 
 | When | Command |
 |---|---|
-| A new worktree, before its first edit and first build | `node tools/warm.mjs from /c/GitHub/woke/wt/native-warm` |
+| A new worktree on the laptop | nothing to copy or build first: `check.mjs` and `join.mjs` go to the devbox by themselves |
 | What the live preview can't show | `node tools/turn.mjs cargo build --profile fast -p woke-app --bin woke-app` |
 | While writing | the one test: `node tools/turn.mjs cargo test -p woke-panel <name>` |
 | A release, or measuring speed | `node tools/turn.mjs cargo build --release -p woke-app --bin woke-app` |
@@ -99,7 +99,8 @@ The steps and limits: "How a feature is made here" in `CLAUDE.md`. In Git Bash, 
 - A worktree you're done with: delete its `spike/native/target`. It is only compiled output, 2 to 40 GB of it. Not the worktree `native-spike`: `env.sh` takes the shaders from its `out` folder.
 - `affected.mjs` picks the tests by what changed: the changed modules, those that show their results, and a compile check of the rest that uses them. It names the on-screen parts too: play one only if nothing else can show your change. A new module or a new part file goes in its `SHOWS` and `PARTS`. It counts the commits that no other pushed branch has. If another one has them all, it says so: give it `--base <commit>`.
 - The `fast` profile is in `target/fast`. After a small price check edit it took 26 s on the laptop, a release build 7 minutes. Its speed says nothing about the release's.
-- `warm.mjs from` copies what `native-warm` built, so only what differs is compiled. It covers the `fast` build, not tests. Nobody works in `native-warm`. To bring it up to date after a merge:
+- In a new worktree nothing is compiled, and until its tests were built there the checks run on the devbox, where everything is. Its first build on the laptop itself starts from nothing.
+- `warm.mjs from <worktree>` takes over what another worktree built for tests and the preview (`quick`, not `fast`), once `warm.mjs save` was run there. Nothing is saved now, `native-warm` included, and nobody needs it for the checks. To save it there (nobody works in it):
 
       git -C /c/GitHub/woke/wt/native-warm fetch origin
       git -C /c/GitHub/woke/wt/native-warm checkout --detach origin/native-release-prep
