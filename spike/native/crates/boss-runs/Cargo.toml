@@ -13,7 +13,6 @@ woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
 woke-play = { path = "../play" }
 woke-search-rows = { path = "../search-rows" }
-woke-settings = { path = "../settings" }
 woke-ui = { path = "../ui" }
 woke-window = { path = "../window" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
@@ -21,6 +20,7 @@ serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]
+woke-settings = { path = "../settings" }
 regex = "1"
 woke-mechanics = { path = "../mechanics" }
 woke-atlas = { path = "../atlas" }

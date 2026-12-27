@@ -1,22 +1,15 @@
 //! What is done to a saved list, on the settings as they are at that moment:
 //! only what is meant changes, and what this app doesn't know stays.
-use crate::list::{Sort, number, strings};
+use crate::list::{Sort, strings};
 use crate::starters::{empty, patch};
 use crate::text::can_negate;
 use serde_json::{Value, json};
 use woke_base::text::trim;
+use woke_tree::saved::{self, entry, id};
 use woke_tree::{Change, Folders, next_id, paths};
 
-/// The game's list in the tool's entry, made the first time something is put into it.
-pub fn list_mut(tool: &mut Value, poe2: bool) -> &mut Value {
-    if poe2 && !tool["poe2"].is_object() { tool["poe2"] = json!({}) }
-    let list = if poe2 { &mut tool["poe2"] } else { tool };
-    if !list["entries"].is_array() { list["entries"] = json!([]) }
-    list
-}
-pub(crate) fn entries(list: &mut Value) -> &mut Vec<Value> { list["entries"].as_array_mut().expect("list_mut makes it") }
-fn id(e: &Value) -> i64 { number(&e["id"]) }
-fn entry(list: &mut Value, of: i64) -> Option<&mut Value> { entries(list).iter_mut().find(|e| id(e) == of) }
+pub use woke_tree::saved::list_mut;
+pub(crate) use woke_tree::saved::entries;
 fn free(list: &mut Value) -> i64 { next_id(entries(list).iter().map(id)) }
 
 fn set_folders(list: &mut Value, f: &Folders) {
@@ -29,13 +22,9 @@ fn set_folders(list: &mut Value, f: &Folders) {
 /// What only a window minds isn't for here.
 pub fn apply(list: &mut Value, change: &Change) {
     match change {
-        // One that came meanwhile goes last.
-        Change::Order(ids) => entries(list).sort_by_key(|e| ids.iter().position(|i| *i == id(e)).unwrap_or(usize::MAX)),
-        Change::Refile(i, folder) => if let Some(e) = entry(list, *i) { e["category"] = folder.as_str().into() },
-        Change::Rename(i, name) => if let Some(e) = entry(list, *i) { e["name"] = name.as_str().into() },
         Change::Folders(f) => set_folders(list, f),
         Change::OwnOrder => sort(list, Sort::Manual),
-        Change::Moved { .. } | Change::Select(_) | Change::Open(_) | Change::Remove(_) | Change::Copy(_) | Change::Note(_) | Change::Focus(_) => {}
+        _ => saved::apply(list, change),
     }
 }
 pub fn sort(list: &mut Value, to: Sort) { list["sortBy"] = to.key().into() }

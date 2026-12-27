@@ -27,14 +27,6 @@ impl Table {
 /// By the name the game logs, so that a player can add any.
 pub const SKIPPED: [&str; 4] = ["Zealot's Vault", "Scholar's Vault", "Arkhon's Vault", "Machinist's Vault"];
 fn norm(name: &str) -> String { woke_base::text::trim(name).to_lowercase().replace(['\u{2019}', '\u{2018}'], "'") }
-/// As typed in Settings: one per line or with commas between.
-pub fn parse_skipped(text: &str) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
-    for name in text.split([',', '\n']).map(woke_base::text::trim).filter(|n| !n.is_empty()) {
-        if !out.iter().any(|n| norm(n) == norm(name)) { out.push(name.into()) }
-    }
-    out
-}
 /// Known from the area's own line, in any language.
 pub fn known_name(id: &str) -> Option<&'static str> {
     Some(match id {

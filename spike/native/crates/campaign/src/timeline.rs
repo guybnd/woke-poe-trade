@@ -353,8 +353,6 @@ impl Review {
         r.end = r.end.map(cut);
         r
     }
-    /// Time in one act, None where it can't be told.
-    pub fn act_ms(&self, act: i64) -> Option<i64> { self.rules.segment(&self.run, act) }
 }
 pub fn town_sec(visits: &[Visit]) -> i64 { visits.iter().filter(|v| v.town).filter_map(|v| v.dur).sum() }
 

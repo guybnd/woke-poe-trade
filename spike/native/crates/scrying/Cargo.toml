@@ -12,7 +12,6 @@ woke-net = { path = "../net" }
 woke-ui = { path = "../ui" }
 woke-window = { path = "../window" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
-serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]
