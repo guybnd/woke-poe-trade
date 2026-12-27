@@ -58,7 +58,12 @@ impl Pc {
     }
     fn let_go(&self) {
         std::fs::remove_dir_all(self.at()).unwrap();
-        std::fs::rename(&self.aside, self.at()).unwrap();
+        // The app tries all the time and may have saved in between: a link never goes over that, a rename would.
+        match std::fs::hard_link(&self.aside, self.at()) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            put => put.unwrap(),
+        }
+        std::fs::remove_file(&self.aside).unwrap();
     }
 }
 impl Drop for Pc {
@@ -108,8 +113,8 @@ fn it_is_tried_again_by_itself() {
     assert_eq!(page["fontSize"], 20);
     std::thread::sleep(Duration::from_millis(900));
     assert_eq!(log.count("Couldn't save"), 1, "said once, however often it's tried");
+    assert_eq!(read(&pc.aside)["fontSize"], 16);
     pc.let_go();
-    assert_eq!(read(&pc.at())["fontSize"], 16);
     // No other change comes.
     assert!(soon(|| read(&pc.at())["fontSize"] == 20));
     assert!(soon(|| !pc.unsaved().exists()));
