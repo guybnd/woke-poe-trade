@@ -147,8 +147,11 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
         filter: blob:none
+    # With windows-tests.tgz the devbox compiled the programs, and they are only run here (tools/built.mjs):
+    # nothing compiled is needed then, and no art, as none of them draws.
     # Master's copy (native-head-start.yml there). Only read: there is room for 10 GB in all.
     - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      if: hashFiles('spike/native/windows-tests.tgz') == ''
       with:
         path: |
           ~/.cargo/registry
@@ -156,9 +159,12 @@ jobs:
         key: dated-draw-none
         restore-keys: dated-draw-
     - run: node tools/keep-dates.mjs
+      if: hashFiles('spike/native/windows-tests.tgz') == ''
     - run: npm ci --ignore-scripts --no-audit --no-fund
+      if: hashFiles('spike/native/windows-tests.tgz') == ''
       working-directory: renderer
     - run: node tools/assets/pack.mjs
+      if: hashFiles('spike/native/windows-tests.tgz') == ''
     - run: tzutil /s "AUS Eastern Standard Time"
       shell: cmd
     - name: The check

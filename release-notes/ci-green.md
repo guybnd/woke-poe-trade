@@ -1,0 +1,1 @@
+- Loot filter: Go to rule on the Alt + F card opens the item's own row also right after the app starts, when prices are still loading. The editor no longer stays on "Unsaved" when prices come in during a save. Undo no longer stops at a "Changed rare weights" step you didn't make. The search window no longer closes by itself when Campaign's Run timer loads.

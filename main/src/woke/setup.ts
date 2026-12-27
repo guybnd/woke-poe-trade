@@ -4,7 +4,7 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import fs from 'fs'
 import path from 'path'
-import type { AppUpdater } from '../AppUpdater'
+import type { AppUpdater } from '../updater'
 import { appIconFile } from './app-icon'
 import { appPrefs, canRestartApp, restartApp, setAppPrefs } from './app-prefs'
 import type { AppPrefs } from './app-prefs'

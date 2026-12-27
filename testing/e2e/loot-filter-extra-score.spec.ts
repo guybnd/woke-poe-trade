@@ -52,6 +52,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(ranks.locator('[data-base-bulk]')).toHaveCount(0)
     await page.mouse.move(5, 5)
     await overlay.snap('one base at +10')
+    // Changes made within a moment are one undo step: let the last one settle.
+    await page.waitForTimeout(1500)
     // Several at once: each moves by 5.
     await row(bow).locator('img').click()
     await row(other).locator('img').click()
@@ -61,7 +63,6 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.snap('two bases picked')
     // They differ now: one typed number sets both.
     await expect(ranks.locator('[data-bulk-extra] input')).toHaveValue('')
-    // Changes made within a moment are one undo step: let the last one settle.
     await page.waitForTimeout(1500)
     await num(bow).fill('15')
     await num(bow).press('Enter')

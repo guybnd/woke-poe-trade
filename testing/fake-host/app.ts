@@ -12,7 +12,7 @@ import { game } from './game'
 import { fakeHook } from './stubs/native-addon'
 import { registeredShortcuts, shellCalls, site } from 'electron'
 import { uIOhook, UiohookKey, EventType } from '../../main/native/uiohook'
-import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed } from '../../main/src/server'
+import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed, appPageCookie, browserLink, freshConfig } from '../../main/src/server'
 import { Logger } from '../../main/src/RemoteLogger'
 import { GameWindow } from '../../main/src/windowing/GameWindow'
 import { OverlayWindow } from '../../main/src/windowing/OverlayWindow'
@@ -25,7 +25,7 @@ import { filterUnlisted, listFilters, writeFilter } from '../../main/src/woke/lo
 import { clearMarketStore } from '../../main/src/woke/market-store'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
-import type { AppUpdater } from '../../main/src/AppUpdater'
+import type { AppUpdater } from '../../main/src/updater'
 import { decodePng } from './png'
 import { OcrWorker } from '../../main/src/vision/link-main'
 import { tradeAllowance } from '../../main/src/woke/trade-allowance'
@@ -80,6 +80,8 @@ export class FakeApp {
   // The game is running and only lists filter files it has seen: a new one
   // comes back as created, as on Windows with the game open. Reset per boot.
   newFilterFiles = false
+  // What a window that asks for the settings gets instead of them, while set. Reset per boot.
+  freshSettings: string | null = null
   readonly unlistedFilters = new Set<string>()
   // Settles once the log watcher is following clientLogPath.
   logWatcherReady: Promise<unknown> = Promise.resolve()
@@ -90,6 +92,7 @@ export class FakeApp {
   setGame (g: Game) {
     setActiveGame(g)
     this.newFilterFiles = false
+    this.freshSettings = null
     this.unlistedFilters.clear()
     this.setup = { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
   }
@@ -118,6 +121,10 @@ export class FakeApp {
   get logFollowed () { return this.logWatcher?.actualPath === this.clientLogPath }
 
   get url () { return `http://127.0.0.1:${this.port}/index.html` }
+  // What the app gives its own windows before they load the page (main.ts).
+  get pageCookie () { return { ...appPageCookie(), url: `http://127.0.0.1:${this.port}`, sameSite: 'Strict' as const } }
+  // The tray's Open in Browser.
+  browserLink () { return browserLink() }
 
   // ---- the game ----
 
@@ -277,15 +284,29 @@ export class FakeApp {
   // (the price check's Weighted sum v2 group). Each test ends with the reader
   // as a new player has it (on, signed out), and with no pathofexile.com
   // answers left set. Off and on again: a fresh reader, with no last error.
-  // Not a full reset: PoE 2 stash sync and the experimental rows stay as set.
+  // The tabs, sales and account it kept on disk go too: a kept read shows in Net
+  // worth instead of the sign-in (the welcome card's flake).
+  // PoE 2 stash sync goes off, with its left-out kinds as at first: left on, the
+  // next test's press on its switch turned it off instead of asking.
+  // A scan a test left on reads on in this process, and the next test's card said Always on.
+  // Not a full reset: the experimental rows stay as set.
   async signOut () {
+    await runWokeHandler('runeshape-scan-stop', null)
+    await runWokeHandler('essence-scan-stop', null)
     site.reply = null
     site.requests.length = 0
     await runWokeHandler('personal-set', { on: false })
+    for (const dir of ['woke-personal', 'woke-personal-poe2']) {
+      for (const kept of ['stash', 'poe2-stash', 'sales', 'tabs.json', 'account.json']) {
+        fs.rmSync(path.join(this.opts.userData, dir, kept), { recursive: true, force: true })
+      }
+    }
     await runWokeHandler('personal-set', { on: true })
+    await runWokeHandler('poe2-stash-sync-set', { on: false })
+    await runWokeHandler('poe2-sync-exclusions', { exclude: ['nonunique'] })
   }
 
-  // OCR workers (opencv + tesseract, 100-200 MB each) loaded right now.
+  // OCR workers (tesseract, about 80 MB each) loaded right now.
   ocrWorkers () { return OcrWorker.live }
 }
 
@@ -371,6 +392,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   registerWokeHandler('setup-game-logs', async (args: { game?: Game } | null) =>
     app.setup.logs[args?.game ?? activeGame()].map(path => ({ path, source: 'steam' as const, modified: Date.now(), size: 1 })))
   registerWokeHandler('setup-finish', async (args: { game?: Game } | null) => { app.setup.finished = args ?? {}; return true })
+  registerWokeHandler('config-fresh', async (args) => app.freshSettings ?? await freshConfig(args?.waitMs))
   registerWokeHandler('filter-write', async (args) => {
     const isNew = !(await listFilters(args)).files.some(f => f.name.toLowerCase() === args.name.toLowerCase())
     const res = await writeFilter(args)

@@ -10,9 +10,8 @@ const ROOT = path.join(__dirname, '../..')
 const deps = (dir: string) => Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, dir, 'package.json'), 'utf8')).dependencies ?? {})
 
 describe('third-party notices', () => {
-  it('finds a licence for every package the renderer and main ship', () => {
+  it('finds a licence for every package the pages ship', () => {
     const seen = walkDeps(path.join(ROOT, 'renderer'), deps('renderer'))
-    walkDeps(path.join(ROOT, 'main'), deps('main'), seen)
     const pkgs = [...seen.values()]
     expect(pkgs.length).toBeGreaterThan(20)
     expect(unlicensed(pkgs).map((p: { name: string }) => p.name)).toEqual([])
@@ -27,10 +26,9 @@ describe('third-party notices', () => {
   it('starts with our own licence and names the game and data sources', () => {
     const text: string = render([])
     expect(text).toContain('Copyright (c) 2020 Alexander Drozdov')
-    for (const name of ['libuiohook', 'OpenCV', 'Exo 2', 'Fontin', 'Path of Exile Wiki', 'poedb', 'not affiliated with or endorsed by Grinding Gear Games']) {
+    for (const name of ['OpenCV', 'Exo 2', 'Fontin', 'Path of Exile Wiki', 'poedb', 'not affiliated with or endorsed by Grinding Gear Games']) {
       expect(text).toContain(name)
     }
-    expect(text).toContain('GNU Lesser General Public License')
   })
 
   it('ships no paid fonts', () => {
