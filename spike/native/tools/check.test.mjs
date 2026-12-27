@@ -19,12 +19,12 @@ test('no more programs at once than allowed, and the answers in the order asked'
   assert.deepEqual([got, most], [[60, 10, 40, 2, 20], 2])
 })
 test('two machines at once: both have to pass, a failure on the devbox ends the other, and without the devbox GitHub does it all', async () => {
-  const go = async (codes, need = ['app', 'web']) => { const said = []; const code = await both(async (...a) => { said.push(a.join(' ')); return codes[a.join(' ')] }, () => said.push('stop'), need); return [code, said.slice(2)] }
+  const go = async (codes, need = ['app', 'web'], nothing) => { const said = []; const code = await both(async (...a) => { said.push(a.join(' ')); return codes[a.join(' ')] }, () => said.push('stop'), need, nothing); return [code, said.slice(2)] }
   assert.deepEqual(await go({ '--devbox --linux': 0, '--github --windows=app,web': 0 }), [0, []])
   assert.deepEqual(await go({ '--devbox --linux': 0, '--github --windows=app,web': 1 }), [1, []])
   assert.deepEqual(await go({ '--devbox --linux': 1, '--github --windows=app,web': 3 }), [1, ['stop']])
   assert.deepEqual(await go({ '--devbox --linux': 3, '--github --windows=app,web': 3, '--github': 0 }), [0, ['stop', '--github']])
-  assert.deepEqual(await go({ '--devbox': 1 }, []), [1, []])
+  assert.deepEqual(await go({ '--devbox': 1 }, []), [1, []]); assert.deepEqual(await go({ '--devbox --compile': 0 }, [], true), [0, []])
 })
 test('on GitHub it compares with the commit it was sent for, not with what the workflow says', () => {
   assert.deepEqual(there(['--base', 'abc'], 'Check of x\n\nCheck: --joined --windows=signin'), ['--base', 'HEAD^', '--joined', '--windows=signin'])
@@ -60,11 +60,11 @@ test('somebody else merged in between: only what theirs reaches of ours is teste
     return git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit-tree', git(['write-tree']), '-p', onto, '-m', 'x'])
   }
   const tree = c => git(['rev-parse', c + '^{tree}']), ours = ['crates/price/src/lib.rs', 'crates/app/src/main.rs'], first = tree(commit('HEAD', ...ours)), after = (...theirs) => { const c = commit(commit('HEAD', ...theirs), ...ours); return left(['--commit', c], tree(c)) }
-  assert.deepEqual(left(['--commit', commit('HEAD', ...ours)], first), { need: ['app'], skip: [] })
+  assert.deepEqual(left(['--commit', commit('HEAD', ...ours)], first), { need: ['app'], skip: [], nothing: false })
   fs.writeFileSync(process.env.WOKE_PASSED, first + '\n')
-  const apart = after('tools/join.mjs'); assert.ok(apart.skip.includes('price') && apart.skip.includes('panel') && apart.skip.includes('app')); assert.deepEqual(apart.need, [])
+  const apart = after('tools/join.mjs'); assert.ok(apart.skip.includes('price') && apart.skip.includes('panel') && apart.skip.includes('app')); assert.deepEqual([apart.need, apart.nothing], [[], true])
   // core is what price is built from, and app is built from all of them.
-  const overlap = after('crates/core/src/lib.rs'); assert.ok(!['price', 'panel', 'app'].some(m => overlap.skip.includes(m)), String(overlap.skip)); assert.ok(overlap.need.includes('app'))
+  const overlap = after('crates/core/src/lib.rs'); assert.ok(!['price', 'panel', 'app'].some(m => overlap.skip.includes(m)), String(overlap.skip)); assert.ok(overlap.need.includes('app') && !overlap.nothing)
   // panel is built from price, not the other way round.
   const half = after('crates/panel/src/lib.rs'); assert.ok(half.skip.includes('price') && !half.skip.includes('panel') && half.need.includes('app'), String(half.skip))
   // A test file alters nothing but its own module.
