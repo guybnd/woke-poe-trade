@@ -14,7 +14,7 @@ use crate::bonus::Bonus;
 use crate::entry::Entry;
 use crate::feature::{Do, KIND, List, MapMods, Shown};
 use futures::StreamExt;
-use gpui::{AnyElement, App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle, SharedString, Task, Window, div, prelude::*, px};
 use rows::{Does, Rows};
 use serde_json::{Value, json};
 use std::rc::Rc;
@@ -119,7 +119,7 @@ impl MapModsWindow {
     /// The order follows once the change just asked for is in.
     fn sort_after(&mut self, own: &Arc<Entry>) { self.anew = Some(own.clone()) }
     fn copy(&mut self, text: &str, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(text.into()));
+        if !woke_ui::copy(text, cx) { return cx.emit(Say::Note(woke_ui::NOT_COPIED.into(), None)) }
         self.copied = Some(cx.spawn(async move |this, cx| { cx.background_executor().timer(Duration::from_millis(1200)).await; let _ = this.update(cx, |this, cx| { this.copied = None; cx.notify() }); }));
         cx.notify();
     }

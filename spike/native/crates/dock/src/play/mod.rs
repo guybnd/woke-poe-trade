@@ -98,6 +98,8 @@ pub struct World {
     pub held: HashMap<Id, Held>,
     out: Vec<PlayEvent>,
     asks: Vec<(Id, Ask)>,
+    /// To copy: whose it is, the text, and what is said by its icon once it's there.
+    copies: Vec<(Id, String, String)>,
 }
 /// What a tool asks of its icon.
 enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), LetBack(String), Hold, Shut, Pop(f64), NoPop, Note { text: String, undo: Option<(String, String)> } }
@@ -123,6 +125,8 @@ impl World {
     pub fn opens(&self, window: Window) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
     /// A few words by its icon for `notes::STAYS`, in place of the one there. `undo`: with that button, which comes to `act` under this name.
     pub fn note(&mut self, id: Id, text: &str, undo: Option<(&str, &str)>) { self.asks.push((id, Ask::Note { text: text.into(), undo: undo.map(|(act, arg)| (act.into(), arg.into())) })) }
+    /// Copies the text and says so by its icon, or that it couldn't.
+    pub fn copy(&mut self, id: Id, text: String, says: &str) { self.copies.push((id, text, says.into())) }
     /// A tool's window, by its kind: for `Look::wm_id`.
     pub fn window(&self, kind: &'static str) -> Window { self.settings.borrow().widget(kind)["wmId"].as_i64().map_or(Window::New(kind), Window::Own) }
     pub fn poe2(&self) -> bool { self.facts.poe2 }
@@ -303,7 +307,7 @@ impl Core {
     pub fn new(settings: Shared, now: f64, offset: f64) -> Core {
         let game = settings.borrow().game;
         let mut c = Core {
-            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
+            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![], copies: vec![] },
             tools: tools::all(), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, typing: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, quiet: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), pop: None, pops: 0, bars: vec![], found: false, active: false, blocked: false, seen: false,
@@ -388,6 +392,7 @@ impl Core {
         if told { self.look_again() }
         told
     }
+    pub(super) fn copies(&mut self) -> Vec<(Id, String, String)> { std::mem::take(&mut self.world.copies) }
     pub fn said(&mut self) -> Vec<PlayEvent> { std::mem::take(&mut self.world.out) }
 
     // ---- what there is ----
