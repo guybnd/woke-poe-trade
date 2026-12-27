@@ -34,3 +34,6 @@ p1-tiles-armour | poe1 | items/rare-body-armour-ar-ev-es | 1000
 p1-weapon | poe1 | items/rare-sword-ele-chaos | 1000
 p2-weapon | poe2 | pictures/poe2-trap | 1000
 p2-weapon-runes | poe2 | poe2/BowThreeAugments | 1000
+p1-mods-folded | poe1 | items/rare-ring | 500 | mods-fold
+p1-as-base | poe1 | items/rare-ring | 1000 | base
+p2-hidden | poe2 | poe2/RareBuckler | 1100 | hidden

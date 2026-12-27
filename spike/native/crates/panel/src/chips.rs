@@ -200,11 +200,14 @@ impl Panel {
         if let Some(b) = &x.base {
             out.push(div().placed("base-price").flex().flex_none().items_center().gap(px(4.)).h(look::tall(24.)).px(px(6.)).border_1().border_color(LINE_SOFT).rounded(px(2.))
                 .num(px(12.)).whitespace_nowrap().cursor_pointer().hover(|s| s.border_color(LINE).bg(c(0x29241d)))
+                .when(self.facts.base, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT))
                 .child(div().text_color(DIM).child("Base")).child(div().text_size(MD).semibold().child(b.price.clone())).child(picture(coin_file(b.coin, false), 14.))
                 .tooltip(tip(b.title.clone())).on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());
         }
         out
     }
+    /// The base's price is on the panel, a button that prices the item as its base.
+    pub(crate) fn has_base_price(&self) -> bool { self.extras.base.is_some() }
     pub(crate) fn search_high_roll(&mut self, cx: &mut Context<Self>) {
         let Some(high) = self.extras.high.clone() else { return };
         scope::search_high(&mut self.preset_mut().stats, &high);
