@@ -14,7 +14,7 @@
 // pictures that look different from the last time you ran it: look at those. What uses your module is compiled and
 // tested once, when you join (tools/join.mjs); what passed here isn't tested again there. A module has pictures when it
 // has a pictures.txt.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -28,20 +28,35 @@ import { alike } from './test/png.mjs'
 import { asked, onGithub, stopGithub } from './github.mjs'
 import { compiled, devbox, onDevbox, programsFor } from './devbox.mjs'
 import { looks, wrong } from './ready.mjs'
+import { SAYS, keep as keepShaky, said as shakyIn } from './shaky.mjs'
 import { args as scriptArgs, failed as failedOf, runnerTests } from './script-tests.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const LIMIT = 60
+/** For join.mjs, which names them at its end. */
+const heardShaky = names => { if (names.length && process.env.WOKE_HEARD) fs.appendFileSync(process.env.WOKE_HEARD, names.map(n => n + '\n').join('')) }
 const s = ms => (ms / 1000).toFixed(1).padStart(5) + ' s'
 
-/** A program's end and what it wrote. `each` hears every line of it. */
-function run (file, args, { each, ...how } = {}) {
+/** A test that says nothing for so long hangs, however busy the machine is: a test that is slow but goes on is named after a minute. */
+const HANGS = 10 * 60_000
+/** Ends a program and all it started. */
+function stopAll (pid) {
+  if (process.platform === 'win32') return void spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore' })
+  const all = execFileSync('ps', ['-eo', 'pid=,ppid='], { encoding: 'utf8' }).trim().split('\n').map(l => l.trim().split(/\s+/).map(Number)), tree = [pid]
+  for (const up of tree) tree.push(...all.filter(p => p[1] === up).map(p => p[0]))
+  for (const p of tree) try { process.kill(p, 'SIGKILL') } catch {}
+}
+/** A program's end and what it wrote. `each` hears every line of it. `quiet`: after so long without a word it is stopped, and `hung`. */
+export function run (file, args, { each, quiet, ...how } = {}) {
   const from = Date.now()
   return new Promise(resolve => {
     const p = spawn(file, args, { cwd: native, windowsHide: true, ...how, stdio: ['ignore', 'pipe', 'pipe'] }), out = []
     for (const stream of [p.stdout, p.stderr]) readline.createInterface({ input: stream }).on('line', l => { if (!each?.(l)) out.push(l) })
     p.on('error', e => resolve({ code: 1, out: [String(e)], ms: Date.now() - from }))
-    p.on('close', code => resolve({ code: code ?? 1, out, ms: Date.now() - from }))
+    let timer
+    const heard = () => { clearTimeout(timer); timer = setTimeout(() => { stopAll(p.pid); for (const s of [p.stdout, p.stderr]) s.destroy(); p.unref(); resolve({ code: 1, hung: true, out, ms: Date.now() - from }) }, quiet) }
+    if (quiet) { heard(); for (const stream of [p.stdout, p.stderr]) stream.on('data', heard) }
+    p.on('close', code => { clearTimeout(timer); resolve({ code: code ?? 1, out, ms: Date.now() - from }) })
   })
 }
 
@@ -61,6 +76,14 @@ export const errors = lines => lines.join('\n').split(/\n(?=(?:error|warning)[:[
 /** Which tests failed, as the program ends its output: their names, each on a line. */
 export const failures = out => { const at = out.lastIndexOf('failures:'); return at < 0 ? [] : out.slice(at + 1).filter(l => /^ {4}\S+$/.test(l)).map(l => l.trim()) }
 
+/** A test program's run: what it wrote without the tests that passed, and which were still going when it hung. */
+export async function testRun (file, cwd, quiet = HANGS) {
+  const ended = new Set(), r = await run(file, [], { cwd, quiet, each: l => { const t = l.match(/^test (.+?)(?: - should panic)? \.\.\. (?:ok|ignored)\b/)?.[1]; if (t) ended.add(t); return !!t } })
+  if (!r.hung) return r
+  const going = r.out.flatMap(l => l.match(/^test (.+) has been running for over/)?.[1] ?? []).filter(t => !ended.has(t))
+  return { ...r, going, out: [`IT HANGS: no word for ${Math.round(quiet / 60_000)} minutes, so it was stopped. Still going: ${going.join(', ') || 'it doesn\'t say which test'}`, ...r.out] }
+}
+
 /** The pictures that aren't what they were, and the new ones. */
 export function changedPictures (names, before, after) {
   return names.filter(n => fs.existsSync(path.join(after, n + '.png')) && !alike(path.join(before, n + '.png'), path.join(after, n + '.png')))
@@ -79,7 +102,7 @@ async function pictures (program, only) {
   if (fs.existsSync(now)) fs.renameSync(now, last)
   fs.mkdirSync(now, { recursive: true })
   await run(process.execPath, ['tools/assets/pack.mjs', '--if-changed'])
-  const r = await run(program.file, ['--ignored', '--exact', 'pictures::draw', '--nocapture', '--test-threads=1'], { cwd: program.dir, env: { ...process.env, WOKE_NATIVE_KEPT: kept(), WOKE_PICTURES: [now, ...only].join('|') } })
+  const r = await run(program.file, ['--ignored', '--exact', 'pictures::draw', '--nocapture', '--test-threads=1'], { cwd: program.dir, quiet: HANGS, env: { ...process.env, WOKE_NATIVE_KEPT: kept(), WOKE_PICTURES: [now, ...only].join('|') } })
   const names = fs.readdirSync(now).filter(f => f.endsWith('.png')).map(f => f.slice(0, -4))
   // Those not drawn this time keep the picture they had, to compare with the next time.
   if (fs.existsSync(last)) for (const f of fs.readdirSync(last)) if (!fs.existsSync(path.join(now, f))) fs.copyFileSync(path.join(last, f), path.join(now, f))
@@ -121,7 +144,7 @@ async function main (argv) {
     if (skip.length) console.log(`Passed before, and nothing since could change it: ${skip.join(', ')}${nothing ? '. No test is left, only whether the whole compiles.' : ''}`)
     // There once the devbox's half failed: then the other, which may still have its programs compiled, needn't start.
     const ended = path.join(os.tmpdir(), `woke-stop-${process.pid}`), stop = () => { fs.writeFileSync(ended, ''); stopGithub(native, rest) }
-    const one = async (...a) => (await run(process.execPath, [fileURLToPath(import.meta.url), ...a, ...rest, ...(onto ? ['--onto', onto] : [])], { env: { ...process.env, WOKE_NO_NOTES: '1', WOKE_STOP: a.includes('--github') && a.length > 1 ? ended : '' }, each: l => { console.log(`${a[0] === '--github' ? 'GitHub' : 'devbox'} | ${l}`); return true } })).code
+    const one = async (...a) => (await run(process.execPath, [fileURLToPath(import.meta.url), ...a, ...rest, ...(onto ? ['--onto', onto] : [])], { env: { ...process.env, WOKE_NO_NOTES: '1', WOKE_HEARD: '', WOKE_STOP: a.includes('--github') && a.length > 1 ? ended : '' }, each: l => { heardShaky(shakyIn(l)); console.log(`${a[0] === '--github' ? 'GitHub' : 'devbox'} | ${l}`); return true } })).code
     const code = devbox(native) ? await both(one, stop, need, nothing, need => remember(native, was, need.map(m => `${m}@windows`), base)) : await one('--github')
     fs.rmSync(ended, { force: true })
     note(native, 'build', from, Date.now(), { waited: 0, command: 'check on two machines' })
@@ -200,14 +223,17 @@ async function check (argv) {
   if (build.code) { console.log(errors(said).join('\n\n') || said.slice(-20).join('\n')); console.log(`\nThe build FAILED after ${s(build.ms).trim()}.`); return 1 }
   const found = ready ? ready.filter(p => which.includes(path.basename(p.dir))) : programs(lines), draws = found.filter(p => p.lib && (a.changed.length ? a.changed : a.tests).includes(path.basename(p.dir)) && fs.existsSync(path.join(p.dir, 'pictures.txt')))
   const testing = Date.now(), size = p => fs.statSync(p.file).size, drawing = Promise.all(draws.map(p => pictures(p, only)))
-  const one = async p => ({ ...p, ...await run(p.file, ['-q'], { cwd: p.dir }) })
+  const one = async p => ({ ...p, ...await testRun(p.file, p.dir) })
   const tested = await inTurn(found.sort((a, b) => size(b) - size(a)), AT_ONCE, one), drawn = await drawing, alone = []
   // Some measure time, and fail when the machine is too busy: each of a few that failed once more, with nothing beside it.
-  const failed = tested.filter(t => t.code)
-  if (failed.length < 7) for (const t of failed) { const r = await one(t); if (!r.code) { alone.push(`${path.basename(t.dir)}: ${failures(t.out).join(', ') || t.name}`); tested[tested.indexOf(t)] = r } }
+  const failed = tested.filter(t => t.code && !t.hung)
+  if (failed.length < 7) for (const t of failed) { const r = await one(t); if (!r.code) { alone.push(...(failures(t.out).length ? failures(t.out) : [t.name]).map(n => `${path.basename(t.dir)}: ${n}`)); tested[tested.indexOf(t)] = r } }
   const tests = Date.now() - testing
   const bad = tested.filter(t => t.code), count = tested.reduce((n, t) => n + Number(t.out.join('\n').match(/(\d+) passed/)?.[1] ?? 0), 0)
   for (const t of bad) console.log(`\n${t.name} FAILED\n${t.out.join('\n')}`)
+  // Not lost when all is well in the end: into the list, and heard by whoever joins.
+  for (const n of alone) console.log(SAYS + n)
+  keepShaky(native, alone, process.env.WOKE_CHECK_AWAY ? 'devbox' : 'this PC'); heardShaky(alone)
   const old = await amiss(), took = Date.now() - from
   note(native, 'check', from)
   // These aren't run again as long as nothing they need is changed, also when others failed.

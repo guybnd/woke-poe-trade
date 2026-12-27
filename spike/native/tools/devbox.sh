@@ -13,7 +13,7 @@ trap 'exit 143' TERM
 # The programs for Windows go to the public repository, and a compiler writes its folders into what it makes: these
 # say nothing about anybody. Three, and which workspace has which, as for the check of the whole.
 neutral=${WOKE_NEUTRAL:-/var/tmp/woke}
-me=$$ up=$PPID; [ $up -gt 1 ] && ( while kill -0 $me 2> /dev/null; do kill -0 $up 2> /dev/null || kill -TERM -- -$me; sleep 2; done ) &
+me=$$ up=$PPID; [ "${1:-}" != --ahead ] && [ $up -gt 1 ] && ( while kill -0 $me 2> /dev/null; do kill -0 $up 2> /dev/null || kill -TERM -- -$me; sleep 2; done ) &
 turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
 # A short check may use the whole machine; long compiles there take 4 (lane.sh).
 export CARGO_BUILD_JOBS=14
@@ -29,14 +29,16 @@ files=$(git -C $repo ls-tree -r "$commit" | grep -vP '\t(release-notes|handbook|
 same=; [ -n "$files" ] && same=$(printf '%s\n' "$(rustc -V)" "$files" | sha256sum | cut -d' ' -f1)
 known () { [ -n "$same" ] && grep -qxF "$same" $compiled 2> /dev/null; }
 
+# Where the programs are compiled, and with what. The same for whoever does it, or all would be compiled again.
+apart () { homes=($neutral/1 $neutral/2 $neutral/3); mkdir -p $neutral && ln -sfn $work/rust/cargo $neutral/cargo && export CARGO_HOME=$neutral/cargo; }
+windows () { export GPUI_SHADERS_DIR=$work/native-installer-tmp/fxc/out CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang PATH=$(ls -d $work/native-builds-tmp/mingw/*/bin | head -1):$PATH; }
+programs () { echo cargo test --no-run --profile quick --tests --message-format=json-render-diagnostics $(node tools/built.mjs --packages "$1") --target x86_64-pc-windows-gnullvm; }
+
 compiles () {
   [ -z "$programs" ] && known && { echo before > /tmp/check-$name.turn; return 0; }
   local homes=($repo $repo-2 $repo-3) turns=$repo
   # The programs have a turn of their own, or everybody's check would wait for them: minutes, after others have joined.
-  if [ -n "$programs" ]; then
-    homes=($neutral/1 $neutral/2 $neutral/3) turns=$neutral/programs
-    mkdir -p $neutral && ln -sfn $work/rust/cargo $neutral/cargo && export CARGO_HOME=$neutral/cargo || return 1
-  fi
+  if [ -n "$programs" ]; then turns=$neutral/programs; apart || return 1; fi
   turn $turns; date +%s > /tmp/check-$name.turn
   # Another check may have compiled the very same meanwhile.
   [ -z "$programs" ] && known && { echo before > /tmp/check-$name.turn; return 0; }
@@ -47,7 +49,7 @@ compiles () {
   echo "$who" > $at.last
   [ -d $at ] || git -C $repo worktree add -q --detach $at "$commit"
   cd $at && git checkout -q --detach -f "$commit" && cd spike/native || return 1
-  export GPUI_SHADERS_DIR=$work/native-installer-tmp/fxc/out PATH=$(ls -d $work/native-builds-tmp/mingw/*/bin | head -1):$PATH
+  windows
   [ -z "$programs" ] || { build; return; }
   # Always the whole app: a single crate is built with other settings and starts over.
   $work/heavy --gb 5 cargo check --workspace --all-targets --keep-going --target x86_64-pc-windows-gnullvm > /tmp/check-$name.windows 2>&1 || return 1
@@ -56,11 +58,41 @@ compiles () {
 # The test programs for Windows, packed on stdout as soon as they are there: GitHub's machine runs them (built.mjs).
 build () {
   local t=$(date +%s)
-  CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang $work/heavy --gb 5 cargo test --no-run --profile quick --tests --message-format=json-render-diagnostics \
-    $(node tools/built.mjs --packages "$programs") --target x86_64-pc-windows-gnullvm > /tmp/check-$name.said 2> /tmp/check-$name.built || return 1
+  $work/heavy --gb 5 $(programs "$programs") > /tmp/check-$name.said 2> /tmp/check-$name.built || return 1
   node tools/built.mjs --pack "$programs" /tmp/check-$name.said "$(git rev-parse --show-toplevel)" > /tmp/check-$name.list && tar --format=ustar --owner=0 --group=0 --numeric-owner -czf - -T /tmp/check-$name.list >&3 || return 1
   echo "  programs $(printf %5d $(( $(date +%s) - t ))) s  $programs, compiled for Windows"
 }
+# After a merge (ahead.mjs): the programs of that commit in each of the three folders, the one a newcomer gets first.
+# A check has its lock's file open, waiting for it or not. Whoever waits for room on the machine is there before this too.
+wanted () { local p; for p in $(exec 9>&-; fuser $work/native-tests.lock $work/native-tests-2.lock $repo.lock $neutral/programs.lock 2> /dev/null); do [ $p = $$ ] || return 0; done; [ -n "$(exec 9>&-; slots 2> /dev/null | awk '/^Waiting/ { w = 1; next } /^$/ { w = 0 } w && !/ionice|  waits for: /')" ]; }
+prepare () { # <folder> <commit> <what tells its files>
+  while wanted; do [ $SECONDS -lt 7200 ] || exit 0; sleep 5; done
+  exec 9> $neutral/programs.lock; flock -n 9 || return 1
+  [ -d $1 ] || git -C $repo worktree add -q --detach $1 "$2"
+  cd $1 && git checkout -q --detach -f "$2" && cd spike/native || exit 1
+  local line=$(programs app) from=$(date +%s) p code
+  WOKE_HEAVY=long setsid $work/heavy --gb 5 nice -n 19 ionice -c 3 $line > /dev/null 2> $neutral/ahead.said 9>&- 8>&- & p=$!
+  while kill -0 $p 2> /dev/null; do
+    if wanted; then kill -TERM -- -$p; wait $p 2> /dev/null; exec 9>&-; echo "$(date +%T) $1 gives way after $(( $(date +%s) - from )) s"; return 1; fi
+    sleep 1
+  done
+  # What doesn't compile is told by the check that comes upon it. 75: no memory for it now.
+  wait $p; code=$?; [ $code != 75 ] || return 1
+  echo "$(date +%T) $1 has $(git log -1 --format=%h): code $code, $(grep -c Compiling $neutral/ahead.said) compiled in $(( $(date +%s) - from )) s"; exec 9>&-
+  echo "$3" > $1.ahead
+}
+if [ "${1:-}" = --ahead ]; then
+  apart && windows; echo "$commit ${same:-$commit}" > $neutral/ahead.next
+  # One at a time: the one that is at it takes the newest commit next.
+  exec 8> $neutral/ahead.lock; flock -n 8 || exit 0
+  exec > $neutral/ahead.log 2>&1
+  while :; do
+    read -r next files < $neutral/ahead.next; at=
+    for d in $(for d in ${homes[@]}; do echo "$(stat -c %Y $d.last 2> /dev/null || echo 0) $d"; done | sort -n | cut -d' ' -f2); do [ "$(cat $d.ahead 2> /dev/null)" = "$files" ] || { at=$d; break; }; done
+    [ -n "$at" ] || exit 0
+    prepare $at $next $files || sleep 5
+  done
+fi
 programs=; for a in "$@"; do case $a in --programs=*) programs=${a#*=};; esac; done
 if [ -n "$programs" ]; then
   # What doesn't compile for Windows is told by the check of the whole, which runs after this.
@@ -98,7 +130,7 @@ fi
 node tools/assets/pack.mjs --if-changed > /dev/null
 # What the tests write is thrown away after, so nothing waits until it is safe on the disk: with others compiling, the
 # tests of live took over 5 minutes for that, and 8 seconds without.
-WOKE_CHECK_AWAY=1 $work/heavy --gb 6 $(command -v eatmydata) node tools/check.mjs --base "$base" --no-check "$@"
+WOKE_CHECK_AWAY=1 WOKE_SHAKY=$work/native-shaky.txt $work/heavy --gb 6 $(command -v eatmydata) node tools/check.mjs --base "$base" --no-check "$@"
 code=$?
 whole || { [ $code = 0 ] && code=1; }
 # Over the network as few bytes as possible (parcel.mjs); on this machine as they are.
