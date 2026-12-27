@@ -7,6 +7,9 @@ name: Native check
 # files are kept from run to run. On GitHub's Windows machine instead when the devbox is off, not heard
 # from or full, or when it gives this no room within 90 seconds.
 #
+# tools/github.mjs starts it too and reads its answer: it needs this file's name, the workflow's name and
+# the artifact "pictures" as they are.
+#
 # The repository is public: only the owner's own pushes to it may reach the devbox. "where" sees to that
 # here and the guard on the machine (job-started.sh) again. No pull request starts this.
 on:
@@ -44,9 +47,12 @@ jobs:
         OWN: ${{ github.repository == 'guybnd/woke-poe-trade' && github.event_name == 'push' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' }}
         MODE: ${{ vars.WOKE_DEVBOX }}
         SEEN: ${{ vars.WOKE_DEVBOX_SEEN }}
+        MESSAGE: ${{ github.event.head_commit.message }}
       run: |
         github () { echo "On GitHub: $1"; exit 0; }
         [ "$OWN" = true ] || github "not the owner's own push"
+        # tools/github.mjs asks for this. Linux doesn't compile what only Windows has.
+        if grep -qE '^Check:.*--joined' <<< "$MESSAGE"; then github "the last check before a feature lands needs Windows"; fi
         case "$MODE" in spill|always) ;; *) github "the devbox is switched off" ;; esac
         [[ "$SEEN" =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - SEEN )) -lt 300 ] || github "the devbox wasn't heard from in 5 minutes"
         # Two runners there take tests. Jobs that wait or run, in every other run that uses them.
@@ -115,6 +121,7 @@ jobs:
         node tools/assets/pack.mjs
         # The last pictures: the check names those that look different from them.
         mkdir -p out && rm -rf out/check && cp -r /runner/native/check out/ 2> /dev/null || true
+        rm -f out/check/check.json
       working-directory: spike/native
     - name: The check
       if: steps.room.outputs.mine == 'yes'
