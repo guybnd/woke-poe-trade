@@ -4,6 +4,10 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+[features]
+# Past searches to look at in the preview (woke-look).
+sample = []
+
 [dependencies]
 woke-allowance = { path = "../allowance" }
 woke-base = { path = "../base" }

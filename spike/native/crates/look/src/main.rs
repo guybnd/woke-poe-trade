@@ -41,6 +41,8 @@ fn view(what: &str) -> Option<View> {
     Some(match what {
         #[cfg(feature = "price")]
         "price" | "map" => View { make: |a, _, cx| check::price(a, cx), size: (520., 860.), inner: Some(woke_panel::WIDTH), screen: false },
+        #[cfg(feature = "price")]
+        "past" => View { make: check::past, size: (816., 860.), inner: Some(woke_panel::WIDTH + 296.), screen: false },
         #[cfg(feature = "filter")]
         "filter" => View { make: filter::editor, size: woke_filter_ui::SIZE, inner: None, screen: false },
         #[cfg(feature = "filter")]

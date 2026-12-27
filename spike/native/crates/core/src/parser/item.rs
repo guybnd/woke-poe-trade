@@ -25,7 +25,7 @@ pub enum ItemRarity {
     Unique,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
 pub enum ItemInfluence {
     Crusader,
     Elder,

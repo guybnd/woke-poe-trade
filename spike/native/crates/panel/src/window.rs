@@ -86,7 +86,7 @@ impl Render for Panel {
         let plaque = self.frame.at.get().origin.x + px(plaque_left(&self.frame, &self.title, window));
         self.fit_rate(plaque, cx);
         let (rate, note, scroll) = (self.rate_chip(), self.note_line(cx), self.scroll.clone());
-        let right = [self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
+        let right = [self.past_button(cx), self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
             .when(!asking, |d| d.child(div().p(px(16.)).pt(px(5.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())

@@ -8,7 +8,7 @@ publish = false
 # Every view. tools/preview.mjs builds only the one it opens: the fewer crates, the sooner an edit shows.
 default = ["price", "filter", "dock", "map-mods", "settings", "market", "boss-runs", "net-worth", "trades"]
 # price and map
-price = ["dep:woke-price", "dep:woke-panel"]
+price = ["dep:woke-price", "dep:woke-panel", "woke-panel/sample"]
 # filter and card
 filter = ["dep:woke-loot", "dep:woke-filter-ui"]
 # dock and notes

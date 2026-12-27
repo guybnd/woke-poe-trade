@@ -1,5 +1,6 @@
 pub mod eldritch;
 pub mod item_filters;
+pub mod kept;
 mod notable_order;
 pub mod magic_base;
 pub(crate) mod cluster_types;
