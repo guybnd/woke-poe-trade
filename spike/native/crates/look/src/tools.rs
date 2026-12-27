@@ -23,7 +23,8 @@ impl Around for Fake {
         std::thread::spawn(move || if let Some(a) = all.and_then(|a| a.upgrade()) { a.settings(&|_| true) });
     }
     fn ask(&self, _: Option<Game>, op: &str, args: &Value) -> Asked { (self.answers)(op, args).map(|v| v.to_string()).ok_or_else(|| format!("{op}: not in the preview")) }
-    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
+    /// What the game's log had before: `[line, when]` each.
+    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { (self.answers)("log-lines", &Value::Null).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default() }
     fn chat(&self, text: &str) -> u32 { println!("chat: {text}"); 0 }
     fn search_stash(&self, text: &str) { println!("stash search: {text}") }
     fn sound(&self, _: Sound) {}
@@ -86,11 +87,11 @@ fn plain() -> Value { json!({ "widgets": [], "woke": { "off": [] } }) }
 fn nothing() -> Answers { Box::new(|_, _| None) }
 
 /// So that a row that names an item has its tooltip.
-#[cfg(any(feature = "map-mods", feature = "market", feature = "boss-runs", feature = "net-worth"))]
+#[cfg(any(feature = "map-mods", feature = "market", feature = "boss-runs", feature = "net-worth", feature = "trades"))]
 fn items(ask: &Ask) { woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data: ask.data(), league: LEAGUE.into() }))) }
 
 /// poe.ninja's rows of a real day, from the tests' own files.
-#[cfg(any(feature = "market", feature = "boss-runs", feature = "net-worth"))]
+#[cfg(any(feature = "market", feature = "boss-runs", feature = "net-worth", feature = "trades"))]
 fn prices(ask: &Ask) -> Arc<woke_net::prices::book::PriceBook> {
     use woke_net::prices::poe2::{dense_block, exchange_rows, item_rows};
     let fixtures = ask.public.join("../../testing/fixtures");
@@ -235,4 +236,46 @@ pub fn net_worth(ask: &Ask, w: &mut Window, cx: &mut App) -> AnyView {
         }
         at.store(0, SeqCst);
     }, |at, h, w, cx| woke_net_worth::ui::NetWorthWindow::new(at, h, None, w, cx), w, cx)
+}
+
+#[cfg(feature = "trades")]
+#[path = "../../trades/tests/all/shop.rs"]
+#[allow(dead_code)]
+mod shop;
+/// Three buyers of a ring listed for too little, a stack of divines, and a ring you buy.
+#[cfg(feature = "trades")]
+pub fn trades(ask: &Ask, w: &mut Window, cx: &mut App) -> AnyView {
+    use woke_feature::log::Opened;
+    use woke_trades::{feature::{Around, Trades}, ui::TradesWindow};
+    items(ask);
+    struct Rest { data: Arc<woke_core::GameData>, client: woke_net::Client }
+    impl woke_trades::feature::Outside for Rest {
+        fn data(&self, _: Game) -> Option<Arc<woke_core::GameData>> { Some(self.data.clone()) }
+        fn client(&self, _: bool) -> Option<woke_net::Client> { Some(self.client.clone()) }
+    }
+    let shop = shop::Shop { poe2: ask.poe2, ..Default::default() };
+    let rest = Arc::new(Rest { data: ask.data(), client: shop.client() });
+    let ring = json!({ "id": "own", "name": "Storm Circle", "typeLine": "Iron Ring", "baseType": "Iron Ring", "frameType": 2, "icon": "", "price": { "amount": 15, "currency": shop.unit() }, "tab": { "name": "~b/o 15", "x": 0, "y": 15 }, "tip": shop::ring("own") });
+    let now = woke_base::time::now_ms();
+    let (poe2, unit) = (ask.poe2, shop.unit());
+    let asks = format!("Hi, I would like to buy your Storm Circle Iron Ring listed for 15 {unit} in {LEAGUE} (stash tab \"~b/o 15\"; position: left 1, top 16)");
+    let lines = [format!("@From Tarnmoor: {asks}"), format!("@From Kessa_Bolt: {asks}"), format!("@From AToBong: {asks}"),
+        format!("@From OrbHaulier: Hi, I'd like to buy your 10 Divine Orb for my 3950 {} in {LEAGUE}.", if poe2 { "Exalted Orb" } else { "Chaos Orb" }),
+        format!("@To FrostLedger: Hi, I would like to buy your Dream Fragments Sapphire Ring listed for 8 {unit} in {LEAGUE} (stash tab \"Sell\"; position: left 4, top 2)")];
+    // A little ahead of the clock: an age that counts seconds never comes to rest for a picture.
+    let lines: Vec<Value> = lines.iter().enumerate().map(|(i, l)| { let at = now + 50_000 + i as i64 * 1000; json!([format!("2026/12/27 17:00:0{i} {at} cff94598 [INFO Client 21088] {l}"), at]) }).collect();
+    let answers: Answers = Box::new(move |op, _| match op {
+        "log-lines" => Some(json!(lines)),
+        "offer-history-list" | "trades-list" => Some(json!([])),
+        "doc-get" => Some(json!({ "league": LEAGUE, "readAt": now - 7_200_000, "listings": [ring] })),
+        "doc-get-strict" => Some(Value::Null),
+        "doc-put" => Some(json!(true)),
+        _ => None,
+    });
+    let around = Around::new(now - 300_000);
+    let prices = prices(ask);
+    desk(ask, plain(), answers, move || Trades::new(around.clone()).with(rest.clone()), |all| {
+        all.prices(prices);
+        all.log_opened(Opened { path: "log".into(), poe2, id: 1, at: 10 });
+    }, TradesWindow::new, w, cx)
 }

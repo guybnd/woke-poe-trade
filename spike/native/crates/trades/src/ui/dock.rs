@@ -1,15 +1,13 @@
 //! The Trades icon over the game: how many wait, a line for each buyer, and
 //! the offers with their buttons in its card (WidgetTrade.vue's DockItem).
 use super::*;
-use crate::book::Reply;
 use crate::desk::{DockLine, Stays};
 use std::collections::HashSet;
 use woke_dock::play::look::{Choice, Led, Look, Tone};
-use woke_dock::play::{Id, Ink, Tool, World, notes, row};
+use woke_dock::play::{Id, Ink, Tool, World, notes};
+use woke_ui::parts::bits::ghost;
 
 const ID: Id = "trade";
-/// The hint at the card's foot, by the name it's put away under.
-const HINT: &str = "trade-step-key";
 /// Ages count seconds.
 const SECOND: f64 = 1000.;
 const HOUR: i64 = 3_600_000;
@@ -78,7 +76,7 @@ impl Tool for TradesIcon {
         let open = s.offers.iter().filter(|r| r.offer.is_open()).count();
         let mut menu = vec![];
         // Sends one chat line, from this click.
-        if let Some(o) = s.offers.iter().map(|r| &r.offer).find(|o| Some(&o.id) == s.front.as_ref()) && let Some(step) = o.next() { menu.push(Choice::new(format!("{} {}", replies::name(step), o.who), "fas fa-reply", "step").arg(format!("{} {}", replies::name(step), o.id))) }
+        if let Some((o, name)) = s.cards.first().and_then(|c| Some((&s.offers[c.picked].offer, card::verb(c.next?)))) { menu.push(Choice::new(format!("{name} {}", o.who), "fas fa-reply", "step").arg(format!("{name} {}", o.id))) }
         menu.push(Choice { disabled: open == 0, ..Choice::new(if open > 1 { format!("Clear all {open} offers") } else { "Clear the offer".into() }, "fas fa-broom", "clear") });
         menu.push(Choice::new("Sound on new offers", "fas fa-volume-up", "ping").checked(pings(w)));
         Look {
@@ -94,24 +92,17 @@ impl Tool for TradesIcon {
         let tell: Tell = Rc::new(move |what| f.act(what));
         let afk = s.afk.then(|| div().placed("afk").px(px(PAD)).py(px(2.)).text_size(XS).text_color(WARN).child("You're AFK: buyers get your autoreply."));
         let more = { let more = ink.tells("older", ""); on(move |(), _: &mut Window, cx: &mut App| more(cx)) };
-        let hint = (s.step_key.is_none() && !row::Row::of(&w.settings.borrow()).tip_closed(HINT)).then(|| {
-            let (tell, close) = (tell.clone(), ink.tells("close-hint", ""));
-            div().flex().items_center().justify_between().gap(px(8.)).px(px(PAD)).pt(px(4.)).pb(px(6.))
-                .child(chip("set-key").child(icon('\u{f11c}', XS)).child("set key").tooltip(tip(SET_KEY)).on_click(move |_, _, _| tell(Do::Settings)))
-                .child(div().placed("close-hint").flex_none().px(px(2.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', XS)).tooltip(tip("Don't show this again")).on_click(move |_, _, cx| close(cx)))
-        });
         // A pinned card can be smaller.
-        gpui::zoomed(ink.z, div().flex().flex_col().body(MD).children(afk).children(offers(&s, Some(ink.popups()), &tell)).children(history::history(&s, self.older, more, Some(ink.popups()), &tell)).children(hint)).into_any_element()
+        gpui::zoomed(ink.z, div().flex().flex_col().body(MD).children(afk).children(cards(&s, ink.popups(), &tell)).children(history::history(&s, self.older, more, ink.popups(), &tell))).into_any_element()
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         match act {
             // The line that was clicked, or none: they may have come a step further under the mouse.
-            "step" => if let Some((name, id)) = arg.split_once(' ') && let Some(step) = self.state(w).and_then(|s| s.offers.iter().find(|r| r.offer.id == id)?.offer.next()).filter(|s| replies::name(*s) == name) { self.feature.act(Do::Reply(id.into(), Reply::Step(step))) },
+            "step" => if let Some((name, id)) = arg.split_once(' ') && let Some(next) = self.state(w).and_then(|s| s.cards.iter().find(|c| s.offers[c.picked].offer.id == id)?.next).filter(|r| card::verb(*r) == name) { self.feature.act(Do::Reply(id.into(), next)) },
             "clear" => self.feature.act(Do::ClearAll),
             "ping" => self.feature.act(Do::Ping(!pings(w))),
             "undo" => if let Ok(n) = arg.parse() { self.note_over = None; self.feature.act(Do::Undo(n)) },
             "older" => self.older += history::PAGE,
-            "close-hint" => w.change(|s| row::close_tip(s, HINT)),
             _ => {}
         }
     }

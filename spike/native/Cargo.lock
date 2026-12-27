@@ -7560,6 +7560,7 @@ dependencies = [
  "woke-price",
  "woke-settings",
  "woke-settings-window",
+ "woke-trades",
  "woke-ui",
  "woke-window",
 ]
@@ -8178,6 +8179,7 @@ dependencies = [
  "woke-feature",
  "woke-net",
  "woke-panel",
+ "woke-price",
  "woke-settings",
  "woke-ui",
  "woke-window",

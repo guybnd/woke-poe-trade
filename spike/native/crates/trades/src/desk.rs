@@ -42,21 +42,16 @@ pub struct Set {
     pub buying: bool,
     /// How long the lines in the dock stay after the last thing that happened, in ms. 0: until no offer is open.
     pub stay: i64,
-    pub rows: Rows,
     /// The key that sends the front offer's next line.
     pub step_key: Option<String>,
     /// Its window is on the sales log, not on the offers.
     pub on_log: bool,
     pub history_open: bool,
 }
-/// How a folded offer looks.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Rows { /** One line, its next step under the mouse. */ #[default] Hover, /** One line, its next step always there. */ Button, /** Two lines, without. */ Full }
 impl Set {
     pub fn of(tool: &Value) -> Set {
         let on = |k: &str| tool[k] != false;
         Set { replies: tool["replies"].clone(), ping: on("ping"), buying: on("trackBuying"), stay: (tool["bubbleSeconds"].as_f64().unwrap_or(30.) * 1000.).ceil().clamp(0., 7. * 86_400_000.) as i64,
-            rows: match tool["rowStyle"].as_str() { Some("button") => Rows::Button, Some("full") => Rows::Full, _ => Rows::Hover },
             step_key: tool["stepHotkey"].as_str().filter(|k| !k.is_empty()).map(Into::into), on_log: tool["tab"] == "log", history_open: tool["historyOpen"] == true }
     }
 }
@@ -68,6 +63,8 @@ const GAP: i64 = 500;
 const DROP_WAIT: i64 = 5000;
 /// Older than this is no news any more.
 const NEWS: i64 = 60_000;
+/// Who asks for a sold item this long after still asks for that one.
+const SOLD_FOR: i64 = 120_000;
 /// Removed within this long after another, one Undo brings all of them back.
 const TOGETHER: i64 = 5000;
 
@@ -87,7 +84,7 @@ impl Note { pub fn has_undo(&self) -> bool { self.undo.is_some() } }
 /// A line that may still turn out never to have reached the game.
 struct Waiting { chat: u32, sent: Sent, /** Its offer was one you had opened again, then. */ reopened: Option<i64>, open: Open }
 #[derive(Clone, Debug, PartialEq)]
-enum Open { /** The one the key acts on. */ Front, /** You closed one: all stay closed until you open one. */ None, One(String) }
+enum Open { /** The first in the queue. */ Front, /** The one you picked. */ One(String) }
 #[derive(PartialEq)]
 struct Unsent { state: (usize, bool, bool, Option<Closed>, Option<i64>), key: String, text: String }
 
@@ -123,6 +120,8 @@ pub struct Desk {
     removed_until: i64,
     /// The closed offers `settle` has seen to.
     kept: Vec<String>,
+    /// Items that were sold, by `Offer::card`, and when: their other buyers wait for an answer.
+    sold: HashMap<String, i64>,
     /// The log was read back before.
     replayed: bool,
     /// Its card in the dock is open.
@@ -147,7 +146,7 @@ impl Desk {
     pub fn new(game: Game, set: Set) -> Desk {
         Desk {
             game, set, book: Book::default(), history: History::default(), sales: Arc::default(), sales_error: None, sales_read: false, open: Open::Front, unseen: vec![], bubble: None, lingers: None, put_away: HashSet::new(), anew: 0, told: 0,
-            said: vec![], unsent: HashMap::new(), waiting: vec![], last_sent: 0, note: None, notes: game as u32, removed_until: 0, kept: vec![], replayed: false, card: false, window: false, on_offers: false,
+            said: vec![], unsent: HashMap::new(), waiting: vec![], last_sent: 0, note: None, notes: game as u32, removed_until: 0, kept: vec![], sold: HashMap::new(), replayed: false, card: false, window: false, on_offers: false,
         }
     }
 
@@ -160,16 +159,16 @@ impl Desk {
         closed.sort_by_key(|o| std::cmp::Reverse(o.closed_at));
         self.book.queue().into_iter().filter(|o| self.follows(o)).chain(closed).collect()
     }
-    pub fn front(&self) -> Option<&Offer> { self.shown().into_iter().find(|o| o.is_open()) }
-    /// The one that shows all of itself.
-    pub fn expanded(&self) -> Option<&str> {
-        let front = self.front().map(|o| o.id.as_str());
-        match &self.open {
-            Open::None => None,
-            Open::Front => front,
-            Open::One(id) => self.shown().into_iter().find(|o| o.id == *id && o.is_open()).map(|o| o.id.as_str()).or(front),
-        }
+    /// The one that shows all of itself, and that the key acts on: what is lit is what it sends.
+    pub fn front(&self) -> Option<&Offer> {
+        let open: Vec<&Offer> = self.shown().into_iter().filter(|o| o.is_open()).collect();
+        let picked = match &self.open { Open::One(id) => open.iter().find(|o| o.id == *id), Open::Front => None };
+        picked.or(open.first()).copied()
     }
+    /// What the key and the lit button send to them.
+    pub fn answer(&self, o: &Offer) -> Option<Reply> { if self.is_sold(o) { Some(Reply::Sold) } else { o.turn().map(Reply::Step) } }
+    /// Its item went to someone else.
+    pub fn is_sold(&self, o: &Offer) -> bool { !o.traded && self.sold.get(&o.card()).is_some_and(|at| o.at <= at + SOLD_FOR) }
     /// The history, without what's still shown above it.
     pub fn older(&self) -> Vec<&Offer> {
         let shown: HashSet<&str> = self.shown().iter().map(|o| o.id.as_str()).collect();
@@ -311,6 +310,8 @@ impl Desk {
         let open: HashSet<&str> = self.book.offers.iter().filter(|o| o.is_open()).map(|o| o.id.as_str()).collect();
         self.unseen.retain(|id| open.contains(id.as_str()));
         self.put_away.retain(|(id, _)| open.contains(id.as_str()));
+        let cards: HashSet<String> = self.book.offers.iter().map(Offer::card).collect();
+        self.sold.retain(|c, _| cards.contains(c));
         // The next one opens by itself after there was none.
         if self.front().is_none() { self.open = Open::Front }
         // The last one's line is over: the next takes its place. None left, or you closed
@@ -352,11 +353,16 @@ impl Desk {
 
     pub fn card(&mut self, open: bool) { self.card = open; if open { self.unseen.clear() } }
     pub fn window(&mut self, shown: bool, on_offers: bool) { (self.window, self.on_offers) = (shown, on_offers); if shown && on_offers { self.unseen.clear() } }
-    /// Opens an offer's row, or closes it.
-    pub fn expand(&mut self, id: &str) {
+    /// Brings an offer to the front.
+    pub fn pick(&mut self, id: &str) {
         if !self.book.get(id).is_some_and(Offer::is_open) { return }
         self.unseen.retain(|u| u != id);
-        self.open = if self.expanded() == Some(id) { Open::None } else { Open::One(id.into()) };
+        self.open = Open::One(id.into());
+    }
+    /// The next of its item's buyers stays in front once it is sold: they wait for an answer.
+    fn closed_front(&mut self, card: &str) {
+        let next = self.shown().into_iter().find(|o| o.is_open() && self.is_sold(o) && o.card() == card).map(|o| o.id.clone());
+        self.open = next.map_or(Open::Front, Open::One);
     }
     pub fn reply(&mut self, id: &str, reply: Reply, h: &mut impl Hands) {
         let now = h.now();
@@ -371,7 +377,7 @@ impl Desk {
         let (reopened, open) = (self.history.get(id).and_then(|o| o.reopened_at), self.open.clone());
         self.waiting.retain(|w| now - w.sent.at < DROP_WAIT);
         if let Some(sent) = self.book.sent(id, reply, now) { self.waiting.push(Waiting { chat, sent, reopened, open }) }
-        if self.open == Open::One(id.into()) && !self.book.get(id).is_some_and(Offer::is_open) { self.open = Open::Front }
+        if let Some(card) = self.book.get(id).filter(|o| !o.is_open()).map(Offer::card) && (self.open == Open::Front || self.open == Open::One(id.into())) { self.closed_front(&card) }
         self.settle(h);
     }
     /// A line never reached the game.
@@ -443,6 +449,15 @@ impl Desk {
         if self.window { self.tell(text, Some(Undo::Reopen(vec![id.into()]))) }
         self.settle(h);
     }
+    /// An item with all its buyers.
+    pub fn dismiss_all(&mut self, ids: &[String], h: &mut impl Hands) {
+        if let [one] = ids { return self.dismiss(one, h) }
+        let now = h.now();
+        for id in ids { if let Some(o) = self.book.get_mut(id) { o.dismiss(now) } }
+        self.touched(now);
+        self.tell(format!("Removed {} offers", ids.len()), Some(Undo::Reopen(ids.to_vec())));
+        self.settle(h);
+    }
     pub fn reopen(&mut self, id: &str, h: &mut impl Hands) {
         let now = h.now();
         let Some(o) = self.book.get(id).or_else(|| self.history.get(id)).cloned() else { return };
@@ -481,13 +496,14 @@ impl Desk {
     /// One key walks the front offer through its steps.
     pub fn key(&mut self, what: &str, h: &mut impl Hands) {
         let Some(o) = self.front() else { return };
-        let (id, dir, next) = (o.id.clone(), o.dir, o.next());
+        let (id, dir, next) = (o.id.clone(), o.dir, self.answer(o));
         match what {
-            "step" => if let Some(s) = next { self.reply(&id, Reply::Step(s), h) },
+            "step" => if let Some(r) = next { self.reply(&id, r, h) },
             "busy" => if dir == Dir::Sell { self.reply(&id, Reply::Busy, h) },
             "skip" => {
                 let now = h.now();
                 if let Some(o) = self.book.get_mut(&id) { o.skip(now) }
+                self.open = Open::Front;
                 self.touched(now);
                 if let Some(o) = self.front().filter(|o| o.id != id).cloned() {
                     if self.bubble.is_some() && o.dir == Dir::Sell { self.put_away.retain(|(id, _)| *id != o.id); self.bubble = Some(o.id) }
@@ -502,6 +518,8 @@ impl Desk {
     // ---- the sales log ----
 
     fn log_sale(&mut self, id: &str, at: i64, manual: bool, h: &mut impl Hands) {
+        let Some(o) = self.book.get(id) else { return };
+        if o.dir == Dir::Sell && !o.bulk { self.sold.insert(o.card(), h.now()); }
         let Some(o) = self.book.get(id) else { return };
         let mut sale = Sale::of(o, at, sales::chaos(o.price.as_ref(), &|n| h.price(n)), h.divine(), manual);
         // Under the league you follow, as farming sessions are.

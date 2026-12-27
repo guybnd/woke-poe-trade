@@ -206,6 +206,14 @@
    "show": false
   },
   {
+   "id": "trades-price-check",
+   "since": "2.0.3",
+   "wmType": "woke-trade",
+   "name": "Trades",
+   "note": "New: buyers of one item share a card, and one click says if your price is too low",
+   "show": false
+  },
+  {
    "id": "map-search-numbers",
    "since": "2.0.3",
    "games": [
@@ -893,6 +901,11 @@
    "name": "",
    "art": null,
    "fa": "fa-window-maximize"
+  },
+  "woke-trade": {
+   "name": "",
+   "art": "/images/art/bust-of-emperor-caspiro.png",
+   "fa": "fa-handshake"
   },
   "woke-loot-filter": {
    "name": "",
