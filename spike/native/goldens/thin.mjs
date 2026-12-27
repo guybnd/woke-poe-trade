@@ -156,8 +156,6 @@ const searches = cases => each(cases, v => v.kind, (l, kind) => {
 const RULES = {
   'craft/craft-poe1': craft,
   'craft/craft-poe2': craft,
-  'craft/anoints-poe1.json': ([v]) => [{ ...v, all: v.all.slice(0, 20) }],
-  'craft/anoints-poe2.json': ([v]) => [{ ...v, all: v.all.slice(0, 20) }],
   'price/price-poe1': price,
   'price/price-poe2': price,
   'price/add-poe1': add,
@@ -188,7 +186,6 @@ const RULES = {
   'net-worth/runs': runs,
   'net-worth/window': cases => each(cases, v => v.k, l => some(l, { times: 2, least: 12 })),
   'net-worth/sales': sales,
-  'net-worth/search': searched,
   'net-worth/store': leagues('L0', 'L2', 'L11', 'L22'),
   'net-worth/store-poe2': leagues('T0', 'T1', 'T3', 'T9'),
   'net-worth/prices-poe1': l => some(l),

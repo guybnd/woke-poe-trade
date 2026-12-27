@@ -74,5 +74,4 @@ it('writes the dust', async () => {
     m.unmount()
   }
   save('dust-poe1', lines)
-  save('dust-typed', ['', ' 48,200 ', '0', '-5', 'x', '1e3', '12.345', '1 000', ',', 'Infinity', '.5'].map(t => [t, chipValue('floor', t), chipValue('limit', t)]))
 })

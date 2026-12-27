@@ -1,6 +1,6 @@
 // Builds in the Ctrl + Space search: each saved one, and PoE 2's build in use
 // with its skills. For the builds of goldens/loot/build-<game>. Read by
-// crates/builds/tests/search.rs.
+// crates/builds/tests/all/search.rs.
 import fs from 'fs'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'

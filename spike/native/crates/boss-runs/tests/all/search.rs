@@ -1,0 +1,60 @@
+//! What Boss runs answers in the Ctrl + Space search, against today's (goldens/search).
+#[path = "../../../search/tests/common/mod.rs"]
+mod common;
+use common::App;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use woke_boss_runs::feature::KIND;
+use woke_boss_runs::offers;
+use woke_search_rows::{Card, Cx};
+
+/// `tool`: its settings; none while it's off.
+fn ask(app: &App, typed: &str, tool: Option<Value>) -> Vec<Card> {
+    let settings = |k: &str| (k == KIND).then(|| tool.clone()).flatten();
+    app.ask(|a| {
+        let cx = Cx { on: &|k| k == KIND && tool.is_some(), tool: &settings, rates: a.cx.rates.clone(), ..a.cx };
+        offers::all().iter().flat_map(|o| o.look_up(typed, &cx)).collect()
+    })
+}
+/// What says nothing goes, and 1 and 1.0 are the same.
+fn even(v: &Value) -> Value {
+    match v {
+        Value::Number(n) => json!((n.as_f64().unwrap() * 1e9).round() / 1e9),
+        Value::Object(o) => o.iter().filter(|(_, v)| !v.is_null() && **v != false).map(|(k, v)| (k.clone(), even(v))).collect(),
+        Value::Array(l) => l.iter().map(even).collect(),
+        v => v.clone(),
+    }
+}
+/// Those that find a boss, and some that don't.
+const ONE: &[&str] = &[
+    "awakened enlighten", "maven", "shaper", "nightmare", "uber elder", "forbidden", "watcher", "betrayal", "viscera", "thread", "orb of", "watcher's eye", "witch", "forbidden flame", "syndicate",
+    "timeless", "awakener", "orb of dominance", "the d", "vaal", "vaal ", "watc", "mark", "", "leather belt", "tower", "breach farmer", "unique boots", "discord", "orb", "incubator", "kaom",
+    "vaal orb", "brother", "valdo mageblood", "impale meaning", "book of skill", "simulacrum", "the doc", "vaal r", "mag",
+];
+const TWO: &[&str] = &[
+    "morior", "breach", "expedition", "pale sovereign", "arbiter", "zarokh", "trialmaster", "breachstone", "ancient crisis fragment", "arbiter of ash", "xesht", "olroth", "divi", "divin", "ligh",
+    "light", "brea", "", "heavy belt", "tablet", "breach farmer", "sekhema", "unique boots", "charm", "sacrificial heart", "orb", "logbook mods", "juice advisor", "vaal mace", "blood mist", "orb of",
+    "vaal orb", "trial of chaos", "tribulation", "last death", "breach tablet 10 us",
+];
+#[test]
+fn off_and_own_numbers() {
+    let app = App::new("poe1");
+    let ids = |q: &str, tool: Option<Value>| ask(&app, q, tool).into_iter().map(|c| c.id).collect::<Vec<_>>();
+    // Off: bosses are still known, the Nightmare maps and the button aren't there.
+    assert!(ids("nightmare", None).is_empty());
+    assert_eq!(ids("t17 maps", Some(json!({}))), ["nightmare:all"]);
+    assert_eq!(ids("Nightmare of", Some(json!({}))), ["nightmare:all"]);
+    assert_eq!(ids("catarina", Some(json!({}))).iter().filter(|i| i.starts_with("nightmare")).collect::<Vec<_>>(), ["nightmare:nightmare-ziggurat"]);
+    let maven = &ask(&app, "uber maven", None)[0];
+    assert_eq!((&*maven.id, maven.actions.iter().map(|a| &*a.label).collect::<Vec<_>>()), ("boss:uber-maven", vec!["Drop rate source", "poedb"]));
+    let malachai = |tool| ask(&app, "malachai's mark", tool).into_iter().find(|c| c.id == "drop:Malachai's Mark");
+    assert!(malachai(None).is_none());
+    // The player's own rate, and no word of an estimate.
+    let own = malachai(Some(json!({ "rates": { "nightmare-abomination": { "Malachai's Mark": 0.25 } }, "ownEntry": true, "plannedRuns": 1 }))).unwrap();
+    assert_eq!(own.sections[1].rows[0].label, "Abomination Map · 25% a kill");
+    let map = &ask(&app, "abomination", Some(json!({ "nightmareFrags": 4 })))[0];
+    assert!(map.sections.last().unwrap().text[0].contains("4 fragments a kill"));
+    // It counts as the entry, whatever the tool leaves out.
+    assert_eq!(map.sections[0].rows[0].label, "Entry: Nightmare Map");
+    assert!(ask(&app, "the", Some(json!({}))).is_empty());
+}
