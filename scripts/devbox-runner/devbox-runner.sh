@@ -1,5 +1,5 @@
 #!/bin/bash
-# GitHub Actions runners for the Tests workflow on the devbox (Linux). Each runs
+# GitHub Actions runners for the Tests workflow and the native app's check on the devbox (Linux). Each runs
 # in its own container: see Dockerfile, and "Runners on the devbox" in DEVELOPING.md.
 #
 #   devbox-runner.sh build      build the image and check the guard in it
@@ -110,6 +110,28 @@ install () {
     up "$name" "$label" "$cpus" "$mem"
     checked "$name" spill
   done
+  heartbeat
+}
+
+# Every 2 minutes, while a runner for tests is up: "the devbox is here", as the repo variable
+# WOKE_DEVBOX_SEEN (Unix seconds). native-check.yml sends nothing here once that is old, so a devbox that is
+# off holds nothing up. It runs outside the containers, as whoever runs this, with their gh.
+heartbeat () {
+  sudo tee /usr/local/bin/woke-devbox-seen > /dev/null <<BEAT
+#!/bin/bash
+n=\$(gh api "repos/$SLUG/actions/runners?per_page=100" --jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "woke-devbox"))] | length') || exit 1
+[ "\$n" = 0 ] || gh variable set WOKE_DEVBOX_SEEN -R $SLUG --body "\$(date +%s)"
+BEAT
+  sudo chmod 0755 /usr/local/bin/woke-devbox-seen
+  printf '[Unit]\nDescription=Tells GitHub that the Woke runners are up\n[Service]\nType=oneshot\nUser=%s\nEnvironment="PATH=%s"\nTimeoutStartSec=60\nExecStart=/usr/local/bin/woke-devbox-seen\n' \
+    "$(id -un)" "$PATH" | sudo tee /etc/systemd/system/woke-devbox-seen.service > /dev/null
+  printf '[Unit]\nDescription=Tells GitHub that the Woke runners are up\n[Timer]\nOnBootSec=1min\nOnUnitActiveSec=2min\nAccuracySec=5s\n[Install]\nWantedBy=timers.target\n' |
+    sudo tee /etc/systemd/system/woke-devbox-seen.timer > /dev/null
+  sudo systemctl daemon-reload
+  if sudo systemctl start woke-devbox-seen.service; then
+    sudo systemctl enable --now woke-devbox-seen.timer > /dev/null 2>&1
+    say 'the heartbeat is on'
+  else say 'no heartbeat (journalctl -u woke-devbox-seen says why): the native check stays on GitHub'; fi
 }
 
 mode () { local m; m=$(gh api "repos/$SLUG/actions/variables/WOKE_DEVBOX" --jq .value 2>/dev/null) || m=off; echo "$m"; }
@@ -120,6 +142,8 @@ has () { sudo docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
 unfinished () {
   for s in queued in_progress; do
     gh api "repos/$SLUG/actions/workflows/test.yml/runs?status=$s&per_page=100" --jq ".workflow_runs[] | select(.created_at <= \"$1\") | .id"
+    # GitHub knows this one only once it has run.
+    gh api "repos/$SLUG/actions/workflows/native-check.yml/runs?status=$s&per_page=100" --jq ".workflow_runs[] | select(.created_at <= \"$1\") | .id" 2> /dev/null || true
   done
 }
 
@@ -143,6 +167,7 @@ update () {
     checked "$name" "$mode"
   done
   gh variable set WOKE_DEVBOX -R $SLUG --body "$mode"
+  heartbeat
 }
 
 stop () {
@@ -180,6 +205,9 @@ case "${1:-status}" in
       sudo docker volume rm -f "$name" > /dev/null
     done
     sudo docker network rm $NET > /dev/null 2>&1 || true
+    sudo systemctl disable --now woke-devbox-seen.timer > /dev/null 2>&1 || true
+    sudo rm -f /etc/systemd/system/woke-devbox-seen.{service,timer} /usr/local/bin/woke-devbox-seen
+    gh variable delete WOKE_DEVBOX_SEEN -R $SLUG > /dev/null 2>&1 || true
     sudo rm -f /etc/systemd/system/$SLICE; sudo systemctl daemon-reload ;;
   *) sed -n '2,25p' "$0"; exit 1 ;;
 esac

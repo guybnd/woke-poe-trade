@@ -170,6 +170,14 @@ Cancel the runs already waiting, then use "Re-run all jobs", not "Re-run failed
 jobs", which sends them back to the devbox. "Windows package" needs
 Windows: it runs on the laptop below, or on GitHub's.
 
+The native app's short check (`native-check.yml`, on the native branches only) runs
+here too, when all three hold: the mode isn't `off`, a runner is free, and the
+devbox was heard from in the last 5 minutes. For that `install` and `update` set
+up a timer on the machine that writes the time to the repo variable
+`WOKE_DEVBOX_SEEN`. Otherwise the check runs on GitHub, also when it got no room
+here within 90 seconds. Its compiled files stay in the runner's own volume, in
+`/runner/native`, and start over past 20 GB.
+
 Each runner is a container with nothing of the machine's in it: no sudo, no
 docker, none of its folders but the slot pool's (its program, settings and what the
 machine writes for it read-only, and its state: who waits and who runs). It can reach the internet but not the home network
