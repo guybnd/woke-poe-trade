@@ -1,0 +1,1 @@
+- Sessions: the summary after a map can be clicked away also when it comes up under your mouse, and a quick click on it counts, in PoE 1 and PoE 2.
