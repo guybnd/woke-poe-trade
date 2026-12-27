@@ -40,12 +40,13 @@ export function join (cwd, { dry = false, test = check, reaches, say = console.l
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
   if (branch === 'HEAD' || branch === 'master' || branch.startsWith('native-release')) return say(`STOPPED: ${branch} isn't a feature's branch`), 2
   if (git('status', '--porcelain')) return say('STOPPED: commit your changes first'), 2
-  const own = git('log', '-1', '--no-merges', '--format=%s').replace(/ *\[skip ci\]/g, '')
   for (let round = 1; round <= 3; round++) {
     git('fetch', '-q', 'origin', TARGET)
     const theirs = git('rev-parse', `origin/${TARGET}`)
     if (ok('merge-base', '--is-ancestor', 'HEAD', theirs)) return say('It is in the release branch already.'), 0
     const quiet = ' [skip ci]'
+    // Of its own commits only: the release branch's are in here too once it was merged.
+    const own = (git('log', '-1', '--no-merges', '--format=%s', `${theirs}..HEAD`) || git('log', '-1', '--format=%s')).replace(/ *\[skip ci\]/g, '')
     if (!ok('merge-base', '--is-ancestor', theirs, 'HEAD') && !ok('merge', '-q', '--no-edit', '-m', `Join ${TARGET} into ${branch}${quiet}`, theirs)) {
       const files = git('diff', '--name-only', '--diff-filter=U'); ok('merge', '--abort')
       return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${TARGET} by hand, then start this again.`), 1

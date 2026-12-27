@@ -58,3 +58,9 @@ test('--try pushes nothing, and what it tested is not tested again', t => {
   p.write(p.here, 'b.txt', '1', 'Mine'); assert.equal(p.go({ dry: true }), 0); assert.equal(p.tip(), 'a.txt')
   assert.equal(p.go({ test: () => assert.fail('tested twice') }), 0); assert.equal(p.tip(), 'Mine [skip ci]')
 })
+test('it is named after its own newest commit, also when the release branch was merged in by hand', t => {
+  const p = place(t); p.write(p.here, 'b.txt', '1', 'A tick only when it was copied')
+  p.write(p.other, 'c.txt', '1', 'Somebody else'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  p.run(p.here, 'fetch', '-q'); p.run(p.here, 'merge', '-q', '--no-edit', 'origin/native-release-prep')
+  assert.equal(p.go(), 0, p.said.join('\n')); assert.equal(p.tip(), 'A tick only when it was copied [skip ci]')
+})
