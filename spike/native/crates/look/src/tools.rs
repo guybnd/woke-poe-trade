@@ -15,9 +15,9 @@ const LEAGUE: &str = "Mirage";
 type Answers = Box<dyn Fn(&str, &Value) -> Option<Value> + Send + Sync>;
 struct Fake { settings: Mutex<Arc<Value>>, all: OnceLock<Weak<Features>>, public: PathBuf, answers: Answers }
 impl Around for Fake {
-    fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
+    fn settings(&self) -> Arc<Value> { woke_base::lock(&self.settings).clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) {
-        { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
+        { let mut s = woke_base::lock(&self.settings); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
         // As the app does, from another thread.
         let all = self.all.get().cloned();
         std::thread::spawn(move || if let Some(a) = all.and_then(|a| a.upgrade()) { a.settings(&|_| true) });
@@ -208,14 +208,14 @@ pub fn net_worth(ask: &Ask, w: &mut Window, cx: &mut App) -> AnyView {
     let answers = { let (stash, docs, points) = (stash.clone(), docs.clone(), points.clone()); move |op: &str, args: &Value| {
         let doc = || format!("{}/{}", args["collection"].as_str().unwrap_or(""), args["key"].as_str().unwrap_or(""));
         Some(match op {
-            "doc-get" | "doc-get-strict" => docs.lock().unwrap().get(&doc()).cloned().unwrap_or(Value::Null),
-            "doc-put" => { docs.lock().unwrap().insert(doc(), args["value"].clone()); json!(true) }
-            "stash-cache" | "poe2-stash" => stash.lock().unwrap().clone(),
+            "doc-get" | "doc-get-strict" => woke_base::lock(&docs).get(&doc()).cloned().unwrap_or(Value::Null),
+            "doc-put" => { woke_base::lock(&docs).insert(doc(), args["value"].clone()); json!(true) }
+            "stash-cache" | "poe2-stash" => woke_base::lock(&stash).clone(),
             "stash-reader-config" => json!({ "running": false }),
             "market-daily-prices" => json!({ "dates": [], "rows": {} }),
             "trade-history" => json!({ "league": args["league"], "readAt": 1, "sales": [], "error": null }),
             "poe2-sync-exclusions" => json!({ "excluded": [], "options": [] }),
-            "poe2-stash-history" => { let mut p = points.lock().unwrap(); if args["point"].is_object() { p.push(args["point"].clone()) } json!({ "version": 1, "points": *p }) }
+            "poe2-stash-history" => { let mut p = woke_base::lock(&points); if args["point"].is_object() { p.push(args["point"].clone()) } json!({ "version": 1, "points": *p }) }
             _ => return None,
         })
     } };
@@ -227,11 +227,11 @@ pub fn net_worth(ask: &Ask, w: &mut Window, cx: &mut App) -> AnyView {
             let when = now() - (2 - k / 3) * 24 * HOUR - (2 - k % 3) * HOUR / 2;
             at.store(when, SeqCst);
             let said = read(k, when);
-            *stash.lock().unwrap() = said.clone();
+            *woke_base::lock(&stash) = said.clone();
             if poe2 { all.told("poe2-stash", &said) } else { all.told("stash-reader", &json!({ "running": false, "progress": null, "league": LEAGUE, "account": "me#1", "lastReadAt": when, "waiting": 0, "error": null })) }
             // Each read counts before the next one comes; a view with fewer of them is still one to look at.
             let end = Instant::now() + Duration::from_secs(1);
-            while Instant::now() < end && !(if poe2 { points.lock().unwrap().len() as i64 > k } else { docs.lock().unwrap().get(&format!("net-worth/{LEAGUE}-glance")).is_some_and(|g| g["at"] == when) }) { std::thread::sleep(Duration::from_millis(2)) }
+            while Instant::now() < end && !(if poe2 { woke_base::lock(&points).len() as i64 > k } else { woke_base::lock(&docs).get(&format!("net-worth/{LEAGUE}-glance")).is_some_and(|g| g["at"] == when) }) { std::thread::sleep(Duration::from_millis(2)) }
         }
         at.store(0, SeqCst);
     }, |at, h, w, cx| woke_net_worth::ui::NetWorthWindow::new(at, h, None, w, cx), w, cx)
