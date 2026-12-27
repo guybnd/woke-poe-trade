@@ -1158,8 +1158,7 @@ impl Panel {
     /// Middle-click: the trade site's own whisper, for the seller of this line.
     fn copy_whisper(&mut self, i: usize, cx: &mut Context<Self>) {
         let Some((text, name)) = self.listings.as_ref().and_then(|l| { let x = &l.table.listings[l.table.lines.get(i)?.row.members[0]].listing; Some((x.whisper.clone()?, x.ign.clone())) }) else { return };
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-        self.say(format!("Whisper to {name} copied"), cx);
+        self.say(if woke_ui::copy(text, cx) { format!("Whisper to {name} copied") } else { woke_ui::NOT_COPIED.into() }, cx);
     }
     /// Right-click: the listed item's menu, with its text for Path of Building.
     pub(crate) fn open_item_menu(&mut self, i: usize, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {

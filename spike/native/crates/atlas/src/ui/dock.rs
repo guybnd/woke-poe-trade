@@ -57,7 +57,7 @@ impl Tool for AtlasIcon {
         let Some(text) = self.search(arg) else { return };
         match act {
             "search" => { w.shut(ID); self.of.act(Do::Search(text)) }
-            "copy" => { w.say(PlayEvent::Copy(text)); w.note(ID, "Copied", None) }
+            "copy" => w.copy(ID, text, "Copied"),
             _ => {}
         }
     }
