@@ -10,9 +10,8 @@ use woke_filter_ui::areas::Areas;
 use woke_filter_ui::ladder::Auto;
 use woke_filter_ui::my_build::{Progress, Using};
 use woke_filter_ui::before::Waits;
-use woke_filter_ui::{Back, Disk, Filter, FilterEvent, GameFilter, Market, rules};
+use woke_filter_ui::{Back, Disk, Filter, FilterEvent, GameFilter, Market};
 use woke_loot::compose::Snapshot;
-use woke_loot::style::Sound;
 use woke_loot::tuning::Game;
 
 fn public() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public") }
@@ -116,8 +115,6 @@ fn config(r: &Run, game: Game, uses: &str) {
 fn both(cx: &mut TestAppContext, reloads: bool, f: impl Fn(Run, [(&'static str, u32); 5])) {
     for (game, maps) in [Game::Poe1, Game::Poe2].into_iter().zip(MAPS) { f(Run::new(game, reloads, cx), maps) }
 }
-/// On one game, for what is the same in both.
-fn one(cx: &mut TestAppContext, reloads: bool, f: impl FnOnce(Run, [(&'static str, u32); 5])) { f(Run::new(Game::Poe2, reloads, cx), MAPS[1]) }
 
 #[gpui::test]
 fn it_switches_in_town_only(cx: &mut TestAppContext) {
@@ -223,7 +220,7 @@ const HINT: &str = " To use it, press Reload next to Item Filter in Options › 
 
 #[gpui::test]
 fn a_new_file_shows_its_steps(cx: &mut TestAppContext) {
-    one(cx, true, |mut r, [town, ..]| {
+    both(cx, true, |mut r, [town, ..]| {
         r.act(|f, cx| f.save(cx));
         let file = r.filter.read_with(&r.cx, |f, _| f.file());
         assert_eq!((steps(&r), r.said.borrow().len()), (Some(file.clone()), 0));
@@ -247,7 +244,7 @@ fn a_new_file_shows_its_steps(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn with_the_overlay_shut_its_a_note(cx: &mut TestAppContext) {
-    one(cx, true, |mut r, _| {
+    both(cx, true, |mut r, _| {
         r.act(|f, _| f.overlay_open(false));
         r.act(|f, cx| f.save(cx));
         assert_eq!((steps(&r), r.last().0.as_str(), r.sent.borrow().len()), (None, NOTE, 0));
@@ -256,13 +253,13 @@ fn with_the_overlay_shut_its_a_note(cx: &mut TestAppContext) {
         assert_eq!((steps(&r), r.said.borrow().len(), r.sent.borrow().len()), (None, 1, 1));
     });
     // Without the chat line you pick it there.
-    one(cx, false, |mut r, _| {
+    both(cx, false, |mut r, _| {
         r.act(|f, _| f.overlay_open(false));
         r.act(|f, cx| f.save(cx));
         assert_eq!(r.last().0, NOTE.replace("press Reload now", "pick it in that list"));
     });
     // A key's first save says it at the end of its own note.
-    one(cx, true, |mut r, _| {
+    both(cx, true, |mut r, _| {
         r.act(|f, _| f.overlay_open(false));
         r.act(|f, cx| f.step(1, cx));
         assert_eq!((steps(&r), r.said.borrow().len(), r.filter.read_with(&r.cx, |f, _| f.new_file_hint())), (None, 0, Some(HINT.trim().into())));
@@ -273,7 +270,7 @@ fn with_the_overlay_shut_its_a_note(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_switch_of_profile_shuts_the_steps(cx: &mut TestAppContext) {
-    one(cx, true, |mut r, _| {
+    both(cx, true, |mut r, _| {
         r.act(|f, cx| f.save(cx));
         let first = r.filter.read_with(&r.cx, |f, _| f.file());
         // A profile of its own makes a file of its own: the steps are for that one.
@@ -298,7 +295,7 @@ fn a_switch_of_profile_shuts_the_steps(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn what_the_dock_is_told(cx: &mut TestAppContext) {
-    one(cx, true, |mut r, _| {
+    both(cx, true, |mut r, _| {
         let ids = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.dock_notes().iter().map(|n| n.id).collect::<Vec<_>>());
         r.act(|f, cx| f.save(cx));
         r.act(|f, cx| f.close_new_file(true, cx));
@@ -358,13 +355,13 @@ fn the_games_own_settings(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_game_that_starts_later_finds_it(cx: &mut TestAppContext) {
     use woke_filter_ui::GameRun;
-    one(cx, true, |mut r, _| {
+    both(cx, true, |mut r, _| {
         r.act(|f, cx| f.game_runs(GameRun::No, cx));
         r.act(|f, cx| f.save(cx));
         // No game: nothing to refresh there.
         assert!(!reload(&r).is_some_and(|x| x.new_file));
     });
-    one(cx, true, |mut r, _| {
+    both(cx, true, |mut r, _| {
         let now = woke_filter_ui::store::now();
         r.act(|f, cx| f.game_runs(GameRun::Since(now - 1000.), cx));
         r.act(|f, cx| f.save(cx));
@@ -400,7 +397,7 @@ fn a_key_reloads_in_town_only(cx: &mut TestAppContext) {
 /// The key pressed again as soon as the save before it is done, with no wait for anything else.
 #[gpui::test]
 fn quick_presses_each_go_a_step(cx: &mut TestAppContext) {
-    one(cx, true, |mut r, [_, low, ..]| {
+    both(cx, true, |mut r, [_, low, ..]| {
         r.act(|f, cx| f.save(cx));
         r.go(low);
         for want in 2..=6 {
@@ -454,21 +451,29 @@ fn an_update_writes_it_again(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn sounds_go_beside_it(cx: &mut TestAppContext) {
+    both(cx, false, |mut r, _| {
+        r.act(|f, cx| f.save(cx));
+        let text = r.file();
+        let pack = public().join("sounds/neversink");
+        let used: Vec<String> = std::fs::read_dir(&pack).unwrap().flatten().map(|f| f.file_name().into_string().unwrap()).filter(|n| text.contains(&format!("\"{n}\""))).collect();
+        println!("pack sounds in the filter: {used:?}");
+        for n in &used { assert_eq!(std::fs::read(r.games.join(n)).unwrap(), std::fs::read(pack.join(n)).unwrap(), "{n}") }
+        // One of that name stays as it is, one that's gone comes back.
+        for (i, n) in used.iter().enumerate() { if i == 0 { std::fs::write(r.games.join(n), "mine").unwrap() } else { std::fs::remove_file(r.games.join(n)).unwrap() } }
+        r.act(|f, cx| f.save(cx));
+        for (i, n) in used.iter().enumerate() { assert_eq!(std::fs::read(r.games.join(n)).unwrap() == b"mine", i == 0) }
+    });
+}
+
+#[gpui::test]
 fn a_folder_of_your_own(cx: &mut TestAppContext) {
-    const SOUND: &str = "7chancing.mp3";
     for game in [Game::Poe1, Game::Poe2] {
         let mut r = Run::new(game, false, cx);
         let named = r.dir.join("named");
         let to = named.to_str().unwrap().to_string();
         r.act(|f, cx| f.keep_apart("folder", to.into(), cx));
         let mut r = again(r, game, cx);
-        // A rule of yours plays one of the app's own sounds.
-        r.act(|f, cx| f.edit(cx, |c| {
-            let mut mine = rules::new_rule(1., 1);
-            mine.conditions = vec![rules::new_condition(rules::kinds(game == Game::Poe2), "Rarity")];
-            mine.patch.sound = Some(Some(Sound { id: SOUND.into(), volume: 200. }));
-            c.rules.insert(0, mine);
-        }));
         // It isn't there, and isn't made.
         r.act(|f, cx| f.save(cx));
         assert!(r.filter.read_with(&r.cx, |f, _| f.error.clone()).unwrap().contains("there is no filter folder at") && !named.exists());
@@ -476,8 +481,6 @@ fn a_folder_of_your_own(cx: &mut TestAppContext) {
         r.act(|f, cx| f.save(cx));
         let file = r.filter.read_with(&r.cx, |f, _| f.file());
         assert!(named.join(&file).exists() && !r.games.join(&file).exists());
-        // And the sound beside it.
-        assert_eq!(std::fs::read(named.join(SOUND)).unwrap(), std::fs::read(public().join("sounds/neversink").join(SOUND)).unwrap());
     }
 }
 
@@ -488,7 +491,7 @@ fn build(ring: &str) -> Using {
 }
 #[gpui::test]
 fn another_build_waits_for_a_save(cx: &mut TestAppContext) {
-    one(cx, true, |mut r, _| {
+    both(cx, true, |mut r, _| {
         // Nobody looked for a build yet: nothing to wait for before the first save.
         r.act(|f, cx| f.use_build(Some(build("Ruby Ring")), cx));
         assert_eq!(r.act(|f, _| f.build().map(|b| b.unique_bases.clone())).unwrap(), [woke_loot::Str::from("Ruby Ring")]);
@@ -512,7 +515,7 @@ fn another_build_waits_for_a_save(cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn the_settings_page_moves_the_folder(cx: &mut TestAppContext) {
-    one(cx, false, |mut r, _| {
+    both(cx, false, |mut r, _| {
         r.act(|f, cx| f.save(cx));
         let first = r.file();
         let other = r.dir.join("elsewhere");
@@ -534,33 +537,35 @@ fn the_settings_page_moves_the_folder(cx: &mut TestAppContext) {
 /// Another profile goes to its file at once, and what is said is said when it's there.
 #[gpui::test]
 fn a_profile_you_switch_to_is_saved(cx: &mut TestAppContext) {
-    one(cx, true, |mut r, [town, low, ..]| {
-        r.go(town);
-        r.act(|f, cx| f.save(cx));
-        r.act(|f, cx| f.close_new_file(true, cx));
-        let (first, file) = (r.filter.read_with(&r.cx, |f, _| f.profiles.active()), r.filter.read_with(&r.cx, |f, _| f.file()));
-        r.act(|f, cx| { f.add_profile("Second", false, cx); assert!(f.switching) });
-        assert!(!r.filter.read_with(&r.cx, |f, _| f.switching));
-        // Written, though nobody pressed Save, and beside the first one.
-        assert!(r.file().len() > 1000 && r.filter.read_with(&r.cx, |f, _| f.file()) != file);
-        assert!(!r.filter.read_with(&r.cx, |f, _| f.dirty()));
-        assert!(r.last().0.starts_with("Switched to Second."), "{:?}", r.last());
-        // Back to a file the game knows: it's told in town, and later from a map.
-        r.act(|f, cx| f.switch_profile(first, cx));
-        assert_eq!(r.last().0, format!("Switched to {}. The game is on it now.", r.filter.read_with(&r.cx, |f, _| f.profile_name(first).to_string())));
-        r.go(low);
-        r.act(|f, cx| f.set_level(4, cx));
-        r.act(|f, cx| f.rebuild_saved(cx));
-        assert!(r.last().0.starts_with("Your filter has unsaved changes"));
-        r.act(|f, cx| f.save(cx));
-        r.act(|f, cx| f.rebuild_saved(cx));
-        assert_eq!(r.last().0, "Loot filter rebuilt with today's prices.");
-    });
+    for reloads in [false, true] {
+        both(cx, reloads, |mut r, [town, low, ..]| {
+            r.go(town);
+            r.act(|f, cx| f.save(cx));
+            r.act(|f, cx| f.close_new_file(true, cx));
+            let (first, file) = (r.filter.read_with(&r.cx, |f, _| f.profiles.active()), r.filter.read_with(&r.cx, |f, _| f.file()));
+            r.act(|f, cx| { f.add_profile("Second", false, cx); assert!(f.switching) });
+            assert!(!r.filter.read_with(&r.cx, |f, _| f.switching));
+            // Written, though nobody pressed Save, and beside the first one.
+            assert!(r.file().len() > 1000 && r.filter.read_with(&r.cx, |f, _| f.file()) != file);
+            assert!(!r.filter.read_with(&r.cx, |f, _| f.dirty()));
+            assert!(r.last().0.starts_with("Switched to Second."), "{:?}", r.last());
+            // Back to a file the game knows: it's told in town, and later from a map.
+            r.act(|f, cx| f.switch_profile(first, cx));
+            assert_eq!(r.last().0, if reloads { "Switched to My filter. The game is on it now." } else { "Switched to My filter." }.replace("My filter", &r.filter.read_with(&r.cx, |f, _| f.profile_name(first).to_string())));
+            r.go(low);
+            r.act(|f, cx| f.set_level(4, cx));
+            r.act(|f, cx| f.rebuild_saved(cx));
+            assert!(r.last().0.starts_with("Your filter has unsaved changes"));
+            r.act(|f, cx| f.save(cx));
+            r.act(|f, cx| f.rebuild_saved(cx));
+            assert_eq!(r.last().0, "Loot filter rebuilt with today's prices.");
+        });
+    }
 }
 /// Discard and its Undo bring the Strictness along.
 #[gpui::test]
 fn undo_of_discard_brings_the_strictness(cx: &mut TestAppContext) {
-    one(cx, false, |mut r, _| {
+    both(cx, false, |mut r, _| {
         r.act(|f, cx| f.save(cx));
         let back = Rc::new(RefCell::new(None));
         let _heard = { let (back, filter) = (back.clone(), r.filter.clone()); r.cx.update(|cx| cx.subscribe(&filter, move |_, e: &FilterEvent, _| if let FilterEvent::Undoable(_, part, level) = e { *back.borrow_mut() = Some((part.clone(), *level)) })) };
@@ -577,64 +582,69 @@ fn undo_of_discard_brings_the_strictness(cx: &mut TestAppContext) {
 /// What was in the file before our first save goes back, and stays until you save again.
 #[gpui::test]
 fn your_old_filter_goes_back(cx: &mut TestAppContext) {
-    let game = Game::Poe1;
-    let mut r = Run::new(game, true, cx);
-    let name = r.filter.read_with(&r.cx, |f, _| f.file());
-    std::fs::write(r.games.join(&name), "Show # mine\r\n").unwrap();
-    r.act(|f, cx| f.save(cx));
-    let ours = r.file();
-    assert!(ours.len() > 1000);
-    assert!(r.said.borrow().iter().any(|s| s.0.starts_with("Kept a copy of the filter")), "{:?}", r.said.borrow());
-    // Not new to the game, so it's told at once, with the whole path.
-    assert_eq!(*r.sent.borrow(), [r.games.join(&name).to_string_lossy()]);
-    // Nothing half written lies beside it.
-    let files: Vec<String> = std::fs::read_dir(&r.games).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
-    assert!(!files.iter().any(|f| f.ends_with(".tmp")), "{files:?}");
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        let name = r.filter.read_with(&r.cx, |f, _| f.file());
+        std::fs::write(r.games.join(&name), "Show # mine\r\n").unwrap();
+        r.act(|f, cx| f.save(cx));
+        let ours = r.file();
+        assert!(ours.len() > 1000);
+        assert!(r.said.borrow().iter().any(|s| s.0.starts_with("Kept a copy of the filter")), "{:?}", r.said.borrow());
+        // Not new to the game, so it's told at once, with the whole path.
+        assert_eq!(*r.sent.borrow(), [r.games.join(&name).to_string_lossy()]);
+        // Nothing half written lies beside it.
+        let files: Vec<String> = std::fs::read_dir(&r.games).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+        assert!(!files.iter().any(|f| f.ends_with(".tmp")), "{files:?}");
 
-    let b = r.filter.read_with(&r.cx, |f, _| f.before.clone());
-    assert_eq!(b.len(), 1);
-    r.act(|f, cx| f.put_file_back(&b[0], cx));
-    assert_eq!((r.file().as_str(), r.sent.borrow().len()), ("Show # mine\r\n", 2));
-    // New prices, a map and another start of the app: it stays.
-    let news = |f: &mut Filter, cx: &mut gpui::Context<Filter>| { let m = Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) };
-    r.act(news);
-    let maps = MAPS[0];
-    r.go(maps[2]); r.go(maps[0]); r.wait(5);
-    assert_eq!(r.file(), "Show # mine\r\n");
-    let kept = r.dir.join("kept");
-    let market = r.filter.read_with(&r.cx, |f, _| f.market.clone());
-    let mut r = again(r, game, cx);
-    r.act(news);
-    assert_eq!(r.file(), "Show # mine\r\n");
-    let disk = Disk::for_game(&kept, game, r.games.clone());
-    assert!(!woke_filter_ui::keep_written(&public(), &disk, game, &market).unwrap());
-    assert_eq!(r.file(), "Show # mine\r\n");
-    // Save: ours again, with prices following, and the copy still there.
-    r.act(|f, cx| f.save(cx));
-    assert!(r.file().len() > 1000);
-    assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
+        let b = r.filter.read_with(&r.cx, |f, _| f.before.clone());
+        assert_eq!(b.len(), 1);
+        r.act(|f, cx| f.put_file_back(&b[0], cx));
+        assert_eq!((r.file().as_str(), r.sent.borrow().len()), ("Show # mine\r\n", 2));
+        // New prices, a map and another start of the app: it stays.
+        let news = |f: &mut Filter, cx: &mut gpui::Context<Filter>| { let m = Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) };
+        r.act(news);
+        let maps = MAPS[(game == Game::Poe2) as usize];
+        r.go(maps[2]); r.go(maps[0]); r.wait(5);
+        assert_eq!(r.file(), "Show # mine\r\n");
+        let kept = r.dir.join("kept");
+        let market = r.filter.read_with(&r.cx, |f, _| f.market.clone());
+        let mut r = again(r, game, cx);
+        r.act(news);
+        assert_eq!(r.file(), "Show # mine\r\n");
+        let disk = Disk::for_game(&kept, game, r.games.clone());
+        assert!(!woke_filter_ui::keep_written(&public(), &disk, game, &market).unwrap());
+        assert_eq!(r.file(), "Show # mine\r\n");
+        // Save: ours again, with prices following, and the copy still there.
+        r.act(|f, cx| f.save(cx));
+        assert!(r.file().len() > 1000);
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
+    }
 }
-/// Another program writes the file: it stays until you save, also after another start of the app, and the window says why.
+/// Another program writes the file while the app runs, or between two starts: it stays until you save, and the window says why.
 #[gpui::test]
 fn a_file_changed_outside_stays_until_you_save(cx: &mut TestAppContext) {
-    let mut r = Run::new(Game::Poe1, true, cx);
-    let news = |f: &mut Filter, cx: &mut gpui::Context<Filter>| { let m = Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) };
-    let why = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours());
-    r.act(|f, cx| f.save(cx));
-    r.act(news); r.wait(1);
-    assert!(r.file().len() > 1000 && why(&r).is_none());
-    let path = r.games.join(r.filter.read_with(&r.cx, |f, _| f.file()));
-    std::fs::write(&path, "theirs").unwrap();
-    r = again(r, Game::Poe1, cx);
-    let maps = MAPS[0];
-    r.act(news); r.go(maps[2]); r.go(maps[0]); r.wait(5);
-    assert_eq!((r.file().as_str(), why(&r), r.is().0), ("theirs", Some(Waits::Changed), 1));
-    r.act(|f, cx| f.save(cx)); r.wait(1);
-    assert!(r.file().len() > 1000 && why(&r).is_none());
-    assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
-    let at = r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at);
-    r.act(news); r.wait(1);
-    assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), at.map(|a| a + 1000.));
+    for game in [Game::Poe1, Game::Poe2] {
+        for restart in [false, true] {
+            let mut r = Run::new(game, true, cx);
+            let news = |f: &mut Filter, cx: &mut gpui::Context<Filter>| { let m = Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) };
+            let why = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours());
+            r.act(|f, cx| f.save(cx));
+            r.act(news); r.wait(1);
+            assert!(r.file().len() > 1000 && why(&r).is_none());
+            let path = r.games.join(r.filter.read_with(&r.cx, |f, _| f.file()));
+            std::fs::write(&path, "theirs").unwrap();
+            if restart { r = again(r, game, cx); }
+            let maps = MAPS[(game == Game::Poe2) as usize];
+            r.act(news); r.go(maps[2]); r.go(maps[0]); r.wait(5);
+            assert_eq!((r.file().as_str(), why(&r), r.is().0), ("theirs", Some(Waits::Changed), 1), "{restart}");
+            r.act(|f, cx| f.save(cx)); r.wait(1);
+            assert!(r.file().len() > 1000 && why(&r).is_none());
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
+            let at = r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at);
+            r.act(news); r.wait(1);
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), at.map(|a| a + 1000.));
+        }
+    }
 }
 /// The dock's Rebuild: only for a league without prices yet, as they'd go in by themselves. A
 /// file changed outside waits for Save instead.
@@ -642,7 +652,7 @@ fn a_file_changed_outside_stays_until_you_save(cx: &mut TestAppContext) {
 fn another_league_offers_a_rebuild(cx: &mut TestAppContext) {
     let league = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.rebuild_league().map(str::to_owned));
     let new = |f: &mut Filter, cx: &mut gpui::Context<Filter>| f.set_market(Market { league: "New one".into(), ..Market::default() }, cx);
-    one(cx, true, |mut r, _| {
+    both(cx, true, |mut r, _| {
         r.act(|f, cx| f.save(cx)); r.wait(1);
         assert_eq!(league(&r), None);
         let path = r.games.join(r.filter.read_with(&r.cx, |f, _| f.file()));
@@ -656,7 +666,7 @@ fn another_league_offers_a_rebuild(cx: &mut TestAppContext) {
         assert_eq!(league(&r), None);
         assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().league), Some("New one".into()));
     });
-    one(cx, true, |mut r, _| {
+    both(cx, true, |mut r, _| {
         r.act(|f, cx| f.save(cx)); r.wait(1);
         std::fs::write(r.games.join(r.filter.read_with(&r.cx, |f, _| f.file())), "theirs").unwrap();
         r.act(|f, cx| { let m = Market { league: "New one".into(), at: Some(woke_filter_ui::store::now()), ..f.market.clone() }; f.set_market(m, cx) }); r.wait(1);
@@ -691,83 +701,93 @@ fn a_try_before_the_switch_stays_out(cx: &mut TestAppContext) {
 /// The switches on a build's Filter tab in PoB builds are the filter's own.
 #[gpui::test]
 fn the_builds_page_has_the_same_switches(cx: &mut TestAppContext) {
-    let mut r = Run::new(Game::Poe2, true, cx);
-    let is = |r: &Run| r.filter.read_with(&r.cx, |f, _| (f.cfg.build_rules.uniques, f.cfg.build_rules.bases));
-    assert_eq!(is(&r), (true, false));
-    let page = |u: bool, b: bool| serde_json::json!({ "folder": "", "buildRules": { "uniques": u, "bases": b } });
-    r.act(|f, cx| f.page_settings(&page(false, false), cx));
-    assert_eq!(is(&r), (false, false));
-    // Changed here: what the page had before doesn't undo it.
-    r.act(|f, cx| f.edit(cx, |c| c.build_rules.bases = true));
-    r.act(|f, cx| f.page_settings(&page(false, false), cx));
-    assert_eq!(is(&r), (false, true));
-    r.act(|f, cx| f.page_settings(&page(true, true), cx));
-    assert_eq!(is(&r), (true, true));
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        let is = |r: &Run| r.filter.read_with(&r.cx, |f, _| (f.cfg.build_rules.uniques, f.cfg.build_rules.bases));
+        assert_eq!(is(&r), (true, false));
+        let page = |u: bool, b: bool| serde_json::json!({ "folder": "", "buildRules": { "uniques": u, "bases": b } });
+        r.act(|f, cx| f.page_settings(&page(false, false), cx));
+        assert_eq!(is(&r), (false, false));
+        // Changed here: what the page had before doesn't undo it.
+        r.act(|f, cx| f.edit(cx, |c| c.build_rules.bases = true));
+        r.act(|f, cx| f.page_settings(&page(false, false), cx));
+        assert_eq!(is(&r), (false, true));
+        r.act(|f, cx| f.page_settings(&page(true, true), cx));
+        assert_eq!(is(&r), (true, true));
+    }
 }
 
-/// Settings taken over from today's app: their filter in the game stays until a save, or a profile picked here.
+/// Settings taken over from today's app: their filter in the game stays until a save, or a level or profile picked here.
 #[gpui::test]
 fn todays_filter_stays_until_you_save(cx: &mut TestAppContext) {
-    for (game, save) in [(Game::Poe1, true), (Game::Poe2, false)] {
-        // As the takeover leaves it: saved settings, no word of ours about the file.
-        let mut r = Run::new(game, true, cx);
-        r.act(|f, cx| f.save(cx));
-        let kept = r.dir.join("kept");
-        std::fs::remove_dir_all(kept.join("filters-before")).ok();
-        let name = r.filter.read_with(&r.cx, |f, _| f.file());
-        std::fs::write(r.games.join(&name), "today's").unwrap();
-        let market = r.filter.read_with(&r.cx, |f, _| Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() });
-        // With no window open, then with prices and a map.
-        assert!(!woke_filter_ui::keep_written(&public(), &Disk::for_game(&kept, game, r.games.clone()), game, &market).unwrap());
-        let mut r = again(r, game, cx);
-        let maps = MAPS[(game == Game::Poe2) as usize];
-        r.act(|f, cx| f.set_market(market.clone(), cx));
-        r.go(maps[2]); r.go(maps[0]); r.wait(5);
-        let stays = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours() == Some(Waits::Never));
-        assert_eq!((r.file().as_str(), r.is().0, stays(&r)), ("today's", 1, true));
-        r.act(|f, cx| if save { f.save(cx) } else { f.add_profile("Second", true, cx) });
-        r.wait(1);
-        assert!(!stays(&r) && r.file().len() > 1000, "{game:?}");
-        if !save { assert_eq!(std::fs::read_to_string(r.games.join(&name)).unwrap(), "today's"); continue }
-        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
-        // From here it keeps itself up.
-        r.go(maps[2]); r.go(maps[0]); r.wait(5);
-        assert_eq!(r.is().0, 4);
-        let at = r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at);
-        r.act(|f, cx| { let m = Market { at: at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) });
-        r.wait(1);
-        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), at.map(|a| a + 1000.));
+    for game in [Game::Poe1, Game::Poe2] {
+        for how in 0..3 {
+            // As the takeover leaves it: saved settings, no word of ours about the file.
+            let mut r = Run::new(game, true, cx);
+            r.act(|f, cx| f.save(cx));
+            let kept = r.dir.join("kept");
+            std::fs::remove_dir_all(kept.join("filters-before")).ok();
+            let name = r.filter.read_with(&r.cx, |f, _| f.file());
+            std::fs::write(r.games.join(&name), "today's").unwrap();
+            let market = r.filter.read_with(&r.cx, |f, _| Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() });
+            // With no window open, then with prices and a map.
+            assert!(!woke_filter_ui::keep_written(&public(), &Disk::for_game(&kept, game, r.games.clone()), game, &market).unwrap());
+            let mut r = again(r, game, cx);
+            let maps = MAPS[(game == Game::Poe2) as usize];
+            r.act(|f, cx| f.set_market(market.clone(), cx));
+            r.go(maps[2]); r.go(maps[0]); r.wait(5);
+            let stays = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours() == Some(Waits::Never));
+            assert_eq!((r.file().as_str(), r.is().0, stays(&r)), ("today's", 1, true));
+            match how {
+                0 => r.act(|f, cx| f.save(cx)),
+                1 => r.act(|f, cx| f.pick_level(3, cx)),
+                _ => r.act(|f, cx| f.add_profile("Second", true, cx)),
+            }
+            r.wait(1);
+            assert!(!stays(&r), "{how}");
+            assert!(r.file().len() > 1000, "{how}");
+            if how == 2 { assert_eq!(std::fs::read_to_string(r.games.join(&name)).unwrap(), "today's"); continue }
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
+            // From here it keeps itself up.
+            r.go(maps[2]); r.go(maps[0]); r.wait(5);
+            if how == 0 { assert_eq!(r.is().0, 4) }
+            let at = r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at);
+            r.act(|f, cx| { let m = Market { at: at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) });
+            r.wait(1);
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), at.map(|a| a + 1000.));
+        }
     }
 }
 
 /// A settings file that can't be read is never taken for a new player's: nothing goes over it, and Retry reads it.
 #[gpui::test]
 fn settings_that_cannot_be_read_stay(cx: &mut TestAppContext) {
-    let game = Game::Poe1;
-    let mut r = Run::new(game, true, cx);
-    r.act(|f, cx| f.add_profile("Second", true, cx));
-    let kept = r.dir.join("kept/loot").join("poe1");
-    let (file, away) = (kept.join("settings.json"), kept.join("away.json"));
-    let mut r = again(r, game, cx);
-    std::fs::rename(&file, &away).unwrap();
-    std::fs::create_dir(&file).unwrap();
-    r = again(r, game, cx);
-    assert!(r.filter.read_with(&r.cx, |f, _| !f.ready() && f.error.is_some()));
-    r.act(|f, cx| { f.keep_apart("x", 1.into(), cx); f.add_profile("Third", false, cx); f.rename_profile(1, "Other", cx); f.delete_profile(1, cx) });
-    assert!(file.is_dir());
-    std::fs::remove_dir(&file).unwrap();
-    std::fs::rename(&away, &file).unwrap();
-    r.act(|f, cx| f.retry(cx));
-    assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.error.clone(), f.profiles.list().len(), f.profile_name(f.profiles.active()))), (None, 2, "Second".into()));
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        r.act(|f, cx| f.add_profile("Second", true, cx));
+        let kept = r.dir.join("kept/loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" });
+        let (file, away) = (kept.join("settings.json"), kept.join("away.json"));
+        let mut r = again(r, game, cx);
+        std::fs::rename(&file, &away).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        r = again(r, game, cx);
+        assert!(r.filter.read_with(&r.cx, |f, _| !f.ready() && f.error.is_some()));
+        r.act(|f, cx| { f.keep_apart("x", 1.into(), cx); f.add_profile("Third", false, cx); f.rename_profile(1, "Other", cx); f.delete_profile(1, cx) });
+        assert!(file.is_dir());
+        std::fs::remove_dir(&file).unwrap();
+        std::fs::rename(&away, &file).unwrap();
+        r.act(|f, cx| f.retry(cx));
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.error.clone(), f.profiles.list().len(), f.profile_name(f.profiles.active()))), (None, 2, "Second".into()));
+    }
 }
 /// A name typed letter by letter is one step, until the box is left.
 #[gpui::test]
 fn typing_is_one_step(cx: &mut TestAppContext) {
-    one(cx, false, |mut r, _| {
+    both(cx, false, |mut r, _| {
         let steps = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.timeline.steps.len());
-        r.act(|f, cx| f.edit(cx, |c| c.rules.insert(0, rules::new_rule(1., 1))));
+        r.act(|f, cx| f.edit(cx, |c| c.rules.insert(0, woke_filter_ui::rules::new_rule(1., 1))));
         // Also with as many steps as are kept.
-        r.act(|f, cx| for n in 0..60 { f.edit_currency(cx, |c| c.on = n % 2 == 0); f.edit(cx, |c| c.rules[0].on = n % 2 == 0) });
+        for n in 0..60 { r.act(|f, cx| f.edit_currency(cx, |c| c.on = n % 2 == 0)); r.act(|f, cx| f.edit(cx, |c| c.rules[0].on = n % 2 == 0)) }
         r.act(|f, cx| f.edit(cx, |c| c.rules[0].name = "First".into()));
         let n = steps(&r);
         let mut name = |r: &mut Run, to: &'static str| r.act(|f, cx| f.edit_growing("name-1", cx, |c| c.rules[0].name = to.into()));
@@ -785,7 +805,7 @@ fn typing_is_one_step(cx: &mut TestAppContext) {
 /// Prices on their way into the file don't take changes along that wait for Save.
 #[gpui::test]
 fn prices_never_save_your_changes(cx: &mut TestAppContext) {
-    one(cx, false, |mut r, _| {
+    both(cx, false, |mut r, _| {
         r.act(|f, cx| f.save(cx));
         let was = r.file();
         r.act(|f, cx| {
@@ -803,96 +823,101 @@ fn prices_never_save_your_changes(cx: &mut TestAppContext) {
 /// Prices that arrive before the settings are read reach the file too, and one without any never does.
 #[gpui::test]
 fn prices_that_come_first_go_in(cx: &mut TestAppContext) {
-    let game = Game::Poe1;
-    let mut r = Run::new(game, false, cx);
-    r.act(|f, cx| f.save(cx));
-    let (was, file) = (r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), r.games.join(r.filter.read_with(&r.cx, |f, _| f.file())));
-    std::thread::sleep(Duration::from_millis(5));
-    // `open` hands its prices over before anything is read.
-    let mut r = again(r, game, cx);
-    let (now, at) = r.filter.read_with(&r.cx, |f, _| (f.last_save().unwrap().prices_at, f.market.at));
-    assert!(now > was && now == at, "{was:?}, then {now:?} of {at:?}");
-    let wrote = std::fs::metadata(&file).unwrap().modified().unwrap();
-    r.act(|f, cx| f.set_market(Market { league: "Standard".into(), ..Market::default() }, cx));
-    assert_eq!(std::fs::metadata(&file).unwrap().modified().unwrap(), wrote, "written without prices");
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, false, cx);
+        r.act(|f, cx| f.save(cx));
+        let (was, file) = (r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), r.games.join(r.filter.read_with(&r.cx, |f, _| f.file())));
+        std::thread::sleep(Duration::from_millis(5));
+        // `open` hands its prices over before anything is read.
+        let mut r = again(r, game, cx);
+        let (now, at) = r.filter.read_with(&r.cx, |f, _| (f.last_save().unwrap().prices_at, f.market.at));
+        assert!(now > was && now == at, "{game:?}: {was:?}, then {now:?} of {at:?}");
+        let wrote = std::fs::metadata(&file).unwrap().modified().unwrap();
+        r.act(|f, cx| f.set_market(Market { league: "Standard".into(), ..Market::default() }, cx));
+        assert_eq!(std::fs::metadata(&file).unwrap().modified().unwrap(), wrote, "{game:?}: written without prices");
+    }
 }
 
 /// A copy that can't be put back leaves the file alone, so its profile goes on following
 /// prices, also when you switched to another one while it was tried.
 #[gpui::test]
 fn a_failed_put_back_forgets_nothing(cx: &mut TestAppContext) {
-    let game = Game::Poe1;
-    let mut r = Run::new(game, true, cx);
-    let (first, name) = r.filter.read_with(&r.cx, |f, _| (f.profiles.active(), f.file()));
-    std::fs::write(r.games.join(&name), "Show # mine\r\n").unwrap();
-    r.act(|f, cx| f.save(cx));
-    r.act(|f, cx| f.add_profile("Other", true, cx));
-    let other = r.filter.read_with(&r.cx, |f, _| f.profiles.active());
-    r.act(|f, cx| f.switch_profile(first, cx));
-    r.wait(1);
-    let (saved, b) = r.filter.read_with(&r.cx, |f, _| (f.last_save(), f.before.clone()));
-    assert!(saved.is_some());
-    // The copy is gone.
-    let copies = woke_filter_ui::before::dir(&Disk::for_game(&r.dir.join("kept"), game, r.games.clone()));
-    for f in std::fs::read_dir(&copies).unwrap() { let f = f.unwrap().path(); if f.extension().is_some_and(|e| e == "filter") { std::fs::remove_file(f).unwrap() } }
-    r.act(|f, cx| { f.put_file_back(&b[0], cx); assert!(f.switch_profile(other, cx)) });
-    r.wait(1);
-    r.filter.update(&mut r.cx, |f, _| { assert!(f.error.as_ref().is_some_and(|e| e.starts_with("Not put back")), "{:?}", f.error); f.error = None });
-    let last = |f: &Filter| f.profiles.list().iter().find(|p| p["id"] == first).and_then(|p| woke_filter_ui::store::last_save(p["data"].as_object()?));
-    assert_eq!(r.filter.read_with(&r.cx, |f, _| last(f)), saved);
-    // And after another start of the app, whose newer prices went in.
-    let r = again(r, game, cx);
-    let now = r.filter.read_with(&r.cx, |f, _| last(f));
-    assert!(now.as_ref().and_then(|s| s.prices_at) >= saved.as_ref().and_then(|s| s.prices_at));
-    let bare = |s: Option<woke_filter_ui::store::LastSave>| s.map(|s| woke_filter_ui::store::LastSave { prices_at: None, ..s });
-    assert_eq!(bare(now), bare(saved), "started again");
+    for game in [Game::Poe1, Game::Poe2] {
+        for switch in [false, true] {
+            let mut r = Run::new(game, true, cx);
+            let (first, name) = r.filter.read_with(&r.cx, |f, _| (f.profiles.active(), f.file()));
+            std::fs::write(r.games.join(&name), "Show # mine\r\n").unwrap();
+            r.act(|f, cx| f.save(cx));
+            r.act(|f, cx| f.add_profile("Other", true, cx));
+            let other = r.filter.read_with(&r.cx, |f, _| f.profiles.active());
+            r.act(|f, cx| f.switch_profile(first, cx));
+            r.wait(1);
+            let (saved, b) = r.filter.read_with(&r.cx, |f, _| (f.last_save(), f.before.clone()));
+            assert!(saved.is_some());
+            // The copy is gone.
+            let copies = woke_filter_ui::before::dir(&Disk::for_game(&r.dir.join("kept"), game, r.games.clone()));
+            for f in std::fs::read_dir(&copies).unwrap() { let f = f.unwrap().path(); if f.extension().is_some_and(|e| e == "filter") { std::fs::remove_file(f).unwrap() } }
+            r.act(|f, cx| { f.put_file_back(&b[0], cx); if switch { assert!(f.switch_profile(other, cx)) } });
+            r.wait(1);
+            r.filter.update(&mut r.cx, |f, _| { assert!(f.error.as_ref().is_some_and(|e| e.starts_with("Not put back")), "{:?}", f.error); f.error = None });
+            let last = |f: &Filter| if switch { f.profiles.list().iter().find(|p| p["id"] == first).and_then(|p| woke_filter_ui::store::last_save(p["data"].as_object()?)) } else { f.last_save() };
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| last(f)), saved, "{game:?} switched {switch}");
+            // And after another start of the app, whose newer prices went in.
+            let r = again(r, game, cx);
+            let now = r.filter.read_with(&r.cx, |f, _| last(f));
+            assert!(now.as_ref().and_then(|s| s.prices_at) >= saved.as_ref().and_then(|s| s.prices_at));
+            let bare = |s: Option<woke_filter_ui::store::LastSave>| s.map(|s| woke_filter_ui::store::LastSave { prices_at: None, ..s });
+            assert_eq!(bare(now), bare(saved), "{game:?} switched {switch}, started again");
+        }
+    }
 }
 
 /// Save, and at once the other game: it's written all the same, once, and nothing is typed into the other game.
 #[gpui::test]
 fn a_save_survives_a_change_of_games(cx: &mut TestAppContext) {
     use woke_filter_ui::leaving::Leaving;
-    let game = Game::Poe1;
-    let mut r = Run::new(game, true, cx);
-    let leaving = Leaving::default();
-    r.filter.update(&mut r.cx, |f, cx| { f.set_level(5, cx); f.save(cx) });
-    let (filter, weak) = (r.filter.clone(), r.filter.downgrade());
-    r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(leaving.has(game, cx)) });
-    // The overlay holds nothing of it from here on.
-    let (sent, dir, games, run, name) = (r.sent.clone(), r.dir.clone(), r.games.clone(), r.cx.clone(), r.filter.read_with(&r.cx, |f, _| f.file()));
-    r.dir = dir.with_extension("kept");
-    drop(r);
-    for _ in 0..20_000 {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        let leaving = Leaving::default();
+        r.filter.update(&mut r.cx, |f, cx| { f.set_level(5, cx); f.save(cx) });
+        let (filter, weak) = (r.filter.clone(), r.filter.downgrade());
+        r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(leaving.has(game, cx)) });
+        // The overlay holds nothing of it from here on.
+        let (sent, dir, games, run, name) = (r.sent.clone(), r.dir.clone(), r.games.clone(), r.cx.clone(), r.filter.read_with(&r.cx, |f, _| f.file()));
+        r.dir = dir.with_extension("kept");
+        drop(r);
+        for _ in 0..20_000 {
+            run.run_until_parked();
+            if !run.update(|cx| leaving.has(game, cx)) { break }
+            run.executor().advance_clock(Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(1));
+        }
         run.run_until_parked();
-        if !run.update(|cx| leaving.has(game, cx)) { break }
-        run.executor().advance_clock(Duration::from_millis(100));
-        std::thread::sleep(Duration::from_millis(1));
-    }
-    run.run_until_parked();
-    assert!(!run.update(|cx| leaving.has(game, cx)) && weak.upgrade().is_none(), "let go once it's written");
-    assert!(std::fs::read_to_string(games.join(&name)).unwrap().len() > 1000);
-    assert!(sent.borrow().is_empty(), "{:?}", sent.borrow());
-    let r = Run::open(dir, game, true, cx);
-    assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.cfg.level, f.last_save().map(|s| s.level), f.dirty())), (5, Some(5), false));
+        assert!(!run.update(|cx| leaving.has(game, cx)) && weak.upgrade().is_none(), "let go once it's written");
+        assert!(std::fs::read_to_string(games.join(&name)).unwrap().len() > 1000);
+        assert!(sent.borrow().is_empty(), "{:?}", sent.borrow());
+        let r = Run::open(dir, game, true, cx);
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.cfg.level, f.last_save().map(|s| s.level), f.dirty())), (5, Some(5), false));
 
-    // The game comes back before that is done: the same filter goes on.
-    let mut r = r;
-    r.filter.update(&mut r.cx, |f, cx| { f.set_level(2, cx); f.save(cx) });
-    let filter = r.filter.clone();
-    let same = r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(leaving.take(Game::Poe2, cx).is_none()); leaving.take(game, cx) });
-    assert!(same.as_ref() == Some(&r.filter) && !r.cx.update(|cx| leaving.has(game, cx)));
-    r.settle();
-    assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().map(|s| s.level)), Some(2));
-    // One with nothing to write is let go at once.
-    r.wait(1);
-    let filter = r.filter.clone();
-    r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(!leaving.has(game, cx)) });
+        // The game comes back before that is done: the same filter goes on.
+        let mut r = r;
+        r.filter.update(&mut r.cx, |f, cx| { f.set_level(2, cx); f.save(cx) });
+        let filter = r.filter.clone();
+        let same = r.cx.update(|cx| { leaving.let_go(filter, cx); let other = if game == Game::Poe1 { Game::Poe2 } else { Game::Poe1 }; assert!(leaving.take(other, cx).is_none()); leaving.take(game, cx) });
+        assert!(same.as_ref() == Some(&r.filter) && !r.cx.update(|cx| leaving.has(game, cx)));
+        r.settle();
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().map(|s| s.level)), Some(2));
+        // One with nothing to write is let go at once.
+        r.wait(1);
+        let filter = r.filter.clone();
+        r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(!leaving.has(game, cx)) });
+    }
 }
 
 /// Nothing shows the filter: its build is let go, and all that was known of it still is. What shows it has it again.
 #[gpui::test]
 fn it_is_let_go_when_nothing_shows_it(cx: &mut TestAppContext) {
-    one(cx, true, |mut r, [town, low, ..]| {
+    both(cx, true, |mut r, [town, low, ..]| {
         r.act(|f, cx| f.save(cx));
         let first = r.file();
         let held = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.built.is_some());
@@ -951,7 +976,7 @@ fn the_safety_nets_list_is_kept_without_a_save(cx: &mut TestAppContext) {
 /// Undo puts back settings as they were: an update's one-time changes to old ones aren't done to them again.
 #[gpui::test]
 fn undo_gives_back_the_same_settings(cx: &mut TestAppContext) {
-    one(cx, false, |mut r, _| {
+    both(cx, false, |mut r, _| {
         let of = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.cfg.save()["presets"].clone());
         let was = of(&r);
         r.act(|f, cx| f.edit_currency(cx, |c| c.line = 3.5));

@@ -161,6 +161,8 @@ pub(crate) struct Table {
     /// Priced in the coin picked, and sellers with two or more.
     in_coin: usize,
     bulk_sellers: usize,
+    /// Those with fewer than asked for, but more than one.
+    fewer: usize,
 }
 
 /// Room for a seller's name, when Settings has it on every line; short of room, its least.
@@ -192,12 +194,14 @@ pub(crate) struct Listings {
     /// How the filters now relate to that search.
     pub(crate) now: Results,
     /// What's picked of the three below, read by a loading that runs: it ends when its own is put off.
-    want: Arc<Mutex<(bool, bool, Coins)>>,
+    want: Arc<Mutex<(bool, bool, Coins, u32)>>,
     /// How the listings before were looked at, for when the trade site puts them back.
     before: Option<(bool, Coins)>,
     /// They're back: whether the search still to come was asked for as Bulk.
     to_come: Option<bool>,
     bulk: bool,
+    /// How many a seller has at least while Bulk is on.
+    least: u32,
     /// Sellers whose every listing is shown.
     open: HashSet<String>,
     /// Only beasts with a chance not to be used up.
@@ -379,9 +383,10 @@ impl Panel {
                 ListingSearch::new(&market.client, move || { let _ = tell.unbounded_send(()); })
             }
         };
+        let least = self.kit.maps.bulk_least();
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, to_come: None, bulk, open: HashSet::new(), keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
+            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All, least))), before, to_come: None, bulk, least, open: HashSet::new(), keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
         });
         self.recount(cx);
         self.count_up(cx);
@@ -415,7 +420,7 @@ impl Panel {
             l.to_come = Some(l.bulk);
             (l.bulk, l.coins) = b;
         }
-        *l.want.lock().unwrap_or_else(|e| e.into_inner()) = (l.bulk, l.keep, l.coins);
+        *l.want.lock().unwrap_or_else(|e| e.into_inner()) = (l.bulk, l.keep, l.coins, l.least);
         let Some(l) = self.listings.as_ref() else { return };
         let grouped = l.search.grouped();
         let loaded = view.listings.len();
@@ -449,8 +454,10 @@ impl Panel {
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
         let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
         let in_coin = listings.len();
-        if l.bulk { listings = rows::of_bulk_sellers(&listings).into_iter().cloned().collect() }
+        let many = if l.bulk { rows::sellers(rows::of_bulk_sellers(&listings, 2)) } else { 0 };
+        if l.bulk { listings = rows::of_bulk_sellers(&listings, l.least).into_iter().cloned().collect() }
         let bulk_sellers = if l.bulk { rows::sellers(&listings) } else { 0 };
+        let fewer = many - bulk_sellers;
 
         let ways = Ways::read(&grouped, &listings, self.can_sign_in());
         let marked: Vec<Vec<(String, Rating)>> = listings.iter().map(|g| profile.as_ref().map_or(vec![], |p| valdo::marks(&g.listing.listed_item, p))).collect();
@@ -519,7 +526,7 @@ impl Panel {
             // By all of them, so that nothing moves aside when a seller's open.
             any_yours: listings.iter().any(|g| worth.your_unit(g.listing.price_amount, &g.listing.price_currency).is_some()), counts,
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
-            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, marks, ways, keeps, in_coin, bulk_sellers,
+            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, marks, ways, keeps, in_coin, bulk_sellers, fewer,
             all_shops: false, blank, snug: None, no_quality: false, no_sockets: false, terse: Terse::No, tags_need: 0.,
         };
         table.all_shops = table.listings.iter().all(|g| g.listing.has_fee);
@@ -677,12 +684,12 @@ impl Panel {
         let Some(l) = self.listings.as_ref() else { return };
         let (want, picked, collapse, same) = (l.want.clone(), l.coins, l.query.collapse_merchant, l.query.same.clone());
         let job = l.search.load_more(usize::MAX, move |v| {
-            let (bulk, keep, coins) = *want.lock().unwrap_or_else(|e| e.into_inner());
+            let (bulk, keep, coins, least) = *want.lock().unwrap_or_else(|e| e.into_inner());
             // Put off meanwhile, or the search has to wait: these would be the older one's pages.
             if v.limit_wait.is_some() || !match spot { Spot::Bulk => bulk, Spot::Keep => keep, _ => coins == picked } { return true }
             let all: Vec<Grouped> = woke_net::trade::listing::fold_seller_listings(&v.listings, collapse, &*same).into_iter()
                 .filter(|g| coins.holds(&g.listing.price_currency) && (!keep || beast_keep(category.as_ref(), &g.listing.listed_item).is_some())).collect();
-            if bulk { rows::sellers(rows::of_bulk_sellers(&all)) >= rows::BULK_ENOUGH } else { rows::sellers(&all) >= currency::ENOUGH }
+            if bulk { rows::sellers(rows::of_bulk_sellers(&all, least)) >= rows::BULK_ENOUGH } else { rows::sellers(&all) >= currency::ENOUGH }
         });
         self.after(job, move |this, note, cx| {
             let still = this.listings.as_ref().is_some_and(|l| match spot { Spot::Bulk => l.bulk, Spot::Keep => l.keep, _ => l.coins == picked });
@@ -691,11 +698,22 @@ impl Panel {
     }
     pub(crate) fn toggle_bulk(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut() else { return };
-        l.bulk = !l.bulk;
+        (l.bulk, l.least) = (!l.bulk, self.kit.maps.bulk_least());
         l.note = None;
         let on = l.bulk;
         self.recount(cx);
         if on { self.load_enough(Spot::Bulk, cx) }
+    }
+    /// How many a bulk seller has at least: kept for every search. It loads nothing, and the listings follow.
+    pub(crate) fn set_bulk_least(&mut self, n: f64, cx: &mut Context<Self>) {
+        if !self.kit.maps.set_bulk_least(n) { return }
+        if let Some(l) = self.listings.as_mut() { l.least = self.kit.maps.bulk_least(); self.recount(cx) }
+        cx.notify();
+    }
+    /// Every seller with more than one, this time.
+    pub(crate) fn show_fewer(&mut self, cx: &mut Context<Self>) {
+        if let Some(l) = self.listings.as_mut() { l.least = 2 }
+        self.recount(cx);
     }
     /// Shows a seller's other listings under their cheapest, or folds them.
     pub(crate) fn toggle_seller(&mut self, i: usize, cx: &mut Context<Self>) {
@@ -898,7 +916,8 @@ impl Panel {
                 .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| this.open_online(this.who_at.get(), false, cx))));
         let poe2 = self.data.is_poe2();
         let cur = l.query.currency.as_deref();
-        bar.child(self.small("bulk-only", l.bulk).tooltip(tip(words::bulk(l.bulk, v.more_pages))).child("Bulk").children(l.said(Spot::Bulk))
+        bar.child(self.small("bulk-only", l.bulk).tooltip(tip(words::bulk(l.bulk, v.more_pages, if l.bulk { l.least } else { self.kit.maps.bulk_least() }))).child("Bulk").children(l.said(Spot::Bulk))
+                .on_scroll(cx.listener(|this, e: &gpui::ScrollEvent, _, cx| this.wheel_bulk(e, cx)))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_bulk(cx))))
             .when(currency::has_choice(cur, poe2), |d| {
                 let coins: Vec<&str> = ["chaos", "divine", "exalted"].into_iter().filter(|c| (poe2 || *c != "exalted") && l.coins.holds(c)).collect();
@@ -1145,8 +1164,7 @@ impl Panel {
     /// Middle-click: the trade site's own whisper, for the seller of this line.
     fn copy_whisper(&mut self, i: usize, cx: &mut Context<Self>) {
         let Some((text, name)) = self.listings.as_ref().and_then(|l| { let x = &l.table.listings[l.table.lines.get(i)?.row.members[0]].listing; Some((x.whisper.clone()?, x.ign.clone())) }) else { return };
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-        self.say(format!("Whisper to {name} copied"), cx);
+        self.say(if woke_ui::copy(text, cx) { format!("Whisper to {name} copied") } else { woke_ui::NOT_COPIED.into() }, cx);
     }
     /// Right-click: the listed item's menu, with its text for Path of Building.
     pub(crate) fn open_item_menu(&mut self, i: usize, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
@@ -1178,16 +1196,17 @@ impl Panel {
     }
 
     /// Why rows are hidden or old.
-    fn foot(&self, l: &Listings) -> Option<gpui::Stateful<gpui::Div>> {
+    fn foot(&self, l: &Listings, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
         let (t, wide) = (&l.table, self.matched().is_none());
         let mut out: Vec<(String, Rgba)> = vec![];
         if t.all_stale && wide { out.push((if t.all_shops { "All unsold for over a week" } else { "All over a week old, so they may be gone" }.into(), WARN)) }
         let some = |n: usize, none: &str| if n > 0 { n.to_string() } else { none.into() };
         if l.coins != Coins::All { out.push((format!("{} in {}", some(t.in_coin, "None"), l.coins.what()), DIM)) }
-        if l.bulk && wide { out.push((format!("{} bulk {}", some(t.bulk_sellers, "No"), if t.bulk_sellers == 1 { "seller" } else { "sellers" }), DIM)) }
+        if l.bulk && wide { out.push((format!("{} {} with {}+", some(t.bulk_sellers, "No"), if t.bulk_sellers == 1 { "seller" } else { "sellers" }, l.least), DIM)) }
         if t.hidden > 0 && wide { out.push((format!("{} hidden by your Valdo Has / Not", t.hidden), DIM)) }
         if l.keep && wide && t.loaded > t.keeps { out.push((format!("{} without the keep mod hidden", t.loaded - t.keeps), DIM)) }
-        (!out.is_empty()).then(|| div().placed("foot").pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))))
+        let fewer = (l.bulk && wide && t.fewer > 0).then(|| div().placed("fewer").debug_selector(|| "fewer".into()).text_color(ACCENT).underline().cursor_pointer().child(words::fewer(t.fewer, l.least)).on_click(cx.listener(|this, _, _, cx| this.show_fewer(cx))));
+        (!out.is_empty()).then(|| div().placed("foot").pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))).children(fewer))
     }
     pub(crate) fn results(&self, _: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = self.listings.as_ref()?;
@@ -1239,6 +1258,7 @@ impl Panel {
             .when(no_coin, |d| d.child(self.notice_of(format!("No listings priced in {} among the {} loaded.", l.coins.what(), t.loaded))))
             .when(settled && !old && total == Some(0.) && whites.is_none(), |d| d.child(self.notice()
                 .child(if merchant { "No listings from Merchant sellers." } else { "No listings." })
+                .children(self.lower_first().map(|w| div().placed("lower-first").debug_selector(|| "lower-first".into()).max_w_full().text_color(FG).child(w)))
                 .when(merchant, |d| d.child(everyone(cx)))))
             .when_some(whites, |d, n| {
                 let base = woke_price::filters::waystone::name_at_tier(&self.item.info.name, self.preset().filters.map_tier);
@@ -1274,7 +1294,7 @@ impl Panel {
             } else { d.child(link(cx)) }.children(failed.filter(|_| !l.loading_more).map(|f| div().num(SM).text_color(WARN).child(f))))))
             .when(settled && !t.warnings.is_empty(), |d| d.child(div().pt(px(4.)).px(px(8.)).label(SM).line_height(px(17.)).text_color(DIM)
                 .children(t.warnings.iter().map(|w| div().flex().gap(px(4.)).child(div().flex_none().text_color(WARN).child("⚑")).child(div().debug_selector(|| "warning".into()).flex_1().min_w_0().child(w.clone()))))))
-            .children(self.foot(l).filter(|_| settled))
+            .children(self.foot(l, cx).filter(|_| settled))
             .into_any_element())
     }
 }

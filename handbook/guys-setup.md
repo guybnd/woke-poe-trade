@@ -21,7 +21,7 @@ Everything for the project lives under one folder, `E:\Git\woke`. Nothing projec
 - A thread can only message the session that started it; the coordinator relays to other threads.
 - Every remote or long command gets a timeout. Anything over about 2 minutes runs in the background.
 - Scripts longer than one line go in a file and run from there (inline `node -e` with nested quotes keeps breaking).
-- Wait for CI with one background `timeout 1800 gh pr checks N -R guybnd/woke-poe-trade --watch --fail-fast` per push. No polling loops.
+- On the laptop only: about three threads at most build native code at a time: the laptop has 16 GB and one build uses nearly all of it. `cargo` there waits for its turn by itself, so never call `cargo.exe` by its path. If the queue breaks builds, `node C:/GitHub/woke/tools/line/cargo/install.mjs off` switches it off; tell Guy.
 
 ## Event Horizon board
 
@@ -29,9 +29,9 @@ Everything for the project lives under one folder, `E:\Git\woke`. Nothing projec
 - After a self-merge never call `finish_ticket` (it merges again by branch name and opens a copy PR). Instead: `update_ticket` with the PR link, `change_status` Ready with what shipped, then `change_status` Done.
 - Cloud threads can't reach the board; they tell the coordinator and a PC thread updates the ticket.
 
-## Dev build
+## Dev build (the old overlay)
 
-- One thread owns `woke-dev.cmd` at a time; others hand their branch to the coordinator. The owner pulls master in after every merge (`woke-dev.cmd master`) or switches with `woke-dev.cmd <branch>` (branch must be pushed and contain master).
+- One thread owns `woke-dev.cmd` at a time; others hand their branch to the coordinator. The owner switches with `woke-dev.cmd <branch>` (branch must be pushed and contain master).
 - `woke-dev.cmd status` shows what's running. Never run `woke-dev.cmd packaged` (it once wiped the config). Never git-merge into the dev clone by hand.
 - Only one copy of the app runs at a time. Dev settings save to the real config.
 - Inspect the running overlay over CDP at `127.0.0.1:9333`. While Guy plays, never open extra windows over PoE (test Electron windows, browsers).
@@ -39,7 +39,7 @@ Everything for the project lives under one folder, `E:\Git\woke`. Nothing projec
 ## Games
 
 - PoE 1 and PoE 2 are Steam installs. `GAME_DATA_SOURCE=steam` makes `scripts/game-data` read them instead of GGG's patch CDN (`POE1_STEAM_DIR` / `POE2_STEAM_DIR` override the paths).
-- Guy plays on the same PC while threads work, which is why checks go through `scripts\woke-check.cmd` (see CLAUDE.md).
+- Guy plays on one of the PCs threads work on, which is why checks go through `scripts\woke-check.cmd` (see CLAUDE.md).
 
 ## Never open home-network pages in the built-in browser
 

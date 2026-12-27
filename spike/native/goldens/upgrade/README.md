@@ -12,7 +12,7 @@ them is made up.
   Read by `crates/settings/tests/upgrade.rs`.
 - `files-poe1.ndjson.gz`, `files-poe2.ndjson.gz`: 128 cases a game of a whole file and the
   copy beside it, with what is on the disk after today's app read them. Read by
-  `crates/setup/tests/all/upgrade.rs`.
+  `crates/setup/tests/upgrade.rs`.
 
 Make them again after a change to `Config.ts` or a new release, from `renderer/`:
 `node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/upgrade/upgrade.config.mts`

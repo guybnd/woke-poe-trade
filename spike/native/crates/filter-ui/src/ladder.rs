@@ -120,6 +120,19 @@ mod tests {
         assert_eq!(words(true), ["Acts", "T1-T10", "T11-T15", "T16+"]);
     }
     #[test]
+    fn the_highest_of_the_last_maps() {
+        let mut a = Auto::read(&Value::Null, false);
+        let mut seen = vec![];
+        assert_eq!(a.target(&seen), None);
+        for area in [83., 70., 71.] { push_area(&mut seen, area) }
+        assert_eq!(a.target(&seen), Some(4));
+        push_area(&mut seen, 72.);
+        assert_eq!((seen.len(), a.target(&seen)), (3, Some(2)));
+        a.paused = true;
+        assert_eq!(a.target(&seen), None);
+        assert_eq!(a.level_for(30.), 1);
+    }
+    #[test]
     fn a_kept_ladder() {
         let mut a = Auto::read(&Value::Null, false);
         // PoE 1's ladder isn't PoE 2's; one you changed stays.

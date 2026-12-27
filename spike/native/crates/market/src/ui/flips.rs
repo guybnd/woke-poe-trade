@@ -268,7 +268,7 @@ impl Tool for FlipsIcon {
         d.child(names(div().placed("best"), Named::new(b.row.item.to_string()).kind(Some(b.family.kind)), ink.popups(), Vec::new).child(format!("Best supply: {}", short(&b.row.name)))).child(woke_ui::parts::price::price_lines(&says, 13. * ink.z, false).text_color(DIM)).into_any_element()
     }
     fn act(&mut self, act: &str, _: &str, w: &mut World) {
-        if act == "copy" && let Some(b) = self.state(w).and_then(|s| s.best.clone()) { w.note("scarab-flip", &format!("Copied {}", b.row.item), None); w.say(PlayEvent::Copy(b.row.item.to_string())) }
+        if act == "copy" && let Some(b) = self.state(w).and_then(|s| s.best.clone()) { w.copy("scarab-flip", b.row.item.to_string(), &format!("Copied {}", b.row.item)) }
     }
     fn opened(&mut self, on: bool, _: &mut World) { self.0.act(Do::Card(on)) }
 }

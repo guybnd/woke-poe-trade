@@ -258,6 +258,14 @@ mod tests {
     fn ask(name: &str, folder: &str, url: &str, replace: Option<i64>) -> ToSave { ToSave { name: name.into(), folder: folder.into(), url: url.into(), replace } }
 
     #[test]
+    fn the_stat_words() {
+        for (from, to) in [("+# to maximum Life", "maximum Life"), ("+#% to Fire Resistance", "Fire Resistance"), ("#% increased Spell Damage", "Spell Damage"),
+            ("Adds # to # Cold Damage to Attacks", "Adds Cold Damage to Attacks"), ("+#% total Elemental Resistance", "Elemental Resistance"), ("Total DPS: #", "DPS"), ("Quality: #", "Quality")] {
+            assert_eq!(short_label(from), to);
+        }
+    }
+
+    #[test]
     fn a_new_search_goes_last_with_an_id_of_its_own() {
         for poe2 in [false, true] {
             let mut w = window(poe2, json!({ "entries": [entry(4, "Old", A, "Gems")] }));

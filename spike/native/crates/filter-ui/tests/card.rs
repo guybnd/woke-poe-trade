@@ -14,7 +14,6 @@ use woke_filter_ui::score_card;
 use woke_loot::build_rules::BuildInput;
 use woke_loot::compose::{self, Config, Input, Mods, Snapshot};
 use woke_loot::currency::{Eff, shown_level};
-use woke_loot::matcher::Matcher;
 use woke_loot::{Str, doc, dust, id_mods, tables_gen::DEFAULT_SEED, tuning::*};
 
 #[derive(Deserialize)]
@@ -32,7 +31,7 @@ fn run(game: Game, name: &str) {
     let data = GameData::load(&public, if poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap();
     let affixes: id_mods::AffixTable = woke_loot::ranks::json(&public.join("data/affix-tiers.json")).unwrap();
     let dust = dust::Table::load(&public).unwrap();
-    let (mut n, mut bad, mut old) = (0, BTreeMap::<&str, Vec<String>>::new(), None::<doc::Doc>);
+    let (mut n, mut bad, mut old) = (0, BTreeMap::<&str, Vec<String>>::new(), None);
     for c in golden::<Vec<Case>>(&format!("card-{name}")) {
         let mut raw = c.input.config;
         raw["neversink"] = json!({ "level": c.input.level });
@@ -47,8 +46,6 @@ fn run(game: Game, name: &str) {
         let level = shown_level(cur.mult, cfg.level);
         let rates = Rates { poe2, divine, exalt: poe2.then(|| snap.two.item.get("Exalted Orb").copied()).flatten(), pick: c.unit };
         let cx = t.ctx(cur.tuning_id());
-        let before = old.take();
-        let then = before.as_ref().map(|o| Matcher::new(game, o));
         for w in &c.rows {
             let text = w["text"].as_str().unwrap();
             let parsed = woke_core::parse(&data, text).ok();
@@ -62,12 +59,11 @@ fn run(game: Game, name: &str) {
             let got = json!({
                 "name": s.name, "verdict": s.verdict, "why": s.why, "price": s.price, "keys": s.keys.iter().map(key).collect::<Vec<_>>(), "hide": key(&s.hide), "auto": [s.auto.label, s.auto.title, s.auto.on],
                 "go": x.rule.as_ref().filter(|r| r.goes()).map(|r| &r.place), "own": s.look.is_some(), "maybe": (!x.maybe.is_empty()).then(|| x.maybe_label()),
-                "older": then.as_ref().and_then(|o| altf::in_older(&b, o, &f, x.row.as_ref())),
+                "older": old.as_ref().and_then(|o| altf::in_older(&b, o, &f, x.row.as_ref())),
             });
             n += 1;
             for (k, v) in got.as_object().unwrap() {
-                // Not asked where the settings before these aren't in the file.
-                if *v != w[k] && w.get(k).is_some() {
+                if *v != w[k] {
                     let k = ["name", "verdict", "why", "price", "keys", "hide", "auto", "go", "own", "maybe", "older"].into_iter().find(|x| x == k).unwrap();
                     bad.entry(k).or_default().push(format!("{} · {} · area {} · {}\n  got  {v}\n  want {}", c.id, text.replace('\n', " | "), w["area"], w["tier"], w[k]));
                 }
@@ -78,7 +74,7 @@ fn run(game: Game, name: &str) {
     }
     let show = |l: &Vec<String>| l.iter().step_by((l.len() / 10).max(1)).take(10).cloned().collect::<Vec<_>>().join("\n");
     assert!(bad.is_empty(), "{name}, of {n} cards:\n{}", bad.iter().map(|(k, l)| format!("==== {k}: {} differ\n{}\n", l.len(), show(l))).collect::<String>());
-    assert!(n > 700, "only {n}");
+    assert!(n > 3000, "only {n}");
 }
 #[test]
 fn poe1() { run(Game::Poe1, "poe1") }

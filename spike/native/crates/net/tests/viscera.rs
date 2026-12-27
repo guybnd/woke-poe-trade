@@ -19,7 +19,7 @@ fn another_version_starts_at_its_weakest_rolls() {
     let file = std::fs::File::open(root().join("spike/native/goldens/net/net-viscera-poe1.json.gz")).unwrap();
     let cases: Vec<Case> = serde_json::from_reader(GzDecoder::new(file)).unwrap();
     let (mut seen, mut wrong) = (0, vec![]);
-    for c in cases.iter().step_by(8) {
+    for c in &cases {
         let v = table.get(&c.name).unwrap();
         for o in &c.others {
             seen += 1;
@@ -27,5 +27,5 @@ fn another_version_starts_at_its_weakest_rolls() {
             if got != o.out { wrong.push(format!("{} {} to {}\nwant {:?}\ngot  {:?}", c.name, o.from, o.to, o.out, got)) }
         }
     }
-    assert!(seen > 200 && wrong.is_empty(), "{} of {seen} wrong\n{}", wrong.len(), wrong.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(seen > 2000 && wrong.is_empty(), "{} of {seen} wrong\n{}", wrong.len(), wrong.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
 }

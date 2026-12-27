@@ -174,6 +174,16 @@ mod win {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn processes_are_looked_for_again_when_they_may_have_changed() {
+        let (from, s) = (std::time::Instant::now(), std::time::Duration::from_secs);
+        assert!(!super::is_old(from, None, from + s(290)));
+        assert!(super::is_old(from, None, from + s(301)));
+        // The browser is still starting its own at the first look after it.
+        assert!(super::is_old(from, Some(from + s(5)), from + s(15)));
+        assert!(super::is_old(from + s(15), Some(from + s(6)), from + s(30)));
+        assert!(!super::is_old(from + s(30), Some(from + s(6)), from + s(45)));
+    }
+    #[test]
     fn only_web_addresses() {
         for ok in ["https://poe.ninja/x?y=%20", "HTTP://a.b"] { assert!(super::is_web(ok), "{ok}") }
         for bad in ["file:///c:/x", "ms-settings:", "javascript:1", "https://a b", "C:\\x.exe", "", "é", "https:/é"] { assert!(!super::is_web(bad), "{bad}") }

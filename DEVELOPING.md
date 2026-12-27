@@ -1,3 +1,5 @@
+How the native app is made: `CLAUDE.md`, "How a feature is made here". This file is about master: the old overlay, the website and the item data.
+
 # How this works
 
 There are 2 main parts of the app:

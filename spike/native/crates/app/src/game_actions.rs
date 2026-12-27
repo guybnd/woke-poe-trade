@@ -687,7 +687,7 @@ pub fn chat_dropped(l: &Lost, id: &str) -> Hand { Hand { words: woke_pages::tell
 mod tests {
     use super::*;
     use std::path::PathBuf;
-    use woke_core::Game;
+    use woke_core::{Game, GameData};
 
     /// A PC with a game that answers keys as PoE does: Ctrl+C writes the item
     /// under the mouse, Ctrl+V reads the clipboard, both a little later.
@@ -900,6 +900,20 @@ mod tests {
     }
     // ---- today's own tests of the queue (game-lines.test.ts), the same in both games ----
 
+    #[test]
+    fn two_whispers_right_after_each_other_both_arrive_in_order() {
+        // From the game, and from the overlay, where the game comes back first.
+        for front in [Front::Game, Front::Overlay] {
+            let (mut a, mut pc) = (with_restore(), Fake::new());
+            pc.front = front;
+            let mut out = click(&mut a, chat("@Ann hi"), &mut pc);
+            out.extend(run(&mut a, &mut pc, 100));
+            out.extend(click(&mut a, chat("@Bob hi"), &mut pc));
+            out.extend(run(&mut a, &mut pc, 1000));
+            assert_eq!((pc.pasted.clone(), drops(&out), pc.clip.clone(), a.wait()), (texts(&["@Ann hi", "@Bob hi"]), 0, mine(), None));
+            all_up(&pc);
+        }
+    }
     #[test]
     fn a_whisper_a_search_a_reload_and_two_hotkeys_nothing_is_swallowed() {
         let (mut a, mut pc) = (with_restore(), Fake::new());
@@ -1148,11 +1162,10 @@ mod tests {
     #[test]
     fn every_test_item_of_both_games_reaches_the_tool_whole() {
         for game in [Game::Poe1, Game::Poe2] {
+            let data = GameData::load(&root().join("renderer/public"), game).unwrap();
             let all = items(game);
-            // The shortest, the longest, and one with more than plain letters.
-            let long = |i: &&(String, String)| i.1.len();
-            let some = [all.iter().min_by_key(long), all.iter().max_by_key(long), all.iter().find(|i| !i.1.is_ascii())];
-            for (name, item) in some.map(|i| i.expect("an item")) {
+            let mut read = 0;
+            for (name, item) in &all {
                 let (mut a, mut pc) = (with_restore(), Fake::new());
                 pc.under_mouse = Some(item.clone());
                 assert!(a.copy(ask("woke-craft-item"), false, false, &mut pc));
@@ -1162,7 +1175,10 @@ mod tests {
                 let h = super::item(&who.target, text, who.at, (100, 50), true, who.pressed);
                 let v: serde_json::Value = serde_json::from_str(&h.words).unwrap();
                 assert_eq!((v["payload"]["clipboard"].as_str(), v["payload"]["px"]["x"].as_f64(), h.wake), (Some(item.as_str()), Some(400.), true));
+                read += woke_core::parse(&data, text).is_ok() as usize;
             }
+            println!("{game:?}: {} items, {read} of them read by the parser", all.len());
+            assert!(all.len() > 20 && read * 10 > all.len() * 9);
         }
     }
     #[test]
@@ -1338,6 +1354,17 @@ mod tests {
         assert!(run(&mut a, &mut pc, 100).is_empty());
         pc.locked = false;
         assert!(matches!(&run(&mut a, &mut pc, 100)[..], [Out::Item(..)]) && pc.clip == mine());
+    }
+    #[test]
+    fn a_line_after_an_item_that_didnt_come_still_puts_the_clipboard_back() {
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        (pc.lag, pc.under_mouse) = (ms(700), Some(items(Game::Poe1)[0].1.clone()));
+        a.copy(ask("woke-price-check"), false, false, &mut pc);
+        run(&mut a, &mut pc, 600);
+        pc.lag = ms(10);
+        a.pressed(chat("/hideout"), &mut pc);
+        run(&mut a, &mut pc, 1500);
+        assert_eq!((pc.pasted.clone(), pc.clip.clone()), (vec![text("/hideout")], mine()));
     }
     #[test]
     fn a_hotkey_with_c_or_x_in_it_is_no_copy_of_the_players() {
@@ -1565,6 +1592,12 @@ mod tests {
         assert!(w.any(t));
         assert_eq!(w.take(t), ["a", "b", "a"]);
         assert!(!w.any(t) && w.take(t).is_empty());
+    }
+    #[test]
+    fn only_the_last_few_presses_wait() {
+        let (mut w, t) = (Waiting::default(), Instant::now());
+        for i in 0..KEPT_MOST + 3 { w.keep(i.to_string(), t) }
+        assert_eq!(w.take(t), (3..KEPT_MOST + 3).map(|i| i.to_string()).collect::<Vec<_>>());
     }
     #[test]
     fn an_old_press_is_forgotten_and_a_page_that_never_comes_keeps_nothing() {

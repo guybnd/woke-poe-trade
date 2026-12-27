@@ -102,7 +102,7 @@ Apply it after `bars.patch`, whose `floats` it holds as well.
 
 The fourteenth is `keep-scrolled.patch`: `Window::keep_scrolled` names views whose lists stay scrolled while they
 aren't drawn. GPUI forgets a list's offset after one frame without it, unless the view keeps a handle. The tools' windows
-go out of sight under a price check and with the overlay, and come back as they were left; `crates/window/tests/all/scrolled.rs`
+go out of sight under a price check and with the overlay, and come back as they were left; `crates/window/tests/scrolled.rs`
 proves it. Apply it after the ones before.
 
 The fifteenth is `cursors.patch`, for the mouse. `gpui_platform_windows::draw_cursors` takes the app's own
@@ -148,7 +148,7 @@ seen. With `App::reduce_motion` nothing of it moves. `crates/ui/tests/moves.rs` 
 The twenty-first is `rows.patch`: Up and Down go over whatever is a row, as in today's `WPanel.vue`. An element says
 it is one with `arrow_row()` (ours do with `reach_row()`); `Window::arrow_row` gives the next one the keyboard and
 scrolls to it, `Window::reveal_row` scrolls to where Tab landed (`scroll_keys.rs`). `crates/window/src/frame.rs`
-calls it for every tool window. `crates/window/tests/all/arrows.rs` proves it. Apply it after
+calls it for every tool window. `crates/window/tests/arrows.rs` proves it. Apply it after
 `moves.patch`.
 
 The twenty-second is `ctrl-cursor.patch`: `Window::set_cursor_style_with_ctrl` gives a place another cursor while Ctrl

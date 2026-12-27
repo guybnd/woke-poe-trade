@@ -336,6 +336,7 @@ impl Play {
             cx.defer(move |cx| { let _ = w.update(cx, |_, w, cx| undo((), w, cx)); });
         }
         self.core.see();
+        for (id, text, says) in self.core.copies() { self.core.say_note(if woke_ui::copy(text, cx) { says } else { woke_ui::NOT_COPIED.into() }, super::notes::STAYS, super::notes::Place::Icon(id), None) }
         for e in self.core.said() { cx.emit(e) }
         // Nothing of ours is laid out while it isn't seen, so nothing would say the areas are gone.
         if !self.core.wanted() && !self.sent.is_empty() { self.sent.clear(); cx.emit(PlayEvent::Areas(vec![])) }

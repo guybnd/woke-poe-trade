@@ -29,8 +29,8 @@ fn as_today() {
     // The game's own leftovers, which no player sees, and a name listed twice: today's page answers for the first of them.
     let mut seen = HashSet::new();
     let real: Vec<bool> = all.items.iter().map(|v| !v["name"].as_str().unwrap().starts_with("[DNT]") && seen.insert((v["name"].clone(), v["rarity"].clone()))).collect();
-    // A quarter of them each time, so every item has its turn.
-    let mine = |k: usize| (0..real.len()).filter(|i| real[*i] && i % 4 == k % 4).collect::<Vec<_>>();
+    // A fifth of them each time, so every item has its turn.
+    let mine = |k: usize| (0..real.len()).filter(|i| real[*i] && i % 5 == k % 5).collect::<Vec<_>>();
     let (mut n, mut bad) = (0, vec![]);
     for (k, c) in all.cases.into_iter().enumerate() {
         let mut raw = c.input.config;
@@ -50,7 +50,7 @@ fn as_today() {
         }
     }
     assert!(bad.is_empty(), "{} of {n} differ\n{}", bad.len(), bad.iter().step_by((bad.len() / 25).max(1)).cloned().collect::<Vec<_>>().join("\n"));
-    assert!(n > 1000, "only {n}");
+    assert!(n > 5000, "only {n}");
 }
 
 #[test]

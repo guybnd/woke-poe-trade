@@ -375,4 +375,14 @@ mod tests {
         put_extra(&mut w, &[hat, crown], |_| 0.);
         assert!(w.extra.is_empty());
     }
+    #[test]
+    fn three_of_a_family_fold() {
+        let b = board(&[("Rune A", 10, Wk::R1, false), ("Rune B", 50, Wk::R1, false), ("Rune C", 30, Wk::R1, false), ("Hat", 40, Wk::R1, false)]);
+        let lanes = vec![Lane::R1; 4];
+        let shut = b.fold(vec![0, 1, 2, 3], &lanes, "one", &HashSet::new());
+        assert_eq!(shut.len(), 2);
+        let Row::Family { key, bases, .. } = &shut[0] else { panic!("{shut:?}") };
+        assert_eq!(bases, &[1, 2, 0]);
+        assert_eq!(b.fold(vec![0, 1, 2, 3], &lanes, "one", &HashSet::from([key.clone()])).len(), 5);
+    }
 }

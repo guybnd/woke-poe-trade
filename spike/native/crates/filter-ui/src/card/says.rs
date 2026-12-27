@@ -307,6 +307,18 @@ pub fn stepped(e: &ItemEdit, act: &Act) -> ItemEdit {
 mod tests {
     use super::*;
     #[test]
+    fn rules_name_their_step() {
+        let r = |kind: &str, tier: &str| Rule { kind: kind.into(), tier: tier.into(), class: None, line: 1, added: true, edit_id: None, visibility: Visibility::Show, note: Default::default(), conds: vec![], look: Patch::default(), signature: Default::default(), place: String::new() };
+        assert_eq!((step_of(&r(STEPS, "s4")), step_of(&r(STEPS, "faint")), step_of(&r(WEIGHTS, "flasktinc2"))), (Some(4), Some(0), Some(2)));
+        assert_eq!((step_of(&r(STEPS, "u-t1")), step_of(&r("woke->rest", "s4")), step_of(&r(WEIGHTS, "s9"))), (None, None, None));
+    }
+    #[test]
+    fn a_levelling_rules_reason() {
+        assert_eq!(note_of("$type->woke->levelling $tier->s3 woke: levelling, decent: 4-links"), "4-links");
+        assert_eq!(note_of("woke: orbs"), "levelling gear");
+        assert_eq!(note_of(&woke_loot::levelling_gear::questlike().comment), QUESTLIKE_NOTE);
+    }
+    #[test]
     fn a_gem_sections_rule() {
         let (cat, name, shows) = gem_rule("$type->x $tier->s1 woke: currency weights, small: gemexc, always show").unwrap();
         assert_eq!((cat, name, shows), (Cat::Gemexc, "Exceptional gems", true));

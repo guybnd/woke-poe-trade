@@ -14,7 +14,7 @@ fn as_today(game: &str) {
     let data = woke_core::GameData::load(&public, if poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap();
     let gems = (!poe2).then(Gems::load);
     let (cases, mut wrong) = (all["cases"].as_array().unwrap(), vec![]);
-    assert!(cases.len() > 150);
+    assert!(cases.len() > 2000);
     let title = |v: &Value| v.as_str().map(str::to_string);
     for (i, c) in cases.iter().enumerate() {
         let now = Progress { level: c["level"].as_i64(), act: c["act"].as_i64(), skill_set: title(&c["pick"]["skillSet"]), item_set: title(&c["pick"]["itemSet"]), quest_points: c["quest"].as_i64() };

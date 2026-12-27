@@ -284,6 +284,11 @@ mod tests {
         assert_eq!(case_short("Beast mods on rings"), "Beast: rings");
     }
     #[test]
+    fn columns() {
+        assert_eq!(pack(&[5., 5., 5., 5.], 4), [1, 1, 1, 1]);
+        assert_eq!(pack(&[8., 4., 4., 6., 2.], 3), [1, 2, 2]);
+    }
+    #[test]
     fn shares_and_looks() {
         assert_eq!((share(1, 2000), share(500, 2000), share(0, 2000)), ("0.1%".into(), "25%".into(), "0%".into()));
         let (mut w, mut cur) = (Weights::defaults(Game::Poe1), Currency::read(&serde_json::Value::Null, Game::Poe1));

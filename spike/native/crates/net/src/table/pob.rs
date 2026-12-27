@@ -45,10 +45,13 @@ mod tests {
     fn listed_items_as_today() {
         use std::io::BufRead;
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens/net/item-text.ndjson.gz");
-        for line in std::io::BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines().step_by(20) {
+        let mut n = 0;
+        for line in std::io::BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines() {
             let c: serde_json::Value = serde_json::from_str(&line.unwrap()).unwrap();
             assert_eq!(pob_text(&crate::table::tip::tip_item(&c["item"]).expect("gear")), c["text"].as_str().unwrap());
+            n += 1;
         }
+        assert!(n > 100, "{n} items");
     }
     #[test]
     fn a_ring_as_game_text() {

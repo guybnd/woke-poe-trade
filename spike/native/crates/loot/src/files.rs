@@ -96,12 +96,10 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
 
 /// How long a file in use is waited for, in ms: the game holds its filter while it reloads.
 const WAITS: [u64; 6] = [50, 100, 200, 400, 700, 1000];
-/// The same for one that is only read.
-pub const TO_READ: &[u64] = &[50, 100, 200, 400];
 /// A file's bytes, waiting out a moment in which another program holds it.
-pub fn bytes(path: &Path, waits: &[u64]) -> io::Result<Vec<u8>> {
+pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
     if !woke_made_up::may(path) { return refuse(OUTSIDE) }
-    patient(waits, || fs::read(path)).map_err(|e| if matches!(e.raw_os_error(), Some(32 | 33)) { in_use(e) } else { e })
+    patient(&WAITS[..4], || fs::read(path)).map_err(|e| if matches!(e.raw_os_error(), Some(32 | 33)) { in_use(e) } else { e })
 }
 /// Still held after all that waiting. Its kind is `ResourceBusy`.
 fn in_use(e: io::Error) -> io::Error {
@@ -109,11 +107,10 @@ fn in_use(e: io::Error) -> io::Error {
 }
 /// Writes beside the file, then swaps it in: whoever reads it, and a crash at
 /// any moment, finds the old file or the new one, never half of one.
-pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> { put_in(path, bytes, &WAITS) }
-fn put_in(path: &Path, bytes: &[u8], waits: &[u64]) -> io::Result<()> {
+pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
     // Whoever named the folder: a test build only writes in its own.
     if !woke_made_up::may(path) { return refuse(OUTSIDE) }
-    whole(path, &How { beside: &beside(path, ".tmp"), waits, flush: true }, |f| f.write_all(bytes)).map_err(|(call, e)| {
+    whole(path, &How { beside: &beside(path, ".tmp"), waits: &WAITS, flush: true }, |f| f.write_all(bytes)).map_err(|(call, e)| {
         let shut = fs::metadata(path).is_ok_and(|m| m.permissions().readonly());
         if call == Call::Rename && held(&e) && !shut { in_use(e) } else { e }
     })
@@ -170,13 +167,13 @@ mod tests {
         let open = || fs::OpenOptions::new().read(true).share_mode(1).open(&path).unwrap();
         // For a moment: the write waits it out.
         let reads = open();
-        let lets_go = std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(50)); drop(reads) });
-        put_in(&path, b"new", &[20, 40, 1000]).unwrap();
+        let lets_go = std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(600)); drop(reads) });
+        put(&path, b"new").unwrap();
         lets_go.join().unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"new");
         // For good: it says so, and nothing is lost or left behind.
         let reads = open();
-        assert_eq!(put_in(&path, b"newer", &[20]).unwrap_err().kind(), io::ErrorKind::ResourceBusy);
+        assert_eq!(put(&path, b"newer").unwrap_err().kind(), io::ErrorKind::ResourceBusy);
         drop(reads);
         assert_eq!(fs::read(&path).unwrap(), b"new");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);

@@ -12,7 +12,7 @@ use crate::starters::{most, patch};
 use crate::text::can_negate;
 use form::Form;
 use futures::StreamExt;
-use gpui::{AnyElement, App, ClickEvent, ClipboardItem, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, ScrollHandle, SharedString, Task, Window, div, point, prelude::*, px, relative};
+use gpui::{AnyElement, App, ClickEvent, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, ScrollHandle, SharedString, Task, Window, div, point, prelude::*, px, relative};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
@@ -96,7 +96,7 @@ impl RegexWindow {
     /// The searches as the game takes them go to the clipboard, a line each.
     fn copy(&mut self, ids: &[i64], cx: &mut Context<Self>) {
         let Some(s) = self.state() else { return };
-        cx.write_to_clipboard(ClipboardItem::new_string(s.library.lines(ids)));
+        if !woke_ui::copy(s.library.lines(ids), cx) { return self.feature.act(Do::Say(woke_ui::NOT_COPIED.into())) }
         let [id] = ids else { return };
         self.copied = Some((*id, cx.spawn(async move |this, cx| { cx.background_executor().timer(COPIED).await; let _ = this.update(cx, |this, cx| { this.copied = None; cx.notify() }); })));
         cx.notify();

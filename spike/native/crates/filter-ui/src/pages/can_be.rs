@@ -114,4 +114,12 @@ mod tests {
         assert_eq!(names(&rows(&[unique("Only", 4., 3)], 4., 1., |_| 1)), ["Only"]);
         assert!(rows(&[DropUnique { no_drop: true, counted: false, ..unique("Never", 4., 3) }], 4., 1., |_| 1).is_empty());
     }
+    #[test]
+    fn a_name_in_and_out() {
+        let mut l = vec![Str::from("b")];
+        toggle(&mut l, "a");
+        assert_eq!(l, ["a", "b"]);
+        toggle(&mut l, "b");
+        assert_eq!(l, ["a"]);
+    }
 }

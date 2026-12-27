@@ -139,4 +139,28 @@ mod tests {
         let (r, g, b, _) = at(CursorStyle::ResizeLeftRight, 16, 16);
         assert_eq!((r, g, b), (0xc9, 0xa4, 0x5a));
     }
+    #[test]
+    fn text_move_help_and_the_corners_are_windows_own() {
+        for style in [CursorStyle::IBeam, MOVE, HELP, CursorStyle::Crosshair, CursorStyle::ResizeUpLeftDownRight, CursorStyle::ResizeUpRightDownLeft] {
+            assert!(draw(style, 1.).is_none(), "{style:?}");
+        }
+    }
+    /// The same drawings as today's app, to the letter, while its source is beside this one.
+    #[test]
+    fn they_are_todays() {
+        let Ok(css) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../renderer/src/web/woke/ui/theme.css")) else { return };
+        for (name, style) in [("--w-cur", CursorStyle::Arrow), ("--w-cur-hand", CursorStyle::PointingHand), ("--w-cur-ew", CursorStyle::ResizeLeftRight), ("--w-cur-ns", CursorStyle::ResizeUpDown)] {
+            let line = css.lines().find_map(|l| l.trim().strip_prefix(name)?.strip_prefix(": url(\"data:image/svg+xml,")).unwrap();
+            let (svg, rest) = line.split_once("\")").unwrap();
+            let svg = svg.replace("%3C", "<").replace("%3E", ">").replace("%23", "#").replace("%25", "%");
+            let (ours, hot) = drawing(style).unwrap();
+            assert_eq!(ours.trim_end(), svg, "{name}");
+            assert!(rest.trim_start().starts_with(&format!("{} {},", hot.0, hot.1)), "{name}: {rest}");
+        }
+        let Ok(css) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../renderer/src/web/woke/price-insight/poe-mode.css")) else { return };
+        let svg = css.split_once("html.w-ctrl[data-woke-art]").unwrap().1.split_once("url(\"data:image/svg+xml,").unwrap().1;
+        let (svg, rest) = svg.split_once("\")").unwrap();
+        assert_eq!(drawing(LENS).unwrap().0.trim_end(), svg.replace("%3C", "<").replace("%3E", ">").replace("%23", "#"));
+        assert!(rest.starts_with(" 12 12,"));
+    }
 }

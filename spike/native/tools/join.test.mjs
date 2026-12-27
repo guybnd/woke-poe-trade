@@ -18,7 +18,7 @@ function place (t) {
   const write = (at, file, text, message = file) => { fs.writeFileSync(path.join(at, file), text); run(at, 'add', '.'); run(at, 'commit', '-q', '-m', message) }
   const other = clone('other'); run(other, 'checkout', '-q', '-b', 'native-release-prep'); write(other, 'a.txt', '1'); run(other, 'push', '-q', 'origin', 'native-release-prep')
   const here = clone('here'); run(here, 'checkout', '-q', '-b', 'map-box', 'origin/native-release-prep')
-  const said = [], go = more => join(here, { busy: () => false, test: () => true, say: x => said.push(x), ...more })
+  const said = [], go = more => join(here, { test: () => 0, say: x => said.push(x), ...more })
   return { run, write, other, here, said, go, tip: () => run(far, 'log', '-1', '--format=%s', 'native-release-prep'), far }
 }
 
@@ -26,29 +26,46 @@ test('a feature is joined with what others did, tested once, and its own branch 
   const p = place(t); let tests = 0
   p.write(p.here, 'b.txt', '1', 'Map box: tighter'); p.run(p.here, 'push', '-q', 'origin', 'map-box')
   p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
-  assert.equal(p.go({ test: () => { tests++; return true } }), 0, p.said.join('\n'))
-  assert.equal(p.tip(), 'Map box: tighter'); assert.equal(tests, 1)
+  assert.equal(p.go({ test: () => { tests++; return 0 } }), 0, p.said.join('\n'))
+  assert.equal(p.tip(), 'Map box: tighter [skip ci]'); assert.equal(tests, 1)
+  assert.match(p.said.at(-1), /^Joined: \w+ is in native-release-prep\.\n\d+ s from start to here\n[^]*joining/)
   assert.deepEqual(p.run(p.far, 'ls-tree', '--name-only', 'native-release-prep').split('\n'), ['a.txt', 'b.txt', 'c.txt'])
   assert.equal(p.run(p.far, 'branch', '--list', 'map-box'), '')
   assert.equal(p.go(), 0); assert.match(p.said.at(-1), /already/)
 })
 test('failed tests, conflicts and loose changes push nothing', t => {
   const p = place(t)
-  p.write(p.here, 'a.txt', 'mine'); assert.equal(p.go({ test: () => false }), 1); assert.equal(p.tip(), 'a.txt')
+  p.write(p.here, 'a.txt', 'mine'); assert.equal(p.go({ test: () => 101 }), 1); assert.equal(p.tip(), 'a.txt')
   p.write(p.other, 'a.txt', 'theirs', 'theirs'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
   assert.equal(p.go(), 1); assert.match(p.said.at(-1), /conflicts in\n {2}a\.txt/)
   assert.equal(p.run(p.here, 'status', '--porcelain'), ''); assert.equal(p.tip(), 'theirs')
   fs.writeFileSync(path.join(p.here, 'loose.txt'), ''); assert.equal(p.go(), 2)
 })
+test('with the game open or the PC busy nothing is pushed, and it says so', t => {
+  const p = place(t); p.write(p.here, 'b.txt', '1', 'Mine')
+  for (const code of [3, 4]) { assert.equal(p.go({ test: () => code }), code); assert.match(p.said.at(-1), /busy/) }
+  assert.equal(p.tip(), 'a.txt')
+})
 test('somebody else is quicker: theirs goes in and is tested too', t => {
   const p = place(t); let tests = 0
   p.write(p.here, 'b.txt', '1', 'Mine')
-  const slow = () => { if (++tests === 1) { p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep') } return true }
-  assert.equal(p.go({ test: slow }), 0); assert.equal(tests, 2); assert.equal(p.tip(), 'Mine')
+  const slow = () => { if (++tests === 1) { p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep') } return 0 }
+  assert.equal(p.go({ test: slow }), 0); assert.equal(tests, 2); assert.equal(p.tip(), 'Mine [skip ci]')
   assert.ok(p.run(p.far, 'ls-tree', '--name-only', 'native-release-prep').includes('c.txt'))
 })
-test('a release being built is left alone, and --try pushes nothing', t => {
+test('--try pushes nothing, and what it tested is not tested again', t => {
   const p = place(t)
   p.write(p.here, 'b.txt', '1', 'Mine'); assert.equal(p.go({ dry: true }), 0); assert.equal(p.tip(), 'a.txt')
-  assert.equal(p.go({ busy: () => true, test: () => assert.fail('tested twice') }), 0); assert.equal(p.tip(), 'Mine [skip ci]')
+  assert.equal(p.go({ test: () => assert.fail('tested twice') }), 0); assert.equal(p.tip(), 'Mine [skip ci]')
+})
+test('it is named after its own newest commit, also when the release branch was merged in by hand', t => {
+  const p = place(t); p.write(p.here, 'b.txt', '1', 'A tick only when it was copied')
+  p.write(p.other, 'c.txt', '1', 'Somebody else'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  p.run(p.here, 'fetch', '-q'); p.run(p.here, 'merge', '-q', '--no-edit', 'origin/native-release-prep')
+  assert.equal(p.go(), 0, p.said.join('\n')); assert.equal(p.tip(), 'A tick only when it was copied [skip ci]')
+})
+test('what reaches no module is joined without a test, whatever the others did meanwhile', t => {
+  const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool')
+  p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  assert.equal(p.go({ test: () => assert.fail('tested'), reaches: files => files.some(f => f.endsWith('.txt')) }), 0); assert.equal(p.tip(), 'A tool [skip ci]')
 })

@@ -145,3 +145,21 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
     a.edit = edit;
     a
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use woke_loot::tuning::Game;
+    #[test]
+    fn who_decides() {
+        let mut c = Currency::defaults(Game::Poe1);
+        let plain = ItemEdit::default();
+        assert_eq!(layer(&c, Cat::Orbs, &plain, false), Layer::All);
+        assert_eq!(layer(&c, Cat::Orbs, &ItemEdit { mult: Some(1.5), ..Default::default() }, false), Layer::Item);
+        assert_eq!(layer(&c, Cat::Orbs, &plain, true), Layer::Item);
+        edit::set_bias(&mut c, Cat::Orbs, 120.);
+        assert_eq!(layer(&c, Cat::Orbs, &plain, false), Layer::Section);
+    }
+    #[test]
+    fn steps_in_words() { assert_eq!((step_names(&[1, 2]).as_str(), step_names(&[1, 2, 3]).as_str()), ("Small and Normal", "Small, Normal, Decent")) }
+}

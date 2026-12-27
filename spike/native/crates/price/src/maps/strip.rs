@@ -127,11 +127,8 @@ pub(super) fn is_identity(f: &StatFilter) -> bool {
 fn is_plain(s: &FilterOrGroup) -> bool {
     match s { FilterOrGroup::Group(_) => true, FilterOrGroup::Row(f) => !is_line(f) && f.map_kind.is_none() && !is_identity(f) }
 }
-/// Never past the map's own number, or the search leaves this map out.
-pub(super) fn clamp_min(f: &StatFilter, n: f64) -> f64 {
-    let own = f.roll.as_ref().map_or(0., |r| r.value);
-    if f.map_extra { n.max(0.) } else { n.max(0.).min(own) }
-}
+/// A number may be over the map's own: a better one is looked for then. Revives go from one to six.
+fn clamp_min(f: &StatFilter, n: f64) -> f64 { if label_of(f) == Some("Revives") { n.clamp(1., 6.) } else { n.max(0.) } }
 pub(super) fn turn(f: &mut StatFilter, on: bool) {
     f.disabled = !on;
     // An added number with no minimum would search nothing: at least 1.
@@ -282,6 +279,14 @@ impl Strip {
         f.disabled = false;
         true
     }
+    /// A drag moves the min to `n` and turns the number on.
+    pub fn drag_min(&mut self, at: &mut At, label: &str, n: f64) {
+        let Some(f) = prop_mut(at.stats(), label) else { return };
+        let to = clamp_min(f, n);
+        let Some(r) = &mut f.roll else { return };
+        r.min = Some(to);
+        f.disabled = false;
+    }
     /// A typed min; empty searches any amount. What the box then shows.
     pub fn type_min(&mut self, at: &mut At, label: &str, n: Option<f64>) -> Option<f64> {
         let f = prop_mut(at.stats(), label)?;
@@ -399,7 +404,7 @@ impl Strip {
 }
 
 pub(super) fn tile_title(label: &str, on: bool) -> String {
-    format!("{label}: {}\n\n{}", raises(label), if on { "In the search. Type or scroll the minimum, click to leave it out." } else { "Click to search at least this, or scroll to set the minimum." })
+    format!("{label}: {}\n\n{}", raises(label), if on { "In the search. Scroll, drag or type to change it, higher than this one has too. Click to leave it out." } else { "Click to search at least this. Scroll or drag to change it." })
 }
 pub(super) fn base36(mut n: u64) -> String {
     let mut out = Vec::new();
@@ -441,4 +446,9 @@ mod tests {
         assert_eq!(Kind { elder: None, citadel: Some(4), originator: false }.choices()[6].label, "Drox");
     }
 
+    #[test]
+    fn an_id_is_written_short() {
+        assert_eq!(base36(35), "z");
+        assert_eq!(base36(36), "10");
+    }
 }

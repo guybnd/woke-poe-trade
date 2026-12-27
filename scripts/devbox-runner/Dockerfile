@@ -19,6 +19,19 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl gh git jq nftables unzip zip xz-utils procps python3 xvfb xauth libgtk-3-0t64 nodejs npm libicu-dev \
  && npx --yes playwright@${PLAYWRIGHT_VERSION} install-deps chromium \
  && rm -rf /var/lib/apt/lists/* /root/.npm
+# The native app's check (native-check.yml): Rust as the release has it (native-release.yml), a C
+# compiler, what its window library links with, and a Vulkan driver that needs no graphics card.
+ARG RUST_VERSION=1.100.1
+ARG RUST_SHA256=cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential clang cmake pkg-config libasound2-dev libfontconfig-dev libfreetype-dev libssl-dev libdbus-1-dev \
+      libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libvulkan1 mesa-vulkan-drivers \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -fsSL -o /tmp/rust.tar.xz "https://static.rust-lang.org/dist/rust-${RUST_VERSION}-x86_64-unknown-linux-gnu.tar.xz" \
+ && echo "${RUST_SHA256}  /tmp/rust.tar.xz" | sha256sum -c - \
+ && mkdir /tmp/rust && tar xJf /tmp/rust.tar.xz -C /tmp/rust --strip-components 1 \
+ && /tmp/rust/install.sh --prefix=/usr/local --disable-ldconfig --components=rustc,cargo,rust-std-x86_64-unknown-linux-gnu \
+ && rm -rf /tmp/rust /tmp/rust.tar.xz
 RUN useradd --create-home --uid 1501 runner
 RUN curl -fsSL -o /tmp/r.tgz "https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz" \
  && echo "${RUNNER_SHA256}  /tmp/r.tgz" | sha256sum -c - \

@@ -12,14 +12,13 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-/** What is built, and the folders under target/ it ends up in: the app to try, and every module's tests. */
+/** What is built, and the folder under target/ it ends up in: every module's tests, for check.mjs, join.mjs and the preview. */
 const BUILDS = [
-  ['build', '--offline', '--profile', 'fast', '-p', 'woke-app', '--bin', 'woke-app'],
   // A module whose tests don't compile doesn't cost the others theirs: it's only not there to take over.
-  ['test', '--offline', '--workspace', '--no-run', '--no-fail-fast'],
-  ['check', '--offline', '--workspace', '--tests', '--keep-going']
+  ['test', '--tests', '--profile', 'quick', '--offline', '--workspace', '--no-run', '--no-fail-fast'],
+  ['check', '--profile', 'quick', '--offline', '--workspace', '--tests', '--keep-going']
 ]
-const FOLDERS = ['fast', 'debug']
+const FOLDERS = ['quick']
 const STAMP = 'warm.json'
 
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -68,7 +67,7 @@ function save () {
   for (const args of BUILDS) {
     const r = spawnSync('cargo', args, { cwd: native, stdio: 'inherit' })
     if (r.status === 0) continue
-    if (args[0] === 'build' || r.status !== 101) throw new Error(`cargo ${args[0]} failed, so nothing is saved.`)
+    if (r.status !== 101) throw new Error(`cargo ${args[0]} failed, so nothing is saved.`)
     broken.push(args[0])
   }
   if (changes(root) || head(root) !== commit) throw new Error('The worktree changed while it was built, so nothing is saved.')

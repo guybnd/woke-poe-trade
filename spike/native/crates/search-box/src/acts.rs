@@ -3,7 +3,7 @@ use crate::detail::{can_check, viscera};
 use crate::given::Given;
 use crate::model::Want;
 use crate::{Event, SearchBox};
-use gpui::{ClipboardItem, Context, Pixels, Point, point, px};
+use gpui::{Context, Pixels, Point, point, px};
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
@@ -109,7 +109,7 @@ impl SearchBox {
     pub(crate) fn act(&mut self, does: &Does, cx: &mut Context<Self>) {
         match does {
             Does::Url(url) => self.page(Some(url), cx),
-            Does::Copy(text) => { cx.write_to_clipboard(ClipboardItem::new_string(text.clone())); self.say(format!("Copied {text}"), cx) }
+            Does::Copy(text) => self.copied(text, format!("Copied {text}"), cx),
             Does::Search(q) => self.type_in(&q.clone(), Some(Want::Answer), cx),
             Does::Trade(beast) => self.trade_beast(&beast.clone(), cx),
             Does::Tool(kind) => cx.emit(Event::Kind(kind.clone())),
@@ -192,9 +192,9 @@ impl SearchBox {
     pub(crate) fn stash(&mut self, cx: &mut Context<Self>) { if let (Some(it), Some(t)) = (self.picked_item(), ties(cx)) { t.stash(&it.name) } }
     pub(crate) fn copy_name(&mut self, cx: &mut Context<Self>) {
         let Some(it) = self.picked_item() else { return };
-        cx.write_to_clipboard(ClipboardItem::new_string(it.name.clone()));
-        self.say(format!("Copied \"{}\"", it.name), cx)
+        self.copied(&it.name, format!("Copied \"{}\"", it.name), cx)
     }
+    fn copied(&self, text: &str, says: String, cx: &mut Context<Self>) { self.say(if woke_ui::copy(text, cx) { says } else { woke_ui::NOT_COPIED.into() }, cx) }
     pub(crate) fn craft(&mut self, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
         if self.craft_key().is_none() { return }
         let Some(info) = self.picked_item().and_then(|i| i.info) else { return };

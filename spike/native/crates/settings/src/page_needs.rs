@@ -117,3 +117,125 @@ How a line goes away:
     for (kind, why) in QUIET { out += &format!("| {} (`{kind}`) | {why} |\n", name(kind)) }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Book, Settings};
+    use std::path::{Path, PathBuf};
+
+    fn repo() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..") }
+    fn ids(all: &[&Need]) -> Vec<&'static str> { all.iter().map(|n| n.id).collect() }
+    /// As a new player has it, with these switched off.
+    fn wanted(game: Game, off: &[&str], native: &[&str], done: &str) -> Vec<&'static str> {
+        let mut s = Settings::new(game, Book::of(game).default.clone());
+        for id in off { s.set_module(id, false) }
+        ids(&left(game, |k| s.widget_on(k), |id| s.module_on(id), |k| native.contains(&k), done))
+    }
+
+    #[test]
+    fn page_needs_file_is_this_list() {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../PAGE-NEEDS.md");
+        if std::env::var_os("WOKE_WRITE").is_some() { std::fs::write(&file, text()).unwrap() }
+        let there = std::fs::read_to_string(&file).unwrap_or_default().replace("\r\n", "\n");
+        assert!(there == text(), "PAGE-NEEDS.md isn't the list of page_needs.rs: run `WOKE_WRITE=1 cargo test -p woke-settings page_needs`");
+    }
+
+    #[test]
+    fn page_needs_names_what_there_is() {
+        let mut seen = std::collections::HashSet::new();
+        for n in NEEDS {
+            assert!(seen.insert(n.id), "{} is there twice", n.id);
+            for g in n.games {
+                match n.whose {
+                    // Net worth is a tool only with its reader (`Settings::widget_on`).
+                    Tool(k) => assert!(Book::of(*g).tool(k).is_some() && (k == crate::NET_WORTH || !Book::of(*g).removed.iter().any(|r| r == k)), "{}: {g:?} has no {k}", n.id),
+                    Switch(id) => assert!(Book::of(*g).modules.iter().any(|m| m.id == id), "{}: {g:?} has no switch {id}", n.id),
+                    App => {}
+                }
+            }
+            for f in n.files { assert!(repo().join("renderer/src/web").join(f).is_file(), "{}: no file {f}", n.id) }
+        }
+    }
+
+    /// Each tool today's app has is native, on the list, or known to do nothing while shut.
+    #[test]
+    fn page_needs_leaves_no_tool_out() {
+        // Drawn by the app itself: NATIVE in crates/app/src/host.rs, and features.rs.
+        const NATIVE: [&str; 9] = ["menu", "price-check", "woke-loot-filter", "woke-trade", "woke-trade-searches", "woke-campaign", "woke-run-timer", "woke-lab", "woke-boss-runs"];
+        for game in [Game::Poe1, Game::Poe2] {
+            let book = Book::of(game);
+            for t in book.tools.iter().filter(|t| t.kind == crate::NET_WORTH || !book.removed.iter().any(|r| *r == t.kind)) {
+                let listed = NEEDS.iter().any(|n| n.whose == Tool(leak(&t.kind)) && n.games.contains(&game));
+                let quiet = QUIET.iter().any(|q| q.0 == t.kind);
+                assert!(NATIVE.contains(&t.kind.as_str()) || listed || quiet, "{game:?}: does the page do anything for {} with its window shut? Add it to NEEDS, or to QUIET with why not", t.kind);
+                assert!(!(listed && quiet), "{} is on both lists", t.kind);
+            }
+        }
+    }
+    fn leak(s: &str) -> &'static str { Box::leak(s.to_string().into_boxed_str()) }
+
+    /// An icon over the game, the game's log, an item or a key from the game: what the page hears
+    /// with nothing open. Every file that does has to be known here.
+    #[test]
+    fn page_needs_knows_who_listens() {
+        // Of native tools; what the others are built on; and what only hears with its window open.
+        const KNOWN: &[(&str, &str)] = &[
+            ("woke/boss-runs/", "native"), ("woke/campaign/", "native"), ("woke/lab/", "native"), ("woke/trade/", "native"), ("woke/trade-searches/", "native"), ("price-check/", "native"), ("woke/map-mods/", "native"), ("item-check/", "native"), ("woke/pob-builds/TreeOverlay.vue", "native"),
+            ("woke/loot-filter/", "native; the page only keeps its settings"),
+            ("woke/dock/DockItem.vue", "what icons are made of"), ("woke/dock/dock.ts", "what icons are made of"), ("woke/shared/", "what the tools are built on"), ("woke/ui/", "what the tools are built on"),
+            ("woke/craft/open.ts", "opens Craft from a button in another tool"), ("woke/index.ts", "keeps a key until the code of its tool is there"), ("woke/early-keys.ts", "keeps a key until the code of its tool is there"),
+            ("woke/pob-builds/BuildTrades.vue", "only presses such a key itself, from its window"), ("woke/search/", "part of Ctrl + Space"), ("overlay/WidgetMenu.vue", "native"),
+            ("woke/dock/ToolkitHealth.vue", "native"), ("woke/dock/WhatsNew.vue", "native; the page only opens a tab of a tool it still draws"),
+        ];
+        const HEARD: [&str; 5] = ["<DockItem", "followGameLog(", "useMarketCollector(", "'MAIN->CLIENT::item-text'", "'MAIN->CLIENT::widget-action'"];
+        let web = repo().join("renderer/src/web");
+        let (mut dirs, mut found, mut new) = (vec![web.clone()], 0, vec![]);
+        while let Some(dir) = dirs.pop() {
+            for e in std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
+                if e.is_dir() { dirs.push(e); continue }
+                if !e.extension().is_some_and(|x| x == "vue" || x == "ts") { continue }
+                let text = std::fs::read_to_string(&e).unwrap();
+                let Some(what) = HEARD.iter().find(|h| text.contains(**h)) else { continue };
+                found += 1;
+                let name = e.strip_prefix(&web).unwrap().to_string_lossy().replace('\\', "/");
+                if !NEEDS.iter().any(|n| n.files.contains(&name.as_str())) && !KNOWN.iter().any(|k| name.starts_with(k.0)) { new.push(format!("{name} has {what}")) }
+            }
+        }
+        assert!(new.is_empty(), "do these work with nothing open? Name them in NEEDS, or in KNOWN with why not: {new:#?}");
+        assert!(found > 20, "only {found} files hear anything: the search is wrong");
+    }
+
+    #[test]
+    fn page_needs_go_with_their_tool() {
+        let two = wanted(Game::Poe2, &[], &[], "");
+        assert!(["sessions", "market", "expedition", "builds"].iter().all(|id| two.contains(id)) && !two.contains(&"flips") && !two.contains(&"essence-scan"));
+        let one = wanted(Game::Poe1, &[], &[], "");
+        assert!(["sessions", "flips", "essence-scan"].iter().all(|id| one.contains(id)) && !one.contains(&"expedition"));
+        for game in [Game::Poe1, Game::Poe2] {
+            // Its window is native: the tool's own line goes.
+            let native = wanted(game, &[], &["woke-session-analytics", "woke-pob-builds"], "");
+            assert!(!native.contains(&"sessions") && !native.contains(&"builds"));
+            // Switched off, both go.
+            let off = wanted(game, &["session-analytics", "pob-builds"], &[], "");
+            assert!(!off.contains(&"sessions") && !off.contains(&"builds"));
+            // Everything off: only what has no switch of its own.
+            let all: Vec<&str> = Book::of(game).modules.iter().map(|m| m.id.as_str()).collect();
+            assert_eq!(wanted(game, &all, &[], ""), ["search"]);
+            assert_eq!(wanted(game, &all, &["woke-search"], ""), [""; 0]);
+            assert_eq!(wanted(game, &all, &[], "search"), [""; 0]);
+            assert_eq!(wanted(game, &[], &[], "all"), [""; 0]);
+        }
+    }
+    /// Net worth is a tool only with the stash reader on.
+    #[test]
+    fn page_needs_net_worth_goes_by_its_reader() {
+        for game in [Game::Poe1, Game::Poe2] {
+            let mut s = Settings::new(game, Book::of(game).default.clone());
+            let on = |s: &Settings| ids(&left(game, |k| s.widget_on(k), |id| s.module_on(id), |_| false, "")).contains(&"net-worth");
+            assert!(!on(&s));
+            s.reader = true;
+            assert!(on(&s));
+        }
+    }
+}

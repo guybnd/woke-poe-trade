@@ -1,5 +1,6 @@
 //! The client against a stand-in site and a clock the tests move.
 
+use woke_settings::played::Played;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -7,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_net::client::{Clock, Search};
 use woke_net::http::{Headers, Request, Response, Transport};
+use woke_net::prices::book::Query;
 use woke_net::prices::history::{History, NinjaItem};
+use woke_net::prices::store::Prices;
 use woke_net::prices::unid::{Next, Quote, Quotes};
 use woke_net::prices::units::Rates;
 use woke_net::prices::worth::Worth;
@@ -244,6 +247,37 @@ fn a_replaced_bulk_search_is_not_sent() {
     assert!(site.count("/exchange/") <= 2);
     // An app's own search waits instead of failing.
     assert!(client.bulk(q("d"), true).wait().is_ok());
+}
+
+const BLOB: &str = r#"{"currencyOverviews":[{"type":"Currency","lines":[{"name":"Divine Orb","chaos":180,"graph":[0,1,2,2,3,4,5]}]}],"itemOverviews":[]}"#;
+
+#[test]
+fn prices_load_and_outlive_a_failure() {
+    let (client, site, clock) = rig(false);
+    let dir = Folder::new("prices");
+    let text = |_: &Request| Response { status: 200, headers: Headers::default(), body: BLOB.as_bytes().to_vec() };
+    site.answers(text);
+    let p = Prices::new(&client, dir.0.clone(), dir.0.clone(), || {});
+    p.want();
+    p.play(&Played::new(woke_settings::Game::Poe1, "Covens"));
+    until("prices", || p.book().divine);
+    until("loaded", || (!p.is_loading()).then_some(()));
+    assert_eq!(p.book().find(&Query::item("Divine Orb")).map(|f| f.row.chaos), Some(180.0));
+    p.want();
+    assert_eq!(site.asked().len(), 1, "fresh prices are not asked for again");
+
+    clock.forward(32 * 60_000);
+    site.answers(|_| Response { status: 503, ..Default::default() });
+    p.want();
+    until("the second download", || (site.asked().len() == 2 && !p.is_loading()).then_some(()));
+    assert_eq!(p.book().divine, Some(180.0));
+    p.want();
+    assert_eq!(site.asked().len(), 2, "a failure waits a minute");
+
+    p.play(&Played::new(woke_settings::Game::Poe1, "Standard"));
+    assert_eq!(p.book().divine, None, "another league's prices go at once");
+    p.play(&Played::new(woke_settings::Game::Poe1, ""));
+    until("idle", || p.book().is_empty().then_some(()));
 }
 
 #[test]

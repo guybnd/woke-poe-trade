@@ -8,7 +8,7 @@ use crate::feature::{Do, Id as ItemId, KIND, LEAST, Market, Picks, Row, Shown, T
 use crate::find::{self, Found};
 use crate::moves::{Corrupted, Measure, Period};
 use crate::recorder::Recorder;
-use gpui::{ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle, KeyDownEvent, Pixels, Render, ScrollHandle, StyledText, Subscription, Window};
+use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle, KeyDownEvent, Pixels, Render, ScrollHandle, StyledText, Subscription, Window};
 use serde_json::{Value, json};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -469,7 +469,7 @@ impl Body for MarketWindow {
             let watching = s.picks.tab == Tab::Watchlist && !self.searching(&s, cx);
             let does = (!m.modified() && k == if watching { "delete" } else { "w" }, m.control && !m.alt && !m.shift && k == "c");
             if (does.0 || does.1) && let Some(of) = self.picked(w, cx) {
-                if does.0 { self.watch(of, cx) } else { cx.emit(Say::Note(format!("Copied \"{}\"", of.1).into(), None)); cx.write_to_clipboard(ClipboardItem::new_string(of.1)) }
+                if does.0 { self.watch(of, cx) } else { let says = if woke_ui::copy(&*of.1, cx) { format!("Copied \"{}\"", of.1) } else { woke_ui::NOT_COPIED.into() }; cx.emit(Say::Note(says.into(), None)) }
                 return true;
             }
         }

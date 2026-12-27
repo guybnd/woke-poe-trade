@@ -180,3 +180,24 @@ pub fn text_colour(f: &Facts) -> [f64; 3] {
 }
 /// How far a tag widens its label.
 pub fn tag_width(kind: &str) -> f32 { js::len(kind) as f32 * 6. + 8. }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn said(f: &Fall) -> String { format!("{}|{}|{}|{}|{}", f.label, f.kind.as_deref().unwrap_or(""), f.row.as_deref().unwrap_or(""), f.facts.rarity.as_deref().unwrap_or(""), js::num(f.facts.item_level.unwrap())) }
+    /// What today's app drops for the same seeds (its own code, run).
+    #[test]
+    fn the_same_items_as_today() {
+        let first = |v: Vec<Fall>, n: usize, want: &[&str], last: &str| {
+            assert_eq!(v.len(), n);
+            assert_eq!(v.iter().take(want.len()).map(said).collect::<Vec<_>>(), want);
+            assert_eq!(said(&v[n - 1]), last);
+        };
+        first(maps(1), 26, &["Map (Tier 6)|||Magic|73", "Map (Tier 16)|||Magic|83", "Map (Tier 14)|Originator|Originator Map (Tier 14)|Rare|81", "Map (Tier 16)|||Magic|83", "Map (Tier 5)|Corrupted implicit|Corrupted implicit|Magic|72"], "Map (Tier 16)|8 mods|8 mods|Rare|83");
+        first(maps(7), 26, &["Map (Tier 14)|Originator|Originator Map (Tier 14)|Rare|81", "Blighted Map (Tier 14)||Blighted Map (Tier 14)|Normal|81"], "Map (Tier 16)|||Rare|83");
+        first(jewels(1), 24, &["Ghastly Eye Jewel|Corrupted, 5 mods|Rare abyss jewel, corrupted, 5 mods|Rare|84", "Murderous Eye Jewel|Rare, ilvl 81|Rare abyss jewel, item level under 82|Rare|81", "Prismatic Jewel|||Unique|84", "Crimson Jewel|Magic|Magic or white jewel|Magic|82"], "Cobalt Jewel|Rare|Rare jewel|Rare|81");
+        first(jewels(7), 24, &["Viridian Jewel|Rare|Rare jewel|Rare|84", "Cobalt Jewel|Corrupted implicit|Magic jewel with a corrupted implicit|Magic|83"], "Hypnotic Eye Jewel|Corrupted, 5 mods|Rare abyss jewel, corrupted, 5 mods|Rare|84");
+        first(league(1), 22, &["Hydra's Head||Hydra's Head|Normal|83", "Blueprint: Bunker|ilvl 81|Blueprint, item level under 83|Rare|81", "Coral Reef Chart||Chart|Normal|83", "Contract: Repository|ilvl 84|Contract, item level 83+|Normal|84"], "Chronicle of Atzoatl||Chronicle of Atzoatl|Normal|83");
+        first(league(7), 22, &["Blueprint: Records Office|ilvl 83|Blueprint, item level 83+|Magic|83", "Forbidden Tome|ilvl 84|Sanctum research, item level 83+|Normal|84"], "Expedition Logbook|ilvl 84|Logbook, item level 83+|Rare|84");
+    }
+}

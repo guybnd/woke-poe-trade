@@ -277,3 +277,18 @@ fn line_number(line: &str) -> &str {
     if line[to..].starts_with('%') { to += 1 }
     &line[from..to]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lines_number() {
+        let got = ["54% increased Armour", "+9 to Dexterity", "Gain 1.5% of Life", "Level 3. Then", "No number"].map(line_number);
+        assert_eq!(got, ["54%", "+9", "1.5%", "3", ""]);
+    }
+    #[test]
+    fn rounds_as_javascript() {
+        assert_eq!([fixed(2.5, 0), fixed(1.005, 2), fixed(0.5, 0), fixed(1234.4, 0)], ["3", "1.00", "1", "1234"]);
+    }
+}

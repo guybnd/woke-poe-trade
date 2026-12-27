@@ -3,7 +3,7 @@
 
 use flate2::read::GzDecoder;
 use serde_json::Value;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -51,19 +51,6 @@ fn short(value: &Value) -> String {
     if text.chars().count() > 90 { text.chars().take(90).chain("...".chars()).collect() } else { text }
 }
 
-/// What an item has: its kind, its fields, and the kinds of its mods.
-fn kinds(golden: &Value) -> Vec<String> {
-    let item = &golden["item"];
-    let mut all = vec![format!("{} {}", item["rarity"], item["category"])];
-    all.extend(item.as_object().into_iter().flatten().filter(|(_, v)| **v != Value::Bool(false)).map(|(k, _)| k.clone()));
-    for line in golden["text"].as_str().expect("text").lines() {
-        // "{ Master Crafted Modifier }", and "(crafted)" behind a mod.
-        all.extend(line.split_once(" Modifier").filter(|(kind, _)| kind.starts_with("{ ")).map(|(kind, _)| kind.to_string()));
-        all.extend(line.rsplit_once(" (").filter(|(_, mark)| mark.ends_with(')') && !mark.contains(|c: char| c.is_ascii_digit())).map(|(_, mark)| mark.to_string()));
-    }
-    all
-}
-
 fn compare(game: Game, file: &Path) {
     let data = GameData::load(&native().join("../../renderer/public"), game).expect("game data");
     let file = File::open(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
@@ -72,14 +59,8 @@ fn compare(game: Game, file: &Path) {
     let (mut count, mut errors, mut wrong) = (0, 0, Vec::new());
     // How many items part at each kind of place, to see one cause as one.
     let mut places: BTreeMap<String, usize> = BTreeMap::new();
-    let mut seen = HashSet::new();
-    for (i, line) in lines.enumerate() {
+    for line in lines {
         let golden: Value = serde_json::from_str(&line).expect("golden");
-        // The saved items. Of the thousands out of today's tests, one in fifty and each with something none before it had.
-        let new = kinds(&golden).into_iter().fold(false, |new, k| seen.insert(k) || new);
-        if !new && i % 50 != 0 && golden["id"].as_str().is_some_and(|id| id.starts_with("embedded/")) {
-            continue;
-        }
         let got = match parse(&data, golden["text"].as_str().expect("text")) {
             Ok(item) => serde_json::json!({ "item": item }),
             Err(e) => serde_json::json!({ "error": e.as_str() }),
@@ -116,4 +97,30 @@ fn poe1_items_read_as_today() {
 #[test]
 fn poe2_items_read_as_today() {
     compare(Game::Poe2, &native().join("goldens/parser-poe2.ndjson.gz"));
+}
+
+/// The larger, uncommitted set (goldens/README.md), when WOKE_EXTRA names it.
+#[test]
+fn extra_items_read_as_today() {
+    let Ok(extra) = std::env::var("WOKE_EXTRA") else { return };
+    compare(Game::Poe1, Path::new(&format!("{extra}.poe1.gz")));
+    compare(Game::Poe2, Path::new(&format!("{extra}.poe2.gz")));
+}
+
+#[test]
+fn differences_are_seen() {
+    let records = [serde_json::json!({ "ref": "a", "n": 1 })];
+    let want = serde_json::json!({ "x": { "$": 0 }, "list": [1, 2], "gone": true });
+    let got = serde_json::json!({ "x": { "ref": "a", "n": 1.5 }, "list": [1], "new": null });
+    let mut out = Vec::new();
+    diff("", &want, &got, &records, &mut out);
+    assert_eq!(
+        out,
+        [
+            ".x.n: 1.5, want 1",
+            ".list: 1 entries, want 2",
+            ".gone: missing, want true",
+            ".new: not wanted, got null"
+        ]
+    );
 }

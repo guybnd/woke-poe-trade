@@ -61,4 +61,9 @@ mod tests {
         assert_eq!(&*h[1], "# Offline copy, made 23 Dec 2026 for Mirage.");
         assert_eq!(&*h[2], "# Regular: two looser than your Strict.");
     }
+    #[test]
+    fn days() {
+        assert_eq!(day(0.), "1 Jan 1970");
+        assert_eq!(day(951_782_400_000.), "29 Feb 2000");
+    }
 }

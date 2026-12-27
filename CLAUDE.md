@@ -1,3 +1,22 @@
+# How a feature is made here
+
+Guy's rules of 27 December 2026, for every thread on every machine. The app is the native one: `spike/native` on the branch `native-release-prep`, not on master. The old overlay on master is no longer developed.
+
+**10 minutes at most from design to merged, ideally 5. All checking together, compiling and pictures included: under 1 minute.**
+
+From `spike/native`, in Git Bash, after `source env.sh`:
+
+1. **Start:** on the devbox with `lane.sh take` ("Where to run things"). Elsewhere a worktree of your own from `origin/native-release-prep`, then copy the compiled files (`spike/native/README.md`, "Building").
+2. **Look at it in the live preview**, on every machine, not in a build of the whole app. Linux: `./look.sh live filter poe2`. A new tool comes with its view in the preview (`crates/look`). `GAP: the preview on Windows is being built.`
+3. **Check once, when the work is done:** `node tools/check.mjs`, only the changed modules' tests, and pictures where a module has them. `node tools/check.mjs <part of a picture's name>` draws only those. `GAP: it takes about 2 to 3 minutes on the devbox and GitHub, not yet under 1, and only the price check has pictures.`
+4. **Merge at once:** commit, then `node tools/join.mjs`. It takes in the newest `native-release-prep`, runs the picked tests on the joined code unless they passed already, and pushes. On a conflict it changes nothing and names the files. `--try` does all but the push.
+5. **Report it with the total time**, design to merged. `join.mjs` ends with it, and `node tools/times.mjs` shows it so far. Run `node tools/times.mjs designed` when the design is agreed. If it says TELL GUY, do that at once.
+
+- **Only the changed feature's tests.** Resizing a trade search never tests the screen reading.
+- **No on-screen test where another way works.** All on-screen tests together, both games, stay under 5 minutes.
+- **One build and one long GitHub run per release.** Merging never waits for it, and a late fix goes in the next release.
+- **Stop and tell Guy at once where the time goes** when waiting or checking takes longer than the work, or a small feature passes 10 minutes.
+
 # Start here
 
 This repo carries how Guy wants the project run. Read these before your first change:
@@ -9,16 +28,24 @@ This repo carries how Guy wants the project run. Read these before your first ch
 
 When something looks wrong and isn't settled, flag it as open until Guy confirms. Every change works in PoE 1 and PoE 2.
 
-# Checks and tests: don't stutter the game
+# Where to run things
 
-Guy plays Path of Exile on the same PC while threads work. Heavy local checks make the game stutter, so:
+**New feature threads for the native app run on the devbox**, three at most. Threads already going finish where they are.
 
-- **Run checks with `scripts\woke-check.cmd`, not npm/npx directly.** With PoE open it pushes the branch and waits for the Tests workflow on GitHub; with PoE closed it runs locally at below-normal priority, testing only what the branch reaches. See "Checks while playing" in DEVELOPING.md.
-- While PoE is open (any `PathOfExile*` process), don't run full suites, type checks, `vite build`, Playwright or packaging locally. Leave them to CI.
-- One targeted test while iterating is fine: `npx vitest run <file>` from `renderer/` or `testing/`. Local runs are capped at 4 workers (Playwright at 2); `WOKE_TEST_WORKERS` changes that, but don't raise it while PoE is open.
-- **Test the modules a change reaches, not the whole app.** Guy's rule: checking, building and waiting take at most a quarter of a work item. For the native app, `node tools/affected.mjs` in `spike/native` names the tests, the compile check and the app test parts (`--run` runs the first two). While writing, only the test for what you're changing; the picked set once, when the work is done. All tests and all app parts run once per release. How to build in seconds and start a new worktree already built: `spike/native/README.md`, "Building and testing without the wait".
-- **Never sleep or poll.** Start a slow command in the background once and do other work; you're told when it ends. Start checks that don't depend on each other together, but only one native build at a time.
-- Stop what you start. Before you end, kill the dev servers, watchers and `tail -F`/`grep` monitors you launched. They outlive the thread and keep using CPU.
+- **Start there** with `~/work/native-tools/lane.sh take <branch>`: a kept workspace, already compiled, on a new branch from `native-release-prep`.
+- **When it has landed:** `lane.sh free <branch>`. No other worktrees or build folders for the native app there. Build folders (`target`) unused for 3 days are deleted at night, workspaces and their files are not.
+- **Everything heavy there goes through `~/work/heavy`**: the machine is shared with other projects.
+- **A thread on the laptop checks on the devbox too.** `check.mjs` goes there by itself while the game is open or the PC is busy; `--devbox` asks for it. If the devbox can't be reached: `--github`, which tests the last commit, in public.
+- **Only what needs real Windows goes to GitHub:** on-screen tests, Windows-only parts, the release. `GAP: the on-screen tests' GitHub job isn't proven yet.`
+- **Other work** goes to whichever machine is free, the laptop last. `GAP: the home PC has no runner registered now.`
+
+Everywhere:
+
+- **Never sleep or poll.** Start a slow command in the background once and do other work; you're told when it ends.
+- **On master** (website, item data, the old overlay) run checks with `scripts\woke-check.cmd`, not npm/npx: it tests what the branch reaches, here or, with PoE open, on GitHub ("Checks while playing" in DEVELOPING.md). One test while writing is fine: `npx vitest run <file>` from `renderer/` or `testing/`.
+- Stop what you start: dev servers, watchers and `tail -F`/`grep` monitors outlive the thread and keep using CPU.
+
+**Only on the PC Guy is playing on, and nowhere else**, so the game doesn't stutter: one native build at a time, no more than 4 test workers, and while PoE is open (any `PathOfExile*` process) no full suites, type checks, `vite build`, Playwright or packaging.
 
 # Every line item has a hover tooltip
 

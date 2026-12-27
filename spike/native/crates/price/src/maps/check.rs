@@ -241,4 +241,10 @@ mod tests {
         assert_eq!(rating_of(&r, "c", &[]), Rating::Ok);
     }
 
+    #[test]
+    fn a_roll_fills_the_first_number_only() {
+        assert_eq!(fill_roll("#% of # damage", Some(12.5)), "12.5% of # damage");
+        assert_eq!(Verdict::of([Rating::Good, Rating::Warn]), Verdict::Careful);
+        assert_eq!(Verdict::of([]).label(), "Safe");
+    }
 }

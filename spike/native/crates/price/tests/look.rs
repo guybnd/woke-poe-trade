@@ -34,6 +34,11 @@ fn parts_seen(v: &Value) -> Vec<Value> {
             if w.is_array() { out.push(w.clone()) } else if w != "" && !w.is_null() { out.push(json!([w, "text"])) }
         }
     }
+    // Today's app paints the verb of "Skills Fire an additional Projectile" like the damage.
+    if let Some(i) = out.windows(3).position(|w| w[1] == json!(["Fire", "fire"]) && w[2][1] == "text" && text::fires(w[2][0].as_str().unwrap_or_default())) {
+        let whole: String = out.drain(i..i + 3).filter_map(|p| p[0].as_str().map(String::from)).collect();
+        out.insert(i, json!([whole, "text"]));
+    }
     out
 }
 fn parts_mine(parts: &[(String, Part)]) -> Vec<Value> {
@@ -191,7 +196,7 @@ fn compare(game: Game, name: &str) {
         for s in some { println!("    {s}") }
     }
     assert!(t.wrong.is_empty(), "{name} differs from today's app");
-    assert!(t.lists > 20 && t.skipped == 0, "too few lists compared");
+    assert!(t.lists > 100 && t.skipped == 0, "too few lists compared");
     println!("{name}: {} ticked lines today's app folds away", t.kept);
 }
 
@@ -199,3 +204,5 @@ fn compare(game: Game, name: &str) {
 fn poe1_rows_look_as_today() { compare(Game::Poe1, "price-poe1") }
 #[test]
 fn poe2_rows_look_as_today() { compare(Game::Poe2, "price-poe2") }
+#[test]
+fn sections_are_in_tooltip_order() { assert!(Section::Property < Section::Enchant && Section::Implicit < Section::Explicit) }

@@ -1,5 +1,5 @@
 // What today's app writes for each Viscera version: as another version of a copied one, advanced or plain,
-// and by its name alone. The Rust side: crates/net/tests/viscera.rs and crates/search/tests/all/viscera.rs.
+// and by its name alone. The Rust side: crates/net/tests/viscera.rs and crates/search/tests/viscera.rs.
 //   sh run.sh viscera-poe1
 import fs from 'fs'
 import path from 'path'

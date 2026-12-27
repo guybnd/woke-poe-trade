@@ -552,6 +552,13 @@ mod tests {
         assert!(!t.live());
     }
     #[test]
+    fn the_same_list_again_does_nothing() {
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        assert_eq!(t.areas(&[ICON, NOTE], ON, &[], 2.), []);
+        assert!(t.taken());
+    }
+    #[test]
     fn an_area_that_comes_or_goes_under_a_still_mouse() {
         let mut t = rig();
         to(&mut t, ON, 1.);

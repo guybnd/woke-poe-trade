@@ -82,3 +82,24 @@ impl Unid {
         format!("This {} is unidentified. Which unique is it?", self.item.info.name)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rules_out_what_cannot_drop() {
+        let r = RuledOut::read(r#"{"uniques":{"A":{"noDrop":true},"B":{"removed":"0.2"},"C":{},"D":{"noDrop":false}}}"#).unwrap();
+        assert!(r.has("A") && r.has("B") && !r.has("C") && !r.has("D"));
+        assert_eq!(RuledOut::read("[]"), None);
+    }
+    #[test]
+    fn influence_narrows_and_never_empties() {
+        let of = |n: &str| Arc::new(BaseType { ref_name: n.into(), name: n.into(), ..Default::default() });
+        let list = [of("Impresence"), of("Voidwalker"), of("Plain")];
+        let names = |i: &[ItemInfluence]| narrow(&list, i).iter().map(|b| b.ref_name.to_string()).collect::<Vec<_>>();
+        assert_eq!(names(&[ItemInfluence::Elder]), ["Impresence"]);
+        assert_eq!(names(&[ItemInfluence::Shaper]), ["Impresence", "Voidwalker"]);
+        assert_eq!(names(&[ItemInfluence::Hunter]).len(), 3);
+        assert_eq!(names(&[]).len(), 3);
+    }
+}

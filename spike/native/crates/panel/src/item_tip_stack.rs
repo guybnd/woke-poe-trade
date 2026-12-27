@@ -378,7 +378,7 @@ pub(crate) fn view(data: &GameData, mut s: Says, window: &mut Window, cx: &mut A
 mod tests {
     use super::*;
     use crate::files::{CARDS, POE2_TEXTS};
-    use crate::testing::{game_data, public};
+    use crate::testing::public;
     use woke_core::Game;
 
     fn texts() -> std::sync::Arc<crate::files::Poe2Texts> { crate::item_tip::set_data_root(public()); POE2_TEXTS.read().unwrap() }
@@ -399,6 +399,18 @@ mod tests {
         let abyss = parts2("Essence of the Abyss", &t.stackables["Essence of the Abyss"]);
         let either = abyss.iter().any(|p| matches!(p, Part::Slots(r) if r.iter().any(|r| r.side == Some(Side::Either))));
         assert!(either || rows(&abyss).is_empty(), "{abyss:?}");
+    }
+    #[test]
+    fn a_liquid_has_a_row_for_each_jewel() {
+        let t = texts();
+        let mut p = parts2("Liquid Paranoia", &t.stackables["Liquid Paranoia"]);
+        assert_eq!(rows(&p), ["Ruby: (5\u{2014}15)% increased Attack Damage", "Sapphire: (2\u{2014}4)% increased Cast Speed", "Emerald: (2\u{2014}4)% increased Attack Speed"]);
+        focus(&mut p, "Time-Lost Sapphire", true);
+        assert_eq!(rows(&p)[0], "*Sapphire: (2\u{2014}4)% increased Cast Speed");
+        let mut any = parts2("Potent Liquid Ferocity", &t.stackables["Potent Liquid Ferocity"]);
+        focus(&mut any, "Diamond", true);
+        assert!(rows(&any)[0].starts_with("*Any Jewel: "), "{any:?}");
+        assert_eq!(lines(&parts2("Flesh Catalyst", &t.stackables["Flesh Catalyst"]))[1], "Replaces other quality types");
     }
     #[test]
     fn no_text_keeps_its_slots_run_together() {
@@ -422,7 +434,7 @@ mod tests {
     #[test]
     fn every_slot_has_a_base_to_show() {
         for (game, all) in [(Game::Poe1, &ART1[..]), (Game::Poe2, &ART2[..])] {
-            let data = game_data(game);
+            let data = crate::testing::game_data(game);
             for (slot, base) in all { assert!(data.items_by_ref(Namespace::Item, base).is_some_and(|l| !l[0].icon.is_empty()), "{slot}: {base}") }
         }
     }

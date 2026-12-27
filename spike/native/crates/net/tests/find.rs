@@ -11,13 +11,12 @@ fn golden(name: &str) -> GzDecoder<File> {
 }
 
 fn lists_the_same(game: &str) {
-    let book = BufReader::new(golden(&format!("net-{game}.ndjson.gz"))).lines().map(|l| l.unwrap()).find(|l| l.starts_with(r#"{"f":"book""#)).unwrap();
-    let book: Value = serde_json::from_str(&book).unwrap();
+    let book = BufReader::new(golden(&format!("net-{game}.ndjson.gz"))).lines()
+        .map(|l| serde_json::from_str::<Value>(&l.unwrap()).unwrap()).find(|l| l["f"] == "book").unwrap();
     let names = Names::of(&PriceBook::read(book["i"]["text"].as_str().unwrap().into(), "Test", game == "poe2", 0.).unwrap());
     let mut text = String::new();
     golden(&format!("net-find-{game}.json.gz")).read_to_string(&mut text).unwrap();
-    // Each name was typed in several ways: thirteen is another way each time.
-    let cases: Vec<Value> = serde_json::from_str::<Vec<Value>>(&text).unwrap().into_iter().step_by(13).collect();
+    let cases: Vec<Value> = serde_json::from_str(&text).unwrap();
     let mut wrong = vec![];
     for c in &cases {
         let got: Value = names.find(c["q"].as_str().unwrap(), 5).iter()
@@ -25,7 +24,7 @@ fn lists_the_same(game: &str) {
         // Whole numbers come from JavaScript without their ".0".
         if format!("{got}").replace(".0]", "]") != format!("{}", c["found"]).replace(".0]", "]") { wrong.push(format!("{}\n  today {}\n  here  {got}", c["q"], c["found"])) }
     }
-    assert!(cases.len() > 20);
+    assert!(cases.len() > 100);
     assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), cases.len(), wrong.iter().take(5).cloned().collect::<Vec<_>>().join("\n"));
 }
 #[test]

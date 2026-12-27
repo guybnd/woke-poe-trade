@@ -380,7 +380,7 @@ mod win {
         use std::net::{TcpListener, TcpStream};
         use std::sync::atomic::AtomicUsize;
 
-        const LIMIT: Duration = Duration::from_millis(400);
+        const LIMIT: Duration = Duration::from_millis(600);
         const HOST: &str = "www.pathofexile.com";
 
         /// Counts the connections the site still holds.
@@ -403,16 +403,18 @@ mod win {
             let path = String::from_utf8_lossy(&got).split(' ').nth(1).unwrap().to_string();
             // Until the app hangs up.
             let hold = |s: &mut TcpStream| while matches!(s.read(&mut [0; 64]), Ok(n) if n > 0) {};
-            let drip = |s: &mut TcpStream| while s.write_all(b"x").is_ok() { std::thread::sleep(Duration::from_millis(50)) };
+            let drip = |s: &mut TcpStream, what: &[u8]| while s.write_all(what).is_ok() { std::thread::sleep(Duration::from_millis(50)) };
             let set = "Set-Cookie: POESESSID=made-up-late; domain=.pathofexile.com; path=/";
             let _ = match path.as_str() {
                 "/silent" => { hold(&mut s); Ok(()) }
                 "/headers" => { let r = write!(s, "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n"); hold(&mut s); r }
-                "/trickle" => { let r = write!(s, "HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n"); drip(&mut s); r }
-                "/round" => { std::thread::sleep(Duration::from_millis(150)); write!(s, "HTTP/1.1 302 Found\r\nLocation: /round\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") }
+                "/half" => { let r = write!(s, "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nhalf"); hold(&mut s); r }
+                "/trickle" => { let r = write!(s, "HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n"); drip(&mut s, b"x"); r }
+                "/trickled-headers" => { let r = write!(s, "HTTP/1.1 200 OK\r\n"); drip(&mut s, b"X-A: b\r\n"); r }
+                "/round" => { std::thread::sleep(Duration::from_millis(250)); write!(s, "HTTP/1.1 302 Found\r\nLocation: /round\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") }
                 "/late" => { std::thread::sleep(LIMIT + Duration::from_millis(150)); write!(s, "HTTP/1.1 302 Found\r\nLocation: /login\r\n{set}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") }
                 "/cut" => write!(s, "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nhalf"),
-                "/slow" => (0..4).try_for_each(|i| { std::thread::sleep(Duration::from_millis(30)); if i == 0 { write!(s, "HTTP/1.1 200 OK\r\nContent-Length: 300000\r\nConnection: close\r\n\r\n") } else { s.write_all(&[b'a'; 100_000]) } }),
+                "/slow" => (0..4).try_for_each(|i| { std::thread::sleep(Duration::from_millis(60)); if i == 0 { write!(s, "HTTP/1.1 200 OK\r\nContent-Length: 300000\r\nConnection: close\r\n\r\n") } else { s.write_all(&[b'a'; 100_000]) } }),
                 _ => write!(s, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"),
             };
         }
@@ -432,13 +434,17 @@ mod win {
                 let end = Instant::now() + LIMIT * 10;
                 while open.load(SeqCst) > 0 { assert!(Instant::now() < end, "{} still open", open.load(SeqCst)); std::thread::sleep(Duration::from_millis(20)) }
             };
-            for path in ["/silent", "/headers", "/trickle", "/round"] {
-                // The connections before don't stay behind.
+            for path in ["/silent", "/headers", "/half", "/trickle", "/round", "/trickled-headers"] {
+                // The connections before don't stay behind. The last one's would under Wine,
+                // which has no limit on all of the headers together, so it isn't asked.
                 settles();
-                let from = Instant::now();
-                assert_eq!(http.send(&Request::get(HOST, path)).map(|r| r.status), Err("pathofexile.com did not answer.".into()), "{path}");
-                let took = from.elapsed();
-                assert!(took >= LIMIT && took < LIMIT + Duration::from_millis(600), "{path} {took:?}");
+                for req in [Request::get(HOST, path), Request::post(HOST, path, "{}".into())] {
+                    if path == "/round" && req.body.is_some() { continue }
+                    let from = Instant::now();
+                    assert_eq!(http.send(&req).map(|r| r.status), Err("pathofexile.com did not answer.".into()), "{path}");
+                    let took = from.elapsed();
+                    assert!(took >= LIMIT && took < LIMIT * 2, "{path} {took:?}");
+                }
             }
             assert_eq!(http.send(&Request::get(HOST, "/")).unwrap().body, b"ok");
         }

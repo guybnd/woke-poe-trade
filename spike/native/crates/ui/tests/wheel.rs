@@ -119,6 +119,18 @@ fn a_quick_spin_keeps_up_and_never_goes_past(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn it_goes_on_as_fast_as_it_was(cx: &mut TestAppContext) {
+    let mut r = Rig::new(Kind::Plain, ROWS, cx);
+    r.wheel(1.);
+    r.wait(100);
+    let speed = |r: &mut Rig, at: u64| (r.seen(at + 10) - r.seen(at)) / 10.;
+    let before = speed(&mut r, 0);
+    r.wheel(1.);
+    let after = speed(&mut r, 0);
+    assert!(before > 0.5 && (after - before).abs() < 0.2, "{before} {after}");
+}
+
+#[gpui::test]
 fn a_press_is_on_what_is_seen(cx: &mut TestAppContext) {
     for kind in ALL {
         let mut r = Rig::new(kind, ROWS, cx);

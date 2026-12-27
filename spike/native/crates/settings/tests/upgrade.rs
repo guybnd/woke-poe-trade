@@ -5,14 +5,12 @@ use std::io::Read;
 use woke_settings::upgrade::{Found, read};
 use woke_settings::{Book, Game};
 
-/// The lines asked for, each with its number.
-fn lines(file: &str, want: impl Fn(usize) -> bool) -> Vec<(usize, Value)> {
+fn lines(file: &str) -> Vec<Value> {
     let mut text = String::new();
     let file = format!("{}/../../goldens/upgrade/{file}.ndjson.gz", env!("CARGO_MANIFEST_DIR"));
     flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap()).read_to_string(&mut text).unwrap();
-    text.lines().enumerate().filter(|(i, _)| want(*i)).map(|(i, l)| (i, serde_json::from_str(l).unwrap())).collect()
+    text.lines().map(|l| serde_json::from_str(l).unwrap()).collect()
 }
-fn releases() -> Vec<Value> { lines("releases", |_| true).into_iter().map(|l| l.1).collect() }
 /// The file of a case: a release's settings with its changes.
 fn file(releases: &[Value], case: &Value) -> Value {
     let mut config = releases[case["seed"].as_u64().unwrap() as usize]["config"].clone();
@@ -51,23 +49,20 @@ fn differs(at: String, a: &Value, b: &Value, out: &mut Vec<String>) {
 }
 
 fn check(name: &str, game: Game) {
-    let releases = releases();
-    // Somebody with every tool in each release of this game, and a few of all the others.
-    let all = lines(&format!("upgrade-{name}"), |i| i == 0 || releases.get(i - 1).map_or(i % 34 == 0, |r| r["kind"] == "every tool" && r["game"] == name));
-    let first = &all[0].1;
-    let now = first["now"].as_i64().unwrap();
+    let (releases, all) = (lines("releases"), lines(&format!("upgrade-{name}")));
+    let now = all[0]["now"].as_i64().unwrap();
     // A new player's.
     let mut fresh = Book::of(game).default.clone();
     fresh.as_object_mut().unwrap().shift_remove("woke");
     let mut out = vec![];
-    differs("new".into(), &fresh, &first["new"], &mut out);
+    differs("new".into(), &fresh, &all[0]["new"], &mut out);
     out.retain(|d| !d.contains("seenUntil"));
     assert!(out.is_empty(), "{out:?}");
 
     let (mut wrong, mut kinds) = (vec![], std::collections::BTreeMap::<String, usize>::new());
     // Where native is meant to do better, by why.
     let mut better = std::collections::BTreeMap::<&str, usize>::new();
-    for (i, case) in all.iter().skip(1) {
+    for (i, case) in all.iter().enumerate().skip(1) {
         *kinds.entry(case["kind"].as_str().unwrap().into()).or_default() += 1;
         let before = file(&releases, case);
         let missing = |kind: &str| before["widgets"].as_array().is_some_and(|l| !l.iter().any(|w| w["wmType"] == kind));
@@ -131,8 +126,7 @@ fn check(name: &str, game: Game) {
     println!("{name}: {} files {kinds:?}; {} the same as today's but for {better:?}", all.len() - 1, all.len() - 1 - wrong.len());
     for w in wrong.iter().take(if std::env::var_os("ALL").is_some() { 999 } else { 20 }) { println!("  {w}") }
     assert!(wrong.is_empty(), "{name}: {} of {} differ", wrong.len(), all.len() - 1);
-    // Of a release, used, damaged, newer, older and without a version.
-    assert_eq!(kinds.len(), 6, "{kinds:?}");
+    assert!(all.len() > 2500);
 }
 
 #[test]
@@ -179,7 +173,7 @@ fn the_expedition_solver_gets_its_easier_keys_once() {
 #[test]
 fn the_old_summary_and_bar_stay_as_they_were_set() {
     let set = json!({ "glance": false, "glanceShow": "run", "glancePos": { "x": 0.2, "y": 0.9 }, "chipSeconds": 15, "chipPos": { "x": 0.7, "y": 0.4 }, "chipSize": { "w": 520, "h": 210 }, "chipPlace": "off" });
-    let releases = releases();
+    let releases = lines("releases");
     for game in [Game::Poe1, Game::Poe2] {
         let release = releases.iter().rev().find(|r| r["config"]["widgets"].as_array().is_some_and(|l| l.iter().any(|w| w["wmType"] == "woke-session-story"))).expect("a release with Session story");
         let mut old = release["config"].clone();

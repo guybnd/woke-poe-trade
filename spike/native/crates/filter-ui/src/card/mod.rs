@@ -33,7 +33,7 @@ use woke_loot::compose::Built;
 use woke_loot::doc::Doc;
 use woke_loot::edits::{self, Edit, What};
 use woke_loot::history::Part;
-use woke_loot::matcher::{Facts, Matcher};
+use woke_loot::matcher::Facts;
 use woke_loot::rows::Row;
 use woke_loot::weight_settings::{BaseMode, Weights};
 use woke_ui::art;
@@ -251,7 +251,7 @@ impl ItemCard {
         let (facts, prices) = (facts.clone(), f.currency().on);
         let job = cx.background_spawn(async move {
             let found = altf::find(&built, &facts, prices);
-            let older = old.and_then(|o| altf::in_older(&built, &Matcher::new(built.game, &o), &facts, found.row.as_ref()));
+            let older = old.and_then(|o| altf::in_older(&built, &o, &facts, found.row.as_ref()));
             (found, older)
         });
         self.finding = Some(cx.spawn(async move |this, cx| {
@@ -586,5 +586,12 @@ mod tests {
         // At the right the card hangs from that side, and it's always centred down.
         assert_eq!(pulled(&g(Edge::Corner), (50., 40.), None, true, (900., 900.)), ((482., Some(440.)), point(px(60.), px(30.))));
         assert_eq!(pulled(&g(Edge::Bottom), (50., -900.), None, false, (900., 900.)).0, (432., Some(LEAST.1)));
+    }
+    #[test]
+    fn a_name_over_its_base() {
+        let f = |name: &str, base: &str, rarity: &str| Facts { name: name.into(), base_type: Some(base.into()), rarity: Some(rarity.into()), ..Default::default() };
+        assert_eq!(named(&f("Briskwrap Rhoahide Coat", "Rhoahide Coat", "Rare")), ("Briskwrap", "Rhoahide Coat"));
+        assert_eq!(named(&f("Leather Belt", "Leather Belt", "Unique")), ("Leather Belt", ""));
+        assert_eq!(named(&f("Heated Iron Ring", "Iron Ring", "Magic")), ("Heated Iron Ring", ""));
     }
 }

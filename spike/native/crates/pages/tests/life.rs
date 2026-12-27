@@ -3,7 +3,7 @@
 #[path = "../../app/src/life.rs"]
 #[allow(dead_code)]
 mod life;
-use life::{ENDS, Holds, Keep, Then, ends_in, then};
+use life::{ENDS, Holds, Keep, Resting, Then, ends_in, resting, then, worth_a_new_one};
 use std::time::Duration;
 
 const S: Duration = Duration::from_secs(1);
@@ -29,6 +29,20 @@ fn a_site_alone_needs_nothing_of_todays_page() {
     assert!(!Keep::Loaded.for_sites(false, false) && !Keep::Asleep.for_sites(false, false));
     // Those end with the last tool, or soon after: a measurement of today's page.
     assert!(!Keep::No.for_sites(false, false) && !Keep::Minute.for_sites(false, false));
+}
+#[test]
+fn nothing_is_cleared_in_a_page_about_to_go() {
+    let start = Some(60.);
+    // Not much more than a new one, or a new one isn't wanted.
+    assert_eq!(resting(Keep::Loaded, true, 109., start, true), Resting::Clear);
+    assert_eq!(resting(Keep::Loaded, true, 200., start, false), Resting::Clear);
+    // After the start, before any tool.
+    assert_eq!(resting(Keep::Loaded, false, 200., start, true), Resting::Clear);
+    assert_eq!(resting(Keep::Loaded, true, 110., start, true), Resting::Swap);
+    // Never weighed at its start.
+    assert_eq!((resting(Keep::Loaded, true, 119., None, true), resting(Keep::Loaded, true, 120., None, true)), (Resting::Clear, Resting::Swap));
+    for page in [60., 500.] { assert_eq!(resting(Keep::Used, true, page, start, true), Resting::Leave) }
+    assert!(!worth_a_new_one(84., start) && worth_a_new_one(85., start) && !worth_a_new_one(94., None) && worth_a_new_one(95., None));
 }
 #[test]
 fn it_stays_while_it_holds_something() {

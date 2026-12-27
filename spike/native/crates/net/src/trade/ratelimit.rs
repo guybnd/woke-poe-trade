@@ -359,6 +359,13 @@ mod tests {
     }
 
     #[test]
+    fn a_normal_answer_is_no_penalty() {
+        let mut l = empty();
+        l.adjust(&Headers::new([("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "5:10:60"), ("x-rate-limit-ip-state", "1:10:0")]), 2.0, 0.0);
+        assert_eq!(l.restricted_ms(0.0), 0.0);
+    }
+
+    #[test]
     fn a_429_becomes_the_wait() {
         let mut l = empty();
         l.adjust(&Headers::new(RESTRICTED), 2.0, 0.0);

@@ -57,3 +57,13 @@ impl Render for Style {
                 .child(info("volume-info", "Every alert sound at this share of its volume."))))
     }
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sliders_from_before_in_words() {
+        let look = |on, size, colour| LabelLook { on, size, background: 100., colour };
+        assert_eq!(old_look(&look(true, 120., 80.)).as_deref(), Some("text size 120%, colour 80%"));
+        assert_eq!((old_look(&look(false, 120., 80.)), old_look(&look(true, 100., 100.))), (None, None));
+    }
+}

@@ -257,9 +257,9 @@ impl Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{game_data, public};
     use gpui::{Entity, TestAppContext, VisualTestContext};
     use serde_json::{Value, json};
+    use std::path::PathBuf;
     use std::sync::Mutex;
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
@@ -267,6 +267,9 @@ mod tests {
     use woke_price::tables::Tables;
 
     const RING: &str = "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n";
+    fn public() -> PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().map(|p| p.join("renderer/public")).find(|p| p.is_dir()).expect("renderer/public")
+    }
     fn text(game: Game) -> String {
         if game == Game::Poe1 { return RING.into() }
         std::fs::read_to_string(public().join("../../testing/fixtures/poe2/UnidentifiedUnique.txt")).unwrap()
@@ -274,7 +277,7 @@ mod tests {
     struct Open<'a> { panel: Entity<Panel>, cx: &'a mut VisualTestContext, names: Vec<String> }
     fn open<'a>(game: Game, look: Option<ArtLook>, cx: &'a mut TestAppContext) -> Open<'a> {
         cx.executor().allow_parking();
-        let data = game_data(game);
+        let data = crate::testing::game_data(game);
         let folder = public().join("data");
         let kept = std::env::temp_dir().join(format!("woke-unid-{}", std::process::id()));
         let kit = Arc::new(Kit::new(data.clone(), Tables::load(&folder, game).unwrap(), &folder, &kept));
@@ -339,6 +342,8 @@ mod tests {
         assert!(icon.starts_with("https://web.poecdn.com/") || icon.starts_with("http://localhost:80/images/poe2-art/"), "{icon}");
     }
     #[gpui::test]
+    fn a_sure_answer_goes_first_poe1(cx: &mut TestAppContext) { a_sure_answer_goes_first(Game::Poe1, cx) }
+    #[gpui::test]
     fn a_sure_answer_goes_first_poe2(cx: &mut TestAppContext) { a_sure_answer_goes_first(Game::Poe2, cx) }
 
     #[gpui::test]
@@ -352,11 +357,27 @@ mod tests {
         o.all_there();
     }
     #[gpui::test]
+    fn no_picture_says_nothing(cx: &mut TestAppContext) {
+        let mut o = open(Game::Poe2, Some(Arc::new(|_| json!({ "ranked": null, "reason": "no-art" }))), cx);
+        o.heard();
+        o.hold();
+        assert_eq!((o.guess(), o.note()), (Guess::None, None));
+        o.all_there();
+    }
+    #[gpui::test]
     fn a_look_that_breaks_says_nothing(cx: &mut TestAppContext) {
         let mut o = open(Game::Poe2, Some(Arc::new(|_| panic!("the look broke"))), cx);
         o.heard();
         o.hold();
         assert_eq!((o.guess(), o.note()), (Guess::None, None));
+        o.all_there();
+    }
+    #[gpui::test]
+    fn nobody_to_ask(cx: &mut TestAppContext) {
+        let mut o = open(Game::Poe2, None, cx);
+        assert_eq!(o.guess(), Guess::None);
+        o.hold();
+        assert_eq!(o.note(), None);
         o.all_there();
     }
 
@@ -377,6 +398,8 @@ mod tests {
         assert!(o.note().unwrap().starts_with("Best match: ") && o.note().unwrap().contains(&last.name));
         o.all_there();
     }
+    #[gpui::test]
+    fn a_late_answer_marks_its_tile_where_it_is_poe1(cx: &mut TestAppContext) { a_late_answer_marks_its_tile_where_it_is(Game::Poe1, cx) }
     #[gpui::test]
     fn a_late_answer_marks_its_tile_where_it_is_poe2(cx: &mut TestAppContext) { a_late_answer_marks_its_tile_where_it_is(Game::Poe2, cx) }
 

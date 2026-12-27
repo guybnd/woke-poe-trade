@@ -32,6 +32,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn keys() {
+        assert_eq!(no_trade_key("22(15-30)% increased x"), "#% increased x");
+        assert_eq!(no_trade_key("+1.5(-2--1) to x \u{2014} Unscalable Value"), "+# to x");
+    }
+
+    #[test]
     fn only_a_uniques_own_line() {
         let known = HashSet::from(["Has # Sockets".to_string()]);
         let mut item = ParsedItem { rarity: Some(ItemRarity::Unique), ..Default::default() };

@@ -689,6 +689,24 @@ mod tests {
         for poe2 in [false, true] { assert_eq!(gets(&page(poe2)), words) }
     }
     #[test]
+    fn a_window_that_stays_empty_is_told_with_its_cause() {
+        let k = || "woke-map-mods".to_string();
+        let kept = std::env::temp_dir().join("woke-pages-empty");
+        let page = Pages::new(Options {
+            page: kept.clone(), kept: kept.clone(), poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Heard::new(),
+        }, Arc::new(|_| ()));
+        let said = |v: Value| page.hear(&format!("!{v}"));
+        assert_eq!(said(json!({ "came": k(), "took": "t" })), Said::Filled { kind: k(), took: "t".into() });
+        assert_eq!(said(json!({ "empty": k(), "took": "t", "why": "no frames" })), Said::Empty { kind: k(), took: "t".into(), why: "no frames".into(), after: String::new() });
+        assert_eq!(said(json!({ "helped": k(), "step": "s" })), Said::Helped { kind: k(), step: "s".into() });
+        assert_eq!(said(json!({ "showAgain": k() })), Said::ShowAgain { kind: k() });
+        assert_eq!(said(json!({ "stuck": k(), "holds": null })), Said::Stuck { kind: k(), holds: None });
+        assert_eq!(said(json!({ "search": "mirror", "typed": true })), Said::Search { text: "mirror".into(), typed: true });
+        assert_eq!(said(json!({ "search": "" })), Said::Search { text: String::new(), typed: false });
+        assert_eq!(said(json!({ "stuck": k(), "holds": "a site" })), Said::Stuck { kind: k(), holds: Some("a site".into()) });
+    }
+    #[test]
     fn files_stay_in_their_folder() {
         let at = |p: &str| under(Path::new("C:/page"), p);
         assert_eq!(at("/images/a%20b.png"), Some(PathBuf::from("C:/page").join("images").join("a b.png")));

@@ -252,6 +252,13 @@ mod tests {
     }
 
     #[test]
+    fn variants_read_as_level_and_quality() {
+        assert_eq!(parse_variant(Some("21/20c")), Some((21, 20, true)));
+        assert_eq!(parse_variant(Some("3")), Some((3, 0, false)));
+        for bad in ["", "c", "a/20", "20/", "20/20/1"] { assert_eq!(parse_variant(Some(bad)), None, "{bad}") }
+    }
+
+    #[test]
     fn versions_line_up_by_level_and_quality() {
         let v = versions();
         assert_eq!(v.iter().map(|v| v.key.as_str()).collect::<Vec<_>>(), ["1", "1/20", "20/20", "20/20c", "20/23c", "21/20c", "20/20"]);
@@ -277,4 +284,9 @@ mod tests {
         assert!(vaal_ev(&list(&[row("20/20", 5.)], &[], OWN), None, false).is_none());
     }
 
+    #[test]
+    fn words() {
+        assert_eq!(signed(-12., |v| format!("{v} c")), "−12 c");
+        assert_eq!(chance(0.0125), "1.3%");
+    }
 }

@@ -141,4 +141,14 @@ mod tests {
         assert_eq!(t.joins.iter().map(|j| (j.step, j.handle)).collect::<Vec<_>>(), [(3, 0), (4, 3), (5, 4)]);
         assert_eq!(t.tiles.iter().filter(|t| t.ghost).map(|t| t.step).collect::<Vec<_>>(), [1, 2]);
     }
+    #[test]
+    fn right_end_in_fours() {
+        assert_eq!(right_end(60., 150.), 150.);
+        assert!((right_end(100., 150.) - 600.).abs() < 1e-6);
+    }
+    #[test]
+    fn labels_apart() {
+        assert_eq!(spread(&[(10., 40.), (20., 40.)], 200., 3.), Some(vec![0., 43.]));
+        assert_eq!(spread(&[(10., 40.), (20., 40.)], 60., 3.), None);
+    }
 }

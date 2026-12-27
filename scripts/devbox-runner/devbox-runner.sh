@@ -1,5 +1,5 @@
 #!/bin/bash
-# GitHub Actions runners for the Tests workflow on the devbox (Linux). Each runs
+# GitHub Actions runners for the Tests workflow and the native app's check on the devbox (Linux). Each runs
 # in its own container: see Dockerfile, and "Runners on the devbox" in DEVELOPING.md.
 #
 #   devbox-runner.sh build      build the image and check the guard in it
@@ -120,6 +120,8 @@ has () { sudo docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
 unfinished () {
   for s in queued in_progress; do
     gh api "repos/$SLUG/actions/workflows/test.yml/runs?status=$s&per_page=100" --jq ".workflow_runs[] | select(.created_at <= \"$1\") | .id"
+    # GitHub knows this one only once it has run.
+    gh api "repos/$SLUG/actions/workflows/native-check.yml/runs?status=$s&per_page=100" --jq ".workflow_runs[] | select(.created_at <= \"$1\") | .id" 2> /dev/null || true
   done
 }
 

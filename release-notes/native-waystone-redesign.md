@@ -1,0 +1,2 @@
+- **Maps and waystones in Price check:** drag, scroll or type any number, higher than your own item's too; its own number stays in sight. The Pseudo / Bulk switch is gone: Search and Search bulk use the same filters. New signs for the numbers, Must and Never named above their buttons, and the mod list sorts by what a mod adds (PoE 2), or by name or rating (PoE 1). PoE 2 keeps only your own saved searches as buttons.
+- **Search bulk:** shows sellers with 5 or more. Scroll or drag the number on the button for 2 to 50. When few have that many, one click shows the rest.
