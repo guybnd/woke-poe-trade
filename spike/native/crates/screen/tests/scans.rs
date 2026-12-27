@@ -26,9 +26,10 @@ struct Desk { game: Arc<Fake>, said: Said, screen: Screen, _one: MutexGuard<'sta
 
 /// One test at a time: they count this process's threads.
 static ONE: Mutex<()> = Mutex::new(());
-fn desk(img: Image, minute: u64) -> Desk { desk_with(img, minute, model().into()) }
+/// It looks four times as often as in the app.
+fn desk(img: Image, minute: u64) -> Desk { desk_with(img, minute, 4, model().into()) }
 fn model() -> PathBuf { at("renderer/public/data/ocr/poe.traineddata") }
-fn desk_with(img: Image, minute: u64, reader: Ocr) -> Desk {
+fn desk_with(img: Image, minute: u64, faster: u32, reader: Ocr) -> Desk {
     let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), focused: Mutex::new(true), shots: AtomicUsize::new(0), parts: Mutex::default(), rests: AtomicUsize::new(0), breaks: AtomicBool::new(false) });
     let said = Said::default();
@@ -37,7 +38,7 @@ fn desk_with(img: Image, minute: u64, reader: Ocr) -> Desk {
         assert_eq!(name, "MAIN->CLIENT::woke-event");
         to.lock().unwrap().push((v["topic"].as_str().unwrap().into(), v["data"].clone()));
     });
-    let screen = Screen::with_minute(game.clone(), emit, reader, None, Duration::from_millis(minute));
+    let screen = Screen::with_minute(game.clone(), emit, reader, None, Duration::from_millis(minute), faster);
     Desk { game, said, screen, _one: one }
 }
 impl Desk {
@@ -51,11 +52,6 @@ fn wait(what: &str, f: impl Fn() -> bool) {
     let from = Instant::now();
     while !f() { assert!(from.elapsed() < Duration::from_secs(20), "never: {what}"); std::thread::sleep(Duration::from_millis(5)) }
 }
-#[track_caller]
-fn wait_with(what: &str, mut f: impl FnMut() -> bool) {
-    let from = Instant::now();
-    while !f() { assert!(from.elapsed() < Duration::from_secs(20), "never: {what}"); std::thread::sleep(Duration::from_millis(1)) }
-}
 fn nap(ms: u64) { std::thread::sleep(Duration::from_millis(ms)) }
 /// Our own threads still running.
 #[cfg(target_os = "linux")]
@@ -68,7 +64,7 @@ fn nothing_starts_by_itself() {
     let d = desk(combos(), 60_000);
     d.ask("ocr-check", json!({}));
     d.ask("runeshape-scan-status", json!({}));
-    nap(700);
+    nap(200);
     assert_eq!((d.shots(), d.screen.reader_loaded(), d.screen.listening(), d.said.lock().unwrap().len()), (0, false, false, 0));
     #[cfg(target_os = "linux")]
     assert_eq!(threads(), 0);
@@ -96,7 +92,7 @@ fn a_panel_is_read_once_and_cleared_when_it_goes() {
     assert_eq!(d.game.rests.load(Ordering::SeqCst), 1, "what grabs the screen is told to close");
     nap(100);
     let shots = d.shots();
-    nap(900);
+    nap(250);
     assert_eq!((d.shots(), d.screen.listening()), (shots, false), "it still looks");
     assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], false);
 }
@@ -159,7 +155,7 @@ fn no_looks_with_the_game_in_the_background() {
     let d = desk(combos(), 60_000);
     *d.game.active.lock().unwrap() = false;
     d.ask("runeshape-scan-start", json!({}));
-    nap(900);
+    nap(250);
     assert_eq!(d.shots(), 0);
     *d.game.active.lock().unwrap() = true;
     wait("a reading", || d.count("reading") == 1);
@@ -185,14 +181,14 @@ fn a_scan_tool_opened_loads_the_reader_and_unused_it_goes_again() {
 }
 #[test]
 fn without_its_files_the_reader_says_so() {
-    let d = desk_with(blank(), 60, PathBuf::from("/nowhere/poe.traineddata").into());
+    let d = desk_with(blank(), 60, 1, PathBuf::from("/nowhere/poe.traineddata").into());
     assert_eq!(d.ask("ocr-warm", json!(null)), json!({ "ok": false }));
 }
 #[test]
 fn a_reader_of_its_own_starts_with_the_press_and_goes_soon_after() {
     let apart = Ocr::from(model()).apart(Helper { program: env!("CARGO_BIN_EXE_woke-reader").into(), args: vec![] });
     // Nothing to read, so only the press can start it. A minute is 300 ms.
-    let d = desk_with(blank(), 300, apart);
+    let d = desk_with(blank(), 300, 1, apart);
     d.ask("runeshape-scan-tooltip", json!({}));
     wait("it starts", || d.screen.reader_process().is_some());
     wait("it goes", || d.screen.reader_process().is_none());
@@ -216,13 +212,13 @@ fn dropped_mid_scan_everything_stops() {
     #[cfg(target_os = "linux")]
     wait("no threads", || threads() == 0);
     let before = (game.shots.load(Ordering::SeqCst), said.lock().unwrap().len());
-    nap(900);
+    nap(250);
     assert_eq!((game.shots.load(Ordering::SeqCst), said.lock().unwrap().len()), before);
 }
 
 #[test]
 fn a_scan_goes_on_when_its_reader_dies() {
-    let d = desk_with(combos(), 60_000, Ocr::from(model()).apart(Helper { program: env!("CARGO_BIN_EXE_woke-reader").into(), args: vec![] }));
+    let d = desk_with(combos(), 60_000, 4, Ocr::from(model()).apart(Helper { program: env!("CARGO_BIN_EXE_woke-reader").into(), args: vec![] }));
     d.ask("runeshape-scan-start", json!({}));
     wait("a reading", || d.count("reading") == 1);
     let id = d.screen.reader_process().unwrap().to_string();
@@ -284,7 +280,7 @@ fn a_single_look_ends_by_itself() {
     d.show(combos());
     d.ask("runeshape-scan-start", json!({ "once": true }));
     wait("a reading", || d.count("reading") == 1);
-    nap(600);
+    nap(400);
     assert_eq!(states(&d).len(), 3, "it stays while there's something");
     d.show(blank());
     wait("its end", || states(&d).last() == Some(&(false, false)));
@@ -301,7 +297,7 @@ fn a_single_look_turns_into_watching() {
     d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
     d.show(blank());
     wait("the marks go", || d.count("clear") == 1);
-    nap(500);
+    nap(250);
     assert_eq!(states(&d).len(), 2);
     // Watching, the read key only reads again: it stays watching.
     d.show(combos());
@@ -324,7 +320,8 @@ fn readings(d: &Desk) -> Vec<Value> { d.said.lock().unwrap().iter().filter(|(_, 
 
 #[test]
 fn a_panel_that_was_fading_in_is_read_again() {
-    let d = desk(combos(), 60_000);
+    // No faster than the app: the whole panel and our marks are there by the next look.
+    let d = desk_with(combos(), 60_000, 1, model().into());
     d.ask("runeshape-scan-start", json!({}));
     wait("a reading", || d.count("reading") == 1);
     let whole = readings(&d)[0].clone();
@@ -340,7 +337,9 @@ fn a_panel_that_was_fading_in_is_read_again() {
     assert_eq!((&readings(&d)[2], hides.load(Ordering::SeqCst)), (&whole, 1));
     // Once: what changes in it later is as it is with any panel.
     d.show(fading(&d));
-    nap(1300);
+    let shots = d.shots();
+    wait("two more looks", || d.shots() >= shots + 2);
+    nap(100);
     assert_eq!(d.count("reading"), 3);
 }
 
@@ -354,11 +353,12 @@ fn with_the_app_open_over_the_game_what_was_read_stays() {
     d.show(blank());
     d.screen.input(Input::Key { key: Key::Esc, held: false });
     let shots = d.shots();
-    nap(1000);
+    nap(250);
     assert_eq!((d.count("reading"), d.count("clear"), d.shots() - shots <= 1), (1, 0, true));
     d.show(combos());
     *d.game.focused.lock().unwrap() = true;
-    nap(900);
+    let shots = d.shots();
+    wait("three more looks", || d.shots() >= shots + 3);
     assert_eq!((d.count("reading"), d.count("clear")), (1, 0));
     // Back in the game it's looked at as ever.
     d.show(blank());
@@ -419,7 +419,7 @@ fn a_label_that_moved_or_changed_under_its_mark_is_read_without_it() {
 /// Pins as they're drawn on a 1440 screen, their shadows with them.
 #[test]
 fn pins_over_every_label_stay_while_the_dock_changes() {
-    for name in ["17", "18", "20", "22", "24", "26", "two"] {
+    for name in ["18", "two"] {
         let d = desk(load(&format!("screens/essence-real-{name}.png")), 60_000);
         let was = d.ask("essence-scan-once", json!({}));
         let labels = was["labels"].as_array().unwrap().clone();

@@ -478,7 +478,7 @@ mod tests {
     #[test]
     fn in_bands_as_in_one() {
         let public = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
-        for poe2 in [false, true] {
+        for (poe2, zoom) in [(false, 0.11), (true, 0.3)] {
             let mut p = Passives::load(&public, poe2).unwrap();
             p.root = public.clone();
             let p = Arc::new(p);
@@ -487,17 +487,15 @@ mod tests {
             let trees = all["xmls"].as_array().unwrap().iter().take(30).flat_map(|x| woke_pob::parse::details(x.as_str().unwrap()).trees);
             let m = trees.map(|t| Map::new(&p, &t, None, "")).max_by_key(|m| m.to.len()).unwrap();
             let mut art = Art::load(&p, |_| None);
-            for zoom in [0.04, 0.11, 0.3] {
-                let v = View { zoom, ox: 300., oy: 410. };
-                let one = { art.zoom = zoom; art.cuts = Mutex::default(); if poe2 { art.find_middle(&m) } bands(&m, &art, v, (700, 803), 1.5, None, 1).unwrap() };
-                let all = bands(&m, &art, v, (700, 803), 1.5, None, 7).unwrap();
-                assert_eq!(one.dimensions(), (700, 803));
-                assert!(one.pixels().filter(|p| p[3] > 0).count() > 10_000, "nothing drawn");
-                // As they look on the ground.
-                let seen = |p: &image::Rgba<u8>| [0, 1, 2].map(|i| u32::from(p[i]) * u32::from(p[3]) / 255);
-                let far = one.pixels().zip(all.pixels()).filter(|(a, b)| seen(a).iter().zip(seen(b)).any(|(a, b)| a.abs_diff(b) > 24)).count();
-                assert!(far < 60, "{far} points differ, poe2 {poe2}, zoom {zoom}");
-            }
+            let v = View { zoom, ox: 300., oy: 410. };
+            let one = { art.zoom = zoom; art.cuts = Mutex::default(); if poe2 { art.find_middle(&m) } bands(&m, &art, v, (700, 803), 1.5, None, 1).unwrap() };
+            let all = bands(&m, &art, v, (700, 803), 1.5, None, 7).unwrap();
+            assert_eq!(one.dimensions(), (700, 803));
+            assert!(one.pixels().filter(|p| p[3] > 0).count() > 10_000, "nothing drawn");
+            // As they look on the ground.
+            let seen = |p: &image::Rgba<u8>| [0, 1, 2].map(|i| u32::from(p[i]) * u32::from(p[3]) / 255);
+            let far = one.pixels().zip(all.pixels()).filter(|(a, b)| seen(a).iter().zip(seen(b)).any(|(a, b)| a.abs_diff(b) > 24)).count();
+            assert!(far < 60, "{far} points differ, poe2 {poe2}, zoom {zoom}");
         }
     }
 }

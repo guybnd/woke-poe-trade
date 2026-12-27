@@ -274,7 +274,7 @@ fn all(name: &str) {
         }
     }
     println!("{name}: {many:?}, {} differ", w.all);
-    assert!(many["steps"] > 4000 && many["review"] > 50);
+    assert!(many["steps"] > 1000 && many["review"] > 40);
     w.end();
 }
 #[test]

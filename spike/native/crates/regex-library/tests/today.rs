@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use std::io::Read;
 use woke_regex_library::list::{Library, Sort};
 use woke_regex_library::text::{self, Marks};
-use woke_regex_library::{KIND, poe2, save, site, starters};
+use woke_regex_library::{poe2, save, site};
 
 fn answers(kind: &str) -> Vec<Value> {
     let mut text = String::new();

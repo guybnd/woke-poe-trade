@@ -65,7 +65,7 @@ fn index_in(text: io::Result<Vec<u8>>) -> io::Result<Index> {
 /// The same with the line held, to write it next.
 fn read_to_write(disk: &Disk) -> io::Result<Index> {
     let at = dir(disk).join(INDEX);
-    match index_in(files::bytes(&at)) {
+    match index_in(files::bytes(&at, disk.waits)) {
         // Set aside, never written over. The copies stay where they are.
         Err(e) if e.get_ref().is_some_and(|e| e.is::<serde_json::Error>()) || e.kind() == io::ErrorKind::InvalidData => std::fs::rename(&at, dir(disk).join(format!("index-broken-{}.json", now()))).map(|()| Index::new()),
         done => done,
@@ -82,7 +82,7 @@ fn write(disk: &Disk, index: &Index) -> io::Result<()> { put_through(&dir(disk).
 fn keep(disk: &Disk, k: &mut Kept, held: Option<&[u8]>, needed: Option<&str>) -> io::Result<(Vec<Copy>, bool)> {
     let Some(held) = held.filter(|h| !h.is_empty()) else { return Ok((vec![], false)) };
     let m = mark(held);
-    if k.ours.contains(&m) || k.copies.iter().any(|c| c.mark == m && files::bytes(&dir(disk).join(&c.file)).is_ok_and(|b| b == held)) { return Ok((vec![], false)) }
+    if k.ours.contains(&m) || k.copies.iter().any(|c| c.mark == m && files::bytes(&dir(disk).join(&c.file), disk.waits).is_ok_and(|b| b == held)) { return Ok((vec![], false)) }
     let dir = dir(disk);
     std::fs::create_dir_all(&dir)?;
     let at = now();
@@ -101,7 +101,7 @@ fn there(e: io::Error) -> io::Error { io::Error::new(e.kind(), format!("what is 
 /// `last` runs once the copy is safe, right before the file changes.
 fn swap(disk: &Disk, path: &Path, bytes: &[u8], mut index: Index, back: Option<&str>, last: impl FnOnce()) -> io::Result<(bool, bool)> {
     woke_home::allow("a filter to write", path);
-    let held = match files::bytes(path) { Ok(b) => Some(b), Err(e) if e.kind() == io::ErrorKind::NotFound => None, Err(e) => return Err(there(e)) };
+    let held = match files::bytes(path, disk.waits) { Ok(b) => Some(b), Err(e) if e.kind() == io::ErrorKind::NotFound => None, Err(e) => return Err(there(e)) };
     let ours = back.is_none();
     let (never, waited) = index.get(&key(path)).map_or((true, false), |k| (k.never, k.back));
     let k = index.entry(key(path)).or_default();
@@ -134,7 +134,7 @@ pub(crate) fn put(disk: &Disk, path: &Path, text: &str, place: Place, first: imp
     let done = l.get_or_insert_default();
     if done.get(&key(path)).is_some_and(|d| *d > place.at) { return Ok(Wrote { late: true, ..Wrote::default() }) }
     let index = read_to_write(disk).map_err(there)?;
-    if !place.yours && waits(&index, path, files::bytes).map_err(there)?.is_some() { return Ok(Wrote { waits: true, ..Wrote::default() }) }
+    if !place.yours && waits(&index, path, |p| files::bytes(p, disk.waits)).map_err(there)?.is_some() { return Ok(Wrote { waits: true, ..Wrote::default() }) }
     let (new, kept) = swap(disk, path, text.as_bytes(), index, None, first)?;
     done.insert(key(path), place.at);
     Ok(Wrote { new, kept, ..Wrote::default() })
@@ -145,7 +145,7 @@ pub fn put_back(disk: &Disk, b: &Before, place: Place) -> io::Result<()> {
     let done = l.get_or_insert_default();
     woke_home::allow("the filter to put back", &b.path);
     if !b.path.parent().is_some_and(Path::is_dir) { return Err(io::Error::new(io::ErrorKind::NotFound, "its folder is gone")) }
-    let bytes = files::bytes(&dir(disk).join(&b.file))?;
+    let bytes = files::bytes(&dir(disk).join(&b.file), disk.waits)?;
     let index = read_to_write(disk)?;
     let known = index.get(&key(&b.path)).and_then(|k| Some(k.copies.iter().find(|c| c.file == b.file)?.mark.clone()));
     if known.as_ref() != Some(&mark(&bytes)) { return Err(io::Error::new(io::ErrorKind::InvalidData, "the copy was changed or damaged")) }
@@ -293,7 +293,8 @@ mod tests {
     #[test]
     fn a_file_that_cant_be_read_stays() {
         both(|g| {
-            let s = Stand::new("unread", g, b"yours");
+            let mut s = Stand::new("unread", g, b"yours");
+            s.disk.waits = &[1];
             s.save("one");
             std::fs::remove_file(s.path()).unwrap();
             // Stands for any: there, and no bytes to be had.

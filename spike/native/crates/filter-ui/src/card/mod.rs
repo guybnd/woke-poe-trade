@@ -33,7 +33,7 @@ use woke_loot::compose::Built;
 use woke_loot::doc::Doc;
 use woke_loot::edits::{self, Edit, What};
 use woke_loot::history::Part;
-use woke_loot::matcher::Facts;
+use woke_loot::matcher::{Facts, Matcher};
 use woke_loot::rows::Row;
 use woke_loot::weight_settings::{BaseMode, Weights};
 use woke_ui::art;
@@ -251,7 +251,7 @@ impl ItemCard {
         let (facts, prices) = (facts.clone(), f.currency().on);
         let job = cx.background_spawn(async move {
             let found = altf::find(&built, &facts, prices);
-            let older = old.and_then(|o| altf::in_older(&built, &o, &facts, found.row.as_ref()));
+            let older = old.and_then(|o| altf::in_older(&built, &Matcher::new(built.game, &o), &facts, found.row.as_ref()));
             (found, older)
         });
         self.finding = Some(cx.spawn(async move |this, cx| {

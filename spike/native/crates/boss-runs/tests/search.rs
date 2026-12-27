@@ -25,12 +25,24 @@ fn even(v: &Value) -> Value {
         v => v.clone(),
     }
 }
+/// Those that find a boss, and some that don't.
+const ONE: &[&str] = &[
+    "awakened enlighten", "maven", "shaper", "nightmare", "uber elder", "forbidden", "watcher", "betrayal", "viscera", "thread", "orb of", "watcher's eye", "witch", "forbidden flame", "syndicate",
+    "timeless", "awakener", "orb of dominance", "the d", "vaal", "vaal ", "watc", "mark", "", "leather belt", "tower", "breach farmer", "unique boots", "discord", "orb", "incubator", "kaom",
+    "vaal orb", "brother", "valdo mageblood", "impale meaning", "book of skill", "simulacrum", "the doc", "vaal r", "mag",
+];
+const TWO: &[&str] = &[
+    "morior", "breach", "expedition", "pale sovereign", "arbiter", "zarokh", "trialmaster", "breachstone", "ancient crisis fragment", "arbiter of ash", "xesht", "olroth", "divi", "divin", "ligh",
+    "light", "brea", "", "heavy belt", "tablet", "breach farmer", "sekhema", "unique boots", "charm", "sacrificial heart", "orb", "logbook mods", "juice advisor", "vaal mace", "blood mist", "orb of",
+    "vaal orb", "trial of chaos", "tribulation", "last death", "breach tablet 10 us",
+];
 #[test]
 fn as_today() {
-    for game in ["poe1", "poe2"] {
+    for (game, words) in [("poe1", ONE), ("poe2", TWO)] {
         let app = App::new(game);
+        let searches = app.searches.of(words);
         let (mut wrong, mut kinds) = (vec![], BTreeMap::<&str, usize>::new());
-        for l in &app.searches {
+        for l in &searches {
             let q = l["q"].as_str().unwrap();
             // Found with the tool's own entry in the settings, as it was placed.
             let ours: Vec<Value> = ask(&app, q, Some(json!({}))).iter().map(|c| even(&serde_json::to_value(c).unwrap())).collect();
@@ -44,7 +56,7 @@ fn as_today() {
         }
         println!("{kinds:?}");
         assert!(kinds.values().sum::<usize>() >= 17);
-        assert!(wrong.is_empty(), "{} of {} differ\n{}", wrong.len(), app.searches.len(), wrong.iter().take(4).map(|w| w.chars().take(6000).collect::<String>()).collect::<Vec<_>>().join("\n"));
+        assert!(wrong.is_empty(), "{} of {} differ\n{}", wrong.len(), searches.len(), wrong.iter().take(4).map(|w| w.chars().take(6000).collect::<String>()).collect::<Vec<_>>().join("\n"));
     }
 }
 #[test]

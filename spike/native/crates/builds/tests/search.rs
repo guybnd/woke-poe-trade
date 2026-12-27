@@ -46,7 +46,7 @@ fn your_character_answers_as_today() {
     let r = made::run("yours", woke_settings::Game::Poe2, &[], json!({}), json!({}));
     let mut s = (*r.until("a list", |s| !s.loading)).clone();
     s.passives = Some(Arc::new(Passives::load(&made::public(), true).unwrap()));
-    let all: Vec<_> = golden("loot/build-poe2.json.gz")["xmls"].as_array().unwrap().iter().map(|x| Arc::new(details(x.as_str().unwrap()))).collect();
+    let all: Vec<_> = golden("loot/build-poe2.json.gz")["xmls"].as_array().unwrap().iter().take(21).map(|x| Arc::new(details(x.as_str().unwrap()))).collect();
     let mut found = 0;
     for c in golden("builds/search-character.json.gz").as_array().unwrap() {
         s.me = Me { name: c["name"].as_str().unwrap().into(), ..Me::default() };

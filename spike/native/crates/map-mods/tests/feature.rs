@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_feature::*;
 use woke_map_mods::entry::Entry;
-use woke_map_mods::feature::{FOLDS, CARD, Card, Count, Do, KIND, List, MapMods, Shown};
+use woke_map_mods::feature::{CARD, Card, Count, Do, KIND, List, MapMods, Shown};
 use woke_map_mods::poe2::trials::Danger;
 use woke_map_mods::token::Min;
 use woke_price::maps::settings::Rating;
@@ -34,13 +34,12 @@ impl Fake {
 }
 struct Play { app: Arc<Fake>, all: Features, h: Handle<MapMods> }
 impl Play {
-    fn new(game: Game, widgets: Value, league: &str) -> Play { Play::after(game, widgets, league, None) }
-    /// `open`: how the presets' fold was left in today's app.
-    fn after(game: Game, widgets: Value, league: &str, open: Option<&'static str>) -> Play {
+    fn new(game: Game, widgets: Value, league: &str) -> Play { Play::made(game, widgets, league, MapMods::new) }
+    fn made(game: Game, widgets: Value, league: &str, make: fn() -> MapMods) -> Play {
         let app = Arc::new(Fake::default());
         *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": widgets, "woke": { "off": [] } }));
         let all = Features::new(app.clone(), Played::new(game, league));
-        let h = all.add(move || MapMods::after(Box::new(move |k| open.filter(|_| k == FOLDS[usize::from(game == Game::Poe2)]).map(Into::into))));
+        let h = all.add(make);
         let p = Play { app, all, h };
         p.told();
         p
@@ -272,7 +271,8 @@ fn the_paste_key_is_there_while_a_mod_is_rated() {
         let w = json!({ "wmId": 77, "wmType": KIND, "wmTitle": "Map mods", "wmFlags": ["invisible-on-blur"], "wmWants": "hide", "hotkey": "Alt + M", "regexHotkey": "Ctrl + Alt + J", "regexText": "", "poe2": own });
         all["widgets"].as_array_mut().unwrap().retain(|w| w["wmType"] != KIND);
         all["widgets"].as_array_mut().unwrap().push(w);
-        let p = Play::new(game, all["widgets"].clone(), "Mirage");
+        // The app waits 8 s before its first look.
+        let p = Play::made(game, all["widgets"].clone(), "Mirage", || MapMods::new().first(Duration::from_millis(20)));
         let pastes = |p: &Play| { let mut now = all.clone(); now["widgets"] = p.app.settings()["widgets"].clone(); woke_settings::Settings::new(game, now).shortcuts().into_iter().find(|s| s.shortcut == "Ctrl + Alt + J").map(|s| format!("{:?}", s.action)) };
         let until = |what: &str, ok: &dyn Fn(Option<&str>) -> bool| {
             let end = Instant::now() + Duration::from_secs(10);

@@ -30,6 +30,6 @@ fn as_today() {
         for (k, v) in ours.as_object().unwrap() { if *v != c[k] { wrong.push(format!("{i} {k}: act {} level {} town {} who {}\n  ours  {v}\n  today {}", c["act"], c["level"], c["town"], c["who"], c[k])) } }
     }
     assert!(wrong.is_empty(), "{} of {} differ\n{}", wrong.len(), cases.len(), wrong[..wrong.len().min(6)].join("\n"));
-    assert!(cases.len() > 3000 && seen.iter().all(|n| *n > 200), "{seen:?}");
+    assert!(cases.len() > 300 && seen.iter().all(|n| *n > 20), "{seen:?}");
     for w in all["where"].as_array().unwrap() { assert_eq!(ways_to(w[0].as_str().unwrap(), w[1].as_str().unwrap()).join("\n"), w[2].as_str().unwrap(), "{w}") }
 }

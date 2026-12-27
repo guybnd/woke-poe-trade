@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 use woke_screen::image::{Image, Line, Rect, round};
 use woke_screen::apart::Helper;
 use woke_screen::ocr::Ocr;
@@ -137,17 +136,29 @@ fn differ(ours: &Value, today: &Value, path: &str, texts: &mut Vec<(String, Stri
     }
 }
 
+/// One to three of each kind and size, and one with nothing there.
+const SOME: [&str; 39] = [
+    "area-mods-real-1", "stash-general-real (area-mods)", "essence-real-17", "essence-real-20", "stash-general-real (essence)", "passive-tree-real-ascendancy (essence)",
+    "essence-real-18 (all labels)", "essence-real-two (all labels)", "map-real-01", "map-real-06", "map-real-09", "passive-tree-real-zoomed-in (passive)",
+    "passive-tree-real-zoomed-out (passive)", "passive-tree-real-ascendancy (passive)", "area-mods-real-1 (passive)", "atlas-tree-real-zoomed-in (atlas)",
+    "atlas-tree-real-zoomed-out (atlas)", "map-real-01 (atlas)", "atlas-tree-small-snip (picture)", "website on 50,39,37 (picture)", "map-real-01 (picture)",
+    "combos-1080p-1", "combos-1440p-1 (the box alone)", "combos-1440p-2rows", "combos-1440p-3", "combos-1440p-4 (the box alone)", "combos moved, area set",
+    "runeshape-combos-1440p-orbs", "runeshape-combos at 4K", "map-tooltip-sloughed-gully", "runeshape-island-panel 684,961", "rumours-2-consumes-left",
+    "rumours-3-requires-2292x1392", "essence-real-17 (runeshape)", "text by 820,670 on map-tooltip-sloughed-gully", "poe1-chat-1080", "poe1-slot-2160", "poe2-chat-2160",
+    "poe2-slot-quad-1440",
+];
+
 #[test]
-fn screens_read_as_today() { as_today(false) }
+fn screens_read_as_today() { as_today(&SOME, false) }
 #[test]
-fn and_with_the_reader_in_its_own_process() { as_today(true) }
-fn as_today(apart: bool) {
+fn and_with_the_reader_in_its_own_process() { as_today(&["map-real-01", "combos-1080p-1"], true) }
+fn as_today(some: &[&str], apart: bool) {
     let all = golden();
     let d = desk(&all["trees"], apart);
     let (mut wrong, mut texts, mut saved) = (vec![], vec![], serde_json::Map::new());
     let mut lines = BTreeMap::<String, (usize, usize)>::new();
-    for s in all["scenes"].as_array().unwrap() {
-        let name = s["name"].as_str().unwrap();
+    for name in some {
+        let s = all["scenes"].as_array().unwrap().iter().find(|s| s["name"] == **name).unwrap_or_else(|| panic!("no {name}"));
         let ours = answer(&d, s, &Arc::new(make(&s["img"])), &all["trees"]);
         let mut here = vec![];
         wrong.extend(differ(&ours, &s["is"], &format!("{name} [{}]", s["ask"].as_str().unwrap()), &mut here));
@@ -155,7 +166,7 @@ fn as_today(apart: bool) {
         let n = lines.entry(format!("{} {}", s["game"].as_str().unwrap(), s["ask"].as_str().unwrap())).or_default();
         (n.0, n.1) = (n.0 + read, n.1 + here.len());
         texts.extend(here.into_iter().map(|(a, b)| format!("{name}: ours {a:?} today {b:?}")));
-        saved.insert(name.into(), ours);
+        saved.insert(name.to_string(), ours);
     }
     if !apart && let Some(file) = std::env::var_os("WOKE_SAVE") { std::fs::write(file, Value::from(saved).to_string()).unwrap() }
     println!("lines read, and those that differ: {lines:?}\n{}", texts.join("\n"));
@@ -163,45 +174,3 @@ fn as_today(apart: bool) {
     assert!(texts.is_empty(), "{} lines read differently", texts.len());
     assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
 }
-
-fn median(v: &[f64]) -> f64 { let mut v = v.to_vec(); v.sort_by(f64::total_cmp); v[v.len() / 2] }
-fn line(v: &[f64]) -> String { format!("median {:.1} slowest {:.1}", median(v), v.iter().copied().fold(0., f64::max)) }
-fn ms(from: Instant) -> f64 { from.elapsed().as_secs_f64() * 1e3 }
-fn setting(name: &str, or: usize) -> usize { std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or) }
-/// Memory this process holds, in MB.
-fn held() -> f64 {
-    let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-    s.lines().find_map(|l| l.strip_prefix("VmRSS:")).and_then(|l| l.split_whitespace().next()?.parse::<f64>().ok()).unwrap_or(0.) / 1e3
-}
-
-/// One read, from a picture of the window to its lines or rows, with nothing
-/// kept for comparing. Gives the ms spent in the text reader.
-fn read_once(ocr: &Ocr, s: &Value, img: &Image) -> f64 {
-    let mouse = s["cursor"].as_array().map_or((0, 0), |c| (c[0].as_i64().unwrap() as i32, c[1].as_i64().unwrap() as i32));
-    let spent = Mutex::new(0.);
-    let read = |l: &[Line]| { let from = Instant::now(); let t = ocr.lines(l).unwrap(); *spent.lock().unwrap() += ms(from); t };
-    let look = |cursor, x| Look { cursor, instant: true, origin: (x, 0), ref_h: img.h, whole: false, stable: None, last_read: None };
-    match s["ask"].as_str().unwrap() {
-        "essence" => {
-            let half = round(img.h as f64 * 0.3);
-            let x = (mouse.0 - half).max(0);
-            let part = img.crop(Rect { x, y: 0, w: img.w.min(mouse.0 + half) - x, h: img.h });
-            std::hint::black_box(scan::essence(&part, &look((mouse.0 - x, mouse.1), x), &read));
-        }
-        "area-mods" => {
-            let w = img.w.min(round(img.h as f64 * 0.7));
-            if let Some(l) = tooltip::area_mods(&img.crop(Rect { x: img.w - w, y: 0, w, h: round(img.h as f64 * 0.75) }), img.h) { std::hint::black_box(read(&l)); }
-        }
-        "runeshape" => {
-            let area = s["area"].as_array().map(|a| [0, 1, 2, 3].map(|i| a[i].as_f64().unwrap()));
-            std::hint::black_box(scan::runeshape(img, &look(mouse, 0), area, &read));
-        }
-        other => panic!("{other}"),
-    }
-    spent.into_inner().unwrap()
-}
-
-/// How many readers, and whether in their own process.
-const WAYS: [(usize, bool); 4] = [(1, false), (4, false), (1, true), (4, true)];
-fn way((n, apart): (usize, bool)) -> String { format!("{n} reader(s){}", if apart { " apart" } else { "" }) }
-

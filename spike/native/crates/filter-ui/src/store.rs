@@ -107,7 +107,7 @@ pub fn checked(b: &Built) -> Result<String, String> {
 /// The folder, and an order for its writes: they run on other threads, and an
 /// older one never lands on a newer.
 #[derive(Clone)]
-pub struct Disk { pub dir: PathBuf, games: Option<Games>, turns: Arc<Turns> }
+pub struct Disk { pub dir: PathBuf, games: Option<Games>, turns: Arc<Turns>, /** How long a filter another program holds is waited for. A test waits less. */ pub(crate) waits: &'static [u64] }
 /// `home`: where the game keeps its settings, and filters unless you named another folder.
 #[derive(Clone)]
 struct Games { home: PathBuf, filters: PathBuf }
@@ -135,7 +135,7 @@ pub struct Turn { disk: Disk, name: String, n: u64 }
 impl Disk {
     /// `kept`: the app's own folder.
     pub fn new(kept: &Path, game: Game) -> Disk {
-        Disk { dir: kept.join("loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }), games: None, turns: Turns::of(kept, game) }
+        Disk { dir: kept.join("loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }), games: None, turns: Turns::of(kept, game), waits: files::TO_READ }
     }
     /// The app's own folder, as it was given.
     pub fn kept(&self) -> &Path { self.dir.parent().and_then(Path::parent).unwrap_or(&self.dir) }
