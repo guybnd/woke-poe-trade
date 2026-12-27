@@ -1,0 +1,101 @@
+//! Draws a module's views into picture files, off screen and without the app: `node tools/check.mjs` asks for them.
+//! In a module of its own, so that changing a view doesn't build the Windows side of the drawing again.
+//! A module with pictures has a `pictures.txt` and a test `pictures::draw`, as crates/panel has.
+use gpui::*;
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::time::Duration;
+use woke_net::art::Pictures;
+use woke_net::http::{Transport, WinHttp};
+
+/// What is done to a view once it stands: menus opened, words typed.
+pub type After = Box<dyn FnOnce(&mut Window, &mut App)>;
+pub struct Shot {
+    pub name: String,
+    pub size: (f32, f32),
+    pub open: Box<dyn FnOnce(&mut Window, &mut App) -> (AnyView, After)>,
+}
+
+/// Where a test finds what the app is given by its installer.
+pub struct Places { pub public: PathBuf, pub fixtures: PathBuf, assets: PathBuf, pub kept: PathBuf, out: PathBuf, only: Vec<String> }
+
+/// `WOKE_PICTURES`: the folder they go to, then parts of the names of those that are wanted, a `|` between them.
+pub fn places() -> Places {
+    let said = std::env::var("WOKE_PICTURES").expect("node tools/check.mjs draws these: WOKE_PICTURES=<folder>|<part of a name>|...");
+    let mut said = said.split('|').map(str::to_owned);
+    let native = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let at = |var: &str, own: &str| std::env::var_os(var).map_or_else(|| native.join(own), PathBuf::from);
+    let public = at("WOKE_NATIVE_DATA", "../../renderer/public");
+    Places { fixtures: public.join("../../testing/fixtures"), public, assets: at("WOKE_NATIVE_ASSETS", "out/assets"), kept: at("WOKE_NATIVE_KEPT", "out/kept"), out: said.next().unwrap().into(), only: said.collect() }
+}
+impl Places {
+    pub fn wants(&self, name: &str) -> bool { self.only.is_empty() || self.only.iter().any(|o| name.contains(o.as_str())) }
+}
+
+struct Shown(AnyView);
+impl Render for Shown { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { self.0.clone() } }
+
+/// Art being read now, and how much was asked for at all.
+static READING: AtomicUsize = AtomicUsize::new(0);
+static ASKED: AtomicUsize = AtomicUsize::new(0);
+/// So many windows at once: they wait for their art together, and each takes memory.
+const TOGETHER: usize = 8;
+
+/// Draws them all in one start, then ends the program: with 1 when one failed. On the main thread, as Windows wants it:
+/// `--test-threads=1`. Item art comes from testing/fixtures/icons, else from what was kept, else once from the game's
+/// picture site, as in the app.
+pub fn draw(at: Places, shots: Vec<Shot>) {
+    assert!(!shots.is_empty(), "no picture has that in its name");
+    std::fs::create_dir_all(&at.out).unwrap();
+    let (icons, kept) = (at.fixtures.join("icons"), Pictures { dir: at.kept.join("pictures"), http: WinHttp::new("woke pictures").ok().map(|h| Arc::new(h) as Arc<dyn Transport>) });
+    woke_ui::art::set_fetch(move |url| {
+        READING.fetch_add(1, SeqCst);
+        ASKED.fetch_add(1, SeqCst);
+        let found = url.split_once("poecdn.com/").and_then(|(_, p)| std::fs::read(icons.join(p)).ok()).or_else(|| kept.get(url));
+        READING.fetch_sub(1, SeqCst);
+        found
+    });
+    gpui_platform::application().run(move |cx| {
+        woke_ui::init(&at.assets, cx);
+        cx.spawn(async move |cx| {
+            let (mut failed, mut first) = (0, true);
+            let mut left = shots.into_iter().peekable();
+            while left.peek().is_some() {
+                let mut open = vec![];
+                for shot in left.by_ref().take(TOGETHER) {
+                    let full = size(px(shot.size.0), px(shot.size.1));
+                    let after = Rc::new(Cell::new(None));
+                    let keep = after.clone();
+                    let win = cx.open_window(WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),
+                        titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()
+                    }, move |w, cx| { let (view, then) = (shot.open)(w, cx); keep.set(Some(then)); cx.new(|_| Shown(view)) }).await.unwrap();
+                    win.update(cx, |_, w, cx| { w.resize(full); after.take().unwrap()(w, cx) }).unwrap();
+                    open.push((shot.name, AnyWindowHandle::from(win)));
+                }
+                // A drawing asks for the art it shows, and the next places what hangs on something drawn: until
+                // nothing new was asked for or is on its way, then once more. 10 s at most.
+                let (mut still, mut asked) = (0, usize::MAX);
+                for _ in 0..160 {
+                    for (_, win) in &open { win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap() }
+                    if still == 2 { break }
+                    cx.background_executor().timer(Duration::from_millis(60)).await;
+                    let now = ASKED.load(SeqCst);
+                    still = if now == asked && READING.load(SeqCst) == 0 { still + 1 } else { 0 };
+                    asked = now;
+                }
+                // The first one stays open: an app without a window ends.
+                for (name, win) in open {
+                    let file = at.out.join(format!("{name}.png"));
+                    let done = win.update(cx, |_, w, _| { let i = w.render_to_image(); if !first { w.remove_window() } i }).unwrap();
+                    if let Err(e) = done.and_then(|i| Ok(i.save(&file)?)) { failed += 1; eprintln!("{name}: {e}") }
+                    first = false;
+                }
+            }
+            std::process::exit((failed > 0) as i32)
+        }).detach();
+    });
+}

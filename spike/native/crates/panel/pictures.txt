@@ -1,0 +1,27 @@
+# What `examples/draw.rs` draws: name | game | item | height | steps, as Panel::show takes them.
+# The item: a file of testing/fixtures without .txt, or name: and what Ctrl search calls it.
+p1-details | poe1 | items/rare-body-armour-tiers | 1000 | details
+p1-menu | poe1 | items/rare-body-armour-tiers | 1000 | menu=Life
+p1-tiers | poe1 | items/rare-body-armour-tiers | 1000 | split=Life | menu=Life | tiers
+p1-add-list | poe1 | items/rare-body-armour-tiers | 1200 | type=maximum life
+p1-groups | poe1 | items/rare-body-armour-tiers | 1200 | add=maximum life | group=Count | add=fire res | add=cold res
+p1-group-menu | poe1 | items/rare-body-armour-tiers | 1000 | group=open
+p2-menu | poe2 | poe2/HighDamageRareItem | 1000 | menu=Damage
+p2-add-rune | poe2 | poe2/HighDamageRareItem | 1200 | type=iron rune
+p2-add-unusual | poe2 | poe2/HighDamageRareItem | 1200 | type=movement speed
+p2-weighted | poe2 | poe2/HighDamageRareItem | 1200 | add=attack speed | group=Not | add=reflect | group=Weighted sum | add=increased damage
+p2-grip | poe2 | pickers/poe2/grip-of-kulemak | 1000
+p2-grip-list | poe2 | pickers/poe2/grip-of-kulemak | 1000 | pick-type=
+p2-grip-off | poe2 | pickers/poe2/grip-of-kulemak | 1000 | pick-tick=Mana
+# The search box of maps and waystones: blank, filled, its list, a button's menu, a copied one.
+p1-map-blank | poe1 | name:Map | 800
+p2-map-blank | poe2 | name:Waystone (Tier 15) | 800
+p1-map-filled | poe1 | name:Map | 1000 | map=goal=Maps | map=has=Hexproof | map=not=Chilled Ground | map=not=Burning Ground | map=save=Mine
+p2-map-filled | poe2 | name:Waystone (Tier 15) | 1000 | map=goal=Rarity | map=has=Monster Damage Penetrates | map=not=Chilled Ground | map=not=Ignited Ground | map=save=Mine
+p1-map-list | poe1 | name:Map | 1000 | map=not=Chilled Ground | map=list=
+p2-map-list | poe2 | name:Waystone (Tier 15) | 1000 | map=not=Chilled Ground | map=list=
+p1-map-menu | poe1 | name:Map | 800 | map=save=Mine | map=farm-menu=Mine
+p2-map-menu | poe2 | name:Waystone (Tier 15) | 800 | map=replace=Rarity | map=farm-menu=Rarity
+p1-map-copied | poe1 | items/map-rare-t16-deadly | 1200 | map=goal=Currency
+p2-map-copied | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=goal=Rarity
+p1-map-many | poe1 | name:Map | 800 | map=many | map=kinds

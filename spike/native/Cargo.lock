@@ -8036,8 +8036,19 @@ dependencies = [
  "woke-choices",
  "woke-core",
  "woke-net",
+ "woke-pictures",
  "woke-price",
  "woke-settings",
+ "woke-ui",
+]
+
+[[package]]
+name = "woke-pictures"
+version = "0.0.0"
+dependencies = [
+ "gpui",
+ "gpui_platform",
+ "woke-net",
  "woke-ui",
 ]
 

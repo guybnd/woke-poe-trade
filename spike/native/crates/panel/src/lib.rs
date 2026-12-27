@@ -67,6 +67,8 @@ mod strips;
 mod travel;
 mod window;
 #[cfg(test)]
+mod pictures;
+#[cfg(test)]
 mod testing;
 mod worth;
 
