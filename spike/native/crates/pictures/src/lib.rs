@@ -43,6 +43,20 @@ static ASKED: AtomicUsize = AtomicUsize::new(0);
 fn no_mouse(w: &mut Window, cx: &mut App) {
     w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: point(px(-9999.), px(-9999.)), pressed_button: None, modifiers: Modifiers::none() }), cx);
 }
+/// What broke while it was drawn. The app draws a line of words there and goes on, but a picture of that line is no picture.
+static BROKE: AtomicUsize = AtomicUsize::new(0);
+fn count_broken() {
+    let before = std::panic::take_hook();
+    // Each round draws it again: the first few say it all.
+    std::panic::set_hook(Box::new(move |why| if BROKE.fetch_add(1, SeqCst) < 3 { before(why) }));
+}
+/// Ends the program: well only when all are drawn and nothing broke.
+fn end(failed: usize) -> ! {
+    let broke = BROKE.load(SeqCst);
+    if broke > 0 { eprintln!("Something panicked {broke} times while these were drawn: the first are above.") }
+    std::process::exit((failed + broke > 0) as i32)
+}
+
 /// So many windows at once: they wait for their art together, and each takes memory.
 #[cfg(not(target_os = "linux"))]
 const TOGETHER: usize = 8;
@@ -86,6 +100,7 @@ pub fn draw(at: Places, shots: Vec<Shot>) {
     assert!(!shots.is_empty(), "no picture has that in its name");
     std::fs::create_dir_all(&at.out).unwrap();
     art(&at);
+    count_broken();
     gpui_platform::application().run(move |cx| {
         woke_ui::init(&at.assets, cx);
         cx.spawn(async move |cx| {
@@ -118,7 +133,7 @@ pub fn draw(at: Places, shots: Vec<Shot>) {
                     first = false;
                 }
             }
-            std::process::exit((failed > 0) as i32)
+            end(failed)
         }).detach();
     });
 }
@@ -131,6 +146,7 @@ pub fn draw(at: Places, shots: Vec<Shot>) {
     assert!(!shots.is_empty(), "no picture has that in its name");
     std::fs::create_dir_all(&at.out).unwrap();
     art(&at);
+    count_broken();
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
     cx.allow_parking();
@@ -152,5 +168,5 @@ pub fn draw(at: Places, shots: Vec<Shot>) {
         if let Err(e) = cx.capture_screenshot(win.into()).and_then(|i| Ok(i.save(at.out.join(format!("{}.png", shot.name)))?)) { failed += 1; eprintln!("{}: {e}", shot.name) }
         cx.update(|cx| win.update(cx, |_, w, _| w.remove_window())).unwrap();
     }
-    std::process::exit((failed > 0) as i32)
+    end(failed)
 }
