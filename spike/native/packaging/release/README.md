@@ -11,7 +11,7 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 | `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |
 | `notes.md` | the text of the GitHub release |
 | `../real.json` | the real app: its names and addresses. `../last-of-today.mjs` sets the last version of today's app |
-| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with every test, in groups at the same time, and the signed build record. A new module is tested in the group `rest` by itself. The PC there is set to Melbourne time, which the recorded answers are from. Starts when something lands on a `native-release…` branch, or by hand; it can't make a release |
+| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with every test, in groups at the same time, and the signed build record. A new module is tested in the group `rest` by itself. The PC there is set to Melbourne time, which the recorded answers are from. Starts only by hand, once per release: a push or a merge starts nothing. It can't make a release |
 
 ## The number
 
@@ -52,10 +52,10 @@ So there are two shares, one for each app: `everybody` sets both to 100, `stop` 
 1. Master has the small `native-release.yml` that only refuses, and a `release.yml` and `discord-release.yml` that leave
    native's tags alone (branch `native-release-master`). GitHub starts by hand only what has a file there, and then runs
    the chosen branch's own.
-2. `gh workflow run native-release.yml --ref native-release-prep -f version=2.0.0 -f words="publish native 2.0.0"`:
-   GitHub builds and checks every file, signs the build record and keeps the files with the run. Without the words it is
+2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native 2.0.0"`:
+   GitHub builds and checks every file, signs the build record and keeps the files in a draft. Without the words it is
    a dry run that keeps nothing.
-3. `gh run download <run> -n native-release -D <folder>`, then `verify.mjs <folder> 2.0.0`, and the sums in SHA256SUMS.txt.
+3. `gh release download native-ahead-2.0.0 -D <folder>`, then `verify.mjs <folder> 2.0.0`, and the sums in SHA256SUMS.txt.
 4. Then, each line first without `--word`:
 
 ```sh
@@ -108,17 +108,23 @@ players report the same crash. The app sends nothing home: a fault is seen only 
 
 ## Every later release
 
-The build is there before anybody says go:
+Merging a feature starts nothing on GitHub. The long run happens once, when a release is asked for:
 
-1. The first line of `notes.md` names the new version. Without that, only the tests run.
-2. Push to the `native-release…` branch, the last commit without `[skip ci]`. GitHub builds the version that `notes.md` names and runs every
-   test, about half an hour. A newer push starts it again and ends the older one.
+1. Everything that goes in is on `native-release-prep`, and the first line of `notes.md` names the new version.
+2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"`. GitHub builds that
+   version and runs every test. It takes the branch as it is at that moment: what lands later isn't in it. To take
+   that in too, end the run with `gh run cancel <run>` and start it again. Without the words it is a dry run.
 3. The files wait in a draft release, `native-ahead-<version>`. Only who may write to the repository sees it, and it is
    never published itself. Until then, about a minute, they are on the run's page, which is public.
 4. `gh release download native-ahead-<version> -D <folder>`, `verify.mjs <folder> <version> <version before>`, then:
 
 A failed test stops the release: the files get no build record, and `testers` refuses files without one. A test that
 is wrong itself is put right first. For one that failed by chance: `gh run rerun <run> --failed`.
+
+The players' build is compiled from nothing every time. The tests keep other people's libraries, compiled, from one release
+to the next, one saved copy for each group. Only a `native-release…` branch saves them, and only when a library or
+the workflow changed. GitHub throws a copy out after 7 days without use; the tests then compile the libraries again,
+which takes some minutes more and changes nothing else.
 
 `testers <folder>`, then `everybody <version>`: native's players first, then those who still have today's app, and it
 becomes "latest". Each release needs its setup and `latest.yml` for them.

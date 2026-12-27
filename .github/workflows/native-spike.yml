@@ -8,8 +8,10 @@ on:
     paths: ['spike/native/**', '.github/workflows/native-spike.yml']
 permissions:
   contents: read
-# Saved builds are named dated-...: only a workflow that runs tools/keep-dates.mjs may save one
-# under that name. One saved without it would have the wrong dates, and old code could pass as built.
+# These branches only read saved builds, master's (native-head-start.yml there), and save none: GitHub
+# has room for 10 GB, and past that it throws out good ones. They are named dated-...: only a workflow
+# that runs tools/keep-dates.mjs may save one under that name. One saved without it would have the
+# wrong dates, and old code could pass as built.
 jobs:
   # Compile errors, as soon as possible.
   check:
@@ -25,7 +27,7 @@ jobs:
         working-directory: spike/native
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -50,7 +52,7 @@ jobs:
         working-directory: spike/native
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -128,7 +130,7 @@ jobs:
         working-directory: spike/native
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -175,7 +177,7 @@ jobs:
         working-directory: spike/native
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -316,7 +318,6 @@ jobs:
       # The price pictures' program in the same go: built after it, 22 modules would be compiled again.
       # The quick profile, everywhere in this job: after a small change it compiles in a fifth of the time.
       - run: cargo build --profile quick -p woke-app -p woke-panel --bin woke-app --example prices --features woke-app/shots
-        id: built
       - run: bash tools/draws.sh target/quick/woke-app.exe
       - uses: actions/upload-artifact@v4
         if: always()
@@ -361,14 +362,6 @@ jobs:
         with:
           name: draws
           path: spike/native/out/draws
-      # Also when something after the app's own build failed: the next run needn't build it again.
-      - uses: actions/cache/save@v4
-        if: "!cancelled() && steps.built.outcome == 'success' && steps.saved.outputs.cache-hit != 'true'"
-        with:
-          path: |
-            ~/.cargo/registry
-            spike/native/target
-          key: ${{ steps.saved.outputs.cache-primary-key }}
   # Every answer against today's app.
   test:
     concurrency:
@@ -384,7 +377,7 @@ jobs:
         working-directory: spike/native
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -425,7 +418,7 @@ jobs:
         working-directory: spike/native
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -452,7 +445,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
