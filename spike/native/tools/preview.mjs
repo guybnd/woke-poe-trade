@@ -106,7 +106,7 @@ function build (views, env, say, small = false) {
     const began = Date.now(), errors = []
     let exe, fresh = true, left = '', told = '', inLine = 0
     const [program, ...first] = cargo(small)
-    const c = building = spawn(program, [...first, 'build', '--profile', 'quick', '-p', 'woke-look', '--no-default-features', '--features', parts.join(','), '--message-format', 'json'], { cwd: native, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const c = building = spawn(program, [...first, 'build', '--profile', 'quick', '-p', 'woke-look', '--no-default-features', '--features', parts.join(','), '--message-format', 'json'], { cwd: native, env: { ...env, ...(fs.existsSync(path.join(native, 'target/quick/woke-look')) && { WOKE_HEAVY: 'short' }) }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     c.stdout.setEncoding('utf8').on('data', t => {
       const lines = (left + t).split('\n'); left = lines.pop()
       for (const l of lines) {
