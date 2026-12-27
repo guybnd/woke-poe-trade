@@ -6,13 +6,14 @@
 //   node tools/check.mjs --fix      the build without optimising (first time in a worktree: slow, then the quickest)
 // One build: a module's tests and its pictures are one program. Tests and pictures run at the same time. It names the
 // pictures that look different from the last time you ran it: look at those. What uses your module is compiled and
-// tested once, when you join (tools/join.mjs). A module has pictures when it has a pictures.txt.
+// tested once, when you join (tools/join.mjs); what passed here isn't tested again there. A module has pictures when it has a pictures.txt.
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { affected, changedFiles, modules } from './affected.mjs'
+import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -75,7 +76,7 @@ async function main (argv) {
   const only = argv.filter(a => !a.startsWith('--')), all = modules(), a = affected(changedFiles(base).files, all)
   const which = a.changed.length ? a.changed : a.tests
   if (!which.length) { console.log('No module changed: nothing to check.'); return 0 }
-  const lines = [], said = [], build = await run('cargo', ['test', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...(argv.includes('--fix') ? ['--profile', 'quick'] : []), ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
+  const was = sum(native), lines = [], said = [], build = await run('cargo', ['test', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...(argv.includes('--fix') ? ['--profile', 'quick'] : []), ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
   if ([3, 4].includes(build.code)) { console.log(`NOTHING WAS CHECKED. ${said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'}`); return build.code }
   if (build.out.some(l => l.includes('ENOENT'))) { console.log('cargo was not found: source env.sh first.'); return 1 }
   if (build.code) { console.log(errors(said).join('\n\n') || said.slice(-20).join('\n')); console.log(`\nThe build FAILED after ${s(build.ms).trim()}.`); return 1 }
@@ -90,6 +91,8 @@ async function main (argv) {
   for (const t of bad) console.log(`\n${t.name} FAILED\n${t.out.join('\n')}`)
   const took = Date.now() - from, longest = x => Math.max(0, ...x.map(t => t.ms))
   note(native, 'check', from)
+  // join.mjs doesn't run these again as long as nothing they need is changed.
+  if (!bad.length) remember(native, was, which)
   console.log(`\n${bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
   console.log(`  build    ${s(build.ms)}  ${which.join(', ')}`)
   console.log(`  tests    ${s(longest(tested))}  ${count} passed${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)

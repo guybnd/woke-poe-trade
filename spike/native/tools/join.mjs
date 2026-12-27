@@ -14,7 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { passed, remember } from './passed.mjs'
+import { passed, remember, sum } from './passed.mjs'
 import { keep, lines, note, now } from './times.mjs'
 
 const TARGET = 'native-release-prep'
@@ -42,12 +42,13 @@ export function join (cwd, { dry = false, test = check, say = console.log } = {}
       const files = git('diff', '--name-only', '--diff-filter=U'); ok('merge', '--abort')
       return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${TARGET} by hand, then start this again.`), 1
     }
-    if (passed(cwd)) say('These very files passed their tests already.')
+    const was = sum(cwd)
+    if (passed(cwd, was)) say('These very files passed their tests already.')
     else {
       const code = test()
       if (BUSY.includes(code)) return say('STOPPED: nothing was tested, as the PC is busy (see above). Nothing was pushed.'), code
       if (code) return say('STOPPED: the tests failed on the joined code. Nothing was pushed.'), 1
-      remember(cwd)
+      remember(cwd, was)
     }
     // One commit on the release branch per feature.
     const commit = git('commit-tree', 'HEAD^{tree}', '-p', theirs, '-p', 'HEAD', '-m', `${own}${quiet}`, '-m', `Joined from ${branch}.`)
