@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { affected, BASICS, modules, needsWindows, newVersions, ownBase, SHOWS, PARTS } from './affected.mjs'
+import { affected, BASICS, modules, onWindows, newVersions, ownBase, SHOWS, PARTS } from './affected.mjs'
 
 const all = modules()
 const of = (...f) => affected(f.map(x => 'spike/native/' + x), all)
@@ -87,8 +87,8 @@ test('a branch begins where no other pushed branch goes on, also once it is push
   fs.rmSync(dir, { recursive: true, force: true })
 })
 test('what only Windows can test goes there, and nothing else', () => {
-  const at = f => 'spike/native/crates/' + f
-  assert.ok(needsWindows([], ['web'])); assert.ok(!needsWindows([at('panel/src/row.rs')], ['panel']))
-  assert.ok(needsWindows([at('net/src/http.rs')], ['net'])); assert.ok(needsWindows([at('setup/src/windows.rs')], ['setup'])); assert.ok(!needsWindows([at('net/src/cookies.rs')], ['net']))
-  assert.ok(needsWindows([at('loot/src/files.rs')], ['loot'])); assert.ok(!needsWindows([at('window/src/lib.rs')], ['window']))
+  const at = f => 'spike/native/crates/' + f, of = (f, tests) => onWindows(f.map(at), tests)
+  assert.deepEqual(of([], ['web', 'panel']), ['web']); assert.deepEqual(of(['panel/src/row.rs'], ['panel']), [])
+  assert.deepEqual(of(['net/src/http.rs', 'net/src/cookies.rs'], ['net', 'panel']), ['net']); assert.deepEqual(of(['net/src/cookies.rs'], ['net']), [])
+  assert.deepEqual(of(['setup/src/windows.rs', 'loot/src/files.rs'], ['setup']), ['setup', 'loot']); assert.deepEqual(of(['window/src/lib.rs'], ['window']), [])
 })
