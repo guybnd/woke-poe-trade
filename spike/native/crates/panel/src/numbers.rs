@@ -50,13 +50,19 @@ impl Num {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NumberBox { Head(Num, bool), Row(RowId, End2), Add(AddBox), /** An item picker's. */ Pick(End2),
-    /** A line of a picked mod: the pick, its line. */ PickLine(usize, usize, End2) }
+    /** A line of a picked mod: the pick, its line. */ PickLine(usize, usize, End2),
+    /** A number of the map search, by its tile. */ Map(&'static str), /** How many a bulk seller has at least. */ Bulk }
 /// The boxes of the mods added by hand, by their place, and of their groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AddBox { Min(usize), Max(usize), Weight(usize), GroupMin(u32), GroupMax(u32) }
 /// `End`, as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum End2 { Min, Max }
+
+/// How far the mouse goes for one step: a number with few values takes more, one in percent less.
+fn pace(id: NumberBox) -> f64 {
+    match id { NumberBox::Map("Revives") => 28., NumberBox::Map(_) => 4., NumberBox::Bulk => 12., _ => number::DRAG_STEP_PX }
+}
 
 impl From<End2> for End {
     fn from(e: End2) -> End {
@@ -167,6 +173,12 @@ impl Panel {
                 let r = self.preset().filters.picker.as_ref()?.range(&key, &line.id)?;
                 if end == End2::Min { r.min } else { r.max }
             }
+            // One the map hasn't got starts at what's usual.
+            NumberBox::Map(label) => {
+                let t = self.map_numbers().iter().find(|t| t.label == label)?;
+                Some(t.min.filter(|_| t.on).or(t.value.filter(|v| *v > 0.)).unwrap_or_else(|| woke_price::maps::board::gentle(label, self.data.is_poe2())))
+            }
+            NumberBox::Bulk => Some(f64::from(self.kit.maps.bulk_least())),
         }
     }
 
@@ -200,6 +212,8 @@ impl Panel {
             NumberBox::PickLine(pick, line, end) => if let Some((key, line)) = self.pick_line(pick, line) && let Some(p) = &mut self.preset_mut().filters.picker {
                 p.set_range(&key, &line, |r| *(if end == End2::Min { &mut r.min } else { &mut r.max }) = v);
             },
+            NumberBox::Map(label) => if let Some(v) = v { self.strip_edit(|s, at| s.drag_min(at, label, v)); },
+            NumberBox::Bulk => return self.set_bulk_least(v.unwrap_or(0.), cx),
         }
         self.changed(cx);
     }
@@ -247,7 +261,14 @@ impl Panel {
                 let next = number::wheel(&number::WheelBox { value: self.number(id), from, ..Default::default() }, up);
                 if next.is_some() { self.set_number(id, next, cx) }
             }
+            NumberBox::Map(_) | NumberBox::Bulk => { let v = self.number(id).map(|v| v + if up { 1. } else { -1. }); self.set_number(id, v, cx) }
         }
+    }
+    /// The wheel over Search bulk, or over Bulk beside the listings.
+    pub(crate) fn wheel_bulk(&mut self, e: &ScrollEvent, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        let y = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
+        if y != 0. { self.step(NumberBox::Bulk, y > 0., cx) }
     }
     #[cfg(test)]
     pub(crate) fn switch_num(&mut self, n: Num, cx: &mut Context<Self>) { self.edit_num(n, |f| f.disabled = !f.disabled); self.changed(cx) }
@@ -258,9 +279,9 @@ impl Panel {
         self.edit_num(n, |f| f.disabled = false);
         self.changed(cx);
     }
-    fn press(&mut self, id: NumberBox, e: &MouseDownEvent, cx: &mut Context<Self>) {
+    pub(crate) fn press(&mut self, id: NumberBox, e: &MouseDownEvent, cx: &mut Context<Self>) {
         let start = match id {
-            NumberBox::Head(..) | NumberBox::Add(_) | NumberBox::Pick(_) | NumberBox::PickLine(..) => self.number(id).unwrap_or(0.),
+            NumberBox::Head(..) | NumberBox::Add(_) | NumberBox::Pick(_) | NumberBox::PickLine(..) | NumberBox::Map(_) | NumberBox::Bulk => self.number(id).unwrap_or(0.),
             NumberBox::Row(row, _) => self.row(row).and_then(number::drag_start).unwrap_or(0.),
         };
         self.drag = Some(Drag::Number { target: id, from: e.position, start, drag: number::Drag::default() });
@@ -268,12 +289,20 @@ impl Panel {
         cx.notify();
     }
 
+    /// A number's drag goes on past the window's edge: the ones on the right have no room there.
+    pub(crate) fn drag_beyond(&self, cx: &mut Context<Self>) -> Option<impl gpui::IntoElement + use<>> {
+        if !matches!(self.drag, Some(Drag::Number { .. })) { return None }
+        let panel = cx.entity().downgrade();
+        Some(gpui::canvas(|_, _, _| (), move |bounds, _, window, _| window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+            if phase == gpui::DispatchPhase::Bubble && !bounds.contains(&e.position) { let _ = panel.update(cx, |p, cx| p.drag_to(e, cx)); }
+        })).absolute().inset_0())
+    }
     pub(crate) fn drag_to(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
         // It was let go where the window didn't see it, over the game.
         if e.pressed_button.is_none() && self.drag.is_some() { self.drag = None; return cx.notify() }
         match &mut self.drag {
             Some(Drag::Number { target, from, start, drag }) => {
-                let Some(steps) = drag.steps(f64::from(f32::from(e.position.x - from.x))) else { return };
+                let Some(steps) = drag.steps_of(f64::from(f32::from(e.position.x - from.x)), pace(*target)) else { return };
                 let (id, start) = (*target, *start);
                 match id {
                     NumberBox::Head(n, max) => {
@@ -285,6 +314,7 @@ impl Panel {
                         if let Some(r) = self.row_mut(row) { number::drag_row(r, start, steps) }
                         self.changed(cx);
                     }
+                    NumberBox::Map(_) | NumberBox::Bulk => self.set_number(id, Some(start + steps), cx),
                     NumberBox::Row(..) | NumberBox::Add(_) | NumberBox::Pick(_) | NumberBox::PickLine(..) => {}
                 }
             }
@@ -316,6 +346,17 @@ impl Panel {
             if let Some((field, _)) = self.boxes.get(&id) {
                 field.update(cx, |f, cx| { f.set_value(v, cx); f.select_all_text(cx) });
                 window.focus(&field.focus_handle(cx), cx);
+            }
+        }
+        else if let Some(Drag::Number { target: NumberBox::Bulk, drag, .. }) = drag { if !drag.moved { self.search(true, false, cx) } }
+        // On one that's off it turns it on.
+        else if let Some(Drag::Number { target: NumberBox::Map(label), drag, .. }) = drag {
+            if drag.moved { return cx.notify() }
+            if self.map_numbers().iter().any(|t| t.label == label && !t.on) { self.press_number(label, cx) }
+            else if let Some((field, _)) = self.maps.mins.get(label) {
+                let field = field.clone();
+                window.focus(&field.focus_handle(cx), cx);
+                field.update(cx, |f, cx| f.select_all_text(cx));
             }
         }
         // A press on a number that didn't move types in it.

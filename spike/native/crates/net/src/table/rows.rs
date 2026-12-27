@@ -185,12 +185,10 @@ pub fn sellers<'a>(listings: impl IntoIterator<Item = &'a Grouped>) -> usize {
     names.len() + nameless
 }
 
-/// Everything of the sellers with two or more listings, whatever each asks. A stack counts as more than one.
-pub fn of_bulk_sellers(listings: &[Grouped]) -> Vec<&Grouped> {
-    let many = |g: &Grouped| g.listed_times > 1 || g.listing.stack_size.unwrap_or(0.0) > 1.0;
-    let mut has: HashMap<&str, u32> = HashMap::new();
-    for g in listings {
-        *has.entry(&g.listing.account_name).or_default() += if many(g) { 2 } else { 1 };
-    }
-    listings.iter().filter(|g| many(g) || (!g.listing.account_name.is_empty() && has[g.listing.account_name.as_str()] > 1)).collect()
+/// Everything of the sellers with this many or more, whatever each asks. A stack counts as what's in it.
+pub fn of_bulk_sellers(listings: &[Grouped], least: u32) -> Vec<&Grouped> {
+    let count = |g: &Grouped| f64::from(g.listed_times).max(g.listing.stack_size.unwrap_or(1.0));
+    let mut has: HashMap<&str, f64> = HashMap::new();
+    for g in listings { *has.entry(&g.listing.account_name).or_default() += count(g) }
+    listings.iter().filter(|g| f64::from(least) <= if g.listing.account_name.is_empty() { count(g) } else { has[g.listing.account_name.as_str()] }).collect()
 }

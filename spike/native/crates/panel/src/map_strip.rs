@@ -18,7 +18,7 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
-const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Has** finds maps with the mod, **Not** finds maps without it, **Any** ignores it.\n- A **number tile** searches at least its value. Type or [[Scroll]] to change it.\n- The badge and dots are your **Map mods** ratings.";
+const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Has** finds maps with the mod, **Not** finds maps without it, **Any** ignores it.\n- A **number tile** searches at least its value. Type, drag or [[Scroll]] to change it.\n- The badge and dots are your **Map mods** ratings.";
 pub(crate) const PLAIN_MAP: &str = "maps/normal.png";
 
 
@@ -153,7 +153,7 @@ impl Panel {
         out
     }
     fn plain_row(&self, f: &strip::Facts, cx: &mut Context<Self>) -> AnyElement {
-        div().flex().justify_end().child(tool("base-map", f.base_only).tooltip(tip(f.base_title)).child(picture(PLAIN_MAP, 16.)).child("Base map")
+        div().flex().justify_end().child(tool("base-map", f.base_only).tooltip(tip(f.base_title)).child(picture(PLAIN_MAP, 16.)).child("Plain map")
             .on_click(cx.listener(|this, _, _, cx| this.strip_step(cx, |s, at| s.toggle_base(at))))).into_any_element()
     }
     fn pick_kind(&mut self, key: &str, cx: &mut Context<Self>) {
@@ -176,19 +176,13 @@ impl Panel {
 
     // ---- numbers ----
 
-    /// The game's own things for each number.
+    /// Each number's own sign (tools/assets/signs.mjs), the same wherever it stands.
     pub(crate) fn prop_icon(&self, label: &str, size: f32) -> AnyElement {
-        if self.data.is_poe2() {
-            return self.orb(match label {
-                // The omens named after these are too dark to tell apart this small.
-                "Rarity" => "Orb of Alchemy", "Pack" => "Breach Splinter", "Mon. rarity" => "Regal Orb", "Effect" => "Orb of Augmentation",
-                "Revives" => "Omen of Resurgence", _ => "Waystone (Tier 15)",
-            }, size)
-        }
-        match label {
-            "Drops" | "Quant" => self.orb("Timeless Vaal Splinter", size), "Rarity" => self.orb("Orb of Alchemy", size), "Pack" => self.orb("Bestiary Scarab of the Herd", size),
-            "Currency" => self.orb("Chaos Orb", size), "Threads" => self.orb("Ambush Scarab", size), "Maps" => picture(PLAIN_MAP, size), _ => self.orb("Stacked Deck", size),
-        }
+        picture(match label {
+            "Drops" => "maps/sign-drops.png", "Quant" => "maps/sign-quant.png", "Rarity" => "maps/sign-rarity.png", "Pack" => "maps/sign-pack.png",
+            "Currency" => "maps/sign-currency.png", "Threads" => "maps/sign-threads.png", "Maps" => "maps/sign-maps.png", "Waystones" => "maps/sign-waystones.png",
+            "Mon. rarity" => "maps/sign-monsters.png", "Effect" => "maps/sign-effect.png", "Revives" => "maps/sign-revives.png", _ => "maps/sign-cards.png",
+        }, size)
     }
     fn map_tiles(&mut self, f: &strip::Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let n = f.tiles.len().max(1) as f32;
@@ -223,8 +217,13 @@ impl Panel {
         }
     }
     /// The tiles on show, a map's or a chart's.
-    fn map_numbers(&self) -> &[Tile] { self.maps.board.as_ref().map(|b| &b.tiles[..]).or(self.maps.facts.as_ref().map(|f| &f.tiles[..])).unwrap_or_default() }
-    /// The least a number may be. Kept when Enter is pressed or the box is left, never past the map's own.
+    pub(crate) fn map_numbers(&self) -> &[Tile] { self.maps.board.as_ref().map(|b| &b.tiles[..]).or(self.maps.facts.as_ref().map(|f| &f.tiles[..])).unwrap_or_default() }
+    /// A number is switched on or off.
+    pub(crate) fn press_number(&mut self, label: &'static str, cx: &mut Context<Self>) {
+        let board = self.maps.board.is_some();
+        self.strip_step(cx, |s, at| if board { s.press_tile(at, label) } else { s.toggle_prop(at, label) });
+    }
+    /// The least a number may be. Kept when Enter is pressed or the box is left. Drags until it's typed in.
     pub(crate) fn min_box(&mut self, label: &'static str, min: Option<f64>, narrow: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if !self.maps.mins.contains_key(label) {
             let field = cx.new(|cx| { let mut f = Field::number("", window, cx).stepped(); f.set_colour(ACCENT); f });
@@ -251,8 +250,10 @@ impl Panel {
         let focused = field.read(cx).is_focused(window);
         if !focused { field.update(cx, |f, cx| if f.value() != min { f.set_value(min, cx) }) }
         div().placed(("min", label.len())).flex().items_center().gap(px(1.)).text_size(XS).text_color(DIM).tooltip(tip(format!("Search at least this {label}")))
-            .when(!narrow, |d| d.absolute().right(px(4.)).bottom(px(3.))).child(div().font_family(NUM).child("\u{2265}"))
+            .map(|d| if narrow { d.relative() } else { d.absolute().right(px(4.)).bottom(px(3.)) }).child(div().font_family(NUM).child("\u{2265}"))
             .child(div().h(look::tall(16.)).num(XS).border_1().border_color(if focused { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).map(|d| if narrow { d.flex_1().min_w_0() } else { d.w(look::tall(34.)) }).child(field))
+            .when(!focused, |d| d.child(div().absolute().inset_0().cursor(woke_ui::cursors::NUMBER)
+                .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, e, _, cx| this.press(super::numbers::NumberBox::Map(label), e, cx)))))
             .on_click(|_, _, cx| cx.stop_propagation())
             .into_any_element()
     }

@@ -106,6 +106,8 @@ impl Open<'_> {
     }
 }
 
+mod waystone_box;
+
 mod saving {
     use super::*;
     use serde_json::{Value, json};
@@ -464,6 +466,17 @@ mod troubles {
         let mut o = open(game, &item(game, name), site, |p, _| p, cx);
         o.step("search");
         o.until("all of them, a seller's copies in one row", |p, _| p.settled() && p.loaded() == 20 && lines(p) == 8);
+        // Five at least to begin with: nobody has them, and the ones with four are offered.
+        o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| lines(p)), 0, "{game:?}");
+        o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(1600.)));
+        o.cx.run_until_parked();
+        let fewer = o.cx.debug_bounds("fewer").expect("the others are offered").center();
+        o.cx.simulate_click(fewer, gpui::Modifiers::none());
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| (lines(p), p.kit.maps.bulk_least())), (4, 5), "{game:?}");
+        o.panel.update(o.cx, |p, cx| { p.toggle_bulk(cx); p.set_bulk_least(4., cx) });
         for (on, rows) in [(true, 4), (false, 8)] {
             o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
             o.cx.run_until_parked();
@@ -508,7 +521,7 @@ mod troubles {
         o.cx.run_until_parked();
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.asks_shown()), [1., 2., 4.], "{game:?}");
         // Bulk has whoever has more than one, at whatever price.
-        o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
+        o.panel.update(o.cx, |p, cx| { p.set_bulk_least(2., cx); p.toggle_bulk(cx) });
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.asks_shown()), [1.], "{game:?}");
     }
     #[gpui::test]
@@ -3550,13 +3563,15 @@ mod beside {
         let menus: [(&str, &str, Is); 10] = [
             ("menu=", rare, |p| p.menu.is_some()), ("group=", rare, |p| p.adding.menu.is_some()), ("online", rare, |p| p.online.is_some()),
             ("look", rare, |p| !p.frame_shut()), ("league", rare, |p| !p.frame_shut()), ("magic-menu", magic, |p| p.magic_menu.is_some()),
-            ("map=kinds", map, |p| p.maps.kinds_open), ("map=list", map, |p| p.maps.picking.is_some()), ("map=farm-menu=Any", map, |p| p.maps.menu.is_some()), ("unit", rare, |p| p.parts.as_ref().is_some_and(|p| p.unit_menu.is_some())),
+            ("map=kinds", map, |p| p.maps.kinds_open), ("map=list", map, |p| p.maps.picking.is_some()), (if poe2 { "map=save=Mine" } else { "map=farm-menu=Any" }, map, |p| p.maps.menu.is_some()), ("unit", rare, |p| p.parts.as_ref().is_some_and(|p| p.unit_menu.is_some())),
         ];
         for (step, name, is) in menus {
             // Only PoE 1's maps are of a kind.
             if poe2 && step == "map=kinds" { continue }
             let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
             o.step(step);
+            // PoE 2's farming buttons are the saved ones alone.
+            if step == "map=save=Mine" { o.step("map=farm-menu=Mine") }
             o.shuts_beside(&format!("{game:?} {step}"), is);
         }
         let o = open(game, &item(game, rare), empty(), |p, _| p, cx);
@@ -3614,18 +3629,27 @@ mod map_search {
         let mut o = blank(game, cx);
         o.cx.simulate_resize(gpui::size(gpui::px(520.), gpui::px(1400.)));
         o.cx.run_until_parked();
+        let poe2 = game == Game::Poe2;
+        // PoE 2 starts with no farming button.
+        if poe2 { assert!(o.cx.debug_bounds("farm-0").is_none()); o.step("map=tile=Rarity"); o.step("map=save=Rare") }
         for part in ["map-board", "farm-0", "save-template", "add-map-mod", "my-unwanted", "many-mods"] { assert!(o.cx.debug_bounds(part).is_some(), "{part}") }
         assert!(o.cx.debug_bounds("map-head").is_none() && o.cx.debug_bounds("mod-list").is_none());
+        // A saved one is lit once saved, and there it goes off with a press.
+        if poe2 { press(&mut o, "farm-0"); assert!(board(&o).tiles.iter().all(|t| !t.on)) }
         press(&mut o, "farm-0");
         assert!(board(&o).farms[0].on && board(&o).tiles.iter().any(|t| t.on));
         // The buttons are one joined bar, and a number is one line, asked for or not.
         let mut at = |what: &'static str| o.cx.debug_bounds(what).unwrap_or_else(|| panic!("no {what}"));
-        let (bar, first, save) = (at("farm-bar-0"), at("farm-0"), at("save-template"));
+        let (bar, first, save) = (at(if poe2 { "farm-bar-1" } else { "farm-bar-0" }), at("farm-0"), at("save-template"));
         assert!(first.origin.y == save.origin.y && bar.contains(&first.center()) && bar.contains(&save.center()));
         for label in ["Rarity", "Pack"] { assert!(at(label).size.height <= gpui::px(27.), "{label}: {:?}", at(label)) }
-        // The list stays open while mods are put on both sides.
+        // The list stays open while mods are put on both sides, with the numbers in sight.
         press(&mut o, "add-map-mod");
-        assert!(o.cx.debug_bounds("mod-list").is_some() && o.cx.debug_bounds("farm-0").is_none());
+        assert!(o.cx.debug_bounds("mod-list").is_some() && o.cx.debug_bounds("farm-0").is_none() && o.cx.debug_bounds("Rarity").is_some());
+        // It goes by the number searched for; in PoE 1 by name.
+        assert_eq!(o.cx.debug_bounds("listed-adds-0").is_some(), poe2);
+        press(&mut o, "mod-sort-1");
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.maps.picking.as_ref().map(|p| p.sort())), Some(woke_price::maps::catalog::Sort::of(poe2)[1]));
         press(&mut o, "listed-set-0");
         press(&mut o, "listed-set-3");
         assert_eq!((board(&o).must.len(), board(&o).never.len()), (1, 1));
@@ -3641,7 +3665,8 @@ mod map_search {
         o.step("map=save=Mine");
         let b = board(&o);
         assert!(b.farms.last().unwrap().on && b.farms.last().unwrap().name == "Mine");
-        o.step("map=goal=Any");
+        if poe2 { press(&mut o, "farm-1") } else { o.step("map=goal=Any") }
+        assert!(poe2 || board(&o).farms.iter().any(|f| f.on));
         assert_eq!((board(&o).never.len(), board(&o).many), (1, Some(true)), "what you put in by hand stays");
         o.step("map=goal=Mine");
         assert_eq!((board(&o).never.len(), board(&o).many), (1, Some(true)));
@@ -3654,7 +3679,7 @@ mod map_search {
     /// A mod rated while the list shows the unwanted ones joins it, and one click puts it in Never.
     fn rating_reaches_the_list(game: Game, cx: &mut TestAppContext) {
         let mut o = blank(game, cx);
-        o.step("map=list=Unwanted");
+        o.step("map=list=Rated bad");
         let before = board(&o).unwanted.0;
         o.step("map=bad=Chilled Ground");
         assert_eq!(board(&o).unwanted, (before + 1, before + 1));
