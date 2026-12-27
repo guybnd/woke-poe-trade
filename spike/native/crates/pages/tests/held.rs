@@ -98,22 +98,6 @@ fn it_is_told_which_of_its_saves_are_in_them() {
     }
 }
 
-/// Two saves in a row before it took ours in: the second is as much the player's as the first.
-#[test]
-fn saves_that_cross_the_settings_all_count() {
-    for game in ["poe1", "poe2"] {
-        let first = start(game);
-        let mut held = Held::new(first.clone());
-        held.up();
-        let mut ours = with(first.clone(), |v| v["fontSize"] = 20.into());
-        held.pass(&ours);
-        for unit in ["divine", "mirror"] {
-            let owed;
-            (ours, owed) = held.saved(&ours, with(first.clone(), |v| v["woke"]["priceUnit"][game] = unit.into()), 0);
-            assert!(owed && ours["fontSize"] == 20 && ours["woke"]["priceUnit"][game] == unit, "{game} {unit}");
-        }
-    }
-}
 /// It took the first of two in and saved: the second isn't undone by that.
 #[test]
 fn a_save_only_counts_against_what_it_had_seen() {

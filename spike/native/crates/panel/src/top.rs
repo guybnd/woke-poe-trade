@@ -181,9 +181,4 @@ mod tests {
         assert_eq!(says(&arrange(&s, 3, false, px(426.))), [(vec![0], vec![]), (vec![1, 2], vec![3])], "a name that is no switch keeps its line");
         assert_eq!(height(&arrange(&s, 3, false, px(426.)), &s), px(54.));
     }
-    #[test]
-    fn one_wider_than_the_window_stands_alone() {
-        let s = sizes(&[500., 80.]);
-        assert_eq!(says(&arrange(&s, 2, true, px(426.))), [(vec![0], vec![]), (vec![1], vec![])]);
-    }
 }

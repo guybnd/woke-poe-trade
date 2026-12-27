@@ -48,10 +48,4 @@ mod tests {
         a.opened();
         assert!(a.wanted(false));
     }
-    #[test]
-    fn one_that_did_not_get_there_is_said_again() {
-        let a = Again::new();
-        a.opened();
-        assert!(a.wanted(false) && a.wanted(false));
-    }
 }

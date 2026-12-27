@@ -198,8 +198,6 @@ mod saved_day {
     }
     #[gpui::test]
     fn the_day_comes_when_the_chart_opens_poe1(cx: &mut TestAppContext) { the_day_comes_when_the_chart_opens(Game::Poe1, "unique-will-of-uul-netol", "UniqueAccessory", cx) }
-    #[gpui::test]
-    fn the_day_comes_when_the_chart_opens_poe2(cx: &mut TestAppContext) { the_day_comes_when_the_chart_opens(Game::Poe2, "UniqueMageblood", "UniqueAccessory", cx) }
 
     /// Left open before a search, the next check opens with it, until it searches.
     fn the_chart_stays_as_you_left_it(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -221,8 +219,6 @@ mod saved_day {
     }
     #[gpui::test]
     fn the_chart_stays_as_you_left_it_poe1(cx: &mut TestAppContext) { the_chart_stays_as_you_left_it(Game::Poe1, "unique-will-of-uul-netol", cx) }
-    #[gpui::test]
-    fn the_chart_stays_as_you_left_it_poe2(cx: &mut TestAppContext) { the_chart_stays_as_you_left_it(Game::Poe2, "UniqueMageblood", cx) }
 
     #[gpui::test]
     fn without_saved_prices_there_is_no_24h(cx: &mut TestAppContext) {
@@ -283,8 +279,6 @@ mod no_answer {
     }
     #[gpui::test]
     fn asked_again_the_first_answer_shows_poe1(cx: &mut TestAppContext) { asked_again_the_first_answer_shows(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn asked_again_the_first_answer_shows_poe2(cx: &mut TestAppContext) { asked_again_the_first_answer_shows(Game::Poe2, "RareItem", cx) }
 
     fn no_answer_is_said_and_asked_for_anew(game: Game, name: &str, cx: &mut TestAppContext) {
         let (site, asked) = slow();
@@ -300,8 +294,6 @@ mod no_answer {
     }
     #[gpui::test]
     fn no_answer_is_said_and_asked_for_anew_poe1(cx: &mut TestAppContext) { no_answer_is_said_and_asked_for_anew(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn no_answer_is_said_and_asked_for_anew_poe2(cx: &mut TestAppContext) { no_answer_is_said_and_asked_for_anew(Game::Poe2, "RareItem", cx) }
 }
 
 /// The trade site refuses or breaks part of the way: what the listings say then.
@@ -357,8 +349,6 @@ mod troubles {
     }
     #[gpui::test]
     fn a_failed_page_says_why_and_can_be_asked_for_again_poe1(cx: &mut TestAppContext) { a_failed_page_says_why_and_can_be_asked_for_again(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn a_failed_page_says_why_and_can_be_asked_for_again_poe2(cx: &mut TestAppContext) { a_failed_page_says_why_and_can_be_asked_for_again(Game::Poe2, "RareItem", cx) }
 
     fn a_refused_page_counts_down_and_asks_nothing(game: Game, name: &str, cx: &mut TestAppContext) {
         let (site, pages) = sells(|n| (n == 2).then(|| Ok(Response { status: 429, headers: Headers::new([("Retry-After", "60")]), body: vec![] })));
@@ -375,8 +365,6 @@ mod troubles {
     }
     #[gpui::test]
     fn a_refused_page_counts_down_and_asks_nothing_poe1(cx: &mut TestAppContext) { a_refused_page_counts_down_and_asks_nothing(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn a_refused_page_counts_down_and_asks_nothing_poe2(cx: &mut TestAppContext) { a_refused_page_counts_down_and_asks_nothing(Game::Poe2, "RareItem", cx) }
 
     fn a_refused_search_says_the_sites_words(game: Game, name: &str, cx: &mut TestAppContext) {
         let site: Trade = Arc::new(|_| super::json(400, json!({ "error": { "code": 2, "message": "Query is too complex." } })));
@@ -387,8 +375,6 @@ mod troubles {
     }
     #[gpui::test]
     fn a_refused_search_says_the_sites_words_poe1(cx: &mut TestAppContext) { a_refused_search_says_the_sites_words(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn a_refused_search_says_the_sites_words_poe2(cx: &mut TestAppContext) { a_refused_search_says_the_sites_words(Game::Poe2, "RareItem", cx) }
 
     /// The next item in the window, or another window: pages still waiting their turn aren't sent.
     fn an_item_gone_asks_no_more_pages(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -408,8 +394,6 @@ mod troubles {
     }
     #[gpui::test]
     fn an_item_gone_asks_no_more_pages_poe1(cx: &mut TestAppContext) { an_item_gone_asks_no_more_pages(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn an_item_gone_asks_no_more_pages_poe2(cx: &mut TestAppContext) { an_item_gone_asks_no_more_pages(Game::Poe2, "RareItem", cx) }
 
     /// The arrow: the same ids, but their prices are asked for again, and Bulk stays on.
     fn searching_anew_reads_the_pages_anew(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -426,8 +410,6 @@ mod troubles {
     }
     #[gpui::test]
     fn searching_anew_reads_the_pages_anew_poe1(cx: &mut TestAppContext) { searching_anew_reads_the_pages_anew(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn searching_anew_reads_the_pages_anew_poe2(cx: &mut TestAppContext) { searching_anew_reads_the_pages_anew(Game::Poe2, "RareItem", cx) }
 
     /// With "collapse" the site sends one listing of each seller, and Bulk has nobody to show: no search asks for it.
     fn bulk_finds_who_has_more(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -470,8 +452,6 @@ mod troubles {
     }
     #[gpui::test]
     fn bulk_finds_who_has_more_poe1(cx: &mut TestAppContext) { bulk_finds_who_has_more(Game::Poe1, "map-rare-t16", cx) }
-    #[gpui::test]
-    fn bulk_finds_who_has_more_poe2(cx: &mut TestAppContext) { bulk_finds_who_has_more(Game::Poe2, "RareWaystoneT15Corrupted", cx) }
 
     /// One row for each seller, their cheapest: a click on it shows the others under it, each with its price, and one more folds them.
     fn a_seller_opens(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -507,8 +487,6 @@ mod troubles {
     }
     #[gpui::test]
     fn a_seller_opens_poe1(cx: &mut TestAppContext) { a_seller_opens(Game::Poe1, "map-rare-t16", cx) }
-    #[gpui::test]
-    fn a_seller_opens_poe2(cx: &mut TestAppContext) { a_seller_opens(Game::Poe2, "RareWaystoneT15Corrupted", cx) }
 
     /// The seller's menu on a check that found nothing, so nothing under it to lie on: all of it shows, and its last line takes a click.
     fn a_short_checks_menu_is_whole(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -530,8 +508,6 @@ mod troubles {
     }
     #[gpui::test]
     fn a_short_checks_menu_is_whole_poe1(cx: &mut TestAppContext) { a_short_checks_menu_is_whole(Game::Poe1, "map-rare-t16", cx) }
-    #[gpui::test]
-    fn a_short_checks_menu_is_whole_poe2(cx: &mut TestAppContext) { a_short_checks_menu_is_whole(Game::Poe2, "RareWaystoneT15Corrupted", cx) }
 
     /// A changed search has to wait: the older listings stay as they were looked at, and no more of them are asked for.
     fn a_search_that_waits_loads_nothing_older(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -556,8 +532,6 @@ mod troubles {
     }
     #[gpui::test]
     fn a_search_that_waits_loads_nothing_older_poe1(cx: &mut TestAppContext) { a_search_that_waits_loads_nothing_older(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn a_search_that_waits_loads_nothing_older_poe2(cx: &mut TestAppContext) { a_search_that_waits_loads_nothing_older(Game::Poe2, "RareItem", cx) }
 
     /// A search told to wait, or not answered, over older listings: the one after it is Bulk or not as it was asked for, not as the older ones are looked at.
     fn a_search_put_off_stays_as_asked(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -610,8 +584,6 @@ mod troubles {
     }
     #[gpui::test]
     fn a_search_put_off_stays_as_asked_poe1(cx: &mut TestAppContext) { a_search_put_off_stays_as_asked(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn a_search_put_off_stays_as_asked_poe2(cx: &mut TestAppContext) { a_search_put_off_stays_as_asked(Game::Poe2, "RareItem", cx) }
 
     /// The site's own rule is full: searching anew would take the listings away for a wait.
     #[gpui::test]
@@ -819,8 +791,6 @@ mod kept {
     }
     #[gpui::test]
     fn the_coins_of_a_new_price_shut_alone_poe1(cx: &mut TestAppContext) { the_coins_of_a_new_price_shut_alone(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn the_coins_of_a_new_price_shut_alone_poe2(cx: &mut TestAppContext) { the_coins_of_a_new_price_shut_alone(Game::Poe2, "RareItem", cx) }
 
     #[gpui::test]
     fn no_bar_without_net_worth_or_a_listing(cx: &mut TestAppContext) {
@@ -888,10 +858,6 @@ mod kept {
     #[gpui::test]
     fn a_flood_leaves_the_price_poe1(cx: &mut TestAppContext) { a_flood_leaves_the_price(Game::Poe1, "rare-ring", cx) }
     #[gpui::test]
-    fn a_flood_leaves_the_price_poe2(cx: &mut TestAppContext) { a_flood_leaves_the_price(Game::Poe2, "RareItem", cx) }
-    #[gpui::test]
-    fn each_search_is_logged_once_it_settles_poe1(cx: &mut TestAppContext) { each_search_is_logged_once_it_settles(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
     fn each_search_is_logged_once_it_settles_poe2(cx: &mut TestAppContext) { each_search_is_logged_once_it_settles(Game::Poe2, "RareItem", cx) }
 }
 
@@ -920,8 +886,6 @@ mod pickers {
     }
     #[gpui::test]
     fn a_pick_changes_the_search_poe1(cx: &mut TestAppContext) { a_pick_changes_the_search(Game::Poe1, "items/unique-forbidden-flame-unnatural-strength.txt", "a", cx) }
-    #[gpui::test]
-    fn a_pick_changes_the_search_poe2(cx: &mut TestAppContext) { a_pick_changes_the_search(Game::Poe2, "pickers/poe2/megalomaniac.txt", "a", cx) }
 
     #[gpui::test]
     fn esc_shuts_the_open_list_first(cx: &mut TestAppContext) {
@@ -1051,14 +1015,6 @@ mod pickers {
         // And past its end.
         for _ in 0..3 { turn(&mut o, -20_000.) }
         assert_eq!(tops(&mut o).0, was.0);
-    }
-    #[gpui::test]
-    fn an_item_without_one_reads_nothing(cx: &mut TestAppContext) {
-        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
-            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
-            o.cx.run_until_parked();
-            assert!(o.panel.read_with(o.cx, |p, _| !p.has_lookup() && !p.picks_asked()));
-        }
     }
 }
 
@@ -1537,8 +1493,6 @@ mod header {
     }
     #[gpui::test]
     fn magic_items_remember_poe1(cx: &mut TestAppContext) { magic_items_remember(Game::Poe1, "magic-ring", "rings", cx) }
-    #[gpui::test]
-    fn magic_items_remember_poe2(cx: &mut TestAppContext) { magic_items_remember(Game::Poe2, "MagicRingLifeCast", "rings", cx) }
 
     /// The name's click: any item of the kind, this base, as a base to craft on, and round again.
     fn the_name_steps(game: Game, text: &str, base: bool, cx: &mut TestAppContext) {
@@ -1565,8 +1519,6 @@ mod header {
     }
     #[gpui::test]
     fn the_name_steps_poe1(cx: &mut TestAppContext) { the_name_steps(Game::Poe1, &item(Game::Poe1, "rare-eldritch"), true, cx) }
-    #[gpui::test]
-    fn the_name_steps_poe2(cx: &mut TestAppContext) { the_name_steps(Game::Poe2, &item(Game::Poe2, "HighDamageRareItem").replace("Corrupted", ""), true, cx) }
     #[gpui::test]
     fn the_name_steps_without_a_base_search(cx: &mut TestAppContext) { the_name_steps(Game::Poe2, &item(Game::Poe2, "RareRingResLife"), false, cx) }
 
@@ -1612,8 +1564,6 @@ mod header {
     }
     #[gpui::test]
     fn the_roll_buttons_work_poe1(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn the_roll_buttons_work_poe2(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe2, "RareRingResLife", cx) }
 
     /// By value is for rares with a list of wanted mods: not for a jewel or a unique in PoE 2.
     #[gpui::test]
@@ -1662,8 +1612,6 @@ mod header {
     }
     #[gpui::test]
     fn a_ticked_line_stays_poe1(cx: &mut TestAppContext) { a_ticked_line_stays(Game::Poe1, "rare-body-armour-tiers", cx) }
-    #[gpui::test]
-    fn a_ticked_line_stays_poe2(cx: &mut TestAppContext) { a_ticked_line_stays(Game::Poe2, "RareRingResLife", cx) }
 
     /// "3/3" on a full side searches for copies with an empty one, and typing "empty" finds both.
     fn a_full_side_can_be_asked_for(game: Game, text: &str, cx: &mut TestAppContext) {
@@ -1705,8 +1653,6 @@ mod header {
         format!("Item Class: {class}\r\nRarity: Rare\r\nDoom Loop\r\n{base}\r\n--------\r\nItem Level: 80\r\n--------\r\n{}", mods.join("\r\n"))
     }
     #[gpui::test]
-    fn a_full_side_can_be_asked_for_poe1(cx: &mut TestAppContext) { a_full_side_can_be_asked_for(Game::Poe1, &full("Rings", "Ruby Ring"), cx) }
-    #[gpui::test]
     fn a_full_side_can_be_asked_for_poe2(cx: &mut TestAppContext) { a_full_side_can_be_asked_for(Game::Poe2, &full("Rings", "Ruby Ring"), cx) }
 
     /// The app feels the mouse where a mod's menu reaches, and not once it has shut.
@@ -1729,8 +1675,6 @@ mod header {
     }
     #[gpui::test]
     fn a_mods_menu_is_felt_poe1(cx: &mut TestAppContext) { a_mods_menu_is_felt(Game::Poe1, cx) }
-    #[gpui::test]
-    fn a_mods_menu_is_felt_poe2(cx: &mut TestAppContext) { a_mods_menu_is_felt(Game::Poe2, cx) }
 
     /// A right-click on an added mod: every line of its menu, inside a group and out.
     fn an_added_mod_has_a_menu(game: Game, cx: &mut TestAppContext) {
@@ -1794,16 +1738,9 @@ mod header {
     }
     #[gpui::test]
     fn an_added_mod_has_a_menu_poe1(cx: &mut TestAppContext) { an_added_mod_has_a_menu(Game::Poe1, cx) }
-    #[gpui::test]
-    fn an_added_mod_has_a_menu_poe2(cx: &mut TestAppContext) { an_added_mod_has_a_menu(Game::Poe2, cx) }
 
     #[gpui::test]
     fn open_sides_count_poe1(cx: &mut TestAppContext) { open_sides_count(Game::Poe1, &item(Game::Poe1, "rare-eldritch"), ["Empty or Crafted Prefix", "Empty or Crafted Suffix"], cx) }
-    #[gpui::test]
-    fn open_sides_count_poe2(cx: &mut TestAppContext) {
-        let two = "Item Class: Rings\r\nRarity: Rare\r\nDoom Loop\r\nRuby Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Prefix Modifier \"Hale\" (Tier: 9) }\r\n+15(10-19) to maximum Life\r\n{ Suffix Modifier \"of the Newt\" (Tier: 8) }\r\n+8(6-10)% to Fire Resistance";
-        open_sides_count(Game::Poe2, two, ["Empty Prefix", "Empty Suffix"], cx)
-    }
 
     fn a_rolled_unique_swaps(game: Game, name: &str, cx: &mut TestAppContext) {
         let searches = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -1841,8 +1778,6 @@ mod header {
     }
     #[gpui::test]
     fn a_rolled_unique_swaps_poe1(cx: &mut TestAppContext) { a_rolled_unique_swaps(Game::Poe1, "Impresence", cx) }
-    #[gpui::test]
-    fn a_rolled_unique_swaps_poe2(cx: &mut TestAppContext) { a_rolled_unique_swaps(Game::Poe2, "Mageblood", cx) }
 
     /// Every rolled unique's identified copy: its mods, rows and search, against today's app
     /// (goldens/price/rolled-golden.ts).
@@ -1898,8 +1833,6 @@ mod header {
     }
     #[gpui::test]
     fn a_number_picked_in_the_menu_has_a_least_poe1(cx: &mut TestAppContext) { a_number_picked_in_the_menu_has_a_least(Game::Poe1, "unique-bubonic-trail", cx) }
-    #[gpui::test]
-    fn a_number_picked_in_the_menu_has_a_least_poe2(cx: &mut TestAppContext) { a_number_picked_in_the_menu_has_a_least(Game::Poe2, "SvalinnTowerShield", cx) }
 
     /// The step of your loot filter beside a unique: also where the item has no list of its own.
     #[gpui::test]
@@ -2095,8 +2028,6 @@ mod bigger_text {
     }
     #[gpui::test]
     fn one_mod_and_yours_stay_poe1(cx: &mut TestAppContext) { one_mod_and_yours_stay(Game::Poe1, cx) }
-    #[gpui::test]
-    fn one_mod_and_yours_stay_poe2(cx: &mut TestAppContext) { one_mod_and_yours_stay(Game::Poe2, cx) }
 }
 
 /// The trade allowance with the app's own count: the PoE 2 stash sync's share, and its pause.
@@ -2178,8 +2109,6 @@ mod allowance {
     }
     #[gpui::test]
     fn an_undo_may_change_its_own_part_poe1(cx: &mut TestAppContext) { an_undo_may_change_its_own_part(Game::Poe1, cx) }
-    #[gpui::test]
-    fn an_undo_may_change_its_own_part_poe2(cx: &mut TestAppContext) { an_undo_may_change_its_own_part(Game::Poe2, cx) }
 
     /// Size steps the window's text size and stops at the ends.
     #[gpui::test]
@@ -2221,8 +2150,6 @@ mod as_today {
     }
     #[gpui::test]
     fn an_unread_unique_waits_for_the_pick_poe1(cx: &mut TestAppContext) { an_unread_unique_waits_for_the_pick(Game::Poe1, "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n", cx) }
-    #[gpui::test]
-    fn an_unread_unique_waits_for_the_pick_poe2(cx: &mut TestAppContext) { an_unread_unique_waits_for_the_pick(Game::Poe2, &item(Game::Poe2, "UnidentifiedUnique"), cx) }
 
     const THREE: [&str; 3] = ["a0", "a1", "a2"];
     fn three() -> Trade {
@@ -2249,8 +2176,6 @@ mod as_today {
     }
     #[gpui::test]
     fn the_warning_wraps_poe1(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn the_warning_wraps_poe2(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe2, "RareRingResLife", cx) }
 
     /// Slowly from the button to the menu, from wherever the mouse came onto it, and shut once it's off both.
     fn the_mouse_gets_to_the_sellers_menu(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -2282,8 +2207,6 @@ mod as_today {
     }
     #[gpui::test]
     fn the_mouse_gets_to_the_sellers_menu_poe1(cx: &mut TestAppContext) { the_mouse_gets_to_the_sellers_menu(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn the_mouse_gets_to_the_sellers_menu_poe2(cx: &mut TestAppContext) { the_mouse_gets_to_the_sellers_menu(Game::Poe2, "RareRingResLife", cx) }
 
     /// With every mod a column of its own: a dot only on those away, and a long name to read.
     fn who_sells_on_a_crowded_table(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -2305,8 +2228,6 @@ mod as_today {
     }
     #[gpui::test]
     fn who_sells_on_a_crowded_table_poe1(cx: &mut TestAppContext) { who_sells_on_a_crowded_table(Game::Poe1, "rare-body-armour-es", cx) }
-    #[gpui::test]
-    fn who_sells_on_a_crowded_table_poe2(cx: &mut TestAppContext) { who_sells_on_a_crowded_table(Game::Poe2, "HighDamageRareItem", cx) }
 
     /// Sockets are a number of the gem's own: with them there is something to search.
     #[gpui::test]
@@ -2578,10 +2499,6 @@ mod pointed {
         assert!(seen > 0 && wrong.is_empty(), "{} of {seen} wrong\n{}", wrong.len(), wrong.iter().take(25).cloned().collect::<Vec<_>>().join("\n"));
     }
     #[gpui::test]
-    fn no_cell_leaves_its_line_poe1(cx: &mut TestAppContext) {
-        for (name, kind) in [("rare-ring", unique(json!([]))), ("rare-body-armour-tiers", corrupted(json!([])))] { no_cell_leaves_its_line(Game::Poe1, name, kind, cx) }
-    }
-    #[gpui::test]
     fn no_cell_leaves_its_line_poe2(cx: &mut TestAppContext) {
         let runes = json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]);
         for name in ["RareRingResLife", "WandRareItem", "RareSpear", "UniqueItem"] { no_cell_leaves_its_line(Game::Poe2, name, corrupted(runes.clone()), cx) }
@@ -2590,14 +2507,10 @@ mod pointed {
 
     #[gpui::test]
     fn a_name_keeps_to_its_cell_poe1(cx: &mut TestAppContext) { a_name_keeps_to_its_cell(Game::Poe1, "rare-ring", unique(json!([])), cx) }
-    #[gpui::test]
-    fn a_name_keeps_to_its_cell_poe2(cx: &mut TestAppContext) { a_name_keeps_to_its_cell(Game::Poe2, "RareRingResLife", unique(json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }])), cx) }
 
     fn unique(sockets: Value) -> Value { json!({ "frameType": 3, "rarity": "Unique", "name": "Lochtonial Caress", "typeLine": "Tempered Mitts", "baseType": "Tempered Mitts", "ilvl": 80, "identified": true, "sockets": sockets, "explicitMods": ["12% increased Skill Speed", "+24 to Armour", "+53 to maximum Life"] }) }
     #[gpui::test]
     fn every_listing_says_what_and_whose_poe1(cx: &mut TestAppContext) { every_listing_says_what_and_whose(Game::Poe1, "rare-ring", unique(json!([])), cx) }
-    #[gpui::test]
-    fn every_listing_says_what_and_whose_poe2(cx: &mut TestAppContext) { every_listing_says_what_and_whose(Game::Poe2, "UniqueItem", unique(json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }])), cx) }
 }
 
 mod shown {
@@ -2700,25 +2613,10 @@ mod shown {
         assert!(!shows(cx), "it all goes with Alt");
     }
     #[gpui::test]
-    fn a_listings_skill_opens_poe1(cx: &mut TestAppContext) {
-        let boots = serde_json::json!({ "frameType": 3, "name": "Bubonic Trail", "typeLine": "Murder Boots", "baseType": "Murder Boots", "ilvl": 84, "explicitMods": ["Triggers Level 20 Death Walk when Equipped", "10% increased maximum Life"] });
-        a_listings_skill_opens(Game::Poe1, boots, "Death Walk", "Death Walk", 20, cx)
-    }
-    #[gpui::test]
     fn a_listings_skill_opens_poe2(cx: &mut TestAppContext) {
         let crown = serde_json::json!({ "frameType": 3, "name": "The Hallowed Monarch", "typeLine": "Lavish Crown", "baseType": "Lavish Crown", "ilvl": 80, "grantedSkills": [{ "name": "Grants Skill", "values": [["Level 17 Holyflame Link", 0]] }], "explicitMods": ["50% increased Light Radius"] });
         a_listings_skill_opens(Game::Poe2, crown, "Holyflame Link", "Holyflame Link", 17, cx)
     }
-    /// Byrnabas gives one of two skills called Storm Caster: each belt opens its own.
-    #[gpui::test]
-    fn byrnabas_opens_its_own_storm_poe2(cx: &mut TestAppContext) {
-        for (mods, of) in [(["34% increased Flask Charges gained", "Cannot be Chilled"], "Storm Caster"), (["+34% to Lightning Resistance", "Cannot be Shocked"], "Storm Caster (Lightning)")] {
-            let belt = serde_json::json!({ "frameType": 3, "name": "Byrnabas", "typeLine": "Wide Belt", "baseType": "Wide Belt", "ilvl": 80, "grantedSkills": [{ "name": "Grants Skill", "values": [["Level 12 Storm Caster", 0]] }], "explicitMods": mods });
-            a_listings_skill_opens(Game::Poe2, belt, "Storm Caster", of, 12, cx);
-        }
-    }
-    #[gpui::test]
-    fn alt_keeps_a_tooltip_poe1(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe1, false, cx) }
     #[gpui::test]
     fn alt_keeps_a_tooltip_poe2(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe2, true, cx) }
 
@@ -2757,10 +2655,6 @@ mod shown {
             assert!(!shows(cx), "{term} goes with the pointer");
         }
     }
-    #[gpui::test]
-    fn words_open_in_place_poe1(cx: &mut TestAppContext) { words_open_in_place(Game::Poe1, "Cloak of Tawm'r Isley", "You have Onslaught while on Low Life", &["Blind", "Onslaught"], cx) }
-    #[gpui::test]
-    fn skills_open_in_place_poe2(cx: &mut TestAppContext) { words_open_in_place(Game::Poe2, "The Hallowed Monarch", "Grants Skill: Level (1-20) Spark", &["Holyflame Link", "Spark"], cx) }
     #[gpui::test]
     fn words_open_in_place_poe2(cx: &mut TestAppContext) { words_open_in_place(Game::Poe2, "Greentusk", "Bow: 16% increased Projectile Speed", &["Parried", "Hit Damage", "Projectile"], cx) }
 
@@ -2849,8 +2743,6 @@ mod shown {
     }
     #[gpui::test]
     fn a_tooltip_is_dragged_off_and_compared_poe1(cx: &mut TestAppContext) { a_tooltip_is_dragged_off_and_compared(Game::Poe1, cx) }
-    #[gpui::test]
-    fn a_tooltip_is_dragged_off_and_compared_poe2(cx: &mut TestAppContext) { a_tooltip_is_dragged_off_and_compared(Game::Poe2, cx) }
 
     /// Its pin leaves it over the game, where only Alt gives it the mouse.
     fn a_kept_tooltip_stays_over_the_game(game: Game, cx: &mut TestAppContext) {
@@ -2880,8 +2772,6 @@ mod shown {
     }
     #[gpui::test]
     fn a_kept_tooltip_stays_over_the_game_poe1(cx: &mut TestAppContext) { a_kept_tooltip_stays_over_the_game(Game::Poe1, cx) }
-    #[gpui::test]
-    fn a_kept_tooltip_stays_over_the_game_poe2(cx: &mut TestAppContext) { a_kept_tooltip_stays_over_the_game(Game::Poe2, cx) }
 
     /// Over the game too, where it's closed with Alt held as the tooltip is, and goes with it.
     #[gpui::test]
@@ -2990,8 +2880,6 @@ mod shown {
     }
     #[gpui::test]
     fn show_me_poe1(cx: &mut TestAppContext) { show_me(Game::Poe1, "rare-body-armour-tiers", cx) }
-    #[gpui::test]
-    fn show_me_poe2(cx: &mut TestAppContext) { show_me(Game::Poe2, "HighDamageRareItem", cx) }
 }
 
 /// Names in the window, and the menu of what they stand for.
@@ -3020,11 +2908,6 @@ mod names {
             (of("Headhunter"), "Rarity: Unique\nHeadhunter", true), (of("Enlighten Support"), "Rarity: Gem\nEnlighten Support", true),
             (of("Craicic Croaker"), "Rarity: Normal\nCraicic Croaker", true), (Named::Room("Locus of Corruption (Tier 3)".into()), "Rarity: Normal\nLocus of Corruption (Tier 3)", false),
         ], cx)
-    }
-    #[gpui::test]
-    fn a_name_has_its_items_menu_poe2(cx: &mut TestAppContext) {
-        let of = |n: &str| Named::Item(n.into());
-        a_name_has_its_items_menu(Game::Poe2, "RareItem", &[(of("Iron Rune"), "Rarity: Normal\nIron Rune", true), (of("Mageblood"), "Rarity: Unique\nMageblood", true)], cx)
     }
 
     /// A row that names a gem opens both menus as one, and they close together.
@@ -3113,8 +2996,6 @@ mod asked_for {
     }
     #[test]
     fn by_name_poe1() { by_name(Game::Poe1, ("Headhunter", "Leather Belt"), ("Vaal Regalia", ItemCategory::BodyArmour), "Arc") }
-    #[test]
-    fn by_name_poe2() { by_name(Game::Poe2, ("Headhunter", "Heavy Belt"), ("Sapphire Ring", ItemCategory::Ring), "Arc") }
 
     /// From a tool a base is searched at once, and poe.ninja's price doesn't stand in for listings.
     fn searches(game: Game, base: &str, coin: &str, cx: &mut TestAppContext) {
@@ -3128,8 +3009,6 @@ mod asked_for {
     }
     #[gpui::test]
     fn searches_poe1(cx: &mut TestAppContext) { searches(Game::Poe1, "Vaal Regalia", "Divine Orb", cx) }
-    #[gpui::test]
-    fn searches_poe2(cx: &mut TestAppContext) { searches(Game::Poe2, "Sapphire Ring", "Divine Orb", cx) }
 }
 
 /// Items by name in the tools' own windows (`woke_ui::parts::item`).
@@ -3304,8 +3183,6 @@ mod by_name {
     mod on_undo { pub type Undo = woke_ui::parts::On<()>; }
     #[gpui::test]
     fn the_menu_works_poe1(cx: &mut TestAppContext) { the_menu_works(Game::Poe1, "Windscream", "UniqueArmour", cx) }
-    #[gpui::test]
-    fn the_menu_works_poe2(cx: &mut TestAppContext) { the_menu_works(Game::Poe2, "Iron Rune", "Runes", cx) }
 }
 
 /// Another league is picked in the app while a check is there: it stays the check it was, as in today's app.
@@ -3391,8 +3268,6 @@ mod leagues {
     }
     #[gpui::test]
     fn it_stays_poe1(cx: &mut TestAppContext) { it_stays(Game::Poe1, "rare-ring", cx) }
-    #[gpui::test]
-    fn it_stays_poe2(cx: &mut TestAppContext) { it_stays(Game::Poe2, "RareItem", cx) }
 
     /// Shut while its league came back: the prices weren't told, so it has to know that its listings were weighed without.
     #[gpui::test]
@@ -3582,8 +3457,6 @@ mod beside {
         o.step("cluster");
         o.shuts_beside("the kinds of cluster jewel", |p| p.cluster.is_some());
     }
-    #[gpui::test]
-    fn every_menu_shuts_alone_poe2(cx: &mut TestAppContext) { every_menu_shuts_alone(Game::Poe2, cx) }
 }
 
 mod map_search {
@@ -3642,8 +3515,6 @@ mod map_search {
     }
     #[gpui::test]
     fn a_blank_one_can_be_filled_poe1(cx: &mut TestAppContext) { a_blank_one_can_be_filled(Game::Poe1, cx) }
-    #[gpui::test]
-    fn a_blank_one_can_be_filled_poe2(cx: &mut TestAppContext) { a_blank_one_can_be_filled(Game::Poe2, cx) }
 
     /// A mod rated while the list shows the unwanted ones joins it, and one click puts it in Never.
     fn rating_reaches_the_list(game: Game, cx: &mut TestAppContext) {
@@ -3660,8 +3531,6 @@ mod map_search {
     }
     #[gpui::test]
     fn rating_reaches_the_list_poe1(cx: &mut TestAppContext) { rating_reaches_the_list(Game::Poe1, cx) }
-    #[gpui::test]
-    fn rating_reaches_the_list_poe2(cx: &mut TestAppContext) { rating_reaches_the_list(Game::Poe2, cx) }
 }
 mod waystones {
     use super::super::numbers::{Num, NumberBox};

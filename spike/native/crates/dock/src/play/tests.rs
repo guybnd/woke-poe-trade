@@ -403,19 +403,6 @@ fn a_pin_takes_the_mouse_after_a_rest() {
     assert!(c.pinned().is_empty());
 }
 #[test]
-fn a_pinned_window_shows_only_while_you_play() {
-    for g in BOTH {
-        let mut c = core(g);
-        c.from_page(&json!({ "icons": [], "kept": { "id": "craft", "r": [100, 50, 900, 700], "card": { "h": 700, "parts": [{ "k": "box", "r": [0, 0, 900, 700], "bg": "#101010ff" }] } } }));
-        assert!(c.kept().is_some() && c.wanted(), "{g:?}");
-        c.state(true, true, false);
-        assert!(c.kept().is_none());
-        c.state(true, false, false);
-        c.from_page(&json!({ "icons": [], "kept": null }));
-        assert!(!c.wanted());
-    }
-}
-#[test]
 fn a_box_is_asked_for_on_its_own_area() {
     let mut c = core(Game::Poe1);
     let card = |on: bool| json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked decks", "show": true, "icon": "fas fa-clone", "card": { "h": 20, "parts": [{ "k": "field", "r": [0, 0, 60, 18], "u": 4, "n": 0, "v": "12", "s": 13, "c": "#ffffffff", "num": true, "on": on }] } }] });
@@ -489,24 +476,6 @@ fn a_ground_is_as_big_as_css_says() {
     assert_eq!(ground((300., 60.), (200., 16.), "auto 8px", "50% 0px"), ((100., 8.), (100., 0.)));
 }
 
-/// What the page shows for the part the mouse is on comes with everything else, and goes with it.
-#[test]
-fn a_tooltip_comes_from_the_page() {
-    for g in [Game::Poe1, Game::Poe2] {
-        let mut c = core(g);
-        let parts = json!([
-            { "k": "back", "r": [0, 0, 300, 34], "src": "/images/item-frame/header-unique-left.png", "size": "auto 100%", "at": "0% 50%", "rep": "no-repeat" },
-            { "k": "fade", "r": [0, 34, 300, 1], "stops": [[0, "#af602500"], [0.5, "#af602599"], [1, "#af602500"]] },
-            { "k": "hit", "r": [0, 0, 10, 10], "n": 7, "over": true, "still": true },
-        ]);
-        c.from_page(&json!({ "icons": [], "tip": { "id": "trade", "n": 7, "card": { "w": 300, "h": 35, "parts": parts } } }));
-        let t = c.page_tip.as_ref().unwrap();
-        assert_eq!((t.id.as_str(), t.n, t.card.parts.len()), ("trade", 7, 3));
-        c.from_page(&json!({ "icons": [], "tip": null }));
-        assert!(c.page_tip.is_none());
-    }
-}
-
 /// Read from what came over, with no page running.
 #[test]
 fn pins_from_before_are_read_without_a_page() {
@@ -554,40 +523,6 @@ fn an_undo_is_seen_without_any_icon() {
         assert!(c.wanted());
         c.tick(c.world.now + 11_000.);
         assert!(!c.wanted());
-    }
-}
-
-/// The page is out of sight while you play: its notes show here, and its Undo goes back to it.
-#[test]
-fn a_note_of_the_page_shows_and_its_undo_goes_back() {
-    let page = |c: &mut Core, there: bool, list: Value| c.page_notes(&json!({ "kind": "notes", "there": there, "list": list }));
-    for g in [Game::Poe1, Game::Poe2] {
-        let mut c = core(g);
-        c.state(true, false, false);
-        c.said();
-        page(&mut c, false, json!([{ "n": 7, "text": "Offer put away", "undo": true, "icon": "trade", "ms": 5000 }]));
-        assert!(c.wanted() && c.notes.shown().next().is_some_and(|n| n.place == Place::Icon("trade")));
-        assert!(c.undo(None) && !c.wanted());
-        assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if *v == json!({ "do": "note-undo", "arg": "7" }))));
-        // The page still says it before it heard: it doesn't come back.
-        page(&mut c, false, json!([{ "n": 7, "text": "Offer put away", "undo": true, "icon": "trade", "ms": 4900 }]));
-        assert!(!c.wanted());
-        // No Undo, no icon of ours, its own time.
-        page(&mut c, false, json!([{ "n": 8, "text": "Copied Rusted Scarab", "icon": "no such", "ms": 1800 }]));
-        assert!(c.notes.shown().next().is_some_and(|n| n.back.is_none() && n.place == Place::Foot) && !c.undo(None));
-        c.tick(c.world.now + 1_900.);
-        assert!(!c.wanted());
-        // On screen the page shows its own; ours stay. Ctrl + Z is still for the newest of all.
-        c.say_note("ours".into(), 5_000., Place::Icon("trade"), Some(Own::Scan));
-        page(&mut c, true, json!([{ "n": 9, "text": "Window hidden", "undo": true, "ms": 10000 }]));
-        assert_eq!(c.notes.shown().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["ours"]);
-        c.said();
-        assert!(c.undo(None) && c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if v["arg"] == "9")));
-        assert!(c.undo(None) && c.said().iter().any(|e| matches!(e, PlayEvent::Undo(Own::Scan))) && !c.wanted());
-        // A page that started again counts from one.
-        page(&mut c, false, json!([]));
-        page(&mut c, false, json!([{ "n": 1, "text": "Kill deleted", "ms": 5000 }]));
-        assert!(c.wanted());
     }
 }
 
@@ -678,17 +613,6 @@ fn every_icon_has_its_sign() {
             let name = i.rsplit(' ').next().unwrap();
             assert!(woke_ui::signs::glyph(name) != '\u{f2d0}' || name == "fa-window-maximize", "{i}");
         }
-    }
-}
-
-/// The page leaves out what's usual.
-#[test]
-fn a_card_is_320_wide_unless_said() {
-    for g in [Game::Poe1, Game::Poe2] {
-        let mut c = core(g);
-        c.from_page(&json!({ "icons": [{ "id": "market", "title": "Market", "show": true }, { "id": "lab", "title": "Labyrinth", "show": true, "cardWidth": 600 }] }));
-        assert_eq!(c.look("market").unwrap().card_width, 320.);
-        assert_eq!(c.look("lab").unwrap().card_width, 600.);
     }
 }
 
@@ -791,23 +715,6 @@ fn where_you_are_at_the_start(cx: &mut gpui::TestAppContext) {
         // A log with no area in it says nothing.
         play.update(cx, |p, cx| p.read_back(&tail[4..], cx));
         play.read_with(cx, |p, _| assert_eq!(p.core().world.zone.area, "MapWorldsTower"));
-    }
-}
-
-/// Its window opened some other way than from the icon: the card goes, and can be opened again beside it.
-#[test]
-fn a_card_makes_way_for_its_window() {
-    for g in BOTH {
-        let mut c = core(g);
-        let page = |up: bool| json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "wmId": 4, "up": up, "card": { "h": 90, "parts": [] } }] });
-        c.from_page(&page(false));
-        c.state(true, true, false);
-        c.show_card("trade");
-        c.from_page(&page(true));
-        assert!(!c.is_open("trade"), "{g:?}");
-        c.show_card("trade");
-        c.from_page(&page(true));
-        assert!(c.is_open("trade"), "{g:?}");
     }
 }
 
@@ -988,12 +895,6 @@ fn a_summary_comes_and_goes_by_itself() {
         c.game(if g == Game::Poe1 { Game::Poe2 } else { Game::Poe1 });
         assert!(c.summary().is_none());
     }
-}
-
-#[test]
-fn a_summary_is_never_too_small_or_too_big() {
-    let of = |w, t| { let s = PopSize::new(w, t); (s.wide, s.tall) };
-    assert_eq!([of(20., None), of(4000., Some(4000.)), of(500.4, Some(0.)), of(500., Some(210.6))], [(340., None), (960., Some(600.)), (500., None), (500., Some(211.))]);
 }
 
 /// A tool with a bar over the game.

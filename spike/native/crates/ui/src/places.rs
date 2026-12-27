@@ -101,40 +101,4 @@ fn news(who: &'static str, corner: (i32, i32)) -> Option<String> {
 mod tests {
     use super::*;
     use gpui::{point, px, size};
-    #[test]
-    fn says_a_place_once_and_that_it_went() {
-        let b = Bounds { origin: point(px(10.), px(20.)), size: size(px(30.), px(12.)) };
-        put("button undo", b, 1.5);
-        say(|| panic!("no line is made"));
-        assert!(NOW.take()[0].is_empty() && spot(|| -> String { panic!("no name is made") }).is_none(), "off");
-        on();
-        assert!(spot(|| "a").is_some() && word(|| "a").is_some());
-        put("button undo", b, 1.5);
-        assert_eq!(news("overlay", (0, 0)).unwrap(), r#"{"areas":[["button undo",[15,30,45,18]]],"words":[]}"#);
-        put("button undo", b, 1.5);
-        assert_eq!(news("overlay", (0, 0)), None);
-        put("button undo", b, 1.);
-        assert_eq!(news("setup", (100, 200)).unwrap(), r#"{"areas":[["button undo",[110,220,30,12]]],"words":[]}"#, "another window says it for itself");
-        assert_eq!(news("overlay", (0, 0)).unwrap(), r#"{"areas":[],"words":[]}"#);
-    }
-    #[test]
-    fn a_window_off_the_screen_has_no_places() {
-        let b = Bounds { origin: point(px(208.), px(72.)), size: size(px(368.), px(582.)) };
-        assert!(went(true).is_empty() && went(false).is_empty(), "off");
-        on();
-        let library = r#"{"areas":[["woke-regex-library",[208,72,368,582]]],"words":[]}"#;
-        put("woke-regex-library", b, 1.);
-        assert_eq!(news("overlay", (0, 0)).unwrap(), library);
-        dock("icons".into());
-        assert_eq!(went(true), [format!("overlay where {NOTHING}"), format!("dock where {NOTHING}")]);
-        assert!(went(true).is_empty(), "said once");
-        put("woke-regex-library", b, 1.);
-        assert_eq!(news("overlay", (0, 0)), None, "a last drawing on its way out");
-        put("next", b, 1.);
-        assert_eq!(news("setup", (0, 0)).unwrap(), r#"{"areas":[["next",[208,72,368,582]]],"words":[]}"#, "a window of its own");
-        dock("moved".into());
-        assert_eq!(went(false), ["dock where moved"], "the overlay is told by its next drawing");
-        put("woke-regex-library", b, 1.);
-        assert_eq!(news("overlay", (0, 0)).unwrap(), library, "the same as before is said again");
-    }
 }

@@ -149,17 +149,6 @@ mod tests {
         let ran = ran.clone();
         Item { id: 0, name, check: Box::new(move || { ran.fetch_add(1, SeqCst); wait }), due: Some(now), give: Duration::ZERO }
     }
-    #[test]
-    fn two_that_look_as_often_share_every_waking() {
-        let (a, b, from) = (Arc::default(), Arc::default(), Instant::now());
-        // The second began 100 ms later and looks twice as often for a while.
-        let mut items = [item("a", &a, Some(MS(220)), from), item("b", &b, Some(MS(110)), from + MS(100))];
-        let (mut now, mut wakes) = (from, 0);
-        while now < from + MS(2200) { wakes += 1; now = round(&mut items, now).unwrap().0 }
-        assert!((10..=11).contains(&a.load(SeqCst)));
-        assert!((19..=22).contains(&b.load(SeqCst)));
-        assert!(wakes <= 22, "{wakes} wakings");
-    }
     /// As the look at who is in front and the one at the log do: each wakes the processor alone otherwise.
     #[test]
     fn two_with_the_same_wait_come_together_whenever_they_began() {

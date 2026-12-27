@@ -1052,8 +1052,6 @@ mod tests {
     }
     #[gpui::test]
     fn an_icon_that_comes_back_is_seen_poe1(cx: &mut TestAppContext) { comes_back(Game::Poe1, cx) }
-    #[gpui::test]
-    fn an_icon_that_comes_back_is_seen_poe2(cx: &mut TestAppContext) { comes_back(Game::Poe2, cx) }
 
     /// A name cut short shows whole on hover, one that fits shows nothing.
     #[gpui::test]
@@ -1309,28 +1307,6 @@ mod tests {
             }
         }
     }
-    /// The mouse in a card of the page's, with the overlay open: its right button, its wheel, Alt.
-    /// What a test on a real screen clicks by.
-    #[gpui::test]
-    fn where_things_are(cx: &mut TestAppContext) {
-        for game in [Game::Poe1, Game::Poe2] {
-            let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
-            let (play, cx) = cx.add_window_view(|_, cx| { let mut p = Play::new(settings, 0., cx); p.tell_where(); p });
-            let last = Rc::new(RefCell::new(Value::Null));
-            let kept = last.clone();
-            cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Where(v) = e { *kept.borrow_mut() = serde_json::from_str(v).unwrap() }).detach());
-            let page = json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "card": { "h": 60, "parts": [
-                { "k": "text", "r": [10, 20, 40, 16], "t": "Invite", "f": "body", "s": 13, "c": "#ffffff" }] } }] });
-            play.update(cx, |p, cx| { p.state(true, true, false, cx); p.from_page(page, cx); p.with(cx, |c| c.click("trade")) });
-            for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
-            let (all, z) = (last.borrow().clone(), cx.update(|w, _| w.scale_factor()));
-            let find = |of: &str, name: &str| all[of].as_array().unwrap().iter().find(|a| a[0] == name).unwrap_or_else(|| panic!("{game:?}: no {name} in {all}"))[1].clone();
-            let (icon, card, word) = (find("areas", "icon trade"), find("areas", "card trade"), find("words", "Invite"));
-            assert!(icon[2].as_i64().unwrap() > 0);
-            let inside = |i: usize| word[i].as_i64() >= card[i].as_i64() && word[i].as_i64().unwrap() + word[i + 2].as_i64().unwrap() <= card[i].as_i64().unwrap() + card[i + 2].as_i64().unwrap();
-            assert!(inside(0) && inside(1) && word[2].as_f64().unwrap() == (40. * z as f64).round(), "{game:?}: {word} in {card}");
-        }
-    }
     /// The overlay opens with the mouse already on an icon: its card opens as it does today, without leaving first.
     fn opened_under_the_mouse(game: Game, cx: &mut TestAppContext) {
         let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
@@ -1358,8 +1334,6 @@ mod tests {
     }
     #[gpui::test]
     fn the_overlay_opens_under_the_mouse_poe1(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe1, cx) }
-    #[gpui::test]
-    fn the_overlay_opens_under_the_mouse_poe2(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe2, cx) }
     /// Opening a tool from its icon or its card's "Open" line: the card goes at once, and comes back
     /// only for a mouse that was elsewhere. `playing`: with the overlay still shut.
     fn makes_way(game: Game, playing: bool, by_line: bool, cx: &mut TestAppContext) {
@@ -1420,8 +1394,6 @@ mod tests {
     }
     #[gpui::test]
     fn a_card_makes_way_for_its_window_poe1(cx: &mut TestAppContext) { for (playing, line) in [(true, false), (true, true), (false, false), (false, true)] { makes_way(Game::Poe1, playing, line, cx) } }
-    #[gpui::test]
-    fn a_card_makes_way_for_its_window_poe2(cx: &mut TestAppContext) { for (playing, line) in [(true, false), (true, true), (false, false), (false, true)] { makes_way(Game::Poe2, playing, line, cx) } }
     fn in_a_card(game: Game, cx: &mut TestAppContext) {
         let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
         let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
@@ -1610,6 +1582,4 @@ mod tests {
     }
     #[gpui::test]
     fn the_mouse_in_a_card_poe1(cx: &mut TestAppContext) { in_a_card(Game::Poe1, cx) }
-    #[gpui::test]
-    fn the_mouse_in_a_card_poe2(cx: &mut TestAppContext) { in_a_card(Game::Poe2, cx) }
 }

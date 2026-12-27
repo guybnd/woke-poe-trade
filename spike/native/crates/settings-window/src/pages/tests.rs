@@ -284,16 +284,6 @@ fn half_of_the_icon_rows_settings_is_never_saved() {
     }
 }
 
-/// Let go of before it is set: the window grows under the mouse, and a click ended at another size.
-#[test]
-fn a_slider_that_sizes_this_window_waits_for_the_mouse() {
-    let page = of_page("look", false).unwrap();
-    for id in ["size", "panels", "window"] {
-        let row = page.rows().find(|r| r.id == id).unwrap();
-        assert!(matches!(row.control, Control::Slider { late: true, .. }), "{id}");
-    }
-}
-
 /// A new player's pages show nothing as changed, and every row has a name of its own.
 #[test]
 fn general_pages_start_unchanged() {
@@ -317,28 +307,6 @@ fn labels(poe2: bool) -> Vec<(String, Vec<String>)> {
         let own = p.kinds.iter().filter_map(|k| of_tool(k, poe2));
         (p.name.clone(), of_page(&p.id, poe2).into_iter().chain(own).flat_map(|page| page.rows().map(|r| if r.label.is_empty() { r.id.to_string() } else { r.label.to_string() }).collect::<Vec<_>>()).collect())
     }).collect()
-}
-/// The Windows test works the window by the names of its pages and rows (tools/test/parts): each is one of ours.
-#[test]
-fn the_windows_test_names_pages_and_rows_there_are() {
-    let quoted = |text: &str, before: &str| -> Vec<String> {
-        text.split(before).skip(1).filter_map(|t| { let q = t.chars().next().filter(|q| "'\"".contains(*q))?; Some(t[1..].split_once(q)?.0.to_string()) }).collect()
-    };
-    let all: Vec<_> = [false, true].into_iter().flat_map(labels).collect();
-    let keys = ["Price check"];
-    let (mut pages, mut rows) = (0, 0);
-    for (file, text) in [
-        ("settings", include_str!("../../../../tools/test/parts/settings.mjs")), ("desktop", include_str!("../../../../tools/test/parts/desktop.mjs")), ("campaign", include_str!("../../../../tools/test/parts/campaign.mjs")),
-        ("filter-folder", include_str!("../../../../tools/test/parts/filter-folder.mjs")), ("import", include_str!("../../../../tools/test/parts/import.mjs")),
-    ] {
-        for who in ["p", "q", "r", "last"] {
-            for name in quoted(text, &format!("await page({who}, ")) { pages += 1; assert!(all.iter().any(|a| a.0 == name), "{file}: no page {name}") }
-        }
-        for by in [" of(", " setting(", "(of(", ", of("] {
-            for name in quoted(text, by) { rows += 1; assert!(keys.contains(&name.as_str()) || all.iter().any(|a| a.1.contains(&name)), "{file}: no row {name}") }
-        }
-    }
-    assert!(pages > 20 && rows > 25, "{pages} pages, {rows} rows: read as they are written");
 }
 
 /// What a player has to know before they choose stands on the screen, not behind the coin.

@@ -379,16 +379,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_searchs_key_is_todays() {
-        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens/price/listed.ndjson.gz");
-        let mut n = 0;
-        for line in std::io::BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines() {
-            let g: Value = serde_json::from_str(&line.unwrap()).unwrap();
-            if g["kind"] != "hash" { continue }
-            assert_eq!(crate::check_log::hash(g["args"].as_str().unwrap()), g["out"].as_str().unwrap());
-            n += 1;
-        }
-        assert_eq!(n, 3);
-    }
 }

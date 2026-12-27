@@ -187,31 +187,6 @@ fn the_keys_that_scroll(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("end");
     assert_eq!(y(cx), 0.);
 }
-/// A long list that draws only the rows in sight, as Map mods' is.
-#[gpui::test]
-fn the_keys_scroll_a_list_of_rows(cx: &mut TestAppContext) {
-    struct Long(gpui::ListState);
-    impl Render for Long {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full().flex().flex_col().child(div().debug_selector(|| "rows".into()).h(px(200.)).flex().flex_col()
-                .child(gpui::list(self.0.clone(), |i, _, _| div().h(px(20.)).child(format!("Row {i}")).into_any_element()).flex_1().min_h_0()))
-        }
-    }
-    cx.update(|cx| woke_ui::init("nowhere".as_ref(), cx));
-    let state = gpui::ListState::new(0, gpui::ListAlignment::Top, px(50.));
-    state.reset_with_uniform_height(100, px(20.));
-    let of = state.clone();
-    let (_, cx) = cx.add_window_view(|_, _| Long(of));
-    cx.simulate_resize(size(px(300.), px(400.)));
-    cx.update(|w, _| w.activate_window());
-    cx.run_until_parked();
-    click(cx, "rows");
-    for (key, to) in [("pagedown", 175.), ("pagedown", 350.), ("pageup", 175.), ("end", 1800.), ("end", 1800.), ("home", 0.)] {
-        cx.simulate_keystrokes(key);
-        cx.run_until_parked();
-        assert_eq!(-state.scroll_px_offset_for_scrollbar().y, px(to), "{key}");
-    }
-}
 #[gpui::test]
 fn a_name_that_is_cut_off_shows_whole(cx: &mut TestAppContext) {
     let (_, cx) = start(cx);

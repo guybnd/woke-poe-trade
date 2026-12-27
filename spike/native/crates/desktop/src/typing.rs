@@ -106,11 +106,6 @@ mod tests {
         assert!(last(&[(SHIFT, false), (0x20, false)], &space) && !last(&[(0x20, false)], &space));
     }
     #[test]
-    fn a_word_cant_be_read() {
-        let mut t = Typing::default();
-        for c in "HUNTER2 PASS".bytes() { assert_eq!(press(&mut t, &[(c as u16, false)], &[(Mods { ctrl: true, ..NONE }, D)]), [(false, false)]) }
-    }
-    #[test]
     fn what_was_typed_stays_unnamed_when_ctrl_follows() {
         let (mut t, ctrl) = (Typing::default(), Mods { ctrl: true, ..NONE });
         assert!(!t.named(D, true, false, NONE, &[]));

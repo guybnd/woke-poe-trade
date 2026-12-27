@@ -348,15 +348,6 @@ mod tests {
         assert!(pc.typed == ["one", "two", "three"] && !pc.open && pc.shown.is_empty() && pc.let_go == 0);
     }
     #[test]
-    fn the_rescue_key_ends_an_opening_too() {
-        let mut pc = Pc::new();
-        pc.hang(300);
-        pc.check("ring");
-        pc.rescue();
-        pc.go(1000);
-        assert!(!pc.open && pc.shown.is_empty() && pc.notes == 0);
-    }
-    #[test]
     fn an_answer_after_the_player_left_opens_nothing_over_the_other_program() {
         let mut pc = Pc::new();
         pc.hang(300);

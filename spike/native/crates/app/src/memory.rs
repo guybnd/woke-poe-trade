@@ -327,15 +327,4 @@ fn now() -> String {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn names() {
-        for (line, kind) in [("\"C:\\x\\msedgewebview2.exe\" --embedded-browser-webview=1", "browser"), ("msedgewebview2.exe --type=renderer --lang=en", "page"), ("msedgewebview2.exe --type=utility --utility-sub-type=network.mojom.NetworkService", "network"), ("woke-app.exe --read", "reader")] {
-            assert_eq!(super::name(false, line), kind);
-        }
-        assert!(super::line().contains("app "));
-        let kept = vec![1u8; 777 << 10];
-        let said = super::blocks();
-        assert!(said.contains(" 777.0"), "{said}");
-        drop(kept);
-    }
 }

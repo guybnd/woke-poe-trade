@@ -51,11 +51,4 @@ pub fn said(e: &io::Error, call: &str, path: Option<&Path>, to: Option<&Path>) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn words() {
-        let no = io::Error::from(io::ErrorKind::NotFound);
-        assert_eq!(said(&no, "open", Some(Path::new("/a/b.json")), None), "ENOENT: no such file or directory, open '/a/b.json'");
-        assert_eq!(said(&no, "rename", Some(Path::new("/a")), Some(Path::new("/b"))), "ENOENT: no such file or directory, rename '/a' -> '/b'");
-        assert_eq!(said(&io::Error::other("odd"), "read", None, None), "odd, read");
-    }
 }

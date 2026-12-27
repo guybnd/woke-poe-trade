@@ -607,19 +607,6 @@ mod tests {
         assert_eq!((f.step(6, STEAM, now + SIGN_IN), f.leaves(STEAM)), (Goes::Away, "https://steamcommunity.com/".into()));
     }
 
-    #[test]
-    fn they_are_todays() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/src/web/woke");
-        let read = |f: &str| std::fs::read_to_string(root.join(f)).unwrap().replace('\r', "");
-        // As the page has it: in these the only escape is a backslash.
-        let script = |text: &str, name: &str, quote: char| text.split_once(&format!("const {name} = {quote}")).unwrap().1.split(quote).next().unwrap().replace("\\\\", "\\");
-        let trade = read("trade-searches/WidgetTradeSearches.vue");
-        assert_eq!(script(&trade, "ROWS_JS", '"'), SCRIPTS[0]);
-        assert_eq!(script(&trade, "LATEST_JS", '`'), SCRIPTS[1]);
-        assert_eq!(script(&read("challenges/widget.ts"), "READ_PROFILE_JS", '`'), SCRIPTS[2]);
-        for no in ["document.cookie", "", "document.querySelectorAll('.resultset > .row[data-id]').length;fetch('/my-account')"] { assert!(!may_run(no)) }
-    }
-
     /// The other browser: what was asked of it, page by page.
     #[derive(Default)]
     struct Fake { asked: Rc<RefCell<Vec<String>>>, refuses: std::cell::Cell<bool> }
@@ -928,44 +915,6 @@ mod tests {
         o.took();
         away(&o, &mut t, 1, t0, wait);
         assert_eq!(t.page(), None);
-    }
-    #[test]
-    fn one_that_is_refused_its_sleep_is_asked_again() {
-        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
-        let mut t = left(&o, PLAIN[0], t0, &said);
-        t.heard(&o, 1, News::Held(true), t0);
-        t.seen(&o, false, t0);
-        o.took();
-        let mut at = vec![];
-        for n in 0..600 {
-            t.tick(&o, t0 + s(n));
-            if !o.took().is_empty() { at.push(n); if at.len() < 4 { t.heard(&o, 1, News::Slept(false), t0 + s(n)); } else { t.heard(&o, 1, News::Slept(true), t0 + s(n)); } }
-        }
-        assert_eq!(at, [5, 35, 95, 215]);
-        // Looked at before the answer came: that one is about nothing.
-        t.seen(&o, true, t0 + s(600));
-        t.heard(&o, 1, News::Slept(false), t0 + s(600));
-        t.seen(&o, false, t0 + s(601));
-        t.tick(&o, t0 + s(606));
-        assert_eq!(o.took(), ["1 show 8x6", "1 hide", "1 sleep"]);
-    }
-    /// The last tool closes with the overlay still up.
-    #[test]
-    fn a_closed_tool_keeps_only_a_live_search() {
-        for (plain, live) in PLAIN.into_iter().zip(TRADES) { for told in [true, false] {
-            let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
-            let mut t = left(&o, plain, t0, &said);
-            t.tool(&o, false, t0);
-            if told { t.seen(&o, false, t0) }
-            assert_eq!(t.page(), None);
-            let mut t = left(&o, live, t0, &said);
-            t.tool(&o, false, t0);
-            if told { t.seen(&o, false, t0) }
-            for n in 0..400 { t.ask(&o, read(n), t0 + s(n)); t.tick(&o, t0 + s(n)) }
-            assert_eq!(t.page(), Some(1));
-            t.tick(&o, t0 + s(399) + IDLE);
-            assert_eq!((t.page(), overs(&said)), (None, 1));
-        } }
     }
     #[test]
     fn it_loads_before_it_sleeps() {

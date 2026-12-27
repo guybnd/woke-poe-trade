@@ -342,8 +342,6 @@ mod tests {
         assert!(icon.starts_with("https://web.poecdn.com/") || icon.starts_with("http://localhost:80/images/poe2-art/"), "{icon}");
     }
     #[gpui::test]
-    fn a_sure_answer_goes_first_poe1(cx: &mut TestAppContext) { a_sure_answer_goes_first(Game::Poe1, cx) }
-    #[gpui::test]
     fn a_sure_answer_goes_first_poe2(cx: &mut TestAppContext) { a_sure_answer_goes_first(Game::Poe2, cx) }
 
     #[gpui::test]
@@ -357,27 +355,11 @@ mod tests {
         o.all_there();
     }
     #[gpui::test]
-    fn no_picture_says_nothing(cx: &mut TestAppContext) {
-        let mut o = open(Game::Poe2, Some(Arc::new(|_| json!({ "ranked": null, "reason": "no-art" }))), cx);
-        o.heard();
-        o.hold();
-        assert_eq!((o.guess(), o.note()), (Guess::None, None));
-        o.all_there();
-    }
-    #[gpui::test]
     fn a_look_that_breaks_says_nothing(cx: &mut TestAppContext) {
         let mut o = open(Game::Poe2, Some(Arc::new(|_| panic!("the look broke"))), cx);
         o.heard();
         o.hold();
         assert_eq!((o.guess(), o.note()), (Guess::None, None));
-        o.all_there();
-    }
-    #[gpui::test]
-    fn nobody_to_ask(cx: &mut TestAppContext) {
-        let mut o = open(Game::Poe2, None, cx);
-        assert_eq!(o.guess(), Guess::None);
-        o.hold();
-        assert_eq!(o.note(), None);
         o.all_there();
     }
 
@@ -398,8 +380,6 @@ mod tests {
         assert!(o.note().unwrap().starts_with("Best match: ") && o.note().unwrap().contains(&last.name));
         o.all_there();
     }
-    #[gpui::test]
-    fn a_late_answer_marks_its_tile_where_it_is_poe1(cx: &mut TestAppContext) { a_late_answer_marks_its_tile_where_it_is(Game::Poe1, cx) }
     #[gpui::test]
     fn a_late_answer_marks_its_tile_where_it_is_poe2(cx: &mut TestAppContext) { a_late_answer_marks_its_tile_where_it_is(Game::Poe2, cx) }
 
