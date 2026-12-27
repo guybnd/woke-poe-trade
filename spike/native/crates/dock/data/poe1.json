@@ -167,6 +167,19 @@
  "kinds": {},
  "news": [
   {
+   "id": "map-risky-list",
+   "since": "2.0.3",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: press the Safe or Risky line of a map to see the mods behind it, and press a rating to change it",
+   "show": false
+  },
+  {
    "id": "map-search-numbers",
    "since": "2.0.3",
    "games": [

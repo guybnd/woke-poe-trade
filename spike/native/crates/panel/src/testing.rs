@@ -107,6 +107,7 @@ impl Open<'_> {
 }
 
 mod waystone_box;
+mod tablet_box;
 
 mod saving {
     use super::*;

@@ -34,7 +34,7 @@ const MORE: f32 = 49.;
 /// PoE 1's columns, before "More".
 const NUMBERS: [Bonus; 3] = [Bonus::Drops, Bonus::Rarity, Bonus::Pack];
 const SORTS: [Bonus; 6] = [Bonus::Drops, Bonus::Rarity, Bonus::Pack, Bonus::Currency, Bonus::Maps, Bonus::Threads];
-const WANT_ALL: &str = "Rates every unrated mod with this bonus as want; your own ratings stay. The stash search can't tell a T17 mod from a regular one on the same line.";
+const WANT_ALL: &str = "Rates every unrated mod with this bonus Good; your own ratings stay. The stash search can't tell a T17 mod from a regular one on the same line.";
 
 /// Mods that hurt the player, not those that add monsters or rewards.
 fn is_danger(m: &str) -> bool {
@@ -245,7 +245,7 @@ impl MapModsWindow {
         let tell = n.tell.clone();
         let row = row.child(toggle("t17-mods", t17, "T17 mods", on(move |on: bool, _: &mut Window, _: &mut App| tell(Do::HideT17(!on))))).child(div().flex_1());
         let Some(by) = self.sort.filter(|_| !self.wantable.is_empty()) else { return row };
-        row.child(small("want-all", Some('\u{f00c}'), format!("Want all {} with {}", self.wantable.len(), by.label().to_lowercase()), false).tooltip(tip(WANT_ALL)).on_click(cx.listener(|this, _, _, cx| {
+        row.child(small("want-all", Some('\u{f00c}'), format!("Rate all {} with {} Good", self.wantable.len(), by.label().to_lowercase()), false).tooltip(tip(WANT_ALL)).on_click(cx.listener(|this, _, _, cx| {
             if let Some(n) = this.now() { this.sort_after(&n.own); (n.tell)(Do::Rate(List::Maps, this.wantable.clone(), Rating::Good)) }
             cx.notify();
         })))

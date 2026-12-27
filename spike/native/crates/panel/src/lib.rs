@@ -64,6 +64,7 @@ mod tier_tip;
 mod slider;
 mod valdo_strip;
 mod strips;
+mod tablet_board;
 mod travel;
 mod window;
 #[cfg(test)]
@@ -113,6 +114,10 @@ pub enum PanelEvent {
     Browse(String),
     /// Price check this in the window.
     Check(Box<ParsedItem>),
+    /// Beside the window: the uniques on these bases now, not the item's own.
+    Uniques(Vec<&'static str>),
+    /// Open Map mods.
+    MapMods,
     /// Sign in to pathofexile.com, then call `signed_in`.
     SignIn,
     /// The mouse went down on the title bar or an edge.

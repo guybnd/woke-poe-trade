@@ -81,7 +81,7 @@ impl Panel {
     pub(crate) fn mods(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let layout = self.layout.clone();
         // A map whose numbers and mods all sit on the strip has no rows here: just the presets.
-        let bare = self.on_strip() && self.stats().iter().all(|s| self.maps.owned.contains(&s.head().id));
+        let bare = self.on_strip() && self.stats().iter().all(|s| self.maps.owned.contains(&s.head().id) || self.maps.tablet_facts.is_some() && woke_price::look::order::is_header_box(s.head()));
         let unknown = self.has_unknown();
         let unread_unique = unknown && self.item.rarity == Some(woke_core::parser::item::ItemRarity::Unique);
         let rowless = self.stats().is_empty() && self.on_strip() || bare;

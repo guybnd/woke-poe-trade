@@ -65,7 +65,7 @@ fn compare(game: Game, name: &str) {
     let (mut n, mut wrong) = (0, vec![]);
     for case in lines {
         let item = parse(&data, case["text"].as_str().unwrap()).unwrap();
-        let list = Ask { data: &data, item: &item, book: &book, rates, tips: &tips, no_full_stack: false, has_vaults: true }.list();
+        let list = Ask { data: &data, item: &item, book: &book, rates, tips: &tips, no_full_stack: false, bases: &[], has_vaults: true }.list();
         let mut want = case["list"].clone();
         // A plain Map opens the map search box, which the app these lists come from didn't have.
         for row in want["sections"].as_array_mut().into_iter().flatten().filter_map(|s| s["rows"].as_array_mut()).flatten() {
@@ -92,4 +92,26 @@ fn poe1_side_lists_match_todays() {
 #[test]
 fn poe2_side_lists_match_todays() {
     compare(Game::Poe2, "poe2");
+}
+
+
+/// A tablet's list follows the type searched, and each unique says what it does.
+#[test]
+fn a_tablets_uniques_follow_the_type() {
+    let public = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
+    let data = GameData::load(&public, Game::Poe2).unwrap();
+    let tips = Tips::load(&public, &data);
+    let text = std::fs::read_to_string(public.join("../../testing/fixtures/poe2/TabletRareRemnant.txt")).unwrap();
+    let (item, mut book) = (parse(&data, &text).unwrap(), PriceBook::default());
+    book.updated_at = Some(1.);
+    let list = |bases: &[&'static str]| {
+        let l = Ask { data: &data, item: &item, book: &book, rates: book.rates(PriceUnit::default()), tips: &tips, no_full_stack: false, bases, has_vaults: true }.list();
+        l.sections.into_iter().find(|s| s.key == "chance").expect("its uniques")
+    };
+    let names = |bases: &[&'static str]| { let mut n: Vec<String> = list(bases).rows.iter().map(|r| r.info.name.clone()).collect(); n.sort(); n };
+    let own = list(&[]);
+    assert_eq!(own.title, "Uniques on Expedition Tablet");
+    assert!(own.rows.iter().all(|r| !r.lines.is_empty() && r.clickable));
+    assert_ne!(names(&["Breach Tablet"]), names(&[]));
+    assert!(names(&["Breach Tablet", "Expedition Tablet"]).len() > own.rows.len());
 }
