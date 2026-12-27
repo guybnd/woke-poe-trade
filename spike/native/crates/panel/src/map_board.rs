@@ -464,7 +464,7 @@ impl Panel {
                 .child(div().seen("shut-list").flex_none().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip("Close the list")).child(icon('\u{f00d}', px(12.))).on_click(cx.listener(|this, _, _, cx| { this.maps.picking = None; cx.notify() }))))
             .child(div().flex().flex_col().gap(px(5.)).p(px(6.)).border_1().border_t_0().border_color(GOLD_FADE).child(div().flex().child(tabs)).children(self.sorts(sort, cx))
                 .when(n > 0, |d| d.child(div().flex().items_end().gap(px(6.)).pr(px(15.)).child(div().flex_1())
-                    .when_some(match sort { Sort::Adds(l) => Some(l), _ => None }, |d, l| d.child(div().flex_none().text_size(XS).line_height(px(14.)).text_color(ACCENT).child(short(l)))).child(two_names())))
+                    .when_some(match sort { Sort::Adds(l) => Some(l), _ => None }, |d, l| d.child(div().flex_none().mr(px(6.)).text_size(XS).line_height(px(14.)).text_color(ACCENT).child(short(l)))).child(two_names())))
                 .child(body)
                 .child(div().flex().items_center().gap(px(6.)).pt(px(5.)).border_t_1().border_color(LINE).text_size(XS).text_color(DIM)
                     .child(foot("new-group", "Another group, like the trade site's: Count, If, Weighted sum\u{2026}", "+ group").on_click(cx.listener(|this, _, _, cx| this.new_map_group(cx))))
