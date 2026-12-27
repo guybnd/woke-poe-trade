@@ -83,3 +83,13 @@ test('the programs for Windows come back packed; when they do not compile there 
   assert.match(execFileSync('tar', ['-tvzf', path.basename(to)], { cwd: dir, encoding: 'utf8' }), /\s0[\s/]+0\s/)
   put(main, 'spike/native/crates/a.rs', 'wrong'); assert.equal(ask(), null); assert.match(said.at(-1), /GitHub compiles them itself/)
 })
+test('after a merge the programs are compiled in all three folders, once, the one a newcomer gets first', t => {
+  const { dir, main, git, put, asked, said } = compiler(t), env = path.join(dir, 'rust/env.sh'), go = () => onDevbox(main, { box: { work: dir.replaceAll('\\', '/') }, onto: git(main, 'rev-parse', 'HEAD'), args: ['--ahead'], say: x => said.push(x) })
+  fs.appendFileSync(env, 'fuser () { :; }; slots () { echo "Waiting: nobody"; }; setsid () { "$@"; }; sleep () { command sleep 0.1; }\n')
+  process.env.WOKE_NEUTRAL = `${dir.replaceAll('\\', '/')}/neutral`; t.after(() => delete process.env.WOKE_NEUTRAL); fs.mkdirSync(path.join(dir, 'rust/cargo'))
+  fs.mkdirSync(process.env.WOKE_NEUTRAL, { recursive: true }); fs.writeFileSync(path.join(process.env.WOKE_NEUTRAL, '1.last'), 'somebody')
+  const log = () => fs.readFileSync(path.join(process.env.WOKE_NEUTRAL, 'ahead.log'), 'utf8')
+  go(); assert.deepEqual(asked(), ['2', '3', '1'], log()); go(); assert.equal(asked().length, 3)
+  put(main, 'spike/native/crates/a.rs', '2'); go(); assert.equal(asked().length, 6); assert.match(log(), /\/1 has \w+: code 0/)
+  assert.equal(fs.readFileSync(path.join(process.env.WOKE_NEUTRAL, '1.last'), 'utf8'), 'somebody', 'the folders stay whose they were')
+})
