@@ -48,7 +48,7 @@ export default defineComponent({
     const flagTypes = configModelValue(() => props.configWidget, 'flagTypes')
     return {
       // What the reader takes: today's app's own figure, and the native one measured.
-      memory: inNativeApp() ? 40 : 430,
+      memory: inNativeApp() ? 40 : 80,
       MEDS,
       types: ESSENCE_TYPES,
       hotkey: configModelValue(() => props.configWidget, 'hotkey'),

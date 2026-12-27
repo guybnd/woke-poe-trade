@@ -6,10 +6,11 @@ import { test, expect, fixtureText, openWindow } from './harness'
 
 const TYPE = 'woke-stacked-decks'
 const DENSE = '**/poe.ninja/poe1/api/economy/current/dense/overviews*'
-// Each line has its own tick counter, as in the game's log.
+// Each line has its own tick counter, as in the game's log, and the time it was
+// written: one that is there before the page reads the log counts by it.
 let tick = 3725546
-// Stamped now, as the game does: a line read back after a start counts from its own time.
-const stamp = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` }
+const p2 = (n: number) => String(n).padStart(2, '0')
+const stamp = () => { const d = new Date(); return `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` }
 const card = (name: string) => `${stamp()} ${tick++} 1186a8a3 [INFO Client 4567] : Card drawn from the deck: <divination>{${name}}`
 
 // The fixture's prices (Divine Orb 180c, The Doctor 900c, Rain of Chaos 0.5c),

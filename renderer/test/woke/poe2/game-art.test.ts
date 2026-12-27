@@ -5,11 +5,12 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import * as Data from '@/assets/data'
 import { ITEM_BY_REF, ITEMS_ITERATOR } from '@/assets/data'
 import { gameIcon } from '@/web/woke/ui/game-icons'
 import { artPath } from '@/web/woke/loot-filter/base-families'
-import { ART_URL, CELL_PX, MANIFEST, artUrlOf, ddsFor, decodeDds, encodePng, fit, resize } from '../../../scripts/build-poe2-game-art.mjs'
+import { ART_URL, CELL_PX, MANIFEST, artUrlOf, ddsFor, decodeDds, encodePng, fit, resize, samePng } from '../../../scripts/build-poe2-game-art.mjs'
 import { buildItems } from '../../../scripts/poe2-item-build.mjs'
 
 const ROOT = path.join(__dirname, '../../..')
@@ -25,6 +26,23 @@ const pngSize = (file: string) => { const b = fs.readFileSync(file); return { si
 type Line = { name: string, refName: string, namespace: string, icon: string, localArt?: string, w?: number, h?: number, unique?: { base: string } }
 const ownArt = (l: Line) => (l.icon !== NOT_FOUND && l.icon) || l.localArt
 const baseArt = (name: string) => poe2.some(b => b.namespace === 'ITEM' && b.refName === name && ownArt(b))
+
+describe('PoE 2 item art: a rebuild', () => {
+  it('knows its own picture packed another way, and a changed one', () => {
+    const img = { width: 2, height: 2, data: new Uint8Array(16).map((_, i) => i * 9) }
+    const png = encodePng(img)
+    // The same rows, stored without squeezing.
+    const at = png.indexOf('IDAT')
+    const n = png.readUInt32BE(at - 4)
+    const loose = zlib.deflateSync(zlib.inflateSync(png.subarray(at + 4, at + 4 + n)), { level: 0 })
+    const size = Buffer.alloc(4); size.writeUInt32BE(loose.length)
+    const other = Buffer.concat([png.subarray(0, at - 4), size, Buffer.from('IDAT'), loose, png.subarray(at + 4 + n)])
+    expect(other.equals(png)).toBe(false)
+    expect(samePng(png, other)).toBe(true)
+    img.data[5]++
+    expect(samePng(png, encodePng(img))).toBe(false)
+  })
+})
 
 describe('PoE 2 item art: shipped data', () => {
   it('every base, gem and currency has art; a unique has its own or its base\'s', () => {

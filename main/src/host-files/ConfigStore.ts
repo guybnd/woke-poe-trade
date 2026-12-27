@@ -179,10 +179,6 @@ export class ConfigStore {
   private save (contents: string, tmp: boolean) {
     this.now = contents
     this.saved = true
-    // woke: scripts/woke-dev.ps1 opts in, so its dev copy keeps the player's
-    // settings. A plain `npm run dev` still can't touch them.
-    if (process.env.VITE_DEV_SERVER_URL && !process.env.WOKE_DEV_SAVE_CONFIG) return
-
     if (tmp) this.useTempFile()
     this.pending = contents
     this.writing = this.writing.then(() => this.flush())

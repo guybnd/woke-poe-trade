@@ -9,8 +9,6 @@
     "test:main": "npm run build:host && vitest run",
     "test:e2e": "npm run build:host && playwright test",
     "test:perf": "npm run build:host && playwright test -c playwright.perf.config.ts",
-    "test:electron": "node electron/smoke.mjs",
-    "test:windows": "node electron/windows/game-test.mjs",
     "test": "npm run test:main && playwright test"
   },
   "devDependencies": {

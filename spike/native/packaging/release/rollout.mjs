@@ -39,7 +39,9 @@ const github = {
   /** The new tag's commit has to know that native's tags are no releases of today's app, or pushing it would start one. */
   ready (commit) {
     const at = (f) => run('git', ['show', `${commit}:.github/workflows/${f}`])
-    if (!at('release.yml').includes("\n      - 'v1.*'\n")) stop(`release.yml of ${commit} would build today's app for a native tag`)
+    // Today's app is gone from master, and its release.yml with it.
+    const has = (f) => run('git', ['ls-tree', '--name-only', commit, `.github/workflows/${f}`]) !== ''
+    if (has('release.yml') && !at('release.yml').includes("\n      - 'v1.*'\n")) stop(`release.yml of ${commit} would build today's app for a native tag`)
     if (!at('discord-release.yml').includes("|| startsWith(github.event.release.tag_name, 'v1.')")) stop(`discord-release.yml of ${commit} would post as soon as native is "latest"`)
   },
   /** GitHub's own record that its machine built this very file: what README and SECURITY.md promise. */

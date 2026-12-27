@@ -31,19 +31,9 @@ export const SOURCE_GROUPS = [
     ]
   },
   {
-    title: 'Native libraries',
+    title: 'Screen reading',
     sources: [
-      { name: 'electron-overlay-window', url: 'https://github.com/SnosMe/electron-overlay-window', license: 'MIT', file: 'main/native/overlay-window/source/LICENSE' },
-      { name: 'uiohook-napi', url: 'https://github.com/SnosMe/uiohook-napi', license: 'MIT', file: 'main/native/uiohook/source/LICENSE' },
-      {
-        name: 'libuiohook (inside uiohook-napi.node)',
-        url: 'https://github.com/kwhat/libuiohook',
-        license: 'LGPL-3.0',
-        notice: 'Copyright (C) 2006-2023 Alexander Barker. libuiohook, with changes by SnosMe, is built into resources\\app.asar.unpacked\\native\\uiohook\\prebuilds\\win32-x64\\uiohook-napi.node, which you may replace with your own build. The source it was built from, the changes and how to build it are in main/native of https://github.com/guybnd/woke-poe-trade; the originals are at https://github.com/kwhat/libuiohook and https://github.com/SnosMe/uiohook-napi. The GNU LGPL 3.0 and the GNU GPL 3.0 it builds on follow.',
-        file: 'main/build/notices/texts/lgpl-3.0.txt'
-      },
-      { name: 'GNU General Public License 3.0 (part of the LGPL above)', url: 'https://www.gnu.org/licenses/gpl-3.0.html', license: 'GPL-3.0 text', file: 'main/build/notices/texts/gpl-3.0.txt' },
-      { name: 'OpenCV and Tesseract (screen reading, resources\\cv-ocr)', url: 'https://opencv.org/', license: 'Apache-2.0', notice: 'OpenCV: Copyright (C) 2000-2024 OpenCV Foundation and contributors, https://github.com/opencv/opencv. Tesseract: Copyright Google and the Tesseract contributors, https://github.com/tesseract-ocr/tesseract, with its trained language data (*.traineddata), https://github.com/tesseract-ocr/tessdata_fast. All are under the Apache License 2.0:', file: 'main/build/notices/texts/apache-2.0.txt' }
+      { name: 'Tesseract (screen reading, resources\\cv-ocr) and OpenCV (whose colour and scaling sums our image code follows)', url: 'https://github.com/tesseract-ocr/tesseract', license: 'Apache-2.0', notice: 'Tesseract: Copyright Google and the Tesseract contributors, https://github.com/tesseract-ocr/tesseract, with its trained language data (*.traineddata), https://github.com/tesseract-ocr/tessdata_fast. OpenCV: Copyright (C) 2000-2024 OpenCV Foundation and contributors, https://github.com/opencv/opencv; its files no longer ship, but our image code for screen reading reproduces its colour conversion and scaling. All are under the Apache License 2.0:', file: 'main/build/notices/texts/apache-2.0.txt' }
     ]
   },
   {
