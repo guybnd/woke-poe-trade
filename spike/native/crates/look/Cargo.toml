@@ -19,7 +19,7 @@ market = ["tools", "dep:woke-market", "dep:woke-panel"]
 boss-runs = ["tools", "dep:woke-boss-runs", "dep:woke-panel"]
 net-worth = ["tools", "dep:woke-net-worth", "dep:woke-play", "dep:woke-panel"]
 # What the windows of the tools stand in.
-tools = ["dep:woke-window", "dep:woke-feature", "dep:woke-choices", "dep:woke-net", "dep:woke-settings"]
+tools = ["dep:woke-base", "dep:woke-window", "dep:woke-feature", "dep:woke-choices", "dep:woke-net", "dep:woke-settings"]
 
 [[example]]
 name = "filter_speed"
@@ -29,6 +29,7 @@ name = "held"
 required-features = ["filter"]
 
 [dependencies]
+woke-base = { path = "../base", optional = true }
 woke-core = { path = "../core" }
 woke-ui = { path = "../ui" }
 woke-price = { path = "../price", optional = true }
