@@ -376,6 +376,12 @@ jobs:
         shell: bash
         working-directory: spike/native
     steps:
+      # The answers the tests compare with were recorded in this time zone, with plain line ends.
+      - run: tzutil /s "AUS Eastern Standard Time"
+        shell: cmd
+        working-directory: .
+      - run: git config --global core.autocrlf false
+        working-directory: .
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
         with:
@@ -417,6 +423,11 @@ jobs:
         shell: bash
         working-directory: spike/native
     steps:
+      - run: tzutil /s "AUS Eastern Standard Time"
+        shell: cmd
+        working-directory: .
+      - run: git config --global core.autocrlf false
+        working-directory: .
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
         with:
@@ -442,6 +453,11 @@ jobs:
         shell: bash
         working-directory: spike/native
     steps:
+      - run: tzutil /s "AUS Eastern Standard Time"
+        shell: cmd
+        working-directory: .
+      - run: git config --global core.autocrlf false
+        working-directory: .
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
