@@ -62,6 +62,7 @@ pub mod ties;
 mod tables;
 mod tier_tip;
 mod slider;
+mod stat_tiles;
 mod valdo_strip;
 mod strips;
 mod tablet_board;
