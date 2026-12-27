@@ -29,6 +29,10 @@ opt-level = 3
 [profile.quick]
 inherits = "dev"
 opt-level = 0
+# But the loot filter's code: its tests and its window's read whole filters, 35 s without and 23 with, and it builds as fast.
+# The same for core saved nothing.
+[profile.quick.package.woke-loot]
+opt-level = 1
 
 # For trying a change in the real app: behaves as the release does, without the minutes of optimising it
 # as a whole. Never for a release or for measuring speed.
