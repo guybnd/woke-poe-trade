@@ -100,6 +100,17 @@ function named (full, all) {
   return []
 }
 
+/** The same for a picture of the app: by its folder as it is below images, by its file name, by the folders above. Not by a word alone:
+    "armour" and "stats" are in most modules, and one small picture had half of them tested, some on Windows. */
+function shown (at, all) {
+  const parts = at.split('/'), file = parts.pop(), bare = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const who = r => Object.keys(all).filter(m => all[m].files.some(t => r.test(t)))
+  const inside = n => { const folder = parts.slice(0, n).join('/'); return new RegExp(`${PLAIN.has(folder) ? 'images/' : '["/]'}${bare(folder)}/`) }
+  const looks = [...(parts.length > 1 ? [inside(parts.length)] : []), new RegExp(`(^|[^\\w-])${bare(file)}\\b`), ...parts.map((_, i) => inside(parts.length - i))]
+  for (const r of looks) { const by = who(r); if (by.length) return by }
+  return []
+}
+
 /** Files outside the modules that tests read. null: not such a file. [] : no module names it, main says so. */
 export function readers (full, all) {
   const golden = full.match(/^spike\/native\/goldens\/(?:([^/]+)\/)?/)
@@ -110,6 +121,9 @@ export function readers (full, all) {
     return Object.keys(all).filter(m => m === (golden[1] ?? 'core') || all[m].files.some(t => t.includes('goldens') && (whole.test(t) || piece.test(t))))
   }
   if (full.startsWith('spike/native/tests-items/')) return Object.keys(all).filter(m => all[m].files.some(t => t.includes('tests-items')))
+  if (/\.md$/.test(full)) return null
+  const picture = PICTURE.test(full) && full.match(/^renderer\/public\/images\/(.+)$/)
+  if (picture) return shown(picture[1], all)
   return full.startsWith('testing/fixtures/') || full.startsWith('renderer/public/') || /^renderer\/src\/.*\.(json|txt|css)$/.test(full) ? named(full, all) : null
 }
 

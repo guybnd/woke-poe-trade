@@ -24,6 +24,10 @@ test('resizing a trade search never tests the screen reader', () => {
 test('an icon on a button tests its own panel only', () => {
   assert.deepEqual(affected(['renderer/public/images/tag-icons/new.png', 'spike/native/crates/panel/src/top.rs'], all).tests.filter(m => !['filter-ui', 'jewels'].includes(m)), ['panel'])
   assert.deepEqual(affected(['renderer/public/images/brand-new/icon.png'], all).tests, [])
+  // A word that many modules have for something else, and the text beside the pictures.
+  for (const f of ['armour', 'chaos']) assert.deepEqual(affected([`renderer/public/images/tag-icons/stats/${f}.png`], all).tests, ['panel'])
+  assert.deepEqual(affected(['renderer/public/images/tag-icons/README.md'], all).tests, [])
+  const league = affected(['renderer/public/images/poe2/new-one.png'], all).tests; assert.ok(league.length && league.length < 12, league.join())
 })
 test('a data file tests who names it, not everybody with data', () => {
   assert.deepEqual(affected(['renderer/public/data/poe2/item-skills.json'], all).tests, ['panel'])
