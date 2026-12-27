@@ -1,4 +1,4 @@
-// What today's Lab gems works out from price lists, for crates/craft/tests/gems.rs. No real
+// What today's Lab gems works out from price lists, for crates/craft/tests/all/gems.rs. No real
 // list of gem prices is kept, so these are made up over the font's real gems: dear and cheap,
 // thin ones, equal prices, two listings of a gem, many or few without a price. It also writes
 // the font's gems by colour (crates/craft/data/gem-colors.json).

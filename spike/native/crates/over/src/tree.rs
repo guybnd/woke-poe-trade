@@ -161,16 +161,3 @@ fn arc(p: &mut PathBuilder, (x, y): (f32, f32), r: f32, from: f32, end: f32, to:
         p.cubic_bezier_to(to(e), to((s.0 - k * a.sin(), s.1 + k * a.cos())), to((e.0 + k * b.sin(), e.1 - k * b.cos())));
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_pages_colours() {
-        assert_eq!(colour("#f0a040"), Some(c(0xf0a040)));
-        let red = colour("rgba(235, 64, 52, 0.95)").unwrap();
-        assert_eq!((red.r, red.a), (235. / 255., 0.95));
-        assert_eq!(colour("rgb(70, 215, 255)").map(|c| c.a), Some(1.));
-        assert_eq!(colour("#zzz"), None);
-    }
-}

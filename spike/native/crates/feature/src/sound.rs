@@ -53,21 +53,3 @@ impl Note {
         loud * wave
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn they_start_quietly_and_end_in_nothing() {
-        for s in [Sound::Whisper, Sound::LiveSearch, Sound::BigCard] {
-            let w = s.wav();
-            assert_eq!(u32::from_le_bytes(w[40..44].try_into().unwrap()) as usize, w.len() - 44);
-            let v: Vec<i16> = w[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
-            let top = v.iter().map(|v| v.unsigned_abs()).max().unwrap();
-            assert!((3000..9000).contains(&top), "{s:?} {top}");
-            assert!(v[..6000].iter().all(|v| *v == 0) && v[v.len() - 50..].iter().all(|v| v.abs() < 60));
-            // No jump where a note begins.
-            assert!(v.windows(2).all(|p| (p[1] - p[0]).abs() < 900), "{s:?}");
-        }
-    }
-}

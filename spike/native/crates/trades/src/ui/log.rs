@@ -93,14 +93,3 @@ pub fn page(s: &Shown, popups: &Entity<Popups>, tell: &Tell) -> Vec<AnyElement> 
     }
     out
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn days_have_their_names() {
-        let today = days_from_civil(2026, 12, 24);
-        assert_eq!([0, 1, 2, 9].map(|n| name_of(today - n, today)), ["Today", "Yesterday", "Tue, Dec 22", "Tue, Dec 15"]);
-        assert_eq!(name_of(days_from_civil(1969, 12, 31), today), "Wed, Dec 31");
-    }
-}

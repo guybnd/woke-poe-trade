@@ -152,7 +152,7 @@ struct Held { line: Line, live: bool }
 /// The desk of a game, and how far its files were read.
 struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, totals: Totals, /** What both were made of. */ made_of: (Arc<Vec<Sale>>, String) }
 
-pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], prices: Arc<PriceBook>, unit: PriceUnit, look: Look }
+pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], prices: Arc<PriceBook>, unit: PriceUnit, look: Look, /** The wait before a file held by another program is tried again. */ pub again: Duration }
 /// What of it is on screen, whichever game is played.
 #[derive(Clone, Copy, Default)]
 struct Look { card: bool, window: bool, on_offers: bool }
@@ -204,7 +204,7 @@ fn records<T: serde::de::DeserializeOwned>(text: &str) -> Result<Vec<T>, String>
 }
 
 impl Trades {
-    pub fn new(around: Arc<Around>) -> Trades { Trades { around, now: Game::Poe1, tables: [None, None], prices: Arc::default(), unit: PriceUnit::default(), look: Look::default() } }
+    pub fn new(around: Arc<Around>) -> Trades { Trades { around, now: Game::Poe1, tables: [None, None], prices: Arc::default(), unit: PriceUnit::default(), look: Look::default(), again: AGAIN } }
     fn table(&self) -> Option<&Table> { self.tables[self.now as usize].as_ref() }
     /// Something the desk of the game you play does.
     fn at_desk(&mut self, cx: &mut Cx<Self>, f: impl FnOnce(&mut Desk, &mut Here)) {
@@ -227,7 +227,7 @@ impl Trades {
         }
         // The other game's desk waits until it's played again.
         match self.table() {
-            Some(t) if !t.ready => cx.tick_in(AGAIN),
+            Some(t) if !t.ready => cx.tick_in(self.again),
             Some(t) => match t.desk.due() { Some(at) => cx.tick_in(Duration::from_millis((at - now).max(1) as u64)), None => cx.no_tick() },
             None => cx.no_tick(),
         }

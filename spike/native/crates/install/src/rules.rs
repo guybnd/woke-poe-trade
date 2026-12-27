@@ -83,7 +83,7 @@ mod tests {
     }
     #[test]
     fn both_games() {
-        for yes in ["PathOfExile.exe", "PathOfExile_x64Steam.exe", "PathOfExileSteam.exe", "pathofexile2.exe"] { assert!(is_game(yes)) }
+        for yes in ["PathOfExile.exe", "PathOfExile_x64Steam.exe", "PathOfExileSteam.exe", "PathOfExile2Steam.exe", "pathofexile2.exe"] { assert!(is_game(yes)) }
         for no in ["Path of Building.exe", "PathOfExile.txt", "explorer.exe"] { assert!(!is_game(no)) }
     }
 }

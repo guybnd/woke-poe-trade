@@ -79,8 +79,7 @@ pub(crate) struct Desk { pub shown: Shown, /** The map's instance whose mods are
 struct Unsaved { n: u64, poe2: bool, op: &'static str, args: Value, /** Why it couldn't be saved. */ why: Option<String> }
 
 const AFTER_SECS: f64 = 8.;
-/// The first wait before sales that couldn't be read are looked for again, and the longest.
-const SOLD_WAIT: Duration = Duration::from_secs(3);
+/// The longest wait before sales that couldn't be read are looked for again.
 const SOLD_WAIT_MOST: Duration = Duration::from_secs(120);
 
 /// What is done to one of Farming's old sessions.
@@ -195,7 +194,7 @@ impl Sessions {
             me.desk.selling = false;
             let again = std::mem::take(&mut me.desk.sold_again);
             if !here(cx) { return me.read_sold(cx) }
-            me.desk.sold_wait = if got.is_some() { Duration::ZERO } else { (me.desk.sold_wait * 2).clamp(SOLD_WAIT, SOLD_WAIT_MOST) };
+            me.desk.sold_wait = if got.is_some() { Duration::ZERO } else { (me.desk.sold_wait * 2).clamp(me.again, SOLD_WAIT_MOST) };
             match got {
                 Some(got) => me.desk.shown.sold = Some(Arc::new(got)),
                 // They couldn't be read now: those there stay, and it looks again by itself.

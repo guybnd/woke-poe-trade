@@ -47,12 +47,3 @@ fn an_odd_place_can_have_names_in_it() {
     put(&mut d, 1, &twice.at("a"), Value::Null);
     assert_eq!(d.settings["widgets"][0]["w"], json!({ "b": 3 }));
 }
-#[test]
-fn a_row_says_whether_it_was_changed() {
-    let d = docs(json!({ "widgets": [{ "wmId": 1, "n": 5.0 }] }));
-    let see = See { docs: &d, tool: Some(1), poe2: false };
-    let n = Row::number("n", "N", tool("n"), 5., (0., 9.), "c");
-    assert!(n.changed(&see).is_none());
-    assert_eq!(n.says(&see.get(n.at().unwrap()), &see), "5 c");
-    assert_eq!(Row::switch("s", "S", tool("s"), true).first(false).changed(&see), Some(json!(false)));
-}

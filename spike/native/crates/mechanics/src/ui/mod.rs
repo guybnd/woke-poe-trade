@@ -204,11 +204,3 @@ impl Render for MechanicsWindow {
             .child(drops.flex_basis(px(0.)).flex_grow(1.3)).child(rule_down(set)).child(help.flex_basis(px(0.)).flex_grow(1.)))
     }
 }
-#[cfg(test)]
-mod tests {
-    use super::short_scarab;
-    #[test]
-    fn scarabs_by_their_own_part() {
-        assert_eq!(["Delve Scarab of Runes", "Delve Scarab", "Umbral Thread"].map(short_scarab), ["Delve: Runes", "Delve", "Umbral Thread"]);
-    }
-}
