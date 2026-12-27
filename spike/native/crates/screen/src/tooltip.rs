@@ -1,7 +1,6 @@
 //! Reading a game tooltip: found by its blue mod text, then cut into one
 //! enlarged picture per line, each read on its own. Ported from
 //! main/src/woke/map-scan-vision.ts.
-use woke_base::text::base36;
 use crate::image::{HSV, Image, Line, Rect, resize, round, shrink};
 
 const BLUE: u8 = 1;
@@ -287,6 +286,14 @@ pub fn hovered(img: &Image, look: &Look, essence: bool) -> Option<Found> {
     let any = if essence { BLUE | GREY | RED } else { BLUE | GREY };
     let lines = look.reads(&sig).then(|| tip.lines.iter().take(MAX_LINES).map(|s| (cut(&m, any, s, line_h), place(s))).collect());
     Some(Found { at: place(&tip.all), sig, lines })
+}
+fn base36(mut n: u32) -> String {
+    let mut out = vec![];
+    loop {
+        out.push(b"0123456789abcdefghijklmnopqrstuvwxyz"[(n % 36) as usize]);
+        n /= 36;
+        if n == 0 { out.reverse(); return String::from_utf8(out).unwrap() }
+    }
 }
 
 /// Every tooltip on the picture, top to bottom: its lines, their places, and its middle.
