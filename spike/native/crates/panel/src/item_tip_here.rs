@@ -204,12 +204,12 @@ pub fn gem_in_place(name: &str, version: Option<&str>, wide: f32, window: &mut W
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::public;
+    use crate::testing::{game_data, public};
     use woke_core::Game;
 
     fn said(game: Game, name: &str) -> Vec<String> {
         crate::item_tip::set_data_root(public());
-        let data = GameData::load(&public(), game).unwrap();
+        let data = game_data(game);
         let tips = read_tips(&data).unwrap();
         let info = data.items_by_ref(woke_core::Namespace::Unique, name).unwrap()[0].clone();
         let m = woke_net::related::made::shown_mods(&data, &tips, &info).unwrap_or_default();
@@ -233,7 +233,7 @@ mod tests {
         assert!(!said(Game::Poe1, "Atziri's Splendour").iter().any(|l| l.starts_with("Armour")));
         // Two copies of its base, and its other base asks for a higher level.
         assert!(said(Game::Poe2, "Thunderstep").iter().any(|l| l.contains(" or ")));
-        let data = GameData::load(&public(), Game::Poe2).unwrap();
+        let data = game_data(Game::Poe2);
         let m = ModLines { base: "Runemastered Vampiric Longsword".into(), ..ModLines::default() };
         let v = with_numbers(&data, &read_tips(&data).unwrap(), unique_json("Agnar", &m.base, &m, None));
         assert_eq!(v["requirements"][0]["values"][0][0], "65");

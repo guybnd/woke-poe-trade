@@ -117,6 +117,14 @@ impl Panel {
             });
         }).detach();
     }
+    /// For the pictures: read at once, so that what is ticked in them is there.
+    #[cfg(test)]
+    pub(crate) fn picks_now(&mut self) {
+        let Some(kind) = self.picker().map(|p| p.kind) else { return };
+        let read = pick_list::pick_list(kind, &self.item, &self.data, &super::tables::file);
+        if let Ok(l) = &read { self.picking.class = l.class.or(l.classes.first().copied()) }
+        (self.picking.asked, self.picking.list) = (true, Some(read.map(Arc::new)));
+    }
 
     pub(crate) fn picker_box(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = self.picker()?.clone();
