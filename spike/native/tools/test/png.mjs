@@ -33,6 +33,32 @@ export class Picture {
     p.each = each
     return p
   }
+  /** The same picture smaller: each new pixel is the mean of what lies under it. */
+  shrunk (w, h) {
+    const { each } = this, out = Buffer.alloc(w * h * each), kx = this.w / w, ky = this.h / h
+    // For each new pixel, the old ones under it and how much of each.
+    const under = (n, k, most) => Array.from({ length: n }, (_, i) => { const l = []; for (let j = Math.floor(i * k); j < Math.min(most, Math.ceil((i + 1) * k - 1e-9)); j++) l.push([j, Math.min(j + 1, (i + 1) * k) - Math.max(j, i * k)]); return l })
+    const xs = under(w, kx, this.w), ys = under(h, ky, this.h)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        for (let c = 0; c < each; c++) {
+          let sum = 0
+          for (const [j, much] of ys[y]) for (const [i, more] of xs[x]) sum += this.data[(j * this.w + i) * each + c] * much * more
+          out[(y * w + x) * each + c] = Math.round(sum / (kx * ky))
+        }
+      }
+    }
+    const p = new Picture(w, h, out)
+    p.each = each
+    return p
+  }
+  write (file) {
+    const wide = this.w * this.each, raw = Buffer.alloc((wide + 1) * this.h), head = Buffer.alloc(13)
+    for (let y = 0; y < this.h; y++) this.data.copy(raw, y * (wide + 1) + 1, y * wide, (y + 1) * wide)
+    head.writeUInt32BE(this.w, 0); head.writeUInt32BE(this.h, 4); head[8] = 8; head[9] = this.each === 4 ? 6 : 2
+    const part = (kind, body) => { const b = Buffer.alloc(12 + body.length); b.writeUInt32BE(body.length, 0); b.write(kind, 4, 'latin1'); body.copy(b, 8); b.writeUInt32BE(zlib.crc32(b.subarray(4, 8 + body.length)), 8 + body.length); return b }
+    fs.writeFileSync(file, Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), part('IHDR', head), part('IDAT', zlib.deflateSync(raw, { level: 1 })), part('IEND', Buffer.alloc(0))]))
+  }
   /** How many of `rect`'s pixels ([x, y, w, h]) `is` says yes to, as a share, leaving out `but`. */
   share (rect, is, but = []) {
     const [l, t, r, b] = [Math.max(0, rect[0]), Math.max(0, rect[1]), Math.min(this.w, rect[0] + rect[2]), Math.min(this.h, rect[1] + rect[3])]

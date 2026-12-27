@@ -7,7 +7,7 @@ import { NotReached } from '../runner.mjs'
 export async function sitePage (p, host, html = null, path = '/') {
   const is = t => { try { return t.type === 'page' && new URL(t.url).host === host } catch { return false } }
   const t = await p.wait(async () => { try { return (await p.pages()).find(is) } catch { return null } }, 20000, 300)
-  if (!t) throw new NotReached(`no page of ${host} in the browser: ${(await p.pages().catch(() => [])).map(t => t.url).join(', ') || 'none at all'}`)
+  if (!t) throw new NotReached(`no page of ${host} in the browser: ${await p.pages().then(all => all.map(t => t.url).join(', ') || 'it answers, and has none', e => `it doesn't answer, ${e.cause?.code ?? e.message}`)}`)
   const ws = new WebSocket(t.webSocketDebuggerUrl), asks = new Map()
   let id = 0, body = html
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new NotReached(`the page of ${host} can't be asked`)) })
