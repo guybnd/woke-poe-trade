@@ -46,9 +46,12 @@ said=; while :; do
 done
 [ -d $here ] || git -C $repo worktree add -q --detach $here "$commit"
 cd $here && git checkout -q --detach -f "$commit" && cd spike/native && rm -rf out/check || exit 3
-if [ ! -d out/assets/fonts ] || ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
-  $work/heavy bash -c 'cd ../../renderer && npm ci --ignore-scripts --no-audit --no-fund > /dev/null && cd ../spike/native && node tools/assets/pack.mjs > /dev/null' && cp $here/renderer/package-lock.json out/assets.lock
+mkdir -p out
+if ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
+  $work/heavy bash -c 'cd ../../renderer && npm ci --ignore-scripts --no-audit --no-fund > /dev/null' && cp $here/renderer/package-lock.json out/assets.lock
 fi
+# New art too, else it is blank in the pictures.
+node tools/assets/pack.mjs --if-changed > /dev/null
 WOKE_CHECK_AWAY=1 $work/heavy --gb 6 node tools/check.mjs --base "$base" --no-check "$@"
 code=$?
 whole || { [ $code = 0 ] && code=1; }
