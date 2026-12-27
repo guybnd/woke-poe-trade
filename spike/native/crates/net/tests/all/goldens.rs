@@ -26,7 +26,7 @@ use woke_net::table::{asks, detail, rows, tip};
 use woke_net::trade::bulk::{Offer, split_answer, whisper_text};
 use woke_net::trade::leagues::{LastLeague, last_league};
 use woke_net::trade::listing::{AccountStatus, Grouped, Listing, fold_seller_listings, raw_listings, read_listing, seller_runs};
-use woke_net::trade::poe2::{Kind, api_path, site_path, to_poe2_request};
+use woke_net::trade::poe2::{Kind, api_path, for_game, site_path};
 
 const NOW: f64 = 1_797_854_400_000.0;
 
@@ -286,7 +286,7 @@ impl Run {
                 let league = i["league"].as_str().unwrap_or("");
                 json!([api_path(kind, league, poe2), site_path(kind, league, poe2)])
             }
-            "toPoe2" => to_poe2_request(&i["body"]),
+            "toPoe2" => for_game(&i["body"], true),
             other => panic!("no Rust side for {other}"),
         }
     }
