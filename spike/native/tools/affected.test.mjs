@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { affected, modules, ownBase, SHOWS, PARTS } from './affected.mjs'
+import { affected, BASICS, modules, newVersions, ownBase, SHOWS, PARTS } from './affected.mjs'
 
 const all = modules()
 const of = (...f) => affected(f.map(x => 'spike/native/' + x), all)
@@ -17,9 +17,34 @@ test('a price check fix tests the price check, not every module that uses it', (
   assert.ok(a.check.includes('app'))
 })
 test('what shows a module is tested with it', () => assert.deepEqual(of('crates/price/src/lib.rs').tests, ['panel', 'price']))
-test('the lock file and the vendored drawing code reach everything', () => {
-  assert.equal(of('Cargo.lock').tests.length, Object.keys(all).length)
-  assert.ok(of('vendor/gpui/src/window.rs').everything)
+// The owner's two examples.
+test('resizing a trade search never tests the screen reader', () => {
+  for (const f of ['crates/panel/src/map_board.rs', 'crates/searches/src/lib.rs', 'crates/search/src/lib.rs']) for (const m of ['screen', 'reads']) assert.ok(!of(f).tests.includes(m), `${f}: ${m}`)
+})
+test('an icon on a button tests its own panel only', () => {
+  assert.deepEqual(affected(['renderer/public/images/tag-icons/new.png', 'spike/native/crates/panel/src/top.rs'], all).tests.filter(m => !['filter-ui', 'jewels'].includes(m)), ['panel'])
+  assert.deepEqual(affected(['renderer/public/images/brand-new/icon.png'], all).tests, [])
+})
+test('a data file tests who names it, not everybody with data', () => {
+  assert.deepEqual(affected(['renderer/public/data/poe2/item-skills.json'], all).tests, ['panel'])
+  assert.deepEqual(affected(['renderer/src/web/woke/shared/leagues.json'], all).tests, ['feature'])
+  assert.deepEqual(affected(['renderer/public/data/nobody-reads-this.json'], all).tests, BASICS)
+})
+test('what reaches every module is compiled everywhere and tested in a few', () => {
+  for (const f of ['Cargo.toml', 'Cargo.lock', 'vendor/gpui/src/window.rs']) {
+    const a = of(f)
+    assert.ok(a.everything && a.tests.length < 8, f)
+    assert.equal(a.tests.length + a.check.length, Object.keys(all).length, f)
+  }
+  assert.deepEqual(of('vendor/README.md').tests, [])
+})
+test('a lock file with the same outside versions says nothing by itself', () => {
+  const lock = (serde, more = '') => `[[package]]\nname = "serde"\nversion = "${serde}"\n\n[[package]]\nname = "woke-app"\nversion = "0.0.0"\ndependencies = [\n "serde",\n${more}]\n`
+  assert.deepEqual(newVersions(lock('1.0.1'), lock('1.0.1', ' "woke-clock",\n')), [])
+  assert.deepEqual(newVersions(lock('1.0.1'), lock('1.0.2')), ['serde'])
+  const files = ['spike/native/Cargo.lock', 'spike/native/crates/panel/Cargo.toml']
+  assert.deepEqual(affected(files, all, []).tests, ['panel'])
+  assert.ok(affected(files, all, ['serde']).everything)
 })
 test('words need no tests, and an unknown file is said', () => {
   assert.deepEqual(of('STATUS.md', 'crates/look/README.md').tests, [])
@@ -30,9 +55,7 @@ test('recorded answers and shared items test what reads them', () => {
   assert.ok(of('goldens/net/net-poe2.ndjson.gz').tests.includes('net'))
   assert.ok(of('goldens/parser-poe1.ndjson.gz').tests.includes('core'))
   assert.ok(of('goldens/loot/build-poe1.json.gz').tests.includes('filter-ui'))
-  assert.ok(affected(['testing/fixtures/items/rare-belt.txt'], all).tests.length > 3)
   assert.ok(affected(['renderer/public/data/en/stats.ndjson'], all).tests.includes('core'))
-  assert.deepEqual(affected(['testing/fixtures/poe2-parity/parse.json'], all).unknown, ['testing/fixtures/poe2-parity/parse.json'])
   assert.deepEqual(affected(['renderer/src/App.vue'], all).tests, [])
 })
 test('a module whose tests use a changed one is compiled too', () => {
