@@ -301,13 +301,6 @@ fn general_pages_start_unchanged() {
         }
     }
 }
-/// The rows' labels of each page, by the page's name.
-fn labels(poe2: bool) -> Vec<(String, Vec<String>)> {
-    crate::data::Data::of(poe2).pages.iter().map(|p| {
-        let own = p.kinds.iter().filter_map(|k| of_tool(k, poe2));
-        (p.name.clone(), of_page(&p.id, poe2).into_iter().chain(own).flat_map(|page| page.rows().map(|r| if r.label.is_empty() { r.id.to_string() } else { r.label.to_string() }).collect::<Vec<_>>()).collect())
-    }).collect()
-}
 
 /// What a player has to know before they choose stands on the screen, not behind the coin.
 #[test]
