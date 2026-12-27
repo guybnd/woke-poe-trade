@@ -27,7 +27,7 @@ Guy asks for these often ("Hunt down 50+ bugs", UX consistency, duplicated code,
 
 ## Fix
 
-- Fixers per area, all on one branch, one batch PR. A separate adversarial reviewer per batch, plus a final review of follow-ups.
+- Fixers per area, all on one branch, one batch PR. One adversarial review, at the end. Only the tests of what was fixed.
 - Ship with `woke-ship-pr`. Long PRs conflict every round on `news.ts` while other threads merge: once green, ask the coordinator to hold merges.
 - Build Guy's picks in a follow-up PR only after he says build.
 

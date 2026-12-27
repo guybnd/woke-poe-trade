@@ -37,23 +37,28 @@ Every visible change is shown as a mockup before it's built, and Guy answers ins
 The `woke-ship-pr` skill runs this end to end.
 
 1. **Worktree per change.** Never work in the main clone. Never a separate clone.
-2. **Checks.** Typecheck, lint, unit tests. Use `scripts\woke-check.cmd` (see CLAUDE.md: it avoids stuttering the game while Guy plays). GitHub requires the master checks to be green before a merge. Test only the modules the change reaches (native app: `node tools/affected.mjs` in `spike/native`), once, when the work is done. Everything runs once per release.
+2. **Checks.** Steps, commands and time limits: "How a feature is made here" in CLAUDE.md. A pull request to master also needs its required GitHub checks green.
 3. **Adversarial review.** A separate reviewer, not the author, does a bug pass on the diff, once, at the end; fix what it finds.
    - Always: new features, bigger changes, and anything touching prices, trade searches, saved settings, sign-in or the updater, even two lines.
    - Not needed: a small fix in one module with a test that failed before and passes now.
-   - Exceptions: loot filter PRs run in fast mode, and tiny visual or wording-only fixes (CSS, copy, icons, layout tweaks with no logic change) skip the separate review. Local checks and CI still run.
+   - Exceptions: loot filter PRs run in fast mode, and tiny visual or wording-only fixes (CSS, copy, icons, layout tweaks with no logic change) skip the separate review.
 4. **Notes.** A user-facing note in `release-notes/<branch>.md` (one bullet). A player-facing feature also gets a What's new line in `renderer/src/web/woke/tab-bar/news/<branch>.ts` (rules in CLAUDE.md). Bug fixes and polish get no What's new line.
 5. **Proof.** The PR body has a `## Proof` section before merge:
-   - **Tests:** the tests added or run, by file, with pass counts, and what was checked in PoE 1 and in PoE 2.
-   - **Before/after:** for a fix, run the new test against master's code, paste the failing line, then show it passing on the branch. For a visible change, before and after screenshots. For a refactor, which existing tests cover it.
+   - **Tests:** the ones added or run, by file, and what was checked in PoE 1 and in PoE 2.
+   - **Before/after:** for a fix, the new test's failing line from before the fix (write the test first), then passing. For a visible change, pictures from the live preview.
    - **Not shown:** anything that couldn't be proven (needs the real game, live trade site), flagged as open.
-   - "CI is green" alone isn't proof.
 6. **Merge.** The thread that wrote the PR merges it itself once review and checks pass, with a standalone `gh pr merge N -R guybnd/woke-poe-trade --squash`: never chained with `&&` or `;`, never `--admin`. Pushes to master are blocked.
-7. **After merge.** Move the ticket to Done, put master on the dev build, clean up worktrees with the sweep script, delete the branch on GitHub if it's still there (a native branch joined with `git merge` always is), kill any watchers or servers you started. Report to Guy only when it's live or blocked. Delete throwaway and test branches as soon as you're done with them.
+7. **After merge.** Move the ticket to Done, clean up worktrees with the sweep script, delete the branch on GitHub if it's still there (a native branch joined with `git merge` always is), kill any watchers or servers you started. Report to Guy when it's live, blocked or over its time. Delete throwaway and test branches as soon as you're done with them.
 
 ### Batch, don't trickle
 
 All fixes from one pick page, one Delivered page or one round of Guy's comments go into one PR, not one PR per comment. Split big builds across separate agents, on one branch.
+
+### Several sessions at once
+
+- **One session owns a release.** It says what is in and what is left out. Its builds go first.
+- **Commit as you go**, on your own branch, at the latest when a piece compiles. Hand over a commit, never a folder of uncommitted files.
+- **Related work goes to the session already on it.** Look at the running sessions before starting one on the same files or subject.
 
 ### Merge conflicts
 
@@ -76,13 +81,13 @@ A change under `renderer/public/data` (items, stats) needs `node src/assets/bump
 
 Every change must work in PoE 1 and PoE 2 and must not break the other game, even when it touches only one game's tool.
 
-- Test both: automated tests with a real item from each game at minimum (PoE 2 items and logs are in `testing/fixtures/poe2`). A new or changed screen gets a fake-game spec run with `game: 'poe2'` as well as PoE 1.
+- Test both, with a real item from each game (PoE 2 items and logs are in `testing/fixtures/poe2`), and look at a changed screen in both in the live preview.
 - Shared code that runs in PoE 2 needs a PoE 2 test or a game check that hides it there.
 - Reports and PR bodies say what was checked in each game.
 
 ## Delivered pages
 
-When a visible feature or batch ships, publish one "Delivered" page per batch: real screenshots of the finished result from the dev build (PoE 1 and PoE 2 side by side where both apply), one card per feature with its PR link, click-to-enlarge shots, a comment box, and a Done button. Look at the final shots yourself first: anything plainly wrong (cut-off text, a title that contradicts its content) gets fixed before the page goes out, never listed for Guy to mark Fix or Leave. Only a real choice of taste or product goes on the page as a question. Guy reviews delivered work against it. Reuse shots already taken for checks; skip it for non-visible changes.
+When a visible feature or batch ships, publish one "Delivered" page per batch: real pictures of the finished result from the live preview (PoE 1 and PoE 2 side by side where both apply), one card per feature with its PR link, click-to-enlarge shots, a comment box, and a Done button. Look at the final shots yourself first: anything plainly wrong (cut-off text, a title that contradicts its content) gets fixed before the page goes out, never listed for Guy to mark Fix or Leave. Only a real choice of taste or product goes on the page as a question. Guy reviews delivered work against it. Reuse shots already taken for checks; skip it for non-visible changes.
 
 ## Bug hunts and audits
 

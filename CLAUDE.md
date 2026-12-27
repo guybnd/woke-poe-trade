@@ -1,3 +1,22 @@
+# How a feature is made here
+
+Guy's rules of 27 December 2026, for every thread on every machine. The app is the native one: `spike/native` on the branch `native-release-prep`, not on master. The old overlay on master is no longer developed.
+
+**10 minutes at most from design to merged, ideally 5. All checking together, compiling and pictures included: under 1 minute.**
+
+From `spike/native`, in Git Bash, after `source env.sh`:
+
+1. **Start:** a worktree of your own from `origin/native-release-prep`, then copy the compiled files (`spike/native/README.md`, "Building").
+2. **Look at it in the live preview**, on every machine, not in a build of the whole app. Linux: `./look.sh live filter poe2`. A new tool comes with its view in the preview (`crates/look`). `GAP: the preview on Windows is being built.`
+3. **Check once, when the work is done:** `node tools/affected.mjs --run`, only the changed feature's tests. `GAP: the check that stays under 1 minute is being built.`
+4. **Merge at once:** take in `origin/native-release-prep`, push to it with `[skip ci]` in the newest commit's message. `GAP: one command for this is being built.`
+5. **Report it with the total time**, design to merged.
+
+- **Only the changed feature's tests.** Resizing a trade search never tests the screen reading.
+- **No on-screen test where another way works.** All on-screen tests together, both games, stay under 5 minutes.
+- **One build and one long GitHub run per release.** Merging never waits for it, and a late fix goes in the next release.
+- **Stop and tell Guy at once where the time goes** when waiting or checking takes longer than the work, or a small feature passes 10 minutes.
+
 # Start here
 
 This repo carries how Guy wants the project run. Read these before your first change:
@@ -9,16 +28,14 @@ This repo carries how Guy wants the project run. Read these before your first ch
 
 When something looks wrong and isn't settled, flag it as open until Guy confirms. Every change works in PoE 1 and PoE 2.
 
-# Checks and tests: don't stutter the game
+# Don't stutter the game
 
-Guy plays Path of Exile on the same PC while threads work. Heavy local checks make the game stutter, so:
+Guy plays Path of Exile on the same PC while threads work.
 
-- **Run checks with `scripts\woke-check.cmd`, not npm/npx directly.** With PoE open it pushes the branch and waits for the Tests workflow on GitHub; with PoE closed it runs locally at below-normal priority, testing only what the branch reaches. See "Checks while playing" in DEVELOPING.md.
-- While PoE is open (any `PathOfExile*` process), don't run full suites, type checks, `vite build`, Playwright or packaging locally. Leave them to CI.
-- One targeted test while iterating is fine: `npx vitest run <file>` from `renderer/` or `testing/`. Local runs are capped at 4 workers (Playwright at 2); `WOKE_TEST_WORKERS` changes that, but don't raise it while PoE is open.
-- **Test the modules a change reaches, not the whole app.** Guy's rule: checking, building and waiting take at most a quarter of a work item. Here, `scripts\woke-check.cmd` picks them. For the native app (on the `native-release` branches, not on master), `node tools/affected.mjs` in `spike/native` names the tests, the compile check and the app test parts (`--run` runs the first two). While writing, only the test for what you're changing; the picked set once, when the work is done. All tests and all app parts run once per release. How to build in seconds and start a new worktree already built: `spike/native/README.md`, "Building and testing without the wait".
-- **Never sleep or poll.** Start a slow command in the background once and do other work; you're told when it ends. Start checks that don't depend on each other together, but only one native build at a time.
-- Stop what you start. Before you end, kill the dev servers, watchers and `tail -F`/`grep` monitors you launched. They outlive the thread and keep using CPU.
+- **Never sleep or poll.** Start a slow command in the background once and do other work; you're told when it ends. One native build at a time.
+- **On master** (website, item data, the old overlay) run checks with `scripts\woke-check.cmd`, not npm/npx: it tests what the branch reaches, here or, with PoE open, on GitHub ("Checks while playing" in DEVELOPING.md). One test while writing is fine: `npx vitest run <file>` from `renderer/` or `testing/`.
+- While PoE is open (any `PathOfExile*` process), no full suites, type checks, `vite build`, Playwright or packaging here. Don't raise `WOKE_TEST_WORKERS` then.
+- Stop what you start: dev servers, watchers and `tail -F`/`grep` monitors outlive the thread and keep using CPU.
 
 # Every line item has a hover tooltip
 
