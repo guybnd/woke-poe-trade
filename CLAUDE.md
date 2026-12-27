@@ -7,7 +7,7 @@ Guy's rules of 27 December 2026, for every thread on every machine. The app is t
 From `spike/native`, in Git Bash, after `source env.sh`:
 
 1. **Start:** a worktree of your own from `origin/native-release-prep`, then copy the compiled files (`spike/native/README.md`, "Building").
-2. **Look at it in the live preview**, on every machine, not in a build of the whole app. Windows: `cargo run -p woke-look -- filter poe2`. Linux: `./look.sh live filter poe2`. A new tool comes with its view in the preview (`crates/look`). `GAP: a preview that follows edits on Windows is being built.`
+2. **Look at it in the live preview**, on every machine, not in a build of the whole app. Linux: `./look.sh live filter poe2`. A new tool comes with its view in the preview (`crates/look`). `GAP: the preview on Windows is being built.`
 3. **Check once, when the work is done:** `node tools/affected.mjs --run`, only the changed feature's tests. `GAP: the check that stays under 1 minute is being built.`
 4. **Merge at once:** take in `origin/native-release-prep`, push to it with `[skip ci]` in the newest commit's message. `GAP: one command for this is being built.`
 5. **Report it with the total time**, design to merged.
