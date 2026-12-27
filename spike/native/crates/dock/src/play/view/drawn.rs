@@ -262,13 +262,16 @@ impl Play {
             div().placed(("shelf-icon", n)).size(px(20.)).flex_none().flex().items_center().justify_center().text_color(ACCENT).cursor_pointer()
                 .children(l.map(|l| tool_icon(l.art.as_deref(), sign(&l.icon), 16., 11.))).when_some(l, |d, l| d.tooltip(tip(format!("Open {}", l.title)))).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.hold(id))))
         };
+        // All of a line opens its icon's card, not only the picture before it.
+        let opens = |id: Id, n: usize, key: String, words: AnyElement, cx: &mut Context<Self>| div().placed(("shelf-open", n)).flex_1().min_w_0().flex().flex_col().cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child(words)
+            .on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.open_line(id, &key))));
         let cross = |n: usize, what: &'static str| div().placed(("shelf-close", n)).tooltip(tip(what)).size(px(22.)).flex_none().flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).opacity(0.6).cursor_pointer().hover(|s| s.opacity(1.).bg(crate::PANEL_3).text_color(FG)).child(icon(glyph("fa-times"), px(11.5)));
         let mut n = 0;
         let raised = self.raised();
         for (id, s) in steady {
             n += 1;
             let mut d = base().bg(ca(0xd4a64a, 0.07)).child(button(face(id, n, cx)))
-                .child(div().flex_1().min_w_0().flex().flex_col().child(whole(("shelf-text", n), s.text.clone()).text_color(ACCENT)).children(s.sub.as_ref().map(|t| whole(("shelf-sub", n), t.clone()).text_size(XS).text_color(DIM))));
+                .child(button(opens(id, n, String::new(), div().flex().flex_col().child(whole(("shelf-text", n), s.text.clone()).text_color(ACCENT)).children(s.sub.as_ref().map(|t| whole(("shelf-sub", n), t.clone()).text_size(XS).text_color(DIM))).into_any_element(), cx)));
             if self.core.asking == Some(id) {
                 d = d.child(div().text_color(DIM).child("Hide"));
                 for (i, a) in s.menu.iter().enumerate() {
@@ -285,7 +288,7 @@ impl Play {
             let key = m.key.clone();
             // How much of its time is left.
             let left = m.until.is_finite().then(|| ((m.until - now) / m.ms).clamp(0., 1.) as f32);
-            rows.push(base().child(button(face(id, n, cx))).child(whole(("shelf-text", n), m.text.clone()).flex_1())
+            rows.push(base().child(button(face(id, n, cx))).child(button(opens(id, n, m.key.clone(), whole(("shelf-text", n), m.text.clone()).into_any_element(), cx)))
                 .children(shelf::countdown(&m, now).map(|t| div().id(("shelf-secs", n)).num(XS).text_color(FAINT).tooltip(tip("Goes in")).child(t)))
                 .child(button(cross(n, "Close").on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.close_line(id, &key))))))
                 .children(left.map(|f| div().absolute().left_0().bottom_0().h(px(2.)).w(relative(f)).bg(ca(0xd4a64a, 0.6)))));

@@ -151,6 +151,19 @@ fn a_window_covers_the_row(cx: &mut TestAppContext) {
         }
     }
 }
+/// The words of a line open its icon's card, and the click is ours over the game too.
+#[gpui::test]
+fn a_click_on_a_line_opens_its_card(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let (play, hit, cx) = under_a_window(game, false, Value::Null, cx);
+        play.update(cx, |p, cx| p.with(cx, |c| c.peek("whats-new", "x", "Buyer wants a Divine Orb", None)));
+        frames(cx);
+        let line = play.read_with(cx, |p, _| p.shelf.get());
+        cx.simulate_click(line.center(), Modifiers::none());
+        assert!(play.read_with(cx, |p, _| p.core.is_open("whats-new")), "{game:?}");
+        assert_eq!(hit.get(), 0, "{game:?}: the game under it got it");
+    }
+}
 /// What is over the windows is told, for the pages in them to make room; what is under them isn't, a card held open with it.
 #[gpui::test]
 fn what_is_over_the_windows_is_told(cx: &mut TestAppContext) {

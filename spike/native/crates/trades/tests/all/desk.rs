@@ -152,9 +152,11 @@ fn rows_open_and_close() {
         p.wait(1000);
         let two = p.whisper("Two");
         let front = |p: &Play| p.d.front().map(|o| o.id.clone());
+        // The newest.
+        assert_eq!(front(&p), Some(two.clone()));
+        p.d.pick(&one);
         assert_eq!(front(&p), Some(one.clone()));
         p.d.pick(&two);
-        assert_eq!(front(&p), Some(two.clone()));
         // The key answers the one you see, and leaves it in front.
         p.press("step");
         assert_eq!((p.h.chat.last().unwrap().as_str(), front(&p)), ("/invite Two", Some(two.clone())));
@@ -172,6 +174,31 @@ fn rows_open_and_close() {
     }
 }
 
+#[test]
+fn the_newest_whisper_is_in_front_but_never_under_the_mouse() {
+    for g in BOTH {
+        let mut p = play(g);
+        let front = |p: &Play| p.d.front().map(|o| o.who.clone()).unwrap();
+        let one = p.whisper("One");
+        p.wait(1000);
+        // Picked before: news goes first all the same.
+        p.d.pick(&one);
+        p.whisper("Two");
+        assert_eq!(front(&p), "Two");
+        // With the card open the lit button stays that buyer's.
+        p.d.card(true);
+        p.wait(1000);
+        p.whisper("Three");
+        assert_eq!(front(&p), "Two");
+        p.press("step");
+        assert_eq!(p.h.chat.last().unwrap(), "/invite Two");
+        p.d.card(false);
+        assert_eq!(front(&p), "Three");
+        // Who stands in your hideout waits for you.
+        p.line(": One has joined the area.");
+        assert_eq!(front(&p), "One");
+    }
+}
 #[test]
 fn buyers_of_one_item_share_a_card_and_hear_that_it_is_sold() {
     for g in BOTH {
@@ -266,9 +293,9 @@ fn each_buyer_has_a_line_the_last_on_top() {
         assert_eq!(keys(&p), [one.clone(), two.clone()]);
         // Skipped to the other: that one is on top.
         p.press("skip");
-        assert_eq!(p.d.front().unwrap().id, two);
+        assert_eq!((p.d.front().unwrap().id.clone(), keys(&p).last().cloned()), (one.clone(), Some(one.clone())));
         p.press("skip");
-        assert_eq!(keys(&p).last(), Some(&one));
+        assert_eq!(keys(&p).last(), Some(&two));
         // Their x: with the last of them it's over, and unseen ones say so.
         p.close(&one);
         assert_eq!(keys(&p), [two.clone()]);

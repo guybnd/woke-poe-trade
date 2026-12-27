@@ -652,6 +652,15 @@ fn an_icon_from_another_crate() {
         assert!(hears(&mut c, &[]).contains("held None"), "{g:?}");
         // A line each: one closed by the player, one whose time is over, one it takes down.
         assert_eq!(hears(&mut c, &["1", "2", "3"]), "lines 1,2,3");
+        // Clicked, it opens the card, and keeps it open when another is clicked.
+        c.open_line("trade", "2");
+        assert!(c.is_open("trade"));
+        assert_eq!(hears(&mut c, &[]), "line 2; held Some(Key)");
+        c.open_line("trade", "1");
+        assert!(c.is_open("trade"));
+        assert_eq!(hears(&mut c, &[]), "line 1");
+        c.hold("trade");
+        assert_eq!(hears(&mut c, &[]), "held None");
         c.close_line("trade", "3");
         assert_eq!(hears(&mut c, &[]), "lines 1,2");
         assert_eq!(hears(&mut c, &["3"]), "", "closed stays closed");
