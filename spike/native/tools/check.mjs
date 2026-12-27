@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { affected, changedFiles, modules } from './affected.mjs'
 import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
+import { alike } from './test/png.mjs'
 import { asked, onGithub } from './github.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -51,8 +52,7 @@ export const errors = lines => lines.join('\n').split(/\n(?=(?:error|warning)[:[
 
 /** The pictures that aren't what they were, and the new ones. */
 export function changedPictures (names, before, after) {
-  const read = (dir, n) => { try { return fs.readFileSync(path.join(dir, n + '.png')) } catch { return null } }
-  return names.filter(n => { const a = read(before, n), b = read(after, n); return b && !(a && a.equals(b)) })
+  return names.filter(n => fs.existsSync(path.join(after, n + '.png')) && !alike(path.join(before, n + '.png'), path.join(after, n + '.png')))
 }
 
 /** Where item art is kept: one folder for all worktrees where there is one for such things. */

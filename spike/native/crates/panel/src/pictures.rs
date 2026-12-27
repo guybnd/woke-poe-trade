@@ -41,7 +41,7 @@ fn draw() {
         let (kit, steps) = (kits[(l[1] == "poe2") as usize].clone(), l[4..].to_vec());
         let check = check(&kit, &at, l[2]);
         Shot { name: l[0].into(), size: (crate::WIDTH, l[3].parse().unwrap()), open: Box::new(move |_, cx| {
-            let panel = cx.new(|cx| Panel::new(kit, check, LEAGUE.into(), cx));
+            let panel = cx.new(|cx| { let mut p = Panel::new(kit, check, LEAGUE.into(), cx); p.picks_now(); p });
             (panel.clone().into(), Box::new(move |w, cx| for s in steps { panel.update(cx, |p, cx| p.show(s, w, cx)) }))
         }) }
     }).collect();

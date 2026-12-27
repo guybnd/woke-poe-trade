@@ -111,11 +111,21 @@ impl Panel {
         cx.spawn(async move |this, cx| {
             let read = read.await;
             let _ = this.update(cx, |this, cx| {
-                if let Ok(l) = &read { this.picking.class = l.class.or(l.classes.first().copied()) }
-                this.picking.list = Some(read.map(Arc::new));
+                this.put_picks(read);
                 cx.notify();
             });
         }).detach();
+    }
+    fn put_picks(&mut self, read: Result<PickList, String>) {
+        if let Ok(l) = &read { self.picking.class = l.class.or(l.classes.first().copied()) }
+        self.picking.list = Some(read.map(Arc::new));
+    }
+    /// For the pictures: read at once, so that what is ticked in them is there.
+    #[cfg(test)]
+    pub(crate) fn picks_now(&mut self) {
+        let Some(kind) = self.picker().map(|p| p.kind) else { return };
+        self.picking.asked = true;
+        self.put_picks(pick_list::pick_list(kind, &self.item, &self.data, &super::tables::file));
     }
 
     pub(crate) fn picker_box(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {

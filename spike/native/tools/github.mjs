@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { note } from './times.mjs'
+import { alike } from './test/png.mjs'
 
 export const WORKFLOW = '.github/workflows/native-check.yml'
 /** Until GitHub has made a run of it: a few seconds. */
@@ -63,12 +64,11 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
 
 /** The new pictures in place of the old ones, naming those that changed. Each kind of machine draws letters its own way. */
 export function keepPictures (got, to, say) {
-  const read = f => { try { return fs.readFileSync(f) } catch { return null } }
   for (const d of fs.readdirSync(got, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.endsWith('-last'))) {
     const dir = path.join(to, d.name)
     fs.mkdirSync(dir, { recursive: true })
     const names = fs.readdirSync(path.join(got, d.name)).filter(f => f.endsWith('.png'))
-    const changed = names.filter(n => { const was = read(path.join(dir, n)); return !was?.equals(read(path.join(got, d.name, n))) })
+    const changed = names.filter(n => !alike(path.join(dir, n), path.join(got, d.name, n)))
     for (const n of changed) fs.copyFileSync(path.join(got, d.name, n), path.join(dir, n))
     say(`  pictures: ${names.length} drawn, ${changed.length} look different from last time${changed.map(n => `\n           ${path.join(dir, n)}`).join('')}`)
   }
