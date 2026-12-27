@@ -51,6 +51,9 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
 export const AREAS = [...stops, ...game, ...keys, ...hungPage, ...others, ...pointers, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...sessions, ...smallTools, ...builds, ...atlas, ...menus, ...ctrlSpace, ...keysAndText]
 
+/** Variables for acts.exe: which of its steps is played, how often, and whether the app's log has the keys. */
+export const SWITCHES = /^ACTS_(AGAIN|WAY|ESC|KEYS|LATE_ESC)$/
+
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
   if (process.platform !== 'win32') return { out: path.join(native, 'out/test') }
@@ -237,8 +240,10 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const knows = exe.includes(KNOWS_TEST), tried = new Set()
   if (!knows) say(`This build lacks the text "${KNOWS_TEST}": the runs ${Object.keys(OPEN).join(', ')} aren't started with it.`)
 
-  // Nothing of the player's own variables reaches the app. Those let through only say which step of acts.exe is played, and how often.
-  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^ACTS_(AGAIN|WAY|ESC)$/.test(k) || !/^(WOKE_|PRESS_|READS$|ACTS_|DRIVE_|WEBVIEW2_)/i.test(k)))
+  // Nothing of the player's own variables reaches the app. Those let through only say how acts.exe plays.
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => SWITCHES.test(k) || !/^(WOKE_|PRESS_|READS$|ACTS_|DRIVE_|WEBVIEW2_)/i.test(k)))
+  const switched = Object.entries(clean).filter(([k]) => SWITCHES.test(k))
+  if (switched.length) say(`Played with ${switched.map(([k, v]) => `${k}=${v}`).join(' ')}.`)
   // The folders made for starts, and what a part put in each made-up user's folder.
   const made = new Set(), put = new Map()
   // Something opened half way: the run ends there. The last app of ours may just be going.

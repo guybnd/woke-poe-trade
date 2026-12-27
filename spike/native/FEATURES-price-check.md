@@ -1732,7 +1732,7 @@ After the list: [Module map](#module-map), [How to capture goldens](#how-to-capt
 - [ ] PC-1400 (both) `query.status.option` = `securable` (instant buyout) when not offline and Merchant Only is on (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
 - [ ] PC-1401 (both) `query.status.option` = `available` when not offline and Merchant Only is off (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
 - [ ] PC-1402 (both) A picked currency goes to `trade_filters.filters.price.option` (`chaos`, `divine`, `exalted`, `chaos_divine`, `exalted_divine`); Any sends nothing (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
-- [ ] PC-1403 (both) `trade_filters.filters.collapse.option` = `"true"` (a string) when setting collapseListings is `api` and (offline, or not Merchant Only, or trade.collapseMerchant) (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
+- [ ] PC-1403 (both) `trade_filters.filters.collapse` is never sent, whatever collapseListings says: every listing of a seller is asked for, so Bulk can tell who has several (`renderer/src/web/price-check/trade/request.ts`)
 - [ ] PC-1404 (both) A picked listed time goes to `trade_filters.filters.indexed.option` (`1day`, `3days`, `1week`, `2weeks`, `1month`, `2months`) (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
 - [ ] PC-1405 (both) The search uses searchRelaxed when present and not disabled, else searchExact (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
 - [ ] PC-1406 (both) If the chosen search has a `sub` search that is not disabled, that sub replaces it (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
@@ -2803,7 +2803,7 @@ A file used by several areas is listed once, in the first area that needs it. Li
 | `renderer/src/assets/data/build-indexes.ts` | 70 | interfaces, fnv1a | none (takes ndjson text) | y |
 | `renderer/src/assets/vite-plugin-make-indexes.ts` | 29 | make-index-files.mjs | build step only | n |
 | `renderer/src/assets/make-index-files.mjs` | 138 | fnv1a | reads items/stats.ndjson of en, ru, cmn-Hant, ko, poe2/en; writes the 4 .bin files each | n if Rust builds its own index |
-| `renderer/src/assets/data/index.ts` | 364 | interfaces, build-indexes, fnv1a | `<dir>/client_strings.js`, items.ndjson, stats.ndjson, 4 index files; item-drop.json (PoE 1), patrons.json, images/poe2-art/files.json (PoE 2) | y |
+| `renderer/src/assets/data/index.ts` | 364 | interfaces, build-indexes, fnv1a | `<dir>/client_strings.js`, items.ndjson, stats.ndjson, 4 index files; item-drop.json (PoE 1), images/poe2-art/files.json (PoE 2) | y |
 | `renderer/src/parser/meta.ts` | 141 | none | none | y |
 | `renderer/src/parser/ParsedItem.ts` | 166 | modifiers, advanced-mod-desc, stat-translations, meta | none | y (types) |
 | `renderer/src/parser/advanced-mod-desc.ts` | 271 | assets/data, modifiers | none | y |

@@ -36,7 +36,7 @@ fn flips(all: &Exchange, cx: &Cx) -> Card {
     list.truncate(12);
     let mut c = card("poe2:exchange:flips".into(), "Currency Exchange flips", sub).section(Section::rows(list.iter().map(|(name, f)| bulk(*name, cx).note(gain(f))).collect()));
     if !list.is_empty() { c = c.section(Section::text(list.iter().map(|(name, f)| format!("{name}: buy at {}, sell at {} ({})", ratio(&f.buy), ratio(&f.sell), gain(f))).collect()).label("Route")) }
-    c.section(Section::line(format!("From poe.ninja's read of the in-game exchange: pairs with {} div or more traded a day, the {} busiest currencies. These are average rates, not prices you can both buy and sell at, and the exchange's gold fee isn't counted.", num(THIN), all.items.len())))
+    c.section(Section::line(format!("Average rates from poe.ninja, for pairs trading {} div or more a day among the {} busiest currencies. You may not get both prices. The gold fee isn't counted.", num(THIN), all.items.len())))
         .action(Action::search("Type exchange and a currency for its pairs", "exchange "))
 }
 fn pairs(all: &Exchange, t: &Traded, cx: &Cx) -> Card {

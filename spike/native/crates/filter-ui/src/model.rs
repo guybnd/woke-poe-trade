@@ -97,6 +97,8 @@ pub struct Filter {
     /// while nothing shows the filter (`show` builds it again).
     pub built: Option<Arc<Built>>,
     pub building: bool,
+    /// "Go to rule" waited for the first prices once and none came.
+    pub(crate) no_prices: bool,
     pub(crate) counts: Counts,
     showing: Rc<()>,
     resting: Option<gpui::Task<()>>,
@@ -187,7 +189,7 @@ impl Filter {
                 let _ = this.update(cx, |_, cx| cx.notify());
             }).detach();
             Filter {
-                game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, counts: Counts::default(), showing: Rc::default(), resting: None, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
+                game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, no_prices: false, counts: Counts::default(), showing: Rc::default(), resting: None, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
                 saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, history_shut: false, grown: None, owed: false, keeping: Default::default(), builds: 0, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], leaves: None, looks: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
@@ -749,7 +751,7 @@ impl Filter {
                             f.remember_copy(&copied.name, copied.level, cx);
                         }
                         // The game lists a new file only once its list is refreshed.
-                        if created { cx.emit(FilterEvent::Toast("Saved as a new filter file, which the game can't see yet: in Options › Game, press Reload next to Item Filter, then pick it in that list.".into())) }
+                        if created { cx.emit(FilterEvent::Toast("New filter saved. To see it in game, press Reload next to Item Filter in Options › Game, then pick it in that list.".into())) }
                     }
                     Err(e) => f.error = Some(format!("Not saved, {e}").into()),
                 }
@@ -850,7 +852,8 @@ impl Filter {
         let level = self.cfg.level;
         self.profiles.keep(&self.cfg);
         history::put(&mut self.profiles.config, part);
-        self.cfg = self.profiles.settings().own(self.game);
+        // As they were then: what an update changes once in old settings isn't done to them again.
+        self.cfg = Config::read_as(&self.profiles.config, self.game, true).own(self.game);
         self.cfg.level = level;
     }
     fn changed(&mut self, cx: &mut Context<Self>) { self.changed_by(None, cx) }
@@ -933,6 +936,11 @@ impl Filter {
     fn landed(&mut self, built: Built, cx: &mut Context<Self>) {
         self.building = false;
         drop_stale(&mut self.cfg, &built);
+        // What the safety net goes by when prices are missing. No step to undo.
+        if built.net_fresh.is_some() && built.net_fresh != self.cfg.safety_net.last {
+            self.cfg.safety_net.last = built.net_fresh.clone();
+            self.keep(cx);
+        }
         if let Some(h) = built.hold.as_ref().filter(|_| !built.moved.is_empty()) {
             let moved = built.moved.iter().map(|m| Logged::moved(m, Who::Auto, m.at)).collect();
             self.log(ToLog::Add(h.league.to_string(), moved), cx);

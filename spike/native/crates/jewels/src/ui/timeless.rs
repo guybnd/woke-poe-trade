@@ -202,7 +202,7 @@ impl JewelWindow {
                     let list = div().placed("seeds").flex().flex_col().flex_none().when(old, |d| d.opacity(0.5)).child(table.head());
                     body.push(list.children(rows.iter().map(|x| { let (t, x) = (table.clone(), *x); in_sight(22. * gpui::text_scale(), move |_, _| t.row(&x, false).into_any_element()) })).into_any_element());
                     under = mine.map(|m| div().flex_none().pl(px(8.)).pr(px(8.)).child(table.row(&m.1, true)).into_any_element());
-                    if s.way.as_ref().is_some_and(|w| w.tie) { body.push(div().placed("tie").flex_none().text_color(DIM).child("Your build has two equally short ways from this socket to the start. The seeds count the one lit up beside the list; the game may use the other.").into_any_element()) }
+                    if s.way.as_ref().is_some_and(|w| w.tie) { body.push(div().placed("tie").flex_none().text_color(DIM).child("Two equally short paths from this socket.").tooltip(tip("Two paths from this socket to your start are equally short. Seeds count the lit one. The game may use the other.")).into_any_element()) }
                     let more = ranked.seeds.len() - rows.len();
                     let standing = s.standing(ranked);
                     body.push(div().flex().flex_none().items_center().justify_between().gap(px(8.)).py(px(2.)).child(div().placed("standing").relative().text_color(DIM).children(word(|| standing.clone())).child(standing))

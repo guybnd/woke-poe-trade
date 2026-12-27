@@ -216,7 +216,7 @@ fn settings_note(kept: &Path, v: &Value) -> Option<Note> {
         (0, m) => Some(some(m, "setting", "settings")),
         (n, m) => Some(format!("{} and {}", some(n, "saved thing", "saved things"), some(m, "setting", "settings"))),
     };
-    let stay = (!stayed.is_empty()).then(|| format!("{} you have different here stayed", some(stayed.len(), "setting", "settings")));
+    let stay = (!stayed.is_empty()).then(|| format!("{} kept as they are here", some(stayed.len(), "setting", "settings")));
     let short = match (&came, &stay) {
         (Some(c), Some(s)) => format!("Added {c} from the app you had. {s}."),
         (Some(c), None) => format!("Added {c} from the app you had."),
@@ -229,7 +229,7 @@ fn settings_note(kept: &Path, v: &Value) -> Option<Note> {
     }
     if !stayed.is_empty() {
         let more = if stayed.len() > NAMED { format!(" and {} more", stayed.len() - NAMED) } else { String::new() };
-        long.push(format!("Different in the app you had, and left as they are here: {}{more}.", stayed.iter().take(NAMED).cloned().collect::<Vec<_>>().join("; ")));
+        long.push(format!("Kept as they are here: {}{more}.", stayed.iter().take(NAMED).cloned().collect::<Vec<_>>().join("; ")));
     }
     long.push(format!("Your settings from before this are in {}", folder.display()));
     Some(Note { short, long: long.join("\n"), folder })

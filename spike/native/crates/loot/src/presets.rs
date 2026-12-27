@@ -56,6 +56,9 @@ pub struct Chancing {
     /// Shown from this many divines.
     #[serde(serialize_with = "num")]
     pub div: f64,
+    /// Also shown when one unique is worth this many divines.
+    #[serde(serialize_with = "num")]
+    pub chase: f64,
     pub off: Vec<Str>,
     pub extra: Vec<Str>,
 }
@@ -191,6 +194,7 @@ impl Presets {
             chancing: Chancing {
                 on: p["chancing"]["on"].as_bool().unwrap_or(true),
                 div: within("chancing", "div", 0.1, 1000.0, 2.0),
+                chase: within("chancing", "chase", 1.0, 10000.0, 50.0),
                 off: texts(&p["chancing"]["off"]).unwrap_or_default(),
                 extra: texts(&p["chancing"]["extra"]).unwrap_or_default(),
             },

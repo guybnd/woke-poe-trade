@@ -179,7 +179,7 @@ impl Updater {
     /// Once the app is up: says what changed since the last run, and looks for an update.
     pub fn begin(&self) {
         match self.root.change(|s| s.note.take()) {
-            Ok(Some(Note::Updated { version })) if version == self.current => self.app.notify(&format!("Updated to {version}"), "Installed by itself. Release notes are in Settings › About."),
+            Ok(Some(Note::Updated { version })) if version == self.current => self.app.notify(&format!("Updated to {version}"), "Release notes are in Settings › About."),
             Ok(Some(Note::WentBack { from, to })) => {
                 self.log(format!("error [Updater] {from} didn't start {} times: back on {to}. {from} is skipped.", crate::layout::TRIES));
                 self.app.notify(&format!("Back on {to}"), &format!("{from} didn't start on this PC. The next version will be tried when it's out."));
@@ -455,7 +455,7 @@ impl Updater {
         self.check();
         let there = { let n = self.now(); n.downloaded == Some(v) && !self.goes_back(&n) };
         if there && self.root.state().may_go(v, now_ms(), self.fresh) { return self.go_in(v) }
-        if there { self.app.notify(&format!("{v} waits"), "Couldn't ask whether it is still offered. It goes in when that works.") } else { self.app.notify(&format!("{v} isn't offered any more"), "The version you have stays.") }
+        if there { self.app.notify(&format!("{v} waits"), "Couldn't check it's still offered. It installs once that works.") } else { self.app.notify(&format!("{v} isn't offered any more"), "The version you have stays.") }
     }
     fn go_in(&self, v: Version) { self.restart(&format!("Installing {v}: asked from the overlay")) }
     fn restart(&self, why: &str) {

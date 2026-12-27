@@ -93,15 +93,14 @@ pub fn goals(stars: &[String]) -> Vec<Goal> {
     out
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Advice { Move, Keep, Execute, Any }
+pub enum Advice { Move, Keep, Any }
 /// What to do with one you meet. `at`: where each is now, as the player last set it.
 pub fn advice(member: &str, goals: &[Goal], at: impl Fn(&str) -> Option<usize>) -> (Advice, String) {
     let name = |d: usize| divisions().get(d).map_or("", |d| &*d.0);
     let now = at(member);
     if let Some(g) = goals.iter().find(|g| g.member == member) {
-        return if now == Some(g.division) { (Advice::Keep, "Keep: pick the option that raises their rank, otherwise Interrogate.".into()) }
+        return if now == Some(g.division) { (Advice::Keep, String::new()) }
             else { (Advice::Move, format!("Move: pick the option that sends them to {}, otherwise Interrogate.", name(g.division))) }
     }
-    if let Some(d) = now && let Some(g) = goals.iter().find(|g| g.division == d && at(&g.member) != Some(d)) { return (Advice::Execute, format!("Execute: frees a {} slot for {}.", name(d), g.member)) }
     (Advice::Any, "Not part of a goal: Interrogate, or take whatever pays most now.".into())
 }

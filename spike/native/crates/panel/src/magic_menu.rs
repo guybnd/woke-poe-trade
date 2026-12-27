@@ -181,10 +181,10 @@ impl Panel {
             line(("magic-group", i)).child(square(on).child(mark).when(on, |d| d.child(tick()))).child(if own.as_deref() == Some(id) { format!("{name} (this item)") } else { name.into() })
                 .map(|d| if per_group { d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).on_click(cx.listener(move |this, _, _, cx| this.pick_magic_group(id, cx))) } else { d.opacity(0.4) })
         }).collect::<Vec<_>>();
-        Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::menu("menu comes", 
+        Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(self.frame.reaches(woke_ui::parts::moves::menu("menu comes", 
             woke_ui::widgets::on_sheet(div().placed("magic-menu").occlude().min_w(px(260.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
                 .child(head("Magic items: use base type?", true)).children(modes)
-                .child(head(if per_group { "Use base type for" } else { "Use base type for (Per group only)" }, false)).children(groups)).shuts_beside(cx, |this, _| this.magic_menu.take().is_some())))).with_priority(10).into_any_element())
+                .child(head(if per_group { "Use base type for" } else { "Use base type for (Per group only)" }, false)).children(groups)).shuts_beside(cx, |this, _| this.magic_menu.take().is_some()))))).with_priority(10).into_any_element())
     }
 }

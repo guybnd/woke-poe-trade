@@ -199,7 +199,7 @@ impl Offers for Nightmare {
         let hits: Vec<&Map> = if every || n < LEAST { vec![] } else { MAPS.iter().filter(|m| near(&format!("{} Map", m.name)) || near(m.name) || m.bosses.iter().any(|b| near(b))).collect() };
         if !every && hits.is_empty() { return vec![] }
         let Some(mine) = mine(cx) else { return vec![] };
-        let note = format!("~ = estimated: no drop rates are published. {} fragments a kill, 80% from the ones each boss favours; the unique's 5% is a 3.29 guide's figure. % = copies a kill. Change it or log kills in Boss runs › Nightmare.", js::num(mine.frags.unwrap_or(nightmare::PER_KILL)));
+        let note = format!("~ is an estimate: no drop rates are published. {} fragments a kill, 80% from the boss's favoured ones, 5% for the unique (3.29 guide). % is copies a kill. Change it or log kills in Boss runs › Nightmare.", js::num(mine.frags.unwrap_or(nightmare::PER_KILL)));
         let vaults = self.0.get(cx, |cx| std::fs::read(cx.root.join("data/league/vaults.json")).ok().and_then(|b| Vaults::read(&b).ok()).unwrap_or_default());
         let all = evaluate(mine, cx);
         // "nightmare of" names every boss: all five say it best.

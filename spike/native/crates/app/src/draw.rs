@@ -1,5 +1,6 @@
 //! `woke-app draw <poe1|poe2> <item.txt> <out.png> <height> [step ...]`: one check drawn off
-//! screen after the steps (see `Panel::show`). Asks only for item pictures.
+//! screen after the steps (see `Panel::show`). Asks only for item pictures. `name:Map` instead of a
+//! file: the item as Ctrl search makes it.
 use crate::overlay::Books;
 use gpui::*;
 use std::time::Duration;
@@ -34,7 +35,10 @@ pub fn run(args: &[String]) {
     gpui_platform::application().run(move |cx| {
         let books = begin(&game, cx);
         books.read_tiers().expect("tiers");
-        let check = books.check(&item(&file), "Standard").expect("item");
+        let check = match file.strip_prefix("name:") {
+            Some(name) => books.check_asked("VIRTUAL_ITEM", &serde_json::json!({ "info": { "refName": name, "namespace": "ITEM" } }), "Standard"),
+            None => books.check(&item(&file), "Standard"),
+        }.expect("item");
         let opening = cx.open_window(hidden(full), move |_, cx| cx.new(|cx| Panel::new(books.kit.clone(), check, "Standard".into(), cx)));
         cx.spawn(async move |cx| {
             let win = opening.await.unwrap();

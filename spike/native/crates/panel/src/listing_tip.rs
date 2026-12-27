@@ -8,11 +8,11 @@ use std::sync::Arc;
 use woke_core::GameData;
 use woke_ui::theme::*;
 
-struct Sold { item: AnyView, by: SharedString }
+struct Sold { item: AnyView, by: SharedString, name: SharedString }
 impl Render for Sold {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         // The lines under the item wrap in its width: longer ones would leave its bar short of the edge.
-        div().flex().flex_col().child(div().debug_selector(|| "tip-item".into()).flex_none().self_start().child(self.item.clone()))
+        div().flex().flex_col().child(div().debug_selector(|| "tip-item".into()).relative().flex_none().self_start().children(woke_ui::places::word(|| format!("item {}", self.name))).child(self.item.clone()))
             .child(div().debug_selector(|| "tip-seller".into()).w_0().min_w_full().flex().justify_center().px(px(8.)).py(px(3.)).bg(TIP_BG).border_1().border_t_0().border_color(LINE).body(SM).text_color(LOWER)
                 .child(div().min_w_0().text_center().relative().children(woke_ui::places::word(|| self.by.to_string())).child(self.by.clone())))
     }
@@ -22,7 +22,8 @@ impl Render for Sold {
 pub(crate) fn listing_tip(data: Arc<GameData>, item: Arc<Value>, by: String) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     move |w, cx| {
         let of = item_of(&data, &item, w, cx);
-        let view = cx.new(|_| Sold { item: of, by: by.clone().into() }).into();
+        let name = item["name"].as_str().filter(|n| !n.is_empty()).or(item["typeLine"].as_str()).unwrap_or_default().to_owned().into();
+        let view = cx.new(|_| Sold { item: of, by: by.clone().into(), name }).into();
         wrap(view, data.is_poe2(), cx)
     }
 }

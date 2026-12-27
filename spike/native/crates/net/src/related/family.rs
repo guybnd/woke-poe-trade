@@ -131,8 +131,10 @@ static POE1: [Rule; 26] = [
 
 // ---- PoE 2 ----
 
-const SPECIAL_ESSENCES: [&str; 6] =
-    ["Essence of Delirium", "Essence of Horror", "Essence of Hysteria", "Essence of Insanity", "Essence of the Abyss", "Essence of the Breach"];
+const SPECIAL_ESSENCES: [&str; 8] = [
+    "Essence of Delirium", "Essence of Horror", "Essence of Hysteria", "Essence of Insanity", "Essence of the Abyss", "Essence of the Breach", "Essence of the Sanguar",
+    "Bloodbound Essence",
+];
 const FORGEMARKS: [&str; 17] = [
     "Crimson Iron", "Sanguine Iron", "Sovereign Iron", "Sanguar Resin", "Sanguar Oil", "Sanguar Thread", "Scarlet Hide", "Incurable Hide", "Undying Hide",
     "Vermilion Gold", "Auric Gold", "Eternal Gold", "Raw Bloodstone", "Bloodvial of Komaki", "Bloodvial of Eldra", "Bloodvial of Rithva", "Bloodvial of Sevira",
@@ -196,11 +198,12 @@ static POE2: [Rule; 15] = [
     rule(|_| " Rune of ".into(), |n| re!(r"^[A-Z][^']*'s? Rune of ").is_match(n).then(|| "named".into()), |_| "Named runes".into()),
     starts("Warding Rune of ", "Warding runes"),
     rule(
-        |n| line_start(&essence_tier(n).map_or("Essence of ".into(), |t| format!("{t} Essence of "))),
+        // The special ones by "Essence": Bloodbound Essence has no "of".
+        |n| if SPECIAL_ESSENCES.contains(&n) { "Essence".into() } else { line_start(&essence_tier(n).map_or("Essence of ".into(), |t| format!("{t} Essence of "))) },
         |n| match essence_tier(n) {
             Some(t) => Some(t.into()),
-            None if !n.starts_with("Essence of ") => None,
-            None => Some(if SPECIAL_ESSENCES.contains(&n) { "special" } else { "plain" }.into()),
+            None if SPECIAL_ESSENCES.contains(&n) => Some("special".into()),
+            None => n.starts_with("Essence of ").then(|| "plain".into()),
         },
         |t| match t {
             "plain" => "Essences".into(),
@@ -329,6 +332,7 @@ mod tests {
         assert_eq!(two("Ancient Rune of Decay"), "Ancient Rune of… runes");
         assert_eq!(two("Farrul's Rune of the Hunt"), "Named runes");
         assert_eq!(two("Essence of the Abyss"), "Special essences");
+        for new in ["Essence of the Sanguar", "Bloodbound Essence"] { assert_eq!(two(new), "Special essences") }
         assert_eq!(two("Potent Liquid Ire"), "Distilled emotions");
         assert_eq!(two("Liquid Verisium"), "Verisium");
         assert_eq!(two("Omen of Light"), "Omens");

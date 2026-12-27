@@ -35,11 +35,12 @@ pub fn is_web(url: &str) -> bool {
 }
 
 #[cfg(windows)]
-pub use win::{Windows, family};
+pub use win::{Windows, family, ours};
 #[cfg(windows)]
 mod win {
     use super::*;
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::sync::MutexGuard;
     use windows::Win32::Foundation::{CloseHandle, FILETIME, GlobalFree, HANDLE, STILL_ACTIVE};
     use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
     use windows::Win32::System::Diagnostics::ToolHelp::*;
@@ -103,6 +104,20 @@ mod win {
         }
         mine
     }
+    /// This process and the browser's, looked for again only when they may have changed.
+    fn known() -> MutexGuard<'static, Option<Family>> {
+        let changed = *CHANGED.lock().unwrap_or_else(|e| e.into_inner());
+        let mut kept = FAMILY.lock().unwrap_or_else(|e| e.into_inner());
+        if !kept.as_ref().is_some_and(|f| !is_old(f.looked, changed, Instant::now()) && f.all.iter().all(|p| runs(&p.1))) {
+            // The browser's processes come under its first, which is ours.
+            let mine = family(|name| name.eq_ignore_ascii_case("msedgewebview2.exe"));
+            let all = mine.into_iter().filter_map(|id| unsafe { Some((id, OwnedHandle::from_raw_handle(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?.0))) }).collect();
+            *kept = Some(Family { looked: Instant::now(), all });
+        }
+        kept
+    }
+    /// Those, by their ids: without going through every process on the PC, as a rule.
+    pub fn ours() -> Vec<u32> { known().iter().flat_map(|f| &f.all).map(|p| p.0).collect() }
     impl Desk for Windows {
         fn open_link(&self, url: &str) -> Result<(), String> { if is_web(url) { if woke_base::links::may_open(url) { start(url.as_ref()) } else { Ok(()) } } else { Err("Not a web address".into()) } }
         fn open_folder(&self, folder: &Path) -> Result<(), String> { if folder.is_dir() { start(folder.as_os_str()) } else { Err("No such folder".into()) } }
@@ -140,15 +155,7 @@ mod win {
         fn player(&self) -> (Option<String>, Option<String>) { (std::env::var("USERPROFILE").ok(), std::env::var("USERNAME").ok()) }
         fn processes(&self) -> Vec<Process> {
             let own = std::process::id();
-            let changed = *CHANGED.lock().unwrap_or_else(|e| e.into_inner());
-            let mut kept = FAMILY.lock().unwrap_or_else(|e| e.into_inner());
-            if !kept.as_ref().is_some_and(|f| !is_old(f.looked, changed, Instant::now()) && f.all.iter().all(|p| runs(&p.1))) {
-                // The browser's processes come under its first, which is ours.
-                let mine = family(|name| name.eq_ignore_ascii_case("msedgewebview2.exe"));
-                let all = mine.into_iter().filter_map(|id| unsafe { Some((id, OwnedHandle::from_raw_handle(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?.0))) }).collect();
-                *kept = Some(Family { looked: Instant::now(), all });
-            }
-            kept.iter().flat_map(|f| &f.all).filter_map(|(id, p)| unsafe {
+            known().iter().flat_map(|f| &f.all).filter_map(|(id, p)| unsafe {
                 let (id, p) = (*id, HANDLE(p.as_raw_handle()));
                 let mut t = [FILETIME::default(); 4];
                 let [made, ended, kernel, user] = &mut t;

@@ -1,0 +1,1 @@
+- Loot filter, chancing bases: a base now also shows when any one unique a Chance Orb can make on it is worth 50 div or more (you can change the number), so Heavy Belt and Leather Belt are back while Mageblood and Headhunter are dear. They get a crown on the Chancing bases page, and a gold border, yellow map icon and yellow beam on the ground. (PoE 1 and PoE 2)

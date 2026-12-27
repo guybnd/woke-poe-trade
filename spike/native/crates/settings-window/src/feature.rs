@@ -101,7 +101,7 @@ fn update_line(r: &Value) -> Value {
         "downloaded" => format!("{v} will install when you quit."),
         _ => t("message").into(),
     };
-    json!({ "text": text, "url": t("url"), "install": t("kind") == "downloaded" && r["blocked"] != true, "checking": false })
+    json!({ "text": text, "url": t("url"), "install": t("kind") == "downloaded" && r["blocked"] != true, "downloaded": t("kind") == "downloaded", "checking": false })
 }
 
 /// The updater's state in one line (update-check.ts, `hostLine`).
@@ -118,6 +118,12 @@ fn updater_line(i: &Value, facts: &Value) -> Value {
         _ => return Value::Null,
     };
     json!({ "text": text, "url": if releases { RELEASES } else { "" }, "install": install })
+}
+/// The updater's own word, until the player asks for a check; an update it found since is newer than that answer,
+/// but one the answer already has is said better there.
+fn own_word(facts: &Value) -> bool {
+    let found = matches!(facts["updater"]["state"].as_str(), Some("update-available" | "update-downloaded"));
+    facts["update"]["checking"] != true && (found && facts["update"]["downloaded"] != true || facts["update"]["text"].is_null())
 }
 const RELEASES: &str = "https://github.com/guybnd/woke-poe-trade/releases/latest";
 
@@ -242,9 +248,8 @@ impl Feature for Options {
         let mut docs = self.docs.clone();
         let mut facts = self.facts.clone();
         facts["now"] = woke_base::time::now_ms().into();
-        // The updater's own word, until the player asks for a check; what is ready is ready either way.
         let own = updater_line(&facts["updater"], &facts);
-        if facts["update"]["text"].is_null() && facts["update"]["checking"] != true { facts["update"] = own } else if own["install"] == true { facts["update"]["install"] = true.into() }
+        if own_word(&facts) { facts["update"] = own }
         docs.facts = Arc::new(facts);
         Shown { poe2: self.poe2, docs, picked: self.picked.clone(), note: self.note.clone() }
     }
@@ -370,6 +375,14 @@ mod tests {
         assert_eq!(again, had);
     }
     use super::*;
+    #[test]
+    fn an_update_found_later_is_said() {
+        let own = |state: &str, checking: bool| own_word(&json!({ "updater": { "state": state }, "update": { "text": "Up to date (2.0.1).", "checking": checking } }));
+        assert!(own("update-available", false) && own("update-downloaded", false));
+        assert!(!own("update-not-available", false), "the answer to the check stays");
+        assert!(!own("update-downloaded", true), "nor while one runs");
+        assert!(own_word(&json!({ "updater": {} })), "before any check it's the updater's");
+    }
     #[test]
     fn only_what_changed_goes_out() {
         let (a, b) = (json!({ "x": 1, "y": "2", "z": 3 }), json!({ "x": 1, "y": "3" }));

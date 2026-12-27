@@ -761,11 +761,15 @@ impl Builds {
             cx.changed();
         });
     }
+    /// Where you said Path of Building is, if you did.
+    fn own_pob(&self, args: &mut Value) {
+        if let Some(exe) = self.mine()["pobExe"].as_str().filter(|e| !e.is_empty()) { args["pobExe"] = exe.into() }
+    }
     /// What is wrong with it stands by the build.
     fn with_pob(&mut self, op: &'static str, rel: String, cx: &mut Cx<Self>) {
         self.trouble = None;
         let mut args = self.args(json!({ "relPath": rel.as_str() }));
-        if let Some(exe) = self.mine()["pobExe"].as_str().filter(|e| !e.is_empty()) { args["pobExe"] = exe.into() }
+        self.own_pob(&mut args);
         // Your character's own build isn't there until it's read signed in.
         let own = rel.starts_with("Live/") && op == "pob-open";
         cx.ask_later(Lane::Aside, op, args, move |a, f, cx| if let Err(e) = a {
@@ -925,7 +929,8 @@ impl Feature for Builds {
             Do::Timeless(ask) => {
                 if self.timeless.as_ref().is_some_and(|t| t.0 == ask) { return }
                 self.timeless = None;
-                let args = self.args(ask.clone());
+                let mut args = self.args(ask.clone());
+                self.own_pob(&mut args);
                 cx.ask_later(Lane::Aside, "pob-timeless", args, move |a, f, cx| match answer(a) {
                     Ok(a) => { f.timeless = Some(Arc::new((ask, a))); cx.changed() }
                     Err(e) => cx.log(&format!("PoB builds: Timeless jewels weren't read: {e}")),

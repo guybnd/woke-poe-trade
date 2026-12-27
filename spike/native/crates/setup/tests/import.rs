@@ -221,9 +221,9 @@ fn what_was_here_is_kept_aside() {
 #[test]
 fn refuses_what_it_cannot_read_and_writes_nothing() {
     let v = |c: Value| c.to_string();
-    let older = "Those settings are from an older version. Update today's app, start it once and try again.";
+    let older = "Those settings are from an older version. Update the app you had, start it once and try again.";
     let newer = "Those settings are from a newer version than this app knows.";
-    let damaged = "The settings file there is damaged. Start today's app once: it puts its own copy back.";
+    let damaged = "The settings file there is damaged. Start the app you had once: it puts its own copy back.";
     let switches = "The settings file there is damaged.";
     for (name, config, why) in [
         ("none", None, "There are no settings in that folder."),
@@ -264,7 +264,7 @@ fn refuses_what_it_cannot_read_and_writes_nothing() {
 fn never_onto_itself() {
     let (from, _) = player("self");
     let before = from.all();
-    let own = "That is this app's own folder. Pick the one today's app uses.";
+    let own = "That is this app's own folder. Pick the one of the app you had.";
     assert_eq!(import::run(&from.0, &from.0).unwrap_err(), own);
     assert_eq!(import::run(&from.0, &from.0.join("apt-data")).unwrap_err(), own);
     assert_eq!(from.all(), before);
@@ -796,7 +796,7 @@ fn a_start_with_settings_on_both_sides() {
     assert!(same(&kept.all()));
     let note = catch_up::note(&kept.0).unwrap();
     assert_eq!(std::fs::read_to_string(note.folder.join("apt-data/config.json")).unwrap(), mine);
-    assert!(note.short.starts_with("Added ") && note.short.contains(" stayed.") && note.long.contains("Trade searches") && note.long.contains("Settings: font size") && note.long.contains(&note.folder.display().to_string()), "{note:?}");
+    assert!(note.short.starts_with("Added ") && note.short.contains(" kept as they are here.") && note.long.contains("Trade searches") && note.long.contains("Settings: font size") && note.long.contains(&note.folder.display().to_string()), "{note:?}");
     // The app reads them, and it is over: no second time, whatever changes there.
     assert_eq!(*app(&kept).settings(), now);
     assert_eq!(catch_up::once(&kept.0, || panic!("not again")), None);

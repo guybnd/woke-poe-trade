@@ -253,7 +253,7 @@ pub fn deck_verdict(book: &PriceBook, chances: &CardChances, sessions: &[DeckSes
     }
     let each = chances.average(price)?;
     Some((if each > deck { DeckCall::Open } else { DeckCall::Sell }, format!("Drop rates: ~{} avg", money(each)), format!(
-        "About {} a deck by card drop rates (a little low); sells for {}. Your own after {MIN_OWN_DECKS} decks.\nWeights: Prohibited Library", money(each), money(deck))))
+        "About {} a deck by card drop rates, a little low. Sells for {}. Uses your own average after {MIN_OWN_DECKS} decks.\nWeights: Prohibited Library", money(each), money(deck))))
 }
 
 #[cfg(test)]

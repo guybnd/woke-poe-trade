@@ -38,7 +38,7 @@ export function randomPresets (r: Random) {
     hideGear: on(0.2),
     lowMaps: { ...on(0.2), tier: r.int(1, 18) },
     hideFlasks: on(0.2),
-    chancing: { on: r.chance(0.8), div: r.pick([0.05, 0.3, 1, 2, 10]), off: ['Leather Belt', 'Heavy Belt'].filter(() => r.chance(0.5)), extra: ['Occultist\'s Vestment', 'Prophet Crown', 'Glorious Plate'].filter(() => r.chance(0.4)) },
+    chancing: { on: r.chance(0.8), div: r.pick([0.05, 0.3, 1, 2, 10]), chase: r.pick([0.5, 5, 50, 400]), off: ['Leather Belt', 'Heavy Belt'].filter(() => r.chance(0.5)), extra: ['Occultist\'s Vestment', 'Prophet Crown', 'Glorious Plate'].filter(() => r.chance(0.4)) },
     msBoots: on(0.3),
     hideRgb: on(0.3),
     vendorQuality: on(0.3),

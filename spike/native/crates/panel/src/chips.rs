@@ -213,6 +213,7 @@ impl Panel {
     }
 }
 
+const CHART: &str = "ninja-chart-open";
 /// Which strips are folded, kept. Each starts open.
 pub(crate) struct Folds { file: PathBuf, shut: Mutex<BTreeSet<String>> }
 impl Folds {
@@ -222,6 +223,9 @@ impl Folds {
         Folds { file, shut: Mutex::new(shut) }
     }
     pub fn is_open(&self, id: &str) -> bool { !lock(&self.shut).contains(id) }
+    /// poe.ninja's chart, open before a search. It starts shut, so here its name is there while it's open.
+    pub fn chart(&self) -> bool { !self.is_open(CHART) }
+    pub fn keep_chart(&self, open: bool) { if self.chart() != open { self.toggle(CHART) } }
     pub fn toggle(&self, id: &str) {
         let mut shut = lock(&self.shut);
         if !shut.remove(id) { shut.insert(id.into()); }

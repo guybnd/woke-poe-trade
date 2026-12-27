@@ -134,7 +134,7 @@ pub fn read(r: &Income, money: Money) -> String {
     if let Some((sales, unpriced)) = r.sales {
         let when = r.since.map_or_else(|| format!(", the last at {}", time(r.at)), |s| format!(" between {} and {}", time(s), time(r.at)));
         let left = if unpriced > 0 { format!("\n{unpriced} without a price left out.") } else { String::new() };
-        return format!("{} on the trade site{when}: {worth}.{left}\nPoE 2 has no stash reads, so what you sold stands in for your loot.", many(sales, "sale", "sales"))
+        return format!("{} on the trade site{when}: {worth}.{left}\nCounts sales, not loot.", many(sales, "sale", "sales"))
     }
     if r.purchase { return format!("Stash read at {}. Marked as a purchase: what was spent is left out of profit.", time(r.at)) }
     format!("Stash read at {}: your stash's value changed by {worth}{}.", time(r.at), r.since.map_or(String::new(), |s| format!(" since the read at {}", time(s))))
@@ -171,7 +171,7 @@ pub fn likely(r: &Run, poe2: bool) -> Option<String> {
     let tier = r.tier.filter(|t| *t != 0).map_or(String::new(), |t| format!("T{t} "));
     Some(if r.by_tier && poe2 {
         let others = if n > 1 { format!(" You checked {n} that fit, so it may not be the one you opened.") } else { String::new() };
-        format!("A waystone doesn't name its map, so these are the mods of the last {tier}waystone you checked before entering.{others}")
+        format!("From the last {tier}waystone you checked before entering.{others}")
     } else if r.by_tier { format!("The map you copied had no area name, so these are the mods of the last {tier}map you checked before entering.") }
     else if n > 1 { format!("You checked {n} maps that fit. This is the last one checked before you entered, so it may not be the one you opened.") }
     else { format!("{}, so it may be another map of the same name.", checked(r).unwrap_or_else(|| "Checked a while before".into())) })

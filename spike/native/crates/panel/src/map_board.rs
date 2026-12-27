@@ -1,0 +1,525 @@
+//! The search box of a map (PoE 1) or waystone (PoE 2): what you farm, its
+//! numbers, the mods it must have or never has, and the list to add more from.
+//! Nothing here searches.
+use super::maps::*;
+use super::map_strip::verdict_colour;
+use super::{BOSS_RUNS, Panel, tool_on};
+use gpui::{AnyElement, Context, Entity, KeyDownEvent, ListAlignment, ListState, MouseButton, MouseDownEvent, Rgba, ScrollEvent, Subscription, Window, div, list, prelude::*, px};
+use std::rc::Rc;
+use std::sync::Arc;
+use woke_price::maps::board::{self, Facts, Farm, Pick, Row, With};
+use woke_price::maps::catalog::{Catalog, Tab};
+use woke_price::maps::check::Verdict;
+use woke_price::maps::poe2;
+use woke_price::maps::settings::{Goal, MapMods, Rating};
+use woke_price::maps::strip::{At, KindFacts, Strip, Tile};
+use woke_price::maps::{State, num};
+use woke_ui::beside::Beside as _;
+use woke_ui::look;
+use woke_ui::places::Placed as _;
+use woke_ui::text_input::{Field, FieldEvent};
+use woke_ui::theme::*;
+use woke_ui::widgets::{chip, picture, tip};
+
+const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- A **farming button** ticks the numbers for what you farm. Right-click one to change it.\n- A **number** searches at least its minimum. Type or [[Scroll]] to change it.\n- The tick puts a mod in **Must have**, the crossed circle in **Never**.\n- Right-click a mod to rate it. Ratings are kept in **Map mods**.";
+/// About how high a row of the list is, until it's drawn.
+const NEAR: f32 = 30.;
+const LIST: f32 = 300.;
+/// How wide a farming button's name is while it's typed, and about how wide a letter of it is.
+const NAMING: f32 = 96.;
+const LETTER: f32 = 7.;
+
+/// The open list of every mod.
+pub(crate) struct Picking {
+    pub field: Entity<Field>,
+    _events: Subscription,
+    tab: Tab,
+    hits: Rc<Vec<usize>>,
+    state: ListState,
+    sel: Option<usize>,
+}
+
+/// What a rating is called in this box.
+pub(crate) fn rating_word(r: Rating) -> &'static str {
+    match r { Rating::Deadly => "Unwanted", Rating::Warn => "Care", Rating::Good => "Wanted", Rating::Ok => "Not rated" }
+}
+/// A part by its name: for the app tests on the screen, and for those of this crate off it.
+trait Seen: InteractiveElement + ParentElement {
+    fn seen(self, id: impl Into<gpui::ElementId>) -> gpui::Stateful<Self> {
+        let id = id.into();
+        let name = id.clone();
+        self.debug_selector(move || name.to_string()).placed(id)
+    }
+}
+impl<E: InteractiveElement + ParentElement> Seen for E {}
+
+fn edge(r: Rating) -> Rgba { match r { Rating::Deadly => DOWN, Rating::Warn => WARN, Rating::Good => UP, Rating::Ok => LINE_STRONG } }
+fn heading(words: &'static str, ink: Rgba) -> gpui::Div { div().label(MD).text_color(ink).child(words) }
+
+impl Panel {
+    /// One step of the box, on the open preset.
+    fn board_edit<R>(&mut self, f: impl FnOnce(&mut Strip, &mut At, &With, &mut MapMods, &dyn Fn(&woke_price::StatFilter) -> bool) -> R) -> Option<R> {
+        let (kit, list) = (self.kit.clone(), self.maps.list.clone()?);
+        let i = self.at();
+        let check = self.maps.check.as_ref()?;
+        let with = With { list: &list, families: self.data.is_poe2().then(|| kit.maps.waystone()).flatten() };
+        let mut at = At { data: &self.data, item: &self.item, check, preset: &mut self.presets.presets[i] };
+        let strip = &mut self.maps.strip;
+        Some(kit.maps.change(|set| f(strip, &mut at, &with, set, &|f| kit.choices.get(f).is_some())))
+    }
+    fn board_step(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Strip, &mut At, &With, &mut MapMods, &dyn Fn(&woke_price::StatFilter) -> bool)) {
+        self.board_edit(f);
+        self.changed(cx);
+    }
+    pub(crate) fn pick_farm(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.maps.picked_since = true;
+        self.board_step(cx, |s, at, with, set, kept| s.pick_farm(at, with, set, id, kept));
+    }
+    pub(crate) fn replace_farm(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.maps.menu = None;
+        self.board_step(cx, |s, at, with, set, _| s.replace_farm(at, with, set, id));
+    }
+    pub(crate) fn farm_does(&mut self, does: FarmDo, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.maps.menu = None;
+        match does {
+            FarmDo::Replace => self.replace_farm(id, cx),
+            FarmDo::Rename => self.start_naming(Some(id.to_owned()), window, cx),
+            FarmDo::Delete => self.drop_template(id, cx),
+            FarmDo::Default_ => {
+                let poe2 = self.data.is_poe2();
+                self.kit.maps.change(|set| set.farms_mut(poe2).delete_template(id));
+                self.pick_farm(id, cx);
+            }
+        }
+    }
+    /// The map's kind, among the header's chips.
+    pub(crate) fn kind_chip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let k: &KindFacts = self.maps.board.as_ref()?.kinds.as_ref()?;
+        let shown = k.shown.map(|i| &k.choices[i]);
+        let any = k.current.as_deref() == Some("any");
+        Some(div().relative().child(chip("kind", !any).tooltip(tip(k.title.clone())).gap(px(5.))
+                .children(shown.map(|c| self.kind_icons(k, &c.key)).unwrap_or_default()).child(shown.map_or("Your pick".to_owned(), |c| c.label.clone())).child(icon('\u{f0d7}', px(10.)).text_color(DIM))
+                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.maps.kinds_open = !this.maps.just_shut(); cx.notify() })))
+            .when(self.maps.kinds_open, |d| d.child(gpui::deferred(div().absolute().top_full().left_0().mt(px(3.)).w(px(320.)).occlude().body(SM).text_color(FG).child(super::frame::felt(&self.frame.reach())).child(self.kind_menu(k, cx))).with_priority(5)))
+            .into_any_element())
+    }
+    /// "8 mods": maps with eight mods or more, which corrupting gives.
+    pub(crate) fn many_chip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let on = self.maps.board.as_ref()?.many?;
+        let title = if board::never_many(&self.preset().filters, self.data.is_poe2()) { "Only waystones with 8 mods or more. A Tier 16 has six at most, so this finds nothing there." }
+            else if on { "Only maps with 8 mods or more. Click to find any number." } else { "Click for maps with 8 mods or more. Only corrupting gives that many, so Not corrupted goes off." };
+        Some(chip("many-mods", on).debug_selector(|| "many-mods".into()).tooltip(tip(title)).gap(px(5.)).child(self.orb("Exalted Orb", 16.)).child("8 mods").on_click(cx.listener(|this, _, _, cx| this.toggle_many(cx))).into_any_element())
+    }
+    pub(crate) fn save_farm(&mut self, name: &str, ms: u64) { self.board_edit(|s, at, with, set, _| s.save_farm(at, with, set, name, ms)); }
+    pub(crate) fn move_mod(&mut self, pick: Pick, to: State, cx: &mut Context<Self>) { self.board_step(cx, |s, at, _, _, _| s.move_pick(at, pick, to)) }
+    fn put_listed(&mut self, i: usize, to: State, cx: &mut Context<Self>) {
+        let Some(list) = self.maps.list.clone() else { return };
+        let Some(m) = list.mods.get(i) else { return };
+        self.board_step(cx, |s, at, _, _, _| s.set_mod(at, m, to));
+    }
+    pub(crate) fn toggle_many(&mut self, cx: &mut Context<Self>) { self.board_step(cx, |s, at, _, _, _| s.toggle_many(at)) }
+
+    pub(crate) fn map_board(&mut self, worth: Option<AnyElement>, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let Some(f) = self.maps.board.clone() else { return div().into_any_element() };
+        let open = self.mods_open();
+        let mut zone = zone().seen("map-board").gap(px(7.)).p(px(8.));
+        zone = zone.children(self.board_head(&f, open, cx));
+        let picking = self.maps.picking.is_some() && open;
+        if !picking && !f.bulk {
+            zone = zone.child(self.farm_buttons(&f, window, cx)).children(self.undo_line(cx)).child(self.number_tiles(&f, window, cx));
+        }
+        if !open {
+            let n = f.own.len() + f.must.len() + f.never.len();
+            zone = zone.child(div().seen("unfold").py(px(3.)).flex().items_center().justify_center().gap(px(6.)).text_size(SM).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).cursor_pointer()
+                .hover(|s| s.bg(CHIP_GROUND)).child(icon('\u{f078}', XS).text_color(ACCENT)).child("Show the map mods").when(n > 0, |d| d.child(div().text_color(DIM).child(n.to_string())))
+                .on_click(cx.listener(|this, _, _, cx| this.open_mods(true, cx))));
+        } else {
+            zone = zone.children(self.picked_mods(&f, cx));
+            for g in &f.groups { zone = zone.child(self.board_group(g, window, cx)) }
+            if !f.own.is_empty() {
+                let words = if self.data.is_poe2() { "On this waystone" } else { "On this map" };
+                zone = zone.child(div().flex().flex_col().gap(px(3.)).child(heading(words, GOLD)).children(f.own.iter().enumerate().map(|(i, r)| self.picked_row("own", i, r, State::Any, cx))));
+            }
+            if !f.bulk { zone = zone.child(self.mod_list(&f, window, cx)) }
+        }
+        // A press anywhere in the box, or in a menu that hangs out of it, keeps the list open: mods are moved while more are picked.
+        let zone = if picking { zone.shuts_beside(cx, |this, _| this.maps.menu.is_none() && this.maps.picking.take().is_some()).into_any_element() } else { zone.into_any_element() };
+        div().flex().flex_col().gap(px(6.)).child(zone).children(worth).into_any_element()
+    }
+
+    /// A copied one's verdict, and the plain map's button.
+    fn board_head(&self, f: &Facts, open: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if f.by_name { return None }
+        let (verdict, badge, words, juice) = match (&self.maps.poe2, self.maps.check.as_ref()) {
+            (Some(p), _) => (p.verdict, p.badge, p.headline.clone(), None),
+            (None, Some(c)) if !self.data.is_poe2() => ((!c.unsure()).then_some(c.verdict), c.badge(), headline(c), c.juice),
+            _ => return None,
+        };
+        // A plain copy has no mods to go by: it isn't safe for that.
+        let (verdict, badge, words) = if self.item.mods_lost { (None, "?", "Copied without its mods".to_owned()) } else { (verdict, badge, words) };
+        let tone = verdict_colour(verdict);
+        let words_ink = match verdict { Some(Verdict::Skip) => DOWN, Some(Verdict::Careful) => WARN, _ => DIM };
+        let fold = self.is_nightmare() && tool_on(BOSS_RUNS);
+        Some(div().seen("map-head").flex().items_center().gap(px(8.))
+            .child(div().flex_none().px(px(6.)).py(px(1.)).rounded(px(2.)).text_size(XS).line_height(px(15.)).semibold().map(|d| match tone { Some(t) => d.bg(t).text_color(ON_ACCENT), None => d.bg(HIGH).text_color(DIM) }).child(badge))
+            .child(div().seen("headline").flex_1().min_w_0().truncate().text_size(SM).text_color(words_ink).when(!words.is_empty(), |d| d.tooltip(tip(words.clone()))).child(words.clone()))
+            .when_some(juice, |d, j| d.child(div().seen("juice").flex().items_center().gap(px(4.)).tooltip(tip("Juice: how much this map gives, by your weights in Map mods")).child(div().text_size(XS).text_color(DIM).child("Juice")).child(div().num(MD).semibold().text_color(ACCENT).child(num(j)))))
+            .when_some(f.base, |d, (on, title)| d.child(tool("base-map", on).tooltip(tip(title)).child(self.plain_map(16.)).child(if self.data.is_poe2() { "Base stone" } else { "Base map" })
+                .on_click(cx.listener(|this, _, _, cx| this.board_step(cx, |s, at, _, _, _| s.toggle_base(at))))))
+            .child(help("map-help", HELP))
+            .when(fold, |d| d.cursor_pointer().child(chevron(open)).on_click(cx.listener(move |this, _, _, cx| this.open_mods(!open, cx))))
+            .into_any_element())
+    }
+    pub(crate) fn plain_map(&self, size: f32) -> AnyElement { if self.data.is_poe2() { self.orb("Waystone (Tier 15)", size) } else { picture(super::map_strip::PLAIN_MAP, size) } }
+
+    // ---- farming ----
+
+    /// With the Map mods tool off nothing is saved or rated: neither is offered.
+    fn keeps(&self) -> bool { self.kit.maps.set().on }
+    fn goal_icon(&self, g: Option<Goal>, size: f32) -> AnyElement {
+        match g {
+            Some(Goal::Atlas) => self.plain_map(size),
+            Some(Goal::Currency) => self.prop_icon("Currency", size),
+            Some(Goal::Rarity) => self.prop_icon("Rarity", size),
+            Some(Goal::Pack) => self.prop_icon("Pack", size),
+            Some(Goal::Waystones) => self.prop_icon("Waystones", size),
+            Some(Goal::Monsters) => self.prop_icon("Mon. rarity", size),
+            Some(Goal::Any) => self.orb("Orb of Chance", size),
+            None => self.orb("Exalted Orb", size),
+        }
+    }
+    /// One joined bar, as one of them is in use at a time; saved ones that don't fit go on another below.
+    fn farm_buttons(&mut self, f: &Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let keeps = self.keeps();
+        let naming = self.maps.naming.as_ref().map(|n| (n.field.clone(), n.of.clone()));
+        let part = |id: gpui::ElementId| div().seen(id).min_w_0().h(look::tall(24.)).px(px(5.)).flex().items_center().justify_center().gap(px(4.)).label(px(12.)).line_height(px(16.)).text_color(DIM);
+        let field = |field: Entity<Field>| {
+            let lit = field.read(cx).is_focused(window);
+            div().seen("farm-name").on_click(|_, _, cx| cx.stop_propagation()).flex_none().w(px(NAMING)).h(look::tall(18.)).px(px(3.)).num(XS).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).text_color(FG).child(field).into_any_element()
+        };
+        // Each with about how wide it is.
+        let mut cells: Vec<(f32, gpui::Stateful<gpui::Div>)> = vec![];
+        for (i, b) in f.farms.iter().enumerate() {
+            let (id, menu, on) = (b.id.clone(), b.clone(), b.on);
+            let renamed = naming.as_ref().filter(|(_, of)| of.as_ref() == Some(&b.id)).map(|(n, _)| field(n.clone()));
+            let more = if b.goal.is_none() { "Right-click to replace, rename or delete" } else { "Right-click to change what it asks for" };
+            let pictured = b.goal != Some(Goal::Any);
+            let wide = 11. + if pictured { 20. } else { 0. } + if renamed.is_some() { NAMING } else { b.name.chars().count() as f32 * LETTER * gpui::text_scale() };
+            cells.push((wide, part(("farm", i).into()).cursor_pointer()
+                .map(|d| if on { d.bg(ACCENT).text_color(ON_ACCENT) } else { d.bg(RAISED).hover(|s| s.text_color(FG).bg(CHIP_GROUND)) })
+                .tooltip(tip(if keeps { format!("{}\n\n{more}", b.title) } else { b.title.clone() }))
+                .when(pictured, |d| d.child(self.goal_icon(b.goal, 16.)))
+                .child(renamed.unwrap_or_else(|| div().min_w_0().truncate().child(b.name.clone()).into_any_element()))
+                .on_click(cx.listener(move |this, _, _, cx| this.pick_farm(&id, cx)))
+                .when(keeps, |d| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.maps.menu = Some(MapMenu::Farm { at: e.position, of: menu.clone() });
+                    cx.notify();
+                })))));
+        }
+        if keeps {
+            let new = naming.as_ref().filter(|(_, of)| of.is_none()).map(|(n, _)| field(n.clone()));
+            let save = part("save-template".into()).bg(RAISED).tooltip(tip("Save this search (numbers, Must have, Never and the chips) as a farming button"))
+                .child(icon('\u{2b}', px(12.)).text_color(GOLD));
+            cells.push(match new {
+                Some(n) => (30. + NAMING, save.child(n)),
+                None => (30., save.px(px(9.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).on_click(cx.listener(|this, _, w, cx| this.start_naming(None, w, cx)))),
+            });
+        }
+        let mut bars: Vec<Vec<gpui::Stateful<gpui::Div>>> = vec![];
+        for (bar, (_, cell)) in bars_of(&cells.iter().map(|c| c.0).collect::<Vec<_>>(), self.frame.inner() - 20., keeps).into_iter().zip(cells) {
+            if bar == bars.len() { bars.push(vec![]) }
+            bars[bar].push(cell);
+        }
+        div().flex().flex_col().gap(px(4.)).children(bars.into_iter().enumerate().map(|(n, bar)| {
+            // The first is as wide as the box, the others as their words.
+            div().seen(("farm-bar", n)).flex().when(n > 0, |d| d.self_start()).max_w_full().border_1().border_color(LINE_STRONG).rounded(px(2.)).overflow_hidden()
+                .children(bar.into_iter().enumerate().map(|(i, d)| d.map(|d| if n == 0 { d.flex_auto() } else { d.flex_initial() }).when(i > 0, |d| d.border_l_1().border_color(LINE_STRONG))))
+        })).into_any_element()
+    }
+
+    // ---- numbers ----
+
+    fn number_tiles(&mut self, f: &Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let cells = f.tiles.iter().map(|t| self.number_tile(t, window, cx)).collect();
+        rows_of(cells, 3)
+    }
+
+    fn number_tile(&mut self, t: &Tile, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let label = t.label;
+        let unit = if label == "Revives" { "" } else { "%" };
+        let min = t.on.then(|| self.min_box(label, t.min, true, window, cx));
+        let on = t.on;
+        // As high as you want it, by Map mods.
+        let meets = ["Rarity", "Pack", "Waystones", "Revives"].iter().position(|l| *l == label).and_then(|i| self.maps.poe2.as_ref()?.meets[i]);
+        let own = t.value.map(|v| format!("{}{unit}", num(v)));
+        // Its own number makes way for the least asked for.
+        let title = match &own { Some(v) if on => format!("{}\n\nThis {} has {v}", t.title, if self.data.is_poe2() { "waystone" } else { "map" }), _ => t.title.clone() };
+        let good = meets == Some(true);
+        // Beside a number there is room for the farming button's word, not for the whole name.
+        let name = match label { "Waystones" => "Stones", "Mon. rarity" => "Monsters", _ => board::tile_name(label) };
+        div().seen(label).flex_1().min_w_0().h(look::tall(26.)).flex().items_center().gap(px(4.)).pl(px(5.)).pr(px(3.)).text_size(SM).border_1().rounded(px(2.)).bg(RAISED).cursor_pointer().tooltip(tip(title))
+            .map(|d| if on { d.border_color(ACCENT).text_color(FG) } else { d.border_color(LINE_STRONG).text_color(DIM).hover(|s| s.text_color(FG)) })
+            .child(self.prop_icon(label, 16.))
+            .child(div().flex_1().min_w_0().truncate().when(on && good, |d| d.text_color(UP)).child(name))
+            .child(match min {
+                Some(m) => div().flex_none().w(look::tall(42.)).child(m).into_any_element(),
+                None => div().flex_none().min_w(look::tall(34.)).h(look::tall(18.)).px(px(4.)).flex().items_center().justify_end().num(SM).border_1().border_color(LINE).rounded(px(2.)).bg(ZONE)
+                    .map(|d| match own { Some(v) => d.semibold().text_color(if good { UP } else { FG }).child(v), None => d.child("any") }).into_any_element(),
+            })
+            .on_click(cx.listener(move |this, _, _, cx| this.board_step(cx, |s, at, _, _, _| s.press_tile(at, label))))
+            .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| this.wheel_number(label, e, cx)))
+            .into_any_element()
+    }
+
+    // ---- the picked mods ----
+
+    fn picked_mods(&self, f: &Facts, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut out = vec![];
+        if !f.must.is_empty() {
+            out.push(div().seen("must-have").flex().flex_col().gap(px(3.)).child(heading("Must have", UP)).children(f.must.iter().enumerate().map(|(i, r)| self.picked_row("must", i, r, State::Has, cx))).into_any_element());
+        }
+        // A blank search offers what it never wants from the start.
+        if !f.never.is_empty() || f.by_name && !f.bulk && self.keeps() {
+            let (all, left) = f.unwanted;
+            let title = match (all, left) {
+                (0, _) => "You have rated no mod Unwanted yet. Right-click a mod to rate it.".to_owned(),
+                (_, 0) => "Every mod you rated Unwanted is in Never".to_owned(),
+                (_, n) => format!("Puts the {} you rated Unwanted in Never", woke_price::maps::count(n, "mod", "mods")),
+            };
+            let button = tool("my-unwanted", false).debug_selector(|| "my-unwanted".into()).num(XS).tooltip(tip(title)).child("+ My unwanted mods")
+                .map(|d| if left == 0 { d.opacity(0.5) } else { d.on_click(cx.listener(|this, _, _, cx| this.board_step(cx, |s, at, with, set, _| s.never_unwanted(at, with, set)))) });
+            out.push(div().seen("never").flex().flex_col().gap(px(3.))
+                .child(div().flex().items_center().justify_between().child(heading("Never", DOWN)).when(self.keeps(), |d| d.child(button)))
+                .children(f.never.iter().enumerate().map(|(i, r)| self.picked_row("never", i, r, State::Not, cx))).into_any_element());
+        }
+        out
+    }
+    fn rated(&self, key: &str) -> Rated { if self.data.is_poe2() { Rated::Poe2(poe2::Tab::Waystone, key.into()) } else { Rated::Map(key.into()) } }
+    /// The two buttons of a mod: the lit one says where it is, and takes it out again.
+    fn two_buttons(&self, id: (&'static str, usize), now: State, cx: &mut Context<Self>, set: impl Fn(&mut Panel, State, &mut Context<Panel>) + Clone + 'static) -> AnyElement {
+        let button = |n: usize, to: State, sign: char, ink: Rgba, title: &'static str| {
+            let (on, set) = (now == to, set.clone());
+            div().seen((id.0, id.1 * 2 + n)).flex().flex_none().items_center().justify_center().w(px(24.)).h(px(19.)).border_1().rounded(px(2.)).cursor_pointer()
+                .map(|d| if on { d.border_color(ink).bg(faint(ink, 0.45)).text_color(FG) } else { d.border_color(LINE_STRONG).bg(RAISED).text_color(ink).hover(move |s| s.border_color(ink).bg(faint(ink, 0.16))) })
+                .tooltip(tip(title)).child(icon(sign, px(11.)))
+                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); set(this, if on { State::Any } else { to }, cx) }))
+        };
+        div().flex().flex_none().gap(px(4.))
+            .child(button(0, State::Has, '\u{f00c}', UP, if now == State::Has { "In Must have. Click to take it out." } else { "Must have: only maps with this mod" }))
+            .child(button(1, State::Not, '\u{f05e}', DOWN, if now == State::Not { "In Never. Click to take it out." } else { "Never: only maps without this mod" }))
+            .into_any_element()
+    }
+    fn picked_row(&self, list: &'static str, i: usize, r: &Row, state: State, cx: &mut Context<Self>) -> AnyElement {
+        let tint = match state { State::Has => Some(UP), State::Not => Some(DOWN), State::Any => None };
+        let mut notes: Vec<String> = vec![];
+        if !r.gives.is_empty() { notes.push(format!("Gives {}", r.gives)) }
+        if r.rare_only { notes.push("Only on rare maps".into()) }
+        let rated = r.key.clone().filter(|_| self.keeps());
+        if rated.is_some() { notes.push(if r.rating == Rating::Ok { "Right-click to rate it".into() } else { format!("Rated {}. Right-click to change it.", rating_word(r.rating)) }) }
+        let head = if self.data.is_poe2() { "Waystone mod" } else { "Map mod" };
+        let ids = match list { "must" => ("must-set", "must-text", "must-drop"), "never" => ("never-set", "never-text", "never-drop"), _ => ("map-state", "map-mod-text", "own-drop") };
+        let row = match list { "must" => ("must-mod", i), "never" => ("never-mod", i), _ => ("map-mod", i) };
+        let (pick, key, rating) = (r.pick, rated.map(|k| self.rated(&k)), r.rating);
+        div().seen(row).flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(4.)).py(px(2.)).min_h(px(23.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(tint.unwrap_or(edge(rating)))
+            .map(|d| match tint { Some(t) => d.bg(faint(t, 0.13)), None => d.hover(|s| s.bg(CHIP_GROUND)) })
+            .when_some(key, |d, of| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.maps.menu = Some(MapMenu::Rate { at: e.position, of: of.clone(), now: rating });
+                cx.notify();
+            })))
+            .when(r.rare_only, |d| d.child(div().seen(("rare-only", i)).flex_none().tooltip(tip("Only on rare maps")).child(picture("rareonly.png", 14.))))
+            .child(div().seen((ids.1, i)).flex_1().min_w_0().text_color(FG).tooltip(mod_tip(head, &r.text, notes)).child(r.text.replace('\n', ", ")))
+            .when_some(r.any_of.as_ref().zip(pick), |d, (a, pick)| d.child(div().seen(("any-of", i)).flex().flex_none().items_center().gap(px(3.)).text_size(XS).text_color(if a.on { FG } else { DIM }).whitespace_nowrap().cursor(woke_ui::cursors::ROW)
+                .tooltip(tip(a.title.clone())).child(tick_box(a.on, px(12.)).when(a.on, |d| d.text_color(ACCENT))).child(format!("any {}", a.label))
+                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if let Pick::Own(id) = pick { this.board_step(cx, |s, at, _, _, _| s.toggle_any_of(at, id)) } }))))
+            .when_some(pick, |d, pick| d.child(self.two_buttons((ids.0, i), state, cx, move |this, to, cx| this.move_mod(pick, to, cx)))
+                .when(state != State::Any, |d| d.child(div().seen((ids.2, i)).flex().flex_none().items_center().justify_center().w(px(18.)).h(px(19.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+                    .tooltip(tip("Take it out of the search")).child(icon('\u{f00d}', px(11.))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.move_mod(pick, State::Any, cx) })))))
+            .into_any_element()
+    }
+
+    // ---- the list ----
+
+    pub(crate) fn open_picking(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let field = cx.new(|cx| Field::new("Type to narrow the list\u{2026}", window, cx));
+        let events = cx.subscribe_in(&field, window, |this: &mut Panel, _, e: &FieldEvent, _, cx| match e {
+            FieldEvent::Changed => { if let Some(p) = &mut this.maps.picking { p.sel = None } this.narrow(true, cx) }
+            FieldEvent::Submit => if let Some(i) = this.maps.picking.as_ref().and_then(|p| p.hits.get(p.sel?).copied()) { this.put_listed(i, State::Has, cx) },
+            _ => cx.notify(),
+        });
+        window.focus(&gpui::Focusable::focus_handle(&field, cx), cx);
+        self.maps.picking = Some(Picking { field, _events: events, tab: Tab::All, hits: Rc::default(), state: ListState::new(0, ListAlignment::Top, px(200.)), sel: None });
+        self.narrow(true, cx);
+    }
+    /// `top`: other mods are asked for, so it starts over.
+    pub(crate) fn narrow(&mut self, top: bool, cx: &mut Context<Self>) {
+        let Some(list) = self.maps.list.clone() else { return };
+        let Some(p) = &mut self.maps.picking else { return };
+        let hits = list.list(p.field.read(cx).text(), p.tab, &self.kit.maps.set());
+        if top || *p.hits != hits { p.state.reset_with_uniform_height(hits.len(), px(NEAR)); p.hits = Rc::new(hits) }
+        cx.notify();
+    }
+    pub(crate) fn pick_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        if let Some(p) = &mut self.maps.picking { (p.tab, p.sel) = (tab, None) }
+        self.narrow(true, cx);
+    }
+    fn list_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
+        let Some(p) = &mut self.maps.picking else { return };
+        let n = p.hits.len();
+        if n == 0 { return }
+        let to = match e.keystroke.key.as_str() { "down" => p.sel.map_or(0, |s| (s + 1).min(n - 1)), "up" => p.sel.map_or(n - 1, |s| s.saturating_sub(1)), _ => return };
+        p.sel = Some(to);
+        p.state.scroll_to_reveal_item(to);
+        cx.stop_propagation();
+        cx.notify();
+    }
+    fn mod_list(&mut self, f: &Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let line = |id: &'static str| div().seen(id).relative().children(super::flash::mark("add-mod")).flex().items_center().gap(px(6.)).h(look::tall(26.)).px(px(8.)).border_1().rounded(px(2.)).num(MD);
+        let Some((field, tab, hits, state, sel)) = self.maps.picking.as_ref().map(|p| (p.field.clone(), p.tab, p.hits.clone(), p.state.clone(), p.sel)) else {
+            return line("add-map-mod").border_dashed().border_color(LINE_STRONG).text_color(DIM).italic().cursor_pointer().hover(|s| s.text_color(FG).border_color(ACCENT)).child("+ Add a mod\u{2026}")
+                .on_click(cx.listener(|this, _, w, cx| this.open_picking(w, cx))).into_any_element();
+        };
+        let poe2 = self.data.is_poe2();
+        // Without Map mods nothing is rated.
+        let keeps = self.keeps();
+        let tabs = segment().children(Tab::of(poe2).iter().filter(|t| keeps || !matches!(t, Tab::Unwanted | Tab::Wanted)).enumerate().map(|(i, &t)| div().seen(("mod-tab", i)).px(px(if poe2 { 6. } else { 8. })).py(px(1.)).text_size(SM).text_color(DIM).cursor_pointer().when(i > 0, |d| d.border_l_1().border_color(LINE))
+            .map(|d| if t == tab { d.bg(ACCENT_SOFT).text_color(FG) } else { d.hover(|s| s.text_color(FG)) }).tooltip(tip(t.title())).child(t.label())
+            .on_click(cx.listener(move |this, _, _, cx| this.pick_tab(t, cx)))));
+        let none = match tab {
+            Tab::Unwanted if field.read(cx).text().is_empty() => "No mod is rated Unwanted yet. Right-click one to rate it.",
+            Tab::Wanted if field.read(cx).text().is_empty() => "No mod is rated Wanted yet. Right-click one to rate it.",
+            _ => "No mod matches",
+        };
+        let me = cx.entity().downgrade();
+        let n = hits.len();
+        let body = if n == 0 { div().px(px(6.)).py(px(4.)).text_size(MD).text_color(DIM).child(none).into_any_element() } else {
+            // As high as its rows, to a point: a few matches leave no empty box.
+            let high = (n as f32 * if poe2 { 38. } else { NEAR }).min(LIST);
+            div().h(px(high)).flex().flex_col().child(list(state, move |i, _, cx| {
+                let Some(&at) = hits.get(i) else { return div().into_any_element() };
+                me.update(cx, |this, cx| this.listed_row(i, at, sel == Some(i), cx)).unwrap_or_else(|_| div().into_any_element())
+            }).flex_1().min_h_0()).into_any_element()
+        };
+        let foot = |id: &'static str, title: &'static str, words: &'static str| div().seen(id).px(px(6.)).border_1().border_dashed().border_color(GOLD_FADE).rounded(px(2.)).text_color(GOLD).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(title)).child(words);
+        div().seen("mod-list").flex().flex_col().on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.list_key(e, cx)))
+            .child(line("add-map-mod").border_color(if field.read(cx).is_focused(window) { ACCENT } else { GOLD_FADE }).child(icon('\u{2b}', px(10.)).text_color(GOLD)).child(div().flex_1().min_w_0().child(field))
+                .child(div().seen("shut-list").flex_none().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip("Close the list")).child(icon('\u{f00d}', px(12.))).on_click(cx.listener(|this, _, _, cx| { this.maps.picking = None; cx.notify() }))))
+            .child(div().flex().flex_col().gap(px(5.)).p(px(6.)).border_1().border_t_0().border_color(GOLD_FADE).child(div().flex().child(tabs)).child(body)
+                .child(div().flex().items_center().gap(px(6.)).pt(px(5.)).border_t_1().border_color(LINE).text_size(XS).text_color(DIM)
+                    .child(foot("new-group", "Another group, like the trade site's: Count, If, Weighted sum\u{2026}", "+ group").on_click(cx.listener(|this, _, _, cx| this.new_map_group(cx))))
+                    .when(f.threads, |d| d.child(foot("add-threads", "Ask for More Threads as well", "+ Threads").on_click(cx.listener(|this, _, _, cx| this.board_step(cx, |s, at, _, _, _| s.press_tile(at, "Threads"))))))
+                    .child(div().flex_1()).child(woke_price::maps::count(n, "mod", "mods"))))
+            .into_any_element()
+    }
+    fn listed_row(&mut self, i: usize, at: usize, sel: bool, cx: &mut Context<Self>) -> AnyElement {
+        let Some(list) = self.maps.list.clone() else { return div().into_any_element() };
+        let Some(m) = list.mods.get(at) else { return div().into_any_element() };
+        let rating = list.rating(m, &self.kit.maps.set());
+        let state = self.board_edit(|s, a, _, _, _| s.state_of_mod(a, m)).unwrap_or(State::Any);
+        let tint = match state { State::Has => Some(UP), State::Not => Some(DOWN), State::Any => None };
+        let of = self.rated(&m.key);
+        let kind = match (m.prefix, m.desecrated) { (Some(true), true) => "Desecrated prefix", (Some(true), _) => "Prefix", (Some(false), true) => "Desecrated suffix", (Some(false), _) => "Suffix", _ => "Map mod" };
+        let mut notes: Vec<String> = vec![];
+        if !m.gives.is_empty() { notes.push(format!("Gives {}", m.gives)) }
+        let keeps = self.keeps();
+        if keeps { notes.push(if rating == Rating::Ok { "Right-click to rate it".into() } else { format!("Rated {}. Right-click to change it.", rating_word(rating)) }) }
+        div().w_full().pb(px(2.)).child(div().seen(("listed", i)).flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(2.)).py(px(3.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(edge(rating))
+            .map(|d| match tint { Some(t) => d.bg(faint(t, 0.13)), None if sel => d.bg(ACCENT_SOFT), None => d.hover(|s| s.bg(CHIP_GROUND)) })
+            .when(keeps, |d| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.maps.menu = Some(MapMenu::Rate { at: e.position, of: of.clone(), now: rating });
+                cx.notify();
+            })))
+            .child(div().seen(("listed-text", i)).flex_1().min_w_0().tooltip(mod_tip(kind, &m.text, notes)).child(div().text_color(FG).child(m.text.replace('\n', ", ")))
+                .when(!m.gives.is_empty(), |d| d.child(div().text_size(XS).line_height(px(14.)).text_color(DIM).child(m.gives.clone()))))
+            .child(self.two_buttons(("listed-set", i), state, cx, move |this, to, cx| this.put_listed(at, to, cx)))).into_any_element()
+    }
+
+    /// For off-screen drawing: a step of the box. False: not one of its.
+    pub(crate) fn board_steps(&mut self, what: &str, text: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(f) = self.maps.board.clone() else { return false };
+        let has = |s: &str| s.contains(text);
+        let find = || f.own.iter().chain(&f.must).chain(&f.never).find(|r| has(&r.text)).cloned();
+        let farm = |f: &Facts| f.farms.iter().find(|b| b.name == text).cloned();
+        let at_row = |this: &Panel| this.frame.at.get().origin + gpui::point(px(60.), px(180.));
+        match what {
+            "has" | "not" | "drop" => {
+                let to = match what { "has" => State::Has, "not" => State::Not, _ => State::Any };
+                let listed = self.maps.list.as_ref().and_then(|l| l.mods.iter().position(|m| has(&m.text)));
+                match (find().and_then(|r| r.pick), listed) { (Some(p), _) => self.move_mod(p, to, cx), (_, Some(i)) => self.put_listed(i, to, cx), _ => self.say(format!("no such mod: {text}"), cx) }
+            }
+            "bad" | "want" => {
+                let key = find().and_then(|r| r.key).or_else(|| self.maps.list.as_ref()?.mods.iter().find(|m| has(&m.text)).map(|m| m.key.clone()));
+                match key { Some(k) => { let of = self.rated(&k); self.rate(&of, if what == "bad" { Rating::Deadly } else { Rating::Good }, cx) } None => self.say(format!("no such mod: {text}"), cx) }
+            }
+            "tile" => if let Some(l) = f.tiles.iter().map(|t| t.label).find(|l| *l == text || board::tile_name(l) == text) { self.board_step(cx, |s, at, _, _, _| s.press_tile(at, l)) },
+            "goal" => if let Some(b) = farm(&f) { self.pick_farm(&b.id, cx) },
+            "farm-menu" => if let Some(of) = farm(&f) { self.maps.menu = Some(MapMenu::Farm { at: at_row(self), of }) },
+            "replace" => if let Some(b) = farm(&f) { self.replace_farm(&b.id, cx) },
+            "save" => { self.save_farm(text, 1); self.changed(cx) }
+            "unwanted" => self.board_step(cx, |s, at, with, set, _| s.never_unwanted(at, with, set)),
+            "many" => self.toggle_many(cx),
+            "base" => self.board_step(cx, |s, at, _, _, _| s.toggle_base(at)),
+            "list" => {
+                self.open_picking(window, cx);
+                if let Some(t) = Tab::of(self.data.is_poe2()).iter().find(|t| t.label() == text) { self.pick_tab(*t, cx) }
+                else if !text.is_empty() && let Some(p) = &self.maps.picking { let field = p.field.clone(); field.update(cx, |f, cx| f.set(text.to_owned(), cx)); self.narrow(true, cx) }
+            }
+            _ => return false,
+        }
+        true
+    }
+}
+
+/// What a farming button's menu says, and does.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum FarmDo { Replace, Rename, Delete, Default_ }
+pub(crate) fn farm_menu(b: &Farm) -> Vec<(FarmDo, &'static str)> {
+    let mut out = vec![(FarmDo::Replace, "Replace with current search")];
+    if b.goal.is_none() { out.extend([(FarmDo::Rename, "Rename"), (FarmDo::Delete, "Delete")]) } else if b.changed { out.push((FarmDo::Default_, "Back to default")) }
+    out
+}
+fn headline(c: &woke_price::maps::check::MapCheck) -> String {
+    let n = |r: Rating, one: &str, many: &str| Some(c.rated(r)).filter(|n| *n > 0).map(|n| woke_price::maps::count(n, one, many));
+    let unread = Some(c.unknown.len()).filter(|n| *n > 0).map(|n| woke_price::maps::count(n, "mod I couldn't read", "mods I couldn't read"));
+    [n(Rating::Deadly, "mod your build can't run", "mods your build can't run"), n(Rating::Warn, "risky mod", "risky mods"), n(Rating::Good, "wanted mod", "wanted mods"), unread].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ")
+}
+/// The bar each farming button goes on, by their widths and the room there is.
+/// `plus`: the last is the one that saves, which never stands alone.
+fn bars_of(wide: &[f32], room: f32, plus: bool) -> Vec<usize> {
+    let (mut bar, mut used) = (0, 0f32);
+    let mut out: Vec<usize> = wide.iter().map(|&w| {
+        if used > 0. && used + w > room { (bar, used) = (bar + 1, 0.) }
+        used += w;
+        bar
+    }).collect();
+    if plus && let [.., a, b, c] = &mut out[..] && a == b && b < c { *b = *c }
+    out
+}
+#[cfg(test)]
+mod tests {
+    use super::bars_of;
+    #[test]
+    fn farming_buttons_go_on_another_bar_when_full() {
+        assert_eq!(bars_of(&[100., 100., 100., 30.], 396., true), [0, 0, 0, 0]);
+        assert_eq!(bars_of(&[100., 100., 100., 100., 30.], 396., true), [0, 0, 0, 1, 1]);
+        // The + takes one along.
+        assert_eq!(bars_of(&[100., 100., 100., 80., 30.], 396., true), [0, 0, 0, 1, 1]);
+        assert_eq!(bars_of(&[100., 100., 100., 80., 30.], 396., false), [0, 0, 0, 0, 1]);
+        // One wider than the box has a bar to itself, and none is left empty.
+        assert_eq!(bars_of(&[500., 30.], 396., true), [0, 1]);
+        assert!(bars_of(&[], 396., true).is_empty());
+    }
+}
+/// Cells of one width, so many to a line; a short last line keeps that width.
+fn rows_of(cells: Vec<AnyElement>, wide: usize) -> AnyElement {
+    let wide = wide.min(cells.len()).max(1);
+    let mut lines: Vec<Vec<AnyElement>> = vec![];
+    for c in cells { match lines.last_mut() { Some(l) if l.len() < wide => l.push(c), _ => lines.push(vec![c]) } }
+    div().flex().flex_col().gap(px(4.)).children(lines.into_iter().map(|l| { let short = wide - l.len(); div().flex().gap(px(4.)).children(l.into_iter().map(|c| div().flex().flex_1().min_w_0().child(c))).children((0..short).map(|_| div().flex_1().min_w_0())) })).into_any_element()
+}
+/// The list of every mod, read once a game.
+pub(crate) fn catalog(data: &woke_core::GameData, mods: Option<&poe2::WaystoneMods>) -> Option<Arc<Catalog>> {
+    Some(Arc::new(if data.is_poe2() { Catalog::poe2(data, mods?) } else { Catalog::poe1(data) }))
+}

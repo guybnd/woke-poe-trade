@@ -697,6 +697,33 @@
  },
  "news": [
   {
+   "id": "loot-chancing-chase",
+   "since": "2.0.2",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: a base also shows for chancing when one unique on it is worth 50 div, like Heavy Belt for Mageblood",
+   "spot": "loot-chancing",
+   "show": true
+  },
+  {
+   "id": "map-search-box-poe2",
+   "since": "2.0.2",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: search waystones by what you farm, with Must have and Never lists. Pick one in Ctrl search to start blank",
+   "search": "Waystone (Tier 15)",
+   "show": true
+  },
+  {
    "id": "native-app",
    "since": "2.0.0",
    "games": [
@@ -1188,6 +1215,16 @@
   }
  ],
  "toolIcons": {
+  "woke-loot-filter": {
+   "name": "",
+   "art": null,
+   "fa": "fa-filter"
+  },
+  "price-check": {
+   "name": "",
+   "art": null,
+   "fa": "fa-window-maximize"
+  },
   "settings": {
    "name": "",
    "art": null,
@@ -1198,11 +1235,6 @@
    "art": "/images/maven-witness.png",
    "fa": "fa-skull"
   },
-  "woke-loot-filter": {
-   "name": "",
-   "art": null,
-   "fa": "fa-filter"
-  },
   "woke-net-worth": {
    "name": "",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/26bc31680e/CurrencyDuplicate.png",
@@ -1212,11 +1244,6 @@
    "name": "",
    "art": "/images/art/admiral-darnaws-papers.png",
    "fa": "fa-route"
-  },
-  "price-check": {
-   "name": "",
-   "art": null,
-   "fa": "fa-window-maximize"
   },
   "woke-search": {
    "name": "",

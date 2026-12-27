@@ -48,6 +48,8 @@ pub fn start(tell: UnboundedSender<Word>) {
             shared().window = window.0 as isize;
             // A second copy may tell this one that runs as admin.
             let _ = ChangeWindowMessageFilterEx(window, AGAIN, MSGFLT_ALLOW, None);
+            // Nor may Explorer, when it starts again.
+            if BORN.get() != 0 { let _ = ChangeWindowMessageFilterEx(window, BORN.get(), MSGFLT_ALLOW, None); }
             show(window, NIM_ADD);
             notes(window);
             let mut msg = MSG::default();
@@ -191,6 +193,8 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             let _ = Shell_NotifyIconW(NIM_DELETE, &NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: window, uID: 1, ..Default::default() });
             let _ = DestroyWindow(window);
         },
+        // The PC slept. Its own two follow each other: once is enough.
+        WM_POWERBROADCAST if wp.0 as u32 == PBT_APMRESUMEAUTOMATIC => { crate::platform::send(crate::platform::Cmd::PcWoke); return LRESULT(1) }
         WM_DESTROY => { shared().window = 0; unsafe { PostQuitMessage(0) } }
         m if m != 0 && m == BORN.get() => show(window, NIM_ADD),
         _ => return unsafe { DefWindowProcW(window, msg, wp, lp) },

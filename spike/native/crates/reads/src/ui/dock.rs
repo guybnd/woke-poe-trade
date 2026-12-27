@@ -100,10 +100,7 @@ impl Tool for SolverIcon {
         let help = !Row::of(&w.settings.borrow()).tip_closed(HELP);
         let watching = s.watch == Light::On;
         let small = |t: String| div().body(XS).text_color(DIM).child(t);
-        let hint = if watching { "Re-reads the screen whenever a panel below is open. Stops by itself after 30 min out of game.".into() }
-            else if s.paused() { "Another scan has the screen. Always on takes it over.".into() }
-            else if let Some(k) = &s.read_key { format!("Reads only when you press {k}. Always on re-reads by itself; a left-click on the dock icon switches too.") }
-            else { "Always on re-reads the screen by itself; a left-click on the dock icon switches too.".into() };
+        let hint = s.paused().then(|| "Another scan has the screen. Always on takes it over.".to_string()).filter(|_| !watching);
         let way = |id: &'static str, word: &'static str, lit: bool, live: bool| {
             let d = div().flex().items_center().gap(px(5.)).px(px(10.)).h(tall(22.)).label(SM).when(live, |d| d.child(light(UP, true).size(px(7.)))).child(word);
             if lit { d.placed(id).bg(ACCENT_SOFT).text_color(if live { UP } else { GOLD_HI }).border_b_2().border_color(if live { UP } else { FRAME_HI }) } else { ink.does(d.text_color(DIM), id, "watch", "").hover(|s| s.text_color(GOLD_HI)) }
@@ -111,8 +108,8 @@ impl Tool for SolverIcon {
         let step = |n: &'static str, inside: Div| div().flex().items_start().gap(px(6.))
             .child(div().flex().flex_none().size(tall(18.)).items_center().justify_center().rounded_full().border_1().border_color(FRAME_HI).num(XS).text_color(GOLD).child(n)).child(inside.flex_1().min_w_0());
         let take = match &s.carry_key {
-            Some(k) => vec![Bit::Text("Taking a rune? Hover it, press "), Bit::Keys(k), Bit::Text("(or right-click it while marked). Adds it to the list below; again removes it.")],
-            None => vec![Bit::Text("Taking a rune? Hover it, press right-click on it while it's marked. Adds it to the list below; again removes it.")],
+            Some(k) => vec![Bit::Text("Taking a rune? Hover it, press "), Bit::Keys(k), Bit::Text("or right-click it while marked. It goes on the list below. Again takes it off.")],
+            None => vec![Bit::Text("Taking a rune? Right-click it while marked. It goes on the list below. Again takes it off.")],
         };
         let read = if watching { sentence(vec![Bit::Text("What the marks mean:")]) }
             else if let Some(k) = &s.read_key { sentence(vec![Bit::Text("Press "), Bit::Keys(k), Bit::Text("to read the panel once and mark each gilded rune. Marks clear at your next click in game.")]) }
@@ -127,7 +124,7 @@ impl Tool for SolverIcon {
                     .child(div().flex_1())
                     .child(if help { ink.does(div().flex().items_center().gap(px(4.)).body(XS).text_color(FAINT), "help-close", "help", "").child("Hide help").child(icon('\u{f00d}', XS)).tooltip(tip("Put these instructions away for good. A small ? brings them back")) }
                         else { ink.does(div().flex().size(tall(18.)).items_center().justify_center().rounded_full().border_1().border_color(LINE_STRONG).num(XS).text_color(DIM), "help-open", "help", "").child("?").tooltip(tip("How it works, and what the marks mean")) }.flex_none().hover(|s| s.text_color(GOLD_HI))))
-                .children(help.then(|| small(hint))))
+                .children(hint.filter(|_| help).map(small)))
             .children(help.then(|| div().flex().flex_col().gap(px(6.)).px(PAD).pt(px(6.)).child(step("1", sentence(open))).child(step("2", div().child(read).child(legend(s.prices)))).child(step("3", sentence(take)))))
             .children(s.read_key.as_ref().filter(|_| help && !watching && s.rumours).map(|k| sentence(vec![Bit::Keys(k), Bit::Text("also rates "), Bit::Lit("Island Rumours "), Bit::Text("(S+ to D) and a charted island's tooltip.")]).px(PAD).pt(px(6.)).body(XS).text_color(DIM)))
             .child(head("Taking to the next Remnant").child(div().flex_1()).children((!s.carried.is_empty()).then(|| count(s.carried.len()))))

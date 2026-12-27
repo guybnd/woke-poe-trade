@@ -126,16 +126,12 @@ impl Panel {
                 right.push(pick(word.into(), radio(on), on, word.into(), Box::new(move |t| t.currency = value.map(Into::into)), cx));
             }
         }
-        // The app feels the mouse on the menu too, where it reaches past the window.
-        let (drawn, me) = (self.frame.menu.clone(), cx.weak_entity());
-        let tells = canvas(move |b, w, cx| if drawn.replace(Some(b)) != Some(b) {
-            w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.emit(super::PanelEvent::MenuMoved)); });
-        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
+
         Some(deferred(anchored().position(o.under.bottom_left() - gpui::point(px(0.), px(1.))).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::came("list comes", woke_ui::parts::moves::popover_comes,
-            div().relative().pt(GAP).child(tells).child(woke_ui::widgets::on_sheet(div().placed("online-menu").debug_selector(|| "online-menu".into()).p(px(8.)).flex().gap(px(32.)).body(MD)
+            self.frame.reaches(woke_ui::widgets::on_sheet(div().placed("online-menu").debug_selector(|| "online-menu".into()).p(px(8.)).flex().gap(px(32.)).body(MD)
                 .child(div().flex().flex_col().gap(px(4.)).children(left)).child(div().flex().flex_col().gap(px(4.)).children(right)))
                 // The sheet keeps the mouse from all behind it, what it lies in too, so each is heard by itself. Nothing in it may do the same.
-                .id("online-sheet").on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } })))
+                .id("online-sheet").on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } }))).pt(GAP)
                 .id("online-way").on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.gap = *on; if !on { this.leave_online(cx) } })).shuts_beside(cx, |this, cx| this.shut_online(cx))))).with_priority(10).into_any_element())
     }
 }

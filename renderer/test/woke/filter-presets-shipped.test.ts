@@ -15,6 +15,9 @@ describe.each<LootGame>(['poe1', 'poe2'])('presets in use, %s', game => {
     expect(['look', 'chancing', 'clusterPrices', 'quiet'].map(k => asShipped(p, k))).toEqual([true, true, true, false])
     p.chancing.div = 3
     expect([presetsOn(p), asShipped(p, 'chancing')]).toEqual([true, false])
+    const q = defaultPresets()
+    q.chancing.chase = 100
+    expect([presetsOn(q), asShipped(q, 'chancing')]).toEqual([true, false])
     expect(presetsOn({ ...defaultPresets(), quiet: { on: true, keepTiers: 2 } })).toBe(true)
   })
 })

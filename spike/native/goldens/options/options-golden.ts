@@ -24,7 +24,7 @@ import { moduleIcon } from '@/web/woke/ui/game-icons'
 import { useGameMechanics } from '@/web/woke/mechanics/poe2-set'
 import { RUNES } from '@/web/woke/runeshape/runes'
 import { ESSENCE_TYPES, MEDS } from '@/web/woke/essence-scan/essences'
-import { APP_PATRONS, ITEM_BY_TRANSLATED } from '@/assets/data'
+import { ITEM_BY_TRANSLATED } from '@/assets/data'
 import { wokeSettingsFor } from '@/web/woke/editors'
 import { MiniNode, mountMini } from '../../../../renderer/test/helpers/mini-dom'
 import { newCampaignWidget, migrateCampaign } from '@/web/woke/campaign/widget'
@@ -71,7 +71,7 @@ function firstOf (names: Record<string, any>) {
   const at = path.resolve(here, '../../../../renderer/src/web/woke')
   const out: Record<string, (w: any) => void> = {}
   const read = (file: string, type: string) => {
-    const m = /fillTool\(props\.config, w => \{\n([\s\S]*?)\n\}\)\)/.exec(fs.readFileSync(path.join(at, file), 'utf-8'))
+    const m = /fillTool\(props\.config, w => \{\r?\n([\s\S]*?)\r?\n\}\)\)/.exec(fs.readFileSync(path.join(at, file), 'utf-8'))
     if (!m) throw new Error(`no first settings in ${file}`)
     const f = new Function('w', ...Object.keys(names), m[1])
     out[type] = w => f(w, ...Object.values(names))
@@ -176,7 +176,6 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     module_groups: MODULE_GROUPS,
     presets: PRESETS.filter(p => toolGames(p).includes(game)).map(p => ({ id: p.id, name: p.label, all: p.on === 'all', on: p.on === 'all' ? [] : p.on })),
     credits: creditGroups(true),
-    patrons: [...APP_PATRONS].sort((a, b) => b.style - a.style || b.months - a.months).map(p => p.from),
     search_groups: (game === 'poe2' ? POE2_SEARCH_GROUPS : SEARCH_GROUPS).map(g => ({ name: g.name, note: g.note ?? '' })),
     dock: DOCK_ORDER.map(id => ({ id, name: dockListName(id), peeks: DOCK_PEEKS.has(id) })),
     icons: APP_ICONS.map(i => ({ id: i.id, name: i.label })),

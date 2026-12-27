@@ -152,7 +152,6 @@ impl Render for History {
         let saves = self.saves(cx);
         div().placed("history").size_full().overflow_y_scroll().flex().flex_col().body(MD).children(problems)
             .child(line().child(icon('\u{f0f3}', SM).text_color(DIM)).child(tell)).child(self.undo_row(cx)).children(self.changes(cx))
-            .child(title("Share")).child(line().child(icon('\u{f1e0}', SM).text_color(DIM)).child(div().flex_1().min_w_0().body(SM).text_color(DIM).child("To share this profile or bring one in, open the profile menu at the top: Share… or Import a shared filter…")))
             .when(!saves.is_empty(), |d| d.child(title("Earlier saves")).children(saves))
     }
 }

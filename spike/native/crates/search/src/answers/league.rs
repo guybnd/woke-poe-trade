@@ -179,7 +179,7 @@ pub fn vaults(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     vec![Card::new("vaults", "Atlas", hit.map_or("Templar Vaults", |v| &v.name), sub, "fas fa-dungeon").title("Templar Vaults")
         .sections(order.iter().map(part))
         .section(Section::text(vec![
-            "~ = estimated typical pick. GGG publishes no reward weights. You see 4 rewards and take 1; typical = the best of 4, \"rare\" rewards a tenth as likely, rewards poe.ninja can't price (uniques, most gems, Facetor's Lens) counted as nothing, so it's a floor. Gems priced at level 1.".into(),
+            "~ is an estimate of the best of the 4 rewards you see, as GGG publishes no odds. Rare rewards count as a tenth as likely. Uniques, most gems and Facetor's Lens have no price and count as 0. Gems are priced at level 1.".into(),
             format!("Rewards from {}, read {}.", all.source, all.read),
         ]))
         .action(Action::url("poewiki", hit.map_or("https://www.poewiki.net/wiki/Templar_Vault", |v| &v.wiki)))]

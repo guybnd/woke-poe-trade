@@ -28,7 +28,7 @@
 //!   second or while that one waits or was just typed. It shares the first one's
 //!   fate. After another line between, or once the first was dropped, it's a
 //!   line of its own; so is the same text in another `version` (a filter saved
-//!   again).
+//!   again), unless the first still waits: then one line does for both.
 //! - **A dropped line** is always told, a hotkey's too ([`Out::Lost`]).
 //! - **The clipboard**: the game has 250 ms to read a pasted line, then what
 //!   was there comes back. Only with "Restore clipboard" on, as today: it's off
@@ -234,6 +234,14 @@ impl GameActions {
         let more = match (&what, version) { (What::Chat { send: false, .. }, _) => " (not sent)".into(), (_, Some(v)) => format!(" {v}"), _ => String::new() };
         let key = format!("{} {}{more}", what.name(), what.text());
         let mut out = vec![];
+        // An earlier version still waits: one line does for both, and is as late as this one may be.
+        if version.is_some() && !pause && self.last.as_ref().is_none_or(|l| l.key != key) && let Some(l) = self.lines.iter_mut().find(|l| l.what == what) {
+            self.count += 1;
+            (l.n, l.since) = (self.count, pc.now());
+            l.asks.push(who);
+            self.last = Some(Last { key, at: l.since, n: l.n });
+            return self.tick(pc);
+        }
         if pause { self.pausing.push((pc.now(), what, key, who)) } else { self.line_up(what, key, who, pc.now(), &mut out) }
         out.extend(self.tick(pc));
         out
@@ -960,6 +968,19 @@ mod tests {
             out.extend(run(&mut a, &mut pc, wait));
         }
         assert_eq!((pc.pasted.len(), drops(&out)), (2, 0));
+    }
+    /// The first save's reload ran out of time by itself, and the filter was said to wait though the game had the newest.
+    #[test]
+    fn a_filter_saved_again_while_its_reload_waits_for_the_game_is_reloaded_once() {
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        (pc.front, pc.comes_in) = (Front::Overlay, None);
+        let mut out = a.asked(chat("/itemfilter woke"), false, Some("strict"), page("a"), &mut pc);
+        out.extend(run(&mut a, &mut pc, 500));
+        out.extend(a.asked(chat("/itemfilter woke"), false, Some("stricter"), page("b"), &mut pc));
+        out.extend(run(&mut a, &mut pc, 100));
+        pc.front = Front::Game;
+        out.extend(run(&mut a, &mut pc, 2000));
+        assert_eq!((pc.pasted.len(), drops(&out)), (1, 0));
     }
     #[test]
     fn the_same_search_after_another_one_is_its_own() {

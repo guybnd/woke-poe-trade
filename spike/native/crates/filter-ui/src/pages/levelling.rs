@@ -262,22 +262,9 @@ impl Render for Levelling {
         let Some(c) = f.ctx() else { return div().placed("levelling").size_full() };
         let (two, cur) = (f.poe2(), f.currency());
         let (gate, layer, prices, boots) = (lv::gate(&c, cur), lv::is_on(cur), cur.on, f.cfg.presets.ms_boots.on);
-        let gates: Vec<(u8, &'static str, &'static str)> = [
-            (2, "Everywhere", if two { "From Act 1 to the endgame, hideouts too." } else { "From Act 1 to the endgame, hideouts too (area level 1, no levelling floor there)." }),
-            (1, "From act 8", "Area level 60 and up: the Act 8 town and the Harbour Bridge, then maps."),
-            (0, "Maps only", if two { "Area level 65 and up (waystones). Below that, the filter rules decide." } else { "Area level 68 and up. Below that, and in the hideout, the filter's plain rules decide." }),
-        ].into_iter().filter(|g| !two || g.0 != 1).collect();
-        let note = gates.iter().find(|g| g.0 == gate).map_or("", |g| g.2);
-        let says = match (gate, two, layer) {
-            (0, ..) => "Only with the Loot looks below maps.",
-            (_, true, true) => "On: in the campaign your build template decides weapons and armour.",
-            (_, true, false) => "Off: every weapon and armour type shows in the campaign.",
-            (_, false, true) => "On: below maps these rules decide.",
-            (_, false, false) => "Off: prices and the filter's plain rules decide below maps.",
-        };
+        let gates = [(2u8, "Everywhere"), (1, "From act 8"), (0, "Maps only")].into_iter().filter(|g| !two || g.0 != 1).collect::<Vec<_>>();
         let (p1, p2, p3) = (self.p.clone(), self.p.clone(), self.p.clone());
-        let small = |t: String| div().flex_none().body(XS).text_color(DIM).child(t);
-        let seg = gates.iter().enumerate().map(|(i, (v, words, _))| {
+        let seg = gates.iter().enumerate().map(|(i, (v, words))| {
             let (p, v, lit) = (self.p.clone(), *v, *v == gate);
             div().placed(*words).flex().items_center().h(woke_ui::look::tall(22.)).px(px(10.)).label(SM).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(i > 0, |d| d.border_l_1().border_color(CHIP_LINE)).when(lit, |d| d.bg(CHIP_ON)).hover(|s| s.text_color(GOLD_HI)).child(*words)
                 .on_click(move |_, _, cx| if !lit { put(&p, cx, |_, x| lv::set_switch(x, "lvgate", Some(v.into()))) })
@@ -289,10 +276,8 @@ impl Render for Levelling {
             .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("prices", prices, "Prices decide endgame loot", on(move |v, _, cx: &mut App| put(&p1, cx, |_, x| x.on = v))))
                 .child(div().body(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).px(px(4.)).child("Beta")).child(info("info", if two { TWO } else { ONE })))
             .child(div().flex().flex_none().items_center().gap(px(10.)).child(div().min_w(px(110.)).body(SM).text_color(DIM).child("Loot looks apply")).child(div().flex().border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).overflow_hidden().children(seg)))
-            .child(small(note.into()))
-            .child(div().flex().flex_none().items_center().gap(px(10.)).child(toggle("layer", layer, "Levelling rules", on(move |v: bool, _: &mut Window, cx: &mut App| if gate != 0 { put(&p2, cx, |_, x| lv::set_switch(x, "lvon", Some(v.into()))) })).when(gate == 0, |d| d.opacity(0.45))).child(small(says.into())))
+            .child(div().flex().flex_none().items_center().gap(px(10.)).child(toggle("layer", layer, "Levelling rules", on(move |v: bool, _: &mut Window, cx: &mut App| if gate != 0 { put(&p2, cx, |_, x| lv::set_switch(x, "lvon", Some(v.into()))) })).when(gate == 0, |d| d.opacity(0.45))).when(gate == 0, |d| d.child(div().flex_none().body(XS).text_color(DIM).child("Only with the Loot looks below maps."))))
             .child(self.head("Scroll of Wisdom", "Currency while levelling", cx))
-            .child(small(format!("At least {} below {}, whatever it's worth. Alt+F on any currency adds it or takes it off.", if two { "Small" } else { "Normal" }, if two { "waystones" } else { "maps" })))
             .child(currency)
             .when_some(rules, |d, r| d.child(self.head("Quicksilver Flask", "Also below maps", cx)).child(r))
             .child(self.head("Orb of Regret", "Your build", cx)).child(build)

@@ -92,6 +92,11 @@ pub struct TradeOptions {
     pub collapse_listings: Collapse,
     pub collapse_merchant: bool,
 }
+impl TradeOptions {
+    /// Prices go by each seller's cheapest: many of these from one seller say no more than one. Merchants' uniques
+    /// count each listing, as anyone can buy those.
+    pub fn counts_sellers_once(&self) -> bool { self.offline || !self.merchant_only || self.collapse_merchant }
+}
 
 /// `None` is a filter the item has no use for, so no chip and nothing sent.
 #[derive(Debug, Clone, PartialEq)]
@@ -216,8 +221,8 @@ pub struct AddedMod {
     pub weight: Option<f64>,
     pub kind: AddedModKind,
     pub trade_id: Vec<String>,
-    /// Which choice of a stat that has several.
-    pub option: Option<f64>,
+    /// Which choice of a stat that has several: the trade site's numbers for it, any of which will do.
+    pub options: Vec<f64>,
     pub min: Option<f64>,
     pub max: Option<f64>,
     pub disabled: bool,

@@ -12,7 +12,14 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const PROFILE = 'fast'
+/** What is built, and the folders under target/ it ends up in: the app to try, and every module's tests. */
+const BUILDS = [
+  ['build', '--offline', '--profile', 'fast', '-p', 'woke-app', '--bin', 'woke-app'],
+  // A module whose tests don't compile doesn't cost the others theirs: it's only not there to take over.
+  ['test', '--offline', '--workspace', '--no-run', '--no-fail-fast'],
+  ['check', '--offline', '--workspace', '--tests', '--keep-going']
+]
+const FOLDERS = ['fast', 'debug']
 const STAMP = 'warm.json'
 
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -53,39 +60,50 @@ export function takeTimes (from, fromCommit, to, toCommit) {
 }
 
 function save () {
-  const root = top(native), target = path.join(native, 'target', PROFILE)
+  const root = top(native), stamp = path.join(native, 'target', STAMP)
   if (changes(root)) throw new Error('This worktree has changes that are not committed.')
   const commit = head(root)
-  fs.rmSync(path.join(target, STAMP), { force: true })
-  const r = spawnSync('cargo', ['build', '--offline', '--profile', PROFILE, '-p', 'woke-app', '--bin', 'woke-app'], { cwd: native, stdio: 'inherit' })
-  if (r.status !== 0) throw new Error('The build failed, so nothing is saved.')
+  fs.rmSync(stamp, { force: true })
+  const broken = []
+  for (const args of BUILDS) {
+    const r = spawnSync('cargo', args, { cwd: native, stdio: 'inherit' })
+    if (r.status === 0) continue
+    if (args[0] === 'build' || r.status !== 101) throw new Error(`cargo ${args[0]} failed, so nothing is saved.`)
+    broken.push(args[0])
+  }
   if (changes(root) || head(root) !== commit) throw new Error('The worktree changed while it was built, so nothing is saved.')
-  fs.writeFileSync(path.join(target, STAMP), JSON.stringify({ commit }))
+  fs.writeFileSync(stamp, JSON.stringify({ commit }))
   console.log(`Saved: ${commit.slice(0, 9)} can be taken over from ${root}`)
+  if (broken.length) console.log(`Not all of it: cargo ${broken.join(' and cargo ')} found errors, named above.`)
+}
+
+function copy (source, target) {
+  if (process.platform !== 'win32') return fs.cpSync(source, target, { recursive: true, preserveTimestamps: true })
+  // Under 8 is robocopy's way of saying it went well.
+  const r = spawnSync('robocopy', [source, target, '/E', '/COPY:DAT', '/DCOPY:DAT', '/MT:16', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], { stdio: 'ignore' })
+  if (r.status === null || r.status >= 8) throw new Error(`The copy failed (robocopy ${r.status}).`)
 }
 
 function takeOver (given) {
   if (!given) throw new Error('From which worktree?')
   const from = top(path.resolve(given)), to = top(native), sub = path.relative(to, native)
-  const source = path.join(from, sub, 'target', PROFILE), target = path.join(native, 'target', PROFILE)
+  const there = path.join(from, sub, 'target'), here = path.join(native, 'target'), stamp = path.join(there, STAMP)
   if (from === to) throw new Error('That is this worktree.')
-  if (fs.existsSync(target)) throw new Error('Something was built here already: cargo goes on from that.')
-  if (!fs.existsSync(path.join(source, STAMP))) throw new Error(`Nothing is saved in ${from}. Run "node tools/warm.mjs save" there.`)
-  const { commit } = JSON.parse(fs.readFileSync(path.join(source, STAMP), 'utf8'))
+  if (FOLDERS.some(f => fs.existsSync(path.join(here, f)))) throw new Error('Something was built here already: cargo goes on from that.')
+  if (!fs.existsSync(stamp)) throw new Error(`Nothing is saved in ${from}. Run "node tools/warm.mjs save" there.`)
+  const { commit } = JSON.parse(fs.readFileSync(stamp, 'utf8'))
   if (changes(from) || head(from) !== commit) throw new Error(`${from} changed since it was saved.`)
   if (changes(to)) throw new Error('This worktree has changes already. Commit them first.')
-  const t = Date.now(), part = target + '.part'
-  fs.rmSync(part, { recursive: true, force: true })
-  if (process.platform === 'win32') {
-    // Under 8 is robocopy's way of saying it went well.
-    const r = spawnSync('robocopy', [source, part, '/E', '/COPY:DAT', '/DCOPY:DAT', '/MT:16', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], { stdio: 'ignore' })
-    if (r.status === null || r.status >= 8) throw new Error(`The copy failed (robocopy ${r.status}).`)
-  } else fs.cpSync(source, part, { recursive: true, preserveTimestamps: true })
-  // Someone built there during the copy: it may be half of each.
-  if (!fs.existsSync(path.join(source, STAMP)) || changes(from) || head(from) !== commit) { fs.rmSync(part, { recursive: true, force: true }); throw new Error(`${from} changed during the copy.`) }
-  fs.rmSync(path.join(part, STAMP))
+  const t = Date.now(), part = f => path.join(here, f + '.part')
+  const drop = () => FOLDERS.forEach(f => fs.rmSync(part(f), { recursive: true, force: true }))
+  drop()
+  try {
+    for (const f of FOLDERS) copy(path.join(there, f), part(f))
+    // Someone built there during the copy: it may be half of each.
+    if (!fs.existsSync(stamp) || changes(from) || head(from) !== commit) throw new Error(`${from} changed during the copy.`)
+  } catch (e) { drop(); throw e }
   const n = takeTimes(from, commit, to, head(to))
-  fs.renameSync(part, target)
+  for (const f of FOLDERS) fs.renameSync(part(f), path.join(here, f))
   console.log(`Taken over from ${commit.slice(0, 9)} in ${Math.round((Date.now() - t) / 1000)} s: ${n.same} files are the same, ${n.other} are not.`)
 }
 

@@ -188,6 +188,10 @@ pub fn place(kind: &str, tier: &str, conds: &[Cond], facts: Option<&Facts>, rows
         "woke->rule" => return Some(Place::Loot(Loot::OwnRules, None)),
         "woke->look" => return Some(Place::Tab(Tab::Style)),
         "woke->gear" | "woke->weights" => return Some(Place::Tab(Tab::Gear)),
+        // What no other rule takes: plain gear, maps, and items that have a row.
+        "woke->rest" if matches!(tier, "rares" | "plaingear") => return Some(Place::Tab(Tab::Gear)),
+        "woke->rest" if tier.starts_with("maps") => return if game == Game::Poe2 { Some(Place::Loot(Loot::Waystones, None)) } else { priced(Kind::Maps, None) },
+        "woke->rest" => return row(rows, facts?, conds, game).and_then(|r| priced(r.cat.kind(), Some(Focus::Item(r.name.clone())))),
         "woke->currency" => {}
         _ => return None,
     }
@@ -203,7 +207,22 @@ pub fn place(kind: &str, tier: &str, conds: &[Cond], facts: Option<&Facts>, rows
         "levelling" => Some(Place::Loot(Loot::Levelling, None)),
         "chancing" => Some(Place::Loot(Loot::Chancing, None)),
         t if t.starts_with("u-") => priced(Kind::Uniques, None),
-        t => match Cat::parse(t).filter(|c| c.kind() == Kind::League) { Some(c) => priced(Kind::League, Some(Focus::Section(c))), None => Some(Place::Loot(Loot::Priced(Kind::Currency), None)) },
+        t => match Cat::parse(t).filter(|c| c.kind() == Kind::League) { Some(c) => priced(Kind::League, Some(Focus::Section(c))), None => priced(facts.map_or(Kind::Currency, |f| kind_of(f, game)), None) },
+    }
+}
+/// The page of an item with no row of its own, as before the first prices: by the class the game gives it.
+fn kind_of(f: &Facts, game: Game) -> Kind {
+    let class = f.item_class.as_deref().unwrap_or("");
+    match class {
+        c if c.ends_with(" Gems") => Kind::Gems,
+        "Divination Cards" => Kind::Cards,
+        "Map Fragments" | "Misc Map Items" | "Pinnacle Keys" => Kind::Fragments,
+        "Vault Keys" => if game == Game::Poe2 { Kind::Fragments } else { Kind::League },
+        "Relics" | "Expedition Logbooks" => Kind::League,
+        "Maps" => Kind::Maps,
+        "Jewels" | "Abyss Jewels" => Kind::Jewels,
+        _ if f.rarity.as_deref() == Some("Unique") => Kind::Uniques,
+        _ => Kind::Currency,
     }
 }
 fn same(a: &Cond, b: &Cond) -> bool {
@@ -271,6 +290,19 @@ mod tests {
         assert_eq!(at("woke->currency", "lgheist", Game::Poe1), Some(Place::Loot(Loot::Priced(Kind::League), Some(Focus::Section(Cat::Lgheist)))));
         assert_eq!(at("woke->currency", "u-t1", Game::Poe1), Some(Place::Loot(Loot::Priced(Kind::Uniques), None)));
         assert_eq!(at("woke->look", "x", Game::Poe1), Some(Place::Tab(Tab::Style)));
+        // With no prices yet there are no rows: an item still opens its own page.
+        for g in [Game::Poe1, Game::Poe2] {
+            for (class, kind) in [("Skill Gems", Kind::Gems), ("Support Gems", Kind::Gems), ("Divination Cards", Kind::Cards), ("Stackable Currency", Kind::Currency)] {
+                let f = Facts { item_class: Some(class.into()), ..Facts::default() };
+                assert_eq!(place("woke->currency", "s3", &[], Some(&f), &[], g), Some(Place::Loot(Loot::Priced(kind), None)), "{class}");
+            }
+        }
         assert_eq!(at("maps->blighted", "x", Game::Poe1), None);
+        for g in [Game::Poe1, Game::Poe2] {
+            assert_eq!(at("woke->rest", "rares", g), Some(Place::Tab(Tab::Gear)));
+            assert_eq!(at("woke->rest", "currency", g), None);
+        }
+        assert_eq!(at("woke->rest", "maps-t16", Game::Poe1), Some(Place::Loot(Loot::Priced(Kind::Maps), None)));
+        assert_eq!(at("woke->rest", "maps-t16", Game::Poe2), Some(Place::Loot(Loot::Waystones, None)));
     }
 }

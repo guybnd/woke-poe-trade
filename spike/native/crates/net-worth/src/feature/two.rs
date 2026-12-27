@@ -55,7 +55,11 @@ impl NetWorth {
             let came = f.came_two(&p, points.iter().rfind(|b| b.at < at).map(|b| b.at), cx);
             self.run_read(came.as_ref(), cx);
             self.points_of_two(key, serde_json::to_value(p).unwrap_or_default(), cx);
-        } else { self.light(cx) }
+        } else {
+            // Other tabs or kinds count than when it was added: the dock's number goes with them.
+            if done.is_some() && f.two.adding.is_none() { self.glance_two(cx) }
+            self.light(cx)
+        }
         self.show(cx);
     }
     /// Before a window draws it.
@@ -97,10 +101,17 @@ impl NetWorth {
         let same = was.filter(|g| g.at == last.at);
         let rows = f.two.rows.as_ref().filter(|_| f.two.done().is_some_and(|at| at == last.at));
         let scope = f.two.sync.as_ref().and_then(|s| s.scope());
+        // Another choice of tabs or kinds since: what counts now, which no sync before can be compared with.
+        let other = rows.filter(|_| scope.is_some() && last.scope.is_some() && scope != last.scope).map(|r| r.chaos);
         // Without the rows of it, what they said stays.
         let today = match rows { Some(r) => poe2::gain_today(&points, &poe2::Point::of(0, r, None, scope, None), woke_clock::day_start(now)), None => same.as_ref().and_then(|g| g.today_chaos) };
+        // Its rows were let go: the number they gave stays too.
+        let kept = same.as_ref().filter(|g| rows.is_none() && g.net_chaos.is_none()).map(|g| (g.chaos, g.divine, g.exalt));
+        // Each total with the rates it was counted at.
+        let exalt = cx.prices().rates(PriceUnit::default()).exalt;
+        let (total, div, ex) = match (other, kept) { (Some(c), _) => (c, divine.or(last.divine), exalt.or(last.exalt)), (_, Some(k)) => k, _ => (last.chaos, last.divine.or(divine), last.exalt.or(exalt)) };
         let selling = match rows { Some(r) => Some(super::count::selling(&r.worth(), divine)), None => same.and_then(|g| g.selling) };
-        let g = Glance { league: b.league.to_string(), at: last.at, chaos: last.chaos, net_chaos: poe2::gain_at(&points, points.len() - 1), divine: last.divine.or(divine), exalt: last.exalt.or(cx.prices().rates(PriceUnit::default()).exalt), today_chaos: today, selling, ..Glance::default() };
+        let g = Glance { league: b.league.to_string(), at: last.at, chaos: total, net_chaos: poe2::gain_at(&points, points.len() - 1).filter(|_| other.is_none() && kept.is_none()), divine: div, exalt: ex, today_chaos: today, selling, ..Glance::default() };
         let hours = self.hours_at(g.at, self.inflation, cx);
         let g = Glance { per_hour_chaos: hours.today().per_hour, rates: Some(crate::glance::Hours::of(&hours)), ..g };
         if let Some(b) = self.books.first_mut() && b.small.glance.get().as_ref() != Some(&g) { b.small.glance.update(cx, move |x| *x = Some(g.clone())); }

@@ -23,7 +23,7 @@ impl BossRunsWindow {
         let (win, w, money) = (w, &it.worth, self.money());
         if self.log.as_ref().is_some_and(|l| l.boss == w.boss.id) { return self.form(it, win, cx) }
         if w.kills == 0 {
-            return div().flex().flex_1().items_center().justify_center().gap(px(6.)).p(px(24.)).body(MD).text_color(DIM).child("Log each kill's drops.").child(info("why-log", "Bosses without public rates use your own kill rates.")).into_any_element()
+            return div().flex().flex_1().items_center().justify_center().gap(px(6.)).p(px(24.)).body(MD).text_color(DIM).child("Log each kill's drops.").child(info("why-log", "Your own drop rates count from 20 logged kills, or from 5 if there are no public rates.")).into_any_element()
         }
         let now = woke_base::time::now_ms();
         let kills = self.now.prefs.kills_of(&w.boss.id);

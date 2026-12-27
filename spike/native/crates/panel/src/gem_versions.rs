@@ -168,7 +168,7 @@ impl Panel {
                 }))
                 .child(line(word("Average, minus 1 Vaal Orb"), String::new(), price(Some(r.ev)).into_any_element(), delta(r.profit)).border_t_1().border_color(LINE)))
             .when(r.unpriced > 0., |d| d.child(div().text_size(XS).text_color(WARN).child(format!("{} of outcomes have no poe.ninja price and count as 0.", percent(r.unpriced)))))
-            .child(small(format!("Always assumes a clean {start} gem, whatever yours is. A lost level counts as a corrupted level 1.")))
+            .child(small(format!("For a clean {start} gem. A lost level is priced as a corrupted level 1.")))
             .child(small("Community odds, 25% each: no change, Vaal form, level ±1, quality ±1 to 10 (max 23). poe.ninja prices.".into()))
             .into_any_element())
     }

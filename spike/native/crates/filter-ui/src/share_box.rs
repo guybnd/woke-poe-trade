@@ -245,7 +245,7 @@ impl ShareBox {
             let what = o.code.as_ref().map(|s| {
                 let mut says = s.name.as_ref().map_or("A shared filter".to_string(), |n| format!("Profile “{n}”"));
                 if none { says += ". It holds nothing this version can read." }
-                else if !whole(s) { says += &format!(". An older code with only part of a filter: {}. A new profile starts from the defaults for the rest; in “{name}” the rest stays yours.", held(s)) }
+                else if !whole(s) { says += &format!(". This older code holds only part of a filter: {}. A new profile gets defaults for the rest; “{name}” keeps its own.", held(s)) }
                 div().body(XS).text_color(DIM).child(says)
             });
             div().flex().flex_col().gap(px(8.)).child(row).children(what)

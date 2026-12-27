@@ -352,6 +352,7 @@
    "chancing": {
     "on": true,
     "div": 2,
+    "chase": 50,
     "off": [],
     "extra": []
    },

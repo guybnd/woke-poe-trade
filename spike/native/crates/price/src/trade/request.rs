@@ -96,10 +96,8 @@ impl Query {
     }
     /// Every id of a row is one of the site's "any of these".
     fn row(&mut self, row: &Row) {
-        match row.ids {
-            [id] => self.and.push(row.filter(id)),
-            _ => self.groups.push(count(1.0, Some(row.disabled), row.all())),
-        }
+        let mut all = row.all();
+        if all.len() == 1 { self.and.append(&mut all) } else { self.groups.push(count(1.0, Some(row.disabled), all)) }
     }
 }
 
@@ -112,11 +110,13 @@ struct Row<'a> {
     max: Option<f64>,
     invert: bool,
     option: Option<f64>,
+    /// Any one of these, for an added mod.
+    options: &'a [f64],
 }
 
 impl<'a> Row<'a> {
     fn new(ids: &'a [String], disabled: bool) -> Row<'a> {
-        Row { ids, disabled, value: None, min: None, max: None, invert: false, option: None }
+        Row { ids, disabled, value: None, min: None, max: None, invert: false, option: None, options: &[] }
     }
     fn of(f: &'a StatFilter) -> Row<'a> {
         let roll = f.roll.as_ref();
@@ -130,21 +130,24 @@ impl<'a> Row<'a> {
         }
     }
     fn added(m: &'a AddedMod) -> Row<'a> {
-        Row { min: m.min, max: m.max, option: m.option, ..Row::new(&m.trade_id, m.disabled) }
+        Row { min: m.min, max: m.max, options: &m.options, ..Row::new(&m.trade_id, m.disabled) }
     }
     fn all(&self) -> Vec<Value> {
-        self.ids.iter().map(|id| self.filter(id)).collect()
+        self.ids.iter().flat_map(|id| {
+            let one = self.options.is_empty().then(|| self.filter(id, self.option));
+            one.into_iter().chain(self.options.iter().map(move |o| self.filter(id, Some(*o))))
+        }).collect()
     }
     /// An id can start with how its number is searched: "{empty}" without one,
     /// "{empty_if_100}" without one at 100, "{div_by_3}" a third of it.
-    fn filter(&self, id: &str) -> Value {
+    fn filter(&self, id: &str, option: Option<f64>) -> Value {
         let (rule, id) = id.strip_prefix('{').and_then(|i| i.split_once('}')).unwrap_or(("", id));
         let open = rule == "empty" || (rule == "empty_if_100" && self.value == Some(100.0));
         let by = rule.strip_prefix("div_by_").map_or(1.0, js::number) * if self.invert { -1.0 } else { 1.0 };
         let end = |v: Option<f64>| v.filter(|_| !open).map(|v| v / by);
         let (min, max) = (end(self.min), end(self.max));
         let mut value = if self.invert { range(max, min) } else { range(min, max) };
-        if let Some(option) = self.option {
+        if let Some(option) = option {
             value.insert("option".into(), number(option));
         }
         json!({ "id": id, "value": value, "disabled": self.disabled })
@@ -165,8 +168,17 @@ fn with_disc(name: &str, disc: Option<&String>) -> Value {
 /// The body of a search, laid out for the open game's site. Fails where
 /// today's app throws.
 pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup]) -> Result<Value, Error> {
-    let body = search_request(data, filters, stats)?;
+    let mut body = search_request(data, filters, stats)?;
+    every_listing(&mut body);
     Ok(if data.is_poe2() { poe2::lay_out(body) } else { body })
+}
+
+/// Never "collapse": the site would then send one listing of each seller, so Bulk finds nobody and a seller's
+/// other items stay unseen. The table folds a seller's copies itself.
+fn every_listing(body: &mut Value) {
+    let Some(groups) = body.pointer_mut("/query/filters").and_then(Value::as_object_mut) else { return };
+    let Some(trade) = groups.get_mut("trade_filters").and_then(|g| g["filters"].as_object_mut()) else { return };
+    if trade.shift_remove("collapse").is_some() && trade.is_empty() { groups.shift_remove("trade_filters"); }
 }
 
 /// The same in PoE 1's layout, in both games: today's createTradeRequest, to
@@ -287,9 +299,8 @@ fn how_to_trade(q: &mut Query, f: &ItemFilters) {
     if let Some(currency) = js::filled(trade.currency.as_deref()) {
         q.option("trade_filters", "price", currency);
     }
-    if trade.collapse_listings == Collapse::Api
-        && (trade.offline || !trade.merchant_only || trade.collapse_merchant)
-    {
+    // Only in the search's name: `search_body` takes it out.
+    if trade.collapse_listings == Collapse::Api && trade.counts_sellers_once() {
         q.option("trade_filters", "collapse", "true");
     }
     if let Some(listed) = js::filled(trade.listed.as_deref()) {

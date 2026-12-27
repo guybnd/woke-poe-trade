@@ -21,7 +21,7 @@ impl Profit {
     pub fn words(&self) -> String {
         let many = if self.sales == 1 { "sale" } else { "sales" };
         let left = if self.unpriced > 0 { format!(", {} without a price left out", self.unpriced) } else { String::new() };
-        format!("From your sales on the trade site: {} {many} during this session{left}.\nPoE 2 has no stash reads, so what you sold stands in for your loot.", self.sales)
+        format!("{} {many} on the trade site this session{left}.\nCounts sales, not loot.", self.sales)
     }
 }
 pub fn profit(sold: &[Sold], (from, to): (i64, i64)) -> Option<Profit> {

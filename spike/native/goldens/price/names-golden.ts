@@ -2,6 +2,10 @@
 // name today's app gives each search in the player's own price checks
 // (woke-docs/price-log), for every item text of the search goldens.
 //
+// Not to be made again: these are the names of checks made up to 2.0.1, whose
+// searches had "collapse" in them. request.ts doesn't send that now, but a
+// player's checks are kept under these names.
+//
 // One line per item text: { text, names: [[preset id, name]] }.
 import fs from 'fs'
 import path from 'path'

@@ -210,6 +210,7 @@ fn a_card_opens_after_a_rest_and_shuts_after_leaving() {
     assert!(!c.is_open("toolkit"));
     at(&mut c, 120.);
     assert!(c.is_open("toolkit"));
+    assert!(c.only_icons().is_none(), "a card is more than its icon");
     // Over the gap to the card in time.
     c.mouse(on(&[]));
     at(&mut c, 300.);
@@ -506,6 +507,18 @@ fn a_tooltip_comes_from_the_page() {
     }
 }
 
+/// Read from what came over, with no page running.
+#[test]
+fn pins_from_before_are_read_without_a_page() {
+    let raw = json!([{ "id": "dock:trade", "kind": "dock", "title": "Trades", "opacity": 60, "spots": { "field": { "x": 5, "y": 5 } }, "data": { "id": "trade" } }]).to_string();
+    let kept = pins_before(&raw).unwrap();
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.stored_pins(Some(&kept));
+        assert_eq!((c.pins.0.len(), c.pins.0[0].opacity as i64, c.pins.has("trade")), (1, 60, true));
+    }
+    assert_eq!([pins_before("[]"), pins_before("{broken")], [None, None]);
+}
 /// The first start of this app takes over the pins of today's; after that they are its own.
 #[test]
 fn pins_from_before_come_once() {

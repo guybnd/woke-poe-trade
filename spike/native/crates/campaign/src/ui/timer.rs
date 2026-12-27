@@ -116,12 +116,11 @@ impl TimerWindow {
     fn counted(&self, t: &Times) -> AnyElement {
         let leave = t.st.leave();
         let one = |id: &'static str, counts: bool, name: &'static str, title: &'static str, what: fn() -> Do| chip(id, counts).when(!counts, |d| d.line_through().opacity(0.55)).child(icon(if counts { '\u{f00c}' } else { '\u{f05e}' }, px(10.))).child(name).tooltip(tip(title)).on_click(self.ask(what));
-        let note = t.st.leave_note();
         div().flex().flex_col().flex_none().px(px(PAD)).pt(px(7.)).gap(px(3.))
             .child(div().placed("leave-out").flex().items_center().gap(px(5.)).body(MD).text_color(FAINT).child("Count")
                 .child(one("town", !leave.town, "Town & hideout", if leave.town { "Town and hideout time is left out. Click to count it" } else { "Counted. Click to leave town and hideout time out of these times" }, || Do::CountTown))
                 .child(one("afk", !leave.afk, "AFK", if leave.afk { "AFK time is left out. Click to count it" } else { "Counted. Click to leave AFK time out of these times" }, || Do::CountAfk)))
-            .when(!note.is_empty(), |d| d.child(div().body(XS).text_color(FAINT).child(note))).into_any_element()
+            .into_any_element()
     }
     fn splits(&self, t: &Times, l: &Look) -> Vec<AnyElement> {
         let leave = t.st.leave();
@@ -244,7 +243,8 @@ fn raced(l: &Look) -> String { match &l.cmp { Some(c) if l.best.is_none_or(|b| b
 
 impl Render for TimerWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = div().flex().flex_col().flex_1().min_h_0();
+        // Back to the list from a past run. It keeps the button with none open too, as today.
+        let body = div().flex().flex_col().flex_1().min_h_0().on_mouse_down(gpui::MouseButton::Navigate(gpui::NavigationDirection::Back), cx.listener(|this, _, w, cx| { cx.stop_propagation(); this.back_out(w, cx); }));
         let state = self.now();
         let Some(t) = state.as_ref().and_then(|s| s.timer.as_ref()) else { return body.child(empty("One moment…")) };
         let now = woke_base::time::now_ms();

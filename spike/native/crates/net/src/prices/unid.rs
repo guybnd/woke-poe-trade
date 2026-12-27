@@ -399,7 +399,7 @@ pub fn unid_read(unid: f64, spread: &Spread) -> UnidRead {
 impl UnidRead {
     pub fn text(self) -> &'static str {
         match self {
-            UnidRead::Identify => "The identified median is higher, but it counts every version once, not by how often it rolls: rough",
+            UnidRead::Identify => "The identified median is higher. Rough: it ignores how often each version rolls.",
             UnidRead::Unid => "Unid sells for more than the identified median: selling unid looks better",
             UnidRead::Even => "Unid and the identified median are about the same: identify only if you want the gamble",
         }

@@ -1,7 +1,32 @@
 //! Against today's snip-hold.ts (goldens/desktop/snip.golden.ts).
 use serde_json::Value;
 use std::io::Read;
-use woke_desktop::snip::{Held, Hold, is_key, is_shell, is_tool};
+use woke_desktop::snip::{Held, Hold, Keys, is_key, is_shell, is_tool};
+
+/// Win + Shift + S, all of it told, or without the press of S, which Windows may keep to itself.
+#[test]
+fn a_snip_whose_press_nobody_told() {
+    const WIN: u16 = 0x5B;
+    const SHIFT: u16 = 0x10;
+    const S: u16 = 0x53;
+    const D: u16 = 0x44;
+    const PRINT: u16 = 0x2C;
+    let (none, win, both) = (Held::default(), Held { win: true, ..Held::default() }, Held { win: true, shift: true, ..Held::default() });
+    let asks = |steps: &[(u16, bool, Held, u64)]| { let mut k = Keys::default(); steps.iter().filter(|(key, down, held, at)| k.told(*key, *down, *held, *at)).count() };
+    let start = [(WIN, true, win, 0), (SHIFT, true, both, 30)];
+    let with = |more: &[(u16, bool, Held, u64)]| asks(&[&start[..], more].concat());
+    // Told, held down for long, and let go: once.
+    assert_eq!(with(&[(S, true, both, 60), (S, true, both, 500), (S, false, both, 530)]), 1);
+    // Only its release, with the others still held or let go first.
+    assert_eq!(with(&[(S, false, both, 90)]), 1);
+    assert_eq!(with(&[(SHIFT, false, win, 80), (WIN, false, none, 90), (S, false, none, 100)]), 1);
+    // Another key, or an S typed long after.
+    assert_eq!(with(&[(D, false, both, 90)]), 0);
+    assert_eq!(with(&[(SHIFT, false, win, 80), (WIN, false, none, 90), (S, false, none, 5000)]), 0);
+    assert_eq!(asks(&[(S, true, none, 0), (S, false, none, 50), (S, false, none, 90)]), 0);
+    assert_eq!(asks(&[(PRINT, true, none, 0), (PRINT, false, none, 50)]), 1);
+    assert_eq!(asks(&[(PRINT, false, none, 50)]), 1);
+}
 
 #[test]
 fn as_today() {

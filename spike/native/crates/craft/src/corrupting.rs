@@ -20,7 +20,7 @@ pub fn outcomes_of(op: Op, i: &CraftItem, x: &With) -> Vec<CorruptOutcome> {
     match op {
         Op::Cultivate => match x.special.and_then(|s| s.cultivation.get(&i.name)) {
             Some(own) => one("cult", "1 or 2 of its modifiers replaced from its own pool", own.clone()),
-            None => one("cult-other", "Not a Vaal unique: replaced by another corrupted unique of its class (which one isn't in our data)", vec![]),
+            None => one("cult-other", "Not a Vaal unique: replaced by another corrupted unique of its class, unknown which", vec![]),
         },
         Op::Sacrifice => {
             let up = |e: &String| format!("{e}  →  {}", x.special.and_then(|s| s.upgrade(e, &i.class)).unwrap_or("its upgrade (not in our data)"));

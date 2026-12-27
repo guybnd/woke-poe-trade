@@ -165,7 +165,7 @@ const taking = part('taking-over-your-settings', 260, 'The first start brings ov
   try {
     q = await ctx.again({ before: kept => { empty(kept); held = hold(lost, 120, 'None') } })
     const why = json(path.join(s.kept, 'takeover.json'))
-    finds.check('with a file held, the log says that not all came over', q.said('Took over the settings of the app you had, not all of it.'), show(why))
+    finds.check('with a file held, the log says that not all came over', q.said("Brought over only some of your old settings. One file couldn't be read: woke-trades/Made up.json"), show([why, q.session.log.filter(l => /old settings|the app you had/.test(l))]))
     finds.check('and names the file', why?.partly === true && /woke-trades\/Made up\.json/.test(why.why), show(why))
     finds.check('it is not there', !fs.existsSync(path.join(s.kept, 'woke-trades/Made up.json')))
     await q.overlay(true)
@@ -318,11 +318,11 @@ const both = part('taking-over-your-settings/settings-on-both-sides', 200, "Nati
   sameLogin('after it')
   const aside = asides(s.kept)
   finds.check('the settings from before are in one folder, to the letter', aside.length === 1 && text(path.join(s.kept, aside[0], 'apt-data/config.json')) === was.config, show(aside))
-  finds.check('the log has the note: what was added, what stayed, and where the old ones are', s.log.some(l => /Added \d+ saved things.* from the app you had\. .*stayed\./.test(l) && l.includes('Your settings from before this are in') && l.includes(aside[0] ?? 'no folder')), s.log.filter(l => /the app you had/.test(l)).join(' | '))
+  finds.check('the log has the note: what was added, what stayed, and where the old ones are', s.log.some(l => /Added \d+ saved things.* from the app you had\. .*kept as they are here\./.test(l) && l.includes('Your settings from before this are in') && l.includes(aside[0] ?? 'no folder')), s.log.filter(l => /the app you had/.test(l)).join(' | '))
   untouched(finds, 'after it', was.from, from)
 
   await p.overlay(true)
-  finds.check('the overlay shows the note', await p.at('overlay', 'notice-joined', 5000) && p.places('overlay', 'words').some(w => /^Added \d+ saved things.* stayed\.$/.test(w[0])), names(p))
+  finds.check('the overlay shows the note', await p.at('overlay', 'notice-joined', 5000) && p.places('overlay', 'words').some(w => /^Added \d+ saved things.* kept as they are here\.$/.test(w[0])), names(p))
   finds.check('with a button to the old settings', p.place('overlay', 'joined-folder'), names(p))
   await p.keep('note')
   await p.tap('overlay', 'joined-dismiss')
@@ -404,7 +404,7 @@ const lootFilter = part('taking-over-your-settings/your-loot-filter', 120, "Nati
 
 const tooOld = part('old-settings-files', 90, "With settings of an older version in today's folder it says to start today's app first, takes nothing and changes nothing there.", '', async (p, finds, ctx, s) => {
   const from = old(s.user), was = before.get(s.kept).from, why = json(path.join(s.kept, 'takeover.json'))
-  finds.check("the log says why, and to start today's app", p.said("Couldn't take over the settings of the app you had: Those settings are from an older version. Update today's app, start it once and try again."), s.log.filter(l => /the app you had/.test(l)).join(' | '))
+  finds.check("the log says why, and to start today's app", p.said("Couldn't take over the settings of the app you had: Those settings are from an older version. Update the app you had, start it once and try again."), s.log.filter(l => /the app you had/.test(l)).join(' | '))
   finds.check('it is written down, to be offered again', /older version/.test(why?.why ?? '') && why.partly === false, show(why))
   finds.check('nothing came over', !fs.existsSync(path.join(s.kept, 'woke-trades')) && !fs.existsSync(path.join(s.kept, 'woke-docs/made-up')) && config(s)?.fontSize !== 18, fs.readdirSync(s.kept).join(', '))
   await p.keep('too-old')

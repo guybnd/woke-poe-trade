@@ -12,7 +12,6 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::widgets::button;
 
-const HINT: &str = "Open shows every result. Folded shows the top 3, then \"+N more\". Off leaves the group out, and the list end says so. Prices and answers always show in full, and a chip above the results shows its groups in full.";
 const MODES: [(Mode, &str, char, gpui::Rgba, &str); 3] = [(Mode::Open, "Open", '\u{f03a}', GOLD_HI, "Every result"), (Mode::Folded, "Folded", '\u{f066}', GOLD_HI, "The top 3, then \"+N more\""), (Mode::Off, "Off", '\u{f070}', DOWN, "Left out; the list end says so")];
 
 impl SearchBox {
@@ -39,6 +38,6 @@ impl SearchBox {
             .child(button("done").child("Done").on_click(cx.listener(|b, _, _, cx| b.set_cog(false, cx))));
         div().relative().flex().flex_col().flex_1().min_h_0()
             .child(div().id("cog").flex().flex_col().flex_1().min_h_0().gap(px(2.)).px(PAD).py(px(8.)).body(MD).overflow_y_scroll().track_scroll(&self.cog_list)
-                .child(top).child(note(HINT).flex_none().mt(px(2.)).mb(px(8.))).children(rows)).into_any_element()
+                .child(top.mb(px(8.))).children(rows)).into_any_element()
     }
 }

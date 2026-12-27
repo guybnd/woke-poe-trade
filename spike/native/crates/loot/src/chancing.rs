@@ -46,25 +46,42 @@ pub fn bases(lookup: &dyn Lookup, bases: impl IntoIterator<Item = Str>) -> Vec<C
     out.sort_by(|a, b| b.avg.total_cmp(&a.avg).then_with(|| js::locale_cmp(&a.base, &b.base)));
     out
 }
-pub fn shown<'a>(list: &'a [ChanceBase], line: f64, pick: &Chancing) -> impl Iterator<Item = &'a ChanceBase> {
-    list.iter().filter(move |c| if c.avg >= line { !pick.off.contains(&c.base) } else { pick.extra.contains(&c.base) })
+/// What picks a base, in chaos: its average at `avg`, or one unique at `one`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lines {
+    pub avg: f64,
+    pub one: f64,
 }
-pub fn blocks<'a>(picks: impl Iterator<Item = &'a ChanceBase>, line: &str) -> Vec<Block> {
-    let mut names: Vec<Str> = picks.map(|c| c.base.clone()).collect();
+impl Lines {
+    pub fn of(c: &Chancing, divine: f64) -> Lines { Lines { avg: c.div * divine, one: c.chase * divine } }
+    /// One unique on it is worth the second line by itself: the dearest stands first.
+    pub fn dear(&self, b: &ChanceBase) -> bool { b.uniques.first().is_some_and(|u| u.chaos >= self.one) }
+    pub fn picks(&self, b: &ChanceBase) -> bool { b.avg >= self.avg || self.dear(b) }
+    /// As you ticked them: one the lines pick unless it's switched off, any other only when added.
+    pub fn shows(&self, b: &ChanceBase, pick: &Chancing) -> bool { if self.picks(b) { !pick.off.contains(&b.base) } else { pick.extra.contains(&b.base) } }
+}
+/// The rules for the bases shown: those with a dear unique apart, with a gold border and a yellow icon and beam.
+pub fn blocks(list: &[ChanceBase], lines: Lines, pick: &Chancing) -> Vec<Block> {
+    let of = |dear: bool| list.iter().filter(move |b| lines.shows(b, pick) && lines.dear(b) == dear).map(|b| b.base.clone()).collect::<Vec<Str>>();
+    let chase = block(l!("chase"), &format!("bases worth chancing: a unique on them is worth {} div or more", js::num(pick.chase)), of(true), ["255", "200", "40", "255"], "Yellow");
+    let bases = block(l!("bases"), &format!("bases worth chancing: uniques on them average {} div or more", js::num(pick.div)), of(false), ["0", "200", "80", "255"], "Green");
+    chase.into_iter().chain(bases).collect()
+}
+fn block(tier: Str, note: &str, mut names: Vec<Str>, edge: [&'static str; 4], mark: &'static str) -> Option<Block> {
     if names.is_empty() {
-        return Vec::new();
+        return None;
     }
     js::sort_locale(&mut names);
     let conds = vec![cond!("Mirrored", "", "False"), cond!("Corrupted", "", "False"), cond!("Rarity", "", "Normal"), cond!("BaseType", "==", ..names)];
-    let mut b = added(TYPE, l!("bases"), &format!("bases worth chancing: uniques on them average {line} or more"), conds, Visibility::Show, l!("Chancing"));
+    let mut b = added(TYPE, tier, note, conds, Visibility::Show, l!("Chancing"));
     b.actions = vec![
         act!("SetFontSize", "40"),
         act!("SetTextColor", "255", "255", "255", "255"),
-        act!("SetBorderColor", "0", "200", "80", "255"),
+        act!("SetBorderColor", edge[0], edge[1], edge[2], edge[3]),
         act!("SetBackgroundColor", "0", "60", "25", "230"),
         act!("CustomAlertSoundOptional", "7chancing.mp3", "300"),
-        act!("PlayEffect", "Green", "Temp"),
-        act!("MinimapIcon", "2", "Green", "Moon"),
+        act!("PlayEffect", mark, "Temp"),
+        act!("MinimapIcon", "2", mark, "Moon"),
     ];
-    vec![b]
+    Some(b)
 }

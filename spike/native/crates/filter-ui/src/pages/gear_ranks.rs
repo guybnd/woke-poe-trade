@@ -441,7 +441,7 @@ fn seg(id: impl Into<gpui::ElementId>, lit: bool, first: bool) -> gpui::Stateful
 impl Render for Ranks {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let f = self.p.filter.read(cx);
-        let (poe2, score) = (f.poe2(), f.cfg.presets.weights.on);
+        let poe2 = f.poe2();
         let (own, bar) = (self.own_ranks(cx), self.bar(poe2, window, cx));
         let left = div().flex().flex_col().flex_none().w(px(252.)).gap(px(6.)).child(self.doll(poe2, cx)).child(self.kinds(poe2, cx)).child(self.legend(poe2, cx));
         let ladder = self.ladder(poe2, window, cx);
@@ -450,7 +450,6 @@ impl Render for Ranks {
             .on_mouse_move(cx.listener(|this, e: &gpui::MouseMoveEvent, _, cx| if let Some(m) = &mut this.marquee { if e.pressed_button == Some(MouseButton::Left) { m.1 = e.position } else { this.marquee = None } cx.notify() }))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, e: &gpui::MouseUpEvent, _, cx| this.box_done(e.modifiers.shift, cx)))
             .flex().flex_col().size_full().min_h_0().gap(px(6.)).px(px(10.)).pt(px(6.)).pb(px(8.))
-            .when(score, |d| d.child(div().flex_none().px(px(8.)).py(px(4.)).border_l_2().border_color(ACCENT).body(XS).text_color(DIM).child("A move here also sets the base's rank for the score (Gear › Rare gear).")))
             .children(own).child(bar).child(div().flex().flex_1().min_h_0().gap(px(8.)).child(div().placed("doll").h_full().overflow_y_scroll().child(left)).child(ladder)).children(marquee)
     }
 }

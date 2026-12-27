@@ -31,7 +31,7 @@ const DROPS: usize = 40;
 const BEAM_ROOM: f32 = 40.;
 /// The area level maps start at, where the levelling rules end.
 fn maps_from(poe2: bool) -> u16 { if poe2 { 65 } else { 68 } }
-fn lv_note(poe2: bool) -> String { format!("🌱 Kept by levelling: below area level {} (hideouts excepted) the levelling rules keep supplies, uniques and gems visible, whatever the strictness. Loot › Levelling turns them off.", maps_from(poe2)) }
+fn lv_note(poe2: bool) -> String { format!("Shown by levelling rules: below area level {}, except in hideouts, supplies, uniques and gems show at any strictness. Turn off in Loot › Levelling.", maps_from(poe2)) }
 /// The area level of a map tier.
 fn level_of(poe2: bool, tier: u16) -> u16 { if poe2 { 64 + tier } else { 67 + tier } }
 /// Where the pile drops with no area known: PoE 1's default is PoE 2's T16 as well.

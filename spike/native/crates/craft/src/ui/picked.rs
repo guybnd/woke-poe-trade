@@ -126,7 +126,7 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
     // The press can't go on because no slot is free: the dots say it.
     let full = !o.ok() && (low.contains("no free") || low.contains("full")) && Gen::BOTH.iter().any(|g| b.slots[*g].full());
     let warn = grade_warn(o, b.item.level);
-    let vial = a.vial.map(|v| format!("Click a modifier on the item: it becomes one of {} Bloodforged suffixes, lit under Suffixes.", b.blood.iter().filter(|x| x.vials.iter().any(|w| w == v)).count()));
+    let vial = a.vial.map(|v| format!("Click a modifier to make it one of {} Bloodforged suffixes", b.blood.iter().filter(|x| x.vials.iter().any(|w| w == v)).count()));
     let all: Vec<String> = [if o.ok() { warn.clone().or(vial.clone()).unwrap_or_default() } else { why.to_owned() }].into_iter().chain(forced.iter().map(|f| format!("{}: {}", f.0, f.1))).chain(active.iter().map(|t| (*t).to_owned())).filter(|t| !t.is_empty()).collect();
     let main = if full {
         Some(div().flex().items_center().gap(px(8.)).children(Gen::BOTH.map(|g| div().flex().items_center().gap(px(4.)).child(div().num(XS).text_color(DIM).child(if g == Gen::Prefix { "P" } else { "S" })).child(pips(b.slots[g])))).child(div().text_color(DOWN).child("full")))

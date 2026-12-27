@@ -30,6 +30,10 @@ pub struct Options {
     pub rare_auto_tick: bool,
     /// Which magic gear starts on its base type.
     pub magic_base: MagicBase,
+    /// A white or magic map gets the map search too, not Bulk alone, and every number a map can have.
+    pub map_search: bool,
+    /// "Next price checks, tick this mod", by `wanted::tick_key`: laid over the check later, but they count here.
+    pub ticks: std::collections::BTreeMap<String, bool>,
 }
 
 impl Options {
@@ -45,6 +49,8 @@ impl Options {
             use_en: false,
             rare_auto_tick: true,
             magic_base: MagicBase::Groups(Vec::new()),
+            map_search: false,
+            ticks: Default::default(),
         }
     }
 }

@@ -142,6 +142,7 @@ compared after each, also after those the app makes itself, and one process of t
 | `await p.shot('name')` | a picture to measure: `.changed(other, box).share`, `.share(box, (r, g, b) => ...)` |
 | `await p.keep('name')` | a picture for a person, in `files/` |
 | `p.tools()` | the tools whose windows are up |
+| `p.windows()` | the same with the loot filter, the lowest first: `{ name, box, cross }`. Two that overlap: take the cross from here, not by `inside` |
 | `p.js` | the page of today's app, with `page: true` |
 
 `overlay` is what the app draws while the overlay is open or a panel is up: the price check, the

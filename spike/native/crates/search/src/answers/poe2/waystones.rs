@@ -128,7 +128,7 @@ fn by_reward(all: &Mods, reward: &str, mine: &Mine, cx: &Cx) -> Option<Card> {
     let (best, of) = (list.first()?.gives(reward), format!("More {}", word(reward)));
     let rows = list.iter().take(MOST).map(|m| TableRow::new(vec![Cell::sub(m.lines.join(", "), Some(m.gives_text())), format!("+{}%", num(m.gives(reward))).into(), mine.waystone(&m.lines[0]).unwrap_or(Rating::Ok).word().into()])).collect();
     Some(card(cx, format!("poe2-waystone-reward:{reward}"), format!("Waystone mods with more {}", word(reward)), format!("{} mods, best +{}%", list.len(), num(best)), "fas fa-map", WAYSTONES)
-        .section(Section::table(Table::new(&["Mod", &of, "Yours"], rows))).section(Section::line("In PoE 2 every waystone mod adds its reward on top of its danger: Bad mods you skip cost you these.")))
+        .section(Section::table(Table::new(&["Mod", &of, "Yours"], rows))).section(Section::line("Every waystone mod adds a reward. Skip your Bad mods and you lose theirs.")))
 }
 
 /// What a build can't or shouldn't run: a name, whom it hurts, and the mods.
@@ -301,5 +301,5 @@ pub fn juice(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         let rows = add.iter().take(8).map(|m| TableRow::new(vec![filled(&m.lines, m.tiers.last().map_or(&[], |t| t)).into(), format!("{}%", num(m.gives(g.reward))).into()])).collect();
         c = c.section(Section::table(Table::new(&["Mod", "Adds"], rows)).label("Waystone mods that add it")).section(Section::line(format!("{} waystone mods add {label}; it stacks with the tablets. Rate them in Map mods to see them on Alt+M.", add.len())));
     }
-    vec![c.section(Section::line("A tablet works on the maps around its tower and is used up after a number of maps: its uses show on the tablet itself."))]
+    vec![c.section(Section::line("Use tablets in your Map Device to add their mods to a map. Each shows its uses left."))]
 }

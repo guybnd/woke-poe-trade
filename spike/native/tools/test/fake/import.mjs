@@ -46,7 +46,7 @@ async function begin () {
   if (how === 'their-size') config(c => { c.fontSize = 18 })
   if (how === 'no-copy') for (const f of fs.readdirSync(kept)) if (f.startsWith('before-import-')) fs.rmSync(at(f), { recursive: true })
   if (how === 'adds-again' && second) searches(l => [...l, { ...l[0], id: 99 }])
-  if (how === 'says-again' && second) says.note = 'Added 5 saved things from the app you had. 3 settings you have different here stayed.'
+  if (how === 'says-again' && second) says.note = 'Added 5 saved things from the app you had. 3 settings kept as they are here.'
   if (how === 'loses-list') fs.rmSync(at('woke-death-recap'), { recursive: true, force: true })
   if (how === 'no-looks') fs.rmSync(at('apt-data/page-storage.json'), { force: true })
   if (how === 'one-site') fs.rmSync(at('poe2-re.json'), { force: true })

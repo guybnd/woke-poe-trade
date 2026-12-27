@@ -27,14 +27,14 @@ const POE1: [(&str, &str); 41] = [
     ("Ring anoints", ""), ("Megalomaniac", ""), ("Forbidden pairs", ""), ("Watcher's Eye mods", ""), ("Pantheon", ""), ("Zones", ""), ("Quest items", ""),
     ("Your saved items", ""), ("Your sales", ""), ("Crafting bench", ""), ("Harvest crafts", ""), ("Blood Altar", ""), ("Betrayal", ""), ("Viscera", "Wickerman"),
     ("Uniques", ""), ("Bases", ""), ("Mods", ""), ("Gems", ""), ("Passives", ""), ("Trade", ""), ("Do it now", ""), ("Settings", ""), (WEB, "poewiki and poedb"), ("Your build", "")];
-const POE2: [(&str, &str); 48] = [
+const POE2: [(&str, &str); 49] = [
     ("Uniques", ""), ("Base types", ""), ("Gems", ""), ("Waystones", ""), ("Runes and soul cores", ""), ("Omens", ""), ("Currency", ""), ("More items", ""),
     ("Where to get gems", ""), (MODS, "type part of a mod"), (RUNE_MODS, "type part of a mod"), ("Mod tiers", ""), ("Tools", ""), ("Currency Exchange", ""), ("Atlas", ""),
     ("Maps", ""), ("Uncut gems", ""), ("Countdowns", ""), ("Vendor recipes", ""), ("Omen guide", ""), ("Essences", ""), ("Vaal Orb outcomes", ""), ("Socketables", ""),
     ("Your sales", ""), ("Juice", ""), ("Deaths", ""), ("Bases", ""), ("Mods", ""), ("Trade", ""), ("Items", "charms and flasks"), ("Trials", ""),
     ("Unidentified", "what an unidentified unique can be"), ("Instilling", "emotion cost, cheapest first"), ("Keywords", "a tooltip keyword, and what mentions it"),
     ("Quest items", ""), ("Passives", ""), ("Passive tree", ""), ("Megalomaniac", ""), ("Mageblood lookup", ""), ("Campaign zones", ""), ("Run timer", ""), ("Loot filter", ""),
-    ("Bosses", ""), ("Where it drops", ""), ("Your build", ""), ("Your saved items", ""), ("Do it now", ""), ("Settings", "")];
+    ("Bosses", ""), ("Where it drops", ""), ("Your build", ""), ("Your saved items", ""), ("Do it now", ""), ("Settings", ""), (WEB, "poe2wiki and poe2db")];
 /// A rune's or soul core's mod had the words typed.
 pub const RUNE_MODS: &str = "Runes and cores with this mod";
 /// PoE 2's groups of items.

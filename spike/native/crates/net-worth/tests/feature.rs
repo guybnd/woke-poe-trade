@@ -349,6 +349,23 @@ fn listings_are_read_checked_and_left_out() {
     assert_eq!(s.rows.len(), 1);
 }
 
+/// The answer to a read comes after you went to another league: what it says is not that league's.
+#[test]
+fn a_late_answer_is_not_the_next_leagues() {
+    for poe2 in [false, true] {
+        let (app, all, h) = made(poe2);
+        let site = Site::default();
+        site.down.store(true, SeqCst);
+        asks(&app, &site);
+        stash_read(&app, &all, T0, 1., 0.);
+        h.act(Do::Shown(true));
+        h.act(Do::ReadListed);
+        all.played(woke_feature::Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "M"));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(h.state().unwrap().listed_error.is_none(), "{poe2}");
+    }
+}
+
 /// An Undo after the window went, when the big files were let go of.
 #[test]
 fn an_undo_is_never_lost() {
@@ -390,11 +407,14 @@ fn poe2_tabs_are_picked_before_they_count() {
     let s = until("three divines", &h, |s| !s.needs_pick && s.two.as_ref().is_some_and(|t| t.chaos == 600.) && s.points.len() == 1);
     assert_eq!((s.listed.listings.len(), &*s.left.as_ref().unwrap()[0].name, s.left.as_ref().unwrap()[0].chaos), (1, "~b/o 14 divine", 1000.));
 
-    // Straight from Listed, with a way back.
+    // Straight from Listed, with a way back. The dock's number goes with it, before the next sync.
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(600));
     h.act(Do::CountTab { name: "Shop".into(), on: false });
     let n = until("the shop is out", &h, |s| s.note.is_some() && s.two.as_ref().is_some_and(|t| t.chaos == 400.) && s.listed.listings.is_empty()).note.as_ref().unwrap().n;
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(400));
     h.act(Do::Undo(n));
     until("it's back", &h, |s| s.two.as_ref().is_some_and(|t| t.chaos == 600.) && s.listed.listings.len() == 1);
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(600));
 
     // Later tabs go by their name, and say they're new; another total isn't compared with this one.
     let choice = app.sync.lock().unwrap()["tabChoice"].clone();
@@ -404,6 +424,19 @@ fn poe2_tabs_are_picked_before_they_count() {
     all.told("poe2-stash", &next);
     let s = until("the next one", &h, |s| s.points.len() == 2 && s.two.as_ref().is_some_and(|t| t.chaos == 600.));
     assert_eq!(s.sync.as_ref().unwrap().tabs.iter().map(|t| (&*t.name, t.on, t.new)).collect::<Vec<_>>(), [("Money", true, false), ("More", true, true), ("~price 1 exalted", false, true)]);
+
+    // A third with the same tabs tells a change. Fewer tabs than it had are no loss, also once the window is shut.
+    let choice = app.sync.lock().unwrap()["tabChoice"].clone();
+    let third = sync(T0 + 2 * HOUR, choice, json!([item("1", 3, "Money", Value::Null), item("4", 1, "More", Value::Null), item("5", 9, "~price 1 exalted", asks(1.))]));
+    *app.sync.lock().unwrap() = third.clone();
+    app.now.store(T0 + 2 * HOUR, SeqCst);
+    all.told("poe2-stash", &third);
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(800) && g["netChaos"] == json!(200));
+    h.act(Do::CountTab { name: "More".into(), on: false });
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(600) && g["netChaos"].is_null());
+    h.act(Do::Shown(false));
+    std::thread::sleep(Duration::from_millis(100));
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(600) && g["netChaos"].is_null());
 }
 
 /// PoE 2 keeps what came and went with each sync, as PoE 1 does with each read: also what is gone altogether, and what you bought.

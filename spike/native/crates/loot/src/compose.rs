@@ -344,7 +344,7 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
     let mut chances = vec![];
     if let Some(divine) = snap.and_then(|s| s.divine).filter(|v| p.chancing.on && *v > 0.0) {
         chances = chancing::bases(look, cx.uniques.list.iter().map(|b| b.base.clone()));
-        d.insert_top(chancing::blocks(chancing::shown(&chances, p.chancing.div * divine, &p.chancing), &format!("{} div", js::num(p.chancing.div))));
+        d.insert_top(chancing::blocks(&chances, chancing::Lines::of(&p.chancing, divine), &p.chancing));
     }
     let recipes = if poe2 { vec![] } else {
         let eff = currency::Eff::new(*cx, &c, &edits_, base_level, x.start);

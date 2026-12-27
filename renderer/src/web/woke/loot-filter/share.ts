@@ -15,7 +15,7 @@ import { SECTION_ID } from './currency-settings'
 import { ALL_CATEGORIES, kindOf } from './loot-sections'
 import { WEIGHT_ROWS } from './weight-settings'
 import type { WeightKey } from './weight-settings'
-import { CHANCING_DIV } from './chancing'
+import { CHANCING_DIV, CHASE_DIV } from './chancing'
 import type { SharePart } from './share-parts'
 import { isSharePart } from './share-parts'
 
@@ -210,7 +210,7 @@ export function describeShared (c: SharedChanges): string {
   if (c.edits.length) parts.push(`${c.edits.length} change${c.edits.length === 1 ? '' : 's'}`)
   if (c.rules.length) parts.push(`${c.rules.length} own rule${c.rules.length === 1 ? '' : 's'}`)
   // Chancing bases are on from the start: they count once you change them.
-  const chancingSet = (p: { on: boolean, div?: number }) => !p.on || p.div !== CHANCING_DIV
+  const chancingSet = (p: { on: boolean, div?: number, chase?: number }) => !p.on || p.div !== CHANCING_DIV || (p.chase ?? CHASE_DIV) !== CHASE_DIV
   const presets = Object.entries(c.presets).filter(([k, p]) => k !== 'look' && k !== 'clusterPrices' && (k === 'chancing' ? chancingSet(p) : p.on)).length
   if (presets) parts.push(`${presets} preset${presets === 1 ? '' : 's'}`)
   return parts.join(', ') || 'nothing'

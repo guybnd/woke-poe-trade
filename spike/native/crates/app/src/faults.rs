@@ -69,7 +69,7 @@ pub fn report(args: &[String]) {
     let last = last_was_poe2();
     let reports = Arc::new(reports.with_game(move || match GAME.load(Relaxed) { 0 => last, g => g == 2 }));
     let _ = REPORTS.set(reports.clone());
-    if let Some(code) = after(args, AFTER_CRASH) { reports.broke("process-gone", "The app stopped by itself and was started again", &format!("Its last process ended with {code}.")) }
+    if let Some(code) = after(args, AFTER_CRASH) { reports.last_run_broke("process-gone", "The app stopped by itself and was started again", &format!("Its last process ended with {code}.")) }
     let (seen, usual) = (Mutex::new(HashSet::new()), std::panic::take_hook());
     std::panic::set_hook(Box::new(move |info| {
         let place = info.location().map_or(String::new(), |l| l.to_string());

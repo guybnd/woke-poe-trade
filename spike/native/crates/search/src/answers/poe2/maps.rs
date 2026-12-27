@@ -73,7 +73,7 @@ pub fn atlas(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if !(letters_of(&q) >= 4 && "atlas progress".starts_with(&*q)) && !matches!(&*q, "towers" | "precursor towers" | "my towers" | "tower progress") { return vec![] }
     let on = (cx.on)(SESSIONS);
     let card = |sub: String| Card::new("poe2:atlas", "Atlas", "Atlas progress", sub, "fas fa-map").actions(on.then(|| Action::tool("Open Sessions", SESSIONS)));
-    let end = Section::line("From the maps Sessions logs. Citadels and the atlas layout aren't in the game log, so they aren't shown.");
+    let end = Section::line("From the maps Sessions logs. Citadels aren't in the game log.");
     // Not read: that is no "nothing logged".
     let Some(ran) = cx.ran.or(if on { None } else { Some(&[]) }) else { return vec![card("From the maps Sessions logs".into()).section(Section::line("Sessions lists every map you ran.")).section(end)] };
     let areas = w.kept(|w| w.json::<Areas>("poe2/areas.json"));

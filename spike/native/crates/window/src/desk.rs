@@ -28,6 +28,7 @@ pub enum Told {
     /** The same, and the player goes on to something else: not to the game. */ Away(i64),
     /** Its gear. */ Settings(i64),
     ToGame,
+    /** The mouse's Back on it, which it had no step back for. */ Back(i64),
     /** Notes of windows that went: `Windows::notes_left` has them. */ Notes,
     /** One has a new note: it takes the place of what stands at the foot of the screen, as the only one there. */ Noted,
 }
@@ -102,6 +103,7 @@ impl Windows {
                 FrameEvent::Raised => cx.emit(Told::Front(id)),
                 FrameEvent::Kept => cx.emit(Told::Kept(id)),
                 FrameEvent::ToGame => cx.emit(Told::ToGame),
+                FrameEvent::Back => cx.emit(Told::Back(id)),
                 FrameEvent::Settings => cx.emit(Told::Settings(id)),
                 FrameEvent::Shut { undo } => { this.shut(id, cx); cx.emit(Told::Shut { id, undo: *undo }) }
                 FrameEvent::Away => { this.shut(id, cx); cx.emit(Told::Away(id)) }

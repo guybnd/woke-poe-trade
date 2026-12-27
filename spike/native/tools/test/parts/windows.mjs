@@ -12,7 +12,9 @@ import { LIB, filter, inRow, moveWindow, mustLibrary, rows, saved, siteIn, withS
 import { withFilter } from './loot-filter.mjs'
 import { SEARCHES, mustWindow, names, openWindow, says, shutWindow, spot, tapIn, windowOf, wordsIn } from './trades-read.mjs'
 
-const TRADES = 'woke-trade'
+const TRADES = 'woke-trade', NET = 'woke-net-worth'
+/** Whether this lies in the bar of that window. */
+const inBar = ({ box, cross }, b) => { const [x, y] = middle(b); return x > box[0] && x < cross[0] && Math.abs(y - middle(cross)[1]) < 20 }
 const show = v => JSON.stringify(v)
 /** PoE 2's saved searches come a moment after its first start: here they are there at once. */
 export const library = c => {
@@ -138,6 +140,17 @@ const parts = [
     await tapIn(p, LIB, 'site-close')
     await shutWindow(p, LIB)
   }),
+  part('window-gear', 60, "The gear on a tool's title bar opens Settings, also where the tool lies over another one.", "That Settings shows that tool's own page is only in the picture.", async (p, finds, ctx) => {
+    // PoE 1's has a site in it, which is a window of its own over the overlay.
+    await (ctx.game === 1 ? mustWindow(p, 'woke-challenges', 'challenges') : mustWindow(p, TRADES, 'trades'))
+    await mustWindow(p, NET, 'net worth')
+    const of = name => p.windows().find(w => w.name === name), gear = () => p.places('overlay').findLast(a => a[0] === 'settings' && a[1][2] < 200 && inBar(of(NET), a[1]))?.[1]
+    const at = gear()
+    if (!at) throw new NotReached(`no gear on Net worth's bar. There: ${names(p)}`)
+    await p.click(middle(at))
+    finds.check('one click opens Settings', await p.wait(() => of('settings'), 5000), `a click at ${middle(at).map(Math.round)}, open: ${p.tools().join(', ')}`)
+    await p.keep('settings')
+  }, { covers: [] }),
   part('undo-with-nothing-open', 60, 'A saved search is removed and its window, the last one, shut: Undo on the note brings it back, with the overlay open.', '', async (p, finds, ctx, s) => {
     const there = await removed(p, s)
     await shutWindow(p, LIB)

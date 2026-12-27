@@ -42,8 +42,19 @@ pub(crate) struct Parts {
     /// Prices were still loading when the check opened: they decide whether it searches.
     waiting: bool,
     pub(crate) unit_menu: Option<Point<Pixels>>,
-    _events: [Subscription; 2],
+    chart: ChartKept,
+    _events: [Subscription; 3],
     sources: Sources,
+}
+
+/// poe.ninja's chart as this check has it.
+#[derive(Default)]
+struct ChartKept {
+    open: bool,
+    /// It opened by itself, as you left it on another check: it goes with the first search.
+    itself: bool,
+    /// The check has begun, and didn't search by itself.
+    may: bool,
 }
 
 /// PoE 1's exchange items the trade site dropped. The permanent leagues still trade them.
@@ -84,6 +95,12 @@ impl Panel {
         let rate = cx.new(|_| RateChip::new(market, poe2, unit));
         let verdict = cx.new(|_| NinjaVerdict::new(about.clone(), Some(sources.unid), need, tagged));
         let events = [
+            cx.observe(&mark, |this: &mut Panel, mark, cx| {
+                let (open, searched) = (mark.read(cx).chart().read(cx).is_open(), this.listings.is_some());
+                let Some(p) = this.parts.as_mut().filter(|p| p.chart.open != open) else { return };
+                (p.chart.open, p.chart.itself) = (open, false);
+                if !searched { this.kit.folds.keep_chart(open) }
+            }),
             cx.subscribe(&verdict, |this: &mut Panel, _, e: &NinjaEvent, cx| match e { 
                 NinjaEvent::Search => this.search(false, false, cx),
                 NinjaEvent::UnitMenu(at) => if let Some(p) = &mut this.parts { p.unit_menu = Some(*at); cx.notify() },
@@ -94,7 +111,7 @@ impl Panel {
             }),
         ];
         self.weigh_nightmare(cx);
-        self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, _events: events, sources: kept });
+        self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, chart: ChartKept::default(), _events: events, sources: kept });
         self.load_unknown(cx);
         self.reprice();
         self.load_chips(cx);
@@ -175,12 +192,30 @@ impl Panel {
         if self.searches_itself(wanted) && std::env::var_os("WOKE_NO_SEARCH").is_none() {
             // Prices on their way might make the search unneeded.
             let loading = self.market.as_ref().is_some_and(|m| m.prices.is_loading() && m.prices.book().is_empty());
+            if let Some(p) = &mut self.parts { p.chart.may = false }
             if loading && hold_search(self.kit.player().ninja_first, wanted, self.by_exchange(), is_priced_as_is(&self.item, self.data.is_poe2()), Some(1.)) && let Some(p) = &mut self.parts {
                 p.waiting = true;
                 return;
             }
-            self.search(false, false, cx);
+            return self.search(false, false, cx);
         }
+        if let Some(p) = &mut self.parts { p.chart.may = true }
+        self.chart_again(cx);
+    }
+    /// Before a search poe.ninja's chart is open if you left it open, once there is a price to draw.
+    fn chart_again(&mut self, cx: &mut Context<Self>) {
+        if self.listings.is_some() || !self.kit.folds.chart() || self.price_verdict(cx).is_some() { return }
+        let Some(p) = self.parts.as_mut().filter(|p| p.chart.may && !p.chart.open && p.about.near().is_some()) else { return };
+        p.chart = ChartKept { open: true, itself: true, may: false };
+        p.mark.update(cx, |m, cx| m.toggle(cx));
+    }
+    /// The first search takes its place.
+    pub(crate) fn chart_gives_way(&mut self, cx: &mut Context<Self>) {
+        let Some(p) = &mut self.parts else { return };
+        p.chart.may = false;
+        if !std::mem::take(&mut p.chart.itself) { return }
+        p.chart.open = false;
+        p.mark.update(cx, |m, cx| m.toggle(cx));
     }
     /// The price book changed.
     pub fn prices_changed(&mut self, cx: &mut Context<Self>) { self.take_prices(true, cx) }
@@ -202,6 +237,7 @@ impl Panel {
         }
         self.reprice();
         self.load_chips(cx);
+        self.chart_again(cx);
         if weigh && self.listings.is_some() { self.recount(cx) }
         cx.notify();
     }
@@ -247,7 +283,10 @@ impl Panel {
         let Some(p) = &mut self.parts else { return false };
         (p.waiting, p.exchange) = (false, false);
         if !by_exchange { p.bulk = None; return false }
+        // The exchange's answers leave the chart its place, as before a search.
+        if let Some(p) = &mut self.parts { p.chart.may = true }
         self.open_bulk(None, cx);
+        self.chart_again(cx);
         true
     }
     fn ask(&self, tag: String) -> Ask {
@@ -368,10 +407,10 @@ impl Panel {
         let at = p.unit_menu?;
         let poe2 = self.data.is_poe2();
         let switch = super::item_menu::unit_switch(p.about.unit, poe2, Panel::pick_unit, cx);
-        Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::menu("menu comes", 
+        Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(self.frame.reaches(woke_ui::parts::moves::menu("menu comes", 
             woke_ui::widgets::on_sheet(div().placed("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
-                .child(switch)).shuts_beside(cx, |this, cx| this.shut_unit_menu(cx))))).with_priority(10).into_any_element())
+                .child(switch)).shuts_beside(cx, |this, cx| this.shut_unit_menu(cx)))))).with_priority(10).into_any_element())
     }
     pub(crate) fn shut_unit_menu(&mut self, cx: &mut Context<Self>) -> bool {
         let open = self.parts.as_mut().and_then(|p| p.unit_menu.take()).is_some();

@@ -6,9 +6,10 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { TIMER, shutOwn, step } from './campaign.mjs'
+import { CRAFT } from './craft-windows.mjs'
 import { INFO, pageOf } from './item-info.mjs'
 import { LIB, mustLibrary } from './library-window.mjs'
-import { openOffers, spot, whisper } from './trades-read.mjs'
+import { mustWindow, openOffers, spot, whisper } from './trades-read.mjs'
 import { readerOn } from './net-worth.mjs'
 import { library, wants } from './windows.mjs'
 import { searchUp } from './ctrl-space.mjs'
@@ -360,7 +361,7 @@ const odd = part('tool-hotkeys/odd-keys', 120, "Caps Lock and the number pad's +
 
 // ---- the mouse's Back ----
 
-const back = part('mouse-back', 90, "The mouse's Back button over a price check shuts it, over the loot filter's window it goes to the page before, and over a tool it shuts that. The game gets no Back.", "Of the windows with a second page only the loot filter's is tried: Net worth's runs and Craft's undo need a run or a craft first. Beside everything is in hide-and-back.", async (p, finds, ctx) => {
+const back = part('mouse-back', 90, "The mouse's Back button over a price check shuts it, over the loot filter's window it goes to the page before, and over Craft, which goes with the overlay, it shuts that. Over the regex library, which stays, it goes back to the game and the library is there the next time. The game gets no Back.", "Of the windows with a second page only the loot filter's is tried: Net worth's runs and Craft's undo need a run or a craft first. Beside everything is in hide-and-back.", async (p, finds, ctx) => {
   const over = async (b, name) => { await p.act(`move ${middle(b).map(Math.round).join(' ')}`); await p.got(); await p.act('back'); await sleep(500); const got = await p.got(); finds.check(`the game gets no Back from ${name}`, !/\bback\b/.test(got), got) }
   await p.overlay(true)
   await item(p, RARE[ctx.game][0])
@@ -402,9 +403,18 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
   }
   await p.tidy()
 
+  const there = () => p.places(O).map(a => a[0]).slice(0, 40).join(', ')
+  await mustWindow(p, CRAFT, 'craft')
+  await over(await spot(p, CRAFT, 'title'), "Craft's window")
+  finds.check('Back shuts Craft under it, and the overlay stays', await p.gone(O, CRAFT) && !await p.front(), there())
+  await p.tidy()
+
+  // One that stays with the overlay isn't shut by it: Back is the way to the game, as in today's app.
   await mustLibrary(p)
-  await over(await spot(p, LIB, 'title'), "a tool's window")
-  finds.check('Back shuts the tool under it', await p.gone(O, LIB), p.places(O).map(a => a[0]).slice(0, 40).join(', '))
+  await over(await spot(p, LIB, 'title'), "the regex library's window")
+  finds.check('Back over the regex library goes to the game', await p.wait(() => p.front(), 3000), there())
+  finds.check('and the library is there when the overlay opens again', await p.overlay(true) && await spot(p, LIB, 'close'), there())
+  await p.tidy()
 })
 
 // ---- another key for the overlay ----

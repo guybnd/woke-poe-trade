@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use woke_net::client::{Search, SystemClock, USER_AGENT};
+use woke_net::client::{Search, SystemClock, user_agent};
 use woke_net::http::{Request, Response, Transport, WinHttp};
 use woke_net::prices::book::{PriceBook, Query, details_id, poe1_path};
 use woke_net::prices::history::{Reading, details_paths, details_points};
@@ -65,7 +65,7 @@ impl Transport for Careful {
 }
 
 fn main() -> Result<(), String> {
-    let site = Arc::new(Careful { http: WinHttp::new(USER_AGENT)?, sent: Mutex::default() });
+    let site = Arc::new(Careful { http: WinHttp::new(&user_agent())?, sent: Mutex::default() });
     struct Shared(Arc<Careful>);
     impl Transport for Shared {
         fn send(&self, req: &Request) -> Result<Response, String> {

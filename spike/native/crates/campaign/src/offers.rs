@@ -106,12 +106,12 @@ fn zone_card(z: &Zone) -> Card {
     let sections = [
         Some(Section::rows(facts)),
         (!z.bosses.is_empty()).then(|| Section::rows(bosses.collect()).label("Bosses")),
-        z.trial.then(|| Section::line("One of the six trials for the Labyrinth is here.").label("Trial of Ascendancy")),
+        z.trial.then(|| Section::line("This zone has a Labyrinth trial.").label("Trial of Ascendancy")),
         list("Quest objectives", &z.objectives),
         (!z.quests.is_empty()).then(|| Section::rows(quests.collect()).label("Quests handed in here")),
         list("Crafting recipes", &z.crafts),
         (!z.next.is_empty()).then(|| Section::line(z.next.join(", ")).label("Next on the route")),
-        Some(Section::line("From the levelling route (exile-leveling). Bosses are the ones the route kills.")),
+        Some(Section::line("Route: exile-leveling. Only bosses it kills are listed.")),
     ];
     Card {
         id: format!("zone:{}", z.id), group: "Zones".into(), name: z.name.clone(),

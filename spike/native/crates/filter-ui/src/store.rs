@@ -339,6 +339,11 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     if wrote.late || wrote.waits { return Ok(false) }
     // Whose prices the file has now, for the dock's note about old ones.
     (kept["savedPricesAt"], kept["savedPricesLeague"], kept["savedDefaultsSig"]) = (json!(m.at), json!(m.league), json!(t.stamp));
+    // What the safety net goes by when prices are missing.
+    if let Some(l) = &b.net_fresh {
+        if !kept["safetyNet"].is_object() { kept["safetyNet"] = json!({}) }
+        kept["safetyNet"]["last"] = json!(l);
+    }
     stamp.write(&kept.to_string())?;
     if let Some(h) = &b.hold {
         // Before the hold: the next build no longer sees them as moves. A log that can't be written holds nothing up.

@@ -402,9 +402,9 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     name: 'About',
     group: 'app',
     icon: { fa: 'fas fa-info-circle' },
-    description: 'Version, links and the people who support Awakened PoE Trade.',
+    description: 'Version, links and how to support Woke PoE Trade.',
     parts: [AboutPage],
-    find: ['About', 'Patreon'],
+    find: ['About', 'Ko-fi', 'Donate'],
     aliases: ['settings.about']
   },
   {

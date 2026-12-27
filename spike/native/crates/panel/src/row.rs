@@ -350,7 +350,7 @@ fn hidden_reason(key: &'static str) -> &'static str {
         "filters.hide_anointment" => "Buyer will likely change anointment",
         "filters.hide_for_crafting" => "Select only if price-checking as base item for crafting",
         "filters.hide_empty_mod" => "Select only if item has 6 modifiers (1 of which is crafted) or if it has 5 modifiers",
-        // Today's app has no words for the rest and shows the key.
+        "filters.hide_greedy" => "This room hardly changes a Chronicle's price",
         other => other,
     }
 }

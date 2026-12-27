@@ -22,11 +22,12 @@ pub fn from_text(text: &str) -> Option<Named> {
     if known(&clean) { return Some(Named::new(clean)) }
     // Whispers put a comma after the name: "Windscream, Reinforced Greaves".
     let plain = clean.replace(", ", " ");
-    let cuts: Vec<usize> = plain.match_indices(' ').map(|m| m.0).collect();
-    // A unique's name, then its own base: the longest name that fits.
-    for at in cuts.iter().rev() {
-        let (name, base) = (&plain[..*at], &plain[at + 1..]);
-        if bases(name).iter().any(|b| b == base) { return Some(Named::new(name.to_owned())) }
+    // A unique's name, then its own base: the longest name that fits. A few have a comma of their own: "Jack, the Axe".
+    for text in [&clean, &plain] {
+        for (at, _) in text.rmatch_indices(' ') {
+            let (name, base) = (text[..at].trim_end_matches(','), &text[at + 1..]);
+            if bases(name).iter().any(|b| b == base) { return Some(Named::new(name.to_owned())) }
+        }
     }
     // A rare or a magic item, where only the base can be known. A magic one can have a suffix after it: "Engraved Knife of Shocking".
     std::iter::once(plain.len()).chain(plain.rmatch_indices(" of ").map(|m| m.0)).find_map(|end| {
@@ -50,13 +51,13 @@ mod tests {
     impl Items for Few {
         fn is(&self, what: Is, name: &str) -> bool {
             match what {
-                Is::Unique => ["Windscream", "Dying Sun", "Foulborn Windscream", "Sapphire Ring of Two"].contains(&name),
+                Is::Unique => ["Windscream", "Dying Sun", "Foulborn Windscream", "Sapphire Ring of Two", "Jack, the Axe"].contains(&name),
                 Is::Gem => ["Empower Support", "Level Up"].contains(&name),
                 Is::Card => name == "The Doctor",
                 Is::Item => ["Reinforced Greaves", "Ruby Flask", "Titan Greaves", "Greaves", "Ruby Ring", "Divine Orb"].contains(&name),
             }
         }
-        fn bases(&self, unique: &str) -> Vec<String> { match unique { "Windscream" | "Foulborn Windscream" => vec!["Reinforced Greaves".into()], "Dying Sun" => vec!["Other".into(), "Ruby Flask".into()], _ => vec![] } }
+        fn bases(&self, unique: &str) -> Vec<String> { match unique { "Windscream" | "Foulborn Windscream" => vec!["Reinforced Greaves".into()], "Dying Sun" => vec!["Other".into(), "Ruby Flask".into()], "Jack, the Axe" => vec!["Vaal Hatchet".into()], _ => vec![] } }
         fn picture(&self, _: &Named) -> Option<String> { None }
         fn tip(&self, _: &Named, _: &mut Window, _: &mut App) -> AnyView { unreachable!() }
         fn menu(&self, _: &Named, _: Vec<Entry>, _: Point<Pixels>, _: &Entity<Popups>, _: &mut Window, _: &mut App) {}
@@ -66,7 +67,7 @@ mod tests {
         assert_eq!(from_text("Divine Orb"), None);
         set(Some(std::rc::Rc::new(Few)));
         let name = |t: &str| from_text(t).map(|n| n.name.to_string());
-        for (text, is) in [("Divine Orb", "Divine Orb"), (" The  Doctor ", "The Doctor"), ("Windscream, Reinforced Greaves", "Windscream"), ("Windscream Reinforced Greaves", "Windscream"), ("Foulborn Windscream Reinforced Greaves", "Foulborn Windscream"), ("Dying Sun Ruby Flask", "Dying Sun"), ("Doom Fang Titan Greaves", "Titan Greaves"), ("Doom Fang, Titan Greaves", "Titan Greaves"), ("Level Up", "Level Up")] { assert_eq!(name(text).as_deref(), Some(is), "{text}") }
+        for (text, is) in [("Divine Orb", "Divine Orb"), (" The  Doctor ", "The Doctor"), ("Windscream, Reinforced Greaves", "Windscream"), ("Windscream Reinforced Greaves", "Windscream"), ("Foulborn Windscream Reinforced Greaves", "Foulborn Windscream"), ("Dying Sun Ruby Flask", "Dying Sun"), ("Jack, the Axe Vaal Hatchet", "Jack, the Axe"), ("Jack, the Axe, Vaal Hatchet", "Jack, the Axe"), ("Doom Fang Titan Greaves", "Titan Greaves"), ("Doom Fang, Titan Greaves", "Titan Greaves"), ("Level Up", "Level Up")] { assert_eq!(name(text).as_deref(), Some(is), "{text}") }
         // A magic item's base stands between its prefix and its suffix, or first.
         for text in ["Seething Ruby Flask of Staunching", "Ruby Flask of Staunching", "Seething Ruby Flask", "Ruby Flask of the Order of Two"] { assert_eq!(name(text).as_deref(), Some("Ruby Flask"), "{text}") }
         // Its name on another base is no such unique.

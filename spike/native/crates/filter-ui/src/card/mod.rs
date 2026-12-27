@@ -66,6 +66,8 @@ const TOUR: [(&str, &str); 3] = [
     ("Ctrl+Z", "Ctrl + Z undoes the last change."),
 ];
 const SEEN: &str = "hint-loot-filter-altf-tour";
+/// "Go to rule" waits this long for the first prices.
+const PRICES_WAIT: Duration = Duration::from_secs(5);
 
 pub struct ItemCard {
     p: PageCx,
@@ -81,6 +83,8 @@ pub struct ItemCard {
     /// What the game does with it on the older version it still runs.
     older: Option<String>,
     finding: Option<Task<()>>,
+    /// "Go to rule" was pressed before the prices were in: it opens once the item has its row, or after this.
+    going: Option<Task<()>>,
     /// The filter's settings when the facts below were worked out.
     stamp: Option<(u64, usize)>,
     score: Option<Score>,
@@ -144,16 +148,16 @@ impl ItemCard {
         ];
         let (moved, size) = (placed(filter.read(cx)).unwrap_or_default(), sized(filter.read(cx)));
         ItemCard {
-            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, showing: None, older: None, finding: None, stamp: None, score: None, says: None,
+            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, showing: None, older: None, finding: None, going: None, stamp: None, score: None, says: None,
             trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, folded: None, size, drawn: Rc::default(), right: false, had: false, lost: None, _subs: subs,
         }
     }
     /// It was closed: it doesn't take the keyboard back.
-    pub fn put_away(&mut self) { (self.had, self.showing) = (false, None) }
+    pub fn put_away(&mut self) { (self.had, self.showing, self.going) = (false, None, None) }
     /// Another item under the mouse.
     pub fn show(&mut self, text: String, parsed: Option<Arc<ParsedItem>>, cx: &mut Context<Self>) {
         self.copy = Some(Copy { text, parsed, facts: None });
-        (self.area, self.folded) = (None, None);
+        (self.area, self.folded, self.going) = (None, None, None);
         (self.found, self.of, self.older, self.finding, self.stamp, self.trail, self.score, self.says, self.toast) = (None, None, None, None, None, None, None, None, None);
         self.p.popups.update(cx, |p, cx| if p.any() { p.close(cx) });
         self.showing = Some(self.p.filter.update(cx, |f, cx| f.show(cx)));
@@ -252,7 +256,7 @@ impl ItemCard {
         });
         self.finding = Some(cx.spawn(async move |this, cx| {
             let (found, older) = job.await;
-            let _ = this.update(cx, |this, cx| { (this.found, this.older) = (Some(Arc::new(found)), older); this.stamp = None; this.work(cx); cx.notify() });
+            let _ = this.update(cx, |this, cx| { (this.found, this.older) = (Some(Arc::new(found)), older); this.stamp = None; this.work(cx); if this.going.is_some() && !this.row_to_come(cx) { this.open(cx) } cx.notify() });
         }));
     }
     fn facts(&self) -> Option<&Facts> { self.copy.as_ref()?.facts.as_ref() }
@@ -310,7 +314,21 @@ impl ItemCard {
         let Some(to) = self.trail.as_mut().and_then(|t| if redo { t.redo() } else { t.undo() }) else { return };
         self.p.filter.update(cx, |f, cx| f.restore(&to, cx));
     }
+    /// The item's row isn't there yet, but prices may still bring it.
+    fn row_to_come(&self, cx: &App) -> bool { !self.p.filter.read(cx).no_prices && self.found.as_ref().is_some_and(|f| f.row_to_come()) }
     fn go(&mut self, cx: &mut Context<Self>) {
+        if self.going.is_some() { return }
+        if !self.row_to_come(cx) { return self.open(cx) }
+        self.going = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(PRICES_WAIT).await;
+            // poe.ninja is out or you're offline: only the first press waits.
+            let _ = this.update(cx, |this, cx| { this.p.filter.update(cx, |f, _| f.no_prices = true); this.open(cx) });
+        }));
+        cx.notify();
+    }
+    fn open(&mut self, cx: &mut Context<Self>) {
+        self.going = None;
+        cx.notify();
         let Some(mut rule) = self.found.as_ref().and_then(|f| f.rule.clone()).filter(Rule::goes) else { return };
         rule.class = self.facts().and_then(|f| f.item_class.clone());
         let row = self.found.as_ref().and_then(|f| f.row.clone());
@@ -378,7 +396,7 @@ impl ItemCard {
             div().placed("area").flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(DIM).child("AL").child(div().w(px(51.)).px(px(4.)).py(px(1.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).text_color(FG).child(number("area-level", self.area.unwrap_or_else(|| self.p.filter.read(cx).area_level()), set, window, cx))).tooltip(tip("Area level: AreaLevel conditions use it. It follows the last map or zone you entered."))
         });
         let go = self.go_words().map(|words| div().placed("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).body(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
-            .child(Self::cap("G", lit)).child("Go to rule ›").tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))));
+            .child(Self::cap("G", lit)).child(if self.going.is_some() { "Loading prices…" } else { "Go to rule ›" }).tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))));
         div().flex().items_center().gap(px(8.)).child(art)
             .child(div().flex_1().min_w_0().flex().flex_col().child(div().label(LG).line_clamp(2).text_color(ink).child(title.to_string()).children(places::word(|| format!("card: {title}{}{sub}", if sub.is_empty() { "" } else { " " })))).when(!sub.is_empty(), |d| d.child(div().body(XS).text_color(DIM).truncate().child(sub.to_string()))))
             .children(area).children(go).into_any_element()
@@ -407,7 +425,7 @@ impl ItemCard {
         };
         let last = s.keys.last().map_or(1, |k| k.key);
         div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).child(key(&s.auto, cx)).child(key(&s.hide, cx)).children(s.keys.iter().map(|k| key(k, cx))))
-            .when(!lit, |d| d.child(div().body(XS).text_color(FAINT).child(format!("Move the mouse onto this card, then press {}, or 0 to hide it.", if last > 1 { format!("1-{last}") } else { "1".into() }))))
+            .when(!lit, |d| d.child(div().body(XS).text_color(FAINT).child(format!("Hover this card to use keys 0 and {}", if last > 1 { format!("1-{last}") } else { "1".into() }))))
     }
     /// The tour's card under the part it is about.
     fn tour(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {

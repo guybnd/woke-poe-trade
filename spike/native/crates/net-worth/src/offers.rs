@@ -108,7 +108,7 @@ fn per_hour(s: &State, typed: &str, cx: &Cx) -> Option<Card> {
     let left = if r.from_log { "Hideout, town, closed and AFK time left out." } else { "Client.txt wasn't found: hideout time isn't left out." };
     Some(card("answer:net-worth-per-hour", name, "Net worth, per hour of play", "fas fa-coins").section(Section::rows(rows.into())).section(Section::text(vec![
         format!("{read} {left}"),
-        "Purchases count 0, not as a loss: a refresh where 10 div or more, mostly currency, left the stash. Mark or dismiss one in Net worth's change list or by clicking a chart point.".into(),
+        "When 10 div or more, mostly currency, leaves your stash, it counts as a purchase, not a loss. Mark or dismiss one in Net worth's change list.".into(),
     ])))
 }
 
@@ -124,7 +124,7 @@ fn selling(s: &State, typed: &str, cx: &Cx) -> Option<Card> {
         let many = if x.count > 1. { format!("{} × ", format_amount(x.count)) } else { String::new() };
         Row::new(format!("{many}{}", x.name)).item(x.tip.as_ref().unwrap_or(&x.name)).note(format!("{} · 7d {}", percent(x.d1), percent(x.d7))).chaos(x.chaos)
     }).collect();
-    let rule = "Down 5% today and 15% over 7 days (or 20% today), 1 div or more held. Thin markets and your own prices left out.";
+    let rule = "Down 5% today and 15% this week, or 20% today in a down week. 1 div+ held. No thin markets or own prices.";
     let c = |name| card("answer:net-worth-selling", name, "Net worth, from the last stash read", "fas fa-arrow-trend-down");
     if rows.is_empty() { return Some(c("Worth selling: nothing you hold much of is falling".into()).section(Section::line(rule))) }
     let lost = unit(cx, g.divine).price(list.iter().map(|x| x.lost_chaos).sum());
@@ -214,7 +214,7 @@ fn compared(b: &Board, time: RateTime, divine: Option<f64>) -> Option<Card> {
     });
     let name = format!("Best strategy so far: {}, {} a {}", best.name, amount(per, divine, ""), unit_of(best.maps, best.fights));
     Some(card("answer:strategy-runs-compare", name, "Net worth, past runs by strategy", "fas fa-flag").section(Section::rows(lines.collect()))
-        .section(Section::line("Runs with the same name added up. Open Net worth › Runs to sort by per hour, cost or without the top drop.")))
+        .section(Section::line("Runs with the same name are added up.")))
 }
 
 // ---- sales and listings ----

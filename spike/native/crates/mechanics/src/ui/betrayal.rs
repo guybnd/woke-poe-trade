@@ -81,11 +81,11 @@ impl MechanicsWindow {
         let (what, says) = advice(&self.met, &goals, at);
         let me = cx.entity().downgrade();
         let pick = on(move |m: SharedString, _, cx| { let _ = me.update(cx, |this, cx| { this.met = m; cx.notify() }); });
-        let ink = match what { Advice::Move => ACCENT, Advice::Keep => UP, Advice::Execute => DOWN, Advice::Any => DIM };
+        let ink = match what { Advice::Move => ACCENT, Advice::Keep => UP, Advice::Any => DIM };
         out.push(group("When you meet", set).into_any_element());
         out.push(div().flex().flex_none().flex_col().items_start().gap(px(5.)).px(PAD).pt(px(4.)).pb(px(8.)).body(SM)
             .child(choose("met", &self.met, members().map(|m| (m.into(), m.into())).collect(), &self.at.popups, pick).w(wide(130.)))
-            .child(div().placed("advice").text_color(ink).child(says))
+            .when(!says.is_empty(), |d| d.child(div().placed("advice").text_color(ink).child(says)))
             .child(div().flex().flex_wrap().items_center().gap(px(4.)).text_color(DIM).child(format!("{} is now in", self.met)).child(self.whereabouts(&self.met, cx)))
             .into_any_element());
         out

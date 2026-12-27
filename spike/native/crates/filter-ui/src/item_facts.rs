@@ -136,7 +136,8 @@ pub fn item_facts(cx: &Ctx, copy: &str, parsed: Option<&ParsedItem>) -> Facts {
         filter_base: gem.filter(|_| other).and_then(|g| g.normal_variant.as_deref()).map(Str::from),
         zana_memory: Some(all.iter().any(|l| { let l = l.to_lowercase(); ["zana memory", "zana's memory", "zanas memory", "zana' memory", "originator's memories"].iter().any(|w| l.contains(w)) })),
         exceptional: Some(is_gem && all.iter().any(|l| l.split(", ").any(|w| w == "Exceptional"))),
-        imbued: Some(parsed.map_or_else(|| all.iter().any(|l| l.starts_with("Imbued")), |p| p.imbued_gem)),
+        // "Imbued Wand" is a base.
+        imbued: Some(is_gem && parsed.map_or_else(|| all.iter().any(|l| l.starts_with("Imbued")), |p| p.imbued_gem)),
         crucible_tree: Some(false),
         blighted_map: Some(maps && name.contains("Blighted") && !name.contains("Blight-ravaged")),
         uber_blighted_map: Some(maps && name.contains("Blight-ravaged")),

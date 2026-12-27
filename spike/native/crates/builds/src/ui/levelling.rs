@@ -172,7 +172,7 @@ impl BuildsWindow {
                     if let Some((_, name)) = &q.at { out = out.child(div().flex_none().pt(px(2.)).body(XS).text_color(ACCENT).child(name.clone())) }
                     for (i, g) in q.gems.iter().enumerate() {
                         let source = Gems::load().find(&g.name).map_or("Not sold in the campaign: buy or drop".into(), |_| ways_to(&g.name, &o.class).join("\n"));
-                        let who = match (&q.at, &g.npc) { (None, _) => None, (_, Some(npc)) => Some(format!("Buy · {npc}")), _ => Some("Reward".to_string()) };
+                        let who = match (&q.at, &g.npc) { (None, _) => None, (_, Some(npc)) => Some(format!("Buy · {npc}")), _ => Some(g.giver.as_ref().map_or("Reward".into(), |npc| format!("Reward · {npc}"))) };
                         let end = who.map(|t| div().id("from").ml_auto().min_w_0().truncate().body(SM).text_color(DIM).child(t).tooltip(tip(source.clone())).into_any_element());
                         let mine = s.me.level.unwrap_or(0);
                         let (soon, later) = (s.me.level.is_some() && g.level > mine && g.level <= mine + 6, s.me.level.is_some() && g.level > mine + 6);

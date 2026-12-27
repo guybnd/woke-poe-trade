@@ -157,7 +157,7 @@ impl Rares {
         let (is_on, two, bias, now) = (w.on, f.poe2(), (pts(w.need) - 38.).round(), &self.now);
         let line = points_text(pts(now.need));
         let state = if is_on { format!("{} rules · {}", crate::price::grouped(now.rules.0 as f64), gear::size_text(now.rules.1)) } else { "Off: our own gear rules decide".to_string() };
-        let words = format!("Scores white, unidentified magic and unidentified rare gear of item level {}+.\n- Its rarity and base rank give points, plus each thing it has: drop tier, item level, corruption, size, best mark.\n- Under the **line** it hides. Above it, **Normal**, **Big** and **Beam** start where you set them.\n\n{state}. Only this profile; your own rules, build rules and presets still win.", if two { 65 } else { 68 });
+        let words = format!("Scores white, unidentified magic and unidentified rare gear of item level {}+.\n- Points come from rarity, base rank, drop tier, item level, corruption, size and its best mark.\n- Under the **line** it hides. Above it, **Normal**, **Big** and **Beam** start where you set them.\n\n{state}. Your own rules, build rules and presets still win.", if two { 65 } else { 68 });
         let looks = Channel::ALL.iter().map(|ch| {
             let l = w.look.get(*ch);
             let some = l.iter().take(2).map(|k| k.label().to_lowercase()).collect::<Vec<_>>().join(", ");
@@ -169,7 +169,7 @@ impl Rares {
             .child(toggle("weights-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Weights decide endgame gear" } else { "Off: our own gear rules decide" })))
             .child(info("info", &words)).child(ladder)
             .child(div().placed("bias").body(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
-                .tooltip(tip(format!("The line is {line} at {}: where Strictness puts it{}. Strictness still moves it.", LEVEL_NAMES[now.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
+                .tooltip(tip(format!("Gear line: {line} at {}, set by Strictness{}", LEVEL_NAMES[now.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
             .when(bias != 0., |d| d.child(tool("line-back", '\u{f0e2}', "Gear line back to where Strictness puts it".into(), false).on_click(cx.listener(|this, _, _, cx| change(&this.p, cx, |_, w| { w.need = woke_loot::weight_settings::need_default(); w.line_v = 1 })))))
             .child(div().flex_1())
             .child(tool("looks", '\u{f53f}', format!("Looks: {looks}"), self.panel == Panel::Looks).on_click(cx.listener(|this, _, _, cx| this.show(Panel::Looks, cx))))
@@ -196,7 +196,7 @@ impl Rares {
         let starts = [need, eff[0], eff[1], eff[2]].map(|x| pts(x).round());
         let settled = loud_at(now.need, &now.loud);
         const LOUD: [&str; 3] = ["Normal", "Big", "Beam"];
-        let titles = std::array::from_fn(|i| if i == 0 { "Drops under the line are hidden. Drag it to set the Gear line over Strictness; the Strictness slider still moves it.".to_string() } else {
+        let titles = std::array::from_fn(|i| if i == 0 { "Drops under this line hide. Drag it to hide more or fewer. Strictness still moves it.".to_string() } else {
             let i = i - 1;
             let held = settled[i] > now.loud[i];
             format!("Drops scoring {} or more show as {}{}", points_text(pts(settled[i])), LOUD[i], if !held { String::new() } else if i == 0 { ": held at the line, so nothing shows Small".into() } else { format!(": held at {0}, so there's no {0}", LOUD[i - 1]) })
@@ -306,7 +306,7 @@ impl Rares {
         let r = rows(self, special, window, cx);
         marks.push(self.card(Art::Of("Fracturing Orb"), "Special", "", r, cx));
         let r = self.quality(quality, window, cx);
-        marks.push(self.card_of(Art::Of("Blacksmith's Whetstone"), "Quality", "Points for each % of quality over 20: in order, each at least the one before. Empty a box for the one before's value.", None, 78., r, cx));
+        marks.push(self.card_of(Art::Of("Blacksmith's Whetstone"), "Quality", "Points for each % of quality over 20. A box can't be lower than the one before it. An empty box copies the one before it.", None, 78., r, cx));
         if !two {
             let r = rows(self, links, window, cx);
             marks.push(self.card(Art::Of("Orb of Fusing"), "Sockets", "", r, cx));
@@ -347,11 +347,10 @@ impl Rares {
             let ch = *ch;
             let (name, job) = channel(ch);
             let list = look.get(ch).clone();
-            let score_at = list.iter().position(|k| *k == Look::Score);
             let chips = list.iter().copied().enumerate().filter(|(_, k)| score::look_in_game(&c, *k)).map(|(i, k)| {
                 let dead = gear::is_dead(&list, ch, i);
                 let title = if dead { format!("{}: under the score step, which always sets the background, so it never shows", k.label()) } else {
-                    format!("{}: rank {} for {}. Drag to move.{}", k.label(), i + 1, match ch { Channel::Bg => "background", Channel::Text => "text colour", Channel::Border => "border" }, if k != Look::Score && score_at.is_some_and(|at| at > i) { " Above the score step, it doubles the rules or more." } else { "" })
+                    format!("{}: rank {} for {}. Drag to move.", k.label(), i + 1, match ch { Channel::Bg => "background", Channel::Text => "text colour", Channel::Border => "border" })
                 };
                 look_chip(k).placed((ch.as_str(), i)).group("chip").when(dead, |d| d.opacity(0.45)).cursor_grab().tooltip(tip(title)).child(div().text_color(FAINT).child((i + 1).to_string())).child(swatch(k)).child(k.label())
                     .child(div().placed("x").text_color(FAINT).opacity(0.).group_hover("chip", |s| s.opacity(1.)).hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); change(&this.p, cx, |_, w| gear::move_look(w, k, None, None)) })))

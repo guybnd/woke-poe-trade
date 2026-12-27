@@ -488,9 +488,29 @@ pub fn base_price(lookup: &dyn Lookup, kind: &str, base: &str) -> Option<f64> {
     lookup.get(GROUPS.iter().find(|g| g.kind == kind)?, base).map(|p| p.chaos)
 }
 
+/// Whether last league's first prices stand in: only in a new league's first week,
+/// and never in the league they come from. In Standard, an older league or one
+/// whose start isn't known a missing price stays missing.
+pub fn day1_applies(league: &str, table: &str, started: Option<f64>, now: f64) -> bool {
+    !table.is_empty() && table != league && started.is_some_and(|s| now >= s && now - s < 7. * 86_400_000.)
+}
 /// Last league's prices for what has no live one yet.
 pub fn with_day1(live: &[Price], table: &[Price]) -> Vec<Price> {
     let have: HashSet<&Str> = live.iter().map(|p| &p.name).collect();
     live.iter().cloned().chain(table.iter().filter(|p| !have.contains(&p.name) && p.chaos > 0.0).map(|p| Price { day1: true, ..p.clone() })).collect()
 }
 
+
+#[cfg(test)]
+mod day1_tests {
+    use super::day1_applies;
+    #[test]
+    fn first_prices_are_for_a_new_leagues_first_week() {
+        let (start, day) = (1_800_000_000_000., 86_400_000.);
+        let at = |league, days: f64| day1_applies(league, "Covens", Some(start), start + days * day);
+        assert!(at("New", 0.) && at("New", 6.9));
+        assert!(!at("New", 7.) && !at("New", -0.1), "not after it, nor before");
+        assert!(!at("Covens", 1.), "not in the league they were read in");
+        assert!(!day1_applies("Standard", "Covens", None, start), "nor where no start is known");
+    }
+}

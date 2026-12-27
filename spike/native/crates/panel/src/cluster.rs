@@ -157,6 +157,7 @@ impl Panel {
                 .when(found.is_empty(), |d| d.child(div().px(px(8.)).py(px(3.)).text_color(DIM).child(format!("No {} type matches", l.tab.name())))).children(rows))
             .child(div().flex().items_center().gap(px(12.)).px(px(8.)).py(px(3.)).border_t_1().border_color(LINE).label(XS).text_color(DIM)
                 .child(hint(vec!["Tab"], "size")).child(hint(vec!["\u{2191}", "\u{2193}"], "pick")).child(hint(vec!["Enter"], "choose")));
+        let drop = drop.child(super::frame::felt(&self.frame.reach()));
         Some(deferred(drop).with_priority(10).into_any_element())
     }
 

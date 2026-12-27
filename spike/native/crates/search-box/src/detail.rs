@@ -274,7 +274,7 @@ fn altar(tips: &Tips, e: &Entry, unique: Option<&str>) -> Option<Altar> {
         let recipes: Vec<_> = all().filter(|(_, r)| r.b.iter().any(|b| **b == *p.name)).collect();
         let n = recipes.len();
         if n == 0 { return None }
-        return Some(Altar { recipes, me: Some(p.name.to_string()), heading: format!("{BLOOD_ALTAR} · {n} recipe{}", if n > 1 { "s" } else { "" }), note: "Since 3.30 a recipe needs only the beasts it names.".into() })
+        return Some(Altar { recipes, me: Some(p.name.to_string()), heading: format!("{BLOOD_ALTAR} · {n} recipe{}", if n > 1 { "s" } else { "" }), note: "".into() })
     }
     // The portal to the den of the spirit boss that drops it.
     let (boss, _) = tips.bestiary.dens.iter().find(|d| d.1.iter().any(|u| Some(u.as_str()) == unique))?;

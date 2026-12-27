@@ -135,7 +135,7 @@ impl Tool for LootFilter {
             }
         }
         if let Some(r) = &s.reload {
-            let words = if r.new_file { "Loot filter saved as a new file, which the game can't see yet. In Options › Game, press Reload next to Item Filter, then reload here.".into() } else { format!("{} The game still uses your old filter.", r.text) };
+            let words = if r.new_file { "New filter saved. In the game's Options › Game, press Reload next to Item Filter, then reload here.".into() } else { format!("{} The game still uses your old filter.", r.text) };
             d = d.child(ink.col(6.).p(ink.px(8.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(ACCENT_SOFT).child(small().child(words))
                 .child(row().child(main("reload", "reload", "", false).child("Reload now")).children(key("reloadHotkey").map(|k| ink.row(4.).text_size(ink.px(11.5)).text_color(DIM).child("or press").child(ink.keys(&k))))));
         }

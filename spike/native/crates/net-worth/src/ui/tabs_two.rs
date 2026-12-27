@@ -65,7 +65,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, _: &mut Window, _: &mut Context<Net
     let mut all = vec![];
     if st.running { all.push(progress(st.words(), st.progress.map(|p| (p.done, p.total)), st.resumes(ui.now), true).into_any_element()) }
     all.push(div().flex().flex_col().flex_auto().min_h_0().gap(px(8.)).px(px(PAD)).py(px(8.))
-        .child(div().flex().flex_col().gap(px(3.)).child(caps("Tabs to count")).child(div().body(SM).text_color(DIM).child(if must { "Nothing is counted before you pick. Dump tabs start unticked: those called dump, and those whose name sets a price." } else { "Tabs left out don't count in your total, in Listed or as stale." })))
+        .child(caps("Tabs to count"))
         .child(div().flex().flex_wrap().gap(px(4.)).children(chips)).child(list)
         .child(div().flex().items_center().justify_between().gap(px(8.)).child(div().placed("tabs-sum").flex().items_center().body(SM).text_color(DIM).child(format!("{count} of {}", many(tabs.len(), "tab", "tabs"))).when(!worth.is_empty(), |d| d.child("\u{a0}·\u{a0}").child(ui.sum(sum, 13.))))
             .child(div().flex().gap(px(6.)).children(cancel).child(main))).into_any_element());

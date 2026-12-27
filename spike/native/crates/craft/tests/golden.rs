@@ -228,11 +228,20 @@ fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
     Some((got, now))
 }
 
+/// Words the owner had changed since, and what today's app says there: the sums are of its words.
+const REWORDED: [(&str, &str); 5] = [
+    ("Not a Vaal unique: replaced by another corrupted unique of its class, unknown which", "Not a Vaal unique: replaced by another corrupted unique of its class (which one isn't in our data)"),
+    ("Vaal Cultivation Orb: replaced by another corrupted unique of its class, unknown which", "Vaal Cultivation Orb: replaced by another corrupted unique of its class (which one: not in our data)"),
+    ("Corrupts the item: no change, a corrupted modifier or a reroll. In PoE 1 its sockets and links can change too. No currency changes it after that.", "Corrupts the item: unchanged, a corrupted modifier, rerolled, or (PoE 1) sockets and links change. After that, no currency changes it."),
+    ("gained a corrupted implicit, unknown which", "gained a corrupted implicit (which one is not in our data)"),
+    ("a modifier removed, enchantment upgraded, unknown to what", "a modifier removed (the upgraded enchantment is not in our data)"),
+];
 /// The whole of what today's app says, by its line.
 struct Full { file: Option<std::path::PathBuf>, name: String }
 impl Full {
     fn check(&self, what: &str, got: &Value, want: &str, line: usize) -> Result<(), String> {
-        let text = js::json(got);
+        let mut text = js::json(got);
+        for (now, was) in REWORDED { text = text.replace(now, was) }
         if sum(&text) == want { return Ok(()) }
         let Some(dir) = &self.file else { return Err(format!("{what}: another sum")) };
         let file = BufReader::with_capacity(1 << 20, std::fs::File::open(dir.join(format!("{}.txt", self.name))).unwrap());

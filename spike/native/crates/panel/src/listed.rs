@@ -19,7 +19,8 @@ use woke_net::prices::worth::Worth;
 use woke_net::table::insight::DropReason;
 use woke_net::table::local::{self, Results};
 use woke_net::table::columns::ListedStats;
-use woke_net::trade::listing::Grouped;
+use woke_net::table::rows::cheapest_of_each;
+use woke_net::trade::listing::{Grouped, Listing};
 use woke_net::trade::search::View;
 use woke_price::actions::number;
 use woke_ui::text_input::{Field, FieldEvent, well, wheel};
@@ -153,16 +154,18 @@ impl Panel {
     }
 
     /// The loaded listings as asks; only those that fit what was tightened here.
-    pub(crate) fn read_asks(&self, view: &View, grouped: &[Grouped], dropped: &HashMap<String, DropReason>, now: &Results, worth: &Worth) -> Found {
+    pub(crate) fn read_asks(&self, view: &View, grouped: &[Grouped], dropped: &HashMap<String, DropReason>, now: &Results, worth: &Worth, once: bool) -> Found {
         let each: HashMap<String, DropReason> = grouped.iter().filter_map(|g| Some((g, *dropped.get(&g.listing.id)?))).flat_map(|(g, why)| g.member_ids.iter().map(move |id| (id.clone(), why))).collect();
+        // Your place among the sellers, each by their cheapest, where prices go by those.
+        let count = |all: &[Listing]| -> Vec<Listing> { if once { cheapest_of_each(all, |x| worth.listing(x)).into_iter().map(|i| all[i].clone()).collect() } else { all.to_vec() } };
         let narrowed = matches!(now, Results::Narrowed(_));
         let total = view.result.as_ref().map(|r| r.total);
         let mut found = match now {
             Results::Narrowed(checks) => {
                 let fit: Vec<_> = view.listings.iter().filter(|x| local::fits(checks, &x.listed_item, &ListedStats::read(&self.data, &x.listed_item, self.item.category.as_ref()), self.data.is_poe2())).cloned().collect();
-                asks(&fit, &each, worth)
+                asks(&count(&fit), &each, worth)
             }
-            _ => asks(&view.listings, &each, worth),
+            _ => asks(&count(&view.listings), &each, worth),
         };
         found.loaded = view.listings.len();
         let all = total.is_some_and(|t| narrowed || found.loaded as f64 >= t);
@@ -323,6 +326,7 @@ impl Panel {
         let word = |coin: &str| match coin { "exalted" => "ex", "divine" => "div", _ => "chaos" };
         let list = b.coin_open.then(|| deferred(div().placed("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(2.))
             .shuts_beside(cx, |this, _| std::mem::take(&mut this.listed.coin_open))
+            .child(super::frame::felt(&self.frame.reach()))
             .children([b.small(), "divine"].map(|c| div().placed(c).px(px(8.)).h(look::tall(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5));
         let mut third: Vec<AnyElement> = vec![

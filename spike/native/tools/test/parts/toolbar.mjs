@@ -239,10 +239,21 @@ const play = [
     await press(p, 'pin-fade', pin())
     await p.act('move 5 5')
 
+    // The summary of the map you left comes up in the middle, over a pinned card too: a press there is the summary's. A click takes it away.
+    const summary = () => p.place('overlay', 'summary'), left = async () => {
+      // After a map of a moment there may be none.
+      if (!await p.wait(summary, 3000)) return
+      await sleep(600)
+      await over(p, summary()); await sleep(700)
+      if (summary()) await p.click(middle(summary()))
+      if (!await p.wait(() => !summary(), 2000)) throw new NotReached(`the summary doesn't go: ${show(summary())}`)
+      await p.act('move 5 5')
+    }
     // Towns and hideouts keep a place of their own, once it was put somewhere there. Until then it's the one place.
     await p.got()
     game.enter('home')
-    await sleep(2500)
+    await left()
+    await sleep(1000)
     finds.check('in the hideout it stands where it was put in the map', near(pin()?.slice(0, 2), there.slice(0, 2), 4), `${show(there)}, now ${show(pin())}`)
     await rest()
     const grab = at(p, 'pin-head', pin()), [gx, gy] = [grab[0] + 30, grab[1] + grab[3] / 2].map(Math.round), aside = pin()[0] > ctx.screen.w / 2 ? -200 : 200
@@ -255,6 +266,7 @@ const play = [
     finds.check('in a map again it stands where the map has it', await p.wait(() => near(pin()?.slice(0, 2), there.slice(0, 2), 4), 6000), `${show(there)}, now ${show(pin())}`)
     game.enter('home')
     finds.check('and in the hideout at its place there', await p.wait(() => near(pin()?.slice(0, 2), homes?.slice(0, 2), 4), 6000), `${show(homes)}, now ${show(pin())}`)
+    await left()
     await rest()
     await press(p, 'pin-close', pin())
     finds.check('unpinned it goes', await p.wait(() => !pin(), 3000))

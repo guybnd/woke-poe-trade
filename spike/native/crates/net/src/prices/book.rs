@@ -391,13 +391,12 @@ pub fn graph_history(graph: &[Option<f64>]) -> usize {
     tail.iter().position(Option::is_some).map_or(0, |i| tail.len() - i)
 }
 
-/// poe.ninja kept the old ids of what PoE 2's patch 1.0.1 renamed: (now, was).
+/// What PoE 2's patch 1.0.1 renamed: (now, was). poe.ninja's pages have the new names; an overview may still list an old one.
 pub const OLD_NAMES: [(&str, &str); 3] =
     [("Sanguar Resin", "Crimson Copper"), ("Sanguar Thread", "Crimson Leather"), ("Sanguar Oil", "Crimson Silver")];
 
 /// The last part of an item's page link, and the id its details API takes.
 pub fn details_id(name: &str, variant: Option<&str>) -> String {
-    let name = OLD_NAMES.iter().find(|(now, _)| *now == name).map_or(name, |(_, was)| was);
     let full = match variant.filter(|v| !v.is_empty()) {
         Some(v) => format!("{name}, {v}"),
         None => name.to_string(),
@@ -428,4 +427,14 @@ pub fn league_slug(league: &str, poe2: bool) -> String {
 /// PoE 1's whole economy in one answer.
 pub fn poe1_path(league: &str) -> String {
     format!("/poe1/api/economy/current/dense/overviews?league={}&language=en", js::encode_uri_component(league))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::details_id;
+    /// Their pages have the new names since 24 December 2026; the old ones answer 404.
+    #[test]
+    fn renamed_items_have_pages_of_their_new_name() {
+        assert_eq!(["Sanguar Resin", "Sanguar Thread", "Sanguar Oil"].map(|n| details_id(n, None)), ["sanguar-resin", "sanguar-thread", "sanguar-oil"]);
+    }
 }

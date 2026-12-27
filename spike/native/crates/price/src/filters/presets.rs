@@ -18,12 +18,16 @@ const PSEUDO: &str = "filters.preset_pseudo";
 const EXACT: &str = "filters.preset_exact";
 const BULK: &str = "filters.preset_bulk";
 const BASE: &str = "filters.preset_base_item";
+/// The text of an item made from its name.
+pub const VIRTUAL: &str = "VIRTUAL_ITEM";
 const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
 
 /// The presets of an item and which one opens. Fails where today's app throws.
 pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts: &Options) -> Result<Presets, Error> {
     let mut env = Env::new(data, tables, item, 1);
     env.rare_auto_tick = opts.rare_auto_tick;
+    env.map_search = opts.map_search;
+    env.ticks = opts.ticks.clone();
     let mut out = game_presets(&env, opts)?;
     if data.is_poe2() {
         poe2::add_rows(&env, &mut out, opts)?;
@@ -71,7 +75,17 @@ fn game_presets(env: &Env, opts: &Options) -> Result<Presets, Error> {
         let bulk = as_is(BULK, Mode::Bulk)?;
         let blighted = item.info.area.as_ref().is_some_and(|a| a.blighted == Some(true));
         if item.rarity != Some(ItemRarity::Rare) || item.is_unidentified || blighted {
-            return Ok(only(bulk));
+            if !opts.map_search || !map || item.is_unidentified || blighted {
+                return Ok(only(bulk));
+            }
+            let mut props = as_is(PSEUDO, Mode::Props)?;
+            // Known by its name only: there is nothing to sell in bulk, so that search is all of it. It starts blank.
+            if item.raw_text == VIRTUAL {
+                props.filters.quality = None;
+                return Ok(only(props));
+            }
+            let numbered = item.waystone.is_some() && item.rarity == Some(ItemRarity::Magic);
+            return Ok(Presets { active: if numbered { PSEUDO } else { BULK }, presets: vec![props, bulk] });
         }
         let props = as_is(PSEUDO, Mode::Props)?;
         let special = is(item, Chart) && {

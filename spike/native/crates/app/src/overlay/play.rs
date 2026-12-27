@@ -7,6 +7,8 @@ use serde_json::Value;
 use woke_dock::play::{Play, PlayEvent, look};
 use woke_ui::parts::moves;
 
+/// The pinned cards.
+const PINS: &str = "pins.json";
 /// All the overlay keeps for them.
 pub(super) struct Playing {
     pub icons: Entity<Play>,
@@ -18,10 +20,16 @@ pub(super) struct Playing {
 }
 
 /// `test`: a script plays, and clicks by what the log says of where things are.
-pub(super) fn new(settings: woke_dock::Shared, test: bool, features: &woke_feature::Features, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
+/// `brought`: what came over from the app before this one.
+pub(super) fn new(settings: woke_dock::Shared, test: bool, features: &woke_feature::Features, brought: impl FnOnce() -> serde_json::Map<String, Value>, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
     let play = cx.new(|cx| {
         let mut p = Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx);
-        p.stored_pins(super::place::load::<String>("pins.json").as_deref(), cx);
+        let kept = super::place::load::<String>(PINS).or_else(|| {
+            let pins = woke_dock::play::pins_before(brought().get("woke.pins")?.as_str()?)?;
+            super::place::save(PINS, &pins);
+            Some(pins)
+        });
+        p.stored_pins(kept.as_deref(), cx);
         crate::features::icons(features, &mut p, cx);
         if test { p.tell_where() }
         p
@@ -75,7 +83,7 @@ impl Overlay {
             }
             PlayEvent::Undo(own) => self.undone(*own, cx),
             PlayEvent::ShowNews(id) => self.show_news(id, window, cx),
-            PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
+            PlayEvent::Pins(text) => super::place::save(PINS, &Value::from(text.as_str())),
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
             PlayEvent::Keyboard(None) => platform::give_back_keyboard(),
             PlayEvent::Filter(what, arg) => self.filter_from_play(what, arg, window, cx),

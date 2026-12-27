@@ -30,10 +30,10 @@ use woke_net::prices::past::days_text;
 use woke_net::prices::units::ago_phrase;
 use woke_ui::widgets::tip;
 
-const MODES: [(&str, &str, &str, &str); 3] = [
-    ("off", "Automatic", "Moves an item once its new price has held a day.", "Prices move items by themselves once past the step's line for a day (3 days for a doubtful price)"),
-    ("drops", "Ask about drops", "Rises move by themselves. Drops wait for you.", "Rises move by themselves; drops wait here for Apply, Keep or Tomorrow"),
-    ("all", "Ask about every move", "Nothing moves until you Apply it.", "Every move waits here for Apply, Keep or Tomorrow"),
+const MODES: [(&str, &str, &str); 3] = [
+    ("off", "Automatic", "Prices move items by themselves once past the step's line for a day (3 days for a doubtful price)"),
+    ("drops", "Ask about drops", "Rises move by themselves; drops wait here for Apply, Keep or Tomorrow"),
+    ("all", "Ask about every move", "Every move waits here for Apply, Keep or Tomorrow"),
 ];
 const TICK_HELP: &str = "Tick moves, then Apply.\n- [[Shift + Click]] a box to tick every row between it and the last one you clicked.\n- The box on each list header ticks every row in that list.\n- Doubtful rows and rows that would hide an item start unticked.\n- Right-click a ticked row to keep the ticked ones or ask about them tomorrow.";
 
@@ -342,7 +342,7 @@ impl Prices {
             .children(rest).into_any_element())
     }
     fn group(&self, f: Fold, rows: Vec<&Line>, cx: &mut Context<Self>) -> AnyElement {
-        let (id, name, hint) = match f { Fold::Second => ("second", "Needs a second look", "few listings or a 10x rise: never moves by itself"), Fold::Up => ("up", "Going up", "biggest step jump first"), _ => ("down", "Going down", "read these: a drop can hide an item") };
+        let (id, name, hint) = match f { Fold::Second => ("second", "Needs a second look", "few listings or a 10x rise: never moves by itself"), Fold::Up => ("up", "Going up", "biggest step jump first"), _ => ("down", "Going down", "") };
         let (n, ticked, list) = (rows.len(), self.ticks.count(&rows), answers(rows.iter().copied()));
         let ink = if f == Fold::Second { WARN } else { GOLD_HI };
         let open = !self.shut.contains(&f);
@@ -353,7 +353,7 @@ impl Prices {
         } else {
             link("keep-all").child("Keep these").tooltip(tip("Keep every item in this list where it is")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.answer(list.clone(), Answer::Keep, false, cx) }))
         };
-        let head = band(id.into(), open, ink).on_click(cx.listener(move |this, _, _, cx| this.fold(f, cx))).child(tick).child(name).child(badge(n, ink)).child(hint_(hint)).child(div().flex_1()).child(act);
+        let head = band(id.into(), open, ink).on_click(cx.listener(move |this, _, _, cx| this.fold(f, cx))).child(tick).child(name).child(badge(n, ink)).when(!hint.is_empty(), |d| d.child(hint_(hint))).child(div().flex_1()).child(act);
         div().flex().flex_col().flex_none().child(head).when(open, |d| d.children(rows.into_iter().map(|l| self.row(f, l, cx)).collect::<Vec<_>>())).into_any_element()
     }
     /// The items you answered: asked again later, or kept.
@@ -473,23 +473,23 @@ impl Render for Prices {
         let from = at.map_or("waiting for prices".to_string(), |at| format!("prices from {}", ago_phrase(Some(at), self.now.max(at))));
         let head = div().flex().flex_none().items_center().gap(px(12.)).px(px(12.)).pt(px(10.)).pb(px(8.)).border_b_1().border_color(LINE).child(div().label(px(15.)).text_color(GOLD).child("How your filter follows poe.ninja prices"))
             .when(self.saved, |d| d.child(hint_("Saved"))).child(div().flex_1()).child(hint_(from).digits());
-        let modes = div().flex().flex_none().gap(px(6.)).px(px(12.)).py(px(8.)).border_b_1().border_color(LINE).children(MODES.iter().enumerate().map(|(i, (id, name, hint, title))| {
+        let modes = div().flex().flex_none().gap(px(6.)).px(px(12.)).py(px(8.)).border_b_1().border_color(LINE).children(MODES.iter().enumerate().map(|(i, (id, name, title))| {
             let lit = i == mode;
             div().placed(*id).flex().flex_1().min_w_0().flex_col().gap(px(2.)).px(px(8.)).py(px(5.)).border_1().rounded(px(2.)).cursor_pointer().border_color(if lit { ACCENT } else { LINE_STRONG }).bg(if lit { ACCENT_SOFT } else { CHIP_GROUND }).hover(|s| s.border_color(FRAME_HI))
-                .child(div().label(px(14.)).text_color(if lit { GOLD_HI } else { GOLD }).child(*name)).child(div().body(XS).text_color(DIM).child(*hint)).tooltip(tip(*title)).on_click(cx.listener(move |this, _, _, cx| this.set_mode(i, cx)))
+                .child(div().label(px(14.)).text_color(if lit { GOLD_HI } else { GOLD }).child(*name)).tooltip(tip(*title)).on_click(cx.listener(move |this, _, _, cx| this.set_mode(i, cx)))
         }));
         let note = |t: &'static str| div().flex_none().px(px(12.)).py(px(8.)).body(SM).text_color(DIM).child(t);
         let asks = mode > 0;
         let bar = asks.then(|| self.bar(cx));
         let chips = if asks { self.chips(cx) } else { None };
-        let none = (asks && self.lists.waiting.is_empty()).then(|| note("Nothing is waiting for you. A price that would change the step an item shows at shows up here, and the item stays where it is until you answer."));
+        let none = (asks && self.lists.waiting.is_empty()).then(|| note("Price moves that need your answer show here."));
         let mut lists: Vec<AnyElement> = vec![];
         if asks {
             for (f, rows) in review::groups(&self.lists.waiting, self.cat) { lists.push(self.group(f, rows, cx)) }
             for f in [Fold::Later, Fold::Kept] { lists.extend(self.answered(f, cx)) }
         }
         lists.extend(self.soon(cx));
-        let empty = self.days.is_empty().then(|| note("No moves logged yet. From now on, each item that moves to another step by its price, and each one you keep, is listed here by day."));
+        let empty = self.days.is_empty().then(|| note("No moves yet. Items that move to another step, and ones you keep, are listed here by day."));
         let days: Vec<AnyElement> = self.days.iter().map(|(d, n)| self.day(d, *n, cx)).collect();
         div().placed("prices").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).size_full().flex().flex_col().body(MD).child(head).child(modes).children(bar).children(chips)
             .child(div().placed("price-lists").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().children(none).children(lists)

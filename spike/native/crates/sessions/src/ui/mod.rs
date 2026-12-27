@@ -213,7 +213,8 @@ const PAD: gpui::Pixels = px(12.);
 
 impl Render for SessionsWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = div().flex().flex_col().flex_1().min_h_0();
+        // Back to the list from a session. It keeps the button with none open too, as today.
+        let body = div().flex().flex_col().flex_1().min_h_0().on_mouse_down(gpui::MouseButton::Navigate(gpui::NavigationDirection::Back), cx.listener(|this, _, w, cx| { cx.stop_propagation(); this.back_out(w, cx); }));
         let Some(now) = self.of.state() else { return body.h(px(480.)) };
         // Made anew after a fault, it doesn't know of this window.
         let new = !Arc::ptr_eq(&self.now, &now);

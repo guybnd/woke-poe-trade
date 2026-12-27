@@ -27,7 +27,7 @@ impl Panel {
             .child(div().placed("headline").flex_1().min_w_0().truncate().text_size(SM).text_color(words).tooltip(tip(f.headline.clone())).child(f.headline.clone()))
             .map(|d| match &f.side {
                 Side::Numbers(n) => d.child(div().flex().flex_none().gap(px(8.)).num(XS).children(NUMBERS.iter().zip(n).enumerate().map(|(i, ((sign, colour, unit, title), v))|
-                    div().placed(("number", i)).flex().items_center().gap(px(3.)).tooltip(tip(*title)).child(icon(*sign, px(10.)).text_color(*colour)).child(format!("{}{unit}", num(*v)))))),
+                    div().placed(("number", i)).flex().items_center().gap(px(3.)).tooltip(tip(*title)).child(icon(*sign, px(10.)).text_color(*colour)).child(div().when_some(f.meets[i], |d, met| d.text_color(if met { UP } else { DOWN })).child(format!("{}{unit}", num(*v))))))),
                 Side::Uses(n) => d.child(div().flex_none().text_size(XS).text_color(DIM).child(format!("{} {} left", num(*n), if *n == 1. { "use" } else { "uses" }))),
                 Side::None => d,
             });

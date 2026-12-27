@@ -32,10 +32,10 @@ pub fn game_of(g: Game) -> LootGame { if g == Game::Poe2 { LootGame::Poe2 } else
 pub fn market_of(book: &PriceBook, clusters: Option<&Clusters>, league: &str, started: Option<f64>) -> ui::Market {
     let mut out = ui::Market { league: league.into(), at: book.updated_at, ..Default::default() };
     if book.is_empty() { return out }
-    let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else {
-        woke_loot::ninja::snapshot(book, priced(clusters, league), &day1())
-    };
     let now = ui::store::now();
+    let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else {
+        woke_loot::ninja::snapshot(book, priced(clusters, league), &day1(league, started, now))
+    };
     let game = if book.poe2 { LootGame::Poe2 } else { LootGame::Poe1 };
     out.start = league_start(game, &LeagueStart { league, started_at: started, now, off_in: None, settled_in: None }, &snap.items)
         .map(|cap| (cap, ((started.unwrap_or(now) + 3. * 86_400_000. - now) / 86_400_000.).ceil().max(1.) as u32));
@@ -46,8 +46,13 @@ pub fn market_of(book: &PriceBook, clusters: Option<&Clusters>, league: &str, st
 fn priced(clusters: Option<&Clusters>, league: &str) -> Vec<ClusterPrice> {
     clusters.and_then(|c| c.page(league)).and_then(|page| woke_loot::ninja::cluster_page(&page).ok()).unwrap_or_default()
 }
-/// Last league's first days, for what has no price yet.
-fn day1() -> Vec<Price> {
+/// Last league's first days, for what has no price yet in a new league's first week.
+fn day1(league: &str, started: Option<f64>, now: f64) -> Vec<Price> {
+    #[derive(serde::Deserialize)]
+    struct Meta { league: String }
+    let meta = include_str!("../../../../../renderer/src/web/woke/loot-filter/day1-prices.meta.json");
+    let from = serde_json::from_str::<Meta>(meta).map(|m| m.league).unwrap_or_default();
+    if !woke_loot::economy::day1_applies(league, &from, started, now) { return vec![] }
     #[derive(serde::Deserialize)]
     struct Table { items: Vec<(Str, Str, Str, f64)> }
     let table = include_str!("../../../../../renderer/src/web/woke/loot-filter/day1-prices.json");

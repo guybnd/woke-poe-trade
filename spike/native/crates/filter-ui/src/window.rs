@@ -289,7 +289,8 @@ impl Render for Editor {
         let f = self.p.filter.read(cx);
         let (set, dirty, ready, failed) = (woke_ui::look::art(f.poe2()), f.dirty(), f.ready(), f.error.is_some());
         let poe2 = f.poe2();
-        let opens = f.hotkey("editorHotkey").map(str::to_owned);
+        // Naming or removing a profile takes the room the key has, or it would lie over the title.
+        let opens = f.hotkey("editorHotkey").filter(|_| !self.ask.read(cx).any()).map(str::to_owned);
         if self.small {
             return div().placed("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().w(px(SMALL.0)).h(px(SMALL.1)).bg(PANEL_SOLID).occlude()
                 .child(canvas(|_, _, _| (), move |b, _, w, _| art::title_bar(w, set, b)).absolute().size_full())

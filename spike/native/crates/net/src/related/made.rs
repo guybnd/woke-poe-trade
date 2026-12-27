@@ -194,7 +194,7 @@ pub fn make_version(data: &GameData, tips: &Tips, own: &Arc<BaseType>, variant: 
 
 /// Priced by what the copy says, which a name can't stand for.
 const NOT_BY_NAME: [&str; 5] = ["Scrying Orb", "Mercenary Warrant", "Viscera", "Inscribed Ultimatum", "Message in a Bottle"];
-const NO_BASE: [&str; 4] = ["Timeless Jewel", "Map", "Blighted Map", "Blight-ravaged Map"];
+const NO_BASE: [&str; 3] = ["Timeless Jewel", "Blighted Map", "Blight-ravaged Map"];
 const BY_AREA: [&str; 4] = ["Chronicle of Atzoatl", "Mirrored Tablet", "Forbidden Tome", "Expedition Logbook"];
 const AREA_LEVEL: f64 = 83.0;
 
@@ -218,8 +218,10 @@ fn base_item(info: &Arc<BaseType>, poe2: bool) -> Option<ParsedItem> {
     if never || info.trade_tag.is_some() || NO_BASE.contains(&info.ref_name.as_str()) {
         return None;
     }
+    // A plain "Map" says no tier: the highest one, which its box changes.
+    let map_tier = (info.ref_name == "Map").then_some(16.0);
     let item_level = Some(if category == ClusterJewel { 84.0 } else { 86.0 });
-    Some(ParsedItem { category: Some(category), rarity: Some(ItemRarity::Normal), item_level, ..item })
+    Some(ParsedItem { category: Some(category), rarity: Some(ItemRarity::Normal), item_level, map_tier, ..item })
 }
 
 /// What a check of the item reads. None: it can't be checked by name.

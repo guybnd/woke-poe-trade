@@ -220,7 +220,7 @@ impl Entry {
             mins: Min::ALL.into_iter().map(|m| (m, self.min(m))).filter(|m| m.1 > 0.).collect(),
         }
     }
-    pub fn plan(&self) -> plan::Plan { plan::Plan::read(&self.profile()["planner"], self.set.goal) }
+    pub fn plan(&self) -> plan::Plan { plan::Plan::read(&self.profile()["planner"], self.set.farms.goal) }
     /// PoE 2's: a waystone's minimums, and whether a tab lights up what to skip and trims.
     pub fn numbers(&self) -> Vec<(Number, f64)> { Number::ALL.into_iter().map(|n| (n, self.raw["poe2"]["waystone"]["mins"][n.key()].as_f64().unwrap_or(0.))).filter(|n| n.1 > 0.).collect() }
     pub fn bad(&self, tab: &str) -> bool { self.raw["poe2"][tab]["highlight"] == "bad" }

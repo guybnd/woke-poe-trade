@@ -230,7 +230,7 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-169 (both) Head shows item art, the name in its rarity colour and the base under it; an identified unique shows its own art (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-170 (both) An info button turns all help icons on the card on or off; off by default and remembered (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-171 (both) "AL" field sets the area level, 1 to 86; a cleared field is ignored; it's hidden when the item has a Loot row (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
-- [ ] LF-172 (both) "Go to rule" (key G) opens the editor on the item's row or rule; missing when no named rule decides the item (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
+- [ ] LF-172 (both) "Go to rule" (key G) opens the editor on the item's row or rule; missing when no named rule decides the item. Before the first prices are in it says "Loading prices…" and opens the row once they are, or after 5 seconds; with none to come only the first press waits (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-173 (both) Verdict is "✓ Shows", "✗ Hidden", or "? Probably shows" when a rule above might catch it but the copy doesn't say enough (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-174 (both) Banner when the game runs another filter, with "Use mine in game" (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-175 (both) Banner "Your game is still on an older version of this filter. There, this item ..." with "Save" or "Reload", when that version treats the item differently (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
@@ -744,14 +744,14 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## Chancing bases
 
-- [ ] LF-641 (both) "Show bases worth chancing: uniques on them average" switch, on by default, with a line in divines, default 2 (0.1 to 1,000) (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
-- [ ] LF-642 (both) Bases at the line are listed dearest first with average worth and each unique's price and share (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
-- [ ] LF-643 (both) Unticking a base at the line leaves it out; ticking one under it adds it (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
+- [ ] LF-641 (both) "Show bases worth chancing: uniques on them average" switch, on by default, with a line in divines, default 2 (0.1 to 1,000), "or one is worth" and what a single unique must be worth, default 50 (1 to 10,000) (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
+- [ ] LF-642 (both) Bases at either line are listed dearest first with average worth and each unique's price and share; one with a unique over the second number has a gold crown chip, "50 div+" (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
+- [ ] LF-643 (both) Unticking a base at either line leaves it out; ticking one under both adds it (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
 - [ ] LF-644 (both) "Under the line: N bases, N ticked" is folded by default (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
 - [ ] LF-645 (both) A note counts them: "N bases at the line today: N switched off, N added from under the line.", "No base reaches the line today." or "Waiting for poe.ninja prices." (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
 - [ ] LF-646 (both) The average weighs each unique by how often it drops; PoE 2 has no drop weights, so each counts the same (`renderer/src/web/woke/loot-filter/chancing.ts`)
 - [ ] LF-647 (both) Boss, league and recipe uniques never count, chase uniques do; Runemastered and Runeforged bases are left out (`renderer/src/web/woke/loot-filter/chancing.ts`)
-- [ ] LF-648 (both) The rule takes white, unmirrored, uncorrupted bases: size 40, white on green with a green edge, chancing pack sound at 300, a green beam on drop, small green Moon (`renderer/src/web/woke/loot-filter/chancing.ts`)
+- [ ] LF-648 (both) The rule takes white, unmirrored, uncorrupted bases: size 40, white on green with a green edge, chancing pack sound at 300, a green beam on drop, small green Moon; a base with one dear unique has a rule of its own above it, with a gold edge, a yellow beam and a yellow Moon (`renderer/src/web/woke/loot-filter/chancing.ts`)
 - [ ] LF-649 (both) It replaces the reference filter's fixed chancing list; switched off or without prices that list stays (`renderer/src/web/woke/loot-filter/chancing.ts`)
 
 ## Levelling page
@@ -1447,8 +1447,8 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## PoE 2: Chancing bases
 
-- [ ] LF-1239 (PoE 2) Toggle "Show bases worth chancing: uniques on them average", on by default (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
-- [ ] LF-1240 (PoE 2) Field "Chancing line in divines", default 2, allowed 0.1 to 1000 (`renderer/src/web/woke/loot-filter/presets.ts`)
+- [ ] LF-1239 (PoE 2) Toggle "Show bases worth chancing: uniques on them average … div or one is worth … div", on by default (`renderer/src/web/woke/loot-filter/ChancingTab.vue`)
+- [ ] LF-1240 (PoE 2) Field "Chancing line in divines", default 2, allowed 0.1 to 1000; the one for a single unique 50, allowed 1 to 10000 (`renderer/src/web/woke/loot-filter/presets.ts`)
 - [ ] LF-1241 (PoE 2) Each unique on a base counts the same, as PoE 2 has no drop weights (`renderer/src/web/woke/loot-filter/chancing.ts`)
 - [ ] LF-1242 (PoE 2) Boss, league-only and restricted uniques, and ones you left out, do not count (`renderer/src/web/woke/loot-filter/chancing.ts`)
 - [ ] LF-1243 (PoE 2) Runemastered and Runeforged bases are never chancing bases (`renderer/src/web/woke/loot-filter/chancing.ts`)

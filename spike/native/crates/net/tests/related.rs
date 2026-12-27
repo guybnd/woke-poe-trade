@@ -66,7 +66,12 @@ fn compare(game: Game, name: &str) {
     for case in lines {
         let item = parse(&data, case["text"].as_str().unwrap()).unwrap();
         let list = Ask { data: &data, item: &item, book: &book, rates, tips: &tips, no_full_stack: false, has_vaults: true }.list();
-        diff(case["id"].as_str().unwrap(), &case["list"], &shown(&list, &rates), &mut wrong);
+        let mut want = case["list"].clone();
+        // A plain Map opens the map search box, which the app these lists come from didn't have.
+        for row in want["sections"].as_array_mut().into_iter().flatten().filter_map(|s| s["rows"].as_array_mut()).flatten() {
+            if row["name"] == "Map" { row["clickable"] = true.into() }
+        }
+        diff(case["id"].as_str().unwrap(), &want, &shown(&list, &rates), &mut wrong);
         n += 1;
     }
     assert!(n > 0);

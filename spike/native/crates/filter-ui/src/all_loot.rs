@@ -64,7 +64,7 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
     let tuning = c.tuning_id();
     let tunes = tune.then(|| div().flex().flex_none().border_1().border_color(c_(0x4a3c26)).rounded(px(10.)).overflow_hidden().children([
         (TuningId::Std, "Standard", "Standard: each Strictness level shows about what NeverSink's filter does"),
-        (TuningId::Woke, "Woke tuned", "Woke tuned: currency stays through Strict (PoE 2: from 0.2 ex); cheap cards, cheap uniques and plain rares go from Strict; campaign gear goes sooner"),
+        (TuningId::Woke, "Woke tuned", "Woke tuned: currency stays through Strict (PoE 2: from 0.2 ex). Cheap cards, cheap uniques and plain rares go from Strict, campaign gear sooner"),
     ].map(|(t, name, says)| {
         let (lit, f) = (tuning == t, p.filter.clone());
         div().placed(name).px(px(8.)).py(px(1.)).body(XS).cursor_pointer().whitespace_nowrap().text_color(if lit { ACCENT } else { c_(0xa8987a) }).when(lit, |d| d.bg(ca(0xc8a565, 0.18))).when(t == TuningId::Woke, |d| d.border_l_1().border_color(c_(0x4a3c26)))
@@ -131,7 +131,7 @@ pub fn all_loot(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
         .child(div().placed("all").folds(is_open).relative().child(crate::tour::mark("all-open")).flex().flex_none().items_center().gap(px(6.)).cursor_pointer().child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)).text_color(DIM)).child(div().body(MD).bold().text_color(FG).child("All loot"))
             .reach().tooltip(tip(title)).on_click(move |_, _, cx| fold.update(cx, |f, cx| f.fold("all-loot", cx))))
         .child(strictness(p, true, window, cx)).child(div().flex_1())
-        .child(icon_button("palette", '\u{f53f}', if vivid { "Palette: Colourful. Each section its own colours and map icon colour" } else { "Palette: Classic. One ladder and one map icon per class, like the in-game filters players know; each section only colours the edge" })
+        .child(icon_button("palette", '\u{f53f}', if vivid { "Palette: Colourful. Each section its own colours and map icon colour" } else { "Palette: Classic. Each step has one look and one map icon; a section only colours the edge" })
             .when(vivid, |d| d.text_color(ACCENT)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.palette = if c.vivid() { None } else { Some("vivid".into()) }))))
         .when(customs > 0, |d| d.child(div().placed("customs").flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(ACCENT).child(icon('\u{f1de}', XS)).child(customs.to_string())
             .tooltip(tip(format!("Custom steps: {customs} {} not on All loot's steps. Strictness still moves them. Click to list", if customs == 1 { "page or section" } else { "pages and sections" })))

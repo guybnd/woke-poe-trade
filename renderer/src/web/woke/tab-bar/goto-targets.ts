@@ -54,6 +54,7 @@ export const GOTO_SPOTS = {
 export const NEWS_SPOTS: Record<string, string> = {
   'run-timer-leave-out': 'leave-out',
   'loot-chancing-bases': 'loot-chancing',
+  'loot-chancing-chase': 'loot-chancing',
   'loot-always-show-pin': 'loot-pin',
   'loot-base-extra-score': 'base-extra',
   'loot-exceptional-rows': 'exceptional-uniques',

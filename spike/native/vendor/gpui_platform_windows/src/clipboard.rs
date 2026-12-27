@@ -73,7 +73,7 @@ fn get_clipboard_data(format: u32) -> Option<LockedGlobal> {
 }
 
 pub(crate) fn write_to_clipboard(item: ClipboardItem) {
-    let Some(_clip) = ClipboardGuard::open() else {
+    let Some(_clip) = ClipboardGuard::open_to_write() else {
         return;
     };
 
@@ -369,6 +369,17 @@ fn gpui_to_image_format(value: ImageFormat) -> Option<image::ImageFormat> {
 struct ClipboardGuard;
 
 impl ClipboardGuard {
+    /// What the player copies is worth a longer wait than a look: given up, the old text is pasted later.
+    fn open_to_write() -> Option<Self> {
+        let until = std::time::Instant::now() + std::time::Duration::from_millis(250);
+        while std::time::Instant::now() < until {
+            if unsafe { OpenClipboard(None) }.is_ok() {
+                return Some(Self);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Self::open()
+    }
     fn open() -> Option<Self> {
         // Another program can have it open for a moment, as one that keeps what is copied does.
         for _ in 0..5 {

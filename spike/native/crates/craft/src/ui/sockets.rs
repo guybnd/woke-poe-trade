@@ -16,7 +16,7 @@ use woke_ui::places::Placed as _;
 use woke_ui::widgets::{button, tip};
 
 const GROUPS: [(RuneGroup, &str, &str); 6] = [
-    (RuneGroup::Special, "Changes what the item can have", "they change the lists, not only add a line"), (RuneGroup::Legacy, "Legacy runes", "several lines each"), (RuneGroup::Rune, "Runes", "the best tier of each"),
+    (RuneGroup::Special, "Changes what the item can have", ""), (RuneGroup::Legacy, "Legacy runes", "several lines each"), (RuneGroup::Rune, "Runes", "the best tier of each"),
     (RuneGroup::Named, "Named runes", ""), (RuneGroup::Core, "Soul cores", ""), (RuneGroup::Other, "Idols and others", ""),
 ];
 /// A row for two runes needs this much.
@@ -29,9 +29,9 @@ fn note(r: &Rune) -> Option<String> {
     if !e.transform.is_empty() {
         let mut from: Vec<&str> = e.transform.keys().map(|k| &**k).collect();
         from.sort();
-        return Some(format!("Turns {} modifiers to {}: hover to see the item", from.join(", "), e.transform[from[0]]));
+        return Some(format!("Turns {} modifiers to {}", from.join(", "), e.transform[from[0]]));
     }
-    e.unlocks.as_ref().map(|n| format!("Unlocks {n} modifiers: hover to light them under Prefixes and Suffixes"))
+    e.unlocks.as_ref().map(|n| format!("Unlocks {n} modifiers"))
 }
 /// `scroll`: its own, under the two boxes; a unique's is part of its one view.
 pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut App) -> Option<AnyElement> {
@@ -43,12 +43,12 @@ pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut Ap
     let (less, more) = (!i.corrupted && free > 0, !i.corrupted && i.sockets < max);
     let head = head_bar(div().placed("sockets-head"), LG).when(!open, |d| d.border_color(NONE)).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.text_color(GOLD_HI)).on_click(u.click(move || Do::Fold(fold.clone()))).child(caret(open)).child("Socketed").child(grow())
         .child(icon_button("socket-less", '\u{f068}', "Take a free socket off").off(!less).when(less, |d| d.on_click(u.click(|| Do::Sockets(-1)))))
-        .child(div().placed("socket-count").px(px(8.)).border_1().border_color(LINE).bg(ca(0, 0.3)).num(SM).text_color(FG).child(format!("{}/{}", i.sockets - free, i.sockets)).tooltip(tip("Sockets in use, of all")))
+        .child(div().placed("socket-count").px(px(8.)).border_1().border_color(LINE).bg(ca(0, 0.3)).num(SM).text_color(FG).child(format!("{}/{}", i.sockets - free, i.sockets)).tooltip(tip(format!("{free} of {} sockets free. Hover a rune to see it on the item and the DPS change.", i.sockets))))
         .child(icon_button("socket-more", '\u{f067}', format!("Add a socket (up to {max}; most gear has 1 or 2, a Vaal Orb can add one)")).off(!more).when(more, |d| d.on_click(u.click(|| Do::Sockets(1)))));
     let body = open.then(|| {
-        let says = if i.corrupted { "Corrupted: no rune can be added now. Uncorrupt it above to try some.".into() }
-            else if !i.rune_lines.is_empty() { "Its sockets already hold runes (the copy shows their lines, not which runes). Hover one to compare. Add a socket for another, or take these out.".into() }
-            else { format!("{free} of {} sockets free. Hover a rune to see it on the item and the DPS change.", i.sockets) };
+        let says = if i.corrupted { Some("Corrupted: no rune can be added now. Uncorrupt it above to try some.") }
+            else if !i.rune_lines.is_empty() { Some("Has runes the copy doesn't name. Add a socket, or take them out.") }
+            else { None };
         let can_out = !i.corrupted;
         let holds = div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).min_h(px(24.)).body(MD).when(i.runes.is_empty() && i.rune_lines.is_empty(), |d| d.text_color(DIM).child("No rune in it"))
             .children(i.runes.iter().enumerate().map(|(n, r)| div().flex().items_center().gap(px(4.)).child(pic(r, 18., '\u{f3a5}')).child(name_of(("held-rune", n), r)).child(icon_button(("unsocket", n), '\u{f00d}', "Take it out").off(!can_out).when(can_out, |d| d.on_click(u.edit(move || Edit::Unsocket(n)))))))
@@ -72,7 +72,7 @@ pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut Ap
         });
         let groups = GROUPS.iter().filter_map(|(g, title, sub)| part(Fold::Runes(*g), title, sub, b.runes.iter().filter(|r| r.group == *g && !away(r)).collect()))
             .chain(part(Fold::Part(Part::CraftRunes), "Only matter when crafting", "no use on a unique", b.runes.iter().filter(|r| away(r)).collect())).collect::<Vec<_>>();
-        div().relative().flex().flex_col().flex_none().gap(px(8.)).p(px(8.)).child(mark).child(small(says)).child(holds).children(groups)
+        div().relative().flex().flex_col().flex_none().gap(px(8.)).p(px(8.)).child(mark).children(says.map(small)).child(holds).children(groups)
     });
     Some(match (scroll, body) {
         (Some(scroll), Some(body)) => boxed().flex_none().max_h(relative(0.4)).child(head).child(div().relative().flex().flex_col().flex_auto().min_h_0().child(div().placed("sockets").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(scroll).child(body))),

@@ -90,7 +90,7 @@ pub fn ways_to(name: &str, who: &str) -> Vec<String> {
 #[derive(Clone, PartialEq, Debug)]
 pub struct Quest { /** None: the campaign never gives them. */ pub at: Option<(i64, String)>, pub gems: Vec<Given> }
 #[derive(Clone, PartialEq, Debug)]
-pub struct Given { pub name: String, pub level: i64, /** Who sells it; none for a reward. */ pub npc: Option<String> }
+pub struct Given { pub name: String, pub level: i64, /** Who sells it; none for a reward. */ pub npc: Option<String>, /** Who hands out the reward. */ pub giver: Option<String> }
 /// A build's gems by the quest that gives or unlocks each, then those nobody hands out. `who`: a class or an ascendancy.
 pub fn by_quest(names: &[String], who: &str) -> Vec<Quest> {
     let mut seen: Vec<&str> = vec![];
@@ -105,7 +105,8 @@ pub fn by_quest(names: &[String], who: &str) -> Vec<Quest> {
     for (f, level, name) in all {
         let at = f.map(|f| (f.0, f.1.clone()));
         if out.last().is_none_or(|q| q.at != at) { out.push(Quest { at, gems: vec![] }) }
-        out.last_mut().unwrap().gems.push(Given { name: name.into(), level, npc: f.filter(|f| !f.is_reward()).map(|f| f.2.clone()) });
+        let who = |reward: bool| f.filter(|f| f.is_reward() == reward && !f.2.is_empty()).map(|f| f.2.clone());
+        out.last_mut().unwrap().gems.push(Given { name: name.into(), level, npc: who(false), giver: who(true) });
     }
     out
 }

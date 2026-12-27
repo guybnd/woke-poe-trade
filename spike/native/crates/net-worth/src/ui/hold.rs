@@ -189,11 +189,11 @@ pub fn rate_tip(ui: &Ui, i: usize) -> String {
 pub fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, priced: Option<AnyElement>, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Div {
     let (s, on_section) = (&ui.s, |id| words::section_on(&ui.s.set, id));
     let d = |c: f64| ui.amount(c);
-    let (stash, liquid, all) = (n.worth.chaos, n.worth.by_category[0], n.worth.chaos + n.counted);
+    let (stash, liquid, all) = (n.worth.chaos, n.worth.by_category[0] + n.worth.by_category[1], n.worth.chaos + n.counted);
     let total = list(format!("**{}** · {}", d(all), ui.money.raw(all)), [
         format!("**{}** {}", if ui.poe2 { "Public tabs" } else { "Stash" }, d(stash)), format!("**Liquid** {}", d(liquid)),
         if n.counted != 0. { format!("**At Faustus** {} ({} unsold)", d(n.counted), n.listed.count) } else { String::new() },
-        if n.counted != 0. { "A sold listing drops out at the next sales read; its currency counts once you collect it (twice if you collect before that read)".into() } else { String::new() },
+        if n.counted != 0. { "Sold listings drop out at the next sales read. Their currency counts once you collect it, twice if you collect before that read.".into() } else { String::new() },
     ]);
     let (label, since) = glance::since(s.since_day.as_deref(), s.hours.at);
     let t = s.hours.today();

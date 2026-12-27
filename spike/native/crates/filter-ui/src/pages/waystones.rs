@@ -25,22 +25,10 @@ impl Render for Page {
 pub fn tier_words(from: i64, poe2: bool) -> String {
     match from { ..=1 => "every tier".into(), 17.. => if poe2 { "none".into() } else { "none (special maps only)".into() }, n => format!("tier {n}") }
 }
-pub fn note(is_on: bool, from: i64, poe2: bool) -> String {
-    match (poe2, is_on, from) {
-        (true, false, _) => "Off: waystones show by their tier. At Uber strict and up, Strictness still hides normal and magic ones far under your map.".into(),
-        (true, _, ..=1) => "Every waystone shows.".into(),
-        (true, _, 17..) => "Plain waystones hide. Corrupted 7-mod and enchanted ones still show.".into(),
-        (true, _, n) => format!("Waystones under tier {n} hide. Corrupted 7-mod and enchanted ones still show."),
-        (false, false, _) => "Off: the filter's plain map rules decide.".into(),
-        (false, _, ..=1) => "Every map shows.".into(),
-        (false, _, 17..) => "Every normal map hides. Special maps still show.".into(),
-        (false, _, n) => format!("Normal maps under tier {n} hide. Special maps still show."),
-    }
-}
 
 pub fn map_from(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
     let f = p.filter.read(cx);
-    let (is_on, from, poe2) = (f.currency().on, f.currency().map_from, f.poe2());
+    let (from, poe2) = (f.currency().map_from, f.poe2());
     let filter = p.filter.clone();
     let set = on(move |n: f64, _: &mut Window, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.map_from = n as i64)));
     let (now, track) = slider("map-from", from as f64, Range { min: 1., max: 17., step: 1. }, false, set, window, cx);
@@ -52,7 +40,7 @@ pub fn map_from(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
         .child(div().flex().flex_wrap().gap(px(3.)).children((1..=16).map(|t| {
             div().w(px(26.)).flex().justify_center().py(px(2.)).border_1().border_color(c(0xc8c8c8)).bg(c(0x141414)).text_color(c(0xebebeb)).body(XS).when(t < now, |d| d.opacity(0.35).line_through()).child(t.to_string())
         })))
-        .child(div().body(SM).text_color(DIM).child(note(is_on, now, poe2))).into_any_element()
+        .into_any_element()
 }
 
 #[cfg(test)]
@@ -61,8 +49,5 @@ mod tests {
     #[test]
     fn words_for_a_tier() {
         assert_eq!((tier_words(1, false), tier_words(12, true), tier_words(17, false), tier_words(17, true)), ("every tier".into(), "tier 12".into(), "none (special maps only)".into(), "none".into()));
-        assert_eq!(note(true, 14, false), "Normal maps under tier 14 hide. Special maps still show.");
-        assert_eq!(note(false, 14, false), "Off: the filter's plain map rules decide.");
-        assert_eq!(note(true, 17, true), "Plain waystones hide. Corrupted 7-mod and enchanted ones still show.");
     }
 }

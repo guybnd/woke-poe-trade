@@ -43,7 +43,7 @@ fn spot(name: &str, cx: &App) -> Option<Bounds<Pixels>> {
 struct Step { title: &'static str, at: &'static [&'static str], text: &'static str }
 static STEPS: [Step; 6] = [
     Step { title: "All loot", at: &["all"], text: "One set of step prices for everything. Open it and drag a handle to see more or less. Click a step's dot to turn it off." },
-    Step { title: "Custom steps", at: &["page-steps"], text: "Pages and sections (Customize) can have custom steps. Move one and it wins over All loot. Its undo arrow follows All loot again." },
+    Step { title: "Custom steps", at: &["page-steps"], text: "Under Customize, a page or section gets its own steps. They win over All loot. The undo arrow goes back to All loot." },
     Step { title: "Steps", at: &["all-steps", "all-open"], text: "Small, Normal, Decent, Big, Tink. Each is bigger and louder. Decent and up get a beam." },
     Step { title: "Section choice", at: &["mode"], text: "By price estimate follows the step prices. Always show or Always hide sets the whole section, whatever the price." },
     Step { title: "Gear", at: &["tab-gear"], text: "Base ranks put the best bases first, in groups. Weights say which mods make a rare worth a look." },
@@ -77,7 +77,7 @@ struct Tile { name: &'static str, text: &'static str, picture: Picture, show: Sh
 const fn t(name: &'static str, text: &'static str, picture: Picture, show: Show) -> Tile { Tile { name, text, picture, show, open: false } }
 static TILES: [Tile; 7] = [
     t("All loot", "One set of step prices for everything. Drag a handle; click a step's dot to turn it off.", Picture::Steps, Show::At(Tab::Loot, "all")),
-    t("Custom steps", "Each page, and each section, can have custom steps. It wins over All loot; undo follows it again.", Picture::Steps, Show::At(Tab::Loot, "page-steps")),
+    t("Custom steps", "A page or section can have its own steps. They win over All loot until you undo them.", Picture::Steps, Show::At(Tab::Loot, "page-steps")),
     Tile { open: true, ..t("Steps", "Small to Tink: bigger, louder, a beam from Decent up.", Picture::Steps, Show::At(Tab::Loot, "all-steps")) },
     t("Section choice", "By price estimate, Always show or Always hide, for a whole section.", Picture::Mode, Show::At(Tab::Loot, "mode")),
     t("Alt+F", "On an item in game: why it shows, and its step on keys 0 to 5. Ctrl+Z undoes.", Picture::Keys, Show::Sample),

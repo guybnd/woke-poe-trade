@@ -215,15 +215,18 @@ fn buttons(e: &Entry, poe2: bool, acts: Acts, cx: &App) -> Div {
         .child(div().flex().gap(px(2.)).py(px(3.)).children(strip))
 }
 
-pub(crate) fn layer<V: MenuHost>(m: &ItemMenu, unit: PriceUnit, poe2: bool, cx: &mut Context<V>) -> AnyElement {
+/// `within`: the window it may reach past; none on the related list, which feels the mouse its own way.
+pub(crate) fn layer<V: MenuHost>(m: &ItemMenu, within: Option<&super::frame::Frame>, unit: PriceUnit, poe2: bool, cx: &mut Context<V>) -> AnyElement {
     let item = m.item.as_ref().map(|e| strip(e, poe2, cx));
     let units = m.units.then(|| unit_switch::<V>(unit, poe2, |this, unit, cx| this.show_in(unit, cx), cx)
         .when(item.is_some(), |d| d.border_t_1().border_color(LINE)));
     let wide = item.is_some();
-    deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::menu("menu comes", 
+    let menu = woke_ui::parts::moves::menu("menu comes", 
         woke_ui::widgets::on_sheet(div().placed("item-menu").occlude().min_w(px(if wide { 320. } else { 200. })).max_w(px(420.)).p(px(4.)).flex().flex_col()
             .body(MD).text_color(FG)
-            .children(item).children(units)).shuts_beside(cx, |this, _| this.item_menu().take().is_some())))).with_priority(10).into_any_element()
+            .children(item).children(units)).shuts_beside(cx, |this, _| this.item_menu().take().is_some()));
+    let menu = match within { Some(f) => f.reaches(menu).into_any_element(), None => menu.into_any_element() };
+    deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(menu)).with_priority(10).into_any_element()
 }
 
 /// Items by name for the tools' own windows (`woke_ui::parts::item`). One is of

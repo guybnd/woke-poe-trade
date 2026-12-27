@@ -272,7 +272,7 @@ pub fn describe(s: &Shared) -> String {
     let presets = of(&s.presets);
     let on = |k: &str, p: &Value| match k {
         "look" | "clusterPrices" => false,
-        "chancing" => p["on"] != true || p["div"].as_f64() != Some(2.0),
+        "chancing" => p["on"] != true || p["div"].as_f64() != Some(2.0) || p["chase"].as_f64().is_some_and(|v| v != 50.0),
         _ => p["on"] == true,
     };
     let presets = presets.as_object().map_or(0, |m| m.iter().filter(|(k, p)| on(k, p)).count());

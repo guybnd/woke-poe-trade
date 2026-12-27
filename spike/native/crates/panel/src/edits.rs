@@ -97,6 +97,8 @@ impl TickChoices {
     pub fn get(&self, f: &StatFilter) -> Option<bool> { self.kept().get(f) }
     /// For the checks until the settings are read again.
     fn set(&self, f: &StatFilter, choice: Option<bool>) { self.kept().set(&mut serde_json::Value::Null, f, choice) }
+    /// A new check's rows are picked with them in mind.
+    pub fn count_in(&self, o: woke_price::filters::Options) -> woke_price::filters::Options { woke_price::filters::Options { ticks: self.kept().all(), ..o } }
     /// Lays the choices over a new check.
     pub fn apply(&self, stats: &mut [FilterOrGroup]) { self.kept().apply(stats) }
 }

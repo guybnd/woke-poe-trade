@@ -153,8 +153,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let read = known.then_some(s.listed.read_at);
     let since = |yes: &str, no: &'static str| div().body(SM).text_color(DIM).child(read.map_or(no.to_string(), |a| format!("{yes} {}", ago_phrase(a, ui.now))));
     let mut all = vec![if poe2 {
-        line(div()).justify_between().gap(px(12.)).child(div().id("source").body(SM).text_color(DIM).child("From your public tabs' price notes · synced hourly, so listed days are rough")
-            .tooltip(tip("Each hourly sync reads priced items again: a reprice shows on the next. A new note on an item already read shows within a day. Listed days are rough"))).child(since("Synced", "Not synced yet"))
+        line(div()).child(since("Synced", "Not synced yet").id("source").tooltip(tip("Reprices show on the next hourly sync, new notes within a day. Listed days are rough")))
     } else {
         let f = ui.clone();
         line(div()).justify_between().gap(px(12.)).child(toggle("listed-auto", s.set["listedAuto"] != false, "Auto-refresh in hideout · every 30 min", on(move |on: bool, _: &mut Window, _: &mut App| f.set("listedAuto", on)))
@@ -240,7 +239,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             Col::new("suggest", "Suggest").part(1.2).right().title("poe.ninja's price now, for the whole stack. Dim is rough: its rolls, corruption or a thin market (!) move the price"),
             Col::new("versus", "vs ninja").part(1.2).right().title("Your asking price against poe.ninja's"),
             Col::new("cheapest", "Cheapest?").part(2.).right().title("Still cheapest? Price check a listing with its own mods to rank your price, then set a new one at the foot. The bolt searches by name only"),
-            Col::new("listed", "Listed").part(0.9).right().title(if poe2 { format!("Since a sync first saw it listed, or the trade site's time if older. A reprice doesn't reset it. Rough (hourly sync). Orange: {d}+ days") } else { format!("Since you first listed it (a reprice doesn't reset it). Orange: {d} days or more") }),
+            Col::new("listed", "Listed").part(0.9).right().title(if poe2 { format!("Days since a sync first saw it, or the trade site's time if older. Rough: syncs are hourly. Repricing doesn't reset it. Orange: {d}+ days") } else { format!("Since you first listed it (a reprice doesn't reset it). Orange: {d} days or more") }),
         ];
         all.push(v.up.table.heads(&cols, sort_of(ui), { let (f, top) = (ui.clone(), v.up.table.clone()); on(move |to: Sort, _: &mut Window, _: &mut App| { top.top(); f.set("listedSort", serde_json::json!({ "key": to.by, "dir": if to.down { "desc" } else { "asc" } })) }) }).into_any_element());
         if shown.is_empty() {

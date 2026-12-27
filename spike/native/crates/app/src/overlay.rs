@@ -183,7 +183,7 @@ impl Books {
         self.check_item(woke_panel::by_name::made(&self.kit.data, info).ok_or("It can't be checked by its name.")?, league)
     }
     /// What a tool or a paste asks for. Off the window's thread too.
-    fn check_asked(&self, text: &str, item: &serde_json::Value, league: &str) -> Result<Check, String> {
+    pub(crate) fn check_asked(&self, text: &str, item: &serde_json::Value, league: &str) -> Result<Check, String> {
         if item.is_null() { return self.check(text, league) }
         self.check_item(woke_panel::by_name::asked(&self.kit.data, text, item)?, league)
     }
@@ -191,7 +191,7 @@ impl Books {
     pub fn check_item(&self, item: ParsedItem, league: &str) -> Result<Check, String> { self.check_in(Arc::new(item), league, None) }
     /// `last`: the currency a check of the same item had, which it keeps, "any" too.
     fn check_in(&self, item: Arc<ParsedItem>, league: &str, last: Option<Option<String>>) -> Result<Check, String> {
-        let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &self.kit.player().options(league, last)).map_err(|e| e.to_string())?;
+        let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &self.kit.choices.count_in(self.kit.player().options(league, last))).map_err(|e| e.to_string())?;
         // A Valdo map with no mods is made up ("valdo headhunter" in Ctrl + Space): with or without the Void mod.
         if item.map_completion_reward.is_some() && item.new_mods.is_empty() && !item.mods_lost {
             for s in presets.presets.iter_mut().flat_map(|p| &mut p.stats) { woke_price::maps::valdo::any_void(s) }
@@ -441,7 +441,7 @@ impl Overlay {
                 self.marks_know(cx);
             }
             Event::Focus { game, overlay } => {
-                if overlay { self.host.tabs().overlay_used() }
+                if overlay { self.host.tabs().overlay_used(); self.want_prices() }
                 // Gone from the overlay, the search goes with it; on its way there it stays.
                 if !overlay && self.active { self.shut_search(cx) }
                 if overlay != self.active { self.layers.turned(overlay, Instant::now()) }
@@ -496,6 +496,7 @@ impl Overlay {
                 self.say(format!("the key for {target} came too late, so it does nothing"));
                 if came.opening.is_none() { self.was_stuck(cx) }
             }
+            Event::Busy(ms) => std::thread::sleep(Duration::from_millis(ms as u64)),
             Event::LetGo(n) => {
                 if !self.active { self.shut_search(cx) }
                 platform::heard_let_go(n)
@@ -542,7 +543,8 @@ impl Overlay {
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
             Event::MouseOver(ids) => { self.carried_over(&ids, cx); self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)) }
-            Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
+            // A card of the dock may show prices.
+            Event::Pressed { id, right } => { self.want_prices(); self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)) }
             Event::SiteKey => self.leave(cx),
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
             // A tooltip left over the game takes the mouse while it's held. With the overlay open it hears the key itself.
@@ -1082,7 +1084,7 @@ impl Overlay {
     /// The overlay's own key puts it away, whatever has the keyboard.
     fn own_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
         // Still held, or pressed again before the overlay is gone: the thread that has the keyboard's word tells which.
-        if e.is_held || platform::own_key_waits() { platform::own_key(e.is_held) } else { platform::own_key_took(); self.leave(cx) }
+        if e.is_held || platform::own_key_waits(self.active) { platform::own_key(e.is_held) } else { platform::own_key_took(); self.leave(cx) }
     }
     /// A click beside everything, or the overlay's own key: back to the game.
     #[track_caller]
@@ -1177,7 +1179,7 @@ impl Overlay {
                     // What reading the item data and starting up left behind.
                     let _ = this.update(cx, |this, cx| this.give_back(cx));
                     cx.background_executor().timer(Duration::from_secs(20)).await;
-                    let memory = cx.background_spawn(async { crate::memory::weigh().0 }).await;
+                    let memory = cx.background_spawn(async { crate::memory::weigh_known() }).await;
                     let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
                 }).detach();
                 cx.notify();
@@ -1193,12 +1195,14 @@ impl Overlay {
         }).detach();
     }
 
+    /// Someone looks at prices, or is about to: they are brought up to date, if it's time.
+    fn want_prices(&self) { if let Some((m, _)) = &self.market { m.prices.want() } }
     /// Prices stay fresh with no window open, while a tool that follows them is on.
     fn keep_prices(&self) {
         let Some((market, _)) = &self.market else { return };
         let s = self.settings.borrow();
         // Today's widgets that ask for prices while they are hidden.
-        let tools: &[&str] = if self.game == Game::Poe2 { &["woke-market-tracker", "woke-loot-filter", "woke-trade"] } else { &["woke-market-tracker", "woke-lab-gems", "woke-scarab-flip"] };
+        let tools: &[&str] = if self.game == Game::Poe2 { &["woke-market-tracker", "woke-loot-filter", "woke-trade"] } else { &["woke-market-tracker", "woke-loot-filter", "woke-lab-gems", "woke-scarab-flip"] };
         market.prices.keep(tools.iter().any(|t| s.widget_on(t)));
     }
     fn drop_market(&mut self) {
@@ -1909,6 +1913,7 @@ impl Overlay {
                 return Some(View::Odd(odd));
             }
         };
+        self.want_prices();
         let ask = self.host_ask();
         // The picture under the mouse at the key press, for which unique an unidentified one is.
         let host = self.host.clone();
@@ -2211,15 +2216,16 @@ impl Overlay {
                 // Under a tool's window: a click brings it up.
                 let back = cx.entity().downgrade();
                 let up = || { let me = back.clone(); woke_window::pressed(move |_, cx| { let _ = me.update(cx, |this, cx| this.raise(Layer::Check, cx)); }) };
-                let stand = |left: f32| div().on_mouse_up(BACK, { let me = back.clone(); move |_, _, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); } }).occlude().absolute().left(px(left)).top(px(f.top as f32));
+                let go_back = || { let me = back.clone(); woke_window::let_go_back(move |_, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); }) };
+                let stand = |left: f32| div().occlude().absolute().left(px(left)).top(px(f.top as f32));
                 // The list towards the screen's middle, and with a dragged window.
                 let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 };
                 div().absolute().size_full().children(circle)
                     .child(stand(f.left as f32).w(px(f.width as f32)).child(woke_window::site::over_as(sites::CHECK))
                         .child(look::check(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
                             w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
-                        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()).child(up()))
-                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::check(z, s)).child(up())))
+                        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()).child(up()).child(go_back()))
+                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::check(z, s)).child(up()).child(go_back())))
             }
             Shown::Rule { card, right } => {
                 // Beside the game's side panel, half way down.
@@ -2229,7 +2235,7 @@ impl Overlay {
             Shown::Ready => {
                 let s = self.settings.borrow();
                 let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
-                div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(look::window(self.panel_zoom(), woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), self.game == Game::Poe2)))
+                div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(look::window(self.panel_zoom(), woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), &crate::updates::version(), self.game == Game::Poe2)))
             }
             Shown::Card { card, mouse, size, side, side_size, .. } => {
                 let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
@@ -2244,8 +2250,10 @@ impl Overlay {
                         w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                     }, |_, _, _, _| ()).absolute().size_full()
                 };
-                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(on.card.x).top(on.card.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)))
-                    .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(on.lists.x).top(on.lists.y).child(look::check(z, side.clone())).child(measure(side_size)))
+                let back = cx.entity().downgrade();
+                let go_back = || { let me = back.clone(); woke_window::let_go_back(move |_, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); }) };
+                div().absolute().size_full().child(div().occlude().absolute().left(on.card.x).top(on.card.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)).child(go_back()))
+                    .child(div().occlude().absolute().left(on.lists.x).top(on.lists.y).child(look::check(z, side.clone())).child(measure(side_size)).child(go_back()))
             }
         };
         Some(place.opacity(solid).into_any_element())
@@ -2461,7 +2469,9 @@ pub fn run(args: &[String]) {
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| { let to = this.front_focus(cx).unwrap_or_else(|| this.keys.clone()); w.focus(&to, cx) }),
             ];
-            let play = play::new(settings.clone(), log && told, &host.features, window, cx);
+            let play = play::new(settings.clone(), log && told, &host.features, || host.setup.page_storage(), window, cx);
+            let pinned = host.with_looks(looks::pinned);
+            play.icons.update(cx, |p, cx| p.pin_scale(pinned, cx));
             let kept = kept::new(cx);
             let search = search::new(window, cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);

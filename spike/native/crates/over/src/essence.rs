@@ -103,7 +103,7 @@ fn colour(v: Verdict) -> Rgba { match v { Verdict::Corrupt => CORRUPT, Verdict::
 
 fn best_case(complete: bool) -> String {
     let rough = if complete { "" } else { " Some prices are missing, so this is a rough figure." };
-    format!("Best case: every essence goes up a tier, or one Misery, Envy, Dread or Scorn becomes the priciest corruption-only essence. The odds aren't published, so this is what it can reach, not what to expect.{rough}")
+    format!("Best case, not the average: every essence goes up a tier, or one Misery, Envy, Dread or Scorn becomes the priciest corruption-only essence. No odds are published.{rough}")
 }
 
 impl Draw<'_> {

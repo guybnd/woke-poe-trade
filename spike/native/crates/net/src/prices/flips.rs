@@ -72,7 +72,7 @@ const NONE: Family = Family { id: "", label: "", noun: "", kind: "", methods: &[
 pub static FAMILIES: [Family; 8] = [
     Family {
         id: "threads", label: "Threads", noun: "thread", kind: "Thread", methods: &[vendor(true)], unmeasured: true, short: "None measured", opener: Some("Frayed Thread"),
-        source: "Weights: none measured yet, so every Thread counts as equally likely.",
+        source: "Weights: none measured yet.",
         low_confidence: Some("Low confidence: no measured weights yet, so the average leans on your own weights from Settings."), ..NONE
     },
     // The recipe says only "random", so the same type can come back.
