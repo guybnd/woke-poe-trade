@@ -1,10 +1,12 @@
 // Puts the art and fonts of today's app in out/assets, for the native app to read.
 // Images are copied as they are. Inter ships as woff, which DirectWrite can't read from
 // memory, so it is unpacked to plain OpenType.
+// --if-changed: only when something it is made from is different since the last time.
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -50,6 +52,17 @@ const worktrees = () => execFileSync('git', ['worktree', 'list', '--porcelain'],
 const wanted = ['@fontsource/inter', '@fontsource/jetbrains-mono', '@fortawesome/fontawesome-free'], has = r => wanted.every(w => fs.existsSync(path.join(r, 'node_modules', w)))
 const npm = path.join(has(renderer) ? renderer : worktrees().find(has) ?? renderer, 'node_modules')
 
+// What git has of all this is made from, and what isn't committed yet.
+const from = ['public/images', 'src/assets/font', 'package-lock.json'].map(f => path.join(renderer, f)).concat(here), note = out + '.from'
+function made () {
+  const git = (...a) => execFileSync('git', ['ls-files', ...a, '--', ...from], { cwd: here, encoding: 'utf8', maxBuffer: 1 << 28 })
+  const loose = git('-mo', '--exclude-standard').split('\n').filter(Boolean).map(f => { const s = fs.statSync(path.resolve(here, f), { throwIfNoEntry: false }); return `${f} ${s?.size} ${s?.mtimeMs}` })
+  return createHash('sha256').update(git('-s') + loose.join('\n')).digest('hex')
+}
+let now; try { now = made() } catch {}
+if (process.argv.includes('--if-changed') && now && fs.existsSync(path.join(out, 'fonts')) && fs.existsSync(note) && fs.readFileSync(note, 'utf8') === now) process.exit()
+if (!has(path.dirname(npm))) throw new Error('No fonts here: run "npm ci" in renderer first.')
+fs.rmSync(note, { force: true })
 fs.rmSync(out, { recursive: true, force: true })
 fs.mkdirSync(path.join(out, 'fonts'), { recursive: true })
 const inter = path.join(npm, '@fontsource/inter/files')
@@ -67,4 +80,5 @@ const images = path.join(renderer, 'public/images')
 for (const d of ['poe-ui', 'maps', 'poe2-ui', 'item-frame', 'poe2-gem-art', 'poe2-skill-icons', 'quest-art', 'poe2-art', 'art', 'runeshape', 'app-icons', 'tag-icons', 'timeless', 'legacy', 'bestiary']) fs.cpSync(path.join(images, d), path.join(out, 'images', d), { recursive: true, filter: s => !s.endsWith('.md') })
 fs.cpSync(path.join(images, 'poe2'), path.join(out, 'images/poe2'), { recursive: true, filter: s => !/\.\w+$/.test(s) || /(chaos|divine|exa)\.png$/.test(s) })
 for (const f of fs.readdirSync(images)) if (/\.(png|webp|svg|jpg)$/.test(f)) fs.copyFileSync(path.join(images, f), path.join(out, 'images', f))
+if (now) fs.writeFileSync(note, now)
 console.log('assets in', out)

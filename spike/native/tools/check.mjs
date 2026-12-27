@@ -86,7 +86,7 @@ async function pictures (program, only) {
   fs.rmSync(last, { recursive: true, force: true })
   if (fs.existsSync(now)) fs.renameSync(now, last)
   fs.mkdirSync(now, { recursive: true })
-  if (!fs.existsSync(path.join(native, 'out/assets/fonts'))) await run(process.execPath, ['tools/assets/pack.mjs'])
+  await run(process.execPath, ['tools/assets/pack.mjs', '--if-changed'])
   const r = await run(program.file, ['--ignored', '--exact', 'pictures::draw', '--nocapture', '--test-threads=1'], { cwd: program.dir, env: { ...process.env, WOKE_NATIVE_KEPT: kept(), WOKE_PICTURES: [now, ...only].join('|') } })
   const names = fs.readdirSync(now).filter(f => f.endsWith('.png')).map(f => f.slice(0, -4))
   // Those not drawn this time keep the picture they had, to compare with the next time.
