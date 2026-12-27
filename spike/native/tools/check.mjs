@@ -26,6 +26,7 @@ import { alike } from './test/png.mjs'
 import { asked, onGithub, stopGithub } from './github.mjs'
 import { devbox, onDevbox } from './devbox.mjs'
 import { canRun, madeFrom, outOfDate } from './dock-data.mjs'
+import { args as testing, failed as failedOf, runnerTests } from './script-tests.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const LIMIT = 60
@@ -113,7 +114,7 @@ export const there = (argv, message) => { const rest = [...argv, ...asked(messag
 export function left (which, was, all = modules()) {
   const { files, a, done } = picked(which, all, was)
   const skip = a.tests.filter(m => done.has(m))
-  return { need: onWindows(files, a.tests).filter(m => !done.has(m)), skip, nothing: skip.length > 0 && skip.length === a.tests.length && !madeFrom(files) }
+  return { need: onWindows(files, a.tests).filter(m => !done.has(m)), skip, nothing: skip.length > 0 && skip.length === a.tests.length && !madeFrom(files) && !runnerTests(files).length }
 }
 
 async function main (argv) {
@@ -166,6 +167,12 @@ async function check (argv) {
     const old = canRun() ? await outOfDate(run) : 'The toolbar\'s data has to be compared, and renderer/node_modules isn\'t here: node tools/check.mjs --devbox does it.'
     if (old) { console.log(old); return 1 }
     console.log('The toolbar\'s data matches the website\'s code.')
+  }
+  const scripts = windows ? [] : runnerTests(files)
+  if (scripts.length) {
+    const r = await run(process.execPath, testing(scripts))
+    console.log(`${r.code ? `${failedOf(r.out) || r.out.slice(-30).join('\n')}\nFAILED` : 'Fine'} in ${Math.round(r.ms / 1000)} s: ${scripts.join(', ')}`)
+    if (r.code) return 1
   }
   if (windows && (!here.length || here.some(m => !all[m]))) { console.log(`NOTHING WAS TESTED: --windows needs modules by name, not "${windows}".`); return 1 }
   if (!wanted.length && !windows) { console.log('No module changed: nothing to check.'); return 0 }

@@ -20,7 +20,7 @@ import { passed, remember, sum } from './passed.mjs'
 import { keep, lines, note, now } from './times.mjs'
 import { devbox } from './devbox.mjs'
 import { madeFrom } from './dock-data.mjs'
-import { runScriptTests } from './script-tests.mjs'
+import { runnerTests, runScriptTests } from './script-tests.mjs'
 import { affected, changedFiles, modules } from './affected.mjs'
 
 const TARGET = 'native-release-prep', ROUNDS = 6
@@ -29,9 +29,9 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** What turn.mjs ends with when it didn't build: the game is open, or its patience was over. */
 const BUSY = [3, 4]
 const here = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
-const check = theirs => { const box = devbox(native), { files } = changedFiles(['--base', theirs]), code = (box && !box.host) || madeFrom(files) ? 3 : here(); if (!BUSY.includes(code)) return code; return spawnSync(process.execPath, ['tools/check.mjs', '--both', '--joined', '--onto', theirs], { cwd: native, stdio: 'inherit' }).status ?? 1 }
+const check = theirs => { const box = devbox(native), { files } = changedFiles(['--base', theirs]), code = (box && !box.host) || madeFrom(files) || runnerTests(files).length ? 3 : here(); if (!BUSY.includes(code)) return code; return spawnSync(process.execPath, ['tools/check.mjs', '--both', '--joined', '--onto', theirs], { cwd: native, stdio: 'inherit' }).status ?? 1 }
 
-const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || madeFrom(files) || files.some(f => f.endsWith('Cargo.lock')) }
+const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || madeFrom(files) || runnerTests(files).length > 0 || files.some(f => f.endsWith('Cargo.lock')) }
 
 /** `test`: 0 when the tests passed, for the test of this. `scripts`: the same for the script tests, by the files that changed. */
 export function join (cwd, { dry = false, test = check, scripts = () => 0, reaches, say = console.log } = {}) {
