@@ -99,7 +99,11 @@ fn until(what: &str, h: &Handle<Sessions>, f: impl Fn(&State) -> bool) -> Arc<St
     }
 }
 fn log(app: &Fake, path: &str, poe2: bool) -> Opened { Opened { path: path.into(), poe2, id: 1, at: app.file.lock().unwrap().len() as u64 } }
-fn now() -> i64 { woke_base::time::now_ms() / 1000 * 1000 }
+/// One moment for the whole run: lines written so many seconds apart stay that far apart when a second passes in between.
+fn now() -> i64 {
+    static NOW: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *NOW.get_or_init(|| woke_base::time::now_ms() / 1000 * 1000)
+}
 /// A line written so many seconds ago.
 fn ago(s: i64, text: &str) -> String {
     let at = now() - s * 1000;
