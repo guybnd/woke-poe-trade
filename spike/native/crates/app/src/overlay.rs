@@ -783,8 +783,6 @@ impl Overlay {
             DockEvent::Near(kind) => if kind == "woke-loot-filter" { self.filter_from_play("near", "", window, cx) },
             DockEvent::Peek { id, kind } => self.next_time(*id, kind, cx),
             DockEvent::Page(what) => self.dock_page(what, cx),
-            DockEvent::Updates => self.settings_at(serde_json::json!({ "page": "install", "find": "Version" }), cx),
-            DockEvent::Restart => if !crate::updates::install_now() { self.end(true, cx) },
             DockEvent::Paste(text) => {
                 let at = self.beside_dock(window, cx);
                 self.check_asked(text.clone(), serde_json::Value::Null, at, window, cx);
@@ -940,12 +938,11 @@ impl Overlay {
                 self.dock.update(cx, |_, cx| cx.notify());
             }
             Word::Update(state) => {
-                use woke_dock::Update;
                 let (fetching, waits) = (woke_install::update::fetching(&state), woke_install::update::waiting(&state));
-                // Further along is the dock's alone: nothing else draws again for each percent.
+                // Further along is its icon's alone: nothing else draws again for each percent.
                 let only_further = fetching.as_ref().is_some_and(|f| f.1.is_some());
-                let update = fetching.map(|(version, part)| Update::Fetching { version, part: part.map(|p| p as f32) }).or(waits.map(|(version, _)| Update::Ready { version }));
-                self.dock.update(cx, |d, cx| d.set_update(update, cx));
+                let update = fetching.map(|(version, part)| serde_json::json!({ "version": version, "part": part })).or(waits.map(|(version, _)| serde_json::json!({ "version": version, "ready": true })));
+                self.play.icons.update(cx, |p, cx| p.tell("update", "state", &update.unwrap_or_default(), cx));
                 if only_further { return }
                 self.notices.update = woke_install::update::waiting(&state).map(|(version, when)| notices::Update { version, when });
                 self.notices.there_is = woke_install::update::there_is(&state).map(|(there, then)| (there.into(), then.into()));

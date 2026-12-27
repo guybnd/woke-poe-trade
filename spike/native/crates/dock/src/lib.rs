@@ -55,22 +55,6 @@ pub enum DockEvent {
     Peek { id: i64, kind: String },
     /// For the page: a look it keeps.
     Page(Value),
-    /// The icon of an update on its way: its page in the settings.
-    Updates,
-    /// The icon of an update that is here: start again on it.
-    Restart,
-}
-/// An update on its way, or here and waiting for a restart. It has its own icon at the end of the row.
-#[derive(Clone, PartialEq, Debug)]
-pub enum Update { Fetching { version: String, /** 0 to 1, once known. */ part: Option<f32> }, Ready { version: String } }
-impl Update {
-    fn says(&self) -> String {
-        match self {
-            Update::Fetching { version, part: None } => format!("Downloading {version}"),
-            Update::Fetching { version, part: Some(p) } => format!("Downloading {version} · {:.0}%", p * 100.),
-            Update::Ready { version } => format!("Restart to update to {version}"),
-        }
-    }
 }
 /// How a priced item looks: the picture's address, and its tooltip.
 pub struct ItemLook { pub icon: String, pub tip: Rc<dyn Fn(&mut Window, &mut App) -> AnyView> }
@@ -135,7 +119,6 @@ pub struct Dock {
     pub alone: Option<i64>,
     /// Open, but out of sight for the one picked while you played: a click brings them.
     pub aside: Vec<i64>,
-    update: Option<Update>,
     undo: Option<(SharedString, Vec<Gone>, std::time::Instant)>,
     /// How many of them there were.
     undone: u64,
@@ -211,7 +194,7 @@ impl Dock {
         Dock {
             settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), popup_spot: Rc::default(), tip: None, over: false, drag: None, dragged: false,
             reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, undone: 0, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
-            book: None, items: None, reads: None, names: None, _names: None, priced: vec![], marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false, alone: None, aside: vec![], update: None,
+            book: None, items: None, reads: None, names: None, _names: None, priced: vec![], marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false, alone: None, aside: vec![],
         }
     }
 
@@ -253,21 +236,6 @@ impl Dock {
     pub fn prices(&mut self, book: Option<Arc<PriceBook>>, items: Option<Items>, cx: &mut Context<Self>) {
         (self.book, self.items, self.names, self._names) = (book, items, None, None);
         if matches!(self.popup, Some((Popup::Launcher, _))) { self.read_names(cx) }
-    }
-    /// An update came, got further or went in. Draws nothing when it's the same.
-    pub fn set_update(&mut self, update: Option<Update>, cx: &mut Context<Self>) {
-        if self.update == update { return }
-        let was = std::mem::replace(&mut self.update, update).map(|u| u.says());
-        // The mouse may be resting on it: its tip counts along.
-        if let Some(t) = self.tip.as_mut().filter(|t| was.as_deref() == Some(&*t.name)) {
-            match &self.update { Some(u) => t.name = u.says().into(), None => self.tip = None }
-        }
-        cx.notify();
-    }
-    fn update_clicked(&mut self, cx: &mut Context<Self>) {
-        self.tip = None;
-        match self.update { Some(Update::Ready { .. }) => cx.emit(DockEvent::Restart), Some(Update::Fetching { .. }) => cx.emit(DockEvent::Updates), None => {} }
-        cx.notify();
     }
     /// How pasted text is read as an item, once the game's data is there.
     pub fn reads(&mut self, by: Option<ReadsItem>) { self.reads = by }
@@ -455,18 +423,6 @@ impl Dock {
         self.named(d.child(near), t.name.clone(), t.open, t.hotkey.clone(), cx)
     }
 
-    /// Fills from the bottom while it downloads; full and gold, it's the button that restarts.
-    fn update_slot(&self, u: &Update, z: f32, cx: &mut Context<Self>) -> Stateful<Div> {
-        let (part, ready) = match u { Update::Fetching { part, .. } => (part.unwrap_or(0.).clamp(0., 1.), false), Update::Ready { .. } => (1., true) };
-        let d = self.slot("update", ready, z)
-            .child(div().absolute().left(px(3. * z)).right(px(3. * z)).bottom(px(3. * z)).h(px(28. * z * part)).bg(Rgba { a: if ready { 0.3 } else { 0.45 }, ..ACCENT }))
-            .child(icon(if ready { '\u{f2f9}' } else { '\u{f019}' }, px(15. * z)).relative().text_color(if ready { GOLD } else { FG }))
-            // Dragging the dock by it would end in a click, and that restarts the app.
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(|this, _, _, cx| this.update_clicked(cx)));
-        self.named(d, u.says(), false, None, cx)
-    }
-
     fn row(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
         let (rail, flat, z, mark, room) = {
             let s = self.settings.borrow();
@@ -526,7 +482,6 @@ impl Dock {
         }
         if !rail.open.is_empty() { row.push(sep().into_any_element()) }
         for t in &rail.open { row.push(self.tab_slot(t, z, cx).into_any_element()) }
-        if let Some(u) = self.update.clone() { row.push(sep().into_any_element()); row.push(self.update_slot(&u, z, cx).into_any_element()) }
         row.push(div().placed("grip").flex_none().flex().items_center().justify_center().text_color(FAINT).hover(|s| s.text_color(DIM)).cursor_grab()
             .map(|d| if flat { d.w(px(14. * z)).h(px(32. * z)) } else { d.w(px(34. * z)).h(px(14. * z)) })
             .on_mouse_down(MouseButton::Right, cx.listener(|this, _, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Layout, Point::default(), w, cx) }))
