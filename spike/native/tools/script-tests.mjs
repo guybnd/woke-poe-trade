@@ -1,5 +1,5 @@
-// The script tests that join.mjs runs on the joined code, whatever changed: two of them read every source file and find
-// what no module's own tests can (a lock that stays broken after a panic, a long word a player reads). Nothing is built,
+// The script tests that join.mjs runs on the joined code, whatever changed: they read the source and find what no module's
+// own tests can (a lock that stays broken after a panic, a long word a player reads, a module that a release still names). Nothing is built,
 // so the laptop does them with the game open too, in 8 s. And a script that changed has its own tests run.
 // What plays the on-screen tests (tools/test) is tested by check.mjs, on the devbox: some need links Guy's laptop forbids.
 import { existsSync, readdirSync } from 'node:fs'
@@ -8,11 +8,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), HERE = 'spike/native/'
-const ALWAYS = ['tools/test/source.test.mjs', 'tools/test/words.test.mjs']
+const ALWAYS = ['tools/test/source.test.mjs', 'tools/test/words.test.mjs', 'tools/affected.test.mjs', 'tools/ready.test.mjs']
 /** They compile something to try things on: by hand, when the PC is free. */
 const COMPILES = /^tools\/(line\/|keep-dates)/
 const RUNNER = HERE + 'tools/test/'
-/** Read by one of the two that run at every join, and by nothing else. */
+/** Read by one of those that run at every join, and by nothing else. */
 const WORDS = 'words-kept.json'
 
 /** `files` as git names them. `there`: is that file there. */
@@ -21,7 +21,7 @@ export function scriptTests (files, there = f => existsSync(path.join(native, f)
   return [...new Set([...ALWAYS, ...tools.map(f => f.endsWith('.test.mjs') ? f : f.replace(/\.mjs$/, '.test.mjs'))])].filter(f => there(f) && !COMPILES.test(f))
 }
 /** The tests of what plays the on-screen tests, when these files change it: all of them, or only the
-    test files that changed. Not the two that run at every join. */
+    test files that changed. Not those that run at every join. */
 export function runnerTests (files, all = () => readdirSync(path.join(native, 'tools/test')).filter(f => f.endsWith('.test.mjs'))) {
   const own = files.filter(f => f.startsWith(RUNNER) && !f.endsWith('.md')).map(f => f.slice(RUNNER.length)).filter(f => f !== WORDS)
   return (own.length ? all() : []).filter(f => own.includes(f) || own.some(x => !x.endsWith('.test.mjs'))).map(f => `tools/test/${f}`).filter(f => !ALWAYS.includes(f))

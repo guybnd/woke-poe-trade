@@ -5,7 +5,7 @@ name: Native check
 #
 # On the devbox (scripts/devbox-runner, "Runners on the devbox" in DEVELOPING.md), where the compiled
 # files are kept from run to run. On GitHub's Windows machine instead when the repo variable WOKE_DEVBOX
-# is "off", when the devbox hasn't started it within 90 seconds, or when the message has "--joined"
+# is "off", when the devbox hasn't started it within 90 seconds, or when the message has "--joined" or "--windows="
 # (tools/github.mjs): the last check before a feature lands, and Linux doesn't compile what only Windows has.
 # The job "On the devbox" or "On GitHub" has the answer as soon as it ends. The run itself can take longer:
 # it waits for "The devbox took it" to find a machine, and for a devbox that is down.
@@ -32,11 +32,14 @@ env:
   CARGO_TERM_COLOR: never
   # As in native-head-start.yml on master: another value, and the saved build is of no use.
   CARGO_PROFILE_QUICK_DEBUG: 'false'
+  # A download of the code that stands still ends after 20 seconds, and the checkout tries again. One stood for over 4 minutes.
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '20'
 
 jobs:
   devbox:
     name: On the devbox
-    if: github.repository == 'guybnd/woke-poe-trade' && github.event_name == 'push' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && !contains(github.event.head_commit.message, '--joined')
+    if: github.repository == 'guybnd/woke-poe-trade' && github.event_name == 'push' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && !contains(github.event.head_commit.message, '--joined') && !contains(github.event.head_commit.message, '--windows=')
     runs-on: [self-hosted, woke-devbox]
     # The wait for room in the machine's slot pool counts too.
     timeout-minutes: 30
@@ -113,7 +116,7 @@ jobs:
   taken:
     name: The devbox took it
     # As in "devbox".
-    if: github.repository == 'guybnd/woke-poe-trade' && github.event_name == 'push' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && !contains(github.event.head_commit.message, '--joined')
+    if: github.repository == 'guybnd/woke-poe-trade' && github.event_name == 'push' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && !contains(github.event.head_commit.message, '--joined') && !contains(github.event.head_commit.message, '--windows=')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -136,7 +139,8 @@ jobs:
     needs: taken
     if: "!cancelled() && needs.taken.outputs.taken != 'yes'"
     # As the release's tests. For windows-latest GitHub had no machine for minutes on end, while nine of these came at once.
-    runs-on: windows-2022
+    # When none has begun after a minute, tools/github.mjs asks for the other kind too, in the commit's message.
+    runs-on: "${{ contains(github.event.head_commit.message, 'Machine: windows-latest') && 'windows-latest' || 'windows-2022' }}"
     timeout-minutes: 40
     defaults:
       run:
