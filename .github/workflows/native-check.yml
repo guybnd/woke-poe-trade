@@ -4,14 +4,17 @@ name: Native check
 # branch changed, and their pictures. It builds no release and publishes nothing.
 #
 # On the devbox (scripts/devbox-runner, "Runners on the devbox" in DEVELOPING.md), where the compiled
-# files are kept from run to run. On GitHub's Windows machine instead when the devbox is off, not heard
-# from or full, or when it gives this no room within 90 seconds.
+# files are kept from run to run. On GitHub's Windows machine instead when the repo variable WOKE_DEVBOX
+# is "off", when the devbox hasn't started it within 90 seconds, or when the message has "--joined"
+# (tools/github.mjs): the last check before a feature lands, and Linux doesn't compile what only Windows has.
+# The job "On the devbox" or "On GitHub" has the answer as soon as it ends. The run itself can take longer:
+# it waits for "The devbox took it" to find a machine, and for a devbox that is down.
 #
 # tools/github.mjs starts it too and reads its answer: it needs this file's name, the workflow's name and
 # the artifact "pictures" as they are.
 #
-# The repository is public: only the owner's own pushes to it may reach the devbox. "where" sees to that
-# here and the guard on the machine (job-started.sh) again. No pull request starts this.
+# The repository is public: only the owner's own pushes to it may reach the devbox. "devbox" below sees to that
+# and the guard on the machine (job-started.sh) again. No pull request starts this.
 on:
   push:
     branches: ['native-*', '!native-release*', '!native-feed']
@@ -31,48 +34,9 @@ env:
   CARGO_PROFILE_QUICK_DEBUG: 'false'
 
 jobs:
-  where:
-    name: Whose machine
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    outputs:
-      devbox: ${{ steps.where.outputs.devbox }}
-    steps:
-    - id: where
-      # Any error here: GitHub's machine.
-      continue-on-error: true
-      env:
-        GH_TOKEN: ${{ github.token }}
-        REPO: ${{ github.repository }}
-        OWN: ${{ github.repository == 'guybnd/woke-poe-trade' && github.event_name == 'push' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' }}
-        MODE: ${{ vars.WOKE_DEVBOX }}
-        SEEN: ${{ vars.WOKE_DEVBOX_SEEN }}
-        MESSAGE: ${{ github.event.head_commit.message }}
-      run: |
-        github () { echo "On GitHub: $1"; exit 0; }
-        [ "$OWN" = true ] || github "not the owner's own push"
-        # tools/github.mjs asks for this. Linux doesn't compile what only Windows has.
-        if grep -qE '^Check:.*--joined' <<< "$MESSAGE"; then github "the last check before a feature lands needs Windows"; fi
-        case "$MODE" in spill|always) ;; *) github "the devbox is switched off" ;; esac
-        # Nothing there at all: the devbox has no heartbeat yet (devbox-runner.sh update sets it up), so it's
-        # tried, and "taken" sees whether it answers.
-        [ -z "$SEEN" ] || { [[ "$SEEN" =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - SEEN )) -lt 300 ]; } || github "the devbox wasn't heard from in 5 minutes"
-        # Two runners there take tests. Jobs that wait or run, in every other run that uses them.
-        n=0
-        for workflow in test.yml native-check.yml; do for status in queued in_progress; do
-          for id in $(gh api "repos/$REPO/actions/workflows/$workflow/runs?status=$status&per_page=100" --jq '.workflow_runs[].id'); do
-            [ "$id" = "$GITHUB_RUN_ID" ] && continue
-            n=$((n + $(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.status != "completed") | select(.labels | index("woke-devbox"))] | length')))
-          done
-        done; done
-        [ "$n" -lt 2 ] || github "both runners of the devbox are taken"
-        echo "On the devbox"
-        echo "devbox=yes" >> "$GITHUB_OUTPUT"
-
   devbox:
     name: On the devbox
-    needs: where
-    if: needs.where.outputs.devbox == 'yes'
+    if: github.repository == 'guybnd/woke-poe-trade' && github.event_name == 'push' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && !contains(github.event.head_commit.message, '--joined')
     runs-on: [self-hosted, woke-devbox]
     # The wait for room in the machine's slot pool counts too.
     timeout-minutes: 30
@@ -144,8 +108,8 @@ jobs:
   # Did the devbox start it? It runs on GitHub's machine beside the check and costs that no time.
   taken:
     name: The devbox took it
-    needs: where
-    if: needs.where.outputs.devbox == 'yes'
+    # As in "devbox".
+    if: github.repository == 'guybnd/woke-poe-trade' && github.event_name == 'push' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && !contains(github.event.head_commit.message, '--joined')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -165,8 +129,8 @@ jobs:
 
   github:
     name: On GitHub
-    needs: [where, taken]
-    if: "!cancelled() && (needs.where.outputs.devbox != 'yes' || needs.taken.outputs.taken != 'yes')"
+    needs: taken
+    if: "!cancelled() && needs.taken.outputs.taken != 'yes'"
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:

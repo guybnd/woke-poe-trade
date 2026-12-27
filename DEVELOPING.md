@@ -171,14 +171,12 @@ jobs", which sends them back to the devbox. "Windows package" needs
 Windows: it runs on the laptop below, or on GitHub's.
 
 The native app's short check (`native-check.yml`, on the native branches only) runs
-here too, when all three hold: the mode isn't `off`, a runner is free, and the
-devbox was heard from in the last 5 minutes. For that `install` and `update` set
-up a timer on the machine that writes the time to the repo variable
-`WOKE_DEVBOX_SEEN`. Until the first of them has run, the variable isn't there and the
-devbox is simply tried: should it be off then, the check is done on GitHub, but its run
-stays open until it is cancelled (or set the mode to `off`). Otherwise the check runs on GitHub, also when it got no room
-here within 90 seconds. Its compiled files stay in the runner's own volume, in
-`/runner/native`, and start over past 20 GB.
+here too unless the mode is `off`. If no runner here has started it within 90
+seconds, because they are busy or the devbox is down, GitHub's Windows machine does
+it. With the devbox down the run then stays open, though its check is done: cancel
+it, or set the mode to `off`. Its compiled files stay in the runner's own volume,
+in `/runner/native`, and start over past 20 GB. A container without Rust and a C
+compiler gets them there by itself, without root (`native-tools.sh`).
 
 Each runner is a container with nothing of the machine's in it: no sudo, no
 docker, none of its folders but the slot pool's (its program, settings and what the
