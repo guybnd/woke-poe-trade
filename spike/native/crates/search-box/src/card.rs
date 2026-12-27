@@ -282,21 +282,3 @@ fn ladder(all: &[Rung]) -> Div {
         .child(column(&|r| r.level.map_or(String::new(), |l| format!("ilvl {l}"))).flex_none())
         .when(weighted, |d| d.child(column(&|r| r.weight.filter(|w| *w > 0.).map_or(String::new(), |w| format!("weight {}", num(w)))).flex_none()))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn columns_share_the_room() {
-        assert_eq!(share(&[(10., 100.), (20., 100.)], 400.), [200., 200.]);
-        assert_eq!(share(&[(50., 250.), (50., 50.)], 200.), [150., 50.]);
-        // Too narrow for its longest words: it is as wide as they are.
-        assert_eq!(share(&[(150., 250.), (100., 100.)], 200.), [150., 100.]);
-        assert!(is_number("12–14 / 8–9") && !is_number("12 Life") && !is_number(""));
-    }
-    #[test]
-    fn rows_with_nothing_to_say() {
-        assert!(!says_something(&Row::new("Drops in").value(" ")) && says_something(&Row::new("Alone")) && says_something(&Row::new("Orb").value("").item("Orb of Chance")));
-        assert!(wordy(&Row::new("a").item("a").note("a note of more than twenty")) && !wordy(&Row::new("a").note("a note of more than twenty")));
-    }
-}

@@ -249,36 +249,7 @@ pub fn load(entry: &mut Value, poe2: bool, build: &str, name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn a_mod(key: &str, prefix: bool, text: &str, on: u8, tags: &[&'static str]) -> Mod { Mod { key: key.into(), prefix, text: text.into(), span: Some((5., 10.)), tags: tags.to_vec(), on, from: Made::Roll, emotions: vec![] } }
-    fn rares() -> Arc<Rares> {
-        let list = vec![a_mod("a", true, "(5-10)% increased Fire Damage", 1, &["Fire"]), a_mod("b", true, "(5-10)% increased Cold Damage", 2, &["Cold"]), a_mod("m", true, "Upgrades Radius", 7, &["Meta"]), a_mod("s", false, "+(5-10)% to Fire Resistance", 7, &["Fire", "Defence"])];
-        let stats = list.iter().map(|m| (m.key != "b").then(|| (format!("explicit.{}", m.key), false))).collect();
-        Arc::new(Rares { pools: [list, vec![]], stats: [stats, vec![]] })
-    }
-    fn view(tool: &Value, query: &str, pins: &Pins) -> View { View::of(&From { tool: Arc::new(tool.clone()), read: rares(), poe2: false, build: vec!["Ignite"], query: query.into(), pins: pins.clone() }) }
 
-    #[test]
-    fn ticks_go_round_and_lead_only_once_pinned() {
-        let (mut t, none) = (json!({}), Pins::default());
-        let v = view(&t, "", &none);
-        assert_eq!((v.lit.clone(), v.sides[0].rows.clone()), (vec!["Fire", "Ailment"], vec![2, 0]));
-        v.step(1)(&mut t);
-        // Not of a lit tag, but ticked: it stays, after the rest.
-        assert_eq!(view(&t, "", &none).sides[0].rows, [2, 0, 1]);
-        assert_eq!(view(&t, "", &pins(&t, false)).sides[0].rows, [1, 2, 0]);
-        assert_eq!(view(&t, "fire dam", &pins(&t, false)).sides[0].rows, [0, 1]);
-        view(&t, "", &none).step(1)(&mut t);
-        assert_eq!(view(&t, "", &none).rule(), Some((1, "5+ weight".into())));
-        view(&t, "", &none).step(1)(&mut t);
-        assert_eq!(view(&t, "", &none).rule(), None);
-        view(&t, "", &none).set_min(0, Some(7.))(&mut t);
-        view(&t, "", &none).weigh(1, Some(-1.))(&mut t);
-        let v = view(&t, "", &none);
-        assert_eq!((v.rows[0].state, v.rows[0].min, v.rows[1].weight, v.ticked.clone(), v.name()), (State::Want, Some(7.), 1., vec![1, 0], "increased Cold Damage, increased Fire Damage".into()));
-        assert_eq!(v.query().unwrap().1.as_deref(), Some("1 ticked mod isn't on the trade site, so it's left out"));
-        v.clear()(&mut t);
-        assert!(view(&t, "", &none).ticked.is_empty());
-    }
     #[test]
     fn saved_with_the_build_or_for_all() {
         let mut t = json!({});

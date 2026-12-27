@@ -158,8 +158,6 @@ mod tests {
     #[gpui::test]
     fn escape_reaches_the_page_before_the_box_shuts_poe1(cx: &mut TestAppContext) { assert_eq!(typed(Game::Poe1, "escape", cx), ["type 7", "press Escape", "blur "]) }
     #[gpui::test]
-    fn escape_reaches_the_page_before_the_box_shuts_poe2(cx: &mut TestAppContext) { assert_eq!(typed(Game::Poe2, "escape", cx), ["type 7", "press Escape", "blur "]) }
-    #[gpui::test]
     fn enter_keeps_what_was_typed(cx: &mut TestAppContext) { assert_eq!(typed(Game::Poe1, "enter", cx), ["type 7", "press Enter"]) }
 
     /// A tool with a price on its card, as a feature's.

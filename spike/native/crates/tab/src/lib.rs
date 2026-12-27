@@ -73,7 +73,10 @@ pub(crate) use woke_base::lock;
 pub struct Server { shared: Arc<Shared>, at: SocketAddr, /** Another program had the usual port. */ pub moved: bool, threads: Vec<JoinHandle<()>> }
 
 impl Server {
-    pub fn start(o: Options) -> io::Result<Server> {
+    pub fn start(o: Options) -> io::Result<Server> { Server::start_within(o, guard::CODE_USED) }
+    /// For a test that can't wait as long: `used` is how long this computer's own link still lets in once it was used.
+    #[doc(hidden)]
+    pub fn start_within(o: Options, used: Duration) -> io::Result<Server> {
         let (listener, moved) = match &o.listen {
             Some(l) => (TcpListener::bind((l.ip, l.port))?, false),
             None => {
@@ -85,7 +88,7 @@ impl Server {
             }
         };
         let at = listener.local_addr()?;
-        let keys = Keys::new(o.listen.is_some().then_some(o.key_file.as_path()))?;
+        let keys = Keys::new(o.listen.is_some().then_some(o.key_file.as_path()), used)?;
         let shared = Arc::new(Shared {
             busy: Mutex::new(Busy { open: 0, new: vec![], last: Instant::now(), app: None, over: false }), changed: Condvar::new(), keys, make: o.make,
             lines: Mutex::default(), count: AtomicUsize::new(0), stop: AtomicBool::new(false), listen: o.listen,

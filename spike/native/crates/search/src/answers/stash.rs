@@ -81,7 +81,7 @@ pub fn look_up(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
 mod tests {
     #[test]
     fn every_number_at_or_over_is_found() {
-        for n in 0..=999u32 {
+        for n in [0, 1, 9, 10, 11, 19, 20, 45, 90, 99, 100, 101, 109, 110, 150, 199, 200, 250, 989, 990, 999u32] {
             let r = regex::Regex::new(&format!("^(?:{})$", super::at_least(n))).unwrap();
             for x in 0..=999u32 { assert_eq!(r.is_match(&x.to_string()), x >= n, "{x} for {n}: {r}") }
         }

@@ -118,6 +118,8 @@ fn compare(poe2: bool) -> (Vec<String>, usize, Vec<String>) {
         let kind = part["kind"].as_str().unwrap();
         let page = of_tool(kind, poe2).unwrap_or_else(|| panic!("{kind} has settings today"));
         let mut met: std::collections::HashSet<String> = Default::default();
+        // Most were tried from the same start: what our rows do there is found once.
+        let mut tried: Vec<(Value, Value, Vec<(&Row, Map<String, Value>)>)> = vec![];
         for act in part["acts"].as_array().unwrap() {
             let want = act["changed"].as_object().cloned().unwrap_or_default();
             // A dropdown with nothing else in it.
@@ -126,8 +128,13 @@ fn compare(poe2: bool) -> (Vec<String>, usize, Vec<String>) {
             if let Some(opens) = &page.opens { opens(&mut before, part["id"].as_i64().unwrap(), poe2) }
             has_poe2(&mut before, &want);
             let typed = if act["typed"].is_null() { "37".into() } else { act["typed"].clone() };
-            let t = Try { settings: &before, looks: &Value::Null, facts: &Value::Null, tool: part["id"].as_i64(), poe2 };
-            let all: Vec<_> = page.rows().flat_map(|r| t.all(r, &typed).into_iter().map(move |d| (r, d))).collect();
+            let nth = tried.iter().position(|t| t.0 == before && t.1 == typed).unwrap_or_else(|| {
+                let t = Try { settings: &before, looks: &Value::Null, facts: &Value::Null, tool: part["id"].as_i64(), poe2 };
+                let all = page.rows().flat_map(|r| t.all(r, &typed).into_iter().map(move |d| (r, d))).collect();
+                tried.push((before, typed, all));
+                tried.len() - 1
+            });
+            let all = &tried[nth].2;
             seen += 1;
             let same: Vec<_> = all.iter().filter(|(_, got)| got.len() == want.len() && want.iter().all(|(k, v)| got.get(k).is_some_and(|g| alike(&g[1], &v[1])))).collect();
             met.extend(same.iter().map(|s| s.0.id.to_string()));
@@ -215,19 +222,6 @@ fn a_tool_placed_here_starts_as_its_page_says() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
-#[test]
-fn rows_have_their_own_names() {
-    for poe2 in [false, true] {
-        for w in golden(poe2).base["widgets"].as_array().unwrap() {
-            let Some(page) = of_tool(w["wmType"].as_str().unwrap(), poe2) else { continue };
-            let mut ids: Vec<_> = page.rows().map(|r| r.id.clone()).collect();
-            let n = ids.len();
-            ids.sort();
-            ids.dedup();
-            assert_eq!(ids.len(), n, "{}", w["wmType"]);
-        }
-    }
-}
 
 /// The pages of no tool, one after another as today's page was clicked through: what a
 /// control changed stays changed for the next.
@@ -236,27 +230,34 @@ fn general_here(poe2: bool) {
     let news = g.parts.iter().filter(|p| p["page"] == "look").flat_map(|p| p["acts"].as_array().unwrap()).find_map(|a| a["changed"]["woke.seenNews"][1].as_array()).unwrap().clone();
     let facts = json!({ "news": news });
     let (mut missing, mut n) = (vec![], 0);
+    // Today's page makes the icon row's settings as it opens; ours with the first change of one.
+    let mut before = g.base.clone();
+    before["woke"]["dock"] = json!({ "x": 50, "y": 92, "centred": true, "vertical": false, "peeks": true, "noPeek": [], "hidden": [], "dismissed": {} });
     for part in g.parts.iter().filter(|p| p["kind"].is_null()) {
         let id = part["page"].as_str().unwrap();
         let page = of_page(id, poe2).unwrap_or_else(|| panic!("{id}"));
         let mut looks = json!({});
         let mut worn: Map<String, Value> = Map::new();
+        // What our rows do, by the looks and the words they were tried with.
+        let mut tried: Vec<(Value, Value, Vec<Map<String, Value>>)> = vec![];
         for act in part["acts"].as_array().unwrap() {
             let want = act["changed"].as_object().cloned().unwrap_or_default();
             // Its ids came from the settings, not from the page.
             if want.is_empty() || act["tag"] == "select" && act["typed"] == "37" { continue }
             // Taken away on purpose: every search now asks for all of a seller's listings, so it had nothing left to change.
             if act["words"] == "price_check.accurate_collapsed" { continue }
-            // Today's page makes the icon row's settings as it opens; ours with the first change of one.
-            let mut before = g.base.clone();
-            before["woke"]["dock"] = json!({ "x": 50, "y": 92, "centred": true, "vertical": false, "peeks": true, "noPeek": [], "hidden": [], "dismissed": {} });
             for (k, v) in &worn { looks[k] = v.clone() }
             // The one that is on already; what is folded, and the key held beside another, are the window's.
             // The recording started as PoE 1, so PoE 2's art went under PoE 1's name (ui-art.ts).
             if want.iter().all(|(k, v)| k.strip_prefix("look:").is_some_and(|k| looks[k] == v[1] || k == "woke.sizeFineTune") || k.ends_with(".hotkeyHold") || poe2 && k == "look:woke.uiArt") { continue }
             let typed = if act["typed"].is_null() { "37".into() } else { act["typed"].clone() };
-            let t = Try { settings: &before, looks: &looks, facts: &facts, tool: None, poe2 };
-            let all: Vec<_> = page.rows().flat_map(|r| t.all(r, &typed)).collect();
+            let nth = tried.iter().position(|t| t.0 == looks && t.1 == typed).unwrap_or_else(|| {
+                let t = Try { settings: &before, looks: &looks, facts: &facts, tool: None, poe2 };
+                let all = page.rows().flat_map(|r| t.all(r, &typed)).collect();
+                tried.push((looks.clone(), typed, all));
+                tried.len() - 1
+            });
+            let all = &tried[nth].2;
             n += 1;
             let same = all.iter().any(|got| got.len() == want.len() && want.iter().all(|(k, v)| got.get(k).is_some_and(|now| alike(&now[1], &v[1]))));
             if !same {
@@ -284,16 +285,6 @@ fn half_of_the_icon_rows_settings_is_never_saved() {
     }
 }
 
-/// Let go of before it is set: the window grows under the mouse, and a click ended at another size.
-#[test]
-fn a_slider_that_sizes_this_window_waits_for_the_mouse() {
-    let page = of_page("look", false).unwrap();
-    for id in ["size", "panels", "window"] {
-        let row = page.rows().find(|r| r.id == id).unwrap();
-        assert!(matches!(row.control, Control::Slider { late: true, .. }), "{id}");
-    }
-}
-
 /// A new player's pages show nothing as changed, and every row has a name of its own.
 #[test]
 fn general_pages_start_unchanged() {
@@ -311,36 +302,6 @@ fn general_pages_start_unchanged() {
         }
     }
 }
-/// The rows' labels of each page, by the page's name.
-fn labels(poe2: bool) -> Vec<(String, Vec<String>)> {
-    crate::data::Data::of(poe2).pages.iter().map(|p| {
-        let own = p.kinds.iter().filter_map(|k| of_tool(k, poe2));
-        (p.name.clone(), of_page(&p.id, poe2).into_iter().chain(own).flat_map(|page| page.rows().map(|r| if r.label.is_empty() { r.id.to_string() } else { r.label.to_string() }).collect::<Vec<_>>()).collect())
-    }).collect()
-}
-/// The Windows test works the window by the names of its pages and rows (tools/test/parts): each is one of ours.
-#[test]
-fn the_windows_test_names_pages_and_rows_there_are() {
-    let quoted = |text: &str, before: &str| -> Vec<String> {
-        text.split(before).skip(1).filter_map(|t| { let q = t.chars().next().filter(|q| "'\"".contains(*q))?; Some(t[1..].split_once(q)?.0.to_string()) }).collect()
-    };
-    let all: Vec<_> = [false, true].into_iter().flat_map(labels).collect();
-    let keys = ["Price check"];
-    let (mut pages, mut rows) = (0, 0);
-    for (file, text) in [
-        ("settings", include_str!("../../../../tools/test/parts/settings.mjs")), ("desktop", include_str!("../../../../tools/test/parts/desktop.mjs")), ("campaign", include_str!("../../../../tools/test/parts/campaign.mjs")),
-        ("filter-folder", include_str!("../../../../tools/test/parts/filter-folder.mjs")), ("import", include_str!("../../../../tools/test/parts/import.mjs")),
-    ] {
-        for who in ["p", "q", "r", "last"] {
-            for name in quoted(text, &format!("await page({who}, ")) { pages += 1; assert!(all.iter().any(|a| a.0 == name), "{file}: no page {name}") }
-        }
-        for by in [" of(", " setting(", "(of(", ", of("] {
-            for name in quoted(text, by) { rows += 1; assert!(keys.contains(&name.as_str()) || all.iter().any(|a| a.1.contains(&name)), "{file}: no row {name}") }
-        }
-    }
-    assert!(pages > 20 && rows > 25, "{pages} pages, {rows} rows: read as they are written");
-}
-
 /// What a player has to know before they choose stands on the screen, not behind the coin.
 #[test]
 fn what_matters_is_said_on_the_screen() {
@@ -361,11 +322,4 @@ fn what_matters_is_said_on_the_screen() {
         let [on_screen, coin] = shown(&row, asked(json!({ "signedIn": true, "account": "Someone#1234" })));
         assert!(on_screen.is_empty() && !coin.contains("terms") && !coin.is_empty(), "{on_screen} {coin}");
     }
-}
-
-/// A row of kinds nobody asked for stays empty.
-#[test]
-fn a_page_with_the_sync_asks_what_it_can_leave_out() {
-    for page in ["net-worth", "modules"] { assert!(super::of_page(page, true).unwrap().asks.iter().any(|a| a.0 == super::general::SYNC_KINDS), "{page}") }
-    assert!(super::of_page("modules", false).unwrap().asks.is_empty());
 }

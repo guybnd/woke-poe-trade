@@ -1,6 +1,6 @@
 // The passive trees of both games: what's drawn where, what changes between two trees,
 // cluster jewels' own small trees, jewels' rings and what a tree adds up to. For made
-// builds, read by crates/builds/tests/tree.rs.
+// builds, read by crates/builds/tests/all/tree.rs.
 import fs from 'fs'
 import path from 'path'
 import { gzipSync } from 'zlib'

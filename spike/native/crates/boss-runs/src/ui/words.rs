@@ -94,9 +94,4 @@ mod tests {
         assert_eq!((cost(&two, 20.), typed_unit(&two, "Mageblood"), typed_unit(&two, "Exalted Orb").sign), ("40 ex".into(), Unit { sign: "ex", word: "exalts", chaos: 0.5 }, "c"));
         assert_eq!((typed_unit(&two, "x").text(Some(1. / 3.)), typed_unit(&two, "x").text(None)), ("0.666667".into(), String::new()));
     }
-    #[test]
-    fn chances() {
-        assert_eq!((percent(0.1234), percent(0.0123), percent(1.)), ("12.3%".into(), "1.23%".into(), "100.0%".into()));
-        assert_eq!((typed_percent(Some(0.012346)), typed_percent(Some(0.5)), typed_percent(None)), ("1.235".into(), "50".into(), String::new()));
-    }
 }

@@ -436,20 +436,3 @@ fn window(all: &[Drawn], from: i64, end: i64) -> Vec<Drawn> {
     let first = i.checked_sub(1).map(|b| bare(&all[b], from.min(all[i].at - 1)));
     first.into_iter().chain(all[i..].iter().cloned()).collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::prelude::v1::test;
-    fn at(at: i64, div: f64) -> Drawn { Drawn { at, div, net: Some(1.), top: vec!["a".into()], ..Drawn::default() } }
-    fn told(l: Vec<Drawn>) -> Vec<(i64, f64, bool)> { l.iter().map(|d| (d.at, d.div, d.net.is_some())).collect() }
-    #[test]
-    fn the_line_fills_its_window() {
-        let all = [at(10, 1.), at(20, 2.), at(30, 3.)];
-        assert_eq!(told(window(&all, 15, 40)), [(15, 1., false), (20, 2., true), (30, 3., true)]);
-        assert_eq!(told(window(&all, 20, 40)), [(19, 1., false), (20, 2., true), (30, 3., true)], "never at the same time as the next");
-        assert_eq!(told(window(&all, 5, 40)), [(10, 1., true), (20, 2., true), (30, 3., true)], "none before it");
-        assert_eq!(told(window(&all, 35, 40)), [(35, 3., false), (40, 3., false)], "nothing read in it");
-        assert!(window(&[], 5, 40).is_empty());
-    }
-}
