@@ -10,6 +10,9 @@
 // - every commit is in master or in a native-release branch
 // - a pull request with exactly this last commit was merged
 // Anything else is never deleted, only listed with its age.
+//
+// It can't see worktrees or commits that were never pushed. Those stay where they are: only the
+// copy on GitHub goes, and pushing the branch again brings it back.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 
@@ -18,6 +21,8 @@ const QUIET_HOURS = 24
 const OLD_DAYS = 14
 // Branches that workflows and scripts use by name.
 const KEEP = /^(master|flux-data|upstream-data|native-spike|native-build-line|native-to-master|native-release.*)$/
+// Work under way after 2.0.2 (27 December 2026). Take a name out once its work is done.
+const KEEP_FOR_NOW = new Set(['native-lean-tests', 'native-lean-cuts', 'live-preview', 'screen-tests-overlay', 'screen-tests-tools', 'code-tests-big', 'code-tests-rest', 'one-github-run', 'project-rules'])
 
 const run = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 2 ** 28 }).trim()
 const lines = (...args) => run('git', ...args).split(/\r?\n/).filter(Boolean)
@@ -44,7 +49,7 @@ function landed (b) {
 const gone = []
 const old = []
 for (const b of branches) {
-  if (KEEP.test(b.name) || open.has(b.name) || b.hours < QUIET_HOURS) continue
+  if (KEEP.test(b.name) || KEEP_FOR_NOW.has(b.name) || open.has(b.name) || b.hours < QUIET_HOURS) continue
   const why = landed(b)
   if (why) gone.push({ ...b, why })
   else if (b.hours > OLD_DAYS * 24) old.push(b)
