@@ -26,6 +26,13 @@ fn a_snip_whose_press_nobody_told() {
     assert_eq!(asks(&[(S, true, none, 0), (S, false, none, 50), (S, false, none, 90)]), 0);
     assert_eq!(asks(&[(PRINT, true, none, 0), (PRINT, false, none, 50)]), 1);
     assert_eq!(asks(&[(PRINT, false, none, 50)]), 1);
+    // Another key goes down while it's held: still once, and the next press counts again.
+    let over = [(PRINT, true, none, 0), (D, true, none, 20), (PRINT, false, none, 50)];
+    assert_eq!(asks(&over), 1);
+    assert_eq!(asks(&[&over[..], &[(D, false, none, 60), (PRINT, true, none, 90), (PRINT, false, none, 99)]].concat()), 2);
+    assert_eq!(with(&[(S, true, both, 60), (D, true, both, 80), (S, false, both, 90)]), 1);
+    // The release was never told, and of the next snip only the release is.
+    assert_eq!(with(&[&[(S, true, both, 60)], &start.map(|(k, d, h, at)| (k, d, h, at + 5000))[..], &[(S, false, both, 5060)]].concat()), 2);
 }
 
 #[test]
