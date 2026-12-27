@@ -1,0 +1,1 @@
+- Trades: History and the sound switch on the Trades icon's card now work also if you never opened the Trades window. Before, clicking them did nothing.
