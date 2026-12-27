@@ -1,10 +1,10 @@
 # Runs on the devbox, sent there by devbox.mjs: the check of one commit, and does everything still compile for Windows?
 #   bash -s <its work folder> <name> <commit> <base> [what check.mjs is asked]
 # What it says goes to stderr; the pictures, packed, are all there is on stdout. Ends with 1 when something failed.
-# Two folders, so that Overseer's compile checks and this don't hold each other up; one check at a time in each.
+# One folder for the compile check, which takes seconds, and two for the tests: two checks at a time, a third waits.
 set -uo pipefail
 work=$1 name=$2 commit=$3 base=$4; shift 4
-repo=$work/native-checks; here=$work/native-tests
+repo=$work/native-checks
 exec 3>&1 1>&2
 trap 'git -C $repo update-ref -d refs/checks/$name; rm -f /tmp/check-$name.*' EXIT
 turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
@@ -21,7 +21,7 @@ compiles () {
 from=$(date +%s)
 ( compiles; echo "$? $(( $(date +%s) - from ))" > /tmp/check-$name.code ) &
 
-turn $here
+for here in $work/native-tests $work/native-tests-2; do exec 9> $here.lock; flock -n 9 && break; done || { here=$work/native-tests; turn $here; }
 [ -d $here ] || git -C $repo worktree add -q --detach $here "$commit"
 cd $here && git checkout -q --detach -f "$commit" && cd spike/native && rm -rf out/check || exit 3
 if [ ! -d out/assets/fonts ] || ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
