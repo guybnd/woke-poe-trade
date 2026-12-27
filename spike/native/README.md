@@ -13,7 +13,7 @@ Today's app in Rust, Windows only: price check, loot filter, dock and settings n
 - `crates/app`: the program: windows, hotkeys, screens (gpui).
 - `goldens/`: scripts that run today's TypeScript and save its answers, which the Rust tests compare with.
 - `FEATURES-*.md`: what each feature does today; ticked when the native one does it.
-- Each worktree has its own target folder. On one PC, one build at a time: see below.
+- Each worktree has its own target folder. On the PC Guy plays on, one build at a time: see below.
 - The app keeps its own data folder and never touches today's app's settings or PoE's filter folder.
 
 ## Building
