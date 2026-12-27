@@ -46,7 +46,7 @@ test('the player has all that the parts ask of it', () => {
 
 // ACTS_KEYS=off never reached acts.exe: such a run looked like proof and was played as always.
 test('each switch that acts.exe asks for gets through the run', () => {
-  const asked = new Set([...fs.readFileSync(path.join(NATIVE, 'crates/app/examples/acts.rs'), 'utf8').matchAll(/env::var(?:_os)?\("(ACTS_\w+)"\)/g)].map(m => m[1]))
+  const asked = new Set([...[path.join(NATIVE, 'crates/app/examples/acts.rs'), ...code('crates/app/examples/acts')].map(f => fs.readFileSync(f, 'utf8')).join('\n').matchAll(/env::var(?:_os)?\("(ACTS_\w+)"\)/g)].map(m => m[1]))
   // The first is the run's own --game-moves, the second for a start by hand (tools/stand-in.md).
   for (const own of ['ACTS_GAME_MOVES', 'ACTS_ALL']) assert.ok(asked.delete(own), own)
   assert.ok(asked.has('ACTS_KEYS') && asked.has('ACTS_LATE_ESC'), [...asked].join())
