@@ -99,6 +99,10 @@ pub fn passes_by(class: &str) -> bool {
         "XamlExplorerHostIslandWindow", "Xaml_WindowedPopupClass", "MultitaskingViewFrame", "TaskSwitcherWnd", "ForegroundStaging", "#32768", "woke-tray"].contains(&class)
 }
 
+/// Windows' own copy of a window that doesn't answer, as the game's while it loads: it has the game's title, but takes
+/// nothing from this app, as if the game ran as administrator. By the window's class.
+pub fn stands_in(class: &str) -> bool { class == "Ghost" }
+
 /// A window with a title the app looks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named { pub title: String, /** One of the game's own programs has it. */ pub real: bool }
@@ -275,6 +279,11 @@ mod tests {
         let of = |title: &str, real| Named { title: title.into(), real };
         assert!(!follows(Some(&of("Path of Exile", true)), &of("Path of Exile 2", true)) && !follows(Some(&of("Path of Exile 2", true)), &of("Path of Exile", true)));
         assert!(is_one(&of("Path of Exile on GeForce NOW", false), false));
+    }
+
+    #[test]
+    fn a_frozen_games_stand_in_is_not_the_game() {
+        assert!(stands_in("Ghost") && !stands_in("POEWindowClass") && !stands_in(""));
     }
 
     #[test]
