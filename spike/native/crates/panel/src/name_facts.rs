@@ -523,12 +523,12 @@ pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, vari
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::public;
+    use crate::testing::{game_data, public};
     use woke_core::Game;
 
     fn read(game: Game, name: &str) -> Vec<String> {
         crate::item_tip::set_data_root(public());
-        let data = GameData::load(&public(), game).unwrap();
+        let data = game_data(game);
         let info = [Namespace::DivinationCard, Namespace::CapturedBeast, Namespace::Item].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned());
         assert!(info.is_some(), "{name}");
         let (groups, list) = of(&data, name, info.as_ref(), None, None);
@@ -555,7 +555,7 @@ mod tests {
         let c = read(Game::Poe1, "The Doctor");
         assert!(c.iter().any(|l| l.starts_with("Likeliest in ")), "{c:?}");
         // A map's name is all the data has of it.
-        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let data = game_data(Game::Poe1);
         let a = asked(serde_json::json!([{ "type": "DivinationCard", "lines": [{ "name": "Boundless Realms", "chaos": 7 }] }]), false);
         assert!(data.items_by_ref(Namespace::Item, "Strand Map").is_none_or(|l| l.is_empty()));
         assert_eq!(under(&data, "Strand Map", None, Some(&a)), format!("Map Tier {}", map_tier("Strand Map").unwrap()));
@@ -564,7 +564,7 @@ mod tests {
         assert!(map.last().unwrap().starts_with("About ") && map.last().unwrap().ends_with(" per card from this map's list (by drop weight)"), "{map:?}");
         assert!(said(of(&data, "Strand Map", None, None, None).0).len() == map.len() - 1);
         assert!(of(&data, "Aspirants' Trial", None, None, Some(&a)).0.is_empty() && of(&data, "Nowhere Map", None, None, Some(&a)).0.is_empty());
-        let two = GameData::load(&public(), Game::Poe2).unwrap();
+        let two = game_data(Game::Poe2);
         assert!(of(&two, "Strand Map", None, None, None).0.is_empty() && under(&two, "Strand Map", None, None).is_empty());
         let m = top_tiers(&[("MovementVelocity", 86.), ("FireResistance", 84.), ("ColdResistance", 80.), ("Else", 90.)], false);
         assert_eq!(m.iter().map(|l| l.iter().map(|p| p.0.as_str()).collect::<String>()).collect::<Vec<_>>(), ["Top tier needs", "Movement Speed: item level 86", "Resistances: item level 84"]);
@@ -574,7 +574,7 @@ mod tests {
     fn a_unique_of_random_mods_says_so() {
         crate::item_tip::set_data_root(public());
         for (game, name, first, count) in [(Game::Poe1, "Watcher's Eye", "Rolls from ", 7), (Game::Poe2, "Megalomaniac", "Allocates <2-3 random notable", 1), (Game::Poe2, "Against the Darkness", "2 random radius jewel modifiers", 1), (Game::Poe2, "Headhunter", "", 0)] {
-            let data = GameData::load(&public(), game).unwrap();
+            let data = game_data(game);
             let all = said(vec![pool(&crate::related::read_tips(&data).unwrap(), name)]);
             assert!(all.len() == count && all.first().is_none_or(|l| l.starts_with(first)), "{name}: {all:?}");
         }
@@ -597,7 +597,7 @@ mod tests {
     #[test]
     fn a_uniques_other_facts() {
         crate::item_tip::set_data_root(public());
-        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let data = game_data(Game::Poe1);
         let tips = crate::related::read_tips(&data).unwrap();
         let a = asked(serde_json::json!([{ "type": "UniqueAccessory", "lines": [{ "name": "Headhunter", "chaos": 1000 }] }, { "type": "DivinationCard", "lines": [{ "name": "The Doctor", "chaos": 100 }] }]), false);
         let hh = said(unique(&data, &tips, "Headhunter", None, Some(&a)));
@@ -624,7 +624,7 @@ mod tests {
         assert_eq!(all.rows.iter().map(|r| (r.name.as_str(), r.ink, r.price.is_some())).collect::<Vec<_>>(), [("High", MAGIC, true), ("Low", GOLD_HI, true)]);
         // A base's uniques, with what each sells for; one that never drops at random is last, whatever it's worth.
         crate::item_tip::set_data_root(public());
-        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let data = game_data(Game::Poe1);
         let tips = crate::related::read_tips(&data).unwrap();
         let on = |name: &str, chaos| OnBase { name: name.to_string().into(), chaos, word: "", ink: FG };
         let l = list_on(&data, &tips, Some(&one), vec![on("Goldrim", Some(1.)), on("Headhunter", Some(500.)), on("The Pandemonius", Some(9000.))]).unwrap();
@@ -633,7 +633,7 @@ mod tests {
     #[test]
     fn a_foulborn_ones_own_lines() {
         crate::item_tip::set_data_root(public());
-        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let data = game_data(Game::Poe1);
         let tips = crate::related::read_tips(&data).unwrap();
         let (m, own) = woke_net::related::made::foul_mods(&tips.uniques["Foulborn Carcass Jack"], Some("Intensify")).unwrap();
         assert_eq!(own, ["Socketed Gems are Supported by Level 20 Intensify"]);

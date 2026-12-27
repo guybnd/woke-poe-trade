@@ -403,6 +403,31 @@ fn a_pin_takes_the_mouse_after_a_rest() {
     assert!(c.pinned().is_empty());
 }
 #[test]
+fn an_update_counts_up_and_then_restarts() {
+    for g in BOTH {
+        let mut c = core(g);
+        let restarts = |c: &mut Core| c.said().iter().filter(|e| matches!(e, PlayEvent::Restart)).count();
+        assert!(c.look("update").is_none(), "{g:?}");
+        c.tell("update", "state", &json!({ "version": "2.0.3", "part": 0.43 }));
+        let l = c.look("update").unwrap();
+        assert_eq!((l.progress, l.readouts[0].text.as_str(), l.glow), (Some(0.43), "43%", false));
+        c.press("update", true);
+        assert_eq!(restarts(&mut c), 0, "nothing restarts before it's here");
+        c.close();
+        c.tell("update", "state", &json!({ "version": "2.0.3", "ready": true }));
+        assert!(c.look("update").unwrap().glow && c.wanted());
+        // The game got that press as well: you may be walking.
+        c.press("update", false);
+        assert_eq!(restarts(&mut c), 0);
+        c.press("update", true);
+        assert_eq!(restarts(&mut c), 1);
+        c.game(if g == Game::Poe1 { Game::Poe2 } else { Game::Poe1 });
+        assert!(c.look("update").is_some(), "the other game started: it still waits");
+        c.tell("update", "state", &Value::Null);
+        assert!(c.look("update").is_none());
+    }
+}
+#[test]
 fn a_pinned_window_shows_only_while_you_play() {
     for g in BOTH {
         let mut c = core(g);

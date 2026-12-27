@@ -101,6 +101,7 @@ impl Render for Panel {
                 // Out of the box typed in first; the next one closes the check.
                 else if w.context_stack().iter().any(|c| c.contains("Field")) { w.blur(cx) } else { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
+            .children(self.drag_beyond(cx))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))

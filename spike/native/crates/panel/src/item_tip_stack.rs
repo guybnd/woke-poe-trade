@@ -434,7 +434,7 @@ mod tests {
     #[test]
     fn every_slot_has_a_base_to_show() {
         for (game, all) in [(Game::Poe1, &ART1[..]), (Game::Poe2, &ART2[..])] {
-            let data = GameData::load(&public(), game).unwrap();
+            let data = crate::testing::game_data(game);
             for (slot, base) in all { assert!(data.items_by_ref(Namespace::Item, base).is_some_and(|l| !l[0].icon.is_empty()), "{slot}: {base}") }
         }
     }

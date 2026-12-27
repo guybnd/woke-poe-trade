@@ -318,6 +318,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-links-box': { check: { name: 'Foulborn Carcass Jack', rarity: 'unique', base: 'Varnished Coat', text: THREE_LINK_CHEST }, spot: 'links-box' },
   'map-search-box': { search: 'Map' },
   'map-search-box-poe2': { search: 'Waystone (Tier 15)' },
+  'map-search-numbers': { search: 'Map' },
+  'map-search-numbers-poe2': { search: 'Waystone (Tier 15)' },
   // Worth knowing lines (worth-knowing.ts).
   'wk-mod-ctrl-click': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'mod-tiers' },
   'wk-search-sums': { search: '2 div + 30c' },

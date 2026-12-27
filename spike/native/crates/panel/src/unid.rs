@@ -263,7 +263,7 @@ mod tests {
     use std::sync::Mutex;
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
-    use woke_core::{Game, GameData, parse};
+    use woke_core::{Game, parse};
     use woke_price::tables::Tables;
 
     const RING: &str = "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n";
@@ -277,7 +277,7 @@ mod tests {
     struct Open<'a> { panel: Entity<Panel>, cx: &'a mut VisualTestContext, names: Vec<String> }
     fn open<'a>(game: Game, look: Option<ArtLook>, cx: &'a mut TestAppContext) -> Open<'a> {
         cx.executor().allow_parking();
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = crate::testing::game_data(game);
         let folder = public().join("data");
         let kept = std::env::temp_dir().join(format!("woke-unid-{}", std::process::id()));
         let kit = Arc::new(Kit::new(data.clone(), Tables::load(&folder, game).unwrap(), &folder, &kept));

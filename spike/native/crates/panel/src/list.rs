@@ -325,7 +325,7 @@ impl Panel {
     }
 
     /// The item's searches: its mods, as a base on gear to craft on, Bulk on a
-    /// rare map, or an Expedition Logbook's areas, I to III.
+    /// chart, or an Expedition Logbook's areas, I to III.
     pub(crate) fn searches(&self) -> Vec<&'static str> { self.presets.presets.iter().map(|p| p.id).collect() }
     pub(crate) fn search_tabs(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let ids = self.searches();

@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -44,19 +45,24 @@ function unwoff (b) {
   return Buffer.concat(parts)
 }
 
+// The fonts come with npm. A worktree without its own node_modules takes them from another one.
+const worktrees = () => execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: here, encoding: 'utf8' }).split('\n').filter(l => l.startsWith('worktree ')).map(l => path.join(l.slice(9).trim(), 'renderer'))
+const wanted = ['@fontsource/inter', '@fontsource/jetbrains-mono', '@fortawesome/fontawesome-free'], has = r => wanted.every(w => fs.existsSync(path.join(r, 'node_modules', w)))
+const npm = path.join(has(renderer) ? renderer : worktrees().find(has) ?? renderer, 'node_modules')
+
 fs.rmSync(out, { recursive: true, force: true })
 fs.mkdirSync(path.join(out, 'fonts'), { recursive: true })
-const inter = path.join(renderer, 'node_modules/@fontsource/inter/files')
+const inter = path.join(npm, '@fontsource/inter/files')
 for (const w of [400, 500, 600, 700]) {
   fs.writeFileSync(path.join(out, `fonts/Inter-${w}.ttf`), unwoff(fs.readFileSync(path.join(inter, `inter-latin-${w}-normal.woff`))))
 }
-const mono = path.join(renderer, 'node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff')
+const mono = path.join(npm, '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff')
 fs.writeFileSync(path.join(out, 'fonts/JetBrainsMono-400.ttf'), unwoff(fs.readFileSync(mono)))
 for (const f of ['Regular', 'SmallCaps', 'Bold', 'Italic']) {
   fs.copyFileSync(path.join(renderer, `src/assets/font/Fontin-${f}-Hinted.ttf`), path.join(out, `fonts/Fontin-${f}.ttf`))
 }
-fs.copyFileSync(path.join(renderer, 'node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.ttf'), path.join(out, 'fonts/icons.ttf'))
-fs.copyFileSync(path.join(renderer, 'node_modules/@fortawesome/fontawesome-free/webfonts/fa-regular-400.ttf'), path.join(out, 'fonts/icons-outline.ttf'))
+fs.copyFileSync(path.join(npm, '@fortawesome/fontawesome-free/webfonts/fa-solid-900.ttf'), path.join(out, 'fonts/icons.ttf'))
+fs.copyFileSync(path.join(npm, '@fortawesome/fontawesome-free/webfonts/fa-regular-400.ttf'), path.join(out, 'fonts/icons-outline.ttf'))
 const images = path.join(renderer, 'public/images')
 for (const d of ['poe-ui', 'maps', 'poe2-ui', 'item-frame', 'poe2-gem-art', 'poe2-skill-icons', 'quest-art', 'poe2-art', 'art', 'runeshape', 'app-icons', 'tag-icons', 'timeless', 'legacy', 'bestiary']) fs.cpSync(path.join(images, d), path.join(out, 'images', d), { recursive: true, filter: s => !s.endsWith('.md') })
 fs.cpSync(path.join(images, 'poe2'), path.join(out, 'images/poe2'), { recursive: true, filter: s => !/\.\w+$/.test(s) || /(chaos|divine|exa)\.png$/.test(s) })
