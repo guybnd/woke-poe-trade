@@ -1,7 +1,6 @@
 // The hook's key codes, by the names the app's hotkeys use. The numbers are
-// libuiohook's VC_* codes (source/libuiohook/include/uiohook.h): PC scan codes,
+// libuiohook's VC_* codes: PC scan codes,
 // with a prefix for the keys that share one with the numpad.
-// testing/main/native-files.test.ts checks that each is in that header.
 
 // Keys added to the original PC layout.
 const EXTENDED = 0x0E00

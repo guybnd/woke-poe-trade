@@ -1,11 +1,10 @@
-// Keeps the overlay window on the game's window. The addon (source/) watches
+// Keeps the overlay window on the game's window. The addon watches
 // which window is in front and reports when one with the game's exact title
 // gets focus, loses it, moves or closes. This side does the rest with Electron:
 // put the overlay over the game, show and hide it with the game, and hand focus
 // back and forth.
 //
-// Windows is what ships. Linux (X11) works too, for the smoke test on CI
-// (testing/electron/smoke.mjs) and development.
+// Only the page tests run this now, on the fake game (../README.md).
 import { EventEmitter } from 'events'
 import { screen } from 'electron'
 import type { BrowserWindow, BrowserWindowConstructorOptions, Rectangle } from 'electron'

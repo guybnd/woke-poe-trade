@@ -88,7 +88,7 @@ describe('a pull request', () => {
     expect(scope(['testing/fixtures/poe2-parity/parse.json'])).toEqual({ e2e: [], unit: 'all' })
     // Their neighbours still run everything.
     expect(scope(['testing/fixtures/drops/poe1-drops.json']).e2e).toBe('all')
-    expect(scope(['.github/workflows/release.yml']).e2e).toBe('all')
+    expect(scope(['.github/workflows/test.yml']).e2e).toBe('all')
     expect(scope(['.github/actions/fake-game-setup/action.yml']).e2e).toBe('all')
     expect(scope(['scripts/game-data/source.mjs'])).toEqual({ e2e: 'all', unit: 'all' })
     // No unit test imports the fake game; the map says which overlay tests it runs.

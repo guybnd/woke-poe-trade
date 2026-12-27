@@ -207,10 +207,10 @@ jobs:
               renderer/src/web/woke/settings/credits.ts|renderer/src/assets/font/*|renderer/package.json|renderer/package-lock.json|renderer/tsconfig*.json) unit=true; game=true; site=true ;;
               renderer/*) unit=true; game=true ;;
               main/package.json) unit=true; game=true; site=true ;;
-              main/*|.github/workflows/test.yml|.github/workflows/release.yml|.github/actions/*) unit=true; game=true ;;
+              main/*|.github/workflows/test.yml|.github/actions/*) unit=true; game=true ;;
               # The other workflows and our machines' own scripts: no test
               # here reads them.
-              .github/workflows/*|scripts/woke-check.*|scripts/woke-dev.*|scripts/pc-runner.*|scripts/devbox-runner/*|scripts/windows-runner/*) ;;
+              .github/workflows/*|scripts/woke-check.*|scripts/pc-runner.*|scripts/devbox-runner/*|scripts/windows-runner/*) ;;
               # A unit test checks the README's module table.
               README.md) unit=true ;;
               # The native app has tests of its own (native-tests.yml). These

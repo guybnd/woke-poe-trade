@@ -11,7 +11,7 @@ import { guardAnswer, isOwnPageRequest, sendFile, TAB_HOST } from './host-files/
 import { OPEN_PATH, PageKeys } from './host-files/page-keys'
 import { refusedFromAfar } from './host-files/other-devices'
 import { liveDataRoot } from './woke/live-data'
-import type { AppUpdater } from './AppUpdater'
+import type { AppUpdater } from './updater'
 import type { Logger } from './RemoteLogger'
 
 // woke: every route hangs off this, so none can be reached without the check.

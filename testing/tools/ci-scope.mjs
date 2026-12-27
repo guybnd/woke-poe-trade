@@ -21,15 +21,15 @@ export const SCANS = [
 ]
 
 // Changes no test can see (docs, .gitignore files, how long each spec takes,
-// our machines' own scripts, workflows other than the tests and the release).
+// our machines' own scripts, workflows other than the tests).
 // README.md and docs/tools.md are read by readme.test.ts.
 const README = ['README.md', 'docs/tools.md']
 // The native app has tests of its own (native-tests.yml). Only these parts of
 // it are read by the tests here; test.yml has the same list.
 const NATIVE_READ = 'crates/pages/src/[^/]+\\.js$|crates/settings/data/|tools/test/|goldens/loot/build-'
 const IGNORED = [/^docs\/(?!tools\.md$)/, /^(?!(README|docs\/tools)\.md$).*\.md$/, /^testing\/fixtures\/screens\/frames\//, /^testing\/e2e\/landing-/, /(^|\/)\.gitignore$/,
-  /^testing\/e2e\/times\.json$/, /^scripts\/(woke-check|woke-dev|pc-runner)\./, /^scripts\/(devbox|windows)-runner\//,
-  /^\.github\/workflows\/(?!(test|release)\.yml$)/, new RegExp(`^spike/native/(?!${NATIVE_READ})`)]
+  /^testing\/e2e\/times\.json$/, /^scripts\/(woke-check|pc-runner)\./, /^scripts\/(devbox|windows)-runner\//,
+  /^\.github\/workflows\/(?!test\.yml$)/, new RegExp(`^spike/native/(?!${NATIVE_READ})`)]
 
 // Fixtures only the unit tests read (ci-scope.test.ts checks that nothing in
 // testing/ names them): every unit test, no overlay test.
