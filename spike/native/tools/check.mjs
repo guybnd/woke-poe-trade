@@ -3,10 +3,11 @@
 //   node tools/check.mjs            the tests of the modules you changed, and their pictures in both games
 //   node tools/check.mjs p1-map     only the pictures with that in their name
 //   node tools/check.mjs --base <commit>   what changed since that commit, instead of all this branch changed
-//   node tools/check.mjs --fix      the build without optimising (first time in a worktree: slow, then the quickest)
-// One build: a module's tests and its pictures are one program. Tests and pictures run at the same time. It names the
+// One build, not optimised, the same files as for the preview and join.mjs: a module's tests and its pictures are one
+// program. Tests and pictures run at the same time. It names the
 // pictures that look different from the last time you ran it: look at those. What uses your module is compiled and
-// tested once, when you join (tools/join.mjs); what passed here isn't tested again there. A module has pictures when it has a pictures.txt.
+// tested once, when you join (tools/join.mjs); what passed here isn't tested again there. A module has pictures when it
+// has a pictures.txt.
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -76,7 +77,7 @@ async function main (argv) {
   const only = argv.filter(a => !a.startsWith('--')), all = modules(), a = affected(changedFiles(base).files, all)
   const which = a.changed.length ? a.changed : a.tests
   if (!which.length) { console.log('No module changed: nothing to check.'); return 0 }
-  const was = sum(native), lines = [], said = [], build = await run('cargo', ['test', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...(argv.includes('--fix') ? ['--profile', 'quick'] : []), ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
+  const was = sum(native), lines = [], said = [], build = await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
   if ([3, 4].includes(build.code)) { console.log(`NOTHING WAS CHECKED. ${said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'}`); return build.code }
   if (build.out.some(l => l.includes('ENOENT'))) { console.log('cargo was not found: source env.sh first.'); return 1 }
   if (build.code) { console.log(errors(said).join('\n\n') || said.slice(-20).join('\n')); console.log(`\nThe build FAILED after ${s(build.ms).trim()}.`); return 1 }

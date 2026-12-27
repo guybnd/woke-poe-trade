@@ -22,7 +22,7 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 /** What turn.mjs ends with when it didn't build: the game is open, or its patience was over. */
 const BUSY = [3, 4]
-const check = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
+const check = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
 
 /** `test`: 0 when the tests passed, for the test of this. */
 export function join (cwd, { dry = false, test = check, say = console.log } = {}) {

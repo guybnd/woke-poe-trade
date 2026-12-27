@@ -39,6 +39,10 @@ impl Render for Shown { fn render(&mut self, _: &mut Window, _: &mut Context<Sel
 /// Art being read now, and how much was asked for at all.
 static READING: AtomicUsize = AtomicUsize::new(0);
 static ASKED: AtomicUsize = AtomicUsize::new(0);
+/// The player's own mouse may stand over a window nobody sees, and light a line up.
+fn no_mouse(w: &mut Window, cx: &mut App) {
+    w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: point(px(-9999.), px(-9999.)), pressed_button: None, modifiers: Modifiers::none() }), cx);
+}
 /// So many windows at once: they wait for their art together, and each takes memory.
 const TOGETHER: usize = 8;
 
@@ -75,14 +79,14 @@ pub fn draw(at: Places, shots: Vec<Shot>) {
                         window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),
                         titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()
                     }, move |w, cx| { let (view, then) = (shot.open)(w, cx); keep.set(Some(then)); cx.new(|_| Shown(view)) }).await.unwrap();
-                    win.update(cx, |_, w, cx| { w.resize(full); after.take().unwrap()(w, cx) }).unwrap();
+                    win.update(cx, |_, w, cx| { w.resize(full); no_mouse(w, cx); after.take().unwrap()(w, cx) }).unwrap();
                     open.push((shot.name, AnyWindowHandle::from(win)));
                 }
                 // A drawing asks for the art it shows, and the next places what hangs on something drawn: until
                 // nothing new was asked for or is on its way, then once more. 10 s at most.
                 let (mut still, mut asked) = (0, usize::MAX);
                 for _ in 0..160 {
-                    for (_, win) in &open { win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap() }
+                    for (_, win) in &open { win.update(cx, |_, w, cx| { no_mouse(w, cx); w.refresh(); w.draw(cx).clear(cx) }).unwrap() }
                     if still == 2 { break }
                     cx.background_executor().timer(Duration::from_millis(60)).await;
                     let now = ASKED.load(SeqCst);
