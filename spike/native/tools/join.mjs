@@ -9,20 +9,23 @@
 // - Somebody else was quicker: it takes theirs in and tests again, three times at most.
 // - It starts nothing on GitHub (the push has [skip ci]): all tests run there once per release, and nobody waits for them.
 // - It ends with where the feature's time went (times.mjs). When its first line says TELL GUY, do that at once.
-// - Another build has the PC: it waits two minutes, then stops and says whose.
+// - The game is open, or another build has had the PC for two minutes: the tests run on the devbox or GitHub instead
+//   (github.mjs), and it waits for them.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { passed, remember, sum } from './passed.mjs'
 import { keep, lines, note, now } from './times.mjs'
+import { onGithub } from './github.mjs'
 
 const TARGET = 'native-release-prep'
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 /** What turn.mjs ends with when it didn't build: the game is open, or its patience was over. */
 const BUSY = [3, 4]
-const check = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
+const here = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
+const check = theirs => { const code = here(); return BUSY.includes(code) ? onGithub(native, { args: ['--joined'], onto: theirs }) : code }
 
 /** `test`: 0 when the tests passed, for the test of this. */
 export function join (cwd, { dry = false, test = check, say = console.log } = {}) {
@@ -45,7 +48,7 @@ export function join (cwd, { dry = false, test = check, say = console.log } = {}
     const was = sum(cwd)
     if (passed(cwd, was)) say('These very files passed their tests already.')
     else {
-      const code = test()
+      const code = test(theirs)
       if (BUSY.includes(code)) return say('STOPPED: nothing was tested, as the PC is busy (see above). Nothing was pushed.'), code
       if (code) return say('STOPPED: the tests failed on the joined code. Nothing was pushed.'), 1
       remember(cwd, was)

@@ -1,0 +1,60 @@
+// node --test tools/github.test.mjs
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { WORKFLOW, asked, branchFor, onGithub } from './github.mjs'
+import { noted } from './times.mjs'
+
+function place (t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'github-')), far = path.join(dir, 'far.git'), here = path.join(dir, 'here')
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }))
+  Object.assign(process.env, { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' })
+  const run = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  run(dir, 'init', '-q', '--bare', far); run(dir, 'clone', '-q', far, here); run(here, 'config', 'core.hooksPath', '')
+  const write = (file, text, message) => { fs.mkdirSync(path.dirname(path.join(here, file)), { recursive: true }); fs.writeFileSync(path.join(here, file), text); run(here, 'add', '.'); run(here, 'commit', '-q', '-m', message) }
+  run(here, 'checkout', '-q', '-b', 'native-release-prep'); write(WORKFLOW, 'on: push', 'first'); run(here, 'push', '-q', 'origin', 'native-release-prep')
+  run(here, 'checkout', '-q', '-b', 'native-map-box'); write('a.txt', '1', 'Map box [skip ci]')
+  const said = [], pushed = []
+  /** gh, as far as this asks it. */
+  const gh = (end, files) => (cwd, ...a) => {
+    if (a[1] === 'list') { pushed.push(run(far, 'log', '-1', '--format=%P %B', 'native-now-map-box')); return { code: 0, text: JSON.stringify([{ databaseId: 7, workflowName: 'Native check', url: 'u' }]) } }
+    if (a[1] === 'watch') return { code: end }
+    if (a[1] === 'download') for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(a.at(-1), f)), { recursive: true }); fs.writeFileSync(path.join(a.at(-1), f), text) }
+    return { code: 0, text: 'job\tstep\t2026Z it broke' }
+  }
+  return { run, here, far, write, said, pushed, gh, go: more => onGithub(here, { say: x => said.push(x), pause: () => {}, to: path.join(dir, 'pics'), ...more }) }
+}
+const json = over => JSON.stringify({ code: 0, ms: 0, platform: 'win32', text: 'Fine in 54 s', ...over })
+
+test('the last commit is checked on top of the release branch, and nothing of it stays', t => {
+  const p = place(t), files = { 'check.json': json(), 'panel/p1-map.png': 'one', 'panel-last/p1-map.png': 'x' }
+  assert.equal(p.go({ args: ['p1-map', '--joined'], call: p.gh(0, files) }), 0, p.said.join('\n'))
+  const [parent, ...message] = p.pushed[0].split(' ')
+  assert.equal(parent, p.run(p.here, 'rev-parse', 'origin/native-release-prep'))
+  assert.deepEqual(asked(message.join(' ')), ['p1-map', '--joined']); assert.doesNotMatch(p.pushed[0], /skip ci/)
+  assert.equal(p.run(p.far, 'branch', '--list', 'native-now-*'), '')
+  assert.match(p.said.join('\n'), /Fine in 54 s[^]*1 drawn, 1 look different[^]*p1-map\.png/); assert.doesNotMatch(p.said.join('\n'), /-last/)
+  assert.equal(noted(p.here).at(-1).what, 'build')
+  p.said.length = 0
+  p.go({ call: p.gh(0, files) }); assert.match(p.said.join('\n'), /1 drawn, 0 look different/)
+})
+test('failed there is failed here, also when it could write nothing down', t => {
+  const p = place(t)
+  assert.equal(p.go({ call: p.gh(1, { 'check.json': json({ code: 1, text: 'panel FAILED' }) }) }), 1); assert.match(p.said.join('\n'), /panel FAILED/)
+  p.said.length = 0
+  assert.equal(p.go({ call: p.gh(1, {}) }), 1); assert.match(p.said.join('\n'), /it broke/)
+  assert.equal(p.run(p.far, 'branch', '--list', 'native-now-*'), '')
+})
+test('loose changes stay here, and a branch without the workflow is told so', t => {
+  const p = place(t), none = () => assert.fail('asked GitHub')
+  fs.writeFileSync(path.join(p.here, 'loose.txt'), ''); assert.equal(p.go({ call: none }), 3); assert.match(p.said.at(-1), /Commit first/)
+  fs.rmSync(path.join(p.here, 'loose.txt')); p.run(p.here, 'rm', '-q', WORKFLOW); p.run(p.here, 'commit', '-qm', 'gone')
+  assert.equal(p.go({ call: none }), 3); assert.match(p.said.at(-1), /no check on GitHub yet/)
+})
+test('names', () => {
+  assert.equal(branchFor('native-waystone-redesign'), 'native-now-waystone-redesign'); assert.equal(branchFor('claude/x y'), 'native-now-claude-x-y')
+  assert.deepEqual(asked('Check of x\n\nCheck: \n'), []); assert.deepEqual(asked('Map box: tighter'), [])
+})

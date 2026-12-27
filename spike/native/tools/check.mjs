@@ -3,6 +3,8 @@
 //   node tools/check.mjs            the tests of the modules you changed, and their pictures in both games
 //   node tools/check.mjs p1-map     only the pictures with that in their name
 //   node tools/check.mjs --base <commit>   what changed since that commit, instead of all this branch changed
+//   node tools/check.mjs --github [p1-map]  your last commit, on the devbox or GitHub's machine: when the game is open
+//   --joined: also what join.mjs has to know, the tests and compile check of all that uses your module
 // One build, not optimised, the same files as for the preview and join.mjs: a module's tests and its pictures are one
 // program. Tests and pictures run at the same time. It names the
 // pictures that look different from the last time you ran it: look at those. What uses your module is compiled and
@@ -16,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { affected, changedFiles, modules } from './affected.mjs'
 import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
+import { asked, onGithub } from './github.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const LIMIT = 60
@@ -73,12 +76,28 @@ async function pictures (program, only) {
 }
 
 async function main (argv) {
+  if (argv.includes('--github')) {
+    const from = Date.now(), code = onGithub(native, { args: argv.filter(a => a !== '--github'), to: path.join(native, 'out/github') })
+    if (code !== 3) note(native, 'check', from)
+    return code
+  }
+  // Sent there by onGithub: the commit says what to do, and what is printed goes back in a file.
+  if (!process.env.GITHUB_ACTIONS) return check(argv)
+  const from = Date.now(), text = [], log = console.log
+  console.log = (...a) => { text.push(a.join(' ')); log(...a) }
+  const code = await check([...argv, ...asked(execFileSync('git', ['log', '-1', '--format=%B'], { cwd: native, encoding: 'utf8' }))])
+  fs.mkdirSync(path.join(native, 'out/check'), { recursive: true })
+  fs.writeFileSync(path.join(native, 'out/check/check.json'), JSON.stringify({ code, ms: Date.now() - from, platform: process.platform, text: text.join('\n').split('\n').filter(l => !/^ {11}\S/.test(l)).join('\n') }))
+  return code
+}
+
+async function check (argv) {
   const from = Date.now(), at = argv.indexOf('--base'), base = at < 0 ? [] : argv.splice(at, 2)
   const only = argv.filter(a => !a.startsWith('--')), all = modules(), a = affected(changedFiles(base).files, all)
   const which = a.changed.length ? a.changed : a.tests
   if (!which.length) { console.log('No module changed: nothing to check.'); return 0 }
   const was = sum(native), lines = [], said = [], build = await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
-  if ([3, 4].includes(build.code)) { console.log(`NOTHING WAS CHECKED. ${said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'}`); return build.code }
+  if ([3, 4].includes(build.code)) { console.log(`NOTHING WAS CHECKED. ${said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'}\nOn another machine: commit, then node tools/check.mjs --github`); return build.code }
   if (build.out.some(l => l.includes('ENOENT'))) { console.log('cargo was not found: source env.sh first.'); return 1 }
   if (build.code) { console.log(errors(said).join('\n\n') || said.slice(-20).join('\n')); console.log(`\nThe build FAILED after ${s(build.ms).trim()}.`); return 1 }
   const found = programs(lines), draws = found.filter(p => p.lib && fs.existsSync(path.join(p.dir, 'pictures.txt')))
@@ -100,7 +119,12 @@ async function main (argv) {
     for (const n of d.changed) console.log(`           ${path.join(d.now, n + '.png')}`)
     if (d.code) console.log(d.out.join('\n'))
   }
-  return bad.length || drawn.some(d => d.code) ? 1 : 0
+  if (bad.length || drawn.some(d => d.code)) return 1
+  if (!argv.includes('--joined')) return 0
+  const joined = await run(process.execPath, ['tools/affected.mjs', '--run', '--profile', 'quick', ...base])
+  console.log(`  joined   ${s(joined.ms)}  ${joined.code ? 'FAILED: what uses it' : 'what uses it compiles, and its tests pass'}`)
+  if (joined.code) console.log(errors(joined.out).join('\n\n') || joined.out.slice(-40).join('\n'))
+  return joined.code ? 1 : 0
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) process.exitCode = await main(process.argv.slice(2))
