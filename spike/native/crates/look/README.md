@@ -19,6 +19,7 @@ It says in one line what is missing and how to get it. Start it in the backgroun
 |---|---|
 | `price` | The price check of an item |
 | `map` | The same of a map or waystone: the map box |
+| `last-searches` | The toolbar's icon of your last searches, and the price check that grows out of it: click a line. `WOKE_SLOW_MOVES=20` before the command shows it on its way |
 | `filter`, `card` | The loot filter's window, and its card (Alt + F) |
 | `dock`, `notes` | The dock, and the notes over the game. In place of an item the dock takes `flat`, `welcome` and `names` (`dock poe2 flat+welcome`) |
 | `map-mods`, `settings`, `market`, `boss-runs`, `net-worth`, `trades` | That tool's window |

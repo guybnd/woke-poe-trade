@@ -306,6 +306,8 @@ pub struct Overlay {
     last: Option<Checked>,
     /// The list of past searches beside the check, while it's open.
     past: Option<past::PastOpen>,
+    /// The next window grows out of this point.
+    grows_from: Option<Point<Pixels>>,
     /// The small card came after it: its item, where, and whether it was opened to be used, for the window it comes back as.
     carded: Option<(String, (i32, i32), bool)>,
     /// The side list's groups the player keeps open or folded.

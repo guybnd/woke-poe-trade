@@ -17,7 +17,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 /** Each view, and the part of crates/look it's in. */
-export const VIEWS = { price: 'price', map: 'price', past: 'price', filter: 'filter', card: 'filter', dock: 'dock', notes: 'dock', 'map-mods': 'map-mods', settings: 'settings', market: 'market', 'boss-runs': 'boss-runs', 'net-worth': 'net-worth', trades: 'trades' }
+export const VIEWS = { price: 'price', map: 'price', past: 'price', 'last-searches': 'last-searches', filter: 'filter', card: 'filter', dock: 'dock', notes: 'dock', 'map-mods': 'map-mods', settings: 'settings', market: 'market', 'boss-runs': 'boss-runs', 'net-worth': 'net-worth', trades: 'trades' }
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const windows = process.platform === 'win32'

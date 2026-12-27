@@ -113,6 +113,11 @@ impl Play {
                 div().absolute().top(px(-5.)).right(px(-5.)).min_w(tall(16.)).h(tall(16.)).px(px(4.)).flex().justify_center().rounded(px(8.)).bg(bg).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)])
                     .num(XS).bold().line_height(px(14.)).text_color(fg).whitespace_nowrap().child(b.clone())
             }))
+            .children(l.price.as_deref().filter(|_| badge.is_none()).map(|p| {
+                let (bg, fg) = ground(l.tone);
+                div().absolute().top(px(-5.)).right(px(-8.)).h(tall(16.)).px(px(4.)).flex().items_center().rounded(px(8.)).bg(bg).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)])
+                    .bold().text_color(fg).child(crate::price(p, self.core.world.poe2(), 0.8))
+            }))
             .children(l.led.map(|led| {
                 let (colour, glows) = match led { Led::On => (UP, true), Led::Warn => (WARN, false), Led::Error => (DOWN, true) };
                 div().absolute().bottom(px(-1.)).right(px(-1.)).size(px(8.)).rounded_full().bg(colour).border_1().border_color(PANEL).when(glows, |d| d.shadow(vec![shadow(0., 0., 5., 0., colour, false)]))
@@ -359,7 +364,7 @@ impl Play {
             .on_click(cx.listener(move |this, _, _, cx| this.grip_pick(i, cx))).into_any_element();
         let away = self.core.away();
         let mut rows: Vec<AnyElement> = away.iter().enumerate().map(|(i, (id, left))| {
-            let name = self.core.world.facts.icons.get(*id).map_or(*id, |i| &i.name);
+            let name = self.core.name(id);
             line(i, (*id).into(), &Choice::new(format!("{name} · {left}"), "fas fa-eye", ""), cx)
         }).collect();
         if !rows.is_empty() { rows.push(div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE).into_any_element()) }

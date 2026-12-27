@@ -77,6 +77,12 @@ impl Beside {
     fn panel(kit: &Arc<Kit>, shelf: &Shelf, market: &Market, check: Check, cx: &mut Context<Self>) -> Entity<Panel> {
         cx.new(|cx| { let mut p = Panel::new(kit.clone(), check, "Standard".into(), cx).with_docs(shelf.clone(), false).with_market(market.clone()); p.past_open(true, cx); p })
     }
+    /// A window with that one put back.
+    pub fn opened(kit: &Arc<Kit>, shelf: &Shelf, market: &Market, past: &super::Past, cx: &mut Context<impl Sized + 'static>) -> Entity<Panel> {
+        let panel = cx.new(|cx| Panel::new(kit.clone(), past.check.clone(), "Standard".into(), cx).with_docs(shelf.clone(), false).with_market(market.clone()));
+        panel.update(cx, |p, cx| p.put_past(past, false, cx));
+        panel
+    }
     fn of(&self, past: &super::Past, preview: bool, cx: &mut Context<Self>) -> Entity<Panel> {
         let panel = Self::panel(&self.kit, &self.shelf, &self.market, past.check.clone(), cx);
         panel.update(cx, |p, cx| p.put_past(past, preview, cx));

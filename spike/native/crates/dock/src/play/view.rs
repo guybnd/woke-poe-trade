@@ -153,6 +153,8 @@ impl Play {
         p
     }
     pub fn core(&self) -> &Core { &self.core }
+    /// Where this icon is on the window, while it's there.
+    pub fn icon_at(&self, id: Id) -> Option<Bounds<Pixels>> { self.icons.borrow().get(id).copied().filter(|b| b.size.width > px(0.) && self.core.world.seen.contains(id)) }
     /// The icon of a feature, from its own crate. `make`: for each game anew; none for a game without it.
     /// It's asked again whenever the feature's state is another. Its name is one of `row::ORDER`.
     /// Its number, for `also`.

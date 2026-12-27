@@ -164,7 +164,7 @@ pub fn run(args: &[String]) {
                 rest: Default::default(),
                 active: false,
                 last: None,
-                carded: None, past: None,
+                carded: None, past: None, grows_from: None,
                 folds: Arc::new(Folds::open(&paths::kept())),
                 item: None,
                 win: None,

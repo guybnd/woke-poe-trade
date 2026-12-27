@@ -6,10 +6,10 @@
 //! text is shaped for it, a click finds everything in its place from the first frame on, and when it's over the window
 //! rests. A frame that is drawn meanwhile, since something else changed, goes on where the movement was.
 //!
-//! - [`Window::with_moving`]: a part that comes into place.
+//! - [`Window::with_moving`]: a part that comes into place, or grows out of a point ([`Moving::grow`]).
 //! - [`Window::with_moving_within`]: the same, not seen left or right of a box on its way.
 //! - [`Window::with_kept`] and [`Window::paint_kept`]: a part that isn't there any more, as it was last painted.
-use crate::{App, Bounds, Pixels, Point, ScaledPixels, Window, point, px};
+use crate::{App, Bounds, Pixels, Point, ScaledPixels, Window, point, px, size};
 use gpui_scheduler::Instant;
 use std::cell::Cell;
 use std::ops::Range;
@@ -62,6 +62,8 @@ struct Of {
     slide: Option<(Point<Pixels>, Duration, Ease)>,
     /// How wide it is at first, against what it is in the end, from its left side on. Boxes and their shadows only.
     wide: f32,
+    /// The point it grows out of, all of it, and how big it is at first against what it is in the end.
+    grow: Option<(Point<Pixels>, f32)>,
     /// How much of it is seen, at first and at last.
     fade: Option<(f32, f32, Duration, fn(f32) -> f32)>,
     began: Cell<Option<Instant>>,
@@ -74,16 +76,23 @@ impl Default for Moving {
 impl Moving {
     /// One that does nothing yet.
     pub fn new() -> Moving {
-        Moving(Rc::new(Of { slide: None, wide: 1., fade: None, began: Cell::new(None) }))
+        Moving(Rc::new(Of { slide: None, wide: 1., grow: None, fade: None, began: Cell::new(None) }))
     }
     fn with(self, f: impl FnOnce(&mut Of)) -> Moving {
-        let mut of = Of { slide: self.0.slide, wide: self.0.wide, fade: self.0.fade, began: Cell::new(None) };
+        let mut of = Of { slide: self.0.slide, wide: self.0.wide, grow: self.0.grow, fade: self.0.fade, began: Cell::new(None) };
         f(&mut of);
         Moving(Rc::new(of))
     }
     /// It comes from `from` its place.
     pub fn slide(self, from: Point<Pixels>, takes: Duration, ease: fn(f32) -> f32) -> Moving {
         self.with(|of| of.slide = Some((from, takes, Ease::By(ease))))
+    }
+    /// All of it grows out of this point of the window, from so small (1 is its own size): boxes, words and pictures.
+    pub fn grow(self, out_of: Point<Pixels>, small: f32, takes: Duration, ease: fn(f32) -> f32) -> Moving {
+        self.with(|of| {
+            of.slide = Some((Point::default(), takes, Ease::By(ease)));
+            of.grow = Some((out_of, small));
+        })
     }
     /// The same for what scrolls, already as fast as this: the whole way in the whole time is 1.
     pub(crate) fn slide_on(self, from: Point<Pixels>, takes: Duration, slope: f32) -> Moving {
@@ -157,6 +166,8 @@ pub(crate) struct Group {
     of: Moving,
     /// From how far off, in the screen's pixels.
     from: Point<f32>,
+    /// The point it grows out of, in the screen's pixels, and from how small.
+    grow: Option<(Point<f32>, f32)>,
     /// It isn't seen outside of this.
     within: Option<Bounds<ScaledPixels>>,
     /// Not when it's there either.
@@ -175,7 +186,7 @@ impl Group {
         self.outer
     }
     pub fn new(of: Moving, outer: u16) -> Group {
-        Group { of, from: point(0., 0.), within: None, always: false, left: 0., shut: 0., low: 0., outer }
+        Group { of, from: point(0., 0.), grow: None, within: None, always: false, left: 0., shut: 0., low: 0., outer }
     }
     pub fn from(self, down: f32) -> Group {
         Group { from: point(0., down), ..self }
@@ -189,7 +200,8 @@ impl Group {
     /// From as far off as its movement says.
     pub fn slides(self, scale: f32) -> Group {
         let from = self.of.0.slide.map_or(point(0., 0.), |(from, ..)| point(f32::from(from.x) * scale, f32::from(from.y) * scale));
-        Group { from, ..self }
+        let grow = self.of.0.grow.map(|(o, small)| (point(f32::from(o.x) * scale, f32::from(o.y) * scale), small));
+        Group { from, grow, ..self }
     }
     pub fn low(self, low: f32) -> Group {
         Group { low, ..self }
@@ -200,7 +212,7 @@ impl Group {
     }
     /// The same in another scene.
     pub fn again(&self, outer: u16) -> Group {
-        Group { of: self.of.clone(), from: self.from, within: self.within, always: self.always, left: self.left, shut: self.shut, low: self.low, outer }
+        Group { of: self.of.clone(), from: self.from, grow: self.grow, within: self.within, always: self.always, left: self.left, shut: self.shut, low: self.low, outer }
     }
 }
 /// The movements of a scene.
@@ -266,6 +278,9 @@ impl Groups {
             all = all.union(&far);
             // One that was higher.
             all.size.height.0 += (-g.low).max(0.);
+            if let Some((o, small)) = g.grow {
+                all = all.union(&Way::out_of(o, small).bounds(all));
+            }
             at = g.outer;
         }
         all
@@ -278,36 +293,63 @@ impl Groups {
             let (off, seen, goes) = g.of.at(now);
             self.going |= goes;
             let wide = (g.of.0.wide != 1. && goes).then(|| (g.left, 1. + (g.of.0.wide - 1.) * off));
-            Pose { wide, by: point((g.from.x * off).round(), (g.from.y * off).round()), seen, low: (g.low * off).round(), outer: g.outer, within: g.within.filter(|_| goes || g.always).map(|mut within| {
+            let way = match g.grow {
+                Some((o, small)) if goes => Way::out_of(o, 1. + (small - 1.) * off),
+                _ => Way { k: 1., by: point((g.from.x * off).round(), (g.from.y * off).round()) },
+            };
+            Pose { wide, way, seen, low: (g.low * off).round(), outer: g.outer, within: g.within.filter(|_| goes || g.always).map(|mut within| {
                 within.size.height.0 -= (g.shut * off).round();
                 within
             }) }
         }).collect()
     }
 }
+/// Where the shapes of a movement are: this big against what they were painted, and shifted by so much.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Way {
+    pub k: f32,
+    pub by: Point<f32>,
+}
+impl Way {
+    pub const STILL: Way = Way { k: 1., by: Point { x: 0., y: 0. } };
+    /// This big, with the point staying where it is.
+    fn out_of(o: Point<f32>, k: f32) -> Way {
+        Way { k, by: point(o.x * (1. - k), o.y * (1. - k)) }
+    }
+    /// First this, then the one it's in.
+    fn then(self, outer: Way) -> Way {
+        Way { k: self.k * outer.k, by: outer.point(self.by) }
+    }
+    pub fn point(&self, p: Point<f32>) -> Point<f32> {
+        point(p.x * self.k + self.by.x, p.y * self.k + self.by.y)
+    }
+    pub fn bounds(&self, b: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
+        let at = self.point(point(b.origin.x.0, b.origin.y.0));
+        Bounds { origin: point(ScaledPixels(at.x), ScaledPixels(at.y)), size: size(b.size.width * self.k, b.size.height * self.k) }
+    }
+}
 pub(crate) struct Pose {
     /// From this side on, and how wide against what it was painted.
     wide: Option<(f32, f32)>,
     low: f32,
-    by: Point<f32>,
+    way: Way,
     seen: f32,
     within: Option<Bounds<ScaledPixels>>,
     outer: u16,
 }
-/// How far a shape of this movement is off now, how much of it is seen, and its new mask.
-pub(crate) fn placed(poses: &[Pose], mut at: u16, mask: Bounds<ScaledPixels>) -> (Point<f32>, f32, Bounds<ScaledPixels>) {
-    let (mut by, mut seen, mut mask) = (point(0., 0.), 1., mask);
+/// Where a shape of this movement is now, how much of it is seen, and its new mask.
+pub(crate) fn placed(poses: &[Pose], mut at: u16, mask: Bounds<ScaledPixels>) -> (Way, f32, Bounds<ScaledPixels>) {
+    let (mut way, mut seen, mut mask) = (Way::STILL, 1., mask);
     while let Some(p) = poses.get(at as usize) {
-        by = point(by.x + p.by.x, by.y + p.by.y);
-        mask.origin.x.0 += p.by.x;
-        mask.origin.y.0 += p.by.y;
+        way = way.then(p.way);
+        mask = p.way.bounds(mask);
         if let Some(within) = p.within {
             mask = mask.intersect(&within);
         }
         seen *= p.seen;
         at = p.outer;
     }
-    (by, seen, mask)
+    (way, seen, mask)
 }
 
 /// A box of this movement as wide and as high as it is now.

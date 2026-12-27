@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus twenty-three changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus twenty-four changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -158,4 +158,8 @@ Craft is the mouse itself (`hold` in `crates/ui/src/cursors.rs`). `crates/ui/tes
 `ctrl_shows_a_lens_on_a_mod_line` prove it. Apply it after `rows.patch`.
 
 And `slow.patch`: `gpui::slow` tells the app's log what held the windows' thread for 60 ms or more: a task (by the place
-it was started), putting a picture on screen, giving memory back. Apply it last.
+it was started), putting a picture on screen, giving memory back. Apply it after `ctrl-cursor.patch`.
+
+And `grows.patch`: `Moving::grow` lets what comes grow out of a point, all of it small there at first (its corners,
+borders, shadows, words and pictures as well), without drawing it anew. The mouse goes by where it will be. The price
+check comes out of the item so, and out of its icon. `crates/ui/tests/all/moves.rs` proves it. Apply it last.

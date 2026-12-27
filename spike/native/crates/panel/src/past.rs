@@ -146,9 +146,9 @@ fn write(shelf: &Shelf, poe2: bool, entry: Entry, whole: Whole) -> Option<()> {
     })?;
     kept.then_some(())
 }
-pub(crate) fn read_all(shelf: &Shelf, poe2: bool) -> Vec<Entry> { read_index(docs::read(shelf, COLLECTION, index_key(poe2))) }
+pub fn read_all(shelf: &Shelf, poe2: bool) -> Vec<Entry> { read_index(docs::read(shelf, COLLECTION, index_key(poe2))) }
 /// Off the drawing thread. None: its file is gone, or the item isn't in the game's data any more.
-pub(crate) fn read_one(kit: &Kit, shelf: &Shelf, entry: Entry) -> Option<Past> {
+pub fn read_one(kit: &Kit, shelf: &Shelf, entry: Entry) -> Option<Past> {
     let whole: Whole = serde_json::from_value(docs::read(shelf, COLLECTION, &slot_key(kit.data.is_poe2(), entry.slot))).ok()?;
     if whole.key != entry.key || (whole.ts - entry.ts).abs() > 1. { return None }
     let item = Arc::new(item_again(&kit.data, &whole.item)?);

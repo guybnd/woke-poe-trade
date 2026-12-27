@@ -3,6 +3,8 @@
 //! of testing/fixtures/items (poe2 for PoE 2), or a path. Saved prices, no network, and
 //! nothing of the real app's settings or filters. tools/preview.mjs drives it. With LOOK_WHERE set it
 //! says where everything is, as the app does for a test (`overlay where`).
+#[cfg(feature = "last-searches")]
+mod last_searches;
 #[cfg(feature = "price")]
 mod check;
 #[cfg(feature = "dock")]
@@ -43,6 +45,8 @@ fn view(what: &str) -> Option<View> {
         "price" | "map" => View { make: |a, _, cx| check::price(a, cx), size: (520., 860.), inner: Some(woke_panel::WIDTH), screen: false },
         #[cfg(feature = "price")]
         "past" => View { make: check::past, size: (816., 860.), inner: Some(woke_panel::WIDTH + 296.), screen: false },
+        #[cfg(feature = "last-searches")]
+        "last-searches" => screen(last_searches::view),
         #[cfg(feature = "filter")]
         "filter" => View { make: filter::editor, size: woke_filter_ui::SIZE, inner: None, screen: false },
         #[cfg(feature = "filter")]
