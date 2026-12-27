@@ -34,7 +34,7 @@ const MORE: f32 = 49.;
 /// PoE 1's columns, before "More".
 const NUMBERS: [Bonus; 3] = [Bonus::Drops, Bonus::Rarity, Bonus::Pack];
 const SORTS: [Bonus; 6] = [Bonus::Drops, Bonus::Rarity, Bonus::Pack, Bonus::Currency, Bonus::Maps, Bonus::Threads];
-const WANT_ALL: &str = "Rates every unrated mod with this bonus Good; your own ratings stay. The stash search can't tell a T17 mod from a regular one on the same line.";
+const WANT_ALL: &str = "Rates every unrated mod with this bonus Good. Your own ratings stay.\nThe stash search can't tell a T17 mod from a regular one with the same line.";
 
 /// Mods that hurt the player, not those that add monsters or rewards.
 fn is_danger(m: &str) -> bool {
