@@ -25,6 +25,17 @@ fn even(v: &Value) -> Value {
         v => v.clone(),
     }
 }
+/// Those that find a boss, and some that don't.
+const ONE: &[&str] = &[
+    "awakened enlighten", "maven", "shaper", "nightmare", "uber elder", "forbidden", "watcher", "betrayal", "viscera", "thread", "orb of", "watcher's eye", "witch", "forbidden flame", "syndicate",
+    "timeless", "awakener", "orb of dominance", "the d", "vaal", "vaal ", "watc", "mark", "", "leather belt", "tower", "breach farmer", "unique boots", "discord", "orb", "incubator", "kaom",
+    "vaal orb", "brother", "valdo mageblood", "impale meaning", "book of skill", "simulacrum", "the doc", "vaal r", "mag",
+];
+const TWO: &[&str] = &[
+    "morior", "breach", "expedition", "pale sovereign", "arbiter", "zarokh", "trialmaster", "breachstone", "ancient crisis fragment", "arbiter of ash", "xesht", "olroth", "divi", "divin", "ligh",
+    "light", "brea", "", "heavy belt", "tablet", "breach farmer", "sekhema", "unique boots", "charm", "sacrificial heart", "orb", "logbook mods", "juice advisor", "vaal mace", "blood mist", "orb of",
+    "vaal orb", "trial of chaos", "tribulation", "last death", "breach tablet 10 us",
+];
 #[test]
 fn off_and_own_numbers() {
     let app = App::new("poe1");

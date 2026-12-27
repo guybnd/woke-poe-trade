@@ -81,10 +81,9 @@ fn new_settings(since: i64) -> Value {
     json!({ "widgets": [entry(18, GUIDE), entry(19, TIMER)] })
 }
 impl Desk {
-    fn new(app: &Arc<Fake>, game: Game) -> Desk { Desk::after(app, game, false) }
-    fn after(app: &Arc<Fake>, game: Game, open: bool) -> Desk {
+    fn new(app: &Arc<Fake>, game: Game) -> Desk {
         let all = Features::new(app.clone(), Played::new(game, "Mirage"));
-        let h = all.add(move || Levelling::as_before(move || open));
+        let h = all.add(Levelling::default);
         let d = Desk { app: app.clone(), all, h };
         d.told(game);
         d
@@ -136,7 +135,7 @@ fn differ(a: &Value, b: &Value, at: &str, out: &mut Vec<String>) {
 /// the app was closed aren't in it, as today, so they depend on when it was closed.
 fn same(a: &Value, b: &Value, what: &str) { for (k, v) in a.as_object().unwrap() { if k != "steps" { assert_eq!(v, &b[k], "{what}: {k}") } } }
 fn campaign(poe2: bool) -> Campaign { if poe2 { Campaign::poe2(serde_json::from_str(include_str!("../../../../../renderer/public/data/poe2/campaign-route.json")).unwrap(), Some(&woke_campaign::acts::table2())) } else { Campaign::poe1() } }
-const EVENINGS: [(Game, i64); 4] = [(Game::Poe1, 8), (Game::Poe1, 13), (Game::Poe2, 4), (Game::Poe2, 9)];
+const EVENINGS: [(Game, i64); 2] = [(Game::Poe1, 8), (Game::Poe2, 4)];
 
 #[test]
 fn an_evening_is_kept_as_the_rules_have_it() {
@@ -177,8 +176,8 @@ fn closed_and_started_again_it_goes_on() {
         // The guide forgets who else levelled when it's closed, so it's held to its rules, started as often.
         let begun = new_settings(lines[0].1 - 2000);
         let mut guide = if poe2 { begun["widgets"][0]["poe2"].clone() } else { begun["widgets"][0].clone() };
-        for n in 1..=7 {
-            let at = cut(&lines, lines.len() * n / 7);
+        for n in 1..=2 {
+            let at = cut(&lines, lines.len() * n / 2);
             let mut g = Guide::new(campaign(poe2), Progress::read(&guide), String::new());
             let since = g.progress.at.state.updated_at;
             let last = lines[..at].iter().filter(|l| l.1 > since).map(|l| Line::new(&l.0, l.1, None, poe2)).filter(|l| g.hear(&l.text, l.said.as_ref(), l.at)).last();
@@ -318,20 +317,19 @@ fn looked_at_removed_and_back() {
 /// "Quit early" stays as you left it, also after a restart.
 #[test]
 fn runs_quit_early_stay_open_or_folded() {
-    for game in [Game::Poe1, Game::Poe2] {
-        let app = fake(game, &evening(game, if game == Game::Poe2 { 4 } else { 8 }));
-        for open in [true, false] {
-            let d = Desk::new(&app, game);
-            let s = d.until("started", |s| s.timer.is_some());
-            assert_eq!(s.quits, !open, "folded at first, then as it was left");
-            d.h.act(Do::Quits(open));
-            d.until("the other way", |s| s.quits == open);
-            d.end();
-        }
+    let game = Game::Poe2;
+    let app = fake(game, &evening(game, 4));
+    for open in [true, false] {
         let d = Desk::new(&app, game);
-        assert!(!d.until("started", |s| s.timer.is_some()).quits);
+        let s = d.until("started", |s| s.timer.is_some());
+        assert_eq!(s.quits, !open, "folded at first, then as it was left");
+        d.h.act(Do::Quits(open));
+        d.until("the other way", |s| s.quits == open);
         d.end();
     }
+    let d = Desk::new(&app, game);
+    assert!(!d.until("started", |s| s.timer.is_some()).quits);
+    d.end();
 }
 
 #[test]

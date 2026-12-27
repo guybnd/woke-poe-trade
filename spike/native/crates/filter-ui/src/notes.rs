@@ -162,8 +162,3 @@ impl Filter {
         self.keep_apart("noApp", json!({ "name": name, "at": store::now(), "level": LEVEL_NAMES[level.min(6)], "league": league }), cx);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-}

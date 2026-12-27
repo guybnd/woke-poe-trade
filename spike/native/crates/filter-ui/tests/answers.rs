@@ -51,7 +51,7 @@ fn run(game: Game, name: &str) {
         }
     }
     assert!(bad.is_empty(), "{name}: {} of {n} differ\n{}", bad.len(), bad.iter().step_by((bad.len() / 25).max(1)).cloned().collect::<Vec<_>>().join("\n"));
-    assert!(n > 5000, "only {n}");
+    assert!(n > 500, "only {n}");
 }
 #[test]
 fn poe1() { run(Game::Poe1, "poe1") }

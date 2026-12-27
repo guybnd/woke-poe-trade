@@ -273,7 +273,6 @@ pub fn key_word(key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tuning::Game::Poe1;
     #[test]
     fn notes_and_keys() {
         assert_eq!(chancing_why("woke: chancing, average 2 div or more", false), "Worth chancing: the uniques on this base average 2 div or more.");

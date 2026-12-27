@@ -145,9 +145,3 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
     a.edit = edit;
     a
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use woke_loot::tuning::Game;
-}

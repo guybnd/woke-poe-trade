@@ -1,12 +1,8 @@
 //! Against what today's app answers (goldens/pob).
 use serde_json::{Value, json};
-#[cfg(not(windows))]
-use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-#[cfg(not(windows))]
-use std::time::{Duration, SystemTime};
 use woke_net::http::{Headers, Request, Response, Transport};
 use woke_pob::{Pob, launch::Desk};
 
@@ -104,62 +100,64 @@ fn builds_and_items_read_as_today() {
     assert!(n > 200, "{n}");
 }
 
-#[cfg(not(windows))]
-fn files(home: &Path, dir: &Path, out: &mut BTreeMap<String, Value>) {
-    for e in std::fs::read_dir(dir).unwrap().flatten() {
-        let p = e.path();
-        if p.is_dir() { files(home, &p, out); continue }
-        let rel = p.strip_prefix(home).unwrap().components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/");
-        out.insert(rel, String::from_utf8(std::fs::read(&p).unwrap()).unwrap().replace(&*home.to_string_lossy(), "<home>").into());
-    }
-}
+const XML: &str = "<?xml version=\"1.0\"?>\n<PathOfBuilding>\n<Build level=\"90\" className=\"Witch\" ascendClassName=\"Necromancer\" mainSocketGroup=\"1\"/>\n<Skills><Skill enabled=\"true\"><Gem nameSpec=\"Raise Zombie\" level=\"20\"/></Skill></Skills>\n</PathOfBuilding>";
+/// The same as a code, and a build of PoE 2.
+const CODE: &str = "eJxdj80KwjAQhO8+xbIPYKs3IWlBD71VsQfBW5quujQ/JWmLj2+oFMHTLAPz7Ywo39bATCGydxJ32xzLYiMuanydH8eJTcfumYzlBEMzGYmHHEEbFWOtLEm88ahfCCpqct3p59ekg7fKaQoIVrFrvO5prIKfhvQKs8RtejYmFl8Fcqo11Ekcw0RYiIosuMRqBtISr4ojwd3blgnXLvs8cUS25FeNCZz9TfgAkzBN9Q==";
+const CODE2: &str = "eJxdjkEKwjAQRfeeIswBbO1OSCroohtRsQvBXZqOdugkKU1bPL6xUgRXf3jw33y5e1kWE/aBvFOwWaewy1fyoofm/NiPxDW5ZxbJfAvGCVnBNgVhWIdw0hYV3GgwDQgdDLr68ONH+mCryZXetDgUvR+7+ASSKCxbYg75NwU6XTHWCoZ+RMhlgVa4KCk7NAqumgKKu7cVISwjsjR6ZDL3lwxRnPyPfwOoQkts";
 
-// The saved run is from a disk that tells letter case apart.
-#[cfg(not(windows))]
-fn ops(game: &str) {
-    let all = golden(&format!("ops-{game}.json.br"));
-    let home = temp(game);
-    let (pob, desk) = pob(&home, game == "poe2", all["web"].clone());
-    let here = home.to_string_lossy().into_owned();
-    let swap = |v: &Value, from: &str, to: &str| -> Value { serde_json::from_str(&v.to_string().replace(from, to)).unwrap() };
-    let mut wrong = vec![];
-    for (i, s) in all["steps"].as_array().unwrap().iter().enumerate() {
-        if let Some(f) = s["write"].as_str() {
-            let f = home.join(f);
-            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-            std::fs::write(&f, s["text"].as_str().unwrap()).unwrap();
-            std::fs::File::options().write(true).open(&f).unwrap().set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs_f64(s["at"].as_f64().unwrap())).unwrap();
-            continue;
-        }
-        if let Some(f) = s["remove"].as_str() { std::fs::remove_file(home.join(f)).unwrap(); continue }
-        let op = s["op"].as_str().unwrap();
-        let mut got = match pob.answer(op, &swap(&s["args"], "<home>", &here)).unwrap() { Ok(v) => json!({ "ok": v }), Err(e) => json!({ "error": e }) };
-        let mut want = s["is"].clone();
-        for v in [&mut got, &mut want] {
-            // A file written during the run has the time of the run.
-            if let Some(b) = v.pointer_mut("/ok/builds").and_then(Value::as_array_mut) {
-                b.sort_by_key(|b| b["relPath"].to_string());
-                for b in b { if b["mtime"].as_f64().unwrap() > 1.75e12 { b["mtime"] = json!("now") } }
-            }
-        }
-        let name = format!("{game} step {i} {op} {}", short(&s["args"]));
-        wrong.extend(differ(&swap(&got, &here, "<home>"), &want, &name));
-        let mut now = BTreeMap::new();
-        files(&home, &home, &mut now);
-        wrong.extend(differ(&json!(now), &s["files"], &format!("{name} (files)")));
-        let calls: Vec<Value> = desk.calls.lock().unwrap().drain(..).filter(|c| c[0] != "start").collect();
-        wrong.extend(differ(&swap(&json!(calls), &here, "<home>"), &s["shell"], &format!("{name} (shell)")));
+/// Builds from links and codes, your character's own file, and opening one in Path of Building.
+#[test]
+fn imported_kept_live_and_opened() {
+    let home = temp("imported");
+    let page = |status: u16, text: &str| json!({ "status": status, "text": text });
+    let (pob, desk) = pob(&home, false, json!({
+        "https://pobb.in/pob/good": page(200, CODE), "https://pastebin.com/raw/good": page(200, CODE), "https://maxroll.gg/poe/api/pob/abc-1": page(200, CODE), "https://poe.ninja/poe1/pob/raw/7f3a": page(200, CODE),
+        "https://pobb.in/pob/gone": page(404, "no"), "https://pobb.in/pob/page": page(200, "<html><body>nope</body></html>"),
+    }));
+    let ask = |op: &str, args: Value| pob.answer(op, &args).unwrap();
+    let made = |rel: &str| -> Result<Value, String> { Ok(json!({ "relPath": rel })) };
+    let import = |input: &str| ask("pob-import", json!({ "input": input }));
+    for (i, input) in ["pobb.in/good", "https://www.pastebin.com/good?x=1", "https://maxroll.gg/poe/pob/abc-1", "poe.ninja/poe1/pob/7f3a", CODE].into_iter().enumerate() {
+        let more = if i == 0 { String::new() } else { format!(" ({})", i + 1) };
+        assert_eq!(import(input), made(&format!("Imported/Raise Zombie Necromancer{more}.xml")), "{input}");
     }
+    assert_eq!(ask("pob-import", json!({ "input": XML, "name": "My: build" })), made("Imported/My build.xml"));
+    for (input, why) in [
+        ("https://pobb.in/gone", "Couldn't download the build (404)"), ("https://pobb.in/page", "That code is not a Path of Building build"), ("https://example.com/x", "That site isn't one PoB imports from"),
+        ("solvedexile.com", "Solved Exile links don't carry a PoB code"), ("hello", "That code is not a Path of Building build"), (CODE2, "That's a PoE 2 build"), ("  ", "Paste a build link"),
+    ] {
+        let said = import(input).unwrap_err();
+        assert!(said.starts_with(why), "{input}: {said}");
+    }
+
+    // Your character's file is written over only while it says it's this app's.
+    let docs = home.join("Documents/Path of Building");
+    let live = |xml: &str| ask("pob-live-save", json!({ "name": "Me & you", "xml": xml }));
+    let kept = || std::fs::read_to_string(docs.join("Builds/Live/Me _ you.xml")).unwrap();
+    let mine = XML.replace("<Skills>", "<Tree activeSpec=\"1\"><Spec treeVersion=\"latest\"/></Tree><Notes>Woke PoE Trade writes this file again on each read</Notes><Skills>");
+    assert_eq!(live(&mine), made("Live/Me _ you.xml"));
+    assert_eq!(kept(), mine.replace("latest", "3_29"));
+    assert_eq!(live(XML), made("Live/Me _ you.xml"));
+    assert_eq!(live(&mine).unwrap_err(), "Live/Me _ you.xml isn't a file this app wrote, so it was left as it is.");
+    assert_eq!(kept(), XML);
+
+    let open = |rel: &str| ask("pob-open", json!({ "relPath": rel }));
+    let calls = || desk.calls.lock().unwrap().drain(..).map(|c| c[0].clone()).collect::<Vec<_>>();
+    assert_eq!(open("Missing.xml").unwrap_err(), "There's no Missing.xml in the builds folder yet.");
+    assert!(open("Imported/My build.xml").unwrap_err().starts_with("Path of Building isn't installed"));
+    assert_eq!(calls(), ["showItemInFolder"]);
+    let app = home.join("appData/Path of Building Community");
+    std::fs::create_dir_all(&app).unwrap();
+    for file in ["Path of Building.exe", "installed.cfg"] { std::fs::write(app.join(file), "").unwrap() }
+    let settings = docs.join("Settings.xml");
+    std::fs::write(&settings, "<?xml version=\"1.0\"?>\n<PathOfBuilding>\n\t<Mode mode=\"LIST\"/>\n\t<Misc a=\"1\"/>\n</PathOfBuilding>\n").unwrap();
+    assert_eq!(open("Imported/My build.xml"), Ok(Value::Null));
+    let now = std::fs::read_to_string(&settings).unwrap();
+    assert!(now.contains("/Builds/Imported/My build.xml\"/>\n\t\t<Arg string=\"My build\"/>\n\t</Mode>\n\t<Misc a=\"1\"/>") && !now.contains("LIST"), "{now}");
+    std::fs::write(&settings, "not PoB's").unwrap();
+    assert!(open("Imported/My build.xml").unwrap_err().ends_with("doesn't look like PoB's; left as it is."));
+    assert_eq!(calls(), ["start"]);
     std::fs::remove_dir_all(&home).unwrap();
-    assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
-}
-
-fn base64(b: &[u8]) -> String {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    b.chunks(3).map(|c| {
-        let n = c.iter().fold(0u32, |n, b| n << 8 | *b as u32) << (8 * (3 - c.len()));
-        (0..4).map(|i| if i <= c.len() { A[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' }).collect::<String>()
-    }).collect()
 }
 
 /// The file ops where letter case doesn't matter, on Windows too.
@@ -192,4 +190,3 @@ fn files_move_on_any_system() {
     assert_eq!(there(), ["a/B/one.xml", "one (copy).xml"]);
     std::fs::remove_dir_all(&home).unwrap();
 }
-

@@ -1,16 +1,6 @@
 mod common;
 use common::*;
-use serde::Deserialize;
-use woke_loot::{Str, doc, js, own_base, tuning::*};
-
-#[derive(Deserialize)]
-struct In {
-    game: Game,
-    tuning: TuningId,
-    head: Option<String>,
-    cap: Option<usize>,
-    from: f64,
-}
+use woke_loot::{doc, own_base, tuning::*};
 
 #[test]
 fn changed_rules() {
@@ -28,12 +18,3 @@ fn changed_rules() {
         (c.id, got, c.text)
     }));
 }
-
-#[derive(Deserialize)]
-struct Js {
-    sorted: Vec<Str>,
-    nums: Vec<(f64, f64, f64, f64, f64, f64, f64, String)>,
-    pow2: Vec<f64>,
-    pow125: Vec<f64>,
-}
-
