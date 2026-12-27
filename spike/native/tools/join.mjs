@@ -13,7 +13,7 @@
 // - The push starts nothing on GitHub, as no workflow listens to this branch: all tests run there once per release, and
 //   nobody waits for them. So its commits carry no [skip ci]: with that, the release's pull request would get no checks.
 // - It ends with where the feature's time went (times.mjs). When its first line says TELL GUY, do that at once.
-// - The game is open, or another build has had the PC for two minutes: the tests run on Guy's devbox instead
+// - The game is open, another build has had the PC for two minutes, or this worktree has nothing compiled: the tests run on Guy's devbox instead
 //   (devbox.mjs), or on GitHub (github.mjs) where that can't be reached or a module has tests that only
 //   Windows can run, and it waits for them.
 import fs from 'node:fs'
@@ -22,7 +22,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { passed, remember, sum } from './passed.mjs'
 import { keep, lines, note, now } from './times.mjs'
-import { devbox } from './devbox.mjs'
+import { compiled, devbox } from './devbox.mjs'
 import { takePlace } from './place.mjs'
 import { madeFrom } from './dock-data.mjs'
 import { runnerTests, runScriptTests } from './script-tests.mjs'
@@ -34,7 +34,7 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** What turn.mjs ends with when it didn't build: the game is open, or its patience was over. */
 const BUSY = [3, 4]
 const here = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
-const check = theirs => { const box = devbox(native), { files } = changedFiles(['--base', theirs]), code = (box && !box.host) || madeFrom(files) || runnerTests(files).length ? 3 : here(); if (!BUSY.includes(code)) return code; return spawnSync(process.execPath, ['tools/check.mjs', '--both', '--joined', '--onto', theirs], { cwd: native, stdio: 'inherit' }).status ?? 1 }
+const check = theirs => { const box = devbox(native), { files } = changedFiles(['--base', theirs]), code = (box && (!box.host || !compiled(native))) || madeFrom(files) || runnerTests(files).length ? 3 : here(); if (!BUSY.includes(code)) return code; return spawnSync(process.execPath, ['tools/check.mjs', '--both', '--joined', '--onto', theirs], { cwd: native, stdio: 'inherit' }).status ?? 1 }
 
 const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || madeFrom(files) || runnerTests(files).length > 0 || files.some(f => f.endsWith('Cargo.lock')) }
 

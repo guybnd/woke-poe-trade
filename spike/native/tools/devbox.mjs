@@ -21,6 +21,13 @@ export function devbox (cwd) {
   } catch { return null }
 }
 
+/** Were the modules compiled in this worktree before? Where not, all would be compiled from nothing, for minutes, and the devbox
+    has it compiled: then it goes there, though this PC is free. */
+export function compiled (native) {
+  const ui = path.join(native, 'target/quick/build/woke-ui'), list = d => { try { return fs.readdirSync(d) } catch { return [] } }
+  return list(ui).some(d => list(path.join(ui, d, 'out')).some(f => f.endsWith('.rlib')))
+}
+
 /** What ssh needs to get there without asking anybody. */
 export const reach = box => ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8']
 

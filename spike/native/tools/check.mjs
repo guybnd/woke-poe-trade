@@ -26,7 +26,7 @@ import { programs, unpack } from './built.mjs'
 import { note } from './times.mjs'
 import { alike } from './test/png.mjs'
 import { asked, onGithub, stopGithub } from './github.mjs'
-import { devbox, onDevbox, programsFor } from './devbox.mjs'
+import { compiled, devbox, onDevbox, programsFor } from './devbox.mjs'
 import { canRun, madeFrom, outOfDate } from './dock-data.mjs'
 import { args as scriptArgs, failed as failedOf, runnerTests } from './script-tests.mjs'
 
@@ -147,9 +147,12 @@ async function main (argv) {
   }
   if (argv.includes('--devbox')) return away(onDevbox, argv.filter(a => a !== '--devbox'))
   if (!process.env.GITHUB_ACTIONS && !process.env.WOKE_CHECK_AWAY) {
-    const box = devbox(native), code = box && !box.host && !argv.includes('--base') ? 3 : await check(argv)
-    if (![3, 4].includes(code) || argv.includes('--base')) return code
+    const box = devbox(native), based = argv.includes('--base'), cold = box?.host && !based && !compiled(native)
+    if (cold) console.log('Nothing is compiled in this worktree yet: the devbox checks it, where everything is.')
+    const code = box && !based && (!box.host || cold) ? 3 : await check(argv)
+    if (![3, 4].includes(code) || based) return code
     const there = away(onDevbox, argv)
+    if (there === 3 && cold) return check(argv)
     if (there === 3) console.log('NOTHING WAS CHECKED. Commit, then node tools/check.mjs --github does it there.')
     return there
   }
