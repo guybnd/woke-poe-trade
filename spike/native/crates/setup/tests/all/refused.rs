@@ -56,9 +56,13 @@ impl Pc {
         std::fs::create_dir(self.at()).unwrap();
         std::fs::write(self.at().join("in use"), "").unwrap();
     }
+    /// The app may save as soon as the folder is gone: the old file never goes over that, as no program that lets go of a file does.
     fn let_go(&self) {
         std::fs::remove_dir_all(self.at()).unwrap();
-        std::fs::rename(&self.aside, self.at()).unwrap();
+        match std::fs::hard_link(&self.aside, self.at()) {
+            Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => panic!("{e}"),
+            _ => std::fs::remove_file(&self.aside).unwrap(),
+        }
     }
 }
 impl Drop for Pc {
@@ -109,7 +113,6 @@ fn it_is_tried_again_by_itself() {
     std::thread::sleep(Duration::from_millis(900));
     assert_eq!(log.count("Couldn't save"), 1, "said once, however often it's tried");
     pc.let_go();
-    assert_eq!(read(&pc.at())["fontSize"], 16);
     // No other change comes.
     assert!(soon(|| read(&pc.at())["fontSize"] == 20));
     assert!(soon(|| !pc.unsaved().exists()));

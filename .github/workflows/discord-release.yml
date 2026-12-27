@@ -5,9 +5,7 @@ name: Discord announcement
 # announcements"): a channel webhook in the DISCORD_WEBHOOK_URL repo secret.
 # Without the secret it only prints the post.
 #
-# release.yml starts this after it publishes (a release its GITHUB_TOKEN
-# publishes doesn't fire "release" events, so there is never a double
-# post). Publishing a draft by hand on GitHub fires it directly. Run it by hand
+# rollout.mjs (spike/native/packaging/release) starts this. Run it by hand
 # with a tag to post again, or with "dry run" to see the post in the log.
 on:
   release:

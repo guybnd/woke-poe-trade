@@ -38,10 +38,10 @@ impl PlaysOn {
     pub fn since(&self, asked: u32, after: Duration) -> bool { after > SLOW && self.last.is_some_and(|at| at.wrapping_sub(asked) as i32 > 0) }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Asked { since: Duration, /** From the menu by the clock, which any program can be behind. */ anywhere: bool }
 /// Whether the overlay may open: asked with a number, and the newest one counts.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Opening { n: u32, waits: Option<Asked>, /** The newest one won't open any more. */ over: bool, /** When the game last got everything back, and how often. */ let_go: (Duration, u32), /** When the newest one was asked for, by a key of the player's in the game. */ key: Option<Duration> }
 impl Opening {
     pub const fn new() -> Opening { Opening { n: 0, waits: None, over: false, let_go: (Duration::ZERO, 0), key: None } }

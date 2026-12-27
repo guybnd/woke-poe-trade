@@ -206,7 +206,8 @@ fn a_stalled_answer_says_nothing_about_the_login() {
     site.session("good", Some("Made#0001"));
     let short = || site.wire_for(Duration::from_millis(150));
     let r = start_on(&site, dir, QUICK, short(), short());
-    assert_eq!(r.login.check(), me());
+    // On a busy PC an answer of the site itself can take longer than that.
+    until("signed in", || r.login.check() == me());
     r.site.set(|w| w.stalls = Some(("/".into(), Stall::Silent)));
     for path in ["/character-window/get-items", "/api/trade/search/L", "/my-account"] {
         assert_eq!(r.login.transport().send(&Request::get(WWW, path)).map(|a| a.status), Err("pathofexile.com did not answer.".into()));

@@ -39,6 +39,16 @@ describe('price history saves', () => {
     expect(fs.statSync(dayFile('B')).mtimeMs).toBeGreaterThanOrEqual(written)
   })
 
+  it('names its files by a time or a date only', async () => {
+    const root = process.env.WOKE_FAKE_USER_DATA!
+    await expect(save({ ...snap('N', T0), ts: '../../../other' })).rejects.toThrow('Not a time')
+    const odd = { ...dailyRows(snap('N', T0))[0], date: '../../../other' }
+    await marketHandlers['market-save']!({ snapshot: snap('N', T0), daily: [odd] } as never)
+    await marketHandlers['market-import']!({ snapshots: [{ ...snap('N', T0), ts: '../../../other' }], daily: [odd] } as never)
+    expect(fs.existsSync(path.join(root, 'other.json'))).toBe(false)
+    expect(snapshots('N')).toEqual([`${T0}.json`])
+  })
+
   it('compares with the newest snapshot on disk when it has none in memory', async () => {
     // As written by an earlier run, whose day rows are already there.
     await marketHandlers['market-save']!({ snapshot: snap('C', T0), daily: dailyRows(snap('C', T0)) } as never)

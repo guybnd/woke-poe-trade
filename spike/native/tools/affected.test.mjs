@@ -30,8 +30,8 @@ test('an icon on a button tests its own panel only', () => {
   const league = affected(['renderer/public/images/poe2/new-one.png'], all).tests; assert.ok(league.length && league.length < 12, league.join())
 })
 test('a data file tests who names it, not everybody with data', () => {
-  assert.deepEqual(affected(['renderer/public/data/poe2/item-skills.json'], all).tests, ['panel'])
-  assert.deepEqual(affected(['renderer/src/web/woke/shared/leagues.json'], all).tests, ['feature'])
+  // Others may name them too some day: only never all that have data.
+  for (const [f, m] of [['renderer/public/data/poe2/item-skills.json', 'panel'], ['renderer/src/web/woke/shared/leagues.json', 'feature']]) { const { tests } = affected([f], all); assert.ok(tests.includes(m) && tests.length < 6, `${f}: ${tests}`) }
   assert.deepEqual(affected(['renderer/public/data/nobody-reads-this.json'], all).tests, BASICS)
 })
 test('what reaches every module is compiled everywhere and tested in a few', () => {

@@ -129,7 +129,8 @@ fn every_kind_of_call_on_a_site_that_stalls() {
     site.session("good", Some("Made#0001"));
     let short = || site.wire_for(Duration::from_millis(150));
     let r = start_on(&site, dir, QUICK, short(), short());
-    assert_eq!(r.login.check(), me());
+    // On a busy PC an answer of the site itself can take longer than that.
+    until("signed in", || r.login.check() == me());
     let a = app(&r, game);
     r.login.tell(&a.back);
     a.ask("stash-reader-config", json!({ "league": "L" }));

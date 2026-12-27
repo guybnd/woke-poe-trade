@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test'
 import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, openWindow, tempDir, signInStash, pickedMod } from './harness'
 import { saveSiteSnap, siteDir } from './site-snap'
 import type { FakeApp, Overlay } from './harness'
+import { atlasNodes } from './atlas-export'
 import { openEditor } from './loot-filter-kit'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 import { clearDocs, showcaseSite, firstRead, seedWeek, reload, mapLog, localIcons } from './profit-showcase'
@@ -784,10 +785,8 @@ test('maps: essence scan says whether to corrupt', async ({ overlay }) => {
 })
 
 // An atlas tree link taking the real notables for these mechanics.
-async function atlasTreeLink (words: RegExp) {
-  const res = await fetch('https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json')
-  if (!res.ok) throw new Error(`Atlas data answered ${res.status}`)
-  const { nodes } = await res.json() as { nodes: Record<string, { skill?: number, name?: string, stats?: string[], isNotable?: boolean }> }
+function atlasTreeLink (words: RegExp): string {
+  const nodes = atlasNodes<{ skill?: number, name?: string, stats?: string[], isNotable?: boolean }>()
   const ids = Object.values(nodes)
     .filter(n => n.isNotable && n.skill != null && words.test(`${n.name} ${(n.stats ?? []).join(' ')}`))
     .map(n => n.skill as number)
@@ -800,7 +799,7 @@ async function atlasTreeLink (words: RegExp) {
 
 test('maps: atlas strategies keep tree, scarabs and regex together', async ({ overlay }) => {
   await livePrices(overlay)
-  const treeUrl = await atlasTreeLink(/Essence/)
+  const treeUrl = atlasTreeLink(/Essence/)
   await overlay.boot({
     overlayActive: true,
     widgets: [{

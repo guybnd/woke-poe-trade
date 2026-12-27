@@ -6,9 +6,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { WORKFLOW, asked, branchFor, onGithub, state, repoOf, savedBuild, stopGithub } from './github.mjs'
+import { PACKET } from './built.mjs'
 import { noted } from './times.mjs'
 import { passed } from './passed.mjs'
 
+// These look at the notes, whoever starts them.
+delete process.env.WOKE_NO_NOTES
 function place (t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'github-')), far = path.join(dir, 'far.git'), here = path.join(dir, 'here')
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }))
@@ -43,6 +46,17 @@ test('the last commit is checked on top of the release branch, and nothing of it
   assert.equal(noted(p.here).at(-1).what, 'build'); assert.deepEqual(p.cancelled, ['7']); assert.ok(passed(p.here))
   p.said.length = 0
   p.go({ call: p.gh(0, files) }); assert.match(p.said.join('\n'), /1 drawn, 0 look different/)
+})
+test('finished programs go along with the files there, and leave nothing here', t => {
+  const p = place(t), packet = path.join(p.here, '../programs.tgz'), files = []
+  const pack = text => { fs.writeFileSync(path.join(p.here, '../windows-tests.json'), text); execFileSync('tar', ['--format=ustar', '--owner=0', '--group=0', '--numeric-owner', '-czf', 'programs.tgz', 'windows-tests.json'], { cwd: path.join(p.here, '..') }) }; pack('{}')
+  const seen = p.gh(0, { 'check.json': json() }), before = p.run(p.here, 'rev-parse', 'HEAD^{tree}')
+  assert.equal(p.go({ args: ['--windows=app'], packet, call: (cwd, ...a) => { if (a[1] === 'list') files.push(...p.run(p.far, 'ls-tree', '-r', '--name-only', 'native-now-map-box').split('\n')); return seen(cwd, ...a) } }), 0, p.said.join('\n'))
+  assert.ok(files.includes(PACKET) && files.includes('a.txt'), String(files)); assert.equal(p.run(p.here, 'rev-parse', 'HEAD^{tree}'), before); assert.equal(p.run(p.here, 'status', '--porcelain'), '')
+  assert.doesNotMatch(p.said.join(), /saved build|STAY HERE/)
+  // Where somebody is named in them, they never leave: GitHub compiles them itself.
+  files.length = 0; pack('made in /home/somebody/work'); p.go({ args: ['--windows=app'], packet, call: (cwd, ...a) => { if (a[1] === 'list') files.push(...p.run(p.far, 'ls-tree', '-r', '--name-only', 'native-now-map-box').split('\n')); return seen(cwd, ...a) } })
+  assert.ok(files.includes('a.txt') && !files.includes(PACKET), String(files)); assert.match(p.said.join('\n'), /STAY HERE.*home folder is in windows-tests\.json/)
 })
 test('failed there is failed here, also when it could write nothing down', t => {
   const p = place(t)

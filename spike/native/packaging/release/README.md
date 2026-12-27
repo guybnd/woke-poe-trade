@@ -21,8 +21,8 @@ a label: "PoE 1: 3.30 · PoE 2: 1.0", the leagues this version was made for. It 
 is, which the app fetches by itself. The label comes from `renderer/src/web/woke/shared/leagues.json`; a new league
 changes it there, and `rollout.mjs` refuses notes that don't start with the version and that label.
 
-Today's app has 1.x and never gets a higher first number: `release.yml` refuses anything else and starts for `v1.` tags
-only. `make.sh`, `native-release.yml` and `rollout.mjs` take 2.0.0 and up. Whoever goes back to today's app has it skip
+Today's app has 1.x and never gets a higher first number. It gets no more releases: its code and its `release.yml` are
+gone from master. `make.sh`, `native-release.yml` and `rollout.mjs` take 2.0.0 and up. Whoever goes back to today's app has it skip
 everything up to 99.0.0 (`skip` in `../real.json`), so no version of this one comes in by itself.
 
 ## Native's own updates
@@ -115,24 +115,36 @@ Merging a feature starts nothing on GitHub. The long run happens once, when a re
 2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"`. GitHub builds that
    version and runs every test. It takes the branch as it is at that moment: what lands later isn't in it. To take
    that in too, end the run with `gh run cancel <run>` and start it again. Without the words it is a dry run.
-   Start nothing else on GitHub until it is done: this account gets about 20 machines at once, a release takes 11 of
+   Start nothing else on GitHub until it is done: this account gets about 20 machines at once, a release takes 12 of
    them, and whatever finds none waits. On 27 December 2026 a run waited because the others' checks had them all.
 3. The files wait in a draft release, `native-ahead-<version>`. Only who may write to the repository sees it, and it is
    never published itself. Until then, about a minute, they are on the run's page, which is public.
-4. `gh release download native-ahead-<version> -D <folder>`, `verify.mjs <folder> <version> <version before>`, then:
+4. `gh release download native-ahead-<version> -D <folder>`, `verify.mjs <folder> <version> <version before>`.
+5. **For 2.0.3, the release stops here until Guy says it's good.** It is the first one whose programs are compiled on
+   Linux. Guy runs the setup of that folder on their own PC, over the 2.0.2 they have, and plays with it over the real
+   game. GitHub's machine has no graphics card and no game, so nothing else shows this. Without Guy's yes: no
+   `testers`, no `everybody`. If it isn't good, build it again with `-f built_on=windows`. Once 2.0.3 is out and
+   well, take this step out of here.
+6. The rollout, below.
 
 A failed test stops the release: the files get no build record, and `testers` refuses files without one. A test that
 is wrong itself is put right first. For one that failed by chance: `gh run rerun <run> --failed`.
+
+**On Linux or on Windows.** The programs for players are compiled on GitHub's Linux machine, which is about 10 minutes
+quicker. The way back is one more word in the same line, `-f built_on=windows`: same steps, same checks, same signing.
 
 The players' build and the tests are compiled from nothing every time, and a release saves nothing at GitHub: its room
 there (10 GB) is for the build that every feature's check starts from.
 
 **Watch these at 2.0.3.** The workflow was rebuilt after 2.0.2, and its dry run was green on 27 December 2026
-(27 minutes). A dry run can't show these four, so look at each one, and take its line out here once it was seen:
+(27 minutes). A dry run can't show these, so look at each one, and take its line out here once it was seen:
 
 - **The draft** (job `keep`): `gh release view native-ahead-2.0.3` lists every file of SHA256SUMS.txt, and says draft.
 - **The build record** (job `sign`): it starts only after the build, the parts and all tests are green. Then
   `gh attestation verify <file> -R guybnd/woke-poe-trade` passes for the downloaded setup. `testers` refuses files without it.
+  It is the first record for files made on Linux.
+- **The update from 2.0.2**: after `everybody 2.0.3`, a PC that still has 2.0.2 gets it by itself, opens again and has its
+  settings. Tried on GitHub's machine with a stand-in for the download, never yet from the real address.
 - **Off the public page** (job `clear`): the run's page has no files left once the draft has them. The dry run cleared the
   page and starter there, but had no release files to take away.
 - **The early stop**: when the job "The page and the starter" fails, the players' build ends within a minute or so. Only

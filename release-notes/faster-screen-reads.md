@@ -1,0 +1,1 @@
+- Essence scan and Expedition Solver: reading the screen is faster, most of all the first read after you open the tool, and a panel that hasn't changed isn't read again. The reader also takes less memory.

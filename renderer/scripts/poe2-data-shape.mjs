@@ -132,6 +132,9 @@ export const FILES = {
   [`${P2}/gem-levels.json`]: { maps: ['gems'], ids: j => ({ 'gem levels': byKey(j.gems) }) },
   // The game's keywords and the phrases it links (scripts/build-keywords.mjs).
   [`${P2}/keywords.json`]: { maps: ['k'], ids: j => ({ keywords: byKey(j.k), 'linked phrases': idList(j.p) }), version: j => j.v },
+  // Skills that items and passives grant (scripts/build-poe2-granted-skills.mjs, then build-item-skills.mjs), not built by the refresh.
+  [`${P2}/granted-skills.json`]: { maps: ['uniques', 'bases', 'passives'], ids: j => ({ 'uniques that grant a skill': byKey(j.uniques), 'bases that grant a skill': byKey(j.bases), 'passives that grant a skill': byKey(j.passives) }) },
+  [`${P2}/item-skills.json`]: { maps: ['gems', 'levels'], ids: j => ({ 'skills only items grant': byKey(j.gems), 'their levels': byKey(j.levels) }) },
   // Unique lines the trade site has no filter for (test/woke/unique-mod-sweep.test.ts).
   [`${P2}/unique-no-trade.json`]: { maps: [], ids: j => ({ 'unique lines with no trade filter': idList(j.lines.map(l => [l, true])) }) },
   // Quest items (scripts/build-quest-items.mjs).
