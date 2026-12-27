@@ -75,6 +75,6 @@ mod tests {
         assert!(pricier(&Floor { min: 12.5, unit: "divine" }).contains("from 12.5 div up"));
         assert!(pricier(&Floor { min: 140., unit: "chaos" }).contains("from 140c up"));
         assert!(pricier(&Floor { min: 3., unit: "exalted" }).contains("from 3 ex up"));
-        assert!(bulk(true, true).ends_with("Click to show all.") && bulk(false, true).contains("fewer than 10") && !bulk(false, false).contains("Loads"));
+        assert!(bulk(true, true, 5).contains("Click to show all.") && bulk(false, true, 5).contains("fewer than 10") && !bulk(false, false, 5).contains("Loads"));
     }
 }
