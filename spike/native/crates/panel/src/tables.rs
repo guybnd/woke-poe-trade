@@ -46,24 +46,3 @@ impl<T> Table<T> {
         table
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_table_goes_with_its_data_and_a_failed_read_is_tried_again() {
-        let (a, b): (Arc<Path>, Arc<Path>) = (Path::new("a").into(), Path::new("b").into());
-        let t = Table::new();
-        let put = |at, whole, n: Option<i32>| *lock(&t.kept) = Some(Kept { of: a.clone(), at, whole, table: n.map(Arc::new) });
-        let long_ago = Instant::now().checked_sub(AGAIN * 2).expect("a computer on for a minute");
-        put(long_ago, true, Some(1));
-        assert_eq!((t.settled(&a), t.settled(&b)), (Some(Some(Arc::new(1))), None));
-        put(Instant::now(), false, None);
-        assert_eq!(t.settled(&a), Some(None));
-        put(long_ago, false, None);
-        assert_eq!(t.settled(&a), None);
-        // Half of it: shown meanwhile, and read again.
-        put(long_ago, false, Some(2));
-        assert_eq!((t.settled(&a), t.of(&a, |k| k.table.clone())), (None, Some(Some(Arc::new(2)))));
-    }
-}

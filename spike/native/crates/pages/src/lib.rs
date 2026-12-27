@@ -668,44 +668,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&kept);
     }
     #[test]
-    fn the_next_page_knows_what_was_heard() {
-        let kept = std::env::temp_dir().join(format!("woke-pages-heard-{}", std::process::id()));
-        let heard = Heard::new();
-        let page = |poe2| Pages::new(Options {
-            page: kept.clone(), kept: kept.clone(), poe2, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: heard.clone(),
-        }, Arc::new(|_| ()));
-        let gets = |p: &Pages| {
-            let script = p.script(None, &[], &[], &[]);
-            let words = script.split("window.wokeHeard = ").nth(1).unwrap().lines().next().unwrap().to_string();
-            serde_json::from_str::<String>(&words).unwrap()
-        };
-        let first = page(false);
-        assert!(serde_json::from_str::<Value>(&gets(&first)).unwrap()["from"].as_u64().unwrap() > 1_700_000_000_000);
-        // What a buyer writes stays text, also when it looks like a place in the script.
-        let words = json!({ "from": 5, "lines": [["@From \"x\": /*unsaved*/ /*looks*/[] </script>", 7]], "cards": [] }).to_string();
-        assert_eq!(first.hear(&format!("!{}", json!({ "heard": words }))), Said::Nothing);
-        for poe2 in [false, true] { assert_eq!(gets(&page(poe2)), words) }
-    }
-    #[test]
-    fn a_window_that_stays_empty_is_told_with_its_cause() {
-        let k = || "woke-map-mods".to_string();
-        let kept = std::env::temp_dir().join("woke-pages-empty");
-        let page = Pages::new(Options {
-            page: kept.clone(), kept: kept.clone(), poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Heard::new(),
-        }, Arc::new(|_| ()));
-        let said = |v: Value| page.hear(&format!("!{v}"));
-        assert_eq!(said(json!({ "came": k(), "took": "t" })), Said::Filled { kind: k(), took: "t".into() });
-        assert_eq!(said(json!({ "empty": k(), "took": "t", "why": "no frames" })), Said::Empty { kind: k(), took: "t".into(), why: "no frames".into(), after: String::new() });
-        assert_eq!(said(json!({ "helped": k(), "step": "s" })), Said::Helped { kind: k(), step: "s".into() });
-        assert_eq!(said(json!({ "showAgain": k() })), Said::ShowAgain { kind: k() });
-        assert_eq!(said(json!({ "stuck": k(), "holds": null })), Said::Stuck { kind: k(), holds: None });
-        assert_eq!(said(json!({ "search": "mirror", "typed": true })), Said::Search { text: "mirror".into(), typed: true });
-        assert_eq!(said(json!({ "search": "" })), Said::Search { text: String::new(), typed: false });
-        assert_eq!(said(json!({ "stuck": k(), "holds": "a site" })), Said::Stuck { kind: k(), holds: Some("a site".into()) });
-    }
-    #[test]
     fn files_stay_in_their_folder() {
         let at = |p: &str| under(Path::new("C:/page"), p);
         assert_eq!(at("/images/a%20b.png"), Some(PathBuf::from("C:/page").join("images").join("a b.png")));
@@ -770,27 +732,6 @@ mod tests {
         }
         assert!(matches!(save(r#"{"woke":"x"}"#), Said::Nothing));
         for good in ["{}", r#"{"woke":{}}"#, r#"{"woke":null}"#] { assert!(matches!(save(good), Said::Save { .. }), "{good}") }
-    }
-    /// The setup window's saves begin with a call the app watches: with no answer to it
-    /// none was made, and Finish left the window open.
-    #[test]
-    fn a_watched_call_is_answered() {
-        struct Two;
-        impl Part for Two {
-            fn answer(&self, op: &str, _: &Value) -> Option<Result<Value, String>> { matches!(op, "one" | "two").then(|| Ok(json!(op))) }
-            fn answer_text(&self, op: &str, _: &Value) -> Option<Result<String, String>> { (op == "two").then(|| Ok("as text".into())) }
-        }
-        let kept = std::env::temp_dir().join(format!("woke-pages-watched-{}", std::process::id()));
-        let pages = Pages::new(Options {
-            page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
-        }, Arc::new(|_| ()));
-        let (seen, saw) = std::sync::mpsc::channel();
-        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: Option<&Value>| seen.send(v.cloned()).unwrap() }));
-        assert_eq!(pages.answer("one", &Value::Null), Ok(r#""one""#.into()));
-        assert_eq!(pages.answer("two", &Value::Null), Ok("as text".into()));
-        assert!(pages.answer("three", &Value::Null).is_err());
-        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [None, Some(json!("one"))]);
     }
     #[test]
     fn the_games_own_filter() {

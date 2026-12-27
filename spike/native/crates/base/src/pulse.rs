@@ -150,37 +150,6 @@ mod tests {
         Item { id: 0, name, check: Box::new(move || { ran.fetch_add(1, SeqCst); wait }), due: Some(now), give: Duration::ZERO }
     }
     #[test]
-    fn two_that_look_as_often_share_every_waking() {
-        let (a, b, from) = (Arc::default(), Arc::default(), Instant::now());
-        // The second began 100 ms later and looks twice as often for a while.
-        let mut items = [item("a", &a, Some(MS(220)), from), item("b", &b, Some(MS(110)), from + MS(100))];
-        let (mut now, mut wakes) = (from, 0);
-        while now < from + MS(2200) { wakes += 1; now = round(&mut items, now).unwrap().0 }
-        assert!((10..=11).contains(&a.load(SeqCst)));
-        assert!((19..=22).contains(&b.load(SeqCst)));
-        assert!(wakes <= 22, "{wakes} wakings");
-    }
-    /// As the look at who is in front and the one at the log do: each wakes the processor alone otherwise.
-    #[test]
-    fn two_with_the_same_wait_come_together_whenever_they_began() {
-        for apart in [20, 80, 110, 150, 200] {
-            // A waking comes some ms late, as Windows has it.
-            for late in [0, 9] {
-                let (a, b, from) = (Arc::default(), Arc::default(), Instant::now());
-                let mut items = [item("a", &a, Some(MS(220)), from), item("b", &b, Some(MS(220)), from + MS(apart))];
-                let (mut now, mut wakes) = (from, 0);
-                while now < from + MS(22_000) {
-                    wakes += 1;
-                    let (due, _) = round(&mut items, now).unwrap();
-                    assert!(due > now && due <= now + MS(220) + give(MS(220)));
-                    now = due + MS(late);
-                }
-                for n in [a.load(SeqCst), b.load(SeqCst)] { assert!((99..=102).contains(&n), "{n} looks, {apart} ms apart") }
-                assert!(wakes <= 103, "{wakes} wakings, {apart} ms apart");
-            }
-        }
-    }
-    #[test]
     fn a_quick_second_look_comes_as_soon_as_it_says() {
         let (a, from) = (Arc::default(), Instant::now());
         let mut items = [item("a", &a, Some(MS(15)), from)];

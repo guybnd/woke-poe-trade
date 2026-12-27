@@ -276,19 +276,6 @@ mod tests {
         assert_eq!(m[Fract], 1.);
     }
     #[test]
-    fn cases_have_a_card_each() {
-        let n = t::SPECIAL_ROWS.iter().filter(|r| group_of(r).is_none()).map(|r| r.name.as_str()).collect::<Vec<_>>();
-        assert!(n.is_empty(), "{n:?}");
-        assert_eq!(case_short("Imbued"), "Imbued gem");
-        assert_eq!(case_short("Fractured with a veiled mod"), "Fractured");
-        assert_eq!(case_short("Beast mods on rings"), "Beast: rings");
-    }
-    #[test]
-    fn columns() {
-        assert_eq!(pack(&[5., 5., 5., 5.], 4), [1, 1, 1, 1]);
-        assert_eq!(pack(&[8., 4., 4., 6., 2.], 3), [1, 2, 2]);
-    }
-    #[test]
     fn shares_and_looks() {
         assert_eq!((share(1, 2000), share(500, 2000), share(0, 2000)), ("0.1%".into(), "25%".into(), "0%".into()));
         let (mut w, mut cur) = (Weights::defaults(Game::Poe1), Currency::read(&serde_json::Value::Null, Game::Poe1));

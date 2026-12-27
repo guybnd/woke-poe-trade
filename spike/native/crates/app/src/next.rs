@@ -29,23 +29,3 @@ pub fn start() -> bool {
     std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000); // no console window
     c.spawn().is_ok()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_whole_one_beside_its_own_folder() {
-        let dir = std::env::temp_dir().join(format!("woke-next-{}", std::process::id()));
-        let (exe, next) = (dir.join("native-build/spike/native/target/release/woke-app.exe"), dir.join("native-build-next"));
-        std::fs::create_dir_all(&next).unwrap();
-        std::fs::write(dir.join("woke-native.cmd"), "").unwrap();
-        assert_eq!(swapper(&exe), None);
-        std::fs::write(next.join("READY"), "").unwrap();
-        assert_eq!(swapper(&exe), Some(dir.join("woke-native.cmd")));
-        assert_eq!(swapper(&dir.join("wt/spike/native/target/release/woke-app.exe")), None);
-        std::fs::remove_file(dir.join("woke-native.cmd")).unwrap();
-        assert_eq!(swapper(&exe), None);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-}

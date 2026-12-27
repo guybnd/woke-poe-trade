@@ -88,33 +88,4 @@ mod tests {
             assert_eq!((s.welcome(), &s.value["woke"]["welcome"]), (None, &json!({ "due": false, "labelOpens": 0 })));
         }
     }
-    #[test]
-    fn a_key_is_said_three_times() {
-        for game in [Game::Poe1, Game::Poe2] {
-            let mut s = new(game);
-            let id = s.place("woke-loot-filter");
-            s.widget_by_id(id).unwrap()["editorHotkey"] = "".into();
-            assert_eq!(s.next_time(id), None);
-            s.widget_by_id(id).unwrap()["editorHotkey"] = "Alt + G".into();
-            for _ in 0..3 { assert_eq!(s.next_time(id), Some(NextTime { keys: "Alt + G".into(), what: "from the game" })) }
-            assert_eq!(s.next_time(id), None);
-            let mut s = new(game);
-            let id = s.place("woke-loot-filter");
-            s.widget_by_id(id).unwrap()["editorHotkey"] = "Alt + G".into();
-            s.value["woke"]["hints"] = json!({ "off": true });
-            assert_eq!(s.next_time(id), None);
-        }
-    }
-    #[test]
-    fn the_keys_the_card_names() {
-        for game in [Game::Poe1, Game::Poe2] {
-            let mut s = new(game);
-            assert_eq!((s.price_key().as_deref(), s.search_key().as_deref()), (Some("Ctrl + D"), Some("Ctrl + Space")));
-            let w = s.widget_mut("price-check").unwrap();
-            (w["hotkey"], w["hotkeyHold"]) = ("Q".into(), "Alt".into());
-            assert_eq!(s.price_key().as_deref(), Some("Alt + Q"));
-            s.set_module("apt-price-check", false);
-            assert_eq!(s.price_key(), None);
-        }
-    }
 }

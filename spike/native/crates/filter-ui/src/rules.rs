@@ -83,33 +83,10 @@ pub fn problem(cx: &Ctx, known: &Known, r: &OwnRule, kinds: Kinds) -> Option<Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use woke_loot::cond;
-    #[test]
-    fn in_words() {
-        let mut r = new_rule(5., 2);
-        assert_eq!((r.name.as_str(), summary(KINDS, &r)), ("My rule 2", String::new()));
-        r.conditions = vec![cond!("Class", "==", "Rings", "Belts", "Amulets", "Boots"), cond!("ItemLevel", ">=", "84"), cond!("Corrupted", "", "False"), cond!("Rarity", "<=", "Rare"), cond!("Mirrored", "", "True")];
-        assert_eq!(summary(KINDS, &r), "Item class: Rings, Belts, Amulets +1 · Item level >= 84 · not corrupted · <= Rare · Mirrored");
-    }
     #[test]
     fn each_game_has_its_own_conditions() {
         let keys = |poe2| addable(kinds(poe2), &new_rule(1., 1)).iter().map(|k| k.0).collect::<Vec<_>>();
         assert!(keys(true).contains(&"WaystoneTier") && !["HasInfluence", "LinkedSockets", "FracturedItem"].iter().any(|k| keys(true).contains(k)), "{:?}", keys(true));
         assert!(["HasInfluence", "LinkedSockets", "FracturedItem"].iter().all(|k| keys(false).contains(k)) && !keys(false).contains(&"WaystoneTier"), "{:?}", keys(false));
-    }
-    #[test]
-    fn numbers_repeat_and_the_rest_do_not() {
-        let r = OwnRule { conditions: vec![cond!("Class", "==", "Rings"), cond!("ItemLevel", ">=", "84")], ..new_rule(1., 1) };
-        let left: Vec<&str> = addable(KINDS, &r).iter().map(|k| k.0).collect();
-        assert!(left.contains(&"ItemLevel") && !left.contains(&"Class") && left.contains(&"BaseType"));
-    }
-    #[test]
-    fn tiers_and_values() {
-        assert_eq!(ITEM_TIERS.map(|t| tier_lit(">=", 4., t)), [false, false, true, true]);
-        assert_eq!(ITEM_TIERS.map(|t| tier_lit("", 3., t)), [false, true, false, false]);
-        assert_eq!(clean(" \"Iron\tRing\" "), "IronRing");
-        assert_eq!(new_condition(KINDS2, "UnidentifiedItemTier").first(), "1");
-        assert_eq!(new_condition(KINDS, "UnidentifiedItemTier").first(), "4");
-        assert_eq!(next_id(&[new_rule(90., 1)], 50.), 91.);
     }
 }

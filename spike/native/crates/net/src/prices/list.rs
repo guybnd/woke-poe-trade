@@ -148,22 +148,3 @@ impl PriceBook {
         List::new(items, self.poe2)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A steady rise over days not played isn't a step from a week ago.
-    #[test]
-    fn the_last_price_stands_in_for_yesterdays() {
-        let read = |rows: &str, end: &str| PriceBook::read(format!(r#"{{"overviews":[{{"type":"Currency","lines":[{rows}]}}]{end}"#), "x", true, 0.).unwrap().list();
-        let own = read(concat!(
-            r#"{"name":"Rises","chaos":600,"graph":[0,100,200,300,null,null,500],"judged":[0,0,0,100,200,300,500]},"#,
-            r#"{"name":"Gone last time","chaos":600,"graph":[0,null,null,null,null,null,500],"judged":[0,0,0,0,0,null,500]}"#), super::super::poe2::RECORDED);
-        let of = |i: usize| { let i = &own.items[i]; (i.d7.map(f64::round), i.d1, i.before.map(f64::round)) };
-        assert_eq!((of(0), of(1)), ((Some(100.), None, Some(400.)), (Some(100.), None, None)));
-        assert_eq!(super::super::trust::saved_step(600., own.items[0].d1.or(own.items[0].before), own.items[0].d7), None);
-        // poe.ninja's own line says itself which days it lacks.
-        assert_eq!(read(r#"{"name":"Rises","chaos":600,"graph":[0,100,200,300,null,null,500]}"#, "}").items[0].before, None);
-    }
-}

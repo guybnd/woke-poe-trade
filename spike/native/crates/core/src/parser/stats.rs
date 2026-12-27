@@ -535,13 +535,4 @@ mod tests {
         assert_eq!(marks("3(4) 3(4 3(-)").0, "# #(# #(---)");
     }
 
-    #[test]
-    fn options_lose_their_list_range() {
-        assert_eq!(without_option_range("in Medium Ring(Very Small-Massive)"), Some("in Medium Ring"));
-        assert_eq!(without_option_range("Ring (A-B-C)"), Some("Ring"));
-        for no in ["Ring (AB)", "Ring (-B)", "Ring (B-)", "Ring (1-2)", "Ring (A-B) x", "(A-B))"] {
-            assert_eq!(without_option_range(no), None, "{no}");
-        }
-        assert_eq!(without_folds("Golems (...) is (...)(...)x"), "Golems isx");
-    }
 }

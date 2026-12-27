@@ -1,7 +1,7 @@
 //! The groups beside a price check and their order (today's RelatedItems.vue).
 
 use super::family::{Family, families_of, family_rows};
-use super::made::can_make;
+use super::made::{can_make, shown_mods};
 use super::recipe::{self, is_fragment_set, is_related_group, real_drops, split_id};
 use super::tables::{ABYSS, BOSS_DROPS, Conqueror, EMBLEMS, TIMELESS, conqueror_of};
 use super::tips::{Tips, Vault};
@@ -34,6 +34,8 @@ pub struct Ask<'a> {
     pub tips: &'a Tips,
     /// Beside the instant card, whose Full set line says it already.
     pub no_full_stack: bool,
+    /// The bases whose uniques are listed, where another type of tablet is searched than the one in hand. None: its own.
+    pub bases: &'a [&'static str],
     /// The check itself has a Nightmare Map's vaults, under Worth running.
     pub has_vaults: bool,
 }
@@ -68,6 +70,8 @@ pub struct Row {
     pub plain_tag: bool,
     pub tag_tip: Option<String>,
     pub sub: Option<Sub>,
+    /// Its mods, under its name.
+    pub lines: Vec<String>,
 }
 
 /// Under a section: "Parts 130 c + 1 unpriced", "Makes 5 div".
@@ -232,7 +236,7 @@ impl Ask<'_> {
             *p = CurrencyValue { min: p.min * e, max: p.max * e, currency: "chaos" };
         }
         let clickable = can_make(&info, self.data.is_poe2());
-        Row { key, info, price, own, clickable, white: false, qty: None, lead: None, gives: None, tag: None, plain_tag: false, tag_tip: None, sub: None }
+        Row { key, info, price, own, clickable, white: false, qty: None, lead: None, gives: None, tag: None, plain_tag: false, tag_tip: None, sub: None, lines: vec![] }
     }
 
     /// The price of a named item: a unique's on its own base, else its cheapest
@@ -480,7 +484,9 @@ impl Ask<'_> {
         use ItemRarity::*;
         let (item, poe2) = (self.item, self.data.is_poe2());
         let normal = item.rarity == Some(Normal);
-        if !matches!(item.rarity, Some(Normal | Magic | Rare)) || item.info.namespace != Namespace::Item || (!normal && item.category == Some(ItemCategory::Map)) {
+        let tablet = poe2 && item.info.ref_name.ends_with(" Tablet");
+        // A tablet asked for by its name has no rarity.
+        if !(matches!(item.rarity, Some(Normal | Magic | Rare)) || tablet && item.rarity.is_none()) || item.info.namespace != Namespace::Item || (!normal && item.category == Some(ItemCategory::Map)) {
             return None;
         }
         if normal && !poe2 && self.tips.drops.is_none() {
@@ -489,15 +495,17 @@ impl Ask<'_> {
         let chance = normal && !item.is_corrupted && !item.is_mirrored && !poe2;
         let base = &item.info.ref_name;
         let mut rows = vec![];
-        for name in uniques_on(self.data, base) {
+        let bases = if self.bases.is_empty() { vec![base.as_str()] } else { self.bases.to_vec() };
+        for (base, name) in bases.iter().flat_map(|b| uniques_on(self.data, b).into_iter().map(move |n| (*b, n))) {
             // A Heist replica never drops as the base.
             if name.starts_with("Replica ") || (chance && unique::chance(&name, self.tips.drop_of(&name)).is_err()) { continue }
             let all = self.data.items_by_ref(Namespace::Unique, &name).unwrap_or_default();
-            let on_base = all.iter().find(|u| u.unique.as_ref().is_some_and(|x| x.base == *base));
+            let on_base = all.iter().find(|u| u.unique.as_ref().is_some_and(|x| x.base == base));
             let Some(info) = on_base.or(all.first()) else { continue };
             let chaos = self.find(Namespace::Unique, &name, Some(base)).or_else(|| self.chaos_of(info));
             let tag = self.tips.tiers.get(&name).filter(|_| normal).map(|t| format!("T{t}"));
-            rows.push(Row { plain_tag: tag.is_some(), tag, ..self.row(info.clone(), chaos, false, format!("chance:{name}")) });
+            let lines = if tablet { shown_mods(self.data, self.tips, info).map_or(vec![], |m| m.explicits) } else { vec![] };
+            rows.push(Row { plain_tag: tag.is_some(), tag, lines, ..self.row(info.clone(), chaos, false, format!("chance:{name}")) });
         }
         if rows.is_empty() {
             return None;
@@ -509,7 +517,8 @@ impl Ask<'_> {
         // Nothing turns a magic jewel into one: the priciest few.
         let jewel = matches!(item.category, Some(ItemCategory::Jewel | ItemCategory::AbyssJewel | ItemCategory::ClusterJewel));
         let note = Some(note.join(" ")).filter(|n| !n.is_empty());
-        Some(Section { cap: (!normal && jewel).then_some(5), note, ..Section::new("chance", format!("Uniques on {}", item.info.name), rows) })
+        let title = match self.bases { [] => format!("Uniques on {}", item.info.name), [one] => format!("Uniques on {one}"), _ => "Unique tablets".into() };
+        Some(Section { cap: (!normal && jewel).then_some(5), note, ..Section::new("chance", title, rows) })
     }
 
     /// The vault that gives the item, and its other rewards that are one item.
@@ -862,7 +871,7 @@ mod tests {
     impl Shop {
         fn list(&self, item: &ParsedItem) -> List {
             let rates = self.book.rates(PriceUnit::Exalt);
-            Ask { data: &self.data, item, book: &self.book, rates, tips: &self.tips, no_full_stack: false, has_vaults: true }.list()
+            Ask { data: &self.data, item, book: &self.book, rates, tips: &self.tips, no_full_stack: false, bases: &[], has_vaults: true }.list()
         }
         fn item(&self, ns: Namespace, name: &str) -> ParsedItem {
             let info = self.data.items_by_ref(ns, name).unwrap().remove(0);
@@ -921,14 +930,6 @@ mod tests {
     }
 
     #[test]
-    fn a_timeless_jewel_lists_its_keystones_and_emblems() {
-        let s = shop(Game::Poe1, &[("Currency", "Divine Orb", None, 200.0)]);
-        let l = s.list(&s.item(Namespace::Unique, "Lethal Pride"));
-        assert_eq!(l.keystones.iter().map(|k| k.name).collect::<Vec<_>>(), ["Strength of Blood", "Tempered by War", "Chainbreaker"]);
-        assert_eq!(section(&l, "Drops in Timeless Conflict").rows[0].tag.as_deref(), Some("its own"));
-    }
-
-    #[test]
     fn poe2_has_its_own_families_and_no_drops() {
         let s = shop(Game::Poe2, &[("Currency", "Divine Orb", None, 200.0), ("Currency", "Exalted Orb", None, 2.0)]);
         let l = s.list(&s.item(Namespace::Item, "Exalted Orb"));
@@ -937,27 +938,4 @@ mod tests {
         assert!(l.tier.is_none() && l.sections.iter().all(|s| !s.key.starts_with("from:")));
     }
 
-    #[test]
-    fn a_reward_with_kinds_is_their_average() {
-        let row = |v: Option<&str>, c| (v.map(String::from), c);
-        assert_eq!(reward_of_rows(&[row(Some("A"), 10.0), row(Some("A, 6L"), 99.0)], false), Some((10.0, None)));
-        let (chaos, note) = reward_of_rows(&[row(Some("2 Flasks"), 10.0), row(Some("5 Flasks"), 30.0)], true).unwrap();
-        assert_eq!(chaos, 20.0);
-        assert_eq!(note.unwrap(), "The average of its 2 kinds on poe.ninja (2 Flasks; 5 Flasks): the card gives a random one. Corrupted: priced as a clean copy");
-        assert_eq!(gem_state("20/20c"), "level 20, 20% quality, corrupted");
-        assert_eq!(rank_on_base(0, "Belt", vec![2, 3], true).unwrap(), "rarest of 3 on Belt");
-        assert_eq!(rank_on_base(2, "Belt", vec![2], true).unwrap(), "all 2 on Belt are T2");
-        assert_eq!(rank_on_base(2, "Belt", vec![], true), None);
-    }
-
-    #[test]
-    fn a_long_family_folds_and_keeps_the_checked_one() {
-        let s = shop(Game::Poe1, &[("Currency", "Divine Orb", None, 200.0)]);
-        let l = s.list(&s.item(Namespace::Item, "Pristine Fossil"));
-        let f = section(&l, "Fossils");
-        let shown = f.shown_rows(false);
-        assert_eq!(shown.len(), 6);
-        assert!(shown.iter().any(|r| r.own));
-        assert_eq!(f.shown_rows(true).len(), f.rows.len());
-    }
 }

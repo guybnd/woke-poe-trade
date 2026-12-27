@@ -244,18 +244,6 @@ mod tests {
         assert!(pc.open && pc.shown == ["belt"], "the next press works again");
     }
     #[test]
-    fn a_second_check_takes_the_place_of_the_first() {
-        let mut pc = Pc::new();
-        pc.hang(900);
-        pc.check("ring");
-        pc.go(500);
-        pc.check("belt");
-        pc.go(300);
-        assert!(!pc.open);
-        pc.go(300);
-        assert!(pc.open && pc.shown == ["belt"] && pc.notes == 0);
-    }
-    #[test]
     fn a_hang_while_it_is_open_ends_by_itself() {
         for n in [1500, 5000, 60_000] {
             let mut pc = Pc::new();
@@ -348,15 +336,6 @@ mod tests {
         assert!(pc.typed == ["one", "two", "three"] && !pc.open && pc.shown.is_empty() && pc.let_go == 0);
     }
     #[test]
-    fn the_rescue_key_ends_an_opening_too() {
-        let mut pc = Pc::new();
-        pc.hang(300);
-        pc.check("ring");
-        pc.rescue();
-        pc.go(1000);
-        assert!(!pc.open && pc.shown.is_empty() && pc.notes == 0);
-    }
-    #[test]
     fn an_answer_after_the_player_left_opens_nothing_over_the_other_program() {
         let mut pc = Pc::new();
         pc.hang(300);
@@ -367,14 +346,6 @@ mod tests {
         // From the menu by the clock another program is in front all along.
         let n = pc.opening.ask(true, true, pc.now);
         assert!(!pc.opening.left() && pc.opening.answered(n, pc.now) == Some(true));
-    }
-    #[test]
-    fn the_mouse_on_a_card_asks_once_and_its_time_runs_on() {
-        let mut o = Opening::new();
-        let n = o.ask(false, false, ms(0));
-        assert_eq!(o.ask(false, false, ms(600)), n);
-        assert!(!o.late(ms(699)) && o.late(ms(700)) && !o.late(ms(800)));
-        assert!(o.answered(n, ms(900)).is_none() && !o.wanted(n, ms(900)));
     }
     #[test]
     fn a_pc_that_slept_is_no_hang() {
@@ -398,5 +369,17 @@ mod tests {
         assert!(!d.silent(8, ms(1300)), "another one gets its own time");
         d.answered();
         assert!(!d.silent(8, ms(5000)) && !d.silent(8, ms(9000)), "slow once, and once more much later");
+    }
+    #[test]
+    fn a_second_check_takes_the_place_of_the_first() {
+        let mut pc = Pc::new();
+        pc.hang(900);
+        pc.check("ring");
+        pc.go(500);
+        pc.check("belt");
+        pc.go(300);
+        assert!(!pc.open);
+        pc.go(300);
+        assert!(pc.open && pc.shown == ["belt"] && pc.notes == 0);
     }
 }

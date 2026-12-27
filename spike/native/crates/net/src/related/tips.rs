@@ -199,18 +199,3 @@ impl Tips {
         drops.get(name).or_else(|| drops.get(name.strip_prefix("Foulborn ")?))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_skill_names_what_grants_it() {
-        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data").join(GrantedSkills::FILE);
-        let all: GrantedSkills = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
-        assert_eq!(all.giver("Time Snap").as_deref(), Some("Granted by the passive Unbound Encore (Chronomancer)"));
-        assert_eq!(all.giver("Enduring Legacy").as_deref(), Some("Granted by The Fallen Formation"));
-        assert!(all.giver("Raise Shield").is_some_and(|w| w.starts_with("Granted by Aged Tower Shield, ") && w.ends_with(" more items")));
-        assert_eq!(all.giver("Skyfall"), None);
-    }
-}

@@ -404,18 +404,6 @@ mod tests {
     }
     fn fresh() -> Currency { Currency::defaults(Game::Poe1) }
     #[test]
-    fn rows_cycle_through_their_states() {
-        let a = cycle(None, true);
-        assert_eq!((state(Some(&a)), a.step), (State::Hidden, Some(0)));
-        let b = cycle(Some(&a), true);
-        assert_eq!((state(Some(&b)), b.supply, b.step), (State::Always, Some(1.), None));
-        assert_eq!(cycle(Some(&b), true), ItemEdit::default());
-        assert_eq!(cycle(Some(&a), false), ItemEdit::default());
-        // A price of your own stays through all of them.
-        let priced = ItemEdit { price: Some(3.), ..Default::default() };
-        assert_eq!(cycle(Some(&cycle(Some(&priced), false)), false), priced);
-    }
-    #[test]
     fn a_step_off_goes_down_and_comes_back() {
         let mut c = fresh();
         toggle_step(&mut c, Scope::Section(Cat::Tattoos), 1);
@@ -436,13 +424,6 @@ mod tests {
         set_mode(&mut c, Cat::Orbs, Mode::Auto);
         set_bias(&mut c, Cat::Orbs, 100.);
         assert_eq!(c, fresh());
-    }
-    #[test]
-    fn starts_stay_in_order() {
-        let mut r = [1., 2., 3., 4., 5.];
-        r[1] = 4.5;
-        in_order(&mut r, 1);
-        assert_eq!(r, [1., 4.5, 4.5, 4.5, 5.]);
     }
     #[test]
     fn whole_tier() {

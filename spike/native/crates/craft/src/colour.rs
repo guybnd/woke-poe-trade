@@ -26,7 +26,7 @@ pub fn text_parts(text: &str) -> Vec<(String, Option<Tone>)> {
         if let Some(v) = c.get(1) {
             out.push((format!("{}{}", v.as_str(), &c[4]), Some(Tone::Number)));
             out.push((format!(" ({}–{})", &c[2], &c[3]), Some(Tone::Range)));
-        } else if let Some(v) = c.get(5) { out.push((v.as_str().to_owned(), Some(Tone::Number))) } else { out.push((c[6].to_owned(), Some(tone(&c[6])))) }
+        } else if let Some(v) = c.get(5) { out.push((v.as_str().to_owned(), Some(Tone::Number))) } else { out.push((c[6].to_owned(), (&c[6] != "Fire" || !woke_price::look::text::fires(&text[m.end()..])).then(|| tone(&c[6])))) }
         at = m.end();
     }
     if at < text.len() || out.is_empty() { out.push((text[at..].to_owned(), None)) }

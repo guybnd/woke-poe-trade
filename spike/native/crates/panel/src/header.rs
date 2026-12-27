@@ -88,7 +88,7 @@ impl Panel {
         let level = self.level_shown();
         let nums: Vec<Num> = Num::CHIPS.into_iter()
             .filter(|n| self.num(*n).is_some() && (!matches!(n, Num::ItemLevel | Num::RequiredLevel) || *n == level)).collect();
-        // Three stand slim beside the name and switches; a fourth starts a second column.
+        // Never higher than the two lines beside it: three stand slim beside the name and switches; a fourth starts a second column.
         let slim = nums.len() >= 3;
         let rows = if slim { 3 } else { 2 };
         let mut columns = Vec::new();
@@ -128,7 +128,7 @@ impl Panel {
         if let Some(chip) = &self.filter_chip { chip.update(cx, |c, _| c.within = self.frame.reach()) }
         super::top::Top {
             width: px(self.frame.inner()), flows,
-            name: div().relative().max_w(px(self.frame.inner())).flex().items_center().gap(px(6.)).child(title).children(self.cluster_drop(cx)).children(self.magic_pin(cx)).into_any_element(),
+            name: div().relative().max_w(px(self.frame.inner())).flex().items_center().gap(px(6.)).child(self.tablet_kind(cx).unwrap_or_else(|| title.into_any_element())).children(self.cluster_drop(cx)).children(self.magic_pin(cx)).into_any_element(),
             base: base.map(small),
             switches: tabs.into_iter().chain(self.switches(cx)).collect(),
             facts,
@@ -141,7 +141,7 @@ impl Panel {
 
     fn switches(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &self.preset().filters;
-        let mut out: Vec<AnyElement> = self.cluster_scope(cx).into_iter().chain(self.kind_chip(cx)).collect();
+        let mut out: Vec<AnyElement> = self.cluster_scope(cx).into_iter().chain(self.kind_chip(cx)).chain(self.tablet_chips(cx)).collect();
         if let Some(r) = &f.rarity && has_rarity_chip(&self.item) {
             let poe2 = self.data.is_poe2();
             let step = Step::of(r);

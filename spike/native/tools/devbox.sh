@@ -1,7 +1,8 @@
 # Runs on the devbox, sent there by devbox.mjs: the check of one commit, and does everything still compile for Windows?
 #   bash -s <its work folder> <name> <commit> <base> [what check.mjs is asked]
 # What it says goes to stderr; the pictures, packed, are all there is on stdout. Ends with 1 when something failed.
-# One folder for the compile check, which takes seconds, and two for the tests: two checks at a time, a third waits.
+# Two folders for the tests: two checks at a time, a third waits. Compiling goes one at a time, in the folder this
+# workspace had last: in one for all, each check compiled again whatever differs from somebody else's branch.
 set -uo pipefail
 work=$1 name=$2 commit=$3 base=$4; shift 4
 repo=$work/native-checks
@@ -13,19 +14,50 @@ me=$$ up=$PPID; [ $up -gt 1 ] && ( while kill -0 $me 2> /dev/null; do kill -0 $u
 turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
 # A short check may use the whole machine; long compiles there take 4 (lane.sh).
 export CARGO_BUILD_JOBS=14
+# What passed in one of the folders passed in the other.
+export WOKE_PASSED=$repo/.git/woke-passed
 . $work/rust/env.sh
 # The answers the tests compare with were recorded in this time zone.
 export TZ=Australia/Sydney VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
 
+# What compiled once does so again: the same files, but for words and the scripts beside the app, and the same compiler.
+compiled=$repo/.git/woke-compiled
+files=$(git -C $repo ls-tree -r "$commit" | grep -vP '\t(release-notes|handbook|\.claude|\.github)/|\tspike/native/(tools/)?[^/]+\.(md|mjs|sh)$')
+same=; [ -n "$files" ] && same=$(printf '%s\n' "$(rustc -V)" "$files" | sha256sum | cut -d' ' -f1)
+known () { [ -n "$same" ] && grep -qxF "$same" $compiled 2> /dev/null; }
+
 compiles () {
-  turn $repo
-  cd $repo && git checkout -q --detach -f "$commit" && cd spike/native || return 1
+  known && { echo before > /tmp/check-$name.turn; return 0; }
+  turn $repo; date +%s > /tmp/check-$name.turn
+  # Another check may have compiled the very same meanwhile.
+  known && { echo before > /tmp/check-$name.turn; return 0; }
+  local who=${name%-*} at= d
+  for d in $repo $repo-2 $repo-3; do [ "$(cat $d.last 2> /dev/null)" = "$who" ] && at=$d; done
+  # Else the one unused the longest, one never used first.
+  [ -n "$at" ] || at=$(for d in $repo $repo-2 $repo-3; do echo "$(stat -c %Y $d.last 2> /dev/null || echo 0) $d"; done | sort -n | head -1 | cut -d' ' -f2)
+  echo "$who" > $at.last
+  [ -d $at ] || git -C $repo worktree add -q --detach $at "$commit"
+  cd $at && git checkout -q --detach -f "$commit" && cd spike/native || return 1
   export GPUI_SHADERS_DIR=$work/native-installer-tmp/fxc/out PATH=$(ls -d $work/native-builds-tmp/mingw/*/bin | head -1):$PATH
   # Always the whole app: a single crate is built with other settings and starts over.
-  $work/heavy --gb 5 cargo check --workspace --all-targets --keep-going --target x86_64-pc-windows-gnullvm > /tmp/check-$name.windows 2>&1
+  $work/heavy --gb 5 cargo check --workspace --all-targets --keep-going --target x86_64-pc-windows-gnullvm > /tmp/check-$name.windows 2>&1 || return 1
+  [ -z "$same" ] || echo "$same" >> $compiled
 }
 from=$(date +%s)
 ( compiles; echo "$? $(( $(date +%s) - from ))" > /tmp/check-$name.code ) & compiling=$!
+
+whole () {
+  wait $compiling
+  read -r windows took < /tmp/check-$name.code
+  local turn; read -r turn < /tmp/check-$name.turn
+  if [ "$turn" = before ]; then echo "  windows      0 s  the very same code compiled before"; return 0; fi
+  local waited=$((turn - from)); took=$((took - waited))
+  if [ "$windows" = 0 ]; then echo "  windows  $(printf %5d "$took") s  the whole app and all tests compile$([ $waited -gt 2 ] && echo ", after $waited s of waiting for another check's")"; return 0; fi
+  grep -E '^error' -A12 /tmp/check-$name.windows | head -120 || tail -20 /tmp/check-$name.windows
+  echo "FAILED: it doesn't compile for Windows ($took s)"; return 1
+}
+# Every test passed before, and nothing since could change one: no need to wait for a folder.
+case " $* " in *" --compile "*) whole; exit;; esac
 
 # Whichever is free first.
 said=; while :; do
@@ -34,19 +66,20 @@ said=; while :; do
 done
 [ -d $here ] || git -C $repo worktree add -q --detach $here "$commit"
 cd $here && git checkout -q --detach -f "$commit" && cd spike/native && rm -rf out/check || exit 3
-if [ ! -d out/assets/fonts ] || ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
-  $work/heavy bash -c 'cd ../../renderer && npm ci --ignore-scripts --no-audit --no-fund > /dev/null && cd ../spike/native && node tools/assets/pack.mjs > /dev/null' && cp $here/renderer/package-lock.json out/assets.lock
+mkdir -p out
+if ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
+  $work/heavy bash -c 'cd ../../renderer && npm ci --ignore-scripts --no-audit --no-fund > /dev/null' && cp $here/renderer/package-lock.json out/assets.lock
 fi
+# New art too, else it is blank in the pictures.
+node tools/assets/pack.mjs --if-changed > /dev/null
 WOKE_CHECK_AWAY=1 $work/heavy --gb 6 node tools/check.mjs --base "$base" --no-check "$@"
 code=$?
-wait $compiling
-read -r windows took < /tmp/check-$name.code
-if [ "$windows" = 0 ]; then echo "  windows  $(printf %5d "$took") s  the whole app and all tests compile"
-else
-  grep -E '^error' -A12 /tmp/check-$name.windows | head -120 || tail -20 /tmp/check-$name.windows
-  echo "FAILED: it doesn't compile for Windows ($took s)"; [ $code = 0 ] && code=1
-fi
+whole || { [ $code = 0 ] && code=1; }
 [ -d out/check ] && tar -C out/check -c . >&3
 # Over 60 GB it starts afresh, so it never fills the disk.
-for t in $repo $here; do gb=$(du -s --block-size=1G $t/spike/native/target 2> /dev/null | cut -f1); [ "${gb:-0}" -gt 60 ] && rm -rf $t/spike/native/target; done
+for t in $repo $repo-2 $repo-3 $here; do
+  [ -d $t ] || continue
+  [ -n "$(find $t.sized -mtime -1 2> /dev/null)" ] && continue; touch $t.sized # Once a day: counting takes a while.
+  gb=$(du -s --block-size=1G $t/spike/native/target 2> /dev/null | cut -f1); [ "${gb:-0}" -gt 60 ] && rm -rf $t/spike/native/target
+done
 exit $code

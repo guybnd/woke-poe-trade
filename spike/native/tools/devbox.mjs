@@ -2,14 +2,15 @@
 // The files go as they are, committed or not, and never through GitHub. check.mjs and join.mjs use it by themselves.
 // Who it is stands in a file beside the worktrees and not here, as this repository is public.
 // On the devbox itself that file has no host: its workspaces use the same test folder, which is compiled already.
+// setsid there, so that devbox.sh can stop all it started, as it does when ssh is gone.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { keepPictures } from './github.mjs'
-import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
+import { sum } from './passed.mjs'
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'devbox.sh')
 /** `{ "host": "name@address", "key": "C:/...", "work": "/home/..." }`, in the cache folder all worktrees share. */
@@ -20,13 +21,16 @@ export function devbox (cwd) {
   } catch { return null }
 }
 
+/** What ssh needs to get there without asking anybody. */
+export const reach = box => ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8']
+
 /** 0: passed there. 1: failed there. 3: nothing was checked, as there is no devbox or it doesn't answer. */
 export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = console.log } = {}) {
   if (!box) return 3
   const from = Date.now(), git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
-  const how = ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8'], [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : ['bash']
-  const was = sum(cwd)
+  const how = reach(box), [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : process.platform === 'linux' ? ['setsid', '--wait', 'bash'] : ['bash']
   onto ??= git(['merge-base', 'origin/native-release-prep', 'HEAD'])
+  const was = sum(cwd)
   const commit = git(['commit-tree', was, '-p', onto, '-m', 'Check'])
   const name = `${path.basename(git(['rev-parse', '--show-toplevel'])).replace(/[^\w-]/g, '')}-${process.pid}`
   try { git(['push', '-q', `${box.host ? `ssh://${box.host}` : ''}${box.work}/native-checks`, `${commit}:refs/checks/${name}`], box.host ? { GIT_SSH_COMMAND: `ssh ${how.map(h => `'${h}'`).join(' ')}` } : {}) } catch (e) {
@@ -46,7 +50,6 @@ export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = c
     note(cwd, 'build', from, from + all, { waited: Math.max(0, all - (there?.ms ?? all)), command: 'check on the devbox' })
     if (to && there) keepPictures(got, path.join(to, there.platform), say)
     say(`${code ? 'FAILED' : 'Fine'} on the devbox: ${Math.round(all / 1000)} s in all.`)
-    if (!code && args.includes('--joined')) remember(cwd, was)
     return code ? 1 : 0
   } finally { fs.rmSync(got, { recursive: true, force: true }) }
 }

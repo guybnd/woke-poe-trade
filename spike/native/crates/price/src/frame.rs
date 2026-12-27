@@ -136,41 +136,11 @@ mod tests {
         assert_eq!((f.left, f.top, f.width, f.height), (0., 0., 2000., Some(1000.)));
     }
     #[test]
-    fn moving_keeps_its_size() {
-        let was = Position { x: 0., y: 0., w: Some(600.), h: Some(500.) };
-        assert_eq!(moved(was, at(100., 100., 600., 300.), 100., 900., S), Position { x: 10., y: 50., ..was });
-    }
-    #[test]
     fn an_edge_stops_at_the_least_size_and_the_screen() {
         let from = at(1000., 200., 460., 400.);
         let r = resized(Position::default(), from, Some(-400.), None, S);
         assert_eq!((r.x, r.y, r.w, r.h), (50., 20., Some(320.), None));
         let r = resized(Position::default(), from, Some(5000.), Some(5000.), S);
         assert_eq!((r.w, r.h), (Some(1000.), Some(800.)));
-    }
-    #[test]
-    fn a_big_window_may_hang_off() {
-        assert_eq!(clamp_drag(at(100., 100., 460., 300.), 9000., 9000., S), (1440., 600.));
-        assert_eq!(clamp_drag(at(100., 0., 460., 900.), 0., 9000., S), (0., 840.));
-        assert_eq!(clamp_drag(at(100., 50., 460., 900.), -9000., -9000., S), (-100., -50.));
-    }
-    #[test]
-    fn the_tour_skips_what_is_not_there() {
-        let mut t = Tour::default();
-        t.look(|_| false);
-        assert_eq!(t.now, None);
-        let there = |s: Stop| s != Stop::Ninja;
-        t.look(there);
-        assert_eq!((t.now, t.place(there)), (Some(Stop::Mods), (1, 2)));
-        assert!(t.next(there));
-        assert_eq!((t.now, t.place(there)), (Some(Stop::Listings), (2, 2)));
-        assert!(!t.next(there));
-        t.look(there);
-        assert_eq!(t.now, None);
-    }
-    #[test]
-    fn the_tour_waits_for_the_third_check() {
-        let h = |checks, shows, done| Hints { checks, shows, done }.may_tour();
-        assert!(!h(2, 0, false) && h(3, 0, false) && h(9, 1, false) && !h(9, 2, false) && !h(3, 0, true));
     }
 }

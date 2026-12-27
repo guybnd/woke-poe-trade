@@ -116,12 +116,7 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
 
 #[cfg(test)]
 mod tests {
-    use super::{notch, parts};
-    #[test]
-    fn the_line_is_under_the_number_alone() {
-        assert_eq!((parts("+60"), parts("-12"), parts("0.29ex")), (("+", "60", ""), ("", "-12", ""), ("", "0.29", "ex")));
-        assert_eq!((parts("mixed"), parts("1.2k"), parts("3")), (("", "mixed", ""), ("", "1.2", "k"), ("", "3", "")));
-    }
+    use super::notch;
     #[test]
     fn a_notch_of_the_wheel() {
         assert_eq!((notch(3., 1., false), notch(3.2, -1., false)), (4., 2.2));

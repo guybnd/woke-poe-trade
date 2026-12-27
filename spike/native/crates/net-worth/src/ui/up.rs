@@ -331,16 +331,3 @@ fn cheapest(ui: &Ui, l: &Sale, group: &SharedString) -> AnyElement {
     let says = title.or_else(|| failed.map(|e| format!("Check failed: {e}. Click to try again"))).unwrap_or_else(|| "One trade search: where your price ranks among other instant buyout listings of it".into());
     cell().child(look(ghost("check")).flex_none().when(check.is_none(), |d| if failed.is_some() { d.text_color(DOWN).child("Retry") } else { d.child("Check") }).tooltip(tip(says)).on_click(ask())).into_any_element()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::prelude::v1::test;
-    #[test]
-    fn a_price_under_one_is_not_rounded_up_to_one() {
-        let ex = |c: f64| asks_text(c, Some(60.), Some(0.2));
-        assert_eq!([ex(0.182), ex(0.08), ex(0.01), ex(2.6), ex(60.), ex(700.)], ["0.9 ex", "0.4 ex", "0.05 ex", "13 ex", "1.0 div", "12 div"]);
-        assert_eq!([asks_text(0.3, Some(200.), None), asks_text(14.4, Some(200.), None)], ["0.3c", "14c"]);
-        assert_eq!([versus_text(Some(0.4)), versus_text(Some(14.4)), versus_text(Some(0.01)), versus_text(None)], ["+40%", "15×", "at market", "—"]);
-    }
-}

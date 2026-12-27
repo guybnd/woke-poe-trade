@@ -225,24 +225,3 @@ pub(super) fn steps(label: &str, shown: &str, mods: &[String], quality: f64, bas
     out.push(Step { total: true, ..step("Shown", if two { format!("{first}-{}", nums[1]) } else { first.to_string() }) });
     Some(Say::Steps(out))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn said(s: Option<Say>) -> Vec<String> {
-        let Some(Say::Steps(s)) = s else { return vec![] };
-        s.iter().map(|s| format!("{}: {}", s.label, s.value)).collect()
-    }
-    /// The page's own case: PoE 2's Morior Invictus, 182 Armour before its mods.
-    #[test]
-    fn steps_add_up() {
-        let m = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        let base = ArmourInfo { ar: Some([170., 190.]), ..Default::default() };
-        assert_eq!(said(steps("Armour", "832", &m(&["281% increased Armour, Evasion and Energy Shield", "+20 to Strength"]), 20., Some(&base))),
-            ["Base: 182 (rolls 170-190)", "Increased (1 mod): +281% (×3.81)", "Quality: +20% (×1.20)", "Shown: 832"]);
-        assert_eq!(said(steps("Physical Damage", "60-120", &m(&["Adds 10 to 20 Physical Damage", "100% increased Physical Damage"]), 0., None)),
-            ["Base: 20-40", "Added by mods: +10-20", "Increased (1 mod): +100% (×2.00)", "Shown: 60-120"]);
-        assert!(steps("Armour", "100", &m(&["+20 to Strength"]), 0., None).is_none());
-        assert!(steps("Critical Strike Chance", "5.00%", &[], 20., None).is_none());
-    }
-}

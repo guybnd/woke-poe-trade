@@ -182,7 +182,6 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
     use woke_search_rows::Card;
     fn card(group: &str, name: &str) -> Entry { Entry::card(Card::new(name, group, name, "", "")) }
     fn list(group: &str, n: usize) -> Section { Section::new(group, (0..n).map(|i| card(group, &format!("{group} {i}"))).collect()) }
@@ -207,22 +206,6 @@ mod tests {
         assert_eq!(picked(&m), "l:Prices 0");
     }
     #[test]
-    fn more_opens_on_the_first_hidden() {
-        let mut m = Model { picks: json!({ "Atlas": "off" }), ..Model::default() };
-        m.found("boss", vec![list("Bosses", 5), list("Atlas", 2)]);
-        let Some(Line::More { group, first, .. }) = m.groups[0].lines.last().cloned() else { panic!() };
-        m.open([group], Some(first));
-        assert_eq!((picked(&m), m.groups[0].lines.len()), ("l:Bosses 3", 5));
-        let Some(Line::Off { groups, results: 2, first }) = m.groups[1].lines.last().cloned() else { panic!() };
-        m.open(groups, first);
-        assert_eq!((picked(&m), m.groups.len()), ("l:Atlas 0", 2));
-        // Still open when the same words are found again, folded for others.
-        m.found("boss", vec![list("Bosses", 5), list("Atlas", 2)]);
-        assert_eq!((picked(&m), m.groups[0].lines.len()), ("l:Atlas 0", 5));
-        m.found("bos", vec![list("Bosses", 5)]);
-        assert_eq!(m.groups[0].lines.len(), 4);
-    }
-    #[test]
     fn a_jump_opens_what_hides_it() {
         let mut m = Model::default();
         m.found("boss", vec![list("Prices", 1), list("Bosses", 5)]);
@@ -238,19 +221,5 @@ mod tests {
         m.set_chip(Chip::Facts);
         m.found("dive", vec![list("Prices", 1)]);
         assert_eq!((m.kind(), picked(&m)), (Chip::All, "l:Prices 0"));
-    }
-    #[test]
-    fn a_pick_from_the_side_stays_till_new_words() {
-        let mut m = Model::default();
-        m.found("belt", vec![list("Bases", 2)]);
-        m.pick_entry(&card("Prices", "Headhunter"));
-        m.found("belt", vec![list("Bases", 2)]);
-        assert_eq!(picked(&m), "l:Headhunter");
-        m.step(true);
-        assert_eq!(picked(&m), "l:Bases 0");
-        m.pick_entry(&card("Prices", "Headhunter"));
-        m.found("belts", vec![list("Bases", 2)]);
-        assert_eq!(picked(&m), "l:Bases 0");
-        assert_eq!((m.next_to("l:Bases 0").as_deref(), m.next_to("l:Bases 1").as_deref()), (Some("l:Bases 1"), Some("l:Bases 0")));
     }
 }

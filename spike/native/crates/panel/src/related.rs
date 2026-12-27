@@ -143,10 +143,10 @@ fn hover_of(data: &GameData, tips: &Tips, info: &BaseType) -> Hover {
 }
 
 impl Loaded {
-    fn read(about: &About, no_full_stack: bool) -> Option<Loaded> {
+    fn read(about: &About, bases: &[&'static str], no_full_stack: bool) -> Option<Loaded> {
         let (data, tips) = (&*about.data, read_tips(&about.data)?);
         let (book, rates) = (about.market.prices.book(), about.rates());
-        let list = Ask { data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
+        let list = Ask { data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, bases, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
         let mut hovers = HashMap::new();
         let own = &about.item.info;
         let foul_name = format!("Foulborn {}", own.ref_name);
@@ -183,6 +183,8 @@ impl Loaded {
 pub struct Side {
     about: About,
     folds: Arc<Folds>,
+    /// The bases whose uniques are listed. Empty: the item's own.
+    bases: Vec<&'static str>,
     /// Beside the instant card, not the window.
     card: bool,
     /// The card's height, to reach down to when the lists nearly do.
@@ -212,10 +214,10 @@ impl EventEmitter<SideEvent> for Side {}
 impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
-        let mut side = Side { about, folds, card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
+        let mut side = Side { about, folds, bases: vec![], card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
         // Mostly read in a millisecond: then it stands in the window's first picture, not a frame or two after it.
         let (about, card) = (side.about.clone(), side.card);
-        let read = cx.background_spawn(async move { Loaded::read(&about, card) });
+        let read = cx.background_spawn(async move { Loaded::read(&about, &[], card) });
         match cx.foreground_executor().block_with_timeout(AT_ONCE, read) {
             Ok(loaded) => if let Some(l) = loaded { side.take(l, cx) },
             Err(read) => side.follow(read, cx),
@@ -224,8 +226,14 @@ impl Side {
     }
     /// The prices or their unit changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        let (about, card) = (self.about.clone(), self.card);
-        self.follow(cx.background_spawn(async move { Loaded::read(&about, card) }), cx);
+        let (about, card, bases) = (self.about.clone(), self.card, self.bases.clone());
+        self.follow(cx.background_spawn(async move { Loaded::read(&about, &bases, card) }), cx);
+    }
+    /// Another type of tablet is searched.
+    pub fn set_bases(&mut self, bases: Vec<&'static str>, cx: &mut Context<Self>) {
+        if self.bases == bases { return }
+        self.bases = bases;
+        self.refresh(cx);
     }
     fn follow(&mut self, read: impl Future<Output = Option<Loaded>> + 'static, cx: &mut Context<Self>) {
         self.work = Some(cx.spawn(async move |this, cx| {
@@ -445,7 +453,8 @@ impl Side {
             div().flex().items_baseline().whitespace_nowrap().overflow_hidden()
                 .children(r.qty.filter(|q| *q > 1.).map(|q| faint(format!("{} ×", woke_net::js::num(q))).mr(self.z(4.))))
                 .child(div().min_w_0().truncate().text_color(NAME).child(r.info.name.clone()).children(woke_ui::places::word(|| r.info.name.clone())))
-                .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub);
+                .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub)
+            .children(r.lines.iter().map(|l| self.small().line_height(relative(1.25)).text_color(MAGIC).child(l.clone())));
         let price = match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") };
         let white = r.white;
         let menu = |units: bool| { let (info, price) = (r.info.clone(), r.price.clone()); cx.listener(move |this: &mut Side, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.open_menu(&info, white, price.as_ref(), e.position, units, cx) }) };

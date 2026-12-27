@@ -9,6 +9,7 @@ pub mod poe2;
 pub mod settings;
 pub mod shared;
 pub mod strip;
+pub mod tablet;
 pub mod token;
 pub mod valdo;
 pub mod waystones;

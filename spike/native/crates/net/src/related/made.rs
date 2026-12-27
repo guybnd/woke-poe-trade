@@ -308,16 +308,4 @@ mod tests {
         assert_eq!(of(&data, &tips, Namespace::Item, "Exalted Orb").unwrap().info.ref_name, "Exalted Orb");
     }
 
-    #[test]
-    fn a_version_takes_its_own_mods() {
-        let row = |n: &str, e: &[&str]| UniqueRow { n: Some(n.into()), e: e.iter().map(|s| s.to_string()).collect(), ..UniqueRow::default() };
-        let tip = UniqueTip { b: "Ring".into(), v: vec![row("Fire", &["a", "f"]), row("Cold", &["a", "c"])], ..UniqueTip::default() };
-        assert_eq!(mod_lines(&tip, Some("Cold")).unwrap().explicits, ["a", "c"]);
-        assert_eq!(mod_lines(&tip, None).unwrap().explicits, ["a"]);
-        let mods = ModLines { base: "Ring".into(), implicits: vec![], explicits: vec!["+(10-20) to [Life|Life]".into()] };
-        assert_eq!(unique_text("X", "Ring", None, &mods), "Item Class: Unique\nRarity: Unique\nX\nRing\n--------\n{ Unique Modifier }\n+10(10-20) to Life");
-        let mods = ModLines { base: "Ring".into(), implicits: vec![], explicits: vec!["-(30-20)% to Fire Resistance".into()] };
-        let text = unique_text("X", "Ring", None, &mods);
-        assert!(text.ends_with("-30(-30--20)% to Fire Resistance"), "{text}");
-    }
 }

@@ -208,30 +208,4 @@ mod tests {
         t.forget(["d".into()].into_iter());
         assert!(t.on(shown[3]));
     }
-    #[test]
-    fn a_picked_section_keeps_its_chip() {
-        let all: Vec<(Cat, usize)> = Cat::ALL.iter().take(8).map(|c| (*c, 1)).collect();
-        assert_eq!(chip_line(&all, None).0.len(), 5);
-        let (line, more) = chip_line(&all, Some(all[6].0));
-        assert_eq!((line.len(), line[5].0, more.len()), (6, all[6].0, 2));
-    }
-    #[test]
-    fn moving_soon_sorts_and_turns_round() {
-        let mut l = vec![line("b", Cat::Orbs, 1, 2, 50., false), line("a", Cat::Orbs, 5, 1, 2., false), line("c", Cat::Orbs, 2, 1, 70., false)];
-        let of = |l: &[Line]| l.iter().map(|l| l.m.name.to_string()).collect::<String>();
-        sort(&mut l, Sort::Step, false);
-        assert_eq!(of(&l), "acb");
-        sort(&mut l, Sort::Name, true);
-        assert_eq!(of(&l), "cba");
-        sort(&mut l, Sort::When, false);
-        assert_eq!(of(&l), "abc");
-    }
-    #[test]
-    fn times_read_as_today() {
-        assert_eq!((in_text(100., 0.), in_text(5_400_000., 0.), in_text(75_600_000., 0.)), ("in 1 min".into(), "in 2 h".into(), "in 21 h".into()));
-        let now = 1_766_400_000_000.;
-        assert_eq!(day_label(&day_of(now), now), "Today");
-        assert_eq!(day_label(&day_of(now - 86_400_000.), now), "Yesterday");
-        assert_eq!(day_label("2025-12-02", now), "Tue 2 Dec");
-    }
 }

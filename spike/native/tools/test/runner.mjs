@@ -11,7 +11,9 @@ export class NotReached extends Error {}
 export class Halt extends NotReached {}
 /** Thrown when this build can't do a start: nothing is wrong with the others. */
 export class Shut extends NotReached {}
-export const WORDS = ['PASS', 'FAIL', 'REFUSED', 'UNPROVEN', 'NOT REACHED', 'NOT WRITTEN']
+export const WORDS = ['PASS', 'FAIL', 'REFUSED', 'UNPROVEN', 'NOT REACHED']
+/** A whole run is over after this, both games together, whatever is played. The rest of the five minutes is for shutting the app. */
+export const MOST = 285000
 const CLEAN = /^keys=\[\] clipboard=(untouched|put back)$/
 const key = (id, game) => `${id} poe${game}`
 
@@ -29,9 +31,12 @@ function together (r) {
   })
 }
 
+/** What took longest, the first the slowest: `dock-mouse poe1 6.4 s`. */
+export const slowest = (all, many = 5) => all.filter(r => r.seconds && !r.from).toSorted((a, b) => b.seconds - a.seconds).slice(0, many).map(r => `${key(r.id, r.game)} ${r.seconds.toFixed(1)} s`).join(', ')
+
 /** What one part finds out. The first failure takes a picture at once. */
 class Finds {
-  checks = []; why = null; pictures = []
+  checks = []; why = null; pictures = []; notes = []
   constructor (shot) { this.shot = shot; this.shots = Promise.resolve() }
   check (name, ok, saw = '') {
     this.checks.push({ name, ok: !!ok, saw: String(saw) })
@@ -39,6 +44,8 @@ class Finds {
     return !!ok
   }
   /** It ran, but this doesn't show that the thing works. */
+  /** Goes into the summary, passed or not: a time to keep an eye on. */
+  note (text) { this.notes.push(text) }
   unproven (why) { this.why = why }
   /** Nothing may be played after this. */
   stop (why) { this.end = why }
@@ -56,11 +63,12 @@ class Finds {
  * @param {(part, game) => number} [o.times]  how often it's played, each time with a start of its own; needs `fresh`
  * @param {(part, game) => object} [o.past]  its result in the last run, if that wasn't a pass; `same`: with this very build
  * @param {object} o.earlier   results of the last run, for the parts that aren't wanted now
+ * @param {number} [o.since]  when the run began, by Date.now(); `most`: how many ms after that it ends, wherever it is
  * @param {() => string | null} o.trouble  asked after each session: why the whole run has to stop
  * @param {{ read: () => string, put: (was: string) => string }} [o.lights]  the keyboard's: "CapsLock=off NumLock=on ScrollLock=off".
  *   `put` answers why it couldn't. They're looked at after each part, and are as before the first one when the run ends.
  */
-export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx, times = () => 1, past = () => null, earlier = [], unwritten = [], trouble = () => null, lights = null, say = console.log, about = {} }) {
+export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx, times = () => 1, past = () => null, earlier = [], since = Date.now(), most = MOST, trouble = () => null, lights = null, say = console.log, about = {} }) {
   fs.mkdirSync(dir, { recursive: true })
   ctx.results = dir
   const plan = []
@@ -83,7 +91,6 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     }
     results.set(key(p.part.id, p.game), r)
   }
-  for (const u of unwritten) if (!results.has(key(u.id, u.game))) results.set(key(u.id, u.game), { ...u, result: 'NOT WRITTEN', checks: [] })
   const { filters, ...said } = about
   const run = { ...said, started: new Date().toISOString(), ended: null, stopped: null, left: [] }
   const write = () => {
@@ -119,9 +126,11 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
   }
   ctx.stop = async why => { run.stopped ??= why; await shut(); relight(null, true); run.ended = new Date().toISOString(); write() }
 
+  const left = () => since + most - Date.now(), over5 = () => `it took longer than ${Math.round((most + 15000) / 60000)} minutes, so it ends here`
   let open = !gate
   for (const [at, { area, part, game, turn }] of plan.entries()) {
     if (!open && part.id !== gate.id) run.stopped ??= `${gate.id} comes first, and wasn't played. Nothing else is started.`
+    if (left() <= 0) run.stopped ??= over5()
     if (run.stopped) break
     const own = `${area.name}-poe${game}`
     if (held && !held.startsWith(`${own}-`)) await shut()
@@ -132,7 +141,8 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     let first = 0, rested = null
     const limited = async (what, ms, f) => {
       let clock
-      const late = new Promise((resolve, reject) => { clock = setTimeout(() => reject(new Error(`${what} took longer than ${Math.round(ms / 1000)} s`)), ms) })
+      // The run's own end comes first when that is nearer: no fault of the part.
+      const end = left(), late = new Promise((resolve, reject) => { clock = setTimeout(() => reject(end < ms ? new Halt(over5()) : new Error(`${what} took longer than ${Math.round(ms / 1000)} s`)), Math.max(0, Math.min(ms, end))) })
       try { return await Promise.race([f(), late]) } finally { clearTimeout(clock) }
     }
     try {
@@ -177,7 +187,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     // Whoever was to take one says why there's none.
     r.noPicture = (session?.log.slice(first) ?? []).flatMap(l => /no picture (.+)/.exec(l)?.[1] ?? [])
     // It fails nothing, but a game that tries only once would have pasted nothing there.
-    r.notes = [...new Set((session?.log.slice(first) ?? []).flatMap(l => /the clipboard was busy \d+ ms, held by .+/.exec(l)?.[0] ?? []))]
+    r.notes = [...finds.notes, ...new Set((session?.log.slice(first) ?? []).flatMap(l => /the clipboard was busy \d+ ms, held by .+/.exec(l)?.[0] ?? []))]
     r.log = held ? `logs/${held}.txt` : null
     const wrong = finds.checks.filter(c => !c.ok)
     if (wrong.length) {
@@ -217,6 +227,8 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
   const all = [...results.values()]
   const count = w => all.filter(r => r.result === w).length
   if (run.stopped) say(`\n!!! THE RUN FAILED: ${run.stopped}\n`)
+  const took = Math.round((Date.now() - since) / 1000)
+  say(`${Math.floor(took / 60)} min ${took % 60} s in all. Slowest: ${slowest(all)}.`)
   if (run.filters) say(run.filters)
   for (const r of all) if (r.tries && !r.from) say(`${r.result.padEnd(11)} ${key(r.id, r.game).padEnd(28)} ${r.why}`)
   for (const l of run.left) say(`!!! left behind: ${l}`)
@@ -236,14 +248,15 @@ function around (log, wrong) {
 
 export function summary (run, all) {
   const of = w => all.filter(r => r.result === w)
-  const line = r => `| ${r.id} | PoE ${r.game} | ${r.result} | ${r.seconds ?? ''} | ${r.result === 'NOT WRITTEN' ? '' : `${r.checks.filter(c => c.ok).length} of ${r.checks.length}`} | ${(r.why ?? '').replaceAll('|', '/').slice(0, 300)}${r.from ? ` (from ${r.from})` : ''}${r.result === 'NOT WRITTEN' ? '' : (r.before ?? []).map(b => ` Before, in ${b.run}${b.build && b.build !== run.build ? ` with build ${b.build}` : ''}: ${b.result}, ${(b.why ?? '').replaceAll('|', '/').slice(0, 120)}.`).join('')} |`
+  const line = r => `| ${r.id} | PoE ${r.game} | ${r.result} | ${r.seconds ?? ''} | ${r.checks.filter(c => c.ok).length} of ${r.checks.length} | ${(r.why ?? '').replaceAll('|', '/').slice(0, 300)}${r.from ? ` (from ${r.from})` : ''}${(r.before ?? []).map(b => ` Before, in ${b.run}${b.build && b.build !== run.build ? ` with build ${b.build}` : ''}: ${b.result}, ${(b.why ?? '').replaceAll('|', '/').slice(0, 120)}.`).join('')} |`
   const out = [`# Test of the native app, ${run.started.slice(0, 16).replace('T', ' ')} UTC`, '']
   if (run.stopped) out.push(`**THE RUN FAILED: ${run.stopped}**`, '')
   if (!run.ended) out.push('**It was still going, or stopped half way.**', '')
   for (const l of run.left) out.push(`**Left behind: ${l}**`, '')
   out.push(`Build ${run.build ?? '?'}, screen ${run.screen ?? '?'}. ${WORDS.filter(w => of(w).length).map(w => `${of(w).length} ${w}`).join(', ')}.`, '')
   if (run.filters) out.push(run.filters, '')
-  const done = all.filter(r => r.result !== 'NOT WRITTEN')
+  out.push(`Slowest: ${slowest(all)}.`, '')
+  const done = all
   out.push('| Part | Game | Result | Seconds | Checks | Why |', '|---|---|---|---|---|---|', ...done.map(line), '')
   for (const r of of('FAIL')) {
     out.push(`## ${r.id}, PoE ${r.game}`, '', ...r.checks.filter(c => !c.ok).map(c => `- ${c.name}${c.saw ? `: ${c.saw.slice(0, 900)}` : ''}`), '')
@@ -258,9 +271,6 @@ export function summary (run, all) {
   if (noted.length) out.push('## Seen on the way', '', ...noted.flatMap(r => r.notes.map(n => `- ${r.id}, PoE ${r.game}: ${n}`)), '')
   const limits = done.filter((r, i) => r.proves?.not && done.findIndex(o => o.id === r.id) === i)
   if (limits.length) out.push("## What a PASS doesn't show", '', ...limits.map(r => `- ${r.id}: ${r.proves.not}`), '')
-  const none = of('NOT WRITTEN').filter((r, i, l) => l.findIndex(o => o.id === r.id) === i)
-  if (none.length) out.push(`## Not written yet (${none.length})`, '', ...none.map(r => `- ${r.id}${r.why ? `: ${r.why}` : ''}`), '')
-  if (run.byHand?.length) out.push(`## By hand, never by this script (${run.byHand.length})`, '', run.byHand.join(', '), '')
   return out.join('\n')
 }
 

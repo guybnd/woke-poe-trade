@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { join } from './join.mjs'
+import { join, placeOf } from './join.mjs'
 
 function place (t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'join-')), far = path.join(dir, 'far.git')
@@ -27,7 +27,7 @@ test('a feature is joined with what others did, tested once, and its own branch 
   p.write(p.here, 'b.txt', '1', 'Map box: tighter'); p.run(p.here, 'push', '-q', 'origin', 'map-box')
   p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
   assert.equal(p.go({ test: () => { tests++; return 0 } }), 0, p.said.join('\n'))
-  assert.equal(p.tip(), 'Map box: tighter [skip ci]'); assert.equal(tests, 1)
+  assert.equal(p.tip(), 'Map box: tighter'); assert.equal(tests, 1)
   assert.match(p.said.at(-1), /^Joined: \w+ is in native-release-prep\.\n\d+ s from start to here\n[^]*joining/)
   assert.deepEqual(p.run(p.far, 'ls-tree', '--name-only', 'native-release-prep').split('\n'), ['a.txt', 'b.txt', 'c.txt'])
   assert.equal(p.run(p.far, 'branch', '--list', 'map-box'), '')
@@ -50,11 +50,45 @@ test('somebody else is quicker: theirs goes in and is tested too', t => {
   const p = place(t); let tests = 0
   p.write(p.here, 'b.txt', '1', 'Mine')
   const slow = () => { if (++tests === 1) { p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep') } return 0 }
-  assert.equal(p.go({ test: slow }), 0); assert.equal(tests, 2); assert.equal(p.tip(), 'Mine [skip ci]')
+  assert.equal(p.go({ test: slow }), 0); assert.equal(tests, 2); assert.equal(p.tip(), 'Mine')
   assert.ok(p.run(p.far, 'ls-tree', '--name-only', 'native-release-prep').includes('c.txt'))
 })
 test('--try pushes nothing, and what it tested is not tested again', t => {
   const p = place(t)
   p.write(p.here, 'b.txt', '1', 'Mine'); assert.equal(p.go({ dry: true }), 0); assert.equal(p.tip(), 'a.txt')
-  assert.equal(p.go({ test: () => assert.fail('tested twice') }), 0); assert.equal(p.tip(), 'Mine [skip ci]')
+  assert.equal(p.go({ test: () => assert.fail('tested twice') }), 0); assert.equal(p.tip(), 'Mine')
+})
+test('it is named after its own newest commit, also when the release branch was merged in by hand', t => {
+  const p = place(t); p.write(p.here, 'b.txt', '1', 'A tick only when it was copied')
+  p.write(p.other, 'c.txt', '1', 'Somebody else'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  p.run(p.here, 'fetch', '-q'); p.run(p.here, 'merge', '-q', '--no-edit', 'origin/native-release-prep')
+  assert.equal(p.go(), 0, p.said.join('\n')); assert.equal(p.tip(), 'A tick only when it was copied')
+})
+test('what reaches no module is joined without a test, whatever the others did meanwhile', t => {
+  const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool')
+  p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  assert.equal(p.go({ test: () => assert.fail('tested'), reaches: files => files.some(f => f.endsWith('.txt')) }), 0); assert.equal(p.tip(), 'A tool')
+})
+test('a script test that fails stops it, also when no module is reached', t => {
+  const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool'); const was = p.tip(); let seen
+  assert.equal(p.go({ scripts: files => { seen = files; return 1 }, reaches: () => false }), 1); assert.deepEqual(seen, ['tool.mjs']); assert.equal(p.tip(), was)
+})
+test('behind somebody it tests its own at once, waits before the push, and tests theirs then', t => {
+  const p = place(t), did = []; p.write(p.here, 'b.txt', '1', 'Mine')
+  let ahead = true
+  const line = (branch, files) => { did.push(`place ${branch} ${files}`); return { done: () => did.push('done'), turn: () => { did.push('turn'); if (!ahead) return false; ahead = false; p.write(p.other, 'c.txt', '1', 'First'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep'); return true } } }
+  assert.equal(p.go({ line, test: () => { did.push('test'); return 0 } }), 0); assert.equal(p.tip(), 'Mine')
+  assert.deepEqual(did, ['place map-box b.txt', 'test', 'turn', 'test', 'turn', 'done'])
+})
+test('whoever was ahead went in with nothing: it is pushed without another test; a place is given back when it stops, and --try takes none', t => {
+  const p = place(t); let tests = 0, done = 0; p.write(p.here, 'b.txt', '1', 'Mine'); const line = () => ({ done: () => done++, turn: () => true })
+  assert.equal(p.go({ dry: true, line: () => assert.fail('a place') }), 0)
+  p.write(p.here, 'b.txt', '2', 'Mine'); assert.equal(p.go({ line, test: () => 1 }), 1); assert.equal(done, 1)
+  assert.equal(p.go({ line, test: () => { tests++; return 0 } }), 0); assert.deepEqual([tests, done, p.tip()], [1, 2, 'Mine'])
+})
+test('tools and clean-up go behind; what everything is built from reaches all', () => {
+  const of = (f, behind = false) => placeOf([`spike/native/${f}`], behind)
+  assert.deepEqual(of('tools/join.mjs'), { behind: true, tests: [], reaches: [] })
+  const row = of('crates/panel/src/lib.rs'); assert.ok(!row.behind && row.tests.includes('panel') && row.reaches.includes('app')); assert.ok(of('crates/panel/src/lib.rs', true).behind)
+  assert.deepEqual(of('Cargo.toml').reaches, ['*'])
 })

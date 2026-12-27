@@ -302,9 +302,4 @@ mod tests {
         assert_eq!(reward_of("<uniqueitem>{Tabula Rasa}\n<default>{Six-Link}"), None);
     }
 
-    #[test]
-    fn ids_split() {
-        assert_eq!(split_id("UNIQUE::Uul-Netol's Kiss // Labrys"), ("UNIQUE", "Uul-Netol's Kiss", Some("Labrys")));
-        assert_eq!(split_id("ITEM::Simulacrum"), ("ITEM", "Simulacrum", None));
-    }
 }

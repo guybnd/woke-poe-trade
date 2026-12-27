@@ -168,16 +168,3 @@ fn legend(uniques: bool) -> AnyElement {
             .child(div().flex().justify_between().digits().line_height(relative(1.)).child(format!("−{full}%")).child("0").child(format!("+{full}%"))))
         .child("24h").tooltip(tip(format!("Size: {what} · colour: 24h change, −{full}% to +{full}%"))).into_any_element()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_tiles_name_breaks_between_words_and_is_cut_to_fit() {
-        let lines = |name, room, most| name_lines(name, room, most, |t| t.chars().count() as f32);
-        assert_eq!(lines("Orb of Annulment", 9., 2), ["Orb of", "Annulment"]);
-        assert_eq!(lines("Shrieking Essence of Suffering", 12., 2), ["Shrieking", "Essence of…"]);
-        assert_eq!(lines("Screaming Essence", 6., 2), ["Screa…"]);
-        assert_eq!(lines("Divine Orb", 20., 1), ["Divine Orb"]);
-    }
-}

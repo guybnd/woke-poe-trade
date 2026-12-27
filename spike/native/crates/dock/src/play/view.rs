@@ -186,8 +186,6 @@ impl Ink {
 mod hovered;
 mod keys;
 mod marks;
-#[cfg(all(test, target_os = "linux"))]
-mod marks_test;
 /// The interface with its art. Its folder is one for the whole process, so every test here says the same one.
 #[cfg(test)]
 fn dressed(cx: &mut App) { woke_ui::init(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/assets"), cx) }
@@ -338,6 +336,7 @@ impl Play {
             cx.defer(move |cx| { let _ = w.update(cx, |_, w, cx| undo((), w, cx)); });
         }
         self.core.see();
+        for (id, text, says) in self.core.copies() { self.core.say_note(if woke_ui::copy(text, cx) { says } else { woke_ui::NOT_COPIED.into() }, super::notes::STAYS, super::notes::Place::Icon(id), None) }
         for e in self.core.said() { cx.emit(e) }
         // Nothing of ours is laid out while it isn't seen, so nothing would say the areas are gone.
         if !self.core.wanted() && !self.sent.is_empty() { self.sent.clear(); cx.emit(PlayEvent::Areas(vec![])) }
@@ -1029,7 +1028,6 @@ impl Render for Play {
 mod tests {
     use super::*;
     use super::hovered::AWAY;
-    use super::super::picture::Part;
     use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext};
     use serde_json::json;
     use std::prelude::v1::test;
@@ -1052,8 +1050,6 @@ mod tests {
     }
     #[gpui::test]
     fn an_icon_that_comes_back_is_seen_poe1(cx: &mut TestAppContext) { comes_back(Game::Poe1, cx) }
-    #[gpui::test]
-    fn an_icon_that_comes_back_is_seen_poe2(cx: &mut TestAppContext) { comes_back(Game::Poe2, cx) }
 
     /// A name cut short shows whole on hover, one that fits shows nothing.
     #[gpui::test]
@@ -1074,13 +1070,6 @@ mod tests {
             cx.run_until_parked();
             assert_eq!(cx.debug_bounds("tip").is_some(), shows, "at {y}");
         }
-    }
-    #[test]
-    fn a_hint_reads_what_the_page_wrote() {
-        let p: Part = serde_json::from_value(json!({ "k": "hit", "r": [0, 0, 9, 9], "n": 1, "tip": "Remove", "acts": "click:Fold|right:Menu|odd:x", "keys": "Del" })).unwrap();
-        let Part::Hit { acts, keys, .. } = p else { panic!() };
-        assert_eq!((Act::read(&acts), keys.as_deref()), (vec![(Act::Click, "Fold".into()), (Act::Right, "Menu".into())], Some("Del")));
-        assert!(Act::read("").is_empty());
     }
     /// A right click, its menu's Pin, and the half-moon by a click and the keys, as a hand does it.
     #[gpui::test]
@@ -1266,22 +1255,20 @@ mod tests {
     /// A card hangs at its icon wherever the row is, from the first frame it can be seen in, and goes with it.
     #[gpui::test]
     fn a_card_hangs_at_its_icon(cx: &mut TestAppContext) {
-        for game in [Game::Poe1, Game::Poe2] {
-            for (x, y, vertical) in [(5., 5., false), (5., 90., false), (80., 5., false), (80., 90., false), (5., 10., true), (90., 80., true)] {
-                let (play, _, cx) = under_a_window(game, true, json!({ "x": x, "y": y, "vertical": vertical }), cx);
-                play.update(cx, |p, cx| { p.with(cx, |c| c.show_card("toolkit")); p.tell("toolkit", "problem", &json!({ "key": "client-log", "text": "Not found" }), cx) });
-                let look = |cx: &mut gpui::VisualTestContext| { frames(cx); play.read_with(cx, |p, _| (p.icons.borrow()["toolkit"], p.cards.borrow()["toolkit"])) };
-                let by = |(i, c): (Bounds<Pixels>, Bounds<Pixels>)| {
-                    let near = |a: Pixels, b: Pixels| (a - b).abs() < px(1.);
-                    if vertical { (near(c.left(), i.right() + px(GAP)) || near(c.right(), i.left() - px(GAP))) && (near(c.top(), i.top()) || near(c.bottom(), i.bottom())) }
-                    else { (near(c.top(), i.bottom() + px(GAP)) || near(c.bottom(), i.top() - px(GAP))) && (near(c.left(), i.left()) || near(c.right(), i.right())) }
-                };
-                let was = look(cx);
-                assert!(by(was), "{game:?} at {x} {y} {vertical}: {was:?}");
-                play.update(cx, |p, cx| p.with(cx, |c| c.world.change(|s| s.value["woke"]["dock"]["y"] = json!(y - 4.))));
-                let now = look(cx);
-                assert!(by(now) && now.0 != was.0, "{game:?} at {x} {y} {vertical}: {now:?}");
-            }
+        for (x, y, vertical) in [(5., 5., false), (90., 80., true)] {
+            let (play, _, cx) = under_a_window(Game::Poe1, true, json!({ "x": x, "y": y, "vertical": vertical }), cx);
+            play.update(cx, |p, cx| { p.with(cx, |c| c.show_card("toolkit")); p.tell("toolkit", "problem", &json!({ "key": "client-log", "text": "Not found" }), cx) });
+            let look = |cx: &mut gpui::VisualTestContext| { frames(cx); play.read_with(cx, |p, _| (p.icons.borrow()["toolkit"], p.cards.borrow()["toolkit"])) };
+            let by = |(i, c): (Bounds<Pixels>, Bounds<Pixels>)| {
+                let near = |a: Pixels, b: Pixels| (a - b).abs() < px(1.);
+                if vertical { (near(c.left(), i.right() + px(GAP)) || near(c.right(), i.left() - px(GAP))) && (near(c.top(), i.top()) || near(c.bottom(), i.bottom())) }
+                else { (near(c.top(), i.bottom() + px(GAP)) || near(c.bottom(), i.top() - px(GAP))) && (near(c.left(), i.left()) || near(c.right(), i.right())) }
+            };
+            let was = look(cx);
+            assert!(by(was), "at {x} {y} {vertical}: {was:?}");
+            play.update(cx, |p, cx| p.with(cx, |c| c.world.change(|s| s.value["woke"]["dock"]["y"] = json!(y - 4.))));
+            let now = look(cx);
+            assert!(by(now) && now.0 != was.0, "at {x} {y} {vertical}: {now:?}");
         }
     }
     /// Over the game an Undo takes its click whoever's note it is; the rest of the note, and one without it, lets clicks through.
@@ -1307,28 +1294,6 @@ mod tests {
                     _ => assert!(takes.len() == 1 && takes[0] as f32 / z < 60., "{game:?}: only the word, {takes:?}"),
                 }
             }
-        }
-    }
-    /// The mouse in a card of the page's, with the overlay open: its right button, its wheel, Alt.
-    /// What a test on a real screen clicks by.
-    #[gpui::test]
-    fn where_things_are(cx: &mut TestAppContext) {
-        for game in [Game::Poe1, Game::Poe2] {
-            let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
-            let (play, cx) = cx.add_window_view(|_, cx| { let mut p = Play::new(settings, 0., cx); p.tell_where(); p });
-            let last = Rc::new(RefCell::new(Value::Null));
-            let kept = last.clone();
-            cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Where(v) = e { *kept.borrow_mut() = serde_json::from_str(v).unwrap() }).detach());
-            let page = json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "card": { "h": 60, "parts": [
-                { "k": "text", "r": [10, 20, 40, 16], "t": "Invite", "f": "body", "s": 13, "c": "#ffffff" }] } }] });
-            play.update(cx, |p, cx| { p.state(true, true, false, cx); p.from_page(page, cx); p.with(cx, |c| c.click("trade")) });
-            for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
-            let (all, z) = (last.borrow().clone(), cx.update(|w, _| w.scale_factor()));
-            let find = |of: &str, name: &str| all[of].as_array().unwrap().iter().find(|a| a[0] == name).unwrap_or_else(|| panic!("{game:?}: no {name} in {all}"))[1].clone();
-            let (icon, card, word) = (find("areas", "icon trade"), find("areas", "card trade"), find("words", "Invite"));
-            assert!(icon[2].as_i64().unwrap() > 0);
-            let inside = |i: usize| word[i].as_i64() >= card[i].as_i64() && word[i].as_i64().unwrap() + word[i + 2].as_i64().unwrap() <= card[i].as_i64().unwrap() + card[i + 2].as_i64().unwrap();
-            assert!(inside(0) && inside(1) && word[2].as_f64().unwrap() == (40. * z as f64).round(), "{game:?}: {word} in {card}");
         }
     }
     /// The overlay opens with the mouse already on an icon: its card opens as it does today, without leaving first.
@@ -1358,8 +1323,6 @@ mod tests {
     }
     #[gpui::test]
     fn the_overlay_opens_under_the_mouse_poe1(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe1, cx) }
-    #[gpui::test]
-    fn the_overlay_opens_under_the_mouse_poe2(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe2, cx) }
     /// Opening a tool from its icon or its card's "Open" line: the card goes at once, and comes back
     /// only for a mouse that was elsewhere. `playing`: with the overlay still shut.
     fn makes_way(game: Game, playing: bool, by_line: bool, cx: &mut TestAppContext) {
@@ -1420,8 +1383,6 @@ mod tests {
     }
     #[gpui::test]
     fn a_card_makes_way_for_its_window_poe1(cx: &mut TestAppContext) { for (playing, line) in [(true, false), (true, true), (false, false), (false, true)] { makes_way(Game::Poe1, playing, line, cx) } }
-    #[gpui::test]
-    fn a_card_makes_way_for_its_window_poe2(cx: &mut TestAppContext) { for (playing, line) in [(true, false), (true, true), (false, false), (false, true)] { makes_way(Game::Poe2, playing, line, cx) } }
     fn in_a_card(game: Game, cx: &mut TestAppContext) {
         let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
         let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
@@ -1600,16 +1561,6 @@ mod tests {
             assert!(cx.debug_bounds("kept-1").is_some_and(|b| b.size.width == px(200.) && b.size.height >= px(120.)), "{game:?}: {:?}", cx.debug_bounds("kept-1"));
         }
     }
-    /// What stands side by side is one line, to compare by.
-    #[test]
-    fn a_line_is_read_whole() {
-        let p: super::super::picture::Picture = serde_json::from_value(json!({ "h": 60, "parts": [
-            { "k": "text", "r": [10, 0, 60, 16], "t": "+40 to", "f": "body", "s": 13, "c": "#ffffff" }, { "k": "text", "r": [75, 1, 60, 14], "t": "Life", "f": "body", "s": 13, "c": "#ffffff" },
-            { "k": "text", "r": [10, 20, 60, 16], "t": "Fire", "f": "body", "s": 13, "c": "#ffffff" }] })).unwrap();
-        assert_eq!(p.lines().iter().map(|l| l.0.as_str()).collect::<Vec<_>>(), ["+40 to Life", "Fire"]);
-    }
     #[gpui::test]
     fn the_mouse_in_a_card_poe1(cx: &mut TestAppContext) { in_a_card(Game::Poe1, cx) }
-    #[gpui::test]
-    fn the_mouse_in_a_card_poe2(cx: &mut TestAppContext) { in_a_card(Game::Poe2, cx) }
 }

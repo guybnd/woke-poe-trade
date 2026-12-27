@@ -1,6 +1,22 @@
-**Version 2.0.2, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.3, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.2
+### New in 2.0.3
+
+- **Tablet search (PoE 2):** tablets have a search box of their own in the price check. Pick the type and the uses left, and press a mod to want it, never have it or switch it off. High value mods start in the search. "Tablet needs 1, 2 or all of my mods" finds partial matches, and you can save your searches.
+- **Weapons in the price check** start on one damage line: total DPS, or physical when that is over 75% of it. Attributes, resistances, leech and life on kill are no longer ticked from the start.
+- **Icons on the numbers:** DPS, attack speed, crit, armour, evasion, energy shield, ward and block have the game's own symbols.
+- **Maps and waystones:** drag, scroll or type any number, also past your own item's. Search and Search bulk use the same filters, and the mod list sorts by what a mod adds (PoE 2), or by name or rating (PoE 1). Press the Safe or Risky line to see the mods behind it, and press a rating to change it. Waystone mods start unrated, and "Want" is now called "Good".
+- **Search bulk** shows sellers with 5 or more. Scroll or drag the number on the button for 2 to 50. When few have that many, one click shows the rest.
+- **Updates:** an icon over your game shows how far a download is, and restarts the app on the new version once it's here. Settings, Install & updates shows the percentage too.
+
+### Fixed in 2.0.3
+
+- **The summary after a map** can be clicked away when it comes up under your mouse, and a quick click on it counts.
+- **Copy buttons** show a tick only when the text really is on the clipboard. Else they say that it couldn't be copied.
+- **"Fire"** is red only where it means damage, so "Skills Fire an additional Projectile" stays plain.
+- **Smaller things:** a price check no longer draws its window twice just to place it, and Print Screen or Win + Shift + S held while you press another key counts once.
+
+### New in 2.0.2, if you skipped it
 
 - **Map search:** searching for maps and waystones has a new box, in both games. Pick what you farm, set the numbers, and put mods in Must have or Never from a list of every mod it can have. A map or waystone picked in Ctrl search opens it too. Right-click a farming button to save your own search on it.
 - **Less text:** explanations under settings, lists and switches are gone or behind a hover, and about 120 texts across the app are shorter and clearer.
@@ -10,7 +26,7 @@
 - **Bulk** works again on maps, waystones and gear, where it always came up empty. It shows sellers with 2 or more listings, and stays on when the trade site makes the search wait.
 - **Settings, About:** a "Support Woke PoE Trade" section with a Ko-fi link takes the place of the list of Awakened PoE Trade's Patreon supporters. Awakened PoE Trade is still credited there and on Credits.
 
-### Fixed in 2.0.2
+### Fixed in 2.0.2, if you skipped it
 
 - **Price check:** menus that hang over the edge of a pinned window can be clicked there. Emptying a number in the header turns it off instead of searching for 0. Mods you set to Always or Never count towards the four ticked on a rare. "Pinned size" works again, and pinned cards from the old app come over. poe.ninja's chart stays open between checks if you left it open.
 - **Add a mod** finds the mods of PoE 2 waystones; it found nothing for them before. It no longer offers lines the trade site doesn't have, and searches both passives when two share a name.
@@ -36,7 +52,7 @@
 - **Price check:** the Merchant Only panel stays open while you move the mouse to it.
 - **PoE 2, waystones:** the Waystone Tier box finds the tier you set, 1 to 16; changing it used to find nothing. With the box off, every tier is searched. Rare and magic waystones have a "# Modifiers" row, on by itself from 8 mods, and a Mods column in the listings.
 
-If you have 2.0.0 or 2.0.1, this comes in by itself. Everything below is for who comes from 1.330.47.
+If you have 2.0.0, 2.0.1 or 2.0.2, this comes in by itself. Everything below is for who comes from 1.330.47.
 
 ### New in 2.0
 

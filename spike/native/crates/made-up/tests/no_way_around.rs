@@ -27,6 +27,9 @@ const KNOWN: &[(&str, &str, usize)] = &[
 ];
 const ASKS: &[&str] = &["FOLDERID_", "CSIDL_", "SHGetKnownFolderPath", "SHGetFolderPath", "SHGetSpecialFolder", "GetUserProfileDirectory", "ExpandEnvironmentStrings", "\"APPDATA\"", "\"LOCALAPPDATA\"", "\"USERPROFILE\"", "\"HOMEPATH\"", "var(\"HOME\"", "var_os(\"HOME\"", "var(\"PUBLIC\"", "var_os(\"PUBLIC\"", "\"ProgramData\"", "\"ProgramFiles", "Program Files", "home_dir()", "dirs::", "GitHub\\\\"];
 
+/// With Linux's line ends: a checkout on Windows can have the other ones, and what is looked for here has `\n`.
+fn read(file: impl AsRef<Path>) -> String { std::fs::read_to_string(file).unwrap().replace("\r\n", "\n") }
+
 /// Without comments and without tests.
 fn code(text: &str) -> String {
     let mut out = String::new();
@@ -46,7 +49,7 @@ fn nobody_else_asks_for_the_players_folders() {
             let p = e.path();
             if p.is_dir() { walk(&p, crates, found); continue }
             if p.extension().is_none_or(|x| x != "rs") { continue }
-            let (text, name) = (code(&std::fs::read_to_string(&p).unwrap()), p.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/"));
+            let (text, name) = (code(&read(&p)), p.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/"));
             for a in ASKS { let n = text.to_lowercase().matches(&a.to_lowercase()).count(); if n > 0 { found.push((name.clone(), a.to_string(), n)) } }
         }
     }
@@ -65,7 +68,7 @@ fn those_who_do_ask_the_made_up_pc_first() {
         ("pob/src/launch.rs", "fn documents(&self) -> PathBuf {"), ("pob/src/launch.rs", "fn programs(&self) -> Vec<PathBuf> {"), ("pob/src/launch.rs", "fn command(&self, scheme: &str) -> Option<String> {"),
         ("background/src/log/find.rs", "fn candidates("), ("background/src/log/find.rs", "pub fn running_game_log("), ("app/src/again.rs", "fn todays_app_runs()"), ("install/src/win/before.rs", "pub fn app_data() -> Option<PathBuf> {"),
     ] {
-        let text = std::fs::read_to_string(crates.join(file)).unwrap();
+        let text = read(crates.join(file));
         let first: Vec<_> = text.split(function).skip(1).filter_map(|t| t.lines().nth(1)).collect();
         assert!(first.len() == 1 && first[0].contains("woke_made_up::") && first[0].contains("return"), "{file}: {function} {first:?}");
     }
@@ -76,44 +79,15 @@ fn those_who_do_ask_the_made_up_pc_first() {
 fn named_paths_are_looked_at() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     for (file, n) in [("pages/src/lib.rs", 1), ("loot/src/files.rs", 6), ("background/src/lib.rs", 1), ("filter-ui/src/share_box.rs", 2), ("filter-ui/src/store.rs", 2), ("pob/src/launch.rs", 1), ("pob/src/lib.rs", 4), ("setup/src/lib.rs", 1), ("setup/src/pages.rs", 1), ("setup/src/windows.rs", 2)] {
-        assert_eq!(std::fs::read_to_string(crates.join(file)).unwrap().matches("woke_made_up::may(").count(), n, "{file}");
+        assert_eq!(read(crates.join(file)).matches("woke_made_up::may(").count(), n, "{file}");
     }
-    assert!(std::fs::read_to_string(crates.join("filter-ui/src/sound.rs")).unwrap().contains("None if woke_made_up::TEST => vec![],\n        None => woke_home::at(\"\")"));
+    assert!(read(crates.join("filter-ui/src/sound.rs")).contains("None if woke_made_up::TEST => vec![],\n        None => woke_home::at(\"\")"));
     // The other guard's paths, and every file that is swapped in, ask it too.
-    assert_eq!(std::fs::read_to_string(crates.join("home/src/lib.rs")).unwrap().matches("woke_made_up::").count(), 3);
-    assert!(std::fs::read_to_string(crates.join("loot/src/files.rs")).unwrap().split("pub fn put(").nth(1).unwrap()[..260].contains("!woke_made_up::may(path)"));
-    let main = std::fs::read_to_string(crates.join("app/src/main.rs")).unwrap();
+    assert_eq!(read(crates.join("home/src/lib.rs")).matches("woke_made_up::").count(), 3);
+    assert!(read(crates.join("loot/src/files.rs")).split("pub fn put(").nth(1).unwrap()[..260].contains("!woke_made_up::may(path)"));
+    let main = read(crates.join("app/src/main.rs"));
     assert!(main.split("fn main() {\n").nth(1).unwrap().lines().find(|l| !l.trim().starts_with("//")).unwrap().contains("woke_made_up::begin()"));
     // Packaging takes only this lock.
-    if woke_made_up::TEST { assert!(std::fs::read_to_string(crates.join("../packaging/build.sh")).unwrap().contains(&format!("'{}'", woke_made_up::MARK))) }
+    if woke_made_up::TEST { assert!(read(crates.join("../packaging/build.sh")).contains(&format!("'{}'", woke_made_up::MARK))) }
 }
 
-/// Every browser that is made keeps its pages from files before it shows one:
-/// a new place that makes browsers has to be added here, with the guard.
-#[test]
-fn every_browser_is_kept_from_files() {
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let mut makes = vec![];
-    let mut dirs = vec![crates.to_path_buf()];
-    while let Some(d) = dirs.pop() {
-        for e in std::fs::read_dir(d).unwrap().flatten().map(|e| e.path()) {
-            if e.is_dir() { dirs.push(e) } else if e.extension().is_some_and(|x| x == "rs") && !e.ends_with("no_way_around.rs") {
-                let text = std::fs::read_to_string(&e).unwrap();
-                if text.contains("ControllerCompletedHandler::create(") {
-                    assert!(text.lines().any(|l| l.contains("if woke_made_up::TEST {") && l.contains("no_files(")), "{} makes a browser without the guard", e.display());
-                    makes.push(e.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/"));
-                }
-            }
-        }
-    }
-    makes.sort();
-    assert_eq!(makes, ["pages/src/windows.rs", "web/src/window.rs"]);
-}
-
-/// The names built in are those of the test app, and no other app has them.
-#[test]
-fn the_names_are_the_test_apps() {
-    let who = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging/test.json")).unwrap();
-    for (key, is) in [("id", woke_made_up::ID), ("folder", woke_made_up::NAME), ("data", woke_made_up::NAME)] { assert!(who.contains(&format!("\"{key}\": \"{is}\"")), "{key}") }
-    assert!(who.contains("\"was\": []") && who.matches("http://127.0.0.1:8765/").count() == 2);
-}

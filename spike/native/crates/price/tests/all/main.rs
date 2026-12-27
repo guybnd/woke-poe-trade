@@ -1,0 +1,12 @@
+//! The price check's tests in one program.
+#![recursion_limit = "256"]
+mod add;
+mod bend;
+mod edits;
+mod lists;
+mod map_board;
+mod maps;
+mod search;
+mod unique_lines;
+mod waystone_tier;
+mod world;
