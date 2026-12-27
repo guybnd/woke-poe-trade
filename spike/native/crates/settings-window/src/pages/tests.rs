@@ -97,7 +97,8 @@ impl Try<'_> {
 fn else_where(act: &Value) -> bool {
     let words = act["words"].as_str().unwrap_or("");
     // A tag of a list is a list here too; the box that shows text to copy is the clipboard now.
-    act["tag"] == "button" && ["Export", "Import"].contains(&words)
+    // An offer has one look now.
+    act["tag"] == "button" && ["Export", "Import"].contains(&words) || act["label"] == "Offer rows"
 }
 /// Today's page makes PoE 2's own part as it opens; ours is made with the first change of it.
 fn has_poe2(before: &mut Value, want: &Map<String, Value>) {
@@ -155,7 +156,7 @@ fn all_here(poe2: bool, alone: &[&str]) {
     assert!(more.is_empty(), "{more:?}");
 }
 /// Only for one who signed in; only with runs saved; one mechanic is open at a time; the summary after a map and the bar came back here only.
-const NOT_YET: [&str; 8] = ["woke-session-analytics after", "woke-session-analytics bar", "woke-pob-builds marks", "woke-pob-builds read", "woke-pob-builds live", "woke-campaign again", "woke-run-timer clear", "woke-mechanics "];
+const NOT_YET: [&str; 9] = ["woke-trade reply-wrong", "woke-session-analytics after", "woke-session-analytics bar", "woke-pob-builds marks", "woke-pob-builds read", "woke-pob-builds live", "woke-campaign again", "woke-run-timer clear", "woke-mechanics "];
 #[test]
 fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[..], &["woke-scarab-flip ", "woke-map-mods profile", "woke-map-mods profiles", "woke-map-mods gone", "woke-stacked-decks weights"]].concat()) }
 #[test]

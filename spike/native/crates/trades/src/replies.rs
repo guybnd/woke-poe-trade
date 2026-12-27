@@ -5,7 +5,7 @@ use serde_json::Value;
 use woke_core::Game;
 
 /// Each reply's name in the settings, its name on screen and its first words.
-pub const ALL: [(&str, &str, &str); 9] = [
+pub const ALL: [(&str, &str, &str); 10] = [
     ("invite", "Invite", "/invite {who}"),
     ("trade", "Trade", "/tradewith {who}"),
     ("thanks", "Thanks", "@{who} Thanks, have fun!"),
@@ -15,6 +15,7 @@ pub const ALL: [(&str, &str, &str); 9] = [
     ("still", "Still interested?", "@{who} Still interested in {item} for {price}?"),
     ("hideout", "Visit hideout", "/hideout {who}"),
     ("buyThanks", "Thanks (buying)", "@{who} Thanks!"),
+    ("wrong", "Wrong price", "@{who} Sorry, that price was a mistake."),
 ];
 fn key(dir: Dir, r: Reply) -> Option<&'static str> {
     Some(match r {
@@ -26,6 +27,7 @@ fn key(dir: Dir, r: Reply) -> Option<&'static str> {
         Reply::Busy => "busy",
         Reply::Sold => "sold",
         Reply::Still => "still",
+        Reply::Wrong => "wrong",
         Reply::Again => return None,
     })
 }

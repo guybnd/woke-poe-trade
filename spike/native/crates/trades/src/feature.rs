@@ -2,21 +2,30 @@
 //! desk of the game you play gets the log, the keys and the clicks, and what it
 //! wants done is done here.
 use crate::book::{Offer, Reply};
-use crate::desk::{Desk, DockLine, Hands, Rows, Set};
+use crate::desk::{Desk, DockLine, Hands, Set};
+use crate::market::{self, Ask, Own, Seen, Verdict};
 use crate::history::{Save, What};
 use crate::sales::{self, Sale, Totals};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-use woke_core::Game;
-use woke_feature::{Cx, Feature, Lane, Line, Log, Played, Sound, Unsent};
+use woke_core::{Game, GameData};
+use woke_feature::{Cx, Doc, Feature, Lane, Line, Log, Played, Sound, Unsent};
+use woke_net::client::Client;
 use woke_net::prices::book::PriceBook;
 use woke_net::prices::units::{PriceUnit, Rates};
+use woke_net::prices::worth::Worth;
 
 pub const KIND: &str = "woke-trade";
 /// Where today's page keeps whether History is open, in what was brought over from it: "1" or "0".
 pub const FOLD: &str = "woke.fold.trade.history";
+
+/// What a price check needs of the rest of the app.
+pub trait Outside: Send + Sync {
+    fn data(&self, game: woke_settings::Game) -> Option<Arc<GameData>>;
+    fn client(&self, poe2: bool) -> Option<Client>;
+}
 
 /// What outlasts the feature: a fault makes it anew, and nothing is announced twice.
 pub struct Around {
@@ -59,9 +68,12 @@ impl Around {
 }
 
 /// Any item is asked for by its name alone.
-fn worth(book: &PriceBook, name: &str) -> Option<f64> {
+fn worth_of(book: &PriceBook, name: &str) -> Option<f64> {
     book.worth(name).or_else(|| ["DIVINATION_CARD", "GEM", "UNIQUE", "CAPTURED_BEAST"].iter().find_map(|ns| book.by_name(ns, name)).map(|r| r.chaos))
 }
+
+/// Its own league, or the one you play.
+fn league_of(o: &Offer, played: &str) -> String { if o.league.is_empty() { played.into() } else { o.league.clone() } }
 
 /// An offer with what is said next to it.
 #[derive(Clone, Debug, PartialEq)]
@@ -69,10 +81,35 @@ pub struct Row {
     pub offer: Offer,
     /// What the price is worth, when that says more than the price.
     pub value: Option<String>,
-    /// Against poe.ninja's price for the same items: -0.09 is 9% under.
-    pub delta: Option<f64>,
     /// Why your last line to them isn't there.
     pub unsent: Option<String>,
+}
+/// What others ask for the like, once you asked.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Check { #[default] None, Asking, Failed(String), Done(Arc<Seen>) }
+/// An item with the buyers that ask for it, or one you buy.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Card {
+    /// Its open offers, by their place in `offers`.
+    pub rows: Vec<usize>,
+    /// The one its buttons are for, by its place there too.
+    pub picked: usize,
+    /// What they send next.
+    pub next: Option<Reply>,
+    /// It went to one of them: the others wait for an answer.
+    pub is_sold: bool,
+    pub own: Option<Own>,
+    /// What it's asked for in the whisper, in chaos.
+    pub chaos: Option<f64>,
+    /// Against poe.ninja's price: -0.09 is 9% under.
+    pub ninja: Option<f64>,
+    /// The whisper says less than your listing does: that price.
+    pub listed: Option<String>,
+    pub check: Check,
+    pub verdict: Option<Verdict>,
+    /// One step under the cheapest, for a price that is too low, and whether you took it.
+    pub better: Option<(f64, &'static str)>,
+    pub is_set: bool,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Note { pub n: u32, pub text: String, pub undo: bool }
@@ -82,11 +119,13 @@ pub struct Shown {
     pub game: Game,
     /// The open ones as the key takes them, then those that just closed.
     pub offers: Vec<Row>,
+    /// The open ones by their item, the one in front first.
+    pub cards: Vec<Card>,
     pub older: Vec<Offer>,
-    /// The one the key acts on.
+    /// The one that is open, which the key acts on.
     pub front: Option<String>,
-    /// The one that shows all of itself.
-    pub expanded: Option<String>,
+    /// Your own words for each reply, as the settings have them.
+    pub replies: Value,
     pub afk: bool,
     /// The icon in the dock: whether it's there, its number, "!" for one you haven't looked at, someone is with you.
     pub in_dock: bool,
@@ -109,7 +148,6 @@ pub struct Shown {
     pub sales_error: Option<String>,
     /// What sums are written with.
     pub rates: Rates,
-    pub rows: Rows,
     pub step_key: Option<String>,
     pub on_log: bool,
     pub history_open: bool,
@@ -126,8 +164,15 @@ pub enum Do {
     /// A closed one, for good.
     Remove(String),
     ClearAll,
-    /// Opens or closes its row.
-    Expand(String),
+    /// Brings it to the front.
+    Pick(String),
+    /// An item with all its buyers.
+    DismissAll(Vec<String>),
+    /// What others ask for the like of its item: a search on the trade site.
+    Check(String),
+    /// Its better price goes to Net worth, or out of it again.
+    SetPrice(String),
+    /// The Trades window.
     RemoveSale(String),
     Undo(u32),
     NoteOver(u32),
@@ -150,9 +195,12 @@ pub enum Do {
 /// A line that waits for the files it's measured against.
 struct Held { line: Line, live: bool }
 /// The desk of a game, and how far its files were read.
-struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, totals: Totals, /** What both were made of. */ made_of: (Arc<Vec<Sale>>, String) }
+struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, totals: Totals, /** What both were made of. */ made_of: (Arc<Vec<Sale>>, String), /** By `Offer::card`. */ known: HashMap<String, Known> }
+/// What is known of an offer's item.
+#[derive(Default)]
+struct Known { own: Option<Own>, ninja: Option<f64>, check: Check, set: Option<(f64, &'static str)> }
 
-pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], prices: Arc<PriceBook>, unit: PriceUnit, look: Look, /** The wait before a file held by another program is tried again. */ pub again: Duration }
+pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], prices: Arc<PriceBook>, unit: PriceUnit, league: String, rest: Option<Arc<dyn Outside>>, look: Look, /** The wait before a file held by another program is tried again. */ pub again: Duration }
 /// What of it is on screen, whichever game is played.
 #[derive(Clone, Copy, Default)]
 struct Look { card: bool, window: bool, on_offers: bool }
@@ -187,7 +235,7 @@ impl Hands for Here<'_, '_> {
     fn log_sale(&mut self, s: &Sale) { save(self.cx, self.game, "trades-add", json!({ "trade": s }), |e, d| d.trouble(format!("Couldn't save the trade: {e}"))) }
     fn unlog_sale(&mut self, s: &Sale) { save(self.cx, self.game, "trades-delete", json!({ "id": s.id, "league": s.league }), |e, d| d.trouble(format!("Couldn't remove the trade: {e}"))) }
     fn ping(&mut self) { self.cx.sound(Sound::Whisper) }
-    fn price(&self, name: &str) -> Option<f64> { worth(self.cx.prices(), name) }
+    fn price(&self, name: &str) -> Option<f64> { worth_of(self.cx.prices(), name) }
     fn divine(&self) -> Option<f64> { self.cx.prices().divine }
     fn announced(&mut self, line: &str) -> bool {
         let now = self.cx.now();
@@ -204,7 +252,9 @@ fn records<T: serde::de::DeserializeOwned>(text: &str) -> Result<Vec<T>, String>
 }
 
 impl Trades {
-    pub fn new(around: Arc<Around>) -> Trades { Trades { around, now: Game::Poe1, tables: [None, None], prices: Arc::default(), unit: PriceUnit::default(), look: Look::default(), again: AGAIN } }
+    pub fn new(around: Arc<Around>) -> Trades { Trades { around, now: Game::Poe1, tables: [None, None], prices: Arc::default(), unit: PriceUnit::default(), league: String::new(), rest: None, look: Look::default(), again: AGAIN } }
+    /// With what a price check needs.
+    pub fn with(self, rest: Arc<dyn Outside>) -> Trades { Trades { rest: Some(rest), ..self } }
     fn table(&self) -> Option<&Table> { self.tables[self.now as usize].as_ref() }
     /// Something the desk of the game you play does.
     fn at_desk(&mut self, cx: &mut Cx<Self>, f: impl FnOnce(&mut Desk, &mut Here)) {
@@ -214,7 +264,10 @@ impl Trades {
     }
     /// What is drawn, and when to look again.
     fn done(&mut self, cx: &mut Cx<Self>) {
+        let other_prices = !Arc::ptr_eq(&self.prices, cx.prices());
         self.prices = cx.prices().clone();
+        self.league = cx.played().league.to_string();
+        self.look_at_new(other_prices, cx);
         self.unit = woke_choices::unit(&cx.settings(), cx.played().poe2());
         let league = cx.played().league.to_string();
         let now = cx.now();
@@ -233,12 +286,110 @@ impl Trades {
         }
         cx.changed();
     }
+    /// What the files know of an item that is new here: your listing of it, and poe.ninja's price.
+    fn look_at_new(&mut self, other_prices: bool, cx: &mut Cx<Self>) {
+        let (game, prices, league) = (self.now, &self.prices, &self.league);
+        let Some(t) = &mut self.tables[game as usize] else { return };
+        let open: Vec<&Offer> = t.desk.book.offers.iter().filter(|o| o.is_open()).collect();
+        let cards: std::collections::HashSet<String> = t.desk.book.offers.iter().map(Offer::card).collect();
+        t.known.retain(|k, _| cards.contains(k));
+        let mut anew: Vec<Offer> = vec![];
+        for o in open {
+            let is_new = !t.known.contains_key(&o.card());
+            let k = t.known.entry(o.card()).or_default();
+            if is_new || other_prices { k.ninja = sales::delta_of_any(o, prices) }
+            if is_new && o.dir == crate::book::Dir::Sell && !o.bulk { anew.push(o.clone()) }
+        }
+        if anew.is_empty() { return }
+        let (ask, league) = (cx.asker(files_of(game)), league.clone());
+        cx.later(Lane::Aside, move || {
+            let ask = |op: &str, args: &Value| ask(op, args).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok());
+            let mut read: HashMap<String, Vec<Own>> = HashMap::new();
+            anew.into_iter().filter_map(|o| { let of = league_of(&o, &league); let all = read.entry(of.clone()).or_insert_with(|| market::saved(&ask, game == Game::Poe2, &of)); Some((o.card(), market::find(&o, all)?)) }).collect::<Vec<_>>()
+        }, move |found, f, cx| {
+            let Some(t) = &mut f.tables[game as usize] else { return };
+            let mut any = false;
+            for (card, own) in found { if let Some(k) = t.known.get_mut(&card).filter(|k| k.own.is_none()) { k.own = Some(own); any = true } }
+            if any { cx.changed() }
+        });
+    }
+    fn check(&mut self, id: &str, cx: &mut Cx<Self>) {
+        let game = self.now;
+        let Some(t) = &mut self.tables[game as usize] else { return };
+        let Some(o) = t.desk.book.get(id).cloned() else { return };
+        let k = t.known.entry(o.card()).or_default();
+        if k.check == Check::Asking { return }
+        let site = self.rest.as_ref().and_then(|r| Some((r.client(game == Game::Poe2)?, r.data(files_of(game))?)));
+        let Some((client, data)) = site else { k.check = Check::Failed("The trade site can't be asked now".into()); return cx.changed() };
+        k.check = Check::Asking;
+        let (own, root, league, card) = (k.own.clone(), cx.data_root(), league_of(&o, &self.league), o.card());
+        let worth = Worth::of_listings(&self.prices, self.unit, &league);
+        let options = woke_choices::Choices::read(&cx.settings(), game == Game::Poe2).options(&league, None);
+        cx.later(Lane::Aside, move || {
+            let ask = || Ask { client: &client, data: &data, root: &root, league: &league, options, worth: &worth }.check(&o, own);
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask)).unwrap_or_else(|_| Err("The price check failed".into()))
+        }, move |said, f, cx| {
+            let Some(k) = f.tables[game as usize].as_mut().and_then(|t| t.known.get_mut(&card)) else { return };
+            k.check = match said { Ok(seen) => { if seen.own.is_some() { k.own = seen.own.clone() } Check::Done(Arc::new(seen)) }, Err(e) => Check::Failed(e) };
+            cx.changed();
+        });
+        cx.changed();
+    }
+    /// Net worth reads the same file (its `Cheapest`), as the price check's own button writes it.
+    fn set_price(&mut self, id: &str, cx: &mut Cx<Self>) {
+        let (game, now) = (self.now, cx.now());
+        let rates = self.prices.rates(self.unit);
+        let Some(t) = &mut self.tables[game as usize] else { return };
+        let Some(o) = t.desk.book.get(id) else { return };
+        let league = league_of(o, &self.league);
+        let Some(k) = t.known.get_mut(&o.card()) else { return };
+        let (Check::Done(seen), Some(own)) = (&k.check, &k.own) else { return };
+        let to = if k.set.is_some() { None } else { seen.floor().map(|f| market::under(f, &rates)) };
+        let (listing, of) = (own.id.clone(), league.clone());
+        let mut file = Doc::<Value>::new(if game == Game::Poe2 { "net-worth-poe2" } else { "net-worth" }, &format!("{league}-cheapest"));
+        let is_in = file.update(cx, move |doc| *doc = market::with_target(doc, &of, &listing, to, now));
+        if is_in { k.set = to } else { t.desk.trouble("Couldn't save the price".into()) }
+        self.done(cx);
+    }
+    /// The open offers by their item.
+    fn cards(&self, t: &Table, rows: &[Row], rates: &Rates) -> Vec<Card> {
+        let front = t.desk.front().map(|o| o.id.as_str());
+        let mut by: Vec<(String, Vec<usize>)> = vec![];
+        for (i, r) in rows.iter().enumerate().filter(|(_, r)| r.offer.is_open()) {
+            let card = r.offer.card();
+            match by.iter_mut().find(|b| b.0 == card) { Some(b) => b.1.push(i), None => by.push((card, vec![i])) }
+        }
+        let worth = Worth::of_listings(&self.prices, self.unit, &self.league);
+        let nothing = Known::default();
+        let mut all: Vec<Card> = by.into_iter().map(|(card, rows_of)| {
+            let k = t.known.get(&card).unwrap_or(&nothing);
+            let picked = rows_of.iter().copied().find(|i| Some(rows[*i].offer.id.as_str()) == front).unwrap_or(rows_of[0]);
+            let o = &rows[picked].offer;
+            let chaos = sales::chaos(o.price.as_ref(), &|n| worth_of(&self.prices, n));
+            // What you listed it for when it was last read, against what the whisper says: people do change theirs.
+            let listed = k.own.as_ref().filter(|_| o.dir == crate::book::Dir::Sell).and_then(|w| w.price.as_ref()).and_then(|(amount, tag)| {
+                let name = crate::currency::name(tag, t.desk.game);
+                let price = o.price.as_ref()?;
+                let less = if name == price.currency { price.amount < amount * 0.999 } else { chaos? < worth.chaos(*amount, tag)? * 0.9 };
+                less.then(|| crate::read::price_label(Some(&crate::read::Price { amount: *amount, currency: name }), t.desk.game))
+            });
+            let seen = if let Check::Done(s) = &k.check { Some(s) } else { None };
+            let verdict = seen.map(|s| s.verdict(chaos));
+            Card {
+                next: t.desk.answer(o), is_sold: t.desk.is_sold(o), own: k.own.clone(), chaos, ninja: k.ninja, listed, check: k.check.clone(), verdict,
+                better: k.set.or_else(|| seen.filter(|_| verdict == Some(Verdict::Low) && k.own.is_some() && o.dir == crate::book::Dir::Sell).and_then(|s| Some(market::under(s.floor()?, rates)))),
+                is_set: k.set.is_some(), rows: rows_of, picked,
+            }
+        }).collect();
+        all.sort_by_key(|c| Some(rows[c.picked].offer.id.as_str()) != front);
+        all
+    }
     /// The files of the game you play. The offers closed before come first: a line read
     /// back is measured against them. `again`: the wait after a failed try is over.
     fn read(&mut self, again: bool, cx: &mut Cx<Self>) {
         let game = self.now;
         let set = self.around.set(&cx.tool(KIND));
-        let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], back: false, league: Arc::default(), totals: Totals::default(), made_of: (Arc::default(), String::new()) });
+        let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], back: false, league: Arc::default(), totals: Totals::default(), made_of: (Arc::default(), String::new()), known: HashMap::new() });
         t.desk.set = set;
         self.look.tell(&mut t.desk);
         if t.ready || (t.tries > 0 && !again) { return }
@@ -268,22 +419,23 @@ impl Feature for Trades {
     type Do = Do;
 
     fn state(&self) -> Shown {
-        let price = |n: &str| worth(&self.prices, n);
+        let price = |n: &str| worth_of(&self.prices, n);
         let rates = self.prices.rates(self.unit);
-        let Some(t) = self.table() else { return Shown { game: self.now, offers: vec![], older: vec![], front: None, expanded: None, afk: false, in_dock: false, count: 0, unseen: false, here: false, lines: vec![], anew: 0, told: 0, note: None, window: false, sales: Arc::default(), totals: Totals::default(), sales_read: false, sales_error: None, rates, rows: Rows::default(), step_key: None, on_log: false, history_open: false, prices_at: None } };
+        let Some(t) = self.table() else { return Shown { game: self.now, offers: vec![], cards: vec![], older: vec![], front: None, replies: Value::Null, afk: false, in_dock: false, count: 0, unseen: false, here: false, lines: vec![], anew: 0, told: 0, note: None, window: false, sales: Arc::default(), totals: Totals::default(), sales_read: false, sales_error: None, rates, step_key: None, on_log: false, history_open: false, prices_at: None } };
         let d = &t.desk;
         let row = |o: &Offer| Row {
             value: sales::chaos(o.price.as_ref(), &price).map(|c| rates.price(c)).filter(|v| *v != crate::read::price_label(o.price.as_ref(), d.game)),
-            delta: sales::delta(o, &price),
             unsent: d.unsent(&o.id).map(Into::into),
             offer: o.clone(),
         };
+        let offers: Vec<Row> = d.shown().into_iter().map(row).collect();
         Shown {
             game: d.game,
-            offers: d.shown().into_iter().map(row).collect(),
+            cards: self.cards(t, &offers, &rates),
+            offers,
             older: d.older().into_iter().cloned().collect(),
             front: d.front().map(|o| o.id.clone()),
-            expanded: d.expanded().map(Into::into),
+            replies: d.set.replies.clone(),
             afk: d.book.afk,
             in_dock: d.in_dock(),
             count: d.count(),
@@ -299,7 +451,6 @@ impl Feature for Trades {
             sales_read: d.sales_read,
             sales_error: d.sales_error.clone(),
             rates,
-            rows: d.set.rows,
             step_key: d.set.step_key.clone(),
             on_log: d.set.on_log,
             history_open: d.set.history_open,
@@ -342,11 +493,13 @@ impl Feature for Trades {
         self.at_desk(cx, |d, h| d.tick(h));
     }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
-        match what {
+        match what.clone() {
             Do::Ping(on) => return cx.change_tool(KIND, |w| w["ping"] = on.into()),
             Do::OnLog(on) => return cx.change_tool(KIND, |w| w["tab"] = if on { "log" } else { "offers" }.into()),
             Do::HistoryOpen(on) => return cx.change_tool(KIND, |w| w["historyOpen"] = on.into()),
             Do::Settings => return cx.open("settings", json!({ "page": "Trades" })),
+            Do::Check(id) => return self.check(&id, cx),
+            Do::SetPrice(id) => return self.set_price(&id, cx),
             _ => {}
         }
         if what == Do::ReadSales && let Some(t) = &mut self.tables[self.now as usize] { Self::read_sales(&mut t.desk, cx) }
@@ -359,13 +512,14 @@ impl Feature for Trades {
             Do::Reopen(id) => d.reopen(&id, h),
             Do::Remove(id) => d.remove(&id, h),
             Do::ClearAll => d.clear_all(h),
-            Do::Expand(id) => d.expand(&id),
+            Do::Pick(id) => d.pick(&id),
+            Do::DismissAll(ids) => d.dismiss_all(&ids, h),
             Do::RemoveSale(id) => d.remove_sale(&id, h),
             Do::Undo(n) => d.undo(n, h),
             Do::NoteOver(n) => d.note_over(n),
             Do::LineClosed(key, text) => d.line_closed(&key, &text, h),
             Do::Card(_) | Do::Window { .. } => look.tell(d),
-            Do::ReadSales | Do::Ping(_) | Do::OnLog(_) | Do::HistoryOpen(_) | Do::Settings => {}
+            Do::ReadSales | Do::Ping(_) | Do::OnLog(_) | Do::HistoryOpen(_) | Do::Settings | Do::Check(_) | Do::SetPrice(_) => {}
         })
     }
 }

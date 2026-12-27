@@ -3,3 +3,4 @@ mod desk;
 mod feature;
 mod history;
 mod today;
+mod shop;

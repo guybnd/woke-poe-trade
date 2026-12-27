@@ -1,0 +1,1 @@
+- Trades: buyers of the same item share one card, with your own item's tooltip. Check price compares it with similar listings, and can set a better price or tell the buyer it was a mistake. The "Offer rows" setting is gone.

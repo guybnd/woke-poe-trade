@@ -135,7 +135,8 @@ jobs:
     name: On GitHub
     needs: taken
     if: "!cancelled() && needs.taken.outputs.taken != 'yes'"
-    runs-on: windows-latest
+    # As the release's tests. For windows-latest GitHub had no machine for minutes on end, while nine of these came at once.
+    runs-on: windows-2022
     timeout-minutes: 40
     defaults:
       run:

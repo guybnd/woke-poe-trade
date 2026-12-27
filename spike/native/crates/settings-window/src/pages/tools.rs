@@ -321,7 +321,6 @@ pub fn trades(_: bool) -> Page {
     Page::new("woke-trade")
         .part("Offers", vec![
             Row::pick("bubble", "Keep the offer bubble", tool("bubbleSeconds"), 30, numbers(&[(0, "Until no offers are open"), (5, "5 seconds"), (30, "30 seconds"), (60, "1 minute"), (300, "5 minutes")])).drop().hint("The bubble with the buyer and item, timed from the last whisper or reply. Offers you haven't looked at leave a ! on the icon."),
-            Row::pick("rows", "Offer rows", tool("rowStyle"), "hover", picks(&[("hover", "One line, next step on hover"), ("button", "One line, next step always shown"), ("full", "Two lines")])).drop().hint("How offers look until you click one open. Clicking opens all the options either way."),
             Row::switch("ping", "Ping on a new offer", tool("ping"), true).hint("A short sound when a buyer whispers you."),
             Row::switch("buying", "Track whispers I send", tool("trackBuying"), true).hint("Trade whispers you send from the trade site show under your offers, and purchases go into the log."),
         ])
