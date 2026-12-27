@@ -1,7 +1,7 @@
 //! The mods: their heading, the tiles over them and the rows in order.
 use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
-use super::{Panel, by_name::priced_tip, magic_menu::BASE_ITEM};
+use super::{Panel, by_name::priced_tip, magic_menu::BASE_ITEM, stat_tiles::{self, Fit}};
 use gpui::{AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, Rgba, Window, div, prelude::*, px, relative};
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::actions::{AllState, Keys, can_exclude};
@@ -11,20 +11,20 @@ use woke_price::*;
 use woke_ui::look;
 use woke_ui::parts::choose;
 use woke_ui::theme::*;
-use woke_ui::widgets::{separator, tip};
+use woke_ui::widgets::{picture, separator, tip};
 
 fn paint(p: Paint) -> Rgba {
     c(match p {
-        Paint::Plain => 0xa8884f,
-        Paint::Phys | Paint::Armour => 0xc9c4ba,
+        Paint::Plain | Paint::Armour => 0xa8884f,
+        Paint::Phys => 0xc9c4ba,
         Paint::Fire => 0xe0613f,
         Paint::Cold => 0x5f9fe0,
         Paint::Lightning => 0xe8c94c,
         Paint::Ele => 0xe0a050,
         Paint::Chaos => 0xc06ad8,
         Paint::Evasion => 0x6fbf73,
-        Paint::EnergyShield => 0x7fb0e8,
-        Paint::Ward => 0xd9a35f,
+        Paint::EnergyShield => 0x4fb8ee,
+        Paint::Ward => 0x7fb0e8,
     })
 }
 
@@ -140,7 +140,7 @@ impl Panel {
             .children(own_line)
             .child(div().group("mods").relative().pt(look::tall(9.))
                 .child(div().mx(px(-6.)).pt(look::tall(8.)).pb(px(6.)).flex().flex_col().bg(PANEL_SOLID).border_1().border_color(CHIP_LINE).rounded(px(2.)).shadow(vec![shadow(0., 0., 0., 1., c(0), true)])
-                    .children(self.tiles(cx)).children(list).child(added))
+                    .children(self.tiles(window, cx)).children(list).child(added))
                 .children(told).child(tab))
             .children(foot)
             .into_any_element()
@@ -253,31 +253,38 @@ impl Panel {
         format!("{own} Click to search for copies with {what} {side} instead.")
     }
 
-    fn tiles(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn tiles(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = &self.layout;
         if l.tiles.is_none() && l.chips.is_empty() { return None }
+        let words: Vec<(String, bool)> = l.chips.iter().map(|at| {
+            let chip = tiles::chip(self.stats()[*at].head());
+            (if chip.kind == "Not" { format!("Not {}", chip.num) } else { chip.num }, !chip.kind.is_empty())
+        }).collect();
+        // The box these stand in is a line narrower on each side.
+        let fit = stat_tiles::fit(l.tiles.as_ref().map_or(&[], |t| &t.groups), &words, self.frame.inner() - 2., window);
         let groups = l.tiles.iter().flat_map(|t| &t.groups).map(|g| {
-            let in_strip = g.len() > 1;
+            let in_strip = g.len() > 1 && !fit.one_line;
             div().flex().flex_grow(1.).when(in_strip, |d| d.w_full())
-                .children(g.iter().enumerate().map(|(i, cell)| self.tile(cell, i > 0, cx)))
+                .children(g.iter().enumerate().map(|(i, cell)| self.tile(cell, i > 0, fit, cx)))
         }).collect::<Vec<_>>();
         let chips = l.chips.iter().map(|at| self.chip(*at, cx)).collect::<Vec<_>>();
-        Some(div().flex().flex_wrap().gap(px(4.)).mx(px(6.)).mb(px(4.)).pb(px(6.)).border_b_1().border_color(GOLD_FADE)
+        Some(div().flex().flex_wrap().gap(px(stat_tiles::BETWEEN)).mx(px(6.)).mb(px(4.)).pb(px(6.)).border_b_1().border_color(GOLD_FADE)
             .children(groups).children(chips).into_any_element())
     }
 
-    fn tile(&self, cell: &Cell, joined: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn tile(&self, cell: &Cell, joined: bool, fit: Fit, cx: &mut Context<Self>) -> AnyElement {
         let row = cell.row.map(|at| self.stats()[at].head());
         let on = row.is_some_and(|r| !r.disabled);
         let id = row.map(|r| r.id);
-        let (from, to) = match cell.paint[..] { [] | [Paint::Plain] => (FRAME, GOLD_HI), [one] => (paint(one), paint(one)), [first, .., last] => (paint(first), paint(last)) };
-        div().placed(cell.key).relative().flex().items_center().gap(px(5.)).min_h(px(28.)).px(px(7.)).pb(px(4.))
+        let (from, to) = match cell.paint[..] { [] | [Paint::Plain | Paint::Armour] => (FRAME, GOLD_HI), [one] => (paint(one), paint(one)), [first, .., last] => (paint(first), paint(last)) };
+        div().placed(cell.key).relative().flex().items_center().gap(px(fit.gap())).min_h(px(28.)).px(px(fit.side())).pb(px(4.))
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.))
             .flex_grow(1.).when(joined, |d| d.ml(px(-1.)))
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT))
             .tooltip(tip(cell_help(cell, on)))
+            .children(stat_tiles::icon_of(cell).map(|i| div().flex_none().ml(px(-2.)).child(picture(i, stat_tiles::ICON))))
             .child(div().num(px(16.)).font_weight(gpui::FontWeight::MEDIUM).text_color(if on { GOLD_HI } else { FG }).child(cell.text.clone()))
-            .child(div().num(XS).semibold().text_color(DIM).child(cell.label.to_uppercase()))
+            .when(fit.word(cell), |d| d.child(div().num(XS).semibold().text_color(DIM).child(cell.label.to_uppercase())))
             .when_some(cell.fill.filter(|_| !cell.fixed), |d, k| d.child(
                 div().absolute().left_0().right_0().bottom_0().h(px(4.)).bg(c(0x2a2114))
                     .child(div().absolute().left_0().top_0().bottom_0().w(relative(k as f32)).bg(gpui::linear_gradient(90.,
