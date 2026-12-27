@@ -6,6 +6,7 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 | File | What it does |
 |---|---|
 | `make.sh <version> <folder> [<version before>]` | builds and checks every file of a release from this checkout |
+| `make.sh parts <folder>` | the page, the starter and the packer alone: GitHub's second machine makes them while the first compiles the app |
 | `verify.mjs <folder> <version> [<version before>]` | opens each file: right sums, no lock of a test build, given to 0 of 100 |
 | `rollout.mjs …` | who gets it: a pre-release, everybody, shares, the brake (`withdraw`), the Discord post, status |
 | `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |
@@ -114,6 +115,8 @@ Merging a feature starts nothing on GitHub. The long run happens once, when a re
 2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"`. GitHub builds that
    version and runs every test. It takes the branch as it is at that moment: what lands later isn't in it. To take
    that in too, end the run with `gh run cancel <run>` and start it again. Without the words it is a dry run.
+   Start nothing else on GitHub until it is done: this account gets about 20 machines at once, a release takes 11 of
+   them, and whatever finds none waits. On 27 December 2026 a run waited because the others' checks had them all.
 3. The files wait in a draft release, `native-ahead-<version>`. Only who may write to the repository sees it, and it is
    never published itself. Until then, about a minute, they are on the run's page, which is public.
 4. `gh release download native-ahead-<version> -D <folder>`, `verify.mjs <folder> <version> <version before>`, then:

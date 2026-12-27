@@ -8,6 +8,9 @@ name: Native release
 #
 #   gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"
 #
+# Nothing else should run beside a release: GitHub gives this account about 20 machines at once, a release
+# takes 11 of them, and whatever finds none waits.
+#
 # With those words the files wait in a draft release named native-ahead-<version>, which only who may
 # write to the repository can see. Without them it is a dry run: it builds, checks, prints the
 # checksums and keeps nothing. The version is the one notes.md names, and the one before it is what
@@ -87,6 +90,9 @@ jobs:
     needs: asked
     runs-on: windows-2022
     timeout-minutes: 240
+    permissions:
+      contents: read
+      actions: read
     outputs:
       sums: ${{ steps.sums.outputs.sums }}
     defaults:
@@ -127,7 +133,17 @@ jobs:
       run: npm ci --ignore-scripts --no-audit --no-fund
       working-directory: renderer
     - name: Build and check every file
-      run: spike/native/packaging/release/make.sh "$VERSION" "$RUNNER_TEMP/release" $BEFORE
+      env:
+        TOKEN: ${{ github.token }}
+      run: |
+        token=$TOKEN; unset TOKEN
+        # "parts" is long done by the time the app is compiled. Fetched beside it; make.sh waits for "ready".
+        ( for _ in {1..240}; do
+            if GH_TOKEN=$token gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n parts -D "$RUNNER_TEMP/parts" 2> /dev/null; then touch "$RUNNER_TEMP/parts/ready"; break; fi
+            rm -rf "$RUNNER_TEMP/parts"; sleep 15
+          done ) &
+        unset token
+        WOKE_PARTS="$RUNNER_TEMP/parts" spike/native/packaging/release/make.sh "$VERSION" "$RUNNER_TEMP/release" $BEFORE
     - id: sums
       run: |
         cat "$RUNNER_TEMP/release/SHA256SUMS.txt"
@@ -139,6 +155,30 @@ jobs:
       with:
         name: native-release
         path: ${{ runner.temp }}/release
+        if-no-files-found: error
+        retention-days: 1
+
+  # The page, the starter and the packer: a second machine makes them while "build" compiles the app, also
+  # from nothing. Off the public page again with the rest: "clear".
+  parts:
+    name: The page and the starter
+    needs: asked
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - *ends
+    - *code
+    - *node
+    - *rust
+    - *packages
+    - run: spike/native/packaging/release/make.sh parts "$RUNNER_TEMP/parts"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: parts
+        path: ${{ runner.temp }}/parts
         if-no-files-found: error
         retention-days: 1
 
@@ -177,8 +217,8 @@ jobs:
   # Also when "keep" failed or somebody ended this run: nothing of the build stays on a public page.
   clear:
     name: Off the public page
-    needs: [asked, build, keep]
-    if: always() && needs.asked.outputs.publish == 'yes' && needs.build.result != 'skipped'
+    needs: [asked, build, parts, keep]
+    if: always() && needs.build.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -291,7 +331,7 @@ jobs:
 
   # The record that GitHub built these files. Only when every test passed.
   sign:
-    needs: [asked, build, tests]
+    needs: [asked, build, parts, tests]
     if: needs.asked.outputs.publish == 'yes' && startsWith(github.ref, 'refs/heads/native-release')
     runs-on: ubuntu-latest
     timeout-minutes: 15
