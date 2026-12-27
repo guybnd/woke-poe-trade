@@ -111,7 +111,11 @@ players report the same crash. The app sends nothing home: a fault is seen only 
 
 Merging a feature starts nothing on GitHub. The long run happens once, when a release is asked for:
 
-1. Everything that goes in is on `native-release-prep`, and the first line of `notes.md` names the new version.
+1. Everything that goes in is on `native-release-prep`, and the first line of `notes.md` names the new version. Then
+   `node tools/ready.mjs` in `spike/native`: all that a release reads before it compiles, in about half a minute. The run
+   looks at the same first and stops when something is wrong.
+   With a branch of its own, `native-release-<version>`, changes go in with
+   `node tools/join.mjs --into native-release-<version>`, never by a push by hand: that stopped 2.0.3 once.
 2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"`. GitHub builds that
    version and runs every test. It takes the branch as it is at that moment: what lands later isn't in it. To take
    that in too, end the run with `gh run cancel <run>` and start it again. Without the words it is a dry run.

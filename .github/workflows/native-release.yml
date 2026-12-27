@@ -148,9 +148,6 @@ jobs:
       uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 22
-    - name: The words a player reads are short and plain
-      shell: bash
-      run: node --test spike/native/tools/test/words.test.mjs
     - &rust
       name: Rust, the linker and NSIS
       run: |
@@ -331,8 +328,11 @@ jobs:
         if-no-files-found: error
         compression-level: 0
         retention-days: 1
-    # The programs have no tests from comments. Those are only compiled today: one to be run would fail here, and be seen.
+    # The programs have no tests from comments. Those are only compiled, and "pack" stops for one that has to be run:
+    # what would run them here does nothing, as they are Windows programs.
     - name: The tests in comments
+      env:
+        CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUNNER: 'true'
       run: cargo test --locked --workspace --doc --profile quick --target x86_64-pc-windows-gnullvm
 
   tests:
@@ -442,17 +442,41 @@ jobs:
           !spike/native/out/test/data
         retention-days: 7
 
-  # The test scripts' own tests: ten of them need Linux.
-  scripts:
-    name: Tests, the scripts
+  # All that a release reads before it compiles, in under a minute (tools/ready.mjs), and the test scripts' own tests: ten
+  # of them need Linux. Beside the others, so it costs no time.
+  ready:
+    name: Ready to compile
     needs: asked
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
     steps:
     - *code
     - *node
+    - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+    - *packages
+    - run: node tools/ready.mjs
     - run: node --test tools/test/*.test.mjs
-      working-directory: spike/native
+
+  # Then the others work for nothing. It runs none of the repository's code, as it may end runs.
+  stop:
+    name: Stop the rest
+    needs: ready
+    if: failure() && needs.ready.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+    - run: |
+        echo "::error::Stopped: \"Ready to compile\" failed, see there"
+        gh run cancel "$GITHUB_RUN_ID"
 
   # What the tests ran goes too, once they passed. Not after a red one, or it couldn't be run again by itself: then it
   # goes after a day. The logs and pictures of the tests on a screen stay for a week.
@@ -473,7 +497,7 @@ jobs:
 
   # The record that GitHub built these files. Only when every test passed.
   sign:
-    needs: [asked, build, parts, test-programs, tests, screen, scripts]
+    needs: [asked, ready, build, parts, test-programs, tests, screen]
     if: needs.asked.outputs.publish == 'yes' && startsWith(github.ref, 'refs/heads/native-release')
     runs-on: ubuntu-latest
     timeout-minutes: 15

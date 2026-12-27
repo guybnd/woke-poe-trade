@@ -16,6 +16,16 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
 
 /** Modules without a test program: none may be missing without a word. */
 export const missing = (list, all) => all.filter(m => !list.programs.some(p => path.posix.basename(p.dir) === m))
+/** The lines where a comment's code has to be run as a test. Nothing here could: it says no_run, text or ignore. */
+export function toRun (source) {
+  let open = false; const at = []
+  source.split(/\r?\n/).forEach((l, i) => {
+    const m = /^\s*\/\/[/!]\s*```(.*)$/.exec(l); if (!m) return
+    if (!open && !/\b(no_run|text|ignore|compile_fail|json|sh|toml)\b/.test(m[1])) at.push(i + 1)
+    open = !open
+  })
+  return at
+}
 /** What the programs said, counted. A program that says nothing of the kind counts as failed. */
 export function counted (outs) {
   const n = { passed: 0, failed: 0, ignored: 0, silent: 0 }
@@ -29,6 +39,9 @@ export function counted (outs) {
 
 function pack (said, packet) {
   const all = Object.keys(modules()), { list, files } = packing(fs.readFileSync(said, 'utf8').split('\n'), all, path.resolve(native, '../..'))
+  const rust = fs.readdirSync(path.join(native, 'crates'), { recursive: true }).filter(f => /^[\w-]+[\\/]src[\\/].*\.rs$/.test(f))
+  const run = rust.flatMap(f => toRun(fs.readFileSync(path.join(native, 'crates', f), 'utf8')).map(n => `crates/${f.replaceAll('\\', '/')}:${n}`))
+  if (run.length) throw Error(`Tests in comments that nothing would run. Make them no_run, or tests of their own: ${run.join(', ')}`)
   const without = missing(list, all); if (without.length) throw Error(`No test program of ${without.join(', ')}`)
   fs.writeFileSync(path.join(native, LIST), JSON.stringify(list))
   execFileSync('tar', ['-I', 'zstd -T0 -3', '--format=ustar', '-cf', path.resolve(packet), LIST, ...files], { cwd: native, stdio: 'inherit' })
