@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { both, changedPictures, errors, failures, inTurn, left, passing, programs, there } from './check.mjs'
 import { madeFrom, outOfDate } from './dock-data.mjs'
 
@@ -72,4 +73,11 @@ test('somebody else merged in between: only what theirs reaches of ours is teste
   const test = after(git(['ls-tree', '-r', '--name-only', 'HEAD', 'spike/native/crates/core/tests']).split('\n').find(f => f.endsWith('.rs')).slice('spike/native/'.length)); assert.ok(test.skip.includes('price') && test.skip.includes('app'), String(test.skip))
   // How everything is compiled.
   assert.deepEqual(after('Cargo.toml').skip, [])
+})
+test('no tool gives a name it takes in to something of its own: used before that, it stops there', () => {
+  const at = path.dirname(fileURLToPath(import.meta.url))
+  for (const f of fs.readdirSync(at).filter(f => f.endsWith('.mjs') && !f.endsWith('.test.mjs'))) {
+    const text = fs.readFileSync(path.join(at, f), 'utf8'), names = [...text.matchAll(/^import (?:\w+, )?\{([^}]+)\}/gm)].flatMap(m => m[1].split(',').map(n => n.trim().split(' as ').at(-1)).filter(Boolean))
+    for (const n of names) assert.doesNotMatch(text, new RegExp(`^\\s*(const|let|var)\\s([^;]*?,\\s)?${n}\\s=[^=]|^(export )?(async )?function ${n}\\b`, 'm'), `${n} in ${f}`)
+  }
 })
