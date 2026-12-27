@@ -69,3 +69,7 @@ test('what reaches no module is joined without a test, whatever the others did m
   p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
   assert.equal(p.go({ test: () => assert.fail('tested'), reaches: files => files.some(f => f.endsWith('.txt')) }), 0); assert.equal(p.tip(), 'A tool [skip ci]')
 })
+test('a script test that fails stops it, also when no module is reached', t => {
+  const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool'); const was = p.tip(); let seen
+  assert.equal(p.go({ scripts: files => { seen = files; return 1 }, reaches: () => false }), 1); assert.deepEqual(seen, ['tool.mjs']); assert.equal(p.tip(), was)
+})
