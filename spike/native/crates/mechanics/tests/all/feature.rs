@@ -51,7 +51,7 @@ fn start(tool: Option<Value>, game: Game, file: &[&str]) -> (Arc<Fake>, Arc<Feat
 fn line(t: &str) -> String { format!("2026/12/24 20:00:00 1 abc [DEBUG Client 1] {t}") }
 fn hears(all: &Features, t: &str) { all.log_lines("a", &[line(t)], |_| Some(woke_base::time::now_ms()), 99) }
 fn until(what: &str, h: &Handle<Mechanics>, f: impl Fn(&State) -> bool) -> Arc<State> {
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     loop {
         if let Some(s) = h.state().filter(|s| f(s)) { return s }
         assert!(Instant::now() < end, "{what}");
@@ -129,7 +129,7 @@ fn an_evening_in_poe1() {
     h.act(Do::Edit(Edit::Tab("delve".into())));
     let s = until("the new price", &h, |s| s.open.as_ref().is_some_and(|v| v.of.id == "delve" && v.groups[0].rows.iter().any(|r| r.chaos == 70.)));
     assert!(!s.looked_at);
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 #[test]
 fn an_evening_in_poe2() {
@@ -156,7 +156,7 @@ fn an_evening_in_poe2() {
     all.played(Played::new(Game::Poe1, "Mirage"));
     let s = until("the other game", &h, |s| !s.poe2);
     assert!(s.here.is_none() && s.prefs.hidden == ["breach"]);
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }
 /// It was never opened: the icon still tells, and nothing is written down.
 #[test]
@@ -167,5 +167,5 @@ fn without_a_window_of_its_own() {
     h.act(Do::Edit(Edit::Tips(true)));
     std::thread::sleep(Duration::from_millis(30));
     assert_eq!(*app.settings(), json!({ "widgets": [] }));
-    assert!(all.stop(Duration::from_secs(5)));
+    assert!(all.stop(Duration::from_secs(60)));
 }

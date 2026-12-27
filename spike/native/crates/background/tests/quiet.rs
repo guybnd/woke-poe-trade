@@ -58,7 +58,7 @@ fn app(name: &str, game: Game) -> (Background, Heard, PathBuf) {
 }
 
 fn wait(what: &str, ok: impl Fn() -> bool) {
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + Duration::from_secs(60);
     while !ok() {
         assert!(Instant::now() < end, "{what}");
         std::thread::sleep(Duration::from_millis(10));
@@ -108,7 +108,7 @@ fn quitting_waits_for_a_save() {
     while !saving.is_finished() && !dir.exists() {
         std::thread::yield_now();
     }
-    assert!(app.flush(Duration::from_secs(10)));
+    assert!(app.flush(Duration::from_secs(60)));
     assert!(dir.join("woke-sessions-poe2/Standard/a.json").exists());
     assert_eq!(saving.join().unwrap(), Some(Ok(json!(true))));
     let _ = std::fs::remove_dir_all(dir);

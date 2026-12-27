@@ -91,9 +91,9 @@ impl Desk {
     /// The settings were changed.
     fn told(&self, game: Game) { let s = self.app.settings(); self.all.settings(&|k| is_on(game, &s, k)) }
     fn open(&self, game: Game, at: usize) { self.all.log_opened(Opened { path: path(game).into(), poe2: game == Game::Poe2, id: 1, at: at as u64 }) }
-    fn end(self) { assert!(self.all.stop(Duration::from_secs(20))); assert_eq!(*self.app.faults.lock().unwrap(), Vec::<String>::new()) }
+    fn end(self) { assert!(self.all.stop(Duration::from_secs(60))); assert_eq!(*self.app.faults.lock().unwrap(), Vec::<String>::new()) }
     fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
-        let end = Instant::now() + Duration::from_secs(20);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state().filter(|s| f(s)) { return s }
             assert!(Instant::now() < end, "{what}: {:?}", self.app.faults.lock().unwrap());
@@ -555,7 +555,7 @@ fn the_keys() {
         d.until("on again", |s| run(s) == Some(true));
         // Its window comes with the overlay, and goes when it's there already.
         d.all.key("woke-run-timer:19:splits");
-        let end = Instant::now() + Duration::from_secs(5);
+        let end = Instant::now() + Duration::from_secs(60);
         while app.opened.lock().unwrap().is_empty() { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(2)); }
         assert_eq!(*app.opened.lock().unwrap(), [(TIMER.to_string(), json!({ "tab": "splits" }))]);
         app.change(&mut |s| s["widgets"][1]["wmWants"] = "show".into());

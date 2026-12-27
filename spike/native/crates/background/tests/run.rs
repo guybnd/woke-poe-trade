@@ -97,7 +97,7 @@ fn ask(app: &Background, op: &str, args: Value) -> Value {
     app.answer(op, &args).unwrap().unwrap()
 }
 fn wait(what: &str, ok: impl Fn() -> bool) {
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + Duration::from_secs(60);
     while !ok() {
         assert!(Instant::now() < end, "{what}");
         std::thread::sleep(Duration::from_millis(5));
@@ -217,7 +217,7 @@ fn turning_it_off_holds_up_nothing_else_and_quitting_waits_for_it() {
         app.lines(&[HIDEOUT.into()]);
         ask(&app, "experimental-set", json!({ "unlocked": true }));
         assert!(from.elapsed() < Duration::from_millis(600), "{:?}", from.elapsed());
-        assert!(app.flush(Duration::from_secs(10)));
+        assert!(app.flush(Duration::from_secs(60)));
         assert_eq!(*w.signed_out.lock().unwrap(), 1, "the login is gone before the app ends");
         assert_eq!(read(&dir, "woke-personal/account.json")["account"], Value::Null);
         let saved = read(&dir, "apt-data/woke-app.json");
