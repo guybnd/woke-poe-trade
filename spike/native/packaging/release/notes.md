@@ -1,6 +1,16 @@
-**Version 2.0.3, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.4, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.3
+### New in 2.0.4
+
+- **Past searches:** a clock button on the price check opens your last 200 searches in each game, with the item, its mods and the price then. Point at one to see its filters and the listings it found, click to keep it open, and press Search again for today's prices. Looking back never asks the trade site. The list starts with the searches you make from this version on.
+- **Trades:** buyers of the same item share one card, with your own item's tooltip. Check price compares it with similar listings, and can set a better price or tell the buyer it was a mistake. The "Offer rows" setting is gone.
+
+### Fixed in 2.0.4
+
+- **Price check:** the button to save a search now always shows next to Trade. It was missing until you had opened Trade searches once.
+- **"Running as admin":** the app no longer says this about Path of Exile when the game only stands still while it loads.
+
+### New in 2.0.3, if you skipped it
 
 - **Tablet search (PoE 2):** tablets have a search box of their own in the price check. Pick the type and the uses left, and set each mod to Must, Any or Never. For example: two mods it must have, and any two of a few others. High value mods start in the search, and you can save your searches.
 - **The buttons above the mods** in the price check are one slim line, always in the same place and never over the numbers. Near is now called Mine, and By value is Smart. "As base" sits beside Not corrupted, and hidden filters open from the end of the list.
@@ -10,7 +20,7 @@
 - **Search bulk** shows sellers with 5 or more. Scroll or drag the number on the button for 2 to 50. When few have that many, one click shows the rest.
 - **Updates:** an icon over your game shows how far a download is, and restarts the app on the new version once it's here. Settings, Install & updates shows the percentage too.
 
-### Fixed in 2.0.3
+### Fixed in 2.0.3, if you skipped it
 
 - **The summary after a map** can be clicked away when it comes up under your mouse, and a quick click on it counts.
 - **Copy buttons** show a tick only when the text really is on the clipboard. Else they say that it couldn't be copied.
@@ -53,7 +63,7 @@
 - **Price check:** the Merchant Only panel stays open while you move the mouse to it.
 - **PoE 2, waystones:** the Waystone Tier box finds the tier you set, 1 to 16; changing it used to find nothing. With the box off, every tier is searched. Rare and magic waystones have a "# Modifiers" row, on by itself from 8 mods, and a Mods column in the listings.
 
-If you have 2.0.0, 2.0.1 or 2.0.2, this comes in by itself. Everything below is for who comes from 1.330.47.
+If you have 2.0.0, 2.0.1, 2.0.2 or 2.0.3, this comes in by itself. Everything below is for who comes from 1.330.47.
 
 ### New in 2.0
 
