@@ -4,10 +4,30 @@ Only for what no other test can show, and only the parts of what changed: `--onl
 
     node tools/test/run.mjs
 
-From `spike/native`, with Path of Exile, today's app and the native app closed. Without
-`--only` it plays every part in PoE 1, then in PoE 2, over a stand-in game. It takes the
-keyboard and the mouse: leave the PC alone meanwhile, unlocked. Ctrl+C ends it at
-any moment; what was done so far is written down.
+**It plays on GitHub, never on Guy's PC.** It takes the keyboard and the mouse, so on a PC where somebody may work it
+doesn't start. Push a `native-spike*` branch with `[parts]` in the newest commit's message: the job "parts" builds the
+app, plays the set over a stand-in game in both games, and keeps the summary, logs and pictures as `parts`. Only when
+Guy asks for it on their own PC: `--on-this-pc`, from `spike/native`, with Path of Exile, today's app and the native app
+closed, and the PC left alone meanwhile, unlocked. Ctrl+C ends it at any moment; what was done so far is written down.
+
+Each part plays in the one game that shows it, or in both where they differ.
+
+What GitHub's machine can't show, and what does instead:
+
+| There | Instead |
+|---|---|
+| No sound: `offer-heard` checks that the app gives its sound to Windows at the whisper | that it's heard: only by ear |
+| 1920x1080 at most: PoE 1's picture for `scan-key-from-the-start`, taken at 2560x1440, is made smaller first | the tests of `crates/screen` read the picture as it was taken |
+| No graphics card: how fast and smooth it draws | nothing by itself; `tools/compare/run.mjs` by hand |
+| 100 % scaling only | the code tests draw at 200 %; Windows' own scaling only by hand |
+| Signed-in sites, the real game | nothing by itself; by hand |
+
+**Five minutes at most**, both games together. A run that takes longer ends by itself, shuts the app and
+fails: what is left is NOT REACHED. It always ends with the time in all and the slowest parts by name, so
+it's plain what to shorten. Nothing is repeated unless you ask with `--repeat`.
+
+What belongs here is only what needs real Windows: the overlay over a game, hotkeys and who has the
+keyboard, the clipboard, starting, falling over and starting again. All else is a Rust test beside its code.
 
 | | |
 |---|---|
@@ -15,14 +35,14 @@ any moment; what was done so far is written down.
 | `--only game-lines,item-keys` | these parts, each with a fresh start |
 | `--only tool-sounds --repeat 5` | each of these 5 times, each time with a fresh start; `guard-stops` once |
 | `--game 1` | one game |
-| `--list` | every part, what its PASS shows and what it doesn't |
+| `--list` | every part, what its PASS shows and what it doesn't. "Only by name": no usual run plays it, `--only` does. They are long rows of key presses, for a fault that has to be found |
 | `--live` | also what asks the real internet. A part that needs real sites names them (`sites`), and without this is NOT REACHED |
-| `--windows-list <file>` | another list than `windows-list.json` of what is to be proven |
+| `--on-this-pc` | plays on a PC where somebody may work. Only when Guy asks for it |
 | `--app <folder>` | the programs from another folder than `target/release` |
 
 ## Build first
 
-In Git Bash, from `spike/native`, with `renderer/dist` and `out/assets` there:
+On GitHub the job does it. By hand, in Git Bash, from `spike/native`, with `renderer/dist` and `out/assets` there:
 
     source env.sh
     cargo build --release -p woke-app --bin woke-app --example acts --example press --example guard
@@ -41,7 +61,6 @@ is none, and `summary.md` says why. A line for each part:
   itself. A mistake in this script; the whole run stops.
 - **UNPROVEN**: it ran, but that doesn't show that the thing works.
 - **NOT REACHED**: it couldn't get to it. Counts as not passed.
-- **NOT WRITTEN**: on `windows-list.json`, with no script yet.
 
 A part played with `--repeat` passes only if every try did: `3 of 5 passed` is a FAIL. All tries
 are in `results.json` under `tries`. `--failed` plays such a part as often again. With the same build the
@@ -62,7 +81,7 @@ It ends with 0 if all is well, 1 if not, 2 if it never started.
 - It never starts while Path of Exile, today's app (installed, or from its source:
   an `electron.exe` in a woke folder) or a native app runs, and looks again before
   each start of the app. It names the program and closes nothing.
-- The runs `import`, `filter-in-game` and `desktop` start the app as a player does, with
+- The runs `filter-in-game` and `desktop` start the app as a player does, with
   `--test` in place of a title. That needs more (`mayOpen` in `safe.mjs`): the guard passed
   with `--test`, a program that knows it, both folders made by this run, and only the part's
   own files in the made-up AppData. A start the app makes itself counts as one, and a process
@@ -96,51 +115,26 @@ mouse away before asking for it again.
 
 ## A new part
 
-`WRITING-PARTS.md` has it all, on a page. The tests of the runner and of the parts need no
-Windows:
+First see whether a Rust test can show it: it nearly always can. If not, `WRITING-PARTS.md` has it all. The
+tests of the runner and of the parts play nothing on the screen (some are for Linux only, and say so):
 
     node --test tools/test/*.test.mjs
 
-## On-screen reads and the browser tab
+## What the app costs at rest
 
-`parts/reads.mjs` plays saved screenshots as the game through `press.exe ... reads`, each twice, and
-holds what the marks say (`marks say` and `marks read` in the log) against what today's app read off
-the same pictures, `goldens/screen/today.json.br`. `parts/looks.mjs` lives with them: a picture that
-changes, tooltips, an unidentified ring, a map's mods. `parts/tab.mjs` opens the app's page in Edge
-without a window, on this PC's own address only. How long each read took is in `read-times.md` of
-the run. After a change to what the marks say: `node tools/test/fake/said.mjs`, which the made-up
-apps of `reads.test.mjs` read.
-
-## What it costs at rest
-
-`--only idle-cost` reads one minute at rest after the start and one after a tool and a price check, six
-minutes a game, and holds Windows' own figure against today's app. That clock counts in steps of 15.6 ms, so
-a thread that wakes for a moment gets 16 or nothing by luck. `--only idle-cost-long` reads ten minutes after
-the start, after every tool was used once, and after four rounds of them, some 50 minutes a game. Both write `idle-cost.md`: for each process and thread the ms by the
-clock and by the processor's cycles (`main 0/5.0`), and what woke the app how often.
-
-`cost` reads any program from outside, so today's app is measured by the same yardstick:
+`cost` reads any program from outside, by Windows' own figure:
 
     cargo build --release -p woke-app --example cost
     target/release/examples/cost <number, or part of the program's name> 10
 
 Not with `WOKE_MEMORY` set: writing that line takes the app far more than all it does at rest.
 
-## The price check
+## The price check's answers
 
-`parts/price-check.mjs`, on `testing/fixtures`' own answers (`crates/net/src/saved.rs`), which prints
-an `asked: <address> <body>` line for every question to the trade site. Its starts can set
-`WOKE_SAVED_LIMIT=12:60:60` (12 searches in 60 s, then shut for 60) and `WOKE_SAVED_SILENT=/search/`
-(those are never answered).
+They are `testing/fixtures`' own (`crates/net/src/saved.rs`), and the app prints an `asked: <address> <body>` line
+for every question to the trade site. A start can set `WOKE_SAVED_LIMIT=12:60:60` (12 searches in 60 s, then shut
+for 60) and `WOKE_SAVED_SILENT=/search/` (those are never answered).
 
-Most of it can be tried on Linux first, over the same panel with no app around it. Parts marked
-`app: true` are left out there:
-
-    cargo build -p woke-panel --example stand_in
-    node tools/test/fake/stand-in.mjs [--game 2] [--only id,id]
-
-`price-check-window/speed` times the native app alone, into `check-times.md` of the run, with the app's own part of it
-on a second line: that one doesn't depend on how often Windows shows a picture. Beside today's app,
-item by item, with a verdict at the end (it takes about half an hour):
+How fast it opens beside today's app, item by item, by hand only (it takes about half an hour):
 
     node tools/compare/run.mjs <today's exe> <native exe> <press exe> samples <out folder> 4 2 today-still,native-still

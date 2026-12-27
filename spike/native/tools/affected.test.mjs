@@ -13,7 +13,7 @@ const of = (...f) => affected(f.map(x => 'spike/native/' + x), all)
 test('a price check fix tests the price check, not every module that uses it', () => {
   const a = of('crates/panel/src/top.rs')
   assert.deepEqual(a.tests, ['panel'])
-  assert.deepEqual(a.parts, ['price-check'])
+  assert.deepEqual(a.parts, ['price-check-window'])
   assert.ok(a.check.includes('app'))
 })
 test('what shows a module is tested with it', () => assert.deepEqual(of('crates/price/src/lib.rs').tests, ['panel', 'price']))
@@ -64,9 +64,11 @@ test('a module whose tests use a changed one is compiled too', () => {
     assert.ok(a.tests.includes(name) || a.check.includes(name), `${name} after ${d}`)
   }
 })
-test('the maps name real modules and real part files', () => {
+test('the maps name real modules and real on-screen parts', async () => {
+  const there = new Set(), dir = new URL('./test/parts/', import.meta.url)
+  for (const f of fs.readdirSync(dir)) for (const area of [(await import(new URL(f, dir).href)).default ?? []].flat()) for (const p of area.parts ?? []) there.add(p.id)
   for (const [m, to] of Object.entries(SHOWS)) for (const x of [m, ...to]) assert.ok(all[x], x)
-  for (const [m, files] of Object.entries(PARTS)) { assert.ok(all[m], m); for (const f of files) assert.ok(fs.existsSync(new URL(`./test/parts/${f}.mjs`, import.meta.url)), f) }
+  for (const [m, ids] of Object.entries(PARTS)) { assert.ok(all[m], m); for (const p of ids) assert.ok(there.has(p), p) }
 })
 test('a branch begins where no other pushed branch goes on, also once it is pushed itself', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-')), far = path.join(dir, 'far.git'), here = path.join(dir, 'here')

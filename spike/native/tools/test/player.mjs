@@ -40,6 +40,8 @@ export async function player (ctx, o) {
     saved(web, ctx.game)
   }
   if (open) ctx.put(user, () => before(kept, user)); else before(kept, user)
+  // Both ways: on GitHub's machines the variable of Microsoft's own reached no browser. The app's stands in place of what it has.
+  const web2 = `--remote-debugging-port=${port} --host-resolver-rules="${rules}"`, noCard = /^const NO_CARD: &str = "([^"]+)";/m.exec(fs.readFileSync(path.join(ctx.native, 'crates/web/src/loader.rs'), 'utf8'))[1]
   const s = ctx.start({
     run, kept, user, program: ctx.tool('examples/press'),
     app: ['--log', '--quits', ...(open ? [TEST] : []), ...(saved ? [] : ['--offline']), ...(plain ? [] : ['--title', [title, ...also].join('|')]), ...flags, ...keys.flatMap(k => ['--key', k])],
@@ -47,7 +49,7 @@ export async function player (ctx, o) {
     env: {
       WOKE_CLICKS: '1', ...(takes.length ? { PRESS_TAKE: takes.join() } : {}), ...(saved ? { WOKE_SAVED_WEB: saved === true ? path.join(ctx.repo, 'testing/fixtures') : web } : {}),
       // No site of the internet is asked but those the part named: only this PC answers.
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --host-resolver-rules="${rules}"`, ...(page ? { WOKE_BROWSER: 'loaded' } : {}), ...env
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: web2, WOKE_WEB_FLAGS: `${noCard} ${web2}`, ...(page ? { WOKE_BROWSER: 'loaded' } : {}), ...env
     }
   })
   ctx.opened(s)
