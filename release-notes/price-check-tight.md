@@ -1,0 +1,1 @@
+- **Price check:** a rare weapon starts with one DPS line (total, or physical when that is over 75% of it), and without attributes, resistances, leech or life on kill, traps included. Its numbers fit on one line.
