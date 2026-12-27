@@ -88,8 +88,8 @@ test("only one thread asks for what waits for the overlay's window", () => {
 // (WOKEPOET-1184): `woke_base::lock(&m)`, or `.anyway()` on what a lock or a wait gives.
 test('no lock stays broken after a panic', () => {
   const lock = /\.(?:lock|read|write)\(\)\s*\.(?:unwrap|expect)\(|\.lock\(\)\s*\.(?:is_ok_and|ok|map)\(|\bOk\([^)]*\) = [\w.]+\.(?:lock|read|write)\(\)|\.wait(?:_\w+)?\(.*\)\.(?:unwrap|expect)\(/g
-  // `made-up` and `testing.rs` serve tests; `layout.rs` locks a file, not a value.
-  const odd = code('crates').filter(f => /[\\/]src[\\/]/.test(f) && !/[\\/](?:made-up|testing\.rs|layout\.rs)/.test(f)).flatMap(f => {
+  // `made-up`, `testing.rs` and a `testing` folder serve tests; `layout.rs` locks a file, not a value.
+  const odd = code('crates').filter(f => /[\\/]src[\\/]/.test(f) && !/[\\/](?:made-up|testing(?:\.rs|[\\/])|layout\.rs)/.test(f)).flatMap(f => {
     const text = fs.readFileSync(f, 'utf8').split(/^#\[cfg\((?:all\()?test\b.*\]\s*\n(?:.*\n)?(?:pub(?:\([a-z]+\))? )?mod \w+ \{/m)[0].replace(/\/\/.*/g, '')
     return [...text.matchAll(lock)].map(m => `${path.relative(NATIVE, f)}: ${m[0].slice(0, 80)}`)
   })
