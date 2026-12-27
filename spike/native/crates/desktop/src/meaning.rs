@@ -2,8 +2,6 @@
 //!
 //! Only the answer is here, with no Windows and no clock, so a fault is a list of presses in a test below. What is done
 //! for it is `crates/app/src/platform.rs`'s. How a press is told from a key still held: `quick.rs`.
-//!
-//! For now the app still goes by its own older code, asks here as well, and logs "two answers" where they differ.
 use crate::answers::Opening;
 use crate::quick::before;
 
@@ -149,52 +147,5 @@ mod tests {
         a.front(1040);
         a.known.kept = true;
         assert_eq!(a.escape(1200), Escape::NotOurs);
-    }
-
-    /// The app's own code of 27 December 2026, line by line (`own_key_told`, `own_key_pressed`), until this takes its place.
-    fn escape_as_it_was(s: &Known, o: &mut Opening, at: u32) -> Escape {
-        let since = crate::quick::escape_after(s.check_at, at);
-        let after = since.is_some();
-        let own_opening_ends = |o: &mut Opening| !(!(s.own_opens && !s.open) || !o.end());
-        if after && (!s.open && o.end()) { return Escape::CheckStaysShut }
-        if after && (s.open && s.check_front.is_some_and(|front| before(at, front))) { return Escape::CheckShuts }
-        if own_opening_ends(o) { return Escape::OwnStaysShut }
-        if s.open && s.own_front.is_some_and(|front| before(at, front)) { return Escape::OwnShuts }
-        if s.open && !s.kept && match s.knows { 0 => true, knows => !before(knows, at) } { return Escape::ShutsUnaware }
-        Escape::NotOurs
-    }
-    fn own_as_it_was(s: &Known, o: &mut Opening) -> Own {
-        let mut s = *s;
-        if std::mem::take(&mut s.leaving) && std::mem::take(&mut s.open) {}
-        if s.open { return Own::Shuts }
-        if !(!(s.own_opens && !s.open) || !o.end()) { return Own::StaysShut }
-        Own::Opens
-    }
-    /// Every mix of what the app can know, with an opening in each of its states: the same answer, and the opening left
-    /// the same.
-    #[test]
-    fn the_same_answers_as_the_app_gives() {
-        let (t, ms) = (1000u32, Duration::from_millis);
-        let mut openings = vec![Opening::new()];
-        for end in 0..5 {
-            let mut o = Opening::new();
-            let n = o.ask(true, end == 4, ms(900));
-            match end { 1 => { o.answered(n, ms(950)); } 2 => { o.end(); } 3 => { o.let_go(ms(960)); } _ => {} }
-            openings.push(o);
-        }
-        let times = [None, Some(t - 40), Some(t), Some(t + 40), Some(t.wrapping_sub(u32::MAX / 2))];
-        let mut seen = 0;
-        for bits in 0..16u32 { for check_at in times { for check_front in times { for own_front in times { for knows in [0, t - 40, t, t + 40] { for o in &openings {
-            let on = |n: u32| bits >> n & 1 == 1;
-            let k = Known { open: on(0), kept: on(1), leaving: on(2), own_opens: on(3), check_at, check_front, own_front, knows };
-            let (mut a, mut b) = (o.clone(), o.clone());
-            assert_eq!(escape(&k, &mut a, t), escape_as_it_was(&k, &mut b, t), "{k:?} {o:?}");
-            assert_eq!(a, b, "{k:?}");
-            let (mut a, mut b) = (o.clone(), o.clone());
-            assert_eq!(own_key(&k, &mut a), own_as_it_was(&k, &mut b), "{k:?} {o:?}");
-            assert_eq!(a, b, "{k:?}");
-            seen += 1;
-        } } } } } }
-        assert_eq!(seen, 16 * 5 * 5 * 5 * 4 * 6);
     }
 }

@@ -7,10 +7,10 @@ import path from 'node:path'
 import { ahead, takePlace } from './place.mjs'
 
 const one = (pid, since, tests, reaches = tests, behind = false) => ({ pid, since, tests, reaches, behind, branch: 'b' + pid }), who = (me, ...others) => ahead(me, others, 100, 50).map(o => o.pid)
-test('by who came first; features before tools and clean-up; past each other when neither touches the other', () => {
-  const panel = one(1, 60, ['panel'], ['panel', 'app']), price = one(2, 70, ['price', 'panel'], ['price', 'panel', 'app']), dock = one(3, 80, ['dock'], ['dock', 'atlas']), tool = one(4, 55, [], [], true)
-  assert.deepEqual([who(panel, price, dock, tool), who(price, panel, dock, tool), who(dock, panel, price, tool)], [[], [1], []])
-  assert.deepEqual(who(tool, panel, price), [1, 2]); assert.deepEqual(who(one(5, 90, [], [], true), tool), [4])
+test('by who came first; features before clean-up, tools at once; past each other when neither touches the other', () => {
+  const panel = one(1, 60, ['panel'], ['panel', 'app']), price = one(2, 70, ['price', 'panel'], ['price', 'panel', 'app']), dock = one(3, 80, ['dock'], ['dock', 'atlas']), tool = one(4, 55, [], []), tidy = one(9, 50, ['dock'], ['dock'], true)
+  assert.deepEqual([who(panel, price, dock, tool, tidy), who(price, panel, dock, tool, tidy), who(dock, panel, price, tool, tidy)], [[], [1], []])
+  assert.deepEqual(who(tidy, panel, price), [1, 2]); assert.deepEqual([who(tool, panel, price, tidy), who(one(5, 90, [], [], true), panel, tool)], [[], []])
   // Built on what is ahead, though that tests something else.
   assert.deepEqual(who(one(6, 90, ['app'], ['app']), panel), [1]); assert.deepEqual(who(one(7, 90, ['*'], ['*']), dock), [3]); assert.deepEqual(who(dock, one(8, 60, ['*'], ['*'])), [8])
 })

@@ -3,7 +3,8 @@
 //   node tools/join.mjs             the newest release branch goes into this one, the picked tests run on the
 //                                   joined code (affected.mjs), then it is pushed
 //   node tools/join.mjs --try       all of it but the push
-//   node tools/join.mjs --behind    lets every feature in line go first: for clean-up. A change of tools does by itself
+//   node tools/join.mjs --behind    lets every feature in line go first: for clean-up. What tests nothing, as most
+//                                   tools, waits for nobody
 //
 // - Conflicts: nothing changes, it names the files. Merge origin/native-release-prep by hand and start it again.
 // - Code that affected.mjs --run has passed already isn't tested twice.
@@ -40,7 +41,7 @@ const reaches = files => { const a = affected(files, modules()); return a.everyt
 /** The place in line of a change of these files. */
 export function placeOf (files, behind, all = modules()) {
   const a = affected(files, all), tests = a.everything ? ['*'] : a.tests
-  return { behind: behind || !(tests.length + a.check.length), tests, reaches: a.everything ? ['*'] : [...a.tests, ...a.check] }
+  return { behind, tests, reaches: a.everything ? ['*'] : [...a.tests, ...a.check] }
 }
 
 /** `test`: 0 when the tests passed, for the test of this. `scripts`: the same for the script tests, by the files that changed.

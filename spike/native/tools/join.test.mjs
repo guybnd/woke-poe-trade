@@ -86,9 +86,9 @@ test('whoever was ahead went in with nothing: it is pushed without another test;
   p.write(p.here, 'b.txt', '2', 'Mine'); assert.equal(p.go({ line, test: () => 1 }), 1); assert.equal(done, 1)
   assert.equal(p.go({ line, test: () => { tests++; return 0 } }), 0); assert.deepEqual([tests, done, p.tip()], [1, 2, 'Mine'])
 })
-test('tools and clean-up go behind; what everything is built from reaches all', () => {
+test('clean-up goes behind, a tool has nothing to wait for; what everything is built from reaches all', () => {
   const of = (f, behind = false) => placeOf([`spike/native/${f}`], behind)
-  assert.deepEqual(of('tools/join.mjs'), { behind: true, tests: [], reaches: [] })
+  assert.deepEqual(of('tools/join.mjs'), { behind: false, tests: [], reaches: [] })
   const row = of('crates/panel/src/lib.rs'); assert.ok(!row.behind && row.tests.includes('panel') && row.reaches.includes('app')); assert.ok(of('crates/panel/src/lib.rs', true).behind)
   assert.deepEqual(of('Cargo.toml').reaches, ['*'])
 })

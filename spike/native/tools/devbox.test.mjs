@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { devbox, onDevbox } from './devbox.mjs'
+import { devbox, onDevbox, programsFor } from './devbox.mjs'
 
 function place (t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'devbox-')), main = path.join(dir, 'main')
@@ -64,4 +64,17 @@ test('a workspace compiles in the folder it had last, others in others', t => {
   git(main, 'worktree', 'add', '-q', '--detach', other, 'HEAD'); put(other, 'spike/native/crates/a.rs', 'b')
   check(); check(other); put(main, 'spike/native/crates/a.rs', '3'); check(); put(other, 'spike/native/crates/a.rs', 'c'); check(other)
   const [a, b, c, d] = asked(); assert.notEqual(a, b); assert.deepEqual([c, d], [a, b])
+})
+test('the programs for Windows come back packed; when they do not compile there are none, and GitHub compiles them', t => {
+  const { dir, main, git, put, said, check, asked } = compiler(t), to = path.join(dir, 'got.tgz'), ask = () => programsFor(main, 'app', { box: { work: dir.replaceAll('\\', '/') }, onto: git(main, 'rev-parse', 'HEAD'), to, say: x => said.push(x) })
+  fs.mkdirSync(path.join(dir, 'rust/cargo')); process.env.WOKE_NEUTRAL = `${dir.replaceAll('\\', '/')}/neutral`; t.after(() => delete process.env.WOKE_NEUTRAL)
+  // As built.mjs does, but with one file for a program.
+  put(main, 'spike/native/tools/built.mjs', "import fs from 'node:fs'; if (process.argv[2] === '--pack') { fs.writeFileSync('app.exe', process.argv[3]); console.log('app.exe') } else console.log('-p woke-app')")
+  assert.equal(ask(), to); assert.equal(execFileSync('tar', ['-xzOf', path.basename(to)], { cwd: dir, encoding: 'utf8' }), 'app'); assert.match(said.at(-1), /programs are ready/)
+  // The whole is compiled by the check beside it, in this workspace's folder; the programs in one that says nothing about anybody.
+  assert.equal(check(), 0); const [a, b] = asked(); assert.equal(a, b === 'native-checks' ? '1' : b.slice(-1)); assert.equal(asked().length, 2)
+  assert.ok(fs.existsSync(path.join(dir, 'neutral', a, 'spike/native/crates/a.rs')))
+  // Nor does the archive say whose files they were.
+  assert.match(execFileSync('tar', ['-tvzf', path.basename(to)], { cwd: dir, encoding: 'utf8' }), /\s0[\s/]+0\s/)
+  put(main, 'spike/native/crates/a.rs', 'wrong'); assert.equal(ask(), null); assert.match(said.at(-1), /GitHub compiles them itself/)
 })

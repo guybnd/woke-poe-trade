@@ -1,0 +1,1 @@
+- **Hotkeys:** They keep working when a price check opens but Windows leaves the keyboard with the game. Before, they were off until you clicked the overlay or switched to another program and back.
