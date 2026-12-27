@@ -22,3 +22,8 @@ test('it knows this machine, the devbox, and what is named beside it', () => {
   assert.ok(h.users.includes('kim') && h.users.every((u, i) => i === 2 || u.length > 0)); assert.ok(h.addresses.includes('192.0.2.14')); assert.ok(h.words.includes('halls') && h.words[0])
   assert.deepEqual(traces(Buffer.from('nothing here'), here('.', null)), [])
 })
+test('a name that the compiler makes is no key, a key in the middle of a text is', () => {
+  const of = text => traces(Buffer.from(text), {}), key = 'gh' + 's_', real = 'a1B2c3D4e5'.repeat(4)
+  assert.deepEqual(of('_RNv4boss6fi' + key + '0NCNvMs2_4core3ops_function6FnOnceE9call_once'), [])
+  for (const text of [key + real, '"' + key + '12345_abcdefghijklmnopqrstuvwxyz1234', 'token\\n' + key + real]) assert.deepEqual(of(text), ['a key'], text.slice(0, 8))
+})

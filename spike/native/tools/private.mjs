@@ -41,6 +41,7 @@ export function traces (bytes, { users = [], words = [], addresses = [] }) {
   each('/home/', (after, before) => { const who = !/[\w.]/.test(before) && after.match(/^[a-z][\w-]*(?=\/)/)?.[0]; if (who && !NOBODYS.includes(who)) found.add('a home folder') })
   for (const w of clean(words)) if (w.length > 3) each(w, () => found.add('a private word'))
   for (const a of clean(addresses)) each(a, (after, before) => { if (!/^\d/.test(after) && !/[\d.]/.test(before)) found.add('an address') })
-  for (const [start, rest] of KEYS) each(start, after => { if (rest.test(after)) found.add('a key') }, bytes)
+  // In the middle of a word only when what follows is all letters and digits: the compiler's own names have "fights_" in them, and _ all over.
+  for (const [start, rest] of KEYS) each(start, (after, before) => { if (rest.test(after) && (!/\w/.test(before) || /^[^\W_]{20}/.test(after))) found.add('a key') }, bytes)
   return [...found]
 }
