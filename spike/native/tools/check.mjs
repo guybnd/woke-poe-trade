@@ -17,7 +17,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { affected, changedFiles, modules } from './affected.mjs'
+import { affected, changedFiles, modules, runsHere } from './affected.mjs'
 import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
 import { alike } from './test/png.mjs'
@@ -106,7 +106,8 @@ async function main (argv) {
 async function check (argv) {
   const from = Date.now(), at = argv.indexOf('--base'), base = at < 0 ? [] : argv.splice(at, 2)
   const only = argv.filter(a => !a.startsWith('--')), all = modules(), a = affected(changedFiles(base).files, all)
-  const which = a.changed.length ? a.changed : a.tests
+  const wanted = a.changed.length ? a.changed : a.tests, which = wanted.filter(runsHere)
+  if (which.length < wanted.length) console.log('Not tested here: app, whose tests need Windows. join.mjs has them run there.')
   if (!which.length) { console.log('No module changed: nothing to check.'); return 0 }
   const was = sum(native), lines = [], said = [], build = await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
   if ([3, 4].includes(build.code)) { console.log(said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'); return build.code }

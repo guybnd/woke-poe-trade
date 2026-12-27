@@ -211,6 +211,11 @@ async function partIds (files) {
   return ids
 }
 
+/** Built from Windows' own libraries: on another machine it isn't even compiled. */
+export const runsHere = m => process.platform === 'win32' || m !== 'app'
+/** Those with tests that only run on Windows: such a feature's last check needs that. */
+export const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin']
+
 async function main (argv) {
   const { files, base } = changedFiles(argv), all = modules()
   const at = c => execFileSync('git', ['show', `${c}:${PREFIX}Cargo.lock`], { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 })
@@ -224,10 +229,11 @@ async function main (argv) {
   const was = argv.includes('--run') ? sum(native) : null
   // What check.mjs has tested already, and nothing since could change.
   const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was) : new Set()
-  const left = a.tests.filter(m => !done.has(m)), test = left.length ? ['test', '--tests', ...profile, ...p(left)] : null
+  const left = a.tests.filter(m => !done.has(m) && runsHere(m)), test = left.length ? ['test', '--tests', ...profile, ...p(left)] : null
   const check = a.check.length ? ['check', ...profile, '--tests', ...p(a.check)] : null
   console.log(`changed  ${[a.everything ? `something every module is built from${outside?.length ? ` (${outside.join(', ')})` : ''}` : '', a.changed.join(', ')].filter(Boolean).join(', ') || 'only files that tests read'}`)
   console.log(`tests    ${a.tests.length} of ${Object.keys(all).length} modules: ${a.tests.join(', ')}${left.length < a.tests.length ? `; passed already: ${a.tests.filter(m => done.has(m)).join(', ')}` : ''}`)
+  if (!a.tests.every(runsHere)) console.log('         not here: app, whose tests need Windows')
   console.log(`check    ${a.check.length} more still have to compile`)
   const ids = await partIds(a.parts)
   console.log(ids.length ? `parts    only if the app behaves differently, and only those that show it:\n         node tools/test/run.mjs --only ${ids.join(',')}` : 'parts    none for this')
