@@ -490,12 +490,13 @@ impl Updater {
     // ---------- Going back ----------
 
     /// For the tray: "Go back to X" or "Stop going back to X", and the call it makes.
+    /// The way to the app before this one is in Settings only.
     pub fn tray(&self) -> Vec<(String, &'static str)> {
         let (phase, target) = { let n = self.now(); (n.phase, n.target) };
         match phase {
             Phase::Downloading | Phase::Ready => vec![(format!("Stop going back to {}", target.map_or(String::new(), |t| t.to_string())), "rollback-cancel")],
             Phase::Installing => vec![],
-            _ => self.before().map(|v| (format!("Go back to {v}"), "rollback-start")).into_iter().chain(self.today().map(|v| (format!("Go back to {v}, the app before this one"), "rollback-today"))).collect(),
+            _ => self.before().map(|v| (format!("Go back to {v}"), "rollback-start")).into_iter().collect(),
         }
     }
     /// `today`: to the app before this one.
