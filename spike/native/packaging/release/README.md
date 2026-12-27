@@ -6,12 +6,13 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 | File | What it does |
 |---|---|
 | `make.sh <version> <folder> [<version before>]` | builds and checks every file of a release from this checkout |
+| `make.sh parts <folder> [<version> [<version before>]]` | the page, the starter and the packer alone: GitHub's second machine makes them while the first compiles the app. With a version it also runs every check of a release on one with a stand-in for the app, so a mistake beside the app shows in minutes |
 | `verify.mjs <folder> <version> [<version before>]` | opens each file: right sums, no lock of a test build, given to 0 of 100 |
 | `rollout.mjs …` | who gets it: a pre-release, everybody, shares, the brake (`withdraw`), the Discord post, status |
 | `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |
 | `notes.md` | the text of the GitHub release |
 | `../real.json` | the real app: its names and addresses. `../last-of-today.mjs` sets the last version of today's app |
-| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with every test, in groups at the same time, and the signed build record. A new module is tested in the group `rest` by itself. The PC there is set to Melbourne time, which the recorded answers are from. Starts when something lands on a `native-release…` branch, or by hand; it can't make a release |
+| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with every test, in groups at the same time, and the signed build record. A new module is tested in the group `rest` by itself. The PC there is set to Melbourne time, which the recorded answers are from. Starts only by hand, once per release: a push or a merge starts nothing. It can't make a release |
 
 ## The number
 
@@ -52,10 +53,10 @@ So there are two shares, one for each app: `everybody` sets both to 100, `stop` 
 1. Master has the small `native-release.yml` that only refuses, and a `release.yml` and `discord-release.yml` that leave
    native's tags alone (branch `native-release-master`). GitHub starts by hand only what has a file there, and then runs
    the chosen branch's own.
-2. `gh workflow run native-release.yml --ref native-release-prep -f version=2.0.0 -f words="publish native 2.0.0"`:
-   GitHub builds and checks every file, signs the build record and keeps the files with the run. Without the words it is
+2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native 2.0.0"`:
+   GitHub builds and checks every file, signs the build record and keeps the files in a draft. Without the words it is
    a dry run that keeps nothing.
-3. `gh run download <run> -n native-release -D <folder>`, then `verify.mjs <folder> 2.0.0`, and the sums in SHA256SUMS.txt.
+3. `gh release download native-ahead-2.0.0 -D <folder>`, then `verify.mjs <folder> 2.0.0`, and the sums in SHA256SUMS.txt.
 4. Then, each line first without `--word`:
 
 ```sh
@@ -108,17 +109,34 @@ players report the same crash. The app sends nothing home: a fault is seen only 
 
 ## Every later release
 
-The build is there before anybody says go:
+Merging a feature starts nothing on GitHub. The long run happens once, when a release is asked for:
 
-1. The first line of `notes.md` names the new version. Without that, only the tests run.
-2. Push to the `native-release…` branch, the last commit without `[skip ci]`. GitHub builds the version that `notes.md` names and runs every
-   test, about half an hour. A newer push starts it again and ends the older one.
+1. Everything that goes in is on `native-release-prep`, and the first line of `notes.md` names the new version.
+2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"`. GitHub builds that
+   version and runs every test. It takes the branch as it is at that moment: what lands later isn't in it. To take
+   that in too, end the run with `gh run cancel <run>` and start it again. Without the words it is a dry run.
+   Start nothing else on GitHub until it is done: this account gets about 20 machines at once, a release takes 11 of
+   them, and whatever finds none waits. On 27 December 2026 a run waited because the others' checks had them all.
 3. The files wait in a draft release, `native-ahead-<version>`. Only who may write to the repository sees it, and it is
    never published itself. Until then, about a minute, they are on the run's page, which is public.
 4. `gh release download native-ahead-<version> -D <folder>`, `verify.mjs <folder> <version> <version before>`, then:
 
 A failed test stops the release: the files get no build record, and `testers` refuses files without one. A test that
 is wrong itself is put right first. For one that failed by chance: `gh run rerun <run> --failed`.
+
+The players' build and the tests are compiled from nothing every time, and a release saves nothing at GitHub: its room
+there (10 GB) is for the build that every feature's check starts from.
+
+**Watch these at 2.0.3.** The workflow was rebuilt after 2.0.2, and its dry run was green on 27 December 2026
+(27 minutes). A dry run can't show these four, so look at each one, and take its line out here once it was seen:
+
+- **The draft** (job `keep`): `gh release view native-ahead-2.0.3` lists every file of SHA256SUMS.txt, and says draft.
+- **The build record** (job `sign`): it starts only after the build, the parts and all tests are green. Then
+  `gh attestation verify <file> -R guybnd/woke-poe-trade` passes for the downloaded setup. `testers` refuses files without it.
+- **Off the public page** (job `clear`): the run's page has no files left once the draft has them. The dry run cleared the
+  page and starter there, but had no release files to take away.
+- **The early stop**: when the job "The page and the starter" fails, the players' build ends within a minute or so. Only
+  seen when something is wrong there. If the build goes on instead, end the run by hand: `gh run cancel <run>`.
 
 `testers <folder>`, then `everybody <version>`: native's players first, then those who still have today's app, and it
 becomes "latest". Each release needs its setup and `latest.yml` for them.
