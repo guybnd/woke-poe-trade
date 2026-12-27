@@ -44,14 +44,11 @@ fn no_mouse(w: &mut Window, cx: &mut App) {
     w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: point(px(-9999.), px(-9999.)), pressed_button: None, modifiers: Modifiers::none() }), cx);
 }
 /// So many windows at once: they wait for their art together, and each takes memory.
+#[cfg(not(target_os = "linux"))]
 const TOGETHER: usize = 8;
 
-/// Draws them all in one start, then ends the program: with 1 when one failed. On the main thread, as Windows wants it:
-/// `--test-threads=1`. Item art comes from testing/fixtures/icons, else from what was kept, else once from the game's
-/// picture site, as in the app.
-pub fn draw(at: Places, shots: Vec<Shot>) {
-    assert!(!shots.is_empty(), "no picture has that in its name");
-    std::fs::create_dir_all(&at.out).unwrap();
+/// Art comes from testing/fixtures/icons, else from what was kept, else once from the game's picture site, as in the app.
+fn art(at: &Places) {
     #[cfg(windows)]
     let http = woke_net::http::WinHttp::new("woke pictures").ok().map(|h| std::sync::Arc::new(h) as std::sync::Arc<dyn woke_net::http::Transport>);
     #[cfg(not(windows))]
@@ -64,6 +61,31 @@ pub fn draw(at: Places, shots: Vec<Shot>) {
         READING.fetch_sub(1, SeqCst);
         found
     });
+}
+fn again(w: &mut Window, cx: &mut App) { no_mouse(w, cx); w.refresh(); w.draw(cx).clear(cx) }
+/// A drawing asks for the art it shows, and the next places what hangs on something drawn: until nothing new was asked
+/// for or is on its way, then once more.
+#[derive(Default)]
+struct Still { rounds: usize, asked: Option<usize> }
+impl Still {
+    fn is(&mut self) -> bool {
+        let now = Some(ASKED.load(SeqCst));
+        self.rounds = if now == self.asked && READING.load(SeqCst) == 0 { self.rounds + 1 } else { 0 };
+        self.asked = now;
+        self.rounds == 2
+    }
+}
+/// 10 s at most for the art of those drawn together.
+const ROUNDS: usize = 160;
+const ROUND: Duration = Duration::from_millis(60);
+
+/// Draws them all in one start, then ends the program: with 1 when one failed. On the main thread, as Windows wants it:
+/// `--test-threads=1`.
+#[cfg(not(target_os = "linux"))]
+pub fn draw(at: Places, shots: Vec<Shot>) {
+    assert!(!shots.is_empty(), "no picture has that in its name");
+    std::fs::create_dir_all(&at.out).unwrap();
+    art(&at);
     gpui_platform::application().run(move |cx| {
         woke_ui::init(&at.assets, cx);
         cx.spawn(async move |cx| {
@@ -82,16 +104,11 @@ pub fn draw(at: Places, shots: Vec<Shot>) {
                     win.update(cx, |_, w, cx| { w.resize(full); no_mouse(w, cx); after.take().unwrap()(w, cx) }).unwrap();
                     open.push((shot.name, AnyWindowHandle::from(win)));
                 }
-                // A drawing asks for the art it shows, and the next places what hangs on something drawn: until
-                // nothing new was asked for or is on its way, then once more. 10 s at most.
-                let (mut still, mut asked) = (0, usize::MAX);
-                for _ in 0..160 {
-                    for (_, win) in &open { win.update(cx, |_, w, cx| { no_mouse(w, cx); w.refresh(); w.draw(cx).clear(cx) }).unwrap() }
-                    if still == 2 { break }
-                    cx.background_executor().timer(Duration::from_millis(60)).await;
-                    let now = ASKED.load(SeqCst);
-                    still = if now == asked && READING.load(SeqCst) == 0 { still + 1 } else { 0 };
-                    asked = now;
+                let mut still = Still::default();
+                for _ in 0..ROUNDS {
+                    for (_, win) in &open { win.update(cx, |_, w, cx| again(w, cx)).unwrap() }
+                    if still.is() { break }
+                    cx.background_executor().timer(ROUND).await;
                 }
                 // The first one stays open: an app without a window ends.
                 for (name, win) in open {
@@ -104,4 +121,36 @@ pub fn draw(at: Places, shots: Vec<Shot>) {
             std::process::exit((failed > 0) as i32)
         }).detach();
     });
+}
+
+/// The same on Linux, where a window can't give its picture: drawn without one, so no screen is needed. Its letters are
+/// a little different, so compare its pictures only with its own.
+#[cfg(target_os = "linux")]
+pub fn draw(at: Places, shots: Vec<Shot>) {
+    use std::sync::Arc;
+    assert!(!shots.is_empty(), "no picture has that in its name");
+    std::fs::create_dir_all(&at.out).unwrap();
+    art(&at);
+    let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
+    cx.allow_parking();
+    cx.update(|cx| { woke_ui::init(&at.assets, cx); cx.set_reduce_motion(true) });
+    let mut failed = 0;
+    for shot in shots {
+        let after = Rc::new(Cell::new(None));
+        let keep = after.clone();
+        let win = cx.open_window(size(px(shot.size.0), px(shot.size.1)), move |w, cx| { let (view, then) = (shot.open)(w, cx); keep.set(Some(then)); cx.new(|_| Shown(view)) }).unwrap();
+        cx.update(|cx| win.update(cx, |_, w, cx| { no_mouse(w, cx); after.take().unwrap()(w, cx) })).unwrap();
+        let mut still = Still::default();
+        for _ in 0..ROUNDS {
+            cx.run_until_parked();
+            cx.update(|cx| win.update(cx, |_, w, cx| again(w, cx))).unwrap();
+            if still.is() { break }
+            cx.advance_clock(ROUND);
+            if READING.load(SeqCst) > 0 { std::thread::sleep(ROUND) }
+        }
+        if let Err(e) = cx.capture_screenshot(win.into()).and_then(|i| Ok(i.save(at.out.join(format!("{}.png", shot.name)))?)) { failed += 1; eprintln!("{}: {e}", shot.name) }
+        cx.update(|cx| win.update(cx, |_, w, _| w.remove_window())).unwrap();
+    }
+    std::process::exit((failed > 0) as i32)
 }

@@ -81,9 +81,7 @@ async function main (argv) {
   if ([3, 4].includes(build.code)) { console.log(`NOTHING WAS CHECKED. ${said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'}`); return build.code }
   if (build.out.some(l => l.includes('ENOENT'))) { console.log('cargo was not found: source env.sh first.'); return 1 }
   if (build.code) { console.log(errors(said).join('\n\n') || said.slice(-20).join('\n')); console.log(`\nThe build FAILED after ${s(build.ms).trim()}.`); return 1 }
-  // On Linux a window needs a screen: ./look.sh has one of its own.
-  const screen = process.platform === 'win32' || process.env.DISPLAY
-  const found = programs(lines), draws = !screen ? [] : found.filter(p => p.lib && fs.existsSync(path.join(p.dir, 'pictures.txt')))
+  const found = programs(lines), draws = found.filter(p => p.lib && fs.existsSync(path.join(p.dir, 'pictures.txt')))
   const [tested, drawn] = await Promise.all([
     Promise.all(found.map(async p => ({ ...p, ...await run(p.file, ['-q'], { cwd: p.dir }) }))),
     Promise.all(draws.map(p => pictures(p, only)))
@@ -97,7 +95,6 @@ async function main (argv) {
   console.log(`\n${bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
   console.log(`  build    ${s(build.ms)}  ${which.join(', ')}`)
   console.log(`  tests    ${s(longest(tested))}  ${count} passed${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)
-  if (!screen) console.log('  pictures none: no screen here, look at them with ./look.sh')
   for (const d of drawn) {
     console.log(`  pictures ${s(d.ms)}  ${d.names.length} drawn, ${d.changed.length} look different from last time`)
     for (const n of d.changed) console.log(`           ${path.join(d.now, n + '.png')}`)
