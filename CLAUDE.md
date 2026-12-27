@@ -13,7 +13,7 @@ From `spike/native`, in Git Bash, after `source env.sh`:
 5. **Report it with the total time**, design to merged. `join.mjs` ends with it, and `node tools/times.mjs` shows it so far. Run `node tools/times.mjs designed` when the design is agreed. If it says TELL GUY, do that at once.
 
 - **Only the changed feature's tests.** Resizing a trade search never tests the screen reading.
-- **No on-screen test where another way works.** All on-screen tests together, both games, stay under 5 minutes.
+- **No on-screen test where another way works.** All on-screen tests together, both games, stay under 5 minutes. **On-screen tests play on GitHub, never on Guy's PC:** every release run plays them, and nothing is released when one fails. Without a release: `gh workflow run native-release.yml --ref native-release-prep` (the whole dry run, about 18 minutes).
 - **One build and one long GitHub run per release.** Merging never waits for it, and a late fix goes in the next release.
 - **Stop and tell Guy at once where the time goes** when waiting or checking takes longer than the work, or a small feature passes 10 minutes.
 
@@ -36,7 +36,7 @@ When something looks wrong and isn't settled, flag it as open until Guy confirms
 - **When it has landed:** `lane.sh free <branch>`. No other worktrees or build folders for the native app there. Build folders (`target`) unused for 3 days are deleted at night, workspaces and their files are not.
 - **Everything heavy there goes through `~/work/heavy`**: the machine is shared with other projects.
 - **A thread on the laptop checks on the devbox too.** `check.mjs` goes there by itself while the game is open or the PC is busy; `--devbox` asks for it. If the devbox can't be reached: `--github`, which tests the last commit, in public.
-- **Only what needs real Windows goes to GitHub:** on-screen tests, Windows-only parts, the release. `GAP: the on-screen tests' job isn't joined yet.`
+- **Only what needs real Windows goes to GitHub:** on-screen tests, Windows-only parts, the release.
 - **Other work** goes to whichever machine is free, the laptop last. `GAP: the home PC has no runner registered now.`
 
 Everywhere:
