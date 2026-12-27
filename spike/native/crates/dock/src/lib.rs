@@ -460,7 +460,7 @@ impl Dock {
         let (part, ready) = match u { Update::Fetching { part, .. } => (part.unwrap_or(0.).clamp(0., 1.), false), Update::Ready { .. } => (1., true) };
         let d = self.slot("update", ready, z)
             .child(div().absolute().left(px(3. * z)).right(px(3. * z)).bottom(px(3. * z)).h(px(28. * z * part)).bg(Rgba { a: if ready { 0.3 } else { 0.45 }, ..ACCENT }))
-            .child(icon(if ready { '\u{f2f9}' } else { '\u{f019}' }, px(15. * z)).relative().when(ready, |d| d.text_color(GOLD)))
+            .child(icon(if ready { '\u{f2f9}' } else { '\u{f019}' }, px(15. * z)).relative().text_color(if ready { GOLD } else { FG }))
             // Dragging the dock by it would end in a click, and that restarts the app.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|this, _, _, cx| this.update_clicked(cx)));
