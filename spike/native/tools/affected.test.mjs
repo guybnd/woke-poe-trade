@@ -89,6 +89,6 @@ test('a branch begins where no other pushed branch goes on, also once it is push
 test('what only Windows can test goes there, and nothing else', () => {
   const at = f => 'spike/native/crates/' + f
   assert.ok(needsWindows([], ['web'])); assert.ok(!needsWindows([at('panel/src/row.rs')], ['panel']))
-  assert.ok(needsWindows([at('net/src/http/win.rs')], ['net'])); assert.ok(needsWindows([at('setup/src/windows.rs')], ['setup'])); assert.ok(!needsWindows([at('net/src/http.rs')], ['net']))
+  assert.ok(needsWindows([at('net/src/http.rs')], ['net'])); assert.ok(needsWindows([at('setup/src/windows.rs')], ['setup'])); assert.ok(!needsWindows([at('net/src/cookies.rs')], ['net']))
   assert.ok(needsWindows([at('loot/src/files.rs')], ['loot'])); assert.ok(!needsWindows([at('window/src/lib.rs')], ['window']))
 })

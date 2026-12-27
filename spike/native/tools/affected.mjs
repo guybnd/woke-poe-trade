@@ -217,7 +217,7 @@ export const runsHere = m => process.platform === 'win32' || !['app', 'web'].inc
 const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin', 'web']
 /** Whether a change has to be tested on Windows: it reaches such a module, or one of its files is for Windows only or has tests for it. */
 export function needsWindows (files, tests, read = f => { try { return fs.readFileSync(path.join(native, '../..', f), 'utf8') } catch { return '' } }) {
-  return tests.some(m => ON_WINDOWS.includes(m)) || files.some(f => f.startsWith(PREFIX) && f.endsWith('.rs') && (/\/win(dows)?(\.rs$|\/)/.test(f) || /^#!\[cfg\(windows\)\]|cfg\(all\(test, windows\)\)/m.test(read(f))))
+  return tests.some(m => ON_WINDOWS.includes(m)) || files.some(f => f.startsWith(PREFIX) && f.endsWith('.rs') && (/\/win(dows)?(\.rs$|\/)/.test(f) || /^#!\[cfg\(windows\)\]|cfg\(all\(test, windows\)\)|^#\[cfg\(windows\)\]\r?\n(pub(\(crate\))? )?mod \w+ \{/m.test(read(f))))
 }
 
 /** What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change. */
