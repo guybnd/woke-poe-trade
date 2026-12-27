@@ -306,9 +306,6 @@ impl Keywords {
         Some(Keywords(by))
     }
 
-    #[cfg(test)]
-    pub fn means(&self) -> impl Iterator<Item = &str> { self.0.values().flatten().filter_map(|p| match p.2.as_deref()? { Say::Keyword { means, .. } => Some(means.as_str()), _ => None }) }
-
     /// The keywords of a text: where each begins, and what it is.
     fn found(&self, text: &str) -> Vec<(usize, &Phrase)> {
         let joins = |ch: char| is_word(ch) || ch == '\'' || ch == '-';

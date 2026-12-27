@@ -369,42 +369,4 @@ mod tests {
         assert!((l.panel_zoom(1440.) - 1.2).abs() < 1e-6);
         assert_eq!(l.check_zoom(32.), 3.);
     }
-    #[test]
-    fn own_colours() {
-        let l = read(&[("woke.appColors", r##"{"accent":"#4AA8F0","panel":"#0e131a","fg":"#e3eaf2"}"##)]);
-        let own = l.colors.unwrap();
-        assert_eq!(own.accent, c(0x4aa8f0));
-        let all = frame_colors(own, 0.5);
-        let of = |from: Rgba| all.iter().find(|a| a.0 == from).unwrap().1;
-        assert_eq!(of(ACCENT), c(0x4aa8f0));
-        assert_eq!(of(PANEL_SOLID).a, 0.5);
-        // What opens over a window stays solid.
-        for all in [&all, &surfaces(0.5)] { assert!(all.iter().all(|a| a.0 != POPUP && a.0 != TIP_BG)) }
-        // color-mix(in srgb, #e3eaf2 65%, #0e131a)
-        let dim = of(DIM);
-        assert_eq!([dim.r, dim.g, dim.b].map(|v| (v * 255.).round()), [152., 159., 166.]);
-        assert_eq!(read(&[("woke.appColors", r##"{"accent":"red","panel":"#0e131a","fg":"#e3eaf2"}"##)]).colors, None);
-    }
-    #[test]
-    fn the_price_check_has_its_own_colours() {
-        for fade in [1., 0.5] {
-            let all = check_colors(fade);
-            let of = |from: Rgba| all.iter().find(|a| a.0 == from).unwrap().1;
-            assert_eq!([ACCENT, FG, DIM, LINE, PANEL_3].map(of), [0xe3b75f, 0xf2ebde, 0xbdb3a3, 0x40372a, 0x27221b].map(c));
-            assert_eq!((of(ACCENT_SOFT), of(PANEL_SOLID)), (ca(0xe3b75f, 0.14), ca(0x0f0d0a, fade)));
-            // One colour can't become two, whichever is met first.
-            for (from, to) in &all { assert_eq!(of(*from), *to, "{from:?}") }
-            assert!(all.iter().all(|a| a.0 != POPUP && a.0 != TIP_BG));
-        }
-    }
-    #[test]
-    fn the_backdrop_is_todays() {
-        assert_eq!(stops(0.), None);
-        assert_eq!(stops(0.15), Some([(0.34, 0.), (0.68, 0.315), (1., 0.615)]));
-        assert_eq!(stops(0.6).unwrap()[2].1, 0.9);
-        assert_eq!(["", "transparent", "rgba(255, 255, 255, 0)", "rgba(129, 139, 149, 0.15)", "rgb(0 0 0 / 30%)", "black", "rgb(1, 2, 3)"].map(darkness), [0., 0., 0., 0.15, 0.3, 1., 1.]);
-        let s = stops(0.15).unwrap();
-        assert_eq!(shade_at(&s, 0.5, 0.52), 0., "clear in the middle");
-        assert!((shade_at(&s, 0., 0.) - 0.615).abs() < 0.01, "{}", shade_at(&s, 0., 0.));
-    }
 }

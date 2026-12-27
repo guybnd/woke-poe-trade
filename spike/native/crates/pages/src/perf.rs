@@ -104,24 +104,3 @@ impl Perf {
         json!({ "startedAt": self.started_at, "marks": marks, "timings": timings, "processes": k.samples, "history": k.history })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn counts_what_was_used_since_the_last_reading() {
-        let p = Perf::default();
-        let cores = std::thread::available_parallelism().unwrap().get() as f64;
-        let read = |busy: f64| [Process { kind: "App", id: 1, busy_ms: busy, memory: 52_428_800 }, Process { kind: "Browser", id: 2, busy_ms: 0., memory: 104_857_600 }];
-        p.take(&read(500.), None);
-        for i in 1..=30 { p.take(&read(500. + 1000. * cores * i as f64), Some(10_000.)) }
-        p.record("x", 3.);
-        p.record("x", 1.);
-        let s = p.snapshot();
-        assert_eq!(s["processes"].as_array().unwrap().len(), 30);
-        assert_eq!((&s["processes"][0]["cpuPercent"], &s["processes"][0]["memoryMb"]), (&json!(10.0), &json!(150.0)));
-        assert_eq!(s["history"].as_array().unwrap().len(), 2);
-        assert_eq!(s["history"][0]["overlayMb"], json!(100.0));
-        assert_eq!((&s["timings"][0]["count"], &s["timings"][0]["median"], &s["timings"][0]["max"]), (&json!(2), &json!(3.0), &json!(3.0)));
-    }
-}

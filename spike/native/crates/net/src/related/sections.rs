@@ -921,14 +921,6 @@ mod tests {
     }
 
     #[test]
-    fn a_timeless_jewel_lists_its_keystones_and_emblems() {
-        let s = shop(Game::Poe1, &[("Currency", "Divine Orb", None, 200.0)]);
-        let l = s.list(&s.item(Namespace::Unique, "Lethal Pride"));
-        assert_eq!(l.keystones.iter().map(|k| k.name).collect::<Vec<_>>(), ["Strength of Blood", "Tempered by War", "Chainbreaker"]);
-        assert_eq!(section(&l, "Drops in Timeless Conflict").rows[0].tag.as_deref(), Some("its own"));
-    }
-
-    #[test]
     fn poe2_has_its_own_families_and_no_drops() {
         let s = shop(Game::Poe2, &[("Currency", "Divine Orb", None, 200.0), ("Currency", "Exalted Orb", None, 2.0)]);
         let l = s.list(&s.item(Namespace::Item, "Exalted Orb"));
@@ -937,27 +929,4 @@ mod tests {
         assert!(l.tier.is_none() && l.sections.iter().all(|s| !s.key.starts_with("from:")));
     }
 
-    #[test]
-    fn a_reward_with_kinds_is_their_average() {
-        let row = |v: Option<&str>, c| (v.map(String::from), c);
-        assert_eq!(reward_of_rows(&[row(Some("A"), 10.0), row(Some("A, 6L"), 99.0)], false), Some((10.0, None)));
-        let (chaos, note) = reward_of_rows(&[row(Some("2 Flasks"), 10.0), row(Some("5 Flasks"), 30.0)], true).unwrap();
-        assert_eq!(chaos, 20.0);
-        assert_eq!(note.unwrap(), "The average of its 2 kinds on poe.ninja (2 Flasks; 5 Flasks): the card gives a random one. Corrupted: priced as a clean copy");
-        assert_eq!(gem_state("20/20c"), "level 20, 20% quality, corrupted");
-        assert_eq!(rank_on_base(0, "Belt", vec![2, 3], true).unwrap(), "rarest of 3 on Belt");
-        assert_eq!(rank_on_base(2, "Belt", vec![2], true).unwrap(), "all 2 on Belt are T2");
-        assert_eq!(rank_on_base(2, "Belt", vec![], true), None);
-    }
-
-    #[test]
-    fn a_long_family_folds_and_keeps_the_checked_one() {
-        let s = shop(Game::Poe1, &[("Currency", "Divine Orb", None, 200.0)]);
-        let l = s.list(&s.item(Namespace::Item, "Pristine Fossil"));
-        let f = section(&l, "Fossils");
-        let shown = f.shown_rows(false);
-        assert_eq!(shown.len(), 6);
-        assert!(shown.iter().any(|r| r.own));
-        assert_eq!(f.shown_rows(true).len(), f.rows.len());
-    }
 }

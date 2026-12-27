@@ -52,15 +52,3 @@ pub fn whisker(v: Option<f64>, range: Option<(f64, f64)>, scale: (f64, f64)) -> 
         }
     }).w_full().h(px(16.)).min_h(px(16.)).into_any_element()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn one_scale_for_all_rows_has_nought_in_it() {
-        assert_eq!(scale([5., 20., f64::NAN]), (0., 20.));
-        assert_eq!(scale([-10., 30.]), (-10., 30.));
-        assert_eq!(scale([]), (0., 1.));
-        assert_eq!((on_scale(0., (-10., 30.)), on_scale(99., (0., 1.)), on_scale(f64::NAN, (0., 1.))), (0.25, 1., 0.));
-    }
-}

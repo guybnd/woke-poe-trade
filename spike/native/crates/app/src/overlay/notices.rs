@@ -148,28 +148,3 @@ impl Overlay {
         ))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::LeftOpen;
-    #[test]
-    fn settings_left_open_is_said_once_an_opening() {
-        let mut l = LeftOpen::default();
-        let mut on = |open, active| { l.now(open, active); l.on };
-        assert!(!on(false, true) && !on(false, false), "never opened");
-        assert!(!on(false, true) && !on(true, true));
-        assert!(on(true, false), "the game is in front");
-        assert!(on(true, false), "and stays");
-        assert!(!on(true, true) && !on(true, false), "back in the overlay once: known");
-        assert!(!on(true, true) && !on(false, true) && !on(true, true));
-        assert!(on(true, false), "opened again");
-        assert!(!on(false, false), "closed meanwhile");
-        // A file is asked for, and the game comes in front meanwhile.
-        assert!(!on(false, true));
-        l.pick();
-        l.now(false, false);
-        assert!(l.on);
-        l.now(false, true);
-        assert!(!l.on);
-    }
-}

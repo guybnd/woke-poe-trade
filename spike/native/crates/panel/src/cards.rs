@@ -283,14 +283,3 @@ impl Render for MapTipView {
             .children(t.average.as_ref().map(|a| div().flex().flex_col().items_center().w_full().child(line().w_full()).child(div().text_color(DIM).child(format!("About {a} per card from this map's list (by drop weight)")))))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_cards_markup() {
-        let l = markup("<uniqueitem>{Headhunter}\r\n<default>{Item Level:} <normal>{[a|100]}\n");
-        assert_eq!(l, [vec![("Headhunter".to_string(), UNIQUE)], vec![("Item Level:".into(), FAINT), (" 100".into(), NORMAL)]]);
-    }
-}

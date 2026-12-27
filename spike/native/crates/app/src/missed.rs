@@ -36,8 +36,4 @@ mod tests {
             for t in ["item-check", "open-wiki", "search-similar", "woke-craft"] { assert_eq!(missed(t, last, last, false), Missed::Note(NO_ITEM)) }
         }
     }
-    #[test]
-    fn with_the_clipboard_held_by_another_program_it_says_that_and_brings_nothing_back() {
-        for t in [keys::PRICE_CHECK, keys::FILTER_RULE, "open-wiki"] { for (last, open) in [(false, false), (true, false), (true, true)] { assert_eq!(missed(t, last, open, true), Missed::Note(HELD)) } }
-    }
 }

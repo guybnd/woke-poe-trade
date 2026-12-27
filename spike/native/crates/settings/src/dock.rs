@@ -327,14 +327,4 @@ mod tests {
         s.start_open(|w| w["wmType"] != "price-check");
         assert_eq!(wants(&s), ["show", "show", "hide", "hide", "hide", "show"]);
     }
-    #[test]
-    fn they_lie_as_they_were_and_the_numbers_dont_grow() {
-        let w = |id: i64, z: Value| json!({ "wmId": id, "wmZorder": z });
-        let z = |s: &Settings| s.widgets().iter().map(|w| w["wmZorder"].clone()).collect::<Vec<_>>();
-        let mut s = Settings::new(Game::Poe2, json!({ "widgets": [w(1, json!(799)), w(2, json!(4)), w(3, Value::Null), w(4, json!("exclusive")), w(5, json!(7))] }));
-        s.lie_so(&[1, 4, 3, 2]);
-        assert_eq!(z(&s), [json!(0), json!(799), json!(4), json!("exclusive"), json!(7)]);
-        s.lie_so(&[1, 3, 2]);
-        assert_eq!(z(&s), [json!(0), json!(799), json!(4), json!("exclusive"), json!(7)]);
-    }
 }

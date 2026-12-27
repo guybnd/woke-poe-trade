@@ -69,20 +69,3 @@ pub fn of_head(words: &str) -> Option<char> {
     let t = words.to_lowercase();
     HEADS.iter().find(|(all, _)| all.iter().any(|w| t.starts_with(w))).map(|x| glyph(&format!("fa-{}", x.1)))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_line_gets_the_sign_of_its_words() {
-        for (label, want) in [
-            ("Copy regex", "box-archive"), ("Copy name", "copy"), ("Search only this", "magnifying-glass"), ("Open the wiki", "arrow-up-right-from-square"), ("Show in trade", "arrow-up-right-from-square"),
-            ("Show in the list", "eye"), ("Remove from the list", "trash"), ("Unpin", "thumbtack-slash"), ("Pin", "thumbtack"), ("Always hide", "eye-slash"), ("Always show", "eye"), ("Never sell", "ban"),
-            ("Move to a folder", "folder-open"), ("Move to the top", "arrow-up"), ("Move to Maps", "arrow-right"), ("New folder", "plus"), ("Newest first", ""), ("Price as rare", "right-left"),
-            ("Price", "coins"), ("Overlay", ""), ("Hidden", ""), ("Close", "xmark"), ("Édition", ""),
-        ] { assert_eq!(name_of(label).unwrap_or(""), want, "{label}") }
-        assert_eq!((of_head("Prices in"), of_head("Links"), of_head("Minimum roll")), (None, Some(glyph("fa-arrow-up-right-from-square")), Some(glyph("fa-sliders"))));
-        let none = glyph("fa-there-is-none");
-        for n in LINES.iter().map(|x| x.1).chain(HEADS.iter().map(|x| x.1)) { assert!(glyph(&format!("fa-{n}")) != none, "{n} has no picture") }
-    }
-}

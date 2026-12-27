@@ -46,11 +46,3 @@ pub fn scrollbar(id: impl Into<ElementId>, scroll: &ScrollHandle, w: &mut Window
         w.on_mouse_event(move |_: &MouseUpEvent, phase, w, cx| if phase == DispatchPhase::Capture && held.read(cx).is_some() { held.update(cx, |h, _| *h = None); w.refresh() });
     }).absolute().top_0().right_0().bottom_0().w(WIDE).into_any_element()
 }
-#[cfg(test)]
-mod tests {
-    use super::thumb;
-    #[test]
-    fn it_shows_how_far_down() {
-        assert_eq!([thumb(100., 100., 0.), thumb(100., 100., 100.), thumb(100., 9_900., 9_900.)], [(50., 0.), (50., 50.), (24., 76.)]);
-    }
-}

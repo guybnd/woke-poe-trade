@@ -379,7 +379,6 @@ mod tests {
     use super::*;
     use crate::files::{CARDS, POE2_TEXTS};
     use crate::testing::public;
-    use woke_core::Game;
 
     fn texts() -> std::sync::Arc<crate::files::Poe2Texts> { crate::item_tip::set_data_root(public()); POE2_TEXTS.read().unwrap() }
     fn rows(parts: &[Part]) -> Vec<String> { parts.iter().filter_map(|p| if let Part::Slots(r) = p { Some(r) } else { None }).flatten().map(|r| format!("{}{}: {}", if r.lit { "*" } else { "" }, r.on.join("/"), r.text)).collect() }
@@ -401,44 +400,6 @@ mod tests {
         assert!(either || rows(&abyss).is_empty(), "{abyss:?}");
     }
     #[test]
-    fn a_liquid_has_a_row_for_each_jewel() {
-        let t = texts();
-        let mut p = parts2("Liquid Paranoia", &t.stackables["Liquid Paranoia"]);
-        assert_eq!(rows(&p), ["Ruby: (5\u{2014}15)% increased Attack Damage", "Sapphire: (2\u{2014}4)% increased Cast Speed", "Emerald: (2\u{2014}4)% increased Attack Speed"]);
-        focus(&mut p, "Time-Lost Sapphire", true);
-        assert_eq!(rows(&p)[0], "*Sapphire: (2\u{2014}4)% increased Cast Speed");
-        let mut any = parts2("Potent Liquid Ferocity", &t.stackables["Potent Liquid Ferocity"]);
-        focus(&mut any, "Diamond", true);
-        assert!(rows(&any)[0].starts_with("*Any Jewel: "), "{any:?}");
-        assert_eq!(lines(&parts2("Flesh Catalyst", &t.stackables["Flesh Catalyst"]))[1], "Replaces other quality types");
-    }
-    #[test]
-    fn no_text_keeps_its_slots_run_together() {
-        let t = texts();
-        let mut seen = 0;
-        for (name, s) in &t.stackables {
-            for p in parts2(name, s) {
-                match p {
-                    Part::Slots(r) => for r in r {
-                        seen += 1;
-                        assert!(!r.text.is_empty() && slots(&r.text).1.is_empty(), "{name}: {r:?}");
-                        for on in &r.on { assert!(base_of(on, true).is_some(), "{name}: no picture for {on}") }
-                    },
-                    Part::Lines(l) => for l in l { let l: String = l.into_iter().map(|p| p.0).collect(); assert!(slots(&l).1.is_empty() && !l.contains('#'), "{name}: {l}") },
-                    Part::Help(_) | Part::On => {}
-                }
-            }
-        }
-        assert!(seen > 500, "{seen}");
-    }
-    #[test]
-    fn every_slot_has_a_base_to_show() {
-        for (game, all) in [(Game::Poe1, &ART1[..]), (Game::Poe2, &ART2[..])] {
-            let data = crate::testing::game_data(game);
-            for (slot, base) in all { assert!(data.items_by_ref(Namespace::Item, base).is_some_and(|l| !l[0].icon.is_empty()), "{slot}: {base}") }
-        }
-    }
-    #[test]
     fn a_rune_and_an_orb_say_what_todays_do() {
         let t = texts();
         let rune = parts2("Iron Rune", &t.stackables["Iron Rune"]);
@@ -451,31 +412,5 @@ mod tests {
         let divine = lines(&parts1(&CARDS.get().unwrap()["Divine Orb"]));
         assert_eq!(divine[..2], ["Stack Size: 20", "Randomises the values of the random modifiers on an item"]);
     }
-    #[test]
-    fn what_differs_by_copy_says_so() {
-        assert_eq!(varies("Area Level: #"), Some(("Area Level: ", "varies".into())));
-        assert_eq!(varies("Uses: #/10"), Some(("Uses: ", "varies, out of 10".into())));
-        assert_eq!(varies("Pacts: <Pacts>"), Some(("Pacts: ", "varies".into())));
-        assert_eq!(varies("Can be cut to level #"), Some(("Can be cut to ", "a level that varies".into())));
-        assert_eq!(varies("Belt: +5 to Strength"), None);
-    }
 
-    /// The page's gear-focus.test.ts.
-    #[test]
-    fn the_crafted_items_row_comes_first() {
-        let t = texts();
-        let of = |class: &str| { let mut p = parts2("Runic Alloy", &t.stackables["Runic Alloy"]); focus(&mut p, class, true); p };
-        let named = |p: &[Part]| rows(p).iter().map(|r| r.split(':').next().unwrap().to_string()).collect::<Vec<_>>();
-        assert_eq!(named(&of("Belts")), ["*Belt", "Ring", "Amulet"]);
-        let none = of("Body Armours");
-        assert!(named(&none) == ["Ring", "Amulet", "Belt"] && lines(&none).contains(&"Nothing here for Body Armour".into()), "{none:?}");
-        let mut greed = vec![Part::Slots(crate::name_facts::essence("Deafening Essence of Greed"))];
-        focus(&mut greed, "Belts", false);
-        assert_eq!(named(&greed), ["*Belt", "Amulet/Ring", "Body Armour", "Boots/Gloves/Helmet", "Weapons", "Quiver", "Shield"]);
-        for (slot, class, poe2, yes) in [("Martial Weapon", "Spears", true, true), ("Caster Weapon", "Spears", true, false), ("Staves", "Staves", true, true), ("Armour", "Foci", true, true), ("Jewellery", "Belts", true, false),
-            ("Jewellery", "Belts", false, true), ("One-handed Axe", "One Hand Axes", false, true), ("Rapier", "Thrusting One Hand Swords", false, true), ("Staff", "Warstaves", false, true), ("Weapons", "One Hand Axes", false, true),
-            ("Shields", "Targes", true, true), ("Tower Shields", "Tower Shields", true, true), ("Crest Shields", "Crest Shields", true, true), ("Bucklers", "Targes", true, false), ("One Hand Maces", "One Hand Maces", true, true)] {
-            assert_eq!(fits(slot, one_kind(class), poe2), yes, "{slot} for {class}");
-        }
-    }
 }

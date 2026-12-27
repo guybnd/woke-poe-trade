@@ -14,7 +14,7 @@ const COMPILES = /^tools\/(line\/|keep-dates)/
 /** `files` as git names them. `there`: is that file there, `all`: the tests in tools/test. */
 export function scriptTests (files, there = f => existsSync(path.join(native, f)), all = () => readdirSync(path.join(native, 'tools/test')).filter(f => f.endsWith('.test.mjs')).map(f => `tools/test/${f}`)) {
   const tools = files.filter(f => f.startsWith(HERE + 'tools/') && f.endsWith('.mjs')).map(f => f.slice(HERE.length))
-  const own = tools.map(f => f.endsWith('.test.mjs') ? f : f.replace(/\.mjs$/, '.test.mjs')), parts = tools.some(f => f.startsWith('tools/test/')) ? all() : []
+  const own = tools.map(f => f.endsWith('.test.mjs') ? f : f.replace(/\.mjs$/, '.test.mjs')), parts = tools.some(f => f.startsWith('tools/test/') && !f.endsWith('.test.mjs')) ? all() : []
   return [...new Set([...ALWAYS, ...own, ...parts])].filter(f => there(f) && !COMPILES.test(f))
 }
 /** 0 when they pass. */

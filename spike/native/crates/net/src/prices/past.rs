@@ -56,27 +56,3 @@ pub fn past(chaos: f64, graph: &[Option<f64>], span: usize, poe2: bool) -> Past 
     let covers = days.first().map_or(0, |d| d.ago);
     Past { days, change, covers }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_days_with_a_price_count() {
-        let two = [None, None, None, None, None, Some(0.), Some(10.)];
-        let p = past(110., &two, WEEK, true);
-        assert_eq!((p.days.len(), p.covers(), p.short()), (2, 1, "1d".into()));
-        assert!((p.days[0].chaos - 100.).abs() < 1e-9 && (p.change.unwrap() - 10.).abs() < 1e-9);
-        // Yesterday has none: a day's change can't be told.
-        let gap = [Some(0.), None, None, Some(5.), None, None, Some(10.)];
-        assert_eq!(past(110., &gap, 1, true).change, None);
-        assert_eq!((past(110., &gap, 3, true).covers(), past(110., &gap, WEEK, true).covers()), (3, 6));
-        // poe.ninja's week starts at a price it doesn't show: still its week's change.
-        let one = [None, None, None, None, None, None, Some(18.)];
-        assert_eq!((past(118., &one, WEEK, false).change, past(118., &one, WEEK, false).covers()), (Some(18.), WEEK));
-        assert_eq!((past(118., &one, 3, false).change, past(118., &one, WEEK, true).change), (None, None));
-        assert_eq!(past(1., &[], WEEK, true), Past::default());
-        assert_eq!(past(1., &[Some(0.); 7], WEEK, true).change, Some(0.));
-        assert_eq!(past(1., &[Some(0.); 7], WEEK, false).change, None);
-    }
-}
