@@ -10,8 +10,8 @@ How the native app is made: `CLAUDE.md`, "How a feature is made here". This file
 
 Every pull request runs `.github/workflows/test.yml`: unit tests
 (`cd renderer && npm test`), type checks, and the fake-game tests, where the
-real app runs against a fake Path of Exile (hotkeys, clipboard, Client.txt,
-screenshots and OCR). See [testing/README.md](testing/README.md) for how to
+pages and the old app's background code run against a fake Path of Exile
+(hotkeys, clipboard, Client.txt, screenshots and OCR). See [testing/README.md](testing/README.md) for how to
 run them and add scenarios.
 
 ## Checks while playing
@@ -166,10 +166,9 @@ Guy edits the landing page's texts and features on a private artifact page, buil
 # Releasing Woke PoE Trade (woke)
 
 The app ships as "Woke PoE Trade": its own app id, data folder
-(`%APPDATA%\woke-poe-trade`) and update feed (this repo's GitHub releases), so
-it never mixes with a normal Awakened PoE Trade install. On first run it copies
-data from `%APPDATA%\awakened-poe-trade` when that folder belongs to an earlier
-build of this app (or just the settings when it's plain APT).
+(`%LOCALAPPDATA%\woke-poe-trade`) and update feed (this repo's `native-feed` branch), so
+it never mixes with a normal Awakened PoE Trade install. On first run it brings
+over what the old app saved in `%APPDATA%`.
 
 How a version is built and put out: `spike/native/packaging/release/README.md`.
 
@@ -209,7 +208,7 @@ one, see `main/ocr-files/README.md`. Files marked `retired` there (OpenCV) are f
 
 Useful flags: `--setup` opens the first-run setup window again, `--no-updates`
 turns off update downloads. Crash reports are saved in
-`%APPDATA%\woke-poe-trade\crash-reports`.
+`%LOCALAPPDATA%\woke-poe-trade\crash-reports`.
 
 # A new league (woke)
 
@@ -243,5 +242,5 @@ By hand, once the league is out (one Event Horizon ticket each):
 - [ ] Flip weights (`woke/scarab-flip/family-weights.ts`) when threads, orbs or oils change.
 - [ ] Mechanics cheat sheets and the Betrayal board (`woke/mechanics/`), boss areas (`woke/shared/boss-areas.ts`) and essences (`woke/essence-scan/essences.ts`) when the league changes them.
 - [ ] The last league's poe.ninja history file into the investment tool, once poe.ninja posts it.
-- [ ] Code that only a release ships (the four items above, client_strings.js): tag a patch release.
-- [ ] The league's first release: `<major>.<league>.0` (see **Version numbers**), and the league's patch in `renderer/src/web/woke/shared/leagues.json`.
+- [ ] Code that only a release ships (the four items above, client_strings.js): goes out with the next release.
+- [ ] The league's number in `renderer/src/web/woke/shared/leagues.json`, before its first release (see **Version numbers**).
