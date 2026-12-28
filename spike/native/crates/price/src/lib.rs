@@ -3,6 +3,7 @@
 
 pub mod actions;
 pub mod add;
+pub mod add_list;
 pub mod filters;
 pub mod frame;
 pub mod look;

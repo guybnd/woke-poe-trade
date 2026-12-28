@@ -50,7 +50,7 @@ pub fn chips(map: bool, poe2: bool) -> Vec<AddedModKind> {
 pub struct Entry {
     pub stat_ref: String,
     /// Its wordings in lower case.
-    hay: String,
+    pub(crate) hay: String,
     ids: [Vec<String>; COUNT],
     /// One choice of a stat that has several ("Legacy of Ruby"): its number on the trade site.
     pub option: Option<f64>,
@@ -188,7 +188,7 @@ impl Gear {
             amulet: item.category == Some(ItemCategory::Amulet), temple: false,
         }
     }
-    fn has(&self, e: &Entry, kind: AddedModKind) -> bool {
+    pub(crate) fn has(&self, e: &Entry, kind: AddedModKind) -> bool {
         if !self.temple && e.of.starts_with(ROOM) { return false }
         let ids = e.ids(kind);
         !ids.is_empty() && (kind != Rune || !ids.iter().all(|id| self.off.contains(id)))
@@ -204,7 +204,7 @@ impl Gear {
 #[derive(Debug, Clone)]
 pub struct Hit {
     /// Its place in the index.
-    at: usize,
+    pub(crate) at: usize,
     pub kind: AddedModKind,
     /// Found by the name of a rune or soul core.
     pub rune: Option<Arc<runes::RuneLine>>,
@@ -234,6 +234,8 @@ fn starts(hay: &str, word: &str) -> bool {
 
 impl Index {
     pub fn entry(&self, hit: &Hit) -> &Entry { &self.entries[hit.at] }
+    /// The stats that have this kind, each with its place.
+    pub(crate) fn having(&self, kind: AddedModKind) -> impl Iterator<Item = (usize, &Entry)> { self.entries.iter().enumerate().filter(move |(_, e)| !e.ids(kind).is_empty()) }
     pub(crate) fn stat_ref(&self, at: usize) -> &str { &self.entries[at].stat_ref }
     /// Every wording (`suggest::key`) of a stat with an explicit version, to its place.
     pub(crate) fn explicit_by_key(&self) -> &HashMap<String, usize> {
@@ -263,11 +265,13 @@ impl Index {
 
     /// Every typed word must be in the stat's text. Words at a word's start
     /// first, then totals, then the shorter text. `only`: one kind.
-    pub fn search(&self, query: &str, only: Option<AddedModKind>, gear: &Gear, build: &[String]) -> Vec<Hit> {
+    pub fn search(&self, query: &str, only: Option<AddedModKind>, gear: &Gear, build: &[String]) -> Vec<Hit> { self.search_up_to(SHOWN, query, only, gear, build) }
+    /// The same, up to so many lines.
+    pub fn search_up_to(&self, shown: usize, query: &str, only: Option<AddedModKind>, gear: &Gear, build: &[String]) -> Vec<Hit> {
         let ws = words(query);
         if ws.is_empty() { return vec![] }
         let mut out = if matches!(only, None | Some(Rune)) { self.runes_named(&ws, gear) } else { vec![] };
-        out.truncate(SHOWN);
+        out.truncate(shown);
         let named = out.len();
         let mut hits: Vec<(usize, usize)> = self.entries.iter().enumerate()
             .filter(|(_, e)| match only { Some(k) => gear.has(e, k), None => KINDS.iter().any(|k| gear.has(e, k.0)) })
@@ -286,7 +290,7 @@ impl Index {
         let beside = |v: &[Hit], h: &Hit| v.last().is_some_and(|l| { let (l, h) = (self.entry(l), self.entry(h)); h.few && h.of == l.of });
         let mut last: Vec<Hit> = Vec::new();
         for (at, _) in hits {
-            if out.len() >= SHOWN && last.len() >= SHOWN + FEW { break }
+            if out.len() >= shown && last.len() >= shown + FEW { break }
             let e = &self.entries[at];
             let kinds = KINDS.iter().map(|k| k.0).filter(|k| only.is_none_or(|o| o == *k) && gear.has(e, *k)).map(|k| Hit { unusual: gear.unusual(e, k), ..Hit::of(at, k) });
             // A choice is one line, as there are many: its other kinds are under their chips.
@@ -294,14 +298,14 @@ impl Index {
             for h in kinds {
                 if e.option.is_some() && !h.unusual && std::mem::replace(&mut told, true) { continue }
                 if h.unusual { if e.option.is_none() || h.kind == Explicit || only.is_some() { last.push(h) } }
-                else if out.len() < SHOWN || beside(&out, &h) { out.push(h) }
+                else if out.len() < shown || beside(&out, &h) { out.push(h) }
             }
         }
         // The unusual lines keep a few places at the end.
         let whole = |v: &[Hit], n: usize| { let mut n = n.min(v.len()); while n > 0 && n < v.len() && beside(&v[..n], &v[n]) { n += 1 } n };
-        let cut = out.len().min(named.max(SHOWN - last.len().min(UNUSUAL_SHOWN)));
+        let cut = out.len().min(named.max(shown - last.len().min(UNUSUAL_SHOWN)));
         out.truncate(whole(&out, cut));
-        last.truncate(whole(&last, SHOWN - cut));
+        last.truncate(whole(&last, shown - cut));
         out.extend(last);
         out
     }
@@ -450,6 +454,15 @@ pub fn toggle_not(f: &mut ItemFilters, at: usize) {
     let to = groups.iter().find(|g| Some(g.id) == was && fits(g)).or_else(|| groups.iter().find(fits)).map(|g| g.id);
     let to = to.unwrap_or_else(|| { let id = add_group(f); if !left_out { set_type(f, id, AddedGroupType::Not) } id });
     move_to(f, at, to);
+}
+/// The numbers of a group's mods as its type wants them: gone in a Not, and back with any other.
+pub fn numbers_follow(f: &mut ItemFilters, group: u32) {
+    let groups = groups_of(f);
+    let not = groups.iter().any(|g| g.id == group && g.kind == AddedGroupType::Not);
+    for m in f.added_mods.iter_mut().filter(|m| home(m, &groups) == group) {
+        if not && (m.min.is_some() || m.max.is_some()) { m.before_not = Some(BeforeNot { group, min: m.min.take(), max: m.max.take() }) }
+        else if !not && let Some(was) = m.before_not.take_if(|b| b.group == group) { (m.min, m.max) = (was.min, was.max) }
+    }
 }
 pub fn set_type(f: &mut ItemFilters, id: u32, to: AddedGroupType) {
     let range = |t| (t == AddedGroupType::Count, is_weighted(t));

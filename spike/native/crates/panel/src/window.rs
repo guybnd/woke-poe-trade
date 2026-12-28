@@ -26,6 +26,7 @@ impl Panel {
     /// search, or the line being added. False: there was nothing. The window that holds
     /// the check asks too: a click on a menu's button leaves the keyboard outside of it.
     pub fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.shut_pop(w, cx) { return true }
         if self.item_menu.take().is_some() | self.menu.take().is_some() || self.magic_menu.take().is_some() || self.cluster.take().is_some() { cx.notify(); return true }
         if self.shut_save(cx) || self.shut_unit_menu(cx) || self.shut_online(cx) || self.shut_map_parts(w, cx) { return true }
         if self.frame.shut() || self.shut_picker(w, cx) { cx.notify(); return true }
@@ -63,8 +64,11 @@ impl Render for Panel {
         // Until one of several uniques is picked there is no item to show or price: only the pick.
         let asking = self.asks_which();
         // Each on its own: a fault in one leaves the others.
-        let head = cx.part(self, window, |t, w, cx| t.header(w, cx));
-        let mods = cx.part(self, window, |t, w, cx| t.mods(w, cx));
+        let whole = !asking && self.as_tooltip();
+        let item = if whole { cx.part_if_any(self, window, |t, w, cx| Some(t.tooltip_view(w, cx))) } else { None };
+        let pop = if whole { cx.part_if_any(self, window, |t, w, cx| t.pop_layer(w, cx)) } else { None };
+        let head = (!whole).then(|| cx.part(self, window, |t, w, cx| t.header(w, cx)));
+        let mods = (!whole).then(|| cx.part(self, window, |t, w, cx| t.mods(w, cx)));
         let maps = cx.part_if_any(self, window, |t, w, cx| t.map_strips(w, cx));
         let search = cx.part_if_any(self, window, |t, _, cx| t.search_row(cx));
         let results = cx.part_if_any(self, window, |t, w, cx| t.results(w, cx));
@@ -91,21 +95,22 @@ impl Render for Panel {
         let content = div().flex().flex_col().children(unid)
             .when(!asking, |d| d.child(div().p(px(16.)).pt(px(5.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
                 .child(div().placed("filters").debug_selector(|| "filters".into()).on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
-                    .child(head).children(chart).children(maps)
+                    .children(head).children(item).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
-                    .child(div().relative().child(mods).children(mods_spot)))
+                    .child(div().relative().children(mods).children(mods_spot)))
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line())));
         // The bar for a new price stays in view under a long list.
         shell(self, &scroll, rate, right, content, listed, note.map(|n| (self.noted, n)), window, cx)
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.back_out(w, cx) {}
                 // Out of the box typed in first; the next one closes the check.
                 else if w.context_stack().iter().any(|c| c.contains("Field")) { w.blur(cx) } else { cx.propagate() }))
+            .capture_any_mouse_down(cx.listener(|this, e, w, cx| this.press_beside(e, w, cx)))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .children(self.drag_beyond(cx))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
-            .children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(runes_card).children(magic_menu).children(save).children(tour)
+            .children(pop).children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(runes_card).children(magic_menu).children(save).children(tour)
     }
 }

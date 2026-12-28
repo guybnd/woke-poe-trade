@@ -63,6 +63,13 @@ pub mod ties;
 mod tables;
 mod tier_tip;
 mod slider;
+mod tooltip;
+mod tooltip_add;
+mod tooltip_bar;
+mod tooltip_box;
+mod tooltip_item;
+mod tooltip_line;
+mod tooltip_map;
 mod stat_tiles;
 mod valdo_strip;
 mod strips;
@@ -157,6 +164,8 @@ enum Drag {
     Slide { row: RowId, end: End, track: Bounds<Pixels>, /** It set a number. */ moved: bool },
     /// Down the rows: each from the first to the last is marked with what letting go makes it.
     Paint { first: RowId, last: RowId, on: bool },
+    /// Along a line of the tooltip look, or its number or slider.
+    Along { id: tooltip::LineId, end: End, grab: tooltip::Grab, /** By the right button. */ right: bool, from: Point<Pixels>, track: Bounds<Pixels>, reach: Option<std::rc::Rc<woke_price::look::reach::Reach>>, /** The number it began at. */ first: Option<f64>, moved: bool },
 }
 
 pub struct Panel {
@@ -242,6 +251,7 @@ pub struct Panel {
     worth: worth::Worth,
     oils: row_parts::Oils,
     tip_line: row_parts::TipLine,
+    tooltip: tooltip::Tooltip,
     /// Which of the item's unread lines the trade site just has no filter for.
     no_trade: Vec<bool>,
 }
@@ -262,11 +272,12 @@ impl Panel {
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
             drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), who_at: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: maps::Maps::opened(plain), extras: Default::default(),
-            worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
+            worth: Default::default(), oils: Default::default(), tip_line: Default::default(), tooltip: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };
         panel.seller = panel.kit.player().seller;
         panel.ceilings = panel.start_ceilings();
+        panel.pick_quality();
         panel.lay_out();
         panel.reroll();
         panel
@@ -337,7 +348,7 @@ impl Panel {
                 let v = field.read(cx).value();
                 this.set_number(id, v, cx);
             }
-            FieldEvent::Submit => this.search(false, false, cx),
+            FieldEvent::Submit => { this.settle(id, cx); this.search(false, false, cx) }
             FieldEvent::Step(up) => this.step(id, *up, cx),
             FieldEvent::Rest => {}
             // However it was reached: typing in it turns it on.

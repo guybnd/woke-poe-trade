@@ -28,7 +28,7 @@ pub const PROPS: [(&str, &str); 12] = [
     ("Effect", "item.map_magic_monsters"),
     ("Revives", "item.map_revives"),
 ];
-pub(super) fn label_of(f: &StatFilter) -> Option<&'static str> {
+pub fn label_of(f: &StatFilter) -> Option<&'static str> {
     let id = f.trade_id.first()?;
     PROPS.iter().find(|(_, p)| p == id).map(|(l, _)| *l)
 }

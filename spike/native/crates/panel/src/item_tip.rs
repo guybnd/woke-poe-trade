@@ -196,6 +196,13 @@ fn ring(colour: char) -> Div {
         }
     }).size_full())
 }
+/// The same small enough for a line of text.
+pub(crate) fn small_sockets(colours: &[char]) -> Div {
+    div().flex().items_center().children(colours.iter().enumerate().map(|(i, ch)| {
+        let ink = match ch { 'r' => c(0xc8463d), 'g' => c(0x59a64a), 'b' => c(0x4a78d0), _ => c(0xd9d4c8) };
+        div().flex().items_center().when(i > 0, |d| d.child(div().w(px(4.)).h(px(2.)).bg(c(0xa8884f)))).child(div().size(px(9.)).rounded_full().border_2().border_color(ink).bg(c(0x050403)))
+    }))
+}
 fn socket_group(colours: &[char]) -> Div {
     let linked = colours.len() > 1;
     let mut row = div().flex().flex_none().items_center().when(linked, |d| {

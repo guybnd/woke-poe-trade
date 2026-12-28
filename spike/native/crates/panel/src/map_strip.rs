@@ -34,13 +34,14 @@ impl Panel {
     pub(crate) fn map_strips(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let worth = self.nightmare_strip(cx);
         let parts: Vec<AnyElement> = if self.maps.board.is_some() {
-            vec![self.map_board(worth, window, cx)]
+            // As the tooltip the item's own lines are the box.
+            if self.as_tooltip() { worth.into_iter().collect() } else { vec![self.map_board(worth, window, cx)] }
         } else if self.maps.facts.is_some() {
             vec![self.map_strip(worth, window, cx)]
         } else {
             [self.tablet_board(window, cx), self.poe2_strip(cx), self.valdo_strip(window, cx), worth].into_iter().flatten().collect()
         };
-        if parts.is_empty() { return None }
+        if parts.is_empty() { return self.map_menu(cx) }
         Some(div().flex().flex_col().gap(px(8.)).pt(px(8.)).children(parts).children(self.map_menu(cx)).into_any_element())
     }
 

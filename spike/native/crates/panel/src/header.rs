@@ -194,8 +194,14 @@ impl Panel {
                 })).into_any_element());
         }
         out.extend(self.many_chip(cx));
+        out.extend(self.odd_switches(true, cx));
+        out
+    }
+    /// What only some items have: a copy's own base, foil, mirrored, split. `base`: with "As base".
+    pub(crate) fn odd_switches(&self, base: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let (f, mut out) = (&self.preset().filters, vec![]);
         // The base's price is this button as well, where there is one.
-        if self.can_price_as_base() && !self.has_base_price() {
+        if base && self.can_price_as_base() && !self.has_base_price() {
             out.push(chip("as-base", self.facts.base).child("As base")
                 .tooltip(tip("Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo."))
                 .on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());

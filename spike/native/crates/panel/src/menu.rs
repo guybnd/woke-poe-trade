@@ -124,6 +124,15 @@ impl Panel {
         let id = woke_price::actions::rows(self.stats()).find(|r| r.text.contains(text)).map(|r| r.id);
         let keys = Keys { ctrl: what == "only", alt: what == "not" };
         match (what, id) {
+            // The tooltip look: on, with Alt held, with the mouse on a line, with a number's box open.
+            ("tooltip", _) => { self.tooltip.style = Some(text != "off"); self.changed(cx) }
+            ("catalyst", _) => self.turn_catalyst(cx),
+            ("alt", _) => { self.tooltip.alt = Some(text != "off"); cx.notify() }
+            ("hover", Some(id)) => { self.tooltip.hover = Some(id); cx.notify() }
+            ("box", Some(id)) => self.open_pop(super::tooltip::Pop::Number(super::tooltip::LineId::Row(id)), window, cx),
+            ("find" | "find-cat" | "find-group" | "find-pick" | "find-own", _) => self.finder_step(what, text, window, cx),
+            ("shut-box", _) => { self.shut_pop(window, cx); }
+            ("rarity-box", _) => self.open_pop(super::tooltip::Pop::Rarity, window, cx),
             ("click" | "only" | "not", Some(id)) => self.click(id, keys, cx),
             ("fold", Some(id)) => self.edit(cx, |p| p.fold_group(id)),
             ("unfold", Some(id)) => self.toggle_unfold(id, cx),

@@ -139,7 +139,7 @@ pub(super) fn read(data: &GameData, item: &Value, tip: TipItem, place: &Place, w
             view.add([pool].into_iter().filter(|g| !g.is_empty()).collect(), window);
         }
         let flavour = name_facts::flavour(data, tips, name);
-        if !flavour.is_empty() {
+        if !flavour.is_empty() && item["noFlavour"] != true {
             let face = Face { italic: true, ..LINE_FACE };
             view.push(Block::Lines(flavour.iter().map(|l| Rc::new(lay(&[span(l.as_str(), face, view.look.flavour())], face, view.max - 2. - 28., false, window))).collect()), window);
         }

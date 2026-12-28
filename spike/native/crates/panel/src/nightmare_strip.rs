@@ -49,7 +49,7 @@ fn reward_row(data: &Arc<GameData>, panel: Option<&Panel>, rates: &Rates, i: usi
             .child(div().placed("words").when(fit, |d| d.min_w_0().truncate()).map(|d| match (&r.reward.items[..], panel) {
                 // The picture may only stand for it: a tooltip and a menu are for a reward that is that one item.
                 ([one], Some(p)) => p.names_item(d, one.name.clone()),
-                ([one], None) => d.tooltip(super::by_name::name_tip(data, one.name.clone())),
+                ([one], None) => d.tooltip(super::by_name::in_check::name_tip(data, one.name.clone())),
                 _ => d.tooltip(tip(r.reward.text.clone())),
             }).child(r.reward.text.clone()))
             .when(r.reward.rare, |d| d.child(div().flex_none().px(px(3.)).text_size(XS).text_color(UNIQUE).border_1().border_color(UNIQUE).rounded(px(2.)).child("rare"))))

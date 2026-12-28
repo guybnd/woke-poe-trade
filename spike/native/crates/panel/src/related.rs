@@ -5,7 +5,7 @@ use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
-use super::by_name::name_tip;
+use super::by_name::in_check::name_tip;
 use super::item_tip::{inspect::with_menu, item_tip, words_tip};
 use super::ninja::{About, coin_file, price_text as with_coins};
 use gpui::{AnyElement, Context, Div, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Task, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, relative};

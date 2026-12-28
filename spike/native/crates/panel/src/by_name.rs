@@ -67,6 +67,28 @@ pub(crate) fn rolled(data: &GameData, info: &Arc<BaseType>, identified: bool) ->
     virtual_unique(data, info, mods.as_ref(), identified)
 }
 
+/// The same tooltips as the price check has them: never with a unique's flavour text.
+pub(crate) mod in_check {
+    use super::*;
+    thread_local! { static ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
+    pub(super) fn on() -> bool { ON.get() }
+    fn with(make: impl FnOnce() -> AnyView) -> AnyView {
+        let was = ON.replace(true);
+        let made = make();
+        ON.set(was);
+        made
+    }
+    pub(crate) fn name_tip(data: &Arc<GameData>, name: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let tip = super::name_tip(data, name);
+        move |w, cx| with(|| tip(w, cx))
+    }
+    pub(crate) fn kind_tip(data: &Arc<GameData>, of: &Named) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let tip = super::kind_tip(data, of);
+        move |w, cx| with(|| tip(w, cx))
+    }
+    pub(crate) fn bare_name(data: &Arc<GameData>, name: &str, cx: &mut App) -> AnyView { with(|| super::bare_name(data, name, cx)) }
+}
+
 /// For `.tooltip(name_tip(data, "Iron Rune"))`.
 pub fn name_tip(data: &Arc<GameData>, name: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     priced_tip(data, name, None)
@@ -129,6 +151,8 @@ struct NameTip {
     name: String,
     info: Option<Arc<BaseType>>,
     shop: Option<Shop>,
+    /// In the price check: no flavour text.
+    in_check: bool,
     /// Which copy of a gem.
     version: Option<Version>,
     /// What the files say of it past its own text.
@@ -232,25 +256,26 @@ impl NameTip {
             cx.spawn(async move |this, cx| { let read = read.await; let _ = this.update(cx, |this, cx| { (this.under, this.slots, (this.facts, this.list)) = read; this.plain = None; cx.notify() }); }).detach();
         }
         let shop = shop.or_else(|| cx.try_global::<Ties>().and_then(Shop::now));
-        NameTip { data, name, info, shop, version, facts: vec![], list: None, more: vec![], waits: false, price, range: None, count, at_base: None, note: None, instead: None, stands: None, gear: None, under: String::new(), slots: vec![], whole: None, plain: None }
+        NameTip { data, name, info, shop, in_check: in_check::on(), version, facts: vec![], list: None, more: vec![], waits: false, price, range: None, count, at_base: None, note: None, instead: None, stands: None, gear: None, under: String::new(), slots: vec![], whole: None, plain: None }
     }
     fn unique(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         let info = self.info.as_ref().filter(|i| i.namespace == Namespace::Unique)?;
         let tips = tips_ready(&self.data)?;
+        let whole = |mut item: serde_json::Value, window: &mut Window, cx: &mut App| { if self.in_check { item["noFlavour"] = true.into() } bare(&self.data, &item, window, cx) };
         // Of a pool of mods, the one its row is about.
         if let Some(own) = self.stands.as_ref().filter(|s| !s.over.is_empty()) {
             let m = ModLines { base: own.under.into(), explicits: own.over.iter().map(|l| l.iter().map(|p| p.0.as_str()).collect()).collect(), ..ModLines::default() };
-            return Some(bare(&self.data, &unique_json(&self.name, own.under, &m, None), window, cx));
+            return Some(whole(unique_json(&self.name, own.under, &m, None), window, cx));
         }
         // A Foulborn copy's own lines, not the plain unique's.
         // The lines are of the kind the price is for.
         let kind = self.price.as_ref().and_then(|p| p.kind());
         if self.name.starts_with("Foulborn ") && let Some((m, own)) = tips.uniques.get(&self.name).and_then(|t| foul_mods(t, kind)) {
-            return Some(bare(&self.data, &foul_json(&self.name, &m, &own, kind), window, cx));
+            return Some(whole(foul_json(&self.name, &m, &own, kind), window, cx));
         }
         let m = shown_mods(&self.data, &tips, info).or_else(|| (!name_facts::pool(&tips, &self.name).is_empty()).then(Default::default))?;
         let base = self.at_base.as_deref().unwrap_or(info.unique.as_ref().map_or("", |u| &u.base));
-        Some(bare(&self.data, &unique_json(&self.name, base, &m, None), window, cx))
+        Some(whole(unique_json(&self.name, base, &m, None), window, cx))
     }
     fn gem(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         if !self.data.is_poe2() { self.info.as_ref().filter(|i| i.namespace == Namespace::Gem)?; }

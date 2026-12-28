@@ -4,7 +4,7 @@ use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::ninja::{coin_file, price_text};
 use super::ties::{self, Undo};
-use super::by_name::name_tip;
+use super::by_name::in_check::name_tip;
 use super::item_tip::inspect::with_menu;
 use gpui::{AnyElement, AnyView, App, Context, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Window, anchored, deferred, div, prelude::*, px};
 use std::rc::Rc;

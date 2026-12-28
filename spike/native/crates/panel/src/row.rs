@@ -35,7 +35,7 @@ pub fn kind_colour(k: Kind) -> Rgba {
     }
 }
 
-fn word_colour(w: Word) -> Rgba {
+pub(crate) fn word_colour(w: Word) -> Rgba {
     c(match w {
         Word::Fire => 0xe05a3a,
         Word::Cold => 0x5aa8e8,
@@ -173,17 +173,20 @@ impl Panel {
         self.click(id, Keys { ctrl: e.modifiers().control, alt: e.modifiers().alt }, cx);
     }
 
+    /// The button went down on this row.
+    pub(crate) fn start_sweep(&mut self, id: RowId) { self.drag = self.row(id).map(|f| Drag::Paint { first: id, last: id, on: f.disabled }) }
     /// The held mouse is over this row: the sweep reaches to it, back or forth. Nothing changes before the button is up.
-    fn sweep(&mut self, id: RowId, e: &MouseMoveEvent, cx: &mut Context<Self>) {
+    pub(crate) fn sweep(&mut self, id: RowId, e: &MouseMoveEvent, cx: &mut Context<Self>) {
         let Some(Drag::Paint { last, .. }) = &mut self.drag else { return };
         // It was let go where the window didn't see it.
         if e.pressed_button != Some(MouseButton::Left) { self.drag = None; return cx.notify() }
         if *last != id { *last = id; cx.notify() }
     }
     /// The held mouse went from one row to another.
-    fn sweeping(&self) -> bool { matches!(self.drag, Some(Drag::Paint { first, last, .. }) if first != last) }
+    pub(crate) fn sweeping(&self) -> bool { matches!(self.drag, Some(Drag::Paint { first, last, .. }) if first != last) }
     /// The rows a sweep can cover, from the top down. A group takes no part in it.
     pub(crate) fn sweepable(&self) -> Vec<RowId> {
+        if self.as_tooltip() { return self.tip_rows() }
         self.layout.lines.iter().filter_map(|l| match l {
             Line::Row { at, .. } => match self.stats().get(*at)? { FilterOrGroup::Row(f) => Some(f.id), _ => None },
             _ => None,

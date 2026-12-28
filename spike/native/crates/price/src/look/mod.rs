@@ -5,7 +5,9 @@
 pub mod dps;
 pub mod kind;
 pub mod order;
+pub mod reach;
 pub mod slider;
 pub mod text;
 pub mod tiles;
+pub mod tooltip;
 pub mod unknown;

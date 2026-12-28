@@ -167,6 +167,19 @@
  "kinds": {},
  "news": [
   {
+   "id": "tooltip-price-check",
+   "since": "2.0.6",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: the price check can look like the item in the game: Settings, General, Item tooltip style",
+   "show": false
+  },
+  {
    "id": "last-searches",
    "since": "2.0.4",
    "games": [

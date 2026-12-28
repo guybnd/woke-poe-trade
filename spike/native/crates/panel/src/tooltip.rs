@@ -1,0 +1,319 @@
+//! The price check drawn as the item's own tooltip: a second way to see and touch the same search. Off unless the
+//! player turns it on, and only for items it knows how to draw: the rest keep the usual layout.
+use super::numbers::{End2, NumberBox};
+use super::{Drag, Panel};
+use gpui::{AnyElement, Bounds, ElementId, InteractiveElement, ParentElement, Stateful, Context, MouseDownEvent, MouseMoveEvent, Pixels, Point, Window, div, prelude::*, px};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+use woke_core::parser::meta::ItemCategory;
+use woke_price::actions::Action;
+use woke_price::look::reach::{Goes, Reach, pushed};
+use woke_price::look::slider::End;
+use woke_price::look::tooltip::Tip;
+use woke_price::*;
+use woke_ui::places::Placed as _;
+
+/// Placed, and found by the same name in this module's tests.
+pub(crate) trait Marked: InteractiveElement + ParentElement {
+    fn marked(self, id: impl Into<ElementId>) -> Stateful<Self> { let id = id.into(); let name = id.to_string(); self.placed(id).debug_selector(move || name) }
+}
+impl<E: InteractiveElement + ParentElement> Marked for E {}
+
+/// What a line of it stands for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum LineId { Row(RowId), /** One of the item's own numbers: item level, required level. */ Head(super::numbers::Num), /** A mod added by hand, by its place. */ Added(usize), Group(u32) }
+impl LineId {
+    pub fn number(self, end: End2) -> NumberBox {
+        use super::numbers::AddBox;
+        let min = end == End2::Min;
+        match self {
+            LineId::Row(id) => NumberBox::Row(id, end),
+            // The level needed is asked as at most.
+            LineId::Head(n) => NumberBox::Head(n, !min && n != super::numbers::Num::RequiredLevel),
+            LineId::Added(i) => NumberBox::Add(if min { AddBox::Min(i) } else { AddBox::Max(i) }),
+            LineId::Group(g) => NumberBox::Add(if min { AddBox::GroupMin(g) } else { AddBox::GroupMax(g) }),
+        }
+    }
+}
+/// What is open over it, one at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Pop { Number(LineId), Rarity, /** "Add a mod". */ Add, /** The saved searches the bar has no room for. */ Farms, /** The types a group can have. */ Kind(u32) }
+
+/// Where the mouse went down for a drag along a line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Grab { /** The line: its number follows the pointer. */ Line, /** A number, which moves by as much as the mouse does. */ Number(End2), /** The slider of the open box. */ Slider }
+
+/// A min and a max.
+pub(crate) type Ends = [Option<f64>; 2];
+
+/// The part of a panel this look has for itself.
+#[derive(Default)]
+pub(crate) struct Tooltip {
+    /// Tests and pictures: the look on or off, and Alt held.
+    pub style: Option<bool>,
+    pub alt: Option<bool>,
+    /// Pictures: the line under the mouse.
+    pub hover: Option<RowId>,
+    pub tip: Option<Rc<Tip>>,
+    pub pop: Option<Pop>,
+    /// Where the open box was drawn, and each thing that opens one.
+    pub pop_at: Rc<Cell<Bounds<Pixels>>>,
+    pub spots: Rc<RefCell<HashMap<Pop, Bounds<Pixels>>>>,
+    /// Where each number stands now.
+    pub cells: Rc<RefCell<Vec<(LineId, Bounds<Pixels>)>>>,
+    /// Where the item was drawn.
+    pub item_at: Rc<Cell<Bounds<Pixels>>>,
+    /// "Add a mod" as it was last open, and what it knows of the item.
+    pub finder: Option<super::tooltip_add::Finder>,
+    pub mods: Option<super::tooltip_add::Known>,
+    /// A map's own mods, by the rows they are drawn on, and its saved searches with no room on the bar.
+    pub map_rows: super::tooltip_map::MapRows,
+    pub farms: Vec<woke_price::maps::board::Farm>,
+    /// The mods stand as they were rolled, before a catalyst: each number that went down for it, as it was and as it is.
+    pub raw: Option<HashMap<RowId, [Ends; 2]>>,
+    /// Lines taken off with their x.
+    pub gone: Vec<RowId>,
+}
+
+/// About a click's worth of movement: under it the mouse didn't drag.
+const DRAG_FROM: f32 = 4.;
+
+impl Panel {
+    /// The new look is on, and the item is one it draws.
+    pub(crate) fn as_tooltip(&self) -> bool { self.tooltip.style.unwrap_or_else(|| self.kit.player().tooltip_look) && self.fits_tooltip() }
+    fn fits_tooltip(&self) -> bool {
+        use ItemCategory::*;
+        let (it, f) = (&self.item, &self.preset().filters);
+        let gear = it.category.as_ref().is_some_and(|c| c.is_weapon() || matches!(c, Helmet | BodyArmour | Gloves | Boots | Shield | Focus | Buckler | Quiver | Amulet | Belt | Ring | Jewel | AbyssJewel | Trap | Sceptre));
+        // A map's own box has to know it: without it, or for its name alone, it keeps the usual layout.
+        let map = it.category == Some(Map) && self.maps.board.as_ref().is_some_and(|b| !b.by_name && !b.bulk);
+        let odd = it.is_unidentified || it.mods_lost || !f.influences.is_empty() || f.picker.is_some() || f.mageblood.is_some();
+        (gear || map) && !odd && it.raw_text.contains("--------")
+    }
+    pub(crate) fn alt_held(&self, w: &Window) -> bool { self.tooltip.alt.unwrap_or_else(|| w.modifiers().alt) }
+
+    /// The item's lines, made once after each change.
+    pub(crate) fn tip(&mut self) -> Rc<Tip> {
+        if let Some(t) = &self.tooltip.tip { return t.clone() }
+        let opened = self.act(|p| p.open_totals());
+        let tip = Rc::new(look::tooltip::tooltip(&self.data, &self.item, self.stats(), &opened, self.hidden_too, self.tooltip.raw.is_some()));
+        self.tooltip.tip = Some(tip.clone());
+        tip
+    }
+    /// The rows a sweep can cover, as they stand.
+    pub(crate) fn tip_rows(&self) -> Vec<RowId> {
+        self.tooltip.tip.iter().flat_map(|t| t.lines()).filter_map(|l| self.stats().get(l.row?)).filter(|s| matches!(s, FilterOrGroup::Row(_))).map(|s| s.head().id).filter(|id| !self.tooltip.gone.contains(id)).collect()
+    }
+
+    // ---- the boxes over it ----
+
+    pub(crate) fn open_pop(&mut self, pop: Pop, w: &mut Window, cx: &mut Context<Self>) {
+        self.shut_menu();
+        self.tooltip.pop = Some(pop);
+        w.focus(&self.menu_focus, cx);
+        cx.notify();
+    }
+    /// A menu is open over the box: a mod's rating, an item's own.
+    pub(crate) fn has_menu(&self) -> bool { self.maps.menu.is_some() || self.item_menu.is_some() }
+    /// Shuts it and nothing else. False: none was open.
+    pub(crate) fn shut_pop(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        let open = self.tooltip.pop.take().is_some();
+        if open { w.blur(cx); cx.notify() }
+        open
+    }
+    /// Any press in the window while a box is open. It only shuts the box, unless it is in it or on another number.
+    pub(crate) fn press_beside(&mut self, e: &MouseDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(open) = self.tooltip.pop else { return };
+        // A menu opened from it can reach past it.
+        if self.tooltip.pop_at.get().contains(&e.position) || self.has_menu() { return }
+        let on = self.tooltip.cells.borrow().iter().find(|(_, b)| b.contains(&e.position)).map(|s| Pop::Number(s.0));
+        self.shut_pop(w, cx);
+        if e.button != gpui::MouseButton::Left || on.is_none_or(|p| p == open) { cx.stop_propagation() }
+    }
+
+    // ---- what a line does ----
+
+    pub(crate) fn reach_of(&mut self, id: LineId) -> Option<Reach> {
+        match id {
+            LineId::Row(id) => { let raw = self.tooltip.raw.is_some(); self.act(|p| p.row(id).cloned().and_then(|f| p.reach_as(&f, raw))) }
+            LineId::Added(at) => self.added_reach(at),
+            LineId::Group(g) => self.group_reach(g),
+            LineId::Head(n) => {
+                let v = self.num(n)?.value;
+                let most = self.ceiling(n);
+                let mut r = Reach::count(if n == super::numbers::Num::Quality { 0. } else { 1. }, if most.is_finite() { most } else { v * 1.25 + 2. }, v);
+                // The level needed is asked as at most.
+                if n == super::numbers::Num::RequiredLevel { r.goes = Goes::Down }
+                Some(r)
+            }
+        }
+    }
+    /// A click on a line: picked or not. An excluded one is only no longer excluded.
+    pub(crate) fn tip_click(&mut self, id: RowId, only: bool, cx: &mut Context<Self>) {
+        if self.dragged() { return }
+        use woke_price::maps::State;
+        if !only && (self.turn_map_row(id, |now| if now == State::Any { State::Has } else { State::Any }, cx) || self.turn_map_number(id, cx)) { return }
+        let (not, off) = self.row(id).map_or((false, false), |f| (f.not, f.disabled));
+        let group = self.stats().iter().position(|s| matches!(s, FilterOrGroup::Group(g) if g.meta.id == id));
+        self.edit(cx, |p| if only { p.search_only(id) } else if let Some(at) = group { p.click_group(at) } else if not {
+            p.run_from_menu(id, Action::Exclude);
+            // Left out but switched off, it looks like any other: a click asks for it.
+            if let Some(f) = p.row_mut(id) { f.disabled = !off }
+        } else if p.row(id).is_some_and(look::tiles::is_header_row) { p.click_tile(id, Default::default()) } else { p.tick(id) });
+    }
+    /// A middle click: left out, or no longer.
+    pub(crate) fn tip_exclude(&mut self, id: RowId, cx: &mut Context<Self>) {
+        use woke_price::maps::State;
+        if self.turn_map_row(id, |now| if now == State::Not { State::Any } else { State::Not }, cx) { return }
+        self.edit(cx, |p| match p.row_mut(id) { Some(f) if f.not && f.disabled => f.disabled = false, _ => p.run_from_menu(id, Action::Exclude) })
+    }
+    /// The x: the line goes, and with it what it searched.
+    pub(crate) fn tip_remove(&mut self, id: RowId, cx: &mut Context<Self>) {
+        if !self.turn_map_row(id, |_| woke_price::maps::State::Any, cx) { self.edit(cx, |p| {
+            if p.row(id).is_some_and(|f| f.not) { p.run_from_menu(id, Action::Exclude) }
+            if let Some(f) = p.row_mut(id) { f.disabled = true }
+        }) }
+        self.tooltip.gone.push(id);
+        cx.notify();
+    }
+    /// The Q20 chip: what is asked for goes between the roll with the catalyst and the one without.
+    pub(crate) fn turn_catalyst(&mut self, cx: &mut Context<Self>) {
+        let was = self.tooltip.raw.take();
+        let mut kept = HashMap::new();
+        for f in self.preset_mut().stats.iter_mut().filter_map(|s| match s { FilterOrGroup::Row(f) => Some(f), _ => None }) {
+            let Some(by) = woke_price::actions::scope::raised_by(f).filter(|_| f.sources.len() == 1) else { continue };
+            let (id, k) = (f.id, 1. + by / 100.);
+            let Some(r) = &mut f.roll else { continue };
+            let whole = |v: f64, up: bool| if r.dp { (v * 100.).round() / 100. } else if up { (v + 1e-9).floor() } else { (v - 1e-9).ceil() };
+            let now = [r.min, r.max];
+            // A number nobody touched goes back to just what it was.
+            let to = match &was {
+                None => now.map(|v| v.map(|v| whole(v / k, false))),
+                Some(was) => match was.get(&id) { Some([before, after]) if *after == now => *before, Some(_) => now.map(|v| v.map(|v| whole(v * k, true))), None => now },
+            };
+            (r.min, r.max) = (to[0], to[1]);
+            if was.is_none() { kept.insert(id, [now, to]); }
+        }
+        if was.is_none() { self.tooltip.raw = Some(kept) }
+        self.changed(cx);
+    }
+    /// Rolls set for all lines count the catalyst: the numbers are those with it again.
+    pub(crate) fn with_catalyst(&mut self, cx: &mut Context<Self>) { if self.tooltip.raw.is_some() { self.turn_catalyst(cx) } }
+    /// Does this with the numbers as they are with the catalyst: new rows have them so.
+    pub(crate) fn at_full(&mut self, cx: &mut Context<Self>, act: impl FnOnce(&mut Self, &mut Context<Self>)) {
+        let raw = self.tooltip.raw.is_some();
+        self.with_catalyst(cx);
+        act(self, cx);
+        if raw { self.turn_catalyst(cx) }
+    }
+    /// Quality over 20% is asked for from the start: it costs, and few have it.
+    pub(crate) fn pick_quality(&mut self) {
+        let jewellery = self.item.category.as_ref().is_some_and(|c| c.is_jewellery());
+        if !self.as_tooltip() || jewellery { return }
+        for p in &mut self.presets.presets { if let Some(q) = p.filters.quality.as_mut().filter(|q| q.disabled && !q.suggested && q.value > 20.) { q.disabled = false } }
+    }
+    pub(crate) fn put_back(&mut self, cx: &mut Context<Self>) { self.tooltip.gone.clear(); cx.notify() }
+
+    // ---- drags ----
+
+    /// The mouse went from one line to another, or moved a number: letting go is no click.
+    pub(crate) fn dragged(&self) -> bool { self.sweeping() || matches!(self.drag, Some(Drag::Along { moved: true, .. })) }
+    pub(crate) fn grab_line(&mut self, id: LineId, grab: Grab, end: End, e: &MouseDownEvent, track: Option<Bounds<Pixels>>, cx: &mut Context<Self>) {
+        let right = e.button == gpui::MouseButton::Right;
+        let reach = self.reach_of(id);
+        // Along the line it's the end that asks for more of what is good.
+        let end = if grab == Grab::Line { reach.as_ref().map_or(end, |r| r.end_of(end)) } else { end };
+        let first = self.number(id.number(end.into()));
+        let Some(reach) = reach else {
+            if let (Grab::Line, LineId::Row(row)) = (grab, id) && end == End::Min { self.drag = Some(Drag::Paint { first: row, last: row, on: false }) }
+            if matches!(grab, Grab::Number(_)) { self.drag = Some(Drag::Along { id, end, grab, right, from: e.position, track: Bounds::default(), reach: None, first, moved: false }) }
+            return
+        };
+        let track = track.unwrap_or_else(|| self.track());
+        self.drag = Some(Drag::Along { id, end, grab, right, from: e.position, track, reach: Some(Rc::new(reach)), first, moved: false });
+        if grab == Grab::Slider { self.drag_along(e.position, cx) }
+        cx.notify();
+    }
+    /// Every line's bar runs across the item but for its ends.
+    fn track(&self) -> Bounds<Pixels> {
+        let b = self.tooltip.item_at.get();
+        Bounds::new(gpui::point(b.origin.x + px(BAR_SIDE), b.origin.y), gpui::size(b.size.width - px(2. * BAR_SIDE), px(3.)))
+    }
+    /// The held mouse is at this place.
+    pub(crate) fn drag_along(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let Some(Drag::Along { id, end, grab, right, from, track, reach, first, moved }) = &mut self.drag else { return };
+        let (dx, dy) = (f32::from(at.x - from.x), f32::from(at.y - from.y));
+        if !*moved && *grab != Grab::Slider {
+            // Down or up over the lines: that marks them, as in the usual layout.
+            if *grab == Grab::Line && !*right && dy.abs() >= DRAG_FROM && dy.abs() > dx.abs() && let LineId::Row(row) = *id {
+                self.drag = Some(Drag::Paint { first: row, last: row, on: false });
+                return cx.notify()
+            }
+            if dx.abs() < DRAG_FROM { return }
+        }
+        let Some(reach) = reach.clone() else { return };
+        *moved = true;
+        let (id, end, grab, wide) = (*id, *end, *grab, f32::from(track.size.width).max(1.));
+        let k = match grab {
+            Grab::Number(_) => reach.at(first.unwrap_or(if end == End::Min { reach.own.0 } else { reach.own.1 })) + f64::from(dx / wide),
+            _ => f64::from(f32::from(at.x - track.left()) / wide),
+        };
+        if grab != Grab::Slider { self.tooltip.pop = None }
+        let v = reach.value(k, end);
+        if self.number(id.number(end.into())) != v { self.push_number(id, end, v, cx) }
+        cx.notify();
+    }
+    /// Sets one end of a line, and takes the other along when it is in the way.
+    pub(crate) fn push_number(&mut self, id: LineId, end: End, v: Option<f64>, cx: &mut Context<Self>) {
+        let (at, other) = (id.number(end.into()), id.number(if end == End::Min { End2::Max } else { End2::Min }));
+        let was = self.number(other);
+        let (min, max) = if end == End::Min { pushed(None, was, end, v) } else { pushed(was, None, end, v) };
+        let to = if end == End::Min { max } else { min };
+        self.set_number(at, v, cx);
+        if other != at && to != was { self.set_number(other, to, cx) }
+    }
+    /// A number was typed: the other end goes along if it is in the way. Not with every key, as "1" is on the way to "120".
+    pub(crate) fn settle(&mut self, id: NumberBox, cx: &mut Context<Self>) {
+        use super::numbers::{AddBox, Num};
+        if !self.as_tooltip() { return }
+        let (line, end) = match id {
+            NumberBox::Row(id, end) => (LineId::Row(id), end),
+            NumberBox::Head(n, max) if n != Num::RequiredLevel => (LineId::Head(n), if max { End2::Max } else { End2::Min }),
+            NumberBox::Add(AddBox::Min(at)) => (LineId::Added(at), End2::Min),
+            NumberBox::Add(AddBox::Max(at)) => (LineId::Added(at), End2::Max),
+            NumberBox::Add(AddBox::GroupMin(g)) => (LineId::Group(g), End2::Min),
+            NumberBox::Add(AddBox::GroupMax(g)) => (LineId::Group(g), End2::Max),
+            _ => return,
+        };
+        let (min, max) = (self.number(line.number(End2::Min)), self.number(line.number(End2::Max)));
+        if let (Some(min), Some(max)) = (min, max) && min > max { let v = if end == End2::Min { min } else { max }; self.set_number(line.number(if end == End2::Min { End2::Max } else { End2::Min }), Some(v), cx) }
+    }
+    /// The button is up. A press on a number that didn't move opens its box.
+    pub(crate) fn drop_along(&mut self, id: LineId, grab: Grab, moved: bool, w: &mut Window, cx: &mut Context<Self>) {
+        if let (Grab::Number(end), false) = (grab, moved) {
+            self.open_pop(Pop::Number(id), w, cx);
+            if let Some((field, _)) = self.boxes.get(&id.number(end)) {
+                let field = field.clone();
+                w.focus(&gpui::Focusable::focus_handle(&field, cx), cx);
+                field.update(cx, |f, cx| f.select_all_text(cx));
+            }
+        }
+        cx.notify();
+    }
+    pub(crate) fn drag_moves(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) -> bool {
+        let along = matches!(self.drag, Some(Drag::Along { .. }));
+        if along { self.drag_along(e.position, cx) }
+        along
+    }
+
+    /// The window's part for the item: its tooltip and the bar under it.
+    pub(crate) fn tooltip_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let item = self.tooltip_item(window, cx);
+        let (bar, extras) = (self.tooltip_bar(window, cx), self.tooltip_extras(window, cx));
+        let finder = self.finder_layer(window, cx);
+        div().mx(px(-16.)).mt(px(-5.)).flex().flex_col().child(item).child(bar).children(finder).children(extras).into_any_element()
+    }
+}
+/// How far a line's bar is from its ends.
+pub(crate) const BAR_SIDE: f32 = 62.;
