@@ -210,7 +210,11 @@ pub(crate) fn filter_of(config: &Value, game: Game) -> Option<Value> {
     if !own["presets"].is_object() || !FILTER_FIELDS.iter().any(|k| *k != "presets" && own.get(*k).is_some()) {
         return None;
     }
-    Some(Value::Object(FILTER_FIELDS.iter().filter_map(|k| Some((k.to_string(), own.get(*k)?.clone()))).collect::<Map<_, _>>()))
+    let mut own = Value::Object(FILTER_FIELDS.iter().filter_map(|k| Some((k.to_string(), own.get(*k)?.clone()))).collect::<Map<_, _>>());
+    // An older version of that app may have been the last to run.
+    woke_loot::profiles::undrop(&mut own, if game == Game::Poe2 { woke_loot::tuning::Game::Poe2 } else { woke_loot::tuning::Game::Poe1 });
+    woke_loot::profiles::on_unless_off(&mut own);
+    Some(own)
 }
 
 fn filters(copy: &mut Copy, config: &Value) -> Result<(), String> {
