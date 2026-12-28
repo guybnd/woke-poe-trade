@@ -15,7 +15,7 @@ This skill folder holds:
 
 ## 0. Setup (once per machine)
 
-In woke-poe-trade the tools ship with this skill: `.claude/skills/pick-page/scripts/` and `assets/template.html`. Set `PICK_PLAYWRIGHT=testing` (from the repo root) to use the repo's own Playwright.
+In woke-poe-trade the tools ship with this skill: `.claude/skills/pick-page/scripts/` and `assets/template.html`. Set `PICK_PLAYWRIGHT` to the full path of the repo's `testing` folder (on Guy's PC `E:/Git/woke-poe-trade/testing`) to use the repo's own Playwright, after `npm ci` there. A relative path isn't found.
 
 1. Find the tools folder: the user's global CLAUDE.md may name it (a line like `Pick page tools: <path>`). If it does, use that folder's scripts and template.
 2. If not, get the files. They ship next to this SKILL.md when the skill was installed as a folder. If it was installed as text only, ask the user for `pick-page-skill.zip` from whoever shared the skill. Copy `scripts/` and `assets/template.html` to a tools folder outside any repo, run `npm i playwright` there (and `npx playwright install chromium` if no browser is installed), and run `node pick-check.mjs template.html` to prove it works. Tell the user, and offer to add the `Pick page tools: <path>` line to their CLAUDE.md.
