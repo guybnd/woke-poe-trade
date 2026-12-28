@@ -32,6 +32,9 @@ export function compiled (native) {
 /** What ssh needs to get there without asking anybody. */
 export const reach = box => ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8']
 
+/** What git said, on one line, without who and where the devbox is: this may end up in public. */
+const plain = (text, box) => [box.host, box.host?.split('@').pop(), box.work, box.key].filter(Boolean).reduce((t, w) => t.replaceAll(w, '...'), text).replace(/\s+/g, ' ').slice(0, 300)
+
 /** Has devbox.sh go through these files there. What it packs is in `to`. Its code, or null when it can't be reached. */
 function send (cwd, { args, to, onto, box, say }) {
   const git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
@@ -40,10 +43,12 @@ function send (cwd, { args, to, onto, box, say }) {
   const was = sum(cwd)
   const commit = git(['commit-tree', was, '-p', onto, '-m', 'Check'])
   const name = `${path.basename(git(['rev-parse', '--show-toplevel'])).replace(/[^\w-]/g, '')}-${process.pid}`
-  try { git(['push', '-q', `${box.host ? `ssh://${box.host}` : ''}${box.work}/native-checks`, `${commit}:refs/checks/${name}`], box.host ? { GIT_SSH_COMMAND: `ssh ${how.map(h => `'${h}'`).join(' ')}` } : {}) } catch (e) {
-    say(`The devbox doesn't answer${/denied|refused|timed out|resolve/i.exec(String(e.stderr))?.[0] ? ` (${/denied|refused|timed out|resolve/i.exec(String(e.stderr))[0]})` : ''}: it needs Guy's own network.`)
-    return null
-  }
+  const push = () => { try { git(['push', '-q', `${box.host ? `ssh://${box.host}` : ''}${box.work}/native-checks`, `${commit}:refs/checks/${name}`], box.host ? { GIT_SSH_COMMAND: `ssh ${how.map(h => `'${h}'`).join(' ')}` } : {}) } catch (e) { return String(e.stderr || e.message).trim() } }
+  let wrong = push()
+  const away = () => /denied|refused|timed out|resolve|unreachable|no route/i.exec(wrong)?.[0]
+  // It was there and the push failed all the same, once, with two sent at the same moment: 6 minutes on GitHub instead of 1 here.
+  if (wrong && !away()) { say(`Sending to the devbox failed, once more: ${plain(wrong, box)}`); wrong = push() }
+  if (wrong) return say(away() ? `The devbox doesn't answer (${away()}): it needs Guy's own network.` : `Sending to the devbox failed twice: ${plain(wrong, box)}`), null
   const out = fs.openSync(to, 'w')
   try { return spawnSync(shell, [...via, '-s', box.work, name, commit, onto, ...args], { input: fs.readFileSync(script, 'utf8').replaceAll('\r\n', '\n'), stdio: ['pipe', out, 'inherit'] }).status ?? 1 } finally { fs.closeSync(out) }
 }
