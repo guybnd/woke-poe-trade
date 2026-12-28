@@ -814,3 +814,31 @@ fn settings_of_another_version_are_left() {
     }
     assert_eq!((catch_up::once(&kept.0, || Some(from.0.clone())), kept.json("apt-data/config.json"), catch_up::note(&kept.0)), (None, shared(), None));
 }
+
+/// An older version of the app, run over newer settings, drops the presets it doesn't know.
+#[test]
+fn a_filter_an_older_version_wrote_last_keeps_its_sections() {
+    use woke_loot::{compose::Config, profiles::Profiles, tuning::Game as G};
+    for (top, other) in [("poe1", "poe2"), ("poe2", "poe1")] {
+        let filter = |g: &str, saved: bool| {
+            let mut c = Config::fresh(if g == "poe2" { G::Poe2 } else { G::Poe1 });
+            c.presets.currency.line = 0.5;
+            let mut v = c.save();
+            if saved { v["savedSettings"] = json!({ "edits": [], "rules": [], "presets": v["presets"] }) }
+            for k in ["chancing", "currency", "weights"] { v["presets"].as_object_mut().unwrap().remove(k); }
+            v
+        };
+        for saved in [true, false] {
+            let mut w = json!({ "wmId": 9, "wmType": "woke-loot-filter", "fieldsGame": top, "byGame": { other: filter(other, saved) } });
+            w.as_object_mut().unwrap().extend(filter(top, saved).as_object().unwrap().clone());
+            let (from, kept) = (Folder::new(&format!("dropped-{top}-{saved}")), Folder::new(&format!("dropped-{top}-{saved}-kept")));
+            from.put("apt-data/config.json", json!({ "configVersion": 18, "widgets": [w] }).to_string());
+            import::run(&from.0, &kept.0).unwrap();
+            for (g, of) in [("poe1", G::Poe1), ("poe2", G::Poe2)] {
+                let p = Profiles::read(kept.json(&format!("loot/{g}/settings.json")), of).settings().presets;
+                assert!(p.currency.on && p.weights.on, "{g}, {top} on top, saved: {saved}");
+                if saved { assert_eq!(p.currency.line, 0.5, "{g}, {top} on top") }
+            }
+        }
+    }
+}

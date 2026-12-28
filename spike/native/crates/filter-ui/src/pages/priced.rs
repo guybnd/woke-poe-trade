@@ -44,8 +44,10 @@ fn info_text(kind: Kind) -> String {
     let stacks = if matches!(kind, Kind::Currency | Kind::Fragments | Kind::Cards) { "- A stack counts at its whole price. Big stacks of cheap items count less.\n" } else { "" };
     format!("In maps (area level 68+), {} show by poe.ninja price.\n{stacks}- Under the **line** it hides. Above it, each step starts at the price you set.\n- A step's dot on the ruler hides it everywhere. A section can set its own.\n- Each section's chip sets **Hide**, **By price** or **Always**, and a **Price bias**.\n- [[Click]] an item to set its step, price or look by hand.\n- No solid price: a guess, marked **est.** None at all: **no price**.\n\nYour own rules, build rules and presets still win.", names::page_name(kind).to_lowercase())
 }
-fn empty_text(kind: Kind, built: bool, waits: bool) -> String {
+fn empty_text(kind: Kind, built: bool, is_on: bool, waits: bool) -> String {
     if !built { "Building your filter…".into() }
+    // No item is listed then, whatever the filter holds.
+    else if !is_on { "Prices decide is off. Turn it on to list the items here.".into() }
     else if waits { "Waiting for prices from poe.ninja.".into() }
     // Gem rows come from poe.ninja's gem prices, not from the filter.
     else if kind == Kind::Gems { "No gem prices from poe.ninja yet.".into() }
@@ -627,11 +629,11 @@ impl Render for Priced {
             return div().p(px(6.)).children(facts.sections.iter().filter(|s| s.cat == cat).map(|s| self.section(s, window, cx)).collect::<Vec<_>>());
         }
         let (page, f) = (self.facts.clone(), self.p.filter.read(cx));
-        let (built, poe2, waits) = (f.built.is_some(), f.poe2(), f.market.prices.is_none());
+        let (built, is_on, poe2, waits) = (f.built.is_some(), f.currency().on, f.poe2(), f.market.prices.is_none());
         let cats: Vec<Cat> = names::sections(self.kind, poe2).unwrap_or(&[]).iter().map(|s| s.cat).collect();
         let side = self.side(window, cx);
         let list: Vec<AnyElement> = page.sections.iter().map(|s| self.section(s, window, cx)).collect();
-        let none = (page.rows.is_empty() || list.is_empty()).then(|| empty(if page.rows.is_empty() { empty_text(self.kind, built, waits) } else { "Nothing here fits.".into() }));
+        let none = (page.rows.is_empty() || list.is_empty()).then(|| empty(if page.rows.is_empty() { empty_text(self.kind, built, is_on, waits) } else { "Nothing here fits.".into() }));
         let clear = self.filtered().then(|| {
             let nav = self.p.nav.clone();
             ghost("clear").child(icon('\u{f00d}', XS)).child("Show all").on_click(cx.listener(move |this, _, _, cx| { nav.update(cx, |n, cx| n.search("".into(), cx)); this.set_only(Only::All, cx) }))
@@ -643,5 +645,18 @@ impl Render for Priced {
             div().placed("page").track_scroll(&self.scroll).flex().flex_col().flex_basis(px(PAGE.0)).flex_grow(1.).flex_shrink(1.).min_w(px(PAGE.1)).h_full().overflow_y_scroll().gap(px(8.)).px(px(10.)).pt(px(6.)).pb(px(10.))
                 .child(self.top(&cats, cx)).children((self.kind != Kind::Gold).then(|| self.page_card(window, cx))).children(above).children((self.kind == Kind::Gold).then(|| self.gold_card(window, cx))).children(slider).child(div().flex().items_center().child(self.chips(cx)).child(div().flex_1()).children(clear)).when(!page.rows.is_empty(), |d| d.child(self.heads())).children(list).children(none).children(below))
             .child(side)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Kind, empty_text};
+    #[test]
+    fn an_empty_page_says_that_prices_are_off() {
+        for kind in [Kind::Currency, Kind::Gems, Kind::Maps] {
+            assert!(empty_text(kind, true, false, false).starts_with("Prices decide is off."));
+            assert!(!empty_text(kind, true, true, false).contains("off"));
+        }
+        assert_eq!(empty_text(Kind::Currency, true, true, true), "Waiting for prices from poe.ninja.");
     }
 }

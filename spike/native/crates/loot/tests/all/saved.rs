@@ -1,6 +1,6 @@
 //! Settings an older version saved, read by this one: every value stays, in both games.
 use crate::common::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 use woke_loot::currency::Currency;
 use woke_loot::{tuning::Game, weight_settings as ws};
 
@@ -41,5 +41,51 @@ fn gear_settings() {
                 }
             }
         }
+    }
+}
+
+/// 1.330.10 knew no `chancing`, `currency` or `weights`, nor `weapons.offHands`: it wrote the rest, and left the last save alone.
+#[test]
+fn what_an_older_version_dropped_comes_back() {
+    use woke_loot::{compose::Config, profiles::Profiles};
+    for (game, name) in GAMES {
+        let mut c = Config::fresh(game);
+        c.presets.currency.line = 0.5;
+        c.presets.weights.need = 21.0;
+        c.presets.chancing.div = 7.0;
+        let whole = c.save();
+        let mut v = whole.clone();
+        (v["presets"]["weapons"]["offHands"], v["presets"]["gear"]["moves"]) = (json!(["Foci"]), json!({ "Gold Ring": "r1", "Ruby Ring": "r2" }));
+        v["savedSettings"] = json!({ "edits": [], "rules": [], "presets": v["presets"] });
+        // It also changed what it knows: that stays.
+        (v["presets"]["bigger"]["on"], v["presets"]["gear"]["moves"]) = (true.into(), json!({ "Gold Ring": "r1" }));
+        let kept = v.clone();
+        let drop = |v: &mut Value| {
+            for k in ["chancing", "currency", "weights"] { v["presets"].as_object_mut().unwrap().remove(k); }
+            v["presets"]["weapons"].as_object_mut().unwrap().remove("offHands");
+        };
+        drop(&mut v);
+        // The same for a filter that isn't in use.
+        let stored = v.clone();
+        v["profiles"] = json!([{ "id": 1, "name": "One" }, { "id": 2, "name": "Two", "data": stored }]);
+        v["activeProfile"] = 1.into();
+        let mut p = Profiles::read(v.clone(), game);
+        for at in ["in use", "stored"] {
+            if at == "stored" { assert!(p.switch(2)) }
+            let s = p.settings().presets;
+            assert!(s.currency.on && s.weights.on && s.chancing.on, "{name}, {at}");
+            assert_eq!((s.currency.line, s.weights.need, s.chancing.div), (0.5, 21.0, 7.0), "{name}, {at}");
+            assert_eq!(p.config["presets"]["weapons"]["offHands"], json!(["Foci"]), "{name}, {at}");
+            assert_eq!((&p.config["presets"]["bigger"]["on"], &p.config["presets"]["gear"]["moves"]), (&json!(true), &json!({ "Gold Ring": "r1" })), "{name}, {at}");
+        }
+        // Off when it was saved: it stays off.
+        v["savedSettings"]["presets"]["currency"]["on"] = false.into();
+        assert!(!Profiles::read(v, game).settings().presets.currency.on, "{name}");
+        // Nothing dropped: turned off since, or cleared, isn't undone.
+        let mut v = kept;
+        v["presets"]["currency"]["on"] = false.into();
+        v["presets"]["weapons"].as_object_mut().unwrap().remove("offHands");
+        let p = Profiles::read(v, game);
+        assert!(!p.settings().presets.currency.on && p.config["presets"]["weapons"].get("offHands").is_none(), "{name}");
     }
 }
