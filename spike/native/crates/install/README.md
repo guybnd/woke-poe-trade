@@ -33,6 +33,10 @@ through today's settings page. `../../packaging` makes the release and setup.
 
 ## A release
 
+Opened by hand, setup has one page before it does anything: what it is, or which version is there and
+what happens to it (Install, Update, Repair, an older one). `/S` and `--updated` never show it, so no
+update waits for a click.
+
 `native.json` lists every file with its size and SHA-256; `woke-<version>.pack`
 has them one after the other. Setup carries the same two. Both go on the release
 page with the setup program. `build.sh` prints what it made.
