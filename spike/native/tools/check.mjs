@@ -138,11 +138,11 @@ export function left (which, was, all = modules()) {
 
 async function main (argv) {
   // A clone made for another branch only hasn't got it, and everything below compares with it.
-  const git = (...a) => execFileSync('git', a, { cwd: native, stdio: 'ignore' }), RELEASE = 'refs/remotes/origin/native-release-prep'
-  if (!process.env.GITHUB_ACTIONS && !process.env.WOKE_CHECK_AWAY) try { git('rev-parse', '-q', '--verify', RELEASE) } catch { git('fetch', '-q', 'origin', `+refs/heads/native-release-prep:${RELEASE}`) }
+  const git = (...a) => execFileSync('git', a, { cwd: native, stdio: 'ignore' }), RELEASE = 'refs/remotes/origin/master'
+  if (!process.env.GITHUB_ACTIONS && !process.env.WOKE_CHECK_AWAY) try { git('rev-parse', '-q', '--verify', RELEASE) } catch { git('fetch', '-q', 'origin', `+refs/heads/master:${RELEASE}`) }
   const at = argv.indexOf('--onto'), [, onto] = at < 0 ? [] : argv.splice(at, 2)
   if (argv.includes('--both')) {
-    const was = sum(native), from = Date.now(), { need, skip, nothing, base } = left(['--base', onto ?? execFileSync('git', ['merge-base', 'origin/native-release-prep', 'HEAD'], { cwd: native, encoding: 'utf8' }).trim()], was)
+    const was = sum(native), from = Date.now(), { need, skip, nothing, base } = left(['--base', onto ?? execFileSync('git', ['merge-base', 'origin/master', 'HEAD'], { cwd: native, encoding: 'utf8' }).trim()], was)
     const rest = [...argv.filter(a => a !== '--both'), ...(skip.length ? [`--skip=${skip}`] : [])]
     if (skip.length) console.log(`Passed before, and nothing since could change it: ${skip.join(', ')}${nothing ? '. No test is left, only whether the whole compiles.' : ''}`)
     // There once the devbox's half failed: then the other, which may still have its programs compiled, needn't start.

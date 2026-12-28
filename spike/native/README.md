@@ -1,6 +1,6 @@
 # The native app
 
-The app players have: Rust, drawn with gpui, Windows only, PoE 1 and PoE 2. Features join `native-release-prep`, a release is built from a `native-release` branch cut from that, and master gets it once per release. Nothing is released without Guy. How a change is made, checked and merged: "How a feature is made here" in the root `CLAUDE.md`. How a tool is built: [SHARED.md](SHARED.md).
+The app players have: Rust, drawn with gpui, Windows only, PoE 1 and PoE 2. Features join `master`, and releases are built from it. Nothing is released without Guy. How a change is made, checked and merged: "How a feature is made here" in the root `CLAUDE.md`. How a tool is built: [SHARED.md](SHARED.md).
 
 ## Find the file
 
@@ -104,7 +104,7 @@ The steps and limits: "How a feature is made here" in `CLAUDE.md`. In Git Bash, 
 - `warm.mjs from <worktree>` takes over what another worktree built for tests and the preview (`quick`, not `fast`), once `warm.mjs save` was run there. Nothing is saved now, `native-warm` included, and nobody needs it for the checks. To save it there (nobody works in it):
 
       git -C /c/GitHub/woke/wt/native-warm fetch origin
-      git -C /c/GitHub/woke/wt/native-warm checkout --detach origin/native-release-prep
+      git -C /c/GitHub/woke/wt/native-warm checkout --detach origin/master
       cd /c/GitHub/woke/wt/native-warm/spike/native && source env.sh && node tools/turn.mjs node tools/warm.mjs save
 
 - A build script or `include_bytes!` must not use a full path inside the worktree (`OUT_DIR`, `CARGO_MANIFEST_DIR`): every module that uses it is then built again in each new worktree, or worse, watches the wrong one's files.

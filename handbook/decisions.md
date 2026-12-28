@@ -102,4 +102,4 @@ Levels: 0 Soft, 1 Regular, 2 Semi-strict, 3 Strict, 4 Very strict, 5 Uber strict
 
 ## Releases
 
-Guy approves each release. The native app: `spike/native/packaging/release/README.md`. The old overlay: branch `release-<ver>` from green master, `node scripts/release-notes.mjs --fold`, `npm version <ver> --no-git-tag-version` in `main/`, push the branch and tag `v<ver>`; the Release workflow builds a draft. Write a curated body (copy the previous release's layout), publish it as latest, then merge the version PR. No naming-ban words in notes.
+Guy approves each release. The native app: `spike/native/packaging/release/README.md`. No naming-ban words in notes.

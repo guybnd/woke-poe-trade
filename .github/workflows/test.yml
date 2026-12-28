@@ -16,6 +16,8 @@ on:
   push:
     branches:
       - 'master'
+    # The native app has its own tests, before it joins (spike/native/tools/join.mjs).
+    paths-ignore: ['spike/native/**', 'release-notes/**', '**/*.md']
   schedule:
     - cron: '17 */2 * * *'
   workflow_dispatch:

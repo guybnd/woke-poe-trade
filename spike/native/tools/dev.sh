@@ -1,4 +1,4 @@
-# Runs on the devbox, sent there by dev.mjs: the whole app for Windows, from the newest native-release-prep with this
+# Runs on the devbox, sent there by dev.mjs: the whole app for Windows, from the newest master with this
 # feature in it, and the others that are being tried and aren't merged yet.
 #   bash -s <its work folder> <the feature's name> <commit> <title, base64> <alone or -> <the laptop has these files>
 # What it says goes to stderr; the new version, packed, is all there is on stdout.
@@ -8,8 +8,8 @@ repo=$work/woke-poe-trade d=$work/native-dev list=$work/native-dev.list
 exec 3>&1 1>&2
 exec 9> $d.lock; flock -n 9 || { echo "Another feature is being loaded: this one is next."; flock 9; }
 from=$(date +%s)
-git -C $repo fetch -q origin native-release-prep || exit 1
-base=$(git -C $repo rev-parse origin/native-release-prep)
+git -C $repo fetch -q origin master || exit 1
+base=$(git -C $repo rev-parse origin/master)
 [ -d $d ] || git -C $repo worktree add -q --detach $d $base || exit 1
 cd $d || exit 1; touch $list
 stage=$(mktemp -d /var/tmp/woke-dev.XXXXXX) || exit 1
@@ -18,7 +18,7 @@ trap 'rm -rf "${stage:?}"' EXIT; trap 'exit 143' TERM
 join () { git merge -q --no-ff -m "Dev copy: $1" $2 > /dev/null 2>&1 || { git merge --abort 2> /dev/null; git reset -q --hard; return 1; }; }
 begin () {
   git checkout -q --detach -f $base && git clean -fdq || exit 1
-  join "$name" $commit || { echo "It clashes with the newest native-release-prep: merge that into your branch first."; exit 1; }
+  join "$name" $commit || { echo "It clashes with the newest master: merge that into your branch first."; exit 1; }
 }
 begin; with=()
 [ "$alone" = alone ] && : > $list
@@ -26,7 +26,7 @@ while IFS=$'\t' read -r n c t; do
   [ -n "$n" ] && [ "$n" != "$name" ] || continue
   was=$(git rev-parse HEAD^{tree})
   if ! join "$n" $c; then echo "Left out, it clashes with this one: $t"; continue; fi
-  # Merged meanwhile: it is in native-release-prep already.
+  # Merged meanwhile: it is in master already.
   [ "$was" = "$(git rev-parse HEAD^{tree})" ] || with+=("$n"$'\t'"$c"$'\t'"$t")
 done < $list
 
