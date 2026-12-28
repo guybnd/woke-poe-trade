@@ -17,7 +17,8 @@ on:
     branches:
       - 'master'
     # The native app has its own tests, before it joins (spike/native/tools/join.mjs).
-    paths-ignore: ['spike/native/**', 'release-notes/**', '**/*.md']
+    # Its files that are named here are those the page tests read, as in the job "changes".
+    paths: ['**', '!release-notes/**', '!**/*.md', '!spike/native/**', 'spike/native/crates/pages/src/*.js', 'spike/native/crates/settings/data/**', 'spike/native/goldens/loot/build-*']
   schedule:
     - cron: '17 */2 * * *'
   workflow_dispatch:
