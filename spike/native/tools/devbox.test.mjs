@@ -32,6 +32,13 @@ test('no answer: nothing is known, loose files stay as they are', t => {
   assert.equal(onDevbox(main, { box: { host: 'nobody@127.0.0.1', key: 'none', work: '/w' }, onto: git(main, 'rev-parse', 'HEAD'), say: x => said.push(x) }), 3)
   assert.match(said[0], /doesn't answer/); assert.equal(git(main, 'status', '--porcelain'), 'M a')
 })
+test('a send that fails once is sent again, and what went wrong is said', t => {
+  const { dir, main, git } = place(t), work = dir.replaceAll('\\', '/'), said = [], hook = path.join(dir, 'native-checks/.git/hooks/pre-receive')
+  git(dir, 'clone', '-q', main, 'native-checks'); fs.mkdirSync(path.join(dir, 'rust')); fs.writeFileSync(path.join(dir, 'rust/env.sh'), 'exit 0\n')
+  fs.mkdirSync(path.dirname(hook), { recursive: true }); fs.writeFileSync(hook, '#!/bin/sh\n[ -f ../once ] || [ -f ../../once ] || { touch ../../once; echo busy >&2; exit 1; }\n', { mode: 0o755 })
+  assert.equal(onDevbox(main, { box: { work }, onto: git(main, 'rev-parse', 'HEAD'), say: x => said.push(x) }), 0)
+  assert.match(said[0], /once more: .*busy/); assert.ok(!said[0].includes(work)); assert.match(said.at(-1), /Fine on the devbox/)
+})
 test('on the devbox itself there is no host: the same script, without ssh', t => {
   const { dir, main, git } = place(t), work = dir.replaceAll('\\', '/'), said = []
   git(dir, 'clone', '-q', main, 'native-checks'); fs.mkdirSync(path.join(dir, 'rust'))
