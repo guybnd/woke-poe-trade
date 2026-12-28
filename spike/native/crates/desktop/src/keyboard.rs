@@ -2,7 +2,7 @@
 //! of them. And with that whether the hotkeys are on.
 //!
 //! Only the answer is here, with no Windows, so a fault is a list of windows in a test below. What is done for it is
-//! `on_foreground`'s, in `crates/app/src/platform.rs`. The same in both games: the game's window is all that counts.
+//! `on_foreground`'s, in `crates/app/src/platform/foreground.rs`. The same in both games: the game's window is all that counts.
 use crate::front::{Front, Seen, told_again};
 
 /// What there is to know as Windows tells of it.

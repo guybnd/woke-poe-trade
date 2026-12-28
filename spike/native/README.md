@@ -50,7 +50,7 @@ A tool is one module: `src/feature.rs` (what it knows and does, no drawing), `sr
 | What a tool is: its thread, files, hotkeys, prices; notes with Undo | `feature` |
 | Saved lists in folders | `tree` |
 | Whole-file writes, times, small texts | `base`, `clock` |
-| Hotkeys, focus, finding the game (all Windows calls) | `app/src/platform.rs`, rules in `desktop` |
+| Hotkeys, focus, finding the game (all Windows calls) | `app/src/platform.rs` and a file for each part in `platform/`, rules in `desktop` |
 | What a hotkey does to the game (chat, stash search, copy) | `app/src/game_actions.rs` |
 | The window over the game, and what opens on it | `app/src/overlay.rs` and `app/src/overlay/` |
 | The one pathofexile.com login; sites in a window | `signin`; `web` |
