@@ -1,0 +1,1 @@
+- Setup: opening the setup file no longer installs straight away. It first says what it does and waits for Install. With Woke already there it says which version you have and what changes. Automatic updates still need no click.

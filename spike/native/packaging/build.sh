@@ -81,8 +81,10 @@ ${PACK:-cargo run -q --release --manifest-path "$here/../Cargo.toml" -p woke-ins
 cp "$out/native.json" "$out/woke-$version.pack" "$bin/woke-start.exe" "$work/setup/"
 cp "$who" "$work/setup/install.json"
 name=$(get name)
+# Its key in Windows' list of apps, for the first page of setup.
+entry=$(node -e 'const i=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log(i.over?.entry ?? i.id)' "$who")
 setup=${setup:-${name// /-}-$version-setup.exe}
-"${MAKENSIS:-makensis}" -V2 -NOCD -DNAME="$name" -DFOLDER="$(get folder)" -DDATA="$(get data)" -DPUBLISHER="$(get publisher)" -DVERSION="$version" \
+"${MAKENSIS:-makensis}" -V2 -NOCD -DNAME="$name" -DENTRY="$entry" -DOVER="${over:+yes}" -DFOLDER="$(get folder)" -DDATA="$(get data)" -DPUBLISHER="$(get publisher)" -DVERSION="$version" \
   -DFROM="$(win "$work/setup")" -DICON="$(win "$here/../../../main/build/icons/icon.ico")" -DOUT="$(win "$out/$setup")" "$(win "$here/setup.nsi")"
 # Kept from everybody until somebody raises the number: README, "Moving today's players over".
 [ -z "$over" ] || node -e '

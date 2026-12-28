@@ -464,6 +464,11 @@ pub fn window_of(process: u32) -> Option<isize> {
     let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut look as isize)) };
     (look.1 != 0).then_some(look.1)
 }
+/// Presses the button that goes on (Install, Update) in a setup's window.
+pub fn press_ok(window: isize) {
+    // SAFETY: a window that is gone gives an error.
+    unsafe { if let Ok(b) = GetDlgItem(Some(HWND(window as _)), 1) { let _ = PostMessageW(Some(b), BM_CLICK, WPARAM(0), LPARAM(0)); } }
+}
 /// Draws into a picture and keeps it. Its name in `pictures`.
 fn picture(wide: i32, high: i32, name: &str, draw: impl FnOnce(HDC, HDC) -> bool) -> Result<String, String> {
     if wide < 1 || high < 1 { return Err("the window has no size".into()) }
