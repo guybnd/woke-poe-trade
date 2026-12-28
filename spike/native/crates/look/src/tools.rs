@@ -102,7 +102,15 @@ fn prices(ask: &Ask) -> Arc<woke_net::prices::book::PriceBook> {
         let page = |n: &str| json(&format!("poe2-ninja/{n}.json"));
         let money = [("Currency", "Currency"), ("Runes", "Runes"), ("Verisium", "Forgemarks")].map(|(k, n)| dense_block(k, &exchange_rows(k, &page(n)).expect(n), |r| week(&r.name), false));
         let uniques = [("UniqueAccessory", "UniqueAccessories"), ("UniqueWeapon", "UniqueWeapons"), ("UniqueFlask", "UniqueFlasks")].map(|(k, n)| dense_block(k, &item_rows(k, &page(n)).expect(n), |r| week(&r.name), false));
-        format!("[{}]", money.into_iter().chain(uniques).collect::<Vec<_>>().join(","))
+        // Of the prices another test reads: lineage gems, and what opens a boss.
+        let more = |ns: &str, kind: &str, wanted: &dyn Fn(&str) -> bool| {
+            let all = json("price-readers/poe2.json");
+            let lines: Vec<String> = all.as_object().expect("prices").iter().filter_map(|(k, v)| { let n = k.strip_prefix(ns)?.trim_start(); wanted(n).then_some(())?; Some(format!("{{\"name\":{},\"chaos\":{},\"graph\":{}}}", json!(n), v.as_f64().or(v["tip"].as_f64())?, json!(week(n)))) }).collect();
+            format!("{{\"type\":\"{kind}\",\"lines\":[{}]}}", lines.join(","))
+        };
+        let opens = |n: &str| woke_net::boss2::opened_by(n).next().is_some();
+        let more = [more("GEM", "LineageSupportGems", &|_| true), more("ITEM", "Fragments", &opens), more("UNIQUE", "UniqueArmours", &|_| true)];
+        format!("[{}]", money.into_iter().chain(uniques).chain(more).collect::<Vec<_>>().join(","))
     } else {
         let mut kinds: std::collections::BTreeMap<String, Vec<String>> = Default::default();
         for i in json("drops/poe1-prices.json")["items"].as_array().expect("items") {

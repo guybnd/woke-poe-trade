@@ -26,6 +26,7 @@ gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 image = "0.25"
 woke-atlas = { path = "../atlas" }
+woke-boss-runs = { path = "../boss-runs" }
 woke-mechanics = { path = "../mechanics" }
 woke-price = { path = "../price" }
 woke-regex-library = { path = "../regex-library" }

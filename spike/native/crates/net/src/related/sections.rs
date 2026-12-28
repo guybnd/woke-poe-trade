@@ -8,6 +8,7 @@ use super::tips::{Tips, Vault};
 use super::unique::{self, Foul, Version};
 use super::re;
 use crate::Client;
+use crate::boss2::{self, Fight, Origin};
 use crate::js;
 use crate::prices::book::{PriceBook, Query, Row as PriceRow, is_runic_base};
 use crate::prices::lookup::{ns_name, query_for};
@@ -69,6 +70,8 @@ pub struct Row {
     /// The tag is a plain note, not a warning.
     pub plain_tag: bool,
     pub tag_tip: Option<String>,
+    /// The tag is a lineage gem's chance from here: its hover says what raises it.
+    pub from: Option<Origin>,
     pub sub: Option<Sub>,
     /// Its mods, under its name.
     pub lines: Vec<String>,
@@ -84,6 +87,10 @@ pub struct SumLine {
     pub gain: Option<String>,
 }
 
+/// A line under a boss's drops: "Average loot per kill 1.2 div", with how it came about on hover.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Total { pub label: String, pub value: String, pub tip: Option<String> }
+
 #[derive(Clone, Debug, Default)]
 pub struct Section {
     pub key: String,
@@ -91,6 +98,7 @@ pub struct Section {
     pub family: bool,
     pub rows: Vec<Row>,
     pub sum: Option<SumLine>,
+    pub totals: Vec<Total>,
     pub note: Option<String>,
     pub foul: Vec<Foul>,
     pub vest: Vec<Vec<String>>,
@@ -236,7 +244,7 @@ impl Ask<'_> {
             *p = CurrencyValue { min: p.min * e, max: p.max * e, currency: "chaos" };
         }
         let clickable = can_make(&info, self.data.is_poe2());
-        Row { key, info, price, own, clickable, white: false, qty: None, lead: None, gives: None, tag: None, plain_tag: false, tag_tip: None, sub: None, lines: vec![] }
+        Row { key, info, price, own, clickable, white: false, qty: None, lead: None, gives: None, tag: None, plain_tag: false, tag_tip: None, from: None, sub: None, lines: vec![] }
     }
 
     /// The price of a named item: a unique's on its own base, else its cheapest
@@ -587,6 +595,41 @@ impl Ask<'_> {
         Some(Section::new("boss", format!("Drops from {boss}"), rows))
     }
 
+    /// PoE 2: what the boss an item opens drops, or where a lineage gem comes from and what else falls there.
+    fn bosses2(&self) -> Vec<Section> {
+        let own = &self.item.info;
+        if !self.data.is_poe2() { return vec![] }
+        match own.namespace {
+            // A logbook opens far more than its last boss.
+            Namespace::Item if own.ref_name != "Expedition Logbook" => boss2::opened_by(&own.ref_name).map(|f| Section { totals: self.totals(f), ..self.fight(f) }).collect(),
+            Namespace::Gem => boss2::gem(&own.ref_name).into_iter().flat_map(|g| &g.from).filter_map(|o| if let Origin::Boss(f, _) = o { Some(self.fight(f)) } else { None }).collect(),
+            _ => vec![],
+        }
+    }
+    fn fight(&self, f: &'static Fight) -> Section {
+        let gem = self.item.info.namespace == Namespace::Gem;
+        let mut rows: Vec<Row> = f.all_drops().filter(|(n, _)| !gem || boss2::gem(n).is_some()).filter_map(|(n, chance)| {
+            let is_gem = f.gems.contains_key(n);
+            let info = if is_gem { self.first(Namespace::Gem, n) } else { self.first(Namespace::Unique, n).or_else(|| self.first(Namespace::Item, n)) }?;
+            let own = info.namespace == self.item.info.namespace && info.ref_name == self.item.info.ref_name;
+            Some(Row { tag: Some(chance.text(f.about)), plain_tag: true, tag_tip: Some(f.basis()), from: is_gem.then_some(Origin::Boss(f, chance)), ..self.row(info, boss2::price(self.book, n), own, format!("drop:{n}")) })
+        }).collect();
+        self.priciest(&mut rows);
+        Section::new(format!("boss2:{}", f.id), format!("Drops from {}", f.name), rows)
+    }
+    /// What all of its entry costs, and what a kill gives.
+    fn totals(&self, f: &Fight) -> Vec<Total> {
+        let text = |chaos: f64| with_unit(&self.rates.auto_currency(&[chaos]));
+        let mut out = vec![];
+        let entry = f.entry.as_deref().unwrap_or_default();
+        let cost = entry.iter().try_fold(0., |sum, e| Some(sum + boss2::price(self.book, &e.name)? * e.qty));
+        let label = match entry { [e] if e.qty == 1. => None, [e] => Some(format!("{} of it, one fight", js::num(e.qty))), l if l.iter().all(|e| e.name.ends_with(" Fragment")) => Some("One of each fragment".into()), _ => Some("One of each".into()) };
+        out.extend(label.zip(cost).map(|(label, c)| Total { label, value: text(c), tip: None }));
+        let loot = f.loot(|n| boss2::price(self.book, n));
+        if loot.chaos > 0. { out.push(Total { label: "Average loot per kill".into(), value: text(loot.chaos), tip: Some(boss2::estimate(&f.basis(), &loot.uncounted, &loot.unpriced)) }) }
+        out
+    }
+
     /// The five emblems that open a Timeless jewel's Domain, its own marked.
     fn emblems(&self) -> Option<Section> {
         let own = self.item.info.ref_name.as_str();
@@ -727,6 +770,7 @@ impl Ask<'_> {
         let mut all = recipes;
         all.extend(extras);
         all.extend(others);
+        all.extend(self.bosses2());
         let sourced = all.iter().any(|s| s.key == "boss" || ["from:", "recipe:", "vault:"].iter().any(|k| s.key.starts_with(k)));
         all.retain(|s| !(s.key == "chance-it" && s.rows.is_empty() && sourced) && !(self.no_full_stack && s.key == "reward"));
         if !self.data.is_poe2() {
@@ -927,6 +971,24 @@ mod tests {
         let set = section(&l, "Related to Sacrifice at Dawn");
         assert_eq!((set.rows.len(), set.sum.as_ref().unwrap().value.as_str()), (4, "8 c"));
         assert!(titles(&l).contains(&"Drops in Sacrifice at Dawn"));
+    }
+
+    #[test]
+    fn a_crisis_fragment_shows_what_its_boss_drops_and_a_lineage_gem_where_it_falls() {
+        let s = shop(Game::Poe2, &[("Currency", "Divine Orb", None, 200.0), ("Currency", "Exalted Orb", None, 2.0), ("Currency", "Ancient Crisis Fragment", None, 40.0), ("Currency", "Faded Crisis Fragment", None, 20.0), ("Currency", "Weathered Crisis Fragment", None, 30.0),
+            ("UniqueArmours", "Morior Invictus", Some("Grand Regalia"), 100.0), ("LineageSupportGems", "Arbiter's Ignition", None, 1000.0), ("LineageSupportGems", "Rakiata's Flow", None, 400.0), ("LineageSupportGems", "Kaom's Madness", None, 10.0)]);
+        let l = s.list(&s.item(Namespace::Item, "Weathered Crisis Fragment"));
+        let d = section(&l, "Drops from The Arbiter of Ash");
+        assert_eq!(d.rows.iter().take(2).map(|r| (r.info.ref_name.as_str(), r.tag.as_deref())).collect::<Vec<_>>(), [("Arbiter's Ignition", Some("6%")), ("Morior Invictus", Some("41%"))]);
+        // 41% of 100 and 6% of 1,000.
+        assert_eq!(d.totals.iter().map(|t| (t.label.as_str(), t.value.as_str())).collect::<Vec<_>>(), [("One of each fragment", "45 ex"), ("Average loot per kill", "51 ex")]);
+        assert!(d.totals[1].tip.as_ref().unwrap().contains("Left out, no price"));
+        assert!(titles(&l).contains(&"Crisis fragments"));
+
+        let l = s.list(&s.item(Namespace::Gem, "Kaom's Madness"));
+        let d = section(&l, "Drops from Manoki, the Chosen");
+        assert_eq!(d.rows.iter().map(|r| (r.info.ref_name.as_str(), r.tag.as_deref().unwrap(), r.own)).collect::<Vec<_>>()[..2], [("Rakiata's Flow", "~2%", false), ("Kaom's Madness", "~15%", true)]);
+        assert_eq!((d.rows.len(), d.rows[0].from.unwrap().raises().len(), d.totals.len()), (4, 2, 0));
     }
 
     #[test]

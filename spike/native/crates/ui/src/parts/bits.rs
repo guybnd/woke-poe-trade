@@ -48,6 +48,25 @@ pub fn close_coin(set: crate::art::Set) -> Div {
 pub fn info(id: impl Into<ElementId>, text: &str) -> Stateful<Div> {
     coin_of("info", 24.).placed(id).cursor(crate::cursors::HELP).tooltip_show_delay(std::time::Duration::ZERO).tooltip(crate::widgets::help_tip(text.to_string()))
 }
+/// A small "?" after a number, with how it came about on hover: the help format, as `info`.
+pub fn ask(id: impl Into<ElementId>, text: impl Into<SharedString> + 'static) -> Stateful<Div> {
+    div().placed(id).flex_none().size(crate::look::tall(14.)).flex().items_center().justify_center().rounded_full().border_1().border_color(LINE_STRONG).text_size(px(9.)).line_height(gpui::relative(1.)).text_color(DIM)
+        .cursor(crate::cursors::HELP).hover(|s| s.text_color(FG).border_color(GOLD)).child("?").tooltip_show_delay(std::time::Duration::ZERO).tooltip(crate::widgets::help_tip(text))
+}
+/// A tooltip in two parts: a bold line with small words under it, then after a line `title` over each of `lines`, its name bold.
+pub fn parted_tip(head: String, foot: String, title: &'static str, lines: Vec<(String, String)>) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView + 'static {
+    move |_, cx| cx.new(|_| Parted { head: head.clone().into(), foot: foot.clone().into(), title, lines: lines.clone() }).into()
+}
+struct Parted { head: SharedString, foot: SharedString, title: &'static str, lines: Vec<(String, String)> }
+impl gpui::Render for Parted {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        let said = std::iter::once(self.head.to_string()).chain(self.lines.iter().map(|(n, t)| format!("{n}: {t}"))).collect::<Vec<_>>().join(" / ");
+        crate::widgets::tip_frame().debug_selector(|| "tip".into()).max_w(px(320.)).relative().children(crate::places::spot(|| "hint")).children(crate::places::word(|| said))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(self.head.clone())).when(!self.foot.is_empty(), |d| d.child(div().mt(px(2.)).text_color(DIM).child(self.foot.clone())))
+            .when(!self.lines.is_empty(), |d| d.child(div().mt(px(8.)).pt(px(6.)).border_t_1().border_color(LINE_STRONG).label(MD).text_color(GOLD).child(self.title))
+                .children(self.lines.iter().map(|(name, text)| div().mt(px(4.)).text_color(DIM).child(gpui::StyledText::new(format!("{name}: {text}")).with_highlights([(0..name.len() + 1, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), color: Some(FG.into()), ..Default::default() })])))))
+    }
+}
 /// A bare icon to click (w-icon-btn).
 pub fn icon_button(id: impl Into<ElementId>, sign: char, title: impl Into<SharedString>) -> Stateful<Div> {
     let title: SharedString = title.into();

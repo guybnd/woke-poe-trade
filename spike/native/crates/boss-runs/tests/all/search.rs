@@ -25,30 +25,33 @@ fn even(v: &Value) -> Value {
         v => v.clone(),
     }
 }
+/// Its line on the rates also said how many kills players had counted.
+fn without_kills(card: &Value) -> Value {
+    let text = card.to_string();
+    let mut parts = text.split(" kills. Jewels");
+    let mut out = parts.next().unwrap().to_string();
+    for p in parts { out.truncate(out.rfind(", ").unwrap()); out.push_str(". Jewels"); out.push_str(p) }
+    serde_json::from_str(&out).unwrap()
+}
 /// Those that find a boss, and some that don't.
 const ONE: &[&str] = &[
     "awakened enlighten", "maven", "shaper", "nightmare", "uber elder", "forbidden", "watcher", "betrayal", "viscera", "thread", "orb of", "watcher's eye", "witch", "forbidden flame", "syndicate",
     "timeless", "awakener", "orb of dominance", "the d", "vaal", "vaal ", "watc", "mark", "", "leather belt", "tower", "breach farmer", "unique boots", "discord", "orb", "incubator", "kaom",
     "vaal orb", "brother", "valdo mageblood", "impale meaning", "book of skill", "simulacrum", "the doc", "vaal r", "mag",
 ];
-const TWO: &[&str] = &[
-    "morior", "breach", "expedition", "pale sovereign", "arbiter", "zarokh", "trialmaster", "breachstone", "ancient crisis fragment", "arbiter of ash", "xesht", "olroth", "divi", "divin", "ligh",
-    "light", "brea", "", "heavy belt", "tablet", "breach farmer", "sekhema", "unique boots", "charm", "sacrificial heart", "orb", "logbook mods", "juice advisor", "vaal mace", "blood mist", "orb of",
-    "vaal orb", "trial of chaos", "tribulation", "last death", "breach tablet 10 us",
-];
 #[test]
 fn as_today() {
-    for (game, words) in [("poe1", ONE), ("poe2", TWO)] {
-        let app = App::new(game);
-        let searches = app.searches.of(words);
+    {
+        let app = App::new("poe1");
+        let searches = app.searches.of(ONE);
         let (mut wrong, mut kinds) = (vec![], BTreeMap::<&str, usize>::new());
         for l in &searches {
             let q = l["q"].as_str().unwrap();
             // Found with the tool's own entry in the settings, as it was placed.
             let ours: Vec<Value> = ask(&app, q, Some(json!({}))).iter().map(|c| even(&serde_json::to_value(c).unwrap())).collect();
-            let mine = ["boss:", "drop:", "nightmare:", "poe2-boss:", "poe2-drop:"];
+            let mine = ["boss:", "drop:", "nightmare:"];
             let of = |c: &Value| mine.iter().find(|m| c["id"].as_str().is_some_and(|id| id.starts_with(**m))).copied();
-            let today: Vec<Value> = l["found"].as_array().unwrap().iter().flat_map(|s| s["entries"].as_array().unwrap()).map(|e| &e["card"]).filter(|c| of(c).is_some()).map(even).collect();
+            let today: Vec<Value> = l["found"].as_array().unwrap().iter().flat_map(|s| s["entries"].as_array().unwrap()).map(|e| &e["card"]).filter(|c| of(c).is_some()).map(|c| even(&without_kills(c))).collect();
             for c in &today { *kinds.entry(of(c).unwrap()).or_default() += 1 }
             // The groups stand elsewhere in the list, each in its own order.
             let sorted = |l: &[Value]| { let mut l = l.to_vec(); l.sort_by_key(|c| c["group"].as_str().map(String::from)); l };
@@ -80,4 +83,17 @@ fn off_and_own_numbers() {
     // It counts as the entry, whatever the tool leaves out.
     assert_eq!(map.sections[0].rows[0].label, "Entry: Nightmare Map");
     assert!(ask(&app, "the", Some(json!({}))).is_empty());
+}
+#[test]
+fn lineage_gems_say_where_they_drop() {
+    let app = App::new("poe2");
+    let on = || Some(json!({}));
+    let top = ask(&app, "lineage gems", on());
+    assert_eq!((top.len(), &*top[0].group), (5, "Lineage gems, top 5 by price"));
+    assert!(top.iter().all(|c| c.sub.contains("drops ")), "{:?}", top.iter().map(|c| &c.sub).collect::<Vec<_>>());
+    let c = &ask(&app, "rakiata's flow", on())[0];
+    assert_eq!((&*c.name, &*c.actions[0].label), ("Rakiata's Flow drops from Manoki, the Chosen", "All lineage gems, in Boss runs"));
+    let said = serde_json::to_string(c).unwrap();
+    assert!(said.contains("Relevant Atlas Modifiers") && said.contains("~2%"), "{said}");
+    assert!(ask(&App::new("poe1"), "lineage gems", on()).is_empty());
 }

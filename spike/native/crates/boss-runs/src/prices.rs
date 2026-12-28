@@ -2,7 +2,7 @@
 //! what poe.ninja can't price.
 use std::collections::HashMap;
 use std::sync::Arc;
-use woke_net::prices::book::{PriceBook, Query, Row, is_runic_base};
+use woke_net::prices::book::PriceBook;
 use woke_net::prices::lookup::{ASSUMED_LEVEL, wombgift_level};
 use woke_net::prices::list::Item;
 use woke_net::prices::trust::THIN_GAPS;
@@ -103,19 +103,10 @@ impl Prices for Poe1 {
     fn quote(&self, name: &str) -> Option<Quote> { (self.quotes)(name) }
 }
 
-/// PoE 2: one price a name. An exchange row, else a unique's cheapest on a base
-/// of its own.
+/// PoE 2: one price a name.
 pub struct Poe2(pub Arc<PriceBook>);
 impl Prices for Poe2 {
-    fn price(&self, name: &str, _: Option<&str>) -> Option<f64> {
-        if name == "Chaos Orb" { return Some(1.) }
-        if let Some(f) = self.0.find(&Query::item(name)) { return Some(f.row.chaos) }
-        let rows = self.0.variants("UNIQUE", name);
-        let runic = |r: &Row| r.variant.as_deref().is_some_and(is_runic_base);
-        let only_runic = rows.iter().all(runic);
-        rows.iter().filter(|r| (only_runic || !runic(r)) && r.chaos > 0.).map(|r| r.chaos).reduce(f64::min)
-            .or_else(|| self.0.find(&Query::new("UNIQUE", name, None)).map(|f| f.row.chaos))
-    }
+    fn price(&self, name: &str, _: Option<&str>) -> Option<f64> { woke_net::boss2::price(&self.0, name) }
     fn thin(&self, _: &str, _: Option<&str>) -> Option<u32> { None }
     fn variants(&self, name: &str, _: bool) -> Option<Spread> { self.price(name, None).map(|p| Spread { min: p, median: p, max: p, count: 1 }) }
     fn all_thin(&self, _: &str) -> bool { false }

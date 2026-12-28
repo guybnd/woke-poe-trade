@@ -62,7 +62,7 @@ mod play {
             if let (Ok(r), Some(m)) = (std::env::var("RANGE"), settings.widget_mut("woke-market-tracker")) { m["priceRange"] = r.into() }
             let given = Given {
                 search: Arc::new(Search::new(World::new(data, public))), settings: Arc::new(settings), shelf: Shelf::new(Arc::new(book)), loading: false, unit: Default::default(), league, league_start: None,
-                offers: { let mut all: Vec<Arc<dyn woke_search_rows::Offers>> = vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies)]))]; all.extend(woke_mechanics::offers::all()); all }, unid: Arc::new(|_| Unid::Unknown), ran: Some(Arc::new(vec![])), exchange: Reading::Waiting,
+                offers: { let mut all: Vec<Arc<dyn woke_search_rows::Offers>> = vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies)]))]; all.extend(woke_mechanics::offers::all()); all.extend(woke_boss_runs::offers::all()); all }, unid: Arc::new(|_| Unid::Unknown), ran: Some(Arc::new(vec![])), exchange: Reading::Waiting,
                 client: woke_net::Client::on(woke_net::client::ClientOptions { poe2, ..Default::default() }, Arc::new(Nobody), Default::default()), everyone: false, craft: Some("Alt + C".into()), market: true, saved: Some(Arc::new(saved_half)), ui_size: 100, version: "1.0.0".into(),
             };
             let told: std::rc::Rc<std::cell::RefCell<Vec<Event>>> = Default::default();
