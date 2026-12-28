@@ -1,13 +1,12 @@
-//! Every number of Boss runs against today's app (goldens/boss-runs), both games.
+//! Every number of PoE 1's Boss runs against today's app (goldens/boss-runs). PoE 2's chances are the native app's own.
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::sync::Arc;
 use woke_boss_runs::calc::{PriceFrom, Weighed, dearest, to_look_up, weigh};
 use woke_boss_runs::luck::Bar;
 use woke_boss_runs::notes::{Sign, notes, of_kill};
 use woke_boss_runs::prefs::{Mode, Prefs};
-use woke_boss_runs::prices::{Poe1, Poe2, Prices, Quote};
+use woke_boss_runs::prices::{Poe1, Quote};
 use woke_boss_runs::{nightmare, table, times};
 use woke_net::prices::book::PriceBook;
 
@@ -33,22 +32,21 @@ fn same(what: &str, got: Value, want: &Value) {
     panic!("{what}\n got {got}\nwant {want}")
 }
 
-fn game(poe2: bool) {
-    let all = lines(if poe2 { "poe2" } else { "poe1" });
+#[test]
+fn poe1() {
+    let all = lines("poe1");
     let (last, cases) = all.split_last().unwrap();
-    let uniques = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data/poe2/uniques.json")).unwrap();
-    let two = table::poe2(&uniques).unwrap();
     for (n, c) in cases.iter().enumerate() {
-        let book = PriceBook::read(c["text"].as_str().unwrap().into(), "Mirage", poe2, 1.).unwrap();
+        let book = PriceBook::read(c["text"].as_str().unwrap().into(), "Mirage", false, 1.).unwrap();
         let quotes: std::collections::HashMap<String, Quote> = c["quotes"].as_object().unwrap().iter().map(|(k, q)| (k.clone(), Quote { chaos: q["chaos"].as_f64().unwrap(), listings: q["listings"].as_f64().unwrap() })).collect();
-        let px: Box<dyn Prices> = if poe2 { Box::new(Poe2(Arc::new(book))) } else { Box::new(Poe1::new(&book).quoted(move |n| quotes.get(n).copied())) };
-        let mine = Prefs::read(&c["tool"], poe2);
-        let bosses: Vec<_> = if poe2 { two.clone() } else { table::poe1().iter().cloned().chain(nightmare::bosses(nightmare::per_kill(&mine))).collect() };
+        let px = Poe1::new(&book).quoted(move |n| quotes.get(n).copied());
+        let mine = Prefs::read(&c["tool"], false);
+        let bosses: Vec<_> = table::poe1().iter().cloned().chain(nightmare::bosses(nightmare::per_kill(&mine))).collect();
         let want = c["bosses"].as_array().unwrap();
         assert_eq!(bosses.len(), want.len());
         for (b, want) in bosses.iter().zip(want) {
             let at = |part: &str| format!("case {n}, {} {part}", b.id);
-            let Weighed { worth: w, luck } = Weighed::new(weigh(b, poe2, &mine, &*px), poe2);
+            let Weighed { worth: w, luck } = Weighed::new(weigh(b, false, &mine, &px), false);
             assert_eq!(want["id"], b.id.as_str());
             let mode = |m: Mode| match m { Mode::Unid => "unid", Mode::Min => "min", Mode::Median => "median", Mode::Custom => "custom" };
             let from = |f: PriceFrom| match f { PriceFrom::Trade => "trade", PriceFrom::Ninja => "ninja", PriceFrom::Typed => "custom", PriceFrom::Thin => "thin", PriceFrom::Varies => "varies" };
@@ -57,18 +55,17 @@ fn game(poe2: bool) {
             for (key, got) in [("entry", json!(w.entry)), ("missing", json!(w.entry_missing)), ("loot", json!(w.loot)), ("profit", json!(w.profit)), ("perHour", json!(w.per_hour)), ("run", json!(w.run_seconds)),
                 ("counts", json!([w.unpriced, w.unrated, w.estimated, w.excluded, w.kills])), ("varies", json!(w.varies)), ("ready", json!(w.ready)), ("myLoot", json!(w.my_loot)),
                 ("luck", luck.map_or(Value::Null, |l| { let bar = Bar::new(l.top_share); json!([l.beat_entry, l.median_profit, l.top_share, l.top_name, l.runs_for_top, l.profit_without_top, bar.word(), bar.tip]) })),
-                ("notes", notes(&w, poe2, mine.planned_runs).into_iter().map(|n| json!([n.key, match n.sign { Sign::Icon(i) | Sign::Letter(i) => i }, n.text, n.warn, n.tip, n.act.map(|a| a.1)])).collect()),
+                ("notes", notes(&w, false, mine.planned_runs).into_iter().map(|n| json!([n.key, match n.sign { Sign::Icon(i) | Sign::Letter(i) => i }, n.text, n.warn, n.tip, n.act.map(|a| a.1)])).collect()),
                 ("dear", dearest(&w.drops, 8).iter().map(|d| d.name.clone()).collect())] { same(&at(key), got, &want[key]) }
-            // PoE 2 looks nothing up.
-            if !poe2 { same(&at("wanted"), json!(to_look_up(b, poe2, &mine, &*px)), &want["wanted"]) }
+            same(&at("wanted"), json!(to_look_up(b, false, &mine, &px)), &want["wanted"]);
         }
-        let logs = if poe2 { &c["tool"]["poe2"]["kills"] } else { &c["tool"]["kills"] };
+        let logs = &c["tool"]["kills"];
         let icons: Value = logs.as_object().unwrap().keys().filter_map(|k| Some(json!(of_kill(mine.kills_of(k).first()?).iter().map(|d| json!([d.name, d.qty])).collect::<Vec<_>>()))).collect();
         for i in c["icons"].as_array().unwrap() { assert!(even(&icons).as_array().unwrap().contains(&even(i)), "case {n}: {i}") }
     }
     for h in last["here"].as_array().unwrap() {
         let (id, level) = (h[0].as_str().unwrap(), h[1].as_u64().map(|l| l as u32));
-        let got: Vec<String> = if poe2 { table::poe2_here(id, level).iter().map(|s| s.to_string()).collect() } else {
+        let got: Vec<String> = {
             let can = woke_play::areas::arena_bosses(id, "").unwrap_or(&[]);
             table::at_level(table::poe1().iter().filter(|b| can.contains(&&*b.id)).cloned().collect(), level).iter().map(|b| b.id.clone()).collect()
         };
@@ -80,7 +77,3 @@ fn game(poe2: bool) {
         for c in last[key].as_array().unwrap() { same(key, json!([c[0], c[1], f(c[0].as_f64().unwrap(), c[1] == 1)]), c) }
     }
 }
-#[test]
-fn poe1() { game(false) }
-#[test]
-fn poe2() { game(true) }

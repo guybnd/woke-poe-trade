@@ -3,6 +3,7 @@
 //! the caller passes in what it needs.
 
 pub mod art;
+pub mod boss2;
 pub mod client;
 pub mod cookies;
 pub mod dust;

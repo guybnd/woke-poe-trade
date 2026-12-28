@@ -26,8 +26,7 @@ impl BossRunsWindow {
         let line = || div().flex().flex_wrap().items_center().gap_x(px(5.));
         let from = match &b.source {
             Some(s) => {
-                let kills = s.kills.map_or(String::new(), |n| format!(", {} kills", js::locale(n)));
-                div().flex().flex_col().child(line().child(div().text_color(DIM).child("Built-in rates:")).child(format!("{}{kills}.", s.label)).child(link("source", &s.url)))
+                div().flex().flex_col().child(line().child(div().text_color(DIM).child("Built-in rates:")).child(format!("{}.", s.label)).child(link("source", &s.url)))
                     .children(s.note.clone().map(|n| div().text_color(WARN).child(n)))
             }
             None => div().text_color(DIM).child("No public drop data for this boss. Add its drops below and type rates you trust, or log kills."),

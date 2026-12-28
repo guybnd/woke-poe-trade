@@ -327,7 +327,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'wk-search-drops': { search: 'awakened enlighten' },
   'wk-search-map-cards': { search: 'dunes map' },
   'wk-search-keys': { search: 'keys' },
-  'boss-runs-sevira': { search: 'sevira' }
+  'boss-runs-sevira': { search: 'sevira' },
+  'boss-drops-poe2': { search: 'lineage gems' }
 }
 
 // Tools with no window of their own to open: a line about one needs a demo,

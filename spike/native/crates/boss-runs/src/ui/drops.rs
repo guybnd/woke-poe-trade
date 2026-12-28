@@ -10,7 +10,7 @@ use gpui::{AnyElement, Context, IntoElement, SharedString, Window, div, prelude:
 use woke_net::js;
 use woke_net::prices::variable::is_variable;
 use woke_ui::look::{tall, wide};
-use woke_ui::parts::bits::{empty, ghost};
+use woke_ui::parts::bits::{empty, ghost, parted_tip};
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item::{self, tipped};
 use woke_ui::parts::look::*;
@@ -23,6 +23,14 @@ use woke_ui::widgets::{Act, tip, tip_acts};
 use woke_window::Say;
 
 const COLS: [f32; 4] = [62., 104., 72., 48.];
+
+/// PoE 2: what players counted, as they wrote it.
+fn counted(b: &crate::table::Boss, d: &Row) -> Option<String> { b.fight.filter(|_| matches!(d.rate_from, RateFrom::Counted | RateFrom::Nowhere))?.said(&d.name) }
+/// A lineage gem's hover, where its chance is the one players counted or nobody has.
+fn gem_here(b: &crate::table::Boss, d: &Row) -> Option<(String, String, Vec<(String, String)>)> {
+    let f = b.fight.filter(|_| matches!(d.rate_from, RateFrom::Counted | RateFrom::Nowhere))?;
+    Some(woke_net::boss2::Origin::Boss(f, *f.gems.get(&d.name)?).hover(&d.name))
+}
 
 impl BossRunsWindow {
     pub(super) fn drops(&self, it: &Weighed, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -57,8 +65,11 @@ impl BossRunsWindow {
             .children(tag).child(line.acts(id.clone(), named.clone(), &self.at.popups, &act));
         let ink = match d.rate_from { RateFrom::Typed | RateFrom::Mine => GOLD, RateFrom::Counted => DIM, RateFrom::Estimate => WARN, RateFrom::Nowhere => FAINT };
         let mark = match words::sign(d.rate_from.sign()) { Ok(s) => Some(icon(s, px(9.))), Err(l) => d.chance.is_some().then(|| div().child(l)) };
-        let chance = col(COLS[0]).placed("chance").gap(px(3.)).num(MD).text_color(ink).cursor(woke_ui::cursors::ROW).children(mark).child(d.chance.map_or("?".into(), words::percent))
-            .tooltip(tip_acts(d.rate_from.words(), vec![(Act::Click, "Change it in Rates & sources".into())], None))
+        let chance = col(COLS[0]).placed("chance").gap(px(3.)).num(MD).text_color(ink).cursor(woke_ui::cursors::ROW).children(mark).child(counted(&s.bosses[s.open].worth.boss, d).unwrap_or_else(|| d.chance.map_or("?".into(), words::percent)))
+            .map(|c| match gem_here(&s.bosses[s.open].worth.boss, d) {
+                Some((title, basis, lines)) => c.tooltip(parted_tip(title, basis, woke_net::boss2::RAISES, lines)),
+                None => c.tooltip(tip_acts(d.rate_from.words(), vec![(Act::Click, "Change it in Rates & sources".into())], None)),
+            })
             .on_click(cx.listener(|this, _, _, cx| { this.tab = Tab::Rates; cx.notify() }));
         let share = if loot > 0. { d.value / loot } else { 0. };
         let known = d.chance.is_some() && d.price.chaos.is_some();

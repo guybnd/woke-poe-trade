@@ -14,9 +14,8 @@ import { ESTIMATED_RATES, ESTIMATE_SOURCE_LABEL, estimateUrl } from '@/web/woke/
 import { gamePrefs } from '@/web/woke/boss-runs/game-prefs'
 import { nightmareBosses } from '@/web/woke/boss-runs/nightmare'
 import { dropNotes, killIcons, luckBar, rateCue, stepFrags, stepRunTime } from '@/web/woke/boss-runs/notes'
-import { POE2_ESTIMATE_LABEL, POE2_PINNACLES, buildPoe2Bosses, poe2BossesHere } from '@/web/woke/boss-runs/poe2/bosses'
+import { buildPoe2Bosses, poe2BossesHere } from '@/web/woke/boss-runs/poe2/bosses'
 import { poe2Prices } from '@/web/woke/boss-runs/poe2/runtime'
-import { GAME_PROFILES } from '@/web/woke/game-profile'
 import { countedPrices, parseDenseChunks } from '@/web/woke/market/parse'
 import { arenaBosses } from '@/web/woke/shared/zone'
 import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
@@ -47,8 +46,6 @@ it('writes the tables', () => {
     ...b, drops: b.drops.map(({ variable, ...d }) => d),
     ...(estimates(b) ? { estimates: estimates(b), estimateSource: { label: ESTIMATE_SOURCE_LABEL, url: estimateUrl(b.id) } } : {})
   }))) + '\n]\n')
-  const specs = POE2_PINNACLES.map(({ wikiArena, wikiBoss, ...s }) => s)
-  fs.writeFileSync(path.join(CRATE, 'data/poe2.json'), `{\n"estimate": ${JSON.stringify(POE2_ESTIMATE_LABEL)},\n"wiki": ${JSON.stringify(GAME_PROFILES.poe2.wiki)},\n"bosses": [\n${pretty(specs)}\n]\n}\n`)
 })
 
 const GRAPHS = [[1, 2, 3, 4, 5, 6, 7], [0, 0, 0, 0, 0, 0, 0], [null, null, null, null, 0, 1, 2], [null, 0, null, 1, null, null, 3], [null, null, null, null, null, null, 0], [0, 1, 0, 2, 1, 900, 950], [0, 1, 0, 2, 1, 0, 8000], []]
@@ -92,7 +89,8 @@ function prefs (r: R, bosses: any[], extra: string[]): any {
 }
 
 const NOTES = (n: any) => [n.key, n.icon ?? n.glyph, n.text, n.warn, n.tip, n.act?.label ?? null]
-for (const game of ['poe1', 'poe2'] as const) {
+// Only PoE 1: PoE 2 has chances of its own in the native app (crates/net/data/poe2-bosses.json).
+for (const game of ['poe1'] as Array<'poe1' | 'poe2'>) {
   it(`writes ${game}'s numbers`, () => {
     Data.useGameData(game)
     const poe2 = game === 'poe2'

@@ -6,6 +6,7 @@ mod bits;
 mod detail;
 mod dock;
 mod drops;
+mod gems;
 mod kills;
 mod list;
 mod rates;
@@ -25,6 +26,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_feature::Handle;
+use woke_net::boss2::Kind;
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item::Named;
 use woke_ui::parts::look::*;
@@ -73,6 +75,9 @@ pub struct BossRunsWindow {
     more: Finder,
     /// Of the bosses, and of the open tab.
     scroll: [ScrollHandle; 2],
+    /// PoE 2: the lineage gems in place of the bosses, and which of them.
+    gems: bool,
+    kind: Kind,
 }
 impl EventEmitter<Say> for BossRunsWindow {}
 impl Focusable for BossRunsWindow { fn focus_handle(&self, _: &gpui::App) -> FocusHandle { self.focus.clone() } }
@@ -93,6 +98,7 @@ impl Body for BossRunsWindow {
     }
     fn go(&mut self, to: &Value, _: &mut Window, cx: &mut Context<Self>) {
         // "Log a kill" of the dock's icon, of the boss it just picked.
+        self.gems = to["saved"] == "gems" || to["tab"] == "gems";
         if let Some(boss) = to["log"].as_str() { return self.start_log(boss.into(), cx) }
         match to["tab"].as_str() { Some("drops") => self.tab = Tab::Drops, Some("kills") => self.tab = Tab::Kills, Some("rates") => self.tab = Tab::Rates, _ => {} }
     }
@@ -111,7 +117,7 @@ impl BossRunsWindow {
         follow(&of, cx);
         let other = Finder::new("Something else… (search prices)", |this| &mut this.other, w, cx);
         let more = Finder::new("Add a drop to this boss…", |this| &mut this.more, w, cx);
-        BossRunsWindow { of, at, focus: cx.focus_handle(), now: Arc::default(), opened: None, in_sight: false, boss: String::new(), tab: Tab::default(), typing: None, ahead: None, pricing: None, log: None, other, more, scroll: Default::default() }
+        BossRunsWindow { of, at, focus: cx.focus_handle(), now: Arc::default(), opened: None, in_sight: false, boss: String::new(), tab: Tab::default(), typing: None, ahead: None, pricing: None, log: None, other, more, scroll: Default::default(), gems: false, kind: Kind::default() }
     }
     fn edit(&self, e: Edit) { self.of.act(Do::Edit(e)) }
     fn open(&self) -> Option<&Weighed> { self.now.bosses.get(self.now.open) }
@@ -199,9 +205,14 @@ impl BossRunsWindow {
         let tell = |make: fn(&Self, Sort, Shown) -> Edit| { let me = me.clone(); move |sort, shown, cx: &mut gpui::App| { let _ = me.update(cx, |this, _| this.edit(make(this, sort, shown))); } };
         let (sort, tier) = (tell(|_, s, _| Edit::Sort(s)), tell(|_, _, t| Edit::Show(t)));
         let asked = s.to_look_up.iter().any(|n| s.asked.contains(n));
+        let page = |set: fn(&mut Self, bool)| { let me = me.clone(); on(move |v: bool, _: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| { set(this, v); cx.notify() }); }) };
+        let kind = { let me = me.clone(); on(move |k: Kind, _: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| { this.kind = k; cx.notify() }); }) };
+        let kinds = [(Kind::All, "All"), (Kind::Pinnacle, "Pinnacle"), (Kind::Anomaly, "Anomaly maps"), (Kind::League, "League"), (Kind::AnyMap, "Any map")].map(|(k, w)| (k, w, None, GOLD_HI));
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.))
+            .when(s.poe2, |d| d.child(segmented("page", self.gems, &[(false, "Bosses", None, GOLD_HI), (true, "Lineage gems", None, GOLD_HI)], page(|this, v| this.gems = v)).min_h(woke_ui::look::row_height())))
+            .when(s.poe2 && self.gems, |d| d.child(segmented("kind", self.kind, &kinds, kind).min_h(woke_ui::look::row_height())))
             .when(!s.poe2, |d| d.child(segmented("tier", s.shown, &[(Shown::All, "All", None, GOLD_HI), (Shown::Uber, "Uber", None, GOLD_HI), (Shown::Pinnacle, "Normal", None, GOLD_HI), (Shown::Nightmare, "Nightmare", None, GOLD_HI)], on(move |t, _, cx| tier(Sort::Hour, t, cx))).min_h(woke_ui::look::row_height())))
-            .child(segmented("sort", s.sort, &[(Sort::Hour, "Per hour", None, GOLD_HI), (Sort::Run, "Per run", None, GOLD_HI), (Sort::Safe, "Safest", None, GOLD_HI)], on(move |v, _, cx| sort(v, Shown::All, cx))).min_h(woke_ui::look::row_height()))
+            .when(!s.poe2 || !self.gems, |d| d.child(segmented("sort", s.sort, &[(Sort::Hour, "Per hour", None, GOLD_HI), (Sort::Run, "Per run", None, GOLD_HI), (Sort::Safe, "Safest", None, GOLD_HI)], on(move |v, _, cx| sort(v, Shown::All, cx))).min_h(woke_ui::look::row_height())))
             .when(!s.poe2, |d| {
                 let skip = s.prefs.skip_thin;
                 d.child(chip("skip-thin", skip, true).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip("Count drops priced from a thin poe.ninja market as 0, so loot and profit are a floor. Entry costs stay as they are."))
@@ -221,7 +232,7 @@ impl Render for BossRunsWindow {
         let body = div().flex().flex_col().flex_1().min_h_0();
         let Some(now) = self.of.state() else { return body };
         // The icon over the game opened it.
-        if self.opened.replace(now.opened).is_some_and(|n| n != now.opened) { self.tab = Tab::Drops }
+        if self.opened.replace(now.opened).is_some_and(|n| n != now.opened) { (self.tab, self.gems) = (Tab::Drops, false) }
         // Made anew after a fault, it doesn't know of this window.
         if self.in_sight && !now.looked_at { self.of.act(Do::Open(true)) }
         self.now = now;
@@ -232,8 +243,9 @@ impl Render for BossRunsWindow {
         body.child(self.tools(cx))
             .when(waits, |d| d.child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).body(SM).border_1().border_color(LINE).bg(ca(0, 0.55)).child(icon('\u{f05a}', XS).text_color(INFO)).child("Waiting for poe.ninja prices.")))
             .when(self.now.no_table, |d| d.child(woke_ui::parts::bits::empty("PoE 2's bosses couldn't be read. A restart of the app reads them again.")))
-            .child(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE)
+            .when(self.now.poe2 && self.gems, |d| d.child(self.lineage(cx)))
+            .when(!self.now.poe2 || !self.gems, |d| d.child(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE)
                 .child(self.list(waits, cx))
-                .children((!self.now.bosses.is_empty()).then(|| self.detail(w, cx))))
+                .children((!self.now.bosses.is_empty()).then(|| self.detail(w, cx)))))
     }
 }

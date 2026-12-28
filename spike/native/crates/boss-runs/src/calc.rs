@@ -228,3 +228,15 @@ pub fn rank(all: &[Weighed], by: Sort) -> Ranked {
     let (good, losing) = known.into_iter().partition(|i| all[*i].worth.profit >= 0.);
     Ranked { good, losing, no_data }
 }
+/// PoE 2's list: the bosses of each place, the best first and those without a profit last.
+pub fn by_place(all: &[Weighed], by: Sort) -> Vec<(&'static str, Vec<usize>)> {
+    let r = rank(all, by);
+    let mut rest = r.no_data;
+    rest.sort_by(|a, b| all[*b].worth.loot.total_cmp(&all[*a].worth.loot));
+    let mut order: Vec<usize> = r.good.into_iter().chain(r.losing).collect();
+    order.extend(rest);
+    let mut out: Vec<(&'static str, Vec<usize>)> = vec![];
+    for f in woke_net::boss2::fights() { if !out.iter().any(|(p, _)| *p == f.place) { out.push((&f.place, vec![])) } }
+    for i in order { if let Some((_, l)) = all[i].worth.boss.fight.and_then(|f| out.iter_mut().find(|(p, _)| *p == f.place)) { l.push(i) } }
+    out
+}

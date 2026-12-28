@@ -1,9 +1,10 @@
 //! The bosses, what they take and what they can drop. No drop rate is
 //! published: a `chance` is what players counted, an estimate is a guess.
+//! PoE 2's are `woke_net::boss2`, which the price check and the search read too.
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
-use woke_net::js::encode_uri_component;
+use woke_net::boss2::{Fight, fights};
 use woke_net::prices::variable::is_variable;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -59,6 +60,9 @@ pub struct Boss {
     #[serde(default)]
     pub estimates: HashMap<String, f64>,
     pub estimate_source: Option<EstimateSource>,
+    /// PoE 2's: where it is, and all else that is known of it.
+    #[serde(skip)]
+    pub fight: Option<&'static Fight>,
 }
 
 /// PoE 1's pinnacle bosses. The Nightmare maps are in `nightmare`: they follow a setting.
@@ -80,57 +84,31 @@ pub fn at_level(bosses: Vec<Arc<Boss>>, level: Option<u32>) -> Vec<Arc<Boss>> {
 
 // ---- PoE 2 ----
 
-/// A boss of PoE 2 as data/poe2.json has it. Its uniques come from the game data.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Spec {
-    id: String,
-    name: String,
-    /// Its arenas, by the ids the log has.
-    areas: Vec<String>,
-    entry: Option<Vec<Entry>>,
-    run_seconds: f64,
-    /// Drops besides its uniques.
-    #[serde(default)]
-    extra: Vec<String>,
-    /// The arena is an area of the campaign or a league too, below this level.
-    min_level: Option<u32>,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Poe2 { estimate: String, wiki: String, bosses: Vec<Spec> }
-fn specs() -> &'static Poe2 {
-    static B: OnceLock<Poe2> = OnceLock::new();
-    B.get_or_init(|| serde_json::from_str(include_str!("../data/poe2.json")).expect("PoE 2's bosses"))
-}
-
 /// What the game data says of a unique (data/poe2/uniques.json), as far as it matters here.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Unique { removed: bool, no_drop: bool, from: Vec<String> }
 
-/// `uniques`: data/poe2/uniques.json. One unique a kill, any of its list alike, is the estimate.
+/// `uniques`: data/poe2/uniques.json, for those nobody has counted.
 pub fn poe2(uniques: &[u8]) -> Result<Vec<Arc<Boss>>, serde_json::Error> {
     #[derive(Deserialize)]
     struct File { uniques: HashMap<String, Unique> }
     let file: File = serde_json::from_slice(uniques)?;
-    let all = specs();
-    Ok(all.bosses.iter().map(|s| {
-        let mut names: Vec<&str> = file.uniques.iter().filter(|(_, u)| !u.removed && !u.no_drop && u.from.contains(&s.name)).map(|(n, _)| n.as_str()).collect();
-        names.sort_unstable();
-        let url = format!("{}{}", all.wiki, encode_uri_component(&s.name.replace(' ', "_")));
+    Ok(fights().iter().map(|f| {
+        let mut others: Vec<&str> = file.uniques.iter().filter(|(n, u)| !u.removed && !u.no_drop && !f.drops.contains_key(*n) && u.from.iter().any(|b| f.is_listed_as(b))).map(|(n, _)| n.as_str()).collect();
+        others.sort_unstable();
+        let label = match &f.since { Some(s) if s.starts_with("before") => format!("counted by players {s}, from poe2wiki"), Some(s) => format!("counted by players in {s}, from poe2wiki"), None if f.about => "rounded by players, from poe2wiki".into(), None => "poe2wiki drop list, no rates yet".into() };
         Arc::new(Boss {
-            id: s.id.clone(), name: s.name.clone(), tier: Tier::Pinnacle,
-            entry: s.entry.clone().unwrap_or_default(), entry_unknown: s.entry.is_none(), arena_unknown: s.areas.is_empty(),
-            run_seconds: s.run_seconds,
-            drops: names.iter().copied().chain(s.extra.iter().map(String::as_str)).map(Drop::new).collect(),
-            source: Some(Source { label: "poe2wiki drop list, no rates yet".into(), url: url.clone(), kills: None, note: None }),
-            estimates: names.iter().map(|n| (n.to_string(), 100. / names.len() as f64)).collect(),
-            estimate_source: (!names.is_empty()).then(|| EstimateSource { label: all.estimate.clone(), url: Some(url) }),
+            id: f.id.clone(), name: f.name.clone(), tier: Tier::Pinnacle,
+            entry: f.entry.iter().flatten().map(|e| Entry { name: e.name.clone(), qty: e.qty }).collect(), entry_unknown: f.entry.is_none(), arena_unknown: f.areas.is_empty(),
+            run_seconds: f.run_seconds,
+            drops: f.all_drops().map(|(n, c)| Drop { chance: c.share(), qty: Some(c.qty()), ..Drop::new(n) }).chain(others.into_iter().map(Drop::new)).collect(),
+            source: Some(Source { label, url: f.url(), kills: None, note: f.note.clone() }),
+            estimates: HashMap::new(), estimate_source: None, fight: Some(f),
         })
     }).collect())
 }
 /// The bosses that can be in this area at this level, by id.
 pub fn poe2_here(area: &str, level: Option<u32>) -> Vec<&'static str> {
-    specs().bosses.iter().filter(|s| s.areas.iter().any(|a| a == area) && s.min_level.is_none_or(|m| level.unwrap_or(0) >= m)).map(|s| s.id.as_str()).collect()
+    fights().iter().filter(|f| f.areas.iter().any(|a| a == area) && f.min_level.is_none_or(|m| level.unwrap_or(0) >= m)).map(|f| f.id.as_str()).collect()
 }

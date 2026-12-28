@@ -1,0 +1,1 @@
+- PoE 2 boss drops: Boss runs has 34 bosses by where they are, with the drop chances players counted, and a Lineage gems tab. A price check of a boss fragment or a lineage gem shows what else that boss drops, and typing "lineage gems" in Ctrl + Space lists the dearest five and where they drop. The "?" beside an average says how it is worked out.

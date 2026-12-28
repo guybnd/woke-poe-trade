@@ -116,7 +116,7 @@ pub fn bosses(per_kill: f64) -> Vec<Arc<Boss>> {
         Arc::new(Boss {
             id: m.id.into(), name: format!("{} Map", m.name), tier: Tier::Nightmare, entry: vec![Entry { name: MAP.into(), qty: 1. }],
             entry_unknown: false, arena_unknown: false, run_seconds: RUN_SECONDS, drops, source: None, estimates,
-            estimate_source: Some(EstimateSource { label: SOURCE.0.into(), url: Some(SOURCE.1.into()) }),
+            estimate_source: Some(EstimateSource { label: SOURCE.0.into(), url: Some(SOURCE.1.into()) }), fight: None,
         })
     }).collect()
 }

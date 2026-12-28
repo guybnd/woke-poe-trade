@@ -443,7 +443,12 @@ impl Side {
         let faint = |text: String| div().flex_none().text_color(FAINT).child(text);
         let tag = r.tag.clone().map(|t| {
             let d = self.small().flex_none().ml(self.z(6.)).text_color(if r.plain_tag { FAINT } else { c(0xd20000) }).placed(SharedString::from(format!("tag/{id}"))).child(t);
-            match r.tag_tip.clone() { Some(t) => d.tooltip(tip(t)), None => d }
+            // At once: the row's own tooltip, an item's, goes before one that waits.
+            let d = d.when(r.tag_tip.is_some(), |d| d.tooltip_show_delay(Duration::ZERO));
+            match (&r.from, r.tag_tip.clone()) {
+                (Some(o), _) => d.tooltip(raises_tip(&r.info.name, o)),
+                (_, Some(t)) => d.tooltip(tip(t)), _ => d,
+            }
         });
         let sub = r.sub.as_ref().map(|s| {
             let d = self.small().line_height(relative(1.2)).text_color(KEYSTONE).truncate().placed(SharedString::from(format!("sub/{id}"))).child(s.text);
@@ -539,7 +544,10 @@ impl Side {
             self.small().flex().flex_wrap().justify_between().gap_x(self.z(8.)).gap_y(self.z(2.)).px(self.z(12.)).py(self.z(5.)).border_t_1().border_color(LINE).text_color(DIM)
                 .child(pair(sum.label, &sum.value).when(sum.missing > 0, |d| d.child(div().text_color(FAINT).child(format!("+ {} unpriced", sum.missing)))))
                 .children(sum.makes.as_ref().map(|m| pair("Makes", m))).children(sum.gain.as_ref().map(|g| pair("Gain", g)))
-        })).children(s.note.clone().map(|n| self.small().px(self.z(12.)).pb(self.z(5.)).text_color(FAINT).child(n))).into_any_element()
+        })).when(!s.totals.is_empty(), |d| d.child(self.small().flex().flex_col().gap(self.z(3.)).px(self.z(12.)).py(self.z(6.)).border_t_1().border_color(LINE).text_color(DIM).children(s.totals.iter().enumerate().map(|(i, t)| {
+            div().flex().items_center().gap(self.z(5.)).child(t.label.clone()).children(t.tip.clone().map(|says| woke_ui::parts::bits::ask(SharedString::from(format!("why/{}/{i}", s.key)), says)))
+                .child(div().ml_auto().flex_none().child(bold(&t.value)))
+        })))).children(s.note.clone().map(|n| self.small().px(self.z(12.)).pb(self.z(5.)).text_color(FAINT).child(n))).into_any_element()
     }
 
     fn section(&self, l: &Loaded, s: &Section, first: bool, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -666,6 +674,11 @@ impl Side {
 }
 
 /// A keystone's tooltip, framed as the passive tree frames them. PoE 1 only.
+/// A lineage gem's chance on hover: what it's from, and the passives that raise it.
+pub fn raises_tip(name: &str, of: &woke_net::boss2::Origin) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
+    let (head, basis, lines) = of.hover(name);
+    woke_ui::parts::bits::parted_tip(head, basis, woke_net::boss2::RAISES, lines)
+}
 fn keystone_tip(name: String, lines: impl Iterator<Item = String>, note: String) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
     words_tip(false, "unique", name, vec![lines.map(|l| (l, MAGIC)).collect(), vec![(note, FAINT)]])
 }
