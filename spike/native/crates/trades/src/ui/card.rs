@@ -62,9 +62,9 @@ impl Draw<'_> {
         let o = self.of(c);
         let p = parts(o, c.own.as_ref());
         let head = div().flex().items_center().gap(px(10.))
-            .child(about(div().placed("tile").flex_none().child(tile(o, c.own.as_ref(), 48.)), o, c.own.as_ref(), self.popups))
+            .child(about(div().placed("tile").flex_none().child(tile(o, c.own.as_ref(), 48.)), o, c.own.as_ref(), c.looking, self.popups))
             .child(div().flex().flex_col().flex_1().min_w_0()
-                .child(about(div().placed("item").min_w_0().truncate().label(XL).text_color(p.ink).children(word(|| p.name.clone())).child(p.name.clone()), o, c.own.as_ref(), self.popups))
+                .child(about(div().placed("item").min_w_0().truncate().label(XL).text_color(p.ink).children(word(|| p.name.clone())).child(p.name.clone()), o, c.own.as_ref(), c.looking, self.popups))
                 .children((!p.base.is_empty()).then(|| div().min_w_0().truncate().text_size(WORDS).text_color(DIM).child(p.base.clone()))))
             .child(self.price(o, 19.));
         let done = c.is_sold || o.traded;
@@ -270,9 +270,9 @@ impl Draw<'_> {
         }));
         let row: Stateful<Div> = div().placed(SharedString::from(format!("offer-{}", o.id)));
         row.flex().flex_none().items_center().gap(px(9.)).h(px(42.)).px(px(PAD)).border_t_1().border_color(LINE).cursor_pointer().reach().hover(|s| s.bg(LINE_SOFT)).on_click(self.act(Do::Pick(o.id.clone())))
-            .child(about(div().placed("tile").flex_none().child(tile(o, c.own.as_ref(), 28.)), o, c.own.as_ref(), self.popups))
+            .child(about(div().placed("tile").flex_none().child(tile(o, c.own.as_ref(), 28.)), o, c.own.as_ref(), c.looking, self.popups))
             .child(div().flex().flex_col().flex_1().min_w_0().items_start()
-                .child(about(div().placed("item").max_w_full().truncate().text_size(px(14.5)).line_height(px(17.)).text_color(p.ink).children(word(|| p.name.clone())).child(p.name.clone()), o, c.own.as_ref(), self.popups))
+                .child(about(div().placed("item").max_w_full().truncate().text_size(px(14.5)).line_height(px(17.)).text_color(p.ink).children(word(|| p.name.clone())).child(p.name.clone()), o, c.own.as_ref(), c.looking, self.popups))
                 .child(div().max_w_full().truncate().text_size(px(12.5)).line_height(px(15.)).text_color(DIM).children(word(|| o.who.clone())).child(format!("{}{}", if o.dir == Dir::Buy { "You buy from " } else { "" }, o.who))))
             .children(here).children(chip).child(self.price(o, 13.5)).children(next).into_any_element()
     }

@@ -105,6 +105,8 @@ fn unique_of(data: &GameData, item: &str) -> Option<(String, String)> {
         data.items_by_ref(Namespace::Unique, name).filter(|l| !l.is_empty()).map(|l| (l[0].ref_name.clone(), base.to_string()))
     })
 }
+/// The base your listing of it is searched by: two items of one base need one search.
+pub fn kind_of(data: &GameData, item: &str) -> Option<String> { unique_of(data, item).map(|u| u.1).or_else(|| base_of(data, item)) }
 impl Ask<'_> {
     fn ids(&self, body: Value) -> Result<(String, Vec<String>, usize), String> {
         let began = Instant::now();
@@ -122,18 +124,25 @@ impl Ask<'_> {
         for page in ids.chunks(PAGE) { all.extend(self.client.fetch(id.into(), page.to_vec(), true).wait()?) }
         Ok(all)
     }
-    /// The listing it's about, from the trade site: yours, or theirs by its words when you buy.
-    fn own(&self, o: &Offer) -> Result<Own, String> {
-        let all = |body| -> Result<Vec<Own>, String> { let (id, ids, _) = self.ids(body)?; Ok(self.read(&id, &ids[..ids.len().min(PAGE * 2)])?.iter().map(Own::listed).collect()) };
+    /// One search for the listing it's about: yours of that base, or theirs by its words when you buy.
+    /// All that were read come back, as the next buyer can mean another of them.
+    pub fn listings(&self, o: &Offer) -> Result<Vec<Own>, String> {
+        let all = |body| -> Result<Vec<Own>, String> {
+            let (id, ids, _) = self.ids(body)?;
+            let mut all = vec![];
+            // Its second page is read only when it isn't on the first.
+            for page in ids.chunks(PAGE).take(2) { all.extend(self.read(&id, page)?.iter().map(Own::listed)); if find(o, &all).is_some() { break } }
+            Ok(all)
+        };
         if o.dir == Dir::Buy {
             let body = json!({ "query": { "status": { "option": "any" }, "term": plain(&o.item), "stats": [{ "type": "and", "filters": [] }] }, "sort": { "price": "asc" } });
-            return find(o, &all(body)?).ok_or_else(|| "Couldn't find their listing on the trade site".into())
+            return all(body)
         }
         let account = self.client.options().account_name;
         if account.trim().is_empty() { return Err(NO_ACCOUNT.into()) }
-        let base = unique_of(self.data, &o.item).map(|u| u.1).or_else(|| base_of(self.data, &o.item)).ok_or(NOT_FOUND)?;
+        let base = kind_of(self.data, &o.item).ok_or(NOT_FOUND)?;
         let body = json!({ "query": { "status": { "option": "any" }, "type": base, "stats": [{ "type": "and", "filters": [] }], "filters": { "trade_filters": { "filters": { "account": { "input": account } } } } }, "sort": { "indexed": "desc" } });
-        find(o, &all(body)?).ok_or_else(|| NOT_FOUND.into())
+        all(body)
     }
     /// The search a price check of it starts with: its own mods, or a unique's name.
     fn body(&self, text: &str) -> Result<Value, String> {
@@ -145,16 +154,20 @@ impl Ask<'_> {
         search_body(self.data, &p.filters, &p.stats).map_err(|e| e.to_string())
     }
     /// One search and two pages of it, after one for your listing when that isn't known with its mods.
-    pub fn check(&self, o: &Offer, own: Option<Own>) -> Result<Seen, String> {
+    /// `read`: your listings that came with it, also when the rest fails.
+    pub fn check(&self, o: &Offer, own: Option<Own>, read: &mut Vec<Own>) -> Result<Seen, String> {
         let unique = unique_of(self.data, &o.item);
-        let own = match own.filter(|w| !w.text.is_empty()) { Some(w) => Some(w), None => match self.own(o) { Ok(w) => Some(w), Err(_) if unique.is_some() => None, Err(e) => return Err(e) } };
+        let own = match own.filter(|w| !w.text.is_empty()) { Some(w) => Some(w), None => {
+            let found = self.listings(o).and_then(|all| { *read = all; find(o, read).ok_or_else(|| if o.dir == Dir::Buy { "Couldn't find their listing on the trade site" } else { NOT_FOUND }.into()) });
+            match found { Ok(w) => Some(w), Err(_) if unique.is_some() => None, Err(e) => return Err(e) }
+        } };
         let text = own.as_ref().map(|w| w.text.clone()).filter(|t| !t.is_empty())
             .or_else(|| unique.map(|(name, base)| format!("Item Class: Unknown\nRarity: Unique\n{name}\n{base}"))).ok_or(NOT_FOUND)?;
         let (id, ids, total) = self.ids(self.body(&text)?)?;
-        let read = self.read(&id, &ids[..ids.len().min(PAGE * 2)])?;
+        let like = self.read(&id, &ids[..ids.len().min(PAGE * 2)])?;
         let is_yours = |l: &Listing| l.is_mine || own.as_ref().is_some_and(|w| l.listed_item["id"] == *w.id);
-        let mine = read.iter().filter(|l| is_yours(l)).count();
-        let mut asks: Vec<Sold> = read.iter().filter(|l| !is_yours(l)).filter_map(|l| Some(Sold { chaos: self.worth.listing(l)? / l.stack_size.unwrap_or(1.).max(1.), at: l.indexed_at.as_deref().and_then(date_parse).map(|t| t as i64) })).collect();
+        let mine = like.iter().filter(|l| is_yours(l)).count();
+        let mut asks: Vec<Sold> = like.iter().filter(|l| !is_yours(l)).filter_map(|l| Some(Sold { chaos: self.worth.listing(l)? / l.stack_size.unwrap_or(1.).max(1.), at: l.indexed_at.as_deref().and_then(date_parse).map(|t| t as i64) })).collect();
         asks.sort_by(|a, b| a.chaos.total_cmp(&b.chaos));
         Ok(Seen { total: total.saturating_sub(mine).max(asks.len()), asks, own })
     }

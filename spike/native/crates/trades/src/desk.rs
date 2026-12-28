@@ -44,6 +44,8 @@ pub struct Set {
     pub stay: i64,
     /// The key that sends the front offer's next line.
     pub step_key: Option<String>,
+    /// Your listing is looked up on the trade site when a whisper comes in.
+    pub look_up: bool,
     /// Its window is on the sales log, not on the offers.
     pub on_log: bool,
     pub history_open: bool,
@@ -51,7 +53,7 @@ pub struct Set {
 impl Set {
     pub fn of(tool: &Value) -> Set {
         let on = |k: &str| tool[k] != false;
-        Set { replies: tool["replies"].clone(), ping: on("ping"), buying: on("trackBuying"), stay: (tool["bubbleSeconds"].as_f64().unwrap_or(30.) * 1000.).ceil().clamp(0., 7. * 86_400_000.) as i64,
+        Set { replies: tool["replies"].clone(), ping: on("ping"), buying: on("trackBuying"), look_up: on("lookUp"), stay: (tool["bubbleSeconds"].as_f64().unwrap_or(30.) * 1000.).ceil().clamp(0., 7. * 86_400_000.) as i64,
             step_key: tool["stepHotkey"].as_str().filter(|k| !k.is_empty()).map(Into::into), on_log: tool["tab"] == "log", history_open: tool["historyOpen"] == true }
     }
 }

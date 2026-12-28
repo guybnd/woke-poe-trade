@@ -1,0 +1,1 @@
+- Trades: when a buyer whispers, your item's own stats are fetched from the trade site, so its tooltip shows the item you're selling. One search per kind of item every 10 minutes, and none while half of the site's limit is used. It can be turned off in Settings, under Trades. Until the stats are there, the tooltip says they aren't your item's own.

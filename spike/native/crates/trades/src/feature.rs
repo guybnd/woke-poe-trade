@@ -7,12 +7,13 @@ use crate::market::{self, Ask, Own, Seen, Verdict};
 use crate::history::{Save, What};
 use crate::sales::{self, Sale, Totals};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use woke_core::{Game, GameData};
 use woke_feature::{Cx, Doc, Feature, Lane, Line, Log, Played, Sound, Unsent};
 use woke_net::client::Client;
+use woke_net::trade::allowance::WARN_SHARE;
 use woke_net::prices::book::PriceBook;
 use woke_net::prices::units::{PriceUnit, Rates};
 use woke_net::prices::worth::Worth;
@@ -99,6 +100,8 @@ pub struct Card {
     /// It went to one of them: the others wait for an answer.
     pub is_sold: bool,
     pub own: Option<Own>,
+    /// Your listing of it is being looked up on the trade site.
+    pub looking: bool,
     /// What it's asked for in the whisper, in chaos.
     pub chaos: Option<f64>,
     /// Against poe.ninja's price: -0.09 is 9% under.
@@ -195,10 +198,45 @@ pub enum Do {
 /// A line that waits for the files it's measured against.
 struct Held { line: Line, live: bool }
 /// The desk of a game, and how far its files were read.
-struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, totals: Totals, /** What both were made of. */ made_of: (Arc<Vec<Sale>>, String), /** By `Offer::card`. */ known: HashMap<String, Known> }
+struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, totals: Totals, /** What both were made of. */ made_of: (Arc<Vec<Sale>>, String), /** By `Offer::card`. */ known: HashMap<String, Known>, mine: Mine }
 /// What is known of an offer's item.
 #[derive(Default)]
-struct Known { own: Option<Own>, ninja: Option<f64>, check: Check, set: Option<(f64, &'static str)> }
+struct Known { own: Option<Own>, ninja: Option<f64>, check: Check, set: Option<(f64, &'static str)>, looking: bool, /** Check price was clicked meanwhile, on this offer. */ then: Option<String> }
+/// Your listings as the trade site had them, and what still has to be looked up: one at a time.
+#[derive(Default)]
+struct Mine { read: Vec<(String, Own)>, /** By league and base. */ asked: HashMap<String, i64>, line: VecDeque<Offer>, busy: bool }
+/// The like of an item isn't looked up again within this long, found or not.
+const LOOK_AGAIN: i64 = 10 * 60_000;
+/// A listing read longer ago may be another item by now.
+const READ_FOR: i64 = 60 * 60_000;
+/// A whisper older than this was read back from the log: nothing is looked up for it.
+const JUST_IN: i64 = 60_000;
+impl Mine {
+    fn keep(&mut self, league: &str, all: Vec<Own>, now: i64) {
+        self.read.retain(|(_, w)| w.read.is_some_and(|t| now - t < READ_FOR) && !all.iter().any(|n| n.id == w.id));
+        self.read.extend(all.into_iter().map(|w| (league.to_string(), w)));
+    }
+    fn find(&self, o: &Offer, league: &str, now: i64) -> Option<Own> {
+        let all: Vec<Own> = self.read.iter().filter(|(l, w)| l == league && w.read.is_some_and(|t| now - t < READ_FOR)).map(|r| r.1.clone()).collect();
+        market::find(o, &all)
+    }
+    /// Whether the like of it may be asked for now. From then on it was.
+    fn may_ask(&mut self, league: &str, kind: &str, now: i64) -> bool {
+        self.asked.retain(|_, at| now - *at < LOOK_AGAIN);
+        let key = format!("{league}|{kind}");
+        !self.asked.contains_key(&key) && self.asked.insert(key, now).is_none()
+    }
+}
+
+impl Table {
+    /// Listings of yours the trade site gave: every open offer that means one of them knows it now.
+    fn read_mine(&mut self, league: &str, all: Vec<Own>, now: i64) {
+        self.mine.keep(league, all, now);
+        for o in self.desk.book.offers.iter().filter(|o| o.is_open() && o.dir == crate::book::Dir::Sell && !o.bulk && (o.league.is_empty() || o.league == league)) {
+            if let Some(k) = self.known.get_mut(&o.card()).filter(|k| k.own.is_none()) { k.own = self.mine.find(o, league, now) }
+        }
+    }
+}
 
 pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], prices: Arc<PriceBook>, unit: PriceUnit, league: String, rest: Option<Arc<dyn Outside>>, look: Look, /** The wait before a file held by another program is tried again. */ pub again: Duration }
 /// What of it is on screen, whichever game is played.
@@ -305,31 +343,73 @@ impl Trades {
         cx.later(Lane::Aside, move || {
             let ask = |op: &str, args: &Value| ask(op, args).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok());
             let mut read: HashMap<String, Vec<Own>> = HashMap::new();
-            anew.into_iter().filter_map(|o| { let of = league_of(&o, &league); let all = read.entry(of.clone()).or_insert_with(|| market::saved(&ask, game == Game::Poe2, &of)); Some((o.card(), market::find(&o, all)?)) }).collect::<Vec<_>>()
+            anew.into_iter().map(|o| { let of = league_of(&o, &league); let all = read.entry(of.clone()).or_insert_with(|| market::saved(&ask, game == Game::Poe2, &of)); let own = market::find(&o, all); (o, own) }).collect::<Vec<_>>()
         }, move |found, f, cx| {
             let Some(t) = &mut f.tables[game as usize] else { return };
-            let mut any = false;
-            for (card, own) in found { if let Some(k) = t.known.get_mut(&card).filter(|k| k.own.is_none()) { k.own = Some(own); any = true } }
-            if any { cx.changed() }
+            for (o, own) in found {
+                let Some(k) = t.known.get_mut(&o.card()).filter(|k| k.own.is_none()) else { continue };
+                match own { Some(w) => { k.own = Some(w); cx.changed() } None => t.mine.line.push_back(o) }
+            }
+            f.look_up(game, cx);
         });
     }
-    fn check(&mut self, id: &str, cx: &mut Cx<Self>) {
-        let game = self.now;
+    /// Your listing of what was just whispered for, so that its tooltip is the item's own: one search on the
+    /// trade site, unless one like it was looked up lately, price checks need the room, or it's off in Settings.
+    fn look_up(&mut self, game: Game, cx: &mut Cx<Self>) {
+        let now = cx.now();
+        let site = self.rest.as_ref().and_then(|r| Some((r.client(game == Game::Poe2)?, r.data(files_of(game))?)));
+        let Some(t) = &mut self.tables[game as usize] else { return };
+        while !t.mine.busy && let Some(o) = t.mine.line.pop_front() {
+            let league = league_of(&o, &self.league);
+            let Some(k) = t.known.get_mut(&o.card()).filter(|k| k.own.is_none() && k.check != Check::Asking) else { continue };
+            if let Some(w) = t.mine.find(&o, &league, now) { k.own = Some(w); cx.changed(); continue }
+            if !t.desk.set.look_up || now - o.last_at > JUST_IN { continue }
+            let Some((client, data)) = site.clone() else { continue };
+            if client.options().account_name.trim().is_empty() || client.search_wait() > 0. || client.allowance().top_share() >= WARN_SHARE { continue }
+            let Some(kind) = market::kind_of(&data, &o.item) else { continue };
+            if !t.mine.may_ask(&league, &kind, now) { continue }
+            (k.looking, t.mine.busy) = (true, true);
+            cx.changed();
+            let (root, worth, options) = (cx.data_root(), Worth::of_listings(&self.prices, self.unit, &league), woke_choices::Choices::read(&cx.settings(), game == Game::Poe2).options(&league, None));
+            let (card, of) = (o.card(), league.clone());
+            cx.later(Lane::Aside, move || {
+                let ask = || Ask { client: &client, data: &data, root: &root, league: &league, options, worth: &worth }.listings(&o);
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask)).unwrap_or_else(|_| Err("The lookup failed".into()))
+            }, move |said, f, cx| {
+                let Some(t) = &mut f.tables[game as usize] else { return };
+                t.mine.busy = false;
+                match said { Ok(all) => t.read_mine(&of, all, cx.now()), Err(why) => cx.log(&format!("trades: your listing wasn't found: {why}")) }
+                let then = t.known.get_mut(&card).and_then(|k| { k.looking = false; k.then.take().inspect(|_| k.check = Check::None) });
+                cx.changed();
+                if let Some(id) = then { f.check_of(game, &id, cx) }
+                f.look_up(game, cx);
+            });
+        }
+    }
+    fn check(&mut self, id: &str, cx: &mut Cx<Self>) { self.check_of(self.now, id, cx) }
+    fn check_of(&mut self, game: Game, id: &str, cx: &mut Cx<Self>) {
         let Some(t) = &mut self.tables[game as usize] else { return };
         let Some(o) = t.desk.book.get(id).cloned() else { return };
         let k = t.known.entry(o.card()).or_default();
         if k.check == Check::Asking { return }
+        // Its own listing is on its way: the check goes on from there, and doesn't ask for it twice.
+        if k.looking { (k.check, k.then) = (Check::Asking, Some(id.into())); return cx.changed() }
         let site = self.rest.as_ref().and_then(|r| Some((r.client(game == Game::Poe2)?, r.data(files_of(game))?)));
         let Some((client, data)) = site else { k.check = Check::Failed("The trade site can't be asked now".into()); return cx.changed() };
         k.check = Check::Asking;
         let (own, root, league, card) = (k.own.clone(), cx.data_root(), league_of(&o, &self.league), o.card());
         let worth = Worth::of_listings(&self.prices, self.unit, &league);
         let options = woke_choices::Choices::read(&cx.settings(), game == Game::Poe2).options(&league, None);
+        let (of, sells) = (league.clone(), o.dir == crate::book::Dir::Sell);
         cx.later(Lane::Aside, move || {
-            let ask = || Ask { client: &client, data: &data, root: &root, league: &league, options, worth: &worth }.check(&o, own);
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask)).unwrap_or_else(|_| Err("The price check failed".into()))
-        }, move |said, f, cx| {
-            let Some(k) = f.tables[game as usize].as_mut().and_then(|t| t.known.get_mut(&card)) else { return };
+            let mut read = vec![];
+            let ask = || Ask { client: &client, data: &data, root: &root, league: &league, options, worth: &worth }.check(&o, own, &mut read);
+            let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask)).unwrap_or_else(|_| Err("The price check failed".into()));
+            (said, read)
+        }, move |(said, read), f, cx| {
+            let Some(t) = f.tables[game as usize].as_mut() else { return };
+            if sells { t.read_mine(&of, read, cx.now()) }
+            let Some(k) = t.known.get_mut(&card) else { return };
             k.check = match said { Ok(seen) => { if seen.own.is_some() { k.own = seen.own.clone() } Check::Done(Arc::new(seen)) }, Err(e) => Check::Failed(e) };
             cx.changed();
         });
@@ -376,7 +456,7 @@ impl Trades {
             let seen = if let Check::Done(s) = &k.check { Some(s) } else { None };
             let verdict = seen.map(|s| s.verdict(chaos));
             Card {
-                next: t.desk.answer(o), is_sold: t.desk.is_sold(o), own: k.own.clone(), chaos, ninja: k.ninja, listed, check: k.check.clone(), verdict,
+                next: t.desk.answer(o), is_sold: t.desk.is_sold(o), own: k.own.clone(), looking: k.looking, chaos, ninja: k.ninja, listed, check: k.check.clone(), verdict,
                 better: k.set.or_else(|| seen.filter(|_| verdict == Some(Verdict::Low) && k.own.is_some() && o.dir == crate::book::Dir::Sell).and_then(|s| Some(market::under(s.floor()?, rates)))),
                 is_set: k.set.is_some(), rows: rows_of, picked,
             }
@@ -389,7 +469,7 @@ impl Trades {
     fn read(&mut self, again: bool, cx: &mut Cx<Self>) {
         let game = self.now;
         let set = self.around.set(&cx.tool(KIND));
-        let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], back: false, league: Arc::default(), totals: Totals::default(), made_of: (Arc::default(), String::new()), known: HashMap::new() });
+        let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], back: false, league: Arc::default(), totals: Totals::default(), made_of: (Arc::default(), String::new()), known: HashMap::new(), mine: Mine::default() });
         t.desk.set = set;
         self.look.tell(&mut t.desk);
         if t.ready || (t.tries > 0 && !again) { return }

@@ -322,6 +322,7 @@ pub fn trades(_: bool) -> Page {
         .part("Offers", vec![
             Row::pick("bubble", "Keep the offer bubble", tool("bubbleSeconds"), 30, numbers(&[(0, "Until no offers are open"), (5, "5 seconds"), (30, "30 seconds"), (60, "1 minute"), (300, "5 minutes")])).drop().hint("The bubble with the buyer and item, timed from the last whisper or reply. Offers you haven't looked at leave a ! on the icon."),
             Row::switch("ping", "Ping on a new offer", tool("ping"), true).hint("A short sound when a buyer whispers you."),
+            Row::switch("look-up", "Get my item's stats on a whisper", tool("lookUp"), true).hint("One search on the trade site, so the tooltip shows the item you're selling. Items like it wait 10 minutes, and none is made while half of the site's limit is used."),
             Row::switch("buying", "Track whispers I send", tool("trackBuying"), true).hint("Trade whispers you send from the trade site show under your offers, and purchases go into the log."),
         ])
         // A box left empty turns the button off: that isn't the same as never set.

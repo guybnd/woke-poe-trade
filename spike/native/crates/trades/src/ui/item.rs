@@ -44,12 +44,17 @@ pub fn parts(o: &Offer, own: Option<&Own>) -> Parts {
     match text.strip_suffix(&*n.name).map(str::trim) { Some(own) if !own.is_empty() => Parts { name: own.to_owned().into(), base: n.name, ink: RARE }, _ => all(MAGIC) }
 }
 /// The tooltip and the menu of an offer's item: with its own mods, once your listing of it is known.
-pub fn about(d: Stateful<Div>, o: &Offer, own: Option<&Own>, popups: &Entity<Popups>) -> Stateful<Div> {
+/// Until then the tooltip is its base's, and says so.
+pub fn about(d: Stateful<Div>, o: &Offer, own: Option<&Own>, looking: bool, popups: &Entity<Popups>) -> Stateful<Div> {
     if let Some((w, item)) = own.and_then(|w| Some((w, w.item.clone()?))) {
         let named = Named::new(if w.name.is_empty() { w.type_line.clone() } else { w.name.clone() });
         return whole(d, Whole { named, text: w.text.clone().into(), item }, popups, Vec::new)
     }
-    match of(&o.item, o.bulk) { Some(n) => names(d, n, popups, Vec::new), None => d }
+    let Some(n) = of(&o.item, o.bulk) else { return d };
+    // A gem, a card or a plain base is all its name says.
+    let has_own = !o.bulk && (*n.name != *o.item || is(Is::Unique, &n.name)) && !is(Is::Gem, &n.name) && !is(Is::Card, &n.name);
+    let n = if !has_own { n } else if looking { n.note("Getting this item's own stats") } else { n.note("Not this item's own stats. Check price gets them") };
+    names(d, n, popups, Vec::new)
 }
 /// Its picture in a well.
 pub fn tile(o: &Offer, own: Option<&Own>, size: f32) -> Div {

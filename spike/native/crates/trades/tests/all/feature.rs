@@ -74,7 +74,7 @@ struct Run { app: Arc<Fake>, all: Features, h: Handle<Trades>, at: [u64; 2], gam
 fn run(game: Game, app: Arc<Fake>) -> Run { run_with(game, app, |t| t) }
 fn run_with(game: Game, app: Arc<Fake>, more: impl Fn(Trades) -> Trades + Send + Sync + 'static) -> Run {
     let played = Played::new(game, "Mirage");
-    *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
+    { let mut set = app.settings.lock().unwrap(); if set.is_null() { *set = Arc::new(json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] })) } }
     let all = Features::new(app.clone(), played.clone());
     let around = Around::new(now());
     let h = all.add(move || { let mut t = more(Trades::new(around.clone())); t.again = AGAIN; t });
@@ -506,12 +506,14 @@ fn one_click_says_that_it_is_too_cheap(g: Game) {
     let shop = Shop { poe2: g == Game::Poe2, ..Shop::default() };
     let data = Arc::new(woke_core::GameData::load(&public(), if shop.poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap());
     let (client, unit, asked) = (shop.client(), shop.unit(), shop.asked.clone());
-    let mut r = run_with(g, Arc::default(), move |t| t.with(Arc::new(Rest { data: data.clone(), client: client.clone() })));
+    let app: Arc<Fake> = Arc::default();
+    *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 3, "wmType": KIND, "lookUp": false }] }));
+    let mut r = run_with(g, app, move |t| t.with(Arc::new(Rest { data: data.clone(), client: client.clone() })));
     r.write(&format!("@From One: Hi, I would like to buy your Storm Circle Iron Ring listed for 15 {unit} in Mirage (stash tab \"Sale\"; position: left 1, top 16)"));
     let s = r.until("came", |s| s.cards.len() == 1);
     let id = s.offers[0].offer.id.clone();
     std::thread::sleep(Duration::from_millis(100));
-    assert!(asked.lock().unwrap().is_empty(), "nothing is asked before the click");
+    assert!(asked.lock().unwrap().is_empty(), "off in Settings: nothing is asked before the click");
     r.h.act(Do::Check(id.clone()));
     let s = r.until("its price", |s| !matches!(s.cards[0].check, Check::None | Check::Asking));
     let c = &s.cards[0];
@@ -539,3 +541,46 @@ fn one_click_says_that_it_is_too_cheap(g: Game) {
 fn one_click_says_that_it_is_too_cheap_poe1() { one_click_says_that_it_is_too_cheap(Game::Poe1) }
 #[test]
 fn one_click_says_that_it_is_too_cheap_poe2() { one_click_says_that_it_is_too_cheap(Game::Poe2) }
+
+/// One search gets your ring's own mods; another ring of that base, and Check price, don't ask for it again.
+#[test]
+fn a_whisper_gets_your_items_own_stats_once() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let shop = crate::shop::Shop { poe2: g == Game::Poe2, ..Default::default() };
+        let data = Arc::new(woke_core::GameData::load(&public(), if shop.poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap());
+        let (client, unit, asked, held) = (shop.client(), shop.unit(), shop.asked.clone(), shop.held.clone());
+        let mut r = run_with(g, Arc::default(), move |t| t.with(Arc::new(Rest { data: data.clone(), client: client.clone() })));
+        let ring = |who: &str, name: &str, price: u32, top: u32| format!("@From {who}: Hi, I would like to buy your {name}, Iron Ring listed for {price} {unit} in Mirage (stash tab \"Sale\"; position: left 1, top {top})");
+        r.write(&ring("One", "Storm Circle", 15, 16));
+        let s = r.until("its own stats", |s| s.cards.len() == 1 && s.cards[0].own.is_some());
+        let c = &s.cards[0];
+        assert!(c.own.as_ref().unwrap().text.contains("+94 to maximum Life") && c.check == Check::None && !c.looking, "{c:?}");
+        assert_eq!(asked.lock().unwrap().len(), 1);
+        // The same ring at another price has them at once; one like it isn't searched for again so soon.
+        r.write(&ring("Two", "Storm Circle", 12, 16));
+        r.until("the same ring", |s| s.cards.len() == 2 && s.cards.iter().all(|c| c.own.is_some()));
+        r.write(&ring("Three", "Doom Loop", 9, 3));
+        r.until("another ring", |s| s.cards.len() == 3);
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(asked.lock().unwrap().len(), 1, "one search for both rings");
+        r.h.act(Do::Check(s.offers[0].offer.id.clone()));
+        r.until("its price", |s| s.cards.iter().any(|c| matches!(c.check, Check::Done(_))));
+        assert_eq!(asked.lock().unwrap().len(), 2, "only the like of it");
+        r.stop();
+        // Clicked while its listing is still on its way: the check waits for that one.
+        asked.lock().unwrap().clear();
+        let shop = crate::shop::Shop { poe2: g == Game::Poe2, asked: asked.clone(), held: held.clone() };
+        let data = Arc::new(woke_core::GameData::load(&public(), if shop.poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap());
+        let client = shop.client();
+        let mut r = run_with(g, Arc::default(), move |t| t.with(Arc::new(Rest { data: data.clone(), client: client.clone() })));
+        let wait = held.lock().unwrap();
+        r.write(&ring("One", "Storm Circle", 15, 16));
+        let s = r.until("looking", |s| s.cards.len() == 1 && s.cards[0].looking);
+        r.h.act(Do::Check(s.offers[0].offer.id.clone()));
+        r.until("both", |s| s.cards[0].check == Check::Asking && s.cards[0].looking);
+        drop(wait);
+        r.until("its price", |s| matches!(s.cards[0].check, Check::Done(_)) && s.cards[0].own.is_some());
+        assert_eq!(asked.lock().unwrap().len(), 2, "its listing once, and the like of it");
+        r.stop();
+    }
+}

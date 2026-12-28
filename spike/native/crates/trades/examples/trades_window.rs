@@ -318,12 +318,17 @@ pub fn main() {
         std::mem::forget(p);
 
         // Three ask for one ring at a price that is a mistake: a look at the like of it, one invited, the others told.
-        let mut p = Play::new(out.clone(), game, tag, json!({ "stepHotkey": "F3" }), vec![], vec![]);
+        let mut p = Play::new(out.clone(), game, tag, json!({ "stepHotkey": "F3", "lookUp": false }), vec![], vec![]);
         let ring = format!("Storm Circle Iron Ring listed for 15 {}", if poe2 { "exalted" } else { "chaos" });
         for who in ["Tarnmoor", "Kessa_Bolt", "AToBong"] { p.write(&format!("@From {who}: Hi, I would like to buy your {ring} in Mirage (stash tab \"Sale\"; position: left 1, top 16)")) }
         p.r.wait("AToBong");
         p.r.wait("rush");
         p.r.shot("one-item");
+        // Nothing looked up: its tooltip is the base's, and says so.
+        let tile = p.r.at("tile").center();
+        p.r.hover(tile);
+        p.r.later(Duration::from_millis(900));
+        p.r.shot("one-item-base-tooltip");
         p.r.click("check-price");
         p.r.wait("strip");
         p.r.wait("Looks low");

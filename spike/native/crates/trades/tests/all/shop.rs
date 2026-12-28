@@ -18,15 +18,16 @@ pub fn ring(id: &str) -> Value {
     json!({ "id": id, "name": "Storm Circle", "typeLine": "Iron Ring", "baseType": "Iron Ring", "frameType": 2, "rarity": "Rare", "icon": "", "ilvl": 81, "identified": true,
         "implicitMods": ["Adds 1 to 4 Physical Damage to Attacks"], "explicitMods": ["+94 to maximum Life", "+31 to maximum Mana", "+38% to Fire Resistance", "+35% to Lightning Resistance"] })
 }
-/// `asked`: every search it got.
+/// `asked`: every search it got. `held`: while a test has it, no answer comes.
 #[derive(Clone, Default)]
-pub struct Shop { pub poe2: bool, pub asked: Arc<Mutex<Vec<Value>>> }
+pub struct Shop { pub poe2: bool, pub asked: Arc<Mutex<Vec<Value>>>, pub held: Arc<Mutex<()>> }
 impl Shop {
     pub fn unit(&self) -> &'static str { if self.poe2 { "exalted" } else { "chaos" } }
     pub fn client(&self) -> Client { Client::with(ClientOptions { poe2: self.poe2, account_name: "me#1".into(), ..Default::default() }, Box::new(self.clone()), Box::new(Fast(Instant::now()))) }
 }
 impl Transport for Shop {
     fn send(&self, req: &Request) -> Result<Response, String> {
+        drop(self.held.lock().unwrap());
         let body = if req.path.contains("/search/") {
             let q: Value = serde_json::from_str(req.body.as_deref().unwrap_or_default()).map_err(|e| e.to_string())?;
             let own = !q["query"]["filters"]["trade_filters"]["filters"]["account"].is_null();
