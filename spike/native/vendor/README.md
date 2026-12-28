@@ -83,7 +83,7 @@ pressed (`gpui_platform_windows/src/held.rs`); `crates/ui/tests/held.rs` proves 
 
 The tenth is `key-told.patch`: `gpui_platform_windows::key_told` says which key a key event is about, by
 Windows' number. A keystroke has only what it types: ";" for "Semicolon", "!" for "Shift + 1", "4" for both keys
-with a 4. `key_now` in `crates/app/src/platform.rs` names it as the settings do. Apply it after `keys-let-go.patch`.
+with a 4. `key_now` in `crates/app/src/platform/hotkeys.rs` names it as the settings do. Apply it after `keys-let-go.patch`.
 
 The eleventh is `bars.patch`: inside `with_scroll_bars` everything that scrolls down gets a bar, drawn as
 the caller says, and its children have that much less room, as with the web's `overflow: auto`

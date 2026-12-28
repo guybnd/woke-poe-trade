@@ -295,7 +295,7 @@ fn opened_under_the_mouse(game: Game, cx: &mut TestAppContext) {
     play.update(cx, |p, cx| p.state(true, true, false, cx));
     cx.run_until_parked();
     assert!(!play.read_with(cx, |p, _| p.core.is_over(icon)), "{game:?}: opened, it knows of no mouse yet");
-    // The one it hears when it opened (platform.rs `opened`).
+    // The one it hears when it opened (platform/opening.rs, `opened`).
     cx.simulate_mouse_move(at, None, Modifiers::none());
     assert!(play.read_with(cx, |p, _| p.core.is_over(icon)), "{game:?}: the mouse on it is heard");
     play.update(cx, |p, cx| p.with(cx, |c| { let later = c.world.now + 1000.; c.tick(later) }));

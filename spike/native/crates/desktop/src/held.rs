@@ -1,7 +1,7 @@
 //! What becomes of the keys the player holds as a hotkey is pressed, and which keys the app presses itself to copy an item.
 //!
 //! Only the answers are here, with no Windows, so a fault is a list of keys in a test below. The keys themselves are sent
-//! by `pressed`, `copy_keys` and `alt_keys` in `crates/app/src/platform.rs`. What happens to them during the copy is
+//! by `pressed`, `copy_keys` and `alt_keys` in `crates/app/src/platform/` (hotkeys.rs, copying.rs, kept_keys.rs). What happens to them during the copy is
 //! `lifted.rs`. The same in both games.
 
 /// Which keys of a hotkey the app lets go of as it is pressed, the last one first, so that the game and what is typed next
