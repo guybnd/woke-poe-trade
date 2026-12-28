@@ -48,7 +48,7 @@ The `woke-ship-pr` skill runs this end to end.
    - **Before/after:** for a fix, the new test's failing line from before the fix (write the test first), then passing. For a visible change, pictures from the live preview.
    - **Not shown:** anything that couldn't be proven (needs the real game, live trade site), flagged as open.
 6. **Merge.** The thread that wrote the PR merges it itself once review and checks pass, with a standalone `gh pr merge N -R guybnd/woke-poe-trade --squash`: never chained with `&&` or `;`, never `--admin`. Pushes to master are blocked.
-7. **After merge.** Move the ticket to Done, clean up worktrees with the sweep script, delete the branch on GitHub if it's still there (a native branch joined with `git merge` always is), kill any watchers or servers you started. Report to Guy when it's live, blocked or over its time. Delete throwaway and test branches as soon as you're done with them.
+7. **After merge.** Move the ticket to Done, remove your worktree (handbook/guys-setup.md, "Folders"), delete the branch on GitHub if it's still there (a native branch joined with `git merge` always is), kill any watchers or servers you started. Report to Guy when it's live, blocked or over its time. Delete throwaway and test branches as soon as you're done with them.
 
 ### Batch, don't trickle
 
