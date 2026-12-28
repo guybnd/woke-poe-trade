@@ -28,7 +28,7 @@ Win + Shift + S and Print Screen. `tests/snip.rs` plays 1,500 made-up runs of
 presses, programs in front and hides against today's `snip-hold.ts`: hidden at
 the same moments.
 
-Connected in `app/src/platform.rs`: `snip_key` hears the keys, `on_foreground`
+Connected in `app/src/platform/`: `snip_key` hears the keys, `on_foreground`
 the program that comes to the front, `snip_tick` runs at the time the hold names.
 Closing a quick check waits for the same answer. Between the keys and the tool,
 today's app looks every 120 ms; here Windows says when another program comes to
@@ -40,7 +40,7 @@ What a player types is never readable in the log, on the screen or in a file: a
 key that types is "a key down" and "a key up". It's named with Ctrl or Alt held,
 and as one of the player's own hotkeys, exactly. AltGr (Ctrl + Alt, or the right
 Alt) is typing too, and so are Alt and the number pad. If a modifier was missed,
-nothing that types is named. Connected in `app/src/platform.rs` (`key_for_log`),
+nothing that types is named. Connected in `app/src/platform/` (`key_for_log`),
 where the line is made. Notes the app shows may quote a chat line, so the log
 only says that there was one.
 
