@@ -2,6 +2,7 @@
 #![recursion_limit = "256"]
 mod add;
 mod bend;
+mod bought_for;
 mod edits;
 mod lists;
 mod map_board;
