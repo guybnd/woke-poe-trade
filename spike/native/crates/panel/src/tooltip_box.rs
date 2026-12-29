@@ -39,10 +39,10 @@ impl Panel {
         };
         let x = match pop { Pop::Number(_) => item.right() - px(wide + 6.), Pop::Farms => spot.right() - px(wide), _ => spot.left() };
         let at = self.tooltip.pop_at.clone();
-        Some(deferred(anchored().position(point(x, spot.bottom() + px(4.))).snap_to_window_with_margin(px(4.)).child(self.frame.reaches(
+        Some(deferred(anchored().position(point(x, spot.bottom() + px(4.))).snap_to_window_with_margin(px(4.)).child(self.frame.reaches(woke_ui::parts::moves::menu(gpui::SharedString::from(format!("{pop:?} comes")),
             div().marked("tip-pop").relative().occlude().w(px(wide)).bg(c(0x0a0807)).border_1().border_color(FRAME_HI).shadow(vec![shadow(0., 8., 24., 0., c(0), false)]).num(px(12.5)).text_color(FG)
                 .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full())
-                .child(body).shuts_beside(cx, |this, _| !this.has_menu() && this.tooltip.pop.take().is_some())))).with_priority(9).into_any_element())
+                .child(body).shuts_beside(cx, |this, _| !this.has_menu() && this.tooltip.pop.take().is_some()))))).with_priority(9).into_any_element())
     }
 
     fn number_pop(&mut self, id: LineId, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -98,12 +98,14 @@ impl Panel {
             let y = match e.delta { gpui::ScrollDelta::Lines(l) => l.y, gpui::ScrollDelta::Pixels(p) => p.y.into() };
             if y != 0. { this.wheel_slider(id, &r, nearer(e.position.x, track.get()), y > 0., cx) }
         } };
-        let handle = |k: f64| div().absolute().top(px(-7.)).h(px(18.)).w(px(10.)).ml(px(-5.)).left(relative(k as f32)).rounded(px(2.)).bg(c(0x2a2114)).border_1().border_color(GOLD_HI).hover(|s| s.bg(c(0x553c18)));
+        let (motion, held) = (self.tooltip.motion.clone(), self.drag.is_some());
+        let (rail, shown) = (track.clone(), gpui::SharedString::from(format!("{id:?}")));
+        let handle = |which: usize, k: f64| motion.shifts((shown.clone(), which), rail.clone(), held, div().absolute().top(px(-7.)).h(px(18.)).w(px(10.)).ml(px(-5.)).left(relative(k as f32)).rounded(px(2.)).bg(c(0x2a2114)).border_1().border_color(GOLD_HI).hover(|s| s.bg(c(0x553c18))));
         let ends = |v: f64| div().flex_none().text_color(DIM).child(show_number(v));
         div().marked("tip-slider").flex().items_center().gap(px(10.)).h(px(24.)).cursor_pointer().on_mouse_down(MouseButton::Left, cx.listener(press)).on_scroll_wheel(cx.listener(wheel))
             .child(ends(r.lo))
             .child(div().marked("tip-track").relative().flex_1().h(px(4.)).bg(c(0x2a2114)).rounded(px(2.)).child(canvas(move |b, _, _| track.set(b), |_, _, _, _| ()).absolute().size_full())
-                .children(marks(&r, nums, value, 4.)).child(handle(lo)).child(handle(hi)))
+                .children(marks(&r, value, 4., motion.stretch(gpui::SharedString::from(format!("{id:?} asked")), lo, hi, held))).child(handle(0, lo)).child(handle(1, hi)))
             .child(ends(r.hi)).into_any_element()
     }
 

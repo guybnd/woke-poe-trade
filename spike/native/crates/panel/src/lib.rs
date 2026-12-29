@@ -73,6 +73,7 @@ mod tooltip_item;
 mod tooltip_line;
 mod tooltip_map;
 mod tooltip_tablet;
+mod motion;
 mod stat_tiles;
 mod valdo_strip;
 mod strips;
@@ -170,7 +171,7 @@ enum Drag {
     /// Down the rows: each from the first to the last is marked with what letting go makes it.
     Paint { first: RowId, last: RowId, on: bool },
     /// Along a line of the tooltip look, or its number or slider.
-    Along { id: tooltip::LineId, end: End, grab: tooltip::Grab, /** By the right button. */ right: bool, from: Point<Pixels>, track: Bounds<Pixels>, reach: Option<std::rc::Rc<woke_price::look::reach::Reach>>, /** The number it began at. */ first: Option<f64>, moved: bool },
+    Along { id: tooltip::LineId, end: End, grab: tooltip::Grab, /** By the right button. */ right: bool, from: Point<Pixels>, /** From the pointer to the handle it took. */ beside: Pixels, track: Bounds<Pixels>, reach: Option<std::rc::Rc<woke_price::look::reach::Reach>>, /** The number it began at. */ first: Option<f64>, moved: bool },
 }
 
 pub struct Panel {

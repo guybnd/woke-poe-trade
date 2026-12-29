@@ -5,13 +5,14 @@ use super::header::rarity_colour;
 use super::item_tip::text::{LINE_FACE, Span, span};
 use super::list::paint;
 use super::magic_menu::Scope;
+use super::motion::{Spot, spotted};
 use super::numbers::Num;
 use super::row::{kind_colour, word_colour};
 use super::tooltip::{LineId, Pop};
 use super::tooltip_add::{GroupBox, PREFIX, SUFFIX};
 use super::tooltip_line::{Tag, TipRow, chip_width, column, num_width, tag_chip};
 use super::Panel;
-use gpui::{AnyElement, Context, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
+use gpui::{AnyElement, Bounds, Context, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
 use woke_price::actions::{is_total, rarity::Step};
 use woke_price::filters::item_filters::has_rarity_chip;
@@ -479,9 +480,13 @@ impl Panel {
     // ---- the Corrupted line ----
 
     fn corrupted_line(&self, alt: bool, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let word = self.corrupted_word(cx);
+        // One light for both words: an item is one or the other.
+        let spots: [Spot; 2] = Default::default();
+        let lit = if self.is_sanctified() { Some(1) } else { self.preset().filters.corrupted.filter(|k| k.search != CorruptedSearch::Any).map(|_| 0) };
+        let light = self.tooltip.motion.light("corrupted-light", lit.map(|n| spots[n].clone()), false, |b, w| w.paint_quad(gpui::fill(Bounds { origin: gpui::point(b.left(), b.bottom() - px(1.)), size: gpui::size(b.size.width, px(1.)) }, ACCENT)));
+        let word = self.corrupted_word(&spots[0], cx);
         let many = self.many_word(cx);
-        let sanctified = self.sanctified_word(cx);
+        let sanctified = self.sanctified_word(&spots[1], cx);
         let (mut left, right) = if alt { self.line_ends(window, cx) } else { (vec![], vec![]) };
         if let Some(v) = self.verdict_word(cx) { left.insert(0, v) }
         let tablet = self.tablet_tip().is_some();
@@ -491,7 +496,7 @@ impl Panel {
         let size = if sanctified.is_some() { 11.5 } else { 12.5 };
         // The words stand in the middle, unless an end needs more room than that leaves it.
         let end = || div().flex_1().h(px(24.)).flex().items_center().gap(px(5.)).label(px(size)).text_color(LABEL_INK).whitespace_nowrap();
-        Some(div().marked("corrupted-line").relative().h(px(24.)).flex().justify_center().items_center().label(px(15.)).line_height(px(22.))
+        Some(div().marked("corrupted-line").relative().h(px(24.)).flex().justify_center().items_center().label(px(15.)).line_height(px(22.)).child(light)
             .child(end().pl(px(10.)).children(left)).children(word).children(many).children(sanctified).child(end().pr(px(10.)).justify_end().children(right)).into_any_element())
     }
     /// "Unidentified" and "Shaper Item", each asked for or not.
@@ -552,38 +557,51 @@ impl Panel {
         (left, right)
     }
     /// Beside Corrupted on PoE 2 gear, lit when only sanctified items are searched. What is corrupted can't be sanctified.
-    fn sanctified_word(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn sanctified_word(&self, at: &Spot, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = &self.preset().filters;
         if f.sanctified.is_none() && (!self.data.is_poe2() || self.item.is_corrupted || f.corrupted.is_none() || self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_tip().is_some()) { return None }
-        let on = f.sanctified.is_some_and(|s| !s.disabled);
+        let on = self.is_sanctified();
         let ink = if on { SANCTIFIED } else { c(0x7a6a4c) };
-        Some(word("sanctified", on).ml(px(10.)).text_color(ink).child("Sanctified").tooltip(tip(if on { "Only sanctified items. Click for any." } else { "Click for sanctified items only" }))
+        Some(word("sanctified", false).child(spotted(at)).ml(px(10.)).text_color(ink).child("Sanctified").tooltip(tip(if on { "Only sanctified items. Click for any." } else { "Click for sanctified items only" }))
             .on_click(cx.listener(|this, _, _, cx| {
-                let own = this.item.is_sanctified;
-                let s = &mut this.preset_mut().filters.sanctified;
-                // On an item that isn't, off is no filter at all.
-                *s = match *s { Some(s) if s.disabled || own => Some(Switch { disabled: !s.disabled, ..s }), Some(_) => None, None => Some(Switch::default()) };
+                let on = !this.is_sanctified();
+                this.set_sanctified(on);
                 this.changed(cx);
             })).into_any_element())
     }
-    fn corrupted_word(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// Only sanctified items are searched.
+    pub(crate) fn is_sanctified(&self) -> bool { self.preset().filters.sanctified.is_some_and(|s| !s.disabled) }
+    /// What is sanctified isn't corrupted, so with one the other goes.
+    pub(crate) fn set_sanctified(&mut self, on: bool) {
+        let own = self.item.is_sanctified;
+        let f = &mut self.preset_mut().filters;
+        // On an item that isn't, off is no filter at all.
+        f.sanctified = match f.sanctified { Some(s) if on || own => Some(Switch { disabled: !on, ..s }), None if on => Some(Switch::default()), _ => None };
+        if on && let Some(k) = &mut f.corrupted { k.search = CorruptedSearch::NotCorrupted }
+    }
+    /// A click on Corrupted: the next of the three. From Sanctified it only goes back to it.
+    pub(crate) fn step_corrupted(&mut self) {
+        if self.is_sanctified() { return self.set_sanctified(false) }
+        if let Some(k) = &mut self.preset_mut().filters.corrupted {
+            k.search = match k.search { CorruptedSearch::Any => CorruptedSearch::Corrupted, CorruptedSearch::Corrupted => CorruptedSearch::NotCorrupted, CorruptedSearch::NotCorrupted => CorruptedSearch::Any };
+        }
+    }
+    fn corrupted_word(&self, at: &Spot, cx: &mut Context<Self>) -> Option<AnyElement> {
         let k = self.preset().filters.corrupted?;
         let own = if k.twice { "Twice Corrupted" } else { "Corrupted" };
         let gem = self.gem_tip().is_some();
-        let (words, ink, on) = match k.search {
-            CorruptedSearch::NotCorrupted => ("Not Corrupted", LABEL_INK, true),
+        let (words, ink) = match k.search {
+            CorruptedSearch::NotCorrupted => ("Not Corrupted", if self.is_sanctified() { c(0x7a6a4c) } else { LABEL_INK }),
             // Of a gem the two are two searches.
-            CorruptedSearch::Corrupted if gem => (if self.preset().filters.gem_vaal.twice { "Twice Corrupted" } else { "Corrupted" }, MOD_CORRUPTED, true),
-            CorruptedSearch::Corrupted => (own, MOD_CORRUPTED, true),
-            CorruptedSearch::Any if self.item.is_corrupted => (own, MOD_CORRUPTED, false),
-            CorruptedSearch::Any => ("Corrupted or not", c(0x7a6a4c), false),
+            CorruptedSearch::Corrupted if gem => (if self.preset().filters.gem_vaal.twice { "Twice Corrupted" } else { "Corrupted" }, MOD_CORRUPTED),
+            CorruptedSearch::Corrupted => (own, MOD_CORRUPTED),
+            CorruptedSearch::Any if self.item.is_corrupted => (own, MOD_CORRUPTED),
+            CorruptedSearch::Any => ("Corrupted or not", c(0x7a6a4c)),
         };
-        Some(word("corrupted", on).text_color(ink).children(places::word(|| words)).child(words)
+        Some(word("corrupted", false).child(spotted(at)).text_color(ink).children(places::word(|| words)).child(words)
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(g) = this.gem_tip() { g.next_word(this.preset_mut()); return this.changed(cx) }
-                    if let Some(k) = &mut this.preset_mut().filters.corrupted {
-                        k.search = match k.search { CorruptedSearch::Any => CorruptedSearch::Corrupted, CorruptedSearch::Corrupted => CorruptedSearch::NotCorrupted, CorruptedSearch::NotCorrupted => CorruptedSearch::Any };
-                    }
+                    this.step_corrupted();
                     // Only corrupting gives a map eight.
                     if this.preset().filters.corrupted.is_some_and(|k| k.search == CorruptedSearch::NotCorrupted) && this.map_tip().is_some_and(|t| t.many == Some(true)) { return this.toggle_many(cx) }
                     this.changed(cx);

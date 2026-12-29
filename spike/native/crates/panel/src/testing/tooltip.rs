@@ -130,18 +130,33 @@ fn a_drag_goes_past_the_items_own_tier(cx: &mut TestAppContext) {
         draw(&mut o);
         let reach = o.panel.update(o.cx, |p, _| p.reach_of(LineId::Row(id))).unwrap();
         let l = line(&mut o, id);
-        let right = point(l.right() - px(62.), l.center().y);
-        drag(&mut o, words(l), right, MouseButton::Left);
+        // By its handle, taken a little beside it: that alone moves nothing.
+        let on_bar = place(&mut o, &format!("{:?} bar all", LineId::Row(id)));
+        let (from, wide) = (on_bar.left() + px(8.), on_bar.size.width - px(16.));
+        let bar = |k: f64| point(from + wide * k as f32, on_bar.center().y);
+        assert!(bar(1.).x < o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]).left(), "{game:?}: the numbers cover none of it");
+        let was = asked(&o);
+        let take = bar(reach.at(min(&o, id).unwrap())) + point(px(5.), px(0.));
+        click(&mut o, take, MouseButton::Left);
+        assert_eq!(asked(&o), was, "{game:?}: a press on a handle");
+        drag(&mut o, take, bar(1.) + point(px(5.), px(0.)), MouseButton::Left);
         assert_eq!(min(&o, id), Some(reach.hi), "{game:?}");
         // Past the mod's best tier too, and the wheel goes on from there.
         assert!(reach.best.is_some_and(|b| b >= reach.own.1 && reach.hi > b), "{game:?}: {reach:?}");
         o.panel.update(o.cx, |p, cx| p.step(NumberBox::Row(id, End2::Min), true, cx));
         assert_eq!(min(&o, id), Some(reach.hi + 1.), "{game:?}");
         draw(&mut o);
-        drag(&mut o, words(l), point(l.left() + px(62.), l.center().y), MouseButton::Left);
+        // Elsewhere on the bar the handle comes to the pointer.
+        o.panel.update(o.cx, |p, cx| { p.set_number(NumberBox::Row(id, End2::Min), Some(reach.hi), cx) });
+        draw(&mut o);
+        drag(&mut o, bar(0.3), bar(0.), MouseButton::Left);
         assert_eq!(min(&o, id), Some(reach.lo), "{game:?}");
-        drag(&mut o, words(l), l.center(), MouseButton::Right);
-        assert!(max(&o, id).is_some_and(|m| m > reach.lo && m < reach.hi), "{game:?}");
+        // Along the words the number moves by as much as the mouse does: up from where it was.
+        let (from, on) = (words(l), point(wide * 0.4, px(0.)));
+        drag(&mut o, from, from + on, MouseButton::Left);
+        assert_eq!(min(&o, id), reach.value(0.4, woke_price::look::slider::End::Min), "{game:?}");
+        drag(&mut o, from + on, from, MouseButton::Right);
+        assert!(max(&o, id).is_some_and(|m| m >= reach.lo && m < reach.hi), "{game:?}");
         assert!(o.panel.read_with(o.cx, |p, _| !p.row(id).unwrap().disabled && p.menu.is_none()), "{game:?}");
         // Less than a drag is a click, and a right click its menu.
         click(&mut o, words(l), MouseButton::Right);
@@ -899,6 +914,26 @@ fn map_words_agree(cx: &mut TestAppContext) {
     assert_eq!(now(&o), (NotCorrupted, Some(false)));
 }
 
+/// What a click changes moves there and comes to rest. With animations off it's just there.
+#[gpui::test]
+fn a_click_moves_what_it_changes(cx: &mut TestAppContext) {
+    let mut o = styled(Game::Poe2, "RareBodySanctified", cx);
+    let id = row(&o, "increased Energy Shield");
+    let rests = |o: &mut Open| { for _ in 0..12 { o.cx.executor().advance_clock(std::time::Duration::from_millis(50)); draw(o); o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx)) } !o.cx.update(|w, _| w.is_moving()) };
+    assert!(rests(&mut o));
+    for off in [false, true] {
+        o.cx.update(|_, cx| cx.set_reduce_motion(off));
+        for what in ["corrupted", "sanctified", "all-Top", "all-Any", &format!("tip-row-{}", id.0)] {
+            let b = place(&mut o, what);
+            let at = if what.starts_with("tip-row") { words(b) } else { b.center() };
+            click(&mut o, at, MouseButton::Left);
+            o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx));
+            assert_eq!(o.cx.update(|w, _| w.is_moving()), !off, "{what}");
+            assert!(rests(&mut o), "{what} comes to rest");
+        }
+    }
+}
+
 /// Beside Corrupted: lit on a sanctified item, and a click away on any other of PoE 2.
 #[gpui::test]
 fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
@@ -913,6 +948,15 @@ fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
             click(&mut o, at, MouseButton::Left);
             assert_eq!(asked(&o), yes.clone().filter(|_| on), "{name}");
             assert_eq!([place(&mut o, "sanctified"), place(&mut o, "corrupted")], was, "{name}: nothing moves");
+        }
+        // One or the other: from Sanctified a click on Corrupted only goes back to it, and the other way round.
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.is_sanctified(), p.preset().filters.corrupted.unwrap().search));
+        use woke_price::filters::types::CorruptedSearch::{Any, Corrupted, NotCorrupted};
+        if !now(&o).0 { let at = place(&mut o, "sanctified").center(); click(&mut o, at, MouseButton::Left) }
+        for (word, to) in [("corrupted", (false, NotCorrupted)), ("corrupted", (false, Any)), ("corrupted", (false, Corrupted)), ("sanctified", (true, NotCorrupted)), ("corrupted", (false, NotCorrupted))] {
+            let at = place(&mut o, word).center();
+            click(&mut o, at, MouseButton::Left);
+            assert_eq!(now(&o), to, "{name}: {word}");
         }
     }
     let mut o = styled(Game::Poe1, "rare-body-armour-es", cx);
