@@ -308,6 +308,28 @@ fn corrupting_poe2() {
     let b = until_pressed(&mut d, "infuse-armourer", |b| !b.item.corrupted);
     assert!((21..=22).contains(&b.item.quality));
 }
+/// A Vaal Cultivation Orb: each Vaal unique's own list, and the modifiers it can't take away.
+#[test]
+fn cultivating() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    let own = |b: &Bench| b.blocks.iter().filter(|x| x.currency == "Vaal Cultivation Orb").flat_map(|x| &x.outcomes).filter(|o| o.id == "cult").flat_map(|o| o.list.clone()).collect::<Vec<_>>();
+    // Patch 1.0 took Rathpith Globe's two for Mana out and put one for minions in, all its lines one modifier.
+    for (name, count, has, not) in [("Rathpith Globe", 4, "\nMinions deal 7% increased Damage", "maximum Mana"), ("Atziri's Acuity", 4, "Life Leeched", "chance to inflict Bleeding"), ("Doryani's Prototype", 3, "to Armour", "to Lightning Resistance"), ("Zalatl's Ire", 5, "Perfect Timing", "?")] {
+        unique(&mut d, true, name);
+        let list = own(&until_pressed(&mut d, "vaal", |b| b.item.corrupted && b.item.gone.is_none()));
+        assert!(list.len() == count && list.iter().any(|l| l.contains(has)) && !list.iter().any(|l| l.contains(not)), "{name}: {list:?}");
+    }
+    for (name, line) in [("Quecholli", "no Critical Damage Bonus"), ("Atziri's Contempt", "Bloodstone Lance on Hit"), ("Mask of the Stitched Demon", "Cannot have Energy Shield")] {
+        unique(&mut d, true, name);
+        until_pressed(&mut d, "vaal", |b| b.item.corrupted && b.item.gone.is_none());
+        let presses = std::cell::Cell::new(0);
+        until_pressed(&mut d, "cultivate", |b| {
+            assert!(b.item.mods.iter().any(|m| m.lines.iter().any(|l| l.contains(line))), "{name} lost {line}: {:?}", b.item.mods);
+            presses.set(presses.get() + 1);
+            presses.get() == 20
+        });
+    }
+}
 #[test]
 fn corrupting_poe1() {
     let mut d = Desk::new(false, Duration::from_secs(70));

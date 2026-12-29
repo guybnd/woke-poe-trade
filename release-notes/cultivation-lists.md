@@ -1,0 +1,1 @@
+- Craft, PoE 2: the Vaal Cultivation Orb lists what the current patch gives. Rathpith Globe has its minion and damage over time modifiers, Atziri's Acuity and Doryani's Prototype are up to date, and Zalatl's Ire, Viper's Pledge, Collapsing Horizon and Spiteful Floret have their own lists. A modifier the orb can't replace, as Quecholli's, stays on the item.
