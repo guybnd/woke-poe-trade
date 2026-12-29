@@ -115,6 +115,8 @@ struct Shared {
     store_dir: PathBuf,
     data_dir: Mutex<PathBuf>,
     changed: Box<dyn Fn() + Send + Sync>,
+    /// Where the hours everybody shares are kept; none: they aren't asked for.
+    hours: Mutex<Option<PathBuf>>,
 }
 
 /// The app's one price store. Dropping it stops it.
@@ -154,6 +156,7 @@ impl Prices {
             store_dir,
             data_dir: Mutex::new(data_dir),
             changed: Box::new(changed),
+            hours: Mutex::default(),
         });
         let weak = Arc::downgrade(&shared);
         client.0.lists.on_heard(Box::new(move |path| {
@@ -172,6 +175,11 @@ impl Prices {
         Prices(shared)
     }
 
+    /// Downloads the prices of the hours the app was closed too, for the graphs (hours.rs).
+    pub fn with_hours(self, kept: PathBuf) -> Self {
+        *lock(&self.0.hours) = Some(kept);
+        self
+    }
     /// Whether prices are kept fresh with nothing open.
     pub fn keep(&self, on: bool) {
         let was = std::mem::replace(&mut lock(&self.0.state).schedule.kept, on);
@@ -349,6 +357,8 @@ fn start(shared: &Arc<Shared>, due: bool) {
             }
         }
         (s.changed)();
+        let hours = lock(&s.hours).clone();
+        if let Some(kept) = hours { super::hours::refresh(&kept, &league, poe2, |r| s.client.transport.send(r)) }
     });
 }
 

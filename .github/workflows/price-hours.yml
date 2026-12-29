@@ -1,0 +1,28 @@
+name: Hourly prices
+
+# The price graphs' hours come from a job on Guy's devbox (spike/native/tools/price-hours.sh), which replaces the files on the
+# branch price-hours. When they stop coming this fails, and GitHub mails about it.
+on:
+  schedule:
+  - cron: '25 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fresh:
+    name: New prices came
+    if: github.repository == 'guybnd/woke-poe-trade'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - run: |
+        old=
+        for game in poe1 poe2; do
+          last=$(curl -fsS --retry 3 --max-time 60 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/price-hours/$game.json" | jq '.times | last / 1000 | floor')
+          hours=$(( ($(date +%s) - last) / 3600 ))
+          echo "$game: the last prices are $hours hours old"
+          [ "$hours" -lt 5 ] || old=1
+        done
+        [ -z "$old" ] || { echo "::error::The hourly price job stopped: see ~/work/price-hours/log on the devbox"; exit 1; }

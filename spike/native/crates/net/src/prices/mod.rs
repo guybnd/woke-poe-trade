@@ -9,6 +9,7 @@ mod flip_weights;
 pub mod flips;
 pub mod gems;
 pub mod history;
+pub mod hours;
 pub mod imbue;
 pub mod index;
 pub mod list;

@@ -723,6 +723,19 @@
    "show": true
   },
   {
+   "id": "price-card-hours",
+   "since": "2.0.6",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: the price card's graph shows prices and times, also of the hours your app was closed",
+   "show": false
+  },
+  {
    "id": "tablet-mods-must",
    "since": "2.0.6",
    "games": [
@@ -1393,15 +1406,15 @@
    "art": null,
    "fa": "fa-filter"
   },
-  "woke-map-mods": {
-   "name": "",
-   "art": null,
-   "fa": "fa-map"
-  },
   "price-check": {
    "name": "",
    "art": null,
    "fa": "fa-window-maximize"
+  },
+  "woke-map-mods": {
+   "name": "",
+   "art": null,
+   "fa": "fa-map"
   },
   "settings": {
    "name": "",

@@ -1,0 +1,1 @@
+- The price card's graph now has prices down the side and hours or days along the bottom, always spans exactly 24 hours, 3 days or 7 days, and is dashed where no price is known. It also has the prices of hours your app was closed, for the current league (in PoE 1 for currency, cards and everything else that stacks).
