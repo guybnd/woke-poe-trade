@@ -1,0 +1,1 @@
+- Price check: picking an item from the list beside a check opens its quick price card, where it has one, instead of a trade search. When the trade site only shows bulk offers to signed-in players, the window has a Sign in button instead of the error "Unauthorized".
