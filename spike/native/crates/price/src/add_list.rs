@@ -211,18 +211,20 @@ impl List {
         List { rows: rows.into_iter().map(Arc::new).collect(), known, gear, rolls: rolls.into_iter().collect(), unique, map, poe2, on: plural(item) }
     }
     /// The categories down its left. A group's list starts with the item's own lines.
-    pub fn cats(&self, group: bool, ask: &Ask) -> Vec<Cat> {
+    pub fn cats(&self, group: bool) -> Vec<Cat> {
         let mut out = if group { vec![Own, First] } else { vec![First] };
-        if !self.map && !(self.unique && ask.words.trim().is_empty() && ask.kind.is_none()) { out.push(Corruption) }
+        if !self.map { out.push(Corruption) }
         out.extend(if self.map { &ON_MAPS[..] } else { &ON_GEAR[..] });
         out
     }
     /// The first one goes by what is typed.
     pub fn first(&self, ask: &Ask) -> String {
-        if !ask.words.trim().is_empty() { return "All matches".into() }
-        match ask.kind { Some(k) => format!("All {}", label(k).to_lowercase()), None if self.map => "All".into(), None if self.unique => "Corruption".into(), None => "Suggested".into() }
+        if !ask.words.trim().is_empty() { return "Matches".into() }
+        match ask.kind { Some(k) => label(k).into(), None if self.map || self.unique => "All".into(), None => "Suggested".into() }
     }
     pub fn is_unique(&self) -> bool { self.unique }
+    /// What the list opens on: a unique's mods are fixed, but for what corrupting it can add.
+    pub fn start(&self) -> Cat { if self.unique && self.rows.iter().any(|r| r.vaal) { Corruption } else { First } }
     fn vaal_head(&self) -> String { format!("{} on {}", if self.poe2 { "Corruption enchantments" } else { "Corrupted implicits" }, self.on) }
     fn head(&self, r: &Row) -> &'static str { if r.vaal { if self.poe2 { "Corruption enchantments" } else { "Corrupted implicits" } } else { match r.hit.kind { Rune => "Runes and soul cores", k => label(k) } } }
 
@@ -267,8 +269,8 @@ impl List {
         let mut put = |head: String, r: Arc<Row>| match out.iter_mut().find(|s| s.head == head) { Some(s) => s.rows.push(r), None => out.push(Section { head, rows: vec![r] }) };
         if ask.cat == First && !typed && ask.kind.is_none() && !self.map {
             if self.unique {
-                for r in self.rows.iter().filter(|r| r.vaal) { put(self.vaal_head(), r.clone()) }
-                for r in self.rows.iter().filter(|r| r.hit.kind == Rune) { put("Runes and soul cores".into(), r.clone()) }
+                for (_, r) in all.iter().filter(|r| r.1.vaal) { put(self.vaal_head(), r.clone()) }
+                for (_, r) in all.iter().filter(|r| !r.1.vaal) { put(self.head(r).into(), r.clone()) }
                 return out;
             }
             for (hit, from) in suggest::suggest_up_to(24, index, &self.known, have, picked) {

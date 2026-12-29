@@ -39,6 +39,8 @@ pub(crate) struct TipRow {
     pub indent: f32,
     /// What its words show on hover: a skill's gem, or the mod's tiers.
     pub named: Option<StatFilter>,
+    /// The skill it grants, by its whole line.
+    pub skill: Option<String>,
     /// Else these.
     pub help: Option<String>,
     /// A group's own line: nothing to pick.
@@ -46,7 +48,7 @@ pub(crate) struct TipRow {
 }
 impl TipRow {
     pub fn plain(words: Vec<Span>) -> TipRow {
-        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, nums: None, reach: None, value: None, part: false, indent: 18., named: None, help: None, head: false }
+        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, nums: None, reach: None, value: None, part: false, indent: 18., named: None, skill: None, help: None, head: false }
     }
     pub fn shows_numbers(&self) -> bool { self.on && !self.not && self.nums.is_some() }
     fn has_max(&self) -> bool { self.shows_numbers() && self.nums.is_some_and(|n| n[1].is_some()) }
@@ -119,7 +121,7 @@ impl Panel {
             .when(row.part && !row.on && !row.not, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(c(0x3f8f88))))
             .when_some(will, |d, to| d.opacity(if to { 1. } else { 0.6 }).when(to, |d| d.bg(ca(0xd4a64a, 0.16))));
         let words = div().absolute().left(px(x)).top(px((high - text.h) / 2.)).marked("words").w(px(text.w)).h(px(text.h)).child(text.draw());
-        let words = match (&row.named, &row.help) { (Some(f), _) if super::row::named_item(f).is_some() => self.words_on_hover(words, f, None), (Some(f), _) => self.tiers_after(words, f, std::time::Duration::from_millis(500)), (None, Some(t)) => words.tooltip(woke_ui::widgets::tip(t.clone())), _ => words };
+        let words = if let Some(line) = &row.skill { self.skill_on_hover(words, line) } else { match (&row.named, &row.help) { (Some(f), _) if super::row::named_item(f).is_some() => self.words_on_hover(words, f, None), (Some(f), _) => self.tiers_after(words, f, std::time::Duration::from_millis(500)), (None, Some(t)) => words.tooltip(woke_ui::widgets::tip(t.clone())), _ => words } };
         let mut left = 18.;
         let tags = tags.into_iter().map(|(w, tag)| { let at = left; left += w + 5.; div().absolute().left(px(at)).top_0().h(px(LINE)).flex().items_center().child(tag) }).collect::<Vec<_>>();
         let ranges = row.ranges.as_ref().map(|r| div().marked(("tip-range", name.1)).absolute().right(px(6.)).top_0().h(px(LINE)).flex().items_center().num(px(11.5)).text_color(c(0x77705f)).whitespace_nowrap().children(places::word(|| format!("range {r}"))).child(r.clone()));
@@ -134,7 +136,8 @@ impl Panel {
         let slides = numbers && row.reach.is_some();
         let line = match id {
             LineId::Row(row) => line
-                .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| this.tip_click(row, e.modifiers().control, cx)))
+                // With Alt a click only keeps the tooltip of what it is on.
+                .on_click(cx.listener(move |this, e: &ClickEvent, w, cx| if !(e.modifiers().alt && w.tooltip_kept()) { this.tip_click(row, e.modifiers().control, cx) }))
                 .on_mouse_move(cx.listener(move |this, e, _, cx| this.sweep(row, e, cx)))
                 .on_mouse_down(MouseButton::Middle, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.tip_exclude(row, cx) })),
             LineId::Head(n) => line.on_click(cx.listener(move |this, _, _, cx| if !this.dragged() { this.switch_num(n, cx) })),
@@ -176,7 +179,9 @@ impl Panel {
             let field = self.number_box(id.number(end), if end == End2::Min { "min" } else { "max" }, window, cx);
             field.update(cx, |f, _| { f.set_colour(GOLD_HI); f.set_align(gpui::TextAlign::Left) });
             let to = id.number(end);
-            let cell = div().marked(match end { End2::Min => "tip-min", End2::Max => "tip-max" }).relative().w(px(BOX)).h(px(18.)).px(px(3.)).flex().items_center().rounded(px(2.)).border_1().border_color(gpui::transparent_black()).num(px(12.5)).semibold()
+            // Of two, each is as wide as its number, so the sign stands right between them.
+            let wide = v.filter(|_| min.is_some() && max.is_some()).map_or(BOX, |v| (num_width(&woke_ui::text_input::show_number(v), 12.5, window) + 10.).ceil());
+            let cell = div().marked(match end { End2::Min => "tip-min", End2::Max => "tip-max" }).relative().w(px(wide)).h(px(18.)).px(px(3.)).flex().items_center().rounded(px(2.)).border_1().border_color(gpui::transparent_black()).num(px(12.5)).semibold()
                 .group_hover("tip-line", |s| s.bg(WELL).border_color(FRAME)).when(shown, |d| d.bg(WELL).border_color(FRAME)).hover(|s| s.border_color(FRAME_LIT))
                 .when(v.is_none(), |d| d.group_hover("tip-line", |s| s.opacity(1.)).when(!shown, |d| d.opacity(0.)))
                 .child(field).child(canvas({ let cells = cells.clone(); move |b, _, _| cells.borrow_mut().push((id, b)) }, |_, _, _, _| ()).absolute().size_full())

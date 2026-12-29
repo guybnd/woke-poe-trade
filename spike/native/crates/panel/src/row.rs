@@ -3,7 +3,7 @@ use woke_ui::places::{self, Placed as _};
 use super::edits::Fact;
 use super::numbers::{End2, NumberBox};
 use super::by_name::priced_tip;
-use super::item_tip::inspect::with_menu;
+use super::item_tip::inspect::{kept_by, with_menu};
 use super::item_tip::named::Shop;
 use super::{Drag, Panel};
 use gpui::{AnyElement, ClickEvent, Context, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, StyledText, Window, div, prelude::*, px, relative};
@@ -99,7 +99,16 @@ impl Panel {
     }
     /// What hovering a row's words shows: a skill's or a mercenary's gem. The mod's tiers open from its tier alone.
     pub(crate) fn words_on_hover(&self, d: gpui::Stateful<gpui::Div>, f: &StatFilter, or: Option<gpui::SharedString>) -> gpui::Stateful<gpui::Div> {
-        match named_item(f) { Some(gem) => d.tooltip(with_menu(priced_tip(&self.data, gem, self.shop()))), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
+        match named_item(f) { Some(gem) => d.tooltip(kept_by(self.tip_keeps(), with_menu(priced_tip(&self.data, gem, self.shop())))), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
+    }
+    /// On the item itself Alt shows its details, so there a tooltip stays only once it is clicked.
+    pub(crate) fn tip_keeps(&self) -> gpui::TipKeeps { if self.as_tooltip() { gpui::TipKeeps::Click } else { gpui::TipKeeps::Alt } }
+    /// "Grants Skill: Level 18 Malice": the skill at that level.
+    pub(crate) fn skill_on_hover(&self, d: gpui::Stateful<gpui::Div>, line: &str) -> gpui::Stateful<gpui::Div> {
+        use super::item_tip::{here, inspect};
+        let (line, own, poe2) = (line.to_owned(), self.item.raw_text.lines().map(String::from).collect::<Vec<_>>(), self.data.is_poe2());
+        let plain = priced_tip(&self.data, woke_price::look::tooltip::skill_name(&line), self.shop());
+        d.tooltip(kept_by(self.tip_keeps(), with_menu(move |w, cx| match here::granted_on(&line, &own, poe2).and_then(|g| here::skill_view(&g, w, cx)) { Some(v) => inspect::wrap(v, poe2, cx), None => plain(w, cx) })))
     }
     /// A row's words on one line, cut at its end, with the numbers in their own font.
     pub(crate) fn mod_line(&self, f: &StatFilter) -> AnyElement {
@@ -343,7 +352,7 @@ fn slider_note(f: &StatFilter) -> Option<String> {
     })
 }
 
-fn hidden_reason(key: &'static str) -> &'static str {
+pub(crate) fn hidden_reason(key: &'static str) -> &'static str {
     match key {
         "filters.hide_const_roll" => "Roll is not variable",
         "filters.hide_ele_dps" => "Elemental damage is not the main source of DPS",

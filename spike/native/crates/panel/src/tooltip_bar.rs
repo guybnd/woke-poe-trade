@@ -23,13 +23,14 @@ impl Panel {
         let none = all == AllState::None;
         let glyph = match all { AllState::Mixed => icon('\u{f146}', px(10.)), _ => tick_box(!none, px(10.)) };
         // The buttons beside it need the room.
-        let said = map.map_or_else(|| self.counted().replace(" of ", "/").replace(" mods", ""), |(n, of)| format!("{n}/{of}"));
+        let said = map.map_or_else(|| self.counted().replace(" of ", "/").replace(" mods", "").replace(" mod", ""), |(n, of)| format!("{n}/{of}"));
         let room = self.tip_wide() - super::frame::text_width(&said, px(13.), window) - super::frame::text_width("+ Add a mod", px(13.), window) - 54.;
         let right = match self.farm_parts(room, window, cx) { Some(farms) => farms, None => self.base_parts(cx).into_iter().chain(self.roll_parts(cx)).collect() };
         div().marked("tip-bar").w(px(self.tip_wide())).h(px(BAR)).flex().items_center().bg(CHIP_GROUND).border_y_1().border_color(CHIP_LINE).label(px(13.)).text_color(DIM).whitespace_nowrap()
-            .child(div().marked("all").flex().items_center().gap(px(5.)).h_full().px(px(10.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).text_color(if none { DIM } else { FG })
+            // Nothing to tick on one known by its name.
+            .children((said != "No").then(|| div().marked("all").flex().items_center().gap(px(5.)).h_full().px(px(10.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).text_color(if none { DIM } else { FG })
                 .child(glyph).child(said).tooltip(tip(if none { "Tick the mods back" } else { "Untick every mod" }))
-                .on_click(cx.listener(move |this, _, _, cx| if map.is_some() { this.toggle_plain(cx) } else { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) })))
+                .on_click(cx.listener(move |this, _, _, cx| if map.is_some() { this.toggle_plain(cx) } else { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
             .children(self.can_add().then(|| self.opens(super::tooltip::Pop::Add, div().marked("tip-add-button").flex().items_center().h_full().px(px(6.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child("+ Add a mod"), cx)))
             .child(div().flex_1())
             .children(right).into_any_element()

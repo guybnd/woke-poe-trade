@@ -3883,6 +3883,9 @@ pub struct AnyTooltip {
     pub(crate) kind: crate::TipKind,
     /// Words that need no wait: they stand before an item's tooltip.
     pub(crate) at_once: bool,
+    /// What keeps it, and whether its thing was clicked with Alt held.
+    pub(crate) keeps: crate::TipKeeps,
+    pub(crate) clicked: Rc<Cell<bool>>,
     /// What it is of, as that part of the window has it.
     pub(crate) source: Option<Rc<Cell<crate::elements::TipSource>>>,
 
@@ -3890,6 +3893,17 @@ pub struct AnyTooltip {
     /// updates its state accordingly. This is needed atop the hovered element's mouse move handler
     /// to handle the case where the element is not painted (e.g. via use of `visible_on_hover`).
     pub check_visible_and_update: Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App) -> bool>,
+}
+
+impl AnyTooltip {
+    /// Alt, if it is held, keeps it where it is.
+    pub(crate) fn stays(&self) -> bool {
+        match self.keeps {
+            crate::TipKeeps::Alt => true,
+            crate::TipKeeps::Click => self.clicked.get(),
+            crate::TipKeeps::Never => false,
+        }
+    }
 }
 
 /// Whether a keystroke should prefer character input or key bindings.

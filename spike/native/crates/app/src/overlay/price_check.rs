@@ -118,6 +118,7 @@ impl Overlay {
                 if let Some(f) = &this.filter { f.update(cx, |f, cx| f.show_in(*unit, cx)) }
                 this.keep_unit(*unit, cx)
             }
+            PanelEvent::Tooltip(on) => this.keep_tooltip(*on, cx),
             PanelEvent::Art(art) => this.keep_art(*art, cx),
             PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
             PanelEvent::Size(font) => this.size_check(*font, cx),

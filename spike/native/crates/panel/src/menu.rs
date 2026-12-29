@@ -129,6 +129,12 @@ impl Panel {
             ("catalyst", _) => self.turn_catalyst(cx),
             ("alt", _) => { self.tooltip.alt = Some(text != "off"); cx.notify() }
             ("hover", Some(id)) => { self.tooltip.hover = Some(id); cx.notify() }
+            // A least and a most, the most a tenth more.
+            ("both", Some(id)) => {
+                use super::numbers::{End2, NumberBox};
+                let least = self.number(NumberBox::Row(id, End2::Min)).unwrap_or(10.);
+                for (end, v) in [(End2::Max, (least * 1.1).ceil()), (End2::Min, least)] { self.set_number(NumberBox::Row(id, end), Some(v), cx) }
+            }
             ("box", Some(id)) => self.open_pop(super::tooltip::Pop::Number(super::tooltip::LineId::Row(id)), window, cx),
             ("find" | "find-cat" | "find-group" | "find-pick" | "find-own", _) => self.finder_step(what, text, window, cx),
             ("shut-box", _) => { self.shut_pop(window, cx); }

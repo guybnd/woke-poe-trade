@@ -248,7 +248,7 @@ fn line_of(o: &mut Open, name: &str) -> Bounds<Pixels> { place(o, name) }
 /// What corrupting it can add is a list of its own, a unique's first one, and one of it asks for a corrupted item too.
 #[gpui::test]
 fn corruption_has_its_own_list(cx: &mut TestAppContext) {
-    for (game, name, unique) in [(Game::Poe1, "rare-ring", "unique-headhunter"), (Game::Poe2, "RareRingResLife", "UniqueItem")] {
+    for (game, name, unique) in [(Game::Poe1, "rare-ring", "unique-belt-catalysed"), (Game::Poe2, "RareRingResLife", "UniqueItem")] {
         let mut o = styled(game, name, cx);
         o.step("find-cat=Corruption");
         draw(&mut o);
@@ -259,10 +259,20 @@ fn corruption_has_its_own_list(cx: &mut TestAppContext) {
         click(&mut o, at, MouseButton::Left);
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.corrupted.unwrap().search), woke_price::CorruptedSearch::Any, "{game:?}");
         let mut o = styled(game, unique, cx);
-        o.step("find=");
-        draw(&mut o);
-        let head = heads(&o)[0].0.clone();
-        assert!(head.starts_with(if game == Game::Poe1 { "Corrupted implicits" } else { "Corruption enchantments" }), "{game:?}: {head}");
+        let at = place(&mut o, "tip-add-button").center();
+        click(&mut o, at, MouseButton::Left);
+        let vaal = if game == Game::Poe1 { "Corrupted implicits" } else { "Corruption enchantments" };
+        let only = heads(&o);
+        assert!(only.len() == 1 && only[0].0.starts_with(vaal), "{game:?}: {only:?}");
+        // A second click on what is picked shows all again: a category, and a kind.
+        let mut press = |o: &mut Open, name: &str| { let at = place(o, name).center(); click(o, at, MouseButton::Left); heads(o) };
+        let all = press(&mut o, "cat-Corruption");
+        assert!(all.len() > 1 && all[0] == only[0], "{game:?}: {all:?}");
+        assert_eq!(all.iter().any(|s| s.0 == "Runes and soul cores"), game == Game::Poe2, "{game:?}");
+        assert!(press(&mut o, "cat-Resistances") != all, "{game:?}");
+        assert!(press(&mut o, "cat-Resistances") == all, "{game:?}");
+        assert!(press(&mut o, "tip-kind-1") != all, "{game:?}");
+        assert!(press(&mut o, "tip-kind-1") == all, "{game:?}");
     }
 }
 
@@ -435,6 +445,89 @@ fn fractured_or_not_and_a_total_unwinds(cx: &mut TestAppContext) {
     let at = place(&mut o, &format!("tip-open-{}", total.0)).center();
     click(&mut o, at, MouseButton::Left);
     assert!(cold.iter().all(|c| spot(&mut o, &format!("tip-row-{}", c.0)).is_none()), "folded again");
+}
+
+/// With Alt held and no tooltip under the mouse, a click on a line still picks it.
+#[gpui::test]
+fn alt_and_a_click_picks_a_line(cx: &mut TestAppContext) {
+    for (game, name, _, off) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, off);
+        let was = o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled);
+        let at = words(line(&mut o, id));
+        o.cx.simulate_click(at, gpui::Modifiers::alt());
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled), !was, "{game:?}");
+    }
+}
+
+/// One resistance is searched as the total of all three, and says so; it opens to the mod and to that element alone.
+#[gpui::test]
+fn one_resistance_is_the_total(cx: &mut TestAppContext) {
+    for (game, name, element) in [(Game::Poe1, "rare-body-armour-ar-ev", "Resistance"), (Game::Poe2, "RareBuckler", "Resistance")] {
+        let mut o = styled(game, name, cx);
+        let all = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).filter(|f| f.text.contains(element)).map(|f| (f.id, f.text.clone(), f.disabled, f.hidden.is_some())).collect::<Vec<_>>());
+        let total = all.iter().find(|r| r.1.contains("total") && r.1.contains("Elemental")).unwrap_or_else(|| panic!("{game:?}: {all:?}")).0;
+        let exact = all.iter().find(|r| r.3).unwrap_or_else(|| panic!("{game:?}: {all:?}")).0;
+        let seen = |o: &mut Open, id: RowId| spot(o, &format!("tip-row-{}", id.0)).is_some();
+        assert!(seen(&mut o, total) && !seen(&mut o, exact), "{game:?}");
+        let look = |o: &Open| o.panel.read_with(o.cx, |p, _| { let t = p.tooltip.tip.clone().unwrap(); let at = p.stats().iter().position(|s| s.head().id == total); t.lines().find(|l| l.row == at).map(|l| (l.words.clone(), l.kind, l.adds)) });
+        assert_eq!(look(&o), Some((woke_price::look::tooltip::Words::Row, woke_price::look::kind::Kind::Pseudo, Some(1))), "{game:?}");
+        let at = place(&mut o, &format!("tip-open-{}", total.0)).center();
+        click(&mut o, at, MouseButton::Left);
+        assert!(seen(&mut o, total) && seen(&mut o, exact), "{game:?}");
+    }
+}
+
+/// A granted skill has a section of its own under what it takes, with its level, and its tooltip is of that level.
+#[gpui::test]
+fn a_granted_skill_is_as_in_the_game(cx: &mut TestAppContext) {
+    use woke_price::look::tooltip::{Part, Words};
+    for (name, lines) in [("MagicOmenSceptre", vec!["Grants Skill: Level 9 Malice"]), ("WandRareItem", vec!["Grants Skill: Level 20 Chaos Bolt"]), ("RareBuckler", vec!["Grants Skill: Parry"])] {
+        let mut o = styled(Game::Poe2, name, cx);
+        let (parts, said, rows) = o.panel.read_with(o.cx, |p, _| { let t = p.tooltip.tip.clone().unwrap(); (
+            t.sections.iter().map(|s| s.0).collect::<Vec<_>>(),
+            t.sections.iter().filter(|s| s.0 == Part::Skills).flat_map(|s| &s.1).map(|l| match &l.words { Words::Line(t) => t.clone(), w => format!("{w:?}") }).collect::<Vec<_>>(),
+            t.sections.iter().filter(|s| s.0 == Part::Skills).flat_map(|s| &s.1).map(|l| l.row.is_some()).collect::<Vec<_>>()) });
+        assert_eq!((said, rows), (lines.iter().map(|l| l.to_string()).collect(), vec![lines[0].contains("Level")]), "{name}");
+        assert!(parts.is_sorted() && parts.iter().filter(|p| **p == Part::Skills).count() == 1, "{name}: {parts:?}");
+    }
+    let of = |line: &str| woke_price::look::tooltip::skill_name(line).to_owned();
+    assert_eq!((of("Grants Skill: Level 17 Eternal Screams (Max Level 18)"), of("Grants Skill: Raise Shield")), ("Eternal Screams".into(), "Raise Shield".into()));
+}
+
+/// From a list or Ctrl + Space, where an item has a name and no copy, it is drawn the same way.
+#[gpui::test]
+fn one_known_by_name_is_drawn_too(cx: &mut TestAppContext) {
+    for (game, name, kind) in [(Game::Poe1, "Vaal Regalia", "ITEM"), (Game::Poe1, "Watcher's Eye", "UNIQUE"), (Game::Poe2, "Lavish Crown", "ITEM"), (Game::Poe2, "Gold Ring", "ITEM")] {
+        let sent = serde_json::json!({ "info": { "refName": name, "namespace": kind } });
+        let mut o = open_made(game, |data| crate::by_name::asked(data, "VIRTUAL_ITEM", &sent).unwrap(), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(1800.)));
+        o.step("tooltip");
+        draw(&mut o);
+        place(&mut o, "plate");
+        assert!(o.panel.read_with(o.cx, |p, _| p.as_tooltip()), "{game:?}: {name}");
+    }
+}
+
+/// The palette's menu has both looks: the open check changes at once, and the settings hear of it.
+#[gpui::test]
+fn the_look_is_picked_in_the_window(cx: &mut TestAppContext) {
+    for (game, name, _, _) in RARES {
+        let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(1800.)));
+        let heard = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+        let (told, panel) = (heard.clone(), o.panel.clone());
+        let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if let crate::PanelEvent::Tooltip(on) = e { told.borrow_mut().push(*on) }));
+        for (to, spot_of) in [(true, "style-tooltip"), (false, "style-list")] {
+            o.step("look");
+            draw(&mut o);
+            let at = place(&mut o, spot_of).center();
+            click(&mut o, at, MouseButton::Left);
+            assert_eq!((o.panel.read_with(o.cx, |p, _| p.as_tooltip()), spot(&mut o, "plate").is_some()), (to, to), "{game:?}");
+        }
+        assert_eq!(*heard.borrow(), [true, false], "{game:?}");
+    }
 }
 
 /// Never a word of flavour text, in either look, with Alt or without.

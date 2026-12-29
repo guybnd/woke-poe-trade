@@ -4066,7 +4066,13 @@ pub(crate) fn register_tooltip_mouse_handlers(
                 // One kept with Alt goes with a click beside it.
                 Some(ActiveTooltip::Visible { tooltip, is_hoverable }) => match tooltip.kind {
                     _ if *is_hoverable && tooltip_id.is_some_and(|id| id.is_hovered(window)) => false,
-                    TipKind::Item { .. } if window.modifiers().alt => {
+                    TipKind::Item { .. } if tooltip.keeps == crate::TipKeeps::Never => true,
+                    TipKind::Item { .. } if window.modifiers().alt && hovered && !tooltip.stays() && e.button == MouseButton::Left => {
+                        tooltip.clicked.set(true);
+                        window.refresh();
+                        false
+                    }
+                    TipKind::Item { .. } if window.modifiers().alt && tooltip.stays() => {
                         !tooltip_id.is_some_and(|id| id.is_hovered(window)) && !window.is_over_tooltip()
                     }
                     TipKind::Item { .. } => e.button == MouseButton::Right || !hovered,
@@ -4143,13 +4149,13 @@ fn handle_tooltip_mouse_move(
     let action = match active_tooltip.borrow().as_ref() {
         // Not with a button down: something is dragged over it. Nor does another take the
         // place of one kept with Alt.
-        None if is_hovered && phase.bubble() && !window.tips.held() && !(alt && window.tips.item_up) => Action::ScheduleShow,
+        None if is_hovered && phase.bubble() && !window.tips.held() && !(alt && window.tips.item_up && window.tips.stays) => Action::ScheduleShow,
         None => Action::None,
         Some(ActiveTooltip::WaitingForShow { .. } | ActiveTooltip::Muted) => if is_hovered { Action::None } else { Action::Forget },
         Some(ActiveTooltip::Visible { is_hoverable, tooltip }) => {
             let is_item = matches!(tooltip.kind, TipKind::Item { .. });
             // Alt keeps an item's, as the game's inspect.
-            if !phase.capture() || alt && is_item {
+            if !phase.capture() || alt && is_item && tooltip.stays() {
                 Action::None
             } else if is_hovered {
                 match () {
@@ -4274,11 +4280,14 @@ fn show_tooltip(
     let then = Cell::new(window.tips_then());
     // In the window's own pixels: this may run from a task.
     let mouse_position = Rc::new(Cell::new(window.mouse_position() * window.zoom()));
+    let clicked = Rc::new(Cell::new(false));
     let tooltip = AnyTooltip {
         view,
         mouse_position,
         kind: said.kind,
         at_once: said.kind == TipKind::Words && said.wait == Some(Duration::ZERO),
+        keeps: said.keeps,
+        clicked: clicked.clone(),
         source: of.source.clone(),
         check_visible_and_update: Rc::new({
             let of = of.clone();
@@ -4293,7 +4302,16 @@ fn show_tooltip(
                     end_tooltip(&active_tooltip, None, window, cx);
                     return false;
                 }
-                handle_tooltip_check_visible_and_update(&active_tooltip, &of, said.kind, &then, is_hoverable, tooltip_bounds, window, cx)
+                // Without Alt it is as if it had never been clicked.
+                if !window.modifiers().alt {
+                    clicked.set(false);
+                }
+                let stays = match said.keeps {
+                    crate::TipKeeps::Alt => true,
+                    crate::TipKeeps::Click => clicked.get(),
+                    crate::TipKeeps::Never => false,
+                };
+                handle_tooltip_check_visible_and_update(&active_tooltip, &of, said.kind, stays, &then, is_hoverable, tooltip_bounds, window, cx)
             }
         }),
     };
@@ -4308,6 +4326,7 @@ fn handle_tooltip_check_visible_and_update(
     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
     of: &TooltipOf,
     kind: TipKind,
+    stays: bool,
     then: &Cell<Then>,
     tooltip_is_hoverable: bool,
     tooltip_bounds: Bounds<Pixels>,
@@ -4329,7 +4348,7 @@ fn handle_tooltip_check_visible_and_update(
         return false;
     }
     // Alt keeps an item's where it is, whatever is under the mouse.
-    let kept = matches!(kind, TipKind::Item { .. }) && window.modifiers().alt;
+    let kept = stays && matches!(kind, TipKind::Item { .. }) && window.modifiers().alt;
     if was.scrolls != now.scrolls && !kept {
         if matches!(kind, TipKind::Item { .. }) {
             // Its row may be under the mouse still once the scroll is over.

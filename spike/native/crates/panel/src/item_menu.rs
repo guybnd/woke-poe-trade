@@ -5,7 +5,7 @@ use woke_ui::places::Placed as _;
 use super::ninja::{coin_file, price_text};
 use super::ties::{self, Undo};
 use super::by_name::in_check::name_tip;
-use super::item_tip::inspect::with_menu;
+use super::item_tip::inspect::{kept_by, with_menu};
 use gpui::{AnyElement, AnyView, App, Context, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Window, anchored, deferred, div, prelude::*, px};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -106,7 +106,7 @@ impl super::Panel {
     pub(crate) fn names_item(&self, d: Stateful<Div>, name: impl Into<String>) -> Stateful<Div> {
         let name = name.into();
         let tip = name_tip(&self.data, name.clone());
-        self.with_name_menu(d, Named::Item(name)).tooltip(with_menu(tip))
+        self.with_name_menu(d, Named::Item(name)).tooltip(kept_by(self.tip_keeps(), with_menu(tip)))
     }
     /// The menu alone, under a tooltip that is already there.
     pub(crate) fn with_name_menu(&self, d: Stateful<Div>, name: Named) -> Stateful<Div> {

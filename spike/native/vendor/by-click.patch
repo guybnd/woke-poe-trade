@@ -1,0 +1,240 @@
+diff --git a/spike/native/vendor/gpui/src/app.rs b/spike/native/vendor/gpui/src/app.rs
+index 923571ec1..1d14ff578 100644
+--- a/spike/native/vendor/gpui/src/app.rs
++++ b/spike/native/vendor/gpui/src/app.rs
+@@ -3883,6 +3883,9 @@ pub struct AnyTooltip {
+     pub(crate) kind: crate::TipKind,
+     /// Words that need no wait: they stand before an item's tooltip.
+     pub(crate) at_once: bool,
++    /// What keeps it, and whether its thing was clicked with Alt held.
++    pub(crate) keeps: crate::TipKeeps,
++    pub(crate) clicked: Rc<Cell<bool>>,
+     /// What it is of, as that part of the window has it.
+     pub(crate) source: Option<Rc<Cell<crate::elements::TipSource>>>,
+ 
+@@ -3892,6 +3895,17 @@ pub struct AnyTooltip {
+     pub check_visible_and_update: Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App) -> bool>,
+ }
+ 
++impl AnyTooltip {
++    /// Alt, if it is held, keeps it where it is.
++    pub(crate) fn stays(&self) -> bool {
++        match self.keeps {
++            crate::TipKeeps::Alt => true,
++            crate::TipKeeps::Click => self.clicked.get(),
++            crate::TipKeeps::Never => false,
++        }
++    }
++}
++
+ /// Whether a keystroke should prefer character input or key bindings.
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+ pub enum InputPreference {
+diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
+index 626360137..266b0ec50 100644
+--- a/spike/native/vendor/gpui/src/elements/div.rs
++++ b/spike/native/vendor/gpui/src/elements/div.rs
+@@ -4066,7 +4066,13 @@ pub(crate) fn register_tooltip_mouse_handlers(
+                 // One kept with Alt goes with a click beside it.
+                 Some(ActiveTooltip::Visible { tooltip, is_hoverable }) => match tooltip.kind {
+                     _ if *is_hoverable && tooltip_id.is_some_and(|id| id.is_hovered(window)) => false,
+-                    TipKind::Item { .. } if window.modifiers().alt => {
++                    TipKind::Item { .. } if tooltip.keeps == crate::TipKeeps::Never => true,
++                    TipKind::Item { .. } if window.modifiers().alt && hovered && !tooltip.stays() && e.button == MouseButton::Left => {
++                        tooltip.clicked.set(true);
++                        window.refresh();
++                        false
++                    }
++                    TipKind::Item { .. } if window.modifiers().alt && tooltip.stays() => {
+                         !tooltip_id.is_some_and(|id| id.is_hovered(window)) && !window.is_over_tooltip()
+                     }
+                     TipKind::Item { .. } => e.button == MouseButton::Right || !hovered,
+@@ -4143,13 +4149,13 @@ fn handle_tooltip_mouse_move(
+     let action = match active_tooltip.borrow().as_ref() {
+         // Not with a button down: something is dragged over it. Nor does another take the
+         // place of one kept with Alt.
+-        None if is_hovered && phase.bubble() && !window.tips.held() && !(alt && window.tips.item_up) => Action::ScheduleShow,
++        None if is_hovered && phase.bubble() && !window.tips.held() && !(alt && window.tips.item_up && window.tips.stays) => Action::ScheduleShow,
+         None => Action::None,
+         Some(ActiveTooltip::WaitingForShow { .. } | ActiveTooltip::Muted) => if is_hovered { Action::None } else { Action::Forget },
+         Some(ActiveTooltip::Visible { is_hoverable, tooltip }) => {
+             let is_item = matches!(tooltip.kind, TipKind::Item { .. });
+             // Alt keeps an item's, as the game's inspect.
+-            if !phase.capture() || alt && is_item {
++            if !phase.capture() || alt && is_item && tooltip.stays() {
+                 Action::None
+             } else if is_hovered {
+                 match () {
+@@ -4274,11 +4280,14 @@ fn show_tooltip(
+     let then = Cell::new(window.tips_then());
+     // In the window's own pixels: this may run from a task.
+     let mouse_position = Rc::new(Cell::new(window.mouse_position() * window.zoom()));
++    let clicked = Rc::new(Cell::new(false));
+     let tooltip = AnyTooltip {
+         view,
+         mouse_position,
+         kind: said.kind,
+         at_once: said.kind == TipKind::Words && said.wait == Some(Duration::ZERO),
++        keeps: said.keeps,
++        clicked: clicked.clone(),
+         source: of.source.clone(),
+         check_visible_and_update: Rc::new({
+             let of = of.clone();
+@@ -4293,7 +4302,16 @@ fn show_tooltip(
+                     end_tooltip(&active_tooltip, None, window, cx);
+                     return false;
+                 }
+-                handle_tooltip_check_visible_and_update(&active_tooltip, &of, said.kind, &then, is_hoverable, tooltip_bounds, window, cx)
++                // Without Alt it is as if it had never been clicked.
++                if !window.modifiers().alt {
++                    clicked.set(false);
++                }
++                let stays = match said.keeps {
++                    crate::TipKeeps::Alt => true,
++                    crate::TipKeeps::Click => clicked.get(),
++                    crate::TipKeeps::Never => false,
++                };
++                handle_tooltip_check_visible_and_update(&active_tooltip, &of, said.kind, stays, &then, is_hoverable, tooltip_bounds, window, cx)
+             }
+         }),
+     };
+@@ -4308,6 +4326,7 @@ fn handle_tooltip_check_visible_and_update(
+     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
+     of: &TooltipOf,
+     kind: TipKind,
++    stays: bool,
+     then: &Cell<Then>,
+     tooltip_is_hoverable: bool,
+     tooltip_bounds: Bounds<Pixels>,
+@@ -4329,7 +4348,7 @@ fn handle_tooltip_check_visible_and_update(
+         return false;
+     }
+     // Alt keeps an item's where it is, whatever is under the mouse.
+-    let kept = matches!(kind, TipKind::Item { .. }) && window.modifiers().alt;
++    let kept = stays && matches!(kind, TipKind::Item { .. }) && window.modifiers().alt;
+     if was.scrolls != now.scrolls && !kept {
+         if matches!(kind, TipKind::Item { .. }) {
+             // Its row may be under the mouse still once the scroll is over.
+diff --git a/spike/native/vendor/gpui/src/gpui.rs b/spike/native/vendor/gpui/src/gpui.rs
+index e1955dabc..ea8435277 100644
+--- a/spike/native/vendor/gpui/src/gpui.rs
++++ b/spike/native/vendor/gpui/src/gpui.rs
+@@ -166,7 +166,7 @@ pub use window::*;
+ pub use cut_off::set_cut_off_tip;
+ pub use select::{Selectable, clear_selection, has_selection, selectable, selected_text, set_selection_colour};
+ pub use outline::outline_what_is_clicked;
+-pub use tips::{TipKind, tooltip_is, tooltip_waits, tooltip_while_quiet};
++pub use tips::{TipKeeps, TipKind, tooltip_is, tooltip_keeps, tooltip_waits, tooltip_while_quiet};
+ pub use bars::{Barred, ScrollBars, with_scroll_bars};
+ pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
+ 
+diff --git a/spike/native/vendor/gpui/src/tips.rs b/spike/native/vendor/gpui/src/tips.rs
+index 2c112c184..009712d7d 100644
+--- a/spike/native/vendor/gpui/src/tips.rs
++++ b/spike/native/vendor/gpui/src/tips.rs
+@@ -26,6 +26,18 @@ pub enum TipKind {
+     Under,
+ }
+ 
++/// What keeps an item's tooltip where it is.
++#[derive(Clone, Copy, Debug, Default, PartialEq)]
++pub enum TipKeeps {
++    /// Alt, held.
++    #[default]
++    Alt,
++    /// Alt, held, once its thing was clicked with it.
++    Click,
++    /// Nothing: a press sends it away.
++    Never,
++}
++
+ /// Before an item's tooltip shows, and before anything is asked what it is.
+ pub const REST: Duration = Duration::from_millis(60);
+ /// Before words show.
+@@ -46,8 +58,9 @@ pub(crate) struct Said {
+     pub kind: TipKind,
+     pub wait: Option<Duration>,
+     pub while_quiet: bool,
++    pub keeps: TipKeeps,
+ }
+-thread_local!(static SAID: Cell<Said> = const { Cell::new(Said { kind: TipKind::Words, wait: None, while_quiet: false }) });
++thread_local!(static SAID: Cell<Said> = const { Cell::new(Said { kind: TipKind::Words, wait: None, while_quiet: false, keeps: TipKeeps::Alt }) });
+ 
+ /// The tooltip being built is one of these.
+ pub fn tooltip_is(kind: TipKind) {
+@@ -61,6 +74,10 @@ pub fn tooltip_waits(wait: Duration) {
+ pub fn tooltip_while_quiet() {
+     SAID.set(Said { while_quiet: true, ..SAID.get() });
+ }
++/// The tooltip being built, an item's, is kept by this.
++pub fn tooltip_keeps(keeps: TipKeeps) {
++    SAID.set(Said { keeps, ..SAID.get() });
++}
+ /// Builds one, and hears what was said meanwhile.
+ pub(crate) fn built<R>(build: impl FnOnce() -> R) -> (R, Said) {
+     let before = SAID.take();
+@@ -80,6 +97,10 @@ pub(crate) struct Tips {
+     words: Option<Instant>,
+     /// An item's tooltip is on screen.
+     pub item_up: bool,
++    /// Alt keeps that one, or would.
++    pub stays: bool,
++    /// The same of the one being laid out, and what it takes.
++    pub placing: Option<(bool, TipKeeps)>,
+     /// Where a button of the mouse went down that is down still.
+     pub pressed: Option<Point<Pixels>>,
+     /// Something is held on the mouse: only the items' that say so show.
+@@ -128,6 +149,15 @@ impl Window {
+     pub fn quiet_tooltips(&mut self) {
+         self.tips.quiet = true;
+     }
++    /// Alt, held, keeps an item's tooltip that is on screen.
++    pub fn tooltip_kept(&self) -> bool {
++        self.modifiers().alt && self.tips.item_up && self.tips.stays
++    }
++    /// Whether Alt keeps the item's tooltip that is being drawn, and what it takes. One that is drawn without gpui's
++    /// own, as a page's, is kept by Alt.
++    pub fn tooltip_stays(&self) -> (bool, TipKeeps) {
++        self.tips.placing.unwrap_or((true, TipKeeps::Alt))
++    }
+     pub(crate) fn tips_then(&self) -> Then {
+         Then { scrolls: self.tips.scrolls, shut: self.tips.shut }
+     }
+diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
+index a8696661e..6a2fd4360 100644
+--- a/spike/native/vendor/gpui/src/window.rs
++++ b/spike/native/vendor/gpui/src/window.rs
+@@ -4777,6 +4777,7 @@ impl Window {
+     /// `only_item`: none at all unless an item's comes first.
+     fn prepaint_tooltip(&mut self, only_item: bool, cx: &mut App) -> Option<(AnyElement, crate::zoom::Drawn)> {
+         self.tips.item_up = false;
++        self.tips.stays = false;
+         let mut requests: Vec<TooltipRequest> =
+             self.next_frame.tooltip_requests.iter().rev().flatten().cloned().collect();
+         // The innermost of each sort; what needs no wait first, then an item's.
+@@ -4790,6 +4791,8 @@ impl Window {
+             if only_item && !matches!(request.tooltip.kind, crate::TipKind::Item { .. }) {
+                 return None;
+             }
++            self.tips.stays = request.tooltip.stays();
++            self.tips.placing = Some((self.tips.stays, request.tooltip.keeps));
+             let mut element = request.tooltip.view.clone().into_any_element();
+             let mut drawn = request.drawn.clone();
+             let mut size = self.as_drawn(&drawn, |window| {
+@@ -4811,6 +4814,7 @@ impl Window {
+             let shown = self.as_drawn(&drawn, |window| {
+                 window.prepaint_tooltip_element(&mut element, size, &request, cx)
+             });
++            self.tips.placing = None;
+             let Some(tooltip_bounds) = shown else {
+                 continue;
+             };
+@@ -4840,7 +4844,7 @@ impl Window {
+         // All of this in the window's own pixels: the gaps are the same whatever the zoom.
+         let around = match tooltip.kind {
+             crate::TipKind::Item { around } => {
+-                if !self.modifiers().alt {
++                if !(self.modifiers().alt && tooltip.stays()) {
+                     tooltip.mouse_position.set(self.mouse_position * self.zoom);
+                 }
+                 around * self.zoom

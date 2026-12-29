@@ -118,7 +118,8 @@ struct KeyLine { says: Rc<Cell<bool>>, kept: Option<(bool, bool)>, menu: bool }
 impl RenderOnce for KeyLine {
     fn render(self, w: &mut Window, _: &mut App) -> impl IntoElement {
         if SAID.take() { self.says.set(true) }
-        let alt = w.modifiers().alt;
+        let (stays, keeps) = w.tooltip_stays();
+        let alt = w.modifiers().alt && stays;
         let line = |key: Option<&'static str>, text: &'static str| div().w_full().flex().flex_wrap().items_center().justify_center().text_center().gap(px(6.)).px(px(8.)).pt(px(3.)).pb(px(4.))
             .bg(TIP_BG).border_1().border_t_0().border_color(LINE).body(XS).text_color(DIM).children(key.map(key_cap)).child(div().max_w_full().relative().children(crate::places::word(|| text)).child(text));
         let own = match self.kept {
@@ -126,7 +127,11 @@ impl RenderOnce for KeyLine {
             Some((_, true)) => Some(line(None, "Lines the other lacks are lit · drag apart to split")),
             Some(_) => Some(line(None, "Drag the name to move, or onto another kept one to compare")),
             None if alt => Some(line(Some("Alt"), "Let go to close · drag the name to keep it")),
-            None => self.says.get().then(|| line(Some("Alt"), "Hold to Inspect")),
+            None => match keeps {
+                gpui::TipKeeps::Alt => self.says.get().then(|| line(Some("Alt"), "Hold to Inspect")),
+                gpui::TipKeeps::Click => Some(line(Some("Alt + click"), "Keep open")),
+                gpui::TipKeeps::Never => None,
+            },
         };
         div().w_full().flex().flex_col().debug_selector(|| "tip-key-line".into()).children(own)
             .children((self.menu && self.kept.is_none()).then(|| line(Some("Right-click"), "wiki, trade, copy, price check")))
@@ -182,7 +187,7 @@ impl Render for Tip {
             if paired { w.paint_quad(gpui::outline(b, ca(LIT, 0.85), gpui::BorderStyle::Solid)) }
         }).absolute().top_0().left_0().size_full();
         let me = cx.entity();
-        let handle = host.filter(|_| w.modifiers().alt || is_kept).map(|host| {
+        let handle = host.filter(|_| w.modifiers().alt && w.tooltip_stays().0 || is_kept).map(|host| {
             let here = Rc::new(Cell::new(Point::default()));
             let seen = here.clone();
             div().placed("tip-handle").debug_selector(|| "tip-handle".into()).absolute().top_0().left_0().w_full().h(px(HANDLE)).cursor(CursorStyle::OpenHand)

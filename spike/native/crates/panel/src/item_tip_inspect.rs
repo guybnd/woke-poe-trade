@@ -101,6 +101,10 @@ pub(crate) fn wrap(inner: gpui::AnyView, poe2: bool, cx: &mut gpui::App) -> gpui
     kept::wrap(inner, Some(Rc::new(move |over| layer(poe2, over))), menu, cx)
 }
 thread_local! { static MENU: Cell<bool> = const { Cell::new(false) } }
+/// The tooltip `make` builds is kept by this alone.
+pub(crate) fn kept_by(keeps: gpui::TipKeeps, make: impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
+    move |w, cx| { let view = make(w, cx); gpui::tooltip_keeps(keeps); view }
+}
 /// The tooltip `make` builds is of a row with a right-click menu.
 pub(crate) fn with_menu(make: impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
     move |w, cx| { MENU.set(true); let view = make(w, cx); MENU.set(false); view }

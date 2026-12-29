@@ -32,8 +32,11 @@ impl Panel {
     /// The same after a moment, for words you also click.
     pub(crate) fn tiers_after(&self, d: Stateful<Div>, f: &StatFilter, wait: Duration) -> Stateful<Div> {
         if !self.has_tiers(f) { return d }
+        let on_item = self.as_tooltip();
         let (kit, item, row) = (self.kit.clone(), self.item.clone(), std::rc::Rc::new(f.clone()));
         d.tooltip_show_delay(wait).tooltip(move |window, cx| {
+            // On the item itself a click on the tier opens them to stay.
+            if on_item { gpui::tooltip_keeps(gpui::TipKeeps::Never) }
             match kit.tiers.get().and_then(|t| t.table(&kit.tables, &item, &row)) {
                 Some(t) => draw(&t, kit.data.is_poe2(), window, cx),
                 None => cx.new(|_| gpui::EmptyView).into(),

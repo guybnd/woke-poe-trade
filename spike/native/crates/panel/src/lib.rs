@@ -146,6 +146,8 @@ pub enum PanelEvent {
     Size(f64),
     /// This game's window art was picked. To be saved.
     Art(woke_ui::art::Set),
+    /// Whether the check looks like the item's tooltip was picked. To be saved.
+    Tooltip(bool),
     /// Open Craft on this item's text.
     Craft { text: String, at: Point<Pixels> },
     /// `Frame::menu` is another: a menu opened, moved or shut.

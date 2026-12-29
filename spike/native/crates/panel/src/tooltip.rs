@@ -72,6 +72,8 @@ pub(crate) struct Tooltip {
     pub farms: Vec<woke_price::maps::board::Farm>,
     /// The mods stand as they were rolled, before a catalyst: each number that went down for it, as it was and as it is.
     pub raw: Option<HashMap<RowId, [Ends; 2]>>,
+    /// The texts of the skills are read, or on their way.
+    pub skills_asked: bool,
     /// Lines taken off with their x.
     pub gone: Vec<RowId>,
 }
@@ -82,14 +84,28 @@ const DRAG_FROM: f32 = 4.;
 impl Panel {
     /// The new look is on, and the item is one it draws.
     pub(crate) fn as_tooltip(&self) -> bool { self.tooltip.style.unwrap_or_else(|| self.kit.player().tooltip_look) && self.fits_tooltip() }
+    /// Picked in the window: this check changes at once, the next ones follow the settings.
+    pub(crate) fn wear_tooltip(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.kit.player().tooltip_look == on && self.tooltip.style.is_none() { return }
+        // Nothing stays changed that only that look can show.
+        if !on { self.with_catalyst(cx); self.put_back(cx); self.tooltip.pop = None }
+        let mut player = self.kit.player();
+        player.tooltip_look = on;
+        self.kit.set_player(player);
+        self.tooltip.style = None;
+        cx.emit(super::PanelEvent::Tooltip(on));
+        self.changed(cx);
+    }
     fn fits_tooltip(&self) -> bool {
         use ItemCategory::*;
         let (it, f) = (&self.item, &self.preset().filters);
         let gear = it.category.as_ref().is_some_and(|c| c.is_weapon() || matches!(c, Helmet | BodyArmour | Gloves | Boots | Shield | Focus | Buckler | Quiver | Amulet | Belt | Ring | Jewel | AbyssJewel | Trap | Sceptre));
         // A map's own box has to know it: without it, or for its name alone, it keeps the usual layout.
         let map = it.category == Some(Map) && self.maps.board.as_ref().is_some_and(|b| !b.by_name && !b.bulk);
-        let odd = it.is_unidentified || it.mods_lost || !f.influences.is_empty() || f.picker.is_some() || f.mageblood.is_some();
-        (gear || map) && !odd && it.raw_text.contains("--------")
+        // One from a list or a search box, known by its name.
+        let named = it.raw_text == woke_price::filters::presets::VIRTUAL;
+        let odd = it.is_unidentified && !named || it.mods_lost || !f.influences.is_empty() || f.picker.is_some() || f.mageblood.is_some();
+        (gear || map) && !odd && (named || it.raw_text.contains("--------"))
     }
     pub(crate) fn alt_held(&self, w: &Window) -> bool { self.tooltip.alt.unwrap_or_else(|| w.modifiers().alt) }
 

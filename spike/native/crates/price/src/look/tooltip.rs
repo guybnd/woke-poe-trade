@@ -46,7 +46,7 @@ pub struct TipLine {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Part { Props, Enchants, Implicits, Mods }
+pub enum Part { Props, Enchants, /** The skills it grants. */ Skills, Implicits, Mods }
 
 #[derive(Debug, Clone, Default)]
 pub struct Tip {
@@ -62,6 +62,20 @@ pub struct Tip {
 impl Tip {
     pub fn lines(&self) -> impl Iterator<Item = &TipLine> { self.sections.iter().flat_map(|s| &s.1) }
 }
+
+const GRANTS: &str = "Grants Skill: ";
+/// "Grants Skill: Level 17 Eternal Screams (Max Level 18)" is of "Eternal Screams".
+pub fn skill_name(line: &str) -> &str {
+    let rest = line.strip_prefix(GRANTS).unwrap_or(line);
+    let rest = rest.strip_prefix("Level ").and_then(|r| r.split_once(' ')).filter(|r| r.0.bytes().all(|b| b.is_ascii_digit())).map_or(rest, |r| r.1);
+    rest.split(" (").next().unwrap_or(rest).trim()
+}
+/// A total of one mod that asks for something else than the mod says: "38% total Elemental Resistance" for one to Lightning.
+fn says_other(f: &StatFilter, words: &str) -> bool {
+    let plain = |s: &str| bare(s).split_whitespace().filter(|w| !matches!(*w, "total" | "to" | "increased")).collect::<Vec<_>>().join(" ");
+    plain(&text::row_text(f)) != plain(words)
+}
+const EXACT_ELEMENT: &str = "filters.hide_ele_res";
 
 /// "+94(85-99) to maximum Life" is "# to maximum Life".
 fn bare(line: &str) -> String {
@@ -238,16 +252,25 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
 
     let row = |at: usize| match &stats[at] { FilterOrGroup::Row(f) => Some(f), _ => None };
     let is_mod = |f: &StatFilter| f.tag != FilterTag::Property && !is_empty_row(f) && !is_header_box(f) && !f.room_strip;
+    // A total of one mod stands for it where it asks for more than that mod.
+    let alone = |f: &StatFilter| crate::actions::is_total(f) && f.sources.len() == 1 && f.hidden.is_none() && own.iter().any(|o| o.is(&f.sources[0]) && says_other(f, &o.words));
     // Each stat's own row; else the total it is in. One that is hidden only where nothing better is.
     let mut mine: Vec<Option<usize>> = vec![None; own.len()];
-    for (at, f) in stats.iter().enumerate().filter_map(|(i, _)| row(i).map(|f| (i, f))).filter(|(_, f)| is_mod(f) && f.sources.len() == 1) {
+    for (at, f) in stats.iter().enumerate().filter_map(|(i, _)| row(i).map(|f| (i, f))).filter(|(_, f)| is_mod(f) && f.sources.len() == 1 && !alone(f)) {
         let Some(k) = own.iter().position(|o| o.is(&f.sources[0])) else { continue };
         let shown = |at: usize| row(at).is_some_and(|f| f.hidden.is_none() || !f.disabled);
         // A line of two stats has one row for both.
         if mine[k].is_none_or(|was| !shown(was) && shown(at)) { mine[k] = Some(at) }
     }
+    // The best single element is hidden, as asking for it costs more: one of the lines the total of all three opens into.
+    let exact = (0..stats.len()).filter(|i| !used.contains(i)).find_map(|i| {
+        let f = row(i).filter(|f| f.hidden == Some(EXACT_ELEMENT) && f.disabled)?;
+        let holds = |t: &StatFilter| f.sources.iter().all(|s| t.sources.iter().any(|x| Arc::ptr_eq(&s.modifier, &x.modifier) && s.stat.stat.ref_ == x.stat.stat.ref_));
+        let total = (0..stats.len()).find(|&k| k != i && row(k).is_some_and(|t| crate::actions::is_total(t) && t.hidden.is_none() && (t.sources.len() > 1 || alone(t)) && holds(t)))?;
+        Some((i, stats[total].head().id))
+    });
     let totals: Vec<(usize, Vec<usize>)> = (0..stats.len()).filter(|i| !used.contains(i)).filter_map(|i| {
-        let f = row(i).filter(|f| is_mod(f) && f.sources.len() > 1 && (f.hidden.is_none() || !f.disabled || hidden_too))?;
+        let f = row(i).filter(|_| exact.is_none_or(|e| e.0 != i)).filter(|f| is_mod(f) && (f.sources.len() > 1 || alone(f)) && (f.hidden.is_none() || !f.disabled || hidden_too))?;
         let in_it: Vec<usize> = (0..own.len()).filter(|&k| f.sources.iter().any(|s| own[k].is(s))).collect();
         (!in_it.is_empty()).then_some((i, in_it))
     }).collect();
@@ -255,9 +278,10 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
     let hidden_row = |at: usize| row(at).is_some_and(|f| f.hidden.is_some() && f.disabled);
     let mut done: HashSet<usize> = HashSet::new();
     let mut lines: Vec<(Part, TipLine)> = vec![];
+    if let Some((at, _)) = exact { done.insert(at); }
     let of_row = |at: usize, words: Words, part: bool, side: Option<AffixSide>| {
         let f = stats[at].head();
-        let adds = (f.sources.len() > 1).then_some(f.sources.len());
+        let adds = (f.sources.len() > 1 || alone(f)).then_some(f.sources.len());
         let kind = if crate::actions::is_total(f) && adds.is_some() { Kind::Pseudo } else { kind::look(f).kind };
         TipLine { row: Some(at), words, kind, side, adds, part, raised: None }
     };
@@ -275,6 +299,7 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
                 lines.push((o.part(), TipLine { raised, ..of_row(at, words, true, o.side()) }));
                 done.insert(at);
             }
+            if let Some((at, _)) = exact.filter(|e| e.1 == stats[t.0].head().id) { lines.push((o.part(), of_row(at, Words::Row, true, o.side()))) }
         }
         match mine_is(k) {
             Some(at) if done.contains(&at) => {}
@@ -284,6 +309,12 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
             None if in_total(k) => {}
             None => lines.push((o.part(), TipLine { row: None, words: Words::Line(o.words.clone()), kind: o.kind(), side: o.side(), adds: None, part: false, raised: raise(&o.of, &o.stat) })),
         }
+    }
+    for l in item.granted_skills.iter().flatten() {
+        let words = format!("{GRANTS}{l}");
+        let at = (0..stats.len()).find(|&i| !done.contains(&i) && row(i).is_some_and(|f| f.fold == Some(Fold::Skill) && f.item_tip.as_deref() == Some(skill_name(&words))));
+        if let Some(at) = at { done.insert(at); }
+        lines.push((Part::Skills, TipLine { row: at, words: Words::Line(words), kind: Kind::Explicit, side: None, adds: None, part: false, raised: None }));
     }
     // What the search asks for and no line of the item says.
     let mut hidden = 0;

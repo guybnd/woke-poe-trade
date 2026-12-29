@@ -166,7 +166,7 @@ pub use window::*;
 pub use cut_off::set_cut_off_tip;
 pub use select::{Selectable, clear_selection, has_selection, selectable, selected_text, set_selection_colour};
 pub use outline::outline_what_is_clicked;
-pub use tips::{TipKind, tooltip_is, tooltip_waits, tooltip_while_quiet};
+pub use tips::{TipKeeps, TipKind, tooltip_is, tooltip_keeps, tooltip_waits, tooltip_while_quiet};
 pub use bars::{Barred, ScrollBars, with_scroll_bars};
 pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
 

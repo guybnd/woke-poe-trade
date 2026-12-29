@@ -146,6 +146,9 @@ pub(crate) trait Framed: Metered + EventEmitter<PanelEvent> {
     fn pinned(&self) -> bool;
     /// The league's full name; empty without one.
     fn league(&self) -> String;
+    /// Whether it looks like the item's tooltip; none for a window without that choice.
+    fn tooltip_look(&self) -> Option<bool> { None }
+    fn wear(&mut self, _tooltip: bool, _cx: &mut Context<Self>) where Self: Sized {}
 }
 
 pub(crate) fn text_width(text: &str, size: Pixels, window: &Window) -> f32 {
@@ -182,7 +185,8 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let banners = banner(this.frame(), cx);
     let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().flex().flex_wrap().gap_x(px(4.)).child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
     let allowance = allowance_bar(this, cx);
-    let menus = [look_menu(this.frame(), cx), league_menu(this.frame(), &league, cx)];
+    let tooltip = this.tooltip_look();
+    let menus = [look_menu(this.frame(), tooltip, cx), league_menu(this.frame(), &league, cx)];
     let tells = tells_menus(this.frame(), cx);
     let f = this.frame();
     let (set, moved, open, has_leagues) = (f.look(), f.moved, f.open, !f.leagues.is_empty());
@@ -276,7 +280,7 @@ fn tells_menus<T: Framed>(f: &Frame, cx: &mut Context<T>) -> impl IntoElement + 
     }, |_, _, _, _| ()).absolute().size_0()).with_priority(20)).with_priority(20)
 }
 
-fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
+fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, cx: &mut Context<T>) -> Option<AnyElement> {
     if f.open != Some(Open::Look) { return None }
     let b = f.at.get();
     let one = |set: Set, name: &'static str, help: &'static str, from: u32, to: u32, cx: &mut Context<T>| {
@@ -311,7 +315,17 @@ fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
         .child(step("size-smaller", '\u{f068}', "Smaller", -1., cx))
         .child(div().min_w(px(42.)).text_center().text_size(MD).child(format!("{}%", (f.font / 16. * 100.).round())))
         .child(step("size-bigger", '\u{2b}', "Bigger", 1., cx));
+    let style = tooltip.map(|now| {
+        let one = |to: bool, id: &'static str, name: &'static str, cx: &mut Context<T>| {
+            let on = now == to;
+            div().placed(id).debug_selector(move || id.into()).flex_1().flex().items_center().gap(px(8.)).p(px(4.)).cursor_pointer().num(MD).whitespace_nowrap().when(on, |d| d.text_color(ACCENT)).hover(|s| s.text_color(ACCENT))
+                .child(tick_box(on, px(12.))).child(name)
+                .on_click(cx.listener(move |this, _, _, cx| { this.wear(to, cx); cx.notify() }))
+        };
+        div().flex().gap(px(8.)).child(one(false, "style-list", "Classic", cx)).child(one(true, "style-tooltip", "Item tooltip", cx))
+    });
     let body = div().w(px(300.)).px(px(10.)).pt(px(8.)).pb(px(10.)).flex().flex_col().gap(px(6.)).num(SM).line_height(relative(1.3))
+        .when_some(style, |d, s| d.child(div().id("style-name").text_color(DIM).child("Style").tooltip(tip("How the price check shows the item"))).child(s))
         .child(div().id("look-name").text_color(DIM).child("Look").tooltip(tip("Changes every panel"))).child(looks)
         .child(div().id("size-name").text_color(DIM).child("Size").tooltip(tip("Sizes this window, map check and Settings. UI size in the toolbar menu or Settings sizes all panels."))).child(sizes);
     Some(popup(f, "look-menu", b.origin + point(b.size.width - px(34.), px(34.)), gpui::Anchor::TopRight, body, cx))

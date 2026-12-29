@@ -25,7 +25,8 @@ use super::tooltip::Marked as _;
 use woke_ui::places;
 use woke_ui::text_input::show_number;
 use woke_ui::theme::*;
-use woke_ui::widgets::{item_picture, tip};
+use woke_ui::widgets::{item_picture, picture, tip};
+use woke_price::filters::presets::VIRTUAL;
 
 const LABEL_INK: Rgba = c(0x8f8778);
 const VALUE: Rgba = c(0xffffff);
@@ -57,6 +58,11 @@ impl Panel {
     pub(crate) fn tooltip_item(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (tip_now, alt, wide) = (self.tip(), self.alt_held(window), self.tip_wide());
         let gone = self.tooltip.gone.clone();
+        // What a granted skill does, for its tooltip.
+        if self.data.is_poe2() && !self.tooltip.skills_asked && tip_now.sections.iter().any(|s| s.0 == Part::Skills) {
+            self.tooltip.skills_asked = true;
+            cx.background_spawn(async { super::item_tip::named::read(true) }).detach();
+        }
         self.find_map_rows();
         self.tooltip.cells.borrow_mut().clear();
         // Each section's rows, a side with each.
@@ -138,6 +144,7 @@ impl Panel {
 
     /// "Hypnotic Eye", as the item is named.
     fn given_name(&self) -> String {
+        if self.item.raw_text == VIRTUAL { return self.item.info.name.clone() }
         let mut lines = self.item.raw_text.split("--------").next().unwrap_or("").lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("Item Class:") && !l.starts_with("Rarity:"));
         lines.next().map_or_else(|| self.heading().to_string(), String::from)
     }
@@ -218,6 +225,13 @@ impl Panel {
                 if let Some(d) = dps { out.push(span(format!(" ({d})"), LINE_FACE, if on { GOLD_HI } else { DPS })) }
                 out
             }
+            // In the game's violet, the skill's own name underlined.
+            Words::Line(t) if part == Part::Skills => {
+                let (name, ink) = (look::tooltip::skill_name(t), if not { BAD_FG } else { RAISED });
+                let (before, after) = t.split_once(name).unwrap_or((t, ""));
+                let named = Span { under: Some(gpui::Hsla::from(Rgba { a: 0.7, ..ink })), ..span(name, LINE_FACE, ink) };
+                vec![span(before, LINE_FACE, ink), named, span(after, LINE_FACE, ink)]
+            }
             Words::Line(t) => {
                 let mut pieces = vec![];
                 text::words(t, &mut pieces);
@@ -245,11 +259,12 @@ impl Panel {
         let reach = id.filter(|_| on).and_then(|id| self.reach_of(id));
         TipRow {
             id, words, on, not, nums, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
-            tags: f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx)),
+            tags: skill_picture(l, part).into_iter().chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
+            skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: Some(ranges.join(", ")).filter(|r| alt && !r.is_empty()),
             indent: if part == Part::Mods { 40. } else { 18. },
-            named: f.filter(|f| self.map_row(f.id).is_none()).filter(|f| super::row::named_item(f).is_some() || l.adds.is_none() && self.has_tiers(f)).cloned(),
-            help: f.and_then(|f| self.map_help(f.id)), head: false,
+            named: f.filter(|f| self.map_row(f.id).is_none() && f.hidden.is_none()).filter(|f| super::row::named_item(f).is_some() || l.adds.is_none() && self.has_tiers(f)).cloned(),
+            help: f.and_then(|f| self.map_help(f.id).or_else(|| f.hidden.map(super::row::hidden_reason).filter(|t| t.contains(' ')).map(String::from))), head: false,
         }
     }
     /// At its left: what you do with it, and with Alt its tier.
@@ -277,7 +292,7 @@ impl Panel {
             out.push((20., picture.into_any_element()));
         }
         if let (Some(n), Some(open)) = (l.adds.filter(|_| is_total(f)), fact.unfolded) {
-            let words = format!("{n} mods");
+            let words = if n == 1 { "1 mod".to_owned() } else { format!("{n} mods") };
             let ink = kind_colour(kind::Kind::Pseudo);
             out.push((num_width(&words, 11., w) + 13., div().marked(key("tip-open")).debug_selector(move || format!("tip-open-{}", id.0)).flex().items_center().gap(px(4.)).num(XS).semibold().text_color(ink).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).whitespace_nowrap()
                 .child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))).child(words)
@@ -442,6 +457,12 @@ impl Panel {
                     this.changed(cx);
                 })).into_any_element())
     }
+}
+/// The skill's own picture at the left of its line, as the runes have theirs.
+fn skill_picture(l: &TipLine, part: Part) -> Option<Tag> {
+    let Words::Line(t) = &l.words else { return None };
+    let icon = (part == Part::Skills).then(|| super::item_tip::gem::skill_icon(look::tooltip::skill_name(t))).flatten()?;
+    Some((22., div().debug_selector(|| "tip-skill".into()).size(px(22.)).flex_none().child(picture(&icon, 22.)).into_any_element()))
 }
 fn small_line(id: &'static str) -> gpui::Stateful<gpui::Div> {
     div().marked(id).h(px(20.)).flex().justify_center().items_center().gap(px(5.)).label(px(11.5)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD_HI))

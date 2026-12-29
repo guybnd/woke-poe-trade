@@ -34,6 +34,8 @@ pub(crate) struct Finder {
     _events: Subscription,
     ask: Ask,
     pub group: u32,
+    /// Still on what it opened with: what the item can have may only be known a moment later.
+    fresh: bool,
     look: Look,
     /// None until you point or press an arrow, so a stray Enter adds nothing.
     sel: Option<usize>,
@@ -57,8 +59,8 @@ impl Panel {
             FieldEvent::Submit => this.enter_mod(w, cx),
             _ => cx.notify(),
         });
-        let ask = Ask { words: String::new(), kind: None, cat: if group == first { Cat::First } else { Cat::Own } };
-        self.tooltip.finder = Some(Finder { field: field.clone(), _events: events, ask, group, look: Look::default(), sel: None, rows: ScrollHandle::new(), top: Rc::default(), grown: Rc::default() });
+        let ask = Ask { words: String::new(), kind: None, cat: if group == first { self.start_cat() } else { Cat::Own } };
+        self.tooltip.finder = Some(Finder { field: field.clone(), _events: events, ask, group, fresh: true, look: Look::default(), sel: None, rows: ScrollHandle::new(), top: Rc::default(), grown: Rc::default() });
         self.open_pop(Pop::Add, w, cx);
         w.focus(&field.focus_handle(cx), cx);
         self.know_mods(cx);
@@ -72,15 +74,19 @@ impl Panel {
             let list = Arc::new(read.await);
             let _ = this.update(cx, |this, cx| {
                 if !Arc::ptr_eq(&this.item, &item) { return }
+                let start = list.start();
                 this.tooltip.mods = Some((item, list));
+                if let Some(f) = this.tooltip.finder.as_mut().filter(|f| f.fresh && f.ask.cat == Cat::First) { f.ask.cat = start }
                 this.look_for_mods(cx);
             });
         }).detach();
     }
     fn known_mods(&self) -> Option<Arc<List>> { self.tooltip.mods.as_ref().filter(|m| Arc::ptr_eq(&m.0, &self.item)).map(|m| m.1.clone()) }
+    fn start_cat(&self) -> Cat { self.known_mods().map_or(Cat::First, |l| l.start()) }
     fn typed_mod(&mut self, cx: &mut Context<Self>) {
         let Some(f) = &mut self.tooltip.finder else { return };
         f.ask.words = f.field.read(cx).text().to_string();
+        f.fresh = false;
         if f.ask.cat != Cat::Own || !f.ask.words.trim().is_empty() { f.ask.cat = Cat::First }
         self.look_for_mods(cx);
     }
@@ -209,8 +215,8 @@ impl Panel {
         // The first one stays: emptied, it is the search itself again.
         if group == groups[0].id { filters.added_mods.retain(|m| add::home(m, &groups) != group); add::set_type(filters, group, AddedGroupType::And) } else { add::remove_group(filters, group) }
         self.boxes.retain(|b, _| !matches!(b, NumberBox::Add(_)));
-        let first = add::groups_of(&self.preset().filters)[0].id;
-        if let Some(f) = self.tooltip.finder.as_mut().filter(|f| f.group == group) { f.group = first; f.ask.cat = Cat::First; self.look_for_mods(cx) }
+        let (first, start) = (add::groups_of(&self.preset().filters)[0].id, self.start_cat());
+        if let Some(f) = self.tooltip.finder.as_mut().filter(|f| f.group == group) { f.group = first; f.ask.cat = start; self.look_for_mods(cx) }
         self.changed(cx);
     }
     pub(crate) fn make_group(&mut self, kind: AddedGroupType, w: &mut Window, cx: &mut Context<Self>) {
@@ -223,10 +229,10 @@ impl Panel {
     }
     /// The list adds to this group from now on.
     fn aim_at(&mut self, group: u32, w: &mut Window, cx: &mut Context<Self>) {
-        let first = add::groups_of(&self.preset().filters)[0].id;
+        let (first, start) = (add::groups_of(&self.preset().filters)[0].id, self.start_cat());
         let Some(f) = &mut self.tooltip.finder else { return self.open_adding(group, w, cx) };
         f.group = group;
-        f.ask.cat = if group == first { Cat::First } else { Cat::Own };
+        f.ask.cat = if group == first { start } else { Cat::Own };
         f.ask.words.clear();
         let field = f.field.clone();
         field.update(cx, |f, cx| f.set("", cx));
@@ -271,9 +277,19 @@ impl Panel {
         cx.notify();
     }
     fn to_kind(&mut self, kind: Option<AddedModKind>, cx: &mut Context<Self>) {
+        let vaal = vaal_kind(self.data.is_poe2());
         let Some(f) = &mut self.tooltip.finder else { return };
         f.ask.kind = kind;
-        if f.ask.cat == Cat::Own { f.ask.cat = Cat::First }
+        f.fresh = false;
+        // Corrupting adds one kind only.
+        if f.ask.cat == Cat::Own || f.ask.cat == Cat::Corruption && kind.is_some_and(|k| k != vaal) { f.ask.cat = Cat::First }
+        self.look_for_mods(cx);
+    }
+    /// A second click on a category goes back to all of them.
+    fn to_cat(&mut self, cat: Cat, cx: &mut Context<Self>) {
+        let Some(f) = &mut self.tooltip.finder else { return };
+        f.ask.cat = if f.ask.cat == cat { Cat::First } else { cat };
+        f.fresh = false;
         self.look_for_mods(cx);
     }
     /// All, and each kind with something to show.
@@ -324,14 +340,14 @@ impl Panel {
             div().marked(("tip-kind", i)).px(px(7.)).h(px(18.)).flex().items_center().num(px(12.)).rounded(px(2.)).border_1().border_color(c(0x2c241a)).text_color(ink).cursor_pointer().hover(|s| s.border_color(ink))
                 .when(k == ask.kind, |d| d.border_color(ink).bg(c(0x201b15))).when(none, |d| d.opacity(0.35))
                 .tooltip(tip(k.map_or("Every kind", |k| KINDS[k as usize].2))).child(k.map_or("All", add::label))
-                .on_click(cx.listener(move |this, _, _, cx| this.to_kind(k, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| { let on = this.tooltip.finder.as_ref().is_some_and(|f| f.ask.kind == k); this.to_kind(k.filter(|_| !on), cx) }))
         })));
         let bad = self.map_tip().filter(|t| self.keeps() && t.unwanted.1 > 0).map(|t| div().flex().child(button("tip-rated-bad", false).num(px(11.5)).line_height(px(16.)).px(px(6.)).py(px(0.)).flex().items_center().gap(px(5.))
             .child(icon('\u{f54c}', px(9.)).text_color(c(0xe0675a))).child(format!("Leave out the {} I rated Bad", t.unwanted.1)).on_click(cx.listener(|this, _, _, cx| this.leave_bad_out(cx)))));
         let head = div().flex().flex_col().gap(px(6.)).p(px(8.)).pb(px(7.)).border_b_1().border_color(c(0x2c241a))
             .child(well(true).h(px(25.)).num(px(12.5)).child(field)).children(chips).children(bad);
         let is_group = group != groups[0].id;
-        let cats = list.as_ref().map_or(vec![], |l| l.cats(is_group, &ask));
+        let cats = list.as_ref().map_or(vec![], |l| l.cats(is_group));
         let own = self.own_lines();
         let added: Vec<Cat> = self.lit_cats(group);
         let rail = div().flex_none().w(px(128.)).py(px(3.)).border_r_1().border_color(c(0x2c241a)).id("tip-rail").overflow_y_scroll().children(cats.into_iter().map(|cat| {
@@ -340,9 +356,9 @@ impl Panel {
             let on = cat == ask.cat;
             div().marked(SharedString::from(format!("cat-{cat:?}"))).relative().flex().items_center().gap(px(6.)).h(px(23.)).px(px(7.)).label(px(13.)).whitespace_nowrap().text_color(if on { GOLD_HI } else { c(0xb5aa96) }).cursor_pointer()
                 .hover(|s| s.bg(ca(0xd4a64a, 0.08))).when(on, |d| d.bg(ca(0xd4a64a, 0.18)).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT))).when(n == 0, |d| d.opacity(0.35))
-                .child(self.cat_art(cat, word == "Corruption", !ask.words.trim().is_empty())).child(div().flex_1().min_w_0().text_ellipsis().overflow_hidden().child(word))
+                .child(self.cat_art(cat, word.starts_with("All"))).child(div().flex_1().min_w_0().text_ellipsis().overflow_hidden().child(word))
                 .child(div().num(px(10.5)).text_color(if added.contains(&cat) { GOLD_HI } else { c(0x6a6256) }).child(n.to_string()))
-                .on_click(cx.listener(move |this, _, _, cx| { if let Some(f) = &mut this.tooltip.finder { f.ask.cat = cat } this.look_for_mods(cx) }))
+                .on_click(cx.listener(move |this, _, _, cx| this.to_cat(cat, cx)))
         }));
         let room = wide - 130.;
         let mut lines: Vec<AnyElement> = vec![];
@@ -380,9 +396,9 @@ impl Panel {
                     .on_click(cx.listener(move |this, _, w, cx| this.make_group(kind, w, cx)))
             })).into_any_element()
     }
-    fn cat_art(&self, cat: Cat, corruption: bool, typed: bool) -> AnyElement {
-        if cat == Cat::Corruption || corruption { return self.orb("Vaal Orb", 16.) }
-        if matches!(cat, Cat::Own | Cat::First) { return div().flex_none().w(px(16.)).flex().justify_center().text_color(GOLD_HI).child(icon(if cat == Cat::Own { '\u{f70b}' } else if typed || self.is_map() { '\u{f0ca}' } else { '\u{f521}' }, px(12.))).into_any_element() }
+    fn cat_art(&self, cat: Cat, all: bool) -> AnyElement {
+        if cat == Cat::Corruption { return self.orb("Vaal Orb", 16.) }
+        if matches!(cat, Cat::Own | Cat::First) { return div().flex_none().w(px(16.)).flex().justify_center().text_color(GOLD_HI).child(icon(if cat == Cat::Own { '\u{f70b}' } else if all { '\u{f0ca}' } else { '\u{f521}' }, px(12.))).into_any_element() }
         div().flex_none().size(px(16.)).rounded_full().overflow_hidden().border_1().border_color(FRAME).child(picture(&format!("tag-icons/{}/{}.webp", if self.data.is_poe2() { "poe2" } else { "poe1" }, cat.art()), 14.)).into_any_element()
     }
     /// The categories with a mod you added.
@@ -396,9 +412,10 @@ impl Panel {
         let state = self.state_of(r, group);
         let ink = colour(r.hit.kind);
         let words = r.text.replace('\n', " ");
-        let range = r.range.map(|(a, b)| if a == b { show_number(a) } else { format!("{}-{}", show_number(a), show_number(b)) });
+        let span = |a: f64, b: f64| if a == b { show_number(a) } else { format!("{}{}{}", show_number(a), if b < 0. { " to " } else { "-" }, show_number(b)) };
+        let range = r.range.map(|(a, b)| span(a, b));
         let mut help = words.clone();
-        for t in &r.tiers { help += &format!("\nT{}   {}-{}", t.tier, show_number(t.min), show_number(t.max)) }
+        for t in &r.tiers { help += &format!("\nT{}   {}", t.tier, span(t.min, t.max)) }
         if !r.by.is_empty() { help += &format!("\n{}", r.by.join("\n")) }
         let (row, press, middle) = (r.clone(), r.clone(), r.clone());
         let line = div().marked(("tip-mod", at)).relative().flex_none().flex().items_center().gap(px(if map { 4. } else { 8. })).min_h(px(24.)).px(px(8.)).label(px(14.)).line_height(px(18.)).text_color(ink).cursor_pointer()

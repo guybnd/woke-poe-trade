@@ -11,6 +11,8 @@ impl Framed for Panel {
     fn frame(&mut self) -> &mut Frame { &mut self.frame }
     fn pinned(&self) -> bool { self.pinned }
     fn league(&self) -> String { self.title.clone() }
+    fn tooltip_look(&self) -> Option<bool> { Some(self.tooltip.style.unwrap_or_else(|| self.kit.player().tooltip_look)) }
+    fn wear(&mut self, tooltip: bool, cx: &mut Context<Self>) { self.wear_tooltip(tooltip, cx) }
 }
 impl Metered for Panel {
     fn meter(&mut self) -> &mut Meter { &mut self.frame.meter }
