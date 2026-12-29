@@ -1,0 +1,1 @@
+- Trades: a new trade request shows only its own line beside the icons. Older ones no longer come back with it; they stay in the icon's count and on its card.
