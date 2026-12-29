@@ -749,19 +749,13 @@ fn picks(q: &mut Query, picker: &PickerFilter) {
     if picker.kind == PickerKind::Megalo {
         let (must, want): (Vec<&String>, Vec<&String>) = list.iter().copied().partition(|k| picker.must.contains(k));
         q.and.extend(must.iter().flat_map(|k| filters(k)));
-        // Three notables, or as few as asked for while there is a choice.
-        let all = match picker.need {
-            Some(need) if must.len() < 2 && list.len() > 2 => need as usize,
-            _ => 3,
-        };
-        let left = all.saturating_sub(must.len()).min(want.len());
+        let left = (picker.needed() as usize).saturating_sub(must.len()).min(want.len());
         if left > 0 {
             q.groups.push(count(left as f64, None, want.iter().flat_map(|k| filters(k)).collect()));
         }
-    } else if picker.kind.counts() {
+    } else if picker.kind.counts() || picker.has_choice() && picker.needed() < picker.most() {
         if !list.is_empty() {
-            let need = picker.need.map_or(list.len(), |n| n as usize).clamp(1, list.len());
-            q.groups.push(count(need as f64, None, list.iter().flat_map(|k| filters(k)).collect()));
+            q.groups.push(count(f64::from(picker.needed()), None, list.iter().flat_map(|k| filters(k)).collect()));
         }
     } else {
         q.and.extend(list.iter().flat_map(|k| filters(k)));

@@ -105,7 +105,9 @@ impl Panel {
                 .child(div().min_w_0().child(self.cluster_title(own))).child(icon('\u{f0d7}', px(11.)).text_color(FAINT))
                 .tooltip(tip("Search a different cluster jewel: pick its size and type"))
                 .on_mouse_down(gpui::MouseButton::Left, |_, w, _| w.prevent_default())
-                .on_click(cx.listener(|this, _, w, cx| this.toggle_cluster(w, cx))),
+                // Before the list hears of the press and shuts.
+                .capture_any_mouse_down(cx.listener(|this, _, _, _| this.picking.cluster_was = this.cluster.is_some()))
+                .on_click(cx.listener(|this, _, w, cx| if std::mem::take(&mut this.picking.cluster_was) { this.cluster = None; cx.notify() } else { this.toggle_cluster(w, cx) })),
             None => {
                 let as_base = self.scope() == Scope::Base;
                 words(self.heading_colour()).placed("name")

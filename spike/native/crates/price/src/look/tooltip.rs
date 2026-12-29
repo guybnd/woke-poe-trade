@@ -4,6 +4,7 @@ use super::kind::{self, Kind};
 use super::order::{AffixSide, AffixSlots, affix_slots, is_empty_row, is_header_box, is_socket_box, side_of};
 use super::tiles::{self, Paint};
 use super::text;
+use crate::filters::pickers;
 use crate::filters::types::*;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -58,6 +59,8 @@ pub struct Tip {
     pub sockets: Option<usize>,
     /// Rows of the search the tooltip has no line for, and that aren't shown.
     pub hidden: usize,
+    /// The lines an item picker stands in for: the pick each one is, and its words.
+    pub picks: Vec<(String, String)>,
 }
 impl Tip {
     pub fn lines(&self) -> impl Iterator<Item = &TipLine> { self.sections.iter().flat_map(|s| &s.1) }
@@ -363,7 +366,10 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
         match out.last_mut() { Some(s) if s.0 == part => s.1.push(line), _ => out.push((part, vec![line])) }
     }
     let empty = [AffixSide::Prefix, AffixSide::Suffix].map(|side| stats.iter().position(|s| matches!(s, FilterOrGroup::Row(f) if is_empty_row(f) && side_of(f) == Some(side))));
-    Tip { sections: out, slots, empty, sockets: stats.iter().position(|s| is_socket_box(s.head())), hidden }
+    // Whole mods are told by their list instead, which has them in the item's own look.
+    let kind = pickers::picker_of(item, data.is_poe2()).filter(|k| !k.is_mods());
+    let picks = kind.map_or(vec![], |kind| own.iter().filter_map(|o| Some((pickers::pick_of_line(item, kind, &o.of, &o.stat)?, o.words.clone()))).collect());
+    Tip { picks, sections: out, slots, empty, sockets: stats.iter().position(|s| is_socket_box(s.head())), hidden }
 }
 
 /// What it takes to wear it: "Level" "61", "Dex" "47".

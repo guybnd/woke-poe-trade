@@ -1,0 +1,1 @@
+- Price check: a Megalomaniac lists its notables once, and you can search for any 1, 2 or 3 of them; Pale Sovereign's Demand and Split Personality can ask for some of their picks too. Lists you type in close when you click anywhere else.

@@ -100,3 +100,31 @@ fn a_mods_lines_take_ranges(cx: &mut TestAppContext) {
     set(&mut o, min(1, 1), 15.);
     assert!(body(&o).contains("\"max\":-15"), "{}", body(&o));
 }
+
+/// Its notables are said once, by the box, and any number of them can be asked for.
+fn any_of_the_notables(game: Game, path: &str, words: &str, own: u64, cx: &mut TestAppContext) {
+    let mut o = open(game, &text(path), empty(), |p, _| p, cx);
+    o.cx.simulate_resize(gpui::size(gpui::px(700.), gpui::px(1400.)));
+    o.step("tooltip");
+    o.until("the list", |p, _| p.picks_read());
+    draw(&mut o);
+    let said = |o: &mut Open| o.panel.update(o.cx, |p, _| { let tip = p.tip(); p.is_picked_line(&tip, words) });
+    assert!(said(&mut o), "the item says it as well");
+    let counts = |o: &Open| {
+        let sent: serde_json::Value = serde_json::from_str(&body(o)).unwrap();
+        sent["query"]["stats"].as_array().unwrap().iter().filter(|g| g["type"] == "count").map(|g| (g["value"]["min"].as_u64().unwrap(), g["filters"].as_array().unwrap().len() as u64)).collect::<Vec<_>>()
+    };
+    assert_eq!(counts(&o), [], "all of its own are asked for");
+    let fewer = o.cx.debug_bounds("fewer").expect("the number").center();
+    o.cx.simulate_click(fewer, gpui::Modifiers::none());
+    draw(&mut o);
+    assert_eq!(counts(&o), [(own - 1, own)]);
+    // Taken out of the box, it's a line of the item again.
+    let first = o.panel.read_with(o.cx, |p, _| picks(p))[0].clone();
+    o.panel.update(o.cx, |p, cx| p.toggle_pick(&first, cx));
+    assert!(!said(&mut o));
+}
+#[gpui::test]
+fn any_of_the_notables_poe1(cx: &mut TestAppContext) { any_of_the_notables(Game::Poe1, "pickers/poe1/megalomaniac.txt", "1 Added Passive Skill is Feed the Fury", 3, cx) }
+#[gpui::test]
+fn any_of_the_notables_poe2(cx: &mut TestAppContext) { any_of_the_notables(Game::Poe2, "pickers/poe2/megalomaniac.txt", "Allocates Void", 2, cx) }

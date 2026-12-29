@@ -1,7 +1,8 @@
 //! Menus, lists and pop-ups that shut when something beside them is pressed. The press goes on to what lies
 //! under it: another window, a button, the dock. Only the empty screen behind it all heeds that it shut
 //! something: it doesn't leave the overlay as well, the next press does that.
-use gpui::{App, Context, InteractiveElement, IntoElement, MouseDownEvent, Styled, canvas};
+use crate::text_input::Field;
+use gpui::{App, Context, Entity, InteractiveElement, IntoElement, MouseDownEvent, Styled, canvas};
 use std::cell::Cell;
 
 thread_local! { static SHUT: Cell<bool> = const { Cell::new(false) } }
@@ -14,9 +15,17 @@ pub fn starts() -> impl IntoElement {
 pub fn shut_one(_: &App) -> bool { SHUT.get() }
 
 pub trait Beside: InteractiveElement + Sized {
-    /// A list under a box, drawn only while it's open: it shuts by itself as the box loses the keyboard, which is
-    /// after the press. In its own box a press shuts nothing, and nobody heeds this there.
-    fn shuts_with_its_box(self) -> Self { self.on_mouse_down_out(|_, _, _| SHUT.set(true)) }
+    /// A list under a box, drawn only while the box has the keyboard. A press beside both takes the keyboard from the
+    /// box, which shuts the list: most of what lies round it in a window wouldn't take it by itself.
+    fn shuts_with_its_box(self, field: &Entity<Field>) -> Self {
+        let field = field.downgrade();
+        self.on_mouse_down_out(move |e, w, cx| {
+            SHUT.set(true);
+            let Some(field) = field.upgrade() else { return };
+            let f = field.read(cx);
+            if f.is_focused(w) && !f.at().is_some_and(|b| b.contains(&e.position)) { w.blur(cx) }
+        })
+    }
     /// `shut` tells whether something was open: a list may stand there shut, or a box only lose the keyboard.
     fn shuts_beside<T: 'static>(self, cx: &Context<T>, shut: impl Fn(&mut T, &mut Context<T>) -> bool + 'static) -> Self {
         let me = cx.entity().downgrade();

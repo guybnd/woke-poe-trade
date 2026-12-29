@@ -260,6 +260,7 @@ impl Panel {
         let build = self.adding.known.as_ref().map_or(vec![], |k| k.build.clone());
         let l = self.search_line(group).unwrap();
         let field = l.field.clone();
+        let search = field.clone();
         let blank = field.read(cx).text().is_empty();
         let typed = !field.read(cx).text().trim().is_empty();
         let open = field.read(cx).is_focused(window) && (typed || !l.dismissed && !l.hits.is_empty());
@@ -272,7 +273,7 @@ impl Panel {
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| this.add_key(group, e, cx)))
             .child(bar);
         if open {
-            out = out.shuts_with_its_box();
+            out = out.shuts_with_its_box(&search);
             let all = std::iter::once(None).chain(add::chips(map, poe2).into_iter().map(Some));
             let chips: Vec<AnyElement> = all.enumerate().map(|(i, k)| {
                 let n = k.map_or(counts.iter().sum(), |k| counts[k as usize]);

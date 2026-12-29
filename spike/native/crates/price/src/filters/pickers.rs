@@ -8,6 +8,8 @@ use super::types::*;
 use woke_core::data::Stat;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::modifiers::{ModifierMechanic, ModifierType};
+use woke_core::parser::mods::ParsedModifier;
+use woke_core::parser::stats::ParsedStat;
 
 pub(super) const SPLIT_REFS: [&str; 9] = [
     "+# to Strength", "+# to Dexterity", "+# to Intelligence", "+# to maximum Life", "+# to maximum Mana",
@@ -52,6 +54,10 @@ impl PickerKind {
     /// At least N of the picks, not all of them.
     pub fn counts(self) -> bool {
         self == PickerKind::Cluster
+    }
+    /// "2 of these 3" can be asked: several picks, each of one line. The count would take each line of a whole mod for a pick.
+    pub fn takes_count(self) -> bool {
+        self.max() > 1 && !self.is_mods()
     }
     /// Its picks are whole mods of the game's, drawn as the item's other mods are.
     pub fn is_mods(self) -> bool {
@@ -160,18 +166,30 @@ pub fn own_rolls(item: &ParsedItem, kind: PickerKind, key: &str) -> Vec<(String,
     item.new_mods.iter().filter(|m| m.info.kind != ModifierType::Implicit).find_map(read).unwrap_or_default()
 }
 
+/// Whether the picker stands in for a line of one of the item's mods.
+fn takes_line(item: &ParsedItem, kind: PickerKind, m: &ParsedModifier, s: &ParsedStat) -> bool {
+    let affix = m.info.generation.is_some() || m.info.mechanic == Some(ModifierMechanic::Unveiled);
+    m.info.kind != ModifierType::Implicit && kind.takes(&s.stat.ref_, is_rolled(item, &s.stat.ref_, affix))
+}
+/// The pick one of the item's mods is.
+fn own_pick(item: &ParsedItem, kind: PickerKind, m: &ParsedModifier) -> Option<String> {
+    let mine = m.stats.iter().filter(|s| takes_line(item, kind, m, s));
+    let mut keys: Vec<String> = mine
+        .filter_map(|s| stat_key(kind, &s.stat, s.translation.value.or(s.roll.as_ref().map(|r| r.value))))
+        .collect();
+    keys.sort();
+    Some(keys.join("+")).filter(|k| !k.is_empty())
+}
+/// The pick a line of the item says, where the picker stands in for it.
+pub fn pick_of_line(item: &ParsedItem, kind: PickerKind, m: &ParsedModifier, s: &ParsedStat) -> Option<String> {
+    if takes_line(item, kind, m, s) { own_pick(item, kind, m) } else { None }
+}
+
 /// The item's own picks: one per mod the picker stands in for.
 fn item_picks(item: &ParsedItem, kind: PickerKind) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for m in item.new_mods.iter().filter(|m| m.info.kind != ModifierType::Implicit) {
-        let affix = m.info.generation.is_some() || m.info.mechanic == Some(ModifierMechanic::Unveiled);
-        let mine = m.stats.iter().filter(|s| kind.takes(&s.stat.ref_, is_rolled(item, &s.stat.ref_, affix)));
-        let mut keys: Vec<String> = mine
-            .filter_map(|s| stat_key(kind, &s.stat, s.translation.value.or(s.roll.as_ref().map(|r| r.value))))
-            .collect();
-        keys.sort();
-        let key = keys.join("+");
-        if !key.is_empty() && !out.contains(&key) {
+    for key in item.new_mods.iter().filter_map(|m| own_pick(item, kind, m)) {
+        if !out.contains(&key) {
             out.push(key);
         }
     }
@@ -181,7 +199,7 @@ fn item_picks(item: &ParsedItem, kind: PickerKind) -> Vec<String> {
 
 fn open_picker(item: &ParsedItem, kind: PickerKind, poe2: bool) -> PickerFilter {
     let picks = item_picks(item, kind);
-    let megalo = kind == PickerKind::Megalo;
+    let (megalo, own) = (kind == PickerKind::Megalo, picks.len().clamp(2, 3) as u32);
     // "+3 to Level of all Shadow Extraction Skills": at least that level.
     let prism_level = || {
         let mut stats = item.new_mods.iter().flat_map(|m| &m.stats);
@@ -191,8 +209,8 @@ fn open_picker(item: &ParsedItem, kind: PickerKind, poe2: bool) -> PickerFilter 
         kind,
         must: if megalo { picks.clone() } else { Vec::new() },
         picks,
-        // A PoE 2 Megalomaniac can come with only two notables.
-        need: if kind.counts() { Some(1) } else { (megalo && poe2).then_some(2) },
+        // A PoE 2 Megalomaniac can come with only two notables: more to pick from don't ask for a third.
+        need: if kind.counts() { Some(1) } else { (megalo && poe2).then_some(own) },
         num: (kind == PickerKind::Prism).then(|| (prism_level(), None)),
         class: None,
         off: Vec::new(),
