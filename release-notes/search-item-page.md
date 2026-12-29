@@ -1,0 +1,1 @@
+- **Search (Ctrl + Space):** an item's page has a new look. Its tooltip comes first, with a big price and its last 7 days under it, and versions stand side by side. One **Fetch** button gets every price only the trade site has. Click a fetched price to open that very search on the trade site. After an hour it says how old it is and offers a refresh.

@@ -41,6 +41,9 @@ mod play {
     }
     /// Voices' counts were asked for.
     static LOOKED: AtomicBool = AtomicBool::new(false);
+    /// Three hours went by since.
+    static LATER: AtomicBool = AtomicBool::new(false);
+    fn asked_at() -> f64 { woke_base::time::now_ms() as f64 - if LATER.load(Relaxed) { 3. * 3_600_000. } else { 60_000. } }
     /// Nothing here goes out.
     struct Nobody;
     impl woke_net::http::Transport for Nobody { fn send(&self, _: &woke_net::http::Request) -> Result<woke_net::http::Response, String> { Err("off".into()) } }
@@ -71,9 +74,11 @@ mod play {
                 offers: { let mut all: Vec<Arc<dyn woke_search_rows::Offers>> = vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies)]))]; all.extend(woke_mechanics::offers::all()); all.extend(woke_boss_runs::offers::all()); all }, unid: Arc::new(|n| match n {
                     _ if !LOOKED.load(Relaxed) => Unid::Unknown,
                     // Voices' counts: two looked up, one on its way.
-                    "Voices, 2 sockets" => Unid::Sells { chaos: 61_000., listings: 21, at: woke_base::time::now_ms() as f64 - 60_000. },
-                    "Voices, 3 sockets" => Unid::Sells { chaos: 240_000., listings: 9, at: woke_base::time::now_ms() as f64 - 60_000. },
+                    "Voices, 2 sockets" => Unid::Sells { chaos: 61_000., listings: 21, at: asked_at() },
+                    "Voices, 3 sockets" => Unid::Sells { chaos: 240_000., listings: 9, at: asked_at() },
+                    "Voices, 4 sockets" if LATER.load(Relaxed) => Unid::TooFew { at: asked_at() },
                     "Voices, 4 sockets" => Unid::Asked,
+                    "Voices" => Unid::Sells { chaos: 92_000., listings: 14, at: asked_at() },
                     _ => Unid::Unknown,
                 }), ran: Some(Arc::new(vec![])), exchange: Reading::Waiting,
                 client: woke_net::Client::on(woke_net::client::ClientOptions { poe2, ..Default::default() }, Arc::new(Nobody), Default::default()), everyone: false, craft: Some("Alt + C".into()), market: true, saved: Some(Arc::new(saved_half)), ui_size: 100, version: "1.0.0".into(),
@@ -189,25 +194,34 @@ mod play {
         println!("{game} native: the box {} ms; with what it found {} ms", first.join(" "), took.join(" "));
     }
     /// The keys and the mouse.
-    /// One click asks trade for every version, and each gets its price.
+    /// One click asks trade for every version and an unidentified copy. An hour later it offers to again.
     fn voices(p: &mut Play) {
         p.open("voices", By::Click);
         p.told.borrow_mut().clear();
-        p.r.click("version-1");
+        p.r.click("fetch");
         let asked: Vec<String> = p.told.borrow().iter().filter_map(|e| if let Event::Unid(n) = e { Some(n.clone()) } else { None }).collect();
-        assert_eq!(asked, ["Voices, 4 sockets", "Voices, 3 sockets", "Voices, 2 sockets"], "the last asked for is looked up first");
+        assert_eq!(asked, ["Voices", "Voices, 4 sockets", "Voices, 3 sockets", "Voices, 2 sockets"], "the last asked for is looked up first");
         LOOKED.store(true, Relaxed);
         p.shut();
         p.open("voices", By::Click);
-        p.r.shot("voices-looked-up");
+        p.r.shot("voices-fetched");
+        LATER.store(true, Relaxed);
         p.shut();
+        p.open("voices", By::Click);
+        p.r.shot("voices-old");
+        p.told.borrow_mut().clear();
+        p.r.click("fetch");
+        assert_eq!(p.told.borrow().iter().filter(|e| matches!(e, Event::Unid(_))).count(), 4, "all of them are old");
+        p.shut();
+        LOOKED.store(false, Relaxed);
     }
     fn work(p: &mut Play, poe2: bool) {
         p.open("", By::Letters);
         p.typed("headhunter");
         assert!(p.picked().contains("Headhunter"), "{}", p.picked());
         p.r.shot("typed");
-        { let at = p.r.at("price-0").center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); }
+        // What it cost before, on its week or on its version.
+        { let week = p.r.names().iter().any(|n| n == "week"); let at = p.r.at(if week { "week" } else { "price-0" }).center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); }
         p.r.shot("tooltip");
         p.shut();
         // The skill a unique gives opens its own tooltip from the unique's.
@@ -234,10 +248,10 @@ mod play {
         }
         p.r.hover(point(px(1.), px(1.)));
         p.shut();
-        // The row of another version changes the tooltip under the table, and none opens over it.
+        // A click on another version's plate changes the tooltip over it.
         for (item, row, shot) in if poe2 { [("matsya", "price-1", "version")] } else { [("impresence", "price-2", "version")] } {
             p.open(item, By::Click);
-            if p.r.names().iter().any(|n| n == row) { let at = p.r.at(row).center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); p.r.shot(shot) } else { println!("{item}: no {row}") }
+            if p.r.names().iter().any(|n| n == row) { p.r.click(row); p.r.settle(); p.r.shot(shot) } else { println!("{item}: no {row}") }
             p.shut();
         }
         // An underlined word says what it means: on a unique, a base, what lies under a unique, a rune and a gem.

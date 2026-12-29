@@ -8,9 +8,10 @@ use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace};
 use woke_net::prices::cards::{CardDrops, DropFacts};
 use woke_net::prices::list::Item;
-use woke_net::prices::trust::{saved_step, thin_mark};
+use woke_net::prices::book::{Query, namespace_for_type};
+use woke_net::prices::trust::{graph_chaos, saved_step, thin_mark};
 use woke_net::prices::units::Rates;
-use woke_net::prices::variable::{is_variable, versions};
+use woke_net::prices::variable::{is_variable, versions, versions_by};
 use woke_net::related::beasts::Recipe;
 use woke_net::related::made::can_make;
 use woke_net::related::tips::{GRANTS, Poe2Unique, Tips};
@@ -25,7 +26,7 @@ use woke_search_rows::text::one_line;
 
 /// One price of an item: a line of the table.
 #[derive(Clone, Debug)]
-pub struct Line { pub label: String, pub item: Item, /** Why it may be a few fake listings. */ pub doubt: Option<String>, pub thin: Option<String> }
+pub struct Line { pub label: String, /** Its last days in chaos, today last. */ pub week: Vec<f64>, pub item: Item, /** Why it may be a few fake listings. */ pub doubt: Option<String>, pub thin: Option<String> }
 /// A currency's round amounts: how many, in the small unit, in divines.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Conv { pub name: String, pub rows: Vec<(f64, Option<f64>, Option<f64>)>, pub per_divine: Option<f64>, /** The small unit is the exalt. */ pub exalts: bool }
@@ -61,6 +62,8 @@ pub struct Detail {
     pub unid: Option<String>,
     /// Its versions that only trade has a price for: how each reads, and what trade is asked for.
     pub versions: Vec<(String, String)>,
+    /// What tells them apart: "By sockets".
+    pub by: &'static str,
     pub unique: Option<Unique>,
     pub whose: Option<Whose>,
     pub on_base: Vec<OnBase>,
@@ -87,8 +90,10 @@ pub fn can_check(g: &Given, e: &Entry, foul: bool, info: Option<&Arc<BaseType>>)
 fn is_foul(name: &str) -> bool { plain_name(name) != name }
 
 impl Detail {
-    /// It has a table: poe.ninja's prices, or those only trade has.
-    pub fn has_table(&self) -> bool { self.priced.is_some() || !self.versions.is_empty() || self.unid.is_some() }
+    /// It has prices to show, poe.ninja's or those only trade has.
+    pub fn has_prices(&self) -> bool { self.priced.is_some() || self.asks() }
+    /// Trade can be asked for prices of it that poe.ninja hasn't got.
+    pub fn asks(&self) -> bool { !self.versions.is_empty() || self.unid.is_some() }
     pub fn of(g: &Given, e: &Entry, corrupted: Corrupted) -> Detail {
         let (data, poe2, rates) = (g.data(), g.poe2(), g.rates());
         let info = info_of(data, e);
@@ -121,6 +126,7 @@ impl Detail {
             foul,
             lines: priced.as_deref().map(|p| lines(g, p, &rates)).unwrap_or_default(),
             conv: priced.as_deref().filter(|p| &*p.kind == "Currency").and_then(|p| conversions(&p.name, p.high(), &rates)),
+            by: named.map(versions_by).unwrap_or_default(),
             versions: named.map(|n| versions(n, poe2)).unwrap_or_default(),
             unid: named.filter(|n| is_variable(n, poe2)).map(String::from),
             unique: unique_facts,
@@ -147,7 +153,9 @@ fn lines(g: &Given, p: &Priced, rates: &Rates) -> Vec<Line> {
                 format!("Was {} {when}. A sudden step like this is often a few fake listings: check live offers before you trust it.", rates.price(usual))
             }),
         };
-        Line { label, doubt, thin: thin_mark(i.gaps, i.vol, g.poe2()).map(|t| t.text()), item: i.clone() }
+        let row = g.book().find(&Query::new(namespace_for_type(&i.kind), &i.name, Some(&*i.variant).filter(|v| !v.is_empty())));
+        let week = row.map(|f| graph_chaos(f.row.chaos, &f.row.graph).into_iter().flatten().collect()).unwrap_or_default();
+        Line { label, week, doubt, thin: thin_mark(i.gaps, i.vol, g.poe2()).map(|t| t.text()), item: i.clone() }
     }).collect()
 }
 /// `each`: one in chaos.

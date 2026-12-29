@@ -41,5 +41,9 @@ fn a_version_is_searched_by_its_own_line() {
     let starts = data.stats("starting point", &[]).filter(|s| s.ref_.starts_with("Can Allocate Passive Skills from the ")).count();
     let split: std::collections::HashSet<String> = asked("Split Personality").iter().map(|q| q["stats"][0]["filters"][0]["id"].to_string()).collect();
     assert_eq!((split.len(), versions("Split Personality", true).len()), (starts, starts));
+    // A click on its price opens that search, not the unique's.
+    let opts = woke_net::client::ClientOptions { poe2: true, ..Default::default() };
+    let page = |key: &str| woke_net::prices::unid::search_url(&opts, &data, "Standard", key).unwrap();
+    assert!(page("Voices, 3 sockets").contains("/trade2/search/poe2/Standard") && page("Voices, 3 sockets").contains("stat_3929993388") && page("Voices").contains("identified"));
     assert!(versions("Voices", false).is_empty() && version_query(&data, "Voices").is_none());
 }
