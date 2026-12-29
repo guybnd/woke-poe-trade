@@ -1,0 +1,1 @@
+- Price check, item tooltip style: the bar for a line's min and max now sits in the gap below the line, so it no longer covers the words you're reading.

@@ -70,13 +70,11 @@ impl Motion {
     /// A box or a part that wasn't there before.
     pub fn came(&self, id: impl Into<ElementId>, how: fn() -> Moving, el: impl IntoElement) -> AnyElement { if self.still.get() { el.into_any_element() } else { moves::came(id, how, el).into_any_element() } }
     /// The light on the line the mouse is on, which fades out behind it.
-    pub fn points(self: &Rc<Self>, id: LineId, ink: gpui::Rgba) -> impl IntoElement + use<> {
+    pub fn points(self: &Rc<Self>, id: LineId, ink: gpui::Rgba, over: bool) -> impl IntoElement + use<> {
         let me = self.clone();
-        canvas(|b, w, _| w.insert_hitbox(b, gpui::HitboxBehavior::Normal), move |b, hit, w, cx| {
-            let over = hit.is_hovered(w);
+        canvas(|_, _, _| (), move |b, _, w, cx| {
             let lights = |w: &mut Window| w.paint_quad(fill(b, ink));
             match me.pointed(id, over, cx) { Some(m) => w.with_moving(&m, lights), None if over => lights(w), None => {} }
-            w.on_mouse_event(move |_: &gpui::MouseMoveEvent, phase, w, _| if phase.capture() && hit.is_hovered(w) != over { w.refresh() });
         }).absolute().top_0().left_0().size_full()
     }
     fn pointed(&self, id: LineId, over: bool, cx: &App) -> Option<Moving> {

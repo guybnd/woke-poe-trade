@@ -78,6 +78,10 @@ pub(crate) struct Tooltip {
     pub tablet_was: Vec<(usize, woke_price::maps::tablet::Want)>,
     /// The gem in hand: what it is searched as, and what a Vaal Orb can do to it.
     pub gem: Option<Rc<woke_price::vaal_gem::VaalGem>>,
+    /// The line the mouse is on, or the part of its bar that hangs below it.
+    pub at: Option<(LineId, bool)>,
+    /// Where that part is.
+    pub low: Rc<Cell<Option<(LineId, Bounds<Pixels>)>>>,
     /// The button went down on a line's bar, not on its words.
     pub on_bar: bool,
     /// Where each line's bar was drawn.
