@@ -199,7 +199,7 @@ impl Panel {
         let art = div().pl(px(5.)).flex().items_center().h(px(22.)).children((1..=rings).map(|n| {
             let (has, lit) = (n <= own, n as f64 <= asked);
             div().marked(("tip-ring", n)).w(px(RING)).h_full().flex().items_center().justify_center().cursor_pointer().group("tip-ring")
-                .child(div().size(px(11.)).rounded_full().border_2().border_color(if lit { GOLD_HI } else if has { GEM } else { ca(0x1ba29b, 0.28) }).group_hover("tip-ring", |s| s.border_color(FRAME_LIT)))
+                .child(self.tooltip.motion.pops(("ring pops", n), lit, n, div().size(px(11.)).rounded_full().border_2().border_color(if lit { GOLD_HI } else if has { GEM } else { ca(0x1ba29b, 0.28) }).group_hover("tip-ring", |s| s.border_color(FRAME_LIT))))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.ask_sockets(id, n as f64, cx) }))
         }));

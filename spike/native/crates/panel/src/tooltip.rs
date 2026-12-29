@@ -42,7 +42,7 @@ pub(crate) enum Pop { Number(LineId), Rarity, /** "Add a mod". */ Add, /** The s
 
 /// Where the mouse went down for a drag along a line.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Grab { /** The line: its number follows the pointer. */ Line, /** A number, which moves by as much as the mouse does. */ Number(End2), /** The slider of the open box. */ Slider }
+pub(crate) enum Grab { /** The line: its number moves by as much as the mouse does. */ Line, /** The bar under it: the handle goes where the pointer is. */ Bar, /** A number, which moves by as much as the mouse does. */ Number(End2), /** The slider of the open box. */ Slider }
 
 /// A min and a max.
 pub(crate) type Ends = [Option<f64>; 2];
@@ -78,6 +78,12 @@ pub(crate) struct Tooltip {
     pub tablet_was: Vec<(usize, woke_price::maps::tablet::Want)>,
     /// The gem in hand: what it is searched as, and what a Vaal Orb can do to it.
     pub gem: Option<Rc<woke_price::vaal_gem::VaalGem>>,
+    /// The button went down on a line's bar, not on its words.
+    pub on_bar: bool,
+    /// Where each line's bar was drawn.
+    pub bars: Rc<RefCell<HashMap<LineId, Bounds<Pixels>>>>,
+    /// What moved last.
+    pub motion: Rc<super::motion::Motion>,
     /// Lines taken off with their x.
     pub gone: Vec<RowId>,
 }
@@ -252,26 +258,31 @@ impl Panel {
         let right = e.button == gpui::MouseButton::Right;
         let reach = self.reach_of(id);
         // Along the line it's the end that asks for more of what is good.
-        let end = if grab == Grab::Line { reach.as_ref().map_or(end, |r| r.end_of(end)) } else { end };
+        let end = if grab == Grab::Line && track.is_none() { reach.as_ref().map_or(end, |r| r.end_of(end)) } else { end };
         let first = self.number(id.number(end.into()));
         let Some(reach) = reach else {
             if let (Grab::Line, LineId::Row(row)) = (grab, id) && end == End::Min { self.drag = Some(Drag::Paint { first: row, last: row, on: false }) }
-            if matches!(grab, Grab::Number(_)) { self.drag = Some(Drag::Along { id, end, grab, right, from: e.position, track: Bounds::default(), reach: None, first, moved: false }) }
+            if matches!(grab, Grab::Number(_)) { self.drag = Some(Drag::Along { id, end, grab, right, from: e.position, track: Bounds::default(), beside: px(0.), reach: None, first, moved: false }) }
             return
         };
-        let track = track.unwrap_or_else(|| self.track());
-        self.drag = Some(Drag::Along { id, end, grab, right, from: e.position, track, reach: Some(Rc::new(reach)), first, moved: false });
-        if grab == Grab::Slider { self.drag_along(e.position, cx) }
+        let track = track.unwrap_or_else(|| self.track(id));
+        // Taken beside its middle a handle keeps that far from the pointer: it doesn't jump.
+        let beside = if matches!(grab, Grab::Bar | Grab::Slider) { on_handle(&reach, end, first, e.position, track) } else { None };
+        let from = e.position + gpui::point(beside.unwrap_or_default(), px(0.));
+        self.drag = Some(Drag::Along { id, end, grab, right, from, beside: beside.unwrap_or_default(), track, reach: Some(Rc::new(reach)), first, moved: false });
+        if grab == Grab::Slider && beside.is_none() { self.drag_along(e.position, cx) }
         cx.notify();
     }
-    /// Every line's bar runs across the item but for its ends.
-    fn track(&self) -> Bounds<Pixels> {
+    /// A line's own bar. One without, such as the sockets with their rings: across the item but for its ends.
+    fn track(&self, id: LineId) -> Bounds<Pixels> {
+        if let Some(b) = self.tooltip.bars.borrow().get(&id) { return *b }
         let b = self.tooltip.item_at.get();
         Bounds::new(gpui::point(b.origin.x + px(BAR_SIDE), b.origin.y), gpui::size(b.size.width - px(2. * BAR_SIDE), px(3.)))
     }
     /// The held mouse is at this place.
     pub(crate) fn drag_along(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let Some(Drag::Along { id, end, grab, right, from, track, reach, first, moved }) = &mut self.drag else { return };
+        let Some(Drag::Along { id, end, grab, right, from, beside, track, reach, first, moved }) = &mut self.drag else { return };
+        let at = at + gpui::point(*beside, px(0.));
         let (dx, dy) = (f32::from(at.x - from.x), f32::from(at.y - from.y));
         if !*moved && *grab != Grab::Slider {
             // Down or up over the lines: that marks them, as in the usual layout.
@@ -279,13 +290,13 @@ impl Panel {
                 self.drag = Some(Drag::Paint { first: row, last: row, on: false });
                 return cx.notify()
             }
-            if dx.abs() < DRAG_FROM { return }
+            if dx.abs() < if *grab == Grab::Bar { 1. } else { DRAG_FROM } { return }
         }
         let Some(reach) = reach.clone() else { return };
         *moved = true;
         let (id, end, grab, wide) = (*id, *end, *grab, f32::from(track.size.width).max(1.));
         let k = match grab {
-            Grab::Number(_) => reach.at(first.unwrap_or(if end == End::Min { reach.own.0 } else { reach.own.1 })) + f64::from(dx / wide),
+            Grab::Number(_) | Grab::Line => reach.at(first.unwrap_or(if end == End::Min { reach.own.0 } else { reach.own.1 })) + f64::from(dx / wide),
             _ => f64::from(f32::from(at.x - track.left()) / wide),
         };
         if grab != Grab::Slider { self.tooltip.pop = None }
@@ -344,5 +355,13 @@ impl Panel {
         div().mx(px(-16.)).mt(px(-5.)).flex().flex_col().child(item).child(bar).children(finder).children(extras).into_any_element()
     }
 }
-/// How far a line's bar is from its ends.
+/// How far from the pointer the middle of that end's handle is, if the pointer is on it.
+pub(crate) fn on_handle(r: &Reach, end: End, v: Option<f64>, at: Point<Pixels>, track: Bounds<Pixels>) -> Option<Pixels> {
+    let k = v.map_or(if end == End::Min { 0. } else { 1. }, |v| r.at(v)) as f32;
+    let off = track.left() + track.size.width * k - at.x;
+    (f32::from(off).abs() <= HANDLE).then_some(off)
+}
+/// So far from a handle's middle it can be taken.
+const HANDLE: f32 = 9.;
+/// How far a line's bar is from its left end, at least.
 pub(crate) const BAR_SIDE: f32 = 62.;
