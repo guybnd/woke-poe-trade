@@ -52,6 +52,7 @@ mod marks;
 mod new_data;
 mod notes;
 mod notices;
+mod outline;
 use loot_window::LootWindow;
 pub use start::{run, start};
 use start::internet;
@@ -144,8 +145,6 @@ fn area_of(line: &str) -> Option<(&str, u32)> {
 const AGAIN: Duration = Duration::from_secs(15);
 /// The game's side panel is 986 wide at 1600 high.
 const SIDE_PANEL: f32 = 986. / 1600.;
-/// The circle on the checked item.
-const CIRCLE: f32 = 80.;
 
 /// How long Reprice's check may take to open.
 const REPRICE: Duration = Duration::from_secs(10);
@@ -291,6 +290,8 @@ pub struct Overlay {
     last: Option<Checked>,
     /// The list of past searches beside the check, while it's open.
     past: Option<past::PastOpen>,
+    /// On the item that was checked by its key.
+    outline: Option<outline::Outline>,
     /// The next window grows out of this point.
     grows_from: Option<Point<Pixels>>,
     /// The small card came after it: its item, where, and whether it was opened to be used, for the window it comes back as.
@@ -537,7 +538,7 @@ impl Overlay {
 
     fn close(&mut self, cx: &mut Context<Self>) {
         let Some(was) = self.open.take() else { return };
-        self.past = None;
+        (self.past, self.outline) = (None, None);
         if let Some(Checked { view: View::Check(p), .. }) = &self.last { p.update(cx, |p, cx| p.past_open(false, cx)) }
         self.show_trade(false, cx);
         if let Shown::Card { card, .. } = &was.shown { let span = card.read(cx).span(); self.keep_span(span) }

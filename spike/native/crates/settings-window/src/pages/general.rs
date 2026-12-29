@@ -360,7 +360,7 @@ pub fn price_check(poe2: bool) -> Page {
         ])
         .part("Window", vec![
             Row::pick("seller", "Show seller", p("showSeller"), false, Rc::new(|_| vec![(false.into(), "No".into()), ("account".into(), "Account name".into()), ("ign".into(), "Last character name".into())])).hint("Your own listings are highlighted either way."),
-            Row::switch("cursor", "Show memorized cursor position", p("showCursor"), true),
+            Row::switch("cursor", "Outline the checked item", p("showCursor"), true),
             Row::switch("browser", "Enable builtin browser", p("builtinBrowser"), false).hint("Logged in to your PoE account, searches can be more complex, but you may get slightly fewer a minute."),
         ])
         .part("Requests to the trade site", vec![
