@@ -29,6 +29,8 @@ pub(crate) struct TipRow {
     pub ranges: Option<String>,
     pub on: bool,
     pub not: bool,
+    /// Asked for as one of a few.
+    pub any: bool,
     /// Its min and max; none for a line without a number.
     pub nums: Option<[Option<f64>; 2]>,
     pub reach: Option<Reach>,
@@ -37,6 +39,8 @@ pub(crate) struct TipRow {
     pub part: bool,
     /// Words start no further left than this.
     pub indent: f32,
+    /// Room kept at the left for the chip a click puts there: nothing moves with it.
+    pub keeps: f32,
     /// What its words show on hover: a skill's gem, or the mod's tiers.
     pub named: Option<StatFilter>,
     /// The skill it grants, by its whole line.
@@ -48,10 +52,11 @@ pub(crate) struct TipRow {
 }
 impl TipRow {
     pub fn plain(words: Vec<Span>) -> TipRow {
-        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, nums: None, reach: None, value: None, part: false, indent: 18., named: None, skill: None, help: None, head: false }
+        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, reach: None, value: None, part: false, indent: 18., keeps: 0., named: None, skill: None, help: None, head: false }
     }
     pub fn shows_numbers(&self) -> bool { self.on && !self.not && self.nums.is_some() }
-    fn has_max(&self) -> bool { self.shows_numbers() && self.nums.is_some_and(|n| n[1].is_some()) }
+    /// Picked or not: the column stays where it is as a line is clicked. One end alone stands in the first place.
+    fn has_max(&self) -> bool { self.nums.is_some_and(|n| n[0].is_some() && n[1].is_some()) }
 }
 
 /// Where the numbers of all lines start, so that they stand under each other.
@@ -75,8 +80,9 @@ fn seat(row: &TipRow, wide: f32, at: f32, w: &Window) -> (Rc<Rich>, f32) {
         lay(&spans, strut, most, false, w)
     };
     let tags: f32 = row.tags.iter().map(|t| t.0 + 5.).sum();
-    let left = if tags > 0. { 18. + tags } else { 18. }.max(row.indent);
-    let right = if row.shows_numbers() { at } else { wide - row.ranges.as_ref().map_or(4., |r| range_width(r, w) + 10.) } - 6.;
+    let left = (18. + if row.keeps > 0. { tags.max(row.keeps + 5.) } else { tags }).max(row.indent);
+    // The same whether it is picked or not: a click doesn't move or wrap the words.
+    let right = if row.nums.is_some() && !row.head { at } else { wide - row.ranges.as_ref().map_or(4., |r| range_width(r, w) + 10.) } - 6.;
     let one = LINE * gpui::text_scale() * 1.5;
     // On one line if a slightly smaller text gets it there.
     let most = wide - 108.;
@@ -116,7 +122,8 @@ impl Panel {
             .when(row.head, |d| d.bg(if row.not { ca(0x8a3a30, 0.16) } else { ca(0xd4a64a, 0.09) }))
             .when_some(id.filter(|_| !row.head), |d, _| d.cursor_pointer().hover(|s| s.bg(ca(0xd4a64a, 0.10))))
             .when(pointed || held, |d| d.bg(ca(0xd4a64a, 0.10)))
-            .when(row.on && !row.not && !row.head, |d| d.child(mark(ACCENT, linear_gradient(90., linear_color_stop(ca(0xd4a64a, 0.20), 0.), linear_color_stop(ca(0xd4a64a, 0.02), 0.7)))))
+            .when(row.on && row.any, |d| d.child(mark(super::tooltip_tablet::ANY_LINE, linear_gradient(90., linear_color_stop(ca(0x3f8f88, 0.28), 0.), linear_color_stop(ca(0x3f8f88, 0.02), 0.7)))))
+            .when(row.on && !row.not && !row.head && !row.any, |d| d.child(mark(ACCENT, linear_gradient(90., linear_color_stop(ca(0xd4a64a, 0.20), 0.), linear_color_stop(ca(0xd4a64a, 0.02), 0.7)))))
             .when(row.not, |d| d.child(mark(MOD_CORRUPTED, linear_gradient(90., linear_color_stop(ca(0xd23a2a, 0.20), 0.), linear_color_stop(ca(0xd23a2a, 0.), 0.7)))))
             .when(row.part && !row.on && !row.not, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(c(0x3f8f88))))
             .when_some(will, |d, to| d.opacity(if to { 1. } else { 0.6 }).when(to, |d| d.bg(ca(0xd4a64a, 0.16))));
@@ -129,7 +136,7 @@ impl Panel {
         let nums = id.filter(|_| numbers).map(|id| {
             let top = high - (LINE + 18.) / 2.;
             // An empty max would cover the range: with Alt it is in the box the number opens.
-            self.line_numbers(id, row.nums.unwrap_or_default(), alt && row.ranges.is_some() || matches!(id, LineId::Head(super::numbers::Num::RequiredLevel)), pointed || held, window, cx).absolute().left(px(at)).top(px(top))
+            self.line_numbers(id, row.nums.unwrap_or_default(), alt && row.ranges.is_some() || matches!(id, LineId::Head(super::numbers::Num::RequiredLevel | super::numbers::Num::Uses)), pointed || held, window, cx).absolute().left(px(at)).top(px(top))
         });
         let line = line.child(words).children(tags).children(ranges).children(bar).children(nums);
         let Some(id) = id else { return line.into_any_element() };

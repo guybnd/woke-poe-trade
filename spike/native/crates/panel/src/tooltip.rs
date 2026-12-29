@@ -38,7 +38,7 @@ impl LineId {
 }
 /// What is open over it, one at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Pop { Number(LineId), Rarity, /** "Add a mod". */ Add, /** The saved searches the bar has no room for. */ Farms, /** The types a group can have. */ Kind(u32) }
+pub(crate) enum Pop { Number(LineId), Rarity, /** "Add a mod". */ Add, /** The saved searches the bar has no room for. */ Farms, /** The types a group can have. */ Kind(u32), /** The types of tablet. */ Tablets }
 
 /// Where the mouse went down for a drag along a line.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -74,6 +74,8 @@ pub(crate) struct Tooltip {
     pub raw: Option<HashMap<RowId, [Ends; 2]>>,
     /// The texts of the skills are read, or on their way.
     pub skills_asked: bool,
+    /// What each mod of a tablet was before all were switched off.
+    pub tablet_was: Vec<(usize, woke_price::maps::tablet::Want)>,
     /// Lines taken off with their x.
     pub gone: Vec<RowId>,
 }
@@ -105,7 +107,7 @@ impl Panel {
         // One from a list or a search box, known by its name.
         let named = it.raw_text == woke_price::filters::presets::VIRTUAL;
         let odd = it.is_unidentified && !named || it.mods_lost || !f.influences.is_empty() || f.picker.is_some() || f.mageblood.is_some();
-        (gear || map) && !odd && (named || it.raw_text.contains("--------"))
+        (gear || map || self.maps.tablet_facts.is_some()) && !odd && (named || it.raw_text.contains("--------"))
     }
     pub(crate) fn alt_held(&self, w: &Window) -> bool { self.tooltip.alt.unwrap_or_else(|| w.modifiers().alt) }
 
@@ -153,7 +155,7 @@ impl Panel {
     pub(crate) fn reach_of(&mut self, id: LineId) -> Option<Reach> {
         match id {
             LineId::Row(id) => { let raw = self.tooltip.raw.is_some(); self.act(|p| p.row(id).cloned().and_then(|f| p.reach_as(&f, raw))) }
-            LineId::Added(at) => self.added_reach(at),
+            LineId::Added(at) => if self.tablet_tip().is_some() { self.tablet_reach(at) } else { self.added_reach(at) },
             LineId::Group(g) => self.group_reach(g),
             LineId::Head(n) => {
                 let v = self.num(n)?.value;

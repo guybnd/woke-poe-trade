@@ -32,6 +32,7 @@ impl Panel {
             Pop::Number(id) => (self.number_pop(id, window, cx)?, WIDE),
             Pop::Rarity => (self.rarity_pop(cx), 130.),
             Pop::Farms => (self.farms_pop(cx), 190.),
+            Pop::Tablets => (self.tablets_pop(cx), 170.),
             Pop::Kind(g) => (self.group_kinds(g, cx), 250.),
             // It stands in the page, under the bar.
             Pop::Add => return None,

@@ -70,6 +70,7 @@ mod tooltip_box;
 mod tooltip_item;
 mod tooltip_line;
 mod tooltip_map;
+mod tooltip_tablet;
 mod stat_tiles;
 mod valdo_strip;
 mod strips;

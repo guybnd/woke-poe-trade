@@ -112,6 +112,17 @@ impl Panel {
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); swap(this, if want { State::Not } else { State::Has }, cx) }));
         Some((wide + if sign.is_some() { 13. } else { 0. }, chip.into_any_element()))
     }
+    /// How wide the chips of a map's mod get as it is clicked through, with what else stands there.
+    pub(crate) fn map_room(&self, id: RowId, alt: bool, l: &woke_price::look::tooltip::TipLine, w: &Window) -> f32 {
+        let (Some((r, true)), Some(f)) = (self.map_row(id), self.row(id)) else { return 0. };
+        let sign = if rated_as(r.rating).is_some() { 13. } else { 0. };
+        let rated = if sign > 0. { chip_width(rating_word(r.rating), w) + 13. } else { 0. };
+        let own = if alt { 20. } else { chip_width("Want", w).max(chip_width("Not", w)) } + sign;
+        let any = r.any_of.as_ref().map_or(0., |a| chip_width(&format!("any {}", a.label), w) + 5.);
+        let tier = woke_price::look::kind::tier(f);
+        let tier = if alt && l.adds.is_none() && !tier.is_empty() { super::tooltip_line::num_width("P1", 11., w) + if woke_price::look::kind::is_top_tier(&tier) { 8. } else { 0. } + 5. } else { 0. };
+        own.max(rated) + any + tier
+    }
     pub(crate) fn map_line_tags(&self, id: RowId, alt: bool, w: &Window, cx: &mut Context<Self>) -> Vec<Tag> {
         let Some((r, true)) = self.map_row(id) else { return vec![] };
         let mut out: Vec<Tag> = self.map_chip(("tip-map", id.0 as usize), self.map_state(r), r.rating, r.key.clone(), alt, w, cx, move |this, to, cx| { this.turn_map_row(id, |_| to, cx); }).into_iter().collect();
@@ -134,6 +145,7 @@ impl Panel {
     /// The menu of ratings, from a right click. False: nothing to rate there.
     pub(crate) fn rate_line(&mut self, id: super::tooltip::LineId, at: Point<Pixels>, cx: &mut Context<Self>) -> bool {
         use super::tooltip::LineId;
+        if self.tablet_tip().is_some() { if let LineId::Added(i) = id { self.rate_tablet_line(i, at, cx) } return true }
         if !self.keeps() || self.map_tip().is_none() { return false }
         let of = match id {
             LineId::Row(id) => self.map_row(id).and_then(|r| Some((r.0.key.clone()?, r.0.rating))),
@@ -214,22 +226,24 @@ impl Panel {
     }
     /// The saved searches in place of the rolls: as many as fit, the one in use always, the rest in a menu.
     pub(crate) fn farm_parts(&mut self, room: f32, window: &mut Window, cx: &mut Context<Self>) -> Option<Vec<AnyElement>> {
-        let f = self.map_tip()?;
+        let tablet = self.tablet_farms();
+        let is_tablet = tablet.is_some();
+        let farms = match tablet { Some(t) => t, None => self.map_tip()?.farms.clone() };
         let keeps = self.keeps();
         let naming = self.maps.naming.as_ref().map(|n| (n.field.clone(), n.of.clone()));
         let new = naming.as_ref().is_some_and(|n| n.1.is_none());
         let wide = |b: &Farm| if naming.as_ref().is_some_and(|n| n.1.as_ref() == Some(&b.id)) { NAMING + 13. } else { text_width(&b.name, px(13.), window).min(150.).ceil() + 17. };
         let save = if !keeps { 0. } else if new { NAMING + 13. } else { text_width("+ Save", px(13.), window).ceil() + 17. };
-        let shown = fitting(&f.farms.iter().map(|b| (wide(b), b.on || naming.as_ref().is_some_and(|n| n.1.as_ref() == Some(&b.id)))).collect::<Vec<_>>(), room - save, 44.);
+        let shown = fitting(&farms.iter().map(|b| (wide(b), b.on || naming.as_ref().is_some_and(|n| n.1.as_ref() == Some(&b.id)))).collect::<Vec<_>>(), room - save, 44.);
         let mut out: Vec<AnyElement> = vec![];
-        for (i, b) in f.farms.iter().enumerate().filter(|(i, _)| shown.contains(i)) {
+        for (i, b) in farms.iter().enumerate().filter(|(i, _)| shown.contains(i)) {
             let part = super::tooltip_bar::part(("tip-farm", i), b.on);
             out.push(match naming.as_ref().filter(|n| n.1.as_ref() == Some(&b.id)) {
                 Some(n) => part.child(self.farm_name(n.0.clone(), window, cx)).into_any_element(),
                 None => self.farm_does_on(part, b, cx).child(div().max_w(px(150.)).truncate().child(b.name.clone())).into_any_element(),
             });
         }
-        let rest = f.farms.len() - shown.len();
+        let rest = farms.len() - shown.len();
         if rest > 0 {
             let part = super::tooltip_bar::part("tip-farms", false).gap(px(4.)).child(format!("+{rest}")).child(icon('\u{f078}', px(8.))).tooltip(tip("Your other saved searches"));
             out.push(self.opens(Pop::Farms, part, cx));
@@ -238,10 +252,10 @@ impl Panel {
             let part = super::tooltip_bar::part("tip-save", false);
             out.push(match naming.filter(|_| new) {
                 Some(n) => part.child(self.farm_name(n.0, window, cx)).into_any_element(),
-                None => part.text_color(GOLD).child("+ Save").tooltip(tip("Save this search: its numbers, what you want and what you don't")).on_click(cx.listener(|this, _, w, cx| this.start_naming(None, w, cx))).into_any_element(),
+                None => part.text_color(GOLD).child("+ Save").tooltip(tip("Save this search: its numbers, what you want and what you don't")).on_click(cx.listener(move |this, _, w, cx| if is_tablet { this.name_tablet(None, w, cx) } else { this.start_naming(None, w, cx) })).into_any_element(),
             });
         }
-        self.tooltip.farms = f.farms.iter().enumerate().filter(|(i, _)| !shown.contains(i)).map(|(_, b)| b.clone()).collect();
+        self.tooltip.farms = farms.into_iter().enumerate().filter(|(i, _)| !shown.contains(i)).map(|(_, b)| b).collect();
         Some(out)
     }
     fn farm_name(&self, field: gpui::Entity<woke_ui::text_input::Field>, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -250,13 +264,13 @@ impl Panel {
     }
     /// A click searches it, a right click has what can be done with it.
     pub(crate) fn farm_does_on(&self, d: gpui::Stateful<gpui::Div>, b: &Farm, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
-        let (id, on, of, poe2) = (b.id.clone(), b.on, b.clone(), self.data.is_poe2());
+        let (id, on, of, poe2, tablet) = (b.id.clone(), b.on, b.clone(), self.data.is_poe2(), self.tablet_tip().is_some());
         d.tooltip(tip(b.title.clone()))
-            .on_click(cx.listener(move |this, _, w, cx| { this.shut_pop(w, cx); this.pick_farm(if on && poe2 { board::NONE } else { &id }, cx) }))
+            .on_click(cx.listener(move |this, _, w, cx| { this.shut_pop(w, cx); if tablet { return this.load_tablet(&id, cx) } this.pick_farm(if on && poe2 { board::NONE } else { &id }, cx) }))
             .when(self.keeps(), |d| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| {
                 cx.stop_propagation();
                 this.shut_pop(w, cx);
-                this.maps.menu = Some(MapMenu::Farm { at: e.position, of: of.clone() });
+                this.maps.menu = Some(if tablet { MapMenu::Tablet { at: e.position, id: of.id.clone() } } else { MapMenu::Farm { at: e.position, of: of.clone() } });
                 cx.notify();
             })))
     }

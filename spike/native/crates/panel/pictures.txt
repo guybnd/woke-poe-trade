@@ -71,6 +71,11 @@ p2-tip-map-picks | poe2 | poe2/RareWaystoneT15Corrupted | 1000 | tooltip | map=h
 p1-tip-map-add | poe1 | items/map-rare-t16-deadly | 1000 | tooltip | find=
 p2-tip-map-add | poe2 | poe2/RareWaystoneT15Corrupted | 1000 | tooltip | find=Life
 p2-tip-map-normal | poe2 | poe2/WaystoneMagic | 700 | tooltip
+p2-tip-tablet | poe2 | poe2/TabletRareRemnant | 700 | tooltip
+p2-tip-tablet-alt | poe2 | poe2/TabletRareRemnant | 700 | tooltip | alt
+p2-tip-tablet-picks | poe2 | poe2/TabletRareRemnant | 800 | tooltip | map=never=Azmeri | map=any=Pack Size | map=any=Rarity of Items | map=save=Juicy | map=any=Experience gain | map=save=Boss
+p2-tip-tablet-list | poe2 | poe2/TabletRareRemnant | 1000 | tooltip | map=any=Pack Size | map=list
+p2-tip-tablet-type | poe2 | poe2/TabletRareRemnant | 700 | tooltip | map=type=Breach
 p1-tip-catalyst | poe1 | items/rare-belt-catalysed | 700 | tooltip | near
 p1-tip-catalyst-off | poe1 | items/rare-belt-catalysed | 700 | tooltip | near | catalyst | alt
 p2-tip-sockets | poe2 | poe2/UniqueBriskwrapCorrupted3Sockets | 700 | tooltip

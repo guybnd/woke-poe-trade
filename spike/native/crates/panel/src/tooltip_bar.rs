@@ -18,7 +18,7 @@ pub(crate) fn part(id: impl Into<gpui::ElementId>, on: bool) -> gpui::Stateful<g
 
 impl Panel {
     pub(crate) fn tooltip_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let map = self.map_counted();
+        let (map, tablet) = (self.map_counted().or_else(|| self.tablet_counted()), self.tablet_tip().is_some());
         let all = match map { Some((0, _)) => AllState::None, Some((n, of)) if n == of => AllState::All, Some(_) => AllState::Mixed, None => self.facts.all.unwrap_or(AllState::None) };
         let none = all == AllState::None;
         let glyph = match all { AllState::Mixed => icon('\u{f146}', px(10.)), _ => tick_box(!none, px(10.)) };
@@ -30,7 +30,7 @@ impl Panel {
             // Nothing to tick on one known by its name.
             .children((said != "No").then(|| div().marked("all").flex().items_center().gap(px(5.)).h_full().px(px(10.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).text_color(if none { DIM } else { FG })
                 .child(glyph).child(said).tooltip(tip(if none { "Tick the mods back" } else { "Untick every mod" }))
-                .on_click(cx.listener(move |this, _, _, cx| if map.is_some() { this.toggle_plain(cx) } else { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
+                .on_click(cx.listener(move |this, _, _, cx| if tablet { this.toggle_tablet(cx) } else if map.is_some() { this.toggle_plain(cx) } else { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
             .children(self.can_add().then(|| self.opens(super::tooltip::Pop::Add, div().marked("tip-add-button").flex().items_center().h_full().px(px(6.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child("+ Add a mod"), cx)))
             .child(div().flex_1())
             .children(right).into_any_element()

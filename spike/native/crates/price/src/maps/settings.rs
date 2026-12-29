@@ -194,6 +194,8 @@ pub struct TabletLine {
     pub state: Picked,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub min: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
 }
 /// A tablet search you saved.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

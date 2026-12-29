@@ -25,24 +25,26 @@ use woke_ui::widgets::{picture, tip};
 
 pub(crate) const PREFIX: Rgba = c(0xb98cc6);
 pub(crate) const SUFFIX: Rgba = c(0x7fa5d8);
-const TALL: f32 = 430.;
-const LEAST: f32 = 230.;
+pub(crate) const TALL: f32 = 430.;
+pub(crate) const LEAST: f32 = 230.;
 
 /// The list while it is open.
 pub(crate) struct Finder {
-    field: Entity<Field>,
+    pub field: Entity<Field>,
     _events: Subscription,
-    ask: Ask,
+    pub ask: Ask,
+    /// The heading of a tablet's mods that is picked. None: all.
+    pub part: Option<String>,
     pub group: u32,
     /// Still on what it opened with: what the item can have may only be known a moment later.
     fresh: bool,
     look: Look,
     /// None until you point or press an arrow, so a stray Enter adds nothing.
-    sel: Option<usize>,
-    rows: ScrollHandle,
+    pub sel: Option<usize>,
+    pub rows: ScrollHandle,
     /// Where it was drawn, and how far the item has grown since it opened.
     top: Rc<Cell<Option<Pixels>>>,
-    grown: Rc<Cell<f32>>,
+    pub grown: Rc<Cell<f32>>,
 }
 /// What can be added to this item: kept, for how far an added mod's number goes.
 pub(crate) type Known = (Arc<ParsedItem>, Arc<List>);
@@ -52,7 +54,7 @@ impl Panel {
     /// Opens it on the suggestions, or for a group on the item's own lines.
     pub(crate) fn open_adding(&mut self, group: u32, w: &mut Window, cx: &mut Context<Self>) {
         let first = add::groups_of(&self.preset().filters)[0].id;
-        let hint = if self.data.is_poe2() && !self.is_map() { "Find a mod, rune or soul core" } else { "Find a mod" };
+        let hint = if self.data.is_poe2() && !self.is_map() && self.tablet_tip().is_none() { "Find a mod, rune or soul core" } else { "Find a mod" };
         let field = cx.new(|cx| Field::new(hint, w, cx));
         let events = cx.subscribe_in(&field, w, |this: &mut Panel, _, e: &FieldEvent, w, cx| match e {
             FieldEvent::Changed => this.typed_mod(cx),
@@ -60,10 +62,10 @@ impl Panel {
             _ => cx.notify(),
         });
         let ask = Ask { words: String::new(), kind: None, cat: if group == first { self.start_cat() } else { Cat::Own } };
-        self.tooltip.finder = Some(Finder { field: field.clone(), _events: events, ask, group, fresh: true, look: Look::default(), sel: None, rows: ScrollHandle::new(), top: Rc::default(), grown: Rc::default() });
+        self.tooltip.finder = Some(Finder { field: field.clone(), _events: events, ask, part: None, group, fresh: true, look: Look::default(), sel: None, rows: ScrollHandle::new(), top: Rc::default(), grown: Rc::default() });
         self.open_pop(Pop::Add, w, cx);
         w.focus(&field.focus_handle(cx), cx);
-        self.know_mods(cx);
+        if self.tablet_tip().is_none() { self.know_mods(cx) }
         self.look_for_mods(cx);
     }
     /// Reads what the item can have, off the window's thread. The build may have changed since the last time.
@@ -198,6 +200,7 @@ impl Panel {
     }
     /// Its x: it goes for good, and a group left out on its own with it.
     pub(crate) fn remove_added(&mut self, at: usize, cx: &mut Context<Self>) {
+        if self.tablet_tip().is_some() { return self.drop_tablet(at, cx) }
         let f = &self.preset().filters;
         let groups = add::groups_of(f);
         let Some(m) = f.added_mods.get(at) else { return };
@@ -245,6 +248,7 @@ impl Panel {
     fn shown_rows(&self) -> Vec<Arc<Row>> { self.tooltip.finder.iter().flat_map(|f| &f.look.sections).flat_map(|s| &s.rows).cloned().collect() }
     /// Enter adds the marked mod, with its min ready to type.
     fn enter_mod(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.tablet_tip().is_some() { if let Some(at) = self.tooltip.finder.as_ref().and_then(|f| f.sel) { self.enter_tablet(at, w, cx) } return }
         let Some(row) = self.tooltip.finder.as_ref().filter(|f| f.ask.cat != Cat::Own).and_then(|f| f.sel).and_then(|s| self.shown_rows().get(s).cloned()) else { return };
         let Some(at) = self.press_mod(&row, false, cx) else { return };
         self.shut_pop(w, cx);
@@ -255,7 +259,8 @@ impl Panel {
         }
     }
     fn finder_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
-        let last = self.shown_rows().len().saturating_sub(1);
+        let tablet = self.tablet_found_rows();
+        let last = tablet.as_ref().map_or_else(|| self.shown_rows().len(), |t| t.iter().sum()).saturating_sub(1);
         let kinds = self.live_kinds();
         let Some(f) = &mut self.tooltip.finder else { return };
         match e.keystroke.key.as_str() {
@@ -271,7 +276,7 @@ impl Panel {
         // The marked one stays in sight: each heading is an item of the list too.
         if let Some(f) = &self.tooltip.finder && let Some(s) = f.sel {
             let mut n = 0;
-            for (i, sec) in f.look.sections.iter().enumerate() { if s < n + sec.rows.len() { f.rows.scroll_to_item(s + i + 1); break } n += sec.rows.len() }
+            for (i, rows) in tablet.unwrap_or_else(|| f.look.sections.iter().map(|s| s.rows.len()).collect()).into_iter().enumerate() { if s < n + rows { f.rows.scroll_to_item(s + i + 1); break } n += rows }
         }
         cx.stop_propagation();
         cx.notify();
@@ -326,6 +331,7 @@ impl Panel {
                 .child(body).shuts_beside(cx, |this, _| !this.has_menu() && this.tooltip.pop.take().is_some())))).with_priority(8)).into_any_element())
     }
     fn finder_body(&mut self, wide: f32, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.tablet_tip().is_some() { return self.tablet_finder(window, cx) }
         let (poe2, map) = (self.data.is_poe2(), self.is_map());
         let list = self.known_mods();
         let f = self.tooltip.finder.as_ref()?;
@@ -555,7 +561,7 @@ impl Panel {
     }
     /// A click on an added mod: searched or not. One left out is only no longer left out.
     pub(crate) fn click_added(&mut self, at: usize, only: bool, cx: &mut Context<Self>) {
-        if self.dragged() { return }
+        if self.dragged() || self.click_tablet(at, only, cx) { return }
         if self.preset().filters.added_mods.get(at).is_none() { return }
         if only { return self.run_added(at, woke_price::actions::Action::SearchOnly, cx) }
         // One the map mustn't have goes back to what you want, off.
@@ -572,6 +578,7 @@ impl Panel {
         self.tick_added(at, cx);
     }
     pub(crate) fn exclude_added(&mut self, at: usize, cx: &mut Context<Self>) {
+        if self.exclude_tablet(at, cx) { return }
         use woke_price::maps::State;
         let loose = self.preset().filters.added_mods.get(at).is_some_and(|m| { let g = add::groups_of(&self.preset().filters); add::home(m, &g) == g[0].id || self.stands_out(m, &g) });
         if loose && self.turn_map_added(at, |now| if now == State::Not { State::Has } else { State::Not }, cx) { return }
@@ -611,7 +618,7 @@ impl Panel {
     pub(crate) fn finder_step(&mut self, what: &str, text: &str, w: &mut Window, cx: &mut Context<Self>) {
         if self.tooltip.pop != Some(Pop::Add) { self.open_adding(add::groups_of(&self.preset().filters)[0].id, w, cx) }
         // A picture doesn't wait for it.
-        if self.known_mods().is_none() { self.tooltip.mods = Some((self.item.clone(), Arc::new(self.kit.mod_list(&self.item, self.is_map())))); self.look_for_mods(cx) }
+        if self.known_mods().is_none() && self.tablet_tip().is_none() { self.tooltip.mods = Some((self.item.clone(), Arc::new(self.kit.mod_list(&self.item, self.is_map())))); self.look_for_mods(cx) }
         match what {
             "find" => { let f = self.tooltip.finder.as_ref().unwrap().field.clone(); f.update(cx, |f, cx| f.set(SharedString::from(text.to_owned()), cx)); self.typed_mod(cx) }
             "find-cat" => { let cat = add_list::ON_GEAR.into_iter().chain(add_list::ON_MAPS).chain([Cat::Corruption, Cat::Own]).find(|c| c.label() == text); if let (Some(f), Some(c)) = (&mut self.tooltip.finder, cat) { f.ask.cat = c } self.look_for_mods(cx) }
@@ -631,11 +638,11 @@ fn help_of(m: &AddedMod, known: Option<&Row>) -> String {
     if let Some(r) = known.filter(|r| !r.by.is_empty()) { out += &format!("\n{}", r.by.join("\n")) }
     out
 }
-fn heading(words: &str, first: bool) -> AnyElement {
+pub(crate) fn heading(words: &str, first: bool) -> AnyElement {
     div().flex_none().px(px(8.)).pt(px(4.)).label(px(12.)).line_height(px(20.)).text_color(c(0x8f8778)).when(!first, |d| d.border_t_1().border_color(c(0x1f1912))).child(words.to_owned()).into_any_element()
 }
 /// A mod's words in the app's colours, over the line's own.
-fn painted(words: &str, _poe2: bool) -> StyledText {
+pub(crate) fn painted(words: &str, _poe2: bool) -> StyledText {
     let mut pieces = vec![];
     text::words(words, &mut pieces);
     let (mut all, mut marks) = (String::new(), vec![]);

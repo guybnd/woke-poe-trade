@@ -39,7 +39,8 @@ impl Panel {
         } else if self.maps.facts.is_some() {
             vec![self.map_strip(worth, window, cx)]
         } else {
-            [self.tablet_board(window, cx), self.poe2_strip(cx), self.valdo_strip(window, cx), worth].into_iter().flatten().collect()
+            let board = if self.as_tooltip() { None } else { self.tablet_board(window, cx) };
+            [board, self.poe2_strip(cx), self.valdo_strip(window, cx), worth].into_iter().flatten().collect()
         };
         if parts.is_empty() { return self.map_menu(cx) }
         Some(div().flex().flex_col().gap(px(8.)).pt(px(8.)).children(parts).children(self.map_menu(cx)).into_any_element())

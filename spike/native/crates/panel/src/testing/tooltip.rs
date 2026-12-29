@@ -461,6 +461,97 @@ fn alt_and_a_click_picks_a_line(cx: &mut TestAppContext) {
     }
 }
 
+/// Clicking through a line moves nothing: no line gets taller, and its words stay where they are.
+#[gpui::test]
+fn a_click_moves_nothing(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe1, "map-rare-t16-deadly"), (Game::Poe2, "RareRingResLife"), (Game::Poe2, "RareWaystoneT15Corrupted")] {
+        let mut o = styled(game, name, cx);
+        for alt in ["alt=off", "alt"] {
+            o.step(alt);
+            draw(&mut o);
+            let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head().id).collect::<Vec<_>>());
+            let ids: Vec<RowId> = ids.into_iter().filter(|id| spot(&mut o, &format!("tip-row-{}", id.0)).is_some()).collect();
+            let all = |o: &mut Open| ids.iter().map(|id| { let b = line(o, *id); (b.origin.y, b.size.height) }).collect::<Vec<_>>();
+            let was = all(&mut o);
+            for id in &ids {
+                for button in [MouseButton::Left, MouseButton::Left] {
+                    let at = line(&mut o, *id);
+                    let at = gpui::point(at.center().x, at.top() + px(4.));
+                    click(&mut o, at, button);
+                    let now = all(&mut o);
+                    let text = o.panel.read_with(o.cx, |p, _| p.row(*id).unwrap().text.clone());
+                    assert_eq!(now, was, "{game:?} {name} {alt}: {text}");
+                }
+            }
+        }
+    }
+}
+
+/// A tablet's own lines are its search box: a click asks for a mod, its icon goes from Must to Any to Never, and no line moves.
+#[gpui::test]
+fn a_tablet_is_its_own_box(cx: &mut TestAppContext) {
+    use woke_price::maps::tablet::Want;
+    let mut o = styled(Game::Poe2, "TabletRareRemnant", cx);
+    let states = |o: &Open| o.panel.read_with(o.cx, |p, _| p.tablet_tip().expect("in this look").lines().map(|l| l.state).collect::<Vec<_>>());
+    let start = [Want::Off, Want::Must, Want::Off, Want::Must];
+    assert_eq!(states(&o), start);
+    for alt in ["alt=off", "alt"] {
+        o.step(alt);
+        draw(&mut o);
+        let all = |o: &mut Open| ["tip-added-0", "tip-added-1", "tip-added-2", "tip-added-3", "corrupted-line"].map(|n| place(o, n));
+        let was = all(&mut o);
+        for i in 0..4 {
+            let start = states(&o)[i];
+            let line = was[i];
+            let on_words = point(line.center().x, line.top() + px(4.));
+            if start == Want::Must { click(&mut o, on_words, MouseButton::Left); assert_eq!((states(&o)[i], all(&mut o) == was), (Want::Off, true)) }
+            click(&mut o, on_words, MouseButton::Left);
+            assert_eq!((states(&o)[i], all(&mut o) == was), (Want::Must, true), "{alt} {i}");
+            for to in [Want::Some, Want::Never, Want::Must] {
+                let sign = place(&mut o, &format!("tablet-sign-{i}")).center();
+                click(&mut o, sign, MouseButton::Left);
+                assert_eq!((states(&o)[i], all(&mut o) == was), (to, true), "{alt} {i}");
+                assert_eq!(spot(&mut o, "tablet-any").is_some(), to == Want::Some, "how many of them");
+            }
+            click(&mut o, on_words, MouseButton::Middle);
+            assert_eq!((states(&o)[i], all(&mut o) == was), (Want::Never, true));
+            click(&mut o, on_words, MouseButton::Middle);
+            if start == Want::Must { click(&mut o, on_words, MouseButton::Left) }
+        }
+    }
+    // Its other type, its uses and the tick of them all.
+    let uses = place(&mut o, &format!("tip-head-{}", crate::numbers::Num::Uses as usize)).center();
+    let on = |o: &Open| o.panel.read_with(o.cx, |p, _| p.tablet_tip().unwrap().uses.unwrap().1);
+    let was = on(&o);
+    click(&mut o, uses, MouseButton::Left);
+    assert_ne!(on(&o), was);
+    for want in [[Want::Off; 4], start] {
+        let all = place(&mut o, "all").center();
+        click(&mut o, all, MouseButton::Left);
+        assert_eq!(states(&o), want);
+    }
+}
+/// A mod from the list stands under the tablet's own, and taken out there it is gone.
+#[gpui::test]
+fn a_tablets_list_adds_and_takes_out(cx: &mut TestAppContext) {
+    use woke_price::maps::tablet::Want;
+    let mut o = styled(Game::Poe2, "TabletRareRemnant", cx);
+    o.panel.update_in(o.cx, |p, w, cx| p.finder_step("find", "Pack Size", w, cx));
+    draw(&mut o);
+    let i = o.panel.read_with(o.cx, |p, _| p.kit.maps.tablets(&p.data).unwrap().mods.iter().position(|m| m.text.contains("Pack Size")).unwrap());
+    let added = |o: &Open| o.panel.read_with(o.cx, |p, _| p.tablet_tip().unwrap().added.iter().map(|l| l.state).collect::<Vec<_>>());
+    for (part, want) in [(1, vec![Want::Some]), (2, vec![Want::Never]), (0, vec![Want::Must]), (0, vec![])] {
+        let at = place(&mut o, &format!("tablet-put-{}", i * 3 + part)).center();
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(added(&o), want);
+        assert_eq!(pop(&o), Some(Pop::Add), "the list stays open");
+    }
+    // Enter takes the first.
+    o.panel.update_in(o.cx, |p, w, cx| p.enter_tablet(0, w, cx));
+    draw(&mut o);
+    assert_eq!((added(&o), pop(&o)), (vec![Want::Must], None));
+}
+
 /// One resistance is searched as the total of all three, and says so; it opens to the mod and to that element alone.
 #[gpui::test]
 fn one_resistance_is_the_total(cx: &mut TestAppContext) {

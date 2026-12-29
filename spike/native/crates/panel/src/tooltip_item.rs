@@ -63,11 +63,18 @@ impl Panel {
             self.tooltip.skills_asked = true;
             cx.background_spawn(async { super::item_tip::named::read(true) }).detach();
         }
+        let tablet = self.tablet_tip();
+        // A tablet's mods are lines of its search, and its sides aren't searched.
+        let slots = tip_now.slots.filter(|_| tablet.is_none());
         self.find_map_rows();
         self.tooltip.cells.borrow_mut().clear();
         // Each section's rows, a side with each.
         let mut sections: Vec<(Part, Vec<(Option<AffixSide>, Drawn)>)> = vec![];
-        for (part, lines) in &tip_now.sections {
+        if let Some(f) = &tablet {
+            let rows = self.tablet_rows(f, &tip_now, alt, window, cx);
+            sections.extend([Part::Implicits, Part::Mods, Part::Mods].into_iter().zip(rows).filter(|s| !s.1.is_empty()).map(|(p, rows)| (p, rows.into_iter().map(|r| (None, Drawn::Line(Box::new(r)))).collect())));
+        }
+        for (part, lines) in tip_now.sections.iter().filter(|_| tablet.is_none()) {
             let mut rows = vec![];
             for l in lines {
                 let f = l.row.map(|at| self.stats()[at].head().clone());
@@ -87,11 +94,11 @@ impl Panel {
             }
         }
         self.make_weights(window, cx);
-        let (added, boxes) = self.added_lines(alt, window, cx);
-        let mut open: Vec<_> = self.picked_slots(&tip_now).into_iter().chain(added).map(|r| (None, Drawn::Line(Box::new(r)))).chain(boxes.into_iter().map(|b| (None, Drawn::Group(Box::new(b))))).collect();
+        let (added, boxes) = if tablet.is_some() { (vec![], vec![]) } else { self.added_lines(alt, window, cx) };
+        let mut open: Vec<_> = if tablet.is_some() { vec![] } else { self.picked_slots(&tip_now) }.into_iter().chain(added).map(|r| (None, Drawn::Line(Box::new(r)))).chain(boxes.into_iter().map(|b| (None, Drawn::Group(Box::new(b))))).collect();
         // Under the suffixes there is room for their heading, held Alt or not: no line moves with it.
-        if !open.is_empty() && tip_now.slots.is_some() { open.insert(0, (None, Drawn::Whole(div().h(px(17.)).into_any_element()))) }
-        let more: Vec<_> = self.gone_line(cx).into_iter().chain(self.more_filters(tip_now.hidden, cx)).map(|el| (None, Drawn::Whole(el))).collect();
+        if !open.is_empty() && slots.is_some() { open.insert(0, (None, Drawn::Whole(div().h(px(17.)).into_any_element()))) }
+        let more: Vec<_> = self.gone_line(cx).into_iter().chain(self.more_filters(if tablet.is_some() { 0 } else { tip_now.hidden }, cx)).map(|el| (None, Drawn::Whole(el))).collect();
         if !open.is_empty() || !more.is_empty() {
             match sections.iter_mut().find(|s| s.0 == Part::Mods) { Some(s) => s.1.extend(open.into_iter().chain(more)), None => sections.push((Part::Mods, open.into_iter().chain(more).collect())) }
         }
@@ -101,17 +108,17 @@ impl Panel {
             column(&rows, wide, window)
         };
         let mut parts: Vec<AnyElement> = vec![];
-        let mods_first = sections.first().is_some_and(|s| s.0 == Part::Mods) && tip_now.slots.is_some();
+        let mods_first = sections.first().is_some_and(|s| s.0 == Part::Mods) && slots.is_some();
         for (part, rows) in sections {
             // The prefixes and the suffixes stand apart where the item tells them.
-            let sides = part == Part::Mods && tip_now.slots.is_some();
+            let sides = part == Part::Mods && slots.is_some();
             let mut group: Vec<(Option<AffixSide>, Vec<AnyElement>)> = vec![];
             for (side, row) in rows {
                 let side = side.filter(|s| sides && *s != AffixSide::Both);
                 let el = match row { Drawn::Whole(el) => el, Drawn::Line(l) => self.drawn_line(*l, wide, at, alt, window, cx), Drawn::Group(g) => self.drawn_group(*g, wide, at, alt, window, cx) };
                 match group.last_mut() { Some(g) if g.0 == side => g.1.push(el), _ => group.push((side, vec![el])) }
             }
-            let mut heads = tip_now.slots.filter(|_| alt && sides).map(|s| (Some(s.prefix), Some(s.suffix)));
+            let mut heads = slots.filter(|_| alt && sides).map(|s| (Some(s.prefix), Some(s.suffix)));
             let suffix = group.iter().rposition(|g| g.0 == Some(AffixSide::Suffix));
             let rows = div().relative().flex().flex_col().children(group.into_iter().enumerate().map(|(i, (side, rows))| {
                 let head = heads.as_mut().and_then(|h| match side { Some(AffixSide::Prefix) => h.0.take(), Some(AffixSide::Suffix) if Some(i) == suffix => h.1.take(), _ => None });
@@ -169,6 +176,7 @@ impl Panel {
             let said = if step == Step::Any { own } else { step };
             out.push(self.opens(Pop::Rarity, word("rarity", step != Step::Any).gap(px(5.)).text_color(step_ink(said)).child(said.label()).child(icon('\u{f078}', px(8.)).text_color(c(0xa0978a))), cx));
         }
+        if let Some(kind) = self.tablet_word(cx) { out.push(kind); return out }
         if let Some(words) = self.tier_words(&base, window, cx) { out.extend(words); return out }
         let class = self.item.category.as_ref().map(|c| c.as_str().to_owned()).unwrap_or_default();
         let scopes = self.scopes();
@@ -258,11 +266,12 @@ impl Panel {
         let id = f.map(|f| LineId::Row(f.id));
         let reach = id.filter(|_| on).and_then(|id| self.reach_of(id));
         TipRow {
-            id, words, on, not, nums, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
+            id, words, on, not, any: false, nums, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
             tags: skill_picture(l, part).into_iter().chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: Some(ranges.join(", ")).filter(|r| alt && !r.is_empty()),
             indent: if part == Part::Mods { 40. } else { 18. },
+            keeps: f.map_or(0., |f| self.map_room(f.id, alt, l, window)),
             named: f.filter(|f| self.map_row(f.id).is_none() && f.hidden.is_none()).filter(|f| super::row::named_item(f).is_some() || l.adds.is_none() && self.has_tiers(f)).cloned(),
             help: f.and_then(|f| self.map_help(f.id).or_else(|| f.hidden.map(super::row::hidden_reason).filter(|t| t.contains(' ')).map(String::from))), head: false,
         }
@@ -370,7 +379,7 @@ impl Panel {
 
     fn sockets_row(&self) -> Option<&StatFilter> { self.tooltip.tip.as_ref()?.sockets.map(|at| self.stats()[at].head()) }
     fn has_extra_sockets(&self) -> bool { self.item.rune_sockets.is_some_and(|n| n > filters::poe2::usual_rune_sockets(&self.item)) }
-    fn number_line(&mut self, id: LineId, words: Vec<Span>, on: bool, nums: [Option<f64>; 2]) -> TipRow { let reach = if on { self.reach_of(id) } else { None }; TipRow { id: Some(id), on, reach, nums: Some(nums), ..TipRow::plain(words) } }
+    pub(crate) fn number_line(&mut self, id: LineId, words: Vec<Span>, on: bool, nums: [Option<f64>; 2]) -> TipRow { let reach = if on { self.reach_of(id) } else { None }; TipRow { id: Some(id), on, reach, nums: Some(nums), ..TipRow::plain(words) } }
     fn extra_sockets(&mut self) -> Option<TipRow> {
         let f = self.sockets_row().filter(|_| self.has_extra_sockets())?;
         let (id, on, r) = (f.id, !f.disabled, f.roll.clone()?);
@@ -402,7 +411,10 @@ impl Panel {
         let many = self.many_word(cx);
         let (mut left, right) = if alt { self.line_ends(window, cx) } else { (vec![], vec![]) };
         if let Some(v) = self.verdict_word(cx) { left.insert(0, v) }
-        if word.is_none() && many.is_none() && left.is_empty() && right.is_empty() { return None }
+        let tablet = self.tablet_tip().is_some();
+        if let Some(n) = self.tablet_count(cx) { left.insert(0, n) }
+        // A tablet's is always there: the count comes and goes on it.
+        if !tablet && word.is_none() && many.is_none() && left.is_empty() && right.is_empty() { return None }
         let end = || div().absolute().top_0().h(px(24.)).flex().items_center().gap(px(5.)).label(px(12.5)).text_color(LABEL_INK).whitespace_nowrap();
         Some(div().marked("corrupted-line").relative().h(px(24.)).flex().justify_center().items_center().label(px(15.)).line_height(px(22.))
             .child(end().left(px(10.)).children(left)).children(word).children(many).child(end().right(px(10.)).children(right)).into_any_element())
