@@ -69,6 +69,18 @@ pub(crate) fn is(item: &ParsedItem, category: ItemCategory) -> bool {
 pub(crate) fn is_any(item: &ParsedItem, test: fn(&ItemCategory) -> bool) -> bool {
     item.category.as_ref().is_some_and(test)
 }
+/// Whether a new check asks for fractured items, for none, or doesn't mind.
+pub fn fractured_at_start(item: &ParsedItem) -> Option<bool> {
+    if !item.is_fractured { return (item.info.craftable.is_some() && !item.is_corrupted && !item.is_mirrored).then_some(false) }
+    // A PoE 2 copy can say "Fractured Item" with no mod marked.
+    (!item.new_mods.iter().any(|m| m.info.kind == ModifierType::Fractured)).then_some(true)
+}
+/// Gear that comes fractured, whether this one is or not.
+pub fn can_be_fractured(item: &ParsedItem) -> bool {
+    use ItemCategory::*;
+    item.info.craftable.is_some() && item.rarity != Some(ItemRarity::Unique) && !is_tablet(item)
+        && !is_any(item, |c| matches!(c, Flask | Tincture | Charm | SanctumRelic | Idol | Map))
+}
 pub(crate) fn is_tablet(item: &ParsedItem) -> bool {
     item.category.as_ref().is_some_and(|c| c.as_str() == POE2_TABLET)
 }
@@ -296,12 +308,7 @@ pub(crate) fn create_filters(
     {
         f.split = Some(Switch { disabled: true, hidden: true });
     }
-    if !item.is_fractured && info.craftable.is_some() && !item.is_corrupted && !item.is_mirrored {
-        f.fractured = Some(false);
-    } else if item.is_fractured && !item.new_mods.iter().any(|m| m.info.kind == ModifierType::Fractured) {
-        // A PoE 2 copy can say "Fractured Item" with no mod marked.
-        f.fractured = Some(true);
-    }
+    f.fractured = fractured_at_start(item);
     if item.is_foil {
         f.foil = Some(Switch::default());
     }

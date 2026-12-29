@@ -15,7 +15,7 @@ use super::Panel;
 use gpui::{AnyElement, Bounds, Context, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
 use woke_price::actions::{Fracture, is_total, rarity::Step};
-use woke_price::filters::item_filters::has_rarity_chip;
+use woke_price::filters::item_filters::{can_be_fractured, fractured_at_start, has_rarity_chip};
 use woke_price::look::kind;
 use woke_price::look::order::{AffixSide, SideSlots, is_empty_row};
 use woke_price::look::text::{self, Part as Piece};
@@ -159,7 +159,7 @@ impl Panel {
             let rows = rows.children(heads.map(|h| [(AffixSide::Prefix, h.0), (AffixSide::Suffix, h.1)].into_iter().filter_map(|(s, h)| Some(self.side_head_line(s, h?, tip_now.empty, cx))).collect::<Vec<_>>()).unwrap_or_default());
             parts.push(rows.into_any_element());
         }
-        let last = div().flex().flex_col().children(self.corrupted_line(alt, window, cx)).children(self.state_line(cx)).children(facts.into_iter().map(|r| self.drawn_line(r, wide, at, alt, window, cx)).collect::<Vec<_>>()).into_any_element();
+        let last = div().flex().flex_col().children(self.corrupted_line(alt, window, cx)).children(self.state_line(alt, cx)).children(facts.into_iter().map(|r| self.drawn_line(r, wide, at, alt, window, cx)).collect::<Vec<_>>()).into_any_element();
         parts.push(last);
         let kind = self.plate_kind();
         let (poe2, edge) = (self.data.is_poe2(), c(kind.1));
@@ -488,7 +488,7 @@ impl Panel {
         let light = self.tooltip.motion.light("corrupted-light", lit.map(|n| spots[n].clone()), false, |b, w| w.paint_quad(gpui::fill(Bounds { origin: gpui::point(b.left(), b.bottom() - px(1.)), size: gpui::size(b.size.width, px(1.)) }, ACCENT)));
         let word = self.corrupted_word(&spots[0], cx);
         let many = self.many_word(cx);
-        let sanctified = self.sanctified_word(&spots[1], cx);
+        let sanctified = self.sanctified_word(&spots[1], alt, cx);
         let (mut left, right) = if alt { self.line_ends(window, cx) } else { (vec![], vec![]) };
         if let Some(v) = self.verdict_word(cx) { left.insert(0, v) }
         let tablet = self.tablet_tip().is_some();
@@ -501,8 +501,8 @@ impl Panel {
         Some(div().marked("corrupted-line").relative().h(px(24.)).flex().justify_center().items_center().label(px(15.)).line_height(px(22.)).child(light)
             .child(end().pl(px(10.)).children(left)).children(word).children(many).children(sanctified).child(end().pr(px(10.)).justify_end().children(right)).into_any_element())
     }
-    /// "Unidentified" and "Shaper Item", each asked for or not.
-    fn state_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// "Unidentified", "Shaper Item" and "Fractured", each asked for or not.
+    fn state_line(&self, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = &self.preset().filters;
         let mut out = vec![];
         if let Some(s) = f.unidentified.filter(|s| !s.hidden) {
@@ -526,6 +526,7 @@ impl Panel {
                     this.changed(cx);
                 })).into_any_element());
         }
+        out.extend(self.fractured_word(alt, cx));
         (!out.is_empty()).then(|| div().marked("state-line").h(px(24.)).flex().justify_center().items_center().gap(px(10.)).label(px(15.)).line_height(px(22.)).whitespace_nowrap().children(out).into_any_element())
     }
     /// What the item needs at the left; its item level and sockets at the right.
@@ -558,10 +559,25 @@ impl Panel {
         }
         (left, right)
     }
-    /// Beside Corrupted on PoE 2 gear, lit when only sanctified items are searched. What is corrupted can't be sanctified.
-    fn sanctified_word(&self, at: &Spot, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// With Alt on gear that can be fractured, and always once it asks for something a new check doesn't.
+    /// An item's own fractured mod has a chip for it on its line.
+    fn fractured_word(&self, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (now, start) = (self.preset().filters.fractured, fractured_at_start(&self.item));
+        if !can_be_fractured(&self.item) || !(alt || now.is_some() && now != start || now == Some(true)) { return None }
+        if self.stats().iter().any(|s| self.facts.of(s.head().id).fractured.is_some()) { return None }
+        let (words, ink) = match now { Some(false) => ("Not Fractured", LABEL_INK), Some(true) => ("Fractured", MOD_FRACTURED), None => ("Fractured or not", c(0x7a6a4c)) };
+        // As wide with each of its words, so nothing beside it moves.
+        Some(word("fractured", now.is_some()).w(px(128.)).justify_center().text_color(ink).children(places::word(|| words)).child(words)
+            .on_click(cx.listener(|this, _, _, cx| {
+                let f = &mut this.preset_mut().filters.fractured;
+                *f = match *f { None => Some(true), Some(true) => Some(false), Some(false) => None };
+                this.changed(cx);
+            })).into_any_element())
+    }
+    /// Beside Corrupted on PoE 2 gear, lit when only sanctified items are searched. What is corrupted can't be sanctified: there it takes Alt.
+    fn sanctified_word(&self, at: &Spot, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = &self.preset().filters;
-        if f.sanctified.is_none() && (!self.data.is_poe2() || self.item.is_corrupted || f.corrupted.is_none() || self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_tip().is_some()) { return None }
+        if f.sanctified.is_none() && (!self.data.is_poe2() || self.item.is_corrupted && !alt || f.corrupted.is_none() || self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_tip().is_some()) { return None }
         let on = self.is_sanctified();
         let ink = if on { SANCTIFIED } else { c(0x7a6a4c) };
         Some(word("sanctified", false).child(spotted(at)).ml(px(10.)).text_color(ink).child("Sanctified").tooltip(tip(if on { "Only sanctified items. Click for any." } else { "Click for sanctified items only" }))

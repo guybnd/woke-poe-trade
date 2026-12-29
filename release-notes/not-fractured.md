@@ -1,1 +1,1 @@
-- Price check: a fractured item can be searched as not fractured. Click the Fractured chip on its mod for any copy, once more for Not fractured.
+- Price check, fractured items: hold Alt on any gear for Fractured, Not Fractured or either. On an item that is fractured, click the Fractured chip on its mod for any copy, once more for Not fractured. In PoE 2, Alt also has Sanctified for corrupted gear.
