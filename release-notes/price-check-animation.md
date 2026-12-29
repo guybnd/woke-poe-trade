@@ -1,0 +1,1 @@
+- Price check: it opens with its animation every time. After the first one or two checks it could start to appear at once, until the app was restarted.

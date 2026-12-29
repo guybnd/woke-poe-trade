@@ -189,8 +189,6 @@ impl Overlay {
         let (fade, grows) = (fade_now(), self.grows_from.take().filter(|_| matches!(shown, Shown::Window(_))));
         let comes = if matches!(shown, Shown::Rule { .. }) { Some(moves::opens()) } else if matches!(shown, Shown::Ready) { Some(moves::ready_comes()) } else { (!fade.is_zero()).then(|| grows.map_or_else(|| gpui::Moving::new().fade(SEEN, 1., fade, |t| 1. - (1. - t).powi(5)), moves::grows)) };
         self.open = Some(Open { shown, fade: Some(fade), comes, _events: events });
-        // Without a fade nothing depends on how long one takes.
-        if !fade_now().is_zero() { time_drawing(window) }
         let built = pressed.elapsed();
         // None without a key: a click made it.
         if !copied.is_zero() {
