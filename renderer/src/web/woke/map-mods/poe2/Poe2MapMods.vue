@@ -191,6 +191,7 @@ useGoto(props.config, 'woke-map-mods', {
   heist: toWaystones,
   charts: toWaystones,
   planner: () => { state.value.tab = 'planner' },
+  tablets: () => { state.value.tab = 'tablet' },
   juice: () => { state.value.tab = 'juice' },
   trials: () => { state.value.tab = 'trials' },
   expedition: () => { state.value.tab = 'expedition' },

@@ -2,7 +2,7 @@
 //! the app's settings, where the Map mods page has them too. This reads them for
 //! the price check's strips and lays a change made there back, that change only:
 //! what else the window keeps (its search, its planner) isn't ours to touch.
-use super::settings::{Farms, HIGH_VALUE, Goal, MapMods, Poe2, Profile, Rating, Ratings, Tab, TabletSearch, Template, Weights};
+use super::settings::{Farms, HIGH_VALUE, Goal, MapMods, Poe2, Profile, Rating, Ratings, Tab, TabletSearch, Template, Weights, starts_best};
 use serde_json::{Map, Value, json};
 
 pub const KIND: &str = "woke-map-mods";
@@ -39,6 +39,15 @@ fn with_high(mut t: Tab, kept: &Value) -> Tab {
 fn lay_high(now: &Tab, at: &mut Value) {
     let Some(kept) = object(at, "ratings") else { return };
     for m in HIGH_VALUE { if now.ratings.get(m).is_none() { kept.insert(m.into(), word(Rating::Ok)); } }
+}
+
+/// How much a Good tablet mod is wanted, where Map mods keeps it: "must", "best" or "good". Rated anew it's plain Good.
+pub fn lay_level(tablet: &mut Value, key: &str, level: Option<&str>) {
+    let level = level.filter(|l| *l != "good" || starts_best(key));
+    match level {
+        Some(l) => if let Some(all) = object(tablet, "levels") { all.insert(key.into(), l.into()); },
+        None => if let Some(all) = tablet.get_mut("levels").and_then(Value::as_object_mut) { all.shift_remove(key); },
+    }
 }
 
 /// Whether the window has been set up: before that it holds nothing of the player's.
@@ -146,7 +155,11 @@ pub fn lay(was: &MapMods, now: &MapMods, widget: &mut Value) {
         for (name, b, n) in [("waystone", &was.poe2.waystone, &now.poe2.waystone), ("tablet", &was.poe2.tablet, &now.poe2.tablet), ("expedition", &was.poe2.expedition, &now.poe2.expedition)] {
             if b == n { continue }
             if !kept[name]["ratings"].is_object() { kept[name] = if name == "expedition" { json!({ "ratings": n.ratings }) } else { tab(n) } } else { lay_ratings(&b.ratings, &n.ratings, &mut kept[name], "ratings") }
-            if name == "tablet" { lay_high(n, &mut kept[name]) }
+            if name == "tablet" {
+                lay_high(n, &mut kept[name]);
+                let rated: Vec<&str> = n.ratings.iter().filter(|(m, r)| b.ratings.get(m) != Some(*r)).map(|r| r.0).collect();
+                for m in rated { lay_level(&mut kept[name], m, (n.ratings.get(m) == Some(Rating::Good)).then_some("good")) }
+            }
         }
     }
 }
@@ -205,6 +218,21 @@ mod tests {
             let again = read(&w).unwrap();
             assert_eq!((again.poe2.tablet.ratings.get(HIGH_VALUE[0]), again.poe2.tablet.ratings.0.len()), (None, HIGH_VALUE.len() - 1));
         }
+    }
+
+    #[test]
+    fn a_tablet_mod_rated_anew_is_plain_good() {
+        let mut w = window();
+        w["poe2"]["tablet"] = json!({ "ratings": { "T": "good", "U": "good" }, "levels": { "T": "must", "U": "must" } });
+        let was = read(&w).unwrap();
+        let mut bad = was.clone();
+        bad.poe2.tablet.ratings.rate(&["T", HIGH_VALUE[0]], Rating::Deadly);
+        lay(&was, &bad, &mut w);
+        assert_eq!(w["poe2"]["tablet"]["levels"], json!({ "U": "must" }));
+        let mut good = bad.clone();
+        good.poe2.tablet.ratings.rate(&["T", HIGH_VALUE[0]], Rating::Good);
+        lay(&bad, &good, &mut w);
+        assert_eq!(w["poe2"]["tablet"]["levels"], json!({ "U": "must", HIGH_VALUE[0]: "good" }));
     }
 
     #[test]

@@ -282,3 +282,40 @@ fn what_the_poe2_window_changes() {
     p.h.act(Do::Trade);
     p.until("trade", |_| p.app.did.lock().unwrap().iter().any(|d| d.starts_with("link https://www.pathofexile.com/trade2/search/poe2/Dawn%20of%20the%20Hunt?q=")));
 }
+/// How much you want a tablet mod: kept beside the ratings the price check reads.
+#[test]
+fn a_tablet_mod_you_must_have() {
+    use woke_map_mods::tablets::{Level, Light};
+    use woke_price::maps::settings::HIGH_VALUE;
+    let p = Play::new(Game::Poe2, json!([]), "Dawn of the Hunt");
+    p.copy(WAYSTONE, 100.);
+    p.h.act(Do::Window(true));
+    let (rarity, starter) = ("#% increased Rarity of Items found in Map", HIGH_VALUE[0]);
+    let tablet = |e: &Entry| e.raw["poe2"]["tablet"].clone();
+    p.does(Do::Level(rarity.into(), Level::Must), |e| e.tablet().level(rarity) == Level::Must && e.set.poe2.tablet.ratings.get(rarity) == Some(Rating::Good));
+    // One of the starter set, taken off, stays off.
+    p.does(Do::Level(starter.into(), Level::None), |e| e.tablet().level(starter) == Level::None && e.set.poe2.tablet.ratings.get(starter) != Some(Rating::Good));
+    p.does(Do::Level(starter.into(), Level::Bad), |e| e.tablet().level(starter) == Level::Bad);
+    // Rated as elsewhere it's plain Good, whatever it was here.
+    p.does(Do::Rate(List::Tablets, vec![starter.into()], Rating::Good), |e| e.tablet().level(starter) == Level::Good);
+    p.does(Do::Light(Light::Must), |e| tablet(e)["light"] == "must");
+    let s = p.until("only the Must", |s| s.search(List::Tablets).is_some_and(|s| s.token(rarity).is_some() && s.token(starter).is_none()));
+    let text = s.search(List::Tablets).unwrap().text.clone();
+    assert_eq!(text.matches('"').count(), 2, "{text}");
+}
+/// A saved tablet search keeps the mods it was made of, for as long as it's in the library.
+#[test]
+fn a_saved_tablet_search_keeps_its_mods() {
+    let p = Play::new(Game::Poe2, json!([]), "Dawn of the Hunt");
+    p.copy(WAYSTONE, 100.);
+    p.h.act(Do::Window(true));
+    let made = |t: &str| json!({ "type": "Expedition", "picks": [t] });
+    let kept = |e: &Entry| e.raw["poe2"]["tablet"]["made"].as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+    // One that was never saved leaves nothing.
+    p.h.act(Do::Made("not there".into(), made("x")));
+    for (name, text) in [("One", "\"a\""), ("Two", "\"b\"")] {
+        p.h.act(Do::Save { name: name.into(), text: text.into(), folder: "Tablets" });
+        p.does(Do::Made(text.into(), made(name)), |e| kept(e).iter().any(|k| k == text));
+    }
+    assert_eq!(kept(&p.until("both", |s| s.entry.is_some()).entry.clone().unwrap()), ["\"a\"", "\"b\""]);
+}
