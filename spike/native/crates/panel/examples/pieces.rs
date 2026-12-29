@@ -66,6 +66,11 @@ impl Render for Bare {
 
 const WARRANT: &str = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
 
+struct Pushed(AnyView);
+impl Render for Pushed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().flex().justify_end().child(div().w(px(460.)).child(self.0.clone())) }
+}
+
 /// The window with the list that stands beside it.
 struct Pair(AnyView, AnyView);
 impl Render for Pair {
@@ -104,6 +109,11 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
     add("poe1-24h", Poe1, read("items/unique-will-of-uul-netol.txt"), &["chart"], 900);
     add("poe2-24h", Poe2, read("poe2/UniqueMageblood.txt"), &["chart"], 900);
     add("poe1-24h-card", Poe1, read("items/currency-divine.txt"), &[], 900);
+    // The mouse on a point of the card's line.
+    let orb = |name: &str| format!("Item Class: Stackable Currency\r\nRarity: Currency\r\n{name}\r\n--------\r\nStack Size: 13/20\r\n--------\r\nx");
+    add("poe1-point-card", Poe1, orb("Orb of Annulment"), &[], 900);
+    add("poe2-point-card", Poe2, orb("Exalted Orb"), &[], 900);
+    add("poe2-edge-point-card", Poe2, orb("Exalted Orb"), &[], 900);
     add("poe1-best-match", Poe1, unid("Jewels", "Crimson Jewel"), &[], 900);
     add("poe2-best-match", Poe2, unid("Belts", "Heavy Belt"), &[], 900);
     add("poe1-slow", Poe1, read("items/rare-body-armour-es.txt"), &["search"], 6500);
@@ -155,6 +165,7 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
         match s.name { "poe2-side-step-fragment-why" => s.mouse = Some((614., 545.)), "poe2-side-step-lineage-tip" => s.mouse = Some((638., 109.)), _ => {} }
         if s.name.contains("slow") || s.name.contains("no-answer") { s.site = Site::Silent }
         if s.name.ends_with("card") { (s.card, s.size) = (true, (460., 420.)) }
+        if s.name.ends_with("point-card") { (s.mouse, s.size) = (Some((if s.name.contains("edge") { 700. } else { 200. }, 228.)), (980., 420.)) }
         if s.name.ends_with("tiers") {
             // `at=x,y` moves it for a new item or look.
             let at = std::env::var("WOKE_MOUSE").ok().and_then(|v| { let (x, y) = v.split_once(',')?; Some((x.parse().ok()?, y.parse().ok()?)) });
@@ -287,9 +298,25 @@ fn main() {
                     w.resize(size(px(shot.size.0), px(shot.size.1)));
                     let stage = view.downcast::<Bare>().unwrap();
                     if shot.card {
-                        let about = About { item, data: kit.data.clone(), market, league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default() };
-                        let card = cx.new(|cx| { let mut c = InstantCard::new(about, Span::Day); c.load(cx); c.read_saved(Arc::new(saved_day), cx); c });
-                        stage.update(cx, |b, cx| { *b = Bare(Some(card.into()), shot.size.0); cx.notify() });
+                        let about = About { item, data: kit.data.clone(), market: market.clone(), league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default() };
+                        // The sample's prices, moved to end at the item's own.
+                        let book = market.prices.book();
+                        let own = move |q: Value| {
+                            let now = book.find(&woke_net::prices::book::Query::item(q["names"][0].as_str()?))?.row.chaos;
+                            let mut all = saved_day(q)?;
+                            for row in all["rows"].as_object_mut()?.values_mut() {
+                                let last = row.as_array()?.last()?.as_f64()?;
+                                for p in row.as_array_mut()? { if let Some(v) = p.as_f64() { *p = json!(v * now / last) } }
+                            }
+                            Some(all)
+                        };
+                        let card = cx.new(|cx| { let mut c = InstantCard::new(about, Span::Day); c.load(cx); c.read_saved(Arc::new(own), cx); c });
+                        stage.update(cx, |b, cx| { let card: AnyView = card.into();
+                            // At the right edge of the window.
+                            let card = if shot.name.contains("edge") { cx.new(|_| Pushed(card)).into() } else { card };
+                            *b = Bare(Some(card), if shot.name.contains("edge") { 980. } else { 460. });
+                            cx.notify()
+                        });
                         return None;
                     }
                     let beside = shot.name.contains("side-step").then(|| {

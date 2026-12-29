@@ -35,6 +35,11 @@ impl Ask {
             key: format!("{}\0{}", row.name, row.variant.as_deref().unwrap_or("")),
         }
     }
+    /// The orbs every price is read in, each as a line.
+    pub fn orbs(about: &About, orbs: &[Found], days: usize) -> Option<impl FnOnce(&SavedPrices) -> Vec<Vec<Point>> + Send + 'static> {
+        let asks: Vec<Ask> = orbs.iter().map(|f| Ask::new(about, f, days)).collect::<Option<_>>()?;
+        Some(move |saved: &SavedPrices| asks.into_iter().map(|a| a.line(saved).unwrap_or_default()).collect())
+    }
     /// What the line is of: the same through a price refresh.
     pub fn of(&self) -> String { format!("{}\0{}", self.args["league"], self.key) }
     pub fn line(self, saved: &SavedPrices) -> Option<Vec<Point>> {
