@@ -209,6 +209,8 @@ pub struct Panel {
     /// How far each number of the header goes.
     ceilings: HashMap<Num, f64>,
     boxes: HashMap<NumberBox, (Entity<Field>, Subscription)>,
+    /// The box typed in and not left yet: its other end gives way to it.
+    typed: Option<NumberBox>,
     drag: Option<Drag>,
     scroll: ScrollHandle,
     market: Option<Market>,
@@ -284,7 +286,7 @@ impl Panel {
             frame, shelf: None, log: Default::default(), past: Default::default(), listed: Default::default(), lists: false, unid: None, identified: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, by_value: None, changes: Default::default(), widened: 0,
-            menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
+            menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(), typed: None,
             drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), who_at: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: maps::Maps::opened(plain), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), tooltip: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
@@ -347,7 +349,7 @@ impl Panel {
         let value = self.number(id);
         if let Some((field, _)) = self.boxes.get(&id) {
             let field = field.clone();
-            // Emptied, a header number is 0 until you leave the box, and then it's off (`left_box`): it stays empty for what you type next.
+            // Emptied, a header number is 0 until you leave the box, and then it's off without a max (`left_box`): it stays empty for what you type next.
             // The box hears that you left it only after the next drawing, so the focus says nothing here.
             let emptied = value == Some(0.) && matches!(id, NumberBox::Head(n, false) if self.num(n).is_some_and(|f| !f.disabled));
             field.update(cx, |f, cx| if !(emptied && f.value().is_none()) && (!f.is_focused(window) || f.value() != value) { f.set_value(value, cx) });
@@ -361,6 +363,7 @@ impl Panel {
         let events = cx.subscribe(&field, move |this: &mut Panel, field, e: &FieldEvent, cx| match e {
             FieldEvent::Changed => {
                 let v = field.read(cx).value();
+                this.typed = Some(id);
                 this.set_number(id, v, cx);
             }
             FieldEvent::Submit => { this.settle(id, cx); this.search(false, false, cx) }

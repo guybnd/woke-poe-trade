@@ -233,11 +233,12 @@ impl Panel {
         self.changed(cx);
     }
 
-    /// A header number left empty reads 0 and is off.
+    /// A header number left empty reads 0 and is off, unless its max still asks for something.
     pub(crate) fn left_box(&mut self, id: NumberBox, cx: &mut Context<Self>) {
         self.settle(id, cx);
+        if self.typed == Some(id) { self.typed = None }
         let NumberBox::Head(n, false) = id else { return };
-        if self.num(n).is_some_and(|f| !f.disabled) && self.boxes.get(&id).is_some_and(|b| b.0.read(cx).value().is_none()) {
+        if self.num(n).is_some_and(|f| !f.disabled && (f.max.is_none() || self.is_just(n))) && self.boxes.get(&id).is_some_and(|b| b.0.read(cx).value().is_none()) {
             self.edit_num(n, |f| { f.value = 0.; f.disabled = true });
             self.changed(cx);
         }

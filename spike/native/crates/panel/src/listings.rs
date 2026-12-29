@@ -416,7 +416,8 @@ impl Panel {
         self.recount(cx);
     }
     fn run_search(&mut self, bulk: bool, fresh: bool, again: bool, cx: &mut Context<Self>) {
-        // A header number you emptied is off, though its box still has the keyboard.
+        // A header number you emptied is off, though its box still has the keyboard. The one typed in goes first: its other end gives way.
+        if let Some(id) = self.typed { self.left_box(id, cx) }
         for id in self.boxes.keys().copied().collect::<Vec<_>>() { self.left_box(id, cx) }
         if self.asks_which() || self.answered_elsewhere(cx) { return }
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
