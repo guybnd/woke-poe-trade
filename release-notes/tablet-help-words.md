@@ -1,0 +1,1 @@
+- **Price check (PoE 2):** the tablet search help is shorter and shows each button's icon.
