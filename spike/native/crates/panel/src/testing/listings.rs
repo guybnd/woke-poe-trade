@@ -231,6 +231,31 @@ fn searching_anew_leaves_the_listings_while_the_site_says_wait(cx: &mut TestAppC
     assert_eq!(o.panel.read_with(o.cx, |p, _| p.said_on(Spot::Again)), None, "gone after a moment");
 }
 
+/// Signed out, the trade site refuses every currency search: the window asks for a sign-in, and the offers come after it.
+#[gpui::test]
+fn currency_offers_ask_for_a_sign_in_and_come_after_it(cx: &mut TestAppContext) {
+    use crate::travel::{SignIn, Web};
+    for game in [Game::Poe1, Game::Poe2] {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = asked.clone();
+        let site: Trade = Arc::new(move |_| {
+            let mut answer = if count.fetch_add(1, Ordering::Relaxed) == 0 { super::json(401, json!({ "error": { "code": 8, "message": "Unauthorized" } })) } else { super::json(200, json!({ "id": "Q", "total": 1, "result": { "a": { "id": "a", "item": null, "listing": {
+                "indexed": "2026-12-24T01:00:00Z", "account": { "name": "seller#1234", "lastCharacterName": "Seller", "online": {} }, "whisper": "@Seller I'd like your {0} for my {1}.",
+                "offers": [{ "exchange": { "currency": "divine", "amount": 1, "whisper": "{0} Divine Orb" }, "item": { "currency": "annul", "amount": 9, "stock": 90, "id": "a", "whisper": "{0} Orb of Annulment" } }] } } } })) }?;
+            // As the real site: every answer says how much it allows.
+            answer.headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:60:60"), ("X-Rate-Limit-Ip-State", "1:60:0")]);
+            Ok(answer)
+        });
+        let mut o = open(game, "Item Class: Stackable Currency\nRarity: Currency\nOrb of Annulment\n--------\nStack Size: 1/20\n", site, |p, _| p.with_web(Web { signs_in: true, ..Default::default() }), cx);
+        o.step("search");
+        o.until("the sign-in", |p, cx| p.bulk_table().is_some_and(|b| b.read(cx).wants_sign_in()));
+        o.panel.update(o.cx, |p, cx| p.signed_in(SignIn::No, cx));
+        assert_eq!(asked.load(Ordering::Relaxed), 1, "{game:?}: not signed in, nothing is asked again");
+        o.panel.update(o.cx, |p, cx| p.signed_in(SignIn::Done, cx));
+        o.until("offers", |p, cx| p.bulk_table().is_some_and(|b| b.read(cx).has_offers()));
+    }
+}
+
 #[gpui::test]
 fn a_whisper_that_never_went_out_isnt_said_to_have(cx: &mut TestAppContext) {
     for game in [Game::Poe1, Game::Poe2] {

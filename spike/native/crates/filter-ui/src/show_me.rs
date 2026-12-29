@@ -62,6 +62,7 @@ pub fn of(spot: &str, game: Game) -> Option<(Where, &'static str)> {
         "loot-flasks" => loot("cat:flasklife:"),
         "league-always" => loot("lgchron"),
         "boss-world" => loot("cat:uniqbossmix:"),
+        "high-variance" => loot("cat:uniqvar:"),
         "map-normal-mode" => loot("cat:mapnormal:"),
         "map-looks" => loot("mapfloor"),
         "jewels-no-price" => loot("cat:jewplain:"),

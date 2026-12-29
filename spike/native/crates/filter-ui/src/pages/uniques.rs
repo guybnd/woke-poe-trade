@@ -39,6 +39,10 @@ pub fn notes(it: &Row, r: &RowFacts, eff: &Eff, rates: &Rates) -> Vec<Note> {
         let (more, tip) = if of > 1 { (format!(" +{}", of - 1), format!("The most valuable of {of} uniques that drop on it")) } else { (String::new(), "The unique that drops on it".into()) };
         say(Ink::Unique, format!(" · {top}{more}"), tip);
     }
+    if it.top.is_none() && !it.rolls.is_empty() {
+        let (few, more) = (it.rolls.iter().take(3).map(|n| &**n).collect::<Vec<_>>().join(", "), it.rolls.len().saturating_sub(3));
+        say(Ink::Unique, format!(" · {few}{}", if more > 0 { format!(" +{more}") } else { String::new() }), "Its roll decides what it's worth: identify it".into());
+    }
     if let Some(p) = &it.pool {
         if of > 1 { say(Ink::Unique, format!(" · average of {of}"), format!("Priced by an average drop: each of the {of} uniques that drop on it, counted by how often it turns up")) }
         let out: Vec<&str> = p.uniques.iter().filter(|u| u.out).map(|u| &*u.name).collect();

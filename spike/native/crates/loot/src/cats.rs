@@ -166,7 +166,7 @@ impl Cat {
         use Cat::*;
         let always = matches!(
             self,
-            Tablets2 | Uniqboss | Uniqchase | Uniqrep | Uniqtablet2 | Gemexc | Gemawk | Gemtrans | Gemskill2 | Gemspirit2 | Gemsup2 | Gemlineage2
+            Tablets2 | Uniqboss | Uniqchase | Uniqvar | Uniqrep | Uniqtablet2 | Gemexc | Gemawk | Gemtrans | Gemskill2 | Gemspirit2 | Gemsup2 | Gemlineage2
                 | Lgchron | Lgviscera | Lgkeys | Lgult | Lgmerc | Lgexped | Lgcorpse | Relics2 | Logbook2 | Jewabyss | Jewplain | Jewels2 | Mapuniq
         );
         if always || self.kind() == Kind::Special { Mode::Always } else { Mode::Auto }

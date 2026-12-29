@@ -71,7 +71,7 @@ pub enum Event {
     Market(String),
     /// A card waits for the Currency Exchange's numbers.
     Exchange,
-    /// One trade search for unidentified copies.
+    /// One trade search for unidentified copies, or for a version of it.
     Unid(String),
     /// A line at the foot of the screen, and what its Undo does.
     Say(SharedString, Option<On<()>>),

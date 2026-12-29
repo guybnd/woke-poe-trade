@@ -25,3 +25,21 @@ fn a_tablets_uniques_follow_the_type() {
     assert_ne!(names(&["Breach Tablet"]), names(&[]));
     assert!(names(&["Breach Tablet", "Expedition Tablet"]).len() > own.rows.len());
 }
+
+/// poe.ninja has one price for Voices and none for Split Personality: trade is asked for each version, by its own line.
+#[test]
+fn a_version_is_searched_by_its_own_line() {
+    use woke_net::prices::{unid::version_query, variable::versions};
+    let public = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
+    let data = GameData::load(&public, Game::Poe2).unwrap();
+    let asked = |name: &str| -> Vec<serde_json::Value> { versions(name, true).iter().map(|v| version_query(&data, &v.1).unwrap()["query"].clone()).collect() };
+    let voices = asked("Voices");
+    assert_eq!(voices.iter().map(|q| q["stats"][0]["filters"][0]["value"]["min"].as_u64().unwrap()).collect::<Vec<_>>(), [2, 3, 4]);
+    let three = serde_json::json!([{ "type": "and", "filters": [{ "id": "explicit.stat_3929993388", "value": { "min": 3, "max": 3 } }] }]);
+    assert_eq!((&voices[1]["name"], &voices[1]["type"], &voices[1]["stats"]), (&"Voices".into(), &"Sapphire".into(), &three));
+    // Every class the data has a line for, each by another id.
+    let starts = data.stats("starting point", &[]).filter(|s| s.ref_.starts_with("Can Allocate Passive Skills from the ")).count();
+    let split: std::collections::HashSet<String> = asked("Split Personality").iter().map(|q| q["stats"][0]["filters"][0]["id"].to_string()).collect();
+    assert_eq!((split.len(), versions("Split Personality", true).len()), (starts, starts));
+    assert!(versions("Voices", false).is_empty() && version_query(&data, "Voices").is_none());
+}

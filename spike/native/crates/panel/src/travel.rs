@@ -206,6 +206,7 @@ impl Panel {
         // Signed in, and still no pass on any row: the site's choice, so no door asks again.
         self.signed_in_anyway |= how == SignIn::Already;
         if let Some(bulk) = self.is_bulk_listing() { self.search(bulk, true, cx) }
+        else if let Some(t) = self.bulk_table().filter(|t| t.read(cx).wants_sign_in()) { t.update(cx, |t, cx| t.search(cx)) }
     }
 
     /// The trade site in the app, if the player wants that, else in their browser.

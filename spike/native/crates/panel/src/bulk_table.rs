@@ -9,6 +9,8 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use woke_net::trade::ask::{AskAgain, NO_ANSWER};
 use woke_core::parser::meta::ItemCategory;
@@ -58,6 +60,8 @@ pub enum BulkEvent {
     Back,
     /// This trade site page, in the app or the browser as the player set it.
     Browse(String),
+    /// Sign in to pathofexile.com, then search again.
+    SignIn,
 }
 
 #[derive(Default)]
@@ -111,6 +115,8 @@ pub struct BulkTable {
     run: u32,
     /// "Trade" can open in the app too.
     pub(crate) builtin: bool,
+    /// The app may sign in, and whether its window for that is open.
+    pub(crate) signs_in: Option<Arc<AtomicBool>>,
     /// The bookmark: just saved, and what a press does.
     pub(crate) save: Option<(bool, super::save_box::SaveAt)>,
     /// Who is searched, and whether that is narrower than most would want.
@@ -124,7 +130,7 @@ impl BulkTable {
     pub fn new(about: About, ask: Ask, by_account: bool, cx: &mut Context<Self>) -> Self {
         let mut table = BulkTable {
             side: Side::all(about.poe2())[0], about, ask, by_account, asked: vec![], sides: HashMap::new(), picked: false, searched: false, error: None,
-            whispered: String::new(), retry_at: None, no_answer: false, slow: Slow::new(), again: AskAgain::default(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false, save: None, who: ("Online".into(), false), who_at: Default::default(),
+            whispered: String::new(), retry_at: None, no_answer: false, slow: Slow::new(), again: AskAgain::default(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false, signs_in: None, save: None, who: ("Online".into(), false), who_at: Default::default(),
         };
         table.search(cx);
         table
@@ -478,6 +484,24 @@ impl BulkTable {
             .child(div().w(look::wide(EACH - 1.)).flex_none().px(px(8.)).child(self.each(each))).child(div().px(px(8.)).text_color(DIM).child("Market Ratio")).into_any_element())
     }
 
+    /// The trade site shows its offers to signed-in players only, and this one isn't.
+    pub(crate) fn wants_sign_in(&self) -> bool { self.error.as_deref().is_some_and(words::wants_sign_in) }
+    fn sign_in_box(&self, cx: &mut Context<Self>) -> Div {
+        let link = self.trade_link();
+        let waiting = self.signs_in.as_ref().map(|w| w.load(Ordering::Relaxed));
+        let why = if waiting.is_some() { "The trade site only shows bulk offers to signed-in players." } else { "The trade site only shows bulk offers to signed-in players. Turn on Stash reader in the Net worth settings to sign in." };
+        div().mt(px(8.)).mb(px(8.)).p(px(12.)).border_1().border_color(LINE_STRONG).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
+            .relative().children(woke_ui::places::word(|| "sign in".to_string())).child(div().label(LG).text_color(GOLD_HI).child("Sign in to see offers")).child(why)
+            .child(div().flex().gap(px(6.))
+                .child(match waiting {
+                    Some(true) => woke_ui::widgets::bevel("bulk-sign-in").opacity(0.5).child("Signing in\u{2026}"),
+                    Some(false) => woke_ui::widgets::bevel("bulk-sign-in").tooltip(tip("Opens the pathofexile.com sign-in. The offers load by themselves after it.")).child("Sign in")
+                        .on_click(cx.listener(|_, _, _, cx| { cx.emit(BulkEvent::SignIn); cx.notify() })),
+                    None => woke_ui::widgets::bevel("bulk-retry").child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(cx))),
+                })
+                .child(woke_ui::widgets::bevel("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))
+                .when(self.is_map(), |d| d.child(woke_ui::widgets::bevel("bulk-back").child("Back to listings").on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))))))
+    }
     fn error_box(&self, error: &str, cx: &mut Context<Self>) -> Div {
         let wait = self.retry_at.map_or(0., |t| t.saturating_duration_since(Instant::now()).as_secs_f64().ceil());
         let link = self.trade_link();
@@ -500,6 +524,7 @@ fn amount_box(size: Pixels) -> Div {
 
 impl Render for BulkTable {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.wants_sign_in() { return self.sign_in_box(cx) }
         if let Some(e) = self.error.clone() { return self.error_box(&e, cx) }
         self.make_boxes(window, cx);
         let failed = self.sides.get(&self.side).is_some_and(|s| s.failed && s.found.is_none());

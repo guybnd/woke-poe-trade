@@ -13,9 +13,9 @@ use woke_search::{Ask, Reading, Search};
 use woke_search_rows::{Cx, Offers, Prices, Ran};
 use woke_settings::Settings;
 
-/// What trade had for an unidentified one of a name.
+/// What trade had for an unidentified one of a name, or a version of one (`variable::versions`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum Unid { #[default] Unknown, Asked, Sells { chaos: f64, listings: usize, at: f64 } }
+pub enum Unid { #[default] Unknown, Asked, /** Looked up, and too few listed for a price. */ TooFew, Sells { chaos: f64, listings: usize, at: f64 } }
 
 /// A league's prices, sorted by name the first time they're searched.
 pub struct Shelf { pub book: Arc<PriceBook>, by_name: OnceLock<Prices> }

@@ -11,13 +11,13 @@ import { FRAGMENT_LOOK } from './fragment-classes'
 import { GEM_LOOK, LINEAGE_CAT, LINEAGE_EDGE } from './gem-classes'
 import { JEWEL_LOOK } from './jewel-classes'
 import { LEAGUE_LOOK } from './league-classes'
-import { kindOf } from './loot-sections'
+import { kindOf, sectionMode } from './loot-sections'
 import type { LootKind } from './loot-sections'
 import { MAP_LOOK, NORMAL_MAP_CAT, normalMapLook } from './map-classes'
 import type { FilterAction, FilterCondition } from './parse'
 import { SPECIAL_LOOK } from './special-gear'
 import { topStepActions } from './top-step'
-import { SIXLINK_CAT, SIXLINK_LOOK, UNIQUE_LOOK, chaseLookOf } from './unique-classes'
+import { HIGH_VAR_CAT, HIGH_VAR_LOOK, SIXLINK_CAT, SIXLINK_LOOK, UNIQUE_LOOK, chaseLookOf } from './unique-classes'
 
 // How each step looks. Currency keeps its own colour up to Big; Tink is the
 // shared top step (top-step.ts): red on white, with the big sound and a beam.
@@ -217,10 +217,12 @@ export const CLASS_ICON: Partial<Record<LootKind, { color: string, shape: string
 }
 // Sections that keep their own look on Classic too.
 const OWN_LOOK = new Set(['uniqchase', SIXLINK_CAT, 'gold'])
-const classicOf = (cat: string, c: Pick<CurrencySettings, 'palette'>) => c.palette !== 'vivid' && !OWN_LOOK.has(cat)
+type Modes = Partial<Pick<CurrencySettings, 'catMode'>>
+const highVar = (cat: string, c: Modes) => cat === HIGH_VAR_CAT && sectionMode({ catMode: c.catMode ?? {} }, cat) === 'always'
+const classicOf = (cat: string, c: Pick<CurrencySettings, 'palette'> & Modes) => c.palette !== 'vivid' && !OWN_LOOK.has(cat) && !highVar(cat, c)
 
-export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chaseLook'> & Partial<Pick<CurrencySettings, 'palette'>>): { rgb: [number, number, number], color: string, shape: string } {
-  const d = cat === 'uniqchase' ? { ...UNIQUE_LOOK.uniqchase, text: chaseLookOf(c.chaseLook).text as [number, number, number], color: chaseLookOf(c.chaseLook).color } : CAT_LOOK[cat] ?? FRAGMENT_LOOK[cat] ?? CARD_LOOK[cat] ?? UNIQUE_LOOK[cat] ?? GEM_LOOK[cat] ?? MAP_LOOK[cat] ?? JEWEL_LOOK[cat] ?? LEAGUE_LOOK[cat] ?? SPECIAL_LOOK[cat] ?? FLASK_LOOK[cat] ?? CAT_LOOK.other
+export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chaseLook'> & Partial<Pick<CurrencySettings, 'palette' | 'catMode'>>): { rgb: [number, number, number], color: string, shape: string } {
+  const d = highVar(cat, c) ? { ...UNIQUE_LOOK[cat], text: HIGH_VAR_LOOK.text, color: HIGH_VAR_LOOK.color } : cat === 'uniqchase' ? { ...UNIQUE_LOOK.uniqchase, text: chaseLookOf(c.chaseLook).text as [number, number, number], color: chaseLookOf(c.chaseLook).color } : CAT_LOOK[cat] ?? FRAGMENT_LOOK[cat] ?? CARD_LOOK[cat] ?? UNIQUE_LOOK[cat] ?? GEM_LOOK[cat] ?? MAP_LOOK[cat] ?? JEWEL_LOOK[cat] ?? LEAGUE_LOOK[cat] ?? SPECIAL_LOOK[cat] ?? FLASK_LOOK[cat] ?? CAT_LOOK.other
   const own = c.cats[cat]
   const strict = classicOf(cat, c) ? CLASS_ICON[kindOf(cat)] : undefined
   // League and mechanic currency sections keep their own icon colour on
@@ -270,7 +272,7 @@ function tabletLook (step: CStep, name: string | undefined, out: StylePatch, own
   else out.border = col(m.rgb)
 }
 
-export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>, name?: string): StylePatch {
+export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound' | 'catMode'>>, name?: string): StylePatch {
   if (step === 0) return {}
   const { rgb, color, shape } = catColour(cat, c)
   const own = c.steps[String(step)] ?? {}
@@ -338,6 +340,17 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     })
     out.icon = { size: 0, color, shape }
     out.effect = { color, temp: false }
+  }
+  if (highVar(cat, c) && step < 5) {
+    const t = c.cats[cat]?.text
+    Object.assign(out, {
+      fontSize: own.fontSize ?? 45,
+      text: col(t ?? HIGH_VAR_LOOK.text),
+      border: col(t ?? HIGH_VAR_LOOK.edge),
+      background: col(HIGH_VAR_LOOK.bg)
+    })
+    out.icon = { size: 1, color, shape }
+    out.effect = { color, temp: true }
   }
   if (cat === 'uniqchase' && step < 5) {
     const l = chaseLookOf(c.chaseLook)
@@ -417,19 +430,19 @@ function gameTextOf (cat: string, conds?: readonly FilterCondition[] | null): Rg
 // section its own tan) with no extra rules. Your own text colour wins.
 const RARITY_KINDS = new Set<LootKind>(['uniques', 'jewels', 'special', 'flasks', 'league'])
 // Whether a section's rule at this step leaves the text to the item's rarity.
-export const rarityTextOn = (step: CStep, cat: string, cfg: Pick<CurrencySettings, 'cats'> & Partial<Pick<CurrencySettings, 'palette'>>): boolean =>
+export const rarityTextOn = (step: CStep, cat: string, cfg: Pick<CurrencySettings, 'cats'> & Partial<Pick<CurrencySettings, 'palette' | 'catMode'>>): boolean =>
   step >= 1 && step <= 4 && !cfg.cats[cat]?.text && classicOf(cat, cfg) && RARITY_KINDS.has(kindOf(cat))
 
 // The whole look of a pile, for the tab's previews. `row`: the item's own
 // conditions (its rarity); `hidden`: a hidden item's look under Alt keeps the
 // section's text, as the filter does.
-export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>, row?: { conds?: readonly FilterCondition[] | null, hidden?: boolean, name?: string }): StylePatch {
+export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound' | 'catMode'>>, row?: { conds?: readonly FilterCondition[] | null, hidden?: boolean, name?: string }): StylePatch {
   // A normal map wears its tier's map look (map-floor.ts MAP_BANDS).
   if (cat === NORMAL_MAP_CAT) {
     const t = Number(row?.conds?.find(x => x.key === 'MapTier')?.values[0] ?? 16)
     return { ...readStyle(currencyActions(2)), ...normalMapLook(t), sound: null, effect: null }
   }
   const look = { ...readStyle(currencyActions(step)), ...currencyLook(step, cat, c, row?.name) }
-  if (!row?.hidden && rarityTextOn(step, cat, { cats: c.cats, palette: c.palette })) look.text = [...gameTextOf(cat, row?.conds), 255]
+  if (!row?.hidden && rarityTextOn(step, cat, { cats: c.cats, palette: c.palette, catMode: c.catMode })) look.text = [...gameTextOf(cat, row?.conds), 255]
   return look
 }

@@ -5,7 +5,7 @@
 use super::card::num;
 use crate::table::insight::median;
 use super::units::{PriceUnit, Rates, worth_a_divine};
-use super::variable::{POE1, is_variable};
+use super::variable::{POE1, is_variable, version};
 use super::worth::Worth;
 use crate::client::{Client, Search, trade_link};
 use crate::job::{Job, lock};
@@ -52,6 +52,17 @@ pub fn trade_query(data: &GameData, name: &str, identified: Option<bool>) -> Val
     json!({ "query": query, "sort": { "price": "asc" } })
 }
 
+/// Instant buyouts of that version of a unique ("Voices, 3 sockets"), cheapest first.
+pub fn version_query(data: &GameData, key: &str) -> Option<Value> {
+    let (name, v) = version(key, data.is_poe2())?;
+    let stat = data.stat_by_ref(v.stat)?.into_stats().into_iter().find(|s| s.ref_ == v.stat)?;
+    let id = stat.trade.ids.get("explicit")?.first()?.clone();
+    let mut asked = trade_query(data, name, None);
+    let line = match v.rolled { Some(n) => json!({ "id": id, "value": { "min": n, "max": n } }), None => json!({ "id": id }) };
+    asked["query"]["stats"] = json!([{ "type": "and", "filters": [line] }]);
+    Some(asked)
+}
+
 /// The trade site's page for unidentified (or identified) copies.
 pub fn trade_url(client: &Client, data: &GameData, league: &str, name: &str, identified: bool) -> String {
     trade_link(&client.options(), league, &trade_query(data, name, Some(identified)), None)
@@ -84,6 +95,8 @@ pub struct Wares {
 const UNIDENTIFIED: Wares = Wares {
     files: ["unid-prices.json", "unid-prices-poe2.json"],
     search: |data, name| {
+        // Few of the best version are ever listed.
+        if version(name, data.is_poe2()).is_some() { return Some((version_query(data, name)?, 1)) }
         let unid = is_variable(name, data.is_poe2());
         Some((trade_query(data, name, unid.then_some(false)), if unid { 3 } else { 1 }))
     },

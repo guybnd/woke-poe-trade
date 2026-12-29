@@ -14,6 +14,7 @@ mod play {
     use std::io::{BufRead, BufReader};
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     use std::time::{Duration, Instant};
     use woke_core::data::{Game as Data, GameData};
     use woke_net::prices::book::PriceBook;
@@ -38,6 +39,8 @@ mod play {
     impl Keeps for Strategies {
         fn kept(&self, cx: &woke_search_rows::Cx) -> Vec<Saved> { (cx.tool)(woke_atlas::KIND).map_or(vec![], |t| woke_atlas::search_box::kept(&woke_atlas::strategies::Library::read(&t))) }
     }
+    /// Voices' counts were asked for.
+    static LOOKED: AtomicBool = AtomicBool::new(false);
     /// Nothing here goes out.
     struct Nobody;
     impl woke_net::http::Transport for Nobody { fn send(&self, _: &woke_net::http::Request) -> Result<woke_net::http::Response, String> { Err("off".into()) } }
@@ -53,7 +56,10 @@ mod play {
             let data = Arc::new(GameData::load(public, if poe2 { Data::Poe2 } else { Data::Poe1 }).unwrap());
             let league = first["league"].as_str().unwrap().to_string();
             let now = woke_base::time::now_ms() as f64;
-            let book = PriceBook::read(first["prices"].as_str().unwrap().to_string().into(), &league, poe2, now).unwrap();
+            // The saved prices have no Voices in PoE 2.
+            let mut prices = first["prices"].as_str().unwrap().to_string();
+            if poe2 { prices = prices.replacen("{\"overviews\":[", r#"{"overviews":[{"type":"UniqueJewel","lines":[{"name":"Voices","variant":"Sapphire","chaos":110000,"graph":[0,2,4,5,8,12,11],"list":33}]},"#, 1) }
+            let book = PriceBook::read(prices.into(), &league, poe2, now).unwrap();
             woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data: data.clone(), league: league.clone() })));
             woke_panel::related::read_tips(&data);
             let mut settings = Settings::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, first["settings"].take());
@@ -62,7 +68,14 @@ mod play {
             if let (Ok(r), Some(m)) = (std::env::var("RANGE"), settings.widget_mut("woke-market-tracker")) { m["priceRange"] = r.into() }
             let given = Given {
                 search: Arc::new(Search::new(World::new(data, public))), settings: Arc::new(settings), shelf: Shelf::new(Arc::new(book)), loading: false, unit: Default::default(), league, league_start: None,
-                offers: { let mut all: Vec<Arc<dyn woke_search_rows::Offers>> = vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies)]))]; all.extend(woke_mechanics::offers::all()); all.extend(woke_boss_runs::offers::all()); all }, unid: Arc::new(|_| Unid::Unknown), ran: Some(Arc::new(vec![])), exchange: Reading::Waiting,
+                offers: { let mut all: Vec<Arc<dyn woke_search_rows::Offers>> = vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies)]))]; all.extend(woke_mechanics::offers::all()); all.extend(woke_boss_runs::offers::all()); all }, unid: Arc::new(|n| match n {
+                    _ if !LOOKED.load(Relaxed) => Unid::Unknown,
+                    // Voices' counts: two looked up, one on its way.
+                    "Voices, 2 sockets" => Unid::Sells { chaos: 61_000., listings: 21, at: woke_base::time::now_ms() as f64 - 60_000. },
+                    "Voices, 3 sockets" => Unid::Sells { chaos: 240_000., listings: 9, at: woke_base::time::now_ms() as f64 - 60_000. },
+                    "Voices, 4 sockets" => Unid::Asked,
+                    _ => Unid::Unknown,
+                }), ran: Some(Arc::new(vec![])), exchange: Reading::Waiting,
                 client: woke_net::Client::on(woke_net::client::ClientOptions { poe2, ..Default::default() }, Arc::new(Nobody), Default::default()), everyone: false, craft: Some("Alt + C".into()), market: true, saved: Some(Arc::new(saved_half)), ui_size: 100, version: "1.0.0".into(),
             };
             let told: std::rc::Rc<std::cell::RefCell<Vec<Event>>> = Default::default();
@@ -73,7 +86,7 @@ mod play {
                 b.update(cx, |b, cx| b.give(first, cx));
                 cx.subscribe(&b, move |_, _, e: &Event, _| told2.borrow_mut().push(match e {
                     Event::Shut { game } => Event::Shut { game: *game }, Event::Keep(f) => Event::Keep(f.clone()), Event::Say(t, u) => Event::Say(t.clone(), u.clone()), Event::Tool(id) => Event::Tool(*id),
-                    Event::CheckText(t) => Event::CheckText(t.clone()), Event::Kind(k) => Event::Kind(k.clone()), Event::Market(n) => Event::Market(n.clone()), Event::Exchange => Event::Exchange, _ => Event::Updates,
+                    Event::CheckText(t) => Event::CheckText(t.clone()), Event::Kind(k) => Event::Kind(k.clone()), Event::Market(n) => Event::Market(n.clone()), Event::Exchange => Event::Exchange, Event::Unid(n) => Event::Unid(n.clone()), _ => Event::Updates,
                 })).detach();
                 s.over = Some(b.clone().into());
                 b
@@ -125,13 +138,14 @@ mod play {
             let mut p = Play::new(&out, game, &public);
             if queries == ["--time"] { time(&mut p, game, &public); std::mem::forget(p); continue }
             let all: Vec<&str> = if !queries.is_empty() { queries.iter().map(String::as_str).collect() } else if game == "poe1" {
-                vec!["", "?", "headhunter", "mageblood", "divine", "leather belt", "lightning strike", "vaal grace", "watcher's eye", "the doctor", "craiceann", "fire resistance", "life gem", "50d/c", "vendor recipe", "shaper", "settings", "oriath", "boots", "zzqx"]
-            } else { vec!["", "?", "headhunter", "ingenuity", "fireball", "divine", "heavy belt", "iron rune", "waystone", "arbiter", "life", "zzqx"] };
+                vec!["", "?", "headhunter", "mageblood", "divine", "leather belt", "lightning strike", "vaal grace", "watcher's eye", "the doctor", "glimpse of chaos", "craiceann", "fire resistance", "life gem", "50d/c", "vendor recipe", "shaper", "settings", "oriath", "boots", "zzqx"]
+            } else { vec!["", "?", "headhunter", "ingenuity", "fireball", "divine", "heavy belt", "iron rune", "waystone", "arbiter", "life", "voices", "split personality", "from nothing", "zzqx"] };
             for q in all {
                 p.open(q, By::Click);
                 p.r.shot(&q.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect::<String>());
                 p.shut();
             }
+            if game == "poe2" && (queries.is_empty() || queries == ["voices"]) { voices(&mut p) }
             if queries.is_empty() { work(&mut p, game == "poe2") }
             p.told.borrow_mut().clear();
             std::mem::forget(p);
@@ -175,6 +189,19 @@ mod play {
         println!("{game} native: the box {} ms; with what it found {} ms", first.join(" "), took.join(" "));
     }
     /// The keys and the mouse.
+    /// One click asks trade for every version, and each gets its price.
+    fn voices(p: &mut Play) {
+        p.open("voices", By::Click);
+        p.told.borrow_mut().clear();
+        p.r.click("version-1");
+        let asked: Vec<String> = p.told.borrow().iter().filter_map(|e| if let Event::Unid(n) = e { Some(n.clone()) } else { None }).collect();
+        assert_eq!(asked, ["Voices, 4 sockets", "Voices, 3 sockets", "Voices, 2 sockets"], "the last asked for is looked up first");
+        LOOKED.store(true, Relaxed);
+        p.shut();
+        p.open("voices", By::Click);
+        p.r.shot("voices-looked-up");
+        p.shut();
+    }
     fn work(p: &mut Play, poe2: bool) {
         p.open("", By::Letters);
         p.typed("headhunter");
