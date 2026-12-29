@@ -932,6 +932,24 @@ fn a_click_moves_what_it_changes(cx: &mut TestAppContext) {
             assert!(rests(&mut o), "{what} comes to rest");
         }
     }
+    // The switch in the look menu is this look's own, and is kept.
+    o.cx.update(|_, cx| cx.set_reduce_motion(false));
+    let told = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    let (panel, tells) = (o.panel.clone(), told.clone());
+    let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if let crate::PanelEvent::TooltipMoves(on) = e { tells.borrow_mut().push(*on) }));
+    for on in [false, true] {
+        o.step("look");
+        draw(&mut o);
+        let at = place(&mut o, "style-moves").center();
+        click(&mut o, at, MouseButton::Left);
+        o.panel.update(o.cx, |p, cx| { p.frame.shut(); cx.notify() });
+        assert!(rests(&mut o));
+        let at = place(&mut o, "sanctified").center();
+        click(&mut o, at, MouseButton::Left);
+        o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx));
+        assert_eq!(o.cx.update(|w, _| w.is_moving()), on, "switched {on}");
+    }
+    assert_eq!(*told.borrow(), [false, true]);
 }
 
 /// The plain strip over the item holds all of the title bar, side by side, whatever the league is called.

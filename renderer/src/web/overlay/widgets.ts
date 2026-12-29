@@ -62,6 +62,8 @@ export interface PriceCheckWidget extends Widget {
   wokeRareAutoTick?: 'wanted' | 'off'
   /** The price check drawn as the item's tooltip (native app). Off unless switched on. */
   wokeTooltipLook?: boolean
+  /** What moves in that look (native app). On unless switched off. */
+  wokeTooltipMoves?: boolean
   // woke: magic gear starts on its base type or its category: every group, or the groups listed (price-insight/magic-base.ts).
   wokeMagicBase?: { mode: 'never' | 'group' | 'always', groups: string[] }
   // woke: exchange items poe.ninja prices show that price and search only on a click (unset = on; price-insight/ninja-first.ts).

@@ -114,3 +114,21 @@ fn every_listing_says_what_and_whose_poe1(cx: &mut TestAppContext) {
 }
 
 fn unique(sockets: Value) -> Value { json!({ "frameType": 3, "rarity": "Unique", "name": "Lochtonial Caress", "typeLine": "Tempered Mitts", "baseType": "Tempered Mitts", "ilvl": 80, "identified": true, "sockets": sockets, "explicitMods": ["12% increased Skill Speed", "+24 to Armour", "+53 to maximum Life"] }) }
+
+/// In the item tooltip style the listings come in one after another, once; in the usual one they are just there.
+#[gpui::test]
+fn listings_come_in_one_after_another(cx: &mut TestAppContext) {
+    for tooltip in [true, false] {
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), sells(unique(json!([]))), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(1600.)));
+        if tooltip { o.step("tooltip") }
+        draw(o.cx);
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() > 5));
+        draw(o.cx);
+        o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx));
+        assert_eq!(o.cx.update(|w, _| w.is_moving()), tooltip);
+        for _ in 0..12 { o.cx.executor().advance_clock(std::time::Duration::from_millis(50)); draw(o.cx); o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx)) }
+        assert!(!o.cx.update(|w, _| w.is_moving()), "they came");
+    }
+}

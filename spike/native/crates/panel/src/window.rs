@@ -13,6 +13,8 @@ impl Framed for Panel {
     fn league(&self) -> String { self.title.clone() }
     fn tooltip_look(&self) -> Option<bool> { Some(self.tooltip.style.unwrap_or_else(|| self.kit.player().tooltip_look)) }
     fn wear(&mut self, tooltip: bool, cx: &mut Context<Self>) { self.wear_tooltip(tooltip, cx) }
+    fn moves(&self) -> bool { self.kit.player().tooltip_moves }
+    fn set_moves(&mut self, on: bool, cx: &mut Context<Self>) { self.move_tooltip(on, cx) }
 }
 impl Metered for Panel {
     fn meter(&mut self) -> &mut Meter { &mut self.frame.meter }
@@ -63,6 +65,7 @@ impl Render for Panel {
         // The scroll bar came or went: the table and the chart have that much less room, or have it back.
         let (bar, quiet) = (f32::from(self.scroll.bar_room()), Framed::tooltip_look(self) == Some(true));
         if (std::mem::replace(&mut self.frame.bar, bar) != bar) | (std::mem::replace(&mut self.frame.quiet, quiet) != quiet) { self.width_changed(cx) }
+        self.tooltip.motion.begins(!quiet || !self.kit.player().tooltip_moves);
         // Until one of several uniques is picked there is no item to show or price: only the pick.
         let asking = self.asks_which();
         // Each on its own: a fault in one leaves the others.

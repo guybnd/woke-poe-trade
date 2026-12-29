@@ -360,6 +360,7 @@ pub fn price_check(poe2: bool) -> Page {
         ])
         .part("Window", vec![
             Row::switch("tooltip-look", "Item tooltip style", p("wokeTooltipLook"), false).hint("The price check looks like the item in the game: click its words and lines to search for them."),
+            Row::switch("tooltip-moves", "Animations in that style", p("wokeTooltipMoves"), true).hint("Lines light up, numbers count and buttons slide as you click.").when(|see| see.get(&of_first("price-check", "wokeTooltipLook").or(false)) == true),
             Row::pick("seller", "Show seller", p("showSeller"), false, Rc::new(|_| vec![(false.into(), "No".into()), ("account".into(), "Account name".into()), ("ign".into(), "Last character name".into())])).hint("Your own listings are highlighted either way."),
             Row::switch("cursor", "Outline the checked item", p("showCursor"), true),
             Row::switch("browser", "Enable builtin browser", p("builtinBrowser"), false).hint("Logged in to your PoE account, searches can be more complex, but you may get slightly fewer a minute."),
