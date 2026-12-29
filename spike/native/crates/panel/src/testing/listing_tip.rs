@@ -157,7 +157,8 @@ fn listings_that_no_longer_fit_fold_away(cx: &mut TestAppContext) {
         let wait = |o: &mut Open, ms: u64| { o.cx.executor().advance_clock(std::time::Duration::from_millis(ms)); draw(o.cx) };
         least(&mut o, 30.);
         o.step("search");
-        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() > 5));
+        // Both pages of them, two sellers short.
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() == 16));
         wait(&mut o, 1000);
         let all = lines(&o);
         least(&mut o, 47.);
