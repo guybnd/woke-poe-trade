@@ -720,6 +720,20 @@ fn an_identified_unique_as_it_drops(cx: &mut TestAppContext) {
     }
 }
 
+/// Some jewels only ever drop corrupted, so every jewel starts at either, copied, by its name and as it drops.
+#[gpui::test]
+fn jewels_start_at_any_corruption(cx: &mut TestAppContext) {
+    use woke_price::CorruptedSearch::Any;
+    let asks = |o: &Open| (o.panel.read_with(o.cx, |p, _| p.preset().filters.corrupted.unwrap().search), sent(o).to_string().contains(r#""corrupted""#));
+    for (game, name) in [(Game::Poe1, "rare-jewel-cobalt"), (Game::Poe1, "rare-murderous-eye-jewel"), (Game::Poe1, "rare-cluster-large"), (Game::Poe1, "unique-forbidden-flame-unnatural-strength"), (Game::Poe2, "RareRubyJewel"), (Game::Poe2, "RareTimeLostSapphire")] {
+        assert_eq!(asks(&styled(game, name, cx)), (Any, false), "{name}");
+    }
+    let mut o = styled(Game::Poe2, "PrismOfBelief", cx);
+    let at = place(&mut o, "unidentified").center();
+    click(&mut o, at, MouseButton::Left);
+    assert_eq!(asks(&o), (Any, false));
+}
+
 /// A timeless jewel says its line once, and each other leader is a line to click with it.
 #[gpui::test]
 fn a_timeless_jewel_has_a_line_for_each_leader(cx: &mut TestAppContext) {
