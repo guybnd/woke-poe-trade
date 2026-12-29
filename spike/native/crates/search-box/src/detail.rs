@@ -10,7 +10,7 @@ use woke_net::prices::cards::{CardDrops, DropFacts};
 use woke_net::prices::list::Item;
 use woke_net::prices::trust::{saved_step, thin_mark};
 use woke_net::prices::units::Rates;
-use woke_net::prices::variable::is_variable;
+use woke_net::prices::variable::{counts, is_variable};
 use woke_net::related::beasts::Recipe;
 use woke_net::related::made::can_make;
 use woke_net::related::tips::{GRANTS, Poe2Unique, Tips};
@@ -59,6 +59,8 @@ pub struct Detail {
     pub conv: Option<Conv>,
     /// The unique that drops unidentified with rolls worth looking at.
     pub unid: Option<String>,
+    /// The counts it rolls that poe.ninja has one price for: how each reads, and what trade is asked for.
+    pub counts: Vec<(String, String)>,
     pub unique: Option<Unique>,
     pub whose: Option<Whose>,
     pub on_base: Vec<OnBase>,
@@ -115,6 +117,7 @@ impl Detail {
             foul,
             lines: priced.as_deref().map(|p| lines(g, p, &rates)).unwrap_or_default(),
             conv: priced.as_deref().filter(|p| &*p.kind == "Currency").and_then(|p| conversions(&p.name, p.high(), &rates)),
+            counts: unique.as_deref().or(rolls).map(|n| counts(n, poe2)).unwrap_or_default(),
             unid: rolls.filter(|n| is_variable(n, poe2)).map(String::from),
             unique: unique_facts,
             on_base: base.map(|b| on_base(g, b, corrupted)).unwrap_or_default(),

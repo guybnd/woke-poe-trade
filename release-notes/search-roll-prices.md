@@ -1,0 +1,1 @@
+- **Search (Ctrl + Space), PoE 2:** Voices shows a price for 2, 3 and 4 sockets. poe.ninja has only one price for all of them, so click the magnifier to look the three up on trade.
