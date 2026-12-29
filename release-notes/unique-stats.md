@@ -1,0 +1,1 @@
+- Unique items: outdated stats are corrected in both games, checked against what is on sale now. In PoE 2 that's 124 uniques, such as Rathpith Globe, Sable Edge and Elevore; in PoE 1 the mods also read the way patch 3.30 words them.
