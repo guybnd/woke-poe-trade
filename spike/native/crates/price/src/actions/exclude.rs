@@ -46,17 +46,37 @@ impl Panel<'_> {
         Some(if self.filters.fractured == Some(false) { Fracture::Not } else { Fracture::Any })
     }
 
-    /// The chip's click: only, any, not, and round again. "Not" is the whole item's, so it goes for every fractured mod it has.
+    /// The chip's click: only, any, not, and round again. On a row that isn't asked for there is no "only" to leave: it goes to "not".
     pub fn turn_fracture(&mut self, id: RowId) {
         match self.fracture(id) {
-            Some(Fracture::Only) => self.set_fractured_only(id, false),
-            Some(Fracture::Any) => {
-                let all: Vec<RowId> = super::rows(self.stats).map(|f| f.id).collect();
-                for id in all { self.set_fractured_only(id, false) }
-                self.filters.fractured = Some(false);
-            }
+            Some(Fracture::Only) if self.row(id).is_some_and(|f| !f.disabled) => self.set_fractured_only(id, false),
+            Some(Fracture::Only | Fracture::Any) => self.no_fractured(),
             Some(Fracture::Not) => { self.drop_not_fractured(id); self.set_fractured_only(id, true) }
             None => {}
+        }
+    }
+
+    /// "Not" is the whole item's, so it goes for every fractured mod it has.
+    fn no_fractured(&mut self) {
+        let all: Vec<RowId> = super::rows(self.stats).map(|f| f.id).collect();
+        for id in all { self.set_fractured_only(id, false) }
+        self.filters.fractured = Some(false);
+    }
+    /// What the search as a whole says of fractured items, by a mod that is asked for fractured too.
+    pub fn whole_fracture(&self) -> Fracture {
+        match self.filters.fractured {
+            Some(false) => Fracture::Not,
+            Some(true) => Fracture::Only,
+            None if super::rows(self.stats).any(|f| !f.disabled && is_fractured_only(f, self.item)) => Fracture::Only,
+            None => Fracture::Any,
+        }
+    }
+    /// The click on that word: only, not, any, and round again.
+    pub fn turn_whole_fracture(&mut self) {
+        match self.whole_fracture() {
+            Fracture::Any => self.filters.fractured = Some(true),
+            Fracture::Only => self.no_fractured(),
+            Fracture::Not => self.filters.fractured = None,
         }
     }
 

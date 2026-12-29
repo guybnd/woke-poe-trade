@@ -316,9 +316,9 @@ impl Panel {
         let mut out: Vec<Tag> = vec![];
         if self.map_row(id).is_some() { out.extend(self.map_line_tags(id, alt, w, cx)) }
         if let Some(at) = fact.fractured {
-            let (word, ink, edge) = match at { Fracture::Only => ("Fractured", c(0xc9b77c), c(0x8a7a4a)), Fracture::Any => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Not => ("Not fractured", BAD_FG, BAD_LINE) };
+            let (word, ink, edge) = match at { Fracture::Only if f.disabled => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Only => ("Fractured", c(0xc9b77c), c(0x8a7a4a)), Fracture::Any => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Not => ("Not fractured", BAD_FG, BAD_LINE) };
             // Room for its longest word, so that no click moves the line.
-            out.push((chip_width("Not fractured", w), tag_chip(key("tip-fractured"), word, ink, edge).when(at == Fracture::Any, |d| d.border_dashed().line_through()).tooltip(tip(super::row::fracture_help(at)))
+            out.push((chip_width("Not fractured", w), tag_chip(key("tip-fractured"), word, ink, edge).when(at == Fracture::Any, |d| d.border_dashed().line_through()).tooltip(tip(if at == Fracture::Only && f.disabled { "Not searched. Click to leave out fractured items" } else { super::row::fracture_help(at) }))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.turn_fracture(id)) })).into_any_element()));
         }
         // An implicit can raise a mod too: only a catalyst's part can be taken off.
@@ -568,21 +568,16 @@ impl Panel {
         }
         (left, right)
     }
-    /// With Alt on gear that can be fractured, and always once it asks for one or the other.
-    /// An item's own fractured mod has a chip for it on its line.
+    /// With Alt on gear that can be fractured, and always once it asks for one or the other, unless a chip on a line says so already.
     fn fractured_word(&self, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let now = self.preset().filters.fractured;
-        if !can_be_fractured(&self.item) || !(alt || now.is_some() || self.tooltip.held == Some("fractured")) { return None }
-        if self.stats().iter().any(|s| self.facts.of(s.head().id).fractured.is_some()) { return None }
-        let (words, ink) = match now { Some(false) => ("Not Fractured", LABEL_INK), Some(true) => ("Fractured", MOD_FRACTURED), None => ("Fractured or not", c(0x7a6a4c)) };
+        let alone = match self.preset().filters.fractured { Some(true) => true, Some(false) => !self.tip_rows().iter().any(|id| self.facts.of(*id).fractured.is_some()), None => false };
+        if !can_be_fractured(&self.item) || !(alt || alone || self.tooltip.held == Some("fractured")) { return None }
+        let now = self.facts.fracture.unwrap_or(Fracture::Any);
+        let (words, ink) = match now { Fracture::Not => ("Not Fractured", LABEL_INK), Fracture::Only => ("Fractured", MOD_FRACTURED), Fracture::Any => ("Fractured or not", c(0x7a6a4c)) };
         // As wide with each of its words, so nothing beside it moves.
-        Some(word("fractured", now.is_some()).w(px(128.)).justify_center().text_color(ink).children(places::word(|| words)).child(words)
+        Some(word("fractured", now != Fracture::Any).w(px(128.)).justify_center().text_color(ink).children(places::word(|| words)).child(words)
             .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("fractured", *on, cx)))
-            .on_click(cx.listener(|this, _, _, cx| {
-                let f = &mut this.preset_mut().filters.fractured;
-                *f = match *f { None => Some(true), Some(true) => Some(false), Some(false) => None };
-                this.changed(cx);
-            })).into_any_element())
+            .on_click(cx.listener(|this, _, _, cx| this.edit(cx, |p| p.turn_whole_fracture()))).into_any_element())
     }
     /// Beside Corrupted on PoE 2 gear: lit when only sanctified items are searched, else there with Alt.
     fn sanctified_word(&self, at: &Spot, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {

@@ -1062,11 +1062,41 @@ fn alt_has_fractured_and_sanctified(cx: &mut TestAppContext) {
         draw(&mut o);
         assert!(!corrupted || spot(&mut o, "sanctified").is_some(), "{name}: what is picked stays");
     }
-    for (game, name) in [(Game::Poe1, "unique-dawnbreaker"), (Game::Poe2, "UniqueItem"), (Game::Poe2, "FracturedFireResBody")] {
+    for (game, name) in [(Game::Poe1, "unique-dawnbreaker"), (Game::Poe2, "UniqueItem")] {
         let mut o = styled(game, name, cx);
         o.step("alt");
         draw(&mut o);
         assert!(spot(&mut o, "fractured").is_none(), "{name}");
+    }
+}
+
+/// A fractured item can be searched as not fractured from its chip, also once its mod isn't asked for, and with Alt from the word.
+/// A mod folded into a total has no chip: the word stays then.
+#[gpui::test]
+fn a_fractured_item_as_not_fractured(cx: &mut TestAppContext) {
+    let asked = |o: &Open| sent(o)["query"]["filters"]["misc_filters"]["filters"]["fractured_item"]["option"].as_str().map(String::from);
+    let press = |o: &mut Open, what: &str| { let at = place(o, what).center(); click(o, at, MouseButton::Left) };
+    for (game, name) in [(Game::Poe1, "rare-body-fractured-fire-res"), (Game::Poe2, "FracturedFireResBody")] {
+        let mut o = styled(game, name, cx);
+        let fire = row(&o, "to Fire Resistance");
+        let chip = format!("tip-fractured-{}", fire.0);
+        let ticked = |o: &Open| o.panel.read_with(o.cx, |p, _| !p.row(fire).unwrap().disabled);
+        if ticked(&o) { let at = words(line(&mut o, fire)); click(&mut o, at, MouseButton::Left) }
+        assert!(!ticked(&o) && asked(&o).is_none(), "{name}");
+        let was = line(&mut o, fire);
+        press(&mut o, &chip);
+        assert_eq!((asked(&o).as_deref(), ticked(&o), line(&mut o, fire)), (Some("false"), false, was), "{name}: one click on the chip");
+        assert!(spot(&mut o, "fractured").is_none(), "{name}: the chip says it");
+        press(&mut o, &chip);
+        assert!(ticked(&o) && asked(&o).is_none(), "{name}: its mod fractured again");
+        // The word: from the mod's own to none, to either, to any fractured item.
+        o.step("alt");
+        draw(&mut o);
+        for want in [Some("false"), None, Some("true"), Some("false")] {
+            press(&mut o, "fractured");
+            assert_eq!(asked(&o).as_deref(), want, "{name}");
+            assert!(!sent(&o).to_string().contains("\"fractured."), "{name}: {want:?}");
+        }
     }
 }
 

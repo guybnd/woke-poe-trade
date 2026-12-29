@@ -124,6 +124,8 @@ pub(crate) struct Fact {
 
 #[derive(Default)]
 pub(crate) struct Facts {
+    /// What the search says of fractured items as a whole.
+    pub fracture: Option<actions::Fracture>,
     rows: HashMap<RowId, Fact>,
     pub all: Option<AllState>,
     pub base: bool,
@@ -162,7 +164,7 @@ impl Panel {
         let nested: Vec<RowId> = self.layout.nested.iter().map(|&at| self.stats()[at].head().id).collect();
         self.facts = self.act(|p| {
             let quality = scope::catalyst_quality(p.stats).cloned();
-            let mut facts = Facts { all: Some(p.all_state()), base: p.is_base_on(), ..Facts::default() };
+            let mut facts = Facts { all: Some(p.all_state()), base: p.is_base_on(), fracture: Some(p.whole_fracture()), ..Facts::default() };
             for f in actions::rows(p.stats) {
                 facts.rows.insert(f.id, Fact {
                     quality: quality.as_ref().and_then(|q| Some((scope::tag_quality(f, q)?, !q.disabled))),
