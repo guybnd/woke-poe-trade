@@ -17,7 +17,7 @@ use crate::rail::{grade_mark, grades, rail_for};
 use crate::read::Base;
 use crate::rows::{Columns, Lock, ModRow, State, bone_rows, clashes, columns, essence_row_open, essences_for, lock_mark, lock_text, mod_rows, pool_rows, side_chance};
 use crate::runes::Rune;
-use crate::sim::{Blood, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
+use crate::sim::{Blood, SURE, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
 use crate::special::SpecialData;
 use crate::weapon::implicit_lines;
 use std::collections::HashMap;
@@ -182,8 +182,8 @@ fn sides<T>(f: impl Fn(Gen) -> T) -> Sides<T> { Sides { prefix: f(Gen::Prefix), 
 pub fn outcome_of(item: &CraftItem, pool: &ModPool, p: &Pick) -> Outcome {
     match &p.essence { Some(e) => essence_outcome(item, pool, e, &p.action, &p.omens), None => outcome(item, pool, &p.action, &p.omens) }
 }
-pub fn usable(item: &CraftItem, a: &Action, o: &Outcome) -> bool { o.ok() && item.gone.is_none() && (!item.corrupted || on_corrupted(a.op)) }
-pub fn shape_of(item: &CraftItem, brings: &Brings, special: Option<&SpecialData>) -> CorruptShape { corrupt_shape(&item.class, item.rarity, !brings.runes.is_empty(), &item.name, special) }
+pub fn usable(item: &CraftItem, a: &Action, o: &Outcome) -> bool { o.ok() && item.gone.is_none() && (!item.locked() || on_corrupted(a.op)) }
+pub fn shape_of(item: &CraftItem, brings: &Brings, special: Option<&SpecialData>) -> CorruptShape { corrupt_shape(item, !brings.runes.is_empty(), special) }
 
 impl Bench {
     pub fn new(f: From) -> Bench {
@@ -305,7 +305,8 @@ impl Bench {
             }).collect())).collect()
         };
 
-        let shape = shape_of(i, f.brings, f.special);
+        let mut shape = shape_of(i, f.brings, f.special);
+        shape.sure |= f.pick.as_ref().is_some_and(|p| p.omens.iter().any(|o| o.name == SURE));
         let with = With { enchants: &f.brings.enchants, shape: &shape, special: f.special, implicits: &f.implicits };
         let well = i.mods.iter().position(|m| m.unrevealed).filter(|_| !i.corrupted).map(|v| {
             let m = &i.mods[v];

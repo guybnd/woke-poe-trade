@@ -15,6 +15,11 @@ use woke_core::parser::item::ParsedItem;
 #[derive(Clone)]
 pub struct Base { pub pool: Arc<ModPool>, pub copy: Str, pub numbers: BaseNumbers, pub class: Str }
 
+impl Base {
+    /// Which defences it has; none for what isn't armour.
+    pub fn defences(&self) -> Option<[bool; 3]> { self.numbers.defence.as_ref().map(|d| std::array::from_fn(|k| d.has[k] && d.base[k] > 0.)) }
+}
+
 /// The item in a copy; its class where there is no mod list for it.
 pub fn read_copy(text: &str, parsed: &ParsedItem, file: &ModFile) -> Result<(CraftItem, Base), Str> {
     let text = &text.replace("\r\n", "\n");

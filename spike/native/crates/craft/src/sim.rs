@@ -2,12 +2,12 @@
 //! show, so you can try a craft, undo, and go on. The random numbers come from
 //! outside, in the same order as today's app takes them.
 use crate::actions::{Action, Group, Omen, Op};
-use crate::engine::{bone_replaces, cleared_rarity, emotion_pairs, essence_outcome, essence_sides, first_of_each, free, limits, markable, outcome, rolls_of};
+use crate::engine::{bone_replaces, INFUSED, cleared_rarity, emotion_pairs, essence_outcome, essence_sides, first_of_each, free, limits, markable, outcome, rolls_of};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Gone, ItemMod, Mark, Marked, Rarity, Veil};
 use crate::metamods::{kept, metamods, sides_text};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, Sides};
-use crate::special::{SpecialData, cultivate, sacrifice};
+use crate::special::{SpecialData, cultivate, sacrifice, siphon, stealing, stolen, turns};
 use crate::text::{n, pct, re, roll, roll_keep, s, template, wording};
 use crate::{Random, Str, engine};
 use serde::Deserialize;
@@ -122,6 +122,7 @@ pub struct Extra<'a> {
     pub special: Option<&'a SpecialData>,
     /** The mod a Forgemark goes on, by its place. */ pub target: Option<usize>,
     /** A unique's white base and its mods: what a Vaal Orb that makes it a Rare builds on. */ pub white: Option<(&'a CraftItem, &'a ModPool)>,
+    /** A unique by its name: what a Vaal Orb can turn the item into. */ pub made: Option<&'a dyn Fn(&str) -> Option<CraftItem>>,
 }
 /// The Bloodforged suffixes for each kind of gear (poe2/forgemarks.json, from the game files).
 #[derive(Deserialize)]
@@ -146,10 +147,11 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
         Op::Architect => return architect(item, rnd, extra),
         Op::Cultivate => return item.corrupted.then(|| cultivate(item, extra.special, rnd)),
         Op::Sacrifice => return if item.corrupted { sacrifice(item, extra.special, rnd) } else { None },
+        Op::Siphon => return outcome(item, pool, a, omens).ok().then(|| siphon(item, rnd)).flatten(),
         _ => {}
     }
     let check = outcome(item, pool, a, omens);
-    if item.corrupted || !check.ok() { return None }
+    if item.locked() || !check.ok() { return None }
     let becomes = a.becomes.unwrap_or(item.rarity);
     let count = omens.iter().find_map(|o| o.count).or(a.count).unwrap_or(1);
     match a.op {
@@ -222,8 +224,14 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             Some(Pressed { item: next, note: format!("Fractured {}", mod_text(&item.mods[at])), odds: format!("1 in {}", check.removes.len()) })
         }
         Op::Desecrate => desecrate(item, pool, a, omens, rnd),
-        Op::Corrupt => Some(corrupt(item, pool, rnd, extra)),
-        Op::Essence | Op::Architect | Op::Cultivate | Op::Sacrifice => None,
+        Op::Corrupt => Some(corrupt(item, pool, omens, rnd, extra)),
+        Op::Infuse => Some(if rnd() < 0.5 {
+            let quality = (item.quality + 1 + (rnd() * 2.) as i32).min(INFUSED);
+            Pressed { item: CraftItem { quality, ..item.clone() }, note: format!("Quality to {quality}%"), odds: EVEN.into() }
+        } else { Pressed { item: CraftItem { corrupted: true, ..item.clone() }, note: "Corrupted, with no more quality".into(), odds: EVEN.into() } }),
+        Op::Volatile => Some(if rnd() < 0.5 { Pressed { item: CraftItem { gone: Some(Gone::Destroyed), ..item.clone() }, note: "Volatile Vaal Orb: the item was destroyed".into(), odds: EVEN.into() } }
+            else { Pressed { item: CraftItem { mods: krangled(item, rnd), corrupted: true, ..item.clone() }, note: "Corrupted: each modifier's values multiplied (×0.78–1.22)".into(), odds: EVEN.into() } }),
+        Op::Essence | Op::Architect | Op::Cultivate | Op::Sacrifice | Op::Siphon => None,
     }
 }
 /// The item with every number a Divine Orb rolls rolled.
@@ -318,6 +326,7 @@ pub fn reforge(item: &CraftItem, pool: &ModPool, forge: Option<&ForgeData>, rnd:
     Some(Pressed { item: next, note: format!("Reforged {marks} mark{}: {}", s(marks), notes.join(", ")), odds: if blood { "Bloodforged: each as likely (no weights published)" } else { "Each by its weight" }.into() })
 }
 
+const EVEN: &str = "Half the time each here: the real odds aren't published";
 /// What a Vaal Orb can do to this item.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CorruptShape {
@@ -327,44 +336,75 @@ pub struct CorruptShape {
     /** Headhunter's own enchantments. */ pub headhunter: Vec<String>,
     /** Strugglescream can become a rare. */ pub to_rare: bool,
     /** PoE 1: no sockets or links to reroll. */ pub socketless: bool,
+    /** The uniques it can become, and the chance of that where it's known. */ pub turns: (&'static [&'static str], Option<f64>),
+    /** Always changed: an Omen of Corruption, or one of Atziri's Soul Cores in it. */ pub sure: bool,
+    /** Always two enchantments: an Essence of Insanity's belt. */ pub two: bool,
+    /** Glimpse of Chaos has outcomes of its own. */ pub glimpse: bool,
+    /** A PoE 2 unique jewel stays as it is half the time (Maxroll). */ pub half: bool,
 }
 /// Jewellery, jewels and quivers have none. (Maxroll's 1.0 corruption page: caster weapons, flasks and charms get quality, not a socket.)
 fn no_socket(class: &str) -> bool { matches!(class, "Rings" | "Amulets" | "Belts" | "Jewels" | "Quivers" | "Waystones" | "Tablets" | "Relics") }
 /// Whether this class of PoE 2 gear has augment sockets at all.
 pub fn can_socket(class: &str) -> bool { !no_socket(class) && !matches!(class, "Life Flasks" | "Mana Flasks" | "Flasks" | "Charms") }
-pub fn corrupt_shape(class: &str, rarity: Rarity, has_runes: bool, name: &str, special: Option<&SpecialData>) -> CorruptShape {
+pub const SURE: &str = "Omen of Corruption";
+pub fn corrupt_shape(item: &CraftItem, has_runes: bool, special: Option<&SpecialData>) -> CorruptShape {
+    let (class, name) = (&*item.class, item.name.as_str());
     let quality = matches!(class, "Wands" | "Staves" | "Life Flasks" | "Mana Flasks" | "Flasks" | "Charms");
-    let unique = rarity == Rarity::Unique;
+    let unique = item.rarity == Rarity::Unique;
     CorruptShape {
         // A unique has no mod list, so no rune list either: its class decides.
         socketable: !quality && !no_socket(class) && (has_runes || unique),
         quality, unique,
-        headhunter: special.filter(|_| unique && name == "Headhunter").map_or(vec![], |s| s.headhunter.clone()),
+        headhunter: special.filter(|_| unique && name == "Headhunter").map_or(vec![], |s| s.headhunter.iter().map(|l| stealing(l)).collect()),
         to_rare: unique && name == "Strugglescream",
         socketless: no_socket(class) || matches!(class, "Abyss Jewels" | "Life Flasks" | "Mana Flasks" | "Hybrid Flasks" | "Utility Flasks" | "Tinctures"),
+        turns: turns(item),
+        sure: item.rune_lines.iter().any(|l| l.starts_with("Corrupting will always result in change")) || item.runes.iter().any(|r| r.starts_with("Atziri's Soul Core of ")),
+        two: item.gains_two(),
+        glimpse: unique && name == "Glimpse of Chaos",
+        half: item.game == Game::Poe2 && unique && class == "Jewels",
     }
 }
-/// One thing a corrupting currency can do. `chances`: each of the list's, where the game files give them; else all as likely.
+/// One thing a corrupting currency can do. `chances`: each of the list's, where the game files give them; else all as likely. `chance`: its own, where it's known.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct CorruptOutcome { pub id: &'static str, pub label: String, pub list: Vec<String>, pub chances: Vec<f64> }
+pub struct CorruptOutcome { pub id: &'static str, pub label: String, pub list: Vec<String>, pub chances: Vec<f64>, pub chance: Option<f64> }
+/// The chance of each outcome whose own isn't known: an even share of what the others leave.
+pub fn each(all: &[CorruptOutcome]) -> f64 { (1. - all.iter().filter_map(|o| o.chance).sum::<f64>()) / all.iter().filter(|o| o.chance.is_none()).count().max(1) as f64 }
 impl CorruptOutcome { pub(crate) fn new(id: &'static str, label: &str) -> CorruptOutcome { CorruptOutcome { id, label: label.into(), ..CorruptOutcome::default() } } }
 /// The Vaal Orb's: no enchantment where the class has none in the data. Their odds aren't published.
 pub fn vaal_outcomes(game: Game, enchants: &[String], shape: &CorruptShape, implicits: &[ImplicitRoll]) -> Vec<CorruptOutcome> {
-    let mut out = vec![CorruptOutcome::new("none", "No change: only Corrupted")];
-    let mut add = |on: bool, id, label, list: &[String]| if on { out.push(CorruptOutcome { list: list.to_vec(), ..CorruptOutcome::new(id, label) }) };
+    if shape.two && !enchants.is_empty() { return vec![CorruptOutcome { list: enchants.to_vec(), ..CorruptOutcome::new("enchants", "Gains two corrupted enchantments") }] }
+    let mut out = vec![];
+    let mut add = |on: bool, id, label: &str, list: &[String]| if on { out.push(CorruptOutcome { list: list.to_vec(), ..CorruptOutcome::new(id, label) }) };
+    let turned: Vec<String> = shape.turns.0.iter().map(|t| (*t).to_owned()).collect();
+    let others = "Becomes another unique, unknown which";
     if game == Game::Poe2 {
+        add(!shape.sure, "none", if shape.half { "No change: only Corrupted (half the time)" } else { "No change: only Corrupted" }, &[]);
         add(!enchants.is_empty(), "enchant", "Gains a corrupted enchantment", enchants);
         add(shape.unique, "multiply", "Each modifier's values ×0.78–1.22 (can pass its range)", &[]);
         add(!shape.unique, "reroll", "1 to 3 modifiers rerolled", &[]);
         add(shape.socketable, "socket", "Gains an augment socket, past the limit", &[]);
         add(shape.quality, "quality", "Quality raised, up to 23%", &[]);
-        add(!shape.headhunter.is_empty(), "headhunter", "Gains a Headhunter enchantment", &shape.headhunter);
+        add(!shape.headhunter.is_empty(), "headhunter", "Gains a Headhunter enchantment, for one of 73 modifiers", &shape.headhunter);
         add(shape.to_rare, "to-rare", "Becomes a Rare (what it rolls then isn't published)", &[]);
+        add(!turned.is_empty(), "unique", "Becomes another unique (about 2.7%, players' count)", &turned);
+        add(shape.glimpse && !enchants.is_empty(), "enchants", "Gains several corrupted enchantments", enchants);
+        add(shape.glimpse, "other", others, &[]);
+        for o in &mut out { o.chance = match o.id { "none" if shape.half => Some(0.5), "unique" => shape.turns.1, _ => None } }
         return out;
     }
+    if shape.glimpse {
+        add(true, "loses", "Loses one of its modifiers", &[]);
+        add(true, "implicit", "Gains an implicit only it can have, unknown which", &[]);
+        add(true, "other", others, &[]);
+        add(true, "brick", "Rerolled as a rare with new modifiers", &[]);
+        return out;
+    }
+    add(true, "none", "No change: only Corrupted", &[]);
     out.push(CorruptOutcome { list: implicits.iter().map(|x| x.text.to_string()).collect(), chances: implicits.iter().map(|x| x.chance).collect(), ..CorruptOutcome::new("implicit", "Gains a corrupted implicit, in place of its own") });
     if !shape.socketless { out.push(CorruptOutcome::new("sockets", "Sockets and links reroll")) }
     out.push(CorruptOutcome::new("brick", "Rerolled as a rare with new modifiers"));
+    if !turned.is_empty() { out.push(CorruptOutcome { list: turned, ..CorruptOutcome::new("unique", if shape.unique { "Becomes the unique only corruption makes" } else { "Becomes a unique only corruption makes" }) }) }
     out
 }
 /// The enchantments an Architect's Orb can still give: not the one the item has, whatever it rolled.
@@ -395,20 +435,45 @@ fn multiplied(m: &ItemMod, k: f64) -> ItemMod {
     ItemMod { lines: m.lines.iter().map(line).collect(), ..m.clone() }
 }
 
-fn corrupt(item: &CraftItem, pool: &ModPool, rnd: Random, extra: &Extra) -> Pressed {
+fn krangled(item: &CraftItem, rnd: Random) -> Vec<ItemMod> { item.mods.iter().map(|m| if m.unrevealed { m.clone() } else { multiplied(m, 0.78 + rnd() * 0.44) }).collect() }
+
+fn corrupt(item: &CraftItem, pool: &ModPool, omens: &[Omen], rnd: Random, extra: &Extra) -> Pressed {
     let odds = "Which outcome: not published, each taken as equally likely".to_owned();
-    let all = vaal_outcomes(pool.game, extra.corruptions, &extra.shape, extra.implicits);
-    let o = one(&all, rnd);
+    let shape = CorruptShape { sure: extra.shape.sure || omens.iter().any(|o| o.name == SURE), ..extra.shape.clone() };
+    let all = vaal_outcomes(pool.game, extra.corruptions, &shape, extra.implicits);
+    let rest = each(&all);
+    let o = if all.iter().all(|o| o.chance.is_none()) { one(&all, rnd) } else { &all[weighted(all.iter().map(|o| o.chance.unwrap_or(rest)), rnd).unwrap_or(0)] };
     let done = CraftItem { corrupted: true, ..item.clone() };
     // As a Rare it is its base, with that base's mods.
     let white = extra.white.filter(|_| item.rarity == Rarity::Unique);
     let as_base = |i: CraftItem| match white { Some((w, _)) => CraftItem { kind: w.kind.clone(), base: w.base.clone(), cannot_roll: w.cannot_roll.clone(), base_room: w.base_room, ..i }, None => i };
     let (item, note) = match o.id {
-        "enchant" | "headhunter" => { let e = roll(one(&o.list, rnd), rnd); let note = format!("Corrupted: gained {e}"); (CraftItem { enchant: Some(e), ..done }, note) }
+        "enchants" => {
+            let e = roll(one(&o.list, rnd), rnd);
+            let next = CraftItem { enchant: Some(e.clone()), enchant2: None, ..done };
+            let left = second_enchants(&next, &o.list);
+            let more = (!left.is_empty()).then(|| roll(one(&left, rnd), rnd));
+            let note = format!("Corrupted: gained {e}{}", more.as_ref().map_or(String::new(), |m| format!(", and {m}")));
+            (CraftItem { enchant2: more, ..next }, note)
+        }
+        "unique" => {
+            let name = one(&o.list, rnd);
+            let next = match extra.made.and_then(|f| f(name)) {
+                // Its own mods, each at a roll of its own.
+                Some(i) => { let mods = i.mods.iter().map(|m| ItemMod { lines: rerolled(m, rnd), ..m.clone() }).collect(); CraftItem { mods, corrupted: true, level: item.level, quality: item.quality, sockets: item.sockets, ..i } }
+                None => CraftItem { gone: Some(Gone::Replaced), ..done },
+            };
+            (next, format!("Corrupted: became {name}"))
+        }
+        "other" => (CraftItem { gone: Some(Gone::Replaced), ..done }, "Corrupted: became another unique, unknown which".into()),
+        "loses" if !item.mods.is_empty() => {
+            let gone = (rnd() * item.mods.len() as f64) as usize;
+            (CraftItem { corrupted: true, ..item.without(gone) }, format!("Corrupted: lost {}", mod_text(&item.mods[gone])))
+        }
+        "enchant" | "headhunter" => { let e = roll(&stolen(one(&o.list, rnd), rnd), rnd); let note = format!("Corrupted: gained {e}"); (CraftItem { enchant: Some(e), ..done }, note) }
         "to-rare" => { let mut i = as_base(CraftItem { rarity: Rarity::Rare, ..done }); for m in &mut i.mods { m.unique = false } (i, "Corrupted: became a Rare".into()) }
         "multiply" => {
-            let mods = item.mods.iter().map(|m| if m.unrevealed { m.clone() } else { multiplied(m, 0.78 + rnd() * 0.44) }).collect();
-            (CraftItem { mods, ..done }, "Corrupted: each modifier's values multiplied (×0.78–1.22)".into())
+            (CraftItem { mods: krangled(item, rnd), ..done }, "Corrupted: each modifier's values multiplied (×0.78–1.22)".into())
         }
         "quality" => { let quality = (item.quality.max(20) + 1 + (rnd() * 3.) as i32).min(23); (CraftItem { quality, ..done }, format!("Corrupted: quality to {quality}%")) }
         "reroll" => {

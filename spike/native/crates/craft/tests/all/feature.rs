@@ -234,6 +234,100 @@ fn entries() {
     }
 }
 
+/// Uses what's in hand on the item as it is now, again and again, until `f` holds.
+fn until_pressed(d: &mut Desk, orb: &str, f: impl Fn(&Bench) -> bool) -> Arc<Bench> {
+    let at = d.bench().at;
+    if !d.bench().action().is_some_and(|a| &*a.id == orb) { d.hand(orb, Do::PickUp(orb.into()), |b| b.action().is_some_and(|a| &*a.id == orb)); }
+    for _ in 0..600 {
+        let b = d.on(orb, Edit::Slam(None));
+        if f(&b) { return b }
+        d.item("back", Do::Go(at));
+    }
+    panic!("{orb}: never in 600 presses")
+}
+fn unique(d: &mut Desk, poe2: bool, name: &str) -> Arc<Bench> {
+    let data = woke_core::GameData::load(&public(), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
+    d.h.act(Do::Entry(data.items_by_ref(woke_core::Namespace::Unique, name).unwrap()[0].clone()));
+    d.until(name, |s| s.bench.as_ref().is_some_and(|b| b.item.name == name)).bench.clone().unwrap()
+}
+fn outcomes(b: &Bench, currency: &str) -> Vec<&'static str> { b.blocks.iter().filter(|x| x.currency == currency).flat_map(|x| &x.outcomes).map(|o| o.id).collect() }
+
+/// What a Vaal Orb does to a few items only, and the currencies that act on a corrupted one.
+#[test]
+fn corrupting_poe2() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    // Headhunter's own enchantment names a modifier, and its list stays in sight once it's corrupted.
+    let b = unique(&mut d, true, "Headhunter");
+    assert!(outcomes(&b, "Vaal Orb").contains(&"headhunter"));
+    let b = until_pressed(&mut d, "vaal", |b| b.item.enchant.as_ref().is_some_and(|e| e.starts_with("When stealing ")));
+    let line = b.item.enchant.clone().unwrap();
+    assert!(woke_craft::special::STOLEN.iter().any(|m| line.starts_with(&format!("When stealing {m}, instead "))), "{line}");
+    assert_eq!(outcomes(&b, "Vaal Orb"), ["headhunter"]);
+    // It turns into another unique, which has mods of its own to work with.
+    unique(&mut d, true, "Guiding Palm of the Heart");
+    let b = until_pressed(&mut d, "vaal", |b| b.item.name == "Palm of the Dreamer");
+    assert!(b.item.corrupted && !b.item.mods.is_empty() && !b.rolls.is_empty());
+    // An Omen of Corruption: never unchanged.
+    d.h.act(Do::Start("Ruby Ring".into(), 82));
+    d.until("ring", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Ruby Ring"));
+    until_pressed(&mut d, "alch", |_| true);
+    let b = d.hand("vaal", Do::PickUp("vaal".into()), |b| b.held);
+    assert!(b.corrupting.outcomes.iter().any(|o| o.id == "none"));
+    let b = d.hand("omen", Do::Omen("Omen of Corruption"), |b| b.omens.iter().any(|o| o.1));
+    assert!(b.corrupting.outcomes.iter().all(|o| o.id != "none"));
+    // Corrupted, a Vaal Siphoner takes one of its modifiers.
+    let b = until_pressed(&mut d, "vaal", |b| b.item.mods.len() > 1);
+    let mods = b.item.mods.len();
+    assert_eq!(until_pressed(&mut d, "siphon", |_| true).item.mods.len(), mods - 1);
+    // An Essence of Insanity's belt gains two enchantments, and only that.
+    d.h.act(Do::Start("Heavy Belt".into(), 82));
+    d.until("belt", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Heavy Belt"));
+    until_pressed(&mut d, "alch", |_| true);
+    d.hand("essence", Do::Essence("Essence of Insanity".into(), Gen::Suffix), |b| b.held);
+    d.on("essence", Edit::Slam(None));
+    let b = until_pressed(&mut d, "vaal", |_| true);
+    assert!(b.item.enchant.is_some() && b.item.enchant2.is_some() && b.item.enchant != b.item.enchant2, "{:?}", b.item.mods);
+    // One of Atziri's Soul Cores: never unchanged.
+    let gloves = d.h.state().unwrap().bases.as_ref().unwrap().all.iter().find(|b| b.category == "Gloves").unwrap().name.clone();
+    d.h.act(Do::Start(gloves.clone(), 82));
+    let b = d.until("gloves", |s| s.bench.as_ref().is_some_and(|b| b.item.base == gloves)).bench.clone().unwrap();
+    d.item("a soul core", Do::Rune(b.runes.iter().find(|r| r.name.starts_with("Atziri's Soul Core of ")).unwrap().name.clone()));
+    assert!(!d.bench().corrupting.outcomes.iter().any(|o| o.id == "none"));
+    // Glimpse of Chaos takes another Vaal Orb once corrupted.
+    unique(&mut d, true, "Glimpse of Chaos");
+    until_pressed(&mut d, "vaal", |b| b.item.enchant.is_some() && b.item.enchant2.is_some());
+    assert!(d.bench().item.corrupted && d.bench().can_use);
+    until_pressed(&mut d, "vaal", |b| b.item.gone.is_some());
+    // An armour piece's enchantments are for its own defences.
+    let armour = |b: &Bench| b.corrupting.outcomes.iter().find(|o| o.id == "enchant").unwrap().list.iter().filter(|l| l.contains("increased ") && (l.contains("Armour") || l.contains("Evasion") || l.contains("Energy Shield"))).cloned().collect::<Vec<_>>();
+    let plate = d.h.state().unwrap().bases.as_ref().unwrap().all.iter().find(|b| b.category == "Body Armour" && b.defences == [woke_craft::setup::Defence::Armour]).unwrap().name.clone();
+    d.h.act(Do::Start(plate.clone(), 82));
+    let b = d.until("plate", |s| s.bench.as_ref().is_some_and(|b| b.item.base == plate)).bench.clone().unwrap();
+    assert!(armour(&b).len() == 1 && !armour(&b)[0].contains("Evasion"), "{:?}", armour(&b));
+    // An Infuser takes 20% quality past it, or corrupts.
+    let b = until_pressed(&mut d, "infuse-armourer", |b| !b.item.corrupted);
+    assert!((21..=22).contains(&b.item.quality));
+}
+#[test]
+fn corrupting_poe1() {
+    let mut d = Desk::new(false, Duration::from_secs(70));
+    // A jewel becomes a unique of its base.
+    d.copy(&find(&copies(false), &["Item Class: Jewels", "Rarity: Rare", "Cobalt Jewel", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified"]));
+    d.until("a jewel", |s| s.bench.is_some());
+    let b = until_pressed(&mut d, "vaal", |b| b.item.rarity == Rarity::Unique);
+    assert!(b.item.corrupted && b.item.base == "Cobalt Jewel" && !b.item.mods.is_empty() && b.stacked(), "{}", b.item.name);
+    // Glimpse of Chaos takes another Vaal Orb once corrupted.
+    unique(&mut d, false, "Glimpse of Chaos");
+    until_pressed(&mut d, "vaal", |b| b.item.gone.is_none() && b.item.rarity == Rarity::Unique);
+    assert!(d.bench().item.corrupted && d.bench().can_use);
+    // A Volatile Vaal Orb: past its range or gone.
+    unique(&mut d, false, "Headhunter");
+    until_pressed(&mut d, "volatile", |b| b.item.gone.is_some());
+    d.item("back", Do::Go(0));
+    let b = until_pressed(&mut d, "volatile", |b| b.item.gone.is_none());
+    assert!(b.item.corrupted);
+}
+
 /// Shut, it lets the game's files go, and has the craft again when it opens.
 #[test]
 fn lets_go() {

@@ -17,7 +17,7 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::places::Placed as _;
 
-fn outcome_ink(id: &str) -> Rgba { match word(id).map(|w| w.1) { Some(Tone::Same) => c(0x8a8070), Some(Tone::Enchant) => c(0xb88ad8), Some(Tone::Values) => c(0xd0a050), Some(Tone::Socket) => c(0x7ab0d8), Some(Tone::Quality) => c(0x8888ff), Some(Tone::Rare) => c(0xe8e070), Some(Tone::Destroyed) => c(0xc0503a), None => MOD_CORRUPTED } }
+fn outcome_ink(id: &str) -> Rgba { match word(id).map(|w| w.1) { Some(Tone::Same) => c(0x8a8070), Some(Tone::Enchant) => c(0xb88ad8), Some(Tone::Values) => c(0xd0a050), Some(Tone::Socket) => c(0x7ab0d8), Some(Tone::Quality) => c(0x8888ff), Some(Tone::Rare) => c(0xe8e070), Some(Tone::Unique) => c(0xd98a4e), Some(Tone::Destroyed) => c(0xc0503a), None => MOD_CORRUPTED } }
 fn title(text: impl Into<SharedString>) -> gpui::Stateful<Div> { head_bar(div().id("head"), LG).bg(HEAD_GROUND).child(text.into()).child(grow()) }
 fn each(o: &CorruptOutcome) -> String { let n = o.list.len(); if o.chances.is_empty() && n > 1 { format!("{n} · each {}", pct(1. / n as f64)) } else { n.to_string() } }
 
@@ -34,7 +34,7 @@ fn outcomes(u: &U, all: &[CorruptOutcome], badge: &'static str, of: Option<&'sta
             .child(div().flex().flex_none().w(wide(80.)).child(tag(ink).child(word(id).map_or(badge, |w| w.0))))
             .child(div().flex().flex_wrap().flex_1().min_w_0().items_center().gap(px(8.)).child(o.label.clone()).when(lists.is_some(), |d| d.child(small(each(o)))));
         div().flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).child(row)
-            .when(open, |d| d.child(div().flex().flex_col().ml(px(26.)).mr(px(8.)).mb(px(8.)).px(px(8.)).py(px(4.)).bg(ca(0, 0.35)).border_1().border_color(LINE).rounded(px(2.)).children(o.list.iter().enumerate().map(|(k, e)| div().flex().items_center().gap(px(8.)).py(px(2.)).body(SM).when(k > 0, |d| d.border_t_1().border_color(ROW_LIT)).child(div().flex_1().min_w_0().child(line(&one_line(e)))).children(o.chances.get(k).map(|p| div().flex_none().num(SM).text_color(DIM).child(pct(*p))))))))
+            .when(open, |d| d.child(div().flex().flex_col().ml(px(26.)).mr(px(8.)).mb(px(8.)).px(px(8.)).py(px(4.)).bg(ca(0, 0.35)).border_1().border_color(LINE).rounded(px(2.)).children(o.list.iter().enumerate().map(|(k, e)| div().flex().items_center().gap(px(8.)).py(px(2.)).body(SM).when(k > 0, |d| d.border_t_1().border_color(ROW_LIT)).child(div().flex_1().min_w_0().map(|d| if id == "unique" { d.child(name_of(("turns", k), e)) } else { d.child(line(&one_line(e))) })).children(o.chances.get(k).map(|p| div().flex_none().num(SM).text_color(DIM).child(pct(*p))))))))
             .into_any_element()
     }).collect()
 }
@@ -85,8 +85,8 @@ pub fn boxes(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) ->
     let what = if has("sac") { "Its enchantment, upgraded" } else if has("cult") { "Its own pool" } else if has("implicit") { "Corrupted implicits" } else { "Corrupted enchantments" };
     let mut shown: Vec<AnyElement> = lists.iter().filter_map(|o| {
         // The search hides rows, not their chances.
-        let rows: Vec<_> = o.list.iter().enumerate().filter(|e| u.matches(e.1)).map(|(k, e)| div().flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).border_t_1().border_color(ROW_LINE).child(lines(e).flex_1()).children(o.chances.get(k).map(|p| div().flex_none().num(SM).text_color(DIM).child(pct(*p))))).collect();
-        (!rows.is_empty()).then(|| group(false).children(rows).into_any_element())
+        let rows: Vec<_> = o.list.iter().enumerate().filter(|e| u.matches(e.1)).map(|(k, e)| div().flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).border_t_1().border_color(ROW_LINE).child(if o.id == "unique" { div().flex_1().min_w_0().child(name_of(("turns", k), e)) } else { lines(e).flex_1() }).children(o.chances.get(k).map(|p| div().flex_none().num(SM).text_color(DIM).child(pct(*p))))).collect();
+        (!rows.is_empty()).then(|| group(false).when(o.id == "unique", |d| d.child(div().px(px(4.)).py(px(3.)).child(small("Uniques it can become")))).children(rows).into_any_element())
     }).collect();
     if shown.is_empty() { shown.push(small(if !lists.is_empty() { "Nothing here with this search." } else if has("implicit") { "No known list of the implicits it can give this item." } else if has("sac") { "It has no corruption enchantment to upgrade." } else { "None known for this item." }).into_any_element()) }
     let count = if let [one] = lists[..] { Some(head_note(each(one), SM)) } else { None };

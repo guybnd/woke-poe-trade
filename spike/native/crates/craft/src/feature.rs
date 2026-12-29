@@ -24,6 +24,7 @@ use crate::steps::Steps;
 use crate::text::RANGE;
 use crate::weapon::implicit_lines;
 use serde_json::{Value, json};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
 use std::sync::Arc;
@@ -187,7 +188,7 @@ impl Rnd {
 
 fn first_step(item: CraftItem, label: &str, note: String) -> Step { Step { item: item.into(), label: label.into(), note, odds: String::new(), used: None, uses: vec![], roll: None } }
 /// A unique has no mod list and numbers of its own: kept apart from its white base's.
-fn key(i: &CraftItem) -> String { if i.rarity == Rarity::Unique { format!("{}|unique", i.base) } else { i.base.clone() } }
+fn key(i: &CraftItem) -> String { if i.rarity == Rarity::Unique { format!("{}|{}", i.base, i.name) } else { i.base.clone() } }
 
 impl Default for Craft { fn default() -> Craft { Craft::new() } }
 impl Craft {
@@ -416,6 +417,7 @@ impl Craft {
         let pool = base.pool.clone();
         if !usable(&i, &p.action, &outcome_of(&i, &pool, &p)) { return false }
         let mut dice = self.rnd.dice();
+        let turned = RefCell::new(None);
         let got = match &p.essence {
             Some(e) => press_essence(&i, &pool, e, &p.action, &p.omens, &mut dice),
             None => {
@@ -424,10 +426,12 @@ impl Craft {
                 let white = if i.rarity == Rarity::Unique { self.clean() } else { None };
                 let white = white.as_deref().and_then(|w| Some((w, &*self.ctx(w)?.pool)));
                 let implicits = kit.extras.implicits.as_ref().map_or(vec![], |f| f.of(&i.class, i.level));
-                press(&i, &pool, &p.action, &p.omens, &mut dice, &Extra { corruptions: &brings.enchants, implicits: &implicits, shape: shape_of(&i, &brings, special), special, target: on, white })
+                let made = |name: &str| { let (item, base) = kit.unique(name)?; turned.replace(Some((key(&item), base))); Some(item) };
+                press(&i, &pool, &p.action, &p.omens, &mut dice, &Extra { corruptions: &brings.enchants, implicits: &implicits, shape: shape_of(&i, &brings, special), special, target: on, white, made: Some(&made) })
             }
         };
         let Some(Pressed { item, note, odds }) = got else { return false };
+        self.bases.extend(turned.into_inner());
         self.push(Step { item: item.into(), label: short_name(&p.action), note, odds, used: Some(p.action.name.clone()), uses: vec![], roll: None });
         true
     }
@@ -464,7 +468,7 @@ impl Craft {
                 self.push(Step { note, odds, ..first_step(next, "Reveal", String::new()) });
             }
             Edit::Roll { at, line, k, value } => {
-                if i.corrupted || i.mods.get(at).and_then(|m| m.lines.get(line)).is_none_or(|l| rolls(l).len() <= k) { return }
+                if i.locked() || i.mods.get(at).and_then(|m| m.lines.get(line)).is_none_or(|l| rolls(l).len() <= k) { return }
                 let from = self.steps.run_from(|s| s.roll == Some((at, line)));
                 if let Some(s) = roll_step(&i, at, line, k, value, from.as_deref()) { self.carry_on(from.is_some(), s) }
             }
@@ -474,8 +478,8 @@ impl Craft {
     // ---- what is shown ----
 
     fn brings(&mut self, kit: &Kit, base: &Base) -> Brings {
-        if let Some((was, b)) = &self.brings && Arc::ptr_eq(&was.pool, &base.pool) { return b.clone() }
-        let b = kit.brings(&base.class, &base.pool);
+        if let Some((was, b)) = &self.brings && Arc::ptr_eq(&was.pool, &base.pool) && was.class == base.class && was.defences() == base.defences() { return b.clone() }
+        let b = kit.brings(base);
         self.brings = Some((base.clone(), b.clone()));
         // Another jewel: the emotion in hand adds what it adds there, or is let go.
         if let Some((name, side)) = self.essence.as_ref().filter(|e| e.emotion.is_some()).map(|e| (e.essence.clone(), e.side)) {
@@ -698,13 +702,13 @@ impl Craft {
                 self.rev += 1;
             }
             Do::Rune(name) => {
-                let Some(r) = self.brings.as_ref().filter(|_| !i.corrupted).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
+                let Some(r) = self.brings.as_ref().filter(|_| !i.locked()).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
                 // The buttons' own rules: a second click can come before they are drawn anew.
                 if free_sockets(&i) == 0 && i.sockets >= self.most_sockets() { return false }
                 self.push(rune_step(&i, &r));
             }
-            Do::Sockets(by) => { if i.corrupted || (by < 0 && free_sockets(&i) == 0) || (by > 0 && i.sockets >= self.most_sockets()) { return false } self.push(socket_step(&i, by)) }
-            Do::EmptySockets => if i.corrupted || i.rune_lines.is_empty() { return false } else { self.push(empty_sockets_step(&i)) },
+            Do::Sockets(by) => { if i.locked() || (by < 0 && free_sockets(&i) == 0) || (by > 0 && i.sockets >= self.most_sockets()) { return false } self.push(socket_step(&i, by)) }
+            Do::EmptySockets => if i.locked() || i.rune_lines.is_empty() { return false } else { self.push(empty_sockets_step(&i)) },
             Do::Anoint(r) => { if refusal(&i).is_some() { return false } self.push(anoint_step(&i, &r)) }
             Do::View(v) => self.view = v,
             Do::Shown(_) | Do::Start(..) | Do::Entry(_) | Do::Left(_) | Do::Fold(_) => {}

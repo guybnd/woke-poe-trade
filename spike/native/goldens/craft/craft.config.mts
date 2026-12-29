@@ -1,4 +1,4 @@
-// What today's Craft and Lab gems work out, for crates/craft. From renderer/:
+// What today's Lab gems work out, for crates/craft. From renderer/:
 //   node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/craft/craft.config.mts
 import path from 'path'
 import { fileURLToPath } from 'url'

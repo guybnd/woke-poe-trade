@@ -2,12 +2,15 @@
 //! (poe2/corruption-special.json: its Vaal Cultivation Orb, Orb of Sacrifice and
 //! Headhunter pages).
 use crate::Random;
-use crate::item::{CraftItem, Gone, ItemMod};
+use crate::item::{CraftItem, Gone, ItemMod, Rarity};
 use crate::pool::Gen;
-use crate::sim::{Pressed, one};
-use crate::text::{re, roll_keep, s};
+use crate::sim::{Pressed, mod_text, one};
+use crate::text::{n, re, roll_keep, s};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
+use woke_base::num::round;
+use woke_core::Game;
+use woke_net::js::num;
 
 #[derive(Deserialize)]
 pub struct SpecialData {
@@ -20,6 +23,43 @@ pub struct SpecialData {
 }
 #[derive(Deserialize)]
 struct Upgrade { text: String, on: Vec<String> }
+
+/// The rare monster modifiers a Headhunter enchantment can name, one of them on each belt, in the
+/// game's order (its IndexableMonsterMods, with the names of ArchnemesisMods; 1.0.1).
+pub const STOLEN: [&str; 73] = [
+    "Extra Fire Damage", "Extra Cold Damage", "Extra Lightning Damage", "Hasted", "Extra Crits", "Stuns", "Armoured", "Evasive", "Extra Energy Shield", "Always Poisons",
+    "Always Bleeds", "Periodically unleashes Fire", "Periodically unleashes Ice", "Periodically unleashes Lightning", "Increased Stun Threshold", "Stun Resistant", "Fire Resistant", "Cold Resistant", "Lightning Resistant", "Breaks Armour",
+    "Accurate", "Extra Chaos Damage", "Regenerates Life", "Additional Projectiles", "Increased Area of Effect", "All Damage Ignites", "All Damage Chills", "All Damage Shocks", "Trail of Fire", "Trail of Ice",
+    "Trail of Lightning", "Slow Resistant", "Crit Resistant", "Chaos Resistant", "Periodic Fire Explosions", "Periodic Cold Explosions", "Periodic Lightning Explosions", "Periodic Elemental Explosions", "Extra Physical Damage Aura", "Haste Aura",
+    "Energy Shield Aura", "Elemental Resistance Aura", "Temporal Bubble", "Hinder Aura", "Prevents Recovery Above 50%", "Periodic Invulnerability Aura", "Siphons Mana and Deals Lightning Damage", "Heals Allies and Suppresses Foe Recovery", "Siphons Flask Charges", "Reviving Minions",
+    "Damage Taken From Minions First", "Shroud Walker", "Periodically Enrages", "Explodes Nearby Corpses", "Lightning Mirage When Hit", "Magma Barrier", "Conjures Ice Prisons", "Conjures Flamewalls", "Conjures Lightning Storms", "Volatile Crystals",
+    "Volatile Plants", "Volatile Crag", "Proximal Tangibility", "Bombardier", "Soul Eater", "Empowered Periodic Invulnerability Aura", "Siphons Mana and Deals Lightning Damage", "Empowered Reviving Minions", "Shroud Walker", "Enraged",
+    "Lightning Mirages When Hit", "Empowering Volatile Plants", "Empowering Volatile Crag",
+];
+/// The data has the modifier's place in that list; this is what stands there until one is rolled.
+const ANY_STOLEN: &str = "a certain modifier";
+pub fn stealing(line: &str) -> String { line.replace("(1-73)", ANY_STOLEN) }
+pub fn stolen(line: &str, rnd: Random) -> String { if line.contains(ANY_STOLEN) { line.replace(ANY_STOLEN, one(&STOLEN, rnd)) } else { line.into() } }
+
+/// The uniques only a Vaal Orb makes, and of what: a PoE 1 jewel that isn't unique becomes one of its
+/// base's (Maxroll), a few uniques have their own (poedb, poe2db). The chance, where players counted it.
+pub fn turns(item: &CraftItem) -> (&'static [&'static str], Option<f64>) {
+    if item.rarity == Rarity::Unique {
+        return match (item.game, item.name.as_str()) {
+            (Game::Poe2, "Guiding Palm of the Heart" | "Guiding Palm of the Eye" | "Guiding Palm of the Mind") => (&["Palm of the Dreamer"], Some(0.027)),
+            (Game::Poe1, "Tear of Purity") => (&["Blood of Corruption"], None),
+            (Game::Poe1, "Voll's Vision") => (&["Malachai's Vision"], None),
+            _ => (&[], None),
+        };
+    }
+    if item.game != Game::Poe1 { return (&[], None) }
+    (match item.base.as_str() {
+        "Crimson Jewel" => &["Atziri's Reign", "Efficient Training", "Energised Armour", "Fragility", "Inertia", "Rain of Splinters"],
+        "Cobalt Jewel" => &["Brute Force Solution", "Energy From Within", "Fertile Mind", "Fevered Mind", "Fortress Covenant", "Healthy Mind", "Powerlessness", "Reckless Defence", "To Dust"],
+        "Viridian Jewel" => &["Careful Planning", "Chill of Corruption", "Fluid Motion", "Hidden Potential", "Pacifism", "Quickening Covenant", "Seething Fury", "Self-Flagellation", "The Golden Rule"],
+        _ => &[],
+    }, None)
+}
 
 /// 1.0: the Vaal Cultivation Orb can no longer remove this one.
 fn stays(line: &str) -> bool { line.to_lowercase().contains("lose all power charges on reaching maximum") }
@@ -89,4 +129,22 @@ pub fn sacrifice(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> O
         note: if up.is_some() { format!("Orb of Sacrifice: {} upgraded, a modifier removed", re!(r"\(.*?\)").replace_all(now, "")) } else { "Orb of Sacrifice: a modifier removed, enchantment upgraded, unknown to what".into() },
         odds: if can.is_empty() { String::new() } else { format!("Which modifier: 1 in {}", can.len()) },
     })
+}
+
+/// A Vaal Siphoner once it has its kills: a random modifier gone (the game's own text), the other
+/// numbers anywhere from what they are to 10% past their best (poe2db).
+pub fn siphon(item: &CraftItem, rnd: Random) -> Option<Pressed> {
+    let can: Vec<usize> = item.mods.iter().enumerate().filter(|(_, m)| !m.fractured && !m.unrevealed).map(|m| m.0).collect();
+    if can.is_empty() { return None }
+    let gone = *one(&can, rnd);
+    let mut next = item.without(gone);
+    for l in next.mods.iter_mut().flat_map(|m| &mut m.lines) { *l = improved(l, rnd) }
+    Some(Pressed { item: next, note: format!("Vaal Siphoner: {} gone, the others' numbers up", mod_text(&item.mods[gone])), odds: format!("Which modifier: 1 in {}", can.len()) })
+}
+fn improved(line: &str, rnd: Random) -> String {
+    re!(r"([0-9]+(?:\.[0-9]+)?)(\(([0-9]+(?:\.[0-9]+)?)-([0-9]+(?:\.[0-9]+)?)\))").replace_all(line, |c: &regex::Captures| {
+        let (now, best) = (n(&c[1]), n(&c[3]).max(n(&c[4])) * 1.1);
+        let f = if c[2].contains('.') { 10f64.powi(c[3].split('.').nth(1).map_or(1, str::len) as i32) } else { 1. };
+        format!("{}{}", num((round((now + rnd() * (best - now).max(0.)) * f) / f).max(now)), &c[2])
+    }).into_owned()
 }

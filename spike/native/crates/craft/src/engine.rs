@@ -15,6 +15,8 @@ use woke_core::Game;
 fn is_jewel(kind: &str) -> bool { kind.contains("Jewel") || matches!(kind.strip_prefix("Time-Lost_").unwrap_or(kind), "Ruby" | "Emerald" | "Sapphire" | "Diamond") }
 /// PoE 2's flasks and charms are never Rare. (PoE 1's flasks have no mod list here.)
 pub fn magic_only(kind: Option<&str>) -> bool { matches!(kind, Some("Life_Flasks" | "Mana_Flasks" | "Charms")) }
+/// The quality a Vaal Infuser stops at.
+pub const INFUSED: i32 = 30;
 const NO_RARE: &str = "Flasks and charms can't be Rare: they are Normal, Magic or Unique only.";
 
 fn limits_of(rarity: Rarity, kind: Option<&str>) -> Sides<i32> {
@@ -265,23 +267,23 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
     match action.op {
         Op::Architect => {
             if !item.corrupted { return o.refuse("Takes a corrupted item.") }
-            if item.enchant2.is_some() { return o.refuse("Already corrupted twice.") }
+            if item.enchant2.is_some() { return o.refuse(if item.twice() { "Already corrupted twice." } else { "Already has two corruption enchantments." }) }
             o.mode = Mode::None;
             o.notes.push("Half the time a second corruption enchantment, half the time the item is destroyed (guides; GGG publishes no odds).".into());
             return o;
         }
-        Op::Cultivate | Op::Sacrifice => {
+        Op::Cultivate | Op::Sacrifice | Op::Siphon => {
             if !item.corrupted { return o.refuse("Takes a corrupted item.") }
             if !action.takes.contains(&item.rarity) { return o.refuse(format!("Takes a {} item.", takes(action))) }
             if action.classes.is_some_and(|c| !c.takes(&item.class)) { return o.refuse(format!("Doesn't take {}.", class_word(item))) }
             if action.op == Op::Sacrifice && item.enchant.is_none() { return o.refuse("Needs a corruption enchantment to upgrade.") }
             o.mode = Mode::None;
-            o.notes.push(if action.op == Op::Cultivate { "A Vaal unique: 1 or 2 of its modifiers replaced from its own pool. Any other unique: replaced by another corrupted unique of its class." } else { "Upgrades its corruption enchantment and removes a random modifier." }.into());
+            o.notes.push(if action.op == Op::Cultivate { "A Vaal unique: 1 or 2 of its modifiers replaced from its own pool. Any other unique: replaced by another corrupted unique of its class." } else if action.op == Op::Siphon { "After its kills (how many isn't published), a random modifier is gone and the others' numbers rise, to 10% past their best." } else { "Upgrades its corruption enchantment and removes a random modifier." }.into());
             return o;
         }
         _ => {}
     }
-    if item.corrupted { return o.refuse("The item is corrupted: no currency changes it.") }
+    if item.locked() { return o.refuse("The item is corrupted: no currency changes it.") }
     if item.mirrored { return o.refuse("The item is mirrored: it can't be changed.") }
     if !action.takes.contains(&item.rarity) { return o.refuse(format!("Takes a {} item; this one is {}.", takes(action), item.rarity.name())) }
     if o.rarity == Rarity::Rare && item.rarity != Rarity::Rare && magic_only(kind) { return o.refuse(NO_RARE) }
@@ -452,7 +454,20 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             o
         }
         Op::Essence => o.refuse("Pick an essence from the essence list."),
-        Op::Architect | Op::Cultivate | Op::Sacrifice | Op::Forgemark => o,
+        Op::Infuse => {
+            if item.quality < 20 { return o.refuse(format!("Takes an item at its maximum quality: 20% or more; this one has {}%.", item.quality)) }
+            if item.quality >= INFUSED { return o.refuse(format!("Its quality is at {INFUSED}%, the most an Infuser gives.")) }
+            o.mode = Mode::None;
+            o.notes.push(format!("Adds 1 or 2% quality, up to {INFUSED}%, or corrupts the item (Maxroll). How often isn't published."));
+            o
+        }
+        Op::Volatile => {
+            if item.class.ends_with("Jewels") { return o.refuse("Takes unique equipment, not jewels.") }
+            o.mode = Mode::None;
+            o.notes.push("Randomises its values, past their range by players' reports, or destroys it. How often isn't published.".into());
+            o
+        }
+        Op::Architect | Op::Cultivate | Op::Sacrifice | Op::Siphon | Op::Forgemark => o,
     }
 }
 
@@ -549,7 +564,7 @@ pub fn essence_sides<'a>(mods: impl IntoIterator<Item = &'a ItemMod> + Clone, li
 /// An essence's: its own mod, and what it takes or rolls besides.
 pub fn essence_outcome(item: &CraftItem, pool: &ModPool, e: &Essence, action: &Action, omens: &[Omen]) -> Outcome {
     let mut o = Outcome { action: action.clone(), omens: omens.to_vec(), why: None, destructive: false, rarity: action.becomes.unwrap_or(item.rarity), mode: Mode::None, adds: Sides::default(), removes: vec![], forced: Some(e.clone()), unknown: 0, notes: vec![], says: vec![] };
-    if item.corrupted { return o.refuse("The item is corrupted: no currency changes it.") }
+    if item.locked() { return o.refuse("The item is corrupted: no currency changes it.") }
     if item.mirrored { return o.refuse("The item is mirrored: it can't be changed.") }
     if e.emotion.is_some() { return emotion_outcome(o, item, e) }
     let either = |join: &str, a: &str| e.sides.iter().map(|g| format!("{a}{}", g.word())).collect::<Vec<_>>().join(join);

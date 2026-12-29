@@ -1,6 +1,6 @@
 //! Craft: press currency on an item and see every mod it can get, with its
 //! chance. Lab gems: what the Divine Font is worth. The rules are plain
-//! functions, checked against today's app (goldens/craft); no drawing in them.
+//! functions, checked against what they gave before (goldens/craft); no drawing in them.
 pub mod actions;
 pub mod anoint;
 pub mod bench;

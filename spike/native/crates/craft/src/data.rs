@@ -69,6 +69,10 @@ impl Extras {
         }
         out
     }
-    /// The corruption enchantments an item class can get.
-    pub fn enchants(&self, class: &str) -> Vec<String> { self.enchants.iter().filter(|e| e.on.contains_key(class)).map(|e| e.text.clone()).collect() }
+    /// The corruption enchantments an item class can get. `has`: which defences the piece has, where
+    /// known: "increased Armour" is only for a piece with Armour alone.
+    pub fn enchants(&self, class: &str, has: Option<[bool; 3]>) -> Vec<String> {
+        let tag = has.and_then(|h| Some(match h { [true, false, false] => "str_armour", [false, true, false] => "dex_armour", [false, false, true] => "int_armour", [true, true, false] => "str_dex_armour", [true, false, true] => "str_int_armour", [false, true, true] => "dex_int_armour", _ => return None }));
+        self.enchants.iter().filter(|e| e.on.get(class).is_some_and(|only| match (only, tag) { (Some(only), Some(tag)) if only.contains("_armour") => only.split(',').any(|t| t == tag), _ => true })).map(|e| e.text.clone()).collect()
+    }
 }

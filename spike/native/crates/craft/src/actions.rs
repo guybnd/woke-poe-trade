@@ -23,6 +23,9 @@ pub enum Op {
     /** Architect's Orb: a second enchantment on a corrupted item, or it's destroyed. */ Architect,
     /** Vaal Cultivation Orb: a corrupted Vaal unique's mods from its own pool. */ Cultivate,
     /** Orb of Sacrifice: a corrupted rare's enchantment upgraded, a mod gone. */ Sacrifice,
+    /** Vaal Siphoner: a corrupted rare's mod gone, the others' numbers up. */ Siphon,
+    /** A Vaal Infuser: quality past 20%, or the item is corrupted. */ Infuse,
+    /** Volatile Vaal Orb (PoE 1): a unique's numbers past their range, or it's destroyed. */ Volatile,
     /** An essence, alloy or Liquid Emotion: its own mod. */ Essence,
     /** An abyssal bone: an unrevealed desecrated mod. */ Desecrate,
     /** A Forgemark on the mod you click: the Reforging Bench turns every mark into a fractured mod. */ Forgemark,
@@ -36,6 +39,9 @@ pub struct Classes { are: &'static [&'static [&'static str]], have: &'static [&'
 impl Classes { pub fn takes(&self, class: &str) -> bool { self.are.iter().any(|l| l.contains(&class)) || self.have.iter().any(|w| class.contains(w)) } }
 const HELD: &[&str] = &["Bows", "Crossbows", "Wands", "Staves", "Sceptres", "Quarterstaves", "Flails", "Daggers", "Spears", "Claws", "Talismans", "Traps"];
 const BLADES: &[&str] = &["Mace", "Sword", "Axe"];
+const CASTER: &[&str] = &["Wands", "Staves", "Sceptres"];
+const MARTIAL: &[&str] = &["Bows", "Crossbows", "Quarterstaves", "Flails", "Daggers", "Spears", "Claws", "Talismans"];
+const JEWELLERY: &[&[&str]] = &[&["Amulets", "Rings", "Belts"]];
 const WORN: &[&str] = &["Body Armours", "Helmets", "Gloves", "Boots", "Shields", "Bucklers", "Foci"];
 
 #[derive(Clone, Debug)]
@@ -93,7 +99,7 @@ fn tiered(out: &mut Vec<Action>, a: Action, greater: i32, perfect: i32) {
 
 fn poe2() -> Vec<Action> {
     let basic = |id, name, takes, op, text| Action::new(Poe2, id, name, Group::Basic, takes, op, text);
-    let other = |id, name, takes, op, text| Action::new(Poe2, id, name, Group::Other, takes, op, text);
+    let other = |id: &str, name: &str, takes, op, text: &str| Action::new(Poe2, id, name, Group::Other, takes, op, text);
     const ALL: &[Rarity] = &[Normal, Magic, Rare, Unique];
     let mut out = vec![];
     tiered(&mut out, Action { becomes: Some(Magic), count: Some(1), ..basic("transmute", "Orb of Transmutation", &[Normal], Op::Add, "Upgrades a Normal item to a Magic item with 1 modifier") }, 44, 70);
@@ -109,7 +115,11 @@ fn poe2() -> Vec<Action> {
         other("vaal", "Vaal Orb", ALL, Op::Corrupt, "Corrupts an item, modifying it unpredictably"),
         other("architect", "Architect's Orb", ALL, Op::Architect, "Modifies a Corrupted Equipment or Jewel item unpredictably or destroys it"),
         other("cultivate", "Vaal Cultivation Orb", &[Unique], Op::Cultivate, "Replaces up to 2 modifiers on a Corrupted Vaal Unique; replaces other Uniques with a Corrupted Unique of the same Item Class"),
+        Action { classes: Some(Classes { are: JEWELLERY, have: &[] }), ..other("siphon", "Vaal Siphoner", &[Rare], Op::Siphon, "Once a Corrupted Rare Jewellery item has its kills: siphons a random modifier and improves the others' values") },
     ]);
+    for (id, name, are, have, what) in [("arcanist", "Vaal Arcanist's Infuser", &[CASTER][..], &[][..], "a Wand, Staff or Sceptre"), ("armourer", "Vaal Armourer's Infuser", &[WORN], &[], "an Armour"), ("blacksmith", "Vaal Blacksmith's Infuser", &[MARTIAL], BLADES, "a Martial Weapon")] {
+        out.push(Action { classes: Some(Classes { are, have }), ..other(&format!("infuse-{id}"), name, ALL, Op::Infuse, &format!("Improves the quality of {what} past its maximum, up to 30%, with a chance of Corrupting it")) });
+    }
     const SACRIFICES: [(&str, &[&[&str]], &[&str]); 4] = [("Kamasa", &[&["Amulets", "Rings", "Belts"]], &[]), ("Kopec", &[WORN], &[]), ("Yaomac", &[&["Quivers"], HELD], BLADES), ("Yugul", &[&["Jewels"]], &[])];
     for (who, are, have) in SACRIFICES {
         out.push(Action { classes: Some(Classes { are, have }), ..Action::new(Poe2, &format!("sacrifice-{}", who.to_lowercase()), &format!("{who}'s Orb of Sacrifice"), Group::Other, &[Rare], Op::Sacrifice, "Upgrades a Corruption Enchantment and removes a random Modifier") });
@@ -166,6 +176,7 @@ fn poe1() -> Vec<Action> {
         Action { becomes: Some(Normal), ..other("scour", "Orb of Scouring", &[Magic, Rare], Op::Clear, "Removes all modifiers from an item") },
         other("divine", "Divine Orb", &[Magic, Rare, Unique], Op::Values, "Randomises the numeric values of the random modifiers on an item"),
         other("vaal", "Vaal Orb", &[Normal, Magic, Rare, Unique], Op::Corrupt, "Corrupts an item, modifying it unpredictably"),
+        other("volatile", "Volatile Vaal Orb", &[Unique], Op::Volatile, "Randomises the values of a unique equipment's modifiers and corrupts it, or destroys it"),
     ]
 }
 
@@ -201,6 +212,7 @@ static OMENS: LazyLock<Vec<Omen>> = LazyLock::new(|| {
         Omen { side: S, ..o("Omen of Dextral Crystallisation", &["essence"], "A Perfect or corrupted essence removes only a suffix") },
         Omen { side: P, ..o("Omen of Sinistral Necromancy", &["bone"], "An abyssal bone adds only a prefix") },
         Omen { side: S, ..o("Omen of Dextral Necromancy", &["bone"], "An abyssal bone adds only a suffix") },
+        o("Omen of Corruption", &["vaal"], "Vaal Orb always changes the item"),
         // Which lord each guarantees: the omens' own text (poe2db, 1.0).
         Omen { lord: Some("Ulaman"), ..o("Omen of the Sovereign", &["bone"], "A bone on a weapon or jewellery reveals only Ulaman modifiers") },
         Omen { lord: Some("Amanamu"), ..o("Omen of the Liege", &["bone"], "A bone on a weapon or jewellery reveals only Amanamu modifiers") },

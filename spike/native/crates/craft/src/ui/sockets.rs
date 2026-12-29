@@ -40,16 +40,16 @@ pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut Ap
     let fold = if scroll.is_some() { Fold::Part(Part::Sockets) } else { Fold::UniqueSockets };
     let open = u.s.folds.open(&fold);
     let (free, max) = (free_sockets(i), b.steps[0].item.sockets.max(MAX_SOCKETS));
-    let (less, more) = (!i.corrupted && free > 0, !i.corrupted && i.sockets < max);
+    let (less, more) = (!i.locked() && free > 0, !i.locked() && i.sockets < max);
     let head = head_bar(div().placed("sockets-head"), LG).when(!open, |d| d.border_color(NONE)).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.text_color(GOLD_HI)).on_click(u.click(move || Do::Fold(fold.clone()))).child(caret(open)).child("Socketed").child(grow())
         .child(icon_button("socket-less", '\u{f068}', "Take a free socket off").off(!less).when(less, |d| d.on_click(u.click(|| Do::Sockets(-1)))))
         .child(div().placed("socket-count").px(px(8.)).border_1().border_color(LINE).bg(ca(0, 0.3)).num(SM).text_color(FG).child(format!("{}/{}", i.sockets - free, i.sockets)).tooltip(tip(format!("{free} of {} sockets free. Hover a rune to see it on the item and the DPS change.", i.sockets))))
         .child(icon_button("socket-more", '\u{f067}', format!("Add a socket (up to {max}; most gear has 1 or 2, a Vaal Orb can add one)")).off(!more).when(more, |d| d.on_click(u.click(|| Do::Sockets(1)))));
     let body = open.then(|| {
-        let says = if i.corrupted { Some("Corrupted: no rune can be added now. Uncorrupt it above to try some.") }
+        let says = if i.locked() { Some("Corrupted: no rune can be added now. Uncorrupt it above to try some.") }
             else if !i.rune_lines.is_empty() { Some("Has runes the copy doesn't name. Add a socket, or take them out.") }
             else { None };
-        let can_out = !i.corrupted;
+        let can_out = !i.locked();
         let holds = div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).min_h(px(24.)).body(MD).when(i.runes.is_empty() && i.rune_lines.is_empty(), |d| d.text_color(DIM).child("No rune in it"))
             .children(i.runes.iter().enumerate().map(|(n, r)| div().flex().items_center().gap(px(4.)).child(pic(r, 18., '\u{f3a5}')).child(name_of(("held-rune", n), r)).child(icon_button(("unsocket", n), '\u{f00d}', "Take it out").off(!can_out).when(can_out, |d| d.on_click(u.edit(move || Edit::Unsocket(n)))))))
             .when(!i.rune_lines.is_empty(), |d| d.child(button("runes-out").reach().child("Take out its runes").off(!can_out).tooltip(tip("The copy doesn't say which runes it holds, so they come out together")).when(can_out, |d| d.on_click(u.click(|| Do::EmptySockets)))));
@@ -57,7 +57,7 @@ pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut Ap
         let across = ((width / COLUMN) as usize).max(1);
         // On a unique, runes that only change crafting fold away at the end.
         let away = |r: &Rune| i.rarity == Rarity::Unique && r.craft_only();
-        let puts = !i.corrupted && (free > 0 || i.sockets < max);
+        let puts = !i.locked() && (free > 0 || i.sockets < max);
         let rune = |r: &Rune| {
             let (name, hover) = (r.name.clone(), r.name.clone());
             div().placed(SharedString::from(format!("rune-{}", r.name))).flex().flex_1().min_w_0().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).body(MD).hover(|s| s.bg(ROW_LIT)).on_hover(u.over(|o| &mut o.rune, hover))
