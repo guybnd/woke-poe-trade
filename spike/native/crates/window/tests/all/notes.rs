@@ -58,6 +58,13 @@ fn a_note_outlives_its_window(cx: &mut TestAppContext) {
         assert_eq!(took().len(), 1);
         act!(|a, _, cx| a.see(true, cx));
         assert!(took().is_empty());
+        // One with a way on has nothing to take back, for Ctrl + Z neither, and goes on as words alone.
+        made.borrow()[0].clone().update(cx, |_, cx| cx.emit(Say::Door("sign in first".into(), "Sign in".into(), on(|(), _, _| ()))));
+        cx.run_until_parked();
+        act!(|a, _, cx| { assert!(a.undo_since(cx).is_none()); a.see(false, cx) });
+        let had = took();
+        assert!(had.len() == 1 && had[0].text == "sign in first" && had[0].undo.is_none());
+        act!(|a, _, cx| a.see(true, cx));
         // Only its bar is left.
         say!(0, "small");
         made.borrow()[0].clone().update(cx, |_, cx| cx.emit(Say::Small(true)));

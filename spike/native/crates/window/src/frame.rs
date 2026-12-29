@@ -43,7 +43,7 @@ pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** 
 /// The mouse is down on the title bar (None) or on edges.
 #[derive(Clone, Copy)]
 struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
-struct Note { n: u64, text: SharedString, undo: Option<On<()>>, since: Instant, _ends: Task<()> }
+struct Note { n: u64, text: SharedString, undo: Option<On<()>>, door: Option<(SharedString, On<()>)>, since: Instant, _ends: Task<()> }
 /// A note whose window went before its time was up: whoever draws the windows shows it on, since its Undo is wanted most then.
 #[derive(Clone)]
 pub struct NoteLeft { pub text: SharedString, pub undo: Option<On<()>>, /** When it came up. */ pub since: Instant, /** What it has still to go. */ pub stays: Duration }
@@ -97,7 +97,7 @@ fn zoom_of(s: Screen) -> f64 { f64::from(woke_ui::look::now().panel_zoom(s.h as 
 impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
-        let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
+        let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), None, cx))];
         Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, under: 0., choosing: false, back_free: false, note: None, noted_so_far: 0, next_time: None, up: false, in_sight: false, _heard }
     }
     fn zoom(&self, cx: &App) -> f64 { self.body.zoom(cx).map_or_else(|| zoom_of(self.screen), f64::from) }
@@ -164,7 +164,8 @@ impl Frame {
             Say::Small(on) => self.small(*on, cx),
             Say::ToGame => cx.emit(FrameEvent::ToGame),
             Say::Settings => cx.emit(FrameEvent::Settings),
-            Say::Note(text, undo) => self.note(text.clone(), undo.clone(), cx),
+            Say::Note(text, undo) => self.note(text.clone(), undo.clone(), None, cx),
+            Say::Door(text, word, go) => self.note(text.clone(), None, Some((word.clone(), go.clone())), cx),
         }
     }
     fn shut(&mut self, undo: bool, cx: &mut Context<Self>) { if !self.asks(cx) { cx.emit(FrameEvent::Shut { undo }) } }
@@ -203,14 +204,14 @@ impl Frame {
         if !stays.is_zero() { cx.emit(FrameEvent::Left(NoteLeft { text: n.text, undo: n.undo, since: n.since, stays })) }
     }
     pub(crate) fn shown_again(&self, cx: &mut Context<Self>) { if self.in_sight { self.body.shown(true, cx) } }
-    fn note(&mut self, text: SharedString, undo: Option<On<()>>, cx: &mut Context<Self>) {
+    fn note(&mut self, text: SharedString, undo: Option<On<()>>, door: Option<(SharedString, On<()>)>, cx: &mut Context<Self>) {
         let since = Instant::now();
         let _ends = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(NOTE).await;
             let _ = this.update(cx, |f, cx| { f.note = None; cx.notify() });
         });
         self.noted_so_far += 1;
-        self.note = Some(Note { n: self.noted_so_far, text, undo, since, _ends });
+        self.note = Some(Note { n: self.noted_so_far, text, undo, door, since, _ends });
         if self.in_sight { cx.emit(FrameEvent::Noted) }
         self.leave_note(cx);
         cx.notify();
@@ -478,12 +479,14 @@ impl Frame {
     fn note_drawn(&self, high: f64, (over, under): (f64, f64), cx: &mut Context<Self>) -> Option<Div> {
         let n = self.note.as_ref()?;
         let undo = n.undo.is_some().then(|| undo_word("note-undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
+        let door = n.door.clone().map(|(word, go)| div().placed("note-door").relative().flex_none().px(px(4.)).text_color(ACCENT).font_weight(gpui::FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.underline()).child(word)
+            .on_click(cx.listener(move |f, _, w, cx| { f.note = None; cx.notify(); let go = go.clone(); w.defer(cx, move |w, cx| go((), w, cx)); })));
         let (cell, me) = (self.noted.clone(), cx.entity().downgrade());
         // A page of a window behind it makes way for it, its border too.
         let told = canvas(move |b, w, cx| { let b = b.map(|v| v * w.zoom()); if cell.replace(b) != b { w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) } }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
         let place = div().absolute().left(px(INSET)).right(px(INSET)).flex().justify_center();
         let place = if high >= SHORT || over.max(under) < NOTE_ROOM { place.bottom(px(20.)) } else if under >= NOTE_ROOM { place.top(relative(1.)).pt(px(4.)) } else { place.bottom(relative(1.)).pb(px(24.)) };
-        Some(place.child(note(n.text.clone(), undo).placed("note").occlude().child(div().absolute().inset_0().child(crate::site::over()).child(told))))
+        Some(place.child(note(n.text.clone(), undo).children(door).placed("note").occlude().child(div().absolute().inset_0().child(crate::site::over()).child(told))))
     }
 }
 /// The title bar's own buttons, and the space between a title's letters.

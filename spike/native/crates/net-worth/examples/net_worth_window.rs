@@ -255,6 +255,18 @@ fn tabs(p: &mut Play) {
     p.r.shot("tabs-counted");
     p.set("poe2View", "listed".into());
     p.r.shot("tabs-listed");
+    // Signed out by now: the note says so, and its button signs in.
+    p.app.says.lock().unwrap().extend([("no-tabs".into(), json!("sign in to pathofexile.com first")), ("stash-sign-in".into(), json!({}))]);
+    let tab = p.h.state().unwrap().sync.as_ref().unwrap().tabs.iter().find(|t| t.on).unwrap().name.to_string();
+    p.h.act(Do::CountTab { name: tab, on: false });
+    p.until("it says to sign in", |s| s.note.as_ref().is_some_and(|n| n.sign_in));
+    p.r.wait("note-door");
+    p.r.shot("tabs-sign-in");
+    p.r.click("note-door");
+    let end = Instant::now() + Duration::from_secs(8);
+    while !p.app.asked.lock().unwrap().iter().any(|a| a.0 == "stash-sign-in") { assert!(Instant::now() < end, "the button signs in"); p.r.settle() }
+    assert!(!p.r.any("note-door"));
+    p.app.says.lock().unwrap().remove("no-tabs");
     p.set("poe2View", "stash".into());
     p.r.click("choose-tabs");
     p.r.click("tabs-all");
