@@ -5,4 +5,5 @@ mod around;
 mod base;
 mod compose;
 mod drops;
+mod high_roll;
 mod saved;

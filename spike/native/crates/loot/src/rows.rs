@@ -51,6 +51,8 @@ pub struct Row {
     pub top: Option<Str>,
     pub of: Option<usize>,
     pub pool: Option<Arc<Pool>>,
+    /// Of a High variance base: its uniques whose roll sets their price.
+    pub rolls: Vec<Str>,
     pub size: Option<(u8, u8)>,
     pub bt: Option<Str>,
     /// A Wombgift: the item level poe.ninja's row for it is listed at ("40").
@@ -82,6 +84,7 @@ impl Row {
             top: None,
             of: None,
             pool: None,
+            rolls: Vec::new(),
             size: None,
             bt: None,
             level: None,
@@ -531,13 +534,13 @@ fn uniques(s: &mut Rows) {
     let mut tiers: Vec<(Str, Cat, Vec<(&crate::lists::UniqueBase, Option<Point>)>)> = vec![];
     for b in &cx.uniques.list {
         let p = s.look.get(&UNIQUES, &b.base);
-        if !p.as_ref().is_some_and(|p| p.chaos > 0.0) && b.guess.is_none() {
+        if !p.as_ref().is_some_and(|p| p.chaos > 0.0) && b.guess.is_none() && (!b.picked || crafted2(&b.base)) {
             continue;
         }
-        let (tier, cat) = if b.guess.is_some_and(|g| g.early) {
-            (l!("ownearly"), Cat::Uniqearly)
-        } else if b.variable {
+        let (tier, cat) = if !b.variable.is_empty() {
             (l!("ownvar"), Cat::Uniqvar)
+        } else if b.guess.is_some_and(|g| g.early) {
+            (l!("ownearly"), Cat::Uniqearly)
         } else {
             (l!("own"), Cat::Uniqplain)
         };
@@ -552,6 +555,20 @@ fn uniques(s: &mut Rows) {
             if s.has(name) {
                 continue;
             }
+            // Those a boss keeps to itself aren't what this base drops.
+            let mut rolls = if ucat == Cat::Uniqvar { b.variable.clone() } else { vec![] };
+            let pool = p.as_ref().and_then(|p| p.pool.as_ref());
+            if let Some(pool) = pool {
+                rolls.retain(|n| pool.uniques.iter().any(|u| u.name == *n && !u.boss && !u.no_drop));
+            }
+            // None left: a base like any other.
+            let ucat = if ucat != Cat::Uniqvar || pool.is_none() || !rolls.is_empty() {
+                ucat
+            } else if b.guess.is_some_and(|g| g.early) {
+                Cat::Uniqearly
+            } else {
+                Cat::Uniqplain
+            };
             let early = ucat == Cat::Uniqearly;
             let guess = b.guess.map_or(1.0, |g| if early { g.chaos.max(g.first) } else { g.chaos });
             let (mut chaos, est) = priced(&p, guess);
@@ -565,7 +582,7 @@ fn uniques(s: &mut Rows) {
                 Cat::Uniqcraft2
             } else if p.no_world {
                 Cat::Uniqboss
-            } else if p.pool.is_some() && p.boss && !early {
+            } else if p.pool.is_some() && p.boss && ucat == Cat::Uniqplain {
                 Cat::Uniqbossmix
             } else {
                 ucat
@@ -576,6 +593,9 @@ fn uniques(s: &mut Rows) {
             let mut r = Row::new(name.clone(), UNIQUE_CLS, l!("uniques"), cat);
             s.price(&mut r, chaos, est);
             r.tier = tier.clone();
+            if cat == Cat::Uniqvar {
+                r.rolls = rolls;
+            }
             r.size = cx.items.get(Ns::Item, name).map(|i| (i.w, i.h));
             if let Some(pool) = p.pool {
                 r.of = Some(pool.of);

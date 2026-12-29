@@ -10,6 +10,9 @@ export async function useLootGame () {
       ['mythic2', 'POE2_MYTHIC', L(S)],
       ['league-classes', 'TEMPLE_ROOMS', L(S)],
       ['@/web/woke/shared/variable-uniques', 'VARIABLE_UNIQUE_NAMES', L(S)],
+      ['@/web/woke/shared/variable-uniques-poe2', 'VARIABLE_UNIQUE_NAMES_POE2', L(S)],
+      ['@/web/woke/shared/high-roll-uniques', 'HIGH_ROLL_UNIQUES', L(S)],
+      ['@/web/woke/shared/high-roll-uniques', 'HIGH_ROLL_UNIQUES_POE2', L(S)],
       ['@/web/woke/search/lookups/gem-drops', 'GEM_DROPS', { rs: L(S).rs, put: v => L(S).put(Object.keys(v).filter(k => v[k].voidstone)) }, 'VOIDSTONE_GEMS'],
       ['jewel-classes', 'CLUSTER_ROWS', L(R('ClusterRow', { size: ['size', S], name: ['name', S], bts: ['bts', L(S)], guess: ['guess', F], passives: ['passives', { rs: '', put: (v: number[]) => `(${v.map(F.put).join(', ')})` }], ilvl: ['ilvl', { rs: '', put: (v: number[]) => `(${v.map(F.put).join(', ')})` }], conds: ['conds', L(C)] }))],
       // Size and enchantment text to the node's name.

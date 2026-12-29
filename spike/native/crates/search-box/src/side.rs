@@ -78,6 +78,7 @@ impl SearchBox {
                     if let Some(d) = &d {
                         let why = self.given.as_ref().map(|g| g.prices_say()).filter(|s| matches!(s.0, Price::Loading | Price::Guesses | Price::None)).map_or("poe.ninja has no saved price for this.".to_string(), |s| format!("{}.", s.1));
                         out.push(div().text_color(DIM).child(format!("{why} {}", if d.checks { "Price check looks up live listings." } else { "Trade site lists it." })).into_any_element());
+                        if d.has_table() { out.push(div().mt(px(8.)).child(self.price_rows(d, room, w, cx)).into_any_element()) }
                         out.extend(self.own_tip(&e, d, room, w, cx));
                         out.extend(self.parts(&e, d, w, cx));
                     }
@@ -224,12 +225,12 @@ impl SearchBox {
         });
         div().flex().flex_col().flex_none().w(px(width)).child(head).children(rows).children(trade.into_iter().map(|t| t.1)).into_any_element()
     }
-    /// What only trade prices: each count it rolls, then unidentified copies. Its words too, for how wide the table is.
+    /// What only trade prices: its versions, then unidentified copies. Its words too, for how wide the table is.
     fn trade_rows(&self, d: &Detail, room: f32, cx: &mut Context<Self>) -> Vec<(String, AnyElement)> {
-        let all: Vec<String> = d.counts.iter().map(|c| c.1.clone()).collect();
-        // One click asks for every count: they are there to be compared.
+        let all: Vec<String> = d.versions.iter().map(|v| v.1.clone()).collect();
+        // One click asks for every version: they are there to be compared.
         let look = format!("Look up each on trade: {} searches, about {} seconds", all.len(), all.len() * 10);
-        let mut rows: Vec<_> = d.counts.iter().enumerate().filter_map(|(i, (label, key))| self.trade_row(("count", i), label, key, "", &all, &look, room, cx)).collect();
+        let mut rows: Vec<_> = d.versions.iter().enumerate().filter_map(|(i, (label, key))| self.trade_row(("version", i), label, key, "", &all, &look, room, cx)).collect();
         rows.extend(d.unid.as_ref().and_then(|n| self.trade_row(("unidentified", 0), "Unidentified on trade", n, "unidentified ", std::slice::from_ref(n), "Search trade for unidentified copies", room, cx)));
         rows
     }
@@ -256,7 +257,7 @@ impl SearchBox {
         };
         let ago = at.filter(|t| *t > 0.).map(|t| woke_net::prices::units::ago_phrase(Some(t), woke_base::time::now_ms() as f64));
         let words = format!("{label} {}", ago.as_ref().map(|a| format!("· {a}")).unwrap_or_default());
-        Some((words, row().placed((if id.0 == "count" { "count-row" } else { "unidentified-row" }, id.1)).tooltip(tip(says)).child(wide().flex().gap(px(4.)).child(label.to_string()).children(ago.map(|a| div().text_color(DIM).child(format!("· {a}")))))
+        Some((words, row().placed((if id.0 == "version" { "version-row" } else { "unidentified-row" }, id.1)).tooltip(tip(says)).child(wide().flex().gap(px(4.)).child(label.to_string()).children(ago.map(|a| div().text_color(DIM).child(format!("· {a}")))))
             .child(cell(CELL).child(price)).when(past, |d| d.children(range.map(|_| cell(CELL))).child(cell(CELL)).child(cell(CELL))).children(range.map(|_| cell(CHANGE))).child(cell(CHANGE)).child(cell(CHANGE)).child(cell(BUTTONS)).into_any_element()))
     }
     pub(crate) fn conv(&self, c: &Conv, e: &Entry) -> AnyElement {

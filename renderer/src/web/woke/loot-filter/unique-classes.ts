@@ -76,11 +76,17 @@ export const chaseLookOf = (id?: string) => CHASE_LOOKS.find(l => l.id === (id ?
 // Guy's pick on the chase look page: Sage.
 export const CHASE_DEFAULT = 'T6'
 
+// High variance while it always shows (Guy's pick, 29 December 2026): one look
+// below Tink whatever the price, so a drop to identify stands out. Its sound
+// stays its price step's. By price estimate it looks like any other unique.
+export const HIGH_VAR_CAT = 'uniqvar'
+export const HIGH_VAR_LOOK: { text: [number, number, number], edge: number[], bg: number[], color: string } = { text: [138, 67, 16], edge: [175, 96, 37], bg: [255, 233, 166], color: 'Yellow' }
+
 // Replicas drop only from Heist's reward rooms: Always, price lifts them.
 // Boss drops, also world drops stays By price estimate: cheap world uniques
 // may hide, since players check a boss's drops unfiltered anyway; someone
 // farming that boss sets it to Always show.
-export const UNIQUE_MODES: Record<string, SectionMode> = { uniqboss: 'always', uniqchase: 'always', uniqrep: 'always', uniqtablet2: 'always' }
+export const UNIQUE_MODES: Record<string, SectionMode> = { uniqboss: 'always', uniqchase: 'always', [HIGH_VAR_CAT]: 'always', uniqrep: 'always', uniqtablet2: 'always' }
 
 // NeverSink's tiers that list bases by price. Every other unique tier is a
 // special rule and stays NeverSink's.
