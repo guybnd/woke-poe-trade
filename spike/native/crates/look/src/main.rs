@@ -12,6 +12,7 @@ mod dock;
 #[cfg(feature = "filter")]
 mod filter;
 mod live;
+mod outline;
 #[cfg(feature = "tools")]
 mod tools;
 
@@ -55,6 +56,7 @@ fn view(what: &str) -> Option<View> {
         "dock" => screen(dock::dock),
         #[cfg(feature = "dock")]
         "notes" => screen(|a, _, cx| dock::notes(a, cx)),
+        "outline" => View { make: outline::view, size: (720., 420.), inner: None, screen: false },
         #[cfg(feature = "map-mods")]
         "map-mods" => tool(tools::map_mods),
         #[cfg(feature = "settings")]

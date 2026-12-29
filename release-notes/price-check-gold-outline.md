@@ -1,0 +1,1 @@
+- Price check: a gold outline runs round the item you checked while the price check opens, and stays until it closes. It replaces the white circle.

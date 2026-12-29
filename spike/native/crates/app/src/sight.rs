@@ -56,6 +56,8 @@ impl Sight {
     }
     /// At a copy, before anything is drawn over the item.
     pub fn copied(&self, text: &str, mouse: (i32, i32)) { self.0.keep_unid_art(text, mouse) }
+    /// The box of the item under the mouse, on the screen.
+    pub fn item_at(&self, mouse: (i32, i32)) -> Option<platform::Rect> { self.0.item_at(mouse).map(|r| platform::Rect { x: r.x, y: r.y, w: r.w, h: r.h }) }
     pub fn copy_failed(&self) { self.0.forget_unid_art() }
 }
 impl Part for Sight {

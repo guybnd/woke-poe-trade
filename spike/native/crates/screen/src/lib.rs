@@ -17,6 +17,7 @@ pub mod art;
 pub mod fit;
 #[doc(hidden)]
 pub mod image;
+mod edges;
 mod later;
 pub mod marks;
 #[doc(hidden)]
@@ -115,6 +116,8 @@ impl Screen {
     /// At the price check key, once the item's text is there and before
     /// anything is drawn: `mouse` is where it was at the press.
     pub fn keep_unid_art(&self, item_text: &str, mouse: (i32, i32)) { self.unid.keep(item_text, mouse) }
+    /// The box of the item under the mouse, both in screen pixels: at the price check key, before anything is drawn over it.
+    pub fn item_at(&self, mouse: (i32, i32)) -> Option<image::Rect> { edges::item_at(&*self.game, mouse) }
     pub fn forget_unid_art(&self) { self.unid.forget() }
 
     /// None: not one of these.

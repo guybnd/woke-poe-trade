@@ -3,8 +3,7 @@
 //! draws over it; the price check then asks which candidate it shows. It only
 //! puts the likeliest first: every candidate comes back, and none is picked.
 //! Ported from main/src/woke/unid-art.ts.
-use crate::art::{BIGGEST, CELL, Icon, MARGIN, Square, guess};
-use crate::image::{Rect, round};
+use crate::art::{BIGGEST, Icon, Square, guess};
 use crate::{Fetch, Game};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -37,14 +36,7 @@ impl Unid {
     pub fn keep(&self, text: &str, mouse: (i32, i32)) {
         let has = |l: &str| text.split('\n').any(|t| t.strip_suffix('\r').unwrap_or(t) == l);
         let kept = (has("Rarity: Unique") && has("Unidentified")).then(|| {
-            let b = self.game.bounds()?;
-            let (x, y) = (mouse.0 - b.x, mouse.1 - b.y);
-            if x < 0 || y < 0 || x >= b.w || y >= b.h { return None }
-            let cell = b.h as f64 * CELL;
-            let half = |n: i32| round(cell * (n as f64 + MARGIN));
-            let (x0, y0) = ((x - half(BIGGEST.0)).max(0), (y - half(BIGGEST.1)).max(0));
-            let img = self.game.shot(Rect { x: x0, y: y0, w: b.w.min(x + half(BIGGEST.0)) - x0, h: b.h.min(y + half(BIGGEST.1)) - y0 }).ok()?;
-            Some(Arc::new(Kept { at: Instant::now(), text: plain(text), square: Square { img, mouse: (x - x0, y - y0), cell } }))
+            Some(Arc::new(Kept { at: Instant::now(), text: plain(text), square: Square::around(&*self.game, mouse)? }))
         }).flatten();
         *self.kept.lock().anyway() = kept;
     }

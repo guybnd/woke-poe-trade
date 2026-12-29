@@ -3,7 +3,8 @@
 //! the square around the mouse at the price check key is compared with each
 //! candidate's icon. It only puts the likeliest first: every candidate always
 //! comes back. Ported from main/src/woke/unid-art-match.ts.
-use crate::image::{Image, round};
+use crate::Game;
+use crate::image::{Image, Rect, round};
 
 struct Plane { w: usize, h: usize, rgb: Vec<[f32; 3]>, a: Vec<f32> }
 /// A cell of a one-slot item is compared at 16 pixels, of a bigger one at 10.
@@ -11,9 +12,9 @@ fn cell_px((w, h): (i32, i32)) -> i32 { if (w, h) == (1, 1) { 16 } else { 10 } }
 /// A cell, as a part of the game window's height.
 pub const CELL: f64 = 0.0488;
 /// Normal cells, a little off either way, and quad tab cells.
-const SCALES: [f64; 7] = [1., 0.95, 0.9, 0.85, 1.05, 0.5, 0.45];
+pub const SCALES: [f64; 7] = [1., 0.95, 0.9, 0.85, 1.05, 0.5, 0.45];
 /// Room for the mouse to be anywhere on the item: this much of a cell more.
-pub const MARGIN: f64 = 0.25;
+const MARGIN: f64 = 0.25;
 pub const BIGGEST: (i32, i32) = (2, 4);
 /// Sure when it beats every other art by this: with every unique jewel's icon
 /// there was no wrong guess at 0.04.
@@ -76,6 +77,17 @@ pub struct Square { pub img: Image, pub mouse: (i32, i32), pub cell: f64 }
 pub struct Shots(Vec<(Plane, f64, f64)>);
 
 impl Square {
+    /// As much of the game's window as an item under the mouse can reach. `mouse`: in screen pixels.
+    pub fn around(game: &dyn Game, mouse: (i32, i32)) -> Option<Square> {
+        let b = game.bounds()?;
+        let (x, y) = (mouse.0 - b.x, mouse.1 - b.y);
+        if x < 0 || y < 0 || x >= b.w || y >= b.h { return None }
+        let cell = b.h as f64 * CELL;
+        let half = |n: i32| round(cell * (n as f64 + MARGIN));
+        let (x0, y0) = ((x - half(BIGGEST.0)).max(0), (y - half(BIGGEST.1)).max(0));
+        let img = game.shot(Rect { x: x0, y: y0, w: b.w.min(x + half(BIGGEST.0)) - x0, h: b.h.min(y + half(BIGGEST.1)) - y0 }).ok()?;
+        Some(Square { img, mouse: (x - x0, y - y0), cell })
+    }
     /// The part an item of that many cells can be in.
     pub fn ready(&self, cells: (i32, i32)) -> Shots {
         let half = |n: i32| round(self.cell * (n as f64 + MARGIN));
