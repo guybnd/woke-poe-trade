@@ -383,7 +383,8 @@ fn place2(i: &Item) -> Option<(Str, Cat)> {
         "MiscMapItem" => l!("Misc Map Items"),
         "TowerAugment" => l!("Tablet"),
         "VaultKey" => l!("Vault Keys"),
-        "ExpeditionLogbook" => l!("Expedition Logbooks"),
+        // The game has both classes; today's logbook is of the first.
+        "ExpeditionLogbook" => l!("Expedition Logbook|Expedition Logbooks"),
         "BrequelFruit" => l!("Wombgifts"),
         "Incubator" => l!("Incubators"),
         "Relic" => l!("Relics"),
