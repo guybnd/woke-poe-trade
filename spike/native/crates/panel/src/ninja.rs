@@ -5,7 +5,7 @@ use super::Market;
 use super::cards::Special;
 use super::chart::Chart;
 use super::item_tip::inspect::with_menu;
-use gpui::{MouseButton, MouseDownEvent,
+use gpui::{MouseButton, MouseDownEvent, MouseMoveEvent, anchored, deferred,
     AnyElement, Context, Div, Entity, EventEmitter, PathBuilder, Pixels, Point, Rgba, ScrollDelta, ScrollEvent,
     Size, Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
@@ -13,10 +13,10 @@ use std::sync::Arc;
 use woke_core::parser::item::ItemRarity;
 use woke_core::parser::meta::ItemCategory;
 use woke_core::{GameData, Namespace, ParsedItem};
-use woke_net::prices::book::{Found, Row, graph_history};
+use woke_net::prices::book::{Found, Query, Row, graph_history};
 use woke_net::prices::past::{WEEK, days_text};
-use woke_net::prices::card::{data_age, ninja_price, ninja_rates, ninja_total};
-use woke_net::prices::history::{ChartRange, DAY_MS, History, Point as Reading, Trend, series_change};
+use woke_net::prices::card::{NinjaRate, RateSide, data_age, ninja_price, ninja_rates, ninja_total};
+use woke_net::prices::history::{ChartRange, DAY_MS, History, Point as Reading, Trend, price_line, series_change};
 use super::saved_day::{Ask, KEPT_DAYS, PATIENCE, SavedPrices};
 use woke_net::prices::lookup::{is_instant_kind, is_unid_variable_unique};
 use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, doubt};
@@ -25,11 +25,12 @@ use woke_net::prices::unid::{Shop, UnidPrices, identified_spread, range_text, tr
 use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_rounding};
 use woke_ui::look;
 use woke_ui::parts::draw::{dot, ground, stroke};
+use woke_ui::parts::fit::within;
 use woke_ui::parts::item_bar::name_bar;
 use woke_ui::parts::price::price_lines;
 pub use woke_ui::parts::price::{coin_file, price_text};
 use woke_ui::theme::*;
-use woke_ui::widgets::{item_picture, picture, tip, key_cap};
+use woke_ui::widgets::{item_picture, picture, tip, tip_frame, key_cap};
 
 pub(crate) const NINJA_BLUE: Rgba = c(0x7fb2e5);
 /// theme.css --w-panel-3.
@@ -127,8 +128,8 @@ impl About {
 
 // ---- small drawings ----
 
-/// A trend line, `height` high and as wide as its box.
-pub(crate) fn spark(line: Vec<Reading>, height: f32) -> impl IntoElement {
+/// A trend line, `height` high and as wide as its box. `at`: the point the mouse is on.
+pub(crate) fn spark(line: Vec<Reading>, height: f32, at: Option<Reading>) -> impl IntoElement {
     canvas(|_, _, _| (), move |b, _, w, _| {
         let [first, .., last] = line.as_slice() else { return };
         let colour = if last.chaos >= first.chaos { UP } else { DOWN };
@@ -136,15 +137,29 @@ pub(crate) fn spark(line: Vec<Reading>, height: f32) -> impl IntoElement {
         let (lo, hi) = line.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.chaos), hi.max(p.chaos)));
         let long = (last.ts - first.ts).max(1.);
         let span = if hi > lo { hi - lo } else { 1. };
-        let at: Vec<Point<Pixels>> = line.iter().map(|p| {
-            let x = 2. + ((p.ts - first.ts) / long) as f32 * (width - 4.);
+        let place = |p: &Reading| {
+            let x = SPARK_EDGE + ((p.ts - first.ts) / long) as f32 * (width - 2. * SPARK_EDGE);
             b.origin + point(px(x), px(h - 3. - ((p.chaos - lo) / span) as f32 * (h - 6.)))
-        }).collect();
-        ground(w, &at, b.origin.y + b.size.height, Rgba { a: 0.12, ..colour });
-        stroke(w, &at, 1.3, &[], colour);
-        dot(w, at[at.len() - 1], 1.8, colour);
+        };
+        let all: Vec<Point<Pixels>> = line.iter().map(place).collect();
+        ground(w, &all, b.origin.y + b.size.height, Rgba { a: 0.12, ..colour });
+        if let Some(x) = at.as_ref().map(|p| place(p).x) { stroke(w, &[point(x, b.origin.y), point(x, b.origin.y + b.size.height)], 1., &[], LINE_STRONG) }
+        stroke(w, &all, 1.3, &[], colour);
+        dot(w, all[all.len() - 1], 1.8, colour);
+        if let Some(p) = &at { dot(w, place(p), 3.5, ACCENT) }
     }).h(px(height)).w_full()
 }
+
+/// Room for what is said of a point.
+const SAYS_WIDE: f32 = 240.;
+/// Room beside the line for its last dot.
+const SPARK_EDGE: f32 = 2.;
+/// The point of a trend line under the mouse, `x` from the left of a box this wide.
+fn spark_point(line: &[Reading], x: f32, width: f32) -> Option<Reading> {
+    let [first, .., last] = line else { return None };
+    nearest(line, first.ts + f64::from((x - SPARK_EDGE) / (width - 2. * SPARK_EDGE).max(1.)) * (last.ts - first.ts))
+}
+fn nearest(line: &[Reading], ts: f64) -> Option<Reading> { line.iter().copied().min_by(|a, b| (a.ts - ts).abs().total_cmp(&(b.ts - ts).abs())) }
 
 /// poe.ninja's face.
 pub fn ninja_face(size: f32) -> Div {
@@ -361,6 +376,10 @@ pub struct InstantCard {
     saved: Vec<Reading>,
     asked: usize,
     files: Option<SavedPrices>,
+    /// The same of `orbs()`.
+    orbs_saved: Vec<Vec<Reading>>,
+    /// When the point of the line under the mouse was.
+    at: Option<f64>,
     wheel: f32,
     special: Special,
     /// The mouse is on "Imbue", and where that is.
@@ -424,7 +443,7 @@ impl InstantCard {
     /// `span`: the last one picked, on any card.
     pub fn new(about: About, span: Span) -> Self {
         let special = Special::of(&about, true);
-        InstantCard { about, span, saved: vec![], asked: 0, files: None, wheel: 0., special, imbue: false, spot: Default::default() }
+        InstantCard { about, span, saved: vec![], asked: 0, files: None, orbs_saved: vec![], at: None, wheel: 0., special, imbue: false, spot: Default::default() }
     }
     /// Asks for the files this item needs beside its price. The card shows without them until then.
     pub fn load(&self, cx: &mut Context<Self>) {
@@ -450,14 +469,52 @@ impl InstantCard {
         if matches!(self.about.kind(of).as_str(), "ClusterJewel" | "BaseType") { return }
         let Some(ask) = Ask::new(&self.about, of, days) else { return };
         let turned = divine.as_ref().map(|d| d.row.chaos);
-        let read = cx.background_spawn(async move { ask.line(&saved) });
+        let orbs = Ask::orbs(&self.about, &self.orbs(), days);
+        let read = cx.background_spawn(async move { Some((ask.line(&saved)?, orbs.map_or(vec![], |o| o(&saved)))) });
         let late = cx.background_executor().timer(PATIENCE);
         cx.spawn(async move |this, cx| {
-            let futures::future::Either::Left((Some(mut line), _)) = futures::future::select(read, late).await else { return };
+            let futures::future::Either::Left((Some((mut line, orbs)), _)) = futures::future::select(read, late).await else { return };
             if let Some(divine) = turned { line.iter_mut().for_each(|p| p.chaos = divine / p.chaos) }
             // A longer time can have been picked, and answered, since.
-            let _ = this.update(cx, |this, cx| if this.asked == days { this.saved = line; cx.notify() });
+            let _ = this.update(cx, |this, cx| if this.asked == days { (this.saved, this.orbs_saved) = (line, orbs); cx.notify() });
         }).detach();
+    }
+    /// A Divine Orb and, in PoE 2, an Exalted Orb: what a price is read in.
+    fn orbs(&self) -> Vec<Found> {
+        let book = self.about.market.prices.book();
+        let exalted = self.about.poe2().then(|| book.find(&Query::item("Exalted Orb"))).flatten();
+        book.divine_orb().into_iter().chain(exalted).collect()
+    }
+    /// What the orbs were worth then. One nobody has a price of near that time is left out.
+    fn rates_then(&self, ts: f64) -> Rates {
+        let (now, poe2) = (self.about.market.client.now(), self.about.poe2());
+        let mut then = Rates { divine: None, exalt: None, ..self.about.rates() };
+        for (i, f) in self.orbs().iter().enumerate() {
+            let line = price_line(self.orbs_saved.get(i).map_or(&[], |l| l), f.row.chaos, &f.row.graph, now, WEEK as f64, poe2);
+            let was = nearest(&line, ts).filter(|p| (p.ts - ts).abs() < DAY_MS / 4.).map(|p| p.chaos);
+            if f.row.name == "Divine Orb" { then.divine = was } else { then.exalt = was }
+        }
+        then
+    }
+    /// What is said of a point of the line: when, the rates as they were, and what the price did since, in %.
+    pub(crate) fn then(&self, p: &Reading, now: &Reading) -> (String, Vec<NinjaRate>, Option<f64>) {
+        let own = self.own();
+        // A Chaos Orb's line is a Divine Orb's turned over; in chaos it is always 1.
+        let chaos = if own == Some("c") { 1. } else { p.chaos };
+        if p == now { return ("Now".into(), ninja_rates(chaos, &self.about.rates(), own), None) }
+        // The app's own prices are times of day; poe.ninja's are daily.
+        let day = super::chart::day(p.ts);
+        let when = if self.saved.contains(p) { format!("{day}, {}", super::chart::clock(p.ts)) } else { day };
+        (when, ninja_rates(chaos, &self.rates_then(p.ts), own), Some((now.chaos / p.chaos - 1.) * 100.))
+    }
+    #[cfg(test)]
+    pub(crate) fn saved_line(&self) -> &[Reading] { &self.saved }
+    pub(crate) fn point_at(&mut self, at: Option<f64>, cx: &mut Context<Self>) {
+        if self.at != at { self.at = at; cx.notify() }
+    }
+    /// The orb it is itself.
+    fn own(&self) -> Option<&'static str> {
+        match self.about.name() { "Divine Orb" => Some("div"), "Chaos Orb" => Some("c"), "Exalted Orb" => Some("ex"), _ => None }
     }
     /// The price book changed.
     pub fn prices_changed(&mut self, cx: &mut Context<Self>) {
@@ -502,29 +559,53 @@ impl InstantCard {
             .child(div().mr(z(4.)).child(self.about.picture(13. * 1.4 * BIG))).child(self.about.name().to_string()))
     }
 
+    /// "1 divine ⇄ 363 of it", as big as said.
+    fn rate(&self, r: &NinjaRate, size: f32) -> Div {
+        let side = |s: &RateSide| {
+            let art = if s.of == "item" { self.about.picture(size * 1.3 * BIG) } else { picture(coin_file(s.of, self.about.poe2()), size * 1.3 * BIG) };
+            div().flex().flex_1().items_center().gap(z(4.)).child(s.n.clone()).child(art)
+        };
+        div().flex().w_full().items_center().gap(z(size / 1.9)).game_num(z(size)).line_height(relative(1.5)).text_color(c(0xffffff))
+            .child(side(&r.left).justify_end())
+            .child(div().flex_none().text_size(z(size * 0.6)).text_color(DIM).child("⇄"))
+            .child(side(&r.right))
+    }
+    /// The line, and beside the card what the point under the mouse was.
+    fn trend_line(&self, line: Vec<Reading>, cx: &mut Context<Self>) -> Div {
+        let at = self.at.and_then(|ts| nearest(&line, ts));
+        let says = at.as_ref().zip(line.last()).map(|(p, now)| {
+            let (when, rows, since) = self.then(p, now);
+            let word = woke_ui::places::word(|| format!("reading {when}: {}", rows.iter().map(|r| format!("{} {} = {} {}", r.left.n, r.left.of, r.right.n, r.right.of)).collect::<Vec<_>>().join(", ")));
+            tip_frame().min_w(px(200.)).px(px(14.)).py(px(9.)).flex().flex_col().items_center().whitespace_nowrap().label(z(11.5)).text_color(DIM).child(when)
+                .children(rows.iter().map(|r| self.rate(r, 14.))).children(since.map(|s| change_text(s.round(), " since"))).children(word)
+        });
+        let me = cx.entity();
+        div().relative().w_full().h(z(32.)).child(within(move |b, w, _| {
+            // Left of the card where the window ends: never over the line itself.
+            let fits = b.right() + z(12.) + px(SAYS_WIDE) < w.viewport_size().width;
+            let (corner, beside) = if fits { (gpui::Anchor::TopLeft, b.right() + z(12.)) } else { (gpui::Anchor::TopRight, b.left() - z(12.)) };
+            let (points, left) = (line.clone(), me.clone());
+            div().id("instant-line").relative().size_full().child(spark(line, 32. * BIG, at))
+                .on_mouse_move(move |e: &MouseMoveEvent, _, cx| {
+                    let at = spark_point(&points, f32::from(e.position.x - b.origin.x), b.size.width.into()).map(|p| p.ts);
+                    me.update(cx, |this, cx| this.point_at(at, cx))
+                })
+                .on_hover(move |on, _, cx| if !on { left.update(cx, |this, cx| this.point_at(None, cx)) })
+                .children(says.map(|s| deferred(anchored().anchor(corner).position(point(beside, b.top() - z(20.))).snap_to_window_with_margin(px(8.)).child(s)).with_priority(6)))
+                .into_any_element()
+        }))
+    }
+
     fn rates(&self, f: Option<&Found>) -> Div {
         let a = &self.about;
         let poe2 = a.poe2();
-        let own = match a.name() {
-            "Divine Orb" => Some("div"),
-            "Chaos Orb" => Some("c"),
-            "Exalted Orb" => Some("ex"),
-            _ => None,
-        };
         let block = div().flex().flex_col().items_center().px(z(12.)).py(z(5.));
         let Some(f) = f else { return block.child(div().label(z(15.)).text_color(DIM).child("No poe.ninja price yet")) };
-        let side = |n: &str, of: &str| {
-            let art = if of == "item" { a.picture(19. * 1.3 * BIG) } else { picture(coin_file(of, poe2), 19. * 1.3 * BIG) };
-            div().flex().flex_1().items_center().gap(z(4.)).child(n.to_string()).child(art)
-        };
-        let rows = ninja_rates(f.row.chaos, &a.rates(), own);
+        let rows = ninja_rates(f.row.chaos, &a.rates(), self.own());
         let have = a.have();
         let doubt = a.doubt(f);
         block
-            .children(rows.iter().map(|r| div().flex().w_full().items_center().gap(z(10.)).game_num(z(19.)).line_height(relative(1.5)).text_color(c(0xffffff))
-                .child(side(&r.left.n, r.left.of).justify_end())
-                .child(div().flex_none().text_size(z(11.5)).text_color(DIM).child("⇄"))
-                .child(side(&r.right.n, r.right.of))))
+            .children(rows.iter().map(|r| self.rate(r, 19.)))
             .when(rows.is_empty(), |d| d.child(div().game_num(z(19.)).text_color(c(0xffffff)).child("—")))
             .when(have > 1. && a.name() != "Chaos Orb", |d| {
                 let total = ninja_total(f.row.chaos * have, &a.stack_rates());
@@ -547,14 +628,14 @@ impl InstantCard {
         div().placed("instant-graph").flex_1().min_w_0().flex().flex_col().items_center().gap(z(2.)).px(z(6.)).pt(z(4.)).pb(z(5.))
             .border_1().border_color(tan(0.55)).bg(c(0x060504)).shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)])
             .label(z(11.5)).text_color(DIM)
-            .when(has, |d| d.tooltip(tip("Scroll or click: 24h, 3 days, 7 days")).on_scroll(cx.listener(|this, e, _, cx| this.wheel(e, cx)))
-                .child(div().flex().gap(z(2.)).children(SPANS.into_iter().map(|(span, label)| {
+            .when(has, |d| d.on_scroll(cx.listener(|this, e, _, cx| this.wheel(e, cx)))
+                .child(div().placed("instant-spans").tooltip(tip("Scroll or click: 24h, 3 days, 7 days")).flex().gap(z(2.)).children(SPANS.into_iter().map(|(span, label)| {
                     div().placed(label).px(z(5.)).border_1().border_color(ca(0, 0.)).text_size(z(11.)).cursor_pointer()
                         .map(|d| if span == self.span { d.text_color(CURRENCY).border_color(tan(0.55)).bg(tan(0.1)) } else { d.hover(|s| s.text_color(FG)) })
                         .child(label).on_click(cx.listener(move |this, _, _, cx| this.set_span(span, cx)))
                 }))))
             .map(|d| if line.len() > 1 {
-                d.child(div().w_full().h(z(32.)).child(spark(line, 32. * BIG)))
+                d.child(self.trend_line(line, cx))
             } else if has {
                 d.child(div().py(z(8.)).text_size(z(11.)).child("No change yet"))
             } else { d })
@@ -722,7 +803,7 @@ impl NinjaVerdict {
                 .child(div().placed("ninja-badge").flex_none().text_size(XS).semibold().line_height(px(14.)).px(px(5.)).border_1().border_color(NINJA_BLUE).rounded(px(2.)).text_color(NINJA_BLUE)
                     .child("POE.NINJA").tooltip(tip("poe.ninja price. For live offers, press Enter")))
                 .child(if updated.is_empty() { "Cached price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
-                .when_some(week, |d, t| d.child(div().w(px(32.)).flex_none().child(spark(t.line.clone(), 14.))).child(change_text(t.change.round(), &if t.days() < WEEK { format!(" {}d", t.days()) } else { " 7d".into() }))))
+                .when_some(week, |d, t| d.child(div().w(px(32.)).flex_none().child(spark(t.line.clone(), 14., None))).child(change_text(t.change.round(), &if t.days() < WEEK { format!(" {}d", t.days()) } else { " 7d".into() }))))
             .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(main)
                 .child(div().flex().items_center().num(SM).text_color(DIM)
                     .when(price.each, |d| d.child("each")).when(price.each && after, |d| d.child("\u{a0}·\u{a0}"))

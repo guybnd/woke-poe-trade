@@ -22,6 +22,7 @@ mod allowance;
 mod asked_for;
 mod beside;
 mod by_name;
+mod card;
 mod chart;
 mod chips;
 mod drawing;

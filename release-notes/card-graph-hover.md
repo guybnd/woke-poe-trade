@@ -1,0 +1,1 @@
+- Instant price card: point at its graph to see the date, what the item was worth then, and how much it changed since.
