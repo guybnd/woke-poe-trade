@@ -68,7 +68,7 @@ fn rolled_at(text: &str) -> Option<(usize, usize)> {
     let close = inner.find(')')?;
     let (low, high) = inner[..close].char_indices().skip(1).find(|(_, c)| *c == '-').map(|(i, _)| (&inner[..i], &inner[i + 1..close]))?;
     let plain = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit() || c == '.');
-    (plain(low.strip_prefix('-').unwrap_or(low)) && plain(high)).then_some((number, number + close + 2))
+    (plain(low.strip_prefix('-').unwrap_or(low)) && plain(high.strip_prefix('-').unwrap_or(high))).then_some((number, number + close + 2))
 }
 
 /// Splits a text into plain and coloured pieces, added to `out`.

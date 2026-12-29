@@ -217,7 +217,8 @@ impl Panel {
                 this.changed(cx);
             })).into_any_element());
         }
-        for (i, inf) in f.influences.iter().enumerate() {
+        // The tooltip look has these and "Unidentified" under Corrupted, where the game writes them.
+        for (i, inf) in f.influences.iter().enumerate().filter(|_| base) {
             let name = format!("{:?}", inf.value);
             out.push(chip(("influence", i), !inf.disabled).px(px(6.)).tooltip(tip(name.clone())).child(picture(&format!("influence-{name}.png"), 18.))
                 .when(f.influences.len() == 1, |d| d.child(name.clone()))
@@ -240,17 +241,21 @@ impl Panel {
         ];
         for (id, at, lit_off, word, get) in plain {
             // The tooltip look has it beside Corrupted.
-            let Some(s) = at.filter(|s| !s.hidden && (base || id != "sanctified")) else { continue };
+            let Some(s) = at.filter(|s| !s.hidden && (base || !matches!(id, "sanctified" | "unidentified"))) else { continue };
             let help = match id {
                 "sanctified" => "Sanctified: on, only sanctified items. Off, any.",
                 "uncatalysed" => "Only items without catalyst quality.",
                 _ => "",
             };
-            out.push(chip(id, s.disabled == lit_off).child(word).when(!help.is_empty(), |d| d.tooltip(tip(help))).on_click(cx.listener(move |this, _, _, cx| {
+            out.push(chip(id, s.disabled == lit_off).debug_selector(move || id.into()).child(word).when(!help.is_empty(), |d| d.tooltip(tip(help))).on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(s) = get(&mut this.preset_mut().filters) { s.disabled = !s.disabled }
                 this.changed(cx);
                 if id == "unidentified" { this.unid_clicked(cx) }
             })).into_any_element());
+        }
+        if base && self.can_be_unidentified() {
+            out.push(chip("unidentified", false).debug_selector(|| "unidentified".into()).child("Unidentified").tooltip(tip("Search for this unique unidentified, without its mods"))
+                .on_click(cx.listener(|this, _, _, cx| this.as_it_drops(cx))).into_any_element());
         }
         if let Some(v) = &f.veiled {
             out.push(chip("veiled", !v.disabled).child("Veiled").on_click(cx.listener(|this, _, _, cx| {

@@ -244,6 +244,8 @@ pub struct Panel {
     /// Net worth is on, which keeps what you have for sale.
     lists: bool,
     unid: Option<unid::Picker>,
+    /// The identified copy, set aside while its unidentified one is searched.
+    identified: Option<Box<(Arc<ParsedItem>, Presets)>>,
     art: Option<ArtLook>,
     saved: Option<SavedPrices>,
     tour: tour::Guide,
@@ -271,7 +273,7 @@ impl Panel {
         let mut check = check;
         let plain = maps::one_search(&check.item, &mut check.presets);
         let mut panel = Panel {
-            frame, shelf: None, log: Default::default(), past: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
+            frame, shelf: None, log: Default::default(), past: Default::default(), listed: Default::default(), lists: false, unid: None, identified: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),

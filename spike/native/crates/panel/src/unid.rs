@@ -8,9 +8,11 @@ use super::{Kit, Panel};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px, relative};
 use std::sync::Arc;
 use woke_core::parser::item::ItemRarity;
-use woke_core::{BaseType, ParsedItem, make_identified_unique};
+use woke_core::parser::meta::ItemCategory::*;
+use woke_core::{BaseType, Namespace, ParsedItem, make_identified_unique};
 use woke_net::prices::units::{Rates, format_amount};
 use woke_net::prices::variable::is_variable;
+use woke_net::related::made::virtual_unique;
 use woke_price::unid::{RuledOut, Unid, resolve};
 use woke_price::{Check, create_presets};
 use woke_ui::look;
@@ -131,6 +133,11 @@ impl Panel {
     /// swaps in the copy with its mods and pickers, and back. As rolled-unique-swap.ts.
     pub(crate) fn unid_clicked(&mut self, cx: &mut Context<Self>) {
         let it = self.item.clone();
+        // The copy that was set aside, as it was ticked.
+        if let Some(own) = self.identified.take() {
+            if self.start_over((*own.0).clone(), cx) { self.presets = own.1; self.changed(cx) }
+            return;
+        }
         let Some(off) = self.preset().filters.unidentified.map(|u| u.disabled) else { return };
         // Only a copy made from the data: a real one keeps its own lines.
         let swaps = if off { it.is_unidentified && it.raw_text == "VIRTUAL_ITEM" } else { it.unid_unticked };
@@ -144,6 +151,18 @@ impl Panel {
                 if Arc::ptr_eq(&this.item, &it) && this.preset().filters.unidentified.is_some_and(|u| u.disabled == off) { this.start_over(other, cx); }
             });
         }).detach();
+    }
+    /// An identified unique can be searched as it drops too.
+    pub(crate) fn can_be_unidentified(&self) -> bool {
+        let it = &self.item;
+        it.rarity == Some(ItemRarity::Unique) && it.info.namespace == Namespace::Unique && !it.is_unidentified && self.preset().filters.unidentified.is_none()
+            && it.category.as_ref().is_some_and(|c| c.is_weapon() || c.is_armour() || c.is_jewellery() || matches!(c, Quiver | Jewel | AbyssJewel | ClusterJewel | Flask | Tincture | Charm | SanctumRelic))
+    }
+    /// The same unique unidentified: its rolls say nothing there, so none is asked for.
+    pub(crate) fn as_it_drops(&mut self, cx: &mut Context<Self>) {
+        let own = Box::new((self.item.clone(), self.presets.clone()));
+        let made = ParsedItem { is_unidentified: true, unid_unticked: false, ..virtual_unique(&self.data, &self.item.info, None, false) };
+        if self.start_over(made, cx) { self.identified = Some(own) }
     }
     pub(crate) fn pick_unique(&mut self, unique: Arc<BaseType>, cx: &mut Context<Self>) {
         if self.take_unique(unique, true, cx) { self.begin(cx) }

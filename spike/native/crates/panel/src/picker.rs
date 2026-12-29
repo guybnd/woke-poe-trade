@@ -85,6 +85,8 @@ pub(super) fn tick(id: &'static str, on: bool, word: &'static str) -> Stateful<D
         .child(tick_box(on, px(13.))).child(word)
 }
 pub(super) fn frame() -> Div { div().mx(px(6.)).mb(px(8.)).flex().flex_col().border_1().border_color(LINE).rounded(px(3.)).bg(WELL).label(LG) }
+/// "35(30-40)% increased Armour" is "increasedarmour".
+pub(crate) fn only_words(line: &str) -> String { line.chars().filter(|c| c.is_alphabetic()).collect::<String>().to_lowercase() }
 fn small() -> Div { div().text_size(px(12.)).text_color(DIM) }
 
 impl Panel {
@@ -147,6 +149,12 @@ impl Panel {
         Some(frame().relative().children(super::flash::mark("item-picker")).child(head).children(self.class_list(cx))
             .child(div().py(px(4.)).flex().flex_col().when(!on, |d| d.opacity(0.5)).children(body).children(self.pick_foot(&f, window, cx)).children(failed))
             .into_any_element())
+    }
+
+    /// The lines of the picked mods, by their words alone: the list says these, so the item doesn't as well.
+    pub(crate) fn picked_lines(&self) -> std::collections::HashSet<String> {
+        let Some(f) = self.picker().filter(|f| f.kind.is_mods()) else { return Default::default() };
+        f.picks.iter().filter_map(|k| self.picking.option(k)).flat_map(|o| &o.lines).map(|l| only_words(l)).collect()
     }
 
     // ---- whose notables ----

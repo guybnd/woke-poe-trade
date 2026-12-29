@@ -221,7 +221,7 @@ fn the_words_of_the_plate(cx: &mut TestAppContext) {
 /// Off by default, and what the tooltip can't draw keeps the usual layout with it on.
 #[gpui::test]
 fn only_when_it_is_on_and_fits(cx: &mut TestAppContext) {
-    for (game, own, others) in [(Game::Poe1, "rare-ring", &["rare-unid-gloves", "currency-divine", "magic-flask", "rare-cluster-large"][..]), (Game::Poe2, "RareRingResLife", &["UnidentifiedUnique", "CharmQuality"][..])] {
+    for (game, own, others) in [(Game::Poe1, "rare-ring", &["currency-divine", "scarab-ambush-containment-329"][..]), (Game::Poe2, "RareRingResLife", &["Logbook", "UncutSkillGem"][..])] {
         let mut o = open(game, &item(game, own), empty(), |p, _| p, cx);
         draw(&mut o);
         assert!(spot(&mut o, "tip-bar").is_none() && o.panel.read_with(o.cx, |p, _| !p.as_tooltip()), "{game:?}");
@@ -696,6 +696,27 @@ fn sockets_and_own_numbers_are_there_to_click(cx: &mut TestAppContext) {
             assert!(sent(&o).to_string().contains(r#""ar":{"min""#), "{}", sent(&o));
         }
         assert_eq!(place(&mut o, "corrupted-line"), was, "{name}: a click moved a line");
+    }
+}
+
+/// Any identified unique can be searched unidentified, and its own lines come back as they were ticked. In both looks.
+#[gpui::test]
+fn an_identified_unique_as_it_drops(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "unique-forbidden-flame-unnatural-strength"), (Game::Poe2, "PrismOfBelief"), (Game::Poe2, "UniqueItem")] {
+        for tooltip in [false, true] {
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            if tooltip { o.step("tooltip") }
+            draw(&mut o);
+            let before = sent(&o);
+            let at = place(&mut o, "unidentified").center();
+            click(&mut o, at, gpui::MouseButton::Left);
+            let body = sent(&o);
+            assert!(body.to_string().contains(r#""identified":{"option":"false"}"#), "{name}: {body}");
+            assert_eq!((&body["query"]["name"], &body["query"]["stats"][0]["filters"]), (&before["query"]["name"], &serde_json::json!([])), "{name}");
+            let at = place(&mut o, "unidentified").center();
+            click(&mut o, at, gpui::MouseButton::Left);
+            assert_eq!(sent(&o), before, "{name}");
+        }
     }
 }
 

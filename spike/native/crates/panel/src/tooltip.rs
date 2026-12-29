@@ -103,15 +103,14 @@ impl Panel {
     }
     fn fits_tooltip(&self) -> bool {
         use ItemCategory::*;
-        let (it, f) = (&self.item, &self.preset().filters);
-        let gear = it.category.as_ref().is_some_and(|c| c.is_weapon() || matches!(c, Helmet | BodyArmour | Gloves | Boots | Shield | Focus | Buckler | Quiver | Amulet | Belt | Ring | Jewel | AbyssJewel | Trap | Sceptre));
+        let it = &self.item;
+        let gear = it.category.as_ref().is_some_and(|c| c.is_weapon() || matches!(c, Helmet | BodyArmour | Gloves | Boots | Shield | Focus | Buckler | Quiver | Amulet | Belt | Ring | Jewel | AbyssJewel | ClusterJewel | Trap | Sceptre | Flask | Tincture | Charm | SanctumRelic | HeistTool | HeistBrooch | HeistGear | HeistCloak | Idol | Trinket));
         // A map's own box has to know it: without it, or for its name alone, it keeps the usual layout.
         let map = it.category == Some(Map) && self.maps.board.as_ref().is_some_and(|b| !b.by_name && !b.bulk);
         // One from a list or a search box, known by its name.
         let named = it.raw_text == woke_price::filters::presets::VIRTUAL;
-        let odd = it.is_unidentified && !named || it.mods_lost || !f.influences.is_empty() || f.picker.is_some() || f.mageblood.is_some();
         let gem = it.category == Some(Gem) && it.info.gem.is_some() && self.presets.active != "filters.preset_bulk" && !self.by_exchange();
-        (gear || map || gem || self.maps.tablet_facts.is_some()) && !odd && (named || it.raw_text.contains("--------"))
+        (gear || map || gem || self.maps.tablet_facts.is_some()) && !it.mods_lost && (named || it.raw_text.contains("--------"))
     }
     pub(crate) fn alt_held(&self, w: &Window) -> bool { self.tooltip.alt.unwrap_or_else(|| w.modifiers().alt) }
 
