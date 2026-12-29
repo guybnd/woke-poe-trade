@@ -3,7 +3,7 @@
 use crate::entry::Options;
 use crate::lists::{Lists, also};
 use crate::texts::{CHART_LINES, CHART_TOOLTIP, HEIST_TOOLTIP, PRESETS};
-use crate::token::{Around, Input, Min, Search, at_least, build, trimmed};
+use crate::token::{Around, Input, Min, Others, OR, Search, TOOLTIP, at_least, build, trimmed, unique_of};
 use std::collections::HashSet;
 use woke_core::GameData;
 use woke_price::maps::poe2::Family;
@@ -63,25 +63,39 @@ impl Number {
 /// PoE 2: the waystones or tablets to run or to skip, by mods and numbers.
 /// Mods are named by their first lines, as they're rated.
 pub fn of_waystones(mods: &[Family], tablets: bool, ratings: &Ratings, bad: bool, trim: bool, mins: &[(Number, f64)]) -> Search {
-    let whole = |key: &str| mods.iter().find(|m| m.key() == key).map_or_else(|| key.to_owned(), |m| m.lines.join("\n"));
-    let rated = |r: Rating| ratings.iter().filter(|m| m.1 == r).map(|m| whole(m.0)).collect();
-    let input = Input { avoid: rated(Rating::Deadly), want: rated(Rating::Good), bad, ..Input::default() };
-    let universe: Vec<String> = mods.iter().map(|m| m.lines.join("\n")).collect();
+    let rated = |r: Rating| ratings.iter().filter(|m| m.1 == r).map(|m| m.0.to_owned()).collect();
+    let mins: Vec<String> = if bad { vec![] } else { Number::ALL.iter().filter_map(|n| mins.iter().find(|m| m.0 == *n && m.1 > 0.)).map(|(n, v)| n.term(*v)).collect() };
+    of_mods(mods, tablets, Input { avoid: rated(Rating::Deadly), want: rated(Rating::Good), bad, ..Input::default() }, &[], |_| 0, &mins, trim, &[])
+}
+/// `must`: each has to be there. `mins`: terms at its end. Both stay, what's trimmed leaves room for them: the
+/// least of `keep` first. `ones`: how a mod reads when it rolled one, by its key.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn of_mods(mods: &[Family], tablets: bool, input: Input, must: &[String], keep: impl Fn(&str) -> u32, mins: &[String], trim: bool, ones: &[(&str, &str)]) -> Search {
+    let text = |m: &Family| { let all = m.lines.join("\n"); match ones.iter().find(|o| o.0 == m.key()) { Some(o) => format!("{all}{OR}{}", o.1), None => all } };
+    let whole = |key: &String| mods.iter().find(|m| m.key() == key).map_or_else(|| key.clone(), text);
+    let input = Input { avoid: input.avoid.iter().map(whole).collect(), want: input.want.iter().map(whole).collect(), ..input };
+    let universe: Vec<String> = mods.iter().map(text).collect();
     // A magic tablet has its mods' names in its own ("... of Madness").
     let extra: Vec<String> = POE2_TOOLTIP.iter().map(|l| (*l).to_owned()).chain(mods.iter().filter(|m| tablets && !m.name.is_empty()).map(|m| m.name.to_lowercase())).collect();
     // Rare names can't be listed: longer texts than for maps ("cent" is in an "Ascent"), and longer still for tablets'.
     let on = Around { universe: &universe, extra: &extra, least: if tablets { 6 } else { 5 } };
-    let mins: Vec<String> = if bad { vec![] } else { Number::ALL.iter().filter_map(|n| mins.iter().find(|m| m.0 == *n && m.1 > 0.)).map(|(n, v)| n.term(*v)).collect() };
+    // A text that finds another wanted mod too would light up a tablet without this one.
+    let must: Vec<(String, Option<String>)> = must.iter().map(whole).map(|m| {
+        let others = Others::new(universe.iter().filter(|u| **u != m).map(String::as_str).chain(TOOLTIP).chain(extra.iter().map(String::as_str)));
+        let token = unique_of(&m, &others, on.least);
+        (m, token)
+    }).collect();
     let make = |i: &Input| {
         let mut s = build(i, &on);
-        s.text = [s.text].into_iter().filter(|t| !t.is_empty()).chain(mins.iter().cloned()).collect::<Vec<_>>().join(" ");
+        let first = must.iter().filter_map(|m| m.1.as_ref()).map(|t| format!("\"{t}\""));
+        s.text = first.chain([s.text].into_iter().filter(|t| !t.is_empty())).chain(mins.iter().cloned()).collect::<Vec<_>>().join(" ");
         s.too_long = s.len() > crate::token::MAX_SEARCH;
+        for (m, t) in &must { match t { Some(t) => s.tokens.push((m.clone(), t.clone())), None => s.missing.push(m.clone()) } }
         s
     };
-    // The minimums stay: what's trimmed leaves room for them.
-    let mut out = if trim { trimmed(&input, |_| 0, make) } else { make(&input) };
-    let first = |m: &mut String| if let Some(at) = m.find('\n') { m.truncate(at) };
-    out.dropped.iter_mut().chain(&mut out.missing).chain(out.tokens.iter_mut().map(|t| &mut t.0)).for_each(first);
+    let key = |m: &str| m.split(['\n', OR]).next().unwrap_or("").to_owned();
+    let mut out = if trim { trimmed(&input, |m| keep(&key(m)), make) } else { make(&input) };
+    out.dropped.iter_mut().chain(&mut out.missing).chain(out.tokens.iter_mut().map(|t| &mut t.0)).for_each(|m| *m = key(m));
     out
 }
 /// The rated mods that take the most room.

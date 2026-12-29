@@ -4,10 +4,11 @@
 //! (TypeScript's widget.ts and poe2/state.ts), each time settings come in.
 use crate::plan;
 use crate::search::Number;
+use crate::tablets::{Level, Recipe};
 use crate::token::Min;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
-use woke_price::maps::settings::{MapMods, Mode, Profile, Rating, Ratings, Weights};
+use woke_price::maps::settings::{HIGH_VALUE, MapMods, Mode, Profile, Rating, Ratings, Weights};
 use woke_price::maps::shared;
 
 pub(crate) fn truthy(v: &Value) -> bool {
@@ -225,6 +226,14 @@ impl Entry {
     pub fn numbers(&self) -> Vec<(Number, f64)> { Number::ALL.into_iter().map(|n| (n, self.raw["poe2"]["waystone"]["mins"][n.key()].as_f64().unwrap_or(0.))).filter(|n| n.1 > 0.).collect() }
     pub fn bad(&self, tab: &str) -> bool { self.raw["poe2"][tab]["highlight"] == "bad" }
     pub fn trim(&self, tab: &str) -> bool { truthy(&self.raw["poe2"][tab]["autoTrim"]) }
+    /// How much you want each tablet mod, and what the search makes of it.
+    pub fn tablet(&self) -> Recipe {
+        let at = &self.raw["poe2"]["tablet"];
+        Recipe {
+            kind: at["type"].as_str().filter(|t| !t.is_empty()).map(Into::into), light: serde_json::from_value(at["light"].clone()).unwrap_or_default(), bad: self.bad("tablet"),
+            levels: self.set.poe2.tablet.ratings.iter().map(|(m, r)| (m.to_owned(), Level::of(m, r, at["levels"][m].as_str()))).collect(), ..Recipe::default()
+        }
+    }
     /// What the paste key types for a game: the other one's search is never it.
     pub fn paste(&self, poe2: bool) -> &str {
         if !poe2 { return self.raw["regexText"].as_str().unwrap_or("") }
@@ -241,6 +250,12 @@ pub fn rate(list: &mut Value, mods: &[&str], r: Rating) {
     let Some(kept) = list.as_object_mut() else { return };
     for m in mods { kept.shift_remove(*m); }
     if r != Rating::Ok { for m in mods { kept.insert((*m).into(), json!(r)); } }
+}
+/// How much you want a tablet mod. `at`: the tablets' part of the settings. A mod of the starter set taken off is kept as "ok", or it would be back.
+pub fn rate_tablet(at: &mut Value, m: &str, to: Level) {
+    rate(&mut at["ratings"], &[m], to.rating());
+    if to.rating() == Rating::Ok && HIGH_VALUE.contains(&m) { at["ratings"][m] = json!(Rating::Ok) }
+    shared::lay_level(at, m, match to { Level::Must => Some("must"), Level::Best => Some("best"), Level::Good => Some("good"), _ => None });
 }
 /// A change to the profile in use.
 pub fn on_profile(w: &mut Value, id: u32, change: impl FnOnce(&mut Value)) { if let Some(p) = profile_mut(w, id) { change(p) } }

@@ -18,7 +18,7 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
-const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Has** finds maps with the mod, **Not** finds maps without it, **Any** ignores it.\n- A **number tile** searches at least its value. Type, drag or [[Scroll]] to change it.\n- The badge and dots are your **Map mods** ratings.";
+const HELP: &str = "Pick what to search for, then press **Search**.\n- **Has**: the map has this mod.\n- **Not**: the map doesn't have this mod.\n- **Any**: ignores this mod.\n\n**Numbers** are minimums. Drag, type or [[Scroll]] to change one.\n\nThe badge and dots show your **Map mods** ratings.";
 pub(crate) const PLAIN_MAP: &str = "maps/normal.png";
 
 

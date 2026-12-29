@@ -177,11 +177,28 @@ impl Farms {
     }
 }
 
-/// The tablet mods that sell a tablet: rated Good until you say otherwise, so they start in its search.
-pub const HIGH_VALUE: [&str; 8] = [
-    "#% increased Rarity of Items found in Map", "Monsters have #% increased Effectiveness", "Map has #% increased number of Rare Monsters", "Map has #% increased Monster Rarity",
-    "#% increased Pack Size in Map", "Unique Monsters have # additional Rare Modifier", "Map has # additional random Modifier", "Map has #% increased Magic Monsters",
+/// The starter set: the tablet mods worth having, for each mechanic. Rated Good until you say otherwise, so
+/// they start in a tablet's search. The most wanted first: those of `BEST`.
+pub const HIGH_VALUE: [&str; 40] = [
+    "Map has # additional random Modifier", "#% increased Rarity of Items found in Map", "Unique Monsters have # additional Rare Modifier",
+    "Expeditions have #% Surpassing chance to contain an additional Verisium Remnant", "Verisium Remnants have #% chance to add an additional Runic Modifier in Map",
+    "Ritual Favours in Map have #% increased chance to be Omens", "Ritual Altars in Map allow rerolling Favours # additional times",
+    "#% increased Quantity of Wombgifts found in Map", "Wombgifts have #% chance to drop one Level higher in Map",
+    "Map has #% chance to contain four additional Abysses", "#% increased chance for Desecrated Currency from Abysses in Map",
+    "#% increased Stack size of Simulacrum Splinters found in Map", "#% increased Quantity of Items dropped by Map Bosses", "#% chance to gain an additional Crystal from Vaal Beacons in Map",
+    "Monsters have #% increased Effectiveness", "Map has #% increased number of Rare Monsters", "Map has #% increased Monster Rarity", "#% increased Pack Size in Map", "Map has #% increased Magic Monsters", "#% increased Quantity of Waystones found in Map",
+    "#% increased Quantity of Expedition Logbooks dropped by Runic Monsters in Map", "Expeditions have #% Surpassing chance to Duplicate Runic Monsters in Map",
+    "Rerolling Favours at Ritual Altars in Map costs #% reduced Tribute", "Deferring Favours at Ritual Altars in Map costs #% reduced Tribute", "Favours Deferred at Ritual Altars in Map reappear #% sooner",
+    "#% increased Quantity of Hiveblood found in Map", "Breaches in Map have #% increased Pack Size", "Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised",
+    "Map contains an additional Abyss", "Abyss Pits in Map are twice as likely to have Rewards", "Abysses in Map have #% increased chance to lead to an Abyssal Depths", "# additional Rare Monsters are spawned from Abysses in Map",
+    "Delirium Monsters in Map have #% increased Pack Size", "Delirium Fog in Map spawns #% increased Fracturing Mirrors", "Delirium Fog in Map spawns #% increased Mirror Shards", "Delirium Fog in Map lasts # additional seconds before dissipating",
+    "#% increased Rarity of Items dropped by Map Bosses", "#% increased Quantity of Waystones dropped by Map Bosses",
+    "#% chance to add a Vaal Beacon Unique Monster to the Map", "#% increased chance Vaal Beacon Chests are Rare in Map",
 ];
+/// How many of the starter set, from its start, are wanted most.
+const MOST_WANTED: usize = 14;
+/// Whether a Good tablet mod counts as Best until you say otherwise.
+pub fn starts_best(key: &str) -> bool { HIGH_VALUE[..MOST_WANTED].contains(&key) }
 /// What a saved tablet search does with a mod: `Some` counts towards "any of these", `Off` is kept in sight, greyed out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
