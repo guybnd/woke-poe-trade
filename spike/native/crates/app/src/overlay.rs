@@ -208,7 +208,7 @@ pub fn client(poe2: bool) -> Result<Client, String> {
 /// The trade client and price book of one game.
 pub fn market(poe2: bool, kept: Option<Client>, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
     let client = match kept { Some(c) => { c.clear_trade_cache(); c } None => client(poe2)? };
-    let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
+    let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed).with_hours(paths::kept());
     Ok(Market { client, prices: Arc::new(prices) })
 }
 

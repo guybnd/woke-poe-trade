@@ -114,6 +114,8 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
     add("poe1-point-card", Poe1, orb("Orb of Annulment"), &[], 900);
     add("poe2-point-card", Poe2, orb("Exalted Orb"), &[], 900);
     add("poe2-edge-point-card", Poe2, orb("Exalted Orb"), &[], 900);
+    add("poe1-3d-card", Poe1, orb("Chaos Orb"), &[], 900);
+    add("poe2-7d-card", Poe2, orb("Exalted Orb"), &[], 900);
     add("poe1-best-match", Poe1, unid("Jewels", "Crimson Jewel"), &[], 900);
     add("poe2-best-match", Poe2, unid("Belts", "Heavy Belt"), &[], 900);
     add("poe1-slow", Poe1, read("items/rare-body-armour-es.txt"), &["search"], 6500);
@@ -307,10 +309,13 @@ fn main() {
                             for row in all["rows"].as_object_mut()?.values_mut() {
                                 let last = row.as_array()?.last()?.as_f64()?;
                                 for p in row.as_array_mut()? { if let Some(v) = p.as_f64() { *p = json!(v * now / last) } }
+                                // The app was closed for some hours of today.
+                                let n = row.as_array()?.len();
+                                row.as_array_mut()?[n - 26..n - 12].fill(Value::Null);
                             }
                             Some(all)
                         };
-                        let card = cx.new(|cx| { let mut c = InstantCard::new(about, Span::Day); c.load(cx); c.read_saved(Arc::new(own), cx); c });
+                        let card = cx.new(|cx| { let mut c = InstantCard::new(about, if shot.name.contains("3d") { Span::ThreeDays } else if shot.name.contains("7d") { Span::Week } else { Span::Day }); c.load(cx); c.read_saved(Arc::new(own), cx); c });
                         stage.update(cx, |b, cx| { let card: AnyView = card.into();
                             // At the right edge of the window.
                             let card = if shot.name.contains("edge") { cx.new(|_| Pushed(card)).into() } else { card };

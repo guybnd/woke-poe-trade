@@ -1,6 +1,6 @@
-//! An item's prices as the app itself saved them, about each half hour, for three
-//! days. poe.ninja has one price a day, so without these a line of a day or
-//! three is a few points.
+//! An item's prices as the app itself saved them, about each half hour for three days, and
+//! those we save for everybody, each hour for a week. poe.ninja has one price a day, so
+//! without these a line of a day or three is a few points.
 use super::ninja::About;
 use super::ties::Ties;
 use gpui::{App, AppContext as _};
@@ -18,7 +18,7 @@ use woke_net::prices::history::{DAY_MS, Point, saved_series};
 pub type SavedPrices = Arc<dyn Fn(Value) -> Option<Value> + Send + Sync>;
 
 /// As far back as they are kept.
-pub(crate) const KEPT_DAYS: usize = 3;
+pub(crate) const KEPT_DAYS: usize = 7;
 /// Later than this, prices would change under the eye: the line stays as it is.
 pub(crate) const PATIENCE: Duration = Duration::from_millis(400);
 

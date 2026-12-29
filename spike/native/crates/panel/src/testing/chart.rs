@@ -26,7 +26,7 @@ fn the_day_comes_when_the_chart_opens(game: Game, name: &str, kind: &str, cx: &m
     o.step("chart");
     o.until("the saved prices", move |p, cx| day(p, cx) == 13);
     let asked = asked.lock().unwrap();
-    assert_eq!((asked.len(), &asked[0]["league"], &asked[0]["type"], &asked[0]["span"], &asked[0]["every"]), (1, &json!("Standard"), &json!(kind), &json!(72. * HOUR), &json!(true)));
+    assert_eq!((asked.len(), &asked[0]["league"], &asked[0]["type"], &asked[0]["span"], &asked[0]["every"]), (1, &json!("Standard"), &json!(kind), &json!(7. * 24. * HOUR), &json!(true)));
     assert_eq!(o.panel.read_with(o.cx, |p, cx| p.chart_view(cx).unwrap().ranges()[0]), ChartRange::Day);
 }
 

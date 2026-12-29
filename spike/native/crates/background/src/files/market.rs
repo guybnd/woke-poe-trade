@@ -783,6 +783,15 @@ impl Market {
     }
 
     fn series(&self, args: &Value) -> Result<Out, String> {
+        let own = self.own_series(args)?;
+        // Every price there is: also those of the hours the app was closed.
+        let shared = (args["every"] == true).then(|| woke_net::prices::hours::kept(self.root.parent()?, self.game == Game::Poe2)).flatten();
+        let Some(hours) = shared.filter(|h| args["league"] == h.league.as_str()) else { return Ok(own.into()) };
+        let names: Option<Vec<&str>> = args["names"].as_array().filter(|n| !n.is_empty()).map(|n| n.iter().filter_map(Value::as_str).collect());
+        let now = now_ms() as f64;
+        Ok(hours.fill(own, args["type"].as_str().unwrap_or(""), names.as_deref(), now - crate::number(args.get("span")) - NEAR, now).into())
+    }
+    fn own_series(&self, args: &Value) -> Result<Value, String> {
         let (league, dir) = self.league(&args["league"])?;
         let (times, now, span) = (Self::times(&dir), now_ms() as f64, crate::number(args.get("span")));
         let wanted = if args["every"] == true {
@@ -791,7 +800,7 @@ impl Market {
             pick_times(&times, now, span, args.get("points").filter(|p| !p.is_null()).map(|p| crate::number(Some(p))))
         };
         if wanted.is_empty() {
-            return Ok(json!({ "times": [], "rows": {} }).into());
+            return Ok(json!({ "times": [], "rows": {} }));
         }
         let mut lines = self.lines.lock().anyway();
         let prices = lines.entry(league).or_default();
@@ -807,7 +816,7 @@ impl Market {
         }
         prices.trim(&wanted);
         let names: Option<HashSet<&str>> = args["names"].as_array().filter(|n| !n.is_empty()).map(|n| n.iter().filter_map(Value::as_str).collect());
-        Ok(prices.series(args["type"].as_str().unwrap_or(""), &wanted, names).into())
+        Ok(prices.series(args["type"].as_str().unwrap_or(""), &wanted, names))
     }
 
     /// Down to the day rows, for every league: one no longer played kept
