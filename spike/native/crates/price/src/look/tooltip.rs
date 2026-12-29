@@ -182,8 +182,14 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
     let own = all.iter().skip(1).take(2).take_while(|s| s.first().is_some_and(|l| !stops(l))).find(|s| s.iter().any(|l| l.contains(": ")));
     let by_label = |label: &str| stats.iter().position(|s| matches!(s, FilterOrGroup::Row(f) if !is_header_box(f) && text::row_text(f).split_once(':').is_some_and(|(l, _)| l == label || label == "Pack Size" && l == "Monster Pack Size")));
     let mut elements: Option<usize> = None;
+    // A flask and a charm say what they do in whole sentences.
+    let told = matches!(item.category, Some(ItemCategory::Flask | ItemCategory::Tincture | ItemCategory::Charm));
+    let own = if told { all.iter().skip(1).take(2).find(|s| s.first().is_some_and(|l| !stops(l))) } else { own };
     for l in own.into_iter().flatten() {
-        let Some((label, value)) = l.split_once(": ") else { continue };
+        let Some((label, value)) = l.split_once(": ") else {
+            if told && !l.starts_with("Currently has") { out.push(TipLine { row: None, words: Words::Line(l.replace(" (augmented)", "")), kind: Kind::Local, side: None, adds: None, part: false, raised: None }) }
+            continue
+        };
         // It's in the name.
         if matches!(label, "Waystone Tier" | "Map Tier") { continue }
         let raised = value.contains("(augmented)");
@@ -292,6 +298,7 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
         let kind = if crate::actions::is_total(f) && adds.is_some() { Kind::Pseudo } else { kind::look(f).kind };
         TipLine { row: Some(at), words, kind, side, adds, part, raised: None }
     };
+    let seed_group = |o: &Own| stats.iter().position(|s| matches!(s, FilterOrGroup::Group(g) if g.kind == GroupKind::One && g.stats.iter().any(|f| f.sources.len() == 1 && o.is(&f.sources[0]))));
     let mine_is = |k: usize| mine[k].filter(|at| !used.contains(at));
     let place = |t: &(usize, Vec<usize>)| t.1.iter().copied().find(|&k| own[k].part() == Part::Mods).unwrap_or(t.1[0]);
     for (k, o) in own.iter().enumerate() {
@@ -314,6 +321,8 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
             Some(at) if in_total(k) && hidden_row(at) => {}
             Some(at) => { done.insert(at); lines.push((o.part(), TipLine { raised: raise(&o.of, &o.stat), ..of_row(at, Words::Line(o.words.clone()), false, o.side()) })) }
             None if in_total(k) => {}
+            // A timeless jewel's own line, which its group asks for with any of the leaders.
+            None if seed_group(o).is_some_and(|at| !done.contains(&at)) => { let at = seed_group(o); done.extend(at); lines.push((o.part(), TipLine { row: at, words: Words::Line(o.words.clone()), kind: o.kind(), side: o.side(), adds: None, part: false, raised: None })) }
             None => lines.push((o.part(), TipLine { row: None, words: Words::Line(o.words.clone()), kind: o.kind(), side: o.side(), adds: None, part: false, raised: raise(&o.of, &o.stat) })),
         }
     }

@@ -221,7 +221,7 @@ fn the_words_of_the_plate(cx: &mut TestAppContext) {
 /// Off by default, and what the tooltip can't draw keeps the usual layout with it on.
 #[gpui::test]
 fn only_when_it_is_on_and_fits(cx: &mut TestAppContext) {
-    for (game, own, others) in [(Game::Poe1, "rare-ring", &["rare-unid-gloves", "currency-divine", "magic-flask", "rare-cluster-large"][..]), (Game::Poe2, "RareRingResLife", &["UnidentifiedUnique", "CharmQuality"][..])] {
+    for (game, own, others) in [(Game::Poe1, "rare-ring", &["currency-divine", "scarab-ambush-containment-329"][..]), (Game::Poe2, "RareRingResLife", &["Logbook", "UncutSkillGem"][..])] {
         let mut o = open(game, &item(game, own), empty(), |p, _| p, cx);
         draw(&mut o);
         assert!(spot(&mut o, "tip-bar").is_none() && o.panel.read_with(o.cx, |p, _| !p.as_tooltip()), "{game:?}");
@@ -647,6 +647,9 @@ fn a_named_base_has_its_own_lines(cx: &mut TestAppContext) {
         (Game::Poe1, "Vaal Axe", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::Links, Num::ItemLevel]),
         (Game::Poe2, "Waxed Jacket", vec!["item.evasion_rating", "item.energy_shield"], vec![Num::Quality, Num::ItemLevel]),
         (Game::Poe2, "Siege Crossbow", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::ItemLevel]),
+        // PoE 2's data has names of its own for these kinds.
+        (Game::Poe2, "Akoyan Club", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::ItemLevel]),
+        (Game::Poe2, "Ancestral Sword", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::ItemLevel]),
     ] {
         let made = serde_json::json!({ "info": { "refName": name, "namespace": "ITEM" } });
         let mut o = open_made(game, |data| crate::by_name::asked(data, "VIRTUAL_ITEM", &made).unwrap(), empty(), |p, _| p, cx);
@@ -671,6 +674,64 @@ fn a_named_base_has_its_own_lines(cx: &mut TestAppContext) {
             assert!(sent(&o).to_string().contains(r#""rune_sockets":{"min":3}"#), "{name}: {}", sent(&o));
         }
     }
+}
+
+/// A copied item's sockets are a line too, uniques' and those of one that has none yet, and so are a white base's own numbers.
+#[gpui::test]
+fn sockets_and_own_numbers_are_there_to_click(cx: &mut TestAppContext) {
+    for (name, own) in [("UniqueItem", None), ("RareRingResLife", None), ("NormalItem", Some("item.armour"))] {
+        let mut o = styled(Game::Poe2, name, cx);
+        assert_eq!(spot(&mut o, "tip-ring-2").is_some(), !name.contains("Ring"), "{name}");
+        if name.contains("Ring") { continue }
+        assert!(!sent(&o).to_string().contains("rune_sockets"), "{name}");
+        let was = place(&mut o, "corrupted-line");
+        let ring = place(&mut o, "tip-ring-2").center();
+        click(&mut o, ring, MouseButton::Left);
+        assert!(sent(&o).to_string().contains(r#""rune_sockets":{"min":2}"#), "{name}: {}", sent(&o));
+        if let Some(id) = own {
+            let id = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.trade_id.first().is_some_and(|t| t == id)).unwrap().id);
+            let at = place(&mut o, &format!("tip-row-{}", id.0)).center();
+            assert!(!sent(&o).to_string().contains(r#""ar""#));
+            click(&mut o, at, MouseButton::Left);
+            assert!(sent(&o).to_string().contains(r#""ar":{"min""#), "{}", sent(&o));
+        }
+        assert_eq!(place(&mut o, "corrupted-line"), was, "{name}: a click moved a line");
+    }
+}
+
+/// Any identified unique can be searched unidentified, and its own lines come back as they were ticked. In both looks.
+#[gpui::test]
+fn an_identified_unique_as_it_drops(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "unique-forbidden-flame-unnatural-strength"), (Game::Poe2, "PrismOfBelief"), (Game::Poe2, "UniqueItem")] {
+        for tooltip in [false, true] {
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            if tooltip { o.step("tooltip") }
+            draw(&mut o);
+            let before = sent(&o);
+            let at = place(&mut o, "unidentified").center();
+            click(&mut o, at, gpui::MouseButton::Left);
+            let body = sent(&o);
+            assert!(body.to_string().contains(r#""identified":{"option":"false"}"#), "{name}: {body}");
+            assert_eq!((&body["query"]["name"], &body["query"]["stats"][0]["filters"]), (&before["query"]["name"], &serde_json::json!([])), "{name}");
+            let at = place(&mut o, "unidentified").center();
+            click(&mut o, at, gpui::MouseButton::Left);
+            assert_eq!(sent(&o), before, "{name}");
+        }
+    }
+}
+
+/// A timeless jewel says its line once, and each other leader is a line to click with it.
+#[gpui::test]
+fn a_timeless_jewel_has_a_line_for_each_leader(cx: &mut TestAppContext) {
+    let mut o = styled(Game::Poe1, "unique-glorious-vanity-historic", cx);
+    let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().find_map(|s| match s { woke_price::FilterOrGroup::Group(g) => Some(g.stats.iter().map(|f| f.id).collect::<Vec<_>>()), _ => None }).unwrap());
+    assert!(ids.len() > 1);
+    let was: Vec<_> = ids.iter().map(|id| place(&mut o, &format!("tip-row-{}", id.0))).collect();
+    let asked = |o: &Open| sent(o).to_string().matches(r#""disabled":false,"id""#).count().max(sent(o).to_string().matches("pseudo_timeless").count());
+    let before = sent(&o);
+    click(&mut o, was[1].center(), MouseButton::Left);
+    assert_ne!(sent(&o), before, "{}", asked(&o));
+    assert_eq!(ids.iter().map(|id| place(&mut o, &format!("tip-row-{}", id.0))).collect::<Vec<_>>(), was, "a click moved a line");
 }
 
 /// The palette's menu has both looks: the open check changes at once, and the settings hear of it.

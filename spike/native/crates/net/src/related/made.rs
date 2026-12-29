@@ -110,6 +110,7 @@ fn base_of(data: &GameData, info: &BaseType) -> Option<Arc<BaseType>> {
 pub fn virtual_unique(data: &GameData, info: &Arc<BaseType>, mods: Option<&ModLines>, identified: bool) -> ParsedItem {
     let unique_base = base_of(data, info);
     let category = unique_base.as_ref().and_then(|b| b.craftable.as_ref()).map(|c| c.category.clone());
+    let category = if data.is_poe2() { category.map(|c| woke_core::parser::category_name(&c).unwrap_or(c)) } else { category };
     let plain = |is_unidentified| ParsedItem {
         rarity: Some(ItemRarity::Unique),
         unique_base: unique_base.clone(),
@@ -214,6 +215,7 @@ fn base_item(info: &Arc<BaseType>, poe2: bool) -> Option<ParsedItem> {
         });
     }
     let category = info.craftable.as_ref()?.category.clone();
+    let category = if poe2 { woke_core::parser::category_name(&category).unwrap_or(category) } else { category };
     let never = matches!(category, Chart | Viscera | MercenaryWarrant | HeistBlueprint) || category.as_str() == "Unique Fragment";
     if never || info.trade_tag.is_some() || NO_BASE.contains(&info.ref_name.as_str()) {
         return None;

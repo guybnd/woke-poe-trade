@@ -89,6 +89,32 @@ p2-tip-named | poe2 | name:Lavish Crown | 600 | tooltip
 p1-tip-named-axe | poe1 | name:Vaal Axe | 600 | tooltip
 p2-tip-named-body | poe2 | name:Waxed Jacket | 600 | tooltip | click=Evasion Rating: #
 p2-tip-named-bow | poe2 | name:Siege Crossbow | 600 | tooltip
+p2-tip-named-mace | poe2 | name:Akoyan Club | 600 | tooltip
+p2-tip-white | poe2 | poe2/NormalItem | 600 | tooltip | click=Armour: #
+p2-tip-unique-socket | poe2 | poe2/UniqueItem | 700 | tooltip | click=Augmentable Sockets: #
+p1-tip-timeless | poe1 | items/unique-glorious-vanity-historic | 700 | tooltip
+p1-tip-influenced | poe1 | items/rare-body-armour-es-crusader | 760 | tooltip
+p1-tip-unid | poe1 | items/rare-unid-gloves | 760 | tooltip
+p1-tip-flask | poe1 | items/magic-flask | 760 | tooltip
+p1-tip-cluster | poe1 | items/rare-cluster-large | 760 | tooltip
+p1-tip-forbidden | poe1 | items/unique-forbidden-flame-unnatural-strength | 760 | tooltip
+p1-tip-mageblood | poe1 | items/unique-mageblood-4-flasks | 760 | tooltip
+p1-tip-thread | poe1 | pickers/poe1/thread-of-hope | 760 | tooltip
+p1-tip-megalo | poe1 | pickers/poe1/megalomaniac | 760 | tooltip
+p1-tip-split | poe1 | pickers/poe1/split-personality | 760 | tooltip
+p1-tip-watchers | poe1 | items/unique-watchers-eye | 760 | tooltip
+p1-tip-impossible | poe1 | pickers/poe1/impossible-escape | 760 | tooltip
+p2-tip-charm | poe2 | poe2/CharmQuality | 760 | tooltip
+p2-tip-relic | poe2 | poe2/MagicRelic | 760 | tooltip
+p2-tip-unid | poe2 | poe2/UnidentifiedTier | 760 | tooltip
+p2-tip-kulemak | poe2 | pickers/poe2/grip-of-kulemak | 760 | tooltip
+p2-tip-nothing | poe2 | pickers/poe2/from-nothing | 760 | tooltip
+p2-tip-megalo | poe2 | pickers/poe2/megalomaniac | 760 | tooltip
+p2-tip-mageblood | poe2 | poe2/UniqueMageblood | 760 | tooltip
+p2-tip-prism | poe2 | poe2/PrismOfBelief | 760 | tooltip
+p2-tip-metamorph | poe2 | poe2/ControlledMetamorphosisAdvanced | 760 | tooltip
+p2-tip-pale | poe2 | poe2/PaleSovereignsDemand | 760 | tooltip
+p2-tip-unique-relic | poe2 | poe2/UniqueRelic | 760 | tooltip
 p1-tip-style | poe1 | items/rare-ring | 900 | tooltip | look
 p2-tip-style | poe2 | poe2/RareRingResLife | 900 | tooltip | look
 p1-tip-range | poe1 | items/rare-ring | 900 | tooltip | both=maximum Life

@@ -43,12 +43,11 @@ impl Panel {
         let shown = [Num::Quality, Num::MapTier, Num::ItemLevel, Num::RequiredLevel, Num::Links, Num::Sockets];
         let gem = self.gem_tip().is_some();
         let nums: Vec<AnyElement> = Num::CHIPS.into_iter().filter(|n| !shown.contains(n) && !(gem && *n == Num::GemLevel)).chain(Num::COLOURS).filter_map(|n| self.num_chip(n, false, window, cx)).collect();
-        let quality = (self.num(Num::Quality).is_some() && !self.known_by_name() && !self.item.raw_text.contains("\nQuality")).then(|| self.num_chip(Num::Quality, false, window, cx)).flatten();
+        let quality = (!self.known_by_name() && !self.adds_quality() && !self.item.raw_text.contains("\nQuality")).then(|| self.num_chip(Num::Quality, false, window, cx)).flatten();
         let mut out: Vec<AnyElement> = self.search_tabs(cx).into_iter().chain(self.map_extras(cx)).chain(self.odd_switches(false, cx)).chain(self.header_facts(cx)).chain(nums).chain(quality).collect();
         out.extend(self.filter_chip.clone().map(|c| c.into_any_element()));
-        let legacies = self.legacies(cx);
-        if out.is_empty() && legacies.is_none() { return None }
-        Some(div().marked("tip-extras").flex().flex_wrap().items_center().gap(px(4.)).px(px(12.)).pt(px(6.)).children(out).children(legacies).into_any_element())
+        if out.is_empty() { return None }
+        Some(div().marked("tip-extras").flex().flex_wrap().items_center().gap(px(4.)).px(px(12.)).pt(px(6.)).children(out).into_any_element())
     }
     /// By its mods, or as a base to craft on.
     fn base_parts(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {

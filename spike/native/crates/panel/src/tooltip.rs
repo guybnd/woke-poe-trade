@@ -103,15 +103,14 @@ impl Panel {
     }
     fn fits_tooltip(&self) -> bool {
         use ItemCategory::*;
-        let (it, f) = (&self.item, &self.preset().filters);
-        let gear = it.category.as_ref().is_some_and(|c| c.is_weapon() || matches!(c, Helmet | BodyArmour | Gloves | Boots | Shield | Focus | Buckler | Quiver | Amulet | Belt | Ring | Jewel | AbyssJewel | Trap | Sceptre));
+        let it = &self.item;
+        let gear = it.category.as_ref().is_some_and(|c| c.is_weapon() || matches!(c, Helmet | BodyArmour | Gloves | Boots | Shield | Focus | Buckler | Quiver | Amulet | Belt | Ring | Jewel | AbyssJewel | ClusterJewel | Trap | Sceptre | Flask | Tincture | Charm | SanctumRelic | HeistTool | HeistBrooch | HeistGear | HeistCloak | Idol | Trinket));
         // A map's own box has to know it: without it, or for its name alone, it keeps the usual layout.
         let map = it.category == Some(Map) && self.maps.board.as_ref().is_some_and(|b| !b.by_name && !b.bulk);
         // One from a list or a search box, known by its name.
         let named = it.raw_text == woke_price::filters::presets::VIRTUAL;
-        let odd = it.is_unidentified && !named || it.mods_lost || !f.influences.is_empty() || f.picker.is_some() || f.mageblood.is_some();
         let gem = it.category == Some(Gem) && it.info.gem.is_some() && self.presets.active != "filters.preset_bulk" && !self.by_exchange();
-        (gear || map || gem || self.maps.tablet_facts.is_some()) && !odd && (named || it.raw_text.contains("--------"))
+        (gear || map || gem || self.maps.tablet_facts.is_some()) && !it.mods_lost && (named || it.raw_text.contains("--------"))
     }
     pub(crate) fn alt_held(&self, w: &Window) -> bool { self.tooltip.alt.unwrap_or_else(|| w.modifiers().alt) }
 
@@ -180,6 +179,12 @@ impl Panel {
         if !only && (self.turn_map_row(id, |now| if now == State::Any { State::Has } else { State::Any }, cx) || self.turn_map_number(id, cx)) { return }
         let (not, off) = self.row(id).map_or((false, false), |f| (f.not, f.disabled));
         let group = self.stats().iter().position(|s| matches!(s, FilterOrGroup::Group(g) if g.meta.id == id));
+        // One of a group that asks for nothing yet: the group with it, and this one of it.
+        if !only && let Some(g) = self.preset_mut().stats.iter_mut().find_map(|s| match s { FilterOrGroup::Group(g) if g.meta.disabled && g.stats.iter().any(|f| f.id == id) => Some(g), _ => None }) {
+            g.meta.disabled = false;
+            g.stats.iter_mut().for_each(|f| f.disabled = f.id != id);
+            return self.changed(cx);
+        }
         self.edit(cx, |p| if only { p.search_only(id) } else if let Some(at) = group { p.click_group(at) } else if not {
             p.run_from_menu(id, Action::Exclude);
             // Left out but switched off, it looks like any other: a click asks for it.
