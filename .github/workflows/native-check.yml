@@ -30,7 +30,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: never
-  # As in native-head-start.yml on master: another value, and the saved build is of no use.
+  # As in native-head-start.yml: another value, and the saved build is of no use.
   CARGO_PROFILE_QUICK_DEBUG: 'false'
   # A download of the code that stands still ends after 20 seconds, and the checkout tries again. One stood for over 4 minutes.
   GIT_HTTP_LOW_SPEED_LIMIT: '1000'
@@ -100,7 +100,7 @@ jobs:
         source ../../scripts/devbox-runner/native-tools.sh /runner/native/tools
         # Without the zone's file the clock would be on UTC, and nobody would say so.
         case $(date +%Z) in AEST|AEDT) ;; *) echo "The time zone $TZ isn't on this machine."; exit 1;; esac
-        code=0; node tools/check.mjs --base "$(git merge-base origin/native-release-prep HEAD)" || code=$?
+        code=0; node tools/check.mjs --base "$(git merge-base origin/master HEAD)" || code=$?
         if [ -d out/check ]; then rm -rf /runner/native/check; cp -r out/check /runner/native/; fi
         exit $code
       working-directory: spike/native
@@ -177,7 +177,7 @@ jobs:
     - run: tzutil /s "AUS Eastern Standard Time"
       shell: cmd
     - name: The check
-      run: node tools/check.mjs --base "$(git merge-base origin/native-release-prep HEAD)"
+      run: node tools/check.mjs --base "$(git merge-base origin/master HEAD)"
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       if: "!cancelled()"
       with:

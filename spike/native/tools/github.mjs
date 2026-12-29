@@ -1,6 +1,6 @@
 // The check (check.mjs) on another machine, for when Path of Exile is open here: the devbox, or else GitHub's
 // (.github/workflows/native-check.yml says which). `check.mjs --github` uses this, and join.mjs by itself.
-// The last commit's files go up as one commit on the release branch, on a branch of their own that is gone at the end.
+// The last commit's files go up as one commit on master, on a branch of their own that is gone at the end.
 // GitHub is public: that is why only committed files go, and never by themselves while you write.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -66,10 +66,10 @@ export function onGithub (cwd, { args = [], to, onto, packet, say = console.log,
   const from = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const top = git('rev-parse', '--show-toplevel')
-  if (!fs.existsSync(path.join(top, WORKFLOW))) return say('NOTHING WAS CHECKED. This branch has no check on GitHub yet: merge origin/native-release-prep.'), 3
+  if (!fs.existsSync(path.join(top, WORKFLOW))) return say('NOTHING WAS CHECKED. This branch has no check on GitHub yet: merge origin/master.'), 3
   if (git('status', '--porcelain')) return say('NOTHING WAS CHECKED. Commit first: only committed files go to GitHub.'), 3
   const was = git('rev-parse', 'HEAD^{tree}')
-  onto ??= git('merge-base', 'origin/native-release-prep', 'HEAD')
+  onto ??= git('merge-base', 'origin/master', 'HEAD')
   const why = packet ? unfit(packet, here(cwd, devbox(cwd))) : []
   if (why.length) { say(`THE FINISHED PROGRAMS STAY HERE, as the repository is public: ${why.slice(0, 5).join('; ')}${why.length > 5 ? `; and ${why.length - 5} more` : ''}. GitHub compiles them itself, 5 minutes more. Say so in your report.`); packet = undefined }
   const own = git('rev-parse', '--abbrev-ref', 'HEAD'), branch = nameFor(cwd, args)

@@ -6,7 +6,7 @@ name: Native release
 #
 # It starts only when somebody asks for a release, once per release. A push or a merge starts nothing.
 #
-#   gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"
+#   gh workflow run native-release.yml --ref master -f words="publish native <version>"
 #
 # Nothing else should run beside a release: GitHub gives this account about 20 machines at once, a release
 # takes 5 of them, and whatever finds none waits.
@@ -24,8 +24,8 @@ name: Native release
 # stops a release. A test that is wrong itself is put right first; one that failed by chance:
 # "Re-run failed jobs".
 #
-# From master it only does dry runs. A build that may go out comes from a native-release branch cut
-# from master, and runs that branch's own copy of this file.
+# A build that may go out comes from master, or from a branch native-release-<version> cut from it for a
+# release that must not take in what master got since. Every other branch only does dry runs.
 on:
   workflow_dispatch:
     inputs:
@@ -92,7 +92,7 @@ jobs:
         if [ -z "$WORDS" ]; then echo "A dry run: nothing is published or kept."
         else
           [ "$WORDS" = "publish native $VERSION" ] || { echo "::error::Those aren't the words. Leave them empty for a dry run."; exit 1; }
-          [[ "$GITHUB_REF" == refs/heads/native-release* ]] || { echo "::error::Only a native-release branch is built to go out"; exit 1; }
+          [[ "$GITHUB_REF" == refs/heads/master || "$GITHUB_REF" == refs/heads/native-release-[0-9]* ]] || { echo "::error::Only master or a native-release-<version> branch is built to go out"; exit 1; }
           tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq "[.[] | select(.ref == \"refs/tags/v$VERSION\")] | length")
           [ "$tag" = 0 ] || { echo "::error::$VERSION is out already. Name the next version in notes.md"; exit 1; }
           publish=yes
@@ -498,7 +498,7 @@ jobs:
   # The record that GitHub built these files. Only when every test passed.
   sign:
     needs: [asked, ready, build, parts, test-programs, tests, screen]
-    if: needs.asked.outputs.publish == 'yes' && startsWith(github.ref, 'refs/heads/native-release')
+    if: needs.asked.outputs.publish == 'yes' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/heads/native-release-'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

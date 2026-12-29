@@ -189,7 +189,7 @@
    "wmType": "price-check",
    "topic": "Prices & search",
    "name": "Price check",
-   "note": "New: your last searches have an icon among those you see while playing. Point at it for the last five, click one to open it",
+   "note": "New: your last searches have an icon while you play. Point at it for the last five, click one to open it",
    "show": false
   },
   {

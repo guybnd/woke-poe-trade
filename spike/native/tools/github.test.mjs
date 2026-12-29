@@ -19,7 +19,7 @@ function place (t) {
   const run = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   run(dir, 'init', '-q', '--bare', far); run(dir, 'clone', '-q', far, here); run(here, 'config', 'core.hooksPath', '')
   const write = (file, text, message) => { fs.mkdirSync(path.dirname(path.join(here, file)), { recursive: true }); fs.writeFileSync(path.join(here, file), text); run(here, 'add', '.'); run(here, 'commit', '-q', '-m', message) }
-  run(here, 'checkout', '-q', '-b', 'native-release-prep'); write(WORKFLOW, 'on: push', 'first'); run(here, 'push', '-q', 'origin', 'native-release-prep')
+  run(here, 'checkout', '-q', '-b', 'master'); write(WORKFLOW, 'on: push', 'first'); run(here, 'push', '-q', 'origin', 'master')
   run(here, 'checkout', '-q', '-b', 'native-map-box'); write('a.txt', '1', 'Map box [skip ci]')
   const said = [], pushed = [], cancelled = []
   /** gh, as far as this asks it. */
@@ -39,7 +39,7 @@ test('the last commit is checked on top of the release branch, and nothing of it
   const p = place(t), files = { 'check.json': json(), 'panel/p1-map.png': 'one', 'panel-last/p1-map.png': 'x' }
   assert.equal(p.go({ args: ['p1-map', '--joined'], call: p.gh(0, files) }), 0, p.said.join('\n'))
   const [parent, ...message] = p.pushed[0].split(' ')
-  assert.equal(parent, p.run(p.here, 'rev-parse', 'origin/native-release-prep'))
+  assert.equal(parent, p.run(p.here, 'rev-parse', 'origin/master'))
   assert.deepEqual(asked(message.join(' ')), ['p1-map', '--joined']); assert.doesNotMatch(p.pushed[0], /skip ci/)
   assert.equal(p.run(p.far, 'branch', '--list', 'native-now-*'), '')
   assert.match(p.said.join('\n'), /Fine in 54 s[^]*1 drawn, 1 look different[^]*p1-map\.png/); assert.doesNotMatch(p.said.join('\n'), /-last/)
