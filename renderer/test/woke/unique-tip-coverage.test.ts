@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { uniqueTip } from '@/web/woke/ui/tooltip/tip-content'
 import type { TipLine } from '@/web/woke/ui/tooltip/tip-content'
-import { keepInGame } from '../../scripts/build-poe2-wiki-data.mjs'
+import { applyFixes, keepInGame } from '../../scripts/build-poe2-wiki-data.mjs'
 import { mergeUniques } from '../../scripts/build-tip-data.mjs'
 import { fillFromWiki, modLines } from '../../scripts/build-poe1-wiki-uniques.mjs'
 
@@ -27,9 +27,9 @@ describe('unique tooltip coverage', () => {
     }
     const names = uniqueNames('poe2/en/items.ndjson')
     const gaps = missing(names, n => !!(wiki[n]?.explicit?.length || (wiki[n] as { implicit?: string[] } | undefined)?.implicit?.length))
-    // Left: uniques the wiki has no page for yet, or no mods (Gatecrasher). A new
+    // Left: uniques the wiki has no page for yet, or no mods. A new
     // name here: rebuild with `npm run poe2-refresh -- --only wiki` first.
-    expect(gaps.sort()).toEqual(["Aerisvane's Wings", 'Anoint in Blood', 'Gatecrasher', 'Goldshaper', 'Infernoclasp', 'Kingsguard', 'The Dancing Mirage'])
+    expect(gaps.sort()).toEqual(["Aerisvane's Wings", 'Anoint in Blood', 'Infernoclasp', 'Kingsguard', 'The Dancing Mirage'])
   })
 
   it('PoE 1: in-game uniques have poe.ninja mods', () => {
@@ -48,6 +48,17 @@ describe('unique tooltip coverage', () => {
     const kept = keepInGame(built, previous, new Set(['Horns of Bynden', 'Horns of Brynden']))
     expect(kept).toEqual(['Horns of Bynden'])
     expect(Object.keys(built)).toEqual(['Horns of Brynden', 'Horns of Bynden'])
+  })
+
+  it('a wiki rebuild keeps the corrected stats while the wiki has the old ones', () => {
+    const fixes = JSON.parse(readFileSync(join(__dirname, '../../scripts/data/poe2-unique-fixes.json'), 'utf8')).uniques as Record<string, { was: object, now: object }>
+    const shipped = JSON.parse(readFileSync(join(DATA, 'poe2/uniques.json'), 'utf8')).uniques as Record<string, object>
+    const name = 'Rathpith Globe'
+    const built: Record<string, any> = { [name]: { ...shipped[name], ...fixes[name].was }, 'Sable Edge': { base: 'Covetous Blade', explicit: ['new on the wiki'] } }
+    expect(applyFixes(built, { [name]: fixes[name], 'Sable Edge': fixes['Sable Edge'] })).toEqual(['Sable Edge'])
+    expect(built[name]).toEqual(shipped[name])
+    expect(built[name].explicit).toContain('Non-Channelling Skills deal 7% increased Spell Damage per 100 maximum Life')
+    expect(built['Sable Edge'].explicit).toEqual(['new on the wiki'])
   })
 
   it('a PoE 1 top-up (--add-only) keeps every old entry and adds only uniques with mods', () => {

@@ -229,6 +229,25 @@ export function keepInGame (uniques, previous, inGame) {
   return kept
 }
 
+// The wiki trails the game: where it still has a unique's old mods, level or
+// base (`was` in data/poe2-unique-fixes.json), the game's (`now`) go in. Once
+// the wiki says anything else, it counts again: returns the names of those, to
+// take out of the file.
+const ORDER = ['base', 'level', 'implicit', 'explicit']
+export function applyFixes (uniques, fixes) {
+  const moved = []
+  const text = (v) => JSON.stringify(v?.length === 0 ? null : v ?? null)
+  for (const [name, { was, now }] of Object.entries(fixes)) {
+    const row = uniques[name]
+    if (!row) continue
+    if (!Object.keys(was).every(k => text(was[k]) === text(row[k]))) { moved.push(name); continue }
+    const next = { ...row, ...now }
+    uniques[name] = Object.fromEntries([...ORDER, ...Object.keys(next).filter(k => !ORDER.includes(k))]
+      .filter(k => text(next[k]) !== 'null').map(k => [k, next[k]]))
+  }
+  return moved
+}
+
 // The drop fields of each unique, from a fresh build, onto the current file's
 // entries; mods, flavour text and variants stay as they are. A unique the
 // fresh build lacks keeps its old fields. `removed` is only ever added: the
@@ -537,6 +556,8 @@ async function main () {
   }
   const previous = existsSync(uniquesFile) ? JSON.parse(readFileSync(uniquesFile, 'utf8')).uniques : {}
   const inGame = inGameUniques()
+  const moved = applyFixes(built, JSON.parse(readFileSync(join(RENDERER, 'scripts/data/poe2-unique-fixes.json'), 'utf8')).uniques)
+  if (moved.length) console.log(`changed on the wiki, so its text is used: check them and take them out of poe2-unique-fixes.json (${moved.length}): ${moved.join(', ')}`)
   const kept = keepInGame(built, previous, inGame)
   if (kept.length) console.log(`kept from the last build, not on the wiki under that name (${kept.length}): ${kept.join(', ')}`)
   const uniques = Object.fromEntries(Object.entries(built).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))

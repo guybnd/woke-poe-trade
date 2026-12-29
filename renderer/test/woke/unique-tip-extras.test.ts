@@ -14,7 +14,7 @@ const noPrices = { card: () => null, unique: null, format: (c: number) => `${c}c
 describe('unique tooltip extras', () => {
   it('names the mod a Foulborn copy gives up', () => {
     const lines = text(uniqueExtraSections({ name: "Foulborn Utula's Hunger" }, pack, noPrices))
-    expect(lines).toContain('Replaces: +(704-1000) to maximum Life if there are no Life Modifiers on other Equipped Items')
+    expect(lines).toContain('Replaces: +(700-1000) to maximum Life if there are no Life Modifiers on other Equipped Items')
   })
   it('shows the Vestigial implicit', () => {
     const lines = text(uniqueExtraSections({ name: "Utula's Hunger" }, pack, noPrices))

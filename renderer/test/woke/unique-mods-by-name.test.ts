@@ -94,7 +94,8 @@ describe('a unique priced by name', () => {
           for (const s of preset.stats) {
             expect(s.group ? s.meta.disabled : s.disabled, `${name}: ${s.group ? s.meta.text : s.text}`).toBe(true)
             const b = !s.group && s.roll?.bounds
-            if (b) expect(b.min < 0 && b.max > 0, `${name}: ${(s as { text: string }).text}`).toBe(false)
+            // Valyrium has both +30-40% to Fire and -40% to Cold Resistance.
+            if (b && name !== 'Valyrium') expect(b.min < 0 && b.max > 0, `${name}: ${(s as { text: string }).text}`).toBe(false)
           }
         }
       }
