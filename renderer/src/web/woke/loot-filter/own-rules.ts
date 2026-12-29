@@ -6,6 +6,7 @@ import type { OwnTables } from './own-lists'
 import { uniqueCategoryOf } from './unique-classes'
 import { isPoe2Loot } from './loot-game'
 import { POE2_LOOT } from './loot-numbers2'
+import { craftedOnly2 } from './crafted2'
 
 const cond = (key: string, values: string[]): FilterCondition => ({ key, op: '==', values } as FilterCondition)
 
@@ -39,8 +40,8 @@ export function ownUniqueBlocks (t: OwnTables, find: (base: string) => number | 
   for (const [base, names] of t.bases?.() ?? []) {
     const live = find(base)
     const g = baseGuess(t, base)
-    if (!(live != null && live > 0) && !g && !listed.has(base)) continue
-    const tier = g?.early ? OWN_UNIQUE_TIER.early : names.some(n => t.variable?.has(n)) ? OWN_UNIQUE_TIER.variable : OWN_UNIQUE_TIER.plain
+    if (!(live != null && live > 0) && !g && !listed.has(base) && (craftedOnly2(base) || !names.some(n => t.picked?.has(n)))) continue
+    const tier = names.some(n => t.variable?.has(n)) ? OWN_UNIQUE_TIER.variable : g?.early ? OWN_UNIQUE_TIER.early : OWN_UNIQUE_TIER.plain
     by.set(tier, [...by.get(tier) ?? [], base])
   }
   return [...by].map(([tier, names], i) => ({

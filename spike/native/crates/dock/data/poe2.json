@@ -709,6 +709,20 @@
    "show": true
   },
   {
+   "id": "loot-high-rolls",
+   "since": "2.0.6",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: uniques worth far more with a top roll, like Widowhail, always show with a look of their own",
+   "spot": "high-variance",
+   "show": true
+  },
+  {
    "id": "price-card-hours",
    "since": "2.0.6",
    "games": [
@@ -1387,6 +1401,11 @@
    "art": "/images/maven-witness.png",
    "fa": "fa-skull"
   },
+  "woke-loot-filter": {
+   "name": "",
+   "art": null,
+   "fa": "fa-filter"
+  },
   "price-check": {
    "name": "",
    "art": null,
@@ -1396,11 +1415,6 @@
    "name": "",
    "art": null,
    "fa": "fa-map"
-  },
-  "woke-loot-filter": {
-   "name": "",
-   "art": null,
-   "fa": "fa-filter"
   },
   "settings": {
    "name": "",

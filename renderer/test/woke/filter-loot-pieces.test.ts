@@ -79,6 +79,7 @@ describe('sections', () => {
         "uniqchase": "always",
         "uniqrep": "always",
         "uniqtablet2": "always",
+        "uniqvar": "always",
       }
     `)
     expect(sectionMode({ catMode: { uniqchase: 'off' } }, 'uniqchase')).toBe('off')

@@ -674,10 +674,11 @@ After the list: module map, how to capture goldens, order of work, what is left 
 ## Uniques
 
 - [ ] LF-586 (both) Sections: Chase uniques, Uniques, High variance, Early league, Boss and special drops, Boss drops also world drops, Foulborn, Special rolls, Replicas, 6-links (`renderer/src/web/woke/loot-filter/unique-classes.ts`)
-- [ ] LF-587 (both) Always show by default: Chase uniques, Boss and special drops, Replicas; the others go by price (`renderer/src/web/woke/loot-filter/unique-classes.ts`)
+- [ ] LF-587 (both) Always show by default: Chase uniques, High variance, Boss and special drops, Replicas; the others go by price (`renderer/src/web/woke/loot-filter/unique-classes.ts`)
 - [ ] LF-588 (PoE 2) Also Runeforged (crafted, never drops) and Unique tablets (Always show) (`renderer/src/web/woke/loot-filter/unique-classes.ts`)
 - [ ] LF-589 (both) A base that can be a T0 unique belongs to Chase uniques (`renderer/src/web/woke/loot-filter/unique-classes.ts`)
 - [ ] LF-590 (both) Chase uniques wear one look below Tink at any price: size 45, sound 3 at 250, a beam on drop; pick from 10 looks, default Sage (`renderer/src/web/woke/loot-filter/unique-classes.ts`)
+- [ ] LF-590b (both) High variance holds uniques with a hidden choice and those Guy picked for their top roll (`renderer/src/web/woke/shared/high-roll-uniques.ts`): always shown in one look below Tink, or by the average drop price when switched
 - [ ] LF-591 (both) The chase looks: Ice blue, Ice blue with blue edge, Steel blue, Teal, Lavender, Sage, Cream, White, Brown slab, Ember (`renderer/src/web/woke/loot-filter/unique-classes.ts`)
 - [ ] LF-592 (PoE 1) 6-linked uniques show at least Big in brown on maroon with a green edge (130, 235, 130), large star and constant beam (`renderer/src/web/woke/loot-filter/unique-classes.ts`)
 - [ ] LF-593 (PoE 1) A 5-link's edge is cyan (0, 240, 190) (`renderer/src/web/woke/loot-filter/unique-classes.ts`)

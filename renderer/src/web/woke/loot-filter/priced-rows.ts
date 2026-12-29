@@ -200,7 +200,9 @@ function uniqueRows ({ lookup, lists, seen, add }: Rows, b: FilterBlock, ucat: s
     // Last league's usual price (its first days' for Early league),
     // else NeverSink's tier guess.
     const last = lists?.rules?.baseGuess(lists, name) ?? null
-    const guess = last ? (ucat === 'uniqearly' ? Math.max(last.chaos, last.first) : last.chaos) : uniqueGuess(b.tier)
+    // High variance with no world drop among its uniques is a base like any other.
+    const own = ucat === 'uniqvar' && p?.drop && !p.drop.uniques.some(u => !u.boss && !u.noDrop && lists?.variable?.has(u.name)) ? (last?.early ? 'uniqearly' : 'uniqplain') : ucat
+    const guess = last ? (own === 'uniqearly' ? Math.max(last.chaos, last.first) : last.chaos) : uniqueGuess(b.tier)
     // A boss base that also drops world uniques is priced by those (the
     // boss's own unique is left out); a boss-only one stays Boss drops. A
     // base with a chase unique on it goes to Chase uniques. A base with no
@@ -208,10 +210,11 @@ function uniqueRows ({ lookup, lists, seen, add }: Rows, b: FilterBlock, ucat: s
     // there too, whatever NeverSink's tier. A base with a world unique and
     // a boss-only one (Onyx Amulet: Astramentis, Yoke of Suffering) goes to
     // Boss drops, also world drops, from Uniques or High variance; Early
-    // league and Chase uniques keep theirs. NeverSink's boss tier alone
+    // league and Chase uniques keep theirs, and so does High variance when
+    // the unique with the roll is a world drop. NeverSink's boss tier alone
     // used to decide it, and the Loot tab's own unique lists never use that
     // tier.
-    const cat = isPoe2Loot() && craftedOnly2(name) ? 'uniqcraft2' : p?.noWorld ? 'uniqboss' : p?.drop && (ucat === 'uniqboss' || (p.boss && (ucat === 'uniqplain' || ucat === 'uniqvar'))) ? 'uniqbossmix' : ucat
+    const cat = isPoe2Loot() && craftedOnly2(name) ? 'uniqcraft2' : p?.noWorld ? 'uniqboss' : p?.drop && (own === 'uniqboss' || (p.boss && own === 'uniqplain')) ? 'uniqbossmix' : own
     add({
       name,
       cls: UNIQUE_CLS,
@@ -225,7 +228,7 @@ function uniqueRows ({ lookup, lists, seen, add }: Rows, b: FilterBlock, ucat: s
       ...sizeOf(name),
       ...(p?.drop ? { of: p.drop.of, avg: true, uniques: p.drop.uniques, ...(p.drop.chase.length ? { chase: p.drop.chase } : {}) } : {})
       // Early league: a thin price never takes it below the guess.
-    }, p, guess, ucat === 'uniqearly' ? Math.max : thinPrice)
+    }, p, guess, own === 'uniqearly' ? Math.max : thinPrice)
   }
 }
 
