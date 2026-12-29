@@ -45,7 +45,7 @@ fn name_ink(key: &str) -> Rgba {
 fn tone(t: Tone) -> Rgba { match t { Tone::White => VALUE, Tone::Raised => RAISED, Tone::Of(p) => paint(p) } }
 /// A mod's words in the app's own colours.
 pub(crate) fn inked(pieces: Vec<(String, Piece)>, ink: Rgba, not: bool) -> Vec<Span> {
-    pieces.into_iter().map(|(t, p)| span(t.replace('\n', " "), LINE_FACE, match p { _ if not => BAD_FG, Piece::Word(w) => word_colour(w), _ => ink })).collect()
+    pieces.into_iter().map(|(t, p)| span(t, LINE_FACE, match p { _ if not => BAD_FG, Piece::Word(w) => word_colour(w), _ => ink })).collect()
 }
 /// A word of the item that is a choice.
 pub(crate) fn word(id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
@@ -88,24 +88,28 @@ impl Panel {
                 // A gem's own numbers are drawn above; what else it says isn't searched.
                 if gem.is_some() && f.as_ref().is_none_or(woke_price::vaal_gem::is_gem_sockets) { continue }
                 let side = l.side;
+                if l.words != Words::Group && let Some(FilterOrGroup::Group(g)) = l.row.map(|at| self.stats()[at].clone()) {
+                    rows.extend(self.leader_lines(l, &g, *part, alt, window, cx).into_iter().map(|r| (side, Drawn::Line(Box::new(r)))));
+                    continue;
+                }
                 if l.words == Words::Group && let Some(FilterOrGroup::Group(g)) = l.row.map(|at| self.stats()[at].clone()) { rows.push((side, Drawn::Whole(self.stat_group(&g, false, window, cx)))); continue }
                 rows.push((side, Drawn::Line(Box::new(self.tip_row(l, f.as_ref(), *part, alt, window, cx)))));
             }
             if !rows.is_empty() { sections.push((*part, rows)) }
         }
-        // More sockets than the base usually has: a line of its own over the runes.
-        if let Some(row) = self.extra_sockets() {
+        // Its sockets, over the runes in them.
+        if let Some(row) = self.sockets_line(cx).filter(|_| !self.known_by_name()) {
             let line = (None, Drawn::Line(Box::new(row)));
             match sections.iter_mut().find(|s| s.0 == Part::Enchants) {
                 Some(s) => s.1.insert(0, line),
                 None => { let at = sections.iter().take_while(|s| s.0 == Part::Props).count(); sections.insert(at, (Part::Enchants, vec![line])) }
             }
         }
+        let as_lines = |rows: Vec<TipRow>| rows.into_iter().map(|r| (None, Drawn::Line(Box::new(r)))).collect::<Vec<_>>();
+        if self.adds_quality() && let Some(q) = self.named_line(Num::Quality, "Quality") {
+            match sections.iter_mut().find(|s| s.0 == Part::Props) { Some(s) => s.1.splice(0..0, as_lines(vec![q])).for_each(drop), None => sections.insert(0, (Part::Props, as_lines(vec![q]))) }
+        }
         if self.known_by_name() {
-            let as_lines = |rows: Vec<TipRow>| rows.into_iter().map(|r| (None, Drawn::Line(Box::new(r)))).collect::<Vec<_>>();
-            if let Some(q) = self.named_quality() {
-                match sections.iter_mut().find(|s| s.0 == Part::Props) { Some(s) => s.1.splice(0..0, as_lines(vec![q])).for_each(drop), None => sections.insert(0, (Part::Props, as_lines(vec![q]))) }
-            }
             let rows = as_lines(self.named_rows(cx));
             let at = sections.iter().take_while(|s| s.0 == Part::Props).count();
             if !rows.is_empty() { sections.insert(at, (Part::Props, rows)) }
@@ -399,13 +403,39 @@ impl Panel {
     // ---- sockets, levels ----
 
     fn sockets_row(&self) -> Option<&StatFilter> { self.tooltip.tip.as_ref()?.sockets.map(|at| self.stats()[at].head()) }
-    fn has_extra_sockets(&self) -> bool { self.item.rune_sockets.is_some_and(|n| n > filters::poe2::usual_rune_sockets(&self.item)) }
     pub(crate) fn number_line(&mut self, id: LineId, words: Vec<Span>, on: bool, nums: [Option<f64>; 2]) -> TipRow { let reach = if on { self.reach_of(id) } else { None }; TipRow { id: Some(id), on, reach, nums: Some(nums), ..TipRow::plain(words) } }
-    fn extra_sockets(&mut self) -> Option<TipRow> {
-        let f = self.sockets_row().filter(|_| self.has_extra_sockets())?;
-        let (id, on, r) = (f.id, !f.disabled, f.roll.clone()?);
+    /// PoE 2: a ring for each socket, and faint ones for those it could have. A click on one asks for that many.
+    fn sockets_line(&mut self, cx: &mut Context<Self>) -> Option<TipRow> {
+        let f = self.sockets_row()?;
+        let (id, on, not, r) = (f.id, !f.disabled && !f.not, f.not && !f.disabled, f.roll.clone()?);
         if self.tooltip.gone.contains(&id) { return None }
-        Some(self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK), span(show_number(r.value), LINE_FACE, RAISED)], on, [r.min, r.max]))
+        // An exceptional base has one more than usual, and corruption can add another.
+        let usual = filters::poe2::usual_rune_sockets(&self.item);
+        let own = if self.known_by_name() { usual } else { self.item.rune_sockets.unwrap_or(0) };
+        let after = self.rings(id, own as usize, own.max(usual + 2) as usize, r.min.filter(|_| on).unwrap_or(0.), cx);
+        Some(TipRow { not, after: Some(after), ..self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK)], on, [r.min, r.max]) })
+    }
+    /// The quality has a line though the item says none, to ask for some.
+    pub(crate) fn adds_quality(&self) -> bool {
+        self.num(Num::Quality).is_some() && !self.item.raw_text.contains("\nQuality") && self.gem_tip().is_none() && self.map_tip().is_none() && self.tablet_tip().is_none()
+    }
+    /// A timeless jewel: its own line, then each other leader it could have been, all asked for as one of them.
+    fn leader_lines(&mut self, l: &TipLine, g: &FilterGroup, part: Part, alt: bool, window: &Window, cx: &mut Context<Self>) -> Vec<TipRow> {
+        let own = g.stats.iter().position(|f| f.tag != FilterTag::Type(woke_core::parser::modifiers::ModifierType::Pseudo)).unwrap_or(0);
+        let said = |f: &StatFilter| text::row_text(f).split_whitespace().map(String::from).collect::<Vec<_>>();
+        let mine = said(&g.stats[own]);
+        let mut out = vec![];
+        for (i, f) in g.stats.iter().enumerate() {
+            if self.tooltip.gone.contains(&f.id) { continue }
+            let mut row = self.tip_row(l, Some(f), part, alt, window, cx);
+            row.on &= !g.meta.disabled;
+            if i != own {
+                let name: Vec<String> = said(f).into_iter().zip(&mine).filter(|(a, b)| a != *b).map(|(a, _)| a).collect();
+                row.words = vec![span("or ", LINE_FACE, LABEL_INK), span(name.join(" "), LINE_FACE, RAISED)];
+            }
+            if i == own { out.insert(0, row) } else { out.push(row) }
+        }
+        out
     }
     /// From a list or a search box: no copy says its quality, sockets or level, so each has a line to click.
     pub(crate) fn known_by_name(&self) -> bool { self.item.raw_text == VIRTUAL && self.gem_tip().is_none() && self.map_tip().is_none() && self.tablet_tip().is_none() }
@@ -413,33 +443,27 @@ impl Panel {
         let f = self.num(n)?;
         Some(self.number_line(LineId::Head(n), vec![span(label, LINE_FACE, LABEL_INK)], !f.disabled, [Some(f.value), f.max]))
     }
-    fn named_quality(&mut self) -> Option<TipRow> { self.named_line(Num::Quality, "Quality") }
     fn named_rows(&mut self, cx: &mut Context<Self>) -> Vec<TipRow> {
-        let sockets = self.sockets_row().and_then(|f| Some((f.id, !f.disabled && !f.not, f.not, f.roll.clone()?))).filter(|s| !self.tooltip.gone.contains(&s.0));
-        let sockets = sockets.map(|(id, on, not, r)| {
-            // An exceptional base has one more than usual, and corruption can add another.
-            let own = filters::poe2::usual_rune_sockets(&self.item) as usize;
-            let after = self.rings(id, own, own + 2, r.min.filter(|_| on).unwrap_or(0.), cx);
-            TipRow { not, after: Some(after), ..self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK)], on, [r.min, r.max]) }
-        });
-        sockets.into_iter().chain(self.named_line(Num::Links, "Links")).chain(self.named_line(Num::ItemLevel, "Item Level")).collect()
+        self.sockets_line(cx).into_iter().chain(self.named_line(Num::Links, "Links")).chain(self.named_line(Num::ItemLevel, "Item Level")).collect()
     }
     /// The levels and sockets that are searched, each on a line of its own under Corrupted.
     fn picked_facts(&mut self) -> Vec<TipRow> {
         let (mut out, named) = (vec![], self.known_by_name());
         for (n, label) in [(Num::RequiredLevel, "Required Level: "), (Num::ItemLevel, "Item Level: "), (Num::Links, "Links: ")] {
             if named && n != Num::RequiredLevel { continue }
-            let Some(f) = self.num(n).filter(|f| !f.disabled) else { continue };
-            let own = match n { Num::RequiredLevel => self.required_level(), Num::ItemLevel => self.item.item_level.map(f64::from), _ => None }.unwrap_or(f.value);
+            // The links are always there to click, as the game shows them on the item.
+            let Some(f) = self.num(n).filter(|f| !f.disabled || n == Num::Links) else { continue };
+            let own = match n { Num::RequiredLevel => self.required_level(), Num::ItemLevel => self.item.item_level.map(f64::from), _ => self.own_links() }.unwrap_or(f.value);
             // The level needed is asked as at most.
             let nums = if n == Num::RequiredLevel { [None, Some(f.value)] } else { [Some(f.value), f.max] };
-            out.push(self.number_line(LineId::Head(n), vec![span(label, LINE_FACE, LABEL_INK), span(show_number(own), LINE_FACE, VALUE)], true, nums));
-        }
-        if !named && !self.has_extra_sockets() && let Some(f) = self.sockets_row().filter(|f| !f.disabled) {
-            let (id, r) = (f.id, f.roll.clone());
-            if let Some(r) = r { out.push(self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK), span(show_number(r.value), LINE_FACE, VALUE)], true, [r.min, r.max])) }
+            out.push(self.number_line(LineId::Head(n), vec![span(label, LINE_FACE, LABEL_INK), span(show_number(own), LINE_FACE, VALUE)], !f.disabled, nums));
         }
         out
+    }
+    /// How many sockets of the copy are linked: "R-G-B B" is 3.
+    fn own_links(&self) -> Option<f64> {
+        let line = self.item.raw_text.lines().find_map(|l| l.trim().strip_prefix("Sockets: "))?;
+        line.split(' ').map(|g| g.split('-').filter(|s| !s.is_empty()).count()).max().map(|n| n as f64)
     }
     fn required_level(&self) -> Option<f64> { self.preset().filters.required_level.map(|f| f.value) }
 
@@ -483,8 +507,7 @@ impl Panel {
         if let Some(l) = self.item.item_level.filter(|_| !self.known_by_name()) { right.push(fact(Some(Num::ItemLevel), "iLvl".into(), show_number(l), cx)) }
         if self.gem_tip().is_none() && let Some(line) = self.item.raw_text.lines().find_map(|l| l.trim().strip_prefix("Sockets: ")) {
             let groups: Vec<Vec<char>> = line.to_lowercase().split(' ').map(|g| g.chars().filter(|c| "rgbwas".contains(*c)).collect()).filter(|g: &Vec<char>| !g.is_empty()).collect();
-            if self.data.is_poe2() { if !self.has_extra_sockets() { right.push(fact(Some(Num::Sockets), "Sockets".into(), groups.len().to_string(), cx)) } }
-            else {
+            if !self.data.is_poe2() {
                 let art = div().flex().items_center().gap(px(2.)).children(groups.iter().map(|g| super::item_tip::small_sockets(g)));
                 let on = self.num(Num::Links).map(|f| !f.disabled);
                 right.push(match on { Some(on) => word("fact-links", on).px(px(3.)).child(art).tooltip(tip("Search these links or more")).on_click(cx.listener(|this, _, _, cx| this.switch_num(Num::Links, cx))).into_any_element(), None => art.into_any_element() });

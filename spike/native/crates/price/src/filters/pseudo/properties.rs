@@ -97,6 +97,7 @@ impl Ctx<'_> {
 pub fn own_numbers(env: &Env, range: f64) -> Result<Vec<StatFilter>, Error> {
     let mut ctx = Ctx::new(env, range, vec![]);
     equipment(&mut ctx)?;
+    for row in &mut ctx.filters { (row.disabled, row.hidden) = (true, None) }
     Ok(ctx.filters)
 }
 

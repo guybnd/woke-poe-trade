@@ -292,6 +292,7 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
         let kind = if crate::actions::is_total(f) && adds.is_some() { Kind::Pseudo } else { kind::look(f).kind };
         TipLine { row: Some(at), words, kind, side, adds, part, raised: None }
     };
+    let seed_group = |o: &Own| stats.iter().position(|s| matches!(s, FilterOrGroup::Group(g) if g.kind == GroupKind::One && g.stats.iter().any(|f| f.sources.len() == 1 && o.is(&f.sources[0]))));
     let mine_is = |k: usize| mine[k].filter(|at| !used.contains(at));
     let place = |t: &(usize, Vec<usize>)| t.1.iter().copied().find(|&k| own[k].part() == Part::Mods).unwrap_or(t.1[0]);
     for (k, o) in own.iter().enumerate() {
@@ -314,6 +315,8 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
             Some(at) if in_total(k) && hidden_row(at) => {}
             Some(at) => { done.insert(at); lines.push((o.part(), TipLine { raised: raise(&o.of, &o.stat), ..of_row(at, Words::Line(o.words.clone()), false, o.side()) })) }
             None if in_total(k) => {}
+            // A timeless jewel's own line, which its group asks for with any of the leaders.
+            None if seed_group(o).is_some_and(|at| !done.contains(&at)) => { let at = seed_group(o); done.extend(at); lines.push((o.part(), TipLine { row: at, words: Words::Line(o.words.clone()), kind: o.kind(), side: o.side(), adds: None, part: false, raised: None })) }
             None => lines.push((o.part(), TipLine { row: None, words: Words::Line(o.words.clone()), kind: o.kind(), side: o.side(), adds: None, part: false, raised: raise(&o.of, &o.stat) })),
         }
     }
