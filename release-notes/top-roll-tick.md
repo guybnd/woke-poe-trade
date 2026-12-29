@@ -1,0 +1,1 @@
+- **Price check:** uniques bought for one roll, such as Widowhail, The Brass Dome or Mjölner, now open with that mod ticked at your roll. The first price you see is for a roll like yours, not for the worst one.
