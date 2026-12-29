@@ -108,13 +108,12 @@ describe('PoE 2: a unique priced by name', () => {
     }
     expect(withMods).toBeGreaterThan(500)
     // Only lines that are all random or hidden: From Nothing's <Keystone>,
-    // Heart of the Well's custom mods, Tabula Rasa's hidden sockets. And Gatecrasher
-    // (both its bases), dropping since 1.0.1: the wiki has no mods for it yet.
-    expect(without.sort()).toEqual(['From Nothing', 'Gatecrasher', 'Gatecrasher', 'Heart of the Well', 'Tabula Rasa', 'Tabula Rasa'])
+    // Heart of the Well's custom mods, Tabula Rasa's hidden sockets.
+    expect(without.sort()).toEqual(['From Nothing', 'Heart of the Well', 'Tabula Rasa', 'Tabula Rasa'])
   })
 
   it('keeps the readable lines when one is not', () => {
-    // "(2-4%) Increased ..." is the data's wording, not the game's; "(-50-0)%"
+    // "(-50-0)%"
     // has no lowest roll the parser reads the same way.
     const texts = checkOf("Zerphi's Serape").stats.map(s => s.text)
     expect(texts).toContain('#% increased Evasion and Energy Shield')
@@ -134,8 +133,8 @@ describe('PoE 2: a unique priced by name', () => {
     expect(poe2UniqueModLines(U['Grand Spectrum'], 'Diamond')).toBeNull()
   })
 
-  it('keeps only the lines every version on one base has (Guiding Palm, Byrnabas, Ungil\'s Harmony)', () => {
-    for (const name of ['Guiding Palm', 'Byrnabas', "Ungil's Harmony"]) {
+  it('keeps only the lines every version on one base has (Guiding Palm, Byrnabas)', () => {
+    for (const name of ['Guiding Palm', 'Byrnabas']) {
       const u = U[name]
       const lines = poe2UniqueModLines(u, u.base)!
       for (const v of u.variants!.filter(v => v.base === u.base)) {

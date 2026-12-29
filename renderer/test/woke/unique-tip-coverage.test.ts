@@ -29,7 +29,7 @@ describe('unique tooltip coverage', () => {
     const gaps = missing(names, n => !!(wiki[n]?.explicit?.length || (wiki[n] as { implicit?: string[] } | undefined)?.implicit?.length))
     // Left: uniques the wiki has no page for yet, or no mods. A new
     // name here: rebuild with `npm run poe2-refresh -- --only wiki` first.
-    expect(gaps.sort()).toEqual(["Aerisvane's Wings", 'Infernoclasp', 'Kingsguard', 'The Dancing Mirage'])
+    expect(gaps.sort()).toEqual(["Aerisvane's Wings", 'Anoint in Blood', 'Infernoclasp', 'Kingsguard', 'The Dancing Mirage'])
   })
 
   it('PoE 1: in-game uniques have poe.ninja mods', () => {

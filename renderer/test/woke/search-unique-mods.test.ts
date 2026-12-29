@@ -15,8 +15,8 @@ const hit = (q: string, name: string) => readMods(index, q).hits.find(h => h.uni
 
 describe('unique mod search', () => {
   it('lists uniques with the mod, in any word order', () => {
-    expect(hit('item rarity', "Greed's Embrace")?.line).toBe('100% increased Rarity of Items found')
-    expect(hit('rarity of items', "Ventor's Gamble")?.kind).toBe('implicit')
+    expect(hit('item rarity', "Greed's Embrace")?.line).toBe('+100% to Item Rarity')
+    expect(hit('rarity item', 'The Ignomon')?.kind).toBe('implicit')
     expect(hit('item rarity', 'Andvarius')).toBeTruthy()
   })
   it('gives one hit per unique, its best line', () => {
@@ -66,7 +66,7 @@ describe('unique mod search', () => {
   })
   it('ranks the words in order first', () => {
     expect(hit('item rarity', 'Kingmaker')?.rank).toBe(0)
-    expect(hit('item rarity', "Greed's Embrace")?.rank).toBe(1)
+    expect(hit('rarity item', "Greed's Embrace")?.rank).toBe(1)
   })
   it('lights the typed starts of words', () => {
     expect(litParts('100% increased Rarity of Items found', 'item rar')).toEqual([

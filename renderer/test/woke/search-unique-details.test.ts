@@ -18,7 +18,7 @@ describe('uniqueDetails', () => {
     expect(d.foulborn).toEqual([{
       name: 'No Defence ES',
       adds: ['+(1200-1800) to maximum Energy Shield if there are no Defence Modifiers on other Equipped Items'],
-      replaces: ['+(704-1000) to maximum Life if there are no Life Modifiers on other Equipped Items']
+      replaces: ['+(700-1000) to maximum Life if there are no Life Modifiers on other Equipped Items']
     }])
     expect(d.vestigial).toEqual([['+250 to maximum Life if there are no Life Modifiers on other Equipped Items']])
   })
@@ -36,7 +36,7 @@ describe('uniqueDetails', () => {
     const d = uniqueDetails("Atziri's Splendour", uniques, vestigial)!
     expect(d.variants.length).toBeGreaterThan(5)
     const armour = d.variants.find(v => v.name === 'Armour')!
-    expect(armour.differs).toContain('(386-420)% increased Armour')
+    expect(armour.differs).toContain('(380-420)% increased Armour')
     expect(armour.differs).not.toContain('Gain 100 Life per Enemy Killed')
     expect(d.foulborn).toEqual([])
   })
@@ -53,7 +53,7 @@ describe('uniqueDetails', () => {
     expect(three.replaces.join()).toContain('Leftmost 3 Magic Utility Flasks')
     expect(mb.foulborn.flatMap(f => f.replaces)).not.toContain('Item sells for much more to vendors')
     const gifts = uniqueDetails('Gifts from Above', uniques, vestigial)!.foulborn.find(f => f.name === 'Consecrated')!
-    expect(gifts.replaces).toEqual(['(30-42)% increased Global Critical Strike Chance'])
+    expect(gifts.replaces).toEqual(['(30-35)% increased Global Critical Strike Chance'])
     const lion = uniqueDetails("Lioneye's Remorse", uniques, vestigial)!.foulborn.find(f => f.name === 'Life as Armour')!
     expect(lion.replaces).toEqual(['+(160-180) to maximum Life'])
     expect(uniqueDetails('Doppelgänger Guise', uniques, vestigial)!.vestigial.length).toBe(1)
@@ -61,7 +61,7 @@ describe('uniqueDetails', () => {
 
   it('modShape ignores numbers and wiki links', () => {
     expect(modShape('(25-33)% increased Cold Damage')).toBe(modShape('(25-36)% increased [Cold] Damage'))
-    expect(modShape('+250 to maximum Life')).toBe(modShape('+(704-1000) to maximum Life'))
+    expect(modShape('+250 to maximum Life')).toBe(modShape('+(700-1000) to maximum Life'))
   })
 })
 

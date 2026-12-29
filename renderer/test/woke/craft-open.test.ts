@@ -107,7 +107,8 @@ describe('Craft from search, PoE 2', () => {
     const { item } = read('poe2', text, poe2KindOf)
     expect(item).toMatchObject({ rarity: 'unique', name: 'Ab Aeterno', base: u.base })
     expect(item.mods.filter(m => m.unique).length).toBe(u.explicit!.length)
-    expect(item.mods[0].lines[0]).toMatch(/^2[23]\(15-30\)% increased Movement Speed$/)
+    expect(item.mods[0].lines[0]).toBe('30% increased Movement Speed')
+    expect(item.mods[1].lines[0]).toMatch(/^22\d\(200-250\)% increased/)
   })
 
   it('a unique opens without the lines the game hides, even when it has no others', async () => {
