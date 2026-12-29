@@ -316,6 +316,29 @@ fn each_buyer_has_a_line_the_last_on_top() {
 }
 
 #[test]
+fn a_new_buyer_doesnt_bring_back_a_line_that_was_over() {
+    for g in BOTH {
+        let mut p = play(g);
+        let one = p.whisper("One");
+        p.wait(20_000);
+        let two = p.whisper("Two");
+        let lines = |p: &Play| p.d.lines().into_iter().map(|l| (l.key, l.stays)).collect::<Vec<_>>();
+        assert_eq!(lines(&p), [(one.clone(), Stays::Until(T + 30_000)), (two.clone(), Stays::Until(T + 50_000))], "each its own time");
+        p.wait(11_000);
+        assert_eq!(lines(&p), [(two.clone(), Stays::Until(T + 50_000))]);
+        p.wait(20_000);
+        assert!(lines(&p).is_empty());
+        let three = p.whisper("Three");
+        assert_eq!((lines(&p), p.d.count()), (vec![(three.clone(), Stays::Until(T + 81_000))], 3));
+        // An answer to one that is up keeps that one; to one that was over, nothing comes back.
+        p.d.pick(&three);
+        p.press("step");
+        p.reply(&one, Reply::Step(Step::Invite));
+        assert_eq!(lines(&p), [(three, Stays::Until(T + 81_600))]);
+    }
+}
+
+#[test]
 fn after_a_restart_open_offers_are_back_without_a_sound() {
     for g in BOTH {
         let mut p = play(g);
@@ -333,7 +356,7 @@ fn after_a_restart_open_offers_are_back_without_a_sound() {
         let l = format!("{}{}", stamp(p.h.now), wants(g, "Missed"));
         let at = p.h.now - 2000;
         p.d.read_back([(l.as_str(), at)], &mut p.h);
-        assert_eq!((p.h.pings, p.said().len()), (1, 2));
+        assert_eq!((p.h.pings, p.said().len()), (1, 1), "only its own line");
     }
 }
 

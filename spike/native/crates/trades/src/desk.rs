@@ -101,9 +101,11 @@ pub struct Desk {
     open: Open,
     /// Came in while you play and not looked at.
     unseen: Vec<String>,
-    /// The dock has a line for every open buyer; this is the last one's.
+    /// The buyer whose line is on top in the dock. None: no buyer's line is up.
     bubble: Option<String>,
-    /// Until then the lines and the icon stay.
+    /// When each buyer's own line is over: another's whisper doesn't bring it back. Unused with a stay of 0, where every open buyer has one.
+    ends: HashMap<String, i64>,
+    /// Until then the icon stays.
     lingers: Option<i64>,
     /// Lines you closed with their x, by offer and as they were: with another price it's another line. Kept until the offer is closed or asks for something else.
     put_away: HashSet<(String, String)>,
@@ -147,7 +149,7 @@ fn newest(of: &[&Offer]) -> Option<String> { of.iter().max_by_key(|o| o.at).map(
 impl Desk {
     pub fn new(game: Game, set: Set) -> Desk {
         Desk {
-            game, set, book: Book::default(), history: History::default(), sales: Arc::default(), sales_error: None, sales_read: false, open: Open::Front, unseen: vec![], bubble: None, lingers: None, put_away: HashSet::new(), anew: 0, told: 0,
+            game, set, book: Book::default(), history: History::default(), sales: Arc::default(), sales_error: None, sales_read: false, open: Open::Front, unseen: vec![], bubble: None, ends: HashMap::new(), lingers: None, put_away: HashSet::new(), anew: 0, told: 0,
             said: vec![], unsent: HashMap::new(), waiting: vec![], last_sent: 0, note: None, notes: game as u32, removed_until: 0, kept: vec![], sold: HashMap::new(), replayed: false, card: false, kept_front: None, window: false, on_offers: false,
         }
     }
@@ -194,12 +196,12 @@ impl Desk {
     pub fn unsent(&self, id: &str) -> Option<&str> { self.unsent.get(id).map(|u| u.text.as_str()) }
     pub fn note(&self) -> Option<&Note> { self.note.as_ref() }
     pub fn lines(&self) -> Vec<DockLine> {
-        let stays = self.lingers.map_or(Stays::Listed, Stays::Until);
+        let stays = |o: &Offer| self.ends.get(&o.id).filter(|_| self.set.stay > 0).map_or(Stays::Listed, |t| Stays::Until(*t));
         let mut buyers = if self.bubble.is_some() { self.lined() } else { vec![] };
         buyers.sort_by_key(|o| o.at);
         // Yours that you skipped to, or that just came: on top.
         buyers.sort_by_key(|o| self.bubble.as_deref() == Some(&o.id));
-        let offers = buyers.into_iter().map(|o| DockLine { key: o.id.clone(), text: self.line_of(o), stays });
+        let offers = buyers.into_iter().map(|o| DockLine { key: o.id.clone(), text: self.line_of(o), stays: stays(o) });
         offers.chain(self.said.iter().cloned()).collect()
     }
     /// Another number than before: the lines go up again in their order, those that are up too.
@@ -208,7 +210,9 @@ impl Desk {
     pub fn told(&self) -> u32 { self.told }
     fn line_of(&self, o: &Offer) -> String { format!("{}: {} · {}", o.who, label(&o.item, o.qty, o.bulk), price_label(o.price.as_ref(), self.game)) }
     /// The buyers whose line you didn't close.
-    fn lined(&self) -> Vec<&Offer> { self.buyers().into_iter().filter(|o| !self.put_away.contains(&(o.id.clone(), self.line_of(o)))).collect() }
+    fn unclosed(&self) -> Vec<&Offer> { self.buyers().into_iter().filter(|o| !self.put_away.contains(&(o.id.clone(), self.line_of(o)))).collect() }
+    /// Those of them whose line isn't over.
+    fn lined(&self) -> Vec<&Offer> { self.unclosed().into_iter().filter(|o| self.set.stay == 0 || self.ends.contains_key(&o.id)).collect() }
     /// The league's, newest first.
     pub fn league_sales(&self, league: &str) -> Vec<&Sale> { self.sales.iter().filter(|s| league.is_empty() || s.league == league).collect() }
 
@@ -264,24 +268,29 @@ impl Desk {
     /// Lines from before, with the time on each.
     pub fn read_back<'a>(&mut self, lines: impl IntoIterator<Item = (&'a str, i64)>, h: &mut impl Hands) {
         let now = h.now();
-        let (mut news, up, mut more) = (vec![], self.bubble.is_some(), false);
+        let (mut news, up, mut more) = (vec![], self.bubble.is_some(), vec![]);
         for (text, at) in lines {
             if at < now - REPLAY || at > now + 60_000 { continue }
             // Written while the app ran and nobody listened: news to you, as a live one.
             let Some(Came { id, new, up }) = self.line(text, at, at, false, h) else { continue };
-            more |= new && self.book.get(&id).is_some_and(|o| o.dir == Dir::Sell);
+            if new && self.book.get(&id).is_some_and(|o| o.dir == Dir::Sell) { more.push(id.clone()) }
             if at >= h.since() && now - at < NEWS && !h.announced(text) { if up { self.told += 1 } else if !news.contains(&id) { news.push(id) } }
         }
         self.book.prune(now);
         for id in news { if self.shown().iter().any(|o| o.id == id && o.is_open()) { self.announce(&id, h) } }
         // Open since before the restart: no sound, but their lines, for as long as after a new one.
         // A later read doesn't bring back lines whose time was over.
-        if self.bubble.is_none() && (!self.replayed || self.set.stay == 0) && let Some(id) = newest(&self.lined()) {
+        if self.bubble.is_none() && (!self.replayed || self.set.stay == 0) && let Some(id) = newest(&self.unclosed()) {
+            let all: Vec<String> = self.unclosed().iter().map(|o| o.id.clone()).collect();
+            for id in &all { self.raise(id, now) }
             self.bubble = Some(id);
             if self.set.stay > 0 { self.touched(now) }
         }
-        // Out of a second log while there are lines up: all of them again, so that the newest is on top.
-        if up && more && let Some(id) = newest(&self.lined()) { (self.bubble, self.anew) = (Some(id), self.anew + 1) }
+        // Out of a second log while there are lines up: with theirs, and all of them again, so that the newest is on top.
+        if up && !more.is_empty() {
+            for id in &more { self.raise(id, now) }
+            if let Some(id) = newest(&self.lined()) { (self.bubble, self.anew) = (Some(id), self.anew + 1) }
+        }
         self.replayed = true;
         self.settle(h);
     }
@@ -295,12 +304,15 @@ impl Desk {
         if !self.card && !(self.window && self.on_offers) && !self.unseen.iter().any(|u| u == id) { self.unseen.push(id.into()) }
         if self.set.ping { h.ping() }
         self.touched(h.now());
+        self.raise(id, h.now());
         self.bubble = Some(id.into());
     }
 
     // ---- the lines in the dock ----
 
     fn touched(&mut self, now: i64) { self.lingers = (self.set.stay > 0).then(|| now + self.set.stay) }
+    /// This buyer's line is up, for its whole time from now.
+    fn raise(&mut self, id: &str, now: i64) { if self.set.stay > 0 { self.ends.insert(id.into(), now + self.set.stay); } }
     fn say(&mut self, key: String, text: String, stays: Stays) {
         self.said.retain(|l| l.key != key);
         // Nobody closes them when the dock is off.
@@ -321,6 +333,7 @@ impl Desk {
         let open: HashSet<&str> = self.book.offers.iter().filter(|o| o.is_open()).map(|o| o.id.as_str()).collect();
         self.unseen.retain(|id| open.contains(id.as_str()));
         self.put_away.retain(|(id, _)| open.contains(id.as_str()));
+        self.ends.retain(|id, _| open.contains(id.as_str()));
         let cards: HashSet<String> = self.book.offers.iter().map(Offer::card).collect();
         self.sold.retain(|c, _| cards.contains(c));
         // The next one opens by itself after there was none.
@@ -351,12 +364,13 @@ impl Desk {
     pub fn due(&self) -> Option<i64> {
         let offers = self.book.offers.iter().map(|o| o.closed_at.map_or(o.touched() + OPEN_FOR + 1, |t| t + CLOSED_FOR));
         let said = self.said.iter().filter_map(|l| if let Stays::Until(t) = l.stays { Some(t) } else { None });
-        offers.chain(said).chain(self.lingers).min()
+        offers.chain(said).chain(self.ends.values().copied()).chain(self.lingers).min()
     }
     pub fn tick(&mut self, h: &mut impl Hands) {
         let now = h.now();
         self.book.prune(now);
-        if self.lingers.is_some_and(|t| t <= now) { (self.lingers, self.bubble) = (None, None) }
+        if self.lingers.is_some_and(|t| t <= now) { self.lingers = None }
+        self.ends.retain(|_, t| *t > now);
         self.said.retain(|l| !matches!(l.stays, Stays::Until(t) if t <= now));
         self.settle(h);
     }
@@ -393,6 +407,7 @@ impl Desk {
         self.last_sent = now;
         self.unseen.retain(|u| u != id);
         self.touched(now);
+        if self.ends.contains_key(id) { self.raise(id, now) }
         self.clear_unsent(id);
         let chat = h.chat(&text);
         let (reopened, open) = (self.history.get(id).and_then(|o| o.reopened_at), self.open.clone());
@@ -434,7 +449,7 @@ impl Desk {
         if was_closed {
             if self.open == Open::Front { self.open = line.open }
             self.touched(h.now());
-            if self.bubble.is_none() && o.dir == Dir::Sell { self.bubble = Some(id.clone()) }
+            if o.dir == Dir::Sell { self.raise(&id, h.now()); self.bubble.get_or_insert(id.clone()); }
             // It went into the history as it closed.
             match line.reopened { Some(at) => if let Some(s) = self.history.reopened(&id, at) { h.keep(s) }, None => h.keep(self.history.remove(&id)) }
         }
@@ -486,7 +501,7 @@ impl Desk {
         let open = self.book.reopen(&o, now);
         // They whispered again meanwhile, and that one stands for this.
         if open != id { h.keep(self.history.remove(id)) } else if let Some(s) = self.history.reopened(id, now) { h.keep(s) }
-        if self.bubble.is_none() && o.dir == Dir::Sell { self.bubble = Some(open.clone()) }
+        if o.dir == Dir::Sell { self.raise(&open, now); self.bubble.get_or_insert(open.clone()); }
         self.open = Open::One(open);
         self.settle(h);
     }
@@ -527,7 +542,7 @@ impl Desk {
                 self.open = Open::Front;
                 self.touched(now);
                 if let Some(o) = self.front().filter(|o| o.id != id).cloned() {
-                    if self.bubble.is_some() && o.dir == Dir::Sell { self.put_away.retain(|(id, _)| *id != o.id); self.bubble = Some(o.id) }
+                    if self.bubble.is_some() && o.dir == Dir::Sell { self.put_away.retain(|(id, _)| *id != o.id); self.raise(&o.id, now); self.bubble = Some(o.id) }
                     else { self.say(MAIN.into(), format!("Next: {}, {}", o.who, label(&o.item, o.qty, o.bulk)), Stays::Until(now + 2500)) }
                 }
                 self.settle(h);

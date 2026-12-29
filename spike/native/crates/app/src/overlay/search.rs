@@ -219,9 +219,8 @@ impl Overlay {
                 let (quotes, league) = (sources.unid.clone(), league.clone());
                 Arc::new(move |name| match quotes.get(&league, start, name) {
                     _ if quotes.is_pending(name) => Unid::Asked,
-                    Some(q) => q.chaos.map_or(Unid::TooFew, |chaos| Unid::Sells { chaos, listings: q.listings as usize, at: q.ts }),
-                    None if quotes.none_listed(&league, name) => Unid::TooFew,
-                    None => Unid::Unknown,
+                    Some(q) => q.chaos.map_or(Unid::TooFew { at: q.ts }, |chaos| Unid::Sells { chaos, listings: q.listings as usize, at: q.ts }),
+                    None => quotes.too_few(&league, start, name).map_or(Unid::Unknown, |at| Unid::TooFew { at }),
                 })
             }
         };

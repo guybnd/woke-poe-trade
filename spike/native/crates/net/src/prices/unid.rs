@@ -7,7 +7,7 @@ use crate::table::insight::median;
 use super::units::{PriceUnit, Rates, worth_a_divine};
 use super::variable::{POE1, is_variable, version};
 use super::worth::Worth;
-use crate::client::{Client, Search, trade_link};
+use crate::client::{Client, ClientOptions, Search, trade_link};
 use crate::job::{Job, lock};
 use crate::trade::listing::Listing;
 use serde::{Deserialize, Serialize};
@@ -68,6 +68,11 @@ pub fn trade_url(client: &Client, data: &GameData, league: &str, name: &str, ide
     trade_link(&client.options(), league, &trade_query(data, name, Some(identified)), None)
 }
 
+/// The trade site's page for what a saved price is of, a version's too.
+pub fn search_url(opts: &ClientOptions, data: &GameData, league: &str, name: &str) -> Option<String> {
+    Some(trade_link(opts, league, &(UNIDENTIFIED.search)(data, name)?.0, None))
+}
+
 /// The middle of the cheapest few in chaos, so a bait listing doesn't set the
 /// price. None with fewer than `min` priced.
 pub fn quote(listings: &[Listing], worth: &Worth, min: usize) -> Option<f64> {
@@ -125,7 +130,7 @@ fn look_up(client: &Client, wares: Wares, data: Arc<GameData>, league: String, n
 const HOUR: f64 = 3_600_000.0;
 const DAY: f64 = 24.0 * HOUR;
 /// Asked for again when older than this.
-const FRESH_MS: f64 = HOUR;
+pub const FRESH_MS: f64 = HOUR;
 const SHOW_MS: f64 = 7.0 * DAY;
 /// In a league's first week prices move many-fold in days.
 const EARLY_SHOW_MS: f64 = 2.0 * DAY;
@@ -186,6 +191,11 @@ impl Quotes {
         self.saved(league, name).is_some_and(|q| q.chaos.is_none() && now - q.ts < FRESH_MS)
     }
 
+    /// When it was looked up and had too few listings to price it, while that is recent enough to show.
+    pub fn too_few(&self, league: &str, start: Option<f64>, name: &str, now: f64) -> Option<f64> {
+        self.saved(league, name).filter(|q| q.chaos.is_none() && now - q.ts <= show_ms(q.ts, start)).map(|q| q.ts)
+    }
+
     pub fn is_pending(&self, name: &str) -> bool {
         self.queue.iter().any(|n| n == name)
     }
@@ -214,9 +224,10 @@ impl Quotes {
         self.queue = all.into_iter().filter(|n| seen.insert(n.clone()) && self.is_due(n, now)).collect();
     }
 
-    /// One name, first in line.
+    /// One name, first in line. The player asked: one that just failed is tried again.
     pub fn ask(&mut self, league: &str, worth: Worth, name: &str, now: f64) {
         self.at(league, worth);
+        self.failed.remove(&(league.to_string(), name.to_string()));
         if !self.is_due(name, now) {
             return;
         }
@@ -310,6 +321,9 @@ impl UnidPrices {
     }
     pub fn none_listed(&self, league: &str, name: &str) -> bool {
         self.with(|q, now| q.none_listed(league, name, now))
+    }
+    pub fn too_few(&self, league: &str, start: Option<f64>, name: &str) -> Option<f64> {
+        self.with(|q, now| q.too_few(league, start, name, now))
     }
     pub fn is_pending(&self, name: &str) -> bool {
         self.with(|q, _| q.is_pending(name))

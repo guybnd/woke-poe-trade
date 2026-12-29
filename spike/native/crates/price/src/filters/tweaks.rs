@@ -33,6 +33,31 @@ const MAX_TICKED_ON_RARE: usize = 4;
 /// A unique's roll this near the top of its range starts ticked.
 pub const UNIQUE_HIGH_ROLL: f64 = 0.9;
 
+/// The one mod these uniques are bought for: it starts ticked at this copy's
+/// roll, or the search lists every roll and shows a bad one's price. Uniques
+/// with several such mods stay with `UNIQUE_HIGH_ROLL`.
+const BOUGHT_FOR: [(&str, &str); 3] = [
+    ("Widowhail", "#% increased bonuses gained from Equipped Quiver"),
+    ("The Brass Dome", "+#% to all maximum Elemental Resistances"),
+    (
+        "The Hand of Phrecia",
+        "#% increased Effect of Non-Curse Auras from your Skills while you have a Linked Target",
+    ),
+];
+const BOUGHT_FOR_POE2: [(&str, &str); 5] = [
+    ("Widowhail", "#% increased bonuses gained from Equipped Quiver"),
+    ("Thunderfist", "#% to Unarmed Melee Attack Critical Hit Chance"),
+    ("Fireflower", "# to Level of all Fire Skills"),
+    ("Mjölner", "# to Level of all Lightning Skills"),
+    ("Spinehail", "#% increased Reservation Efficiency of Minion Skills"),
+];
+
+fn is_bought_for(env: &Env, row: &StatFilter) -> bool {
+    let list: &[(&str, &str)] = if env.data.is_poe2() { &BOUGHT_FOR_POE2 } else { &BOUGHT_FOR };
+    let own = env.item.info.ref_name.as_str();
+    list.iter().any(|&(name, stat)| name == own && stat == row.stat_ref)
+}
+
 /// The row's first trade id. Today's app throws on a row with none.
 fn first_id(row: &StatFilter) -> Result<&str, Error> {
     row.trade_id.first().map(String::as_str).ok_or(Error("a row the trade site has no stat for"))
@@ -383,7 +408,7 @@ fn tick_unique_standout(env: &Env, row: &mut StatFilter) -> Result<(), Error> {
         return Ok(());
     }
     let goodness = row.roll.as_ref().filter(|r| r.bounds.is_some()).and_then(|r| r.goodness);
-    row.disabled = !goodness.is_some_and(|g| g >= UNIQUE_HIGH_ROLL);
+    row.disabled = !is_bought_for(env, row) && !goodness.is_some_and(|g| g >= UNIQUE_HIGH_ROLL);
     Ok(())
 }
 

@@ -11,6 +11,7 @@ pub mod given;
 mod keys;
 mod list;
 pub mod model;
+mod prices;
 mod side;
 mod view;
 

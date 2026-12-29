@@ -246,9 +246,15 @@ fn unid_quotes_take_turns() {
     q.done("Covens", "B", Ok(quote(None)), START + 70_000.0);
     assert_eq!(q.get("Covens", None, "C", START).and_then(|q| q.chaos), Some(50.0));
     assert!(q.none_listed("Covens", "B", START + 1000.0) && q.get("Covens", None, "B", START).is_none());
+    // It says so for as long as a price would show.
+    assert_eq!(q.too_few("Covens", None, "B", START + 7_270_000.0), Some(START));
+    assert!(q.too_few("Covens", None, "C", START).is_none());
     // Just failed, or just answered: not asked again yet.
     q.request("Covens", worth(&[]), &["A", "B", "C"], START + 80_000.0);
     assert_eq!(q.next(START + 90_000.0), Next::Nothing);
+    // A click tries again at once.
+    q.ask("Covens", worth(&[]), "A", START + 91_000.0);
+    assert!(q.is_pending("A"));
     q.request("Covens", worth(&[]), &["A"], START + 320_000.0);
     assert!(q.is_pending("A"));
     q.ask("Standard", worth(&[]), "D", START + 320_000.0);
