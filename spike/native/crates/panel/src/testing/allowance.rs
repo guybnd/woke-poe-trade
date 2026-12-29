@@ -55,3 +55,35 @@ fn exclude_can_be_undone(cx: &mut TestAppContext) {
     o.cx.run_until_parked();
     assert_eq!(*asked.lock().unwrap(), [json!({ "category": "gem", "excluded": true }), json!({ "category": "gem", "excluded": false })]);
 }
+
+/// On its way to a button the mouse passes over the bar: only resting on it opens the card.
+#[gpui::test]
+fn the_card_waits_for_the_mouse_to_rest(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+        let ask: crate::allowance::Ask = Arc::new(|op, _| Some(match op {
+            "trade-allowance" => json!({ "at": 1000, "search": { "readAt": 1000, "blockedUntil": null, "fullest": { "hits": 313, "max": 600, "period": 21600 } },
+                "usage": [{ "period": 21600, "byTool": { "price-check": { "searches": 4, "fetches": 0 } }, "byType": [] }] }),
+            _ => json!({}),
+        }));
+        let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); cx.notify() });
+        let after = |o: &mut Open, ms: u64| {
+            o.cx.executor().advance_clock(Duration::from_millis(ms));
+            o.cx.run_until_parked();
+            o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
+            o.cx.debug_bounds("allowance-card").is_some()
+        };
+        let mut o = o;
+        after(&mut o, 6000);
+        let (bar, off) = (o.cx.debug_bounds("allowance").expect("the bar").center(), gpui::point(gpui::px(2.), gpui::px(2.)));
+        let to = |o: &mut Open, at| o.cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
+        to(&mut o, bar);
+        assert!(!after(&mut o, 300), "{game:?}: passing over it");
+        to(&mut o, off);
+        assert!(!after(&mut o, 1000), "{game:?}: gone before it came");
+        to(&mut o, bar);
+        assert!(after(&mut o, 450), "{game:?}: resting on it");
+        to(&mut o, off);
+        assert!(!after(&mut o, 300), "{game:?}: it goes with the mouse");
+    }
+}
