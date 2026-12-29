@@ -61,8 +61,8 @@ describe('PoE 2 special corruptions', () => {
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })
 
-  it('the data has the 48 Vaal uniques, the upgrades and Headhunter\'s five', () => {
-    expect(Object.keys(special.cultivation).length).toBe(48)
+  it('the data has the 52 Vaal uniques, the upgrades and Headhunter\'s five', () => {
+    expect(Object.keys(special.cultivation).length).toBe(52)
     expect(special.cultivation['Soul Tether']).toContain('Life Regeneration is applied to Energy Shield instead')
     expect(special.upgrades.length).toBe(190)
     expect(special.headhunter).toHaveLength(5)

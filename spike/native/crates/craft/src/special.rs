@@ -61,8 +61,10 @@ pub fn turns(item: &CraftItem) -> (&'static [&'static str], Option<f64>) {
     }, None)
 }
 
-/// 1.0: the Vaal Cultivation Orb can no longer remove this one.
-fn stays(line: &str) -> bool { line.to_lowercase().contains("lose all power charges on reaching maximum") }
+/// What a Vaal Cultivation Orb can't take away: Redflare Conduit's by the notes of patch 1.0, and those the
+/// game's data tags "unmutatable" (poe2db): of Quecholli, Atziri's Contempt and Mask of the Stitched Demon.
+const STAYS: [&str; 4] = ["lose all power charges on reaching maximum", "hits with this weapon have no critical damage bonus", "spear skills inflict a bloodstone lance on hit", "cannot have energy shield"];
+fn stays(line: &str) -> bool { let line = line.to_lowercase(); STAYS.iter().any(|s| line.contains(s)) }
 /// "(10-15)% increased Cast Speed" and "(16-20)% increased Cast Speed" are one stat;
 /// "an additional Arrow" and "2 additional Arrows" too.
 fn skeleton(t: &str) -> String {
