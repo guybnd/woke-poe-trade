@@ -180,6 +180,12 @@ impl Panel {
         if !only && (self.turn_map_row(id, |now| if now == State::Any { State::Has } else { State::Any }, cx) || self.turn_map_number(id, cx)) { return }
         let (not, off) = self.row(id).map_or((false, false), |f| (f.not, f.disabled));
         let group = self.stats().iter().position(|s| matches!(s, FilterOrGroup::Group(g) if g.meta.id == id));
+        // One of a group that asks for nothing yet: the group with it, and this one of it.
+        if !only && let Some(g) = self.preset_mut().stats.iter_mut().find_map(|s| match s { FilterOrGroup::Group(g) if g.meta.disabled && g.stats.iter().any(|f| f.id == id) => Some(g), _ => None }) {
+            g.meta.disabled = false;
+            g.stats.iter_mut().for_each(|f| f.disabled = f.id != id);
+            return self.changed(cx);
+        }
         self.edit(cx, |p| if only { p.search_only(id) } else if let Some(at) = group { p.click_group(at) } else if not {
             p.run_from_menu(id, Action::Exclude);
             // Left out but switched off, it looks like any other: a click asks for it.

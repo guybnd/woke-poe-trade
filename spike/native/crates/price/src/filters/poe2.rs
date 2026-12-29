@@ -218,8 +218,8 @@ fn top_rows(env: &Env, range: f64, base: bool) -> Result<Vec<StatFilter>, Error>
             "Augmentable sockets, for runes and soul cores.".into()
         };
         let ref_ = "Augmentable Sockets: #";
-        // By its name only: what the base usually has.
-        let own = if item.raw_text == VIRTUAL { usual } else { sockets };
+        // By its name only, or without any: what the base usually has.
+        let own = if item.raw_text == VIRTUAL || sockets == 0 { usual } else { sockets };
         rows.push(number_row(env, range, ref_, "item.rune_sockets", f64::from(own), extra, tip)?);
     }
     if let Some(n) = item.gem_sockets.filter(|&n| n > 0) {

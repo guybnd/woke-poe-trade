@@ -214,6 +214,7 @@ fn base_item(info: &Arc<BaseType>, poe2: bool) -> Option<ParsedItem> {
         });
     }
     let category = info.craftable.as_ref()?.category.clone();
+    let category = if poe2 { woke_core::parser::category_name(&category).unwrap_or(category) } else { category };
     let never = matches!(category, Chart | Viscera | MercenaryWarrant | HeistBlueprint) || category.as_str() == "Unique Fragment";
     if never || info.trade_tag.is_some() || NO_BASE.contains(&info.ref_name.as_str()) {
         return None;

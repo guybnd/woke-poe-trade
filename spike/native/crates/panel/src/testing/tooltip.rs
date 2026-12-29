@@ -647,6 +647,9 @@ fn a_named_base_has_its_own_lines(cx: &mut TestAppContext) {
         (Game::Poe1, "Vaal Axe", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::Links, Num::ItemLevel]),
         (Game::Poe2, "Waxed Jacket", vec!["item.evasion_rating", "item.energy_shield"], vec![Num::Quality, Num::ItemLevel]),
         (Game::Poe2, "Siege Crossbow", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::ItemLevel]),
+        // PoE 2's data has names of its own for these kinds.
+        (Game::Poe2, "Akoyan Club", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::ItemLevel]),
+        (Game::Poe2, "Ancestral Sword", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::ItemLevel]),
     ] {
         let made = serde_json::json!({ "info": { "refName": name, "namespace": "ITEM" } });
         let mut o = open_made(game, |data| crate::by_name::asked(data, "VIRTUAL_ITEM", &made).unwrap(), empty(), |p, _| p, cx);
@@ -671,6 +674,43 @@ fn a_named_base_has_its_own_lines(cx: &mut TestAppContext) {
             assert!(sent(&o).to_string().contains(r#""rune_sockets":{"min":3}"#), "{name}: {}", sent(&o));
         }
     }
+}
+
+/// A copied item's sockets are a line too, uniques' and those of one that has none yet, and so are a white base's own numbers.
+#[gpui::test]
+fn sockets_and_own_numbers_are_there_to_click(cx: &mut TestAppContext) {
+    for (name, own) in [("UniqueItem", None), ("RareRingResLife", None), ("NormalItem", Some("item.armour"))] {
+        let mut o = styled(Game::Poe2, name, cx);
+        assert_eq!(spot(&mut o, "tip-ring-2").is_some(), !name.contains("Ring"), "{name}");
+        if name.contains("Ring") { continue }
+        assert!(!sent(&o).to_string().contains("rune_sockets"), "{name}");
+        let was = place(&mut o, "corrupted-line");
+        let ring = place(&mut o, "tip-ring-2").center();
+        click(&mut o, ring, MouseButton::Left);
+        assert!(sent(&o).to_string().contains(r#""rune_sockets":{"min":2}"#), "{name}: {}", sent(&o));
+        if let Some(id) = own {
+            let id = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.trade_id.first().is_some_and(|t| t == id)).unwrap().id);
+            let at = place(&mut o, &format!("tip-row-{}", id.0)).center();
+            assert!(!sent(&o).to_string().contains(r#""ar""#));
+            click(&mut o, at, MouseButton::Left);
+            assert!(sent(&o).to_string().contains(r#""ar":{"min""#), "{}", sent(&o));
+        }
+        assert_eq!(place(&mut o, "corrupted-line"), was, "{name}: a click moved a line");
+    }
+}
+
+/// A timeless jewel says its line once, and each other leader is a line to click with it.
+#[gpui::test]
+fn a_timeless_jewel_has_a_line_for_each_leader(cx: &mut TestAppContext) {
+    let mut o = styled(Game::Poe1, "unique-glorious-vanity-historic", cx);
+    let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().find_map(|s| match s { woke_price::FilterOrGroup::Group(g) => Some(g.stats.iter().map(|f| f.id).collect::<Vec<_>>()), _ => None }).unwrap());
+    assert!(ids.len() > 1);
+    let was: Vec<_> = ids.iter().map(|id| place(&mut o, &format!("tip-row-{}", id.0))).collect();
+    let asked = |o: &Open| sent(o).to_string().matches(r#""disabled":false,"id""#).count().max(sent(o).to_string().matches("pseudo_timeless").count());
+    let before = sent(&o);
+    click(&mut o, was[1].center(), MouseButton::Left);
+    assert_ne!(sent(&o), before, "{}", asked(&o));
+    assert_eq!(ids.iter().map(|id| place(&mut o, &format!("tip-row-{}", id.0))).collect::<Vec<_>>(), was, "a click moved a line");
 }
 
 /// The palette's menu has both looks: the open check changes at once, and the settings hear of it.

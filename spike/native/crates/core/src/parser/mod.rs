@@ -9,6 +9,7 @@ pub mod modifiers;
 pub mod mods;
 mod patterns;
 mod poe2;
+pub use poe2::category_name;
 pub mod q20;
 pub mod stats;
 mod steps;

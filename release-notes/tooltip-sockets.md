@@ -1,0 +1,1 @@
+- Price check, item tooltip style: sockets, links and quality are always a line you can click, on uniques too. A copied white base's armour, evasion and energy shield can be clicked, PoE 2 axes, maces and swords opened by name show their damage and sockets, and a timeless jewel shows its line once with each other leader under it.

@@ -71,8 +71,8 @@ fn game_presets(env: &Env, opts: &Options) -> Result<Presets, Error> {
         let map = is(item, Map) && item.map_completion_reward.is_none();
         if unique || !(map || is(item, Chart)) {
             let mut base = as_is(EXACT, Mode::Plain)?;
-            // Known by its name only, a base's own numbers are there to ask for.
-            if item.raw_text == VIRTUAL && !unique {
+            // A base's own numbers are there to ask for.
+            if !unique {
                 base.stats.splice(0..0, super::pseudo::properties::own_numbers(env, range)?.into_iter().map(FilterOrGroup::Row));
             }
             return Ok(only(base));
