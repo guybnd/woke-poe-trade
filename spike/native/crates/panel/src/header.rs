@@ -169,6 +169,7 @@ impl Panel {
             })).into_any_element());
         }
         if let Some(k) = f.corrupted {
+            let lit = k.search != CorruptedSearch::Any && !self.is_sanctified();
             let word = match k.search {
                 CorruptedSearch::NotCorrupted => "Not corrupted",
                 CorruptedSearch::Corrupted if k.twice => "Twice Corrupted",
@@ -176,20 +177,14 @@ impl Panel {
                 _ => "Corrupted",
             };
             let red = k.search == CorruptedSearch::Corrupted;
-            out.push(chip("corrupted", k.search != CorruptedSearch::Any).relative().tooltip(tip(if k.twice {
+            out.push(chip("corrupted", lit).relative().tooltip(tip(if k.twice {
                     "This item is twice corrupted. Corrupted filter: click to change: any, corrupted only (once or twice), or not corrupted."
                 } else { "Corrupted filter. Click to change: any, corrupted only, or not corrupted." }))
-                .when(k.search != CorruptedSearch::Any, |d| d.bg(ACCENT_SOFT)).gap(px(5.))
+                .when(lit, |d| d.bg(ACCENT_SOFT)).gap(px(5.))
                 .when(red, |d| d.border_color(DOWN).text_color(DOWN).bg(Rgba { a: 0.12, ..DOWN }))
                 .child(self.orb("Vaal Orb", 16.)).child(word)
                 .on_click(cx.listener(|this, _, _, cx| {
-                    if let Some(k) = &mut this.preset_mut().filters.corrupted {
-                        k.search = match k.search {
-                            CorruptedSearch::Any => CorruptedSearch::Corrupted,
-                            CorruptedSearch::Corrupted => CorruptedSearch::NotCorrupted,
-                            CorruptedSearch::NotCorrupted => CorruptedSearch::Any,
-                        };
-                    }
+                    this.step_corrupted();
                     this.changed(cx);
                 })).into_any_element());
         }
@@ -248,7 +243,8 @@ impl Panel {
                 _ => "",
             };
             out.push(chip(id, s.disabled == lit_off).debug_selector(move || id.into()).child(word).when(!help.is_empty(), |d| d.tooltip(tip(help))).on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(s) = get(&mut this.preset_mut().filters) { s.disabled = !s.disabled }
+                if id == "sanctified" { let on = !this.is_sanctified(); this.set_sanctified(on) }
+                else if let Some(s) = get(&mut this.preset_mut().filters) { s.disabled = !s.disabled }
                 this.changed(cx);
                 if id == "unidentified" { this.unid_clicked(cx) }
             })).into_any_element());

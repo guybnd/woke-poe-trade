@@ -1,15 +1,19 @@
 //! One line of the tooltip look: its words in the middle, what you do with it at its left, numbers alone at its right.
 use super::Panel;
 use super::item_tip::text::{Face, LINE_FACE, Rich, Span, lay};
+use super::motion::{Fill, Tick};
 use super::numbers::End2;
 use super::tooltip::{BAR_SIDE, Grab, LineId, Pop};
-use gpui::{AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, MouseUpEvent, Rgba, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
+use gpui::{AnyElement, Bounds, ClickEvent, Context, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Rgba, Window, canvas, div, prelude::*, px, relative};
+use std::cell::Cell;
 use std::rc::Rc;
 use woke_price::look::reach::Reach;
 use woke_price::look::slider::End;
 use woke_price::*;
 use super::tooltip::Marked as _;
+use woke_ui::parts::moves;
 use woke_ui::places;
+use woke_ui::text_input::show_number;
 use woke_ui::theme::*;
 
 /// A line's height, for each line of its words.
@@ -122,16 +126,14 @@ impl Panel {
         let pointed = matches!((id, self.tooltip.hover), (Some(LineId::Row(a)), Some(b)) if a == b);
         let held = matches!(self.drag, Some(super::Drag::Along { id: d, moved: true, .. }) if Some(d) == id);
         let numbers = row.shows_numbers();
-        let mark = |edge: Rgba, ends: gpui::Background| div().absolute().inset_0().bg(ends).child(div().absolute().left_0().top_0().bottom_0().w(px(3.)).bg(edge));
+        let fill = if row.not { Some(Fill::Not) } else if row.on && row.any { Some(Fill::Any) } else if row.on && !row.head { Some(Fill::Wanted) } else { None };
         let will = match id { Some(LineId::Row(r)) => self.will_be(r), _ => None };
         let name = match id { Some(LineId::Row(r)) => ("tip-row", r.0 as usize), Some(LineId::Added(i)) => ("tip-added", i), Some(LineId::Group(g)) => ("tip-group", g as usize), Some(LineId::Head(n)) => ("tip-head", n as usize), None => ("tip-line", 0) };
         let line = div().map(|d| if id.is_some() { d.marked(name) } else { d.id(("tip-fixed", (text.w * 64.) as usize)) }).group("tip-line").relative().w(px(wide)).h(px(high))
             .when(row.head, |d| d.bg(if row.not { ca(0x8a3a30, 0.16) } else { ca(0xd4a64a, 0.09) }))
             .when_some(id.filter(|_| !row.head), |d, _| d.cursor_pointer().hover(|s| s.bg(ca(0xd4a64a, 0.10))))
             .when(pointed || held, |d| d.bg(ca(0xd4a64a, 0.10)))
-            .when(row.on && row.any, |d| d.child(mark(super::tooltip_tablet::ANY_LINE, linear_gradient(90., linear_color_stop(ca(0x3f8f88, 0.28), 0.), linear_color_stop(ca(0x3f8f88, 0.02), 0.7)))))
-            .when(row.on && !row.not && !row.head && !row.any, |d| d.child(mark(ACCENT, linear_gradient(90., linear_color_stop(ca(0xd4a64a, 0.20), 0.), linear_color_stop(ca(0xd4a64a, 0.02), 0.7)))))
-            .when(row.not, |d| d.child(mark(MOD_CORRUPTED, linear_gradient(90., linear_color_stop(ca(0xd23a2a, 0.20), 0.), linear_color_stop(ca(0xd23a2a, 0.), 0.7)))))
+            .child(self.tooltip.motion.fill(id, fill))
             .when(row.part && !row.on && !row.not, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(c(0x3f8f88))))
             .when_some(will, |d, to| d.opacity(if to { 1. } else { 0.6 }).when(to, |d| d.bg(ca(0xd4a64a, 0.16))));
         let words = div().absolute().left(px(x)).top(px((high - text.h) / 2.)).marked((if matches!(id, Some(LineId::Row(_))) { "words" } else { "own-words" }, name.1)).w(px(text.w)).h(px(text.h)).child(text.draw());
@@ -139,12 +141,16 @@ impl Panel {
         let mut left = 18.;
         let tags = tags.into_iter().map(|(w, tag)| { let at = left; left += w + 5.; div().absolute().left(px(at)).top_0().h(px(LINE)).flex().items_center().child(tag) }).collect::<Vec<_>>();
         let ranges = row.ranges.as_ref().map(|r| div().marked(("tip-range", name.1)).absolute().right(px(6.)).top_0().h(px(LINE)).flex().items_center().num(px(11.5)).text_color(c(0x77705f)).whitespace_nowrap().children(places::word(|| format!("range {r}"))).child(r.clone()));
-        let bar = row.reach.as_ref().filter(|_| numbers).map(|r| roll_bar(r, match row.nums.unwrap_or_default() { [min, _] if row.exact => [min, min], n => n }, row.value, pointed || held));
+        // Between what stands at the left and the numbers, which would cover its handles. Rings are a slider of their own.
+        let sides = (BAR_SIDE.max(left + 7.), wide - at + 10.);
+        let bar = id.zip(row.reach.as_ref()).filter(|_| numbers && after.is_none()).map(|(id, r)| self.line_bar(id, sides, r, row.nums.unwrap_or_default(), row.exact, row.value, pointed || held, cx));
         let nums = id.filter(|_| numbers).map(|id| {
             let top = high - (LINE + 18.) / 2.;
             // An empty max would cover the range: with Alt it is in the box the number opens.
             self.line_numbers(id, row.nums.unwrap_or_default(), row.exact, alt && row.ranges.is_some() || matches!(id, LineId::Head(super::numbers::Num::RequiredLevel | super::numbers::Num::Uses)), pointed || held, window, cx).absolute().left(px(at)).top(px(top))
         });
+        // They come and go with Alt.
+        let ranges = ranges.map(|r| moves::came(("range comes", name.1), moves::popover_comes, r));
         let line = line.child(words).children(after).children(tags).children(ranges).children(bar).children(nums);
         let Some(id) = id else { return line.into_any_element() };
         let slides = numbers && row.reach.is_some();
@@ -161,10 +167,10 @@ impl Panel {
             LineId::Group(_) => line,
         };
         line.on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                if e.modifiers.control || e.modifiers.shift { return }
+                if std::mem::take(&mut this.tooltip.on_bar) || e.modifiers.control || e.modifiers.shift { return }
                 if slides { this.grab_line(id, Grab::Line, End::Min, e, None, cx) } else if let LineId::Row(row) = id { this.start_sweep(row) }
             }))
-            .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| if slides { this.grab_line(id, Grab::Line, End::Max, e, None, cx) }))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| if !std::mem::take(&mut this.tooltip.on_bar) && slides { this.grab_line(id, Grab::Line, End::Max, e, None, cx) }))
             .on_mouse_up(MouseButton::Right, cx.listener(move |this, e: &MouseUpEvent, w, cx| {
                 if this.dragged() || this.rate_line(id, e.position, cx) { return }
                 match id { LineId::Row(row) => this.open_menu(row, e.position, cx), LineId::Added(at) => this.open_added_menu(at, e.position, cx), _ => return }
@@ -193,12 +199,21 @@ impl Panel {
             let field = self.number_box(id.number(end), if end == End2::Min { "min" } else { "max" }, window, cx);
             field.update(cx, |f, _| { f.set_colour(GOLD_HI); f.set_align(gpui::TextAlign::Left) });
             let to = id.number(end);
+            let tick = self.tooltip.motion.number(to, v, self.drag.is_some() || field.read(cx).is_focused(window), window, cx);
+            let text = |v: f64| div().absolute().inset_0().px(px(3.)).flex().items_center().text_color(GOLD_HI).child(show_number(v));
             // Of two, each is as wide as its number, so the sign stands right between them.
-            let wide = v.map_or(BOX, |v| room(v, window)).max(if min.is_some() && max.is_some() { 0. } else { BOX });
-            let cell = div().marked(match end { End2::Min => "tip-min", End2::Max => "tip-max" }).relative().w(px(wide)).h(px(18.)).px(px(3.)).flex().items_center().rounded(px(2.)).border_1().border_color(gpui::transparent_black()).num(px(12.5)).semibold()
+            // An empty one gives up what the other takes more.
+            let over = min.or(max).map_or(0., |v| room(v, window) - BOX).max(0.);
+            let wide = v.map_or(BOX - over, |v| room(v, window)).max(if min.is_some() && max.is_some() { 0. } else if v.is_none() { 30. } else { BOX });
+            let cell = div().marked(match end { End2::Min => "tip-min", End2::Max => "tip-max" }).relative().w(px(wide)).h(px(18.)).px(px(if v.is_none() && over > 0. { 1. } else { 3. })).flex().items_center().rounded(px(2.)).border_1().border_color(gpui::transparent_black()).num(px(12.5)).semibold()
                 .group_hover("tip-line", |s| s.bg(WELL).border_color(FRAME)).when(shown, |d| d.bg(WELL).border_color(FRAME)).hover(|s| s.border_color(FRAME_LIT))
                 .when(v.is_none(), |d| d.group_hover("tip-line", |s| s.opacity(1.)).when(!shown, |d| d.opacity(0.)))
-                .child(field).child(canvas({ let cells = cells.clone(); move |b, _, _| cells.borrow_mut().push((id, b)) }, |_, _, _, _| ()).absolute().size_full())
+                .map(|d| match tick {
+                    Tick::Still => d.child(field),
+                    Tick::Steps { was, comes, goes } => d.child(moves::moved(text(was), Some(goes))).child(moves::moved(field, Some(comes))),
+                    Tick::At(v) => { field.update(cx, |f, _| f.set_colour(gpui::transparent_black())); d.child(field).child(text(v)) }
+                })
+                .child(canvas({ let cells = cells.clone(); move |b, _, _| cells.borrow_mut().push((id, b)) }, |_, _, _, _| ()).absolute().size_full())
                 .child(div().absolute().inset_0().cursor(woke_ui::cursors::NUMBER)
                     .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grab_line(id, Grab::Number(end), end.into(), e, None, cx) })))
                 .on_click(|_, _, cx| cx.stop_propagation())
@@ -210,17 +225,50 @@ impl Panel {
     }
 }
 
-/// Under a picked line the mouse is on: every tier, the item's own the lighter stretch, and what is searched.
-fn roll_bar(r: &Reach, nums: [Option<f64>; 2], value: Option<f64>, shown: bool) -> AnyElement {
-    div().absolute().left(px(BAR_SIDE)).right(px(BAR_SIDE)).bottom(px(1.)).h(px(3.)).bg(c(0x2a2114)).when(!shown, |d| d.opacity(0.)).group_hover("tip-line", |s| s.opacity(1.))
-        .children(marks(r, nums, value, 3.)).into_any_element()
+impl Panel {
+    /// Under a picked line the mouse is on: every tier, the item's own the lighter stretch, and what is searched between
+    /// its two handles. A handle is taken from well beside it; elsewhere on the bar a drag brings one to the pointer, and
+    /// a click is one on the line.
+    #[allow(clippy::too_many_arguments)]
+    fn line_bar(&self, id: LineId, sides: (f32, f32), r: &Reach, [min, max]: [Option<f64>; 2], exact: bool, value: Option<f64>, shown: bool, cx: &mut Context<Self>) -> AnyElement {
+        let (motion, held) = (self.tooltip.motion.clone(), self.drag.is_some());
+        let track: Rc<Cell<Bounds<Pixels>>> = Rc::default();
+        let name = gpui::SharedString::from(format!("{id:?} bar"));
+        let (lo, hi) = (min.map_or(0., |v| r.at(v)), if exact { min } else { max }.map_or(1., |v| r.at(v)));
+        let ends = [(End::Min, lo, min), (End::Max, hi, max)].into_iter().filter(|(end, ..)| !exact || *end == End::Min);
+        let handles: Vec<AnyElement> = ends.map(|(end, k, v)| {
+            let (track, rail) = (track.clone(), track.clone());
+            let take = move |this: &mut Panel, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Panel>| { cx.stop_propagation(); this.grab_line(id, Grab::Bar, end, e, Some(track.get()), cx) };
+            let (ink, edge) = if v.is_some() { (FRAME_HI, GOLD_HI) } else { (c(0x2a2114), FRAME_HI) };
+            let el = div().marked(gpui::SharedString::from(format!("{name} {end:?}"))).absolute().left(relative(k as f32)).ml(px(-8.)).top(px(-6.)).w(px(16.)).h(px(12.)).flex().items_center().justify_center().cursor(woke_ui::cursors::NUMBER).group("tip-handle")
+                .child(div().w(px(6.)).h(px(10.)).rounded(px(2.)).border_1().border_color(edge).bg(ink).group_hover("tip-handle", |s| s.bg(GOLD_HI)))
+                .on_mouse_down(MouseButton::Left, cx.listener(take.clone())).on_mouse_down(MouseButton::Right, cx.listener(take)).on_click(|_, _, cx| cx.stop_propagation());
+            motion.shifts((name.clone(), end as usize), rail, held, el).into_any_element()
+        }).collect();
+        let bar = track.clone();
+        let along = move |this: &mut Panel, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Panel>| {
+            let t = bar.get();
+            let k = f64::from(f32::from(e.position.x - t.left()) / f32::from(t.size.width).max(1.));
+            // An end that asks for nothing is only taken by its handle, or by the right button.
+            let end = if exact { End::Min } else if e.button == MouseButton::Right { End::Max } else {
+                match (min, max) { (Some(_), Some(_)) if (k - hi).abs() < (k - lo).abs() => End::Max, (None, Some(_)) => End::Max, _ => End::Min }
+            };
+            this.grab_line(id, Grab::Bar, end, e, Some(t), cx);
+            this.tooltip.on_bar = true;
+        };
+        div().absolute().left(px(sides.0)).right(px(sides.1)).bottom(px(2.)).h(px(3.)).bg(c(0x2a2114)).when(!shown, |d| d.opacity(0.)).group_hover("tip-line", |s| s.opacity(1.))
+            .child(canvas({ let bars = self.tooltip.bars.clone(); move |b, _, _| { track.set(b); bars.borrow_mut().insert(id, b); } }, |_, _, _, _| ()).absolute().size_full())
+            .children(marks(r, value, 3., motion.stretch((name.clone(), 2usize), lo, if exact { lo } else { hi }, held)))
+            .child(div().marked(gpui::SharedString::from(format!("{name} all"))).absolute().left(px(-8.)).right(px(-8.)).top(px(-5.)).h(px(10.)).cursor(woke_ui::cursors::NUMBER).on_mouse_down(MouseButton::Left, cx.listener(along.clone())).on_mouse_down(MouseButton::Right, cx.listener(along)))
+            .children(handles).into_any_element()
+    }
 }
-/// What stands on a bar `high` px high.
-pub(crate) fn marks(r: &Reach, [min, max]: [Option<f64>; 2], value: Option<f64>, high: f32) -> Vec<AnyElement> {
+/// What stands on a bar `high` px high. `asked`: the stretch that is searched.
+pub(crate) fn marks(r: &Reach, value: Option<f64>, high: f32, asked: AnyElement) -> Vec<AnyElement> {
     let at = |v: f64| relative(r.at(v) as f32);
     let part = |from: f64, to: f64, ink: Rgba| div().absolute().top_0().h(px(high)).left(at(from)).w(relative((r.at(to) - r.at(from)).max(0.) as f32)).bg(ink).into_any_element();
     let mut out = vec![part(r.own.0, r.own.1, ca(0xffe2a0, 0.28))];
-    out.push(part(min.unwrap_or(r.lo), max.unwrap_or(r.hi), FRAME_HI));
+    out.push(asked);
     if r.tiers.len() > 1 { out.extend(r.tiers.iter().filter(|t| t.min > r.lo).map(|t| div().absolute().top_0().h(px(high)).w(px(1.)).left(at(t.min)).bg(c(0x0a0807)).into_any_element())) }
     // Past the best roll there is.
     if let Some(v) = r.best { out.push(div().absolute().top(px(-1.)).h(px(high + 2.)).w(px(1.)).left(at(v)).bg(GOLD_HI).into_any_element()) }

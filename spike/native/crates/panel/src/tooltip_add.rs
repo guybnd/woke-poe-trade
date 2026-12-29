@@ -165,7 +165,10 @@ impl Panel {
         let at = kit.add_index(map).add(&data, &item, gear.gear(), &r.hit, &mut self.preset_mut().filters, group);
         if not && !(group == add::groups_of(&self.preset().filters)[0].id && self.turn_map_added(at, |_| woke_price::maps::State::Not, cx)) { add::toggle_not(&mut self.preset_mut().filters, at) }
         // Only a corrupted item can have one.
-        if r.vaal && r.hit.kind == vaal_kind(data.is_poe2()) && let Some(k) = self.preset_mut().filters.corrupted.as_mut().filter(|k| k.search == CorruptedSearch::NotCorrupted) { k.search = CorruptedSearch::Any }
+        if r.vaal && r.hit.kind == vaal_kind(data.is_poe2()) && let Some(k) = self.preset_mut().filters.corrupted.as_mut().filter(|k| k.search == CorruptedSearch::NotCorrupted) {
+            k.search = CorruptedSearch::Any;
+            self.set_sanctified(false);
+        }
         self.keep_count(group, before);
         self.changed(cx);
         Some(at)
@@ -324,11 +327,11 @@ impl Panel {
             }
         }, |_, _, _, _| ()).absolute().size_full();
         // Where it starts is known before it is drawn, so its rows are right in the same drawing.
-        Some(div().relative().h(px(0.)).child(follow).child(deferred(anchored().snap_to_window_with_margin(px(4.)).child(self.frame.reaches(
+        Some(div().relative().h(px(0.)).child(follow).child(deferred(anchored().snap_to_window_with_margin(px(4.)).child(self.frame.reaches(woke_ui::parts::moves::menu("add comes",
             div().marked("tip-add").ml(px(8.)).mt(px(3.)).relative().occlude().w(px(wide)).bg(c(0x0a0807)).border_1().border_color(FRAME_HI).shadow(vec![shadow(0., 8., 24., 0., c(0), false)]).text_color(FG)
                 .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full())
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.finder_key(e, cx)))
-                .child(body).shuts_beside(cx, |this, _| !this.has_menu() && this.tooltip.pop.take().is_some())))).with_priority(8)).into_any_element())
+                .child(body).shuts_beside(cx, |this, _| !this.has_menu() && this.tooltip.pop.take().is_some()))))).with_priority(8)).into_any_element())
     }
     fn finder_body(&mut self, wide: f32, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.tablet_tip().is_some() { return self.tablet_finder(window, cx) }
