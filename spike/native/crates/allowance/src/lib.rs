@@ -44,6 +44,8 @@ pub struct Meter {
     tick: Option<(Task<()>, Own)>,
     at: Rc<Cell<Bounds<Pixels>>>,
     open: bool,
+    /// The card about to come or go, until the mouse changes its mind.
+    turn: Option<Task<()>>,
     on_bar: bool,
     on_card: bool,
     /// The meter's rows: the one the card is of, where each is, and the keyboard's hold on them and on the card.
@@ -116,17 +118,19 @@ fn track(share: f64, high: f32, fill: Rgba) -> Div {
     div().h(px(high)).flex_1().min_w(px(48.)).bg(LINE).rounded(px(2.)).overflow_hidden().child(div().h_full().w(relative(share.clamp(0., 1.) as f32)).bg(fill))
 }
 
+/// The card comes once the mouse has rested on the bar: on its way to a button it only passes over.
+const REST: Duration = Duration::from_millis(400);
 /// The mouse has a moment to get from the bar to the card's buttons.
+const LEAVE: Duration = Duration::from_millis(250);
+
 fn hovered<T: Metered>(this: &mut T, cx: &mut Context<T>) {
     let m = this.meter();
-    if m.on_bar || m.on_card { m.open = true; return cx.notify() }
-    cx.spawn(async move |this, cx| {
-        cx.background_executor().timer(Duration::from_millis(250)).await;
-        let _ = this.update(cx, |this: &mut T, cx| {
-            let m = this.meter();
-            if !m.on_bar && !m.on_card { m.open = false; cx.notify() }
-        });
-    }).detach();
+    let on = m.on_bar || m.on_card;
+    if on == m.open { m.turn = None; return cx.notify() }
+    m.turn = Some(cx.spawn(async move |this, cx| {
+        cx.background_executor().timer(if on { REST } else { LEAVE }).await;
+        let _ = this.update(cx, |this: &mut T, cx| { this.meter().open = on; cx.notify() });
+    }));
 }
 
 /// Under the check, once half of the trade site's allowance is used.
@@ -138,7 +142,7 @@ pub fn bar<T: Metered>(this: &mut T, cx: &mut Context<T>) -> Option<AnyElement> 
     let m = this.meter();
     let at = m.at.clone();
     let card = m.open.then(|| all.card(kind)).flatten().map(|c| over(m.at.get().origin + point(px(10.), px(-6.)), card(&c, all.sync.as_ref(), Some(&client), poe2, cx), cx));
-    Some(div().placed("allowance").relative().flex_none().flex().items_center().gap(px(8.)).px(px(10.)).pt(px(2.)).pb(px(3.)).border_t_1().border_color(LINE).num(XS)
+    Some(div().placed("allowance").debug_selector(|| "allowance".into()).relative().flex_none().flex().items_center().gap(px(8.)).px(px(10.)).pt(px(2.)).pb(px(3.)).border_t_1().border_color(LINE).num(XS)
         .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .on_hover(cx.listener(|this, on: &bool, _, cx| { this.meter().on_bar = *on; hovered(this, cx) }))
         .child(div().label(MD).text_color(DIM).whitespace_nowrap().child("Trade allowance")).child(track(share, 4., tone(level)))
@@ -147,7 +151,7 @@ pub fn bar<T: Metered>(this: &mut T, cx: &mut Context<T>) -> Option<AnyElement> 
 
 /// The card, its foot at `at`. The mouse on it keeps it.
 fn over<T: Metered>(at: gpui::Point<Pixels>, body: Div, cx: &mut Context<T>) -> gpui::Deferred {
-    let body = body.placed("allowance-card").occlude().on_hover(cx.listener(|this, on: &bool, _, cx| { this.meter().on_card = *on; hovered(this, cx) }));
+    let body = body.placed("allowance-card").debug_selector(|| "allowance-card".into()).occlude().on_hover(cx.listener(|this, on: &bool, _, cx| { this.meter().on_card = *on; hovered(this, cx) }));
     deferred(anchored().position(at).anchor(gpui::Anchor::BottomLeft).snap_to_window_with_margin(px(8.)).child(body)).with_priority(9)
 }
 
