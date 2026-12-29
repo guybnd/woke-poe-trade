@@ -1,0 +1,1 @@
+- Map mods (PoE 2): on the Tablets screen a click anywhere on a line ticks it for a search of just the ticked mods, with the tick box always on its left. Pressing a mod's level now lets you choose it from a list, in place of going through them one by one.
