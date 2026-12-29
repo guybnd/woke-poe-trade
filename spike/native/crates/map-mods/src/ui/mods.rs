@@ -58,7 +58,7 @@ impl MapModsWindow {
     fn view(&self, n: &Now, tab: Tab, cx: &App) -> View {
         View {
             tab, filter: self.filter, sort: self.sort.filter(|_| tab == Tab::Mods(List::Maps)), typed: self.find.read(cx).text().trim().to_lowercase(), t17: !n.own.options(Mode::Maps).hide_t17, profile: n.own.set.active_profile,
-            tablet: n.own.raw["poe2"]["tablet"]["type"].as_str().filter(|t| !t.is_empty()).map(Into::into), goal: n.own.raw["poe2"]["juice"]["goal"].as_str().unwrap_or("").into(),
+            goal: n.own.raw["poe2"]["juice"]["goal"].as_str().unwrap_or("").into(),
         }
     }
     /// Makes the tab's rows, when anything they are made of is new.
@@ -118,19 +118,14 @@ impl MapModsWindow {
         }
         rows
     }
-    fn two_rows(&mut self, families: &[Family], list: List, ratings: &Ratings, s: &Search, view: &View) -> Vec<Row> {
-        let tablets = list == List::Tablets;
+    fn two_rows(&mut self, families: &[Family], ratings: &Ratings, s: &Search, view: &View) -> Vec<Row> {
         let mods = families.iter().filter(|m| {
-            (!tablets || view.tablet.as_ref().is_none_or(|t| m.tablets.as_ref().is_none_or(|all| all.contains(t))))
-                && match view.filter { Filter::Rated => ratings.get(m.key()).is_some(), Filter::Trimmed => s.dropped.iter().any(|d| d == m.key()), _ => true }
+            (match view.filter { Filter::Rated => ratings.get(m.key()).is_some(), Filter::Trimmed => s.dropped.iter().any(|d| d == m.key()), _ => true })
                 && (view.typed.is_empty() || m.lines.join(" ").to_lowercase().contains(&view.typed))
         }).map(|m| {
-            let tag = if tablets { m.tablets.as_ref().filter(|t| !t.is_empty() && view.tablet.is_none()).map(|t| t.join(", ")) } else { m.desecrated().then(|| "Desecrated".into()) };
-            let cells = if tablets { vec![] } else {
-                Reward::ALL.into_iter().map(|r| { let v = r.from(m); let any = v > 0.; Cell { text: if any { num(v).into() } else { "·".into() }, pic: None, ink: if any { reward_ink(r) } else { FAINT }, light: 1., wide: COLUMN, title: if any { format!("{}% more {}", num(v), r.word()).into() } else { format!("No more {}", r.word()).into() } } }).collect()
-            };
+            let cells = Reward::ALL.into_iter().map(|r| { let v = r.from(m); let any = v > 0.; Cell { text: if any { num(v).into() } else { "·".into() }, pic: None, ink: if any { reward_ink(r) } else { FAINT }, light: 1., wide: COLUMN, title: if any { format!("{}% more {}", num(v), r.word()).into() } else { format!("No more {}", r.word()).into() } } }).collect();
             Mod {
-                key: m.key().into(), name: None, text: m.lines.join(", ").into(), tag: tag.map(|t| (t.into(), FAINT, false)), tip: if tablets { tablet_tip(m) } else { waystone_tip(m) }, rating: ratings.get(m.key()).unwrap_or_default(),
+                key: m.key().into(), name: None, text: m.lines.join(", ").into(), tag: m.desecrated().then(|| ("Desecrated".into(), FAINT, false)), tip: waystone_tip(m), rating: ratings.get(m.key()).unwrap_or_default(),
                 cells, found: Some(found(s, m.key())), tablets: None, rewards: vec![], second: false,
             }
         }).collect();
@@ -139,7 +134,7 @@ impl MapModsWindow {
 
     // ---- the tools over the list ----
 
-    fn finder(&self, hint: String, filters: Vec<(Filter, SharedString)>, w: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn finder(&self, hint: String, filters: Vec<(Filter, SharedString)>, w: &mut Window, cx: &mut Context<Self>) -> Div {
         self.find.update(cx, |f, _| f.set_placeholder(hint));
         let me = cx.weak_entity();
         let all: Vec<_> = filters.into_iter().map(|(f, words)| (f, words, None, GOLD_HI)).collect();
@@ -177,7 +172,9 @@ impl MapModsWindow {
     }
     /// The rows, or why there are none.
     fn listed(&self, n: &Now, tab: Tab, cx: &mut Context<Self>) -> AnyElement {
-        if !self.rows.is_empty() { return self.rows.draw(self.does(n, tab)) }
+        if self.rows.is_empty() { self.none_here(cx) } else { self.rows.draw(self.does(n, tab)) }
+    }
+    pub(super) fn none_here(&self, cx: &mut Context<Self>) -> AnyElement {
         let typed = self.find.read(cx).text().to_owned();
         if typed.trim().is_empty() { return empty_with(Some(sign('\u{f002}')), "No mods here.", vec![]).into_any_element() }
         let me = cx.weak_entity();
@@ -188,7 +185,7 @@ impl MapModsWindow {
 
     pub(super) fn mods(&mut self, n: &Now, list: List, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let tab = Tab::Mods(list);
-        let Some((book, s)) = n.s.book.clone().zip(n.s.search(list).cloned()) else { return waiting(n.s.failed || n.s.book.is_some(), if list == List::Tablets { "the tablet mods" } else if list == List::Waystones { "the waystone mods" } else { "the map mods" }, &n.tell).into_any_element() };
+        let Some((book, s)) = n.s.book.clone().zip(n.s.search(list).cloned()) else { return waiting(n.s.failed || n.s.book.is_some(), if list == List::Waystones { "the waystone mods" } else { "the map mods" }, &n.tell).into_any_element() };
         // Nothing is left out any more: no empty list of it.
         if self.filter == Filter::Trimmed && s.dropped.is_empty() { self.filter = Filter::All }
         let col = div().flex().flex_col().flex_1().min_h_0();
@@ -213,25 +210,12 @@ impl MapModsWindow {
             return col.child(top).children(head.map(|h| h.pr(px(PAD) + self.rows.bar()))).child(self.listed(n, tab, cx)).into_any_element();
         }
         let Some(mods) = book.two().and_then(|b| b.mods.as_ref()) else { return waiting(true, "the waystone mods", &n.tell).into_any_element() };
-        let tablets = list == List::Tablets;
-        let (families, ratings) = if tablets { (&mods.tablet.mods, &n.own.set.poe2.tablet.ratings) } else { (&mods.waystone.mods, &n.own.set.poe2.waystone.ratings) };
-        let view = self.fresh(n, tab, ratings, cx, |this, v| this.two_rows(families, list, ratings, &s, v));
-        let here = |m: &&Family| !tablets || view.tablet.as_ref().is_none_or(|t| m.tablets.as_ref().is_none_or(|all| all.contains(t)));
-        let filters = self.filters(families.iter().filter(here).filter(|m| ratings.get(m.key()).is_some()).count(), &s, &[]);
-        let top = tools().child(self.finder(if tablets { "Find a tablet mod".into() } else { "Find a waystone mod".into() }, filters, w, cx));
-        let top = if tablets {
-            let mut kinds: Vec<&String> = families.iter().filter_map(|m| m.tablets.as_ref()).flatten().collect();
-            kinds.sort();
-            kinds.dedup();
-            let chip = |kind: Option<&String>| {
-                let (tell, to) = (n.tell.clone(), kind.cloned());
-                chip_button(SharedString::from(format!("type-{}", kind.map_or("All", String::as_str))), view.tablet.as_ref() == kind).children(kind.map(|k| woke_ui::parts::item::art(&Named::new(format!("{k} Tablet")), 15., '\u{f5fd}'))).child(kind.cloned().unwrap_or_else(|| "All".into()))
-                    .tooltip(tip(kind.map_or_else(|| "Mods on every tablet type".into(), |k| format!("Mods that roll on a {k} Tablet")))).on_click(move |_, _, _| tell(Do::Tablet(to.clone())))
-            };
-            top.child(wrap().child(chip(None)).children(kinds.into_iter().map(|k| chip(Some(k)))))
-        } else { top.child(self.presets(n, &WAYSTONE_PRESETS, list, ratings, None, cx)) };
-        let head = (!tablets).then(|| heads(Reward::ALL.iter().map(|r| div().id(r.key()).flex().flex_none().justify_end().w(px(COLUMN)).child(reward_pic(*r).draw(14.)).tooltip(tip(r.word())).into_any_element()).collect()));
-        col.child(top).children(head.map(|h| h.pr(px(PAD) + self.rows.bar()))).child(self.listed(n, tab, cx)).into_any_element()
+        let (families, ratings) = (&mods.waystone.mods, &n.own.set.poe2.waystone.ratings);
+        self.fresh(n, tab, ratings, cx, |this, v| this.two_rows(families, ratings, &s, v));
+        let filters = self.filters(families.iter().filter(|m| ratings.get(m.key()).is_some()).count(), &s, &[]);
+        let top = tools().child(self.finder("Find a waystone mod".into(), filters, w, cx)).child(self.presets(n, &WAYSTONE_PRESETS, list, ratings, None, cx));
+        let head = heads(Reward::ALL.iter().map(|r| div().id(r.key()).flex().flex_none().justify_end().w(px(COLUMN)).child(reward_pic(*r).draw(14.)).tooltip(tip(r.word())).into_any_element()).collect());
+        col.child(top).child(head.pr(px(PAD) + self.rows.bar())).child(self.listed(n, tab, cx)).into_any_element()
     }
     fn sorting(&self, n: &Now, b: &One, t17: bool, cx: &mut Context<Self>) -> Div {
         let me = cx.weak_entity();

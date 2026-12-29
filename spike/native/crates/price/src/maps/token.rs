@@ -69,7 +69,19 @@ impl Hay {
 /// The lines a search's tokens must not find, ready to compare.
 pub struct Others(Vec<String>);
 impl Others {
-    pub fn new<S: AsRef<str>>(all: impl IntoIterator<Item = S>) -> Others { Others(all.into_iter().map(|o| canon(o.as_ref())).collect()) }
+    pub fn new<S: AsRef<str>>(all: impl IntoIterator<Item = S>) -> Others { Others(all.into_iter().map(|o| canon(&o.as_ref().replace(OR, "\n"))).collect()) }
+}
+/// Between a mod's line and how it reads at another roll ("2 additional Shrines", "an additional Shrine").
+pub const OR: char = '\u{1}';
+/// The text that finds a mod however it reads: one for both when there is one, or each its own.
+pub fn unique_of(target: &str, others: &Others, least: usize) -> Option<String> {
+    let ways: Vec<&str> = target.split(OR).collect();
+    let mut all = ways.iter().map(|w| unique(w, others, least)).collect::<Option<Vec<_>>>()?;
+    if all.len() == 1 { return all.pop() }
+    let finds = |t: &str| Regex::new(&format!("(?im){t}")).is_ok_and(|re| ways.iter().all(|w| re.is_match(&w.replace('#', "2"))));
+    if let Some(one) = all.iter().filter(|t| finds(t)).min_by_key(|t| t.len()) { return Some(one.clone()) }
+    all.dedup();
+    Some(all.join("|"))
 }
 
 /// The shortest search text that finds `target` and none of `others`; its plain
@@ -171,7 +183,7 @@ pub fn build(input: &Input, on: &Around<'_>) -> Search {
         let others = Others::new(on.universe.iter().filter(|u| !mine.contains(&u.to_lowercase())).map(String::as_str).chain(TOOLTIP).chain(on.extra.iter().map(String::as_str)));
         let mut all = BTreeSet::new();
         for m in mods {
-            match unique(m, &others, on.least) { Some(t) => { all.insert(t.clone()); out.tokens.push((m.clone(), t)) } None => out.missing.push(m.clone()) }
+            match unique_of(m, &others, on.least) { Some(t) => { all.insert(t.clone()); out.tokens.push((m.clone(), t)) } None => out.missing.push(m.clone()) }
         }
         all.into_iter().collect()
     };

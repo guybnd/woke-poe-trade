@@ -11,6 +11,7 @@ pub mod lists;
 pub mod plan;
 pub mod poe2;
 pub mod search;
+pub mod tablets;
 pub mod texts;
 /// The texts of a stash search.
 pub use woke_price::maps::token;

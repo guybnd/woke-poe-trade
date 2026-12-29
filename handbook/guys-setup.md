@@ -15,6 +15,15 @@ On `E:\Git`. The old `E:\Git\woke` folder went with a failed drive on 29 Decembe
 
 Removing a worktree, after its work is merged and `git status` in it is clean: first remove every folder link in it (`cmd /c rmdir <path to node_modules>` removes the link only), then `git -C E:\Git\woke-poe-trade worktree remove <path>`, never with `--force`. `git worktree remove` follows the node_modules links and once wiped the main clone's node_modules.
 
+## Setting up a PC
+
+What a PC needs for `check.mjs` and `join.mjs`, all of it lost once with a drive:
+
+- **Rust:** `rustup` and a Windows SDK. `source env.sh` finds both and takes the version releases are built with. The laptop has its own toolchain, which it finds first.
+- **The devbox:** `cache/devbox.json` in the folder that holds the main clone (`E:\Git\cache`), with `host`, `key` and `work`. The checks go there while the game is open. It names the machine, so it is never committed.
+- **`gh`:** `gh repo set-default guybnd/woke-poe-trade` in the main clone. Without it `gh` reads, and opens, pull requests at SnosMe's project.
+- **A current main clone:** threads read its `CLAUDE.md`, so `bash scripts/fresh-clone.sh` comes first.
+
 ## Threads
 
 - Guy runs many Claude threads at once from a claude.ai project with a coordinator. Threads run on his PC over Remote Control in `E:\Git\woke-poe-trade`, at most 15 at a time; the rest queue.
