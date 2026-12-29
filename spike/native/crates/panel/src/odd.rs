@@ -285,6 +285,8 @@ impl View {
             View::Odd(p) => p.update(cx, |p, cx| { let shut = p.frame.shut(); if shut { cx.notify() } shut }),
         }
     }
+    /// How much of it hangs beside the window: its scroll bar.
+    pub fn hung(&self, cx: &App) -> f32 { match self { View::Check(p) => p.read(cx).frame.hung, View::Odd(o) => o.read(cx).frame.hung } }
     pub fn frame<R>(&self, cx: &mut App, f: impl FnOnce(&mut Frame) -> R) -> R {
         match self {
             View::Check(p) => p.update(cx, |p, cx| {

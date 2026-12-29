@@ -2,8 +2,9 @@
 
 ### New in 2.0.6
 
-- **The price check looks like the item in the game.** Click a word or line to search for it, middle-click to leave it out, and drag or scroll its number: from the left half of a line for the lower limit, from the right half for the upper one. Hold Alt for tiers and roll ranges. Every kind of gear is drawn this way, with sockets, links and quality as lines you can click. The classic look is still there: the palette at the top of the price check › Style › Classic, or Settings › Price check.
-- **Price check, changing a search:** scroll over "Mine" to widen or tighten every ticked mod at once. Ctrl + Z takes back your last change, and Reset puts everything back as it opened. Listings that no longer fit fold away. An identified unique can be searched unidentified with one click, and back.
+- **The price check looks like the item in the game.** Click a word or line to search for it, middle-click to leave it out, and drag or scroll its number: from the left half of a line for the lower limit, from the right half for the upper one. Hold Alt for tiers, roll ranges and more to search by: Fractured, and in PoE 2 Sanctified. Every kind of gear is drawn this way, with sockets, links and quality as lines you can click. The classic look is still there: the palette at the top of the price check › Style › Classic, or Settings › Price check.
+- **Price check, changing a search:** scroll over "Mine" to widen or tighten every ticked mod at once. Ctrl + Z takes back your last change, and Reset puts everything back as it opened. Listings that no longer fit fold away. Hold Alt to search an identified unique as unidentified.
+- **Price check, fractured items:** a search now finds fractured and unfractured items alike. Hold Alt on any gear for only Fractured or Not Fractured. On a fractured item, click the chip on its mod.
 - **Price check, animations:** lines light up as you pick them, numbers count to their new value and listings come in one after another. "Animations" in the window's look menu and in Settings › Price check turns that off. A gold outline runs round the item you checked while the window is open, instead of the white circle.
 - **Uniques bought for one roll,** such as Widowhail, The Brass Dome or Mjölner, open with that mod ticked at your roll. The first price you see is for a roll like yours, not for the worst one.
 - **Loot filter:** uniques that sell for far more with a top roll now always show, with a cream label, a yellow star on the map and a yellow beam, so you know to identify them. They are in High variance on the Uniques page. Set that section to By price estimate to go back to the average drop price.
@@ -18,6 +19,9 @@
 
 - **Price check, starting numbers:** a tablet's numbers start at exactly what it rolled. Jewels start at corrupted or not, as some only ever drop corrupted. A base opened by its name no longer starts with item level 86 picked.
 - **Price check:** it opens with its animation every time. A gem with a level from corruption lists as "19 +1", not "20 +1" (PoE 2). When the trade site only shows bulk offers to signed-in players, there is a Sign in button instead of the error "Unauthorized". Flavour text is gone, and the help on maps, waystones and tablets is shorter.
+- **Price check, scroll bar:** it hangs beside the window now, so nothing moves when many results come in.
+- **Unique items:** outdated stats are corrected in both games, 124 uniques in PoE 2, such as Rathpith Globe, Sable Edge and Elevore.
+- **Net worth (PoE 2):** the note that asks you to sign in to pathofexile.com has a Sign in button.
 - **Price check, the list beside it:** picking an item there opens its quick price card, where it has one, instead of a trade search.
 - **Trade allowance:** its card opens only after the mouse rests on its bar, so it no longer gets in the way of the buttons above it.
 - **Loot filter:** updating from an old version no longer turns off Prices decide and the gear weights. What that left out of your settings comes back from your last save.

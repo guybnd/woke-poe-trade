@@ -77,6 +77,8 @@ impl Overlay {
         if std::mem::replace(&mut self.check_menu, menu) == menu { return }
         platform::send(Cmd::TrackAlso(menu));
         self.redrawn();
+        // Its scroll bar beside it counts as one: the lists stand clear of it.
+        cx.notify();
     }
     /// Tells the window its size, after a check opens and on every resize.
     pub(super) fn stand(&mut self, cx: &mut Context<Self>) {
@@ -89,7 +91,8 @@ impl Overlay {
         // Where it will be, so the first drawing is already right.
         // The window counts in its own pixels.
         let z = self.check_zoom();
-        view.frame(cx, |v| { v.will_stand(f.left as f32 / z, f.top as f32 / z, f.width as f32 / z); (v.width, v.tall, v.moved, v.banner, v.update, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, update, key, craft, font) });
+        let outside = f.left + f.width + f64::from(woke_panel::HANGS * z) <= self.screen().w;
+        view.frame(cx, |v| { v.will_stand(f.left as f32 / z, f.top as f32 / z, f.width as f32 / z); v.outside = outside; (v.width, v.tall, v.moved, v.banner, v.update, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, update, key, craft, font) });
         self.menu_moved(cx);
         cx.notify();
     }

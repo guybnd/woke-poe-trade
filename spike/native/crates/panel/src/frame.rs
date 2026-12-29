@@ -75,8 +75,12 @@ pub struct Frame {
     /// The item's tooltip has its own header, so the window's is only a strip.
     pub(crate) quiet: bool,
     open: Option<Open>,
-    /// The room the scroll bar takes at the right while there is more than fits.
+    /// The room the scroll bar takes at the right while there is more than fits, where it can't hang outside.
     pub(crate) bar: f32,
+    /// There is room beside the window for its scroll bar ([`HANGS`]): nothing in it moves then when the bar comes.
+    pub outside: bool,
+    /// What hangs there now.
+    pub(crate) hung: f32,
     /// Where the window was last drawn.
     pub at: Rc<Cell<Bounds<Pixels>>>,
     /// The open menu that may reach past the window, where it was last drawn.
@@ -91,7 +95,7 @@ pub struct Frame {
 impl Frame {
     pub fn new(poe2: bool) -> Frame {
         Frame {
-            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, quiet: false, open: None, bar: 0.,
+            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, quiet: false, open: None, bar: 0., outside: false, hung: 0.,
             at: Rc::default(), menu: Rc::default(), menus: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
@@ -122,6 +126,7 @@ impl Frame {
     /// For drawing off screen.
     pub(crate) fn step(&mut self, step: &str) {
         match step {
+            "outside" => self.outside = true,
             "look" => self.open = Some(Open::Look),
             "league" => self.open = Some(Open::League),
             "allowance" => self.meter.show(),
@@ -139,6 +144,8 @@ impl Frame {
     }
 }
 
+/// What the scroll bar takes beside the window, with the line round it.
+pub const HANGS: f32 = 15.;
 /// The window's own line round it. What is measured of it (`Frame::at`) is inside that.
 const BORDER: f32 = 1.;
 /// Not where it was thought to be, so what is placed by it is drawn again. Less than a pixel is only rounding.
@@ -202,6 +209,12 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let menus = [look_menu(this.frame(), tooltip, moves, cx), league_menu(this.frame(), &league, cx)];
     let tells = tells_menus(this.frame(), cx);
     let f = this.frame();
+    f.hung = if f.outside && scroll.bar_room() > px(0.) { HANGS } else { 0. };
+    let hung = f.hung > 0.;
+    // From what scrolls to the window's outer edge.
+    let side = BORDER + if f.quiet { 0. } else { 11. };
+    let line = c(if f.quiet { 0x6b5129 } else { 0 });
+    let strip = hung.then(|| div().placed("bar-outside").absolute().top(px(-1.)).bottom(px(-1.)).right(px(-side - HANGS)).w(px(HANGS)).occlude().bg(c(0x0f0c09)).border_1().border_l_0().border_color(line).child(felt(&f.reach())));
     let (set, moved, open, has_leagues, quiet) = (f.look(), f.moved, f.open, !f.leagues.is_empty(), f.quiet);
     let pin_help = if pinned { "Pinned: stays open while you play. Click to unpin" } else { "Pin: keep this check open while you go and buy" };
     let pin_help = f.pin_key.as_ref().map_or(pin_help.to_string(), |k| format!("{pin_help} ({k})"));
@@ -232,7 +245,9 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         .child(canvas(move |b, w, cx| if elsewhere(at.replace(b), b) { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .child(art::floor(set)).child(tells)
         .children(update).children(banners)
-        .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(gpui::selectable("words", content)))
+        .child(div().relative().min_h_0().flex_initial().flex().flex_col().children(strip)
+            .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere())
+                .when(hung, |d| d.mr(px(1. - side - HANGS))).child(gpui::selectable("words", content.when(hung, |d| d.pr(px(side)))))))
         .children(foot.map(|f| div().relative().flex_none().child(f)))
         .children(allowance)
         .when(!quiet, |d| d.child(canvas(|_, _, _| (), move |b, _, w, _| {

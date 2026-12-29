@@ -110,7 +110,7 @@ pub use travel::{SignIn, Web};
 pub use save_box::Searches;
 pub use saved_day::SavedPrices;
 pub use unid_art::ArtLook;
-pub use frame::WIDTH;
+pub use frame::{HANGS, WIDTH};
 pub mod filter_chip;
 
 actions!(overlay, [

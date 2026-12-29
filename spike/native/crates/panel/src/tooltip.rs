@@ -92,6 +92,8 @@ pub(crate) struct Tooltip {
     pub motion: Rc<super::motion::Motion>,
     /// Lines taken off with their x.
     pub gone: Vec<RowId>,
+    /// The word under the mouse: one that only Alt or its own filter shows stays while it's clicked.
+    pub held: Option<&'static str>,
 }
 
 /// About a click's worth of movement: under it the mouse didn't drag.

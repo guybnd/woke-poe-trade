@@ -744,13 +744,20 @@ fn an_identified_unique_as_it_drops(cx: &mut TestAppContext) {
     for (game, name) in [(Game::Poe1, "unique-forbidden-flame-unnatural-strength"), (Game::Poe2, "PrismOfBelief"), (Game::Poe2, "UniqueItem")] {
         for tooltip in [false, true] {
             let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
-            if tooltip { o.step("tooltip") }
+            if tooltip {
+                o.step("tooltip");
+                draw(&mut o);
+                assert!(spot(&mut o, "unidentified").is_none(), "{name}: only with Alt");
+                o.step("alt");
+            }
             draw(&mut o);
             let before = sent(&o);
             let at = place(&mut o, "unidentified").center();
             click(&mut o, at, gpui::MouseButton::Left);
             let body = sent(&o);
             assert!(body.to_string().contains(r#""identified":{"option":"false"}"#), "{name}: {body}");
+            o.step("alt=off");
+            draw(&mut o);
             assert_eq!((&body["query"]["name"], &body["query"]["stats"][0]["filters"]), (&before["query"]["name"], &serde_json::json!([])), "{name}");
             let at = place(&mut o, "unidentified").center();
             click(&mut o, at, gpui::MouseButton::Left);
@@ -768,6 +775,8 @@ fn jewels_start_at_any_corruption(cx: &mut TestAppContext) {
         assert_eq!(asks(&styled(game, name, cx)), (Any, false), "{name}");
     }
     let mut o = styled(Game::Poe2, "PrismOfBelief", cx);
+    o.step("alt");
+    draw(&mut o);
     let at = place(&mut o, "unidentified").center();
     click(&mut o, at, MouseButton::Left);
     assert_eq!(asks(&o), (Any, false));
@@ -942,6 +951,8 @@ fn map_words_agree(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_click_moves_what_it_changes(cx: &mut TestAppContext) {
     let mut o = styled(Game::Poe2, "RareBodySanctified", cx);
+    o.step("alt");
+    draw(&mut o);
     let id = row(&o, "increased Energy Shield");
     let rests = |o: &mut Open| { for _ in 0..12 { o.cx.executor().advance_clock(std::time::Duration::from_millis(50)); draw(o); o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx)) } !o.cx.update(|w, _| w.is_moving()) };
     assert!(rests(&mut o));
@@ -999,27 +1010,57 @@ fn the_strip_has_everything_side_by_side(cx: &mut TestAppContext) {
     }
 }
 
+/// The scroll bar hangs beside the window: what is in it stands and is as wide as it was without one. In both looks and games.
+#[gpui::test]
+fn the_scroll_bar_moves_nothing(cx: &mut TestAppContext) {
+    for (game, name, _, _) in RARES {
+        for look in ["tooltip", "tooltip=off"] {
+            let mut o = styled(game, name, cx);
+            o.step(look);
+            let panel = o.panel.clone();
+            o.cx.update(|w, cx| { w.replace_root(cx, |_, _| crate::testing::Stands(panel)); });
+            let mut stands = |tall: f32| {
+                o.panel.update(o.cx, |p, cx| { (p.frame.outside, p.frame.tall) = (true, Some(tall)); cx.notify() });
+                for _ in 0..3 { draw(&mut o) }
+                let all = ["filters", "pin", "look"].map(|n| { let b = place(&mut o, n); (b.left(), b.size.width) });
+                (all, place(&mut o, "filters").size.height, o.panel.read_with(o.cx, |p, _| (p.frame.hung, p.scroll.bounds().right())))
+            };
+            let (long, short) = (stands(1700.), stands(260.));
+            assert_eq!((long.0, long.1), (short.0, short.1), "{game:?} {look}");
+            assert_eq!((long.2.0, short.2.0), (0., crate::HANGS), "{game:?} {look}");
+            assert_eq!(short.2.1, px(crate::WIDTH + crate::HANGS - 1.), "{game:?} {look}: beside the window");
+        }
+    }
+}
+
 /// Alt has Fractured for any gear, and Sanctified for what is corrupted. What is picked stays without it, and a unique has none.
 #[gpui::test]
 fn alt_has_fractured_and_sanctified(cx: &mut TestAppContext) {
     let asked = |o: &Open, what: &str| sent(o)["query"]["filters"]["misc_filters"]["filters"][what]["option"].as_str().map(String::from);
     let press = |o: &mut Open, what: &str| { let at = place(o, what).center(); click(o, at, MouseButton::Left) };
-    for (game, name, start) in [(Game::Poe1, "rare-ring", Some("false")), (Game::Poe2, "RareRingResLife", Some("false")), (Game::Poe2, "CorruptedHelmetVaalAdvanced", None)] {
+    for (game, name, corrupted) in [(Game::Poe1, "rare-ring", false), (Game::Poe2, "RareRingResLife", false), (Game::Poe2, "CorruptedHelmetVaalAdvanced", true)] {
         let mut o = styled(game, name, cx);
         assert!(spot(&mut o, "fractured").is_none(), "{name}: not without Alt");
-        assert_eq!(asked(&o, "fractured_item").as_deref(), start, "{name}");
+        assert_eq!(asked(&o, "fractured_item"), None, "{name}: either, to begin with");
+        for want in [Some("true"), Some("false")] {
+            o.step("alt");
+            draw(&mut o);
+            let was = place(&mut o, "fractured");
+            press(&mut o, "fractured");
+            assert_eq!((asked(&o, "fractured_item").as_deref(), place(&mut o, "fractured")), (want, was), "{name}: nothing moves");
+            o.step("alt=off");
+            draw(&mut o);
+            assert!(spot(&mut o, "fractured").is_some(), "{name}: {want:?} is there without Alt");
+        }
         o.step("alt");
         draw(&mut o);
-        let was = place(&mut o, "fractured");
-        while asked(&o, "fractured_item").as_deref() != Some("true") { press(&mut o, "fractured") }
-        assert_eq!(place(&mut o, "fractured"), was, "{name}: nothing moves");
-        if start.is_none() {
+        if corrupted {
             press(&mut o, "sanctified");
             assert_eq!((asked(&o, "sanctified").as_deref(), asked(&o, "corrupted").as_deref()), (Some("true"), Some("false")), "{name}");
         }
         o.step("alt=off");
         draw(&mut o);
-        assert!(spot(&mut o, "fractured").is_some() && (start.is_some() || spot(&mut o, "sanctified").is_some()), "{name}: what is picked stays");
+        assert!(!corrupted || spot(&mut o, "sanctified").is_some(), "{name}: what is picked stays");
     }
     for (game, name) in [(Game::Poe1, "unique-dawnbreaker"), (Game::Poe2, "UniqueItem"), (Game::Poe2, "FracturedFireResBody")] {
         let mut o = styled(game, name, cx);
@@ -1029,7 +1070,7 @@ fn alt_has_fractured_and_sanctified(cx: &mut TestAppContext) {
     }
 }
 
-/// Beside Corrupted: lit on a sanctified item, and a click away on any other of PoE 2.
+/// Beside Corrupted: lit on a sanctified item, and a click away on any other of PoE 2, with Alt.
 #[gpui::test]
 fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
     for (name, own) in [("RareBodySanctified", true), ("FracturedItem", false)] {
@@ -1037,6 +1078,8 @@ fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
         let asked = |o: &Open| sent(o)["query"]["filters"]["misc_filters"]["filters"]["sanctified"]["option"].as_str().map(String::from);
         let yes = Some("true".to_owned());
         assert_eq!(asked(&o), yes.clone().filter(|_| own), "{name}");
+        assert_eq!(spot(&mut o, "sanctified").is_some(), own, "{name}: without Alt only where it's searched");
+        if !own { o.step("alt"); draw(&mut o) }
         let was = [place(&mut o, "sanctified"), place(&mut o, "corrupted")];
         for on in [!own, own, !own] {
             let at = place(&mut o, "sanctified").center();
@@ -1044,6 +1087,8 @@ fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
             assert_eq!(asked(&o), yes.clone().filter(|_| on), "{name}");
             assert_eq!([place(&mut o, "sanctified"), place(&mut o, "corrupted")], was, "{name}: nothing moves");
         }
+        o.step("alt");
+        draw(&mut o);
         // One or the other: from Sanctified a click on Corrupted only goes back to it, and the other way round.
         let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.is_sanctified(), p.preset().filters.corrupted.unwrap().search));
         use woke_price::filters::types::CorruptedSearch::{Any, Corrupted, NotCorrupted};
@@ -1053,6 +1098,17 @@ fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
             click(&mut o, at, MouseButton::Left);
             assert_eq!(now(&o), to, "{name}: {word}");
         }
+        // Switched off, it stays under the mouse and goes with it.
+        let at = place(&mut o, "sanctified").center();
+        click(&mut o, at, MouseButton::Left);
+        o.step("alt=off");
+        draw(&mut o);
+        let at = place(&mut o, "sanctified").center();
+        click(&mut o, at, MouseButton::Left);
+        assert!(spot(&mut o, "sanctified").is_some(), "{name}");
+        o.cx.simulate_mouse_move(point(px(2.), px(2.)), None, NONE);
+        draw(&mut o);
+        assert!(spot(&mut o, "sanctified").is_none(), "{name}");
     }
     let mut o = styled(Game::Poe1, "rare-body-armour-es", cx);
     assert!(spot(&mut o, "sanctified").is_none());
