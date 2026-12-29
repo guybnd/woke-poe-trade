@@ -1,13 +1,37 @@
-**Version 2.0.5, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.6, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.5
+### New in 2.0.6
+
+- **The price check looks like the item in the game.** Click a word or line to search for it, middle-click to leave it out, and drag or scroll its number: from the left half of a line for the lower limit, from the right half for the upper one. Hold Alt for tiers and roll ranges. Every kind of gear is drawn this way, with sockets, links and quality as lines you can click. The classic look is still there: the palette at the top of the price check › Style › Classic, or Settings › Price check.
+- **Price check, changing a search:** scroll over "Mine" to widen or tighten every ticked mod at once. Ctrl + Z takes back your last change, and Reset puts everything back as it opened. Listings that no longer fit fold away. An identified unique can be searched unidentified with one click, and back.
+- **Price check, animations:** lines light up as you pick them, numbers count to their new value and listings come in one after another. "Animations" in the window's look menu and in Settings › Price check turns that off. A gold outline runs round the item you checked while the window is open, instead of the white circle.
+- **Uniques bought for one roll,** such as Widowhail, The Brass Dome or Mjölner, open with that mod ticked at your roll. The first price you see is for a roll like yours, not for the worst one.
+- **Loot filter:** uniques that sell for far more with a top roll now always show, with a cream label, a yellow star on the map and a yellow beam, so you know to identify them. They are in High variance on the Uniques page. Set that section to By price estimate to go back to the average drop price.
+- **Tablets (PoE 2):** Map mods has a new Tablets screen. Each mechanic's own mods stand beside those every tablet can have, best first. Set a mod to Must and the stash search only finds tablets with it, or light up only your Best ones. Your saved searches are listed there.
+- **Boss runs (PoE 2):** 34 bosses by where they are, with the drop chances players counted, and a Lineage gems tab. A price check of a boss fragment or a lineage gem shows what else that boss drops. Type "lineage gems" in Ctrl + Space for the dearest five and where they drop.
+- **Search (Ctrl + Space):** an item's page starts with its tooltip, then a big price and its last 7 days, with versions side by side. One **Fetch** button gets every price only the trade site has, also for unidentified copies and for Voices with 2, 3 and 4 sockets (PoE 2). Click a fetched price to open that search on the trade site.
+- **Price graphs** have prices down the side and hours or days along the bottom, show every price the app saved, and are dashed where no price is known. Point at one for the price at that time. For the current league they also have the hours your app was closed; in PoE 1 that is for currency, cards and everything else that stacks.
+- **Craft:** corruption has the outcomes it missed, such as Headhunter's own enchantments, Palm of the Dreamer and the Omen of Corruption in PoE 2, and the uniques only corruption makes in PoE 1. The Vaal Cultivation Orb (PoE 2) lists what the current patch gives.
+- **Setup:** opening the setup file first says what it does and waits for Install. Automatic updates still need no click.
+
+### Fixed in 2.0.6
+
+- **Price check, starting numbers:** a tablet's numbers start at exactly what it rolled. Jewels start at corrupted or not, as some only ever drop corrupted. A base opened by its name no longer starts with item level 86 picked.
+- **Price check:** it opens with its animation every time. A gem with a level from corruption lists as "19 +1", not "20 +1" (PoE 2). When the trade site only shows bulk offers to signed-in players, there is a Sign in button instead of the error "Unauthorized". Flavour text is gone, and the help on maps, waystones and tablets is shorter.
+- **Price check, the list beside it:** picking an item there opens its quick price card, where it has one, instead of a trade search.
+- **Trade allowance:** its card opens only after the mouse rests on its bar, so it no longer gets in the way of the buttons above it.
+- **Loot filter:** updating from an old version no longer turns off Prices decide and the gear weights. What that left out of your settings comes back from your last save.
+- **Loot filter (PoE 2):** Expedition Logbooks follow their own rule and price again instead of showing pink. Save + Reload once to update your filter.
+- **Trades:** a new trade request shows only its own line beside the icons. Older ones no longer come back with it.
+
+### New in 2.0.5, if you skipped it
 
 - **Account name:** once you're signed in to pathofexile.com you no longer have to type it. Your own listings light up in the price check, and the challenge guide syncs with the account you're signed in with. A name typed in Settings still goes first.
 - **Toolbar:** click a line beside the icons to open that icon's card. A trade line opens Trades with that buyer in front.
 - **Trades:** the newest whisper is in front on the icon's card, not the oldest one still open. A buyer who is in your hideout still goes first, and with the card open the buyer in front stays put.
 - **Price check:** the hover texts on the DPS, defence and mod buttons are down to the facts, such as "Elemental DPS 282, 240 to 328".
 
-### Fixed in 2.0.5
+### Fixed in 2.0.5, if you skipped it
 
 - **Overlay:** on some PCs the whole game turned black behind the open overlay. Two ways that can happen are closed. If you still see it, please tell us.
 - **Trades (PoE 2):** Check price finds your own listing again. It searched everybody's listings instead of yours.
@@ -84,7 +108,7 @@
 - **Price check:** the Merchant Only panel stays open while you move the mouse to it.
 - **PoE 2, waystones:** the Waystone Tier box finds the tier you set, 1 to 16; changing it used to find nothing. With the box off, every tier is searched. Rare and magic waystones have a "# Modifiers" row, on by itself from 8 mods, and a Mods column in the listings.
 
-If you have 2.0.0, 2.0.1, 2.0.2 or 2.0.3, this comes in by itself. Everything below is for who comes from 1.330.47.
+If you have 2.0.0 or newer, this comes in by itself. Everything below is for who comes from 1.330.47.
 
 ### New in 2.0
 

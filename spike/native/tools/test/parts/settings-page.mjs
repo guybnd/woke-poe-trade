@@ -19,7 +19,8 @@ export const ITEMS = {
 
 export const names = p => [...new Set(p.places('overlay').map(a => a[0]))].slice(0, 60).join(', ')
 export const within = (box, b) => { const [x, y] = middle(b); return x >= box[0] && x < box[0] + box[2] && y >= box[1] && y < box[1] + box[3] }
-export const windowUp = p => p.place('overlay', 'name') && p.place('overlay', 'filters')
+// In both styles of the window: the item tooltip and the classic one.
+export const windowUp = p => p.place('overlay', 'filters')
 export const cardUp = p => p.place('overlay', 'instant-price')
 export async function shut (p) {
   // The one of the quick key goes with the mouse, once it is far from where it was then.
