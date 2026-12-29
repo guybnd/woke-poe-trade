@@ -25,6 +25,9 @@ pub const WIDTH: f32 = 482.;
 pub(crate) const TITLE: f32 = 40.;
 /// Between the window's edge and what's in it: the border, the frame, then the padding.
 pub(crate) const SIDES: f32 = 2. * (1. + 11. + 16.);
+/// Around an item's tooltip there is no stone: one plain strip on top, and no frame down the sides.
+const STRIP: f32 = 28.;
+const STRIP_SIDES: f32 = 2. * (1. + 16.);
 
 /// The smallest and biggest text size of "Price check window size".
 const FONT: (f64, f64) = (10., 32.);
@@ -69,6 +72,8 @@ pub struct Frame {
     pub(crate) leagues: Arc<[String]>,
     pub(crate) client: Option<Client>,
     poe2: bool,
+    /// The item's tooltip has its own header, so the window's is only a strip.
+    pub(crate) quiet: bool,
     open: Option<Open>,
     /// The room the scroll bar takes at the right while there is more than fits.
     pub(crate) bar: f32,
@@ -86,7 +91,7 @@ pub struct Frame {
 impl Frame {
     pub fn new(poe2: bool) -> Frame {
         Frame {
-            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, open: None, bar: 0.,
+            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, quiet: false, open: None, bar: 0.,
             at: Rc::default(), menu: Rc::default(), menus: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
@@ -107,7 +112,9 @@ impl Frame {
     pub(crate) fn asks(&self) -> Option<super::allowance::Ask> { self.meter.asks() }
     pub fn ask_with(&mut self, ask: super::allowance::Ask) { self.meter.ask_with(ask) }
     /// The width left for what's in the window.
-    pub fn inner(&self) -> f32 { self.width - self.bar - SIDES }
+    pub fn inner(&self) -> f32 { self.width - self.bar - if self.quiet { STRIP_SIDES } else { SIDES } }
+    /// What the title takes at the top.
+    pub(crate) fn title(&self) -> f32 { if self.quiet { STRIP } else { TITLE } }
     #[cfg(test)]
     pub(crate) fn is_shut(&self) -> bool { self.open.is_none() }
     /// Esc closes what's open here first.
@@ -149,6 +156,9 @@ pub(crate) trait Framed: Metered + EventEmitter<PanelEvent> {
     /// Whether it looks like the item's tooltip; none for a window without that choice.
     fn tooltip_look(&self) -> Option<bool> { None }
     fn wear(&mut self, _tooltip: bool, _cx: &mut Context<Self>) where Self: Sized {}
+    /// Whether that look moves.
+    fn moves(&self) -> bool { true }
+    fn set_moves(&mut self, _on: bool, _cx: &mut Context<Self>) where Self: Sized {}
 }
 
 pub(crate) fn text_width(text: &str, size: Pixels, window: &Window) -> f32 {
@@ -162,8 +172,11 @@ fn title(league: &str) -> (String, Option<String>) {
     let hint = (short != league).then(|| league.to_string());
     (short, hint)
 }
-/// Where the title's plaque starts, from the window's left edge.
-pub(crate) fn plaque_left(f: &Frame, league: &str, window: &Window) -> f32 {
+/// Where the rate has to end, from the window's left edge: at the title's plaque, or in the strip at the first of
+/// the `right` buttons.
+pub(crate) fn rate_end(f: &Frame, league: &str, right: usize, window: &Window) -> f32 {
+    // The look menu and the cross come after them.
+    if f.quiet { return f.width - 6. - (right as f32 + 2.) * 26. }
     let least = if f.look() == Set::Poe2 { 73. } else { 52. };
     f.width / 2. - (text_width(&title(league).0, LG, window) + 12.).max(least) / 2. - 30.
 }
@@ -171,7 +184,7 @@ pub(crate) fn plaque_left(f: &Frame, league: &str, window: &Window) -> f32 {
 pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Stateful<Div> { bar_sign(id, sign, on, 1.) }
 /// The same, `strong` while the mouse isn't on it.
 fn bar_sign(id: &'static str, sign: char, on: bool, strong: f32) -> gpui::Stateful<Div> {
-    div().placed(id).size(px(24.)).flex().flex_none().items_center().justify_center().cursor_pointer().text_color(if on { c(0xf0dcb2) } else { c(0xb39a73) })
+    div().placed(id).debug_selector(move || id.into()).size(px(24.)).flex().flex_none().items_center().justify_center().cursor_pointer().text_color(if on { c(0xf0dcb2) } else { c(0xb39a73) })
         .opacity(strong).hover(|s| s.opacity(1.).text_color(c(0xf0dcb2))).child(icon(sign, px(12.)))
 }
 
@@ -185,19 +198,36 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let banners = banner(this.frame(), cx);
     let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().flex().flex_wrap().gap_x(px(4.)).child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
     let allowance = allowance_bar(this, cx);
-    let tooltip = this.tooltip_look();
-    let menus = [look_menu(this.frame(), tooltip, cx), league_menu(this.frame(), &league, cx)];
+    let (tooltip, moves) = (this.tooltip_look(), this.moves());
+    let menus = [look_menu(this.frame(), tooltip, moves, cx), league_menu(this.frame(), &league, cx)];
     let tells = tells_menus(this.frame(), cx);
     let f = this.frame();
-    let (set, moved, open, has_leagues) = (f.look(), f.moved, f.open, !f.leagues.is_empty());
+    let (set, moved, open, has_leagues, quiet) = (f.look(), f.moved, f.open, !f.leagues.is_empty(), f.quiet);
     let pin_help = if pinned { "Pinned: stays open while you play. Click to unpin" } else { "Pin: keep this check open while you go and buy" };
     let pin_help = f.pin_key.as_ref().map_or(pin_help.to_string(), |k| format!("{pin_help} ({k})"));
     let (name, hint) = title(&league);
     let title_width = text_width(&name, LG, window);
     let at = f.at.clone();
     let close = if set == Set::Poe2 { 14. } else { 10. };
-    div().relative().w_full().map(|d| match f.tall { Some(h) => d.max_h(px(h)), None => d.max_h_full() }).flex().flex_col().pt(px(TITLE)).pb(px(11.)).px(px(11.))
-        .border_1().border_color(c(0)).text_color(FG).occlude()
+    let pin = bar_sign("pin", '\u{f08d}', false, if pinned { 1. } else { 0.6 }).tooltip(tip(pin_help)).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Pin)));
+    let dock = moved.then(|| bar_button("dock", '\u{f0db}', false).tooltip(tip("Back to the side of the screen")).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Dock))));
+    let look = bar_button("look", '\u{f53f}', open == Some(Open::Look)).tooltip(tip("Look and size")).on_click(cx.listener(|this, _, _, cx| {
+        let f = this.frame();
+        f.open = if f.open == Some(Open::Look) { None } else { Some(Open::Look) };
+        cx.notify();
+    }));
+    let league = div().placed("league").debug_selector(|| "league".into()).px(px(6.)).h_full().flex().items_center().map(|d| if quiet { d.label(MD).text_color(c(0xd8c49a)).hover(|s| s.text_color(c(0xf3e2bd))) } else { d.label(LG).text_color(c(0xf3e2bd)) })
+        .map(|d| if has_leagues { d.cursor_pointer() } else { d.cursor(woke_ui::cursors::MOVE) }).relative().children(woke_ui::places::word(|| format!("league {name}"))).child(shaded(name.into()))
+        .when_some(hint, |d, h| d.tooltip(tip(h)))
+        .on_click(cx.listener(|this, _, _, cx| {
+            let f = this.frame();
+            if std::mem::take(&mut f.dragged) || f.leagues.is_empty() { return }
+            f.open = if f.open == Some(Open::League) { None } else { Some(Open::League) };
+            cx.notify();
+        }));
+    let bar = div().placed("bar").absolute().top_0().left_0().right_0().h(px(if quiet { STRIP } else { TITLE })).flex().items_center().on_mouse_down(MouseButton::Left, grab(Edge::Bar, cx));
+    div().relative().w_full().map(|d| match f.tall { Some(h) => d.max_h(px(h)), None => d.max_h_full() }).flex().flex_col()
+        .map(|d| if quiet { d.pt(px(STRIP)).border_color(c(0x6b5129)) } else { d.pt(px(TITLE)).pb(px(11.)).px(px(11.)).border_color(c(0)) }).border_1().text_color(FG).occlude()
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
         .child(canvas(move |b, w, cx| if elsewhere(at.replace(b), b) { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .child(art::floor(set)).child(tells)
@@ -205,37 +235,27 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(gpui::selectable("words", content)))
         .children(foot.map(|f| div().relative().flex_none().child(f)))
         .children(allowance)
-        .child(canvas(|_, _, _| (), move |b, _, w, _| {
+        .when(!quiet, |d| d.child(canvas(|_, _, _| (), move |b, _, w, _| {
             if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
             let bar = bounds(b.origin, size(b.size.width, px(TITLE)));
             art::title_bar(w, set, bar);
             art::crest(w, set, bounds(point(bar.center().x - px(title_width / 2.), bar.origin.y + px(14.)), size(px(title_width), px(10.))));
-        }).absolute().top_0().left_0().size_full())
-        .child(div().placed("bar").absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center()
-            .on_mouse_down(MouseButton::Left, grab(Edge::Bar, cx))
-            .child(div().placed("league").px(px(6.)).h_full().flex().items_center().label(LG).text_color(c(0xf3e2bd)).map(|d| if has_leagues { d.cursor_pointer() } else { d.cursor(woke_ui::cursors::MOVE) }).relative().children(woke_ui::places::word(|| format!("league {name}"))).child(shaded(name.into()))
-                .when_some(hint, |d, h| d.tooltip(tip(h)))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    let f = this.frame();
-                    if std::mem::take(&mut f.dragged) || f.leagues.is_empty() { return }
-                    f.open = if f.open == Some(Open::League) { None } else { Some(Open::League) };
-                    cx.notify();
-                }))))
-        .child(div().absolute().top(px(6.)).left(px(58.)).flex().items_center().gap(px(4.)).occlude()
-            .child(bar_sign("pin", '\u{f08d}', false, if pinned { 1. } else { 0.6 })
-                .tooltip(tip(pin_help))
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Pin))))
-            .when(moved, |d| d.child(bar_button("dock", '\u{f0db}', false).tooltip(tip("Back to the side of the screen")).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Dock)))))
-            .children(left))
-        .child(div().absolute().top(px(6.)).right(px(76.)).flex().items_center().gap(px(4.)).occlude().children(right)
-            .child(bar_button("look", '\u{f53f}', open == Some(Open::Look)).tooltip(tip("Look and size")).on_click(cx.listener(|this, _, _, cx| {
-                let f = this.frame();
-                f.open = if f.open == Some(Open::Look) { None } else { Some(Open::Look) };
-                cx.notify();
-            }))))
-        .child(div().placed("close").absolute().top(px(7.)).right(px(close)).size(px(22.)).cursor_pointer().occlude().tooltip(tip("Close"))
-            .child(woke_ui::parts::bits::close_coin(set))
-            .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
+        }).absolute().top_0().left_0().size_full()))
+        .map(|d| if quiet {
+            d.child(bar.px(px(4.)).gap(px(2.)).bg(c(0x0f0c09)).border_b_1().border_color(c(0x3a2c18))
+                .child(pin.occlude()).children(dock.map(|b| b.occlude())).child(league).children(left.map(|r| div().ml(px(4.)).occlude().child(r)))
+                .child(div().flex_1())
+                .child(div().flex().items_center().gap(px(2.)).occlude().children(right).child(look)
+                    .child(div().placed("close").debug_selector(|| "close".into()).size(px(24.)).flex().flex_none().items_center().justify_center().cursor_pointer().text_color(c(0xc9705c)).hover(|s| s.text_color(c(0xff9a82))).tooltip(tip("Close"))
+                        .child(icon('\u{f00d}', px(14.))).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))))
+        } else {
+            d.child(bar.justify_center().child(league))
+                .child(div().absolute().top(px(6.)).left(px(58.)).flex().items_center().gap(px(4.)).occlude().child(pin).children(dock).children(left))
+                .child(div().absolute().top(px(6.)).right(px(76.)).flex().items_center().gap(px(4.)).occlude().children(right).child(look))
+                .child(div().placed("close").absolute().top(px(7.)).right(px(close)).size(px(22.)).cursor_pointer().occlude().tooltip(tip("Close"))
+                    .child(woke_ui::parts::bits::close_coin(set))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
+        })
         .children(note)
         .child(div().placed("edge-right").absolute().top(px(8.)).bottom(px(8.)).right_0().w(px(5.)).occlude().cursor(CursorStyle::ResizeLeftRight).on_mouse_down(MouseButton::Left, grab(Edge::Right, cx)))
         .child(div().placed("edge-bottom").absolute().left(px(8.)).right(px(8.)).bottom_0().h(px(5.)).occlude().cursor(CursorStyle::ResizeUpDown).on_mouse_down(MouseButton::Left, grab(Edge::Bottom, cx)))
@@ -280,7 +300,7 @@ fn tells_menus<T: Framed>(f: &Frame, cx: &mut Context<T>) -> impl IntoElement + 
     }, |_, _, _, _| ()).absolute().size_0()).with_priority(20)).with_priority(20)
 }
 
-fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, cx: &mut Context<T>) -> Option<AnyElement> {
+fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, cx: &mut Context<T>) -> Option<AnyElement> {
     if f.open != Some(Open::Look) { return None }
     let b = f.at.get();
     let one = |set: Set, name: &'static str, help: &'static str, from: u32, to: u32, cx: &mut Context<T>| {
@@ -324,11 +344,18 @@ fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, cx: &mut Context<T>) -
         };
         div().flex().gap(px(8.)).child(one(false, "style-list", "Classic", cx)).child(one(true, "style-tooltip", "Item tooltip", cx))
     });
+    // Switched off for all of Woke, or in Windows, nothing moves here either.
+    let nowhere = cx.reduce_motion();
+    let animated = (tooltip == Some(true)).then(|| div().placed("style-moves").debug_selector(|| "style-moves".into()).flex().items_center().gap(px(8.)).p(px(4.)).cursor_pointer().num(MD).whitespace_nowrap()
+        .when(nowhere, |d| d.opacity(0.5).tooltip(tip("Animations are off for all of Woke, in Settings \u{203a} Look, or in Windows"))).when(moves, |d| d.text_color(ACCENT)).hover(|s| s.text_color(ACCENT))
+        .child(tick_box(moves, px(12.))).child("Animations")
+        .on_click(cx.listener(move |this, _, _, cx| { this.set_moves(!moves, cx); cx.notify() })));
     let body = div().w(px(300.)).px(px(10.)).pt(px(8.)).pb(px(10.)).flex().flex_col().gap(px(6.)).num(SM).line_height(relative(1.3))
         .when_some(style, |d, s| d.child(div().id("style-name").text_color(DIM).child("Style").tooltip(tip("How the price check shows the item"))).child(s))
+        .children(animated)
         .child(div().id("look-name").text_color(DIM).child("Look").tooltip(tip("Changes every panel"))).child(looks)
         .child(div().id("size-name").text_color(DIM).child("Size").tooltip(tip("Sizes this window, map check and Settings. UI size in the toolbar menu or Settings sizes all panels."))).child(sizes);
-    Some(popup(f, "look-menu", b.origin + point(b.size.width - px(34.), px(34.)), gpui::Anchor::TopRight, body, cx))
+    Some(popup(f, "look-menu", b.origin + point(b.size.width - px(34.), px(f.title() - 6.)), gpui::Anchor::TopRight, body, cx))
 }
 
 /// Today's app opens Settings on this click. Here the leagues are listed right away.
@@ -346,7 +373,8 @@ fn league_menu<T: Framed>(f: &Frame, league: &str, cx: &mut Context<T>) -> Optio
             }))
     }).collect();
     let body = div().min_w(px(200.)).p(px(4.)).flex().flex_col().num(MD).child(div().px(px(8.)).pt(px(3.)).pb(px(3.)).label(MD).text_color(GOLD).child("League")).children(rows);
-    Some(popup(f, "league-menu", b.origin + point(b.size.width / 2., px(TITLE)), gpui::Anchor::TopCenter, body, cx))
+    let (at, corner) = if f.quiet { (px(if f.moved { 56. } else { 30. }), gpui::Anchor::TopLeft) } else { (b.size.width / 2., gpui::Anchor::TopCenter) };
+    Some(popup(f, "league-menu", b.origin + point(at, px(f.title())), corner, body, cx))
 }
 
 // ---- the league list ----

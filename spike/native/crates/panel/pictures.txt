@@ -81,6 +81,7 @@ p1-tip-catalyst-off | poe1 | items/rare-belt-catalysed | 700 | tooltip | near | 
 p2-tip-sockets | poe2 | poe2/UniqueBriskwrapCorrupted3Sockets | 700 | tooltip
 p2-tip-fractured | poe2 | poe2/FracturedFireResBody | 700 | tooltip | alt
 p2-tip-crossbow | poe2 | poe2/HighDamageRareItem | 800 | tooltip
+p2-tip-crossbow-alt | poe2 | poe2/HighDamageRareItem | 800 | tooltip | alt
 p2-tip-skill | poe2 | poe2/MagicOmenSceptre | 700 | tooltip
 p2-tip-skill-alt | poe2 | poe2/WandRareItem | 900 | tooltip | alt
 p1-tip-one-res | poe1 | items/rare-body-armour-ar-ev | 900 | tooltip
@@ -117,6 +118,7 @@ p2-tip-pale | poe2 | poe2/PaleSovereignsDemand | 760 | tooltip
 p2-tip-unique-relic | poe2 | poe2/UniqueRelic | 760 | tooltip
 p1-tip-style | poe1 | items/rare-ring | 900 | tooltip | look
 p2-tip-style | poe2 | poe2/RareRingResLife | 900 | tooltip | look
+p2-tip-moved-league | poe2 | poe2/RareRingResLife | 900 | tooltip | moved | league
 p1-tip-range | poe1 | items/rare-ring | 900 | tooltip | both=maximum Life
 p2-tip-range | poe2 | poe2/RareRingResLife | 900 | tooltip | both=maximum Life | both=total Elemental
 p2-tip-gem | poe2 | gems/tempest-bell | 500 | tooltip

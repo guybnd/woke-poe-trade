@@ -345,7 +345,7 @@ impl Panel {
                 d.children((0..WAITING_ROWS).map(|i| div().h(px(24.)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)
                     .child(woke_ui::parts::states::waiting_bar(("waiting", i), px(9.), (30. + ((i + 1) * 17 % 45) as f32) / 100.))))
             } else {
-                d.children((0..t.lines.len()).map(|i| self.listing_line(l, i, cx)))
+                d.children((0..t.lines.len()).map(|i| { let id = t.listings[t.lines[i].row.members[0]].listing.id.clone(); self.tooltip.motion.arrives(id.into(), self.listing_line(l, i, cx)) }))
             })
             .when(no_coin, |d| d.child(self.notice_of(format!("No listings priced in {} among the {} loaded.", l.coins.what(), t.loaded))))
             .when(then.is_some() && total == Some(0.), |d| d.child(self.notice_of("It found no listings then.")))

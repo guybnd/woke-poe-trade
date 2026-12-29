@@ -1,23 +1,31 @@
-//! What moves in the tooltip look, all of it short: a light that glides to what is picked, a line that fills in,
-//! a number that ticks or counts. What a first drawing shows is just there, and nothing changes its place for it.
+//! What moves in the tooltip look, all of it short: a light that glides to what is picked, a line that lights up,
+//! a number that counts, a listing that comes in. What a first drawing shows is just there, and nothing changes its place for it.
 //! With animations off nothing of this is done.
 use super::numbers::NumberBox;
 use super::tooltip::LineId;
 use super::tooltip_tablet::ANY_LINE;
-use gpui::{AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Moving, Pixels, Window, canvas, evenly, fill, linear_color_stop, linear_gradient, point, prelude::*, px, size};
+use gpui::{AnyElement, App, SharedString, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Moving, Pixels, Window, canvas, evenly, fill, linear_color_stop, linear_gradient, point, prelude::*, px, size};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-use woke_ui::parts::moves::ease;
+use woke_ui::parts::moves::{self, ease};
 use woke_ui::theme::*;
 
 const fn ms(n: u64) -> Duration { Duration::from_millis(n) }
 const GLIDE: Duration = ms(180);
 const FADE: Duration = ms(140);
-const FILLS: Duration = ms(220);
-const TICKS: Duration = ms(130);
+const FLARE: Duration = ms(500);
 const COUNTS: Duration = ms(260);
+/// The light under the mouse comes at once, nearly, and stays a moment behind it.
+const POINTS: Duration = ms(60);
+const LEAVES: Duration = ms(180);
+/// A listing comes in, each a little after the one above it.
+const COMES: u64 = 130;
+const AFTER: u64 = 20;
+/// Standing still for the first `N` listings' turns, then in as usual.
+fn late<const N: u64>(x: f32) -> f32 { let wait = (N * AFTER) as f32 / (COMES + N * AFTER) as f32; ease(((x - wait) / (1. - wait)).max(0.)) }
+const TURNS: [fn(f32) -> f32; 10] = [late::<0>, late::<1>, late::<2>, late::<3>, late::<4>, late::<5>, late::<6>, late::<7>, late::<8>, late::<9>];
 
 /// Where a thing was last laid out, on the window.
 pub(crate) type Spot = Rc<Cell<Option<Bounds<Pixels>>>>;
@@ -36,22 +44,61 @@ impl Fill {
         let ink = match self { Fill::Wanted => ACCENT, Fill::Any => ANY_LINE, Fill::Not => MOD_CORRUPTED };
         w.paint_quad(fill(Bounds { size: size(px(3.), b.size.height), ..b }, ink));
     }
+    /// What a line has over its ground the moment it's picked, all of it gone soon after.
+    fn flare(self, b: Bounds<Pixels>, w: &mut Window) {
+        let ink = match self { Fill::Wanted => c(0xffd98a), Fill::Any => c(0x7fe0d6), Fill::Not => c(0xff8a78) };
+        w.paint_quad(fill(b, linear_gradient(90., linear_color_stop(gpui::Rgba { a: 0.34, ..ink }, 0.), linear_color_stop(gpui::Rgba { a: 0.04, ..ink }, 0.8))));
+        w.paint_quad(fill(Bounds { size: size(px(3.), b.size.height), ..b }, ink));
+    }
 }
 
 #[derive(Default)]
 struct Light { now: Option<Bounds<Pixels>>, way: Option<(Moving, Bounds<Pixels>)>, gone: Option<(Moving, Bounds<Pixels>)>, within: Pixels }
 #[derive(Default)]
 struct Filled { now: Option<Fill>, comes: Option<(Moving, Moving)>, was: Option<(Fill, Moving)> }
-struct Number { now: Option<f64>, since: Instant, way: Option<Way> }
-#[derive(Clone)]
-enum Way { Ticks { was: f64, comes: Moving, goes: Moving }, Counts { from: f64, began: Instant } }
-/// How a number is drawn now.
-pub(crate) enum Tick { /** As it is. */ Still, /** One step: the new one comes in from the side it went to, over the old one. */ Steps { was: f64, comes: Moving, goes: Moving }, /** A jump: it stands here on its way. */ At(f64) }
+struct Number { now: Option<f64>, way: Option<(f64, Instant)> }
 
 /// What moved last, by its name: kept with the check.
 #[derive(Default)]
-pub(crate) struct Motion { lights: RefCell<HashMap<ElementId, Light>>, fills: RefCell<HashMap<LineId, Filled>>, numbers: RefCell<HashMap<NumberBox, Number>>, lit: RefCell<HashMap<ElementId, (bool, Option<Moving>)>> }
+pub(crate) struct Motion { lights: RefCell<HashMap<ElementId, Light>>, fills: RefCell<HashMap<LineId, Filled>>, numbers: RefCell<HashMap<NumberBox, Number>>, still: Cell<bool>, came: RefCell<HashMap<SharedString, Option<Moving>>>, turn: Cell<usize>, over: RefCell<HashMap<LineId, (bool, Option<Moving>)>>, lit: RefCell<HashMap<ElementId, (bool, Option<Moving>)>> }
 impl Motion {
+    /// The window is drawn anew. `still`: nothing moves in it.
+    pub fn begins(&self, still: bool) { self.still.set(still); self.turn.set(0) }
+    fn off(&self, cx: &App) -> bool { self.still.get() || cx.reduce_motion() }
+    /// Another search: its listings come in one after another.
+    pub fn searched(&self) { self.came.borrow_mut().clear() }
+    /// A box or a part that wasn't there before.
+    pub fn came(&self, id: impl Into<ElementId>, how: fn() -> Moving, el: impl IntoElement) -> AnyElement { if self.still.get() { el.into_any_element() } else { moves::came(id, how, el).into_any_element() } }
+    /// The light on the line the mouse is on, which fades out behind it.
+    pub fn points(self: &Rc<Self>, id: LineId, ink: gpui::Rgba) -> impl IntoElement + use<> {
+        let me = self.clone();
+        canvas(|b, w, _| w.insert_hitbox(b, gpui::HitboxBehavior::Normal), move |b, hit, w, cx| {
+            let over = hit.is_hovered(w);
+            let lights = |w: &mut Window| w.paint_quad(fill(b, ink));
+            match me.pointed(id, over, cx) { Some(m) => w.with_moving(&m, lights), None if over => lights(w), None => {} }
+            w.on_mouse_event(move |_: &gpui::MouseMoveEvent, phase, w, _| if phase.capture() && hit.is_hovered(w) != over { w.refresh() });
+        }).absolute().top_0().left_0().size_full()
+    }
+    fn pointed(&self, id: LineId, over: bool, cx: &App) -> Option<Moving> {
+        let mut all = self.over.borrow_mut();
+        let (was, way) = all.entry(id).or_insert((over, None));
+        if std::mem::replace(was, over) != over { *way = Some(if over { Moving::new().fade(0., 1., POINTS, evenly) } else { Moving::new().fade(1., 0., LEAVES, evenly) }) }
+        way.take_if(|m| m.done(cx) || self.off(cx));
+        way.clone()
+    }
+    /// A listing, by its id.
+    pub fn arrives(self: &Rc<Self>, id: SharedString, el: impl IntoElement) -> Does { Does { motion: self.clone(), id: id.into(), what: What::Arrives, child: el.into_any_element() } }
+    fn arrived(&self, id: &ElementId, cx: &App) -> Option<Moving> {
+        let ElementId::Name(id) = id else { return None };
+        let mut all = self.came.borrow_mut();
+        let way = all.entry(id.clone()).or_insert_with(|| {
+            let n = self.turn.replace(self.turn.get() + 1).min(TURNS.len() - 1);
+            let takes = ms(COMES + AFTER * n as u64);
+            Some(Moving::new().slide(gpui::from_below(6.), takes, TURNS[n]).fade(0., 1., takes, TURNS[n]))
+        });
+        way.take_if(|m| m.done(cx) || self.off(cx));
+        way.clone()
+    }
     /// The one light of a row, under what `at` says is picked: it glides to the next, and fades with none. `still`: it follows at once.
     pub fn light(self: &Rc<Self>, id: impl Into<ElementId>, at: Option<Spot>, still: bool, paint: impl Fn(Bounds<Pixels>, &mut Window) + 'static) -> AnyElement {
         let (me, id) = (self.clone(), id.into());
@@ -81,7 +128,7 @@ impl Motion {
         let first = !all.contains_key(&id);
         let l = all.entry(id).or_default();
         // Another width: all of it was laid out anew.
-        let moves = !cx.reduce_motion() && !first && l.within == within;
+        let moves = !self.off(cx) && !first && l.within == within;
         l.within = within;
         if !moves { (l.way, l.gone) = (None, None) }
         let was = std::mem::replace(&mut l.now, to);
@@ -100,62 +147,55 @@ impl Motion {
         (l.way.as_ref().map(|w| w.0.clone()), l.gone.clone())
     }
 
-    /// The ground of a line: it fills in from the left as the line is picked, and fades as it's let go.
+    /// The ground of a line: it lights up as the line is picked and settles, and fades as it's let go.
     pub fn fill(self: &Rc<Self>, id: Option<LineId>, now: Option<Fill>) -> impl IntoElement + use<> {
         let me = self.clone();
         canvas(|_, _, _| (), move |b, _, w, cx| {
-            let (comes, was) = id.map_or((None, None), |id| me.filled(id, now, b, cx));
+            let (comes, was) = id.map_or((None, None), |id| me.filled(id, now, cx));
             if let Some((was, m)) = was { w.with_moving(&m, |w| { was.paint(b, w); was.edge(b, w) }) }
             let Some(now) = now else { return };
             match comes {
-                Some((sweep, edge)) => { w.with_glide(&sweep, b, |w| now.paint(b, w)); w.with_moving(&edge, |w| now.edge(b, w)) }
+                Some((comes, flare)) => { w.with_moving(&comes, |w| { now.paint(b, w); now.edge(b, w) }); w.with_moving(&flare, |w| now.flare(b, w)) }
                 None => { now.paint(b, w); now.edge(b, w) }
             }
         }).absolute().top_0().left_0().size_full()
     }
-    fn filled(&self, id: LineId, now: Option<Fill>, b: Bounds<Pixels>, cx: &App) -> (Option<(Moving, Moving)>, Option<(Fill, Moving)>) {
+    fn filled(&self, id: LineId, now: Option<Fill>, cx: &App) -> (Option<(Moving, Moving)>, Option<(Fill, Moving)>) {
         let mut all = self.fills.borrow_mut();
         let first = !all.contains_key(&id);
         let f = all.entry(id).or_default();
         let was = std::mem::replace(&mut f.now, now);
-        if cx.reduce_motion() { (f.comes, f.was) = (None, None) }
+        if self.off(cx) { (f.comes, f.was) = (None, None) }
         else if !first && was != now {
-            let from = Bounds { size: size(b.size.width * 0.08, b.size.height), ..b };
-            f.comes = now.map(|_| (Moving::new().glide(from, b, FILLS, ease).fade(0.3, 1., FADE, evenly), Moving::new().fade(0., 1., FADE, evenly)));
+            f.comes = now.map(|_| (Moving::new().fade(0., 1., FADE, evenly), Moving::new().fade(1., 0., FLARE, ease)));
             f.was = was.map(|was| (was, Moving::new().fade(1., 0., FADE, evenly)));
         }
-        f.comes.take_if(|(m, _)| m.done(cx));
+        f.comes.take_if(|(_, m)| m.done(cx));
         f.was.take_if(|(_, m)| m.done(cx));
         (f.comes.clone(), f.was.clone())
     }
 
-    /// How that number is drawn. `still`: it's typed or dragged, so it's there at once.
-    pub fn number(&self, id: NumberBox, now: Option<f64>, still: bool, w: &mut Window, cx: &App) -> Tick {
+    /// What that number says while it runs to where it's going; none once it's there. `still`: it's typed or dragged.
+    pub fn number(&self, id: NumberBox, now: Option<f64>, still: bool, w: &mut Window, cx: &App) -> Option<f64> {
         let time = cx.background_executor().now();
         let mut all = self.numbers.borrow_mut();
-        let n = all.entry(id).or_insert(Number { now, since: time, way: None });
+        let n = all.entry(id).or_insert(Number { now, way: None });
+        let says = |from: f64, to: f64, began: Instant| {
+            let t = f64::from(ease(time.saturating_duration_since(began).as_secs_f32() / COUNTS.as_secs_f32()));
+            let whole = 10f64.powi(places(from).max(places(to)) as i32);
+            ((from + (to - from) * t) * whole).round() / whole
+        };
         if n.now != now {
-            // The wheel turns faster than a step takes: then it only changes.
-            let fast = time.saturating_duration_since(n.since) < TICKS;
-            let was = std::mem::replace(&mut n.now, now);
-            n.since = time;
-            n.way = was.zip(now).filter(|_| !fast).map(|(was, now)| if (now - was).abs() * 10f64.powi(places(was).max(places(now)) as i32) < 4.5 {
-                let from = point(px(0.), px(if now > was { 8. } else { -8. }));
-                Way::Ticks { was, comes: Moving::new().slide(from, TICKS, ease).fade(0., 1., TICKS, evenly), goes: Moving::new().fade(0.6, 0., ms(80), evenly) }
-            } else { Way::Counts { from: was, began: time } });
+            // From what it says by now, if it was still on its way.
+            let was = n.now.map(|was| n.way.map_or(was, |(from, began)| says(from, was, began)));
+            n.now = now;
+            n.way = was.zip(now).map(|(was, _)| (was, time));
         }
-        if still || cx.reduce_motion() { n.way = None }
-        n.way.take_if(|w| match w { Way::Ticks { comes, .. } => comes.done(cx), Way::Counts { began, .. } => time.saturating_duration_since(*began) >= COUNTS });
-        match (&n.way, now) {
-            (Some(Way::Ticks { was, comes, goes }), _) => Tick::Steps { was: *was, comes: comes.clone(), goes: goes.clone() },
-            (Some(Way::Counts { from, began }), Some(to)) => {
-                w.request_animation_frame();
-                let t = f64::from(ease(time.saturating_duration_since(*began).as_secs_f32() / COUNTS.as_secs_f32()));
-                let whole = 10f64.powi(places(*from).max(places(to)) as i32);
-                Tick::At(((from + (to - from) * t) * whole).round() / whole)
-            }
-            _ => Tick::Still,
-        }
+        if still || self.off(cx) { n.way = None }
+        n.way.take_if(|(_, began)| time.saturating_duration_since(*began) >= COUNTS);
+        let ((from, began), to) = n.way.zip(now)?;
+        w.request_animation_frame();
+        Some(says(from, to, began))
     }
 
     /// A handle on `track`, which glides to where it's put. `still`: it's held.
@@ -166,7 +206,7 @@ impl Motion {
         let mut all = self.lit.borrow_mut();
         let (was, way) = all.entry(id).or_insert((lit, None));
         if std::mem::replace(was, lit) != lit { *way = lit.then(|| { let takes = ms(140 + 50 * turn.min(6) as u64); Moving::new().grow(b.center(), 0.4, takes, ease).fade(0.2, 1., takes, evenly) }) }
-        way.take_if(|m| m.done(cx) || cx.reduce_motion());
+        way.take_if(|m| m.done(cx) || self.off(cx));
         way.clone()
     }
 }
@@ -178,7 +218,7 @@ fn between(to: Bounds<Pixels>, from: Bounds<Pixels>, off: f32) -> Bounds<Pixels>
 /// How many figures it has after the point.
 fn places(v: f64) -> usize { woke_ui::text_input::show_number(v).split_once('.').map_or(0, |(_, d)| d.len().min(3)) }
 
-enum What { Shifts(Rc<Cell<Bounds<Pixels>>>, bool), Pops(bool, usize) }
+enum What { Shifts(Rc<Cell<Bounds<Pixels>>>, bool), Pops(bool, usize), Arrives }
 /// A part with a movement of its own, laid out as if it had none.
 pub(crate) struct Does { motion: Rc<Motion>, id: ElementId, what: What, child: AnyElement }
 impl Element for Does {
@@ -191,6 +231,7 @@ impl Element for Does {
     fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, b: Bounds<Pixels>, _: &mut (), _: &mut (), w: &mut Window, cx: &mut App) {
         let way = match &self.what {
             What::Shifts(track, still) => { let t = track.get(); self.motion.way(self.id.clone(), Some(Bounds { origin: b.origin - t.origin, ..b }), t.size.width, *still, cx).0 }
+            What::Arrives => self.motion.arrived(&self.id, cx),
             What::Pops(lit, turn) => self.motion.popped(self.id.clone(), *lit, *turn, b, cx),
         };
         let child = &mut self.child;

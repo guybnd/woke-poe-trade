@@ -107,6 +107,14 @@ impl Panel {
         cx.emit(super::PanelEvent::Tooltip(on));
         self.changed(cx);
     }
+    /// "Animations" in the look menu.
+    pub(crate) fn move_tooltip(&mut self, on: bool, cx: &mut Context<Self>) {
+        let mut player = self.kit.player();
+        if std::mem::replace(&mut player.tooltip_moves, on) == on { return }
+        self.kit.set_player(player);
+        cx.emit(super::PanelEvent::TooltipMoves(on));
+        cx.notify();
+    }
     fn fits_tooltip(&self) -> bool {
         use ItemCategory::*;
         let it = &self.item;

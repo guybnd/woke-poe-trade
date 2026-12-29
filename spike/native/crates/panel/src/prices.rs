@@ -136,9 +136,9 @@ impl Panel {
         if self.listings.is_some() { self.recount(cx) }
         cx.notify();
     }
-    /// The rate shows as much as fits before the league's name.
-    pub(crate) fn fit_rate(&self, plaque: Pixels, cx: &mut Context<Self>) {
-        if let Some(p) = &self.parts { p.rate.update(cx, |r, cx| { let fit = r.fit_before(plaque); r.set_fit(fit, cx) }) }
+    /// The rate shows as much as fits beside the league's name.
+    pub(crate) fn fit_rate(&self, end: Pixels, cx: &mut Context<Self>) {
+        if let Some(p) = &self.parts { p.rate.update(cx, |r, cx| { let fit = r.fit_before(end); r.set_fit(fit, cx) }) }
     }
 
     /// Nothing is still on its way: no search was needed, or the exchange answered.

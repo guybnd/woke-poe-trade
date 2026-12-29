@@ -256,6 +256,11 @@ impl Overlay {
         self.save_settings();
         self.tools.read(cx).told();
     }
+    pub(super) fn keep_tooltip_moves(&mut self, on: bool, cx: &mut Context<Self>) {
+        if !woke_choices::keep_tooltip_moves(&mut self.settings.borrow_mut().value, on) { return }
+        self.save_settings();
+        self.tools.read(cx).told();
+    }
     /// What is played, from the one list of leagues there is. The league list of the game before
     /// says nothing about this one.
     pub(super) fn now_played(&self) -> Played {

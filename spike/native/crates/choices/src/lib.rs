@@ -53,6 +53,8 @@ pub struct Choices {
     pub account: String,
     /// The check looks like the item's tooltip. Only when switched on.
     pub tooltip_look: bool,
+    /// And its lines, numbers and lights move.
+    pub tooltip_moves: bool,
 }
 
 impl Choices {
@@ -85,6 +87,7 @@ impl Choices {
             latency: check["apiLatencySeconds"].as_f64().unwrap_or(2.),
             account: settings["accountName"].as_str().unwrap_or("").into(),
             tooltip_look: check["wokeTooltipLook"] == true,
+            tooltip_moves: check["wokeTooltipMoves"] != false,
         }
     }
     /// What a check starts with. `last`: the currency picked for the same
@@ -174,6 +177,13 @@ pub fn keep_tooltip(settings: &mut Value, on: bool) -> bool {
     check["wokeTooltipLook"] = on.into();
     true
 }
+/// Whether that look moves. False: nothing to save.
+pub fn keep_tooltip_moves(settings: &mut Value, on: bool) -> bool {
+    let Some(check) = settings.get_mut("widgets").and_then(Value::as_array_mut).into_iter().flatten().find(|w| w["wmType"] == "price-check") else { return false };
+    if (check["wokeTooltipMoves"] != false) == on { return false }
+    check["wokeTooltipMoves"] = on.into();
+    true
+}
 
 /// The league picked in this game, and those listed and seen before. Settings,
 /// the setup window and today's app all keep them here.
@@ -223,6 +233,9 @@ mod tests {
         let mut kept = json!({ "widgets": [{ "wmType": "price-check" }] });
         assert!(!keep_tooltip(&mut kept, false) && keep_tooltip(&mut kept, true) && !keep_tooltip(&mut kept, true));
         assert!(Choices::read(&kept, false).tooltip_look && !keep_tooltip(&mut Value::Null, true));
+        // It moves until that's switched off.
+        assert!(c.tooltip_moves && Choices::read(&kept, false).tooltip_moves && !keep_tooltip_moves(&mut kept, true));
+        assert!(keep_tooltip_moves(&mut kept, false) && !Choices::read(&kept, false).tooltip_moves && !keep_tooltip_moves(&mut kept, false));
         assert_eq!(league(&json!([]), true), Saved::default());
         assert!(!keep_league(&mut Value::Null, false, &Saved { league_id: Some("Standard".into()), ..Saved::default() }));
     }
