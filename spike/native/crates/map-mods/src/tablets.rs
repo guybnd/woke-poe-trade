@@ -166,10 +166,11 @@ mod tests {
         let line = |m: &Family| m.lines.iter().map(|l| l.replace('#', "12")).collect::<Vec<_>>();
         for m in &all {
             let s = of_tablets(&all, &Recipe { levels: vec![(m.key().into(), Level::Must)], light: Light::Must, ..Recipe::default() }, true);
-            assert!(s.missing.is_empty(), "{}", m.key());
+            assert!(s.missing.is_empty() && !s.text.contains(['^', '$']), "{}: {}", m.key(), s.text);
             // One that rolled one reads as the mod every tablet can have.
             let same = ONES.iter().find(|o| o.0 == m.key()).map(|o| o.1);
-            for o in all.iter().filter(|o| Some(o.key()) != same) { let l = line(o); assert_eq!(lights(&s.text, &l.iter().map(String::as_str).collect::<Vec<_>>()), o.key() == m.key(), "{} by {}", o.key(), s.text) }
+            // PoE 2's search can't say where a line ends: one with all of this line and more is found too.
+            for o in all.iter().filter(|o| Some(o.key()) != same && (o.key() == m.key() || !o.key().to_lowercase().contains(&m.key().to_lowercase()))) { let l = line(o); assert_eq!(lights(&s.text, &l.iter().map(String::as_str).collect::<Vec<_>>()), o.key() == m.key(), "{} by {}", o.key(), s.text) }
         }
     }
     /// A mod that rolled one reads otherwise ("an additional Shrine"), and is found all the same.

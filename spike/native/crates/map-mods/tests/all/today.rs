@@ -128,13 +128,16 @@ fn poe2() {
     let texts = Texts::default();
     let mut told = Told::default();
     let tip = |t: poe2::Tip| json!([t.head, t.text, t.notes]);
+    // PoE 2's search box finds nothing by a line's start or end, which the old app's searches had: those differ.
+    let ends = |t: &str| t.contains(['^', '$']);
     for g in lines("poe2") {
         if g["tab"].is_string() {
             let tablets = g["tab"] == "tablet";
             let list = if tablets { &mods.tablet.mods } else { &mods.waystone.mods };
             let mins: Vec<(Number, f64)> = Number::ALL.into_iter().filter_map(|n| Some((n, g["mins"][n.key()].as_f64().filter(|_| !tablets)?))).collect();
             let s = search::of_waystones(list, tablets, &ratings(&g["ratings"]), g["highlight"] == "bad", g["autoTrim"] == true, &mins);
-            told.hold(format!("search {}", g["ratings"]), all_of(&s), &g["search"]);
+            assert!(!ends(&s.text), "{}", s.text);
+            if !ends(g["search"]["text"].as_str().unwrap()) { told.hold(format!("search {}", g["ratings"]), all_of(&s), &g["search"]) }
         } else if g["tips"].is_object() {
             told.hold("tips", json!({ "waystone": mods.waystone.mods.iter().map(|m| tip(poe2::waystone_tip(m))).collect::<Vec<_>>(), "tablet": mods.tablet.mods.iter().map(|m| tip(poe2::tablet_tip(m))).collect::<Vec<_>>() }), &g["tips"]);
         } else if g["trade"].is_array() {
@@ -150,9 +153,11 @@ fn poe2() {
             let keys = |of: &HashSet<String>| rows.iter().filter(|r| of.contains(&r.key)).map(|r| r.key.clone()).collect::<Vec<_>>();
             let traded = |rows: &[plan::Row]| rows.iter().map(|r| plan::Row { trade: plan2::trade_id(&data, &all[r.at]), ..r.clone() }).collect::<Vec<_>>();
             t.seen = traded(&t.seen);
+            assert!(!ends(&s.text), "{}", s.text);
+            let found = if g["search"][0].as_str().is_some_and(ends) { g["search"].clone() } else { json!([s.text, s.too_long, s.problem, s.least]) };
             told.hold("plan", json!({
                 "goal": p.goal.key(), "rows": rows.iter().map(|r| json!([r.key, r.value, r.prefix, r.desecrated])).collect::<Vec<_>>(), "ticked": keys(&t.ticked), "left": keys(&t.left),
-                "problem": plan::problem(&t.seen, &t.ticked, &p.counts), "search": [json!(s.text), json!(s.too_long), json!(s.problem), json!(s.least)], "query": plan2::trade_waystones(&t.seen, &t.ticked, &p, &traded(&avoid)),
+                "problem": plan::problem(&t.seen, &t.ticked, &p.counts), "search": found, "query": plan2::trade_waystones(&t.seen, &t.ticked, &p, &traded(&avoid)),
             }), &json!({ "goal": g["goal"], "rows": g["rows"], "ticked": g["ticked"], "left": g["left"], "problem": g["problem"], "search": g["search"], "query": g["query"] }));
         } else if g["juice"].is_string() {
             let goal = juice::goal(g["juice"].as_str().unwrap());
@@ -177,5 +182,5 @@ fn poe2() {
                 &json!([g["text"].as_str().unwrap().contains("Tablet"), g["name"], facts.iter().filter(|f| !f.is_empty()).cloned().collect::<Vec<_>>().join(" · "), g["verdict"], g["headline"], today, g["mins"]]));
         } else { entry_line(&mut told, &g, &Default::default()) }
     }
-    told.end(140);
+    told.end(120);
 }

@@ -114,7 +114,7 @@ pub fn stash_waystones(rows: &[Row], ticked: &Ticked, plan: &Plan, mods: &[Famil
         let shared: HashSet<String> = others.iter().flat_map(|o| o.split('\n')).map(str::to_lowercase).collect();
         let own: Vec<&str> = r.lines.iter().map(String::as_str).filter(|l| !shared.contains(&l.to_lowercase())).collect();
         let text = if own.is_empty() { r.lines.join("\n") } else { own.join("\n") };
-        unique(&text, &Others::new(others.iter().map(String::as_str).chain(POE2_TOOLTIP)), least)
+        unique(&text, &Others::new(others.iter().map(String::as_str).chain(POE2_TOOLTIP), false), least)
     });
     let total = (plan.total > 0.).then(|| format!("\"{}{}%\"", total_prefix(plan.goal), at_least(plan.total, if plan.goal == Reward::Waystones { 4 } else { 3 })));
     stash(rows, ticked, &plan.counts, avoid, total, &[6, 5, 4], token)
