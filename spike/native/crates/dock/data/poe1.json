@@ -176,7 +176,7 @@
    "wmType": "price-check",
    "topic": "Prices & search",
    "name": "Price check",
-   "note": "New: the price check can look like the item in the game: Settings, General, Item tooltip style",
+   "note": "New: the price check can look like the item in the game: Settings, Price check, Item tooltip style",
    "show": false
   },
   {
