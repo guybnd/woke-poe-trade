@@ -166,8 +166,8 @@ impl Panel {
         }, stats, div().into_any_element()).placed("own").tooltip(tip("Orange: their number is higher than yours. Blue: lower. The further from yours, the stronger the colour.")).bg(ACCENT_SOFT).border_b_1().border_color(LINE_SOFT).into_any_element()
     }
     /// Under the item's tooltip.
-    pub(super) fn sold_by(&self, l: &Listings, line: &Line) -> String {
-        let of = &l.table.listings[line.row.members[0]];
+    pub(super) fn sold_by(&self, t: &Table, line: &Line) -> String {
+        let of = &t.listings[line.row.members[0]];
         let mut words = if of.listing.is_mine { "Your own listing".to_owned() } else { format!("Sold by {}", of.listing.account_name.split('#').next().unwrap_or("")) };
         if let Some((_, n)) = line.seller { words += &format!(", with {n} listings here") }
         if let Some(open) = line.fold { words += if open { ". Click to fold them." } else { ". Click to see them all." } }
@@ -175,8 +175,9 @@ impl Panel {
         if !crate::item_tip::has_item_tip(&self.data, &of.listing.listed_item) && let Some(more) = line.row.title(of) { words = format!("{words}\n{more}") }
         words
     }
-    pub(super) fn listing_line(&self, l: &Listings, i: usize, cx: &mut Context<Self>) -> AnyElement {
-        let t = &l.table;
+    /// `t`: the table it is in, now or before.
+    pub(super) fn listing_line(&self, l: &Listings, t: &Table, i: usize, cx: &mut Context<Self>) -> AnyElement {
+        let over = l.over.filter(|_| std::ptr::eq(t, &l.table));
         let line = &t.lines[i];
         let x = &t.listings[line.row.members[0]].listing;
         let chip = |s: &'static str, w: f32| div().flex_none().when(w > 0., |d| d.w(look::wide(w)).flex().justify_center()).px(px(4.)).border_1().border_color(DOWN).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(DOWN).whitespace_nowrap().child(s.to_uppercase());
@@ -193,9 +194,9 @@ impl Panel {
             })
             .when(t.any_yours, |d| d.child(div().w(look::wide(yours_wide)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
         let [fix, corrupt] = t.chips(line.row.dropped.and_then(|d| d.tag()), x);
-        let covered = t.ways.covers_tags(&line.way, l.over == Some(i));
+        let covered = t.ways.covers_tags(&line.way, over == Some(i));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.)).when(!line.marks.is_empty(), |d| d.w_full().overflow_hidden())
-            .child(self.way(i, &line.way, x.has_note, t.ways, l.over == Some(i), t.counts.then_some(line.row.count), cx))
+            .child(self.way(i, &line.way, x.has_note, t.ways, over == Some(i), t.counts.then_some(line.row.count), cx))
             .children(fix.map(|s| chip(s, 0.).when(covered, |d| d.invisible())))
             .children(corrupt.map(|s| chip(s, t.even()).when(covered, |d| d.invisible())))
             .children(beast_keep(self.item.category.as_ref(), &x.listed_item).map(|n| div().placed(("keep", i)).flex_none().px(px(4.)).border_1().border_color(UP).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(UP).whitespace_nowrap()
@@ -236,7 +237,7 @@ impl Panel {
             } else { d.text_color(DIM).child(if by == Seller::Character { x.ign.clone() } else { x.account_name.clone() }) })).child(last.flex_none()).into_any_element(),
         };
         let fade = if line.row.dropped.is_some() { 0.4 } else if t.view.then.is_some() { 0.6 } else { 1. };
-        let stale = if fade < 1. || line.row.band != AgeBand::Stale || t.all_stale { 1. } else if l.over == Some(i) { 0.85 } else { 0.5 };
+        let stale = if fade < 1. || line.row.band != AgeBand::Stale || t.all_stale { 1. } else if over == Some(i) { 0.85 } else { 0.5 };
         self.cells(t, stale, price.into_any_element(), second.into_any_element(), |w| match w {
             "stack" => right(x.stack_size.map(woke_net::client::number_text)),
             "level" => right(x.item_level.clone()),
@@ -263,7 +264,7 @@ impl Panel {
             .when_some(line.seller.filter(|_| line.fold != Some(false)), |d, (tone, _)| d.bg(Rgba { a: 0.06, ..tone }))
             .when(lit && line.seller.is_some(), |d| d.bg(Rgba { a: 0.14, ..line.seller.map_or(LOWER, |s| s.0) }))
             .when(line.in_range, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
-            .tooltip(crate::item_tip::inspect::with_menu(crate::listing_tip::listing_tip(self.data.clone(), x.listed_item.clone(), self.sold_by(l, line))))
+            .tooltip(crate::item_tip::inspect::with_menu(crate::listing_tip::listing_tip(self.data.clone(), x.listed_item.clone(), self.sold_by(t, line))))
             .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
             .when(woke_net::table::tip::tip_item(&x.listed_item).is_some(), |d| d.on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| this.open_item_menu(i, e.position, cx))))
             .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.copy_whisper(i, cx) }))
@@ -299,7 +300,34 @@ impl Panel {
         let fewer = (l.bulk && wide && t.fewer > 0).then(|| div().placed("fewer").debug_selector(|| "fewer".into()).text_color(ACCENT).underline().cursor_pointer().child(words::fewer(t.fewer, l.least)).on_click(cx.listener(|this, _, _, cx| this.show_fewer(cx))));
         (!out.is_empty()).then(|| div().placed("foot").pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))).children(fewer))
     }
-    pub(crate) fn results(&self, _: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// The listings, and between them those that fold away.
+    fn listing_lines(&self, l: &Listings, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        fn leaving(p: &Panel, l: &Listings, above: Option<&str>, now: Instant, out: &mut Vec<AnyElement>, cx: &mut Context<Panel>) {
+            for x in l.folding.out.iter().filter(|x| x.above.as_deref() == above) {
+                let k = 1. - folded(x.since, now);
+                if k > 0. {
+                    let line = p.listing_line(l, &x.table, x.at, cx);
+                    out.push(div().id(SharedString::from(format!("leaves {}", x.id))).debug_selector(|| "listing-leaves".into()).relative().h(look::tall(24.) * k).opacity(k).overflow_hidden().child(line).child(div().absolute().inset_0().occlude()).into_any_element());
+                }
+                leaving(p, l, Some(&x.id), now, out, cx);
+            }
+        }
+        let now = cx.background_executor().now();
+        let runs = |since: Instant| now.saturating_duration_since(since) < FOLDS;
+        if l.folding.out.iter().map(|x| x.since).chain(l.folding.back.values().copied()).any(runs) { w.request_animation_frame() }
+        let mut out = vec![];
+        leaving(self, l, None, now, &mut out, cx);
+        for (i, id) in l.table.ids().enumerate() {
+            let line = self.tooltip.motion.arrives(id.to_owned().into(), self.listing_line(l, &l.table, i, cx));
+            out.push(match l.folding.back.get(id).filter(|s| runs(**s)).map(|s| folded(*s, now)) {
+                Some(k) => div().h(look::tall(24.) * k).opacity(k).overflow_hidden().child(line).into_any_element(),
+                None => line.into_any_element(),
+            });
+            leaving(self, l, Some(id), now, &mut out, cx);
+        }
+        out
+    }
+    pub(crate) fn results(&self, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = self.listings.as_ref()?;
         let t = &l.table;
         let v = &t.view;
@@ -336,16 +364,17 @@ impl Panel {
         });
         let (failed, held) = (l.more_failed().map(str::to_owned), l.more_wait());
         let more = v.result.is_some() && !old && !loading && (l.loading_more || (!v.fetching && (!t.lines.is_empty() || failed.is_some() || t.left_out.is_some()) && (v.more_pages || v.source_capped)));
+        let lines = if loading { vec![] } else { self.listing_lines(l, w, cx) };
         Some(div().mt(px(8.)).when(matches!(l.now, Results::Stale), |d| d.opacity(0.45))
             .when(self.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child(words::EXCHANGE)))
             .when(!old, |d| d.child(match then { Some(ts) => self.past_strip(l, ts, cx), None => self.bar(l, cx) })).children(wait).children(v.no_answer.then(|| silent_strip(v.limit_old, cx.listener(|this, _, _, cx| this.try_again(cx)), link(cx))))
             .children(self.unanswered().then(|| l.slow.strip(l.search.stage(), cx.listener(|this, _, _, cx| this.ask_again(cx)))).flatten())
-            .child(self.head(t)).when(t.fit > 0 || (!t.columns.is_empty() && (self.shows_level() || self.six_sockets() || t.runes > 0)), |d| d.child(self.own(t)))
+            .children(self.tooltip.motion.runs(v.fetching && then.is_none(), cx)).child(self.head(t)).when(t.fit > 0 || (!t.columns.is_empty() && (self.shows_level() || self.six_sockets() || t.runes > 0)), |d| d.child(self.own(t)))
             .map(|d| if loading {
                 d.children((0..WAITING_ROWS).map(|i| div().h(px(24.)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)
                     .child(woke_ui::parts::states::waiting_bar(("waiting", i), px(9.), (30. + ((i + 1) * 17 % 45) as f32) / 100.))))
             } else {
-                d.children((0..t.lines.len()).map(|i| { let id = t.listings[t.lines[i].row.members[0]].listing.id.clone(); self.tooltip.motion.arrives(id.into(), self.listing_line(l, i, cx)) }))
+                d.children(lines)
             })
             .when(no_coin, |d| d.child(self.notice_of(format!("No listings priced in {} among the {} loaded.", l.coins.what(), t.loaded))))
             .when(then.is_some() && total == Some(0.), |d| d.child(self.notice_of("It found no listings then.")))

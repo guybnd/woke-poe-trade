@@ -143,6 +143,9 @@ impl Render for Overlay {
                 if this.play_key(e, w, cx) || this.typed_beside(e, w, cx) { return cx.stop_propagation() }
                 // The filter's window took it already when the keyboard was in there.
                 if let Some(up) = this.loot_up.as_ref().filter(|_| this.active && this.loot_seen(cx)) && up.editor.clone().update(cx, |ed, cx| ed.undo_key(e, w, cx)) { return cx.stop_propagation() }
+                let m = e.keystroke.modifiers;
+                if e.keystroke.key == "z" && m.control && !m.shift && !m.alt && this.by_itself(cx).is_none() && !w.context_stack().iter().any(|c| c.contains("Field"))
+                    && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open && panel.clone().update(cx, |p, cx| p.undo_change(cx)) { return cx.stop_propagation() }
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();
                 if plain && matches!(e.keystroke.key.as_str(), "space" | "enter") && matches!(&this.open, Some(Open { shown: Shown::Card { .. }, .. })) { this.live(true, w, cx) }
                 // Enter searches wherever the keyboard is in the window; a box or a menu takes its own.

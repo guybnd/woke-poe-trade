@@ -1,0 +1,1 @@
+- Price check: Ctrl + Z takes back your last change to a search, and Reset, in the item tooltip style, puts everything back as it opened. Listings that no longer fit your numbers fold away instead of vanishing, and a gold light runs over the list while it searches. Dragging from the left half of a line sets its lower limit, from the right half its upper one.

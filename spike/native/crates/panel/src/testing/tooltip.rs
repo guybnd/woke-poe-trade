@@ -1052,3 +1052,64 @@ fn the_wheel_over_mine_widens_them_all(cx: &mut TestAppContext) {
         assert!(!o.panel.read_with(o.cx, |p, _| p.tooltip.widening), "{game:?}");
     }
 }
+
+/// A drag from the left half of a line moves its min, from the right half its max. Lines the mouse passes don't light up.
+#[gpui::test]
+fn a_drag_goes_by_the_half_it_starts_in(cx: &mut TestAppContext) {
+    for (game, name, words_of, _) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words_of);
+        o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
+        draw(&mut o);
+        let l = line(&mut o, id);
+        let (left, right) = (words(l), point(l.center().x + px(60.), l.top() + px(9.)));
+        let (low, high) = (min(&o, id), max(&o, id));
+        drag(&mut o, left, left + point(px(if game == Game::Poe1 { -40. } else { 40. }), px(0.)), MouseButton::Left);
+        assert!(min(&o, id) != low && max(&o, id) == high, "{game:?}: the min alone");
+        let low = min(&o, id);
+        drag(&mut o, right, right - point(px(30.), px(0.)), MouseButton::Left);
+        assert!(max(&o, id).is_some() && max(&o, id) != high && min(&o, id) == low, "{game:?}: the max alone, {low:?} {high:?} to {:?} {:?}", min(&o, id), max(&o, id));
+        // Askew over other lines it is still this line's number.
+        let other = o.panel.read_with(o.cx, |p, _| p.tip_rows().into_iter().find(|r| *r != id).unwrap());
+        let (over, was) = (words(line(&mut o, other)), o.panel.read_with(o.cx, |p, _| p.row(other).unwrap().disabled));
+        o.cx.simulate_mouse_move(left, None, NONE);
+        o.cx.simulate_mouse_down(left, MouseButton::Left, NONE);
+        for at in [left + point(px(20.), px(2.)), over] { o.cx.simulate_mouse_move(at, Some(MouseButton::Left), NONE); draw(&mut o) }
+        assert!(o.panel.read_with(o.cx, |p, _| p.moves_number() && !p.sweeping() && p.tooltip.at.is_none_or(|(at, _)| at != LineId::Row(other))), "{game:?}: no other line lights up");
+        o.cx.simulate_mouse_up(over, MouseButton::Left, NONE);
+        draw(&mut o);
+        assert_eq!(o.panel.read_with(o.cx, |p, _| (p.drag.is_none(), p.row(other).unwrap().disabled)), (true, was), "{game:?}: let go");
+    }
+}
+
+/// Ctrl + Z takes back one change at a time, a whole drag as one. Reset puts back what opened, and shows only while something is changed.
+#[gpui::test]
+fn changes_are_taken_back(cx: &mut TestAppContext) {
+    for (game, name, a, b) in RARES {
+        let mut o = styled(game, name, cx);
+        let (a, b) = (row(&o, a), row(&o, b));
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (super::super::edits::ticks(p.stats()), p.preset().filters.clone()));
+        let undo = |o: &mut Open| { let done = o.panel.update(o.cx, |p, cx| p.undo_change(cx)); draw(o); done };
+        let opened = now(&o);
+        assert!(spot(&mut o, "tip-reset").is_none() && !undo(&mut o), "{game:?}: nothing changed yet");
+        let mut seen = vec![opened.clone()];
+        for id in [a, b] { let at = words(line(&mut o, id)); click(&mut o, at, MouseButton::Left); seen.push(now(&o)) }
+        let picked = [a, b].into_iter().find(|id| o.panel.read_with(o.cx, |p, _| !p.row(*id).unwrap().disabled)).unwrap();
+        let from = words(line(&mut o, picked));
+        drag(&mut o, from, from + point(px(60.), px(0.)), MouseButton::Left);
+        assert_ne!(now(&o), seen[2], "{game:?}");
+        assert!(spot(&mut o, "tip-reset").is_some(), "{game:?}");
+        let last = now(&o);
+        for was in seen.iter().rev() { assert!(undo(&mut o), "{game:?}"); assert!(now(&o) == *was, "{game:?}") }
+        assert!(!undo(&mut o) && spot(&mut o, "tip-reset").is_none(), "{game:?}: as it opened");
+        // Reset, and that taken back.
+        let at = words(line(&mut o, a));
+        click(&mut o, at, MouseButton::Left);
+        let changed = now(&o);
+        assert!(changed != opened && last != opened, "{game:?}");
+        let at = place(&mut o, "tip-reset").center();
+        click(&mut o, at, MouseButton::Left);
+        assert!(now(&o) == opened, "{game:?}: reset");
+        assert!(undo(&mut o) && now(&o) == changed, "{game:?}: the reset taken back");
+    }
+}

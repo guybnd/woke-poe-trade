@@ -770,7 +770,7 @@
    "wmType": "price-check",
    "topic": "Prices & search",
    "name": "Price check",
-   "note": "New: the price check can look like the item in the game: Settings, Price check, Item tooltip style",
+   "note": "New: the price check looks like the item in the game. The classic look is in Settings, Price check, Window",
    "show": false
   },
   {

@@ -121,6 +121,7 @@ impl Panel {
     /// `hidden`, `base`, `value`, `any`, `near`, `top`, `search`, `exchange`, `chart`, `unit`, `online`.
     pub fn show(&mut self, step: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let (what, text) = step.split_once('=').unwrap_or((step, ""));
+        if what != "tooltip" { self.before_changes() }
         let id = woke_price::actions::rows(self.stats()).find(|r| r.text.contains(text)).map(|r| r.id);
         let keys = Keys { ctrl: what == "only", alt: what == "not" };
         match (what, id) {

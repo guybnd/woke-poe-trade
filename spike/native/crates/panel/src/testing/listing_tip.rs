@@ -7,13 +7,14 @@ use std::sync::Mutex;
 /// Eighteen by one seller each, but the fourth, fifth and sixth are one's.
 fn who(i: usize) -> String { format!("{}#1234", if (3..6).contains(&i) { "Trio".into() } else { format!("Seller{i}") }) }
 
-fn sells(kind: Value) -> Trade {
+fn sells(kind: Value) -> Trade { sells_each(move |_| kind.clone()) }
+fn sells_each(kind: impl Fn(usize) -> Value + Send + Sync + 'static) -> Trade {
     Arc::new(move |req| {
         if req.path.contains("/search/") { return json(200, json!({ "id": "Q", "total": 18, "result": (0..18).map(|i| format!("row{i}")).collect::<Vec<_>>() })) }
         let Some(ids) = req.path.split("/fetch/").nth(1) else { return json(200, json!({})) };
         json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
             let i: usize = id[3..].parse().unwrap();
-            let mut row = json!({ "id": id, "item": kind, "listing": { "indexed": "2026-12-24T01:00:00Z", "hideout_token": format!("pass-{id}"), "price": { "type": "~price", "amount": i + 1, "currency": "divine" },
+            let mut row = json!({ "id": id, "item": kind(i), "listing": { "indexed": "2026-12-24T01:00:00Z", "hideout_token": format!("pass-{id}"), "price": { "type": "~price", "amount": i + 1, "currency": "divine" },
                 "account": { "name": who(i), "lastCharacterName": id, "online": { "league": "Standard" } }, "whisper": format!("@{id} hi") } });
             // Bought with a fee: only such a line has a door.
             if i == 1 { row["listing"]["fee"] = json!(1) }
@@ -130,5 +131,45 @@ fn listings_come_in_one_after_another(cx: &mut TestAppContext) {
         assert_eq!(o.cx.update(|w, _| w.is_moving()), tooltip);
         for _ in 0..12 { o.cx.executor().advance_clock(std::time::Duration::from_millis(50)); draw(o.cx); o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx)) }
         assert!(!o.cx.update(|w, _| w.is_moving()), "they came");
+    }
+}
+
+/// A higher number: the listings under it fold away between the others and are gone; a lower one brings them back.
+#[gpui::test]
+fn listings_that_no_longer_fit_fold_away(cx: &mut TestAppContext) {
+    use woke_price::FilterOrGroup;
+    let ring = |i: usize| json!({ "frameType": 2, "rarity": "Rare", "name": "Woe Loop", "typeLine": "Two-Stone Ring", "baseType": "Two-Stone Ring", "ilvl": 84, "identified": true, "explicitMods": [format!("+{} to maximum Life", 40 + 2 * i)] });
+    for tooltip in [true, false] {
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), sells_each(ring), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(1800.)));
+        if tooltip { o.step("tooltip") }
+        let least = |o: &mut Open, v: f64| {
+            o.panel.update(o.cx, |p, cx| {
+                let f = p.preset_mut().stats.iter_mut().find_map(|s| match s { FilterOrGroup::Row(f) if f.text.contains("maximum Life") => Some(f), _ => None }).unwrap();
+                f.disabled = false;
+                if let Some(r) = &mut f.roll { (r.min, r.max) = (Some(v), None) }
+                p.changed(cx);
+            });
+            draw(o.cx);
+        };
+        let lines = |o: &Open| o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().lines());
+        let folds = |o: &mut Open| o.cx.debug_bounds("listing-leaves").map(|b| b.size.height);
+        let wait = |o: &mut Open, ms: u64| { o.cx.executor().advance_clock(std::time::Duration::from_millis(ms)); draw(o.cx) };
+        least(&mut o, 30.);
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() > 5));
+        wait(&mut o, 1000);
+        let all = lines(&o);
+        least(&mut o, 47.);
+        assert!(lines(&o) < all && lines(&o) > 0, "{} of {all}, {}", lines(&o), o.panel.read_with(o.cx, |p, _| match p.listings.as_ref().unwrap().now { woke_net::table::local::Results::Current => "current", woke_net::table::local::Results::Stale => "stale", _ => "narrowed" }));
+        let high = folds(&mut o);
+        assert_eq!(high.is_some(), tooltip, "between the others for now");
+        wait(&mut o, 100);
+        assert!(!tooltip || folds(&mut o) < high, "smaller and smaller");
+        wait(&mut o, 400);
+        assert!(folds(&mut o).is_none(), "gone");
+        least(&mut o, 30.);
+        wait(&mut o, 400);
+        assert_eq!((lines(&o), folds(&mut o)), (all, None), "back");
     }
 }

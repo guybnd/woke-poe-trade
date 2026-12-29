@@ -53,7 +53,8 @@ pub struct Kit {
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
         Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::default(), files: files.into(), add: Default::default(), pools: OnceLock::new(), blood: OnceLock::new(), ruled_out: OnceLock::new(), build: Mutex::default(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
-            player: Mutex::new(Choices::read(&serde_json::Value::Null, false)),
+            // The classic look until the settings are read: tests and pictures ask for the other one.
+            player: Mutex::new(Choices { tooltip_look: false, ..Choices::read(&serde_json::Value::Null, false) }),
             folds: Folds::open(kept),
             unit: Mutex::default() }
     }
@@ -179,6 +180,7 @@ impl Panel {
     /// After any change to the check.
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         self.lay_out();
+        self.note_change(cx);
         self.reroll();
         self.prices_follow(cx);
         self.follow(cx);
@@ -292,7 +294,7 @@ impl Panel {
         self.beside_strips(|p| moved = rolls::widen_all(&mut p.preset_mut().stats, wider));
         self.tooltip.widening = true;
         if !moved { return cx.notify() }
-        self.by_value = None;
+        (self.by_value, self.changes.number) = (None, true);
         self.changed(cx);
         self.widened += 1;
         let turn = self.widened;
@@ -335,6 +337,7 @@ impl Panel {
     }
 
     pub(crate) fn wheel_row(&mut self, id: RowId, end: End, up: bool, cx: &mut Context<Self>) {
+        self.changes.number = true;
         let raw = self.tooltip.raw.is_some();
         if self.as_tooltip() { return self.edit(cx, |p| if let Some(r) = p.row(id).and_then(|f| p.reach_as(f, raw)) && let Some(f) = p.row_mut(id) { r.wheel_row(f, end, up); }) }
         self.edit(cx, |p| {

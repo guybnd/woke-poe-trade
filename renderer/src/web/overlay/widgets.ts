@@ -60,7 +60,7 @@ export interface PriceCheckWidget extends Widget {
   wokeTickPrefs?: Record<string, 'on' | 'off'>
   // woke: what a rare's price check ticks from the start: its gear's wanted mods (unset), or nothing (filters/wanted-mods.ts).
   wokeRareAutoTick?: 'wanted' | 'off'
-  /** The price check drawn as the item's tooltip (native app). Off unless switched on. */
+  /** The price check drawn as the item's tooltip (native app). On unless switched off. */
   wokeTooltipLook?: boolean
   /** What moves in that look (native app). On unless switched off. */
   wokeTooltipMoves?: boolean

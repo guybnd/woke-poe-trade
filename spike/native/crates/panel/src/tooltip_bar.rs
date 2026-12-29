@@ -31,7 +31,7 @@ impl Panel {
         let glyph = match all { AllState::Mixed => icon('\u{f146}', px(10.)), _ => tick_box(!none, px(10.)) };
         // The buttons beside it need the room.
         let said = map.map_or_else(|| self.counted().replace(" of ", "/").replace(" mods", "").replace(" mod", ""), |(n, of)| format!("{n}/{of}"));
-        let room = self.tip_wide() - super::frame::text_width(&said, px(13.), window) - super::frame::text_width("+ Add a mod", px(13.), window) - 54.;
+        let room = self.tip_wide() - super::frame::text_width(&said, px(13.), window) - super::frame::text_width("+ Add a mod", px(13.), window) - super::frame::text_width("Reset", px(13.), window) - 66.;
         let gem = self.gem_parts(cx);
         let is_gem = gem.is_some();
         let mut lights = vec![];
@@ -51,6 +51,8 @@ impl Panel {
                 .child(glyph).child(count).tooltip(tip(if none { "Tick the mods back" } else { "Untick every mod" }))
                 .on_click(cx.listener(move |this, _, _, cx| if tablet { this.toggle_tablet(cx) } else if map.is_some() { this.toggle_plain(cx) } else { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
             .children(self.can_add().then(|| self.opens(super::tooltip::Pop::Add, div().marked("tip-add-button").flex().items_center().h_full().px(px(6.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child("+ Add a mod"), cx)))
+            .children(self.is_changed().then(|| self.tooltip.motion.came("reset comes", woke_ui::parts::moves::popover_comes, div().marked("tip-reset").flex().items_center().h_full().px(px(6.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Reset")
+                .tooltip(tip("As it opened")).on_click(cx.listener(|this, _, _, cx| this.reset_changes(cx))))))
             .child(div().flex_1())
             .children(right).into_any_element()
     }

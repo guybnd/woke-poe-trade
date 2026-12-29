@@ -4,7 +4,7 @@
 use super::numbers::NumberBox;
 use super::tooltip::LineId;
 use super::tooltip_tablet::ANY_LINE;
-use gpui::{AnyElement, App, SharedString, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Moving, Pixels, Window, canvas, evenly, fill, linear_color_stop, linear_gradient, point, prelude::*, px, size};
+use gpui::{AnimationExt as _, AnyElement, App, SharedString, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Moving, Pixels, Window, canvas, evenly, fill, linear_color_stop, linear_gradient, point, div, prelude::*, px, relative, size};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -64,9 +64,17 @@ pub(crate) struct Motion { lights: RefCell<HashMap<ElementId, Light>>, fills: Re
 impl Motion {
     /// The window is drawn anew. `still`: nothing moves in it.
     pub fn begins(&self, still: bool) { self.still.set(still); self.turn.set(0) }
-    fn off(&self, cx: &App) -> bool { self.still.get() || cx.reduce_motion() }
+    pub fn off(&self, cx: &App) -> bool { self.still.get() || cx.reduce_motion() }
     /// Another search: its listings come in one after another.
     pub fn searched(&self) { self.came.borrow_mut().clear() }
+    /// The light that runs along the top of the listings while they are searched for.
+    pub fn runs(&self, on: bool, cx: &App) -> Option<AnyElement> {
+        if !on || self.off(cx) { return None }
+        let half = |from: f32, to: f32| div().w(relative(0.5)).h_full().bg(linear_gradient(90., linear_color_stop(gpui::Rgba { a: from, ..GOLD_HI }, 0.), linear_color_stop(gpui::Rgba { a: to, ..GOLD_HI }, 1.)));
+        let light = div().absolute().top_0().h_full().w(relative(0.4)).flex().child(half(0., 1.)).child(half(1., 0.))
+            .with_animation("search runs", gpui::Animation::new(ms(900)).repeat(), |d, t| d.left(relative(1.4 * t - 0.4)));
+        Some(div().debug_selector(|| "search-runs".into()).relative().w_full().h(px(0.)).child(div().absolute().left_0().right_0().top(px(-2.)).h(px(2.)).overflow_hidden().child(light)).into_any_element())
+    }
     /// A box or a part that wasn't there before.
     pub fn came(&self, id: impl Into<ElementId>, how: fn() -> Moving, el: impl IntoElement) -> AnyElement { if self.still.get() { el.into_any_element() } else { moves::came(id, how, el).into_any_element() } }
     /// The light on the line the mouse is on, which fades out behind it.

@@ -97,11 +97,12 @@ impl Render for Panel {
         let end = self.frame.at.get().origin.x + px(rate_end(&self.frame, &self.title, right.len(), window));
         self.fit_rate(end, cx);
         let (rate, note, scroll) = (self.rate_chip(), self.note_line(cx), self.scroll.clone());
-        let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
+        let mods_spot = self.mark_spot(Stop::Mods).filter(|_| (whole || self.list_open) && !self.stats().is_empty());
+        let (tip_spot, mods_spot) = if whole { (mods_spot, None) } else { (None, mods_spot) };
         let content = div().flex().flex_col().children(unid)
             .when(!asking, |d| d.child(div().p(px(16.)).pt(px(5.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
-                .child(div().placed("filters").debug_selector(|| "filters".into()).on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
-                    .children(head).children(item).children(chart).children(maps)
+                .child(div().placed("filters").debug_selector(|| "filters".into()).on_mouse_move(cx.listener(|this, _, _, _| this.before_changes())).on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
+                    .children(head).children(item.map(|i| div().relative().child(i).children(tip_spot))).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
                     .child(div().relative().children(mods).children(mods_spot)))
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line())));
@@ -110,13 +111,15 @@ impl Render for Panel {
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.back_out(w, cx) {}
                 // Out of the box typed in first; the next one closes the check.
                 else if w.context_stack().iter().any(|c| c.contains("Field")) { w.blur(cx) } else { cx.propagate() }))
-            .capture_any_mouse_down(cx.listener(|this, e, w, cx| this.press_beside(e, w, cx)))
+            .capture_any_mouse_down(cx.listener(|this, e, w, cx| { this.before_changes(); this.press_beside(e, w, cx) }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .children(self.drag_beyond(cx))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            // While a line's number is dragged nothing under the mouse lights up or says what it is.
+            .children(self.moves_number().then(|| div().absolute().inset_0().occlude().cursor(woke_ui::cursors::NUMBER)))
             .children(pop).children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(runes_card).children(magic_menu).children(save).children(tour)
     }
 }
