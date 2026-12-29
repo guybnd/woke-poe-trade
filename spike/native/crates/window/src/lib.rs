@@ -86,6 +86,7 @@ pub enum Say {
     /** The overlay goes and the game has the keyboard. */ ToGame,
     /** Its page in Settings, as its gear opens it: for "+ key". */ Settings,
     /** A note at its foot, with what Undo and Ctrl + Z do. */ Note(SharedString, Option<On<()>>),
+    /** A note with a way on in place of an Undo: what its button says, and does. Only in the window, and no key presses it. */ Door(SharedString, SharedString, On<()>),
 }
 
 /// What the frame hands a new body.

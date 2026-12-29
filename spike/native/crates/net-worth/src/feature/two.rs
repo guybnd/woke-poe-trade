@@ -194,7 +194,7 @@ impl NetWorth {
         cx.ask_later(Lane::Files, "poe2-stash-sync-set", json!({ "on": on }), move |said, me, cx| match said {
             Ok(_) if on => { me.ask_two(false, cx); me.kinds_of_two(None, cx) }
             Ok(_) => me.heard_two(json!({ "off": true }), cx),
-            Err(e) => me.tell(&format!("Couldn't change that: {e}"), None, cx),
+            Err(e) => me.refused(&e, cx),
         });
     }
     /// Which tabs count from now on, in the sums and in Listed. `says`: a note, which can take it back.
@@ -210,7 +210,7 @@ impl NetWorth {
             if me.whose(cx) != key { return }
             match said {
                 Ok(_) => if let Some(t) = says { me.tell(&t, was.map(|w| Do::CountTabs(w, None)), cx) },
-                Err(e) => { if let Some(s) = me.full().and_then(|f| f.two.sync.as_mut()) { s.choice = Some(was) } me.tell(&format!("Couldn't change that: {e}"), None, cx) }
+                Err(e) => { if let Some(s) = me.full().and_then(|f| f.two.sync.as_mut()) { s.choice = Some(was) } me.refused(&e, cx) }
             }
             me.ask_two(false, cx);
             me.show(cx);
@@ -223,7 +223,7 @@ impl NetWorth {
         cx.ask_later(Lane::Files, "poe2-sync-exclusions", args, move |said, me, cx| {
             match said.and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string())) {
                 Ok(v) => { if let Some(f) = me.full() { f.two.kinds = Arc::new(v) } }
-                Err(e) if changes => return me.tell(&format!("Couldn't change that: {e}"), None, cx),
+                Err(e) if changes => return me.refused(&e, cx),
                 Err(_) => {}
             }
             if changes { me.ask_two(false, cx) }

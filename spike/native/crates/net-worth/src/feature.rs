@@ -102,6 +102,8 @@ struct Seen { at: Where, from: i64, read: bool, /** Being read from further back
 #[derive(Clone, Debug, PartialEq)]
 pub struct Note {
     pub n: u32, pub text: String, pub undo: bool,
+    /// Signing in is what it takes: the window has the button for it.
+    pub sign_in: bool,
     /// Who says it, settled as it's told: its window, which was shown, or else the icon. A window that opens after it doesn't say it again.
     pub in_window: bool,
 }
@@ -356,8 +358,13 @@ impl NetWorth {
     /// Says it at the foot of the window, or by the icon. `undo` does it back.
     fn tell(&mut self, text: &str, undo: Option<Do>, cx: &mut Cx<Self>) {
         self.notes += 1;
-        self.note = Some((Note { n: self.notes, text: text.into(), undo: undo.is_some(), in_window: self.shown }, undo));
+        self.note = Some((Note { n: self.notes, text: text.into(), undo: undo.is_some(), sign_in: false, in_window: self.shown }, undo));
         cx.changed();
+    }
+    /// The background said no to a change of yours.
+    fn refused(&mut self, why: &str, cx: &mut Cx<Self>) {
+        self.tell(&format!("Couldn't change that: {why}"), None, cx);
+        if let Some((n, _)) = &mut self.note { n.sign_in = why.to_lowercase().starts_with("sign in to pathofexile.com") }
     }
 
     fn tell_out(&mut self, out: bool, name: &str, back: Do, cx: &mut Cx<Self>) {

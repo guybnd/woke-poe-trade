@@ -412,6 +412,13 @@ fn poe2_tabs_are_picked_before_they_count() {
     until("it's back", &h, |s| s.two.as_ref().is_some_and(|t| t.chaos == 600.) && s.listed.listings.len() == 1);
     file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(600));
 
+    // Signed out: it stays as it was, and the note has the way to sign in.
+    app.says.lock().unwrap().insert("no-tabs".into(), json!("sign in to pathofexile.com first"));
+    h.act(Do::CountTab { name: "Shop".into(), on: false });
+    let s = until("it says to sign in", &h, |s| s.note.as_ref().is_some_and(|n| n.sign_in && !n.undo) && s.two.as_ref().is_some_and(|t| t.chaos == 600.));
+    assert_eq!(s.note.as_ref().unwrap().text, "Couldn't change that: sign in to pathofexile.com first");
+    app.says.lock().unwrap().remove("no-tabs");
+
     // Later tabs go by their name, and say they're new; another total isn't compared with this one.
     let choice = app.sync.lock().unwrap()["tabChoice"].clone();
     let next = sync(T0 + HOUR, choice, json!([item("1", 2, "Money", Value::Null), item("4", 1, "More", Value::Null), item("5", 9, "~price 1 exalted", asks(1.))]));
