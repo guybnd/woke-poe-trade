@@ -15,7 +15,7 @@ use super::Panel;
 use gpui::{AnyElement, Bounds, Context, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
 use woke_price::actions::{Fracture, is_total, rarity::Step};
-use woke_price::filters::item_filters::{can_be_fractured, fractured_at_start, has_rarity_chip};
+use woke_price::filters::item_filters::{can_be_fractured, has_rarity_chip};
 use woke_price::look::kind;
 use woke_price::look::order::{AffixSide, SideSlots, is_empty_row};
 use woke_price::look::text::{self, Part as Piece};
@@ -501,20 +501,29 @@ impl Panel {
         Some(div().marked("corrupted-line").relative().h(px(24.)).flex().justify_center().items_center().label(px(15.)).line_height(px(22.)).child(light)
             .child(end().pl(px(10.)).children(left)).children(word).children(many).children(sanctified).child(end().pr(px(10.)).justify_end().children(right)).into_any_element())
     }
-    /// "Unidentified", "Shaper Item" and "Fractured", each asked for or not.
+    /// Notes the word the mouse is on, so a click that switches it off doesn't take it away from under it.
+    fn hold(&mut self, id: &'static str, on: bool, cx: &mut Context<Self>) {
+        let held = &mut self.tooltip.held;
+        if on { *held = Some(id) } else if *held == Some(id) { *held = None } else { return }
+        cx.notify();
+    }
+    /// "Unidentified" and "Fractured" where they are searched, else with Alt; "Shaper Item" always.
     fn state_line(&self, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = &self.preset().filters;
         let mut out = vec![];
-        if let Some(s) = f.unidentified.filter(|s| !s.hidden) {
+        let unid = alt || self.tooltip.held == Some("unidentified");
+        if let Some(s) = f.unidentified.filter(|s| !s.hidden && (unid || !s.disabled)) {
             out.push(word("unidentified", !s.disabled).text_color(if s.disabled { c(0x9a4038) } else { MOD_CORRUPTED }).child("Unidentified").tooltip(tip(if s.disabled { "Click for unidentified items only" } else { "Only unidentified items. Click for any." }))
+                .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("unidentified", *on, cx)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(s) = &mut this.preset_mut().filters.unidentified { s.disabled = !s.disabled }
                     this.changed(cx);
                     this.unid_clicked(cx);
                 })).into_any_element());
         }
-        if self.can_be_unidentified() {
+        if unid && self.can_be_unidentified() {
             out.push(word("unidentified", false).text_color(c(0x7a6a4c)).child("Unidentified").tooltip(tip("Search for this unique unidentified, without its mods"))
+                .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("unidentified", *on, cx)))
                 .on_click(cx.listener(|this, _, _, cx| this.as_it_drops(cx))).into_any_element());
         }
         for (i, inf) in f.influences.iter().enumerate() {
@@ -559,28 +568,31 @@ impl Panel {
         }
         (left, right)
     }
-    /// With Alt on gear that can be fractured, and always once it asks for something a new check doesn't.
+    /// With Alt on gear that can be fractured, and always once it asks for one or the other.
     /// An item's own fractured mod has a chip for it on its line.
     fn fractured_word(&self, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (now, start) = (self.preset().filters.fractured, fractured_at_start(&self.item));
-        if !can_be_fractured(&self.item) || !(alt || now.is_some() && now != start || now == Some(true)) { return None }
+        let now = self.preset().filters.fractured;
+        if !can_be_fractured(&self.item) || !(alt || now.is_some() || self.tooltip.held == Some("fractured")) { return None }
         if self.stats().iter().any(|s| self.facts.of(s.head().id).fractured.is_some()) { return None }
         let (words, ink) = match now { Some(false) => ("Not Fractured", LABEL_INK), Some(true) => ("Fractured", MOD_FRACTURED), None => ("Fractured or not", c(0x7a6a4c)) };
         // As wide with each of its words, so nothing beside it moves.
         Some(word("fractured", now.is_some()).w(px(128.)).justify_center().text_color(ink).children(places::word(|| words)).child(words)
+            .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("fractured", *on, cx)))
             .on_click(cx.listener(|this, _, _, cx| {
                 let f = &mut this.preset_mut().filters.fractured;
                 *f = match *f { None => Some(true), Some(true) => Some(false), Some(false) => None };
                 this.changed(cx);
             })).into_any_element())
     }
-    /// Beside Corrupted on PoE 2 gear, lit when only sanctified items are searched. What is corrupted can't be sanctified: there it takes Alt.
+    /// Beside Corrupted on PoE 2 gear: lit when only sanctified items are searched, else there with Alt.
     fn sanctified_word(&self, at: &Spot, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = &self.preset().filters;
-        if f.sanctified.is_none() && (!self.data.is_poe2() || self.item.is_corrupted && !alt || f.corrupted.is_none() || self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_tip().is_some()) { return None }
+        if !(alt || self.is_sanctified() || matches!(self.tooltip.held, Some("sanctified" | "corrupted"))) { return None }
+        if f.sanctified.is_none() && (!self.data.is_poe2() || f.corrupted.is_none() || self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_tip().is_some()) { return None }
         let on = self.is_sanctified();
         let ink = if on { SANCTIFIED } else { c(0x7a6a4c) };
         Some(word("sanctified", false).child(spotted(at)).ml(px(10.)).text_color(ink).child("Sanctified").tooltip(tip(if on { "Only sanctified items. Click for any." } else { "Click for sanctified items only" }))
+            .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("sanctified", *on, cx)))
             .on_click(cx.listener(|this, _, _, cx| {
                 let on = !this.is_sanctified();
                 this.set_sanctified(on);
@@ -617,6 +629,8 @@ impl Panel {
             CorruptedSearch::Any => ("Corrupted or not", c(0x7a6a4c)),
         };
         Some(word("corrupted", false).child(spotted(at)).text_color(ink).children(places::word(|| words)).child(words)
+                // From Sanctified a click here takes its light: that one stays until the mouse is off.
+                .on_hover(cx.listener(|this, on: &bool, _, cx| if !*on || this.is_sanctified() { this.hold("corrupted", *on, cx) }))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(g) = this.gem_tip() { g.next_word(this.preset_mut()); return this.changed(cx) }
                     this.step_corrupted();

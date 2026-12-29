@@ -31,7 +31,7 @@ impl Overlay {
                 let go_back = || { let me = back.clone(); woke_window::let_go_back(move |_, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); }) };
                 let stand = |left: f32| div().occlude().absolute().left(px(left)).top(px(f.top as f32));
                 // The list towards the screen's middle, and with a dragged window.
-                let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 };
+                let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 + view.hung(cx) * z };
                 div().absolute().size_full()
                     .child(stand(f.left as f32).w(px(f.width as f32)).child(woke_window::site::over_as(sites::CHECK))
                         .child(look::check(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {

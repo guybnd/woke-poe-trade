@@ -52,6 +52,14 @@ fn draw() {
                 (beside.into(), Box::new(|_, _| ()))
             }) }
         }
+        // With room beside the window, as in the app.
+        if steps.contains(&"outside") {
+            return Shot { name: l[0].into(), size: (crate::WIDTH + 30., l[3].parse().unwrap()), open: Box::new(move |_, cx| {
+                let panel = cx.new(|cx| { let mut p = Panel::new(kit, check, LEAGUE.into(), cx); p.picks_now(); p });
+                let stands = cx.new(|_| crate::testing::Stands(panel.clone()));
+                (stands.into(), Box::new(move |w, cx| for s in steps { panel.update(cx, |p, cx| p.show(s, w, cx)) }))
+            }) }
+        }
         Shot { name: l[0].into(), size: (crate::WIDTH, l[3].parse().unwrap()), open: Box::new(move |_, cx| {
             let panel = cx.new(|cx| { let mut p = Panel::new(kit, check, LEAGUE.into(), cx); p.picks_now(); p });
             (panel.clone().into(), Box::new(move |w, cx| for s in steps { panel.update(cx, |p, cx| p.show(s, w, cx)) }))

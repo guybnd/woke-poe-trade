@@ -1,0 +1,1 @@
+- Price check: the scroll bar now hangs beside the window, so nothing in it moves when many results come in.

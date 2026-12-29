@@ -91,6 +91,14 @@ pub(crate) fn game_data(game: Game) -> Arc<GameData> {
 
 pub(crate) struct Open<'a> { pub panel: Entity<Panel>, pub cx: &'a mut VisualTestContext }
 
+/// The window with room beside it, as the app has it on the screen.
+pub(crate) struct Stands(pub gpui::Entity<Panel>);
+impl gpui::Render for Stands {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl gpui::IntoElement {
+        use gpui::prelude::*;
+        gpui::div().size_full().child(gpui::div().h_full().w(gpui::px(crate::WIDTH)).child(woke_ui::look::check(1., self.0.clone())))
+    }
+}
 /// `with`: what the app would add before the market. The check has not searched yet.
 pub(crate) fn open<'a>(game: Game, text: &str, trade: Trade, with: impl FnOnce(Panel, &mut Context<Panel>) -> Panel + 'static, cx: &'a mut TestAppContext) -> Open<'a> {
     open_made(game, |data| parse(data, text).unwrap(), trade, with, cx)

@@ -69,11 +69,10 @@ pub(crate) fn is(item: &ParsedItem, category: ItemCategory) -> bool {
 pub(crate) fn is_any(item: &ParsedItem, test: fn(&ItemCategory) -> bool) -> bool {
     item.category.as_ref().is_some_and(test)
 }
-/// Whether a new check asks for fractured items, for none, or doesn't mind.
-pub fn fractured_at_start(item: &ParsedItem) -> Option<bool> {
-    if !item.is_fractured { return (item.info.craftable.is_some() && !item.is_corrupted && !item.is_mirrored).then_some(false) }
-    // A PoE 2 copy can say "Fractured Item" with no mod marked.
-    (!item.new_mods.iter().any(|m| m.info.kind == ModifierType::Fractured)).then_some(true)
+/// A new check doesn't mind fractured items. One is asked for only where the mod can't say it:
+/// a PoE 2 copy can read "Fractured Item" with no mod marked.
+fn fractured_at_start(item: &ParsedItem) -> Option<bool> {
+    (item.is_fractured && !item.new_mods.iter().any(|m| m.info.kind == ModifierType::Fractured)).then_some(true)
 }
 /// Gear that comes fractured, whether this one is or not.
 pub fn can_be_fractured(item: &ParsedItem) -> bool {
