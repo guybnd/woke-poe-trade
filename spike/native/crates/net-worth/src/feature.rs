@@ -172,6 +172,8 @@ pub struct State {
     pub two_fails: bool,
     pub kinds: Arc<Value>,
     // The dock.
+    /// Its window is on screen: its card isn't then.
+    pub window: bool,
     pub glance: Option<Glance>,
     pub run: Option<runs::Glance>,
     /// Listings unsold for too long, and whether one is since you last hid them.
@@ -547,7 +549,7 @@ impl Feature for NetWorth {
     fn state(&self) -> State {
         let Some(b) = self.books.first() else { return State::default() };
         let mut s = State {
-            poe2: b.poe2, league: b.league.clone(), reader: self.reader.clone(), prices_at: self.prices.updated_at.map(|t| t as i64), divine: truthy(self.prices.divine), unit: self.unit, book: self.prices.clone(),
+            poe2: b.poe2, window: self.shown, league: b.league.clone(), reader: self.reader.clone(), prices_at: self.prices.updated_at.map(|t| t as i64), divine: truthy(self.prices.divine), unit: self.unit, book: self.prices.clone(),
             signed_in: self.signed_in, uniques: self.uniques[b.poe2 as usize].clone(), today: self.today.0, since_day: self.today.1.clone(), hours: self.hours.clone(), loot: self.loot.clone(), moved: self.moved, inflation: self.inflation, basket: self.basket.clone().filter(|_| !b.poe2), asks: self.asks.clone(), picker: self.picker.clone(), needs_pick: if b.poe2 { b.full.as_ref().and_then(|f| f.two.sync.as_ref()).is_some_and(|s| s.needs_pick()) } else { self.needs_pick() }, signing: self.signing, sales: b.sales.clone(), rates: self.sale_rates.clone(), reading_listed: self.reading_up, listed_error: self.up_error.clone(),
             checking: Arc::new(self.checking.clone()), check_errors: Arc::new(self.check_errors.clone()), out: b.small.out.get().0.clone(), looked: self.looked.clone(), starting: self.starting, stopping: self.stop.as_ref().map(|s| s.phase), summary: self.summary.as_ref().map(|s| s.0.clone()),
             sync_on: if self.two_off { Some(false) } else { None }, glance: b.small.glance.get().clone().filter(|g| g.league == *b.league), run: b.small.run.get().clone().filter(|g| g.league == *b.league),

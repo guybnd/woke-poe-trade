@@ -224,6 +224,35 @@ fn an_icon_opens_a_tool_that_was_never_opened() {
         assert!(c.press("trade", true) && c.said().iter().any(|e| matches!(e, PlayEvent::Open(look::Window::Own(n)) if *n == id)), "{g:?}: by its number from then on");
     }
 }
+/// The card and the window of a tool are never both on screen, however either was opened.
+#[test]
+fn a_card_makes_way_for_its_window() {
+    struct Worth(Rc<Cell<bool>>);
+    impl Tool for Worth {
+        fn id(&self) -> Id { "net-worth" }
+        fn look(&self, w: &World) -> Look { Look { wm_id: Some(w.window("woke-net-worth")), up: self.0.get(), ..Look::of(w.facts, "net-worth", "Net worth", true) } }
+        fn card(&self, _: &World, _: &view::Ink) -> gpui::AnyElement { gpui::IntoElement::into_any_element(gpui::Empty) }
+    }
+    for g in BOTH {
+        let mut c = core(g);
+        let up = Rc::new(Cell::new(false));
+        let is = up.clone();
+        let i = c.add(Box::new(move |_| Some(Box::new(Worth(is.clone())))));
+        c.state(true, true, false);
+        let hover = |c: &mut Core, ms: f64| { c.mouse(HashSet::new()); at(c, ms); c.mouse_on(Spot::Icon("net-worth"), true); at(c, ms + 900.); c.is_open("net-worth") };
+        assert!(hover(&mut c, 1_000.), "{g:?}: without its window");
+        up.set(true);
+        c.changed(i);
+        assert!(!c.is_open("net-worth") && c.card.is_none(), "{g:?}: its window came up");
+        assert!(!hover(&mut c, 3_000.), "{g:?}: the mouse on the icon");
+        c.hold("net-worth");
+        assert!(!c.is_open("net-worth"), "{g:?}: a key");
+        up.set(false);
+        c.changed(i);
+        assert!(!c.is_open("net-worth"), "{g:?}: nothing comes up by itself as the window goes");
+        assert!(hover(&mut c, 5_000.), "{g:?}: once it's gone");
+    }
+}
 struct Never;
 impl Tool for Never {
     fn id(&self) -> Id { "trade" }

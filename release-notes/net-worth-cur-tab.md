@@ -1,0 +1,1 @@
+- Net worth: in PoE 2 a tab whose name starts with $ counts from the start, and stacks you spent or moved aren't counted a second time. The card at its icon closes when the Net worth window opens, and stays away while it's open.

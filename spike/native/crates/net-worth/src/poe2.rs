@@ -143,7 +143,7 @@ impl Choice {
 /// A tab whose name puts one price on all in it: "~b/o 14 exalted".
 pub fn prices_all(tab: &str) -> bool {
     let t = tab.trim_start().to_ascii_lowercase();
-    t.starts_with('$') || ["~price", "~b/o"].iter().any(|p| t.strip_prefix(p).is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')))
+    ["~price", "~b/o"].iter().any(|p| t.strip_prefix(p).is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')))
 }
 /// A tab you throw things in, by its name: they start out of the count.
 pub fn is_dump(tab: &str) -> bool {

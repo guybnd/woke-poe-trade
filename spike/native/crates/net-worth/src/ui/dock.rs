@@ -84,7 +84,7 @@ impl Tool for NetWorthIcon {
     fn id(&self) -> Id { ID }
     fn look(&self, w: &World) -> Look {
         let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Net worth", false) };
-        let look = Look { wm_id: Some(w.window(KIND)), card_width: 400., ..Look::of(w.facts, ID, "Net worth", s.set["dockIcon"] != false) };
+        let look = Look { wm_id: Some(w.window(KIND)), up: s.window, card_width: 400., ..Look::of(w.facts, ID, "Net worth", s.set["dockIcon"] != false) };
         let stale = (s.home && s.stale_new && s.stale > 0).then(|| s.stale.to_string());
         let open = Choice::new("Open net worth", "fas fa-window-maximize", "open");
         if s.poe2 {

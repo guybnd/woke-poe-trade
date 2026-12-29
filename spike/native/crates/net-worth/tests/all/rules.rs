@@ -310,5 +310,5 @@ fn the_first_read_says_where_it_stands() {
 fn dump_tabs_start_out() {
     use woke_net_worth::poe2::is_dump;
     for t in ["Dump", "dump 2", "My Dumps", "maps-dump", "~b/o 14 exalted", "~price 1 divine"] { assert!(is_dump(t), "{t}") }
-    for t in ["Money", "Trumpdumbs", "", "Sump", "~pricey"] { assert!(!is_dump(t), "{t}") }
+    for t in ["Money", "$CUR", "$", "Trumpdumbs", "", "Sump", "~pricey"] { assert!(!is_dump(t), "{t}") }
 }

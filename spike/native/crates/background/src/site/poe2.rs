@@ -708,7 +708,7 @@ impl Poe2 {
             complete: true,
             totals: vec![],
             done: HashSet::new(),
-            short: HashSet::new(),
+            short: vec![],
             kept: 0,
             started: r.site.now(),
             changed_done: false,
@@ -777,11 +777,11 @@ struct Sync<'a> {
     root: Option<i64>,
     complete: bool,
     /// Per category: the site's count, whether its listing ran to its end, and
-    /// whether any part of it showed less than it held. One listed whole drops
+    /// the parts of it that showed less than they held. One listed whole drops
     /// what the site no longer lists, even when another can't be.
     totals: Vec<(&'static str, i64)>,
     done: HashSet<&'static str>,
-    short: HashSet<&'static str>,
+    short: Vec<Bucket>,
     kept: usize,
     started: f64,
     changed_done: bool,
@@ -936,7 +936,7 @@ impl Sync<'_> {
         let category = b.top();
         if self.searches >= MAX_SEARCHES {
             self.complete = false;
-            self.short.extend(category);
+            self.short.push(b);
             return Ok(0);
         }
         let found = self.ask(&b, category.unwrap_or("all"))?;
@@ -974,7 +974,7 @@ impl Sync<'_> {
                 return Ok(found.total);
             }
             self.unseen += found.total - shown;
-            self.short.extend(category);
+            self.short.push(b);
             self.r.site.log(&format!("info [poe2-stash] {}: {} items, {shown} seen", b.describe(), found.total));
         }
         found.ids.iter().for_each(|id| self.see(id, &found.id, category));
@@ -1074,7 +1074,29 @@ impl Sync<'_> {
     /// Categories whose every item was seen.
     fn whole(&self) -> HashSet<&'static str> {
         let seen = |c: &str| self.seen.iter().filter(|s| s.category == Some(c)).count() as i64;
-        self.totals.iter().filter(|(c, total)| self.done.contains(c) && !self.short.contains(c) && seen(c) >= *total).map(|t| t.0).collect()
+        self.totals.iter().filter(|(c, total)| self.done.contains(c) && !self.short.iter().any(|b| b.top() == Some(*c)) && seen(c) >= *total).map(|t| t.0).collect()
+    }
+
+    /// Stacks that went, while some part of the currency can't be listed whole: a
+    /// stack this sync didn't see, of a size it saw all of, or an older read of a
+    /// place that has the same in it since. They'd be counted beside the new ones for ever.
+    fn gone(&self, items: &Map<String, Value>) -> HashSet<String> {
+        if !self.done.contains("currency") {
+            return HashSet::new();
+        }
+        let hidden: Vec<Option<Band>> = self.short.iter().filter(|b| b.top() == Some("currency")).map(|b| b.stack).collect();
+        let may_hide = |n: f64| hidden.iter().any(|b| b.is_none_or(|(min, max)| n >= min && max.is_none_or(|max| n <= max)));
+        let place = |i: &Value| (s(&i["tab"]).to_string(), i["x"].to_string(), i["y"].to_string(), s(&i["typeLine"]).to_string());
+        let read_at = |i: &Value| i["readAt"].as_f64().unwrap_or(0.);
+        let stacks = || items.iter().filter(|(_, i)| s(&i["category"]) == "currency");
+        let mut newest = HashMap::new();
+        for (_, i) in stacks() {
+            let at = newest.entry(place(i)).or_insert(0.);
+            *at = read_at(i).max(*at);
+        }
+        // One without a size is in no part by size: only its place tells.
+        let went = |i: &Value| i["stack"].as_f64().is_some_and(|n| n > 1. && !may_hide(n)) || read_at(i) < newest[&place(i)];
+        stacks().filter(|(id, i)| !self.place.contains_key(*id) && went(i)).map(|(id, _)| id.clone()).collect()
     }
 
     fn write(&self, cache: &Map<String, Value>) -> Result<(), String> {
@@ -1124,6 +1146,8 @@ impl Sync<'_> {
             items.extend(fresh);
             let whole = self.whole();
             items.retain(|id, i| self.place.contains_key(id) || !whole.contains(s(&i["category"])) || item_left_out(i, &self.excluded));
+            let gone = self.gone(&items);
+            items.retain(|id, _| !gone.contains(id));
             let now = jn(self.r.site.now());
             if all {
                 self.cache.insert("listedAt".into(), now.clone());
