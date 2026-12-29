@@ -50,7 +50,7 @@ impl RateChip {
             cx.notify();
         }
     }
-    /// The most that fits left of `edge`, where the league's plaque starts.
+    /// The most that fits left of `edge`: the league's plaque, or the buttons in the plain strip.
     /// Uses where the chip was last drawn.
     pub fn fit_before(&self, edge: Pixels) -> Fit {
         let Some(v) = self.rate() else { return Fit::Full };
@@ -98,7 +98,7 @@ impl Render for RateChip {
         let spot = canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full();
         if self.fit == Fit::Hidden { return div().relative().size(px(1.)).child(spot).into_any_element() }
         let b = self.at.get();
-        div().placed("divine-rate").relative().flex().flex_none().items_center().gap(px(4.)).h(look::tall(24.)).px(px(4.)).ml(px(-4.)).num(MD).text_color(DIM).whitespace_nowrap()
+        div().placed("divine-rate").debug_selector(|| "divine-rate".into()).relative().flex().flex_none().items_center().gap(px(4.)).h(look::tall(24.)).px(px(4.)).ml(px(-4.)).num(MD).text_color(DIM).whitespace_nowrap()
             .hover(|s| s.text_color(FG)).child(spot)
             .when(self.fit == Fit::Full, |d| d.child(picture(coin_file("div", poe2), 14.3)).child(div().opacity(0.7).child("=")))
             .child(price_text(&v.text, 13., poe2))

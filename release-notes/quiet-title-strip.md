@@ -1,0 +1,1 @@
+- Price check, item tooltip style: the window's stone title bar is now one thin strip with the league, the rate and the buttons, so the item's own header is the only one.

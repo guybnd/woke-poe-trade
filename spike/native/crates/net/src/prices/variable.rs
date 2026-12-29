@@ -106,8 +106,8 @@ const fn sockets(label: &'static str, n: u32) -> Version { Version { label, stat
 const fn class(label: &'static str, stat: &'static str) -> Version { Version { label, stat, rolled: None } }
 /// PoE 2's alone: poe.ninja lists PoE 1's by version already. Few enough to look up each;
 /// the others get their unidentified price.
-const VERSIONS: [(&str, &[Version]); 2] = [
-    ("Split Personality", &[
+const VERSIONS: [(&str, &str, &[Version]); 2] = [
+    ("Split Personality", "By class", &[
         class("Mercenary", "Can Allocate Passive Skills from the Mercenary's starting point"),
         class("Ranger", "Can Allocate Passive Skills from the Ranger's starting point"),
         class("Shadow", "Can Allocate Passive Skills from the Shadow's starting point"),
@@ -115,9 +115,11 @@ const VERSIONS: [(&str, &[Version]); 2] = [
         class("Templar", "Can Allocate Passive Skills from the Templar's starting point"),
         class("Warrior", "Can Allocate Passive Skills from the Warrior's starting point"),
     ]),
-    ("Voices", &[sockets("2 sockets", 2), sockets("3 sockets", 3), sockets("4 sockets", 4)]),
+    ("Voices", "By sockets", &[sockets("2 sockets", 2), sockets("3 sockets", 3), sockets("4 sockets", 4)]),
 ];
-fn versions_of(name: &str, poe2: bool) -> &'static [Version] { VERSIONS.iter().find(|v| poe2 && v.0 == name).map_or(&[], |v| v.1) }
+fn versions_of(name: &str, poe2: bool) -> &'static [Version] { VERSIONS.iter().find(|v| poe2 && v.0 == name).map_or(&[], |v| v.2) }
+/// What tells its versions apart: "By sockets".
+pub fn versions_by(name: &str) -> &'static str { VERSIONS.iter().find(|v| v.0 == name).map_or("", |v| v.1) }
 
 /// Its versions: how each reads, "3 sockets", and the name its price is kept by, "Voices, 3 sockets".
 pub fn versions(name: &str, poe2: bool) -> Vec<(String, String)> {
