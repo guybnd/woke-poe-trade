@@ -118,7 +118,7 @@ impl Panel {
     fn put_item(&mut self, item: Arc<ParsedItem>, cx: &mut Context<Self>) -> bool {
         let Ok(mut presets) = create_presets(&self.data, &self.kit.tables, &item, &self.kit.choices.count_in(self.kit.player().options(&self.title, None))) else { return false };
         for p in presets.presets.iter_mut().filter(|p| p.id != "filters.preset_bulk") { self.kit.choices.apply(&mut p.stats) }
-        self.edits = Edits::default();
+        (self.edits, self.changes) = (Edits::default(), Default::default());
         (self.item, self.presets) = (item, presets);
         (self.listings, self.menu, self.by_value, self.drag) = (None, None, None, None);
         self.boxes.clear();

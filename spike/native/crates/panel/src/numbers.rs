@@ -196,6 +196,7 @@ impl Panel {
 
     /// Changing a number switches it on.
     pub(crate) fn set_number(&mut self, id: NumberBox, v: Option<f64>, cx: &mut Context<Self>) {
+        self.changes.number = true;
         match id {
             // Below 0 where corruption took a level.
             NumberBox::Head(Num::VaalLevel, _) => if let Some(v) = v { self.set_gem_part(Num::VaalLevel, v) },
@@ -246,6 +247,7 @@ impl Panel {
         self.ceilings.get(&n).copied().unwrap_or(f64::INFINITY)
     }
     fn nudge(&mut self, n: Num, max: bool, by: f64, cx: &mut Context<Self>) {
+        self.changes.number = true;
         if n == Num::VaalLevel { let v = self.num(n).map(|f| f.value + by); return self.set_number(NumberBox::Head(n, false), v, cx) }
         let top = self.ceiling(n);
         let push = self.as_tooltip();
@@ -328,7 +330,7 @@ impl Panel {
     pub(crate) fn drag_beyond(&self, cx: &mut Context<Self>) -> Option<impl gpui::IntoElement + use<>> {
         if !matches!(self.drag, Some(Drag::Number { .. } | Drag::Along { .. })) { return None }
         // The box with the slider covers the window, which doesn't hear the mouse over it.
-        let covered = matches!(self.drag, Some(Drag::Along { .. })) && self.tooltip.pop.is_some();
+        let covered = matches!(self.drag, Some(Drag::Along { .. })) && self.tooltip.pop.is_some() || self.moves_number();
         let panel = cx.entity().downgrade();
         Some(gpui::canvas(|_, _, _| (), move |bounds, _, window, _| window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
             if phase == gpui::DispatchPhase::Bubble && (covered || !bounds.contains(&e.position)) { let _ = panel.update(cx, |p, cx| p.drag_to(e, cx)); }

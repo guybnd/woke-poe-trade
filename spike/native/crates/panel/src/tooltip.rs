@@ -80,6 +80,8 @@ pub(crate) struct Tooltip {
     pub gem: Option<Rc<woke_price::vaal_gem::VaalGem>>,
     /// The line the mouse is on, or the part of its bar that hangs below it.
     pub at: Option<(LineId, bool)>,
+    /// The wheel turns over "Mine": every bar it moves shows.
+    pub widening: bool,
     /// Where that part is.
     pub low: Rc<Cell<Option<(LineId, Bounds<Pixels>)>>>,
     /// The button went down on a line's bar, not on its words.
@@ -107,6 +109,7 @@ impl Panel {
         player.tooltip_look = on;
         self.kit.set_player(player);
         self.tooltip.style = None;
+        self.changes = Default::default();
         self.pick_gem();
         cx.emit(super::PanelEvent::Tooltip(on));
         self.changed(cx);
@@ -119,6 +122,8 @@ impl Panel {
         cx.emit(super::PanelEvent::TooltipMoves(on));
         cx.notify();
     }
+    /// A line's number is on the move: what the mouse passes on the way has no part in it.
+    pub(crate) fn moves_number(&self) -> bool { matches!(self.drag, Some(Drag::Along { moved: true, .. })) }
     fn fits_tooltip(&self) -> bool {
         use ItemCategory::*;
         let it = &self.item;
@@ -269,11 +274,9 @@ impl Panel {
     pub(crate) fn grab_line(&mut self, id: LineId, grab: Grab, end: End, e: &MouseDownEvent, track: Option<Bounds<Pixels>>, cx: &mut Context<Self>) {
         let right = e.button == gpui::MouseButton::Right;
         let reach = self.reach_of(id);
-        // Along the line it's the end that asks for more of what is good.
-        let end = if grab == Grab::Line && track.is_none() { reach.as_ref().map_or(end, |r| r.end_of(end)) } else { end };
         let first = self.number(id.number(end.into()));
         let Some(reach) = reach else {
-            if let (Grab::Line, LineId::Row(row)) = (grab, id) && end == End::Min { self.drag = Some(Drag::Paint { first: row, last: row, on: false }) }
+            if let (Grab::Line, LineId::Row(row)) = (grab, id) && !right { self.drag = Some(Drag::Paint { first: row, last: row, on: false }) }
             if matches!(grab, Grab::Number(_)) { self.drag = Some(Drag::Along { id, end, grab, right, from: e.position, track: Bounds::default(), beside: px(0.), reach: None, first, moved: false }) }
             return
         };
@@ -285,6 +288,14 @@ impl Panel {
         if grab == Grab::Slider && beside.is_none() { self.drag_along(e.position, cx) }
         cx.notify();
     }
+    /// Which end a drag along a line moves: the min from the item's left half, the max from its right one or by the right button.
+    /// A line with one number has just that.
+    pub(crate) fn end_here(&mut self, id: LineId, exact: bool, e: &MouseDownEvent) -> End {
+        let end = if e.button == gpui::MouseButton::Right { End::Max } else { End::Min };
+        if exact || id == LineId::Head(super::numbers::Num::RequiredLevel) { return self.reach_of(id).map_or(end, |r| r.end_of(end)) }
+        if self.on_right(e.position) { End::Max } else { end }
+    }
+    pub(crate) fn on_right(&self, at: Point<Pixels>) -> bool { let b = self.tooltip.item_at.get(); b.size.width > px(0.) && at.x > b.center().x }
     /// A line's own bar. One without, such as the sockets with their rings: across the item but for its ends.
     fn track(&self, id: LineId) -> Bounds<Pixels> {
         if let Some(b) = self.tooltip.bars.borrow().get(&id) { return *b }
@@ -297,8 +308,8 @@ impl Panel {
         let at = at + gpui::point(*beside, px(0.));
         let (dx, dy) = (f32::from(at.x - from.x), f32::from(at.y - from.y));
         if !*moved && *grab != Grab::Slider {
-            // Down or up over the lines: that marks them, as in the usual layout.
-            if *grab == Grab::Line && !*right && dy.abs() >= DRAG_FROM && dy.abs() > dx.abs() && let LineId::Row(row) = *id {
+            // Straight down or up, off the line: that marks them, as in the usual layout. A little askew it's still its number.
+            if *grab == Grab::Line && !*right && dy.abs() >= super::tooltip_line::LINE && dx.abs() < DRAG_FROM && let LineId::Row(row) = *id {
                 self.drag = Some(Drag::Paint { first: row, last: row, on: false });
                 return cx.notify()
             }

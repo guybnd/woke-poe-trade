@@ -102,7 +102,7 @@ pub fn no_check() -> MapCheck {
 type Chips = (Option<String>, Option<bool>, Option<CorruptedSearch>);
 
 /// What the box remembers while a check is open.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Kept {
     /// Each preset's numbers as they were made: "Any" brings them back.
     made: HashMap<&'static str, Vec<(RowId, bool, Option<f64>)>>,

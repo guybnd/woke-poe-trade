@@ -125,7 +125,7 @@ pub struct Reward { pub text: String, pub on: bool, pub is_own: bool }
 pub struct Facts { pub not: usize, pub has: usize, pub reward: Option<Reward>, pub rows: Vec<Row> }
 
 /// What the strip remembers while a check is open.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Strip { need: HashSet<String>, added: Vec<String> }
 
 fn void_row(stats: &[FilterOrGroup]) -> Option<&StatFilter> {

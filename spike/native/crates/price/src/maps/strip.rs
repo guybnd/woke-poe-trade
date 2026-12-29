@@ -198,10 +198,11 @@ pub struct Facts {
     pub rows: Vec<ModRow>,
 }
 
+#[derive(Clone)]
 struct Snapshot { preset: &'static str, on: Vec<RowId>, mods: Vec<(RowId, State)>, added: Vec<AddedMod> }
 
 /// What the strip remembers while a check is open.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Strip {
     /// The mods in the order first shown: a rating never moves a row.
     order: Vec<String>,

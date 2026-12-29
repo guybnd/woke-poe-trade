@@ -889,7 +889,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                 let worn = [one_rare.clone(), poe2_worn.clone()][poe2 as usize].clone();
                 kit.set_build(Some(Arc::new(move || vec![("Body Armour".into(), worn.clone())])));
             }
-            if name.starts_with("frame-seller") { kit.set_player(woke_choices::Choices::read(&json!({ "widgets": [{ "wmType": "price-check", "showSeller": if poe2 { "ign" } else { "account" } }] }), poe2)) }
+            if name.starts_with("frame-seller") { kit.set_player(woke_choices::Choices::read(&json!({ "widgets": [{ "wmType": "price-check", "wokeTooltipLook": false, "showSeller": if poe2 { "ign" } else { "account" } }] }), poe2)) }
             let sources = Sources {
                 history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances: None, league_start: None, leagues: Arc::from([shop.league.into(), "Standard".into(), "Hardcore".into()]),
             };

@@ -121,6 +121,7 @@ impl Panel {
     /// `hidden`, `base`, `value`, `any`, `near`, `top`, `search`, `exchange`, `chart`, `unit`, `online`.
     pub fn show(&mut self, step: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let (what, text) = step.split_once('=').unwrap_or((step, ""));
+        if what != "tooltip" { self.before_changes() }
         let id = woke_price::actions::rows(self.stats()).find(|r| r.text.contains(text)).map(|r| r.id);
         let keys = Keys { ctrl: what == "only", alt: what == "not" };
         match (what, id) {
@@ -180,6 +181,7 @@ impl Panel {
             ("value", _) => self.roll_by_value(cx),
             ("any", _) => self.roll_all(RollPreset::Any, cx),
             ("near", _) => self.roll_all(RollPreset::Near, cx),
+            ("wider" | "narrower", _) => self.widen(what == "wider", cx),
             ("top", _) => self.roll_all(RollPreset::Top, cx),
             _ if self.chip_step(what, text, cx) => {}
             // A picture of these words would pass for one of the panel.

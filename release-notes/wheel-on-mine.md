@@ -1,0 +1,1 @@
+- Price check: scroll over "Mine" to widen or tighten the range of every ticked mod at once, up and down from your item's own rolls. It searches once when you stop scrolling.

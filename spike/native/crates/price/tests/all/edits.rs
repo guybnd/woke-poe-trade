@@ -2,7 +2,7 @@
 use crate::world::*;
 use serde_json::Value;
 use woke_price::actions::cluster::{ClusterSize, cluster_types, own_type};
-use woke_price::actions::rolls::{RollPreset, apply_one};
+use woke_price::actions::rolls::{RollPreset, active, apply_all, apply_one, widen_all};
 use woke_price::actions::worth::{DEFAULT_SEED, apply, apply_wanted, estimate};
 use woke_price::filters::wanted::list_of;
 use woke_price::*;
@@ -72,6 +72,28 @@ fn any_near_and_top_ask_for_their_ranges() {
             let r = o.row(at).roll.as_ref().unwrap();
             assert_eq!((r.min, r.max), (Some(min), max), "{file} row {at}, {}", o.row(at).text);
         }
+    }
+}
+
+/// Wider goes both ways from the roll and past its tier, back is back, and it is still Near all along.
+#[test]
+fn near_widens_and_narrows() {
+    for (w, file) in [(&*ONE, RING), (&*TWO, RING2)] {
+        let mut o = Open::of(w, file);
+        apply_all(&mut o.preset.stats, RollPreset::Top);
+        let mut seen = vec![];
+        for wider in [true, true, true, false, false, false] {
+            let moved = widen_all(&mut o.preset.stats, wider);
+            assert_eq!((moved, active(&o.preset.stats)), (seen.len() < 5, Some(RollPreset::Near)), "{file}");
+            let r = o.row(0).roll.as_ref().unwrap();
+            seen.push((r.min.unwrap(), r.max.unwrap()));
+        }
+        let tier = o.row(0).roll.as_ref().unwrap().bounds.unwrap();
+        for k in [0, 1] { assert!(seen[k + 1].0 < seen[k].0 && seen[k + 1].1 > seen[k].1, "{file}: {seen:?}") }
+        assert_eq!((seen[3], seen[4], seen[5]), (seen[1], seen[0], seen[0]), "{file}");
+        for _ in 0..20 { widen_all(&mut o.preset.stats, true); }
+        let r = o.row(0).roll.as_ref().unwrap();
+        assert!(r.min.unwrap() > 0. && r.max.unwrap() > tier.max, "{file}: {:?}", (r.min, r.max));
     }
 }
 

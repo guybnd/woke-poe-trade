@@ -16,6 +16,8 @@ pub enum RollPreset {
 const PRESETS: [RollPreset; 3] = [RollPreset::Any, RollPreset::Near, RollPreset::Top];
 
 const NEAR_WINDOW: f64 = 0.1;
+/// So many of those can be asked for.
+const WIDEST: u32 = 10;
 const TOP_SHARE: f64 = 0.25;
 /// Map and heist numbers run up to a placeholder, which must never reach the trade site.
 const OPEN_BOUND: f64 = 9_007_199_254_740_991.0 / 2.0;
@@ -59,8 +61,23 @@ fn range_of(roll: &RowRoll, preset: RollPreset) -> Option<(Option<f64>, Option<f
         Some(js::min(b.max, round(roll.value + delta, roll.dp, f64::ceil))),
     ))
 }
+/// Near, `times` as wide on both sides. From twice on it goes past the roll's own tier, but never to nothing or the other sign.
+fn near_by(roll: &RowRoll, times: u32) -> Option<(Option<f64>, Option<f64>)> {
+    if times <= 1 { return range_of(roll, RollPreset::Near) }
+    let (b, higher) = known(roll)?;
+    let (v, step, times) = (roll.value, if roll.dp { 0.01 } else { 1.0 }, f64::from(times));
+    let open = is_open_bound(b.min) || is_open_bound(b.max);
+    // With no tier it's by the roll itself, on the side it's asked for on.
+    let delta = if open { js::max(v.abs() * NEAR_WINDOW, step) * (times - 1.) } else { js::max((b.max - b.min) * NEAR_WINDOW, step) * times };
+    let low = round(v - delta, roll.dp, f64::floor);
+    let high = round(v + delta, roll.dp, f64::ceil);
+    let low = if v > 0. { js::max(low, js::min(b.min, step)) } else { low };
+    let high = if v < 0. { js::min(high, js::max(b.max, -step)) } else { high };
+    Some(match (open, higher) { (false, _) => (Some(low), Some(high)), (true, true) => (Some(low), None), (true, false) => (None, Some(high)) })
+}
+fn is_near(roll: &RowRoll, times: u32) -> bool { near_by(roll, times) == Some((roll.min, roll.max)) }
 fn matches(roll: &RowRoll, preset: RollPreset) -> bool {
-    range_of(roll, preset) == Some((roll.min, roll.max))
+    range_of(roll, preset) == Some((roll.min, roll.max)) || preset == RollPreset::Near && (2..=WIDEST).any(|n| is_near(roll, n))
 }
 
 /// Whether this one mod can take a preset.
@@ -102,17 +119,31 @@ pub fn can_use_top(stats: &[FilterOrGroup]) -> bool {
 
 /// Every ticked row's range.
 pub fn apply_all(stats: &mut [FilterOrGroup], preset: RollPreset) {
-    let rows = stats.iter_mut().flat_map(|s| match s {
+    for f in rollable_mut(stats) { apply_one(f, preset) }
+}
+/// How wide Near is on every ticked row, if they are all as wide.
+fn near_now(stats: &[FilterOrGroup]) -> Option<u32> {
+    can_use_presets(stats).then(|| (1..=WIDEST).find(|n| rollable(stats).filter_map(|f| f.roll.as_ref()).all(|r| is_near(r, *n))))?
+}
+/// Near on every ticked row, one wider or narrower than it is. False: it was as far as it goes.
+pub fn widen_all(stats: &mut [FilterOrGroup], wider: bool) -> bool {
+    let now = near_now(stats);
+    let next = match now { None => 1, Some(n) if wider => (n + 1).min(WIDEST), Some(n) => (n - 1).max(1) };
+    if now == Some(next) { return false }
+    for f in rollable_mut(stats) { if let Some(r) = &mut f.roll && let Some(range) = near_by(r, next) { (r.min, r.max) = range } }
+    true
+}
+fn rollable_mut(stats: &mut [FilterOrGroup]) -> impl Iterator<Item = &mut StatFilter> {
+    stats.iter_mut().flat_map(|s| match s {
         FilterOrGroup::Row(r) => std::slice::from_mut(r),
         FilterOrGroup::Group(g) if g.kind == GroupKind::Not => &mut [],
         FilterOrGroup::Group(g) => &mut g.stats[..],
-    });
-    for f in rows.filter(|f| takes_preset(f)) { apply_one(f, preset) }
+    }).filter(|f| takes_preset(f))
 }
 
 /// The preset every ticked row's boxes match: editing one clears the highlight.
 pub fn active(stats: &[FilterOrGroup]) -> Option<RollPreset> {
     can_use_presets(stats).then(|| {
-        PRESETS.into_iter().find(|p| rollable(stats).filter_map(|f| f.roll.as_ref()).all(|r| matches(r, *p)))
+        PRESETS.into_iter().find(|p| if *p == RollPreset::Near { near_now(stats).is_some() } else { rollable(stats).filter_map(|f| f.roll.as_ref()).all(|r| matches(r, *p)) })
     })?
 }

@@ -105,6 +105,29 @@ impl Table {
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
 
+/// How long a listing takes to fold away, or back in.
+const FOLDS: Duration = Duration::from_millis(280);
+/// A line that no longer fits the filters, on its way out: the table it is drawn from, and the listing over it.
+struct Leaving { table: Arc<Table>, at: usize, id: String, above: Option<String>, since: Instant }
+#[derive(Default)]
+struct Folding { out: Vec<Leaving>, back: HashMap<String, Instant> }
+/// How far it is, 0 to 1.
+fn folded(since: Instant, now: Instant) -> f32 { woke_ui::parts::moves::ease((now.saturating_duration_since(since).as_secs_f32() / FOLDS.as_secs_f32()).min(1.)) }
+impl Folding {
+    fn follow(&mut self, was: Table, is: &Table, now: Instant) {
+        let runs = |since: Instant| now.saturating_duration_since(since) < FOLDS;
+        self.out.retain(|l| runs(l.since));
+        self.back.retain(|_, since| runs(*since));
+        let (before, after): (Vec<&str>, Vec<&str>) = (was.ids().collect(), is.ids().collect());
+        for id in after.iter().filter(|id| !before.contains(id)) { self.back.insert(id.to_string(), now); }
+        self.out.retain(|l| !after.contains(&l.id.as_str()));
+        let gone: Vec<(usize, String, Option<String>)> = before.iter().enumerate().filter(|(_, id)| !after.contains(id)).map(|(i, id)| (i, id.to_string(), i.checked_sub(1).map(|i| before[i].to_owned()))).collect();
+        if gone.is_empty() { return }
+        let table = Arc::new(was);
+        for (at, id, above) in gone { self.back.remove(&id); self.out.push(Leaving { table: table.clone(), at, id, above, since: now }) }
+    }
+}
+
 struct Cell { text: SharedString, tone: Option<Tone> }
 struct Line {
     row: Row,
@@ -132,6 +155,8 @@ pub(crate) struct Table {
     columns: Vec<Column>,
     /// How many of them fit.
     fit: usize,
+    /// Filtered here.
+    narrowed: bool,
     runes: usize,
     warnings: Vec<String>,
     /// Loaded, before the coins and tighter ranges take rows out.
@@ -224,6 +249,7 @@ pub(crate) struct Listings {
     wait: Option<(Instant, Duration)>,
     slow: Slow,
     table: Table,
+    folding: Folding,
     /// Weighed with a divine's worth.
     pub(crate) rated: bool,
     /// The line under the mouse. Kept by line, not by seller: going from one straight to the next,
@@ -231,10 +257,14 @@ pub(crate) struct Listings {
     pub(crate) over: Option<usize>,
 }
 
+impl Table {
+    /// The first listing of each line.
+    fn ids(&self) -> impl Iterator<Item = &str> { self.lines.iter().map(|l| self.listings[l.row.members[0]].listing.id.as_str()) }
+}
 impl Listings {
     fn new(search: ListingSearch, query: ListingQuery, columns: Vec<Column>, asked: serde_json::Value, name: String, searched: Vec<StatRow>) -> Listings {
         Listings {
-            search, query, columns, asked, made_at: now_ms().round(), name, searched, gem: Default::default(), now: Results::Current, want: Arc::new(Mutex::new((false, false, Coins::All, 0))), before: None, to_come: None, bulk: false, least: 0, open: HashSet::new(), keep: false, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
+            search, query, columns, asked, made_at: now_ms().round(), name, searched, gem: Default::default(), now: Results::Current, want: Arc::new(Mutex::new((false, false, Coins::All, 0))), before: None, to_come: None, bulk: false, least: 0, open: HashSet::new(), keep: false, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), folding: Folding::default(), rated: false, over: None,
         }
     }
     /// Whose lines are lit.
@@ -550,7 +580,7 @@ impl Panel {
             any_yours: listings.iter().any(|g| worth.your_unit(g.listing.price_amount, &g.listing.price_currency).is_some()), counts,
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
             columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, left_out, marks, ways, keeps, in_coin, bulk_sellers, fewer,
-            all_shops: false, blank, snug: None, no_quality: false, no_sockets: false, terse: Terse::No, tags_need: 0.,
+            narrowed: false, all_shops: false, blank, snug: None, no_quality: false, no_sockets: false, terse: Terse::No, tags_need: 0.,
         };
         table.all_shops = table.listings.iter().all(|g| g.listing.has_fee);
         // With no mods to show there is room for how much is for sale at each price.
@@ -598,9 +628,15 @@ impl Panel {
         // Still too wide: the rated mods are cut shorter.
         let over = (self.used(&table) - self.room()).max(0.);
         table.marks -= over.min(table.marks);
+        let (still, now_here) = (self.tooltip.motion.off(cx), cx.background_executor().now());
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
-        (l.table, l.rated) = (table, rated);
+        let narrowed = matches!(l.now, Results::Narrowed(_));
+        table.narrowed = narrowed;
+        let was = std::mem::replace(&mut l.table, table);
+        l.rated = rated;
+        // Only what the filters here take away or give back folds: a new search's listings come in.
+        if (narrowed || was.narrowed) && !still && !l.table.view.fetching && l.table.columns.len() == was.columns.len() { l.folding.follow(was, &l.table, now_here) } else { l.folding = Folding::default() }
         let settled = l.table.view.result.is_some() && !l.table.view.fetching && l.table.view.then.is_none();
         let starts = wait.is_some() && l.wait.is_none();
         match wait {

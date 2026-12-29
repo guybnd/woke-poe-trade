@@ -126,7 +126,7 @@ struct Kept {
     /// The most prefixes and suffixes one holds.
     holds: (usize, usize),
 }
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Strip { kept: HashMap<&'static str, Kept> }
 
 /// The check the box works on.

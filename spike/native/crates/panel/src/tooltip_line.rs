@@ -146,7 +146,7 @@ impl Panel {
         let ranges = row.ranges.as_ref().map(|r| div().marked(("tip-range", name.1)).absolute().right(px(6.)).top_0().h(px(LINE)).flex().items_center().num(px(11.5)).text_color(c(0x77705f)).whitespace_nowrap().children(places::word(|| format!("range {r}"))).child(r.clone()));
         // Between what stands at the left and the numbers, which would cover its handles. Rings are a slider of their own.
         let sides = (BAR_SIDE.max(left + 7.), wide - at + 10.);
-        let bar = id.zip(row.reach.as_ref()).filter(|_| numbers && after.is_none()).map(|(id, r)| self.line_bar(id, sides, r, row.nums.unwrap_or_default(), row.exact, row.value, lit, cx));
+        let bar = id.zip(row.reach.as_ref()).filter(|_| numbers && after.is_none()).map(|(id, r)| self.line_bar(id, sides, r, row.nums.unwrap_or_default(), row.exact, row.value, lit || self.tooltip.widening && matches!(id, LineId::Row(_)), cx));
         let nums = id.filter(|_| numbers).map(|id| {
             let top = high - (LINE + 18.) / 2.;
             // An empty max would cover the range: with Alt it is in the box the number opens.
@@ -156,7 +156,7 @@ impl Panel {
         let ranges = ranges.map(|r| self.tooltip.motion.came(("range comes", name.1), moves::popover_comes, r));
         let line = line.child(words).children(after).children(tags).children(ranges).children(bar).children(nums);
         let Some(id) = id else { return line.into_any_element() };
-        let slides = numbers && row.reach.is_some();
+        let (slides, exact) = (numbers && row.reach.is_some(), row.exact);
         let line = match id {
             LineId::Row(row) => line
                 // With Alt a click only keeps the tooltip of what it is on.
@@ -173,9 +173,9 @@ impl Panel {
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if !on { this.mouse_left(id, false, cx) }))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 if std::mem::take(&mut this.tooltip.on_bar) || this.under_bar(id, e.position) || e.modifiers.control || e.modifiers.shift { return }
-                if slides { this.grab_line(id, Grab::Line, End::Min, e, None, cx) } else if let LineId::Row(row) = id { this.start_sweep(row) }
+                if slides { let end = this.end_here(id, exact, e); this.grab_line(id, Grab::Line, end, e, None, cx) } else if let LineId::Row(row) = id { this.start_sweep(row) }
             }))
-            .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| if !std::mem::take(&mut this.tooltip.on_bar) && !this.under_bar(id, e.position) && slides { this.grab_line(id, Grab::Line, End::Max, e, None, cx) }))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| if !std::mem::take(&mut this.tooltip.on_bar) && !this.under_bar(id, e.position) && slides { let end = this.end_here(id, exact, e); this.grab_line(id, Grab::Line, end, e, None, cx) }))
             .on_mouse_up(MouseButton::Right, cx.listener(move |this, e: &MouseUpEvent, w, cx| {
                 if this.dragged() || this.under_bar(id, e.position) || this.rate_line(id, e.position, cx) { return }
                 match id { LineId::Row(row) => this.open_menu(row, e.position, cx), LineId::Added(at) => this.open_added_menu(at, e.position, cx), _ => return }
@@ -259,9 +259,10 @@ impl Panel {
         let along = move |this: &mut Panel, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Panel>| {
             let t = bar.get();
             let k = f64::from(f32::from(e.position.x - t.left()) / f32::from(t.size.width).max(1.));
-            // An end that asks for nothing is only taken by its handle, or by the right button.
+            // Of two, the nearer one. An end that asks for nothing is taken from its own half.
             let end = if exact { End::Min } else if e.button == MouseButton::Right { End::Max } else {
-                match (min, max) { (Some(_), Some(_)) if (k - hi).abs() < (k - lo).abs() => End::Max, (None, Some(_)) => End::Max, _ => End::Min }
+                let half = if this.on_right(e.position) { End::Max } else { End::Min };
+                match (min, max) { (Some(_), Some(_)) => if (k - hi).abs() < (k - lo).abs() { End::Max } else { End::Min }, (None, Some(_)) if k >= hi => End::Max, (Some(_), None) if k <= lo => End::Min, _ => half }
             };
             this.grab_line(id, Grab::Bar, end, e, Some(t), cx);
             this.tooltip.on_bar = true;
