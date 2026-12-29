@@ -240,8 +240,12 @@ impl Panel {
         self.cells(t, stale, price.into_any_element(), second.into_any_element(), |w| match w {
             "stack" => right(x.stack_size.map(woke_net::client::number_text)),
             "level" => right(x.item_level.clone()),
-            "gem" => div().px(px(8.)).num(MD).flex().gap(px(3.)).children(x.level.clone()).children(x.corrupt_level.map(|n| div().placed(("corrupt-level", i)).text_color(DOWN).child(format!("+{n}"))
-                .tooltip(tip(format!("{} from the gem, +{n} from corruption", x.level.as_deref().and_then(|l| l.split(|c: char| !c.is_ascii_digit()).next()?.parse::<i64>().ok()).unwrap_or(0) - n as i64))))).into_any_element(),
+            "gem" => {
+                let (own, by) = x.level.as_deref().map(|l| woke_net::trade::listing::level_parts(l, x.corrupt_level)).unwrap_or_default();
+                let said = x.level.as_deref().zip(by.as_ref()).map(|(level, by)| format!("Level {level}: {own} from the gem, {by} from corruption"));
+                div().px(px(8.)).num(MD).flex().gap(px(3.)).child(own)
+                    .children(by.zip(said).map(|(by, said)| div().placed(("corrupt-level", i)).text_color(DOWN).child(by).tooltip(tip(said)))).into_any_element()
+            }
             "quality" => div().w_full().flex().justify_end().px(px(8.)).num(MD).text_color(c(0x60a5fa)).children(x.quality.clone()).into_any_element(),
             "sockets" if !line.dots.is_empty() => div().placed(("sockets", i)).tooltip(tip(socket_summary(&x.listed_item))).child(Self::dots(&line.dots)).into_any_element(),
             "sockets" => {
