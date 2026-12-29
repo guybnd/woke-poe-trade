@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { asked, put, spare } from './dev.mjs'
+import { asked, home, put, spare } from './dev.mjs'
 import { pick, settings } from './dev-start.mjs'
 
 const [A, B, C, D] = [1, 2, 3, 4].map(n => `20270101-00000${n}`), FILES = 'files-0123456789ab'
@@ -36,6 +36,18 @@ test('versions come, open and go back, and only those in use stay', () => {
   comes(d, D); put(d)
   assert.deepEqual(spare(d), [])
   assert.ok(!fs.existsSync(path.join(d, A)) && fs.existsSync(path.join(d, B)) && fs.existsSync(path.join(d, 'data/config.json')))
+  fs.rmSync(d, { recursive: true })
+})
+
+test('it goes to the dev copy that runs, then to the one that ran last', () => {
+  const d = made(), [mine, other, note] = ['mine', 'other', 'note'].map(n => path.join(d, n))
+  const installed = path.join(d, 'installed/woke-app.exe'), runs = path.join(other, A, 'woke-app.exe')
+  assert.equal(home(mine, [installed], note), mine)
+  write(path.join(other, 'current.json'), '{}'); write(path.join(d, 'current.json'), '{}')
+  assert.equal(home(mine, [installed, runs], note), other)
+  assert.equal(home(mine, [], note), other)
+  fs.rmSync(other, { recursive: true })
+  assert.equal(home(mine, [], note), mine)
   fs.rmSync(d, { recursive: true })
 })
 
