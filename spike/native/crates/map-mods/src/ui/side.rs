@@ -38,27 +38,22 @@ impl MapModsWindow {
         std::iter::once(card).chain(more).map(|d| d.flex_none().into_any_element()).collect()
     }
     fn search_card(&mut self, n: &Now, list: List, s: &Search, w: &mut Window, cx: &mut Context<Self>) -> Div {
-        let (bad, trim) = if list.poe2() { let k = if list == List::Tablets { "tablet" } else { "waystone" }; (n.own.bad(k), n.own.trim(k)) } else { let o = n.own.options(list.mode()); (o.bad, o.trim) };
+        let (bad, trim) = if list.poe2() { (n.own.bad("waystone"), n.own.trim("waystone")) } else { let o = n.own.options(list.mode()); (o.bad, o.trim) };
         let folder = match list { List::Maps => "Maps", List::Heist => "Heist", List::Charts => "Charts", List::Waystones => "Waystones", List::Tablets => "Tablets" };
-        // Another search is another thing to save, and another tab another folder.
-        if self.saving.as_ref().is_some_and(|x| x.text != s.text || x.folder != folder) { self.saving = None }
+        self.keep_saving(s, folder);
         let sides: [(bool, &'static str, Option<char>, Rgba); 2] = match list {
             List::Waystones => [(false, "Waystones to run", None, GOLD_HI), (true, "Waystones to skip", None, GOLD_HI)],
-            List::Tablets => [(false, "Tablets to use", None, GOLD_HI), (true, "Tablets to skip", None, GOLD_HI)],
             _ => [(false, "Maps to run", None, GOLD_HI), (true, "Maps to skip", None, GOLD_HI)],
         };
         let light = { let tell = n.tell.clone(); segmented("highlight", bad, &sides, on(move |to: bool, _: &mut Window, _: &mut App| tell(Do::Bad(list, to)))) };
         let none = if matches!(list, List::Maps | List::Waystones) { "Rate mods or set a minimum" } else { "Rate mods to build a search" };
-        let tone = if s.too_long { DOWN } else { UP };
-        let long = s.len();
-        let bar = div().flex().items_center().gap(px(8.)).num(XS).child(meter(long as f32 / MAX_SEARCH as f32, 3., tone))
-            .child(div().id("length").flex_none().text_color(if s.too_long { DOWN } else { DIM }).child(format!("{long}/{MAX_SEARCH}")).tooltip(tip(format!("{long} of the {MAX_SEARCH} characters the stash search box takes"))));
-        let text = well(false).placed("stash-search").flex().flex_col().gap(px(5.)).px(px(8.)).pt(px(6.)).pb(px(4.)).when(s.too_long, |d| d.border_color(Rgba { a: 0.6, ..DOWN })).child(code(&s.text, none)).child(bar);
-        part(true).child(div().flex().flex_col().items_start().gap(px(5.)).child(group("Stash search")).child(light)).child(text).children(self.problems(list, s, cx))
-            .child(if self.saving.is_some() { self.save_box(n, w, cx).into_any_element() } else { self.actions(n, list, s, trim, folder, cx).into_any_element() })
+        let text = self.search_text(s, none);
+        let name = if list.poe2() { folder.to_owned() } else { let p = &n.own.set.profile().name; format!("{folder}: {}", if p.is_empty() { "Unnamed" } else { p }) };
+        part(true).child(div().flex().flex_col().items_start().gap(px(5.)).child(group("Stash search")).child(light)).child(text).children(self.problems(s, cx))
+            .child(if self.saving.is_some() { self.save_box(n, w, cx).into_any_element() } else { self.actions(n, list, s, Some(trim), name, folder, cx).into_any_element() })
     }
     /// What doesn't fit, and what can't be found.
-    fn problems(&self, list: List, s: &Search, cx: &mut Context<Self>) -> Option<Div> {
+    pub(super) fn problems(&self, s: &Search, cx: &mut Context<Self>) -> Option<Div> {
         if !s.too_long && s.dropped.is_empty() && s.missing.is_empty() { return None }
         let row = div().flex().flex_wrap().items_center().gap(px(5.));
         let row = if s.too_long {
@@ -66,11 +61,7 @@ impl MapModsWindow {
                 let key = key.to_owned();
                 pill(("biggest", i), None).cursor_pointer().reach_row().hover(|s| s.text_color(FG).border_color(LINE_STRONG)).child(div().min_w_0().max_w(px(150.)).truncate().child(key.replace('#', "N"))).child(div().num(XS).child(cost(token).to_string()))
                     .tooltip(tip(format!("{key}\nSearched as \"{token}\", {} characters. Click to show it in the list", cost(token))))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        // The search has the ratings of every kind of tablet.
-                        if list == List::Tablets { this.feature.act(Do::Tablet(None)) }
-                        this.list_all(&key, cx);
-                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| this.list_all(&key, cx)))
             }))
         } else if !s.dropped.is_empty() {
             row.child(pill("trimmed", Some(WARN)).cursor_pointer().reach_row().child(icon('\u{f0c4}', XS)).child(format!("{} trimmed", s.dropped.len())).tooltip(tip(format!("Left out to fit:\n{}\n\nClick to list them", s.dropped.join("\n"))))
@@ -78,26 +69,28 @@ impl MapModsWindow {
         } else { row };
         Some(row.when(!s.missing.is_empty(), |d| d.child(pill("missing", Some(WARN)).child(warn()).child(format!("{} can't be searched", s.missing.len())).tooltip(tip(format!("No unique text found for:\n{}", s.missing.join("\n")))))))
     }
-    fn actions(&self, n: &Now, list: List, s: &Search, trim: bool, folder: &'static str, cx: &mut Context<Self>) -> Div {
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn actions(&self, n: &Now, list: List, s: &Search, trim: Option<bool>, name: String, folder: &'static str, cx: &mut Context<Self>) -> Div {
         let off = s.is_empty();
         let (copy, paste, save) = (s.text.clone(), s.text.clone(), s.text.clone());
-        let (tell, trimmed) = (n.tell.clone(), n.tell.clone());
+        let tell = n.tell.clone();
         // PoE 1's key types the maps' search, whichever tab is open.
-        let key = key_of(&n.own.raw["regexHotkey"]).filter(|_| list.poe2() || list == List::Maps);
+        let key = key_of(&n.own.raw["regexHotkey"]).filter(|_| if list == List::Tablets { self.tablets.is_own() } else { list.poe2() || list == List::Maps });
         let how = if list.poe2() { "When the search is too long, leave out wanted mods first, then avoided ones, longest first" } else { "When the search is too long, leave out wanted mods first, then avoided mods that aren't in a preset, longest first" };
-        let words = format!("Trim to fit: {}. {how}", if trim { "on" } else { "off" });
-        let name = if list.poe2() { folder.to_owned() } else { let p = &n.own.set.profile().name; format!("{folder}: {}", if p.is_empty() { "Unnamed" } else { p }) };
+        let words = |trim: bool| format!("Trim to fit: {}. {how}", if trim { "on" } else { "off" });
         // With a key on Paste they are too wide for one line.
         div().flex().flex_wrap().items_center().gap(px(6.))
             .child(small("copy", Some(if self.copied.is_some() { '\u{f00c}' } else { '\u{f0c5}' }), "Copy", off).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.copy(&copy, cx)))))
             .child(small("paste", Some('\u{f002}'), "Paste", off).children(key).tooltip(tip("Paste in stash: type it into the open stash's search box")).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Paste(paste.clone())))))
             .child(ghost("save").child(icon('\u{f02e}', XS)).child("Save…").tooltip(tip("Keep this search in the Regex library")).when(off, |d| d.opacity(0.45).cursor_default()).when(!off, |d| d.on_click(cx.listener(move |this, _, w, cx| this.start_save(&save, &name, folder, w, cx)))))
-            .child(div().placed("trim").ml_auto().flex().flex_none().items_center().justify_center().w(px(26.)).h(px(24.)).rounded(px(2.)).border_1().cursor_pointer().reach_row().map(|d| if trim { d.text_color(GOLD_HI).bg(CHIP_ON).border_color(FRAME_HI) } else { d.text_color(DIM).bg(CHIP_GROUND).border_color(CHIP_LINE) })
-                .hover(|s| s.border_color(FRAME_HI)).child(icon('\u{f0c4}', XS)).tooltip(tip(words)).on_click(move |_, _, _| trimmed(Do::Trim(list, !trim))))
+            .children(trim.map(|trim| div().placed("trim").ml_auto().flex().flex_none().items_center().justify_center().w(px(26.)).h(px(24.)).rounded(px(2.)).border_1().cursor_pointer().reach_row().map(|d| if trim { d.text_color(GOLD_HI).bg(CHIP_ON).border_color(FRAME_HI) } else { d.text_color(DIM).bg(CHIP_GROUND).border_color(CHIP_LINE) })
+                .hover(|s| s.border_color(FRAME_HI)).child(icon('\u{f0c4}', XS)).tooltip(tip(words(trim))).on_click(cx.listener(move |this, _, _, cx| this.set_trim(list, !trim, cx)))))
     }
 
     // ---- into the Regex library ----
 
+    /// Another search is another thing to save, and another tab another folder.
+    pub(super) fn keep_saving(&mut self, s: &Search, folder: &str) { if self.saving.as_ref().is_some_and(|x| x.text != s.text || x.folder != folder) { self.saving = None } }
     fn start_save(&mut self, text: &str, name: &str, folder: &'static str, w: &mut Window, cx: &mut Context<Self>) {
         let Some(n) = self.now() else { return };
         let existing = library::name_of(&n.s.settings, self.at.poe2, text);
@@ -121,12 +114,18 @@ impl MapModsWindow {
         let name = x.name.read(cx).text().trim().to_owned();
         if name.is_empty() { return }
         let over = self.saved(&n, x, cx).1;
-        let text = x.text.clone();
-        (n.tell)(if x.existing.is_some() { Do::Rename { text, name } } else if let Some(at) = over { Do::Overwrite(at, text) } else { Do::Save { name, text, folder: x.folder } });
+        let (text, folder) = (x.text.clone(), x.folder);
+        let of = text.clone();
+        (n.tell)(if x.existing.is_some() { Do::Rename { text, name } } else if let Some(at) = over { Do::Overwrite(at, text) } else { Do::Save { name, text, folder } });
+        if folder == "Tablets" && let Some(made) = self.made_of(&n) {
+            (n.tell)(Do::Made(of, made));
+            // Switched off, nothing was saved: it's all still here.
+            if library::is_on(&n.s.settings) { self.let_go() }
+        }
         self.saving = None;
         cx.notify();
     }
-    fn save_box(&self, n: &Now, w: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn save_box(&self, n: &Now, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let Some(x) = &self.saving else { return div() };
         let (all, over) = self.saved(n, x, cx);
         let (what, verb) = if x.existing.is_some() { ("Rename", "Rename") } else if over.is_some() { ("Overwrite", "Overwrite") } else { ("Save as", "Save") };

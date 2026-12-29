@@ -8,6 +8,8 @@ mod mods;
 mod planner;
 mod rows;
 mod side;
+mod tablet_looks;
+mod tablets;
 
 pub use card::MapCheckWindow;
 use crate::bonus::Bonus;
@@ -45,7 +47,7 @@ impl Tab {
 pub(crate) enum Filter { All, Rated, Danger, Rewards, Trimmed, Down, Up }
 /// What the list is of. Another one, and its order is made anew.
 #[derive(Clone, Debug, PartialEq)]
-struct View { tab: Tab, filter: Filter, sort: Option<Bonus>, typed: String, t17: bool, profile: u32, tablet: Option<String>, goal: String }
+struct View { tab: Tab, filter: Filter, sort: Option<Bonus>, typed: String, t17: bool, profile: u32, goal: String }
 
 pub struct MapModsWindow {
     at: At,
@@ -75,6 +77,7 @@ pub struct MapModsWindow {
     flash: Option<Task<()>>,
     right: ScrollHandle,
     plan: ScrollHandle,
+    tablets: tablets::Tablets,
 }
 impl EventEmitter<Say> for MapModsWindow {}
 impl Focusable for MapModsWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
@@ -91,7 +94,7 @@ impl MapModsWindow {
         cx.observe(&find, |_, _, cx| cx.notify()).detach();
         MapModsWindow {
             at, told: feature.state().and_then(|s| s.note.as_ref().map(|n| n.n)).unwrap_or(0), feature, focus: cx.focus_handle(), seen: false, tab: Tab::Mods(List::Maps), find, filter: Filter::All, sort: None, order: Ratings::default(), view: None, anew: None,
-            rows: Rows::default(), made: None, wantable: vec![], counts: (0, 0), saving: None, copied: None, flash: None, right: ScrollHandle::new(), plan: ScrollHandle::new(),
+            rows: Rows::default(), made: None, wantable: vec![], counts: (0, 0), saving: None, copied: None, flash: None, right: ScrollHandle::new(), plan: ScrollHandle::new(), tablets: Default::default(),
         }
     }
     /// What there is to show, unless you have just gone to the other game.
@@ -109,6 +112,7 @@ impl MapModsWindow {
     fn to_tab(&mut self, to: Tab, cx: &mut Context<Self>) {
         if self.at.poe2 { self.feature.act(Do::Tab(to.key())) } else { self.tab = to }
         self.list_all("", cx);
+        self.tablets.sort_anew();
     }
     /// The whole list again, or what these words find in it.
     fn list_all(&mut self, find: &str, cx: &mut Context<Self>) {
@@ -146,7 +150,7 @@ impl MapModsWindow {
             let trials = n.own.raw["poe2"]["trials"]["ratings"].as_object().map_or(0, |o| o.len());
             return vec![
                 count(tab(Tab::Mods(List::Waystones), "Waystones").title("Waystone mods: rate them, see what each adds, and search the stash"), set.waystone.ratings.iter().count()),
-                count(tab(Tab::Mods(List::Tablets), "Tablets").title("Precursor tablet mods, by tablet type"), set.tablet.ratings.iter().count()),
+                count(tab(Tab::Mods(List::Tablets), "Tablets").title("Precursor tablet mods, by tablet type"), n.own.raw["poe2"]["tablet"]["ratings"].as_object().map_or(0, |o| o.values().filter(|r| **r != "ok").count())),
                 tab(Tab::Planner, "Planner").title("Pick a reward, tick the waystone mods that add it, and search for waystones with enough of them"),
                 tab(Tab::Juice, "Juice").title("Tablet and waystone mods by what you want more of"),
                 count(tab(Tab::Trials, "Trials").title("Trial of Chaos modifiers and Sekhemas afflictions: rate their danger for your build"), trials),
@@ -165,7 +169,7 @@ impl MapModsWindow {
 
 impl Body for MapModsWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Map mods", picture: Some(PICTURE), width: 960., tall: Tall::Share(0.85), least: (760., 360.) } }
+    fn spec(poe2: bool) -> Spec { Spec { title: "Map mods", picture: Some(PICTURE), width: if poe2 { 1152. } else { 960. }, tall: Tall::Share(0.85), least: (760., 360.) } }
     fn first(_: bool) -> Value { let mut w = json!({}); shared::set_up(&mut w); w }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let Some(n) = self.now() else { return Head::default() };
@@ -184,7 +188,7 @@ impl Body for MapModsWindow {
         if let Some(t) = to["tab"].as_str() {
             let mods = |poe1| Tab::Mods(if self.at.poe2 { List::Waystones } else { poe1 });
             // The other game's tabs have none here.
-            let to = match t { "maps" => Some(mods(List::Maps)), "heist" => Some(mods(List::Heist)), "charts" => Some(mods(List::Charts)), "planner" => Some(Tab::Planner), k @ ("juice" | "trials" | "expedition") if self.at.poe2 => Some(Tab::of(k)), _ => None };
+            let to = match t { "maps" => Some(mods(List::Maps)), "heist" => Some(mods(List::Heist)), "charts" => Some(mods(List::Charts)), "planner" => Some(Tab::Planner), "tablets" if self.at.poe2 => Some(Tab::Mods(List::Tablets)), k @ ("juice" | "trials" | "expedition") if self.at.poe2 => Some(Tab::of(k)), _ => None };
             if let Some(to) = to { self.to_tab(to, cx) }
         }
         if to["spot"] == "poe2-presets" { self.feature.act(Do::Fold(true)) }
@@ -192,13 +196,14 @@ impl Body for MapModsWindow {
     fn shown(&mut self, on: bool, cx: &mut Context<Self>) {
         self.seen = on;
         self.feature.act(Do::Window(on));
-        if on { self.view = None } else { self.made = None }
+        if on { self.view = None; self.tablets.sort_anew() } else { self.made = None }
         self.hear(cx);
         cx.notify();
     }
     fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.saving.take().is_some() { cx.notify(); return true }
         if !self.find.read(cx).text().is_empty() { self.find.update(cx, |f, cx| f.set("", cx)); return true }
+        if self.now().is_some_and(|n| self.on_tablets(&n)) && self.tablets.back_out() { cx.notify(); return true }
         false
     }
     fn search_box(&self) -> Option<Entity<Field>> { self.now().filter(|n| !matches!(self.tab(&n.own), Tab::Planner | Tab::Juice)).map(|_| self.find.clone()) }
@@ -214,6 +219,7 @@ impl Render for MapModsWindow {
         let pick = on(move |to: Tab, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.to_tab(to, cx)); });
         let head = div().flex_none().px(px(8.)).pt(px(8.)).bg(ca(0, 0.18)).child(tabs("map-mods-tabs", &at, self.tabs_of(&n), woke_ui::look::art(self.at.poe2), pick, w, cx));
         let (left, right): (AnyElement, Option<Vec<AnyElement>>) = match at {
+            Tab::Mods(List::Tablets) => (self.tablets(&n, w, cx), Some(self.tablets_side(&n, w, cx))),
             Tab::Mods(l) => (self.mods(&n, l, w, cx), Some(self.mods_side(&n, l, w, cx))),
             Tab::Planner => { let (a, b) = self.planner(&n, w, cx); (a, Some(vec![b])) }
             Tab::Expedition => (self.expedition(&n, w, cx), Some(vec![self.expedition_side(&n)])),

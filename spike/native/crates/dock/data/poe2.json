@@ -709,6 +709,18 @@
    "show": true
   },
   {
+   "id": "tablet-mods-must",
+   "since": "2.0.6",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-map-mods",
+   "goto": "tablets",
+   "name": "Map mods",
+   "note": "New: tablet mods by mechanic, with Must, Best and Good. Ctrl-click a few for a search of just those",
+   "show": true
+  },
+  {
    "id": "last-searches",
    "since": "2.0.4",
    "games": [
@@ -1336,6 +1348,11 @@
    "art": "/images/maven-witness.png",
    "fa": "fa-skull"
   },
+  "woke-map-mods": {
+   "name": "",
+   "art": null,
+   "fa": "fa-map"
+  },
   "price-check": {
    "name": "",
    "art": null,
@@ -1375,11 +1392,6 @@
    "name": "",
    "art": null,
    "fa": "fa-diagram-project"
-  },
-  "woke-map-mods": {
-   "name": "",
-   "art": null,
-   "fa": "fa-map"
   }
  },
  "modules": [
