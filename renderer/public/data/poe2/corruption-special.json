@@ -1,5 +1,5 @@
 {
- "source": "poe2db.tw (Vaal Cultivation Orb, Orbs of Sacrifice, Headhunter pages), saved 2026-12-16",
+ "source": "poe2db.tw (Vaal Cultivation Orb, Orbs of Sacrifice, Headhunter pages), saved 2026-12-16; the Vaal Cultivation Orb's again 2026-12-29, without what patch 1.0.0's notes took out",
  "cultivation": {
   "Greed's Embrace": [
    "100% reduced Presence Area of Effect",
@@ -110,7 +110,8 @@
   "Atziri's Acuity": [
    "+(100-150) to maximum Energy Shield",
    "(5-10)% increased maximum Life",
-   "(30-50)% increased chance to inflict Bleeding"
+   "(30-50)% increased Magnitude of Bleeding you inflict",
+   "(20-25)% increased amount of Life Leeched"
   ],
   "Snakebite": [
    "(30-40)% increased Duration of Poisons you inflict when you've consumed a Frenzy Charge Recently",
@@ -146,7 +147,6 @@
   ],
   "Doryani's Prototype": [
    "Damage Penetrates (10-20)% Lightning Resistance",
-   "(-60-60)% to Lightning Resistance",
    "Your Hits can Penetrate Elemental Resistances down to a minimum of -50%",
    "+(260-400) to Armour"
   ],
@@ -182,8 +182,8 @@
   "Rathpith Globe": [
    "(8-15)% increased Life Cost Efficiency",
    "Non-Channelling Spells have 3% increased Magnitude of Ailments per 100 maximum Life",
-   "Non-Channelling Skills have 3% increased Spell Critical Hit Chance per 100 maximum Mana",
-   "Non-Channelling Skills deal 6% increased Spell Damage per 100 maximum Mana"
+   "Lose 4% of maximum Life per second\n7% increased Damage over Time per 100 maximum Life\n3% increased Decay inflicted per 100 maximum Life",
+   "Lose 4% of maximum Life per second\nMinions have 2% increased Critical Hit Chance per 100 of your maximum Life\nMinions deal 7% increased Damage per 100 of your maximum Life"
   ],
   "Drillneck": [
    "(16-24)% increased Projectile Speed",
@@ -283,6 +283,32 @@
    "+(2-4)% to Critical Hit Chance",
    "Adds (41-47) to (53-61) Physical Damage",
    "Gain (25-40)% of Damage as Extra Fire Damage"
+  ],
+  "Zalatl's Ire": [
+   "Lightning Damage from Hits Contributes to Freeze Buildup instead of Shock Chance",
+   "Skills have a (1-100)% longer Perfect Timing window",
+   "Gain (1-100)% of Damage as Extra Lightning Damage against Frozen targets",
+   "Gain (1-50)% of Damage as Extra Lightning Damage",
+   "(1-100)% chance to inflict Exposure on Hit"
+  ],
+  "Viper's Pledge": [
+   "Regenerate (1-3)% of maximum Life per second",
+   "(24-36)% increased Projectile Speed",
+   "(6-12)% increased maximum Life",
+   "(30-50)% increased Magnitude of Bleeding you inflict",
+   "+(70-100) to maximum Life",
+   "(12-24)% increased Life Cost Efficiency",
+   "(20-28)% increased Attack Speed",
+   "Adds (29-47) to (59-79) Physical Damage",
+   "Eat a Soul when you Hit a Unique Enemy, no more than once every 0.5 seconds"
+  ],
+  "Collapsing Horizon": [
+   "(20-28)% increased Attack Speed",
+   "(30-50)% increased Magnitude of Bleeding you inflict"
+  ],
+  "Spiteful Floret": [
+   "Regenerate (1.5-3)% of maximum Life per second",
+   "(30-50)% increased Magnitude of Bleeding you inflict"
   ]
  },
  "upgrades": [
