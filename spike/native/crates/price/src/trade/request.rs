@@ -90,7 +90,7 @@ impl Query {
     fn at_least(&mut self, group: &str, key: &str, chip: Option<FilterNumeric>, cap: bool) {
         let Some(chip) = chip.filter(|c| !c.disabled) else { return };
         self.number(group, key, "min", chip.value);
-        if let Some(max) = js::truthy(chip.max).filter(|_| cap) {
+        if let Some(max) = chip.max.filter(|_| cap) {
             self.number(group, key, "max", max);
         }
     }

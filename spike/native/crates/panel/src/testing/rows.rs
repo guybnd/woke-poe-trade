@@ -53,6 +53,40 @@ fn the_keys_of_a_number_box(cx: &mut TestAppContext) {
     }
 }
 
+/// A max alone is searched, 0 too, and so is a max typed under the min: Search is pressed with the keyboard still in the box.
+#[gpui::test]
+fn search_keeps_the_max(cx: &mut TestAppContext) {
+    use super::tooltip::{draw, sent, styled};
+    use crate::numbers::{Num, NumberBox};
+    cx.update(woke_ui::text_input::bind_keys);
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+        let mut o = styled(game, name, cx);
+        o.cx.update(|w, _| w.activate_window());
+        let mut tried = 0;
+        for (n, key) in [(Num::ItemLevel, "ilvl"), (Num::Quality, "quality"), (Num::Links, "links")] {
+            if o.panel.read_with(o.cx, |p, _| p.num(n)).is_none() { continue }
+            tried += 1;
+            let [min, max] = [false, true].map(|max| NumberBox::Head(n, max));
+            let asked = |o: &Open| { let all = sent(o); let groups = all["query"]["filters"].as_object().unwrap(); groups.values().find_map(|g| g["filters"].get(key)).map(|f| (f["min"].as_f64(), f["max"].as_f64())) };
+            for (typed_in, keys, wants) in [(min, "ctrl-a backspace", (Some(0.), Some(6.))), (max, "ctrl-a 2", (Some(2.), Some(2.))), (max, "ctrl-a 0", (Some(0.), Some(0.)))] {
+                o.panel.update(o.cx, |p, cx| { p.set_number(min, Some(6.), cx); p.set_number(max, Some(6.), cx) });
+                draw(&mut o);
+                o.panel.update_in(o.cx, |p, w, cx| { use gpui::Focusable; let f = p.boxes[&typed_in].0.focus_handle(cx); w.focus(&f, cx) });
+                o.cx.run_until_parked();
+                o.cx.simulate_keystrokes(keys);
+                o.cx.run_until_parked();
+                o.panel.update(o.cx, |p, cx| p.search(false, false, cx));
+                draw(&mut o);
+                assert_eq!(asked(&o), Some(wants), "{game:?}: {key}, {keys}");
+            }
+            // Neither end: it asks for nothing, so it's off.
+            o.panel.update(o.cx, |p, cx| { p.set_number(max, None, cx); p.boxes[&min].0.clone().update(cx, |f, cx| f.set_value(None, cx)); p.search(false, false, cx) });
+            assert_eq!(asked(&o), None, "{game:?}: {key}");
+        }
+        assert!(tried > 0, "{game:?}");
+    }
+}
+
 /// A right click on a mod and its Never, then Escape: the menu goes, and the next one gets out to the window that
 /// shuts the check. With Shift counted as held (`vendor/gpui_platform_windows/src/held.rs`) only the menu went.
 #[gpui::test]

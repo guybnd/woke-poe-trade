@@ -1,0 +1,1 @@
+- Price check: Search keeps a max you set without a min, for item level, quality, links and the other numbers of the item. It switched them off. A max of 0 is searched too, and a max typed under the min stays as you typed it.
