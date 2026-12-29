@@ -1,4 +1,4 @@
-//! What moves in the tooltip look, all of it short: a light that glides to what is picked, a line that fills in,
+//! What moves in the tooltip look, all of it short: a light that glides to what is picked, a line that lights up,
 //! a number that ticks or counts. What a first drawing shows is just there, and nothing changes its place for it.
 //! With animations off nothing of this is done.
 use super::numbers::NumberBox;
@@ -15,7 +15,7 @@ use woke_ui::theme::*;
 const fn ms(n: u64) -> Duration { Duration::from_millis(n) }
 const GLIDE: Duration = ms(180);
 const FADE: Duration = ms(140);
-const FILLS: Duration = ms(220);
+const FLARE: Duration = ms(500);
 const TICKS: Duration = ms(130);
 const COUNTS: Duration = ms(260);
 
@@ -34,6 +34,12 @@ impl Fill {
     }
     fn edge(self, b: Bounds<Pixels>, w: &mut Window) {
         let ink = match self { Fill::Wanted => ACCENT, Fill::Any => ANY_LINE, Fill::Not => MOD_CORRUPTED };
+        w.paint_quad(fill(Bounds { size: size(px(3.), b.size.height), ..b }, ink));
+    }
+    /// What a line has over its ground the moment it's picked, all of it gone soon after.
+    fn flare(self, b: Bounds<Pixels>, w: &mut Window) {
+        let ink = match self { Fill::Wanted => c(0xffd98a), Fill::Any => c(0x7fe0d6), Fill::Not => c(0xff8a78) };
+        w.paint_quad(fill(b, linear_gradient(90., linear_color_stop(gpui::Rgba { a: 0.34, ..ink }, 0.), linear_color_stop(gpui::Rgba { a: 0.04, ..ink }, 0.8))));
         w.paint_quad(fill(Bounds { size: size(px(3.), b.size.height), ..b }, ink));
     }
 }
@@ -100,31 +106,30 @@ impl Motion {
         (l.way.as_ref().map(|w| w.0.clone()), l.gone.clone())
     }
 
-    /// The ground of a line: it fills in from the left as the line is picked, and fades as it's let go.
+    /// The ground of a line: it lights up as the line is picked and settles, and fades as it's let go.
     pub fn fill(self: &Rc<Self>, id: Option<LineId>, now: Option<Fill>) -> impl IntoElement + use<> {
         let me = self.clone();
         canvas(|_, _, _| (), move |b, _, w, cx| {
-            let (comes, was) = id.map_or((None, None), |id| me.filled(id, now, b, cx));
+            let (comes, was) = id.map_or((None, None), |id| me.filled(id, now, cx));
             if let Some((was, m)) = was { w.with_moving(&m, |w| { was.paint(b, w); was.edge(b, w) }) }
             let Some(now) = now else { return };
             match comes {
-                Some((sweep, edge)) => { w.with_glide(&sweep, b, |w| now.paint(b, w)); w.with_moving(&edge, |w| now.edge(b, w)) }
+                Some((comes, flare)) => { w.with_moving(&comes, |w| { now.paint(b, w); now.edge(b, w) }); w.with_moving(&flare, |w| now.flare(b, w)) }
                 None => { now.paint(b, w); now.edge(b, w) }
             }
         }).absolute().top_0().left_0().size_full()
     }
-    fn filled(&self, id: LineId, now: Option<Fill>, b: Bounds<Pixels>, cx: &App) -> (Option<(Moving, Moving)>, Option<(Fill, Moving)>) {
+    fn filled(&self, id: LineId, now: Option<Fill>, cx: &App) -> (Option<(Moving, Moving)>, Option<(Fill, Moving)>) {
         let mut all = self.fills.borrow_mut();
         let first = !all.contains_key(&id);
         let f = all.entry(id).or_default();
         let was = std::mem::replace(&mut f.now, now);
         if cx.reduce_motion() { (f.comes, f.was) = (None, None) }
         else if !first && was != now {
-            let from = Bounds { size: size(b.size.width * 0.08, b.size.height), ..b };
-            f.comes = now.map(|_| (Moving::new().glide(from, b, FILLS, ease).fade(0.3, 1., FADE, evenly), Moving::new().fade(0., 1., FADE, evenly)));
+            f.comes = now.map(|_| (Moving::new().fade(0., 1., FADE, evenly), Moving::new().fade(1., 0., FLARE, ease)));
             f.was = was.map(|was| (was, Moving::new().fade(1., 0., FADE, evenly)));
         }
-        f.comes.take_if(|(m, _)| m.done(cx));
+        f.comes.take_if(|(_, m)| m.done(cx));
         f.was.take_if(|(_, m)| m.done(cx));
         (f.comes.clone(), f.was.clone())
     }

@@ -94,8 +94,8 @@ fn seat(row: &TipRow, wide: f32, at: f32, w: &Window) -> (Rc<Rich>, f32) {
     // The same whether it is picked or not: a click doesn't move or wrap the words.
     let right = if row.nums.is_some() && !row.head { at } else { wide - row.ranges.as_ref().map_or(4., |r| range_width(r, w) + 10.) } - 6.;
     let one = LINE * gpui::text_scale() * 1.5;
-    // On one line if a slightly smaller text gets it there.
-    let most = wide - 108. - more;
+    // On one line if a slightly smaller text gets it there, and no wider than it can still shrink to beside Alt's ranges.
+    let most = wide - 130. - more;
     let mut size = 15.;
     let mut text = sized(size, most);
     if text.h > one && let Some((s, t)) = [14.5, 14., 13.5].into_iter().map(|s| (s, sized(s, most))).find(|t| t.1.h < one) { (size, text) = (s, t) }

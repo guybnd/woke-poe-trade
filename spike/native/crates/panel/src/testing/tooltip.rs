@@ -934,6 +934,29 @@ fn a_click_moves_what_it_changes(cx: &mut TestAppContext) {
     }
 }
 
+/// The plain strip over the item holds all of the title bar, side by side, whatever the league is called.
+#[gpui::test]
+fn the_strip_has_everything_side_by_side(cx: &mut TestAppContext) {
+    for (game, name, _, _) in RARES {
+        let mut o = styled(game, name, cx);
+        for step in ["moved", "craft"] { o.step(step) }
+        for league in ["Standard", "Ruthless SSF Hardcore Conquerors of Wraeclast"] {
+            o.panel.update(o.cx, |p, cx| { p.title = league.into(); cx.notify() });
+            draw(&mut o);
+            let rate = spot(&mut o, "divine-rate");
+            assert!(rate.is_some() || league != "Standard", "{game:?}: the rate");
+            let all = ["pin", "dock", "league"].map(|n| (n, place(&mut o, n))).into_iter().chain(rate.map(|b| ("divine-rate", b))).chain(["craft", "look", "close"].map(|n| (n, place(&mut o, n)))).collect::<Vec<_>>();
+            for two in all.windows(2) { assert!(two[0].1.right() <= two[1].1.left() && two[1].1.bottom() <= px(30.), "{game:?} {league}: {two:?}") }
+            assert!(all[all.len() - 1].1.right() <= px(700.));
+        }
+        for (menu, at) in [("league", place(&mut o, "league")), ("look", place(&mut o, "look"))] {
+            click(&mut o, at.center(), MouseButton::Left);
+            assert!(!o.panel.read_with(o.cx, |p, _| p.frame_shut()), "{game:?}: {menu}");
+            click(&mut o, at.center(), MouseButton::Left);
+        }
+    }
+}
+
 /// Beside Corrupted: lit on a sanctified item, and a click away on any other of PoE 2.
 #[gpui::test]
 fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
