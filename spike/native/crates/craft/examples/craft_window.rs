@@ -306,10 +306,42 @@ fn play(out: PathBuf, poe2: bool) {
     p.r.shot("weapon");
     p.speed("a weapon");
     if poe2 { poe2_only(&mut p, &all) }
+    corrupts(&mut p, &all);
     let _ = &p.app;
 }
 /// The card's order of the item's mods: prefixes, then suffixes.
 fn woke_craft_card_order(b: &Bench) -> Vec<usize> { let mut o: Vec<usize> = (0..b.item.mods.len()).collect(); o.sort_by_key(|n| b.item.mods[*n].side == woke_craft::pool::Gen::Suffix); o }
+/// What a Vaal Orb does to a few items only, before and after.
+fn corrupts(p: &mut Play, all: &[String]) {
+    let poe2 = p.r.tag == "poe2";
+    let data = woke_core::data::GameData::load(&public(), if poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap();
+    let press = |p: &mut Play, orb: &str, name: &str, f: &dyn Fn(&Bench) -> bool| {
+        p.h.act(Do::LetGo);
+        p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none()));
+        p.hand(orb, |r| r.click(&format!("orb-{orb}")), |b| b.held);
+        p.r.shot(&format!("{name}-held"));
+        for _ in 0..600 {
+            let b = p.makes(orb, |r| r.key("space"));
+            if f(&b) { p.r.shot(&format!("{name}-after")); return }
+            p.makes("undo", |r| r.click("undo"));
+        }
+        panic!("{orb}: never")
+    };
+    let mut unique = |p: &mut Play, name: &str| {
+        p.h.act(Do::Entry(data.items_by_ref(woke_core::Namespace::Unique, name).unwrap()[0].clone()));
+        p.until(name, |s| s.bench.as_ref().is_some_and(|b| b.item.name == name));
+    };
+    unique(p, "Headhunter");
+    if poe2 {
+        press(p, "vaal", "headhunter", &|b| b.item.enchant.as_ref().is_some_and(|e| e.starts_with("When stealing")));
+        unique(p, "Guiding Palm of the Heart");
+        press(p, "vaal", "palm", &|b| b.item.name == "Palm of the Dreamer");
+    } else {
+        press(p, "volatile", "volatile", &|b| b.item.gone.is_some());
+        p.copy(&find(all, &["Item Class: Jewels", "Rarity: Rare", "Cobalt Jewel", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified"]));
+        press(p, "vaal", "jewel-vaal", &|b| b.item.rarity == woke_craft::item::Rarity::Unique);
+    }
+}
 /// Bones and the Well, runes, omens, Liquid Emotions.
 fn poe2_only(p: &mut Play, all: &[String]) {
     let rare = find(all, &["Item Class: Body Armours", "Rarity: Rare", "{ Prefix Modifier"], &["Corrupted", "Mirrored", "Unidentified", "Fractured", "fractured", "desecrated"]);

@@ -1,16 +1,18 @@
 //! What a corrupting currency can do to the item, as the window lists it: in the two
 //! boxes on the right, and in a unique's Corruption section.
-use crate::actions::Op;
+use crate::actions::{Op, actions};
+use crate::engine::INFUSED;
 use crate::implicits::ImplicitRoll;
 use crate::item::CraftItem;
-use crate::sim::{CorruptOutcome, CorruptShape, second_enchants, vaal_outcomes};
+use crate::rail::rail_for;
+use crate::sim::{CorruptOutcome, CorruptShape, each, second_enchants, vaal_outcomes};
 use crate::special::SpecialData;
 use crate::text::pct;
 use woke_core::Game;
 
 /// The currencies that work on an item already corrupted.
-pub fn on_corrupted(op: Op) -> bool { matches!(op, Op::Architect | Op::Cultivate | Op::Sacrifice) }
-pub fn corrupts(op: Op) -> bool { op == Op::Corrupt || on_corrupted(op) }
+pub fn on_corrupted(op: Op) -> bool { matches!(op, Op::Architect | Op::Cultivate | Op::Sacrifice | Op::Siphon) }
+pub fn corrupts(op: Op) -> bool { matches!(op, Op::Corrupt | Op::Infuse | Op::Volatile) || on_corrupted(op) }
 
 pub struct With<'a> { pub enchants: &'a [String], pub shape: &'a CorruptShape, pub special: Option<&'a SpecialData>, pub implicits: &'a [ImplicitRoll] }
 
@@ -32,6 +34,9 @@ pub fn outcomes_of(op: Op, i: &CraftItem, x: &With) -> Vec<CorruptOutcome> {
             out.push(CorruptOutcome::new("arch-destroy", "The item is destroyed"));
             out
         }
+        Op::Siphon => one("siphon", "After its kills: a random modifier gone, the others' numbers up, to 10% past their best", vec![]),
+        Op::Infuse => vec![CorruptOutcome::new("infuse", "Quality up 1 or 2%, to 30% at most"), CorruptOutcome::new("infuse-corrupt", "Corrupted, with no more quality")],
+        Op::Volatile => vec![CorruptOutcome::new("multiply", "Each modifier's values ×0.78–1.22, by players' reports"), CorruptOutcome::new("arch-destroy", "The item is destroyed")],
         _ => vaal_outcomes(i.game, x.enchants, x.shape, x.implicits),
     }
 }
@@ -39,17 +44,29 @@ pub fn outcomes_of(op: Op, i: &CraftItem, x: &With) -> Vec<CorruptOutcome> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct CorruptBlock { pub currency: &'static str, pub badge: &'static str, pub note: String, pub outcomes: Vec<CorruptOutcome> }
 /// A unique: what each corrupting currency can do to it now, whatever is held. Not corrupted: the
-/// Vaal Orb. Corrupted, PoE 2: the Architect's Orb (once) and the Vaal Cultivation Orb.
+/// Vaal Orb, and what else takes it. Corrupted, PoE 2: the Architect's Orb (once), the Vaal Cultivation
+/// Orb, and what only this unique could have got of its Vaal Orb.
 pub fn unique_blocks(i: &CraftItem, x: &With) -> Vec<CorruptBlock> {
-    if !i.corrupted {
+    let vaal = |note: String, outcomes| CorruptBlock { currency: "Vaal Orb", badge: "Vaal", note, outcomes };
+    let mut out = vec![];
+    if !i.locked() {
         let outcomes = outcomes_of(Op::Corrupt, i, x);
-        return vec![CorruptBlock { currency: "Vaal Orb", badge: "Vaal", note: format!("each {} · odds not published", pct(1. / outcomes.len() as f64)), outcomes }];
+        out.push(vaal(format!("each {} · odds not published", pct(each(&outcomes))), outcomes));
+        for a in rail_for(i, actions(i.game)).into_iter().filter(|a| a.op == Op::Volatile || (a.op == Op::Infuse && (20..INFUSED).contains(&i.quality))) {
+            out.push(CorruptBlock { currency: &a.name, badge: if a.op == Op::Infuse { "Infuser" } else { "Volatile" }, note: "odds not published".into(), outcomes: outcomes_of(a.op, i, x) });
+        }
     }
-    if i.game != Game::Poe2 { return vec![CorruptBlock { currency: "Vaal Orb", badge: "Vaal", note: "Corrupted: none of the currencies here changes it now.".into(), outcomes: vec![] }] }
-    let vaal = x.special.is_some_and(|s| s.cultivation.contains_key(&i.name));
-    let cultivate = CorruptBlock { currency: "Vaal Cultivation Orb", badge: "Cultivation", note: if vaal { "a Vaal unique: its own pool" } else { "not a Vaal unique" }.into(), outcomes: outcomes_of(Op::Cultivate, i, x) };
-    if i.enchant2.is_some() { return vec![cultivate] }
-    vec![CorruptBlock { currency: "Architect's Orb", badge: "Architect", note: "half and half, by guides".into(), outcomes: outcomes_of(Op::Architect, i, x) }, cultivate]
+    if !i.corrupted { return out }
+    if i.game == Game::Poe2 {
+        let own = x.special.is_some_and(|s| s.cultivation.contains_key(&i.name));
+        if i.enchant2.is_none() { out.push(CorruptBlock { currency: "Architect's Orb", badge: "Architect", note: "half and half, by guides".into(), outcomes: outcomes_of(Op::Architect, i, x) }) }
+        out.push(CorruptBlock { currency: "Vaal Cultivation Orb", badge: "Cultivation", note: if own { "a Vaal unique: its own pool" } else { "not a Vaal unique" }.into(), outcomes: outcomes_of(Op::Cultivate, i, x) });
+    } else if i.locked() { out.push(vaal("Corrupted: none of the currencies here changes it now.".into(), vec![])) }
+    if i.locked() {
+        let own: Vec<_> = outcomes_of(Op::Corrupt, i, x).into_iter().filter(|o| matches!(o.id, "headhunter" | "to-rare" | "unique")).collect();
+        if !own.is_empty() { out.push(vaal("only before it was corrupted".into(), own)) }
+    }
+    out
 }
 
 /// The held currency's: its outcomes, the chance of each and where that's from.
@@ -57,13 +74,13 @@ pub fn unique_blocks(i: &CraftItem, x: &With) -> Vec<CorruptBlock> {
 pub struct Held { pub outcomes: Vec<CorruptOutcome>, pub badge: &'static str, pub each: f64, pub why: &'static str, /** Whose outcomes these are, when not the held currency's own. */ pub what: &'static str }
 pub fn held(op: Option<Op>, i: &CraftItem, x: &With) -> Held {
     // Once corrupted, a PoE 2 item lists what the Architect's Orb does.
-    let its = match op { Some(o @ (Op::Cultivate | Op::Sacrifice | Op::Architect)) => o, _ if i.corrupted && i.game == Game::Poe2 => Op::Architect, _ => Op::Corrupt };
+    let its = match op { Some(o @ (Op::Cultivate | Op::Sacrifice | Op::Architect | Op::Siphon | Op::Infuse | Op::Volatile)) => o, _ if i.locked() && i.game == Game::Poe2 => Op::Architect, _ => Op::Corrupt };
     let outcomes = outcomes_of(its, i, x);
     let architect = its == Op::Architect;
     Held {
-        badge: match its { Op::Architect => "Architect", Op::Cultivate => "Cultivation", Op::Sacrifice => "Sacrifice", _ => "Vaal" },
-        what: if architect && op != Some(its) { "an Architect's Orb" } else if its == Op::Corrupt && i.corrupted { "a Vaal Orb" } else { "it" },
-        each: if architect { 0.5 } else { 1. / outcomes.len() as f64 },
+        badge: match its { Op::Architect => "Architect", Op::Cultivate => "Cultivation", Op::Sacrifice => "Sacrifice", Op::Siphon => "Siphoner", Op::Infuse => "Infuser", Op::Volatile => "Volatile", _ => "Vaal" },
+        what: if architect && op != Some(its) { "an Architect's Orb" } else if its == Op::Corrupt && i.locked() { "a Vaal Orb" } else { "it" },
+        each: if architect { 0.5 } else { each(&outcomes) },
         why: if architect { "GGG publishes no odds: guides give half and half." } else if outcomes.len() == 1 { "The only thing it can do." } else { "Vaal outcome odds aren't published: each counts as equally likely." },
         outcomes,
     }
@@ -71,12 +88,13 @@ pub fn held(op: Option<Op>, i: &CraftItem, x: &With) -> Held {
 
 /// An outcome's one word for the odds strip, and what kind it is, for its colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tone { Same, Enchant, Values, Socket, Quality, Rare, Destroyed }
+pub enum Tone { Same, Enchant, Values, Socket, Quality, Rare, Unique, Destroyed }
 pub fn word(id: &str) -> Option<(&'static str, Tone)> {
     Some(match id {
-        "none" => ("same", Tone::Same), "enchant" | "headhunter" | "arch-enchant" => ("enchant", Tone::Enchant), "implicit" => ("implicit", Tone::Enchant),
-        "reroll" | "brick" => ("reroll", Tone::Values), "multiply" => ("values", Tone::Values), "socket" => ("socket", Tone::Socket), "sockets" => ("sockets", Tone::Socket),
-        "quality" => ("quality", Tone::Quality), "to-rare" => ("rare", Tone::Rare), "arch-destroy" => ("destroyed", Tone::Destroyed),
+        "none" => ("same", Tone::Same), "enchant" | "enchants" | "headhunter" | "arch-enchant" => ("enchant", Tone::Enchant), "implicit" => ("implicit", Tone::Enchant),
+        "reroll" | "brick" => ("reroll", Tone::Values), "loses" => ("modifier", Tone::Values), "multiply" | "siphon" => ("values", Tone::Values), "socket" => ("socket", Tone::Socket), "sockets" => ("sockets", Tone::Socket),
+        "unique" | "other" => ("unique", Tone::Unique), "infuse-corrupt" => ("corrupted", Tone::Destroyed),
+        "quality" | "infuse" => ("quality", Tone::Quality), "to-rare" => ("rare", Tone::Rare), "arch-destroy" => ("destroyed", Tone::Destroyed),
         _ => return None,
     })
 }

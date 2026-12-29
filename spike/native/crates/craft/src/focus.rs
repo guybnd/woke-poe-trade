@@ -70,7 +70,7 @@ pub fn focus_of(item: &CraftItem, o: &Outcome, lit: &[Part], lands: impl Fn(Gen)
     // The Well shows the item's own mods too, unless an omen names a lord; a full side makes room.
     if op == Op::Desecrate && !own { for g in Gen::BOTH { if lands(g) { add(Part::Mods(g, State::Can)); add(Part::Full(g)) } } }
     // A Forgemark goes on one of the item's mods; a Vaal Orb can reroll them, an Orb of Sacrifice takes one.
-    if o.action.mark == Some(Mark::Forge) || matches!(op, Op::Corrupt | Op::Sacrifice) { for g in Gen::BOTH { add(Part::Mods(g, State::On)) } }
+    if o.action.mark == Some(Mark::Forge) || matches!(op, Op::Corrupt | Op::Sacrifice | Op::Siphon | Op::Volatile) { for g in Gen::BOTH { add(Part::Mods(g, State::On)) } }
     if op == Op::Corrupt { for g in Gen::BOTH { add(Part::Mods(g, State::Can)) } }
     for g in Gen::BOTH {
         if o.has_chances() && lands(g) { add(Part::Mods(g, State::Can)) }

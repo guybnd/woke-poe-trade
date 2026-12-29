@@ -1,11 +1,10 @@
 //! The game's files Craft works with. They are read when its window or its key
 //! first needs them, and let go when it's done.
-use crate::Str;
 use crate::anoint::{Recipe, recipes};
 use crate::data::Extras;
 use crate::emotions::{EmotionRow, emotion_rows};
 use crate::item::{CraftItem, game_class};
-use crate::pool::{ModFile, ModPool};
+use crate::pool::ModFile;
 use crate::read::{Base, read_copy};
 use crate::runes::{Rune, runes_for, socketables};
 use crate::copy_text::{entry_text, unique_text};
@@ -61,6 +60,11 @@ impl Kit {
         let mods = unique_mods(&self.data, &tips, info, None).unwrap_or(ModLines { base: String::new(), implicits: vec![], explicits: vec![] });
         Some(unique_text(&info.ref_name, &base.ref_name, &item_class(self.game, base.craftable.as_ref()?.category.as_str()), &mods.implicits, &mods.explicits))
     }
+    /// A unique by its name, with its mods.
+    pub fn unique(&self, name: &str) -> Option<(CraftItem, Base)> {
+        let info = self.data.items_by_ref(Namespace::Unique, name)?.first()?.clone();
+        self.read(&self.entry(&info)?).ok()
+    }
     pub fn base(&self, name: &str) -> Option<&CraftBase> { self.bases.iter().find(|b| b.name == name) }
     /// The base of a unique's white item. A PoE 2 unique can be on a Runeforged or Runemastered
     /// base, which has no Normal item: then the plain one.
@@ -70,10 +74,11 @@ impl Kit {
     }
     /// A white item of a base.
     pub fn white(&self, base: &CraftBase, level: i32) -> Result<(CraftItem, Base), String> { self.read(&base.copy(level)) }
-    pub fn brings(&self, class: &Str, pool: &ModPool) -> Brings {
+    pub fn brings(&self, base: &Base) -> Brings {
+        let (class, pool) = (&base.class, &base.pool);
         Brings {
             runes: if self.game == Game::Poe2 { runes_for(class, &self.socketables) } else { vec![] }.into(),
-            enchants: self.extras.enchants(game_class(class)).into(),
+            enchants: self.extras.enchants(game_class(class), base.defences()).into(),
             emotions: self.extras.emotions.as_ref().map_or(vec![], |f| emotion_rows(f, pool)).into(),
         }
     }

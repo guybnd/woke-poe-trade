@@ -4,7 +4,7 @@
 use crate::Str;
 use crate::metamods::{Blocked, implicit_blocks};
 use crate::pool::{CraftMod, Gen, ModFile, ModPool, Sides};
-use crate::text::{n, re};
+use crate::text::{clean, n, re};
 use crate::weapon::implicit_lines;
 use std::sync::Arc;
 use woke_core::Game;
@@ -221,6 +221,13 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
     }.filled()
 }
 impl CraftItem {
+    fn says(&self, line: &str) -> bool { self.mods.iter().flat_map(|m| &m.lines).any(|l| clean(l) == line) }
+    /// Corrupted, so no currency changes it: all but Glimpse of Chaos, in both games.
+    pub fn locked(&self) -> bool { self.corrupted && !self.says("Can be modified while Corrupted") }
+    /// An Essence of Insanity's belt: corrupting it always gives two enchantments.
+    pub fn gains_two(&self) -> bool { self.says("On Corruption, Item gains two Enchantments") }
+    /// Corrupted a second time (by an Architect's Orb), not given both enchantments at once.
+    pub fn twice(&self) -> bool { self.enchant2.is_some() && self.locked() && !self.gains_two() }
     fn filled(mut self) -> CraftItem { if !self.rune_lines.is_empty() { self.rune_sockets = Some(self.sockets) } self }
     /// Each mod with the data's it is, and that one's tier: the card, the lists and the rolls then say the same.
     pub fn matched(mut self, pool: &ModPool) -> CraftItem {

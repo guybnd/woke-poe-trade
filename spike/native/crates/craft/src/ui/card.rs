@@ -117,13 +117,13 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
             if all.is_empty() { let said = no_range(&shown); return div().relative().children(word(|| said)).child(line(&shown)).into_any_element() }
             let (mut text, mut bars) = (shown, vec![]);
             for (k, r) in all.into_iter().enumerate() {
-                let (now, bar) = roll_bar(u, at, j, k, r, !b.held() && !b.item.corrupted, w, cx);
+                let (now, bar) = roll_bar(u, at, j, k, r, !b.held() && !b.item.locked(), w, cx);
                 if now != r.now { text = set_roll(&text, k, now) }
                 bars.push(bar);
             }
             let said = no_range(&text);
             div().relative().pb(px(9.)).child(line(&said)).children(word(|| said))
-                .when(!b.held() && !b.item.corrupted, |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
+                .when(!b.held() && !b.item.locked(), |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
         }).collect() };
     let middle = div().flex().flex_col().flex_1().min_w_0().text_center().children(texts);
     let row = div().placed(("mod", n)).group("mod").relative().flex().w_full().items_center().gap(px(4.)).rounded(px(2.)).label(MD).text_color(words)
@@ -295,7 +295,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
         .children(more.into_iter().enumerate().map(|(n, (tag, text, ink))| div().placed(("preview", n)).flex().w_full().items_center().gap(px(4.)).px(px(4.)).rounded(px(2.)).border_1().border_dashed().border_color(ink).text_color(ink)
             .child(div().flex_none().w(px(GUTTER)).num(XS).child(tag)).child(div().flex_1().min_w_0().text_center().child(no_range(&text))).child(div().flex_none().w(px(GUTTER)))))
         .when(none, |d| d.child(small("No modifiers")));
-    let state = (i.fractured || i.corrupted).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(div().text_color(MOD_CORRUPTED).child(if i.enchant2.is_some() { "Twice Corrupted" } else { "Corrupted" }))));
+    let state = (i.fractured || i.corrupted).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(div().text_color(MOD_CORRUPTED).child(if i.twice() { "Twice Corrupted" } else { "Corrupted" }))));
     let open = (!i.corrupted && i.rarity != Rarity::Unique).then(|| {
         let of = |n: i32, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "es" });
         let side = |g: Gen, l: &'static str| div().flex().items_center().gap(px(4.)).child(div().body(XS).text_color(DIM).child(l)).child(pips(b.slots[g]));

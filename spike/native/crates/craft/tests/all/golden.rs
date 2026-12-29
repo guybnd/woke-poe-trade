@@ -1,10 +1,12 @@
-//! Real items of both games, one for each kind of item, press and edit, against what today's
-//! Craft says of them (goldens/craft). When a sum differs: make the goldens again with
-//! WOKE_CRAFT_FULL=<folder> and run this with it set, and it says where.
+//! Real items of both games, one for each kind of item, press and edit, against what the last
+//! Craft says of them (goldens/craft): each item, a script of presses and edits on it, and a sum
+//! of all Craft says after each. When a sum differs: run this on the code as it was with
+//! WOKE_CRAFT_KEEP=<folder>, then on yours with WOKE_CRAFT_FULL=<that folder>, and it says where.
+//! Meant? Run yours with WOKE_CRAFT_KEEP=<another folder>, and its two .gz are the new goldens.
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader};
-use std::path::Path;
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use woke_core::{BaseType, Game, GameData, parse};
 use woke_craft::actions::{Action, Group, Omen, action, actions, essence_action, omens, omens_of};
@@ -70,7 +72,7 @@ impl World {
         Some(read_copy(text, &parsed, &self.file).map(|(item, base)| Now {
             runes: Arc::new(if self.game == Game::Poe2 { runes_for(&base.class, &self.runes) } else { vec![] }),
             emotions: Arc::new(self.extras.emotions.as_ref().map_or(vec![], |f| emotion_rows(f, &base.pool))),
-            enchants: Arc::new(self.extras.enchants(game_class(&base.class))),
+            enchants: Arc::new(self.extras.enchants(game_class(&base.class), base.defences())),
             item: item.into(), base,
         }))
     }
@@ -120,7 +122,7 @@ fn numbers(n: &Numbers) -> Value {
         json!({ "damage": damage, "crit": w.crit, "aps": w.aps, "pdps": w.pdps, "edps": w.edps, "cdps": w.cdps, "dps": w.dps, "aug": { "physical": w.changed[0], "crit": w.changed[1], "aps": w.changed[2] } })
     }), "defence": n.defence.map(|d| json!({ "ar": d[0], "ev": d[1], "es": d[2] })) })
 }
-fn corrupted(o: &CorruptOutcome) -> Value { json!([o.id, o.label, o.list, o.chances]) }
+fn corrupted(o: &CorruptOutcome) -> Value { json!([o.id, o.label, o.list, o.chances, o.chance]) }
 fn tone(t: Tone) -> &'static str {
     match t { Tone::Number => "num", Tone::Range => "range", Tone::Physical => "physical", Tone::Fire => "fire", Tone::Cold => "cold", Tone::Lightning => "lightning", Tone::Chaos => "chaos", Tone::Elemental => "elemental", Tone::Life => "life", Tone::Mana => "mana", Tone::Shield => "es", Tone::Defence => "defence", Tone::Speed => "speed", Tone::Crit => "crit", Tone::Attribute => "attribute", Tone::Rarity => "rarity" }
 }
@@ -128,7 +130,7 @@ fn tone(t: Tone) -> &'static str {
 struct Corrupting { shape: CorruptShape, implicits: Vec<ImplicitRoll> }
 fn corrupting(w: &World, n: &Now) -> Corrupting {
     let i = &n.item;
-    Corrupting { shape: corrupt_shape(&i.class, i.rarity, !n.runes.is_empty(), &i.name, w.extras.special.as_ref()), implicits: w.extras.implicits.as_ref().map_or(vec![], |f| f.of(&i.class, i.level)) }
+    Corrupting { shape: corrupt_shape(i, !n.runes.is_empty(), w.extras.special.as_ref()), implicits: w.extras.implicits.as_ref().map_or(vec![], |f| f.of(&i.class, i.level)) }
 }
 struct Held<'a> { action: Action, omens: Vec<Omen>, essence: Option<&'a Essence> }
 
@@ -193,7 +195,7 @@ fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
             let a = action(w.game, word(2)).unwrap();
             let c = corrupting(w, n);
             let base = if i.rarity == Rarity::Unique { w.white(&i.base) } else { None };
-            let extra = Extra { corruptions: &n.enchants, implicits: &c.implicits, shape: c.shape, special: w.extras.special.as_ref(), target: Some(at(4)).filter(|t| *t < i.mods.len()), white: base.as_ref().map(|b| (&*b.item, &*b.base.pool)) };
+            let extra = Extra { corruptions: &n.enchants, implicits: &c.implicits, shape: c.shape, special: w.extras.special.as_ref(), target: Some(at(4)).filter(|t| *t < i.mods.len()), white: base.as_ref().map(|b| (&*b.item, &*b.base.pool)), made: None };
             step(press(i, pool, a, &named(3), rnd, &extra)?, &a.name)
         }
         "essence" => { let e = &pool.essences[at(2)]; step(press_essence(i, pool, e, &essence_action(e, w.game), &named(3), rnd)?, &e.essence) }
@@ -232,26 +234,27 @@ fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
     Some((got, now))
 }
 
-/// Words the owner had changed since, and what today's app says there: the sums are of its words.
-const REWORDED: [(&str, &str); 5] = [
-    ("Not a Vaal unique: replaced by another corrupted unique of its class, unknown which", "Not a Vaal unique: replaced by another corrupted unique of its class (which one isn't in our data)"),
-    ("Vaal Cultivation Orb: replaced by another corrupted unique of its class, unknown which", "Vaal Cultivation Orb: replaced by another corrupted unique of its class (which one: not in our data)"),
-    ("Corrupts the item: no change, a corrupted modifier or a reroll. In PoE 1 its sockets and links can change too. No currency changes it after that.", "Corrupts the item: unchanged, a corrupted modifier, rerolled, or (PoE 1) sockets and links change. After that, no currency changes it."),
-    ("gained a corrupted implicit, unknown which", "gained a corrupted implicit (which one is not in our data)"),
-    ("a modifier removed, enchantment upgraded, unknown to what", "a modifier removed (the upgraded enchantment is not in our data)"),
-];
-/// The whole of what today's app says, by its line.
-struct Full { file: Option<std::path::PathBuf>, name: String }
+/// Whole answers, a file for each: those kept of the code as it was, and where to keep this one's.
+struct Full { was: Option<PathBuf>, keep: Option<PathBuf> }
 impl Full {
-    fn check(&self, what: &str, got: &Value, want: &str, line: usize) -> Result<(), String> {
-        let mut text = js::json(got);
-        for (now, was) in REWORDED { text = text.replace(now, was) }
-        if sum(&text) == want { return Ok(()) }
-        let Some(dir) = &self.file else { return Err(format!("{what}: another sum")) };
-        let file = BufReader::with_capacity(1 << 20, std::fs::File::open(dir.join(format!("{}.txt", self.name))).unwrap());
-        let whole: Value = serde_json::from_str(&file.lines().nth(line).unwrap().unwrap()).unwrap();
-        let got: Value = serde_json::from_str(&text).unwrap();
-        Err(format!("{what}{}", differ(&got, &whole)))
+    fn new(name: &str) -> Full {
+        let at = |v: &str| std::env::var_os(v).map(|d| Path::new(&d).join(name));
+        let full = Full { was: at("WOKE_CRAFT_FULL"), keep: at("WOKE_CRAFT_KEEP") };
+        if let Some(k) = &full.keep { std::fs::create_dir_all(k).unwrap() }
+        full
+    }
+    /// `want`: the sum it had, changed for the one it has when this run keeps its own.
+    fn check(&self, what: &str, got: &Value, want: &mut Value, line: usize) -> Result<(), String> {
+        let text = js::json(got);
+        let now = sum(&text);
+        if let Some(k) = &self.keep {
+            std::fs::write(k.join(format!("{line}.json")), &text).unwrap();
+            *want = json!(now);
+        }
+        if *want == json!(now) { return Ok(()) }
+        let Some(dir) = &self.was else { return Err(format!("{what}: another sum")) };
+        let whole: Value = serde_json::from_slice(&std::fs::read(dir.join(format!("{line}.json"))).unwrap()).unwrap();
+        Err(format!("{what}{}", differ(&serde_json::from_str(&text).unwrap(), &whole)))
     }
 }
 fn differ(a: &Value, b: &Value) -> String {
@@ -266,28 +269,35 @@ fn run(game: Game) {
     let name = if game == Game::Poe2 { "craft-poe2" } else { "craft-poe1" };
     let read = |name: &str| BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../goldens/{name}.ndjson.gz"))).unwrap())).lines().map(Result::unwrap).collect::<Vec<_>>();
     let w = World::load(game);
-    let full = Full { file: std::env::var_os("WOKE_CRAFT_FULL").map(Into::into), name: name.into() };
-    let lines: Vec<Value> = read(&format!("craft/{name}")).iter().map(|l| serde_json::from_str(l).unwrap()).collect();
+    let full = Full::new(name);
+    let mut lines: Vec<Value> = read(&format!("craft/{name}")).iter().map(|l| serde_json::from_str(l).unwrap()).collect();
     let mut wrong = vec![];
-    for (k, h) in lines[0]["heads"].as_array().unwrap().iter().enumerate() {
-        let got = heads(&w, h[0].as_str().unwrap(), &lines[0]["kinds"]);
-        if let Err(e) = full.check(&format!("{name} {}", ["bases", "types", "actions", "omens", "runes", "pools"][k]), &got, h[1].as_str().unwrap(), h[2].as_u64().unwrap() as usize) { wrong.push(e) }
+    let kinds = lines[0]["kinds"].clone();
+    for (k, h) in lines[0]["heads"].as_array_mut().unwrap().iter_mut().enumerate() {
+        let got = heads(&w, h[0].as_str().unwrap(), &kinds);
+        let at = h[2].as_u64().unwrap() as usize;
+        if let Err(e) = full.check(&format!("{name} {}", ["bases", "types", "actions", "omens", "runes", "pools"][k]), &got, &mut h[1], at) { wrong.push(e) }
     }
     let copies: Vec<Value> = read(&format!("parser-{}", if game == Game::Poe2 { "poe2" } else { "poe1" })).iter().skip(1).map(|l| { let t = serde_json::from_str::<Copied>(l).unwrap().text; json!([takes_copy(game, &t), anoint_lines(&t)]) }).collect();
     if sum(&js::json(&json!(copies))) != lines[0]["copies"] { wrong.push(format!("{name}: which copies it takes")) }
-    let next = std::sync::atomic::AtomicUsize::new(1);
+    let count = lines.len();
+    let left = std::sync::Mutex::new(lines.iter_mut().skip(1));
     let bad = std::sync::Mutex::new(wrong);
     let steps = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|s| for _ in 0..4 { s.spawn(|| loop {
-        let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let Some(l) = lines.get(k) else { break };
+        let Some(l) = left.lock().unwrap().next() else { break };
         if let Err(e) = item(&w, l, &full, &steps) { bad.lock().unwrap().push(format!("{} {e}", l["id"])) }
     }); });
     let wrong = bad.into_inner().unwrap();
-    assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), lines.len(), wrong.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
-    println!("{name}: {} items, {} steps", lines.len() - 1, steps.into_inner());
+    assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), count, wrong.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
+    if let Some(k) = &full.keep {
+        let mut to = flate2::write::GzEncoder::new(std::fs::File::create(k.with_extension("ndjson.gz")).unwrap(), flate2::Compression::best());
+        for l in &lines { writeln!(to, "{l}").unwrap() }
+        to.finish().unwrap();
+    }
+    println!("{name}: {} items, {} steps", count - 1, steps.into_inner());
 }
-fn item(w: &World, l: &Value, full: &Full, steps: &std::sync::atomic::AtomicUsize) -> Result<(), String> {
+fn item(w: &World, l: &mut Value, full: &Full, steps: &std::sync::atomic::AtomicUsize) -> Result<(), String> {
     let got = w.read(l["text"].as_str().unwrap()).ok_or("can't be read")?;
     if let Some(class) = l.get("none") { return match got { Err(c) if *c == *class.as_str().unwrap() => Ok(()), Err(c) => Err(format!("no list for {c}")), Ok(_) => Err("has a list".into()) } }
     let mut now = got.map_err(|c| format!("no list for {c}"))?;
@@ -296,21 +306,29 @@ fn item(w: &World, l: &Value, full: &Full, steps: &std::sync::atomic::AtomicUsiz
     let n = &now.base.numbers;
     let weapon = n.weapon.as_ref().map(|w| json!({ "base": { "ph": [w.base.hit.0, w.base.hit.1], "at": w.base.attack, "cr": w.base.crit }, "quality": w.quality, "fixed": w.fixed, "own": w.own }));
     let defence = n.defence.as_ref().map(|d| json!({ "base": { "ar": d.base[0], "ev": d.base[1], "es": d.base[2] }, "quality": d.quality, "has": (["ar", "ev", "es"].iter().zip(d.has).filter(|x| x.1).map(|x| x.0).collect::<Vec<_>>()), "fixed": d.fixed }));
-    full.check("read", &json!([d.item(&now.item), weapon, defence, numbers(&n.bare()), look(w, &now, None, true)]), l["start"].as_str().unwrap(), at)?;
-    for (k, s) in l["steps"].as_array().unwrap().iter().enumerate() {
-        let op = s[0].as_array().unwrap();
+    full.check("read", &json!([d.item(&now.item), weapon, defence, numbers(&n.bare()), look(w, &now, None, true)]), &mut l["start"], at)?;
+    for (k, s) in l["steps"].as_array_mut().unwrap().iter_mut().enumerate() {
         let what = format!("step {k} {}", s[0]);
         steps.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let Some((step, next)) = apply(w, &now, op) else { full.check(&what, &Value::Null, s[1].as_str().unwrap(), at + 1 + k)?; continue };
+        let Some((step, next)) = apply(w, &now, s[0].as_array().unwrap()) else {
+            // One it doesn't take has its sum in the place of what is held.
+            if full.keep.is_some() && s[1].as_str().is_none() { *s = json!([s[0], null]) }
+            full.check(&what, &Value::Null, &mut s[1], at + 1 + k)?;
+            continue;
+        };
         now = next;
         let pool = now.base.pool.clone();
         let held = s[1].as_array().map(|h| match h[0].as_str() {
             Some(id) => Held { action: action(w.game, id).unwrap().clone(), omens: omens(w.game).iter().filter(|o| h[1][0] == o.name).cloned().collect(), essence: None },
             None => { let e = &pool.essences[h[0].as_u64().unwrap() as usize]; Held { action: essence_action(e, w.game), omens: vec![], essence: Some(e) } }
         });
-        let Some(want) = s[2].as_str() else { return Err(format!("{what}: takes it, and shouldn't: {}", step.note)) };
+        if s[2].is_null() {
+            if full.keep.is_none() { return Err(format!("{what}: takes it, and shouldn't: {}", step.note)) }
+            *s = json!([s[0], null, null]);
+        }
         let got = json!([step.label, step.note, step.odds, step.used.as_deref(), Dump::new(&pool).item(&now.item), look(w, &now, held.as_ref(), k % 8 == 0)]);
-        full.check(&format!("{what} held {}", s[1]), &got, want, at + 1 + k)?;
+        let what = format!("{what} held {}", s[1]);
+        full.check(&what, &got, &mut s[2], at + 1 + k)?;
     }
     Ok(())
 }

@@ -13,7 +13,9 @@ pub fn rail_for<'a>(i: &CraftItem, actions: &'a [Action]) -> Vec<&'a Action> {
             // The bone that fits: Gnawed up to item level 64, Preserved above.
             Op::Desecrate => a.name.starts_with(if i.level <= 64 { "Gnawed" } else { "Preserved" }) && fits,
             Op::Architect => i.corrupted,
-            Op::Cultivate | Op::Sacrifice => i.corrupted && (a.classes.is_none() || fits),
+            Op::Cultivate | Op::Sacrifice | Op::Siphon => i.corrupted && (a.classes.is_none() || fits),
+            Op::Infuse => !i.locked() && fits,
+            Op::Volatile => !i.locked() && !i.class.ends_with("Jewels"),
             // The metal, hide or gold for this gear (Crimson ones up to item level 35), its Bloodvials.
             Op::Forgemark => !i.corrupted && fits && a.max_level.is_none_or(|m| i.level <= m),
             _ => true,
