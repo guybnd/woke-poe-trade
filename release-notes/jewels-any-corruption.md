@@ -1,0 +1,1 @@
+- Price check: jewels now start at corrupted or not. Some only ever drop corrupted, and the search found nothing for those.

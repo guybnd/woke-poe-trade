@@ -266,7 +266,8 @@ pub(crate) fn create_filters(
             item.new_mods.iter().any(|m| m.info.mechanic == Some(ModifierMechanic::Corruption));
         f.corrupted = Some(CorruptedFilter {
             search: if !item.is_corrupted {
-                CorruptedSearch::NotCorrupted
+                // Some jewels only ever drop corrupted: "Not Corrupted" would find none of them.
+                if is_any(item, |c| matches!(c, Jewel | AbyssJewel | ClusterJewel)) { CorruptedSearch::Any } else { CorruptedSearch::NotCorrupted }
             } else if adorned_jewel || corrupt_implicit {
                 CorruptedSearch::Corrupted
             } else {
