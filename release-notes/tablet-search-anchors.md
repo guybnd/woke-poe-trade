@@ -1,0 +1,1 @@
+- Map mods (PoE 2): stash searches no longer use `$` or `^`, which PoE 2's search box doesn't understand, so mods like an additional Verisium Remnant or Monster Rarity light up now. Copy or save such a search again to get the new one.

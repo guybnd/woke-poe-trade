@@ -39,7 +39,7 @@ pub fn of_profile(data: &GameData, lists: &Lists, ground: &Ground, mode: Mode, r
     let input = Input { avoid, want, mins: if maps { own.mins.clone() } else { vec![] }, bad: own.bad, any: own.any };
     let (universe, extra) = match mode { Mode::Maps => &ground.maps, Mode::Heist => &ground.heist, Mode::Charts => &ground.charts };
     // The rare names and heist targets on the others can't be listed: a short text could be in one ("ail" is in "Nautical Travail").
-    let on = Around { universe, extra, least: if maps { 3 } else { 5 } };
+    let on = Around { universe, extra, least: if maps { 3 } else { 5 }, ends: true };
     let make = |i: &Input| build(i, &on);
     // What builds can't run is left out last.
     if own.trim { trimmed(&input, |m| PRESETS.iter().any(|p| p.mods.contains(&m)) as u32, make) } else { make(&input) }
@@ -78,10 +78,10 @@ pub(crate) fn of_mods(mods: &[Family], tablets: bool, input: Input, must: &[Stri
     // A magic tablet has its mods' names in its own ("... of Madness").
     let extra: Vec<String> = POE2_TOOLTIP.iter().map(|l| (*l).to_owned()).chain(mods.iter().filter(|m| tablets && !m.name.is_empty()).map(|m| m.name.to_lowercase())).collect();
     // Rare names can't be listed: longer texts than for maps ("cent" is in an "Ascent"), and longer still for tablets'.
-    let on = Around { universe: &universe, extra: &extra, least: if tablets { 6 } else { 5 } };
+    let on = Around { universe: &universe, extra: &extra, least: if tablets { 6 } else { 5 }, ends: false };
     // A text that finds another wanted mod too would light up a tablet without this one.
     let must: Vec<(String, Option<String>)> = must.iter().map(whole).map(|m| {
-        let others = Others::new(universe.iter().filter(|u| **u != m).map(String::as_str).chain(TOOLTIP).chain(extra.iter().map(String::as_str)));
+        let others = Others::new(universe.iter().filter(|u| **u != m).map(String::as_str).chain(TOOLTIP).chain(extra.iter().map(String::as_str)), on.ends);
         let token = unique_of(&m, &others, on.least);
         (m, token)
     }).collect();

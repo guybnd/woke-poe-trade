@@ -66,10 +66,11 @@ impl Hay {
     }
 }
 
-/// The lines a search's tokens must not find, ready to compare.
-pub struct Others(Vec<String>);
+/// The lines a search's tokens must not find, ready to compare. `ends`: a token may say where a line
+/// starts or ends (`^`, `$`). PoE 2's search box finds nothing by those.
+pub struct Others { lines: Vec<String>, ends: bool }
 impl Others {
-    pub fn new<S: AsRef<str>>(all: impl IntoIterator<Item = S>) -> Others { Others(all.into_iter().map(|o| canon(&o.as_ref().replace(OR, "\n"))).collect()) }
+    pub fn new<S: AsRef<str>>(all: impl IntoIterator<Item = S>, ends: bool) -> Others { Others { lines: all.into_iter().map(|o| canon(&o.as_ref().replace(OR, "\n"))).collect(), ends } }
 }
 /// Between a mod's line and how it reads at another roll ("2 additional Shrines", "an additional Shrine").
 pub const OR: char = '\u{1}';
@@ -87,10 +88,17 @@ pub fn unique_of(target: &str, others: &Others, least: usize) -> Option<String> 
 /// The shortest search text that finds `target` and none of `others`; its plain
 /// text at least `least` letters when it can be. One line at a time: the box takes no
 /// line break. A line that reads like one of the target's own isn't in the way: it shows the same text.
+/// Without `ends` there may be none, as another line has all of this one and more ("Map contains # additional
+/// Azmeri Spirits"): then the text finds that one too.
 pub fn unique(target: &str, others: &Others, least: usize) -> Option<String> {
     let target = canon(target);
     let own: HashSet<&str> = target.split('\n').collect();
-    let hay = Hay::new(others.0.iter().map(String::as_str), &own);
+    let lines = || others.lines.iter().flat_map(|o| o.split('\n'));
+    let hay = Hay::new(lines(), &own);
+    shortest(&target, &hay, least, others.ends).or_else(|| shortest(&target, &hay, 3, others.ends).filter(|_| least > 3))
+        .or_else(|| if others.ends { None } else { shortest(&target, &Hay::new(lines().filter(|l| !own.iter().any(|o| l.contains(o))), &own), least, false) })
+}
+fn shortest(target: &str, hay: &Hay, least: usize, ends: bool) -> Option<String> {
     let lines: Vec<(&str, Vec<usize>)> = target.split('\n').map(|l| (l, l.char_indices().map(|(i, _)| i).chain([l.len()]).collect())).collect();
     // Whether what starts at a place is already its own: longer is then too.
     let mut alone: Vec<Vec<bool>> = lines.iter().map(|(_, at)| vec![false; at.len()]).collect();
@@ -107,7 +115,7 @@ pub fn unique(target: &str, others: &Others, least: usize) -> Option<String> {
                 // A space at an open end is easily lost, and a number there says nothing.
                 let (from, to) = (!body.starts_with([' ', '#']), !body.ends_with([' ', '#']));
                 for (start, end) in [(false, false), (true, false), (false, true), (true, true)] {
-                    if (start && !first) || (end && !last) || (!start && !from) || (!end && !to) { continue }
+                    if ((start || end) && !ends) || (start && !first) || (end && !last) || (!start && !from) || (!end && !to) { continue }
                     let text = format!("{}{}{}", if start { "^" } else { "" }, typed(body), if end { "$" } else { "" });
                     let mine = (risky, text.len(), text);
                     if best.as_ref().is_some_and(|b| *b <= mine) { continue }
@@ -120,7 +128,7 @@ pub fn unique(target: &str, others: &Others, least: usize) -> Option<String> {
             }
         }
     }
-    match best { Some(b) => Some(b.2), None if least > 3 => unique(&target, others, 3), None => None }
+    best.map(|b| b.2)
 }
 
 /// Finds whole numbers from `n` on: 80 is ([8-9][0-9]|[1-9][0-9][0-9]). `digits`: as long as they get.
@@ -172,15 +180,15 @@ impl Search {
 /// What a token takes up, with its `|`.
 pub fn cost(token: &str) -> usize { token.len() + 1 }
 
-/// What tokens are made against: every line of such an item, its other text, and the shortest token.
-pub struct Around<'a> { pub universe: &'a [String], pub extra: &'a [String], pub least: usize }
+/// What tokens are made against: every line of such an item, its other text, the shortest token, and `Others`' `ends`.
+pub struct Around<'a> { pub universe: &'a [String], pub extra: &'a [String], pub least: usize, pub ends: bool }
 
 pub fn build(input: &Input, on: &Around<'_>) -> Search {
     let mut out = Search::default();
     // One that also finds another of its own group changes nothing, and is shorter.
     let mut tokens = |mods: &[String]| -> Vec<String> {
         let mine: HashSet<String> = mods.iter().map(|m| m.to_lowercase()).collect();
-        let others = Others::new(on.universe.iter().filter(|u| !mine.contains(&u.to_lowercase())).map(String::as_str).chain(TOOLTIP).chain(on.extra.iter().map(String::as_str)));
+        let others = Others::new(on.universe.iter().filter(|u| !mine.contains(&u.to_lowercase())).map(String::as_str).chain(TOOLTIP).chain(on.extra.iter().map(String::as_str)), on.ends);
         let mut all = BTreeSet::new();
         for m in mods {
             match unique_of(m, &others, on.least) { Some(t) => { all.insert(t.clone()); out.tokens.push((m.clone(), t)) } None => out.missing.push(m.clone()) }
@@ -232,10 +240,14 @@ mod tests {
     }
     #[test]
     fn a_text_of_its_own() {
-        let of = |t: &str, others: &[&str]| unique(t, &Others::new(others), 3);
+        let of = |t: &str, others: &[&str]| unique(t, &Others::new(others, true), 3);
         assert_eq!(of("Buffs on Players expire #% faster", &["Buffs on Players expire #% slower"]).as_deref(), Some("% f"));
         assert_eq!(of("Same", &["Not the same thing"]).as_deref(), Some("^sam"));
         assert_eq!(of("one two", &["one two three", "zero one two"]).as_deref(), Some("^one two$"));
+        // PoE 2's has no ends: another part of the line, or one that finds the longer line too.
+        let open = |t: &str, others: &[&str]| unique(t, &Others::new(others, false), 3);
+        assert_eq!(open("Same", &["Not the same thing"]), Some("ame".into()));
+        assert_eq!(open("one two", &["two three", "zero one"]).as_deref(), Some("ne tw"));
         // A line that reads the same is no reason to have none.
         assert!(of("100% Delirious", &["#% Delirious"]).is_some());
     }

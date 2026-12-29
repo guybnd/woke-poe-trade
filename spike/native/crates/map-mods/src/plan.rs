@@ -71,7 +71,7 @@ pub fn universe(data: &Bonuses, lists: &Lists) -> Vec<String> {
 pub fn stash_t17(rows: &[Row], ticked: &Ticked, plan: &Plan, avoid: &[Row], universe: &[String], names: &[String], texts: &Texts) -> Search {
     let token = |r: &Row, least: usize| texts.get(r, least, || {
         let mine: HashSet<String> = r.lines.iter().chain(&r.wordings).map(|m| m.to_lowercase()).collect();
-        let others = Others::new(universe.iter().filter(|u| !mine.contains(&u.to_lowercase())).map(String::as_str).chain(TOOLTIP).chain(names.iter().map(String::as_str)));
+        let others = Others::new(universe.iter().filter(|u| !mine.contains(&u.to_lowercase())).map(String::as_str).chain(TOOLTIP).chain(names.iter().map(String::as_str)), true);
         // The first line with a text of its own stands for the mod.
         r.lines.iter().find_map(|m| unique(m, &others, least))
     });
