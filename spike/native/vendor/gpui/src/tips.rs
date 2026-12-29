@@ -26,6 +26,18 @@ pub enum TipKind {
     Under,
 }
 
+/// What keeps an item's tooltip where it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum TipKeeps {
+    /// Alt, held.
+    #[default]
+    Alt,
+    /// Alt, held, once its thing was clicked with it.
+    Click,
+    /// Nothing: a press sends it away.
+    Never,
+}
+
 /// Before an item's tooltip shows, and before anything is asked what it is.
 pub const REST: Duration = Duration::from_millis(60);
 /// Before words show.
@@ -46,8 +58,9 @@ pub(crate) struct Said {
     pub kind: TipKind,
     pub wait: Option<Duration>,
     pub while_quiet: bool,
+    pub keeps: TipKeeps,
 }
-thread_local!(static SAID: Cell<Said> = const { Cell::new(Said { kind: TipKind::Words, wait: None, while_quiet: false }) });
+thread_local!(static SAID: Cell<Said> = const { Cell::new(Said { kind: TipKind::Words, wait: None, while_quiet: false, keeps: TipKeeps::Alt }) });
 
 /// The tooltip being built is one of these.
 pub fn tooltip_is(kind: TipKind) {
@@ -60,6 +73,10 @@ pub fn tooltip_waits(wait: Duration) {
 /// The tooltip being built shows even while [`Window::quiet_tooltips`] holds the others back.
 pub fn tooltip_while_quiet() {
     SAID.set(Said { while_quiet: true, ..SAID.get() });
+}
+/// The tooltip being built, an item's, is kept by this.
+pub fn tooltip_keeps(keeps: TipKeeps) {
+    SAID.set(Said { keeps, ..SAID.get() });
 }
 /// Builds one, and hears what was said meanwhile.
 pub(crate) fn built<R>(build: impl FnOnce() -> R) -> (R, Said) {
@@ -80,6 +97,10 @@ pub(crate) struct Tips {
     words: Option<Instant>,
     /// An item's tooltip is on screen.
     pub item_up: bool,
+    /// Alt keeps that one, or would.
+    pub stays: bool,
+    /// The same of the one being laid out, and what it takes.
+    pub placing: Option<(bool, TipKeeps)>,
     /// Where a button of the mouse went down that is down still.
     pub pressed: Option<Point<Pixels>>,
     /// Something is held on the mouse: only the items' that say so show.
@@ -127,6 +148,15 @@ impl Window {
     /// [`tooltip_while_quiet`] show. Whoever holds it says so in each frame.
     pub fn quiet_tooltips(&mut self) {
         self.tips.quiet = true;
+    }
+    /// Alt, held, keeps an item's tooltip that is on screen.
+    pub fn tooltip_kept(&self) -> bool {
+        self.modifiers().alt && self.tips.item_up && self.tips.stays
+    }
+    /// Whether Alt keeps the item's tooltip that is being drawn, and what it takes. One that is drawn without gpui's
+    /// own, as a page's, is kept by Alt.
+    pub fn tooltip_stays(&self) -> (bool, TipKeeps) {
+        self.tips.placing.unwrap_or((true, TipKeeps::Alt))
     }
     pub(crate) fn tips_then(&self) -> Then {
         Then { scrolls: self.tips.scrolls, shut: self.tips.shut }

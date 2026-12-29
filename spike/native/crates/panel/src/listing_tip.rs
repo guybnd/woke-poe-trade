@@ -1,6 +1,6 @@
 //! The tooltip of a row in the listings: the item it is, whatever that is, and under it whose
 //! it is. The row itself has little room for a name.
-use super::by_name::bare_name;
+use super::by_name::in_check::bare_name;
 use super::item_tip::{bare, bare_words, has_item_tip, inspect::wrap};
 use gpui::{AnyView, App, Context, SharedString, Window, div, prelude::*, px};
 use serde_json::Value;

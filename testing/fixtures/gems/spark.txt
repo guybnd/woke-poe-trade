@@ -1,0 +1,19 @@
+Item Class: Skill Gems
+Rarity: Gem
+Spark
+--------
+Spell, Projectile, Duration, Lightning
+Level: 20 (Max)
+Cost: 26 Mana
+Cast Time: 0.65 sec
+Critical Strike Chance: 5.00%
+Effectiveness of Added Damage: 155%
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 70
+Int: 155
+--------
+Launches unpredictable sparks that move randomly until they hit an enemy or expire.
+--------
+Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.

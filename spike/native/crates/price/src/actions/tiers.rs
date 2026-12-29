@@ -85,6 +85,11 @@ pub struct Step {
     pub text: Option<String>,
 }
 
+/// A line a kind of gear rolls: "#% increased Attack Speed", and what each mod with it gives, best first.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RolledLine { pub template: String, pub prefix: bool, pub steps: Vec<(f64, f64)> }
+fn near(v: f64) -> f64 { (v * 100.).round() / 100. }
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ladder {
     pub steps: Vec<Step>,
@@ -126,6 +131,23 @@ impl Tiers {
     /// Each of its kind of gear's mod families, with the item level its best tier needs.
     pub fn top_levels(&self, item: &ParsedItem) -> Vec<(&str, f64)> {
         self.class_of(item).map_or(vec![], |c| c.raw.iter().map(|m| (m.family.as_str(), m.level)).collect())
+    }
+
+    /// Every line its kind of gear rolls as a prefix or suffix, with its tiers. A unique's too.
+    pub fn lines_on(&self, item: &ParsedItem) -> Vec<RolledLine> {
+        let Some(class) = self.class_of(item) else { return vec![] };
+        let mut out: Vec<RolledLine> = vec![];
+        let mut at: std::collections::HashMap<String, usize> = Default::default();
+        for r in self.rows(class) {
+            for l in &r.lines {
+                let n = l.ranges.len() as f64;
+                let step = (!l.ranges.is_empty()).then(|| (near(l.ranges.iter().map(|x| x.0).sum::<f64>() / n), near(l.ranges.iter().map(|x| x.1).sum::<f64>() / n)));
+                let i = *at.entry(l.template.clone()).or_insert_with(|| { out.push(RolledLine { template: l.template.clone(), prefix: r.prefix, steps: vec![] }); out.len() - 1 });
+                if let Some(s) = step.filter(|s| !out[i].steps.contains(s)) { out[i].steps.push(s) }
+            }
+        }
+        for l in &mut out { l.steps.sort_by(|a, b| b.1.total_cmp(&a.1)) }
+        out
     }
 
     /// PoE 2: by the base's own class and tags; jewels have a class per base.
@@ -369,6 +391,8 @@ fn range_at(s: &str, dash: char) -> Option<(usize, f64, f64)> {
     Some((s.len() - tail.len(), low, high))
 }
 /// "+(25-39) to maximum Life" -> "# to maximum Life" and its ranges, by size.
+/// Each number of a line, or its range.
+pub(crate) fn ranges_in(text: &str) -> Vec<(f64, f64)> { scan(text, '-').ranges }
 fn scan(text: &str, dash: char) -> Line {
     let (mut template, mut ranges, mut at) = (String::new(), Vec::new(), 0);
     while let Some(c) = text[at..].chars().next() {

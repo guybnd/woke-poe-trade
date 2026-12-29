@@ -221,7 +221,10 @@ fn base_item(info: &Arc<BaseType>, poe2: bool) -> Option<ParsedItem> {
     // A plain "Map" says no tier: the highest one, which its box changes.
     let map_tier = (info.ref_name == "Map").then_some(16.0);
     let item_level = Some(if category == ClusterJewel { 84.0 } else { 86.0 });
-    Some(ParsedItem { category: Some(category), rarity: Some(ItemRarity::Normal), item_level, map_tier, ..item })
+    // Its defences at their best, as a white copy says them.
+    let best = |of: fn(&woke_core::data::ArmourInfo) -> Option<[f64; 2]>| info.armour.as_ref().and_then(of).map(|r| r[1]);
+    let (armour_ar, armour_ev, armour_es, armour_ward) = (best(|a| a.ar), best(|a| a.ev), best(|a| a.es), best(|a| a.ward));
+    Some(ParsedItem { category: Some(category), rarity: Some(ItemRarity::Normal), item_level, map_tier, armour_ar, armour_ev, armour_es, armour_ward, ..item })
 }
 
 /// What a check of the item reads. None: it can't be checked by name.

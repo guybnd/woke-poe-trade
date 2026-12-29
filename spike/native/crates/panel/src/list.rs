@@ -13,7 +13,7 @@ use woke_ui::parts::choose;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, separator, tip};
 
-fn paint(p: Paint) -> Rgba {
+pub(crate) fn paint(p: Paint) -> Rgba {
     c(match p {
         Paint::Plain | Paint::Armour => 0xa8884f,
         Paint::Phys => 0xc9c4ba,
@@ -162,7 +162,7 @@ impl Panel {
             .tooltip(tip("Hidden filters, such as rolls that can't vary"))
             .on_click(cx.listener(|this, _, _, cx| { this.hidden_too = !this.hidden_too; this.changed(cx) })).into_any_element())
     }
-    fn counted(&self) -> String {
+    pub(crate) fn counted(&self) -> String {
         let (mut ticked, mut counted) = (self.layout.ticked, self.layout.counted);
         // A picker counts as one mod; one that lists its mods as lines, as each of them.
         if let Some(p) = self.preset().filters.picker.as_ref().filter(|p| p.kind.is_mods() && !p.picks.is_empty()) {
@@ -200,7 +200,7 @@ impl Panel {
             .into_any_element()
     }
 
-    fn empty_help(&self, side: AffixSide) -> String {
+    pub(crate) fn empty_help(&self, side: AffixSide) -> String {
         let side = if side == AffixSide::Prefix { "prefix" } else { "suffix" };
         format!("Only items with an open{} {side}", if self.data.is_poe2() { "" } else { " (or crafted)" })
     }
@@ -315,18 +315,20 @@ impl Panel {
         if self.is_by_value() { return Some(SMART) }
         rolls::active(self.stats()).map(|p| match p { RollPreset::Any => ANY, RollPreset::Near => MINE, RollPreset::Top => TOP })
     }
+    pub(crate) fn roll_help(&self, word: &str) -> &'static str {
+        match word {
+            ANY => "Any roll of each ticked mod. Runs the search.",
+            MINE => "Close to this item's rolls (map stats: this roll or better). Runs the search.",
+            TOP => "The best quarter of each ticked mod's range. Runs the search.",
+            _ if self.has_worth() => super::worth::BY_VALUE,
+            _ => super::worth::BY_WANTED,
+        }
+    }
     /// Any, Mine, Top and Smart for every ticked mod.
     fn roll_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let now = self.roll_now();
         let options: Vec<_> = self.roll_words().into_iter().map(|word| {
-            let help = match word {
-                ANY => "Any roll of each ticked mod. Runs the search.",
-                MINE => "Close to this item's rolls (map stats: this roll or better). Runs the search.",
-                TOP => "The best quarter of each ticked mod's range. Runs the search.",
-                _ if self.has_worth() => super::worth::BY_VALUE,
-                _ => super::worth::BY_WANTED,
-            };
-            segment(word, now == Some(word)).tooltip(tip(help))
+            segment(word, now == Some(word)).tooltip(tip(self.roll_help(word)))
                 .on_click(cx.listener(move |this, _, _, cx| match word {
                     ANY => this.roll_all(RollPreset::Any, cx),
                     MINE => this.roll_all(RollPreset::Near, cx),
@@ -344,10 +346,10 @@ const BAR: f32 = 17.;
 /// Between the box and what's above it.
 const ABOVE: f32 = 4.;
 
-const ANY: &str = "Any";
-const MINE: &str = "Mine";
-const TOP: &str = "Top";
-const SMART: &str = "Smart";
+pub(crate) const ANY: &str = "Any";
+pub(crate) const MINE: &str = "Mine";
+pub(crate) const TOP: &str = "Top";
+pub(crate) const SMART: &str = "Smart";
 
 fn segment(word: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
     div().placed(gpui::SharedString::from(format!("all-{word}"))).flex().items_center().h(look::tall(BAR)).px(px(8.)).cursor_pointer().child(word)

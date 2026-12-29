@@ -477,6 +477,33 @@ Rare · Shield · Blazon Crest Shield
   requiredLevel: 60
   runeSockets: 2
 
+== RareBodySanctified.txt
+Rare · Body Armour · Vile Robe
+  armourES: 1104
+  isDesecrated: true
+  isFractured: true
+  isSanctified: true
+  itemLevel: 80
+  quality: 30
+  requiredLevel: 65
+  runeMods: ["40% increased Armour, Evasion and Energy Shield"]
+  runeSockets: 2
+  [generation prefix; name Unfaltering; tier 1; type explicit; tags Energy Shield]
+    #% increased Energy Shield = 121 (101 to 121) legacy
+  [generation prefix; name Incandescent; tier 2; type explicit; tags Energy Shield]
+    # to maximum Energy Shield = 85 (81 to 90)
+  [generation prefix; name Divine; origin desecrated; tier 1; type explicit; tags Energy Shield]
+    # to maximum Energy Shield = 28 (26 to 30)
+    #% increased Energy Shield = 38 (38 to 42) legacy
+  [generation suffix; name of Blood; tier 1; type fractured; tags Physical, Ailment]
+    Corrupted Blood cannot be inflicted on you
+  [generation suffix; name of the Yeti; tier 5; type fractured; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 23 (21 to 25)
+  [generation suffix; name of the Volcano; origin crafted; tier 3; type explicit; tags Elemental, Fire, Resistance]
+    #% to Fire Resistance = 36 (31 to 36) legacy
+  total explicit #% increased Energy Shield: 121 + 38
+  total explicit # to maximum Energy Shield: 85 + 28
+
 == RareBuckler.txt
 Rare · Buckler · Ornate Buckler
   armourBLOCK: 20

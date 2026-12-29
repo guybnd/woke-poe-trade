@@ -2,6 +2,7 @@
 //!
 //! `steps` has the shared steps in PoE 1's order; `poe2` swaps some of them.
 
+pub mod gem_level;
 pub mod item;
 pub mod meta;
 pub mod modifiers;

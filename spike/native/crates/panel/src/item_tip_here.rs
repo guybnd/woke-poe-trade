@@ -54,7 +54,7 @@ impl Granted {
 /// The skill of a line, where there is something to say of it. Nothing until the gems' files are read.
 pub fn granted(line: &str, poe2: bool) -> Option<Granted> { granted_on(line, &[], poe2) }
 /// The same on an item with these lines: Byrnabas's Storm Caster is a cold or a lightning one, by its other mods. Nothing where they don't tell.
-pub(super) fn granted_on(line: &str, item: &[String], poe2: bool) -> Option<Granted> {
+pub(crate) fn granted_on(line: &str, item: &[String], poe2: bool) -> Option<Granted> {
     let Gives { level, rest, supports } = gives(line)?;
     let triggered = line.contains("rigger");
     let words: Vec<&str> = rest.split(' ').collect();
@@ -81,7 +81,7 @@ pub(super) fn waits(item: &Value, poe2: bool) -> bool {
     !named::is_read(poe2) && gives_one()
 }
 /// The whole tooltip of a skill an item gives: at the level it gives it, and what quality adds.
-pub(super) fn skill_view(g: &Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+pub(crate) fn skill_view(g: &Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     if g.poe2 {
         let level = g.level.map(|l| json!([{ "name": "Level", "values": [[l.1.to_string(), 0]] }]));
         cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "shown": g.name, "properties": level, "given": true, "triggered": g.triggered }), window))
@@ -139,7 +139,7 @@ pub(super) fn read(data: &GameData, item: &Value, tip: TipItem, place: &Place, w
             view.add([pool].into_iter().filter(|g| !g.is_empty()).collect(), window);
         }
         let flavour = name_facts::flavour(data, tips, name);
-        if !flavour.is_empty() {
+        if !flavour.is_empty() && item["noFlavour"] != true {
             let face = Face { italic: true, ..LINE_FACE };
             view.push(Block::Lines(flavour.iter().map(|l| Rc::new(lay(&[span(l.as_str(), face, view.look.flavour())], face, view.max - 2. - 28., false, window))).collect()), window);
         }

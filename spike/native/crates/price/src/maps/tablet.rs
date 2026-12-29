@@ -61,6 +61,8 @@ pub struct Mod {
     trade_id: Vec<String>,
     /// The least it rolls. None: it has no number.
     low: Option<f64>,
+    /// The least and the most it rolls.
+    pub rolls: Option<(f64, f64)>,
     hay: String,
 }
 impl Mod {
@@ -82,7 +84,7 @@ impl Mods {
             let stat_ref = data.stat_by_match(f.key()).map_or_else(|| f.key().to_owned(), |s| s.0.ref_.clone());
             let text = filled(&f);
             let only = f.tablets.as_ref().and_then(|t| (0..TYPES.len()).find(|k| t.iter().any(|t| t == short(*k))));
-            Some(Mod { key: f.key().into(), hay: format!("{text}\n{}", f.lines.join("\n")).to_lowercase(), text, prefix: f.prefix(), only, stat_ref, trade_id: ids, low: f.rolls.first().map(|r| r.0) })
+            Some(Mod { key: f.key().into(), hay: format!("{text}\n{}", f.lines.join("\n")).to_lowercase(), text, prefix: f.prefix(), only, stat_ref, trade_id: ids, low: f.rolls.first().map(|r| r.0), rolls: f.rolls.first().copied() })
         }).collect();
         let lines = TYPES.iter().map(|t| data.stat_by_match(&format!("{}\n# uses remaining", t.1)).and_then(|s| s.0.trade.ids.get("implicit").map(<[String]>::to_vec)).unwrap_or_default()).collect();
         Mods { mods, lines }
@@ -162,6 +164,11 @@ pub struct Facts {
     pub uses: Option<(f64, bool)>,
     pub saved: Vec<Saved>,
     pub owned: HashSet<RowId>,
+}
+
+impl Facts {
+    /// The tablet's own mods, then those that were added.
+    pub fn lines(&self) -> impl Iterator<Item = &Line> { self.own.iter().chain(&self.added) }
 }
 
 fn share(a: &[String], b: &[String]) -> bool { a.iter().any(|id| b.contains(id)) }
@@ -304,7 +311,7 @@ impl Strip {
         at.preset.filters.added_mods.iter().filter_map(|m| {
             let key = at.mods.mods[at.mods.of_id(&m.trade_id)?].key.clone();
             let picked = match state(m) { Want::Must => Picked::Has, Want::Some => Picked::Some, Want::Never => Picked::Not, Want::Off => Picked::Off };
-            Some(TabletLine { key, state: picked, min: m.min.or(m.before_not.as_ref().and_then(|b| b.min)) })
+            Some(TabletLine { key, state: picked, min: m.min.or(m.before_not.as_ref().and_then(|b| b.min)), max: m.max.or(m.before_not.as_ref().and_then(|b| b.max)) })
         }).collect()
     }
     fn uses(at: &At) -> Option<(f64, bool)> { super::strip::rows(&at.preset.stats).find(|f| is_uses_box(f)).map(|f| (f.roll.as_ref().and_then(|r| r.min).unwrap_or(1.), !f.disabled)) }
@@ -332,6 +339,7 @@ impl Strip {
             at.preset.filters.added_mods = t.lines.iter().filter_map(|l| {
                 let m = at.mods.mods.iter().find(|m| m.key == l.key)?;
                 let mut a = made(&m.stat_ref, &m.trade_id, l.min, true);
+                a.max = l.max;
                 put(&mut a, match l.state { Picked::Has if all => Want::Some, Picked::Has => Want::Must, Picked::Some => Want::Some, Picked::Not => Want::Never, Picked::Off => Want::Off });
                 Some(a)
             }).collect();

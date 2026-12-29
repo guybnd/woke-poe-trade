@@ -1,0 +1,45 @@
+Item Class: Skill Gems
+Rarity: Gem
+Tempest Bell
+--------
+Attack, Melee, AoE, Sustained, Duration, Conditional
+Level: 20 (augmented)
+19 Levels from Gem
++1 Level from Corruption (augmented)
+Quality: +20% (augmented)
+Cost: 98 Mana
+Cooldown Time: 0.50s
+Attack Speed: 120% of base
+--------
+Requires: Level 84, 80 Dex, 80 Int
+Requires: Quarterstaff
+--------
+Sockets: G G 
+--------
+Build Combo by successfully Striking Enemies with other skills. After reaching maximum Combo, use this skill to cause the Bell on your staff to grow to massive size as you drop it on the ground. The Bell damages enemies on impact and can be Hit by your skills, creating a damaging shockwave. Elemental Ailments applied to the Bell cause its shockwaves to deal extra damage of the corresponding type, and Hits which would have caused Knockback increase the area of effect of the shockwaves.
+--------
+Requires 4 Combo to use
+Limit 3 Bells
+Bell duration is 6 seconds
+Bell is destroyed after 10 Hits
+Can be Ancestrally Boosted as though a Strike
+--------
+Impact
+--------
+Attack Damage: 408%
+--------
+Impact radius is 2.1 metres
+--------
+Shockwave
+--------
+Attack Damage: 119%
+--------
+30% more Area of Effect per 0.1 metres of
+Knockback the triggering Hit would have caused
+Gains 30% of Physical Damage as Extra Damage of each Type matching an Elemental Ailment on the Bell
+Shockwave radius is 2.6 metres
+Shockwave can be triggered once every 0.3 seconds
+--------
+Skills can be managed in the Skills Panel.
+--------
+Corrupted

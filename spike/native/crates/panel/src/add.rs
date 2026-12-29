@@ -54,7 +54,7 @@ pub(crate) struct Adding {
     needing: usize,
 }
 
-fn colour(kind: AddedModKind) -> Rgba {
+pub(crate) fn colour(kind: AddedModKind) -> Rgba {
     kind_colour(match kind {
         AddedModKind::Pseudo => Kind::Pseudo,
         AddedModKind::Crafted => Kind::Crafted,
@@ -166,7 +166,8 @@ impl Panel {
         out.into_any_element()
     }
 
-    fn ask_signed_in(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn is_signed_in(&self) -> bool { self.adding.signed_in == Some(true) }
+    pub(crate) fn ask_signed_in(&mut self, cx: &mut Context<Self>) {
         let need = self.preset().filters.added_groups.iter().filter(|g| add::is_weighted(g.kind)).count();
         let was = std::mem::replace(&mut self.adding.needing, need);
         if need <= was { return }
@@ -206,7 +207,7 @@ impl Panel {
             .into_any_element()
     }
 
-    fn tick_added(&mut self, at: usize, cx: &mut Context<Self>) {
+    pub(crate) fn tick_added(&mut self, at: usize, cx: &mut Context<Self>) {
         if let Some(m) = self.preset_mut().filters.added_mods.get_mut(at) { m.disabled = !m.disabled }
         self.changed(cx);
     }

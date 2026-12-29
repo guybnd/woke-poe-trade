@@ -294,6 +294,7 @@ impl Panel {
         if l.coins != Coins::All { out.push((format!("{} in {}", some(t.in_coin, "None"), l.coins.what()), DIM)) }
         if l.bulk && wide { out.push((format!("{} {} with {}+", some(t.bulk_sellers, "No"), if t.bulk_sellers == 1 { "seller" } else { "sellers" }, l.least), DIM)) }
         if t.hidden > 0 && wide { out.push((format!("{} hidden by your Valdo Has / Not", t.hidden), DIM)) }
+        if let Some(said) = t.left_out.clone().filter(|_| wide) { out.push((said, DIM)) }
         if l.keep && wide && t.loaded > t.keeps { out.push((format!("{} without the keep mod hidden", t.loaded - t.keeps), DIM)) }
         let fewer = (l.bulk && wide && t.fewer > 0).then(|| div().placed("fewer").debug_selector(|| "fewer".into()).text_color(ACCENT).underline().cursor_pointer().child(words::fewer(t.fewer, l.least)).on_click(cx.listener(|this, _, _, cx| this.show_fewer(cx))));
         (!out.is_empty()).then(|| div().placed("foot").pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))).children(fewer))
@@ -334,7 +335,7 @@ impl Panel {
                 .children(why(true, cx).map(|w| w.text_size(XS).text_color(DIM)))
         });
         let (failed, held) = (l.more_failed().map(str::to_owned), l.more_wait());
-        let more = v.result.is_some() && !old && !loading && (l.loading_more || (!v.fetching && (!t.lines.is_empty() || failed.is_some()) && (v.more_pages || v.source_capped)));
+        let more = v.result.is_some() && !old && !loading && (l.loading_more || (!v.fetching && (!t.lines.is_empty() || failed.is_some() || t.left_out.is_some()) && (v.more_pages || v.source_capped)));
         Some(div().mt(px(8.)).when(matches!(l.now, Results::Stale), |d| d.opacity(0.45))
             .when(self.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child(words::EXCHANGE)))
             .when(!old, |d| d.child(match then { Some(ts) => self.past_strip(l, ts, cx), None => self.bar(l, cx) })).children(wait).children(v.no_answer.then(|| silent_strip(v.limit_old, cx.listener(|this, _, _, cx| this.try_again(cx)), link(cx))))

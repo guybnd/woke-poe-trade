@@ -5850,6 +5850,319 @@
    }
   ]
  },
+ "RareBodySanctified.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Vile Robe",
+   "refName": "Vile Robe",
+   "tradeTag": null
+  },
+  "category": "Body Armour",
+  "rarity": "Rare",
+  "itemLevel": 80,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased Energy Shield",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4015621042"
+     ],
+     "fractured": [
+      "fractured.stat_4015621042"
+     ],
+     "enchant": [
+      "enchant.stat_4015621042"
+     ],
+     "desecrated": [
+      "desecrated.stat_4015621042"
+     ],
+     "crafted": [
+      "crafted.stat_4015621042"
+     ]
+    },
+    "values": [
+     121,
+     38
+    ]
+   },
+   {
+    "ref": "# to maximum Energy Shield",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3489782002",
+      "explicit.stat_4052037485"
+     ],
+     "implicit": [
+      "implicit.stat_3489782002"
+     ],
+     "fractured": [
+      "fractured.stat_3489782002",
+      "fractured.stat_4052037485"
+     ],
+     "rune": [
+      "rune.stat_3489782002",
+      "rune.stat_4052037485"
+     ],
+     "desecrated": [
+      "desecrated.stat_3489782002",
+      "desecrated.stat_4052037485"
+     ]
+    },
+    "values": [
+     85,
+     28
+    ]
+   },
+   {
+    "ref": "Corrupted Blood cannot be inflicted on you",
+    "type": "fractured",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1658498488"
+     ],
+     "fractured": [
+      "fractured.stat_1658498488"
+     ],
+     "enchant": [
+      "enchant.stat_1658498488"
+     ],
+     "desecrated": [
+      "desecrated.stat_1658498488"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "#% to Cold Resistance",
+    "type": "fractured",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4220027924"
+     ],
+     "implicit": [
+      "implicit.stat_4220027924"
+     ],
+     "fractured": [
+      "fractured.stat_4220027924"
+     ],
+     "enchant": [
+      "enchant.stat_4220027924"
+     ],
+     "rune": [
+      "rune.stat_4220027924"
+     ],
+     "desecrated": [
+      "desecrated.stat_4220027924"
+     ],
+     "crafted": [
+      "crafted.stat_4220027924"
+     ]
+    },
+    "values": [
+     23
+    ]
+   },
+   {
+    "ref": "#% to Fire Resistance",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3372524247"
+     ],
+     "implicit": [
+      "implicit.stat_3372524247"
+     ],
+     "fractured": [
+      "fractured.stat_3372524247"
+     ],
+     "enchant": [
+      "enchant.stat_3372524247"
+     ],
+     "rune": [
+      "rune.stat_3372524247"
+     ],
+     "desecrated": [
+      "desecrated.stat_3372524247"
+     ],
+     "crafted": [
+      "crafted.stat_3372524247"
+     ]
+    },
+    "values": [
+     36
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "fractured.stat_1658498488",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "fractured.stat_4220027924",
+         "value": {
+          "min": 21
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_4015621042",
+         "value": {
+          "min": 143
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_elemental_resistance",
+         "value": {
+          "min": 53
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_fire_resistance",
+         "value": {
+          "min": 32
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "explicit.stat_3489782002",
+         "value": {
+          "min": 107
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_4052037485",
+         "value": {
+          "min": 107
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "quality": {
+         "min": 30
+        },
+        "ilvl": {
+         "min": 80
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      },
+      "equipment_filters": {
+       "filters": {
+        "es": {
+         "min": 1008
+        }
+       }
+      }
+     },
+     "type": "Vile Robe"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "fractured.stat_1658498488",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "fractured.stat_4220027924",
+         "value": {
+          "min": 22
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "quality": {
+         "min": 30
+        },
+        "ilvl": {
+         "min": 80
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Vile Robe"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareBuckler.txt": {
   "item": {
    "namespace": "ITEM",

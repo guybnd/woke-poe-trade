@@ -29,12 +29,16 @@ pub fn key(text: &str) -> String {
 /// What this item can roll, as keys in the file's order; `None` for one with no
 /// mod list (a map, a flask, a unique). Reads a file: not for the window's thread.
 pub fn rolls(data: &Path, game: Game, tiers: &Tiers, item: &ParsedItem) -> Option<Vec<String>> {
+    if item.rarity == Some(ItemRarity::Unique) { return None }
+    class_rolls(data, game, tiers, item)
+}
+/// What any rare of its kind can roll, for a unique as well.
+pub fn class_rolls(data: &Path, game: Game, tiers: &Tiers, item: &ParsedItem) -> Option<Vec<String>> {
+    let class = tiers.class_key(item)?;
     #[derive(Deserialize)]
     struct Gear { mods: Vec<Vec<f64>>, #[serde(default)] desecrated: Vec<Vec<f64>> }
     #[derive(Deserialize)]
     struct File { texts: Vec<String>, classes: HashMap<String, Gear> }
-    if item.rarity == Some(ItemRarity::Unique) { return None }
-    let class = tiers.class_key(item)?;
     let mut file: File = crate::tables::read(data, if game == Game::Poe2 { "poe2/mod-tiers.json" } else { "craft-mods.json" }).ok()?;
     let gear = file.classes.remove(class)?;
     let texts = gear.mods.iter().chain(&gear.desecrated).filter_map(|m| file.texts.get(*m.get(3)? as usize));
@@ -147,11 +151,13 @@ pub struct Known { pub rolls: Vec<String>, pub build: Vec<String>, pub popular: 
 
 /// The list for an empty box. `have`: the stats on the item's list or added
 /// already; `picked`: those of them ticked.
-pub fn suggest(index: &Index, k: &Known, have: &[&str], picked: &[&str]) -> Vec<(Hit, From)> {
+pub fn suggest(index: &Index, k: &Known, have: &[&str], picked: &[&str]) -> Vec<(Hit, From)> { suggest_up_to(LIMIT, index, k, have, picked) }
+/// The same, as long as `limit`.
+pub fn suggest_up_to(limit: usize, index: &Index, k: &Known, have: &[&str], picked: &[&str]) -> Vec<(Hit, From)> {
     let mut l = Listed {
         by_key: index.explicit_by_key(), rolls: k.rolls.iter().map(String::as_str).collect(), index,
         taken: have.iter().flat_map(|h| { let k = key(h); let more = counted(&k); std::iter::once(k).chain(more.iter().map(|m| m.to_string())) }).collect(),
-        out: vec![],
+        out: vec![], limit,
     };
     for s in &k.build { l.add(s, From::Build); }
     if l.out.is_empty() {
@@ -168,11 +174,11 @@ pub fn suggest(index: &Index, k: &Known, have: &[&str], picked: &[&str]) -> Vec<
     for s in &k.popular { l.add(s, From::Popular); }
     l.out
 }
-struct Listed<'a> { index: &'a Index, by_key: &'a HashMap<String, usize>, rolls: HashSet<&'a str>, taken: HashSet<String>, out: Vec<(Hit, From)> }
+struct Listed<'a> { index: &'a Index, by_key: &'a HashMap<String, usize>, rolls: HashSet<&'a str>, taken: HashSet<String>, out: Vec<(Hit, From)>, limit: usize }
 impl Listed<'_> {
     fn add(&mut self, text: &str, from: From) -> bool {
         let k = key(text);
-        if self.out.len() >= LIMIT || self.taken.contains(&k) || !self.rolls.contains(k.as_str()) { return false }
+        if self.out.len() >= self.limit || self.taken.contains(&k) || !self.rolls.contains(k.as_str()) { return false }
         let Some(&at) = self.by_key.get(&k) else { return false };
         let own = key(self.index.stat_ref(at));
         if self.taken.contains(&own) { return false }

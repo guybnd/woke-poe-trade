@@ -4777,6 +4777,7 @@ impl Window {
     /// `only_item`: none at all unless an item's comes first.
     fn prepaint_tooltip(&mut self, only_item: bool, cx: &mut App) -> Option<(AnyElement, crate::zoom::Drawn)> {
         self.tips.item_up = false;
+        self.tips.stays = false;
         let mut requests: Vec<TooltipRequest> =
             self.next_frame.tooltip_requests.iter().rev().flatten().cloned().collect();
         // The innermost of each sort; what needs no wait first, then an item's.
@@ -4790,6 +4791,8 @@ impl Window {
             if only_item && !matches!(request.tooltip.kind, crate::TipKind::Item { .. }) {
                 return None;
             }
+            self.tips.stays = request.tooltip.stays();
+            self.tips.placing = Some((self.tips.stays, request.tooltip.keeps));
             let mut element = request.tooltip.view.clone().into_any_element();
             let mut drawn = request.drawn.clone();
             let mut size = self.as_drawn(&drawn, |window| {
@@ -4811,6 +4814,7 @@ impl Window {
             let shown = self.as_drawn(&drawn, |window| {
                 window.prepaint_tooltip_element(&mut element, size, &request, cx)
             });
+            self.tips.placing = None;
             let Some(tooltip_bounds) = shown else {
                 continue;
             };
@@ -4840,7 +4844,7 @@ impl Window {
         // All of this in the window's own pixels: the gaps are the same whatever the zoom.
         let around = match tooltip.kind {
             crate::TipKind::Item { around } => {
-                if !self.modifiers().alt {
+                if !(self.modifiers().alt && tooltip.stays()) {
                     tooltip.mouse_position.set(self.mouse_position * self.zoom);
                 }
                 around * self.zoom

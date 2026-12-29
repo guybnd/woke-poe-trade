@@ -359,6 +359,7 @@ pub fn price_check(poe2: bool) -> Page {
             Row::pick("currency", "Currency", currency, Value::Null, if poe2 { any(&[("exalted", "Exalted Orb"), ("divine", "Divine Orb"), ("chaos", "Chaos Orb"), ("exalted_divine", "Exalted or Divine Orbs")]) } else { any(&[("chaos", "Chaos Orb"), ("divine", "Divine Orb"), ("chaos_divine", "Both Orbs")]) }).drop(),
         ])
         .part("Window", vec![
+            Row::switch("tooltip-look", "Item tooltip style", p("wokeTooltipLook"), false).hint("The price check looks like the item in the game: click its words and lines to search for them."),
             Row::pick("seller", "Show seller", p("showSeller"), false, Rc::new(|_| vec![(false.into(), "No".into()), ("account".into(), "Account name".into()), ("ign".into(), "Last character name".into())])).hint("Your own listings are highlighted either way."),
             Row::switch("cursor", "Outline the checked item", p("showCursor"), true),
             Row::switch("browser", "Enable builtin browser", p("builtinBrowser"), false).hint("Logged in to your PoE account, searches can be more complex, but you may get slightly fewer a minute."),

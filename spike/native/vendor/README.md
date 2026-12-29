@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus twenty-four changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus twenty-five changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -162,4 +162,8 @@ it was started), putting a picture on screen, giving memory back. Apply it after
 
 And `grows.patch`: `Moving::grow` lets what comes grow out of a point, all of it small there at first (its corners,
 borders, shadows, words and pictures as well), without drawing it anew. The mouse goes by where it will be. The price
-check comes out of the item so, and out of its icon. `crates/ui/tests/all/moves.rs` proves it. Apply it last.
+check comes out of the item so, and out of its icon. `crates/ui/tests/all/moves.rs` proves it. Apply it after `slow.patch`.
+
+And `by-click.patch`: an item's tooltip may say with `tooltip_keeps` that Alt keeps it only once its thing was clicked, or never
+(`TipKeeps` in `gpui/src/tips.rs`). The price check's tooltip look shows more with Alt, so there a tooltip under the mouse
+would stay in the way. `crates/ui/tests/all/tips.rs` proves it. Apply it after `grows.patch`.

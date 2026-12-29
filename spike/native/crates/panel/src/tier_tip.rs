@@ -22,14 +22,21 @@ fn draw(t: &TierTable, poe2: bool, window: &mut Window, cx: &mut App) -> AnyView
 
 impl Panel {
     /// The tables are read and one of them is this row's.
-    fn has_tiers(&self, f: &StatFilter) -> bool {
+    pub(crate) fn has_tiers(&self, f: &StatFilter) -> bool {
         may_have_tiers(f) && self.kit.tiers.get().is_some_and(|t| t.may_have(&self.item, f))
     }
     /// Opens at once.
     pub(crate) fn tiers_on_hover(&self, d: Stateful<Div>, f: &StatFilter) -> Stateful<Div> {
+        self.tiers_after(d, f, Duration::ZERO)
+    }
+    /// The same after a moment, for words you also click.
+    pub(crate) fn tiers_after(&self, d: Stateful<Div>, f: &StatFilter, wait: Duration) -> Stateful<Div> {
         if !self.has_tiers(f) { return d }
+        let on_item = self.as_tooltip();
         let (kit, item, row) = (self.kit.clone(), self.item.clone(), std::rc::Rc::new(f.clone()));
-        d.tooltip_show_delay(Duration::ZERO).tooltip(move |window, cx| {
+        d.tooltip_show_delay(wait).tooltip(move |window, cx| {
+            // On the item itself a click on the tier opens them to stay.
+            if on_item { gpui::tooltip_keeps(gpui::TipKeeps::Never) }
             match kit.tiers.get().and_then(|t| t.table(&kit.tables, &item, &row)) {
                 Some(t) => draw(&t, kit.data.is_poe2(), window, cx),
                 None => cx.new(|_| gpui::EmptyView).into(),

@@ -320,6 +320,8 @@ fn chips(q: &mut Query, f: &ItemFilters) {
     let yes_no = |b: bool| if b { "true" } else { "false" };
     if let Some(c) = f.corrupted.filter(|c| c.search != CorruptedSearch::Any) {
         q.option(misc, "corrupted", yes_no(c.search == CorruptedSearch::Corrupted));
+    } else if f.gem_vaal.needs_corrupted() {
+        q.option(misc, "corrupted", yes_no(true));
     }
     if let Some(fractured) = f.fractured {
         q.option(misc, "fractured_item", yes_no(fractured));
@@ -337,11 +339,11 @@ fn chips(q: &mut Query, f: &ItemFilters) {
     if f.mirrored.is_some_and(|s| s.disabled) {
         q.option(misc, "mirrored", "false");
     }
-    q.at_least(misc, "gem_level", f.gem_level, false);
+    q.at_least(misc, "gem_level", f.gem_level, true);
     if f.not_catalysed.is_some_and(|s| !s.disabled) {
         q.number(misc, "quality", "max", 0.0);
     }
-    q.at_least(misc, "quality", f.quality, false);
+    q.at_least(misc, "quality", f.quality, true);
     if let Some(level) = f.required_level.filter(|l| !l.disabled) {
         q.number("req_filters", "lvl", "max", level.value);
     }
@@ -361,7 +363,8 @@ fn chips(q: &mut Query, f: &ItemFilters) {
 
     let map = "map_filters";
     if let Some(tier) = f.map_tier.filter(|t| !t.disabled) {
-        q.range(map, "map_tier", Some(tier.value), Some(tier.value));
+        // Only this one, unless the box says how far up.
+        q.range(map, "map_tier", Some(tier.value), Some(tier.max.unwrap_or(tier.value)));
     }
     match f.map_blighted {
         Some(MapBlighted::Blighted) => q.option(map, "map_blighted", "true"),

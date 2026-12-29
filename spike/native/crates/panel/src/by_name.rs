@@ -27,7 +27,16 @@ use woke_ui::widgets::tip_frame;
 /// copy. Reads the uniques' file the first time, so off the window's thread.
 pub fn made(data: &GameData, info: &Arc<BaseType>) -> Option<ParsedItem> {
     let mods = (info.namespace == Namespace::Unique).then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, &t, info, None));
-    make(data, info, false, mods.as_ref())
+    make(data, info, false, mods.as_ref()).map(|i| with_weapon(data, i))
+}
+
+/// A weapon base with its own damage, speed and crit.
+fn with_weapon(data: &GameData, item: ParsedItem) -> ParsedItem {
+    if item.raw_text != woke_price::filters::presets::VIRTUAL || item.rarity == Some(ItemRarity::Unique) || !item.category.as_ref().is_some_and(|c| c.is_weapon()) { return item }
+    let Some(w) = super::item_tip::weapon_of(data.is_poe2(), &item.info.ref_name) else { return item };
+    let some = |v: f64| Some(v).filter(|v| *v > 0.);
+    let hit = |d: usize| w.damage[d].map_or(0., |(lo, hi)| (lo + hi) / 2.);
+    ParsedItem { weapon_physical: some(hit(0)), weapon_elemental: some(hit(1) + hit(2) + hit(3)), weapon_as: some(w.aps), weapon_crit: some(w.crit), ..item }
 }
 
 /// What a tool asked to be checked: `item`, as today's page makes it from a name, or none and
@@ -49,7 +58,7 @@ pub fn asked(data: &GameData, text: &str, item: &serde_json::Value) -> Result<Pa
     let found = all.iter().find(|i| base.is_some() && i.unique.as_ref().map(|u| u.base.as_str()) == base).or(all.first());
     // The page found the record, so a base stays one whatever else has its name.
     let unid = item["isUnidentified"] == true;
-    let made = found.and_then(|i| match i.namespace { Namespace::Item => make(data, i, true, None), Namespace::Unique if unid => Some(rolled(data, i, false)), _ => made(data, i) });
+    let made = found.and_then(|i| match i.namespace { Namespace::Item => make(data, i, true, None).map(|i| with_weapon(data, i)), Namespace::Unique if unid => Some(rolled(data, i, false)), _ => made(data, i) });
     let mut made = made.ok_or_else(|| format!("{name} can't be checked by its name."))?;
     // What the page says of this copy wins: a temple's level, a logbook's areas, a gem's level.
     for (at, field) in [("itemLevel", &mut made.item_level), ("areaLevel", &mut made.area_level), ("gemLevel", &mut made.gem_level)] { if let Some(n) = item[at].as_f64() { *field = Some(n) } }
@@ -65,6 +74,28 @@ pub fn asked(data: &GameData, text: &str, item: &serde_json::Value) -> Result<Pa
 pub(crate) fn rolled(data: &GameData, info: &Arc<BaseType>, identified: bool) -> ParsedItem {
     let mods = identified.then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, &t, info, None));
     virtual_unique(data, info, mods.as_ref(), identified)
+}
+
+/// The same tooltips as the price check has them: never with a unique's flavour text.
+pub(crate) mod in_check {
+    use super::*;
+    thread_local! { static ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
+    pub(super) fn on() -> bool { ON.get() }
+    fn with(make: impl FnOnce() -> AnyView) -> AnyView {
+        let was = ON.replace(true);
+        let made = make();
+        ON.set(was);
+        made
+    }
+    pub(crate) fn name_tip(data: &Arc<GameData>, name: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let tip = super::name_tip(data, name);
+        move |w, cx| with(|| tip(w, cx))
+    }
+    pub(crate) fn kind_tip(data: &Arc<GameData>, of: &Named) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let tip = super::kind_tip(data, of);
+        move |w, cx| with(|| tip(w, cx))
+    }
+    pub(crate) fn bare_name(data: &Arc<GameData>, name: &str, cx: &mut App) -> AnyView { with(|| super::bare_name(data, name, cx)) }
 }
 
 /// For `.tooltip(name_tip(data, "Iron Rune"))`.
@@ -129,6 +160,8 @@ struct NameTip {
     name: String,
     info: Option<Arc<BaseType>>,
     shop: Option<Shop>,
+    /// In the price check: no flavour text.
+    in_check: bool,
     /// Which copy of a gem.
     version: Option<Version>,
     /// What the files say of it past its own text.
@@ -232,25 +265,26 @@ impl NameTip {
             cx.spawn(async move |this, cx| { let read = read.await; let _ = this.update(cx, |this, cx| { (this.under, this.slots, (this.facts, this.list)) = read; this.plain = None; cx.notify() }); }).detach();
         }
         let shop = shop.or_else(|| cx.try_global::<Ties>().and_then(Shop::now));
-        NameTip { data, name, info, shop, version, facts: vec![], list: None, more: vec![], waits: false, price, range: None, count, at_base: None, note: None, instead: None, stands: None, gear: None, under: String::new(), slots: vec![], whole: None, plain: None }
+        NameTip { data, name, info, shop, in_check: in_check::on(), version, facts: vec![], list: None, more: vec![], waits: false, price, range: None, count, at_base: None, note: None, instead: None, stands: None, gear: None, under: String::new(), slots: vec![], whole: None, plain: None }
     }
     fn unique(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         let info = self.info.as_ref().filter(|i| i.namespace == Namespace::Unique)?;
         let tips = tips_ready(&self.data)?;
+        let whole = |mut item: serde_json::Value, window: &mut Window, cx: &mut App| { if self.in_check { item["noFlavour"] = true.into() } bare(&self.data, &item, window, cx) };
         // Of a pool of mods, the one its row is about.
         if let Some(own) = self.stands.as_ref().filter(|s| !s.over.is_empty()) {
             let m = ModLines { base: own.under.into(), explicits: own.over.iter().map(|l| l.iter().map(|p| p.0.as_str()).collect()).collect(), ..ModLines::default() };
-            return Some(bare(&self.data, &unique_json(&self.name, own.under, &m, None), window, cx));
+            return Some(whole(unique_json(&self.name, own.under, &m, None), window, cx));
         }
         // A Foulborn copy's own lines, not the plain unique's.
         // The lines are of the kind the price is for.
         let kind = self.price.as_ref().and_then(|p| p.kind());
         if self.name.starts_with("Foulborn ") && let Some((m, own)) = tips.uniques.get(&self.name).and_then(|t| foul_mods(t, kind)) {
-            return Some(bare(&self.data, &foul_json(&self.name, &m, &own, kind), window, cx));
+            return Some(whole(foul_json(&self.name, &m, &own, kind), window, cx));
         }
         let m = shown_mods(&self.data, &tips, info).or_else(|| (!name_facts::pool(&tips, &self.name).is_empty()).then(Default::default))?;
         let base = self.at_base.as_deref().unwrap_or(info.unique.as_ref().map_or("", |u| &u.base));
-        Some(bare(&self.data, &unique_json(&self.name, base, &m, None), window, cx))
+        Some(whole(unique_json(&self.name, base, &m, None), window, cx))
     }
     fn gem(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         if !self.data.is_poe2() { self.info.as_ref().filter(|i| i.namespace == Namespace::Gem)?; }

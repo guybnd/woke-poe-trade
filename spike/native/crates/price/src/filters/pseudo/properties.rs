@@ -3,6 +3,7 @@
 
 use crate::Error;
 use crate::filters::item_filters::is_any;
+use crate::filters::presets::VIRTUAL;
 use crate::filters::stat_filters::{Ctx, Env, row_of};
 use crate::filters::types::{FilterTag, StatFilter};
 use crate::look::dps::weapon_dps;
@@ -10,7 +11,7 @@ use serde_json::json;
 use std::sync::Arc;
 use woke_core::data::{Decimals, Stat};
 use woke_core::js;
-use woke_core::parser::item::ParsedItem;
+use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory::{self, *};
 use woke_core::parser::modifiers::{ModifierType, StatCalculated, StatRoll, StatSource};
 use woke_core::parser::mods::ParsedModifier;
@@ -92,12 +93,24 @@ impl Ctx<'_> {
     }
 }
 
+/// A base's own numbers, without its mods.
+pub fn own_numbers(env: &Env, range: f64) -> Result<Vec<StatFilter>, Error> {
+    let mut ctx = Ctx::new(env, range, vec![]);
+    equipment(&mut ctx)?;
+    Ok(ctx.filters)
+}
+
 pub fn equipment(ctx: &mut Ctx) -> Result<(), Error> {
     if is_any(ctx.env.item, ItemCategory::is_armour) {
         armour(ctx)?;
     }
     if is_any(ctx.env.item, ItemCategory::is_weapon) {
         weapon(ctx)?;
+    }
+    // A name says nothing of the copy that's wanted: each number is there to click, none is asked for.
+    let item = ctx.env.item;
+    if item.raw_text == VIRTUAL && item.rarity != Some(ItemRarity::Unique) {
+        for row in &mut ctx.filters { (row.disabled, row.hidden) = (true, None) }
     }
     Ok(())
 }

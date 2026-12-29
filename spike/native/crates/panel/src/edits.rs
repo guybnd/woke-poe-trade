@@ -16,7 +16,7 @@ use woke_price::actions::runes::Pools;
 use woke_price::add::{Blood, Gear, Index};
 use woke_price::unid::RuledOut;
 use woke_price::suggest::{self, Known};
-use woke_price::actions::{self, Action, AllState, Keys, Tiers, number, scope, worth};
+use woke_price::actions::{self, Action, Entry, MenuItem, AllState, Keys, Tiers, number, scope, worth};
 use woke_price::maps::layout_without;
 use woke_price::look::slider::End;
 use woke_price::tables::Tables;
@@ -73,6 +73,11 @@ impl Kit {
         let gear = self.build.lock().unwrap_or_else(|e| e.into_inner()).clone().map_or(vec![], |g| g());
         Known { rolls, build: suggest::build_stats(&self.data, &gear, item), popular: suggest::popular(&self.tables, item, self.data.is_poe2()) }
     }
+    /// Everything "Add a mod" of the tooltip look has for this item. Reads files.
+    pub(crate) fn mod_list(&self, item: &ParsedItem, map: bool) -> woke_price::add_list::List {
+        let (gear, known) = if map { Default::default() } else { (self.gear(item), self.offers(item)) };
+        woke_price::add_list::List::new(&self.files, &self.data, item, self.tiers.get(), self.add_index(map), gear, known, map)
+    }
     /// PoE 2's lists for "Add a mod". One that didn't read is tried again.
     fn read_again<'a, T>(&self, kept: &'a OnceLock<T>, load: fn(&Path) -> Option<T>) -> Option<&'a T> {
         if kept.get().is_none() && self.data.is_poe2() { let _ = kept.set(load(&self.files)?); }
@@ -126,6 +131,14 @@ impl Facts {
     pub fn of(&self, id: RowId) -> Fact { self.rows.get(&id).cloned().unwrap_or_default() }
 }
 
+/// The tooltip look's own words for leaving a mod out.
+fn tooltip_words(items: Vec<MenuItem>) -> Vec<MenuItem> {
+    items.into_iter().map(|i| match i {
+        MenuItem::Entry(e) if e.action == Action::Exclude => MenuItem::Entry(Entry { label: if e.checked { "Stop excluding" } else { "Exclude" }.into(), keys: "Middle-click", checked: false, ..e }),
+        i => i,
+    }).collect()
+}
+
 impl Panel {
     pub(crate) fn act<R>(&mut self, f: impl FnOnce(&mut actions::Panel) -> R) -> R {
         let at = self.at();
@@ -133,6 +146,11 @@ impl Panel {
     }
 
     pub(crate) fn lay_out(&mut self) {
+        self.tooltip.tip = None;
+        // A line that was taken off is back once something asks for it again.
+        let mut gone = std::mem::take(&mut self.tooltip.gone);
+        gone.retain(|id| self.row(*id).is_some_and(|f| f.disabled));
+        self.tooltip.gone = gone;
         let opened = self.act(|p| { p.keep_apart(); p.open_totals() });
         let shown = look::order::Shown { opened, ..self.edits.shown(self.hidden_too, &self.preset().filters) };
         self.map_facts();
@@ -171,7 +189,7 @@ impl Panel {
     /// A click on a total's left side: its mods open as rows of their own, or fold again.
     pub(crate) fn toggle_unfold(&mut self, id: RowId, cx: &mut Context<Self>) {
         let (range, by_value) = (self.kit.player().stat_range, self.is_by_value());
-        self.edit(cx, |p| p.toggle_unfold(id, range));
+        self.at_full(cx, |this, cx| this.edit(cx, |p| p.toggle_unfold(id, range)));
         // More rows to see isn't a change by hand.
         if by_value { self.by_value = Some(ticks(self.stats())) }
     }
@@ -184,7 +202,12 @@ impl Panel {
     }
 
     pub(crate) fn open_menu(&mut self, id: RowId, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let items = self.act(|p| p.menu(id));
+        let mut items = self.act(|p| p.menu(id));
+        if self.as_tooltip() {
+            items = tooltip_words(items);
+            let at = items.iter().position(|i| matches!(i, MenuItem::Heading(_))).unwrap_or(items.len());
+            items.insert(at, MenuItem::Entry(Entry { label: "Remove this line".into(), action: Action::Remove, keys: "", checked: false }));
+        }
         // A row that names an item has that item's menu over its own.
         let item = self.row(id).and_then(super::row::named_item);
         self.item_menu = None;
@@ -193,7 +216,8 @@ impl Panel {
     }
     /// The same of an added mod.
     pub(crate) fn open_added_menu(&mut self, mod_at: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let items = self.act(|p| p.added_menu(mod_at));
+        let mut items = self.act(|p| p.added_menu(mod_at));
+        if self.as_tooltip() { items = tooltip_words(items) }
         (self.item_menu, self.adding.menu) = (None, None);
         if !items.is_empty() { self.menu = Some(Menu::new(Of::Added(mod_at), at, items)); cx.notify() }
     }
@@ -201,7 +225,7 @@ impl Panel {
     /// Does a menu line's work and closes the menu.
     pub(crate) fn pick(&mut self, of: Of, action: Action, cx: &mut Context<Self>) {
         self.shut_menu();
-        match of { Of::Row(id) => self.edit(cx, |p| p.run_from_menu(id, action)), Of::Added(at) => self.run_added(at, action, cx) }
+        match of { Of::Row(id) if action == Action::Remove => self.tip_remove(id, cx), Of::Row(id) => self.edit(cx, |p| p.run_from_menu(id, action)), Of::Added(at) => self.run_added(at, action, cx) }
     }
     pub(crate) fn choose_tick(&mut self, id: RowId, choice: Option<bool>, cx: &mut Context<Self>) {
         let Some(row) = self.row(id).cloned() else { return };
@@ -237,6 +261,7 @@ impl Panel {
     /// Another of the item's searches: the mods added by hand go along, except into Bulk, which has no rows to show them.
     pub(crate) fn switch_preset(&mut self, id: &'static str, cx: &mut Context<Self>) {
         if self.presets.active == id { return }
+        self.with_catalyst(cx);
         let f = &self.preset().filters;
         let (added, groups) = if id == "filters.preset_bulk" { Default::default() } else { (f.added_mods.clone(), f.added_groups.clone()) };
         self.presets.active = id;
@@ -251,12 +276,14 @@ impl Panel {
 
     /// Any, Near or Top on every ticked mod. Runs the search.
     pub(crate) fn roll_all(&mut self, preset: RollPreset, cx: &mut Context<Self>) {
+        self.with_catalyst(cx);
         self.beside_strips(|p| rolls::apply_all(&mut p.preset_mut().stats, preset));
         self.by_value = None;
         self.changed(cx);
         self.search(false, false, cx);
     }
     pub(crate) fn roll_one(&mut self, id: RowId, preset: RollPreset, cx: &mut Context<Self>) {
+        self.with_catalyst(cx);
         if let Some(r) = self.row_mut(id) { rolls::apply_one(r, preset) }
         self.changed(cx);
     }
@@ -267,6 +294,7 @@ impl Panel {
     }
     /// Tight on the mods that carry the price, loose on the rest.
     pub(crate) fn roll_by_value(&mut self, cx: &mut Context<Self>) {
+        self.with_catalyst(cx);
         let (worth, wanted) = (self.worth.mods.clone(), self.wanted_mods().cloned());
         self.beside_strips(|p| {
             let stats = &mut p.preset_mut().stats;
@@ -282,6 +310,8 @@ impl Panel {
     }
 
     pub(crate) fn wheel_row(&mut self, id: RowId, end: End, up: bool, cx: &mut Context<Self>) {
+        let raw = self.tooltip.raw.is_some();
+        if self.as_tooltip() { return self.edit(cx, |p| if let Some(r) = p.row(id).and_then(|f| p.reach_as(f, raw)) && let Some(f) = p.row_mut(id) { r.wheel_row(f, end, up); }) }
         self.edit(cx, |p| {
             let top = p.row(id).and_then(|f| p.wheel_top(f));
             if let Some(r) = p.row_mut(id) { number::wheel_row(r, end, up, top); }

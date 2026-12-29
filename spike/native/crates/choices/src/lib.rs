@@ -51,6 +51,8 @@ pub struct Choices {
     pub latency: f64,
     /// Marks your own listings.
     pub account: String,
+    /// The check looks like the item's tooltip. Only when switched on.
+    pub tooltip_look: bool,
 }
 
 impl Choices {
@@ -82,6 +84,7 @@ impl Choices {
             seller: match &check["showSeller"] { v if !on(v) => Seller::No, v if v == "ign" => Seller::Character, _ => Seller::Account },
             latency: check["apiLatencySeconds"].as_f64().unwrap_or(2.),
             account: settings["accountName"].as_str().unwrap_or("").into(),
+            tooltip_look: check["wokeTooltipLook"] == true,
         }
     }
     /// What a check starts with. `last`: the currency picked for the same
@@ -164,6 +167,14 @@ pub fn keep_magic_base(settings: &mut Value, choice: &MagicBase, groups: &[Strin
     true
 }
 
+/// Whether the price check looks like the item's tooltip. False: nothing to save.
+pub fn keep_tooltip(settings: &mut Value, on: bool) -> bool {
+    let Some(check) = settings.get_mut("widgets").and_then(Value::as_array_mut).into_iter().flatten().find(|w| w["wmType"] == "price-check") else { return false };
+    if (check["wokeTooltipLook"] == true) == on { return false }
+    check["wokeTooltipLook"] = on.into();
+    true
+}
+
 /// The league picked in this game, and those listed and seen before. Settings,
 /// the setup window and today's app all keep them here.
 pub fn league(settings: &Value, poe2: bool) -> Saved {
@@ -206,6 +217,12 @@ mod tests {
         assert_eq!(format!("{got:?}"), format!("{new:?}"));
         assert!(c.auto_search && c.auto_search_locked && c.ninja_first && c.ninja_card);
         assert_eq!((c.seller, c.latency, c.account.as_str()), (Seller::No, 2., ""));
+        // The tooltip look is an extra: nobody has it before switching it on.
+        assert!(!c.tooltip_look && !Choices::read(&json!({ "widgets": [{ "wmType": "price-check" }] }), true).tooltip_look);
+        assert!(Choices::read(&json!({ "widgets": [{ "wmType": "price-check", "wokeTooltipLook": true }] }), true).tooltip_look);
+        let mut kept = json!({ "widgets": [{ "wmType": "price-check" }] });
+        assert!(!keep_tooltip(&mut kept, false) && keep_tooltip(&mut kept, true) && !keep_tooltip(&mut kept, true));
+        assert!(Choices::read(&kept, false).tooltip_look && !keep_tooltip(&mut Value::Null, true));
         assert_eq!(league(&json!([]), true), Saved::default());
         assert!(!keep_league(&mut Value::Null, false, &Saved { league_id: Some("Standard".into()), ..Saved::default() }));
     }

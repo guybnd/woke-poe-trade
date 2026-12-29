@@ -33,6 +33,8 @@ impl Render for Room {
             })))
             .child(at("item-2", 300., 140.).tooltip(item(self.big.clone())))
             .child(at("pick", 300., 180.).tooltip({ let show = item(self.big.clone()); move |w, cx| { let v = show(w, cx); gpui::tooltip_waits(Duration::from_millis(300)); gpui::tooltip_while_quiet(); v } }))
+            .child(at("clicked", 300., 220.).tooltip({ let show = item(self.big.clone()); move |w, cx| { let v = show(w, cx); gpui::tooltip_keeps(gpui::TipKeeps::Click); v } }))
+            .child(at("never", 300., 260.).tooltip({ let show = item(self.big.clone()); move |w, cx| { let v = show(w, cx); gpui::tooltip_keeps(gpui::TipKeeps::Never); v } }))
             .child(at("mark", 500., 100.).tooltip_show_delay(Duration::ZERO).tooltip(help_tip("a long explanation")))
             .child(at("under", 740., 60.).tooltip({ let show = tip("a card of it"); move |w, cx| { let v = show(w, cx); gpui::tooltip_is(gpui::TipKind::Under); v } }))
             .child(at("nothing", 500., 140.).tooltip(|_, cx| cx.new(|_| Empty).into()))
@@ -52,6 +54,8 @@ const MORE: Point<Pixels> = Point { x: px(110.), y: px(150.) };
 const ITEM: Point<Pixels> = Point { x: px(340.), y: px(110.) };
 const ITEM_2: Point<Pixels> = Point { x: px(340.), y: px(150.) };
 const PICK: Point<Pixels> = Point { x: px(340.), y: px(190.) };
+const CLICKED: Point<Pixels> = Point { x: px(340.), y: px(230.) };
+const NEVER: Point<Pixels> = Point { x: px(340.), y: px(270.) };
 const MARK: Point<Pixels> = Point { x: px(510.), y: px(110.) };
 const OFF: Point<Pixels> = Point { x: px(700.), y: px(500.) };
 impl<'a> T<'a> {
@@ -117,6 +121,35 @@ fn a_press_sends_words_away_until_the_pointer_has_left(cx: &mut TestAppContext) 
     t.go(WORDS);
     t.after(460);
     assert!(t.words().is_some());
+}
+/// Where Alt has another use, one stays with it only after a click, and one that never stays goes with a press.
+#[gpui::test]
+fn alt_keeps_some_only_once_clicked(cx: &mut TestAppContext) {
+    let mut t = T::new(cx);
+    for at in [CLICKED, NEVER] {
+        t.alt(at);
+        t.after(70);
+        assert!(t.item().is_some());
+        t.alt(OFF);
+        assert!(t.item().is_none(), "Alt alone doesn't keep it");
+        t.alt(ITEM);
+        t.after(70);
+        assert!(t.item().is_some(), "nor does it stand in the way of another");
+        t.go(OFF);
+        assert!(!t.any());
+    }
+    let press = |t: &mut T, at| { t.cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::alt()); t.cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::alt()) };
+    t.alt(CLICKED);
+    t.after(70);
+    press(&mut t, CLICKED);
+    t.alt(OFF);
+    assert!(t.item().is_some(), "clicked, it stays");
+    t.go(OFF);
+    assert!(t.item().is_none(), "until Alt is let go");
+    t.alt(NEVER);
+    t.after(70);
+    press(&mut t, NEVER);
+    assert!(t.item().is_none());
 }
 #[gpui::test]
 fn none_opens_while_a_button_is_down(cx: &mut TestAppContext) {

@@ -197,7 +197,6 @@ impl Odd {
                 .map(|d| if poe2 { d.child(name_bar(Some("quest"), false, true, QUEST)) } else { d.bg(ca(0x4ae63a, 0.12)) })
                 .child(div().relative().child(q.name.clone())))
             .child(div().px(px(14.)).py(px(8.)).flex().flex_col().items_center().gap(px(6.))
-                .children(q.flavour.as_ref().map(|f| div().flex().flex_col().items_center().font_family("Fontin").italic().text_size(px(14.)).text_color(UNIQUE).children(f.split('\n').map(str::to_string))))
                 .children(q.art.as_ref().map(|a| item_picture(a, 78.)))))
     }
 

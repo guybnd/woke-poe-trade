@@ -194,14 +194,21 @@ impl Panel {
                 })).into_any_element());
         }
         out.extend(self.many_chip(cx));
+        out.extend(self.odd_switches(true, cx));
+        out
+    }
+    /// What only some items have: a copy's own base, foil, mirrored, split. `base`: with "As base".
+    pub(crate) fn odd_switches(&self, base: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let (f, mut out) = (&self.preset().filters, vec![]);
         // The base's price is this button as well, where there is one.
-        if self.can_price_as_base() && !self.has_base_price() {
+        if base && self.can_price_as_base() && !self.has_base_price() {
             out.push(chip("as-base", self.facts.base).child("As base")
                 .tooltip(tip("Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo."))
                 .on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());
         }
         let exact = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };
-        if let Some(sub) = &exact.sub {
+        // A gem in the tooltip look has its Vaal form in the bar.
+        if let Some(sub) = exact.sub.as_ref().filter(|_| self.gem_tip().is_none_or(|g| g.form().is_none())) {
             let name = sub.search.name.clone().or_else(|| sub.search.base_type.clone()).unwrap_or_default();
             out.push(chip("sub", !sub.disabled).child(name).on_click(cx.listener(|this, _, _, cx| {
                 let f = &mut this.preset_mut().filters;
@@ -232,7 +239,8 @@ impl Panel {
             ("split", f.split, true, if f.split.is_some_and(|m| m.disabled) { "Not Split" } else { "Split" }, |f| f.split.as_mut()),
         ];
         for (id, at, lit_off, word, get) in plain {
-            let Some(s) = at.filter(|s| !s.hidden) else { continue };
+            // The tooltip look has it beside Corrupted.
+            let Some(s) = at.filter(|s| !s.hidden && (base || id != "sanctified")) else { continue };
             let help = match id {
                 "sanctified" => "Sanctified: on, only sanctified items. Off, any.",
                 "uncatalysed" => "Only items without catalyst quality.",

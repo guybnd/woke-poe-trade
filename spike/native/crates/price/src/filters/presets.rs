@@ -70,7 +70,12 @@ fn game_presets(env: &Env, opts: &Options) -> Result<Presets, Error> {
     if searched_as_it_is(item) {
         let map = is(item, Map) && item.map_completion_reward.is_none();
         if unique || !(map || is(item, Chart)) {
-            return Ok(only(as_is(EXACT, Mode::Plain)?));
+            let mut base = as_is(EXACT, Mode::Plain)?;
+            // Known by its name only, a base's own numbers are there to ask for.
+            if item.raw_text == VIRTUAL && !unique {
+                base.stats.splice(0..0, super::pseudo::properties::own_numbers(env, range)?.into_iter().map(FilterOrGroup::Row));
+            }
+            return Ok(only(base));
         }
         let bulk = as_is(BULK, Mode::Bulk)?;
         let blighted = item.info.area.as_ref().is_some_and(|a| a.blighted == Some(true));

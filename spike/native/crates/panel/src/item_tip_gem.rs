@@ -104,6 +104,15 @@ pub fn cut_from(name: &str) -> Option<(String, String, String)> {
     Some((format!("{kind} (Level {level})"), roman(level), says.clone()))
 }
 
+/// The app's picture of a skill: they are named after it.
+pub(crate) fn skill_icon(name: &str) -> Option<String> { picture_of("poe2-skill-icons", name) }
+/// The game's painting of a skill.
+pub(crate) fn skill_scene(name: &str) -> Option<String> { picture_of("poe2-gem-art", name) }
+fn picture_of(dir: &str, name: &str) -> Option<String> {
+    let slug = name.split(|ch: char| !ch.is_ascii_alphanumeric()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+    Some(format!("{dir}/{slug}.webp")).filter(|p| art::image(p).is_some())
+}
+
 pub struct GemView {
     item: Value,
     /// The level shown, and the least and most the wheel takes it to.
@@ -233,10 +242,8 @@ impl GemView {
         // Where to get the gem isn't what an item that gives the skill is asked. A place's name is no word of the game to look up.
         if let Some(words) = words.filter(|_| !given) { sections.push((vec![], words.lines().map(|l| mid(text(l, DIMMED).into_iter().map(|s| Span { under: None, say: None, color: DIMMED.into(), ..s }).collect())).collect())) }
 
-        // The app's pictures are named after the gem.
         let called = item["shown"].as_str().unwrap_or(&tip.name);
-        let slug = called.split(|ch: char| !ch.is_ascii_alphanumeric()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
-        let picture = |dir: &str| Some(format!("{dir}/{slug}.webp")).filter(|p| art::image(p).is_some());
+        let picture = |dir: &str| picture_of(dir, called);
         let left: Vec<Rc<Rich>> = left;
         let icon = picture("poe2-skill-icons");
         let name = Rc::new(lay(&[span(called, NAME_FACE, NAME)], NAME_FACE, most, true, window));

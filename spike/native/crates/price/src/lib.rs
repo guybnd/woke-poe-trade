@@ -3,12 +3,14 @@
 
 pub mod actions;
 pub mod add;
+pub mod add_list;
 pub mod filters;
 pub mod frame;
 pub mod look;
 pub mod odd;
 pub mod saved_search;
 pub mod gem;
+pub mod vaal_gem;
 pub mod maps;
 pub mod suggest;
 pub mod tables;
