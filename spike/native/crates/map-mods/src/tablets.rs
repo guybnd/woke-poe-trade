@@ -30,8 +30,6 @@ impl Level {
             Level::None => "Not rated", Level::Care => "Care: rated in the price check, the search doesn't mind it", Level::Bad => "Bad: tablets with it never light up",
         }
     }
-    /// What a click makes it.
-    pub fn next(self) -> Level { match self { Level::None | Level::Care => Level::Good, Level::Good => Level::Best, Level::Best => Level::Must, Level::Must => Level::Bad, Level::Bad => Level::None } }
 }
 /// How little is enough, besides every Must.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

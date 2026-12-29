@@ -9,7 +9,7 @@ use crate::library;
 use crate::poe2::{juice, tablet_tip};
 use crate::tablets::{Level, Light, Recipe, of_tablets, rolls_on};
 use crate::token::{MAX_SEARCH, Search};
-use gpui::{AnyElement, App, ClickEvent, Context, Div, FontWeight, HighlightStyle, MouseButton, MouseDownEvent, Rgba, ScrollHandle, SharedString, Stateful, StyledText, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, ClickEvent, Context, Div, FontWeight, HighlightStyle, Pixels, Point, Rgba, ScrollHandle, SharedString, Stateful, StyledText, Window, div, prelude::*, px};
 use std::collections::HashMap;
 use std::sync::Arc;
 use woke_price::maps::poe2::Family;
@@ -124,29 +124,29 @@ impl MapModsWindow {
         match &mut self.tablets.draft { Some(d) => change(&mut d.recipe), None => self.feature.act(else_do) }
         cx.notify();
     }
-    /// Ctrl adds a line to the picked ones, Shift all up to it.
-    fn press_line(&mut self, key: &str, e: &ClickEvent, cx: &mut Context<Self>) -> bool {
-        let m = e.modifiers();
-        if m.shift { self.tablets.pick_to(key) } else if m.control { self.tablets.pick(key) } else { return false }
+    /// A click ticks a line or takes its tick away, with Shift all up to it get one.
+    fn press_line(&mut self, key: &str, e: &ClickEvent, cx: &mut Context<Self>) {
+        if e.modifiers().shift { self.tablets.pick_to(key) } else { self.tablets.pick(key) }
         cx.notify();
-        true
     }
-    fn level_menu(&self, key: &str, now: Level, e: &MouseDownEvent, cx: &mut Context<Self>) {
-        cx.stop_propagation();
+    fn level_menu(&self, key: &str, now: Level, at: Point<Pixels>, cx: &mut Context<Self>) {
         let me = cx.weak_entity();
         let entries = Level::PICK.into_iter().chain([Level::None]).map(|l| {
             let (me, key) = (me.clone(), key.to_owned());
             item(if l == Level::None { "Not rated" } else { l.word() }, on(move |(), _: &mut Window, cx: &mut App| if l != now { let _ = me.update(cx, |this, cx| this.set_level(&key, l, cx)); })).checked(l == now).into()
         }).collect();
-        open_menu("rate", entries, e.position, &self.at.popups, cx);
+        open_menu("rate", entries, at, &self.at.popups, cx);
     }
-    /// A click makes it the next level, a right-click picks one.
-    fn level_chip(&self, id: String, key: &str, now: Level, cx: &mut Context<Self>) -> Stateful<Div> {
-        let (press, menu) = (key.to_owned(), key.to_owned());
-        level_box(div().placed(SharedString::from(id)), now).cursor_pointer().reach().when(now == Level::None, |d| d.hover(|s| s.border_color(LINE_STRONG).text_color(FG)))
-            .child(now.word()).tooltip(tip(format!("{}. Click for the next: Good, Best, Must, Bad, none; right-click to pick.", now.title())))
-            .on_click(cx.listener(move |this, e, _, cx| { cx.stop_propagation(); if !this.press_line(&press, e, cx) { this.set_level(&press, now.next(), cx) } }))
-            .on_mouse_down(MouseButton::Right, cx.listener(move |this, e, _, cx| this.level_menu(&menu, now, e, cx)))
+    /// How much you want it: a click lets you choose.
+    fn level_chip(&self, key: &str, now: Level, cx: &mut Context<Self>) -> Stateful<Div> {
+        let press = key.to_owned();
+        level_box(div().placed(SharedString::from(format!("level-{key}"))), now).cursor_pointer().reach().when(now == Level::None, |d| d.border_color(LINE).hover(|s| s.border_color(LINE_STRONG).text_color(FG)))
+            .child(now.word()).tooltip(tip(format!("{}. Click to choose", now.title())))
+            .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| { cx.stop_propagation(); this.level_menu(&press, now, e.position(), cx) }))
+    }
+    fn tick(&self, key: &str) -> Div {
+        let on = self.tablets.picks.iter().any(|p| p == key);
+        div().flex_none().text_color(if on { ACCENT } else { DIM }).child(tick_box(on, px(14.)))
     }
     fn tablet_row(&self, m: &Family, l: &Look, now: Level, s: &Search, cx: &mut Context<Self>) -> AnyElement {
         let key = m.key().to_owned();
@@ -157,45 +157,31 @@ impl MapModsWindow {
         let trimmed = s.dropped.contains(&key);
         let mut t = tablet_tip(m);
         t.notes.push(match s.token(&key) { Some(x) => format!("Searched as \"{x}\""), None if trimmed => "Left out to fit the search".into(), None => "Not in the search".into() });
-        t.notes.push("Ctrl-click or Shift-click lines for a search of just those".into());
-        let group: SharedString = format!("row-{key}").into();
-        let (press, tick) = (key.clone(), key.clone());
+        t.notes.push("Click lines for a search of just the ticked ones, Shift-click for all up to here".into());
+        let press = key.clone();
         let words: SharedString = line.clone().into();
-        let four = Level::PICK.map(|x| {
-            let key = key.clone();
-            let lit = x == now;
-            level_box(div().placed(SharedString::from(format!("{}-{key}", x.word()))), if lit { x } else { Level::None }).when(!lit, |d| d.border_color(LINE_STRONG).bg(PANEL_3).hover(move |s| s.text_color(level_ink(x)).border_color(level_ink(x)))).cursor_pointer().child(x.word())
-                .on_click(cx.listener(move |this, e, _, cx| { cx.stop_propagation(); if !this.press_line(&key, e, cx) { this.set_level(&key, if lit { Level::None } else { x }, cx) } }))
-        });
-        div().placed(SharedString::from(format!("tablet-{key}"))).group(group.clone()).relative().flex().w_full().items_center().gap(px(8.)).min_h(px(27.)).px(px(PAD)).py(px(2.)).border_b_1().border_color(LINE_SOFT)
+        div().placed(SharedString::from(format!("tablet-{key}"))).relative().flex().w_full().items_center().gap(px(8.)).min_h(px(27.)).px(px(PAD)).py(px(2.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach_row()
             .map(|d| if picked { d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)) } else { d.hover(|s| s.bg(PANEL_2)) })
-            .child(self.level_chip(format!("level-{key}"), &key, now, cx))
+            .child(self.tick(&key)).child(self.level_chip(&key, now, cx))
             .child(div().flex().flex_none().justify_center().w(px(PIC)).when(now == Level::None, |d| d.opacity(0.75)).child(l.pic.draw(PIC)))
             .child(div().id(SharedString::from(format!("words-{key}"))).flex_1().min_w_0().body(MD).line_height(px(17.5)).text_color(if matches!(now, Level::None | Level::Bad) { DIM } else { FG }).children(word(|| words.clone())).child(StyledText::new(line).with_highlights(looks)).tooltip(woke_panel::mod_tip(t.head.clone(), &t.text.join("\n"), t.notes.clone())))
             .when(trimmed, |d| d.child(div().flex_none().body(XS).text_color(WARN).child("trimmed")))
-            .child(div().absolute().right(px(PAD)).top_0().bottom_0().flex().items_center().gap(px(3.)).pl(px(10.)).bg(PANEL_2).opacity(0.).group_hover(group, |s| s.opacity(1.))
-                .child(div().placed(SharedString::from(format!("pick-{key}"))).flex().items_center().px(px(3.)).cursor_pointer().text_color(if picked { ACCENT } else { DIM }).hover(|s| s.text_color(GOLD_HI)).child(tick_box(picked, px(14.)))
-                    .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| { cx.stop_propagation(); if e.modifiers().shift { this.tablets.pick_to(&tick) } else { this.tablets.pick(&tick) } cx.notify() })))
-                .children(four))
-            .on_click(cx.listener(move |this, e, _, cx| { this.press_line(&press, e, cx); })).into_any_element()
+            .on_click(cx.listener(move |this, e, _, cx| this.press_line(&press, e, cx))).into_any_element()
     }
     /// An encounter's two mods on one line: a higher chance, and one for sure.
     fn encounter(&self, e: &Encounter, both: [&Family; 2], r: &Recipe, s: &Search, cx: &mut Context<Self>) -> AnyElement {
         let chips = both.into_iter().enumerate().map(|(i, m)| {
             let (key, now) = (m.key().to_owned(), r.level(m.key()));
             let picked = self.tablets.picks.contains(&key);
-            let words = if i == 0 { m.rolls.first().map_or("chance".into(), |x| format!("{}-{}% chance", x.0, x.1)) } else { "1 extra".into() };
-            let ink = level_ink(now);
+            let words = if i == 0 { m.rolls.first().map_or("chance".into(), |x| format!("{}-{}%", x.0, x.1)) } else { "+1".into() };
             let mut t = tablet_tip(m);
-            t.notes.push(format!("{}. Click for the next level, right-click to pick, Ctrl-click for a search of a few", now.title()));
             if let Some(x) = s.token(&key) { t.notes.push(format!("Searched as \"{x}\"")) }
-            let (press, menu) = (key.clone(), key.clone());
-            div().placed(SharedString::from(format!("tablet-{key}"))).flex().flex_none().justify_center().gap(px(4.)).min_w(woke_ui::look::wide(if i == 0 { 96. } else { 50. })).px(px(6.)).border_1().rounded(px(2.)).body(XS).line_height(px(17.)).whitespace_nowrap().cursor_pointer().reach()
-                .map(|d| match now { Level::None => d.text_color(DIM).border_color(LINE).bg(PANEL_2).hover(|s| s.text_color(FG).border_color(LINE_STRONG)), Level::Must => d.text_color(c(0x1a1206)).bg(MUST).border_color(MUST), _ => d.text_color(ink).border_color(Rgba { a: 0.55, ..ink }).bg(Rgba { a: 0.14, ..ink }) })
-                .when(picked, |d| d.border_color(GOLD_HI).border_b_2()).when(now != Level::None, |d| d.child(div().font_weight(FontWeight::BOLD).child(now.word()))).child(words)
+            t.notes.push("Click for a search of just the ticked ones".into());
+            let press = key.clone();
+            div().placed(SharedString::from(format!("tablet-{key}"))).flex().flex_none().items_center().gap(px(5.)).min_w(woke_ui::look::wide(if i == 0 { 112. } else { 76. })).body(XS).line_height(px(17.)).whitespace_nowrap().cursor_pointer().reach()
+                .text_color(if picked || now != Level::None { FG } else { DIM }).hover(|s| s.text_color(GOLD_HI)).child(self.tick(&key)).child(self.level_chip(&key, now, cx)).child(words)
                 .tooltip(woke_panel::mod_tip(t.head.clone(), &t.text.join("\n"), t.notes.clone()))
-                .on_click(cx.listener(move |this, e, _, cx| { cx.stop_propagation(); if !this.press_line(&press, e, cx) { this.set_level(&press, now.next(), cx) } }))
-                .on_mouse_down(MouseButton::Right, cx.listener(move |this, e, _, cx| this.level_menu(&menu, now, e, cx)))
+                .on_click(cx.listener(move |this, e, _, cx| this.press_line(&press, e, cx)))
         }).collect::<Vec<_>>();
         div().flex().w_full().items_center().gap(px(6.)).min_h(px(26.)).px(px(PAD)).border_b_1().border_color(LINE_SOFT).child(div().flex().flex_none().justify_center().w(px(PIC)).child(e.pic.draw(PIC))).child(div().flex_1().min_w_0().truncate().text_color(DIM).child(e.name)).children(chips).into_any_element()
     }
