@@ -24,6 +24,9 @@ trades = ["tools", "dep:woke-trades", "dep:woke-panel"]
 # What the windows of the tools stand in.
 tools = ["dep:woke-base", "dep:woke-window", "dep:woke-feature", "dep:woke-choices", "dep:woke-net", "dep:woke-settings"]
 
+# the gold outline on a checked item
+outline = []
+
 [[example]]
 name = "filter_speed"
 required-features = ["filter"]

@@ -22,18 +22,9 @@ impl Overlay {
         let o = self.open.as_ref()?;
         mark("render");
         let place = match &o.shown {
-            Shown::Window(Checked { view, side, right, at }) => {
+            Shown::Window(Checked { view, side, right, .. }) => {
                 let (f, drawn, me) = (self.standing(*right), self.drawn.clone(), cx.entity().downgrade());
-                let (z, big) = (self.check_zoom(), look::now().ui_zoom());
-                let half = CIRCLE * big / 2.;
-                // On the checked item, under the window, while the overlay has the mouse.
-                let circle = (self.active && self.web.read(cx).settings.circle).then(|| {
-                    let (x, y) = ((at.0 - self.rect.x) as f32 / self.scale, (at.1 - self.rect.y) as f32 / self.scale);
-                    div().absolute().left(px(x - half)).top(px(y - half)).size(px(CIRCLE * big)).rounded_full().bg(rgba(0xffffff59)).flex().items_center().justify_center()
-                        // Its shadow as rings outside it: a real one is drawn under all of it, and the item wouldn't show through.
-                        .children([(1., 0x99), (2., 0x59), (3., 0x1f)].map(|(out, dark): (f32, u32)| div().absolute().left(px(-out)).top(px(1. - out)).size(px(CIRCLE * big + 2. * out)).rounded_full().border_1().border_color(rgba(dark))))
-                        .child(div().size(px(20. * big)).rounded_full().bg(rgba(0xffffff80)))
-                });
+                let z = self.check_zoom();
                 // Under a tool's window: a click brings it up.
                 let back = cx.entity().downgrade();
                 let up = || { let me = back.clone(); woke_window::pressed(move |_, cx| { let _ = me.update(cx, |this, cx| this.raise(Layer::Check, cx)); }) };
@@ -41,7 +32,7 @@ impl Overlay {
                 let stand = |left: f32| div().occlude().absolute().left(px(left)).top(px(f.top as f32));
                 // The list towards the screen's middle, and with a dragged window.
                 let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 };
-                div().absolute().size_full().children(circle)
+                div().absolute().size_full()
                     .child(stand(f.left as f32).w(px(f.width as f32)).child(woke_window::site::over_as(sites::CHECK))
                         .child(look::check(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
                             w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
@@ -126,6 +117,7 @@ impl Render for Overlay {
             Layer::Tool(id) => moves::window(id as u64 + 2, self.window_drawn(id, cx)?),
         })).collect();
         let windows = moves::come_and_go("windows", layers, window, cx);
+        let outline = moves::come_and_go("outline", self.outline_drawn(solid, cx).into_iter().collect(), window, cx);
         let search = self.search_drawn().map(|s| moves::window(0, s)).into_iter().collect();
         let search = moves::come_and_go("search", search, window, cx);
         let ground = moves::come_and_go("shade", self.ground_drawn(cx), window, cx);
@@ -172,6 +164,7 @@ impl Render for Overlay {
             // At the places read off the game, so never zoomed, and as solid as ever: only its text follows Settings › Look, as today.
             .children(self.marks_drawn())
             .children(ground)
+            .children(outline)
             .children(self.dock_drawn(false, cx))
             // With everything hidden it still has the notes.
             .children(self.stays_drawn(cx))

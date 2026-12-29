@@ -61,8 +61,8 @@
     2
    ],
    "run": "check",
-   "steps": "With the window's fade made 6 s long, check a rare with the mouse on the game's own picture, wait it out; then turn `Show memorized cursor position` off and check again.",
-   "proof": "Pictures: the window goes from half seen to whole; a circle lies on the mouse's place with the game showing through it; without the switch there is none.",
+   "steps": "With the window's fade made 6 s long, check a rare with the mouse on the game's own picture, wait it out; then turn `Outline the checked item` off and check again.",
+   "proof": "Pictures: the window goes from half seen to whole; a gold line runs round the item under the mouse and stays; without the switch there is none.",
    "needs": "",
    "leaves": "",
    "proven": false,
@@ -3158,7 +3158,7 @@
    "proof": "Picture: Worth running changes with those numbers.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -3220,7 +3220,7 @@
    "proof": "The same menu each time.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -3236,7 +3236,7 @@
    "proof": "Every price in the check follows.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
