@@ -39,6 +39,8 @@ mod rows;
 mod saving;
 mod searches;
 mod tablet_box;
+mod tooltip;
+mod tooltip_gem;
 mod unid;
 mod waystone_box;
 

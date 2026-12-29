@@ -16,7 +16,7 @@ use woke_ui::widgets::tip;
 
 /// The header's numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Num { Links, MapTier, AreaLevel, SentinelCharge, Sockets, Uses, ItemLevel, RequiredLevel, Stock, WhiteSockets, GemLevel, Quality, Red, Green, Blue }
+pub enum Num { Links, MapTier, AreaLevel, SentinelCharge, Sockets, Uses, ItemLevel, RequiredLevel, Stock, WhiteSockets, GemLevel, /** A gem's levels without corruption. */ OwnLevel, /** Those from it. */ VaalLevel, Quality, Red, Green, Blue }
 
 impl Num {
     /// The mod row a box stands for.
@@ -43,7 +43,7 @@ impl Num {
             Num::RequiredLevel => limit::REQUIRED_LEVEL,
             Num::GemLevel => limit::GEM_LEVEL,
             Num::Quality => limit::QUALITY,
-            Num::SentinelCharge | Num::Stock => return None,
+            Num::SentinelCharge | Num::Stock | Num::OwnLevel | Num::VaalLevel => return None,
         })
     }
 }
@@ -88,6 +88,7 @@ impl Panel {
             Num::Stock => f.stack_size,
             Num::WhiteSockets => f.white_sockets,
             Num::GemLevel => f.gem_level,
+            Num::OwnLevel | Num::VaalLevel => return self.gem_part(n),
             Num::Quality => f.quality,
             Num::Red => f.socket_colours.map(|c| c[0]),
             Num::Green => f.socket_colours.map(|c| c[1]),
@@ -98,7 +99,7 @@ impl Panel {
         }
     }
 
-    fn edit_num(&mut self, n: Num, change: impl FnOnce(&mut FilterNumeric)) {
+    pub(crate) fn edit_num(&mut self, n: Num, change: impl FnOnce(&mut FilterNumeric)) {
         if matches!(n, Num::Sockets | Num::Uses) {
             let Some(mut now) = self.num(n) else { return };
             change(&mut now);
@@ -109,6 +110,13 @@ impl Panel {
             }
             return;
         }
+        if matches!(n, Num::OwnLevel | Num::VaalLevel) {
+            let Some(mut now) = self.num(n) else { return };
+            change(&mut now);
+            return self.set_gem_part(n, now.max.unwrap_or(now.value));
+        }
+        // One number: its other end goes along.
+        let just = self.is_just(n);
         let top = asks_top_tier(&self.preset().filters);
         let f = &mut self.preset_mut().filters;
         let at = match n {
@@ -127,9 +135,13 @@ impl Panel {
                 if let Some(c) = &mut f.socket_colours { change(&mut c[i]) }
                 return;
             }
-            Num::Sockets | Num::Uses => return,
+            Num::Sockets | Num::Uses | Num::OwnLevel | Num::VaalLevel => return,
         };
-        if let Some(at) = at { change(at) }
+        if let Some(at) = at {
+            let was = at.value;
+            change(at);
+            if just { if at.value == was && let Some(m) = at.max { at.value = m } at.max = Some(at.value) }
+        }
         let now = asks_top_tier(&self.preset().filters);
         if now != top {
             top_tier_changed(self.preset_mut(), now);
@@ -185,6 +197,8 @@ impl Panel {
     /// Changing a number switches it on.
     pub(crate) fn set_number(&mut self, id: NumberBox, v: Option<f64>, cx: &mut Context<Self>) {
         match id {
+            // Below 0 where corruption took a level.
+            NumberBox::Head(Num::VaalLevel, _) => if let Some(v) = v { self.set_gem_part(Num::VaalLevel, v) },
             NumberBox::Head(n, max) => {
                 let top = self.ceiling(n);
                 self.edit_num(n, |f| {
@@ -220,6 +234,7 @@ impl Panel {
 
     /// A header number left empty reads 0 and is off.
     pub(crate) fn left_box(&mut self, id: NumberBox, cx: &mut Context<Self>) {
+        self.settle(id, cx);
         let NumberBox::Head(n, false) = id else { return };
         if self.num(n).is_some_and(|f| !f.disabled) && self.boxes.get(&id).is_some_and(|b| b.0.read(cx).value().is_none()) {
             self.edit_num(n, |f| { f.value = 0.; f.disabled = true });
@@ -227,12 +242,20 @@ impl Panel {
         }
     }
 
-    fn ceiling(&self, n: Num) -> f64 {
+    pub(crate) fn ceiling(&self, n: Num) -> f64 {
         self.ceilings.get(&n).copied().unwrap_or(f64::INFINITY)
     }
     fn nudge(&mut self, n: Num, max: bool, by: f64, cx: &mut Context<Self>) {
+        if n == Num::VaalLevel { let v = self.num(n).map(|f| f.value + by); return self.set_number(NumberBox::Head(n, false), v, cx) }
         let top = self.ceiling(n);
-        self.edit_num(n, |f| number::nudge_chip(f, if max { End::Max } else { End::Min }, by, top));
+        let push = self.as_tooltip();
+        self.edit_num(n, |f| {
+            // The other end is no stop there: it goes along.
+            let other = f.max.filter(|_| push && !max);
+            if other.is_some() { f.max = None }
+            number::nudge_chip(f, if max { End::Max } else { End::Min }, by, top);
+            if let Some(m) = other { f.max = Some(m.max(f.value)) }
+        });
         self.changed(cx);
     }
     pub(crate) fn wheel(&mut self, id: NumberBox, e: &ScrollEvent, cx: &mut Context<Self>) {
@@ -250,6 +273,19 @@ impl Panel {
         match id {
             NumberBox::Head(n, max) => self.nudge(n, max, if up { 1. } else { -1. }, cx),
             NumberBox::Row(row, end) => self.wheel_row(row, end.into(), up, cx),
+            NumberBox::Add(AddBox::Weight(_)) if self.as_tooltip() => {
+                let next = number::wheel(&number::WheelBox { value: self.number(id).or(Some(1.)), step: Some(1.), min: Some(0.), ..Default::default() }, up);
+                if next.is_some() { self.set_number(id, next, cx) }
+            }
+            NumberBox::Add(b) if self.as_tooltip() => {
+                use super::tooltip::LineId;
+                let (line, end) = match b { AddBox::Min(i) => (LineId::Added(i), End::Min), AddBox::Max(i) => (LineId::Added(i), End::Max), AddBox::GroupMin(g) => (LineId::Group(g), End::Min), AddBox::GroupMax(g) => (LineId::Group(g), End::Max), AddBox::Weight(_) => return };
+                let next = match self.reach_of(line) {
+                    Some(r) => r.wheel(self.number(id), if end == End::Min { r.own.0 } else { r.own.1 }, 1., up),
+                    None => number::wheel(&number::WheelBox { value: self.number(id), step: Some(1.), ..Default::default() }, up),
+                };
+                if next.is_some() { self.push_number(line, end, next, cx) }
+            }
             NumberBox::Add(_) | NumberBox::Pick(_) => {
                 let min = matches!(id, NumberBox::Pick(_)).then_some(0.);
                 let next = number::wheel(&number::WheelBox { value: self.number(id), step: Some(1.), min, ..Default::default() }, up);
@@ -270,7 +306,7 @@ impl Panel {
         let y = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
         if y != 0. { self.step(NumberBox::Bulk, y > 0., cx) }
     }
-    pub(crate) fn switch_num(&mut self, n: Num, cx: &mut Context<Self>) { self.edit_num(n, |f| f.disabled = !f.disabled); self.changed(cx) }
+    pub(crate) fn switch_num(&mut self, n: Num, cx: &mut Context<Self>) { if self.switch_gem(n, cx) { return } self.edit_num(n, |f| f.disabled = !f.disabled); self.changed(cx) }
     /// A header number turns on as it's clicked or tabbed into.
     pub(crate) fn enter_box(&mut self, id: NumberBox, cx: &mut Context<Self>) {
         let NumberBox::Head(n, _) = id else { return };
@@ -290,15 +326,18 @@ impl Panel {
 
     /// A number's drag goes on past the window's edge: the ones on the right have no room there.
     pub(crate) fn drag_beyond(&self, cx: &mut Context<Self>) -> Option<impl gpui::IntoElement + use<>> {
-        if !matches!(self.drag, Some(Drag::Number { .. })) { return None }
+        if !matches!(self.drag, Some(Drag::Number { .. } | Drag::Along { .. })) { return None }
+        // The box with the slider covers the window, which doesn't hear the mouse over it.
+        let covered = matches!(self.drag, Some(Drag::Along { .. })) && self.tooltip.pop.is_some();
         let panel = cx.entity().downgrade();
         Some(gpui::canvas(|_, _, _| (), move |bounds, _, window, _| window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
-            if phase == gpui::DispatchPhase::Bubble && !bounds.contains(&e.position) { let _ = panel.update(cx, |p, cx| p.drag_to(e, cx)); }
+            if phase == gpui::DispatchPhase::Bubble && (covered || !bounds.contains(&e.position)) { let _ = panel.update(cx, |p, cx| p.drag_to(e, cx)); }
         })).absolute().inset_0())
     }
     pub(crate) fn drag_to(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
         // It was let go where the window didn't see it, over the game.
         if e.pressed_button.is_none() && self.drag.is_some() { self.drag = None; return cx.notify() }
+        if self.drag_moves(e, cx) { return }
         match &mut self.drag {
             Some(Drag::Number { target, from, start, drag }) => {
                 let Some(steps) = drag.steps_of(f64::from(f32::from(e.position.x - from.x)), pace(*target)) else { return };
@@ -338,6 +377,7 @@ impl Panel {
     pub(crate) fn drop_drag(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(self.drag, Some(Drag::Paint { .. })) { self.finish_sweep(cx); return cx.notify() }
         let drag = self.drag.take();
+        if let Some(Drag::Along { id, grab, moved, .. }) = drag { return self.drop_along(id, grab, moved, window, cx) }
         // The roll bar leaves you in the box of the end it set, to type over it.
         if let Some(Drag::Slide { row, end, moved: true, .. }) = drag {
             let id = NumberBox::Row(row, if end == End::Min { End2::Min } else { End2::Max });
@@ -376,7 +416,7 @@ impl Panel {
     /// The box itself, with a cover that takes drags until it's typed in.
     pub(crate) fn box_of(&mut self, id: NumberBox, placeholder: &'static str, ink: Rgba, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
         let field = self.number_box(id, placeholder, window, cx);
-        field.update(cx, |f, _| f.set_colour(ink));
+        field.update(cx, |f, _| { f.set_colour(ink); f.set_align(gpui::TextAlign::Center) });
         let typing = field.read(cx).is_focused(window);
         div().relative().on_scroll(cx.listener(move |this, e, _, cx| this.wheel(id, e, cx)))
             .child(field)
@@ -395,6 +435,7 @@ impl Panel {
         let both = matches!(n, Num::ItemLevel | Num::RequiredLevel) && self.num(Num::ItemLevel).is_some() && self.num(Num::RequiredLevel).is_some();
         let word = match n {
             Num::Links => "Links:",
+            Num::MapTier if f.max.is_some() => "Tiers",
             Num::MapTier if self.data.is_poe2() => "Waystone Tier",
             Num::MapTier => "Map Tier:",
             Num::AreaLevel => "Area Level:",
@@ -408,6 +449,8 @@ impl Panel {
             Num::GemLevel => "Level:",
             Num::Quality => "Quality:",
             Num::Red => "R", Num::Green => "G", Num::Blue => "B",
+            // Lines of the tooltip look, never a chip.
+            Num::OwnLevel | Num::VaalLevel => return None,
         }.trim_end_matches(':');
         let help = match n {
             Num::Sockets => "Augmentable sockets, for runes and soul cores.\nClick to turn on or off. Scroll or type to change it.",

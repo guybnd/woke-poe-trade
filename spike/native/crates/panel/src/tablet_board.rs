@@ -141,7 +141,7 @@ impl Panel {
         self.beside_type(cx);
     }
     /// `of`: the saved one to rename; none for a new one.
-    fn name_tablet(&mut self, of: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn name_tablet(&mut self, of: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         self.maps.menu = None;
         let name = self.tablet_edit(|s, at, set| of.as_ref().and_then(|id| set.poe2.tablet_searches.iter().find(|t| t.id == *id)).map_or_else(|| s.new_name(at, set), |t| t.name.clone())).unwrap_or_default();
         let field = cx.new(|cx| { let mut f = Field::new("", window, cx); f.set(name, cx); f });
@@ -193,7 +193,7 @@ impl Panel {
 
     // ---- its mods ----
 
-    fn tablet_rating(&self, listed: Option<usize>) -> (Option<String>, Rating) {
+    pub(crate) fn tablet_rating(&self, listed: Option<usize>) -> (Option<String>, Rating) {
         let Some(m) = self.kit.maps.tablets(&self.data).and_then(|all| listed.map(|i| all.mods[i].clone())) else { return (None, Rating::Ok) };
         let now = self.kit.maps.set().poe2.tablet.ratings.get(&m.key).unwrap_or_default();
         (Some(m.key), now)
@@ -323,7 +323,9 @@ impl Panel {
         let to = match what {
             "must" => Want::Must, "any" => Want::Some, "never" => Want::Never, "off" => Want::Off,
             "need" => { if let Ok(n) = text.parse() { self.tablet_step(false, cx, |s, at, _| s.set_need(at, n)) } return true }
-            "list" => { self.open_finder(window, cx); return true }
+            "list" => { if self.as_tooltip() { self.finder_step("find", "", window, cx) } else { self.open_finder(window, cx) } return true }
+            "save" => { self.save_tablet(text, cx); return true }
+            "type" => { self.pick_type((0..tablet::TYPES.len()).find(|k| tablet::short(*k) == text), cx); return true }
             _ => return false,
         };
         match self.kit.maps.tablets(&self.data).and_then(|all| all.mods.iter().position(|m| m.text.contains(text))) { Some(i) => self.put_tablet(i, to, cx), None => self.say(format!("no such mod: {text}"), cx) }

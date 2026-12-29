@@ -109,12 +109,7 @@ fn property(item: &Value, kind: u64) -> Option<String> {
 /// PoE 2 gems list the corruption part of their level as a nameless property:
 /// "+1 Level from Corruption". Below 0 where it took one.
 pub fn corrupt_level_of(item: &Value) -> Option<f64> {
-    item.get("properties")?.as_array()?.iter().find_map(|p| {
-        let text = p.pointer("/values/0/0")?.as_str()?;
-        let (sign, rest) = text.strip_prefix('+').map(|r| (1., r)).or_else(|| text.strip_prefix(['-', '\u{2212}']).map(|r| (-1., r)))?;
-        let digits = rest.find(|c: char| !c.is_ascii_digit())?;
-        matches!(&rest[digits..], " Level from Corruption" | " Levels from Corruption").then(|| rest[..digits].parse::<f64>().ok().map(|n| sign * n))?
-    })
+    item.get("properties")?.as_array()?.iter().find_map(|p| woke_core::parser::gem_level::from_corruption(p.pointer("/values/0/0")?.as_str()?))
 }
 
 /// A gem's level as the list has it: the levels of the gem itself, then what corruption did. The total 20 of 19 and 1 is "19" and "+1".

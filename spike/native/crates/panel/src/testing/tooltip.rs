@@ -1,0 +1,845 @@
+//! The price check drawn as the item's own tooltip, with a real mouse on it. Every test is of both games.
+use super::*;
+use crate::numbers::{End2, NumberBox};
+use crate::tooltip::{LineId, Pop};
+use gpui::{Bounds, Modifiers, MouseButton, Pixels, Point, point, px, size};
+use woke_price::RowId;
+
+const NONE: Modifiers = Modifiers { control: false, alt: false, shift: false, platform: false, function: false };
+
+pub(crate) fn draw(o: &mut Open) { for _ in 0..3 { o.cx.run_until_parked(); o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
+/// An item in the new look, its mods' tiers known.
+pub(crate) fn styled<'a>(game: Game, name: &str, cx: &'a mut TestAppContext) -> Open<'a> { styled_text(game, &item(game, name), cx) }
+pub(crate) fn styled_text<'a>(game: Game, text: &str, cx: &'a mut TestAppContext) -> Open<'a> {
+    let mut o = open(game, text, empty(), move |p, _| { let _ = p.kit.tiers.set(woke_price::actions::Tiers::load(&public().join("data"), game).unwrap()); p }, cx);
+    o.cx.simulate_resize(size(px(700.), px(1800.)));
+    o.step("tooltip");
+    draw(&mut o);
+    o
+}
+pub(crate) fn spot(o: &mut Open, name: &str) -> Option<Bounds<Pixels>> { o.cx.debug_bounds(name.to_owned().leak()) }
+pub(crate) fn place(o: &mut Open, name: &str) -> Bounds<Pixels> { spot(o, name).unwrap_or_else(|| panic!("{name} isn't drawn")) }
+fn row(o: &Open, words: &str) -> RowId { o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.text.contains(words)).unwrap_or_else(|| panic!("no row {words}")).id) }
+fn line(o: &mut Open, id: RowId) -> Bounds<Pixels> { place(o, &format!("tip-row-{}", id.0)) }
+fn min(o: &Open, id: RowId) -> Option<f64> { o.panel.read_with(o.cx, |p, _| p.number(NumberBox::Row(id, End2::Min))) }
+fn max(o: &Open, id: RowId) -> Option<f64> { o.panel.read_with(o.cx, |p, _| p.number(NumberBox::Row(id, End2::Max))) }
+fn pop(o: &Open) -> Option<Pop> { o.panel.read_with(o.cx, |p, _| p.tooltip.pop) }
+/// What is searched, and how.
+fn asked(o: &Open) -> Vec<(u32, bool, bool, Option<f64>, Option<f64>)> {
+    o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).map(|f| (f.id.0, f.disabled, f.not, f.roll.as_ref().and_then(|r| r.min), f.roll.as_ref().and_then(|r| r.max))).collect())
+}
+pub(crate) fn click(o: &mut Open, at: Point<Pixels>, button: MouseButton) {
+    o.cx.simulate_mouse_move(at, None, NONE);
+    draw(o);
+    o.cx.simulate_mouse_down(at, button, NONE);
+    draw(o);
+    o.cx.simulate_mouse_up(at, button, NONE);
+    draw(o);
+}
+pub(crate) fn drag(o: &mut Open, from: Point<Pixels>, to: Point<Pixels>, button: MouseButton) {
+    o.cx.simulate_mouse_move(from, None, NONE);
+    o.cx.simulate_mouse_down(from, button, NONE);
+    for k in [0.5, 1.] { o.cx.simulate_mouse_move(point(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k), Some(button), NONE); draw(o) }
+    o.cx.simulate_mouse_up(to, button, NONE);
+    draw(o);
+}
+/// A picked line's own words, away from its numbers.
+fn words(b: Bounds<Pixels>) -> Point<Pixels> { point(b.left() + px(150.), b.top() + px(9.)) }
+
+const RARES: [(Game, &str, &str, &str); 2] = [(Game::Poe1, "rare-body-armour-tiers", "maximum Life", "increased Energy Shield"), (Game::Poe2, "HighDamageRareItem", "Attack Speed", "Accuracy")];
+
+/// The handles of a number's box follow the mouse all the way, and the wheel over one steps it.
+#[gpui::test]
+fn the_slider_drags_and_scrolls(cx: &mut TestAppContext) {
+    for (game, name, words, _) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words);
+        o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
+        draw(&mut o);
+        let (l, m) = (line(&mut o, id), o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]));
+        click(&mut o, point(m.left() + px(22.), l.center().y), MouseButton::Left);
+        let track = place(&mut o, "tip-track");
+        let r = o.panel.update(o.cx, |p, _| p.reach_of(LineId::Row(id)).unwrap());
+        let at = |v: f64| point(track.left() + track.size.width * r.at(v) as f32, track.center().y);
+        let from = at(min(&o, id).unwrap());
+        let to = point(track.left() + track.size.width * 0.6, from.y + px(3.));
+        drag(&mut o, from, to, MouseButton::Left);
+        assert_eq!(min(&o, id), r.value(0.6, woke_price::look::slider::End::Min), "{game:?}");
+        assert!(pop(&o).is_some() && o.panel.read_with(o.cx, |p, _| p.drag.is_none()), "{game:?}: let go, still open");
+        let field = o.panel.read_with(o.cx, |p, cx| p.boxes[&NumberBox::Row(id, End2::Min)].0.read(cx).text().to_string());
+        assert_eq!(field.parse::<f64>().ok(), min(&o, id), "{game:?}: the box shows it too");
+        let wheel = |o: &mut Open, at: Point<Pixels>, y: f32| {
+            o.cx.simulate_mouse_move(at, None, NONE);
+            o.cx.simulate_event(gpui::ScrollWheelEvent { position: at, delta: gpui::ScrollDelta::Lines(point(0., y)), ..Default::default() });
+            draw(o);
+        };
+        let was = min(&o, id).unwrap();
+        wheel(&mut o, to, 1.);
+        assert!((min(&o, id).unwrap() - was - r.step).abs() < 0.001, "{game:?}: {was} and one up");
+        let end = point(track.right() - px(2.), track.center().y);
+        wheel(&mut o, end, 1.);
+        assert_eq!(max(&o, id), None, "{game:?}: no max is as far as it goes");
+        wheel(&mut o, end, -1.);
+        assert!((max(&o, id).unwrap() - r.hi + r.step).abs() < 0.001, "{game:?}: a max, one under the end");
+    }
+}
+
+/// A box shuts by its number, Esc or a click anywhere else, and none of them ticks a mod. Another number's opens at once.
+#[gpui::test]
+fn shutting_a_box_changes_no_line(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.bind_keys([gpui::KeyBinding::new("escape", crate::Escape, None)]));
+    for (game, name, first, second) in RARES {
+        let mut o = styled(game, name, cx);
+        o.cx.update(|w, _| w.activate_window());
+        let (a, b) = (row(&o, first), row(&o, second));
+        for id in [a, b] { o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) }) }
+        draw(&mut o);
+        let number = |o: &mut Open, id: RowId| { let l = line(o, id); let m = o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]); point(m.left() + px(22.), l.center().y) };
+        let (na, nb) = (number(&mut o, a), number(&mut o, b));
+        let before = asked(&o);
+        let empty = point(place(&mut o, "item").left() + px(200.), place(&mut o, "plate").top() + px(8.));
+        let other = words(line(&mut o, b));
+        for (how, at) in [("its number", na), ("another line", other), ("the plate", empty)] {
+            click(&mut o, na, MouseButton::Left);
+            assert_eq!(pop(&o), Some(Pop::Number(LineId::Row(a))), "{game:?} opens before {how}");
+            click(&mut o, at, MouseButton::Left);
+            assert_eq!(pop(&o), None, "{game:?} by {how}");
+            assert_eq!(asked(&o), before, "{game:?} by {how}");
+        }
+        click(&mut o, na, MouseButton::Left);
+        o.cx.simulate_keystrokes("escape");
+        draw(&mut o);
+        assert_eq!((pop(&o), asked(&o) == before), (None, true), "{game:?} by Esc");
+        click(&mut o, na, MouseButton::Left);
+        click(&mut o, nb, MouseButton::Left);
+        assert_eq!((pop(&o), asked(&o) == before), (Some(Pop::Number(LineId::Row(b))), true), "{game:?} takes over");
+        // Over the game: the box goes, the check stays.
+        o.panel.update_in(o.cx, |p, w, cx| p.open_pop(Pop::Number(LineId::Row(a)), w, cx));
+        draw(&mut o);
+        o.shuts_beside("a number's box", |p| p.tooltip.pop.is_some());
+    }
+}
+
+/// Along a picked line: left is its min, right its max, both past the item's own tier. The line stays picked, and no menu opens.
+#[gpui::test]
+fn a_drag_goes_past_the_items_own_tier(cx: &mut TestAppContext) {
+    for (game, name, words_of, _) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words_of);
+        o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
+        draw(&mut o);
+        let reach = o.panel.update(o.cx, |p, _| p.reach_of(LineId::Row(id))).unwrap();
+        let l = line(&mut o, id);
+        let right = point(l.right() - px(62.), l.center().y);
+        drag(&mut o, words(l), right, MouseButton::Left);
+        assert_eq!(min(&o, id), Some(reach.hi), "{game:?}");
+        // Past the mod's best tier too, and the wheel goes on from there.
+        assert!(reach.best.is_some_and(|b| b >= reach.own.1 && reach.hi > b), "{game:?}: {reach:?}");
+        o.panel.update(o.cx, |p, cx| p.step(NumberBox::Row(id, End2::Min), true, cx));
+        assert_eq!(min(&o, id), Some(reach.hi + 1.), "{game:?}");
+        draw(&mut o);
+        drag(&mut o, words(l), point(l.left() + px(62.), l.center().y), MouseButton::Left);
+        assert_eq!(min(&o, id), Some(reach.lo), "{game:?}");
+        drag(&mut o, words(l), l.center(), MouseButton::Right);
+        assert!(max(&o, id).is_some_and(|m| m > reach.lo && m < reach.hi), "{game:?}");
+        assert!(o.panel.read_with(o.cx, |p, _| !p.row(id).unwrap().disabled && p.menu.is_none()), "{game:?}");
+        // Less than a drag is a click, and a right click its menu.
+        click(&mut o, words(l), MouseButton::Right);
+        assert!(o.panel.read_with(o.cx, |p, _| p.menu.is_some()), "{game:?}");
+        o.panel.update(o.cx, |p, cx| { p.shut_menu(); cx.notify() });
+        click(&mut o, words(l), MouseButton::Left);
+        assert!(o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled), "{game:?}");
+    }
+}
+
+/// With Alt nothing is on a roll range, and no line moves.
+#[gpui::test]
+fn alt_shows_ranges_that_nothing_covers(cx: &mut TestAppContext) {
+    for (game, name, words_of) in [(Game::Poe1, "rare-body-armour-tiers", "maximum Life"), (Game::Poe2, "HighDamageRareItem", "Attack Speed")] {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words_of);
+        o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
+        draw(&mut o);
+        let was = line(&mut o, id);
+        let range = format!("tip-range-{}", id.0);
+        assert!(spot(&mut o, &range).is_none());
+        o.step("alt");
+        o.step(&format!("hover={words_of}"));
+        draw(&mut o);
+        let now = line(&mut o, id);
+        assert_eq!(was, now, "{game:?}");
+        let box_ = o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]);
+        let at = place(&mut o, &range);
+        assert!(box_.right() <= at.left(), "{game:?}: {box_:?} {at:?}");
+    }
+}
+
+/// Middle-click leaves a mod out, and a click only takes that back. The x takes a line off, and "1 removed" puts it back.
+#[gpui::test]
+fn excluded_and_removed(cx: &mut TestAppContext) {
+    for (game, name, _, words_of) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words_of);
+        let state = |o: &Open| o.panel.read_with(o.cx, |p, _| { let f = p.row(id).unwrap(); (f.not, f.disabled) });
+        let at = words(line(&mut o, id));
+        click(&mut o, at, MouseButton::Middle);
+        assert_eq!(state(&o), (true, false), "{game:?}");
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(state(&o), (false, true), "{game:?}");
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(state(&o), (false, false), "{game:?}");
+        let x = place(&mut o, &format!("tip-remove-{}", id.0)).center();
+        click(&mut o, x, MouseButton::Left);
+        assert_eq!((state(&o), spot(&mut o, &format!("tip-row-{}", id.0))), ((false, true), None), "{game:?}");
+        let back = place(&mut o, "removed").center();
+        click(&mut o, back, MouseButton::Left);
+        line(&mut o, id);
+    }
+}
+
+/// Rarity by its menu, class and base by their words, and Corrupted goes only, not, either.
+#[gpui::test]
+fn the_words_of_the_plate(cx: &mut TestAppContext) {
+    use crate::magic_menu::Scope;
+    use woke_price::CorruptedSearch::*;
+    for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "HighDamageRareItem")] {
+        let mut o = styled(game, name, cx);
+        let press = |o: &mut Open, name: &str| { let at = place(o, name).center(); click(o, at, MouseButton::Left) };
+        press(&mut o, "rarity");
+        press(&mut o, "Magic");
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.rarity.clone().map(|r| (r.value, r.disabled))), Some(("magic".into(), false)), "{game:?}");
+        press(&mut o, "base");
+        assert!(o.panel.read_with(o.cx, |p, _| p.scope() == Scope::Own), "{game:?}");
+        press(&mut o, "class");
+        assert!(o.panel.read_with(o.cx, |p, _| p.scope() == Scope::Any), "{game:?}");
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| p.preset().filters.corrupted.unwrap().search);
+        assert_eq!(now(&o), NotCorrupted, "{game:?}");
+        for next in [Any, Corrupted, NotCorrupted] { press(&mut o, "corrupted"); assert_eq!(now(&o), next, "{game:?}") }
+    }
+}
+
+/// Off by default, and what the tooltip can't draw keeps the usual layout with it on.
+#[gpui::test]
+fn only_when_it_is_on_and_fits(cx: &mut TestAppContext) {
+    for (game, own, others) in [(Game::Poe1, "rare-ring", &["rare-unid-gloves", "currency-divine", "magic-flask", "rare-cluster-large"][..]), (Game::Poe2, "RareRingResLife", &["UnidentifiedUnique", "CharmQuality"][..])] {
+        let mut o = open(game, &item(game, own), empty(), |p, _| p, cx);
+        draw(&mut o);
+        assert!(spot(&mut o, "tip-bar").is_none() && o.panel.read_with(o.cx, |p, _| !p.as_tooltip()), "{game:?}");
+        for name in others {
+            let mut o = styled(game, name, cx);
+            assert!(spot(&mut o, "tip-bar").is_none(), "{name}");
+        }
+    }
+}
+
+/// "Add a mod": a click adds and takes it back, a middle click leaves it out, and a group has the item's own lines.
+#[gpui::test]
+fn added_mods_and_groups(cx: &mut TestAppContext) {
+    use woke_price::AddedGroupType::{Count, Weight};
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife")] {
+        let mut o = styled(game, name, cx);
+        o.step("find=Speed");
+        draw(&mut o);
+        let added = |o: &Open| o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods.iter().map(|m| (m.stat_ref.clone(), m.disabled, m.before_not.is_some())).collect::<Vec<_>>());
+        let press = |o: &mut Open, name: &str, b: MouseButton| { let at = place(o, name).center(); click(o, at, b) };
+        press(&mut o, "tip-mod-3", MouseButton::Left);
+        assert_eq!(added(&o).len(), 1, "{game:?}");
+        assert!(added(&o)[0].0.contains("Speed"), "{game:?}");
+        line_of(&mut o, "tip-added-0");
+        press(&mut o, "tip-mod-3", MouseButton::Left);
+        assert_eq!(added(&o).len(), 0, "{game:?}");
+        press(&mut o, "tip-mod-3", MouseButton::Middle);
+        assert!(added(&o)[0].2, "{game:?}");
+        o.step("shut-box");
+        draw(&mut o);
+        // Left out it is a red line; its chip has it back, a click has it off, the x takes it away.
+        press(&mut o, "added-not-0", MouseButton::Left);
+        assert_eq!((added(&o)[0].1, added(&o)[0].2), (false, false), "{game:?}");
+        let at = words(line_of(&mut o, "tip-added-0"));
+        click(&mut o, at, MouseButton::Left);
+        assert!(added(&o)[0].1, "{game:?}");
+        press(&mut o, "tip-remove-added-0", MouseButton::Left);
+        assert_eq!(added(&o).len(), 0, "{game:?}");
+
+        // A Count of the item's own lines asks for all but one of them, and they are asked for only there.
+        o.step("find-group=Count");
+        o.step("find-own=Life");
+        o.step(if game == Game::Poe1 { "find-own=Physical" } else { "find-own=Mana" });
+        o.step("shut-box");
+        draw(&mut o);
+        let group = o.panel.read_with(o.cx, |p, _| p.preset().filters.added_groups.last().unwrap().clone());
+        assert_eq!((group.kind, group.min, added(&o).len()), (Count, Some(1.), 2), "{game:?}");
+        let life = row(&o, "maximum Life");
+        assert!(o.panel.read_with(o.cx, |p, _| p.row(life).unwrap().disabled), "{game:?}");
+        press(&mut o, &format!("tip-type-{}", group.id), MouseButton::Left);
+        press(&mut o, "type-Weighted sum", MouseButton::Left);
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_groups.last().unwrap().kind), Weight, "{game:?}");
+        line_of(&mut o, "weight-0");
+        press(&mut o, &format!("tip-remove-group-{}", group.id), MouseButton::Left);
+        assert_eq!((added(&o).len(), pop(&o)), (0, None), "{game:?}");
+    }
+}
+fn line_of(o: &mut Open, name: &str) -> Bounds<Pixels> { place(o, name) }
+
+/// What corrupting it can add is a list of its own, a unique's first one, and one of it asks for a corrupted item too.
+#[gpui::test]
+fn corruption_has_its_own_list(cx: &mut TestAppContext) {
+    for (game, name, unique) in [(Game::Poe1, "rare-ring", "unique-belt-catalysed"), (Game::Poe2, "RareRingResLife", "UniqueItem")] {
+        let mut o = styled(game, name, cx);
+        o.step("find-cat=Corruption");
+        draw(&mut o);
+        let heads = |o: &Open| o.panel.read_with(o.cx, |p, _| p.finder_words());
+        assert_eq!(heads(&o).len(), 1, "{game:?}");
+        assert!(heads(&o)[0].1.len() > 5, "{game:?}");
+        let at = place(&mut o, "tip-mod-0").center();
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.corrupted.unwrap().search), woke_price::CorruptedSearch::Any, "{game:?}");
+        let mut o = styled(game, unique, cx);
+        let at = place(&mut o, "tip-add-button").center();
+        click(&mut o, at, MouseButton::Left);
+        let vaal = if game == Game::Poe1 { "Corrupted implicits" } else { "Corruption enchantments" };
+        let only = heads(&o);
+        assert!(only.len() == 1 && only[0].0.starts_with(vaal), "{game:?}: {only:?}");
+        // A second click on what is picked shows all again: a category, and a kind.
+        let mut press = |o: &mut Open, name: &str| { let at = place(o, name).center(); click(o, at, MouseButton::Left); heads(o) };
+        let all = press(&mut o, "cat-Corruption");
+        assert!(all.len() > 1 && all[0] == only[0], "{game:?}: {all:?}");
+        assert_eq!(all.iter().any(|s| s.0 == "Runes and soul cores"), game == Game::Poe2, "{game:?}");
+        assert!(press(&mut o, "cat-Resistances") != all, "{game:?}");
+        assert!(press(&mut o, "cat-Resistances") == all, "{game:?}");
+        assert!(press(&mut o, "tip-kind-1") != all, "{game:?}");
+        assert!(press(&mut o, "tip-kind-1") == all, "{game:?}");
+    }
+}
+
+const MAPS: [(Game, &str, &str, &str); 2] = [(Game::Poe1, "map-rare-t16-deadly", "Hexproof", "two Unique Bosses"), (Game::Poe2, "RareWaystoneT15Corrupted", "Stun Buildup", "Flask Charges")];
+fn state(o: &Open, id: RowId) -> woke_price::maps::State { o.panel.read_with(o.cx, |p, _| woke_price::maps::strip::state_of(p.row(id).unwrap())) }
+pub(crate) fn sent(o: &Open) -> serde_json::Value { o.panel.read_with(o.cx, |p, _| woke_price::trade::request::search_request(&p.data, &p.preset().filters, p.stats()).unwrap()) }
+
+/// A click wants a map's mod, a middle click leaves it out, its chip goes from one to the other, and the x takes the line away.
+#[gpui::test]
+fn a_maps_mods_are_wanted_or_not(cx: &mut TestAppContext) {
+    use woke_price::maps::State::{Any, Has, Not};
+    for (game, name, words_of, _) in MAPS {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words_of);
+        let line_of = |o: &mut Open| words(line(o, id));
+        let chip = format!("tip-map-{}", id.0);
+        assert!(spot(&mut o, &chip).is_none(), "{game:?}: not rated, not picked");
+        for (button, to) in [(MouseButton::Left, Has), (MouseButton::Left, Any), (MouseButton::Middle, Not), (MouseButton::Middle, Any), (MouseButton::Left, Has)] {
+            let at = line_of(&mut o);
+            click(&mut o, at, button);
+            assert_eq!(state(&o, id), to, "{game:?} by {button:?}");
+        }
+        for to in [Not, Has] {
+            let at = place(&mut o, &chip).center();
+            click(&mut o, at, MouseButton::Left);
+            assert_eq!(state(&o, id), to, "{game:?} by its chip");
+        }
+        // A right click rates it, and the rating shows with nothing else changed.
+        let at = line_of(&mut o);
+        click(&mut o, at, MouseButton::Right);
+        assert!(matches!(o.panel.read_with(o.cx, |p, _| p.maps.menu.is_some()), true), "{game:?}");
+        o.panel.update(o.cx, |p, cx| { p.maps.menu = None; cx.notify() });
+        draw(&mut o);
+        let at = place(&mut o, &format!("tip-remove-{}", id.0)).center();
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(state(&o, id), Any, "{game:?}");
+        assert!(spot(&mut o, &format!("tip-row-{}", id.0)).is_none(), "{game:?}");
+    }
+}
+
+/// The tier is one number: only this one, or this and higher, which in PoE 2 are several bases.
+#[gpui::test]
+fn a_tier_is_only_this_one_or_higher(cx: &mut TestAppContext) {
+    for (game, name, ..) in MAPS {
+        let mut o = styled(game, name, cx);
+        let (own, top) = if game == Game::Poe1 { (16., 17.) } else { (15., 16.) };
+        let asked = |o: &Open| { let q = sent(o); let t = &q["query"]["filters"]["map_filters"]["filters"]["map_tier"]; (q["query"]["type"].as_str().map(str::to_owned), t["min"].as_f64(), t["max"].as_f64()) };
+        let base = asked(&o).0;
+        assert_eq!((asked(&o).1, asked(&o).2), (Some(own), Some(own)), "{game:?}");
+        let at = place(&mut o, "tier-sign").center();
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(asked(&o).1, Some(own), "{game:?}");
+        assert!(asked(&o).2.is_some_and(|m| m >= top), "{game:?}: {:?}", asked(&o));
+        if game == Game::Poe2 { assert_eq!((base.as_deref(), asked(&o).0), (Some("Waystone (Tier 15)"), None)) } else { assert_eq!(asked(&o).0, base) }
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(asked(&o), (base, Some(own), Some(own)), "{game:?}");
+        let at = place(&mut o, "tier").center();
+        click(&mut o, at, MouseButton::Left);
+        assert!(asked(&o).1.is_none(), "{game:?}");
+        assert!(spot(&mut o, "tier-sign").is_none(), "{game:?}");
+    }
+}
+
+/// Eight mods come only with corruption, and no Tier 16 waystone has them.
+#[gpui::test]
+fn eight_mods_stand_beside_corrupted(cx: &mut TestAppContext) {
+    use woke_price::CorruptedSearch::{Any, NotCorrupted};
+    let mut o = styled(Game::Poe1, "map-rare-t16-deadly", cx);
+    let corrupted = |o: &Open| o.panel.read_with(o.cx, |p, _| p.preset().filters.corrupted.unwrap().search);
+    assert_eq!(corrupted(&o), NotCorrupted);
+    let at = place(&mut o, "many-mods").center();
+    click(&mut o, at, MouseButton::Left);
+    assert_eq!((corrupted(&o), o.panel.read_with(o.cx, |p, _| p.maps.board.as_ref().unwrap().many)), (Any, Some(true)));
+    let mut o = styled(Game::Poe2, "WaystoneMagic", cx);
+    assert!(spot(&mut o, "tier-sign").is_some() && spot(&mut o, "many-mods").is_none());
+}
+
+/// A saved search goes on the bar, brings back what it asked for, and has its menu on a right click.
+#[gpui::test]
+fn saved_searches_stand_in_the_bar(cx: &mut TestAppContext) {
+    use woke_price::maps::State::{Any, Has, Not};
+    cx.update(woke_ui::text_input::bind_keys);
+    for (game, name, want, not) in MAPS {
+        let mut o = styled(game, name, cx);
+        let (a, b) = (row(&o, want), row(&o, not));
+        let had = state(&o, b);
+        for (id, button) in [(a, MouseButton::Left), (b, MouseButton::Middle)] { let at = words(line(&mut o, id)); click(&mut o, at, button) }
+        assert_eq!((state(&o, a), state(&o, b)), (Has, Not), "{game:?}");
+        o.cx.update(|w, _| w.activate_window());
+        let at = place(&mut o, "tip-save").center();
+        click(&mut o, at, MouseButton::Left);
+        assert!(o.panel.read_with(o.cx, |p, _| p.maps.naming.is_some()), "{game:?}");
+        o.cx.simulate_input("Boss runs");
+        o.cx.simulate_keystrokes("enter");
+        draw(&mut o);
+        let farms = |o: &Open| o.panel.read_with(o.cx, |p, _| p.maps.board.as_ref().unwrap().farms.iter().map(|f| (f.name.clone(), f.on)).collect::<Vec<_>>());
+        assert_eq!(farms(&o).last().unwrap(), &("Boss runs".to_owned(), true), "{game:?}");
+        let last = farms(&o).len() - 1;
+        // Everything off by the bar's tick, and back by the same.
+        let all = place(&mut o, "all").center();
+        click(&mut o, all, MouseButton::Left);
+        assert_eq!((state(&o, a), state(&o, b)), (Any, Any), "{game:?}");
+        let at = place(&mut o, &format!("tip-farm-{last}")).center();
+        if game == Game::Poe2 { click(&mut o, at, MouseButton::Left) }
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!((state(&o, a), state(&o, b)), (Has, Not), "{game:?} from the saved one, not {had:?}");
+        click(&mut o, at, MouseButton::Right);
+        assert!(o.panel.read_with(o.cx, |p, _| p.maps.menu.is_some()), "{game:?}");
+    }
+}
+
+/// The Q20 chip shows the roll before the catalyst, and asks for it; back again it is just as it was.
+#[gpui::test]
+fn a_roll_before_its_catalyst(cx: &mut TestAppContext) {
+    for (game, name, words_of, before) in [(Game::Poe1, "rare-belt-catalysed", "to Dexterity", 47.), (Game::Poe2, "RareRingResLife", "maximum Mana", 178.)] {
+        let mut o = styled_text(game, &item(game, name).replace("Tier: 1) \u{2014} Mana }", "Tier: 1) \u{2014} Mana \u{2014} 18% Increased }"), cx);
+        let id = row(&o, words_of);
+        let at = words(line(&mut o, id));
+        click(&mut o, at, MouseButton::Left);
+        o.step("near");
+        draw(&mut o);
+        let (had, all) = (min(&o, id).unwrap(), asked(&o));
+        assert!(had > before, "{game:?}: {had}");
+        let chip = format!("tip-catalyst-{}", id.0);
+        let at = place(&mut o, &chip).center();
+        click(&mut o, at, MouseButton::Left);
+        assert!(min(&o, id).is_some_and(|m| m <= before && m > before * 0.85), "{game:?}: {:?}", min(&o, id));
+        let at = place(&mut o, &chip).center();
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(asked(&o), all, "{game:?}");
+        // The rolls for every line are with it again.
+        click(&mut o, at, MouseButton::Left);
+        o.step("near");
+        draw(&mut o);
+        assert_eq!(min(&o, id), Some(had), "{game:?}");
+    }
+}
+
+/// What sets an item apart is asked for from the start: quality over 20%, more sockets than its base has.
+#[gpui::test]
+fn what_is_special_is_picked(cx: &mut TestAppContext) {
+    let mut o = styled(Game::Poe2, "UniqueBriskwrapCorrupted3Sockets", cx);
+    let sockets = row(&o, "Augmentable Sockets");
+    line(&mut o, sockets);
+    assert_eq!((o.panel.read_with(o.cx, |p, _| p.row(sockets).unwrap().disabled), min(&o, sockets)), (false, Some(3.)));
+    let quality = |o: &Open| o.panel.read_with(o.cx, |p, _| p.preset().filters.quality.map(|q| (q.value, q.disabled)));
+    assert_eq!(quality(&styled(Game::Poe2, "HighDamageRareItem", cx)), Some((29., false)));
+    assert_eq!(quality(&styled(Game::Poe2, "FracturedFireResBody", cx)).map(|q| q.1), Some(true));
+}
+
+/// The Fractured chip asks for the mod either way, and a total opens to the mods it adds up.
+#[gpui::test]
+fn fractured_or_not_and_a_total_unwinds(cx: &mut TestAppContext) {
+    let mut o = styled(Game::Poe2, "FracturedFireResBody", cx);
+    let fire = row(&o, "to Fire Resistance");
+    let only = |o: &Open| o.panel.read_with(o.cx, |p, _| p.facts.of(fire).fractured);
+    assert_eq!(only(&o), Some(true));
+    for to in [false, true] {
+        let at = place(&mut o, &format!("tip-fractured-{}", fire.0)).center();
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(only(&o), Some(to));
+    }
+    let cold = row(&o, "to Cold Resistance");
+    assert!(spot(&mut o, &format!("tip-row-{}", cold.0)).is_none(), "in the total");
+    let total = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.sources.len() == 3 && p.facts.of(f.id).unfolded == Some(false)).unwrap().id);
+    let at = place(&mut o, &format!("tip-open-{}", total.0)).center();
+    click(&mut o, at, MouseButton::Left);
+    let cold = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).filter(|f| f.text.contains("to Cold Resistance")).map(|f| f.id).collect::<Vec<_>>());
+    assert!(cold.iter().any(|c| spot(&mut o, &format!("tip-row-{}", c.0)).is_some()), "its own line");
+    let at = place(&mut o, &format!("tip-open-{}", total.0)).center();
+    click(&mut o, at, MouseButton::Left);
+    assert!(cold.iter().all(|c| spot(&mut o, &format!("tip-row-{}", c.0)).is_none()), "folded again");
+}
+
+/// With Alt held and no tooltip under the mouse, a click on a line still picks it.
+#[gpui::test]
+fn alt_and_a_click_picks_a_line(cx: &mut TestAppContext) {
+    for (game, name, _, off) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, off);
+        let was = o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled);
+        let at = words(line(&mut o, id));
+        o.cx.simulate_click(at, gpui::Modifiers::alt());
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled), !was, "{game:?}");
+    }
+}
+
+/// Clicking through a line moves nothing: no line gets taller, and its words stay where they are.
+#[gpui::test]
+fn a_click_moves_nothing(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe1, "map-rare-t16-deadly"), (Game::Poe2, "RareRingResLife"), (Game::Poe2, "RareWaystoneT15Corrupted")] {
+        let mut o = styled(game, name, cx);
+        for alt in ["alt=off", "alt"] {
+            o.step(alt);
+            draw(&mut o);
+            let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head().id).collect::<Vec<_>>());
+            let ids: Vec<RowId> = ids.into_iter().filter(|id| spot(&mut o, &format!("tip-row-{}", id.0)).is_some()).collect();
+            let all = |o: &mut Open| ids.iter().map(|id| { let b = line(o, *id); (b.origin.y, b.size.height, spot(o, &format!("tip-tier-{}", id.0)), spot(o, &format!("words-{}", id.0))) }).collect::<Vec<_>>();
+            let was = all(&mut o);
+            for id in &ids {
+                for button in [MouseButton::Left, MouseButton::Left] {
+                    let at = line(&mut o, *id);
+                    let at = gpui::point(at.center().x, at.top() + px(4.));
+                    click(&mut o, at, button);
+                    let now = all(&mut o);
+                    let text = o.panel.read_with(o.cx, |p, _| p.row(*id).unwrap().text.clone());
+                    assert_eq!(now, was, "{game:?} {name} {alt}: {text}");
+                }
+            }
+        }
+    }
+}
+
+/// A tablet's own lines are its search box: a click asks for a mod, its icon goes from Must to Any to Never, and no line moves.
+#[gpui::test]
+fn a_tablet_is_its_own_box(cx: &mut TestAppContext) {
+    use woke_price::maps::tablet::Want;
+    let mut o = styled(Game::Poe2, "TabletRareRemnant", cx);
+    let states = |o: &Open| o.panel.read_with(o.cx, |p, _| p.tablet_tip().expect("in this look").lines().map(|l| l.state).collect::<Vec<_>>());
+    let start = [Want::Off, Want::Must, Want::Off, Want::Must];
+    assert_eq!(states(&o), start);
+    for alt in ["alt=off", "alt"] {
+        o.step(alt);
+        draw(&mut o);
+        let all = |o: &mut Open| ["tip-added-0", "tip-added-1", "tip-added-2", "tip-added-3", "corrupted-line"].map(|n| place(o, n));
+        let was = all(&mut o);
+        for i in 0..4 {
+            let start = states(&o)[i];
+            let line = was[i];
+            let on_words = point(line.center().x, line.top() + px(4.));
+            if start == Want::Must { click(&mut o, on_words, MouseButton::Left); assert_eq!((states(&o)[i], all(&mut o) == was), (Want::Off, true)) }
+            click(&mut o, on_words, MouseButton::Left);
+            assert_eq!((states(&o)[i], all(&mut o) == was), (Want::Must, true), "{alt} {i}");
+            for to in [Want::Some, Want::Never, Want::Must] {
+                let sign = place(&mut o, &format!("tablet-sign-{i}")).center();
+                click(&mut o, sign, MouseButton::Left);
+                assert_eq!((states(&o)[i], all(&mut o) == was), (to, true), "{alt} {i}");
+                assert_eq!(spot(&mut o, "tablet-any").is_some(), to == Want::Some, "how many of them");
+            }
+            click(&mut o, on_words, MouseButton::Middle);
+            assert_eq!((states(&o)[i], all(&mut o) == was), (Want::Never, true));
+            click(&mut o, on_words, MouseButton::Middle);
+            if start == Want::Must { click(&mut o, on_words, MouseButton::Left) }
+        }
+    }
+    // Its other type, its uses and the tick of them all.
+    let uses = place(&mut o, &format!("tip-head-{}", crate::numbers::Num::Uses as usize)).center();
+    let on = |o: &Open| o.panel.read_with(o.cx, |p, _| p.tablet_tip().unwrap().uses.unwrap().1);
+    let was = on(&o);
+    click(&mut o, uses, MouseButton::Left);
+    assert_ne!(on(&o), was);
+    for want in [[Want::Off; 4], start] {
+        let all = place(&mut o, "all").center();
+        click(&mut o, all, MouseButton::Left);
+        assert_eq!(states(&o), want);
+    }
+}
+/// A mod from the list stands under the tablet's own, and taken out there it is gone.
+#[gpui::test]
+fn a_tablets_list_adds_and_takes_out(cx: &mut TestAppContext) {
+    use woke_price::maps::tablet::Want;
+    let mut o = styled(Game::Poe2, "TabletRareRemnant", cx);
+    o.panel.update_in(o.cx, |p, w, cx| p.finder_step("find", "Pack Size", w, cx));
+    draw(&mut o);
+    let i = o.panel.read_with(o.cx, |p, _| p.kit.maps.tablets(&p.data).unwrap().mods.iter().position(|m| m.text.contains("Pack Size")).unwrap());
+    let added = |o: &Open| o.panel.read_with(o.cx, |p, _| p.tablet_tip().unwrap().added.iter().map(|l| l.state).collect::<Vec<_>>());
+    for (part, want) in [(1, vec![Want::Some]), (2, vec![Want::Never]), (0, vec![Want::Must]), (0, vec![])] {
+        let at = place(&mut o, &format!("tablet-put-{}", i * 3 + part)).center();
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(added(&o), want);
+        assert_eq!(pop(&o), Some(Pop::Add), "the list stays open");
+    }
+    // Enter takes the first.
+    o.panel.update_in(o.cx, |p, w, cx| p.enter_tablet(0, w, cx));
+    draw(&mut o);
+    assert_eq!((added(&o), pop(&o)), (vec![Want::Must], None));
+}
+
+/// One resistance is searched as the total of all three, and says so; it opens to the mod and to that element alone.
+#[gpui::test]
+fn one_resistance_is_the_total(cx: &mut TestAppContext) {
+    for (game, name, element) in [(Game::Poe1, "rare-body-armour-ar-ev", "Resistance"), (Game::Poe2, "RareBuckler", "Resistance")] {
+        let mut o = styled(game, name, cx);
+        let all = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).filter(|f| f.text.contains(element)).map(|f| (f.id, f.text.clone(), f.disabled, f.hidden.is_some())).collect::<Vec<_>>());
+        let total = all.iter().find(|r| r.1.contains("total") && r.1.contains("Elemental")).unwrap_or_else(|| panic!("{game:?}: {all:?}")).0;
+        let exact = all.iter().find(|r| r.3).unwrap_or_else(|| panic!("{game:?}: {all:?}")).0;
+        let seen = |o: &mut Open, id: RowId| spot(o, &format!("tip-row-{}", id.0)).is_some();
+        assert!(seen(&mut o, total) && !seen(&mut o, exact), "{game:?}");
+        let look = |o: &Open| o.panel.read_with(o.cx, |p, _| { let t = p.tooltip.tip.clone().unwrap(); let at = p.stats().iter().position(|s| s.head().id == total); t.lines().find(|l| l.row == at).map(|l| (l.words.clone(), l.kind, l.adds)) });
+        assert_eq!(look(&o), Some((woke_price::look::tooltip::Words::Row, woke_price::look::kind::Kind::Pseudo, Some(1))), "{game:?}");
+        let at = place(&mut o, &format!("tip-open-{}", total.0)).center();
+        click(&mut o, at, MouseButton::Left);
+        assert!(seen(&mut o, total) && seen(&mut o, exact), "{game:?}");
+    }
+}
+
+/// A granted skill has a section of its own under what it takes, with its level, and its tooltip is of that level.
+#[gpui::test]
+fn a_granted_skill_is_as_in_the_game(cx: &mut TestAppContext) {
+    use woke_price::look::tooltip::{Part, Words};
+    for (name, lines) in [("MagicOmenSceptre", vec!["Grants Skill: Level 9 Malice"]), ("WandRareItem", vec!["Grants Skill: Level 20 Chaos Bolt"]), ("RareBuckler", vec!["Grants Skill: Parry"])] {
+        let mut o = styled(Game::Poe2, name, cx);
+        let (parts, said, rows) = o.panel.read_with(o.cx, |p, _| { let t = p.tooltip.tip.clone().unwrap(); (
+            t.sections.iter().map(|s| s.0).collect::<Vec<_>>(),
+            t.sections.iter().filter(|s| s.0 == Part::Skills).flat_map(|s| &s.1).map(|l| match &l.words { Words::Line(t) => t.clone(), w => format!("{w:?}") }).collect::<Vec<_>>(),
+            t.sections.iter().filter(|s| s.0 == Part::Skills).flat_map(|s| &s.1).map(|l| l.row.is_some()).collect::<Vec<_>>()) });
+        assert_eq!((said, rows), (lines.iter().map(|l| l.to_string()).collect(), vec![lines[0].contains("Level")]), "{name}");
+        assert!(parts.is_sorted() && parts.iter().filter(|p| **p == Part::Skills).count() == 1, "{name}: {parts:?}");
+    }
+    let of = |line: &str| woke_price::look::tooltip::skill_name(line).to_owned();
+    assert_eq!((of("Grants Skill: Level 17 Eternal Screams (Max Level 18)"), of("Grants Skill: Raise Shield")), ("Eternal Screams".into(), "Raise Shield".into()));
+}
+
+/// From a list or Ctrl + Space, where an item has a name and no copy, it is drawn the same way.
+#[gpui::test]
+fn one_known_by_name_is_drawn_too(cx: &mut TestAppContext) {
+    for (game, name, kind) in [(Game::Poe1, "Vaal Regalia", "ITEM"), (Game::Poe1, "Watcher's Eye", "UNIQUE"), (Game::Poe2, "Lavish Crown", "ITEM"), (Game::Poe2, "Gold Ring", "ITEM")] {
+        let sent = serde_json::json!({ "info": { "refName": name, "namespace": kind } });
+        let mut o = open_made(game, |data| crate::by_name::asked(data, "VIRTUAL_ITEM", &sent).unwrap(), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(1800.)));
+        o.step("tooltip");
+        draw(&mut o);
+        place(&mut o, "plate");
+        assert!(o.panel.read_with(o.cx, |p, _| p.as_tooltip()), "{game:?}: {name}");
+    }
+}
+
+/// A base opened by its name asks for nothing but itself: its quality, own numbers, sockets, links and level are lines to click.
+#[gpui::test]
+fn a_named_base_has_its_own_lines(cx: &mut TestAppContext) {
+    use crate::numbers::Num;
+    crate::item_tip::set_data_root(fixtures().join("../../renderer/public"));
+    for (game, name, rows, heads) in [
+        (Game::Poe1, "Vaal Regalia", vec!["item.energy_shield"], vec![Num::Quality, Num::Links, Num::ItemLevel]),
+        (Game::Poe1, "Vaal Axe", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::Links, Num::ItemLevel]),
+        (Game::Poe2, "Waxed Jacket", vec!["item.evasion_rating", "item.energy_shield"], vec![Num::Quality, Num::ItemLevel]),
+        (Game::Poe2, "Siege Crossbow", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::ItemLevel]),
+    ] {
+        let made = serde_json::json!({ "info": { "refName": name, "namespace": "ITEM" } });
+        let mut o = open_made(game, |data| crate::by_name::asked(data, "VIRTUAL_ITEM", &made).unwrap(), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(1800.)));
+        o.step("tooltip");
+        draw(&mut o);
+        let start = sent(&o);
+        for part in ["ilvl", "quality", "equipment_filters", "armour_filters", "weapon_filters", "socket_filters"] { assert!(!start.to_string().contains(part), "{name}: {part} is asked for in {start}") }
+        let mut lines: Vec<String> = heads.iter().map(|n| format!("tip-head-{}", *n as usize)).collect();
+        lines.extend(o.panel.read_with(o.cx, |p, _| rows.iter().map(|id| format!("tip-row-{}", p.stats().iter().map(|s| s.head()).find(|f| f.trade_id.first().is_some_and(|t| t == id)).unwrap_or_else(|| panic!("{name}: {id}")).id.0)).collect::<Vec<_>>()));
+        let was: Vec<_> = lines.iter().map(|l| place(&mut o, l)).collect();
+        for (l, at) in lines.iter().zip(&was) {
+            let before = sent(&o);
+            let on = gpui::point(at.left() + px(120.), at.center().y);
+            click(&mut o, on, MouseButton::Left);
+            assert_ne!(sent(&o), before, "{name}: {l}");
+        }
+        assert_eq!(lines.iter().map(|l| place(&mut o, l)).collect::<Vec<_>>(), was, "{name}: a click moved a line");
+        if game == Game::Poe2 {
+            let ring = place(&mut o, "tip-ring-3").center();
+            click(&mut o, ring, MouseButton::Left);
+            assert!(sent(&o).to_string().contains(r#""rune_sockets":{"min":3}"#), "{name}: {}", sent(&o));
+        }
+    }
+}
+
+/// The palette's menu has both looks: the open check changes at once, and the settings hear of it.
+#[gpui::test]
+fn the_look_is_picked_in_the_window(cx: &mut TestAppContext) {
+    for (game, name, _, _) in RARES {
+        let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(1800.)));
+        let heard = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+        let (told, panel) = (heard.clone(), o.panel.clone());
+        let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if let crate::PanelEvent::Tooltip(on) = e { told.borrow_mut().push(*on) }));
+        for (to, spot_of) in [(true, "style-tooltip"), (false, "style-list")] {
+            o.step("look");
+            draw(&mut o);
+            let at = place(&mut o, spot_of).center();
+            click(&mut o, at, MouseButton::Left);
+            assert_eq!((o.panel.read_with(o.cx, |p, _| p.as_tooltip()), spot(&mut o, "plate").is_some()), (to, to), "{game:?}");
+        }
+        assert_eq!(*heard.borrow(), [true, false], "{game:?}");
+    }
+}
+
+/// Never a word of flavour text, in either look, with Alt or without.
+#[gpui::test]
+fn no_flavour_text(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "unique-headhunter"), (Game::Poe2, "UniqueBriskwrapCorrupted3Sockets")] {
+        let o = styled(game, name, cx);
+        let (raw, tip) = o.panel.read_with(o.cx, |p, _| (p.item.raw_text.clone(), format!("{:?}", woke_price::look::tooltip::tooltip(&p.data, &p.item, p.stats(), &[], true, false))));
+        let own: Vec<&str> = raw.split("--------").map(str::trim).filter(|s| s.starts_with('"')).flat_map(str::lines).collect();
+        assert!(!own.is_empty(), "{game:?}");
+        for l in own { assert!(!tip.contains(l.trim()), "{game:?}: {l}") }
+    }
+}
+
+/// A line that was taken off comes back once something asks for it again, so nothing is searched that isn't shown.
+#[gpui::test]
+fn a_removed_line_is_never_searched_unseen(cx: &mut TestAppContext) {
+    for (game, name, picked, _) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, picked);
+        if o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled) { let at = words(line(&mut o, id)); click(&mut o, at, MouseButton::Left) }
+        let at = place(&mut o, &format!("tip-remove-{}", id.0)).center();
+        click(&mut o, at, MouseButton::Left);
+        assert!(spot(&mut o, &format!("tip-row-{}", id.0)).is_none(), "{game:?}");
+        assert!(o.panel.read_with(o.cx, |p, _| !p.tip_rows().contains(&id)), "{game:?}: no sweep over it");
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.row_mut(id).unwrap().disabled = false));
+        draw(&mut o);
+        line(&mut o, id);
+    }
+}
+
+/// With a box open, neither the place where a line's number was nor the sign beside a number ticks a mod.
+#[gpui::test]
+fn old_places_of_numbers_do_nothing(cx: &mut TestAppContext) {
+    for (game, name, a, b) in RARES {
+        let mut o = styled(game, name, cx);
+        let (a, b) = (row(&o, a), row(&o, b));
+        for id in [a, b] { if o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled) { let at = words(line(&mut o, id)); click(&mut o, at, MouseButton::Left) } }
+        let cell = |o: &Open, id| o.panel.read_with(o.cx, |p, _| p.tooltip.cells.borrow().iter().find(|c| c.0 == LineId::Row(id)).unwrap().1);
+        let was = cell(&o, b);
+        let sign = point(was.left() - px(6.), was.center().y);
+        let open = |o: &mut Open| { let at = cell(o, a).center(); click(o, at, MouseButton::Left); assert_eq!(pop(o), Some(Pop::Number(LineId::Row(a))), "{game:?}") };
+        open(&mut o);
+        let had = asked(&o);
+        click(&mut o, sign, MouseButton::Left);
+        assert_eq!((pop(&o), asked(&o)), (None, had), "{game:?}: the sign");
+        let at = words(line(&mut o, b));
+        click(&mut o, at, MouseButton::Left);
+        open(&mut o);
+        let had = asked(&o);
+        click(&mut o, was.center(), MouseButton::Left);
+        assert_eq!((pop(&o), asked(&o)), (None, had), "{game:?}: where it was");
+    }
+}
+
+/// A typed min over the max takes the max along when you leave the box, and an excluded mod that is off is asked for by one click.
+#[gpui::test]
+fn typed_numbers_and_switched_off_ones(cx: &mut TestAppContext) {
+    for (game, name, _, a) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, a);
+        o.panel.update(o.cx, |p, cx| {
+            for (end, v) in [(End2::Max, 40.), (End2::Min, 50.)] { p.set_number(NumberBox::Row(id, end), Some(v), cx) }
+            p.left_box(NumberBox::Row(id, End2::Min), cx);
+        });
+        assert_eq!((min(&o, id), max(&o, id)), (Some(50.), Some(50.)), "{game:?}");
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| { let f = p.row(id).unwrap(); (f.disabled, f.not) });
+        draw(&mut o);
+        let at = words(line(&mut o, id));
+        click(&mut o, at, MouseButton::Middle);
+        assert_eq!(now(&o), (false, true), "{game:?}");
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.row_mut(id).unwrap().disabled = true));
+        draw(&mut o);
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(now(&o), (false, false), "{game:?}");
+    }
+}
+
+/// An own mod in a Not group is left out whatever its roll, and its numbers are back with another type.
+#[gpui::test]
+fn a_not_group_has_no_numbers(cx: &mut TestAppContext) {
+    use woke_price::{AddedGroupType, add};
+    for (game, name, a, _) in RARES {
+        let o = styled(game, name, cx);
+        o.panel.update(o.cx, |p, _| {
+            let f = p.stats().iter().map(|s| s.head()).find(|f| f.text.contains(a)).unwrap().clone();
+            let filters = &mut p.preset_mut().filters;
+            let group = add::add_group(filters);
+            add::set_type(filters, group, AddedGroupType::Count);
+            let made = woke_price::add_list::own_mod(&f, group).unwrap();
+            let had = (made.min, made.max);
+            assert!(had.0.is_some(), "{game:?}");
+            filters.added_mods.push(made);
+            for (kind, want) in [(AddedGroupType::Not, (None, None)), (AddedGroupType::Count, had)] {
+                add::set_type(filters, group, kind);
+                add::numbers_follow(filters, group);
+                assert_eq!((filters.added_mods[0].min, filters.added_mods[0].max), want, "{game:?}");
+            }
+        });
+    }
+}
+
+/// The base search has its own numbers: the Q20 chip of the other one changes none of them.
+#[gpui::test]
+fn the_catalyst_chip_is_of_one_search(cx: &mut TestAppContext) {
+    let text = item(Game::Poe1, "rare-belt-catalysed").replace("+20%", "+10%").replace("20% Increased", "10% Increased");
+    let mut o = styled_text(Game::Poe1, &text, cx);
+    let all = |o: &Open| o.panel.read_with(o.cx, |p, _| p.presets.presets.iter().map(|p| p.stats.iter().map(|s| s.head().roll.as_ref().map(|r| (r.min, r.max))).collect::<Vec<_>>()).collect::<Vec<_>>());
+    let had = all(&o);
+    o.step("catalyst");
+    draw(&mut o);
+    assert_ne!(all(&o), had);
+    let other = o.panel.read_with(o.cx, |p, _| p.presets.presets.iter().map(|x| x.id).find(|id| *id != p.presets.active).unwrap());
+    o.panel.update(o.cx, |p, cx| p.switch_preset(other, cx));
+    assert_eq!((all(&o), o.panel.read_with(o.cx, |p, _| p.tooltip.raw.is_some())), (had, false));
+}
+
+/// Eight mods and Not Corrupted find nothing together, and Want wants a mod that was left out.
+#[gpui::test]
+fn map_words_agree(cx: &mut TestAppContext) {
+    use woke_price::CorruptedSearch::NotCorrupted;
+    let mut o = styled(Game::Poe1, "map-rare-t16-deadly", cx);
+    let at = place(&mut o, "many-mods").center();
+    click(&mut o, at, MouseButton::Left);
+    let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.preset().filters.corrupted.unwrap().search, p.maps.board.as_ref().unwrap().many));
+    for _ in 0..3 {
+        if now(&o).0 == NotCorrupted { break }
+        let at = place(&mut o, "corrupted").center();
+        click(&mut o, at, MouseButton::Left);
+    }
+    assert_eq!(now(&o), (NotCorrupted, Some(false)));
+}
+
+/// Beside Corrupted: lit on a sanctified item, and a click away on any other of PoE 2.
+#[gpui::test]
+fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
+    for (name, own) in [("RareBodySanctified", true), ("FracturedItem", false)] {
+        let mut o = styled(Game::Poe2, name, cx);
+        let asked = |o: &Open| sent(o)["query"]["filters"]["misc_filters"]["filters"]["sanctified"]["option"].as_str().map(String::from);
+        let yes = Some("true".to_owned());
+        assert_eq!(asked(&o), yes.clone().filter(|_| own), "{name}");
+        let was = [place(&mut o, "sanctified"), place(&mut o, "corrupted")];
+        for on in [!own, own, !own] {
+            let at = place(&mut o, "sanctified").center();
+            click(&mut o, at, MouseButton::Left);
+            assert_eq!(asked(&o), yes.clone().filter(|_| on), "{name}");
+            assert_eq!([place(&mut o, "sanctified"), place(&mut o, "corrupted")], was, "{name}: nothing moves");
+        }
+    }
+    let mut o = styled(Game::Poe1, "rare-body-armour-es", cx);
+    assert!(spot(&mut o, "sanctified").is_none());
+}

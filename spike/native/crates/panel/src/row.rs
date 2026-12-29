@@ -3,7 +3,7 @@ use woke_ui::places::{self, Placed as _};
 use super::edits::Fact;
 use super::numbers::{End2, NumberBox};
 use super::by_name::priced_tip;
-use super::item_tip::inspect::with_menu;
+use super::item_tip::inspect::{kept_by, with_menu};
 use super::item_tip::named::Shop;
 use super::{Drag, Panel};
 use gpui::{AnyElement, ClickEvent, Context, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, StyledText, Window, div, prelude::*, px, relative};
@@ -35,7 +35,7 @@ pub fn kind_colour(k: Kind) -> Rgba {
     }
 }
 
-fn word_colour(w: Word) -> Rgba {
+pub(crate) fn word_colour(w: Word) -> Rgba {
     c(match w {
         Word::Fire => 0xe05a3a,
         Word::Cold => 0x5aa8e8,
@@ -99,7 +99,16 @@ impl Panel {
     }
     /// What hovering a row's words shows: a skill's or a mercenary's gem. The mod's tiers open from its tier alone.
     pub(crate) fn words_on_hover(&self, d: gpui::Stateful<gpui::Div>, f: &StatFilter, or: Option<gpui::SharedString>) -> gpui::Stateful<gpui::Div> {
-        match named_item(f) { Some(gem) => d.tooltip(with_menu(priced_tip(&self.data, gem, self.shop()))), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
+        match named_item(f) { Some(gem) => d.tooltip(kept_by(self.tip_keeps(), with_menu(priced_tip(&self.data, gem, self.shop())))), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
+    }
+    /// On the item itself Alt shows its details, so there a tooltip stays only once it is clicked.
+    pub(crate) fn tip_keeps(&self) -> gpui::TipKeeps { if self.as_tooltip() { gpui::TipKeeps::Click } else { gpui::TipKeeps::Alt } }
+    /// "Grants Skill: Level 18 Malice": the skill at that level.
+    pub(crate) fn skill_on_hover(&self, d: gpui::Stateful<gpui::Div>, line: &str) -> gpui::Stateful<gpui::Div> {
+        use super::item_tip::{here, inspect};
+        let (line, own, poe2) = (line.to_owned(), self.item.raw_text.lines().map(String::from).collect::<Vec<_>>(), self.data.is_poe2());
+        let plain = priced_tip(&self.data, woke_price::look::tooltip::skill_name(&line), self.shop());
+        d.tooltip(kept_by(self.tip_keeps(), with_menu(move |w, cx| match here::granted_on(&line, &own, poe2).and_then(|g| here::skill_view(&g, w, cx)) { Some(v) => inspect::wrap(v, poe2, cx), None => plain(w, cx) })))
     }
     /// A row's words on one line, cut at its end, with the numbers in their own font.
     pub(crate) fn mod_line(&self, f: &StatFilter) -> AnyElement {
@@ -173,17 +182,20 @@ impl Panel {
         self.click(id, Keys { ctrl: e.modifiers().control, alt: e.modifiers().alt }, cx);
     }
 
+    /// The button went down on this row.
+    pub(crate) fn start_sweep(&mut self, id: RowId) { self.drag = self.row(id).map(|f| Drag::Paint { first: id, last: id, on: f.disabled }) }
     /// The held mouse is over this row: the sweep reaches to it, back or forth. Nothing changes before the button is up.
-    fn sweep(&mut self, id: RowId, e: &MouseMoveEvent, cx: &mut Context<Self>) {
+    pub(crate) fn sweep(&mut self, id: RowId, e: &MouseMoveEvent, cx: &mut Context<Self>) {
         let Some(Drag::Paint { last, .. }) = &mut self.drag else { return };
         // It was let go where the window didn't see it.
         if e.pressed_button != Some(MouseButton::Left) { self.drag = None; return cx.notify() }
         if *last != id { *last = id; cx.notify() }
     }
     /// The held mouse went from one row to another.
-    fn sweeping(&self) -> bool { matches!(self.drag, Some(Drag::Paint { first, last, .. }) if first != last) }
+    pub(crate) fn sweeping(&self) -> bool { matches!(self.drag, Some(Drag::Paint { first, last, .. }) if first != last) }
     /// The rows a sweep can cover, from the top down. A group takes no part in it.
     pub(crate) fn sweepable(&self) -> Vec<RowId> {
+        if self.as_tooltip() { return self.tip_rows() }
         self.layout.lines.iter().filter_map(|l| match l {
             Line::Row { at, .. } => match self.stats().get(*at)? { FilterOrGroup::Row(f) => Some(f.id), _ => None },
             _ => None,
@@ -340,7 +352,7 @@ fn slider_note(f: &StatFilter) -> Option<String> {
     })
 }
 
-fn hidden_reason(key: &'static str) -> &'static str {
+pub(crate) fn hidden_reason(key: &'static str) -> &'static str {
     match key {
         "filters.hide_const_roll" => "Roll is not variable",
         "filters.hide_ele_dps" => "Elemental damage is not the main source of DPS",

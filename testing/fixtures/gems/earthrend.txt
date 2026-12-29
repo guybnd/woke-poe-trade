@@ -1,0 +1,19 @@
+Item Class: Skill Gems
+Rarity: Gem
+Earthrend
+--------
+Attack, Melee, AoE, Sustained, Duration, Conditional
+Level: 20 (augmented)
+19 Levels from Gem
++1 Level from Corruption (augmented)
+Quality: +20% (augmented)
+Cost: 98 Mana
+Cooldown Time: 0.50s
+Attack Speed: 120% of base
+--------
+Requires: Level 84, 80 Dex, 80 Int
+Requires: Quarterstaff
+--------
+Sockets: G G 
+--------
+Corrupted

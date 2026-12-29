@@ -141,6 +141,8 @@ pub(crate) struct Table {
     /// The least the tags' column can be.
     tags_need: f32,
     hidden: usize,
+    /// "4 of 10 shown · 6 are 20 from the gem": what was left out as the trade site can't be asked for it.
+    left_out: Option<String>,
     /// The room its rated mods take on a line.
     marks: f32,
     /// A rare searched with none of its mods: these can't price it.
@@ -172,7 +174,9 @@ const SELLER: f32 = 92.;
 const SELLER_LEAST: f32 = 54.;
 /// The button a word is said on, for a moment.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Spot { Bulk, Coins, Keep, Pricier, Again }
+pub(crate) enum Spot { Bulk, Coins, Keep, Pricier, Again, /** Nothing says it: enough of the gem as it is asked for. */ Gem }
+/// How many pages a gem's search loads by itself until enough of them fit.
+const GEM_PAGES: usize = 3;
 /// Why Load more brought nothing, and until when the trade site wants no more.
 struct Stopped { why: String, until: Option<Instant> }
 
@@ -195,6 +199,8 @@ pub(crate) struct Listings {
     /// Its name in the player's own price checks.
     pub(crate) name: String,
     searched: Vec<StatRow>,
+    /// What a gem's listings are looked through for. It stays while they are an older search's.
+    gem: super::tooltip_gem::GemWant,
     /// How the filters now relate to that search.
     pub(crate) now: Results,
     /// What's picked of the three below, read by a loading that runs: it ends when its own is put off.
@@ -228,7 +234,7 @@ pub(crate) struct Listings {
 impl Listings {
     fn new(search: ListingSearch, query: ListingQuery, columns: Vec<Column>, asked: serde_json::Value, name: String, searched: Vec<StatRow>) -> Listings {
         Listings {
-            search, query, columns, asked, made_at: now_ms().round(), name, searched, now: Results::Current, want: Arc::new(Mutex::new((false, false, Coins::All, 0))), before: None, to_come: None, bulk: false, least: 0, open: HashSet::new(), keep: false, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
+            search, query, columns, asked, made_at: now_ms().round(), name, searched, gem: Default::default(), now: Results::Current, want: Arc::new(Mutex::new((false, false, Coins::All, 0))), before: None, to_come: None, bulk: false, least: 0, open: HashSet::new(), keep: false, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
         }
     }
     /// Whose lines are lit.
@@ -375,7 +381,7 @@ impl Panel {
         self.chart_gives_way(cx);
         let search = self.new_search(&market, cx);
         search.put_back(&query, found.clone(), listings, then);
-        self.listings = Some(Listings::new(search, query, columns, body, name, rows));
+        self.listings = Some(Listings { gem: self.gem_wants(), ..Listings::new(search, query, columns, body, name, rows) });
         self.recount(cx);
     }
     fn run_search(&mut self, bulk: bool, fresh: bool, again: bool, cx: &mut Context<Self>) {
@@ -398,10 +404,10 @@ impl Panel {
         };
         let least = self.kit.maps.bulk_least();
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
-        self.listings = Some(Listings { before, keep, bulk, least, want: Arc::new(Mutex::new((bulk, keep, Coins::All, least))), ..Listings::new(search, query, columns, body, name, rows) });
+        self.listings = Some(Listings { gem: self.gem_wants(), before, keep, bulk, least, want: Arc::new(Mutex::new((bulk, keep, Coins::All, least))), ..Listings::new(search, query, columns, body, name, rows) });
         self.recount(cx);
         self.count_up(cx);
-        if bulk { self.load_enough(Spot::Bulk, cx) }
+        if bulk { self.load_enough(Spot::Bulk, cx) } else if !self.gem_wants().vaal.is_none() { self.load_enough(Spot::Gem, cx) }
     }
 
     fn six_sockets(&self) -> bool {
@@ -447,6 +453,9 @@ impl Panel {
         } else { (None, None) };
         let hidden = hides.as_ref().map_or(0, |h| view.listings.iter().filter(|x| h.hides(&x.listed_item)).count());
         let grouped: Vec<Grouped> = match &hides { Some(h) if hidden > 0 => grouped.into_iter().filter(|g| !h.hides(&g.listing.listed_item)).collect(), _ => grouped };
+        // Nor can it be asked how a gem got its level.
+        let left_out = l.gem.left_out(view.listings.iter());
+        let grouped: Vec<Grouped> = if left_out.is_some() { grouped.into_iter().filter(|g| l.gem.fits(&g.listing)).collect() } else { grouped };
         let keeps = view.listings.iter().filter(|x| beast_keep(category, &x.listed_item).is_some()).count();
         let grouped: Vec<Grouped> = if l.keep { grouped.into_iter().filter(|g| beast_keep(category, &g.listing.listed_item).is_some()).collect() } else { grouped };
         // Filtered here, the columns are the filters' own.
@@ -538,7 +547,7 @@ impl Panel {
             // By all of them, so that nothing moves aside when a seller's open.
             any_yours: listings.iter().any(|g| worth.your_unit(g.listing.price_amount, &g.listing.price_currency).is_some()), counts,
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
-            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, marks, ways, keeps, in_coin, bulk_sellers, fewer,
+            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, left_out, marks, ways, keeps, in_coin, bulk_sellers, fewer,
             all_shops: false, blank, snug: None, no_quality: false, no_sockets: false, terse: Terse::No, tags_need: 0.,
         };
         table.all_shops = table.listings.iter().all(|g| g.listing.has_fee);
@@ -643,6 +652,8 @@ impl Panel {
     #[cfg(test)]
     pub(crate) fn loaded(&self) -> usize { self.listings.as_ref().map_or(0, |l| l.table.loaded) }
     #[cfg(test)]
+    pub(crate) fn left_out(&self) -> Option<String> { self.listings.as_ref()?.table.left_out.clone() }
+    #[cfg(test)]
     pub(crate) fn failure(&self) -> Option<String> { self.listings.as_ref()?.table.view.error.clone() }
     #[cfg(test)]
     pub(crate) fn said_on(&self, spot: Spot) -> Option<String> { self.listings.as_ref()?.note.as_ref().filter(|n| n.0 == spot).map(|n| n.1.to_string()) }
@@ -695,17 +706,17 @@ impl Panel {
     fn load_enough(&mut self, spot: Spot, cx: &mut Context<Self>) {
         let category = self.item.category.clone();
         let Some(l) = self.listings.as_ref() else { return };
-        let (want, picked, collapse, same) = (l.want.clone(), l.coins, l.query.collapse_merchant, l.query.same.clone());
-        let job = l.search.load_more(usize::MAX, move |v| {
+        let (want, gem, picked, collapse, same) = (l.want.clone(), l.gem, l.coins, l.query.collapse_merchant, l.query.same.clone());
+        let job = l.search.load_more(if spot == Spot::Gem { GEM_PAGES } else { usize::MAX }, move |v| {
             let (bulk, keep, coins, least) = *want.lock().unwrap_or_else(|e| e.into_inner());
             // Put off meanwhile, or the search has to wait: these would be the older one's pages.
-            if v.limit_wait.is_some() || !match spot { Spot::Bulk => bulk, Spot::Keep => keep, _ => coins == picked } { return true }
+            if v.limit_wait.is_some() || !match spot { Spot::Bulk => bulk, Spot::Keep => keep, Spot::Gem => !bulk, _ => coins == picked } { return true }
             let all: Vec<Grouped> = woke_net::trade::listing::fold_seller_listings(&v.listings, collapse, &*same).into_iter()
-                .filter(|g| coins.holds(&g.listing.price_currency) && (!keep || beast_keep(category.as_ref(), &g.listing.listed_item).is_some())).collect();
+                .filter(|g| gem.fits(&g.listing) && coins.holds(&g.listing.price_currency) && (!keep || beast_keep(category.as_ref(), &g.listing.listed_item).is_some())).collect();
             if bulk { rows::sellers(rows::of_bulk_sellers(&all, least)) >= rows::BULK_ENOUGH } else { rows::sellers(&all) >= currency::ENOUGH }
         });
         self.after(job, move |this, note, cx| {
-            let still = this.listings.as_ref().is_some_and(|l| match spot { Spot::Bulk => l.bulk, Spot::Keep => l.keep, _ => l.coins == picked });
+            let still = this.listings.as_ref().is_some_and(|l| match spot { Spot::Bulk => l.bulk, Spot::Keep => l.keep, Spot::Gem => false, _ => l.coins == picked });
             if let Some(n) = note.filter(|_| still) { this.say_there(spot, n, cx) }
         }, cx);
     }
@@ -834,8 +845,9 @@ impl Panel {
         let now = local::compare(Some(&l.asked.to_string()), &l.searched, &live, |changes| self.body_with(changes));
         // Old listings aren't filtered as if they were today's: another filter asks for a new search.
         let now = if l.then().is_some() && matches!(now, Results::Narrowed(_)) { Results::Stale } else { now };
-        let recount = l.table.blank != self.is_blank() || matches!(l.now, Results::Narrowed(_)) || matches!(now, Results::Narrowed(_));
-        if let Some(l) = self.listings.as_mut() { l.now = now }
+        let gem = if matches!(now, Results::Stale) { l.gem } else { self.gem_wants() };
+        let recount = l.gem != gem || l.table.blank != self.is_blank() || matches!(l.now, Results::Narrowed(_)) || matches!(now, Results::Narrowed(_));
+        if let Some(l) = self.listings.as_mut() { (l.now, l.gem) = (now, gem) }
         if recount { self.recount(cx) }
     }
     fn is_blank(&self) -> bool {

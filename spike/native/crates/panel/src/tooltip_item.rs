@@ -1,0 +1,545 @@
+//! The item of the tooltip look: its name plate, its lines in the game's order, and the Corrupted line with what
+//! stands at its ends while Alt is held.
+use super::frame::text_width;
+use super::header::rarity_colour;
+use super::item_tip::text::{LINE_FACE, Span, span};
+use super::list::paint;
+use super::magic_menu::Scope;
+use super::numbers::Num;
+use super::row::{kind_colour, word_colour};
+use super::tooltip::{LineId, Pop};
+use super::tooltip_add::{GroupBox, PREFIX, SUFFIX};
+use super::tooltip_line::{Tag, TipRow, chip_width, column, num_width, tag_chip};
+use super::Panel;
+use gpui::{AnyElement, Context, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
+use woke_core::parser::item::ItemRarity;
+use woke_price::actions::{is_total, rarity::Step};
+use woke_price::filters::item_filters::has_rarity_chip;
+use woke_price::look::kind;
+use woke_price::look::order::{AffixSide, SideSlots, is_empty_row};
+use woke_price::look::text::{self, Part as Piece};
+use woke_price::look::tooltip::{Part, TipLine, Tone, Words, apart};
+use woke_price::*;
+use woke_ui::parts::item_bar;
+use super::tooltip::Marked as _;
+use woke_ui::places;
+use woke_ui::text_input::show_number;
+use woke_ui::theme::*;
+use woke_ui::widgets::{item_picture, picture, tip};
+use woke_price::filters::presets::VIRTUAL;
+
+const LABEL_INK: Rgba = c(0x8f8778);
+const VALUE: Rgba = c(0xffffff);
+const RAISED: Rgba = c(0x8888ff);
+const DPS: Rgba = c(0xe8e2d6);
+const PLATE: f32 = 54.;
+const SANCTIFIED: Rgba = c(0xf2dc96);
+
+/// The colour of a number's name. The elements and chaos stay grey, as their numbers have the colour.
+fn name_ink(key: &str) -> Rgba {
+    match key {
+        "phys" => c(0xe6cfa2), "crit" => c(0x45c8ee), "aps" | "reload" => c(0xa9d8a0), "armour" => c(0xd9a066),
+        "evasion" => c(0x8fd08a), "es" => c(0x7fe6f0), _ => LABEL_INK,
+    }
+}
+fn tone(t: Tone) -> Rgba { match t { Tone::White => VALUE, Tone::Raised => RAISED, Tone::Of(p) => paint(p) } }
+/// A mod's words in the app's own colours.
+pub(crate) fn inked(pieces: Vec<(String, Piece)>, ink: Rgba, not: bool) -> Vec<Span> {
+    pieces.into_iter().map(|(t, p)| span(t.replace('\n', " "), LINE_FACE, match p { _ if not => BAD_FG, Piece::Word(w) => word_colour(w), _ => ink })).collect()
+}
+/// A word of the item that is a choice.
+pub(crate) fn word(id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
+    div().marked(id).flex().items_center().px(px(5.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ca(0xd4a64a, 0.12)))
+        .relative().when(on, |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(1.)).bg(ACCENT)))
+}
+
+impl Panel {
+    pub(crate) fn tip_wide(&self) -> f32 { self.frame.inner() + 32. }
+
+    pub(crate) fn tooltip_item(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let (tip_now, alt, wide) = (self.tip(), self.alt_held(window), self.tip_wide());
+        let gone = self.tooltip.gone.clone();
+        // What a granted skill does, for its tooltip.
+        if self.data.is_poe2() && !self.tooltip.skills_asked && tip_now.sections.iter().any(|s| s.0 == Part::Skills) {
+            self.tooltip.skills_asked = true;
+            cx.background_spawn(async { super::item_tip::named::read(true) }).detach();
+        }
+        let tablet = self.tablet_tip();
+        // A tablet's mods are lines of its search, and its sides aren't searched.
+        let slots = tip_now.slots.filter(|_| tablet.is_none());
+        let gem = self.gem_tip();
+        self.find_map_rows();
+        self.tooltip.cells.borrow_mut().clear();
+        // Each section's rows, a side with each.
+        let mut sections: Vec<(Part, Vec<(Option<AffixSide>, Drawn)>)> = vec![];
+        if let Some(f) = &tablet {
+            let rows = self.tablet_rows(f, &tip_now, alt, window, cx);
+            sections.extend([Part::Implicits, Part::Mods, Part::Mods].into_iter().zip(rows).filter(|s| !s.1.is_empty()).map(|(p, rows)| (p, rows.into_iter().map(|r| (None, Drawn::Line(Box::new(r)))).collect())));
+        }
+        if let Some(g) = &gem {
+            let rows = self.gem_rows(g, alt, window, cx);
+            sections.extend(rows.into_iter().map(|(p, rows)| (p, rows.into_iter().map(|r| (None, Drawn::Line(Box::new(r)))).collect())));
+        }
+        for (part, lines) in tip_now.sections.iter().filter(|_| tablet.is_none()) {
+            let mut rows = vec![];
+            for l in lines {
+                let f = l.row.map(|at| self.stats()[at].head().clone());
+                if f.as_ref().is_some_and(|f| gone.contains(&f.id)) { continue }
+                // A gem's own numbers are drawn above; what else it says isn't searched.
+                if gem.is_some() && f.as_ref().is_none_or(woke_price::vaal_gem::is_gem_sockets) { continue }
+                let side = l.side;
+                if l.words == Words::Group && let Some(FilterOrGroup::Group(g)) = l.row.map(|at| self.stats()[at].clone()) { rows.push((side, Drawn::Whole(self.stat_group(&g, false, window, cx)))); continue }
+                rows.push((side, Drawn::Line(Box::new(self.tip_row(l, f.as_ref(), *part, alt, window, cx)))));
+            }
+            if !rows.is_empty() { sections.push((*part, rows)) }
+        }
+        // More sockets than the base usually has: a line of its own over the runes.
+        if let Some(row) = self.extra_sockets() {
+            let line = (None, Drawn::Line(Box::new(row)));
+            match sections.iter_mut().find(|s| s.0 == Part::Enchants) {
+                Some(s) => s.1.insert(0, line),
+                None => { let at = sections.iter().take_while(|s| s.0 == Part::Props).count(); sections.insert(at, (Part::Enchants, vec![line])) }
+            }
+        }
+        if self.known_by_name() {
+            let as_lines = |rows: Vec<TipRow>| rows.into_iter().map(|r| (None, Drawn::Line(Box::new(r)))).collect::<Vec<_>>();
+            if let Some(q) = self.named_quality() {
+                match sections.iter_mut().find(|s| s.0 == Part::Props) { Some(s) => s.1.splice(0..0, as_lines(vec![q])).for_each(drop), None => sections.insert(0, (Part::Props, as_lines(vec![q]))) }
+            }
+            let rows = as_lines(self.named_rows(cx));
+            let at = sections.iter().take_while(|s| s.0 == Part::Props).count();
+            if !rows.is_empty() { sections.insert(at, (Part::Props, rows)) }
+        }
+        self.make_weights(window, cx);
+        let (added, boxes) = if tablet.is_some() { (vec![], vec![]) } else { self.added_lines(alt, window, cx) };
+        let mut open: Vec<_> = if tablet.is_some() { vec![] } else { self.picked_slots(&tip_now) }.into_iter().chain(added).map(|r| (None, Drawn::Line(Box::new(r)))).chain(boxes.into_iter().map(|b| (None, Drawn::Group(Box::new(b))))).collect();
+        // Under the suffixes there is room for their heading, held Alt or not: no line moves with it.
+        if !open.is_empty() && slots.is_some() { open.insert(0, (None, Drawn::Whole(div().h(px(17.)).into_any_element()))) }
+        let more: Vec<_> = self.gone_line(cx).into_iter().chain(self.more_filters(if tablet.is_some() || gem.is_some() { 0 } else { tip_now.hidden }, cx)).map(|el| (None, Drawn::Whole(el))).collect();
+        if !open.is_empty() || !more.is_empty() {
+            match sections.iter_mut().find(|s| s.0 == Part::Mods) { Some(s) => s.1.extend(open.into_iter().chain(more)), None => sections.push((Part::Mods, open.into_iter().chain(more).collect())) }
+        }
+        let facts = self.picked_facts();
+        let at = {
+            let rows: Vec<&TipRow> = sections.iter().flat_map(|s| &s.1).flat_map(|r| match &r.1 { Drawn::Line(l) => vec![&**l], Drawn::Group(g) => std::iter::once(&g.head).chain(&g.rows).collect(), _ => vec![] }).chain(&facts).collect();
+            column(&rows, wide, window)
+        };
+        let mut parts: Vec<AnyElement> = vec![];
+        let mods_first = sections.first().is_some_and(|s| s.0 == Part::Mods) && slots.is_some();
+        for (part, rows) in sections {
+            // The prefixes and the suffixes stand apart where the item tells them.
+            let sides = part == Part::Mods && slots.is_some();
+            let mut group: Vec<(Option<AffixSide>, Vec<AnyElement>)> = vec![];
+            for (side, row) in rows {
+                let side = side.filter(|s| sides && *s != AffixSide::Both);
+                let el = match row { Drawn::Whole(el) => el, Drawn::Line(l) => self.drawn_line(*l, wide, at, alt, window, cx), Drawn::Group(g) => self.drawn_group(*g, wide, at, alt, window, cx) };
+                match group.last_mut() { Some(g) if g.0 == side => g.1.push(el), _ => group.push((side, vec![el])) }
+            }
+            let mut heads = slots.filter(|_| alt && sides).map(|s| (Some(s.prefix), Some(s.suffix)));
+            let suffix = group.iter().rposition(|g| g.0 == Some(AffixSide::Suffix));
+            let rows = div().relative().flex().flex_col().children(group.into_iter().enumerate().map(|(i, (side, rows))| {
+                let head = heads.as_mut().and_then(|h| match side { Some(AffixSide::Prefix) => h.0.take(), Some(AffixSide::Suffix) if Some(i) == suffix => h.1.take(), _ => None });
+                self.side_box(side.filter(|_| alt), head, tip_now.empty, rows, cx)
+            }));
+            // A side without a mod has its open slot all the same.
+            let rows = rows.children(heads.map(|h| [(AffixSide::Prefix, h.0), (AffixSide::Suffix, h.1)].into_iter().filter_map(|(s, h)| Some(self.side_head_line(s, h?, tip_now.empty, cx))).collect::<Vec<_>>()).unwrap_or_default());
+            parts.push(rows.into_any_element());
+        }
+        let last = div().flex().flex_col().children(self.corrupted_line(alt, window, cx)).children(facts.into_iter().map(|r| self.drawn_line(r, wide, at, alt, window, cx)).collect::<Vec<_>>()).into_any_element();
+        parts.push(last);
+        let kind = self.plate_kind();
+        let (poe2, edge) = (self.data.is_poe2(), c(kind.1));
+        let sep = || div().relative().h(px(14.)).child(div().absolute().left_0().right_0().top(px(3.)).h(px(8.)).child(item_bar::section_line(Some(kind.0), poe2, edge)));
+        let mut body = div().marked("item").relative().flex().flex_col().w(px(wide)).bg(c(0x050403)).pb(px(4.))
+            .child({ let at = self.tooltip.item_at.clone(); canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full() })
+            .children(gem.is_some().then(|| self.gem_scene(wide)).flatten())
+            .child(self.name_plate(wide, window, cx));
+        // Its first line can be a prefix, whose heading then needs a line's end over it.
+        if mods_first { body = body.child(div().h(px(14.))) }
+        for (i, p) in parts.into_iter().enumerate() { body = body.when(i > 0, |d| d.child(sep())).child(p) }
+        body.into_any_element()
+    }
+
+    /// Whose pictures its plate and lines are, and the colour of its edge without them.
+    fn plate_kind(&self) -> (&'static str, u32) {
+        if self.gem_tip().is_some() { return ("gem", 0x1ba29b) }
+        match self.item.rarity { Some(ItemRarity::Unique) => ("unique", 0xaf6025), Some(ItemRarity::Rare) => ("rare", 0xffff77), Some(ItemRarity::Magic) => ("magic", 0x8888ff), _ => ("normal", 0xc8c8c8) }
+    }
+
+    // ---- the plate ----
+
+    /// "Hypnotic Eye", as the item is named.
+    fn given_name(&self) -> String {
+        if self.item.raw_text == VIRTUAL { return self.item.info.name.clone() }
+        let mut lines = self.item.raw_text.split("--------").next().unwrap_or("").lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("Item Class:") && !l.starts_with("Rarity:"));
+        lines.next().map_or_else(|| self.heading().to_string(), String::from)
+    }
+    fn name_plate(&mut self, wide: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let kind = self.plate_kind();
+        let name = self.given_name();
+        if self.gem_tip().is_some() { return self.gem_plate(name, wide, window) }
+        let size = [18., 17., 16., 15., 14.].into_iter().find(|s| text_width(&name, px(*s), window) < wide - 90.).unwrap_or(13.);
+        div().marked("plate").relative().w(px(wide)).h(px(PLATE)).pt(px(6.)).flex().flex_col().items_center()
+            .child(item_bar::name_bar(Some(kind.0), true, self.data.is_poe2(), c(kind.1)))
+            .child(div().relative().label(px(size)).line_height(px(22.)).whitespace_nowrap().text_color(rarity_colour(self.item.rarity)).children(places::word(|| name.clone())).child(name))
+            .child(div().relative().flex().items_center().label(px(15.)).line_height(px(20.)).whitespace_nowrap().text_color(rarity_colour(self.item.rarity)).children(self.base_line(window, cx)))
+            .into_any_element()
+    }
+    /// Rarity, base and class, each a word to click.
+    fn base_line(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let base = self.item.unique_base.as_ref().map_or_else(|| self.item.info.name.clone(), |b| b.name.clone());
+        let mut out = vec![];
+        let f = &self.preset().filters;
+        if let Some(r) = f.rarity.as_ref().filter(|_| has_rarity_chip(&self.item)) {
+            let step = Step::of(r);
+            let own = match self.item.rarity { Some(ItemRarity::Magic) => Step::Magic, Some(ItemRarity::Rare) => Step::Rare, _ => Step::Normal };
+            let said = if step == Step::Any { own } else { step };
+            out.push(self.opens(Pop::Rarity, word("rarity", step != Step::Any).gap(px(5.)).text_color(step_ink(said)).child(said.label()).child(icon('\u{f078}', px(8.)).text_color(c(0xa0978a))), cx));
+        }
+        if let Some(kind) = self.tablet_word(cx) { out.push(kind); return out }
+        if let Some(words) = self.tier_words(&base, window, cx) { out.extend(words); return out }
+        let class = self.item.category.as_ref().map(|c| c.as_str().to_owned()).unwrap_or_default();
+        let scopes = self.scopes();
+        if !scopes.contains(&Scope::Any) || self.item.rarity == Some(ItemRarity::Unique) { out.push(div().px(px(4.)).child(base).into_any_element()); return out }
+        let (any, scope) = (self.scope() == Scope::Any, self.scope());
+        let to = |to: Scope, d: gpui::Stateful<gpui::Div>, cx: &mut Context<Self>| d
+            .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.to_scope(to, cx) }))
+            .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_magic_menu(e.position, cx)));
+        // The class is a word of the base's name where it has one: "Siege Crossbow".
+        match base.split_once(class.as_str()).filter(|_| !class.is_empty()) {
+            Some((before, after)) => {
+                let on = !any && scope == Scope::Own;
+                if !before.trim().is_empty() { out.push(to(Scope::Own, word("base", on).pr(px(2.)), cx).tooltip(tip("This base only")).child(before.trim().to_owned()).into_any_element()) }
+                out.push(to(Scope::Any, word("class", any).px(px(3.)), cx).tooltip(tip("Any of this class")).child(class).into_any_element());
+                if !after.trim().is_empty() { out.push(to(Scope::Own, word("base-end", on), cx).child(after.trim().to_owned()).into_any_element()) }
+            }
+            None => {
+                out.push(to(Scope::Own, word("base", scope == Scope::Own), cx).tooltip(tip("This base only")).child(base).into_any_element());
+                if !class.is_empty() { out.push(to(Scope::Any, word("class", any), cx).tooltip(tip("Any of this class")).child(class).into_any_element()) }
+            }
+        }
+        out
+    }
+    /// What opens a box over the item: a second press shuts it.
+    pub(crate) fn opens(&self, pop: Pop, d: gpui::Stateful<gpui::Div>, cx: &mut Context<Self>) -> AnyElement {
+        let spots = self.tooltip.spots.clone();
+        d.relative().child(canvas(move |b, _, _| { spots.borrow_mut().insert(pop, b); }, |_, _, _, _| ()).absolute().size_full())
+            .on_click(cx.listener(move |this, _, w, cx| if pop == Pop::Add { let first = woke_price::add::groups_of(&this.preset().filters)[0].id; this.open_adding(first, w, cx) } else { this.open_pop(pop, w, cx) })).into_any_element()
+    }
+    /// Any of its class, or this base.
+    fn to_scope(&mut self, to: Scope, cx: &mut Context<Self>) {
+        for _ in 0..3 { if self.scope() == to || !self.scopes().contains(&to) { return } self.step_scope(cx) }
+    }
+    pub(crate) fn to_rarity(&mut self, to: Step, cx: &mut Context<Self>) {
+        let base = woke_net::prices::lookup::is_valuable_base(&self.item) && !self.item.is_unidentified;
+        self.edit(cx, |p| for _ in 0..4 {
+            if p.filters.rarity.as_ref().is_none_or(|r| Step::of(r) == to) { break }
+            p.step_rarity(base);
+        });
+    }
+
+    // ---- its lines ----
+
+    fn tip_row(&mut self, l: &TipLine, f: Option<&StatFilter>, part: Part, alt: bool, window: &Window, cx: &mut Context<Self>) -> TipRow {
+        let (on, not) = (f.is_some_and(|f| !f.disabled && !f.not), f.is_some_and(|f| f.not && !f.disabled));
+        let mut ranges = vec![];
+        let words = match &l.words {
+            Words::Prop { label, value, dps, key } => {
+                let mut out = vec![span(format!("{label}: "), LINE_FACE, if not { BAD_FG } else { name_ink(key) })];
+                for (i, (v, t)) in value.iter().enumerate() {
+                    if i > 0 { out.push(span(", ", LINE_FACE, LABEL_INK)) }
+                    out.push(span(v.clone(), LINE_FACE, if *key == "dps" { if on { GOLD_HI } else { DPS } } else { tone(*t) }));
+                }
+                if let Some(d) = dps { out.push(span(format!(" ({d})"), LINE_FACE, if on { GOLD_HI } else { DPS })) }
+                out
+            }
+            // In the game's violet, the skill's own name underlined.
+            Words::Line(t) if part == Part::Skills => {
+                let (name, ink) = (look::tooltip::skill_name(t), if not { BAD_FG } else { RAISED });
+                let (before, after) = t.split_once(name).unwrap_or((t, ""));
+                let named = Span { under: Some(gpui::Hsla::from(Rgba { a: 0.7, ..ink })), ..span(name, LINE_FACE, ink) };
+                vec![span(before, LINE_FACE, ink), named, span(after, LINE_FACE, ink)]
+            }
+            Words::Line(t) => {
+                let mut pieces = vec![];
+                text::words(t, &mut pieces);
+                let (pieces, r) = apart(pieces);
+                ranges = r;
+                inked(pieces, kind_colour(l.kind), not)
+            }
+            Words::Row if f.is_some_and(|f| f.map_extra) => super::Panel::number_words(&f.map_or(String::new(), text::row_text), not),
+            Words::Row | Words::Group => f.map_or(vec![], |f| {
+                let own = text::line_ranges(f, &self.item);
+                let (pieces, r) = apart(text::line(&text::row_text(f), f.roll.as_ref().map(|r| r.value), text::roll_pair(f), own.as_ref(), self.data.is_poe2()));
+                ranges = r;
+                inked(pieces, kind_colour(l.kind), not)
+            }),
+        };
+        // The quality is one of the header's own numbers.
+        let quality = matches!(&l.words, Words::Prop { key: "quality", .. }).then(|| self.num(Num::Quality)).flatten().filter(|_| f.is_none());
+        if let Some(q) = quality {
+            let on = !q.disabled;
+            let reach = if on { self.reach_of(LineId::Head(Num::Quality)) } else { None };
+            return TipRow { reach, id: Some(LineId::Head(Num::Quality)), on, nums: Some([Some(q.value), q.max]), ..TipRow::plain(words) }
+        }
+        let nums = f.filter(|f| f.roll.is_some() && (f.option.is_none() || is_empty_row(f)) && f.oils.is_empty()).and_then(|f| f.roll.as_ref()).map(|r| [r.min, r.max]);
+        let id = f.map(|f| LineId::Row(f.id));
+        let reach = id.filter(|_| on).and_then(|id| self.reach_of(id));
+        TipRow {
+            id, words, on, not, any: false, nums, exact: false, after: None, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
+            tags: skill_picture(l, part).into_iter().chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
+            skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
+            ranges: Some(ranges.join(", ")).filter(|r| alt && !r.is_empty()),
+            indent: if part == Part::Mods { 40. } else { 18. },
+            named: f.filter(|f| self.map_row(f.id).is_none() && f.hidden.is_none()).filter(|f| super::row::named_item(f).is_some() || l.adds.is_none() && self.has_tiers(f)).cloned(),
+            help: f.and_then(|f| self.map_help(f.id).or_else(|| f.hidden.map(super::row::hidden_reason).filter(|t| t.contains(' ')).map(String::from))), head: false,
+        }
+    }
+    /// At its left: what you do with it, and with Alt its tier.
+    fn line_tags(&self, l: &TipLine, f: &StatFilter, part: Part, alt: bool, w: &Window, cx: &mut Context<Self>) -> Vec<Tag> {
+        let (id, fact) = (f.id, self.facts.of(f.id));
+        let key = |k: &'static str| (k, id.0 as usize);
+        let mut out: Vec<Tag> = vec![];
+        if self.map_row(id).is_some() { out.extend(self.map_line_tags(id, alt, w, cx)) }
+        if let Some(on) = fact.fractured {
+            out.push((chip_width("Fractured", w), tag_chip(key("tip-fractured"), "Fractured", if on { c(0xc9b77c) } else { c(0x77705f) }, if on { c(0x8a7a4a) } else { c(0x4a4536) }).when(!on, |d| d.border_dashed().line_through())
+                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.set_fractured_only(id, !on)) })).into_any_element()));
+        }
+        // An implicit can raise a mod too: only a catalyst's part can be taken off.
+        if let Some(by) = l.raised.filter(|_| self.item.quality.is_some_and(|q| q > 0.) && self.item.category.as_ref().is_some_and(|c| c.is_jewellery())) {
+            let (word, raw) = (format!("Q{}", show_number(by)), self.tooltip.raw.is_some());
+            out.push((chip_width(&word, w), tag_chip(key("tip-catalyst"), word, if raw { c(0x77705f) } else { c(0x8fb8d8) }, if raw { c(0x4a4536) } else { c(0x4a6a86) }).when(raw, |d| d.border_dashed().line_through())
+                .tooltip(tip(if raw { "Its roll before the catalyst. Click for the roll with it" } else { "Raised by the catalyst. Click for the roll before it" }))
+                .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.turn_catalyst(cx) })).into_any_element()));
+        }
+        if part == Part::Enchants && let Some(art) = self.extras.rune_art.get(&id) {
+            let picture = div().marked(key("tip-rune")).size(px(20.)).flex_none().child(item_picture(art, 20.));
+            let picture = match self.extras.rune_names.get(&id).and_then(|n| n.first()) { Some(n) => self.names_item(picture, n.clone()), None => picture };
+            out.push((20., picture.into_any_element()));
+        }
+        if let (Some(n), Some(open)) = (l.adds.filter(|_| is_total(f)), fact.unfolded) {
+            let words = if n == 1 { "1 mod".to_owned() } else { format!("{n} mods") };
+            let ink = kind_colour(kind::Kind::Pseudo);
+            out.push((num_width(&words, 11., w) + 13., div().marked(key("tip-open")).debug_selector(move || format!("tip-open-{}", id.0)).flex().items_center().gap(px(4.)).num(XS).semibold().text_color(ink).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).whitespace_nowrap()
+                .child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))).child(words)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.toggle_unfold(id, cx) })).into_any_element()));
+        }
+        let tier = kind::tier(f);
+        if alt && l.adds.is_none() && !tier.is_empty() {
+            let (letter, ink) = match l.side { Some(AffixSide::Prefix) => ("P", PREFIX), Some(AffixSide::Suffix) => ("S", SUFFIX), _ => ("T", c(0x6a6256)) };
+            let words = tier.strip_prefix('T').map_or_else(|| tier.clone(), |n| format!("{letter}{n}"));
+            let top = kind::is_top_tier(&tier);
+            let wide = num_width(&words, 11., w) + if top { 8. } else { 0. };
+            out.push((wide, self.tiers_on_hover(div().marked(key("tip-tier")), f).flex().items_center().gap(px(4.)).num(XS).semibold().text_color(ink).cursor_pointer().child(words)
+                .when(top, |d| d.child(div().size(px(4.)).rounded_full().bg(GOLD_HI)))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, _, w, cx| {
+                    cx.stop_propagation();
+                    if this.row(id).is_some_and(|f| f.disabled) { this.tip_click(id, false, cx) }
+                    this.open_pop(Pop::Number(LineId::Row(id)), w, cx);
+                })).into_any_element()));
+        }
+        // Last, so nothing that stands there moves for it.
+        if self.map_row(id).is_none() && f.not && !f.disabled {
+            out.push((chip_width("Not", w), tag_chip(key("tip-not"), "Not", BAD_FG, BAD_LINE).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.tip_exclude(id, cx) })).into_any_element()));
+        }
+        out
+    }
+
+    /// With Alt a side's mods are outlined, with its count and its open slot. Neither takes any room.
+    fn side_box(&self, side: Option<AffixSide>, head: Option<SideSlots>, empty: [Option<usize>; 2], rows: Vec<AnyElement>, cx: &mut Context<Self>) -> AnyElement {
+        let ink = match side { Some(AffixSide::Prefix) => PREFIX, Some(AffixSide::Suffix) => SUFFIX, _ => return div().relative().flex().flex_col().children(rows).into_any_element() };
+        div().relative().flex().flex_col().children(rows)
+            .child(div().absolute().top_0().bottom_0().left(px(3.)).right(px(3.)).rounded(px(3.)).border_1().border_color(Rgba { a: 0.42, ..ink }))
+            .children(head.zip(side).map(|(s, side)| self.side_head_line(side, s, empty, cx))).into_any_element()
+    }
+    /// "Prefixes 2/3" and "+ Open prefix", on the line between the sections.
+    fn side_head_line(&self, side: AffixSide, s: SideSlots, empty: [Option<usize>; 2], cx: &mut Context<Self>) -> AnyElement {
+        let prefix = side == AffixSide::Prefix;
+        let (ink, word, open, id) = if prefix { (PREFIX, "Prefixes", "Open prefix", "open-prefix") } else { (SUFFIX, "Suffixes", "Open suffix", "open-suffix") };
+        let row = empty[usize::from(!prefix)].map(|at| self.stats()[at].head());
+        let on = row.is_some_and(|f| !f.disabled);
+        let can = row.is_some() || s.max > 0;
+        div().absolute().left(px(8.)).map(|d| if prefix { d.top(px(-14.)) } else { d.bottom(px(-14.)) }).h(px(13.)).flex().items_center().gap(px(6.)).num(px(10.5)).line_height(px(12.)).whitespace_nowrap().text_color(ink)
+            .child(div().px(px(3.)).bg(c(0x050403)).children(places::word(|| format!("{word} {}/{}", s.used, s.max))).child(format!("{word} {}/{}", s.used, s.max)))
+            .when(can, |d| d.child(div().marked(id).px(px(5.)).rounded(px(2.)).border_1().border_color(Rgba { a: 0.6, ..ink }).bg(c(0x0a0807)).cursor_pointer().when(!on, |d| d.border_dashed()).when(on, |d| d.text_color(GOLD_HI).border_color(ACCENT))
+                .hover(|s| s.text_color(GOLD_HI)).tooltip(tip(self.empty_help(side))).child(format!("{} {open}", if on { "\u{2713}" } else { "+" }))
+                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.toggle_empty(side)) })))).into_any_element()
+    }
+    /// An open prefix or suffix that is searched has a line of its own.
+    fn picked_slots(&mut self, tip: &look::tooltip::Tip) -> Vec<TipRow> {
+        [("Open prefix", PREFIX), ("Open suffix", SUFFIX)].into_iter().zip(tip.empty).filter_map(|((word, ink), at)| {
+            let f = self.stats()[at?].head();
+            if f.disabled { return None }
+            let nums = f.roll.as_ref().map(|r| [r.min, r.max]);
+            Some(TipRow { id: Some(LineId::Row(f.id)), on: true, nums, ..TipRow::plain(vec![span(word, LINE_FACE, ink)]) })
+        }).collect()
+    }
+    /// "2 removed": puts the lines back that went with their x.
+    fn gone_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let n = self.tooltip.gone.len();
+        (n > 0).then(|| small_line("removed").child(icon('\u{f0e2}', px(9.))).child(format!("{n} removed")).tooltip(tip("Put them back")).on_click(cx.listener(|this, _, _, cx| this.put_back(cx))).into_any_element())
+    }
+    /// The filters with no line on the item.
+    fn more_filters(&self, hidden: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+        (hidden > 0).then(|| small_line("hidden").child(if self.hidden_too { format!("Hide {hidden}") } else { format!("+ {hidden} hidden") })
+            .tooltip(tip("Hidden filters, such as rolls that can't vary"))
+            .on_click(cx.listener(|this, _, _, cx| { this.hidden_too = !this.hidden_too; this.changed(cx) })).into_any_element())
+    }
+
+    /// A group stands in a frame, which takes no room from its lines.
+    fn drawn_group(&mut self, g: GroupBox, wide: f32, at: f32, alt: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let not = g.not;
+        let lines: Vec<AnyElement> = std::iter::once(g.head).chain(g.rows).map(|r| self.drawn_line(r, wide, at, alt, window, cx)).collect();
+        div().relative().my(px(4.)).flex().flex_col().children(lines)
+            .child(div().absolute().top_0().bottom_0().left(px(3.)).right(px(3.)).rounded(px(3.)).border_1().border_color(if not { BAD_LINE } else { ca(0xd4a64a, 0.45) })).into_any_element()
+    }
+
+    // ---- sockets, levels ----
+
+    fn sockets_row(&self) -> Option<&StatFilter> { self.tooltip.tip.as_ref()?.sockets.map(|at| self.stats()[at].head()) }
+    fn has_extra_sockets(&self) -> bool { self.item.rune_sockets.is_some_and(|n| n > filters::poe2::usual_rune_sockets(&self.item)) }
+    pub(crate) fn number_line(&mut self, id: LineId, words: Vec<Span>, on: bool, nums: [Option<f64>; 2]) -> TipRow { let reach = if on { self.reach_of(id) } else { None }; TipRow { id: Some(id), on, reach, nums: Some(nums), ..TipRow::plain(words) } }
+    fn extra_sockets(&mut self) -> Option<TipRow> {
+        let f = self.sockets_row().filter(|_| self.has_extra_sockets())?;
+        let (id, on, r) = (f.id, !f.disabled, f.roll.clone()?);
+        if self.tooltip.gone.contains(&id) { return None }
+        Some(self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK), span(show_number(r.value), LINE_FACE, RAISED)], on, [r.min, r.max]))
+    }
+    /// From a list or a search box: no copy says its quality, sockets or level, so each has a line to click.
+    pub(crate) fn known_by_name(&self) -> bool { self.item.raw_text == VIRTUAL && self.gem_tip().is_none() && self.map_tip().is_none() && self.tablet_tip().is_none() }
+    fn named_line(&mut self, n: Num, label: &str) -> Option<TipRow> {
+        let f = self.num(n)?;
+        Some(self.number_line(LineId::Head(n), vec![span(label, LINE_FACE, LABEL_INK)], !f.disabled, [Some(f.value), f.max]))
+    }
+    fn named_quality(&mut self) -> Option<TipRow> { self.named_line(Num::Quality, "Quality") }
+    fn named_rows(&mut self, cx: &mut Context<Self>) -> Vec<TipRow> {
+        let sockets = self.sockets_row().and_then(|f| Some((f.id, !f.disabled && !f.not, f.not, f.roll.clone()?))).filter(|s| !self.tooltip.gone.contains(&s.0));
+        let sockets = sockets.map(|(id, on, not, r)| {
+            // An exceptional base has one more than usual, and corruption can add another.
+            let own = filters::poe2::usual_rune_sockets(&self.item) as usize;
+            let after = self.rings(id, own, own + 2, r.min.filter(|_| on).unwrap_or(0.), cx);
+            TipRow { not, after: Some(after), ..self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK)], on, [r.min, r.max]) }
+        });
+        sockets.into_iter().chain(self.named_line(Num::Links, "Links")).chain(self.named_line(Num::ItemLevel, "Item Level")).collect()
+    }
+    /// The levels and sockets that are searched, each on a line of its own under Corrupted.
+    fn picked_facts(&mut self) -> Vec<TipRow> {
+        let (mut out, named) = (vec![], self.known_by_name());
+        for (n, label) in [(Num::RequiredLevel, "Required Level: "), (Num::ItemLevel, "Item Level: "), (Num::Links, "Links: ")] {
+            if named && n != Num::RequiredLevel { continue }
+            let Some(f) = self.num(n).filter(|f| !f.disabled) else { continue };
+            let own = match n { Num::RequiredLevel => self.required_level(), Num::ItemLevel => self.item.item_level.map(f64::from), _ => None }.unwrap_or(f.value);
+            // The level needed is asked as at most.
+            let nums = if n == Num::RequiredLevel { [None, Some(f.value)] } else { [Some(f.value), f.max] };
+            out.push(self.number_line(LineId::Head(n), vec![span(label, LINE_FACE, LABEL_INK), span(show_number(own), LINE_FACE, VALUE)], true, nums));
+        }
+        if !named && !self.has_extra_sockets() && let Some(f) = self.sockets_row().filter(|f| !f.disabled) {
+            let (id, r) = (f.id, f.roll.clone());
+            if let Some(r) = r { out.push(self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK), span(show_number(r.value), LINE_FACE, VALUE)], true, [r.min, r.max])) }
+        }
+        out
+    }
+    fn required_level(&self) -> Option<f64> { self.preset().filters.required_level.map(|f| f.value) }
+
+    // ---- the Corrupted line ----
+
+    fn corrupted_line(&self, alt: bool, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let word = self.corrupted_word(cx);
+        let many = self.many_word(cx);
+        let sanctified = self.sanctified_word(cx);
+        let (mut left, right) = if alt { self.line_ends(window, cx) } else { (vec![], vec![]) };
+        if let Some(v) = self.verdict_word(cx) { left.insert(0, v) }
+        let tablet = self.tablet_tip().is_some();
+        if let Some(n) = self.tablet_count(cx) { left.insert(0, n) }
+        // A tablet's is always there: the count comes and goes on it.
+        if !tablet && word.is_none() && many.is_none() && sanctified.is_none() && left.is_empty() && right.is_empty() { return None }
+        let size = if sanctified.is_some() { 11.5 } else { 12.5 };
+        // The words stand in the middle, unless an end needs more room than that leaves it.
+        let end = || div().flex_1().h(px(24.)).flex().items_center().gap(px(5.)).label(px(size)).text_color(LABEL_INK).whitespace_nowrap();
+        Some(div().marked("corrupted-line").relative().h(px(24.)).flex().justify_center().items_center().label(px(15.)).line_height(px(22.))
+            .child(end().pl(px(10.)).children(left)).children(word).children(many).children(sanctified).child(end().pr(px(10.)).justify_end().children(right)).into_any_element())
+    }
+    /// What the item needs at the left; its item level and sockets at the right.
+    fn line_ends(&self, _w: &Window, cx: &mut Context<Self>) -> (Vec<AnyElement>, Vec<AnyElement>) {
+        // One that can be searched is a word to click.
+        let fact = |n: Option<Num>, label: String, value: String, cx: &mut Context<Self>| {
+            let on = n.and_then(|n| self.num(n)).map(|f| !f.disabled);
+            let words = div().flex().gap(px(4.)).child(label).child(div().text_color(FG).child(value));
+            match n.zip(on) {
+                Some((n, on)) => word(match n { Num::ItemLevel => "fact-ilvl", Num::RequiredLevel => "fact-level", Num::Links => "fact-links", _ => "fact-sockets" }, on).px(px(3.)).child(words).tooltip(tip(match n {
+                    Num::ItemLevel => "Search this item level or higher", Num::RequiredLevel => "Search items that need this level or lower", Num::Links => "Search these links or more", _ => "Search these sockets or more" }))
+                    .on_click(cx.listener(move |this, _, _, cx| this.switch_num(n, cx))).into_any_element(),
+                None => words.into_any_element(),
+            }
+        };
+        let mut left = vec![];
+        for (label, value) in look::tooltip::needs(&self.item.raw_text) {
+            let level = label == "Level";
+            left.push(fact(level.then_some(Num::RequiredLevel), if level { "Lvl".into() } else { label }, value, cx));
+        }
+        let mut right = vec![];
+        if let Some(l) = self.item.item_level.filter(|_| !self.known_by_name()) { right.push(fact(Some(Num::ItemLevel), "iLvl".into(), show_number(l), cx)) }
+        if self.gem_tip().is_none() && let Some(line) = self.item.raw_text.lines().find_map(|l| l.trim().strip_prefix("Sockets: ")) {
+            let groups: Vec<Vec<char>> = line.to_lowercase().split(' ').map(|g| g.chars().filter(|c| "rgbwas".contains(*c)).collect()).filter(|g: &Vec<char>| !g.is_empty()).collect();
+            if self.data.is_poe2() { if !self.has_extra_sockets() { right.push(fact(Some(Num::Sockets), "Sockets".into(), groups.len().to_string(), cx)) } }
+            else {
+                let art = div().flex().items_center().gap(px(2.)).children(groups.iter().map(|g| super::item_tip::small_sockets(g)));
+                let on = self.num(Num::Links).map(|f| !f.disabled);
+                right.push(match on { Some(on) => word("fact-links", on).px(px(3.)).child(art).tooltip(tip("Search these links or more")).on_click(cx.listener(|this, _, _, cx| this.switch_num(Num::Links, cx))).into_any_element(), None => art.into_any_element() });
+            }
+        }
+        (left, right)
+    }
+    /// Beside Corrupted on PoE 2 gear, lit when only sanctified items are searched. What is corrupted can't be sanctified.
+    fn sanctified_word(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let f = &self.preset().filters;
+        if f.sanctified.is_none() && (!self.data.is_poe2() || self.item.is_corrupted || f.corrupted.is_none() || self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_tip().is_some()) { return None }
+        let on = f.sanctified.is_some_and(|s| !s.disabled);
+        let ink = if on { SANCTIFIED } else { c(0x7a6a4c) };
+        Some(word("sanctified", on).ml(px(10.)).text_color(ink).child("Sanctified").tooltip(tip(if on { "Only sanctified items. Click for any." } else { "Click for sanctified items only" }))
+            .on_click(cx.listener(|this, _, _, cx| {
+                let own = this.item.is_sanctified;
+                let s = &mut this.preset_mut().filters.sanctified;
+                // On an item that isn't, off is no filter at all.
+                *s = match *s { Some(s) if s.disabled || own => Some(Switch { disabled: !s.disabled, ..s }), Some(_) => None, None => Some(Switch::default()) };
+                this.changed(cx);
+            })).into_any_element())
+    }
+    fn corrupted_word(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let k = self.preset().filters.corrupted?;
+        let own = if k.twice { "Twice Corrupted" } else { "Corrupted" };
+        let gem = self.gem_tip().is_some();
+        let (words, ink, on) = match k.search {
+            CorruptedSearch::NotCorrupted => ("Not Corrupted", LABEL_INK, true),
+            // Of a gem the two are two searches.
+            CorruptedSearch::Corrupted if gem => (if self.preset().filters.gem_vaal.twice { "Twice Corrupted" } else { "Corrupted" }, MOD_CORRUPTED, true),
+            CorruptedSearch::Corrupted => (own, MOD_CORRUPTED, true),
+            CorruptedSearch::Any if self.item.is_corrupted => (own, MOD_CORRUPTED, false),
+            CorruptedSearch::Any => ("Corrupted or not", c(0x7a6a4c), false),
+        };
+        Some(word("corrupted", on).text_color(ink).children(places::word(|| words)).child(words)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(g) = this.gem_tip() { g.next_word(this.preset_mut()); return this.changed(cx) }
+                    if let Some(k) = &mut this.preset_mut().filters.corrupted {
+                        k.search = match k.search { CorruptedSearch::Any => CorruptedSearch::Corrupted, CorruptedSearch::Corrupted => CorruptedSearch::NotCorrupted, CorruptedSearch::NotCorrupted => CorruptedSearch::Any };
+                    }
+                    // Only corrupting gives a map eight.
+                    if this.preset().filters.corrupted.is_some_and(|k| k.search == CorruptedSearch::NotCorrupted) && this.map_tip().is_some_and(|t| t.many == Some(true)) { return this.toggle_many(cx) }
+                    this.changed(cx);
+                })).into_any_element())
+    }
+}
+/// The skill's own picture at the left of its line, as the runes have theirs.
+fn skill_picture(l: &TipLine, part: Part) -> Option<Tag> {
+    let Words::Line(t) = &l.words else { return None };
+    let icon = (part == Part::Skills).then(|| super::item_tip::gem::skill_icon(look::tooltip::skill_name(t))).flatten()?;
+    Some((22., div().debug_selector(|| "tip-skill".into()).size(px(22.)).flex_none().child(picture(&icon, 22.)).into_any_element()))
+}
+fn small_line(id: &'static str) -> gpui::Stateful<gpui::Div> {
+    div().marked(id).h(px(20.)).flex().justify_center().items_center().gap(px(5.)).label(px(11.5)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD_HI))
+}
+fn step_ink(s: Step) -> Rgba { match s { Step::Any => DPS, Step::Normal => NORMAL, Step::Magic => MAGIC, Step::Rare => RARE } }
+
+enum Drawn { Line(Box<TipRow>), Group(Box<GroupBox>), Whole(AnyElement) }

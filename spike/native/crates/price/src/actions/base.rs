@@ -56,7 +56,7 @@ pub fn keep_on_base(f: &StatFilter, item: &ParsedItem) -> bool {
 pub(super) fn apply(item: &ParsedItem, filters: &mut ItemFilters, stats: &mut [FilterOrGroup]) {
     // The exact base, not "any gloves".
     if let Some(r) = &mut filters.search_relaxed { r.disabled = true }
-    if let (Some(f), Some(level)) = (&mut filters.item_level, js::truthy(item.item_level)) {
+    if let (Some(f), Some(level)) = (&mut filters.item_level, js::truthy(item.item_level).filter(|_| item.raw_text != crate::filters::presets::VIRTUAL)) {
         f.value = level.min(ITEM_LEVEL_CAP);
         f.disabled = false;
     }

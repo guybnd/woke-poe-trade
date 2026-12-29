@@ -124,6 +124,22 @@ impl Panel {
         let id = woke_price::actions::rows(self.stats()).find(|r| r.text.contains(text)).map(|r| r.id);
         let keys = Keys { ctrl: what == "only", alt: what == "not" };
         match (what, id) {
+            // The tooltip look: on, with Alt held, with the mouse on a line, with a number's box open.
+            ("tooltip", _) => { self.tooltip.style = Some(text != "off"); self.pick_gem(); self.changed(cx) }
+            ("vaal", _) => self.vaal_step(text, cx),
+            ("catalyst", _) => self.turn_catalyst(cx),
+            ("alt", _) => { self.tooltip.alt = Some(text != "off"); cx.notify() }
+            ("hover", Some(id)) => { self.tooltip.hover = Some(id); cx.notify() }
+            // A least and a most, the most a tenth more.
+            ("both", Some(id)) => {
+                use super::numbers::{End2, NumberBox};
+                let least = self.number(NumberBox::Row(id, End2::Min)).unwrap_or(10.);
+                for (end, v) in [(End2::Max, (least * 1.1).ceil()), (End2::Min, least)] { self.set_number(NumberBox::Row(id, end), Some(v), cx) }
+            }
+            ("box", Some(id)) => self.open_pop(super::tooltip::Pop::Number(super::tooltip::LineId::Row(id)), window, cx),
+            ("find" | "find-cat" | "find-group" | "find-pick" | "find-own", _) => self.finder_step(what, text, window, cx),
+            ("shut-box", _) => { self.shut_pop(window, cx); }
+            ("rarity-box", _) => self.open_pop(super::tooltip::Pop::Rarity, window, cx),
             ("click" | "only" | "not", Some(id)) => self.click(id, keys, cx),
             ("fold", Some(id)) => self.edit(cx, |p| p.fold_group(id)),
             ("unfold", Some(id)) => self.toggle_unfold(id, cx),

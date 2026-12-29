@@ -206,7 +206,7 @@ impl Special {
             .child(div().text_color(DIM).child(format!("Full set of {} gives", s.n)))
             .children(s.lines.iter().enumerate().map(|(i, l)| div().placed(("gives", i))
                 .when_some(s.gives.clone().filter(|_| i == 0), |d, item| { let check = check.clone(); let (menu, of) = (check.clone(), item.clone());
-                    d.tooltip(super::item_tip::inspect::with_menu(super::by_name::kind_tip(&s.data, &Named::new(item.ref_name.to_string()).count(s.many)))).cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| check(&item, None, cx))
+                    d.tooltip(super::item_tip::inspect::with_menu(super::by_name::in_check::kind_tip(&s.data, &Named::new(item.ref_name.to_string()).count(s.many)))).cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| check(&item, None, cx))
                         .on_mouse_down(gpui::MouseButton::Right, move |e, _, cx| { cx.stop_propagation(); menu(&of, Some(e.position), cx) }) })
                 .flex().flex_wrap().justify_center().text_size(z(17.)).line_height(relative(1.3)).children(l.iter().map(|(t, ink)| div().text_color(*ink).child(t.clone())))))
             .children(s.sum.as_ref().map(|sum| div().mt(z(2.)).flex().flex_wrap().justify_center().gap_x(z(6.)).text_color(DIM)

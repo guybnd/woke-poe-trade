@@ -32,13 +32,15 @@ pub fn name_at_tier(name: &str, chip: Option<FilterNumeric>) -> Cow<'_, str> {
     asked(chip).map_or("Waystone".into(), |t| format!("Waystone (Tier {t})").into())
 }
 
-/// A search as the tier box has it: that tier's name, or any waystone with the box off.
+/// A search as the tier box has it: that tier's name, or any waystone with the box off or on several tiers.
 pub fn at_tier(search: &SearchFilter, chip: Option<FilterNumeric>) -> Cow<'_, SearchFilter> {
     if chip.is_none() || !is_waystone(search) {
         return Cow::Borrowed(search);
     }
     let mut own = search.clone();
-    let name = asked(chip).and(search.base_type.as_deref()).map(|n| name_at_tier(n, chip).into_owned());
+    // Several tiers are several bases: those have no name in common.
+    let one = chip.filter(|t| t.max.is_none_or(|m| m <= t.value));
+    let name = asked(one).and(search.base_type.as_deref()).map(|n| name_at_tier(n, chip).into_owned());
     if name.is_none() {
         own.category = Some(ItemCategory::Map);
     }

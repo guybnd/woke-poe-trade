@@ -55,6 +55,12 @@ fn keywords(poe2: bool) -> Arc<Keywords> {
     static BOTH: [Table<Keywords>; 2] = [Table::new(), Table::new()];
     BOTH[poe2 as usize].get_or_read(|root| Keywords::read(&data_file(root, if poe2 { "poe2/keywords.json" } else { "tips/keywords.json" })?)).unwrap_or_default()
 }
+/// A weapon base as it drops: its damage, speed and crit. Reads the file the first time.
+pub(crate) fn weapon_of(poe2: bool, base: &str) -> Option<woke_core::weapon::WeaponStats> {
+    use woke_core::weapon::Weapons;
+    static BOTH: [Table<Weapons>; 2] = [Table::new(), Table::new()];
+    BOTH[poe2 as usize].get_or_read(|root| Weapons::load(root, poe2).ok())?.stats(base, base, std::iter::empty(), 0)
+}
 fn implicits() -> Arc<ImplicitTable> {
     static TABLE: Table<ImplicitTable> = Table::new();
     TABLE.get_or_read(|root| ImplicitTable::read(&data_file(root, "implicit-sources.json")?).ok()).unwrap_or_default()
@@ -195,6 +201,13 @@ fn ring(colour: char) -> Div {
             w.paint_quad(gpui::quad(art::rect(x - q, y - q, 2. * q, 2. * q), px(q), at(r - 0.0275), px(0.), c(0), gpui::BorderStyle::Solid));
         }
     }).size_full())
+}
+/// The same small enough for a line of text.
+pub(crate) fn small_sockets(colours: &[char]) -> Div {
+    div().flex().items_center().children(colours.iter().enumerate().map(|(i, ch)| {
+        let ink = match ch { 'r' => c(0xc8463d), 'g' => c(0x59a64a), 'b' => c(0x4a78d0), _ => c(0xd9d4c8) };
+        div().flex().items_center().when(i > 0, |d| d.child(div().w(px(4.)).h(px(2.)).bg(c(0xa8884f)))).child(div().size(px(9.)).rounded_full().border_2().border_color(ink).bg(c(0x050403)))
+    }))
 }
 fn socket_group(colours: &[char]) -> Div {
     let linked = colours.len() > 1;

@@ -94,6 +94,12 @@ impl Panel {
         self.board_edit(f);
         self.changed(cx);
     }
+    pub(crate) fn press_tile(&mut self, label: &'static str, cx: &mut Context<Self>) { self.board_step(cx, |s, at, _, _, _| s.press_tile(at, label)) }
+    pub(crate) fn toggle_any_of(&mut self, id: woke_price::RowId, cx: &mut Context<Self>) { self.board_step(cx, |s, at, _, _, _| s.toggle_any_of(at, id)) }
+    /// Every number and mod off, and the same ones back.
+    pub(crate) fn toggle_plain(&mut self, cx: &mut Context<Self>) { self.board_step(cx, |s, at, _, _, _| s.toggle_base(at)) }
+    /// Every mod you rated Bad is left out.
+    pub(crate) fn leave_bad_out(&mut self, cx: &mut Context<Self>) { self.board_step(cx, |s, at, with, set, _| s.never_unwanted(at, with, set)) }
     pub(crate) fn pick_farm(&mut self, id: &str, cx: &mut Context<Self>) {
         self.maps.picked_since = true;
         self.board_step(cx, |s, at, with, set, kept| s.pick_farm(at, with, set, id, kept));
@@ -180,13 +186,7 @@ impl Panel {
     /// A copied one's verdict, and the plain map's button.
     fn board_head(&self, f: &Facts, open: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         if f.by_name { return None }
-        let (verdict, badge, words, juice) = match (&self.maps.poe2, self.maps.check.as_ref()) {
-            (Some(p), _) => (p.verdict, p.badge, p.headline.clone(), None),
-            (None, Some(c)) if !self.data.is_poe2() => ((!c.unsure()).then_some(c.verdict), c.badge(), headline(c), c.juice),
-            _ => return None,
-        };
-        // A plain copy has no mods to go by: it isn't safe for that.
-        let (verdict, badge, words) = if self.item.mods_lost { (None, "?", "Copied without its mods".to_owned()) } else { (verdict, badge, words) };
+        let (verdict, badge, words, juice) = self.map_verdict()?;
         let tone = verdict_colour(verdict);
         let words_ink = match verdict { Some(Verdict::Skip) => DOWN, Some(Verdict::Careful) => WARN, _ => DIM };
         let fold = self.is_nightmare() && tool_on(BOSS_RUNS);
@@ -207,6 +207,16 @@ impl Panel {
             div().seen(("why", i)).flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(4.)).py(px(2.)).min_h(px(23.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(ink).bg(faint(ink, 0.08))
                 .child(div().seen(("why-text", i)).flex_1().min_w_0().text_color(FG).tooltip(mod_tip(rating.title(), &text, Vec::<&str>::new())).child(text.replace('\n', ", "))).child(self.rate_tag(("why-rate", i), of, rating, cx))
         }))).into_any_element())
+    }
+    /// What its mods come to by your ratings: how bad, in a word, in more, and PoE 1's juice.
+    pub(crate) fn map_verdict(&self) -> Option<(Option<Verdict>, &'static str, String, Option<f64>)> {
+        let (verdict, badge, words, juice) = match (&self.maps.poe2, self.maps.check.as_ref()) {
+            (Some(p), _) => (p.verdict, p.badge, p.headline.clone(), None),
+            (None, Some(c)) if !self.data.is_poe2() => ((!c.unsure()).then_some(c.verdict), c.badge(), headline(c), c.juice),
+            _ => return None,
+        };
+        // A plain copy has no mods to go by: it isn't safe for that.
+        Some(if self.item.mods_lost { (None, "?", "Copied without its mods".to_owned(), juice) } else { (verdict, badge, words, juice) })
     }
     /// The mods that make it risky or worse, the worst first.
     fn behind_verdict(&self) -> Vec<(String, Rating, Rated)> {
@@ -366,7 +376,7 @@ impl Panel {
         }
         out
     }
-    fn rated(&self, key: &str) -> Rated { if self.data.is_poe2() { Rated::Poe2(poe2::Tab::Waystone, key.into()) } else { Rated::Map(key.into()) } }
+    pub(crate) fn rated(&self, key: &str) -> Rated { if self.data.is_poe2() { Rated::Poe2(poe2::Tab::Waystone, key.into()) } else { Rated::Map(key.into()) } }
     /// The two buttons of a mod: the lit one says where it is, and takes it out again.
     pub(super) fn two_buttons(&self, id: (&'static str, usize), now: State, cx: &mut Context<Self>, set: impl Fn(&mut Panel, State, &mut Context<Panel>) + Clone + 'static) -> AnyElement {
         let button = |n: usize, to: State, sign: char, ink: Rgba, title: &'static str| {

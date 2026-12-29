@@ -1,6 +1,6 @@
 //! The list of past searches beside the price check: pointing at one shows it in the window, a click settles it.
 use super::{Entry, Past, day_of, read_all, read_one};
-use crate::by_name::name_tip;
+use crate::by_name::in_check::name_tip;
 use crate::docs::Shelf;
 use crate::edits::Kit;
 use crate::related::SIDE_WIDTH;
