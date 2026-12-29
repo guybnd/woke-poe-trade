@@ -97,7 +97,6 @@ use woke_ui::theme::*;
 use woke_panel::related::{CARD_GAP, Folds, SIDE_COLUMN, SIDE_WIDTH, Side, SideEvent};
 
 use std::cell::Cell;
-use std::sync::atomic::Ordering::Relaxed;
 use std::rc::Rc;
 use woke_price::actions::Tiers;
 use woke_choices::{Choices, Ticks};
@@ -117,27 +116,13 @@ const SEEN: f32 = 0.35;
 const UNUSED: Duration = Duration::from_secs(50);
 /// And no hotkey for this long.
 const CALM: Duration = Duration::from_secs(10);
-/// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
 /// What the browsers get to end by themselves when the app does. With 3 s for what is
 /// written first and a second each for three that have to be ended, it stays within what setup and the starter wait.
 const BROWSERS: Duration = Duration::from_secs(4);
 const _: () = assert!(BROWSERS.as_secs() + 3 + 3 < woke_install::guard::QUITS.as_secs());
+/// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
 static FADES: LazyLock<Duration> = LazyLock::new(|| std::env::var("WOKE_FADE").ok().and_then(|v| v.parse().ok()).map_or(FADE, Duration::from_millis));
-/// Slower to draw than this, a fade has one step or two: it's not seen, only waited for.
-const TOO_SLOW: Duration = Duration::from_millis(25);
-/// How many checks in a row were drawn that slowly.
-static SLOW: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
-fn fade_now() -> Duration { if !woke_panel::moving() || SLOW.load(Relaxed) >= 2 { Duration::ZERO } else { *FADES } }
-/// Times how long the first picture of a check just opened takes to get to the screen.
-fn time_drawing(window: &mut Window) {
-    window.on_next_frame(|w, _| {
-        let first = Instant::now();
-        w.on_next_frame(move |_, _| {
-            let slow = first.elapsed() > TOO_SLOW;
-            SLOW.store(if slow { SLOW.load(Relaxed).saturating_add(1) } else { 0 }, Relaxed);
-        });
-    });
-}
+fn fade_now() -> Duration { if woke_panel::moving() { *FADES } else { Duration::ZERO } }
 /// What happened when since the last check opened, kept only while logging.
 static MARKS: Mutex<Option<Vec<(&'static str, Instant)>>> = Mutex::new(None);
 pub fn mark(what: &'static str) { if let Some(m) = &mut *MARKS.lock().unwrap_or_else(|e| e.into_inner()) && m.len() < 40 { m.push((what, Instant::now())) } }
