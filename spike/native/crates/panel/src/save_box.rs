@@ -2,6 +2,7 @@
 //! its folder (SaveSearchButton.vue). The app keeps the saved searches; the box
 //! reads them when it opens and hands back what to save. Any window with a trade
 //! search of its own can have one: `Saving::new`, `button`, and `layer` over it all.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, App, Bounds, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Pixels, ScrollHandle, SharedString, Stateful, Subscription, Task, Window, anchored, canvas, deferred, div, point, prelude::*, px};
@@ -50,6 +51,8 @@ struct SaveBox {
     folder: String,
     replace: Option<i64>,
     picks: Option<usize>,
+    /// The list was open as the mouse went down on its button.
+    picks_was: bool,
     picks_focus: FocusHandle,
     scroll: ScrollHandle,
     _events: ([Subscription; 2], Subscription),
@@ -169,7 +172,7 @@ impl Saving {
         }));
         // The game took the focus: never left standing over it.
         let gone = cx.observe_window_activation(window, |this, w, cx| if !w.is_window_active() && this.open.take().is_some() { cx.notify() });
-        let mut b = SaveBox { data, from, high: Default::default(), url, list, proposed, name: name.clone(), fresh, typing: false, folder: String::new(), replace: None, picks: None, picks_focus: cx.focus_handle(), scroll: ScrollHandle::new(), _events: (events, gone) };
+        let mut b = SaveBox { data, from, high: Default::default(), url, list, proposed, name: name.clone(), fresh, typing: false, folder: String::new(), replace: None, picks: None, picks_was: false, picks_focus: cx.focus_handle(), scroll: ScrollHandle::new(), _events: (events, gone) };
         b.fill(cx);
         self.open = Some(b);
         window.focus(&name.focus_handle(cx), cx);
@@ -290,7 +293,7 @@ impl Saving {
         let any = !b.list.replaceable().is_empty();
         let row = |id, on: bool, picked: bool| div().placed(("replace", id)).flex().flex_none().items_center().gap(px(6.)).h(look::tall(24.)).px(px(8.)).label(MD).cursor_pointer()
             .when(on, |d| d.bg(ACCENT_SOFT)).when(picked, |d| d.text_color(GOLD));
-        let list = b.picks.map(|lit| div().id("replace-list").w_full().max_h(px(192.)).overflow_y_scroll().track_scroll(&b.scroll).occlude().py(px(2.)).flex().flex_col()
+        let list = b.picks.map(|lit| div().id("replace-list").debug_selector(|| "replace-list".into()).shuts_beside(cx, |this, _| this.open.as_mut().is_some_and(|b| b.picks.take().is_some())).w_full().max_h(px(192.)).overflow_y_scroll().track_scroll(&b.scroll).occlude().py(px(2.)).flex().flex_col()
             .bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
             .children(b.options().into_iter().enumerate().map(|(i, (id, words))| row(i, i == lit, id == b.replace)
                 .when(id.is_none(), |d| d.child(icon('\u{2b}', px(11.)).text_color(FAINT))).child(div().min_w_0().truncate().child(words))
@@ -302,8 +305,10 @@ impl Saving {
                 .child(icon('\u{f362}', px(12.)).text_color(FAINT)).child(div().flex_1().min_w_0().truncate().child(replaced.map_or("New search".into(), |e| e.label())))
                 .child(icon('\u{f078}', px(11.)).text_color(FAINT))
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.replace_key(e, cx)))
+                // Before the list hears of the press and shuts.
+                .capture_any_mouse_down(cx.listener(|this, _, _, _| if let Some(b) = &mut this.open { b.picks_was = b.picks.is_some() }))
                 .on_click(cx.listener(|this, _, w, cx| if let Some(b) = &mut this.open {
-                    b.picks = if b.picks.is_some() { None } else { Some(b.picked()) };
+                    b.picks = if std::mem::take(&mut b.picks_was) || b.picks.is_some() { None } else { Some(b.picked()) };
                     if let Some(i) = b.picks { b.scroll.scroll_to_item(i) }
                     w.focus(&b.picks_focus.clone(), cx);
                     cx.notify();

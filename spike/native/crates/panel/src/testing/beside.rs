@@ -71,3 +71,34 @@ fn every_menu_shuts_alone_poe1(cx: &mut TestAppContext) {
     o.panel.update(o.cx, |p, cx| { p.picking.class_open = true; cx.notify() });
     o.shuts_beside("the list of classes", |p| p.picking.class_open);
 }
+
+/// A press elsewhere in the check shuts a list too, not only one on the empty screen.
+#[gpui::test]
+fn a_press_in_the_check_shuts_its_lists(cx: &mut TestAppContext) {
+    type Is = fn(&mut Open) -> bool;
+    let picks: Is = |o| o.cx.debug_bounds("pick-list").is_some();
+    let types: Is = |o| o.panel.read_with(o.cx, |p, _| p.cluster.is_some());
+    let typing: Is = |o| o.cx.update(|w, cx| w.focused(cx).is_some());
+    let replace: Is = |o| o.cx.debug_bounds("replace-list").is_some();
+    let reward: Is = |o| o.panel.read_with(o.cx, |p, _| p.maps.reward.is_some());
+    let lists: [(Game, &str, &[&str], Is); 6] = [
+        (Game::Poe2, "pickers/poe2/megalomaniac", &["pick-type="], picks), (Game::Poe2, "pickers/poe2/megalomaniac", &["tooltip", "pick-type="], picks),
+        (Game::Poe1, "items/rare-cluster-large", &["cluster"], types), (Game::Poe1, "items/rare-ring", &["type=maximum Life"], typing),
+        (Game::Poe1, "items/rare-ring", &["save", "save-list"], replace), (Game::Poe1, "items/map-valdo", &["map=reward"], reward),
+    ];
+    for (game, file, steps, is) in lists {
+        let text = std::fs::read_to_string(fixtures().join(format!("{file}.txt"))).unwrap();
+        let shelf: crate::Searches = std::rc::Rc::new(|edit, _| { edit(&mut serde_json::json!({ "entries": [{ "id": 3, "name": "Other", "url": "https://www.pathofexile.com/trade/search/Standard/x", "category": "" }] })); });
+        let mut o = open(game, &text, empty(), move |p, cx| p.with_searches(shelf, cx), cx);
+        o.cx.simulate_resize(gpui::size(gpui::px(700.), gpui::px(1400.)));
+        o.cx.update(|w, _| w.activate_window());
+        for s in steps { o.step(s) }
+        o.cx.run_until_parked();
+        assert!(is(&mut o), "{file} {steps:?} is open");
+        let at = o.cx.debug_bounds("filters").expect("the item").origin + gpui::point(gpui::px(2.), gpui::px(2.));
+        o.cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
+        o.cx.simulate_click(at, gpui::Modifiers::none());
+        o.cx.run_until_parked();
+        assert!(!is(&mut o), "{file} {steps:?} is still open");
+    }
+}

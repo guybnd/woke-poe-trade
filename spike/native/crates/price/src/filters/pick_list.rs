@@ -559,18 +559,30 @@ impl PickerFilter {
         off.retain(|k| picks.contains(k));
         ranges.retain(|r| picks.contains(&r.key));
     }
-    /// How many of the picks to ask for.
-    pub fn needed(&self) -> u32 {
+    /// The most of the picks one item can have: a Megalomaniac has three notables, however many are picked.
+    pub fn most(&self) -> u32 {
         let all = self.searched().len() as u32;
-        self.need.unwrap_or(all).min(all).max(1)
+        if self.kind == PickerKind::Megalo { all.min(3) } else { all }
     }
-    /// A Megalomaniac of two or three notables: how many of the picks is a choice.
-    pub fn has_choice(&self) -> bool {
-        let picks = self.searched();
-        self.kind == PickerKind::Megalo && self.need.is_some() && picks.len() > 2 && picks.iter().filter(|p| self.must.contains(p)).count() < 2
+    fn musts(&self) -> u32 { self.searched().iter().filter(|p| self.must.contains(p)).count() as u32 }
+    /// How many of the picks to ask for, the Musts among them.
+    pub fn needed(&self) -> u32 {
+        self.need.unwrap_or(u32::MAX).min(self.most()).max(self.musts()).max(1)
     }
+    pub fn set_need(&mut self, n: u32) {
+        let n = n.clamp(1, self.most().max(1));
+        // Fewer than there are Musts: any of the picks will do, so none is one.
+        if n < self.musts() { self.must.clear() }
+        self.need = Some(n);
+    }
+    /// How many of the picks is a choice.
+    pub fn has_choice(&self) -> bool { self.kind.takes_count() && self.searched().len() > 1 }
     pub fn add(&mut self, key: &str, group_of: impl Fn(&str) -> Option<String>) {
         if self.has(key) { return }
+        // Beside picks of which any will do, another is one more of them.
+        let all_must = self.picks.iter().all(|p| self.must.contains(p));
+        // All of them were asked for: so they are with one more.
+        if !self.kind.counts() && self.kind != PickerKind::Megalo && self.need.is_some_and(|n| n >= self.most()) { self.need = None }
         if self.kind.max() == 1 { self.picks.clear() }
         // One Affinity per tier: a new one takes its tier's place.
         if self.kind == PickerKind::Pale {
@@ -578,7 +590,7 @@ impl PickerFilter {
             self.picks.retain(|p| group_of(p) != tier);
         }
         if self.kind == PickerKind::Pale || !self.is_full() { self.picks.push(key.to_owned()) }
-        if self.kind == PickerKind::Megalo && self.must.len() < 3 { self.must.push(key.to_owned()) }
+        if self.kind == PickerKind::Megalo && all_must && self.must.len() < 3 { self.must.push(key.to_owned()) }
         if self.kind.counts() { self.need = Some(self.need.unwrap_or(u32::MAX).min(self.picks.len() as u32)) }
         self.disabled = false;
         self.tidy();
@@ -667,6 +679,25 @@ mod tests {
         assert_eq!((f.picks.len(), f.must.join("")), (4, "abc".to_owned()));
         f.toggle_must("d");
         assert_eq!(f.must.join(""), "bcd");
+    }
+    #[test]
+    fn any_two_of_three_can_be_asked() {
+        let mut f = filter(PickerKind::Megalo);
+        for k in ["a", "b", "c"] { f.toggle(k, none) }
+        assert_eq!((f.has_choice(), f.needed(), f.musts()), (true, 3, 3));
+        f.set_need(2);
+        assert_eq!((f.needed(), f.musts()), (2, 0), "any two");
+        f.toggle("d", none);
+        assert_eq!((f.needed(), f.musts(), f.most()), (2, 0, 3), "two of four, and never four");
+        // A Must stays while the number has room for it.
+        f.toggle_must("a");
+        f.set_need(1);
+        assert_eq!((f.needed(), f.musts()), (1, 1));
+        for k in ["c", "d"] { f.tick(k) }
+        f.set_need(2);
+        assert_eq!((f.needed(), f.has_choice()), (2, true));
+        f.tick("b");
+        assert_eq!((f.needed(), f.has_choice()), (1, false));
     }
     #[test]
     fn an_unticked_pick_stays_with_its_range() {

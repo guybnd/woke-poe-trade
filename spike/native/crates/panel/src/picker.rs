@@ -18,7 +18,6 @@ use woke_price::*;
 use woke_ui::art;
 use woke_ui::text_input::{Field, FieldEvent, show_number, well, wheel};
 use woke_ui::look;
-use woke_ui::parts::choose;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip};
 
@@ -38,9 +37,11 @@ pub(crate) struct Picking {
     class_was: bool,
     field: Option<(Entity<Field>, Subscription)>,
     sel: usize,
-    /// Esc closed the list; typing or coming back opens it.
+    /// Esc closed the list; typing, a press or coming back opens it.
     shut: bool,
     pub(crate) scroll: ScrollHandle,
+    /// A cluster jewel's list of types was open as the mouse went down on the title.
+    pub(crate) cluster_was: bool,
 }
 impl Picking {
     fn read(&self) -> Option<&Arc<PickList>> { self.list.as_ref()?.as_ref().ok() }
@@ -157,6 +158,12 @@ impl Panel {
         f.picks.iter().filter_map(|k| self.picking.option(k)).flat_map(|o| &o.lines).map(|l| only_words(l)).collect()
     }
 
+    /// A line of the item that the box says as one of its picks. One taken out of the box is the item's again.
+    pub(crate) fn is_picked_line(&self, tip: &woke_price::look::tooltip::Tip, words: &str) -> bool {
+        // Without its list the box has no names for them.
+        !matches!(self.picking.list, Some(Err(_))) && self.picker().is_some_and(|f| tip.picks.iter().any(|(k, w)| w == words && f.has(k)))
+    }
+
     // ---- whose notables ----
 
     fn class_chip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -249,8 +256,7 @@ impl Panel {
                 .when(f.kind == PickerKind::Megalo, |d| d.child(div().placed(("must", i)).flex_none().px(px(6.)).border_1().rounded(px(3.)).text_size(px(12.)).cursor_pointer()
                     .border_color(if must { ACCENT } else { LINE }).text_color(if must { ACCENT } else { DIM })
                     .tooltip(tip(if must { "Must: the jewel has this notable. Click to make it a Want." }
-                        else if f.has_choice() { "Want: counts towards the number below. Click to make it a Must." }
-                        else { "Want: one of the Wants fills each slot the Musts leave. Click to make it a Must." }))
+                        else { "Want: counts towards the number below. Click to make it a Must." }))
                     .child(if must { "Must" } else { "Want" }).on_click(cx.listener(move |this, _, _, cx| this.change_picks(cx, |f, _| f.toggle_must(&turned))))))
                 .child(cross(("remove-pick", i)).tooltip(tip("Remove")).on_click(cx.listener(move |this, _, _, cx| this.toggle_pick(&gone, cx))))
                 .into_any_element());
@@ -348,6 +354,14 @@ impl Panel {
         }
         let open = self.is_pick_list_open(f, window, cx);
         div().placed("add-pick").flex().flex_col().on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| this.pick_key(&e.keystroke.key, w, cx)))
+            // All of the line opens it, the plus too. A press on that while it's open shuts it.
+            .when(!open, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, w, cx| {
+                let Some(to) = this.picking.field.as_ref().map(|l| l.0.focus_handle(cx)) else { return };
+                w.prevent_default();
+                w.focus(&to, cx);
+                (this.picking.sel, this.picking.shut) = (0, false);
+                cx.notify();
+            })))
             .child(bar(div().flex_1().min_w_0().h(look::tall(22.)).border_b_1().border_color(LINE).child(field).into_any_element()))
             .when(open, |d| d.child(self.pick_menu(f, ink, cx)))
             .into_any_element()
@@ -399,8 +413,9 @@ impl Panel {
         }
         // The wheel over the list is the list's, at its ends too: the check under it stays put.
         let scroll = self.picking.scroll.clone();
+        let Some((field, _)) = &self.picking.field else { return div().into_any_element() };
         let held = div().placed("pick-list").debug_selector(|| "pick-list".into()).on_scroll_wheel(move |_, _, cx| if scroll.max_offset().y > px(0.) { wheel::elsewhere(); cx.stop_propagation() });
-        held.child(div().id("pick-menu").shuts_with_its_box().track_scroll(&self.picking.scroll).max_h(px(224.)).overflow_y_scroll().mx(px(8.)).mt(px(2.)).flex().flex_col()
+        held.child(div().id("pick-menu").shuts_with_its_box(field).track_scroll(&self.picking.scroll).max_h(px(224.)).overflow_y_scroll().mx(px(8.)).mt(px(2.)).flex().flex_col()
             .border_1().border_color(LINE_STRONG).rounded(px(3.)).bg(PANEL_SOLID).children(lines.into_iter().map(|l| div().flex_none().child(l)))).into_any_element()
     }
 
@@ -442,29 +457,16 @@ impl Panel {
 
     fn pick_foot(&mut self, f: &PickerFilter, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let line = || div().flex().flex_wrap().items_center().gap(px(6.)).px(px(8.)).pt(px(4.));
-        let of = format!("of these {}", f.searched().len());
         let mut out = Vec::new();
         if f.has_choice() {
-            // PoE 2's Megalomaniac has 2 or 3 notables: how many of the picks to ask for.
-            let button = |n: u32, word: &'static str, help: &'static str| {
-                let on = f.need == Some(n);
-                choose::switch_part(div().placed(word), n == 2, on)
-                    .tooltip(tip(help)).child(word).on_click(cx.listener(move |this, _, _, cx| this.change_picks(cx, |f, _| f.need = Some(n))))
-            };
-            let strip = choose::switch_frame()
-                .child(button(2, "2", "The jewel has at least 2 of these, a Must included. Finds jewels with only two notables too."))
-                .child(button(3, "3", "The jewel has 3 of these, a Must included."));
-            out.push(line().child(small().child("At least")).child(strip).child(small().child(of.clone())).into_any_element());
-        }
-        if f.kind.counts() && f.picks.len() > 1 {
             let need = f.needed();
-            let step = |id: &'static str, word: &'static str, help: &'static str, to: u32, off: bool| div().placed(id).px(px(8.)).text_color(FG).when(off, |d| d.opacity(0.35))
-                .when(!off, |d| d.cursor_pointer().tooltip(tip(help)).on_click(cx.listener(move |this, _, _, cx| this.change_picks(cx, |f, _| f.need = Some(to))))).child(word);
+            let step = |id: &'static str, word: &'static str, help: String, to: u32, off: bool| div().placed(id).debug_selector(|| id.into()).px(px(8.)).text_color(FG).when(off, |d| d.opacity(0.35))
+                .when(!off, |d| d.cursor_pointer().tooltip(tip(help)).on_click(cx.listener(move |this, _, _, cx| this.change_picks(cx, |f, _| f.set_need(to))))).child(word);
             let stepper = div().flex().items_center().border_1().border_color(LINE_STRONG).rounded(px(3.))
-                .child(step("fewer", "-", "Fewer", need.saturating_sub(1), need <= 1))
+                .child(step("fewer", "-", format!("Search for any {} of these", need.saturating_sub(1)), need.saturating_sub(1), need <= 1))
                 .child(div().min_w(px(28.)).px(px(6.)).flex().justify_center().text_color(ACCENT).border_l_1().border_r_1().border_color(LINE).child(need.to_string()))
-                .child(step("more", "+", "More", need + 1, need as usize >= f.picks.len()));
-            out.push(line().child(small().child("At least")).child(stepper).child(small().child(of)).into_any_element());
+                .child(step("more", "+", format!("Search for at least {} of these", need + 1), need + 1, need >= f.most()));
+            out.push(line().child(small().child("At least")).child(stepper).child(small().child(format!("of these {}", f.searched().len()))).into_any_element());
         }
         if f.num.is_some() {
             let mut number = |end, hint, w: &mut Window, cx: &mut Context<Self>| {

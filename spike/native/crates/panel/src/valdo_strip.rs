@@ -1,5 +1,6 @@
 //! A Valdo map's strip: Void and the Reward for the trade search, and the map's
 //! mods, whose Has and Not filter the listings already loaded.
+use woke_ui::beside::Beside as _;
 use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
@@ -32,7 +33,7 @@ impl Panel {
         let mut zone = zone().child(head);
         if let Some(r) = &f.reward {
             let own = self.item.map_completion_reward.as_ref().map(|o| o.name.clone()).unwrap_or_default();
-            zone = zone.child(div().flex().items_center().gap(px(8.)).child(label("Reward"))
+            let line = div().flex().items_center().gap(px(8.)).child(label("Reward"))
                 .child(tool("reward", false).text_size(SM).px(px(8.)).gap(px(6.)).when(r.on, |d| d.text_color(FG).border_color(ACCENT)).tooltip(tip("Search Valdo maps with another reward"))
                     .child(r.text.clone()).child(icon('\u{f078}', px(10.)).text_color(DIM))
                     .on_click(cx.listener(|this, _: &ClickEvent, w, cx| if this.maps.reward.is_some() { this.maps.reward = None; cx.notify() } else { this.open_rewards("", w, cx) })))
@@ -41,8 +42,10 @@ impl Panel {
                     .on_click(cx.listener(|this, _, _, cx| {
                         let own = this.item.map_completion_reward.as_ref().and_then(|o| this.data.items_by_name(woke_core::Namespace::Unique, &o.name)).and_then(|u| u.first().cloned());
                         if let Some(u) = own { this.pick_reward(Some(&u), cx) }
-                    })))));
-            zone = zone.children(self.reward_list(window, cx));
+                    }))));
+            let list = self.reward_list(window, cx);
+            let open = list.is_some();
+            zone = zone.child(div().flex().flex_col().when(open, |d| d.shuts_beside(cx, |this, _| this.maps.reward.take().is_some())).child(line).children(list));
         }
         let on = self.kit.maps.set().on;
         let (name, several) = { let set = self.kit.maps.set(); (set.profile().name.clone(), set.profiles.len()) };

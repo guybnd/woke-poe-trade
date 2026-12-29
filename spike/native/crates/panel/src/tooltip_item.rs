@@ -89,7 +89,7 @@ impl Panel {
                 if f.as_ref().is_some_and(|f| gone.contains(&f.id)) { continue }
                 // A gem's own numbers are drawn above; what else it says isn't searched.
                 if gem.is_some() && f.as_ref().is_none_or(woke_price::vaal_gem::is_gem_sockets) { continue }
-                if f.is_none() && let Words::Line(t) = &l.words && listed.contains(&super::picker::only_words(t)) { continue }
+                if f.is_none() && let Words::Line(t) = &l.words && (listed.contains(&super::picker::only_words(t)) || self.is_picked_line(&tip_now, t)) { continue }
                 let side = l.side;
                 if l.words != Words::Group && let Some(FilterOrGroup::Group(g)) = l.row.map(|at| self.stats()[at].clone()) {
                     rows.extend(self.leader_lines(l, &g, *part, alt, window, cx).into_iter().map(|r| (side, Drawn::Line(Box::new(r)))));

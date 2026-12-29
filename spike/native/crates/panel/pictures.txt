@@ -115,6 +115,7 @@ p2-tip-unid | poe2 | poe2/UnidentifiedTier | 760 | tooltip
 p2-tip-kulemak | poe2 | pickers/poe2/grip-of-kulemak | 760 | tooltip
 p2-tip-nothing | poe2 | pickers/poe2/from-nothing | 760 | tooltip
 p2-tip-megalo | poe2 | pickers/poe2/megalomaniac | 760 | tooltip
+p2-tip-megalo-list | poe2 | pickers/poe2/megalomaniac | 760 | tooltip | pick=Echoing Thunder | pick-type=
 p2-tip-mageblood | poe2 | poe2/UniqueMageblood | 760 | tooltip
 p2-tip-prism | poe2 | poe2/PrismOfBelief | 760 | tooltip
 p2-tip-metamorph | poe2 | poe2/ControlledMetamorphosisAdvanced | 760 | tooltip
