@@ -3,7 +3,7 @@ use super::bits::{keys, text_width, words};
 use super::look::*;
 use crate::places::{Placed as _, spot, word};
 use crate::widgets::tip_frame;
-use gpui::{AnyElement, Context, Div, ElementId, FontWeight, HighlightStyle, Render, SharedString, Stateful, StyledText, Window, div, prelude::*, px, rems};
+use gpui::{AnyElement, Context, Div, ElementId, FontWeight, HighlightStyle, Render, Rgba, SharedString, Stateful, StyledText, Window, div, prelude::*, px, rems};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Piece<'a> { Text(&'a str), Bold(&'a str), Keys(&'a str) }
@@ -47,7 +47,15 @@ fn line(text: &str) -> AnyElement {
     }
     div().flex().flex_wrap().items_center().gap_x(rems(0.25)).children(parts.into_iter().filter(|p| !p.is_empty()).map(|p| div().flex().flex_none().items_center().children(p))).into_any_element()
 }
-/// The help format of help-tip.ts: a blank line starts a paragraph, the first one is brighter, "- " starts a line of a list.
+/// The button a list line is about, in place of its dot: `{up \u{f00c}} **Must**: ...` is the green tick. `dim` has no frame.
+fn button(item: &str) -> Option<(Rgba, bool, char, &str)> {
+    let (ink, rest) = item.strip_prefix('{')?.split_once(' ')?;
+    let mut rest = rest.chars();
+    let sign = rest.next()?;
+    let (ink, framed) = match ink { "up" => (UP, true), "accent" => (ACCENT, true), "down" => (DOWN, true), "dim" => (DIM, false), _ => return None };
+    Some((ink, framed, sign, rest.as_str().strip_prefix("} ")?))
+}
+/// The help format of help-tip.ts: a blank line starts a paragraph, the first one is brighter, "- " starts a line of a list, with a button's sign or a dot.
 fn blocks(text: &str) -> Vec<Div> {
     let mut out: Vec<Div> = vec![];
     for part in text.split("\n\n") {
@@ -58,6 +66,9 @@ fn blocks(text: &str) -> Vec<Div> {
             let near = if item.is_some() == list && i > 0 { 3. } else { 5. };
             list = item.is_some();
             out.push(div().when(!first, |d| d.mt(px(near))).map(|d| match item {
+                Some(l) if let Some((ink, framed, sign, says)) = button(l) => d.flex().items_start().gap(px(7.))
+                    .child(div().flex().flex_none().items_center().justify_center().w(px(24.)).h(px(19.)).when(framed, |d| d.border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_2)).text_color(ink).child(icon(sign, px(11.))))
+                    .child(div().flex_1().min_w_0().child(line(says))),
                 Some(l) => d.flex().gap(px(6.)).child(div().flex_none().text_color(ACCENT).opacity(0.8).child("\u{2022}")).child(div().flex_1().min_w_0().child(line(l))),
                 None => d.when(!first, |d| d.text_color(DIM)).child(line(l)),
             }));
@@ -69,7 +80,7 @@ fn blocks(text: &str) -> Vec<Div> {
 struct Card { text: SharedString, rows: Vec<(SharedString, SharedString)> }
 impl Render for Card {
     fn render(&mut self, w: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let plain = words(&self.text);
+        let plain = words(&self.text.lines().map(|l| l.strip_prefix("- ").and_then(button).map_or_else(|| l.to_owned(), |b| format!("- {}", b.3))).collect::<Vec<_>>().join("\n"));
         // The keys' column is as wide as its longest.
         let wide = self.rows.iter().map(|(k, _)| k.split('+').map(|k| text_width(k.trim(), NUM, 11., w) + 15.).sum::<f32>()).fold(0f32, f32::max) * gpui::text_scale();
         tip_frame().debug_selector(|| "tip".into()).max_w(px(300.)).relative().children(spot(|| "hint")).children(word(|| plain.clone())).children(spot(|| format!("tip {plain}"))).children(blocks(&self.text))
