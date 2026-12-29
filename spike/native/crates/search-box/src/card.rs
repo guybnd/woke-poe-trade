@@ -90,8 +90,7 @@ impl SearchBox {
         let mut out = self.title_or_none(e, None, d);
         let titled = !out.is_empty();
         let table = d.is_some_and(|d| d.priced.is_some());
-        // A count's price is trade's: it's there before poe.ninja has any.
-        if let Some(d) = d.filter(|d| table || !d.counts.is_empty()) { out.push(self.price_rows(d, room, w, cx)); out.extend(d.conv.as_ref().map(|v| self.conv(v, e))) }
+        if let Some(d) = d.filter(|d| d.has_table()) { out.push(self.price_rows(d, room, w, cx)); out.extend(d.conv.as_ref().map(|v| self.conv(v, e))) }
         let own = d.and_then(|d| self.own_tip(e, d, room, w, cx));
         // What the table and the tooltip already say isn't said again.
         let sections: Vec<(usize, Section)> = c.sections.iter().enumerate().filter_map(|(i, s)| Some((i, unsaid(i, s, table, d.filter(|_| own.is_some()))?))).collect();

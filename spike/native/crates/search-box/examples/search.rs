@@ -138,8 +138,8 @@ mod play {
             let mut p = Play::new(&out, game, &public);
             if queries == ["--time"] { time(&mut p, game, &public); std::mem::forget(p); continue }
             let all: Vec<&str> = if !queries.is_empty() { queries.iter().map(String::as_str).collect() } else if game == "poe1" {
-                vec!["", "?", "headhunter", "mageblood", "divine", "leather belt", "lightning strike", "vaal grace", "watcher's eye", "the doctor", "craiceann", "fire resistance", "life gem", "50d/c", "vendor recipe", "shaper", "settings", "oriath", "boots", "zzqx"]
-            } else { vec!["", "?", "headhunter", "ingenuity", "fireball", "divine", "heavy belt", "iron rune", "waystone", "arbiter", "life", "voices", "zzqx"] };
+                vec!["", "?", "headhunter", "mageblood", "divine", "leather belt", "lightning strike", "vaal grace", "watcher's eye", "the doctor", "glimpse of chaos", "craiceann", "fire resistance", "life gem", "50d/c", "vendor recipe", "shaper", "settings", "oriath", "boots", "zzqx"]
+            } else { vec!["", "?", "headhunter", "ingenuity", "fireball", "divine", "heavy belt", "iron rune", "waystone", "arbiter", "life", "voices", "split personality", "from nothing", "zzqx"] };
             for q in all {
                 p.open(q, By::Click);
                 p.r.shot(&q.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect::<String>());
@@ -189,11 +189,11 @@ mod play {
         println!("{game} native: the box {} ms; with what it found {} ms", first.join(" "), took.join(" "));
     }
     /// The keys and the mouse.
-    /// One click asks trade for every count, and each gets its price.
+    /// One click asks trade for every version, and each gets its price.
     fn voices(p: &mut Play) {
         p.open("voices", By::Click);
         p.told.borrow_mut().clear();
-        p.r.click("count-1");
+        p.r.click("version-1");
         let asked: Vec<String> = p.told.borrow().iter().filter_map(|e| if let Event::Unid(n) = e { Some(n.clone()) } else { None }).collect();
         assert_eq!(asked, ["Voices, 4 sockets", "Voices, 3 sockets", "Voices, 2 sockets"], "the last asked for is looked up first");
         LOOKED.store(true, Relaxed);
