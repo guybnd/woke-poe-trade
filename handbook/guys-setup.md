@@ -9,7 +9,7 @@ On `E:\Git`. The old `E:\Git\woke` folder went with a failed drive on 29 Decembe
 | Path | What |
 | --- | --- |
 | `woke-poe-trade` | Main clone (holds the board's `.flux-store`). Never work in it directly. |
-| `woke-wt\<name>` | One git worktree per change: `git -C E:\Git\woke-poe-trade worktree add E:\Git\woke-wt\<name> -b <branch> origin/native-release-prep`. Never a separate clone. |
+| `woke-wt\<name>` | One git worktree per change: `git -C E:\Git\woke-poe-trade worktree add E:\Git\woke-wt\<name> -b <branch> origin/master`. Never a separate clone. |
 | your session's scratchpad | Logs, PR drafts, screenshots, mocks. Never loose in `E:\Git`. |
 | `woke-poe-trade\.claude\skills\pick-page` | The pick page tools: `scripts\pick-check.mjs`, `scripts\shot.mjs`, `assets\template.html`. |
 

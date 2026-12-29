@@ -39,7 +39,7 @@ const plain = (text, box) => [box.host, box.host?.split('@').pop(), box.work, bo
 function send (cwd, { args, to, onto, box, say }) {
   const git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
   const how = reach(box), [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'WOKE_FAR=1 bash'] : process.platform === 'linux' ? ['setsid', '--wait', 'bash'] : ['bash']
-  onto ??= git(['merge-base', 'origin/native-release-prep', 'HEAD'])
+  onto ??= git(['merge-base', 'origin/master', 'HEAD'])
   const was = sum(cwd)
   const commit = git(['commit-tree', was, '-p', onto, '-m', 'Check'])
   const name = `${path.basename(git(['rev-parse', '--show-toplevel'])).replace(/[^\w-]/g, '')}-${process.pid}`

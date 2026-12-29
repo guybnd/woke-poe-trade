@@ -53,7 +53,7 @@ So there are two shares, one for each app: `everybody` sets both to 100, `stop` 
 1. Master has the small `native-release.yml` that only refuses, and a `release.yml` and `discord-release.yml` that leave
    native's tags alone (branch `native-release-master`). GitHub starts by hand only what has a file there, and then runs
    the chosen branch's own.
-2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native 2.0.0"`:
+2. `gh workflow run native-release.yml --ref master -f words="publish native 2.0.0"`:
    GitHub builds and checks every file, signs the build record and keeps the files in a draft. Without the words it is
    a dry run that keeps nothing.
 3. `gh release download native-ahead-2.0.0 -D <folder>`, then `verify.mjs <folder> 2.0.0`, and the sums in SHA256SUMS.txt.
@@ -111,13 +111,13 @@ players report the same crash. The app sends nothing home: a fault is seen only 
 
 Merging a feature starts nothing on GitHub. The long run happens once, when a release is asked for:
 
-1. Everything that goes in is on `native-release-prep`, and the first line of `notes.md` names the new version.
+1. Everything that goes in is on `master`, and the first line of `notes.md` names the new version.
    `node tools/ready.mjs`, from `spike/native`, says in half a minute whether the run would stop before it compiles anything.
    The run looks at the same first, and stops for it.
-   A change for a release that has a branch of its own, `native-release-<version>`, is joined and never pushed by hand:
+   Only a release that must not take in what master got since has a branch of its own. A change for that branch, `native-release-<version>`, is joined and never pushed by hand:
    `node tools/join.mjs --into native-release-<version>`, from a branch that starts there. On 27 December 2026 a help line
    pushed by hand, 5 words too long, stopped the run of 2.0.3.
-2. `gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"`. GitHub builds that
+2. `gh workflow run native-release.yml --ref master -f words="publish native <version>"`. GitHub builds that
    version and runs every test. It takes the branch as it is at that moment: what lands later isn't in it. To take
    that in too, end the run with `gh run cancel <run>` and start it again. Without the words it is a dry run.
    Start nothing else on GitHub until it is done: this account gets about 20 machines at once, a release takes 5 of

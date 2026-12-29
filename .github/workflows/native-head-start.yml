@@ -1,10 +1,10 @@
 name: Native head start
 
-# A compiled copy of the native app that every branch can start from. The native app isn't on
-# master, and GitHub lets a branch read only its own saved builds and master's: without this, the
-# first run of each new native branch compiles everything from nothing (about 20 minutes).
+# A compiled copy of the native app that every branch can start from. GitHub lets a branch read only
+# its own saved builds and master's: without this, the first run of each new native branch compiles
+# everything from nothing (about 20 minutes).
 #
-# Builds the branch below as native-spike.yml on it does. The keys, the paths and the draw job's
+# Builds master as native-spike.yml does a branch. The keys, the paths and the draw job's
 # build line have to stay the same as there, or that workflow doesn't find the copy or builds it
 # again. Nothing is published.
 on:
@@ -20,7 +20,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NATIVE: native-release-prep
   # As in the draw job there: another value here, and it builds everything again.
   CARGO_PROFILE_QUICK_DEBUG: 'false'
 
@@ -40,7 +39,6 @@ jobs:
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       with:
-        ref: ${{ env.NATIVE }}
         persist-credentials: false
     - id: at
       run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -52,7 +50,7 @@ jobs:
           spike/native/target
         key: dated-${{ matrix.job }}-${{ hashFiles('spike/native/Cargo.lock') }}-${{ steps.at.outputs.sha }}
         restore-keys: dated-${{ matrix.job }}-
-    # Nothing new on the branch: the copy is there, and reading it just now keeps it from expiring.
+    # Nothing new on master: the copy is there, and reading it just now keeps it from expiring.
     - if: steps.saved.outputs.cache-hit != 'true'
       run: node tools/keep-dates.mjs
     - if: steps.saved.outputs.cache-hit != 'true' && matrix.job == 'check'
