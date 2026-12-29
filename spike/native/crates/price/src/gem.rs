@@ -12,6 +12,23 @@ pub struct VersionFields {
     quality: Option<FilterNumeric>,
     corrupted: Option<CorruptedFilter>,
     imbued: bool,
+    vaal: GemVaal,
+}
+
+/// This search for the gem's normal form, or for its Vaal one.
+pub(crate) fn form(now: &SearchFilter, base: &BaseType, vaal: Option<&BaseType>, is_vaal: bool) -> SearchFilter {
+    let named = |b: &BaseType| SearchFilter { base_type: Some(b.name.clone()), base_type_trade: Some(b.name.clone()), ..SearchFilter::default() };
+    let mut exact = now.clone();
+    let is_named = |vaal: &BaseType| now.base_type.as_deref() == Some(vaal.name.as_str());
+    match (is_vaal, vaal, &mut exact.sub) {
+        (true, Some(_), Some(sub)) => sub.disabled = false,
+        (true, Some(vaal), sub) => if !is_named(vaal) { *sub = Some(Box::new(SubSearch { search: named(vaal), disabled: false })) },
+        (false, _, Some(sub)) => sub.disabled = true,
+        // The copied gem's own name is its Vaal form: the normal one by name.
+        (false, Some(vaal), _) => if is_named(vaal) { exact = named(base) },
+        _ => {}
+    }
+    exact
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -28,30 +45,23 @@ pub struct Version<'a> {
 impl VersionFields {
     pub fn of(f: &ItemFilters) -> VersionFields {
         VersionFields {
-            exact: f.search_exact.clone(), relaxed: f.search_relaxed.clone(), level: f.gem_level, quality: f.quality, corrupted: f.corrupted, imbued: f.imbued_gem,
+            exact: f.search_exact.clone(), relaxed: f.search_relaxed.clone(), level: f.gem_level, quality: f.quality, corrupted: f.corrupted, imbued: f.imbued_gem, vaal: f.gem_vaal,
         }
     }
+    pub(crate) fn level(&self) -> Option<FilterNumeric> { self.level }
+    pub(crate) fn quality(&self) -> Option<FilterNumeric> { self.quality }
+    pub(crate) fn is_form(&self, forms: Option<&(std::sync::Arc<BaseType>, std::sync::Arc<BaseType>)>) -> bool { forms.is_some_and(|(b, v)| form(&self.exact, b, Some(v), true) == self.exact) }
     pub fn put(self, f: &mut ItemFilters) {
+        f.gem_vaal = self.vaal;
         (f.search_exact, f.search_relaxed, f.gem_level) = (self.exact, self.relaxed, self.level);
         (f.quality, f.corrupted, f.imbued_gem) = (self.quality, self.corrupted, self.imbued);
     }
     /// At least the version's level and quality, whose cheapest listings are that
     /// version, corrupted or not.
     pub fn searching(f: &ItemFilters, v: &Version) -> VersionFields {
-        let named = |b: &BaseType| SearchFilter { base_type: Some(b.name.clone()), base_type_trade: Some(b.name.clone()), ..SearchFilter::default() };
-        let mut exact = f.search_exact.clone();
-        let is_named = |vaal: &BaseType| f.search_exact.base_type.as_deref() == Some(vaal.name.as_str());
-        match (v.is_vaal, v.vaal, &mut exact.sub) {
-            (true, Some(_), Some(sub)) => sub.disabled = false,
-            (true, Some(vaal), sub) => if !is_named(vaal) { *sub = Some(Box::new(SubSearch { search: named(vaal), disabled: false })) },
-            (false, _, Some(sub)) => sub.disabled = true,
-            // The copied gem's own name is its Vaal form: the normal one by name.
-            (false, Some(vaal), _) => if is_named(vaal) { exact = named(v.base) },
-            _ => {}
-        }
         let at_least = |value: f64, from: f64| FilterNumeric { value, max: None, disabled: value <= from, suggested: false };
         VersionFields {
-            exact, relaxed: None, level: Some(at_least(v.level, 1.)),
+            exact: form(&f.search_exact, v.base, v.vaal, v.is_vaal), relaxed: None, vaal: GemVaal::default(), level: Some(at_least(v.level, 1.)),
             // Empower, Enlighten and Enhance have no quality box: none is added.
             quality: (f.quality.is_some() || v.quality > 0.).then(|| at_least(v.quality, 0.)),
             corrupted: Some(CorruptedFilter { search: if v.corrupted { CorruptedSearch::Corrupted } else { CorruptedSearch::NotCorrupted }, twice: false }),

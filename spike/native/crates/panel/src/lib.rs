@@ -67,6 +67,7 @@ mod tooltip;
 mod tooltip_add;
 mod tooltip_bar;
 mod tooltip_box;
+mod tooltip_gem;
 mod tooltip_item;
 mod tooltip_line;
 mod tooltip_map;
@@ -281,6 +282,7 @@ impl Panel {
         panel.seller = panel.kit.player().seller;
         panel.ceilings = panel.start_ceilings();
         panel.pick_quality();
+        panel.pick_gem();
         panel.lay_out();
         panel.reroll();
         panel

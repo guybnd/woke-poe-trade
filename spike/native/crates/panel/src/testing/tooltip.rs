@@ -10,7 +10,7 @@ const NONE: Modifiers = Modifiers { control: false, alt: false, shift: false, pl
 pub(crate) fn draw(o: &mut Open) { for _ in 0..3 { o.cx.run_until_parked(); o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
 /// An item in the new look, its mods' tiers known.
 pub(crate) fn styled<'a>(game: Game, name: &str, cx: &'a mut TestAppContext) -> Open<'a> { styled_text(game, &item(game, name), cx) }
-fn styled_text<'a>(game: Game, text: &str, cx: &'a mut TestAppContext) -> Open<'a> {
+pub(crate) fn styled_text<'a>(game: Game, text: &str, cx: &'a mut TestAppContext) -> Open<'a> {
     let mut o = open(game, text, empty(), move |p, _| { let _ = p.kit.tiers.set(woke_price::actions::Tiers::load(&public().join("data"), game).unwrap()); p }, cx);
     o.cx.simulate_resize(size(px(700.), px(1800.)));
     o.step("tooltip");
@@ -36,7 +36,7 @@ pub(crate) fn click(o: &mut Open, at: Point<Pixels>, button: MouseButton) {
     o.cx.simulate_mouse_up(at, button, NONE);
     draw(o);
 }
-fn drag(o: &mut Open, from: Point<Pixels>, to: Point<Pixels>, button: MouseButton) {
+pub(crate) fn drag(o: &mut Open, from: Point<Pixels>, to: Point<Pixels>, button: MouseButton) {
     o.cx.simulate_mouse_move(from, None, NONE);
     o.cx.simulate_mouse_down(from, button, NONE);
     for k in [0.5, 1.] { o.cx.simulate_mouse_move(point(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k), Some(button), NONE); draw(o) }
@@ -221,7 +221,7 @@ fn the_words_of_the_plate(cx: &mut TestAppContext) {
 /// Off by default, and what the tooltip can't draw keeps the usual layout with it on.
 #[gpui::test]
 fn only_when_it_is_on_and_fits(cx: &mut TestAppContext) {
-    for (game, own, others) in [(Game::Poe1, "rare-ring", &["gem-transfigured", "rare-unid-gloves", "currency-divine", "magic-flask", "rare-cluster-large"][..]), (Game::Poe2, "RareRingResLife", &["UnidentifiedUnique", "SkillGemSockets", "CharmQuality"][..])] {
+    for (game, own, others) in [(Game::Poe1, "rare-ring", &["rare-unid-gloves", "currency-divine", "magic-flask", "rare-cluster-large"][..]), (Game::Poe2, "RareRingResLife", &["UnidentifiedUnique", "CharmQuality"][..])] {
         let mut o = open(game, &item(game, own), empty(), |p, _| p, cx);
         draw(&mut o);
         assert!(spot(&mut o, "tip-bar").is_none() && o.panel.read_with(o.cx, |p, _| !p.as_tooltip()), "{game:?}");
@@ -314,7 +314,7 @@ fn corruption_has_its_own_list(cx: &mut TestAppContext) {
 
 const MAPS: [(Game, &str, &str, &str); 2] = [(Game::Poe1, "map-rare-t16-deadly", "Hexproof", "two Unique Bosses"), (Game::Poe2, "RareWaystoneT15Corrupted", "Stun Buildup", "Flask Charges")];
 fn state(o: &Open, id: RowId) -> woke_price::maps::State { o.panel.read_with(o.cx, |p, _| woke_price::maps::strip::state_of(p.row(id).unwrap())) }
-fn sent(o: &Open) -> serde_json::Value { o.panel.read_with(o.cx, |p, _| woke_price::trade::request::search_request(&p.data, &p.preset().filters, p.stats()).unwrap()) }
+pub(crate) fn sent(o: &Open) -> serde_json::Value { o.panel.read_with(o.cx, |p, _| woke_price::trade::request::search_request(&p.data, &p.preset().filters, p.stats()).unwrap()) }
 
 /// A click wants a map's mod, a middle click leaves it out, its chip goes from one to the other, and the x takes the line away.
 #[gpui::test]

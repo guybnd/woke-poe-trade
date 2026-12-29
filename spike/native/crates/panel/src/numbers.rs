@@ -16,7 +16,7 @@ use woke_ui::widgets::tip;
 
 /// The header's numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Num { Links, MapTier, AreaLevel, SentinelCharge, Sockets, Uses, ItemLevel, RequiredLevel, Stock, WhiteSockets, GemLevel, Quality, Red, Green, Blue }
+pub enum Num { Links, MapTier, AreaLevel, SentinelCharge, Sockets, Uses, ItemLevel, RequiredLevel, Stock, WhiteSockets, GemLevel, /** A gem's levels without corruption. */ OwnLevel, /** Those from it. */ VaalLevel, Quality, Red, Green, Blue }
 
 impl Num {
     /// The mod row a box stands for.
@@ -43,7 +43,7 @@ impl Num {
             Num::RequiredLevel => limit::REQUIRED_LEVEL,
             Num::GemLevel => limit::GEM_LEVEL,
             Num::Quality => limit::QUALITY,
-            Num::SentinelCharge | Num::Stock => return None,
+            Num::SentinelCharge | Num::Stock | Num::OwnLevel | Num::VaalLevel => return None,
         })
     }
 }
@@ -88,6 +88,7 @@ impl Panel {
             Num::Stock => f.stack_size,
             Num::WhiteSockets => f.white_sockets,
             Num::GemLevel => f.gem_level,
+            Num::OwnLevel | Num::VaalLevel => return self.gem_part(n),
             Num::Quality => f.quality,
             Num::Red => f.socket_colours.map(|c| c[0]),
             Num::Green => f.socket_colours.map(|c| c[1]),
@@ -109,6 +110,13 @@ impl Panel {
             }
             return;
         }
+        if matches!(n, Num::OwnLevel | Num::VaalLevel) {
+            let Some(mut now) = self.num(n) else { return };
+            change(&mut now);
+            return self.set_gem_part(n, now.max.unwrap_or(now.value));
+        }
+        // One number: its other end goes along.
+        let just = self.is_just(n);
         let top = asks_top_tier(&self.preset().filters);
         let f = &mut self.preset_mut().filters;
         let at = match n {
@@ -127,9 +135,13 @@ impl Panel {
                 if let Some(c) = &mut f.socket_colours { change(&mut c[i]) }
                 return;
             }
-            Num::Sockets | Num::Uses => return,
+            Num::Sockets | Num::Uses | Num::OwnLevel | Num::VaalLevel => return,
         };
-        if let Some(at) = at { change(at) }
+        if let Some(at) = at {
+            let was = at.value;
+            change(at);
+            if just { if at.value == was && let Some(m) = at.max { at.value = m } at.max = Some(at.value) }
+        }
         let now = asks_top_tier(&self.preset().filters);
         if now != top {
             top_tier_changed(self.preset_mut(), now);
@@ -185,6 +197,8 @@ impl Panel {
     /// Changing a number switches it on.
     pub(crate) fn set_number(&mut self, id: NumberBox, v: Option<f64>, cx: &mut Context<Self>) {
         match id {
+            // Below 0 where corruption took a level.
+            NumberBox::Head(Num::VaalLevel, _) => if let Some(v) = v { self.set_gem_part(Num::VaalLevel, v) },
             NumberBox::Head(n, max) => {
                 let top = self.ceiling(n);
                 self.edit_num(n, |f| {
@@ -232,6 +246,7 @@ impl Panel {
         self.ceilings.get(&n).copied().unwrap_or(f64::INFINITY)
     }
     fn nudge(&mut self, n: Num, max: bool, by: f64, cx: &mut Context<Self>) {
+        if n == Num::VaalLevel { let v = self.num(n).map(|f| f.value + by); return self.set_number(NumberBox::Head(n, false), v, cx) }
         let top = self.ceiling(n);
         let push = self.as_tooltip();
         self.edit_num(n, |f| {
@@ -291,7 +306,7 @@ impl Panel {
         let y = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
         if y != 0. { self.step(NumberBox::Bulk, y > 0., cx) }
     }
-    pub(crate) fn switch_num(&mut self, n: Num, cx: &mut Context<Self>) { self.edit_num(n, |f| f.disabled = !f.disabled); self.changed(cx) }
+    pub(crate) fn switch_num(&mut self, n: Num, cx: &mut Context<Self>) { if self.switch_gem(n, cx) { return } self.edit_num(n, |f| f.disabled = !f.disabled); self.changed(cx) }
     /// A header number turns on as it's clicked or tabbed into.
     pub(crate) fn enter_box(&mut self, id: NumberBox, cx: &mut Context<Self>) {
         let NumberBox::Head(n, _) = id else { return };
@@ -434,6 +449,8 @@ impl Panel {
             Num::GemLevel => "Level:",
             Num::Quality => "Quality:",
             Num::Red => "R", Num::Green => "G", Num::Blue => "B",
+            // Lines of the tooltip look, never a chip.
+            Num::OwnLevel | Num::VaalLevel => return None,
         }.trim_end_matches(':');
         let help = match n {
             Num::Sockets => "Augmentable sockets, for runes and soul cores.\nClick to turn on or off. Scroll or type to change it.",

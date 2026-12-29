@@ -25,10 +25,12 @@ impl Panel {
         // The buttons beside it need the room.
         let said = map.map_or_else(|| self.counted().replace(" of ", "/").replace(" mods", "").replace(" mod", ""), |(n, of)| format!("{n}/{of}"));
         let room = self.tip_wide() - super::frame::text_width(&said, px(13.), window) - super::frame::text_width("+ Add a mod", px(13.), window) - 54.;
-        let right = match self.farm_parts(room, window, cx) { Some(farms) => farms, None => self.base_parts(cx).into_iter().chain(self.roll_parts(cx)).collect() };
+        let gem = self.gem_parts(cx);
+        let is_gem = gem.is_some();
+        let right = match self.farm_parts(room, window, cx).or(gem) { Some(parts) => parts, None => self.base_parts(cx).into_iter().chain(self.roll_parts(cx)).collect() };
         div().marked("tip-bar").w(px(self.tip_wide())).h(px(BAR)).flex().items_center().bg(CHIP_GROUND).border_y_1().border_color(CHIP_LINE).label(px(13.)).text_color(DIM).whitespace_nowrap()
             // Nothing to tick on one known by its name.
-            .children((said != "No").then(|| div().marked("all").flex().items_center().gap(px(5.)).h_full().px(px(10.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).text_color(if none { DIM } else { FG })
+            .children((said != "No" && !is_gem).then(|| div().marked("all").flex().items_center().gap(px(5.)).h_full().px(px(10.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).text_color(if none { DIM } else { FG })
                 .child(glyph).child(said).tooltip(tip(if none { "Tick the mods back" } else { "Untick every mod" }))
                 .on_click(cx.listener(move |this, _, _, cx| if tablet { this.toggle_tablet(cx) } else if map.is_some() { this.toggle_plain(cx) } else { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
             .children(self.can_add().then(|| self.opens(super::tooltip::Pop::Add, div().marked("tip-add-button").flex().items_center().h_full().px(px(6.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child("+ Add a mod"), cx)))
@@ -39,7 +41,8 @@ impl Panel {
     pub(crate) fn tooltip_extras(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         if let Some(chip) = &self.filter_chip { chip.update(cx, |c, _| c.within = self.frame.reach()) }
         let shown = [Num::Quality, Num::MapTier, Num::ItemLevel, Num::RequiredLevel, Num::Links, Num::Sockets];
-        let nums: Vec<AnyElement> = Num::CHIPS.into_iter().filter(|n| !shown.contains(n)).chain(Num::COLOURS).filter_map(|n| self.num_chip(n, false, window, cx)).collect();
+        let gem = self.gem_tip().is_some();
+        let nums: Vec<AnyElement> = Num::CHIPS.into_iter().filter(|n| !shown.contains(n) && !(gem && *n == Num::GemLevel)).chain(Num::COLOURS).filter_map(|n| self.num_chip(n, false, window, cx)).collect();
         let quality = (self.num(Num::Quality).is_some() && !self.item.raw_text.contains("\nQuality")).then(|| self.num_chip(Num::Quality, false, window, cx)).flatten();
         let mut out: Vec<AnyElement> = self.search_tabs(cx).into_iter().chain(self.map_extras(cx)).chain(self.odd_switches(false, cx)).chain(self.header_facts(cx)).chain(nums).chain(quality).collect();
         out.extend(self.filter_chip.clone().map(|c| c.into_any_element()));

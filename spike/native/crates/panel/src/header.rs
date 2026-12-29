@@ -207,7 +207,8 @@ impl Panel {
                 .on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());
         }
         let exact = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };
-        if let Some(sub) = &exact.sub {
+        // A gem in the tooltip look has its Vaal form in the bar.
+        if let Some(sub) = exact.sub.as_ref().filter(|_| self.gem_tip().is_none_or(|g| g.form().is_none())) {
             let name = sub.search.name.clone().or_else(|| sub.search.base_type.clone()).unwrap_or_default();
             out.push(chip("sub", !sub.disabled).child(name).on_click(cx.listener(|this, _, _, cx| {
                 let f = &mut this.preset_mut().filters;

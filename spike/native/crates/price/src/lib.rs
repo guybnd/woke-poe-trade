@@ -10,6 +10,7 @@ pub mod look;
 pub mod odd;
 pub mod saved_search;
 pub mod gem;
+pub mod vaal_gem;
 pub mod maps;
 pub mod suggest;
 pub mod tables;

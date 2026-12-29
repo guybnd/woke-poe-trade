@@ -66,6 +66,7 @@ impl Panel {
         let tablet = self.tablet_tip();
         // A tablet's mods are lines of its search, and its sides aren't searched.
         let slots = tip_now.slots.filter(|_| tablet.is_none());
+        let gem = self.gem_tip();
         self.find_map_rows();
         self.tooltip.cells.borrow_mut().clear();
         // Each section's rows, a side with each.
@@ -74,11 +75,17 @@ impl Panel {
             let rows = self.tablet_rows(f, &tip_now, alt, window, cx);
             sections.extend([Part::Implicits, Part::Mods, Part::Mods].into_iter().zip(rows).filter(|s| !s.1.is_empty()).map(|(p, rows)| (p, rows.into_iter().map(|r| (None, Drawn::Line(Box::new(r)))).collect())));
         }
+        if let Some(g) = &gem {
+            let rows = self.gem_rows(g, alt, window, cx);
+            sections.extend(rows.into_iter().map(|(p, rows)| (p, rows.into_iter().map(|r| (None, Drawn::Line(Box::new(r)))).collect())));
+        }
         for (part, lines) in tip_now.sections.iter().filter(|_| tablet.is_none()) {
             let mut rows = vec![];
             for l in lines {
                 let f = l.row.map(|at| self.stats()[at].head().clone());
                 if f.as_ref().is_some_and(|f| gone.contains(&f.id)) { continue }
+                // A gem's own numbers are drawn above; what else it says isn't searched.
+                if gem.is_some() && f.as_ref().is_none_or(woke_price::vaal_gem::is_gem_sockets) { continue }
                 let side = l.side;
                 if l.words == Words::Group && let Some(FilterOrGroup::Group(g)) = l.row.map(|at| self.stats()[at].clone()) { rows.push((side, Drawn::Whole(self.stat_group(&g, false, window, cx)))); continue }
                 rows.push((side, Drawn::Line(Box::new(self.tip_row(l, f.as_ref(), *part, alt, window, cx)))));
@@ -98,7 +105,7 @@ impl Panel {
         let mut open: Vec<_> = if tablet.is_some() { vec![] } else { self.picked_slots(&tip_now) }.into_iter().chain(added).map(|r| (None, Drawn::Line(Box::new(r)))).chain(boxes.into_iter().map(|b| (None, Drawn::Group(Box::new(b))))).collect();
         // Under the suffixes there is room for their heading, held Alt or not: no line moves with it.
         if !open.is_empty() && slots.is_some() { open.insert(0, (None, Drawn::Whole(div().h(px(17.)).into_any_element()))) }
-        let more: Vec<_> = self.gone_line(cx).into_iter().chain(self.more_filters(if tablet.is_some() { 0 } else { tip_now.hidden }, cx)).map(|el| (None, Drawn::Whole(el))).collect();
+        let more: Vec<_> = self.gone_line(cx).into_iter().chain(self.more_filters(if tablet.is_some() || gem.is_some() { 0 } else { tip_now.hidden }, cx)).map(|el| (None, Drawn::Whole(el))).collect();
         if !open.is_empty() || !more.is_empty() {
             match sections.iter_mut().find(|s| s.0 == Part::Mods) { Some(s) => s.1.extend(open.into_iter().chain(more)), None => sections.push((Part::Mods, open.into_iter().chain(more).collect())) }
         }
@@ -144,6 +151,7 @@ impl Panel {
 
     /// Whose pictures its plate and lines are, and the colour of its edge without them.
     fn plate_kind(&self) -> (&'static str, u32) {
+        if self.gem_tip().is_some() { return ("gem", 0x1ba29b) }
         match self.item.rarity { Some(ItemRarity::Unique) => ("unique", 0xaf6025), Some(ItemRarity::Rare) => ("rare", 0xffff77), Some(ItemRarity::Magic) => ("magic", 0x8888ff), _ => ("normal", 0xc8c8c8) }
     }
 
@@ -158,6 +166,7 @@ impl Panel {
     fn name_plate(&mut self, wide: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let kind = self.plate_kind();
         let name = self.given_name();
+        if self.gem_tip().is_some() { return self.gem_plate(name, wide, window) }
         let size = [18., 17., 16., 15., 14.].into_iter().find(|s| text_width(&name, px(*s), window) < wide - 90.).unwrap_or(13.);
         div().marked("plate").relative().w(px(wide)).h(px(PLATE)).pt(px(6.)).flex().flex_col().items_center()
             .child(item_bar::name_bar(Some(kind.0), true, self.data.is_poe2(), c(kind.1)))
@@ -266,7 +275,7 @@ impl Panel {
         let id = f.map(|f| LineId::Row(f.id));
         let reach = id.filter(|_| on).and_then(|id| self.reach_of(id));
         TipRow {
-            id, words, on, not, any: false, nums, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
+            id, words, on, not, any: false, nums, exact: false, after: None, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
             tags: skill_picture(l, part).into_iter().chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: Some(ranges.join(", ")).filter(|r| alt && !r.is_empty()),
@@ -440,7 +449,7 @@ impl Panel {
         }
         let mut right = vec![];
         if let Some(l) = self.item.item_level { right.push(fact(Some(Num::ItemLevel), "iLvl".into(), show_number(l), cx)) }
-        if let Some(line) = self.item.raw_text.lines().find_map(|l| l.trim().strip_prefix("Sockets: ")) {
+        if self.gem_tip().is_none() && let Some(line) = self.item.raw_text.lines().find_map(|l| l.trim().strip_prefix("Sockets: ")) {
             let groups: Vec<Vec<char>> = line.to_lowercase().split(' ').map(|g| g.chars().filter(|c| "rgbwas".contains(*c)).collect()).filter(|g: &Vec<char>| !g.is_empty()).collect();
             if self.data.is_poe2() { if !self.has_extra_sockets() { right.push(fact(Some(Num::Sockets), "Sockets".into(), groups.len().to_string(), cx)) } }
             else {
@@ -454,14 +463,18 @@ impl Panel {
     fn corrupted_word(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let k = self.preset().filters.corrupted?;
         let own = if k.twice { "Twice Corrupted" } else { "Corrupted" };
+        let gem = self.gem_tip().is_some();
         let (words, ink, on) = match k.search {
             CorruptedSearch::NotCorrupted => ("Not Corrupted", LABEL_INK, true),
+            // Of a gem the two are two searches.
+            CorruptedSearch::Corrupted if gem => (if self.preset().filters.gem_vaal.twice { "Twice Corrupted" } else { "Corrupted" }, MOD_CORRUPTED, true),
             CorruptedSearch::Corrupted => (own, MOD_CORRUPTED, true),
             CorruptedSearch::Any if self.item.is_corrupted => (own, MOD_CORRUPTED, false),
             CorruptedSearch::Any => ("Corrupted or not", c(0x7a6a4c), false),
         };
         Some(word("corrupted", on).text_color(ink).children(places::word(|| words)).child(words)
                 .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(g) = this.gem_tip() { g.next_word(this.preset_mut()); return this.changed(cx) }
                     if let Some(k) = &mut this.preset_mut().filters.corrupted {
                         k.search = match k.search { CorruptedSearch::Any => CorruptedSearch::Corrupted, CorruptedSearch::Corrupted => CorruptedSearch::NotCorrupted, CorruptedSearch::NotCorrupted => CorruptedSearch::Any };
                     }

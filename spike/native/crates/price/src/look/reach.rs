@@ -112,7 +112,7 @@ impl Panel<'_> {
         let best = self.wheel_top(f);
         let mut own = r.plain.filter(|_| by != 1.).map(|p| (up(p.min), up(p.max))).or(r.bounds.map(|b| (b.min, b.max)));
         if let Some(o) = &mut own && tiers.len() < 2 && let Some(b) = best.filter(|b| *b > o.1) { o.1 = b }
-        let goes = if is_socket_box(f) { Goes::To(limit::SOCKETS) } else if is_uses_box(f) { Goes::To(limit::USES) } else if is_empty_row(f) { Goes::To(3.) } else if r.better == Some(-1) { Goes::Down } else { Goes::Up };
+        let goes = if is_socket_box(f) { Goes::To(limit::SOCKETS) } else if is_uses_box(f) { Goes::To(limit::USES) } else if crate::vaal_gem::is_gem_sockets(f) { Goes::To(limit::SOCKETS) } else if is_empty_row(f) { Goes::To(3.) } else if r.better == Some(-1) { Goes::Down } else { Goes::Up };
         let value = if raised == by { r.value } else { (r.value / by).ceil() };
         Some(Reach::new(own, value, tiers, [r.min, r.max], r.dp, goes))
     }

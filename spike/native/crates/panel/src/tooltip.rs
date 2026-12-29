@@ -76,6 +76,8 @@ pub(crate) struct Tooltip {
     pub skills_asked: bool,
     /// What each mod of a tablet was before all were switched off.
     pub tablet_was: Vec<(usize, woke_price::maps::tablet::Want)>,
+    /// The gem in hand: what it is searched as, and what a Vaal Orb can do to it.
+    pub gem: Option<Rc<woke_price::vaal_gem::VaalGem>>,
     /// Lines taken off with their x.
     pub gone: Vec<RowId>,
 }
@@ -90,11 +92,12 @@ impl Panel {
     pub(crate) fn wear_tooltip(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.kit.player().tooltip_look == on && self.tooltip.style.is_none() { return }
         // Nothing stays changed that only that look can show.
-        if !on { self.with_catalyst(cx); self.put_back(cx); self.tooltip.pop = None }
+        if !on { self.with_catalyst(cx); self.put_back(cx); self.leave_gem(); self.tooltip.pop = None }
         let mut player = self.kit.player();
         player.tooltip_look = on;
         self.kit.set_player(player);
         self.tooltip.style = None;
+        self.pick_gem();
         cx.emit(super::PanelEvent::Tooltip(on));
         self.changed(cx);
     }
@@ -107,7 +110,8 @@ impl Panel {
         // One from a list or a search box, known by its name.
         let named = it.raw_text == woke_price::filters::presets::VIRTUAL;
         let odd = it.is_unidentified && !named || it.mods_lost || !f.influences.is_empty() || f.picker.is_some() || f.mageblood.is_some();
-        (gear || map || self.maps.tablet_facts.is_some()) && !odd && (named || it.raw_text.contains("--------"))
+        let gem = it.category == Some(Gem) && it.info.gem.is_some() && self.presets.active != "filters.preset_bulk" && !self.by_exchange();
+        (gear || map || gem || self.maps.tablet_facts.is_some()) && !odd && (named || it.raw_text.contains("--------"))
     }
     pub(crate) fn alt_held(&self, w: &Window) -> bool { self.tooltip.alt.unwrap_or_else(|| w.modifiers().alt) }
 
@@ -159,6 +163,8 @@ impl Panel {
             LineId::Group(g) => self.group_reach(g),
             LineId::Head(n) => {
                 let v = self.num(n)?.value;
+                // What one corruption does, or two.
+                if n == super::numbers::Num::VaalLevel { return Some(Reach::count(-2., 2., v)) }
                 let most = self.ceiling(n);
                 let mut r = Reach::count(if n == super::numbers::Num::Quality { 0. } else { 1. }, if most.is_finite() { most } else { v * 1.25 + 2. }, v);
                 // The level needed is asked as at most.

@@ -125,7 +125,8 @@ impl Panel {
         let keys = Keys { ctrl: what == "only", alt: what == "not" };
         match (what, id) {
             // The tooltip look: on, with Alt held, with the mouse on a line, with a number's box open.
-            ("tooltip", _) => { self.tooltip.style = Some(text != "off"); self.changed(cx) }
+            ("tooltip", _) => { self.tooltip.style = Some(text != "off"); self.pick_gem(); self.changed(cx) }
+            ("vaal", _) => self.vaal_step(text, cx),
             ("catalyst", _) => self.turn_catalyst(cx),
             ("alt", _) => { self.tooltip.alt = Some(text != "off"); cx.notify() }
             ("hover", Some(id)) => { self.tooltip.hover = Some(id); cx.notify() }

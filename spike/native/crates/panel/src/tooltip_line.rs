@@ -33,6 +33,10 @@ pub(crate) struct TipRow {
     pub any: bool,
     /// Its min and max; none for a line without a number.
     pub nums: Option<[Option<f64>; 2]>,
+    /// Just its min, and no more: "= 19".
+    pub exact: bool,
+    /// What stands right after its words: a gem's sockets.
+    pub after: Option<Tag>,
     pub reach: Option<Reach>,
     pub value: Option<f64>,
     /// One of the mods of the total over it.
@@ -50,7 +54,7 @@ pub(crate) struct TipRow {
 }
 impl TipRow {
     pub fn plain(words: Vec<Span>) -> TipRow {
-        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, reach: None, value: None, part: false, indent: 18., named: None, skill: None, help: None, head: false }
+        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, exact: false, after: None, reach: None, value: None, part: false, indent: 18., named: None, skill: None, help: None, head: false }
     }
     pub fn shows_numbers(&self) -> bool { self.on && !self.not && self.nums.is_some() }
     /// Picked or not: the column stays where it is as a line is clicked. One end alone stands in the first place.
@@ -77,20 +81,21 @@ fn seat(row: &TipRow, wide: f32, at: f32, w: &Window) -> (Rc<Rich>, f32) {
         let spans: Vec<Span> = row.words.iter().map(|s| { let size = s.face.size * size / LINE_FACE.size; Span { face: Face { size, lead: LINE * gpui::text_scale() / size, ..s.face }, ..s.clone() } }).collect();
         lay(&spans, strut, most, false, w)
     };
+    let more = row.after.as_ref().map_or(0., |a| a.0);
     let tags: f32 = row.tags.iter().map(|t| t.0 + 5.).sum();
     let left = (18. + tags).max(row.indent);
     // The same whether it is picked or not: a click doesn't move or wrap the words.
     let right = if row.nums.is_some() && !row.head { at } else { wide - row.ranges.as_ref().map_or(4., |r| range_width(r, w) + 10.) } - 6.;
     let one = LINE * gpui::text_scale() * 1.5;
     // On one line if a slightly smaller text gets it there.
-    let most = wide - 108.;
+    let most = wide - 108. - more;
     let mut size = 15.;
     let mut text = sized(size, most);
     if text.h > one && let Some((s, t)) = [14.5, 14., 13.5].into_iter().map(|s| (s, sized(s, most))).find(|t| t.1.h < one) { (size, text) = (s, t) }
     let high = text.h;
     loop {
-        let x = (wide - text.w) / 2.;
-        let (need, room) = (left - x, right - (x + text.w));
+        let x = (wide - text.w - more) / 2.;
+        let (need, room) = (left - x, right - (x + text.w + more));
         if need <= room { return (Rc::new(text), x + need.max(room.min(0.))) }
         if size <= if high > one { 12.5 } else { 11.5 } { break }
         size -= 0.5;
@@ -99,7 +104,7 @@ fn seat(row: &TipRow, wide: f32, at: f32, w: &Window) -> (Rc<Rich>, f32) {
     }
     // It wraps between what stands at its ends.
     let text = sized(size, (right - left).max(120.));
-    let x = left + (right - left - text.w).max(0.) / 2.;
+    let x = left + (right - left - text.w - more).max(0.) / 2.;
     (Rc::new(text), x)
 }
 
@@ -109,6 +114,7 @@ impl Panel {
         let (text, x) = seat(&row, wide, at, window);
         let high = text.h.max(LINE);
         let tags = std::mem::take(&mut row.tags);
+        let after = row.after.take().map(|(_, art)| div().absolute().left(px(x + text.w)).top(px((high - LINE) / 2.)).child(art));
         let id = row.id;
         let pointed = matches!((id, self.tooltip.hover), (Some(LineId::Row(a)), Some(b)) if a == b);
         let held = matches!(self.drag, Some(super::Drag::Along { id: d, moved: true, .. }) if Some(d) == id);
@@ -130,13 +136,13 @@ impl Panel {
         let mut left = 18.;
         let tags = tags.into_iter().map(|(w, tag)| { let at = left; left += w + 5.; div().absolute().left(px(at)).top_0().h(px(LINE)).flex().items_center().child(tag) }).collect::<Vec<_>>();
         let ranges = row.ranges.as_ref().map(|r| div().marked(("tip-range", name.1)).absolute().right(px(6.)).top_0().h(px(LINE)).flex().items_center().num(px(11.5)).text_color(c(0x77705f)).whitespace_nowrap().children(places::word(|| format!("range {r}"))).child(r.clone()));
-        let bar = row.reach.as_ref().filter(|_| numbers).map(|r| roll_bar(r, row.nums.unwrap_or_default(), row.value, pointed || held));
+        let bar = row.reach.as_ref().filter(|_| numbers).map(|r| roll_bar(r, match row.nums.unwrap_or_default() { [min, _] if row.exact => [min, min], n => n }, row.value, pointed || held));
         let nums = id.filter(|_| numbers).map(|id| {
             let top = high - (LINE + 18.) / 2.;
             // An empty max would cover the range: with Alt it is in the box the number opens.
-            self.line_numbers(id, row.nums.unwrap_or_default(), alt && row.ranges.is_some() || matches!(id, LineId::Head(super::numbers::Num::RequiredLevel | super::numbers::Num::Uses)), pointed || held, window, cx).absolute().left(px(at)).top(px(top))
+            self.line_numbers(id, row.nums.unwrap_or_default(), row.exact, alt && row.ranges.is_some() || matches!(id, LineId::Head(super::numbers::Num::RequiredLevel | super::numbers::Num::Uses)), pointed || held, window, cx).absolute().left(px(at)).top(px(top))
         });
-        let line = line.child(words).children(tags).children(ranges).children(bar).children(nums);
+        let line = line.child(words).children(after).children(tags).children(ranges).children(bar).children(nums);
         let Some(id) = id else { return line.into_any_element() };
         let slides = numbers && row.reach.is_some();
         let line = match id {
@@ -174,13 +180,13 @@ impl Panel {
     }
 
     /// "≥ 135": plain gold text. Its boxes show while the mouse is on the line, and take no room of their own.
-    fn line_numbers(&mut self, id: LineId, [min, max]: [Option<f64>; 2], no_empty: bool, shown: bool, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
+    fn line_numbers(&mut self, id: LineId, [min, max]: [Option<f64>; 2], exact: bool, no_empty: bool, shown: bool, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
         // With a max alone that comes first.
         let ends = if min.is_none() && max.is_some() { [(End2::Max, max), (End2::Min, min)] } else { [(End2::Min, min), (End2::Max, max)] };
-        let signs = match (min, max) { (Some(_), Some(_)) => ["", "\u{2013}"], (Some(_), None) => ["\u{2265}", ""], (None, Some(_)) => ["\u{2264}", ""], _ => ["", ""] };
+        let signs = match (min, max) { _ if exact => ["=", ""], (Some(_), Some(_)) => ["", "\u{2013}"], (Some(_), None) => ["\u{2265}", ""], (None, Some(_)) => ["\u{2264}", ""], _ => ["", ""] };
         let (spots, cells) = (self.tooltip.spots.clone(), self.tooltip.cells.clone());
         let ready = no_empty && (min.is_some() || max.is_some());
-        let sides: Vec<AnyElement> = ends.into_iter().zip(signs).filter(|((_, v), _)| v.is_some() || !ready).map(|((end, v), sign)| {
+        let sides: Vec<AnyElement> = ends.into_iter().zip(signs).filter(|((end, v), _)| if exact { *end == End2::Min } else { v.is_some() || !ready }).map(|((end, v), sign)| {
             let field = self.number_box(id.number(end), if end == End2::Min { "min" } else { "max" }, window, cx);
             field.update(cx, |f, _| { f.set_colour(GOLD_HI); f.set_align(gpui::TextAlign::Left) });
             let to = id.number(end);

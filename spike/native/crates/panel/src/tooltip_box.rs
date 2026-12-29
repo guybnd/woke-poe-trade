@@ -48,6 +48,8 @@ impl Panel {
     fn number_pop(&mut self, id: LineId, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let reach = self.reach_of(id);
         let (min, max) = (self.number(id.number(End2::Min)), self.number(id.number(End2::Max)));
+        let just = matches!(id, LineId::Head(n) if self.is_just(n));
+        let max = if just { min } else { max };
         let row = match id { LineId::Row(r) => self.row(r).cloned(), _ => None };
         let value = row.as_ref().and_then(|f| f.roll.as_ref()).map(|r| r.value);
         let picks = row.as_ref().filter(|f| rolls::can_pick(f)).map(|f| { let id = f.id; (id, rolls::picked(f)) });
