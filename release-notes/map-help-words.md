@@ -1,0 +1,1 @@
+- **Price check:** the help on maps and waystones is shorter and shows each button's icon.
