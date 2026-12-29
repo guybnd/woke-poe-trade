@@ -3,6 +3,7 @@
 mod ask;
 mod client;
 mod goldens;
+mod lines;
 mod refresh;
 mod related;
 mod travel;

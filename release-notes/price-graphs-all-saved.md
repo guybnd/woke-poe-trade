@@ -1,0 +1,1 @@
+- Price graphs: 24h and 3 days now show every price the app saved, about one each half hour, and the 7 day graph shows the last three days in the same detail. Before, they were often a straight line between two or three points. In PoE 2, days you didn't play are filled in from poe.ninja.

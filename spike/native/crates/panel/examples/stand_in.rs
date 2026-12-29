@@ -105,7 +105,7 @@ mod linux {
                 w.focus(&self.keys, cx);
                 let (folds, one) = (self.folds.clone(), about.clone());
                 let side = cx.new(|cx| Side::new(one, folds, true, cx));
-                let it = cx.new(|cx| { let c = InstantCard::new(about, Span::Week, vec![]); c.load(cx); let ask = self.files.clone(); c.read_day(Arc::new(move |args| ask("market-series", &args)), cx); c });
+                let it = cx.new(|cx| { let mut c = InstantCard::new(about, Span::Week); c.load(cx); let ask = self.files.clone(); c.read_saved(Arc::new(move |args| ask("market-series", &args)), cx); c });
                 self.heard.push(cx.subscribe_in(&it, w, |this, _, e: &NinjaEvent, w, cx| match e {
                     NinjaEvent::Search => { let (t, at) = (this.text.clone(), this.at); this.check(t, at, true, w, cx) }
                     NinjaEvent::ItemMenu { name, at, units } => if let Some(Shown::Card(_, side)) = &this.shown { side.clone().update(cx, |s, cx| s.menu_of(name, *at, *units, cx)) },

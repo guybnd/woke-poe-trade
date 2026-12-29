@@ -164,14 +164,14 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
     all
 }
 
-/// Prices of the last day as the app would have saved them: a slow climb with a gap.
+/// Prices of the last days as the app would have saved them: a slow climb with a gap.
 fn saved_day(q: Value) -> Option<Value> {
-    let n = q["points"].as_u64()? as usize;
     let span = q["span"].as_f64()?;
+    let n = (span / 1_800_000.) as usize;
     let end = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as f64;
-    let times: Vec<f64> = (0..n).map(|i| end - span + span * i as f64 / (n - 1) as f64).collect();
-    let mut prices: Vec<Value> = (0..n).map(|i| json!(9000. + 260. * i as f64 + if i % 3 == 0 { -300. } else { 0. })).collect();
-    prices[2] = Value::Null;
+    let times: Vec<f64> = (0..n).map(|i| end - (n - i) as f64 * 1_800_000.).collect();
+    let mut prices: Vec<Value> = (0..n).map(|i| json!(9000. + 65. * i as f64 + if i % 7 < 3 { -300. } else { 0. })).collect();
+    prices[8..20].fill(Value::Null);
     let of = q["names"][0].as_str()?;
     let rows: serde_json::Map<String, Value> = ["", "Organic Ring", "Utility Belt"].iter().map(|v| (format!("{of}\0{v}"), json!(prices))).collect();
     Some(json!({ "times": times, "rows": rows }))
@@ -288,7 +288,7 @@ fn main() {
                     let stage = view.downcast::<Bare>().unwrap();
                     if shot.card {
                         let about = About { item, data: kit.data.clone(), market, league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default() };
-                        let card = cx.new(|cx| { let mut c = InstantCard::new(about, Span::Day, vec![]); c.load(cx); c.read_day(Arc::new(saved_day), cx); c });
+                        let card = cx.new(|cx| { let mut c = InstantCard::new(about, Span::Day); c.load(cx); c.read_saved(Arc::new(saved_day), cx); c });
                         stage.update(cx, |b, cx| { *b = Bare(Some(card.into()), shot.size.0); cx.notify() });
                         return None;
                     }

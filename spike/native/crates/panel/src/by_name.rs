@@ -128,7 +128,7 @@ pub(crate) fn kind_tip(data: &Arc<GameData>, of: &Named) -> impl Fn(&mut Window,
             let tip = match &stands {
                 // Its text is the item's, its price the row's own.
                 Some(s) => {
-                    let price = cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, is.unwrap_or("ITEM"), &of.name, variant.as_deref(), of.count, false)).map(Rc::new);
+                    let price = cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, is.unwrap_or("ITEM"), &of.name, variant.as_deref(), of.count, false)).map(|p| p.lined(cx));
                     let tip = NameTip { name: s.name.clone(), price, ..NameTip::of(data, s.item.clone(), is, None, 0., cx) };
                     match s.notable.clone() { Some(n) => tip.after(cx, move |_| name_rows::notable(&n), |t, lines| t.more = vec![lines]), None => tip }
                 }
@@ -251,7 +251,7 @@ impl NameTip {
             _ => CARDS.want(cx, |_: &mut NameTip, _| {}),
         }
         let kind = info.as_ref().map(|i| i.namespace);
-        let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, variant.as_deref(), count, data.is_poe2())).map(Rc::new) };
+        let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, variant.as_deref(), count, data.is_poe2())).map(|p| p.lined(cx)) };
         if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard | Namespace::CapturedBeast)) || info.is_none() && !data.is_poe2() && name_facts::is_map(&name) {
             let asked = cx.try_global::<Ties>().and_then(name_facts::Asked::now);
             let (data, info, own) = (data.clone(), info.clone(), name.clone());

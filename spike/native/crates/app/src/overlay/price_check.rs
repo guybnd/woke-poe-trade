@@ -85,8 +85,8 @@ impl Overlay {
         let span = self.span;
         let (side, side_events) = self.side(about.clone(), true, window, cx);
         self.judge(about.item.clone(), None, Some(&side), window, cx);
-        let day = checks::saved_prices(&self.host);
-        let card = cx.new(|cx| { let c = InstantCard::new(about, span, vec![]); c.load(cx); c.read_day(day, cx); c });
+        let saved = checks::saved_prices(&self.host);
+        let card = cx.new(|cx| { let mut c = InstantCard::new(about, span); c.load(cx); c.read_saved(saved, cx); c });
         let events = cx.subscribe_in(&card, window, |this: &mut Overlay, _, e: &NinjaEvent, w, cx| match e {
             NinjaEvent::Search => this.live(false, w, cx),
             NinjaEvent::Check(item) => {

@@ -1,6 +1,7 @@
 //! poe.ninja's PoE 2 prices. Each category is its own answer, priced in the
 //! unit it names (divines so far). They become the text PoE 1's reader already
-//! searches, in Chaos Orbs, with a 7-day line from our own daily record.
+//! searches, in Chaos Orbs, with a 7-day line from our own daily record and, for the days
+//! it lacks, from poe.ninja's.
 
 use super::book::{OLD_NAMES, Row, is_runic_base, slug_for_type, type_for_slug};
 use crate::js;
@@ -128,8 +129,68 @@ pub fn exchange_rows(kind: &str, reply: &Value) -> Option<Vec<Row>> {
     (!rows.is_empty()).then_some(rows)
 }
 
+/// A price on each of the last 7 days, today last, as a part of today's.
+type Parts = Vec<Option<f64>>;
+
+fn parts(line: &Value) -> Option<Parts> {
+    let said = line.get("sparkline").or(line.get("sparkLine"))?.get("data")?.as_array()?;
+    let part = |v: &Value| v.as_f64().map(|v| 1.0 + v / 100.0).filter(|p| *p > 0.0);
+    let today = part(said.last()?)?;
+    // All zeros: poe.ninja has too few prices for a line.
+    let told = said.len() == DAYS_KEPT && said.iter().any(|v| v.as_f64().is_some_and(|v| v != 0.0));
+    told.then(|| said.iter().map(|v| part(v).map(|p| p / today)).collect())
+}
+fn times(a: &Parts, b: &Parts) -> Parts {
+    a.iter().zip(b).map(|(a, b)| Some((*a)? * (*b)?)).collect()
+}
+
+/// What an orb was worth in chaos on those days, by the Currency answer. Each
+/// line there is in the currency its item is traded in most.
+fn orb_parts(currency: &Value) -> HashMap<String, Parts> {
+    let line = |id: &str| list(currency, "lines").find(|l| text(l, "id") == Some(id));
+    let in_ = |id: &str, other: &str| line(id).filter(|l| text(l, "maxVolumeCurrency") == Some(other)).and_then(parts);
+    let turned = |p: Parts| p.into_iter().map(|v| v.map(|v| 1.0 / v)).collect();
+    let mut out = HashMap::from([("chaos".to_string(), vec![Some(1.0); DAYS_KEPT])]);
+    // The Divine Orb again at the end: it can be known only by the Exalted Orb.
+    for (orb, other) in [("divine", "exalted"), ("exalted", "divine"), ("divine", "exalted")] {
+        if out.contains_key(orb) { continue }
+        let by_other = || Some(times(&in_(orb, other)?, out.get(other)?));
+        if let Some(p) = in_(orb, "chaos").or_else(|| in_("chaos", orb).map(turned)).or_else(by_other) {
+            out.insert(orb.into(), p);
+        }
+    }
+    out
+}
+
+/// The same of every row of an answer, in chaos, by name and variant.
+fn row_parts(source: &Source, reply: &Value, orbs: &HashMap<String, Parts>) -> HashMap<String, Parts> {
+    let names: HashMap<&str, &str> = list(reply, "items").filter_map(|i| Some((text(i, "id")?, text(i, "name")?))).collect();
+    let primary = reply.get("core").and_then(|c| text(c, "primary"));
+    let mut out = HashMap::new();
+    for line in list(reply, "lines") {
+        let named = if source.exchange {
+            text(line, "id").and_then(|id| names.get(id)).map(|was| (OLD_NAMES.iter().find(|(_, old)| old == was).map_or(*was, |(now, _)| *now), None, text(line, "maxVolumeCurrency")))
+        } else {
+            text(line, "name").filter(|_| text(line, "variant").is_none()).map(|n| (n, item_variant(&source.kind, line), primary))
+        };
+        let Some((name, variant, coin)) = named else { continue };
+        if let Some(p) = coin.and_then(|c| orbs.get(c)).and_then(|orb| Some(times(&parts(line)?, orb))) {
+            out.entry(row_key(&source.kind, &Row { variant: variant.map(String::from), ..row(name, 1.0) })).or_insert(p);
+        }
+    }
+    out
+}
+
 /// A unique priced from fewer listings than this is left out.
 const MIN_LISTINGS: f64 = 3.0;
+
+fn item_variant<'a>(kind: &str, line: &'a Value) -> Option<&'a str> {
+    match kind {
+        "UniqueFlask" => None,
+        "UniqueSanctumRelic" => Some("Relic"),
+        _ => text(line, "baseType"),
+    }
+}
 
 /// A unique category's rows, each with its base as the variant. Runic copies
 /// go last: a lookup by name alone takes the first row.
@@ -143,11 +204,7 @@ pub fn item_rows(kind: &str, reply: &Value) -> Option<Vec<Row>> {
         if count.is_some_and(|n| n < MIN_LISTINGS) {
             continue;
         }
-        let variant = match kind {
-            "UniqueFlask" => None,
-            "UniqueSanctumRelic" => Some("Relic"),
-            _ => text(line, "baseType"),
-        };
+        let variant = item_variant(kind, line);
         if !seen.insert((name, variant)) {
             continue;
         }
@@ -254,7 +311,14 @@ pub fn overviews(
         }
     }
     days.record(now, &today);
-    let mut blocks: Vec<String> = kept.iter().map(|c| block(&c.kind, &c.rows, |r| days.lines(&row_key(&c.kind, r), r.chaos, now), false)).collect();
+    let answered = || answers.iter().filter_map(|(s, r)| Some((s, r.as_ref()?)));
+    let orbs = answered().find(|(s, _)| s.kind == "Currency").map(|(_, r)| orb_parts(r)).unwrap_or_default();
+    let theirs: HashMap<String, Parts> = answered().flat_map(|(s, r)| row_parts(s, r, &orbs)).collect();
+    let line = |c: &Category, r: &Row| {
+        let key = row_key(&c.kind, r);
+        days.lines(&key, r.chaos, now, theirs.get(&key).map_or(&[], |p| p))
+    };
+    let mut blocks: Vec<String> = kept.iter().map(|c| block(&c.kind, &c.rows, |r| line(c, r), false)).collect();
     if let Some(t) = day1 {
         blocks.extend(stand_ins(t, &kept));
     }
@@ -386,9 +450,9 @@ impl PriceDays {
     }
 
     /// A row's line in poe.ninja's units (% change from its first priced day),
-    /// a week long, today last at `chaos`. A day without a price is empty,
-    /// also one the app didn't run on.
-    pub fn graph(&self, key: &str, chaos: f64, now: f64) -> Vec<Option<f64>> {
+    /// a week long, today last at `chaos`. `theirs`: poe.ninja's own days, for
+    /// those the app didn't run on. A day neither has a price of is empty.
+    pub fn graph(&self, key: &str, chaos: f64, now: f64, theirs: &[Option<f64>]) -> Vec<Option<f64>> {
         let today = (now / DAY_MS).floor();
         let mut week = vec![None; DAYS_KEPT];
         for (day, price) in self.days.iter().zip(self.prices.get(key).into_iter().flatten()) {
@@ -396,6 +460,9 @@ impl PriceDays {
             if ago >= 1.0 && ago < DAYS_KEPT as f64 {
                 week[DAYS_KEPT - 1 - ago as usize] = price.filter(|v| *v > 0.0);
             }
+        }
+        for (day, part) in week.iter_mut().zip(theirs) {
+            *day = day.or(part.map(|p| p * chaos).filter(|v| *v > 0.0));
         }
         week[DAYS_KEPT - 1] = Some(chaos).filter(|v| *v > 0.0);
         in_percent(week)
@@ -415,8 +482,8 @@ impl PriceDays {
     }
 
     /// `graph`, and `judged` when it isn't the same.
-    fn lines(&self, key: &str, chaos: f64, now: f64) -> (Vec<Option<f64>>, Option<Vec<Option<f64>>>) {
-        let (graph, judged) = (self.graph(key, chaos, now), self.judged(key, chaos, now));
+    fn lines(&self, key: &str, chaos: f64, now: f64, theirs: &[Option<f64>]) -> (Vec<Option<f64>>, Option<Vec<Option<f64>>>) {
+        let (graph, judged) = (self.graph(key, chaos, now, theirs), self.judged(key, chaos, now));
         let other = judged != graph;
         (graph, other.then_some(judged))
     }

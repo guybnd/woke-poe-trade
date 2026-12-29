@@ -5,6 +5,7 @@ use super::text::*;
 use super::{Block, Head, ItemTip, Look, MIN, data_records, gem, keywords};
 use crate::Market;
 use crate::ties::Ties;
+use crate::saved_day::{tip_key, tip_points, want_tip};
 use woke_net::prices::variable::is_variable;
 use crate::ninja::{SPANS, pick_tip_span, price_text, span_of, spark, tip_span};
 use gpui::{AnyView, App, Div, Rgba, Window, div, prelude::*, px};
@@ -131,7 +132,12 @@ impl Priced {
         let row = match variant { Some(_) => book.find(&Query::new(ns, name, variant))?.row, None => book.by_name(ns, name)? };
         let rates = book.rates(shop.unit);
         let held = held_price(&row, book.feed_days(), category_of_ns(ns), poe2).map(|h| h.text(&rates));
-        Some(Priced::One(Strip { rates, row, held, poe2, count }))
+        Some(Priced::One(Strip { key: tip_key(&shop.league, ns, &row), ns, now: shop.market.client.now(), rates, row, held, poe2, count }))
+    }
+    /// Reads the prices the app saved of it, for its line.
+    pub fn lined(self, cx: &mut App) -> Rc<Priced> {
+        if let Priced::One(s) = &self { want_tip(s.ns, &s.row, cx) }
+        Rc::new(self)
     }
     /// The last row of a tooltip's box, as wide as it is. `edge`: the colour of the box's own.
     pub fn draw(&self, edge: u32, w: &Window) -> Div {
@@ -150,7 +156,7 @@ fn foot(edge: u32) -> Div { div().w_full().flex().flex_col().gap(px(3.)).px(px(1
 fn line() -> Div { div().relative().w_full().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).game_num(MD).text_color(DIM) }
 
 /// What a gem sells for, as of when its tooltip opened.
-struct Prices { rates: Rates, row: Option<Row>, held: Option<String>, versions: Vec<Row> }
+struct Prices { rates: Rates, row: Option<Row>, held: Option<String>, versions: Vec<Row>, league: String, now: f64 }
 impl Prices {
     fn read(shop: &Shop, name: &str, poe2: bool) -> Option<Prices> {
         let book = shop.market.prices.book();
@@ -158,12 +164,12 @@ impl Prices {
         let rates = book.rates(shop.unit);
         let row = book.by_name("GEM", name);
         let held = row.as_ref().and_then(|r| held_price(r, book.feed_days(), category_of_ns("GEM"), poe2)).map(|h| h.text(&rates));
-        Some(Prices { held, versions: book.variants("GEM", name), row, rates })
+        Some(Prices { held, versions: book.variants("GEM", name), row, rates, league: shop.league.clone(), now: shop.market.client.now() })
     }
 }
 
 /// What it sells for and how that moved: poe.ninja's price and its line over the days the player picked.
-pub(crate) struct Strip { rates: Rates, row: Row, held: Option<String>, poe2: bool, /** How many of it. */ count: f64 }
+pub(crate) struct Strip { ns: &'static str, /** Of the prices the app saved of it. */ key: String, now: f64, rates: Rates, row: Row, held: Option<String>, poe2: bool, /** How many of it. */ count: f64 }
 /// Room for it.
 pub(super) const ROOM: f32 = 330.;
 /// A price as it reads on a row of `name`. An orb in its own coin would always be 1: a Divine Orb reads in
@@ -181,7 +187,10 @@ fn reads(rates: &Rates, name: &str, chaos: f64) -> String {
     }
 }
 impl Strip {
-    fn of(p: Prices, count: f64, poe2: bool) -> Option<Strip> { Some(Strip { row: p.row?, rates: p.rates, held: p.held, poe2, count }) }
+    fn of(p: Prices, count: f64, poe2: bool) -> Option<Strip> {
+        let row = p.row?;
+        Some(Strip { ns: "GEM", key: tip_key(&p.league, "GEM", &row), now: p.now, row, rates: p.rates, held: p.held, poe2, count })
+    }
     /// What as many as there are sell for together.
     fn together(&self) -> Option<(String, String)> {
         let all = self.row.chaos * self.count;
@@ -199,16 +208,17 @@ impl Strip {
             let n = 1. / small;
             Some(format!("{} per {}", if n >= 10. { format!("{}", n.round()) } else { format!("{n:.1}") }, r.small_suffix().trim()))
         } else { None };
+        let saved = tip_points(&self.key);
         let mut most = 0;
         // A longer time with no more days of prices than a shorter one says nothing new.
-        let spans = SPANS.map(|(s, _)| (s, span_of(&self.row, s, self.poe2).filter(|t| { let more = t.2 > most; most = most.max(t.2); more })));
+        let spans = SPANS.map(|(s, _)| (s, span_of(&self.row, s, &saved, self.now, self.poe2).map(|t| (if s == crate::ninja::Span::Day { 1 } else { t.days() }, t)).filter(|t| { let more = t.0 > most; most = most.max(t.0); more })));
         // The picked days, or the most there are prices for.
         let picked = tip_span();
         let shown = spans.iter().find(|s| s.0 == picked && s.1.is_some()).or_else(|| spans.iter().rev().find(|s| s.1.is_some())).and_then(|s| Some((s.0, s.1.as_ref()?)));
-        let change = shown.map(|(_, (_, change, _))| {
-            let abs = change.abs();
+        let change = shown.map(|(_, (_, t))| {
+            let (change, abs) = (t.change, t.change.abs());
             let n = if abs >= 10. { format!("{}", abs.round()) } else { format!("{abs:.1}") };
-            div().ml_auto().flex_none().text_color(if *change >= 0. { UP } else { DOWN }).child(format!("{}{n}%", if *change >= 0. { '+' } else { '\u{2212}' }))
+            div().ml_auto().flex_none().text_color(if change >= 0. { UP } else { DOWN }).child(format!("{}{n}%", if change >= 0. { '+' } else { '\u{2212}' }))
         });
         let top = line().children(woke_ui::places::word(|| format!("sells for {price}"))).child(price_text(&price, 15., self.poe2).text_color(FG))
             .children(each.map(|t| div().flex_none().child(t)))
@@ -220,21 +230,21 @@ impl Strip {
                 let (s, on, has) = (*s, shown.is_some_and(|x| x.0 == *s), t.is_some());
                 div().placed(format!("tip-days-{}", s.word())).px(px(5.)).border_1().rounded(px(2.)).border_color(ca(0, 0.))
                     // The days there really are prices of.
-                    .child(t.as_ref().filter(|t| t.2 < s.days()).map_or(s.word().to_string(), |t| format!("{}d", t.2)))
+                    .child(t.as_ref().filter(|t| t.0 < s.days()).map_or(s.word().to_string(), |t| format!("{}d", t.0)))
                     .map(|d| if !has { d.opacity(0.35) } else if on { d.text_color(GOLD_HI).border_color(ca(edge, 0.6)).bg(ca(edge, 0.12)) } else {
                         d.cursor_pointer().hover(|h| h.text_color(FG)).on_click(move |_, w, cx| { cx.stop_propagation(); pick_tip_span(s); w.refresh() })
                     })
             })))
-        } else { d.children(shown.map(|(_, t)| if t.2 == 1 { "Price, last 24 hours".into() } else { format!("Price, last {} days", if t.2 >= crate::ninja::Span::Week.days() { 7 } else { t.2 }) })) });
+        } else { d.children(shown.map(|(_, t)| if t.0 == 1 { "Price, last 24 hours".into() } else { format!("Price, last {} days", if t.0 >= crate::ninja::Span::Week.days() { 7 } else { t.0 }) })) });
         let end = |t: String| div().flex_none().child(price_text(&t, 12., self.poe2));
         let under = match shown {
-            Some((_, (points, ..))) => {
-                let first = points.first().map(|p| reads(r, name, *p)).filter(|t| !t.contains('/') && !price.contains('/'));
-                line().flex_nowrap().child(left).children(first.clone().map(end)).child(div().flex_1().min_w(px(40.)).child(spark(points.clone(), 20.))).children(first.is_some().then(|| end(price.clone())))
+            Some((_, (_, t))) => {
+                let first = t.line.first().map(|p| reads(r, name, p.chaos)).filter(|t| !t.contains('/') && !price.contains('/'));
+                line().flex_nowrap().child(left).children(first.clone().map(end)).child(div().flex_1().min_w(px(40.)).child(spark(t.line.clone(), 20.))).children(first.is_some().then(|| end(price.clone())))
             }
             None => line().child("Too few days of prices for a line yet"),
         };
-        let gaps = shown.map_or(0, |(_, t)| (t.2 + 1).saturating_sub(t.0.len()));
+        let gaps = shown.map_or(0, |(_, (_, t))| t.skips());
         foot(edge).child(top).child(under)
             .children((gaps > 0).then(|| line().game_num(px(12.)).child(format!("No price on {gaps} of those days: the line skips {}", if gaps == 1 { "it" } else { "them" }))))
             .children(self.held.clone().map(|t| line().text_color(WARN).child(div().min_w_0().child(t))))
@@ -330,12 +340,12 @@ pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Op
     if let (Some(p), Some(of)) = (&mut prices, of) { (p.row, p.held) = (p.versions.iter().find(|r| r.variant.as_ref() == Some(&of.key)).cloned(), None) }
     if poe2 {
         let mut view = gem::GemView::read(&serde_json::json!({ "frameType": 4, "typeLine": name }), window)?;
-        view.sell(range.or_else(|| Some(Rc::new(Priced::One(Strip::of(prices?, count, true)?)))));
+        view.sell(range.or_else(|| Some(Priced::One(Strip::of(prices?, count, true)?).lined(cx))));
         return Some(cx.new(|_| view).into());
     }
     let look = look_of(name)?;
     let (head, blocks) = laid(name, &look, sections(name, &look, of, prices.as_ref())?, MAX, window);
-    let strip = range.or_else(|| Some(Rc::new(Priced::One(Strip::of(prices?, count, false)?))));
+    let strip = range.or_else(|| Some(Priced::One(Strip::of(prices?, count, false)?).lined(cx)));
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), if strip.is_some() { ROOM } else { 0. }]).fold(0., f32::max);
     let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip, max: MAX, live: false };
     Some(cx.new(|_| view).into())

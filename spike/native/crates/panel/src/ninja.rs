@@ -14,9 +14,10 @@ use woke_core::parser::item::ItemRarity;
 use woke_core::parser::meta::ItemCategory;
 use woke_core::{GameData, Namespace, ParsedItem};
 use woke_net::prices::book::{Found, Row, graph_history};
-use woke_net::prices::past::{WEEK, days_text, past};
+use woke_net::prices::past::{WEEK, days_text};
 use woke_net::prices::card::{data_age, ninja_price, ninja_rates, ninja_total};
-use woke_net::prices::history::{ChartRange, History, Point as Reading, series_change};
+use woke_net::prices::history::{ChartRange, DAY_MS, History, Point as Reading, Trend, series_change};
+use super::saved_day::{Ask, KEPT_DAYS, PATIENCE, SavedPrices};
 use woke_net::prices::lookup::{is_instant_kind, is_unid_variable_unique};
 use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, doubt};
 use woke_net::prices::worth::Worth;
@@ -127,16 +128,17 @@ impl About {
 // ---- small drawings ----
 
 /// A trend line, `height` high and as wide as its box.
-pub(crate) fn spark(values: Vec<f64>, height: f32) -> impl IntoElement {
+pub(crate) fn spark(line: Vec<Reading>, height: f32) -> impl IntoElement {
     canvas(|_, _, _| (), move |b, _, w, _| {
-        let [first, .., last] = values.as_slice() else { return };
-        let colour = if last >= first { UP } else { DOWN };
+        let [first, .., last] = line.as_slice() else { return };
+        let colour = if last.chaos >= first.chaos { UP } else { DOWN };
         let (width, h) = (f32::from(b.size.width), f32::from(b.size.height));
-        let (lo, hi) = values.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
+        let (lo, hi) = line.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.chaos), hi.max(p.chaos)));
+        let long = (last.ts - first.ts).max(1.);
         let span = if hi > lo { hi - lo } else { 1. };
-        let at: Vec<Point<Pixels>> = values.iter().enumerate().map(|(i, v)| {
-            let x = 2. + i as f32 / (values.len() - 1) as f32 * (width - 4.);
-            b.origin + point(px(x), px(h - 3. - ((v - lo) / span) as f32 * (h - 6.)))
+        let at: Vec<Point<Pixels>> = line.iter().map(|p| {
+            let x = 2. + ((p.ts - first.ts) / long) as f32 * (width - 4.);
+            b.origin + point(px(x), px(h - 3. - ((p.chaos - lo) / span) as f32 * (h - 6.)))
         }).collect();
         ground(w, &at, b.origin.y + b.size.height, Rgba { a: 0.12, ..colour });
         stroke(w, &at, 1.3, &[], colour);
@@ -200,8 +202,8 @@ pub(crate) fn segments<T: Copy + PartialEq + 'static>(
 /// Prices only the app itself knows, which poe.ninja's download doesn't have.
 #[derive(Clone, Default)]
 pub struct Kept {
-    /// The app's own half-hourly prices of the last 24 hours, oldest first.
-    pub day: Vec<Reading>,
+    /// The app's own half-hourly prices of the last three days, oldest first.
+    pub saved: Vec<Reading>,
     /// What this search found each time it ran.
     pub mine: Vec<Reading>,
 }
@@ -355,8 +357,10 @@ const fn z(v: f32) -> Pixels {
 pub struct InstantCard {
     about: About,
     span: Span,
-    /// The app's own prices of the last 24 hours, oldest first.
-    day: Vec<f64>,
+    /// The app's own prices, oldest first, and the days of them that were asked for.
+    saved: Vec<Reading>,
+    asked: usize,
+    files: Option<SavedPrices>,
     wheel: f32,
     special: Special,
     /// The mouse is on "Imbue", and where that is.
@@ -379,11 +383,17 @@ pub fn instant_place(mouse: Point<Pixels>, card: Size<Pixels>, screen: Size<Pixe
     point(left, (mouse.y - px(12.)).min(screen.height - card.height).max(px(0.)))
 }
 
-/// The line of a time, its change in %, and how many days that is over: fewer
-/// than asked for when there are no older prices. None: nothing to draw.
-pub(crate) fn span_of(row: &Row, span: Span, poe2: bool) -> Option<(Vec<f64>, f64, usize)> {
-    let p = past(row.chaos, &row.graph, span.days(), poe2);
-    Some((p.line(), p.change?, p.covers()))
+/// The line of a time and its change. `saved`: the app's own prices. None: nothing to draw.
+pub(crate) fn span_of(row: &Row, span: Span, saved: &[Reading], now: f64, poe2: bool) -> Option<Trend> {
+    Trend::of(saved, row.chaos, &row.graph, now, span.days(), poe2)
+}
+/// How long the change is over, when that isn't what was asked for: "13 hours", "2 days".
+fn other_time(t: &Trend, span: Span) -> Option<String> {
+    if span == Span::Day {
+        let hours = (t.covers / (DAY_MS / 24.)).round().max(1.);
+        return ((hours - 24.).abs() > 2.).then(|| if hours == 1. { "1 hour".into() } else { format!("{hours} hours") });
+    }
+    (t.days() < span.days()).then(|| days_text(t.days()))
 }
 
 thread_local! {
@@ -411,11 +421,10 @@ impl InstantCard {
         is_instant_kind(&about.item, variant.as_deref(), about.poe2())
             && (found.is_some() || (about.item.info.namespace == Namespace::DivinationCard && about.market.prices.book().updated_at.is_some()))
     }
-    /// `span`: the last one picked, on any card. `day`: the app's own prices of the
-    /// last 24 hours, if it keeps them (a Chaos Orb's: `invert_saved`).
-    pub fn new(about: About, span: Span, day: Vec<f64>) -> Self {
+    /// `span`: the last one picked, on any card.
+    pub fn new(about: About, span: Span) -> Self {
         let special = Special::of(&about, true);
-        InstantCard { about, span, day, wheel: 0., special, imbue: false, spot: Default::default() }
+        InstantCard { about, span, saved: vec![], asked: 0, files: None, wheel: 0., special, imbue: false, spot: Default::default() }
     }
     /// Asks for the files this item needs beside its price. The card shows without them until then.
     pub fn load(&self, cx: &mut Context<Self>) {
@@ -423,22 +432,31 @@ impl InstantCard {
         Special::load(&self.about, true, cx, again);
         super::own::Own::load(&self.about, cx, again);
     }
-    /// Reads the app's own last 24 hours for the "24h" line. An answer after 0.4 s is
+    /// Draws the line from the app's own prices too.
+    pub fn read_saved(&mut self, files: SavedPrices, cx: &mut Context<Self>) {
+        self.files = Some(files);
+        self.read_span(cx);
+    }
+    /// Reads them as far back as the picked time needs. An answer after 0.4 s is
     /// left out, so the line never changes under the eye.
-    pub fn read_day(&self, saved: super::saved_day::SavedPrices, cx: &mut Context<Self>) {
+    fn read_span(&mut self, cx: &mut Context<Self>) {
+        let days = self.span.days().min(KEPT_DAYS);
+        let Some(saved) = self.files.clone().filter(|_| days > self.asked) else { return };
+        self.asked = days;
         let Some(found) = self.about.found() else { return };
         // A Chaos Orb reads the Divine Orb's prices, turned over.
         let divine = if found.slug.is_empty() { self.about.market.prices.book().divine_orb() } else { None };
         let of = divine.as_ref().unwrap_or(&found);
         if matches!(self.about.kind(of).as_str(), "ClusterJewel" | "BaseType") { return }
-        let Some(ask) = super::saved_day::Ask::new(&self.about, of, 7, false) else { return };
+        let Some(ask) = Ask::new(&self.about, of, days) else { return };
         let turned = divine.as_ref().map(|d| d.row.chaos);
-        let read = cx.background_spawn(async move { ask.prices(&saved) });
-        let late = cx.background_executor().timer(std::time::Duration::from_millis(400));
+        let read = cx.background_spawn(async move { ask.line(&saved) });
+        let late = cx.background_executor().timer(PATIENCE);
         cx.spawn(async move |this, cx| {
-            let futures::future::Either::Left((Some(line), _)) = futures::future::select(read, late).await else { return };
-            let line = match turned { Some(d) => woke_net::prices::card::invert_saved(&line, d).unwrap_or_default(), None => line };
-            let _ = this.update(cx, |this, cx| { this.day = line.into_iter().map(|v| v.unwrap_or(0.)).collect(); cx.notify() });
+            let futures::future::Either::Left((Some(mut line), _)) = futures::future::select(read, late).await else { return };
+            if let Some(divine) = turned { line.iter_mut().for_each(|p| p.chaos = divine / p.chaos) }
+            // A longer time can have been picked, and answered, since.
+            let _ = this.update(cx, |this, cx| if this.asked == days { this.saved = line; cx.notify() });
         }).detach();
     }
     /// The price book changed.
@@ -461,6 +479,7 @@ impl InstantCard {
     }
     pub fn set_span(&mut self, span: Span, cx: &mut Context<Self>) {
         self.span = span;
+        self.read_span(cx);
         cx.notify();
     }
     fn wheel(&mut self, e: &ScrollEvent, cx: &mut Context<Self>) {
@@ -474,17 +493,6 @@ impl InstantCard {
         let next = if self.wheel < 0. { at + 1 } else { at + SPANS.len() - 1 };
         self.wheel = 0.;
         self.set_span(SPANS[next % SPANS.len()].0, cx);
-    }
-
-    /// The line, its change, how many days that is over, and whether it is the app's own.
-    fn trend(&self, f: &Found) -> Option<(Vec<f64>, f64, usize, bool)> {
-        let chaos = f.row.chaos;
-        if self.span == Span::Day && let Some(first) = self.day.first().filter(|v| **v > 0.) {
-            let mut line: Vec<f64> = self.day.iter().copied().filter(|v| *v > 0.).collect();
-            line.push(chaos);
-            return Some((line, (chaos / first - 1.) * 100., 1, true));
-        }
-        span_of(&f.row, self.span, self.about.poe2()).map(|(line, change, days)| (line, change, days, self.about.poe2()))
     }
 
     fn head(&self, tint: Rgba, art: Option<&'static str>, cx: &mut Context<Self>) -> Div {
@@ -527,11 +535,13 @@ impl InstantCard {
     }
 
     fn graph(&self, f: &Found, cx: &mut Context<Self>) -> AnyElement {
-        let has = graph_history(&f.row.graph) > 1 || f.row.graph.iter().flatten().count() > 1 || !self.day.is_empty();
-        let (line, change, own) = self.trend(f).map_or((vec![], None, false), |(line, change, days, own)| (line, Some((change, days)), own));
-        let long = match (change, self.span) { (Some((_, days)), span) if days < span.days() => days_text(days), (_, Span::Day) => "24 hours".into(), (_, Span::ThreeDays) => "3 days".into(), (_, Span::Week) => "7 days".to_string() };
-        let short = change.filter(|c| c.1 < self.span.days()).map_or(String::new(), |c| format!(" in {}", days_text(c.1)));
-        let from = if own { "the prices this app saves" } else { "poe.ninja's daily prices" };
+        let has = graph_history(&f.row.graph) > 1 || f.row.graph.iter().flatten().count() > 1 || !self.saved.is_empty();
+        let trend = span_of(&f.row, self.span, &self.saved, self.about.market.client.now(), self.about.poe2());
+        let other = trend.as_ref().and_then(|t| other_time(t, self.span));
+        let short = other.as_ref().map_or(String::new(), |t| format!(" in {t}"));
+        let long = other.unwrap_or_else(|| match self.span { Span::Day => "24 hours", Span::ThreeDays => "3 days", Span::Week => "7 days" }.into());
+        let from = if trend.as_ref().is_some_and(|t| t.own) { "poe.ninja's prices, as this app saves them about each half hour" } else { "poe.ninja's daily prices" };
+        let (line, change) = trend.map_or((vec![], None), |t| (t.line, Some(t.change)));
         let tan = |a: f32| ca(0xaa9e82, a);
         let updated = self.about.updated();
         div().placed("instant-graph").flex_1().min_w_0().flex().flex_col().items_center().gap(z(2.)).px(z(6.)).pt(z(4.)).pb(z(5.))
@@ -548,7 +558,7 @@ impl InstantCard {
             } else if has {
                 d.child(div().py(z(8.)).text_size(z(11.)).child("No change yet"))
             } else { d })
-            .children(change.map(|(ch, _)| div().placed("instant-change").child(change_text(ch.round(), &short)).tooltip(tip(format!("Change over the last {long}, from {from}")))))
+            .children(change.map(|ch| div().placed("instant-change").child(change_text(ch.round(), &short)).tooltip(tip(format!("Change over the last {long}, from {from}")))))
             .child(div().placed("instant-badge").text_size(z(11.)).opacity(0.8).map(|d| if self.about.name() == "Chaos Orb" {
                 d.tooltip(tip("poe.ninja price. Chaos for divines trades in the game's Currency Exchange."))
             } else { d.tooltip(tip("poe.ninja price. For live offers, press Space")) }).child(if updated.is_empty() { "poe.ninja".into() } else { format!("poe.ninja, {updated}") }))
@@ -702,7 +712,7 @@ impl NinjaVerdict {
         let price = ninja_price(f.row.chaos, &rates, a.name() == "Divine Orb");
         // It rolls when it changes while you look: new prices, or another unit.
         let main = woke_ui::parts::roll::roll("verdict-price", price.main.clone(), 32., move |t: &String| headline(t, poe2).into_any_element(), w, cx).flex_none().placed("verdict-price");
-        let week = span_of(&f.row, Span::Week, poe2);
+        let week = span_of(&f.row, Span::Week, &[], a.market.client.now(), poe2);
         let updated = a.updated();
         let small = |t: &str| price_text(t, 11.5, poe2);
         let total = (self.need > 1.).then(|| ninja_total(f.row.chaos * self.need, &a.stack_rates()));
@@ -712,7 +722,7 @@ impl NinjaVerdict {
                 .child(div().placed("ninja-badge").flex_none().text_size(XS).semibold().line_height(px(14.)).px(px(5.)).border_1().border_color(NINJA_BLUE).rounded(px(2.)).text_color(NINJA_BLUE)
                     .child("POE.NINJA").tooltip(tip("poe.ninja price. For live offers, press Enter")))
                 .child(if updated.is_empty() { "Cached price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
-                .when_some(week, |d, (line, week, days)| d.child(div().w(px(32.)).flex_none().child(spark(line, 14.))).child(change_text(week.round(), &if days < WEEK { format!(" {days}d") } else { " 7d".into() }))))
+                .when_some(week, |d, t| d.child(div().w(px(32.)).flex_none().child(spark(t.line.clone(), 14.))).child(change_text(t.change.round(), &if t.days() < WEEK { format!(" {}d", t.days()) } else { " 7d".into() }))))
             .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(main)
                 .child(div().flex().items_center().num(SM).text_color(DIM)
                     .when(price.each, |d| d.child("each")).when(price.each && after, |d| d.child("\u{a0}·\u{a0}"))
