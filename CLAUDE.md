@@ -6,7 +6,7 @@ Guy's rules of 27 December 2026, for every thread on every machine. The app is t
 
 From `spike/native`, in Git Bash, after `source env.sh`:
 
-1. **Start:** on the devbox with `lane.sh take` ("Where to run things"). Elsewhere a worktree of your own from `origin/master`. Nothing to copy or build first.
+1. **Start:** on the devbox with `lane.sh take` ("Where to run things"). Elsewhere first `bash scripts/fresh-clone.sh` in the main clone, and read this file again if it says so; then a worktree of your own from `origin/master`. Nothing to copy or build first.
 2. **Look at it in the live preview**, on every machine, not in a build of the whole app: `node tools/preview.mjs filter poe2` stays open and shows each saved edit. Pictures in both games: `node tools/preview.mjs pictures <folder> <views>`. The devbox's window in a browser on Guy's PC: `node tools/preview.mjs see ~/work/native-lane-1`, with the workspace it is open in. A new tool comes with its view in the preview (`spike/native/crates/look/README.md`).
    **For Guy to try in the real game, load it into their dev copy**, never an installer: `node tools/dev.mjs "What is new"`, run on the laptop, with `--from ~/work/native-lane-1` for a workspace on the devbox. It waits on their dock until they press restart. Merging doesn't wait for them to try it.
 3. **Check once, when the work is done:** `node tools/check.mjs`, only the changed modules' tests, and pictures where a module has them. `node tools/check.mjs <part of a picture's name>` draws only those. A small change checks in under 1 minute. `GAP: only the price check has pictures.`

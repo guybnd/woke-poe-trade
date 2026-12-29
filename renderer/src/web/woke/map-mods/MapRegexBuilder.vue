@@ -246,6 +246,7 @@ useGoto(props.config, 'woke-map-mods', {
   charts: () => { tab.value = 'charts' },
   planner: () => { tab.value = 'planner' },
   // PoE 2's tabs (poe2/Poe2MapMods.vue): nothing here.
+  tablets: () => {},
   juice: () => {},
   trials: () => {},
   expedition: () => {},

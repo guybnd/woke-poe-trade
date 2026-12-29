@@ -10,6 +10,7 @@ use crate::plan::{self, Counts, Texts, Ticked};
 use crate::poe2::plan as plan2;
 use crate::poe2::trials::{self, Danger, Trials};
 use crate::search::{Ground, Number, of_profile, of_waystones};
+use crate::tablets::{Level, Light, of_tablets};
 use crate::token::{Min, Search};
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -115,6 +116,8 @@ pub enum Do {
     /// The window, or the card, came into sight or went.
     Window(bool), Card(bool),
     Rate(List, Vec<String>, Rating),
+    /// How much you want a tablet mod, and from which level on the search lights one up.
+    Level(String, Level), Light(Light),
     /// The presets, all of them or only those in use.
     Fold(bool),
     /// One of the card's mods.
@@ -132,6 +135,8 @@ pub enum Do {
     Tab(&'static str), Tablet(Option<String>), Juice(&'static str),
     Paste(String), Trade,
     Save { name: String, text: String, folder: &'static str }, Rename { text: String, name: String }, Overwrite(library::Entry, String),
+    /// What a saved tablet search was made of, to open it with again.
+    Made(String, Value),
     /// The lists once more, after they couldn't be read.
     Again,
     /// From the card to the window.
@@ -241,11 +246,8 @@ impl MapMods {
             // With no list a mod has no text of its own: what is there stays.
             Of::Two(b) => if let Some(mods) = &b.mods {
                 let set = &own.set.poe2;
-                self.searches = [(List::Waystones, &mods.waystone.mods, &set.waystone.ratings), (List::Tablets, &mods.tablet.mods, &set.tablet.ratings)].into_iter().map(|(l, all, ratings)| {
-                    let tablets = l == List::Tablets;
-                    let mins = if tablets { vec![] } else { own.numbers() };
-                    Arc::new(of_waystones(all, tablets, ratings, own.bad(l.key()), own.trim(l.key()), &mins))
-                }).collect();
+                let waystones = of_waystones(&mods.waystone.mods, false, &set.waystone.ratings, own.bad("waystone"), own.trim("waystone"), &own.numbers());
+                self.searches = vec![Arc::new(waystones), Arc::new(of_tablets(&mods.tablet.mods, &own.tablet(), own.trim("tablet")))];
                 paste.extend(List::POE2.iter().zip(&self.searches).map(|(l, s)| (l.key(), s.text.clone())));
                 self.plan = self.window.then(|| Arc::new(self.plan_two(&own, &book.data, mods)));
             },
@@ -351,8 +353,11 @@ impl MapMods {
         cx.change_tool(KIND, |w| match what {
             Do::Rate(l, mods, r) => {
                 let mods: Vec<&str> = mods.iter().map(String::as_str).collect();
-                if l.poe2() { entry::rate(&mut w["poe2"][l.key()]["ratings"], &mods, r) } else { active(w, |p| entry::rate(ratings_at(p, l.mode()), &mods, r)) }
+                if l == List::Tablets { for m in mods { entry::rate_tablet(&mut w["poe2"]["tablet"], m, Level::of(m, r, Some("good"))) } }
+                else if l.poe2() { entry::rate(&mut w["poe2"][l.key()]["ratings"], &mods, r) } else { active(w, |p| entry::rate(ratings_at(p, l.mode()), &mods, r)) }
             }
+            Do::Level(m, to) => entry::rate_tablet(&mut w["poe2"]["tablet"], &m, to),
+            Do::Light(to) => w["poe2"]["tablet"]["light"] = json!(to),
             Do::Remnant(m, r) => entry::rate(&mut w["poe2"]["expedition"]["ratings"], &[&m], r),
             Do::Trial(key, to) => trials::rate(&mut w["poe2"]["trials"]["ratings"], &key, to),
             Do::Min(m, n) => active(w, |p| put_number(&mut p["mins"], m.key(), n.map(|n| n.floor().min(999.)))),
@@ -502,6 +507,18 @@ impl Feature for MapMods {
             }
             Do::Rename { text, name } => { let mut ok = false; cx.change(|v| ok = library::rename(v, self.poe2, &text, &name)); self.kept(&if ok { format!("Renamed to \"{name}\"") } else { gone(&cx.settings()).into() }, cx) }
             Do::Overwrite(at, text) => { let mut ok = false; cx.change(|v| ok = library::overwrite(v, self.poe2, &at, &text)); self.kept(&if ok { format!("Overwrote \"{}\"", at.name) } else { gone(&cx.settings()).into() }, cx) }
+            Do::Made(text, made) => {
+                let (s, poe2, text) = (cx.settings(), self.poe2, text.trim().to_owned());
+                if library::name_of(&s, poe2, &text).is_none() { return }
+                cx.change_tool(KIND, |w| {
+                    let all = &mut w["poe2"]["tablet"]["made"];
+                    if !all.is_object() { *all = json!({}) }
+                    // Those of searches that aren't in the library any more go.
+                    if let Some(all) = all.as_object_mut() { all.retain(|t, _| library::name_of(&s, poe2, t).is_some()); all.insert(text, made); }
+                });
+                self.take(cx);
+                cx.changed();
+            }
             Do::RateCard(m, r) => { self.rate_card(&m, r, cx); self.stale = true; self.again(cx) }
             what => {
                 self.change(what, cx);
