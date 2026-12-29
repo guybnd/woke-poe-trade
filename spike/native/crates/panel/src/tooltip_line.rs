@@ -1,7 +1,7 @@
 //! One line of the tooltip look: its words in the middle, what you do with it at its left, numbers alone at its right.
 use super::Panel;
 use super::item_tip::text::{Face, LINE_FACE, Rich, Span, lay};
-use super::motion::{Fill, Tick};
+use super::motion::Fill;
 use super::numbers::End2;
 use super::tooltip::{BAR_SIDE, Grab, LineId, Pop};
 use gpui::{AnyElement, Bounds, ClickEvent, Context, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Rgba, Window, canvas, div, prelude::*, px, relative};
@@ -94,8 +94,8 @@ fn seat(row: &TipRow, wide: f32, at: f32, w: &Window) -> (Rc<Rich>, f32) {
     // The same whether it is picked or not: a click doesn't move or wrap the words.
     let right = if row.nums.is_some() && !row.head { at } else { wide - row.ranges.as_ref().map_or(4., |r| range_width(r, w) + 10.) } - 6.;
     let one = LINE * gpui::text_scale() * 1.5;
-    // On one line if a slightly smaller text gets it there.
-    let most = wide - 108. - more;
+    // On one line if a slightly smaller text gets it there, and no wider than it can still shrink to beside Alt's ranges.
+    let most = wide - 130. - more;
     let mut size = 15.;
     let mut text = sized(size, most);
     if text.h > one && let Some((s, t)) = [14.5, 14., 13.5].into_iter().map(|s| (s, sized(s, most))).find(|t| t.1.h < one) { (size, text) = (s, t) }
@@ -131,7 +131,7 @@ impl Panel {
         let name = match id { Some(LineId::Row(r)) => ("tip-row", r.0 as usize), Some(LineId::Added(i)) => ("tip-added", i), Some(LineId::Group(g)) => ("tip-group", g as usize), Some(LineId::Head(n)) => ("tip-head", n as usize), None => ("tip-line", 0) };
         let line = div().map(|d| if id.is_some() { d.marked(name) } else { d.id(("tip-fixed", (text.w * 64.) as usize)) }).group("tip-line").relative().w(px(wide)).h(px(high))
             .when(row.head, |d| d.bg(if row.not { ca(0x8a3a30, 0.16) } else { ca(0xd4a64a, 0.09) }))
-            .when_some(id.filter(|_| !row.head), |d, _| d.cursor_pointer().hover(|s| s.bg(ca(0xd4a64a, 0.10))))
+            .when_some(id.filter(|_| !row.head), |d, id| d.cursor_pointer().when(!pointed && !held, |d| d.child(self.tooltip.motion.points(id, ca(0xd4a64a, 0.10)))))
             .when(pointed || held, |d| d.bg(ca(0xd4a64a, 0.10)))
             .child(self.tooltip.motion.fill(id, fill))
             .when(row.part && !row.on && !row.not, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(c(0x3f8f88))))
@@ -150,7 +150,7 @@ impl Panel {
             self.line_numbers(id, row.nums.unwrap_or_default(), row.exact, alt && row.ranges.is_some() || matches!(id, LineId::Head(super::numbers::Num::RequiredLevel | super::numbers::Num::Uses)), pointed || held, window, cx).absolute().left(px(at)).top(px(top))
         });
         // They come and go with Alt.
-        let ranges = ranges.map(|r| moves::came(("range comes", name.1), moves::popover_comes, r));
+        let ranges = ranges.map(|r| self.tooltip.motion.came(("range comes", name.1), moves::popover_comes, r));
         let line = line.child(words).children(after).children(tags).children(ranges).children(bar).children(nums);
         let Some(id) = id else { return line.into_any_element() };
         let slides = numbers && row.reach.is_some();
@@ -209,9 +209,8 @@ impl Panel {
                 .group_hover("tip-line", |s| s.bg(WELL).border_color(FRAME)).when(shown, |d| d.bg(WELL).border_color(FRAME)).hover(|s| s.border_color(FRAME_LIT))
                 .when(v.is_none(), |d| d.group_hover("tip-line", |s| s.opacity(1.)).when(!shown, |d| d.opacity(0.)))
                 .map(|d| match tick {
-                    Tick::Still => d.child(field),
-                    Tick::Steps { was, comes, goes } => d.child(moves::moved(text(was), Some(goes))).child(moves::moved(field, Some(comes))),
-                    Tick::At(v) => { field.update(cx, |f, _| f.set_colour(gpui::transparent_black())); d.child(field).child(text(v)) }
+                    None => d.child(field),
+                    Some(v) => { field.update(cx, |f, _| f.set_colour(gpui::transparent_black())); d.child(field).child(text(v)) }
                 })
                 .child(canvas({ let cells = cells.clone(); move |b, _, _| cells.borrow_mut().push((id, b)) }, |_, _, _, _| ()).absolute().size_full())
                 .child(div().absolute().inset_0().cursor(woke_ui::cursors::NUMBER)

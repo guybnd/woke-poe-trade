@@ -1,7 +1,7 @@
 //! The price check in its window: what is in it, top to bottom.
 use woke_ui::places::Placed as _;
 use super::allowance::{Meter, Metered};
-use super::frame::{Frame, Framed, note_box, plaque_left, shell};
+use super::frame::{Frame, Framed, note_box, rate_end, shell};
 use super::{Escape, Panel};
 use gpui::{AnyElement, Context, MouseButton, Window, div, prelude::*, px};
 use woke_price::frame::Stop;
@@ -13,6 +13,8 @@ impl Framed for Panel {
     fn league(&self) -> String { self.title.clone() }
     fn tooltip_look(&self) -> Option<bool> { Some(self.tooltip.style.unwrap_or_else(|| self.kit.player().tooltip_look)) }
     fn wear(&mut self, tooltip: bool, cx: &mut Context<Self>) { self.wear_tooltip(tooltip, cx) }
+    fn moves(&self) -> bool { self.kit.player().tooltip_moves }
+    fn set_moves(&mut self, on: bool, cx: &mut Context<Self>) { self.move_tooltip(on, cx) }
 }
 impl Metered for Panel {
     fn meter(&mut self) -> &mut Meter { &mut self.frame.meter }
@@ -61,8 +63,9 @@ impl Render for Panel {
         self.tour_turn();
         woke_ui::look::draws(self.data.is_poe2());
         // The scroll bar came or went: the table and the chart have that much less room, or have it back.
-        let bar = f32::from(self.scroll.bar_room());
-        if std::mem::replace(&mut self.frame.bar, bar) != bar { self.width_changed(cx) }
+        let (bar, quiet) = (f32::from(self.scroll.bar_room()), Framed::tooltip_look(self) == Some(true));
+        if (std::mem::replace(&mut self.frame.bar, bar) != bar) | (std::mem::replace(&mut self.frame.quiet, quiet) != quiet) { self.width_changed(cx) }
+        self.tooltip.motion.begins(!quiet || !self.kit.player().tooltip_moves);
         // Until one of several uniques is picked there is no item to show or price: only the pick.
         let asking = self.asks_which();
         // Each on its own: a fault in one leaves the others.
@@ -89,10 +92,10 @@ impl Render for Panel {
         let (unid, tour) = (some(self, |t, cx| t.unid_part(cx)), some(self, |t, cx| t.tour_card(cx)));
         let listed = cx.part_if_any(self, window, |t, w, cx| t.listed_bar(w, cx)).filter(|_| !asking);
         let bulk = cx.part_if_any(self, window, |t, _, _| t.bulk());
-        let plaque = self.frame.at.get().origin.x + px(plaque_left(&self.frame, &self.title, window));
-        self.fit_rate(plaque, cx);
-        let (rate, note, scroll) = (self.rate_chip(), self.note_line(cx), self.scroll.clone());
         let right = [self.past_button(cx), self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
+        let end = self.frame.at.get().origin.x + px(rate_end(&self.frame, &self.title, right.len(), window));
+        self.fit_rate(end, cx);
+        let (rate, note, scroll) = (self.rate_chip(), self.note_line(cx), self.scroll.clone());
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
             .when(!asking, |d| d.child(div().p(px(16.)).pt(px(5.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())

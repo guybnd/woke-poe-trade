@@ -1,6 +1,5 @@
 //! The first checks' tour: a small card by what it explains, one after another.
 use woke_ui::places::Placed as _;
-use super::frame::TITLE;
 use woke_ui::widgets::key_cap;
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Bounds, Context, PathBuilder, Pixels, anchored, canvas, deferred, div, point, prelude::*, px, relative};
@@ -46,7 +45,7 @@ impl Panel {
     }
     fn shown(&self, stop: Stop) -> Option<Bounds<Pixels>> {
         let frame = self.frame.at.get();
-        self.tour.spots[stop as usize].last.get().filter(|b| b.top() < frame.bottom() - px(30.) && b.bottom() > frame.top() + px(TITLE) && b.size.height > px(0.))
+        self.tour.spots[stop as usize].last.get().filter(|b| b.top() < frame.bottom() - px(30.) && b.bottom() > frame.top() + px(self.frame.title()) && b.size.height > px(0.))
     }
     fn end_tour(&mut self, cx: &mut Context<Self>) {
         self.tour.run = None;

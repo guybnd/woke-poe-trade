@@ -932,6 +932,47 @@ fn a_click_moves_what_it_changes(cx: &mut TestAppContext) {
             assert!(rests(&mut o), "{what} comes to rest");
         }
     }
+    // The switch in the look menu is this look's own, and is kept.
+    o.cx.update(|_, cx| cx.set_reduce_motion(false));
+    let told = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
+    let (panel, tells) = (o.panel.clone(), told.clone());
+    let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if let crate::PanelEvent::TooltipMoves(on) = e { tells.borrow_mut().push(*on) }));
+    for on in [false, true] {
+        o.step("look");
+        draw(&mut o);
+        let at = place(&mut o, "style-moves").center();
+        click(&mut o, at, MouseButton::Left);
+        o.panel.update(o.cx, |p, cx| { p.frame.shut(); cx.notify() });
+        assert!(rests(&mut o));
+        let at = place(&mut o, "sanctified").center();
+        click(&mut o, at, MouseButton::Left);
+        o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx));
+        assert_eq!(o.cx.update(|w, _| w.is_moving()), on, "switched {on}");
+    }
+    assert_eq!(*told.borrow(), [false, true]);
+}
+
+/// The plain strip over the item holds all of the title bar, side by side, whatever the league is called.
+#[gpui::test]
+fn the_strip_has_everything_side_by_side(cx: &mut TestAppContext) {
+    for (game, name, _, _) in RARES {
+        let mut o = styled(game, name, cx);
+        for step in ["moved", "craft"] { o.step(step) }
+        for league in ["Standard", "Ruthless SSF Hardcore Conquerors of Wraeclast"] {
+            o.panel.update(o.cx, |p, cx| { p.title = league.into(); cx.notify() });
+            draw(&mut o);
+            let rate = spot(&mut o, "divine-rate");
+            assert!(rate.is_some() || league != "Standard", "{game:?}: the rate");
+            let all = ["pin", "dock", "league"].map(|n| (n, place(&mut o, n))).into_iter().chain(rate.map(|b| ("divine-rate", b))).chain(["craft", "look", "close"].map(|n| (n, place(&mut o, n)))).collect::<Vec<_>>();
+            for two in all.windows(2) { assert!(two[0].1.right() <= two[1].1.left() && two[1].1.bottom() <= px(30.), "{game:?} {league}: {two:?}") }
+            assert!(all[all.len() - 1].1.right() <= px(700.));
+        }
+        for (menu, at) in [("league", place(&mut o, "league")), ("look", place(&mut o, "look"))] {
+            click(&mut o, at.center(), MouseButton::Left);
+            assert!(!o.panel.read_with(o.cx, |p, _| p.frame_shut()), "{game:?}: {menu}");
+            click(&mut o, at.center(), MouseButton::Left);
+        }
+    }
 }
 
 /// Beside Corrupted: lit on a sanctified item, and a click away on any other of PoE 2.

@@ -127,6 +127,7 @@ impl Overlay {
                 this.keep_unit(*unit, cx)
             }
             PanelEvent::Tooltip(on) => this.keep_tooltip(*on, cx),
+            PanelEvent::TooltipMoves(on) => this.keep_tooltip_moves(*on, cx),
             PanelEvent::Art(art) => this.keep_art(*art, cx),
             PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
             PanelEvent::Size(font) => this.size_check(*font, cx),

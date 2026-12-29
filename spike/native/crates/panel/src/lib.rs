@@ -152,6 +152,8 @@ pub enum PanelEvent {
     Art(woke_ui::art::Set),
     /// Whether the check looks like the item's tooltip was picked. To be saved.
     Tooltip(bool),
+    /// Whether that look moves was picked. To be saved.
+    TooltipMoves(bool),
     /// Open Craft on this item's text.
     Craft { text: String, at: Point<Pixels> },
     /// `Frame::menu` is another: a menu opened, moved or shut.
