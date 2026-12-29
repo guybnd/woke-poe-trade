@@ -1,0 +1,1 @@
+- Price check, a fractured item: once you untick its fractured mod, one click on the Fractured chip searches for Not Fractured. With Alt held, the word under Corrupted offers it too, as on any other gear.
