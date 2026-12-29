@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 139,
+  "version": 140,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -29,7 +29,7 @@
     "tips/drops.json": "0f60c2975d96b24534e8df48b74be6441e1fa06bbf418de6570553ae2251da38",
     "tips/gems.json": "55f179fc8cb59e44620691fbe95735cb4e7c9b049b9330c724114bd4d2f7fac7",
     "tips/items.json": "3030d25f95f3ff0ad7ceb861bbda42672a159246e301ff00e3664900133a9c4f",
-    "tips/uniques.json": "992c54c70bceda87aa5d23d7044c54fd9588fb31bb8a7d912fe7279f03c63094",
+    "tips/uniques.json": "50ddd86e8bb8e2efe99cf2ce5bccc0ef7c2b6744f7dd97e380a191464f782d42",
     "tips/unique-extras.json": "b2748ed4c21161312db0eb78faa1ec7a60aad002a3562ade15ef03028bf897dd",
     "tips/vestigial.json": "e84241941322b28a20e56a44224b2a76e7e5aa0dbd244dbaa7d34a7309a1005c",
     "tips/essences.json": "4726bd5eea9e039f4d5a84e14b9fa0baec7024a5fc8d5942554c682a290edf58",
@@ -65,7 +65,7 @@
     "poe2/explicit-pools.json": "111775340f951081889d74e25a76b86aa2da34549a5f5a7a33af51a71bb77811",
     "poe2/passive-tree.json": "4b7ae0647e59e02f7b8f18dcaf6cd044a000733954af604ea78ec55eb6640da4",
     "poe2/trials.json": "17c556f209e4dc58be2972e2e6d79d42e48bc78ae5d14a70e48e86beed38e7f4",
-    "poe2/uniques.json": "a60de47327836dda32642b324e2bc5be2d17458838f16c410da019ae78a71160",
+    "poe2/uniques.json": "1dd5b44ecf9bef3727803c67b37ff0cd69ee05c515787133aaee84e5d8bd4d9f",
     "poe2/waystone-mods.json": "311cba96c296681888f8926e4380d2097ffc3d87db7cf83fd165e06a30fc0fbd",
     "poe2/day1-prices.json": "e06dcc37ca2632592f2b29299e6beefd379a05c821d03075db5924ac690d0cb9",
     "poe2/exchange-groups.json": "9a326bcf617567e763fc75b4080087c03506947aa0d640d65b1b1c247e80a483",
