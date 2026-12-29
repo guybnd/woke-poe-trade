@@ -142,20 +142,12 @@ impl Panel {
             .child(div().relative().flex().flex_col().child(words(size, name))
                 .children(kinds.map(|(size, k)| div().label(px(size)).line_height(px(17.)).whitespace_nowrap().text_color(c(0x6e9a97)).child(k)))).into_any_element()
     }
-    /// The game's painting of the skill, behind the lines. One without gets its own picture, large and faint.
+    /// The game's painting of the skill, behind the lines. Most skills have none, there either.
     pub(crate) fn gem_scene(&self, wide: f32) -> Option<AnyElement> {
-        if !self.data.is_poe2() { return None }
-        let name = &self.item.info.ref_name;
-        if let Some(img) = skill_scene(name).and_then(|s| art::image(&s)) {
-            let s = img.size(0);
-            let w = wide * 0.74;
-            return Some(gpui::img(img).absolute().top_0().right_0().w(px(w)).h(px(w * s.height.0 as f32 / s.width.0 as f32)).opacity(0.6).into_any_element());
-        }
-        let img = skill_icon(name).and_then(|s| art::image(&s))?;
-        let size = wide * 0.44;
-        let ground = c(0x050403);
-        let fade = |angle: f32| div().absolute().size_full().top_0().left_0().bg(gpui::linear_gradient(angle, gpui::linear_color_stop(ground, 0.), gpui::linear_color_stop(ca(0x050403, 0.), 0.8)));
-        Some(div().absolute().top_0().right_0().size(px(size)).child(gpui::img(img).size_full().opacity(0.34)).child(fade(90.)).child(fade(0.)).into_any_element())
+        let img = art::image(&skill_scene(&self.item.info.ref_name).filter(|_| self.data.is_poe2())?)?;
+        let s = img.size(0);
+        let w = wide * 0.74;
+        Some(gpui::img(img).absolute().top_0().right_0().w(px(w)).h(px(w * s.height.0 as f32 / s.width.0 as f32)).opacity(0.6).into_any_element())
     }
     /// Its numbers, and its sockets under them.
     pub(crate) fn gem_rows(&mut self, g: &VaalGem, alt: bool, window: &Window, cx: &mut Context<Self>) -> Vec<(Part, Vec<TipRow>)> {
