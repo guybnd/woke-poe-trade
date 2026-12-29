@@ -130,6 +130,26 @@ fn a_drag_goes_past_the_items_own_tier(cx: &mut TestAppContext) {
         draw(&mut o);
         let reach = o.panel.update(o.cx, |p, _| p.reach_of(LineId::Row(id))).unwrap();
         let l = line(&mut o, id);
+        // Its bar hangs in the gap below, over the top of the next line: on it the mouse is still on this one.
+        o.cx.simulate_mouse_move(words(l), None, NONE);
+        draw(&mut o);
+        let low = place(&mut o, &format!("{:?} bar below", LineId::Row(id)));
+        assert!(low.top() >= l.bottom() - px(0.5) && line(&mut o, id) == l, "{game:?}: {low:?} {l:?}");
+        o.cx.simulate_mouse_move(low.center(), None, NONE);
+        draw(&mut o);
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.tooltip.at), Some((LineId::Row(id), true)), "{game:?}");
+        // A click there is on neither line, and a drag through it is one all the way.
+        let (picked, was) = (asked(&o), min(&o, id));
+        for button in [MouseButton::Left, MouseButton::Middle] { click(&mut o, low.center(), button) }
+        assert_eq!(asked(&o), picked, "{game:?}");
+        drag(&mut o, low.center(), low.center() + point(px(60.), px(1.)), MouseButton::Left);
+        assert!(min(&o, id) != was && !o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled), "{game:?}");
+        // Below it is the next line.
+        o.cx.simulate_mouse_move(point(low.center().x, low.bottom() + px(4.)), None, NONE);
+        draw(&mut o);
+        assert!(o.panel.read_with(o.cx, |p, _| p.tooltip.at.is_some_and(|(at, _)| at != LineId::Row(id))), "{game:?}");
+        o.cx.simulate_mouse_move(words(l), None, NONE);
+        draw(&mut o);
         // By its handle, taken a little beside it: that alone moves nothing.
         let on_bar = place(&mut o, &format!("{:?} bar all", LineId::Row(id)));
         let (from, wide) = (on_bar.left() + px(8.), on_bar.size.width - px(16.));
@@ -554,7 +574,7 @@ fn a_tablet_is_its_own_box(cx: &mut TestAppContext) {
         for i in 0..4 {
             let start = states(&o)[i];
             let line = was[i];
-            let on_words = point(line.center().x, line.top() + px(4.));
+            let on_words = point(line.center().x, line.top() + px(9.));
             if start == Want::Must { click(&mut o, on_words, MouseButton::Left); assert_eq!((states(&o)[i], all(&mut o) == was), (Want::Off, true)) }
             click(&mut o, on_words, MouseButton::Left);
             assert_eq!((states(&o)[i], all(&mut o) == was), (Want::Must, true), "{alt} {i}");
