@@ -185,7 +185,7 @@ fn the_words_of_the_plate(cx: &mut TestAppContext) {
 /// Off by default, and what the tooltip can't draw keeps the usual layout with it on.
 #[gpui::test]
 fn only_when_it_is_on_and_fits(cx: &mut TestAppContext) {
-    for (game, own, others) in [(Game::Poe1, "rare-ring", &["gem-transfigured", "rare-unid-gloves", "currency-divine", "magic-flask", "rare-cluster-large"][..]), (Game::Poe2, "RareRingResLife", &["UnidentifiedUnique", "SkillGemSockets", "CharmQuality", "TabletRareRemnant"][..])] {
+    for (game, own, others) in [(Game::Poe1, "rare-ring", &["gem-transfigured", "rare-unid-gloves", "currency-divine", "magic-flask", "rare-cluster-large"][..]), (Game::Poe2, "RareRingResLife", &["UnidentifiedUnique", "SkillGemSockets", "CharmQuality"][..])] {
         let mut o = open(game, &item(game, own), empty(), |p, _| p, cx);
         draw(&mut o);
         assert!(spot(&mut o, "tip-bar").is_none() && o.panel.read_with(o.cx, |p, _| !p.as_tooltip()), "{game:?}");

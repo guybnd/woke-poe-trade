@@ -233,7 +233,7 @@ impl Panel {
             let on = name == part;
             div().marked(("tablet-part", i)).relative().flex().items_center().gap(px(6.)).h(px(23.)).px(px(10.)).label(px(13.)).whitespace_nowrap().text_color(if on { GOLD_HI } else { c(0xb5aa96) }).cursor_pointer()
                 .hover(|s| s.bg(ca(0xd4a64a, 0.08))).when(on, |d| d.bg(ca(0xd4a64a, 0.18)).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
-                .child(div().flex_1().min_w_0().text_ellipsis().overflow_hidden().child(name.clone().unwrap_or_else(|| "All".into()))).child(div().num(px(10.5)).text_color(c(0x6a6256)).child(n.to_string()))
+                .child(div().flex_1().min_w_0().text_ellipsis().overflow_hidden().child(name.as_deref().map_or("All", |n| n.trim_end_matches(" only")).to_owned())).child(div().num(px(10.5)).text_color(c(0x6a6256)).child(n.to_string()))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(f) = &mut this.tooltip.finder { f.part = name.clone().filter(|n| f.part.as_ref() != Some(n)); f.sel = None; f.rows.set_offset(gpui::point(px(0.), px(0.))) }
                     cx.notify();
