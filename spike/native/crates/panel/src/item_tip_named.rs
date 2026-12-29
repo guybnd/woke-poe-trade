@@ -240,7 +240,7 @@ impl Strip {
         let under = match shown {
             Some((_, (_, t))) => {
                 let first = t.line.first().map(|p| reads(r, name, p.chaos)).filter(|t| !t.contains('/') && !price.contains('/'));
-                line().flex_nowrap().child(left).children(first.clone().map(end)).child(div().flex_1().min_w(px(40.)).child(spark(t.line.clone(), 20., None))).children(first.is_some().then(|| end(price.clone())))
+                line().flex_nowrap().child(left).children(first.clone().map(end)).child(div().flex_1().min_w(px(40.)).child(spark(t.line.clone(), 20.))).children(first.is_some().then(|| end(price.clone())))
             }
             None => line().child("Too few days of prices for a line yet"),
         };

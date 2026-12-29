@@ -17,7 +17,8 @@ use woke_net::prices::book::{Found, Query, Row, graph_history};
 use woke_net::prices::past::{WEEK, days_text};
 use woke_net::prices::card::{NinjaRate, RateSide, data_age, ninja_price, ninja_rates, ninja_total};
 use woke_net::prices::history::{ChartRange, DAY_MS, History, Point as Reading, Trend, price_line, series_change};
-use super::saved_day::{Ask, KEPT_DAYS, PATIENCE, SavedPrices};
+use super::rate_graph::{self, Reads};
+use super::saved_day::{Ask, PATIENCE, SavedPrices};
 use woke_net::prices::lookup::{is_instant_kind, is_unid_variable_unique};
 use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, doubt};
 use woke_net::prices::worth::Worth;
@@ -128,8 +129,8 @@ impl About {
 
 // ---- small drawings ----
 
-/// A trend line, `height` high and as wide as its box. `at`: the point the mouse is on.
-pub(crate) fn spark(line: Vec<Reading>, height: f32, at: Option<Reading>) -> impl IntoElement {
+/// A trend line, `height` high and as wide as its box.
+pub(crate) fn spark(line: Vec<Reading>, height: f32) -> impl IntoElement {
     canvas(|_, _, _| (), move |b, _, w, _| {
         let [first, .., last] = line.as_slice() else { return };
         let colour = if last.chaos >= first.chaos { UP } else { DOWN };
@@ -143,10 +144,8 @@ pub(crate) fn spark(line: Vec<Reading>, height: f32, at: Option<Reading>) -> imp
         };
         let all: Vec<Point<Pixels>> = line.iter().map(place).collect();
         ground(w, &all, b.origin.y + b.size.height, Rgba { a: 0.12, ..colour });
-        if let Some(x) = at.as_ref().map(|p| place(p).x) { stroke(w, &[point(x, b.origin.y), point(x, b.origin.y + b.size.height)], 1., &[], LINE_STRONG) }
         stroke(w, &all, 1.3, &[], colour);
         dot(w, all[all.len() - 1], 1.8, colour);
-        if let Some(p) = &at { dot(w, place(p), 3.5, ACCENT) }
     }).h(px(height)).w_full()
 }
 
@@ -154,11 +153,6 @@ pub(crate) fn spark(line: Vec<Reading>, height: f32, at: Option<Reading>) -> imp
 const SAYS_WIDE: f32 = 240.;
 /// Room beside the line for its last dot.
 const SPARK_EDGE: f32 = 2.;
-/// The point of a trend line under the mouse, `x` from the left of a box this wide.
-fn spark_point(line: &[Reading], x: f32, width: f32) -> Option<Reading> {
-    let [first, .., last] = line else { return None };
-    nearest(line, first.ts + f64::from((x - SPARK_EDGE) / (width - 2. * SPARK_EDGE).max(1.)) * (last.ts - first.ts))
-}
 fn nearest(line: &[Reading], ts: f64) -> Option<Reading> { line.iter().copied().min_by(|a, b| (a.ts - ts).abs().total_cmp(&(b.ts - ts).abs())) }
 
 /// poe.ninja's face.
@@ -459,7 +453,8 @@ impl InstantCard {
     /// Reads them as far back as the picked time needs. An answer after 0.4 s is
     /// left out, so the line never changes under the eye.
     fn read_span(&mut self, cx: &mut Context<Self>) {
-        let days = self.span.days().min(KEPT_DAYS);
+        // A day more: what the price was at the very start lies between two of them.
+        let days = self.span.days() + 1;
         let Some(saved) = self.files.clone().filter(|_| days > self.asked) else { return };
         self.asked = days;
         let Some(found) = self.about.found() else { return };
@@ -571,23 +566,30 @@ impl InstantCard {
             .child(side(&r.right))
     }
     /// The line, and beside the card what the point under the mouse was.
-    fn trend_line(&self, line: Vec<Reading>, cx: &mut Context<Self>) -> Div {
-        let at = self.at.and_then(|ts| nearest(&line, ts));
+    fn trend_line(&self, line: Vec<Reading>, f: &Found, ink: Rgba, cx: &mut Context<Self>) -> Div {
+        let days = self.span.days() as f64;
+        // Not where the line starts, when that lies between two prices.
+        let real: Vec<Reading> = line.iter().copied().filter(|p| self.saved.contains(p) || p.ts > line[0].ts).collect();
+        let at = self.at.and_then(|ts| nearest(&real, ts));
+        let own = self.own();
+        let divine = self.about.rates().divine.filter(|_| own == Some("c"));
+        let now = ninja_rates(f.row.chaos, &self.about.rates(), own).into_iter().find(|r| own == Some("c") || [r.left.of, r.right.of].contains(&"c")).map(|r| r.right.n).unwrap_or_default();
         let says = at.as_ref().zip(line.last()).map(|(p, now)| {
             let (when, rows, since) = self.then(p, now);
             let word = woke_ui::places::word(|| format!("reading {when}: {}", rows.iter().map(|r| format!("{} {} = {} {}", r.left.n, r.left.of, r.right.n, r.right.of)).collect::<Vec<_>>().join(", ")));
             tip_frame().min_w(px(200.)).px(px(14.)).py(px(9.)).flex().flex_col().items_center().whitespace_nowrap().label(z(11.5)).text_color(DIM).child(when)
                 .children(rows.iter().map(|r| self.rate(r, 14.))).children(since.map(|s| change_text(s.round(), " since"))).children(word)
         });
-        let me = cx.entity();
-        div().relative().w_full().h(z(32.)).child(within(move |b, w, _| {
+        let (me, f_chaos) = (cx.entity(), f.row.chaos);
+        div().relative().w_full().h(px(rate_graph::HIGH)).child(within(move |b, w, _| {
             // Left of the card where the window ends: never over the line itself.
             let fits = b.right() + z(12.) + px(SAYS_WIDE) < w.viewport_size().width;
             let (corner, beside) = if fits { (gpui::Anchor::TopLeft, b.right() + z(12.)) } else { (gpui::Anchor::TopRight, b.left() - z(12.)) };
             let (points, left) = (line.clone(), me.clone());
-            div().id("instant-line").relative().size_full().child(spark(line, 32. * BIG, at))
+            div().id("instant-line").relative().size_full().child(rate_graph::graph(line, days, Reads::of(f_chaos, divine), now, ink, at, b.size.width.into()))
                 .on_mouse_move(move |e: &MouseMoveEvent, _, cx| {
-                    let at = spark_point(&points, f32::from(e.position.x - b.origin.x), b.size.width.into()).map(|p| p.ts);
+                    let ts = rate_graph::moment_at(&points, days, f32::from(e.position.x - b.origin.x), b.size.width.into());
+                    let at = nearest(&real, ts).map(|p| p.ts);
                     me.update(cx, |this, cx| this.point_at(at, cx))
                 })
                 .on_hover(move |on, _, cx| if !on { left.update(cx, |this, cx| this.point_at(None, cx)) })
@@ -617,30 +619,37 @@ impl InstantCard {
 
     fn graph(&self, f: &Found, cx: &mut Context<Self>) -> AnyElement {
         let has = graph_history(&f.row.graph) > 1 || f.row.graph.iter().flatten().count() > 1 || !self.saved.is_empty();
-        let trend = span_of(&f.row, self.span, &self.saved, self.about.market.client.now(), self.about.poe2());
+        let (now, poe2, days) = (self.about.market.client.now(), self.about.poe2(), self.span.days() as f64);
+        let mut trend = span_of(&f.row, self.span, &self.saved, now, poe2);
+        if let Some(t) = &mut trend {
+            t.line = rate_graph::cut(&price_line(&self.saved, f.row.chaos, &f.row.graph, now, days + 1., poe2), days);
+            // What the graph shows, over just the picked time.
+            if let [first, .., last] = t.line[..] && last.ts - first.ts >= days * DAY_MS - 1. {
+                (t.change, t.covers) = ((last.chaos / first.chaos - 1.) * 100., days * DAY_MS);
+            }
+        }
         let other = trend.as_ref().and_then(|t| other_time(t, self.span));
         let short = other.as_ref().map_or(String::new(), |t| format!(" in {t}"));
         let long = other.unwrap_or_else(|| match self.span { Span::Day => "24 hours", Span::ThreeDays => "3 days", Span::Week => "7 days" }.into());
-        let from = if trend.as_ref().is_some_and(|t| t.own) { "poe.ninja's prices, as this app saves them about each half hour" } else { "poe.ninja's daily prices" };
+        let from = if trend.as_ref().is_some_and(|t| t.own) { "poe.ninja's prices, saved every hour or more often" } else { "poe.ninja's daily prices" };
         let (line, change) = trend.map_or((vec![], None), |t| (t.line, Some(t.change)));
         let tan = |a: f32| ca(0xaa9e82, a);
         let updated = self.about.updated();
-        div().placed("instant-graph").flex_1().min_w_0().flex().flex_col().items_center().gap(z(2.)).px(z(6.)).pt(z(4.)).pb(z(5.))
+        div().placed("instant-graph").flex_1().min_w_0().max_w(z(320.)).flex().flex_col().pb(px(8.))
             .border_1().border_color(tan(0.55)).bg(c(0x060504)).shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)])
             .label(z(11.5)).text_color(DIM)
             .when(has, |d| d.on_scroll(cx.listener(|this, e, _, cx| this.wheel(e, cx)))
-                .child(div().placed("instant-spans").tooltip(tip("Scroll or click: 24h, 3 days, 7 days")).flex().gap(z(2.)).children(SPANS.into_iter().map(|(span, label)| {
-                    div().placed(label).px(z(5.)).border_1().border_color(ca(0, 0.)).text_size(z(11.)).cursor_pointer()
+                .child(div().flex().items_center().justify_between().px(px(10.)).pt(px(8.)).pb(px(4.)).child(div().placed("instant-spans").tooltip(tip("Scroll or click: 24h, 3 days, 7 days")).flex().gap(px(3.)).children(SPANS.into_iter().map(|(span, label)| {
+                    div().placed(label).px(px(7.)).border_1().border_color(ca(0, 0.)).text_size(px(15.)).cursor_pointer()
                         .map(|d| if span == self.span { d.text_color(CURRENCY).border_color(tan(0.55)).bg(tan(0.1)) } else { d.hover(|s| s.text_color(FG)) })
                         .child(label).on_click(cx.listener(move |this, _, _, cx| this.set_span(span, cx)))
-                }))))
+                }))).children(change.map(|ch| div().placed("instant-change").text_size(px(17.)).child(change_text(ch.round(), &short)).tooltip(tip(format!("Change over the last {long}, from {from}")))))))
             .map(|d| if line.len() > 1 {
-                d.child(self.trend_line(line, cx))
+                d.child(self.trend_line(line, f, if change.is_some_and(|c| c < 0.) { DOWN } else { UP }, cx))
             } else if has {
-                d.child(div().py(z(8.)).text_size(z(11.)).child("No change yet"))
+                d.child(div().py(z(8.)).text_size(z(11.)).text_center().child("No change yet"))
             } else { d })
-            .children(change.map(|ch| div().placed("instant-change").child(change_text(ch.round(), &short)).tooltip(tip(format!("Change over the last {long}, from {from}")))))
-            .child(div().placed("instant-badge").text_size(z(11.)).opacity(0.8).map(|d| if self.about.name() == "Chaos Orb" {
+            .child(div().placed("instant-badge").pt(px(2.)).text_size(px(14.)).text_center().opacity(0.8).map(|d| if self.about.name() == "Chaos Orb" {
                 d.tooltip(tip("poe.ninja price. Chaos for divines trades in the game's Currency Exchange."))
             } else { d.tooltip(tip("poe.ninja price. For live offers, press Space")) }).child(if updated.is_empty() { "poe.ninja".into() } else { format!("poe.ninja, {updated}") }))
             .into_any_element()
@@ -803,7 +812,7 @@ impl NinjaVerdict {
                 .child(div().placed("ninja-badge").flex_none().text_size(XS).semibold().line_height(px(14.)).px(px(5.)).border_1().border_color(NINJA_BLUE).rounded(px(2.)).text_color(NINJA_BLUE)
                     .child("POE.NINJA").tooltip(tip("poe.ninja price. For live offers, press Enter")))
                 .child(if updated.is_empty() { "Cached price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
-                .when_some(week, |d, t| d.child(div().w(px(32.)).flex_none().child(spark(t.line.clone(), 14., None))).child(change_text(t.change.round(), &if t.days() < WEEK { format!(" {}d", t.days()) } else { " 7d".into() }))))
+                .when_some(week, |d, t| d.child(div().w(px(32.)).flex_none().child(spark(t.line.clone(), 14.))).child(change_text(t.change.round(), &if t.days() < WEEK { format!(" {}d", t.days()) } else { " 7d".into() }))))
             .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(main)
                 .child(div().flex().items_center().num(SM).text_color(DIM)
                     .when(price.each, |d| d.child("each")).when(price.each && after, |d| d.child("\u{a0}·\u{a0}"))

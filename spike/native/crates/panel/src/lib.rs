@@ -52,6 +52,7 @@ pub use patch_marks::{heard as game_version, open_seen as open_game_versions};
 pub mod past;
 mod prices;
 pub mod rate_chip;
+mod rate_graph;
 pub mod related;
 mod picker;
 pub mod save_box;
