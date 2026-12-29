@@ -173,17 +173,17 @@ impl SearchBox {
         (range, room > if range.is_some() { NARROW_RANGE } else { NARROW } * woke_ui::look::widened())
     }
     /// As wide as its longest name and its numbers need: they stand beside each other.
-    fn table_width(&self, d: &Detail, room: f32, unid: Option<&str>, w: &Window) -> f32 {
+    fn table_width(&self, d: &Detail, room: f32, trade: &[(String, AnyElement)], w: &Window) -> f32 {
         let (range, past) = self.columns(room);
         let size = f32::from(MD) * gpui::text_scale();
-        let names = d.lines.iter().map(|l| text_width(&l.label, BODY, size, w) + if l.doubt.is_some() { 20. } else { 0. }).chain(unid.map(|t| text_width(t, BODY, size, w))).fold(110., f32::max);
+        let names = d.lines.iter().map(|l| text_width(&l.label, BODY, size, w) + if l.doubt.is_some() { 20. } else { 0. }).chain(trade.iter().map(|t| text_width(&t.0, BODY, size, w))).fold(110., f32::max);
         let (cells, changes) = (1 + if past { 2 + usize::from(range.is_some()) } else { 0 }, 2 + usize::from(range.is_some()));
         let numbers = wider(cells as f32 * CELL + changes as f32 * CHANGE + BUTTONS).as_f32() + 6. * (cells + changes + 2) as f32;
         (names + 24. + numbers).min(room)
     }
     pub(crate) fn price_rows(&mut self, d: &Detail, room: f32, w: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let unid = self.unid_row(d, room, cx);
-        let width = self.table_width(d, room, unid.as_ref().map(|u| &*u.0), w);
+        let trade = self.trade_rows(d, room, cx);
+        let width = self.table_width(d, room, &trade, w);
         let (money, (range, past)) = (self.money(), self.columns(room));
         let word = |t: &'static str, n: f32| cell(n).child(caps(t));
         let says = |id: &'static str, n: f32, text: String, r: Range| cell(n).id(id).tooltip(tip(format!("{}, from the prices this app saves about every 30 minutes (the Market window's range)", r.long))).child(caps(text));
@@ -222,23 +222,41 @@ impl SearchBox {
                 .child(cell(CHANGE).child(delta(since(it.chaos, it.d1)))).child(cell(CHANGE).child(delta(since(it.chaos, it.d7))))
                 .child(cell(BUTTONS).gap(px(2.)).child(icon_button(("pin", i), '\u{f08d}', "Pin to compare").when(pinned, |d| d.text_color(ACCENT)).on_click(cx.listener(move |b, _, _, cx| { cx.stop_propagation(); b.pin(&pin, cx) }))).children(star))
         });
-        div().flex().flex_col().flex_none().w(px(width)).child(head).children(rows).children(unid.map(|u| u.1)).into_any_element()
+        div().flex().flex_col().flex_none().w(px(width)).child(head).children(rows).children(trade.into_iter().map(|t| t.1)).into_any_element()
     }
-    /// Its words too, for how wide the table is.
-    fn unid_row(&self, d: &Detail, room: f32, cx: &mut Context<Self>) -> Option<(String, AnyElement)> {
-        let (name, g, (range, past)) = (d.unid.clone()?, self.given.as_ref()?, self.columns(room));
-        let (had, says) = match (g.unid)(&name) {
-            Unid::Sells { chaos, listings, at } => (Some((chaos, at)), format!("Middle of the cheapest 10 of {listings} unidentified instant buyouts on trade.")),
-            _ => (None, "One trade search for unidentified copies.".to_string()),
+    /// What only trade prices: each count it rolls, then unidentified copies. Its words too, for how wide the table is.
+    fn trade_rows(&self, d: &Detail, room: f32, cx: &mut Context<Self>) -> Vec<(String, AnyElement)> {
+        let all: Vec<String> = d.counts.iter().map(|c| c.1.clone()).collect();
+        // One click asks for every count: they are there to be compared.
+        let look = format!("Look up each on trade: {} searches, about {} seconds", all.len(), all.len() * 10);
+        let mut rows: Vec<_> = d.counts.iter().enumerate().filter_map(|(i, (label, key))| self.trade_row(("count", i), label, key, "", &all, &look, room, cx)).collect();
+        rows.extend(d.unid.as_ref().and_then(|n| self.trade_row(("unidentified", 0), "Unidentified on trade", n, "unidentified ", std::slice::from_ref(n), "Search trade for unidentified copies", room, cx)));
+        rows
+    }
+    /// `asks`: what a click on its magnifier looks up.
+    #[allow(clippy::too_many_arguments)]
+    fn trade_row(&self, id: (&'static str, usize), label: &str, key: &str, kind: &str, asks: &[String], look: &str, room: f32, cx: &mut Context<Self>) -> Option<(String, AnyElement)> {
+        let (g, (range, past)) = (self.given.as_ref()?, self.columns(room));
+        let got = (g.unid)(key);
+        let (at, says) = match got {
+            Unid::Sells { listings, at, .. } if listings > 1 => (Some(at), format!("Middle of the cheapest {} of {listings} {kind}instant buyouts on trade.", listings.min(10))),
+            Unid::Sells { at, .. } => (Some(at), format!("The only {kind}instant buyout on trade.")),
+            Unid::TooFew => (None, format!("Too few {kind}instant buyouts on trade for a price.")),
+            _ => (None, format!("{look}.")),
         };
-        let price = match (g.unid)(&name) {
+        let price = match got {
             Unid::Sells { chaos, .. } => self.money().price(Some(chaos), true).into_any_element(),
             Unid::Asked => div().text_color(FAINT).child("…").into_any_element(),
-            Unid::Unknown => icon_button("unid", '\u{f002}', "Search trade for unidentified copies").on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Unid(name.clone())))).into_any_element(),
+            Unid::TooFew => div().text_color(DIM).child("Too few").into_any_element(),
+            Unid::Unknown => {
+                // The last asked for is looked up first.
+                let asks: Vec<String> = asks.iter().rev().filter(|n| (g.unid)(n) == Unid::Unknown).cloned().collect();
+                icon_button(id, '\u{f002}', look.to_string()).on_click(cx.listener(move |_, _, _, cx| for n in &asks { cx.emit(Event::Unid(n.clone())) })).into_any_element()
+            }
         };
-        let ago = had.filter(|h| h.1 > 0.).map(|h| woke_net::prices::units::ago_phrase(Some(h.1), woke_base::time::now_ms() as f64));
-        let words = format!("Unidentified on trade {}", ago.as_ref().map(|a| format!("· {a}")).unwrap_or_default());
-        Some((words, row().placed("unidentified").tooltip(tip(says)).child(wide().flex().gap(px(4.)).child("Unidentified on trade").children(ago.map(|a| div().text_color(DIM).child(format!("· {a}")))))
+        let ago = at.filter(|t| *t > 0.).map(|t| woke_net::prices::units::ago_phrase(Some(t), woke_base::time::now_ms() as f64));
+        let words = format!("{label} {}", ago.as_ref().map(|a| format!("· {a}")).unwrap_or_default());
+        Some((words, row().placed((if id.0 == "count" { "count-row" } else { "unidentified-row" }, id.1)).tooltip(tip(says)).child(wide().flex().gap(px(4.)).child(label.to_string()).children(ago.map(|a| div().text_color(DIM).child(format!("· {a}")))))
             .child(cell(CELL).child(price)).when(past, |d| d.children(range.map(|_| cell(CELL))).child(cell(CELL)).child(cell(CELL))).children(range.map(|_| cell(CHANGE))).child(cell(CHANGE)).child(cell(CHANGE)).child(cell(BUTTONS)).into_any_element()))
     }
     pub(crate) fn conv(&self, c: &Conv, e: &Entry) -> AnyElement {
