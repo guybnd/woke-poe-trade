@@ -1,0 +1,1 @@
+- Net worth (PoE 2): when a change needs you signed in to pathofexile.com, the message now has a Sign in button.

@@ -112,7 +112,8 @@ impl NetWorthWindow {
         self.told = note.n;
         // Shut by now: the frame leaves it at the foot of the screen.
         let (n, f) = (note.n, self.feature.clone());
-        cx.emit(Say::Note(note.text.into(), note.undo.then(|| on(move |(), _: &mut Window, _: &mut App| f.act(Do::Undo(n))))));
+        if note.sign_in { cx.emit(Say::Door(note.text.into(), "Sign in".into(), on(move |(), _: &mut Window, _: &mut App| f.act(Do::SignIn)))) }
+        else { cx.emit(Say::Note(note.text.into(), note.undo.then(|| on(move |(), _: &mut Window, _: &mut App| f.act(Do::Undo(n)))))) }
         let f = self.feature.clone();
         cx.spawn(async move |_, cx| { cx.background_executor().timer(NOTE).await; f.act(Do::NoteOver(n)) }).detach();
     }

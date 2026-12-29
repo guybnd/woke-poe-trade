@@ -60,6 +60,7 @@ impl Fake {
                 all.to_string()
             }
             "poe2-stash-tabs" => {
+                if let Some(no) = self.says.lock().unwrap().get("no-tabs") { return Err(no.as_str().unwrap().into()) }
                 self.asked.lock().unwrap().push((op.into(), args.clone()));
                 let choice = json!({ "out": args["out"], "known": args["known"] });
                 self.sync.lock().unwrap()["tabChoice"] = choice.clone();
