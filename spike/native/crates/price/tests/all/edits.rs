@@ -75,6 +75,38 @@ fn any_near_and_top_ask_for_their_ranges() {
     }
 }
 
+/// The Fractured chip goes round: this mod fractured, any copy, no fractured item. Leaving the mod out ends the last.
+#[test]
+fn a_fractured_mod_asks_for_it_either_or_not() {
+    use woke_price::actions::Fracture::{Any, Not, Only};
+    for (w, file) in [(&*ONE, "items/rare-body-fractured-fire-res.txt"), (&*TWO, "poe2/FracturedFireResBody.txt")] {
+        let mut o = Open::of(w, file);
+        let ids: Vec<_> = (0..o.preset.stats.len()).map(|i| o.id(i)).collect();
+        let id = ids.into_iter().find(|&id| o.panel().fracture(id).is_some()).expect(file);
+        for _ in 0..3 { if o.panel().fracture(id) != Some(Only) { o.panel().turn_fracture(id) } }
+        let only = o.query();
+        let asks = |o: &Open| o.query()["filters"]["misc_filters"]["filters"]["fractured_item"]["option"].as_str().map(String::from);
+        for (at, want) in [(Any, None), (Not, Some("false")), (Only, None)] {
+            o.panel().turn_fracture(id);
+            assert_eq!((o.panel().fracture(id), asks(&o).as_deref()), (Some(at), want), "{file}");
+            let row = o.panel().row(id).unwrap().trade_id[0].clone();
+            assert_eq!(row.starts_with("fractured."), at == Only, "{file} {row}");
+        }
+        assert_eq!(o.query(), only, "{file}: round and back");
+        o.panel().turn_fracture(id);
+        o.panel().turn_fracture(id);
+        o.panel().toggle_exclude(id);
+        assert_eq!(asks(&o), None, "{file}: its chip is gone, so is what it asked");
+    }
+    // Uniques can't be fractured: no chip, and nothing asked behind it.
+    for (w, file) in [(&*ONE, "items/unique-dawnbreaker.txt"), (&*TWO, "poe2/UniqueItem.txt")] {
+        let mut o = Open::of(w, file);
+        let ids: Vec<_> = (0..o.preset.stats.len()).map(|i| o.id(i)).collect();
+        assert!(!ids.is_empty() && ids.into_iter().all(|id| o.panel().fracture(id).is_none()), "{file}");
+        assert!(!o.query().to_string().contains("fractured"), "{file}");
+    }
+}
+
 /// Wider goes both ways from the roll and past its tier, back is back, and it is still Near all along.
 #[test]
 fn near_widens_and_narrows() {

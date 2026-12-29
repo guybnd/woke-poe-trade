@@ -223,6 +223,7 @@ impl Panel {
     /// The x: the line goes, and with it what it searched.
     pub(crate) fn tip_remove(&mut self, id: RowId, cx: &mut Context<Self>) {
         if !self.turn_map_row(id, |_| woke_price::maps::State::Any, cx) { self.edit(cx, |p| {
+            p.drop_not_fractured(id);
             if p.row(id).is_some_and(|f| f.not) { p.run_from_menu(id, Action::Exclude) }
             if let Some(f) = p.row_mut(id) { f.disabled = true }
         }) }

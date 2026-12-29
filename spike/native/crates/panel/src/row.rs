@@ -8,7 +8,7 @@ use super::item_tip::named::Shop;
 use super::{Drag, Panel};
 use gpui::{AnyElement, ClickEvent, Context, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, StyledText, Window, div, prelude::*, px, relative};
 use woke_core::parser::mods::Eldritch;
-use woke_price::actions::{self, Keys};
+use woke_price::actions::{self, Fracture, Keys};
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::look::kind::{self, Kind};
 use woke_price::look::order::Line;
@@ -91,6 +91,15 @@ fn sweep_mark(to: bool, framed: bool) -> gpui::Div {
     div().absolute().inset_0().flex().items_center().justify_end().pr(px(6.)).rounded(px(4.)).border_1().border_color(edge)
         .when(to, |d| d.bg(Rgba { a: 0.12, ..GOLD })).label(XS).bold().text_color(if to { GOLD_HI } else { DIM })
         .when(!framed, |d| d.child(if to { icon('\u{f00c}', XS) } else { div().child("\u{2013}") }))
+}
+
+/// What the Fractured chip searches now, and what a click makes of it.
+pub(crate) fn fracture_help(at: Fracture) -> &'static str {
+    match at {
+        Fracture::Only => "Only with this mod fractured. Click for any copy",
+        Fracture::Any => "Fractured or not. Click to leave out fractured items",
+        Fracture::Not => "No fractured items. Click for only fractured ones",
+    }
 }
 
 impl Panel {
@@ -254,6 +263,13 @@ impl Panel {
         if on { self.ticked(row, f, &fact, window, cx) } else { self.line(row, f, &fact, cx) }
     }
 
+    fn fracture_chip(&self, id: RowId, at: Fracture, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        chip(("frac", id.0 as usize), at == Fracture::Only).h(look::tall(20.)).px(px(7.)).when(at == Fracture::Any, |d| d.line_through())
+            .when(at == Fracture::Not, |d| d.text_color(BAD_FG).border_color(BAD_LINE))
+            .child(if at == Fracture::Not { "not fractured" } else { "fractured" }).tooltip(tip(fracture_help(at)))
+            .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.turn_fracture(id)) }))
+    }
+
     fn line(&self, row: gpui::Stateful<gpui::Div>, f: &StatFilter, fact: &Fact, cx: &mut Context<Self>) -> AnyElement {
         let (id, look) = (f.id, kind::look(f));
         // The text stands in the middle until it needs the room beside the tier, and wraps only when the whole row is too short.
@@ -268,7 +284,8 @@ impl Panel {
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
             .child(div().flex_1().flex().when(tier, |d| d.pl(px(4.)).pr(px(6.)).child(self.tier_mark(f, fact, cx))))
             .child(div().flex().min_w_0().items_center().gap(px(6.)).child(words).children(self.quality_tag(f, fact, cx)))
-            .child(div().flex_1())
+            // It goes for the whole item, whether this mod is ticked or not.
+            .child(div().flex_1().flex().justify_end().children(fact.fractured.filter(|at| *at == Fracture::Not).map(|at| self.fracture_chip(id, at, cx))))
             .child(woke_ui::cursors::lens_with_ctrl())
             .into_any_element()
     }
@@ -287,9 +304,7 @@ impl Panel {
         }
         let bar = (!f.not).then(|| self.roll_bar(f, cx)).flatten();
         let pick = (!f.not).then(|| self.roll_pick(f, cx)).flatten();
-        let fractured = fact.fractured.map(|on| chip(("frac", id.0 as usize), on).h(look::tall(20.)).px(px(7.)).when(!on, |d| d.line_through()).child("fractured")
-            .tooltip(tip(if on { "Fractured copies only: click for any copy" } else { "Any copy: click for fractured only" }))
-            .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.set_fractured_only(id, !on)) })));
+        let fractured = fact.fractured.map(|at| self.fracture_chip(id, at, cx));
         let past = slider_note(f);
         // Why it isn't listed by itself.
         let help = match f.hidden { Some(why) => format!("{}. Not listed by itself: {}", look.label, hidden_reason(why)), None => look.label.clone() };

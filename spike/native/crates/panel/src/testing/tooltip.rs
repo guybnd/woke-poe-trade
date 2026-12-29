@@ -142,7 +142,8 @@ fn a_drag_goes_past_the_items_own_tier(cx: &mut TestAppContext) {
         let (picked, was) = (asked(&o), min(&o, id));
         for button in [MouseButton::Left, MouseButton::Middle] { click(&mut o, low.center(), button) }
         assert_eq!(asked(&o), picked, "{game:?}");
-        drag(&mut o, low.center(), low.center() + point(px(60.), px(1.)), MouseButton::Left);
+        let left = low.center() - point(px(60.), px(0.));
+        drag(&mut o, left, left + point(px(60.), px(1.)), MouseButton::Left);
         assert!(min(&o, id) != was && !o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled), "{game:?}");
         // Below it is the next line.
         o.cx.simulate_mouse_move(point(low.center().x, low.bottom() + px(4.)), None, NONE);
@@ -494,17 +495,20 @@ fn what_is_special_is_picked(cx: &mut TestAppContext) {
     assert_eq!(quality(&styled(Game::Poe2, "FracturedFireResBody", cx)).map(|q| q.1), Some(true));
 }
 
-/// The Fractured chip asks for the mod either way, and a total opens to the mods it adds up.
+/// The Fractured chip asks for the mod fractured, either way, or for no fractured item, and moves no word of its line. A total opens to the mods it adds up.
 #[gpui::test]
 fn fractured_or_not_and_a_total_unwinds(cx: &mut TestAppContext) {
     let mut o = styled(Game::Poe2, "FracturedFireResBody", cx);
     let fire = row(&o, "to Fire Resistance");
     let only = |o: &Open| o.panel.read_with(o.cx, |p, _| p.facts.of(fire).fractured);
-    assert_eq!(only(&o), Some(true));
-    for to in [false, true] {
+    use woke_price::actions::Fracture::{Any, Not, Only};
+    assert_eq!(only(&o), Some(Only));
+    let still = words(line(&mut o, fire));
+    for to in [Any, Not, Only] {
         let at = place(&mut o, &format!("tip-fractured-{}", fire.0)).center();
         click(&mut o, at, MouseButton::Left);
-        assert_eq!(only(&o), Some(to));
+        assert_eq!((only(&o), words(line(&mut o, fire))), (Some(to), still));
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.fractured), (to == Not).then_some(false));
     }
     let cold = row(&o, "to Cold Resistance");
     assert!(spot(&mut o, &format!("tip-row-{}", cold.0)).is_none(), "in the total");

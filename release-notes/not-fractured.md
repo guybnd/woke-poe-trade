@@ -1,0 +1,1 @@
+- Price check: a fractured item can be searched as not fractured. Click the Fractured chip on its mod for any copy, once more for Not fractured.
