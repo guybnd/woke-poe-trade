@@ -7,8 +7,10 @@
 // The devbox builds it (dev.sh). It then waits on the dock as an update: Guy presses Restart when it suits, and the game
 // stays open. Nothing restarts by itself. The title is what they read there: say what is new, in a few words.
 // Every feature loaded before stays in until it is merged, so two threads don't take each other's away.
-// The dev copy itself: the folder `dev` beside the worktrees. How Guy opens it: dev-start.mjs.
+// The dev copy itself: the one that runs, or else the one that ran last (`.woke-dev-copy` in Guy's own folder), whichever
+// clone this is started from. The first time, the folder `dev` beside the clone. How Guy opens it: dev-start.mjs.
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -26,6 +28,21 @@ export function asked (args) {
   const title = words[0].replace(/\s+/g, ' ').trim()
   if (title.length > 60) throw new Error('A shorter title: it stands on the dock. 60 letters at most.')
   return { title, from, alone: args.includes('--alone') }
+}
+
+/** Where the programs of this name run from. */
+export function running () {
+  const ask = "Get-CimInstance Win32_Process -Filter \"name='woke-app.exe'\" | ForEach-Object ExecutablePath"
+  try { return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ask], { encoding: 'utf8', timeout: 20_000 }).split(/\r?\n/).filter(Boolean) } catch { return [] }
+}
+
+/** The dev copy's folder: of the one that runs, else of the one that ran last, else `beside`. An installed app is none. */
+export function home (beside, runs, note) {
+  const is = folder => fs.existsSync(path.join(folder, 'current.json'))
+  const now = runs.filter(p => /^\d{8}-\d{6}$/.test(path.basename(path.dirname(p)))).map(p => path.resolve(p, '../..')).find(is)
+  if (now) { fs.writeFileSync(note, now); return now }
+  const last = fs.existsSync(note) ? fs.readFileSync(note, 'utf8').trim() : ''
+  return last && is(last) ? last : beside
 }
 
 /** What in the folder no version needs any more: nothing but versions and files that this made itself. */
@@ -65,7 +82,8 @@ async function main (args) {
   name = name.replace(/[^\w-]+/g, '-')
   if (!from) git(['push', '-qf', `ssh://${box.host}${far}`, `${commit}:refs/dev/${name}`], { GIT_SSH_COMMAND: `ssh ${reach(box).map(h => `'${h}'`).join(' ')}` })
 
-  const folder = path.resolve(cwd, git(['rev-parse', '--git-common-dir']), '../../dev'), into = path.join(folder, 'incoming')
+  const beside = path.resolve(cwd, git(['rev-parse', '--git-common-dir']), '../../dev')
+  const folder = home(beside, running(), path.join(os.homedir(), '.woke-dev-copy')), into = path.join(folder, 'incoming')
   fs.mkdirSync(folder, { recursive: true })
   // One at a time here too. A lock whose process is gone was left behind.
   const lock = path.join(folder, 'loading')
@@ -88,7 +106,7 @@ async function main (args) {
     const v = put(folder)
     fs.copyFileSync(path.join(here, 'dev-start.mjs'), path.join(folder, 'dev-start.mjs'))
     fs.copyFileSync(path.join(here, 'dev-start.cmd'), path.join(folder, 'Woke dev.cmd'))
-    console.log(`It waits on the dock: ${v.title}. ${Math.round((Date.now() - began) / 1000)} s.\nIn it: ${v.has.join('; ')}.\nTell Guy what to try. What the app says goes to ${path.join(folder, 'data', 'native-log.txt')}`)
+    console.log(`It waits on the dock of ${folder}: ${v.title}. ${Math.round((Date.now() - began) / 1000)} s.\nIn it: ${v.has.join('; ')}.\nTell Guy what to try. What the app says goes to ${path.join(folder, 'data', 'native-log.txt')}`)
   } finally { fs.rmSync(into, { recursive: true, force: true }); fs.rmSync(lock, { force: true }) }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch(e => { console.error(e.message); process.exitCode = 1 })
