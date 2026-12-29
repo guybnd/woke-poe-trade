@@ -76,7 +76,7 @@ const KNOWN: [Known; 74] = [
     own("Boss encased in ice", "Boss encased in ice", sign('\u{f2dc}', EXPEDITION)),
     own("buried Strongboxes", "buried Strongboxes", sign('\u{f466}', EXPEDITION)),
     own("Vaal Relics", "Vaal Relics", Pic::Item("Vaal Orb")),
-    own("additional Verisium Remnant", "additional Verisium Remnant", Pic::Own("tag-icons/poe2/remnant.webp")),
+    own("additional Verisium Remnant", "additional Verisium Remnant", Pic::Own("maps/remnant.webp")),
     own("Duplicate Runic Monsters", "Duplicate Runic Monsters", Pic::Item("Mirror of Kalandra")),
     own("additional Runic Modifier", "additional Runic Modifier", Pic::Item("Runic Splinter")),
 
