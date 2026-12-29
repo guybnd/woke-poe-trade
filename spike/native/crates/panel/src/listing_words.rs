@@ -45,7 +45,7 @@ pub(crate) fn failure(error: &str) -> String {
         _ => format!("Error: {error}"),
     }
 }
-/// The trade site's word to someone signed out: its exchange answers nobody else since December 2026.
+/// The trade site's word to someone signed out: its bulk exchange answers nobody else.
 pub(crate) fn wants_sign_in(error: &str) -> bool { error == "Unauthorized" }
 pub(crate) const FAILED: &str = "Trade site request failed";
 pub(crate) const EXCHANGE: &str = "Also on the Currency Exchange";

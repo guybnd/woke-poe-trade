@@ -729,7 +729,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("window-doors", false, armour.clone(), Site::Doors, &["search"] as &'static [&'static str]), ("window-doors-over", false, armour.clone(), Site::Doors, &["search", "over=3"]),
         ("window-doors-again", false, armour.clone(), Site::Doors, &["search", "over=0"]), ("window-sign-in", false, armour.clone(), Site::SignedOut, &["search"]),
         ("window-ring", false, one.item("rare-ring"), Site::Listed, &["search"]), ("window-poe2-ring", true, poe2("RareRingResLife"), Site::Listed, &["search"]),
-        ("window-poe2-doors", true, staff.clone(), Site::Doors, &["search"]), ("window-poe2-doors-over", true, staff.clone(), Site::Doors, &["search", "over=3"]), ("window-currency-sign-in", false, one.item("currency-chaos"), Site::SignedOut, &["search"]), ("window-poe2-currency-sign-in", true, own("Orb of Annulment", "10/20"), Site::SignedOut, &["search"]),
+        ("window-poe2-doors", true, staff.clone(), Site::Doors, &["search"]), ("window-poe2-doors-over", true, staff.clone(), Site::Doors, &["search", "over=3"]), ("window-currency-sign-in", false, one.item("scarab-ambush-containment-329"), Site::SignedOut, &["search"]), ("window-poe2-currency-sign-in", true, own("Orb of Annulment", "10/20"), Site::SignedOut, &["search"]),
         ("window-poe2-sign-in", true, staff, Site::SignedOut, &["search", "over=1"]),
     ]).collect();
     // The header's chips and strips, with the dust line switched on for one.
