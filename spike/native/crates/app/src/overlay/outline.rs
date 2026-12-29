@@ -28,7 +28,8 @@ impl Overlay {
     }
     /// Under the check, for as long as that is seen.
     pub(super) fn outline_drawn(&self, solid: f32, cx: &App) -> Option<moves::Part> {
-        let Some(Open { shown: Shown::Window(Checked { at, .. }), fade: Some(_), .. }) = &self.open else { return None };
+        // Currency and the like have the small poe.ninja card.
+        let Some(Open { shown: Shown::Window(Checked { at, .. }) | Shown::Card { mouse: at, .. }, fade: Some(_), .. }) = &self.open else { return None };
         let o = self.outline.as_ref().filter(|o| o.at == *at && self.web.read(cx).settings.circle && self.layers_drawn(cx).contains(&Layer::Check))?;
         let (place, long) = (self.on_window((o.item.x, o.item.y)), |v: i32| px(v as f32 / self.scale));
         Some(moves::part(o.n, div().absolute().left(place.x).top(place.y).w(long(o.item.w)).h(long(o.item.h)).opacity(solid).child(trace(&o.trace, false))).goes(moves::shuts))

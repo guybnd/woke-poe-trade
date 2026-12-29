@@ -3,13 +3,16 @@
 //! cut the green in pieces, so they are put together again, and the box has to be one an item
 //! can have. Without such a box (a chat link, a trade window) there is no answer.
 use crate::Game;
-use crate::art::{BIGGEST, SCALES, Square};
+use crate::art::{BIGGEST, Square};
 use crate::image::{Image, Rect};
 
 /// A piece smaller than this part of a cell is noise.
 const LEAST: f64 = 0.002;
 /// So far off whole cells a box may be, per cell.
 const OFF: f64 = 0.05;
+/// The game's cells, as parts of the backpack's: a quad tab has the smallest, and the tabs for one kind of item
+/// each their own (essences 0.78, the middle of the currency tab 0.81, maps 0.91).
+const CELLS: std::ops::RangeInclusive<f64> = 0.42..=1.12;
 
 fn green([b, g, r]: [u8; 3]) -> bool { (12..90).contains(&g) && g >= r.max(b).saturating_add(8) }
 
@@ -37,12 +40,10 @@ fn pieces(on: &[bool], w: i32, h: i32, least: usize, (mx, my): (i32, i32)) -> Ve
     all.sort_by_key(far);
     all
 }
-/// Whole cells wide and high, in one of the sizes the game draws cells at.
+/// Whole cells wide and high, in a size the game draws cells at.
 fn cells(r: Rect, cell: f64) -> Option<f64> {
-    SCALES.into_iter().map(|s| s * cell).find(|c| {
-        let whole = |long: i32, most: i32| (1..=most).any(|n| (long as f64 / c - n as f64).abs() <= OFF * n as f64);
-        whole(r.w, BIGGEST.0) && whole(r.h, BIGGEST.1)
-    })
+    (1..=BIGGEST.0).map(|n| r.w as f64 / n as f64).filter(|c| CELLS.contains(&(c / cell)))
+        .find(|c| (1..=BIGGEST.1).any(|n| (r.h as f64 / c - n as f64).abs() <= OFF * n as f64))
 }
 /// The item's box on the picture.
 pub fn find(img: &Image, mouse: (i32, i32), cell: f64) -> Option<Rect> {
@@ -92,6 +93,20 @@ mod tests {
     fn it_is_found_on_the_real_game() {
         let img = crate::picture::decode(include_bytes!("../../../../../testing/fixtures/screens/item-under-mouse-poe2.png"), 1 << 20).ok().unwrap();
         assert_eq!(find(&img, (102, 167), 1440. * crate::art::CELL), Some(Rect { x: 30, y: 28, w: 141, h: 140 }));
+    }
+    /// PoE 1, 1440 high, with the item's tooltip open: the backpack, and tabs whose cells have a size of their own.
+    #[test]
+    fn it_is_found_in_every_kind_of_tab() {
+        for (tab, bytes, mouse, slot) in [
+            ("backpack", &include_bytes!("../../../../../testing/fixtures/screens/item-under-mouse-inventory.png")[..], (158, 299), [123, 264, 70, 71]),
+            ("maps", &include_bytes!("../../../../../testing/fixtures/screens/item-under-mouse-map-tab.png")[..], (158, 299), [126, 267, 64, 64]),
+            ("currency", &include_bytes!("../../../../../testing/fixtures/screens/item-under-mouse-currency-tab.png")[..], (158, 299), [102, 186, 113, 227]),
+            ("essences", &include_bytes!("../../../../../testing/fixtures/screens/item-under-mouse-essence-tab.png")[..], (158, 288), [131, 261, 55, 55]),
+        ] {
+            let img = crate::picture::decode(bytes, 1 << 20).ok().unwrap();
+            let r = find(&img, mouse, 1440. * crate::art::CELL).unwrap_or_else(|| panic!("{tab}: not found"));
+            assert!([r.x, r.y, r.w, r.h].iter().zip(slot).all(|(a, b)| (a - b).abs() <= 2), "{tab}: {r:?}, not {slot:?}");
+        }
     }
     #[test]
     fn small_big_and_quad_tab_items_are_found_under_their_art_and_nothing_else_is() {
