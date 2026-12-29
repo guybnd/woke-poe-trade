@@ -7,6 +7,7 @@ mod card_keys;
 mod early;
 mod editor;
 mod follow;
+mod logbook;
 mod my_build;
 mod older_settings;
 mod takes;

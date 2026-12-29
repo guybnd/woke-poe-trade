@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): Expedition Logbooks follow their own rule and price again instead of showing pink. Save + Reload once to update your filter.
