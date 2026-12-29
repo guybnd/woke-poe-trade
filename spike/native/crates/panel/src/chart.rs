@@ -2,15 +2,16 @@
 //! time, last league's line on the same league days, and a price at the mouse.
 use woke_ui::places::Placed as _;
 use super::files::PATCHES;
-use super::saved_day::{Ask, SavedPrices};
+use super::saved_day::{Ask, KEPT_DAYS, SavedPrices};
 use super::ninja::{About, CARD_WELL, Kept, NINJA_BLUE, ninja_face, segments};
 use gpui::{AnyElement, Context, SharedString, Window, div, prelude::*, px};
 use std::rc::Rc;
 use woke_net::js::civil_from_days;
 use woke_net::prices::book::details_id;
 use woke_net::prices::card::data_age;
+use woke_net::prices::past::WEEK;
 use woke_net::prices::history::{
-    ChartRange, DAY_MS, History, NinjaItem, Point, SameDayLine, last_days, league_series, ninja_week, point_prices, same_day_extend, same_day_point,
+    ChartRange, DAY_MS, History, NinjaItem, Point, SameDayLine, league_series, point_prices, price_line, same_day_extend, same_day_point,
 };
 use woke_net::prices::units::Show;
 use woke_net::trade::leagues::league_day;
@@ -120,7 +121,7 @@ pub struct Chart {
     loading: bool,
     /// Goes up with a new league: an answer still on its way is of the one before.
     reads: u32,
-    /// The app's own prices, and which item's last 24 hours were asked of them.
+    /// The app's own prices, and which item's were asked of them.
     saved: Option<SavedPrices>,
     day_of: Option<String>,
     /// Where the mouse is, from 0 to 1 over its width.
@@ -145,7 +146,7 @@ impl Chart {
     pub fn is_open(&self) -> bool {
         self.open
     }
-    /// Where the 24h view comes from.
+    /// Where the half-hourly prices come from.
     pub fn set_saved(&mut self, saved: Option<SavedPrices>, cx: &mut Context<Self>) {
         self.saved = saved;
         self.load_day(cx);
@@ -197,26 +198,28 @@ impl Chart {
     fn now(&self) -> f64 {
         self.about.market.client.now()
     }
-    fn week(&self) -> Vec<Point> {
-        self.about.near().map(|f| ninja_week(f.row.chaos, &f.row.graph, self.now())).unwrap_or_default()
+    fn last(&self, days: f64) -> Vec<Point> {
+        self.about.near().map(|f| price_line(&self.kept.saved, f.row.chaos, &f.row.graph, self.now(), days, self.about.poe2())).unwrap_or_default()
     }
     pub fn series(&self, range: ChartRange) -> Vec<Point> {
         match range {
-            ChartRange::Day => self.kept.day.clone(),
-            ChartRange::ThreeDays => last_days(&self.week(), 3., self.now()),
-            ChartRange::Week => self.week(),
+            ChartRange::Day => self.last(1.),
+            ChartRange::ThreeDays => self.last(3.),
+            ChartRange::Week => self.last(WEEK as f64),
             ChartRange::League => league_series(&self.league, self.about.near().map(|f| Point { ts: self.now(), chaos: f.row.chaos })),
             ChartRange::Mine => self.kept.mine.clone(),
         }
     }
     /// The views with something to draw, shortest first.
     pub fn ranges(&self) -> Vec<ChartRange> {
-        let week = self.week().len();
-        let three = self.series(ChartRange::ThreeDays).len();
+        let (three, week) = (self.series(ChartRange::ThreeDays), self.series(ChartRange::Week));
+        let day = self.now() - DAY_MS;
         let mut can = vec![];
-        if self.kept.day.len() >= 2 { can.push(ChartRange::Day) }
-        if three >= 2 && three < week { can.push(ChartRange::ThreeDays) }
-        if week >= 2 { can.push(ChartRange::Week) }
+        // poe.ninja's daily prices alone are no line of a day.
+        if self.kept.saved.iter().filter(|p| p.ts >= day).count() >= 2 { can.push(ChartRange::Day) }
+        // Only when the week goes further back.
+        if three.len() >= 2 && week[0].ts < three[0].ts - DAY_MS / 2. { can.push(ChartRange::ThreeDays) }
+        if week.len() >= 2 { can.push(ChartRange::Week) }
         if self.about.near().is_some_and(|f| !f.slug.is_empty()) { can.push(ChartRange::League) }
         if self.kept.mine.len() >= 2 { can.push(ChartRange::Mine) }
         can
@@ -227,21 +230,21 @@ impl Chart {
             .or_else(|| ChartRange::for_league_age(self.about.league_start, self.now()).opening(&can)).unwrap_or(ChartRange::Mine)
     }
 
-    /// Reads the last 24 hours of saved prices, once an item, when the chart is open.
+    /// Reads the saved prices, once an item, when the chart is open.
     fn load_day(&mut self, cx: &mut Context<Self>) {
         let Some(saved) = self.saved.clone().filter(|_| self.open) else { return };
-        let ask = self.about.near().and_then(|f| Ask::new(&self.about, &f, 13, true));
+        let ask = self.about.near().and_then(|f| Ask::new(&self.about, &f, KEPT_DAYS));
         let of = ask.as_ref().map(Ask::of);
         if of == self.day_of { return }
         self.day_of = of.clone();
-        self.kept.day = vec![];
+        self.kept.saved = vec![];
         let Some(ask) = ask else { return };
         let read = cx.background_spawn(async move { ask.line(&saved) });
         cx.spawn(async move |this, cx| {
             let line = read.await;
             let _ = this.update(cx, |this, cx| {
                 if this.day_of != of { return }
-                match line { Some(line) => this.kept.day = line, None => this.day_of = None }
+                match line { Some(line) => this.kept.saved = line, None => this.day_of = None }
                 // The view it opens on can be another one now.
                 this.load(cx);
                 cx.notify();
@@ -310,7 +313,7 @@ impl Chart {
         }
         let p = near(&points, ts)?;
         // The app's own prices are times of day; poe.ninja's are daily.
-        let timed = matches!(range, ChartRange::Day | ChartRange::Mine);
+        let timed = matches!(range, ChartRange::Day | ChartRange::Mine) || range != ChartRange::League && self.kept.saved.contains(&p);
         let when = if timed { format!("{}, {}", self.local.day(p.ts), self.local.time(p.ts)) } else { self.local.day(p.ts) };
         let prices = point_prices(p.chaos, &self.about.market.prices.book().rates(self.about.unit));
         Some(Reading { at: p.ts, dots: vec![((p.ts, p.chaos), 3., ACCENT)], says: Says::Price { when: when.into(), prices, poe2 } })

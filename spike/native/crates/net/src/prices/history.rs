@@ -2,6 +2,7 @@
 //! this league's, and last league's moved onto the same days.
 
 use super::poe2::{is_exchange_type, utc_day, worth_in};
+use super::past::{WEEK, past};
 use super::units::{Rates, format_amount};
 use crate::client::{Client, Inner};
 use crate::http::Request;
@@ -94,6 +95,75 @@ pub fn ninja_week(chaos: f64, graph: &[Option<f64>], now: f64) -> Vec<Point> {
     }
     let day = |i: usize| now - (graph.len() - 1 - i) as f64 * DAY_MS;
     super::trust::graph_chaos(chaos, graph).into_iter().enumerate().filter_map(|(i, c)| Some(Point { ts: day(i), chaos: c? })).collect()
+}
+
+/// Saved prices this near a moment stand for it.
+const NEAR: f64 = 40.0 * 60_000.0;
+/// A day's price beside saved ones this near says nothing new.
+const BESIDE: f64 = 6.0 * 3_600_000.0;
+
+/// poe.ninja's daily prices at the end of each day (UTC), without today's.
+fn closes(chaos: f64, graph: &[Option<f64>], now: f64, poe2: bool) -> Vec<Point> {
+    // PoE 1's all zeros is poe.ninja's "not enough data".
+    if !(chaos > 0.0) || !poe2 && graph.iter().flatten().all(|v| *v == 0.0) {
+        return vec![];
+    }
+    let (midnight, today) = ((now / DAY_MS).floor() * DAY_MS, graph.len().saturating_sub(1));
+    let days = super::trust::graph_chaos(chaos, graph).into_iter().take(today).enumerate();
+    days.filter_map(|(i, c)| Some(Point { ts: midnight - (today - 1 - i) as f64 * DAY_MS, chaos: c? })).collect()
+}
+
+/// The last `days` days of a price, now at `chaos`: every price the app saved,
+/// and poe.ninja's daily ones where it saved none. When neither goes back to
+/// the start, the line begins at the price nearest to it.
+pub fn price_line(saved: &[Point], chaos: f64, graph: &[Option<f64>], now: f64, days: f64, poe2: bool) -> Vec<Point> {
+    let start = now - days * DAY_MS;
+    let mut line: Vec<Point> = saved.iter().filter(|p| p.chaos > 0.0 && p.ts >= start - NEAR && p.ts < now).copied().collect();
+    line.sort_by(|a, b| a.ts.total_cmp(&b.ts));
+    let mut daily = closes(chaos, graph, now, poe2);
+    let from = if line.first().is_some_and(|p| p.ts <= start + days * DAY_MS / 4.0) {
+        start
+    } else {
+        daily.iter().map(|p| p.ts).min_by(|a, b| (a - start).abs().total_cmp(&(b - start).abs())).unwrap_or(start)
+    };
+    daily.retain(|d| d.ts >= from && !line.iter().any(|p| (p.ts - d.ts).abs() < BESIDE));
+    line.extend(daily);
+    line.sort_by(|a, b| a.ts.total_cmp(&b.ts));
+    line.extend((chaos > 0.0).then_some(Point { ts: now, chaos }));
+    line
+}
+
+/// A price's line over some days, and what it did.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Trend {
+    pub line: Vec<Point>,
+    /// In %.
+    pub change: f64,
+    /// How long the change is over, in ms: less than asked for when the prices don't go back that far.
+    pub covers: f64,
+    /// Prices the app saved itself are in it.
+    pub own: bool,
+}
+
+impl Trend {
+    /// None: nothing to draw.
+    pub fn of(saved: &[Point], chaos: f64, graph: &[Option<f64>], now: f64, days: usize, poe2: bool) -> Option<Trend> {
+        let line = price_line(saved, chaos, graph, now, days as f64, poe2);
+        let [first, .., last] = line[..] else { return None };
+        let own = saved.iter().any(|p| line.contains(p));
+        // poe.ninja says itself what the week did.
+        let week = (days >= WEEK).then(|| past(chaos, graph, days, poe2)).and_then(|p| Some((p.change?, p.covers() as f64 * DAY_MS)));
+        let (change, covers) = week.unwrap_or(((last.chaos / first.chaos - 1.0) * 100.0, last.ts - first.ts));
+        Some(Trend { line, change, covers, own })
+    }
+    /// In whole days, one at least.
+    pub fn days(&self) -> usize {
+        js::round(self.covers / DAY_MS).max(1.0) as usize
+    }
+    /// The days without a price that the line runs across.
+    pub fn skips(&self) -> usize {
+        self.line.windows(2).map(|p| (js::round((p[1].ts - p[0].ts) / DAY_MS) as usize).saturating_sub(1)).sum()
+    }
 }
 
 /// Saved daily prices, the last of each day, with today's price at the end.

@@ -32,6 +32,8 @@ use woke_base::sync::Anyway;
 const HOUR: f64 = 3_600_000.;
 const DAY: f64 = 24. * HOUR;
 const KEEP: f64 = 3. * DAY;
+/// A snapshot this near a moment has its prices.
+const NEAR: f64 = 40. * 60_000.;
 /// The short movers' spans, which compare the newest snapshot with older ones.
 const MOVERS: [f64; 2] = [6. * HOUR, 24. * HOUR];
 
@@ -782,8 +784,12 @@ impl Market {
 
     fn series(&self, args: &Value) -> Result<Out, String> {
         let (league, dir) = self.league(&args["league"])?;
-        let points = args.get("points").filter(|p| !p.is_null()).map(|p| crate::number(Some(p)));
-        let wanted = pick_times(&Self::times(&dir), now_ms() as f64, crate::number(args.get("span")), points);
+        let (times, now, span) = (Self::times(&dir), now_ms() as f64, crate::number(args.get("span")));
+        let wanted = if args["every"] == true {
+            times.into_iter().rev().filter(|t| *t >= now - span - NEAR && *t <= now).collect()
+        } else {
+            pick_times(&times, now, span, args.get("points").filter(|p| !p.is_null()).map(|p| crate::number(Some(p))))
+        };
         if wanted.is_empty() {
             return Ok(json!({ "times": [], "rows": {} }).into());
         }
@@ -945,7 +951,7 @@ fn pick_times(times: &[f64], now: f64, span: f64, points: Option<f64>) -> Vec<f6
     if !span.is_finite() {
         return vec![];
     }
-    let tol = (40. * 60_000f64).min(span / 6.);
+    let tol = NEAR.min(span / 6.);
     let n = woke_core::js::round(points.unwrap_or(woke_core::js::round(span / (HOUR / 2.)) + 1.)).clamp(2., 13.);
     let mut out: Vec<f64> = vec![];
     for i in 0..if n.is_nan() { 0 } else { n as usize } {
@@ -1075,6 +1081,22 @@ mod tests {
         let mut left = Market::times(&kept.join("Old"));
         left.reverse();
         assert_eq!(left, [times[7], times[10], times[11]].map(|t| t as f64));
+        let _ = std::fs::remove_dir_all(kept);
+    }
+
+    /// A price line asks for every one there is, also when none is a whole day old.
+    #[test]
+    fn every_saved_time_of_the_span_is_in_the_line() {
+        let kept = std::env::temp_dir().join(format!("woke-market-every-{}", std::process::id()));
+        let m = Market::new(kept.clone(), Game::Poe2);
+        let now = now_ms() as i64;
+        let ago = [80, 30, 20, 19, 2, 1].map(|h| now - h * 3_600_000);
+        for (i, ts) in ago.iter().enumerate() {
+            let snap = json!({ "league": "L", "ts": ts, "divine": 1, "items": [{ "type": "T", "name": "a", "variant": "", "chaos": i }] });
+            m.answer("market-save", &json!({ "snapshot": snap })).unwrap().unwrap();
+        }
+        let said: Value = serde_json::from_str(&m.answer("market-series", &json!({ "league": "L", "type": "T", "span": DAY, "names": ["a"], "every": true })).unwrap().unwrap().text()).unwrap();
+        assert_eq!(said, json!({ "times": ago[2..], "rows": { "a\0": [2, 3, 4, 5] } }));
         let _ = std::fs::remove_dir_all(kept);
     }
 

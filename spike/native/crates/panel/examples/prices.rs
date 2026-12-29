@@ -572,7 +572,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             if name.contains("own-") { lend(&shop, &kept, cx) }
             let about = shop.about(Site::Empty, &text);
             println!("{name}: answers {}, {:?}", InstantCard::answers(&about), about.found().map(|f| (f.row.name, f.row.chaos)));
-            (vec![Part::View(cx.new(|cx| { let mut c = InstantCard::new(about, Span::Week, vec![]); c.load(cx); c.hover_imbue(name == "chips-card-imbue", cx); c }).into())], false)
+            (vec![Part::View(cx.new(|cx| { let mut c = InstantCard::new(about, Span::Week); c.load(cx); c.hover_imbue(name == "chips-card-imbue", cx); c }).into())], false)
         }));
     }
 
@@ -623,7 +623,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let about = shop.about(Site::Empty, &text);
             let (now, chaos) = (shop.now, about.found().map_or(100., |f| f.row.chaos));
             let line = |n: usize, step: f64| (0..n).map(|i| Reading { ts: now - (n - 1 - i) as f64 * step, chaos: chaos * (1. + 0.06 * (i as f64 * 0.9).sin()) }).collect::<Vec<_>>();
-            let saved = if more { Kept { day: line(40, 1_800_000.), mine: line(5, DAY * 1.3) } } else { Kept::default() };
+            let saved = if more { Kept { saved: line(140, 1_800_000.), mine: line(5, DAY * 1.3) } } else { Kept::default() };
             let mark = cx.new(|cx| NinjaMark::new(about.clone(), History::new(&about.market.client, &kept), saved, cx));
             let chart = mark.read(cx).chart();
             mark.update(cx, |m, cx| m.set_listings(about.near().map(|f| f.row.chaos * 1.4), true, cx));
@@ -1011,7 +1011,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                     cx.update(|cx| list.update(cx, |l, cx| l.toggle("related", cx)));
                 }).detach();
             }
-            let card: AnyView = cx.new(|_| InstantCard::new(about, Span::Week, vec![])).into();
+            let card: AnyView = cx.new(|_| InstantCard::new(about, Span::Week)).into();
             (vec![Part::Row(CARD_GAP, vec![card, list.into()])], false)
         }));
     }
