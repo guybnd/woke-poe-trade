@@ -312,9 +312,11 @@ impl Panel {
     /// A number's drag goes on past the window's edge: the ones on the right have no room there.
     pub(crate) fn drag_beyond(&self, cx: &mut Context<Self>) -> Option<impl gpui::IntoElement + use<>> {
         if !matches!(self.drag, Some(Drag::Number { .. } | Drag::Along { .. })) { return None }
+        // The box with the slider covers the window, which doesn't hear the mouse over it.
+        let covered = matches!(self.drag, Some(Drag::Along { .. })) && self.tooltip.pop.is_some();
         let panel = cx.entity().downgrade();
         Some(gpui::canvas(|_, _, _| (), move |bounds, _, window, _| window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
-            if phase == gpui::DispatchPhase::Bubble && !bounds.contains(&e.position) { let _ = panel.update(cx, |p, cx| p.drag_to(e, cx)); }
+            if phase == gpui::DispatchPhase::Bubble && (covered || !bounds.contains(&e.position)) { let _ = panel.update(cx, |p, cx| p.drag_to(e, cx)); }
         })).absolute().inset_0())
     }
     pub(crate) fn drag_to(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {

@@ -82,20 +82,35 @@ impl Panel {
     fn pop_slider(&mut self, id: LineId, r: Reach, nums: [Option<f64>; 2], value: Option<f64>, cx: &mut Context<Self>) -> AnyElement {
         let track: Rc<Cell<Bounds<Pixels>>> = Rc::default();
         let (lo, hi) = (nums[0].map_or(0., |v| r.at(v)), nums[1].map_or(1., |v| r.at(v)));
+        let nearer = move |x: Pixels, t: Bounds<Pixels>| {
+            let k = f64::from(f32::from(x - t.left()) / f32::from(t.size.width).max(1.));
+            if lo == hi { if k > lo { End::Max } else { End::Min } } else if (k - hi).abs() < (k - lo).abs() { End::Max } else { End::Min }
+        };
         let press = { let track = track.clone(); move |this: &mut Panel, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Panel>| {
             let t = track.get();
-            let k = f64::from(f32::from(e.position.x - t.left()) / f32::from(t.size.width).max(1.));
-            let end = if lo == hi { if k > lo { End::Max } else { End::Min } } else if (k - hi).abs() < (k - lo).abs() { End::Max } else { End::Min };
-            this.grab_line(id, Grab::Slider, end, e, Some(t), cx);
+            this.grab_line(id, Grab::Slider, nearer(e.position.x, t), e, Some(t), cx);
             cx.stop_propagation();
+        } };
+        let wheel = { let (track, r) = (track.clone(), r.clone()); move |this: &mut Panel, e: &gpui::ScrollWheelEvent, _: &mut Window, cx: &mut Context<Panel>| {
+            cx.stop_propagation();
+            let y = match e.delta { gpui::ScrollDelta::Lines(l) => l.y, gpui::ScrollDelta::Pixels(p) => p.y.into() };
+            if y != 0. { this.wheel_slider(id, &r, nearer(e.position.x, track.get()), y > 0., cx) }
         } };
         let handle = |k: f64| div().absolute().top(px(-7.)).h(px(18.)).w(px(10.)).ml(px(-5.)).left(relative(k as f32)).rounded(px(2.)).bg(c(0x2a2114)).border_1().border_color(GOLD_HI).hover(|s| s.bg(c(0x553c18)));
         let ends = |v: f64| div().flex_none().text_color(DIM).child(show_number(v));
-        div().marked("tip-slider").flex().items_center().gap(px(10.)).h(px(24.)).cursor_pointer().on_mouse_down(MouseButton::Left, cx.listener(press))
+        div().marked("tip-slider").flex().items_center().gap(px(10.)).h(px(24.)).cursor_pointer().on_mouse_down(MouseButton::Left, cx.listener(press)).on_scroll_wheel(cx.listener(wheel))
             .child(ends(r.lo))
-            .child(div().relative().flex_1().h(px(4.)).bg(c(0x2a2114)).rounded(px(2.)).child(canvas(move |b, _, _| track.set(b), |_, _, _, _| ()).absolute().size_full())
+            .child(div().marked("tip-track").relative().flex_1().h(px(4.)).bg(c(0x2a2114)).rounded(px(2.)).child(canvas(move |b, _, _| track.set(b), |_, _, _, _| ()).absolute().size_full())
                 .children(marks(&r, nums, value, 4.)).child(handle(lo)).child(handle(hi)))
             .child(ends(r.hi)).into_any_element()
+    }
+
+    /// One notch over a handle, from where it stands: an end that asks for nothing is at the slider's own.
+    fn wheel_slider(&mut self, id: LineId, r: &Reach, end: End, up: bool, cx: &mut Context<Self>) {
+        let now = self.number(id.number(end.into()));
+        if now.is_none() && up == (end == End::Max) { return }
+        let from = if end == End::Min { r.lo } else { r.hi };
+        if let Some(next) = r.wheel(Some(now.unwrap_or(from)), from, r.step, up) { self.push_number(id, end, Some(next), cx) }
     }
 
     /// What a group can be.

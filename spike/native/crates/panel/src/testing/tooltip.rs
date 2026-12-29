@@ -48,6 +48,42 @@ fn words(b: Bounds<Pixels>) -> Point<Pixels> { point(b.left() + px(150.), b.top(
 
 const RARES: [(Game, &str, &str, &str); 2] = [(Game::Poe1, "rare-body-armour-tiers", "maximum Life", "increased Energy Shield"), (Game::Poe2, "HighDamageRareItem", "Attack Speed", "Accuracy")];
 
+/// The handles of a number's box follow the mouse all the way, and the wheel over one steps it.
+#[gpui::test]
+fn the_slider_drags_and_scrolls(cx: &mut TestAppContext) {
+    for (game, name, words, _) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words);
+        o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
+        draw(&mut o);
+        let (l, m) = (line(&mut o, id), o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]));
+        click(&mut o, point(m.left() + px(22.), l.center().y), MouseButton::Left);
+        let track = place(&mut o, "tip-track");
+        let r = o.panel.update(o.cx, |p, _| p.reach_of(LineId::Row(id)).unwrap());
+        let at = |v: f64| point(track.left() + track.size.width * r.at(v) as f32, track.center().y);
+        let from = at(min(&o, id).unwrap());
+        let to = point(track.left() + track.size.width * 0.6, from.y + px(3.));
+        drag(&mut o, from, to, MouseButton::Left);
+        assert_eq!(min(&o, id), r.value(0.6, woke_price::look::slider::End::Min), "{game:?}");
+        assert!(pop(&o).is_some() && o.panel.read_with(o.cx, |p, _| p.drag.is_none()), "{game:?}: let go, still open");
+        let field = o.panel.read_with(o.cx, |p, cx| p.boxes[&NumberBox::Row(id, End2::Min)].0.read(cx).text().to_string());
+        assert_eq!(field.parse::<f64>().ok(), min(&o, id), "{game:?}: the box shows it too");
+        let wheel = |o: &mut Open, at: Point<Pixels>, y: f32| {
+            o.cx.simulate_mouse_move(at, None, NONE);
+            o.cx.simulate_event(gpui::ScrollWheelEvent { position: at, delta: gpui::ScrollDelta::Lines(point(0., y)), ..Default::default() });
+            draw(o);
+        };
+        let was = min(&o, id).unwrap();
+        wheel(&mut o, to, 1.);
+        assert!((min(&o, id).unwrap() - was - r.step).abs() < 0.001, "{game:?}: {was} and one up");
+        let end = point(track.right() - px(2.), track.center().y);
+        wheel(&mut o, end, 1.);
+        assert_eq!(max(&o, id), None, "{game:?}: no max is as far as it goes");
+        wheel(&mut o, end, -1.);
+        assert!((max(&o, id).unwrap() - r.hi + r.step).abs() < 0.001, "{game:?}: a max, one under the end");
+    }
+}
+
 /// A box shuts by its number, Esc or a click anywhere else, and none of them ticks a mod. Another number's opens at once.
 #[gpui::test]
 fn shutting_a_box_changes_no_line(cx: &mut TestAppContext) {
