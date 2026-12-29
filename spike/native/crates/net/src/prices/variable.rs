@@ -96,3 +96,22 @@ pub const POE2: [&str; 16] = [
 pub fn is_variable(name: &str, poe2: bool) -> bool {
     if poe2 { POE2.contains(&name) } else { POE1.iter().any(|(n, _)| *n == name) }
 }
+
+/// A unique poe.ninja gives one price for, though a count it rolls sets its worth:
+/// each count has a price of its own on the trade site.
+pub struct Counted { pub name: &'static str, pub stat: &'static str, pub counts: &'static [u32], pub of: &'static str }
+/// PoE 2's alone: poe.ninja lists PoE 1's by the count already.
+const COUNTED: [Counted; 1] = [Counted { name: "Voices", stat: "Allocates # Sinister Jewel sockets", counts: &[2, 3, 4], of: "sockets" }];
+
+/// Its counts: how each reads, "3 sockets", and the name its price is kept by, "Voices, 3 sockets".
+pub fn counts(name: &str, poe2: bool) -> Vec<(String, String)> {
+    let of = COUNTED.iter().filter(|c| poe2 && c.name == name);
+    of.flat_map(|c| c.counts.iter().map(|n| format!("{n} {}", c.of)).map(|l| (l.clone(), format!("{}, {l}", c.name)))).collect()
+}
+/// What a name `counts` gave stands for.
+pub fn count_of(key: &str, poe2: bool) -> Option<(&'static Counted, u32)> {
+    let (name, rest) = key.split_once(", ")?;
+    let c = COUNTED.iter().find(|c| poe2 && c.name == name)?;
+    let n = rest.strip_suffix(c.of)?.trim_end().parse().ok()?;
+    c.counts.contains(&n).then_some((c, n))
+}
