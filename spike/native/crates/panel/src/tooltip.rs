@@ -80,6 +80,8 @@ pub(crate) struct Tooltip {
     pub gem: Option<Rc<woke_price::vaal_gem::VaalGem>>,
     /// The line the mouse is on, or the part of its bar that hangs below it.
     pub at: Option<(LineId, bool)>,
+    /// The wheel turns over "Mine": every bar it moves shows.
+    pub widening: bool,
     /// Where that part is.
     pub low: Rc<Cell<Option<(LineId, Bounds<Pixels>)>>>,
     /// The button went down on a line's bar, not on its words.

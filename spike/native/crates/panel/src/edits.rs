@@ -3,7 +3,7 @@
 use super::Panel;
 use super::chips::Folds;
 use super::menu::{Menu, Of};
-use gpui::{Context, Pixels, Point, SharedString};
+use gpui::{Context, InteractiveElement as _, Pixels, Point, SharedString, StatefulInteractiveElement as _};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -138,6 +138,9 @@ fn tooltip_words(items: Vec<MenuItem>) -> Vec<MenuItem> {
         i => i,
     }).collect()
 }
+
+/// Turned no more for so long, the wheel is done.
+const WHEEL_RESTS: std::time::Duration = std::time::Duration::from_millis(700);
 
 impl Panel {
     pub(crate) fn act<R>(&mut self, f: impl FnOnce(&mut actions::Panel) -> R) -> R {
@@ -281,6 +284,28 @@ impl Panel {
         self.by_value = None;
         self.changed(cx);
         self.search(false, false, cx);
+    }
+    /// Mine, a little wider or narrower with each notch of the wheel over it. One search runs when the wheel rests.
+    pub(crate) fn widen(&mut self, wider: bool, cx: &mut Context<Self>) {
+        self.with_catalyst(cx);
+        let mut moved = false;
+        self.beside_strips(|p| moved = rolls::widen_all(&mut p.preset_mut().stats, wider));
+        self.tooltip.widening = true;
+        if !moved { return cx.notify() }
+        self.by_value = None;
+        self.changed(cx);
+        self.widened += 1;
+        let turn = self.widened;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(WHEEL_RESTS).await;
+            // Nothing else was picked since.
+            let _ = this.update(cx, |this, cx| if this.widened == turn && this.roll_now() == Some(super::list::MINE) { this.search(false, false, cx) });
+        }).detach();
+    }
+    /// The wheel over "Mine", and leaving it.
+    pub(crate) fn widens(&self, button: gpui::Stateful<gpui::Div>, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        button.on_scroll(cx.listener(|this, e, _, cx| if let Some(up) = woke_ui::text_input::wheel::notch("all-mine", e, cx) { this.widen(up, cx) }))
+            .on_hover(cx.listener(|this, on: &bool, _, cx| if !on && std::mem::take(&mut this.tooltip.widening) { cx.notify() }))
     }
     pub(crate) fn roll_one(&mut self, id: RowId, preset: RollPreset, cx: &mut Context<Self>) {
         self.with_catalyst(cx);

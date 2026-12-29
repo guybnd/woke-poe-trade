@@ -80,10 +80,10 @@ impl Panel {
     }
     fn roll_parts(&self, at: &Spot, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let now = self.roll_now();
-        self.roll_words().into_iter().map(|word| pick(gpui::SharedString::from(format!("all-{word}")), now == Some(word), at).child(word).tooltip(tip(self.roll_help(word)))
+        self.roll_words().into_iter().map(|word| { let part = pick(gpui::SharedString::from(format!("all-{word}")), now == Some(word), at); if word == MINE { self.widens(part, cx) } else { part }.child(word).tooltip(tip(self.roll_help(word)))
             .on_click(cx.listener(move |this, _, _, cx| match word {
                 ANY => this.roll_all(RollPreset::Any, cx), MINE => this.roll_all(RollPreset::Near, cx), TOP => this.roll_all(RollPreset::Top, cx),
                 SMART => this.roll_by_value(cx), _ => {}
-            })).into_any_element()).collect()
+            })).into_any_element() }).collect()
     }
 }

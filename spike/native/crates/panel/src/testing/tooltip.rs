@@ -1023,3 +1023,32 @@ fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
     let mut o = styled(Game::Poe1, "rare-body-armour-es", cx);
     assert!(spot(&mut o, "sanctified").is_none());
 }
+
+/// The wheel over "Mine" widens every ticked mod both ways, with its bar shown, and one search runs when it rests.
+#[gpui::test]
+fn the_wheel_over_mine_widens_them_all(cx: &mut TestAppContext) {
+    for (game, name, words_of, _) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words_of);
+        o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
+        draw(&mut o);
+        let (at, l) = (place(&mut o, "all-Mine").center(), line(&mut o, id));
+        let turn = |o: &mut Open, y: f32| {
+            o.cx.simulate_mouse_move(at, None, NONE);
+            o.cx.simulate_event(gpui::ScrollWheelEvent { position: at, delta: gpui::ScrollDelta::Lines(point(0., y)), ..Default::default() });
+            draw(o);
+            (min(o, id).unwrap(), max(o, id).unwrap())
+        };
+        let (one, two, three) = (turn(&mut o, 1.), turn(&mut o, 1.), turn(&mut o, 1.));
+        assert!(two.0 < one.0 && two.1 > one.1 && three.0 < two.0 && three.1 > two.1, "{game:?}: {one:?} {two:?} {three:?}");
+        assert_eq!(turn(&mut o, -1.), two, "{game:?}");
+        assert_eq!(o.panel.read_with(o.cx, |p, _| (p.roll_now(), p.listings.is_some())), (Some("Mine"), false), "{game:?}: not searched yet");
+        assert!(spot(&mut o, &format!("{:?} bar below", LineId::Row(id))).is_some() && line(&mut o, id) == l, "{game:?}: its bar shows and no line moved");
+        o.cx.executor().advance_clock(std::time::Duration::from_millis(800));
+        draw(&mut o);
+        assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_some()), "{game:?}: searched");
+        o.cx.simulate_mouse_move(words(l), None, NONE);
+        draw(&mut o);
+        assert!(!o.panel.read_with(o.cx, |p, _| p.tooltip.widening), "{game:?}");
+    }
+}

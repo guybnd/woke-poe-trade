@@ -191,6 +191,8 @@ pub struct Panel {
     /// How the mod box's edge fits, and what that went by.
     /// The ticks and boxes "Smart" left.
     by_value: Option<Vec<edits::Tick>>,
+    /// How often the wheel over "Mine" changed the ranges.
+    widened: usize,
     menu: Option<menu::Menu>,
     menu_focus: FocusHandle,
     note: Option<SharedString>,
@@ -279,7 +281,7 @@ impl Panel {
         let mut panel = Panel {
             frame, shelf: None, log: Default::default(), past: Default::default(), listed: Default::default(), lists: false, unid: None, identified: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
-            hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, by_value: None,
+            hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, by_value: None, widened: 0,
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
             drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), who_at: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: maps::Maps::opened(plain), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), tooltip: Default::default(), no_trade: vec![],

@@ -146,7 +146,7 @@ impl Panel {
         let ranges = row.ranges.as_ref().map(|r| div().marked(("tip-range", name.1)).absolute().right(px(6.)).top_0().h(px(LINE)).flex().items_center().num(px(11.5)).text_color(c(0x77705f)).whitespace_nowrap().children(places::word(|| format!("range {r}"))).child(r.clone()));
         // Between what stands at the left and the numbers, which would cover its handles. Rings are a slider of their own.
         let sides = (BAR_SIDE.max(left + 7.), wide - at + 10.);
-        let bar = id.zip(row.reach.as_ref()).filter(|_| numbers && after.is_none()).map(|(id, r)| self.line_bar(id, sides, r, row.nums.unwrap_or_default(), row.exact, row.value, lit, cx));
+        let bar = id.zip(row.reach.as_ref()).filter(|_| numbers && after.is_none()).map(|(id, r)| self.line_bar(id, sides, r, row.nums.unwrap_or_default(), row.exact, row.value, lit || self.tooltip.widening, cx));
         let nums = id.filter(|_| numbers).map(|id| {
             let top = high - (LINE + 18.) / 2.;
             // An empty max would cover the range: with Alt it is in the box the number opens.

@@ -180,6 +180,7 @@ impl Panel {
             ("value", _) => self.roll_by_value(cx),
             ("any", _) => self.roll_all(RollPreset::Any, cx),
             ("near", _) => self.roll_all(RollPreset::Near, cx),
+            ("wider" | "narrower", _) => self.widen(what == "wider", cx),
             ("top", _) => self.roll_all(RollPreset::Top, cx),
             _ if self.chip_step(what, text, cx) => {}
             // A picture of these words would pass for one of the panel.
