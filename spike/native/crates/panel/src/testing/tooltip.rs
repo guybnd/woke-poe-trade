@@ -999,6 +999,36 @@ fn the_strip_has_everything_side_by_side(cx: &mut TestAppContext) {
     }
 }
 
+/// Alt has Fractured for any gear, and Sanctified for what is corrupted. What is picked stays without it, and a unique has none.
+#[gpui::test]
+fn alt_has_fractured_and_sanctified(cx: &mut TestAppContext) {
+    let asked = |o: &Open, what: &str| sent(o)["query"]["filters"]["misc_filters"]["filters"][what]["option"].as_str().map(String::from);
+    let press = |o: &mut Open, what: &str| { let at = place(o, what).center(); click(o, at, MouseButton::Left) };
+    for (game, name, start) in [(Game::Poe1, "rare-ring", Some("false")), (Game::Poe2, "RareRingResLife", Some("false")), (Game::Poe2, "CorruptedHelmetVaalAdvanced", None)] {
+        let mut o = styled(game, name, cx);
+        assert!(spot(&mut o, "fractured").is_none(), "{name}: not without Alt");
+        assert_eq!(asked(&o, "fractured_item").as_deref(), start, "{name}");
+        o.step("alt");
+        draw(&mut o);
+        let was = place(&mut o, "fractured");
+        while asked(&o, "fractured_item").as_deref() != Some("true") { press(&mut o, "fractured") }
+        assert_eq!(place(&mut o, "fractured"), was, "{name}: nothing moves");
+        if start.is_none() {
+            press(&mut o, "sanctified");
+            assert_eq!((asked(&o, "sanctified").as_deref(), asked(&o, "corrupted").as_deref()), (Some("true"), Some("false")), "{name}");
+        }
+        o.step("alt=off");
+        draw(&mut o);
+        assert!(spot(&mut o, "fractured").is_some() && (start.is_some() || spot(&mut o, "sanctified").is_some()), "{name}: what is picked stays");
+    }
+    for (game, name) in [(Game::Poe1, "unique-dawnbreaker"), (Game::Poe2, "UniqueItem"), (Game::Poe2, "FracturedFireResBody")] {
+        let mut o = styled(game, name, cx);
+        o.step("alt");
+        draw(&mut o);
+        assert!(spot(&mut o, "fractured").is_none(), "{name}");
+    }
+}
+
 /// Beside Corrupted: lit on a sanctified item, and a click away on any other of PoE 2.
 #[gpui::test]
 fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {

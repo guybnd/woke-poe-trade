@@ -135,5 +135,7 @@ p1-tip-gem-form | poe1 | ninja-picks-price/gem-vaal-transfigured-ice-nova | 500 
 p2-tip-gem-plain | poe2 | gems/earthrend | 500 | tooltip
 p2-tip-sanctified | poe2 | poe2/RareBodySanctified | 600 | tooltip | click=Energy Shield: #
 p2-tip-sanctified-alt | poe2 | poe2/RareBodySanctified | 700 | tooltip | alt
+p2-tip-states-alt | poe2 | poe2/CorruptedHelmetVaalAdvanced | 700 | tooltip | alt
+p1-tip-states-alt | poe1 | items/rare-ring | 700 | tooltip | alt
 p2-tip-sanctified-hover | poe2 | poe2/RareBodySanctified | 600 | tooltip | click=Energy Shield: # | hover=Energy Shield: #
 p2-tip-talisman-alt | poe2 | poe2/RareTalisman | 700 | tooltip | alt
