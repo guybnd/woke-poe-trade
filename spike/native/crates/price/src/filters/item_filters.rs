@@ -2,6 +2,7 @@
 //! quality, sockets... (TypeScript's create-item-filters.ts).
 
 use super::magic_base::MagicBase;
+use super::presets::VIRTUAL;
 use super::types::*;
 use super::waystone;
 use crate::{Error, trade::category};
@@ -255,7 +256,7 @@ pub(crate) fn create_filters(
         f.quality = Some(suggested_quality(item.quality.unwrap_or(0.0)));
     }
 
-    sockets(item, &mut f);
+    sockets(item, data.is_poe2(), &mut f);
 
     let adorned_jewel = item.rarity == Some(ItemRarity::Magic) && (is(item, Jewel) || is(item, AbyssJewel));
     if !item.is_unmodifiable && (info.craftable.is_some() || unique) {
@@ -423,7 +424,15 @@ fn searched_base(
     Ok(())
 }
 
-fn sockets(item: &ParsedItem, f: &mut ItemFilters) {
+fn sockets(item: &ParsedItem, poe2: bool, f: &mut ItemFilters) {
+    let five_link_gear = is_any(item, |c| {
+        matches!(c, BodyArmour | Bow | Staff | Warstaff | TwoHandedAxe | TwoHandedMace | TwoHandedSword)
+    });
+    // One known by its name only can be asked for with all the links it can have.
+    if item.raw_text == VIRTUAL && !poe2 && item.rarity != Some(ItemRarity::Unique) {
+        let most = if five_link_gear { Some(6.0) } else { is_any(item, |c| matches!(c, Helmet | Gloves | Boots)).then_some(4.0) };
+        f.linked_sockets = most.map(|n| numeric(n, true));
+    }
     let Some(sockets) = &item.sockets else { return };
     // Colours only where nothing can change them.
     let c = &sockets.colours;
@@ -433,9 +442,6 @@ fn sockets(item: &ParsedItem, f: &mut ItemFilters) {
             f.socket_colours = Some(socket_colour_filters(c, locked));
         }
     }
-    let five_link_gear = is_any(item, |c| {
-        matches!(c, BodyArmour | Bow | Staff | Warstaff | TwoHandedAxe | TwoHandedMace | TwoHandedSword)
-    });
     if let Some(linked) = sockets.linked {
         f.linked_sockets = Some(numeric(f64::from(linked), false));
     } else if five_link_gear && socket_count(&sockets.layout) >= 2 {
@@ -489,11 +495,12 @@ fn levels(item: &ParsedItem, exact: bool, unique: bool, f: &mut ItemFilters) {
             FilterNumeric {
                 value: floor_to_bracket(level, &[1.0, 50.0, 68.0, 75.0, 84.0]),
                 max: Some(ceil_to_bracket(level, &[100.0, 74.0, 67.0, 49.0])),
-                disabled: !exact,
+                disabled: !exact || item.raw_text == VIRTUAL,
                 suggested: false,
             }
         } else {
-            numeric(js::min(level, 86.0), !exact || is(item, Flask) || is(item, Tincture))
+            // What a name says nothing of isn't asked for.
+            numeric(js::min(level, 86.0), !exact || item.raw_text == VIRTUAL || is(item, Flask) || is(item, Tincture))
         });
     }
     if unique {

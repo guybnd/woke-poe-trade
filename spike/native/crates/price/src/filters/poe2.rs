@@ -4,6 +4,7 @@
 use super::item_filters::{Options, create_filters, is, is_tablet};
 use super::pseudo::properties::{Prop, prop_row};
 use super::stat_filters::{Env, Mode, exact_rows, row_of};
+use super::presets::VIRTUAL;
 use super::types::*;
 use crate::Error;
 use crate::look::order::is_uses_box;
@@ -217,7 +218,9 @@ fn top_rows(env: &Env, range: f64, base: bool) -> Result<Vec<StatFilter>, Error>
             "Augmentable sockets, for runes and soul cores.".into()
         };
         let ref_ = "Augmentable Sockets: #";
-        rows.push(number_row(env, range, ref_, "item.rune_sockets", f64::from(sockets), extra, tip)?);
+        // By its name only: what the base usually has.
+        let own = if item.raw_text == VIRTUAL { usual } else { sockets };
+        rows.push(number_row(env, range, ref_, "item.rune_sockets", f64::from(own), extra, tip)?);
     }
     if let Some(n) = item.gem_sockets.filter(|&n| n > 0) {
         let tip = "Support gem sockets on this skill gem.".into();

@@ -637,6 +637,42 @@ fn one_known_by_name_is_drawn_too(cx: &mut TestAppContext) {
     }
 }
 
+/// A base opened by its name asks for nothing but itself: its quality, own numbers, sockets, links and level are lines to click.
+#[gpui::test]
+fn a_named_base_has_its_own_lines(cx: &mut TestAppContext) {
+    use crate::numbers::Num;
+    crate::item_tip::set_data_root(fixtures().join("../../renderer/public"));
+    for (game, name, rows, heads) in [
+        (Game::Poe1, "Vaal Regalia", vec!["item.energy_shield"], vec![Num::Quality, Num::Links, Num::ItemLevel]),
+        (Game::Poe1, "Vaal Axe", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::Links, Num::ItemLevel]),
+        (Game::Poe2, "Waxed Jacket", vec!["item.evasion_rating", "item.energy_shield"], vec![Num::Quality, Num::ItemLevel]),
+        (Game::Poe2, "Siege Crossbow", vec!["item.physical_dps", "item.aps", "item.crit"], vec![Num::Quality, Num::ItemLevel]),
+    ] {
+        let made = serde_json::json!({ "info": { "refName": name, "namespace": "ITEM" } });
+        let mut o = open_made(game, |data| crate::by_name::asked(data, "VIRTUAL_ITEM", &made).unwrap(), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(1800.)));
+        o.step("tooltip");
+        draw(&mut o);
+        let start = sent(&o);
+        for part in ["ilvl", "quality", "equipment_filters", "armour_filters", "weapon_filters", "socket_filters"] { assert!(!start.to_string().contains(part), "{name}: {part} is asked for in {start}") }
+        let mut lines: Vec<String> = heads.iter().map(|n| format!("tip-head-{}", *n as usize)).collect();
+        lines.extend(o.panel.read_with(o.cx, |p, _| rows.iter().map(|id| format!("tip-row-{}", p.stats().iter().map(|s| s.head()).find(|f| f.trade_id.first().is_some_and(|t| t == id)).unwrap_or_else(|| panic!("{name}: {id}")).id.0)).collect::<Vec<_>>()));
+        let was: Vec<_> = lines.iter().map(|l| place(&mut o, l)).collect();
+        for (l, at) in lines.iter().zip(&was) {
+            let before = sent(&o);
+            let on = gpui::point(at.left() + px(120.), at.center().y);
+            click(&mut o, on, MouseButton::Left);
+            assert_ne!(sent(&o), before, "{name}: {l}");
+        }
+        assert_eq!(lines.iter().map(|l| place(&mut o, l)).collect::<Vec<_>>(), was, "{name}: a click moved a line");
+        if game == Game::Poe2 {
+            let ring = place(&mut o, "tip-ring-3").center();
+            click(&mut o, ring, MouseButton::Left);
+            assert!(sent(&o).to_string().contains(r#""rune_sockets":{"min":3}"#), "{name}: {}", sent(&o));
+        }
+    }
+}
+
 /// The palette's menu has both looks: the open check changes at once, and the settings hear of it.
 #[gpui::test]
 fn the_look_is_picked_in_the_window(cx: &mut TestAppContext) {

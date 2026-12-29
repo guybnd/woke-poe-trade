@@ -191,7 +191,11 @@ impl Panel {
         let f = self.stats().iter().map(FilterOrGroup::head).find(|f| is_gem_sockets(f))?;
         let (id, on, r) = (f.id, !f.disabled && !f.not, f.roll.clone()?);
         if self.tooltip.gone.contains(&id) { return None }
-        let (asked, rings) = (r.min.filter(|_| on).unwrap_or(0.), RINGS.max(own));
+        let after = self.rings(id, own, RINGS.max(own), r.min.filter(|_| on).unwrap_or(0.), cx);
+        Some(TipRow { not: f_not(self, id), after: Some(after), ..self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK)], on, [r.min, r.max]) })
+    }
+    /// `own` of them bright, and lit up to what's asked for.
+    pub(crate) fn rings(&self, id: RowId, own: usize, rings: usize, asked: f64, cx: &mut Context<Self>) -> Tag {
         let art = div().pl(px(5.)).flex().items_center().h(px(22.)).children((1..=rings).map(|n| {
             let (has, lit) = (n <= own, n as f64 <= asked);
             div().marked(("tip-ring", n)).w(px(RING)).h_full().flex().items_center().justify_center().cursor_pointer().group("tip-ring")
@@ -199,8 +203,7 @@ impl Panel {
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.ask_sockets(id, n as f64, cx) }))
         }));
-        let after: Tag = (RING * rings as f32 + 5., art.into_any_element());
-        Some(TipRow { not: f_not(self, id), after: Some(after), ..self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK)], on, [r.min, r.max]) })
+        (RING * rings as f32 + 5., art.into_any_element())
     }
     /// So many sockets or more. The same ring again: any number.
     fn ask_sockets(&mut self, id: RowId, n: f64, cx: &mut Context<Self>) {

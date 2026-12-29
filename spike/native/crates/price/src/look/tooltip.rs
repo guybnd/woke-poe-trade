@@ -229,13 +229,20 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
         let last = out.iter().rposition(|l| matches!(&l.words, Words::Prop { key, .. } if matches!(*key, "phys" | "ele" | "chaos"))).map_or(0, |i| i + 1);
         let kinds = out.iter().filter(|l| matches!(&l.words, Words::Prop { key, .. } if matches!(*key, "phys" | "ele" | "chaos"))).count();
         if kinds == 1 { let l = &mut out[last - 1]; l.row = all.row; if let Words::Prop { dps, .. } = &mut l.words { *dps = Some(format!("{} dps", all.text)) } }
-        else { out.insert(last, line(all.row, "Total", vec![(format!("{} dps", all.text), Tone::White)], None, "dps")) }
+        else {
+            // One made without a copy can have a single kind, and no line of its own for it.
+            let of = all.row.and_then(|at| stats[at].head().trade_id.first()).map(String::as_str);
+            let label = match of { Some("item.physical_dps") => "Physical", Some("item.elemental_dps") => "Elemental", _ => "Total" };
+            out.insert(last, line(all.row, label, vec![(format!("{} dps", all.text), Tone::White)], None, "dps"))
+        }
     }
     // What the game doesn't write on the item, and what was made without a copy.
     for c in cells.iter().filter(|c| c.row.is_some() && c.key != "chaos") {
         if out.iter().any(|l| l.row == c.row) { continue }
         let hidden = c.row.is_some_and(|at| stats[at].head().hidden.is_some() && stats[at].head().disabled);
-        if !hidden { out.push(line(c.row, c.name, vec![(c.text.clone(), Tone::White)], None, c.key)) }
+        // Defences are searched as they are at 20% quality.
+        let dps = matches!(c.key, "armour" | "evasion" | "es" | "ward").then(|| "at 20%".to_owned());
+        if !hidden { out.push(line(c.row, c.name, vec![(c.text.clone(), Tone::White)], dps, c.key)) }
     }
     out
 }

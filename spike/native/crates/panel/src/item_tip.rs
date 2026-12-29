@@ -55,6 +55,12 @@ fn keywords(poe2: bool) -> Arc<Keywords> {
     static BOTH: [Table<Keywords>; 2] = [Table::new(), Table::new()];
     BOTH[poe2 as usize].get_or_read(|root| Keywords::read(&data_file(root, if poe2 { "poe2/keywords.json" } else { "tips/keywords.json" })?)).unwrap_or_default()
 }
+/// A weapon base as it drops: its damage, speed and crit. Reads the file the first time.
+pub(crate) fn weapon_of(poe2: bool, base: &str) -> Option<woke_core::weapon::WeaponStats> {
+    use woke_core::weapon::Weapons;
+    static BOTH: [Table<Weapons>; 2] = [Table::new(), Table::new()];
+    BOTH[poe2 as usize].get_or_read(|root| Weapons::load(root, poe2).ok())?.stats(base, base, std::iter::empty(), 0)
+}
 fn implicits() -> Arc<ImplicitTable> {
     static TABLE: Table<ImplicitTable> = Table::new();
     TABLE.get_or_read(|root| ImplicitTable::read(&data_file(root, "implicit-sources.json")?).ok()).unwrap_or_default()

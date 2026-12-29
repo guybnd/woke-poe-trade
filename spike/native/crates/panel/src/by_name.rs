@@ -27,7 +27,16 @@ use woke_ui::widgets::tip_frame;
 /// copy. Reads the uniques' file the first time, so off the window's thread.
 pub fn made(data: &GameData, info: &Arc<BaseType>) -> Option<ParsedItem> {
     let mods = (info.namespace == Namespace::Unique).then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, &t, info, None));
-    make(data, info, false, mods.as_ref())
+    make(data, info, false, mods.as_ref()).map(|i| with_weapon(data, i))
+}
+
+/// A weapon base with its own damage, speed and crit.
+fn with_weapon(data: &GameData, item: ParsedItem) -> ParsedItem {
+    if item.raw_text != woke_price::filters::presets::VIRTUAL || item.rarity == Some(ItemRarity::Unique) || !item.category.as_ref().is_some_and(|c| c.is_weapon()) { return item }
+    let Some(w) = super::item_tip::weapon_of(data.is_poe2(), &item.info.ref_name) else { return item };
+    let some = |v: f64| Some(v).filter(|v| *v > 0.);
+    let hit = |d: usize| w.damage[d].map_or(0., |(lo, hi)| (lo + hi) / 2.);
+    ParsedItem { weapon_physical: some(hit(0)), weapon_elemental: some(hit(1) + hit(2) + hit(3)), weapon_as: some(w.aps), weapon_crit: some(w.crit), ..item }
 }
 
 /// What a tool asked to be checked: `item`, as today's page makes it from a name, or none and
@@ -49,7 +58,7 @@ pub fn asked(data: &GameData, text: &str, item: &serde_json::Value) -> Result<Pa
     let found = all.iter().find(|i| base.is_some() && i.unique.as_ref().map(|u| u.base.as_str()) == base).or(all.first());
     // The page found the record, so a base stays one whatever else has its name.
     let unid = item["isUnidentified"] == true;
-    let made = found.and_then(|i| match i.namespace { Namespace::Item => make(data, i, true, None), Namespace::Unique if unid => Some(rolled(data, i, false)), _ => made(data, i) });
+    let made = found.and_then(|i| match i.namespace { Namespace::Item => make(data, i, true, None).map(|i| with_weapon(data, i)), Namespace::Unique if unid => Some(rolled(data, i, false)), _ => made(data, i) });
     let mut made = made.ok_or_else(|| format!("{name} can't be checked by its name."))?;
     // What the page says of this copy wins: a temple's level, a logbook's areas, a gem's level.
     for (at, field) in [("itemLevel", &mut made.item_level), ("areaLevel", &mut made.area_level), ("gemLevel", &mut made.gem_level)] { if let Some(n) = item[at].as_f64() { *field = Some(n) } }

@@ -86,6 +86,9 @@ p2-tip-skill-alt | poe2 | poe2/WandRareItem | 900 | tooltip | alt
 p1-tip-one-res | poe1 | items/rare-body-armour-ar-ev | 900 | tooltip
 p1-tip-named | poe1 | name:Vaal Regalia | 600 | tooltip
 p2-tip-named | poe2 | name:Lavish Crown | 600 | tooltip
+p1-tip-named-axe | poe1 | name:Vaal Axe | 600 | tooltip
+p2-tip-named-body | poe2 | name:Waxed Jacket | 600 | tooltip | click=Evasion Rating: #
+p2-tip-named-bow | poe2 | name:Siege Crossbow | 600 | tooltip
 p1-tip-style | poe1 | items/rare-ring | 900 | tooltip | look
 p2-tip-style | poe2 | poe2/RareRingResLife | 900 | tooltip | look
 p1-tip-range | poe1 | items/rare-ring | 900 | tooltip | both=maximum Life
