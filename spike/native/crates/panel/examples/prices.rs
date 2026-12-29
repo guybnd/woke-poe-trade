@@ -295,6 +295,7 @@ impl Transport for Saved {
     fn send(&self, req: &Request) -> Result<Response, String> {
         if let Some(body) = &req.body {
             if self.site == Site::SideFails && body.contains("[\"chaos\"]") { return Ok(Response { status: 500, ..Default::default() }) }
+            if self.site == Site::SignedOut && req.path.contains("/exchange/") { return Ok(Response { status: 401, body: br#"{"error":{"code":8,"message":"Unauthorized"}}"#.to_vec(), ..Default::default() }) }
             if self.site == Site::Slow { std::thread::sleep(Duration::from_secs(4)) }
             if self.site == Site::Busy { return Ok(Response { status: 429, headers: Headers::new([("Retry-After", "42")]), body: b"{}".to_vec() }) }
         }
@@ -728,7 +729,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("window-doors", false, armour.clone(), Site::Doors, &["search"] as &'static [&'static str]), ("window-doors-over", false, armour.clone(), Site::Doors, &["search", "over=3"]),
         ("window-doors-again", false, armour.clone(), Site::Doors, &["search", "over=0"]), ("window-sign-in", false, armour.clone(), Site::SignedOut, &["search"]),
         ("window-ring", false, one.item("rare-ring"), Site::Listed, &["search"]), ("window-poe2-ring", true, poe2("RareRingResLife"), Site::Listed, &["search"]),
-        ("window-poe2-doors", true, staff.clone(), Site::Doors, &["search"]), ("window-poe2-doors-over", true, staff.clone(), Site::Doors, &["search", "over=3"]), ("window-poe2-sign-in", true, staff, Site::SignedOut, &["search", "over=1"]),
+        ("window-poe2-doors", true, staff.clone(), Site::Doors, &["search"]), ("window-poe2-doors-over", true, staff.clone(), Site::Doors, &["search", "over=3"]), ("window-currency-sign-in", false, one.item("scarab-ambush-containment-329"), Site::SignedOut, &["search"]), ("window-poe2-currency-sign-in", true, own("Orb of Annulment", "10/20"), Site::SignedOut, &["search"]),
+        ("window-poe2-sign-in", true, staff, Site::SignedOut, &["search", "over=1"]),
     ]).collect();
     // The header's chips and strips, with the dust line switched on for one.
     std::fs::create_dir_all(kept.join("kit")).unwrap();

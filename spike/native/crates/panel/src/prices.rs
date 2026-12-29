@@ -306,15 +306,17 @@ impl Panel {
         let Some(p) = &mut self.parts else { return };
         if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| { t.who = who; t.set_ask(ask, cx) }); return cx.notify() }
         let about = About { league: league.clone(), ..p.about.clone() };
+        let signs_in = self.web.signs_in.then(|| self.web.signing_in.clone());
         let (builtin, by_account) = (self.web.builtin, self.seller == woke_choices::Seller::Account);
         let save = self.bulk_save(cx);
-        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, by_account, cx); t.builtin = builtin; t.save = save; t.who = who; t });
+        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, by_account, cx); t.builtin = builtin; t.signs_in = signs_in; t.save = save; t.who = who; t });
         let events = cx.subscribe(&table, |this: &mut Panel, _, e: &BulkEvent, cx| match e {
             BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone() }),
             BulkEvent::OnlineMenu(at) => this.open_online(*at, true, cx),
             BulkEvent::OnlineHover(on, at) => this.hover_who(*on, true, *at, cx),
             BulkEvent::Back => this.search(false, false, cx),
             BulkEvent::Browse(url) => this.open_link(url, cx),
+            BulkEvent::SignIn => cx.emit(PanelEvent::SignIn),
         });
         if let Some(p) = &mut self.parts { p.bulk = Some((table, events)) }
         cx.notify();

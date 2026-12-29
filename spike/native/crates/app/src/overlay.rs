@@ -242,7 +242,7 @@ enum Ask {
 enum Shown {
     Window(Checked),
     /// poe.ninja's price beside the mouse, for what it prices exactly.
-    Card { card: Entity<InstantCard>, mouse: (i32, i32), size: Rc<Cell<Size<Pixels>>>, side: Entity<Side>, side_size: Rc<Cell<Size<Pixels>>>, tracked: Option<Rect>, text: String, focus: bool, since: Instant },
+    Card { card: Entity<InstantCard>, mouse: (i32, i32), size: Rc<Cell<Size<Pixels>>>, side: Entity<Side>, side_size: Rc<Cell<Size<Pixels>>>, tracked: Option<Rect>, /** Empty for one known by name only: `item` is it then. */ text: String, item: Arc<ParsedItem>, focus: bool, since: Instant },
     /// What the loot filter does with the item under the mouse; right of the screen's middle or left.
     Rule { card: Entity<ItemCard>, right: bool },
     /// The overlay is ready, and the key that opens it.
@@ -295,7 +295,7 @@ pub struct Overlay {
     /// The next window grows out of this point.
     grows_from: Option<Point<Pixels>>,
     /// The small card came after it: its item, where, and whether it was opened to be used, for the window it comes back as.
-    carded: Option<(String, (i32, i32), bool)>,
+    carded: Option<(String, Arc<ParsedItem>, (i32, i32), bool)>,
     /// The side list's groups the player keeps open or folded.
     folds: Arc<Folds>,
     /// The window's item, as copied; and as read, when it could be.
