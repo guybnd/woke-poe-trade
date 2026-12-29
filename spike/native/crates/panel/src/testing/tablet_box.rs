@@ -30,7 +30,7 @@ fn high_value_mods_start_in_the_search(cx: &mut TestAppContext) {
     assert_eq!(states(&o), [Want::Off, Want::Must, Want::Off, Want::Must]);
     assert_eq!((f.must, f.some), (2, 0));
     assert_eq!(f.own[1].text, "Map has 20% increased Monster Rarity");
-    assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods[1].min), Some(18.));
+    assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods[1].min), Some(20.), "its own roll");
 }
 #[gpui::test]
 fn a_press_goes_round_and_the_line_stays(cx: &mut TestAppContext) {
@@ -40,7 +40,7 @@ fn a_press_goes_round_and_the_line_stays(cx: &mut TestAppContext) {
         assert_eq!((states(&o)[0], facts(&o).own.len()), (to, 4));
     }
     // Its number is there again after Never.
-    assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods[0].min), Some(12.));
+    assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods[0].min), Some(14.));
     o.panel.update(o.cx, |p, cx| p.drop_tablet(0, cx));
     assert_eq!(facts(&o).own.len(), 3);
 }

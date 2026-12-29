@@ -1,0 +1,1 @@
+- Price check: a tablet's numbers now start at exactly what it rolled, no longer a tenth under.
