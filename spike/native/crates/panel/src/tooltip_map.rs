@@ -112,20 +112,15 @@ impl Panel {
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); swap(this, if want { State::Not } else { State::Has }, cx) }));
         Some((wide + if sign.is_some() { 13. } else { 0. }, chip.into_any_element()))
     }
-    /// How wide the chips of a map's mod get as it is clicked through, with what else stands there.
-    pub(crate) fn map_room(&self, id: RowId, alt: bool, l: &woke_price::look::tooltip::TipLine, w: &Window) -> f32 {
-        let (Some((r, true)), Some(f)) = (self.map_row(id), self.row(id)) else { return 0. };
-        let sign = if rated_as(r.rating).is_some() { 13. } else { 0. };
-        let rated = if sign > 0. { chip_width(rating_word(r.rating), w) + 13. } else { 0. };
-        let own = if alt { 20. } else { chip_width("Want", w).max(chip_width("Not", w)) } + sign;
-        let any = r.any_of.as_ref().map_or(0., |a| chip_width(&format!("any {}", a.label), w) + 5.);
-        let tier = woke_price::look::kind::tier(f);
-        let tier = if alt && l.adds.is_none() && !tier.is_empty() { super::tooltip_line::num_width("P1", 11., w) + if woke_price::look::kind::is_top_tier(&tier) { 8. } else { 0. } + 5. } else { 0. };
-        own.max(rated) + any + tier
+    /// The widest its chip gets as it is clicked through: that much is always kept, so nothing moves with it.
+    pub(crate) fn chip_room(rating: Rating, alt: bool, w: &Window) -> f32 {
+        let picked = if alt { 20. } else { chip_width("Want", w).max(chip_width("Not", w)) };
+        if rated_as(rating).is_some() { picked.max(chip_width(rating_word(rating), w)) + 13. } else { picked }
     }
     pub(crate) fn map_line_tags(&self, id: RowId, alt: bool, w: &Window, cx: &mut Context<Self>) -> Vec<Tag> {
         let Some((r, true)) = self.map_row(id) else { return vec![] };
-        let mut out: Vec<Tag> = self.map_chip(("tip-map", id.0 as usize), self.map_state(r), r.rating, r.key.clone(), alt, w, cx, move |this, to, cx| { this.turn_map_row(id, |_| to, cx); }).into_iter().collect();
+        let chip = self.map_chip(("tip-map", id.0 as usize), self.map_state(r), r.rating, r.key.clone(), alt, w, cx, move |this, to, cx| { this.turn_map_row(id, |_| to, cx); });
+        let mut out: Vec<Tag> = vec![(Self::chip_room(r.rating, alt, w), chip.map_or_else(|| div().into_any_element(), |c| c.1))];
         if let Some(a) = &r.any_of {
             let word = format!("any {}", a.label);
             out.push((chip_width(&word, w), tag_chip(("tip-any-of", id.0 as usize), word, if a.on { GOLD_HI } else { DIM }, if a.on { FRAME_HI } else { FRAME }).tooltip(tip(a.title.clone()))

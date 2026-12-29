@@ -499,7 +499,9 @@ impl Panel {
         let mut tags: Vec<Tag> = vec![];
         if group.is_none() && self.map_tip().is_some() {
             let (key, rating) = self.added_rating(at).unzip();
-            tags.extend(self.map_chip(("added-map", at), self.added_state(at), rating.unwrap_or(woke_price::maps::settings::Rating::Ok), key, alt, w, cx, move |this, to, cx| { this.turn_map_added(at, |_| to, cx); }));
+            let rating = rating.unwrap_or(woke_price::maps::settings::Rating::Ok);
+            let chip = self.map_chip(("added-map", at), self.added_state(at), rating, key, alt, w, cx, move |this, to, cx| { this.turn_map_added(at, |_| to, cx); });
+            tags.push((Self::chip_room(rating, alt, w), chip.map_or_else(|| div().into_any_element(), |c| c.1)));
         } else if not && group.is_none() {
             tags.push((chip_width("Not", w), tag_chip(("added-not", at), "Not", BAD_FG, BAD_LINE).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.exclude_added(at, cx) })).into_any_element()));
         }

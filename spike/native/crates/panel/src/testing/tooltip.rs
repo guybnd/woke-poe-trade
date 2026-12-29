@@ -471,7 +471,7 @@ fn a_click_moves_nothing(cx: &mut TestAppContext) {
             draw(&mut o);
             let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head().id).collect::<Vec<_>>());
             let ids: Vec<RowId> = ids.into_iter().filter(|id| spot(&mut o, &format!("tip-row-{}", id.0)).is_some()).collect();
-            let all = |o: &mut Open| ids.iter().map(|id| { let b = line(o, *id); (b.origin.y, b.size.height) }).collect::<Vec<_>>();
+            let all = |o: &mut Open| ids.iter().map(|id| { let b = line(o, *id); (b.origin.y, b.size.height, spot(o, &format!("tip-tier-{}", id.0)), spot(o, &format!("words-{}", id.0))) }).collect::<Vec<_>>();
             let was = all(&mut o);
             for id in &ids {
                 for button in [MouseButton::Left, MouseButton::Left] {

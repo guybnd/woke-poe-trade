@@ -39,8 +39,6 @@ pub(crate) struct TipRow {
     pub part: bool,
     /// Words start no further left than this.
     pub indent: f32,
-    /// Room kept at the left for the chip a click puts there: nothing moves with it.
-    pub keeps: f32,
     /// What its words show on hover: a skill's gem, or the mod's tiers.
     pub named: Option<StatFilter>,
     /// The skill it grants, by its whole line.
@@ -52,7 +50,7 @@ pub(crate) struct TipRow {
 }
 impl TipRow {
     pub fn plain(words: Vec<Span>) -> TipRow {
-        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, reach: None, value: None, part: false, indent: 18., keeps: 0., named: None, skill: None, help: None, head: false }
+        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, reach: None, value: None, part: false, indent: 18., named: None, skill: None, help: None, head: false }
     }
     pub fn shows_numbers(&self) -> bool { self.on && !self.not && self.nums.is_some() }
     /// Picked or not: the column stays where it is as a line is clicked. One end alone stands in the first place.
@@ -80,7 +78,7 @@ fn seat(row: &TipRow, wide: f32, at: f32, w: &Window) -> (Rc<Rich>, f32) {
         lay(&spans, strut, most, false, w)
     };
     let tags: f32 = row.tags.iter().map(|t| t.0 + 5.).sum();
-    let left = (18. + if row.keeps > 0. { tags.max(row.keeps + 5.) } else { tags }).max(row.indent);
+    let left = (18. + tags).max(row.indent);
     // The same whether it is picked or not: a click doesn't move or wrap the words.
     let right = if row.nums.is_some() && !row.head { at } else { wide - row.ranges.as_ref().map_or(4., |r| range_width(r, w) + 10.) } - 6.;
     let one = LINE * gpui::text_scale() * 1.5;
@@ -127,7 +125,7 @@ impl Panel {
             .when(row.not, |d| d.child(mark(MOD_CORRUPTED, linear_gradient(90., linear_color_stop(ca(0xd23a2a, 0.20), 0.), linear_color_stop(ca(0xd23a2a, 0.), 0.7)))))
             .when(row.part && !row.on && !row.not, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(c(0x3f8f88))))
             .when_some(will, |d, to| d.opacity(if to { 1. } else { 0.6 }).when(to, |d| d.bg(ca(0xd4a64a, 0.16))));
-        let words = div().absolute().left(px(x)).top(px((high - text.h) / 2.)).marked("words").w(px(text.w)).h(px(text.h)).child(text.draw());
+        let words = div().absolute().left(px(x)).top(px((high - text.h) / 2.)).marked((if matches!(id, Some(LineId::Row(_))) { "words" } else { "own-words" }, name.1)).w(px(text.w)).h(px(text.h)).child(text.draw());
         let words = if let Some(line) = &row.skill { self.skill_on_hover(words, line) } else { match (&row.named, &row.help) { (Some(f), _) if super::row::named_item(f).is_some() => self.words_on_hover(words, f, None), (Some(f), _) => self.tiers_after(words, f, std::time::Duration::from_millis(500)), (None, Some(t)) => words.tooltip(woke_ui::widgets::tip(t.clone())), _ => words } };
         let mut left = 18.;
         let tags = tags.into_iter().map(|(w, tag)| { let at = left; left += w + 5.; div().absolute().left(px(at)).top_0().h(px(LINE)).flex().items_center().child(tag) }).collect::<Vec<_>>();

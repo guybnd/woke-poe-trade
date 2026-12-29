@@ -271,7 +271,6 @@ impl Panel {
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: Some(ranges.join(", ")).filter(|r| alt && !r.is_empty()),
             indent: if part == Part::Mods { 40. } else { 18. },
-            keeps: f.map_or(0., |f| self.map_room(f.id, alt, l, window)),
             named: f.filter(|f| self.map_row(f.id).is_none() && f.hidden.is_none()).filter(|f| super::row::named_item(f).is_some() || l.adds.is_none() && self.has_tiers(f)).cloned(),
             help: f.and_then(|f| self.map_help(f.id).or_else(|| f.hidden.map(super::row::hidden_reason).filter(|t| t.contains(' ')).map(String::from))), head: false,
         }
@@ -281,9 +280,7 @@ impl Panel {
         let (id, fact) = (f.id, self.facts.of(f.id));
         let key = |k: &'static str| (k, id.0 as usize);
         let mut out: Vec<Tag> = vec![];
-        if self.map_row(id).is_some() { out.extend(self.map_line_tags(id, alt, w, cx)) } else if f.not && !f.disabled {
-            out.push((chip_width("Not", w), tag_chip(key("tip-not"), "Not", BAD_FG, BAD_LINE).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.tip_exclude(id, cx) })).into_any_element()));
-        }
+        if self.map_row(id).is_some() { out.extend(self.map_line_tags(id, alt, w, cx)) }
         if let Some(on) = fact.fractured {
             out.push((chip_width("Fractured", w), tag_chip(key("tip-fractured"), "Fractured", if on { c(0xc9b77c) } else { c(0x77705f) }, if on { c(0x8a7a4a) } else { c(0x4a4536) }).when(!on, |d| d.border_dashed().line_through())
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.set_fractured_only(id, !on)) })).into_any_element()));
@@ -322,6 +319,10 @@ impl Panel {
                     if this.row(id).is_some_and(|f| f.disabled) { this.tip_click(id, false, cx) }
                     this.open_pop(Pop::Number(LineId::Row(id)), w, cx);
                 })).into_any_element()));
+        }
+        // Last, so nothing that stands there moves for it.
+        if self.map_row(id).is_none() && f.not && !f.disabled {
+            out.push((chip_width("Not", w), tag_chip(key("tip-not"), "Not", BAD_FG, BAD_LINE).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.tip_exclude(id, cx) })).into_any_element()));
         }
         out
     }
