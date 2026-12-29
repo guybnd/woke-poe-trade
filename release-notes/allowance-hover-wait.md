@@ -1,0 +1,1 @@
+- Price check and Net worth: the trade allowance card opens only after the mouse rests on its bar for 0.4 seconds, so it no longer gets in the way of the buttons above it.
