@@ -1,0 +1,1 @@
+- **Search (Ctrl + Space):** uniques whose worth hangs on a hidden roll have an "Unidentified on trade" price in PoE 2 as well, and in PoE 1 also when poe.ninja has no price for them. In PoE 2, From Nothing, Controlled Metamorphosis and Heart of the Well now count as such uniques everywhere, and Split Personality has a price for each class. Click a magnifier to look them up.

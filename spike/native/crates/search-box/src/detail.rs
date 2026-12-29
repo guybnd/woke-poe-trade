@@ -10,7 +10,7 @@ use woke_net::prices::cards::{CardDrops, DropFacts};
 use woke_net::prices::list::Item;
 use woke_net::prices::trust::{saved_step, thin_mark};
 use woke_net::prices::units::Rates;
-use woke_net::prices::variable::{counts, is_variable};
+use woke_net::prices::variable::{is_variable, versions};
 use woke_net::related::beasts::Recipe;
 use woke_net::related::made::can_make;
 use woke_net::related::tips::{GRANTS, Poe2Unique, Tips};
@@ -59,8 +59,8 @@ pub struct Detail {
     pub conv: Option<Conv>,
     /// The unique that drops unidentified with rolls worth looking at.
     pub unid: Option<String>,
-    /// The counts it rolls that poe.ninja has one price for: how each reads, and what trade is asked for.
-    pub counts: Vec<(String, String)>,
+    /// Its versions that only trade has a price for: how each reads, and what trade is asked for.
+    pub versions: Vec<(String, String)>,
     pub unique: Option<Unique>,
     pub whose: Option<Whose>,
     pub on_base: Vec<OnBase>,
@@ -87,6 +87,8 @@ pub fn can_check(g: &Given, e: &Entry, foul: bool, info: Option<&Arc<BaseType>>)
 fn is_foul(name: &str) -> bool { plain_name(name) != name }
 
 impl Detail {
+    /// It has a table: poe.ninja's prices, or those only trade has.
+    pub fn has_table(&self) -> bool { self.priced.is_some() || !self.versions.is_empty() || self.unid.is_some() }
     pub fn of(g: &Given, e: &Entry, corrupted: Corrupted) -> Detail {
         let (data, poe2, rates) = (g.data(), g.poe2(), g.rates());
         let info = info_of(data, e);
@@ -104,6 +106,8 @@ impl Detail {
             _ => None,
         };
         let rolls = match &e.what { What::Price(p) => Some(&*p.name), What::Card(c) => c.id.strip_prefix("drop:"), _ => None };
+        // A Foulborn one is searched on trade by hand.
+        let named = rolls.or(unique.as_deref().filter(|_| !foul));
         let card = match &e.what { What::Price(p) if &*p.kind == "DivinationCard" => Some(&*p.name), What::Item(t) if t.ns == Namespace::DivinationCard => Some(&*t.ref_name), _ => None };
         let unique_facts = unique.as_deref().zip(tips).and_then(|(n, t)| if poe2 { unique2_of(g, t, n) } else { unique_of(g, t, n, e, corrupted).map(|u| if foul { as_foul(t, u) } else { u }) });
         let gear = info.as_ref().filter(|i| i.namespace == Namespace::Item && woke_panel::item_tip::is_gear(data, &i.ref_name));
@@ -117,8 +121,8 @@ impl Detail {
             foul,
             lines: priced.as_deref().map(|p| lines(g, p, &rates)).unwrap_or_default(),
             conv: priced.as_deref().filter(|p| &*p.kind == "Currency").and_then(|p| conversions(&p.name, p.high(), &rates)),
-            counts: unique.as_deref().or(rolls).map(|n| counts(n, poe2)).unwrap_or_default(),
-            unid: rolls.filter(|n| is_variable(n, poe2)).map(String::from),
+            versions: named.map(|n| versions(n, poe2)).unwrap_or_default(),
+            unid: named.filter(|n| is_variable(n, poe2)).map(String::from),
             unique: unique_facts,
             on_base: base.map(|b| on_base(g, b, corrupted)).unwrap_or_default(),
             altar: tips.filter(|_| !poe2).and_then(|t| altar(t, e, unique.as_deref())),

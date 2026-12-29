@@ -74,12 +74,15 @@ pub const POE1: [(&str, &str); 68] = [
     ("Zana's Ingenuity", "Prismatic Ring"),
 ];
 
-pub const POE2: [&str; 16] = [
+pub const POE2: [&str; 19] = [
     "Against the Darkness",
     "Atziri's Splendour",
+    "Controlled Metamorphosis",
     "Cursecarver",
     "Darkness Enthroned",
     "Flesh Crucible",
+    "From Nothing",
+    "Heart of the Well",
     "Heroic Tragedy",
     "Loreweave",
     "Mageblood",
@@ -97,21 +100,31 @@ pub fn is_variable(name: &str, poe2: bool) -> bool {
     if poe2 { POE2.contains(&name) } else { POE1.iter().any(|(n, _)| *n == name) }
 }
 
-/// A unique poe.ninja gives one price for, though a count it rolls sets its worth:
-/// each count has a price of its own on the trade site.
-pub struct Counted { pub name: &'static str, pub stat: &'static str, pub counts: &'static [u32], pub of: &'static str }
-/// PoE 2's alone: poe.ninja lists PoE 1's by the count already.
-const COUNTED: [Counted; 1] = [Counted { name: "Voices", stat: "Allocates # Sinister Jewel sockets", counts: &[2, 3, 4], of: "sockets" }];
+/// A version of a unique that has a price of its own on the trade site, and none on poe.ninja.
+pub struct Version { /** How its row reads. */ pub label: &'static str, /** The line that tells it. */ pub stat: &'static str, /** What that line rolled. */ pub rolled: Option<u32> }
+const fn sockets(label: &'static str, n: u32) -> Version { Version { label, stat: "Allocates # Sinister Jewel sockets", rolled: Some(n) } }
+const fn class(label: &'static str, stat: &'static str) -> Version { Version { label, stat, rolled: None } }
+/// PoE 2's alone: poe.ninja lists PoE 1's by version already. Few enough to look up each;
+/// the others get their unidentified price.
+const VERSIONS: [(&str, &[Version]); 2] = [
+    ("Split Personality", &[
+        class("Mercenary", "Can Allocate Passive Skills from the Mercenary's starting point"),
+        class("Ranger", "Can Allocate Passive Skills from the Ranger's starting point"),
+        class("Shadow", "Can Allocate Passive Skills from the Shadow's starting point"),
+        class("Sorceress", "Can Allocate Passive Skills from the Sorceress's starting point"),
+        class("Templar", "Can Allocate Passive Skills from the Templar's starting point"),
+        class("Warrior", "Can Allocate Passive Skills from the Warrior's starting point"),
+    ]),
+    ("Voices", &[sockets("2 sockets", 2), sockets("3 sockets", 3), sockets("4 sockets", 4)]),
+];
+fn versions_of(name: &str, poe2: bool) -> &'static [Version] { VERSIONS.iter().find(|v| poe2 && v.0 == name).map_or(&[], |v| v.1) }
 
-/// Its counts: how each reads, "3 sockets", and the name its price is kept by, "Voices, 3 sockets".
-pub fn counts(name: &str, poe2: bool) -> Vec<(String, String)> {
-    let of = COUNTED.iter().filter(|c| poe2 && c.name == name);
-    of.flat_map(|c| c.counts.iter().map(|n| format!("{n} {}", c.of)).map(|l| (l.clone(), format!("{}, {l}", c.name)))).collect()
+/// Its versions: how each reads, "3 sockets", and the name its price is kept by, "Voices, 3 sockets".
+pub fn versions(name: &str, poe2: bool) -> Vec<(String, String)> {
+    versions_of(name, poe2).iter().map(|v| (v.label.into(), format!("{name}, {}", v.label))).collect()
 }
-/// What a name `counts` gave stands for.
-pub fn count_of(key: &str, poe2: bool) -> Option<(&'static Counted, u32)> {
-    let (name, rest) = key.split_once(", ")?;
-    let c = COUNTED.iter().find(|c| poe2 && c.name == name)?;
-    let n = rest.strip_suffix(c.of)?.trim_end().parse().ok()?;
-    c.counts.contains(&n).then_some((c, n))
+/// The unique and the version of it that a name `versions` gave stands for.
+pub fn version(key: &str, poe2: bool) -> Option<(&str, &'static Version)> {
+    let (name, label) = key.split_once(", ")?;
+    Some((name, versions_of(name, poe2).iter().find(|v| v.label == label)?))
 }
