@@ -239,7 +239,8 @@ impl Panel {
             ("split", f.split, true, if f.split.is_some_and(|m| m.disabled) { "Not Split" } else { "Split" }, |f| f.split.as_mut()),
         ];
         for (id, at, lit_off, word, get) in plain {
-            let Some(s) = at.filter(|s| !s.hidden) else { continue };
+            // The tooltip look has it beside Corrupted.
+            let Some(s) = at.filter(|s| !s.hidden && (base || id != "sanctified")) else { continue };
             let help = match id {
                 "sanctified" => "Sanctified: on, only sanctified items. Off, any.",
                 "uncatalysed" => "Only items without catalyst quality.",

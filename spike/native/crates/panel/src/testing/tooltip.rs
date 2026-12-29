@@ -787,3 +787,23 @@ fn map_words_agree(cx: &mut TestAppContext) {
     }
     assert_eq!(now(&o), (NotCorrupted, Some(false)));
 }
+
+/// Beside Corrupted: lit on a sanctified item, and a click away on any other of PoE 2.
+#[gpui::test]
+fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
+    for (name, own) in [("RareBodySanctified", true), ("FracturedItem", false)] {
+        let mut o = styled(Game::Poe2, name, cx);
+        let asked = |o: &Open| sent(o)["query"]["filters"]["misc_filters"]["filters"]["sanctified"]["option"].as_str().map(String::from);
+        let yes = Some("true".to_owned());
+        assert_eq!(asked(&o), yes.clone().filter(|_| own), "{name}");
+        let was = [place(&mut o, "sanctified"), place(&mut o, "corrupted")];
+        for on in [!own, own, !own] {
+            let at = place(&mut o, "sanctified").center();
+            click(&mut o, at, MouseButton::Left);
+            assert_eq!(asked(&o), yes.clone().filter(|_| on), "{name}");
+            assert_eq!([place(&mut o, "sanctified"), place(&mut o, "corrupted")], was, "{name}: nothing moves");
+        }
+    }
+    let mut o = styled(Game::Poe1, "rare-body-armour-es", cx);
+    assert!(spot(&mut o, "sanctified").is_none());
+}

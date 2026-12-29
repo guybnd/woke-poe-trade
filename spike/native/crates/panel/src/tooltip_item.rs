@@ -33,6 +33,7 @@ const VALUE: Rgba = c(0xffffff);
 const RAISED: Rgba = c(0x8888ff);
 const DPS: Rgba = c(0xe8e2d6);
 const PLATE: f32 = 54.;
+const SANCTIFIED: Rgba = c(0xf2dc96);
 
 /// The colour of a number's name. The elements and chaos stay grey, as their numbers have the colour.
 fn name_ink(key: &str) -> Rgba {
@@ -420,15 +421,18 @@ impl Panel {
     fn corrupted_line(&self, alt: bool, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let word = self.corrupted_word(cx);
         let many = self.many_word(cx);
+        let sanctified = self.sanctified_word(cx);
         let (mut left, right) = if alt { self.line_ends(window, cx) } else { (vec![], vec![]) };
         if let Some(v) = self.verdict_word(cx) { left.insert(0, v) }
         let tablet = self.tablet_tip().is_some();
         if let Some(n) = self.tablet_count(cx) { left.insert(0, n) }
         // A tablet's is always there: the count comes and goes on it.
-        if !tablet && word.is_none() && many.is_none() && left.is_empty() && right.is_empty() { return None }
-        let end = || div().absolute().top_0().h(px(24.)).flex().items_center().gap(px(5.)).label(px(12.5)).text_color(LABEL_INK).whitespace_nowrap();
+        if !tablet && word.is_none() && many.is_none() && sanctified.is_none() && left.is_empty() && right.is_empty() { return None }
+        let size = if sanctified.is_some() { 11.5 } else { 12.5 };
+        // The words stand in the middle, unless an end needs more room than that leaves it.
+        let end = || div().flex_1().h(px(24.)).flex().items_center().gap(px(5.)).label(px(size)).text_color(LABEL_INK).whitespace_nowrap();
         Some(div().marked("corrupted-line").relative().h(px(24.)).flex().justify_center().items_center().label(px(15.)).line_height(px(22.))
-            .child(end().left(px(10.)).children(left)).children(word).children(many).child(end().right(px(10.)).children(right)).into_any_element())
+            .child(end().pl(px(10.)).children(left)).children(word).children(many).children(sanctified).child(end().pr(px(10.)).justify_end().children(right)).into_any_element())
     }
     /// What the item needs at the left; its item level and sockets at the right.
     fn line_ends(&self, _w: &Window, cx: &mut Context<Self>) -> (Vec<AnyElement>, Vec<AnyElement>) {
@@ -460,6 +464,21 @@ impl Panel {
             }
         }
         (left, right)
+    }
+    /// Beside Corrupted on PoE 2 gear, lit when only sanctified items are searched. What is corrupted can't be sanctified.
+    fn sanctified_word(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let f = &self.preset().filters;
+        if f.sanctified.is_none() && (!self.data.is_poe2() || self.item.is_corrupted || f.corrupted.is_none() || self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_tip().is_some()) { return None }
+        let on = f.sanctified.is_some_and(|s| !s.disabled);
+        let ink = if on { SANCTIFIED } else { c(0x7a6a4c) };
+        Some(word("sanctified", on).ml(px(10.)).text_color(ink).child("Sanctified").tooltip(tip(if on { "Only sanctified items. Click for any." } else { "Click for sanctified items only" }))
+            .on_click(cx.listener(|this, _, _, cx| {
+                let own = this.item.is_sanctified;
+                let s = &mut this.preset_mut().filters.sanctified;
+                // On an item that isn't, off is no filter at all.
+                *s = match *s { Some(s) if s.disabled || own => Some(Switch { disabled: !s.disabled, ..s }), Some(_) => None, None => Some(Switch::default()) };
+                this.changed(cx);
+            })).into_any_element())
     }
     fn corrupted_word(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let k = self.preset().filters.corrupted?;

@@ -17,6 +17,8 @@ pub(crate) const LINE: f32 = 22.;
 /// How wide a number and its sign are.
 const SIGN: f32 = 8.;
 const BOX: f32 = 36.;
+/// A number's own room.
+fn room(v: f64, w: &Window) -> f32 { (num_width(&woke_ui::text_input::show_number(v), 12.5, w) + 10.).ceil() }
 
 /// What stands at a line's left: how wide it is, and it.
 pub(crate) type Tag = (f32, AnyElement);
@@ -66,7 +68,8 @@ pub(crate) fn column(rows: &[&TipRow], wide: f32, w: &Window) -> f32 {
     let ranges = rows.iter().filter_map(|r| r.ranges.as_deref()).map(|r| range_width(r, w)).fold(0., f32::max);
     let max = rows.iter().any(|r| r.has_max());
     let most = |a: f32, b: f32| if a > b { a } else { b };
-    wide - if max { 2. * (SIGN + BOX) + if ranges > 0. { ranges + 8. } else { 3. } } else { most(86., if ranges > 0. { BOX + ranges + 10. } else { 0. }) } - 7.
+    let one = rows.iter().filter(|r| r.ranges.is_some()).filter_map(|r| r.nums?[0]).map(|v| room(v, w)).fold(BOX, f32::max);
+    wide - if max { 2. * (SIGN + BOX) + if ranges > 0. { ranges + 8. } else { 3. } } else { most(86., if ranges > 0. { one + ranges + 10. } else { 0. }) } - 7.
 }
 fn range_width(text: &str, w: &Window) -> f32 { num_width(text, 11.5, w) }
 /// How wide a text of digits and signs is in the numbers' font.
@@ -191,7 +194,7 @@ impl Panel {
             field.update(cx, |f, _| { f.set_colour(GOLD_HI); f.set_align(gpui::TextAlign::Left) });
             let to = id.number(end);
             // Of two, each is as wide as its number, so the sign stands right between them.
-            let wide = v.filter(|_| min.is_some() && max.is_some()).map_or(BOX, |v| (num_width(&woke_ui::text_input::show_number(v), 12.5, window) + 10.).ceil());
+            let wide = v.map_or(BOX, |v| room(v, window)).max(if min.is_some() && max.is_some() { 0. } else { BOX });
             let cell = div().marked(match end { End2::Min => "tip-min", End2::Max => "tip-max" }).relative().w(px(wide)).h(px(18.)).px(px(3.)).flex().items_center().rounded(px(2.)).border_1().border_color(gpui::transparent_black()).num(px(12.5)).semibold()
                 .group_hover("tip-line", |s| s.bg(WELL).border_color(FRAME)).when(shown, |d| d.bg(WELL).border_color(FRAME)).hover(|s| s.border_color(FRAME_LIT))
                 .when(v.is_none(), |d| d.group_hover("tip-line", |s| s.opacity(1.)).when(!shown, |d| d.opacity(0.)))
