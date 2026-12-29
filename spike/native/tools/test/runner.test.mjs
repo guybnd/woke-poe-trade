@@ -201,7 +201,8 @@ linux('stopped half way, by Ctrl+C or killed: what was done is there, and nothin
   for (const how of ['SIGINT', 'SIGKILL']) {
     const root = pc(), p = begin(root, ['--game', '1', '--only', 'alt-see-through,item-keys,dock-places,dock-lines'], { FAKE_DO: '{"dock-places poe1":"hang"}' })
     while (!/PASS +item-keys/.test(p.said)) await new Promise(resolve => setTimeout(resolve, 50))
-    await new Promise(resolve => setTimeout(resolve, 200))
+    // On a busy machine the next app takes longer than a moment to start.
+    for (let i = 0; i < 50 && (i < 1 || !alive(root).length); i++) await new Promise(resolve => setTimeout(resolve, 200))
     assert.ok(alive(root).length > 0)
     p.kill(how)
     await p.done
