@@ -1,6 +1,6 @@
 //! How each Loot step looks, by section (currency-weights.ts currencyLook).
 
-use crate::cats::{Cat, Kind};
+use crate::cats::{Cat, Kind, Mode};
 use crate::currency::Currency;
 use crate::doc::{Action, Cond};
 use crate::js::round;
@@ -131,8 +131,16 @@ fn mechanic_icon(cat: Cat) -> bool {
     let core = matches!(cat, Orbs | Other | Orbs2 | Essences2 | Omens2 | Runes2 | Cores2 | Idols2 | Augments2 | Legacy2 | Currother2);
     cat.kind() == Kind::League || (cat.kind() == Kind::Currency && !core)
 }
+/// High variance while it always shows: one look below Tink whatever the price,
+/// so a drop to identify stands out. By price it looks like any other unique.
+fn high_variance(cat: Cat, c: &Currency) -> bool {
+    cat == Cat::Uniqvar && c.mode(cat) == Mode::Always
+}
+const HIGH_TEXT: Rgb = [138., 67., 16.];
+const HIGH_EDGE: Rgb = [175., 96., 37.];
+const HIGH_GROUND: Rgb = [255., 233., 166.];
 pub fn classic(cat: Cat, c: &Currency) -> bool {
-    !c.vivid() && !matches!(cat, Cat::Uniqchase | Cat::Uniqlinks | Cat::Gold)
+    !c.vivid() && !high_variance(cat, c) && !matches!(cat, Cat::Uniqchase | Cat::Uniqlinks | Cat::Gold)
 }
 fn chase_look(c: &Currency) -> &'static crate::tables::ChaseLook {
     let id = c.chase_look.as_deref().unwrap_or("T6");
@@ -150,7 +158,8 @@ pub struct CatColour {
 }
 pub fn cat_colour(cat: Cat, c: &Currency) -> CatColour {
     let d = cat_look(cat);
-    let (text, color) = if cat == Cat::Uniqchase { (chase_look(c).text, &chase_look(c).color) } else { (d.text, &d.color) };
+    let yellow = l!("Yellow");
+    let (text, color) = if high_variance(cat, c) { (HIGH_TEXT, &yellow) } else if cat == Cat::Uniqchase { (chase_look(c).text, &chase_look(c).color) } else { (d.text, &d.color) };
     let own = c.cats.get(cat.as_str());
     let icon = own.and_then(|o| o.icon.as_ref()?.as_ref());
     let page = if classic(cat, c) { page_icon(cat.kind()) } else { None };
@@ -275,6 +284,12 @@ pub fn look(step: u8, cat: Cat, c: &Currency, name: Option<&str>) -> Patch {
         put(&mut out, [175., 96., 37.], sec_text.unwrap_or([130., 235., 130.]), col([53., 13., 13.]));
         out.icon = Some(Some(Icon { size: 0.0, color: color.clone(), shape: shape.clone() }));
         out.effect = Some(Some(Effect { color: color.clone(), temp: false }));
+    }
+    if high_variance(cat, c) && step < 5 {
+        out.font_size = own.font_size.or(Some(45.0));
+        put(&mut out, sec_text.unwrap_or(HIGH_TEXT), sec_text.unwrap_or(HIGH_EDGE), col(HIGH_GROUND));
+        out.icon = Some(Some(Icon { size: 1.0, color: color.clone(), shape: shape.clone() }));
+        out.effect = Some(Some(Effect { color: color.clone(), temp: true }));
     }
     if cat == Cat::Uniqchase && step < 5 {
         let l = chase_look(c);
