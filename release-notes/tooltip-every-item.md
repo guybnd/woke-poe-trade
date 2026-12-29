@@ -1,0 +1,1 @@
+- Price check: an identified unique can be searched unidentified with one click, and back. The item tooltip style now draws every kind of gear: influenced and unidentified items, cluster jewels, jewels and uniques with a list to pick from, Mageblood, flasks, tinctures, charms, relics, heist gear, idols and trinkets.

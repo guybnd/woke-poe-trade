@@ -182,8 +182,14 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
     let own = all.iter().skip(1).take(2).take_while(|s| s.first().is_some_and(|l| !stops(l))).find(|s| s.iter().any(|l| l.contains(": ")));
     let by_label = |label: &str| stats.iter().position(|s| matches!(s, FilterOrGroup::Row(f) if !is_header_box(f) && text::row_text(f).split_once(':').is_some_and(|(l, _)| l == label || label == "Pack Size" && l == "Monster Pack Size")));
     let mut elements: Option<usize> = None;
+    // A flask and a charm say what they do in whole sentences.
+    let told = matches!(item.category, Some(ItemCategory::Flask | ItemCategory::Tincture | ItemCategory::Charm));
+    let own = if told { all.iter().skip(1).take(2).find(|s| s.first().is_some_and(|l| !stops(l))) } else { own };
     for l in own.into_iter().flatten() {
-        let Some((label, value)) = l.split_once(": ") else { continue };
+        let Some((label, value)) = l.split_once(": ") else {
+            if told && !l.starts_with("Currently has") { out.push(TipLine { row: None, words: Words::Line(l.replace(" (augmented)", "")), kind: Kind::Local, side: None, adds: None, part: false, raised: None }) }
+            continue
+        };
         // It's in the name.
         if matches!(label, "Waystone Tier" | "Map Tier") { continue }
         let raised = value.contains("(augmented)");

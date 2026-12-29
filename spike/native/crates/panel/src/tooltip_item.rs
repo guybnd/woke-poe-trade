@@ -68,6 +68,7 @@ impl Panel {
         // A tablet's mods are lines of its search, and its sides aren't searched.
         let slots = tip_now.slots.filter(|_| tablet.is_none());
         let gem = self.gem_tip();
+        let listed = self.picked_lines();
         self.find_map_rows();
         self.tooltip.cells.borrow_mut().clear();
         // Each section's rows, a side with each.
@@ -87,6 +88,7 @@ impl Panel {
                 if f.as_ref().is_some_and(|f| gone.contains(&f.id)) { continue }
                 // A gem's own numbers are drawn above; what else it says isn't searched.
                 if gem.is_some() && f.as_ref().is_none_or(woke_price::vaal_gem::is_gem_sockets) { continue }
+                if f.is_none() && let Words::Line(t) = &l.words && listed.contains(&super::picker::only_words(t)) { continue }
                 let side = l.side;
                 if l.words != Words::Group && let Some(FilterOrGroup::Group(g)) = l.row.map(|at| self.stats()[at].clone()) {
                     rows.extend(self.leader_lines(l, &g, *part, alt, window, cx).into_iter().map(|r| (side, Drawn::Line(Box::new(r)))));
@@ -123,6 +125,13 @@ impl Panel {
         if !open.is_empty() || !more.is_empty() {
             match sections.iter_mut().find(|s| s.0 == Part::Mods) { Some(s) => s.1.extend(open.into_iter().chain(more)), None => sections.push((Part::Mods, open.into_iter().chain(more).collect())) }
         }
+        // What is picked from a list stands where the item says it.
+        let lists: Vec<AnyElement> = [cx.part_if_any(self, window, |t, _, cx| t.legacies(cx)), cx.part_if_any(self, window, |t, w, cx| t.picker_box(w, cx))].into_iter().flatten()
+            .map(|el| div().marked("tip-list").px(px(12.)).py(px(3.)).child(el).into_any_element()).collect();
+        if !lists.is_empty() {
+            let lists = lists.into_iter().map(|el| (None, Drawn::Whole(el)));
+            match sections.iter_mut().find(|s| s.0 == Part::Mods) { Some(s) => s.1.extend(lists), None => sections.push((Part::Mods, lists.collect())) }
+        }
         let facts = self.picked_facts();
         let at = {
             let rows: Vec<&TipRow> = sections.iter().flat_map(|s| &s.1).flat_map(|r| match &r.1 { Drawn::Line(l) => vec![&**l], Drawn::Group(g) => std::iter::once(&g.head).chain(&g.rows).collect(), _ => vec![] }).chain(&facts).collect();
@@ -149,7 +158,7 @@ impl Panel {
             let rows = rows.children(heads.map(|h| [(AffixSide::Prefix, h.0), (AffixSide::Suffix, h.1)].into_iter().filter_map(|(s, h)| Some(self.side_head_line(s, h?, tip_now.empty, cx))).collect::<Vec<_>>()).unwrap_or_default());
             parts.push(rows.into_any_element());
         }
-        let last = div().flex().flex_col().children(self.corrupted_line(alt, window, cx)).children(facts.into_iter().map(|r| self.drawn_line(r, wide, at, alt, window, cx)).collect::<Vec<_>>()).into_any_element();
+        let last = div().flex().flex_col().children(self.corrupted_line(alt, window, cx)).children(self.state_line(cx)).children(facts.into_iter().map(|r| self.drawn_line(r, wide, at, alt, window, cx)).collect::<Vec<_>>()).into_any_element();
         parts.push(last);
         let kind = self.plate_kind();
         let (poe2, edge) = (self.data.is_poe2(), c(kind.1));
@@ -484,6 +493,33 @@ impl Panel {
         let end = || div().flex_1().h(px(24.)).flex().items_center().gap(px(5.)).label(px(size)).text_color(LABEL_INK).whitespace_nowrap();
         Some(div().marked("corrupted-line").relative().h(px(24.)).flex().justify_center().items_center().label(px(15.)).line_height(px(22.))
             .child(end().pl(px(10.)).children(left)).children(word).children(many).children(sanctified).child(end().pr(px(10.)).justify_end().children(right)).into_any_element())
+    }
+    /// "Unidentified" and "Shaper Item", each asked for or not.
+    fn state_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let f = &self.preset().filters;
+        let mut out = vec![];
+        if let Some(s) = f.unidentified.filter(|s| !s.hidden) {
+            out.push(word("unidentified", !s.disabled).text_color(if s.disabled { c(0x9a4038) } else { MOD_CORRUPTED }).child("Unidentified").tooltip(tip(if s.disabled { "Click for unidentified items only" } else { "Only unidentified items. Click for any." }))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(s) = &mut this.preset_mut().filters.unidentified { s.disabled = !s.disabled }
+                    this.changed(cx);
+                    this.unid_clicked(cx);
+                })).into_any_element());
+        }
+        if self.can_be_unidentified() {
+            out.push(word("unidentified", false).text_color(c(0x7a6a4c)).child("Unidentified").tooltip(tip("Search for this unique unidentified, without its mods"))
+                .on_click(cx.listener(|this, _, _, cx| this.as_it_drops(cx))).into_any_element());
+        }
+        for (i, inf) in f.influences.iter().enumerate() {
+            let name = format!("{:?}", inf.value);
+            out.push(word(["influence-0", "influence-1"][i.min(1)], !inf.disabled).gap(px(4.)).text_color(if inf.disabled { LABEL_INK } else { VALUE }).child(picture(&format!("influence-{name}.png"), 18.)).child(format!("{name} Item"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let inf = &mut this.preset_mut().filters.influences[i];
+                    inf.disabled = !inf.disabled;
+                    this.changed(cx);
+                })).into_any_element());
+        }
+        (!out.is_empty()).then(|| div().marked("state-line").h(px(24.)).flex().justify_center().items_center().gap(px(10.)).label(px(15.)).line_height(px(22.)).whitespace_nowrap().children(out).into_any_element())
     }
     /// What the item needs at the left; its item level and sockets at the right.
     fn line_ends(&self, _w: &Window, cx: &mut Context<Self>) -> (Vec<AnyElement>, Vec<AnyElement>) {
