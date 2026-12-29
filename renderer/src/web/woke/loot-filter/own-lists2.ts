@@ -25,7 +25,8 @@ const CLASS_OF: Record<string, string> = {
   MiscMapItem: 'Misc Map Items',
   TowerAugment: 'Tablet',
   VaultKey: 'Vault Keys',
-  ExpeditionLogbook: 'Expedition Logbooks',
+  // The game has both classes; today's logbook is of the first.
+  ExpeditionLogbook: 'Expedition Logbook|Expedition Logbooks',
   BrequelFruit: 'Wombgifts',
   Incubator: 'Incubators',
   Jewel: 'Jewels',

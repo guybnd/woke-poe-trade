@@ -37,7 +37,7 @@ const NO_RARITY: [&str; 21] = [
 const CLASSES: [(&str, &str); 23] = [
     ("Warstaff", "Warstaves"), ("Staff", "Staves"), ("Fishing Rod", "Fishing Rods"), ("Jewel", "Jewels"), ("Cluster Jewel", "Jewels"), ("Abyss Jewel", "Abyss Jewels"), ("Heist Tool", "Heist Tools"), ("Heist Cloak", "Heist Cloaks"),
     ("Heist Brooch", "Heist Brooches"), ("Heist Gear", "Heist Gear"), ("Heist Contract", "Contracts"), ("Heist Blueprint", "Blueprints"), ("Sanctum Relic", "Relics"), ("Trinket", "Trinkets"),
-    ("Expedition Logbook", "Expedition Logbooks"), ("ExpeditionLogbook", "Expedition Logbooks"), ("Idol", "Idols"), ("Unique Fragment", "Pieces"), ("Chart", "Chart"), ("Viscera", "Viscera"), ("Invitation", "Misc Map Items"), ("Tincture", "Tinctures"), ("Shield", "Shields"),
+    ("Expedition Logbook", "Expedition Logbooks"), ("ExpeditionLogbook", "Expedition Logbook"), ("Idol", "Idols"), ("Unique Fragment", "Pieces"), ("Chart", "Chart"), ("Viscera", "Viscera"), ("Invitation", "Misc Map Items"), ("Tincture", "Tinctures"), ("Shield", "Shields"),
 ];
 fn class_of(category: Option<&str>, class: Option<&Str>, name: &str, size: (f64, f64), game: Game) -> Option<Str> {
     let cat = category?;
@@ -237,7 +237,7 @@ fn kind_of(f: &Facts, game: Game) -> Kind {
         "Divination Cards" => Kind::Cards,
         "Map Fragments" | "Misc Map Items" | "Pinnacle Keys" => Kind::Fragments,
         "Vault Keys" => if game == Game::Poe2 { Kind::Fragments } else { Kind::League },
-        "Relics" | "Expedition Logbooks" => Kind::League,
+        "Relics" | "Expedition Logbook" | "Expedition Logbooks" => Kind::League,
         "Maps" => Kind::Maps,
         "Jewels" | "Abyss Jewels" if !unique => Kind::Jewels,
         _ if unique => Kind::Uniques,

@@ -1,0 +1,1 @@
+- Price check, PoE 2: a gem with a level from corruption now lists as "19 +1", not "20 +1".

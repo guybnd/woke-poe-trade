@@ -21,8 +21,8 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
 use woke_ui::widgets::{chip, picture, tip};
 
-const HELP_1: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- A **farming button** ticks the numbers for what you farm. Right-click one to change it.\n- A **number** searches at least its minimum. Drag it, type or [[Scroll]] to change it, higher than this map has too.\n- The tick puts a mod in **Must have**, the crossed circle in **Never**.\n- Right-click a mod to rate it. Ratings are kept in **Map mods**.";
-const HELP_2: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- A **number** searches at least its minimum. Drag it, type or [[Scroll]] to change it, higher than this waystone has too.\n- **Save this search** keeps the numbers and mods as a button.\n- The tick puts a mod in **Must have**, the crossed circle in **Never**.\n- Right-click a mod to rate it. Ratings are kept in **Map mods**.";
+const HELP_1: &str = "Pick what to search for, then press **Search**.\n- {up \u{f00c}} **Must**: the map has this mod.\n- {down \u{f05e}} **Never**: the map doesn't have this mod.\n- {dim \u{f00d}} Remove\n\n**Numbers** are minimums. Drag, type or [[Scroll]] to change one.\n\n**Farming buttons** set the numbers for what you farm. [[Right-click]] one to edit it.\n\n[[Right-click]] a mod to rate it, as in **Map mods**.";
+const HELP_2: &str = "Pick what to search for, then press **Search**.\n- {up \u{f00c}} **Must**: the waystone has this mod.\n- {down \u{f05e}} **Never**: the waystone doesn't have this mod.\n- {dim \u{f00d}} Remove\n\n**Numbers** are minimums. Drag, type or [[Scroll]] to change one.\n\n**Save this search** keeps the numbers and mods.\n\n[[Right-click]] a mod to rate it, as in **Map mods**.";
 /// About how high a row of the list is, until it's drawn.
 const NEAR: f32 = 30.;
 const LIST: f32 = 300.;
@@ -387,8 +387,8 @@ impl Panel {
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); set(this, if on { State::Any } else { to }, cx) }))
         };
         div().flex().flex_none().gap(px(4.))
-            .child(button(0, State::Has, '\u{f00c}', UP, if now == State::Has { "In Must have. Click to take it out." } else { "Must have: only maps with this mod" }))
-            .child(button(1, State::Not, '\u{f05e}', DOWN, if now == State::Not { "In Never. Click to take it out." } else { "Never: only maps without this mod" }))
+            .child(button(0, State::Has, '\u{f00c}', UP, if now == State::Has { "In Must have. Click to remove." } else { "Must have: only maps with this mod" }))
+            .child(button(1, State::Not, '\u{f05e}', DOWN, if now == State::Not { "In Never. Click to remove." } else { "Never: only maps without this mod" }))
             .into_any_element()
     }
     fn picked_row(&self, list: &'static str, i: usize, r: &Row, state: State, cx: &mut Context<Self>) -> AnyElement {
@@ -418,7 +418,7 @@ impl Panel {
             .children(tag)
             .when_some(pick, |d, pick| d.child(self.two_buttons((ids.0, i), state, cx, move |this, to, cx| this.move_mod(pick, to, cx)))
                 .when(state != State::Any, |d| d.child(div().seen((ids.2, i)).flex().flex_none().items_center().justify_center().w(px(18.)).h(px(19.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
-                    .tooltip(tip("Take it out of the search")).child(icon('\u{f00d}', px(11.))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.move_mod(pick, State::Any, cx) })))))
+                    .tooltip(tip("Remove")).child(icon('\u{f00d}', px(11.))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.move_mod(pick, State::Any, cx) })))))
             .into_any_element()
     }
 

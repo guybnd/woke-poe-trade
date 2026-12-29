@@ -460,7 +460,7 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
     const rows = listRows2(items)
     const ids = new Set(ALL_CATEGORIES.map(c => c.id))
     expect(rows.map(r => r[2].slice(4)).filter(id => !ids.has(id))).toEqual([])
-    expect([...new Set(rows.map(r => r[1]))].filter(c => !NAMES.classes.has(c))).toEqual([])
+    expect([...new Set(rows.flatMap(r => r[1].split('|')))].filter(c => !NAMES.classes.has(c))).toEqual([])
     // Jewels come from JEWEL_ROWS2 (rows by rarity and corruption), not one row per base.
     expect(new Set(rows.map(r => kindOf(r[2].slice(4))))).toEqual(new Set(['currency', 'fragments', 'gems', 'league']))
   })
@@ -510,7 +510,7 @@ describe('no PoE 2 drop falls to the unknown look', () => {
   })
   it('every currency, fragment, gem, jewel and relic row item, in Act 2 and at a waystone', () => {
     const doc = compose('3-STRICT').doc
-    const unknown = listRows2(items).flatMap(([name, cls]) => [20, 70]
+    const unknown = listRows2(items).flatMap(([name, all]) => all.split('|').map(cls => [name, cls])).flatMap(([name, cls]) => [20, 70]
       .filter(area => matchItem(doc, facts(copy([`Item Class: ${cls}`, 'Rarity: Normal', name, '--------', `Item Level: ${area}`]), area)).final?.block.tier === 'unknown')
       .map(area => `${name} (${cls}) @${area}`))
     expect(unknown.slice(0, 10)).toEqual([])

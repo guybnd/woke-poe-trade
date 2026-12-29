@@ -5,7 +5,7 @@ use super::{Panel, PanelEvent};
 use gpui::{AnyElement, ClickEvent, Context, prelude::*};
 use woke_ui::widgets::tip;
 
-const NO_MOD_LIST: [&str; 17] = ["Maps", "Waystones", "Tablet", "Tablets", "Expedition Logbooks", "Blueprints", "Contracts", "Misc Map Items", "Map Fragments", "Divination Cards", "Skill Gems", "Support Gems",
+const NO_MOD_LIST: [&str; 18] = ["Maps", "Waystones", "Tablet", "Tablets", "Expedition Logbook", "Expedition Logbooks", "Blueprints", "Contracts", "Misc Map Items", "Map Fragments", "Divination Cards", "Skill Gems", "Support Gems",
     "Stackable Currency", "Relics", "Trial Coins", "Inscribed Ultimatum", "Inscribed Ultimatums"];
 /// PoE 1's mod list has these; anything else opens only as a unique.
 const POE1: [&str; 26] = ["Jewels", "Abyss Jewels", "Helmets", "Gloves", "Boots", "Shields", "Body Armours", "Rings", "Amulets", "Belts", "Quivers", "One Hand Swords", "Thrusting One Hand Swords", "One Hand Axes",

@@ -20,7 +20,7 @@ fn no_list(text: &str) -> bool { re!(r"(?m)^(?:.+ )?(?:(?:Large|Medium|Small) Cl
 /// else with no mod list. Unidentified: no modifiers to read yet.
 pub fn takes_copy(game: Game, text: &str) -> bool {
     if !re!(r"(?m)^Rarity: (?:Normal|Magic|Rare|Unique)\r?$").is_match(text) || !re!(r"(?m)^Item Class: ").is_match(text)
-        || re!(r"(?m)^Item Class: (?:Maps|Waystones|Tablets?|Expedition Logbooks|Heist .+|Blueprints|Contracts|Misc Map Items|Map Fragments|Divination Cards|Skill Gems|Support Gems|Uncut .+|Stackable Currency|Relics|Trial Coins|Inscribed Ultimatums?|Pieces)\r?$").is_match(text)
+        || re!(r"(?m)^Item Class: (?:Maps|Waystones|Tablets?|Expedition Logbooks?|Heist .+|Blueprints|Contracts|Misc Map Items|Map Fragments|Divination Cards|Skill Gems|Support Gems|Uncut .+|Stackable Currency|Relics|Trial Coins|Inscribed Ultimatums?|Pieces)\r?$").is_match(text)
         || re!(r"(?m)^Unidentified(?: \(Tier [0-9]+\))?\r?$").is_match(text) { return false }
     // PoE 1's mod list is weapons, armour, jewellery, belts, quivers, jewels and abyss jewels: a cluster jewel, flask, chart or the like opens nowhere but a unique.
     game == Game::Poe2 || re!(r"(?m)^Rarity: Unique\r?$").is_match(text)

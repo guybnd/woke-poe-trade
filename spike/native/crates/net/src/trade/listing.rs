@@ -107,14 +107,25 @@ fn property(item: &Value, kind: u64) -> Option<String> {
 }
 
 /// PoE 2 gems list the corruption part of their level as a nameless property:
-/// "+1 Level from Corruption".
+/// "+1 Level from Corruption". Below 0 where it took one.
 pub fn corrupt_level_of(item: &Value) -> Option<f64> {
     item.get("properties")?.as_array()?.iter().find_map(|p| {
         let text = p.pointer("/values/0/0")?.as_str()?;
-        let rest = text.strip_prefix('+')?;
+        let (sign, rest) = text.strip_prefix('+').map(|r| (1., r)).or_else(|| text.strip_prefix(['-', '\u{2212}']).map(|r| (-1., r)))?;
         let digits = rest.find(|c: char| !c.is_ascii_digit())?;
-        matches!(&rest[digits..], " Level from Corruption" | " Levels from Corruption").then(|| rest[..digits].parse().ok())?
+        matches!(&rest[digits..], " Level from Corruption" | " Levels from Corruption").then(|| rest[..digits].parse::<f64>().ok().map(|n| sign * n))?
     })
+}
+
+/// A gem's level as the list has it: the levels of the gem itself, then what corruption did. The total 20 of 19 and 1 is "19" and "+1".
+pub fn level_parts(level: &str, corrupt: Option<f64>) -> (String, Option<String>) {
+    let total = level.split(|c: char| !c.is_ascii_digit()).next().and_then(|n| n.parse::<i64>().ok());
+    match (total, corrupt.map(|n| n as i64).filter(|n| *n != 0)) {
+        (Some(total), Some(n)) => ((total - n).to_string(), Some(format!("{}{}", if n > 0 { '+' } else { '\u{2212}' }, n.abs()))),
+        // Without the game's "(Max)", which has no room.
+        (Some(total), None) => (total.to_string(), None),
+        _ => (level.into(), None),
+    }
 }
 
 fn status(account: Option<&Value>) -> AccountStatus {
@@ -260,7 +271,10 @@ mod tests {
         let gem = |t: &str| json!({ "properties": [{ "name": "Level", "values": [["20", 0]] }, { "name": "", "values": [[t, 1]] }] });
         assert_eq!(corrupt_level_of(&gem("+1 Level from Corruption")), Some(1.0));
         assert_eq!(corrupt_level_of(&gem("+2 Levels from Corruption")), Some(2.0));
+        assert_eq!(corrupt_level_of(&gem("-1 Level from Corruption")), Some(-1.0));
         assert_eq!(corrupt_level_of(&gem("+2 Levels from Gear")), None);
+        let parts = |level, corrupt| { let (own, by) = level_parts(level, corrupt); format!("{own}{}", by.unwrap_or_default()) };
+        assert_eq!([parts("20", Some(1.)), parts("19", Some(-1.)), parts("20 (Max)", None), parts("20", None)], ["19+1", "20\u{2212}1", "20", "20"]);
     }
 
     fn l(id: &str, who: &str, amount: f64) -> Listing {
