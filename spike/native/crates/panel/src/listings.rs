@@ -381,6 +381,7 @@ impl Panel {
         self.chart_gives_way(cx);
         let search = self.new_search(&market, cx);
         search.put_back(&query, found.clone(), listings, then);
+        self.tooltip.motion.searched();
         self.listings = Some(Listings { gem: self.gem_wants(), ..Listings::new(search, query, columns, body, name, rows) });
         self.recount(cx);
     }
@@ -404,6 +405,7 @@ impl Panel {
         };
         let least = self.kit.maps.bulk_least();
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
+        self.tooltip.motion.searched();
         self.listings = Some(Listings { gem: self.gem_wants(), before, keep, bulk, least, want: Arc::new(Mutex::new((bulk, keep, Coins::All, least))), ..Listings::new(search, query, columns, body, name, rows) });
         self.recount(cx);
         self.count_up(cx);

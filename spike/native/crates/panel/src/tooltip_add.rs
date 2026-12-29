@@ -327,7 +327,7 @@ impl Panel {
             }
         }, |_, _, _, _| ()).absolute().size_full();
         // Where it starts is known before it is drawn, so its rows are right in the same drawing.
-        Some(div().relative().h(px(0.)).child(follow).child(deferred(anchored().snap_to_window_with_margin(px(4.)).child(self.frame.reaches(woke_ui::parts::moves::menu("add comes",
+        Some(div().relative().h(px(0.)).child(follow).child(deferred(anchored().snap_to_window_with_margin(px(4.)).child(self.frame.reaches(self.tooltip.motion.came("add comes", woke_ui::parts::moves::opens,
             div().marked("tip-add").ml(px(8.)).mt(px(3.)).relative().occlude().w(px(wide)).bg(c(0x0a0807)).border_1().border_color(FRAME_HI).shadow(vec![shadow(0., 8., 24., 0., c(0), false)]).text_color(FG)
                 .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full())
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.finder_key(e, cx)))
