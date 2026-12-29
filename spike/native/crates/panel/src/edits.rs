@@ -114,8 +114,8 @@ impl TickChoices {
 pub(crate) struct Fact {
     /// The catalyst quality behind it, and whether that is searched.
     pub quality: Option<(f64, bool)>,
-    /// Whether it's searched as a fractured mod only.
-    pub fractured: Option<bool>,
+    /// What its Fractured chip stands at.
+    pub fractured: Option<actions::Fracture>,
     /// A total whose mods can be opened, and whether they are.
     pub unfolded: Option<bool>,
     /// One of the mods an open total has under it.
@@ -159,7 +159,6 @@ impl Panel {
         let shown = look::order::Shown { opened, ..self.edits.shown(self.hidden_too, &self.preset().filters) };
         self.map_facts();
         self.layout = layout_without(&self.data, &self.item, self.stats(), &shown, &self.maps.owned);
-        let item = self.item.clone();
         let nested: Vec<RowId> = self.layout.nested.iter().map(|&at| self.stats()[at].head().id).collect();
         self.facts = self.act(|p| {
             let quality = scope::catalyst_quality(p.stats).cloned();
@@ -168,7 +167,7 @@ impl Panel {
                 facts.rows.insert(f.id, Fact {
                     quality: quality.as_ref().and_then(|q| Some((scope::tag_quality(f, q)?, !q.disabled))),
                     // The chip sits on a fractured mod's row, and on one the row's menu made fractured only.
-                    fractured: { let on = actions::is_fractured_only(f, &item); (on || actions::fractured_copy(f).is_some()).then_some(on) },
+                    fractured: p.fracture(f.id),
                     unfolded: p.unfolded(f.id),
                     nested: nested.contains(&f.id),
                 });

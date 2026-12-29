@@ -20,7 +20,7 @@ mod unfold;
 pub mod worth;
 
 pub use all::AllState;
-pub use exclude::{can_exclude, fractured_copy, fractured_only_ids, is_fractured_only};
+pub use exclude::{Fracture, can_exclude, fractured_copy, fractured_only_ids, is_fractured_only};
 pub use menu::{Action, Entry, MenuItem};
 pub use tiers::Tiers;
 pub(crate) use tiers::ranges_in;

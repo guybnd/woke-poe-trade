@@ -80,6 +80,8 @@ p1-tip-catalyst | poe1 | items/rare-belt-catalysed | 700 | tooltip | near
 p1-tip-catalyst-off | poe1 | items/rare-belt-catalysed | 700 | tooltip | near | catalyst | alt
 p2-tip-sockets | poe2 | poe2/UniqueBriskwrapCorrupted3Sockets | 700 | tooltip
 p2-tip-fractured | poe2 | poe2/FracturedFireResBody | 700 | tooltip | alt
+p2-tip-not-fractured | poe2 | poe2/FracturedFireResBody | 700 | tooltip | fracture=to Fire Res | fracture=to Fire Res
+p1-not-fractured | poe1 | items/rare-body-fractured-fire-res | 900 | fracture=to Fire Res | fracture=to Fire Res
 p2-tip-crossbow | poe2 | poe2/HighDamageRareItem | 800 | tooltip
 p2-tip-wider | poe2 | poe2/HighDamageRareItem | 800 | tooltip | near | wider | wider
 p2-tip-crossbow-alt | poe2 | poe2/HighDamageRareItem | 800 | tooltip | alt

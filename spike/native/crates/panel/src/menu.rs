@@ -129,6 +129,7 @@ impl Panel {
             ("tooltip", _) => { self.tooltip.style = Some(text != "off"); self.pick_gem(); self.changed(cx) }
             ("vaal", _) => self.vaal_step(text, cx),
             ("catalyst", _) => self.turn_catalyst(cx),
+            ("fracture", Some(id)) => self.edit(cx, |p| p.turn_fracture(id)),
             ("alt", _) => { self.tooltip.alt = Some(text != "off"); cx.notify() }
             ("hover", Some(id)) => { self.tooltip.hover = Some(id); cx.notify() }
             // A least and a most, the most a tenth more.

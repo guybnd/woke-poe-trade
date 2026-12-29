@@ -14,7 +14,7 @@ use super::tooltip_line::{Tag, TipRow, chip_width, column, num_width, tag_chip};
 use super::Panel;
 use gpui::{AnyElement, Bounds, Context, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
-use woke_price::actions::{is_total, rarity::Step};
+use woke_price::actions::{Fracture, is_total, rarity::Step};
 use woke_price::filters::item_filters::has_rarity_chip;
 use woke_price::look::kind;
 use woke_price::look::order::{AffixSide, SideSlots, is_empty_row};
@@ -315,9 +315,11 @@ impl Panel {
         let key = |k: &'static str| (k, id.0 as usize);
         let mut out: Vec<Tag> = vec![];
         if self.map_row(id).is_some() { out.extend(self.map_line_tags(id, alt, w, cx)) }
-        if let Some(on) = fact.fractured {
-            out.push((chip_width("Fractured", w), tag_chip(key("tip-fractured"), "Fractured", if on { c(0xc9b77c) } else { c(0x77705f) }, if on { c(0x8a7a4a) } else { c(0x4a4536) }).when(!on, |d| d.border_dashed().line_through())
-                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.set_fractured_only(id, !on)) })).into_any_element()));
+        if let Some(at) = fact.fractured {
+            let (word, ink, edge) = match at { Fracture::Only => ("Fractured", c(0xc9b77c), c(0x8a7a4a)), Fracture::Any => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Not => ("Not fractured", BAD_FG, BAD_LINE) };
+            // Room for its longest word, so that no click moves the line.
+            out.push((chip_width("Not fractured", w), tag_chip(key("tip-fractured"), word, ink, edge).when(at == Fracture::Any, |d| d.border_dashed().line_through()).tooltip(tip(super::row::fracture_help(at)))
+                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.turn_fracture(id)) })).into_any_element()));
         }
         // An implicit can raise a mod too: only a catalyst's part can be taken off.
         if let Some(by) = l.raised.filter(|_| self.item.quality.is_some_and(|q| q > 0.) && self.item.category.as_ref().is_some_and(|c| c.is_jewellery())) {
