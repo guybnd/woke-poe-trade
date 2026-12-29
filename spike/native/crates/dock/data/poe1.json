@@ -167,6 +167,20 @@
  "kinds": {},
  "news": [
   {
+   "id": "loot-high-rolls",
+   "since": "2.0.6",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: uniques worth far more with a top roll, like Widowhail, always show with a look of their own",
+   "spot": "high-variance",
+   "show": true
+  },
+  {
    "id": "unique-as-unidentified",
    "since": "2.0.6",
    "games": [
@@ -949,6 +963,11 @@
   }
  ],
  "toolIcons": {
+  "woke-loot-filter": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+   "fa": "fa-filter"
+  },
   "price-check": {
    "name": "",
    "art": null,
@@ -958,11 +977,6 @@
    "name": "",
    "art": "/images/art/bust-of-emperor-caspiro.png",
    "fa": "fa-handshake"
-  },
-  "woke-loot-filter": {
-   "name": "",
-   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
-   "fa": "fa-filter"
   },
   "woke-craft": {
    "name": "",

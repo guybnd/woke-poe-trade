@@ -309,7 +309,9 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
     expect(cat('Golden Charm')).toBe('uniqchase')
     expect(cat('Amethyst Ring')).not.toBe('uniqchase')
     expect(cat('Grand Cuisses')).toBe('uniqboss')
-    expect(cat('Solar Amulet')).toBe('uniqbossmix')
+    expect(cat('Amethyst Ring')).toBe('uniqbossmix')
+    // Fireflower, picked for its top roll, wins over the boss uniques there.
+    expect(cat('Solar Amulet')).toBe('uniqvar')
     const belt = c.currencyItems.find(i => i.name === 'Heavy Belt' && i.type === 'uniques')!
     expect(belt.chase?.map(x => x.name)).toEqual(['Headhunter'])
     expect(validateFilter(c.doc).map(p => p.message)).toEqual([])

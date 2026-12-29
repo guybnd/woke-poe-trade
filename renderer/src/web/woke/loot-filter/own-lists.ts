@@ -16,7 +16,8 @@
 // while one of its uniques is priced (or was last league), in a section from
 // our own data: boss-only and chase from the drop data (economy.ts), High
 // variance when a unique on it hides its roll until identified
-// (variable-uniques.ts), Early league when its uniques sold for 3x their
+// (variable-uniques.ts) or sells for far more with a top one
+// (high-roll-uniques.ts), Early league when its uniques sold for 3x their
 // usual price in last league's first days. NeverSink's special unique rules
 // (links, Foulborn, corrupted implicits) stay.
 //
@@ -27,6 +28,7 @@ import type { EconomyGroup, PriceLookup } from './economy'
 // Both already in the startup bundle.
 import { uniqueBases } from '../shared/uniques-on-base'
 import { VARIABLE_ITEMS } from '../shared/variable-set'
+import { HIGH_ROLL_UNIQUES } from '../shared/high-roll-uniques'
 import { liveJson } from '../app/live-json'
 import { isPoe2Loot } from './loot-game'
 
@@ -39,8 +41,10 @@ export interface OwnTables {
   day1?: Map<string, number>
   // Every base with a unique on it, and its uniques (shared/uniques-on-base).
   bases?: () => ReadonlyMap<string, string[]>
-  // Uniques whose roll is hidden until identified (variable-uniques.ts).
+  // Uniques whose roll sets their price (variable-uniques.ts, high-roll-uniques.ts).
   variable?: ReadonlySet<string>
+  // Those picked for their top roll: listed without a price too.
+  picked?: ReadonlySet<string>
   // The lists' code (own-rules.ts), loaded with the tables.
   rules?: typeof import('./own-rules')
   // PoE 2's rows carry their type (own-lists2.ts); PoE 1's get it from
@@ -70,7 +74,7 @@ export function loadOwnTables (): Promise<void> {
     }
     const guesses = read((g.default as unknown as { items: Row[] }).items, () => true)
     const day1 = read((d.default as unknown as { items: Row[] }).items, type => /^Unique/.test(type))
-    ownTables.value = lists.length ? { lists, guesses, day1, bases: uniqueBases, variable: new Set(VARIABLE_ITEMS), rules: o } : null
+    ownTables.value = lists.length ? { lists, guesses, day1, bases: uniqueBases, variable: new Set([...VARIABLE_ITEMS, ...HIGH_ROLL_UNIQUES]), picked: new Set(HIGH_ROLL_UNIQUES), rules: o } : null
   }).catch(() => { loading = null })
   return loading
 }

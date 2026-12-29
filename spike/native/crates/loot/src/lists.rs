@@ -37,8 +37,10 @@ pub struct UniqueBase {
     pub base: Str,
     pub names: Vec<Str>,
     pub guess: Option<Guess>,
-    /// One of its uniques is worth more or less by its roll.
-    pub variable: bool,
+    /// Its uniques that are worth more or less by their roll.
+    pub variable: Vec<Str>,
+    /// One of them was picked for its top roll: listed without a price too.
+    pub picked: bool,
 }
 /// The bases uniques drop on, in the data's order.
 pub struct Bases {
@@ -51,7 +53,7 @@ impl Bases {
         for i in items.iter().filter(|i| i.ns == Ns::Unique) {
             let Some(base) = i.base.as_ref().filter(|b| !b.is_empty()) else { continue };
             let k = *at.entry(base.clone()).or_insert_with(|| {
-                list.push(UniqueBase { base: base.clone(), names: Vec::new(), guess: None, variable: false });
+                list.push(UniqueBase { base: base.clone(), names: Vec::new(), guess: None, variable: Vec::new(), picked: false });
                 list.len() as u32 - 1
             });
             let names = &mut list[k as usize].names;
@@ -133,7 +135,7 @@ fn first_prices<'a>(rows: impl Iterator<Item = (&'a str, &'a str, f64)>, share: 
     }
     m
 }
-fn base_guesses(b: &mut Bases, usual: &Priced, day1: &Priced, early_min: f64, variable: &[Str]) {
+fn base_guesses(b: &mut Bases, usual: &Priced, day1: &Priced, early_min: f64, hidden: &[Str], picked: &[Str]) {
     let mean = |v: Vec<f64>| if v.is_empty() { None } else { Some(v.iter().fold(0.0, |a, x| a + x) / v.len() as f64) };
     for u in &mut b.list {
         let of = |m: &Priced| mean(u.names.iter().filter_map(|n| m.get(n).copied()).collect());
@@ -141,7 +143,8 @@ fn base_guesses(b: &mut Bases, usual: &Priced, day1: &Priced, early_min: f64, va
             let first = of(day1).unwrap_or(0.0);
             Guess { chaos, first, early: first >= early_min && first >= chaos * 3.0 }
         });
-        u.variable = u.names.iter().any(|n| variable.contains(n));
+        u.variable = u.names.iter().filter(|n| hidden.contains(n) || picked.contains(n)).cloned().collect();
+        u.picked = u.names.iter().any(|n| picked.contains(n));
     }
 }
 
@@ -190,7 +193,7 @@ impl Lists {
             })
             .collect();
         let mut uniques = Bases::new(items);
-        base_guesses(&mut uniques, &guesses, &day1, 5.0, t::VARIABLE_UNIQUE_NAMES);
+        base_guesses(&mut uniques, &guesses, &day1, 5.0, t::VARIABLE_UNIQUE_NAMES, t::HIGH_ROLL_UNIQUES);
         let mut drops = Drops::default();
         for (name, d) in json::<HashMap<String, serde_json::Value>>(&tips.join("drops.json"))? {
             let n = share(&name);
@@ -244,7 +247,7 @@ impl Lists {
             rows.push(ListRow { name: i.name.clone(), cls, kind, guess: guesses.get(&i.name).copied(), retired: false, card: None });
         }
         let mut uniques = Bases::new(items);
-        base_guesses(&mut uniques, &guesses, &first, 0.5, &[]);
+        base_guesses(&mut uniques, &guesses, &first, 0.5, t::VARIABLE_UNIQUE_NAMES_POE2, t::HIGH_ROLL_UNIQUES_POE2);
         let mut drops = Drops::default();
         for (name, u) in json::<Uniques>(&data.join("uniques.json"))?.uniques {
             let d = Drop { restricted: truthy(&u.restricted), never: truthy(&u.no_drop) || truthy(&u.removed), ..Drop::default() };

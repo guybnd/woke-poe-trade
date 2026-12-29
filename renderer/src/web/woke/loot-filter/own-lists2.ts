@@ -8,6 +8,8 @@
 import type { ListRow, OwnTables } from './own-lists'
 import type { Poe2DataItem } from './item-lists2'
 import { POE2_LOOT } from './loot-numbers2'
+import { HIGH_ROLL_UNIQUES_POE2 } from '../shared/high-roll-uniques'
+import { VARIABLE_UNIQUE_NAMES_POE2 } from '../shared/variable-uniques-poe2'
 
 // Each PoE 2 row's type: `p2->` and its Loot tab category (categoryOf).
 export const P2_TYPE = 'p2->'
@@ -176,5 +178,5 @@ export function ownTables2 (items: readonly Poe2DataItem[], day1Rows: readonly D
   if (!lists.length) return null
   const bases = uniqueBases2(items)
   const { guesses, day1 } = guesses2(day1Rows, divineChaos)
-  return { lists, guesses, day1, bases: () => bases, variable: new Set(), rules, typeOf: typeOf2 }
+  return { lists, guesses, day1, bases: () => bases, variable: new Set([...VARIABLE_UNIQUE_NAMES_POE2, ...HIGH_ROLL_UNIQUES_POE2]), picked: new Set(HIGH_ROLL_UNIQUES_POE2), rules, typeOf: typeOf2 }
 }

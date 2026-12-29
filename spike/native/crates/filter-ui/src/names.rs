@@ -75,7 +75,7 @@ pub const CARDS: [Section; 6] = [
 pub const UNIQUES: [Section; 12] = [
     w(Cat::Uniqchase, "Chase uniques", "Leather Belt", "Headhunter"),
     w(Cat::Uniqplain, "Uniques", "Sadist Garb", "Kaom's Heart"),
-    w(Cat::Uniqvar, "High variance", "Small Cluster Jewel", "Megalomaniac"),
+    w(Cat::Uniqvar, "High variance", "Crude Bow", "Widowhail"),
     w(Cat::Uniqearly, "Early league", "Bone Helmet", "Goldrim"),
     w(Cat::Uniqboss, "Boss and special drops", "Cabalist Regalia", "Voidforge"),
     w(Cat::Uniqbossmix, "Boss drops, also world drops", "Agate Amulet", "Yoke of Suffering"),
