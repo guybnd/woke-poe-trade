@@ -94,7 +94,7 @@ impl Overlay {
                 self.item_copied(&target, &text, (at.0 - corner.0, at.1 - corner.1));
                 let copy = |text: &str| game_actions::item(&target, text, at, corner, focus_overlay, pressed);
                 match target.as_str() {
-                    keys::PRICE_CHECK => { self.check(&text, at, focus_overlay, pressed, window, cx); game_actions::hand(copy(&text)); }
+                    keys::PRICE_CHECK => { self.find_item(at, cx); self.check(&text, at, focus_overlay, pressed, window, cx); game_actions::hand(copy(&text)); }
                     keys::FILTER_RULE => { game_actions::hand(copy(&text)); self.open_rule(text, at, pressed, window, cx) }
                     t if woke_item_info::press::is_ours(t) => {
                         game_actions::hand(copy(&text));

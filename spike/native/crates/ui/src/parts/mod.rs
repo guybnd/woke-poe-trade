@@ -38,6 +38,7 @@ pub mod states;
 pub mod strip;
 pub mod table;
 pub mod tabs;
+pub mod trace;
 pub mod tick;
 pub mod tiles;
 pub mod zoomable;

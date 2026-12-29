@@ -22,6 +22,7 @@ It says in one line what is missing and how to get it. Start it in the backgroun
 | `last-searches` | The toolbar's icon of your last searches, and the price check that grows out of it: click a line. `WOKE_SLOW_MOVES=20` before the command shows it on its way |
 | `filter`, `card` | The loot filter's window, and its card (Alt + F) |
 | `dock`, `notes` | The dock, and the notes over the game. In place of an item the dock takes `flat`, `welcome` and `names` (`dock poe2 flat+welcome`) |
+| `outline` | The gold outline a price check draws on the item: a click draws it again. `WOKE_SLOW_MOVES=20` shows it on its way |
 | `map-mods`, `settings`, `market`, `boss-runs`, `net-worth`, `trades` | That tool's window |
 
 Prices are the saved ones the checks use and nothing is fetched. Settings and filters are the preview's own, never the real ones.
