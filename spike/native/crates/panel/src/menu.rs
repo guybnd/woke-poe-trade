@@ -137,6 +137,7 @@ impl Panel {
             ("chart" | "my-checks" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
             ("map", _) => self.map_step(text, window, cx),
             ("search", _) => self.search(false, false, cx),
+            ("bulk", _) => self.search(true, false, cx),
             ("item-menu", _) => self.open_item_menu(text.parse().unwrap_or(0), gpui::point(px(150.), px(300.)), cx),
             ("keep", _) => self.toggle_keep(cx),
             ("colours", _) => self.toggle_colour_tiles(cx),
@@ -165,6 +166,8 @@ impl Panel {
             ("near", _) => self.roll_all(RollPreset::Near, cx),
             ("top", _) => self.roll_all(RollPreset::Top, cx),
             _ if self.chip_step(what, text, cx) => {}
+            // A picture of these words would pass for one of the panel.
+            _ if cfg!(test) => panic!("no such step: {step}"),
             _ => self.say(format!("no such step: {step}"), cx),
         }
     }

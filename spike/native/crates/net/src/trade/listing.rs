@@ -25,7 +25,7 @@ pub enum AccountStatus {
     Online,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StashSpot {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -34,8 +34,8 @@ pub struct StashSpot {
     pub y: Option<f64>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Listing {
     pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]

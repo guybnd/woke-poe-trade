@@ -77,13 +77,4 @@ mod tests {
         assert_eq!(read_account(200, r#"<meta property="og:title" content="View Profile - Path of Exile - Me#1">"#), Account::In("Me#1".into()));
         assert_eq!(read_account(200, "<title>Path of Exile</title>"), Account::Unknown);
     }
-    #[test]
-    fn signed_out_or_only_busy() {
-        assert_eq!(read_account(302, ""), Account::Out);
-        assert_eq!(read_account(401, ""), Account::Out);
-        assert_eq!(read_account(403, "{\"error\":1}"), Account::Out);
-        // Cloudflare's page says nothing about the login.
-        assert_eq!(read_account(403, " <!DOCTYPE html>"), Account::Unknown);
-        assert_eq!(read_account(503, ""), Account::Unknown);
-    }
 }

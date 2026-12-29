@@ -73,6 +73,8 @@ pub enum Word {
     Character(Value),
     /// Signed in to pathofexile.com, or no longer, or the reader that asks for it was switched.
     Signed(bool),
+    /// Whose login it is, from the stash reader.
+    Account(Option<String>),
     /// What a browser tab asks of the overlay.
     Page(Said),
     /// Picked at the icon: today's page in a browser tab, or a link to it for another device.
@@ -240,6 +242,7 @@ impl woke_background::Events for Events {
         if name == "MAIN->CLIENT::game-log-opened" { let _ = self.tell.unbounded_send(Word::LogOpened); }
         if name == "MAIN->CLIENT::woke-event" && let Some(topic) = payload["topic"].as_str() { self.features.told(topic, &payload["data"]) }
         if payload["topic"] == "personal" { let d = &payload["data"]; let _ = self.tell.unbounded_send(Word::Signed(d["on"] != false && d["signedIn"] == true)); }
+        if payload["topic"] == "stash-reader" { let _ = self.tell.unbounded_send(Word::Account(payload["data"]["account"].as_str().map(Into::into))); }
         if payload["topic"] == "character-sync" { let _ = self.tell.unbounded_send(Word::Character(payload["data"].clone())); }
         self.mouths.say(&woke_pages::event(name, payload))
     }
@@ -320,6 +323,7 @@ impl Host {
             open.say(&woke_pages::event(name, payload))
         };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, hear, tell.clone());
+        crate::next::watch(tell.clone());
         let looks = Looks::open(&paths::kept(), [&woke_ui::look::KEYS[..], &PAGE_LOOKS].concat());
         let host = Arc::new(Host { setup, features, chats, log: Arc::default(), mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), copied: Mutex::default(), looks: Mutex::new(looks), setup_up: AtomicBool::new(false), offline, heard: woke_pages::Heard::new(), ui });
         let _ = own.set(Arc::downgrade(&host));

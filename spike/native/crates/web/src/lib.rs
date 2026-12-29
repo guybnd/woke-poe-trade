@@ -182,7 +182,8 @@ impl Drop for Hold {
 /// that waits makes the folder anew. Ok with words: it is gone from its place,
 /// and these files that something holds are beside it, for `clear_asides`. An
 /// error: some of it may be left, and it says what and who holds it.
-pub fn forget(data: &Path, gone: &dyn Fn(&Path) -> std::io::Result<()>) -> std::io::Result<Option<String>> {
+pub fn forget(data: &Path, gone: &dyn Fn(&Path) -> std::io::Result<()>) -> std::io::Result<Option<String>> { forget_within(data, gone, empty::PATIENCE) }
+fn forget_within(data: &Path, gone: &dyn Fn(&Path) -> std::io::Result<()>, patience: Duration) -> std::io::Result<Option<String>> {
     let lines: Vec<_> = {
         let mut all = FREED.wait_while(folders(), |f| f.emptied.iter().any(|d| d == data)).unwrap_or_else(|e| e.into_inner());
         all.emptied.push(data.into());
@@ -195,7 +196,7 @@ pub fn forget(data: &Path, gone: &dyn Fn(&Path) -> std::io::Result<()>) -> std::
     }
     // Longer than a window waits for its browser before it ends it.
     drop(FREED.wait_timeout_while(folders(), Duration::from_secs(20), |f| f.open.iter().any(|(d, _)| d == data)));
-    let done = empty::empty(data, gone);
+    let done = empty::empty(data, gone, patience);
     folders().emptied.retain(|d| d != data);
     FREED.notify_all();
     done
@@ -336,6 +337,9 @@ mod tests {
     use super::*;
     use std::time::Instant;
 
+    /// Held by a test with a browser: `ending` counts all that this program started.
+    pub static BROWSER: Mutex<()> = Mutex::new(());
+
     #[test]
     fn only_web_pages() {
         for good in ["https://www.pathofexile.com/login", "HTTP://127.0.0.1:80/", "about:blank", ""] { assert!(is_page(good), "{good}") }
@@ -416,14 +420,14 @@ mod tests {
     }
     #[test]
     fn a_helper_that_ends_late_and_one_that_doesnt() {
-        for (ms, late) in [(1500, true), (15_000, false)] {
+        for (ms, late, patience) in [(400, true, 10_000), (15_000, false, 400)] {
             let kept = std::env::temp_dir().join(format!("woke-held-{ms}-{}", std::process::id()));
             let data = kept.join("web");
             std::fs::create_dir_all(data.join("EBWebView")).unwrap();
             for f in ["Cookies", "held-not"] { std::fs::write(data.join("EBWebView").join(f), "made up").unwrap() }
             let mut holder = std::process::Command::new(std::env::current_exe().unwrap()).args(["--ignored", "--exact", "tests::a_holder"]).env("HOLD", data.join("EBWebView/Cookies")).env("MS", ms.to_string()).stdout(std::process::Stdio::null()).spawn().unwrap();
             while !data.join("EBWebView/held").exists() { std::thread::sleep(Duration::from_millis(10)) }
-            let out = forget(&data, &is_gone);
+            let out = forget_within(&data, &is_gone, Duration::from_millis(patience));
             println!("{ms}: {out:?}");
             if late { assert_eq!(out.unwrap(), None) } else {
                 // Put aside or not, all else is gone and it says which file it is.
@@ -466,6 +470,7 @@ mod tests {
     /// or can't start (Wine has none): it ends by itself, and lets go of its folder.
     #[test]
     fn one_inside_another_ends_with_it() {
+        let _one = BROWSER.lock().unwrap_or_else(|e| e.into_inner());
         use windows::Win32::UI::WindowsAndMessaging::*;
         use windows::core::w;
         let kept = std::env::temp_dir().join(format!("woke-inside-{}", std::process::id()));

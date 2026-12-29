@@ -221,16 +221,19 @@ mod tests {
     use std::sync::Arc;
     use woke_options::Docs;
 
-    /// Today's Hotkeys page for 80 shaken settings of each game: the groups and their
-    /// order, each key and what it's on, which clash, and what each ready-made set does.
+    /// Today's Hotkeys page for shaken settings of each game: the groups and their order,
+    /// each key and what it's on, which clash, and what each ready-made set does. Of the 80
+    /// recorded, eight that have nearly all there is: each key set, empty and off, each clash.
     #[test]
     fn as_todays_page_lists_them() {
+        let some = [0, 4, 6, 15, 38, 51, 76, 77];
         for (poe2, game) in [(false, "poe1"), (true, "poe2")] {
             let file = format!("{}/../../goldens/settings/settings-{game}.ndjson.gz", env!("CARGO_MANIFEST_DIR"));
-            let configs: Vec<Value> = BufReader::new(GzDecoder::new(std::fs::File::open(file).unwrap())).lines().skip(1).take(80).map(|l| serde_json::from_str::<Value>(&l.unwrap()).unwrap()["config"].take()).collect();
+            let configs: Vec<Value> = BufReader::new(GzDecoder::new(std::fs::File::open(file).unwrap())).lines().skip(1).take(80).enumerate().filter(|(i, _)| some.contains(i)).map(|(_, l)| serde_json::from_str::<Value>(&l.unwrap()).unwrap()["config"].take()).collect();
             let want = golden(poe2).keys;
             assert_eq!(want.as_array().unwrap().len(), 80);
-            for (settings, want) in configs.into_iter().zip(want.as_array().unwrap()) {
+            assert_eq!(configs.len(), some.len());
+            for (settings, want) in configs.into_iter().zip(some.map(|i| &want[i])) {
                 let docs = Docs { settings: Arc::new(settings.clone()), ..Docs::default() };
                 let see = See { docs: &docs, tool: None, poe2 };
                 let keys = all_keys(&see, false);

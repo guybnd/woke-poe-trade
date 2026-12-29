@@ -2,10 +2,11 @@
 //! the app's settings, where the Map mods page has them too. This reads them for
 //! the price check's strips and lays a change made there back, that change only:
 //! what else the window keeps (its search, its planner) isn't ours to touch.
-use super::settings::{Farms, Goal, MapMods, Poe2, Profile, Rating, Ratings, Tab, Template, Weights};
+use super::settings::{Farms, HIGH_VALUE, Goal, MapMods, Poe2, Profile, Rating, Ratings, Tab, TabletSearch, Template, Weights};
 use serde_json::{Map, Value, json};
 
 pub const KIND: &str = "woke-map-mods";
+const SEARCHES: &str = "tabletSearches";
 
 fn words(v: &Value) -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|t| t.as_str()).map(Into::into).collect() }
 fn ratings(v: &Value) -> Ratings {
@@ -26,6 +27,18 @@ fn farms(at: &Value) -> Farms {
         farm_templates: at["farmTemplates"].as_array().into_iter().flatten().filter_map(plain::<Template>).filter(|t| !t.id.is_empty()).collect(),
         farm_template: at["farmTemplate"].as_str().map(Into::into),
     }
+}
+
+/// The high value mods are rated Good until the player says otherwise, also where the window was set up before
+/// they were: one taken off is kept as "ok".
+fn with_high(mut t: Tab, kept: &Value) -> Tab {
+    let new: Vec<&str> = HIGH_VALUE.into_iter().filter(|m| kept[*m].is_null()).collect();
+    if !new.is_empty() { t.ratings.rate(&new, Rating::Good) }
+    t
+}
+fn lay_high(now: &Tab, at: &mut Value) {
+    let Some(kept) = object(at, "ratings") else { return };
+    for m in HIGH_VALUE { if now.ratings.get(m).is_none() { kept.insert(m.into(), word(Rating::Ok)); } }
 }
 
 /// Whether the window has been set up: before that it holds nothing of the player's.
@@ -52,7 +65,8 @@ pub fn read(widget: &Value) -> Option<MapMods> {
         weights: plain::<Weights>(&widget["weights"]).unwrap_or(new.weights),
         farms: farms(widget),
         valdo_seen: words(&widget["valdoSeen"]),
-        poe2: Poe2 { waystone: tab("waystone", new.poe2.waystone), tablet: tab("tablet", new.poe2.tablet), expedition: tab("expedition", new.poe2.expedition), farms: farms(&widget["poe2"]), least },
+        poe2: Poe2 { waystone: tab("waystone", new.poe2.waystone), tablet: with_high(tab("tablet", new.poe2.tablet), &widget["poe2"]["tablet"]["ratings"]), expedition: tab("expedition", new.poe2.expedition), farms: farms(&widget["poe2"]), least,
+            tablet_searches: widget["poe2"][SEARCHES].as_array().into_iter().flatten().filter_map(plain::<TabletSearch>).filter(|t| !t.id.is_empty()).collect() },
     }.mended())
 }
 
@@ -88,18 +102,20 @@ fn lay_words(was: &[String], now: &[String], at: &mut Value, key: &str) {
     if kept.is_empty() { if let Some(o) = at.as_object_mut() { o.shift_remove(key); } } else { at[key] = json!(kept) }
 }
 
+/// What was added, changed and taken out, on whatever list is there now.
+fn lay_list<T: PartialEq>(was: &[T], now: &[T], at: &mut Value, key: &str, id: fn(&T) -> &String, write: fn(&T) -> Value) {
+    if was == now { return }
+    if !at[key].is_array() { at[key] = json!([]) }
+    let Some(kept) = at[key].as_array_mut() else { return };
+    kept.retain(|t| !was.iter().any(|b| t["id"] == *id(b)) || now.iter().any(|n| t["id"] == *id(n)));
+    for (i, t) in now.iter().enumerate() {
+        if was.contains(t) { continue }
+        match kept.iter().position(|k| k["id"] == *id(t)) { Some(at) => kept[at] = write(t), None => kept.insert(i.min(kept.len()), write(t)) }
+    }
+}
 fn lay_farms(was: &Farms, now: &Farms, at: &mut Value) {
     if was.goal != now.goal { at["goal"] = json!(now.goal) }
-    if was.farm_templates != now.farm_templates {
-        if !at["farmTemplates"].is_array() { at["farmTemplates"] = json!([]) }
-        if let Some(kept) = at["farmTemplates"].as_array_mut() {
-            kept.retain(|t| !was.farm_templates.iter().any(|b| t["id"] == b.id) || now.farm_templates.iter().any(|n| t["id"] == n.id));
-            for (i, t) in now.farm_templates.iter().enumerate() {
-                if was.farm_templates.contains(t) { continue }
-                match kept.iter().position(|k| k["id"] == t.id) { Some(at) => kept[at] = template(t), None => kept.insert(i.min(kept.len()), template(t)) }
-            }
-        }
-    }
+    lay_list(&was.farm_templates, &now.farm_templates, at, "farmTemplates", |t| &t.id, template);
     if was.farm_template != now.farm_template {
         match &now.farm_template { Some(id) => at["farmTemplate"] = json!(id), None => if let Some(o) = at.as_object_mut() { o.shift_remove("farmTemplate"); } }
     }
@@ -126,9 +142,11 @@ pub fn lay(was: &MapMods, now: &MapMods, widget: &mut Value) {
         if !widget["poe2"].is_object() { widget["poe2"] = json!({}) }
         let kept = &mut widget["poe2"];
         lay_farms(&was.poe2.farms, &now.poe2.farms, kept);
+        lay_list(&was.poe2.tablet_searches, &now.poe2.tablet_searches, kept, SEARCHES, |t| &t.id, |t| json!(t));
         for (name, b, n) in [("waystone", &was.poe2.waystone, &now.poe2.waystone), ("tablet", &was.poe2.tablet, &now.poe2.tablet), ("expedition", &was.poe2.expedition, &now.poe2.expedition)] {
             if b == n { continue }
             if !kept[name]["ratings"].is_object() { kept[name] = if name == "expedition" { json!({ "ratings": n.ratings }) } else { tab(n) } } else { lay_ratings(&b.ratings, &n.ratings, &mut kept[name], "ratings") }
+            if name == "tablet" { lay_high(n, &mut kept[name]) }
         }
     }
 }
@@ -176,13 +194,31 @@ mod tests {
     }
 
     #[test]
-    fn the_windows_ratings_are_the_strips() {
-        let set = read(&window()).unwrap();
-        assert_eq!((set.profile().name.as_str(), set.profile().ratings.clone()), ("Boss", Ratings::of([("One", Rating::Deadly), ("Two", Rating::Good)])));
-        assert_eq!((set.farms.goal, set.weights.quantity, set.weights.rarity, set.profile().valdo_skip.clone()), (Goal::Atlas, 2., 0.4, vec!["Skip me".to_owned()]));
-        assert_eq!((set.farms.farm_templates[0].name.as_str(), set.poe2.waystone.ratings.get("W"), set.poe2.tablet.ratings.0.len()), ("Mine", Some(Rating::Warn), 0));
-        // Never opened: nothing of the player's.
-        for w in [Value::Null, json!({ "wmFlags": ["uninitialized"] }), json!({ "wmFlags": [], "profiles": [] })] { assert_eq!(read(&w), None) }
+    fn a_high_value_mod_taken_off_stays_off() {
+        for tablet in [Value::Null, json!({ "ratings": {}, "highlight": "good" })] {
+            let mut w = window();
+            if !tablet.is_null() { w["poe2"]["tablet"] = tablet }
+            let was = read(&w).unwrap();
+            let mut now = was.clone();
+            now.poe2.tablet.ratings.rate(&[HIGH_VALUE[0]], Rating::Ok);
+            lay(&was, &now, &mut w);
+            let again = read(&w).unwrap();
+            assert_eq!((again.poe2.tablet.ratings.get(HIGH_VALUE[0]), again.poe2.tablet.ratings.0.len()), (None, HIGH_VALUE.len() - 1));
+        }
+    }
+
+    #[test]
+    fn a_saved_tablet_search_goes_back_alone() {
+        let mut w = window();
+        let was = read(&w).unwrap();
+        let mut now = was.clone();
+        now.poe2.tablet_searches.push(TabletSearch { id: "a".into(), name: "My Breach".into(), kind: Some("Breach".into()), uses: Some(10.), ..TabletSearch::default() });
+        lay(&was, &now, &mut w);
+        assert_eq!((read(&w).unwrap().poe2.tablet_searches, &w["poe2"]["renamedV"]), (now.poe2.tablet_searches.clone(), &json!(3)));
+        let mut gone = now.clone();
+        gone.poe2.tablet_searches.clear();
+        lay(&now, &gone, &mut w);
+        assert!(read(&w).unwrap().poe2.tablet_searches.is_empty());
     }
 
     #[test]
@@ -205,7 +241,9 @@ mod tests {
         want["profiles"][1]["chartRatings"] = json!({ "C": "warn" });
         want["profiles"][1].as_object_mut().unwrap().shift_remove("valdoSkip");
         want["poe2"]["waystone"]["ratings"]["W"] = json!("deadly");
-        want["poe2"]["tablet"] = json!({ "ratings": { "T": "good" }, "highlight": "good", "autoTrim": true });
+        let mut tablet: Map<String, Value> = HIGH_VALUE.iter().map(|m| ((*m).to_owned(), json!("good"))).collect();
+        tablet.insert("T".into(), json!("good"));
+        want["poe2"]["tablet"] = json!({ "ratings": tablet, "highlight": "good", "autoTrim": true });
         assert_eq!(w, want);
     }
 

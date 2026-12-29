@@ -1,49 +1,64 @@
 name: Native release
 
-# Builds a release of the native app on GitHub's machine, checks every file of it and runs every test.
+# Builds a release of the native app on GitHub's machines, checks every file of it and runs every test.
 # It publishes nothing: that is a person's step on their own PC, with the words
 # (spike/native/packaging/release/rollout.mjs).
 #
-# By itself, when something lands on a native-release... branch: the version that notes.md names is
-# built ahead, so it is ready before anybody says go. The files wait in a draft release named
-# native-ahead-<version>, which only who may write to the repository can see. A commit with
-# [skip ci] in its message starts nothing. If notes.md still names a version that is out, only the
-# tests run.
+# It starts only when somebody asks for a release, once per release. A push or a merge starts nothing.
 #
-# By hand: a dry run builds, checks, prints the checksums and keeps nothing. With the words
-# "publish native <version>" typed in, it keeps the files with the run.
+#   gh workflow run native-release.yml --ref master -f words="publish native <version>"
+#
+# Nothing else should run beside a release: GitHub gives this account about 20 machines at once, a release
+# takes 5 of them, and whatever finds none waits.
+#
+# The players' programs are compiled on Linux, about 10 minutes quicker than on Windows. If a Linux-made one ever
+# lets you down, add -f built_on=windows: the same steps on Windows, as it was up to 2.0.2.
+#
+# With those words the files wait in a draft release named native-ahead-<version>, which only who may
+# write to the repository can see. Without them it is a dry run: it builds, checks, prints the
+# checksums and keeps nothing. The version is the one notes.md names, and the one before it is what
+# players have now, unless others are typed in.
 #
 # A file gets GitHub's record of who built it (gh attestation verify <file> -R guybnd/woke-poe-trade)
 # only when all tests passed, and rollout.mjs puts nothing out without that record. So a failed test
 # stops a release. A test that is wrong itself is put right first; one that failed by chance:
 # "Re-run failed jobs".
 #
-# From master it only does dry runs. A build that may go out comes from a native-release branch cut
-# from master, and runs that branch's own copy of this file.
+# A build that may go out comes from master, or from a branch native-release-<version> cut from it for a
+# release that must not take in what master got since. Every other branch only does dry runs.
 on:
-  push:
-    branches: ['native-release*']
   workflow_dispatch:
     inputs:
-      version:
-        description: Version, 2.0.0 or later (native's own numbers)
-        required: true
-      before:
-        description: The native version before it (empty for the very first)
-        required: false
-        default: ''
       words:
         description: Empty for a dry run. For a build that may go out, "publish native <version>"
         required: false
         default: ''
+      version:
+        description: Version, 2.0.0 or later (empty for the one notes.md names)
+        required: false
+        default: ''
+      before:
+        description: The native version before it (empty for the one players have now)
+        required: false
+        default: ''
+      built_on:
+        description: Where the players' programs are compiled. Windows is the way back, about 10 minutes slower
+        type: choice
+        options: [linux, windows]
+        default: linux
 
 permissions:
   contents: read
 
-# Ahead: only the newest commit of a branch counts. One started by hand is never cut off.
+# One at a time per branch, and a newer one never cuts off one that is going.
 concurrency:
-  group: native-release${{ github.event_name == 'push' && format('-{0}', github.ref) || '' }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  group: native-release-${{ github.ref }}
+  cancel-in-progress: false
+
+# A download of the code that stands still for a minute is given up and tried again: one stood for 10.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
 
 jobs:
   asked:
@@ -53,7 +68,6 @@ jobs:
     outputs:
       version: ${{ steps.asked.outputs.version }}
       before: ${{ steps.asked.outputs.before }}
-      build: ${{ steps.asked.outputs.build }}
       publish: ${{ steps.asked.outputs.publish }}
     env:
       GH_TOKEN: ${{ github.token }}
@@ -68,31 +82,56 @@ jobs:
         sparse-checkout: spike/native/packaging/release
     - id: asked
       run: |
-        build=yes publish=no
-        if [ "$GITHUB_EVENT_NAME" = push ]; then
-          VERSION=$(sed -nE '1s/^\*\*Version ([0-9.]+), made for .*/\1/p' spike/native/packaging/release/notes.md)
-          BEFORE=$(gh api "repos/$GH_REPO/contents/native.json?ref=native-feed" -H 'Accept: application/vnd.github.raw' --jq .version)
-          publish=yes
-        fi
+        publish=no
+        [ -n "$VERSION" ] || VERSION=$(sed -nE '1s/^\*\*Version ([0-9.]+), made for .*/\1/p' spike/native/packaging/release/notes.md)
+        [ -n "$BEFORE" ] || BEFORE=$(gh api "repos/$GH_REPO/contents/native.json?ref=native-feed" -H 'Accept: application/vnd.github.raw' --jq .version)
         number='^([2-9]|[1-8][0-9])\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
         [[ "$VERSION" =~ $number ]] || { echo "::error::\"$VERSION\" isn't one of native's numbers"; exit 1; }
-        [[ -z "$BEFORE" || "$BEFORE" =~ $number ]] || { echo "::error::\"$BEFORE\" isn't one of native's numbers"; exit 1; }
-        if [ "$GITHUB_EVENT_NAME" = push ]; then
-          tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq "[.[] | select(.ref == \"refs/tags/v$VERSION\")] | length")
-          if [ "$tag" != 0 ]; then echo "::notice::$VERSION is out already, so only the tests run. Name the next version in notes.md to have it built."; build=no publish=no; fi
-        elif [ -z "$WORDS" ]; then echo "A dry run: nothing is published or kept."
+        [[ "$BEFORE" =~ $number ]] || { echo "::error::\"$BEFORE\" isn't one of native's numbers"; exit 1; }
+        [ "$VERSION" != "$BEFORE" ] || { echo "::error::Players have $VERSION already. Name the next version in notes.md, or type one in"; exit 1; }
+        if [ -z "$WORDS" ]; then echo "A dry run: nothing is published or kept."
         else
           [ "$WORDS" = "publish native $VERSION" ] || { echo "::error::Those aren't the words. Leave them empty for a dry run."; exit 1; }
-          [[ "$GITHUB_REF" == refs/heads/native-release* ]] || { echo "::error::Only a native-release branch is built to go out"; exit 1; }
+          [[ "$GITHUB_REF" == refs/heads/master || "$GITHUB_REF" == refs/heads/native-release-[0-9]* ]] || { echo "::error::Only master or a native-release-<version> branch is built to go out"; exit 1; }
+          tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq "[.[] | select(.ref == \"refs/tags/v$VERSION\")] | length")
+          [ "$tag" = 0 ] || { echo "::error::$VERSION is out already. Name the next version in notes.md"; exit 1; }
           publish=yes
         fi
-        { echo "version=$VERSION"; echo "before=$BEFORE"; echo "build=$build"; echo "publish=$publish"; } | tee -a "$GITHUB_OUTPUT"
+        { echo "version=$VERSION"; echo "before=$BEFORE"; echo "publish=$publish"; } | tee -a "$GITHUB_OUTPUT"
+
+  # The drawing code's compiler is only on Windows. Seconds, and the app needs what comes out.
+  shaders:
+    name: The shaders
+    needs: asked
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - &ends
+      run: git config --global core.autocrlf false
+    - &code
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        persist-credentials: false
+    - run: |
+        cd spike/native
+        cargo run --locked --release --manifest-path tools/shaders/Cargo.toml -- "$(cygpath -w "$PWD/vendor/gpui_renderer_d3d11/src/shaders.hlsl")" "$(cygpath -w "$RUNNER_TEMP/shaders")"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: shaders
+        path: ${{ runner.temp }}/shaders
+        if-no-files-found: error
+        retention-days: 1
 
   build:
-    needs: asked
-    if: needs.asked.outputs.build == 'yes'
-    runs-on: windows-2022
+    needs: [asked, shaders]
+    runs-on: &where ${{ inputs.built_on == 'windows' && 'windows-2022' || 'ubuntu-26.04' }}
     timeout-minutes: 240
+    permissions:
+      contents: read
+      actions: read
     outputs:
       sums: ${{ steps.sums.outputs.sums }}
     defaults:
@@ -103,25 +142,26 @@ jobs:
       BEFORE: ${{ needs.asked.outputs.before }}
     steps:
     # The files' line ends go into the app and the setup.
-    - &ends
-      run: git config --global core.autocrlf false
-    - &code
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      with:
-        persist-credentials: false
+    - *ends
+    - *code
     - &node
       uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 22
-    - name: The words a player reads are short and plain
-      shell: bash
-      run: node --test spike/native/tools/test/words.test.mjs
     - &rust
       name: Rust, the linker and NSIS
       run: |
         rustup toolchain install 1.100.1 --profile minimal --target x86_64-pc-windows-gnullvm
         rustup default 1.100.1
         cd "$RUNNER_TEMP"
+        if [ "$RUNNER_OS" = Linux ]; then
+          name=llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64
+          curl -fsSLo "$name.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/$name.tar.xz"
+          echo "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  $name.tar.xz" | sha256sum -c -
+          tar xJf "$name.tar.xz"; echo "$PWD/$name/bin" >> "$GITHUB_PATH"
+          sudo apt-get update > /dev/null; sudo apt-get install -y nsis > /dev/null
+          echo "NSISDIR=/usr/share/nsis" >> "$GITHUB_ENV"; exit
+        fi
         name=llvm-mingw-20261215-ucrt-x86_64
         curl -fsSLo "$name.zip" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/$name.zip"
         echo "3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797 *$name.zip" | sha256sum -c -
@@ -132,13 +172,33 @@ jobs:
     - &packages
       run: npm ci --ignore-scripts --no-audit --no-fund
       working-directory: renderer
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: shaders
+        path: ${{ runner.temp }}/shaders
     - name: Build and check every file
-      run: spike/native/packaging/release/make.sh "$VERSION" "$RUNNER_TEMP/release" $BEFORE
+      env:
+        TOKEN: ${{ github.token }}
+        WOKE_SHADERS: ${{ runner.temp }}/shaders
+      run: |
+        token=$TOKEN; unset TOKEN
+        # "parts" is long done by the time the app is compiled. Fetched beside it; make.sh waits for "ready".
+        ( for _ in {1..240}; do
+            if GH_TOKEN=$token gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n parts -D "$RUNNER_TEMP/parts" 2> /dev/null; then touch "$RUNNER_TEMP/parts/ready"; break; fi
+            rm -rf "$RUNNER_TEMP/parts"
+            # That machine found something wrong: the compile here is for nothing, so it ends now.
+            if [ "$(GH_TOKEN=$token gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "The page and the starter") | .conclusion' 2> /dev/null)" = failure ]; then
+              echo "::error::Stopped: \"The page and the starter\" failed, see there"
+              if [ "$RUNNER_OS" = Linux ]; then pkill -x cargo; pkill -x rustc; else MSYS_NO_PATHCONV=1 taskkill /F /IM cargo.exe /IM rustc.exe > /dev/null 2>&1; fi; break; fi
+            sleep 15
+          done ) &
+        unset token
+        WOKE_PARTS="$RUNNER_TEMP/parts" spike/native/packaging/release/make.sh "$VERSION" "$RUNNER_TEMP/release" $BEFORE
     - id: sums
       run: |
         cat "$RUNNER_TEMP/release/SHA256SUMS.txt"
         { echo 'sums<<END'; grep -E '\.(exe|pack)$' "$RUNNER_TEMP/release/SHA256SUMS.txt"; echo END; } >> "$GITHUB_OUTPUT"
-    # Never in a dry run: whoever can see this page could take the setup from it. Built ahead, it is
+    # Never in a dry run: whoever can see this page could take the setup from it. Otherwise it is
     # taken off this page again at once: "keep", then "clear".
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       if: needs.asked.outputs.publish == 'yes'
@@ -146,14 +206,43 @@ jobs:
         name: native-release
         path: ${{ runner.temp }}/release
         if-no-files-found: error
-        retention-days: ${{ github.event_name == 'push' && 1 || 14 }}
+        retention-days: 1
 
-  # Built ahead: from this run's page, which everybody can see, into a draft, which nobody else can.
+  # The page, the starter and the packer: a second machine makes them while "build" compiles the app, also
+  # from nothing. Off the public page again with the rest: "clear".
+  parts:
+    name: The page and the starter
+    needs: asked
+    runs-on: *where
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - *ends
+    - *code
+    - *node
+    - *rust
+    - *packages
+    # It also makes and checks a whole release around a stand-in for the app, and throws that away: what is wrong
+    # beside the app turns this red within minutes. "build" makes the same checks again on the real one.
+    - run: spike/native/packaging/release/make.sh parts "$RUNNER_TEMP/parts" "$VERSION" $BEFORE
+      env:
+        VERSION: ${{ needs.asked.outputs.version }}
+        BEFORE: ${{ needs.asked.outputs.before }}
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: parts
+        path: ${{ runner.temp }}/parts
+        if-no-files-found: error
+        retention-days: 1
+
+  # From this run's page, which everybody can see, into a draft, which nobody else can.
   # It runs nothing of the branch: it only moves files.
   keep:
     name: Into a draft
     needs: [asked, build]
-    if: github.event_name == 'push'
+    if: needs.asked.outputs.publish == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -180,11 +269,12 @@ jobs:
           --notes "Built from $GITHUB_SHA by $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID. Never publish this draft: rollout.mjs makes the release from its files. It may go out only if that run's tests passed." release/*
         while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done < old.txt
 
-  # Also when "keep" failed or a newer push ended this run: nothing of a build ahead stays on a public page.
+  # Also when "keep" failed or somebody ended this run: nothing of the build stays on a public page.
+  # What the tests need is left for them: "clear-tests".
   clear:
     name: Off the public page
-    needs: [asked, build, keep]
-    if: always() && github.event_name == 'push' && needs.build.result != 'skipped'
+    needs: [asked, build, parts, keep]
+    if: always() && needs.build.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -194,18 +284,91 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
     - run: |
-        gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id' > left.txt
+        gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name | IN("shaders", "test-programs", "screen-app", "screen") | not) | .id' > left.txt
         while read -r id; do gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"; done < left.txt
 
-  # Every test there is, with the release's own toolchain. A new module is in "rest" by itself.
+  # Every test there is, compiled from nothing with the release's own toolchain. One Linux machine does all of it in
+  # 7 minutes, where nine Windows machines took up to 20 for a part each. A new module is in by itself.
+  # The profile "quick" is the one every feature's check uses.
+  test-programs:
+    name: The test programs
+    needs: [asked, shaders]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER: x86_64-w64-mingw32-clang
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_QUICK_DEBUG: 'false'
+      GPUI_SHADERS_DIR: ${{ github.workspace }}/shaders
+    steps:
+    - run: git config --global core.autocrlf false
+      working-directory: ${{ github.workspace }}
+    - *code
+    - *node
+    - *rust
+    - *packages
+    - run: node tools/assets/pack.mjs
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: shaders
+        path: shaders
+    - name: Compile the tests
+      run: |
+        cargo test --locked --workspace --tests --no-run --profile quick --target x86_64-pc-windows-gnullvm --message-format=json-render-diagnostics > "$RUNNER_TEMP/said"
+        node tools/release-tests.mjs pack "$RUNNER_TEMP/said" "$RUNNER_TEMP/test-programs.tar.zst"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: test-programs
+        path: ${{ runner.temp }}/test-programs.tar.zst
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 1
+    # The programs have no tests from comments. Those are only compiled, and "pack" stops for one that has to be run:
+    # what would run them here does nothing, as they are Windows programs.
+    - name: The tests in comments
+      env:
+        CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUNNER: 'true'
+      run: cargo test --locked --workspace --doc --profile quick --target x86_64-pc-windows-gnullvm
+
   tests:
-    name: Tests, ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        name: [price, loot, app, tools, windows, rest]
+    name: Tests
+    needs: test-programs
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+    - run: git config --global core.autocrlf false
+      working-directory: ${{ github.workspace }}
+    - *code
+    - *node
+    - *packages
+    - run: node tools/assets/pack.mjs
+    - run: node --test tools/affected.test.mjs tools/join.test.mjs tools/keep-dates.test.mjs tools/turn.test.mjs tools/warm.test.mjs tools/release-tests.test.mjs
+    # The answers the tests compare with were recorded in this time zone.
+    - run: tzutil /s "AUS Eastern Standard Time"
+      shell: cmd
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: test-programs
+        path: ${{ runner.temp }}/tests
+    - name: Run the tests
+      run: node tools/release-tests.mjs run "$RUNNER_TEMP/tests/test-programs.tar.zst"
+
+  # The app itself, played on a screen in both games. Compiled on Linux, which is much quicker, with the profile
+  # "fast": it behaves as the release does, but isn't the very program that goes out.
+  screen-app:
+    name: The app for the screen
+    needs: [asked, shaders]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -215,36 +378,127 @@ jobs:
     - *node
     - *rust
     - *packages
-    - run: node tools/assets/pack.mjs
-      working-directory: spike/native
-    - run: node --test tools/affected.test.mjs tools/keep-dates.test.mjs tools/turn.test.mjs tools/warm.test.mjs
-      if: matrix.name == 'rest'
-      working-directory: spike/native
-    # The answers the tests compare with were recorded in this time zone.
-    - run: tzutil /s "AUS Eastern Standard Time"
-      shell: cmd
-    - run: |
-        which=()
-        case $GROUP in
-          rest) which=(--workspace); for m in $PRICE $LOOT $APP $TOOLS $WINDOWS; do which+=(--exclude "woke-$m"); done ;;
-          app) which=(-p woke-app --bin woke-app) ;;
-          *) list=${GROUP^^}; for m in ${!list}; do which+=(-p "woke-$m"); done ;;
-        esac
-        cargo test --locked --no-fail-fast --target x86_64-pc-windows-gnullvm "${which[@]}"
-      working-directory: spike/native
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: shaders
+        path: ${{ runner.temp }}/shaders
+    - name: The app, its helpers, the page and the pictures
       env:
-        GROUP: ${{ matrix.name }}
-        PRICE: core price net panel settings base pages
-        LOOT: loot filter-ui live
-        APP: app
-        TOOLS: market campaign challenges craft net-worth trades reads mechanics regex-library scrying map-mods searches builds jewels
-        WINDOWS: atlas boss-runs sessions search search-box settings-window look
         CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER: x86_64-w64-mingw32-clang
+        CARGO_INCREMENTAL: '0'
+        GPUI_SHADERS_DIR: ${{ runner.temp }}/shaders
+      run: |
+        out=$RUNNER_TEMP/screen; mkdir -p "$out/bin/examples"
+        (cd renderer && npx vite build > /dev/null) & page=$!
+        cd spike/native; node tools/assets/pack.mjs
+        cargo build --locked --profile fast --target x86_64-pc-windows-gnullvm -p woke-app --bin woke-app --example acts --example press --example guard
+        wait $page
+        made=target/x86_64-pc-windows-gnullvm/fast; cp $made/woke-app.exe "$out/bin/"; cp $made/examples/{acts,press,guard}.exe "$out/bin/examples/"
+        cp -r ../../renderer/dist "$out/page"; cp -r out/assets "$out/assets"
+    # Off the public page with the rest: "clear".
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: screen-app
+        path: ${{ runner.temp }}/screen
+        if-no-files-found: error
+        retention-days: 1
+
+  screen:
+    name: Tests, on a screen
+    needs: screen-app
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+    - run: git config --global core.autocrlf false
+      working-directory: ${{ github.workspace }}
+    - *code
+    # First, as it costs seconds and all else is for nothing without it.
+    - name: A screen of 1920x1080
+      run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/test/screen.ps1
+    - *node
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: screen-app
+        path: spike/native/out/screen
+    - run: mv out/screen/page ../../renderer/dist && mv out/screen/assets out/assets
+    # It stops itself after 5 minutes and has failed then.
+    - name: Play the set, both games
+      id: played
+      timeout-minutes: 10
+      run: node tools/test/run.mjs --app out/screen/bin
+    - name: What came of it
+      if: "!cancelled() && steps.played.outcome != 'skipped'"
+      run: cat out/test/*/summary.md | tee -a "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      if: "!cancelled() && steps.played.outcome != 'skipped'"
+      with:
+        name: screen
+        path: |
+          spike/native/out/test
+          !spike/native/out/test/data
+        retention-days: 7
+
+  # All that a release reads before it compiles, in under a minute (tools/ready.mjs), and the test scripts' own tests: ten
+  # of them need Linux. Beside the others, so it costs no time.
+  ready:
+    name: Ready to compile
+    needs: asked
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+    - *code
+    - *node
+    - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+    - *packages
+    - run: node tools/ready.mjs
+    - run: node --test tools/test/*.test.mjs
+
+  # Then the others work for nothing. It runs none of the repository's code, as it may end runs.
+  stop:
+    name: Stop the rest
+    needs: ready
+    if: failure() && needs.ready.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+    - run: |
+        echo "::error::Stopped: \"Ready to compile\" failed, see there"
+        gh run cancel "$GITHUB_RUN_ID"
+
+  # What the tests ran goes too, once they passed. Not after a red one, or it couldn't be run again by itself: then it
+  # goes after a day. The logs and pictures of the tests on a screen stay for a week.
+  clear-tests:
+    name: The tests' files off it
+    needs: [tests, screen]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+    - run: |
+        gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name | IN("shaders", "test-programs", "screen-app")) | .id' > left.txt
+        while read -r id; do gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"; done < left.txt
 
   # The record that GitHub built these files. Only when every test passed.
   sign:
-    needs: [asked, build, tests]
-    if: needs.asked.outputs.publish == 'yes' && startsWith(github.ref, 'refs/heads/native-release')
+    needs: [asked, ready, build, parts, test-programs, tests, screen]
+    if: needs.asked.outputs.publish == 'yes' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/heads/native-release-'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

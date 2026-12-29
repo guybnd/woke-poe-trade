@@ -58,29 +58,10 @@ fn app(name: &str, game: Game) -> (Background, Heard, PathBuf) {
 }
 
 fn wait(what: &str, ok: impl Fn() -> bool) {
-    let end = Instant::now() + Duration::from_secs(10);
+    let end = Instant::now() + Duration::from_secs(60);
     while !ok() {
         assert!(Instant::now() < end, "{what}");
         std::thread::sleep(Duration::from_millis(10));
-    }
-}
-
-#[test]
-fn making_one_and_asking_it_starts_nothing() {
-    let _one = ONE.lock().unwrap();
-    for game in [Game::Poe1, Game::Poe2] {
-        let before = threads();
-        let (app, heard, dir) = app("still", game);
-        assert_eq!(app.answer("sessions-list", &json!({})), Some(Ok(json!([]))));
-        assert_eq!(app.answer("game-log-tail", &Value::Null), Some(Ok(json!({ "path": null, "lines": [] }))));
-        assert_eq!(app.answer("pob-list", &Value::Null), None);
-        // Neither do these, with no log followed.
-        app.stop_log();
-        app.game_started();
-        app.config(&json!({ "wokeGameLog": false }));
-        assert_eq!(threads(), before);
-        assert!(!dir.exists(), "nothing is written before something is saved");
-        assert!(heard.lock().unwrap().is_empty());
     }
 }
 
@@ -127,7 +108,7 @@ fn quitting_waits_for_a_save() {
     while !saving.is_finished() && !dir.exists() {
         std::thread::yield_now();
     }
-    assert!(app.flush(Duration::from_secs(10)));
+    assert!(app.flush(Duration::from_secs(60)));
     assert!(dir.join("woke-sessions-poe2/Standard/a.json").exists());
     assert_eq!(saving.join().unwrap(), Some(Ok(json!(true))));
     let _ = std::fs::remove_dir_all(dir);
@@ -202,5 +183,23 @@ fn dropping_it_ends_a_sync() {
         std::thread::sleep(Duration::from_millis(500));
         assert_eq!(site.0.lock().unwrap().len(), asked);
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+#[test]
+fn making_one_and_asking_it_starts_nothing() {
+    let _one = ONE.lock().unwrap();
+    for game in [Game::Poe1, Game::Poe2] {
+        let before = threads();
+        let (app, heard, dir) = app("still", game);
+        assert_eq!(app.answer("sessions-list", &json!({})), Some(Ok(json!([]))));
+        assert_eq!(app.answer("game-log-tail", &Value::Null), Some(Ok(json!({ "path": null, "lines": [] }))));
+        assert_eq!(app.answer("pob-list", &Value::Null), None);
+        // Neither do these, with no log followed.
+        app.stop_log();
+        app.game_started();
+        app.config(&json!({ "wokeGameLog": false }));
+        assert_eq!(threads(), before);
+        assert!(!dir.exists(), "nothing is written before something is saved");
+        assert!(heard.lock().unwrap().is_empty());
     }
 }

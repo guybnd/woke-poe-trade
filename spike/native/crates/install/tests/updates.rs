@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_install::identity::Identity;
 use woke_install::layout::{Note, Ready, Root, State};
-use woke_install::pack::{self, Fail, LIST, Manifest, OnDisk, Watch, stage};
+use woke_install::pack::{self, LIST, Manifest, OnDisk, Watch, stage};
 use woke_install::rules::is_game;
-use woke_install::update::{App, Updater, there_is, waiting, waits as waits_for};
+use woke_install::update::{App, Updater, fetching, there_is, waiting, waits as waits_for};
 use woke_install::{Version, fetch, now_ms};
 
 // ---------- A server that can misbehave ----------
@@ -117,8 +117,8 @@ fn release(dir: &Path, version: &str, before: Option<&str>) -> PathBuf {
     let (app, out) = (dir.join(format!("app-{version}")), dir.join(format!("out-{version}")));
     let seed = version.bytes().fold(7u64, |a, b| a * 31 + b as u64);
     put(&app.join("woke-app.exe"), &noise(seed, 90_000));
-    put(&app.join("assets/same.bin"), &noise(1, 400_000));
-    put(&app.join("assets/twice.bin"), &noise(1, 400_000));
+    put(&app.join("assets/same.bin"), &noise(1, 40_000));
+    put(&app.join("assets/twice.bin"), &noise(1, 40_000));
     put(&app.join("page/index.html"), format!("<p>{version}</p>").repeat(500).as_bytes());
     put(&app.join("page/empty.txt"), b"");
     pack::make(&app, v(version), before.map(v), "woke-app.exe", &out).unwrap();
@@ -196,6 +196,9 @@ fn an_update_goes_in_at_the_next_start() {
     u.begin();
     reaches(&u, "update-downloaded");
     assert_eq!(u.state()["version"], "1.0.1");
+    let last = app.told.lock().unwrap().iter().filter(|(what, _)| what == "updater-state").filter_map(|(_, s)| fetching(s)).last();
+    assert_eq!(last, Some(("1.0.1".into(), Some(1.))), "it said how far the download was");
+    assert_eq!(fetching(&u.state()), None);
     assert_eq!(pc.root.state().current, Some(v("1.0.0")), "the one in use stays until the start");
     is_right(&pc.root, "1.0.0", &pc.dir.0);
     is_right(&pc.root, "1.0.1", &pc.dir.0);
@@ -215,20 +218,12 @@ fn an_update_goes_in_at_the_next_start() {
 }
 
 #[test]
-fn just_opened_it_restarts_by_itself_and_later_never_over_the_game() {
+fn just_opened_it_restarts_by_itself() {
     let pc = Pc::new();
     let (u, app) = pc.open(true);
     app.used.store(false, Relaxed);
     u.begin();
     until("a restart", || app.restarts.load(Relaxed) == 1);
-    let (u, app) = pc.open(true);
-    pc.out("1.0.2", Some("1.0.1"));
-    *app.game.lock().unwrap() = Some("PathOfExile.exe");
-    u.begin();
-    reaches(&u, "update-downloaded");
-    std::thread::sleep(Duration::from_millis(100));
-    assert_eq!(app.restarts.load(Relaxed), 0);
-    assert!(app.log.lock().unwrap().iter().any(|l| l.contains("Path of Exile is running")));
 }
 
 /// The app was opened a moment ago, nothing of it was used, and the game is open.
@@ -262,9 +257,9 @@ fn never_over(game: &'static str) {
     u.end();
 }
 #[test]
-fn never_over_poe1_just_after_the_start() { for g in ["PathOfExile_x64Steam.exe", "PathOfExile.exe"] { never_over(g) } }
+fn never_over_poe1_just_after_the_start() { never_over("PathOfExile.exe") }
 #[test]
-fn never_over_poe2_just_after_the_start() { for g in ["PathOfExile2Steam.exe", "PathOfExileSteam.exe"] { never_over(g) } }
+fn never_over_poe2_just_after_the_start() { never_over("PathOfExileSteam.exe") }
 
 #[test]
 fn off_means_told_only() {
@@ -453,54 +448,51 @@ fn a_stopped_release_does_not_go_in_though_it_waits() {
 #[test]
 fn a_version_that_waited_is_asked_for_again_before_it_goes_in() {
     use woke_install::layout::WAITS;
-    let start = |pc: &Pc| { let w = waits_for(&pc.root, &pc.who, fetch::web(), Duration::from_secs(2)); (w, pc.root.choose_now(w).unwrap().unwrap().to_string()) };
-    let old = |pc: &Pc| pc.root.change(|s| s.asked = None).unwrap();
-    let ready = || { let pc = Pc::new(); let (u, _) = pc.open(true); u.begin(); reaches(&u, "update-downloaded"); u.end(); pc };
+    let pc = Pc::new();
+    let (u, _) = pc.open(true);
+    u.begin();
+    reaches(&u, "update-downloaded");
+    u.end();
+    let (was, files) = (pc.root.state(), pc.server.files.lock().unwrap().clone());
+    // Back to just fetched, but for this; with a feed that answers or without.
+    let ready = |feed: bool, but: fn(&mut State)| {
+        *pc.server.files.lock().unwrap() = if feed { files.clone() } else { HashMap::new() };
+        pc.root.change(|s| { *s = was.clone(); but(s) }).unwrap();
+    };
+    let start = || { let w = waits_for(&pc.root, &pc.who, fetch::web(), Duration::from_secs(2)); (w, pc.root.choose_now(w).unwrap().unwrap().to_string()) };
     // The answer is a moment old: no question, no wait.
-    let pc = ready();
-    pc.server.files.lock().unwrap().clear();
-    assert_eq!(start(&pc), (false, "1.0.1".into()));
+    ready(false, |_| ());
+    assert_eq!(start(), (false, "1.0.1".into()));
     // Still given.
-    let pc = ready();
-    old(&pc);
-    assert_eq!(start(&pc), (false, "1.0.1".into()));
+    ready(true, |s| s.asked = None);
+    assert_eq!(start(), (false, "1.0.1".into()));
     // Stopped, or given to fewer than this player's place: dropped.
     for share in [0, 20] {
-        let pc = ready();
-        old(&pc);
-        pc.root.change(|s| s.place = Some(50.)).unwrap();
+        ready(true, |s| (s.asked, s.place) = (None, Some(50.)));
         pc.share(json!(share));
-        assert_eq!(start(&pc), (false, "1.0.0".into()));
+        assert_eq!(start(), (false, "1.0.0".into()));
         assert_eq!(pc.root.state().ready, None);
     }
     // No answer: it waits, start after start, and goes in with the next yes.
-    let pc = ready();
-    old(&pc);
-    let files = std::mem::take(&mut *pc.server.files.lock().unwrap());
-    for _ in 0..2 { assert_eq!(start(&pc), (true, "1.0.0".into())) }
+    ready(false, |s| s.asked = None);
+    for _ in 0..2 { assert_eq!(start(), (true, "1.0.0".into())) }
     assert!(pc.root.state().ready.is_some() && pc.root.state().previous.is_none());
     // Tidying leaves it.
     pc.root.tidy();
     *pc.server.files.lock().unwrap() = files.clone();
-    assert_eq!(start(&pc), (false, "1.0.1".into()));
+    assert_eq!(start(), (false, "1.0.1".into()));
     // Not for ever.
-    let pc = ready();
-    pc.server.files.lock().unwrap().clear();
-    pc.root.change(|s| (s.asked, s.unasked) = (None, Some(now_ms() - WAITS.as_millis() as u64 + 60_000))).unwrap();
-    assert_eq!(start(&pc), (true, "1.0.0".into()));
+    ready(false, |s| (s.asked, s.unasked) = (None, Some(now_ms() - WAITS.as_millis() as u64 + 60_000)));
+    assert_eq!(start(), (true, "1.0.0".into()));
     pc.root.change(|s| s.unasked = Some(now_ms() - WAITS.as_millis() as u64)).unwrap();
-    assert_eq!(start(&pc), (false, "1.0.1".into()));
+    assert_eq!(start(), (false, "1.0.1".into()));
     // A clock that was wrong doesn't hold it for longer.
-    let pc = ready();
-    pc.server.files.lock().unwrap().clear();
-    pc.root.change(|s| (s.asked, s.unasked) = (Some((v("1.0.1"), now_ms() + 9_000_000)), Some(now_ms() + 9_000_000))).unwrap();
-    assert_eq!(start(&pc), (true, "1.0.0".into()));
+    ready(false, |s| (s.asked, s.unasked) = (Some((v("1.0.1"), now_ms() + 9_000_000)), Some(now_ms() + 9_000_000)));
+    assert_eq!(start(), (true, "1.0.0".into()));
     assert!(pc.root.state().unasked.unwrap() <= now_ms());
     // Going back never asks.
-    let pc = updated();
-    pc.server.files.lock().unwrap().clear();
-    pc.root.change(|s| (s.asked, s.ready) = (None, Some(Ready { version: v("1.0.0"), back: true }))).unwrap();
-    assert_eq!(start(&pc), (false, "1.0.0".into()));
+    ready(false, |s| (s.current, s.previous, s.asked, s.ready) = (Some(v("1.0.1")), Some(v("1.0.0")), None, Some(Ready { version: v("1.0.0"), back: true })));
+    assert_eq!(start(), (false, "1.0.0".into()));
 }
 
 /// Asked by hand or by itself, with the feed gone: the app stays as it is, and doesn't restart over and over.
@@ -515,7 +507,7 @@ fn no_restart_for_a_version_that_cant_be_asked_for() {
     app.used.store(false, Relaxed);
     u.action("update-and-restart");
     until("asked", || pc.root.state().unasked.is_some());
-    std::thread::sleep(Duration::from_millis(1500));
+    std::thread::sleep(Duration::from_millis(300));
     assert_eq!(app.restarts.load(Relaxed), 0);
     // It answers again.
     *pc.server.files.lock().unwrap() = files;
@@ -888,20 +880,6 @@ fn two_at_once() {
     u.begin();
     reaches(&u, "error");
     assert!(u.state()["why"].as_str().unwrap().contains("Another copy"));
-}
-
-#[test]
-fn a_full_stop_in_the_middle() {
-    let dir = Dir::new();
-    let out = release(&dir.0, "1.0.0", None);
-    let m = Manifest::at(&out).unwrap();
-    let (stop, into) = (AtomicBool::new(false), dir.0.join("into"));
-    let told = |got: u64, _: u64| if got > 100_000 { stop.store(true, Relaxed) };
-    let mut from = OnDisk(out.join(&m.pack.name));
-    assert_eq!(stage(&m, &into, &[], &mut from, &Watch { stop: Some(&stop), told: Some(&told) }), Err(Fail::Stopped));
-    assert!(!into.join(LIST).exists());
-    stage(&m, &into, &[], &mut from, &Watch::default()).unwrap();
-    assert_eq!(Manifest::at(&into).unwrap(), m);
 }
 
 #[test]

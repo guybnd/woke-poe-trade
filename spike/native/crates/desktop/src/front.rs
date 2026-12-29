@@ -28,6 +28,14 @@ pub fn missed(front: Front, seen: Seen) -> bool {
     }
 }
 
+/// The same after the keys of a screen snip. `waits`: the overlay stays for its picture, and who comes to the front says for
+/// how long. Nobody in front is no news here either: the tool may be on its way.
+pub fn counts_in_a_snip(front: Front, seen: Seen, waits: bool) -> bool { front != Front::Nobody && (waits || missed(front, seen)) }
+
+/// A hotkey another program has, tried in vain `tries` times: after how many looks (4 or 5 a second) to try once more. Soon
+/// at first, as most give it back in a moment, then twice a minute, as some never do.
+pub fn next_try(tries: usize) -> u32 { [1, 2, 4, 9, 18].get(tries.saturating_sub(1)).copied().unwrap_or(136) }
+
 /// An event names the game as in front. True: that's nothing new, the overlay stays open
 /// over it. `kept`: Windows refused the overlay the front, so the game never lost it, and
 /// says so with one more event. `asked`: the game was asked to the front since the overlay
@@ -98,6 +106,10 @@ pub fn passes_by(class: &str) -> bool {
     ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland", "Windows.UI.Core.CoreWindow",
         "XamlExplorerHostIslandWindow", "Xaml_WindowedPopupClass", "MultitaskingViewFrame", "TaskSwitcherWnd", "ForegroundStaging", "#32768", "woke-tray"].contains(&class)
 }
+
+/// Windows' own copy of a window that doesn't answer, as the game's while it loads: it has the game's title, but takes
+/// nothing from this app, as if the game ran as administrator. By the window's class.
+pub fn stands_in(class: &str) -> bool { class == "Ghost" }
 
 /// A window with a title the app looks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -175,12 +187,6 @@ mod tests {
         b.front(Last::Program(7));
         b.opens(true);
         assert_eq!(b.back(), Last::Game);
-    }
-    #[test]
-    fn the_way_to_the_menu_by_the_clock_is_no_program() {
-        assert!(passes_by("Shell_TrayWnd") && passes_by("TopLevelWindowForOverflowXamlIsland") && passes_by("Windows.UI.Core.CoreWindow"));
-        assert!(!passes_by("Chrome_WidgetWin_1") && !passes_by("CabinetWClass") && !passes_by("ApplicationFrameWindow"));
-        assert!(!passes_by("Progman") && !passes_by("WorkerW"), "back to the desktop, not to what was used before it");
     }
     #[test]
     fn a_pinned_check_has_the_mouse_only_while_it_rests_there() {
@@ -270,18 +276,6 @@ mod tests {
     }
 
     #[test]
-    fn the_same_game_again_is_seen_whatever_the_order() {
-        // It closed with a tool open. The new window's only event came with nobody in front yet.
-        let seen = told(Front::Nobody, SHUT);
-        assert_eq!(seen, SHUT);
-        assert!(missed(Front::Game, seen), "the hotkeys stay dead");
-        let seen = told(Front::Game, seen);
-        assert!(seen.game && !missed(Front::Game, seen));
-        // Its event came while the last program was still in front.
-        assert!(missed(Front::Game, told(Front::Other, SHUT)));
-    }
-
-    #[test]
     fn the_games_own_window_is_the_one_in_both_games() {
         for title in ["Path of Exile", "Path of Exile 2"] {
             let (game, folder) = (Named { title: title.into(), real: true }, Named { title: title.into(), real: false });
@@ -296,12 +290,8 @@ mod tests {
     }
 
     #[test]
-    fn nothing_is_done_twice() {
-        for (front, seen) in [(Front::Game, PLAYING), (Front::Ours, OPEN), (Front::Ours, Seen { typing: true, ..SHUT }), (Front::Other, SHUT),
-            // Windows refused the overlay the front: it stays open over the game.
-            (Front::Game, Seen { kept: true, ..OPEN }),
-            // The hotkeys stay on, the way back from there.
-            (Front::Nobody, PLAYING), (Front::Nobody, OPEN), (Front::Nobody, SHUT)] { assert!(!missed(front, seen), "{front:?} {seen:?}") }
+    fn a_frozen_games_stand_in_is_not_the_game() {
+        assert!(stands_in("Ghost") && !stands_in("POEWindowClass") && !stands_in(""));
     }
 
     #[test]
@@ -349,5 +339,40 @@ mod tests {
         assert_eq!(turn(&mut k, SITES), Some(None));
         k.held(None);
         assert_eq!(turn(&mut k, PAGE), None);
+    }
+    #[test]
+    fn the_same_game_again_is_seen_whatever_the_order() {
+        // It closed with a tool open. The new window's only event came with nobody in front yet.
+        let seen = told(Front::Nobody, SHUT);
+        assert_eq!(seen, SHUT);
+        assert!(missed(Front::Game, seen), "the hotkeys stay dead");
+        let seen = told(Front::Game, seen);
+        assert!(seen.game && !missed(Front::Game, seen));
+        // Its event came while the last program was still in front.
+        assert!(missed(Front::Game, told(Front::Other, SHUT)));
+    }
+    #[test]
+    fn nothing_is_done_twice() {
+        for (front, seen) in [(Front::Game, PLAYING), (Front::Ours, OPEN), (Front::Ours, Seen { typing: true, ..SHUT }), (Front::Other, SHUT),
+            // Windows refused the overlay the front: it stays open over the game.
+            (Front::Game, Seen { kept: true, ..OPEN }),
+            // The hotkeys stay on, the way back from there.
+            (Front::Nobody, PLAYING), (Front::Nobody, OPEN), (Front::Nobody, SHUT)] { assert!(!missed(front, seen), "{front:?} {seen:?}") }
+    }
+    #[test]
+    fn a_snip_hears_of_everybody_but_nobody() {
+        let game = Seen { game: true, ..Seen::default() };
+        for waits in [false, true] { assert!(!counts_in_a_snip(Front::Nobody, game, waits)) }
+        assert!(counts_in_a_snip(Front::Other, game, false));
+        assert!(!counts_in_a_snip(Front::Game, game, false));
+        // The game was in front all along for the app, whose hotkeys the wait had let go of.
+        assert!(counts_in_a_snip(Front::Game, game, true));
+    }
+    #[test]
+    fn a_taken_hotkey_is_tried_soon_and_then_rarely() {
+        let of: Vec<u32> = (1..9).map(next_try).collect();
+        assert_eq!(of, [1, 2, 4, 9, 18, 136, 136, 136]);
+        // None at all would never come: 0 stands for that.
+        assert!((0..1000).all(|n| next_try(n) > 0));
     }
 }

@@ -3,6 +3,7 @@
 
 use crate::compose::Config;
 use crate::own_rules::cut;
+use crate::presets::Presets;
 use crate::tuning::Game;
 use serde_json::{Map, Value, json};
 
@@ -61,6 +62,59 @@ pub fn mend_history(history: &mut Value, game: Game) -> bool {
         mend_presets(s.get_mut("presets"), game);
     }
     *history != was
+}
+/// Puts back what an older version of the app dropped: it writes only the presets it knows, but leaves
+/// `savedSettings` alone, which still has the rest as of the last save. Every version writes all of its
+/// own sections, so one that isn't there was dropped, never turned off.
+pub fn undrop(config: &mut Value, game: Game) {
+    each(config, &mut |block| undrop_one(block, game));
+}
+/// The filter in use, and those stored beside it.
+fn each(config: &mut Value, f: &mut dyn FnMut(&mut Value)) {
+    f(config);
+    for p in config.get_mut("profiles").and_then(Value::as_array_mut).into_iter().flatten() {
+        if let Some(d) = p.get_mut("data").filter(|d| d.is_object()) {
+            f(d);
+        }
+    }
+}
+fn undrop_one(block: &mut Value, game: Game) {
+    let Some(saved) = block["savedSettings"]["presets"].as_object() else { return };
+    let Some(now) = block["presets"].as_object() else { return };
+    if saved.keys().all(|k| now.contains_key(k)) {
+        return;
+    }
+    // A section this version doesn't have either says nothing of who wrote these.
+    let ours = serde_json::to_value(Presets::read(&Value::Null, game, false)).unwrap_or_default();
+    let saved: Map<String, Value> = saved.iter().filter(|(k, _)| ours.get(*k).is_some()).map(|(k, v)| (k.clone(), v.clone())).collect();
+    if saved.keys().all(|k| now.contains_key(k)) {
+        return;
+    }
+    let Some(now) = block["presets"].as_object_mut() else { return };
+    for (k, was) in saved {
+        match now.get_mut(&k) {
+            None => {
+                now.insert(k, was);
+            }
+            // The same version drops newer settings inside a section it does know.
+            Some(Value::Object(section)) => {
+                for (k, v) in was.as_object().cloned().unwrap_or_default() {
+                    section.entry(k).or_insert(v);
+                }
+            }
+            Some(_) => {}
+        }
+    }
+}
+/// The Loot sections and the rare weights are on unless you turn them off. Settings of another app
+/// without them, and without a save that has them, dropped them too.
+pub fn on_unless_off(config: &mut Value) {
+    each(config, &mut |block| {
+        let Some(p) = block.get_mut("presets").and_then(Value::as_object_mut) else { return };
+        for k in ["currency", "weights"] {
+            p.entry(k).or_insert_with(|| json!({ "on": true }));
+        }
+    });
 }
 /// Settings that didn't start here: their line is their own.
 pub fn never_mend(config: &mut Value) {
@@ -129,6 +183,7 @@ impl Profiles {
     pub fn read(config: Value, game: Game) -> Profiles {
         let mut out = Profiles { config: if config.is_object() { config } else { json!({}) }, game };
         out.settle();
+        undrop(&mut out.config, game);
         out.mend_line();
         out
     }

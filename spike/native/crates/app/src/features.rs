@@ -45,7 +45,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
     let host = host.clone();
     let around = Around::after(woke_base::time::now_ms(), move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_trades::feature::FOLD).is_some_and(|v| v == "1")));
-    to.add(move || Trades::new(around.clone()));
+    to.add(move || Trades::new(around.clone()).with(Arc::new(boss_runs::Asks { root })));
     to.add(Searches::new);
     to.add(Options::new);
     let runs = kept.clone();
@@ -157,7 +157,7 @@ fn saved_searches(host: &Weak<Host>, poe2: bool) -> woke_panel::Searches {
     let (host, game) = (host.clone(), if poe2 { Game::Poe2 } else { Game::Poe1 });
     std::rc::Rc::new(move |edit, _| {
         let Some(host) = host.upgrade() else { return };
-        host.change(|v| if woke_settings::is_on(game, v, KIND) && let Some(w) = v["widgets"].as_array_mut().and_then(|all| all.iter_mut().find(|w| w["wmType"] == KIND)) { edit(w); });
+        host.change(|v| if woke_settings::is_on(game, v, KIND) { woke_price::saved_search::in_window(v, edit); });
     })
 }
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature

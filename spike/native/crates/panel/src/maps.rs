@@ -16,7 +16,7 @@ use woke_price::RowId;
 use woke_price::maps::check::{self, MapCheck};
 use woke_price::maps::poe2::{self, Remnants, WaystoneMods};
 use woke_price::maps::settings::{Deleted, MapMods, Rating};
-use woke_price::maps::{State, board, catalog::Catalog, strip, valdo};
+use woke_price::maps::{State, board, catalog::Catalog, strip, tablet, valdo};
 use woke_ui::text_input::Field;
 use woke_ui::look;
 use woke_ui::theme::*;
@@ -46,12 +46,18 @@ pub struct Store {
     set: Mutex<MapMods>,
     tell: OnceLock<Tell>,
     folds: Mutex<BTreeMap<String, bool>>,
+    /// How many a seller has at least to count as a bulk one.
+    bulk: Mutex<u32>,
     waystone: OnceLock<Option<WaystoneMods>>,
     /// Every map mod: PoE 1's, PoE 2's.
     lists: [OnceLock<Option<Arc<Catalog>>>; 2],
+    tablets: OnceLock<Option<Arc<tablet::Mods>>>,
     remnants: OnceLock<Option<Remnants>>,
     vaults: OnceLock<Vaults>,
 }
+const BULK_FILE: &str = "bulk-least.json";
+const BULK_LEAST: u32 = 5;
+const BULK_RANGE: (u32, u32) = (2, 50);
 const BROUGHT: &str = "map-mods-brought";
 fn bytes(file: PathBuf) -> Vec<u8> { std::fs::read(file).unwrap_or_default() }
 
@@ -60,7 +66,8 @@ impl Store {
         Store {
             set: Mutex::default(), tell: OnceLock::new(),
             folds: Mutex::new(serde_json::from_slice(&bytes(kept.join("folds.json"))).unwrap_or_default()),
-            kept: kept.into(), data: data.into(), waystone: OnceLock::new(), lists: Default::default(), remnants: OnceLock::new(), vaults: OnceLock::new(),
+            bulk: Mutex::new(serde_json::from_slice::<u32>(&bytes(kept.join(BULK_FILE))).map_or(BULK_LEAST, |n| n.clamp(BULK_RANGE.0, BULK_RANGE.1))),
+            kept: kept.into(), data: data.into(), waystone: OnceLock::new(), lists: Default::default(), tablets: OnceLock::new(), remnants: OnceLock::new(), vaults: OnceLock::new(),
         }
     }
     pub(crate) fn set(&self) -> MutexGuard<'_, MapMods> { lock(&self.set) }
@@ -97,6 +104,14 @@ impl Store {
         if let Some(tell) = self.tell.get() { tell(was, set.clone()) }
         out
     }
+    pub(crate) fn bulk_least(&self) -> u32 { *lock(&self.bulk) }
+    /// True: it's another number.
+    pub(crate) fn set_bulk_least(&self, n: f64) -> bool {
+        let to = n.clamp(BULK_RANGE.0.into(), BULK_RANGE.1.into()) as u32;
+        if std::mem::replace(&mut *lock(&self.bulk), to) == to { return false }
+        self.write(BULK_FILE, serde_json::to_vec(&to));
+        true
+    }
     pub(crate) fn is_open(&self, name: &str, start: bool) -> bool {
         lock(&self.folds).get(name).copied().unwrap_or(start)
     }
@@ -112,6 +127,10 @@ impl Store {
     pub(crate) fn waystone(&self) -> Option<&WaystoneMods> {
         self.waystone.get_or_init(|| WaystoneMods::read(&bytes(self.data.join("poe2/waystone-mods.json"))).ok()).as_ref()
     }
+    /// Every tablet mod.
+    pub(crate) fn tablets(&self, data: &woke_core::GameData) -> Option<Arc<tablet::Mods>> {
+        self.tablets.get_or_init(|| Some(Arc::new(tablet::Mods::new(data, self.waystone()?)))).clone()
+    }
     fn remnants(&self) -> Option<&Remnants> {
         self.remnants.get_or_init(|| Remnants::read(&bytes(self.data.join("poe2/expedition-mods.json"))).ok()).as_ref()
     }
@@ -126,13 +145,15 @@ impl Store {
 #[derive(Clone, PartialEq)]
 pub(crate) enum Rated { Map(String), Poe2(poe2::Tab, String), Valdo(String) }
 
-pub(crate) enum MapMenu { Rate { at: Point<Pixels>, of: Rated, now: Rating }, Farm { at: Point<Pixels>, of: board::Farm }, Profiles(Point<Pixels>) }
+pub(crate) enum MapMenu { Rate { at: Point<Pixels>, of: Rated, now: Rating }, Farm { at: Point<Pixels>, of: board::Farm }, /** A saved tablet search's. */ Tablet { at: Point<Pixels>, id: String }, Profiles(Point<Pixels>) }
 /// A farming button being named: a new one, or the saved one `of`.
 pub(crate) struct Naming { pub field: Entity<Field>, pub _events: Subscription, pub of: Option<String> }
 type Box_ = (Entity<Field>, Subscription);
 
 #[derive(Default)]
 pub(crate) struct Maps {
+    /// It opens as the plain map: white and magic ones have nothing to ask for.
+    pub plain: bool,
     pub strip: strip::Strip,
     pub facts: Option<Rc<strip::Facts>>,
     /// Kept until a rating changes.
@@ -142,6 +163,12 @@ pub(crate) struct Maps {
     pub list: Option<Arc<Catalog>>,
     pub picking: Option<super::map_board::Picking>,
     pub poe2: Option<Rc<poe2::Facts>>,
+    /// A tablet's box.
+    pub tablet: tablet::Strip,
+    pub tablet_facts: Option<Rc<tablet::Facts>>,
+    pub finder: Option<super::tablet_board::Finder>,
+    /// The mods behind the verdict are listed.
+    pub why_open: bool,
     fresh: bool,
     pub valdo: valdo::Strip,
     pub valdo_mods: Vec<String>,
@@ -174,7 +201,17 @@ pub(crate) struct Maps {
     pub vault: Option<String>,
 }
 
+/// A map has one search, and a button that asks for nothing but the map: its Bulk search was the same thing. True: it was to open on that.
+pub(crate) fn one_search(item: &woke_core::ParsedItem, all: &mut woke_price::Presets) -> bool {
+    const BULK: &str = "filters.preset_bulk";
+    let Some(i) = all.presets.iter().position(|p| p.id == BULK).filter(|_| all.presets.len() > 1 && item.category == Some(woke_core::parser::meta::ItemCategory::Map)) else { return false };
+    all.presets.remove(i);
+    let plain = all.active == BULK;
+    if plain { all.active = all.presets[0].id }
+    plain
+}
 impl Maps {
+    pub(crate) fn opened(plain: bool) -> Self { Maps { plain, ..Default::default() } }
     pub(crate) fn shut_lists(&mut self) {
         self.kinds_open = false;
         self.shut_at = Some(Instant::now());
@@ -187,7 +224,7 @@ impl Panel {
     pub(crate) fn is_nightmare(&self) -> bool { !self.data.is_poe2() && self.item.info.ref_name == nightmare::MAP }
     pub(crate) fn is_valdo(&self) -> bool { self.item.map_completion_reward.is_some() }
     /// The map strip or a Valdo map's stands above the list.
-    pub(crate) fn on_strip(&self) -> bool { self.maps.board.is_some() || self.maps.facts.is_some() || self.is_valdo() }
+    pub(crate) fn on_strip(&self) -> bool { self.maps.board.is_some() || self.maps.facts.is_some() || self.maps.tablet_facts.is_some() || self.is_valdo() }
 
     /// Works out every strip for the check as it is now, once a change.
     pub(crate) fn map_facts(&mut self) {
@@ -198,7 +235,7 @@ impl Panel {
             let on_board = board::is_shown(&item, data.is_poe2(), &set);
             self.maps.list = if on_board { kit.maps.list(&data) } else { None };
             self.maps.check = if data.is_poe2() { on_board.then(board::no_check) } else { (on_board || strip::is_shown(&item, &set)).then(|| check::check(&data, &item, &set)) };
-            self.maps.poe2 = if !data.is_poe2() { None } else if poe2::is_expedition(&item.info.ref_name) {
+            self.maps.poe2 = if !data.is_poe2() || tablet::is_shown(&item, &set) { None } else if poe2::is_expedition(&item.info.ref_name) {
                 kit.maps.remnants().and_then(|r| poe2::expedition(&item.info.ref_name, r, &set))
             } else if poe2::Tab::of(&item.raw_text).is_some() {
                 kit.maps.waystone().and_then(|w| poe2::waystone(&item.raw_text, w, &set))
@@ -212,6 +249,7 @@ impl Panel {
                 let with = board::With { list, families: data.is_poe2().then(|| kit.maps.waystone()).flatten() };
                 // What you farm decides what starts on: once a preset, before anything is clicked.
                 self.maps.strip.open_board(&mut at, &with, &set, &|f| kit.choices.get(f).is_some());
+                if std::mem::take(&mut self.maps.plain) { self.maps.strip.toggle_base(&mut at) }
                 self.maps.board = Some(Rc::new(self.maps.strip.board(&at, &with, &set)));
             } else if !data.is_poe2() { self.maps.facts = Some(Rc::new(self.maps.strip.facts(&at))) }
         }
@@ -219,8 +257,15 @@ impl Panel {
             self.maps.valdo_mods = valdo::map_mods(&data, &item, self.stats());
             self.maps.valdo_facts = Some(Rc::new(self.maps.valdo.facts(&self.maps.valdo_mods, &item, self.preset(), &set)));
         }
+        self.maps.tablet_facts = None;
+        if data.is_poe2() && tablet::is_shown(&item, &set) && let Some(mods) = kit.maps.tablets(&data) {
+            let mut at = tablet::At { data: &data, item: &item, mods: &mods, preset: &mut self.presets.presets[i] };
+            self.maps.tablet.open(&mut at, &set);
+            self.maps.tablet_facts = self.maps.tablet.facts(&mut at, &set).map(Rc::new);
+        }
         self.maps.owned = strip::owned(self.stats(), self.maps.facts.is_some() || self.maps.board.is_some());
         if let Some(b) = &self.maps.board { self.maps.owned.extend(b.owned.iter().copied()) }
+        if let Some(t) = &self.maps.tablet_facts { self.maps.owned.extend(t.owned.iter().copied()) }
     }
 
     /// Runs one step of the map strip and lays the check out again.
@@ -261,6 +306,15 @@ impl Panel {
         if self.is_valdo() && self.listings.is_some() { self.recount(cx) }
     }
 
+    /// The same from the menu: it says for how many it counts, and has an Undo.
+    pub(crate) fn rate_said(&mut self, of: &Rated, was: Rating, to: Rating, cx: &mut Context<Self>) {
+        self.rate(of, to, cx);
+        let every = match of { Rated::Poe2(poe2::Tab::Waystone, _) => "waystone", Rated::Poe2(poe2::Tab::Tablet, _) => "tablet", Rated::Poe2(poe2::Tab::Expedition, _) => "Logbook", _ => "map" };
+        let word = super::map_board::rating_word(to);
+        let (me, of) = (cx.entity().downgrade(), of.clone());
+        self.say_with(if to == Rating::Ok { format!("Not rated any more, on any {every}") } else { format!("Now {word} on every {every}") }, Some(Rc::new(move |cx| { let _ = me.update(cx, |this, cx| this.rate(&of, was, cx)); })), cx);
+    }
+
     /// Map mods' settings changed elsewhere: on its page, or it was switched on or off.
     pub fn know_maps(&mut self, on: bool, kept: Option<MapMods>, cx: &mut Context<Self>) {
         if !self.kit.maps.know(on, kept) { return }
@@ -295,7 +349,7 @@ impl Panel {
     pub(crate) fn shut_map_parts(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let m = &mut self.maps;
         let open = m.menu.take().is_some() || m.naming.take().is_some() || m.reward.take().is_some()
-            || std::mem::take(&mut m.kinds_open) || m.picking.take().is_some();
+            || std::mem::take(&mut m.kinds_open) || m.picking.take().is_some() || m.finder.take().is_some();
         let typed = !open && m.adding.as_ref().is_some_and(|(f, _)| f.read(cx).is_focused(window) && !f.read(cx).text().is_empty());
         if typed && let Some((f, _)) = &m.adding { f.update(cx, |f, cx| f.set("", cx)) }
         if open || typed { cx.notify() }
@@ -306,7 +360,7 @@ impl Panel {
 
     pub(crate) fn rate_chip_for(&self, id: (&'static str, usize), of: Rated, now: Rating, profile: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         let colour = rating_colour(now);
-        let title = format!("{}. Click for the next: Bad, Care, Want, none; right-click to pick{}.", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")));
+        let title = format!("{}. Click for the next: Bad, Care, Good, none; right-click to pick{}.", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")));
         let (next, menu) = (of.clone(), of);
         rating_box(div().placed(id), now).map(|d| if self.data.is_poe2() { d.label(XS) } else { d.num(XS) }).w(px(37.4)).flex().justify_center().cursor_pointer()
             .hover(move |s| match colour { Some(_) => s, None => s.border_color(LINE_STRONG).text_color(FG) })
@@ -335,13 +389,19 @@ impl Panel {
     pub(crate) fn map_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let line = |id: usize, on: bool, text: SharedString| div().placed(("map-menu", id)).flex().items_center().gap(px(8.)).h(look::tall(24.)).px(px(8.)).rounded(px(2.)).cursor_pointer()
             .hover(|s| s.bg(ACCENT_SOFT)).child(div().w(px(12.)).when(on, |d| d.child(icon('\u{f00c}', px(11.)).text_color(GOLD)))).child(text);
-        let boxed = self.maps.board.is_some();
         let (at, lines): (_, Vec<AnyElement>) = match self.maps.menu.as_ref()? {
             MapMenu::Rate { at, of, now } => (*at, Rating::ALL.into_iter().enumerate().map(|(i, r)| {
                 let (of, now) = (of.clone(), *now);
-                line(i, r == now, if boxed { super::map_board::rating_word(r).into() } else if r == Rating::Ok { "Not rated".into() } else { r.word().into() }).on_click(cx.listener(move |this, _, _, cx| {
-                    if r == now { this.maps.menu = None; cx.notify() } else { this.rate(&of, r, cx) }
+                let hint = match r { Rating::Deadly => "your build can't run it", Rating::Warn => "runnable, but watch out", Rating::Good if matches!(of, Rated::Poe2(poe2::Tab::Tablet, _)) => "high value: starts in the search", Rating::Good => "you want it", Rating::Ok => "" };
+                line(i, r == now, super::map_board::rating_word(r).into()).when_some(rating_colour(r), |d, c| d.text_color(c)).child(div().text_size(XS).text_color(DIM).child(hint)).on_click(cx.listener(move |this, _, _, cx| {
+                    if r == now { this.maps.menu = None; cx.notify() } else { this.rate_said(&of, now, r, cx) }
                 })).into_any_element()
+            }).chain(std::iter::once(div().placed("map-menu-all").mt(px(3.)).pt(px(3.)).border_t_1().border_color(LINE).flex().items_center().h(look::tall(26.)).px(px(8.)).cursor_pointer().text_color(ACCENT).hover(|s| s.bg(ACCENT_SOFT)).child("All ratings in Map mods")
+                .on_click(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.emit(super::PanelEvent::MapMods); cx.notify() })).into_any_element())).collect()),
+            MapMenu::Tablet { at, id } => (*at, ["Replace with current search", "Rename", "Delete"].into_iter().enumerate().map(|(i, words)| {
+                let id = id.clone();
+                div().placed(("map-menu", i)).flex().items_center().h(look::tall(24.)).px(px(8.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).child(words)
+                    .on_click(cx.listener(move |this, _, w, cx| this.tablet_does(i, &id, w, cx))).into_any_element()
             }).collect()),
             MapMenu::Farm { at, of } => (*at, super::map_board::farm_menu(of).into_iter().enumerate().map(|(i, (does, words))| {
                 let id = of.id.clone();

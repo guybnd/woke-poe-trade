@@ -3,8 +3,10 @@
 What a boss gives against what it costs, for PoE 1 and PoE 2. Ported from
 `renderer/src/web/woke/boss-runs`.
 
-- `data/`: the bosses, their entries and drops. Written from today's tables by
-  `goldens/boss-runs` for as long as today's app has them; PoE 2's uniques come
+- `data/`: PoE 1's bosses, their entries and drops. Written from today's tables by
+  `goldens/boss-runs` for as long as today's app has them. PoE 2's, with the
+  chances players counted, are `../net/data/poe2-bosses.json` (`woke_net::boss2`),
+  which the price check and the search read too; uniques nobody counted come
   from the game data (`data/poe2/uniques.json`).
 - `prices.rs`: what a name costs. PoE 1 reads the book's rows once, at the
   price the windows count (`woke_net::prices::market`).

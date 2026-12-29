@@ -49,6 +49,7 @@ mod online;
 mod poe2_strip;
 mod patch_marks;
 pub use patch_marks::{heard as game_version, open_seen as open_game_versions};
+pub mod past;
 mod prices;
 pub mod rate_chip;
 pub mod related;
@@ -62,10 +63,14 @@ pub mod ties;
 mod tables;
 mod tier_tip;
 mod slider;
+mod stat_tiles;
 mod valdo_strip;
 mod strips;
+mod tablet_board;
 mod travel;
 mod window;
+#[cfg(test)]
+mod pictures;
 #[cfg(test)]
 mod testing;
 mod worth;
@@ -111,6 +116,10 @@ pub enum PanelEvent {
     Browse(String),
     /// Price check this in the window.
     Check(Box<ParsedItem>),
+    /// Beside the window: the uniques on these bases now, not the item's own.
+    Uniques(Vec<&'static str>),
+    /// Open Map mods.
+    MapMods,
     /// Sign in to pathofexile.com, then call `signed_in`.
     SignIn,
     /// The mouse went down on the title bar or an edge.
@@ -134,6 +143,10 @@ pub enum PanelEvent {
     Craft { text: String, at: Point<Pixels> },
     /// `Frame::menu` is another: a menu opened, moved or shut.
     MenuMoved,
+    /// The list of past searches, open or shut.
+    Past,
+    /// This search is among them now.
+    PastKept,
 }
 
 /// What the mouse is doing while a button is held.
@@ -159,11 +172,7 @@ pub struct Panel {
     facts: edits::Facts,
     list_open: bool,
     /// How the mod box's edge fits, and what that went by.
-    tab_fit: list::TabFit,
-    tab_key: Option<(u32, u32, String)>,
-    /// The roll button each search opened with.
-    opened: Vec<(&'static str, Option<&'static str>)>,
-    /// The ticks and boxes "By value" left.
+    /// The ticks and boxes "Smart" left.
     by_value: Option<Vec<edits::Tick>>,
     menu: Option<menu::Menu>,
     menu_focus: FocusHandle,
@@ -217,6 +226,7 @@ pub struct Panel {
     pub frame: Frame,
     shelf: Option<docs::Shelf>,
     log: check_log::CheckLog,
+    past: past::Keeping,
     listed: listed::Listed,
     /// Net worth is on, which keeps what you have for sale.
     lists: bool,
@@ -244,12 +254,14 @@ impl Panel {
 
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
         let frame = Frame::new(kit.data.is_poe2());
+        let mut check = check;
+        let plain = maps::one_search(&check.item, &mut check.presets);
         let mut panel = Panel {
-            frame, shelf: None, log: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
+            frame, shelf: None, log: Default::default(), past: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
-            hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, tab_fit: Default::default(), tab_key: None, opened: vec![], by_value: None,
+            hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), who_at: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), who_at: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: maps::Maps::opened(plain), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };

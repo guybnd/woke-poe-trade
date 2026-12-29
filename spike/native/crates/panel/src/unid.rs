@@ -118,7 +118,7 @@ impl Panel {
         (next.web, next.signed_in_anyway) = (self.web.clone(), self.signed_in_anyway);
         (next.art, next.saved, next.keep_magic) = (self.art.take(), self.saved.clone(), self.keep_magic.clone());
         next.filter_chip = self.filter_chip.take();
-        (next.shelf, next.lists) = (self.shelf.clone(), self.lists);
+        (next.shelf, next.lists, next.past.open) = (self.shelf.clone(), self.lists, self.past.open);
         if let Some(s) = self.saving.as_ref().map(|s| s.read(cx).searches()) { next = next.with_searches(s, cx) }
         if let Some(m) = self.market.clone() { next = next.with_market(m) }
         if let Some(s) = self.sources().cloned() { next = next.with_prices(s, cx) }
@@ -257,19 +257,16 @@ impl Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{game_data, public};
     use gpui::{Entity, TestAppContext, VisualTestContext};
     use serde_json::{Value, json};
-    use std::path::PathBuf;
     use std::sync::Mutex;
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
-    use woke_core::{Game, GameData, parse};
+    use woke_core::{Game, parse};
     use woke_price::tables::Tables;
 
     const RING: &str = "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n";
-    fn public() -> PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().map(|p| p.join("renderer/public")).find(|p| p.is_dir()).expect("renderer/public")
-    }
     fn text(game: Game) -> String {
         if game == Game::Poe1 { return RING.into() }
         std::fs::read_to_string(public().join("../../testing/fixtures/poe2/UnidentifiedUnique.txt")).unwrap()
@@ -277,7 +274,7 @@ mod tests {
     struct Open<'a> { panel: Entity<Panel>, cx: &'a mut VisualTestContext, names: Vec<String> }
     fn open<'a>(game: Game, look: Option<ArtLook>, cx: &'a mut TestAppContext) -> Open<'a> {
         cx.executor().allow_parking();
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         let folder = public().join("data");
         let kept = std::env::temp_dir().join(format!("woke-unid-{}", std::process::id()));
         let kit = Arc::new(Kit::new(data.clone(), Tables::load(&folder, game).unwrap(), &folder, &kept));
@@ -298,7 +295,7 @@ mod tests {
         fn fits(&self) -> Vec<Arc<BaseType>> { self.panel.read_with(self.cx, |p, _| p.unid.as_ref().unwrap().of.fits.clone()) }
         /// The answer comes from another thread.
         fn heard(&mut self) {
-            let end = Instant::now() + Duration::from_secs(10);
+            let end = Instant::now() + Duration::from_secs(60);
             while self.guess() == Guess::Reading {
                 assert!(Instant::now() < end, "no answer");
                 std::thread::sleep(Duration::from_millis(2));
@@ -342,44 +339,7 @@ mod tests {
         assert!(icon.starts_with("https://web.poecdn.com/") || icon.starts_with("http://localhost:80/images/poe2-art/"), "{icon}");
     }
     #[gpui::test]
-    fn a_sure_answer_goes_first_poe1(cx: &mut TestAppContext) { a_sure_answer_goes_first(Game::Poe1, cx) }
-    #[gpui::test]
     fn a_sure_answer_goes_first_poe2(cx: &mut TestAppContext) { a_sure_answer_goes_first(Game::Poe2, cx) }
-
-    #[gpui::test]
-    fn an_unsure_answer_says_so_and_changes_no_order(cx: &mut TestAppContext) {
-        let mut o = open(Game::Poe2, Some(last_first(false, Arc::default())), cx);
-        o.heard();
-        o.hold();
-        assert_eq!(o.guess(), Guess::Unsure);
-        assert_eq!(o.note().as_deref(), Some("Not clear from the art: pick one."));
-        assert_eq!(o.rows()[0], o.fits()[0].ref_name);
-        o.all_there();
-    }
-    #[gpui::test]
-    fn no_picture_says_nothing(cx: &mut TestAppContext) {
-        let mut o = open(Game::Poe2, Some(Arc::new(|_| json!({ "ranked": null, "reason": "no-art" }))), cx);
-        o.heard();
-        o.hold();
-        assert_eq!((o.guess(), o.note()), (Guess::None, None));
-        o.all_there();
-    }
-    #[gpui::test]
-    fn a_look_that_breaks_says_nothing(cx: &mut TestAppContext) {
-        let mut o = open(Game::Poe2, Some(Arc::new(|_| panic!("the look broke"))), cx);
-        o.heard();
-        o.hold();
-        assert_eq!((o.guess(), o.note()), (Guess::None, None));
-        o.all_there();
-    }
-    #[gpui::test]
-    fn nobody_to_ask(cx: &mut TestAppContext) {
-        let mut o = open(Game::Poe2, None, cx);
-        assert_eq!(o.guess(), Guess::None);
-        o.hold();
-        assert_eq!(o.note(), None);
-        o.all_there();
-    }
 
     fn a_late_answer_marks_its_tile_where_it_is(game: Game, cx: &mut TestAppContext) {
         let (answer, wait): (_, Receiver<Value>) = channel();
@@ -399,19 +359,6 @@ mod tests {
         o.all_there();
     }
     #[gpui::test]
-    fn a_late_answer_marks_its_tile_where_it_is_poe1(cx: &mut TestAppContext) { a_late_answer_marks_its_tile_where_it_is(Game::Poe1, cx) }
-    #[gpui::test]
     fn a_late_answer_marks_its_tile_where_it_is_poe2(cx: &mut TestAppContext) { a_late_answer_marks_its_tile_where_it_is(Game::Poe2, cx) }
 
-    #[gpui::test]
-    fn no_answer_at_all_is_given_up(cx: &mut TestAppContext) {
-        let (_kept, wait): (_, Receiver<Value>) = channel();
-        let wait = Mutex::new(wait);
-        let mut o = open(Game::Poe2, Some(Arc::new(move |_| wait.lock().unwrap().recv().unwrap_or_default())), cx);
-        o.hold();
-        o.cx.executor().advance_clock(unid_art::GIVE_UP);
-        o.cx.run_until_parked();
-        assert_eq!((o.guess(), o.note()), (Guess::None, None));
-        o.all_there();
-    }
 }

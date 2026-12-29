@@ -143,10 +143,10 @@ fn hover_of(data: &GameData, tips: &Tips, info: &BaseType) -> Hover {
 }
 
 impl Loaded {
-    fn read(about: &About, no_full_stack: bool) -> Option<Loaded> {
+    fn read(about: &About, bases: &[&'static str], no_full_stack: bool) -> Option<Loaded> {
         let (data, tips) = (&*about.data, read_tips(&about.data)?);
         let (book, rates) = (about.market.prices.book(), about.rates());
-        let list = Ask { data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
+        let list = Ask { data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, bases, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
         let mut hovers = HashMap::new();
         let own = &about.item.info;
         let foul_name = format!("Foulborn {}", own.ref_name);
@@ -183,6 +183,8 @@ impl Loaded {
 pub struct Side {
     about: About,
     folds: Arc<Folds>,
+    /// The bases whose uniques are listed. Empty: the item's own.
+    bases: Vec<&'static str>,
     /// Beside the instant card, not the window.
     card: bool,
     /// The card's height, to reach down to when the lists nearly do.
@@ -212,10 +214,10 @@ impl EventEmitter<SideEvent> for Side {}
 impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
-        let mut side = Side { about, folds, card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
+        let mut side = Side { about, folds, bases: vec![], card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
         // Mostly read in a millisecond: then it stands in the window's first picture, not a frame or two after it.
         let (about, card) = (side.about.clone(), side.card);
-        let read = cx.background_spawn(async move { Loaded::read(&about, card) });
+        let read = cx.background_spawn(async move { Loaded::read(&about, &[], card) });
         match cx.foreground_executor().block_with_timeout(AT_ONCE, read) {
             Ok(loaded) => if let Some(l) = loaded { side.take(l, cx) },
             Err(read) => side.follow(read, cx),
@@ -224,8 +226,14 @@ impl Side {
     }
     /// The prices or their unit changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        let (about, card) = (self.about.clone(), self.card);
-        self.follow(cx.background_spawn(async move { Loaded::read(&about, card) }), cx);
+        let (about, card, bases) = (self.about.clone(), self.card, self.bases.clone());
+        self.follow(cx.background_spawn(async move { Loaded::read(&about, &bases, card) }), cx);
+    }
+    /// Another type of tablet is searched.
+    pub fn set_bases(&mut self, bases: Vec<&'static str>, cx: &mut Context<Self>) {
+        if self.bases == bases { return }
+        self.bases = bases;
+        self.refresh(cx);
     }
     fn follow(&mut self, read: impl Future<Output = Option<Loaded>> + 'static, cx: &mut Context<Self>) {
         self.work = Some(cx.spawn(async move |this, cx| {
@@ -435,7 +443,12 @@ impl Side {
         let faint = |text: String| div().flex_none().text_color(FAINT).child(text);
         let tag = r.tag.clone().map(|t| {
             let d = self.small().flex_none().ml(self.z(6.)).text_color(if r.plain_tag { FAINT } else { c(0xd20000) }).placed(SharedString::from(format!("tag/{id}"))).child(t);
-            match r.tag_tip.clone() { Some(t) => d.tooltip(tip(t)), None => d }
+            // At once: the row's own tooltip, an item's, goes before one that waits.
+            let d = d.when(r.tag_tip.is_some(), |d| d.tooltip_show_delay(Duration::ZERO));
+            match (&r.from, r.tag_tip.clone()) {
+                (Some(o), _) => d.tooltip(raises_tip(&r.info.name, o)),
+                (_, Some(t)) => d.tooltip(tip(t)), _ => d,
+            }
         });
         let sub = r.sub.as_ref().map(|s| {
             let d = self.small().line_height(relative(1.2)).text_color(KEYSTONE).truncate().placed(SharedString::from(format!("sub/{id}"))).child(s.text);
@@ -445,7 +458,8 @@ impl Side {
             div().flex().items_baseline().whitespace_nowrap().overflow_hidden()
                 .children(r.qty.filter(|q| *q > 1.).map(|q| faint(format!("{} ×", woke_net::js::num(q))).mr(self.z(4.))))
                 .child(div().min_w_0().truncate().text_color(NAME).child(r.info.name.clone()).children(woke_ui::places::word(|| r.info.name.clone())))
-                .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub);
+                .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub)
+            .children(r.lines.iter().map(|l| self.small().line_height(relative(1.25)).text_color(MAGIC).child(l.clone())));
         let price = match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") };
         let white = r.white;
         let menu = |units: bool| { let (info, price) = (r.info.clone(), r.price.clone()); cx.listener(move |this: &mut Side, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.open_menu(&info, white, price.as_ref(), e.position, units, cx) }) };
@@ -530,7 +544,10 @@ impl Side {
             self.small().flex().flex_wrap().justify_between().gap_x(self.z(8.)).gap_y(self.z(2.)).px(self.z(12.)).py(self.z(5.)).border_t_1().border_color(LINE).text_color(DIM)
                 .child(pair(sum.label, &sum.value).when(sum.missing > 0, |d| d.child(div().text_color(FAINT).child(format!("+ {} unpriced", sum.missing)))))
                 .children(sum.makes.as_ref().map(|m| pair("Makes", m))).children(sum.gain.as_ref().map(|g| pair("Gain", g)))
-        })).children(s.note.clone().map(|n| self.small().px(self.z(12.)).pb(self.z(5.)).text_color(FAINT).child(n))).into_any_element()
+        })).when(!s.totals.is_empty(), |d| d.child(self.small().flex().flex_col().gap(self.z(3.)).px(self.z(12.)).py(self.z(6.)).border_t_1().border_color(LINE).text_color(DIM).children(s.totals.iter().enumerate().map(|(i, t)| {
+            div().flex().items_center().gap(self.z(5.)).child(t.label.clone()).children(t.tip.clone().map(|says| woke_ui::parts::bits::ask(SharedString::from(format!("why/{}/{i}", s.key)), says)))
+                .child(div().ml_auto().flex_none().child(bold(&t.value)))
+        })))).children(s.note.clone().map(|n| self.small().px(self.z(12.)).pb(self.z(5.)).text_color(FAINT).child(n))).into_any_element()
     }
 
     fn section(&self, l: &Loaded, s: &Section, first: bool, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -657,6 +674,11 @@ impl Side {
 }
 
 /// A keystone's tooltip, framed as the passive tree frames them. PoE 1 only.
+/// A lineage gem's chance on hover: what it's from, and the passives that raise it.
+pub fn raises_tip(name: &str, of: &woke_net::boss2::Origin) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
+    let (head, basis, lines) = of.hover(name);
+    woke_ui::parts::bits::parted_tip(head, basis, woke_net::boss2::RAISES, lines)
+}
 fn keystone_tip(name: String, lines: impl Iterator<Item = String>, note: String) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
     words_tip(false, "unique", name, vec![lines.map(|l| (l, MAGIC)).collect(), vec![(note, FAINT)]])
 }

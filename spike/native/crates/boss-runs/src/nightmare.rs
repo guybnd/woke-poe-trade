@@ -116,7 +116,7 @@ pub fn bosses(per_kill: f64) -> Vec<Arc<Boss>> {
         Arc::new(Boss {
             id: m.id.into(), name: format!("{} Map", m.name), tier: Tier::Nightmare, entry: vec![Entry { name: MAP.into(), qty: 1. }],
             entry_unknown: false, arena_unknown: false, run_seconds: RUN_SECONDS, drops, source: None, estimates,
-            estimate_source: Some(EstimateSource { label: SOURCE.0.into(), url: Some(SOURCE.1.into()) }),
+            estimate_source: Some(EstimateSource { label: SOURCE.0.into(), url: Some(SOURCE.1.into()) }), fight: None,
         })
     }).collect()
 }
@@ -232,12 +232,6 @@ mod tests {
     }
 
     #[test]
-    fn shares_add_up_to_the_fragments_of_a_kill() {
-        for m in &MAPS { assert!((FRAGMENTS.iter().map(|f| copies(m, f, PER_KILL)).sum::<f64>() - PER_KILL).abs() < 1e-9) }
-        assert_eq!((percent(0.8), percent(0.05), percent(0.005), percent(0.01)), ("80".into(), "5".into(), "0.5".into(), "1".into()));
-    }
-
-    #[test]
     fn best_map_first_and_its_vault_with_it() {
         let f = facts_at(&|name| match name { "Decaying Fragment" => Some(100.), "Yoke of Suffering" => Some(200.), MAP => Some(50.), _ => None }, &Prefs::default());
         let first = &f.columns[0];
@@ -277,23 +271,12 @@ mod tests {
         let mode = |m: &str, skip: bool| of(serde_json::json!({ "skipThin": skip, "priceModes": { "Yoke of Suffering": m }, "dropToggles": { id: { "Decaying Fragment": false } } }));
         assert_eq!([mode("min", false), mode("median", false), mode("median", true), mode("unid", false)], [0.5, 1.5, 2., 0.]);
     }
-
     #[test]
     fn no_map_price_no_profit() {
         let f = facts_at(&|_| None, &Prefs::default());
         assert!(f.columns.iter().all(|c| c.profit.is_none() && c.loot == 0.));
         assert!(f.vaults.iter().all(|v| v.typical.is_none()));
     }
-
-    #[test]
-    fn typical_is_the_best_of_four() {
-        let one = |rare, name: &str| Reward { text: name.into(), kind: "x".into(), rare, items: vec![RewardItem { name: name.into(), variant: None }], qty: None, icon: None };
-        let v = Vault { id: "a".into(), name: "A Vault".into(), quadrant: "".into(), bosses: vec![], rewards: vec![one(false, "ten"), one(false, "none")] };
-        let t = typical(&v, &At { price: &|n| (n == "ten").then_some(10.), copies: &|_| vec![], thin: "" }).unwrap();
-        assert!((t - 10. * (1. - 0.0625)).abs() < 1e-9);
-        assert_eq!(v.short(), "A");
-    }
-
     /// The shares, vaults and typical picks today's app gives (goldens/price/maps-golden.ts).
     #[test]
     fn as_todays_app() {

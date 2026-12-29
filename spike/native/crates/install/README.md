@@ -33,6 +33,10 @@ through today's settings page. `../../packaging` makes the release and setup.
 
 ## A release
 
+Opened by hand, setup has one page before it does anything: what it is, or which version is there and
+what happens to it (Install, Update, Repair, an older one). `/S` and `--updated` never show it, so no
+update waits for a click.
+
 `native.json` lists every file with its size and SHA-256; `woke-<version>.pack`
 has them one after the other. Setup carries the same two. Both go on the release
 page with the setup program. `build.sh` prints what it made.
@@ -76,7 +80,7 @@ Programs\woke-poe-trade-new, -left, -moving.json, -mend.exe    only while files 
   close, asks once more, and only then exchanges the two, name by name after a list of it. An error
   puts every file back and opens today's app again; after a power cut Windows does it at the next sign-in.
   No answer from the server counts as no. Today's app in another folder than the usual: it says so, and nothing changes.
-- **Back**: Settings › Install & updates, or the menu by the clock. A new version that ends badly three times in
+- **Back**: Settings › Install & updates. A new version that ends badly three times in
   its first minute goes back by itself. One that isn't up (`guard::ready()`) after 90 seconds asks, and goes back by
   itself after 5 minutes. A copy of the starter in Windows' temp folder does it. When the
   kept folder isn't whole, today's own setup does it: the one in its updater's folder, or a download.

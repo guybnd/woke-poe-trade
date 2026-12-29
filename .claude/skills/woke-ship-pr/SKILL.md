@@ -9,8 +9,8 @@ Guy's standing flow. Don't ask him for any step here; report when it's live, blo
 
 ## 1. Before the PR
 
-- Work in a git worktree, never the main clone and never a separate clone (on Guy's PC: `E:\Git\woke\wt\<name>`, see handbook/guys-setup.md).
-- Steps, commands and time limits: "How a feature is made here" in CLAUDE.md. Section 4 is for pull requests to master.
+- Work in a git worktree, never the main clone and never a separate clone (on Guy's PC: `E:\Git\woke-wt\<name>`, see handbook/guys-setup.md).
+- Steps, commands and time limits: "How a feature is made here" in CLAUDE.md. Finished work joins master with `node tools/join.mjs`, without a pull request. Section 4 is for what needs one: game data that installed apps take from master, and work from the cloud.
 - Item lists: any new visible item name needs the item tooltip (`WItemRow` or `v-item-tip`) or the tip-audit gate fails every fake-game test. A new list needs a fake-game spec.
 - Data: a change to `renderer/public/data/*/items` or `stats.ndjson` needs `node src/assets/bump-data-version.mjs` in `renderer/`. Master data ships to players at once.
 - Perf budgets (startup JS, allJs, RAM) are only trimmed, never raised without Guy. Move code to lazy chunks to fit.
@@ -18,7 +18,7 @@ Guy's standing flow. Don't ask him for any step here; report when it's live, blo
 ## 2. Notes that ship with it
 
 - `release-notes/<branch>.md`: one user-facing bullet in its own file, so notes never conflict.
-- A player-facing feature also gets a What's new line in its own file, `renderer/src/web/woke/tab-bar/news/<branch>.ts` (rules in CLAUDE.md): new `id`, `since` = package version patch + 1, `note` starting "New: ", a real Show me target (tab + spot, or a sample in `NEWS_DEMOS`) or no Show me. Bug fixes and polish get no What's new line.
+- A player-facing feature also gets a What's new line in its own file, `renderer/src/web/woke/tab-bar/news/<branch>.ts` (fields in that folder's README): new `id`, `since` = the native release it ships in, `note` starting "New: ", a real Show me target (tab + spot, or a sample in `NEWS_DEMOS`) or no Show me. Bug fixes and polish get no What's new line.
 
 ## 3. Review
 
@@ -38,6 +38,6 @@ Guy's standing flow. Don't ask him for any step here; report when it's live, blo
 ## 5. After merge
 
 - Never call `finish_ticket` after a self-merge (it opens duplicate PRs). Instead: `update_ticket` with the PR link, then move it to Ready, then Done (cloud threads ask the coordinator).
-- Clean up merged worktrees (on Guy's PC: `node E:\Git\woke\wt-sweep.mjs --apply` in the background). Never hand-delete worktrees.
+- Remove your merged worktree the way handbook/guys-setup.md ("Folders") says: its folder links first, or the main clone's node_modules can go with it.
 - Kill any dev servers, watchers or tails you started.
 - Reply with one line: what is live, where Guy sees it, and the total time.

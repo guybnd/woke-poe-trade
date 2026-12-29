@@ -1,0 +1,330 @@
+diff --git a/gpui/src/moves.rs b/gpui/src/moves.rs
+index b0d988f4d..f49dff5a1 100644
+--- a/gpui/src/moves.rs
++++ b/gpui/src/moves.rs
+@@ -6,10 +6,10 @@
+ //! text is shaped for it, a click finds everything in its place from the first frame on, and when it's over the window
+ //! rests. A frame that is drawn meanwhile, since something else changed, goes on where the movement was.
+ //!
+-//! - [`Window::with_moving`]: a part that comes into place.
++//! - [`Window::with_moving`]: a part that comes into place, or grows out of a point ([`Moving::grow`]).
+ //! - [`Window::with_moving_within`]: the same, not seen left or right of a box on its way.
+ //! - [`Window::with_kept`] and [`Window::paint_kept`]: a part that isn't there any more, as it was last painted.
+-use crate::{App, Bounds, Pixels, Point, ScaledPixels, Window, point, px};
++use crate::{App, Bounds, Pixels, Point, ScaledPixels, Window, point, px, size};
+ use gpui_scheduler::Instant;
+ use std::cell::Cell;
+ use std::ops::Range;
+@@ -62,6 +62,8 @@ struct Of {
+     slide: Option<(Point<Pixels>, Duration, Ease)>,
+     /// How wide it is at first, against what it is in the end, from its left side on. Boxes and their shadows only.
+     wide: f32,
++    /// The point it grows out of, all of it, and how big it is at first against what it is in the end.
++    grow: Option<(Point<Pixels>, f32)>,
+     /// How much of it is seen, at first and at last.
+     fade: Option<(f32, f32, Duration, fn(f32) -> f32)>,
+     began: Cell<Option<Instant>>,
+@@ -74,10 +76,10 @@ impl Default for Moving {
+ impl Moving {
+     /// One that does nothing yet.
+     pub fn new() -> Moving {
+-        Moving(Rc::new(Of { slide: None, wide: 1., fade: None, began: Cell::new(None) }))
++        Moving(Rc::new(Of { slide: None, wide: 1., grow: None, fade: None, began: Cell::new(None) }))
+     }
+     fn with(self, f: impl FnOnce(&mut Of)) -> Moving {
+-        let mut of = Of { slide: self.0.slide, wide: self.0.wide, fade: self.0.fade, began: Cell::new(None) };
++        let mut of = Of { slide: self.0.slide, wide: self.0.wide, grow: self.0.grow, fade: self.0.fade, began: Cell::new(None) };
+         f(&mut of);
+         Moving(Rc::new(of))
+     }
+@@ -85,6 +87,13 @@ impl Moving {
+     pub fn slide(self, from: Point<Pixels>, takes: Duration, ease: fn(f32) -> f32) -> Moving {
+         self.with(|of| of.slide = Some((from, takes, Ease::By(ease))))
+     }
++    /// All of it grows out of this point of the window, from so small (1 is its own size): boxes, words and pictures.
++    pub fn grow(self, out_of: Point<Pixels>, small: f32, takes: Duration, ease: fn(f32) -> f32) -> Moving {
++        self.with(|of| {
++            of.slide = Some((Point::default(), takes, Ease::By(ease)));
++            of.grow = Some((out_of, small));
++        })
++    }
+     /// The same for what scrolls, already as fast as this: the whole way in the whole time is 1.
+     pub(crate) fn slide_on(self, from: Point<Pixels>, takes: Duration, slope: f32) -> Moving {
+         self.with(|of| of.slide = Some((from, takes, Ease::On(slope))))
+@@ -157,6 +166,8 @@ pub(crate) struct Group {
+     of: Moving,
+     /// From how far off, in the screen's pixels.
+     from: Point<f32>,
++    /// The point it grows out of, in the screen's pixels, and from how small.
++    grow: Option<(Point<f32>, f32)>,
+     /// It isn't seen outside of this.
+     within: Option<Bounds<ScaledPixels>>,
+     /// Not when it's there either.
+@@ -175,7 +186,7 @@ impl Group {
+         self.outer
+     }
+     pub fn new(of: Moving, outer: u16) -> Group {
+-        Group { of, from: point(0., 0.), within: None, always: false, left: 0., shut: 0., low: 0., outer }
++        Group { of, from: point(0., 0.), grow: None, within: None, always: false, left: 0., shut: 0., low: 0., outer }
+     }
+     pub fn from(self, down: f32) -> Group {
+         Group { from: point(0., down), ..self }
+@@ -189,7 +200,8 @@ impl Group {
+     /// From as far off as its movement says.
+     pub fn slides(self, scale: f32) -> Group {
+         let from = self.of.0.slide.map_or(point(0., 0.), |(from, ..)| point(f32::from(from.x) * scale, f32::from(from.y) * scale));
+-        Group { from, ..self }
++        let grow = self.of.0.grow.map(|(o, small)| (point(f32::from(o.x) * scale, f32::from(o.y) * scale), small));
++        Group { from, grow, ..self }
+     }
+     pub fn low(self, low: f32) -> Group {
+         Group { low, ..self }
+@@ -200,7 +212,7 @@ impl Group {
+     }
+     /// The same in another scene.
+     pub fn again(&self, outer: u16) -> Group {
+-        Group { of: self.of.clone(), from: self.from, within: self.within, always: self.always, left: self.left, shut: self.shut, low: self.low, outer }
++        Group { of: self.of.clone(), from: self.from, grow: self.grow, within: self.within, always: self.always, left: self.left, shut: self.shut, low: self.low, outer }
+     }
+ }
+ /// The movements of a scene.
+@@ -266,6 +278,9 @@ impl Groups {
+             all = all.union(&far);
+             // One that was higher.
+             all.size.height.0 += (-g.low).max(0.);
++            if let Some((o, small)) = g.grow {
++                all = all.union(&Way::out_of(o, small).bounds(all));
++            }
+             at = g.outer;
+         }
+         all
+@@ -278,36 +293,63 @@ impl Groups {
+             let (off, seen, goes) = g.of.at(now);
+             self.going |= goes;
+             let wide = (g.of.0.wide != 1. && goes).then(|| (g.left, 1. + (g.of.0.wide - 1.) * off));
+-            Pose { wide, by: point((g.from.x * off).round(), (g.from.y * off).round()), seen, low: (g.low * off).round(), outer: g.outer, within: g.within.filter(|_| goes || g.always).map(|mut within| {
++            let way = match g.grow {
++                Some((o, small)) if goes => Way::out_of(o, 1. + (small - 1.) * off),
++                _ => Way { k: 1., by: point((g.from.x * off).round(), (g.from.y * off).round()) },
++            };
++            Pose { wide, way, seen, low: (g.low * off).round(), outer: g.outer, within: g.within.filter(|_| goes || g.always).map(|mut within| {
+                 within.size.height.0 -= (g.shut * off).round();
+                 within
+             }) }
+         }).collect()
+     }
+ }
++/// Where the shapes of a movement are: this big against what they were painted, and shifted by so much.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub(crate) struct Way {
++    pub k: f32,
++    pub by: Point<f32>,
++}
++impl Way {
++    pub const STILL: Way = Way { k: 1., by: Point { x: 0., y: 0. } };
++    /// This big, with the point staying where it is.
++    fn out_of(o: Point<f32>, k: f32) -> Way {
++        Way { k, by: point(o.x * (1. - k), o.y * (1. - k)) }
++    }
++    /// First this, then the one it's in.
++    fn then(self, outer: Way) -> Way {
++        Way { k: self.k * outer.k, by: outer.point(self.by) }
++    }
++    pub fn point(&self, p: Point<f32>) -> Point<f32> {
++        point(p.x * self.k + self.by.x, p.y * self.k + self.by.y)
++    }
++    pub fn bounds(&self, b: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
++        let at = self.point(point(b.origin.x.0, b.origin.y.0));
++        Bounds { origin: point(ScaledPixels(at.x), ScaledPixels(at.y)), size: size(b.size.width * self.k, b.size.height * self.k) }
++    }
++}
+ pub(crate) struct Pose {
+     /// From this side on, and how wide against what it was painted.
+     wide: Option<(f32, f32)>,
+     low: f32,
+-    by: Point<f32>,
++    way: Way,
+     seen: f32,
+     within: Option<Bounds<ScaledPixels>>,
+     outer: u16,
+ }
+-/// How far a shape of this movement is off now, how much of it is seen, and its new mask.
+-pub(crate) fn placed(poses: &[Pose], mut at: u16, mask: Bounds<ScaledPixels>) -> (Point<f32>, f32, Bounds<ScaledPixels>) {
+-    let (mut by, mut seen, mut mask) = (point(0., 0.), 1., mask);
++/// Where a shape of this movement is now, how much of it is seen, and its new mask.
++pub(crate) fn placed(poses: &[Pose], mut at: u16, mask: Bounds<ScaledPixels>) -> (Way, f32, Bounds<ScaledPixels>) {
++    let (mut way, mut seen, mut mask) = (Way::STILL, 1., mask);
+     while let Some(p) = poses.get(at as usize) {
+-        by = point(by.x + p.by.x, by.y + p.by.y);
+-        mask.origin.x.0 += p.by.x;
+-        mask.origin.y.0 += p.by.y;
++        way = way.then(p.way);
++        mask = p.way.bounds(mask);
+         if let Some(within) = p.within {
+             mask = mask.intersect(&within);
+         }
+         seen *= p.seen;
+         at = p.outer;
+     }
+-    (by, seen, mask)
++    (way, seen, mask)
+ }
+ 
+ /// A box of this movement as wide and as high as it is now.
+diff --git a/gpui/src/scene.rs b/gpui/src/scene.rs
+index 61cb242c8..1fcd02912 100644
+--- a/gpui/src/scene.rs
++++ b/gpui/src/scene.rs
+@@ -8,7 +8,7 @@ use crate::{
+     AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, HitboxId, Hsla,
+     NativeViewId, Path, PathTiles, Pixels, Point, Radians, ScaledPixels, Size, TimedTransformation,
+     bounds_tree::BoundsTree,
+-    moves::{Groups, STILL, placed, widened},
++    moves::{Groups, STILL, Way, placed, widened},
+ };
+ use smallvec::SmallVec;
+ use std::{
+@@ -147,51 +147,62 @@ impl Scene {
+         }
+         let poses = self.groups.poses(now);
+         macro_rules! place {
+-            ($list:ident, |$to:ident, $was:ident, $seen:ident| $faint:expr) => {
++            ($list:ident, |$to:ident, $was:ident, $seen:ident, $way:ident| $faint:expr) => {
+                 for (index, group, $was) in &self.moved.$list {
+                     let Some($to) = self.$list.get_mut(*index as usize) else { continue };
+-                    let (by, $seen, mask) = placed(&poses, *group, $was.content_mask.bounds);
+-                    $to.bounds = shifted(widened(&poses, *group, $was.bounds), by);
++                    let ($way, $seen, mask) = placed(&poses, *group, $was.content_mask.bounds);
++                    $to.bounds = $way.bounds(widened(&poses, *group, $was.bounds));
+                     $to.content_mask.bounds = mask;
+                     $faint
+                 }
+             };
+         }
+-        place!(shadows, |to, was, seen| {
+-            
++        place!(shadows, |to, was, seen, way| {
+             to.color = was.color.opacity(seen);
++            to.blur_radius = was.blur_radius * way.k;
++            to.corner_radii = was.corner_radii.map(|v| *v * way.k);
++            to.shape_corner_radii = was.shape_corner_radii.map(|v| *v * way.k);
+         });
+         for (index, group, was) in &self.moved.shadows {
+             let Some(to) = self.shadows.get_mut(*index as usize) else { continue };
+-            let (by, ..) = placed(&poses, *group, was.content_mask.bounds);
+-            to.shape_bounds = shifted(widened(&poses, *group, was.shape_bounds), by);
++            let (way, ..) = placed(&poses, *group, was.content_mask.bounds);
++            to.shape_bounds = way.bounds(widened(&poses, *group, was.shape_bounds));
+         }
+-        place!(quads, |to, was, seen| {
++        place!(quads, |to, was, seen, way| {
++            to.corner_radii = was.corner_radii.map(|v| *v * way.k);
++            to.border_widths = was.border_widths.map(|v| *v * way.k);
+             to.background = was.background.opacity(seen);
+             to.border_color = was.border_color.opacity(seen);
+         });
+-        place!(underlines, |to, was, seen| to.color = was.color.opacity(seen));
+-        place!(subpixel_sprites, |to, was, seen| to.color = was.color.opacity(seen));
+-        place!(polychrome_sprites, |to, was, seen| to.opacity = was.opacity * seen);
++        place!(underlines, |to, was, seen, way| {
++            to.color = was.color.opacity(seen);
++            to.thickness = was.thickness * way.k;
++        });
++        place!(subpixel_sprites, |to, was, seen, _way| to.color = was.color.opacity(seen));
++        place!(polychrome_sprites, |to, was, seen, way| {
++            to.opacity = was.opacity * seen;
++            to.corner_radii = was.corner_radii.map(|v| *v * way.k);
++        });
+         for (index, group, was) in &self.moved.monochrome_sprites {
+             let Some(to) = self.monochrome_sprites.get_mut(*index as usize) else { continue };
+-            let (by, seen, mask) = placed(&poses, *group, was.content_mask.bounds);
++            let (way, seen, mask) = placed(&poses, *group, was.content_mask.bounds);
+             // One that turns has just been turned to where it is now.
+             let (color, turned) = if to.animation == SpriteAnimationId::NONE { (was.color, was.transformation) } else { (to.color, to.transformation) };
+             to.color = color.opacity(seen);
+             to.transformation = turned;
+-            to.transformation.translation[0] += by.x;
+-            to.transformation.translation[1] += by.y;
++            // It turns first, as it was painted: smaller around the corner of the screen, and then to its place.
++            to.bounds = Way { k: way.k, ..Way::STILL }.bounds(was.bounds);
++            to.transformation.translation = [turned.translation[0] * way.k + way.by.x, turned.translation[1] * way.k + way.by.y];
+             to.content_mask.bounds = mask;
+         }
+         for (index, group, was) in &self.moved.paths {
+             let Some(to) = self.paths.get_mut(*index as usize) else { continue };
+-            let (by, seen, mask) = placed(&poses, *group, was.paint.content_mask.bounds);
+-            to.bounds = shifted(was.bounds, by);
+-            to.paint.bounds = shifted(was.paint.bounds, by);
++            let (way, seen, mask) = placed(&poses, *group, was.paint.content_mask.bounds);
++            to.bounds = way.bounds(was.bounds);
++            to.paint.bounds = way.bounds(was.paint.bounds);
+             to.paint.content_mask.bounds = mask;
+             to.paint.color = was.paint.color.opacity(seen);
+-            to.by = by;
++            to.way = way;
+         }
+     }
+ 
+@@ -615,10 +626,6 @@ impl Scene {
+     }
+ }
+ 
+-fn shifted(bounds: Bounds<ScaledPixels>, by: Point<f32>) -> Bounds<ScaledPixels> {
+-    Bounds { origin: Point::new(ScaledPixels(bounds.origin.x.0 + by.x), ScaledPixels(bounds.origin.y.0 + by.y)), size: bounds.size }
+-}
+-
+ /// Sorts small `(key, index)` pairs instead of the primitives themselves, then moves each
+ /// primitive into place once. Primitives are large, so a comparison sort that shuffles them
+ /// directly spends most of its time copying. Ties keep insertion order, as `sort_by_key`
+@@ -1481,8 +1488,8 @@ pub struct PaintedPath {
+     bounds: Bounds<ScaledPixels>,
+     tiles: Rc<PathTiles>,
+     paint: PathPaint,
+-    /// How far off its curves are, on its way.
+-    by: Point<f32>,
++    /// Where its curves are, on its way.
++    way: Way,
+ }
+ 
+ #[expect(missing_docs)]
+@@ -1509,7 +1516,7 @@ impl PaintedPath {
+             bounds: tiles.painted_bounds(),
+             tiles: Rc::new(tiles),
+             paint,
+-            by: Point::default(),
++            way: Way::STILL,
+         }
+     }
+ 
+@@ -1526,23 +1533,23 @@ impl PaintedPath {
+         let paint_index = paints.len() as u32;
+         let curve_start = curves.len() as u32;
+         paints.push(self.paint);
+-        if self.by == Point::default() {
++        if self.way == Way::STILL {
+             curves.extend_from_slice(self.tiles.curves());
+         } else {
+             curves.extend(self.tiles.curves().iter().map(|curve| PathCurve {
+-                p0: curve.p0 + self.by,
+-                p1: curve.p1 + self.by,
++                p0: self.way.point(curve.p0),
++                p1: self.way.point(curve.p1),
+                 ..*curve
+             }));
+         }
+         tiles.extend(self.tiles.tiles().iter().map(|tile| PathTile {
+             paint: paint_index,
+             curve_start: curve_start + tile.curve_start,
+-            top_left: tile.top_left + self.by,
+-            bottom_right: tile.bottom_right + self.by,
+-            reference: tile.reference + self.by,
+-            curves_top_left: tile.curves_top_left + self.by,
+-            curves_bottom_right: tile.curves_bottom_right + self.by,
++            top_left: self.way.point(tile.top_left),
++            bottom_right: self.way.point(tile.bottom_right),
++            reference: self.way.point(tile.reference),
++            curves_top_left: self.way.point(tile.curves_top_left),
++            curves_bottom_right: self.way.point(tile.curves_bottom_right),
+             ..*tile
+         }));
+     }

@@ -139,8 +139,7 @@ pub fn since(from: Option<&str>, at: i64) -> (String, String) {
     let days = days_from_civil(ny, nm, nd) - day;
     if days <= 1 { return today() }
     let (_, m, d) = woke_base::time::civil_from_days(day);
-    // 1 January 1970 was a Thursday.
-    let name = if days <= 6 { ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][(day + 4).rem_euclid(7) as usize].to_string() } else { format!("{d} {}", MONTHS[m as usize - 1]) };
+    let name = if days <= 6 { woke_base::time::weekday(day).to_string() } else { format!("{d} {}", MONTHS[m as usize - 1]) };
     (format!("since {name}"), format!("Since the last read, on {name} ({days} days of price moves)"))
 }
 

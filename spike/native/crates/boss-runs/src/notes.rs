@@ -22,6 +22,8 @@ pub fn notes(w: &Worth, poe2: bool, planned_runs: f64) -> Vec<Note> {
     let s = |n: usize, one: &'static str, many: &'static str| if n == 1 { one } else { many };
     if w.kills >= OWN_KILLS {
         add("rates", Sign::Icon("fas fa-user"), format!("mine · {} kills", w.kills), false, format!("Using your own drop rates from {} logged kills.", w.kills));
+    } else if w.boss.fight.is_some_and(|f| !f.is_counted()) {
+        add("rates", Sign::Icon("fas fa-users"), format!("no rates yet · {}/{} mine", w.kills, crate::calc::OWN_KILLS_ALONE), false, format!("Nobody has counted this boss's drops. Your own rates count after {} logged kills.", crate::calc::OWN_KILLS_ALONE));
     } else if let Some(src) = &w.boss.source {
         add("rates", Sign::Icon("fas fa-users"), format!("community · {}/{OWN_KILLS} mine", w.kills), false, format!("Rates: {}. Your own rates take over after {OWN_KILLS} logged kills.", src.label));
     }

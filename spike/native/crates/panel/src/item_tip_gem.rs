@@ -88,7 +88,7 @@ fn roman(mut n: i64) -> String {
 /// No words where nothing known gives it.
 fn source(name: &str, g: &Value, given: &GrantedSkills) -> (Option<String>, Option<i64>) {
     let tags: Vec<&str> = list(&g["tags"]).collect();
-    if tags.contains(&"Lineage") { return (Some("Lineage support: no uncut gem makes it. It drops from bosses, or trade for it".into()), None) }
+    if tags.contains(&"Lineage") { return (Some(woke_net::boss2::gem(name).map_or_else(|| "Lineage support: no uncut gem makes it. It drops from bosses, or trade for it".into(), |g| g.lines().join("\n"))), None) }
     let Some(tier) = g["tier"].as_i64() else { return (given.giver(name).filter(|_| g["class"] != "support"), None) };
     let kind = if g["class"] == "support" { "Support" } else if tags.contains(&"Persistent") && tags.contains(&"Buff") { "Spirit" } else { "Skill" };
     (Some(format!("Cut from an Uncut {kind} Gem of level {tier} or higher")), Some(tier))
@@ -230,8 +230,8 @@ impl GemView {
             sections.push((vec![], vec![mid(text(head, DIMMED)), mid(text(q, MOD))]));
         }
         let (words, tier) = source(&tip.name, &g, &texts.granted);
-        // Where to get the gem isn't what an item that gives the skill is asked.
-        if let Some(words) = words.filter(|_| !given) { sections.push((vec![], vec![mid(text(&words, DIMMED))])) }
+        // Where to get the gem isn't what an item that gives the skill is asked. A place's name is no word of the game to look up.
+        if let Some(words) = words.filter(|_| !given) { sections.push((vec![], words.lines().map(|l| mid(text(l, DIMMED).into_iter().map(|s| Span { under: None, say: None, color: DIMMED.into(), ..s }).collect())).collect())) }
 
         // The app's pictures are named after the gem.
         let called = item["shown"].as_str().unwrap_or(&tip.name);
@@ -264,8 +264,6 @@ impl GemView {
         *self = next;
         cx.notify();
     }
-    #[cfg(test)]
-    pub(crate) fn levels(&self) -> Option<(i64, i64, i64)> { self.level }
     /// A notch of the wheel is a level; a touchpad's small steps add up to one. False
     /// at either end, where the list under the pointer scrolls on.
     pub(crate) fn wheel(&mut self, up: f32, window: &mut Window, cx: &mut Context<Self>) -> bool {

@@ -29,7 +29,7 @@ MIT. The repo stays a GitHub fork of Awakened PoE Trade, with Guy's own copyrigh
 
 - **Speak PoE.** Game words, game art, game-look panels (Fontin, bronze frames, the tokens in `renderer/src/web/woke/ui/theme.css` and `game-look.css`). Check tooltips against the real game. Check 1080p and 4K.
 - **Iconography** wherever it fits, ideally real PoE art, with detail behind hover.
-- **Every line item has a hover tooltip** (gated by tests, see CLAUDE.md).
+- **Every line item has a hover tooltip** (see CLAUDE.md).
 - **Every element earns its place.** Remove anything that repeats another control or shows the same data twice. Extra detail (drill-downs, comparisons) is opt-in and starts off.
 - **Labels only.** No hint lines or captions under controls, no uppercase eyebrow labels, no emoji in chrome, no em dashes. What explains goes in a hover, never longer on screen than it was. `spike/native/tools/test/words.test.mjs` reads every text and fails the build: 25 words at most in one go, no semicolon chains, none of our own words for the app.
 - **Direct controls.** Actions on the bar where the eye is, plus a right-click menu. Every window moves, resizes from any edge, closes with ×, and never ends up off screen. Resizing a window gives the content room; only the size sliders scale.
@@ -102,4 +102,4 @@ Levels: 0 Soft, 1 Regular, 2 Semi-strict, 3 Strict, 4 Very strict, 5 Uber strict
 
 ## Releases
 
-Guy approves each release. The native app: `spike/native/packaging/release/README.md`. The old overlay: branch `release-<ver>` from green master, `node scripts/release-notes.mjs --fold`, `npm version <ver> --no-git-tag-version` in `main/`, push the branch and tag `v<ver>`; the Release workflow builds a draft. Write a curated body (copy the previous release's layout), publish it as latest, then merge the version PR. No naming-ban words in notes.
+Guy approves each release. The native app: `spike/native/packaging/release/README.md`. No naming-ban words in notes.

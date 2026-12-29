@@ -36,7 +36,8 @@ const MOST_BACK: i64 = 14 * 24 * HOUR;
 /// Until the saved sessions are read nothing is counted: the log's old lines
 /// would make a second copy of them. Not for ever: then what comes goes on top later.
 const START_TRIES: usize = 20;
-const START_RETRY: i64 = 3000;
+/// The first wait before what couldn't be read is tried again.
+const AGAIN: Duration = Duration::from_secs(3);
 const RETRY: i64 = 30_000;
 /// Deaths close together are one write.
 const DEATHS_WAIT: i64 = 1000;
@@ -200,7 +201,7 @@ impl Book {
     fn begin(&mut self, x: &mut At<'_>) {
         let Some((_, tries)) = self.begin else { return };
         let read = self.nights.load(x.cx) & self.recent.load(x.cx) & self.draft.load(x.cx);
-        if !read && tries + 1 < START_TRIES { self.begin = Some((x.now + START_RETRY, tries + 1)); return }
+        if !read && tries + 1 < START_TRIES { self.begin = Some((x.now + x.again, tries + 1)); return }
         self.begin = None;
         // One finished already isn't gone on with.
         let nights = &self.nights.get().0;
@@ -355,9 +356,9 @@ impl Book {
         self.save_draft(false, x);
         let d = self.rec.nights.draft();
         // Once a minute at most while nothing changes.
-        let sig = d.map(|d| format!("{}:{}:{}:{}:{}:{}:{:?}", d.started_at, d.segs.len(), d.deaths.len(), d.levels.len(), d.segs.last().map_or("", |s| &s.name), d.last_at / 60_000, d.afk_at)).unwrap_or_default();
+        let sig = d.map(|d| format!("{:?}:{}:{}:{}:{}:{}:{}:{:?}", self.divine, d.started_at, d.segs.len(), d.deaths.len(), d.levels.len(), d.segs.last().map_or("", |s| &s.name), d.last_at / 60_000, d.afk_at)).unwrap_or_default();
         if self.live_sig.as_ref() == Some(&sig) { return }
-        self.live = d.filter(|d| d.has_play(&self.rules)).map(|d| Arc::new(night::summarize(&self.rules, d, d.last_at)));
+        self.live = d.filter(|d| d.has_play(&self.rules)).map(|d| Arc::new(Night { divine: self.divine, ..night::summarize(&self.rules, d, d.last_at) }));
         self.live_sig = Some(sig);
     }
     /// On a new area, and at most once a minute otherwise.
@@ -406,8 +407,8 @@ fn join(all: &mut Vec<MapRun>, whole: MapRun) {
 fn history(poe2: bool) -> String { format!("map-history{}", suffix(poe2)) }
 
 /// The moment something is heard.
-struct At<'a> { cx: &'a Cx<Sessions>, now: i64, /** A map whose mods can be read off the screen. */ look: Option<(u64, crate::deaths::Entry)>, /** To ask of the deaths' file. */ deaths: Vec<(&'static str, Value)> }
-impl<'a> At<'a> { fn new(cx: &'a Cx<Sessions>) -> At<'a> { At { cx, now: cx.now(), look: None, deaths: vec![] } } }
+struct At<'a> { cx: &'a Cx<Sessions>, now: i64, again: i64, /** A map whose mods can be read off the screen. */ look: Option<(u64, crate::deaths::Entry)>, /** To ask of the deaths' file. */ deaths: Vec<(&'static str, Value)> }
+impl<'a> At<'a> { fn new(cx: &'a Cx<Sessions>, again: Duration) -> At<'a> { At { cx, now: cx.now(), again: again.as_millis() as i64, look: None, deaths: vec![] } } }
 /// In the files' lane, and of the game the deaths are of: another may be played by then.
 fn ask_deaths(cx: &mut Cx<Sessions>, poe2: bool, asks: Vec<(&'static str, Value)>) {
     for (op, args) in asks {
@@ -420,9 +421,9 @@ fn ask_deaths(cx: &mut Cx<Sessions>, poe2: bool, asks: Vec<(&'static str, Value)
     }
 }
 
-pub struct Sessions { pub(crate) out: Arc<dyn Outside>, books: [Option<Book>; 2], pub(crate) poe2: bool, skip: Option<Vec<String>>, pub(crate) desk: Desk }
+pub struct Sessions { pub(crate) out: Arc<dyn Outside>, books: [Option<Book>; 2], pub(crate) poe2: bool, skip: Option<Vec<String>>, pub(crate) desk: Desk, /** The first wait before what couldn't be read is tried again: a test has a shorter one. */ pub again: Duration }
 impl Sessions {
-    pub fn new(out: Arc<dyn Outside>) -> Sessions { Sessions { out, books: [None, None], poe2: false, skip: None, desk: Desk::default() } }
+    pub fn new(out: Arc<dyn Outside>) -> Sessions { Sessions { out, books: [None, None], poe2: false, skip: None, desk: Desk::default(), again: AGAIN } }
     pub(crate) fn book(&mut self) -> &mut Book {
         let (out, skip, poe2) = (&self.out, &self.skip, self.poe2);
         self.books[usize::from(poe2)].get_or_insert_with(|| {
@@ -446,7 +447,7 @@ impl Sessions {
     fn hear(&mut self, cx: &mut Cx<Self>, f: impl FnOnce(&mut Book, &mut At<'_>)) {
         self.poe2 = cx.played().poe2();
         let poe2 = self.poe2;
-        let mut x = At::new(cx);
+        let mut x = At::new(cx, self.again);
         self.areas_again(x.now);
         let b = self.book();
         let league = &*x.cx.played().league;
@@ -572,7 +573,7 @@ impl Feature for Sessions {
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.same_place(cx.played()) { return }
         if was.game == cx.played().game { return self.turned(cx) }
-        let x = At::new(cx);
+        let x = At::new(cx, self.again);
         if let Some(b) = &mut self.books[usize::from(was.poe2())] { b.save_draft(true, &x) }
         self.turned(cx);
         // The other game's: read before its log comes.
@@ -610,7 +611,7 @@ impl Feature for Sessions {
     fn tick(&mut self, cx: &mut Cx<Self>) {
         // Also a session of the game you changed from.
         let other = !cx.played().poe2();
-        let mut x = At::new(cx);
+        let mut x = At::new(cx, self.again);
         if let Some(b) = &mut self.books[usize::from(other)] { b.wake(&mut x) }
         let deaths = x.deaths;
         ask_deaths(cx, other, deaths);
@@ -627,7 +628,7 @@ impl Feature for Sessions {
     fn stop(&mut self, cx: &mut Cx<Self>) {
         self.last_try(cx);
         for i in 0..self.books.len() {
-            let mut x = At::new(cx);
+            let mut x = At::new(cx, self.again);
             if let Some(b) = &mut self.books[i] {
                 b.save_draft(true, &x);
                 if b.deaths_dirty && !b.deaths_read {

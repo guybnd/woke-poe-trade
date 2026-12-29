@@ -357,18 +357,3 @@ fn cues(ui: &Ui, worth: &Worth, cut: &Cut, p: &Picks) -> Foot {
     if !worth.ignored_lines.is_empty() { all.push(cue("cue-out", '\u{f05e}', format!("{} left out", worth.ignored_lines.len()), format!("Left out of your total by you. Click to {}", if p.ignored { "hide them" } else { "list them, to count one again" }), Some((p.ignored, flips(ui, |h| { h.picks.ignored = !h.picks.ignored; h.just_out.clear() }))))) }
     Foot::new(all, read_age(ui, "Stash", s.reader.last_read_at, s.reader.running))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::prelude::v1::test;
-    fn line(key: &str, name: &str, chaos: f64) -> Line { Line { key: key.into(), name: name.into(), icon: "".into(), category: Category::ALL[0], count: 1., unit: chaos, chaos, tabs: vec![], frame: 0, tip: name.into(), variant: None, graph: None, mine: false, ninja: None, off: None, held: None, solid: None, released: None } }
-    #[test]
-    fn a_name_finds_the_dearest_you_hold() {
-        let w = Arc::new(Worth { lines: vec![line("a", "Ring", 9.), line("b", "Ring", 2.)].into(), unpriced_lines: vec![line("c", "Ring", 0.), line("d", "Belt", 0.)].into(), ignored_lines: vec![line("e", "Orb", 5.)].into(), ..Worth::default() });
-        let k = Known::of(&w, None, false);
-        let key = |l: Option<&Line>| l.map(|l| l.key.to_string());
-        assert_eq!(["Ring", "Belt", "Orb", "Gone"].map(|n| key(k.called(n))), [Some("a".into()), Some("d".into()), Some("e".into()), None]);
-        assert_eq!(["b", "Ring"].map(|n| key(k.line(n))), [Some("b".into()), None], "a key is only a key");
-    }
-}

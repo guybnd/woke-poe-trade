@@ -306,7 +306,7 @@ fn rows_of(diffs: &[&Diff]) -> Vec<Change> {
     out
 }
 /// "9:05" on the PC's clock, always 24 hours and two digits.
-pub fn clock(at: i64) -> String { let (h, m) = woke_clock::time_of_day(at); format!("{h:02}:{m:02}") }
+pub use woke_clock::time_text as clock;
 fn length(ms: i64) -> String { format!("{}:{:02}", ms.div_euclid(60_000), ms.div_euclid(1000).rem_euclid(60)) }
 fn group(key: String, title: String, diffs: &[&Diff]) -> Group { Group { key, title, net: diffs.iter().map(|d| d.net_chaos).sum(), rows: rows_of(diffs), reads: diffs.iter().map(|d| d.at).collect() } }
 
@@ -335,7 +335,7 @@ pub fn by_read(diffs: &[Diff], n: usize, now: i64) -> Vec<Group> {
         group(format!("read:{}", d.at), format!("Refresh {}{day}", clock(d.at)), &[d])
     }).collect()
 }
-pub const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+pub use woke_base::time::MONTHS;
 /// "Dec 3".
 pub fn month_day(at: i64) -> String { let (_, m, d) = woke_clock::local_date(at); format!("{} {d}", MONTHS[m as usize - 1]) }
 

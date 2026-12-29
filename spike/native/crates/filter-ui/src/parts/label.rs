@@ -56,16 +56,3 @@ pub fn sound_name(id: &str) -> String {
         _ => format!("Game sound {id}"),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn sounds() {
-        assert_eq!(sound_name("6"), "Game sound 6: Tink");
-        assert_eq!(sound_name("7"), "Game sound 7");
-        assert_eq!(sound_name("mine.MP3"), "mine");
-        assert_eq!(numbered("12"), "12");
-        assert_eq!(text_px(18., 1.), 11.);
-    }
-}

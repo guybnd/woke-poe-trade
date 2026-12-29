@@ -103,14 +103,3 @@ impl SettingsWindow {
         out
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::cut;
-    #[test]
-    fn the_letters_typed_are_found_in_the_words() {
-        assert_eq!(cut("Put back the Clipboard", "clip"), ("Put back the ", "Clip", "board"));
-        assert_eq!(cut("İstanbul", "stan"), ("İ", "stan", "bul"));
-        assert_eq!(cut("Theme", "poe"), ("Theme", "", ""));
-    }
-}

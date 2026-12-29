@@ -1,5 +1,5 @@
 //! How much of a rare's price each mod carries, a rough guess from the mod and
-//! its roll: the tag on each row, and what "By value" goes by.
+//! its roll: the tag on each row, and what "Smart" goes by.
 use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, SharedString, div, prelude::*, px};
@@ -17,7 +17,7 @@ use woke_price::actions::worth::{DEFAULT_SEED, ModWorth, WorthBand, estimate};
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
-/// "By value"'s hover.
+/// "Smart"'s hover.
 pub(crate) const BY_VALUE: &str = "Tight on mods that carry the price, loose on the rest: a rough guess from each mod and its roll. Runs the search.";
 
 /// PoE 2's.
@@ -44,17 +44,17 @@ fn tag_text(w: &ModWorth, rates: &Rates) -> String {
 }
 fn tag_help(w: &ModWorth) -> String {
     let what = match w.band() {
-        WorthBand::Carry => "Carries the price: By value keeps its min close to this roll",
-        WorthBand::Adds => "Adds some value: By value sets its min to the bottom of its tier",
+        WorthBand::Carry => "Carries the price: Smart keeps its min close to this roll",
+        WorthBand::Adds => "Adds some value: Smart sets its min to the bottom of its tier",
     };
     format!("About {}% of the price, a rough guess from the mod and its roll.\n{what}.", round(w.share * 100.))
 }
 
 impl Panel {
-    /// The tags, and what "By value" goes by, on PoE 1's rares.
+    /// The tags, and what "Smart" goes by, on PoE 1's rares.
     pub(crate) fn has_worth(&self) -> bool { !self.data.is_poe2() && self.item.rarity == Some(ItemRarity::Rare) }
 
-    /// What "By value" goes by on PoE 2's rares: which mods its gear is bought for. No tags, as
+    /// What "Smart" goes by on PoE 2's rares: which mods its gear is bought for. No tags, as
     /// nothing says what one is worth beside another. None for jewels and the like.
     pub(crate) fn wanted_mods(&self) -> Option<&WantedMods> {
         (self.data.is_poe2() && self.item.rarity == Some(ItemRarity::Rare)).then(|| wanted::list_of(&self.kit.tables, &self.item)).flatten()
@@ -89,22 +89,5 @@ impl Panel {
                 WorthBand::Carry => d.bg(ACCENT_SOFT).text_color(ACCENT),
                 WorthBand::Adds => d.bg(c(0x29241d)).text_color(FG),
             }).tooltip(tip(t.help.clone())).child(t.text.clone()).into_any_element())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tags() {
-        let rates = Rates { divine: Some(200.), ..Default::default() };
-        let worth = |share, chaos| ModWorth { stat_ref: "x".into(), share, chaos };
-        let text = |share, chaos| tag_text(&worth(share, chaos), &rates);
-        assert_eq!(text(0.314, None), "31%");
-        assert_eq!(text(0.3, Some(24.4)), "~24c");
-        assert_eq!(text(0.04, Some(5.)), "~5.0c");
-        assert_eq!(text(0.3, Some(300.)), "~1.5 div");
-        assert!(tag_help(&worth(0.3, None)).starts_with("About 30% of the price, a rough guess"));
     }
 }

@@ -2,7 +2,7 @@
 use woke_ui::parts::moves::Folds as _;
 use super::{Cell, Picking, SettingsWindow, hint, small, told};
 use crate::feature::Do as Ask;
-use gpui::{AnyElement, App, ClipboardItem, Context, Div, IntoElement, Rgba, SharedString, Window, canvas, div, point, prelude::*, px, relative};
+use gpui::{AnyElement, App, Context, Div, IntoElement, Rgba, SharedString, Window, canvas, div, point, prelude::*, px, relative};
 use serde_json::{Value, json};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -482,7 +482,8 @@ impl SettingsWindow {
                 } else { number_box(key, woke_ui::steps::Steps::within(from, to).at(now.as_f64().unwrap_or(0.)), 64., on(move |n: f64, w, cx| if n >= from && n <= to { set(woke_options::num(n), w, cx) } else { w.refresh() }), w, cx) };
                 div().flex().flex_none().items_center().gap(px(6.)).child(field).when(!unit.is_empty(), |d| d.child(div().text_color(DIM).child(unit))).into_any_element()
             }
-            Control::Text { at, placeholder, wrong, whole } => {
+            Control::Text { at, placeholder, stands, wrong, whole } => {
+                let placeholder = stands.as_ref().map(|f| f(&see)).filter(|t| !t.is_empty()).map_or_else(|| placeholder.clone(), SharedString::from);
                 let (now, set) = (see.get(at), self.sets(cell, at, name, true, cx));
                 let (bad, width) = (wrong.as_ref().and_then(|f| f(text(&now))), if r.wide { 1000. } else if options { 216. } else { 260. });
                 let set = on(move |t: String, w: &mut Window, cx: &mut App| set(t.into(), w, cx));
@@ -533,7 +534,7 @@ impl SettingsWindow {
                 // A log's newest lines are its last.
                 let last = |t: &str| t.chars().rev().take(8000).collect::<Vec<_>>().into_iter().rev().collect::<String>();
                 div().relative().flex().flex_col().gap(px(6.)).w_full().children(word(|| format!("text {}", last(&t)))).child(div().id(scroll).max_h(px(320.)).overflow_y_scroll().p(px(8.)).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).num(SM).line_height(px(17.)).text_color(DIM).child(if t.is_empty() { "Nothing yet.".into() } else { t }))
-                    .child(div().flex().child(small(id(format!("{key}-copy")), "Copy").on_click(cx.listener(move |_, _, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())); cx.emit(Say::Note("Copied".into(), None)) })))).into_any_element()
+                    .child(div().flex().child(small(id(format!("{key}-copy")), "Copy").on_click(cx.listener(move |_, _, _, cx| { cx.emit(copied(&copy, cx)) })))).into_any_element()
             }
             Control::List(l) => self.list(cell, l, name, docs, w, cx),
             Control::Own(f) => { let hands = self.hands(cell, cx); let f = f.clone(); f(&see, &hands, w, cx) }
@@ -632,7 +633,7 @@ impl SettingsWindow {
         if let Some(share) = l.share.clone() {
             let (out_, all_) = (share.out.clone(), all.clone());
             let (l, cell2, name) = (l.clone(), cell.clone(), name.clone());
-            foot = foot.when(!all.is_empty(), |d| d.child(small(id(format!("{}-copy", cell.key)), "Copy all").tooltip(tip("To the clipboard, to share or keep")).on_click(cx.listener(move |_, _, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(out_(&all_))); cx.emit(Say::Note("Copied".into(), None)) }))))
+            foot = foot.when(!all.is_empty(), |d| d.child(small(id(format!("{}-copy", cell.key)), "Copy all").tooltip(tip("To the clipboard, to share or keep")).on_click(cx.listener(move |_, _, _, cx| { cx.emit(copied(&out_(&all_), cx)) }))))
                 .child(small(id(format!("{}-paste", cell.key)), "Paste").tooltip(tip("Adds what someone shared, from the clipboard")).on_click(cx.listener(move |this, _, _, cx| {
                     let got = cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default();
                     let docs = this.docs();
@@ -650,3 +651,5 @@ impl SettingsWindow {
         out.child(foot).into_any_element()
     }
 }
+/// Puts it on the clipboard, and what to say of it.
+fn copied(text: &str, cx: &App) -> Say { Say::Note(if woke_ui::copy(text, cx) { "Copied" } else { woke_ui::NOT_COPIED }.into(), None) }

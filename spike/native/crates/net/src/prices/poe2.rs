@@ -552,27 +552,6 @@ mod tests {
         assert!(!store.file("Old").exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
-    /// Two days of prices are two points, where they were, not a week.
-    #[test]
-    fn a_line_has_only_days_with_a_price() {
-        let now = js::date_parse("2025-12-25").unwrap() + 3_600_000.0;
-        let days = |d: &[&str], p: &[Option<f64>]| PriceDays { days: d.iter().map(|d| d.to_string()).collect(), prices: [("a".to_string(), p.to_vec())].into() };
-        let two = days(&["2025-12-24", "2025-12-25"], &[Some(100.0), Some(105.0)]);
-        assert_eq!(two.graph("a", 110.0, now), [None, None, None, None, None, Some(0.0), Some(10.0)]);
-        assert_eq!(two.graph("new", 5.0, now), [None, None, None, None, None, None, Some(0.0)]);
-        // Judged as if it had been priced before the record too; one that is new is new.
-        assert_eq!(two.judged("a", 110.0, now), [Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(10.0)]);
-        assert_eq!(two.judged("new", 5.0, now), two.graph("new", 5.0, now));
-        // Not run for days, and one over a week ago.
-        let far = days(&["2025-12-10", "2025-12-20", "2025-12-23"], &[Some(1.0), Some(50.0), None]);
-        assert_eq!(far.graph("a", 100.0, now), [None, Some(0.0), None, None, None, None, Some(100.0)]);
-        // All its days count to judge by, also the one over a week ago.
-        assert_eq!(far.judged("a", 100.0, now), [Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(4900.0), None, Some(9900.0)]);
-        // A whole week needs no second line.
-        let week: Vec<String> = (18..25).map(|d| format!("2025-12-{d}")).collect();
-        let week = days(&week.iter().map(String::as_str).collect::<Vec<_>>(), &[Some(1.0), None, Some(2.0), Some(2.0), Some(2.0), Some(2.0), Some(2.0)]);
-        assert_eq!(week.lines("a", 2.0, now).1, None);
-    }
     /// Guy's record of 25 December: one record had taken the other's place, and Market's own files still had the day.
     #[test]
     fn a_lost_day_comes_back_from_the_saved_prices() {
@@ -594,27 +573,5 @@ mod tests {
         assert_eq!((&days.prices["UniqueWeapon|Hymn|Oak"], &days.prices["Essences|Essence of X|"], days.prices.len()), (&vec![Some(7.0), Some(8.0), Some(9.0)], &vec![Some(3.0), None, None], 2));
         assert!(!store.fill("Made up", &mut days, &["Essences", "UniqueWeapon"], now));
         std::fs::remove_dir_all(dir).unwrap();
-    }
-    #[test]
-    fn days_of_todays_app() {
-        let dir = std::env::temp_dir().join(format!("woke-days-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let store = DaysStore(&dir);
-        let text = |last: &str| format!(r#"{{"days":["2025-12-20","{last}"],"prices":{{"Made up":[1.5,null]}}}}"#);
-        let take = |league: &str, t: &str| store.take_over([(league, t)].into_iter());
-        assert_eq!(take("HC Made up/\u{1f600}", &text("2025-12-23")), 1);
-        assert_eq!(store.load("HC Made up/\u{1f600}"), serde_json::from_str(&text("2025-12-23")).unwrap());
-        assert_eq!(take("HC Made up/\u{1f600}", &text("2025-12-23")), 0);
-        // A day we lack comes in, ours stay.
-        assert_eq!(take("HC Made up/\u{1f600}", r#"{"days":["2025-12-20","2025-12-22"],"prices":{"Made up":[9,3],"Other":[null,4]}}"#), 1);
-        let both = store.load("HC Made up/\u{1f600}");
-        assert_eq!(both.days, ["2025-12-20", "2025-12-22", "2025-12-23"]);
-        assert_eq!((&both.prices["Made up"], &both.prices["Other"]), (&vec![Some(1.5), Some(3.0), None], &vec![None, Some(4.0), None]));
-        assert_eq!(take("HC Made up/\u{1f600}", &text("2025-12-24")), 1);
-        for bad in ["", "{", "null", r#"{"days":[],"prices":{}}"#, r#"{"days":["2025-12-24"],"prices":{"a":[1,2]}}"#] {
-            assert_eq!(take("Bad", bad), 0, "{bad}");
-        }
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

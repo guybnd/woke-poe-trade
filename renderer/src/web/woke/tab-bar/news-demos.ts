@@ -318,13 +318,17 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-links-box': { check: { name: 'Foulborn Carcass Jack', rarity: 'unique', base: 'Varnished Coat', text: THREE_LINK_CHEST }, spot: 'links-box' },
   'map-search-box': { search: 'Map' },
   'map-search-box-poe2': { search: 'Waystone (Tier 15)' },
+  'map-search-numbers': { search: 'Map' },
+  'map-search-numbers-poe2': { search: 'Waystone (Tier 15)' },
+  'tablet-search-poe2': { search: 'Expedition Tablet' },
   // Worth knowing lines (worth-knowing.ts).
   'wk-mod-ctrl-click': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'mod-tiers' },
   'wk-search-sums': { search: '2 div + 30c' },
   'wk-search-drops': { search: 'awakened enlighten' },
   'wk-search-map-cards': { search: 'dunes map' },
   'wk-search-keys': { search: 'keys' },
-  'boss-runs-sevira': { search: 'sevira' }
+  'boss-runs-sevira': { search: 'sevira' },
+  'boss-drops-poe2': { search: 'lineage gems' }
 }
 
 // Tools with no window of their own to open: a line about one needs a demo,
@@ -334,8 +338,8 @@ const WINDOWLESS = new Set(['price-check'])
 // searches): opening the tool shows nothing new, so no Show me.
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
-// Alt+F's card needs an item under the mouse, and Craft's own controls an item in Craft.
-const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-by-hand', 'craft-bench-locks', 'campaign-poe2-acts-5-6'])
+// Alt+F's card needs an item under the mouse, and Craft's own controls an item in Craft. Trades' card needs a buyer.
+const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-by-hand', 'craft-bench-locks', 'campaign-poe2-acts-5-6', 'trades-price-check'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set<string>()

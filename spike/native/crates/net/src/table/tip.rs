@@ -6,26 +6,7 @@ use crate::js;
 use serde::Serialize;
 use serde_json::Value;
 
-/// The site keeps the game's link markup: "[Intangibility|Intangibility]" shows
-/// as its second half, "[Armour]" as its word.
-pub fn strip_links(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(open) = rest.find('[') {
-        out.push_str(&rest[..open]);
-        let link = &rest[open + 1..];
-        let Some(close) = link.find(']').filter(|c| *c > 0) else {
-            out.push('[');
-            rest = link;
-            continue;
-        };
-        let inside = &link[..close];
-        out.push_str(inside.split_once('|').map_or(inside, |(_, shown)| shown));
-        rest = &link[close + 1..];
-    }
-    out.push_str(rest);
-    out
-}
+pub use woke_base::text::without_links as strip_links;
 
 fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key)?.as_str()

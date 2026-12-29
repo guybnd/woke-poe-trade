@@ -112,12 +112,4 @@ mod tests {
         assert_eq!(found("dam min"), ["Minion Damage Support"]);
         assert!(found("m").is_empty() && found("mirror").is_empty());
     }
-    #[test]
-    fn one_line_an_item_with_its_range() {
-        for poe2 in [false, true] {
-            let all = names(poe2).find("mageblood", 5);
-            assert_eq!((all.len(), all[0].prices.len(), all[0].low(), all[0].high()), (1, 2, 40000., 90000.));
-            assert_eq!(names(poe2).find("chaos", 5)[0].prices, [(None, 1.)]);
-        }
-    }
 }

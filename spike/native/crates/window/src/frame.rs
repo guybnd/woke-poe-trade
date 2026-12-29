@@ -146,7 +146,6 @@ impl Frame {
         if self.body.pins() { crate::place::write_pin(entry, self.kept.pinned) }
     }
     fn pin(&mut self, cx: &mut Context<Self>) { self.kept.pinned = !self.kept.pinned; cx.emit(FrameEvent::Kept); cx.notify() }
-    pub fn is_small(&self) -> bool { self.kept.small.is_some() }
 
     // ---- told by others ----
 

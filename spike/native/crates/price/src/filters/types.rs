@@ -4,6 +4,7 @@
 //! Number boxes are `Option<f64>`: `None` is an empty box (TypeScript's '' and
 //! undefined alike; goldens write both as null).
 
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use woke_core::data::Stat;
 use woke_core::parser::item::{ItemInfluence, ParsedItem};
@@ -11,10 +12,10 @@ use woke_core::parser::meta::ItemCategory;
 use woke_core::parser::modifiers::{ModifierMechanic, ModifierType, StatSource};
 
 /// Names a row for the panel (undo, splits, focus), kept while the check is open.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize)]
 pub struct RowId(pub u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CorruptedSearch { Any, Corrupted, NotCorrupted }
 
 #[derive(Debug, Clone)]
@@ -32,7 +33,7 @@ pub struct Presets {
     pub presets: Vec<FilterPreset>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SearchFilter {
     pub name: Option<String>,
     pub name_trade: Option<String>,
@@ -45,10 +46,10 @@ pub struct SearchFilter {
     pub sub: Option<Box<SubSearch>>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SubSearch { pub search: SearchFilter, pub disabled: bool }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RelaxedSearch {
     pub search: SearchFilter,
     pub disabled: bool,
@@ -56,7 +57,7 @@ pub struct RelaxedSearch {
     pub magic_group: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct FilterNumeric {
     pub value: f64,
     pub max: Option<f64>,
@@ -66,22 +67,22 @@ pub struct FilterNumeric {
 }
 
 /// A filter that is only on or off; `hidden` ones show no chip.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Switch { pub disabled: bool, pub hidden: bool }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RarityFilter { pub value: String, pub disabled: bool }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MapBlighted { Blighted, BlightRavaged, No }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MapReward { pub name: String, pub name_trade: String, pub disabled: bool }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Collapse { Api, App }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TradeOptions {
     pub offline: bool,
     pub online_in_league: bool,
@@ -99,7 +100,7 @@ impl TradeOptions {
 }
 
 /// `None` is a filter the item has no use for, so no chip and nothing sent.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ItemFilters {
     pub search_exact: SearchFilter,
     pub search_relaxed: Option<RelaxedSearch>,
@@ -165,23 +166,23 @@ impl ItemFilters {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct TopTierOff { pub clean: bool, pub many: bool }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CorruptedFilter { pub search: CorruptedSearch, /** The chip says so; the search is the same. */ pub twice: bool }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InfluenceFilter { pub value: ItemInfluence, pub disabled: bool }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VeiledFilter { pub stat_refs: Vec<String>, pub disabled: bool }
 
 /// picks: the trade site's legacy options. extra: at least this many extra copies.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MagebloodFilter { pub picks: Vec<u32>, pub extra: u32, pub copies_of_picks: bool, pub disabled: bool }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PickerKind { Ring, Radius, Keystone, Forbidden, Megalo, Cluster, Pale, Grip, Lich, Cane, Prism, Auls, Split, Imbued }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PickerFilter {
     pub kind: PickerKind,
     pub picks: Vec<String>,
@@ -196,7 +197,7 @@ pub struct PickerFilter {
     pub disabled: bool,
 }
 /// One line of a pick, and the range asked of its number as the line words it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PickRange {
     pub key: String,
     /// The line's trade id, one of the key's.
@@ -207,14 +208,14 @@ pub struct PickRange {
     pub invert: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AddedModKind { Pseudo, Explicit, Implicit, Crafted, Fractured, Enchant, Rune }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AddedGroupType { And, Not, If, Count, Weight, Weight2 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AddedGroup { pub id: u32, pub kind: AddedGroupType, pub min: Option<f64>, pub max: Option<f64> }
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AddedMod {
     pub stat_ref: String,
     pub group: u32,
@@ -230,21 +231,21 @@ pub struct AddedMod {
     pub before_not: Option<BeforeNot>,
 }
 /// Where an added mod was before it went into a Not, and its numbers.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BeforeNot { pub group: u32, pub min: Option<f64>, pub max: Option<f64> }
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TemplateNotMod { pub stat_ref: String, pub trade_id: Vec<String> }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum FilterOrGroup { Row(StatFilter), Group(FilterGroup) }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GroupKind { Not, One, Mercenary }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FilterGroup { pub kind: GroupKind, pub expanded: bool, pub meta: StatFilter, pub stats: Vec<StatFilter> }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum FilterTag {
     Type(ModifierType),
     Mechanic(ModifierMechanic),
@@ -274,10 +275,10 @@ impl FilterTag {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Range { pub min: f64, pub max: f64 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RowRoll {
     pub value: f64,
     pub min: Option<f64>,
@@ -296,22 +297,22 @@ pub struct RowRoll {
     pub better: Option<i8>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Fold { Item, Skill, Rune }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Origin { Desecrated, Crafted, Rune }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Side { Front, Middle, Back }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MercenaryRow { pub icon: Option<String>, pub tier: Option<f64>, pub max_tier: bool }
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnyOf { pub label: String, pub ids: Vec<String>, pub exact: Vec<String> }
 /// family: "elder", "citadel" or "originator". pick: "not" (none of them), "off",
 /// "has" (it's there) or "has:1,2" (one of these options).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MapKindRow { pub family: String, pub pick: String }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StatFilter {
     pub id: RowId,
     pub trade_id: Vec<String>,
@@ -321,8 +322,11 @@ pub struct StatFilter {
     pub disabled: bool,
     pub roll: Option<RowRoll>,
     pub option: Option<f64>,
+    /// Not written down: `Kept::put` finds it on the item again, as the two below.
+    #[serde(skip)]
     pub sources: Vec<StatSource>,
     /// Why the price check keeps the row out of the way.
+    #[serde(skip)]
     pub hidden: Option<&'static str>,
     pub not: bool,
     /// A local mod already counted in a property total.
@@ -349,6 +353,7 @@ pub struct StatFilter {
     /// Its place on the jewel's ring, and how many places the ring has.
     pub cluster_ring: Option<(u32, u32)>,
     /// A mercenary's 6-Link row: the support gem families the skill can have.
+    #[serde(skip)]
     pub families: Vec<Vec<Arc<Stat>>>,
 }
 

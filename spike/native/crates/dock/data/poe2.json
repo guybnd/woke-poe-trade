@@ -697,6 +697,122 @@
  },
  "news": [
   {
+   "id": "boss-drops-poe2",
+   "since": "2.0.6",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-boss-runs",
+   "name": "Boss runs",
+   "note": "New: real drop chances, bosses by place, and a Lineage gems tab. Type \"lineage gems\" in Ctrl + Space too",
+   "search": "lineage gems",
+   "show": true
+  },
+  {
+   "id": "last-searches",
+   "since": "2.0.4",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: your last searches have an icon while you play. Point at it for the last five, click one to open it",
+   "show": false
+  },
+  {
+   "id": "past-searches",
+   "since": "2.0.4",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: the clock button opens your past searches. Point at one to see what it found, click to keep it",
+   "show": false
+  },
+  {
+   "id": "weapon-one-dps",
+   "since": "2.0.3",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: weapons start on total DPS, or physical when that is most of it, with no filler mods ticked",
+   "show": false
+  },
+  {
+   "id": "stat-tile-icons",
+   "since": "2.0.3",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: DPS, crit, armour, evasion and more have the game's own icons",
+   "show": false
+  },
+  {
+   "id": "tablet-search-poe2",
+   "since": "2.0.3",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: search tablets by type and mods. High value mods start in the search, and you can save your searches",
+   "search": "Expedition Tablet",
+   "show": true
+  },
+  {
+   "id": "map-risky-list",
+   "since": "2.0.3",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: press the Safe or Risky line of a map to see the mods behind it, and press a rating to change it",
+   "show": false
+  },
+  {
+   "id": "map-search-numbers-poe2",
+   "since": "2.0.3",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: drag or scroll a waystone's numbers past its own, sort mods by what they add, and save your searches",
+   "search": "Waystone (Tier 15)",
+   "show": true
+  },
+  {
+   "id": "bulk-least",
+   "since": "2.0.3",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: Search bulk shows sellers with 5 or more. Scroll or drag its number to change how many",
+   "show": false
+  },
+  {
    "id": "loot-chancing-chase",
    "since": "2.0.2",
    "games": [
@@ -1215,25 +1331,25 @@
   }
  ],
  "toolIcons": {
-  "woke-loot-filter": {
+  "woke-boss-runs": {
    "name": "",
-   "art": null,
-   "fa": "fa-filter"
+   "art": "/images/maven-witness.png",
+   "fa": "fa-skull"
   },
   "price-check": {
    "name": "",
    "art": null,
    "fa": "fa-window-maximize"
   },
+  "woke-loot-filter": {
+   "name": "",
+   "art": null,
+   "fa": "fa-filter"
+  },
   "settings": {
    "name": "",
    "art": null,
    "fa": "fa-cog"
-  },
-  "woke-boss-runs": {
-   "name": "",
-   "art": "/images/maven-witness.png",
-   "fa": "fa-skull"
   },
   "woke-net-worth": {
    "name": "",

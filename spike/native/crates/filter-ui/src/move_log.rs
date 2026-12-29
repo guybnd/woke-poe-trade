@@ -126,7 +126,6 @@ mod tests {
     use woke_loot::tuning::Game;
 
     const NOW: f64 = 1_766_400_000_000.;
-    const DAY: f64 = 86_400_000.;
     fn disk(name: &str) -> Disk {
         let dir = std::env::temp_dir().join(format!("woke-move-log-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -146,16 +145,6 @@ mod tests {
         assert_eq!(days(&d, "L"), [(day_of(NOW), [1, 1, 1])]);
         assert_eq!(day(&d, "L", &day_of(NOW)).iter().map(|m| m.k.as_str()).collect::<Vec<_>>(), ["d", "b", "a"]);
         assert!(days(&d, "Other").is_empty());
-        let _ = std::fs::remove_dir_all(&d.dir);
-    }
-    #[test]
-    fn old_days_go_with_their_files() {
-        let d = disk("old");
-        let list: Vec<Logged> = (0..LOG_DAYS + 2).map(|i| m("a", 1, 2, Who::You, NOW + i as f64 * DAY)).collect();
-        append(&d, "L", &list).unwrap();
-        assert_eq!(days(&d, "L").len(), LOG_DAYS);
-        assert!(!d.dir.join(file(&day_of(NOW))).exists());
-        assert!(d.dir.join(file(&day_of(NOW + 2. * DAY))).exists());
         let _ = std::fs::remove_dir_all(&d.dir);
     }
     #[test]

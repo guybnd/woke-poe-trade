@@ -47,9 +47,9 @@ fn result(n: Option<f64>, rates: &Rates) -> String { n.map_or("—".into(), |n| 
 fn when(at: i64) -> String {
     let days = (local(at as f64) / 86_400_000.).floor() as i64;
     let (_, m, d) = woke_base::time::civil_from_days(days);
-    format!("{} {d} {} {}", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][(days + 4).rem_euclid(7) as usize], ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m as usize - 1], clock(at as f64))
+    format!("{} {d} {} {}", woke_base::time::weekday(days), woke_base::time::MONTHS[m as usize - 1], clock(at as f64))
 }
-fn lasted(ms: i64) -> String { let m = (ms.max(0) + 30_000) / 60_000; if m < 60 { format!("{m}m") } else { format!("{}h {:02}m", m / 60, m % 60) } }
+fn lasted(ms: i64) -> String { woke_base::time::span(ms as f64) }
 
 // ---- a session's numbers, in the window and in the icon's card ----
 

@@ -70,7 +70,7 @@
   "why": "Older than the check. Shorten it when you change it."
  },
  {
-  "file": "panel/src/listings.rs",
+  "file": "panel/src/listings/drawn.rs",
   "text": "Show only the loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for this mod, so this filters the listings already loaded.",
   "why": "Older than the check. Shorten it when you change it."
  },
@@ -147,11 +147,6 @@
  {
   "file": "install/src/win/watch.rs",
   "text": "It runs already, but this copy can't reach it. It may have been opened as administrator, or by another program: close it there and try again.",
-  "why": "Older than the check. Shorten it when you change it."
- },
- {
-  "file": "map-mods/src/ui/mods.rs",
-  "text": "Rates every unrated mod with this bonus as want; your own ratings stay. The stash search can't tell a T17 mod from a regular one on the same line.",
   "why": "Older than the check. Shorten it when you change it."
  },
  {

@@ -132,6 +132,7 @@ mod it {
         // ---------- May it run at all? ----------
         let refuse = |why: &str| -> ! { println!("REFUSED: {why}\nNothing was installed or changed."); std::process::exit(2) };
         if !woke_made_up::TEST { refuse("this test program wasn't built for the locked test build.") }
+        if let Some(app) = pc::inside() { refuse(&format!("this was started inside the app {app}, which has copies of AppData and the registry of its own. Start it from a PowerShell of the Start menu.")) }
         if let Some(why) = pc::busy(true) { refuse(&why) }
         // Setup would add it for good. Wine has none, and gets it.
         if std::env::var_os("WOKE_NO_WINDOW").is_none() && woke_install::runtime::installed().is_none() { refuse("Microsoft's web view (WebView2) isn't on this PC, and setup would add it.") }
@@ -331,13 +332,17 @@ mod it {
         let window = until(20, || pc::window_of(setup.id()).is_some() || setup.try_wait().is_ok_and(|e| e.is_some()));
         std::thread::sleep(Duration::from_millis(700));
         match pc::window_of(setup.id()).filter(|_| window).ok_or("its window was gone too soon".to_string()).and_then(|w| pc::picture_of(w, "setup")) { Ok(f) => shot(Installer, 0, &f, "setup's window"), Err(e) => not_run(Installer, 0, "picture of setup's window", &e) }
+        // Its first page waits for a click, and nothing may be in place before that.
+        std::thread::sleep(Duration::from_secs(2));
+        let waited = setup.try_wait().is_ok_and(|e| e.is_none()) && !root.0.exists();
+        if let Some(w) = pc::window_of(setup.id()) { pc::press_ok(w); }
         let ended = until(180, || setup.try_wait().is_ok_and(|e| e.is_some()));
         let good = ended && code(setup.wait()) == Some(0);
         if !ended { let _ = setup.kill(); }
         let took = t.elapsed();
         let up = until(60, || app.up().last().is_some_and(|u| u.0 == OLD));
         let in_place = root.state().current == Some(v(OLD)) && root.is_whole(v(OLD)) && entry("DisplayVersion").as_deref() == Some(OLD) && win::place::links(&who).iter().all(|l| win::place::leads_to(l).is_some());
-        check(PLAN[1].0, 0, PLAN[1].2, good && up && in_place, &format!("setup {:.0} s, open after {:.0} s; ended well {good}, opened {up}, folder, shortcuts and list entry {in_place}", took.as_secs_f32(), t.elapsed().as_secs_f32()));
+        check(PLAN[1].0, 0, PLAN[1].2, good && waited && up && in_place, &format!("setup {:.0} s, open after {:.0} s; waited for a click {waited}, ended well {good}, opened {up}, folder, shortcuts and list entry {in_place}", took.as_secs_f32(), t.elapsed().as_secs_f32()));
         if !up { return Err("it didn't open".into()) }
         let own = std::fs::read_to_string(data.join("test-build.txt")).unwrap_or_default();
         let (mine, not) = (own.lines().filter(|l| l.starts_with("own ")).count(), own.lines().filter(|l| l.starts_with("REAL")).count());

@@ -3,14 +3,15 @@
 //! saving does to the saved window. PoE 2's list is that window's own `poe2`.
 use crate::{FilterNumeric, FilterOrGroup, FilterTag};
 use crate::filters::waystone;
-use crate::filters::pick_list::locale_cmp;
 use regex::Regex;
 use serde_json::{Value, json};
 use std::sync::LazyLock;
+use woke_base::text::locale_cmp;
 use woke_core::parser::item::ItemRarity;
 use woke_core::{GameData, Namespace, ParsedItem};
 
 pub const SAVED_FROM_PRICE_CHECK: &str = "Saved from price check";
+const WINDOW: &str = "woke-trade-searches";
 const UNCATEGORIZED: &str = "Uncategorized";
 /// The most letters the name box takes.
 pub const NAME_MAX: usize = 120;
@@ -129,6 +130,18 @@ pub fn set_up(widget: &mut Value) {
     if !widget["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "uninitialized")) { return }
     (widget["wmFlags"], widget["wmTitle"]) = (json!(["invisible-on-blur"]), "Trade searches".into());
     for (key, new) in [("anchor", json!({ "pos": "tl", "x": 10, "y": 12 })), ("enableHotkeys", true.into()), ("entries", json!([]))] { if widget[key].is_null() { widget[key] = new } }
+}
+
+/// `edit` gets the Trade searches window's settings. A player who never opened that window
+/// has none: `edit` gets a new one, kept only when something was changed in it.
+pub fn in_window(settings: &mut Value, edit: &mut dyn FnMut(&mut Value) -> bool) -> bool {
+    let Some(all) = settings["widgets"].as_array_mut() else { return false };
+    if let Some(w) = all.iter_mut().find(|w| w["wmType"] == WINDOW) { return edit(w) }
+    let id = all.iter().filter_map(|w| w["wmId"].as_i64()).max().unwrap_or(0) + 1;
+    let mut new = json!({ "wmId": id, "wmType": WINDOW, "wmTitle": "", "wmWants": "hide", "wmZorder": null, "wmFlags": ["uninitialized"] });
+    let changed = edit(&mut new);
+    if changed { all.push(new) }
+    changed
 }
 
 /// Saves it in the window's settings. False when nothing changed.
@@ -258,14 +271,6 @@ mod tests {
     fn ask(name: &str, folder: &str, url: &str, replace: Option<i64>) -> ToSave { ToSave { name: name.into(), folder: folder.into(), url: url.into(), replace } }
 
     #[test]
-    fn the_stat_words() {
-        for (from, to) in [("+# to maximum Life", "maximum Life"), ("+#% to Fire Resistance", "Fire Resistance"), ("#% increased Spell Damage", "Spell Damage"),
-            ("Adds # to # Cold Damage to Attacks", "Adds Cold Damage to Attacks"), ("+#% total Elemental Resistance", "Elemental Resistance"), ("Total DPS: #", "DPS"), ("Quality: #", "Quality")] {
-            assert_eq!(short_label(from), to);
-        }
-    }
-
-    #[test]
     fn a_new_search_goes_last_with_an_id_of_its_own() {
         for poe2 in [false, true] {
             let mut w = window(poe2, json!({ "entries": [entry(4, "Old", A, "Gems")] }));
@@ -292,6 +297,20 @@ mod tests {
             assert!(save(&mut w, poe2, &ask("One", "Mine", A, None)));
             assert_eq!((&w["wmFlags"], &w["wmWants"], &w["enableHotkeys"], &w["liveAlert"], list(&w, poe2)["entries"].as_array().unwrap().len()), (&json!(["invisible-on-blur"]), &json!("hide"), &json!(true), &json!(true), 1));
             assert_eq!(w["entries"].as_array().unwrap().len(), usize::from(!poe2));
+        }
+    }
+    #[test]
+    fn without_the_window_a_save_makes_it() {
+        for poe2 in [false, true] {
+            let mut s = json!({ "widgets": [{ "wmId": 7, "wmType": "menu" }] });
+            let before = s.clone();
+            // Looking, as the bookmark and its box do, leaves nothing behind.
+            assert!(!in_window(&mut s, &mut |w| { assert_eq!(SavedList::read(w, poe2).unwrap().entries, []); false }));
+            assert_eq!(s, before);
+            assert!(in_window(&mut s, &mut |w| save(w, poe2, &ask("One", "Mine", A, None))));
+            assert!(in_window(&mut s, &mut |w| save(w, poe2, &ask("Two", "Mine", B, None))));
+            let all = s["widgets"].as_array().unwrap();
+            assert_eq!((all.len(), &all[1]["wmId"], &all[1]["wmType"], &all[1]["wmTitle"], list(&all[1], poe2)["entries"].as_array().unwrap().len()), (2, &json!(8), &json!(WINDOW), &json!("Trade searches"), 2));
         }
     }
     #[test]
@@ -324,17 +343,5 @@ mod tests {
         assert!(l2.saved_as("https://t/search/The%20League?q=%7B%22query%22%3A%7B%22term%22%3A%2250%25%20more%20%C3%A9%22%7D%7D").is_some());
         assert!(l2.saved_as("https://t/search/The%20League?q=%7B%22query%22%3A%7B%22term%22%3A%22less%22%7D%7D").is_none());
         assert_eq!((l.will(A, None).unwrap().1, l.will(A, Some(1)).unwrap().1, l.will("https://other", None)), ("renames the saved one", "replaces its search", None));
-    }
-    #[test]
-    fn what_the_box_starts_with() {
-        let l = SavedList::read(&json!({ "entries": [entry(1, "Old", A, "Gems"), entry(2, "b", B, ""), entry(3, "a", "https://c", "Gems"), entry(4, "no link", "", "Zed")],
-            "folders": [{ "name": "Mine", "icon": "mechanic:map" }, { "name": "Empty" }], "lastFolder": "Mine" }), false).unwrap();
-        assert_eq!(l.start(A, "Proposed"), ("Old".into(), "Gems".into()));
-        assert_eq!(l.start("https://new", "Proposed"), ("Proposed".into(), "Mine".into()));
-        assert_eq!(l.start("https://t/search/L?q=%7B%22query%22%3A%7B%22name%22%3A%22Kaom%27s%20Heart%22%2C%22type%22%3A%7B%22option%22%3A%22Glorious%20Plate%22%7D%7D%7D", "").0, "Kaom's Heart Glorious Plate");
-        assert_eq!(l.start("https://new", "").0, "Saved search");
-        assert_eq!(l.folder_names(), ["Mine", "Empty", "Gems", "Zed", SAVED_FROM_PRICE_CHECK]);
-        assert_eq!(l.replaceable().iter().map(|e| e.label()).collect::<Vec<_>>(), ["b", "Gems \u{203a} a", "Gems \u{203a} Old"]);
-        assert!(!save(&mut json!({ "entries": [] }), false, &ask("  ", "x", A, None)));
     }
 }

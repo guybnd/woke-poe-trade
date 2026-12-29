@@ -308,13 +308,13 @@ impl Panel {
             .into_any_element()
     }
 
-    /// Any, Near or Top for one row. Doesn't search.
+    /// Any, Mine or Top for one row. Doesn't search.
     pub(crate) fn roll_pick(&self, f: &StatFilter, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !rolls::can_pick(f) { return None }
         let (id, now) = (f.id, rolls::picked(f));
         let options = [
             (RollPreset::Any, "Any", "Any roll: from the bottom of this range up"),
-            (RollPreset::Near, "Near", "Near this roll: a tight window around it"),
+            (RollPreset::Near, "Mine", "Close to this item's roll: a tight window around it"),
             (RollPreset::Top, "Top", "Top rolls: the best quarter of this range"),
         ];
         Some(div().flex().flex_none().min_w(px(97.)).border_1().border_color(FRAME).rounded(px(2.)).overflow_hidden().label(MD).line_height(px(16.)).text_color(GOLD)

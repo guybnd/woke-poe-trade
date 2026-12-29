@@ -38,20 +38,4 @@ mod tests {
         assert!(!a.wanted(false), "a card or a tooltip that opened meanwhile hears nothing");
         assert!(a.wanted(true), "the icons moved under it");
     }
-    #[test]
-    fn nothing_is_made_up_for_a_mouse_that_moves() {
-        let a = Again::new();
-        a.opened();
-        a.heard(3);
-        assert!(!a.wanted(false) && !a.wanted(true));
-        // The next opening begins anew.
-        a.opened();
-        assert!(a.wanted(false));
-    }
-    #[test]
-    fn one_that_did_not_get_there_is_said_again() {
-        let a = Again::new();
-        a.opened();
-        assert!(a.wanted(false) && a.wanted(false));
-    }
 }

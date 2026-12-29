@@ -107,6 +107,15 @@ pub fn stay_awake() {
 pub fn runs(id: u32) -> bool { win::running().is_none_or(|all| all.iter().any(|p| p.0 == id)) }
 
 pub const LOCKED: &str = "--locked-screen";
+/// The app from Windows' store whose private copy of AppData and the registry this runs in.
+pub fn inside() -> Option<String> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" { fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32; }
+    const NONE: i32 = 15700;
+    let (mut long, mut name) = (512u32, [0u16; 512]);
+    let r = unsafe { GetCurrentPackageFullName(&mut long, name.as_mut_ptr()) };
+    (r != NONE).then(|| if r == 0 { String::from_utf16_lossy(&name).trim_end_matches('\0').to_string() } else { format!("(no name, {r})") })
+}
 /// Behind the lock screen programs start, close and get messages as ever. But no window is in front, no key
 /// arrives, and a picture may be an old one: whoever needs one of those asks here first, each time.
 /// Windows keeps this program at the lock screen only.
@@ -454,6 +463,11 @@ pub fn window_of(process: u32) -> Option<isize> {
     // SAFETY: see above.
     let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut look as isize)) };
     (look.1 != 0).then_some(look.1)
+}
+/// Presses the button that goes on (Install, Update) in a setup's window.
+pub fn press_ok(window: isize) {
+    // SAFETY: a window that is gone gives an error.
+    unsafe { if let Ok(b) = GetDlgItem(Some(HWND(window as _)), 1) { let _ = PostMessageW(Some(b), BM_CLICK, WPARAM(0), LPARAM(0)); } }
 }
 /// Draws into a picture and keeps it. Its name in `pictures`.
 fn picture(wide: i32, high: i32, name: &str, draw: impl FnOnce(HDC, HDC) -> bool) -> Result<String, String> {

@@ -5,10 +5,9 @@
 use super::pickers::{is_affinity, is_keystone, is_start, key_filters, stat_key, stat_id, SPLIT_REFS, PRISM_REF, between};
 use super::types::{PickRange, PickerFilter, PickerKind};
 use serde::Deserialize;
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
-use woke_base::text::utf16;
+use woke_base::text::{locale_cmp, utf16, without_accent};
 use regex::Regex;
 use woke_core::data::{GameData, Namespace, Stat, StatOrGroup};
 use woke_core::parser::item::ParsedItem;
@@ -373,23 +372,11 @@ pub fn stat_lines(stat: &str) -> Vec<String> {
 
 pub const FLAME: &str = "Forbidden Flame";
 pub const FLESH: &str = "Forbidden Flesh";
-pub const CLASSES: [&str; 7] = ["Duelist", "Marauder", "Ranger", "Scion", "Shadow", "Templar", "Witch"];
+pub use woke_core::classes::CLASSES;
 /// The group of the notables no ascendancy has.
 pub const ONLY_HERE: &str = "Only on Forbidden jewels";
 
-pub fn class_of(ascendancy: &str) -> Option<&'static str> {
-    Some(match ascendancy {
-        "Slayer" | "Gladiator" | "Champion" => "Duelist",
-        "Juggernaut" | "Berserker" | "Chieftain" => "Marauder",
-        // The tree still calls the Warden "Raider" (it replaced Raider in 3.25).
-        "Deadeye" | "Raider" | "Pathfinder" | "Warden" => "Ranger",
-        "Ascendant" | "Reliquarian" => "Scion",
-        "Assassin" | "Saboteur" | "Trickster" => "Shadow",
-        "Inquisitor" | "Hierophant" | "Guardian" => "Templar",
-        "Necromancer" | "Occultist" | "Elementalist" => "Witch",
-        _ => return None,
-    })
-}
+pub fn class_of(ascendancy: &str) -> Option<&'static str> { woke_core::classes::of_ascendancy(ascendancy).map(|c| CLASSES[c]) }
 /// The one notable per class that only these jewels give.
 pub fn only_here(name: &str) -> Option<&'static str> {
     Some(match name {
@@ -616,12 +603,7 @@ impl PickerFilter {
 /// An option a query lists, with the line of its effect that has the words.
 pub type Match<'o> = (&'o PickOption, Option<&'o str>);
 
-fn fold(text: &str) -> String {
-    text.chars().map(|c| match c {
-        'à'..='å' | 'ā' | 'ă' | 'ą' => 'a', 'ç' | 'ć' | 'č' => 'c', 'è'..='ë' | 'ē' | 'ę' | 'ě' => 'e', 'ì'..='ï' | 'ī' => 'i', 'ñ' | 'ń' => 'n',
-        'ò'..='ö' | 'ō' | 'ő' => 'o', 'ù'..='ü' | 'ū' | 'ů' | 'ű' => 'u', 'ý' | 'ÿ' => 'y', c => c,
-    }).collect()
-}
+fn fold(text: &str) -> String { text.chars().map(without_accent).collect() }
 /// `normText`: lower case, no accents or apostrophes, single spaces.
 fn norm(text: &str) -> String {
     let bare: String = fold(&text.to_lowercase()).chars().filter(|c| !matches!(c, '\'' | '’')).collect();
@@ -669,19 +651,6 @@ pub fn by_group(found: &mut [Match]) {
     found[..names].sort_by_key(|(o, _)| groups.iter().position(|g| *g == o.group));
 }
 
-/// `localeCompare` for option names: marks before digits before letters, accents
-/// only as a tie-break, then lower case first.
-pub(crate) fn locale_cmp(a: &str, b: &str) -> Ordering {
-    const MARKS: &str = " _-,;:!?.'\"()[]{}@*/\\&#%+<=>|~$";
-    let rank = |c: char| match c {
-        _ if c.is_alphabetic() => (3, c as u32),
-        _ if c.is_ascii_digit() => (2, c as u32),
-        _ => (1, MARKS.find(c).map_or(1000 + c as u32, |i| i as u32)),
-    };
-    let letters = |s: &str| fold(&s.to_lowercase()).chars().map(rank).collect::<Vec<_>>();
-    letters(a).cmp(&letters(b)).then_with(|| a.chars().map(char::is_uppercase).cmp(b.chars().map(char::is_uppercase)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -691,22 +660,6 @@ mod tests {
     }
     fn none(_: &str) -> Option<String> { None }
 
-    #[test]
-    fn one_pick_takes_the_others_place_and_turns_the_box_on() {
-        let mut f = filter(PickerKind::Ring);
-        f.toggle("a", none);
-        f.toggle("b", none);
-        assert_eq!((f.picks.clone(), f.disabled), (vec!["b".to_owned()], false));
-        f.toggle("b", none);
-        assert!(f.picks.is_empty());
-    }
-    #[test]
-    fn one_affinity_per_tier() {
-        let mut f = filter(PickerKind::Pale);
-        let tier = |k: &str| k.chars().next().map(String::from);
-        for k in ["l1", "m1", "g1", "m2"] { f.toggle(k, tier) }
-        assert_eq!(f.picks, ["l1", "g1", "m2"]);
-    }
     #[test]
     fn musts_stop_at_three_and_the_oldest_makes_room() {
         let mut f = filter(PickerKind::Megalo);
@@ -733,14 +686,6 @@ mod tests {
         f.toggle("a", none);
         assert_eq!(f.searched(), ["b", "a"]);
         assert!(f.range("a", "a").is_none());
-    }
-    #[test]
-    fn a_group_split_in_the_list_is_one() {
-        let o = |label: &str, group: &str| PickOption { label: label.into(), group: Some(group.into()), ..Default::default() };
-        let all = [o("1", "x"), o("2", "y"), o("3", "x"), o("4", "y"), o("5", "x")];
-        let mut found = matches(all.iter(), "");
-        by_group(&mut found);
-        assert_eq!(found.iter().map(|m| m.0.label.as_str()).collect::<String>(), "13524");
     }
     #[test]
     fn a_number_needed_never_passes_the_picks() {

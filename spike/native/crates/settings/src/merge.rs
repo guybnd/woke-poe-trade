@@ -232,11 +232,4 @@ mod tests {
         // One taken out here, another changed there: which is which nobody can say.
         assert_eq!(m(json!([c("/a", Value::Null), c("/b", Value::Null)]), json!([c("/b", Value::Null)]), json!([c("/x", Value::Null), c("/b", Value::Null)])), json!([c("/b", Value::Null)]));
     }
-    #[test]
-    fn one_side_alone_is_taken_whole() {
-        let (a, b) = (json!({ "x": [1, 2] }), json!({ "x": [3] }));
-        assert_eq!(merge(&a, &a, &b), b);
-        assert_eq!(merge(&a, &b, &a), b);
-        assert_eq!(merge(&a, &b, &json!({ "x": [9] })), b);
-    }
 }

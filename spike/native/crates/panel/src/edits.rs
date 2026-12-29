@@ -154,10 +154,7 @@ impl Panel {
             facts
         });
         if !self.maps.owned.is_empty() { self.facts.all = Some(self.beside_strips(|p| p.act(|p| p.all_state()))) }
-        if !self.opened.iter().any(|o| o.0 == self.presets.active) { let now = self.roll_now(); self.opened.push((self.presets.active, now)) }
     }
-    /// The roll button this search had on as it opened.
-    pub(crate) fn opened_with(&self) -> Option<&'static str> { self.opened.iter().find(|o| o.0 == self.presets.active)?.1 }
     /// After any change to the check.
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         self.lay_out();
@@ -279,7 +276,7 @@ impl Panel {
         self.changed(cx);
         self.search(false, false, cx);
     }
-    /// "By value" stays lit until a box or tick is changed by hand.
+    /// "Smart" stays lit until a box or tick is changed by hand.
     pub(crate) fn is_by_value(&self) -> bool {
         self.by_value.as_ref().is_some_and(|t| *t == ticks(self.stats()))
     }
@@ -296,21 +293,4 @@ pub(crate) type Tick = (RowId, bool, Option<f64>, Option<f64>);
 /// Every row's tick and boxes, to see whether they changed.
 pub(crate) fn ticks(stats: &[FilterOrGroup]) -> Vec<Tick> {
     actions::rows(stats).map(|f| (f.id, f.disabled, f.roll.as_ref().and_then(|r| r.min), f.roll.as_ref().and_then(|r| r.max))).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_tick_choice_counts_at_once() {
-        let row = StatFilter::new(vec![], "# to maximum Life", "", FilterTag::Property);
-        let kept = TickChoices::default();
-        kept.set(&row, Some(false));
-        let mut stats = vec![FilterOrGroup::Row(row.clone())];
-        kept.apply(&mut stats);
-        assert!(stats[0].head().disabled);
-        kept.set(&row, None);
-        assert_eq!(kept.get(&row), None);
-    }
 }

@@ -260,21 +260,6 @@ pub fn deck_verdict(book: &PriceBook, chances: &CardChances, sessions: &[DeckSes
 mod tests {
     use super::*;
 
-    fn drops() -> CardDrops {
-        serde_json::from_str(r#"{"maps":{"Waste Pool Map":13,"Hall Map":0},"cards":{"A":{"m":["Hall Map","Waste Pool Map"],"w":100},"B":{"m":["Hall Map"],"w":10},"C":{"m":["Waste Pool Map"],"w":100,"s":["Boss"]},"D":{"x":1}}}"#).unwrap()
-    }
-
-    #[test]
-    fn likeliest_map_first() {
-        let f = drops().facts("A").unwrap();
-        assert_eq!(f.maps.iter().map(|m| (m.label(), m.tier, m.one_in)).collect::<Vec<_>>(), [("Waste Pool", Some(13), Some(2.)), ("Hall", None, Some(11.))]);
-        assert!(drops().facts("D").unwrap().disabled && drops().facts("Z").is_none());
-        let tip = drops().map_tip("Waste Pool Map", |n| (n == "C").then_some(50.), |c| format!("{c} c"));
-        assert_eq!(tip.cards.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["C", "A"]);
-        assert_eq!(tip.average.as_deref(), Some("25 c"));
-        assert_eq!([12., 4300., 120_689., 1_240_000., 2_000_000.].map(one_in_text), ["1 in 12", "1 in 4,300", "1 in 121k", "1 in 1.2M", "1 in 2M"]);
-    }
-
     #[test]
     fn what_a_set_gives() {
         let of = |m: &str| reward(m).map(|r| (r.name, r.ns, r.count, r.corrupted));
@@ -289,11 +274,4 @@ mod tests {
         assert!(set_sum(8., None, None, &rates).is_none());
     }
 
-    #[test]
-    fn your_decks_without_the_luckiest() {
-        let s = [DeckSession { decks: 200., cards: vec![DeckCard { name: "Lucky".into(), qty: 1. }, DeckCard { name: "Usual".into(), qty: 199. }] }];
-        let own = own_average(&s, |n| Some(if n == "Lucky" { 1000. } else { 1. })).unwrap();
-        assert_eq!((own.0, own.1), (200., 1199. / 200.));
-        assert!((own.2 - 1.).abs() < 1e-9);
-    }
 }

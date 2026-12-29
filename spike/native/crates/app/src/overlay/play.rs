@@ -74,6 +74,7 @@ impl Overlay {
             PlayEvent::Open(what) => self.open_from_play(*what, window, cx),
             PlayEvent::Overlay => platform::open_overlay_now(),
             PlayEvent::Settings(page) => self.open_page(page, cx),
+            PlayEvent::Past { ts, all } => self.open_past(*ts, *all, window, cx),
             PlayEvent::Search(text) => platform::search_stash(text),
             PlayEvent::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text.clone())),
             PlayEvent::Page(what) => {
@@ -82,6 +83,7 @@ impl Overlay {
                 self.tools.read(cx).to_dock(what)
             }
             PlayEvent::Undo(own) => self.undone(*own, cx),
+            PlayEvent::Restart => if !crate::updates::install_now() { self.end(true, cx) },
             PlayEvent::ShowNews(id) => self.show_news(id, window, cx),
             PlayEvent::Pins(text) => super::place::save(PINS, &Value::from(text.as_str())),
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),

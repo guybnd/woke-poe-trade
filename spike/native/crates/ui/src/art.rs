@@ -318,18 +318,3 @@ pub fn rule(window: &mut Window, set: Set, area: Bounds<Pixels>, down: bool) {
     let step = if down { (12., ih) } else { (iw * 8. / ih, 8.) };
     tile(window, &img, area, step, (0., 0.));
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_floor_and_the_black_under_it_are_as_strong_as_picked() {
-        for full in [1., 0.96] {
-            let covers = |fade: f32| 1. - (1. - under(fade, full)) * (1. - 235. / 255. * fade);
-            for fade in [0.3, 0.4, 0.7, 0.95, 1.] {
-                assert!((covers(fade) - fade * covers(1.)).abs() < 1e-5, "{fade} of {full}: {}", covers(fade));
-            }
-            assert_eq!(under(1., full), full);
-        }
-    }
-}

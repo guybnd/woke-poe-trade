@@ -19,12 +19,22 @@ use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
 use windows::Win32::System::Threading::{CreateEventW, SetEvent};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+/// How solid Windows lays the window over the game. A fully solid one over the whole screen it may hand to the graphics
+/// card as it is, past its own drawing. Other see-through apps have reports of PCs that show black behind such a window
+/// once it has the keyboard (electron/electron#40515). A hair less, which nobody sees, and Windows draws it over the game
+/// itself: measured on a laptop, not on a PC that has the fault. Only with the keyboard: in play the quick way stays.
+const SOLID: u8 = 255;
+const A_HAIR_LESS: u8 = 254;
 /// As the window is to be.
 #[derive(Clone, Copy, Default, PartialEq)]
-pub struct Want { window: isize, /** Clicks go through. */ pub through: bool, pub at: Option<Rect>, pub shown: bool, /** An opening's number: its thread is asked first, and the input thread told. */ pub opens: u32 }
+pub struct Want { window: isize, /** Clicks go through. */ pub through: bool, /** It has the keyboard for a box on the dock. */ pub typing: bool, pub at: Option<Rect>, pub shown: bool, /** An opening's number: its thread is asked first, and the input thread told. */ pub opens: u32 }
+
+impl Want {
+    fn alpha(&self) -> u8 { if self.through && !self.typing { SOLID } else { A_HAIR_LESS } }
+}
 
 /// What is asked for, and how many times something was.
-static WANT: Mutex<(Want, u64)> = Mutex::new((Want { window: 0, through: true, at: None, shown: false, opens: 0 }, 0));
+static WANT: Mutex<(Want, u64)> = Mutex::new((Want { window: 0, through: true, typing: false, at: None, shown: false, opens: 0 }, 0));
 /// So many of them are done.
 static DONE: AtomicU64 = AtomicU64::new(0);
 /// Somebody waited in vain for this one. Until it's done nobody waits again.
@@ -40,7 +50,7 @@ pub fn get() -> isize { WINDOW.load(SeqCst) }
 /// The overlay's window is made.
 pub fn is(window: isize) {
     WINDOW.store(window, SeqCst);
-    ask(true, |o| *o = Want { window, through: true, at: None, shown: false, opens: 0 });
+    ask(true, |o| *o = Want { window, through: true, typing: false, at: None, shown: false, opens: 0 });
 }
 /// On the input thread. `wait`: what comes next needs it done. Even then a window that hangs
 /// holds nobody for longer than [`WAITS`], once.
@@ -109,7 +119,12 @@ fn work(done: isize) {
 /// As Windows has it by its own record, which nobody waits for.
 fn fits(want: &Want) -> bool {
     let w = hwnd(want.window);
-    unsafe { want.window == 0 || IsWindowVisible(w).as_bool() == want.shown && (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TRANSPARENT.0 as isize != 0) == want.through && want.at.is_none_or(|r| stands(w, r)) }
+    unsafe { want.window == 0 || IsWindowVisible(w).as_bool() == want.shown && (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TRANSPARENT.0 as isize != 0) == want.through && alpha(w) == Some(want.alpha()) && want.at.is_none_or(|r| stands(w, r)) }
+}
+/// None: it isn't a window that has one yet.
+fn alpha(w: HWND) -> Option<u8> {
+    let mut a = 0;
+    unsafe { GetLayeredWindowAttributes(w, None, Some(&mut a), None) }.is_ok().then_some(a)
 }
 fn stands(w: HWND, at: Rect) -> bool {
     let mut r = RECT::default();
@@ -123,6 +138,7 @@ fn make(want: &Want, has: &mut isize) {
         timed("DwmSetWindowAttribute (cloak) for the overlay", || uncloak(w, !want.through));
         // Clickable and in its place before it's on screen.
         through(w, want.through);
+        if alpha(w) != Some(want.alpha()) { let _ = timed("SetLayeredWindowAttributes for the overlay", || SetLayeredWindowAttributes(w, COLORREF(0), want.alpha(), LWA_ALPHA)); }
         if let Some(r) = want.at.filter(|r| !stands(w, *r)) { let _ = timed("SetWindowPos (NOACTIVATE NOZORDER, its place) for the overlay", || SetWindowPos(w, None, r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_NOZORDER)); }
         let shown = IsWindowVisible(w).as_bool();
         if want.shown && !shown { let _ = timed("SetWindowPos (TOPMOST NOMOVE NOSIZE NOACTIVATE SHOWWINDOW) for the overlay", || SetWindowPos(w, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)); }
@@ -139,7 +155,6 @@ unsafe fn through(w: HWND, on: bool) {
         let next = if on { ex | l | t } else { (ex | l) & !t };
         if next != ex {
             timed(if on { "SetWindowLongPtr (EXSTYLE, clicks go through) for the overlay" } else { "SetWindowLongPtr (EXSTYLE, clicks are its own) for the overlay" }, || SetWindowLongPtrW(w, GWL_EXSTYLE, next));
-            let _ = timed("SetLayeredWindowAttributes for the overlay", || SetLayeredWindowAttributes(w, COLORREF(0), 255, LWA_ALPHA));
         }
     }
 }

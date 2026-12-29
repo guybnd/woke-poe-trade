@@ -5,19 +5,51 @@ edition = "2024"
 publish = false
 
 [features]
-# Code edits show in the running window (look.sh). Never on in the app.
-hot-reload = ["gpui/hot-reload"]
+# Every view. tools/preview.mjs builds only the one it opens: the fewer crates, the sooner an edit shows.
+default = ["price", "last-searches", "filter", "dock", "map-mods", "settings", "market", "boss-runs", "net-worth", "trades"]
+# price and map
+price = ["dep:woke-price", "dep:woke-panel", "woke-panel/sample"]
+# the toolbar's icon of the last searches
+last-searches = ["price", "dock"]
+# filter and card
+filter = ["dep:woke-loot", "dep:woke-filter-ui"]
+# dock and notes
+dock = ["dep:woke-dock", "dep:woke-panel", "dep:woke-net", "dep:woke-settings"]
+map-mods = ["tools", "dep:woke-map-mods", "dep:woke-panel"]
+settings = ["tools", "dep:woke-settings-window", "dep:flate2"]
+market = ["tools", "dep:woke-market", "dep:woke-panel"]
+boss-runs = ["tools", "dep:woke-boss-runs", "dep:woke-panel"]
+net-worth = ["tools", "dep:woke-net-worth", "dep:woke-play", "dep:woke-panel"]
+trades = ["tools", "dep:woke-trades", "dep:woke-panel"]
+# What the windows of the tools stand in.
+tools = ["dep:woke-base", "dep:woke-window", "dep:woke-feature", "dep:woke-choices", "dep:woke-net", "dep:woke-settings"]
+
+[[example]]
+name = "filter_speed"
+required-features = ["filter"]
 
 [dependencies]
+woke-base = { path = "../base", optional = true }
 woke-core = { path = "../core" }
-woke-price = { path = "../price" }
-woke-panel = { path = "../panel" }
-woke-settings = { path = "../settings" }
-woke-dock = { path = "../dock" }
-woke-loot = { path = "../loot" }
-woke-filter-ui = { path = "../filter-ui" }
 woke-ui = { path = "../ui" }
-woke-net = { path = "../net" }
+woke-price = { path = "../price", optional = true }
+woke-panel = { path = "../panel", optional = true }
+woke-settings = { path = "../settings", optional = true }
+woke-dock = { path = "../dock", optional = true }
+woke-loot = { path = "../loot", optional = true }
+woke-filter-ui = { path = "../filter-ui", optional = true }
+woke-net = { path = "../net", optional = true }
+woke-window = { path = "../window", optional = true }
+woke-feature = { path = "../feature", optional = true }
+woke-choices = { path = "../choices", optional = true }
+woke-map-mods = { path = "../map-mods", optional = true }
+woke-settings-window = { path = "../settings-window", optional = true }
+woke-market = { path = "../market", optional = true }
+woke-boss-runs = { path = "../boss-runs", optional = true }
+woke-net-worth = { path = "../net-worth", optional = true }
+woke-play = { path = "../play", optional = true }
+woke-trades = { path = "../trades", optional = true }
+flate2 = { version = "1", optional = true }
 env_logger = "0.11"
 log = "0.4"
 serde = { workspace = true }
@@ -27,3 +59,10 @@ gpui_platform = { version = "=0.3.0", default-features = false, features = ["fon
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["x11", "font-kit"] }
+
+# A window there can give its own picture, without being on the screen.
+[target.'cfg(windows)'.dependencies]
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+raw-window-handle = "0.6"

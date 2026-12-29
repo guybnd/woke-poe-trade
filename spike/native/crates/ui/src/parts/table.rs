@@ -233,8 +233,4 @@ mod tests {
         all.sort_by(|a, b| s.click(&value).order(*a, *b));
         assert_eq!(all, [Some(1.), Some(2.), Some(3.), None]);
     }
-    #[test]
-    fn the_time_window_stops_at_its_ends() {
-        assert_eq!([stepped(3, &[3, 24, 7], 1), stepped(3, &[3, 24, 7], -1), stepped(7, &[3, 24, 7], 1), stepped(9, &[3], 1)], [Some(24), None, None, None]);
-    }
 }

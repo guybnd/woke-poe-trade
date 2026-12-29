@@ -47,7 +47,7 @@ fn gap(width: f32, ms: Option<i64>, none: &'static str) -> Div { number(width, m
 /// "Dec 24", on the player's clock.
 fn date(ms: i64) -> String {
     let (_, m, d) = woke_clock::local_date(ms);
-    format!("{} {d}", ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(m - 1).rem_euclid(12) as usize])
+    format!("{} {d}", woke_base::time::MONTHS[(m - 1).rem_euclid(12) as usize])
 }
 /// A small tag.
 fn tag(id: impl Into<ElementId>, lit: bool) -> Stateful<Div> {

@@ -219,7 +219,7 @@ fn send(list: &[(VIRTUAL_KEY, bool)]) {
     let list: Vec<INPUT> = list.iter().map(|(vk, down)| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: *vk, wScan: unsafe { MapVirtualKeyW(vk.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: if *down { KEYBD_EVENT_FLAGS(0) } else { KEYEVENTF_KEYUP }, ..Default::default() } } }).collect();
     unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
 }
-/// `copy_keys` in platform.rs.
+/// `copy_keys` in platform/copying.rs.
 fn app_copies() {
     let (ctrl, alt) = (down(VK_CONTROL), down(VK_LMENU));
     let mut k = vec![];
@@ -358,7 +358,7 @@ fn asked_late() {
     if let Some(case) = sends.strip_prefix("copy:") { return asked_copy(case, &way, ms, n) }
     let (from, big) = (Instant::now(), hwnd(BIG.load(SeqCst)));
     if way == "allow" { println!("  app: AllowSetForegroundWindow: {:?}", unsafe { AllowSetForegroundWindow(std::process::id()) }) }
-    // As platform.rs: the hotkey's main key goes up, and C with the Ctrl that is held.
+    // As platform/copying.rs: the hotkey's main key goes up, and C with the Ctrl that is held.
     if sends != "nothing" { key(VK_F9, false) }
     if sends == "copy" {
         let ctrl = down(VK_CONTROL);

@@ -62,6 +62,8 @@ pub struct View {
     pub left_to_load: usize,
     /// The search found more than the ids it handed back.
     pub source_capped: bool,
+    /// Not of a search made now: put back as an earlier one found them, at this time.
+    pub then: Option<f64>,
 }
 
 #[derive(Clone, Default)]
@@ -378,6 +380,19 @@ impl ListingSearch {
     /// few minutes isn't sent again, and its pages go one by one.
     pub fn try_again(&self, q: ListingQuery) {
         self.start(q, true)
+    }
+    /// What this search found another day, at `then`. Asks the trade site nothing, now or for more of it.
+    pub fn put_back(&self, q: &ListingQuery, found: SearchResult, listings: Vec<Listing>, then: f64) {
+        {
+            let mut state = lock(&self.shared.state);
+            lock(&self.shared.run).id.cancel();
+            *state = State {
+                view: View { result: Some(Arc::new(found)), listings, then: Some(then), ..View::default() },
+                item: q.item, query: q.text(), asked: Some(Asked { collapse_merchant: q.collapse_merchant, sellers_once: q.sellers_once, same: q.same.clone() }),
+                ..State::default()
+            };
+        }
+        (self.shared.changed)();
     }
     /// Whether what the search waits for can be asked once more.
     pub fn stage(&self) -> Stage {

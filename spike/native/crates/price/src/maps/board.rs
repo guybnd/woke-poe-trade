@@ -7,7 +7,7 @@ use super::num;
 use super::poe2::{self, WaystoneMods};
 use super::settings::{Farms, Goal, MapMods, Mode, Rating, Template};
 use super::strip::{
-    AnyOfBox, At, Kind, KindFacts, Strip, Tile, base36, family, is_line, label_of, min_of, prop, prop_mut, rows, rows_mut, state_of, tile_title,
+    AnyOfBox, At, Kind, KindFacts, Strip, Tile, family, is_line, label_of, min_of, prop, prop_mut, rows, rows_mut, state_of, tile_title,
 };
 use super::waystones::trade_id;
 use super::{State, rounded};
@@ -16,6 +16,7 @@ use crate::filters::presets::VIRTUAL;
 use crate::filters::types::*;
 use crate::filters::waystone::{MANY_MODS, TOP_TIER};
 use std::collections::{HashMap, HashSet};
+use woke_base::text::base36;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory;
 
@@ -30,7 +31,7 @@ const TILES_2: [&str; 6] = ["Rarity", "Pack", "Waystones", "Mon. rarity", "Effec
 const MORE_1: [&str; 2] = ["Threads", "Quant"];
 
 /// The min a number starts at when the map hasn't got it.
-fn gentle(label: &str, poe2: bool) -> f64 {
+pub fn gentle(label: &str, poe2: bool) -> f64 {
     match (label, poe2) {
         ("Drops", _) => 70.,
         ("Pack", false) => 25.,
@@ -46,7 +47,8 @@ pub fn tile_name(label: &'static str) -> &'static str { if label == "Div cards" 
 
 impl Goal {
     pub fn of(poe2: bool) -> &'static [Goal] {
-        if poe2 { &[Goal::Rarity, Goal::Pack, Goal::Waystones, Goal::Monsters, Goal::Any] } else { &[Goal::Currency, Goal::Atlas, Goal::Any] }
+        // PoE 2's each ticked one number, which has a button of its own.
+        if poe2 { &[] } else { &[Goal::Currency, Goal::Atlas, Goal::Any] }
     }
     pub fn label(self) -> &'static str {
         match self { Goal::Currency => "Currency", Goal::Atlas => "Maps", Goal::Any => "Any", Goal::Rarity => "Rarity", Goal::Pack => "Pack", Goal::Waystones => "Stones", Goal::Monsters => "Monsters" }
@@ -76,8 +78,11 @@ impl Goal {
         }
     }
 }
+/// No saved search is in use, where there's no Any button to say so.
+pub const NONE: &str = "goal-none";
 /// The id of the farming button in use.
 fn in_use(farms: &Farms, poe2: bool) -> String {
+    if poe2 { return farms.template().map_or_else(|| NONE.to_owned(), |t| t.id.clone()) }
     let goal = if Goal::of(poe2).contains(&farms.goal) { farms.goal } else { Goal::Any };
     farms.template().map_or_else(|| goal.id().to_owned(), |t| t.id.clone())
 }
@@ -251,7 +256,7 @@ impl Strip {
         for f in rows_mut(at.stats()).filter(|f| spare.contains(&f.id)) { f.disabled = true }
         if is_by_name(at) {
             self.pick_kind(at, "any");
-            self.board.lit = Some(Goal::Any.id().into());
+            self.board.lit = Some(if at.data.is_poe2() { NONE } else { Goal::Any.id() }.into());
             return;
         }
         let poe2 = at.data.is_poe2();
@@ -331,7 +336,7 @@ impl Strip {
             if !f.map_extra {
                 if !kept(f) { f.disabled = !on }
                 let value = f.roll.as_ref().map_or(0., |r| r.value);
-                let min = t.min_pct.get(label).map(|pct| template_min(*pct, value)).or(least.map(|m| m.min(value)));
+                let min = t.min_pct.get(label).map(|pct| template_min(*pct, value)).or(least);
                 if !f.disabled && let (Some(min), Some(r)) = (min, &mut f.roll) { r.min = Some(min) }
                 continue;
             }
@@ -375,7 +380,7 @@ impl Strip {
         let poe2 = at.data.is_poe2();
         let farms = set.farms_mut(poe2);
         let saved = farms.farm_templates.iter().any(|t| t.id == id);
-        if let Some(g) = Goal::of(poe2).iter().find(|g| g.id() == id) { farms.goal = *g } else if !saved { return }
+        if let Some(g) = Goal::of(poe2).iter().find(|g| g.id() == id) { farms.goal = *g } else if !saved && id != NONE { return }
         farms.farm_template = saved.then(|| id.to_owned());
         self.farm_on(at, with, farms, id, kept, true);
         self.board.lit = Some(id.to_owned());
@@ -393,7 +398,8 @@ impl Strip {
             let value = f.roll.as_ref().map_or(0., |r| r.value);
             // By name every number is one it hasn't got: a copied map without it isn't asked for it.
             if f.map_extra { if !by_name { t.extra_min.insert(label.to_owned(), min); } }
-            else if value > 0. { t.min_pct.insert(label.to_owned(), rounded(min / value * 1000.) / 10.); }
+            // Set by hand it stays that number. Left as it was made, it goes by what the next map has.
+            else if value > 0. && self.board.made.get(at.preset.id).is_some_and(|made| made.iter().any(|m| m.0 == f.id && m.2 == Some(min))) { t.min_pct.insert(label.to_owned(), rounded(min / value * 1000.) / 10.); }
         }
         if rows(stats).any(|f| f.map_kind.is_some()) {
             let own = Kind::of(at.item);
@@ -524,7 +530,8 @@ impl Strip {
             let title = mine.map_or_else(|| g.title().to_owned(), |t| describe(t, with));
             Farm { id: g.id().into(), name: g.label().into(), goal: Some(*g), changed: mine.is_some(), on: lit == g.id(), title }
         }).collect();
-        buttons.extend(farms.farm_templates.iter().filter(|t| !t.id.starts_with("goal-")).map(|t| Farm { id: t.id.clone(), name: t.name.clone(), goal: None, changed: false, on: lit == t.id, title: describe(t, with) }));
+        // PoE 2's built-in ones are gone: one that was saved over is a saved search like the others.
+        buttons.extend(farms.farm_templates.iter().filter(|t| poe2 || !t.id.starts_with("goal-")).map(|t| Farm { id: t.id.clone(), name: t.name.clone(), goal: None, changed: false, on: lit == t.id, title: describe(t, with) }));
 
         let tile = |label: &'static str| {
             let f = prop(stats, label)?;
@@ -596,6 +603,11 @@ fn describe(t: &Template, with: &With) -> String {
     let parts = [list("Numbers", t.on.iter().map(name).collect()), list("Must have", some(&t.has)), list("Never", some(&t.not)), (t.many == Some(true)).then(|| "8 mods or more".to_owned())];
     let all: Vec<String> = parts.into_iter().flatten().collect();
     if all.is_empty() { "Asks for no number or mod".into() } else { all.join("\n") }
+}
+/// With nothing found, the number to lower first: the one asked for furthest over what the map has, else over what's usual.
+pub fn lower_first(tiles: &[Tile], poe2: bool) -> Option<&Tile> {
+    let over = |t: &Tile| t.min.unwrap_or(0.) / t.value.filter(|v| *v > 0.).unwrap_or_else(|| gentle(t.label, poe2));
+    tiles.iter().filter(|t| t.on && t.min.is_some_and(|m| m > 0.)).max_by(|a, b| over(a).total_cmp(&over(b)))
 }
 /// Whether no map at the tier asked for has eight mods.
 pub fn never_many(f: &ItemFilters, poe2: bool) -> bool { poe2 && f.map_tier.is_some_and(|t| !t.disabled && t.value >= TOP_TIER) }

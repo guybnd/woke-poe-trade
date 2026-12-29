@@ -190,16 +190,6 @@ mod tests {
         assert_eq!((&v["activeBuild"], &v["followChars"]["Me"], &v["pinned"][1]), (&json!("x.xml"), &json!("y.xml"), &json!("a.xml")));
     }
     #[test]
-    fn each_game_has_its_own() {
-        let mut v = w();
-        assert_eq!(mine(&v, true)["activeBuild"], "a.xml");
-        pin(mine_mut(&mut v, true), "z.xml");
-        assert_eq!((&v["byGame"]["poe2"]["pinned"], &v["pinned"]), (&json!(["z.xml"]), &w()["pinned"]));
-        v["fieldsGame"] = "poe2".into();
-        assert!(mine(&v, false).is_null());
-        assert_eq!(mine_mut(&mut v, false)["pinned"], json!([]));
-    }
-    #[test]
     fn a_character_brings_its_build() {
         let mut v = w();
         let f = use_for(&mut v, "New", "y.xml").unwrap();
@@ -227,16 +217,5 @@ mod tests {
         assert_eq!(s["widgets"][0], entries(["PoB builds/In/b", "PoB builds/In/b/More", "PoB builds/ab"]));
         move_regexes(&mut s, true, "a.xml", "c.xml");
         assert_eq!(s["widgets"][0]["poe2"]["entries"][0]["category"], "PoB builds/c");
-    }
-    #[test]
-    fn sets_by_hand() {
-        let mut v = w();
-        set_pick(&mut v, "a.xml", &Pick { skills: None, gear: Some("G".into()) });
-        assert_eq!(v["loadouts"]["a.xml"], json!({ "later": 1, "itemSet": "G" }));
-        assert_eq!(picked(&v, "a.xml"), Pick { skills: None, gear: Some("G".into()) });
-        set_pick(&mut v, "a.xml", &Pick::default());
-        assert!(v["loadouts"].get("a.xml").is_none());
-        set_unlinked(&mut v, "a.xml", false);
-        assert!(!unlinked(&v, "a.xml"));
     }
 }

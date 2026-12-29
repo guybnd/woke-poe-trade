@@ -1,5 +1,5 @@
 //! How much of a rare's price each mod explains, a rough guess from the
-//! known-valuable mods and their rolls, and the "By value" ranges made from it
+//! known-valuable mods and their rolls, and the "Smart" ranges made from it
 //! (TypeScript's mod-worth.ts). PoE 2's ranges go by the wanted mods of its gear.
 
 use super::rolls::{is_open_bound, round};
@@ -89,7 +89,7 @@ pub fn estimate(stats: &[FilterOrGroup], seed: &[&str], fair: Option<f64>) -> Ve
 /// How far a mod that carries the price drops its min, of the way down its tier.
 const CARRY_SLACK: f64 = 0.3;
 
-/// The range "By value" gives a row, as (min, max).
+/// The range "Smart" gives a row, as (min, max).
 fn range_for(r: &RowRoll, band: WorthBand) -> (Option<f64>, Option<f64>) {
     let (Some(b), Some(better)) = (r.bounds, r.better.filter(|b| *b != 0)) else { return (r.min, r.max) };
     let open = is_open_bound(b.min) || is_open_bound(b.max);
@@ -109,7 +109,7 @@ fn range_for(r: &RowRoll, band: WorthBand) -> (Option<f64>, Option<f64>) {
     }
 }
 
-/// "By value": the mods that carry the price keep close to their roll, the rest
+/// "Smart": the mods that carry the price keep close to their roll, the rest
 /// search any roll of their tier.
 pub fn apply(stats: &mut [FilterOrGroup], worth: &[ModWorth]) {
     // Two rows can share a stat: the last ticked one's change goes to both.
@@ -123,7 +123,7 @@ pub fn apply(stats: &mut [FilterOrGroup], worth: &[ModWorth]) {
     }
 }
 
-/// "By value" in PoE 2: the mods this kind of gear is bought for keep close to their roll, the rest
+/// "Smart" in PoE 2: the mods this kind of gear is bought for keep close to their roll, the rest
 /// search any roll of their tier. They are the ones a new check ticks first, as PoE 2 has no list of
 /// which mod is worth more than another.
 pub fn apply_wanted(stats: &mut [FilterOrGroup], list: &WantedMods) {

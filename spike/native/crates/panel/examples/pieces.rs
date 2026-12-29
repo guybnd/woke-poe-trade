@@ -43,6 +43,13 @@ impl Transport for Saved {
         }
         let file = if req.path.contains("/dense/overviews") { Some("http/poe.ninja/poe1/api/economy/current/dense/overviews.json".to_owned()) }
             else if req.path.starts_with("/poe2") && !req.path.contains("/details") { req.path.split("type=").nth(1).and_then(|k| k.split('&').next()).map(|k| format!("poe2-ninja/{k}.json")) } else { None };
+        // Lineage gems and what opens a boss, from the prices another test reads.
+        if let Some(ns) = [("type=LineageSupportGems", "GEM "), ("type=Fragments", "ITEM ")].iter().find(|(t, _)| req.path.starts_with("/poe2") && req.path.contains(t)).map(|k| k.1) {
+            let all: Value = serde_json::from_slice(&std::fs::read(self.fixtures.join("price-readers/poe2.json")).unwrap()).unwrap();
+            let rows: Vec<(&str, f64)> = all.as_object().unwrap().iter().filter_map(|(k, v)| Some((k.strip_prefix(ns)?, v.as_f64().or(v["tip"].as_f64())?))).filter(|(n, _)| ns == "GEM " || n.ends_with(" Fragment")).collect();
+            return ok(json!({ "core": { "items": [], "rates": { "chaos": 14.05, "exalted": 404.3 }, "primary": "divine" }, "items": rows.iter().map(|(n, _)| json!({ "id": n, "name": n })).collect::<Vec<_>>(),
+                "lines": rows.iter().map(|(n, c)| json!({ "id": n, "primaryValue": c / 14.05 })).collect::<Vec<_>>() }));
+        }
         match file.and_then(|f| std::fs::read(self.fixtures.join(f)).ok()) {
             Some(body) => Ok(Response { status: 200, headers, body }),
             None => Ok(Response { status: 404, ..Default::default() }),
@@ -135,6 +142,9 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
     add("poe1-warrant-open", Poe1, WARRANT.into(), &["click=Shield Crush", "click=Faster Attacks", "fold=Not"], 900);
     add("poe2-runes", Poe2, read("poe2/HighDamageRareItem.txt"), &["hidden"], 900);
     add("poe1-side-step", Poe1, read("items/unique-carcass-jack-6l.txt"), &[], 1500);
+    let fragment = "Item Class: Stackable Currency\nRarity: Currency\nWeathered Crisis Fragment\n--------\nStack Size: 1/10";
+    for n in ["poe2-side-step-fragment", "poe2-side-step-fragment-why"] { add(n, Poe2, fragment.into(), &[], 1500) }
+    for n in ["poe2-side-step-lineage", "poe2-side-step-lineage-tip"] { add(n, Poe2, read("poe2/LineageSupportGem.txt").replace("Ahn's Citadel", "Kaom's Madness"), &[], 1500) }
     add("poe1-side-step-open", Poe1, read("items/unique-carcass-jack-6l.txt"), &[], 1500);
     for s in &mut all {
         if s.name.contains("runes") {
@@ -142,6 +152,7 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
             (s.mouse, s.size) = (at.or(Some(if s.game == Poe1 { (250., 152.) } else { (415., 188.) })), (980., 900.));
         }
         if s.name.contains("side-step") { s.size = (822., 900.) }
+        match s.name { "poe2-side-step-fragment-why" => s.mouse = Some((614., 545.)), "poe2-side-step-lineage-tip" => s.mouse = Some((638., 109.)), _ => {} }
         if s.name.contains("slow") || s.name.contains("no-answer") { s.site = Site::Silent }
         if s.name.ends_with("card") { (s.card, s.size) = (true, (460., 420.)) }
         if s.name.ends_with("tiers") {

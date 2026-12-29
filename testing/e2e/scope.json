@@ -1607,7 +1607,6 @@
   "native-setup.spec.ts": [],
   "native-play-keys.spec.ts": [],
   "native-sites.spec.ts": [],
-  "native-tool-names.spec.ts": [],
   "native-window-place.spec.ts": [],
   "saved-empty.spec.ts": []
  }

@@ -11,8 +11,7 @@ use crate::site::name as site_name;
 use crate::starters::{most, patch};
 use crate::text::can_negate;
 use form::Form;
-use futures::StreamExt;
-use gpui::{AnyElement, App, ClickEvent, ClipboardItem, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, ScrollHandle, SharedString, Task, Window, div, point, prelude::*, px, relative};
+use gpui::{AnyElement, App, ClickEvent, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, ScrollHandle, SharedString, Task, Window, div, point, prelude::*, px, relative};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
@@ -31,10 +30,9 @@ use woke_ui::parts::states::{chip, empty_with, no_match};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{button, picture, tip, tip_acts};
-use woke_window::{At, Body, Head, Say, Spec, Tall};
+use woke_window::{At, Body, Head, Say, Spec, Tall, follow_with, pass_on};
 
-/// How long the frame shows a note, and Copy its tick.
-const NOTE: Duration = Duration::from_millis(5200);
+/// How long Copy shows its tick.
 const COPIED: Duration = Duration::from_millis(1200);
 /// So much of a search is on one line of its row, about.
 const LINE_LETTERS: usize = 38;
@@ -64,8 +62,7 @@ impl Focusable for RegexWindow { fn focus_handle(&self, _: &App) -> FocusHandle 
 
 impl RegexWindow {
     pub fn new(at: At, feature: Handle<Regexes>, w: &mut Window, cx: &mut Context<Self>) -> RegexWindow {
-        let mut rings = feature.watch();
-        cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
+        follow_with(&feature, cx, Self::hear);
         let filter = cx.new(|cx| Field::new("Filter by name, tag, category…", w, cx));
         cx.subscribe(&filter, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.saved.filtered(); cx.notify() }).detach();
         let saved = SavedTree::new(&at.popups, w, cx);
@@ -81,12 +78,7 @@ impl RegexWindow {
             self.put = n;
             if s.library.get(id).is_some_and(|r| !r.found(self.filter.read(cx).text())) { self.typed("", cx) }
         }
-        let Some(note) = s.note.clone().filter(|n| n.n != self.told) else { return };
-        self.told = note.n;
-        let (n, feature) = (note.n, self.feature.clone());
-        cx.emit(Say::Note(note.text.into(), note.undo.then(|| on(move |(), _: &mut Window, _: &mut App| feature.act(Do::Undo(n))))));
-        let feature = self.feature.clone();
-        cx.spawn(async move |_, cx| { cx.background_executor().timer(NOTE).await; feature.act(Do::NoteOver(n)) }).detach();
+        pass_on(s.note.clone(), &mut self.told, &self.feature, Do::Undo, Do::NoteOver, cx);
     }
     fn typed(&mut self, words: &str, cx: &mut Context<Self>) {
         self.filter.update(cx, |f, cx| f.set(words.to_string(), cx));
@@ -96,7 +88,7 @@ impl RegexWindow {
     /// The searches as the game takes them go to the clipboard, a line each.
     fn copy(&mut self, ids: &[i64], cx: &mut Context<Self>) {
         let Some(s) = self.state() else { return };
-        cx.write_to_clipboard(ClipboardItem::new_string(s.library.lines(ids)));
+        if !woke_ui::copy(s.library.lines(ids), cx) { return self.feature.act(Do::Say(woke_ui::NOT_COPIED.into())) }
         let [id] = ids else { return };
         self.copied = Some((*id, cx.spawn(async move |this, cx| { cx.background_executor().timer(COPIED).await; let _ = this.update(cx, |this, cx| { this.copied = None; cx.notify() }); })));
         cx.notify();

@@ -42,7 +42,7 @@ Load `artifact-capabilities` and give the page the `db` capability.
 
 ## Before you publish
 
-1. Save the source in a scratch folder outside the repo (on Guy's PC, `E:\Git\woke\scratch\<topic>\mockup.html`).
+1. Save the source in your session's scratchpad (`<topic>/mockup.html`), outside the repo.
 2. Run `node .claude/skills/pick-page/scripts/pick-check.mjs <file>` so every option gets clicked, and fix any failure. Screenshot it with `node .claude/skills/pick-page/scripts/shot.mjs` and look at the picture. Check every option renders and the styles loaded.
 3. Read it as Guy would: for each section, could he pick well without asking a question? If not, add the missing explanation or example.
 4. Publish, then click one pick yourself and confirm it with `ArtifactData list choice`. Clear your test pick.

@@ -1,0 +1,45 @@
+# What `node tools/check.mjs` draws: name | game | item | height | steps, as Panel::show takes them.
+# The item: a file of testing/fixtures without .txt, or name: and what Ctrl search calls it.
+p1-plain | poe1 | items/rare-body-armour-tiers | 1000
+p1-menu | poe1 | items/rare-body-armour-tiers | 1000 | menu=Life
+p1-add-list | poe1 | items/rare-body-armour-tiers | 1200 | type=maximum life
+p1-groups | poe1 | items/rare-body-armour-tiers | 1200 | add=maximum life | group=Count | add=fire res | add=cold res
+p1-group-menu | poe1 | items/rare-body-armour-tiers | 1000 | group=open
+p2-menu | poe2 | poe2/HighDamageRareItem | 1000 | menu=Damage
+p2-add-rune | poe2 | poe2/HighDamageRareItem | 1200 | type=iron rune
+p2-add-unusual | poe2 | poe2/HighDamageRareItem | 1200 | type=movement speed
+p2-weighted | poe2 | poe2/HighDamageRareItem | 1200 | add=attack speed | group=Not | add=reflect | group=Weighted sum | add=increased damage
+p2-grip | poe2 | pickers/poe2/grip-of-kulemak | 1000
+p2-grip-list | poe2 | pickers/poe2/grip-of-kulemak | 1000 | pick-type=
+p2-grip-off | poe2 | pickers/poe2/grip-of-kulemak | 1000 | pick-tick=Mana
+# The search box of maps and waystones: blank, filled, its list, a button's menu, a copied one.
+p1-map-blank | poe1 | name:Map | 800
+p2-map-blank | poe2 | name:Waystone (Tier 15) | 800
+p1-map-filled | poe1 | name:Map | 1000 | map=goal=Maps | map=has=Hexproof | map=not=Chilled Ground | map=not=Burning Ground | map=save=Mine
+p2-map-filled | poe2 | name:Waystone (Tier 15) | 1000 | map=goal=Rarity | map=has=Monster Damage Penetrates | map=not=Chilled Ground | map=not=Ignited Ground | map=save=Mine
+p1-map-list | poe1 | name:Map | 1000 | map=not=Chilled Ground | map=list=
+p2-map-list | poe2 | name:Waystone (Tier 15) | 1000 | map=not=Chilled Ground | map=list=
+p1-map-menu | poe1 | name:Map | 800 | map=save=Mine | map=farm-menu=Mine
+p2-map-menu | poe2 | name:Waystone (Tier 15) | 800 | map=replace=Rarity | map=farm-menu=Rarity
+p1-map-copied | poe1 | items/map-rare-t16-deadly | 1200 | map=goal=Currency
+p2-map-copied | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=goal=Rarity
+p1-map-many | poe1 | name:Map | 800 | map=many | map=kinds
+p1-map-bad | poe1 | items/map-rare-t16-deadly | 1200 | map=bad=Hexproof
+p2-map-numbers | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=min=Stones 100 | map=save=Juicy 16s | map=min=Rarity 60 | map=save=Cheap runs
+p2-map-sort | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=list | map=sort=Pack
+# The number tiles: their icons, and words only where there is room.
+p2-tablet | poe2 | poe2/TabletRareRemnant | 1000
+p2-tablet-any | poe2 | poe2/TabletRareRemnant | 1200 | map=any=Pack Size | map=any=Rarity of Items | map=any=Quantity of Waystones | map=need=2 | map=list
+p1-tiles-shield | poe1 | items/rare-shield-fractured-res | 1000
+p1-tiles-armour | poe1 | items/rare-body-armour-ar-ev-es | 1000
+# A weapon starts with one DPS row and no filler; its header is two lines high, its numbers one where they fit.
+p1-weapon | poe1 | items/rare-sword-ele-chaos | 1000
+p2-weapon | poe2 | pictures/poe2-trap | 1000
+p2-weapon-runes | poe2 | poe2/BowThreeAugments | 1000
+p1-mods-folded | poe1 | items/rare-ring | 500 | mods-fold
+p1-as-base | poe1 | items/rare-ring | 1000 | base
+p2-hidden | poe2 | poe2/RareBuckler | 1100 | hidden
+p1-past-list | poe1 | items/rare-ring | 760 | past
+p1-past-preview | poe1 | items/rare-ring | 900 | past | point 0
+p1-past-settled | poe1 | items/rare-ring | 900 | past | pick 0
+p2-past-settled | poe2 | poe2/RareItem | 900 | past | pick 0

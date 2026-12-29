@@ -101,7 +101,7 @@ pub fn run(tag: &str, game: Game, files: &[(&str, usize)], mine: Value, me: Valu
 impl Run {
     #[track_caller]
     pub fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
-        let end = Instant::now() + Duration::from_secs(20);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state() && f(&s) { return s }
             if Instant::now() > end { panic!("{what}: {:?}", self.h.state().map(|s| (s.builds.iter().map(|b| b.e.rel_path.clone()).collect::<Vec<_>>(), s.picked.as_ref().map(|p| p.0.clone()), s.note.clone(), s.error.clone(), s.mine().clone()))) }

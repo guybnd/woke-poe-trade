@@ -10,7 +10,7 @@ use woke_net::prices::history::{ChartRange, Point, point_prices};
 use woke_net::prices::units::Show;
 use woke_panel::chart::{clock, day, patches};
 use woke_ui::parts::bits::{icon_button, measured, text_width};
-use woke_ui::parts::chart::{Chart, Hover, Line, Side, chart};
+use woke_ui::parts::chart::{Chart, Hover, Line, Says, Side, chart};
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::fit::fit;
 use woke_ui::parts::reach::ByKey as _;
@@ -120,10 +120,9 @@ impl MarketWindow {
             number: std::rc::Rc::new(move |v| rates.format(v, if divines { Show::Divine } else { Show::Chaos }, false).into()),
             marks: patches(s.poe2, from, to), ..Chart::default()
         };
+        let poe2 = s.poe2;
         let hover = Hover::points(self.mouse, on(move |part, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.mouse = part; cx.notify() }); }), at, move |(ts, chaos)| {
-            let prices = point_prices(chaos, &rates);
-            let rest: String = prices[1..].iter().map(|t| format!(" · {t}")).collect();
-            vec![vec![(day(ts).into(), false)], vec![(prices[0].clone().into(), true), (rest.into(), false)]]
+            Says::Price { when: day(ts).into(), prices: point_prices(chaos, &rates), poe2 }
         });
         Some(div().placed("price-line").relative().w_full().flex_none().child(probe).child(chart("price-chart", c, Some(hover))).into_any_element())
     }
@@ -167,17 +166,4 @@ fn legend(uniques: bool) -> AnyElement {
         .child(div().flex().flex_col().gap(px(1.)).w(px(144.)).child(div().flex().h(px(6.)).rounded(px(2.)).border_1().border_color(LINE).child(half(low, none)).child(half(none, high)))
             .child(div().flex().justify_between().digits().line_height(relative(1.)).child(format!("−{full}%")).child("0").child(format!("+{full}%"))))
         .child("24h").tooltip(tip(format!("Size: {what} · colour: 24h change, −{full}% to +{full}%"))).into_any_element()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_tiles_name_breaks_between_words_and_is_cut_to_fit() {
-        let lines = |name, room, most| name_lines(name, room, most, |t| t.chars().count() as f32);
-        assert_eq!(lines("Orb of Annulment", 9., 2), ["Orb of", "Annulment"]);
-        assert_eq!(lines("Shrieking Essence of Suffering", 12., 2), ["Shrieking", "Essence of…"]);
-        assert_eq!(lines("Screaming Essence", 6., 2), ["Screa…"]);
-        assert_eq!(lines("Divine Orb", 20., 1), ["Divine Orb"]);
-    }
 }

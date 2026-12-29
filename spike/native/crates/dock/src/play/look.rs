@@ -47,6 +47,8 @@ pub struct Look {
     pub art: Option<String>,
     pub icon: String,
     pub badge: Option<String>,
+    /// A price in the badge's place, with its coin: "4 div".
+    pub price: Option<String>,
     pub tone: Tone,
     pub led: Option<Led>,
     /// Its card goes inside this one's while that's in the row.

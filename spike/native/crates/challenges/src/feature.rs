@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_base::text::trim;
-use woke_feature::{Cx, Feature};
+use woke_feature::{Cx, Feature, Lane};
 use woke_window::place::move_size;
 
 /// How wide the window is without the guide.
@@ -68,6 +68,8 @@ pub struct Challenges {
     /// Its entry in the settings, as last read.
     tool: Value,
     account: String,
+    /// Who is signed in to pathofexile.com: read where Settings has no other name.
+    signed: String,
     guide: Vec<Told>,
     profile: Option<Vec<Reached>>,
     merged: Arc<Merged>,
@@ -87,7 +89,8 @@ impl Challenges {
     fn read(&mut self, cx: &mut Cx<Self>) {
         if !cx.tool(KIND)["wokeSizes"]["guide"].is_null() { cx.change_tool(KIND, |w| { move_size(w, "guide", Some(LIST.into())); }) }
         let all = cx.settings();
-        let (tool, account) = (cx.tool(KIND), trim(all["accountName"].as_str().unwrap_or("")).to_string());
+        let typed = trim(all["accountName"].as_str().unwrap_or(""));
+        let (tool, account) = (cx.tool(KIND), if typed.is_empty() { &self.signed } else { typed }.to_string());
         if account != self.account {
             // What another account reached isn't yours.
             (self.profile, self.reads, self.problem, self.fresh, self.ticks) = (None, None, None, false, None);
@@ -105,6 +108,12 @@ impl Challenges {
             self.tool = tool;
             cx.changed();
         }
+    }
+    fn signed_is(&mut self, who: &Value, cx: &mut Cx<Self>) {
+        let who = who["account"].as_str().unwrap_or("");
+        if self.signed == who { return }
+        self.signed = who.into();
+        self.read(cx)
     }
     fn merge(&mut self, cx: &mut Cx<Self>) {
         self.merged = Arc::new(progress::merge(&self.guide, self.profile.as_deref()));
@@ -169,7 +178,11 @@ impl Feature for Challenges {
             problem: self.problem.clone(), reads: self.reads.as_ref().map(|r| (r.url.clone(), r.visit)), ticks: self.ticks.clone(), here: self.here.clone(), hide_done: self.hide_done, hotkey: self.word("hotkey"), title: self.word("wmTitle"),
         }
     }
-    fn start(&mut self, cx: &mut Cx<Self>) { self.read(cx) }
+    fn start(&mut self, cx: &mut Cx<Self>) {
+        self.read(cx);
+        cx.ask_later(Lane::Files, "stash-auth-status", json!({}), |said, me, cx| if let Some(v) = said.ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) { me.signed_is(&v, cx) })
+    }
+    fn told(&mut self, topic: &str, data: &Value, cx: &mut Cx<Self>) { if topic == "stash-reader" { self.signed_is(data, cx) } }
     fn settings(&mut self, cx: &mut Cx<Self>) { self.read(cx) }
     fn tick(&mut self, cx: &mut Cx<Self>) { self.answered(None, cx) }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {

@@ -37,18 +37,18 @@ Every visible change is shown as a mockup before it's built, and Guy answers ins
 The `woke-ship-pr` skill runs this end to end.
 
 1. **Worktree per change.** Never work in the main clone. Never a separate clone.
-2. **Checks.** Steps, commands and time limits: "How a feature is made here" in CLAUDE.md. A pull request to master also needs its required GitHub checks green.
+2. **Checks.** Steps, commands and time limits: "How a feature is made here" in CLAUDE.md. Finished work joins master with `node tools/join.mjs`, without a pull request. Game data that installed apps take from master, and work from the cloud, go by pull request.
 3. **Adversarial review.** A separate reviewer, not the author, does a bug pass on the diff, once, at the end; fix what it finds.
    - Always: new features, bigger changes, and anything touching prices, trade searches, saved settings, sign-in or the updater, even two lines.
    - Not needed: a small fix in one module with a test that failed before and passes now.
    - Exceptions: loot filter PRs run in fast mode, and tiny visual or wording-only fixes (CSS, copy, icons, layout tweaks with no logic change) skip the separate review.
-4. **Notes.** A user-facing note in `release-notes/<branch>.md` (one bullet). A player-facing feature also gets a What's new line in `renderer/src/web/woke/tab-bar/news/<branch>.ts` (rules in CLAUDE.md). Bug fixes and polish get no What's new line.
+4. **Notes.** A user-facing note in `release-notes/<branch>.md` (one bullet). A player-facing feature also gets a What's new line in `renderer/src/web/woke/tab-bar/news/<branch>.ts` (fields in that folder's README). Bug fixes and polish get no What's new line.
 5. **Proof.** The PR body has a `## Proof` section before merge:
    - **Tests:** the ones added or run, by file, and what was checked in PoE 1 and in PoE 2.
    - **Before/after:** for a fix, the new test's failing line from before the fix (write the test first), then passing. For a visible change, pictures from the live preview.
    - **Not shown:** anything that couldn't be proven (needs the real game, live trade site), flagged as open.
-6. **Merge.** The thread that wrote the PR merges it itself once review and checks pass, with a standalone `gh pr merge N -R guybnd/woke-poe-trade --squash`: never chained with `&&` or `;`, never `--admin`. Pushes to master are blocked.
-7. **After merge.** Move the ticket to Done, clean up worktrees with the sweep script, delete the branch on GitHub if it's still there (a native branch joined with `git merge` always is), kill any watchers or servers you started. Report to Guy when it's live, blocked or over its time. Delete throwaway and test branches as soon as you're done with them.
+6. **Merge.** The thread that wrote the PR merges it itself once review and checks pass, with a standalone `gh pr merge N -R guybnd/woke-poe-trade --squash`: never chained with `&&` or `;`, never `--admin`, never on red checks.
+7. **After merge.** Move the ticket to Done, remove your worktree (handbook/guys-setup.md, "Folders"), delete the branch on GitHub if it's still there (a native branch joined with `git merge` always is), kill any watchers or servers you started. Report to Guy when it's live, blocked or over its time. Delete throwaway and test branches as soon as you're done with them.
 
 ### Batch, don't trickle
 

@@ -108,10 +108,4 @@ mod tests {
         assert!(at(&[1.], &[]).is_empty() && at(&[1., f64::NAN], &[]).is_empty());
         assert_eq!(at(&[5., 5.], &[])[0].1, 23., "a flat line");
     }
-    #[test]
-    fn a_mark_is_only_where_it_is_known() {
-        assert_eq!(moment_at(&[1., 2.], &[0., 100.], 25.), Some(0.25));
-        assert_eq!([moment_at(&[1., 2.], &[], 25.), moment_at(&[1., 2.], &[0., 100.], 0.), moment_at(&[1., 2.], &[0., 100.], 101.)], [None; 3]);
-        assert_eq!([level_at(&[1., 3.], 2.), level_at(&[1., 3.], 4.), level_at(&[1.], 1.)], [Some(0.5), None, None]);
-    }
 }

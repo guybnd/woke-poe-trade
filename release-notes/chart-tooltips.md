@@ -1,0 +1,1 @@
+- **Price charts:** the box at your mouse shows coins instead of words. On the league view, this league and the last stand one under the other.

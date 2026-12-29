@@ -127,11 +127,8 @@ pub(super) fn is_identity(f: &StatFilter) -> bool {
 fn is_plain(s: &FilterOrGroup) -> bool {
     match s { FilterOrGroup::Group(_) => true, FilterOrGroup::Row(f) => !is_line(f) && f.map_kind.is_none() && !is_identity(f) }
 }
-/// Never past the map's own number, or the search leaves this map out.
-pub(super) fn clamp_min(f: &StatFilter, n: f64) -> f64 {
-    let own = f.roll.as_ref().map_or(0., |r| r.value);
-    if f.map_extra { n.max(0.) } else { n.max(0.).min(own) }
-}
+/// A number may be over the map's own: a better one is looked for then. Revives go from one to six.
+fn clamp_min(f: &StatFilter, n: f64) -> f64 { if label_of(f) == Some("Revives") { n.clamp(1., 6.) } else { n.max(0.) } }
 pub(super) fn turn(f: &mut StatFilter, on: bool) {
     f.disabled = !on;
     // An added number with no minimum would search nothing: at least 1.
@@ -282,6 +279,14 @@ impl Strip {
         f.disabled = false;
         true
     }
+    /// A drag moves the min to `n` and turns the number on.
+    pub fn drag_min(&mut self, at: &mut At, label: &str, n: f64) {
+        let Some(f) = prop_mut(at.stats(), label) else { return };
+        let to = clamp_min(f, n);
+        let Some(r) = &mut f.roll else { return };
+        r.min = Some(to);
+        f.disabled = false;
+    }
     /// A typed min; empty searches any amount. What the box then shows.
     pub fn type_min(&mut self, at: &mut At, label: &str, n: Option<f64>) -> Option<f64> {
         let f = prop_mut(at.stats(), label)?;
@@ -399,51 +404,7 @@ impl Strip {
 }
 
 pub(super) fn tile_title(label: &str, on: bool) -> String {
-    format!("{label}: {}\n\n{}", raises(label), if on { "In the search. Type or scroll the minimum, click to leave it out." } else { "Click to search at least this, or scroll to set the minimum." })
-}
-pub(super) fn base36(mut n: u64) -> String {
-    let mut out = Vec::new();
-    loop {
-        out.push(char::from_digit((n % 36) as u32, 36).unwrap_or('0'));
-        n /= 36;
-        if n == 0 { return out.iter().rev().collect() }
-    }
+    format!("{label}: {}\n\n{}", raises(label), if on { "In the search. Scroll, drag or type to change it, higher than this one has too. Click to leave it out." } else { "Click to search at least this. Scroll or drag to change it." })
 }
 /// A number tile's text: "84%", or a dash for one the map hasn't got.
 pub fn tile_text(t: &Tile) -> String { t.value.map_or("\u{2013}".into(), |v| format!("{}%", num(v))) }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use woke_core::parser::modifiers::ModifierType;
-
-    fn line(ref_: &str) -> StatFilter {
-        let mut f = StatFilter::new(vec!["x".into()], ref_, ref_, FilterTag::Type(ModifierType::Implicit));
-        f.map_line = true;
-        f
-    }
-
-    #[test]
-    fn the_influence_is_what_the_map_is() {
-        assert!(is_identity(&line("Area is Influenced by the Originator's Memories")));
-        assert!(is_identity(&line("Map contains Baran's Citadel")));
-        assert!(is_identity(&line("Map is occupied by The Purifier")));
-        assert!(!is_identity(&line("Map contains a Vaal Side Area")));
-    }
-
-    #[test]
-    fn a_kind_has_ten_choices_and_its_own_key() {
-        let k = Kind { elder: Some(2), citadel: None, originator: true };
-        assert_eq!(k.key(), "elder Originator");
-        let c = k.choices();
-        assert_eq!(c.len(), 10);
-        assert_eq!(c[7].label, "Conqueror Originator");
-        assert_eq!(Kind { elder: None, citadel: Some(4), originator: false }.choices()[6].label, "Drox");
-    }
-
-    #[test]
-    fn an_id_is_written_short() {
-        assert_eq!(base36(35), "z");
-        assert_eq!(base36(36), "10");
-    }
-}

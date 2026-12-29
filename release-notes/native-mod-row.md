@@ -1,0 +1,1 @@
+- Price check: the buttons above the mods are now a slim line of the mod box, always in the same place and never over the numbers. Near is now Mine and By value is Smart, on items that have them. As base moved up beside Not corrupted, and hidden filters open from the end of the list.

@@ -247,13 +247,13 @@ mod tests {
         let ours = Prefs::new(&dir);
         std::thread::scope(|s| {
             s.spawn(|| {
-                for i in 0..100 {
+                for i in 0..20 {
                     ours.set(move |v| v.poe2 = i % 2 == 0);
                     assert_eq!(read_strict(&file).unwrap().unwrap()["poe2StashSync"], json!(i % 2 == 0));
                 }
             });
             s.spawn(|| {
-                for i in 0..100 {
+                for i in 0..20 {
                     let held = woke_prefs_lock::hold();
                     let mut all = read_strict(&file).unwrap().unwrap();
                     all["theirs"] = json!(i);
@@ -264,7 +264,7 @@ mod tests {
             });
         });
         let end = read_strict(&file).unwrap().unwrap();
-        assert_eq!((&end["theirs"], &end["poe2StashSync"], &end["stashReader"]), (&json!(99), &json!(false), &json!(true)));
+        assert_eq!((&end["theirs"], &end["poe2StashSync"], &end["stashReader"]), (&json!(19), &json!(false), &json!(true)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

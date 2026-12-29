@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, LazyLock};
+use woke_base::text::base36;
 use woke_net::js;
 use woke_net::prices::book::{PriceBook, Query};
 use woke_net::prices::cards::{DeckCard, DeckSession, STACKED_DECK, own_average};
@@ -92,11 +93,6 @@ impl Live {
             deck_chaos: self.deck_chaos.or(prices.deck), divine: self.divine.or(prices.divine), cards, draws: self.draws.clone(), edits: self.edits.clone(), rest: Map::new(),
         }
     }
-}
-fn base36(mut n: u64) -> String {
-    let mut out = vec![];
-    loop { out.push(char::from_digit((n % 36) as u32, 36).unwrap_or('0')); n /= 36; if n == 0 { break } }
-    out.iter().rev().collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

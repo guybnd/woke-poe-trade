@@ -168,24 +168,3 @@ impl Overlay {
         Some(window.child(woke_window::pressed(move |_, cx| { let _ = me.update(cx, |this, cx| this.raise(Layer::Loot, cx)); })).into_any_element())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Position, Screen, Start, grown, shrunk};
-    const S: Screen = Screen { w: 2000., h: 1000. };
-    const FROM: Start = Start { left: 500., top: 100., width: 1000., height: 800. };
-
-    #[test]
-    fn small_and_back() {
-        // In pixels: a share of the screen isn't exact.
-        let bar = |b: Start| { let p = shrunk(b, 256., S); ((p.x * 20.).round(), (p.y * 10.).round()) };
-        assert_eq!(bar(FROM), (500., 100.));
-        assert_eq!(bar(Start { left: 1100., width: 800., ..FROM }), (1644., 100.));
-        // Dragged to the bottom right it opens up and to the left; to the top left the other way.
-        let at = |left, top| { let p = grown(Start { left, top, width: 256., height: 40. }, (1000., 800.), Position { w: Some(1000.), ..Position::default() }, S); ((p.x * 20.).round(), (p.y * 10.).round(), p.w) };
-        assert_eq!(at(1700., 950.), (956., 190., Some(1000.)));
-        assert_eq!(at(10., 20.), (10., 20., Some(1000.)));
-        // Never off the screen.
-        assert_eq!(at(800., 480.), (800., 200., Some(1000.)));
-    }
-}

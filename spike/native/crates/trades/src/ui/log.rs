@@ -22,16 +22,13 @@ const MOST: usize = 200;
 /// The day on this PC's calendar, counted from 1970.
 fn day_of(at: i64) -> i64 { let (y, m, d) = woke_clock::local_date(at); days_from_civil(y, m, d) }
 /// "09:05" on this PC's clock.
-pub fn clock(at: i64) -> String { let (h, m) = woke_clock::time_of_day(at); format!("{h:02}:{m:02}") }
+pub use woke_clock::time_text as clock;
 /// "Today", "Yesterday", "Tue, Dec 22".
 fn name_of(day: i64, today: i64) -> String {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    // 1970 began on a Thursday.
-    const DAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
     if day == today { return "Today".into() }
     if day == today - 1 { return "Yesterday".into() }
     let (_, m, d) = civil_from_days(day);
-    format!("{}, {} {d}", DAYS[day.rem_euclid(7) as usize], MONTHS[(m - 1) as usize])
+    format!("{}, {} {d}", woke_base::time::weekday(day), woke_base::time::MONTHS[(m - 1) as usize])
 }
 
 fn sum(s: &Shown, chaos: f64) -> String { s.rates.price(chaos) }
@@ -92,15 +89,4 @@ pub fn page(s: &Shown, popups: &Entity<Popups>, tell: &Tell) -> Vec<AnyElement> 
         out.extend(s.sales[d.trades].iter().map(|x| sale(s, x, popups, tell)));
     }
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn days_have_their_names() {
-        let today = days_from_civil(2026, 12, 24);
-        assert_eq!([0, 1, 2, 9].map(|n| name_of(today - n, today)), ["Today", "Yesterday", "Tue, Dec 22", "Tue, Dec 15"]);
-        assert_eq!(name_of(days_from_civil(1969, 12, 31), today), "Wed, Dec 31");
-    }
 }

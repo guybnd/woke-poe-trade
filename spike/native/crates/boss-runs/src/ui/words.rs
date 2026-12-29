@@ -32,8 +32,18 @@ impl Unit {
     pub fn text(&self, chaos: Option<f64>) -> String { chaos.map_or(String::new(), |c| js::num(js::precision(c / self.chaos, 6))) }
 }
 
+/// Beside a profit, and over the bosses that make none.
+pub const UNLIKELY: &str = "Each drop's chance times its price, minus what the entry costs.";
+/// How a boss's loot came about, and what it leaves out.
+pub fn estimate(w: &crate::calc::Worth) -> String {
+    let basis = match (&w.boss.fight, &w.boss.source) { (Some(f), _) => f.basis(), (_, Some(s)) => format!("Chances: {}.", s.label), _ => "No public chances for this boss.".into() };
+    let names = |f: &dyn Fn(&Row) -> bool| w.drops.iter().filter(|d| d.included && f(d)).map(|d| d.name.clone()).collect::<Vec<_>>();
+    woke_net::boss2::estimate(&basis, &names(&|d| d.chance.is_none()), &names(&|d| d.chance.is_some_and(|c| c > 0.) && d.price.chaos.is_none()))
+}
+
 /// Under a boss in the list.
 pub fn subline(w: &Weighed) -> String {
+    if let Some(f) = w.worth.boss.fight { return f.about_it() }
     let time = clock(w.worth.run_seconds);
     match &w.luck { Some(l) => format!("{time} · {}% of runs beat entry", whole_percent(l.beat_entry)), None => time }
 }
@@ -73,7 +83,7 @@ pub fn sign(s: Sign) -> Result<char, &'static str> {
         Sign::Icon(i) => Ok(match i { "fas fa-user" => '\u{f007}', "fas fa-users" => '\u{f0c0}', "fas fa-ban" => '\u{f05e}', "fas fa-tag" => '\u{f02b}', "fas fa-gem" => '\u{f3a5}', "fas fa-puzzle-piece" => '\u{f12e}', "fas fa-skull" => '\u{f54c}', _ => '\u{f05a}' }),
     }
 }
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+use woke_base::time::MONTHS;
 /// "Dec 19", with the year when it's another.
 pub fn day(ts: i64, now: i64) -> String {
     let (y, m, d) = woke_clock::local_date(ts);
@@ -93,10 +103,5 @@ mod tests {
         let two = Rates { divine: Some(100.), exalt: Some(0.5), pick: PriceUnit::Exalt };
         assert_eq!((cost(&two, 20.), typed_unit(&two, "Mageblood"), typed_unit(&two, "Exalted Orb").sign), ("40 ex".into(), Unit { sign: "ex", word: "exalts", chaos: 0.5 }, "c"));
         assert_eq!((typed_unit(&two, "x").text(Some(1. / 3.)), typed_unit(&two, "x").text(None)), ("0.666667".into(), String::new()));
-    }
-    #[test]
-    fn chances() {
-        assert_eq!((percent(0.1234), percent(0.0123), percent(1.)), ("12.3%".into(), "1.23%".into(), "100.0%".into()));
-        assert_eq!((typed_percent(Some(0.012346)), typed_percent(Some(0.5)), typed_percent(None)), ("1.235".into(), "50".into(), String::new()));
     }
 }

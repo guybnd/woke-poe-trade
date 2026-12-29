@@ -535,12 +535,6 @@ fn head_word(head: &[&str], key: &str) -> Option<Str> {
     })
 }
 
-/// The `#TYPE:` word of a filter's text.
-pub fn strictness_of(text: &str) -> Option<Str> {
-    let lines: Vec<&str> = text.lines().take(60).collect();
-    head_word(&lines, "TYPE:")
-}
-
 // ---- writing -----------------------------------------------------------------
 
 const BARE_KEYS: [&str; 26] = [

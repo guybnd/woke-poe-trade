@@ -4,7 +4,7 @@ use woke_base::place::Sides;
 use super::{Checked, Open, Overlay, Shown};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
-use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, point, px, size, prelude::*};
+use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
 use woke_panel::Edge;
 use woke_ui::tips;
@@ -42,6 +42,10 @@ impl Overlay {
         let real = |v: f64| (v * scale) as i32;
         Rect { x: self.rect.x + real(f.left), y: self.rect.y + real(f.top), w: real(f.width), h: real(f.tallest(self.screen())) }
     }
+    fn real(&self, b: gpui::Bounds<Pixels>) -> Rect {
+        let real = |v: Pixels| (f32::from(v) * self.scale) as i32;
+        Rect { x: self.rect.x + real(b.origin.x), y: self.rect.y + real(b.origin.y), w: real(b.size.width), h: real(b.size.height) }
+    }
     /// The window as it is drawn, which on a short check is less.
     pub(super) fn ground(&self, right: bool) -> Rect {
         let drawn = (f32::from(self.drawn.get().size.height) * self.scale) as i32;
@@ -58,6 +62,8 @@ impl Overlay {
         let at = match &self.open { Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) if (self.pinned || self.leaves) && !self.covered => Some(self.ground(*right)), _ => None };
         // An open menu counts as the window, wherever it reaches.
         let at = at.map(|r| self.check_menu.map_or(r, |m| r.with(m)));
+        // So does the list of past searches, with the gap up to it.
+        let at = at.map(|r| if self.past.is_some() { let b = self.beside_drawn.get(); r.with(self.real(b)) } else { r });
         platform::send(Cmd::Zone(at));
         self.check_area(at.filter(|_| self.rest.takes()));
     }
@@ -83,8 +89,7 @@ impl Overlay {
         // Where it will be, so the first drawing is already right.
         // The window counts in its own pixels.
         let z = self.check_zoom();
-        let at = gpui::bounds(point(px(f.left as f32 / z), px(f.top as f32 / z)), size(px(f.width as f32 / z), px(0.)));
-        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.update, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, update, key, craft, font) });
+        view.frame(cx, |v| { v.will_stand(f.left as f32 / z, f.top as f32 / z, f.width as f32 / z); (v.width, v.tall, v.moved, v.banner, v.update, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, update, key, craft, font) });
         self.menu_moved(cx);
         cx.notify();
     }

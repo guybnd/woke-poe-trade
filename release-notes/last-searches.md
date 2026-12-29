@@ -1,0 +1,2 @@
+- **Price check:** your last searches have an icon among those you see while playing. It comes with your first search and shows the item and its price. Point at it for the last five, and click one to open it as it was, without asking the trade site. The × takes it away until you search again.
+- **Price check:** the window grows out of the item you check, or out of that icon. Settings with animations off show it at once.
