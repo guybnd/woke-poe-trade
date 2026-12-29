@@ -90,18 +90,26 @@ impl SearchBox {
         let mut out = self.title_or_none(e, None, d);
         let titled = !out.is_empty();
         let table = d.is_some_and(|d| d.priced.is_some());
-        if let Some(d) = d.filter(|d| d.has_table()) { out.push(self.price_rows(d, room, w, cx)); out.extend(d.conv.as_ref().map(|v| self.conv(v, e))) }
         let own = d.and_then(|d| self.own_tip(e, d, room, w, cx));
+        let has_own = own.is_some();
+        out.extend(own);
+        if let Some(d) = d.filter(|d| d.has_prices()) { out.extend(self.prices(d, room, w, cx)); out.extend(d.conv.as_ref().map(|v| self.conv(v, e))) }
+        // Under the tooltip, why it has no price stands in the middle too.
+        let why = c.sections.first().and_then(|s| s.rows.iter().find(|r| r.label == NINJA && r.chaos.is_none())).and_then(|r| r.value.clone()).filter(|_| has_own && !table);
+        let told = why.is_some();
+        if let Some(t) = why.map(|t| if t == "Not listed" { format!("{t} on {NINJA}") } else { t }).filter(|t| !(t.starts_with("Not listed") && d.is_some_and(|d| d.asks()))) {
+            out.push(div().flex_none().mt(px(12.)).text_center().text_color(DIM).child(t).into_any_element());
+        }
         // What the table and the tooltip already say isn't said again.
-        let sections: Vec<(usize, Section)> = c.sections.iter().enumerate().filter_map(|(i, s)| Some((i, unsaid(i, s, table, d.filter(|_| own.is_some()))?))).collect();
+        let sections: Vec<(usize, Section)> = c.sections.iter().enumerate().filter_map(|(i, s)| Some((i, unsaid(i, s, table || told, d.filter(|_| has_own))?))).collect();
         let price = |s: &Section| s.rows.first().is_some_and(|r| r.label == NINJA);
-        // With no table its price still comes before the tooltip.
-        let (mut own, mut under) = (own, d.and_then(|d| self.unique(d.unique.as_ref()?, d, e, cx)));
+        // With no price of its own, what says so comes before what stands under the tooltip.
+        let mut under = d.and_then(|d| self.unique(d.unique.as_ref()?, d, e, cx));
         let mut priced = out.len() > usize::from(titled);
         let level = c.sections.iter().find_map(|s| s.tip.as_ref()).filter(|t| t.own.is_none()).and_then(|t| self.gem(&t.name, room, w, cx)).and_then(|v| v.read(cx).level());
         for (i, s) in &sections {
             let i = *i;
-            if !price(s) && let Some(t) = own.take() { out.push(t); out.extend(under.take()); priced = true }
+            if !price(s) && let Some(t) = under.take() { out.push(t); priced = true }
             let mut part = div().flex().flex_col().flex_none().when(i > 0 || priced, |d| d.mt(px(8.))).children(s.label.as_ref().map(|l| caps(l.clone()).flex_none().pb(px(2.)).border_b_1().border_color(LINE)));
             // Margins that meet count once: the title's or the section's with its first words', and the last words' with a table's.
             let more = !s.rows.is_empty() || s.table.as_ref().is_some_and(|t| t.numeric);
@@ -118,7 +126,6 @@ impl SearchBox {
             part = part.children(s.sort.as_ref().map(|t| self.sort(i, t, cx)));
             out.push(part.into_any_element());
         }
-        out.extend(own);
         out.extend(under);
         out
     }

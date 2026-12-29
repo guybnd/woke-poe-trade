@@ -3,7 +3,7 @@ use crate::SearchBox;
 use crate::acts::{pin_of, watched};
 use crate::detail::{Altar, Conv, Detail, OnBase, Unique, Whose, amount, is_variant};
 use crate::draw::*;
-use crate::given::{Price, Range, Unid};
+use crate::given::{Price, Range};
 use crate::model::Want;
 use crate::Event;
 use gpui::{AnyElement, ClickEvent, Context, Div, SharedString, Stateful, Window, div, prelude::*, px};
@@ -31,7 +31,7 @@ const CHANGE: f32 = 52.;
 const BUTTONS: f32 = 50.;
 
 /// As wide as an item's tooltip gets here, with what goes under it.
-const OWN: f32 = 460.;
+pub(crate) const OWN: f32 = 460.;
 /// And what stands under it, whose lines are long.
 const UNDER: f32 = 640.;
 
@@ -39,7 +39,7 @@ const UNDER: f32 = 640.;
 pub(crate) struct InPlace { key: (String, Option<String>, Option<String>, u32), view: gpui::AnyView }
 
 /// The share it moved by since then.
-fn since(now: f64, then: Option<f64>) -> Option<f64> { then.filter(|t| *t > 0.).map(|t| now / t - 1.) }
+pub(crate) fn since(now: f64, then: Option<f64>) -> Option<f64> { then.filter(|t| *t > 0.).map(|t| now / t - 1.) }
 /// The item a recipe makes, when it makes a kind of item: "A stack of 5 Orbs of Regret".
 fn made_item(r: &Recipe) -> Option<String> {
     if r.g != "Create Currency Items" || r.r.to_lowercase().contains("random") { return None }
@@ -66,8 +66,8 @@ impl SearchBox {
                 What::Price(p) => {
                     let mut out = self.title_or_none(&e, Some(kind_label(&p.kind, &p.name)), d.as_deref());
                     if let Some(d) = &d {
-                        out.push(self.price_rows(d, room, w, cx));
                         out.extend(self.own_tip(&e, d, room, w, cx));
+                        out.extend(self.prices(d, room, w, cx));
                         out.extend(self.parts(&e, d, w, cx));
                         out.extend(d.conv.as_ref().map(|c| self.conv(c, &e)));
                     }
@@ -76,10 +76,15 @@ impl SearchBox {
                 What::Item(_) => {
                     let mut out = self.title_or_none(&e, None, d.as_deref());
                     if let Some(d) = &d {
-                        let why = self.given.as_ref().map(|g| g.prices_say()).filter(|s| matches!(s.0, Price::Loading | Price::Guesses | Price::None)).map_or("poe.ninja has no saved price for this.".to_string(), |s| format!("{}.", s.1));
-                        out.push(div().text_color(DIM).child(format!("{why} {}", if d.checks { "Price check looks up live listings." } else { "Trade site lists it." })).into_any_element());
-                        if d.has_table() { out.push(div().mt(px(8.)).child(self.price_rows(d, room, w, cx)).into_any_element()) }
-                        out.extend(self.own_tip(&e, d, room, w, cx));
+                        let own = self.own_tip(&e, d, room, w, cx);
+                        let middle = own.is_some();
+                        out.extend(own);
+                        // What trade can be asked for says enough by itself.
+                        if !d.asks() {
+                            let why = self.given.as_ref().map(|g| g.prices_say()).filter(|s| matches!(s.0, Price::Loading | Price::Guesses | Price::None)).map_or("poe.ninja has no saved price for this.".to_string(), |s| format!("{}.", s.1));
+                            out.push(div().when(middle, |d| d.mt(px(12.)).text_center()).text_color(DIM).child(format!("{why} {}", if d.checks { "Price check looks up live listings." } else { "Trade site lists it." })).into_any_element());
+                        }
+                        out.extend(self.prices(d, room, w, cx));
                         out.extend(self.parts(&e, d, w, cx));
                     }
                     out
@@ -158,7 +163,12 @@ impl SearchBox {
     /// What isn't its prices, in the order each kind of row has it.
     fn parts(&self, e: &Entry, d: &Detail, w: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out: Vec<AnyElement> = vec![];
-        let base = (!d.on_base.is_empty()).then(|| self.on_base(&d.on_base, w, cx));
+        let base = (!d.on_base.is_empty()).then(|| {
+            let table = self.on_base(&d.on_base, w, cx);
+            // As wide as the tooltip it stands under.
+            if d.whose.is_none() { return table.into_any_element() }
+            div().flex().flex_none().justify_center().child(table.w_full().max_w(px(OWN))).into_any_element()
+        });
         let unique = d.unique.as_ref().and_then(|u| self.unique(u, d, e, cx));
         if matches!(e.what, What::Item(_)) { out.extend(base); out.extend(unique) } else { out.extend(unique); out.extend(base) }
         out.extend(d.altar.as_ref().map(|a| self.altar(a, cx)));
@@ -174,17 +184,16 @@ impl SearchBox {
         (range, room > if range.is_some() { NARROW_RANGE } else { NARROW } * woke_ui::look::widened())
     }
     /// As wide as its longest name and its numbers need: they stand beside each other.
-    fn table_width(&self, d: &Detail, room: f32, trade: &[(String, AnyElement)], w: &Window) -> f32 {
+    fn table_width(&self, d: &Detail, room: f32, w: &Window) -> f32 {
         let (range, past) = self.columns(room);
         let size = f32::from(MD) * gpui::text_scale();
-        let names = d.lines.iter().map(|l| text_width(&l.label, BODY, size, w) + if l.doubt.is_some() { 20. } else { 0. }).chain(trade.iter().map(|t| text_width(&t.0, BODY, size, w))).fold(110., f32::max);
+        let names = d.lines.iter().map(|l| text_width(&l.label, BODY, size, w) + if l.doubt.is_some() { 20. } else { 0. }).fold(110., f32::max);
         let (cells, changes) = (1 + if past { 2 + usize::from(range.is_some()) } else { 0 }, 2 + usize::from(range.is_some()));
         let numbers = wider(cells as f32 * CELL + changes as f32 * CHANGE + BUTTONS).as_f32() + 6. * (cells + changes + 2) as f32;
         (names + 24. + numbers).min(room)
     }
     pub(crate) fn price_rows(&mut self, d: &Detail, room: f32, w: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let trade = self.trade_rows(d, room, cx);
-        let width = self.table_width(d, room, &trade, w);
+        let width = self.table_width(d, room, w);
         let (money, (range, past)) = (self.money(), self.columns(room));
         let word = |t: &'static str, n: f32| cell(n).child(caps(t));
         let says = |id: &'static str, n: f32, text: String, r: Range| cell(n).id(id).tooltip(tip(format!("{}, from the prices this app saves about every 30 minutes (the Market window's range)", r.long))).child(caps(text));
@@ -194,7 +203,7 @@ impl SearchBox {
         let lines = self.lines();
         let versions = d.unique.as_ref().filter(|u| u.variants.len() > 1);
         let shown = versions.and_then(|u| self.shown(u)).and_then(|v| v.name.clone()).or_else(|| self.gem_version(d, self.variant.as_deref()).filter(|_| matches!(d.whose, Some(Whose::Gem(_))) && d.lines.len() > 1));
-        // The row under the pointer shows that version's tooltip, and a click keeps it.
+        // A click shows that version's tooltip over the table. Under the pointer it would move the row away.
         let shows = |sold: &str| match &d.whose {
             Some(Whose::Gem(_)) if d.lines.len() > 1 => Some(sold.to_string()),
             _ => versions?.variants.iter().filter_map(|v| v.name.clone()).find(|n| is_variant(sold, n)),
@@ -211,10 +220,11 @@ impl SearchBox {
                     .tooltip(tip(if on { "Stop watching" } else { "Watch price" })).on_click(cx.listener(move |b, _, _, cx| { cx.stop_propagation(); b.watch(&watch, !on, cx) }))
             });
             let line = row().placed(("price", i));
-            // Its tooltip is under the table already.
-            let line = if d.whose.is_some() { woke_ui::parts::item::with_menu(line, item_of(&of), &self.popups, Vec::new) } else { about(line, &of, &self.popups) };
-            line.when(shown.as_ref().is_some_and(|n| is_variant(&it.variant, n)), |d| d.bg(PANEL_2))
-                .when_some(shows(&it.variant), |d, v| d.cursor_pointer().hover(|s| s.bg(PANEL_2)).on_hover(self.points_at(v.clone(), cx)).on_click(cx.listener(move |b, _, _, cx| { b.variant = Some(v.clone()); cx.notify() })))
+            let on = shown.as_ref().is_some_and(|n| is_variant(&it.variant, n));
+            // Its tooltip is over the table already.
+            let line = if d.whose.is_some() && (on || d.lines.len() == 1) { woke_ui::parts::item::with_menu(line, item_of(&of), &self.popups, Vec::new) } else { about(line, &of, &self.popups) };
+            line.when(on, |d| d.bg(PANEL_2))
+                .when_some(shows(&it.variant), |d, v| d.cursor_pointer().hover(|s| s.bg(PANEL_2)).on_click(cx.listener(move |b, _, _, cx| { b.variant = Some(v.clone()); cx.notify() })))
                 .child(wide().flex().items_center().gap(px(5.)).child(div().min_w_0().truncate().child(l.label.clone()))
                     .children(l.doubt.clone().map(|t| div().placed(("doubt", i)).flex_none().text_color(WARN).child(icon('\u{f071}', XS)).tooltip(tip(t)))))
                 .child(cell(CELL).child(money.price(Some(it.chaos), true)).children(l.thin.as_ref().map(|t| thin(format!("thin {i}"), t))))
@@ -223,42 +233,7 @@ impl SearchBox {
                 .child(cell(CHANGE).child(delta(since(it.chaos, it.d1)))).child(cell(CHANGE).child(delta(since(it.chaos, it.d7))))
                 .child(cell(BUTTONS).gap(px(2.)).child(icon_button(("pin", i), '\u{f08d}', "Pin to compare").when(pinned, |d| d.text_color(ACCENT)).on_click(cx.listener(move |b, _, _, cx| { cx.stop_propagation(); b.pin(&pin, cx) }))).children(star))
         });
-        div().flex().flex_col().flex_none().w(px(width)).child(head).children(rows).children(trade.into_iter().map(|t| t.1)).into_any_element()
-    }
-    /// What only trade prices: its versions, then unidentified copies. Its words too, for how wide the table is.
-    fn trade_rows(&self, d: &Detail, room: f32, cx: &mut Context<Self>) -> Vec<(String, AnyElement)> {
-        let all: Vec<String> = d.versions.iter().map(|v| v.1.clone()).collect();
-        // One click asks for every version: they are there to be compared.
-        let look = format!("Look up each on trade: {} searches, about {} seconds", all.len(), all.len() * 10);
-        let mut rows: Vec<_> = d.versions.iter().enumerate().filter_map(|(i, (label, key))| self.trade_row(("version", i), label, key, "", &all, &look, room, cx)).collect();
-        rows.extend(d.unid.as_ref().and_then(|n| self.trade_row(("unidentified", 0), "Unidentified on trade", n, "unidentified ", std::slice::from_ref(n), "Search trade for unidentified copies", room, cx)));
-        rows
-    }
-    /// `asks`: what a click on its magnifier looks up.
-    #[allow(clippy::too_many_arguments)]
-    fn trade_row(&self, id: (&'static str, usize), label: &str, key: &str, kind: &str, asks: &[String], look: &str, room: f32, cx: &mut Context<Self>) -> Option<(String, AnyElement)> {
-        let (g, (range, past)) = (self.given.as_ref()?, self.columns(room));
-        let got = (g.unid)(key);
-        let (at, says) = match got {
-            Unid::Sells { listings, at, .. } if listings > 1 => (Some(at), format!("Middle of the cheapest {} of {listings} {kind}instant buyouts on trade.", listings.min(10))),
-            Unid::Sells { at, .. } => (Some(at), format!("The only {kind}instant buyout on trade.")),
-            Unid::TooFew => (None, format!("Too few {kind}instant buyouts on trade for a price.")),
-            _ => (None, format!("{look}.")),
-        };
-        let price = match got {
-            Unid::Sells { chaos, .. } => self.money().price(Some(chaos), true).into_any_element(),
-            Unid::Asked => div().text_color(FAINT).child("…").into_any_element(),
-            Unid::TooFew => div().text_color(DIM).child("Too few").into_any_element(),
-            Unid::Unknown => {
-                // The last asked for is looked up first.
-                let asks: Vec<String> = asks.iter().rev().filter(|n| (g.unid)(n) == Unid::Unknown).cloned().collect();
-                icon_button(id, '\u{f002}', look.to_string()).on_click(cx.listener(move |_, _, _, cx| for n in &asks { cx.emit(Event::Unid(n.clone())) })).into_any_element()
-            }
-        };
-        let ago = at.filter(|t| *t > 0.).map(|t| woke_net::prices::units::ago_phrase(Some(t), woke_base::time::now_ms() as f64));
-        let words = format!("{label} {}", ago.as_ref().map(|a| format!("· {a}")).unwrap_or_default());
-        Some((words, row().placed((if id.0 == "version" { "version-row" } else { "unidentified-row" }, id.1)).tooltip(tip(says)).child(wide().flex().gap(px(4.)).child(label.to_string()).children(ago.map(|a| div().text_color(DIM).child(format!("· {a}")))))
-            .child(cell(CELL).child(price)).when(past, |d| d.children(range.map(|_| cell(CELL))).child(cell(CELL)).child(cell(CELL))).children(range.map(|_| cell(CHANGE))).child(cell(CHANGE)).child(cell(CHANGE)).child(cell(BUTTONS)).into_any_element()))
+        div().flex().flex_col().flex_none().w(px(width)).child(head).children(rows).into_any_element()
     }
     pub(crate) fn conv(&self, c: &Conv, e: &Entry) -> AnyElement {
         const N: f32 = 90.;
@@ -277,7 +252,7 @@ impl SearchBox {
     // ---- a unique ----
 
     /// The version picked, or the first the data has lines for.
-    fn shown<'a>(&self, u: &'a Unique) -> Option<&'a crate::detail::Variant> { u.variants.iter().find(|v| self.variant.is_some() && v.name == self.variant).or_else(|| u.variants.iter().find(|v| !v.shared)).or(u.variants.first()) }
+    pub(crate) fn shown<'a>(&self, u: &'a Unique) -> Option<&'a crate::detail::Variant> { u.variants.iter().find(|v| self.variant.is_some() && v.name == self.variant).or_else(|| u.variants.iter().find(|v| !v.shared)).or(u.variants.first()) }
     /// The one its tooltip is of: the row under the pointer's, else the picked one.
     fn drawn<'a>(&self, u: &'a Unique) -> Option<&'a crate::detail::Variant> { u.variants.iter().find(|v| self.over.is_some() && v.name == self.over).or_else(|| self.shown(u)) }
     fn points_at(&self, name: String, cx: &Context<Self>) -> impl Fn(&bool, &mut Window, &mut gpui::App) + 'static + use<> {
@@ -301,7 +276,7 @@ impl SearchBox {
         let now = self.shown(u);
         let mods = (!rest.is_empty()).then(|| part().child(head(format!("{}{}", if self.model.poe2 { "Bases" } else { "Versions" }, if rest.len() == u.variants.len() { "" } else { " with no poe.ninja price" }))).child(div().flex().flex_wrap().gap(px(4.)).my(px(2.)).children(rest.into_iter().map(|(i, x)| {
             let name = x.name.clone();
-            chip_button(("variant", i), now.is_some_and(|v| std::ptr::eq(x, v))).when_some(name.clone(), |d, n| d.on_hover(self.points_at(n, cx))).child(x.name.clone().unwrap_or_default()).on_click(cx.listener(move |b, _, _, cx| { b.variant = name.clone(); cx.notify() }))
+            chip_button(("variant", i), now.is_some_and(|v| std::ptr::eq(x, v))).when_some(name.clone(), |d, n| d.on_hover(self.points_at(n, cx))).child(x.name.clone().unwrap_or_else(|| "Default".into())).on_click(cx.listener(move |b, _, _, cx| { b.variant = name.clone(); cx.notify() }))
         }))));
         let foul = (!u.foulborn.is_empty()).then(|| {
             // The names stand in one column, as wide as the longest.
@@ -328,7 +303,7 @@ impl SearchBox {
 
     // ---- what goes with it ----
 
-    fn on_base(&self, all: &[OnBase], w: &Window, cx: &mut Context<Self>) -> AnyElement {
+    fn on_base(&self, all: &[OnBase], w: &Window, cx: &mut Context<Self>) -> Div {
         let money = self.money();
         let names = all.iter().map(|u| text_width(&u.name, BODY, f32::from(MD) * gpui::text_scale(), w)).fold(140., f32::max);
         div().max_w(px(names + SMALL + 160.)).flex().flex_col().flex_none().mt(px(12.)).child(head("Uniques on this base").justify_between().child(caps("Price"))).children(all.iter().enumerate().map(|(i, u)| {
@@ -338,7 +313,7 @@ impl SearchBox {
             let pick = u.row.clone();
             about(row().placed(SharedString::from(format!("on-base {i}"))), &of, &self.popups).child(woke_ui::parts::item::art(&named, SMALL, '\u{f128}')).child(wide().truncate().text_color(UNIQUE).child(u.name.clone())).child(price)
                 .when_some(pick, |d, row| d.cursor_pointer().hover(|s| s.bg(PANEL_2)).on_click(cx.listener(move |b, _, _, cx| { b.model.pick_entry(&row); (b.moved, b.refocus) = (true, true); b.picked(cx) })))
-        })).into_any_element()
+        }))
     }
     fn altar(&self, a: &Altar, cx: &mut Context<Self>) -> AnyElement {
         const COST: f32 = 76.;
@@ -423,6 +398,12 @@ impl SearchBox {
         let market = matches!(&e.what, What::Price(_)) && self.given.as_ref().is_some_and(|g| g.market);
         let shown = match &e.what { What::Price(p) => p.name.to_string(), _ => name.clone() };
         let small = |id: &'static str, sign: char| button(id).px(px(8.)).child(icon(sign, XS));
+        // Its one price's, which has no row to hold them.
+        let lone = self.lone_price(&e.id);
+        let star = lone.as_ref().and_then(|it| crate::acts::watched(it, cx));
+        let pinned = lone.as_ref().is_some_and(|it| self.lines().pins.contains(&pin_of(it)));
+        let pin = lone.clone().map(|it| act(small("pin-it", '\u{f08d}'), "Pin to compare.".into(), Some("Ctrl + P")).when(pinned, |d| d.text_color(ACCENT)).on_click(cx.listener(move |b, _, _, cx| b.pin(&it, cx))));
+        let watch = lone.zip(star).map(|(it, on)| small("watch-it", '\u{f005}').when(on, |d| d.text_color(ACCENT)).tooltip(tip(if on { "Stop watching" } else { "Watch price" })).on_click(cx.listener(move |b, _, _, cx| b.watch(&it, !on, cx))));
         div().flex().flex_1().min_w_0().flex_wrap().items_center().gap(px(4.))
             .when(it.checks, |d| d.child(inside(act(primary("check"), "Price it from live listings, here in the overlay.".into(), Some("Enter")), '\u{f51e}', "Price check", Some("Enter"), true).on_click(cx.listener(|b, e: &ClickEvent, w, cx| b.check(Some(clicked(e, w)), cx)))))
             .child(inside(act(trade, format!("Search the trade site for {name}."), Some(trade_key)), '\u{f362}', "Trade site", Some(trade_key), !it.checks).on_click(cx.listener(|b, _, _, cx| b.trade(cx))))
@@ -435,5 +416,6 @@ impl SearchBox {
                 .child(small("database", '\u{f1c0}').tooltip(tip(format!("Open the {db} page."))).on_click(cx.listener(|b, _, _, cx| b.database(cx)))))
             .child(act(button("copy"), "Copy the name.".into(), Some("Ctrl + Shift + C")).px(px(8.)).child(woke_ui::theme::outline_icon('\u{f0c5}', XS)).on_click(cx.listener(|b, _, _, cx| b.copy_name(cx))))
             .when(market, |d| d.child(small("market", '\u{f201}').tooltip(tip("Show it in the Market window.")).on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Market(shown.clone()))))))
+            .children(pin).children(watch)
     }
 }

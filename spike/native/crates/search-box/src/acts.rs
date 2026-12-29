@@ -172,6 +172,13 @@ impl SearchBox {
         };
         self.page(Some(&url), cx);
     }
+    /// The search a fetched price is from.
+    pub(crate) fn trade_found(&mut self, key: &str, cx: &mut Context<Self>) {
+        let (Some(g), Some(e)) = (self.given.clone(), self.model.entry().cloned()) else { return };
+        self.remember(&e, cx);
+        let url = if g.league.is_empty() { None } else { woke_net::prices::unid::search_url(&g.client.options(), g.data(), &g.league, key) };
+        self.page(url.as_deref(), cx)
+    }
     /// Captured beasts are on trade by their name as the item's type.
     pub(crate) fn trade_beast(&mut self, name: &str, cx: &mut Context<Self>) {
         let Some(g) = self.given.clone() else { return };
