@@ -417,9 +417,12 @@ impl Core {
             self.shown = looks.into_iter().filter(|(id, l)| l.show && !row.hidden(id) && !self.away.is(&s, id, self.world.now)).map(|(id, look)| Shown { id, look }).collect();
         }
         let here = |id: &Id| self.shown.iter().any(|s| s.id == *id);
-        self.held.retain(|id, _| here(id));
-        self.due.retain(|id, _| here(id));
-        self.card = self.card.filter(here);
+        // A tool's card makes way for its window, however that opened, and stays away while it's there.
+        let up: HashSet<Id> = self.shown.iter().map(|s| s.id).filter(|id| self.window_up(id)).collect();
+        let free = |id: &Id| here(id) && !up.contains(id);
+        self.held.retain(|id, _| free(id));
+        self.due.retain(|id, _| free(id));
+        self.card = self.card.filter(free);
         self.menu = self.menu.filter(here);
         self.asking = self.asking.filter(here);
         self.bars = self.tools.iter().filter_map(|t| Some((t.id(), t.bar(&self.world)?))).collect();
@@ -646,16 +649,18 @@ impl Core {
         // Its card is up as a pin: nothing to open here, but its menu still shuts.
         if self.menu == Some(id) { if !on { self.due.insert(id, (self.world.now + CLOSE_AFTER, false)); } return }
         if self.pins.has(id) { if self.card == Some(id) { self.card = None } return }
-        if on && self.is_quiet(id) { return }
+        if on && (self.is_quiet(id) || self.window_up(id)) { return }
         if on == (self.card == Some(id)) || (on && !Row::of(&self.world.settings.borrow()).hover_opens()) { return }
         self.due.insert(id, (self.world.now + if on { OPEN_AFTER } else { CLOSE_AFTER }, on));
     }
+    /// The window of a tool drawn here is on screen.
+    fn window_up(&self, id: Id) -> bool { self.native(id) && self.look(id).is_some_and(|l| l.up) }
     /// Its card makes way for the window its icon opened.
     pub fn is_quiet(&self, id: Id) -> bool { self.quiet.is_some_and(|q| q.0 == id) }
     /// The icon that is, for who sees the mouse elsewhere before `mouse` hears of it.
     pub fn quiet(&self) -> Option<Id> { self.quiet.map(|q| q.0) }
     pub fn mouse_left(&mut self) { self.quiet = None }
-    pub fn show_card(&mut self, id: Id) { self.due.clear(); (self.card, self.menu) = (Some(id), None); self.tell_open() }
+    pub fn show_card(&mut self, id: Id) { if self.window_up(id) { return } self.due.clear(); (self.card, self.menu) = (Some(id), None); self.tell_open() }
     pub fn close(&mut self) { self.due.clear(); (self.card, self.menu) = (None, None); self.tell_open() }
     pub fn is_open(&self, id: Id) -> bool { !self.pins.has(id) && self.menu != Some(id) && (self.card == Some(id) || self.held.contains_key(id)) }
     pub fn menu(&self) -> Option<Id> { self.menu }
@@ -707,7 +712,7 @@ impl Core {
     /// A key, or a shelf line's icon: its card stays until asked again.
     pub fn hold(&mut self, id: Id) {
         let id = self.look(id).and_then(|l| l.into.as_deref()).and_then(known).filter(|h| self.look(h).is_some()).unwrap_or(id);
-        if self.look(id).is_none() { return }
+        if self.look(id).is_none() || self.window_up(id) { return }
         if self.held.remove(id).is_none() { self.held.insert(id, Held::Key); }
         self.tell_open();
     }

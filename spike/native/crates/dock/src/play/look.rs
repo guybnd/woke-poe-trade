@@ -74,7 +74,7 @@ pub struct Look {
     pub card: Option<super::picture::Picture>,
     /// The page holds its card open: "click" or "key".
     pub held: Option<String>,
-    /// Its window is open.
+    /// Its window is open: its card and that are never both there.
     pub up: bool,
     /// A count of new things: going up brings a dismissed icon back.
     pub wake: u32,

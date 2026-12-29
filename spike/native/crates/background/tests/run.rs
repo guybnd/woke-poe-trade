@@ -363,6 +363,42 @@ fn the_tabs_picked_are_told_with_the_poe2_stash() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// More single items than a search shows, so the currency is never seen whole: a stack that went still goes.
+#[test]
+fn a_poe2_stack_that_went_isnt_counted_for_ever() {
+    let dir = folder("gone", Game::Poe2);
+    signed_in(&dir);
+    let item = |id: &str, name: &str, stack: u32, x: u32, at: f64| json!({ "id": id, "category": "currency", "tab": "$CUR", "typeLine": name, "stack": stack, "x": x, "y": 0, "readAt": at });
+    let old = T0 - 3_600_000.;
+    let items = json!([
+        item("divine-old", "Divine Orb", 200, 7, old), item("divine", "Divine Orb", 423, 7, old + 1.),
+        item("shard-old", "Regal Shard", 1, 23, old), item("shard", "Regal Shard", 1, 23, old + 1.), item("unseen", "Orb of Chance", 1, 9, old),
+    ]);
+    put(&dir, "woke-personal-poe2/poe2-stash/Standard.json", &json!({ "version": 1, "league": "Standard", "account": "exile0#1000", "items": items, "readAt": old }).to_string());
+    let w = Arc::new(World::new(|req| {
+        if req.path.contains("/fetch/") { return reply(200, &[], r#"{"result":[]}"#) }
+        let q: Value = serde_json::from_str(req.body.as_deref().unwrap()).unwrap();
+        let f = &q["query"]["filters"];
+        let (kind, sale, stack) = (&f["type_filters"]["filters"]["category"]["option"], &f["trade_filters"]["filters"]["sale_type"]["option"], &f["misc_filters"]["filters"]["stack_size"]);
+        let (total, ids): (u32, &[&str]) = match (kind.as_str(), sale.as_str(), stack["min"].as_f64()) {
+            (None, ..) => (75, &["divine"]),
+            (Some("currency"), Some("any"), None) => (75, &["divine"]),
+            (Some("currency"), Some("unpriced"), None) => (75, &["divine"]),
+            (Some("currency"), Some("unpriced"), Some(1.)) => (74, &["shard"]),
+            (Some("currency"), Some("unpriced"), Some(100.)) => (1, &["divine"]),
+            _ => (0, &[]),
+        };
+        reply(200, &[], &json!({ "id": "q", "total": total, "result": ids }).to_string())
+    }));
+    let app = app(&dir, Game::Poe2, &w);
+    ask(&app, "poe2-stash", json!({ "league": "Standard", "read": "manual" }));
+    wait("the sync ends", || ask(&app, "poe2-stash", json!({ "league": "Standard" }))["running"] == false);
+    let left = read(&dir, "woke-personal-poe2/poe2-stash/Standard.json");
+    let ids: Vec<&str> = left["items"].as_array().unwrap().iter().filter_map(|i| i["id"].as_str()).collect();
+    assert_eq!(ids, ["divine", "shard", "unseen"], "one that may only not be shown stays");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A sale saved by today's app and read again is one sale, to the millisecond.
 #[test]
 fn a_sale_is_saved_once() {
