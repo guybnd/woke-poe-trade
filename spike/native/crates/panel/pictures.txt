@@ -98,3 +98,4 @@ p2-tip-gem-over | poe2 | gems/tempest-bell-over | 500 | tooltip
 p1-tip-gem | poe1 | gems/spark | 500 | tooltip
 p1-tip-gem-vaal | poe1 | gems/spark | 600 | tooltip | vaal=form | vaal=1 | alt
 p1-tip-gem-form | poe1 | ninja-picks-price/gem-vaal-transfigured-ice-nova | 500 | tooltip
+p2-tip-gem-plain | poe2 | gems/earthrend | 500 | tooltip

@@ -142,6 +142,7 @@ impl Panel {
         let sep = || div().relative().h(px(14.)).child(div().absolute().left_0().right_0().top(px(3.)).h(px(8.)).child(item_bar::section_line(Some(kind.0), poe2, edge)));
         let mut body = div().marked("item").relative().flex().flex_col().w(px(wide)).bg(c(0x050403)).pb(px(4.))
             .child({ let at = self.tooltip.item_at.clone(); canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full() })
+            .children(gem.is_some().then(|| self.gem_scene(wide)).flatten())
             .child(self.name_plate(wide, window, cx));
         // Its first line can be a prefix, whose heading then needs a line's end over it.
         if mods_first { body = body.child(div().h(px(14.))) }

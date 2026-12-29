@@ -2,11 +2,12 @@
 //! and in the bar what a Vaal Orb can do to it. What each of them asks for is `woke_price::vaal_gem`.
 use super::Panel;
 use super::frame::text_width;
+use super::item_tip::gem::{skill_icon, skill_scene};
 use super::item_tip::text::{LINE_FACE, Span, span};
 use super::numbers::Num;
 use super::tooltip::{LineId, Marked as _};
 use super::tooltip_line::{Tag, TipRow, chip_width, tag_chip};
-use gpui::{AnyElement, Context, MouseButton, Rgba, Window, div, prelude::*, px};
+use gpui::{AnyElement, Bounds, Context, MouseButton, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use std::rc::Rc;
 use woke_core::parser::meta::ItemCategory;
 use woke_net::prices::gems::GemForms;
@@ -14,11 +15,12 @@ use woke_net::trade::listing::Listing;
 use woke_price::look::tooltip::Part;
 use woke_price::vaal_gem::{Vaal, VaalGem, is_gem_sockets};
 use woke_price::*;
+use woke_ui::art;
 use woke_ui::parts::item_bar;
 use woke_ui::places;
 use woke_ui::text_input::show_number;
 use woke_ui::theme::*;
-use woke_ui::widgets::tip;
+use woke_ui::widgets::{item_picture, picture, tip};
 
 const LABEL_INK: Rgba = c(0x8f8778);
 const VALUE: Rgba = c(0xffffff);
@@ -29,7 +31,11 @@ const VAAL_LINE: Rgba = c(0x8a3a30);
 /// The room of a socket's ring, and the most a gem has.
 const RING: f32 = 17.;
 const RINGS: usize = 5;
-const PLATE: f32 = 36.;
+const PLATE: f32 = 38.;
+/// PoE 2's bar, the picture in it and how far in that is.
+const BAR: f32 = 58.;
+const PICTURE: f32 = 45.;
+const BAR_LEFT: f32 = 19.;
 /// The skill's numbers that Alt shows: what it costs and how fast it is.
 fn is_shown(label: &str) -> bool { label.ends_with("Cost") || label.starts_with("Reservation") || label.starts_with("Cooldown") || label.ends_with("Cast Time") || label.starts_with("Attack Speed") || label.starts_with("Attack Time") }
 /// "+1", "−1".
@@ -107,11 +113,49 @@ impl Panel {
 
     // ---- drawn ----
 
+    /// The game's own bar: the skill's picture in its frame, the name beside it and what kind of skill it is.
     pub(crate) fn gem_plate(&self, name: String, wide: f32, window: &Window) -> AnyElement {
-        let size = [19., 18., 17., 16., 15., 14.].into_iter().find(|s| text_width(&name, px(*s), window) < wide - 90.).unwrap_or(13.);
-        div().marked("plate").relative().w(px(wide)).h(px(PLATE)).flex().items_center().justify_center()
-            .child(item_bar::name_bar(Some("gem"), false, self.data.is_poe2(), GEM))
-            .child(div().relative().label(px(size)).line_height(px(24.)).whitespace_nowrap().text_color(GEM).children(places::word(|| name.clone())).child(name)).into_any_element()
+        let fits = |sizes: &[f32], text: &str, room: f32| sizes.iter().copied().find(|s| text_width(text, px(*s), window) < room);
+        let words = |size: f32, name: String| div().relative().label(px(size)).line_height(px(24.)).whitespace_nowrap().text_color(GEM).children(places::word(|| name.clone())).child(name);
+        if !self.data.is_poe2() {
+            let size = fits(&[19., 18., 17., 16., 15., 14.], &name, wide - 150.).unwrap_or(13.);
+            return div().marked("plate").relative().w(px(wide)).h(px(PLATE)).flex().items_center().justify_center().gap(px(8.))
+                .child(item_bar::name_bar(Some("gem"), false, false, GEM))
+                .child(div().marked("tip-gem-picture").relative().child(item_picture(&self.item.info.icon, 30.)))
+                .child(words(size, name)).into_any_element();
+        }
+        let room = wide - BAR_LEFT - PICTURE - 24.;
+        let size = fits(&[21., 20., 19., 18., 17., 16., 15., 14.], &name, room).unwrap_or(13.);
+        let kinds = self.item.raw_text.split("--------").nth(1).and_then(|s| s.lines().map(str::trim).find(|l| !l.is_empty())).filter(|l| !l.contains(':')).map(String::from);
+        let kinds = kinds.and_then(|k| Some((fits(&[13.5, 13., 12.5, 12., 11.5, 11.], &k, room)?, k)));
+        // A support has no picture of a skill: the gem itself.
+        let art = match skill_icon(&self.item.info.ref_name) {
+            Some(i) => div().size(px(PICTURE)).border_1().border_color(c(0x5b4e2c)).bg(c(0)).child(picture(&i, PICTURE - 2.)),
+            None => div().size(px(PICTURE)).child(item_picture(&self.item.info.icon, PICTURE)),
+        };
+        div().marked("plate").relative().w(px(wide)).h(px(BAR)).pl(px(BAR_LEFT)).flex().items_center().gap(px(10.))
+            .child(canvas(|_, _, _| (), |b: Bounds<Pixels>, _, w, _| if let Some(img) = art::image("item-frame/poe2/skill-title.png") {
+                let wide = f32::from(b.size.width).min(755. * BAR / 118.);
+                art::part(w, &img, (0., 0., wide * 118. / BAR, 118.), art::rect(f32::from(b.origin.x), f32::from(b.origin.y), wide, BAR));
+            }).absolute().top_0().left_0().size_full())
+            .child(art.marked("tip-gem-picture").relative().flex_none())
+            .child(div().relative().flex().flex_col().child(words(size, name))
+                .children(kinds.map(|(size, k)| div().label(px(size)).line_height(px(17.)).whitespace_nowrap().text_color(c(0x6e9a97)).child(k)))).into_any_element()
+    }
+    /// The game's painting of the skill, behind the lines. One without gets its own picture, large and faint.
+    pub(crate) fn gem_scene(&self, wide: f32) -> Option<AnyElement> {
+        if !self.data.is_poe2() { return None }
+        let name = &self.item.info.ref_name;
+        if let Some(img) = skill_scene(name).and_then(|s| art::image(&s)) {
+            let s = img.size(0);
+            let w = wide * 0.74;
+            return Some(gpui::img(img).absolute().top_0().right_0().w(px(w)).h(px(w * s.height.0 as f32 / s.width.0 as f32)).opacity(0.6).into_any_element());
+        }
+        let img = skill_icon(name).and_then(|s| art::image(&s))?;
+        let size = wide * 0.44;
+        let ground = c(0x050403);
+        let fade = |angle: f32| div().absolute().size_full().top_0().left_0().bg(gpui::linear_gradient(angle, gpui::linear_color_stop(ground, 0.), gpui::linear_color_stop(ca(0x050403, 0.), 0.8)));
+        Some(div().absolute().top_0().right_0().size(px(size)).child(gpui::img(img).size_full().opacity(0.34)).child(fade(90.)).child(fade(0.)).into_any_element())
     }
     /// Its numbers, and its sockets under them.
     pub(crate) fn gem_rows(&mut self, g: &VaalGem, alt: bool, window: &Window, cx: &mut Context<Self>) -> Vec<(Part, Vec<TipRow>)> {

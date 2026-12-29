@@ -106,6 +106,8 @@ pub fn cut_from(name: &str) -> Option<(String, String, String)> {
 
 /// The app's picture of a skill: they are named after it.
 pub(crate) fn skill_icon(name: &str) -> Option<String> { picture_of("poe2-skill-icons", name) }
+/// The game's painting of a skill.
+pub(crate) fn skill_scene(name: &str) -> Option<String> { picture_of("poe2-gem-art", name) }
 fn picture_of(dir: &str, name: &str) -> Option<String> {
     let slug = name.split(|ch: char| !ch.is_ascii_alphanumeric()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
     Some(format!("{dir}/{slug}.webp")).filter(|p| art::image(p).is_some())
