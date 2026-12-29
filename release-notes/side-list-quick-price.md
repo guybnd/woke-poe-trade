@@ -1,0 +1,1 @@
+- Price check: picking an item from the list beside a check now opens its quick price card, as its key does, where it has one. Currency offers the trade site only shows to signed-in players now ask you to sign in, instead of saying "Unauthorized".
