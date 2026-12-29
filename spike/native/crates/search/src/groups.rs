@@ -41,7 +41,7 @@ pub const RUNE_MODS: &str = "Runes and cores with this mod";
 pub const POE2_ITEMS: [&str; 9] = ["Uniques", "Base types", "Gems", "Waystones", "Runes and soul cores", "Omens", "Currency", "More items", RUNE_MODS];
 
 /// Always in full: what was searched for, and the empty box's lists.
-fn is_locked(label: &str) -> bool { matches!(label, "Answer" | CLOSEST | "Prices" | "Recent" | "Saved" | "Things to try") || label.starts_with("Uniques on ") }
+fn is_locked(label: &str) -> bool { matches!(label, "Answer" | CLOSEST | "Prices" | "Recent" | "Saved" | "Things to try") || ["Uniques on ", "Lineage gems, top "].iter().any(|l| label.starts_with(l)) }
 /// `picks`: the settings' own, by the group's name.
 pub fn mode(label: &str, picks: &Value) -> Mode {
     if is_locked(label) { return Mode::Open }

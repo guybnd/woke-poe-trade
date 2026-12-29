@@ -1,12 +1,13 @@
 //! The bosses, best first.
 use super::bits::{PAD, sign_of};
 use super::{BossRunsWindow, Tab, words};
-use crate::calc::{Weighed, rank};
+use crate::calc::{Weighed, by_place, dearest, rank};
 use crate::feature::Do;
 use crate::prefs::{Edit, Sort};
 use gpui::{Context, Div, IntoElement, MouseButton, MouseDownEvent, SharedString, Stateful, div, prelude::*, px};
 use std::collections::HashSet;
 use woke_ui::look::{art, wide};
+use woke_ui::parts::bits::ask;
 use woke_ui::parts::group;
 use woke_ui::parts::item::{self, Named};
 use woke_ui::parts::look::*;
@@ -27,10 +28,16 @@ impl BossRunsWindow {
         let set = art(s.poe2);
         let mut had = HashSet::new();
         let varies: Vec<&String> = s.bosses.iter().flat_map(|w| &w.worth.varies).filter(|n| had.insert(*n)).collect();
+        if s.poe2 {
+            return around(list.children(by_place(&s.bosses, s.sort).into_iter().flat_map(|(place, l)| {
+                let head = group(place, set).child(div().relative().num(SM).text_color(DIM).child(l.len().to_string())).into_any_element();
+                std::iter::once(head).chain(l.into_iter().map(|i| self.boss(i, s.bosses[i].worth.ready, cx).into_any_element()).collect::<Vec<_>>())
+            }).collect::<Vec<_>>()))
+        }
         around(list.child(group("Profitable now", set))
             .children(r.good.iter().map(|i| self.boss(*i, true, cx)))
             .when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).body(XS).text_color(FAINT).child("Nothing in profit at these prices.")))
-            .when(!r.losing.is_empty(), |d| d.child(group("Losing money", set)).children(r.losing.iter().map(|i| self.boss(*i, true, cx))))
+            .when(!r.losing.is_empty(), |d| d.child(group("Likely unprofitable", set).child(ask("why-unlikely", words::UNLIKELY))).children(r.losing.iter().map(|i| self.boss(*i, true, cx))))
             .when(!r.no_data.is_empty(), |d| d.child(group("Needs data", set)).children(r.no_data.iter().map(|i| self.boss(*i, false, cx))))
             // Those count as nothing until one click checks them all. PoE 2 has no such look-up.
             .when(!varies.is_empty() && !s.poe2, |d| {
@@ -46,21 +53,26 @@ impl BossRunsWindow {
         let w: &Weighed = &self.now.bosses[i];
         let (b, lit, money) = (&w.worth.boss, i == self.now.open, self.money());
         let (id, picked) = (b.id.clone(), b.id.clone());
-        let entry = b.entry.first().map_or(Named::default(), |e| self.named(&e.name, None));
+        // One you find on the Atlas goes by its dearest drop.
+        let entry = b.entry.first().map(|e| &e.name).or(dearest(&w.worth.drops, 1).first().map(|d| &d.name)).map_or(Named::default(), |n| self.named(n, None));
         let per_run = self.now.sort == Sort::Run;
         let v = if per_run { w.worth.profit } else { w.worth.per_hour };
         let end = if known {
             div().flex().flex_none().items_center().num(MD).text_color(sign_of(v)).child(money.show("value", Some(v), MD)).when(!per_run, |d| d.child("/h"))
                 .when(!w.worth.varies.is_empty(), |d| d.child(div().placed("varies").text_color(FAINT).child("*").tooltip(tip(format!("Leaves out {}: unidentified, no price until checked on trade.", w.worth.varies.join(", "))))))
-                .when(w.worth.estimated > 0, |d| d.child(div().placed("estimate").ml(px(3.)).text_color(WARN).child("~").tooltip(tip("Uses estimated drop chances, not measured kills"))))
+                .when(w.worth.estimated > 0, |d| d.child(div().placed("estimate").ml(px(3.)).text_color(WARN).child("~").tooltip(tip("Uses estimated drop chances, not measured kills")))).into_any_element()
+        } else if self.now.poe2 {
+            let faint = div().placed("no-profit").flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(FAINT);
+            if w.worth.loot > 0. { faint.child("loot").child(money.show("value", Some(w.worth.loot), XS)).tooltip(tip("What a kill gives. Its entry has no price, so the profit isn't known.")).into_any_element() }
+            else { faint.child(if b.drops.is_empty() { "no drop list" } else if b.fight.is_some_and(|f| f.is_counted()) { "no prices" } else { "no rates yet" }).into_any_element() }
         } else {
-            div().flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(FAINT).child("entry").child(money.show("value", w.worth.entry_missing.is_empty().then_some(w.worth.entry), XS))
+            div().flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(FAINT).child("entry").child(money.show("value", w.worth.entry_missing.is_empty().then_some(w.worth.entry), XS)).into_any_element()
         };
         div().placed(SharedString::from(format!("boss-{id}"))).relative().flex().flex_none().flex_col().gap(px(1.)).pl(PAD).pr(px(6.)).py(px(6.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach_row()
             .hover(|s| s.bg(ACCENT_SOFT)).when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             .child(div().flex().items_center().gap(px(8.)).body(MD)
                 .child(item::art(&entry, 16., '\u{f54c}')).child(div().flex_1().min_w_0().truncate().when(!known, |d| d.text_color(DIM)).child(b.name.clone())).child(end))
-            .when(known, |d| d.child(div().body(SM).text_color(DIM).truncate().child(words::subline(w))))
+            .when(known || self.now.poe2, |d| d.child(div().body(SM).text_color(DIM).truncate().child(words::subline(w))))
             .on_click(cx.listener(move |this, _, _, cx| { this.keep(cx); this.edit(Edit::Select(picked.clone())) }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| { let m = this.boss_menu(&id, cx); this.menu(e, m, cx) }))
     }

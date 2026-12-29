@@ -11,6 +11,7 @@ use woke_net::js;
 use woke_ui::look::{art, tall, wide};
 use woke_ui::parts::item;
 use woke_ui::parts::look::*;
+use woke_ui::parts::bits::ask;
 use woke_ui::parts::{bars, on};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::tabs::{self, tab, tabs};
@@ -25,13 +26,11 @@ impl BossRunsWindow {
         let (worth, b) = (&it.worth, &it.worth.boss);
         let me = cx.entity().downgrade();
         let pick = on(move |t: Tab, _: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| { this.keep(cx); this.tab = t; cx.notify() }); });
-        let counted = b.source.as_ref().and_then(|s| s.kills);
         let all = vec![tab(Tab::Drops, "Drops"), tab(Tab::Kills, "My kills").count(worth.kills), tab(Tab::Rates, "Rates & sources")];
         let page = match self.tab { Tab::Drops => self.drops(it, w, cx), Tab::Kills => self.kills(it, w, cx), Tab::Rates => self.rates(it, w, cx) };
         div().flex().flex_col().flex_1().min_w_0().min_h_0()
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).pt(px(10.)).pb(px(6.))
                 .child(div().flex_1().min_w_0().truncate().label(XL).child(b.name.clone()))
-                .children(counted.map(|n| chip("counted", false, false).child(format!("{} community kills", js::locale(n)))))
                 .when(worth.kills > 0, |d| d.child(chip("mine", false, false).child(format!("{} of my kills", worth.kills)))))
             .child(self.hero(it, cx))
             .child(div().flex_none().px(PAD).child(tabs("boss-tabs", &self.tab, all, art(now.poe2), pick, w, cx)))
@@ -45,18 +44,19 @@ impl BossRunsWindow {
         let (w, money) = (&it.worth, self.money());
         // A boss whose drops nobody has counted has no loot to show.
         let rated = w.drops.iter().any(|d| d.chance.is_some_and(|c| c > 0.));
-        let cell = |name: &'static str, ink: Rgba, value: AnyElement| div().flex().flex_col().flex_1().min_w_0().child(caps(name)).child(div().flex().num(XL).text_color(ink).child(value));
+        let cell = |name: &'static str, ink: Rgba, value: AnyElement, why: Option<String>| div().flex().flex_col().flex_1().min_w_0()
+            .child(div().flex().items_center().gap(px(5.)).child(caps(name)).children(why.map(|t| ask(SharedString::from(format!("why-{name}")), t)))).child(div().flex().num(XL).text_color(ink).child(value));
         let price = |id: &'static str, v: Option<f64>| money.show(id, v, XL).into_any_element();
         let mine = |what: What, name: &'static str, this: &Self, cx: &mut Context<Self>| div().flex().flex_col().flex_1().min_w_0()
             .child(div().flex().items_center().gap(px(4.)).child(caps(name)).child(icon('\u{f304}', px(9.)).text_color(FAINT).opacity(0.7)))
             .child(div().flex().num(XL).child(this.set_cell(what, cx)));
         div().flex().flex_none().gap(px(10.)).px(PAD).pb(px(8.))
-            .child(cell("Entry", FG, price("entry", w.entry_missing.is_empty().then_some(w.entry))))
-            .child(cell("Loot / run", FG, price("loot", rated.then_some(w.loot))))
+            .child(cell("Entry", FG, price("entry", w.entry_missing.is_empty().then_some(w.entry)), None))
+            .child(cell("Loot / run", FG, price("loot", rated.then_some(w.loot)), Some(words::estimate(w))))
             .when(w.boss.tier == Tier::Nightmare, |d| d.child(mine(What::Frags, "Frags / kill", self, cx)))
-            .child(cell("Profit / run", sign_of(w.profit), price("profit", w.ready.then_some(w.profit))))
+            .child(cell("Profit / run", sign_of(w.profit), price("profit", w.ready.then_some(w.profit)), Some(words::UNLIKELY.into())))
             .child(mine(What::RunTime, "Run time", self, cx))
-            .child(cell("Per hour", sign_of(w.per_hour), price("per-hour", w.ready.then_some(w.per_hour))))
+            .child(cell("Per hour", sign_of(w.per_hour), price("per-hour", w.ready.then_some(w.per_hour)), None))
     }
     /// A number you set: a click to type, the wheel to step. The box takes its place, so nothing around it moves.
     fn set_cell(&self, what: What, cx: &mut Context<Self>) -> AnyElement {
@@ -82,7 +82,7 @@ impl BossRunsWindow {
                 .child(money.show("price", *p, MD));
             item::names(row, named, &self.at.popups, Vec::new)
         });
-        let note = if self.now.prefs.own_entry { Some("Counted as free (you own them).") } else if b.entry_unknown { Some("Not known yet.") } else { None };
+        let note = if self.now.prefs.own_entry { Some("Counted as free (you own them).") } else if b.entry_unknown { Some("Not known yet.") } else if b.entry.is_empty() { Some("No entry item: found on the Atlas.") } else { None };
         let id = b.id.clone();
         div().placed("side").flex().flex_col().flex_none().w(wide(240.)).gap(px(10.)).px(PAD).py(px(10.)).overflow_y_scroll()
             .children(it.luck.as_ref().map(|l| self.luck(l)))

@@ -1,0 +1,1 @@
+- Loot filter: updating from an old version no longer turns off Prices decide and the gear weights. What that version left out of your settings comes back from your last save. With Prices decide off, an empty page now says so.

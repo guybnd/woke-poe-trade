@@ -32,8 +32,18 @@ impl Unit {
     pub fn text(&self, chaos: Option<f64>) -> String { chaos.map_or(String::new(), |c| js::num(js::precision(c / self.chaos, 6))) }
 }
 
+/// Beside a profit, and over the bosses that make none.
+pub const UNLIKELY: &str = "Each drop's chance times its price, minus what the entry costs.";
+/// How a boss's loot came about, and what it leaves out.
+pub fn estimate(w: &crate::calc::Worth) -> String {
+    let basis = match (&w.boss.fight, &w.boss.source) { (Some(f), _) => f.basis(), (_, Some(s)) => format!("Chances: {}.", s.label), _ => "No public chances for this boss.".into() };
+    let names = |f: &dyn Fn(&Row) -> bool| w.drops.iter().filter(|d| d.included && f(d)).map(|d| d.name.clone()).collect::<Vec<_>>();
+    woke_net::boss2::estimate(&basis, &names(&|d| d.chance.is_none()), &names(&|d| d.chance.is_some_and(|c| c > 0.) && d.price.chaos.is_none()))
+}
+
 /// Under a boss in the list.
 pub fn subline(w: &Weighed) -> String {
+    if let Some(f) = w.worth.boss.fight { return f.about_it() }
     let time = clock(w.worth.run_seconds);
     match &w.luck { Some(l) => format!("{time} · {}% of runs beat entry", whole_percent(l.beat_entry)), None => time }
 }
