@@ -186,8 +186,6 @@ fn put(m: &mut AddedMod, to: Want) {
 fn made(stat_ref: &str, trade_id: &[String], min: Option<f64>, on: bool) -> AddedMod {
     AddedMod { stat_ref: stat_ref.into(), group: MUST, weight: None, kind: AddedModKind::Explicit, trade_id: trade_id.to_vec(), options: vec![], min, max: None, disabled: !on, before_not: None }
 }
-/// About a tenth under the tablet's own roll.
-fn near(value: f64) -> f64 { (value * 0.9).floor().max(value.min(1.)) }
 
 impl Strip {
     /// Takes a new check over: the high value mods the tablet has start in the search.
@@ -206,7 +204,7 @@ impl Strip {
         }
         let many = |prefix: bool| k.own.iter().filter(|o| o.at.is_some_and(|i| at.mods.mods[i].prefix == prefix)).count().max(HOLDS);
         k.holds = (many(true), many(false));
-        at.preset.filters.added_mods = k.own.iter().zip(on).map(|(o, on)| made(&o.stat_ref, &o.trade_id, o.value.map(near), on)).collect();
+        at.preset.filters.added_mods = k.own.iter().zip(on).map(|(o, on)| made(&o.stat_ref, &o.trade_id, o.value, on)).collect();
         self.kept.insert(id, k);
         self.lay(at);
     }
@@ -226,7 +224,7 @@ impl Strip {
         let mut n = 0;
         for o in k.own.iter().filter(|o| !o.gone && o.at.is_none_or(|i| at.mods.mods[i].fits(k.kind))) {
             let all = &mut at.preset.filters.added_mods;
-            let m = match all.iter().position(|m| share(&m.trade_id, &o.trade_id)) { Some(i) => all.remove(i), None => made(&o.stat_ref, &o.trade_id, o.value.map(near), false) };
+            let m = match all.iter().position(|m| share(&m.trade_id, &o.trade_id)) { Some(i) => all.remove(i), None => made(&o.stat_ref, &o.trade_id, o.value, false) };
             all.insert(n, m);
             n += 1;
         }
@@ -277,7 +275,7 @@ impl Strip {
             let all = &mut at.preset.filters.added_mods;
             if let Some(m) = all.iter_mut().find(|a| share(&a.trade_id, &m.trade_id)) { return put(m, to) }
             let own = k.own.iter_mut().find(|o| share(&o.trade_id, &m.trade_id));
-            let min = match own { Some(o) => { o.gone = false; o.value.map(near) } None => m.low };
+            let min = match own { Some(o) => { o.gone = false; o.value } None => m.low };
             let mut new = made(&m.stat_ref, &m.trade_id, min, true);
             put(&mut new, to);
             all.push(new);

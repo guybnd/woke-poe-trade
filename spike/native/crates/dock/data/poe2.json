@@ -709,6 +709,7 @@
    "show": true
   },
   {
+<<<<<<< HEAD
    "id": "tooltip-price-check",
    "since": "2.0.6",
    "games": [
@@ -720,6 +721,18 @@
    "name": "Price check",
    "note": "New: the price check can look like the item in the game: Settings, Price check, Item tooltip style",
    "show": false
+=======
+   "id": "tablet-mods-must",
+   "since": "2.0.6",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-map-mods",
+   "goto": "tablets",
+   "name": "Map mods",
+   "note": "New: tablet mods by mechanic, with Must, Best and Good. Ctrl-click a few for a search of just those",
+   "show": true
+>>>>>>> dec42b7d88d0599c644a80195bb66e20ca477a2b
   },
   {
    "id": "last-searches",
@@ -1349,6 +1362,11 @@
    "art": "/images/maven-witness.png",
    "fa": "fa-skull"
   },
+  "woke-map-mods": {
+   "name": "",
+   "art": null,
+   "fa": "fa-map"
+  },
   "price-check": {
    "name": "",
    "art": null,
@@ -1388,11 +1406,6 @@
    "name": "",
    "art": null,
    "fa": "fa-diagram-project"
-  },
-  "woke-map-mods": {
-   "name": "",
-   "art": null,
-   "fa": "fa-map"
   }
  },
  "modules": [

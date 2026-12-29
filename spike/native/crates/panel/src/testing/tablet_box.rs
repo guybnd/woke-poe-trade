@@ -1,6 +1,6 @@
 //! The box of a tablet: its type, its mods, the count, what is saved.
 use super::*;
-use woke_price::maps::settings::Rating;
+use woke_price::maps::settings::{HIGH_VALUE, Rating};
 use woke_price::maps::tablet::{Facts, TYPES, Want, short};
 
 fn facts(o: &Open) -> std::rc::Rc<Facts> { o.panel.read_with(o.cx, |p, _| p.maps.tablet_facts.clone().expect("the box")) }
@@ -27,10 +27,10 @@ fn high_value_mods_start_in_the_search(cx: &mut TestAppContext) {
     let f = facts(&o);
     assert_eq!(f.kind, Some(kind("Expedition")));
     assert_eq!(f.own.len(), 4);
-    assert_eq!(states(&o), [Want::Off, Want::Must, Want::Off, Want::Off]);
-    assert_eq!((f.must, f.some), (1, 0));
+    assert_eq!(states(&o), [Want::Off, Want::Must, Want::Off, Want::Must]);
+    assert_eq!((f.must, f.some), (2, 0));
     assert_eq!(f.own[1].text, "Map has 20% increased Monster Rarity");
-    assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods[1].min), Some(18.));
+    assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods[1].min), Some(20.), "its own roll");
 }
 #[gpui::test]
 fn a_press_goes_round_and_the_line_stays(cx: &mut TestAppContext) {
@@ -40,7 +40,7 @@ fn a_press_goes_round_and_the_line_stays(cx: &mut TestAppContext) {
         assert_eq!((states(&o)[0], facts(&o).own.len()), (to, 4));
     }
     // Its number is there again after Never.
-    assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods[0].min), Some(12.));
+    assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods[0].min), Some(14.));
     o.panel.update(o.cx, |p, cx| p.drop_tablet(0, cx));
     assert_eq!(facts(&o).own.len(), 3);
 }
@@ -51,14 +51,14 @@ fn some_it_must_have_and_any_of_the_others(cx: &mut TestAppContext) {
     for i in all { o.panel.update(o.cx, |p, cx| p.put_tablet(i, Want::Some, cx)) }
     let f = facts(&o);
     // One prefix it must have, so one more fits.
-    assert_eq!((f.must, f.some, f.room, f.need, f.added.len()), (1, 2, 1, 1, 2));
+    assert_eq!((f.must, f.some, f.room, f.need, f.added.len()), (2, 2, 1, 1, 2));
     assert!(woke_price::maps::tablet::too_many(&f).unwrap().contains("so 1 is the most"));
     let groups = |o: &Open| o.panel.read_with(o.cx, |p, _| { let f = &p.preset().filters; f.added_groups.iter().map(|g| (format!("{:?}", g.kind), g.min, f.added_mods.iter().filter(|m| !m.disabled && m.group == g.id).count())).collect::<Vec<_>>() });
     let is = |all: &[(&str, Option<f64>, usize)]| all.iter().map(|g| (g.0.to_owned(), g.1, g.2)).collect::<Vec<_>>();
-    assert_eq!(groups(&o), is(&[("And", None, 0), ("And", None, 1), ("Not", None, 0), ("Count", Some(1.), 2)]));
+    assert_eq!(groups(&o), is(&[("And", None, 0), ("And", None, 2), ("Not", None, 0), ("Count", Some(1.), 2)]));
     // Without it two of them fit, and both can be asked for.
     o.panel.update(o.cx, |p, cx| { p.drop_tablet(1, cx); p.tablet_step(false, cx, |s, at, _| s.set_need(at, 2)) });
-    assert_eq!(groups(&o), is(&[("And", None, 0), ("And", None, 0), ("Not", None, 0), ("Count", Some(2.), 2)]));
+    assert_eq!(groups(&o), is(&[("And", None, 0), ("And", None, 1), ("Not", None, 0), ("Count", Some(2.), 2)]));
     for i in all { o.panel.update(o.cx, |p, cx| p.put_tablet(i, Want::Must, cx)) }
     assert!(!facts(&o).over && groups(&o).len() == 3);
     let third = o.panel.read_with(o.cx, |p, _| p.kit.maps.tablets(&p.data).unwrap().mods.iter().position(|m| m.text.contains("increased Monster Rarity")).unwrap());
@@ -114,7 +114,7 @@ fn a_saved_search_brings_every_line_back(cx: &mut TestAppContext) {
 fn a_high_value_mod_is_yours_to_pick(cx: &mut TestAppContext) {
     let mut o = tablet(cx);
     let high = |o: &Open| o.panel.read_with(o.cx, |p, _| p.kit.maps.set().poe2.tablet.ratings.iter().filter(|r| r.1 == Rating::Good).count());
-    assert_eq!(high(&o), 8);
+    assert_eq!(high(&o), HIGH_VALUE.len());
     press(&mut o, "high-value-1");
-    assert_eq!((high(&o), states(&o)[1]), (7, Want::Must), "this search stays as it is");
+    assert_eq!((high(&o), states(&o)[1]), (HIGH_VALUE.len() - 1, Want::Must), "this search stays as it is");
 }

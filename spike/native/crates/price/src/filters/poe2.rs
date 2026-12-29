@@ -1,7 +1,7 @@
 //! PoE 2's own rows and chips, added to the presets the shared code makes
 //! (TypeScript's poe2/rows.ts and poe2/mageblood.ts).
 
-use super::item_filters::{Options, create_filters, is};
+use super::item_filters::{Options, create_filters, is, is_tablet};
 use super::pseudo::properties::{Prop, prop_row};
 use super::stat_filters::{Env, Mode, exact_rows, row_of};
 use super::types::*;
@@ -324,6 +324,14 @@ pub(super) fn add_rows(env: &Env, out: &mut Presets, opts: &Options) -> Result<(
         if let Some(uses) = preset.stats.iter_mut().find_map(|s| match s { FilterOrGroup::Row(r) if is_uses_box(r) => Some(r), _ => None }) {
             uses.disabled = false;
             if let Some(r) = &mut uses.roll { r.min = Some(r.value) }
+        }
+        // A tablet's rolls are asked for as they are, whatever the range in Settings.
+        if is_tablet(item) {
+            for f in preset.stats.iter_mut().flat_map(|s| match s { FilterOrGroup::Row(r) => std::slice::from_mut(r), FilterOrGroup::Group(g) => &mut g.stats[..] }) {
+                let Some(r) = &mut f.roll else { continue };
+                if r.min.is_some() { r.min = Some(r.value) }
+                if r.max.is_some() { r.max = Some(r.value) }
+            }
         }
         let rows = top_rows(env, range, base)?;
         if rows.is_empty() {

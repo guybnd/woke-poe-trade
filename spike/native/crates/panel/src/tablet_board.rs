@@ -16,7 +16,7 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
 use woke_ui::widgets::{chip, tip};
 
-const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Must**: every tablet found has it. **Never**: no tablet found has it.\n- **Any**: it is one of a group, and you pick how many of the group a tablet needs.\n- Press a mod to go round: Must, Any, Never, off. Its three buttons do the same.\n- The cross takes the line away.\n- **High value** mods start in the search on every tablet you check. Point at a mod to make it one. Press the chip to stop.\n- The number under the mods is how many Any mods a tablet needs. Press one or scroll over it.\n- **Save this search** keeps the type, the uses and every line. Lines that are off stay too.";
+const HELP: &str = "Pick the mods to search for, then press **Search**.\n- {up \u{f00c}} **Must**: the tablet has this mod.\n- {accent \u{f03a}} **Any**: the tablet has some of these. Set how many under the mods.\n- {down \u{f05e}} **Never**: the tablet doesn't have this mod.\n- {dim \u{f00d}} Remove\n\n**High value** mods are set to Must automatically. Hover a mod to mark it.\n\n**Save this search** keeps the type, uses and mods.";
 const NEAR: f32 = 26.;
 const LIST: f32 = 230.;
 
@@ -215,7 +215,7 @@ impl Panel {
         let tint = match now { Want::Must => Some(UP), Want::Some => Some(ACCENT), Want::Never => Some(DOWN), Want::Off => None };
         let edge = match rating { Rating::Deadly => DOWN, Rating::Warn => WARN, _ => LINE_STRONG };
         let head = match prefix { Some(true) => "Prefix", Some(false) => "Suffix", None => "Tablet mod" };
-        let mut notes = vec!["Press to go round: Must, Any, Never, off".to_owned()];
+        let mut notes = vec!["Click to switch: Must, Any, Never, off".to_owned()];
         if keeps && key.is_some() { notes.push(if rating == Rating::Ok { "Right-click to rate it".into() } else { format!("Rated {}. Right-click to change it.", rating_word(rating)) }) }
         let rated = key.clone().filter(|_| keeps);
         div().seen(id).group("tablet-mod").flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(4.)).py(px(2.)).min_h(px(23.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(tint.unwrap_or(edge)).cursor(woke_ui::cursors::ROW)
@@ -238,7 +238,7 @@ impl Panel {
             .children(least.map(|b| div().seen(("tablet-min", i)).flex().flex_none().items_center().gap(px(2.)).num(SM).text_color(DIM).tooltip(tip("At least this much. Drag it, type or scroll.")).child("\u{2265}")
                 .child(b.w(look::tall(36.)).h(look::tall(18.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(ZONE)).on_click(|_, _, cx| cx.stop_propagation())))
             .child(self.three_buttons(("tablet-set", i), l.state, cx, move |this, to, cx| this.tablet_step(false, cx, |s, at, _| s.set(at, i, to))))
-            .child(div().seen(("tablet-drop", i)).flex().flex_none().items_center().justify_center().w(px(18.)).h(px(19.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip("Take this line away")).child(icon('\u{f00d}', px(11.)))
+            .child(div().seen(("tablet-drop", i)).flex().flex_none().items_center().justify_center().w(px(18.)).h(px(19.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip("Remove")).child(icon('\u{f00d}', px(11.)))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.drop_tablet(i, cx) })))
             .into_any_element()
     }
