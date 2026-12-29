@@ -12,7 +12,7 @@ fn cell_px((w, h): (i32, i32)) -> i32 { if (w, h) == (1, 1) { 16 } else { 10 } }
 /// A cell, as a part of the game window's height.
 pub const CELL: f64 = 0.0488;
 /// Normal cells, a little off either way, and quad tab cells.
-pub const SCALES: [f64; 7] = [1., 0.95, 0.9, 0.85, 1.05, 0.5, 0.45];
+const SCALES: [f64; 7] = [1., 0.95, 0.9, 0.85, 1.05, 0.5, 0.45];
 /// Room for the mouse to be anywhere on the item: this much of a cell more.
 const MARGIN: f64 = 0.25;
 pub const BIGGEST: (i32, i32) = (2, 4);
