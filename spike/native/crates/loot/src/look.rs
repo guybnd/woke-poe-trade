@@ -125,11 +125,11 @@ fn page_icon(kind: Kind) -> Option<(Str, Str)> {
         _ => return None,
     })
 }
-/// Currency of a league mechanic keeps its own icon colour.
+/// Currency of a league mechanic, and tablets, keep their own icon colour.
 fn mechanic_icon(cat: Cat) -> bool {
     use Cat::*;
     let core = matches!(cat, Orbs | Other | Orbs2 | Essences2 | Omens2 | Runes2 | Cores2 | Idols2 | Augments2 | Legacy2 | Currother2);
-    cat.kind() == Kind::League || (cat.kind() == Kind::Currency && !core)
+    cat == Tablets2 || cat.kind() == Kind::League || (cat.kind() == Kind::Currency && !core)
 }
 /// High variance while it always shows: one look below Tink whatever the price,
 /// so a drop to identify stands out. By price it looks like any other unique.
@@ -187,26 +187,30 @@ fn map_card(step: u8, rgb: Rgb, style: Option<&str>) -> Option<(Rgb, Rgb, Rgb)> 
     })
 }
 
-fn tablet(step: u8, name: Option<&str>, out: &mut Patch, own_sound: bool) {
+/// A tablet's box heats up with its price: Small charcoal, Normal umber, Decent bronze, Big ember.
+const TABLET_GROUND: [Rgb; 4] = [[18., 17., 16.], [50., 38., 20.], [82., 56., 12.], [120., 50., 10.]];
+/// One stone box for every tablet, in both palettes: the outline is its mechanic, the text its rarity (`rarity_text`).
+/// Tink stays red on white, with that outline.
+fn tablet(step: u8, name: Option<&str>, out: &mut Patch, own_sound: bool, rgb: Rgb, text: Option<Rgb>) {
     let base = style::read(&step_actions(step));
     let m = name.and_then(|n| n.strip_suffix(" Tablet")).and_then(|w| get(t::TABLET_LOOK, w));
+    out.border = Some(Some(col(m.map_or(rgb, |m| m.0))));
+    if step > 4 {
+        return;
+    }
+    out.text = Some(col(text.unwrap_or([200.0; 3])));
+    out.background = Some(col(TABLET_GROUND[step as usize - 1]));
     out.font_size = Some(out.font_size.or(base.font_size).unwrap_or(0.0).max(40.0));
     let had = out.icon.clone().flatten();
     let size = had.as_ref().or(base.icon.as_ref().and_then(|i| i.as_ref())).map_or(1.0, |i| i.size).min(1.0);
-    let color = m.map(|m| m.1.clone()).or(had.map(|i| i.color)).unwrap_or(l!("Purple"));
+    let color = m.map(|m| m.1.clone()).or(had.map(|i| i.color)).unwrap_or(l!("Brown"));
     out.icon = Some(Some(Icon { size, color, shape: l!("Kite") }));
     if !own_sound && step <= 2 {
         out.sound = Some(Some(Sound { id: l!("5"), volume: 250.0 }));
     }
-    let Some((rgb, color)) = m else { return };
-    if let Some(Some(e)) = &mut out.effect {
-        e.color = color.clone();
+    if let (Some(m), Some(Some(e))) = (m, &mut out.effect) {
+        e.color = m.1.clone();
     }
-    if step <= 2 {
-        out.text = Some(col(mix(*rgb, 255.0, 0.3)));
-        out.background = Some(col(tint_dark(*rgb, 76.0)));
-    }
-    out.border = Some(Some(col(*rgb)));
 }
 
 /// What a step looks like in a section, laid over the step's own actions.
@@ -269,8 +273,8 @@ pub fn look(step: u8, cat: Cat, c: &Currency, name: Option<&str>) -> Patch {
     let shade = if step == 5 { top } else { color.clone() };
     out.icon = Some(size.map(|size| Icon { size, color: shade.clone(), shape: shape.clone() }));
     out.effect = Some(effect.map(|e| Effect { color: shade, temp: e.temp }));
-    if cat == Cat::Tablets2 && step <= 4 {
-        tablet(step, name, &mut out, own.sound.is_some());
+    if cat == Cat::Tablets2 {
+        tablet(step, name, &mut out, own.sound.is_some(), rgb, sec_text);
     }
     if cat == Cat::Gold {
         out.text = Some(col(sec_text.unwrap_or(GOLD_TEXT[step as usize - 1])));
@@ -325,9 +329,9 @@ pub fn faint(rgb: Rgb) -> Patch {
     Patch { font_size: Some(20.0), text: Some(Colour::new(rgb, 100.0)), border: Some(Some(none)), background: Some(none), icon: Some(None), effect: Some(None), sound: None }
 }
 
-/// Classic colours leave these pages' text to the game, by rarity.
+/// Classic colours leave these pages' text to the game, by rarity; tablets always do.
 pub fn rarity_text(cat: Cat, c: &Currency) -> bool {
-    matches!(cat.kind(), Kind::Uniques | Kind::Jewels | Kind::Special | Kind::Flasks | Kind::League) && classic(cat, c) && c.cats.get(cat.as_str()).is_none_or(|p| p.text.is_none())
+    (cat == Cat::Tablets2 || matches!(cat.kind(), Kind::Uniques | Kind::Jewels | Kind::Special | Kind::Flasks | Kind::League) && classic(cat, c)) && c.cats.get(cat.as_str()).is_none_or(|p| p.text.is_none())
 }
 /// The game's own text colour of a row.
 pub fn game_text(cat: Cat, conds: Option<&[Cond]>) -> Rgb {
