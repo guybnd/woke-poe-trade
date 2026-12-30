@@ -4,9 +4,9 @@
 use crate::actions::{Action, Omen, Op, Does, does};
 use crate::catalysts::{least, likelier};
 use crate::item::{CraftItem, ItemMod, Mark, Rarity};
-use crate::metamods::{Blocked, blocked_by, blocks_on, essence_stopper, kept, metamods, sides_text, types_text};
+use crate::metamods::{Blocked, Metamods, blocked_by, blocks_on, essence_stopper, kept, leaves, metamods, sides_text, types_text};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, Sides};
-use crate::text::{re, wording};
+use crate::text::{pct, re, wording};
 use crate::{Str, pool};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -38,6 +38,28 @@ pub fn rolls_of(a: &Action, kind: Option<&str>, room: Sides<i32>) -> (usize, usi
     let most = (room.prefix + room.suffix) as usize;
     (lo.min(most), hi.min(most))
 }
+/// How likely each number of mods is. A PoE 1 rare's 4, 5 or 6: 8, 3 and 1 in 12; a jewel's 3 or 4: 65 and 35%
+/// (players' counts, as Craft of Exile has them). With less room than that, what's left of it.
+pub fn spread(a: &Action, kind: Option<&str>, room: Sides<i32>) -> Vec<(usize, f64)> {
+    let r = a.rolls.unwrap_or((1, 1));
+    let all: Vec<(usize, f64)> = match r {
+        (4, 6) if kind.is_some_and(is_jewel) => vec![(3, 0.65), (4, 0.35)],
+        (4, 6) => vec![(4, 8. / 12.), (5, 3. / 12.), (6, 1. / 12.)],
+        (lo, hi) => (lo..=hi).map(|n| (n, 1. / (hi - lo + 1) as f64)).collect(),
+    };
+    let most = (room.prefix + room.suffix) as usize;
+    let mut out: Vec<(usize, f64)> = vec![];
+    for (n, p) in all { let n = n.min(most); match out.iter_mut().find(|x| x.0 == n) { Some(x) => x.1 += p, None => out.push((n, p)) } }
+    out
+}
+/// "4 (67%), 5 (25%) or 6 (8.3%)"; "1 or 2" where each is as likely.
+pub fn spread_text(all: &[(usize, f64)]) -> String {
+    let one = |x: &(usize, f64)| if all.iter().all(|o| o.1 == all[0].1) { x.0.to_string() } else { format!("{} ({})", x.0, pct(x.1)) };
+    let (last, rest) = all.split_last().expect("one at least");
+    if rest.is_empty() { one(last) } else { format!("{} or {}", rest.iter().map(one).collect::<Vec<_>>().join(", "), one(last)) }
+}
+/// The highest level of the random mods beside a PoE 1 essence's own: "Properties restricted to level 60 and below".
+pub fn essence_cap(name: &str) -> Option<i32> { [("Whispering ", 35), ("Muttering ", 45), ("Weeping ", 60), ("Wailing ", 75)].iter().find(|x| name.starts_with(x.0)).map(|x| x.1) }
 /// The item's room at this rarity, with what a rune gives and its base gives or takes.
 pub fn limits(item: &CraftItem, rarity: Rarity) -> Sides<i32> {
     let mut l = limits_of(rarity, item.kind.as_deref());
@@ -118,8 +140,13 @@ impl Outcome {
     pub fn lines(&self) -> impl Iterator<Item = &AddLine> { self.adds.iter().flatten() }
     /// Those it can really add now.
     pub fn can_add(&self) -> impl Iterator<Item = &AddLine> { self.lines().filter(|l| l.tiers.iter().any(|t| t.1.is_some_and(|p| p != 0.))) }
-    /// The locked sides stay.
-    fn keeps(&mut self, keeps: &[Gen], more: &str) {
+    /// The locked sides stay, and those a "1 Prefix Modifier cannot be changed" picks.
+    fn keeps(&mut self, meta: &Metamods, more: &str) {
+        for (g, k) in &meta.some {
+            self.says.push(format!("keeps {k} {}{}", g.word(), if *k == 1 { "" } else { "es" }));
+            self.notes.push(format!("{k} {}{}, picked at random, can't be changed.", g.word(), if *k == 1 { "" } else { "es" }));
+        }
+        let keeps = &meta.keeps;
         if keeps.is_empty() { return }
         self.says.push(format!("keeps {}", sides_text(keeps)));
         self.notes.push(format!("The {} cannot be changed, so they stay.{more}", sides_text(keeps)));
@@ -318,7 +345,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             if action.op == Op::Sacrifice && item.enchant.is_none() { return o.refuse("Needs a corruption enchantment to upgrade.") }
             if action.op == Op::Siphon && item.mods.iter().all(|m| m.fractured || m.unrevealed) { return o.refuse("No modifier it can siphon.") }
             o.mode = Mode::None;
-            o.notes.push(if action.op == Op::Cultivate { "A Vaal unique: 1 or 2 of its modifiers replaced from its own pool. Any other unique: replaced by another corrupted unique of its class." } else if action.op == Op::Siphon { "After its kills (how many isn't published), a random modifier is gone and the others' numbers rise, to 10% past their best." } else { "Upgrades its corruption enchantment and removes a random modifier." }.into());
+            o.notes.push(if action.op == Op::Cultivate { "A Vaal unique: 1 or 2 of its modifiers replaced from its own pool. Any other unique: replaced by another corrupted unique of its class." } else if action.op == Op::Siphon { "After its kills (how many isn't published), a random modifier goes down a tier and the others' numbers rise, to 10% past their best." } else { "Upgrades its corruption enchantment and removes a random modifier." }.into());
             return o;
         }
         _ => {}
@@ -429,10 +456,12 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             o.destructive = true;
             let out = removable(item, omens);
             if out.is_empty() { return o.refuse(if omens.iter().any(|x| x.desecrated) { "No desecrated modifier to remove." } else { "No modifier it can remove." }) }
-            o.keeps(&meta.keeps, "");
+            o.keeps(&meta, "");
             if !meta.blocks.is_empty() { o.notes.push(format!("\"Cannot roll\" doesn't protect {}: it can still remove them.", types_text(&meta.blocks, "or"))) }
-            let k = count.min(out.len());
-            o.removes = out.iter().map(|&i| (i, k as f64 / out.len() as f64)).collect();
+            let w = leaves(item);
+            let all: f64 = out.iter().map(|&i| w[i]).sum();
+            let k = (count as f64).min(all);
+            o.removes = out.iter().map(|&i| (i, k * w[i] / all)).collect();
             o.mode = Mode::None;
             if item.mods.iter().any(|m| m.fractured) { o.notes.push("Fractured modifiers stay.".into()) }
             o
@@ -449,7 +478,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             let f = Filter { blocks: blocks_on(item, stay()), ..f };
             let all = candidates(&pool.mods, &s, &f);
             if all.is_empty() { return o.refuse("No modifier can roll on this item.") }
-            o.keeps(&meta.keeps, " Its open slots can still fill.");
+            o.keeps(&meta, " Its open slots can still fill.");
             if !held.is_empty() {
                 let what = types_text(&held, "or");
                 o.says.push(format!("no {what}"));
@@ -463,7 +492,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             o.mode = Mode::Share;
             o.lists(&pool.mods, &all, &shares(&pool.mods, &s, &f));
             let (lo, hi) = rolls_of(action, kind, limits);
-            o.notes.push(format!("Rolls {} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.", if lo == hi { lo.to_string() } else { format!("{lo} to {hi}") }));
+            o.notes.push(format!("Rolls {} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.", spread_text(&spread(action, kind, limits))));
             if let Some((most, name)) = omens.iter().find_map(|x| x.most.map(|m| (m, x.name))) {
                 // The omen fills its side first, so the split is known; each mod's share within its side is unchanged.
                 let split = |n: usize| {
@@ -480,14 +509,14 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             o
         }
         Op::Clear => {
-            let stays = kept(item);
-            let n = stays.iter().filter(|s| **s).count();
+            let goes = leaves(item);
+            let n = (item.mods.len() as f64 - goes.iter().sum::<f64>()).round() as usize;
             o.mode = Mode::None;
-            if !meta.keeps.is_empty() && n == item.mods.len() { return o.refuse("No modifier it can remove.") }
+            if !(meta.keeps.is_empty() && meta.some.is_empty()) && n == item.mods.len() { return o.refuse("No modifier it can remove.") }
             o.destructive = n < item.mods.len();
-            o.removes = stays.iter().enumerate().filter(|s| !*s.1).map(|s| (s.0, 1.)).collect();
+            o.removes = goes.iter().copied().enumerate().filter(|g| g.1 > 0.).collect();
             o.rarity = cleared_rarity(item.rarity, n);
-            o.keeps(&meta.keeps, "");
+            o.keeps(&meta, "");
             if n > 0 { o.notes.push(format!("With {} left the item is {}.", if n == 1 { "one modifier".into() } else { format!("{n} modifiers") }, o.rarity.name())) }
             o
         }
@@ -500,24 +529,24 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
         Op::Values if does(omens) == Some(Does::Sanctify) => {
             o.mode = Mode::None;
             if item.rarity != Rarity::Rare { return o.refuse(format!("Omen of Sanctification works on a Rare item; this one is {}.", item.rarity.name())) }
-            o.notes.push("Rerolls every number within its tier, then multiplies each modifier's by 0.78 to 1.22 (players' reports). No currency changes it afterwards.".into());
+            o.notes.push("Multiplies each modifier's numbers as they are by 0.78 to 1.22. No currency changes it afterwards.".into());
             o
         }
         Op::Chance => {
             o.mode = Mode::None;
             o.destructive = !matches!(does(omens), Some(Does::Spare | Does::AnyUnique));
-            o.notes.push("The odds aren't published. Uniques only a boss or another source drops can't come of it.".into());
+            o.notes.push("About 1 in 20 for a common unique by players' counts, far less for a rare one. A boss's own never comes.".into());
             o
         }
         Op::Values => {
             o.mode = Mode::None;
-            o.keeps(&meta.keeps, " Their numbers stay too.");
+            o.keeps(&meta, " Their numbers stay too.");
             o.notes.push("Rerolls the numbers of every modifier within its tier; no modifier changes.".into());
             o
         }
         Op::Corrupt => {
             o.mode = Mode::None;
-            o.notes.push("Corrupts the item: no change, a corrupted modifier or a reroll. In PoE 1 its sockets and links can change too. No currency changes it after that.".into());
+            o.notes.push("Corrupts the item: no change, a corrupted modifier or a reroll. In PoE 1 sockets can turn white too. No currency changes it after that.".into());
             if !meta.keeps.is_empty() {
                 o.says.push(format!("keeps {} if rerolled", sides_text(&meta.keeps)));
                 o.notes.push(format!("If it is rerolled as a rare, the {} stay.", sides_text(&meta.keeps)));
@@ -558,7 +587,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             if item.quality < top { return o.refuse(format!("Takes an item at its maximum quality: {top}% or more; this one has {}%.", item.quality)) }
             if item.quality >= top + INFUSED { return o.refuse(format!("Its quality is at {}%, the most an Infuser gives.", item.quality)) }
             o.mode = Mode::None;
-            o.notes.push(format!("Adds 1 or 2% quality, up to {}%, or corrupts the item (Maxroll). How often isn't published.", top + INFUSED));
+            o.notes.push(format!("Adds 1 or 2% quality, up to {}%, or corrupts the item: {} of the time here, by players' counts.", top + INFUSED, pct(crate::sim::infuse_corrupts(item))));
             o
         }
         Op::Volatile => {
@@ -709,11 +738,12 @@ pub fn essence_outcome(item: &CraftItem, pool: &ModPool, e: &Essence, action: &A
     let Some(side) = e.sides.iter().copied().find(|&g| s.free[g] > 0) else { return o.refuse(format!("No free {} slot (fractured modifiers stay).", either(" or ", ""))) };
     s.free[side] -= 1;
     s.families.extend(families.iter());
-    let f = Filter { level: item.level, min: 0, side: None, likelier: None, blocks: blocks_on(item, stay) };
+    let f = Filter { level: essence_cap(&e.essence).map_or(item.level, |c| c.min(item.level)), min: 0, side: None, likelier: None, blocks: blocks_on(item, stay) };
     o.mode = Mode::Share;
     let unknown = o.unknown;
     o.lists(&pool.mods, &candidates(&pool.mods, &s, &f), &shares(&pool.mods, &s, &f));
     o.unknown = unknown;
     o.notes.push("Reforges the item as Rare: the guaranteed modifier and 3 to 5 random ones. A chance is the mod's share of its side's weight.".into());
+    if let Some(cap) = essence_cap(&e.essence) { o.notes.push(format!("The random ones are of level {cap} or below.")) }
     o
 }

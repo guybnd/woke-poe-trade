@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::{Index, IndexMut};
 use std::sync::Arc;
 use woke_core::Game;
+use woke_core::parser::item::ItemInfluence;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Gen { Prefix, Suffix }
@@ -44,7 +45,16 @@ struct Gear {
     // The same and the pool a rune unlocks ("Soul").
     #[serde(default)] pools: Vec<Vec<f64>>,
     #[serde(default)] alloy: Vec<Vec<f64>>,
+    // PoE 1. Bases by name, and what a mod weighs on those, by its place: only a Bone Ring rolls the minion mods.
+    #[serde(default)] bases: Vec<(Vec<String>, Vec<(usize, f64)>)>,
+    // What an influence adds ("elder"): rows as `mods` has them.
+    #[serde(default)] influence: HashMap<String, Vec<Vec<f64>>>,
 }
+/// Whose mods: of what base, with which tags. `rings`: with a ring's mods too (a Grasping Mail: "Can roll Ring Modifiers").
+#[derive(Clone, Copy, Default)]
+pub struct Of<'a> { pub name: &'a str, pub tags: &'a [String], pub rings: bool, pub influences: &'a [ItemInfluence] }
+const INFLUENCES: [ItemInfluence; 6] = [ItemInfluence::Shaper, ItemInfluence::Elder, ItemInfluence::Crusader, ItemInfluence::Redeemer, ItemInfluence::Hunter, ItemInfluence::Warlord];
+fn influence(i: ItemInfluence) -> &'static str { match i { ItemInfluence::Shaper => "shaper", ItemInfluence::Elder => "elder", ItemInfluence::Crusader => "crusader", ItemInfluence::Redeemer => "redeemer", ItemInfluence::Hunter => "hunter", ItemInfluence::Warlord => "warlord" } }
 #[derive(Deserialize)]
 struct File { #[serde(default)] source: String, #[serde(default)] built: String, texts: Vec<Str>, words: Vec<Str>, /** The mods each catalyst raises, by their texts. */ #[serde(default)] types: Vec<(String, Vec<usize>)>, classes: crate::data::InOrder<Gear> }
 
@@ -166,13 +176,14 @@ pub struct ModPool {
 pub fn same(m: &ItemMod, of: &Arc<CraftMod>) -> bool { m.data.as_ref().is_some_and(|d| Arc::ptr_eq(d, of)) }
 
 impl ModPool {
-    pub fn new(kind: &str, file: &ModFile) -> ModPool { ModPool::of_base(kind, file, &[], false) }
-    /// As a base with these tags has it: without what they keep off it. `rings`: with a ring's mods
-    /// too (a Grasping Mail: "Can roll Ring Modifiers").
-    pub fn of_base(kind: &str, file: &ModFile, tags: &[String], rings: bool) -> ModPool {
-        let mut own = ModPool::read(kind, file, tags);
-        if rings {
-            let ring = ModPool::read("Rings", file, &[]);
+    pub fn new(kind: &str, file: &ModFile) -> ModPool { ModPool::of_base(kind, file, Of::default()) }
+    /// Every mod an item of this kind can have come by, on whatever base and influence.
+    pub fn wide(kind: &str, file: &ModFile) -> ModPool { ModPool::read(kind, file, Of { influences: &INFLUENCES, ..Of::default() }) }
+    /// As this base has it: without what can't roll there.
+    pub fn of_base(kind: &str, file: &ModFile, of: Of) -> ModPool {
+        let mut own = ModPool::read(kind, file, of);
+        if of.rings {
+            let ring = ModPool::read("Rings", file, Of::default());
             let more = |own: &mut Vec<Arc<CraftMod>>, ring: Vec<Arc<CraftMod>>| for m in ring { if !own.iter().any(|x| x.side == m.side && x.name == m.name && x.family == m.family && x.text == m.text) { own.push(m) } };
             more(&mut own.mods, ring.mods);
             more(&mut own.desecrated, ring.desecrated);
@@ -184,7 +195,7 @@ impl ModPool {
         }
         own
     }
-    fn read(kind: &str, file: &ModFile, tags: &[String]) -> ModPool {
+    fn read(kind: &str, file: &ModFile, of: Of) -> ModPool {
         let File { texts, words, .. } = &file.file;
         let gear = file.gear(kind);
         let at = |m: &[f64], i: usize| m.get(i).copied().unwrap_or(0.);
@@ -192,8 +203,11 @@ impl ModPool {
         let made = |m: &Vec<f64>| CraftMod::new(word(m, 4), Gen::of(m[0]), word(m, 1), m[2] as i32, texts[m[3] as usize].clone());
         let tiered = |m: &Vec<f64>, i: usize| CraftMod { tier: at(m, i) as i32, tiers: at(m, i + 1) as i32, ..made(m) };
         let list = |of: fn(&Gear) -> &Vec<Vec<f64>>| gear.into_iter().flat_map(move |g| of(g));
-        let off: HashSet<usize> = gear.into_iter().flat_map(|g| &g.not).filter(|n| n.0.split(',').all(|t| tags.iter().any(|x| x == t))).flat_map(|n| n.1.iter().copied()).collect();
-        let mut mods: Vec<CraftMod> = list(|g| &g.mods).enumerate().filter(|m| !off.contains(&m.0)).map(|(_, m)| CraftMod { weight: m[5], guessed: at(m, 8) != 0., attack: at(m, 9) as u8 & 1 != 0, caster: at(m, 9) as u8 & 2 != 0, ..tiered(m, 6) }).collect();
+        let off: HashSet<usize> = gear.into_iter().flat_map(|g| &g.not).filter(|n| n.0.split(',').all(|t| of.tags.iter().any(|x| x == t))).flat_map(|n| n.1.iter().copied()).collect();
+        let here: HashMap<usize, f64> = gear.into_iter().flat_map(|g| &g.bases).find(|b| b.0.iter().any(|n| n == of.name)).map_or(HashMap::new(), |b| b.1.iter().copied().collect());
+        let row = |m: &Vec<f64>, weight| CraftMod { weight, guessed: at(m, 8) != 0., attack: at(m, 9) as u8 & 1 != 0, caster: at(m, 9) as u8 & 2 != 0, ..tiered(m, 6) };
+        let mut mods: Vec<CraftMod> = list(|g| &g.mods).enumerate().filter(|m| !off.contains(&m.0) && here.get(&m.0) != Some(&0.)).map(|(i, m)| row(m, here.get(&i).copied().unwrap_or(m[5]))).collect();
+        mods.extend(gear.into_iter().flat_map(|g| of.influences.iter().filter_map(|i| g.influence.get(influence(*i)))).flatten().map(|m| row(m, m[5])));
         let mut desecrated: Vec<CraftMod> = list(|g| &g.desecrated).map(|m| tiered(m, 5)).collect();
         let mut otherworldly: Vec<CraftMod> = list(|g| &g.otherworldly).map(|m| tiered(m, 5)).collect();
         let mut unlocked: Vec<CraftMod> = list(|g| &g.pools).map(|m| CraftMod { weight: 1., pool: Some(word(m, 7)), ..tiered(m, 5) }).collect();
@@ -209,6 +223,8 @@ impl ModPool {
     }
     /// Whether any mod has a known weight (PoE 2's flasks, jewels and charms have none).
     pub fn weighted(&self) -> bool { self.mods.iter().any(|m| m.weight > 0.) }
+    /// Whether much of its weight is worked out from like kinds, not measured (a sword's, an axe's).
+    pub fn estimated(&self) -> bool { let w = |g: bool| self.mods.iter().filter(|m| m.guessed || !g).map(|m| m.weight).sum::<f64>(); w(true) > 0.2 * w(false) }
     pub fn all(&self) -> impl Iterator<Item = &Arc<CraftMod>> { self.mods.iter().chain(&self.desecrated).chain(&self.unlocked).chain(&self.otherworldly) }
     /// What a bone can bring: an Altered Collarbone the otherworldly ones too.
     pub fn bones(&self, otherworldly: bool) -> impl Iterator<Item = &Arc<CraftMod>> { self.desecrated.iter().chain(self.otherworldly.iter().filter(move |_| otherworldly)) }

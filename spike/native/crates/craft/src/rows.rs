@@ -7,7 +7,7 @@ use crate::engine::{Outcome, essence_outcome, free, lines_of, outcome, rarity_fo
 use crate::item::{CraftItem, ItemMod, Rarity};
 use crate::metamods::{blocked_by, blocks_on, is_block, types_text};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, parts, same};
-use crate::sim::{is_normal, lord_of, well_choices};
+use crate::sim::{is_normal, lord_of, well_chances, well_choices};
 use crate::text::{n, no_range, re};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -219,17 +219,18 @@ pub const OTHERWORLDLY: &str = "Otherworldly";
 pub fn bone_rows(item: &CraftItem, pool: &ModPool, side: Gen) -> Vec<ModRow> {
     let veiled = item.mods.iter().position(|m| m.unrevealed && m.side == side);
     let choices = veiled.map_or(vec![], |v| well_choices(item, pool, v));
-    // Each choice's chance to be among the Well's three: all as likely.
-    let share = (!choices.is_empty()).then(|| (3. / choices.len() as f64).min(1.));
+    // Each choice's chance to be among the Well's three.
+    let chances = well_chances(&choices, pool);
     let mut rows: Vec<ModRow> = pool.bones(true).filter(|d| d.side == side).map(|d| {
         let on = item.mods.iter().position(|m| same(m, d));
-        let in_well = choices.iter().flatten().any(|m| Arc::ptr_eq(m, d));
+        let share = choices.iter().position(|c| c.iter().any(|m| Arc::ptr_eq(m, d))).map(|i| chances[i]);
+        let in_well = share.is_some();
         let (lord, otherworldly) = (lord_of(d), pool.is_otherworldly(d));
         let state = if on.is_some() { State::On } else if in_well || veiled.is_none() { State::Can } else { State::Blocked };
         let mut row = ModRow::new(format!("{}|des|{}|{}", side.word(), d.name, d.text), side, state, on.map_or_else(|| d.text.to_string(), |i| shown(&item.mods[i])));
         row.badge = if otherworldly { OTHERWORLDLY } else { lord.unwrap_or("Abyss") }.into();
         row.why = if on.is_some() { "On the item".into() } else if let Some(by) = rival(item, d.families()) { group_note(by) } else if veiled.is_some() && !in_well && otherworldly { if veiled.is_some_and(|v| item.mods[v].veil.is_none()) { "Only if an Altered Collarbone was used" } else { "Only an Altered Collarbone brings it" }.into() } else if veiled.is_some() && !in_well { "Not allowed by this bone or omen".into() } else { String::new() };
-        row.chance = share.filter(|_| in_well);
+        row.chance = share;
         row.lord = lord;
         row.data = Some(d.clone());
         row.on = on;
@@ -239,12 +240,12 @@ pub fn bone_rows(item: &CraftItem, pool: &ModPool, side: Gen) -> Vec<ModRow> {
     rows.sort_by(|a, b| b.chance.unwrap_or(0.).total_cmp(&a.chance.unwrap_or(0.)).then_with(|| by_name(name(a), name(b))));
     // The item's own mods the Well can also show: after the desecrated ones. A click would add one
     // tier of a range, so these rows only show (the list above adds it).
-    rows.extend(choices.iter().filter(|c| is_normal(pool, c)).map(|tiers| {
+    rows.extend(choices.iter().zip(&chances).filter(|c| is_normal(pool, c.0)).map(|(tiers, share)| {
         let (best, worst) = (&tiers[0], &tiers[tiers.len() - 1]);
         let mut row = ModRow::new(format!("{}|well|{}|{}", side.word(), best.family, best.words), side, State::Can, range_text(tiers.iter().map(|m| &**m)));
         row.badge = "Normal".into();
         if tiers.len() > 1 { row.why = format!("Any of T{}–T{}{}", best.tier, worst.tier, if tiers.iter().any(|m| m.weight > 0.) { ", by weight" } else { "" }) }
-        row.chance = share;
+        row.chance = Some(*share);
         row
     }));
     rows

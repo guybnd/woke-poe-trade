@@ -39,7 +39,7 @@ fn sum(text: &str) -> String {
     for c in text.bytes() { a = (a ^ c as u32).wrapping_mul(0x01000193); b = (b ^ c as u32).wrapping_mul(0x01000193) }
     format!("{a:x}.{b:x}")
 }
-fn random(mut seed: i32) -> impl FnMut() -> f64 {
+pub fn random(mut seed: i32) -> impl FnMut() -> f64 {
     move || {
         seed = seed.wrapping_add(0x6D2B79F5);
         let u = |x: i32, n: u32| ((x as u32) >> n) as i32;
@@ -53,11 +53,11 @@ fn random(mut seed: i32) -> impl FnMut() -> f64 {
 #[derive(serde::Deserialize)]
 struct Copied { text: String }
 
-struct World { game: Game, data: GameData, file: ModFile, extras: Extras, bases: Vec<CraftBase>, runes: Vec<BaseType> }
+pub struct World { pub game: Game, pub data: GameData, pub file: ModFile, pub extras: Extras, pub bases: Vec<CraftBase>, pub runes: Vec<BaseType> }
 #[derive(Clone)]
-struct Now { item: Arc<CraftItem>, base: Base, runes: Arc<Vec<Rune>>, emotions: Arc<Vec<EmotionRow>>, enchants: Arc<Vec<String>> }
+pub struct Now { pub item: Arc<CraftItem>, pub base: Base, pub runes: Arc<Vec<Rune>>, pub emotions: Arc<Vec<EmotionRow>>, pub enchants: Arc<Vec<String>> }
 impl World {
-    fn load(game: Game) -> World {
+    pub fn load(game: Game) -> World {
         let public = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
         let data = GameData::load(&public, game).unwrap();
         let file = ModFile::load(&public.join("data"), game).unwrap();
@@ -67,7 +67,7 @@ impl World {
         let bases = craft_bases(&items, &file, &extras.stats);
         World { game, runes: socketables(&data), bases, data, file, extras }
     }
-    fn read(&self, text: &str) -> Option<Result<Now, woke_craft::Str>> {
+    pub fn read(&self, text: &str) -> Option<Result<Now, woke_craft::Str>> {
         let parsed = parse(&self.data, text).ok()?;
         Some(read_copy(text, &parsed, &self.file).map(|(item, base)| Now {
             runes: Arc::new(if self.game == Game::Poe2 { runes_for(&base.class, &self.runes) } else { vec![] }),
@@ -76,7 +76,7 @@ impl World {
             item: item.into(), base,
         }))
     }
-    fn white(&self, name: &str) -> Option<Now> { self.read(&self.bases.iter().find(|b| b.name == name)?.copy(82))?.ok() }
+    pub fn white(&self, name: &str) -> Option<Now> { self.read(&self.bases.iter().find(|b| b.name == name)?.copy(82))?.ok() }
 }
 
 struct Dump { at: HashMap<*const CraftMod, usize> }
@@ -203,7 +203,7 @@ fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
         "reforge" => step(reforge(i, pool, w.extras.forge.as_ref(), rnd)?, "Reforge"),
         "reveal" => {
             let v = i.mods.iter().position(|m| m.unrevealed)?;
-            let three = draw_reveal(well_choices(i, pool, v), rnd);
+            let three = draw_reveal(well_choices(i, pool, v), pool, rnd);
             step(Pressed { item: reveal(i, v, three.last()?, rnd), note: three.iter().map(|m| &*m.text).collect::<Vec<_>>().join("|"), odds: String::new() }, "Reveal")
         }
         "mod" => {

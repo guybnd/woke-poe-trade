@@ -3,8 +3,8 @@
 //! Headhunter pages).
 use crate::Random;
 use crate::item::{CraftItem, Gone, ItemMod, Rarity};
-use crate::pool::Gen;
-use crate::sim::{Pressed, mod_text, one};
+use crate::pool::{Gen, ModPool};
+use crate::sim::{Pressed, mod_text, one, rolled_mod};
 use crate::text::{n, re, roll_keep, s};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
@@ -135,13 +135,18 @@ pub fn sacrifice(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> O
 
 /// A Vaal Siphoner once it has its kills: a random modifier gone (the game's own text), the other
 /// numbers anywhere from what they are to 10% past their best (poe2db).
-pub fn siphon(item: &CraftItem, rnd: Random) -> Option<Pressed> {
+pub fn siphon(item: &CraftItem, pool: &ModPool, rnd: Random) -> Option<Pressed> {
     let can: Vec<usize> = item.mods.iter().enumerate().filter(|(_, m)| !m.fractured && !m.unrevealed).map(|m| m.0).collect();
     if can.is_empty() { return None }
-    let gone = *one(&can, rnd);
-    let mut next = item.without(gone);
-    for l in next.mods.iter_mut().flat_map(|m| &mut m.lines) { *l = improved(l, rnd) }
-    Some(Pressed { item: next, note: format!("Vaal Siphoner: {} gone, the others' numbers up", mod_text(&item.mods[gone])), odds: format!("Which modifier: 1 in {}", can.len()) })
+    let at = *one(&can, rnd);
+    let mut next = item.clone();
+    for (_, m) in next.mods.iter_mut().enumerate().filter(|m| m.0 != at) { for l in &mut m.lines { *l = improved(l, rnd) } }
+    // "The tier of a random modifier on the item will be downgraded" (poe2db). At its lowest: open, taken as staying.
+    let was = &item.mods[at];
+    let lower = was.data.as_ref().and_then(|d| pool.all().filter(|m| m.side == d.side && m.family == d.family && m.words == d.words && m.level < d.level).max_by_key(|m| m.level));
+    if let Some(low) = lower { next.mods[at] = ItemMod { crafted: was.crafted, desecrated: was.desecrated, ..rolled_mod(low, rnd) } }
+    let says = if lower.is_some() { format!("{} down to {}", mod_text(was), mod_text(&next.mods[at])) } else { format!("{} stays, at its lowest", mod_text(was)) };
+    Some(Pressed { item: next, note: format!("Vaal Siphoner: {says}, the others' numbers up"), odds: format!("Which modifier: 1 in {}", can.len()) })
 }
 fn improved(line: &str, rnd: Random) -> String {
     re!(r"([0-9]+(?:\.[0-9]+)?)(\(([0-9]+(?:\.[0-9]+)?)-([0-9]+(?:\.[0-9]+)?)\))").replace_all(line, |c: &regex::Captures| {

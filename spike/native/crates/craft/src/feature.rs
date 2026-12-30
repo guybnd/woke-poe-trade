@@ -189,8 +189,8 @@ impl Rnd {
 }
 
 fn first_step(item: CraftItem, label: &str, note: String) -> Step { Step { item: item.into(), label: label.into(), note, odds: String::new(), used: None, uses: vec![], roll: None } }
-/// A unique has no mod list and numbers of its own: kept apart from its white base's.
-fn key(i: &CraftItem) -> String { if i.rarity == Rarity::Unique { format!("{}|{}", i.base, i.name) } else { i.base.clone() } }
+/// A unique has no mod list and numbers of its own: kept apart from its white base's. An influence brings mods of its own.
+fn key(i: &CraftItem) -> String { if i.rarity == Rarity::Unique { format!("{}|{}", i.base, i.name) } else if i.influences.is_empty() { i.base.clone() } else { format!("{}|{:?}", i.base, i.influences) } }
 
 impl Default for Craft { fn default() -> Craft { Craft::new() } }
 impl Craft {
@@ -319,9 +319,9 @@ impl Craft {
         cx.change_tool(KIND, |w| { w["lastBase"] = base.into(); w["lastLevel"] = level.into() });
     }
     /// A white item of a base, and what it brings.
-    fn white(&mut self, b: &CraftBase, level: i32) -> Option<(Arc<CraftItem>, Base)> {
-        let (item, ctx) = self.kit()?.white(b, level).ok()?;
-        let ctx = self.bases.entry(b.name.clone()).or_insert(ctx).clone();
+    fn white(&mut self, b: &CraftBase, of: &CraftItem) -> Option<(Arc<CraftItem>, Base)> {
+        let (item, ctx) = self.kit()?.white_of(b, of.level, &of.influences).ok()?;
+        let ctx = self.bases.entry(key(&item)).or_insert(ctx).clone();
         Some((item.into(), ctx))
     }
     /// What an item brings; none for one whose base is gone from the data.
@@ -342,7 +342,7 @@ impl Craft {
             return Some(uncorrupted(&i, self.own_implicits(&i.base, &self.ctx(&i)?.copy).as_ref()).into());
         }
         let kit = self.kit()?;
-        let (white, _) = self.white(kit.white_base(&i)?, i.level)?;
+        let (white, _) = self.white(kit.white_base(&i)?, &i)?;
         Some(CraftItem { quality: i.quality, catalyst: i.catalyst, sockets: i.sockets, ..(*white).clone() }.into())
     }
 
@@ -467,7 +467,7 @@ impl Craft {
                 let from = well_choices(&i, &base.pool, v).len();
                 let next = reveal(&i, v, m, &mut dice);
                 let again = match well.draws - 1 { 0 => String::new(), 1 => ", after 1 reroll".into(), n => format!(", after {n} rerolls") };
-                let (note, odds) = (format!("Revealed {}", next.mods[v].lines.join(" / ")), format!("Kept 1 of {} shown, from {from} possible (each as likely){again}", well.three.len()));
+                let (note, odds) = (format!("Revealed {}", next.mods[v].lines.join(" / ")), format!("Kept 1 of {} shown, from {from} possible{again}", well.three.len()));
                 self.push(Step { note, odds, ..first_step(next, "Reveal", String::new()) });
             }
             Edit::Roll { at, line, k, value } => {
@@ -620,7 +620,7 @@ impl Craft {
         match what {
             Do::Base(name) => {
                 let Some(b) = kit.base(&name).filter(|_| name != i.base) else { return false };
-                let Some((white, base)) = self.white(b, i.level) else { return false };
+                let Some((white, base)) = self.white(b, &i) else { return false };
                 self.remember(&name, i.level, cx);
                 let own = self.own_implicits(&name, &base.copy);
                 self.push(base_step(&i, &white, &base.pool, own.as_ref()));
@@ -710,7 +710,7 @@ impl Craft {
                 let from = well_choices(&i, &base.pool, v);
                 if from.is_empty() { return false }
                 let mut dice = self.rnd.dice();
-                self.well = Some(WellDraw { three: draw_reveal(from, &mut dice), draws: self.well.as_ref().map_or(0, |w| w.draws) + 1 });
+                self.well = Some(WellDraw { three: draw_reveal(from, &base.pool, &mut dice), draws: self.well.as_ref().map_or(0, |w| w.draws) + 1 });
                 // A click on one of the last three isn't on these.
                 self.rev += 1;
             }

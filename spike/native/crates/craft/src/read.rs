@@ -5,7 +5,7 @@ use crate::anoint::{anoint_lines, takes_anoint};
 use crate::defence::defence_base;
 use crate::item::{CraftItem, Rarity, enchant_lines, read_item};
 use crate::numbers::{BaseNumbers, stat_lines};
-use crate::pool::{ModFile, ModPool};
+use crate::pool::{ModFile, ModPool, Of};
 use crate::weapon::{implicit_lines, weapon_base};
 use std::sync::Arc;
 use woke_core::Game;
@@ -27,8 +27,10 @@ pub fn read_copy(text: &str, parsed: &ParsedItem, file: &ModFile) -> Result<(Cra
     // A unique has no mod list (its mods are its own): Divine, Vaal and the like still work.
     if item.kind.is_none() && item.rarity != Rarity::Unique { return Err(item.class) }
     let rings = implicit_lines(text, false).iter().any(|l| l == "Can roll Ring Modifiers");
-    let pool = ModPool::of_base(item.kind.as_deref().unwrap_or(""), file, parsed.info.tags.as_deref().unwrap_or(&[]), rings);
+    let pool = ModPool::of_base(item.kind.as_deref().unwrap_or(""), file, Of { name: &parsed.info.ref_name, tags: parsed.info.tags.as_deref().unwrap_or(&[]), rings, influences: &parsed.influences });
     let mut item = item.matched(&pool);
+    // One its base can't roll came by another way (a recombinator): still the mod it is.
+    if let Some(kind) = item.kind.clone().filter(|_| file.game == Game::Poe1 && item.mods.iter().any(|m| m.data.is_none())) { item = item.matched(&ModPool::wide(&kind, file)) }
     if takes_anoint(&item.class) { item.anoints = anoint_lines(text) }
     // A corrupted copy's enchantments: two make it twice corrupted.
     if item.game == Game::Poe2 && item.corrupted { let mut e = enchant_lines(text).into_iter(); item.enchant = e.next(); item.enchant2 = e.next() }

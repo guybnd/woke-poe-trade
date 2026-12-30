@@ -8,6 +8,7 @@ use crate::pool::{CraftMod, Gen, ModFile, ModPool, Sides};
 use crate::text::{clean, n, re};
 use crate::weapon::{implicit_lines, implicit_ranges};
 use std::sync::Arc;
+use woke_core::parser::item::ItemInfluence;
 use woke_core::Game;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 
@@ -40,6 +41,8 @@ pub struct ItemMod {
     pub unscalable: bool,
     /// The catalyst type its copy shows it raised by ("— 20% Increased").
     pub typed: Option<&'static str>,
+    /// Picked to stay for this press ("1 Prefix Modifier cannot be changed").
+    pub stays: bool,
     pub fractured: bool,
     pub crafted: bool,
     pub desecrated: bool,
@@ -55,7 +58,7 @@ pub struct ItemMod {
 }
 impl ItemMod {
     pub fn new(side: Gen) -> ItemMod {
-        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], unscalable: false, typed: None, fractured: false, crafted: false, desecrated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
+        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], unscalable: false, typed: None, stays: false, fractured: false, crafted: false, desecrated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
     }
 }
 
@@ -82,6 +85,8 @@ pub struct CraftItem {
     pub mods: Vec<ItemMod>,
     /// The data's kind of gear ("Helmets_str_int"); none for one it has no list for.
     pub kind: Option<Str>,
+    /// PoE 1: whose mods it rolls too ("Elder Item"), on another base as well.
+    pub influences: Vec<ItemInfluence>,
     /// More room than the rarity gives (a PoE 2 rune: "1 Suffix Modifier allowed").
     pub extra: Option<Sides<i32>>,
     /// The room its base gives or takes, of an implicit ("-1 Prefix Modifier allowed" on a Gloam Ring).
@@ -225,6 +230,7 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
         corrupted: item.is_corrupted,
         sanctified: item.is_sanctified,
         mirrored: item.is_mirrored,
+        influences: item.influences.clone(),
         fractured: item.is_fractured,
         quality,
         catalyst,
@@ -261,7 +267,7 @@ impl CraftItem {
     /// Each mod with the data's it is, and that one's tier: the card, the lists and the rolls then say the same.
     pub fn matched(mut self, pool: &ModPool) -> CraftItem {
         for m in &mut self.mods {
-            if m.name.is_empty() { continue }
+            if m.name.is_empty() || m.data.is_some() { continue }
             if let Some(d) = pool.find(&m.name, m.side, m.tier, &m.lines) { m.tier = Some(d.tier); m.data = Some(d) } else if let Some(d) = pool.essence_mod(m.side, &m.lines) { m.data = Some(Arc::new(d)) }
         }
         self

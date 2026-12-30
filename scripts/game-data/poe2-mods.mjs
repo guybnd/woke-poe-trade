@@ -38,7 +38,7 @@ export const SUFFIX = 2
 /** @param game openGame('poe2') */
 export async function poe2Mods (game) {
   if (game.game !== 'poe2') throw new Error('poe2Mods: PoE 2 only')
-  const [mods, stats, tags, families, bases, classes, essences, essenceMods, essenceTargets, clientStrings, statText] = await Promise.all([
+  const [mods, stats, tags, families, bases, classes, essences, essenceMods, essenceTargets, clientStrings, needs, statText] = await Promise.all([
     game.table('Mods', ['Id', 'Level', 'Domain', 'Name', 'GenerationType', 'Families', 'SpawnWeight_Tags', 'SpawnWeight_Values', 'IsUnscalable', 'RadiusJewelType', 'ImplicitTags',
       ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`Stat${k}`, `Stat${k}Value`])]),
     game.table('Stats', ['Id']),
@@ -50,6 +50,7 @@ export async function poe2Mods (game) {
     game.table('EssenceMods', ['Essence', 'TargetItemCategory', 'Mod', 'DisplayMod', 'Text', 'OutcomeMods']),
     game.table('EssenceTargetItemCategories', ['Id', 'ItemClasses']),
     game.table('ClientStrings', ['Id', 'Text']),
+    game.table('AttributeRequirements', ['BaseItemType', 'ReqStr', 'ReqDex', 'ReqInt']),
     game.text('data/statdescriptions/stat_descriptions.csd')
   ])
 
@@ -98,6 +99,7 @@ export async function poe2Mods (game) {
     inherited.set(p, job)
     return job
   }
+  const needOf = new Map(needs.map(n => [n.BaseItemType, [n.ReqStr, n.ReqDex, n.ReqInt]]))
   const baseItems = []
   for (const b of bases) {
     // Placeholders ("[DNT] ...", "[UNUSED]") never drop.
@@ -107,6 +109,8 @@ export async function poe2Mods (game) {
       name: b.Name,
       cls: classes[b.ItemClass]?.Id ?? '',
       domain: b.ModDomain,
+      // Str, Dex and Int it asks for (which mods of those it's likelier to roll).
+      needs: needOf.get(b._index) ?? [0, 0, 0],
       tags: [...new Set([...(b.Tags ?? []).map(k => tags[k].Id), ...await itTags(b.InheritsFrom)])]
     })
   }

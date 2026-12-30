@@ -13,6 +13,7 @@ use std::sync::Arc;
 use woke_base::names::by_name;
 use woke_base::num::round;
 use woke_base::text::capital;
+use woke_core::parser::item::ItemInfluence;
 use woke_core::{BaseType, Game, Namespace};
 use woke_net::js::{num, to_fixed};
 
@@ -182,6 +183,11 @@ impl CraftBase {
     /// Under the defence toggles: none on shows all, else exactly those defences.
     pub fn fits(&self, on: &[Defence]) -> bool { on.is_empty() || (self.defences.len() == on.len() && self.defences.iter().all(|d| on.contains(d))) }
     /// A white item of it as the game's advanced copy would show it.
+    /// Its white copy, with these influences.
+    pub fn copy_of(&self, level: i32, influences: &[ItemInfluence]) -> String {
+        let of: Vec<String> = influences.iter().map(|i| format!("{i:?} Item")).collect();
+        if of.is_empty() { self.copy(level) } else { format!("{}{}\n", self.copy(level), of.join("\n")) }
+    }
     pub fn copy(&self, level: i32) -> String {
         let mut out = vec![format!("Item Class: {}", self.class), "Rarity: Normal".into(), self.name.clone(), "--------".into()];
         if !self.props.is_empty() { out.extend(self.props.iter().cloned()); out.push("--------".into()) }

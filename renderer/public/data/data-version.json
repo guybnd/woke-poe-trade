@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 147,
+  "version": 148,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -39,7 +39,7 @@
     "tree/timeless.json": "9d454da9f6a25ef010a1f2fa820e9746666feb3ccfcffd2758c38a72694b9ce1",
     "league/viscera.json": "ad28e535eff2eaac4ad1d8b573a965780d83a0d4e667f0690f938bbd0f48d44e",
     "mod-tiers.json": "e4b1410c049e265ad8eed618b9dce76b3652c0be2b42489c64f31941761db917",
-    "craft-mods.json": "3288adfb73ce1f45765e7428abf66433dabd8a946288fc2f5c4c67847e5ebe30",
+    "craft-mods.json": "d4de60e28bb8eafa0de1b5121100bb91c7704234cf90678371ac6f67420ec53e",
     "corrupted-implicits.json": "a95977b9610b6b5a67cc8aa7cc4912275b1e52ee84500147f6b22563852e9f00",
     "league/ninja-icons.json": "556bf6fb65d7a17b6f54af14cbd2adeb8b7c375440a1331c1669bd24917d7976",
     "league/vaults.json": "7caa59205b0d7eb0a4d5712acffb2879819679156376b4c28ffe4d2b6e17b665",
@@ -61,7 +61,7 @@
     "poe2/gem-levels.json": "4a8f6160e87953f4ee128105c570ef43cd7ab1efa2a03b367e30911280259ebd",
     "poe2/item-text.json": "d5c7c3e187470fff74c842348cb58283f3286ff306f302b5aaeae314584541e1",
     "poe2/maps.json": "76961c6d6896b7ce589a05d0836216b70d1d66cd50325516109be53799e934b8",
-    "poe2/mod-tiers.json": "a31e200b7beba2a5db3dd8bef808d5247c0dee0602a79224b7829ad092f29292",
+    "poe2/mod-tiers.json": "449f582766df66a0907a8bc558e9f6c56d1fdb197155c1e41e4ad8a79d820ff9",
     "poe2/explicit-pools.json": "1e80e1d5f8fa3c7fc00e0ed66568774167a573fc2a519649275ea23cf51865df",
     "poe2/passive-tree.json": "4b7ae0647e59e02f7b8f18dcaf6cd044a000733954af604ea78ec55eb6640da4",
     "poe2/trials.json": "17c556f209e4dc58be2972e2e6d79d42e48bc78ae5d14a70e48e86beed38e7f4",

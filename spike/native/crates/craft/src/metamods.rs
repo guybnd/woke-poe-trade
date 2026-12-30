@@ -9,8 +9,8 @@
 //! - Removing a mod, or corrupting, takes no notice of the blocks.
 //! - Essences refuse the item.
 //!
-//! "1 / 2 Prefix Modifiers cannot be changed" (3.30) lock mods picked at random,
-//! which aren't shown: a reroll doesn't follow them, an essence refuses them.
+//! "1 / 2 Prefix Modifiers cannot be changed" (3.30) lock mods picked at random: each press
+//! picks them anew (open: the game may pick them once). An essence refuses them.
 use crate::item::{CraftItem, ItemMod};
 use crate::pool::{CraftMod, Gen};
 use crate::text::re;
@@ -21,13 +21,16 @@ pub enum Blocked { Attack, Caster }
 impl Blocked { pub fn word(self) -> &'static str { match self { Blocked::Attack => "attack", Blocked::Caster => "caster" } } }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Metamods { /** The sides whose mods stay. */ pub keeps: Vec<Gen>, /** The types that can't be added. */ pub blocks: Vec<Blocked> }
+pub struct Metamods { /** The sides whose mods stay. */ pub keeps: Vec<Gen>, /** The types that can't be added. */ pub blocks: Vec<Blocked>, /** How many of a side's stay, whichever. */ pub some: Vec<(Gen, usize)> }
 
 fn lock(line: &str) -> Option<Gen> {
     let c = re!(r"^(?i-u:(?:(Prefix|Suffix)es|(Prefix|Suffix) Modifiers) Cannot Be Changed)$").captures(line)?;
     Some(if c.get(1).or(c.get(2))?.as_str().eq_ignore_ascii_case("prefix") { Gen::Prefix } else { Gen::Suffix })
 }
-fn counted_lock(line: &str) -> bool { re!(r"^(?i-u:[0-9]+ (?:Prefix|Suffix) Modifiers? Cannot Be Changed)$").is_match(line) }
+fn counted_lock(line: &str) -> Option<(Gen, usize)> {
+    let c = re!(r"^(?i-u:([0-9]+) (Prefix|Suffix) Modifiers? Cannot Be Changed)$").captures(line)?;
+    Some((if c[2].eq_ignore_ascii_case("prefix") { Gen::Prefix } else { Gen::Suffix }, c[1].parse().ok()?))
+}
 fn block(line: &str) -> Option<Blocked> {
     let c = re!(r"^(?i-u:Cannot roll (Attack|Caster) Mod(?:ifier)?s)$").captures(line)?;
     Some(if c[1].eq_ignore_ascii_case("attack") { Blocked::Attack } else { Blocked::Caster })
@@ -40,6 +43,7 @@ pub fn metamods<'a>(game: Game, mods: impl IntoIterator<Item = &'a ItemMod>) -> 
     for line in mods.into_iter().flat_map(|m| &m.lines) {
         if let Some(g) = lock(line) { once(&mut out.keeps, g) }
         if let Some(b) = block(line) { once(&mut out.blocks, b) }
+        if let Some(s) = counted_lock(line) { once(&mut out.some, s) }
     }
     out
 }
@@ -56,8 +60,30 @@ pub fn blocks_on<'a>(item: &CraftItem, mods: impl IntoIterator<Item = &'a ItemMo
 pub fn is_block(m: &ItemMod) -> bool { m.lines.iter().any(|l| block(l).is_some()) }
 /// Which mods a currency can't take off or change: fractured ones, and a locked side's.
 pub fn kept(item: &CraftItem) -> Vec<bool> {
-    let keeps = metamods(item.game, &item.mods).keeps;
-    item.mods.iter().map(|m| m.fractured || keeps.contains(&m.side)).collect()
+    let meta = metamods(item.game, &item.mods);
+    // As many as the side has: all of them.
+    let all = |g: Gen| meta.some.iter().any(|s| s.0 == g && s.1 >= can_stay(item, g));
+    item.mods.iter().map(|m| m.fractured || m.stays || meta.keeps.contains(&m.side) || all(m.side)).collect()
+}
+/// How many of a side's mods a counted lock picks from: a fractured one stays anyway.
+fn can_stay(item: &CraftItem, g: Gen) -> usize { item.mods.iter().filter(|m| m.side == g && !m.fractured).count() }
+/// How likely each mod is one a currency can take or change: 0 for one that stays; with "1 Prefix Modifier cannot be
+/// changed" on three prefixes, 2 in 3 for each, until the press has picked.
+pub fn leaves(item: &CraftItem) -> Vec<f64> {
+    let some = if item.mods.iter().any(|m| m.stays) { vec![] } else { metamods(item.game, &item.mods).some };
+    let free = |g: Gen| 1. - some.iter().filter(|s| s.0 == g).map(|s| s.1).sum::<usize>() as f64 / can_stay(item, g).max(1) as f64;
+    kept(item).iter().zip(&item.mods).map(|(k, m)| if *k { 0. } else { free(m.side).max(0.) }).collect()
+}
+/// The item with the mods picked that a "1 Prefix Modifier cannot be changed" keeps this time.
+pub fn picked(item: &CraftItem, rnd: &mut dyn FnMut() -> f64) -> Option<CraftItem> {
+    let some = metamods(item.game, &item.mods).some;
+    if some.is_empty() { return None }
+    let mut out = item.clone();
+    for (g, k) in some {
+        let mut can: Vec<usize> = (0..out.mods.len()).filter(|&i| out.mods[i].side == g && !out.mods[i].fractured).collect();
+        for _ in 0..k { if can.is_empty() { break } let i = can.remove((rnd() * can.len() as f64) as usize); out.mods[i].stays = true }
+    }
+    Some(out)
 }
 /// The type that keeps a mod from being added.
 pub fn blocked_by(m: &CraftMod, blocks: &[Blocked]) -> Option<Blocked> {
@@ -66,7 +92,7 @@ pub fn blocked_by(m: &CraftMod, blocks: &[Blocked]) -> Option<Blocked> {
 /// The item's line that stops an essence.
 pub fn essence_stopper(item: &CraftItem) -> Option<&str> {
     if item.game == Game::Poe2 { return None }
-    item.mods.iter().flat_map(|m| &m.lines).find(|l| lock(l).is_some() || counted_lock(l) || block(l).is_some()).map(String::as_str)
+    item.mods.iter().flat_map(|m| &m.lines).find(|l| lock(l).is_some() || counted_lock(l).is_some() || block(l).is_some()).map(String::as_str)
 }
 /// "prefixes", "prefixes and suffixes".
 pub fn sides_text(sides: &[Gen]) -> String { sides.iter().map(|s| format!("{}es", s.word())).collect::<Vec<_>>().join(" and ") }

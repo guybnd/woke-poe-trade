@@ -2,3 +2,4 @@
 mod feature;
 mod gems;
 mod golden;
+mod rules;

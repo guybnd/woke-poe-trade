@@ -143,7 +143,7 @@ fn poe2() -> Vec<Action> {
         other("vaal", "Vaal Orb", ALL, Op::Corrupt, "Corrupts an item, modifying it unpredictably"),
         other("architect", "Architect's Orb", ALL, Op::Architect, "Modifies a Corrupted Equipment or Jewel item unpredictably or destroys it"),
         other("cultivate", "Vaal Cultivation Orb", &[Unique], Op::Cultivate, "Replaces up to 2 modifiers on a Corrupted Vaal Unique; replaces other Uniques with a Corrupted Unique of the same Item Class"),
-        Action { classes: Some(Classes { are: JEWELLERY, have: &[] }), ..other("siphon", "Vaal Siphoner", &[Rare], Op::Siphon, "Once a Corrupted Rare Jewellery item has its kills: siphons a random modifier and improves the others' values") },
+        Action { classes: Some(Classes { are: JEWELLERY, have: &[] }), ..other("siphon", "Vaal Siphoner", &[Rare], Op::Siphon, "Once a Corrupted Rare Jewellery item has its kills: lowers a random modifier's tier and improves the others' values") },
     ]);
     for (name, element, from) in [("Blazing", "Fire", "Cold or Lightning"), ("Chilling", "Cold", "Fire or Lightning"), ("Crackling", "Lightning", "Fire or Cold"), ("Void", "Chaos", "Fire, Cold or Lightning")] {
         out.push(Action { element: Some(element), ..other(&format!("flux-{}", element.to_lowercase()), &format!("{name} Flux"), &[Magic, Rare], Op::Flux, &format!("Transforms a random {from} Resistance modifier into an equivalent {element} Resistance modifier")) });
@@ -254,7 +254,7 @@ static OMENS: LazyLock<Vec<Omen>> = LazyLock::new(|| {
         Omen { side: P, ..o("Omen of Sinistral Necromancy", &["bone"], "An abyssal bone adds only a prefix") },
         Omen { side: S, ..o("Omen of Dextral Necromancy", &["bone"], "An abyssal bone adds only a suffix") },
         Omen { does: Some(Does::Putrefy), ..o("Omen of Putrefaction", &["bone"], "An abyssal bone replaces every modifier with up to 6 unrevealed ones and corrupts the item") },
-        Omen { does: Some(Does::Sanctify), ..o("Omen of Sanctification", &["divine"], "Divine Orb sanctifies a Rare item: its values can pass their range, and nothing changes it after") },
+        Omen { does: Some(Does::Sanctify), ..o("Omen of Sanctification", &["divine"], "Divine Orb sanctifies a Rare item: each modifier's values ×0.78–1.22, and nothing changes it after") },
         Omen { does: Some(Does::Implicits), ..o("Omen of the Blessed", &["divine"], "Divine Orb rerolls only the implicit modifiers") },
         Omen { does: Some(Does::Spare), ..o("Omen of Chance", &["chance"], "Orb of Chance doesn't destroy the item") },
         Omen { does: Some(Does::AnyUnique), ..o("Omen of the Ancients", &["chance"], "Orb of Chance makes it a random unique of the same item class") },

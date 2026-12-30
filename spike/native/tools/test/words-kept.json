@@ -15,11 +15,6 @@
   "why": "Older than the check. Shorten it when you change it."
  },
  {
-  "file": "craft/src/engine.rs",
-  "text": "Corrupts the item: no change, a corrupted modifier or a reroll. In PoE 1 its sockets and links can change too. No currency changes it after that.",
-  "why": "Older than the check. Shorten it when you change it."
- },
- {
   "file": "filter-ui/src/notes.rs",
   "text": "The game couldn't load your filter. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Open the editor and save again.",
   "why": "Older than the check. Shorten it when you change it."
@@ -282,11 +277,6 @@
  {
   "file": "search/src/answers/poe2/exchange.rs",
   "text": "Average rates from poe.ninja, for pairs trading {} div or more a day among the {} busiest currencies. You may not get both prices. The gold fee isn't counted.",
-  "why": "Older than the check. Shorten it when you change it."
- },
- {
-  "file": "search/src/answers/poe2/mod_tiers.rs",
-  "text": "Chance: how often a new {small} on an item level {LEVEL} {place} is this tier, by poe2db's weights. ~ uses the next tier's weight, as this one's isn't known.",
   "why": "Older than the check. Shorten it when you change it."
  },
  {
