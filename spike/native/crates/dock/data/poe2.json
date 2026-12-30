@@ -729,7 +729,7 @@
    "wmType": "settings",
    "settingsPage": "Icon row",
    "name": "Icon row",
-   "note": "New: drag icons into your own order, add or remove them with the plus, silence messages with the bell, and pick size, fading and town or maps for each",
+   "note": "New: your own icon order, a plus to add or remove, a bell for silence, and size, fading and place for each",
    "show": true
   },
   {
