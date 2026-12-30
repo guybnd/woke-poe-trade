@@ -167,6 +167,19 @@
  "kinds": {},
  "news": [
   {
+   "id": "icon-row-switch",
+   "since": "2.0.7",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "settings",
+   "settingsPage": "Icon row",
+   "name": "Icon row",
+   "note": "New: turn the whole icon row off, and open its settings from the gear beside the icons",
+   "show": true
+  },
+  {
    "id": "loot-high-rolls",
    "since": "2.0.6",
    "games": [
@@ -976,6 +989,11 @@
   }
  ],
  "toolIcons": {
+  "settings": {
+   "name": "",
+   "art": null,
+   "fa": "fa-cog"
+  },
   "woke-loot-filter": {
    "name": "",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
@@ -995,11 +1013,6 @@
    "name": "",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
    "fa": "fa-hammer"
-  },
-  "settings": {
-   "name": "",
-   "art": null,
-   "fa": "fa-cog"
   },
   "woke-net-worth": {
    "name": "",

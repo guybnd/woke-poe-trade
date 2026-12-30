@@ -30,6 +30,8 @@ impl<'a> Row<'a> {
     }
     fn lists(&self, key: &str, id: &str) -> bool { self.0[key].as_array().is_some_and(|l| l.iter().any(|x| x == id)) }
     pub fn hidden(&self, id: &str) -> bool { self.lists("hidden", id) }
+    /// The player wants the row at all.
+    pub fn on(&self) -> bool { self.0["shown"] != false }
     pub fn hover_opens(&self) -> bool { self.0["hoverOpens"] != false }
     pub fn all_peeks(&self) -> bool { self.0["peeks"] != false }
     pub fn peeks(&self, id: &str) -> bool { self.all_peeks() && !self.lists("noPeek", id) }
