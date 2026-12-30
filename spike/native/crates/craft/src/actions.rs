@@ -67,11 +67,13 @@ pub struct Action {
     pub classes: Option<Classes>,
     pub mark: Option<Mark>,
     pub vial: Option<&'static str>,
+    /// The Altered Collarbone: the otherworldly mods too.
+    pub otherworldly: bool,
     pub text: Str,
 }
 impl Action {
     pub fn new(game: Game, id: &str, name: &str, group: Group, takes: &'static [Rarity], op: Op, text: &str) -> Action {
-        Action { id: id.into(), name: name.into(), game, group, takes, op, becomes: None, count: None, rolls: None, min_level: None, min_mods: None, max_level: None, classes: None, mark: None, vial: None, text: text.into() }
+        Action { id: id.into(), name: name.into(), game, group, takes, op, becomes: None, count: None, rolls: None, min_level: None, min_mods: None, max_level: None, classes: None, mark: None, vial: None, otherworldly: false, text: text.into() }
     }
     /// "exalt:greater" is "exalt", "bone:ancient-rib" is "bone": what omens go by.
     pub fn family(&self) -> &str { if self.op == Op::Desecrate { "bone" } else { self.id.split(':').next().unwrap_or("") } }
@@ -134,6 +136,10 @@ fn poe2() -> Vec<Action> {
             });
         }
     }
+    // Two of a single grade (poe2db): no level limits.
+    let alone = |id: &str, name: &str, are, text: &str| Action { count: Some(1), classes: Some(Classes { are, have: &[] }), ..Action::new(Poe2, id, name, Group::Bone, &[Rare], Op::Desecrate, text) };
+    out.push(Action { otherworldly: true, ..alone("bone:altered-collarbone", "Altered Collarbone", JEWELLERY, "Desecrates a Rare Amulet, Ring or Belt with a chance for otherworldly modifiers: adds an unrevealed modifier you pick at the Well of Souls") });
+    out.push(alone("bone:preserved-cranium", "Preserved Cranium", &[&["Jewels"]], "Desecrates a Rare Jewel: adds an unrevealed modifier you pick at the Well of Souls"));
     forgemarks(&mut out);
     out
 }
@@ -221,10 +227,10 @@ static OMENS: LazyLock<Vec<Omen>> = LazyLock::new(|| {
 });
 pub fn omens(game: Game) -> &'static [Omen] { if game == Poe2 { &OMENS } else { &[] } }
 /// Those that change this action. A lord's is for the "next Weapon or Jewellery Desecration
-/// attempt" (its own text): not a Rib's, which takes armour.
+/// attempt" (its own text): not a Rib's or a Cranium's, which take armour and jewels.
 pub fn omens_of(a: &Action) -> impl Iterator<Item = &'static Omen> {
-    let (family, rib) = (a.family().to_owned(), a.id.ends_with("-rib"));
-    omens(a.game).iter().filter(move |o| o.on.contains(&family.as_str()) && !(o.lord.is_some() && rib))
+    let (family, neither) = (a.family().to_owned(), a.id.ends_with("-rib") || a.id.ends_with("-cranium"));
+    omens(a.game).iter().filter(move |o| o.on.contains(&family.as_str()) && !(o.lord.is_some() && neither))
 }
 
 /// What holding an essence, alloy or Liquid Emotion does.

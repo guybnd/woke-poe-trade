@@ -213,20 +213,22 @@ pub fn essence_type(name: &str) -> &str {
 }
 pub fn essence_rank(name: &str) -> &str { name[..name.len() - essence_type(name).len()].trim() }
 
+/// The badge of the mods only an Altered Collarbone brings.
+pub const OTHERWORLDLY: &str = "Otherworldly";
 /// PoE 2's desecrated pool, by side: on the item, blocked, and the chance to be among the Well's three.
 pub fn bone_rows(item: &CraftItem, pool: &ModPool, side: Gen) -> Vec<ModRow> {
     let veiled = item.mods.iter().position(|m| m.unrevealed && m.side == side);
     let choices = veiled.map_or(vec![], |v| well_choices(item, pool, v));
     // Each choice's chance to be among the Well's three: all as likely.
     let share = (!choices.is_empty()).then(|| (3. / choices.len() as f64).min(1.));
-    let mut rows: Vec<ModRow> = pool.desecrated.iter().filter(|d| d.side == side).map(|d| {
+    let mut rows: Vec<ModRow> = pool.bones(true).filter(|d| d.side == side).map(|d| {
         let on = item.mods.iter().position(|m| same(m, d));
         let in_well = choices.iter().flatten().any(|m| Arc::ptr_eq(m, d));
-        let lord = lord_of(d);
+        let (lord, otherworldly) = (lord_of(d), pool.is_otherworldly(d));
         let state = if on.is_some() { State::On } else if in_well || veiled.is_none() { State::Can } else { State::Blocked };
         let mut row = ModRow::new(format!("{}|des|{}|{}", side.word(), d.name, d.text), side, state, on.map_or_else(|| d.text.to_string(), |i| shown(&item.mods[i])));
-        row.badge = lord.unwrap_or("Abyss").into();
-        row.why = if on.is_some() { "On the item".into() } else if let Some(by) = rival(item, d.families()) { group_note(by) } else if veiled.is_some() && !in_well { "Not allowed by this bone or omen".into() } else { String::new() };
+        row.badge = if otherworldly { OTHERWORLDLY } else { lord.unwrap_or("Abyss") }.into();
+        row.why = if on.is_some() { "On the item".into() } else if let Some(by) = rival(item, d.families()) { group_note(by) } else if veiled.is_some() && !in_well && otherworldly { if veiled.is_some_and(|v| item.mods[v].veil.is_none()) { "Only if an Altered Collarbone was used" } else { "Only an Altered Collarbone brings it" }.into() } else if veiled.is_some() && !in_well { "Not allowed by this bone or omen".into() } else { String::new() };
         row.chance = share.filter(|_| in_well);
         row.lord = lord;
         row.data = Some(d.clone());

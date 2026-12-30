@@ -25,7 +25,7 @@ pub enum Mark { Forge, Upgrade, Blood }
 pub struct Marked { pub kind: Mark, pub grade: Option<&'static str>, pub min_level: Option<i32>, pub vial: Option<&'static str> }
 /// What the bone allows at the Well of Souls.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Veil { pub lord: Option<&'static str>, pub min_level: Option<i32> }
+pub struct Veil { pub lord: Option<&'static str>, pub min_level: Option<i32>, /** An Altered Collarbone's. */ pub otherworldly: bool }
 
 #[derive(Clone, Debug)]
 pub struct ItemMod {

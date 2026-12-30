@@ -36,12 +36,12 @@ pub fn rolls(data: &Path, game: Game, tiers: &Tiers, item: &ParsedItem) -> Optio
 pub fn class_rolls(data: &Path, game: Game, tiers: &Tiers, item: &ParsedItem) -> Option<Vec<String>> {
     let class = tiers.class_key(item)?;
     #[derive(Deserialize)]
-    struct Gear { mods: Vec<Vec<f64>>, #[serde(default)] desecrated: Vec<Vec<f64>> }
+    struct Gear { mods: Vec<Vec<f64>>, #[serde(default)] desecrated: Vec<Vec<f64>>, #[serde(default)] otherworldly: Vec<Vec<f64>> }
     #[derive(Deserialize)]
     struct File { texts: Vec<String>, classes: HashMap<String, Gear> }
     let mut file: File = crate::tables::read(data, if game == Game::Poe2 { "poe2/mod-tiers.json" } else { "craft-mods.json" }).ok()?;
     let gear = file.classes.remove(class)?;
-    let texts = gear.mods.iter().chain(&gear.desecrated).filter_map(|m| file.texts.get(*m.get(3)? as usize));
+    let texts = gear.mods.iter().chain(&gear.desecrated).chain(&gear.otherworldly).filter_map(|m| file.texts.get(*m.get(3)? as usize));
     Some(once(texts.flat_map(|t| t.split('\n')).map(key)))
 }
 /// Each one's first place.

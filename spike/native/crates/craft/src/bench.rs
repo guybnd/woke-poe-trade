@@ -15,7 +15,7 @@ use crate::numbers::{Numbers, stat_lines, transforms};
 use crate::pool::{Essence, Gen, ModPool, Sides};
 use crate::rail::{grade_mark, grades, rail_for};
 use crate::read::Base;
-use crate::rows::{Columns, Lock, ModRow, State, bone_rows, clashes, columns, essence_row_open, essences_for, lock_mark, lock_text, mod_rows, pool_rows, side_chance};
+use crate::rows::{Columns, OTHERWORLDLY, Lock, ModRow, State, bone_rows, clashes, columns, essence_row_open, essences_for, lock_mark, lock_text, mod_rows, pool_rows, side_chance};
 use crate::runes::Rune;
 use crate::sim::{Blood, SURE, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
 use crate::special::SpecialData;
@@ -69,8 +69,8 @@ pub struct Well { pub text: String, /** Something can be drawn. */ pub any: bool
 #[derive(Clone)]
 pub struct WellDraw { pub three: Vec<Arc<crate::pool::CraftMod>>, /** How often they were drawn: the game allows one reroll. */ pub draws: usize }
 impl Bench {
-    /// Whose a Well choice is: "Normal", its lord, or "Abyss".
-    pub fn whose(&self, m: &Arc<crate::pool::CraftMod>) -> &'static str { if is_normal(&self.pool, std::slice::from_ref(m)) { "Normal" } else { lord_of(m).unwrap_or("Abyss") } }
+    /// Whose a Well choice is: "Normal", "Otherworldly", its lord, or "Abyss".
+    pub fn whose(&self, m: &Arc<crate::pool::CraftMod>) -> &'static str { if is_normal(&self.pool, std::slice::from_ref(m)) { "Normal" } else if self.pool.is_otherworldly(m) { OTHERWORLDLY } else { lord_of(m).unwrap_or("Abyss") } }
     pub fn numbers(&self, i: &CraftItem, more: Option<&Rune>) -> Numbers { self.base.numbers.with(i, &stat_lines(i, &self.runes, more)) }
     pub fn stacked(&self) -> bool { self.item.rarity == Rarity::Unique }
     pub fn held(&self) -> bool { self.held && self.pick.is_some() }
@@ -245,8 +245,11 @@ impl Bench {
         let lists = sides(list);
         let mods = !stacked && view == View::Mods;
         // The lord an omen names for the bone in hand: only that one's mods are listed.
-        let lord = f.pick.as_ref().filter(|x| f.held && x.action.op == Op::Desecrate).and_then(|x| x.omens.iter().find_map(|o| o.lord));
-        let bones = sides(|g| if mods { bone_rows(i, p, g).into_iter().filter(|r| lord.is_none() || r.lord == lord).map(|r| row(r, vec![], Part::Bones(g), false)).collect() } else { vec![] });
+        let bone = f.pick.as_ref().filter(|x| f.held && x.action.op == Op::Desecrate);
+        let lord = bone.and_then(|x| x.omens.iter().find_map(|o| o.lord));
+        // A bone in hand that can't bring the otherworldly ones doesn't list them.
+        let listed = |r: &ModRow| (lord.is_none() || r.lord == lord) && (r.badge != OTHERWORLDLY || r.on.is_some() || bone.is_none_or(|x| x.action.otherworldly));
+        let bones = sides(|g| if mods { bone_rows(i, p, g).into_iter().filter(listed).map(|r| row(r, vec![], Part::Bones(g), false)).collect() } else { vec![] });
         let unlocked = sides(|g| if !mods { vec![] } else {
             pool_rows(i, p, g).into_iter().map(|(name, rows)| {
                 let rune = runes.iter().find(|r| r.effect.unlocks.as_deref() == Some(&*name)).map(|r| r.name.clone());

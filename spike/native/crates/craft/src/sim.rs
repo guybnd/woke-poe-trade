@@ -258,7 +258,7 @@ fn desecrate(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: 
     let lord = omens.iter().find_map(|o| o.lord);
     let only = lord.map_or(String::new(), |l| format!(" ({l} only)"));
     let mut next = gone.map_or_else(|| item.clone(), |g| item.without(g));
-    next.mods.push(ItemMod { desecrated: true, unrevealed: true, veil: Some(Veil { lord, min_level: a.min_level }), ..ItemMod::new(g) });
+    next.mods.push(ItemMod { desecrated: true, unrevealed: true, veil: Some(Veil { lord, min_level: a.min_level, otherworldly: a.otherworldly }), ..ItemMod::new(g) });
     let word = g.word();
     Some(match (full, gone) {
         (Some(f), Some(at)) => Pressed { item: next, note: format!("Replaced {} with an unrevealed desecrated {word}{only}", mod_text(&item.mods[at])), odds: if f.mark { "The Mark of the Abyssal Lord: always".into() } else { format!("No room: 1 in {} of the {word}es replaced", f.out.len()) } },
@@ -570,12 +570,12 @@ fn press_emotion(item: &CraftItem, emotion: &Essence, rnd: Random) -> Option<Pre
 /// between the two kinds, so each choice counts as equally likely.
 pub fn well_choices(item: &CraftItem, pool: &ModPool, veiled: usize) -> Vec<Vec<Arc<CraftMod>>> {
     let v = &item.mods[veiled];
-    let (lord, min) = v.veil.as_ref().map_or((None, 0), |v| (v.lord, v.min_level.unwrap_or(0)));
+    let (lord, min, otherworldly) = v.veil.as_ref().map_or((None, 0, false), |v| (v.lord, v.min_level.unwrap_or(0), v.otherworldly));
     let taken: Vec<Str> = item.mods.iter().enumerate().filter(|(i, _)| *i != veiled).filter_map(|m| m.1.data.as_deref()).flat_map(CraftMod::families).cloned().collect();
     let free = |m: &CraftMod| m.side == v.side && m.level >= min && !m.clashes(&taken);
     // No item level check: every desecrated mod of armour and weapons is level 65 in the data, yet
     // Gnawed bones are made for items up to 64 (poe2db).
-    let mut out: Vec<Vec<Arc<CraftMod>>> = pool.desecrated.iter().filter(|d| free(d) && (lord.is_none() || lord_of(d) == lord)).map(|d| vec![d.clone()]).collect();
+    let mut out: Vec<Vec<Arc<CraftMod>>> = pool.bones(otherworldly).filter(|d| free(d) && (lord.is_none() || lord_of(d) == lord)).map(|d| vec![d.clone()]).collect();
     if lord.is_some() { return out }
     let from = out.len();
     let mut by: HashMap<(&Str, &Str), usize> = HashMap::new();
@@ -587,7 +587,7 @@ pub fn well_choices(item: &CraftItem, pool: &ModPool, veiled: usize) -> Vec<Vec<
     out
 }
 /// Whether a Well choice is one of the item's normal mods.
-pub fn is_normal(pool: &ModPool, choice: &[Arc<CraftMod>]) -> bool { !pool.desecrated.iter().any(|d| Arc::ptr_eq(d, &choice[0])) }
+pub fn is_normal(pool: &ModPool, choice: &[Arc<CraftMod>]) -> bool { !pool.bones(true).any(|d| Arc::ptr_eq(d, &choice[0])) }
 /// The lord a desecrated mod's name says ("Kurgal's", "of Ulaman"); none for the Abyss's own.
 pub fn lord_of(m: &CraftMod) -> Option<&'static str> { ["Ulaman", "Amanamu", "Kurgal"].into_iter().find(|l| m.name.contains(l)) }
 /// The Well of Souls: three to pick from (fewer if there are fewer), each choice as likely; a normal mod's tier by its weight.

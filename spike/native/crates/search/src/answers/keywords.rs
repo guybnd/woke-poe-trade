@@ -134,7 +134,7 @@ fn sources(w: &World) -> Sources {
     let (mut at, mut all) = (HashMap::<String, usize>::new(), Vec::<(&str, BTreeSet<String>)>::new());
     for kind in mods.kinds() {
         let label = kind_label(kind);
-        for text in mods.rolls(kind).iter().map(|m| m.text).chain(mods.essences(kind).iter().map(|e| e.text)).chain(mods.desecrated(kind).iter().map(|m| m.text)) {
+        for text in mods.rolls(kind).iter().map(|m| m.text).chain(mods.essences(kind).iter().map(|e| e.text)).chain(mods.desecrated(kind).iter().map(|m| m.text)).chain(mods.otherworldly(kind).iter().map(|m| m.text)) {
             let i = *at.entry(re!(r"\(?-?[0-9]+(?:\.[0-9]+)?(?:-[0-9]+(?:\.[0-9]+)?)?\)?").replace_all(text, "#").into_owned()).or_insert_with(|| { all.push((text, BTreeSet::new())); all.len() - 1 });
             if !all[i].1.contains(&label) { all[i].1.insert(label.clone()); }
         }

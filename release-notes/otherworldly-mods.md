@@ -1,0 +1,1 @@
+- Craft (PoE 2): the Altered Collarbone and its otherworldly modifiers for rings, amulets and belts, and the Preserved Cranium for jewels. Search and the price check's tiers know the otherworldly modifiers too.

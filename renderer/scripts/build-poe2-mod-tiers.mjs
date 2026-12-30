@@ -39,6 +39,8 @@
 //     alloy: [gen, family, level, text, alloy name]: the alloys' mods, the
 //       same shape (only kinds an alloy goes on)
 //     desecrated: [gen, family, level, text, name, tier, tiers]
+//     otherworldly: the same: the desecrated mods only an Altered Collarbone
+//       can bring (amulets, rings and belts)
 //     pools: [gen, family, level, text, name, tier, tiers, pool]: the mods a
 //       rune unlocks ("Can roll Soul modifiers"), and those the Genesis Tree
 //       adds to the Rings and Belts it births ("Genesis Caster"); pool: its
@@ -264,6 +266,9 @@ const ALLOY = /\bAlloy$/
 
 // Mods.Domain of the desecrated (Abyss) mods an item can reveal.
 const DESECRATED_DOMAIN = 28
+// The tag an Altered Collarbone gives the item for its otherworldly mods, and the
+// classes it goes on. No base carries it.
+const OTHERWORLDLY = { tag: 'breach_desecration', classes: ['Amulet', 'Ring', 'Belt'] }
 
 // The weight a mod spawns with on a base with these tags: the first of its
 // spawn tags the base has decides. In PoE 2 that's 1 (rolls) or 0.
@@ -375,6 +380,10 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     const alloy = fromTable(ALLOY)
     const desecrated = all.filter(m => m.domain === DESECRATED_DOMAIN && affix(m) && rolls(m)).map(m => row(m)).filter(Boolean)
     addTiers(desecrated, ladder, wording)
+    const otherworldly = !OTHERWORLDLY.classes.includes(def.cls) ? [] : all
+      .filter(m => m.domain === DESECRATED_DOMAIN && affix(m) && !rolls(m) && tagSets.some(t => spawn(m, new Set([...t.tags, OTHERWORLDLY.tag])) > 0))
+      .map(m => row(m)).filter(Boolean)
+    addTiers(otherworldly, ladder, wording)
     const pools = []
     const poolIds = [...displayIds]
     for (const [tag, p] of Object.entries(POOLS)) {
@@ -389,8 +398,8 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
       addTiers(own, ladder, wording)
       for (const r of own) { pools.push([...r, words.id(p.name)]); poolIds.push(ids.get(r)) }
     }
-    modIds[kind] = [...new Set([...[...mods, ...essence, ...alloy, ...desecrated].map(r => ids.get(r)), ...poolIds])]
-    classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, essence, desecrated, ...(pools.length ? { pools } : {}), ...(alloy.length ? { alloy } : {}) }
+    modIds[kind] = [...new Set([...[...mods, ...essence, ...alloy, ...desecrated, ...otherworldly].map(r => ids.get(r)), ...poolIds])]
+    classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, essence, desecrated, ...(otherworldly.length ? { otherworldly } : {}), ...(pools.length ? { pools } : {}), ...(alloy.length ? { alloy } : {}) }
   }
   return { texts: texts.list, words: words.list, classes, guessed, missing, modIds }
 }

@@ -10,8 +10,8 @@ pub fn rail_for<'a>(i: &CraftItem, actions: &'a [Action]) -> Vec<&'a Action> {
         if (a.id.contains(':') && a.op != Op::Desecrate) || !a.takes.contains(&i.rarity) { return false }
         let fits = a.classes.is_some_and(|c| c.takes(&i.class));
         match a.op {
-            // The bone that fits: Gnawed up to item level 64, Preserved above.
-            Op::Desecrate => a.name.starts_with(if i.level <= 64 { "Gnawed" } else { "Preserved" }) && fits,
+            // The bone that fits: Gnawed up to item level 64, Preserved above. Jewels have the one.
+            Op::Desecrate => fits && (a.name.starts_with(if i.level <= 64 { "Gnawed" } else { "Preserved" }) || &*a.id == "bone:preserved-cranium"),
             Op::Architect => i.corrupted,
             Op::Cultivate | Op::Sacrifice | Op::Siphon => i.corrupted && (a.classes.is_none() || fits),
             Op::Infuse => !i.locked() && fits,
@@ -22,13 +22,13 @@ pub fn rail_for<'a>(i: &CraftItem, actions: &'a [Action]) -> Vec<&'a Action> {
         }
     }).collect()
 }
-/// A currency's grades: Normal, Greater, Perfect; a bone's Gnawed, Preserved, Ancient.
+/// A currency's grades: Normal, Greater, Perfect; a bone's Gnawed, Preserved, Ancient, Altered.
 pub fn grades<'a>(a: &Action, actions: &'a [Action]) -> Vec<&'a Action> {
     actions.iter().filter(|x| if a.op == Op::Desecrate { x.op == Op::Desecrate && x.classes == a.classes } else { x.id.split(':').next() == Some(&a.id) }).collect()
 }
-/// A grade as the game counts them, in the orb's corner: I, II, III; a bone's first letter.
+/// A grade as the game counts them, in the orb's corner: I, II, III; a bone's first letter (O: otherworldly, as Ancient has the A).
 pub fn grade_mark(a: &Action) -> &str {
-    if a.op == Op::Desecrate { a.name.get(..1).unwrap_or("") } else if a.id.ends_with(":greater") { "II" } else if a.id.ends_with(":perfect") { "III" } else { "I" }
+    if a.otherworldly { "O" } else if a.op == Op::Desecrate { a.name.get(..1).unwrap_or("") } else if a.id.ends_with(":greater") { "II" } else if a.id.ends_with(":perfect") { "III" } else { "I" }
 }
 /// A currency's name where room is short: "Chaos", "essence", "Greed".
 pub fn short_name(a: &Action) -> String {

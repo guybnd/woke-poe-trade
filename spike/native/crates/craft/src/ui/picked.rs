@@ -157,7 +157,7 @@ pub fn well(u: &U) -> Option<AnyElement> {
         .children(w.shown.as_ref().map(|s| div().flex().flex_col().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().bg(ca(0, 0.35)).children(s.three.iter().enumerate().map(|(n, m)| {
             let whose = b.whose(m);
             div().placed(("well-opt", n)).group("opt").flex().items_center().gap(px(8.)).p(px(8.)).when(n > 0, |d| d.border_t_1().border_color(ca(0xffffff, 0.08))).body(MD).cursor_pointer().reach().hover(move |s| s.bg(dim(ink, 0.12))).on_click(u.edit(move || Edit::Keep(n)))
-                .child(div().flex().flex_none().w(wide(80.)).child(tag(if whose == "Normal" { DIM } else { lord_ink(Some(whose)) }).child(whose)))
+                .child(div().flex().flex_none().w(wide(84.)).child(tag(if whose == "Normal" { DIM } else { lord_ink(Some(whose)) }).child(whose)))
                 .child(lines(&m.text).flex_1().text_center())
                 .child(div().flex_none().px(px(8.)).py(px(1.)).border_1().border_color(ink).num(XS).semibold().text_color(ink).group_hover("opt", move |s| s.bg(ink).text_color(c(0x141a0c))).child("Keep"))
                 .with_animation(SharedString::from(format!("rise-{}-{n}", s.draws)), Animation::new(Duration::from_millis(400)), |d, t| d.opacity(t))

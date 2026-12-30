@@ -269,7 +269,7 @@ impl Tiers {
 fn load_poe2(data: &Path) -> Result<Tiers, TableError> {
     // Rows of numbers: side, family, level, text, then what isn't needed here.
     #[derive(Deserialize)]
-    struct Gear { cls: String, tag: String, mods: Vec<Vec<f64>>, #[serde(default)] desecrated: Vec<Vec<f64>> }
+    struct Gear { cls: String, tag: String, mods: Vec<Vec<f64>>, #[serde(default)] desecrated: Vec<Vec<f64>>, #[serde(default)] otherworldly: Vec<Vec<f64>> }
     #[derive(Deserialize)]
     struct File { texts: Vec<String>, words: Vec<String>, classes: InOrder<Gear> }
     let file: File = read(data, "poe2/mod-tiers.json")?;
@@ -283,7 +283,9 @@ fn load_poe2(data: &Path) -> Result<Tiers, TableError> {
         cls: c.cls.clone(),
         tags: c.tag.split(',').filter(|t| !t.is_empty()).map(Into::into).collect(),
         // Desecrated mods have tiers of their own, a ladder apart.
-        raw: c.mods.iter().filter_map(|m| raw(m, "")).chain(c.desecrated.iter().filter_map(|m| raw(m, "desecrated:"))).collect(),
+        raw: c.mods.iter().filter_map(|m| raw(m, "")).chain(c.desecrated.iter().filter_map(|m| raw(m, "desecrated:")))
+            // An Altered Collarbone's: never tiers of a lord's mod with the same line.
+            .chain(c.otherworldly.iter().filter_map(|m| raw(m, "desecrated:Otherworldly "))).collect(),
         rows: OnceLock::new(),
     }).collect();
     Ok(Tiers { texts: file.texts, classes, poe2: true, bench: None })

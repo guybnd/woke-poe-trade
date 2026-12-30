@@ -41,20 +41,21 @@ pub fn is_web(icon: &str) -> bool { icon.starts_with("https://") || icon.starts_
 
 /// How a mod gets on: rolled, or by one of these.
 #[derive(Clone, Copy, PartialEq)]
-enum Way { Rolls, Essence, Alloys, Desecrated, Runes, Genesis }
-const WAYS: [(Way, &str); 6] = [(Way::Rolls, "Rolls"), (Way::Essence, "Essence"), (Way::Alloys, "Alloys"), (Way::Desecrated, "Desecrated"), (Way::Runes, "Runes"), (Way::Genesis, "Genesis Tree")];
+enum Way { Rolls, Essence, Alloys, Desecrated, Otherworldly, Runes, Genesis }
+const WAYS: [(Way, &str); 7] = [(Way::Rolls, "Rolls"), (Way::Essence, "Essence"), (Way::Alloys, "Alloys"), (Way::Desecrated, "Desecrated"), (Way::Otherworldly, "Otherworldly"), (Way::Runes, "Runes"), (Way::Genesis, "Genesis Tree")];
 fn way(word: &str) -> Option<Way> {
     Some(match word {
         "essence" | "essences" => Way::Essence,
         "alloy" | "alloys" => Way::Alloys,
         "desecrated" | "desecration" | "abyss" | "abyssal" => Way::Desecrated,
+        "otherworldly" | "altered" => Way::Otherworldly,
         "rune" | "runes" | "unlocked" => Way::Runes,
         "genesis" | "birthed" | "wombgift" | "wombgifts" => Way::Genesis,
         _ => return None,
     })
 }
 /// How a chip writes it.
-fn way_key(way: Way) -> &'static str { match way { Way::Rolls => "rolls", Way::Essence => "essence", Way::Alloys => "alloys", Way::Desecrated => "desecrated", Way::Runes => "runes", Way::Genesis => "genesis" } }
+fn way_key(way: Way) -> &'static str { match way { Way::Rolls => "rolls", Way::Essence => "essence", Way::Alloys => "alloys", Way::Desecrated => "desecrated", Way::Otherworldly => "otherworldly", Way::Runes => "runes", Way::Genesis => "genesis" } }
 
 /// A mod at all its tiers, told by its best. `on`: whose it is; empty when every kind has it.
 #[derive(Clone)]
@@ -126,9 +127,9 @@ fn slot_mods(w: &World, q: &str) -> Option<Card> {
     let each = |pick: Pick| -> Vec<(String, Vec<Mod>)> { kinds.iter().map(|(n, k)| (n.clone(), unlike(k, &mods, pick))).collect() };
     let every = |pick: Pick| unlike(kinds.iter().flat_map(|k| &k.1), &mods, pick);
     let essences: Vec<Essence> = once(kinds.iter().flat_map(|k| &k.1).flat_map(|k| mods.essences(k)), |e| (e.name.to_string(), e.text.to_string()));
-    let (rolls, desecrated) = (every(Mods::rolls), every(Mods::desecrated));
+    let (rolls, desecrated, otherworldly) = (every(Mods::rolls), every(Mods::desecrated), every(Mods::otherworldly));
     let (grown, runes): (Vec<Mod>, Vec<Mod>) = every(Mods::unlocked).into_iter().partition(genesis);
-    let has = |way: Way| match way { Way::Rolls => rolls.len(), Way::Essence => essences.iter().filter(|e| !e.alloy).count(), Way::Alloys => essences.iter().filter(|e| e.alloy).count(), Way::Desecrated => desecrated.len(), Way::Runes => runes.len(), Way::Genesis => grown.len() };
+    let has = |way: Way| match way { Way::Rolls => rolls.len(), Way::Essence => essences.iter().filter(|e| !e.alloy).count(), Way::Alloys => essences.iter().filter(|e| e.alloy).count(), Way::Desecrated => desecrated.len(), Way::Otherworldly => otherworldly.len(), Way::Runes => runes.len(), Way::Genesis => grown.len() };
     if has(from) == 0 { return None }
     let word = class.first();
     let mut chips: Vec<SortBy> = WAYS.iter().filter(|w| has(w.0) > 0).map(|(way, label)| SortBy::new(*label, if *way == Way::Rolls { format!("{word} mods") } else { format!("{word} {} mods", way_key(*way)) }, *way == from)).collect();
@@ -137,6 +138,7 @@ fn slot_mods(w: &World, q: &str) -> Option<Card> {
     let mut parts = match from {
         Way::Rolls => by_side(&families_of(&each(Mods::rolls)), rolls.iter().any(|r| r.weight > 0)),
         Way::Desecrated => by_side(&families_of(&each(Mods::desecrated)), false),
+        Way::Otherworldly => by_side(&families_of(&each(Mods::otherworldly)), false),
         Way::Runes | Way::Genesis => {
             let list = if from == Way::Runes { &runes } else { &grown };
             let mut each = each(Mods::unlocked);
@@ -159,7 +161,7 @@ fn slot_mods(w: &World, q: &str) -> Option<Card> {
             (!rows.is_empty()).then(|| Section::table(Table::new(&[if from == Way::Alloys { "Alloy" } else { "Essence" }, "Mod"], rows)).label(side.plural()))
         }).collect(),
     };
-    let total = match from { Way::Essence | Way::Alloys => has(from), Way::Rolls => families(&rolls).len(), Way::Desecrated => families(&desecrated).len(), Way::Runes => families(&runes).len(), Way::Genesis => families(&grown).len() };
+    let total = match from { Way::Essence | Way::Alloys => has(from), Way::Rolls => families(&rolls).len(), Way::Desecrated => families(&desecrated).len(), Way::Otherworldly => families(&otherworldly).len(), Way::Runes => families(&runes).len(), Way::Genesis => families(&grown).len() };
     if let Some(p) = parts.first_mut() { *p = std::mem::take(p).sort(chips) }
     let label = class.label.to_lowercase();
     let name = if from == Way::Rolls { format!("Mods: {label}") } else { format!("{} mods: {label}", WAYS.iter().find(|w| w.0 == from).map_or("", |w| w.1)) };

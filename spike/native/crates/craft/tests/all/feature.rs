@@ -210,6 +210,38 @@ fn poe2_only(d: &mut Desk, all: &[String]) {
     let b = d.on("use emotion", Edit::Slam(None));
     assert_eq!(b.steps.last().unwrap().used.as_ref(), Some(&row.name));
 }
+/// The otherworldly mods come from an Altered Collarbone and from no other bone, and a jewel has its own bone.
+#[test]
+fn every_bone_brings_its_own() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    let start = |d: &mut Desk, category: &str| {
+        let base = d.until("bases", |s| s.bases.is_some()).bases.as_ref().unwrap().all.iter().find(|b| b.category == category).unwrap().name.clone();
+        d.h.act(Do::Start(base.clone(), 82));
+        d.until("the base", |s| s.bench.as_ref().is_some_and(|b| b.item.base == base && b.steps.len() == 1));
+        d.item("rare", Do::Rarity(Rarity::Rare))
+    };
+    let otherworldly = |b: &Bench| b.bones.iter().flatten().filter(|r| r.of.badge == "Otherworldly").count();
+    let shown = |b: &Bench| b.bones.iter().flatten().filter(|r| r.of.badge == "Otherworldly" && r.of.chance.is_some()).count();
+    for (category, many) in [("Ring", 16), ("Belt", 16), ("Amulet", 4)] {
+        let b = start(&mut d, category);
+        assert_eq!(otherworldly(&b), many, "{category}");
+        for (bone, brings) in [("bone:altered-collarbone", true), ("bone:preserved-collarbone", false)] {
+            let b = d.hand(bone, Do::PickUp(bone.into()), |b| b.held && b.action().is_some_and(|a| &*a.id == bone));
+            assert_eq!(otherworldly(&b), if brings { many } else { 0 }, "{category} {bone}");
+            let b = d.on(bone, Edit::Slam(None));
+            assert_eq!((b.well.as_ref().unwrap().any, shown(&b) > 0), (true, brings), "{category} {bone}");
+            // Its tag at the Well says so too.
+            if brings { let m = b.pool.otherworldly[0].clone(); assert_eq!(b.whose(&m), "Otherworldly") }
+            d.item("back", Do::Step(-1));
+        }
+    }
+    let b = start(&mut d, "Jewel");
+    let bone = b.rail.iter().find(|o| o.now.family() == "bone").unwrap();
+    assert_eq!((&*bone.id, bone.usable, bone.grades.len()), ("bone:preserved-cranium", true, 1));
+    d.hand("cranium", Do::PickUp("bone:preserved-cranium".into()), |b| b.held);
+    assert!(d.on("cranium", Edit::Slam(None)).well.as_ref().unwrap().any);
+}
 #[test]
 fn poe1() { crafts(false) }
 #[test]
