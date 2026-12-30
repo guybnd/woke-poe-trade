@@ -1,6 +1,6 @@
 //! One line of the tooltip look: its words in the middle, what you do with it at its left, numbers alone at its right.
 use super::Panel;
-use super::item_tip::text::{Face, LINE_FACE, Rich, Span, lay};
+use super::item_tip::text::{Face, LINE_FACE, Rich, Span, brighter, lay};
 use super::motion::Fill;
 use super::numbers::End2;
 use super::tooltip::{BAR_SIDE, Grab, LineId, Pop};
@@ -120,6 +120,15 @@ fn seat(row: &TipRow, wide: f32, at: f32, w: &Window) -> (Rc<Rich>, f32) {
 impl Panel {
     /// `at`: where the numbers start.
     pub(crate) fn drawn_line(&mut self, mut row: TipRow, wide: f32, at: f32, alt: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        // Picked words are brighter, each in its own colour, on a soft glow.
+        let glow = (row.on && !row.not && !row.head).then(|| {
+            let own = row.words.clone();
+            let ink = if row.any { ca(0x3f8f88, 0.05) } else { ca(0xffc85a, 0.035) };
+            for s in &mut row.words { s.color = ink.into(); s.under = None; s.say = None }
+            let glow = seat(&row, wide, at, window).0;
+            row.words = own.into_iter().map(|s| Span { color: brighter(s.color), ..s }).collect();
+            glow
+        });
         let (text, x) = seat(&row, wide, at, window);
         let high = text.h.max(LINE);
         let tags = std::mem::take(&mut row.tags);
@@ -139,7 +148,7 @@ impl Panel {
             .child(self.tooltip.motion.fill(id, fill))
             .when(row.part && !row.on && !row.not, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(c(0x3f8f88))))
             .when_some(will, |d, to| d.opacity(if to { 1. } else { 0.6 }).when(to, |d| d.bg(ca(0xd4a64a, 0.16))));
-        let words = div().absolute().left(px(x)).top(px((high - text.h) / 2.)).marked((if matches!(id, Some(LineId::Row(_))) { "words" } else { "own-words" }, name.1)).w(px(text.w)).h(px(text.h)).child(text.draw());
+        let words = div().absolute().left(px(x)).top(px((high - text.h) / 2.)).marked((if matches!(id, Some(LineId::Row(_))) { "words" } else { "own-words" }, name.1)).w(px(text.w)).h(px(text.h)).children(glow.map(|g| div().absolute().top_0().left_0().child(g.draw_glow()))).child(text.draw());
         let words = if let Some(line) = &row.skill { self.skill_on_hover(words, line) } else { match (&row.named, &row.help) { (Some(f), _) if super::row::named_item(f).is_some() => self.words_on_hover(words, f, None), (Some(f), _) => self.tiers_after(words, f, std::time::Duration::from_millis(500)), (None, Some(t)) => words.tooltip(woke_ui::widgets::tip(t.clone())), _ => words } };
         let mut left = 18.;
         let tags = tags.into_iter().map(|(w, tag)| { let at = left; left += w + 5.; div().absolute().left(px(at)).top_0().h(px(LINE)).flex().items_center().child(tag) }).collect::<Vec<_>>();

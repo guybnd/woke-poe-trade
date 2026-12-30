@@ -60,6 +60,9 @@ pub fn span(text: impl Into<String>, face: Face, color: Rgba) -> Span {
     Span { text: text.into(), face, color: color.into(), under: None, say: None }
 }
 
+/// The same colour, brighter: a picked line's words.
+pub fn brighter(c: Hsla) -> Hsla { Hsla { s: (c.s * 1.5).min(1.), l: c.l + (1. - c.l) * 0.38, ..c } }
+
 struct Seg { x: f32, baseline: f32, width: f32, line: ShapedLine, under: Option<Hsla>, say: Option<Arc<Say>> }
 
 /// Shaped and broken into lines, ready to paint.
@@ -191,6 +194,17 @@ impl Rich {
     /// Drawn in place, where the pointer reaches its words.
     pub fn draw_live(self: &Rc<Self>, poe2: bool) -> gpui::Div { stack_live(std::slice::from_ref(self), poe2) }
     pub fn draw(self: &Rc<Self>) -> gpui::Canvas<()> { self.placed(true) }
+    /// Only a soft glow round its letters, in their own colour: for under the words themselves.
+    pub fn draw_glow(self: &Rc<Self>) -> gpui::Canvas<()> {
+        let rich = self.clone();
+        canvas(|_, _, _| (), move |b, _, window, cx| for s in &rich.segs {
+            let at = point(b.origin.x + px(s.x), b.origin.y + px(s.baseline) - s.line.ascent);
+            for far in [1.5, 3.] { for n in 0..8 {
+                let (up, along) = (n as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                let _ = s.line.paint(at + point(px(along * far), px(up * far)), s.line.ascent + s.line.descent, TextAlign::Left, None, window, cx);
+            } }
+        }).flex_none().w(px(self.w)).h(px(self.h))
+    }
     /// The name bar's and the foot's, which two tooltips don't compare.
     pub fn draw_plain(self: &Rc<Self>) -> gpui::Canvas<()> { self.placed(false) }
     fn placed(self: &Rc<Self>, lit: bool) -> gpui::Canvas<()> {

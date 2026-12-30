@@ -1,0 +1,1 @@
+- Price check, item tooltip style: the lines you search by are easier to tell apart. Their words are brighter with a soft glow, and the gold bar and tint are now on both sides, so the number sits inside the line. Excluded lines are the same in red.
