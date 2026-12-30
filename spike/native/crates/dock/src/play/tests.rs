@@ -216,6 +216,98 @@ fn a_row_switched_off_leaves_pins_and_cards_of_keys() {
         assert_eq!((c.groups().len(), c.lines().0.len()), (2, 1), "{game:?}: all back");
     }
 }
+fn five(c: &mut Core) {
+    c.from_page(&json!({ "icons": [
+        { "id": "trade", "title": "Trades", "show": true, "badge": "2", "lines": [{ "key": "a", "text": "Offer", "at": 0 }] },
+        { "id": "boss-runs", "title": "Boss runs", "show": true, "badge": "3" }, { "id": "market", "title": "Market movers", "show": true }] }));
+}
+/// Of those three, whichever others this game brings by itself.
+fn in_row(c: &Core) -> Vec<Id> { c.groups().iter().map(|g| g.host.id).filter(|id| ["trade", "boss-runs", "market"].contains(id)).collect() }
+/// The player's own order, one this version's order doesn't know, and back to ours.
+#[test]
+fn icons_stand_in_the_players_order() {
+    for game in BOTH {
+        let mut c = core(game);
+        five(&mut c);
+        assert_eq!(in_row(&c), ["trade", "boss-runs", "market"]);
+        c.set_row(|s| row::move_icon(s, "market", "trade", false));
+        assert_eq!(in_row(&c), ["market", "trade", "boss-runs"], "{game:?}");
+        c.set_row(|s| row::move_icon(s, "market", "boss-runs", true));
+        assert_eq!(in_row(&c), ["trade", "boss-runs", "market"], "{game:?}");
+        c.set_row(|s| row::set(s, "order", json!(["market", "boss-runs"])));
+        assert_eq!(in_row(&c), ["market", "boss-runs", "trade"], "{game:?}: a new icon comes last");
+        c.set_row(|s| row::set(s, "order", Value::Null));
+        assert_eq!(in_row(&c), ["trade", "boss-runs", "market"], "{game:?}: moved back");
+    }
+}
+#[test]
+fn an_icon_shows_in_town_or_in_maps_only() {
+    for game in BOTH {
+        let mut c = core(game);
+        five(&mut c);
+        c.set_row(|s| { row::set(s, "noMaps", json!(["trade"])); row::set(s, "noTown", json!(["boss-runs"])) });
+        assert_eq!(in_row(&c).len(), 3, "{game:?}: nobody knows where you are");
+        let at = |kind, c: &mut Core| { c.world.zone.kind = Some(kind); c.look_again() };
+        for home in [zone::Kind::Town, zone::Kind::Hideout] { at(home, &mut c); assert_eq!(in_row(&c), ["trade", "market"], "{game:?}") }
+        assert_eq!(c.lines().0.len(), 1);
+        for out in [zone::Kind::Map, zone::Kind::Campaign, zone::Kind::Boss] { at(out, &mut c); assert_eq!(in_row(&c), ["boss-runs", "market"], "{game:?}") }
+        assert!(c.lines().0.is_empty(), "{game:?}: its messages go with it");
+        c.hold("trade");
+        assert!(in_row(&c).contains(&"trade") && c.is_open("trade"), "{game:?}: its key still opens it");
+    }
+}
+#[test]
+fn the_bell_keeps_messages_away_for_half_an_hour() {
+    for game in BOTH {
+        let mut c = core(game);
+        five(&mut c);
+        assert_eq!(c.lines().0.len(), 1);
+        let now = c.world.now;
+        c.hush(true);
+        assert!(c.lines().0.is_empty() && in_row(&c).len() == 3 && c.look("trade").unwrap().badge.is_some(), "{game:?}: icons and counts stay");
+        assert!(c.next().is_some_and(|t| t <= now + 30. * 60_000. + 50.));
+        c.tick(now + 29. * 60_000.);
+        assert!(c.lines().0.is_empty());
+        c.tick(now + 30. * 60_000. + 50.);
+        assert_eq!((c.lines().0.len(), c.silent()), (1, None), "{game:?}: what still counts comes back");
+        c.hush(true);
+        c.hush(false);
+        assert_eq!(c.lines().0.len(), 1, "{game:?}: a second click ends it");
+    }
+}
+#[test]
+fn only_icons_without_news_fade_while_you_play() {
+    for game in BOTH {
+        let mut c = core(game);
+        five(&mut c);
+        c.state(true, false, false);
+        let pale = |c: &Core| ["trade", "boss-runs", "market"].map(|id| c.is_pale(id));
+        assert_eq!(pale(&c), [false, true, true], "{game:?}: a waiting offer is news, a count of kills isn't");
+        c.mouse_on(Spot::Near, true);
+        assert_eq!(pale(&c), [false; 3], "{game:?}: the mouse is near");
+        c.mouse_on(Spot::Near, false);
+        c.state(true, true, false);
+        assert_eq!(pale(&c), [false; 3], "{game:?}: the overlay is open");
+        c.state(true, false, false);
+        c.set_row(|s| row::set(s, "fade", json!(false)));
+        assert_eq!(pale(&c), [false; 3], "{game:?}: off in Settings");
+    }
+}
+#[test]
+fn the_list_of_every_icon_adds_and_removes() {
+    for game in BOTH {
+        let mut c = core(game);
+        five(&mut c);
+        let all = c.every();
+        for id in ["trade", "boss-runs", "last-searches", "update", "whats-new"] { assert!(all.contains(&id), "{game:?}: {id}") }
+        assert!(!all.contains(&"toolkit"), "{game:?}: it comes only when something is wrong");
+        assert_eq!(all.contains(&"scarab-flip"), game == Game::Poe1, "only what this game has");
+        c.put_in_row("boss-runs", false);
+        assert_eq!(in_row(&c), ["trade", "market"]);
+        c.put_in_row("boss-runs", true);
+        assert_eq!(in_row(&c), ["trade", "boss-runs", "market"], "{game:?}");
+    }
+}
 #[test]
 fn a_press_opens_the_window_only_when_it_was_ours() {
     let mut c = core(Game::Poe1);

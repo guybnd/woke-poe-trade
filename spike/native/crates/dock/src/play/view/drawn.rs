@@ -6,6 +6,17 @@ pub(super) fn own(part: impl IntoElement) -> AnyElement {
     if woke_ui::look::now().colors.is_some() { woke_ui::look::frame(1., part).into_any_element() } else { part.into_any_element() }
 }
 
+/// What is in the row is drawn at its own size: a place there, in the window's pixels.
+pub(super) fn outside(b: Bounds<Pixels>, z: f32) -> Bounds<Pixels> { Bounds::new(b.origin * z, b.size.map(|v| v * z)) }
+/// Pale while you play and the mouse is elsewhere, and there and back in a moment.
+fn paled(id: impl Into<SharedString>, pale: bool, part: Div) -> impl IntoElement {
+    let (from, to) = if pale { (1., PALE) } else { (PALE, 1.) };
+    part.with_animation((id.into(), pale as usize), Animation::new(Duration::from_millis(180)), move |d, t| d.opacity(from + (to - from) * t))
+}
+const PALE: f32 = 0.35;
+/// The mouse is near the row this far from it.
+const NEAR: f32 = 48.;
+
 /// The game's info coin, with a long explanation on hover.
 pub(super) fn help(id: &'static str, text: &str, set: Set, z: f32) -> Stateful<Div> {
     div().placed(id).flex_none().size(tall(24. * z)).cursor(woke_ui::cursors::HELP).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(text.to_string()))
@@ -79,7 +90,7 @@ impl Play {
             .map(|d| if !beside { d.bg(ca(0x18110a, 0.45)).shadow(edge(lit)) } else if lit { d.shadow(vec![shadow(0., 0., 0., 1., c(0xa8834c), true), shadow(0., 0., 12., 0., ca(0xd6a050, 0.45), true)]) } else { d.child(div().absolute().right_0().top_0().h_full().w(px(1.)).bg(SLOT_LINE)) })
             .child(carved::slot_art(lit, set).group_hover(SharedString::from(id), |s| s.opacity(0.75)))
             .child(div().relative().text_color(ACCENT).child(tool_icon(l.art.as_deref(), sign(&l.icon), 22., 13.)));
-        let icons = self.icons.clone();
+        let (icons, rz) = (self.icons.clone(), self.row_zoom());
         let badge = l.badge.as_ref().filter(|b| !b.is_empty());
         let ground = |t: Tone| match t { Tone::Up => (UP, c(0x0d1f13)), Tone::Down => (DOWN, c(0xffffff)), Tone::Warn => (WARN, c(0x1a1408)), _ => (GOLD, c(0x1a1408)) };
         let words = |t: Option<Tone>| match t { Some(Tone::Up) => UP, Some(Tone::Down) => DOWN, Some(Tone::Dim) => DIM, _ => FG };
@@ -87,21 +98,26 @@ impl Play {
         let body = div().id(SharedString::from(id)).group(SharedString::from(id)).relative().flex().items_center().h(px(SLOT)).cursor_default()
             .when(beside, |d| d.gap(px(9.)).pr(px(10. + if l.badge.is_some() { (gpui::text_scale() - 1.).max(0.) * 60. } else { 0. })).bg(ca(0x18110a, 0.55)).shadow(edge(false)).opacity(if hot { 1. } else { 0.85 }).hover(|s| s.opacity(1.)))
             .occlude()
-            .child(self.area(Spot::Icon(id), true, move |b| { icons.borrow_mut().insert(id, b); }))
+            .child(self.area(Spot::Icon(id), true, move |b| { icons.borrow_mut().insert(id, outside(b, rz)); }))
             .child(slot)
             .children(l.progress.map(ring))
             .children(l.readouts.iter().enumerate().map(|(i, r)| whole(("readout", i), r.text.clone()).num(px(12.)).text_color(words(r.tone)).max_w(px(288.)).min_w(px(r.min_ch * 7.2))))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(Spot::Icon(id), *on, cx)))
             // The mouse was on it before the overlay opened: that's no coming, so `on_hover` says nothing.
             .on_mouse_move(cx.listener(move |this, _, _, cx| if this.core.active && !this.core.is_over(Spot::Icon(id)) { this.hover(Spot::Icon(id), true, cx) }))
-            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.down(id, cx) }))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.was_drag = false;
+                if this.core.active { this.drag = Some(Drag::Icon { id, from: e.position * rz, moving: false }); cx.notify() }
+                this.down(id, cx)
+            }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.with(cx, |c| c.right(id)) }))
             .on_click(cx.listener(move |this, _, _, cx| this.up(id, cx)))
             .when(l.wheel, |d| d.on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
-                this.wheel(id, "wheel", e, cx)
+                if !e.modifiers.control { this.wheel(id, "wheel", e, cx) }
             })))
             // Its name and what its clicks do, once the overlay is open: while you play the card says it.
-            .when(active && !hot && !self.core.is_quiet(id), |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into()))].into_iter().flatten().collect(), None)));
+            .when(active && !hot && !self.core.is_quiet(id) && self.core.sorting.is_none() && self.sheet.is_none(), |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into())), Some((Act::Drag, "Move".into()))].into_iter().flatten().collect(), None)));
         // As pale as its icon.
         let over = div().relative().size_full().when(beside && !hot && !self.core.is_over(Spot::Icon(id)), |d| d.opacity(0.85))
             .children(l.stack.as_ref().filter(|_| badge.is_none()).map(|s| {
@@ -123,7 +139,9 @@ impl Play {
                 div().absolute().bottom(px(-1.)).right(px(-1.)).size(px(8.)).rounded_full().bg(colour).border_1().border_color(PANEL).when(glows, |d| d.shadow(vec![shadow(0., 0., 5., 0., colour, false)]))
             }))
             .when(self.core.pins.has(id), |d| d.child(div().absolute().top(px(-5.)).left(px(-5.)).child(icon(glyph("fa-thumbtack"), XS).text_color(ACCENT))));
-        div().relative().flex_none().child(own(body)).child(marks.later(div().absolute().inset_0().child(own(over)))).into_any_element()
+        // The row moves under one that is dragged: it is faint where it would come to stand.
+        let (pale, held) = (self.core.is_pale(id), if self.core.sorting == Some(id) { 0.45 } else { 1. });
+        div().relative().flex_none().opacity(held).child(paled(id, pale, div().child(own(body)))).child(marks.later(div().absolute().inset_0().opacity(held).child(paled(format!("{id} marks"), pale, div().size_full().child(own(over)))))).into_any_element()
     }
     /// Where an icon stands in the row, as last laid out.
     pub(super) fn in_row(&self, id: Id) -> Option<Bounds<Pixels>> {
@@ -247,7 +265,9 @@ impl Play {
     }
     /// The messages beside the row.
     pub(super) fn shelf(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.core.row_on() { return None }
+        if !self.core.row_on() || self.core.silent().is_some() { return None }
+        let rz = self.row_zoom();
+        let screen = screen.map(|v| v / rz);
         let now = self.core.world.now;
         let steady: Vec<(Id, &super::super::look::Steady)> = self.core.groups().iter().flat_map(|g| std::iter::once(g.host).chain(g.extras.iter().copied()).filter_map(|s| Some((s.id, s.look.steady.as_ref()?)))).collect();
         let (lines, more) = self.core.lines();
@@ -305,7 +325,7 @@ impl Play {
             .shadow(vec![shadow(0., 0., 0., 1., ca(0, 0.7), false), shadow(0., 0., 0., 1., SLOT_LINE, true)]).children(rows)
             // Slid back in where a long line runs off the screen.
             .child(canvas(move |b, w, cx| {
-                seen.set(b);
+                seen.set(outside(b, rz));
                 let (l, r) = (f32::from(b.left()) - was, f32::from(b.right()) - was);
                 let mut s = (f32::from(screen.width) - EDGE - r).min(0.);
                 if l + s < EDGE { s = EDGE - l }
@@ -326,22 +346,19 @@ impl Play {
         self.icons.borrow_mut().retain(|id, _| ids.contains(id));
         let size = self.row.get().size;
         self.unseen = size.width == px(0.);
+        let rz = self.row_zoom();
         let (x, y) = row::spot(place, (size.width.into(), size.height.into()), self.middle, (screen.width.into(), screen.height.into()));
         // Always takes its room, so the icons don't move when the overlay opens.
         let grip = div().placed("row-grip").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
             .rounded(px(2.)).text_color(FAINT).cursor_grab().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(if place.vertical { '\u{f58d}' } else { glyph("fa-grip-vertical") }, MD)).tooltip(tip_acts("Icon row", Act::read("drag:Move|dbl:Stand on its side|right:Dismissed icons"), None))
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
-                this.drag = Some(Drag::Row { grab: e.position - this.row.get().origin, from: e.position, moving: false });
+                this.drag = Some(Drag::Row { grab: e.position * rz - this.row.get().origin, from: e.position * rz, moving: false });
                 if e.click_count == 2 { this.drag = None; this.with(cx, |c| c.world.change(row::flip)) }
                 cx.notify();
             }))
-            .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(GripMenu { at: e.position, lit: None }); cx.notify() })));
-        // As wide as the grip, at the other end: the icons stay in the middle, and where they were as the overlay opens.
-        let gear = div().placed("row-gear").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
-            .rounded(px(2.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(glyph("fa-cog"), MD)).tooltip(tip("Icon row settings"))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(|this, _, _, cx| this.with(cx, |c| c.world.say(PlayEvent::Settings("Icon row".into()))))));
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(GripMenu { at: e.position * rz, lit: None }); cx.notify() })));
+        let (plus, signs) = self.signs(place.vertical, (x, y), screen, cx);
         let marks = marks::Marks::default();
         let icons: Vec<AnyElement> = ids.iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| { let groups = t.core.groups(); let g = groups.iter().find(|g| g.host.id == *id)?; Some(t.icon(g, &marks, cx)) })).collect();
         let raised = self.raised();
@@ -354,13 +371,16 @@ impl Play {
         })).collect();
         let shelf = cx.part_if_any(self, window, |t, _, cx| t.shelf(screen, cx));
         let seen = self.row.clone();
-        let row = div().absolute().left(px(x)).top(px(y)).flex().gap(px(GAP)).map(|d| if place.vertical { d.flex_col().items_center() } else { d.items_start() })
+        let row = div().absolute().left(px(x / rz)).top(px(y / rz)).flex().gap(px(GAP)).map(|d| if place.vertical { d.flex_col().items_center() } else { d.items_start() })
             // Its place is known once it was laid out.
             .when(size.width == px(0.), |d| d.opacity(0.))
-            .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| ()).absolute().inset_0())
+            .child(canvas(move |b, _, _| seen.set(outside(b, rz)), |_, _, _, _| ()).absolute().inset_0())
+            .when(!active && Row::of(&self.core.world.settings.borrow()).fades(), |d| d.child(div().absolute().inset(px(-NEAR)).child(self.area(Spot::Near, false, |_| ()))))
             // Its badges stand out a little.
             .when(raised && size.width > px(0.), |d| d.child(self.lifts(6.)))
-            .child(own(grip)).children(icons).child(own(gear)).child(marks.drawn()).children(shelf);
+            .when(active, |d| d.child(self.sizer(cx)))
+            .child(own(grip)).children(icons).child(own(plus)).children(signs.map(own)).child(marks.drawn()).children(shelf);
+        let row = zoomed(rz, row);
         let row = if raised { deferred(row).with_priority(1).into_any_element() } else { row.into_any_element() };
         Some((row, popups))
     }
@@ -460,7 +480,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(bars).children(row).children(popups.into_iter().flatten()).child(summary).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx)).children(self.left_yet(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(bars).children(row).children(popups.into_iter().flatten()).child(summary).children(notes).children(menu).children(self.sheet_layer(screen, cx)).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx)).children(self.left_yet(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }

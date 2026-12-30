@@ -49,10 +49,11 @@ mod marks;
 fn dressed(cx: &mut App) { woke_ui::init(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/assets"), cx) }
 mod pinned;
 mod popped;
+mod sheets;
 use popped::Float;
 mod typing;
 
-enum Drag { Row { grab: Point<Pixels>, from: Point<Pixels>, moving: bool }, Pin { id: Id, grab: Point<Pixels>, live: Option<super::pins::Spot> }, Fade(Id), /** By its top centre. */ Float { of: Float, grab: Point<Pixels>, from: Point<Pixels>, live: Option<(f32, f32)> }, /** The summary's corner. */ Corner { id: Id, had: Option<PopSize>, was: Size<Pixels>, from: Point<Pixels>, live: Option<PopSize> } }
+enum Drag { /** An icon, to another place in the row. */ Icon { id: Id, from: Point<Pixels>, moving: bool }, Row { grab: Point<Pixels>, from: Point<Pixels>, moving: bool }, Pin { id: Id, grab: Point<Pixels>, live: Option<super::pins::Spot> }, Fade(Id), /** By its top centre. */ Float { of: Float, grab: Point<Pixels>, from: Point<Pixels>, live: Option<(f32, f32)> }, /** The summary's corner. */ Corner { id: Id, had: Option<PopSize>, was: Size<Pixels>, from: Point<Pixels>, live: Option<PopSize> } }
 
 /// A wheel's notch, where Windows scrolls one line for it.
 const NOTCH: f32 = 16.;
@@ -81,6 +82,8 @@ pub struct Play {
     /// The press that opened the overlay is still down.
     opened: bool,
     grip_menu: Option<GripMenu>,
+    /// What the row's gear or plus opened.
+    sheet: Option<sheets::Sheet>,
     /// What the notes were placed by: where it was a frame before.
     noted: Vec<Bounds<Pixels>>,
     /// What is drawn over the windows, in the window's own pixels: of this frame, and as last told.
@@ -147,7 +150,7 @@ impl Play {
         cx.subscribe(&popups, |this, _, did: &Did, cx| this.menu_did(did, cx)).detach();
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], lifted: Rc::default(), front: vec![], hovered: false, hung: vec![], pins: Rc::default(), floats: Rc::default(), carried: HashMap::new(), resized: None, was_drag: false, range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, menu_known: false, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, sheet: None, noted: vec![], lifted: Rc::default(), front: vec![], hovered: false, hung: vec![], pins: Rc::default(), floats: Rc::default(), carried: HashMap::new(), resized: None, was_drag: false, range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, menu_known: false, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -255,7 +258,7 @@ impl Play {
     /// The game's window is there; the overlay has the keyboard; something covers everything (the settings).
     pub fn state(&mut self, found: bool, active: bool, blocked: bool, cx: &mut Context<Self>) {
         if (self.core.found, self.core.active, self.core.blocked) == (found, active, blocked) { return }
-        if !active { self.let_go(cx); (self.drag, self.grip_menu, self.opened, self.above) = (None, None, false, None) }
+        if !active { self.let_go(cx); (self.drag, self.grip_menu, self.sheet, self.opened, self.above, self.core.sorting) = (None, None, None, false, None, None) }
         self.with(cx, |c| c.state(found, active, blocked));
     }
     /// New lines of the game's log. Those that name no zone cost nothing.
@@ -318,7 +321,7 @@ impl Play {
         self.opened = !self.core.active && self.with(cx, |c| c.press(id, true));
     }
     fn up(&mut self, id: Id, cx: &mut Context<Self>) {
-        if std::mem::take(&mut self.opened) || !self.core.active { return }
+        if std::mem::take(&mut self.opened) || !self.core.active || std::mem::take(&mut self.was_drag) { return }
         self.with(cx, |c| c.click(id));
     }
     /// The wheel over an icon, its steps or its choices: a step a notch. A touchpad's small
@@ -334,6 +337,7 @@ impl Play {
     fn drag_to(&mut self, at: Point<Pixels>, screen: Size<Pixels>, cx: &mut Context<Self>) {
         if matches!(self.drag, Some(Drag::Float { .. })) { return self.drag_float(at, screen, cx) }
         if matches!(self.drag, Some(Drag::Corner { .. })) { return self.drag_corner(at, cx) }
+        if matches!(self.drag, Some(Drag::Icon { .. })) { return self.drag_icon(at, cx) }
         if !matches!(self.drag, Some(Drag::Row { .. })) { return self.drag_pin(at, screen, cx) }
         let Some(Drag::Row { grab, from, moving }) = &mut self.drag else { return };
         if !*moving && f32::from(at.x - from.x).hypot(f32::from(at.y - from.y)) < DRAG_FROM { return }
@@ -342,9 +346,37 @@ impl Play {
         row::set_place(&mut self.core.world.settings.borrow_mut(), f64::from(to.x / screen.width) * 100., f64::from(to.y / screen.height) * 100.);
         cx.notify();
     }
+    /// The dragged icon goes to the other side of each one whose middle the mouse passes.
+    fn drag_icon(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let Some(Drag::Icon { id, from, moving }) = &mut self.drag else { return };
+        if !*moving && f32::from(at.x - from.x).hypot(f32::from(at.y - from.y)) < DRAG_FROM { return }
+        let (id, first) = (*id, !std::mem::replace(moving, true));
+        if first { self.was_drag = true; self.with(cx, |c| { c.close(); c.sorting = Some(id) }) }
+        let vertical = Row::of(&self.core.world.settings.borrow()).place().vertical;
+        let along = |p: Point<Pixels>| if vertical { p.y } else { p.x };
+        let ids: Vec<Id> = self.core.groups().iter().map(|g| g.host.id).collect();
+        let Some(own) = ids.iter().position(|i| *i == id) else { return };
+        let passed = {
+            let icons = self.icons.borrow();
+            let middle = |i: usize| icons.get(ids[i]).map(|b| along(b.center()));
+            (own + 1..ids.len()).rev().find(|i| middle(*i).is_some_and(|m| along(at) > m)).map(|i| (ids[i], true))
+                .or_else(|| (0..own).find(|i| middle(*i).is_some_and(|m| along(at) < m)).map(|i| (ids[i], false)))
+        };
+        if let Some((by, after)) = passed { self.with(cx, |c| { row::move_icon(&mut c.world.settings.borrow_mut(), id, by, after); c.look_again() }) }
+    }
+    /// Ctrl and the wheel over the row: the toolbar's sizes, a step a notch.
+    fn resize_row(&mut self, up: bool, cx: &mut Context<Self>) {
+        let next = woke_settings::dock::step_size(Some(Row::of(&self.core.world.settings.borrow()).size()), up);
+        if next == Row::of(&self.core.world.settings.borrow()).size() { return }
+        // Centred again, with the mouse on it too.
+        self.middle = 0.;
+        self.with(cx, |c| c.set_row(|s| row::set(s, "size", next.into())));
+    }
     fn drop(&mut self, cx: &mut Context<Self>) {
         match self.drag.take() {
             Some(Drag::Row { moving: true, .. }) => self.with(cx, |c| c.world.say(PlayEvent::Changed)),
+            // Its place was kept with every step.
+            Some(Drag::Icon { moving: true, .. }) => self.with(cx, |c| { c.sorting = None; c.world.say(PlayEvent::Changed) }),
             Some(Drag::Float { of, live, .. }) => self.put_float(of, live, cx),
             Some(Drag::Corner { id, had, live, .. }) => self.put_corner(id, had, live, cx),
             Some(Drag::Pin { id, live, .. }) => self.with(cx, |c| { c.dragged = None; if let Some(to) = live { c.put_pin(id, to) } }),
@@ -361,7 +393,7 @@ impl Play {
     pub fn front(&self) -> &[Bounds<Pixels>] { &self.front }
     /// A press on such a page, which this window doesn't hear: no menu stays open.
     pub fn pressed_beside(&mut self, cx: &mut Context<Self>) {
-        if self.grip_menu.take().is_some() { cx.notify() }
+        if self.grip_menu.take().is_some() | self.sheet.take().is_some() { cx.notify() }
         if self.core.item_menu.is_some() { self.with(cx, Core::shut_item_menu); }
     }
     /// After everything was laid out: areas that moved are told.
