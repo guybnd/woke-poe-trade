@@ -1,0 +1,1 @@
+- Price check, item tooltip style: a click on the bar below a picked line now unticks that line, like a click on its words. Dragging the bar still moves the numbers.

@@ -86,6 +86,8 @@ pub(crate) struct Tooltip {
     pub low: Rc<Cell<Option<(LineId, Bounds<Pixels>)>>>,
     /// The button went down on a line's bar, not on its words.
     pub on_bar: bool,
+    /// A number was dragged since the button went down. By the time a bar hears its click, the drag is let go of.
+    pub slid: bool,
     /// Where each line's bar was drawn.
     pub bars: Rc<RefCell<HashMap<LineId, Bounds<Pixels>>>>,
     /// What moved last.
@@ -316,10 +318,12 @@ impl Panel {
                 self.drag = Some(Drag::Paint { first: row, last: row, on: false });
                 return cx.notify()
             }
-            if dx.abs() < if *grab == Grab::Bar { 1. } else { DRAG_FROM } { return }
+            // On a bar too: a click that shakes a little is still a click.
+            if dx.abs() < DRAG_FROM { return }
         }
         let Some(reach) = reach.clone() else { return };
         *moved = true;
+        self.tooltip.slid = true;
         let (id, end, grab, wide) = (*id, *end, *grab, f32::from(track.size.width).max(1.));
         let k = match grab {
             Grab::Number(_) | Grab::Line => reach.at(first.unwrap_or(if end == End::Min { reach.own.0 } else { reach.own.1 })) + f64::from(dx / wide),
