@@ -331,6 +331,20 @@ fn prices_from_a_poe2_download() {
     assert_eq!((net.item("Vaal Orb"), net.item("Chaos Orb"), net.unique("Ark", "Vault")), (None, Some(1.0), Some(30.0)));
 }
 
+/// A lineage gem is loud by its price today, not by the league's first days (Ailith's Chimes was dear then).
+#[test]
+fn lineage_gems_go_by_todays_price() {
+    let text = r#"{"currencyOverviews":[{"type":"Currency","lines":[{"name":"Divine Orb","chaos":13,"graph":[]}]}],"itemOverviews":[{"type":"LineageSupportGems","lines":[{"name":"Ailith's Chimes","chaos":0.3,"graph":[]},{"name":"Medved's Felling","chaos":56,"graph":[]}]}]}"#;
+    let snap = ninja::snapshot2(&PriceBook::read(text.to_string(), "Test", true, 0.0).unwrap());
+    let input = woke_loot::compose::Input { prices: Some(&snap), build: None, mods: None, hold: None, start: None, dust: None };
+    let b = woke_loot::compose::build(&crate::common::tables(Poe2), &woke_loot::compose::Config::fresh(Poe2), &input);
+    let hit = woke_loot::matcher::Matcher::new(Poe2, &b.doc);
+    for (gem, step) in [("Ailith's Chimes", "s3"), ("Medved's Felling", "s5")] {
+        let facts = serde_json::from_value(serde_json::json!({ "name": gem, "baseType": gem, "itemClass": "Support Gems", "rarity": "Normal", "areaLevel": 83, "itemLevel": 83, "identified": true, "replica": false, "foulborn": false, "corrupted": false, "vestigial": false, "mirrored": false, "synthesised": false, "fated": false, "socketGroups": [], "quality": 0, "width": 1, "height": 1 })).unwrap();
+        assert_eq!(hit.find(&facts).rule.unwrap().tier, step, "{gem}");
+    }
+}
+
 #[test]
 fn price_moves() {
     for (was, live, text) in [(1.0, 1.4, "+40%"), (10.0, 3.6, "\u{2212}64%"), (1.0, 3.46, "×3.5"), (1.2, 1586.0, "×1,300"), (1.0, 1.0, "0%"), (0.0, 5.0, "")] {

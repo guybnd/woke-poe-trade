@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): lineage gems sound and look like what they sell for now. They went by prices from a league's first days, so cheap ones like Ailith's Chimes got the Tink and Medved's Felling didn't.
