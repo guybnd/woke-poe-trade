@@ -2,6 +2,7 @@ name: Hourly prices
 
 # The price graphs' hours come from a job on Guy's devbox (spike/native/tools/price-hours.sh), which replaces the files on the
 # branch price-hours. When they stop coming this fails, and GitHub mails about it.
+# So it does when the job's archive wasn't copied to Cloudflare for a day: "copied" there says when it last was.
 on:
   schedule:
   - cron: '25 */3 * * *'
@@ -26,3 +27,7 @@ jobs:
           [ "$hours" -lt 5 ] || old=1
         done
         [ -z "$old" ] || { echo "::error::The hourly price job stopped: see ~/work/price-hours/log on the devbox"; exit 1; }
+        copied=$(curl -fsS --retry 3 --max-time 60 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/price-hours/copied")
+        hours=$(( ($(date +%s) - copied) / 3600 ))
+        echo "the archive was copied $hours hours ago"
+        [ "$hours" -lt 24 ] || { echo "::error::The price archive isn't copied to Cloudflare any more: see ~/work/price-hours/log on the devbox"; exit 1; }
