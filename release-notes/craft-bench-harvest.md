@@ -1,0 +1,1 @@
+- Craft (PoE 1): the crafting bench and Harvest. The bench lists every modifier it can put on your item, with the cost, and can take crafted ones off or reroll one or three. Harvest has its reforges, its add-and-remove crafts, resistance and damage swaps, and influence crafts, each with its lifeforce. Where the game doesn't say how a craft picks, Craft tells you it's an estimate.

@@ -58,7 +58,7 @@ pub struct ModRow {
     pub open: Option<f64>,
 }
 impl ModRow {
-    fn new(key: String, side: Gen, state: State, text: String) -> ModRow {
+    pub(crate) fn new(key: String, side: Gen, state: State, text: String) -> ModRow {
         ModRow { key, side, state, text, badge: String::new(), why: String::new(), chance: None, tiers: vec![], lord: None, data: None, family: "".into(), weight: 0., range: String::new(), on: None, unknown: false, lock: None, need_level: None, open: None }
     }
 }
@@ -67,10 +67,10 @@ impl ModRow {
 fn span(tiers: impl Iterator<Item = i32> + Clone) -> String {
     match (tiers.clone().min(), tiers.clone().max()) { (Some(a), Some(b)) => if tiers.count() > 1 { format!("T{a}–T{b}") } else { format!("T{a}") }, _ => String::new() }
 }
-fn shown(m: &ItemMod) -> String { m.lines.iter().map(|l| re!(r" \((?:desecrated|fractured|crafted)\)$").replace(&no_range(l), "").into_owned()).collect::<Vec<_>>().join("\n") }
-fn group_note(m: &ItemMod) -> String { format!("Shares a group with: {}", shown(m).replace('\n', " / ")) }
+pub(crate) fn shown(m: &ItemMod) -> String { m.lines.iter().map(|l| re!(r" \((?:desecrated|fractured|crafted)\)$").replace(&no_range(l), "").into_owned()).collect::<Vec<_>>().join("\n") }
+pub(crate) fn group_note(m: &ItemMod) -> String { format!("Shares a group with: {}", shown(m).replace('\n', " / ")) }
 /// The item's mod that shares a group with these families.
-fn rival<'a>(item: &'a CraftItem, families: &[Str]) -> Option<&'a ItemMod> { item.mods.iter().find(|m| m.data.as_ref().is_some_and(|d| d.clashes(families))) }
+pub(crate) fn rival<'a>(item: &'a CraftItem, families: &[Str]) -> Option<&'a ItemMod> { item.mods.iter().find(|m| m.data.as_ref().is_some_and(|d| d.clashes(families))) }
 fn total(chances: impl Iterator<Item = Option<f64>>) -> Option<f64> { chances.flatten().fold(None, |n, p| Some(n.unwrap_or(0.) + p)) }
 
 /// "+(30-49) to maximum Life" from tiers: the lowest low to the highest high.
@@ -177,7 +177,7 @@ fn essence_only(item: &CraftItem, pool: &ModPool, side: Gen, rows: &mut Vec<ModR
         }
     }
     for k in kinds {
-        let on = item.mods.iter().position(|m| m.data.as_ref().is_some_and(|d| d.words == k.e.words));
+        let on = item.mods.iter().position(|m| !(m.crafted && item.game == woke_core::Game::Poe1) && m.data.as_ref().is_some_and(|d| d.words == k.e.words));
         // "Screaming Essence of Greed" and its other ranks are one essence here when every
         // rank gives the mod; else the ranks that do ("Perfect Essence of Ruin").
         let mut names: Vec<&str> = vec![];

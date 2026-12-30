@@ -1,9 +1,10 @@
 //! Everything the Craft window shows of the item on it: worked out anew after each
 //! change, away from the window.
 use crate::Str;
-use crate::actions::{Action, Does, Omen, Op, actions, does, essence_action, omens_for};
+use crate::actions::{Action, Does, Group, Omen, Op, actions, does, essence_action, omens_for};
 use crate::anoint::{Recipe, refusal, takes_anoint};
 use crate::catalysts::raised;
+use crate::crafts;
 use crate::corrupting::{CorruptBlock, Held, With, corrupted_blocks, lists_results, held as corrupting, on_corrupted, unique_blocks};
 use crate::divine::{RollRow, roll_rows};
 use crate::emotions::{EmotionRow, emotion_sides};
@@ -42,7 +43,11 @@ impl Pick {
 }
 
 /// One of those under an icon: a grade of an orb, a flux.
-pub struct Grade { pub id: Str, pub name: Str, /** "II", "Fire". */ pub mark: String, /** Shown by the item itself: a catalyst. */ pub icon: Option<Str>, /** The least level of its modifiers. */ pub level: Option<i32>, pub usable: bool, pub title: String, /** Nothing on this item level fits it. */ pub empty: bool }
+pub struct Grade { pub id: Str, pub name: Str, /** "II", "Fire". */ pub mark: String, /** Shown by the item itself: a catalyst. */ pub icon: Option<Str>, /** The least level of its modifiers. */ pub level: Option<i32>, /** What part of the menu it's in, and what it is there (Harvest). */ pub head: Option<(&'static str, String)>, /** So many of what. */ pub cost: Vec<(i32, &'static str)>, /** What it does, where its name isn't an item's. */ pub text: Option<Str>, pub usable: bool, pub title: String, /** Nothing on this item level fits it. */ pub empty: bool }
+impl Grade {
+    /// What it's drawn as: itself, or the first it takes. None: the bench's own hammer.
+    pub fn art(&self) -> Option<&str> { if self.text.is_none() { Some(&self.name) } else { self.cost.first().map(|c| c.1) } }
+}
 /// An icon of the rail, at the one under it last used.
 pub struct Orb { pub id: Str, pub now: &'static Action, /** Its grade, where it has one. */ pub mark: String, pub grades: Vec<Grade>, /** In hand, or picked. */ pub on: bool, pub usable: bool }
 
@@ -128,6 +133,8 @@ pub struct Bench {
     pub view: View,
     pub lists: Sides<List>,
     pub bones: Sides<Vec<Row>>,
+    /// What the crafting bench has.
+    pub crafts: Sides<Vec<Row>>,
     pub unlocked: Sides<Vec<Unlocked>>,
     pub blood: Vec<Blood>,
     /// The Bloodvial in hand.
@@ -215,7 +222,7 @@ impl Bench {
         let view = match f.view { View::Corrupting if !op.is_some_and(lists_results) && !i.corrupted => View::Mods, View::Rolls if rolls.is_empty() => View::Mods, v => v };
 
         let rows = sides(|g| if stacked { vec![] } else { mod_rows(i, p, g, out.as_ref()) });
-        let chance = sides(|g| side_chance(&rows[g]));
+        let chance = sides(|g| if op == Some(Op::Bench) { None } else { match out.as_ref().filter(|o| o.ok()).and_then(|o| o.lands) { Some(l) => Some(l[g]).filter(|p| *p > 0.), None => side_chance(&rows[g]) } });
         let lit = action.map_or(vec![], |a| lit_by(a, essence, out.as_ref()));
         // A bone lands where its own mods can; the side's share of the pool isn't its.
         let lands = |o: &Outcome, g: Gen| !o.adds[g].is_empty() || (o.action.op != Op::Desecrate && chance[g].is_some());
@@ -262,6 +269,10 @@ impl Bench {
         // A bone in hand that can't bring the otherworldly ones doesn't list them.
         let listed = |r: &ModRow| (lord.is_none() || r.lord == lord) && (r.badge != OTHERWORLDLY || r.on.is_some() || bone.is_none_or(|x| x.action.otherworldly));
         let bones = sides(|g| if mods { bone_rows(i, p, g).into_iter().filter(listed).map(|r| row(r, vec![], Part::Bones(g), false)).collect() } else { vec![] });
+        let crafts = sides(|g| if !mods { vec![] } else { crafts::rows(i, p, g).into_iter().map(|r| {
+            let (part, own) = (Part::Bench(g), r.on.is_some());
+            Row { lock: (r.state == State::Blocked).then(|| (r.why.clone(), r.lock.unwrap_or(Lock::Other))), clashes: vec![], essence: None, addable: r.state == State::Can, removable: own, faded: false, part, of: r }
+        }).collect() });
         let unlocked = sides(|g| if !mods { vec![] } else {
             pool_rows(i, p, g).into_iter().map(|(name, rows)| {
                 let rune = runes.iter().find(|r| r.effect.unlocks.as_deref() == Some(&*name)).map(|r| r.name.clone());
@@ -290,7 +301,7 @@ impl Bench {
             Orb {
                 id: at.id.into(), now, mark: if graded(now) { grade_mark(now).into() } else { String::new() },
                 grades: at.all.iter().map(|x| Grade {
-                    id: x.id.clone(), name: x.name.clone(), mark: told(x).into(), level: x.min_level.filter(|l| *l > 0), usable: done(x).ok(),
+                    id: x.id.clone(), name: x.name.clone(), mark: told(x).into(), level: x.min_level.filter(|l| *l > 0), usable: done(x).ok(), head: x.harvest.map(|h| (h.head(), h.word())), cost: x.cost.clone(), text: (x.group == Group::Craft).then(|| x.text.clone()),
                     icon: matches!(x.op, Op::Catalyst | Op::Flux | Op::Forgemark).then(|| x.name.clone()), title: match x.min_level { Some(l) => format!("{}: modifiers of level {l} or more", x.name), None => x.name.to_string() },
                     empty: x.min_level.is_some() && matches!(x.op, Op::Add | Op::Swap | Op::Reroll) && { let o = done(x); o.ok() && o.can_add().next().is_none() },
                 }).collect(),
@@ -347,7 +358,7 @@ impl Bench {
             transform: transforms(&i.runes, &runes),
             implicits: i.implicits.clone().unwrap_or_else(|| implicit_lines(&f.base.copy, false)).iter().map(|l| raised(l, i.raise_line(l))).collect(),
             can_reset: f.can_reset, has_quality: f.base.numbers.weapon.is_some() || f.base.numbers.defence.is_some(),
-            can_use: out.as_ref().is_some_and(|o| usable(i, &o.action, o)),
+            can_use: op != Some(Op::Bench) && out.as_ref().is_some_and(|o| usable(i, &o.action, o)),
             omens: action.map_or(vec![], |a| omens_for(a, i).into_iter().map(|o| (o, f.omens_on.iter().any(|n| n == o.name))).collect()),
             slots: sides(|g| Slots { used: use_[g], limit: lim[g] }), free: room,
             estimated: p.estimated(),
@@ -360,7 +371,7 @@ impl Bench {
             anoint: takes_anoint(&i.class).then(|| Anoint { recipes: f.recipes, refusal: refusal(i) }),
             essences: if grid { essences } else { vec![] },
             before: f.before, base: f.base.clone(), held: f.held, pick: f.pick, outcome: out,
-            view, lists, bones, unlocked, rolls, grade, rail, lit, focus, narrow, well, essence_icon, emotions, runes, pool, item,
+            view, lists, bones, crafts, unlocked, rolls, grade, rail, lit, focus, narrow, well, essence_icon, emotions, runes, pool, item,
         }
     }
 }

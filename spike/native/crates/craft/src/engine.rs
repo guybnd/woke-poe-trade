@@ -3,6 +3,8 @@
 //! weights. The same rules in both games; the differences are in actions.rs.
 use crate::actions::{Action, Omen, Op, Does, does};
 use crate::catalysts::{least, likelier};
+use crate::crafts::crafted;
+use crate::harvest::{Harvest, turned, type_word};
 use crate::item::{CraftItem, ItemMod, Mark, Rarity};
 use crate::metamods::{Blocked, Metamods, blocked_by, blocks_on, essence_stopper, kept, leaves, metamods, sides_text, types_text};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, Sides};
@@ -131,6 +133,8 @@ pub struct Outcome {
     pub notes: Vec<String>,
     /// What a PoE 1 bench mod makes of this currency, in a few words ("keeps suffixes").
     pub says: Vec<String>,
+    /// Where the one modifier it's sure to bring lands (Harvest).
+    pub lands: Option<Sides<f64>>,
 }
 impl Outcome {
     pub fn ok(&self) -> bool { self.why.is_none() }
@@ -175,9 +179,10 @@ impl<'a> Room<'a> {
     }
 }
 #[derive(Clone, Default)]
-struct Filter { level: i32, min: i32, side: Option<Gen>, blocks: Vec<Blocked>, /** Those that come so many times as often: each of the pool's or not. */ likelier: Option<(Vec<bool>, f64)> }
+struct Filter { level: i32, min: i32, side: Option<Gen>, blocks: Vec<Blocked>, /** Those that come so many times as often: each of the pool's or not. */ likelier: Option<(Vec<bool>, f64)>, /** Only these of the pool's. */ only: Option<Vec<bool>> }
 impl Filter {
     fn weight(&self, mods: &[Arc<CraftMod>], i: usize) -> f64 { mods[i].weight * self.likelier.as_ref().map_or(1., |(which, times)| if which[i] { *times } else { 1. }) }
+    fn has(&self, i: usize) -> bool { self.only.as_ref().is_none_or(|o| o[i]) }
     fn lets(&self, m: &CraftMod, r: &Room) -> bool {
         m.level <= self.level && m.level >= self.min && self.side.is_none_or(|s| s == m.side) && r.free[m.side] > 0 && blocked_by(m, &self.blocks).is_none() && !r.has(m.families())
     }
@@ -189,8 +194,8 @@ impl Seen { fn add(&mut self, i: usize) { if self.1.insert(i) { self.0.push(i) }
 /// By the mods' places in the pool; none for one that can't come.
 type Chances = Vec<Option<f64>>;
 
-fn candidates(mods: &[Arc<CraftMod>], r: &Room, f: &Filter) -> Seen { let mut out = Seen::default(); for (i, m) in mods.iter().enumerate() { if f.lets(m, r) { out.add(i) } } out }
-fn weighted(mods: &[Arc<CraftMod>], r: &Room, f: &Filter) -> Vec<usize> { (0..mods.len()).filter(|&i| mods[i].weight > 0. && f.lets(&mods[i], r)).collect() }
+fn candidates(mods: &[Arc<CraftMod>], r: &Room, f: &Filter) -> Seen { let mut out = Seen::default(); for (i, m) in mods.iter().enumerate() { if f.has(i) && f.lets(m, r) { out.add(i) } } out }
+fn weighted(mods: &[Arc<CraftMod>], r: &Room, f: &Filter) -> Vec<usize> { (0..mods.len()).filter(|&i| mods[i].weight > 0. && f.has(i) && f.lets(&mods[i], r)).collect() }
 /// The chance of each mod being the one added.
 fn draw_once(mods: &[Arc<CraftMod>], r: &Room, f: &Filter) -> Vec<(usize, f64)> {
     let list = weighted(mods, r, f);
@@ -216,8 +221,8 @@ fn shares(mods: &[Arc<CraftMod>], r: &Room, f: &Filter) -> Chances {
     let list = weighted(mods, r, f);
     for g in Gen::BOTH {
         let side = || list.iter().copied().filter(|&i| mods[i].side == g);
-        let total = side().fold(0., |n, i| n + mods[i].weight);
-        for i in side() { out[i] = Some(mods[i].weight / total) }
+        let total = side().fold(0., |n, i| n + f.weight(mods, i));
+        for i in side() { out[i] = Some(f.weight(mods, i) / total) }
     }
     out
 }
@@ -327,7 +332,7 @@ pub const PUTREFIED: i32 = 6;
 pub fn putrefied(item: &CraftItem) -> CraftItem { item.changed(item.pick(|i| item.mods[i].fractured)) }
 /// The outcome of using `action` with `omens` active on the item.
 pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]) -> Outcome {
-    let mut o = Outcome { action: action.clone(), omens: omens.to_vec(), why: None, destructive: false, rarity: action.becomes.unwrap_or(item.rarity), mode: Mode::Exact, adds: Sides::default(), removes: vec![], forced: None, unknown: 0, notes: vec![], says: vec![] };
+    let mut o = Outcome { action: action.clone(), omens: omens.to_vec(), why: None, destructive: false, rarity: action.becomes.unwrap_or(item.rarity), mode: Mode::Exact, adds: Sides::default(), removes: vec![], forced: None, unknown: 0, notes: vec![], says: vec![], lands: None };
     let kind = item.kind.as_deref();
     if item.rarity == Rarity::Unique && !action.takes.contains(&Rarity::Unique) { return o.refuse("Can't be used on a Unique item.") }
     match action.op {
@@ -363,11 +368,28 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
     if let Some(most) = action.max_level.filter(|&n| item.level > n) { return o.refuse(format!("Takes items of level {most} or lower; this one is {}.", item.level)) }
     if kind.is_none() && matches!(action.op, Op::Add | Op::Reroll | Op::Swap | Op::Desecrate | Op::Forgemark) { return o.refuse("No mod list for this kind of item yet.") }
     if action.op == Op::Forgemark { return forgemark(o, item, pool) }
+    match action.harvest {
+        Some(Harvest::Add(_)) if !item.influences.is_empty() => return o.refuse("Doesn't take an influenced item."),
+        Some(Harvest::Influences | Harvest::With(crate::harvest::INFLUENCE)) if item.influences.is_empty() => return o.refuse("Takes an influenced item."),
+        Some(Harvest::Influences) => {
+            o.mode = Mode::None;
+            o.destructive = !item.mods.is_empty();
+            o.notes.push("As many influences as it has, each as likely (an estimate), then reforged with what those bring.".into());
+            return o;
+        }
+        _ => {}
+    }
 
     let side = omens.iter().find_map(|o| o.side);
     let count = omens.iter().find_map(|o| o.count).or(action.count).unwrap_or(1);
     let meta = metamods(item.game, &item.mods);
-    let f = Filter { level: item.level, min: action.min_level.unwrap_or(0), side, blocks: blocks_on(item, &item.mods), likelier: likelier(item, omens).map(|(word, times)| (pool.mods.iter().map(|m| item.types.of(m, word)).collect(), times)) };
+    let f = Filter { level: item.level, min: action.min_level.unwrap_or(0), side, blocks: blocks_on(item, &item.mods), only: None, likelier: likelier(item, omens).map(|(word, times)| (pool.mods.iter().map(|m| item.types.of(m, word)).collect(), times)) };
+    let mut f = f;
+    // The types Harvest looks at: a sure one's, and for "the same types" those of the item it was pressed on.
+    let typed = |t: &str| -> Vec<bool> { pool.mods.iter().map(|m| pool.counts.is(m, t)).collect() };
+    let sure = action.harvest.and_then(Harvest::sure);
+    if let Some(Harvest::Same(times)) = action.harvest { let on = action.like.unwrap_or_else(|| pool.counts.on(&item.mods)); f.likelier = Some((pool.mods.iter().map(|m| pool.counts.share(m, on)).collect(), times)) }
+    if action.op != Op::Reroll && let Some(t) = sure { f.only = Some(typed(t)); if matches!(action.harvest, Some(Harvest::With(_))) { f.blocks = item.cannot_roll.clone() } }
     let base = &item.cannot_roll;
     if !base.is_empty() && matches!(action.op, Op::Add | Op::Reroll) { o.notes.push(format!("Its implicit: can't roll {}.", types_text(base, "or"))) }
     let limits = limits(item, o.rarity);
@@ -437,16 +459,29 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
         }
         Op::Swap => {
             o.destructive = true;
-            let out = removable(item, omens);
+            let mut out = removable(item, omens);
             if out.is_empty() { return o.refuse("No modifier it can remove.") }
-            o.removes = each_as_likely(&out);
+            if let Some(t) = sure {
+                // Another goes: one that leaves room for it.
+                out.retain(|&r| !draw_once(&pool.mods, &room(item.mods.iter().enumerate().filter(|(i, _)| *i != r).map(|m| m.1), limits), &f).is_empty());
+                if out.is_empty() { return o.refuse(format!("No {} modifier fits this item.", type_word(t))) }
+                o.notes.push("Which one goes isn't published: any that leaves room for the new one, each as likely.".into());
+            }
+            if item.game == Game::Poe1 {
+                o.keeps(&meta, "");
+                if !meta.blocks.is_empty() { o.notes.push(format!("The item can't roll {}, so none is added.", types_text(&meta.blocks, "or"))) }
+            }
+            let w = leaves(item);
+            let all: f64 = out.iter().map(|&i| w[i]).sum();
+            o.removes = if item.game == Game::Poe1 { out.iter().map(|&i| (i, w[i] / all)).collect() } else { each_as_likely(&out) };
+            if let Some(n) = action.count.filter(|n| *n > 1) { return several(o, item, pool, &f, n.min(out.len()), limits) }
             // A side omen limits what goes, not what comes (sim.rs leaves it off the add).
             let any = Filter { side: None, ..f };
             let (mut seen, mut sum) = (Seen::default(), vec![None; pool.mods.len()]);
-            for &r in &out {
+            for &(r, goes) in &o.removes {
                 let s = room(item.mods.iter().enumerate().filter(move |(i, _)| *i != r).map(|m| m.1), limits);
                 for i in candidates(&pool.mods, &s, &any).0 { seen.add(i) }
-                for (i, p) in draw_once(&pool.mods, &s, &any) { add(&mut sum, i, p / out.len() as f64) }
+                for (i, p) in draw_once(&pool.mods, &s, &any) { add(&mut sum, i, if item.game == Game::Poe1 { p * goes } else { p / out.len() as f64 }) }
             }
             o.lists(&pool.mods, &seen, &sum);
             o.notes.push("Removes a random modifier first: the removed one's family can come back too.".into());
@@ -476,8 +511,11 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             let held = metamods(item.game, stay()).blocks;
             let off: Vec<Blocked> = meta.blocks.iter().copied().filter(|b| !held.contains(b) && !base.contains(b)).collect();
             let f = Filter { blocks: blocks_on(item, stay()), ..f };
-            let all = candidates(&pool.mods, &s, &f);
+            let mut all = candidates(&pool.mods, &s, &f);
             if all.is_empty() { return o.refuse("No modifier can roll on this item.") }
+            // Harvest's sure one is drawn first; a bench "Cannot roll" doesn't keep that off (Craft of Exile's rule).
+            let first = sure.map(|t| draw_once(&pool.mods, &s, &Filter { only: Some(typed(t)), blocks: base.clone(), ..f.clone() }));
+            if let (Some(t), Some(l)) = (sure, &first) && l.is_empty() { return o.refuse(format!("No {} modifier can roll on this item.", type_word(t))) }
             o.keeps(&meta, " Its open slots can still fill.");
             if !held.is_empty() {
                 let what = types_text(&held, "or");
@@ -490,7 +528,17 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
                 o.notes.push(format!("Its \"Cannot roll\" modifier is rerolled away with the other suffixes, so {what} can roll. \"Suffixes Cannot Be Changed\" would keep it."));
             }
             o.mode = Mode::Share;
-            o.lists(&pool.mods, &all, &shares(&pool.mods, &s, &f));
+            let mut chances = shares(&pool.mods, &s, &f);
+            if let (Some(t), Some(first)) = (sure, first) {
+                let mut lands = Sides::default();
+                for (i, p) in first { all.add(i); chances[i] = Some(p); lands[pool.mods[i].side] += p }
+                o.lands = Some(lands);
+                let word = type_word(t);
+                o.says.push(format!("{word} guaranteed"));
+                o.notes.push(format!("One {word} modifier is guaranteed: a {word} row's chance is of being that one, by weight (an estimate). Others are as with a Chaos Orb."));
+            }
+            if let Some(Harvest::Same(times)) = action.harvest { o.notes.push(format!("Modifiers that share a type with one on the item come {} times as often.", num(times))) }
+            o.lists(&pool.mods, &all, &chances);
             let (lo, hi) = rolls_of(action, kind, limits);
             o.notes.push(format!("Rolls {} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.", spread_text(&spread(action, kind, limits))));
             if let Some((most, name)) = omens.iter().find_map(|x| x.most.map(|m| (m, x.name))) {
@@ -560,6 +608,27 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             o.notes.push("Locks one of these in place (listed with its chance of being the one).".into());
             o
         }
+        Op::Flux if let Some(Harvest::Turn(what, from, to)) = action.harvest => {
+            let can: Vec<usize> = (0..item.mods.len()).filter(|&i| turned(item, pool, i, what, from, to).is_some()).collect();
+            if can.is_empty() { return o.refuse(format!("No {from} {what} modifier it can turn to {to}.")) }
+            o.keeps(&meta, "");
+            o.removes = each_as_likely(&can);
+            o.mode = Mode::None;
+            o.notes.push(format!("The {to} one is of the same tier, or the nearest, freshly rolled. Crafted ones don't turn, nor one whose {to} twin is on."));
+            o
+        }
+        Op::Bench => {
+            if pool.bench.is_empty() { return o.refuse(format!("The bench has no modifiers for {}.", class_word(item))) }
+            o.mode = Mode::None;
+            let (has, most) = crafted(item);
+            if has > 0 { o.says.push(format!("{has} of {most} crafted")) }
+            o
+        }
+        Op::Uncraft => {
+            o.mode = Mode::None;
+            o.removes = item.mods.iter().enumerate().filter(|(_, m)| m.crafted && !m.fractured).map(|m| (m.0, 1.)).collect();
+            if o.removes.is_empty() { o.refuse("Has no crafted modifier.") } else { o }
+        }
         Op::Flux => {
             let to = action.element.unwrap_or("");
             let can: Vec<usize> = (0..item.mods.len()).filter(|&i| fluxed(item, pool, i, to).is_some()).collect();
@@ -600,6 +669,22 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
     }
 }
 
+/// Several go at once, then as many come: a chance is for each of those.
+fn several(mut o: Outcome, item: &CraftItem, pool: &ModPool, f: &Filter, n: usize, limits: Sides<i32>) -> Outcome {
+    let out: Vec<usize> = o.removes.iter().map(|r| r.0).collect();
+    let sets: Vec<u32> = (0u32..1 << out.len()).filter(|x| x.count_ones() as usize == n).collect();
+    let (mut seen, mut sum) = (Seen::default(), vec![None; pool.mods.len()]);
+    for x in &sets {
+        let gone: Vec<usize> = out.iter().enumerate().filter(|(k, _)| x >> k & 1 == 1).map(|k| *k.1).collect();
+        let s = room(item.mods.iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|m| m.1).collect::<Vec<_>>(), limits);
+        for i in candidates(&pool.mods, &s, f).0 { seen.add(i) }
+        for (i, p) in draw_once(&pool.mods, &s, f) { add(&mut sum, i, p / sets.len() as f64) }
+    }
+    for r in &mut o.removes { r.1 = (r.1 * n as f64).min(1.) }
+    o.lists(&pool.mods, &seen, &sum);
+    o.notes.push(format!("{n} random modifiers go first, then {n} come: a chance is for the first of those."));
+    o
+}
 fn forgemark(mut o: Outcome, item: &CraftItem, pool: &ModPool) -> Outcome {
     let mark = o.action.mark.unwrap_or(Mark::Forge);
     // poe2db: "you cannot Forgemark an item that already has a Fractured Modifier".
@@ -615,7 +700,7 @@ fn forgemark(mut o: Outcome, item: &CraftItem, pool: &ModPool) -> Outcome {
         let (mut seen, mut sum) = (Seen::default(), vec![None; pool.mods.len()]);
         for side in Gen::BOTH {
             let on: Vec<usize> = on.iter().copied().filter(|&i| item.mods[i].side == side).collect();
-            let f = Filter { level: item.level, min: o.action.min_level.unwrap_or(0), side: Some(side), likelier: None, blocks: vec![] };
+            let f = Filter { level: item.level, min: o.action.min_level.unwrap_or(0), side: Some(side), likelier: None, only: None, blocks: vec![] };
             for &t in &on {
                 let s = room(item.mods.iter().enumerate().filter(move |(i, _)| *i != t).map(|m| m.1), limits);
                 for i in candidates(&pool.mods, &s, &f).0 { seen.add(i) }
@@ -692,7 +777,7 @@ pub fn essence_sides<'a>(mods: impl IntoIterator<Item = &'a ItemMod> + Clone, li
 
 /// An essence's: its own mod, and what it takes or rolls besides.
 pub fn essence_outcome(item: &CraftItem, pool: &ModPool, e: &Essence, action: &Action, omens: &[Omen]) -> Outcome {
-    let mut o = Outcome { action: action.clone(), omens: omens.to_vec(), why: None, destructive: false, rarity: action.becomes.unwrap_or(item.rarity), mode: Mode::None, adds: Sides::default(), removes: vec![], forced: Some(e.clone()), unknown: 0, notes: vec![], says: vec![] };
+    let mut o = Outcome { action: action.clone(), omens: omens.to_vec(), why: None, destructive: false, rarity: action.becomes.unwrap_or(item.rarity), mode: Mode::None, adds: Sides::default(), removes: vec![], forced: Some(e.clone()), unknown: 0, notes: vec![], says: vec![], lands: None };
     if item.locked() { return o.refuse(stuck(item)) }
     if item.mirrored { return o.refuse("The item is mirrored: it can't be changed.") }
     if e.emotion.is_some() { return emotion_outcome(o, item, e) }
@@ -738,7 +823,7 @@ pub fn essence_outcome(item: &CraftItem, pool: &ModPool, e: &Essence, action: &A
     let Some(side) = e.sides.iter().copied().find(|&g| s.free[g] > 0) else { return o.refuse(format!("No free {} slot (fractured modifiers stay).", either(" or ", ""))) };
     s.free[side] -= 1;
     s.families.extend(families.iter());
-    let f = Filter { level: essence_cap(&e.essence).map_or(item.level, |c| c.min(item.level)), min: 0, side: None, likelier: None, blocks: blocks_on(item, stay) };
+    let f = Filter { level: essence_cap(&e.essence).map_or(item.level, |c| c.min(item.level)), min: 0, side: None, likelier: None, only: None, blocks: blocks_on(item, stay) };
     o.mode = Mode::Share;
     let unknown = o.unknown;
     o.lists(&pool.mods, &candidates(&pool.mods, &s, &f), &shares(&pool.mods, &s, &f));

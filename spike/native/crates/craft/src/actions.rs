@@ -2,6 +2,7 @@
 //! row here, not new code, as long as it does one of the things of `Op`.
 //! The least modifier levels of PoE 2's Greater and Perfect orbs are the game's
 //! (poe2db's item pages, 1.0, December 2026).
+use crate::harvest::{self, Harvest};
 use crate::Str;
 use crate::catalysts::{self, CATALYSING};
 use crate::item::{CraftItem, Mark, Rarity};
@@ -33,9 +34,11 @@ pub enum Op {
     /** An abyssal bone: an unrevealed desecrated mod. */ Desecrate,
     /** Orb of Chance (PoE 2): a Normal item becomes a unique of its base, or is destroyed. */ Chance,
     /** A Forgemark on the mod you click: the Reforging Bench turns every mark into a fractured mod. */ Forgemark,
+    /** The crafting bench (PoE 1): the mod you click in its lists. */ Bench,
+    /** Takes the bench's own mods off. */ Uncraft,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Group { Basic, Other, Bone, Forge }
+pub enum Group { Basic, Other, Bone, Forge, Craft }
 
 /// The item classes a currency takes, by the copy's "Item Class:": these, and those with one of these words.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -75,14 +78,22 @@ pub struct Action {
     pub otherworldly: bool,
     /// A flux's element ("Fire"), a catalyst's type ("Mana").
     pub element: Option<&'static str>,
+    /// One of Harvest's crafts.
+    pub harvest: Option<Harvest>,
+    /// The types the item had when it was pressed (Harvest's "the same types").
+    pub like: Option<u64>,
+    /// What it takes, where that isn't one of itself.
+    pub cost: Vec<(i32, &'static str)>,
     pub text: Str,
 }
 impl Action {
     pub fn new(game: Game, id: &str, name: &str, group: Group, takes: &'static [Rarity], op: Op, text: &str) -> Action {
-        Action { id: id.into(), name: name.into(), game, group, takes, op, becomes: None, count: None, rolls: None, min_level: None, min_mods: None, max_level: None, classes: None, mark: None, vial: None, otherworldly: false, element: None, text: text.into() }
+        Action { id: id.into(), name: name.into(), game, group, takes, op, becomes: None, count: None, rolls: None, min_level: None, min_mods: None, max_level: None, classes: None, mark: None, vial: None, otherworldly: false, element: None, harvest: None, like: None, cost: vec![], text: text.into() }
     }
     /// "exalt:greater" is "exalt", "bone:ancient-rib" is "bone": what omens go by.
     pub fn family(&self) -> &str { if self.op == Op::Desecrate { "bone" } else { self.id.split(':').next().unwrap_or("") } }
+    /// The item it shows as: its own, or the first it takes.
+    pub fn art(&self) -> &str { self.cost.first().map_or(&self.name, |c| c.1) }
 }
 
 /// What an omen makes a currency do instead of its own.
@@ -217,6 +228,14 @@ fn poe1() -> Vec<Action> {
         other("volatile", "Volatile Vaal Orb", &[Unique], Op::Volatile, "Randomises the values of a unique equipment's modifiers and corrupts it, or destroys it"),
     ];
     catalysts(&mut out, Poe1, "catalyst", "", "a ring, amulet or belt");
+    let bench = |id, name, takes, op, text, cost| Action { cost, ..Action::new(Poe1, id, name, Group::Craft, takes, op, text) };
+    out.extend([
+        bench("bench", "Crafting Bench", &[Normal, Magic, Rare], Op::Bench, "Pick a modifier from its lists: it goes on crafted", vec![]),
+        bench("bench:remove", "Remove Crafted Modifiers", &[Magic, Rare], Op::Uncraft, "Removes the crafted modifiers", vec![(1, "Orb of Scouring")]),
+        Action { count: Some(1), ..bench("bench:one", "Reroll a modifier", &[Rare], Op::Swap, "Removes a random modifier and adds a new one", vec![(8, "Chaos Orb")]) },
+        Action { count: Some(3), ..bench("bench:three", "Reroll 3 modifiers", &[Rare], Op::Swap, "Removes three random modifiers and adds three new ones", vec![(3, "Chaos Orb")]) },
+    ]);
+    out.extend(harvest::crafts());
     out
 }
 

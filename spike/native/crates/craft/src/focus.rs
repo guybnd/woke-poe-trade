@@ -17,6 +17,7 @@ pub enum Part {
     /** Those of its list in one state. */ Mods(Gen, State),
     /** Those only its full side keeps off. */ Full(Gen),
     Bones(Gen),
+    /** What the crafting bench has. */ Bench(Gen),
     /** The mods a rune unlocks. */ Pool(Gen, Str),
     Blood,
     /** The runes under the two boxes. */ Sockets, Steps,
@@ -24,12 +25,12 @@ pub enum Part {
 }
 impl Part {
     /// The extra sources start folded.
-    pub fn starts_shut(&self) -> bool { matches!(self, Part::Blood | Part::Bones(_) | Part::Pool(..) | Part::Sockets | Part::Steps | Part::CraftRunes) }
+    pub fn starts_shut(&self) -> bool { matches!(self, Part::Blood | Part::Bones(_) | Part::Bench(_) | Part::Pool(..) | Part::Sockets | Part::Steps | Part::CraftRunes) }
     /// The folds to open so this one shows: its own, its side's list and its side.
     pub fn over(&self) -> Vec<Part> {
         match self {
             &Part::Mods(g, _) | &Part::Full(g) => vec![self.clone(), Part::List(g), Part::Side(g)],
-            &Part::List(g) | &Part::Bones(g) => vec![self.clone(), Part::Side(g)],
+            &Part::List(g) | &Part::Bones(g) | &Part::Bench(g) => vec![self.clone(), Part::Side(g)],
             Part::Blood => vec![Part::Blood, Part::Side(Gen::Suffix)],
             _ => vec![self.clone()],
         }
@@ -46,6 +47,7 @@ pub fn lit_by(a: &Action, essence: Option<&Essence>, o: Option<&Outcome>) -> Vec
     let on = both(|g| Part::Mods(g, State::On));
     match (a.op, a.mark) {
         (Op::Desecrate, _) => both(Part::Bones),
+        (Op::Bench, _) => both(Part::Bench),
         // A forge mark lights what it can become; an Upgrading or Blood mark, the mods it can go on.
         (Op::Forgemark, Some(Mark::Blood)) => [vec![Part::Blood], on].concat(),
         (Op::Values, _) | (Op::Forgemark, Some(Mark::Upgrade)) => on,
@@ -54,8 +56,8 @@ pub fn lit_by(a: &Action, essence: Option<&Essence>, o: Option<&Outcome>) -> Vec
     }
 }
 /// Whether the boxes list only the held currency's own mods: a Bloodvial's, and a bone's once an
-/// omen names its lord. A plain bone and the Forgemarks show every mod.
-pub fn own_list(a: &Action, omens: &[Omen]) -> bool { a.mark == Some(Mark::Blood) || (a.op == Op::Desecrate && omens.iter().any(|o| o.lord.is_some())) }
+/// omen names its lord, or the crafting bench's. A plain bone and the Forgemarks show every mod.
+pub fn own_list(a: &Action, omens: &[Omen]) -> bool { a.op == Op::Bench || a.mark == Some(Mark::Blood) || (a.op == Op::Desecrate && omens.iter().any(|o| o.lord.is_some())) }
 
 /// Held, the parts it can touch: what it rolls, the item's own mods when it may take some off, and
 /// what lights up. `lands`: it can add to that side. None: nothing to narrow to.

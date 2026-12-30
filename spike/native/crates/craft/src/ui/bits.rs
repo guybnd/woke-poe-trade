@@ -1,4 +1,5 @@
 //! What several parts of the Craft window draw with: mod lines in colour, chips, the boxes and their heads.
+use crate::actions::{Action, Group};
 use super::U;
 use crate::Str;
 use crate::bench::Slots;
@@ -133,6 +134,21 @@ pub fn pic(name: &str, size: f32, instead: char) -> AnyElement { art(&Named::new
 pub fn named(d: Stateful<Div>, name: &str) -> Stateful<Div> { tipped(d, Named::new(name.to_owned())) }
 /// One to pick: its tooltip waits `ms`, so it isn't in the way of picking, and shows with a currency in hand too.
 pub fn to_pick(d: Stateful<Div>, name: &str, ms: u64) -> Stateful<Div> { tipped_in_hand(d, Named::new(name.to_owned()), Duration::from_millis(ms)) }
+/// 17500 as "17,500".
+fn thousands(n: i32) -> String { if n < 1000 { n.to_string() } else { format!("{},{:03}", n / 1000, n % 1000) } }
+pub const HAMMER: char = '\u{f6e3}';
+/// What an action is drawn as: itself, or the first thing it takes; the crafting bench is a hammer.
+pub fn face(a: &Action, size: f32) -> AnyElement {
+    if a.group == Group::Craft && a.cost.is_empty() { return hammer(size) }
+    pic(a.art(), size, '\u{f51e}')
+}
+pub fn hammer(size: f32) -> AnyElement { div().flex().flex_none().items_center().justify_center().size(px(size)).text_color(GOLD).child(icon(HAMMER, px(size * 0.62))).into_any_element() }
+/// "300× Primal Crystallised Lifeforce and 1× Sacred Crystallised Lifeforce".
+pub fn cost_words<'a>(all: impl IntoIterator<Item = (i32, &'a str)>) -> String { all.into_iter().map(|(n, of)| format!("{}× {of}", thousands(n))).collect::<Vec<_>>().join(" and ") }
+/// So many of each, each with its picture and its tooltip.
+pub fn cost_row(id: &str, all: &[(i32, &str)], size: f32) -> Div {
+    div().flex().flex_none().items_center().gap(px(6.)).children(all.iter().enumerate().map(|(n, (many, of))| named(div().placed(SharedString::from(format!("{id}-{n}"))), of).flex().flex_none().items_center().gap(px(3.)).num(SM).text_color(DIM).child(thousands(*many)).child(pic(of, size, '\u{f51e}'))))
+}
 /// The item's own name, with its tooltip.
 pub fn name_of(id: impl Into<ElementId>, name: &str) -> Stateful<Div> { named(name_alone(id, name), name) }
 /// The same without its tooltip.
@@ -142,6 +158,10 @@ impl U {
     pub fn worth(&self, name: &str) -> Option<f64> { self.s.worth.get(name).copied() }
     /// What all of these cost; None when one has no price.
     pub fn sum(&self, all: &[Str]) -> Option<f64> { all.iter().map(|n| self.worth(n)).sum() }
+    /// What so many of each cost.
+    pub fn cost<'a>(&self, all: impl IntoIterator<Item = (i32, &'a str)>) -> Option<f64> { all.into_iter().map(|(n, of)| self.worth(of).map(|w| w * n as f64)).sum() }
+    /// What a step took.
+    pub fn spent(&self, s: &crate::sim::Step) -> Option<f64> { if !s.cost.is_empty() { self.cost(s.cost.iter().map(|c| (c.0, &*c.1))) } else if s.uses.is_empty() { self.worth(s.used.as_ref()?) } else { self.sum(&s.uses) } }
     /// A price, or a dash that says there is none. `of`: a Divine Orb's own is in chaos.
     pub fn money(&self, id: impl Into<ElementId>, chaos: Option<f64>, of: &str) -> Stateful<Div> {
         let d = div().placed(id).flex().flex_none().num(SM).text_color(FG);

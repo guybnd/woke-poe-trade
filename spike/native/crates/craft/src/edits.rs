@@ -22,7 +22,7 @@ pub const CRAFT_QUALITY: i32 = 20;
 /// Most gear has one or two, and a Vaal Orb can add one more.
 pub const MAX_SOCKETS: i32 = 3;
 
-fn step(item: CraftItem, label: impl Into<String>, note: String) -> Step { Step { item: item.into(), label: label.into(), note, odds: YOURS.into(), used: None, uses: vec![], roll: None } }
+fn step(item: CraftItem, label: impl Into<String>, note: String) -> Step { Step { item: item.into(), label: label.into(), note, odds: YOURS.into(), used: None, uses: vec![], cost: vec![], roll: None } }
 /// What a note calls a mod: its text, or what it is while it has none.
 fn text(m: &ItemMod) -> String {
     if m.unrevealed { return format!("the unrevealed {}", m.side.word()) }
@@ -121,11 +121,11 @@ pub fn remove_step(i: &CraftItem, at: usize) -> Step { Step { odds: PICKED.into(
 
 /// How a mod put on by hand comes: a bone's desecrated, the Reforging Bench's fractured. Only a Rare can have those.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Comes { pub fractured: bool, pub desecrated: bool }
+pub struct Comes { pub fractured: bool, pub desecrated: bool, /** From the bench. */ pub crafted: bool }
 impl Comes { pub fn rare_only(self) -> bool { self.fractured || self.desecrated } }
 /// Put on by a click in the lists. With no room left it makes the item Magic, then Rare.
 pub fn add_step(i: &CraftItem, data: &Arc<CraftMod>, rnd: Random, comes: Comes) -> Step {
-    let m = ItemMod { fractured: comes.fractured, desecrated: comes.desecrated, ..rolled_mod(data, rnd) };
+    let m = ItemMod { fractured: comes.fractured, desecrated: comes.desecrated, crafted: comes.crafted, ..rolled_mod(data, rnd) };
     let rarity = rarity_for(i, m.side, comes.rare_only()).unwrap_or(i.rarity);
     let up = rarity != i.rarity;
     let note = format!("Added {}{}", text(&m), if up { format!(": now {}", rarity.name()) } else { String::new() });
@@ -139,18 +139,19 @@ pub fn add_step(i: &CraftItem, data: &Arc<CraftMod>, rnd: Random, comes: Comes) 
 pub struct Fits { pub on: Vec<usize>, pub add: bool }
 pub fn fits(i: &CraftItem, data: &CraftMod, comes: Comes) -> Fits {
     if i.finished() || i.mirrored || i.rarity == Rarity::Unique { return Fits::default() }
+    let full = { let (has, most) = crate::crafts::crafted(i); has >= most };
     // It can't be there with one of its mod group, nor a desecrated one with another: only that one can go.
-    let rivals: Vec<usize> = i.mods.iter().enumerate().filter(|(_, m)| m.data.as_ref().is_some_and(|d| data.clashes(d.families())) || (comes.desecrated && m.desecrated)).map(|m| m.0).collect();
+    let rivals: Vec<usize> = i.mods.iter().enumerate().filter(|(_, m)| m.data.as_ref().is_some_and(|d| data.clashes(d.families())) || (comes.desecrated && m.desecrated) || (comes.crafted && m.crafted && full)).map(|m| m.0).collect();
     let goes = |at: usize| { let m = &i.mods[at]; m.side == data.side && !m.fractured && (!comes.rare_only() || i.rarity == Rarity::Rare) && m.data.as_ref().is_none_or(|d| d.text != data.text || m.desecrated != comes.desecrated) };
     match rivals[..] {
-        [] => Fits { on: (0..i.mods.len()).filter(|&at| goes(at)).collect(), add: rarity_for(i, data.side, comes.rare_only()).is_some() },
+        [] => Fits { on: (0..i.mods.len()).filter(|&at| goes(at)).collect(), add: if comes.crafted { crate::crafts::refusal(i, data).is_none() } else { rarity_for(i, data.side, comes.rare_only()).is_some() } },
         [one] if goes(one) => Fits { on: vec![one], add: false },
         _ => Fits::default(),
     }
 }
 /// Dropped on the mod at this place: that one goes, and those past the room it gave.
 pub fn replace_step(i: &CraftItem, at: usize, data: &Arc<CraftMod>, rnd: Random, comes: Comes) -> Step {
-    let m = ItemMod { fractured: comes.fractured, desecrated: comes.desecrated, ..rolled_mod(data, rnd) };
+    let m = ItemMod { fractured: comes.fractured, desecrated: comes.desecrated, crafted: comes.crafted, ..rolled_mod(data, rnd) };
     let mut mods = i.mods.clone();
     let was = std::mem::replace(&mut mods[at], m.clone());
     let mut next = i.changed(mods);

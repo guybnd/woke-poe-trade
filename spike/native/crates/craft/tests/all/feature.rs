@@ -871,3 +871,94 @@ fn what_corrupting_could_do() {
         d.hand("the mods", Do::View(View::Mods), |b| b.view == View::Mods);
     }
 }
+
+/// PoE 1's crafting bench: one crafted modifier for its price, three with the modifier for that, and off again.
+#[test]
+fn the_crafting_bench() {
+    let all = copies(false);
+    let mut d = Desk::new(false, Duration::from_secs(70));
+    d.copy(&find(&all, &["Item Class: Rings", "Rarity: Rare", "{ Prefix Modifier"], &["Corrupted", "Mirrored", "Unidentified", "Crafted", "Split", "Fractured"]));
+    d.until("read", |s| s.phase == Phase::Item);
+    // One of each side stays.
+    for g in Gen::BOTH { while d.bench().slots[g].used > 1 { let at = d.bench().item.mods.iter().position(|m| m.side == g).unwrap(); d.on("room", Edit::TakeOff(at)); } }
+    let before = d.bench().item.mods.len();
+    let b = d.hand("the bench", Do::PickUp("bench".into()), |b| b.held);
+    assert!(!b.can_use && b.narrow && Gen::BOTH.iter().all(|g| b.lists[*g].rows.is_empty() && !b.crafts[*g].is_empty()));
+    let find = |b: &Bench, text: &str| Gen::BOTH.into_iter().flat_map(|g| b.crafts[g].iter()).find(|r| r.of.text.starts_with(text) && r.addable).map(|r| r.of.tiers[0].data.clone());
+    let bench = Comes { crafted: true, ..Comes::default() };
+    let many = find(&b, "Can have up to 3 Crafted Modifiers").unwrap();
+    let b = d.on("three", Edit::Add(many, bench));
+    assert_eq!(b.steps[b.at].cost.iter().map(|c| (c.0, &*c.1)).collect::<Vec<_>>(), [(2, "Divine Orb")]);
+    let other = Gen::BOTH.into_iter().flat_map(|g| b.crafts[g].iter()).find(|r| r.addable).unwrap().of.tiers[0].data.clone();
+    let b = d.on("another", Edit::Add(other.clone(), bench));
+    assert_eq!(b.item.mods.iter().filter(|m| m.crafted).count(), 2);
+    assert_eq!(b.item.mods.len(), before + 2);
+    // Off again, and then only one goes on.
+    d.hand("take them off", Do::PickUp("bench:remove".into()), |b| b.can_use);
+    let b = d.on("off", Edit::Slam(None));
+    assert_eq!(b.item.mods.len(), before);
+    let b = d.on("one", Edit::Add(other, bench));
+    assert!(Gen::BOTH.iter().all(|g| b.crafts[*g].iter().all(|r| !r.addable)));
+    assert!(Gen::BOTH.iter().flat_map(|g| b.crafts[*g].iter()).any(|r| r.of.why.contains("crafted modifier already")));
+}
+/// Harvest's crafts bring what they say, as often as the lists say.
+#[test]
+fn harvest() {
+    use woke_craft::actions::{Op, action, actions};
+    use woke_craft::engine::outcome;
+    use woke_craft::harvest::Harvest;
+    use woke_craft::sim::{Extra, press};
+    let all = copies(false);
+    let mut d = Desk::new(false, Duration::from_secs(70));
+    let mut seed = 7u64;
+    let mut rnd = move || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) as f64 / (1u64 << 31) as f64 };
+    let mut turned = 0;
+    for has in ["Item Class: Rings", "Item Class: Bows", "Item Class: Helmets"] {
+        d.copy(&find(&all, &[has, "Rarity: Rare", "{ Prefix Modifier"], &["Corrupted", "Mirrored", "Unidentified", "Synthesised", "Fractured", "Shaper Item", "Elder Item", "Crusader Item", "Hunter Item", "Redeemer Item", "Warlord Item", "Searing", "Eater"]));
+        let b = d.until("read", |s| s.phase == Phase::Item && s.bench.as_ref().is_some_and(|b| b.steps.len() == 1)).bench.clone().unwrap();
+        let (item, pool) = (&b.item, &b.pool);
+        let mut worked = 0;
+        for a in actions(Game::Poe1).iter().filter(|a| a.harvest.is_some() || &*a.id == "bench:one" || &*a.id == "bench:three") {
+            let o = outcome(item, pool, a, &[]);
+            if !o.ok() { assert!(press(item, pool, a, &[], &mut rnd, &Extra::default()).is_none(), "{} on {has}", a.name); continue }
+            worked += 1;
+            let sure = a.harvest.and_then(Harvest::sure);
+            // The likeliest modifier comes as often as its row says.
+            let top = o.lines().flat_map(|l| &l.tiers).filter(|t| sure.is_none_or(|s| pool.counts.is(&t.0, s))).filter_map(|t| Some((t.0.clone(), t.1?))).max_by(|x, y| x.1.total_cmp(&y.1));
+            // Counted for a few, looked at for all.
+            let count = matches!(&*a.id, "harvest" | "harvest:with-life" | "harvest:add-life" | "bench:three");
+            let (mut came, n) = (0, if count { 700 } else { 12 });
+            for _ in 0..n {
+                let got = press(item, pool, a, &[], &mut rnd, &Extra::default()).unwrap().item;
+                let new = || got.mods.iter().skip(match a.op { Op::Reroll => 0, Op::Swap => item.mods.len() - a.count.unwrap_or(1).min(item.mods.len()), _ => 0 }).filter_map(|m| m.data.as_ref());
+                if let Some(s) = sure { assert!(new().any(|m| pool.counts.is(m, s)), "{} on {has}: {:?}", a.name, got.mods) }
+                if let Some((m, _)) = &top && a.op != Op::Flux && new().next().is_some_and(|x| std::sync::Arc::ptr_eq(x, m)) { came += 1 }
+                if let Some(Harvest::Turn(_, _, to)) = a.harvest { assert_eq!(got.mods.len(), item.mods.len()); assert!(got.mods.iter().zip(&item.mods).any(|(x, y)| x.lines != y.lines && x.lines.iter().any(|l| l.contains(to)))); turned += 1 }
+                if a.op == Op::Swap { assert_eq!(got.mods.len(), item.mods.len()) }
+            }
+            // One drawn first: a sure one, or the first of those swapped in.
+            if let Some((m, p)) = top && count && a.op != Op::Flux && (sure.is_some() || a.op == Op::Swap) {
+                let was = came as f64 / n as f64;
+                assert!((was - p).abs() < 0.07, "{} on {has}: {} came {was}, says {p}", a.name, m.text);
+            }
+        }
+        assert!(worked > 15, "{has}: {worked}");
+        // Ten times as likely, a tenth as likely: the same types come more and less.
+        let kept = pool.counts.on(&item.mods);
+        let mut shared = |id: &str| (0..100).map(|_| press(item, pool, action(Game::Poe1, id).unwrap(), &[], &mut rnd, &Extra::default()).unwrap().item.mods.iter().filter(|m| m.data.as_ref().is_some_and(|x| pool.counts.share(x, kept))).count()).sum::<usize>();
+        assert!(shared("harvest:same") > shared("harvest:other"));
+    }
+    assert!(turned > 0);
+    // Other influences bring their own modifiers.
+    d.copy(&find(&all, &["Rarity: Rare", "Shaper Item", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified", "Item Class: Maps", "Fractured", "Synthesised"]));
+    let b = d.until("influenced", |s| s.phase == Phase::Item && s.bench.as_ref().is_some_and(|b| !b.item.influences.is_empty() && b.steps.len() == 1)).bench.clone().unwrap();
+    let many = b.item.influences.len();
+    d.hand("influences", Do::PickUp("harvest:influences".into()), |b| b.can_use);
+    let b = d.on("other influences", Edit::Slam(None));
+    assert_eq!(b.item.influences.len(), many);
+    assert!(b.item.mods.len() >= 4 && b.item.mods.iter().all(|m| m.data.is_some()));
+    d.hand("influence modifier", Do::PickUp("harvest:with-influence".into()), |b| b.can_use);
+    let b = d.on("with one", Edit::Slam(None));
+    assert!(b.item.mods.iter().any(|m| m.data.as_ref().is_some_and(|x| x.influence)));
+    assert_eq!(b.steps[b.at].cost.len(), 2);
+}
