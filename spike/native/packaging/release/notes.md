@@ -1,6 +1,31 @@
-**Version 2.0.6, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.7, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.6
+### New in 2.0.7
+
+- **Price check, roll ranges** always show, without Alt. A picked mod has a box at each end of a bar, its lower and its upper limit: drag them, scroll over them or type in them. On a rare the bar is every tier of the mod, from the worst to the best. Hold Alt and click a tier to search for it. A limit past the best tier, which takes corruption or a catalyst, is purple.
+- **Price check, from a mod to Craft:** hold Alt and point at a tier beside the item for the mod's tags. A click on one opens Craft with only the mods of that tag.
+- **Price check, picked lines** are easier to tell apart: brighter words with a soft glow, and a gold bar and tint on both sides. Excluded lines are the same in red.
+- **Icon row:** drag the icons into your own order, give the row its own size (Ctrl + Wheel over it), and pick for each icon whether it shows in town, in maps or both. Beside the icons, a plus adds and removes them, a bell silences messages for 30 minutes, and a gear opens the usual switches. While you play, icons with nothing new are pale until the mouse is near. Settings › Look & icon row turns that off, or the whole row.
+- **Craft, by hand:** drag a modifier or a tier from the lists onto the item, also when it is full: the ones it can replace light up. Or click a tier and then the modifier it should replace. The item's new armour, evasion, energy shield or damage show before you do it. Right-click a modifier in the lists to see what can bring it with one use, and how likely that is.
+- **Craft, new in both games:** catalysts, and an Outcomes tab on corrupted items with everything the Vaal Orb could have made of them.
+- **Craft (PoE 1):** the crafting bench with its costs, and the Harvest crafts with their lifeforce.
+- **Craft (PoE 2):** the Orb of Chance, the four resistance fluxes, the omens it lacked, the Altered Collarbone and the Preserved Cranium. Quality and sockets are set in the top bar, so an exceptional base takes two clicks.
+- **Craft is much closer to the game.** Bases roll their own mods, and odds follow players' counts where there are any. What is only an estimate says so.
+- **Essence monsters (PoE 2):** Alt + Q on an imprisoned monster's label shows what each essence sells for, the total, and whether a Vaal Orb pays on average. The next click puts it away.
+- **Loot filter (PoE 2):** Precursor tablets no longer drop in violet. Every tablet has one stone box that goes from charcoal to ember as its price goes up, the outline shows its mechanic, and the name shows its rarity. Save + Reload once to update your filter.
+
+### Fixed in 2.0.7
+
+- **Price check (PoE 2):** Megalomaniacs, jewels that allocate passives around a keystone or in a ring, and mods that allocate a notable find their listings again. The search came back empty for all of them.
+- **Price check, a max without a min:** Search keeps it, for item level, quality, links and the item's other numbers. It switched them off. A max of 0 is searched too.
+- **Price check, jewels with a list:** a Megalomaniac lists its notables once, and you can search for any 1, 2 or 3 of them. Pale Sovereign's Demand and Split Personality can ask for some of their picks too. Lists you type in close when you click anywhere else.
+- **Price check, a fractured item:** once you untick its fractured mod, one click on the Fractured chip searches for Not Fractured.
+- **Loot filter:** a unique only tinks when every unique its base can be is worth it. A cheap one, or one without a price, holds its base at Big. A Leather Vest is The Wanderer or a worthless Bristleboar, so it now shows as Big in the High variance look. Save + Reload once to update your filter.
+- **Map mods (PoE 2):** stash searches no longer use `$` or `^`, which the game's search box doesn't understand, so mods like Monster Rarity light up now. Copy or save such a search again to get the new one.
+- **Map mods (PoE 2):** on the Tablets screen a click anywhere on a line ticks it, and pressing a mod's level lets you choose it from a list.
+- **Net worth (PoE 2):** a tab whose name starts with $ counts from the start, and stacks you spent or moved aren't counted a second time. The card at its icon closes when the Net worth window opens.
+
+### New in 2.0.6, if you skipped it
 
 - **The price check looks like the item in the game.** Click a word or line to search for it, middle-click to leave it out, and drag or scroll its number: from the left half of a line for the lower limit, from the right half for the upper one. Hold Alt for tiers, roll ranges and more to search by: Fractured, and in PoE 2 Sanctified. Every kind of gear is drawn this way, with sockets, links and quality as lines you can click. The classic look is still there: the palette at the top of the price check › Style › Classic, or Settings › Price check.
 - **Price check, changing a search:** scroll over "Mine" to widen or tighten every ticked mod at once. Ctrl + Z takes back your last change, and Reset puts everything back as it opened. Listings that no longer fit fold away. Hold Alt to search an identified unique as unidentified.
@@ -15,7 +40,7 @@
 - **Craft:** corruption has the outcomes it missed, such as Headhunter's own enchantments, Palm of the Dreamer and the Omen of Corruption in PoE 2, and the uniques only corruption makes in PoE 1. The Vaal Cultivation Orb (PoE 2) lists what the current patch gives.
 - **Setup:** opening the setup file first says what it does and waits for Install. Automatic updates still need no click.
 
-### Fixed in 2.0.6
+### Fixed in 2.0.6, if you skipped it
 
 - **Price check, starting numbers:** a tablet's numbers start at exactly what it rolled. Jewels start at corrupted or not, as some only ever drop corrupted. A base opened by its name no longer starts with item level 86 picked.
 - **Price check:** it opens with its animation every time. A gem with a level from corruption lists as "19 +1", not "20 +1" (PoE 2). When the trade site only shows bulk offers to signed-in players, there is a Sign in button instead of the error "Unauthorized". Flavour text is gone, and the help on maps, waystones and tablets is shorter.
