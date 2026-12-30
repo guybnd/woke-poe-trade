@@ -292,6 +292,8 @@ pub struct Core {
     started: f64,
     /// The rest of the shelf's lines are folded out.
     pub all_lines: bool,
+    /// Off in Settings: no icons and no messages, but pins stay, and a card a key opened comes with its icon.
+    row_on: bool,
     pub asking: Option<Id>,
     pub notes: Notes,
     /// The summary that is up, and how many there were.
@@ -312,7 +314,7 @@ impl Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![], copies: vec![] },
             tools: tools::all(), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, typing: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, quiet: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
-            all_lines: false, asking: None, notes: Notes::default(), pop: None, pops: 0, bars: vec![], found: false, active: false, blocked: false, seen: false,
+            all_lines: false, row_on: true, asking: None, notes: Notes::default(), pop: None, pops: 0, bars: vec![], found: false, active: false, blocked: false, seen: false,
         };
         c.look_again();
         c
@@ -413,6 +415,7 @@ impl Core {
         {
             let s = self.world.settings.borrow();
             let row = Row::of(&s);
+            self.row_on = row.on();
             for (id, l) in &looks { if !l.show { self.lines.remove(id); } }
             self.shown = looks.into_iter().filter(|(id, l)| l.show && !row.hidden(id) && !self.away.is(&s, id, self.world.now)).map(|(id, look)| Shown { id, look }).collect();
         }
@@ -425,6 +428,10 @@ impl Core {
         self.card = self.card.filter(free);
         self.menu = self.menu.filter(here);
         self.asking = self.asking.filter(here);
+        if !self.row_on {
+            self.due.retain(|id, _| self.held.contains_key(id));
+            (self.card, self.menu) = (self.card.filter(|id| self.held.contains_key(id)), self.menu.filter(|id| self.held.contains_key(id)));
+        }
         self.bars = self.tools.iter().filter_map(|t| Some((t.id(), t.bar(&self.world)?))).collect();
         self.tell_open();
         for (id, ask) in std::mem::take(&mut self.world.asks) {
@@ -449,7 +456,13 @@ impl Core {
         (!more).then(|| (self.wanted(), self.shown.iter().map(|s| (s.id, s.look.clone())).collect()))
     }
     pub fn look(&self, id: Id) -> Option<&Look> { self.shown.iter().find(|s| s.id == id).map(|s| &s.look) }
-    pub fn groups(&self) -> Vec<Group<'_>> { if self.blocked { vec![] } else { look::groups(&self.shown, |id| self.pins.has(id)) } }
+    pub fn groups(&self) -> Vec<Group<'_>> { 
+        if self.blocked { return vec![] }
+        let mut all = look::groups(&self.shown, |id| self.pins.has(id));
+        if !self.row_on { all.retain(|g| self.held.contains_key(g.host.id)) }
+        all
+    }
+    pub fn row_on(&self) -> bool { self.row_on }
     /// Pins whose icon could show: a card is never up where its icon isn't.
     pub fn pinned(&self) -> Vec<(usize, Id)> {
         if self.blocked { return vec![] }
@@ -483,6 +496,7 @@ impl Core {
     /// With the overlay open the window itself is there.
     fn kept(&self) -> Option<&Kept> { self.kept.as_ref().filter(|_| !self.active && !self.blocked) }
     pub fn lines(&self) -> (Vec<(Id, Message)>, usize) {
+        if !self.row_on { return (vec![], 0) }
         let owners: Vec<(Id, &[Message])> = self.groups().iter().flat_map(|g| std::iter::once(&g.host).chain(&g.extras).filter_map(|s| Some((s.id, self.lines.get(s.id)?.list.as_slice())))).collect();
         shelf::lines(&owners, self.world.now, self.all_lines)
     }
@@ -565,7 +579,7 @@ impl Core {
     pub fn peek(&mut self, id: Id, key: &str, text: &str, ms: Option<f64>) {
         let usual = {
             let s = self.world.settings.borrow();
-            if !Row::of(&s).peeks(id) || self.look(id).is_none() { return }
+            if !Row::of(&s).on() || !Row::of(&s).peeks(id) || self.look(id).is_none() { return }
             Row::of(&s).message_ms()
         };
         let l = self.lines.entry(id).or_default();

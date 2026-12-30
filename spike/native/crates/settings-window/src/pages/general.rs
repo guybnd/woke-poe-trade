@@ -223,7 +223,7 @@ pub fn look_page(poe2: bool) -> Page {
         let row = Row::switches(format!("dock-{}", i.id), i.name.clone(), vec![(shown, None), (unlisted(dock("noPeek").or(json!([])), i.id.clone()), quiet)]);
         if i.id == "net-worth" { row.when(|see| see.on(&app("stashReader"))) } else { row }
     }).collect();
-    p.parts.push(Part { title: "Icon".into(), rows, heads: &["Show", "Messages"], dress: Dress::Close, ..Part::default() });
+    p.parts.push(Part { title: "Icon".into(), rows, heads: &["Show", "Messages"], dress: Dress::Close, when: Some(Rc::new(|see: &See| see.get(&dock("shown")) != false)), ..Part::default() });
     p
 }
 /// All that is new counts as seen.
@@ -233,6 +233,7 @@ fn seen(v: &mut Value, facts: &Value) {
     v["woke"]["seenNews"] = now.into();
 }
 fn icon_row() -> Vec<Row> {
+    let on = |see: &See| see.get(&dock("shown")) != false;
     let peeks = dock("peeks").or(true);
     let news = by(Doc::All, |v, _| (!news_off(v)).into(), |v, on, x| {
         if on != true { seen(v, x.facts) }
@@ -248,15 +249,16 @@ fn icon_row() -> Vec<Row> {
         for k in ["x", "y", "centred", "vertical"] { dock(k).write(v, first_dock()[k].clone(), x) }
     }));
     vec![
-        Row::note("how", "How the icons work").hint("Small icons show while you play.\n- Hover one for its card.\n- [[Right-click]] for its menu.\n- [[Click]] one for its full window.\n- With the overlay open, drag the row by its grip."),
-        Row::switch("hover", "Open cards on hover", dock("hoverOpens"), true).hint("Off: clicking an icon opens its card, and the card's Open row opens the full window."),
-        Row::switch("messages", "Messages", peeks.clone(), true).hint("A trade offer, new zone or live search hit shows a line in one strip by the icon row. The icons never move.\n- The strip sits above the row when the row is low on the screen.\n- Click a line's icon for its card, or its x to close it."),
-        Row::pick("stay", "Messages stay", dock("messageSeconds"), 30, woke_options::numbers(&[(10, "10 seconds"), (30, "30 seconds"), (60, "1 minute"), (300, "5 minutes")])).drop().off(move |see| see.get(&peeks) == false).hint("Each line counts down, then goes. Trade offers follow Trades' own setting."),
+        Row::switch("shown", "Show the icon row", dock("shown"), true).words("dock hide turn off disable").hint("Off: no icons and no messages over the game. Pinned cards stay, and every tool still opens with its key or from the toolbar."),
+        Row::note("how", "How the icons work").hint("Small icons show while you play.\n- Hover one for its card.\n- [[Right-click]] for its menu.\n- [[Click]] one for its full window.\n- With the overlay open, drag the row by its grip.\n- The gear beside it opens these settings.").when(on),
+        Row::switch("hover", "Open cards on hover", dock("hoverOpens"), true).hint("Off: clicking an icon opens its card, and the card's Open row opens the full window.").when(on),
+        Row::switch("messages", "Messages", peeks.clone(), true).hint("A trade offer, new zone or live search hit shows a line in one strip by the icon row. The icons never move.\n- The strip sits above the row when the row is low on the screen.\n- Click a line's icon for its card, or its x to close it.").when(on),
+        Row::pick("stay", "Messages stay", dock("messageSeconds"), 30, woke_options::numbers(&[(10, "10 seconds"), (30, "30 seconds"), (60, "1 minute"), (300, "5 minutes")])).drop().off(move |see| see.get(&peeks) == false).hint("Each line counts down, then goes. Trade offers follow Trades' own setting.").when(on),
         Row::switch("news", "What's new after updates", news, true).hint("Off: no What's new icon, no New seals in All tools, no count on the toolbar."),
         Row::switch("tips", "Tips", tips, true).hint("A short line for a key or click you might not know.\n- Shows at the foot of a window or a tooltip.\n- Each one goes once you've used it.\n- Never in a map.")
             .beside(button("Show tips again", again).when(|see| { let h = &see.all()["woke"]["hints"]; each(&h["done"]).next().is_some() || h["shows"].as_object().is_some_and(|s| !s.is_empty()) })),
-        Row::switch("side", "Stand the row on its side", dock("vertical"), false),
-        Row::buttons("place", "Position", vec![button("Move back", back)]).hint("Default: the bottom middle of the screen."),
+        Row::switch("side", "Stand the row on its side", dock("vertical"), false).when(on),
+        Row::buttons("place", "Position", vec![button("Move back", back)]).hint("Default: the bottom middle of the screen.").when(on),
     ]
 }
 

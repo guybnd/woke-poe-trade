@@ -247,6 +247,7 @@ impl Play {
     }
     /// The messages beside the row.
     pub(super) fn shelf(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.core.row_on() { return None }
         let now = self.core.world.now;
         let steady: Vec<(Id, &super::super::look::Steady)> = self.core.groups().iter().flat_map(|g| std::iter::once(g.host).chain(g.extras.iter().copied()).filter_map(|s| Some((s.id, s.look.steady.as_ref()?)))).collect();
         let (lines, more) = self.core.lines();
@@ -311,7 +312,7 @@ impl Play {
                 if (s - was).abs() > 0.5 { w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| { this.shift = s.round(); cx.notify() }); }) }
             }, |_, _, _, _| ()).absolute().inset_0());
         let place = div().absolute().flex().map(|d| match side { Side::Below => d.top(relative(1.)).pt(px(GAP)), Side::Above => d.bottom(relative(1.)).pb(px(GAP)), Side::Right => d.left(relative(1.)).pl(px(GAP)).top(px(22.)), Side::Left => d.right(relative(1.)).pr(px(GAP)).top(px(22.)) })
-            .map(|d| match (side, end) { (Side::Below | Side::Above, true) => d.right_0(), (Side::Below | Side::Above, false) => d.left(px(22.)), _ => d });
+            .map(|d| match (side, end) { (Side::Below | Side::Above, true) => d.right(px(22.)), (Side::Below | Side::Above, false) => d.left(px(22.)), _ => d });
         Some(place.child(div().relative().child(own(strip)).when(raised, |d| d.child(div().absolute().inset_0().left(px(was)).right(px(-was)).child(self.lifts(1.))))).into_any_element())
     }
     /// Over the windows, and not under them: over the game, or with the mouse on it or a card open (Dock.vue `under`).
@@ -321,7 +322,7 @@ impl Play {
         let active = self.core.active;
         let place = Row::of(&self.core.world.settings.borrow()).place();
         let ids: Vec<Id> = self.core.groups().iter().map(|g| g.host.id).collect();
-        if ids.is_empty() && (!active || self.core.blocked) { self.row.set(Bounds::default()); return None }
+        if ids.is_empty() && (!active || self.core.blocked || !self.core.row_on()) { self.row.set(Bounds::default()); self.icons.borrow_mut().clear(); return None }
         self.icons.borrow_mut().retain(|id, _| ids.contains(id));
         let size = self.row.get().size;
         self.unseen = size.width == px(0.);
@@ -336,6 +337,11 @@ impl Play {
                 cx.notify();
             }))
             .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(GripMenu { at: e.position, lit: None }); cx.notify() })));
+        // As wide as the grip, at the other end: the icons stay in the middle, and where they were as the overlay opens.
+        let gear = div().placed("row-gear").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
+            .rounded(px(2.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(glyph("fa-cog"), MD)).tooltip(tip("Icon row settings"))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|this, _, _, cx| this.with(cx, |c| c.world.say(PlayEvent::Settings("Icon row".into()))))));
         let marks = marks::Marks::default();
         let icons: Vec<AnyElement> = ids.iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| { let groups = t.core.groups(); let g = groups.iter().find(|g| g.host.id == *id)?; Some(t.icon(g, &marks, cx)) })).collect();
         let raised = self.raised();
@@ -354,7 +360,7 @@ impl Play {
             .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| ()).absolute().inset_0())
             // Its badges stand out a little.
             .when(raised && size.width > px(0.), |d| d.child(self.lifts(6.)))
-            .child(own(grip)).children(icons).child(marks.drawn()).children(shelf);
+            .child(own(grip)).children(icons).child(own(gear)).child(marks.drawn()).children(shelf);
         let row = if raised { deferred(row).with_priority(1).into_any_element() } else { row.into_any_element() };
         Some((row, popups))
     }

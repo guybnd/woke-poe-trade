@@ -20,6 +20,30 @@ fn comes_back(game: Game, cx: &mut TestAppContext) {
         assert!(!wrong(None, cx).0);
     }
 }
+/// The gear is there with the overlay open only, opens the row's settings, and the icons don't move for it.
+#[gpui::test]
+fn the_gear_opens_the_rows_settings(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+        let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+        let asked = Rc::new(RefCell::new(vec![]));
+        let to = asked.clone();
+        cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Settings(p) = e { to.borrow_mut().push(p.clone()) }).detach());
+        let spot = |active: bool, cx: &mut gpui::VisualTestContext| {
+            play.update(cx, |p, cx| { p.state(true, active, false, cx); p.tell("toolkit", "problem", &json!({ "key": "client-log", "text": "Not found" }), cx) });
+            cx.run_until_parked();
+            play.read_with(cx, |p, _| (p.icons.borrow()["toolkit"], p.row.get()))
+        };
+        let press = |row: Bounds<Pixels>, cx: &mut gpui::VisualTestContext| { cx.simulate_click(point(row.right() - px(8.), row.top() + px(15.)), Modifiers::default()); cx.run_until_parked() };
+        let playing = spot(false, cx);
+        press(playing.1, cx);
+        assert!(asked.borrow().is_empty(), "{game:?}: no gear while you play");
+        let open = spot(true, cx);
+        assert_eq!(playing, open, "{game:?}: the icons stay where they are");
+        press(open.1, cx);
+        assert_eq!(*asked.borrow(), ["Icon row"], "{game:?}");
+    }
+}
 #[gpui::test]
 fn an_icon_that_comes_back_is_seen_poe1(cx: &mut TestAppContext) { comes_back(Game::Poe1, cx) }
 
