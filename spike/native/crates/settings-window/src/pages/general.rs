@@ -260,7 +260,7 @@ fn icon_row() -> Vec<Row> {
         Row::switch("tips", "Tips", tips, true).hint("A short line for a key or click you might not know.\n- Shows at the foot of a window or a tooltip.\n- Each one goes once you've used it.\n- Never in a map.")
             .beside(button("Show tips again", again).when(|see| { let h = &see.all()["woke"]["hints"]; each(&h["done"]).next().is_some() || h["shows"].as_object().is_some_and(|s| !s.is_empty()) })),
         Row::switch("side", "Stand the row on its side", dock("vertical"), false).when(on),
-        Row::buttons("place", "Position", vec![button("Move back", back)]).hint("Back to the bottom middle of the screen, with the icons in our order. With the overlay open, drag the row by its grip and an icon to its place.").when(on),
+        Row::buttons("place", "Position", vec![button("Move back", back)]).hint("Back to the bottom middle of the screen, with the icons in our order.").when(on),
         Row::pick("icon-size", "Icon size", dock("size"), "m", picks(&[("s", "S"), ("m", "M"), ("l", "L"), ("xl", "XL"), ("xxl", "XXL")])).hint("For the icon row and its messages only. [[Ctrl + Wheel]] over the row does it too, with the overlay open.").when(on),
         Row::switch("fade", "Fade while you play", dock("fade"), true).hint("The icons are pale until the mouse is near. One with something new stays bright.").when(on),
     ]
