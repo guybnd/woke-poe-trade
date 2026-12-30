@@ -20,7 +20,7 @@ use crate::price::grouped;
 use crate::look::*;
 use gpui::{AnyElement, AnyView, App, Context, Rgba, SharedString, Stateful, Window, div, prelude::*, px};
 use std::rc::Rc;
-use woke_loot::cats::{Kind, Mode};
+use woke_loot::cats::{Cat, Kind, Mode};
 use woke_loot::currency::{Currency, ItemEdit, STEP_NAMES};
 use woke_loot::js;
 use woke_loot::levelling;
@@ -117,7 +117,10 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let ruler = Ruler::new(&eff, Scope::Section(cat));
     let listed = f.ctx().is_some_and(|cx| { let mut c = c_.clone(); c.cat_mode.shift_remove(format!("lv:{name}").as_str()); levelling::currency_of(&cx, &c, &name).is_some() });
     let level_on = f.ctx().is_some_and(|cx| levelling::currency_of(&cx, c_, &name).is_some());
-    let look = |s: u8| full(s.max(1), cat, c_, r.conds.as_deref(), Some(&name), s == 0);
+    let in_look = |s: u8, cat| full(s.max(1), cat, c_, r.conds.as_deref(), Some(&name), s == 0);
+    // A base that can be a cheap unique too wears another section's look at Big.
+    let look_cat = |s: u8| if s == 4 && a.unsure.is_some() && cat != Cat::Uniqchase { Cat::Uniqvar } else { cat };
+    let look = |s: u8| in_look(s, look_cat(s));
     let text = |v: f64| rates.text(v, Some(&name));
 
     // The rule path, a dot where a level is Custom.
@@ -147,7 +150,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let price_text = if r.none && e.price.is_none() { "no price".to_string() } else { text(base) };
     let parts = Parts(if step == 0 { vec![("ground", NONE, "Hidden".into())] } else {
         let l = look(step);
-        let by_rarity = step < 5 && rarity_text(cat, c_) && e.look.as_ref().is_none_or(|l| l.text.is_none());
+        let by_rarity = step < 5 && rarity_text(look_cat(step), c_) && e.look.as_ref().is_none_or(|l| l.text.is_none());
         let mut v = vec![("ground", l.background.as_ref().map_or(NONE, css), format!("{} · {price_text}", STEP_NAMES[step as usize])), ("edge", l.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css), sec.to_string()),
             ("text", l.text.as_ref().map_or(FG, css), if by_rarity { "its rarity".into() } else { sec.to_string() })];
         if let Some(Some(i)) = &l.icon { v.push((glyph(&i.shape), game_colour(&i.color), format!("{} {}", i.color, i.shape.to_lowercase()))) }
@@ -180,7 +183,8 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     // The needle sets the bias of the level the path is on.
     let bias_on = e.step.is_none() && fixed.is_none() && mode != Mode::Off && if by_sec { !c_.rulers.contains_key(cat.as_str()) } else { says == Mode::Auto };
     let set_bias: On<f64> = { let (put, filter) = (put.clone(), p.filter.clone()); on(move |n: f64, _, cx: &mut App| if n == saved_pct { } else if by_sec { filter.update(cx, |f, cx| f.edit_currency(cx, |c| edit::set_bias(c, cat, n))) } else { put(&|e| e.mult = (n != 100.).then_some(n / 100.), cx) }) };
-    let can_be_rows = r.pool.as_ref().map(|p| can_be::rows(&p.uniques, base * mult, mult, &|v| a.step_at(v))).unwrap_or_default();
+    let mut can_be_rows = r.pool.as_ref().map(|p| can_be::rows(&p.uniques, base * mult, mult, &|v| a.step_at(v))).unwrap_or_default();
+    if a.unsure.is_some() { for x in can_be_rows.iter_mut().filter(|x| x.of.is_none()) { x.step = step } }
     let ruler_part = (says != Mode::Off && !normal_map).then(|| {
         let min = |at: f64| (1..=r.full.max(1.) as u32).map(f64::from).find(|n| worth(pct, *n) >= at);
         let from = if drag_pct.is_some() { std::array::from_fn(|i| min(starts[i].max(floor_at))) } else { stacks };
@@ -243,12 +247,12 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
         let base = full(sec_step, cat, &plain, r.conds.as_deref(), Some(&name), false);
         let (patch, reset) = (p.filter.clone(), p.filter.clone());
         let reach = Reach { says: format!("every item in {sec}").into(), back_to: edit::look_back_to(c_, cat).into(), custom: has_look, reset: on(move |(), _: &mut Window, cx: &mut App| reset.update(cx, |f, cx| f.edit_currency(cx, |c| edit::reset_look(c, cat)))) };
-        (StyleEditor { base, drawn: Some(look(sec_step)), reach: Some(reach), ..StyleEditor::new(Edits::Section, format!("card-look-{}", cat.as_str()), name.to_string(), edit::section_look(c_, cat, look(sec_step))) },
+        (StyleEditor { base, drawn: Some(in_look(sec_step, cat)), reach: Some(reach), ..StyleEditor::new(Edits::Section, format!("card-look-{}", cat.as_str()), name.to_string(), edit::section_look(c_, cat, in_look(sec_step, cat))) },
             on(move |to: Patch, _: &mut Window, cx: &mut App| patch.update(cx, |f, cx| f.edit_currency(cx, |c| edit::patch_look(c, cat, Some(&to))))))
     } else {
         let mut none = c_.clone();
         if let Some(i) = none.items.get_mut(&name) { i.look = None }
-        let base = full(settled.max(1), cat, &none, r.conds.as_deref(), Some(&name), false);
+        let base = full(settled.max(1), look_cat(settled), &none, r.conds.as_deref(), Some(&name), false);
         let (patch, reset) = (put.clone(), put.clone());
         let reach = Reach { says: format!("{name} only").into(), back_to: "its step's look".into(), custom: has_look, reset: on(move |(), _: &mut Window, cx: &mut App| reset(&|e| e.look = None, cx)) };
         (StyleEditor { base: base.clone(), reach: Some(reach), ..StyleEditor::new(Edits::Item, format!("card-look-{name}"), name.to_string(), base.under(&e.look.clone().unwrap_or_default())) },

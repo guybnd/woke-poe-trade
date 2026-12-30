@@ -163,6 +163,12 @@ impl Eff<'_> {
         if let Some(n) = edit.supply.or_else(|| shows().then_some(1.0)) {
             out[0] = least(out[0], n.min(r.full));
         }
+        // Tink is for what is sure to be worth it.
+        if self.unsure(r).is_some() {
+            if let Some(tink) = out[4].take() {
+                out[3] = least(out[3], tink);
+            }
+        }
         for i in (0..4).rev() {
             if let Some(louder) = out[i + 1] {
                 out[i] = least(out[i], louder);
@@ -174,6 +180,27 @@ impl Eff<'_> {
             out[f as usize - 1] = Some(1.0);
         }
         out
+    }
+    /// The unique that keeps a base from Tink: its average is worth it, but this one
+    /// alone isn't, or has no price. The base stops at Big. A step or price of your own decides itself.
+    pub fn unsure<'r>(&self, r: &'r Row) -> Option<(&'r crate::Str, Option<f64>)> {
+        self.unsure_at(r, r.chaos, self.edit(&r.name).and_then(|e| e.mult).unwrap_or(1.0))
+    }
+    /// The same at another average and bias, both as `starts` counts.
+    pub fn unsure_at<'r>(&self, r: &'r Row, avg: f64, mult: f64) -> Option<(&'r crate::Str, Option<f64>)> {
+        if self.edit(&r.name).is_some_and(|e| e.step.is_some() || e.price.is_some()) {
+            return None;
+        }
+        let tink = self.starts(r.cat)[4];
+        let pool = r.pool.as_ref().filter(|_| avg >= tink)?;
+        let counted = || pool.uniques.iter().filter(|u| u.counted && !u.no_drop && !u.out);
+        let least = counted().min_by(|a, b| a.chaos.total_cmp(&b.chaos)).filter(|u| u.chaos * mult < tink && counted().count() > 1);
+        least.map(|u| (&u.name, Some(u.chaos))).or_else(|| Some((pool.unpriced.as_ref()?, None)))
+    }
+    /// The section whose look it wears: such a base is one to identify, like High variance.
+    /// Chase uniques keep their own.
+    pub fn look_cat(&self, r: &Row) -> Cat {
+        if r.cat != Cat::Uniqchase && self.unsure(r).is_some() { Cat::Uniqvar } else { r.cat }
     }
     fn off_by_default(&self, r: &Row, e: &ItemEdit, mode: Mode) -> bool {
         r.off && self.level != 0 && mode != Mode::Always && e.step.is_none() && e.price.is_none() && !e.priced && e.supply.is_none() && e.min.is_none()

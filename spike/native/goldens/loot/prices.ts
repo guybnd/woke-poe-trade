@@ -64,6 +64,6 @@ export function lookups (game: Game, set: PriceSet, own: any, notAvg: string[], 
   const uniques = readJson('public/data/poe2/uniques.json').uniques
   const div = new Map(day1.items.filter((r: any) => !r[2]).map((r: any, i: number) => [r[1], r[3] * shake[i % shake.length]]))
   const chaos = (n: string) => div.has(n) ? div.get(n) as number * day1.divineChaos : null
-  const l = lookups2({ exalt: 1, item: chaos, unique: chaos, uniquesOn: b => own.bases().get(b) ?? [], restricted: n => Boolean(uniques[n]?.restricted), notAvg: new Set(notAvg), bossIn: new Set(bossIn) })
+  const l = lookups2({ exalt: 1, item: chaos, unique: chaos, uniquesOn: b => own.bases().get(b) ?? [], known: n => n in uniques, restricted: n => Boolean(uniques[n]?.restricted), notAvg: new Set(notAvg), bossIn: new Set(bossIn) })
   return { lookup: l.lookup, loot: l.loot, gems: null, clusters: null }
 }

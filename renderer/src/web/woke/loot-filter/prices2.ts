@@ -28,6 +28,8 @@ export interface Prices2Source {
   // Never drops at all (a vendor recipe, a bug, out of the game): no world
   // drop either, listed as can't-drop like PoE 1's noDrop, not as a boss's.
   noDrop?: (name: string) => boolean
+  // In the wiki's list: the game's files also name uniques it never released.
+  known?: (name: string) => boolean
   // Uniques you left out of the average (PoE 1's notAvg).
   notAvg?: ReadonlySet<string>
   // Boss uniques you count in the average anyway (PoE 1's bossIn).
@@ -45,6 +47,7 @@ export type Breakdown2 = (group: EconomyGroup, base: string) => Array<{ name: st
 export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: PriceLookup, breakdown: Breakdown2 } {
   const restricted = src.restricted ?? (() => false)
   const neverDrops = src.noDrop ?? (() => false)
+  const known = src.known ?? (() => true)
   const notAvg = src.notAvg ?? new Set<string>()
   const bossIn = src.bossIn ?? new Set<string>()
   const mythic = src.mythic ?? POE2_MYTHIC
@@ -112,13 +115,14 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
       ...(restricted(x.n) ? { boss: true, ...(ticked.includes(x.n) ? { bossIn: true } : {}) } : neverDrops(x.n) ? { noDrop: true } : {})
     }))
     if (!counted.length) return chase.length ? { chaos: 0, thin: true, ...boss, drop: { of: 0, chase, uniques: uniquesOut } } : null
+    const unpriced = world.find(n => known(n) && !all.some(x => x.n === n) && !chaseNames.includes(n) && !notAvg.has(n))
     const avg = counted.reduce((n, x) => n + x.ex, 0) / counted.length
     return {
       chaos: avg,
       thin: false,
       note: counted.length > 1 ? `average of ${counted.length}` : counted[0].n,
       ...boss,
-      drop: { of: counted.length, chase, uniques: uniquesOut }
+      drop: { of: counted.length, chase, uniques: uniquesOut, ...(unpriced ? { unpriced } : {}) }
     }
   }
   const loot: PriceLookup = (group: EconomyGroup, base: string) => {

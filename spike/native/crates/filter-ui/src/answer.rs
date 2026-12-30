@@ -47,6 +47,8 @@ pub struct Answer {
     pub floor_at: f64,
     /// The step it shows at (0 hides), and the one its worth reaches, turned off or not.
     pub shown: u8,
+    /// The cheap or unpriced unique it can be, when that one keeps it from Tink.
+    pub unsure: Option<(woke_loot::Str, Option<f64>)>,
     pub pile_step: u8,
     pub faint: bool,
     pub off_who: &'static str,
@@ -83,11 +85,13 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
         worth: pile_worth(base * mult, r.full, n.min(r.full).max(1.), eff.from[1]),
         floor_at: if r.kind == "gold" { 0. } else { starts[0] * if poe2 { r.slots().sqrt() } else { r.slots() } },
         off_who: if c.off_by.contains_key(cat.as_str()) { section } else if c.off_by.contains_key(kind.as_str()) { names::page_name(kind) } else { "All loot" },
-        faint: eff.faint() && !eff.forced_hidden(r), shown: 0, pile_step: 0, verdict: String::new(), why: String::new(), decides: String::new(), off, edit: ItemEdit::default(),
+        faint: eff.faint() && !eff.forced_hidden(r), shown: 0, unsure: None, pile_step: 0, verdict: String::new(), why: String::new(), decides: String::new(), off, edit: ItemEdit::default(),
     };
     let dragging = drag.pct.is_some();
     a.shown = if dragging && says == Mode::Auto && mode != Mode::Off && e.step.is_none() { a.step_at(a.worth) } else { eff.step_of(r, n) };
-    a.pile_step = if dragging { a.raw_step(a.worth) } else { (1..=5u8).rev().find(|s| a.stacks[*s as usize - 1].is_some_and(|k| n >= k)).unwrap_or(0) };
+    a.unsure = if dragging { eff.unsure_at(r, a.worth, mult) } else { eff.unsure(r) }.map(|(n, v)| (n.clone(), v));
+    if a.unsure.is_some() && a.shown == 5 { a.shown = if a.off.contains(&4) { 0 } else { 4 } }
+    a.pile_step = if dragging { a.raw_step(a.worth).min(if a.unsure.is_some() { 4 } else { 5 }) } else { (1..=5u8).rev().find(|s| a.stacks[*s as usize - 1].is_some_and(|k| n >= k)).unwrap_or(0) };
     let sec_hides = mode == Mode::Off && a.stacks.iter().all(Option::is_none);
     let (s, named) = (a.shown, STEP_NAMES[a.shown as usize]);
     let text = |v: f64| rates.text(v, None);
@@ -106,6 +110,7 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
         else if fixed.is_some() { if s > 0 { format!("Set step: {named} (no price can judge it)") } else { String::new() } }
         else if e.step.is_some() { if s > 0 { format!("Set to {named}") } else { String::new() } }
         else if s > 0 && (reached == 0 || a.off.contains(&reached)) { format!("{}: at least {named}", if start { "League start" } else { "Always show" }) }
+        else if let Some((n, v)) = a.unsure.as_ref().filter(|_| s == 4) { format!("Can be {n} ({}), so Big at most", v.map_or("no price".into(), text)) }
         else if s > 0 { format!("{counts} → {named}") }
         else if a.pile_step > 0 { format!("{counts} → {}, which {} turns off", STEP_NAMES[a.pile_step as usize], a.off_who) }
         else if under_slider {

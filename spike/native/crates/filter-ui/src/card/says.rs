@@ -294,7 +294,7 @@ pub fn says(f: &View, facts: &Facts, x: &Found, score: Option<&Score>) -> Says {
         let low = label.to_lowercase();
         Key { key: 9, label: label.into(), title: if set { format!("Back to {low}") } else { format!("Nothing set for this item: {low}") }, css: None, on: !set, act: set.then_some(act) }
     };
-    let look = loot.as_ref().zip(on_row).filter(|_| agrees && !changed).map(|(a, r)| full(a.shown.max(1), r.cat, c, r.conds.as_deref(), Some(&r.name), a.shown == 0));
+    let look = loot.as_ref().zip(on_row).filter(|_| agrees && !changed).map(|(a, r)| full(a.shown.max(1), eff.look_cat(r), c, r.conds.as_deref(), Some(&r.name), a.shown == 0));
     Says { name, verdict, visible, maybe, why, price, keys, hide, auto, look, levels: on_row.is_none() && score.is_none() }
 }
 
