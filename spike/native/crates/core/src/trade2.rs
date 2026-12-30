@@ -28,15 +28,11 @@ fn place(group: &str, key: &str) -> Option<&'static str> {
     })
 }
 
-/// Option stats PoE 2's site lists once per option: "<id>|<option>".
-const OPTION_BY_ID: [&str; 4] = ["stat_448592698", "stat_3891355829", "stat_264262054", "stat_3831171903"];
-
+/// PoE 2's site lists every option stat once per option, "<id>|<option>", and finds nothing for one asked as PoE 1's is,
+/// without an error.
 fn option_in_id(filter: &mut Value) {
     let Some(id) = filter["id"].as_str().map(str::to_owned) else { return };
-    let stat = id.split_once('.').map_or(id.as_str(), |(_, stat)| stat);
-    if id.contains('|') || !OPTION_BY_ID.contains(&stat) {
-        return;
-    }
+    if id.contains('|') { return }
     let option = filter.get_mut("value").and_then(|v| v.as_object_mut()?.shift_remove("option"));
     match option {
         Some(Value::String(option)) => filter["id"] = format!("{id}|{option}").into(),
