@@ -4,9 +4,10 @@
 use crate::actions::{Action, Does, Group, Omen, Op, does};
 use crate::catalysts::{least, likelier};
 use crate::engine::{spread, spread_text, bone_replaces, INFUSED, cleared_rarity, emotion_pairs, essence_outcome, essence_sides, first_of_each, free, limits, markable, fluxed, outcome, PUTREFIED, putrefied};
+use crate::harvest::{Harvest, turned, type_word};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Gone, ItemMod, Mark, Marked, Rarity, Veil};
-use crate::metamods::{kept, metamods, sides_text};
+use crate::metamods::{kept, metamods, sides_text, ways};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, Sides};
 use crate::special::{SpecialData, cultivate, sacrifice, siphon, stealing, stolen, turns};
 use crate::text::{clean, n, pct, re, roll, roll_keep, s, template, wording};
@@ -32,6 +33,8 @@ pub struct Step {
     pub used: Option<Str>,
     /// Every currency it took, when more than one (an anoint's three oils).
     pub uses: Vec<Str>,
+    /// So many of each, where it takes more than one of itself (the bench, Harvest).
+    pub cost: Vec<(i32, Str)>,
     /// A roll set by hand: which mod by its place, and which line. Moves in a row are one step.
     pub roll: Option<(usize, usize)>,
 }
@@ -151,7 +154,15 @@ impl ForgeData {
 /// One press on the item, drawn at random. None when it can't be used.
 pub fn press(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Random, extra: &Extra) -> Option<Pressed> {
     let held = crate::metamods::picked(item, rnd);
-    let mut p = pressed(held.as_ref().unwrap_or(item), pool, a, omens, rnd, extra)?;
+    let mut p = match pressed(held.as_ref().unwrap_or(item), pool, a, omens, rnd, extra) {
+        // The pick left nothing for it to work on: one that does.
+        None if held.is_some() => {
+            let can: Vec<CraftItem> = ways(item).into_iter().filter(|w| outcome(w, pool, a, omens).ok()).collect();
+            if can.is_empty() { return None }
+            pressed(one(&can, rnd), pool, a, omens, rnd, extra)?
+        }
+        p => p?,
+    };
     if held.is_some() { for m in &mut p.item.mods { m.stays = false } }
     if !item.finished() && p.item.finished() { p.item.before = Some(Arc::new(item.clone())) }
     Some(p)
@@ -183,7 +194,9 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             Some(Pressed { item: next, note, odds: odds? })
         }
         Op::Swap => {
-            let out = removable(item, pool, a, omens);
+            if a.count.is_some_and(|n| n > 1) { return swaps(item, pool, a, rnd) }
+            // Harvest's leaves room for the one it adds.
+            let out = if a.harvest.is_some() { check.removes.iter().map(|r| r.0).collect() } else { removable(item, pool, a, omens) };
             if out.is_empty() { return None }
             let gone = *one(&out, rnd);
             let was = mod_text(&item.mods[gone]);
@@ -215,13 +228,17 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             let spread = spread(a, item.kind.as_deref(), limits(&next, next.rarity));
             let many = how_many(&spread, rnd);
             let most = omens.iter().find_map(|o| o.most);
-            for _ in from..many {
+            let mut a = Action { like: Some(pool.counts.on(&item.mods)), ..a.clone() };
+            let sure = a.harvest.and_then(Harvest::sure);
+            if sure.is_some() { add_one(&mut next, pool, &a, omens, rnd); a.harvest = None }
+            let a = &a;
+            for _ in next.mods.len()..many {
                 let side = most.filter(|&g| free(&next)[g] > 0);
                 let omens = side.map(|g| Omen { name: "most", side: Some(g), ..Omen::default() });
                 if add_one(&mut next, pool, a, omens.as_slice(), rnd).is_none() { break }
             }
             let new = next.mods.len() - from;
-            Some(Pressed { item: next, note: format!("Rolled {new} new modifier{}{}", s(new), kept_note(item)), odds: format!("{} modifiers, each by its weight", spread_text(&spread)) })
+            Some(Pressed { item: next, note: format!("Rolled {new} new modifier{}{}", s(new), kept_note(item)), odds: format!("{} modifiers, each by its weight{}", spread_text(&spread), sure.map_or(String::new(), |t| format!("; the first a {} one", type_word(t)))) })
         }
         Op::Clear => {
             let mods = kept_mods(item);
@@ -251,9 +268,10 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             })
         }
         Op::Values => Some(Pressed { item: divined(item, rnd), note: format!("Rerolled every number within its tier{}", kept_note(item)), odds: "Each number anywhere in its tier".into() }),
+        Op::Uncraft => Some(Pressed { item: item.changed(item.pick(|i| !check.removes.iter().any(|r| r.0 == i))), note: format!("Removed {}", check.removes.iter().map(|r| mod_text(&item.mods[r.0])).collect::<Vec<_>>().join(", and ")), odds: "Always".into() }),
         Op::Flux => {
             let at = one(&check.removes, rnd).0;
-            let new = fluxed(item, pool, at, a.element?)?;
+            let new = match a.harvest { Some(Harvest::Turn(what, from, to)) => turned(item, pool, at, what, from, to), _ => fluxed(item, pool, at, a.element?) }?;
             let (was, mut next) = (&item.mods[at], item.clone());
             next.mods[at] = ItemMod { crafted: was.crafted, desecrated: was.desecrated, mark: was.mark.clone(), ..rolled_mod(&new, rnd) };
             let note = format!("Turned {} into {}", mod_text(was), mod_text(&next.mods[at]));
@@ -283,8 +301,21 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
         }
         Op::Volatile => Some(if rnd() < 0.5 { Pressed { item: CraftItem { gone: Some(Gone::Destroyed), ..item.clone() }, note: "Volatile Vaal Orb: the item was destroyed".into(), odds: EVEN.into() } }
             else { Pressed { item: CraftItem { mods: krangled(item, rnd), corrupted: true, ..item.clone() }, note: "Corrupted: each modifier's values multiplied (×0.78–1.22)".into(), odds: EVEN.into() } }),
-        Op::Essence | Op::Architect | Op::Cultivate | Op::Sacrifice | Op::Siphon => None,
+        Op::Essence | Op::Architect | Op::Cultivate | Op::Sacrifice | Op::Siphon | Op::Bench => None,
     }
+}
+/// Several random mods go, then as many come.
+fn swaps(item: &CraftItem, pool: &ModPool, a: &Action, rnd: Random) -> Option<Pressed> {
+    // All drawn before any goes: a lock counts till the end.
+    let mut can = removable(item, pool, a, &[]);
+    let of = can.len();
+    let off: Vec<usize> = (0..a.count?.min(of)).map(|_| can.remove((rnd() * can.len() as f64) as usize)).collect();
+    let gone: Vec<String> = off.iter().map(|&i| mod_text(&item.mods[i])).collect();
+    let mut next = item.with(item.pick(|i| !off.contains(&i)));
+    let from = next.mods.len();
+    for _ in 0..gone.len() { if add_one(&mut next, pool, a, &[], rnd).is_none() { break } }
+    let came: Vec<String> = next.mods[from..].iter().map(mod_text).collect();
+    Some(Pressed { note: format!("Removed {}; added {}", gone.join(", "), came.join(", ")), odds: format!("{} of {of} went, each as likely; the new ones by weight", gone.len()), item: next })
 }
 /// How often an Orb of Chance makes an item this unique, by players' pooled counts (Timesaver, up to 1.0): Cat O' Nine Tails
 /// 42 of 908, Vertex 2 of 250, Headhunter 1 of 3,492, Mageblood 0 of 3,207. Others weren't counted: taken as common.

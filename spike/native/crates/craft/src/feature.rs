@@ -1,7 +1,7 @@
 //! Craft: owns the item being worked on, its steps and what is in hand. The window
 //! asks it for presses and edits and draws the bench it makes (bench.rs). It works
 //! on its own thread, so a long sum holds up neither the window nor the keys.
-use crate::Str;
+use crate::{Random, Str, crafts};
 use crate::actions::{Action, Does, Omen, Op, action, actions, essence_action, omens, omens_for};
 use crate::anoint::{Recipe, refusal, takes_anoint};
 use crate::bench::{Bench, From, Pick, View, WellDraw, outcome_of, shape_of, usable};
@@ -10,15 +10,16 @@ use crate::divine::{StatOutcome, divine_outcome};
 use crate::edits::*;
 use crate::engine::rarity_for;
 use crate::focus::Part;
+use crate::harvest::Harvest;
 use crate::item::{CraftItem, Rarity};
 use crate::kit::{Brings, Kit};
-use crate::pool::{CraftMod, Essence, Gen};
+use crate::pool::{CraftMod, Essence, Gen, INFLUENCES};
 use crate::rail::{Place, place, places, rail_for, short_name, toggled};
 use crate::read::Base;
 use crate::rolls::rolls;
 use crate::rows::essences_for;
 use crate::runes::RuneGroup;
-use crate::setup::{CraftBase, CraftType};
+use crate::setup::{CraftBase, CraftType, carry_mods};
 use crate::sim::{free_sockets, Extra, ForgeData, Pressed, Step, draw_reveal, press, press_essence, reforge, reveal, well_choices};
 use crate::steps::Steps;
 use crate::text::RANGE;
@@ -189,7 +190,7 @@ impl Rnd {
     fn dice(&mut self) -> impl FnMut() -> f64 + use<> { let mut r = Rnd((self.next() * (1u64 << 53) as f64) as u64); move || r.next() }
 }
 
-fn first_step(item: CraftItem, label: &str, note: String) -> Step { Step { item: item.into(), label: label.into(), note, odds: String::new(), used: None, uses: vec![], roll: None } }
+fn first_step(item: CraftItem, label: &str, note: String) -> Step { Step { item: item.into(), label: label.into(), note, odds: String::new(), used: None, uses: vec![], cost: vec![], roll: None } }
 /// A unique has no mod list and numbers of its own: kept apart from its white base's. An influence brings mods of its own.
 fn key(i: &CraftItem) -> String { if i.rarity == Rarity::Unique { format!("{}|{}", i.base, i.name) } else if i.influences.is_empty() { i.base.clone() } else { format!("{}|{:?}", i.base, i.influences) } }
 
@@ -425,6 +426,7 @@ impl Craft {
         let turned = RefCell::new(None);
         let got = match &p.essence {
             Some(e) => press_essence(&i, &pool, e, &p.action, &p.omens, &mut dice),
+            None if p.action.harvest == Some(Harvest::Influences) => self.influenced(&kit, &i, &p.action, &mut dice),
             None => {
                 let brings = self.brings(&kit, &base);
                 let special = kit.extras.special.as_ref();
@@ -438,8 +440,23 @@ impl Craft {
         };
         let Some(Pressed { item, note, odds }) = got else { return false };
         self.bases.extend(turned.into_inner());
-        self.push(Step { item: item.into(), label: short_name(&p.action), note, odds, used: Some(p.action.name.clone()), uses: vec![], roll: None });
+        self.push(Step { item: item.into(), label: short_name(&p.action), note, odds, used: Some(p.action.art().into()), uses: vec![], cost: p.action.cost.iter().map(|c| (c.0, c.1.into())).collect(), roll: None });
         true
+    }
+    /// Harvest's other influences: the item with those, reforged with the modifiers they bring.
+    fn influenced(&mut self, kit: &Kit, i: &CraftItem, a: &Action, dice: Random) -> Option<Pressed> {
+        let mut left = INFLUENCES.to_vec();
+        let influences: Vec<_> = i.influences.iter().map(|_| left.remove((dice() * left.len() as f64) as usize)).collect();
+        let item = CraftItem { influences, ..i.clone() };
+        // Only the modifiers it can have are others: its implicits and numbers stay its own.
+        let (_, fresh) = kit.white_of(kit.base(&i.base)?, i.level, &item.influences).ok()?;
+        let was = self.ctx(i)?.clone();
+        let base = self.bases.entry(key(&item)).or_insert(Base { pool: fresh.pool, ..was }).clone();
+        let item = item.with(i.mods.iter().map(|m| carry_mods(std::slice::from_ref(m), &base.pool, &i.cannot_roll).0.pop().unwrap_or_else(|| m.clone())).collect());
+        let named = item.influences.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>().join(" and ");
+        let rolls = if i.rarity == Rarity::Magic { (1, 2) } else { (4, 6) };
+        let got = if i.rarity == Rarity::Normal { Pressed { item: item.clone(), note: String::new(), odds: String::new() } } else { press(&item, &base.pool, &Action { harvest: None, rolls: Some(rolls), ..a.clone() }, &[], dice, &Extra::default())? };
+        Some(Pressed { note: format!("Influence: {named}. {}", got.note).trim_end().into(), odds: format!("Each influence as likely (an estimate). {}", got.odds).trim_end().into(), ..got })
     }
     fn edit(&mut self, e: Edit) {
         let Some(i) = self.steps.item().cloned() else { return };
@@ -453,10 +470,11 @@ impl Craft {
             }
             Edit::Mod(at, how) => if i.mods.get(at).is_some_and(|m| !m.unrevealed || matches!(how, ModEdit::Remove)) { self.push(mod_step(&i, at, &how, &mut dice)) },
             Edit::TakeOff(at) => if at < i.mods.len() { self.push(remove_step(&i, at)) },
+            Edit::Add(data, comes) if comes.crafted => if crafts::refusal(&i, &data).is_none() { self.push(crafts::step(&i, &data, &mut dice)) },
             Edit::Add(data, comes) => if !i.finished() && rarity_for(&i, data.side, comes.rare_only()).is_some() { self.push(add_step(&i, &data, &mut dice, comes)) },
             Edit::Replace(at, data, comes) => if fits(&i, &data, comes).on.contains(&at) { self.push(replace_step(&i, at, &data, &mut dice, comes)) },
             Edit::Blood(text) => {
-                let comes = Comes { fractured: true, desecrated: false };
+                let comes = Comes { fractured: true, ..Comes::default() };
                 if i.finished() || rarity_for(&i, Gen::Suffix, true).is_none() { return }
                 let level = self.kit().and_then(|k| k.extras.forge.as_ref().map(|f| f.level)).unwrap_or(65);
                 self.push(add_step(&i, &ForgeData::made(level, &text), &mut dice, comes));
@@ -526,9 +544,10 @@ impl Craft {
         let book = cx.prices();
         self.rates = book.rates(self.unit);
         let oils = b.anoint.iter().filter_map(|a| a.recipes.as_ref()).flat_map(|r| r.iter()).flat_map(|r| &r.oils);
-        let steps = b.steps.iter().flat_map(|s| s.used.iter().chain(&s.uses));
+        let steps = b.steps.iter().flat_map(|s| s.used.iter().chain(&s.uses).chain(s.cost.iter().map(|c| &c.1)));
+        let takes: Vec<Str> = b.pick.iter().flat_map(|p| &p.action.cost).map(|c| c.1.into()).collect();
         let mut out: HashMap<Str, Option<f64>> = HashMap::new();
-        for name in b.pick.iter().map(|p| &p.action.name).chain(steps).chain(oils) { if !out.contains_key(name) { out.insert(name.clone(), book.worth(name)); } }
+        for name in b.pick.iter().map(|p| &p.action.name).chain(&takes).chain(steps).chain(oils) { if !out.contains_key(name) { out.insert(name.clone(), book.worth(name)); } }
         self.worth = Arc::new(out.into_iter().filter_map(|(k, v)| Some((k, v?))).collect());
         cx.changed();
     }

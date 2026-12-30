@@ -335,9 +335,9 @@ impl CraftWindow {
     /// then, or when it can't be one, it's drawn there. `drawn`: it is.
     fn in_hand(&self, b: &Bench, w: &mut Window, cx: &mut App) -> (Option<AnyElement>, bool) {
         let Some(a) = b.action().filter(|_| b.held) else { return (None, false) };
-        let picture = item::picture(&Named::new(a.name.to_string()));
+        let picture = item::picture(&Named::new(a.art().to_owned()));
         let cursor = picture.and_then(|at| woke_ui::cursors::hold(&at, &woke_ui::widgets::pixels(&at, w, cx)?));
-        match cursor { Some(c) => (Some(c.into_any_element()), false), None => (Some(self.at_mouse(self.mouse, -18.).size(px(24.)).child(pic(&a.name, 24., '\u{f51e}')).into_any_element()), true) }
+        match cursor { Some(c) => (Some(c.into_any_element()), false), None => (Some(self.at_mouse(self.mouse, -18.).size(px(24.)).child(bits::face(a, 24.)).into_any_element()), true) }
     }
     fn at_mouse(&self, at: Point<Pixels>, by: f32) -> gpui::Div {
         let from = self.room.get().origin;

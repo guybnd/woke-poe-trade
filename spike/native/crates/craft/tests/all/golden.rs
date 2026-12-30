@@ -187,7 +187,7 @@ fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
     let own = |base: &str| w.bases.iter().find(|b| vaaled && b.name == base).map(|b| b.implicits.clone());
     let named = |k: usize| -> Vec<Omen> { let on = op[k].as_array().unwrap(); omens(w.game).iter().filter(|o| on.iter().any(|x| x == o.name)).cloned().collect() };
     let rarity = |k: usize| match word(k) { "normal" => Rarity::Normal, "magic" => Rarity::Magic, _ => Rarity::Rare };
-    let step = |p: Pressed, label: &str| Step { item: p.item.into(), label: label.into(), note: p.note, odds: p.odds, used: None, uses: vec![], roll: None };
+    let step = |p: Pressed, label: &str| Step { item: p.item.into(), label: label.into(), note: p.note, odds: p.odds, used: None, uses: vec![], cost: vec![], roll: None };
     let mut now = n.clone();
     let all = |k: usize| pool.all().nth(at(k)).cloned();
     let got = match op[0].as_str().unwrap() {
@@ -212,7 +212,7 @@ fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
             mod_step(i, at(2), &how, rnd)
         }
         "remove" => { i.mods.get(at(2))?; remove_step(i, at(2)) }
-        "add" => add_step(i, &all(2)?, rnd, Comes { fractured: word(3) == "fractured", desecrated: word(3) == "desecrated" }),
+        "add" => add_step(i, &all(2)?, rnd, Comes { fractured: word(3) == "fractured", desecrated: word(3) == "desecrated", ..Comes::default() }),
         "rarity" => rarity_step(i, rarity(2)),
         "white" => white_step(i, op[2] == true),
         "level" => level_step(i, i.level, num(2), pool),
@@ -340,7 +340,7 @@ fn heads(w: &World, what: &str, kinds: &Value) -> Value {
         "bases" => json!(w.bases.iter().map(|b| json!([b.name, b.category, b.class, b.props, b.defences.iter().map(|d| match d { Defence::Armour => "ar", Defence::Evasion => "ev", Defence::Shield => "es", Defence::Ward => "ward" }).collect::<Vec<_>>(), b.stats, b.level,
             b.weapon.as_ref().map(|w| json!({ "min": w.hit.0, "max": w.hit.1, "aps": w.aps, "crit": w.crit, "dps": w.dps, "ele": w.ele.iter().map(|e| json!({ "type": e.0, "min": e.1, "max": e.2 })).collect::<Vec<_>>(), "edps": w.edps })), b.implicits, b.rank, b.copy(71)])).collect::<Vec<_>>()),
         "types" => json!(craft_types(w.game, &w.bases).iter().map(|(g, t)| json!({ "group": g, "types": t.iter().map(|t| json!({ "category": t.category, "label": t.label, "count": t.count, "icon": t.icon })).collect::<Vec<_>>() })).collect::<Vec<_>>()),
-        "actions" => json!(actions(w.game).iter().map(|a| json!([&*a.id, &*a.name, &*a.text, grade_mark(a), short_name(a), match a.group { Group::Basic => "basic", Group::Other => "other", Group::Bone => "bone", Group::Forge => "forge" }, omens_of(a).map(|o| o.name).collect::<Vec<_>>(), classes.iter().filter(|c| a.classes.is_some_and(|x| x.takes(c))).collect::<Vec<_>>()])).collect::<Vec<_>>()),
+        "actions" => json!(actions(w.game).iter().map(|a| json!([&*a.id, &*a.name, &*a.text, grade_mark(a), short_name(a), match a.group { Group::Basic => "basic", Group::Other => "other", Group::Bone => "bone", Group::Craft => "craft", Group::Forge => "forge" }, omens_of(a).map(|o| o.name).collect::<Vec<_>>(), classes.iter().filter(|c| a.classes.is_some_and(|x| x.takes(c))).collect::<Vec<_>>()])).collect::<Vec<_>>()),
         "omens" => json!(omens(w.game).iter().map(|o| [o.name, o.text]).collect::<Vec<_>>()),
         "runes" => if w.game == Game::Poe1 { json!([]) } else { json!(classes.iter().map(|c| json!([c, runes_for(c, &w.runes).iter().map(|r| {
             let mut to: Vec<_> = r.effect.transform.iter().collect();

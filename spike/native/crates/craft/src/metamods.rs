@@ -85,6 +85,21 @@ pub fn picked(item: &CraftItem, rnd: &mut dyn FnMut() -> f64) -> Option<CraftIte
     }
     Some(out)
 }
+/// Every way that pick can fall, each as likely; the item alone where nothing is picked.
+pub fn ways(item: &CraftItem) -> Vec<CraftItem> {
+    let mut out = vec![item.clone()];
+    if item.mods.iter().any(|m| m.stays) { return out }
+    for (g, k) in metamods(item.game, &item.mods).some {
+        let can: Vec<usize> = (0..item.mods.len()).filter(|&i| item.mods[i].side == g && !item.mods[i].fractured).collect();
+        let sets = some_of(&can, k);
+        out = out.iter().flat_map(|w| sets.iter().map(|s| { let mut w = w.clone(); for &i in s { w.mods[i].stays = true } w })).collect();
+    }
+    out
+}
+/// Every set of so many of these, or all of them.
+pub fn some_of(list: &[usize], n: usize) -> Vec<Vec<usize>> {
+    (0u32..1 << list.len()).filter(|x| x.count_ones() as usize == n.min(list.len())).map(|x| list.iter().enumerate().filter(|(k, _)| x >> k & 1 == 1).map(|k| *k.1).collect()).collect()
+}
 /// The type that keeps a mod from being added.
 pub fn blocked_by(m: &CraftMod, blocks: &[Blocked]) -> Option<Blocked> {
     blocks.iter().copied().find(|b| match b { Blocked::Attack => m.attack, Blocked::Caster => m.caster })

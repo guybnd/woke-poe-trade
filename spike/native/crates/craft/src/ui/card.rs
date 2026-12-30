@@ -163,7 +163,7 @@ fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
     (u.tell)(crate::feature::Do::Drop);
     // One the lists don't know (an essence's, a new one) has no tiers; its numbers roll in the range its copy gives.
     let data = m.data.clone();
-    let mut tiers: Vec<Arc<CraftMod>> = data.as_ref().map_or(vec![], |d| { let words = template(&d.text); u.b.pool.mods.iter().filter(|x| x.side == m.side && x.family == d.family && x.level <= i.level && template(&x.text) == words).cloned().collect() });
+    let mut tiers: Vec<Arc<CraftMod>> = data.as_ref().map_or(vec![], |d| { let words = template(&d.text); let (of, any) = if m.crafted && !u.poe2 { (&u.b.pool.bench, true) } else { (&u.b.pool.mods, false) }; of.iter().filter(|x| x.side == m.side && x.family == d.family && (any || x.level <= i.level) && template(&x.text) == words).cloned().collect() });
     tiers.sort_by_key(|x| x.tier);
     // A mark, or one not revealed yet, has nothing to change.
     let empty = m.unrevealed || m.mark.as_ref().is_some_and(|k| k.kind != Mark::Upgrade);

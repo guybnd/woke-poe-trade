@@ -207,8 +207,9 @@ pub fn carry_mods(mods: &[ItemMod], pool: &ModPool, cannot_roll: &[Blocked]) -> 
         let Some(own) = m.data.as_ref().filter(|_| !m.unique) else { keep.push(m.clone()); continue };
         if blocked_by(own, cannot_roll).is_some() { gone.push(m.clone()); continue }
         let same = |x: &&Arc<CraftMod>| x.side == m.side && x.words == own.words && blocked_by(x, cannot_roll).is_none();
-        // An essence's own mod: kept where an essence gives it on this base too.
-        let next = pool.all().find(|x| same(x) && x.tier == own.tier).or_else(|| pool.all().find(same)).cloned()
+        // The bench's own: where the bench has it for this base too. An essence's: where an essence gives it.
+        let all = || { let (rolled, crafted) = if m.crafted && !pool.bench.is_empty() { (None, Some(pool.bench.iter())) } else { (Some(pool.all()), None) }; rolled.into_iter().flatten().chain(crafted.into_iter().flatten()) };
+        let next = all().find(|x| same(x) && x.tier == own.tier).or_else(|| all().find(same)).cloned()
             .or_else(|| pool.essences.iter().any(|e| e.sides.contains(&m.side) && e.words == own.words).then(|| own.clone()));
         match next {
             Some(d) => keep.push(ItemMod { tier: if Arc::ptr_eq(&d, own) { m.tier } else { Some(d.tier) }, data: Some(d), ..m.clone() }),

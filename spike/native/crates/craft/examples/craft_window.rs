@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_craft::bench::Bench;
-use woke_craft::feature::{Craft, Do, KIND, State, TARGET};
+use woke_craft::feature::{Craft, Do, Edit, KIND, State, TARGET};
 use woke_craft::ui::CraftWindow;
 use woke_feature::*;
 use woke_net::prices::book::PriceBook;
@@ -116,7 +116,34 @@ fn play(out: PathBuf, poe2: bool, part: Option<&str>) {
     if on("window") { window(&mut p, &all, &rare) }
     if on("currencies") { if poe2 { poe2_only(&mut p, &all) } catalysts(&mut p, poe2, &all) }
     if on("changes") { replaces(&mut p, &rare); corrupts(&mut p, &all); corrupted(&mut p, &rare) }
+    if on("bench") && !poe2 { bench(&mut p, &rare, &all) }
     let _ = &p.app;
+}
+/// PoE 1's crafting bench and Harvest: their menus, in hand, and used.
+fn bench(p: &mut Play, rare: &str, all: &[String]) {
+    use woke_craft::pool::Gen;
+    p.copy(rare);
+    for g in Gen::BOTH { while p.b().slots[g].used > 1 { let (rev, at) = (p.b().rev, p.b().item.mods.iter().position(|m| m.side == g).unwrap()); p.h.act(Do::On(rev, Edit::TakeOff(at))); p.until("room", |s| s.bench.as_ref().is_some_and(|b| b.rev != rev)); } }
+    p.r.shot("bench-not-held");
+    under(p, "bench", "bench");
+    p.r.shot("bench-held");
+    let many = Gen::BOTH.into_iter().flat_map(|g| p.b().crafts[g].iter().map(|r| r.of.clone()).collect::<Vec<_>>()).find(|r| r.text == "Can have up to 3 Crafted Modifiers").unwrap();
+    let rev = p.b().rev;
+    p.h.act(Do::On(rev, Edit::Add(many.tiers[0].data.clone(), woke_craft::edits::Comes { crafted: true, ..Default::default() })));
+    p.until("three", |s| s.bench.as_ref().is_some_and(|b| b.rev != rev));
+    p.r.shot("bench-crafted");
+    under(p, "bench", "bench:three");
+    p.r.shot("bench-reroll");
+    under(p, "harvest", "harvest:with-life");
+    p.r.shot("harvest-held");
+    p.makes("reforged", |r| r.click("use"));
+    p.r.shot("harvest-used");
+    under(p, "harvest", "harvest:add-defences");
+    p.r.shot("harvest-add");
+    let ring = find(all, &["Item Class: Rings", "Rarity: Rare", "Fire Resistance", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified", "Crafted"]);
+    p.copy(&ring);
+    under(p, "harvest", "harvest:resistance-fire-cold");
+    p.r.shot("harvest-turn");
 }
 /// From scratch, the lists, the card, what is in hand.
 fn window(p: &mut Play, all: &[String], rare: &String) {

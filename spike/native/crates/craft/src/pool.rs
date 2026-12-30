@@ -2,6 +2,8 @@
 //! poe2/mod-tiers.json for PoE 2: one shape).
 use crate::Str;
 use crate::catalysts::Types;
+use crate::crafts::Cost;
+use crate::harvest::Counts;
 use crate::item::ItemMod;
 use crate::text::{RANGE, n, ranges, re, rolled, template, wording};
 use serde::Deserialize;
@@ -53,17 +55,21 @@ struct Gear {
 /// Whose mods: of what base, with which tags. `rings`: with a ring's mods too (a Grasping Mail: "Can roll Ring Modifiers").
 #[derive(Clone, Copy, Default)]
 pub struct Of<'a> { pub name: &'a str, pub tags: &'a [String], pub rings: bool, pub influences: &'a [ItemInfluence] }
-const INFLUENCES: [ItemInfluence; 6] = [ItemInfluence::Shaper, ItemInfluence::Elder, ItemInfluence::Crusader, ItemInfluence::Redeemer, ItemInfluence::Hunter, ItemInfluence::Warlord];
+pub const INFLUENCES: [ItemInfluence; 6] = [ItemInfluence::Shaper, ItemInfluence::Elder, ItemInfluence::Crusader, ItemInfluence::Redeemer, ItemInfluence::Hunter, ItemInfluence::Warlord];
 fn influence(i: ItemInfluence) -> &'static str { match i { ItemInfluence::Shaper => "shaper", ItemInfluence::Elder => "elder", ItemInfluence::Crusader => "crusader", ItemInfluence::Redeemer => "redeemer", ItemInfluence::Hunter => "hunter", ItemInfluence::Warlord => "warlord" } }
 #[derive(Deserialize)]
-struct File { #[serde(default)] source: String, #[serde(default)] built: String, texts: Vec<Str>, words: Vec<Str>, /** The mods each catalyst raises, by their texts. */ #[serde(default)] types: Vec<(String, Vec<usize>)>, classes: crate::data::InOrder<Gear> }
+struct File { #[serde(default)] source: String, #[serde(default)] built: String, texts: Vec<Str>, words: Vec<Str>, /** The mods each catalyst raises, by their texts. */ #[serde(default)] types: Vec<(String, Vec<usize>)>,
+    // PoE 1, for the bench and Harvest: what crafts cost, what mods count as, the elements' twins, and by class
+    // side, family, level, text, name, tier, tiers, tags, cost.
+    #[serde(default)] costs: Vec<Cost>, #[serde(default)] tags: Vec<(String, Vec<usize>)>, #[serde(default)] turns: Vec<(String, String, String, Vec<usize>)>, #[serde(default)] bench: HashMap<String, Vec<Vec<f64>>>,
+    classes: crate::data::InOrder<Gear> }
 
 /// A game's mods of every kind of gear. About 1 MB of JSON: read it off the window's thread.
-pub struct ModFile { file: File, pub game: Game, /** What each mod counts as, for catalysts. */ pub types: Arc<Types> }
+pub struct ModFile { file: File, pub game: Game, /** What each mod counts as, for catalysts. */ pub types: Arc<Types>, /** And for Harvest. */ counts: Arc<Counts> }
 impl ModFile {
     pub fn load(data: &std::path::Path, game: Game) -> Result<ModFile, String> {
         let file: File = crate::data::read(data, if game == Game::Poe2 { "poe2/mod-tiers.json" } else { "craft-mods.json" })?;
-        Ok(ModFile { types: Types::new(game, &file.texts, &file.types).into(), file, game })
+        Ok(ModFile { types: Types::new(game, &file.texts, &file.types).into(), counts: Counts::new(&file.texts, &file.tags, &file.turns).into(), file, game })
     }
     /// Where it's from, and of when.
     pub fn source(&self) -> String { format!("{}, {}", self.file.source, self.file.built) }
@@ -105,10 +111,14 @@ pub struct CraftMod {
     pub pool: Option<Str>,
     pub attack: bool,
     pub caster: bool,
+    /// Only an influenced item rolls it.
+    pub influence: bool,
+    /// What the bench takes for it.
+    pub cost: Cost,
 }
 impl CraftMod {
     pub fn new(name: Str, side: Gen, family: Str, level: i32, text: Str) -> CraftMod {
-        CraftMod { parts: parts(&family), words: template(&text).into(), name, side, family, level, text, place: 0, weight: 0., guessed: false, tier: 1, tiers: 1, pool: None, attack: false, caster: false }
+        CraftMod { parts: parts(&family), words: template(&text).into(), name, side, family, level, text, place: 0, weight: 0., guessed: false, tier: 1, tiers: 1, pool: None, attack: false, caster: false, influence: false, cost: vec![] }
     }
     pub fn families(&self) -> &[Str] { &self.parts }
     /// Two mods that share a family can't both be on an item.
@@ -171,6 +181,10 @@ pub struct ModPool {
     pub otherworldly: Vec<Arc<CraftMod>>,
     /// Those runes unlock.
     pub unlocked: Vec<Arc<CraftMod>>,
+    /// What the crafting bench adds (PoE 1).
+    pub bench: Vec<Arc<CraftMod>>,
+    /// What each counts as for Harvest (PoE 1).
+    pub counts: Arc<Counts>,
 }
 /// Whether an item's mod is this one of the data's.
 pub fn same(m: &ItemMod, of: &Arc<CraftMod>) -> bool { m.data.as_ref().is_some_and(|d| Arc::ptr_eq(d, of)) }
@@ -207,19 +221,20 @@ impl ModPool {
         let here: HashMap<usize, f64> = gear.into_iter().flat_map(|g| &g.bases).find(|b| b.0.iter().any(|n| n == of.name)).map_or(HashMap::new(), |b| b.1.iter().copied().collect());
         let row = |m: &Vec<f64>, weight| CraftMod { weight, guessed: at(m, 8) != 0., attack: at(m, 9) as u8 & 1 != 0, caster: at(m, 9) as u8 & 2 != 0, ..tiered(m, 6) };
         let mut mods: Vec<CraftMod> = list(|g| &g.mods).enumerate().filter(|m| !off.contains(&m.0) && here.get(&m.0) != Some(&0.)).map(|(i, m)| row(m, here.get(&i).copied().unwrap_or(m[5]))).collect();
-        mods.extend(gear.into_iter().flat_map(|g| of.influences.iter().filter_map(|i| g.influence.get(influence(*i)))).flatten().map(|m| row(m, m[5])));
+        mods.extend(gear.into_iter().flat_map(|g| of.influences.iter().filter_map(|i| g.influence.get(influence(*i)))).flatten().map(|m| CraftMod { influence: true, ..row(m, m[5]) }));
         let mut desecrated: Vec<CraftMod> = list(|g| &g.desecrated).map(|m| tiered(m, 5)).collect();
         let mut otherworldly: Vec<CraftMod> = list(|g| &g.otherworldly).map(|m| tiered(m, 5)).collect();
         let mut unlocked: Vec<CraftMod> = list(|g| &g.pools).map(|m| CraftMod { weight: 1., pool: Some(word(m, 7)), ..tiered(m, 5) }).collect();
-        let mut sorted: Vec<Str> = mods.iter().chain(&desecrated).chain(&unlocked).chain(&otherworldly).map(|m| m.text.clone()).collect::<HashSet<_>>().into_iter().collect();
+        let mut bench: Vec<CraftMod> = gear.and_then(|g| file.file.bench.get(&g.cls)).into_iter().flatten().map(|m| CraftMod { attack: at(m, 7) as u8 & 1 != 0, caster: at(m, 7) as u8 & 2 != 0, cost: file.file.costs[at(m, 8) as usize].clone(), ..tiered(m, 5) }).collect();
+        let mut sorted: Vec<Str> = mods.iter().chain(&desecrated).chain(&unlocked).chain(&otherworldly).chain(&bench).map(|m| m.text.clone()).collect::<HashSet<_>>().into_iter().collect();
         sorted.sort_by(|a, b| woke_base::names::by_name(a, b));
         let place: HashMap<Str, u32> = sorted.into_iter().zip(0..).collect();
-        for m in mods.iter_mut().chain(&mut desecrated).chain(&mut unlocked).chain(&mut otherworldly) { m.place = place[&m.text] }
+        for m in mods.iter_mut().chain(&mut desecrated).chain(&mut unlocked).chain(&mut otherworldly).chain(&mut bench) { m.place = place[&m.text] }
         let essence = |m: &Vec<f64>, alloy| Essence { alloy, ..Essence::new(word(m, 4), Gen::of(m[0]), word(m, 1), m[2] as i32, texts[m[3] as usize].clone()) };
         let arcs = |l: Vec<CraftMod>| l.into_iter().map(Arc::new).collect();
         // Alloys ride with the essences: held, used and listed the same way.
         let essences = merge_sides(list(|g| &g.essence).map(|m| essence(m, false)).chain(list(|g| &g.alloy).map(|m| essence(m, true))));
-        ModPool { game: file.game, kind: kind.into(), mods: arcs(mods), essences, desecrated: arcs(desecrated), otherworldly: arcs(otherworldly), unlocked: arcs(unlocked) }
+        ModPool { game: file.game, kind: kind.into(), mods: arcs(mods), essences, desecrated: arcs(desecrated), otherworldly: arcs(otherworldly), unlocked: arcs(unlocked), bench: arcs(bench), counts: file.counts.clone() }
     }
     /// Whether any mod has a known weight (PoE 2's flasks, jewels and charms have none).
     pub fn weighted(&self) -> bool { self.mods.iter().any(|m| m.weight > 0.) }
@@ -268,10 +283,11 @@ impl ModPool {
 
     /// A mod by its wording alone, for a name the data doesn't know: the tier whose ranges
     /// hold the item's numbers, else the closest.
-    pub fn by_wording(&self, side: Gen, lines: &[String]) -> Option<Arc<CraftMod>> {
+    pub fn by_wording(&self, side: Gen, lines: &[String]) -> Option<Arc<CraftMod>> { self.worded(self.all(), side, lines) }
+    pub(crate) fn worded<'a>(&self, all: impl Iterator<Item = &'a Arc<CraftMod>>, side: Gen, lines: &[String]) -> Option<Arc<CraftMod>> {
         if lines.is_empty() { return None }
         let want: Vec<String> = lines.iter().map(|l| wording(l)).collect();
-        let same: Vec<&Arc<CraftMod>> = self.all().filter(|m| m.side == side && m.words.split('\n').eq(want.iter().map(String::as_str))).collect();
+        let same: Vec<&Arc<CraftMod>> = all.filter(|m| m.side == side && m.words.split('\n').eq(want.iter().map(String::as_str))).collect();
         if same.len() <= 1 { return same.first().map(|m| (*m).clone()) }
         let values: Vec<Vec<f64>> = lines.iter().map(|l| rolled(l)).collect();
         same.iter().find(|m| fits_all(&m.text, &values)).copied().or_else(|| closest(&same, &values)).cloned()

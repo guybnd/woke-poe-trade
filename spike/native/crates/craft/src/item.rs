@@ -267,7 +267,9 @@ impl CraftItem {
     /// Each mod with the data's it is, and that one's tier: the card, the lists and the rolls then say the same.
     pub fn matched(mut self, pool: &ModPool) -> CraftItem {
         for m in &mut self.mods {
-            if m.name.is_empty() || m.data.is_some() { continue }
+            if m.data.is_some() { continue }
+            if m.crafted && let Some(d) = crate::crafts::find(pool, m.side, &m.lines) { m.tier = Some(d.tier); m.data = Some(d); continue }
+            if m.name.is_empty() { continue }
             if let Some(d) = pool.find(&m.name, m.side, m.tier, &m.lines) { m.tier = Some(d.tier); m.data = Some(d) } else if let Some(d) = pool.essence_mod(m.side, &m.lines) { m.data = Some(Arc::new(d)) }
         }
         self

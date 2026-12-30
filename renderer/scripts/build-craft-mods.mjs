@@ -29,6 +29,12 @@
 //     bases: [[base names], [[place in mods, weight]]], where that isn't the most
 //       of the kind: only a Bone Ring rolls the minion mods. 0: it can't roll it.
 //     influence: { shaper: rows like mods }, what each influence adds to the pool.
+//   bench[class]: [gen, family, level, text, name, tier, tiers, tags, cost], what the
+//     crafting bench adds; cost is a place in costs.
+//   costs: [[how many, currency]], what a bench craft takes.
+//   tags: [tag, texts], what each mod counts as for Harvest ("fire", "life").
+//   turns: [what, element, twin, texts], the mods Harvest turns into another
+//     element's: those with one `twin` are the same mod. what: "Resistance", "Damage".
 import { catalystTypes } from './catalyst-types.mjs'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -44,22 +50,72 @@ export { JEWEL_KINDS }
 // The Essences table's reader lives in build-mod-tiers.mjs too (the tier
 // file needs it for the essence-only mods); kept exported here as before.
 export { ESSENCE_COLUMN, loadEssences } from './build-mod-tiers.mjs'
+// Tags the game keeps for itself: no copy shows them as a modifier's type.
+const INNER_TAGS = /_herring$|^(?:resource|influence_mod|unveiled_mod|necropolis_exclusive_mod|flat_life_regen|vaal)$|_damage$/
+const ELEMENTS = ['Fire', 'Cold', 'Lightning']
 const DOMAINS = new Set(['item', ...Object.values(JEWEL_KINDS).map(k => k[2])])
 
 // The mod tags the bench's "Cannot roll ... Modifiers" crafts go by, as the row's number.
 const blockTags = m => (m.implicit_tags?.includes('attack') ? 1 : 0) + (m.implicit_tags?.includes('caster') ? 2 : 0)
 const spawn = (m, tags) => { for (const w of m.spawn_weights ?? []) if (tags.has(w.tag)) return Number(w.weight) || 0; return 0 }
 
+/** The mod types Harvest turns: each with "what|element|twin". "ColdResistance" and "FireResistance" are twins. */
+function twins (harvest) {
+  const out = new Map()
+  for (const h of harvest) {
+    if (h.command !== 'convert_mod') continue
+    const [list, turn] = h.parameters.split(' CONVERT ')
+    const what = /Resistance\b/.test(list.split(' ')[0]) ? 'Resistance' : 'Damage'
+    const element = ELEMENTS.find(e => e.toLowerCase() === turn.split(' ')[0])
+    for (const type of list.split(' ')) {
+      const twin = type.replaceAll(element, '#').replace(/Ignite|Freeze|Shock/, '*').replace('BaseChance', 'Chance')
+      const key = `${what}|${element}|${twin}`
+      const had = out.get(type) ?? []
+      if (!had.includes(key)) out.set(type, [...had, key])
+    }
+  }
+  return out
+}
+/** The bench's mods, and the Harvest crafts, as the game's tables have them. */
+export async function loadCrafts (game) {
+  const [bench, mods, bases, cats, classes, crafts] = await Promise.all([
+    game.table('CraftingBenchOptions', ['AddMod', 'IsDisabled', 'Cost_BaseItemTypes', 'Cost_Values', 'CraftingItemClassCategories', 'SortCategory']),
+    game.table('Mods', ['Id']), game.table('BaseItemTypes', ['Name']), game.table('CraftingItemClassCategories', ['ItemClasses']), game.table('ItemClasses', ['Id']),
+    game.table('HarvestCraftOptions', ['Command', 'Parameters'])
+  ])
+  return {
+    // SortCategory: 1 the bench's prefixes, 2 its suffixes.
+    bench: bench.filter(b => !b.IsDisabled && b.AddMod != null).map(b => ({
+      mod: mods[b.AddMod].Id,
+      side: b.SortCategory,
+      classes: new Set(b.CraftingItemClassCategories.flatMap(c => cats[c].ItemClasses).map(i => classes[i].Id)),
+      cost: b.Cost_BaseItemTypes.map((k, i) => [b.Cost_Values[i], bases[k].Name])
+    })),
+    harvest: crafts.map(h => ({ command: h.Command, parameters: h.Parameters }))
+  }
+}
+
 /**
  * @param src sources(raw) of build-mod-tiers.mjs
  * @param essences [{ name, mods: { [itemClass]: modId } }] or [] when unknown
+ * @param crafts loadCrafts(game), or {} when unknown
  */
-export function buildCraftMods (src, essences = []) {
+export function buildCraftMods (src, essences = [], { bench = [], harvest = [] } = {}) {
   const texts = []
   const words = []
   const textIndex = new Map()
   const wordIndex = new Map()
   const types = catalystTypes('poe1')
+  const costs = []
+  const costId = c => { const k = JSON.stringify(c); let i = costs.findIndex(x => JSON.stringify(x) === k); if (i < 0) i = costs.push(c) - 1; return i }
+  const tags = new Map()
+  const turnOf = twins(harvest)
+  const turns = new Map()
+  const count = (text, m) => {
+    types.add(text, m.implicit_tags)
+    for (const t of m.implicit_tags ?? []) if (!INNER_TAGS.test(t)) (tags.get(t) ?? tags.set(t, new Set()).get(t)).add(text)
+    for (const k of turnOf.get(m.type) ?? []) (turns.get(k) ?? turns.set(k, new Set()).get(k)).add(text)
+  }
   const textId = t => { let i = textIndex.get(t); if (i == null) { i = texts.length; texts.push(t); textIndex.set(t, i) } return i }
   const wordId = t => { let i = wordIndex.get(t); if (i == null) { i = words.length; words.push(t); wordIndex.set(t, i) } return i }
   const replaced = id => Object.hasOwn(src.mods, `${id}New`)
@@ -112,7 +168,7 @@ export function buildCraftMods (src, essences = []) {
       }
       const list = rolled.map(r => {
         const [tier, tiers] = tierOf.get(r)
-        types.add(textId(r.text), r.m.implicit_tags)
+        count(textId(r.text), r.m)
         return [r.m, r.m.generation_type === 'prefix' ? 1 : 2, wordId((r.m.groups ?? []).join('+')), r.m.required_level || 1, textId(r.text), wordId(r.m.name || ''), r.weight, tier, tiers, ...(blockTags(r.m) ? [0, blockTags(r.m)] : [])]
       })
       // Prefixes first, then by family and level: a stable, readable file.
@@ -135,25 +191,54 @@ export function buildCraftMods (src, essences = []) {
       if (!m) continue
       const text = modText(src, m.stats ?? [], m.grants_effects)
       if (!text) continue
-      types.add(textId(text), m.implicit_tags)
+      count(textId(text), m)
       essence.push([m.generation_type === 'prefix' ? 1 : 2, wordId((m.groups ?? []).join('+')), m.required_level || 1, textId(text), wordId(e.name)])
     }
     classes[key] = { cls, tag: armour ? `${armour}_armour` : '', mods, essence, desecrated: [], ...(bases.length ? { bases } : {}), ...(Object.keys(influence).length ? { influence } : {}) }
   }
-  return { texts, words, types: types.list(), classes }
+  // The bench's: a ladder is one wording on one side, the highest first.
+  const benches = {}
+  for (const cls of new Set(Object.values(classes).map(c => c.cls))) {
+    const crafts = []
+    for (const b of bench) {
+      const m = b.classes.has(cls) && src.mods[b.mod]
+      const text = m && modText(src, m.stats ?? [], m.grants_effects)
+      if (!text) continue
+      count(textId(text), m)
+      const groups = (m.groups ?? []).join('+')
+      crafts.push({ m, text, side: b.side, cost: costId(b.cost), family: wordId(groups), ladder: `${b.side}|${groups}|${text.replace(/\(?-?[\d.]+(?:--?[\d.]+\))?/g, '#')}`, level: m.required_level || 1 })
+    }
+    benches[cls] = crafts.map(r => {
+      const levels = [...new Set(crafts.filter(x => x.ladder === r.ladder).map(x => x.level))].sort((a, b) => b - a)
+      return [r.side, r.family, r.level, textId(r.text), wordId(r.m.name || ''), levels.indexOf(r.level) + 1, levels.length, blockTags(r.m), r.cost]
+    }).sort((a, b) => a[0] - b[0] || words[a[1]].localeCompare(words[b[1]]) || a[2] - b[2])
+  }
+  const list = s => [...s].sort((a, b) => a - b)
+  return {
+    texts,
+    words,
+    types: types.list(),
+    costs,
+    tags: [...tags].map(([t, l]) => [t, list(l)]).sort((a, b) => a[0].localeCompare(b[0])),
+    turns: [...turns].map(([k, l]) => [...k.split('|'), list(l)]).sort((a, b) => a.slice(0, 3).join().localeCompare(b.slice(0, 3).join())),
+    bench: benches,
+    classes
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const dir = process.argv.slice(2).find(a => !a.startsWith('--'))
   let essences = []
   let version = ''
+  let crafts
   if (!dir) {
     const { openGame } = await import('../../scripts/game-data/game-data.mjs')
     const game = await openGame('poe1')
     version = game.version
     essences = await loadEssences(game)
+    crafts = await loadCrafts(game)
   }
-  const built = buildCraftMods(sources(await load(dir)), essences)
+  const built = buildCraftMods(sources(await load(dir)), essences, crafts)
   const rows = Object.values(built.classes).reduce((n, c) => n + c.mods.length, 0)
   if (rows < 5000) throw new Error(`only ${rows} mod rows: the game data changed shape?`)
   const previous = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
@@ -164,5 +249,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const out = JSON.stringify({ v: 1, source: dir ? `files in ${dir}` : `game files ${version} (scripts/game-data)`, built: new Date().toISOString().slice(0, 10), ...built })
   writeFileSync(OUT, out)
   const ess = Object.values(built.classes).reduce((n, c) => n + c.essence.length, 0)
-  console.log(`${rows} mod rows, ${ess} essence rows, ${built.texts.length} texts, ${out.length} bytes -> ${OUT}`)
+  const crafted = Object.values(built.bench).reduce((n, b) => n + b.length, 0)
+  if (crafts && (crafted < 1500 || built.turns.length < 100)) throw new Error(`only ${crafted} bench rows, ${built.turns.length} mods Harvest turns`)
+  console.log(`${rows} mod rows, ${ess} essence rows, ${crafted} bench rows, ${built.texts.length} texts, ${out.length} bytes -> ${OUT}`)
 }
