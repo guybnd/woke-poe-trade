@@ -5,6 +5,7 @@
 - **Price check, roll ranges** always show, without Alt. A picked mod has a box at each end of a bar, its lower and its upper limit: drag them, scroll over them or type in them. On a rare the bar is every tier of the mod, from the worst to the best. Hold Alt and click a tier to search for it. A limit past the best tier, which takes corruption or a catalyst, is purple.
 - **Price check, from a mod to Craft:** hold Alt and point at a tier beside the item for the mod's tags. A click on one opens Craft with only the mods of that tag.
 - **Price check, picked lines** are easier to tell apart: brighter words with a soft glow, and a gold bar and tint on both sides. Excluded lines are the same in red.
+- **Price check, the rarity word** under an item's name turns on or off with one click. The small arrow beside it lists the other rarities, and the mouse wheel over the word steps through them.
 - **Icon row:** drag the icons into your own order, give the row its own size (Ctrl + Wheel over it), and pick for each icon whether it shows in town, in maps or both. Beside the icons, a plus adds and removes them, a bell silences messages for 30 minutes, and a gear opens the usual switches. While you play, icons with nothing new are pale until the mouse is near. Settings › Look & icon row turns that off, or the whole row.
 - **Craft, by hand:** drag a modifier or a tier from the lists onto the item, also when it is full: the ones it can replace light up. Or click a tier and then the modifier it should replace. The item's new armour, evasion, energy shield or damage show before you do it. Right-click a modifier in the lists to see what can bring it with one use, and how likely that is.
 - **Craft, new in both games:** catalysts, and an Outcomes tab on corrupted items with everything the Vaal Orb could have made of them.
@@ -20,6 +21,7 @@
 - **Price check, a max without a min:** Search keeps it, for item level, quality, links and the item's other numbers. It switched them off. A max of 0 is searched too.
 - **Price check, jewels with a list:** a Megalomaniac lists its notables once, and you can search for any 1, 2 or 3 of them. Pale Sovereign's Demand and Split Personality can ask for some of their picks too. Lists you type in close when you click anywhere else.
 - **Price check, a fractured item:** once you untick its fractured mod, one click on the Fractured chip searches for Not Fractured.
+- **Price check, a key pressed right as it opens,** such as Ctrl + P to pin it, now and then did nothing.
 - **Loot filter:** a unique only tinks when every unique its base can be is worth it. A cheap one, or one without a price, holds its base at Big. A Leather Vest is The Wanderer or a worthless Bristleboar, so it now shows as Big in the High variance look. Save + Reload once to update your filter.
 - **Map mods (PoE 2):** stash searches no longer use `$` or `^`, which the game's search box doesn't understand, so mods like Monster Rarity light up now. Copy or save such a search again to get the new one.
 - **Map mods (PoE 2):** on the Tablets screen a click anywhere on a line ticks it, and pressing a mod's level lets you choose it from a list.

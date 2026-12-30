@@ -1,0 +1,1 @@
+- Price check: a key pressed right as the window opens, such as Ctrl + P to pin it, no longer does nothing now and then.
