@@ -125,11 +125,11 @@ impl Screen {
         for kind in scan::KINDS {
             let Some(what) = op.strip_prefix(kind.topic()).and_then(|o| o.strip_prefix('-')) else { continue };
             return Some(Ok(match what {
-                "start" => return Some(self.scans.start(kind, false, args["once"] == true)),
+                "start" => return Some(self.scans.start(kind, false, args["once"] == true, args["essences"] == true)),
                 "auto-start" => return Some(self.scans.auto_start(kind)),
                 "stop" => self.scans.stop(kind),
                 "auto-stop" => self.scans.auto_stop(kind),
-                "reread" => self.scans.reread(kind),
+                "reread" => self.scans.again(kind, args["essences"] == true),
                 "status" => self.scans.status(kind),
                 "once" if kind == Kind::Essence => return Some(self.scans.labels()),
                 "tooltip" if kind == Kind::Runeshape => return Some(self.scans.tooltip()),

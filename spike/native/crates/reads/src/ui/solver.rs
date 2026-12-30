@@ -67,7 +67,7 @@ impl Body for SolverWindow {
         json!({
             "wmFlags": ["invisible-on-blur"], "wmTitle": "Expedition Solver", "anchor": { "pos": "tr", "x": 98, "y": 30 },
             "hotkey": WATCH_KEY, "scanHotkey": "Alt + Q", "carryHotkey": CARRY_KEY, "resetHotkey": "Ctrl + Alt + G", KEYS_JX: true,
-            "weights": {}, "carried": [], "glyphs": [], "showPrices": true, "showRumours": true, "area": null,
+            "weights": {}, "carried": [], "glyphs": [], "showPrices": true, "showRumours": true, "showEssences": true, "area": null,
         })
     }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
@@ -84,7 +84,7 @@ impl Render for SolverWindow {
         let s: Arc<State> = self.of.state().unwrap_or_default();
         let read = Tile {
             id: "read", word: "Read once", is: s.read, key: s.read_key.clone(), key_id: "read-key", key_title: "Set the read key", what: || Do::Read,
-            title: match s.read { Light::Paused => "Paused while another scan runs", Light::On => "Reading the screen until your next click in game. Click: stop", Light::Off => "Read the screen once: the Combinations panel or a charted island. Any click in game puts it away" },
+            title: match s.read { Light::Paused => "Paused while another scan runs", Light::On => "Reading the screen until your next click in game. Click: stop", Light::Off => "Read the screen once: the Combinations panel, a charted island or an essence monster's label. Any click in game puts it away" },
         };
         let watch = Tile {
             id: "watch", word: "Watch", is: s.watch, key: s.watch_key.clone(), key_id: "watch-key", key_title: "Set the Watch key", what: || Do::Watch,

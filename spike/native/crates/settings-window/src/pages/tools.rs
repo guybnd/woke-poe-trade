@@ -294,6 +294,7 @@ pub fn runeshape(_: bool) -> Page {
         .part("", vec![
             Row::switch("prices", "Price each Combinations reward", tool("showPrices"), true).hint("From poe.ninja."),
             Row::switch("rumours", "Rate Island Rumours", tool("showRumours"), true).hint("Beside the Uncharted Waters panel."),
+            Row::switch("essences", "Price essence monsters", tool("showEssences"), true).hint("Read once on a monster's label: what each essence sells for, and whether a Vaal Orb pays on average. The odds are players' counts."),
         ]).hint("It only reads the screen. You pick the runes yourself.\n- **Gold glow**: worth carrying.\n- **Green line**: new.\n- **Slash**: you carry it already.\n- **Star**: the best pick, by weight.\n- **Island Rumours**: tier, map and what it holds. A star marks the best.\n\nWeights and tiers are community biased. You can edit the weights below.")
         .part("Rune weights", runes.into_iter().map(|r| Row::number(format!("rune-{}", r.id), r.name.trim_end_matches(" Rune").to_string(), weights(&r.id, r.weight), r.weight, ANY, "").hint(r.effect.clone())
             .art(r.icon.then(|| format!("/images/runeshape/{}.png", r.id).into()), match &*r.tier { "gold" => Some(gpui::rgb(0xe6c35c)), "purple" => Some(gpui::rgb(0xb07cff)), "blue" => Some(gpui::rgb(0x5aa0ff)), _ => None })).collect()).columns(2).hint("Higher is more worth carrying. Above 2 gets the gold glow.")

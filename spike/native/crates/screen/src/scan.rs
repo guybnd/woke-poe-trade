@@ -45,6 +45,8 @@ struct One {
     auto: bool,
     /// A single look: any click in the game puts it away.
     once: bool,
+    /// Asked for by its key: with none of Expedition's panels there, it's the essence labels (PoE 2).
+    essences: bool,
     /// When a single look ends by itself: nothing found, or what it found is gone.
     ends: Option<Instant>,
     /// Counts starts and stops, so a frame of an older run is dropped.
@@ -75,8 +77,12 @@ struct One {
     /// What the picture gives with their places filled, when that isn't what it was read as.
     filled: Option<String>,
 }
+impl One {
+    /// What was read last are essence labels.
+    fn on_labels(&self) -> bool { self.read.as_ref().is_some_and(|r| r.starts_with("e:")) }
+}
 /// What a look is at. `first`: the Combinations panel's place alone comes first.
-struct View { mouse: (i32, i32), size: (i32, i32), area: Option<[f64; 4]>, first: bool, crop: Rect }
+struct View { mouse: (i32, i32), size: (i32, i32), area: Option<[f64; 4]>, first: bool, essences: bool, crop: Rect }
 struct All { scans: [One; 2], owner: Option<Kind>, waiting: Vec<Kind>, area: Option<[f64; 4]>, threads: Vec<JoinHandle<()>>, gone: bool }
 
 struct Inner { game: Arc<dyn Game>, marks: Arc<Marks>, emit: Emit, ocr: Arc<Ocr>, all: Mutex<All>, wake: Condvar, rest: Later, /** The last read of every label. Kept as long as the reader. */ last: Arc<Mutex<Option<Arc<Labels>>>>, listening: AtomicBool, /** Shorter in tests. */ minute: Duration, /** How many times as often it looks, in tests. */ faster: u32 }
@@ -89,7 +95,7 @@ pub struct Seen { pub sig: Option<String>, pub lines: Option<Vec<String>>, pub d
 impl Scans {
     pub fn new(game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, minute: Duration, faster: u32, marks: Arc<Marks>) -> Scans {
         let now = Instant::now();
-        let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, ends: None, run: 0, hidden: 0, due: now, in_frame: false, soon: false, why: None, again: false, told: None, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
+        let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, essences: false, ends: None, run: 0, hidden: 0, due: now, in_frame: false, soon: false, why: None, again: false, told: None, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
         let all = Mutex::new(All { scans: KINDS.map(one), owner: None, waiting: vec![], area: None, threads: vec![], gone: false });
         let (reader, last) = (ocr.clone(), Arc::<Mutex<Option<Arc<Labels>>>>::default());
         let old = last.clone();
@@ -98,14 +104,15 @@ impl Scans {
 
     pub fn marks(&self) -> Arc<Marks> { self.0.marks.clone() }
 
-    pub fn start(&self, kind: Kind, auto: bool, once: bool) -> Result<Value, String> {
+    /// `essences`: a single look of the Expedition Solver's finds those labels too.
+    pub fn start(&self, kind: Kind, auto: bool, once: bool, essences: bool) -> Result<Value, String> {
         let me = &self.0;
         me.check()?;
         let mut all = me.all.lock().anyway();
         let s = &mut all.scans[kind as usize];
         // Started to watch from here on, a single look no longer ends at a click or by itself.
         let other = s.running && s.once != once;
-        (s.auto, s.once) = (auto, once);
+        (s.auto, s.once, s.essences) = (auto, once, once && essences && kind == Kind::Runeshape);
         if !once { s.ends = None } else if other || !s.running || s.paused { s.ends = Some(Instant::now() + me.nothing()) }
         if !s.running {
             (s.running, s.paused, s.in_frame, s.soon, s.instant) = (true, false, false, false, true);
@@ -142,7 +149,7 @@ impl Scans {
             let s = &all.scans[kind as usize];
             if s.running || all.owner.is_some_and(|o| o != kind) || !self.0.game.active() { return Ok(told(s)) }
         }
-        self.start(kind, true, false)?;
+        self.start(kind, true, false, false)?;
         Ok(told(&self.0.all.lock().anyway().scans[kind as usize]))
     }
     /// Town: stops only what `auto_start` began.
@@ -155,10 +162,15 @@ impl Scans {
         self.0.stop(&mut self.0.all.lock().anyway(), kind, None);
         json!({ "running": false })
     }
-    pub fn reread(&self, kind: Kind) -> Value {
+    pub fn reread(&self, kind: Kind) -> Value { self.again(kind, false) }
+    /// `essences`: at the player's key while it watches, so the essence labels too, this once.
+    pub fn again(&self, kind: Kind, essences: bool) -> Value {
         let mut all = self.0.all.lock().anyway();
         let s = &mut all.scans[kind as usize];
         (s.read, s.empty_at) = (None, None);
+        if essences && kind == Kind::Runeshape && s.running { (s.essences, s.instant, s.due) = (true, true, Instant::now()) }
+        drop(all);
+        if essences { self.0.wake.notify_all() }
         json!({ "ok": true })
     }
     pub fn status(&self, kind: Kind) -> Value {
@@ -193,10 +205,12 @@ impl Scans {
                     if quick && button == 2 { me.send(kind, json!({ "type": "right-click", "at": { "x": (x - b.x) as f64 / b.w as f64, "y": (y - b.y) as f64 / b.h as f64 } })) }
                     // It may close the panel.
                     if quick && button == 1 && s.read.is_some() { me.soon(s) }
+                    if quick && !s.once && s.on_labels() { me.put_away(s) }
                     if s.once { me.stop(&mut all, kind, None) }
                 }
                 // Esc closes the game's panel: its marks go now. Still open
                 // after all: the next frame shows them again. With the app open it's the app's.
+                Input::Key { key: Key::Esc, .. } if quick && s.on_labels() && me.game.focused() => if s.once { me.stop(&mut all, kind, None) } else { me.put_away(s) },
                 Input::Key { key: Key::Esc, .. } if quick && s.read.is_some() && me.game.focused() => {
                     (s.read, s.prev, s.instant) = (None, None, true);
                     s.hidden += 1;
@@ -344,6 +358,12 @@ impl Inner {
     fn kept(&self) -> Duration { 2 * self.minute }
     /// A single look with nothing to show stops after 3 seconds, and 1.5 after what it showed is gone.
     fn nothing(&self) -> Duration { self.minute / 20 }
+    /// Essence labels read while it watches: gone at a click, as a single look's are.
+    fn put_away(&self, s: &mut One) {
+        (s.read, s.prev, s.clean, s.essences) = (None, None, None, false);
+        s.hidden += 1;
+        self.send(s.kind, json!({ "type": "clear" }));
+    }
     fn over(&self, s: &mut One) { if s.once { s.ends = Some(Instant::now() + self.minute / 40) } }
     fn listen(&self, all: &All) { self.listening.store(all.scans.iter().any(|s| s.running && (s.once || s.kind == Kind::Runeshape)), Ordering::Relaxed) }
 
@@ -458,6 +478,7 @@ impl Inner {
         let mut again = std::mem::take(&mut s.again) && s.read.is_some();
         let (hidden, prev, read, filled, clean) = (s.hidden, s.prev.clone(), s.read.clone(), s.filled.clone(), s.clean.take());
         let told = s.told.as_ref().and_then(|t| t.1.clone());
+        let essences = s.essences;
         let area = all.area;
         drop(all);
 
@@ -468,7 +489,7 @@ impl Inner {
             Rect { x, y: 0, w: b.w.min(mouse.0 + half) - x, h: b.h }
         };
         let first = instant || prev.as_ref().is_some_and(|p| p.starts_with("c:"));
-        let window = View { mouse, size: (b.w, b.h), area, first, crop };
+        let window = View { mouse, size: (b.w, b.h), area, first, essences, crop };
         let new = |sig: &Option<String>| sig.is_some() && *sig != read && *sig != filled;
         let mut hidden_marks = None;
         // Looked at as it is, our marks' places filled: only a picture without any is read.
@@ -507,6 +528,8 @@ impl Inner {
             return all;
         }
         s.clean = clean;
+        // While it watches, they're looked for once, and on while they're there.
+        if !s.once && essences && !matches!(&seen, Ok((f, ..)) if f.sig.as_ref().is_some_and(|g| g.starts_with("e:"))) { s.essences = false }
         let (seen, picture) = match seen {
             Ok(seen) => seen,
             Err(e) => {
@@ -577,7 +600,19 @@ impl Inner {
             if let Some(seen) = self.reading(|r| combos(&c.img, there, v.size, &look(marked, 0), r))? { return Ok((seen, Some(c), marked)) }
         }
         let (c, marked) = shot(v.crop)?;
-        let seen = self.reading(|r| if v.first { others(&c.img, &look(marked, 0), r) } else { runeshape(&c.img, &look(marked, 0), v.area, r) })?;
+        let seen = self.reading(|r| {
+            let mut look = look(marked, 0);
+            // Labels read already stay while they're there. A click puts them away before a panel opens.
+            let theirs = v.essences && last_read.is_some_and(|s| s.starts_with("e:"));
+            if theirs && let Some(seen) = labels(&c.img, &look, r) { return seen }
+            let seen = if v.first { others(&c.img, &look, r) } else { runeshape(&c.img, &look, v.area, r) };
+            // What Expedition's own readers found, or wait for, comes first.
+            let its = seen.data.is_some() || seen.sig.is_some() && seen.lines.is_none();
+            if its || theirs || !v.essences { return seen }
+            // Read as an island's and wasn't one: it held still already.
+            look.instant |= seen.lines.is_some();
+            labels(&c.img, &look, r).unwrap_or(seen)
+        })?;
         Ok((seen, Some(c), marked))
     }
 
@@ -659,7 +694,7 @@ impl Tiles {
 fn texts(told: Option<&Value>, (w, h): (i32, i32)) -> Vec<Rect> {
     let Some(d) = told else { return vec![] };
     let of = |list: &str, at: &'static str| d[list].as_array().into_iter().flatten().map(move |l| &l[at]);
-    of("rows", "textRect").chain(of("lines", "rect")).chain(d.get("rect")).filter_map(|p| {
+    of("rows", "textRect").chain(of("lines", "rect")).chain(d["labels"].as_array().into_iter().flatten().flat_map(|l| l["lines"].as_array()).flatten().map(|l| &l["rect"])).chain(d.get("rect")).filter_map(|p| {
         let n = |k: &str, by: i32| p[k].as_f64().map(|v| round(v * by as f64));
         Some(Rect { x: n("x", w)?, y: n("y", h)?, w: n("width", w)?, h: n("height", h)? })
     }).collect()
@@ -683,6 +718,32 @@ pub fn essence(img: &Image, look: &Look, read: rumour::Read) -> Seen {
     let Some(found) = tooltip::hovered(img, look, true) else { return Seen::default() };
     let lines = found.lines.map(|l| read(&l.into_iter().map(|(l, _)| l).collect::<Vec<_>>()).into_iter().filter(|t| t.len() > 2).collect());
     Seen { sig: Some(found.sig), lines, data: None }
+}
+
+/// Every essence label on the window, wherever the mouse is: each line's text and place.
+/// None: no label. One that names no essence is read once, then left alone. What was read stays while its labels
+/// stand where they did; once one moved it's gone, and read anew when it stands still.
+pub fn labels(img: &Image, look: &Look, read: rumour::Read) -> Option<Seen> {
+    let tips = tooltip::all(img);
+    let sig = |tips: &[tooltip::Tip]| "e:".to_string() + &tips.iter().map(|t| format!("{},{}", round(t.at.0), round(t.at.1))).collect::<Vec<_>>().join("|");
+    let stand = |was: &str| was.strip_prefix("e:").is_some_and(|was| {
+        let near = |x: f64, y: f64| tips.iter().any(|t| (t.at.0 - x).hypot(t.at.1 - y) <= look.ref_h as f64 / 120.);
+        !was.is_empty() && was.split('|').all(|p| p.split_once(',').and_then(|(x, y)| Some(near(x.parse().ok()?, y.parse().ok()?))) == Some(true))
+    });
+    let same = |s: Option<&str>| s.filter(|s| stand(s)).map(|s| Seen { sig: Some(s.into()), ..Default::default() });
+    if let Some(seen) = same(look.last_read) { return Some(seen) }
+    if tips.is_empty() { return None }
+    if !look.instant && !look.stable.is_some_and(stand) { return Some(Seen { sig: Some(sig(&tips)), ..Default::default() }) }
+    let all = sig(&tips);
+    let mut texts = read(&tips.iter().flat_map(|t| t.lines.iter().map(Line::clone)).collect::<Vec<_>>()).into_iter();
+    let read: Vec<(tooltip::Tip, Vec<String>)> = tips.into_iter().map(|t| { let n = t.lines.len(); (t, texts.by_ref().take(n).collect()) }).collect();
+    let (tips, said): (Vec<_>, Vec<_>) = read.into_iter().filter(|(_, said)| said.iter().any(|l| l.to_lowercase().contains("essence of"))).unzip();
+    if tips.is_empty() { return Some(Seen { sig: Some(all), lines: Some(vec![]), data: None }) }
+    let labels: Vec<Value> = tips.iter().zip(said).map(|(t, said)| json!({
+        "at": { "x": t.at.0 / img.w as f64, "y": t.at.1 / img.h as f64 },
+        "lines": said.iter().zip(&t.places).map(|(text, r)| json!({ "text": text, "rect": part(*r, img.w, img.h) })).collect::<Vec<_>>(),
+    })).collect();
+    Some(Seen { sig: Some(sig(&tips)), lines: Some(vec!["essences".into()]), data: Some(json!({ "kind": "essences", "labels": labels })) })
 }
 
 fn part(r: Rect, w: i32, h: i32) -> Value {

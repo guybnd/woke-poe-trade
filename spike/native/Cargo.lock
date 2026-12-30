@@ -7748,6 +7748,7 @@ dependencies = [
  "serde_json",
  "woke-base",
  "woke-net",
+ "woke-pictures",
  "woke-screen",
  "woke-settings",
  "woke-ui",
