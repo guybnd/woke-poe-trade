@@ -2,7 +2,7 @@
 //! show, so you can try a craft, undo, and go on. The random numbers come from
 //! outside, in the same order as today's app takes them.
 use crate::actions::{Action, Does, Group, Omen, Op, does};
-use crate::engine::{bone_replaces, INFUSED, cleared_rarity, emotion_pairs, essence_outcome, essence_sides, first_of_each, free, limits, markable, outcome, PUTREFIED, putrefied, rolls_of};
+use crate::engine::{bone_replaces, INFUSED, cleared_rarity, emotion_pairs, essence_outcome, essence_sides, first_of_each, free, limits, markable, fluxed, outcome, PUTREFIED, putrefied, rolls_of};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Gone, ItemMod, Mark, Marked, Rarity, Veil};
 use crate::metamods::{kept, metamods, sides_text};
@@ -235,6 +235,14 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             })
         }
         Op::Values => Some(Pressed { item: divined(item, rnd), note: format!("Rerolled every number within its tier{}", kept_note(item)), odds: "Each number anywhere in its tier".into() }),
+        Op::Flux => {
+            let at = one(&check.removes, rnd).0;
+            let new = fluxed(item, pool, at, a.element?)?;
+            let (was, mut next) = (&item.mods[at], item.clone());
+            next.mods[at] = ItemMod { crafted: was.crafted, desecrated: was.desecrated, ..rolled_mod(&new, rnd) };
+            let note = format!("Turned {} into {}", mod_text(was), mod_text(&next.mods[at]));
+            Some(Pressed { item: next, note, odds: format!("1 in {}", check.removes.len()) })
+        }
         Op::Fracture => {
             let at = one(&check.removes, rnd).0;
             let mut next = CraftItem { fractured: true, ..item.clone() };

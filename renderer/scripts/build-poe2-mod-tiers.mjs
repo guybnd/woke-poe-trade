@@ -35,6 +35,8 @@
 //       ladder. tier: 1 is the best (highest level) of its ladder here (gen,
 //       family and mod id stem), as the game's advanced copy numbers it;
 //       tiers: how many the ladder has.
+//     not: [tags, rows]: a base with all these tags (comma separated) can't roll
+//       these rows of mods (a fire wand: no cold spell mods); only where one does
 //     essence: [gen, family, level, text, essence name]
 //     alloy: [gen, family, level, text, alloy name]: the alloys' mods, the
 //       same shape (only kinds an alloy goes on)
@@ -178,7 +180,7 @@ export function weightOf (dropChance) {
 // in PoE 2's data, and the base tags that pick this kind among the class's
 // (armour by attribute). A jewel kind is one base. without: bases with this
 // tag are another kind's. weightsFrom: a kind poe2db has no page for takes
-// the weights of this one's.
+// the weights of this one's, or of the first of these that has the mod's.
 //
 // The app (assets/data/poe2/mod-tiers.ts kindOf) tries a class's tagged kinds
 // first, then its kind without a tag.
@@ -189,6 +191,7 @@ export const KINDS = {
   Belts: { cls: 'Belt' },
   ...Object.fromEntries([...ARMOUR, 'str_dex_int'].map(a => [`Body_Armours_${a}`, { cls: 'Body Armour', tag: `${a}_armour` }])),
   ...Object.fromEntries(ARMOUR.map(a => [`Boots_${a}`, { cls: 'Boots', tag: `${a}_armour` }])),
+  Boots_str_dex_int: { cls: 'Boots', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Boots_${a}`) },
   Bows: { cls: 'Bow' },
   Bucklers: { cls: 'Buckler', without: 'str_dex_armour' },
   // Runemastered Venerable Defender: a str/dex buckler, which rolls str/dex armour mods.
@@ -204,7 +207,9 @@ export const KINDS = {
   Flails: { cls: 'Flail' },
   Foci: { cls: 'Focus' },
   ...Object.fromEntries(ARMOUR.map(a => [`Gloves_${a}`, { cls: 'Gloves', tag: `${a}_armour` }])),
+  Gloves_str_dex_int: { cls: 'Gloves', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Gloves_${a}`) },
   ...Object.fromEntries(ARMOUR.map(a => [`Helmets_${a}`, { cls: 'Helmet', tag: `${a}_armour` }])),
+  Helmets_str_dex_int: { cls: 'Helmet', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Helmets_${a}`) },
   Life_Flasks: { cls: 'LifeFlask' },
   Mana_Flasks: { cls: 'ManaFlask' },
   One_Hand_Axes: { cls: 'One Hand Axe' },
@@ -344,7 +349,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     // Weights: poe2db's, by mod id. A mod it can't weigh borrows the nearest
     // known weight of its ladder (flagged) where the page has weights; on a
     // page without any (flasks, charms, jewels, some weapons) it's 0, unknown.
-    const w = weights(kind) ?? (def.weightsFrom ? weights(def.weightsFrom) : null)
+    const w = weights(kind) ?? firstWeights([def.weightsFrom ?? []].flat().map(weights))
     // The game files decide where a mod rolls: a weight poe2db gives as 0 (or
     // can't give) counts as unknown, not as "doesn't roll".
     for (const m of mods) {
@@ -360,6 +365,13 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
         .sort((a, b) => Math.abs(a[2] - m[2]) - Math.abs(b[2] - m[2]))
       if (weighted && kin.length) { m[5] = kin[0][5]; m.push(1); guessed++ } else m[5] = 0
     }
+    // The bases with tags of their own that keep some of these mods off them: a
+    // Volatile Wand (fire) has no_cold_spell_mods. Which rows, by those tags.
+    const shared = [...tagSets[0].tags].filter(t => tagSets.every(s => s.tags.has(t)))
+    const not = tagSets.map(t => [
+      [...t.tags].filter(x => !shared.includes(x)).sort().join(','),
+      mods.flatMap((m, i) => t.domain !== raw.mods[ids.get(m)].domain || spawn(raw.mods[ids.get(m)], t.tags) > 0 ? [] : [i])
+    ]).filter(([own, off]) => own && off.length)
     // One row per essence (or alloy) and wording. Essences and alloys share
     // the game's table; each gets its own list.
     const fromTable = (named) => {
@@ -399,7 +411,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
       for (const r of own) { pools.push([...r, words.id(p.name)]); poolIds.push(ids.get(r)) }
     }
     modIds[kind] = [...new Set([...[...mods, ...essence, ...alloy, ...desecrated, ...otherworldly].map(r => ids.get(r)), ...poolIds])]
-    classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, essence, desecrated, ...(otherworldly.length ? { otherworldly } : {}), ...(pools.length ? { pools } : {}), ...(alloy.length ? { alloy } : {}) }
+    classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, ...(not.length ? { not } : {}), essence, desecrated, ...(otherworldly.length ? { otherworldly } : {}), ...(pools.length ? { pools } : {}), ...(alloy.length ? { alloy } : {}) }
   }
   return { texts: texts.list, words: words.list, classes, guessed, missing, modIds }
 }
@@ -419,6 +431,12 @@ export function pageWeights (html) {
     for (const key of keys) if (!(out.get(key) > 0)) out.set(key, w)
   }
   return out
+}
+
+// The first of these kinds' weights that has the mod's; null: none has a page.
+export function firstWeights (maps) {
+  const all = maps.filter(Boolean)
+  return all.length ? { get: key => all.map(m => m.get(key)).find(w => w > 0) } : null
 }
 
 // poe2db's weights for one kind, falling back on the previous file's own
@@ -486,7 +504,7 @@ async function main () {
     pages.set(kind, pageWeights(await page(def.page ?? kind)))
   }
   const previous = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
-  const pageOf = kind => pages.get(kind) ?? (KINDS[kind]?.weightsFrom ? pages.get(KINDS[kind].weightsFrom) : null)
+  const pageOf = kind => pages.get(kind) ?? firstWeights([KINDS[kind]?.weightsFrom ?? []].flat().map(k => pages.get(k)))
   const built = buildPoe2ModTiers(raw, kind => keepWeights(pageOf(kind), previous, kind))
   if (built.missing.length) throw new Error(`no bases for ${built.missing.join(', ')}: has an item class or tag changed?`)
   const file = {

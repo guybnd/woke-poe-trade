@@ -15,6 +15,8 @@ pub fn rail_for<'a>(i: &CraftItem, actions: &'a [Action]) -> Vec<&'a Action> {
             Op::Architect => i.corrupted,
             Op::Cultivate | Op::Sacrifice | Op::Siphon => i.corrupted && (a.classes.is_none() || fits),
             Op::Infuse => !i.locked() && fits,
+            // Only with a resistance on it to turn.
+            Op::Flux => !i.locked() && i.mods.iter().any(|m| m.lines.iter().any(|l| l.contains("Resistance"))),
             Op::Volatile => !i.locked() && !i.class.ends_with("Jewels"),
             // The metal, hide or gold for this gear (Crimson ones up to item level 35), its Bloodvials.
             Op::Forgemark => !i.finished() && fits && a.max_level.is_none_or(|m| i.level <= m),

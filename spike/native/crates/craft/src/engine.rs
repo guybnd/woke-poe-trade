@@ -263,6 +263,22 @@ fn class_word(item: &CraftItem) -> &str { if item.class.is_empty() { "this item"
 fn ranged(line: &str) -> bool { re!(r"[0-9]\(-?[0-9.]+--?[0-9.]+\)").is_match(line) }
 /// Why no currency changes a locked item.
 fn stuck(item: &CraftItem) -> &'static str { if item.sanctified { "The item is sanctified: no currency changes it." } else { "The item is corrupted: no currency changes it." } }
+/// The modifier a flux makes of the one at this place: the same words with its element, at the same tier.
+/// Chaos Resistance has six tiers to the others' eight (Craft of Exile's list of equivalents).
+pub fn fluxed(item: &CraftItem, pool: &ModPool, at: usize, to: &str) -> Option<Arc<CraftMod>> {
+    let m = &item.mods[at];
+    let own = m.data.as_ref().filter(|_| !m.fractured && !m.unrevealed && !m.unique)?;
+    let from = ["Fire", "Cold", "Lightning"].into_iter().find(|e| *e != to && own.words.contains(e))?;
+    if !re!(r"^[^\n]*(?:Fire|Cold|Lightning)(?: and Chaos)? Resistances?$").is_match(&own.words) || own.words.matches(from).count() != 1 { return None }
+    let words = if to == "Chaos" && own.words.contains(" and Chaos") { return None } else { own.words.replace(from, to) };
+    let mut same: Vec<&Arc<CraftMod>> = pool.all().filter(|x| x.side == m.side && *x.words == *words).collect();
+    same.sort_by_key(|x| x.level);
+    let step = (own.tiers - own.tier).max(0) as usize;
+    let step = if same.len() == 6 && own.tiers == 8 { [0, 1, 2, 3, 3, 4, 4, 5][step.min(7)] } else { step };
+    let new = same.get(step.min(same.len().checked_sub(1)?))?;
+    let taken = item.mods.iter().enumerate().any(|(i, x)| i != at && x.data.as_ref().is_some_and(|d| new.clashes(d.families())));
+    (!taken).then(|| (*new).clone())
+}
 /// An Omen of Putrefaction's "up to 6 Unrevealed modifiers", also with a rune that gives more room.
 pub const PUTREFIED: i32 = 6;
 /// The item as an Omen of Putrefaction leaves it for its unrevealed mods: only the fractured ones still on.
@@ -495,6 +511,15 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             o.removes = each_as_likely(&(0..item.mods.len()).filter(|&i| !item.mods[i].desecrated).collect::<Vec<_>>());
             o.mode = Mode::None;
             o.notes.push("Locks one of these in place (listed with its chance of being the one).".into());
+            o
+        }
+        Op::Flux => {
+            let to = action.element.unwrap_or("");
+            let can: Vec<usize> = (0..item.mods.len()).filter(|&i| fluxed(item, pool, i, to).is_some()).collect();
+            if can.is_empty() { return o.refuse(format!("No resistance modifier it can turn to {to}.")) }
+            o.removes = each_as_likely(&can);
+            o.mode = Mode::None;
+            o.notes.push(format!("Turns one of these into {to} Resistance of the same tier{}, freshly rolled. Left out: one whose {to} twin is on already.", if to == "Chaos" { " or the nearest" } else { "" }));
             o
         }
         Op::Essence => o.refuse("Pick an essence from the essence list."),

@@ -1,0 +1,1 @@
+- **Craft (PoE 2):** wands and staves of one element no longer offer other elements' mods, Grasping Mail also lists the ring mods it can roll, Grand Visage, Grand Cuisses and Grand Manchettes can be crafted on, and the four resistance fluxes are there.

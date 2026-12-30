@@ -26,7 +26,8 @@ pub fn read_copy(text: &str, parsed: &ParsedItem, file: &ModFile) -> Result<(Cra
     let item = read_item(file.game, text, parsed, file);
     // A unique has no mod list (its mods are its own): Divine, Vaal and the like still work.
     if item.kind.is_none() && item.rarity != Rarity::Unique { return Err(item.class) }
-    let pool = ModPool::new(item.kind.as_deref().unwrap_or(""), file);
+    let rings = implicit_lines(text, false).iter().any(|l| l == "Can roll Ring Modifiers");
+    let pool = ModPool::of_base(item.kind.as_deref().unwrap_or(""), file, parsed.info.tags.as_deref().unwrap_or(&[]), rings);
     let mut item = item.matched(&pool);
     if takes_anoint(&item.class) { item.anoints = anoint_lines(text) }
     // A corrupted copy's enchantments: two make it twice corrupted.

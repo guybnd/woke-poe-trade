@@ -403,6 +403,12 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     p.hand("the Ancients", |r| r.click("omen-Omen of the Ancients"), |b| b.omens.iter().any(|o| o.1));
     p.makes("chance", |r| r.click("use"));
     p.r.shot("chance-after");
+    // A flux on a ring with three resistances: the ones it can turn are marked.
+    p.copy(include_str!("../../../../../testing/fixtures/poe2/RareRingResLife.txt"));
+    p.hand("a flux", |r| r.click("orb-flux-chaos"), |b| b.held);
+    p.r.shot("flux-held");
+    p.makes("turned", |r| r.click("use"));
+    p.r.shot("flux-after");
 }
 pub fn main() {
     let mut args = std::env::args().skip(1);
