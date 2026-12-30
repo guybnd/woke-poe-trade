@@ -27,7 +27,7 @@ pub fn keys(all: &str) -> Div {
     div().flex().flex_none().items_center().gap(px(3.)).children(all.split('+').map(str::trim).filter(|k| !k.is_empty()).map(|k| div().px(px(5.)).border_1().border_b_2().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).num(XS).line_height(px(14.)).text_color(FG).child(key_label(k).to_string())))
 }
 /// One of the game's coins, a little brighter under the mouse.
-pub(crate) fn coin_of(art: &'static str, size: f32) -> Div {
+pub fn coin_of(art: &'static str, size: f32) -> Div {
     let set = crate::look::worn();
     div().flex_none().size(crate::look::tall(size)).child(canvas(|b, w, _| w.insert_hitbox(b, HitboxBehavior::Normal), move |b, hit, w, _| {
         if let Some(img) = set.get(art) { crate::art::whole(w, &img, b) }

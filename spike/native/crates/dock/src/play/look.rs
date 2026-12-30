@@ -91,12 +91,10 @@ pub struct Shown { pub id: Id, pub look: Look }
 /// An icon, and those whose cards are inside its own.
 pub struct Group<'a> { pub host: &'a Shown, pub extras: Vec<&'a Shown> }
 
-/// Icons in their order, `into` ones folded into their host when it's there.
+/// Icons in the order they come in, `into` ones folded into their host when it's there.
 pub fn groups<'a>(shown: &'a [Shown], pinned: impl Fn(Id) -> bool) -> Vec<Group<'a>> {
     let folded = |s: &Shown| s.look.into.as_deref().is_some_and(|h| shown.iter().any(|o| o.id == h && o.look.into.is_none()));
-    let mut hosts: Vec<&Shown> = shown.iter().filter(|s| !folded(s)).collect();
-    hosts.sort_by_key(|s| super::row::order(s.id));
-    hosts.into_iter().map(|host| Group { host, extras: shown.iter().filter(|s| folded(s) && s.look.into.as_deref() == Some(host.id) && !pinned(s.id)).collect() }).collect()
+    shown.iter().filter(|s| !folded(s)).map(|host| Group { host, extras: shown.iter().filter(|s| folded(s) && s.look.into.as_deref() == Some(host.id) && !pinned(s.id)).collect() }).collect()
 }
 
 /// The icons the page keeps, with their lines.

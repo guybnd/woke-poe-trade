@@ -35,6 +35,21 @@ pub fn dock(ask: &Ask, window: &mut Window, cx: &mut App) -> AnyView {
     dock.into()
 }
 
+/// The icon row with a few icons in it: with the overlay open, or while you play.
+pub fn icon_row(ask: &Ask, open: bool, cx: &mut App) -> AnyView {
+    let game = if ask.poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
+    let mut s = woke_settings::Settings::new(game, woke_settings::Book::of(game).default.clone());
+    s.value["woke"]["setupDone"] = true.into();
+    cx.new(|cx| {
+        let s = Rc::new(RefCell::new(s));
+        let mut p = woke_dock::play::Play::new(s.clone(), 0., cx);
+        p.state(true, open, false, cx);
+        let facts = woke_dock::play::facts::Facts::of(game);
+        let icon = |id: &str, title: &str, badge: Option<&str>| { let i = facts.icons.get(id); serde_json::json!({ "id": id, "title": title, "show": true, "badge": badge, "icon": i.map(|i| i.fa.clone()), "art": i.and_then(|i| i.art.clone()) }) };
+        p.from_page(serde_json::json!({ "icons": [icon("trade", "Trades", Some("2")), icon("boss-runs", "Boss runs", None), icon("market", "Market movers", None), icon("regex-library", "Regex library", None)] }), cx);
+        p
+    }).into()
+}
 /// The icon row while the overlay is open, with a note in each of its places.
 pub fn notes(ask: &Ask, cx: &mut App) -> AnyView {
     use woke_dock::play::notes::{Own, Place};

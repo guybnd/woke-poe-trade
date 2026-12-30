@@ -37,6 +37,17 @@ impl<'a> Row<'a> {
     pub fn peeks(&self, id: &str) -> bool { self.all_peeks() && !self.lists("noPeek", id) }
     pub fn message_ms(&self) -> f64 { self.0["messageSeconds"].as_f64().unwrap_or(MESSAGE_SECONDS) * 1000. }
     pub fn until(&self, id: &str) -> Option<f64> { self.0["dismissed"][id].as_f64() }
+    /// How much bigger than M the icons are.
+    pub fn zoom(&self) -> f32 { woke_settings::dock::zoom_of(self.0["size"].as_str()) }
+    pub fn size(&self) -> &str { self.0["size"].as_str().unwrap_or("m") }
+    /// Pale while you play, until the mouse is near.
+    pub fn fades(&self) -> bool { self.0["fade"] != false }
+    /// Where it stands among the others. One the player's own order doesn't know, of a newer version, comes last.
+    pub fn rank(&self, id: &str) -> usize { self.0["order"].as_array().and_then(|l| l.iter().position(|x| x == id)).unwrap_or(ORDER.len() + order(id)) }
+    /// The player wants it where they are now. Before the log says where that is, it's there.
+    pub fn wanted_in(&self, id: &str, z: &Zone) -> bool { z.kind.is_none() || !self.lists(if z.at_home() { "noTown" } else { "noMaps" }, id) }
+    /// No messages until then: the row's bell.
+    pub fn quiet_until(&self) -> Option<f64> { self.0["quietUntil"].as_f64() }
     pub fn tip_closed(&self, id: &str) -> bool { self.lists("closedTips", id) }
 }
 
@@ -62,6 +73,16 @@ pub fn set_place(s: &mut Settings, x: f64, y: f64) {
     d.as_object_mut().unwrap().remove("centred");
     d["x"] = round(x, 97.).into();
     d["y"] = round(y, 96.).into();
+}
+pub fn set(s: &mut Settings, key: &str, to: Value) { own(s)[key] = to }
+/// Dragged to just before that one, or after it.
+pub fn move_icon(s: &mut Settings, id: &str, by: &str, after: bool) {
+    let mut all = ORDER.to_vec();
+    { let row = Row::of(s); all.sort_by_key(|i| row.rank(i)); }
+    let Some(id) = all.iter().position(|i| *i == id).map(|i| all.remove(i)) else { return };
+    let Some(at) = all.iter().position(|i| *i == by) else { return };
+    all.insert(at + usize::from(after), id);
+    own(s)["order"] = json!(all);
 }
 pub fn flip(s: &mut Settings) { let v = Row::of(s).place().vertical; own(s)["vertical"] = (!v).into() }
 pub fn set_peeks(s: &mut Settings, id: &str, on: bool) { list(s, "noPeek", id, !on) }

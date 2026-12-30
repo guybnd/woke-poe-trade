@@ -56,6 +56,10 @@ fn view(what: &str) -> Option<View> {
         "dock" => screen(dock::dock),
         #[cfg(feature = "dock")]
         "notes" => screen(|a, _, cx| dock::notes(a, cx)),
+        #[cfg(feature = "dock")]
+        "icon-row" => screen(|a, _, cx| dock::icon_row(a, true, cx)),
+        #[cfg(feature = "dock")]
+        "icon-row-playing" => screen(|a, _, cx| dock::icon_row(a, false, cx)),
         "outline" => View { make: outline::view, size: (720., 420.), inner: None, screen: false },
         #[cfg(feature = "map-mods")]
         "map-mods" => tool(tools::map_mods),

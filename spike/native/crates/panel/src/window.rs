@@ -111,7 +111,7 @@ impl Render for Panel {
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.back_out(w, cx) {}
                 // Out of the box typed in first; the next one closes the check.
                 else if w.context_stack().iter().any(|c| c.contains("Field")) { w.blur(cx) } else { cx.propagate() }))
-            .capture_any_mouse_down(cx.listener(|this, e, w, cx| { this.before_changes(); this.press_beside(e, w, cx) }))
+            .capture_any_mouse_down(cx.listener(|this, e, w, cx| { this.tooltip.slid = false; this.before_changes(); this.press_beside(e, w, cx) }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .children(self.drag_beyond(cx))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))

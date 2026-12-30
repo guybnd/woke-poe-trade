@@ -168,17 +168,14 @@ impl Panel {
         let (slides, exact) = (numbers && row.reach.is_some(), row.exact);
         let line = match id {
             LineId::Row(row) => line
-                // With Alt a click only keeps the tooltip of what it is on.
-                .on_click(cx.listener(move |this, e: &ClickEvent, w, cx| if !(e.modifiers().alt && w.tooltip_kept()) && !this.under_bar(id, e.position()) { this.tip_click(row, e.modifiers().control, cx) }))
                 .on_mouse_move(cx.listener(move |this, e, _, cx| this.sweep(row, e, cx)))
                 .on_mouse_down(MouseButton::Middle, cx.listener(move |this, e: &MouseDownEvent, _, cx| if !this.under_bar(id, e.position) { cx.stop_propagation(); this.tip_exclude(row, cx) })),
-            LineId::Head(n) => line.on_click(cx.listener(move |this, e: &ClickEvent, _, cx| if !this.dragged() && !this.under_bar(id, e.position()) { this.switch_num(n, cx) })),
             LineId::Added(at) => line
-                .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| if !this.dragged() && !this.under_bar(id, e.position()) { this.click_added(at, e.modifiers().control, cx) }))
                 .on_mouse_down(MouseButton::Middle, cx.listener(move |this, e: &MouseDownEvent, _, cx| if !this.under_bar(id, e.position) { cx.stop_propagation(); this.exclude_added(at, cx) })),
-            LineId::Group(_) => line,
+            LineId::Head(_) | LineId::Group(_) => line,
         };
-        line.on_mouse_move(cx.listener(move |this, e: &gpui::MouseMoveEvent, _, cx| if !this.under_bar(id, e.position) { this.mouse_at(id, false, cx) }))
+        line.on_click(cx.listener(move |this, e: &ClickEvent, w, cx| if !this.under_bar(id, e.position()) { this.click_line(id, e, w, cx) }))
+            .on_mouse_move(cx.listener(move |this, e: &gpui::MouseMoveEvent, _, cx| if !this.under_bar(id, e.position) { this.mouse_at(id, false, cx) }))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if !on { this.mouse_left(id, false, cx) }))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 if std::mem::take(&mut this.tooltip.on_bar) || this.under_bar(id, e.position) || e.modifiers.control || e.modifiers.shift { return }
@@ -196,6 +193,17 @@ impl Panel {
     /// The mouse is on a line, or on the part of its bar that `hangs` over the next one.
     fn mouse_at(&mut self, id: LineId, hangs: bool, cx: &mut Context<Self>) { if self.tooltip.at.replace((id, hangs)) != Some((id, hangs)) { cx.notify() } }
     fn mouse_left(&mut self, id: LineId, hangs: bool, cx: &mut Context<Self>) { if self.tooltip.at == Some((id, hangs)) { self.tooltip.at = None; cx.notify() } }
+    /// A click on a line, or on its bar: a drag that ends there is none.
+    fn click_line(&mut self, id: LineId, e: &ClickEvent, w: &Window, cx: &mut Context<Self>) {
+        if self.dragged() || self.tooltip.slid { return }
+        match id {
+            // With Alt a click only keeps the tooltip of what it is on.
+            LineId::Row(row) => if !(e.modifiers().alt && w.tooltip_kept()) { self.tip_click(row, e.modifiers().control, cx) },
+            LineId::Head(n) => self.switch_num(n, cx),
+            LineId::Added(at) => self.click_added(at, e.modifiers().control, cx),
+            LineId::Group(_) => {}
+        }
+    }
     /// There the bar of the line above is over this one.
     fn under_bar(&self, id: LineId, at: gpui::Point<Pixels>) -> bool { self.tooltip.low.get().is_some_and(|(of, b)| of != id && b.contains(&at)) }
 
@@ -261,7 +269,8 @@ impl Panel {
             let (ink, edge) = if v.is_some() { (FRAME_HI, GOLD_HI) } else { (c(0x2a2114), FRAME_HI) };
             let el = div().marked(gpui::SharedString::from(format!("{name} {end:?}"))).absolute().left(relative(k as f32)).ml(px(-8.)).top(px(-HANGS + 1.)).w(px(16.)).h(px(2. * HANGS)).pt(px(2.)).flex().justify_center().cursor(woke_ui::cursors::NUMBER).group("tip-handle")
                 .child(div().w(px(6.)).h(px(9.)).rounded(px(2.)).border_1().border_color(edge).bg(ink).group_hover("tip-handle", |s| s.bg(GOLD_HI)))
-                .on_mouse_down(MouseButton::Left, cx.listener(take.clone())).on_mouse_down(MouseButton::Right, cx.listener(take)).on_click(|_, _, cx| cx.stop_propagation());
+                .on_mouse_down(MouseButton::Left, cx.listener(take.clone())).on_mouse_down(MouseButton::Right, cx.listener(take))
+                .on_click(cx.listener(move |this, e: &ClickEvent, w, cx| this.click_line(id, e, w, cx)));
             motion.shifts((name.clone(), end as usize), rail, held, el).into_any_element()
         }).collect();
         let bar = track.clone();
@@ -288,7 +297,8 @@ impl Panel {
         let below = div().marked(gpui::SharedString::from(format!("{name} below"))).absolute().left(px(-8.)).right(px(-8.)).top(px(HANGS + 1.)).bottom_0()
             .child(canvas(move |b, _, _| low.set(Some((id, b))), |_, _, _, _| ()).absolute().size_full())
             .on_mouse_move(cx.listener(move |this, _, _, cx| this.mouse_at(id, true, cx))).on_hover(cx.listener(move |this, on: &bool, _, cx| if !on { this.mouse_left(id, true, cx) }))
-            // No line hears a press here.
+            // Neither line hears a press here, but a click is on the bar's own.
+            .on_click(cx.listener(move |this, e: &ClickEvent, w, cx| this.click_line(id, e, w, cx)))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, _| this.tooltip.on_bar = false)).on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, _| this.tooltip.on_bar = false));
         let whole = div().relative().size_full().child(below).child(rail).into_any_element();
         // Over the next line, but no further than the window's own list goes.

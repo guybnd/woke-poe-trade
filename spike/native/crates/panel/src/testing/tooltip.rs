@@ -138,10 +138,17 @@ fn a_drag_goes_past_the_items_own_tier(cx: &mut TestAppContext) {
         o.cx.simulate_mouse_move(low.center(), None, NONE);
         draw(&mut o);
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.tooltip.at), Some((LineId::Row(id), true)), "{game:?}");
-        // A click there is on neither line, and a drag through it is one all the way.
+        // A click there is on its own line, a middle one on neither, and a drag through it is one all the way.
         let (picked, was) = (asked(&o), min(&o, id));
-        for button in [MouseButton::Left, MouseButton::Middle] { click(&mut o, low.center(), button) }
+        click(&mut o, low.center(), MouseButton::Middle);
         assert_eq!(asked(&o), picked, "{game:?}");
+        let off = |o: &Open| o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled);
+        let again = |o: &mut Open| { assert!(off(o), "{game:?}: a click on its bar lets the line go"); let at = words(line(o, id)); click(o, at, MouseButton::Left); assert_eq!(asked(o), picked, "{game:?}: only that line") };
+        click(&mut o, low.center(), MouseButton::Left);
+        again(&mut o);
+        // Nor does it matter that the mouse shakes a little.
+        drag(&mut o, low.center(), low.center() + point(px(2.), px(0.)), MouseButton::Left);
+        again(&mut o);
         let left = low.center() - point(px(60.), px(0.));
         drag(&mut o, left, left + point(px(60.), px(1.)), MouseButton::Left);
         assert!(min(&o, id) != was && !o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled), "{game:?}");
@@ -156,10 +163,13 @@ fn a_drag_goes_past_the_items_own_tier(cx: &mut TestAppContext) {
         let (from, wide) = (on_bar.left() + px(8.), on_bar.size.width - px(16.));
         let bar = |k: f64| point(from + wide * k as f32, on_bar.center().y);
         assert!(bar(1.).x < o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]).left(), "{game:?}: the numbers cover none of it");
-        let was = asked(&o);
         let take = bar(reach.at(min(&o, id).unwrap())) + point(px(5.), px(0.));
+        let was = min(&o, id);
         click(&mut o, take, MouseButton::Left);
-        assert_eq!(asked(&o), was, "{game:?}: a press on a handle");
+        assert!(off(&o) && min(&o, id) == was, "{game:?}: a click on a handle");
+        click(&mut o, words(l), MouseButton::Left);
+        o.cx.simulate_mouse_move(words(l), None, NONE);
+        draw(&mut o);
         drag(&mut o, take, bar(1.) + point(px(5.), px(0.)), MouseButton::Left);
         assert_eq!(min(&o, id), Some(reach.hi), "{game:?}");
         // Past the mod's best tier too, and the wheel goes on from there.
