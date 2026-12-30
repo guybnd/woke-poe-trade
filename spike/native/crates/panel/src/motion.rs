@@ -4,7 +4,7 @@
 use super::numbers::NumberBox;
 use super::tooltip::LineId;
 use super::tooltip_tablet::ANY_LINE;
-use gpui::{AnimationExt as _, AnyElement, App, SharedString, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Moving, Pixels, Window, canvas, evenly, fill, linear_color_stop, linear_gradient, point, div, prelude::*, px, relative, size};
+use gpui::{AnimationExt as _, AnyElement, App, BorderStyle, Corners, SharedString, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Moving, Pixels, Window, canvas, evenly, fill, linear_color_stop, linear_gradient, point, div, prelude::*, px, quad, relative, size};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -33,6 +33,16 @@ const TURNS: [fn(f32) -> f32; 10] = [late::<0>, late::<1>, late::<2>, late::<3>,
 pub(crate) type Spot = Rc<Cell<Option<Bounds<Pixels>>>>;
 /// Writes down where the part it is put in stands.
 pub(crate) fn spotted(at: &Spot) -> impl IntoElement + use<> { let at = at.clone(); canvas(move |b, _, _| at.set(Some(b)), |_, _, _, _| ()).absolute().top_0().left_0().size_full() }
+
+/// Round a word that is searched: a bright gold frame, lightly filled, with a soft light round it.
+pub(crate) fn framed(b: Bounds<Pixels>, w: &mut Window) {
+    let round = Corners::all(px(2.));
+    // The light lies under the frame too, and is most of what fills it.
+    w.paint_drop_shadows(b, round, &[shadow(0., 0., 7., 0., ca(0xffc85a, 0.22), false)]);
+    w.paint_quad(quad(b, round, ca(0xd4a64a, 0.10), px(1.), c(0xffcf6a), BorderStyle::Solid));
+}
+/// The frame as a part of the word: it takes no room.
+pub(crate) fn frame() -> AnyElement { canvas(|_, _, _| (), |b, _, w, _| framed(b, w)).absolute().top_0().left_0().size_full().into_any_element() }
 
 /// What a picked line is filled with.
 #[derive(Debug, Clone, Copy, PartialEq)]

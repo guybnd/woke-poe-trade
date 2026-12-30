@@ -1,0 +1,1 @@
+- Price check, item tooltip style: the words you search by, such as the rarity, base, class and Corrupted, now stand in a bright gold frame while they are on, in place of a thin line under them. A base with its class in its name, such as Siege Crossbow, is framed whole.
