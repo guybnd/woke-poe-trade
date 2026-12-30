@@ -35,7 +35,7 @@ function made (game, how, kept) {
     act: async line => { if (line === 'clip') return clip; if (line.startsWith('clip ')) clip = line.slice(5); return line === 'memory' ? `900 ${how === 'holds-much' ? REST.mb + 1 : REST.mb}` : 'true' },
     item: async name => assert.ok(fs.existsSync(path.join(repo, 'testing/fixtures', name)), name),
     key: async k => { assert.ok(keys[k], `the key ${k}`); keys[k]() }, tap: async (_, name) => { assert.ok(places[name], name); taps[name]() },
-    front: async () => front, overlay: async on => { front = !on }, got: async () => { const all = got.join(' '); got = []; return all },
+    front: async () => front, handed: async () => !front, overlay: async on => { front = !on }, got: async () => { const all = got.join(' '); got = []; return all },
     mark: () => { said = [] }, said: line => said.some(l => l.includes(line)),
     place: (_, name) => places[name] ?? null, filters: async () => folder, tidy: async () => 'rested', errors: []
   }

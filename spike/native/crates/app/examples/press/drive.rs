@@ -341,7 +341,7 @@ pub fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::pro
                 mouse(MOUSEEVENTF_LEFTUP, 0);
             }
             "shot" => told = save(&format!("{shots}/{rest}.png")).map_or("none".into(), |at| format!("{} {}", at.x, at.y)),
-            "front" => told = (unsafe { GetForegroundWindow() }.0 as isize == GAME.load(Ordering::SeqCst)).to_string(),
+            "front" => told = match unsafe { GetForegroundWindow() }.0 as isize { 0 => "false: nobody".into(), h => (h == GAME.load(Ordering::SeqCst)).to_string() },
             "leave" => { ask_window(LEAVE); told = (GAME.load(Ordering::SeqCst) == 0).to_string() }
             "enter" => { *TITLE.lock().unwrap() = rest.into(); ask_window(ENTER); told = (GAME.load(Ordering::SeqCst) != 0).to_string() }
             "other" => told = other(),
