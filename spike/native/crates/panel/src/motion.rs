@@ -37,19 +37,33 @@ pub(crate) fn spotted(at: &Spot) -> impl IntoElement + use<> { let at = at.clone
 pub(crate) enum Fill { Wanted, /** One of several will do. */ Any, Not }
 impl Fill {
     fn paint(self, b: Bounds<Pixels>, w: &mut Window) {
-        let (ink, far) = match self { Fill::Wanted => (ca(0xd4a64a, 0.20), 0.02), Fill::Any => (ca(0x3f8f88, 0.28), 0.02), Fill::Not => (ca(0xd23a2a, 0.20), 0.) };
-        w.paint_quad(fill(b, linear_gradient(90., linear_color_stop(ink, 0.), linear_color_stop(gpui::Rgba { a: far, ..ink }, 0.7))));
+        let ink = match self { Fill::Wanted => ca(0xd4a64a, 0.22), Fill::Any => ca(0x3f8f88, 0.28), Fill::Not => ca(0xd23a2a, 0.22) };
+        from_both_sides(b, ink, 0.04, w);
     }
     fn edge(self, b: Bounds<Pixels>, w: &mut Window) {
         let ink = match self { Fill::Wanted => ACCENT, Fill::Any => ANY_LINE, Fill::Not => MOD_CORRUPTED };
-        w.paint_quad(fill(Bounds { size: size(px(3.), b.size.height), ..b }, ink));
+        bars(b, ink, w);
     }
     /// What a line has over its ground the moment it's picked, all of it gone soon after.
     fn flare(self, b: Bounds<Pixels>, w: &mut Window) {
         let ink = match self { Fill::Wanted => c(0xffd98a), Fill::Any => c(0x7fe0d6), Fill::Not => c(0xff8a78) };
-        w.paint_quad(fill(b, linear_gradient(90., linear_color_stop(gpui::Rgba { a: 0.34, ..ink }, 0.), linear_color_stop(gpui::Rgba { a: 0.04, ..ink }, 0.8))));
-        w.paint_quad(fill(Bounds { size: size(px(3.), b.size.height), ..b }, ink));
+        from_both_sides(b, gpui::Rgba { a: 0.34, ..ink }, 0.04, w);
+        bars(b, ink, w);
     }
+}
+/// `ink` at both ends of a line, `mid` of it left where they meet, under its words.
+fn from_both_sides(b: Bounds<Pixels>, ink: gpui::Rgba, mid: f32, w: &mut Window) {
+    let far = gpui::Rgba { a: mid, ..ink };
+    // They meet on a whole pixel of the screen: no seam between them.
+    let k = w.scale_factor();
+    let half = px((f32::from(b.origin.x + b.size.width / 2.) * k).round() / k) - b.origin.x;
+    let part = |x: Pixels, wide: Pixels, from, to| fill(Bounds { origin: point(b.origin.x + x, b.origin.y), size: size(wide, b.size.height) }, linear_gradient(90., linear_color_stop(from, 0.), linear_color_stop(to, 1.)));
+    w.paint_quad(part(px(0.), half, ink, far));
+    w.paint_quad(part(half, b.size.width - half, far, ink));
+}
+/// The bar at each end of a line.
+fn bars(b: Bounds<Pixels>, ink: gpui::Rgba, w: &mut Window) {
+    for x in [b.origin.x, b.origin.x + b.size.width - px(3.)] { w.paint_quad(fill(Bounds { origin: point(x, b.origin.y), size: size(px(3.), b.size.height) }, ink)) }
 }
 
 #[derive(Default)]
