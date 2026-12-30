@@ -40,6 +40,13 @@ struct Corruption { enchants: Vec<Enchant> }
 #[derive(Deserialize)]
 struct Enchant { text: String, on: HashMap<String, Option<String>> }
 
+/// PoE 2's uniques (poe2/uniques.json): the base of each, and whether it only comes from its own source.
+#[derive(Deserialize)]
+struct Uniques { uniques: HashMap<String, Source> }
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Source { base: String, #[serde(default)] restricted: serde_json::Value, #[serde(default)] no_drop: serde_json::Value, #[serde(default)] removed: serde_json::Value }
+
 /// What a game's Craft knows beyond its mods. A file that can't be read costs only its own part.
 #[derive(Default)]
 pub struct Extras {
@@ -49,6 +56,8 @@ pub struct Extras {
     pub emotions: Option<EmotionFile>,
     pub implicits: Option<ImplicitFile>,
     pub stats: Stats,
+    /// Each unique an Orb of Chance can make (PoE 2), and its base.
+    pub chances: Vec<(String, String)>,
     /// The files that couldn't be read.
     pub missing: Vec<String>,
 }
@@ -62,6 +71,9 @@ impl Extras {
             out.special = got(data, "poe2/corruption-special.json", m);
             out.forge = got(data, "poe2/forgemarks.json", m);
             out.emotions = got(data, "poe2/emotions.json", m);
+            let on = |v: &serde_json::Value| !matches!(v, serde_json::Value::Null | serde_json::Value::Bool(false));
+            out.chances = got::<Uniques>(data, "poe2/uniques.json", m).map_or(vec![], |u| u.uniques.into_iter().filter(|(_, s)| !on(&s.restricted) && !on(&s.no_drop) && !on(&s.removed)).map(|(name, s)| (name, s.base)).collect());
+            out.chances.sort();
             out.stats = got(data, "poe2/base-drops.json", m).map_or(Stats::default(), Stats::Poe2);
         } else {
             out.implicits = got(data, "corrupted-implicits.json", m);

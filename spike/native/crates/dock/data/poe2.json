@@ -697,6 +697,17 @@
  },
  "news": [
   {
+   "id": "craft-omens",
+   "since": "2.0.7",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: the Orb of Chance, and more omens, such as Putrefaction and Sanctification",
+   "show": false
+  },
+  {
    "id": "icon-row-switch",
    "since": "2.0.7",
    "games": [
@@ -1409,6 +1420,11 @@
   }
  ],
  "toolIcons": {
+  "woke-craft": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
+   "fa": "fa-hammer"
+  },
   "settings": {
    "name": "",
    "art": null,

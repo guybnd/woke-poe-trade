@@ -96,7 +96,7 @@ pub fn mod_rows(item: &CraftItem, pool: &ModPool, side: Gen, held: Option<&Outco
     let held = held.filter(|o| o.has_chances());
     // What "could it roll at all" means: a plain add, any level.
     let any = Action { count: Some(1), ..Action::new(item.game, "plain", "plain", Group::Basic, &[Rarity::Normal, Rarity::Magic, Rarity::Rare], Op::Add, "") };
-    let as_is = CraftItem { rarity: if item.rarity == Rarity::Magic { Rarity::Magic } else { Rarity::Rare }, corrupted: false, ..item.clone() };
+    let as_is = CraftItem { rarity: if item.rarity == Rarity::Magic { Rarity::Magic } else { Rarity::Rare }, corrupted: false, sanctified: false, ..item.clone() };
     let plain = Some(outcome(&as_is, pool, &any, &[])).filter(Outcome::ok);
     fn chances<'a>(lines: impl Iterator<Item = &'a crate::engine::AddLine>) -> HashMap<*const CraftMod, f64> { lines.flat_map(|l| &l.tiers).filter_map(|t| Some((Arc::as_ptr(&t.0), t.1?))).collect() }
     // The picked currency's chances; with none, each mod's share of the pool, as Craft of Exile shows.

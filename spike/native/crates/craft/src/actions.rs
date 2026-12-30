@@ -3,7 +3,7 @@
 //! The least modifier levels of PoE 2's Greater and Perfect orbs are the game's
 //! (poe2db's item pages, 1.0, December 2026).
 use crate::Str;
-use crate::item::{Mark, Rarity};
+use crate::item::{CraftItem, Mark, Rarity};
 use crate::pool::{Essence, Gen};
 use std::sync::LazyLock;
 use woke_core::Game;
@@ -28,6 +28,7 @@ pub enum Op {
     /** Volatile Vaal Orb (PoE 1): a unique's numbers past their range, or it's destroyed. */ Volatile,
     /** An essence, alloy or Liquid Emotion: its own mod. */ Essence,
     /** An abyssal bone: an unrevealed desecrated mod. */ Desecrate,
+    /** Orb of Chance (PoE 2): a Normal item becomes a unique of its base, or is destroyed. */ Chance,
     /** A Forgemark on the mod you click: the Reforging Bench turns every mark into a fractured mod. */ Forgemark,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +80,15 @@ impl Action {
     pub fn family(&self) -> &str { if self.op == Op::Desecrate { "bone" } else { self.id.split(':').next().unwrap_or("") } }
 }
 
+/// What an omen makes a currency do instead of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Does {
+    /** A bone: every mod off, unrevealed ones in their place, and the item corrupted. */ Putrefy,
+    /** Divine: the numbers past their range too, and nothing changes the item after. */ Sanctify,
+    /** Divine: only the implicits' numbers. */ Implicits,
+    /** Chance: the item stays when it fails. */ Spare,
+    /** Chance: always a unique, of any base of its class. */ AnyUnique,
+}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Omen {
     pub name: &'static str,
@@ -90,6 +100,9 @@ pub struct Omen {
     /** Annulment: takes only desecrated mods. */ pub desecrated: bool,
     /** Alchemy: the side that gets the most mods. */ pub most: Option<Gen>,
     /** A bone: only this Abyss lord's at the Well of Souls. */ pub lord: Option<&'static str>,
+    pub does: Option<Does>,
+    /// The item classes it's for; none: all its currency takes.
+    pub classes: Option<&'static [&'static str]>,
     pub text: &'static str,
 }
 
@@ -108,6 +121,7 @@ fn poe2() -> Vec<Action> {
     tiered(&mut out, Action { count: Some(1), ..basic("aug", "Orb of Augmentation", &[Magic], Op::Add, "Augments a Magic item with a new random modifier") }, 44, 70);
     tiered(&mut out, Action { becomes: Some(Rare), count: Some(1), ..basic("regal", "Regal Orb", &[Magic], Op::Add, "Upgrades a Magic item to a Rare item, adding 1 modifier") }, 35, 50);
     out.push(Action { becomes: Some(Rare), rolls: Some((4, 4)), ..basic("alch", "Orb of Alchemy", &[Normal, Magic], Op::Reroll, "Upgrades a Normal or Magic item to a Rare item with 4 random modifiers") });
+    out.push(basic("chance", "Orb of Chance", &[Normal], Op::Chance, "Unpredictably either upgrades a Normal item to Unique rarity or destroys it"));
     tiered(&mut out, Action { count: Some(1), ..basic("exalt", "Exalted Orb", &[Rare], Op::Add, "Augments a Rare item with a new random modifier") }, 35, 50);
     tiered(&mut out, Action { count: Some(1), ..basic("chaos", "Chaos Orb", &[Rare], Op::Swap, "Removes a random modifier and augments a Rare item with a new random modifier") }, 35, 50);
     out.extend([
@@ -202,6 +216,7 @@ static OMENS: LazyLock<Vec<Omen>> = LazyLock::new(|| {
         Omen { side: S, ..o("Omen of Dextral Exaltation", &["exalt"], "Exalted Orb adds only suffixes") },
         Omen { count: Some(2), ..o("Omen of Greater Exaltation", &["exalt"], "Exalted Orb adds two modifiers") },
         o("Omen of Homogenising Exaltation", &["exalt"], "Exalted Orb adds a modifier of the same type as one on the item (not counted in the chances)"),
+        Omen { classes: Some(&["Amulets", "Rings", "Belts", "Jewels"]), ..o("Omen of Catalysing Exaltation", &["exalt"], "Exalted Orb uses up the item's catalyst quality to make that type of modifier likelier (not counted in the chances)") },
         Omen { side: P, ..o("Omen of Sinistral Coronation", &["regal"], "Regal Orb adds only a prefix") },
         Omen { side: S, ..o("Omen of Dextral Coronation", &["regal"], "Regal Orb adds only a suffix") },
         o("Omen of Homogenising Coronation", &["regal"], "Regal Orb adds a modifier of the same type as one on the item (not counted in the chances)"),
@@ -218,6 +233,11 @@ static OMENS: LazyLock<Vec<Omen>> = LazyLock::new(|| {
         Omen { side: S, ..o("Omen of Dextral Crystallisation", &["essence"], "A Perfect or corrupted essence removes only a suffix") },
         Omen { side: P, ..o("Omen of Sinistral Necromancy", &["bone"], "An abyssal bone adds only a prefix") },
         Omen { side: S, ..o("Omen of Dextral Necromancy", &["bone"], "An abyssal bone adds only a suffix") },
+        Omen { does: Some(Does::Putrefy), ..o("Omen of Putrefaction", &["bone"], "An abyssal bone replaces every modifier with up to 6 unrevealed ones and corrupts the item") },
+        Omen { does: Some(Does::Sanctify), ..o("Omen of Sanctification", &["divine"], "Divine Orb sanctifies a Rare item: its values can pass their range, and nothing changes it after") },
+        Omen { does: Some(Does::Implicits), ..o("Omen of the Blessed", &["divine"], "Divine Orb rerolls only the implicit modifiers") },
+        Omen { does: Some(Does::Spare), ..o("Omen of Chance", &["chance"], "Orb of Chance doesn't destroy the item") },
+        Omen { does: Some(Does::AnyUnique), ..o("Omen of the Ancients", &["chance"], "Orb of Chance makes it a random unique of the same item class") },
         o("Omen of Corruption", &["vaal"], "Vaal Orb always changes the item"),
         // Which lord each guarantees: the omens' own text (poe2db, 1.0).
         Omen { lord: Some("Ulaman"), ..o("Omen of the Sovereign", &["bone"], "A bone on a weapon or jewellery reveals only Ulaman modifiers") },
@@ -232,6 +252,10 @@ pub fn omens_of(a: &Action) -> impl Iterator<Item = &'static Omen> {
     let (family, neither) = (a.family().to_owned(), a.id.ends_with("-rib") || a.id.ends_with("-cranium"));
     omens(a.game).iter().filter(move |o| o.on.contains(&family.as_str()) && !(o.lord.is_some() && neither))
 }
+
+/// Those that change this action on this item: an Omen of Sanctification waits for "your next Divine Orb used on a Rare item".
+pub fn omens_for(a: &Action, item: &CraftItem) -> Vec<&'static Omen> { omens_of(a).filter(|o| o.classes.is_none_or(|c| c.contains(&&*item.class)) && (o.does != Some(Does::Sanctify) || item.rarity == Rare)).collect() }
+pub fn does(omens: &[Omen]) -> Option<Does> { omens.iter().find_map(|o| o.does) }
 
 /// What holding an essence, alloy or Liquid Emotion does.
 pub fn essence_action(e: &Essence, game: Game) -> Action {

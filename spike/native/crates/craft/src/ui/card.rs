@@ -295,8 +295,8 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
         .children(more.into_iter().enumerate().map(|(n, (tag, text, ink))| div().placed(("preview", n)).flex().w_full().items_center().gap(px(4.)).px(px(4.)).rounded(px(2.)).border_1().border_dashed().border_color(ink).text_color(ink)
             .child(div().flex_none().w(px(GUTTER)).num(XS).child(tag)).child(div().flex_1().min_w_0().text_center().child(no_range(&text))).child(div().flex_none().w(px(GUTTER)))))
         .when(none, |d| d.child(small("No modifiers")));
-    let state = (i.fractured || i.corrupted).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(div().text_color(MOD_CORRUPTED).child(if i.twice() { "Twice Corrupted" } else { "Corrupted" }))));
-    let open = (!i.corrupted && i.rarity != Rarity::Unique).then(|| {
+    let state = (i.fractured || i.finished()).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(div().text_color(MOD_CORRUPTED).child(if i.twice() { "Twice Corrupted" } else { "Corrupted" }))).when(i.sanctified, |d| d.child(div().text_color(GOLD_HI).child("Sanctified"))));
+    let open = (!i.finished() && i.rarity != Rarity::Unique).then(|| {
         let of = |n: i32, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "es" });
         let side = |g: Gen, l: &'static str| div().flex().items_center().gap(px(4.)).child(div().body(XS).text_color(DIM).child(l)).child(pips(b.slots[g]));
         block().child(div().placed("open").flex().gap(px(16.)).child(side(Gen::Prefix, "P")).child(side(Gen::Suffix, "S")).tooltip(tip(format!("Open: {} · {}", of(b.free.prefix, "prefix"), of(b.free.suffix, "suffix")))))

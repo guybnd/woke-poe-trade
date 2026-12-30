@@ -214,7 +214,7 @@ pub fn strip(this: &CraftWindow, u: &U, w: &mut Window, cx: &mut Context<CraftWi
     let white = b.can_reset && !(i.rarity == Rarity::Normal && !i.corrupted && i.mods.is_empty());
     strip_box().child(spot.mark()).child(pick).child(div().flex().flex_none().gap(px(8.)).px(px(4.)).children(rarities))
         .when(!unique, |d| d.child(dot()).children(level(u, w, cx))).children(quality).child(grow())
-        .child(button("uncorrupt").reach().child("Uncorrupt").off(!i.corrupted).tooltip(tip("As it was before it was corrupted. A copied item: its corruption's own lines come off")).when(i.corrupted, |d| d.on_click(u.click(|| Do::Uncorrupt))))
+        .child(button("uncorrupt").reach().child(if i.sanctified { "Unsanctify" } else { "Uncorrupt" }).off(!i.finished()).tooltip(tip(if i.sanctified { "As it was before it was sanctified. A copied item: its numbers stay" } else { "As it was before it was corrupted. A copied item: its corruption's own lines come off" })).when(i.finished(), |d| d.on_click(u.click(|| Do::Uncorrupt))))
         .child(icon_button("white", '\u{f12d}', "Back to white: takes every mod off, and any corruption").off(!white).when(white, |d| d.on_click(u.click(|| Do::White)))).into_any_element()
 }
 

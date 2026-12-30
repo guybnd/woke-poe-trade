@@ -65,6 +65,12 @@ impl Kit {
         let info = self.data.items_by_ref(Namespace::Unique, name)?.first()?.clone();
         self.read(&self.entry(&info)?).ok()
     }
+    /// The uniques an Orb of Chance can make of an item: those with its base, or with any base of its class.
+    pub fn chances(&self, item: &CraftItem, any: bool) -> Vec<String> {
+        let of = |base: &str| self.base(base).map(|b| (&b.class, &b.category));
+        let class = of(&item.base);
+        self.extras.chances.iter().filter(|(_, base)| if any { class.is_some() && of(base) == class } else { *base == item.base }).map(|x| x.0.clone()).collect()
+    }
     pub fn base(&self, name: &str) -> Option<&CraftBase> { self.bases.iter().find(|b| b.name == name) }
     /// The base of a unique's white item. A PoE 2 unique can be on a Runeforged or Runemastered
     /// base, which has no Normal item: then the plain one.

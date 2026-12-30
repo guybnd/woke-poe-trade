@@ -34,11 +34,12 @@ fn texts(list: &[ItemMod]) -> String { list.iter().map(text).collect::<Vec<_>>()
 pub fn base_step(i: &CraftItem, white: &CraftItem, pool: &ModPool, implicits: Option<&Vec<String>>) -> Step {
     let (mods, gone) = carry_mods(&i.mods, pool, &white.cannot_roll);
     let base = &white.base;
-    let mut next = CraftItem { base: base.clone(), class: white.class.clone(), kind: white.kind.clone(), cannot_roll: white.cannot_roll.clone(), base_room: white.base_room, ..i.changed(mods) };
+    let mut next = CraftItem { base: base.clone(), class: white.class.clone(), kind: white.kind.clone(), cannot_roll: white.cannot_roll.clone(), base_room: white.base_room, implicit_rolls: white.implicit_rolls.clone(), ..i.changed(mods) };
     if i.name == i.base { next.name = base.clone() }
     // Another kind of gear: its runes stay behind, with the room they gave.
     if white.class != i.class { next.extra = room_in(next.mods.iter().flat_map(|m| &m.lines)); next.runes = vec![]; next.rune_lines = vec![]; next.rune_sockets = None; next.sockets = 0; next.anoints = vec![] }
-    if !i.corrupted { next.implicits = implicits.cloned() }
+    // PoE 1: a Vaal Orb's stay. PoE 2 has none of those: only what an Omen of the Blessed rolled, of the last base.
+    if !i.corrupted || i.game == Game::Poe2 { next.implicits = implicits.cloned() }
     if let Some(b) = &i.before { next.before = Some(base_step(b, white, pool, implicits).item) }
     // Its base can have less room than the last one's.
     let (next, past) = fit_room(next);
@@ -122,12 +123,13 @@ pub fn add_step(i: &CraftItem, data: &Arc<CraftMod>, rnd: Random, comes: Comes) 
 /// corrupted already, its enchantments and a Vaal Orb's implicits come off (`implicits`: its own, back in their place).
 pub fn uncorrupted(i: &CraftItem, implicits: Option<&Vec<String>>) -> CraftItem {
     if let Some(b) = &i.before { return (**b).clone() }
-    CraftItem { corrupted: false, gone: None, enchant: None, enchant2: None, implicits: implicits.cloned(), cannot_roll: implicits.map_or_else(|| i.cannot_roll.clone(), |l| implicit_blocks(i.game, l)), base_room: implicits.map_or(i.base_room, room_in), ..i.clone() }
+    CraftItem { corrupted: false, sanctified: false, gone: None, enchant: None, enchant2: None, implicits: implicits.cloned(), cannot_roll: implicits.map_or_else(|| i.cannot_roll.clone(), |l| implicit_blocks(i.game, l)), base_room: implicits.map_or(i.base_room, room_in), ..i.clone() }
 }
 pub fn uncorrupt_step(i: &CraftItem, implicits: Option<&Vec<String>>) -> Step {
     let gone: Vec<&str> = i.enchant.iter().chain(&i.enchant2).map(String::as_str).collect();
     let more = if i.before.is_some() { ", as it was before".into() } else if gone.is_empty() { String::new() } else { format!(": {} came off", gone.join(", ")) };
-    step(uncorrupted(i, implicits), "Uncorrupt", format!("Uncorrupted{more}"))
+    let (label, did) = if i.sanctified { ("Unsanctify", "Unsanctified") } else { ("Uncorrupt", "Uncorrupted") };
+    step(uncorrupted(i, implicits), label, format!("{did}{more}"))
 }
 /// To Normal, Magic or Rare from anything: `clean` is the item uncorrupted, or a unique's white base.
 pub fn reset_step(was: &CraftItem, clean: &CraftItem, r: Rarity) -> Step {

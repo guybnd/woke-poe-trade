@@ -242,6 +242,86 @@ fn every_bone_brings_its_own() {
     d.hand("cranium", Do::PickUp("bone:preserved-cranium".into()), |b| b.held);
     assert!(d.on("cranium", Edit::Slam(None)).well.as_ref().unwrap().any);
 }
+/// What the omens that change a currency's whole work do: Putrefaction, Sanctification, the Blessed, Chance and the Ancients.
+#[test]
+fn omens_that_change_the_work() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    let start = |d: &mut Desk, base: &str| {
+        d.until("bases", |s| s.bases.is_some());
+        d.h.act(Do::Start(base.into(), 82));
+        d.until("the base", |s| s.bench.as_ref().is_some_and(|b| b.item.base == base && b.steps.len() == 1)).bench.clone().unwrap()
+    };
+    let with = |d: &mut Desk, orb: &str, omen: &'static str| {
+        d.h.act(Do::LetGo);
+        d.hand(orb, Do::PickUp(orb.into()), |b| b.held && b.action().is_some_and(|a| &*a.id == orb));
+        d.hand(omen, Do::Omen(omen), |b| b.omens.iter().any(|o| o.1 && o.0.name == omen))
+    };
+    // Putrefaction: six unrevealed ones, corrupted, and each still goes to the Well.
+    start(&mut d, "Ruby Ring");
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    with(&mut d, "bone:altered-collarbone", "Omen of Dextral Necromancy");
+    let b = d.hand("putrefaction", Do::Omen("Omen of Putrefaction"), |b| b.omens.iter().any(|o| o.1 && o.0.name == "Omen of Putrefaction"));
+    assert_eq!(b.omens.iter().filter(|o| o.1).count(), 1, "a side's omen doesn't go with it");
+    let mut b = d.on("putrefy", Edit::Slam(None));
+    assert!(b.item.corrupted && b.item.mods.len() == 6 && b.item.mods.iter().all(|m| m.unrevealed));
+    for left in (1..=6).rev() {
+        assert_eq!(b.well.as_ref().map(|w| (w.left, w.any)), Some((left, true)));
+        d.hand("the Well", Do::DrawWell, |b| b.well.as_ref().is_some_and(|w| w.shown.is_some()));
+        b = d.on("reveal", Edit::Keep(0));
+    }
+    assert!(b.well.is_none() && b.item.corrupted && b.item.mods.iter().all(|m| m.desecrated && !m.lines.is_empty()));
+    // The Blessed: the implicit's number only.
+    let was = start(&mut d, "Ruby Ring").implicits.clone();
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    d.hand("exalt", Do::PickUp("exalt".into()), |b| b.held);
+    let mods = d.on("exalt", Edit::Slam(None)).item.mods[0].lines.clone();
+    let b = with(&mut d, "divine", "Omen of the Blessed");
+    assert_eq!(b.rolls.len(), 1);
+    let b = d.on("bless", Edit::Slam(None));
+    assert!(b.implicits != was && b.item.mods[0].lines == mods, "{was:?} {:?}", b.implicits);
+    // Sanctification: nothing changes it after, but Craft can take it back.
+    let b = d.hand("sanctification", Do::Omen("Omen of Sanctification"), |b| b.omens.iter().any(|o| o.1 && o.0.name == "Omen of Sanctification"));
+    assert!(b.can_use && b.omens.iter().filter(|o| o.1).count() == 1);
+    let b = d.on("sanctify", Edit::Slam(None));
+    assert!(b.item.sanctified && !b.item.corrupted && !b.can_use && !b.rail.iter().any(|o| o.usable));
+    assert!(!d.item("unsanctify", Do::Uncorrupt).item.sanctified);
+    // Chance: a unique of its base or none; the Ancients: always one, of its class.
+    let list = |b: &Bench| b.corrupting.outcomes.iter().find(|o| o.id == "unique").map_or(vec![], |o| o.list.clone());
+    start(&mut d, "Stellar Amulet");
+    let b = d.hand("chance", Do::PickUp("chance".into()), |b| b.held);
+    let own = list(&b);
+    assert!(own.contains(&"Astramentis".to_owned()) && b.corrupting.outcomes.len() == 2);
+    let b = d.on("chance", Edit::Slam(None));
+    assert!(b.item.gone.is_some() || own.contains(&b.item.name), "{}", b.item.name);
+    start(&mut d, "Stellar Amulet");
+    let b = with(&mut d, "chance", "Omen of the Ancients");
+    assert!(list(&b).len() > own.len() && b.corrupting.outcomes.len() == 1);
+    let all = list(&b);
+    let b = d.on("the Ancients", Edit::Slam(None));
+    assert!(b.stacked() && b.item.gone.is_none() && all.contains(&b.item.name));
+    // A unique isn't sanctified, and that omen doesn't keep a Divine Orb off it.
+    with(&mut d, "divine", "Omen of the Blessed");
+    assert!(d.bench().omens.iter().all(|o| o.0.name != "Omen of Sanctification"));
+    // No jewel can come of it: refused, not destroyed.
+    start(&mut d, "Ruby");
+    let b = with(&mut d, "chance", "Omen of the Ancients");
+    assert!(!b.can_use && b.outcome.as_ref().unwrap().why.is_some());
+    // A rolled implicit stays behind with its base, corrupted too; a sanctified amulet takes no anoint.
+    start(&mut d, "Ruby Ring");
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    with(&mut d, "divine", "Omen of the Blessed");
+    d.on("bless", Edit::Slam(None));
+    with(&mut d, "bone:preserved-collarbone", "Omen of Putrefaction");
+    d.on("putrefy", Edit::Slam(None));
+    let b = d.item("another base", Do::Base("Topaz Ring".into()));
+    assert!(b.item.corrupted && b.implicits.iter().all(|l| l.contains("Lightning")), "{:?}", b.implicits);
+    start(&mut d, "Stellar Amulet");
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    with(&mut d, "divine", "Omen of Sanctification");
+    let b = d.on("sanctify", Edit::Slam(None));
+    assert!(b.anoint.as_ref().unwrap().refusal.is_some() && b.lists.iter().any(|l| l.rows.iter().any(|r| r.of.chance.is_some())));
+}
 #[test]
 fn poe1() { crafts(false) }
 #[test]

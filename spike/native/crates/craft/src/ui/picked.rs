@@ -153,7 +153,7 @@ pub fn well(u: &U) -> Option<AnyElement> {
     };
     let ink = MOD_DESECRATED;
     Some(div().placed("well").flex().flex_none().flex_col().gap(px(8.)).p(px(8.)).border_1().border_color(ink).rounded(px(3.)).bg(vertical(dim(ink, 0.1), ca(0, 0.25)))
-        .child(div().flex().flex_wrap().items_center().gap(px(8.)).child(div().label(MD).text_color(ink).child("Well of Souls")).when(w.shown.is_some(), |d| d.child(small("Keep one"))).child(help("well-help", w.text.clone())).child(grow()).child(act))
+        .child(div().flex().flex_wrap().items_center().gap(px(8.)).child(div().label(MD).text_color(ink).child("Well of Souls")).when(w.shown.is_some(), |d| d.child(small("Keep one"))).when(w.left > 1, |d| d.child(small(format!("{} to reveal", w.left)))).child(help("well-help", w.text.clone())).child(grow()).child(act))
         .children(w.shown.as_ref().map(|s| div().flex().flex_col().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().bg(ca(0, 0.35)).children(s.three.iter().enumerate().map(|(n, m)| {
             let whose = b.whose(m);
             div().placed(("well-opt", n)).group("opt").flex().items_center().gap(px(8.)).p(px(8.)).when(n > 0, |d| d.border_t_1().border_color(ca(0xffffff, 0.08))).body(MD).cursor_pointer().reach().hover(move |s| s.bg(dim(ink, 0.12))).on_click(u.edit(move || Edit::Keep(n)))

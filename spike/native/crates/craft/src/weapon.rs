@@ -28,14 +28,17 @@ impl WeaponBase {
 }
 
 /// The implicit lines of an advanced copy; `corrupted`: those a Vaal Orb gave it instead (PoE 1).
-pub fn implicit_lines(text: &str, corrupted: bool) -> Vec<String> {
+pub fn implicit_lines(text: &str, corrupted: bool) -> Vec<String> { implicits_in(text, corrupted).map(clean).collect() }
+/// Its own implicits as the copy has them, with their ranges.
+pub fn implicit_ranges(text: &str) -> Vec<String> { implicits_in(text, false).map(str::to_owned).collect() }
+fn implicits_in(text: &str, corrupted: bool) -> impl Iterator<Item = &str> {
     let mut out = vec![];
     let mut on = false;
     for line in lines_of(text) {
         let Some(line) = line else { on = false; continue };
-        if line.starts_with('{') { on = if corrupted { re!(r"^\{ Corruption Implicit Modifier\b") } else { re!(r"^\{ Implicit Modifier\b") }.is_match(line) } else if on && !line.starts_with('(') { out.push(clean(line)) }
+        if line.starts_with('{') { on = if corrupted { re!(r"^\{ Corruption Implicit Modifier\b") } else { re!(r"^\{ Implicit Modifier\b") }.is_match(line) } else if on && !line.starts_with('(') { out.push(line) }
     }
-    out
+    out.into_iter()
 }
 
 /// PoE 2's damage past physical: "Lightning Damage: 16-246 (lightning)", or on one line

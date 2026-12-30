@@ -1,6 +1,6 @@
 //! The rail of currencies: which ones the item takes, their grades, and which omens
 //! go together.
-use crate::actions::{Action, Omen, Op};
+use crate::actions::{Action, Does, Omen, Op};
 use crate::item::CraftItem;
 use crate::text::re;
 
@@ -17,7 +17,7 @@ pub fn rail_for<'a>(i: &CraftItem, actions: &'a [Action]) -> Vec<&'a Action> {
             Op::Infuse => !i.locked() && fits,
             Op::Volatile => !i.locked() && !i.class.ends_with("Jewels"),
             // The metal, hide or gold for this gear (Crimson ones up to item level 35), its Bloodvials.
-            Op::Forgemark => !i.corrupted && fits && a.max_level.is_none_or(|m| i.level <= m),
+            Op::Forgemark => !i.finished() && fits && a.max_level.is_none_or(|m| i.level <= m),
             _ => true,
         }
     }).collect()
@@ -40,10 +40,11 @@ pub fn short_name(a: &Action) -> String {
     }
 }
 /// The omens on after a click on one. Those that pull the same way don't stack: Sinistral and
-/// Dextral, two counts, two lords.
+/// Dextral, two counts, two lords. An Omen of Putrefaction fills both sides, so no side's or lord's goes with it.
 pub fn toggled(on: &[String], name: &str, omens: &[Omen]) -> Vec<String> {
     let find = |n: &str| omens.iter().find(|o| o.name == n);
     let rest = on.iter().filter(|n| *n != name).cloned();
     let Some(omen) = find(name).filter(|_| !on.iter().any(|n| n == name)) else { return rest.collect() };
-    rest.filter(|n| find(n).is_none_or(|o| !((o.side.is_some() && omen.side.is_some()) || (o.count.is_some() && omen.count.is_some()) || (o.most.is_some() && omen.most.is_some()) || (o.lord.is_some() && omen.lord.is_some())))).chain([name.to_owned()]).collect()
+    let alone = |a: &Omen, b: &Omen| a.does == Some(Does::Putrefy) && (b.side.is_some() || b.lord.is_some());
+    rest.filter(|n| find(n).is_none_or(|o| !(alone(o, omen) || alone(omen, o) || (o.does.is_some() && omen.does.is_some()) || (o.side.is_some() && omen.side.is_some()) || (o.count.is_some() && omen.count.is_some()) || (o.most.is_some() && omen.most.is_some()) || (o.lord.is_some() && omen.lord.is_some())))).chain([name.to_owned()]).collect()
 }

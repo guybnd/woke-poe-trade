@@ -2,7 +2,7 @@
 //! asks it for presses and edits and draws the bench it makes (bench.rs). It works
 //! on its own thread, so a long sum holds up neither the window nor the keys.
 use crate::Str;
-use crate::actions::{Action, Omen, Op, action, actions, essence_action, omens, omens_of};
+use crate::actions::{Action, Does, Omen, Op, action, actions, essence_action, omens, omens_for};
 use crate::anoint::{Recipe, refusal, takes_anoint};
 use crate::bench::{Bench, From, Pick, View, WellDraw, outcome_of, shape_of, usable};
 use crate::corrupting::corrupts;
@@ -153,6 +153,8 @@ pub struct Craft {
     folds: Folds,
     well: Option<WellDraw>,
     divine: Option<Arc<Vec<StatOutcome>>>,
+    /// The omen those are with.
+    divine_with: Option<Does>,
     rev: u64,
     run: u64,
     bench: Option<Arc<Bench>>,
@@ -197,7 +199,7 @@ impl Craft {
     pub fn with(seed: Option<u64>, keep: Duration) -> Craft {
         Craft {
             files: Files::None, wait: None, shown: false, game: Game::Poe1, why: None, steps: Steps::default(), bases: HashMap::new(), last_copy: String::new(), brings: None,
-            action: None, essence: None, omens: vec![], held: false, grade_of: HashMap::new(), view: View::Mods, folds: Folds::default(), well: None, divine: None,
+            action: None, essence: None, omens: vec![], held: false, grade_of: HashMap::new(), view: View::Mods, folds: Folds::default(), well: None, divine: None, divine_with: None,
             rev: 0, run: 0, bench: None, worth: Arc::default(), unit: PriceUnit::default(), rates: Rates::default(), set: Set::default(), rnd: seed.map_or_else(Rnd::new, Rnd), leave: None, owes_divine: false, unfold: false, keep,
         }
     }
@@ -336,7 +338,7 @@ impl Craft {
     fn clean(&mut self) -> Option<Arc<CraftItem>> {
         let i = self.steps.item()?.clone();
         if i.rarity != Rarity::Unique {
-            if !i.corrupted { return Some(i) }
+            if !i.finished() { return Some(i) }
             return Some(uncorrupted(&i, self.own_implicits(&i.base, &self.ctx(&i)?.copy).as_ref()).into());
         }
         let kit = self.kit()?;
@@ -347,7 +349,7 @@ impl Craft {
     // ---- what is in hand ----
 
     fn orb(&self) -> Option<&'static Action> { action(self.game, self.action.as_deref()?) }
-    fn omens_on(&self, a: &Action) -> Vec<Omen> { omens_of(a).filter(|o| self.omens.iter().any(|n| n == o.name)).cloned().collect() }
+    fn omens_on(&self, a: &Action) -> Vec<Omen> { self.steps.item().map_or(vec![], |i| omens_for(a, i)).into_iter().filter(|o| self.omens.iter().any(|n| n == o.name)).cloned().collect() }
     fn pick(&self) -> Option<Pick> {
         let action = match &self.essence { Some(e) => essence_action(e, self.game), None => self.orb()?.clone() };
         Some(Pick { omens: self.omens_on(&action), action, essence: self.essence.clone() })
@@ -426,8 +428,9 @@ impl Craft {
                 let white = if i.rarity == Rarity::Unique { self.clean() } else { None };
                 let white = white.as_deref().and_then(|w| Some((w, &*self.ctx(w)?.pool)));
                 let implicits = kit.extras.implicits.as_ref().map_or(vec![], |f| f.of(&i.class, i.level));
+                let chances = if p.action.op == Op::Chance { kit.chances(&i, p.does() == Some(Does::AnyUnique)) } else { vec![] };
                 let made = |name: &str| { let (item, base) = kit.unique(name)?; turned.replace(Some((key(&item), base))); Some(item) };
-                press(&i, &pool, &p.action, &p.omens, &mut dice, &Extra { corruptions: &brings.enchants, implicits: &implicits, shape: shape_of(&i, &brings, special), special, target: on, white, made: Some(&made) })
+                press(&i, &pool, &p.action, &p.omens, &mut dice, &Extra { corruptions: &brings.enchants, implicits: &implicits, shape: shape_of(&i, &brings, special), special, chances: &chances, target: on, white, made: Some(&made) })
             }
         };
         let Some(Pressed { item, note, odds }) = got else { return false };
@@ -447,10 +450,10 @@ impl Craft {
             }
             Edit::Mod(at, how) => if i.mods.get(at).is_some_and(|m| !m.unrevealed || matches!(how, ModEdit::Remove)) { self.push(mod_step(&i, at, &how, &mut dice)) },
             Edit::TakeOff(at) => if at < i.mods.len() { self.push(remove_step(&i, at)) },
-            Edit::Add(data, comes) => if !i.corrupted && rarity_for(&i, data.side, comes.rare_only()).is_some() { self.push(add_step(&i, &data, &mut dice, comes)) },
+            Edit::Add(data, comes) => if !i.finished() && rarity_for(&i, data.side, comes.rare_only()).is_some() { self.push(add_step(&i, &data, &mut dice, comes)) },
             Edit::Blood(text) => {
                 let comes = Comes { fractured: true, desecrated: false };
-                if i.corrupted || rarity_for(&i, Gen::Suffix, true).is_none() { return }
+                if i.finished() || rarity_for(&i, Gen::Suffix, true).is_none() { return }
                 let level = self.kit().and_then(|k| k.extras.forge.as_ref().map(|f| f.level)).unwrap_or(65);
                 self.push(add_step(&i, &ForgeData::made(level, &text), &mut dice, comes));
             }
@@ -495,12 +498,17 @@ impl Craft {
         let brings = self.brings(&kit, &base);
         let implicits = kit.extras.implicits.as_ref().map_or(vec![], |f| f.of(&item.class, item.level));
         let recipes = if takes_anoint(&item.class) { kit.recipes().map_err(|e| cx.log(&format!("craft: {e}"))).ok() } else { None };
+        let pick = self.pick();
+        let does = pick.as_ref().and_then(Pick::does);
+        let chances = if pick.as_ref().is_some_and(|p| p.action.op == Op::Chance) { kit.chances(&item, does == Some(Does::AnyUnique)) } else { vec![] };
+        // The totals are of the Divine Orb in hand, with its omen.
+        if self.divine_with != does { (self.divine, self.divine_with) = (None, does) }
         let bench = Bench::new(From {
             rev: self.rev, run: self.run, steps: self.steps.list(), at: self.steps.at(), before: self.steps.before().cloned(),
-            base: &base, brings: &brings, special: kit.extras.special.as_ref(), implicits,
+            base: &base, brings: &brings, special: kit.extras.special.as_ref(), implicits, chances,
             blood: kit.extras.forge.as_ref().map_or(&[], |f| f.blood(&base.pool.kind)),
             can_reset: item.rarity != Rarity::Unique || kit.white_base(&item).is_some(),
-            held: self.held, pick: self.pick(), grade_of: &|a| self.grade(a), omens_on: &self.omens, view: self.view, well: self.well.clone(), recipes,
+            held: self.held, pick, grade_of: &|a| self.grade(a), omens_on: &self.omens, view: self.view, well: self.well.clone(), recipes,
         });
         if std::mem::take(&mut self.unfold) { for p in bench.lit.iter().flat_map(Part::over) { self.folds.set(Fold::Part(p), true) } }
         self.owes_divine = self.divine.is_none() && (bench.stacked() || bench.view == View::Rolls);
@@ -581,7 +589,7 @@ impl Feature for Craft {
             cx.changed();
         } else if std::mem::take(&mut self.owes_divine) && let Some(b) = &self.bench {
             let mut dice = self.rnd.dice();
-            let all = divine_outcome(&b.item, |i| b.base.numbers.totals(i, &b.runes), &mut dice, TRIES);
+            let all = divine_outcome(&b.item, |i| b.base.numbers.totals(i, &b.runes), &mut dice, TRIES, self.divine_with);
             // Only the totals it can move.
             self.divine = Some(Arc::new(all.into_iter().filter(|s| s.best - s.worst > 0.05).collect()));
             cx.changed();
@@ -646,7 +654,7 @@ impl Craft {
                 self.push(s);
             }
             Do::Uncorrupt => {
-                if !i.corrupted { return false }
+                if !i.finished() { return false }
                 let own = self.ctx(&i).and_then(|b| self.own_implicits(&i.base, &b.copy));
                 self.push(uncorrupt_step(&i, own.as_ref()));
             }
@@ -687,6 +695,7 @@ impl Craft {
             Do::On(rev, e) => { if rev != self.rev { return false } self.edit(e) }
             Do::Use => return self.use_it(None),
             Do::Reforge => {
+                if i.finished() { return false }
                 let Some(base) = self.ctx(&i).cloned() else { return false };
                 let mut dice = self.rnd.dice();
                 let Some(p) = reforge(&i, &base.pool, kit.extras.forge.as_ref(), &mut dice) else { return false };
