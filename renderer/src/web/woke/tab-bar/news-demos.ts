@@ -339,7 +339,7 @@ const WINDOWLESS = new Set(['price-check'])
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
 // Alt+F's card needs an item under the mouse, and Craft's own controls an item in Craft. Trades' card needs a buyer.
-const NOTHING_TO_SHOW = new Set(['craft-catalysts', 'craft-omens', 'scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-by-hand', 'craft-bench-locks', 'campaign-poe2-acts-5-6', 'trades-price-check'])
+const NOTHING_TO_SHOW = new Set(['craft-catalysts', 'craft-omens', 'poe2-essence-alt-q', 'scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-by-hand', 'craft-bench-locks', 'campaign-poe2-acts-5-6', 'trades-price-check'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set<string>()

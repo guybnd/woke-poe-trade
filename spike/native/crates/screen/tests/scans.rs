@@ -399,3 +399,40 @@ fn pins_over_every_label_stay_while_the_dock_changes() {
         assert_eq!((hides.load(Ordering::SeqCst), is), (0, was), "{name}");
     }
 }
+
+/// PoE 1's label stands in: there is no picture of one from PoE 2 yet.
+#[test]
+fn a_single_look_reads_essence_labels_when_no_panel_is_there() {
+    let data = |d: &Desk| readings(d).last().cloned().unwrap_or_default();
+    let d = desk(load("screens/essence-real-17.png"), 60_000);
+    let start = |essences: bool| d.ask("runeshape-scan-start", json!({ "once": true, "essences": essences }));
+    start(true);
+    wait("the labels", || data(&d)["kind"] == "essences");
+    let is = data(&d);
+    let lines = is["labels"][0]["lines"].as_array().unwrap();
+    assert!(lines.iter().any(|l| l["text"].as_str().unwrap().contains("Essence of") && l["rect"]["width"].as_f64().unwrap() > 0.03), "{is}");
+    // They stay up while they're there, and go at a click.
+    nap(400);
+    assert_eq!((d.count("reading"), d.count("clear")), (1, 0));
+    d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
+    assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], false);
+    // Not with the setting off, and a panel comes first.
+    start(false);
+    nap(400);
+    assert!(readings(&d).iter().skip(1).all(|r| r.is_null()), "{:?}", readings(&d));
+    d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
+    d.show(combos());
+    start(true);
+    wait("the panel", || data(&d)["kind"] == "combos");
+    // Watching reads them at the key alone, until the next click.
+    d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
+    d.show(load("screens/essence-real-17.png"));
+    d.ask("runeshape-scan-start", json!({}));
+    nap(400);
+    assert_eq!(data(&d)["kind"], "combos");
+    d.ask("runeshape-scan-reread", json!({ "essences": true }));
+    wait("the labels", || data(&d)["kind"] == "essences");
+    let clears = d.count("clear");
+    d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
+    assert_eq!((d.count("clear"), d.ask("runeshape-scan-status", json!({}))["running"] == true), (clears + 1, true));
+}

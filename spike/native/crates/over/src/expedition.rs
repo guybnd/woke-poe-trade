@@ -2,6 +2,7 @@
 //! pays, and how good the island rumours are. Its reading is kept, and what is
 //! drawn of it worked out again when the prices or the player's list change.
 use crate::look::*;
+use crate::rules::essence2::{self, Counted, Rated, Verdict};
 use crate::rules::rumour::{self, Rumour};
 use crate::rules::rune::{self, FoundRow, Mark, Place, Reward, Row, Rules, SAME, Table};
 use crate::{Over, OverEvent, Sources};
@@ -12,22 +13,30 @@ use std::sync::Arc;
 use woke_net::prices::book::Query;
 use woke_net::prices::units::Rates;
 use woke_ui::theme::*;
+use woke_ui::widgets::{picture, picture_or};
 
 pub const KIND: &str = "woke-runeshape-scan";
 const TABLE: &str = "runeshape-combinations.json";
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
-enum Found { Combos { rows: Vec<FoundRow> }, Rumours { body: Place, lines: Vec<Line> }, Map { title: String, rect: Place, mods: Option<Place> } }
+enum Found { Combos { rows: Vec<FoundRow> }, Rumours { body: Place, lines: Vec<Line> }, Map { title: String, rect: Place, mods: Option<Place> }, Essences { labels: Vec<Label> } }
 #[derive(Deserialize)]
 struct Line { text: String, rect: Place }
+/// An imprisoned monster's.
+#[derive(Deserialize)]
+struct Label { lines: Vec<Line>, at: Middle }
+#[derive(Clone, Copy, Deserialize)]
+struct Middle { x: f64 }
 
 /// What there is to draw of it.
 enum Seen {
     Combos { rows: Vec<(Row, Place, Option<(Reward, Option<f64>)>)>, best: Option<f64>, priced: bool },
     Rumours { right: f64, lines: Vec<(Place, Option<&'static Rumour>)>, best: Option<usize> },
     Map { title: String, rect: Place, mods: Option<Place>, rumour: Option<&'static Rumour> },
+    Essences(Vec<Monster>),
 }
+struct Monster { held: Vec<(String, Place)>, rated: Rated, /** Its middle and its foot. */ at: (f64, f64) }
 #[derive(Default)]
 pub(crate) struct Expedition { running: bool, found: Option<Found>, seen: Option<Seen>, table: Arc<Table>, /** The list before it was cleared. */ before: Option<Vec<String>> }
 
@@ -67,6 +76,22 @@ impl Expedition {
                 let (rated, best) = rumour::rate(lines.iter().map(|l| l.text.as_str()));
                 Some(Seen::Rumours { right: 1. - body.x + 0.006, lines: lines.iter().map(|l| l.rect).zip(rated).collect(), best })
             }
+            Some(Found::Essences { labels }) if w[ESSENCES] != false => {
+                let book = (s.book)();
+                let price = |name: &str| book.as_ref()?.find(&Query::item(name)).map(|f| essence2::Traded { chaos: f.row.chaos, vol: f.row.vol });
+                // Within an Exalted Orb it's neither.
+                let even = book.as_ref().and_then(|b| b.exalt).unwrap_or(0.);
+                let all: Vec<Monster> = labels.iter().filter_map(|l| {
+                    let (held, at): (Vec<_>, Vec<_>) = l.lines.iter().filter_map(|l| Some((essence2::match_line(&l.text)?, l.rect))).unzip();
+                    if held.is_empty() { return None }
+                    let rated = essence2::rate(&held, l.lines.iter().any(|l| essence2::says_corrupted(&l.text)), &price, even);
+                    let foot = |all: &mut dyn Iterator<Item = &Place>| all.map(|r| r.y + r.height).fold(0., f64::max);
+                    // Clear of the grey sentence that ends a label, which isn't read.
+                    let foot = foot(&mut at.iter()).max(foot(&mut l.lines.iter().map(|l| &l.rect)) - 0.038) + 0.047;
+                    Some(Monster { held: held.into_iter().map(|e| e.name).zip(at).collect(), rated, at: (l.at.x, foot) })
+                }).collect();
+                (!all.is_empty()).then_some(Seen::Essences(all))
+            }
             Some(Found::Map { title, rect, mods }) if rumours => Some(Seen::Map { title: title.clone(), rect: *rect, mods: *mods, rumour: rumour::of_map(title) }),
             _ => None,
         };
@@ -91,6 +116,7 @@ impl Expedition {
                 json!({ "rows": rows, "best": best })
             }
             Some(Seen::Rumours { lines, best, .. }) => json!({ "rumours": lines.iter().map(|(_, r)| r.map(|r| [&r.name, &r.map, &r.rating])).collect::<Vec<_>>(), "best": best }),
+            Some(Seen::Essences(all)) => json!({ "essences": all.iter().map(|m| json!({ "held": m.held.iter().map(|h| &h.0).collect::<Vec<_>>(), "prices": m.rated.rows.iter().map(|r| r.map(|c| c.chaos)).collect::<Vec<_>>(), "total": m.rated.total, "verdict": m.rated.verdict, "gain": m.rated.gain })).collect::<Vec<_>>() }),
             Some(Seen::Map { title, rumour, .. }) => json!({ "map": title, "rumour": rumour.map(|r| [&r.name, &r.map, &r.rating]) }),
         }
     }
@@ -117,6 +143,7 @@ impl Expedition {
                     row.keys.iter().enumerate().map(move |(n, k)| mark(k, places, tips, ("over-rune", i * 100 + n))).chain(around).chain(chip).collect::<Vec<_>>()
                 }).collect()
             }
+            Some(Seen::Essences(all)) => all.iter().enumerate().flat_map(|(i, m)| m.draw(i, s, rates, places, tips)).collect(),
             Some(Seen::Rumours { right, lines, best }) => lines.iter().enumerate().map(|(i, (at, r))| {
                 div().absolute().right(relative(*right as f32)).top(relative((at.y + at.height / 2.) as f32)).h_0().flex().items_center().child(match r {
                     Some(r) => rated(false).child(div().flex_none().text_color(MAP).child(r.map.as_str())).child(tips.words(mods(r), ("over-mods", i), r.mods.clone())).child(tier(&r.rating, *best == Some(i), false, tips, i)),
@@ -136,6 +163,45 @@ impl Expedition {
                 }.into_any_element()]
             }
         }
+    }
+}
+
+/// The setting that leaves essences out.
+const ESSENCES: &str = "showEssences";
+
+impl Monster {
+    /// A price beside each essence, and the word with the total under the label.
+    fn draw(&self, n: usize, s: &Sources, rates: &Rates, places: &Places, tips: Tips) -> Vec<AnyElement> {
+        let chip = || div().relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(high(LG) + px(6.)).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).border_1().border_color(LINE_STRONG).text_color(FG);
+        let left = self.held.iter().map(|h| h.1.x).fold(1., f64::min);
+        let right = self.held.iter().map(|h| h.1.x + h.1.width).fold(0., f64::max);
+        let prices = self.held.iter().zip(&self.rated.rows).enumerate().map(|(i, ((name, at), row))| {
+            let id = n * 100 + i;
+            let few = row.and_then(|r: Counted| r.said).map(|said| tips.words(div().flex_none().text_color(DIM).child("!"), ("over-few", id),
+                format!("poe.ninja: {}, on fewer trades than the Greater one. It counts at the Greater's price.", rates.price(said))));
+            let price = tips.item(div().flex_none().child(price(rates, row.map(|r| r.chaos), LG, true).semibold()), ("over-essence", id), name);
+            let middle = at.y + at.height / 2.;
+            // Left of the label when the screen ends right of it.
+            let place = if right < 0.92 { beside(right, middle).pl(px(8.)) } else { div().absolute().right(relative((1. - left) as f32)).top(relative(middle as f32)).h_0().flex().items_center().pr(px(8.)) };
+            place.child(chip().child(price).children(few).child(places.note_with(1., 1.))).into_any_element()
+        });
+        let total = self.rated.total.map(|t| tips.words(div().flex_none().child(price(rates, Some(t), LG, true).semibold()), ("over-total", n), if self.rated.rows.iter().all(Option::is_some) { "What they sell for together, from poe.ninja" } else { "What they sell for together, from poe.ninja. One or more has no price there" }));
+        let word = self.rated.verdict.map(|v| {
+            let (word, colour, art, why) = said(v, s);
+            tips.words(div().flex().flex_none().items_center().gap(px(4.)).text_color(colour).children(art).child(heavy(word)), ("over-vaal", n), why)
+        });
+        let none = (total.is_none() && word.is_none()).then(|| div().text_color(FAINT).child("No prices yet"));
+        let foot = div().absolute().left(relative(self.at.0 as f32)).top(relative(self.at.1 as f32)).w_0().flex().justify_center()
+            .child(chip().gap(px(8.)).when(self.rated.verdict == Some(Verdict::Vaal), |d| d.border_color(faded(CORRUPT, 0.7))).children(word).children(total).children(none).child(places.note_with(1., 1.)));
+        prices.chain([foot.into_any_element()]).collect()
+    }
+}
+fn said(v: Verdict, s: &Sources) -> (&'static str, Rgba, Option<AnyElement>, &'static str) {
+    match v {
+        Verdict::Vaal => ("Vaal", CORRUPT, (s.icon)("Vaal Orb").map(|url| picture_or(&url, 16., || div().into_any_element())), "A Vaal Orb pays here on average: 1% turn a Greater one into Horror, Hysteria, Delirium or Insanity. Odds as players counted them."),
+        Verdict::Open => ("Open", UP, Some(picture("essence.png", 16.)), "Open it as it is: on average a Vaal Orb loses here. Odds as players counted them."),
+        Verdict::Even => ("Even", FG, None, "On average a Vaal Orb changes less than an Exalted Orb here. Odds as players counted them."),
+        Verdict::Done => ("Done", FAINT, None, "Already corrupted"),
     }
 }
 
@@ -182,10 +248,11 @@ impl Over {
     /// Read once: again while it watches, off when one read is up already.
     pub(crate) fn expedition_read(&mut self, cx: &mut Context<Self>) {
         let ask = self.from.ask.clone();
+        let essences = self.from.settings.borrow().widget(KIND)[ESSENCES] != false;
         self.asked_for(Some(crate::RUNESHAPE), cx, move || {
             let is = value(ask("runeshape-scan-status", &Value::Null))?;
             let op = match (is["running"] == true, is["once"] == true, is["paused"] == true) { (true, false, _) => "reread", (true, true, false) => "stop", _ => "start" };
-            value(ask(&format!("runeshape-scan-{op}"), &if op == "start" { json!({ "once": true }) } else { Value::Null }))
+            value(ask(&format!("runeshape-scan-{op}"), &match op { "start" => json!({ "once": true, "essences": essences }), "reread" => json!({ "essences": essences }), _ => Value::Null }))
         }, |_, _, _| {});
     }
     /// The rune under the mouse, by its cell or by a socketed one's tooltip.
