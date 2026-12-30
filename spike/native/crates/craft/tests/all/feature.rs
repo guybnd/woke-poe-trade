@@ -901,6 +901,55 @@ fn the_crafting_bench() {
     assert!(Gen::BOTH.iter().all(|g| b.crafts[*g].iter().all(|r| !r.addable)));
     assert!(Gen::BOTH.iter().flat_map(|g| b.crafts[*g].iter()).any(|r| r.of.why.contains("crafted modifier already")));
 }
+/// What the item's own modifiers forbid holds for the bench's rerolls and Harvest, and the lists say what a press does.
+#[test]
+fn locks() {
+    use woke_craft::actions::action;
+    use woke_craft::engine::outcome;
+    use woke_craft::item::{CraftItem, ItemMod};
+    use woke_craft::sim::{Extra, press, rolled_mod};
+    let all = copies(false);
+    let mut d = Desk::new(false, Duration::from_secs(70));
+    d.copy(&find(&all, &["Item Class: Rings", "Rarity: Rare", "{ Prefix Modifier"], &["Corrupted", "Mirrored", "Unidentified", "Crafted", "Split", "Fractured", "Synthesised", "Shaper Item", "Elder Item", "Crusader Item", "Hunter Item", "Redeemer Item", "Warlord Item"]));
+    let b = d.until("read", |s| s.phase == Phase::Item).bench.clone().unwrap();
+    let pool = &b.pool;
+    let mut seed = 11u64;
+    let mut rnd = move || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) as f64 / (1u64 << 31) as f64 };
+    let rolled = |g: Gen, end: &str| pool.mods.iter().find(|m| m.side == g && m.text.ends_with(end)).unwrap_or_else(|| panic!("{end}"));
+    let made = |text: &str, rnd: &mut dyn FnMut() -> f64| ItemMod { crafted: true, ..rolled_mod(pool.bench.iter().find(|m| &*m.text == text).unwrap_or_else(|| panic!("{text}")), rnd) };
+    let mut rest: Vec<ItemMod> = vec![];
+    for m in pool.mods.iter().filter(|m| m.side == Gen::Prefix) { if rest.len() < 3 && rest.iter().all(|x| !m.clashes(x.data.as_ref().unwrap().families())) { rest.push(rolled_mod(m, &mut rnd)) } }
+    let item = |mods: Vec<ItemMod>| CraftItem { rarity: Rarity::Rare, ..b.item.with(mods) };
+    let three = action(Game::Poe1, "bench:three").unwrap();
+    // The lock may go itself: the prefixes still stay.
+    let locked = item(rest.iter().cloned().chain([made("Prefix Modifiers cannot be changed", &mut rnd)]).collect());
+    for _ in 0..20 { assert!(press(&locked, pool, three, &[], &mut rnd, &Extra::default()).unwrap().item.mods.iter().filter(|m| m.side == Gen::Prefix).count() == 3) }
+    // Attack modifiers come once what keeps them off is gone, as often as said.
+    rest.truncate(1);
+    let blocked = item(rest.iter().cloned().chain([made("Cannot roll Attack Modifiers", &mut rnd)]).collect());
+    let one = action(Game::Poe1, "bench:one").unwrap();
+    let says: f64 = outcome(&blocked, pool, one, &[]).lines().flat_map(|l| &l.tiers).filter(|t| t.0.attack).filter_map(|t| t.1).sum();
+    let came = (0..700).filter(|_| press(&blocked, pool, one, &[], &mut rnd, &Extra::default()).unwrap().item.mods.last().unwrap().data.as_ref().unwrap().attack).count() as f64 / 700.;
+    assert!(says > 0.02 && (says - came).abs() < 0.07, "attack: {came}, says {says}");
+    // One suffix stays, picked each time: the craft always finds the one it can turn.
+    let some = item(vec![made("1 Suffix Modifier cannot be changed", &mut rnd), rolled_mod(rolled(Gen::Suffix, "to Cold Resistance"), &mut rnd), rolled_mod(rolled(Gen::Suffix, "to Dexterity"), &mut rnd)]);
+    let turn = action(Game::Poe1, "harvest:resistance-cold-fire").unwrap();
+    assert_eq!(outcome(&some, pool, turn, &[]).removes, [(1, 1.)]);
+    for _ in 0..20 { assert!(press(&some, pool, turn, &[], &mut rnd, &Extra::default()).unwrap().item.mods[1].lines[0].ends_with("Fire Resistance")) }
+    // A low essence's modifier turns into a low one.
+    let e = pool.essences.iter().filter(|e| e.text.ends_with("increased Cold Damage")).min_by_key(|e| e.level).unwrap();
+    let low = item(vec![rolled_mod(&Arc::new(e.as_mod(e.side)), &mut rnd)]);
+    let got = press(&low, pool, action(Game::Poe1, "harvest:damage-cold-fire").unwrap(), &[], &mut rnd, &Extra::default()).unwrap().item.mods[0].data.clone().unwrap();
+    assert!(got.tier > 1, "{} became {} (T{})", e.text, got.text, got.tier);
+    // A bench modifier dragged onto the crafted one is paid for too.
+    let crafted = |g: Gen| pool.bench.iter().filter(move |m| m.side == g && !m.text.contains("odifier"));
+    let was = crafted(Gen::Suffix).next().unwrap();
+    let new = crafted(Gen::Suffix).find(|m| m.words != was.words && !m.clashes(was.families())).unwrap();
+    let on = item(vec![rest[0].clone(), ItemMod { crafted: true, ..rolled_mod(was, &mut rnd) }]);
+    let bench = Comes { crafted: true, ..Comes::default() };
+    assert_eq!(woke_craft::edits::fits(&on, new, bench).on, [1]);
+    assert_eq!(woke_craft::edits::replace_step(&on, 1, new, &mut rnd, bench).cost, new.cost);
+}
 /// Harvest's crafts bring what they say, as often as the lists say.
 #[test]
 fn harvest() {
@@ -952,13 +1001,20 @@ fn harvest() {
     // Other influences bring their own modifiers.
     d.copy(&find(&all, &["Rarity: Rare", "Shaper Item", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified", "Item Class: Maps", "Fractured", "Synthesised"]));
     let b = d.until("influenced", |s| s.phase == Phase::Item && s.bench.as_ref().is_some_and(|b| !b.item.influences.is_empty() && b.steps.len() == 1)).bench.clone().unwrap();
-    let many = b.item.influences.len();
+    let (many, implicits) = (b.item.influences.len(), b.implicits.clone());
+    let own = |b: &Bench| Gen::BOTH.iter().flat_map(|g| &b.lists[*g].rows).filter(|r| r.of.on.is_some()).count();
+    let had = own(&b);
     d.hand("influences", Do::PickUp("harvest:influences".into()), |b| b.can_use);
     let b = d.on("other influences", Edit::Slam(None));
-    assert_eq!(b.item.influences.len(), many);
+    assert_eq!((b.item.influences.len(), &b.implicits), (many, &implicits));
     assert!(b.item.mods.len() >= 4 && b.item.mods.iter().all(|m| m.data.is_some()));
     d.hand("influence modifier", Do::PickUp("harvest:with-influence".into()), |b| b.can_use);
     let b = d.on("with one", Edit::Slam(None));
     assert!(b.item.mods.iter().any(|m| m.data.as_ref().is_some_and(|x| x.influence)));
     assert_eq!(b.steps[b.at].cost.len(), 2);
+    // Back at the start its own modifiers are still known as on it, whatever influences came between.
+    d.hand("again", Do::PickUp("harvest:influences".into()), |b| b.can_use);
+    for _ in 0..8 { d.on("again", Edit::Slam(None)); }
+    d.hand("back", Do::Go(0), |b| b.at == 0);
+    assert_eq!(own(&d.bench()), had);
 }

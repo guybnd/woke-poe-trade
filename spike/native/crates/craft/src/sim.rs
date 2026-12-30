@@ -7,7 +7,7 @@ use crate::engine::{spread, spread_text, bone_replaces, INFUSED, cleared_rarity,
 use crate::harvest::{Harvest, turned, type_word};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Gone, ItemMod, Mark, Marked, Rarity, Veil};
-use crate::metamods::{kept, metamods, sides_text};
+use crate::metamods::{kept, metamods, sides_text, ways};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, Sides};
 use crate::special::{SpecialData, cultivate, sacrifice, siphon, stealing, stolen, turns};
 use crate::text::{clean, n, pct, re, roll, roll_keep, s, template, wording};
@@ -154,7 +154,15 @@ impl ForgeData {
 /// One press on the item, drawn at random. None when it can't be used.
 pub fn press(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Random, extra: &Extra) -> Option<Pressed> {
     let held = crate::metamods::picked(item, rnd);
-    let mut p = pressed(held.as_ref().unwrap_or(item), pool, a, omens, rnd, extra)?;
+    let mut p = match pressed(held.as_ref().unwrap_or(item), pool, a, omens, rnd, extra) {
+        // The pick left nothing for it to work on: one that does.
+        None if held.is_some() => {
+            let can: Vec<CraftItem> = ways(item).into_iter().filter(|w| outcome(w, pool, a, omens).ok()).collect();
+            if can.is_empty() { return None }
+            pressed(one(&can, rnd), pool, a, omens, rnd, extra)?
+        }
+        p => p?,
+    };
     if held.is_some() { for m in &mut p.item.mods { m.stays = false } }
     if !item.finished() && p.item.finished() { p.item.before = Some(Arc::new(item.clone())) }
     Some(p)
@@ -298,13 +306,12 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
 }
 /// Several random mods go, then as many come.
 fn swaps(item: &CraftItem, pool: &ModPool, a: &Action, rnd: Random) -> Option<Pressed> {
-    let (mut next, mut gone, mut of) = (item.clone(), vec![], 0);
-    for _ in 0..a.count? {
-        let out = removable(&next, pool, a, &[]);
-        if out.is_empty() { break }
-        of = of.max(out.len());
-        gone.push(mod_text(&next.mods.remove(*one(&out, rnd))));
-    }
+    // All drawn before any goes: a lock counts till the end.
+    let mut can = removable(item, pool, a, &[]);
+    let of = can.len();
+    let off: Vec<usize> = (0..a.count?.min(of)).map(|_| can.remove((rnd() * can.len() as f64) as usize)).collect();
+    let gone: Vec<String> = off.iter().map(|&i| mod_text(&item.mods[i])).collect();
+    let mut next = item.with(item.pick(|i| !off.contains(&i)));
     let from = next.mods.len();
     for _ in 0..gone.len() { if add_one(&mut next, pool, a, &[], rnd).is_none() { break } }
     let came: Vec<String> = next.mods[from..].iter().map(mod_text).collect();

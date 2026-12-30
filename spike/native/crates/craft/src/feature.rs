@@ -19,7 +19,7 @@ use crate::read::Base;
 use crate::rolls::rolls;
 use crate::rows::essences_for;
 use crate::runes::RuneGroup;
-use crate::setup::{CraftBase, CraftType};
+use crate::setup::{CraftBase, CraftType, carry_mods};
 use crate::sim::{free_sockets, Extra, ForgeData, Pressed, Step, draw_reveal, press, press_essence, reforge, reveal, well_choices};
 use crate::steps::Steps;
 use crate::text::RANGE;
@@ -448,11 +448,14 @@ impl Craft {
         let mut left = INFLUENCES.to_vec();
         let influences: Vec<_> = i.influences.iter().map(|_| left.remove((dice() * left.len() as f64) as usize)).collect();
         let item = CraftItem { influences, ..i.clone() };
-        let (_, base) = kit.white_of(kit.base(&i.base)?, i.level, &item.influences).ok()?;
+        // Only the modifiers it can have are others: its implicits and numbers stay its own.
+        let (_, fresh) = kit.white_of(kit.base(&i.base)?, i.level, &item.influences).ok()?;
+        let was = self.ctx(i)?.clone();
+        let base = self.bases.entry(key(&item)).or_insert(Base { pool: fresh.pool, ..was }).clone();
+        let item = item.with(i.mods.iter().map(|m| carry_mods(std::slice::from_ref(m), &base.pool, &i.cannot_roll).0.pop().unwrap_or_else(|| m.clone())).collect());
         let named = item.influences.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>().join(" and ");
         let rolls = if i.rarity == Rarity::Magic { (1, 2) } else { (4, 6) };
         let got = if i.rarity == Rarity::Normal { Pressed { item: item.clone(), note: String::new(), odds: String::new() } } else { press(&item, &base.pool, &Action { harvest: None, rolls: Some(rolls), ..a.clone() }, &[], dice, &Extra::default())? };
-        self.bases.insert(key(&item), base);
         Some(Pressed { note: format!("Influence: {named}. {}", got.note).trim_end().into(), odds: format!("Each influence as likely (an estimate). {}", got.odds).trim_end().into(), ..got })
     }
     fn edit(&mut self, e: Edit) {

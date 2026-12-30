@@ -139,10 +139,11 @@ pub fn add_step(i: &CraftItem, data: &Arc<CraftMod>, rnd: Random, comes: Comes) 
 pub struct Fits { pub on: Vec<usize>, pub add: bool }
 pub fn fits(i: &CraftItem, data: &CraftMod, comes: Comes) -> Fits {
     if i.finished() || i.mirrored || i.rarity == Rarity::Unique { return Fits::default() }
-    let full = { let (has, most) = crate::crafts::crafted(i); has >= most };
+    // A crafted one: where the item has no more of those than it can once the other is gone.
+    let crafts = |at: usize| { let (has, most) = crate::crafts::crafted(&i.without(at)); has < most };
     // It can't be there with one of its mod group, nor a desecrated one with another: only that one can go.
-    let rivals: Vec<usize> = i.mods.iter().enumerate().filter(|(_, m)| m.data.as_ref().is_some_and(|d| data.clashes(d.families())) || (comes.desecrated && m.desecrated) || (comes.crafted && m.crafted && full)).map(|m| m.0).collect();
-    let goes = |at: usize| { let m = &i.mods[at]; m.side == data.side && !m.fractured && (!comes.rare_only() || i.rarity == Rarity::Rare) && m.data.as_ref().is_none_or(|d| d.text != data.text || m.desecrated != comes.desecrated) };
+    let rivals: Vec<usize> = i.mods.iter().enumerate().filter(|(_, m)| m.data.as_ref().is_some_and(|d| data.clashes(d.families())) || (comes.desecrated && m.desecrated)).map(|m| m.0).collect();
+    let goes = |at: usize| { let m = &i.mods[at]; m.side == data.side && !m.fractured && (!comes.crafted || crafts(at)) && (!comes.rare_only() || i.rarity == Rarity::Rare) && m.data.as_ref().is_none_or(|d| d.text != data.text || m.desecrated != comes.desecrated) };
     match rivals[..] {
         [] => Fits { on: (0..i.mods.len()).filter(|&at| goes(at)).collect(), add: if comes.crafted { crate::crafts::refusal(i, data).is_none() } else { rarity_for(i, data.side, comes.rare_only()).is_some() } },
         [one] if goes(one) => Fits { on: vec![one], add: false },
@@ -157,7 +158,8 @@ pub fn replace_step(i: &CraftItem, at: usize, data: &Arc<CraftMod>, rnd: Random,
     let mut next = i.changed(mods);
     next.fractured |= m.fractured;
     let (next, gone) = if next.extra == i.extra { (next, vec![]) } else { fit_room(next) };
-    Step { odds: PICKED.into(), ..step(next, "Replace", format!("Replaced {} with {}{}", text(&was), text(&m), no_room(&gone))) }
+    let cost = if comes.crafted { data.cost.clone() } else { vec![] };
+    Step { odds: PICKED.into(), used: cost.first().map(|c| c.1.clone()), cost, ..step(next, "Replace", format!("Replaced {} with {}{}", text(&was), text(&m), no_room(&gone))) }
 }
 
 /// The item as it was before any corruption: exactly, when it was corrupted here; from a copy

@@ -100,7 +100,9 @@ pub fn turned(item: &CraftItem, pool: &ModPool, at: usize, what: &str, from: &st
     let own = m.data.as_ref().filter(|_| !m.crafted && !m.unique && !kept(item)[at])?;
     let twins: Vec<&str> = k.sets(own).iter().map(|&n| &k.turns[n]).filter(|t| t.0 == what && t.1 == from).map(|t| &*t.2).collect();
     let is = |x: &CraftMod| k.sets(x).iter().map(|&n| &k.turns[n]).any(|t| t.0 == what && t.1 == to && twins.contains(&&*t.2));
-    let new = pool.mods.iter().filter(|x| x.side == m.side && x.influence == own.influence && is(x)).min_by_key(|x| ((x.tier - own.tier).abs(), (x.level - own.level).abs()))?;
+    // An essence's has no tier of its own: the rolled one's of the same words, else by its level.
+    let tier = if pool.mods.iter().any(|x| Arc::ptr_eq(x, own)) { Some(own.tier) } else { pool.mods.iter().find(|x| x.side == own.side && x.text == own.text).map(|x| x.tier) };
+    let new = pool.mods.iter().filter(|x| x.side == m.side && x.influence == own.influence && is(x)).min_by_key(|x| (tier.map_or(0, |t| (x.tier - t).abs()), (x.level - own.level).abs()))?;
     let taken = item.mods.iter().enumerate().any(|(i, x)| i != at && x.data.as_ref().is_some_and(|d| new.clashes(d.families())));
     (!taken).then(|| new.clone())
 }

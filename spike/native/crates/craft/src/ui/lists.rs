@@ -5,7 +5,7 @@ use super::{U, drag, scrolls};
 use super::bits::*;
 use crate::bench::{List, Row, Unlocked, View};
 use crate::corrupting::lists_results;
-use crate::edits::Comes;
+use crate::edits::{Comes, fits};
 use crate::feature::{Do, Edit, Fold};
 use crate::focus::Part;
 use crate::pool::{CraftMod, Gen};
@@ -120,7 +120,7 @@ fn tiers(u: &U, r: &Row, by_rune: bool) -> AnyElement {
             .when(t.on_item, |d| d.bg(CHIP_ON)).when(t.too_high || t.below_grade, |d| d.opacity(0.6))
             .when(!t.too_high && !t.on_item, |d| {
                 let act = adds.then(|| { let m = m.clone(); Rc::new(u.edit(move || Edit::Add(m.clone(), comes))) as drag::Act });
-                acts(u, d.hover(|s| s.bg(dim(UP, 0.12))), format!("tier-{}-{}", r.of.key, t.data.tier), act, Some(m), comes).when(!adds && !u.b.item.finished(), |d| d.tooltip(tip("Drag it onto the modifier it should replace")))
+                acts(u, d.hover(|s| s.bg(dim(UP, 0.12))), format!("tier-{}-{}", r.of.key, t.data.tier), act, Some(m), comes).when(!adds && !fits(&u.b.item, &t.data, comes).on.is_empty(), |d| d.tooltip(tip("Drag it onto the modifier it should replace")))
             })
             .child(div().flex_none().w(wide(26.)).num(SM).child(format!("T{}", t.data.tier))).child(div().flex_none().w(wide(40.)).num(SM).text_color(DIM).child(format!("lvl {}", t.data.level)))
             .child(div().flex_1().min_w_0().child(line(&one_line(&t.data.text)))).when(!crafted, |d| d.child(div().flex_none().w(px(48.)).children(bar))).child(div().flex().flex_none().justify_end().map(|d| if crafted { d.min_w(wide(70.)) } else { d.w(wide(70.)) }).child(end))
