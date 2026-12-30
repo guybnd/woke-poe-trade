@@ -79,7 +79,9 @@ impl Kit {
         self.base(&unique.base).or_else(|| self.base(plain))
     }
     /// A white item of a base.
-    pub fn white(&self, base: &CraftBase, level: i32) -> Result<(CraftItem, Base), String> { self.read(&base.copy(level)) }
+    pub fn white(&self, base: &CraftBase, level: i32) -> Result<(CraftItem, Base), String> { self.white_of(base, level, &[]) }
+    /// With these influences on it.
+    pub fn white_of(&self, base: &CraftBase, level: i32, influences: &[woke_core::parser::item::ItemInfluence]) -> Result<(CraftItem, Base), String> { self.read(&base.copy_of(level, influences)) }
     pub fn brings(&self, base: &Base) -> Brings {
         let (class, pool) = (&base.class, &base.pool);
         Brings {

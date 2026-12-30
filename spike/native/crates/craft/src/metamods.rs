@@ -62,8 +62,17 @@ pub fn is_block(m: &ItemMod) -> bool { m.lines.iter().any(|l| block(l).is_some()
 pub fn kept(item: &CraftItem) -> Vec<bool> {
     let meta = metamods(item.game, &item.mods);
     // As many as the side has: all of them.
-    let all = |g: Gen| meta.some.iter().any(|s| s.0 == g && s.1 >= item.mods.iter().filter(|m| m.side == g).count());
+    let all = |g: Gen| meta.some.iter().any(|s| s.0 == g && s.1 >= can_stay(item, g));
     item.mods.iter().map(|m| m.fractured || m.stays || meta.keeps.contains(&m.side) || all(m.side)).collect()
+}
+/// How many of a side's mods a counted lock picks from: a fractured one stays anyway.
+fn can_stay(item: &CraftItem, g: Gen) -> usize { item.mods.iter().filter(|m| m.side == g && !m.fractured).count() }
+/// How likely each mod is one a currency can take or change: 0 for one that stays; with "1 Prefix Modifier cannot be
+/// changed" on three prefixes, 2 in 3 for each, until the press has picked.
+pub fn leaves(item: &CraftItem) -> Vec<f64> {
+    let some = if item.mods.iter().any(|m| m.stays) { vec![] } else { metamods(item.game, &item.mods).some };
+    let free = |g: Gen| 1. - some.iter().filter(|s| s.0 == g).map(|s| s.1).sum::<usize>() as f64 / can_stay(item, g).max(1) as f64;
+    kept(item).iter().zip(&item.mods).map(|(k, m)| if *k { 0. } else { free(m.side).max(0.) }).collect()
 }
 /// The item with the mods picked that a "1 Prefix Modifier cannot be changed" keeps this time.
 pub fn picked(item: &CraftItem, rnd: &mut dyn FnMut() -> f64) -> Option<CraftItem> {

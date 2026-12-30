@@ -70,7 +70,8 @@ describe('PoE 2 mod tiers', () => {
     expect(data.chance(kind, top, top.level - 1)).toBe(0)
     // Pages poe2db gives no weights for.
     expect(data.chance('Life_Flasks', data.mods('Life_Flasks')[0], 82)).toBeNull()
-    expect(data.mods('Claws').every(m => m.weight === 0)).toBe(true)
+    // A weapon it has none for: worked out (poe2-weights.mjs), flagged. A mod for an attribute the weapon doesn't ask for is never likelier.
+    expect(data.mods('Claws').every(m => m.weight > 0 && m.guessed)).toBe(true)
     // A top tier without a weight borrows its ladder's, flagged.
     // (1.0.0.5: Occultist's, the focus's top Spell Damage, borrows its ladder's 1000.)
     expect(data.find('Foci', "Occultist's")).toMatchObject({ weight: 1000, guessed: true })

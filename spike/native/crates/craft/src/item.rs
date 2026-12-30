@@ -8,6 +8,7 @@ use crate::pool::{CraftMod, Gen, ModFile, ModPool, Sides};
 use crate::text::{clean, n, re};
 use crate::weapon::{implicit_lines, implicit_ranges};
 use std::sync::Arc;
+use woke_core::parser::item::ItemInfluence;
 use woke_core::Game;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 
@@ -84,6 +85,8 @@ pub struct CraftItem {
     pub mods: Vec<ItemMod>,
     /// The data's kind of gear ("Helmets_str_int"); none for one it has no list for.
     pub kind: Option<Str>,
+    /// PoE 1: whose mods it rolls too ("Elder Item"), on another base as well.
+    pub influences: Vec<ItemInfluence>,
     /// More room than the rarity gives (a PoE 2 rune: "1 Suffix Modifier allowed").
     pub extra: Option<Sides<i32>>,
     /// The room its base gives or takes, of an implicit ("-1 Prefix Modifier allowed" on a Gloam Ring).
@@ -227,6 +230,7 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
         corrupted: item.is_corrupted,
         sanctified: item.is_sanctified,
         mirrored: item.is_mirrored,
+        influences: item.influences.clone(),
         fractured: item.is_fractured,
         quality,
         catalyst,

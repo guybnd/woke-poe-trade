@@ -151,7 +151,7 @@ fn mod_row(u: &U, list: &List, most: f64, n: usize, r: &Row, scroll: &ScrollHand
 fn bones(u: &U, g: Gen, rows: &[&Row]) -> AnyElement {
     let part = Part::Bones(g);
     let open = u.s.folds.part(&part);
-    let head = group_head(u, Fold::Part(part.clone()), "head", MOD_DESECRATED, "Desecrated", rows.len()).child(grow()).child(small("chance to be shown")).child(help("help", "The Well shows three, Normal ones too unless an omen names a lord. Otherworldly: Altered Collarbone only. Odds unpublished: each as likely."));
+    let head = group_head(u, Fold::Part(part.clone()), "head", MOD_DESECRATED, "Desecrated", rows.len()).child(grow()).child(small("chance to be shown")).child(help("help", "The Well shows three: one Desecrated, the others 8% of the time (players' counts), always with a lord's omen. Otherworldly: Altered Collarbone only."));
     pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bones-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let m = r.of.data.clone().filter(|_| r.addable);
         div().placed(("bone", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(r.of.state == State::Blocked, |d| d.opacity(0.6))

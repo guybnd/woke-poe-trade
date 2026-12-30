@@ -138,7 +138,7 @@ function card (data: Poe2ModTiers, g: Group, others: string[]): LookupCard {
     title: text,
     sections: [
       { label: `${gen} tiers on ${where}`, table: { head, rows } },
-      ...(weighted ? [{ text: [`Chance: how likely a new ${g.gen} on an item level ${CHANCE_LEVEL} ${where} is this tier, from poe2db's spawn weights (~: poe2db has none for that tier, so it borrows the next one's).`] }] : []),
+      ...(weighted ? [{ text: [`Chance: how likely a new ${g.gen} on an item level ${CHANCE_LEVEL} ${where} is this tier, from poe2db's spawn weights (~: poe2db has none for that tier, so it's worked out from the next one or like items).`] }] : []),
       ...(unknown ? [{ text: [weighted ? `Weights not known for 1.0 yet for ${unknown} ${g.gen}es here: these chances read high.` : 'Chance: weights not known for 1.0 yet.'] }] : [])
     ],
     actions: [{ label: 'Open on poe2db', url: `https://poe2db.tw/us/${encodeURIComponent(POE2DB_PAGE[g.kind] ?? g.kind)}#ModifiersCalc` }]

@@ -189,8 +189,8 @@ impl Rnd {
 }
 
 fn first_step(item: CraftItem, label: &str, note: String) -> Step { Step { item: item.into(), label: label.into(), note, odds: String::new(), used: None, uses: vec![], roll: None } }
-/// A unique has no mod list and numbers of its own: kept apart from its white base's.
-fn key(i: &CraftItem) -> String { if i.rarity == Rarity::Unique { format!("{}|{}", i.base, i.name) } else { i.base.clone() } }
+/// A unique has no mod list and numbers of its own: kept apart from its white base's. An influence brings mods of its own.
+fn key(i: &CraftItem) -> String { if i.rarity == Rarity::Unique { format!("{}|{}", i.base, i.name) } else if i.influences.is_empty() { i.base.clone() } else { format!("{}|{:?}", i.base, i.influences) } }
 
 impl Default for Craft { fn default() -> Craft { Craft::new() } }
 impl Craft {
@@ -319,9 +319,9 @@ impl Craft {
         cx.change_tool(KIND, |w| { w["lastBase"] = base.into(); w["lastLevel"] = level.into() });
     }
     /// A white item of a base, and what it brings.
-    fn white(&mut self, b: &CraftBase, level: i32) -> Option<(Arc<CraftItem>, Base)> {
-        let (item, ctx) = self.kit()?.white(b, level).ok()?;
-        let ctx = self.bases.entry(b.name.clone()).or_insert(ctx).clone();
+    fn white(&mut self, b: &CraftBase, of: &CraftItem) -> Option<(Arc<CraftItem>, Base)> {
+        let (item, ctx) = self.kit()?.white_of(b, of.level, &of.influences).ok()?;
+        let ctx = self.bases.entry(key(&item)).or_insert(ctx).clone();
         Some((item.into(), ctx))
     }
     /// What an item brings; none for one whose base is gone from the data.
@@ -342,7 +342,7 @@ impl Craft {
             return Some(uncorrupted(&i, self.own_implicits(&i.base, &self.ctx(&i)?.copy).as_ref()).into());
         }
         let kit = self.kit()?;
-        let (white, _) = self.white(kit.white_base(&i)?, i.level)?;
+        let (white, _) = self.white(kit.white_base(&i)?, &i)?;
         Some(CraftItem { quality: i.quality, catalyst: i.catalyst, sockets: i.sockets, ..(*white).clone() }.into())
     }
 
@@ -620,7 +620,7 @@ impl Craft {
         match what {
             Do::Base(name) => {
                 let Some(b) = kit.base(&name).filter(|_| name != i.base) else { return false };
-                let Some((white, base)) = self.white(b, i.level) else { return false };
+                let Some((white, base)) = self.white(b, &i) else { return false };
                 self.remember(&name, i.level, cx);
                 let own = self.own_implicits(&name, &base.copy);
                 self.push(base_step(&i, &white, &base.pool, own.as_ref()));

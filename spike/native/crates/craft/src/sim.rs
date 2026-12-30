@@ -82,15 +82,16 @@ pub fn mod_text(m: &ItemMod) -> String { if m.unrevealed { format!("Unrevealed d
 /// What a press says when no weight is known for the mods it adds.
 pub const UNKNOWN_ODDS: &str = "Odds unknown: no weights for these mods (each taken as equally likely)";
 
-/// The mods a Divine Orb rerolls: rolled or unique ones, not fractured, and not of a side its bench mod locks (PoE 1).
+/// The mods a Divine Orb rerolls: rolled or unique ones, not fractured, and not one its bench mod locks (PoE 1).
 pub fn divinable(item: &CraftItem) -> Vec<bool> {
-    let keeps = metamods(item.game, &item.mods).keeps;
-    item.mods.iter().map(|m| (m.data.is_some() || m.unique) && !m.unrevealed && !m.fractured && !keeps.contains(&m.side)).collect()
+    kept(item).iter().zip(&item.mods).map(|(k, m)| (m.data.is_some() || m.unique) && !m.unrevealed && !k).collect()
 }
-/// ", kept the suffixes", when a bench mod locks a side.
+/// ", kept the suffixes", when a bench mod locks a side; ", kept +50 to maximum Life" for one it picked.
 fn kept_note(item: &CraftItem) -> String {
     let keeps = metamods(item.game, &item.mods).keeps;
-    if keeps.is_empty() { String::new() } else { format!(", kept the {}", sides_text(&keeps)) }
+    let sides = (!keeps.is_empty()).then(|| format!("the {}", sides_text(&keeps)));
+    let all: Vec<String> = sides.into_iter().chain(item.mods.iter().filter(|m| m.stays).map(mod_text)).collect();
+    if all.is_empty() { String::new() } else { format!(", kept {}", all.join(" and ")) }
 }
 fn kept_mods(item: &CraftItem) -> Vec<ItemMod> { let k = kept(item); item.pick(|i| k[i]) }
 
@@ -312,13 +313,11 @@ fn blessed(item: &CraftItem, rnd: Random) -> CraftItem {
 /// A Divine Orb with an Omen of Sanctification: each mod's numbers as they are times one factor of its own. 0.5.0:
 /// "multiplies each modifier value based on the current value, instead of randomising values"; 1.0.0: "the intended 78–122%".
 fn sanctified(item: &CraftItem, rnd: Random) -> CraftItem {
-    let on = divinable(item);
-    let mut next = item.clone();
-    for (m, _) in next.mods.iter_mut().zip(on).filter(|m| m.1) { *m = multiplied(m, 0.78 + rnd() * 0.44) }
-    CraftItem { sanctified: true, ..next }
+    let times = |m: &ItemMod, rnd: Random| if m.fractured || m.unrevealed { m.clone() } else { multiplied(m, 0.78 + rnd() * 0.44) };
+    CraftItem { sanctified: true, mods: item.mods.iter().map(|m| times(m, rnd)).collect(), ..item.clone() }
 }
 /// What a Divine Orb makes of the item, with the omen on it.
-pub fn valued(item: &CraftItem, does: Option<Does>, rnd: Random) -> CraftItem { match does { Some(Does::Implicits) => blessed(item, rnd), Some(Does::Sanctify) => sanctified(item, rnd), _ => divined(item, rnd) } }
+pub fn valued(item: &CraftItem, does: Option<Does>, rnd: Random) -> CraftItem { match does { Some(Does::Implicits) => blessed(item, rnd), Some(Does::Sanctify) => sanctified(item, rnd), _ => divined(crate::metamods::picked(item, rnd).as_ref().unwrap_or(item), rnd) } }
 /// The item with every number a Divine Orb rolls rolled.
 pub fn divined(item: &CraftItem, rnd: Random) -> CraftItem {
     let on = divinable(item);
@@ -544,7 +543,7 @@ fn multiplied(m: &ItemMod, k: f64) -> ItemMod {
 fn krangled(item: &CraftItem, rnd: Random) -> Vec<ItemMod> { item.mods.iter().map(|m| if m.unrevealed { m.clone() } else { multiplied(m, 0.78 + rnd() * 0.44) }).collect() }
 
 fn corrupt(item: &CraftItem, pool: &ModPool, omens: &[Omen], rnd: Random, extra: &Extra) -> Pressed {
-    let odds = if item.game == Game::Poe1 { "Which outcome: each as likely, by guides; on jewellery nothing half the time" } else { if extra.shape.flask { "Always" } else if extra.shape.half { "Which outcome: not published; nothing half the time, by guides" } else { "Which outcome: not published, each taken as equally likely" } }.to_owned();
+    let odds = if item.game == Game::Poe1 { "Which outcome: each as likely, by guides; on jewellery nothing half the time" } else { if extra.shape.flask { "Always" } else if extra.shape.half && !extra.shape.sure && !omens.iter().any(|o| o.name == SURE) { "Which outcome: not published; nothing half the time, by guides" } else { "Which outcome: not published, each taken as equally likely" } }.to_owned();
     let shape = CorruptShape { sure: extra.shape.sure || omens.iter().any(|o| o.name == SURE), ..extra.shape.clone() };
     let all = vaal_outcomes(pool.game, extra.corruptions, &shape, extra.implicits);
     let rest = each(&all);

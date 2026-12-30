@@ -416,6 +416,16 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     p.makes("30%", |r| r.click("quality-set-30"));
     p.makes("three sockets", |r| r.click("sockets-set-3"));
     p.r.shot("exceptional");
+    // A sword: its weights are worked out. An Infuser on one past its maximum quality.
+    let sword = p.h.state().unwrap().bases.as_ref().unwrap().all.iter().find(|b| b.category == "One Hand Sword").unwrap().name.clone();
+    p.h.act(Do::Start(sword.clone(), 82));
+    p.until("a sword", |s| s.bench.as_ref().is_some_and(|b| b.item.base == sword && b.steps.len() == 1));
+    p.r.shot("estimated");
+    p.h.act(Do::PickUp("infuse-blacksmith".into()));
+    p.until("an infuser", |s| s.bench.as_ref().is_some_and(|b| b.held));
+    p.makes("infused", |r| r.key("space"));
+    p.until("another", |s| s.bench.as_ref().is_some_and(|b| b.held && b.item.quality > 20));
+    p.r.shot("infuser-held");
 }
 /// A copied ring with catalyst quality, then a catalyst of another type in hand and used, and one picked in the strip.
 fn catalysts(p: &mut Play, poe2: bool, all: &[String]) {
