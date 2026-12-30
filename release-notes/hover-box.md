@@ -1,0 +1,1 @@
+- Price check, item tooltip style: the line under the mouse is lit without a thin gold frame, which the slider below it cut in two.
