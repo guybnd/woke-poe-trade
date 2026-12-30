@@ -53,7 +53,7 @@ const check = part('price-check-window', 40, "The check key over an item opens t
   if (!finds.check('the check key opens the window', await p.at(O, 'close', 6000))) return
   finds.check('the item was read', p.said('check: copied'))
   // Where Windows says no at first, the app asks again.
-  const open = performance.now(), has = await p.wait(async () => !await p.front(), 1000)
+  const open = performance.now(), has = await p.wait(() => p.handed(), 1000)
   finds.note(has ? `the overlay had the keyboard ${Math.round(performance.now() - open)} ms after its window was seen` : "the overlay didn't have the keyboard a second after its window was seen")
   finds.check('the overlay has the keyboard within a second', has)
   finds.check('the clipboard is as it was', await p.wait(async () => await p.act('clip') === 'MINE', 2000), `${(await p.act('clip')).length} characters`)
@@ -66,7 +66,7 @@ const check = part('price-check-window', 40, "The check key over an item opens t
   await p.key('Ctrl+D')
   if (!finds.check('it opens again', await p.at(O, 'close', 6000))) return
   // The pin key is the window's own: pressed 40 ms after it opened, before the keyboard was there, it once pinned nothing.
-  finds.check('and has the keyboard again within a second', await p.wait(async () => !await p.front(), 1000))
+  finds.check('and has the keyboard again within a second', await p.wait(() => p.handed(), 1000))
   const got = await p.got()
   finds.check('the game got only the copy', got.includes('Ctrl+C') && got.split(' ').every(k => !k || k === 'Ctrl+C'), got)
   await p.key('Ctrl+P')

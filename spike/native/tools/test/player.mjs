@@ -143,6 +143,8 @@ export class Player {
   key (k) { return this.act(`key ${k}`) }
   async click ([x, y]) { await this.act(`click ${Math.round(x)} ${Math.round(y)}`) }
   async front () { return await this.act('front') === 'true' }
+  /** Another window has the keyboard. Between two of them nobody does for a moment, and what is typed then is lost. */
+  async handed () { return await this.act('front') === 'false' }
   got () { return this.act('got') }
   /** The app dies as of a memory fault. In a run without a title its first process starts it again. */
   crash () { return this.act('crash') }
