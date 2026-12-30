@@ -706,7 +706,7 @@
    "wmType": "woke-craft",
    "name": "Craft",
    "note": "New: drag a modifier from the lists onto the one it should replace",
-   "show": true
+   "show": false
   },
   {
    "id": "craft-outcomes",
@@ -718,7 +718,7 @@
    "wmType": "woke-craft",
    "name": "Craft",
    "note": "New: a corrupted item lists what the Vaal Orb could have made of it, and what still works on it",
-   "show": true
+   "show": false
   },
   {
    "id": "craft-catalysts",
