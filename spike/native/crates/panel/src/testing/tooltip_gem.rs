@@ -17,21 +17,17 @@ fn bar(o: &Open) -> Vec<String> {
 }
 fn wants(o: &Open) -> (Option<f64>, bool) { o.panel.read_with(o.cx, |p, _| { let v = p.preset().filters.gem_vaal; (v.by, v.twice) }) }
 
-/// It opens as 19 +1. The total's line asks for any 20, the two under it for just these again, and no line moves.
+/// It opens as 19 +1. The total's line asks for any 20, the two under it for just these again.
 #[gpui::test]
 fn a_level_from_corruption_is_its_own(cx: &mut TestAppContext) {
-    let lines = [Num::GemLevel, Num::OwnLevel, Num::VaalLevel, Num::Quality].map(head).into_iter().chain(["tip-ring-1".into(), "corrupted-line".into()]).collect::<Vec<_>>();
     for (name, total, by) in [("tempest-bell", 20, 1.), ("tempest-bell-lost", 19, -1.)] {
         let mut o = styled_text(Game::Poe2, &gem(name), cx);
-        let stand = |o: &mut Open| lines.iter().map(|l| place(o, l)).collect::<Vec<_>>();
-        let (was, start) = (stand(&mut o), misc(&o));
+        let start = misc(&o);
         assert_eq!((&start["gem_level"], &start["corrupted"], wants(&o)), (&json!({ "min": total, "max": total }), &json!({ "option": "true" }), (Some(by), false)), "{name}");
         press_line(&mut o, Num::GemLevel);
         assert_eq!((&misc(&o)["gem_level"], &misc(&o)["corrupted"], wants(&o).0), (&json!({ "min": total }), &Value::Null, None), "{name}: any of that level");
-        assert_eq!(stand(&mut o), was, "{name}");
         press_line(&mut o, Num::OwnLevel);
         assert_eq!((misc(&o), wants(&o).0), (start, Some(by)), "{name}");
-        assert_eq!(stand(&mut o), was, "{name}");
         // Its own levels one down: the total follows.
         o.panel.update(o.cx, |p, cx| p.step(NumberBox::Head(Num::OwnLevel, false), false, cx));
         assert_eq!((&misc(&o)["gem_level"], wants(&o).0), (&json!({ "min": total - 1, "max": total - 1 }), Some(by)), "{name}");

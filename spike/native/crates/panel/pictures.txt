@@ -143,3 +143,19 @@ p2-tip-bar-outside | poe2 | poe2/RareBodySanctified | 420 | tooltip | outside
 p1-bar-outside | poe1 | items/rare-ring | 300 | outside
 p2-tip-sanctified-hover | poe2 | poe2/RareBodySanctified | 600 | tooltip | click=Energy Shield: # | hover=Energy Shield: #
 p2-tip-talisman-alt | poe2 | poe2/RareTalisman | 700 | tooltip | alt
+p1-tip-range-alt | poe1 | items/rare-belt-catalysed | 800 | tooltip | outside | near | alt
+p2-tip-range-alt | poe2 | poe2/FracturedFireResBody | 800 | tooltip | outside | alt
+p1-tip-range-card | poe1 | items/rare-sword-local-phys | 1000 | tooltip | outside | craft | alt | tier-card=increased Attack Speed
+p2-tip-range-past | poe2 | poe2/HighDamageRareItem | 800 | tooltip | click=Attack Speed | click=Accuracy | hover=Attack Speed | near
+p2-tip-range-tablet | poe2 | poe2/TabletRareRemnant | 700 | tooltip | map=any=Pack Size
+p1-tip-range-groups | poe1 | items/rare-ring | 900 | tooltip | find=to all Attributes | find-pick=to all Attributes | find=Cast Speed | find-pick=Cast Speed | find-group=Count | find-own=Life | shut-box
+p1-tip-range-hover | poe1 | items/rare-sword-local-phys | 900 | tooltip | hover=increased Attack Speed
+p2-tip-tiers-unique | poe2 | poe2/UniqueItem | 900 | tooltip | outside | alt | click=increased Energy Shield | hover=increased Energy Shield
+p1-tip-scale | poe1 | items/rare-sword-local-phys | 1000 | tooltip | outside | click=increased Attack Speed
+p2-tip-scale | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana
+p1-tip-scale-alt | poe1 | items/rare-sword-local-phys | 1000 | tooltip | outside | alt | click=increased Attack Speed | hover=increased Attack Speed
+p2-tip-scale-alt | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | alt | click=maximum Mana | hover=maximum Mana
+p1-tip-scale-alt-asked | poe1 | items/rare-sword-local-phys | 1000 | tooltip | outside | click=increased Attack Speed | ask-tier=T4 increased Attack Speed | alt | hover=increased Attack Speed
+p2-tip-scale-asked | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana | ask-tier=T3 maximum Mana
+p2-tip-scale-alt-asked | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana | ask-tier=T3 maximum Mana | alt | hover=maximum Mana
+p2-tip-scale-past | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana | least=maximum Mana

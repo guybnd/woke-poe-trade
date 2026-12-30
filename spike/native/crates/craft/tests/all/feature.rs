@@ -1062,3 +1062,25 @@ fn ways_to_get_it() {
         if !poe2 { assert!(has("harvest:with-life") && !has("harvest:with-cold") && all.iter().any(|w| w.name == "Crafting bench" && w.gives.is_some() && w.chance == Chance::Like), "{:?}", all.iter().map(|w| &w.name).collect::<Vec<_>>()) }
     }
 }
+
+/// Opened by a tag of the price check: the lists are asked for that one, and the next copy asks for none.
+#[test]
+fn a_tag_of_a_price_check() {
+    for (poe2, item) in [(false, "items/rare-body-armour-tiers"), (true, "poe2/HighDamageRareItem")] {
+        let mut d = Desk::new(poe2, Duration::from_secs(70));
+        let text = std::fs::read_to_string(public().join(format!("../../testing/fixtures/{item}.txt"))).unwrap();
+        d.all.told(topics::ITEM, &json!({ "target": TARGET, "text": text, "tag": "Physical", "position": { "x": 5, "y": 5 }, "screen": { "w": 1280, "h": 720 } }));
+        let s = d.until("the item", |s| s.bench.is_some() && s.tag.1.is_some());
+        let b = s.bench.as_ref().unwrap();
+        let has = |tag: &str| b.lists.iter().flat_map(|l| &l.rows).filter(|r| woke_craft::tags::has(tag, &r.of.text, r.of.tiers.first().map(|t| &*t.data).or(r.of.data.as_deref()), &b.pool.counts, &b.item.types)).map(|r| r.of.text.clone()).collect::<Vec<_>>();
+        let all = b.lists.iter().map(|l| l.rows.len()).sum::<usize>();
+        for (tag, word) in [("Physical", "Physical"), ("Resistance", "Resistance"), ("Elemental", "Fire")] {
+            let found = has(tag);
+            assert!(found.len() < all, "{poe2} {tag}: {found:?}");
+            assert!(found.is_empty() || found.iter().any(|t| t.contains(word)), "{poe2} {tag}: {found:?}");
+        }
+        assert!(!has("Physical").is_empty() && !has("Physical").iter().any(|t| t.contains("maximum Life")), "{poe2}");
+        d.copy(&text);
+        d.until("no tag", |s| s.tag.1.is_none());
+    }
+}

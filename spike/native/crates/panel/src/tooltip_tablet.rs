@@ -1,10 +1,10 @@
 //! A PoE 2 tablet in the tooltip look: its own lines are its search box. What a mod is searched as is one icon at its
 //! left, and nothing on the item moves as that changes. The searching itself is the usual box's (`tablet_board`).
 use super::Panel;
-use super::item_tip::text::{LINE_FACE, Span, span};
+use super::item_tip::text::{LINE_FACE, span};
 use super::map_board::rating_word;
 use super::maps::{MapMenu, Rated};
-use super::numbers::{Num, NumberBox};
+use super::numbers::Num;
 use super::row::kind_colour;
 use super::tooltip::{LineId, Marked as _, Pop};
 use super::tooltip_add::{Finder, PREFIX, SUFFIX, TALL, LEAST, heading, painted};
@@ -16,7 +16,7 @@ use std::rc::Rc;
 use woke_price::look::kind::{self, Kind};
 use woke_price::look::reach::{Goes, Reach};
 use woke_price::look::text;
-use woke_price::look::tooltip::{Tip, Words, apart};
+use woke_price::look::tooltip::{Tip, Words};
 use woke_price::maps::board::Farm;
 use woke_price::maps::settings::Rating;
 use woke_price::maps::tablet::{self, Facts, Item, Line, Want};
@@ -111,7 +111,6 @@ impl Panel {
         let said = match &own { Some((Words::Line(t), _)) => t.clone(), _ => l.text.clone() };
         let mut pieces = vec![];
         text::words(&said, &mut pieces);
-        let (pieces, ranges) = apart(pieces);
         let mut tags = vec![self.tablet_sign(l, cx)];
         let (key, rating) = self.tablet_rating(l.listed);
         if let Some((art, ink)) = rated_as(rating).filter(|_| key.is_some()) {
@@ -127,7 +126,7 @@ impl Panel {
         }
         let nums = l.number.then_some([m.min, m.max]);
         let reach = if on && nums.is_some() { self.reach_of(id) } else { None };
-        TipRow { id: Some(id), on, not, any: l.state == Want::Some, nums, reach, tags, ranges: Some(ranges.join(", ")).filter(|r| alt && !r.is_empty()), help: Some(l.text.clone()), value: own.and_then(|o| o.1.roll).map(|r| r.value),
+        TipRow { id: Some(id), on, not, any: l.state == Want::Some, nums, reach, tags, help: Some(l.text.clone()), value: own.and_then(|o| o.1.roll).map(|r| r.value),
             ..TipRow::plain(inked(pieces, kind_colour(Kind::Explicit), not)) }
     }
     /// Must, Any or Never. A line that asks for nothing keeps its place empty.

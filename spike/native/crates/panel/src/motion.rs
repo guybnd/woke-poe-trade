@@ -17,6 +17,8 @@ const GLIDE: Duration = ms(180);
 const FADE: Duration = ms(140);
 const FLARE: Duration = ms(500);
 const COUNTS: Duration = ms(260);
+/// A tier was pressed: the numbers run to it and the range goes along, slow enough to follow.
+const PRESSED: Duration = ms(420);
 /// The light under the mouse comes at once, nearly, and stays a moment behind it.
 const POINTS: Duration = ms(60);
 const LEAVES: Duration = ms(180);
@@ -70,11 +72,11 @@ fn bars(b: Bounds<Pixels>, ink: gpui::Rgba, w: &mut Window) {
 struct Light { now: Option<Bounds<Pixels>>, way: Option<(Moving, Bounds<Pixels>)>, gone: Option<(Moving, Bounds<Pixels>)>, within: Pixels }
 #[derive(Default)]
 struct Filled { now: Option<Fill>, comes: Option<(Moving, Moving)>, was: Option<(Fill, Moving)> }
-struct Number { now: Option<f64>, way: Option<(f64, Instant)> }
+struct Number { now: Option<f64>, way: Option<(f64, Instant, Duration)> }
 
 /// What moved last, by its name: kept with the check.
 #[derive(Default)]
-pub(crate) struct Motion { lights: RefCell<HashMap<ElementId, Light>>, fills: RefCell<HashMap<LineId, Filled>>, numbers: RefCell<HashMap<NumberBox, Number>>, still: Cell<bool>, came: RefCell<HashMap<SharedString, Option<Moving>>>, turn: Cell<usize>, over: RefCell<HashMap<LineId, (bool, Option<Moving>)>>, lit: RefCell<HashMap<ElementId, (bool, Option<Moving>)>> }
+pub(crate) struct Motion { lights: RefCell<HashMap<ElementId, Light>>, fills: RefCell<HashMap<LineId, Filled>>, numbers: RefCell<HashMap<NumberBox, Number>>, still: Cell<bool>, pressed: Cell<Option<Instant>>, came: RefCell<HashMap<SharedString, Option<Moving>>>, turn: Cell<usize>, over: RefCell<HashMap<LineId, (bool, Option<Moving>)>>, lit: RefCell<HashMap<ElementId, (bool, Option<Moving>)>> }
 impl Motion {
     /// The window is drawn anew. `still`: nothing moves in it.
     pub fn begins(&self, still: bool) { self.still.set(still); self.turn.set(0) }
@@ -131,14 +133,22 @@ impl Motion {
             match way { Some(m) => w.with_glide(&m, to, |w| paint(to, w)), None => paint(to, w) }
         }).absolute().top_0().left_0().size_full().into_any_element()
     }
+    /// A tier was pressed. `from`: what the boxes said, for one that asked for nothing.
+    pub fn presses(&self, from: [(NumberBox, f64); 2], cx: &App) {
+        self.pressed.set(Some(cx.background_executor().now()));
+        for (id, v) in from { self.numbers.borrow_mut().insert(id, Number { now: Some(v), way: None }); }
+    }
+    /// How long a movement that starts now takes.
+    fn takes(&self, usual: Duration, cx: &App) -> Duration { if self.pressed.get().is_some_and(|at| cx.background_executor().now().saturating_duration_since(at) < ms(100)) { PRESSED } else { usual } }
     /// What is searched on a line's bar, from and to so much of it. It glides there but while it's dragged.
-    pub fn stretch(self: &Rc<Self>, id: impl Into<ElementId>, from: f64, to: f64, still: bool) -> AnyElement {
+    pub fn stretch(self: &Rc<Self>, id: impl Into<ElementId>, from: f64, to: f64, still: bool) -> AnyElement { self.stretch_in(id, from, to, still, FRAME_HI) }
+    pub fn stretch_in(self: &Rc<Self>, id: impl Into<ElementId>, from: f64, to: f64, still: bool, ink: gpui::Rgba) -> AnyElement {
         let (me, id) = (self.clone(), id.into());
         canvas(|_, _, _| (), move |b, _, w, cx| {
             let to = Bounds { origin: point(b.size.width * from as f32, px(0.)), size: size(b.size.width * (to - from).max(0.) as f32, b.size.height) };
             let way = me.way(id, Some(to), b.size.width, still, cx).0;
             let to = to + b.origin;
-            let gold = |w: &mut Window| w.paint_quad(fill(to, FRAME_HI));
+            let gold = |w: &mut Window| w.paint_quad(fill(to, ink));
             match way { Some(m) => w.with_glide(&m, to, gold), None => gold(w) }
         }).absolute().top_0().left_0().size_full().into_any_element()
     }
@@ -156,7 +166,7 @@ impl Motion {
             // From where it is, if it was still on its way.
             let at = was.map(|was| l.way.as_ref().map_or(was, |(m, from)| between(was, *from, m.off(cx))));
             l.way = match (at, to) {
-                (Some(at), Some(to)) if !still => Some((Moving::new().glide(at, to, GLIDE, ease), at)),
+                (Some(at), Some(to)) if !still => Some((Moving::new().glide(at, to, self.takes(GLIDE, cx), ease), at)),
                 (None, Some(to)) => Some((Moving::new().fade(0., 1., FADE, evenly), to)),
                 _ => None,
             };
@@ -200,22 +210,30 @@ impl Motion {
         let time = cx.background_executor().now();
         let mut all = self.numbers.borrow_mut();
         let n = all.entry(id).or_insert(Number { now, way: None });
-        let says = |from: f64, to: f64, began: Instant| {
-            let t = f64::from(ease(time.saturating_duration_since(began).as_secs_f32() / COUNTS.as_secs_f32()));
+        let says = |from: f64, to: f64, began: Instant, takes: Duration| {
+            let t = f64::from(ease(time.saturating_duration_since(began).as_secs_f32() / takes.as_secs_f32()));
             let whole = 10f64.powi(places(from).max(places(to)) as i32);
             ((from + (to - from) * t) * whole).round() / whole
         };
         if n.now != now {
             // From what it says by now, if it was still on its way.
-            let was = n.now.map(|was| n.way.map_or(was, |(from, began)| says(from, was, began)));
+            let was = n.now.map(|was| n.way.map_or(was, |(from, began, takes)| says(from, was, began, takes)));
             n.now = now;
-            n.way = was.zip(now).map(|(was, _)| (was, time));
+            n.way = was.zip(now).map(|(was, _)| (was, time, self.takes(COUNTS, cx)));
         }
         if still || self.off(cx) { n.way = None }
-        n.way.take_if(|(_, began)| time.saturating_duration_since(*began) >= COUNTS);
-        let ((from, began), to) = n.way.zip(now)?;
+        n.way.take_if(|(_, began, takes)| time.saturating_duration_since(*began) >= *takes);
+        let ((from, began, takes), to) = n.way.zip(now)?;
         w.request_animation_frame();
-        Some(says(from, to, began))
+        Some(says(from, to, began, takes))
+    }
+
+    /// Where a number is running from and how long it still has, as a share of its way.
+    #[cfg(test)]
+    pub fn runs_from(&self, id: NumberBox, cx: &App) -> Option<(f64, f32)> {
+        let (from, began, takes) = self.numbers.borrow().get(&id)?.way?;
+        let left = 1. - cx.background_executor().now().saturating_duration_since(began).as_secs_f32() / takes.as_secs_f32();
+        (left > 0.).then_some((from, left))
     }
 
     /// A handle on `track`, which glides to where it's put. `still`: it's held.

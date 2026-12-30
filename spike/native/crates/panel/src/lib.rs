@@ -73,6 +73,7 @@ mod tooltip_gem;
 mod tooltip_item;
 mod tooltip_line;
 mod tooltip_map;
+mod tooltip_range;
 mod tooltip_tablet;
 mod motion;
 mod stat_tiles;
@@ -156,7 +157,7 @@ pub enum PanelEvent {
     /// Whether that look moves was picked. To be saved.
     TooltipMoves(bool),
     /// Open Craft on this item's text.
-    Craft { text: String, at: Point<Pixels> },
+    Craft { text: String, at: Point<Pixels>, /** Only the mods of this tag. */ tag: Option<String> },
     /// `Frame::menu` is another: a menu opened, moved or shut.
     MenuMoved,
     /// The list of past searches, open or shut.

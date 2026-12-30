@@ -389,9 +389,3 @@ pub fn needs(raw: &str) -> Vec<(String, String)> {
     }
     vec![]
 }
-
-/// A line's pieces without its ranges, and those: "+94(85-99) to maximum Life" is "+94 to maximum Life" and "85-99".
-pub fn apart(pieces: Vec<(String, text::Part)>) -> (Vec<(String, text::Part)>, Vec<String>) {
-    let (ranges, words): (Vec<_>, Vec<_>) = pieces.into_iter().partition(|p| p.1 == text::Part::Range);
-    (words, ranges.into_iter().map(|r| r.0.trim_matches(['(', ')']).to_owned()).filter(|r| !r.is_empty()).collect())
-}

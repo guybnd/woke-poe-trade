@@ -56,8 +56,8 @@ fn the_slider_drags_and_scrolls(cx: &mut TestAppContext) {
         let id = row(&o, words);
         o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
         draw(&mut o);
-        let (l, m) = (line(&mut o, id), o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]));
-        click(&mut o, point(m.left() + px(22.), l.center().y), MouseButton::Left);
+        let m = o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]);
+        click(&mut o, m.center(), MouseButton::Left);
         let track = place(&mut o, "tip-track");
         let r = o.panel.update(o.cx, |p, _| p.reach_of(LineId::Row(id)).unwrap());
         let at = |v: f64| point(track.left() + track.size.width * r.at(v) as f32, track.center().y);
@@ -94,7 +94,7 @@ fn shutting_a_box_changes_no_line(cx: &mut TestAppContext) {
         let (a, b) = (row(&o, first), row(&o, second));
         for id in [a, b] { o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) }) }
         draw(&mut o);
-        let number = |o: &mut Open, id: RowId| { let l = line(o, id); let m = o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]); point(m.left() + px(22.), l.center().y) };
+        let number = |o: &mut Open, id: RowId| o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]).center();
         let (na, nb) = (number(&mut o, a), number(&mut o, b));
         let before = asked(&o);
         let empty = point(place(&mut o, "item").left() + px(200.), place(&mut o, "plate").top() + px(8.));
@@ -117,106 +117,6 @@ fn shutting_a_box_changes_no_line(cx: &mut TestAppContext) {
         o.panel.update_in(o.cx, |p, w, cx| p.open_pop(Pop::Number(LineId::Row(a)), w, cx));
         draw(&mut o);
         o.shuts_beside("a number's box", |p| p.tooltip.pop.is_some());
-    }
-}
-
-/// Along a picked line: left is its min, right its max, both past the item's own tier. The line stays picked, and no menu opens.
-#[gpui::test]
-fn a_drag_goes_past_the_items_own_tier(cx: &mut TestAppContext) {
-    for (game, name, words_of, _) in RARES {
-        let mut o = styled(game, name, cx);
-        let id = row(&o, words_of);
-        o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
-        draw(&mut o);
-        let reach = o.panel.update(o.cx, |p, _| p.reach_of(LineId::Row(id))).unwrap();
-        let l = line(&mut o, id);
-        // Its bar hangs in the gap below, over the top of the next line: on it the mouse is still on this one.
-        o.cx.simulate_mouse_move(words(l), None, NONE);
-        draw(&mut o);
-        let low = place(&mut o, &format!("{:?} bar below", LineId::Row(id)));
-        assert!(low.top() >= l.bottom() - px(0.5) && line(&mut o, id) == l, "{game:?}: {low:?} {l:?}");
-        o.cx.simulate_mouse_move(low.center(), None, NONE);
-        draw(&mut o);
-        assert_eq!(o.panel.read_with(o.cx, |p, _| p.tooltip.at), Some((LineId::Row(id), true)), "{game:?}");
-        // A click there is on its own line, a middle one on neither, and a drag through it is one all the way.
-        let (picked, was) = (asked(&o), min(&o, id));
-        click(&mut o, low.center(), MouseButton::Middle);
-        assert_eq!(asked(&o), picked, "{game:?}");
-        let off = |o: &Open| o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled);
-        let again = |o: &mut Open| { assert!(off(o), "{game:?}: a click on its bar lets the line go"); let at = words(line(o, id)); click(o, at, MouseButton::Left); assert_eq!(asked(o), picked, "{game:?}: only that line") };
-        click(&mut o, low.center(), MouseButton::Left);
-        again(&mut o);
-        // Nor does it matter that the mouse shakes a little.
-        drag(&mut o, low.center(), low.center() + point(px(2.), px(0.)), MouseButton::Left);
-        again(&mut o);
-        let left = low.center() - point(px(60.), px(0.));
-        drag(&mut o, left, left + point(px(60.), px(1.)), MouseButton::Left);
-        assert!(min(&o, id) != was && !o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled), "{game:?}");
-        // Below it is the next line.
-        o.cx.simulate_mouse_move(point(low.center().x, low.bottom() + px(4.)), None, NONE);
-        draw(&mut o);
-        assert!(o.panel.read_with(o.cx, |p, _| p.tooltip.at.is_some_and(|(at, _)| at != LineId::Row(id))), "{game:?}");
-        o.cx.simulate_mouse_move(words(l), None, NONE);
-        draw(&mut o);
-        // By its handle, taken a little beside it: that alone moves nothing.
-        let on_bar = place(&mut o, &format!("{:?} bar all", LineId::Row(id)));
-        let (from, wide) = (on_bar.left() + px(8.), on_bar.size.width - px(16.));
-        let bar = |k: f64| point(from + wide * k as f32, on_bar.center().y);
-        assert!(bar(1.).x < o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]).left(), "{game:?}: the numbers cover none of it");
-        let take = bar(reach.at(min(&o, id).unwrap())) + point(px(5.), px(0.));
-        let was = min(&o, id);
-        click(&mut o, take, MouseButton::Left);
-        assert!(off(&o) && min(&o, id) == was, "{game:?}: a click on a handle");
-        click(&mut o, words(l), MouseButton::Left);
-        o.cx.simulate_mouse_move(words(l), None, NONE);
-        draw(&mut o);
-        drag(&mut o, take, bar(1.) + point(px(5.), px(0.)), MouseButton::Left);
-        assert_eq!(min(&o, id), Some(reach.hi), "{game:?}");
-        // Past the mod's best tier too, and the wheel goes on from there.
-        assert!(reach.best.is_some_and(|b| b >= reach.own.1 && reach.hi > b), "{game:?}: {reach:?}");
-        o.panel.update(o.cx, |p, cx| p.step(NumberBox::Row(id, End2::Min), true, cx));
-        assert_eq!(min(&o, id), Some(reach.hi + 1.), "{game:?}");
-        draw(&mut o);
-        // Elsewhere on the bar the handle comes to the pointer.
-        o.panel.update(o.cx, |p, cx| { p.set_number(NumberBox::Row(id, End2::Min), Some(reach.hi), cx) });
-        draw(&mut o);
-        drag(&mut o, bar(0.3), bar(0.), MouseButton::Left);
-        assert_eq!(min(&o, id), Some(reach.lo), "{game:?}");
-        // Along the words the number moves by as much as the mouse does: up from where it was.
-        let (from, on) = (words(l), point(wide * 0.4, px(0.)));
-        drag(&mut o, from, from + on, MouseButton::Left);
-        assert_eq!(min(&o, id), reach.value(0.4, woke_price::look::slider::End::Min), "{game:?}");
-        drag(&mut o, from + on, from, MouseButton::Right);
-        assert!(max(&o, id).is_some_and(|m| m >= reach.lo && m < reach.hi), "{game:?}");
-        assert!(o.panel.read_with(o.cx, |p, _| !p.row(id).unwrap().disabled && p.menu.is_none()), "{game:?}");
-        // Less than a drag is a click, and a right click its menu.
-        click(&mut o, words(l), MouseButton::Right);
-        assert!(o.panel.read_with(o.cx, |p, _| p.menu.is_some()), "{game:?}");
-        o.panel.update(o.cx, |p, cx| { p.shut_menu(); cx.notify() });
-        click(&mut o, words(l), MouseButton::Left);
-        assert!(o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled), "{game:?}");
-    }
-}
-
-/// With Alt nothing is on a roll range, and no line moves.
-#[gpui::test]
-fn alt_shows_ranges_that_nothing_covers(cx: &mut TestAppContext) {
-    for (game, name, words_of) in [(Game::Poe1, "rare-body-armour-tiers", "maximum Life"), (Game::Poe2, "HighDamageRareItem", "Attack Speed")] {
-        let mut o = styled(game, name, cx);
-        let id = row(&o, words_of);
-        o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
-        draw(&mut o);
-        let was = line(&mut o, id);
-        let range = format!("tip-range-{}", id.0);
-        assert!(spot(&mut o, &range).is_none());
-        o.step("alt");
-        o.step(&format!("hover={words_of}"));
-        draw(&mut o);
-        let now = line(&mut o, id);
-        assert_eq!(was, now, "{game:?}");
-        let box_ = o.panel.read_with(o.cx, |p, _| p.tooltip.spots.borrow()[&Pop::Number(LineId::Row(id))]);
-        let at = place(&mut o, &range);
-        assert!(box_.right() <= at.left(), "{game:?}: {box_:?} {at:?}");
     }
 }
 
@@ -457,10 +357,10 @@ fn saved_searches_stand_in_the_bar(cx: &mut TestAppContext) {
         let all = place(&mut o, "all").center();
         click(&mut o, all, MouseButton::Left);
         assert_eq!((state(&o, a), state(&o, b)), (Any, Any), "{game:?}");
-        let at = place(&mut o, &format!("tip-farm-{last}")).center();
-        if game == Game::Poe2 { click(&mut o, at, MouseButton::Left) }
-        click(&mut o, at, MouseButton::Left);
+        // The bar goes down with the lines that are picked: they are taller.
+        for _ in 0..if game == Game::Poe2 { 2 } else { 1 } { let at = place(&mut o, &format!("tip-farm-{last}")).center(); click(&mut o, at, MouseButton::Left) }
         assert_eq!((state(&o, a), state(&o, b)), (Has, Not), "{game:?} from the saved one, not {had:?}");
+        let at = place(&mut o, &format!("tip-farm-{last}")).center();
         click(&mut o, at, MouseButton::Right);
         assert!(o.panel.read_with(o.cx, |p, _| p.maps.menu.is_some()), "{game:?}");
     }
@@ -545,10 +445,9 @@ fn alt_and_a_click_picks_a_line(cx: &mut TestAppContext) {
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().disabled), !was, "{game:?}");
     }
 }
-
-/// Clicking through a line moves nothing: no line gets taller, and its words stay where they are.
+/// A click on a line leaves the lines over it and its own words where they are, with Alt too, and a second one puts back all.
 #[gpui::test]
-fn a_click_moves_nothing(cx: &mut TestAppContext) {
+fn a_click_moves_no_words(cx: &mut TestAppContext) {
     for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe1, "map-rare-t16-deadly"), (Game::Poe2, "RareRingResLife"), (Game::Poe2, "RareWaystoneT15Corrupted")] {
         let mut o = styled(game, name, cx);
         for alt in ["alt=off", "alt"] {
@@ -556,23 +455,22 @@ fn a_click_moves_nothing(cx: &mut TestAppContext) {
             draw(&mut o);
             let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head().id).collect::<Vec<_>>());
             let ids: Vec<RowId> = ids.into_iter().filter(|id| spot(&mut o, &format!("tip-row-{}", id.0)).is_some()).collect();
-            let all = |o: &mut Open| ids.iter().map(|id| { let b = line(o, *id); (b.origin.y, b.size.height, spot(o, &format!("tip-tier-{}", id.0)), spot(o, &format!("words-{}", id.0))) }).collect::<Vec<_>>();
+            let all = |o: &mut Open| ids.iter().map(|id| (line(o, *id).origin, spot(o, &format!("tip-tier-{}", id.0)).map(|b| b.left()), spot(o, &format!("words-{}", id.0)))).collect::<Vec<_>>();
             let was = all(&mut o);
             for id in &ids {
-                for button in [MouseButton::Left, MouseButton::Left] {
-                    let at = line(&mut o, *id);
-                    let at = gpui::point(at.center().x, at.top() + px(4.));
-                    click(&mut o, at, button);
-                    let now = all(&mut o);
-                    let text = o.panel.read_with(o.cx, |p, _| p.row(*id).unwrap().text.clone());
-                    assert_eq!(now, was, "{game:?} {name} {alt}: {text}");
-                }
+                let at = line(&mut o, *id);
+                let on = point(at.center().x, at.top() + px(4.));
+                click(&mut o, on, MouseButton::Left);
+                let text = o.panel.read_with(o.cx, |p, _| p.row(*id).unwrap().text.clone());
+                for (then, now) in was.iter().zip(all(&mut o)).filter(|(then, _)| then.0.y <= at.top()) { assert_eq!(*then, now, "{game:?} {name} {alt}: {text}") }
+                click(&mut o, on, MouseButton::Left);
+                assert_eq!(all(&mut o), was, "{game:?} {name} {alt}: {text}, back");
             }
         }
     }
 }
 
-/// A tablet's own lines are its search box: a click asks for a mod, its icon goes from Must to Any to Never, and no line moves.
+/// A tablet's own lines are its search box: a click asks for a mod, its icon goes from Must to Any to Never, and no words move.
 #[gpui::test]
 fn a_tablet_is_its_own_box(cx: &mut TestAppContext) {
     use woke_price::maps::tablet::Want;
@@ -583,11 +481,11 @@ fn a_tablet_is_its_own_box(cx: &mut TestAppContext) {
     for alt in ["alt=off", "alt"] {
         o.step(alt);
         draw(&mut o);
-        let all = |o: &mut Open| ["tip-added-0", "tip-added-1", "tip-added-2", "tip-added-3", "corrupted-line"].map(|n| place(o, n));
+        let all = |o: &mut Open| [0, 1, 2, 3].map(|n| place(o, &format!("own-words-{n}")).left());
         let was = all(&mut o);
         for i in 0..4 {
             let start = states(&o)[i];
-            let line = was[i];
+            let line = place(&mut o, &format!("tip-added-{i}"));
             let on_words = point(line.center().x, line.top() + px(9.));
             if start == Want::Must { click(&mut o, on_words, MouseButton::Left); assert_eq!((states(&o)[i], all(&mut o) == was), (Want::Off, true)) }
             click(&mut o, on_words, MouseButton::Left);
@@ -709,14 +607,12 @@ fn a_named_base_has_its_own_lines(cx: &mut TestAppContext) {
         for part in ["ilvl", "quality", "equipment_filters", "armour_filters", "weapon_filters", "socket_filters"] { assert!(!start.to_string().contains(part), "{name}: {part} is asked for in {start}") }
         let mut lines: Vec<String> = heads.iter().map(|n| format!("tip-head-{}", *n as usize)).collect();
         lines.extend(o.panel.read_with(o.cx, |p, _| rows.iter().map(|id| format!("tip-row-{}", p.stats().iter().map(|s| s.head()).find(|f| f.trade_id.first().is_some_and(|t| t == id)).unwrap_or_else(|| panic!("{name}: {id}")).id.0)).collect::<Vec<_>>()));
-        let was: Vec<_> = lines.iter().map(|l| place(&mut o, l)).collect();
-        for (l, at) in lines.iter().zip(&was) {
-            let before = sent(&o);
-            let on = gpui::point(at.left() + px(120.), at.center().y);
+        for l in &lines {
+            let (before, at) = (sent(&o), place(&mut o, l));
+            let on = gpui::point(at.left() + px(120.), at.top() + px(11.));
             click(&mut o, on, MouseButton::Left);
             assert_ne!(sent(&o), before, "{name}: {l}");
         }
-        assert_eq!(lines.iter().map(|l| place(&mut o, l)).collect::<Vec<_>>(), was, "{name}: a click moved a line");
         if game == Game::Poe2 {
             let ring = place(&mut o, "tip-ring-3").center();
             click(&mut o, ring, MouseButton::Left);
@@ -744,7 +640,7 @@ fn sockets_and_own_numbers_are_there_to_click(cx: &mut TestAppContext) {
             click(&mut o, at, MouseButton::Left);
             assert!(sent(&o).to_string().contains(r#""ar":{"min""#), "{}", sent(&o));
         }
-        assert_eq!(place(&mut o, "corrupted-line"), was, "{name}: a click moved a line");
+        else { assert_eq!(place(&mut o, "corrupted-line"), was, "{name}: a click moved a line") }
     }
 }
 
@@ -1154,7 +1050,7 @@ fn sanctified_is_a_click_beside_corrupted(cx: &mut TestAppContext) {
     assert!(spot(&mut o, "sanctified").is_none());
 }
 
-/// The wheel over "Mine" widens every ticked mod both ways, with its bar shown, and one search runs when it rests.
+/// The wheel over "Mine" widens every ticked mod both ways, and one search runs when it rests.
 #[gpui::test]
 fn the_wheel_over_mine_widens_them_all(cx: &mut TestAppContext) {
     for (game, name, words_of, _) in RARES {
@@ -1173,13 +1069,10 @@ fn the_wheel_over_mine_widens_them_all(cx: &mut TestAppContext) {
         assert!(two.0 < one.0 && two.1 > one.1 && three.0 < two.0 && three.1 > two.1, "{game:?}: {one:?} {two:?} {three:?}");
         assert_eq!(turn(&mut o, -1.), two, "{game:?}");
         assert_eq!(o.panel.read_with(o.cx, |p, _| (p.roll_now(), p.listings.is_some())), (Some("Mine"), false), "{game:?}: not searched yet");
-        assert!(spot(&mut o, &format!("{:?} bar below", LineId::Row(id))).is_some() && line(&mut o, id) == l, "{game:?}: its bar shows and no line moved");
+        assert_eq!(line(&mut o, id), l, "{game:?}: no line moved");
         o.cx.executor().advance_clock(std::time::Duration::from_millis(800));
         draw(&mut o);
         assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_some()), "{game:?}: searched");
-        o.cx.simulate_mouse_move(words(l), None, NONE);
-        draw(&mut o);
-        assert!(!o.panel.read_with(o.cx, |p, _| p.tooltip.widening), "{game:?}");
     }
 }
 
@@ -1194,8 +1087,8 @@ fn a_drag_goes_by_the_half_it_starts_in(cx: &mut TestAppContext) {
         let l = line(&mut o, id);
         let (left, right) = (words(l), point(l.center().x + px(60.), l.top() + px(9.)));
         let (low, high) = (min(&o, id), max(&o, id));
-        drag(&mut o, left, left + point(px(if game == Game::Poe1 { -40. } else { 40. }), px(0.)), MouseButton::Left);
-        assert!(min(&o, id) != low && max(&o, id) == high, "{game:?}: the min alone");
+        drag(&mut o, left, left + point(px(if game == Game::Poe1 { -40. } else { 200. }), px(0.)), MouseButton::Left);
+        assert!(min(&o, id) != low && max(&o, id) == high, "{game:?}: the min alone, {low:?} {high:?} to {:?} {:?}", min(&o, id), max(&o, id));
         let low = min(&o, id);
         drag(&mut o, right, right - point(px(30.), px(0.)), MouseButton::Left);
         assert!(max(&o, id).is_some() && max(&o, id) != high && min(&o, id) == low, "{game:?}: the max alone, {low:?} {high:?} to {:?} {:?}", min(&o, id), max(&o, id));
@@ -1205,7 +1098,7 @@ fn a_drag_goes_by_the_half_it_starts_in(cx: &mut TestAppContext) {
         o.cx.simulate_mouse_move(left, None, NONE);
         o.cx.simulate_mouse_down(left, MouseButton::Left, NONE);
         for at in [left + point(px(20.), px(2.)), over] { o.cx.simulate_mouse_move(at, Some(MouseButton::Left), NONE); draw(&mut o) }
-        assert!(o.panel.read_with(o.cx, |p, _| p.moves_number() && !p.sweeping() && p.tooltip.at.is_none_or(|(at, _)| at != LineId::Row(other))), "{game:?}: no other line lights up");
+        assert!(o.panel.read_with(o.cx, |p, _| p.moves_number() && !p.sweeping() && p.tooltip.at != Some(LineId::Row(other))), "{game:?}: no other line lights up");
         o.cx.simulate_mouse_up(over, MouseButton::Left, NONE);
         draw(&mut o);
         assert_eq!(o.panel.read_with(o.cx, |p, _| (p.drag.is_none(), p.row(other).unwrap().disabled)), (true, was), "{game:?}: let go");

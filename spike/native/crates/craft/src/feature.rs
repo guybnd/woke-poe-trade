@@ -96,6 +96,8 @@ pub struct State {
     pub divine: Option<Arc<Vec<StatOutcome>>>,
     /// Where the mods come from, and of when.
     pub source: String,
+    /// The lists show only this tag's modifiers, as the last item came with it; the number goes up with each.
+    pub tag: (u64, Option<String>),
 }
 
 /// By place or on a mod: about the bench of that `rev`, and nothing on a later one.
@@ -144,6 +146,7 @@ pub struct Craft {
     bases: HashMap<String, Base>,
     /// The copy last pressed: the key on it again carries on.
     last_copy: String,
+    tag: (u64, Option<String>),
     /// The last item's class and mod list, and what they bring.
     brings: Option<(Base, Brings)>,
     action: Option<Str>,
@@ -200,7 +203,7 @@ impl Craft {
     /// With presses that fall the same each time, and another wait before the files go: for tests.
     pub fn with(seed: Option<u64>, keep: Duration) -> Craft {
         Craft {
-            files: Files::None, wait: None, shown: false, game: Game::Poe1, why: None, steps: Steps::default(), bases: HashMap::new(), last_copy: String::new(), brings: None,
+            files: Files::None, wait: None, shown: false, game: Game::Poe1, why: None, steps: Steps::default(), bases: HashMap::new(), last_copy: String::new(), tag: (0, None), brings: None,
             action: None, essence: None, omens: vec![], held: false, grade_of: HashMap::new(), view: View::Mods, folds: Folds::default(), well: None, divine: None, divine_with: None,
             rev: 0, run: 0, bench: None, worth: Arc::default(), unit: PriceUnit::default(), rates: Rates::default(), set: Set::default(), rnd: seed.map_or_else(Rnd::new, Rnd), leave: None, owes_divine: false, unfold: false, keep,
         }
@@ -563,7 +566,7 @@ impl Feature for Craft {
             shown: self.shown, phase: if self.bench.is_some() { Phase::Item } else { match &self.files { Files::Loading => Phase::Loading, Files::Failed => Phase::Failed, _ => Phase::Empty } },
             why: self.why.clone(), game: self.game, bench: self.bench.clone(),
             bases: kit.as_ref().map(|k| Bases { all: k.bases.clone(), types: k.types.clone() }), source: kit.map_or(String::new(), |k| k.source()),
-            folds: self.folds.clone(), last: self.set.last.clone(), left: self.set.left, hotkey: self.set.hotkey.clone(), worth: self.worth.clone(), rates: self.rates, divine: self.divine.clone(),
+            folds: self.folds.clone(), last: self.set.last.clone(), left: self.set.left, hotkey: self.set.hotkey.clone(), worth: self.worth.clone(), rates: self.rates, divine: self.divine.clone(), tag: self.tag.clone(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) {
@@ -601,7 +604,10 @@ impl Feature for Craft {
         if topic == topics::DATA { self.reload(cx) }
         if topic == topics::ITEM && data["target"] == TARGET && let Some(text) = data["text"].as_str() {
             cx.open(KIND, Value::Null);
+            self.tag = (self.tag.0 + 1, data["tag"].as_str().map(Into::into));
             self.read(text, cx);
+            // The same item again changes nothing else.
+            if self.tag.1.is_some() && self.view != View::Mods { self.view = View::Mods; self.rework(cx) } else { cx.changed() }
         }
     }
     fn tick(&mut self, cx: &mut Cx<Self>) {

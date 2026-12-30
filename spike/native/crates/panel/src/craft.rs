@@ -28,10 +28,12 @@ pub fn crafts_copy(text: &str, poe2: bool) -> bool {
 }
 
 impl Panel {
+    /// The tool is there, and it takes this item.
+    pub(crate) fn can_craft(&self) -> bool { self.frame.craft.is_some() && crafts_copy(&self.item.raw_text, self.data.is_poe2()) }
     /// `Frame::craft` is what it says; none without the tool.
     pub(crate) fn craft_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let help = self.frame.craft.clone().filter(|_| crafts_copy(&self.item.raw_text, self.data.is_poe2()))?;
-        Some(bar_button("craft", '\u{f6e3}', false).tooltip(tip(help)).on_click(cx.listener(|this, e: &ClickEvent, _, cx| cx.emit(PanelEvent::Craft { text: this.item.raw_text.clone(), at: e.position() }))).into_any_element())
+        Some(bar_button("craft", '\u{f6e3}', false).tooltip(tip(help)).on_click(cx.listener(|this, e: &ClickEvent, _, cx| cx.emit(PanelEvent::Craft { text: this.item.raw_text.clone(), at: e.position(), tag: None }))).into_any_element())
     }
 }
 

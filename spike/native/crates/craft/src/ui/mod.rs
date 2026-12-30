@@ -63,6 +63,8 @@ struct Rolling { rev: u64, at: usize, line: usize, k: usize, sent: f64, want: f6
 #[derive(Clone, Default)]
 struct Own {
     words: Vec<String>,
+    /// Only the modifiers of this tag.
+    tag: Option<String>,
     /// Only the rows of this state.
     filter: Option<rows::State>,
     /// The rows with their tiers unfolded.
@@ -127,6 +129,10 @@ impl U {
             cx.notify()
         }); }
     }
+    /// A row the search and the tag leave in.
+    fn shows(&self, r: &rows::ModRow) -> bool {
+        self.matches(&r.text) && self.own.tag.as_ref().is_none_or(|t| crate::tags::has(t, &r.text, r.tiers.first().map(|t| &*t.data).or(r.data.as_deref()), &self.b.pool.counts, &self.b.item.types))
+    }
     fn matches(&self, text: &str) -> bool { if self.own.words.is_empty() { return true } let t = text.to_lowercase(); self.own.words.iter().all(|w| t.contains(w)) }
     /// The mouse over an icon of the rail that has a menu, or over that menu (`inside`).
     fn menu(&self, id: &crate::Str, inside: bool) -> impl Fn(&bool, &mut Window, &mut App) + 'static + use<> {
@@ -156,6 +162,8 @@ pub struct CraftWindow {
     own: Rc<Own>,
     /// The item's `rev` and `run` as last drawn, and whether a currency was on the mouse.
     was: (u64, u64),
+    /// The last tag it was opened with.
+    tagged: u64,
     held: bool,
     search: Entity<Field>,
     notable: Entity<Field>,
@@ -202,7 +210,7 @@ impl CraftWindow {
             cx.observe_window_activation(w, |this, w, cx| if !w.is_window_active() { this.put_down(cx); if this.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held) { this.feature.act(Do::Drop) } }),
             cx.subscribe(&notable, |_, _, e: &FieldEvent, cx| if let FieldEvent::Changed = e { cx.notify() }),
         ];
-        CraftWindow { at, feature, focus: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
+        CraftWindow { at, feature, focus: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), tagged: 0, held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
             split: None, menu_on: None, menu_turn: 0, rests: 0, left: ScrollHandle::new(), main: ScrollHandle::new(), sides: [ScrollHandle::new(), ScrollHandle::new()], steps: ScrollHandle::new(), runes: ScrollHandle::new(), _heard: heard }
     }
     /// What there is to show, unless you have just gone to the other game.
@@ -212,6 +220,7 @@ impl CraftWindow {
         // The feature was made anew after a fault, and thinks it's shut.
         let Some(s) = self.state() else { return };
         if self.seen && !s.shown { self.feature.act(Do::Shown(true)) }
+        if std::mem::replace(&mut self.tagged, s.tag.0) != s.tag.0 { Rc::make_mut(&mut self.own).tag = s.tag.1.clone() }
         let Some(b) = &s.bench else { self.slam = None; return };
         // A currency on the mouse takes the place of a mod in hand.
         if b.held && !std::mem::replace(&mut self.held, b.held) && self.own.replaces() { Rc::make_mut(&mut self.own).put_down() }
@@ -277,7 +286,7 @@ impl CraftWindow {
         self.turn += 1;
         let turn = self.turn;
         let own = Rc::make_mut(&mut self.own);
-        (own.words, own.filter) = (vec![], None);
+        (own.words, own.filter, own.tag) = (vec![], None, None);
         own.open.insert(key.clone());
         own.flash = Some((key, turn));
         cx.spawn(async move |this, cx| {
@@ -298,7 +307,7 @@ impl CraftWindow {
         self.sides[(side == Gen::Suffix) as usize].set_offset(point(px(0.), px(0.)));
         let own = Rc::make_mut(&mut self.own);
         own.put_down();
-        (own.words, own.filter, own.place) = (vec![], None, Some(at));
+        (own.words, own.filter, own.tag, own.place) = (vec![], None, None, Some(at));
         cx.notify();
     }
     fn put_down(&mut self, cx: &mut Context<Self>) -> bool {

@@ -88,6 +88,8 @@ impl Counts {
         out
     }
     fn of(&self, m: &CraftMod) -> u64 { self.texts.get(&m.text).copied().unwrap_or(0) }
+    /// The file says which modifiers have this one.
+    pub fn knows(&self, tag: &str) -> bool { self.names.iter().any(|n| n == tag) }
     pub fn is(&self, m: &CraftMod, tag: &str) -> bool { if tag == INFLUENCE { m.influence } else { self.names.iter().position(|n| n == tag).is_some_and(|n| self.of(m) >> n & 1 == 1) } }
     pub fn share(&self, m: &CraftMod, types: u64) -> bool { self.of(m) & types != 0 }
     /// Every type its modifiers have.

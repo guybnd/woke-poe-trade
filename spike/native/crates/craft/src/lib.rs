@@ -5,6 +5,7 @@ pub mod actions;
 pub mod anoint;
 pub mod bench;
 pub mod catalysts;
+pub mod tags;
 pub mod copy_text;
 pub mod crafts;
 pub mod colour;

@@ -127,6 +127,14 @@ impl Panel {
         match (what, id) {
             // The tooltip look: on, with Alt held, with the mouse on a line, with a number's box open.
             ("tooltip", _) => { self.tooltip.style = Some(text != "off"); self.pick_gem(); self.changed(cx) }
+            // "T3 maximum Mana": that tier of it is pressed.
+            ("ask-tier", _) => if let Some((tier, words)) = text.split_once(' ') {
+                let line = woke_price::actions::rows(self.stats()).find(|r| r.text.contains(words)).map(|r| super::tooltip::LineId::Row(r.id));
+                if let Some((line, t)) = line.and_then(|l| Some((l, self.reach_of(l)?.tiers.into_iter().find(|t| format!("T{}", t.tier) == tier)?))) { self.ask_tier(line, t.min, t.max, cx) }
+            }
+            // A least past what this item can roll.
+            ("least", Some(id)) => { use super::numbers::{End2, NumberBox}; let v = self.number(NumberBox::Row(id, End2::Min)).unwrap_or(10.); self.set_number(NumberBox::Row(id, End2::Min), Some((v * 1.3).ceil()), cx) }
+            ("tier-card", Some(id)) => { let at = self.tooltip.item_at.get(); self.over_tier(id, at, true, window, cx) }
             ("vaal", _) => self.vaal_step(text, cx),
             ("catalyst", _) => self.turn_catalyst(cx),
             ("fracture", Some(id)) => self.edit(cx, |p| p.turn_fracture(id)),
