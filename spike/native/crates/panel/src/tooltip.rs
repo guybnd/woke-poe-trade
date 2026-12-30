@@ -1,6 +1,7 @@
 //! The price check drawn as the item's own tooltip: a second way to see and touch the same search. Off unless the
 //! player turns it on, and only for items it knows how to draw: the rest keep the usual layout.
 use super::numbers::{End2, NumberBox};
+use super::tooltip_range::Card;
 use super::{Drag, Panel};
 use gpui::{AnyElement, Bounds, ElementId, InteractiveElement, ParentElement, Stateful, Context, MouseDownEvent, MouseMoveEvent, Pixels, Point, Window, div, prelude::*, px};
 use std::cell::{Cell, RefCell};
@@ -42,7 +43,7 @@ pub(crate) enum Pop { Number(LineId), Rarity, /** "Add a mod". */ Add, /** The s
 
 /// Where the mouse went down for a drag along a line.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Grab { /** The line: its number moves by as much as the mouse does. */ Line, /** The bar under it: the handle goes where the pointer is. */ Bar, /** A number, which moves by as much as the mouse does. */ Number(End2), /** The slider of the open box. */ Slider }
+pub(crate) enum Grab { /** The line: its number moves by as much as the mouse does. */ Line, /** A number, which moves by as much as the mouse does. */ Number(End2), /** The slider of the open box. */ Slider }
 
 /// A min and a max.
 pub(crate) type Ends = [Option<f64>; 2];
@@ -78,14 +79,8 @@ pub(crate) struct Tooltip {
     pub tablet_was: Vec<(usize, woke_price::maps::tablet::Want)>,
     /// The gem in hand: what it is searched as, and what a Vaal Orb can do to it.
     pub gem: Option<Rc<woke_price::vaal_gem::VaalGem>>,
-    /// The line the mouse is on, or the part of its bar that hangs below it.
-    pub at: Option<(LineId, bool)>,
-    /// The wheel turns over "Mine": every bar it moves shows.
-    pub widening: bool,
-    /// Where that part is.
-    pub low: Rc<Cell<Option<(LineId, Bounds<Pixels>)>>>,
-    /// The button went down on a line's bar, not on its words.
-    pub on_bar: bool,
+    /// The line the mouse is on.
+    pub at: Option<LineId>,
     /// A number was dragged since the button went down. By the time a bar hears its click, the drag is let go of.
     pub slid: bool,
     /// Where each line's bar was drawn.
@@ -96,6 +91,19 @@ pub(crate) struct Tooltip {
     pub gone: Vec<RowId>,
     /// The word under the mouse: one that only Alt or its own filter shows stays while it's clicked.
     pub held: Option<&'static str>,
+    /// The line whose bar is every tier now.
+    pub tier_line: Option<LineId>,
+    /// The tiers that boxes stand on while each can be pressed: a press on the box is for the one under it.
+    pub under_box: Vec<(LineId, End2, (f64, f64))>,
+    /// The tier last pressed on a line: what its empty box says.
+    pub tier_asked: HashMap<LineId, (f64, f64)>,
+    /// The box the wheel turns, and where the mouse was as it began: it slides away under it.
+    pub wheel_on: Option<(LineId, End2, Point<Pixels>)>,
+    pub box_wide: f32,
+    /// What Alt adds stands beside the item.
+    pub wide_out: bool,
+    pub half: Option<End>,
+    pub card: Option<Card>,
 }
 
 /// About a click's worth of movement: under it the mouse didn't drag.
@@ -287,7 +295,7 @@ impl Panel {
         };
         let track = track.unwrap_or_else(|| self.track(id));
         // Taken beside its middle a handle keeps that far from the pointer: it doesn't jump.
-        let beside = if matches!(grab, Grab::Bar | Grab::Slider) { on_handle(&reach, end, first, e.position, track) } else { None };
+        let beside = if grab == Grab::Slider { on_handle(&reach, end, first, e.position, track) } else { None };
         let from = e.position + gpui::point(beside.unwrap_or_default(), px(0.));
         self.drag = Some(Drag::Along { id, end, grab, right, from, beside: beside.unwrap_or_default(), track, reach: Some(Rc::new(reach)), first, moved: false });
         if grab == Grab::Slider && beside.is_none() { self.drag_along(e.position, cx) }
@@ -325,12 +333,15 @@ impl Panel {
         *moved = true;
         self.tooltip.slid = true;
         let (id, end, grab, wide) = (*id, *end, *grab, f32::from(track.size.width).max(1.));
-        let k = match grab {
-            Grab::Number(_) | Grab::Line => reach.at(first.unwrap_or(if end == End::Min { reach.own.0 } else { reach.own.1 })) + f64::from(dx / wide),
-            _ => f64::from(f32::from(at.x - track.left()) / wide),
+        let first = *first;
+        let v = if grab == Grab::Slider { reach.value(f64::from(f32::from(at.x - track.left()) / wide), end) } else {
+            self.tooltip.pop = None;
+            let other = self.number(id.number(if end == End::Min { End2::Max } else { End2::Min }));
+            let roll = self.roll_of(id, &reach);
+            // Pulled in and out again in one go it keeps a number too: only a right click empties a box.
+            let kept = || self.number(id.number(end.into())).map(|_| roll.number(if end == End::Min { 0. } else { 1. }, f64::from(wide), end));
+            roll.moved_with(first, other, f64::from(dx), f64::from(wide), end).or_else(kept)
         };
-        if grab != Grab::Slider { self.tooltip.pop = None }
-        let v = reach.value(k, end);
         if self.number(id.number(end.into())) != v { self.push_number(id, end, v, cx) }
         cx.notify();
     }
@@ -362,7 +373,10 @@ impl Panel {
     /// The button is up. A press on a number that didn't move opens its box.
     pub(crate) fn drop_along(&mut self, id: LineId, grab: Grab, moved: bool, w: &mut Window, cx: &mut Context<Self>) {
         if let (Grab::Number(end), false) = (grab, moved) {
-            self.open_pop(Pop::Number(id), w, cx);
+            if let Some((.., (from, to))) = self.tooltip.under_box.iter().find(|b| (b.0, b.1) == (id, end)).copied() { return self.ask_tier(id, from, to, cx) }
+            if let LineId::Row(row) = id && self.row(row).is_some_and(|f| f.disabled) { self.tip_click(row, false, cx) }
+            // An empty one asks for the number it says, ready to type over.
+            if !self.cement_at(id, end, cx) { self.open_pop(Pop::Number(id), w, cx) }
             if let Some((field, _)) = self.boxes.get(&id.number(end)) {
                 let field = field.clone();
                 w.focus(&gpui::Focusable::focus_handle(&field, cx), cx);
@@ -382,7 +396,9 @@ impl Panel {
         let item = self.tooltip_item(window, cx);
         let (bar, extras) = (self.tooltip_bar(window, cx), self.tooltip_extras(window, cx));
         let finder = self.finder_layer(window, cx);
-        div().mx(px(-16.)).mt(px(-5.)).flex().flex_col().child(item).child(bar).children(finder).children(extras).into_any_element()
+        let alt = self.alt_held(window);
+        let card = self.card_layer(alt, cx);
+        div().mx(px(-16.)).mt(px(-5.)).flex().flex_col().child(self.wheel_stays(cx)).child(item).child(bar).children(finder).children(extras).children(card).into_any_element()
     }
 }
 /// How far from the pointer the middle of that end's handle is, if the pointer is on it.

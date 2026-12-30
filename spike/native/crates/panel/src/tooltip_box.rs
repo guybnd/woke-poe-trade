@@ -63,15 +63,10 @@ impl Panel {
             .on_click(cx.listener(move |this, _, _, cx| this.roll_one(row, p, cx))).into_any_element()).collect::<Vec<_>>()).unwrap_or_default();
         let lit = reach.as_ref().and_then(|r| r.tier_of([min, max]));
         let tiers = reach.as_ref().filter(|r| r.tiers.len() > 1).map(|r| div().flex().flex_wrap().gap(px(4.)).children(r.tiers.iter().map(|t| {
-            // Of a mod where less is better a tier is its most.
-            let (low, from) = (r.is_low(), if r.is_low() { t.max } else { t.min });
+            let (from, to) = (t.min, t.max);
             button(("tip-tier-pick", t.tier), lit == Some(t.tier)).px(px(7.)).num(SM).line_height(px(13.)).flex().flex_col().items_center().child(format!("T{}", t.tier))
-                .child(div().num(px(10.5)).text_color(DIM).child(format!("{}{}", show_number(from), if low { "-" } else { "+" })))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let (end, other) = if low { (End2::Max, End2::Min) } else { (End2::Min, End2::Max) };
-                    if this.number(id.number(other)).is_some_and(|m| if low { m > from } else { m < from }) { this.set_number(id.number(other), None, cx) }
-                    this.set_number(id.number(end), Some(from), cx)
-                }))
+                .child(div().num(px(10.5)).text_color(DIM).child(if to > from { format!("{}\u{2013}{}", show_number(from), show_number(to)) } else { show_number(from) }))
+                .on_click(cx.listener(move |this, _, _, cx| this.ask_tier(id, from, to, cx)))
         })));
         let slider = reach.filter(|r| r.hi > r.lo).map(|r| self.pop_slider(id, r, [min, max], value, cx));
         if slider.is_none() && !has_row { return None }

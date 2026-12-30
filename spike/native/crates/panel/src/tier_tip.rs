@@ -25,6 +25,11 @@ impl Panel {
     pub(crate) fn has_tiers(&self, f: &StatFilter) -> bool {
         may_have_tiers(f) && self.kit.tiers.get().is_some_and(|t| t.may_have(&self.item, f))
     }
+    /// The tiers themselves, for a card.
+    pub(crate) fn tiers_view(&self, f: &StatFilter, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+        if !self.has_tiers(f) { return None }
+        self.kit.tiers.get()?.table(&self.kit.tables, &self.item, f).map(|t| draw(&t, self.kit.data.is_poe2(), window, cx))
+    }
     /// Opens at once.
     pub(crate) fn tiers_on_hover(&self, d: Stateful<Div>, f: &StatFilter) -> Stateful<Div> {
         self.tiers_after(d, f, Duration::ZERO)

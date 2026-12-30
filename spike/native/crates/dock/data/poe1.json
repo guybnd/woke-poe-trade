@@ -275,6 +275,19 @@
    "show": true
   },
   {
+   "id": "price-check-ranges",
+   "since": "2.0.7",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: roll ranges always show. Drag the two numbers of a picked mod to set its limits. Hold Alt to click a tier",
+   "show": false
+  },
+  {
    "id": "loot-high-rolls",
    "since": "2.0.6",
    "games": [
@@ -1094,15 +1107,15 @@
    "art": null,
    "fa": "fa-cog"
   },
-  "woke-loot-filter": {
-   "name": "",
-   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
-   "fa": "fa-filter"
-  },
   "price-check": {
    "name": "",
    "art": null,
    "fa": "fa-window-maximize"
+  },
+  "woke-loot-filter": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+   "fa": "fa-filter"
   },
   "woke-trade": {
    "name": "",

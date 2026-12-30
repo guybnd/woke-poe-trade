@@ -65,7 +65,6 @@ impl Render for Panel {
         // The scroll bar came or went inside the window: the table and the chart have that much less room, or have it back.
         let (bar, quiet) = (if self.frame.outside { 0. } else { f32::from(self.scroll.bar_room()) }, Framed::tooltip_look(self) == Some(true));
         if (std::mem::replace(&mut self.frame.bar, bar) != bar) | (std::mem::replace(&mut self.frame.quiet, quiet) != quiet) { self.width_changed(cx) }
-        self.tooltip.low.set(None);
         self.tooltip.motion.begins(!quiet || !self.kit.player().tooltip_moves);
         // Until one of several uniques is picked there is no item to show or price: only the pick.
         let asking = self.asks_which();

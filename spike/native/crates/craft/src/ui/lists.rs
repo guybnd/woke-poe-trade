@@ -42,6 +42,7 @@ pub fn tabs_row(u: &U, search: &Entity<Field>, w: &mut Window, cx: &mut App) -> 
     let f = search.read(cx);
     let (focused, any, clear) = (f.is_focused(w), !f.text().is_empty(), search.clone());
     let finds = woke_ui::text_input::well(focused).placed("mod-search").flex().flex_1().flex_wrap().items_center().gap(px(3.)).min_w(px(288.)).min_h(woke_ui::look::tall(26.)).py(px(2.)).pl(px(8.)).pr(px(4.))
+        .children(u.own.tag.clone().map(|t| chip_button("tag", true).label(SM).px(px(6.)).flex().items_center().gap(px(5.)).child(t).child(icon('\u{f00d}', px(9.))).tooltip(tip("Show every tag again")).on_click(u.own_click(|o| o.tag = None))))
         .child(icon('\u{f002}', XS).text_color(FAINT)).child(div().flex_1().min_w(px(110.)).px(px(4.)).child(search.clone()))
         .when(any, |d| d.child(icon_button("clear", '\u{f00d}', "Clear").on_click(move |_, _, cx| clear.update(cx, |f, cx| { f.set("", cx); cx.emit(FieldEvent::Changed) }))))
         .children(FILTERS.map(|(state, label)| {
@@ -288,7 +289,7 @@ fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
     let (b, list, slots) = (&u.b, &u.b.lists[g], u.b.slots[g]);
     let fold = Fold::Part(Part::Side(g));
     let open = u.s.folds.open(&fold);
-    let rows: Vec<&Row> = list.rows.iter().filter(|r| u.own.filter.is_none_or(|f| r.of.state == f) && u.matches(&r.of.text)).collect();
+    let rows: Vec<&Row> = list.rows.iter().filter(|r| u.own.filter.is_none_or(|f| r.of.state == f) && u.shows(&r.of)).collect();
     let per = b.outcome.as_ref().filter(|o| o.has_chances()).and(b.action()).map(short_name);
     let ink = |full: bool, k: Rgba| if full { dim(k, 0.6) } else { k };
     let note = (!rows.is_empty()).then(|| div().flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(DIM).map(|d| match &per {
@@ -307,20 +308,20 @@ fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
         let mut more: Vec<AnyElement> = vec![];
         let mut first = false;
         if u.own.filter.is_none() {
-            let found: Vec<&Row> = b.bones[g].iter().filter(|r| u.matches(&r.of.text)).collect();
+            let found: Vec<&Row> = b.bones[g].iter().filter(|r| u.shows(&r.of)).collect();
             if !found.is_empty() && b.in_focus(&Part::Bones(g)) { more.push(bones(u, g, &found)) }
             // A bone's own mods come first while it's in hand.
             first = !more.is_empty() && b.held && b.action().is_some_and(|a| a.op == crate::actions::Op::Desecrate);
-            let found: Vec<&Row> = b.crafts[g].iter().filter(|r| u.matches(&r.of.text)).collect();
+            let found: Vec<&Row> = b.crafts[g].iter().filter(|r| u.shows(&r.of)).collect();
             if !found.is_empty() && b.in_focus(&Part::Bench(g)) { more.push(crafts(u, g, &found, scroll)) }
             for x in b.unlocked[g].iter().filter(|x| b.in_focus(&x.part)) {
-                let found: Vec<&Row> = x.rows.iter().filter(|r| u.matches(&r.of.text)).collect();
+                let found: Vec<&Row> = x.rows.iter().filter(|r| u.shows(&r.of)).collect();
                 if !found.is_empty() { more.push(unlocked(u, x, &found, scroll)) }
             }
             if g == Gen::Suffix && !b.blood.is_empty() && b.in_focus(&Part::Blood) { more.push(blood(u)) }
         }
         if main.is_none() && more.is_empty() {
-            let name = b.action().map(short_name).filter(|_| b.narrow && u.own.filter.is_none() && u.own.words.is_empty());
+            let name = b.action().map(short_name).filter(|_| b.narrow && u.own.filter.is_none() && u.own.words.is_empty() && u.own.tag.is_none());
             inside.push(small(name.map_or("Nothing here with this filter.".into(), |n| format!("{n} adds no {} here.", plural(g).to_lowercase()))).into_any_element());
         }
         if first { inside.push(more.remove(0)) }

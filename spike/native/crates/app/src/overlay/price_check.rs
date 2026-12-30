@@ -132,7 +132,7 @@ impl Overlay {
             PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
             PanelEvent::Size(font) => this.size_check(*font, cx),
             PanelEvent::Close => this.shut(cx),
-            PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
+            PanelEvent::Craft { text, at, tag } => this.craft(text, *at, tag.as_deref(), cx),
             // `hear` has the window it needs.
             PanelEvent::Check(_) | PanelEvent::Uniques(_) | PanelEvent::MapMods | PanelEvent::Past | PanelEvent::PastKept => {}
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
@@ -143,13 +143,14 @@ impl Overlay {
         })
     }
     /// For the features: an item was copied, by the key of `target`. `at`: from the game's corner, on a `screen` of that size.
-    pub(super) fn item_copied(&self, target: &str, text: &str, at: (i32, i32)) {
-        self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "target": target, "text": text, "position": { "x": at.0, "y": at.1 }, "screen": { "w": self.rect.w, "h": self.rect.h } }));
+    pub(super) fn item_copied(&self, target: &str, text: &str, at: (i32, i32)) { self.item_tagged(target, text, at, None) }
+    fn item_tagged(&self, target: &str, text: &str, at: (i32, i32), tag: Option<&str>) {
+        self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "target": target, "tag": tag, "text": text, "position": { "x": at.0, "y": at.1 }, "screen": { "w": self.rect.w, "h": self.rect.h } }));
     }
     /// Craft on the checked item, as its own key's copy would open it. The tools don't show under a price check.
-    pub(super) fn craft(&mut self, text: &str, at: Point<Pixels>, cx: &mut Context<Self>) {
+    pub(super) fn craft(&mut self, text: &str, at: Point<Pixels>, tag: Option<&str>, cx: &mut Context<Self>) {
         let at = ((f32::from(at.x) * self.scale) as i32, (f32::from(at.y) * self.scale) as i32);
-        self.item_copied("woke-craft-item", text, at);
+        self.item_tagged("woke-craft-item", text, at, tag);
         if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) && !game_actions::drawn_here("woke-craft-item") { return self.say("no tools to open Craft in".into()) }
         if !self.pinned { self.close(cx) }
         platform::open_overlay_now();

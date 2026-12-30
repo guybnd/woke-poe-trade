@@ -25,6 +25,8 @@ pub struct Reach {
     /// The mod's best roll: from there on nothing has it yet.
     pub best: Option<f64>,
     pub goes: Goes,
+    /// What a catalyst on the item makes of all these: 1.2 at 20%.
+    pub raised: f64,
 }
 
 /// Map numbers have no top: this stands in for one.
@@ -51,10 +53,10 @@ impl Reach {
         let step = if whole || hi - lo > 8. { 1. } else if hi - lo > 2. { 0.1 } else { 0.01 };
         if whole { (lo, hi) = (lo.floor(), hi.ceil()) }
         let best = match goes { Goes::Up => Some(most), Goes::Down => Some(least), Goes::To(_) => None };
-        Reach { lo, hi, step, own, tiers, best, goes }
+        Reach { lo, hi, step, own, tiers, best, goes, raised: 1. }
     }
     /// A number that is one of a few, from `lo` on.
-    pub fn count(lo: f64, most: f64, value: f64) -> Reach { Reach { lo: lo.min(value), hi: most.max(value), step: 1., own: (value, value), tiers: vec![], best: None, goes: Goes::To(most) } }
+    pub fn count(lo: f64, most: f64, value: f64) -> Reach { Reach { lo: lo.min(value), hi: most.max(value), step: 1., own: (value, value), tiers: vec![], best: None, goes: Goes::To(most), raised: 1. } }
     pub fn is_low(&self) -> bool { self.goes == Goes::Down }
     /// The end a plain drag along the line moves: the one that asks for a better roll.
     pub fn end_of(&self, end: End) -> End { match end { _ if !self.is_low() => end, End::Min => End::Max, End::Max => End::Min } }
@@ -114,7 +116,7 @@ impl Panel<'_> {
         if let Some(o) = &mut own && tiers.len() < 2 && let Some(b) = best.filter(|b| *b > o.1) { o.1 = b }
         let goes = if is_socket_box(f) { Goes::To(limit::SOCKETS) } else if is_uses_box(f) { Goes::To(limit::USES) } else if crate::vaal_gem::is_gem_sockets(f) { Goes::To(limit::SOCKETS) } else if is_empty_row(f) { Goes::To(3.) } else if r.better == Some(-1) { Goes::Down } else { Goes::Up };
         let value = if raised == by { r.value } else { (r.value / by).ceil() };
-        Some(Reach::new(own, value, tiers, [r.min, r.max], r.dp, goes))
+        Some(Reach { raised, ..Reach::new(own, value, tiers, [r.min, r.max], r.dp, goes) })
     }
 }
 

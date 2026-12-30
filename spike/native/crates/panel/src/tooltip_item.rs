@@ -10,7 +10,7 @@ use super::numbers::Num;
 use super::row::{kind_colour, word_colour};
 use super::tooltip::{LineId, Pop};
 use super::tooltip_add::{GroupBox, PREFIX, SUFFIX};
-use super::tooltip_line::{Tag, TipRow, chip_width, column, num_width, tag_chip};
+use super::tooltip_line::{Tag, TipRow, chip_width, num_width, tag_chip};
 use super::Panel;
 use gpui::{AnyElement, Bounds, Context, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
@@ -19,7 +19,7 @@ use woke_price::filters::item_filters::{can_be_fractured, has_rarity_chip};
 use woke_price::look::kind;
 use woke_price::look::order::{AffixSide, SideSlots, is_empty_row};
 use woke_price::look::text::{self, Part as Piece};
-use woke_price::look::tooltip::{Part, TipLine, Tone, Words, apart};
+use woke_price::look::tooltip::{Part, TipLine, Tone, Words};
 use woke_price::*;
 use woke_ui::parts::item_bar;
 use super::tooltip::Marked as _;
@@ -46,7 +46,7 @@ fn name_ink(key: &str) -> Rgba {
 fn tone(t: Tone) -> Rgba { match t { Tone::White => VALUE, Tone::Raised => RAISED, Tone::Of(p) => paint(p) } }
 /// A mod's words in the app's own colours.
 pub(crate) fn inked(pieces: Vec<(String, Piece)>, ink: Rgba, not: bool) -> Vec<Span> {
-    pieces.into_iter().map(|(t, p)| span(t, LINE_FACE, match p { _ if not => BAD_FG, Piece::Word(w) => word_colour(w), _ => ink })).collect()
+    pieces.into_iter().map(|(t, p)| span(t, LINE_FACE, match p { _ if not => BAD_FG, Piece::Word(w) => word_colour(w), Piece::Range => super::tooltip_range::RANGE_INK, _ => ink })).collect()
 }
 /// A word of the item that is a choice.
 pub(crate) fn word(id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
@@ -60,6 +60,9 @@ impl Panel {
     pub(crate) fn tooltip_item(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (tip_now, alt, wide) = (self.tip(), self.alt_held(window), self.tip_wide());
         let gone = self.tooltip.gone.clone();
+        self.tooltip.tier_line = None;
+        self.tooltip.under_box.clear();
+        self.tooltip.wide_out = self.has_wing(alt, window);
         // What a granted skill does, for its tooltip.
         if self.data.is_poe2() && !self.tooltip.skills_asked && tip_now.sections.iter().any(|s| s.0 == Part::Skills) {
             self.tooltip.skills_asked = true;
@@ -134,10 +137,8 @@ impl Panel {
             match sections.iter_mut().find(|s| s.0 == Part::Mods) { Some(s) => s.1.extend(lists), None => sections.push((Part::Mods, lists.collect())) }
         }
         let facts = self.picked_facts();
-        let at = {
-            let rows: Vec<&TipRow> = sections.iter().flat_map(|s| &s.1).flat_map(|r| match &r.1 { Drawn::Line(l) => vec![&**l], Drawn::Group(g) => std::iter::once(&g.head).chain(&g.rows).collect(), _ => vec![] }).chain(&facts).collect();
-            column(&rows, wide, window)
-        };
+        let rows: Vec<&TipRow> = sections.iter().flat_map(|s| &s.1).flat_map(|r| match &r.1 { Drawn::Line(l) => vec![&**l], Drawn::Group(g) => std::iter::once(&g.head).chain(&g.rows).collect(), _ => vec![] }).chain(&facts).collect();
+        self.tooltip.box_wide = super::tooltip_range::box_width(&rows, window);
         let mut parts: Vec<AnyElement> = vec![];
         let mods_first = sections.first().is_some_and(|s| s.0 == Part::Mods) && slots.is_some();
         for (part, rows) in sections {
@@ -146,7 +147,7 @@ impl Panel {
             let mut group: Vec<(Option<AffixSide>, Vec<AnyElement>)> = vec![];
             for (side, row) in rows {
                 let side = side.filter(|s| sides && *s != AffixSide::Both);
-                let el = match row { Drawn::Whole(el) => el, Drawn::Line(l) => self.drawn_line(*l, wide, at, alt, window, cx), Drawn::Group(g) => self.drawn_group(*g, wide, at, alt, window, cx) };
+                let el = match row { Drawn::Whole(el) => el, Drawn::Line(l) => self.drawn_line(*l, wide, window, cx), Drawn::Group(g) => self.drawn_group(*g, wide, window, cx) };
                 match group.last_mut() { Some(g) if g.0 == side => g.1.push(el), _ => group.push((side, vec![el])) }
             }
             let mut heads = slots.filter(|_| alt && sides).map(|s| (Some(s.prefix), Some(s.suffix)));
@@ -159,7 +160,7 @@ impl Panel {
             let rows = rows.children(heads.map(|h| [(AffixSide::Prefix, h.0), (AffixSide::Suffix, h.1)].into_iter().filter_map(|(s, h)| Some(self.side_head_line(s, h?, tip_now.empty, cx))).collect::<Vec<_>>()).unwrap_or_default());
             parts.push(rows.into_any_element());
         }
-        let last = div().flex().flex_col().children(self.corrupted_line(alt, window, cx)).children(self.state_line(alt, cx)).children(facts.into_iter().map(|r| self.drawn_line(r, wide, at, alt, window, cx)).collect::<Vec<_>>()).into_any_element();
+        let last = div().flex().flex_col().children(self.corrupted_line(alt, window, cx)).children(self.state_line(alt, cx)).children(facts.into_iter().map(|r| self.drawn_line(r, wide, window, cx)).collect::<Vec<_>>()).into_any_element();
         parts.push(last);
         let kind = self.plate_kind();
         let (poe2, edge) = (self.data.is_poe2(), c(kind.1));
@@ -256,7 +257,6 @@ impl Panel {
 
     fn tip_row(&mut self, l: &TipLine, f: Option<&StatFilter>, part: Part, alt: bool, window: &Window, cx: &mut Context<Self>) -> TipRow {
         let (on, not) = (f.is_some_and(|f| !f.disabled && !f.not), f.is_some_and(|f| f.not && !f.disabled));
-        let mut ranges = vec![];
         let words = match &l.words {
             Words::Prop { label, value, dps, key } => {
                 let mut out = vec![span(format!("{label}: "), LINE_FACE, if not { BAD_FG } else { name_ink(key) })];
@@ -277,15 +277,12 @@ impl Panel {
             Words::Line(t) => {
                 let mut pieces = vec![];
                 text::words(t, &mut pieces);
-                let (pieces, r) = apart(pieces);
-                ranges = r;
                 inked(pieces, kind_colour(l.kind), not)
             }
             Words::Row if f.is_some_and(|f| f.map_extra) => super::Panel::number_words(&f.map_or(String::new(), text::row_text), not),
             Words::Row | Words::Group => f.map_or(vec![], |f| {
                 let own = text::line_ranges(f, &self.item);
-                let (pieces, r) = apart(text::line(&text::row_text(f), f.roll.as_ref().map(|r| r.value), text::roll_pair(f), own.as_ref(), self.data.is_poe2()));
-                ranges = r;
+                let pieces = text::line(&text::row_text(f), f.roll.as_ref().map(|r| r.value), text::roll_pair(f), own.as_ref(), self.data.is_poe2());
                 inked(pieces, kind_colour(l.kind), not)
             }),
         };
@@ -299,12 +296,12 @@ impl Panel {
         let nums = f.filter(|f| f.roll.is_some() && (f.option.is_none() || is_empty_row(f)) && f.oils.is_empty()).and_then(|f| f.roll.as_ref()).map(|r| [r.min, r.max]);
         let id = f.map(|f| LineId::Row(f.id));
         let reach = id.filter(|_| on).and_then(|id| self.reach_of(id));
+        let wing = f.filter(|_| self.has_wing(alt, window) && l.adds.is_none()).and_then(|f| self.tier_said(l, f).map(|(words, ink, top)| self.wing_tier(f.id, words, ink, top, l.side.is_none_or(|s| s == AffixSide::Both), cx)));
         TipRow {
-            id, words, on, not, any: false, nums, exact: false, after: None, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
+            wing, id, words, on, not, any: false, nums, exact: false, after: None, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
             tags: skill_picture(l, part).into_iter().chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
-            ranges: Some(ranges.join(", ")).filter(|r| alt && !r.is_empty()),
-            indent: if part == Part::Mods { 40. } else { 18. },
+            ranges: None,
             named: f.filter(|f| self.map_row(f.id).is_none() && f.hidden.is_none()).filter(|f| super::row::named_item(f).is_some() || l.adds.is_none() && self.has_tiers(f)).cloned(),
             help: f.and_then(|f| self.map_help(f.id).or_else(|| f.hidden.map(super::row::hidden_reason).filter(|t| t.contains(' ')).map(String::from))), head: false,
         }
@@ -341,20 +338,10 @@ impl Panel {
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.toggle_unfold(id, cx) })).into_any_element()));
         }
-        let tier = kind::tier(f);
-        if alt && l.adds.is_none() && !tier.is_empty() {
-            let (letter, ink) = match l.side { Some(AffixSide::Prefix) => ("P", PREFIX), Some(AffixSide::Suffix) => ("S", SUFFIX), _ => ("T", c(0x6a6256)) };
-            let words = tier.strip_prefix('T').map_or_else(|| tier.clone(), |n| format!("{letter}{n}"));
-            let top = kind::is_top_tier(&tier);
+        if alt && l.adds.is_none() && !self.has_wing(alt, w) && let Some((words, ink, top)) = self.tier_said(l, f) {
             let wide = num_width(&words, 11., w) + if top { 8. } else { 0. };
-            out.push((wide, self.tiers_on_hover(div().marked(key("tip-tier")), f).flex().items_center().gap(px(4.)).num(XS).semibold().text_color(ink).cursor_pointer().child(words)
-                .when(top, |d| d.child(div().size(px(4.)).rounded_full().bg(GOLD_HI)))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |this, _, w, cx| {
-                    cx.stop_propagation();
-                    if this.row(id).is_some_and(|f| f.disabled) { this.tip_click(id, false, cx) }
-                    this.open_pop(Pop::Number(LineId::Row(id)), w, cx);
-                })).into_any_element()));
+            out.push((wide, self.on_tier(id, div().marked(key("tip-tier")), cx).flex().items_center().gap(px(4.)).num(XS).semibold().text_color(ink).cursor_pointer().child(words)
+                .when(top, |d| d.child(div().size(px(4.)).rounded_full().bg(GOLD_HI))).into_any_element()));
         }
         // Last, so nothing that stands there moves for it.
         if self.map_row(id).is_none() && f.not && !f.disabled {
@@ -363,10 +350,17 @@ impl Panel {
         out
     }
 
+    /// "P1", its colour, and whether it is the best there is.
+    fn tier_said(&self, l: &TipLine, f: &StatFilter) -> Option<(String, Rgba, bool)> {
+        let tier = kind::tier(f);
+        let (letter, ink) = match l.side { Some(AffixSide::Prefix) => ("P", PREFIX), Some(AffixSide::Suffix) => ("S", SUFFIX), _ => ("T", c(0x6a6256)) };
+        (!tier.is_empty()).then(|| (tier.strip_prefix('T').map_or_else(|| tier.clone(), |n| format!("{letter}{n}")), ink, kind::is_top_tier(&tier)))
+    }
     /// With Alt a side's mods are outlined, with its count and its open slot. Neither takes any room.
     fn side_box(&self, side: Option<AffixSide>, head: Option<SideSlots>, empty: [Option<usize>; 2], rows: Vec<AnyElement>, cx: &mut Context<Self>) -> AnyElement {
         let ink = match side { Some(AffixSide::Prefix) => PREFIX, Some(AffixSide::Suffix) => SUFFIX, _ => return div().relative().flex().flex_col().children(rows).into_any_element() };
-        div().relative().flex().flex_col().children(rows)
+        let wing = self.tooltip.wide_out;
+        div().relative().flex().flex_col().when(wing, |d| d.child(self.wing_box(ink))).children(rows)
             .child(div().absolute().top_0().bottom_0().left(px(3.)).right(px(3.)).rounded(px(3.)).border_1().border_color(Rgba { a: 0.42, ..ink }))
             .children(head.zip(side).map(|(s, side)| self.side_head_line(side, s, empty, cx))).into_any_element()
     }
@@ -405,9 +399,9 @@ impl Panel {
     }
 
     /// A group stands in a frame, which takes no room from its lines.
-    fn drawn_group(&mut self, g: GroupBox, wide: f32, at: f32, alt: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn drawn_group(&mut self, g: GroupBox, wide: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let not = g.not;
-        let lines: Vec<AnyElement> = std::iter::once(g.head).chain(g.rows).map(|r| self.drawn_line(r, wide, at, alt, window, cx)).collect();
+        let lines: Vec<AnyElement> = std::iter::once(g.head).chain(g.rows).map(|r| self.drawn_line(r, wide, window, cx)).collect();
         div().relative().my(px(4.)).flex().flex_col().children(lines)
             .child(div().absolute().top_0().bottom_0().left(px(3.)).right(px(3.)).rounded(px(3.)).border_1().border_color(if not { BAD_LINE } else { ca(0xd4a64a, 0.45) })).into_any_element()
     }
