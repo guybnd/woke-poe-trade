@@ -14,7 +14,7 @@ use super::tooltip_line::{Tag, TipRow, chip_width, num_width, tag_chip};
 use super::Panel;
 use gpui::{AnyElement, Bounds, Context, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
-use woke_price::actions::{Fracture, is_total, rarity::Step};
+use woke_price::actions::{Fracture, is_total, rarity::{self, Step}};
 use woke_price::filters::item_filters::{can_be_fractured, has_rarity_chip};
 use woke_price::look::kind;
 use woke_price::look::order::{AffixSide, SideSlots, is_empty_row};
@@ -24,7 +24,7 @@ use woke_price::*;
 use woke_ui::parts::item_bar;
 use super::tooltip::Marked as _;
 use woke_ui::places;
-use woke_ui::text_input::show_number;
+use woke_ui::text_input::{show_number, wheel};
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip};
 use woke_price::filters::presets::VIRTUAL;
@@ -206,10 +206,14 @@ impl Panel {
         let mut out = vec![];
         let f = &self.preset().filters;
         if let Some(r) = f.rarity.as_ref().filter(|_| has_rarity_chip(&self.item)) {
-            let step = Step::of(r);
-            let own = match self.item.rarity { Some(ItemRarity::Magic) => Step::Magic, Some(ItemRarity::Rare) => Step::Rare, _ => Step::Normal };
-            let said = if step == Step::Any { own } else { step };
-            out.push(self.opens(Pop::Rarity, word("rarity", step != Step::Any).gap(px(5.)).text_color(step_ink(said)).child(said.label()).child(icon('\u{f078}', px(8.)).text_color(c(0xa0978a))), cx));
+            let on = Step::of(r) != Step::Any;
+            let said = self.rarity_said();
+            let help = rarity::clash(said, self.stats()).unwrap_or_else(|| format!("{} items only. The wheel picks another rarity.", said.label()));
+            out.push(word("rarity", on).text_color(step_ink(said)).child(said.label()).tooltip(tip(help))
+                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.tooltip.pop = None; let to = if on { Step::Any } else { said }; this.to_rarity(to, cx) }))
+                .on_scroll(cx.listener(|this, e: &gpui::ScrollEvent, _, cx| if let Some(up) = wheel::notch("rarity", e, cx) { this.wheel_rarity(up, cx) })).into_any_element());
+            // A button of its own, a little way off: missed by a hair, the word would go off.
+            out.push(self.opens(Pop::Rarity, word("rarity-arrow", false).h(px(20.)).mr(px(3.)).tooltip(tip("Another rarity")).child(icon('\u{f078}', px(8.)).text_color(c(0xa0978a))), cx));
         }
         if let Some(kind) = self.tablet_word(cx) { out.push(kind); return out }
         if let Some(words) = self.tier_words(&base, window, cx) { out.extend(words); return out }
@@ -245,7 +249,22 @@ impl Panel {
     fn to_scope(&mut self, to: Scope, cx: &mut Context<Self>) {
         for _ in 0..3 { if self.scope() == to || !self.scopes().contains(&to) { return } self.step_scope(cx) }
     }
+    /// The rarity its word says: the one searched for, and with any searched for the last one that was, at first the item's own.
+    pub(crate) fn rarity_said(&self) -> Step {
+        let now = self.preset().filters.rarity.as_ref().map_or(Step::Any, Step::of);
+        let own = match self.item.rarity { Some(ItemRarity::Magic) => Step::Magic, Some(ItemRarity::Rare) => Step::Rare, _ => Step::Normal };
+        if now == Step::Any { self.tooltip.rarity_was.unwrap_or(own) } else { now }
+    }
+    /// The wheel over the word: one off goes on as it is, one on goes a rarity up or down and stops at the ends.
+    fn wheel_rarity(&mut self, up: bool, cx: &mut Context<Self>) {
+        let (said, on) = (self.rarity_said(), self.preset().filters.rarity.as_ref().is_some_and(|r| Step::of(r) != Step::Any));
+        let all = &rarity::steps(self.item.category.as_ref())[1..];
+        let at = all.iter().position(|s| *s == said).unwrap_or(0);
+        let to = if !on { said } else if up { all[(at + 1).min(all.len() - 1)] } else { all[at.saturating_sub(1)] };
+        if !on || to != said { self.to_rarity(to, cx) }
+    }
     pub(crate) fn to_rarity(&mut self, to: Step, cx: &mut Context<Self>) {
+        self.tooltip.rarity_was = Some(if to == Step::Any { self.rarity_said() } else { to });
         let base = woke_net::prices::lookup::is_valuable_base(&self.item) && !self.item.is_unidentified;
         self.edit(cx, |p| for _ in 0..4 {
             if p.filters.rarity.as_ref().is_none_or(|r| Step::of(r) == to) { break }

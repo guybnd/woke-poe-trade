@@ -56,7 +56,8 @@ p2-tip-ring-alt | poe2 | poe2/RareRingResLife | 900 | tooltip | alt
 p2-tip-helmet-alt | poe2 | poe2/CorruptedHelmetVaalAdvanced | 900 | tooltip | alt
 p1-tip-ring-hover | poe1 | items/rare-ring | 1000 | tooltip | hover=maximum Life
 p2-tip-ring-box | poe2 | poe2/RareRingResLife | 900 | tooltip | box=maximum Life
-p1-tip-ring-rarity | poe1 | items/rare-ring | 1000 | tooltip | rarity-box
+p1-tip-ring-rarity | poe1 | items/magic-ring | 500 | tooltip | rarity-box
+p2-tip-rarity | poe2 | poe2/MagicItem | 600 | tooltip | rarity-box
 p1-tip-add | poe1 | items/rare-ring | 1000 | tooltip | find=
 p2-tip-ring-menu | poe2 | poe2/RareRingResLife | 900 | tooltip | not=maximum Mana | menu=maximum Life
 p2-tip-add | poe2 | poe2/RareRingResLife | 900 | tooltip | find=vaal

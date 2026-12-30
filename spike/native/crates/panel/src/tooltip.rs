@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use woke_core::parser::meta::ItemCategory;
-use woke_price::actions::Action;
+use woke_price::actions::{Action, rarity::Step};
 use woke_price::look::reach::{Goes, Reach, pushed};
 use woke_price::look::slider::End;
 use woke_price::look::tooltip::Tip;
@@ -104,6 +104,8 @@ pub(crate) struct Tooltip {
     pub wide_out: bool,
     pub half: Option<End>,
     pub card: Option<Card>,
+    /// The rarity last searched for: what its word says while any will do.
+    pub rarity_was: Option<Step>,
 }
 
 /// About a click's worth of movement: under it the mouse didn't drag.

@@ -1,0 +1,1 @@
+- Price check, item tooltip style: one click on the rarity word under an item's name now turns that filter on or off. The small arrow beside it lists the other rarities, and the mouse wheel over the word steps through them.
