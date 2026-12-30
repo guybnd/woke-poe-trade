@@ -1,5 +1,6 @@
-// Louder Precursor tablet drops: each base in its mechanic's colour, never
-// quieter than size 40 with a medium map icon and game sound 5. PoE 1's
+// Precursor tablet drops: one stone box that heats up with the price, the
+// mechanic on the outline and the rarity as the text, never quieter than
+// size 40 with a medium map icon and game sound 5. PoE 1's
 // filter has no Precursor tablets: its side is the last test, which checks
 // PoE 1's looks didn't change.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -9,7 +10,7 @@ import * as Data from '@/assets/data'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
-import { TABLET_LOOK, currencyLook } from '@/web/woke/loot-filter/loot-looks'
+import { TABLET_GROUND, TABLET_LOOK, currencyLook } from '@/web/woke/loot-filter/loot-looks'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { ownTables2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
@@ -87,7 +88,7 @@ const TABLETS = ['Abyss Tablet', 'Breach Tablet', 'Delirium Tablet', 'Expedition
 const arg = (doc: ReturnType<typeof compose>['doc'], text: string, key: string) => matchItem(doc, facts(text)).final?.block.actions.find(a => a.key === key)?.args
 
 describe('louder tablet drops (PoE 2)', () => {
-  it('a cheap tablet of every mechanic drops at size 40, with its own colour, map icon and sound 5', () => {
+  it('a cheap tablet of every mechanic drops at size 40, with its own outline, map icon and sound 5', () => {
     const doc = compose('3-STRICT', {}, undefined, Object.fromEntries(TABLETS.map(t => [t, 0.05]))).doc
     for (const t of TABLETS) {
       const m = TABLET_LOOK[t.split(' ')[0]]
@@ -96,6 +97,9 @@ describe('louder tablet drops (PoE 2)', () => {
       expect(arg(doc, plain('Tablet', t), 'PlayAlertSound'), t).toEqual(['5', '250'])
       expect(arg(doc, plain('Tablet', t), 'MinimapIcon'), t).toEqual(['1', m.color, 'Kite'])
       expect(arg(doc, plain('Tablet', t), 'SetBorderColor')?.slice(0, 3), t).toEqual(m.rgb.map(String))
+      // The game draws the rarity's colour where a rule sets none.
+      expect(arg(doc, plain('Tablet', t), 'SetTextColor'), t).toBeUndefined()
+      expect(TABLET_GROUND.map(g => g.map(String)), t).toContainEqual(arg(doc, plain('Tablet', t), 'SetBackgroundColor')?.slice(0, 3))
     }
     // Two mechanics, two colours.
     expect(arg(doc, plain('Tablet', 'Breach Tablet'), 'SetBorderColor')).not.toEqual(arg(doc, plain('Tablet', 'Ritual Tablet'), 'SetBorderColor'))
@@ -106,7 +110,7 @@ describe('louder tablet drops (PoE 2)', () => {
     expect(arg(doc, fixture('poe2/TabletRareRemnant.txt'), 'PlayAlertSound')).toEqual(['5', '250'])
   })
 
-  it('a pricey tablet keeps its price step, in its mechanic colour', () => {
+  it('a pricey tablet keeps its price step: a hotter box, the same outline', () => {
     const seen: string[] = []
     for (const ex of [2, 5, 10, 30, 100, 300]) {
       const doc = compose('3-STRICT', {}, undefined, { 'Breach Tablet': ex }).doc
@@ -117,6 +121,8 @@ describe('louder tablet drops (PoE 2)', () => {
       expect(get('SetFontSize'), `${ex} ex`).toEqual([b.tier === 's3' ? '41' : '45'])
       expect(get('PlayAlertSound')?.[0], `${ex} ex`).toBe('3')
       expect(get('SetBorderColor')?.slice(0, 3), `${ex} ex`).toEqual(TABLET_LOOK.Breach.rgb.map(String))
+      expect(get('SetTextColor'), `${ex} ex`).toBeUndefined()
+      expect(get('SetBackgroundColor')?.slice(0, 3), `${ex} ex`).toEqual(TABLET_GROUND[b.tier === 's3' ? 2 : 3].map(String))
       expect(get('MinimapIcon'), `${ex} ex`).toEqual([b.tier === 's3' ? '1' : '0', 'Purple', 'Kite'])
     }
     expect(seen.some(x => /s[34]$/.test(x)), seen.join(' ')).toBe(true)
@@ -130,7 +136,8 @@ describe('louder tablet drops (PoE 2)', () => {
 
   it('Tink stays Tink, and other sections are unchanged (PoE 1 and PoE 2 looks)', () => {
     const c = defaultCurrency()
-    expect(currencyLook(5, 'tablets2', c, 'Breach Tablet')).toEqual(currencyLook(5, 'tablets2', c))
+    // Only the outline says the mechanic there.
+    expect(currencyLook(5, 'tablets2', c, 'Breach Tablet')).toEqual({ ...currencyLook(5, 'tablets2', c), border: [...TABLET_LOOK.Breach.rgb, 255] })
     for (const game of ['poe1', 'poe2'] as const) {
       lootGame.value = game
       for (const cat of ['orbs', 'fragother', 'frag2', 'uniqtablet2']) {
