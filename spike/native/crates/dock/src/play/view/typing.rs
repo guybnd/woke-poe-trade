@@ -95,7 +95,7 @@ impl Play {
     }
     /// Escape in a box is the box's, else a menu's or a held tooltip's. True when there was one.
     pub fn escape(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.grip_menu.take().is_some() { cx.notify(); return true }
+        if self.grip_menu.take().is_some() || self.sheet.take().is_some() { cx.notify(); return true }
         if self.typing.is_none() && self.with(cx, Core::shut_item_menu) { return true }
         if self.typing.is_none() && self.core.tip_held() { self.let_go(cx); return true }
         if self.typing.is_none() { return false }

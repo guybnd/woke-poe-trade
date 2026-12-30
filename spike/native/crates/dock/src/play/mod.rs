@@ -195,18 +195,18 @@ const TICK: f64 = 500.;
 
 /// Parts of the screen the mouse can be on.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Spot { Icon(Id), Card(Id), Menu(Id), Pin(Id), /** A button of the shelf, or a note. */ Button(u32), Grip, /** The menu a right-click in a card opened. */ Popup, /** A tool's summary. */ Pop }
+pub enum Spot { /** Round the row, for one that is pale: nothing there is ours to click. */ Near, Icon(Id), Card(Id), Menu(Id), Pin(Id), /** A button of the shelf, or a note. */ Button(u32), Grip, /** The menu a right-click in a card opened. */ Popup, /** A tool's summary. */ Pop }
 impl Spot {
     pub fn number(self) -> u32 {
         let at = |id| row::order(id) as u32;
-        match self { Spot::Grip => 1, Spot::Popup => 2, Spot::Pop => 3, Spot::Icon(i) => 100 + at(i), Spot::Card(i) => 200 + at(i), Spot::Menu(i) => 300 + at(i), Spot::Pin(i) => 400 + at(i), Spot::Button(n) => 500 + n }
+        match self { Spot::Grip => 1, Spot::Popup => 2, Spot::Pop => 3, Spot::Near => 4, Spot::Icon(i) => 100 + at(i), Spot::Card(i) => 200 + at(i), Spot::Menu(i) => 300 + at(i), Spot::Pin(i) => 400 + at(i), Spot::Button(n) => 500 + n }
     }
     pub fn name(self) -> String {
-        match self { Spot::Grip => "grip".into(), Spot::Popup => "item menu".into(), Spot::Pop => "summary".into(), Spot::Icon(i) => format!("icon {i}"), Spot::Card(i) => format!("card {i}"), Spot::Menu(i) => format!("menu {i}"), Spot::Pin(i) => format!("pin {i}"), Spot::Button(n) => format!("button {n}") }
+        match self { Spot::Grip => "grip".into(), Spot::Popup => "item menu".into(), Spot::Pop => "summary".into(), Spot::Near => "near".into(), Spot::Icon(i) => format!("icon {i}"), Spot::Card(i) => format!("card {i}"), Spot::Menu(i) => format!("menu {i}"), Spot::Pin(i) => format!("pin {i}"), Spot::Button(n) => format!("button {n}") }
     }
     pub fn of(n: u32) -> Option<Spot> {
         let id = row::ORDER.get(n as usize % 100).copied();
-        Some(match n / 100 { 0 if n == 1 => Spot::Grip, 0 if n == 2 => Spot::Popup, 0 if n == 3 => Spot::Pop, 1 => Spot::Icon(id?), 2 => Spot::Card(id?), 3 => Spot::Menu(id?), 4 => Spot::Pin(id?), n5 if n5 >= 5 => Spot::Button(n - 500), _ => return None })
+        Some(match n / 100 { 0 if n == 1 => Spot::Grip, 0 if n == 2 => Spot::Popup, 0 if n == 3 => Spot::Pop, 0 if n == 4 => Spot::Near, 1 => Spot::Icon(id?), 2 => Spot::Card(id?), 3 => Spot::Menu(id?), 4 => Spot::Pin(id?), n5 if n5 >= 5 => Spot::Button(n - 500), _ => return None })
     }
 }
 
@@ -294,6 +294,12 @@ pub struct Core {
     pub all_lines: bool,
     /// Off in Settings: no icons and no messages, but pins stay, and a card a key opened comes with its icon.
     row_on: bool,
+    /// Not wanted where the player is now. One a key opened comes all the same.
+    elsewhere: HashSet<Id>,
+    /// No messages until then.
+    silent: Option<f64>,
+    /// The icon being dragged to another place in the row.
+    pub sorting: Option<Id>,
     pub asking: Option<Id>,
     pub notes: Notes,
     /// The summary that is up, and how many there were.
@@ -314,7 +320,7 @@ impl Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![], copies: vec![] },
             tools: tools::all(), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, typing: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, quiet: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
-            all_lines: false, row_on: true, asking: None, notes: Notes::default(), pop: None, pops: 0, bars: vec![], found: false, active: false, blocked: false, seen: false,
+            all_lines: false, row_on: true, elsewhere: HashSet::new(), silent: None, sorting: None, asking: None, notes: Notes::default(), pop: None, pops: 0, bars: vec![], found: false, active: false, blocked: false, seen: false,
         };
         c.look_again();
         c
@@ -416,8 +422,11 @@ impl Core {
             let s = self.world.settings.borrow();
             let row = Row::of(&s);
             self.row_on = row.on();
+            self.silent = row.quiet_until().filter(|t| *t > self.world.now);
             for (id, l) in &looks { if !l.show { self.lines.remove(id); } }
             self.shown = looks.into_iter().filter(|(id, l)| l.show && !row.hidden(id) && !self.away.is(&s, id, self.world.now)).map(|(id, look)| Shown { id, look }).collect();
+            self.shown.sort_by_key(|s| row.rank(s.id));
+            self.elsewhere = self.shown.iter().map(|s| s.id).filter(|id| !row.wanted_in(id, &self.world.zone)).collect();
         }
         let here = |id: &Id| self.shown.iter().any(|s| s.id == *id);
         // A tool's card makes way for its window, however that opened, and stays away while it's there.
@@ -428,10 +437,10 @@ impl Core {
         self.card = self.card.filter(free);
         self.menu = self.menu.filter(here);
         self.asking = self.asking.filter(here);
-        if !self.row_on {
-            self.due.retain(|id, _| self.held.contains_key(id));
-            (self.card, self.menu) = (self.card.filter(|id| self.held.contains_key(id)), self.menu.filter(|id| self.held.contains_key(id)));
-        }
+        let (on, elsewhere, held) = (self.row_on, &self.elsewhere, &self.held);
+        let there = |id: &Id| on && !elsewhere.contains(id) || held.contains_key(id);
+        self.due.retain(|id, _| there(id));
+        (self.card, self.menu) = (self.card.filter(there), self.menu.filter(there));
         self.bars = self.tools.iter().filter_map(|t| Some((t.id(), t.bar(&self.world)?))).collect();
         self.tell_open();
         for (id, ask) in std::mem::take(&mut self.world.asks) {
@@ -459,8 +468,47 @@ impl Core {
     pub fn groups(&self) -> Vec<Group<'_>> { 
         if self.blocked { return vec![] }
         let mut all = look::groups(&self.shown, |id| self.pins.has(id));
-        if !self.row_on { all.retain(|g| self.held.contains_key(g.host.id)) }
+        all.retain(|g| self.in_place(g.host.id));
         all
+    }
+    /// Its icon may stand in the row now, if it has something to show.
+    fn in_place(&self, id: Id) -> bool { self.row_on && !self.elsewhere.contains(id) || self.held.contains_key(id) }
+    /// Something about it is new to the player, not only a count that stands there.
+    pub fn is_news(&self, id: Id) -> bool {
+        let Some(l) = self.look(id) else { return false };
+        let badge = l.badge.as_ref().is_some_and(|b| !b.is_empty());
+        l.glow || matches!(l.led, Some(look::Led::Warn | look::Led::Error)) || badge && (l.wake > 0 || matches!(id, "trade" | "loot-filter")) || self.lines().0.iter().any(|o| o.0 == id)
+    }
+    /// Pale: nobody looks at it while you play.
+    pub fn is_pale(&self, id: Id) -> bool {
+        !self.active && !self.over.iter().any(|s| matches!(s, Spot::Near | Spot::Icon(_) | Spot::Card(_) | Spot::Menu(_))) && !self.is_open(id) && self.menu != Some(id)
+            && Row::of(&self.world.settings.borrow()).fades() && !self.is_news(id)
+    }
+    /// The row's own settings, changed over the game.
+    pub fn set_row(&mut self, f: impl FnOnce(&mut Settings)) { self.world.change(f); self.look_again() }
+    /// How long the messages stay away.
+    pub fn silent(&self) -> Option<f64> { self.silent }
+    pub fn hush(&mut self, on: bool) {
+        let until = if on { Value::from(self.world.now + 30. * 60_000.) } else { Value::Null };
+        self.set_row(|s| row::set(s, "quietUntil", until));
+        self.say_note(if on { "Quiet for 30 minutes" } else { "Messages are back" }.into(), notes::STAYS, notes::Place::Foot, None);
+    }
+    /// Every icon the row can have here, of tools that are on, in the player's order. The toolkit's own comes only when something is wrong.
+    pub fn every(&self) -> Vec<Id> {
+        let s = self.world.settings.borrow();
+        let has = |id: Id| match id { "toolkit" => false, "whats-new" | tools::past::ID | tools::update::ID => true, "net-worth" => s.widget_on("woke-net-worth"), _ => self.module(id).is_some_and(|m| s.module_on(&m.0)) };
+        let mut all: Vec<Id> = row::ORDER.into_iter().filter(|id| has(id)).collect();
+        all.sort_by_key(|id| Row::of(&s).rank(id));
+        all
+    }
+    /// Ticked in that list, or not. No note: its own list says it.
+    pub fn put_in_row(&mut self, id: Id, on: bool) {
+        if on { return self.bring_back(id) }
+        if id == "whats-new" { self.act(id, "all", "") }
+        let w = &mut self.world;
+        self.away.put(&mut w.settings.borrow_mut(), &[id], For::Always, &w.zone, w.now, w.offset);
+        w.say(PlayEvent::Changed);
+        self.look_again();
     }
     pub fn row_on(&self) -> bool { self.row_on }
     /// Pins whose icon could show: a card is never up where its icon isn't.
@@ -496,7 +544,7 @@ impl Core {
     /// With the overlay open the window itself is there.
     fn kept(&self) -> Option<&Kept> { self.kept.as_ref().filter(|_| !self.active && !self.blocked) }
     pub fn lines(&self) -> (Vec<(Id, Message)>, usize) {
-        if !self.row_on { return (vec![], 0) }
+        if !self.row_on || self.silent.is_some() { return (vec![], 0) }
         let owners: Vec<(Id, &[Message])> = self.groups().iter().flat_map(|g| std::iter::once(&g.host).chain(&g.extras).filter_map(|s| Some((s.id, self.lines.get(s.id)?.list.as_slice())))).collect();
         shelf::lines(&owners, self.world.now, self.all_lines)
     }
@@ -660,6 +708,7 @@ impl Core {
     }
     fn rested(&mut self, id: Id, on: bool) {
         self.due.remove(id);
+        if on && self.sorting.is_some() { return }
         // Its card is up as a pin: nothing to open here, but its menu still shuts.
         if self.menu == Some(id) { if !on { self.due.insert(id, (self.world.now + CLOSE_AFTER, false)); } return }
         if self.pins.has(id) { if self.card == Some(id) { self.card = None } return }
@@ -859,6 +908,7 @@ impl Core {
         at.extend(self.tools.iter().filter_map(|t| t.next()));
         at.extend(self.just_set.map(|j| j.1));
         at.extend(self.item_menu_due);
+        at.extend(self.silent.map(|t| t + 50.));
         at.extend(self.away.next(&self.world.settings.borrow(), now).map(|t| t + 50.));
         // Lines count down only where they're seen.
         if (self.found || self.active) && self.lines().0.iter().any(|l| l.1.until.is_finite()) { at.push(now + TICK) }
