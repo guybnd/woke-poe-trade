@@ -548,7 +548,7 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-472 (both) League items keep their mechanic's colour as edge and dark ground tint; Big has gold text (255, 214, 90) (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
 - [ ] LF-473 (both) On Classic a mechanic's currency (Delve, Expedition…) uses the currency label with the mechanic's colour on edge, icon and beam; core currency keeps the yellow circle (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
 - [ ] LF-474 (both) A section's own look (size, edge, ground, sound, beam, no icon) goes on Small to Big, never Tink; an item's own look wins over it (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
-- [ ] LF-475 (PoE 2) Precursor tablets take their mechanic's colour and are never quieter than size 40, a medium Kite icon and sound 5 at 250 (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
+- [ ] LF-475 (PoE 2) Precursor tablets have one stone box that heats up with the price, their mechanic's colour as outline and their rarity as text, and are never quieter than size 40, a medium Kite icon and sound 5 at 250 (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
 
 ## Minimap icons and beams
 
@@ -1414,9 +1414,9 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## PoE 2: Precursor tablets
 
-- [ ] LF-1214 (PoE 2) Each plain tablet has its mechanic's colour: Breach purple, Ritual pink, Irradiated yellow, Delirium white, Expedition orange, Abyss green, Overseer blue, Temple cyan (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
+- [ ] LF-1214 (PoE 2) Each plain tablet has its mechanic's colour on its outline, map icon and beam: Breach purple, Ritual pink, Irradiated yellow, Delirium white, Expedition orange, Abyss green, Overseer blue, Temple cyan (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
 - [ ] LF-1215 (PoE 2) Plain tablets are at least size 40 with a medium Kite icon, and on Small and Normal play game sound 5 at volume 250 (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
-- [ ] LF-1216 (PoE 2) On Decent and Big a tablet keeps the step's box, sound and beam with the mechanic's colour as border; Tink is unchanged (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
+- [ ] LF-1216 (PoE 2) A plain tablet's box is charcoal on Small, umber on Normal, bronze on Decent and ember on Big, in both palettes; Decent and Big keep the step's sound and beam; Tink stays red on white, with the mechanic's outline (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
 - [ ] LF-1217 (PoE 2) Unique tablets get one row per base, "Unique <base>", priced by the uniques on it, else a guess of 1c (`renderer/src/web/woke/loot-filter/own-lists2.ts`)
 
 ## PoE 2: Uncut gems and jewels

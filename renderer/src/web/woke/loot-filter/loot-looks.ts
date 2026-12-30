@@ -193,7 +193,7 @@ export const LEAGUE_CURRENCY2: ReadonlySet<string> = new Set(['forge2', 'alloys2
 // the currency ladder with its colour on the edge, and takes that colour for
 // its map icon and beam too.
 export const CORE_CURRENCY: ReadonlySet<string> = new Set(['orbs', 'other', 'orbs2', 'essences2', 'omens2', 'runes2', 'cores2', 'idols2', 'augments2', 'legacy2', 'currother2'])
-const mechanicIcon = (cat: string) => kindOf(cat) === 'league' || (kindOf(cat) === 'currency' && !CORE_CURRENCY.has(cat))
+const mechanicIcon = (cat: string) => kindOf(cat) === 'league' || cat === TABLET_CAT || (kindOf(cat) === 'currency' && !CORE_CURRENCY.has(cat))
 const leagueLook = (cat: string) => kindOf(cat) === 'league'
 // League items on Big: gold text on a deep tint of the mechanic, its colour
 // on the edge, so Big reads as big in any colour.
@@ -238,11 +238,13 @@ export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chas
   }
 }
 
-// PoE 2's Precursor tablets (louder tablet drops): each base in its
-// mechanic's colour (the shared mechanic palette), and never quieter than
-// size 40 with a medium map icon and game sound 5 ("Big map"). A tablet
-// priced on Decent or Big keeps that step's box, sound and beam, in its
-// mechanic's colour. Tink stays Tink.
+// PoE 2's Precursor tablets, in both palettes ("single color for the
+// tablets, the outline is the mechanic, and the text should be according to
+// rarity. the background hue indicate pricing"): one stone box that heats up
+// with the price (TABLET_GROUND), the mechanic's colour on the outline, map
+// icon and beam, and the item's rarity as the text (rarityTextOn). Never
+// quieter than size 40 with a medium map icon and game sound 5 ("Big map").
+// Tink stays red on white, with the mechanic's outline.
 export const TABLET_LOOK: Record<string, { rgb: Rgb, color: string }> = {
   Breach: { rgb: [176, 92, 255], color: 'Purple' },
   Ritual: { rgb: [255, 92, 158], color: 'Pink' },
@@ -254,22 +256,24 @@ export const TABLET_LOOK: Record<string, { rgb: Rgb, color: string }> = {
   Temple: { rgb: [70, 200, 200], color: 'Cyan' }
 }
 export const TABLET_CAT = 'tablets2'
+// Small charcoal, Normal umber, Decent bronze, Big ember.
+export const TABLET_GROUND: Rgb[] = [[18, 17, 16], [50, 38, 20], [82, 56, 12], [120, 50, 10]]
 const TABLET_FONT = 40
 const TABLET_SOUND = { id: '5', volume: 250 }
 const tabletMechanic = (name: string | undefined): { rgb: Rgb, color: string } | undefined =>
   name ? TABLET_LOOK[/^(\w+) Tablet$/.exec(name)?.[1] ?? ''] : undefined
-function tabletLook (step: CStep, name: string | undefined, out: StylePatch, own: { sound?: unknown }): void {
-  if (step < 1 || step > 4) return
+function tabletLook (step: CStep, name: string | undefined, out: StylePatch, own: { sound?: unknown }, rgb: Rgb, text: readonly number[] | undefined): void {
   const m = tabletMechanic(name)
   const col = (a: readonly number[]) => [a[0], a[1], a[2], 255] as [number, number, number, number]
+  out.border = col(m?.rgb ?? rgb)
+  if (step > 4) return
+  out.text = col(text ?? RARITY_RGB.Normal)
+  out.background = col(TABLET_GROUND[step - 1])
   out.fontSize = Math.max(out.fontSize ?? readStyle(currencyActions(step)).fontSize ?? 0, TABLET_FONT)
   const icon = out.icon ?? readStyle(currencyActions(step)).icon
-  out.icon = { size: Math.min(icon?.size ?? 1, 1), color: m?.color ?? out.icon?.color ?? 'Purple', shape: 'Kite' }
+  out.icon = { size: Math.min(icon?.size ?? 1, 1), color: m?.color ?? out.icon?.color ?? 'Brown', shape: 'Kite' }
   if (own.sound === undefined && step <= 2) out.sound = { ...TABLET_SOUND }
-  if (!m) return
-  if (out.effect) out.effect = { ...out.effect, color: m.color }
-  if (step <= 2) Object.assign(out, { text: col(mixTo(m.rgb, 255, 0.3)), background: col(tintDark(m.rgb, 76)), border: col(m.rgb) })
-  else out.border = col(m.rgb)
+  if (m && out.effect) out.effect = { ...out.effect, color: m.color }
 }
 
 export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound' | 'catMode'>>, name?: string): StylePatch {
@@ -315,7 +319,7 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   const top = cat === 'gold' ? 'Orange' : 'Red'
   out.icon = size == null ? null : { size, color: step === 5 ? top : color, shape }
   out.effect = effect ? { ...effect, color: step === 5 ? top : color } : null
-  if (cat === TABLET_CAT) tabletLook(step, name, out, own)
+  if (cat === TABLET_CAT) tabletLook(step, name, out, own, rgb, c.cats[cat]?.text)
   if (cat === 'gold') {
     const t = c.cats[cat]?.text
     Object.assign(out, { text: col(t ?? GOLD_TEXT[step - 1]), border: null, background: col(GOLD_GLASS, GOLD_GLASS_ALPHA) })
@@ -425,13 +429,14 @@ function gameTextOf (cat: string, conds?: readonly FilterCondition[] | null): Rg
 }
 // Text says the rarity, in every section (idea 11): on Classic, a shown rule
 // for a section with rarities (uniques, jewels, special gear, flasks, league
-// items) sets no text colour, so the game draws the item's own rarity colour
-// (white, magic blue, rare yellow, unique brown; currency in a league
-// section its own tan) with no extra rules. Your own text colour wins.
+// items; tablets on either palette) sets no text colour, so the game draws
+// the item's own rarity colour (white, magic blue, rare yellow, unique
+// brown; currency in a league section its own tan) with no extra rules.
+// Your own text colour wins.
 const RARITY_KINDS = new Set<LootKind>(['uniques', 'jewels', 'special', 'flasks', 'league'])
 // Whether a section's rule at this step leaves the text to the item's rarity.
 export const rarityTextOn = (step: CStep, cat: string, cfg: Pick<CurrencySettings, 'cats'> & Partial<Pick<CurrencySettings, 'palette' | 'catMode'>>): boolean =>
-  step >= 1 && step <= 4 && !cfg.cats[cat]?.text && classicOf(cat, cfg) && RARITY_KINDS.has(kindOf(cat))
+  step >= 1 && step <= 4 && !cfg.cats[cat]?.text && (cat === TABLET_CAT || (classicOf(cat, cfg) && RARITY_KINDS.has(kindOf(cat))))
 
 // The whole look of a pile, for the tab's previews. `row`: the item's own
 // conditions (its rarity); `hidden`: a hidden item's look under Alt keeps the

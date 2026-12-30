@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): Precursor tablets no longer drop in violet. Every tablet has one stone box that goes from charcoal to ember as its price goes up, the outline shows its mechanic, and the name shows its rarity.
