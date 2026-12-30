@@ -216,8 +216,8 @@ for (const [game, fixture, name] of [
     const pre = (await win.locator('[data-craft-side="prefix"]').boundingBox())!
     const suf = (await win.locator('[data-craft-side="suffix"]').boundingBox())!
     expect(Math.abs(pre.y - suf.y)).toBeLessThan(2)
-    // PoE 2's flails have no spawn weights in our data: their odds are unknown.
-    await expect(win.locator('[data-craft-side="prefix"] [data-craft-list-note]')).toContainText(game === 'poe2' ? 'odds unknown' : 'share of the pool')
+    // PoE 2's flails too: their weights are worked out (renderer/scripts/poe2-weights.mjs).
+    await expect(win.locator('[data-craft-side="prefix"] [data-craft-list-note]')).toContainText('share of the pool')
 
     // A Vaal Orb's outcomes sit in the boxes on the right, not under the held orb.
     await win.locator('[data-craft-action="vaal"]').click()
