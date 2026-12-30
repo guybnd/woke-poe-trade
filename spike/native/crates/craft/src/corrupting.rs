@@ -56,6 +56,21 @@ pub fn outcomes_of(op: Op, i: &CraftItem, x: &With) -> Vec<CorruptOutcome> {
     }
 }
 
+/// An item that isn't unique, corrupted: what works on it now, then what its Vaal Orb could have made of it.
+/// `was`: the item before that, where it's known, and its shape.
+pub fn corrupted_blocks(i: &CraftItem, x: &With, was: Option<(&CraftItem, &CorruptShape)>) -> Vec<CorruptBlock> {
+    if !i.corrupted { return vec![] }
+    let works = |op| match op { Op::Architect => i.enchant2.is_none(), Op::Sacrifice => i.enchant.is_some(), Op::Siphon => i.mods.iter().any(|m| !m.fractured && !m.unrevealed), _ => false };
+    let mut out: Vec<CorruptBlock> = rail_for(i, actions(i.game)).into_iter().filter(|a| works(a.op)).map(|a| {
+        let (badge, note) = match a.op { Op::Architect => ("Architect", "half and half, by guides"), Op::Sacrifice => ("Sacrifice", "always"), _ => ("Siphoner", "always") };
+        CorruptBlock { currency: &a.name, badge, note: note.into(), outcomes: outcomes_of(a.op, i, x) }
+    }).collect();
+    let (of, shape) = was.unwrap_or((i, x.shape));
+    let outcomes = outcomes_of(Op::Corrupt, of, &With { chances: x.chances, does: None, enchants: x.enchants, shape, special: x.special, implicits: x.implicits });
+    out.push(CorruptBlock { currency: "Vaal Orb", badge: "Vaal", note: format!("what it could have become, each {}", pct(each(&outcomes))), outcomes });
+    out
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct CorruptBlock { pub currency: &'static str, pub badge: &'static str, pub note: String, pub outcomes: Vec<CorruptOutcome> }
 /// A unique: what each corrupting currency can do to it now, whatever is held. Not corrupted: the

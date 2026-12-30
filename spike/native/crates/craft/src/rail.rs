@@ -1,7 +1,7 @@
 //! The rail of currencies: which ones the item takes, their grades, and which omens
 //! go together.
 use crate::actions::{Action, Does, Omen, Op};
-use crate::item::CraftItem;
+use crate::item::{CraftItem, Mark};
 use crate::text::re;
 
 /// The orbs this item takes, one for each currency (its grades sit under it).
@@ -29,6 +29,22 @@ pub fn rail_for<'a>(i: &CraftItem, actions: &'a [Action]) -> Vec<&'a Action> {
 pub fn grades<'a>(a: &Action, actions: &'a [Action]) -> Vec<&'a Action> {
     actions.iter().filter(|x| if a.op == Op::Desecrate { x.op == Op::Desecrate && x.classes == a.classes } else { x.id.split(':').next() == Some(&a.id) }).collect()
 }
+/// The icon a currency sits under: the fluxes share one, so do the Forgemarks and Bloodvials, and any other has its family's.
+pub fn place(a: &Action) -> &str { match a.op { Op::Flux => "flux", Op::Forgemark => "forge", _ => a.family() } }
+/// An icon of the rail, and all that is under it for this item. `first`: what it starts at.
+pub struct Place<'a> { pub id: &'a str, pub first: &'a Action, pub all: Vec<&'a Action> }
+pub fn places<'a>(i: &CraftItem, actions: &'a [Action]) -> Vec<Place<'a>> {
+    let mut out: Vec<Place> = vec![];
+    for a in rail_for(i, actions) {
+        let all = grades(a, actions);
+        match out.iter_mut().find(|p| p.id == place(a)) { Some(p) => p.all.extend(all), None => out.push(Place { id: place(a), first: a, all }) }
+    }
+    out
+}
+/// What tells those under one icon apart: their grade, a flux's element, a vial's name.
+pub fn told(a: &Action) -> &str { match a.op { Op::Flux => a.element.unwrap_or(""), Op::Forgemark if a.mark != Some(Mark::Forge) => a.vial.unwrap_or("Upgrade"), _ => grade_mark(a) } }
+/// Whether that is a grade, for the icon's corner: the picture says the others.
+pub fn graded(a: &Action) -> bool { !matches!(a.op, Op::Flux | Op::Catalyst) && (a.op != Op::Forgemark || a.mark == Some(Mark::Forge)) }
 /// A grade as the game counts them, in the orb's corner: I, II, III; a bone's first letter (O: otherworldly, as Ancient has the A).
 pub fn grade_mark(a: &Action) -> &str {
     if a.op == Op::Catalyst { a.element.unwrap_or("") } else if a.otherworldly { "O" } else if a.op == Op::Desecrate { a.name.get(..1).unwrap_or("") } else if a.id.ends_with(":greater") { "II" } else if a.id.ends_with(":perfect") { "III" } else { "I" }

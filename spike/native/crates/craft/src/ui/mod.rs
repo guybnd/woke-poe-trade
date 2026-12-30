@@ -3,6 +3,7 @@
 //! `Do`; only what the mouse is over, what is typed and what is unfolded in the lists is its own.
 mod bits;
 mod card;
+mod drag;
 mod frame;
 mod held;
 mod lab_gems;
@@ -46,6 +47,10 @@ const FLASH: Duration = Duration::from_millis(1400);
 /// How long the wheel rests on a level before the lists follow it.
 const REST: Duration = Duration::from_millis(400);
 
+/// How long the mouse is on an icon before its menu opens, and off both before it goes.
+const OPENS: Duration = Duration::from_millis(120);
+const SHUTS: Duration = Duration::from_millis(180);
+
 type Tell = Rc<dyn Fn(Do)>;
 
 /// A roll set with the mouse. While its answer is on the way the bar stays where it was put, and the
@@ -68,6 +73,12 @@ struct Own {
     rune: Option<crate::Str>,
     outcome: Option<&'static str>,
     on_use: bool,
+    /// The icon of the rail whose menu is open.
+    menu: Option<crate::Str>,
+    /// The mod dragged from the lists.
+    drag: Option<drag::Drag>,
+    /// The corrupting currency whose results are listed, when it isn't the one in hand.
+    block: Option<&'static str>,
     /// The rows that exclude the one under the mouse.
     clashes: Option<Vec<String>>,
     /// The row a click on the item led to, by its turn.
@@ -106,6 +117,11 @@ impl U {
         }); }
     }
     fn matches(&self, text: &str) -> bool { if self.own.words.is_empty() { return true } let t = text.to_lowercase(); self.own.words.iter().all(|w| t.contains(w)) }
+    /// The mouse over an icon of the rail that has a menu, or over that menu (`inside`).
+    fn menu(&self, id: &crate::Str, inside: bool) -> impl Fn(&bool, &mut Window, &mut App) + 'static + use<> {
+        let (me, id) = (self.me.clone(), id.clone());
+        move |on, _, cx| { let _ = me.update(cx, |this, cx| this.over_menu(&id, inside, *on, cx)); }
+    }
     /// Sets a roll. One at a time: the item's next `rev` answers it.
     fn roll(&self, at: usize, line: usize, k: usize, value: f64, cx: &mut App) {
         let (rev, tell) = (self.b.rev, self.tell.clone());
@@ -142,6 +158,9 @@ pub struct CraftWindow {
     left_at: Spot,
     /// Where on the bar between the two the mouse holds it.
     split: Option<f32>,
+    /// The rail's icon under the mouse, or its menu.
+    menu_on: Option<(crate::Str, bool)>,
+    menu_turn: u32,
     rests: u32,
     left: ScrollHandle,
     main: ScrollHandle,
@@ -172,7 +191,7 @@ impl CraftWindow {
             cx.subscribe(&notable, |_, _, e: &FieldEvent, cx| if let FieldEvent::Changed = e { cx.notify() }),
         ];
         CraftWindow { at, feature, focus: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
-            split: None, rests: 0, left: ScrollHandle::new(), main: ScrollHandle::new(), sides: [ScrollHandle::new(), ScrollHandle::new()], steps: ScrollHandle::new(), runes: ScrollHandle::new(), _heard: heard }
+            split: None, menu_on: None, menu_turn: 0, rests: 0, left: ScrollHandle::new(), main: ScrollHandle::new(), sides: [ScrollHandle::new(), ScrollHandle::new()], steps: ScrollHandle::new(), runes: ScrollHandle::new(), _heard: heard }
     }
     /// What there is to show, unless you have just gone to the other game.
     fn state(&self) -> Option<Arc<State>> { self.feature.state().filter(|s| (s.game == Game::Poe2) == self.at.poe2) }
@@ -186,9 +205,9 @@ impl CraftWindow {
         let new = self.was.1 != b.run;
         self.was = (b.rev, b.run);
         let own = Rc::make_mut(&mut self.own);
-        (own.row, own.rune, own.outcome, own.level, own.clashes) = (None, None, None, None, None);
+        (own.row, own.rune, own.outcome, own.level, own.clashes, own.drag) = (None, None, None, None, None, None);
         self.steps.scroll_to_item(b.at);
-        if new { self.slam = None; own.open.clear(); own.flash = None; own.outcomes.clear(); for h in self.sides.iter().chain([&self.main, &self.left]) { h.set_offset(point(px(0.), px(0.))) } }
+        if new { self.slam = None; own.open.clear(); own.flash = None; own.outcomes.clear(); own.block = None; for h in self.sides.iter().chain([&self.main, &self.left]) { h.set_offset(point(px(0.), px(0.))) } }
         // The wheel turned on while the last one was set.
         own.rolling = own.rolling.take().filter(|r| r.want != r.sent && b.steps[b.at].roll == Some((r.at, r.line))).map(|r| Rolling { rev: b.rev, sent: r.want, ..r });
         if let Some(r) = &own.rolling { self.feature.act(Do::On(b.rev, Edit::Roll { at: r.at, line: r.line, k: r.k, value: r.want })) }
@@ -196,6 +215,17 @@ impl CraftWindow {
     fn parts(&self, cx: &Context<Self>) -> Option<U> {
         let s = self.state()?;
         Some(U { b: s.bench.clone()?, s, own: self.own.clone(), tell: self.tell(), me: cx.weak_entity(), popups: self.at.popups.clone(), focus: self.focus.clone(), poe2: self.at.poe2 })
+    }
+    /// A menu opens once the mouse rests on its icon, at once while another is open, and stays until it has left both.
+    fn over_menu(&mut self, id: &crate::Str, inside: bool, on: bool, cx: &mut Context<Self>) {
+        let at = Some((id.clone(), inside));
+        let wait = if on { self.menu_on = at; if self.own.menu.as_ref() == Some(id) { return } if self.own.menu.is_some() { Duration::ZERO } else { OPENS } } else if self.menu_on == at { self.menu_on = None; SHUTS } else { return };
+        self.menu_turn += 1;
+        let turn = self.menu_turn;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            let _ = this.update(cx, |this, cx| if this.menu_turn == turn { Rc::make_mut(&mut this.own).menu = this.menu_on.as_ref().map(|m| m.0.clone()); cx.notify() });
+        }).detach();
     }
     /// The wheel over the item level: the number moves at once, the lists once it rests.
     fn turn_level(&mut self, to: i32, cx: &mut Context<Self>) {
@@ -373,6 +403,8 @@ impl Render for CraftWindow {
         let root = div().relative().flex().flex_col().flex_auto().min_h_0().body(MD).child(self.room.mark());
         let Some(s) = self.state() else { return root.into_any_element() };
         if self.seen && s.phase == Phase::Empty && s.bases.is_none() && s.why.is_none() { return root.child(skeleton("craft-loads", 6)).into_any_element() }
+        // Let go of, wherever that was.
+        if self.own.drag.is_some() && !cx.has_active_drag() { Rc::make_mut(&mut self.own).drag = None }
         let key = || s.hotkey.as_deref().map(keys);
         let Some(u) = self.parts(cx) else {
             let says = |text: SharedString| div().flex().flex_wrap().items_center().justify_center().gap(px(5.)).body(MD).text_color(DIM).child(text);

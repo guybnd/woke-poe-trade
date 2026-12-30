@@ -2,7 +2,7 @@
 //! did to it (CraftItemCard.vue).
 use super::bits::*;
 use super::frame::{header, inks, section};
-use super::{CraftWindow, U};
+use super::{CraftWindow, U, drag};
 use crate::catalysts::raised;
 use crate::defence::NAMES;
 use crate::feature::Edit;
@@ -142,7 +142,8 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
         let (me, menu, holds) = (u.me.clone(), u.clone(), b.held());
         let row = row.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(ca(0xffffff, 0.06)))
             .on_click(move |_, _, cx| { cx.stop_propagation(); let _ = me.update(cx, |this: &mut CraftWindow, cx| if holds { this.slam(Some(at), cx) } else { this.show_mod(at, cx) }); })
-            .on_mouse_down(MouseButton::Right, move |e, _, cx| { cx.stop_propagation(); mod_menu(&menu, at, e, cx) });
+            .on_mouse_down(MouseButton::Right, move |e, _, cx| { cx.stop_propagation(); mod_menu(&menu, at, e, cx) })
+            .map(|d| if m.unique { d } else { drag::target(u, d, at) });
         let flash = match l.change { Change::New => Some((ca(0x8fe08a, 0.35), 1100)), Change::Rerolled => Some((ca(0xffd84a, 0.3), 900)), _ => None };
         // A roll being set is a step each time: it doesn't flash at every one.
         match flash.filter(|_| b.steps[b.at].roll.is_none()) {
@@ -299,7 +300,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let mods = block().children(rows)
         .children(more.into_iter().enumerate().map(|(n, (tag, text, ink))| div().placed(("preview", n)).flex().w_full().items_center().gap(px(4.)).px(px(4.)).rounded(px(2.)).border_1().border_dashed().border_color(ink).text_color(ink)
             .child(div().flex_none().w(px(GUTTER)).num(XS).child(tag)).child(div().flex_1().min_w_0().text_center().child(no_range(&text))).child(div().flex_none().w(px(GUTTER)))))
-        .when(none, |d| d.child(small("No modifiers")));
+        .when(none && u.adds().is_none(), |d| d.child(small("No modifiers"))).children(drag::place(u));
     let state = (i.fractured || i.finished()).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(lit(div().text_color(MOD_CORRUPTED).child(if i.twice() { "Twice Corrupted" } else { "Corrupted" }), "new-corrupted", before.is_some_and(|p| !p.corrupted || p.twice() != i.twice())))).when(i.sanctified, |d| d.child(lit(div().text_color(GOLD_HI).child("Sanctified"), "new-sanctified", before.is_some_and(|p| !p.sanctified)))));
     let open = (!i.finished() && i.rarity != Rarity::Unique).then(|| {
         let of = |n: i32, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "es" });
@@ -321,5 +322,6 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     div().placed("card").relative().flex().flex_col().flex_none().overflow_hidden().bg(TIP_BG).border_1().border_color(dim(edge, 0.55)).label(MD).line_height(relative(1.3)).shadow(vec![shadow(0., 4., 14., 0., ca(0, 0.6), false)])
         .when(armed, |d| d.border_color(ACCENT).shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 18., 0., ca(0xe2bb5e, 0.45), false)]))
         .on_click(move |_, _, cx| if armed { let _ = me.update(cx, |this, cx| this.slam(None, cx)); })
+        .map(|d| drag::whole(u, d))
         .child(head).child(numbers).child(level).children(own).children(runes).child(mods).children(state).children(open).children(foot).children(gone).into_any_element()
 }

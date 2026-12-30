@@ -1,16 +1,20 @@
 //! Every mod the item can have, a box for each side: the item's own in green, a lock where one can't
 //! roll now, those only an essence gives in purple; then what bones, runes and vials add.
 use super::sources::plural;
-use super::{U, scrolls};
+use super::{U, drag, scrolls};
 use super::bits::*;
 use crate::bench::{List, Row, Unlocked, View};
+use crate::corrupting::lists_results;
 use crate::edits::Comes;
 use crate::feature::{Do, Edit, Fold};
 use crate::focus::Part;
-use crate::pool::Gen;
+use crate::pool::{CraftMod, Gen};
 use crate::rail::short_name;
 use crate::rows::{Lock, State, tier_label};
+use crate::sim::ForgeData;
 use crate::text::{pct, s};
+use std::rc::Rc;
+use std::sync::Arc;
 use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, Entity, Rgba, ScrollHandle, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, relative};
 use woke_ui::look::wide;
 use woke_ui::parts::bits::{icon_button, measured};
@@ -25,7 +29,7 @@ use woke_ui::widgets::tip;
 
 const FILTERS: [(Option<State>, &str); 5] = [(None, "All"), (Some(State::On), "On item"), (Some(State::Can), "Can roll"), (Some(State::Blocked), "Locked"), (Some(State::Special), "Essence only")];
 
-/// Modifiers or Rolls, the search with its filters, and where the mods come from.
+/// Modifiers, Rolls or what corrupting it does, the search with its filters, and where the mods come from.
 pub fn tabs_row(u: &U, search: &Entity<Field>, w: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let b = &u.b;
     let source = (!u.s.source.is_empty()).then(|| div().flex_none().self_center().child(help_i(&u.s.source)));
@@ -34,6 +38,7 @@ pub fn tabs_row(u: &U, search: &Entity<Field>, w: &mut Window, cx: &mut App) -> 
     let tell = u.tell.clone();
     let mut all = vec![tab(View::Mods, "Modifiers")];
     if !b.rolls.is_empty() { all.push(tab(View::Rolls, "Rolls").count(b.rolls.len())) }
+    if b.item.corrupted || b.view == View::Corrupting || b.action().is_some_and(|a| lists_results(a.op)) { all.push(tab(View::Corrupting, "Outcomes")) }
     let f = search.read(cx);
     let (focused, any, clear) = (f.is_focused(w), !f.text().is_empty(), search.clone());
     let finds = woke_ui::text_input::well(focused).placed("mod-search").flex().flex_1().flex_wrap().items_center().gap(px(3.)).min_w(px(288.)).min_h(woke_ui::look::tall(26.)).py(px(2.)).pl(px(8.)).pr(px(4.))
@@ -72,13 +77,24 @@ fn on_item(u: &U, r: &Row, id: SharedString, note: Div) -> Stateful<Div> {
         .child(div().absolute().inset_0().flex().items_center().justify_end().gap(px(3.)).text_color(DOWN).whitespace_nowrap().opacity(0.).group_hover("row", |s| s.opacity(1.)).child(icon('\u{f00d}', XS)).child("remove"))
         .tooltip(tip("Click to remove it from the item")).on_click(u.edit(move || Edit::TakeOff(at)))
 }
+/// The best of its tiers the item level lets on.
+fn best(r: &Row) -> Option<Arc<CraftMod>> { r.of.data.clone().or_else(|| r.of.tiers.iter().find(|t| !t.too_high).map(|t| t.data.clone())) }
 /// A row's click: the essence that gives it, its tiers, or on the item with it.
-fn row_click(u: &U, d: Stateful<Div>, r: &Row) -> Stateful<Div> {
+fn click_of(u: &U, r: &Row) -> Option<drag::Act> {
     let key = r.of.key.clone();
-    if r.of.state == State::Special { return d.cursor(woke_ui::cursors::ROW).on_click(u.click(move || Do::EssenceOf(key.clone()))) }
-    if r.of.tiers.len() > 1 { return d.cursor(woke_ui::cursors::ROW).on_click(u.own_click(move |o| if !o.open.remove(&key) { o.open.insert(key.clone()); })) }
-    let Some(m) = r.of.data.clone().or_else(|| r.of.tiers.iter().find(|t| !t.too_high).map(|t| t.data.clone())).filter(|_| r.addable) else { return d };
-    d.cursor(woke_ui::cursors::ROW).on_click(u.edit(move || Edit::Add(m.clone(), Comes::default())))
+    if r.of.state == State::Special { return Some(Rc::new(u.click(move || Do::EssenceOf(key.clone())))) }
+    if r.of.tiers.len() > 1 { return Some(Rc::new(u.own_click(move |o| if !o.open.remove(&key) { o.open.insert(key.clone()); }))) }
+    let m = best(r).filter(|_| r.addable)?;
+    Some(Rc::new(u.edit(move || Edit::Add(m.clone(), Comes::default()))))
+}
+/// With its click, and dragged onto the item.
+fn acts(u: &U, d: Stateful<Div>, id: impl Into<SharedString>, act: Option<drag::Act>, m: Option<Arc<CraftMod>>, comes: Comes) -> Stateful<Div> {
+    let d = match act.clone() { Some(act) => d.cursor(woke_ui::cursors::ROW).on_click(move |e, w, cx| act(e, w, cx)), None => d };
+    match m { Some(m) => drag::source(u, d, id, &m, comes, act), None => d }
+}
+fn row_click(u: &U, d: Stateful<Div>, r: &Row) -> Stateful<Div> {
+    let can = r.of.state != State::Special && (r.of.state != State::Blocked || matches!(r.of.lock, Some(Lock::Full | Lock::Group | Lock::Grade)));
+    acts(u, d, r.of.key.clone(), click_of(u, r), best(r).filter(|_| can), Comes::default())
 }
 fn tiers(u: &U, r: &Row, by_rune: bool) -> AnyElement {
     let most = r.of.tiers.iter().filter_map(|t| t.chance).fold(0., f64::max);
@@ -93,7 +109,10 @@ fn tiers(u: &U, r: &Row, by_rune: bool) -> AnyElement {
         let bar = t.chance.filter(|p| !by_rune && *p > 0.).map(|p| div().h(px(6.)).w_full().bg(WELL).rounded(px(3.)).overflow_hidden().child(div().h_full().w(relative(part_of(p, most, 0.))).bg(ACCENT)));
         div().placed(SharedString::from(format!("tier-{}-{}", r.of.key, t.data.tier))).group("row").flex().items_center().gap(px(8.)).py(px(2.)).when(n > 0, |d| d.border_t_1().border_color(ROW_LIT)).body(SM)
             .when(t.on_item, |d| d.bg(CHIP_ON)).when(t.too_high || t.below_grade, |d| d.opacity(0.6))
-            .when(adds, |d| d.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(dim(UP, 0.12))).on_click(u.edit(move || Edit::Add(m.clone(), Comes::default()))))
+            .when(!t.too_high && !t.on_item, |d| {
+                let act = adds.then(|| { let m = m.clone(); Rc::new(u.edit(move || Edit::Add(m.clone(), Comes::default()))) as drag::Act });
+                acts(u, d.hover(|s| s.bg(dim(UP, 0.12))), format!("tier-{}-{}", r.of.key, t.data.tier), act, Some(m), Comes::default()).when(!adds && !u.b.item.finished(), |d| d.tooltip(tip("Drag it onto the modifier it should replace")))
+            })
             .child(div().flex_none().w(wide(26.)).num(SM).child(format!("T{}", t.data.tier))).child(div().flex_none().w(wide(40.)).num(SM).text_color(DIM).child(format!("lvl {}", t.data.level)))
             .child(div().flex_1().min_w_0().child(line(&one_line(&t.data.text)))).child(div().flex_none().w(px(48.)).children(bar)).child(div().flex().flex_none().justify_end().w(wide(70.)).child(end))
     })).into_any_element()
@@ -122,7 +141,7 @@ fn mod_row(u: &U, list: &List, most: f64, n: usize, r: &Row, scroll: &ScrollHand
     let bar = |d: Div, p: Option<f64>| match p.filter(|p| *p > 0.) { Some(p) => { let text = pct(p); div().flex().flex_none().items_center().justify_end().gap(px(4.)).min_w(wide(42.)).num(SM).text_color(DIM).child(div().h(px(4.)).w(px(22. * part_of(p, most, 0.04))).rounded(px(1.)).bg(GOLD_FADE)).child(text) } None => d };
     let end = match (&r.lock, o.state) {
         (_, State::On) => on_item(u, r, "on".into(), div().text_color(UP).child("on item")).into_any_element(),
-        (Some((why, Lock::Full)), _) => bar(share(o.open), o.open).placed("full").opacity(0.45).tooltip(tip(format!("{why}{}", o.open.filter(|p| *p > 0.).map_or(String::new(), |p| format!("\nOnce one is removed: {} of the pool", pct(p)))))).into_any_element(),
+        (Some((why, Lock::Full)), _) => bar(share(o.open), o.open).placed("full").opacity(0.45).tooltip(tip(format!("{why}{}{}", if u.b.item.finished() { "" } else { "\nDrag it onto the modifier it should replace" }, o.open.filter(|p| *p > 0.).map_or(String::new(), |p| format!("\nOnce one is removed: {} of the pool", pct(p)))))).into_any_element(),
         (Some((why, mark)), _) => div().placed("lock").flex().flex_none().justify_end().min_w(wide(42.)).px(px(4.)).num(XS).text_color(LOCK).tooltip(tip(why.clone())).map(|d| match mark {
             Lock::Group => d.child(icon('\u{f0c1}', XS)), Lock::Level => d.child(format!("ilvl {}", o.need_level.unwrap_or_default())), Lock::Grade if !u.b.grade.is_empty() => d.child(u.b.grade.clone()), _ => d.child(icon('\u{f023}', XS)),
         }).into_any_element(),
@@ -153,9 +172,11 @@ fn bones(u: &U, g: Gen, rows: &[&Row]) -> AnyElement {
     let open = u.s.folds.part(&part);
     let head = group_head(u, Fold::Part(part.clone()), "head", MOD_DESECRATED, "Desecrated", rows.len()).child(grow()).child(small("chance to be shown")).child(help("help", "The Well shows three: one Desecrated, the others 8% of the time (players' counts), always with a lord's omen. Otherworldly: Altered Collarbone only."));
     pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bones-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
-        let m = r.of.data.clone().filter(|_| r.addable);
+        let comes = Comes { desecrated: true, fractured: false };
+        let act = r.of.data.clone().filter(|_| r.addable).map(|m| Rc::new(u.edit(move || Edit::Add(m.clone(), comes))) as drag::Act);
+        let adds = act.is_some();
         div().placed(("bone", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(r.of.state == State::Blocked, |d| d.opacity(0.6))
-            .hover(|s| s.bg(ROW_LIT)).when_some(m, |d, m| d.cursor(woke_ui::cursors::ROW).tooltip(tip("Click to add it to the item")).on_click(u.edit(move || Edit::Add(m.clone(), Comes { desecrated: true, fractured: false }))))
+            .hover(|s| s.bg(ROW_LIT)).when(adds, |d| d.tooltip(tip("Click to add it to the item"))).map(|d| acts(u, d, r.of.key.clone(), act, r.of.data.clone(), comes))
             .child(div().flex().flex_none().w(wide(84.)).child(tag(if r.of.badge == "Normal" { DIM } else { lord_ink(Some(&r.of.badge)) }).child(r.of.badge.clone())))
             .child(mod_lines(&r.of.text).flex_1().when(!r.of.why.is_empty(), |d| d.child(small(r.of.why.clone())))).child(pill(r.of.chance))
     }))).into_any_element()
@@ -185,7 +206,8 @@ fn blood(u: &U) -> AnyElement {
     pale(group(Part::Blood.is_in(&b.lit)).id("blood"), b.faded(&Part::Blood)).child(head).when(u.s.folds.part(&Part::Blood), |d| d.children(b.blood.iter().enumerate().map(|(n, x)| {
         let text = x.text.clone();
         div().placed(("blood", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(b.vial.is_some() && !from(x), |d| d.opacity(0.6)).hover(|s| s.bg(ROW_LIT))
-            .when(room, |d| d.cursor(woke_ui::cursors::ROW).tooltip(tip("Click to add it to the item (fractured, as the bench makes it)")).on_click(u.edit(move || Edit::Blood(text.clone()))))
+            .when(room, |d| d.tooltip(tip("Click to add it to the item (fractured, as the bench makes it)")))
+            .map(|d| acts(u, d, format!("blood-{}", x.text), room.then(|| Rc::new(u.edit(move || Edit::Blood(text.clone()))) as drag::Act), Some(ForgeData::made(65, &x.text)), Comes { fractured: true, desecrated: false }))
             .child(div().flex().flex_wrap().flex_none().gap(px(2.)).w(wide(70.)).children(x.vials.iter().enumerate().map(|(k, v)| named(div().placed(("vial", k)), v).child(pic(v, 18., '\u{f043}')))))
             .child(lines(&x.text).flex_1()).child(pill(from(x).then(|| 1. / many as f64)))
     }))).into_any_element()

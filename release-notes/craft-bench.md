@@ -1,0 +1,1 @@
+- Craft: drag a modifier or a tier from the lists onto the item, also when it is full: the ones it can replace light up. Currencies of one kind (fluxes, catalysts, bones, forgemarks) share one icon with a menu. A corrupted item has an Outcomes tab: everything the Vaal Orb could have made of it, and in PoE 2 what the Architect's Orb, Orbs of Sacrifice and Siphoner can still do.

@@ -35,6 +35,8 @@ pub const ROW_LINE: Rgba = ca(0xffffff, 0.05);
 pub const ROW_LIT: Rgba = ca(0xffffff, 0.04);
 pub const NONE: Rgba = ca(0, 0.);
 
+/// What lies over the card and the lists: nothing shows through it.
+pub const SOLID: Rgba = c(0x0a0806);
 pub fn dim(ink: Rgba, a: f32) -> Rgba { Rgba { a: ink.a * a, ..ink } }
 pub fn lord_ink(lord: Option<&str>) -> Rgba { match lord { Some("Ulaman") => c(0x7fd0ff), Some("Amanamu") => c(0xff8a6a), Some("Kurgal") => c(0xc58bff), Some(crate::rows::OTHERWORLDLY) => c(0xe57ac0), _ => MOD_DESECRATED } }
 
@@ -95,6 +97,8 @@ pub fn help(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful
     div().placed(id).flex().flex_none().items_center().justify_center().size(px(13.)).rounded_full().border_1().border_color(LINE_STRONG).num(px(9.)).bold().text_color(DIM).hover(|s| s.text_color(FG).border_color(DIM)).cursor(woke_ui::cursors::HELP).child("?").tooltip(tip(text))
 }
 pub fn caret(open: bool) -> Div { div().flex().flex_none().items_center().justify_center().w(px(13.)).text_color(DIM).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))) }
+/// The little corner on an icon that has more under it.
+pub fn more() -> Div { div().child(icon('\u{f0da}', px(9.))) }
 /// Slots as dots: filled taken, hollow open, red when none is.
 pub fn pips(s: Slots) -> Div {
     div().flex().flex_none().items_center().gap(px(3.)).children((0..s.limit).map(|n| {

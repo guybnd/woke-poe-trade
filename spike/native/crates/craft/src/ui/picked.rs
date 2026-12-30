@@ -3,13 +3,14 @@
 use super::U;
 use super::bits::*;
 use crate::actions::Op;
+use crate::bench::Orb;
 use crate::engine::{Outcome, emotion_adds};
 use crate::feature::{Do, Edit, Fold};
 use crate::focus::Part;
 use crate::item::Mark;
 use crate::pool::Gen;
 use crate::text::s;
-use gpui::{Animation, AnimationExt as _, AnyElement, App, ScrollHandle, ScrollEvent, SharedString, Window, div, prelude::*, px, relative};
+use gpui::{Animation, AnimationExt as _, AnyElement, App, ScrollHandle, ScrollEvent, SharedString, Window, anchored, deferred, div, prelude::*, px, relative};
 use std::time::Duration;
 use woke_ui::look::{tall, wide};
 use woke_ui::parts::bits::{icon_button, info};
@@ -19,7 +20,24 @@ use woke_ui::places::{Placed as _, spot};
 use woke_ui::text_input::wheel;
 use woke_ui::widgets::{button, tip};
 
-/// The currencies this item takes. The wheel over one changes its grade.
+/// All that is under one icon of the rail, beside it.
+fn menu(u: &U, o: &Orb) -> AnyElement {
+    let rows = o.grades.iter().map(|g| {
+        let (id, on) = (g.id.clone(), o.on && g.id == o.now.id);
+        let (pick, shut) = (u.click(move || Do::PickUp(id.clone())), u.own(|o| o.menu = None));
+        to_pick(div().placed(SharedString::from(format!("menu-{}", g.id))).flex().flex_none().items_center().gap(px(8.)).min_h(px(32.)).px(px(6.)).border_1().rounded(px(2.)).cursor_pointer(), &g.name, 600)
+            .map(|d| if on { d.border_color(ACCENT).bg(CHIP_ON) } else { d.border_color(NONE).hover(|s| s.bg(CHIP_ON)) })
+            .child(div().flex().flex_1().min_w_0().items_center().gap(px(8.)).when(!g.usable || g.empty, |d| d.opacity(0.4)).child(pic(&g.name, 26., '\u{f51e}')).child(div().flex_1().whitespace_nowrap().body(MD).text_color(FG).child(g.name.to_string())).children(g.level.map(|l| small(format!("lvl {l}+"))))
+                // What a catalyst or a flux is for, where its name doesn't say.
+                .when(g.icon.is_some() && !g.name.contains(&g.mark), |d| d.child(small(g.mark.clone()))))
+            .on_click(move |e, w, cx| { pick(e, w, cx); shut(cx) })
+    });
+    let list = boxed().placed("rail-menu").gap(px(1.)).p(px(4.)).min_w(px(200.)).max_h(px(620.)).overflow_y_scroll().bg(SOLID).border_color(FRAME_HI).shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.7), false)]).children(rows);
+    // The gap between the two is the menu's: the mouse can cross it.
+    div().absolute().left(px(40.)).top(px(-1.)).child(deferred(anchored().snap_to_window_with_margin(px(8.)).child(div().id("rail-menu-over").occlude().pl(px(5.)).on_hover(u.menu(&o.id, true)).child(list)))).into_any_element()
+}
+
+/// The currencies this item takes. The wheel over one goes through those under it.
 pub fn rail(u: &U) -> AnyElement {
     let b = &u.b;
     let gap = || div().flex_none().h(px(1.)).mx(px(6.)).my(px(3.)).bg(FRAME);
@@ -28,12 +46,17 @@ pub fn rail(u: &U) -> AnyElement {
     let mut out: Vec<AnyElement> = vec![];
     for (i, o) in b.rail.iter().enumerate() {
         if i > 0 && o.now.group != b.rail[i - 1].now.group { out.push(gap().into_any_element()) }
-        let (graded, id, wheeled, tell) = (o.grades.len() > 1, o.now.id.clone(), o.id.clone(), u.tell.clone());
-        out.push(to_pick(orb(format!("orb-{}", o.now.family()).into(), o.on), &o.now.name, 500).when(!o.usable, |d| d.opacity(0.35)).child(pic(&o.now.name, 34., '\u{f51e}'))
-            .when(graded && o.now.op != Op::Catalyst, |d| d.child(div().absolute().right(px(1.)).bottom(px(1.)).min_w(px(13.)).px(px(2.)).text_center().label(XS).line_height(px(12.)).text_color(GOLD_HI).bg(ca(0x0a0805, 0.88)).border_1().border_color(FRAME).rounded(px(2.)).child(o.mark.clone())))
+        let (many, id, wheeled, tell) = (o.grades.len() > 1, o.now.id.clone(), o.id.clone(), u.tell.clone());
+        let icon = orb(format!("orb-{}", o.id).into(), o.on);
+        // One that has a menu says what it is there.
+        out.push(if many { icon.on_hover(u.menu(&o.id, false)) } else { to_pick(icon, &o.now.name, 500) }
+            .child(div().when(!o.usable, |d| d.opacity(0.35)).child(pic(&o.now.name, 34., '\u{f51e}')))
+            .when(many && !o.mark.is_empty(), |d| d.child(div().absolute().right(px(1.)).bottom(px(1.)).min_w(px(13.)).px(px(2.)).text_center().label(XS).line_height(px(12.)).text_color(GOLD_HI).bg(ca(0x0a0805, 0.88)).border_1().border_color(FRAME).rounded(px(2.)).child(o.mark.clone())))
             .when(i < 9, |d| d.child(div().absolute().left(px(2.)).top(px(1.)).num(XS).line_height(px(11.)).text_color(FAINT).child((i + 1).to_string())))
+            .when(many, |d| d.child(div().absolute().right(px(2.)).top(px(2.)).text_color(GOLD_FADE).child(super::bits::more())))
+            .when(many && u.own.menu.as_ref() == Some(&o.id), |d| d.child(menu(u, o)))
             .on_click(u.click(move || Do::PickUp(id.clone())))
-            .when(graded, |d| d.on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch(("grade", &*wheeled), e, cx) { tell(Do::Grade(wheeled.clone(), up)) }))
+            .when(many, |d| d.on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch(("grade", &*wheeled), e, cx) { tell(Do::Grade(wheeled.clone(), up)) }))
             .into_any_element());
     }
     if !b.essences.is_empty() {
@@ -92,7 +115,7 @@ fn forced(u: &U, o: &Outcome) -> Vec<(String, String)> {
 pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
     let b = &u.b;
     let words_room = tall(47.);
-    // PoE 1's only grades are a catalyst's types.
+    // PoE 1's only one with more is a catalyst's types.
     let picking = u.poe2 || b.rail.iter().any(|o| o.grades.len() > 1);
     let room = tall(34.) + words_room + px(22.) + if picking { px(32.) } else { px(0.) };
     let frame = div().placed("picked").flex().flex_none().flex_col().gap(px(4.)).h(room).p(px(8.)).border_1().border_color(FRAME).rounded(px(3.)).bg(vertical(ca(0xe2bb5e, 0.07), ca(0, 0.25))).body(SM);
