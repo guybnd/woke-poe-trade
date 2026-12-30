@@ -193,6 +193,29 @@ fn cards_on_a_click_only() {
     c.press("toolkit", true);
     assert!(!c.is_open("toolkit"));
 }
+/// The row switched off in Settings, while you play and with the overlay open.
+#[test]
+fn a_row_switched_off_leaves_pins_and_cards_of_keys() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut c = core(game);
+        c.from_page(&json!({ "icons": [{ "id": "boss-runs", "title": "Boss runs", "show": true }, { "id": "campaign", "title": "Campaign", "show": true, "lines": [{ "key": "a", "text": "Next", "at": 0 }] }] }));
+        c.pin("boss-runs", None);
+        c.show_card("campaign");
+        assert_eq!((c.groups().len(), c.lines().0.len()), (2, 1));
+        c.world.change(|s| s.value["woke"]["dock"] = json!({ "x": 50, "y": 92, "shown": false }));
+        c.look_again();
+        assert!(c.groups().is_empty() && c.lines().0.is_empty() && !c.is_open("campaign"), "{game:?}");
+        assert_eq!(c.pinned().len(), 1, "{game:?}: the pinned card stays");
+        assert!(c.wanted());
+        c.hold("campaign");
+        assert!(c.groups().iter().map(|g| g.host.id).eq(["campaign"]) && c.is_open("campaign"), "{game:?}: its key still opens it");
+        c.hold("campaign");
+        assert!(c.groups().is_empty());
+        c.world.change(|s| s.value["woke"]["dock"]["shown"] = json!(true));
+        c.look_again();
+        assert_eq!((c.groups().len(), c.lines().0.len()), (2, 1), "{game:?}: all back");
+    }
+}
 #[test]
 fn a_press_opens_the_window_only_when_it_was_ours() {
     let mut c = core(Game::Poe1);

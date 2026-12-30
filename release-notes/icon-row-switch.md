@@ -1,0 +1,1 @@
+- Icon row: a new switch in Settings under Look & icon row turns the whole row off. Pinned cards stay, and tools still open with their keys. With the overlay open, a gear beside the icons opens the row's settings.
