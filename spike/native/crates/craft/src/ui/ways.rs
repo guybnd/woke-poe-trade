@@ -4,6 +4,7 @@ use super::bits::*;
 use crate::actions::Group;
 use crate::feature::Do;
 use crate::pool::CraftMod;
+use crate::rows::range_text;
 use crate::text::pct;
 use crate::ways::{By, Chance, Way, up_to, ways};
 use gpui::{AnyElement, App, Div, MouseButton, SharedString, Stateful, div, prelude::*, px};
@@ -17,12 +18,12 @@ use woke_ui::widgets::tip;
 const MOST: usize = 12;
 
 /// `want`: the tiers it's about, the best first. With something in hand the right-click lets that go instead.
-pub fn asks(u: &U, d: Stateful<Div>, title: String, want: Vec<Arc<CraftMod>>) -> Stateful<Div> {
+pub fn asks(u: &U, d: Stateful<Div>, want: Vec<Arc<CraftMod>>) -> Stateful<Div> {
     if want.is_empty() || u.b.held() || u.own.replaces() { return d }
     let u = u.clone();
     d.on_mouse_down(MouseButton::Right, move |e, _, cx| {
         cx.stop_propagation();
-        let (b, want, u, title, at) = (u.b.clone(), want.clone(), u.clone(), title.clone(), e.position);
+        let (b, want, u, title, at) = (u.b.clone(), want.clone(), u.clone(), one_line(&range_text(want.iter().map(|m| &**m))), e.position);
         // Some rerolls take a while to work out.
         let found = cx.background_executor().spawn(async move { ways(&b.item, &b.pool, &want) });
         cx.spawn(async move |cx| {

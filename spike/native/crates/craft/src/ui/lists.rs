@@ -10,7 +10,7 @@ use crate::feature::{Do, Edit, Fold};
 use crate::focus::Part;
 use crate::pool::{CraftMod, Gen};
 use crate::rail::short_name;
-use crate::rows::{Lock, State, range_text, tier_label};
+use crate::rows::{Lock, State, tier_label};
 use crate::sim::ForgeData;
 use crate::text::{pct, s};
 use std::rc::Rc;
@@ -123,7 +123,7 @@ fn tiers(u: &U, r: &Row, by_rune: bool) -> AnyElement {
         let bar = t.chance.filter(|p| !by_rune && *p > 0.).map(|p| div().h(px(6.)).w_full().bg(WELL).rounded(px(3.)).overflow_hidden().child(div().h_full().w(relative(part_of(p, most, 0.))).bg(ACCENT)));
         div().placed(SharedString::from(format!("tier-{}-{}", r.of.key, t.data.tier))).group("row").flex().items_center().gap(px(8.)).py(px(2.)).when(n > 0, |d| d.border_t_1().border_color(ROW_LIT)).body(SM)
             .when(t.on_item, |d| d.bg(CHIP_ON)).when(t.too_high || t.below_grade, |d| d.opacity(0.6))
-            .when(!crafted && !by_rune && !t.too_high, |d| ways::asks(u, d, one_line(&t.data.text), vec![t.data.clone()]))
+            .when(!crafted && !by_rune && !t.too_high, |d| ways::asks(u, d, vec![t.data.clone()]))
             .when_some(u.own.place.filter(|at| !t.too_high && !t.on_item && fits(&u.b.item, &t.data, comes).on.contains(at)), |d, at| swaps(u, d, at, &t.data, comes))
             .when(!t.too_high && !t.on_item && u.own.place.is_none(), |d| {
                 let act = adds.then(|| { let m = m.clone(); Rc::new(u.edit(move || Edit::Add(m.clone(), comes))) as drag::Act });
@@ -179,7 +179,7 @@ fn mod_row(u: &U, list: &List, most: f64, n: usize, r: &Row, scroll: &ScrollHand
         .when(o.state == State::Special, |d| d.tooltip(tip(format!("Click to pick the {} that adds it", if o.badge == "Alloy" { "alloy" } else { "essence" })))).when(r.addable && !many, |d| d.tooltip(tip("Click to add it to the item")))
         .when(o.state == State::Can, |d| d.on_hover(u.over(|o| &mut o.row, (o.side, o.text.clone()))));
     pale(div().id(SharedString::from(o.key.clone())), r.faded).relative().flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(clash, |d| d.bg(ca(0xc0504a, 0.16)).shadow(vec![shadow(0., 0., 0., 1., c(0xc0504a), true)]))
-        .child({ let want = asked(r); ways::asks(u, row_click(u, row, r), one_line(&range_text(want.iter().map(|m| &**m))), want) }).when(open && many, |d| d.child(tiers(u, r, false))).children(flash(u, &o.key, scroll)).into_any_element()
+        .child(ways::asks(u, row_click(u, row, r), asked(r))).when(open && many, |d| d.child(tiers(u, r, false))).children(flash(u, &o.key, scroll)).into_any_element()
 }
 /// What can go in place of a mod of the item, each at its best tier: a click swaps it.
 fn instead(u: &U, g: Gen, at: usize, scroll: &ScrollHandle) -> AnyElement {
