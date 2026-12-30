@@ -2,6 +2,7 @@
 //! mods it may take, and every mod it may add with its chance from the spawn
 //! weights. The same rules in both games; the differences are in actions.rs.
 use crate::actions::{Action, Omen, Op, Does, does};
+use crate::catalysts::{least, likelier};
 use crate::item::{CraftItem, ItemMod, Mark, Rarity};
 use crate::metamods::{Blocked, blocked_by, blocks_on, essence_stopper, kept, metamods, sides_text, types_text};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, Sides};
@@ -9,14 +10,16 @@ use crate::text::{re, wording};
 use crate::{Str, pool};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use woke_base::num::round;
 use woke_core::Game;
+use woke_net::js::num;
 
 /// Rare jewels take two of each (PoE 2's jewel kinds are named after their base).
 fn is_jewel(kind: &str) -> bool { kind.contains("Jewel") || matches!(kind.strip_prefix("Time-Lost_").unwrap_or(kind), "Ruby" | "Emerald" | "Sapphire" | "Diamond") }
 /// PoE 2's flasks and charms are never Rare. (PoE 1's flasks have no mod list here.)
 pub fn magic_only(kind: Option<&str>) -> bool { matches!(kind, Some("Life_Flasks" | "Mana_Flasks" | "Charms")) }
-/// The quality a Vaal Infuser stops at.
-pub const INFUSED: i32 = 30;
+/// How far past its maximum a Vaal Infuser takes an item's quality.
+pub const INFUSED: i32 = 10;
 const NO_RARE: &str = "Flasks and charms can't be Rare: they are Normal, Magic or Unique only.";
 
 fn limits_of(rarity: Rarity, kind: Option<&str>) -> Sides<i32> {
@@ -145,8 +148,9 @@ impl<'a> Room<'a> {
     }
 }
 #[derive(Clone, Default)]
-struct Filter { level: i32, min: i32, side: Option<Gen>, blocks: Vec<Blocked> }
+struct Filter { level: i32, min: i32, side: Option<Gen>, blocks: Vec<Blocked>, /** Those that come so many times as often: each of the pool's or not. */ likelier: Option<(Vec<bool>, f64)> }
 impl Filter {
+    fn weight(&self, mods: &[Arc<CraftMod>], i: usize) -> f64 { mods[i].weight * self.likelier.as_ref().map_or(1., |(which, times)| if which[i] { *times } else { 1. }) }
     fn lets(&self, m: &CraftMod, r: &Room) -> bool {
         m.level <= self.level && m.level >= self.min && self.side.is_none_or(|s| s == m.side) && r.free[m.side] > 0 && blocked_by(m, &self.blocks).is_none() && !r.has(m.families())
     }
@@ -163,8 +167,8 @@ fn weighted(mods: &[Arc<CraftMod>], r: &Room, f: &Filter) -> Vec<usize> { (0..mo
 /// The chance of each mod being the one added.
 fn draw_once(mods: &[Arc<CraftMod>], r: &Room, f: &Filter) -> Vec<(usize, f64)> {
     let list = weighted(mods, r, f);
-    let total = list.iter().fold(0., |n, &i| n + mods[i].weight);
-    list.into_iter().map(|i| (i, mods[i].weight / total)).collect()
+    let total = list.iter().fold(0., |n, &i| n + f.weight(mods, i));
+    list.into_iter().map(|i| (i, f.weight(mods, i) / total)).collect()
 }
 /// The chance of each being among `count` added one after another: exact.
 fn draw_many(mods: &[Arc<CraftMod>], r: &Room, f: &Filter, count: usize) -> Chances {
@@ -336,7 +340,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
     let side = omens.iter().find_map(|o| o.side);
     let count = omens.iter().find_map(|o| o.count).or(action.count).unwrap_or(1);
     let meta = metamods(item.game, &item.mods);
-    let f = Filter { level: item.level, min: action.min_level.unwrap_or(0), side, blocks: blocks_on(item, &item.mods) };
+    let f = Filter { level: item.level, min: action.min_level.unwrap_or(0), side, blocks: blocks_on(item, &item.mods), likelier: likelier(item, omens).map(|(word, times)| (pool.mods.iter().map(|m| item.types.of(m, word)).collect(), times)) };
     let base = &item.cannot_roll;
     if !base.is_empty() && matches!(action.op, Op::Add | Op::Reroll) { o.notes.push(format!("Its implicit: can't roll {}.", types_text(base, "or"))) }
     let limits = limits(item, o.rarity);
@@ -397,7 +401,10 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             if all.is_empty() { return o.refuse(if f.blocks.is_empty() { "No modifier can roll: every family is taken or the item level is too low.".into() } else { format!("No modifier can roll: the item can't roll {}, and no other fits.", types_text(&f.blocks, "or")) }) }
             o.lists(&pool.mods, &all, &draw_many(&pool.mods, &s, &f, count.min(open as usize)));
             if count > 1 { o.notes.push(format!("Adds {count}: the chance is of each one being among them.")) }
-            if omens.iter().any(|x| x.name.contains("Catalysing")) { o.notes.push("Catalysing: uses up the catalyst quality, and modifiers of its type come more often. How much isn't published, so the chances shown are without it.".into()) }
+            if omens.iter().any(|x| x.name.contains("Catalysing")) { o.notes.push(match likelier(item, omens) {
+                Some((word, times)) => format!("Catalysing: uses up its {}% quality; {word} modifiers come {} times as often (Craft of Exile's numbers, GGG publishes none).", item.quality, num(round(times * 10.) / 10.)),
+                None => "Catalysing: it has no catalyst quality to use up, so this omen changes nothing.".into(),
+            }) }
             if omens.iter().any(|x| x.name.contains("Homogenising")) { o.notes.push("Homogenising: only modifiers sharing a type with one on the item can roll; the chances shown are for every modifier.".into()) }
             o
         }
@@ -534,11 +541,24 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             o
         }
         Op::Essence => o.refuse("Pick an essence from the essence list."),
-        Op::Infuse => {
-            if item.quality < 20 { return o.refuse(format!("Takes an item at its maximum quality: 20% or more; this one has {}%.", item.quality)) }
-            if item.quality >= INFUSED { return o.refuse(format!("Its quality is at {INFUSED}%, the most an Infuser gives.")) }
+        Op::Catalyst => {
+            let (word, most) = (action.element.expect("a catalyst's type"), item.top_quality());
+            if !item.takes_catalyst(action) { return o.refuse(format!("Doesn't take {}.", class_word(item))) }
+            if item.catalyst == Some(word) && item.quality >= most { return o.refuse(format!("Its {word} quality is at {most}%, the maximum.")) }
             o.mode = Mode::None;
-            o.notes.push(format!("Adds 1 or 2% quality, up to {INFUSED}%, or corrupts the item (Maxroll). How often isn't published."));
+            let typed = CraftItem { catalyst: Some(word), quality: 1, ..item.clone() };
+            let n = item.mods.iter().filter(|m| typed.raise(m) > 0).count();
+            o.says.push(format!("raises {n} of {}", item.mods.len()));
+            o.notes.push(format!("Adds {}% on item level {}, to {most}% at most (Craft of Exile's numbers, GGG publishes none).", match least(item) { 1 => "1 or 2".into(), n => n.to_string() }, item.level));
+            if let Some(was) = item.catalyst.filter(|w| *w != word) { o.notes.push(format!("Its {}% {was} quality goes.", item.quality)) }
+            o
+        }
+        Op::Infuse => {
+            let top = item.top_quality();
+            if item.quality < top { return o.refuse(format!("Takes an item at its maximum quality: {top}% or more; this one has {}%.", item.quality)) }
+            if item.quality >= top + INFUSED { return o.refuse(format!("Its quality is at {}%, the most an Infuser gives.", item.quality)) }
+            o.mode = Mode::None;
+            o.notes.push(format!("Adds 1 or 2% quality, up to {}%, or corrupts the item (Maxroll). How often isn't published.", top + INFUSED));
             o
         }
         Op::Volatile => {
@@ -566,7 +586,7 @@ fn forgemark(mut o: Outcome, item: &CraftItem, pool: &ModPool) -> Outcome {
         let (mut seen, mut sum) = (Seen::default(), vec![None; pool.mods.len()]);
         for side in Gen::BOTH {
             let on: Vec<usize> = on.iter().copied().filter(|&i| item.mods[i].side == side).collect();
-            let f = Filter { level: item.level, min: o.action.min_level.unwrap_or(0), side: Some(side), blocks: vec![] };
+            let f = Filter { level: item.level, min: o.action.min_level.unwrap_or(0), side: Some(side), likelier: None, blocks: vec![] };
             for &t in &on {
                 let s = room(item.mods.iter().enumerate().filter(move |(i, _)| *i != t).map(|m| m.1), limits);
                 for i in candidates(&pool.mods, &s, &f).0 { seen.add(i) }
@@ -689,7 +709,7 @@ pub fn essence_outcome(item: &CraftItem, pool: &ModPool, e: &Essence, action: &A
     let Some(side) = e.sides.iter().copied().find(|&g| s.free[g] > 0) else { return o.refuse(format!("No free {} slot (fractured modifiers stay).", either(" or ", ""))) };
     s.free[side] -= 1;
     s.families.extend(families.iter());
-    let f = Filter { level: item.level, min: 0, side: None, blocks: blocks_on(item, stay) };
+    let f = Filter { level: item.level, min: 0, side: None, likelier: None, blocks: blocks_on(item, stay) };
     o.mode = Mode::Share;
     let unknown = o.unknown;
     o.lists(&pool.mods, &candidates(&pool.mods, &s, &f), &shares(&pool.mods, &s, &f));

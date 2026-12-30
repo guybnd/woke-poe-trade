@@ -2,6 +2,7 @@
 //! show, so you can try a craft, undo, and go on. The random numbers come from
 //! outside, in the same order as today's app takes them.
 use crate::actions::{Action, Does, Group, Omen, Op, does};
+use crate::catalysts::{least, likelier};
 use crate::engine::{bone_replaces, INFUSED, cleared_rarity, emotion_pairs, essence_outcome, essence_sides, first_of_each, free, limits, markable, fluxed, outcome, PUTREFIED, putrefied, rolls_of};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Gone, ItemMod, Mark, Marked, Rarity, Veil};
@@ -101,8 +102,11 @@ fn add_one(item: &mut CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd
     let out = outcome(item, pool, &plain, &single);
     if !out.ok() { return None }
     let tiers: Vec<_> = out.lines().flat_map(|l| l.tiers.iter().map(move |t| (t, l))).collect();
-    // No weights known (PoE 2's flasks and jewels): every mod as likely.
-    let at = match weighted(tiers.iter().map(|t| t.0.1.unwrap_or(0.)), rnd) { Some(at) => at, None if tiers.is_empty() => return None, None => (rnd() * tiers.len() as f64) as usize };
+    // No weights known (PoE 2's flasks and jewels): every mod as likely, but for an Omen of Catalysing Exaltation's.
+    let more = likelier(item, &single);
+    let even = |m: &CraftMod| more.filter(|(word, _)| item.types.of(m, word)).map_or(1., |x| x.1);
+    let at = weighted(tiers.iter().map(|t| t.0.1.unwrap_or(0.)), rnd).or_else(|| more.and_then(|_| weighted(tiers.iter().map(|t| even(&t.0.0)), rnd)));
+    let at = match at { Some(at) => at, None if tiers.is_empty() => return None, None => (rnd() * tiers.len() as f64) as usize };
     let ((m, chance), line) = tiers[at];
     item.mods.push(rolled_mod(m, rnd));
     Some(Added { chance: chance.unwrap_or(0.), line: line.chance.unwrap_or(0.) })
@@ -164,7 +168,8 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
                 let Some(got) = add_one(&mut next, pool, a, omens, rnd) else { break };
                 odds.get_or_insert_with(|| if got.chance > 0. { format!("This tier: {} · this line: {}", pct(got.chance), pct(got.line)) } else { UNKNOWN_ODDS.into() });
             }
-            let note = format!("Added {}", next.mods[from..].iter().map(mod_text).collect::<Vec<_>>().join(", and "));
+            let mut note = format!("Added {}", next.mods[from..].iter().map(mod_text).collect::<Vec<_>>().join(", and "));
+            if likelier(item, omens).is_some() { (next.catalyst, next.quality) = (None, 0); note += "; its catalyst quality is used up" }
             Some(Pressed { item: next, note, odds: odds? })
         }
         Op::Swap => {
@@ -243,6 +248,13 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             let note = format!("Turned {} into {}", mod_text(was), mod_text(&next.mods[at]));
             Some(Pressed { item: next, note, odds: format!("1 in {}", check.removes.len()) })
         }
+        Op::Catalyst => {
+            let word = a.element?;
+            let was = if item.catalyst == Some(word) { item.quality } else { 0 };
+            let by = match least(item) { 1 if rnd() < 0.2 => 2, n => n };
+            let quality = (was + by).min(item.top_quality());
+            Some(Pressed { item: CraftItem { quality, catalyst: Some(word), ..item.clone() }, note: format!("{word} quality to {quality}%"), odds: if least(item) == 1 { "1%, or 2% one time in five".into() } else { "Always".into() } })
+        }
         Op::Fracture => {
             let at = one(&check.removes, rnd).0;
             let mut next = CraftItem { fractured: true, ..item.clone() };
@@ -252,7 +264,7 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
         Op::Desecrate => desecrate(item, pool, a, omens, rnd),
         Op::Corrupt => Some(corrupt(item, pool, omens, rnd, extra)),
         Op::Infuse => Some(if rnd() < 0.5 {
-            let quality = (item.quality + 1 + (rnd() * 2.) as i32).min(INFUSED);
+            let quality = (item.quality + 1 + (rnd() * 2.) as i32).min(item.top_quality() + INFUSED);
             Pressed { item: CraftItem { quality, ..item.clone() }, note: format!("Quality to {quality}%"), odds: EVEN.into() }
         } else { Pressed { item: CraftItem { corrupted: true, ..item.clone() }, note: "Corrupted, with no more quality".into(), odds: EVEN.into() } }),
         Op::Volatile => Some(if rnd() < 0.5 { Pressed { item: CraftItem { gone: Some(Gone::Destroyed), ..item.clone() }, note: "Volatile Vaal Orb: the item was destroyed".into(), odds: EVEN.into() } }
@@ -264,7 +276,7 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
 fn become_unique(item: &CraftItem, name: &str, extra: &Extra, rnd: Random) -> Option<CraftItem> {
     let i = extra.made?(name)?;
     let mods = i.mods.iter().map(|m| ItemMod { lines: rerolled(m, rnd), ..m.clone() }).collect();
-    Some(CraftItem { mods, level: item.level, quality: item.quality, sockets: item.sockets, runes: item.runes.clone(), rune_lines: item.rune_lines.clone(), rune_sockets: item.rune_sockets, anoints: item.anoints.clone(), ..i })
+    Some(CraftItem { mods, level: item.level, quality: item.quality, catalyst: item.catalyst, sockets: item.sockets, runes: item.runes.clone(), rune_lines: item.rune_lines.clone(), rune_sockets: item.rune_sockets, anoints: item.anoints.clone(), ..i })
 }
 /// The item with its implicits as its only mods, for what rolls those.
 pub fn implicits_only(item: &CraftItem) -> CraftItem { item.with(vec![ItemMod { unique: true, lines: item.implicit_rolls.clone(), ..ItemMod::new(Gen::Prefix) }]) }

@@ -15,6 +15,7 @@ pub fn rail_for<'a>(i: &CraftItem, actions: &'a [Action]) -> Vec<&'a Action> {
             Op::Architect => i.corrupted,
             Op::Cultivate | Op::Sacrifice | Op::Siphon => i.corrupted && (a.classes.is_none() || fits),
             Op::Infuse => !i.locked() && fits,
+            Op::Catalyst => !i.locked() && i.takes_catalyst(a),
             // Only with a resistance on it to turn.
             Op::Flux => !i.locked() && i.mods.iter().any(|m| m.lines.iter().any(|l| l.contains("Resistance"))),
             Op::Volatile => !i.locked() && !i.class.ends_with("Jewels"),
@@ -30,7 +31,7 @@ pub fn grades<'a>(a: &Action, actions: &'a [Action]) -> Vec<&'a Action> {
 }
 /// A grade as the game counts them, in the orb's corner: I, II, III; a bone's first letter (O: otherworldly, as Ancient has the A).
 pub fn grade_mark(a: &Action) -> &str {
-    if a.otherworldly { "O" } else if a.op == Op::Desecrate { a.name.get(..1).unwrap_or("") } else if a.id.ends_with(":greater") { "II" } else if a.id.ends_with(":perfect") { "III" } else { "I" }
+    if a.op == Op::Catalyst { a.element.unwrap_or("") } else if a.otherworldly { "O" } else if a.op == Op::Desecrate { a.name.get(..1).unwrap_or("") } else if a.id.ends_with(":greater") { "II" } else if a.id.ends_with(":perfect") { "III" } else { "I" }
 }
 /// A currency's name where room is short: "Chaos", "essence", "Greed".
 pub fn short_name(a: &Action) -> String {

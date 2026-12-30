@@ -167,6 +167,18 @@
  "kinds": {},
  "news": [
   {
+   "id": "craft-catalysts",
+   "since": "2.0.7",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: catalysts, with the raised numbers of the modifiers they fit",
+   "show": false
+  },
+  {
    "id": "icon-row-switch",
    "since": "2.0.7",
    "games": [
@@ -989,6 +1001,11 @@
   }
  ],
  "toolIcons": {
+  "woke-craft": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
+   "fa": "fa-hammer"
+  },
   "settings": {
    "name": "",
    "art": null,
@@ -1008,11 +1025,6 @@
    "name": "",
    "art": "/images/art/bust-of-emperor-caspiro.png",
    "fa": "fa-handshake"
-  },
-  "woke-craft": {
-   "name": "",
-   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
-   "fa": "fa-hammer"
   },
   "woke-net-worth": {
    "name": "",

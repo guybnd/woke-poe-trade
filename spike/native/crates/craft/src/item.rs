@@ -2,6 +2,7 @@
 //! suffixes, read from the advanced copy. The copy heads each mod with
 //! { Prefix Modifier "Name" (Tier: 3) — Tags } in both games.
 use crate::Str;
+use crate::catalysts::{Types, typed};
 use crate::metamods::{Blocked, implicit_blocks};
 use crate::pool::{CraftMod, Gen, ModFile, ModPool, Sides};
 use crate::text::{clean, n, re};
@@ -70,6 +71,10 @@ pub struct CraftItem {
     pub fractured: bool,
     /// In %.
     pub quality: i32,
+    /// The type of a catalyst's quality ("Mana"): it raises those mods and nothing else.
+    pub catalyst: Option<&'static str>,
+    /// What each mod counts as.
+    pub types: Arc<Types>,
     pub mods: Vec<ItemMod>,
     /// The data's kind of gear ("Helmets_str_int"); none for one it has no list for.
     pub kind: Option<Str>,
@@ -207,7 +212,9 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
         sanctified: item.is_sanctified,
         mirrored: item.is_mirrored,
         fractured: item.is_fractured,
-        quality: at(re!(r"(?m)^Quality: \+([0-9]+)%"), text).map_or(0, |q| n(q) as i32),
+        quality: at(re!(r"(?m)^Quality(?: \([^)\n]+ Modifiers\))?: \+([0-9]+)%"), text).map_or(0, |q| n(q) as i32),
+        catalyst: at(re!(r"(?m)^Quality \(([^)\n]+) Modifiers\): \+"), text).and_then(|w| typed(game, w)),
+        types: file.types.clone(),
         extra: room_in(mods.iter().flat_map(|m| &m.lines).chain(&rune_lines)),
         base_room: room_in(&implicits),
         mods,

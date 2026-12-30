@@ -2,7 +2,8 @@
 //! base, rarity, item level and quality.
 use super::{CraftWindow, U};
 use super::bits::*;
-use crate::engine::magic_only;
+use crate::catalysts;
+use crate::engine::{INFUSED, magic_only};
 use crate::feature::{Bases, Do, State};
 use crate::item::Rarity;
 use crate::setup::{CraftBase, CraftType, Defence};
@@ -15,7 +16,7 @@ use woke_base::names::by_name;
 use woke_net::js::{num, to_fixed};
 use woke_ui::look::{row_height, wide};
 use woke_ui::parts::bits::{Spot, icon_button, keys};
-use woke_ui::parts::choose::number_box;
+use woke_ui::parts::choose::{choose, number_box};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::reach::ByKey as _;
@@ -27,7 +28,6 @@ use woke_ui::text_input::{Field, FieldEvent, wheel};
 use woke_ui::widgets::{button, tip};
 
 const MAX_LEVEL: i32 = 100;
-const MAX_QUALITY: i32 = 30;
 /// Levels where tiers open.
 const TICKS: [i32; 5] = [68, 75, 82, 84, 86];
 const QUICK: [i32; 4] = [68, 75, 82, 86];
@@ -205,12 +205,23 @@ pub fn strip(this: &CraftWindow, u: &U, w: &mut Window, cx: &mut Context<CraftWi
             .child(match r { Rarity::Normal => "Normal", Rarity::Magic => "Magic", _ => "Rare" }).when_some(rarity_title(u, r), |d, t| d.tooltip(tip(t))).when(!off, |d| d.on_click(u.click(move || Do::Rarity(r))))
     });
     let dot = || div().text_color(FAINT).child("·");
-    let quality = (!unique && b.has_quality).then(|| {
+    // A catalyst's type; on jewellery its quality is all there is.
+    let catalyst = (!unique && i.takes_catalysts()).then(|| {
+        let (tell, off) = (u.tell.clone(), if i.jewellery() { "No catalyst" } else { "Armour's own" });
+        let types = std::iter::once((None, off.into())).chain(catalysts::all(i.game).iter().map(|x| (Some(x.1), x.1.into()))).collect();
+        choose("quality-type", &i.catalyst, types, &this.at.popups, on(move |t: Option<&'static str>, _: &mut Window, _: &mut App| tell(Do::Catalyst(t))))
+            .tooltip(tip("Which modifiers its quality raises: a catalyst's type. Picking one sets it to the most it takes."))
+    });
+    let quality = (!unique && (b.has_quality || i.takes_catalysts())).then(|| {
         let (tell, wheel_tell, q) = (u.tell.clone(), u.tell.clone(), i.quality);
-        div().flex().flex_none().items_center().gap(px(6.)).child(dot()).child(lab("Quality"))
-            .child(div().placed("quality-box").flex().items_center().gap(px(2.)).child(number_box("quality", woke_ui::steps::Steps::within(0., MAX_QUALITY as f64).keys_only().at(q as f64), 40., on(move |v: f64, _: &mut Window, _: &mut App| tell(Do::Quality((v.round() as i32).clamp(0, MAX_QUALITY)))), w, cx)).child(div().num(SM).text_color(DIM).child("%")).tooltip(tip("Type it, or scroll over it. An exceptional base drops with up to 30%."))
-                .on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("quality", e, cx) { let to = (q + if up { 1 } else { -1 }).clamp(0, MAX_QUALITY); if to != q { wheel_tell(Do::Quality(to)) } }))
-            .children([0, 20, MAX_QUALITY].map(|n| chip_button(("quality-set", n as usize), q == n).child(n.to_string()).on_click(u.click(move || Do::Quality(n)))))
+        let top = i.top_quality();
+        let past = if i.infusable() { top + INFUSED } else { top };
+        let most = past.max(q);
+        let row = div().flex().flex_none().items_center().gap(px(6.)).child(dot()).child(lab("Quality")).children(catalyst);
+        if i.jewellery() && i.catalyst.is_none() { return row }
+        row.child(div().placed("quality-box").flex().items_center().gap(px(2.)).child(number_box("quality", woke_ui::steps::Steps::within(0., most as f64).keys_only().at(q as f64), 40., on(move |v: f64, _: &mut Window, _: &mut App| tell(Do::Quality((v.round() as i32).clamp(0, most)))), w, cx)).child(div().num(SM).text_color(DIM).child("%")).tooltip(tip("Type it, or scroll over it. An exceptional base drops with up to 30%."))
+                .on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("quality", e, cx) { let to = (q + if up { 1 } else { -1 }).clamp(0, most); if to != q { wheel_tell(Do::Quality(to)) } }))
+            .children([0, top, past].into_iter().take(if past > top { 3 } else { 2 }).map(|n| chip_button(("quality-set", n as usize), q == n).child(n.to_string()).on_click(u.click(move || Do::Quality(n)))))
     });
     let sockets = (u.poe2 && !unique && (i.sockets > 0 || (!b.runes.is_empty() && can_socket(&i.class)))).then(|| {
         let (now, full) = (i.sockets, i.sockets - free_sockets(i));

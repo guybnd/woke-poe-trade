@@ -19,10 +19,11 @@
 // prints what changed against the previous file and stops if tiers went
 // missing (pass --accept to write anyway).
 //
-// Writes { v, source, built, texts, words, classes }:
+// Writes { v, source, built, texts, words, types, classes }:
 //   texts: mod lines with their ranges, "+(30-39) to maximum Life"; several
 //     lines joined by a newline. words: mod names, essence names and families.
 //     Rows point into both by index.
+//   types: the mods each catalyst's quality raises (catalyst-types.mjs).
 //   classes[kind]: one kind of gear ("Helmets_str", poe2db's page name):
 //     cls: the base's item class in PoE 2's data ("Helmet")
 //     tag: the base tags that pick this kind among the class's ("str_armour");
@@ -51,6 +52,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { modText, sources } from './build-mod-tiers.mjs'
+import { catalystTypes } from './catalyst-types.mjs'
 
 // Mods.GenerationType: prefix and suffix.
 const PREFIX = 1
@@ -299,7 +301,7 @@ const pool = () => {
  * @param {(kind: string) => Map<string, number | null> | null} [weights]
  *   mod id (or "name|level") -> weight, or null when poe2db can't say; the
  *   whole map null when there's no page. A mod not in the map has no weight.
- * @returns {{ texts: string[], words: string[], classes: Record<string, any>, guessed: number, missing: string[], modIds: Record<string, string[]> }}
+ * @returns {{ texts: string[], words: string[], types: [string, number[]][], classes: Record<string, any>, guessed: number, missing: string[], modIds: Record<string, string[]> }}
  */
 export function buildPoe2ModTiers (raw, weights = () => null) {
   // A gem's quality wording ("...Efficiency", not "...Efficiency of Skills") is never a mod's.
@@ -314,6 +316,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
   }
   const texts = pool()
   const words = pool()
+  const types = catalystTypes('poe2')
   const ladders = new Map()
   const ids = new Map()
   const all = Object.values(raw.mods)
@@ -325,6 +328,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     const r = [m.gen, words.id(m.families.join('+')), m.level || 1, texts.id(text), words.id(name)]
     ladders.set(r, ladderOf(m.id))
     ids.set(r, m.id)
+    types.add(r[3], m.tags)
     return r
   }
   const wording = r => template(texts.list[r[3]])
@@ -416,7 +420,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     modIds[kind] = [...new Set([...[...mods, ...essence, ...alloy, ...desecrated, ...otherworldly].map(r => ids.get(r)), ...poolIds])]
     classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, ...(not.length ? { not } : {}), essence, desecrated, ...(otherworldly.length ? { otherworldly } : {}), ...(pools.length ? { pools } : {}), ...(alloy.length ? { alloy } : {}) }
   }
-  return { texts: texts.list, words: words.list, classes, guessed, missing, modIds }
+  return { texts: texts.list, words: words.list, types: types.list(), classes, guessed, missing, modIds }
 }
 
 // poe2db's weights for one kind: its page's mods by id (where the link still
@@ -516,6 +520,7 @@ async function main () {
     built: new Date().toISOString().slice(0, 10),
     texts: built.texts,
     words: built.words,
+    types: built.types,
     classes: built.classes
   }
 

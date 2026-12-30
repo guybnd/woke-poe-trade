@@ -256,6 +256,11 @@
     "source: string",
     "texts: array",
     "texts[]: string",
+    "types: array",
+    "types[]: array",
+    "types[][]: array",
+    "types[][]: string",
+    "types[][][]: number",
     "v: number",
     "words: array",
     "words[]: string"

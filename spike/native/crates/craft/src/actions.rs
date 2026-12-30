@@ -3,6 +3,7 @@
 //! The least modifier levels of PoE 2's Greater and Perfect orbs are the game's
 //! (poe2db's item pages, 1.0, December 2026).
 use crate::Str;
+use crate::catalysts::{self, CATALYSING};
 use crate::item::{CraftItem, Mark, Rarity};
 use crate::pool::{Essence, Gen};
 use std::sync::LazyLock;
@@ -27,6 +28,7 @@ pub enum Op {
     /** A Vaal Infuser: quality past 20%, or the item is corrupted. */ Infuse,
     /** Volatile Vaal Orb (PoE 1): a unique's numbers past their range, or it's destroyed. */ Volatile,
     /** A flux: a random resistance modifier turned into its element's. */ Flux,
+    /** A catalyst: quality of its type. */ Catalyst,
     /** An essence, alloy or Liquid Emotion: its own mod. */ Essence,
     /** An abyssal bone: an unrevealed desecrated mod. */ Desecrate,
     /** Orb of Chance (PoE 2): a Normal item becomes a unique of its base, or is destroyed. */ Chance,
@@ -71,7 +73,7 @@ pub struct Action {
     pub vial: Option<&'static str>,
     /// The Altered Collarbone: the otherworldly mods too.
     pub otherworldly: bool,
-    /// A flux's element: "Fire".
+    /// A flux's element ("Fire"), a catalyst's type ("Mana").
     pub element: Option<&'static str>,
     pub text: Str,
 }
@@ -115,6 +117,13 @@ fn tiered(out: &mut Vec<Action>, a: Action, greater: i32, perfect: i32) {
     out.extend([a.clone(), up("Greater", greater), up("Perfect", perfect)]);
 }
 
+/// A game's catalysts: one orb of the rail, with each type under it.
+fn catalysts(out: &mut Vec<Action>, game: Game, family: &str, named: &str, takes: &str) {
+    out.extend(catalysts::all(game).iter().enumerate().map(|(i, (name, word))| {
+        let id = if i == 0 { family.to_owned() } else { format!("{family}:{}", word.to_lowercase()) };
+        Action { element: Some(word), ..Action::new(game, &id, &format!("{named}{name}"), Group::Other, &[Normal, Magic, Rare, Unique], Op::Catalyst, &format!("Adds quality that raises {word} modifiers on {takes}. Replaces other quality types")) }
+    }));
+}
 fn poe2() -> Vec<Action> {
     let basic = |id, name, takes, op, text| Action::new(Poe2, id, name, Group::Basic, takes, op, text);
     let other = |id: &str, name: &str, takes, op, text: &str| Action::new(Poe2, id, name, Group::Other, takes, op, text);
@@ -142,6 +151,9 @@ fn poe2() -> Vec<Action> {
     for (id, name, are, have, what) in [("arcanist", "Vaal Arcanist's Infuser", &[CASTER][..], &[][..], "a Wand, Staff or Sceptre"), ("armourer", "Vaal Armourer's Infuser", &[WORN], &[], "an Armour"), ("blacksmith", "Vaal Blacksmith's Infuser", &[MARTIAL], BLADES, "a Martial Weapon")] {
         out.push(Action { classes: Some(Classes { are, have }), ..other(&format!("infuse-{id}"), name, ALL, Op::Infuse, &format!("Improves the quality of {what} past its maximum, up to 30%, with a chance of Corrupting it")) });
     }
+    out.push(Action { classes: Some(Classes { are: &[&["Amulets", "Rings"]], have: &[] }), ..other("infuse-catalysing", "Vaal Catalysing Infuser", ALL, Op::Infuse, "Improves the quality of a Ring or Amulet up to 10% past its maximum, with a chance of Corrupting it") });
+    catalysts(&mut out, Poe2, "catalyst", "", "a ring or amulet");
+    catalysts(&mut out, Poe2, "refined", "Refined ", "a jewel");
     const SACRIFICES: [(&str, &[&[&str]], &[&str]); 4] = [("Kamasa", &[&["Amulets", "Rings", "Belts"]], &[]), ("Kopec", &[WORN], &[]), ("Yaomac", &[&["Quivers"], HELD], BLADES), ("Yugul", &[&["Jewels"]], &[])];
     for (who, are, have) in SACRIFICES {
         out.push(Action { classes: Some(Classes { are, have }), ..Action::new(Poe2, &format!("sacrifice-{}", who.to_lowercase()), &format!("{who}'s Orb of Sacrifice"), Group::Other, &[Rare], Op::Sacrifice, "Upgrades a Corruption Enchantment and removes a random Modifier") });
@@ -190,7 +202,7 @@ fn forgemarks(out: &mut Vec<Action>) {
 fn poe1() -> Vec<Action> {
     let basic = |id, name, takes, op, text| Action::new(Poe1, id, name, Group::Basic, takes, op, text);
     let other = |id, name, takes, op, text| Action::new(Poe1, id, name, Group::Other, takes, op, text);
-    vec![
+    let mut out = vec![
         Action { becomes: Some(Magic), rolls: Some((1, 2)), ..basic("transmute", "Orb of Transmutation", &[Normal], Op::Reroll, "Upgrades a normal item to a magic item") },
         Action { rolls: Some((1, 2)), ..basic("alt", "Orb of Alteration", &[Magic], Op::Reroll, "Reforges a magic item with new random modifiers") },
         Action { count: Some(1), ..basic("aug", "Orb of Augmentation", &[Magic], Op::Add, "Enchants a magic item with a new random modifier") },
@@ -203,7 +215,9 @@ fn poe1() -> Vec<Action> {
         other("divine", "Divine Orb", &[Magic, Rare, Unique], Op::Values, "Randomises the numeric values of the random modifiers on an item"),
         other("vaal", "Vaal Orb", &[Normal, Magic, Rare, Unique], Op::Corrupt, "Corrupts an item, modifying it unpredictably"),
         other("volatile", "Volatile Vaal Orb", &[Unique], Op::Volatile, "Randomises the values of a unique equipment's modifiers and corrupts it, or destroys it"),
-    ]
+    ];
+    catalysts(&mut out, Poe1, "catalyst", "", "a ring, amulet or belt");
+    out
 }
 
 pub fn actions(game: Game) -> &'static [Action] {
@@ -222,7 +236,7 @@ static OMENS: LazyLock<Vec<Omen>> = LazyLock::new(|| {
         Omen { side: S, ..o("Omen of Dextral Exaltation", &["exalt"], "Exalted Orb adds only suffixes") },
         Omen { count: Some(2), ..o("Omen of Greater Exaltation", &["exalt"], "Exalted Orb adds two modifiers") },
         o("Omen of Homogenising Exaltation", &["exalt"], "Exalted Orb adds a modifier of the same type as one on the item (not counted in the chances)"),
-        Omen { classes: Some(&["Amulets", "Rings", "Belts", "Jewels"]), ..o("Omen of Catalysing Exaltation", &["exalt"], "Exalted Orb uses up the item's catalyst quality to make that type of modifier likelier (not counted in the chances)") },
+        o(CATALYSING, &["exalt"], "Exalted Orb uses up the item's catalyst quality to make that type of modifier likelier"),
         Omen { side: P, ..o("Omen of Sinistral Coronation", &["regal"], "Regal Orb adds only a prefix") },
         Omen { side: S, ..o("Omen of Dextral Coronation", &["regal"], "Regal Orb adds only a suffix") },
         o("Omen of Homogenising Coronation", &["regal"], "Regal Orb adds a modifier of the same type as one on the item (not counted in the chances)"),
@@ -260,7 +274,7 @@ pub fn omens_of(a: &Action) -> impl Iterator<Item = &'static Omen> {
 }
 
 /// Those that change this action on this item: an Omen of Sanctification waits for "your next Divine Orb used on a Rare item".
-pub fn omens_for(a: &Action, item: &CraftItem) -> Vec<&'static Omen> { omens_of(a).filter(|o| o.classes.is_none_or(|c| c.contains(&&*item.class)) && (o.does != Some(Does::Sanctify) || item.rarity == Rare)).collect() }
+pub fn omens_for(a: &Action, item: &CraftItem) -> Vec<&'static Omen> { omens_of(a).filter(|o| o.classes.is_none_or(|c| c.contains(&&*item.class)) && (o.does != Some(Does::Sanctify) || item.rarity == Rare) && (o.name != CATALYSING || item.takes_catalysts())).collect() }
 pub fn does(omens: &[Omen]) -> Option<Does> { omens.iter().find_map(|o| o.does) }
 
 /// What holding an essence, alloy or Liquid Emotion does.

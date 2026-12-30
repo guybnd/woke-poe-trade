@@ -306,6 +306,7 @@ fn play(out: PathBuf, poe2: bool) {
     p.r.shot("weapon");
     p.speed("a weapon");
     if poe2 { poe2_only(&mut p, &all) }
+    catalysts(&mut p, poe2, &all);
     corrupts(&mut p, &all);
     let _ = &p.app;
 }
@@ -415,6 +416,20 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     p.makes("30%", |r| r.click("quality-set-30"));
     p.makes("three sockets", |r| r.click("sockets-set-3"));
     p.r.shot("exceptional");
+}
+/// A copied ring with catalyst quality, then a catalyst of another type in hand and used, and one picked in the strip.
+fn catalysts(p: &mut Play, poe2: bool, all: &[String]) {
+    if poe2 { p.copy(include_str!("../../../../../testing/fixtures/poe2/RareRingResLife.txt")); } else { p.copy(&find(all, &["Quality (Attribute Modifiers): +20%", "Heavy Belt", "of the Lynx", "Fecund"], &[])); }
+    p.until("a catalysed item", |s| s.bench.as_ref().is_some_and(|b| b.item.catalyst.is_some() && b.steps.len() == 1));
+    let to = if poe2 { "Fire" } else { "Resistance" };
+    p.hand("a catalyst", |r| r.click("orb-catalyst"), |b| b.held);
+    p.hand("its type", |r| r.click(&format!("grade-{to}")), |b| b.action().is_some_and(|a| a.element == Some(to)));
+    p.r.shot("catalyst-held");
+    p.makes("used", |r| r.click("use"));
+    p.r.shot("catalyst-used");
+    p.h.act(Do::Catalyst(Some(to)));
+    p.makes("20%", |r| r.click("quality-set-20"));
+    p.r.shot("catalyst-full");
 }
 pub fn main() {
     let mut args = std::env::args().skip(1);

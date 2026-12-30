@@ -720,3 +720,62 @@ fn bases_and_fluxes() {
     assert_eq!(fluxed(&own, pool, 0, "Cold").map(|m| m.text.to_string()).as_deref(), Some("+(31-35)% to Cold Resistance"));
     assert_eq!((to(&[("Fire", 1)], "Fire"), to(&[("Cold", 1), ("Fire", 3)], "Fire")), (None, None));
 }
+
+/// A catalyst's quality raises the mods of its type and no other, on a copied item too; an Omen of
+/// Catalysing Exaltation uses it up for likelier mods of that type.
+#[test]
+fn catalysts() {
+    use woke_craft::catalysts::CATALYSING;
+    use woke_craft::engine::outcome;
+    use woke_craft::actions::{action, omens};
+    let start = |d: &mut Desk, base: &str| {
+        d.until("bases", |s| s.bases.is_some());
+        d.h.act(Do::Start(base.into(), 82));
+        d.until("the base", |s| s.bench.as_ref().is_some_and(|b| b.item.base == base && b.steps.len() == 1)).bench.clone().unwrap()
+    };
+    let first = |l: &str| l.trim_start_matches('+').split('%').next().unwrap().parse::<f64>().unwrap();
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    let was = first(&start(&mut d, "Ruby Ring").implicits[0]);
+    let b = d.item("Fire", Do::Catalyst(Some("Fire")));
+    assert_eq!((b.item.quality, first(&b.implicits[0])), (20, (was * 1.2).trunc()));
+    let b = d.item("Cold", Do::Catalyst(Some("Cold")));
+    assert_eq!(first(&b.implicits[0]), was);
+    let b = d.item("rare", Do::Rarity(Rarity::Rare));
+    let omen: Vec<_> = omens(Game::Poe2).iter().filter(|o| o.name == CATALYSING).cloned().collect();
+    let cold = |omens: &[_]| outcome(&b.item, &b.base.pool, action(Game::Poe2, "exalt").unwrap(), omens).lines().filter(|l| b.item.types.of(&l.tiers[0].0, "Cold")).filter_map(|l| l.chance).sum::<f64>();
+    let (plain, more) = (cold(&[]), cold(&omen));
+    assert!((more - 5. * plain / (1. + 4. * plain)).abs() < 1e-9 && plain > 0., "{plain} {more}");
+    d.hand("exalt", Do::PickUp("exalt".into()), |b| b.action().is_some_and(|a| &*a.id == "exalt"));
+    d.hand("omen", Do::Omen(CATALYSING), |b| b.omens.iter().any(|o| o.1));
+    let b = d.on("used up", Edit::Slam(None));
+    assert_eq!((b.item.catalyst, b.item.quality, b.item.mods.len()), (None, 0, 1));
+    d.hand("Neural", Do::PickUp("catalyst:mana".into()), |b| b.action().is_some_and(|a| &*a.name == "Neural Catalyst"));
+    let b = d.on("Mana", Edit::Slam(None));
+    assert!(b.item.catalyst == Some("Mana") && matches!(b.item.quality, 1 | 2));
+    // Onto armour it goes; a Breach Ring takes more, and a jewel has catalysts of its own.
+    let b = d.item("a helmet", Do::Base("Grand Visage".into()));
+    assert_eq!((b.item.catalyst, b.item.quality), (None, 20));
+    start(&mut d, "Breach Ring");
+    assert_eq!(d.item("40%", Do::Catalyst(Some("Life"))).item.quality, 40);
+    let has = |b: &Bench, id: &str| b.rail.iter().any(|o| &*o.id == id);
+    let b = start(&mut d, "Ruby");
+    assert!(has(&b, "refined") && !has(&b, "catalyst"));
+    let b = start(&mut d, "Grasping Mail");
+    assert!(has(&b, "catalyst") && b.item.quality == 20 && b.numbers(&b.item, None).defence != b.numbers(&woke_craft::item::CraftItem { catalyst: Some("Life"), ..(*b.item).clone() }, None).defence);
+
+    let raised = |b: &Bench| b.item.mods.iter().filter(|m| b.item.raise(m) > 0).map(|m| m.lines[0].split(" to ").last().unwrap().to_owned()).collect::<Vec<_>>();
+    d.copy(&find(&copies(true), &["Quality (Mana Modifiers): +18%", "\"Blue\"", "of the Ice"], &[]));
+    let b = d.until("the copy", |s| s.bench.as_ref().is_some_and(|b| b.item.quality == 18)).bench.clone().unwrap();
+    assert_eq!(raised(&b), ["maximum Mana"]);
+
+    let mut d = Desk::new(false, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    let b = start(&mut d, "Heavy Belt");
+    assert!(has(&b, "catalyst"));
+    d.hand("Prismatic", Do::PickUp("catalyst:resistance".into()), |b| b.action().is_some_and(|a| &*a.name == "Prismatic Catalyst"));
+    assert_eq!(d.on("resistance", Edit::Slam(None)).item.catalyst, Some("Resistance"));
+    d.copy(&find(&copies(false), &["Quality (Attribute Modifiers): +20%", "Heavy Belt", "of the Lynx", "Fecund"], &[]));
+    let b = d.until("the copy", |s| s.bench.as_ref().is_some_and(|b| b.item.catalyst == Some("Attribute"))).bench.clone().unwrap();
+    assert_eq!(raised(&b), ["Dexterity"]);
+}

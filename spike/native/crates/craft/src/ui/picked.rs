@@ -30,7 +30,7 @@ pub fn rail(u: &U) -> AnyElement {
         if i > 0 && o.now.group != b.rail[i - 1].now.group { out.push(gap().into_any_element()) }
         let (graded, id, wheeled, tell) = (o.grades.len() > 1, o.now.id.clone(), o.id.clone(), u.tell.clone());
         out.push(to_pick(orb(format!("orb-{}", o.now.family()).into(), o.on), &o.now.name, 500).when(!o.usable, |d| d.opacity(0.35)).child(pic(&o.now.name, 34., '\u{f51e}'))
-            .when(graded, |d| d.child(div().absolute().right(px(1.)).bottom(px(1.)).min_w(px(13.)).px(px(2.)).text_center().label(XS).line_height(px(12.)).text_color(GOLD_HI).bg(ca(0x0a0805, 0.88)).border_1().border_color(FRAME).rounded(px(2.)).child(o.mark.clone())))
+            .when(graded && o.now.op != Op::Catalyst, |d| d.child(div().absolute().right(px(1.)).bottom(px(1.)).min_w(px(13.)).px(px(2.)).text_center().label(XS).line_height(px(12.)).text_color(GOLD_HI).bg(ca(0x0a0805, 0.88)).border_1().border_color(FRAME).rounded(px(2.)).child(o.mark.clone())))
             .when(i < 9, |d| d.child(div().absolute().left(px(2.)).top(px(1.)).num(XS).line_height(px(11.)).text_color(FAINT).child((i + 1).to_string())))
             .on_click(u.click(move || Do::PickUp(id.clone())))
             .when(graded, |d| d.on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch(("grade", &*wheeled), e, cx) { tell(Do::Grade(wheeled.clone(), up)) }))
@@ -92,7 +92,9 @@ fn forced(u: &U, o: &Outcome) -> Vec<(String, String)> {
 pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
     let b = &u.b;
     let words_room = tall(47.);
-    let room = tall(34.) + words_room + px(22.) + if u.poe2 { px(32.) } else { px(0.) };
+    // PoE 1's only grades are a catalyst's types.
+    let picking = u.poe2 || b.rail.iter().any(|o| o.grades.len() > 1);
+    let room = tall(34.) + words_room + px(22.) + if picking { px(32.) } else { px(0.) };
     let frame = div().placed("picked").flex().flex_none().flex_col().gap(px(4.)).h(room).p(px(8.)).border_1().border_color(FRAME).rounded(px(3.)).bg(vertical(ca(0xe2bb5e, 0.07), ca(0, 0.25))).body(SM);
     let (Some(p), Some(o)) = (&b.pick, &b.outcome) else {
         return frame.items_center().justify_center().text_color(DIM).child(div().body(MD).child("Nothing held")).child("Pick a currency on the left to see what it does").into_any_element();
@@ -105,13 +107,18 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
         .when(a.op != Op::Forgemark, |d| { let over = { let on = u.own(|o| o.on_use = true); let out = u.own(|o| o.on_use = false); move |is: &bool, _: &mut Window, cx: &mut App| if *is { on(cx) } else { out(cx) } };
             d.child(primary("use").child("Use").off(!b.can_use).on_hover(over).when(b.can_use, |d| d.on_click(u.click(|| Do::Use)))) });
     let grades = b.rail.iter().find(|o| o.on).map_or(&[][..], |o| &o.grades);
-    let picks = u.poe2.then(|| div().placed("picks").flex().flex_none().items_center().gap(px(4.)).h(px(28.)).min_w_0().overflow_x_scroll()
+    let picks = picking.then(|| div().placed("picks").flex().flex_none().items_center().gap(px(4.)).h(px(28.)).min_w_0().overflow_x_scroll()
         .when(grades.len() > 1, |d| d.child(div().flex().flex_none().gap(px(2.)).mr(px(4.)).children(grades.iter().map(|g| {
             let (on, id) = (g.id == a.id, g.id.clone());
+            if let Some(name) = &g.icon {
+                return to_pick(div().placed(SharedString::from(format!("grade-{}", g.mark))).flex().flex_none().items_center().justify_center().size(px(22.)).border_1().rounded(px(2.)).cursor_pointer().reach(), name, 60)
+                    .map(|d| if on { d.border_color(ACCENT).bg(CHIP_ON) } else { d.border_color(CHIP_LINE).opacity(0.6).hover(|s| s.opacity(1.)) })
+                    .child(pic(name, 18., '\u{f51e}')).when(!on, |d| d.on_click(u.click(move || Do::PickUp(id.clone())))).into_any_element();
+            }
             div().placed(SharedString::from(format!("grade-{}", g.mark))).flex().flex_none().items_center().justify_center().min_w(px(24.)).h(px(24.)).px(px(4.)).label(SM).border_1().rounded(px(2.)).cursor_pointer().reach()
                 .map(|d| if on { d.border_color(ACCENT).text_color(FG).bg(CHIP_ON) } else { d.border_color(CHIP_LINE).text_color(DIM) }).when(g.empty, |d| d.opacity(0.35).line_through())
                 .child(g.mark.clone()).tooltip(tip(if g.empty { format!("{}: nothing on this item level fits it", g.title) } else { g.title.clone() }))
-                .when(!on, |d| d.on_click(u.click(move || Do::PickUp(id.clone()))))
+                .when(!on, |d| d.on_click(u.click(move || Do::PickUp(id.clone())))).into_any_element()
         }))))
         .children(a.min_level.filter(|l| *l > 0).map(|l| tag(ACCENT).child(format!("lvl {l}+"))))
         .children(b.omens.iter().map(|(o, on)| { let (name, on) = (o.name, *on);

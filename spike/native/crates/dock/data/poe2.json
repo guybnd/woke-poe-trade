@@ -697,6 +697,18 @@
  },
  "news": [
   {
+   "id": "craft-catalysts",
+   "since": "2.0.7",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: catalysts, with the raised numbers of the modifiers they fit",
+   "show": false
+  },
+  {
    "id": "craft-omens",
    "since": "2.0.7",
    "games": [
