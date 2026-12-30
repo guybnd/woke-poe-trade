@@ -11,7 +11,7 @@ import { pushTo } from './loot-item'
 import type { CurrencyItem } from './loot-item'
 import { TABLET_CAT, catColour, currencyActions, currencyLook, faintLook, rarityTextOn } from './loot-looks'
 import { sectionMode } from './loot-sections'
-import { forcedHidden, offSteps, pileSteps, stacksFor } from './loot-steps'
+import { forcedHidden, lookCat, offSteps, pileSteps, stacksFor } from './loot-steps'
 import type { FilterBlock, FilterCondition } from './parse'
 import { tuning } from './tuning'
 import { UNIQUE_CLS } from './unique-classes'
@@ -191,7 +191,7 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
         if (!top || top[2] || top[0] > step) continue
         rescued.add(`${it.name}|${n.name}`)
         const look = cfg.items[n.name]?.look
-        blocks.push(block(top[0], condsOf([n]), `${n.name}, above ${it.name}`, { ...currencyLook(top[0], n.cat, cfg, n.name), ...look }, n.cat))
+        blocks.push(block(top[0], condsOf([n]), `${n.name}, above ${it.name}`, { ...currencyLook(top[0], lookCat(n, cfg), cfg, n.name), ...look }, lookCat(n, cfg)))
       }
     }
   }
@@ -228,36 +228,38 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
     for (const [s, k, hidden] of steps(it)) {
       const conds = condsOf([it])
       const pile = k > 1 ? `, ${k}+` : ''
-      const look = { ...currencyLook(s, it.cat, cfg, it.name), ...own }
+      const cat = lookCat(it, cfg)
+      const look = { ...currencyLook(s, cat, cfg, it.name), ...own }
       if (k > 1) conds.push(cond('StackSize', '>=', [k]))
       if (hidden) {
         rescue([it])
         blocks.push(offBlock(s, conds, `${it.name}, ${CSTEP_NAMES[s]} off${pile}`, look))
-      } else blocks.push(block(s, conds, `${it.name}, own look${pile}`, look, it.cat, !!own.text))
+      } else blocks.push(block(s, conds, `${it.name}, own look${pile}`, look, cat, !!own.text))
     }
   }
   // The rest grouped: loudest first (the first rule that matches wins, so a
   // big pile meets its louder rule before a quieter one), then by stack.
-  const groups = new Map<string, { step: CStep, k: number, cat: string, hidden: boolean, list: CurrencyItem[] }>()
+  const groups = new Map<string, { step: CStep, k: number, cat: string, look: string, hidden: boolean, list: CurrencyItem[] }>()
   for (const it of items) {
     if (cfg.items[it.name]?.look) continue
     for (const [s, k, hidden] of steps(it)) {
       // Tablets: a rule per base, each in its mechanic's colour.
-      const key = `${s}|${k}|${it.cat}|${hidden ? 'off' : ''}|${condKey(it)}|${it.cat === TABLET_CAT ? it.name : ''}`
-      const g = groups.get(key) ?? { step: s, k, cat: it.cat, hidden, list: [] }
+      const as = lookCat(it, cfg)
+      const key = `${s}|${k}|${it.cat}|${as}|${hidden ? 'off' : ''}|${condKey(it)}|${it.cat === TABLET_CAT ? it.name : ''}`
+      const g = groups.get(key) ?? { step: s, k, cat: it.cat, look: as, hidden, list: [] }
       g.list.push(it)
       groups.set(key, g)
     }
   }
   for (const g of [...groups.values()].sort((x, y) => y.step - x.step || y.k - x.k)) {
     const conds = condsOf(g.list)
-    const look = currencyLook(g.step, g.cat, cfg, g.list[0].name)
+    const look = currencyLook(g.step, g.look, cfg, g.list[0].name)
     if (g.k > 1) conds.push(cond('StackSize', '>=', [g.k]))
-    const note = [g.cat, g.hidden ? `${CSTEP_NAMES[g.step]} off` : '', g.k > 1 ? `${g.k}+` : ''].filter(Boolean).join(', ')
+    const note = [g.cat, g.hidden ? `${CSTEP_NAMES[g.step]} off` : g.look !== g.cat ? 'can be a cheap one' : '', g.k > 1 ? `${g.k}+` : ''].filter(Boolean).join(', ')
     if (g.hidden) {
       rescue(g.list, g.step)
       blocks.push(offBlock(g.step, conds, note, look))
-    } else blocks.push(block(g.step, conds, note, look, g.cat))
+    } else blocks.push(block(g.step, conds, note, look, g.look))
   }
   // What was hidden by hand (its own Off, or its section's) hides before the
   // floors and Faint: a section set Off doesn't come back at 20% quality.

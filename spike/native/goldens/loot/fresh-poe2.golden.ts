@@ -46,7 +46,7 @@ beforeAll(async () => {
   const uniques = readJson('public/data/poe2/uniques.json').uniques
   const chaos = new Map<string, number>(day1.items.filter((r: any) => !r[2]).map((r: any) => [r[1], r[3] * day1.divineChaos]))
   const price = (n: string) => chaos.get(n) ?? null
-  const l = lookups2({ exalt: 1, item: price, unique: price, uniquesOn: b => own.bases!().get(b) ?? [], restricted: n => Boolean(uniques[n]?.restricted), noDrop: n => Boolean(uniques[n]?.noDrop || uniques[n]?.removed), notAvg: new Set(), bossIn: new Set() })
+  const l = lookups2({ exalt: 1, item: price, unique: price, uniquesOn: b => own.bases!().get(b) ?? [], known: n => n in uniques, restricted: n => Boolean(uniques[n]?.restricted), noDrop: n => Boolean(uniques[n]?.noDrop || uniques[n]?.removed), notAvg: new Set(), bossIn: new Set() })
   const lists = readLists2([...Data.ITEMS_ITERATOR('"namespace":"')] as any)
   const prices = { divine: day1.divineChaos, item: price, unique: price }
   sent.prices = {

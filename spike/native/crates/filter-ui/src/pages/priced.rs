@@ -461,7 +461,7 @@ impl Priced {
                             move |this, _, _, cx| { cx.stop_propagation(); let name = name.clone(); this.edit(cx, move |c| { let e = edit::pin(c.items.get(&name)); edit::set_item(&mut c.items, &name, Some(e)) }) }
                         })))
                     } else {
-                        let look = full(s.step, r.cat, f.currency(), None, None, false);
+                        let look = full(s.step, r.look, f.currency(), None, None, false);
                         d.bg(look.background.as_ref().map_or(STEP_CSS[s.step as usize], css)).border_1().border_color(look.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css))
                             .body(px(8.)).bold().text_color(look.text.as_ref().map_or(FG, css)).when(*w > 7., |d| d.child(&STEP_NAMES[s.step as usize][..1]))
                     }
@@ -515,7 +515,7 @@ impl Priced {
                 let step = if off { 0 } else { raw };
                 let dim = step == 0 && !off && eff.faint() && !eff.forced_hidden(r);
                 let look = if dim { full(0, r.cat, c, None, None, false).under(&faint(cat_colour(r.cat, c).rgb)) } else {
-                    let l = full(step, r.cat, c, r.conds.as_deref(), Some(&r.name), false);
+                    let l = full(step, eff.look_cat(r), c, r.conds.as_deref(), Some(&r.name), false);
                     match c.items.get(&r.name).and_then(|e| e.look.as_ref()).filter(|_| step > 0) { Some(own) => l.under(own), None => l }
                 };
                 let words = if d.stack > 1. { format!("{}{} {}", js::num(d.stack), if r.kind == "gold" { "" } else { "x" }, r.name) } else { r.name.to_string() };
@@ -612,9 +612,9 @@ impl Render for Ladder {
         let f = self.filter.read(cx);
         woke_ui::widgets::tip_frame().max_w(px(420.)).flex().flex_col().gap(px(4.)).child(div().text_color(GOLD).semibold().child(format!("{}: an item on each step", self.s.name)))
             .children((1..=5u8).rev().map(|k| {
-                let pick = self.s.picks[k as usize].map(|i| &self.rows[self.page.rows[i].at]);
+                let pick = self.s.picks[k as usize].map(|i| (&self.rows[self.page.rows[i].at], self.page.rows[i].look));
                 let sample = match pick {
-                    Some(r) => chip_of(&full(k, self.s.cat, f.currency(), r.conds.as_deref(), Some(&r.name), false)).px(px(6.)).max_w(px(256.)).truncate().semibold().child(r.name.to_string()),
+                    Some((r, cat)) => chip_of(&full(k, cat, f.currency(), r.conds.as_deref(), Some(&r.name), false)).px(px(6.)).max_w(px(256.)).truncate().semibold().child(r.name.to_string()),
                     None => chip_of(&full(k, self.s.cat, f.currency(), None, None, false)).px(px(6.)).opacity(0.45).italic().child("none on this step"),
                 };
                 div().flex().items_center().gap(px(8.)).text_color(DIM).child(div().w(px(52.)).child(STEP_NAMES[k as usize])).child(sample).child(div().flex_1()).child(facts::count_of(self.s.steps[k as usize], "item"))

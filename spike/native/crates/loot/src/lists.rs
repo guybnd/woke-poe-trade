@@ -91,6 +91,8 @@ struct Drop {
 pub struct Drops {
     at: HashMap<Str, Drop>,
     listed: HashSet<Str>,
+    /// PoE 2's released uniques: the game's files name more.
+    known: HashSet<Str>,
 }
 impl Drops {
     fn of(&self, name: &str) -> Drop {
@@ -109,6 +111,9 @@ impl Drops {
     /// PoE 2: only from one boss or place.
     pub fn restricted(&self, name: &str) -> bool {
         self.at.get(name).is_some_and(|d| d.restricted)
+    }
+    pub fn known(&self, name: &str) -> bool {
+        self.known.is_empty() || self.known.contains(name)
     }
     pub fn never(&self, name: &str) -> bool {
         self.at.get(name).is_some_and(|d| d.never)
@@ -251,9 +256,11 @@ impl Lists {
         let mut drops = Drops::default();
         for (name, u) in json::<Uniques>(&data.join("uniques.json"))?.uniques {
             let d = Drop { restricted: truthy(&u.restricted), never: truthy(&u.no_drop) || truthy(&u.removed), ..Drop::default() };
+            let name = share(&name);
             if d.restricted || d.never {
-                drops.at.insert(share(&name), d);
+                drops.at.insert(name.clone(), d);
             }
+            drops.known.insert(name);
         }
         Ok(Lists { rows, uniques, drops })
     }

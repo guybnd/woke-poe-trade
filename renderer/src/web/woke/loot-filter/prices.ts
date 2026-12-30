@@ -115,11 +115,13 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   // failed load counts every one.
   const restricted = shallowRef<((name: string) => boolean) | null>(null)
   const noDrop = shallowRef<((name: string) => boolean) | null>(null)
+  const known = shallowRef<((name: string) => boolean) | null>(null)
   const restrictedReady = shallowRef(false)
   import('@/assets/data/poe2/wiki')
     .then(m => m.loadPoe2Uniques().then(u => {
       restricted.value = (name: string) => Boolean(u.get(name)?.restricted)
       noDrop.value = (name: string) => m.neverDrops(u.get(name))
+      known.value = (name: string) => u.get(name) != null
     }))
     .catch(() => {})
     .finally(() => { restrictedReady.value = true })
@@ -137,6 +139,7 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
       uniquesOn: base => bases.get(base) ?? [],
       restricted: restricted.value ?? undefined,
       noDrop: noDrop.value ?? undefined,
+      known: known.value ?? undefined,
       notAvg: new Set(notAvg()),
       bossIn: new Set(bossIn())
     })

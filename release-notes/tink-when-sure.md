@@ -1,0 +1,1 @@
+- Loot filter: a unique only tinks when every unique its base can be is worth it. A cheap one, or one without a price, holds its base at Big. A Leather Vest is The Wanderer or a worthless Bristleboar, so it now shows as Big in the High variance look, and the filter window says why.
