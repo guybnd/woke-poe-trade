@@ -1,4 +1,4 @@
-//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes]`.
+//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes|bench|replace]`.
 //! On Linux. It's worked as a player does, and a step that does nothing fails it.
 #[cfg(not(target_os = "linux"))]
 fn main() {}
@@ -117,7 +117,104 @@ fn play(out: PathBuf, poe2: bool, part: Option<&str>) {
     if on("currencies") { if poe2 { poe2_only(&mut p, &all) } catalysts(&mut p, poe2, &all) }
     if on("changes") { replaces(&mut p, &rare); corrupts(&mut p, &all); corrupted(&mut p, &rare) }
     if on("bench") && !poe2 { bench(&mut p, &rare, &all) }
+    if on("replace") { by_hand(&mut p, &rare); if poe2 { let sword = find(&all, &["Critical", "Attacks per Second", "Rarity: Rare", "{ Prefix"], not); numbers(&mut p, &sword) } }
     let _ = &p.app;
+}
+/// The item with no room left.
+fn full(p: &mut Play, text: &str) -> Arc<Bench> {
+    use woke_craft::{pool::Gen, rows::State as Row};
+    let mut b = p.copy(text);
+    while let Some(m) = Gen::BOTH.into_iter().filter(|g| b.room(*g, false)).find_map(|g| Some(b.lists[g].rows.iter().find(|r| r.of.state == Row::Can)?.of.tiers.iter().filter(|t| !t.too_high).last()?.data.clone())) {
+        let (h, rev) = (p.h.clone(), b.rev);
+        b = p.makes("fill it", |_| h.act(Do::On(rev, Edit::Add(m, Default::default()))));
+    }
+    b
+}
+/// A mod replaced without a drag: a tier clicked, then the mod it goes in place of; and "Replace with…" on the mod. Then the ways to get one.
+fn by_hand(p: &mut Play, rare: &str) {
+    use woke_craft::{pool::Gen, rows::{Lock, State as Row}};
+    let b = full(p, rare);
+    let from = b.at;
+    let r = b.lists[Gen::Prefix].rows.iter().map(|r| &r.of).find(|r| r.state == Row::Blocked && r.lock == Some(Lock::Full) && r.tiers.len() > 1 && r.tiers.iter().any(|t| !t.too_high)).unwrap().clone();
+    let t = r.tiers.iter().find(|t| !t.too_high).unwrap().data.clone();
+    let name = format!("tier-{}-{}", r.key, t.tier);
+    p.r.click(r.text.split('\n').next().unwrap());
+    p.r.wait(&name);
+    p.r.click(&name);
+    p.r.settle();
+    let on = woke_craft::edits::fits(&b.item, &t, Default::default()).on;
+    assert!(on.len() > 1 && on.iter().all(|k| p.r.find(&format!("replace-{k}")).is_some()), "the ones it can replace light up");
+    // Esc puts it down, and so does a right-click.
+    assert!(p.r.back(3));
+    assert!(!p.r.any("replace-"), "nothing is in hand");
+    p.r.click(&name);
+    p.r.right("item-name");
+    assert!(!p.r.any("replace-"), "nothing is in hand");
+    p.r.click(&name);
+    p.r.settle();
+    p.speed("a mod in hand");
+    // A press on a lit mod's rolls is for the mod in hand too.
+    let (rev, bar) = (p.b().rev, mid(p.r.at(&format!("replace-{}", on[0]))));
+    p.r.hover(bar);
+    p.r.settle();
+    assert!(!p.r.any("roll-"), "no roll to set by mistake");
+    assert_eq!(p.b().rev, rev);
+    // The numbers it would leave, wherever one of its own counts; nothing moves for it.
+    let still = p.r.at(&format!("replace-{}", on[0]));
+    let mut differs = 0;
+    for k in &on { let to = mid(p.r.at(&format!("replace-{k}"))); p.r.hover(to); p.r.settle(); let n = p.r.all("differs").len(); if n > differs { differs = n; p.r.shot("pick-up") } }
+    assert!(differs > 0, "one of a body armour's prefixes counts in its numbers");
+    assert_eq!(p.r.at(&format!("replace-{}", on[0])), still);
+    assert_eq!(p.b().rev, b.rev);
+    let to = mid(p.r.at(&format!("replace-{}", on[1])));
+    let b = p.makes("click to replace", |r| r.left(to));
+    assert_eq!((b.item.mods.len(), b.item.mods[on[1]].data.as_ref().map(|d| d.text.clone())), (6, Some(t.text.clone())));
+    p.r.settle();
+    assert!(!p.r.any("replace-"));
+    // From the item.
+    for g in Gen::BOTH {
+        p.h.act(Do::Go(from));
+        p.until("back", |s| s.bench.as_ref().is_some_and(|b| b.at == from));
+        let at = p.b().item.mods.iter().position(|m| m.side == g).unwrap();
+        let n = woke_craft_card_order(&p.b()).iter().position(|x| *x == at).unwrap();
+        p.r.right(&format!("mod-{n}"));
+        p.r.click("Replace with…");
+        p.r.wait("in-place");
+        let rows = p.r.all("instead");
+        assert!(rows.len() > 3 && p.r.find("not-here").is_some());
+        p.r.hover(mid(rows[1]));
+        p.r.settle();
+        p.r.shot(&format!("replace-with-{}", g.word()));
+        let was = p.b().item.mods[at].lines.clone();
+        let b = p.makes("one click swaps it", |r| r.left(mid(rows[1])));
+        assert!(b.item.mods.len() == 6 && b.item.mods[at].lines != was && b.item.mods[at].side == g);
+        p.r.settle();
+        assert!(p.r.find("in-place").is_none(), "the lists show everything again");
+    }
+    // The ways to get the first of the list.
+    let b = p.b();
+    let r = b.lists[Gen::Prefix].rows.iter().find(|r| r.of.state != Row::Special && r.of.tiers.len() > 1).unwrap();
+    p.r.right(r.of.text.split('\n').next().unwrap());
+    p.r.wait("way-0");
+    p.r.settle();
+    p.r.shot("ways");
+    p.hand("picked up", |r| r.click("way-0"), |b| b.held);
+    assert!(p.r.find("ways").is_none());
+    p.h.act(Do::LetGo);
+    p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none()));
+}
+/// A weapon's numbers as one of its prefixes would go.
+fn numbers(p: &mut Play, sword: &str) {
+    let b = full(p, sword);
+    let at = b.item.mods.iter().position(|m| m.side == woke_craft::pool::Gen::Prefix && !m.fractured).unwrap();
+    let n = woke_craft_card_order(&b).iter().position(|x| *x == at).unwrap();
+    p.r.right(&format!("mod-{n}"));
+    p.r.click("Replace with…");
+    p.r.wait("in-place");
+    let rows = p.r.all("instead");
+    let Some(to) = rows.iter().take(12).map(|r| mid(*r)).find(|to| { p.r.hover(*to); p.r.settle(); !p.r.all("differs").is_empty() }) else { panic!("none changes the damage") };
+    p.r.hover(to);
+    p.r.shot("replace-weapon");
 }
 /// PoE 1's crafting bench and Harvest: their menus, in hand, and used.
 fn bench(p: &mut Play, rare: &str, all: &[String]) {

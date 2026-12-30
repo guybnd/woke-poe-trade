@@ -110,6 +110,8 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
     let words = if marked.is_some() { MARK } else if m.unrevealed { MOD_DESECRATED } else if m.fractured { MOD_FRACTURED } else if m.desecrated { MOD_DESECRATED } else if m.crafted { MOD_CRAFTED } else { MAGIC };
     let tier = m.tier.filter(|t| *t > 0 && !m.unique && !m.unrevealed && !m.desecrated);
     let by = b.item.raise(m);
+    // With something in hand a press on the row is for that.
+    let rolls_free = !b.held() && !b.item.locked() && u.picked().is_none();
     let texts: Vec<AnyElement> = if let Some(k) = marked { vec![div().italic().child(mark_label(k)).into_any_element()] }
         else if m.unrevealed { vec![div().italic().child(if gone { "Unrevealed".into() } else { format!("Unrevealed Desecrated {}{}", if p { "Prefix" } else { "Suffix" }, m.veil.as_ref().and_then(|v| v.lord).map_or(String::new(), |l| format!(" ({l})"))) }).into_any_element()] }
         else if gone { m.lines.iter().map(|t| div().line_through().child(clean(t)).into_any_element()).collect() }
@@ -120,13 +122,13 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
             if all.is_empty() { let shown = raised(&shown, by); let said = no_range(&shown); return div().relative().children(word(|| said)).child(line(&shown)).into_any_element() }
             let (mut text, mut bars) = (shown, vec![]);
             for (k, r) in all.into_iter().enumerate() {
-                let (now, bar) = roll_bar(u, at, j, k, r, !b.held() && !b.item.locked(), w, cx);
+                let (now, bar) = roll_bar(u, at, j, k, r, rolls_free, w, cx);
                 if now != r.now { text = set_roll(&text, k, now) }
                 bars.push(bar);
             }
             let said = no_range(&raised(&text, by));
             div().relative().pb(px(9.)).child(line(&said)).children(word(|| said))
-                .when(!b.held() && !b.item.locked(), |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
+                .when(rolls_free, |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
         }).collect() };
     let middle = div().flex().flex_col().flex_1().min_w_0().text_center().children(texts);
     let row = div().placed(("mod", n)).group("mod").relative().flex().w_full().items_center().gap(px(4.)).rounded(px(2.)).label(MD).text_color(words)
@@ -139,10 +141,11 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
             .child(middle).child(div().flex().flex_none().justify_end().gap(px(3.)).min_w(px(GUTTER)).children(fractured).children(forged).children((by > 0 && !gone).then(|| part_chip(format!("+{by}%"), MOD_CRAFTED, MOD_CRAFTED).tooltip(tip(format!("Raised by its {} quality", b.item.catalyst.unwrap_or("")))))))
     };
     if let Some(at) = l.at {
-        let (me, menu, holds) = (u.me.clone(), u.clone(), b.held());
+        let (me, menu, holds, puts, tell) = (u.me.clone(), u.clone(), b.held(), u.puts(at), u.tell.clone());
+        let full = puts.is_some();
         let row = row.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(ca(0xffffff, 0.06)))
-            .on_click(move |_, _, cx| { cx.stop_propagation(); let _ = me.update(cx, |this: &mut CraftWindow, cx| if holds { this.slam(Some(at), cx) } else { this.show_mod(at, cx) }); })
-            .on_mouse_down(MouseButton::Right, move |e, _, cx| { cx.stop_propagation(); mod_menu(&menu, at, e, cx) })
+            .on_click(move |_, _, cx| { cx.stop_propagation(); if let Some(puts) = &puts { if let Some((rev, new)) = puts { tell(crate::feature::Do::On(*rev, Edit::Replace(at, new.data.clone(), new.comes))) } return } let _ = me.update(cx, |this: &mut CraftWindow, cx| if holds { this.slam(Some(at), cx) } else { this.show_mod(at, cx) }); })
+            .on_mouse_down(MouseButton::Right, move |e, _, cx| if !full { cx.stop_propagation(); mod_menu(&menu, at, e, cx) })
             .map(|d| if m.unique { d } else { drag::target(u, d, at) });
         let flash = match l.change { Change::New => Some((ca(0x8fe08a, 0.35), 1100)), Change::Rerolled => Some((ca(0xffd84a, 0.3), 900)), _ => None };
         // A roll being set is a step each time: it doesn't flash at every one.
@@ -169,6 +172,7 @@ fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
     let empty = m.unrevealed || m.mark.as_ref().is_some_and(|k| k.kind != Mark::Upgrade);
     // "Desecrated Modifiers cannot be Fractured" (keywords.json).
     let (locks, turns) = (!empty && (m.fractured || !m.desecrated), !empty && (data.is_some() || m.lines.iter().any(|l| !rolls(with_range(l)).is_empty())));
+    let swaps = !m.fractured && !i.finished() && !i.mirrored && i.rarity != Rarity::Unique;
     let (u, fractured) = (u.clone(), m.fractured);
     let title = if m.unrevealed { format!("Unrevealed Desecrated {}", if m.side == Gen::Prefix { "Prefix" } else { "Suffix" }) } else if let (true, Some(k)) = (empty, &m.mark) { mark_label(k) } else { m.lines.iter().map(|l| clean(l)).collect::<Vec<_>>().join(" / ") };
     let popups = u.popups.clone();
@@ -182,7 +186,9 @@ fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
         }));
         let top = div().flex().flex_col().gap(px(5.)).px(px(6.)).pt(px(4.)).pb(px(6.)).border_b_1().border_color(LINE).child(line(&title))
             .when(tiers.len() > 1, |d| d.child(div().flex().items_start().gap(px(6.)).child(small("Tier:")).child(chips.flex_1())));
-        let mut all = vec![entry("Remove it", act(ModEdit::Remove)).sign('\u{f00d}').into()];
+        let mut all = vec![];
+        if swaps { let me = u.me.clone(); all.push(entry("Replace with…", on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.replace_with(at, cx)); })).sign('\u{f362}').into()) }
+        all.push(entry("Remove it", act(ModEdit::Remove)).sign('\u{f00d}').into());
         if locks { all.push(entry(if fractured { "Remove the fracture" } else { "Fracture it (keeps it through rerolls)" }, act(ModEdit::Fracture)).sign(if fractured { '\u{f09c}' } else { '\u{f023}' }).into()) }
         if turns {
             all.push(entry("Reroll its numbers", act(ModEdit::Reroll)).sign('\u{f522}').into());
@@ -223,29 +229,40 @@ fn number(label: &str, base: Option<String>, now: String, ink: Rgba) -> Div {
     let label: SharedString = format!("{label}: ").into();
     div().flex().flex_none().items_center().child(div().text_color(FAINT).whitespace_nowrap().child(label).pr(px(4.))).children(base.map(|b| div().flex().child(div().num(MD).semibold().text_color(FG).child(b)).child(div().px(px(4.)).text_color(FAINT).child("→")))).child(div().num(MD).semibold().text_color(ink).child(now))
 }
-fn weapon_lines(u: &U) -> Vec<Div> {
-    let Numbers { weapon: Some(s), .. } = &u.b.numbers else { return vec![] };
+/// How much more or less it is, after a number.
+fn differs(d: Div, by: f64, text: String) -> Div { d.when(by != 0., |r| r.child(div().placed("differs").pl(px(5.)).num(SM).semibold().text_color(if by > 0. { UP } else { DOWN }).child(format!("{}{text}", if by > 0. { "+" } else { "" })))) }
+/// `tried`: its numbers with a mod replaced, shown in place of its own; `could`: all it could come to.
+fn weapon_lines(u: &U, tried: Option<&Numbers>, could: &[Numbers]) -> Vec<Div> {
+    let Numbers { weapon: Some(own), .. } = &u.b.numbers else { return vec![] };
+    let s = tried.and_then(|n| n.weapon.as_ref()).unwrap_or(own);
     let bare = u.b.numbers_bare.weapon.as_ref();
     let was = |now: &str, then: Option<String>| then.filter(|t| t != now);
     let hit = |h: (f64, f64)| format!("{}-{}", num(h.0), num(h.1));
+    let mid = |h: Option<(f64, f64)>| h.map_or(0., |h| (h.0 + h.1) / 2.);
     let ink = |changed: bool| if changed { MOD_CRAFTED } else { FG };
     let mut out: Vec<Div> = Damage::ALL.into_iter().filter_map(|d| {
-        let now = hit(s.damage[d as usize]?);
+        let at = d as usize;
+        if own.damage[at].is_none() && !could.iter().any(|n| n.weapon.as_ref().is_some_and(|w| w.damage[at].is_some())) { return None }
+        let now = s.damage[at].map_or("0".into(), hit);
         let ink = match d { Damage::Physical => ink(s.changed[0]), Damage::Fire => c(0xff7a52), Damage::Cold => c(0x6cc0ff), Damage::Lightning => c(0xffd84a), Damage::Chaos => c(0xd77bff) };
-        Some(number(&format!("{} Damage", d.name()), was(&now, bare.filter(|_| d == Damage::Physical).and_then(|b| b.damage[0]).map(hit)), now, ink))
+        let by = mid(s.damage[at]) - mid(own.damage[at]);
+        Some(differs(number(&format!("{} Damage", d.name()), was(&now, bare.filter(|_| d == Damage::Physical).and_then(|b| b.damage[0]).map(hit)), now, ink), by, num(by)))
     }).collect();
     let crit = |v: f64| format!("{}%", to_fixed(v, 2));
-    out.push(number(if u.poe2 { "Critical Hit Chance" } else { "Critical Strike Chance" }, was(&crit(s.crit), bare.map(|b| crit(b.crit))), crit(s.crit), ink(s.changed[1])));
+    out.push(differs(number(if u.poe2 { "Critical Hit Chance" } else { "Critical Strike Chance" }, was(&crit(s.crit), bare.map(|b| crit(b.crit))), crit(s.crit), ink(s.changed[1])), s.crit - own.crit, crit(s.crit - own.crit)));
     let aps = |v: f64| to_fixed(v, 2);
-    out.push(number("Attacks per Second", was(&aps(s.aps), bare.map(|b| aps(b.aps))), aps(s.aps), ink(s.changed[2])));
+    out.push(differs(number("Attacks per Second", was(&aps(s.aps), bare.map(|b| aps(b.aps))), aps(s.aps), ink(s.changed[2])), s.aps - own.aps, aps(s.aps - own.aps)));
     out
 }
-fn defence_lines(u: &U) -> Vec<Div> {
-    let Some(d) = &u.b.numbers.defence else { return vec![] };
-    (0..3).filter(|k| d[*k] != 0.).map(|k| {
+fn defence_lines(u: &U, tried: Option<&Numbers>, could: &[Numbers]) -> Vec<Div> {
+    let Some(own) = &u.b.numbers.defence else { return vec![] };
+    let tried = tried.and_then(|n| n.defence.as_ref());
+    let d = tried.unwrap_or(own);
+    let was = if tried.is_some() { Some(own) } else { u.b.before.as_ref().and(u.b.numbers_before.defence.as_ref()) };
+    (0..3).filter(|k| own[*k] != 0. || could.iter().any(|n| n.defence.is_some_and(|d| d[*k] != 0.))).map(|k| {
         let base = u.b.numbers_bare.defence.map(|b| b[k]).filter(|b| *b != d[k]).map(num);
-        let by = u.b.before.as_ref().and(u.b.numbers_before.defence).map_or(0., |b| d[k] - b[k]);
-        number(NAMES[k], base, num(d[k]), MOD_CRAFTED).when(by != 0., |r| r.child(div().pl(px(5.)).num(SM).semibold().text_color(if by > 0. { UP } else { DOWN }).child(format!("{}{}", if by > 0. { "+" } else { "" }, num(by)))))
+        let by = was.map_or(0., |b| d[k] - b[k]);
+        differs(number(NAMES[k], base, num(d[k]), MOD_CRAFTED), by, num(by))
     }).collect()
 }
 fn sockets(u: &U) -> Option<Div> {
@@ -274,10 +291,11 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let fresh = |now: bool| now && before.is_some();
     let new_line = |id: &'static str, on: bool| on.then(|| div().absolute().inset_0().with_animation((id, b.rev), Animation::new(Duration::from_millis(1100)), |d, t| d.bg(ca(0x8fe08a, 0.35 * (1. - t)))));
     let lit = |d: Div, id: &'static str, on: bool| d.relative().children(new_line(id, on));
+    let (tried, could) = (u.tried(), u.could());
     let mut first = true;
     let mut block = || section(std::mem::take(&mut first), i.rarity, u.poe2);
     let numbers = block().child(div().text_color(FAINT).child(i.class.to_string())).when(i.quality != 0, |d| d.child(lit(number(&i.catalyst.map_or("Quality".into(), |w| format!("Quality ({w} Modifiers)")), None, format!("+{}%", i.quality), MOD_CRAFTED), "new-quality", before.is_some_and(|p| p.quality != i.quality || p.catalyst != i.catalyst))))
-        .children(weapon_lines(u)).children(defence_lines(u)).children(sockets(u).map(|d| lit(d, "new-sockets", before.is_some_and(|p| p.sockets != i.sockets))));
+        .children(weapon_lines(u, tried.as_ref(), &could)).children(defence_lines(u, tried.as_ref(), &could)).children(sockets(u).map(|d| lit(d, "new-sockets", before.is_some_and(|p| p.sockets != i.sockets))));
     let level = block().child(lit(number("Item Level", None, i.level.to_string(), FG), "new-level", before.is_some_and(|p| p.level != i.level)));
     let own = (!b.implicits.is_empty() || i.enchant.is_some() || !i.anoints.is_empty()).then(|| block()
         .children(i.anoints.iter().map(|a| div().relative().text_center().text_color(MOD_ENCHANT).children(new_line("new-anoint", fresh(before.is_some_and(|p| !p.anoints.contains(a))))).child(div().flex().gap(px(4.)).child("Allocates").child(div().text_color(GOLD_HI).children(word(|| a.clone())).child(a.clone())))))
@@ -308,12 +326,14 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
         block().child(div().placed("open").flex().gap(px(16.)).child(side(Gen::Prefix, "P")).child(side(Gen::Suffix, "S")).tooltip(tip(format!("Open: {} · {}", of(b.free.prefix, "prefix"), of(b.free.suffix, "suffix")))))
     });
     let one = |v: f64| to_fixed(v, 1);
-    let foot = b.numbers.weapon.as_ref().map(|s| {
+    let foot = b.numbers.weapon.as_ref().map(|own| {
+        let new = tried.as_ref().and_then(|n| n.weapon.as_ref());
+        let s = new.unwrap_or(own);
         let says = |label: &'static str, v: f64| div().flex().items_center().gap(px(4.)).child(label).child(div().num(SM).semibold().text_color(FG).child(one(v)));
         let after = hovered(u).and_then(|r| b.numbers.weapon.as_ref().and(b.base.numbers.with(i, &stat_lines(i, &b.runes, Some(r))).weapon)).map(|n| div().num(SM).semibold().text_color(if n.dps >= s.dps { UP } else { DOWN }).child(format!("→ {}", one(n.dps))));
-        let by = before.and(b.numbers_before.weapon.as_ref()).map(|p| s.dps - p.dps).filter(|d| d.abs() >= 0.05);
+        let by = before.and(b.numbers_before.weapon.as_ref()).filter(|_| new.is_none()).map(|p| s.dps - p.dps).filter(|d| d.abs() >= 0.05);
         div().relative().flex().flex_none().flex_wrap().justify_center().gap_x(px(12.)).px(px(8.)).py(px(4.)).border_t_1().border_color(dim(edge, 0.3)).body(SM).text_color(DIM)
-            .child(says("Physical", s.pdps)).child(says("Elemental", s.edps + s.cdps)).child(says("DPS", s.dps).children(after))
+            .child(says("Physical", s.pdps)).child(says("Elemental", s.edps + s.cdps)).child(says("DPS", s.dps).children(after).map(|d| if new.is_some() { differs(d, s.dps - own.dps, one(s.dps - own.dps)) } else { d }))
             .children(by.map(|by| div().absolute().right(px(6.)).top(px(-6.)).num(SM).bold().text_color(if by > 0. { UP } else { DOWN }).child(format!("{}{} DPS", if by > 0. { "+" } else { "" }, one(by)))
                 .with_animation(("dps", b.rev), Animation::new(Duration::from_millis(1400)), |d, t| if t >= 1. { d.hidden() } else { d.opacity(if t < 0.2 { t * 5. } else { (1. - t) * 1.25 }).mt(px(6. - 24. * t)) })))
     });

@@ -12,6 +12,7 @@ mod picked;
 mod setup;
 mod sockets;
 mod sources;
+mod ways;
 
 pub use lab_gems::{LabGemsIcon, LabGemsWindow};
 use crate::bench::{Bench, View};
@@ -75,8 +76,12 @@ struct Own {
     on_use: bool,
     /// The icon of the rail whose menu is open.
     menu: Option<crate::Str>,
-    /// The mod dragged from the lists.
+    /// The mod in hand from the lists, and the one on the item under it, by its place.
     drag: Option<drag::Drag>,
+    aim: Option<usize>,
+    /// "Replace with…": the mod on the item the lists are for, by its place, and the one under the mouse there.
+    place: Option<usize>,
+    new: Option<drag::New>,
     /// The corrupting currency whose results are listed, when it isn't the one in hand.
     block: Option<&'static str>,
     /// The rows that exclude the one under the mouse.
@@ -90,6 +95,12 @@ struct Own {
     level: Option<i32>,
     /// The left column's width while it's dragged.
     left: Option<f32>,
+}
+
+impl Own {
+    /// Nothing of the lists' is in hand, and they show everything again.
+    fn put_down(&mut self) { (self.drag, self.aim, self.place, self.new) = (None, None, None, None) }
+    fn replaces(&self) -> bool { self.place.is_some() || self.drag.as_ref().is_some_and(|d| d.picked) }
 }
 
 /// What every part of the window is drawn from.
@@ -143,8 +154,9 @@ pub struct CraftWindow {
     focus: FocusHandle,
     seen: bool,
     own: Rc<Own>,
-    /// The item's `rev` and `run` as last drawn.
+    /// The item's `rev` and `run` as last drawn, and whether a currency was on the mouse.
     was: (u64, u64),
+    held: bool,
     search: Entity<Field>,
     notable: Entity<Field>,
     start: setup::Start,
@@ -187,10 +199,10 @@ impl CraftWindow {
                 cx.notify();
             }),
             // Back in the game, a pinned one has nothing in hand any more.
-            cx.observe_window_activation(w, |this, w, _| if !w.is_window_active() && this.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held) { this.feature.act(Do::Drop) }),
+            cx.observe_window_activation(w, |this, w, cx| if !w.is_window_active() { this.put_down(cx); if this.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held) { this.feature.act(Do::Drop) } }),
             cx.subscribe(&notable, |_, _, e: &FieldEvent, cx| if let FieldEvent::Changed = e { cx.notify() }),
         ];
-        CraftWindow { at, feature, focus: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
+        CraftWindow { at, feature, focus: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
             split: None, menu_on: None, menu_turn: 0, rests: 0, left: ScrollHandle::new(), main: ScrollHandle::new(), sides: [ScrollHandle::new(), ScrollHandle::new()], steps: ScrollHandle::new(), runes: ScrollHandle::new(), _heard: heard }
     }
     /// What there is to show, unless you have just gone to the other game.
@@ -201,11 +213,15 @@ impl CraftWindow {
         let Some(s) = self.state() else { return };
         if self.seen && !s.shown { self.feature.act(Do::Shown(true)) }
         let Some(b) = &s.bench else { self.slam = None; return };
+        // A currency on the mouse takes the place of a mod in hand.
+        if b.held && !std::mem::replace(&mut self.held, b.held) && self.own.replaces() { Rc::make_mut(&mut self.own).put_down() }
+        self.held = b.held;
         if self.was == (b.rev, b.run) { return }
         let new = self.was.1 != b.run;
         self.was = (b.rev, b.run);
         let own = Rc::make_mut(&mut self.own);
-        (own.row, own.rune, own.outcome, own.level, own.clashes, own.drag) = (None, None, None, None, None, None);
+        (own.row, own.rune, own.outcome, own.level, own.clashes) = (None, None, None, None, None);
+        own.put_down();
         self.steps.scroll_to_item(b.at);
         if new { self.slam = None; own.open.clear(); own.flash = None; own.outcomes.clear(); own.block = None; for h in self.sides.iter().chain([&self.main, &self.left]) { h.set_offset(point(px(0.), px(0.))) } }
         // The wheel turned on while the last one was set.
@@ -269,6 +285,26 @@ impl CraftWindow {
             let _ = this.update(cx, |this, cx| if this.own.flash.as_ref().is_some_and(|f| f.1 == turn) { Rc::make_mut(&mut this.own).flash = None; cx.notify() });
         }).detach();
         cx.notify();
+    }
+
+    /// The lists for what can go in place of a mod.
+    fn replace_with(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(s) = self.state() else { return };
+        let Some(side) = s.bench.as_ref().and_then(|b| b.item.mods.get(at)).map(|m| m.side) else { return };
+        self.feature.act(Do::View(View::Mods));
+        let part = crate::focus::Part::Side(side);
+        if !s.folds.part(&part) { self.feature.act(Do::Fold(crate::feature::Fold::Part(part))) }
+        self.search.update(cx, |f, cx| f.set("", cx));
+        self.sides[(side == Gen::Suffix) as usize].set_offset(point(px(0.), px(0.)));
+        let own = Rc::make_mut(&mut self.own);
+        own.put_down();
+        (own.words, own.filter, own.place) = (vec![], None, Some(at));
+        cx.notify();
+    }
+    fn put_down(&mut self, cx: &mut Context<Self>) -> bool {
+        let any = self.own.replaces();
+        if any { Rc::make_mut(&mut self.own).put_down(); cx.notify() }
+        any
     }
 
     /// The bar between the two columns.
@@ -368,16 +404,18 @@ impl Body for CraftWindow {
         json!({ "wmTitle": "Craft", "wmFlags": ["hide-on-blur"], "pinned": false, "anchor": { "pos": "cc", "x": 50, "y": 50 }, "moved": true, "hotkey": "Alt + C", "action": null, "omens": [], "lastBase": null, "lastLevel": null })
     }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
-        Head { hotkey: self.state().and_then(|s| s.hotkey.clone()), keys: vec![("1 to 9", "Pick up a currency"), ("Space", "Use what is in hand"), ("Ctrl + Z", "Undo a step"), ("Ctrl + Y", "Redo it"), ("Escape", "Put the currency down")], ..Head::default() }
+        Head { hotkey: self.state().and_then(|s| s.hotkey.clone()), keys: vec![("1 to 9", "Pick up a currency"), ("Space", "Use what is in hand"), ("Ctrl + Z", "Undo a step"), ("Ctrl + Y", "Redo it"), ("Escape", "Put down what is in hand")], ..Head::default() }
     }
     fn shown(&mut self, on: bool, cx: &mut Context<Self>) {
         self.seen = on;
         self.feature.act(Do::Shown(on));
         self.slam = None;
+        if !on { self.put_down(cx); }
         self.hear();
         cx.notify();
     }
-    fn back_out(&mut self, _: &mut Window, _: &mut Context<Self>) -> bool {
+    fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.put_down(cx) { return true }
         let held = self.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held);
         if held { self.feature.act(Do::Drop) }
         held
@@ -404,7 +442,7 @@ impl Render for CraftWindow {
         let Some(s) = self.state() else { return root.into_any_element() };
         if self.seen && s.phase == Phase::Empty && s.bases.is_none() && s.why.is_none() { return root.child(skeleton("craft-loads", 6)).into_any_element() }
         // Let go of, wherever that was.
-        if self.own.drag.is_some() && !cx.has_active_drag() { Rc::make_mut(&mut self.own).drag = None }
+        if self.own.drag.as_ref().is_some_and(|d| !d.picked) && !cx.has_active_drag() { let own = Rc::make_mut(&mut self.own); (own.drag, own.aim) = (None, None) }
         let key = || s.hotkey.as_deref().map(keys);
         let Some(u) = self.parts(cx) else {
             let says = |text: SharedString| div().flex().flex_wrap().items_center().justify_center().gap(px(5.)).body(MD).text_color(DIM).child(text);
@@ -418,7 +456,9 @@ impl Render for CraftWindow {
         let held = u.b.held && u.b.pick.is_some();
         let (in_hand, drawn) = self.in_hand(&u.b, w, cx);
         // The item's rows show none under what is held; what can be picked still does.
-        if held { w.quiet_tooltips() }
+        let mod_in_hand = u.picked().map(|d| self.at_mouse(self.mouse, 14.).child(d.of.face()));
+        let drawn = drawn || mod_in_hand.is_some();
+        if held || mod_in_hand.is_some() { w.quiet_tooltips() }
         let picks = u.b.pick.is_some();
         // A jewel's texts go by its base.
         let class = if u.b.item.class.contains("Jewel") { u.b.item.base.as_str().into() } else { u.b.item.class.clone() };
@@ -427,10 +467,10 @@ impl Render for CraftWindow {
         root.child(page)
             .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| { this.mouse = e.position; if drawn { cx.notify() } }))
             // Anywhere on the window it lets go. With empty hands the click is the window's own.
-            .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, w, cx| if picks && !typing(w) { cx.stop_propagation(); this.feature.act(Do::LetGo) }))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, w, cx| if this.put_down(cx) { cx.stop_propagation() } else if picks && !typing(w) { cx.stop_propagation(); this.feature.act(Do::LetGo) }))
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.feature.act(Do::Step(-1)) }))
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Forward), cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.feature.act(Do::Step(1)) }))
-            .children(in_hand).children(self.used()).into_any_element()
+            .children(in_hand).children(mod_in_hand).children(self.used()).into_any_element()
     }
 }
 /// A box on the right: its head stays, what is in it scrolls.
