@@ -1,0 +1,1 @@
+- PoE 2, Expedition Solver: Alt + Q on an imprisoned monster's label shows what each essence sells for, the total, and whether a Vaal Orb pays on average. The next click puts it away.

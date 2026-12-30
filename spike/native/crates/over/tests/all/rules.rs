@@ -88,3 +88,39 @@ fn expedition_as_today() {
     for l in some("lists", |i| i % 4 == 0) { assert_eq!(rumour::rate(l[0].as_array().unwrap().iter().map(|t| t.as_str().unwrap())).1.map_or(-1, |i| i as i64), l[1].as_i64().unwrap(), "{l}") }
     for p in some("prices", |_| true) { assert_eq!(rune::best_price(p[0].as_array().unwrap().iter().map(|p| p.as_f64())), p[1].as_f64(), "{p}") }
 }
+
+/// Prices of 30 December 2026: a Vaal Orb 3.89 ex, the four corruption-only ones 180 on average.
+#[test]
+fn poe2_essences() {
+    use woke_over::rules::essence2::{Tier, Traded, Verdict, match_line, rate, says_corrupted};
+    let name = |l: &str| match_line(l).map(|e| e.name);
+    for (line, is) in [
+        ("Greater Essence of Ice", Some("Greater Essence of Ice")), ("Essence of Ice", Some("Essence of Ice")), ("Greatcr Essence of the lnfinite", Some("Greater Essence of the Infinite")),
+        ("x Lesser Essence of Opulenoe .", Some("Lesser Essence of Opulence")), ("Perfect Essence of Haste", Some("Perfect Essence of Haste")), ("Essence of Hysteria", Some("Essence of Hysteria")),
+        ("Essence of the Breach", Some("Essence of the Breach")), ("Imprisoned Monster", None), ("Extra Fire Damage", None), ("Hinders Nearby Enemies", None),
+    ] { assert_eq!(name(line).as_deref(), is, "{line}") }
+    assert!(says_corrupted("Corruptcd") && !says_corrupted("Corrupted Blood on Hit"));
+
+    let greater = [("Opulence", 29.19), ("Haste", 9.79), ("Ruin", 5.59), ("Command", 4.19), ("the Infinite", 3.12), ("Abrasion", 1.81), ("Insulation", 1.49), ("Seeking", 1.48), ("Grounding", 1.25), ("Thawing", 1.09), ("Electricity", 0.82), ("Sorcery", 0.55), ("the Body", 0.48), ("Enhancement", 0.46), ("Alacrity", 0.41), ("Ice", 0.33), ("Flames", 0.28), ("Battle", 0.15), ("the Mind", 0.1)];
+    let price = |n: &str| {
+        if let Some((_, p)) = greater.iter().find(|(k, _)| n == format!("Greater Essence of {k}")) { return Some(Traded { chaos: *p, vol: Some(5.) }) }
+        let (chaos, vol) = match n { "Vaal Orb" => (3.89, 9.), "Essence of Horror" => (444.7, 769.), "Essence of Hysteria" => (224., 321.), "Essence of Insanity" => (35.6, 14.), "Essence of Delirium" => (15.7, 5.), "Lesser Essence of Alacrity" => (73.8, 0.43), _ => return None };
+        Some(Traded { chaos, vol: Some(vol) })
+    };
+    let of = |names: &[&str], corrupted| rate(&names.iter().map(|n| match_line(n).unwrap()).collect::<Vec<_>>(), corrupted, &price, 1.);
+    let cheap = of(&["Greater Essence of the Mind", "Greater Essence of Battle", "Greater Essence of Ice"], false);
+    assert_eq!(cheap.verdict, Some(Verdict::Vaal));
+    assert!((cheap.total.unwrap() - 0.58).abs() < 1e-9 && (cheap.gain.unwrap() - 1.99).abs() < 0.05, "{cheap:?}");
+    let dear = of(&["Greater Essence of Opulence", "Greater Essence of Haste"], false);
+    assert!(dear.verdict == Some(Verdict::Open) && (dear.gain.unwrap() + 12.6).abs() < 0.2, "{dear:?}");
+    assert_eq!(of(&["Greater Essence of Ice", "Greater Essence of Battle"], false).verdict, Some(Verdict::Even));
+    // Corrupted already, by the word or by what it holds.
+    assert_eq!(of(&["Greater Essence of Ice"], true).verdict, Some(Verdict::Done));
+    assert_eq!(of(&["Greater Essence of Ice", "Essence of Horror"], false).verdict, Some(Verdict::Done));
+    // A few odd trades of a Lesser one: it counts as its Greater. One with no price: no word.
+    let few = of(&["Lesser Essence of Alacrity"], false);
+    assert_eq!(few.rows[0].map(|c| (c.chaos, c.said)), Some((0.41, Some(73.8))));
+    let unknown = of(&["Greater Essence of Ice", "Perfect Essence of Ice"], false);
+    assert_eq!((unknown.total, unknown.verdict), (Some(0.33), None));
+    assert_eq!(match_line("Essence of the Abyss").unwrap().tier, Tier::None);
+}

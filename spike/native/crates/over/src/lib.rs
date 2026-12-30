@@ -6,6 +6,8 @@ mod essence;
 mod expedition;
 #[doc(hidden)]
 pub mod look;
+#[cfg(test)]
+mod pictures;
 mod popup;
 pub mod prices;
 /// Its window counts with them too (crates/reads), so the two can't disagree.

@@ -1,0 +1,5 @@
+# What `node tools/check.mjs` draws: name | screenshot | what its essences are called instead, in order.
+# PoE 2's names on PoE 1's labels: there is no screenshot of an imprisoned monster in PoE 2 yet.
+over-p2-essences-open | essence-real-17 | Greater Essence of Opulence, Greater Essence of Haste
+over-p2-essences-vaal | essence-real-18 | Greater Essence of the Mind, Greater Essence of Battle
+over-p2-essences-done | essence-real-20 | Lesser Essence of Alacrity, Essence of Horror, Greater Essence of Ice

@@ -32,7 +32,7 @@ worker, `map-scan.ts`, `tree-overlay.ts`, `atlas-shot.ts` and `unid-art.ts` do.
 | Window | Ops |
 | --- | --- |
 | Essence scan (PoE 1) | `ocr-check` `essence-scan-start` `-stop` `-reread` `-status` `-auto-start` `-auto-stop` `-once` |
-| Expedition Solver (PoE 2) | `ocr-check` `runeshape-scan-start` `-stop` `-reread` `-status` `-auto-start` `-auto-stop` `-cursor` `-tooltip` `-area` |
+| Expedition Solver (PoE 2) | `ocr-check` `runeshape-scan-start` `-stop` `-reread` `-status` `-auto-start` `-auto-stop` `-cursor` `-tooltip` `-area`. A single `-start` or a `-reread` with `essences: true` also reads imprisoned monsters' labels, only when none of the panels is there |
 | Sessions, death recap (PoE 1) | `area-mods-read` |
 | Unidentified uniques (both) | `unid-art-guess`: puts the likeliest first, always gives them all back |
 | Tree and atlas overlays (both) | `tree-overlay-points` `-fit` `-stop` `-tip`, `atlas-overlay-points` `-fit` `-stop` |

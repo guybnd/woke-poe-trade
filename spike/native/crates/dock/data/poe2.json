@@ -720,6 +720,17 @@
    "show": false
   },
   {
+   "id": "poe2-essence-alt-q",
+   "since": "2.0.7",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-runeshape-scan",
+   "name": "Expedition Solver",
+   "note": "New: Alt + Q on an essence monster prices its essences and says whether to Vaal it",
+   "show": false
+  },
+  {
    "id": "icon-row-picks",
    "since": "2.0.7",
    "games": [
@@ -1449,6 +1460,11 @@
    "name": "",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
    "fa": "fa-hammer"
+  },
+  "woke-runeshape-scan": {
+   "name": "",
+   "art": "/images/runeshape/power.png",
+   "fa": "fa-gem"
   },
   "settings": {
    "name": "",
