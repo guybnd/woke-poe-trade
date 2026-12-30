@@ -198,9 +198,9 @@ impl Monster {
 }
 fn said(v: Verdict, s: &Sources) -> (&'static str, Rgba, Option<AnyElement>, &'static str) {
     match v {
-        Verdict::Vaal => ("Vaal", CORRUPT, (s.icon)("Vaal Orb").map(|url| picture_or(&url, 16., || div().into_any_element())), "On average a Vaal Orb pays here. Most often it does nothing or rerolls them all; 1% makes a Greater one a Horror, Hysteria, Delirium or Insanity. The odds are players' counts, not the game's own."),
-        Verdict::Open => ("Open", UP, Some(picture("essence.png", 16.)), "Open it as it is: on average a Vaal Orb loses here. The odds are players' counts, not the game's own."),
-        Verdict::Even => ("Even", FG, None, "On average a Vaal Orb changes less than an Exalted Orb here. The odds are players' counts, not the game's own."),
+        Verdict::Vaal => ("Vaal", CORRUPT, (s.icon)("Vaal Orb").map(|url| picture_or(&url, 16., || div().into_any_element())), "A Vaal Orb pays here on average: 1% turn a Greater one into Horror, Hysteria, Delirium or Insanity. Odds as players counted them."),
+        Verdict::Open => ("Open", UP, Some(picture("essence.png", 16.)), "Open it as it is: on average a Vaal Orb loses here. Odds as players counted them."),
+        Verdict::Even => ("Even", FG, None, "On average a Vaal Orb changes less than an Exalted Orb here. Odds as players counted them."),
         Verdict::Done => ("Done", FAINT, None, "Already corrupted"),
     }
 }
