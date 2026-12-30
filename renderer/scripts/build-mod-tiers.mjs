@@ -117,7 +117,7 @@ export async function loadEssences (game) {
 }
 
 // RePoE's influence tag suffix -> the file's section name.
-const INFLUENCES = { shaper: 'shaper', elder: 'elder', crusader: 'crusader', eyrie: 'redeemer', basilisk: 'hunter', adjudicator: 'warlord' }
+export const INFLUENCES = { shaper: 'shaper', elder: 'elder', crusader: 'crusader', eyrie: 'redeemer', basilisk: 'hunter', adjudicator: 'warlord' }
 // Sections RePoE can't place on gear: kept from the previous file.
 export const CARRIED = ['delve', 'incursion']
 

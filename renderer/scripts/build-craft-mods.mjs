@@ -26,11 +26,14 @@
 //       "guessed weight" place, so both files read the same.)
 //     essence: [gen, family, level, text, essence]
 //     desecrated: [] (PoE 2 only; kept so both files read the same)
+//     bases: [[base names], [[place in mods, weight]]], where that isn't the most
+//       of the kind: only a Bone Ring rolls the minion mods. 0: it can't roll it.
+//     influence: { shaper: rows like mods }, what each influence adds to the pool.
 import { catalystTypes } from './catalyst-types.mjs'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CLASSES, JEWEL_KINDS, load, loadEssences, modText, sources } from './build-mod-tiers.mjs'
+import { CLASSES, INFLUENCES, JEWEL_KINDS, load, loadEssences, modText, sources } from './build-mod-tiers.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/craft-mods.json')
@@ -79,37 +82,52 @@ export function buildCraftMods (src, essences = []) {
       if (armour && !b.tags.includes(armour)) continue
       if (base && b.name !== base) continue
       const k = [...b.tags].sort().join(',')
-      if (!tagSets.some(t => t.k === k)) tagSets.push({ k, tags: new Set([...b.tags, cls.toLowerCase().replace(/ /g, '_')]) })
+      const same = tagSets.find(t => t.k === k)
+      if (same) same.names.push(b.name)
+      else tagSets.push({ k, names: [b.name], tags: new Set([...b.tags, cls.toLowerCase().replace(/ /g, '_')]) })
     }
-    const rolled = []
-    for (const [id, m] of plain) {
-      if (m.domain !== domain) continue
-      const weight = Math.max(0, ...tagSets.map(t => spawn(m, t.tags)))
-      if (weight <= 0) continue
-      const text = modText(src, m.stats ?? [], m.grants_effects)
-      if (!text) continue
-      rolled.push({ id, m, weight, text })
+    // The mods bases with these tags roll, and the game's own rows of them. `most`: of the weights each has it with.
+    const rows = (most, sets) => {
+      const rolled = []
+      for (const [id, m] of plain) {
+        if (m.domain !== domain) continue
+        const weight = most(sets.map(t => spawn(m, t.tags)))
+        if (weight <= 0) continue
+        const text = modText(src, m.stats ?? [], m.grants_effects)
+        if (!text) continue
+        rolled.push({ id, m, weight, text })
+      }
+      // Tiers: rank by level within the mod type and side, highest first.
+      const ladders = new Map()
+      for (const r of rolled) {
+        const k = `${r.m.generation_type}|${r.m.type ?? r.id}`
+        const list = ladders.get(k) ?? []
+        list.push(r)
+        ladders.set(k, list)
+      }
+      const tierOf = new Map()
+      for (const list of ladders.values()) {
+        const levels = [...new Set(list.map(r => r.m.required_level || 1))].sort((a, b) => b - a)
+        for (const r of list) tierOf.set(r, [levels.indexOf(r.m.required_level || 1) + 1, levels.length])
+      }
+      const list = rolled.map(r => {
+        const [tier, tiers] = tierOf.get(r)
+        types.add(textId(r.text), r.m.implicit_tags)
+        return [r.m, r.m.generation_type === 'prefix' ? 1 : 2, wordId((r.m.groups ?? []).join('+')), r.m.required_level || 1, textId(r.text), wordId(r.m.name || ''), r.weight, tier, tiers, ...(blockTags(r.m) ? [0, blockTags(r.m)] : [])]
+      })
+      // Prefixes first, then by family and level: a stable, readable file.
+      list.sort((a, b) => a[1] - b[1] || words[a[2]].localeCompare(words[b[2]]) || a[3] - b[3])
+      return { mods: list.map(r => r.slice(1)), of: list.map(r => r[0]) }
     }
-    // Tiers: rank by level within the mod type and side, highest first.
-    const ladders = new Map()
-    for (const r of rolled) {
-      const k = `${r.m.generation_type}|${r.m.type ?? r.id}`
-      const list = ladders.get(k) ?? []
-      list.push(r)
-      ladders.set(k, list)
+    const { mods, of } = rows(sets => Math.max(0, ...sets), tagSets)
+    const bases = tagSets.map(t => [t.names.sort(), of.flatMap((m, i) => { const w = spawn(m, t.tags); return w === mods[i][5] ? [] : [[i, w]] })])
+      .filter(b => b[1].length).sort((a, b) => a[0][0].localeCompare(b[0][0]))
+    const influence = {}
+    for (const [suffix, name] of Object.entries(INFLUENCES)) {
+      // An influenced item gains its class's influence tag ("2h_sword_shaper"); the elevated tiers don't roll on it.
+      const tag = domain === 'item' && src.item_classes[cls]?.influence_tags?.find(t => t.endsWith(`_${suffix}`))
+      if (tag) influence[name] = rows(sets => sets[0], [{ tags: new Set([tag]) }]).mods
     }
-    const tierOf = new Map()
-    for (const list of ladders.values()) {
-      const levels = [...new Set(list.map(r => r.m.required_level || 1))].sort((a, b) => b - a)
-      for (const r of list) tierOf.set(r, [levels.indexOf(r.m.required_level || 1) + 1, levels.length])
-    }
-    const mods = rolled.map(r => {
-      const [tier, tiers] = tierOf.get(r)
-      types.add(textId(r.text), r.m.implicit_tags)
-      return [r.m.generation_type === 'prefix' ? 1 : 2, wordId((r.m.groups ?? []).join('+')), r.m.required_level || 1, textId(r.text), wordId(r.m.name || ''), r.weight, tier, tiers, ...(blockTags(r.m) ? [0, blockTags(r.m)] : [])]
-    })
-    // Prefixes first, then by family and level: a stable, readable file.
-    mods.sort((a, b) => a[0] - b[0] || words[a[1]].localeCompare(words[b[1]]) || a[2] - b[2])
     const essence = []
     for (const e of essences) {
       const id = e.mods[cls]
@@ -120,7 +138,7 @@ export function buildCraftMods (src, essences = []) {
       types.add(textId(text), m.implicit_tags)
       essence.push([m.generation_type === 'prefix' ? 1 : 2, wordId((m.groups ?? []).join('+')), m.required_level || 1, textId(text), wordId(e.name)])
     }
-    classes[key] = { cls, tag: armour ? `${armour}_armour` : '', mods, essence, desecrated: [] }
+    classes[key] = { cls, tag: armour ? `${armour}_armour` : '', mods, essence, desecrated: [], ...(bases.length ? { bases } : {}), ...(Object.keys(influence).length ? { influence } : {}) }
   }
   return { texts, words, types: types.list(), classes }
 }

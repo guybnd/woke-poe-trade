@@ -40,6 +40,8 @@ pub struct ItemMod {
     pub unscalable: bool,
     /// The catalyst type its copy shows it raised by ("— 20% Increased").
     pub typed: Option<&'static str>,
+    /// Picked to stay for this press ("1 Prefix Modifier cannot be changed").
+    pub stays: bool,
     pub fractured: bool,
     pub crafted: bool,
     pub desecrated: bool,
@@ -55,7 +57,7 @@ pub struct ItemMod {
 }
 impl ItemMod {
     pub fn new(side: Gen) -> ItemMod {
-        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], unscalable: false, typed: None, fractured: false, crafted: false, desecrated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
+        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], unscalable: false, typed: None, stays: false, fractured: false, crafted: false, desecrated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
     }
 }
 
@@ -261,7 +263,7 @@ impl CraftItem {
     /// Each mod with the data's it is, and that one's tier: the card, the lists and the rolls then say the same.
     pub fn matched(mut self, pool: &ModPool) -> CraftItem {
         for m in &mut self.mods {
-            if m.name.is_empty() { continue }
+            if m.name.is_empty() || m.data.is_some() { continue }
             if let Some(d) = pool.find(&m.name, m.side, m.tier, &m.lines) { m.tier = Some(d.tier); m.data = Some(d) } else if let Some(d) = pool.essence_mod(m.side, &m.lines) { m.data = Some(Arc::new(d)) }
         }
         self

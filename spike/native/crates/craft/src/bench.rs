@@ -134,6 +134,7 @@ pub struct Bench {
     pub vial: Option<&'static str>,
     /// No weights are known for this kind of item.
     pub odds_unknown: bool,
+    /** Its mods' weights are worked out from like kinds' (a sword's). */ pub estimated: bool,
     /// The held orb's grade ("II"), or its level ("L50"), for the rows it's too high for.
     pub grade: String,
     pub rolls: Vec<RollRow>,
@@ -329,7 +330,7 @@ impl Bench {
             let said = format!("{} desecrated{} mods{}", from.len() - normal, if normal > 0 { format!(" and {normal} own") } else { String::new() }, m.veil.as_ref().and_then(|v| v.lord).map_or(String::new(), |l| format!(" ({l} only)")));
             let text = match &f.well {
                 _ if from.is_empty() => "Nothing in the data fits this unrevealed modifier.".into(),
-                Some(w) => format!("Keep one. From {said}, each as likely (odds unpublished).{}", if w.draws > 1 { format!(" Rerolled {}×; the game allows one.", w.draws - 1) } else { String::new() }),
+                Some(w) => format!("Keep one. From {said}: one or more desecrated, the rest by weight (players' counts).{}", if w.draws > 1 { format!(" Rerolled {}×; the game allows one.", w.draws - 1) } else { String::new() }),
                 None => format!("This {} comes from {said}.", m.side.word()),
             };
             Well { text, left: i.mods.iter().filter(|m| m.unrevealed).count(), any: !from.is_empty(), shown: f.well }
@@ -345,6 +346,7 @@ impl Bench {
             can_use: out.as_ref().is_some_and(|o| usable(i, &o.action, o)),
             omens: action.map_or(vec![], |a| omens_for(a, i).into_iter().map(|o| (o, f.omens_on.iter().any(|n| n == o.name))).collect()),
             slots: sides(|g| Slots { used: use_[g], limit: lim[g] }), free: room,
+            estimated: p.estimated(),
             odds_unknown: !p.weighted() && !out.as_ref().is_some_and(Outcome::has_chances),
             blood: if mods { f.blood.to_vec() } else { vec![] },
             vial: action.filter(|a| a.mark == Some(Mark::Blood)).and_then(|a| a.vial),

@@ -5,7 +5,7 @@ use crate::engine::INFUSED;
 use crate::implicits::ImplicitRoll;
 use crate::item::CraftItem;
 use crate::rail::rail_for;
-use crate::sim::{CorruptOutcome, CorruptShape, each, second_enchants, vaal_outcomes};
+use crate::sim::{CorruptOutcome, CorruptShape, became, each, infuse_corrupts, second_enchants, vaal_outcomes};
 use crate::special::SpecialData;
 use crate::text::pct;
 use woke_core::Game;
@@ -36,12 +36,19 @@ pub fn outcomes_of(op: Op, i: &CraftItem, x: &With) -> Vec<CorruptOutcome> {
             out.push(CorruptOutcome::new("arch-destroy", "The item is destroyed"));
             out
         }
-        Op::Siphon => one("siphon", "After its kills: a random modifier gone, the others' numbers up, to 10% past their best", vec![]),
-        Op::Infuse => vec![CorruptOutcome::new("infuse", "Quality up 1 or 2%, to 10% past its maximum at most"), CorruptOutcome::new("infuse-corrupt", "Corrupted, with no more quality")],
+        Op::Siphon => one("siphon", "After its kills: a random modifier down a tier, the others' numbers up, to 10% past their best", vec![]),
+        Op::Infuse => {
+            let p = infuse_corrupts(i);
+            let mut out = vec![CorruptOutcome { chance: Some(1. - p), ..CorruptOutcome::new("infuse", "Quality up 1 or 2%, to 10% past its maximum at most") }];
+            if p > 0. { out.push(CorruptOutcome { chance: Some(p), ..CorruptOutcome::new("infuse-corrupt", "Corrupted, with no more quality") }) }
+            out
+        }
         Op::Volatile => vec![CorruptOutcome::new("multiply", "Each modifier's values ×0.78–1.22, by players' reports"), CorruptOutcome::new("arch-destroy", "The item is destroyed")],
         Op::Chance => {
             let any = x.does == Some(Does::AnyUnique);
             let mut out = if x.chances.is_empty() { vec![] } else { one("unique", if any { "Becomes a random unique of its item class" } else { "Becomes a unique with its base" }, x.chances.to_vec()) };
+            let (all, by) = became(x.chances);
+            for o in &mut out { o.chances = by.clone(); if !any { o.chance = Some(all) } }
             if !any || out.is_empty() { out.push(if x.does == Some(Does::Spare) { CorruptOutcome::new("none", "Nothing: the omen keeps the item") } else { CorruptOutcome::new("arch-destroy", "The item is destroyed") }) }
             out
         }
@@ -59,9 +66,9 @@ pub fn unique_blocks(i: &CraftItem, x: &With) -> Vec<CorruptBlock> {
     let mut out = vec![];
     if !i.locked() {
         let outcomes = outcomes_of(Op::Corrupt, i, x);
-        out.push(vaal(format!("each {} · odds not published", pct(each(&outcomes))), outcomes));
+        out.push(vaal(if outcomes.iter().any(|o| o.chance.is_some()) { "odds not published".into() } else { format!("each {} · odds not published", pct(each(&outcomes))) }, outcomes));
         for a in rail_for(i, actions(i.game)).into_iter().filter(|a| a.op == Op::Volatile || (a.op == Op::Infuse && (i.top_quality()..i.top_quality() + INFUSED).contains(&i.quality))) {
-            out.push(CorruptBlock { currency: &a.name, badge: if a.op == Op::Infuse { "Infuser" } else { "Volatile" }, note: "odds not published".into(), outcomes: outcomes_of(a.op, i, x) });
+            out.push(CorruptBlock { currency: &a.name, badge: if a.op == Op::Infuse { "Infuser" } else { "Volatile" }, note: if a.op == Op::Infuse { "by players' counts" } else { "odds not published" }.into(), outcomes: outcomes_of(a.op, i, x) });
         }
     }
     if !i.corrupted { return out }
@@ -89,7 +96,7 @@ pub fn held(op: Option<Op>, i: &CraftItem, x: &With) -> Held {
         badge: match its { Op::Architect => "Architect", Op::Cultivate => "Cultivation", Op::Sacrifice => "Sacrifice", Op::Siphon => "Siphoner", Op::Infuse => "Infuser", Op::Volatile => "Volatile", Op::Chance => "Chance", _ => "Vaal" },
         what: if architect && op != Some(its) { "an Architect's Orb" } else if its == Op::Corrupt && i.locked() { "a Vaal Orb" } else { "it" },
         each: if architect { 0.5 } else { each(&outcomes) },
-        why: if architect { "GGG publishes no odds: guides give half and half." } else if outcomes.len() == 1 { "The only thing it can do." } else if its == Op::Chance { "The odds aren't published: half and half here." } else { "Vaal outcome odds aren't published: each counts as equally likely." },
+        why: if architect { "GGG publishes no odds: guides give half and half." } else if outcomes.len() == 1 { "The only thing it can do." } else if its == Op::Chance { "An estimate from players' counts: 42 in 908 for a common unique, 1 in 3,492 for a Headhunter. GGG publishes none." } else if its == Op::Infuse { "From players' counts: no corruption at its maximum quality, then 5% more for each 1% past it." } else { "Vaal outcome odds aren't published: each counts as equally likely, and one that does nothing here as no change." },
         outcomes,
     }
 }
@@ -102,7 +109,7 @@ pub fn word(id: &str) -> Option<(&'static str, Tone)> {
         "none" => ("same", Tone::Same), "enchant" | "enchants" | "headhunter" | "arch-enchant" => ("enchant", Tone::Enchant), "implicit" => ("implicit", Tone::Enchant),
         "reroll" | "brick" => ("reroll", Tone::Values), "loses" => ("modifier", Tone::Values), "multiply" | "siphon" => ("values", Tone::Values), "socket" => ("socket", Tone::Socket), "sockets" => ("sockets", Tone::Socket),
         "unique" | "other" => ("unique", Tone::Unique), "infuse-corrupt" => ("corrupted", Tone::Destroyed),
-        "quality" | "infuse" => ("quality", Tone::Quality), "to-rare" => ("rare", Tone::Rare), "arch-destroy" => ("destroyed", Tone::Destroyed),
+        "quality" | "flask" | "infuse" => ("quality", Tone::Quality), "to-rare" => ("rare", Tone::Rare), "arch-destroy" => ("destroyed", Tone::Destroyed),
         _ => return None,
     })
 }

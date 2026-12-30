@@ -190,6 +190,7 @@ fn blood(u: &U) -> AnyElement {
             .child(lines(&x.text).flex_1()).child(pill(from(x).then(|| 1. / many as f64)))
     }))).into_any_element()
 }
+fn estimated() -> impl IntoElement { tag(DIM).placed("estimated").child("estimated").tooltip(tip("No weights are published or measured for this kind of item: these are worked out from similar kinds.")) }
 
 fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
     let (b, list, slots) = (&u.b, &u.b.lists[g], u.b.slots[g]);
@@ -199,9 +200,9 @@ fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
     let per = b.outcome.as_ref().filter(|o| o.has_chances()).and(b.action()).map(short_name);
     let ink = |full: bool, k: Rgba| if full { dim(k, 0.6) } else { k };
     let note = (!rows.is_empty()).then(|| div().flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(DIM).map(|d| match &per {
-        Some(name) => d.child(format!("chance per {name}")),
+        Some(name) => d.child(format!("chance per {name}")).when(b.estimated, |d| d.child(estimated())),
         None if b.odds_unknown => d.child(tag(DIM).placed("odds-unknown").child("odds unknown").tooltip(tip("No spawn weights are known for this kind of item, so Craft can't say how likely each mod is. Every mod that fits can still roll."))),
-        None => d.child("share of the pool").child(help("share-help", "Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room.")),
+        None => d.when(b.estimated, |d| d.child(estimated())).child("share of the pool").child(help("share-help", "Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room.")),
     }));
     let head = head_bar(div().placed(SharedString::from(format!("side-{}", g.word()))), LG).bg(HEAD_GROUND).cursor(woke_ui::cursors::ROW).hover(|s| s.text_color(GOLD_HI)).reach().on_click(u.click(move || Do::Fold(fold.clone())))
         .child(caret(open)).child(div().text_color(ink(slots.full(), GOLD)).child(plural(g))).child(grow()).children(note)

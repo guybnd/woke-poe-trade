@@ -387,10 +387,10 @@ fn corrupting_poe2() {
     assert!(b.corrupting.outcomes.iter().any(|o| o.id == "none"));
     let b = d.hand("omen", Do::Omen("Omen of Corruption"), |b| b.omens.iter().any(|o| o.1));
     assert!(b.corrupting.outcomes.iter().all(|o| o.id != "none"));
-    // Corrupted, a Vaal Siphoner takes one of its modifiers.
+    // Corrupted, a Vaal Siphoner takes none of its modifiers away.
     let b = until_pressed(&mut d, "vaal", |b| b.item.mods.len() > 1);
     let mods = b.item.mods.len();
-    assert_eq!(until_pressed(&mut d, "siphon", |_| true).item.mods.len(), mods - 1);
+    assert_eq!(until_pressed(&mut d, "siphon", |_| true).item.mods.len(), mods);
     // An Essence of Insanity's belt gains two enchantments, and only that.
     d.h.act(Do::Start("Heavy Belt".into(), 82));
     d.until("belt", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Heavy Belt"));

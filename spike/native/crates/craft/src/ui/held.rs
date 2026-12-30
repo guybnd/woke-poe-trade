@@ -8,7 +8,7 @@ use crate::corrupting::{Tone, word};
 use crate::divine::RollRow;
 use crate::feature::{Do, Fold};
 use crate::pool::Gen;
-use crate::sim::CorruptOutcome;
+use crate::sim::{CorruptOutcome, chance_of};
 use crate::text::pct;
 use gpui::{AnyElement, App, Div, Rgba, ScrollHandle, SharedString, Window, div, prelude::*, px, relative};
 use woke_net::js::{num, to_fixed};
@@ -32,7 +32,8 @@ fn outcomes(u: &U, all: &[CorruptOutcome], badge: &'static str, of: Option<&'sta
             .on_hover(u.over(|o| &mut o.outcome, id)).when_some(lists, |d, c| d.cursor(woke_ui::cursors::ROW).on_click(u.own_click(move |o| { o.outcomes.insert((c, id), !open); })))
             .when(of.is_some(), |d| d.child(if lists.is_some() { caret(open) } else { div().flex_none().w(px(13.)) }))
             .child(div().flex().flex_none().w(wide(80.)).child(tag(ink).child(word(id).map_or(badge, |w| w.0))))
-            .child(div().flex().flex_wrap().flex_1().min_w_0().items_center().gap(px(8.)).child(o.label.clone()).when(lists.is_some(), |d| d.child(small(each(o)))));
+            .child(div().flex().flex_wrap().flex_1().min_w_0().items_center().gap(px(8.)).child(o.label.clone()).when(lists.is_some(), |d| d.child(small(each(o)))))
+            .when(all.len() > 1 && all.iter().any(|o| o.chance.is_some()), |d| d.child(div().flex_none().num(SM).text_color(DIM).child(pct(chance_of(all, o)))));
         div().flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).child(row)
             .when(open, |d| d.child(div().flex().flex_col().ml(px(26.)).mr(px(8.)).mb(px(8.)).px(px(8.)).py(px(4.)).bg(ca(0, 0.35)).border_1().border_color(LINE).rounded(px(2.)).children(o.list.iter().enumerate().map(|(k, e)| div().flex().items_center().gap(px(8.)).py(px(2.)).body(SM).when(k > 0, |d| d.border_t_1().border_color(ROW_LIT)).child(div().flex_1().min_w_0().map(|d| if id == "unique" { d.child(name_of(("turns", k), e)) } else { d.child(line(&one_line(e))) })).children(o.chances.get(k).map(|p| div().flex_none().num(SM).text_color(DIM).child(pct(*p))))))))
             .into_any_element()
@@ -91,7 +92,7 @@ pub fn boxes(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) ->
     if shown.is_empty() { shown.push(small(if !lists.is_empty() { "Nothing here with this search." } else if has("implicit") { "No known list of the implicits it can give this item." } else if has("sac") { "It has no corruption enchantment to upgrade." } else if h.badge == "Chance" { "No unique it can become has this base." } else { "None known for this item." }).into_any_element()) }
     let count = if let [one] = lists[..] { Some(head_note(each(one), SM)) } else { None };
     pair("craft-sides", w, cx, [
-        scrolls("outcomes", title(format!("What {} can do", h.what)).child(head_note(if h.each == 1. { "always".into() } else { format!("each {}", pct(h.each)) }, SM)).child(help("each-why", h.why)).into_any_element(), &scroll[0], [group(false).children(outcomes(u, &h.outcomes, h.badge, None)).into_any_element()]).into_any_element(),
+        scrolls("outcomes", title(format!("What {} can do", h.what)).child(head_note(if h.outcomes.len() == 1 { "always".into() } else if h.outcomes.iter().any(|o| o.chance.is_some()) { "estimated".into() } else { format!("each {}", pct(h.each)) }, SM)).child(help("each-why", h.why)).into_any_element(), &scroll[0], [group(false).children(outcomes(u, &h.outcomes, h.badge, None)).into_any_element()]).into_any_element(),
         scrolls("vaal-list", title(what).children(count).into_any_element(), &scroll[1], shown).into_any_element(),
     ])
 }

@@ -467,7 +467,7 @@ impl Craft {
                 let from = well_choices(&i, &base.pool, v).len();
                 let next = reveal(&i, v, m, &mut dice);
                 let again = match well.draws - 1 { 0 => String::new(), 1 => ", after 1 reroll".into(), n => format!(", after {n} rerolls") };
-                let (note, odds) = (format!("Revealed {}", next.mods[v].lines.join(" / ")), format!("Kept 1 of {} shown, from {from} possible (each as likely){again}", well.three.len()));
+                let (note, odds) = (format!("Revealed {}", next.mods[v].lines.join(" / ")), format!("Kept 1 of {} shown, from {from} possible{again}", well.three.len()));
                 self.push(Step { note, odds, ..first_step(next, "Reveal", String::new()) });
             }
             Edit::Roll { at, line, k, value } => {
@@ -710,7 +710,7 @@ impl Craft {
                 let from = well_choices(&i, &base.pool, v);
                 if from.is_empty() { return false }
                 let mut dice = self.rnd.dice();
-                self.well = Some(WellDraw { three: draw_reveal(from, &mut dice), draws: self.well.as_ref().map_or(0, |w| w.draws) + 1 });
+                self.well = Some(WellDraw { three: draw_reveal(from, &base.pool, &mut dice), draws: self.well.as_ref().map_or(0, |w| w.draws) + 1 });
                 // A click on one of the last three isn't on these.
                 self.rev += 1;
             }

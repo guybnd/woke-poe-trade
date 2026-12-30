@@ -53,6 +53,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { modText, sources } from './build-mod-tiers.mjs'
 import { catalystTypes } from './catalyst-types.mjs'
+import { fillWeights } from './poe2-weights.mjs'
 
 // Mods.GenerationType: prefix and suffix.
 const PREFIX = 1
@@ -301,7 +302,7 @@ const pool = () => {
  * @param {(kind: string) => Map<string, number | null> | null} [weights]
  *   mod id (or "name|level") -> weight, or null when poe2db can't say; the
  *   whole map null when there's no page. A mod not in the map has no weight.
- * @returns {{ texts: string[], words: string[], types: [string, number[]][], classes: Record<string, any>, guessed: number, missing: string[], modIds: Record<string, string[]> }}
+ * @returns {{ texts: string[], words: string[], types: [string, number[]][], classes: Record<string, any>, guessed: number, missing: string[], modIds: Record<string, string[]>, needs: Record<string, number[]> }}
  */
 export function buildPoe2ModTiers (raw, weights = () => null) {
   // A gem's quality wording ("...Efficiency", not "...Efficiency of Skills") is never a mod's.
@@ -340,10 +341,15 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
   const modIds = {}
   let guessed = 0
   const missing = []
+  const needs = {}
   for (const [kind, def] of Object.entries(KINDS)) {
     const want = def.tag ? def.tag.split(',') : []
     const kindBases = raw.bases.filter(b => (def.classIds ? def.classIds.includes(b.cls) : b.cls === def.cls) && (!def.base || b.name === def.base) && want.every(t => b.tags.includes(t)) && !(def.without && b.tags.includes(def.without)))
     if (!kindBases.length) { if (!def.optional) missing.push(kind); continue }
+    // The kind's share of Str, Dex and Int, over all its bases.
+    const sum = [0, 1, 2].map(i => kindBases.reduce((n, b) => n + (b.needs?.[i] ?? 0), 0))
+    const total = sum[0] + sum[1] + sum[2]
+    if (total) needs[kind] = sum.map(n => n / total)
     const tagSets = []
     for (const b of kindBases) {
       const k = `${b.domain}|${[...b.tags].sort().join(',')}`
@@ -420,7 +426,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     modIds[kind] = [...new Set([...[...mods, ...essence, ...alloy, ...desecrated, ...otherworldly].map(r => ids.get(r)), ...poolIds])]
     classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, ...(not.length ? { not } : {}), essence, desecrated, ...(otherworldly.length ? { otherworldly } : {}), ...(pools.length ? { pools } : {}), ...(alloy.length ? { alloy } : {}) }
   }
-  return { texts: texts.list, words: words.list, types: types.list(), classes, guessed, missing, modIds }
+  return { texts: texts.list, words: words.list, types: types.list(), classes, guessed, missing, modIds, needs }
 }
 
 // poe2db's weights for one kind: its page's mods by id (where the link still
@@ -524,6 +530,8 @@ async function main () {
     classes: built.classes
   }
 
+  const filled = fillWeights(file, built.needs, template, kind => !!KINDS[kind].weightsFrom)
+
   if (previous) {
     const report = compare(previous, file)
     if (process.argv.includes('--report')) writeFileSync(process.argv[process.argv.indexOf('--report') + 1], JSON.stringify(report, null, 1))
@@ -543,7 +551,7 @@ async function main () {
   const out = JSON.stringify(file)
   mkdirSync(dirname(OUT), { recursive: true })
   writeFileSync(OUT, out + '\n')
-  console.log(`${Object.keys(file.classes).length} kinds, ${rows} tiers, ${built.guessed} weights borrowed, ${file.texts.length} texts, ${out.length} bytes -> ${OUT} (${fetched} poe2db pages fetched)`)
+  console.log(`${Object.keys(file.classes).length} kinds, ${rows} tiers, ${built.guessed} weights borrowed, ${filled} worked out, ${file.texts.length} texts, ${out.length} bytes -> ${OUT} (${fetched} poe2db pages fetched)`)
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main()
