@@ -81,7 +81,7 @@ fn card(mods: &Mods, g: &Group, others: &[String]) -> Card {
     let also = if others.is_empty() { String::new() } else { format!(" · also {}{}", others.iter().take(3).cloned().collect::<Vec<_>>().join(", "), if others.len() > 3 { format!(" +{}", others.len() - 3) } else { String::new() }) };
     let text = tiers[0].text;
     let line = re!(r"\(-?[0-9.]+--?[0-9.]+\)|[0-9]+(?:\.[0-9]+)?").replace_all(text, "#").replace('\n', " / ");
-    let page = match &*g.kind { "Cannons" => "Crossbows", "Bucklers_str_dex" => "Shields_str_dex", k => k };
+    let page = match &*g.kind { "Cannons" => "Crossbows", "Bucklers_str_dex" => "Shields_str_dex", k => k.strip_suffix("_str_int_dex").unwrap_or(k) };
     let mut c = Card::new(format!("poe2-mod-tiers|{}|{small}|{}", g.kind, g.line), "Mod tiers", line, format!("{side} · {} · {place}{also}", count(tiers.len(), "tier")), "fas fa-layer-group")
         .title(text.replace('\n', " / ")).section(Section::table(Table::new(&head[..4 + weighted as usize], rows)).label(format!("{side} tiers on {place}")));
     if weighted { c = c.section(Section::line(format!("Chance: how often a new {small} on an item level {LEVEL} {place} is this tier, by poe2db's weights. ~ uses the next tier's weight, as this one's isn't known."))) }

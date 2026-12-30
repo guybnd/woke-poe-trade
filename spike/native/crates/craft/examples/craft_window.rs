@@ -403,6 +403,18 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     p.hand("the Ancients", |r| r.click("omen-Omen of the Ancients"), |b| b.omens.iter().any(|o| o.1));
     p.makes("chance", |r| r.click("use"));
     p.r.shot("chance-after");
+    // A flux on a ring with three resistances: the ones it can turn are marked.
+    p.copy(include_str!("../../../../../testing/fixtures/poe2/RareRingResLife.txt"));
+    p.hand("a flux", |r| r.click("orb-flux-chaos"), |b| b.held);
+    p.r.shot("flux-held");
+    p.makes("turned", |r| r.click("use"));
+    p.r.shot("flux-after");
+    // An exceptional base from the strip: 30% quality and three sockets.
+    p.h.act(Do::Start("Grand Regalia".into(), 82));
+    p.until("a regalia", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Grand Regalia" && b.steps.len() == 1));
+    p.makes("30%", |r| r.click("quality-set-30"));
+    p.makes("three sockets", |r| r.click("sockets-set-3"));
+    p.r.shot("exceptional");
 }
 pub fn main() {
     let mut args = std::env::args().skip(1);

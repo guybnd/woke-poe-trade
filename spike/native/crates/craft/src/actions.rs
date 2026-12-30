@@ -26,6 +26,7 @@ pub enum Op {
     /** Vaal Siphoner: a corrupted rare's mod gone, the others' numbers up. */ Siphon,
     /** A Vaal Infuser: quality past 20%, or the item is corrupted. */ Infuse,
     /** Volatile Vaal Orb (PoE 1): a unique's numbers past their range, or it's destroyed. */ Volatile,
+    /** A flux: a random resistance modifier turned into its element's. */ Flux,
     /** An essence, alloy or Liquid Emotion: its own mod. */ Essence,
     /** An abyssal bone: an unrevealed desecrated mod. */ Desecrate,
     /** Orb of Chance (PoE 2): a Normal item becomes a unique of its base, or is destroyed. */ Chance,
@@ -70,11 +71,13 @@ pub struct Action {
     pub vial: Option<&'static str>,
     /// The Altered Collarbone: the otherworldly mods too.
     pub otherworldly: bool,
+    /// A flux's element: "Fire".
+    pub element: Option<&'static str>,
     pub text: Str,
 }
 impl Action {
     pub fn new(game: Game, id: &str, name: &str, group: Group, takes: &'static [Rarity], op: Op, text: &str) -> Action {
-        Action { id: id.into(), name: name.into(), game, group, takes, op, becomes: None, count: None, rolls: None, min_level: None, min_mods: None, max_level: None, classes: None, mark: None, vial: None, otherworldly: false, text: text.into() }
+        Action { id: id.into(), name: name.into(), game, group, takes, op, becomes: None, count: None, rolls: None, min_level: None, min_mods: None, max_level: None, classes: None, mark: None, vial: None, otherworldly: false, element: None, text: text.into() }
     }
     /// "exalt:greater" is "exalt", "bone:ancient-rib" is "bone": what omens go by.
     pub fn family(&self) -> &str { if self.op == Op::Desecrate { "bone" } else { self.id.split(':').next().unwrap_or("") } }
@@ -133,6 +136,9 @@ fn poe2() -> Vec<Action> {
         other("cultivate", "Vaal Cultivation Orb", &[Unique], Op::Cultivate, "Replaces up to 2 modifiers on a Corrupted Vaal Unique; replaces other Uniques with a Corrupted Unique of the same Item Class"),
         Action { classes: Some(Classes { are: JEWELLERY, have: &[] }), ..other("siphon", "Vaal Siphoner", &[Rare], Op::Siphon, "Once a Corrupted Rare Jewellery item has its kills: siphons a random modifier and improves the others' values") },
     ]);
+    for (name, element, from) in [("Blazing", "Fire", "Cold or Lightning"), ("Chilling", "Cold", "Fire or Lightning"), ("Crackling", "Lightning", "Fire or Cold"), ("Void", "Chaos", "Fire, Cold or Lightning")] {
+        out.push(Action { element: Some(element), ..other(&format!("flux-{}", element.to_lowercase()), &format!("{name} Flux"), &[Magic, Rare], Op::Flux, &format!("Transforms a random {from} Resistance modifier into an equivalent {element} Resistance modifier")) });
+    }
     for (id, name, are, have, what) in [("arcanist", "Vaal Arcanist's Infuser", &[CASTER][..], &[][..], "a Wand, Staff or Sceptre"), ("armourer", "Vaal Armourer's Infuser", &[WORN], &[], "an Armour"), ("blacksmith", "Vaal Blacksmith's Infuser", &[MARTIAL], BLADES, "a Martial Weapon")] {
         out.push(Action { classes: Some(Classes { are, have }), ..other(&format!("infuse-{id}"), name, ALL, Op::Infuse, &format!("Improves the quality of {what} past its maximum, up to 30%, with a chance of Corrupting it")) });
     }

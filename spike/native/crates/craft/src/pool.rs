@@ -32,6 +32,8 @@ struct Gear {
     tag: String,
     // Side, family, level, text, name, weight, tier, tiers, guessed, tags (1 attack, 2 caster).
     mods: Vec<Vec<f64>>,
+    // A base's own tags, and the mods those keep off it, by their place: "no_cold_spell_mods" on a Volatile Wand.
+    #[serde(default)] not: Vec<(String, Vec<usize>)>,
     // Side, family, level, text, essence.
     #[serde(default)] essence: Vec<Vec<f64>>,
     // Side, family, level, text, name, tier, tiers.
@@ -162,7 +164,25 @@ pub struct ModPool {
 pub fn same(m: &ItemMod, of: &Arc<CraftMod>) -> bool { m.data.as_ref().is_some_and(|d| Arc::ptr_eq(d, of)) }
 
 impl ModPool {
-    pub fn new(kind: &str, file: &ModFile) -> ModPool {
+    pub fn new(kind: &str, file: &ModFile) -> ModPool { ModPool::of_base(kind, file, &[], false) }
+    /// As a base with these tags has it: without what they keep off it. `rings`: with a ring's mods
+    /// too (a Grasping Mail: "Can roll Ring Modifiers").
+    pub fn of_base(kind: &str, file: &ModFile, tags: &[String], rings: bool) -> ModPool {
+        let mut own = ModPool::read(kind, file, tags);
+        if rings {
+            let ring = ModPool::read("Rings", file, &[]);
+            let more = |own: &mut Vec<Arc<CraftMod>>, ring: Vec<Arc<CraftMod>>| for m in ring { if !own.iter().any(|x| x.side == m.side && x.name == m.name && x.family == m.family && x.text == m.text) { own.push(m) } };
+            more(&mut own.mods, ring.mods);
+            more(&mut own.desecrated, ring.desecrated);
+            // One order for all of them.
+            let mut all: Vec<Str> = own.all().map(|m| m.text.clone()).collect::<HashSet<_>>().into_iter().collect();
+            all.sort_by(|a, b| woke_base::names::by_name(a, b));
+            let place: HashMap<Str, u32> = all.into_iter().zip(0..).collect();
+            for m in own.mods.iter_mut().chain(&mut own.desecrated).chain(&mut own.unlocked).chain(&mut own.otherworldly) { *m = Arc::new(CraftMod { place: place[&m.text], ..(**m).clone() }) }
+        }
+        own
+    }
+    fn read(kind: &str, file: &ModFile, tags: &[String]) -> ModPool {
         let File { texts, words, .. } = &file.file;
         let gear = file.gear(kind);
         let at = |m: &[f64], i: usize| m.get(i).copied().unwrap_or(0.);
@@ -170,7 +190,8 @@ impl ModPool {
         let made = |m: &Vec<f64>| CraftMod::new(word(m, 4), Gen::of(m[0]), word(m, 1), m[2] as i32, texts[m[3] as usize].clone());
         let tiered = |m: &Vec<f64>, i: usize| CraftMod { tier: at(m, i) as i32, tiers: at(m, i + 1) as i32, ..made(m) };
         let list = |of: fn(&Gear) -> &Vec<Vec<f64>>| gear.into_iter().flat_map(move |g| of(g));
-        let mut mods: Vec<CraftMod> = list(|g| &g.mods).map(|m| CraftMod { weight: m[5], guessed: at(m, 8) != 0., attack: at(m, 9) as u8 & 1 != 0, caster: at(m, 9) as u8 & 2 != 0, ..tiered(m, 6) }).collect();
+        let off: HashSet<usize> = gear.into_iter().flat_map(|g| &g.not).filter(|n| n.0.split(',').all(|t| tags.iter().any(|x| x == t))).flat_map(|n| n.1.iter().copied()).collect();
+        let mut mods: Vec<CraftMod> = list(|g| &g.mods).enumerate().filter(|m| !off.contains(&m.0)).map(|(_, m)| CraftMod { weight: m[5], guessed: at(m, 8) != 0., attack: at(m, 9) as u8 & 1 != 0, caster: at(m, 9) as u8 & 2 != 0, ..tiered(m, 6) }).collect();
         let mut desecrated: Vec<CraftMod> = list(|g| &g.desecrated).map(|m| tiered(m, 5)).collect();
         let mut otherworldly: Vec<CraftMod> = list(|g| &g.otherworldly).map(|m| tiered(m, 5)).collect();
         let mut unlocked: Vec<CraftMod> = list(|g| &g.pools).map(|m| CraftMod { weight: 1., pool: Some(word(m, 7)), ..tiered(m, 5) }).collect();

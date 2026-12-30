@@ -561,6 +561,10 @@ fn clicks_past_the_rules() {
     d.h.act(Do::Rarity(Rarity::Magic));
     let b = d.until("magic", |s| s.bench.as_ref().is_some_and(|b| b.item.rarity == Rarity::Magic)).bench.clone().unwrap();
     assert_eq!(b.item.sockets, 0);
+    // The strip sets a number of them at once, and an exceptional base's quality.
+    assert_eq!(d.item("two", Do::Sockets(2)).item.sockets, 2);
+    d.h.act(Do::Sockets(-3));
+    assert_eq!((d.item("30%", Do::Quality(30)).item.quality, d.bench().item.sockets), (30, 2));
 }
 
 /// A fractured mod Craft's lists don't know, as a belt's "bonuses gained from right Equipped Ring", changed by hand.
@@ -670,4 +674,49 @@ fn starts_in_the_middle_once() {
     d.h.act(Do::Shown(true));
     d.until("bases", |s| s.bases.is_some());
     assert_eq!(entry(&d)["anchor"], own);
+}
+
+/// A base's own limits: a fire wand has no cold mods, a Grasping Mail has a ring's, the Grand pieces have a list.
+/// And a flux: a resistance becomes its element's, at the same tier.
+#[test]
+fn bases_and_fluxes() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    let start = |d: &mut Desk, base: &str| {
+        d.until("bases", |s| s.bases.is_some());
+        d.h.act(Do::Start(base.into(), 82));
+        d.until("the base", |s| s.bench.as_ref().is_some_and(|b| b.item.base == base && b.steps.len() == 1)).bench.clone().unwrap()
+    };
+    let mut says = |base: &str| -> Vec<String> { start(&mut d, base); d.bench().base.pool.mods.iter().map(|m| m.words.to_string()).collect() };
+    let has = |l: &[String], w: &str| l.iter().any(|x| x.contains(w));
+    let (fire, plain) = (says("Volatile Wand"), says("Attuned Wand"));
+    assert!(has(&fire, "all Fire Spell Skills") && !has(&fire, "all Cold Spell Skills") && has(&plain, "all Cold Spell Skills"));
+    let (mail, grand) = (says("Grasping Mail"), says("Grand Regalia"));
+    assert!(has(&mail, "increased Cast Speed") && !has(&grand, "increased Cast Speed") && has(&mail, "to Spirit"));
+    for b in ["Grand Visage", "Grand Cuisses", "Grand Manchettes"] { assert!(says(b).len() > 100, "{b}") }
+    // Its own mods keep their chance next to the ring's.
+    start(&mut d, "Grasping Mail");
+    let b = d.bench();
+    let of = |w: &str| b.base.pool.mods.iter().find(|m| m.words.contains(w)).unwrap().clone();
+    assert!(of("to Spirit").weight > 0. && of("to Fire Resistance").weight > 0. && of("increased Armour, Evasion").weight > 0.);
+    // A ring's Evasion isn't the armour's.
+    let evasion = |family: &str| { let m = b.base.pool.mods.iter().find(|m| &*m.family == family && m.text.ends_with(" to Evasion Rating") && !m.text.contains("\n")).unwrap(); let i = b.item.with(vec![woke_craft::item::ItemMod { data: Some(m.clone()), lines: vec!["+50 to Evasion Rating".into()], ..woke_craft::item::ItemMod::new(m.side) }]); b.numbers(&i, None).defence.unwrap()[1] };
+    assert!(evasion("BaseLocalDefences") > evasion("IncreasedEvasionRating"));
+
+    use woke_craft::engine::fluxed;
+    use woke_craft::item::ItemMod;
+    start(&mut d, "Ruby Ring");
+    let b = d.bench();
+    let pool = &b.base.pool;
+    let find = |el: &str, tier: i32| pool.mods.iter().find(|m| m.tier == tier && m.words.ends_with(&format!("to {el} Resistance"))).unwrap().clone();
+    let with = |of: &[(&str, i32)]| b.item.with(of.iter().map(|(el, tier)| { let m = find(el, *tier); ItemMod { data: Some(m.clone()), ..ItemMod::new(m.side) } }).collect());
+    let to = |of: &[(&str, i32)], el: &str| fluxed(&with(of), pool, 0, el).map(|m| m.text.to_string());
+    assert_eq!(to(&[("Cold", 1)], "Fire").as_deref(), Some("+(41-45)% to Fire Resistance"));
+    assert_eq!(to(&[("Cold", 1)], "Chaos").as_deref(), Some("+(24-27)% to Chaos Resistance"));
+    assert_eq!(to(&[("Cold", 4)], "Chaos").as_deref(), Some("+(16-19)% to Chaos Resistance"));
+    // One an essence added counts by its numbers.
+    let greater = pool.essences.iter().find(|e| &*e.text == "+(31-35)% to Fire Resistance").unwrap();
+    let own = b.item.with(vec![ItemMod { data: Some(Arc::new(greater.as_mod(greater.side))), ..ItemMod::new(greater.side) }]);
+    assert_eq!(fluxed(&own, pool, 0, "Cold").map(|m| m.text.to_string()).as_deref(), Some("+(31-35)% to Cold Resistance"));
+    assert_eq!((to(&[("Fire", 1)], "Fire"), to(&[("Cold", 1), ("Fire", 3)], "Fire")), (None, None));
 }

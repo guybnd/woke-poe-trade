@@ -1,7 +1,6 @@
 //! What the sockets can hold: a rune under the mouse shows on the item (CraftSockets.vue).
 use super::U;
 use super::bits::*;
-use crate::edits::MAX_SOCKETS;
 use crate::feature::{Do, Edit, Fold};
 use crate::focus::Part;
 use crate::item::Rarity;
@@ -39,7 +38,7 @@ pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut Ap
     if !u.poe2 || !(i.sockets > 0 || (!b.runes.is_empty() && can_socket(&i.class))) { return None }
     let fold = if scroll.is_some() { Fold::Part(Part::Sockets) } else { Fold::UniqueSockets };
     let open = u.s.folds.open(&fold);
-    let (free, max) = (free_sockets(i), b.steps[0].item.sockets.max(MAX_SOCKETS));
+    let (free, max) = (free_sockets(i), b.most_sockets());
     let (less, more) = (!i.locked() && free > 0, !i.locked() && i.sockets < max);
     let head = head_bar(div().placed("sockets-head"), LG).when(!open, |d| d.border_color(NONE)).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.text_color(GOLD_HI)).on_click(u.click(move || Do::Fold(fold.clone()))).child(caret(open)).child("Socketed").child(grow())
         .child(icon_button("socket-less", '\u{f068}', "Take a free socket off").off(!less).when(less, |d| d.on_click(u.click(|| Do::Sockets(-1)))))

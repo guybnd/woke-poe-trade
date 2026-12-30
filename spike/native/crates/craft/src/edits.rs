@@ -147,7 +147,7 @@ fn fit_room(i: CraftItem) -> (CraftItem, Vec<ItemMod>) {
     (CraftItem { name: i.name, ..item }, gone)
 }
 fn no_room(gone: &[ItemMod]) -> String { if gone.is_empty() { String::new() } else { format!("; no room for {}", texts(gone)) } }
-pub fn socket_step(i: &CraftItem, by: i32) -> Step { step(CraftItem { sockets: i.sockets + by, ..i.clone() }, "Sockets", format!("{} a socket: {} now", if by > 0 { "Added" } else { "Took off" }, i.sockets + by)) }
+pub fn socket_step(i: &CraftItem, by: i32) -> Step { step(CraftItem { sockets: i.sockets + by, ..i.clone() }, "Sockets", format!("{} {}: {} now", if by > 0 { "Added" } else { "Took off" }, if by.abs() == 1 { "a socket".into() } else { format!("{} sockets", by.abs()) }, i.sockets + by)) }
 /// A rune in, with a socket for it when none is free.
 pub fn rune_step(i: &CraftItem, r: &Rune) -> Step {
     let more = free_sockets(i) == 0;
