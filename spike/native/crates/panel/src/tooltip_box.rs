@@ -30,7 +30,7 @@ impl Panel {
         let item = self.tooltip.item_at.get();
         let (body, wide) = match pop {
             Pop::Number(id) => (self.number_pop(id, window, cx)?, WIDE),
-            Pop::Rarity => (self.rarity_pop(cx), 130.),
+            Pop::Rarity => (self.rarity_pop(cx), 110.),
             Pop::Farms => (self.farms_pop(cx), 190.),
             Pop::Tablets => (self.tablets_pop(cx), 170.),
             Pop::Kind(g) => (self.group_kinds(g, cx), 250.),
@@ -124,11 +124,12 @@ impl Panel {
     fn rarity_pop(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let now = self.preset().filters.rarity.as_ref().map_or(Step::Any, Step::of);
         let steps = rarity::steps(self.item.category.as_ref());
-        div().p(px(4.)).flex().flex_col().children(steps.iter().map(|s| {
+        // Any is the word itself, pressed off.
+        div().p(px(4.)).flex().flex_col().children(steps.iter().filter(|s| **s != Step::Any).map(|s| {
             let (s, ink) = (*s, match s { Step::Any => FG, Step::Normal => NORMAL, Step::Magic => MAGIC, Step::Rare => RARE });
             let clash = rarity::clash(s, self.stats());
             div().marked(s.label()).px(px(8.)).py(px(4.)).label(px(14.)).line_height(px(18.)).cursor_pointer().text_color(ink).hover(|h| h.bg(ACCENT_SOFT)).when(s == now, |d| d.bg(ca(0xd4a64a, 0.18)))
-                .child(if s == Step::Any { "Any rarity" } else { s.label() }).when_some(clash, |d, c| d.tooltip(tip(c)))
+                .child(s.label()).when_some(clash, |d, c| d.tooltip(tip(c)))
                 .on_click(cx.listener(move |this, _, w, cx| { this.shut_pop(w, cx); this.to_rarity(s, cx) }))
         })).into_any_element()
     }

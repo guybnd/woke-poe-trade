@@ -143,17 +143,28 @@ fn excluded_and_removed(cx: &mut TestAppContext) {
     }
 }
 
-/// Rarity by its menu, class and base by their words, and Corrupted goes only, not, either.
+/// Rarity by its word, its arrow and the wheel, class and base by their words, and Corrupted goes only, not, either.
 #[gpui::test]
 fn the_words_of_the_plate(cx: &mut TestAppContext) {
     use crate::magic_menu::Scope;
-    use woke_price::CorruptedSearch::*;
+    use woke_price::{CorruptedSearch::*, actions::rarity::Step};
     for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "HighDamageRareItem")] {
         let mut o = styled(game, name, cx);
         let press = |o: &mut Open, name: &str| { let at = place(o, name).center(); click(o, at, MouseButton::Left) };
-        press(&mut o, "rarity");
+        let rarity = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.preset().filters.rarity.as_ref().map(Step::of).unwrap(), p.rarity_said()));
+        assert_eq!(rarity(&o), (Step::Any, Step::Rare), "{game:?}: a rare asks for any");
+        for on in [Step::Rare, Step::Any] { press(&mut o, "rarity"); assert_eq!(rarity(&o), (on, Step::Rare), "{game:?}: one press each way") }
+        press(&mut o, "rarity-arrow");
+        assert_eq!(rarity(&o).0, Step::Any, "{game:?}: the arrow only opens the list");
         press(&mut o, "Magic");
-        assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.rarity.clone().map(|r| (r.value, r.disabled))), Some(("magic".into(), false)), "{game:?}");
+        for on in [Step::Magic, Step::Any, Step::Magic] { assert_eq!(rarity(&o), (on, Step::Magic), "{game:?}: it keeps the one picked"); press(&mut o, "rarity") }
+        // Off now: the wheel puts it on first, and stops at both ends.
+        for (up, to) in [(1., Step::Magic), (1., Step::Rare), (1., Step::Rare), (-1., Step::Magic), (-1., Step::Normal), (-1., Step::Normal)] {
+            let at = place(&mut o, "rarity").center();
+            o.cx.simulate_event(gpui::ScrollWheelEvent { position: at, delta: gpui::ScrollDelta::Lines(gpui::point(0., up)), ..Default::default() });
+            draw(&mut o);
+            assert_eq!(rarity(&o).0, to, "{game:?}");
+        }
         press(&mut o, "base");
         assert!(o.panel.read_with(o.cx, |p, _| p.scope() == Scope::Own), "{game:?}");
         press(&mut o, "class");
