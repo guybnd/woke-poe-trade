@@ -117,6 +117,8 @@ pub struct Pool {
     pub of: usize,
     pub chase: Vec<(Str, f64)>,
     pub uniques: Vec<DropUnique>,
+    /// One that drops here too and has no price, so what it's worth isn't known.
+    pub unpriced: Option<Str>,
 }
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Point {
@@ -355,6 +357,7 @@ impl<'a> Drops<'a> {
             });
         }
         uniques.sort_by(|a, b| b.chaos.total_cmp(&a.chaos));
+        let unpriced = world.iter().find(|n| !all.iter().any(|x| x.0 == **n) && d.tier(n) != Some(0) && !self.not_avg.contains(n)).map(|n| (*n).clone());
         Some(Point {
             chaos: avg,
             thin: counted.iter().all(|x| x.1.thin()),
@@ -364,7 +367,7 @@ impl<'a> Drops<'a> {
             day1: lead.1.day1,
             no_world: false,
             boss: on.iter().any(|n| !world.contains(n) && d.boss(n)),
-            pool: Some(Arc::new(Pool { of: counted.len(), chase, uniques })),
+            pool: Some(Arc::new(Pool { of: counted.len(), chase, uniques, unpriced })),
         })
     }
 }
@@ -441,7 +444,7 @@ impl Market2<'_> {
                     DropUnique { no_drop: gone, boss: !gone, ..unique(x) }
                 })
                 .collect();
-            return Some(Point { top: None, pool: Some(Arc::new(Pool { of: chase.len(), chase, uniques })), ..p });
+            return Some(Point { top: None, pool: Some(Arc::new(Pool { of: chase.len(), chase, uniques, unpriced: None })), ..p });
         }
         let pool: Vec<&(Str, f64)> = all.iter().filter(|x| world.contains(&&x.0) || ticked.contains(&&x.0)).collect();
         let kept: Vec<_> = pool.iter().copied().filter(|x| !self.not_avg.contains(&x.0)).collect();
@@ -458,10 +461,11 @@ impl Market2<'_> {
             .collect();
         let boss = names.iter().any(|n| d.restricted(n));
         if counted.is_empty() {
-            return (!chase.is_empty()).then(|| Point { thin: true, boss, pool: Some(Arc::new(Pool { of: 0, chase, uniques })), ..Point::default() });
+            return (!chase.is_empty()).then(|| Point { thin: true, boss, pool: Some(Arc::new(Pool { of: 0, chase, uniques, unpriced: None })), ..Point::default() });
         }
         let of = counted.len();
-        Some(Point { chaos: counted.iter().fold(0.0, |n, x| n + x.1) / of as f64, of, boss, pool: Some(Arc::new(Pool { of, chase, uniques })), ..Point::default() })
+        let unpriced = world.iter().find(|n| d.known(n) && !all.iter().any(|x| x.0 == ***n) && !chase_names.contains(n) && !self.not_avg.contains(n)).map(|n| (*n).clone());
+        Some(Point { chaos: counted.iter().fold(0.0, |n, x| n + x.1) / of as f64, of, boss, pool: Some(Arc::new(Pool { of, chase, uniques, unpriced })), ..Point::default() })
     }
 }
 impl Lookup for Market2<'_> {

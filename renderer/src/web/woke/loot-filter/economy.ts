@@ -83,7 +83,7 @@ export interface PricePoint {
   // It has world uniques and also a unique only a boss drops: the Loot tab's
   // "Boss drops, also world drops".
   boss?: true
-  drop?: { of: number, chase: Array<{ name: string, chaos: number }>, uniques: DropUnique[] }
+  drop?: { of: number, chase: Array<{ name: string, chaos: number }>, uniques: DropUnique[], unpriced?: string }
 }
 
 // Price of a base type in one group, or null when poe.ninja has none.
@@ -286,6 +286,8 @@ export function dropLookup (
     // The line that weighs most in the average speaks for thin and volatile.
     const lead = counted.reduce((a, b) => w(b) * b.hit.chaos > w(a) * a.hit.chaos ? b : a)
     const swing = priceSwing(lead.hit)
+    // One that drops here too and has no price: what it's worth isn't known.
+    const unpriced = world.find(name => !all.some(x => x.name === name) && !isChase({ name }) && !notAvg.has(name))
     return {
       chaos: avg,
       thin: counted.every(x => isThin(x.hit)),
@@ -296,6 +298,7 @@ export function dropLookup (
       ...(allOnBase(base).some(name => !world.includes(name) && !isReplica(name) && isBoss(name)) ? { boss: true as const } : {}),
       drop: {
         of: counted.length,
+        ...(unpriced ? { unpriced } : {}),
         chase: chase.map(x => ({ name: x.name, chaos: x.hit.chaos })).sort((a, b) => b.chaos - a.chaos),
         uniques: all.map(x => ({
           name: x.name,

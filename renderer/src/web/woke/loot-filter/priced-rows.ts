@@ -226,7 +226,7 @@ function uniqueRows ({ lookup, lists, seen, add }: Rows, b: FilterBlock, ucat: s
       full: 1,
       ...(p?.drop ? {} : topOf(p?.note)),
       ...sizeOf(name),
-      ...(p?.drop ? { of: p.drop.of, avg: true, uniques: p.drop.uniques, ...(p.drop.chase.length ? { chase: p.drop.chase } : {}) } : {})
+      ...(p?.drop ? { of: p.drop.of, avg: true, uniques: p.drop.uniques, ...(p.drop.unpriced ? { unpriced: p.drop.unpriced } : {}), ...(p.drop.chase.length ? { chase: p.drop.chase } : {}) } : {})
       // Early league: a thin price never takes it below the guess.
     }, p, guess, own === 'uniqearly' ? Math.max : thinPrice)
   }
@@ -498,7 +498,7 @@ function replicaRows ({ lookup, seen, add }: Rows) {
 
 // A row of conditions with a guess or a fixed step (jewels, special gear,
 // league items).
-function setRow ({ add }: Rows, r: { name: string, cls: string, cat: string, guess: number, fixed?: CStep, floor?: CStep, offFrom?: number, bts: string[], conds: FilterCondition[] }, type: string, bt: string | undefined) {
+function setRow ({ add }: Rows, r: { name: string, cls: string, cat: string, guess: number, fixed?: CStep, floor?: CStep, offFrom?: number, bts: string[], conds: FilterCondition[], of?: number, uniques?: CurrencyItem['uniques'], unpriced?: string }, type: string, bt: string | undefined) {
   add({
     name: r.name,
     cls: r.cls,
@@ -511,7 +511,8 @@ function setRow ({ add }: Rows, r: { name: string, cls: string, cat: string, gue
     ...(r.offFrom != null ? { offFrom: r.offFrom } : {}),
     ...(bt ? { bt } : {}),
     bts: [...r.bts],
-    conds: copyConds(r.conds)
+    conds: copyConds(r.conds),
+    ...(r.uniques ? { of: r.of, uniques: r.uniques, ...(r.unpriced ? { unpriced: r.unpriced } : {}) } : {})
   }, null, r.guess)
 }
 
@@ -522,7 +523,7 @@ function uniqueTabletRows (r: Rows) {
   for (const [base] of r.lists?.bases?.() ?? []) {
     if (!TABLET_BASE2.test(base)) continue
     const p = r.lookup?.(UNIQUE_PAGE, base) ?? null
-    setRow(r, { name: `Unique ${base}`, cls: 'Tablet', cat: 'uniqtablet2', guess: p != null && p.chaos > 0 ? p.chaos : 1, bts: [base], conds: [cond('Rarity', '', ['Unique'])] }, 'uniques', base)
+    setRow(r, { name: `Unique ${base}`, cls: 'Tablet', cat: 'uniqtablet2', guess: p != null && p.chaos > 0 ? p.chaos : 1, bts: [base], conds: [cond('Rarity', '', ['Unique'])], ...(p?.drop ? { of: p.drop.of, uniques: p.drop.uniques, unpriced: p.drop.unpriced } : {}) }, 'uniques', base)
   }
 }
 

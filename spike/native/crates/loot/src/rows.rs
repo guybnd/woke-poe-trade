@@ -453,12 +453,15 @@ pub fn rows(cx: &Ctx, look: &dyn Lookup, edits: &Edits, extra: &Extra) -> Vec<Ro
         }
         let unique: Arc<[Cond]> = [cond!("Rarity", "", "Unique")].into();
         for b in cx.uniques.list.iter().filter(|b| b.base.ends_with(" Tablet")) {
-            let guess = look.get(&UNIQUES, &b.base).map(|p| p.chaos).filter(|c| *c > 0.0).unwrap_or(1.0);
+            let p = look.get(&UNIQUES, &b.base);
+            let guess = p.as_ref().map(|p| p.chaos).filter(|c| *c > 0.0).unwrap_or(1.0);
             let mut r = Row::new(Str::from(format!("Unique {}", b.base)), l!("Tablet"), l!("uniques"), Cat::Uniqtablet2);
             s.price(&mut r, guess, true);
             r.bt = Some(b.base.clone());
             r.bts = Some([b.base.clone()].into());
             r.conds = Some(unique.clone());
+            r.pool = p.and_then(|p| p.pool);
+            r.of = r.pool.as_ref().map(|p| p.of);
             s.put(r);
         }
     }

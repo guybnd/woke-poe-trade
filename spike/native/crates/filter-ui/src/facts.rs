@@ -25,6 +25,8 @@ pub struct RowFacts {
     pub at: usize,
     pub name: Str,
     pub cat: Cat,
+    /// The section whose look it wears.
+    pub look: Cat,
     /// The step one of it shows at; 0 hides.
     pub one: u8,
     pub shows: bool,
@@ -165,6 +167,7 @@ fn row(at: usize, r: &Row, eff: &Eff) -> RowFacts {
         at,
         name: r.name.clone(),
         cat: r.cat,
+        look: eff.look_cat(r),
         one: eff.step_of(r, 1.),
         shows,
         never: !shows && !faint && !pin,

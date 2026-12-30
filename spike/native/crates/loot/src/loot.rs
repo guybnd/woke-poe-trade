@@ -159,9 +159,10 @@ fn compile(eff: &Eff, items: &[&Row], opts: Opts) -> Vec<Block> {
                 }
                 rescued.insert((i, n));
                 let own = eff.edit(&r.name).and_then(|e| e.look.as_ref());
-                let p = look(s, r.cat, c, Some(&r.name));
+                let cat = eff.look_cat(r);
+                let p = look(s, cat, c, Some(&r.name));
                 let p = own.map_or(p.clone(), |o| p.under(o));
-                blocks.push(block(s, conds_of(&area, &[r], own_conds(r), 1.0), &format!("{}, above {}", r.name, items[i].name), Some(&p), Some(r.cat)));
+                blocks.push(block(s, conds_of(&area, &[r], own_conds(r), 1.0), &format!("{}, above {}", r.name, items[i].name), Some(&p), Some(cat)));
             }
         }
     };
@@ -173,25 +174,26 @@ fn compile(eff: &Eff, items: &[&Row], opts: Opts) -> Vec<Block> {
         list: Vec<usize>,
     }
     let mut piles: Vec<Pile> = vec![];
-    let mut at: HashMap<(u8, u64, Cat, bool, Option<Arc<[Cond]>>, Str), usize> = HashMap::new();
+    let mut at: HashMap<(u8, u64, Cat, Cat, bool, Option<Arc<[Cond]>>, Str), usize> = HashMap::new();
     for (i, r) in items.iter().enumerate() {
         let own = eff.edit(&r.name).and_then(|e| e.look.as_ref());
+        let cat = eff.look_cat(r);
         for (s, k, hidden) in eff.steps(r) {
             if let Some(own) = own {
                 let conds = conds_of(&area, &[r], own_conds(r), k);
-                let p = look(s, r.cat, c, Some(&r.name)).under(own);
+                let p = look(s, cat, c, Some(&r.name)).under(own);
                 if hidden {
                     rescue(&mut blocks, &[i], 5);
                     blocks.push(off_block(s, conds, &note(&[&r.name, &format!("{} off", STEP_NAMES[s as usize]), &plus(k)]), p));
                 } else {
-                    let mut b = block(s, conds, &note(&[&r.name, "own look", &plus(k)]), Some(&p), Some(r.cat));
+                    let mut b = block(s, conds, &note(&[&r.name, "own look", &plus(k)]), Some(&p), Some(cat));
                     b.own_text = own.text.is_some();
                     blocks.push(b);
                 }
                 continue;
             }
             let name = if r.cat == Cat::Tablets2 { r.name.clone() } else { Str::new() };
-            let g = *at.entry((s, k.to_bits(), r.cat, hidden, r.conds.clone(), name)).or_insert_with(|| {
+            let g = *at.entry((s, k.to_bits(), r.cat, cat, hidden, r.conds.clone(), name)).or_insert_with(|| {
                 piles.push(Pile { step: s, k, hidden, list: vec![] });
                 piles.len() - 1
             });
@@ -204,12 +206,13 @@ fn compile(eff: &Eff, items: &[&Row], opts: Opts) -> Vec<Block> {
         let list: Vec<&Row> = g.list.iter().map(|i| items[*i]).collect();
         let r = list[0];
         let conds = conds_of(&area, &list, own_conds(r), g.k);
-        let p = look(g.step, r.cat, c, Some(&r.name));
+        let cat = eff.look_cat(r);
+        let p = look(g.step, cat, c, Some(&r.name));
         if g.hidden {
             rescue(&mut blocks, &g.list, g.step);
             blocks.push(off_block(g.step, conds, &note(&[r.cat.as_str(), &format!("{} off", STEP_NAMES[g.step as usize]), &plus(g.k)]), p));
         } else {
-            blocks.push(block(g.step, conds, &note(&[r.cat.as_str(), &plus(g.k)]), Some(&p), Some(r.cat)));
+            blocks.push(block(g.step, conds, &note(&[r.cat.as_str(), if cat == r.cat { "" } else { "can be a cheap one" }, &plus(g.k)]), Some(&p), Some(cat)));
         }
     }
 

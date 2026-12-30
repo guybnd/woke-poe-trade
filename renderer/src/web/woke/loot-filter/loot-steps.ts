@@ -5,6 +5,7 @@ import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-
 import { isPoe2Loot } from './loot-game'
 import { SHARD_OF, uniqueTop } from './loot-item'
 import type { CurrencyItem } from './loot-item'
+import { HIGH_VAR_CAT } from './unique-classes'
 import { POE2_LOOT } from './loot-numbers2'
 import { isPage, kindOf, sectionMode } from './loot-sections'
 import type { LootKind } from './loot-sections'
@@ -206,6 +207,18 @@ const smallGone = (it: Pick<CurrencyItem, 'cat'>, c: CurrencySettings): boolean 
   const [small, normal] = stepStarts(c, it.cat)
   return small >= normal
 }
+// A base's average is worth Tink, but the cheapest unique it can be isn't, or
+// one of them has no price: it stops at Big. A step or price of your own decides itself.
+function unsure (it: CurrencyItem, c: CurrencySettings): boolean {
+  const e = c.items[it.name]
+  if (e?.step != null || e?.price != null) return false
+  const tink = stepStarts(c, it.cat)[4]
+  const all = (it.uniques ?? []).filter(u => u.counted && !u.noDrop && !u.out)
+  return it.chaos >= tink && (it.unpriced != null || (all.length > 1 && Math.min(...all.map(u => u.chaos)) * (e?.mult ?? 1) < tink))
+}
+// The section whose look it wears: such a base is one to identify, like High
+// variance. Chase uniques keep their own.
+export const lookCat = (it: CurrencyItem, c: CurrencySettings): string => it.cat !== 'uniqchase' && unsure(it, c) ? HIGH_VAR_CAT : it.cat
 export function stacksFor (it: CurrencyItem, c: CurrencySettings): Stacks {
   const e = c.items[it.name]
   // A normal map follows the Maps slider, or its own Always show / hide.
@@ -256,6 +269,11 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Stacks {
   // currency and fragment shows, at least Small.
   const supply = e?.supply ?? (mode === 'always' || noPriceShows(it) || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || estMin() >= starts[0])) ? 1 : null)
   if (supply != null) lower(out, 0, Math.min(supply, it.full))
+  // Tink is for what is sure to be worth it.
+  if (out[4] != null && unsure(it, c)) {
+    lower(out, 3, out[4])
+    out[4] = null
+  }
   // A louder step never starts below a quieter one.
   for (let i = out.length - 2; i >= 0; i--) if (out[i + 1] != null && (out[i] == null || out[i]! > out[i + 1]!)) out[i] = out[i + 1]
   // A step turned off keeps where it starts: piles that would get it hide

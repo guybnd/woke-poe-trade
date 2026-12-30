@@ -45,6 +45,8 @@ export interface CurrencyItem {
   chase?: Array<{ name: string, chaos: number }>
   // Every priced unique on the base and how the average treats it.
   uniques?: DropUnique[]
+  // One that drops on it too and has no price.
+  unpriced?: string
   // A unique base's inventory size ("2x3"), for the size cut.
   size?: string
   // A gem band: the gem's name (BaseType) and its level, quality and
