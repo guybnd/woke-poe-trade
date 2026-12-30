@@ -1,9 +1,12 @@
-//! The hourly price job: `price_hours <folder> <renderer/public/data>`. Asks poe.ninja for the
+//! The hourly price job: `price_hours <folder> <renderer/public/data> <archive>`. Asks poe.ninja for the
 //! newest league's prices of both games, read as the app reads them, and adds them to
 //! <folder>/poe1.json and poe2.json (src/prices/hours.rs). tools/price-hours.sh runs it and
 //! uploads them. One request every three seconds; the first refusal ends the run, and the next
 //! hour tries again.
-use serde_json::Value;
+//!
+//! Every price of the hour also goes to <archive>/<game>/<league>/<ms>.json, as the app saves its own
+//! (market.rs), and stays for good: past leagues are compared from there.
+use serde_json::{Value, json};
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
@@ -32,7 +35,7 @@ fn get(path: &str) -> Result<Option<String>, String> {
 }
 fn json(text: &str) -> Result<Value, String> { serde_json::from_str(text).map_err(|e| e.to_string()) }
 
-fn game(folder: &Path, data: &Path, poe2: bool) -> Result<String, String> {
+fn game(folder: &Path, data: &Path, archive: &Path, poe2: bool) -> Result<String, String> {
     let name = if poe2 { "poe2" } else { "poe1" };
     let leagues = json(&get(&format!("/{name}/api/data/index-state"))?.ok_or("no league list")?)?;
     // The newest league is first.
@@ -51,19 +54,24 @@ fn game(folder: &Path, data: &Path, poe2: bool) -> Result<String, String> {
     let book = PriceBook::read(text, &league, poe2, now)?;
     let list = book.list();
     if book.not_live || list.items.is_empty() { return Err(format!("no prices of {league}")) }
+    // First: an hour that can't be kept fails the run, and the watchdog mails.
+    let kept = archive.join(name).join(league.replace('/', "_"));
+    let all = json!({ "league": league, "ts": now, "divine": list.divine, "exalt": list.exalt, "items": list.items });
+    let part = kept.join("part");
+    std::fs::create_dir_all(&kept).and_then(|_| std::fs::write(&part, all.to_string())).and_then(|_| std::fs::rename(&part, kept.join(format!("{now}.json")))).map_err(|e| format!("archive: {e}"))?;
     let file = folder.join(format!("{name}.json"));
     let mut hours = match std::fs::read(&file) { Ok(b) => Hours::read(&b).ok_or(format!("{} is damaged", file.display()))?, Err(_) => Hours::default() };
     let added = hours.add(&league, now, list.items.iter().filter(|i| !left_out(&i.kind, poe2)).map(|i| (i.key(), i.chaos)));
     let new = file.with_extension("new");
     std::fs::write(&new, serde_json::to_vec(&hours).map_err(|e| e.to_string())?).and_then(|_| std::fs::rename(new, &file)).map_err(|e| e.to_string())?;
-    Ok(format!("{name}: {league}, {} items, {} hours{}", hours.items.len(), hours.times.len(), if added { "" } else { ", nothing new" }))
+    Ok(format!("{name}: {league}, {} archived, {} items, {} hours{}", list.items.len(), hours.items.len(), hours.times.len(), if added { "" } else { ", nothing new" }))
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [folder, data] = &args[..] else { panic!("price_hours <folder> <renderer/public/data>") };
+    let [folder, data, archive] = &args[..] else { panic!("price_hours <folder> <renderer/public/data> <archive>") };
     for poe2 in [true, false] {
-        match game(folder.as_ref(), data.as_ref(), poe2) {
+        match game(folder.as_ref(), data.as_ref(), archive.as_ref(), poe2) {
             Ok(said) => println!("{said}"),
             Err(why) => { eprintln!("{why}"); std::process::exit(1) }
         }
