@@ -409,6 +409,12 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     p.r.shot("flux-held");
     p.makes("turned", |r| r.click("use"));
     p.r.shot("flux-after");
+    // An exceptional base from the strip: 30% quality and three sockets.
+    p.h.act(Do::Start("Grand Regalia".into(), 82));
+    p.until("a regalia", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Grand Regalia" && b.steps.len() == 1));
+    p.makes("30%", |r| r.click("quality-set-30"));
+    p.makes("three sockets", |r| r.click("sockets-set-3"));
+    p.r.shot("exceptional");
 }
 pub fn main() {
     let mut args = std::env::args().skip(1);

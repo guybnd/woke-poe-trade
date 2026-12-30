@@ -2,12 +2,13 @@
 //! the totals a Divine Orb moves.
 use crate::defence::{DefenceBase, Defences};
 use crate::divine::{Total, line_totals};
-use crate::item::CraftItem;
+use crate::item::{CraftItem, ItemMod};
 use crate::runes::Rune;
 use crate::sim::transform;
 use crate::text::clean;
 use crate::weapon::{WeaponBase, WeaponStats};
 use std::collections::HashMap;
+use woke_core::Game;
 
 /// What a base brings beyond its mods; at most one of the two.
 #[derive(Clone, Debug, Default)]
@@ -23,7 +24,9 @@ pub fn transforms<'a>(names: impl IntoIterator<Item = &'a crate::Str>, runes: &[
 pub fn stat_lines(item: &CraftItem, runes: &[Rune], more: Option<&Rune>) -> Vec<String> {
     let mut to = transforms(&item.runes, runes);
     if let Some(r) = more { to.extend(r.effect.transform.clone()) }
-    let mods = item.mods.iter().filter(|m| !m.unrevealed).flat_map(|m| &m.lines).map(|l| transform(&clean(l), &to));
+    // A ring's Evasion on a Grasping Mail is the player's, though it reads as the armour's own.
+    let worn = |m: &ItemMod| item.game == Game::Poe2 && &*item.class == "Body Armours" && m.data.as_ref().is_some_and(|d| &*d.family == "IncreasedEvasionRating");
+    let mods = item.mods.iter().filter(|m| !m.unrevealed && !worn(m)).flat_map(|m| &m.lines).map(|l| transform(&clean(l), &to));
     let enchants = item.enchant.iter().chain(&item.enchant2).filter(|l| !l.is_empty()).flat_map(|l| l.split('\n').map(clean));
     let socketed = item.runes.iter().filter_map(|n| runes.iter().find(|r| r.name == *n)).chain(more).flat_map(|r| r.lines.iter().cloned());
     mods.chain(item.rune_lines.iter().cloned()).chain(enchants).chain(socketed).collect()

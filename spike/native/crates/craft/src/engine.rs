@@ -269,15 +269,26 @@ pub fn fluxed(item: &CraftItem, pool: &ModPool, at: usize, to: &str) -> Option<A
     let m = &item.mods[at];
     let own = m.data.as_ref().filter(|_| !m.fractured && !m.unrevealed && !m.unique)?;
     let from = ["Fire", "Cold", "Lightning"].into_iter().find(|e| *e != to && own.words.contains(e))?;
-    if !re!(r"^[^\n]*(?:Fire|Cold|Lightning)(?: and Chaos)? Resistances?$").is_match(&own.words) || own.words.matches(from).count() != 1 { return None }
+    // Not "Damage Penetrates #% Fire Resistance".
+    if !re!(r"^\+?[^ ]+ to (?:Maximum )?(?:Fire|Cold|Lightning)(?: and Chaos)? Resistances?$").is_match(&own.words) { return None }
     let words = if to == "Chaos" && own.words.contains(" and Chaos") { return None } else { own.words.replace(from, to) };
-    let mut same: Vec<&Arc<CraftMod>> = pool.all().filter(|x| x.side == m.side && *x.words == *words).collect();
-    same.sort_by_key(|x| x.level);
-    let step = (own.tiers - own.tier).max(0) as usize;
-    let step = if same.len() == 6 && own.tiers == 8 { [0, 1, 2, 3, 3, 4, 4, 5][step.min(7)] } else { step };
+    // The list it is of (a desecrated one stays one), and its place in it; an essence's own is found by its text.
+    let ladder = |list: &'static str, words: &str| {
+        let list = match list { "mods" => &pool.mods, "desecrated" => &pool.desecrated, "unlocked" => &pool.unlocked, _ => &pool.otherworldly };
+        let mut of: Vec<Arc<CraftMod>> = list.iter().filter(|x| x.side == m.side && *x.words == *words).cloned().collect();
+        of.sort_by_key(|x| x.level);
+        of
+    };
+    let (list, was, step) = ["mods", "desecrated", "unlocked", "otherworldly"].into_iter().find_map(|l| {
+        let of = ladder(l, &own.words);
+        let at = of.iter().position(|x| Arc::ptr_eq(x, own)).or_else(|| of.iter().position(|x| x.text == own.text))?;
+        Some((l, of.len(), at))
+    })?;
+    let same = ladder(list, &words);
+    let step = if (was, same.len()) == (8, 6) { [0, 1, 2, 3, 3, 4, 4, 5][step] } else { step };
     let new = same.get(step.min(same.len().checked_sub(1)?))?;
     let taken = item.mods.iter().enumerate().any(|(i, x)| i != at && x.data.as_ref().is_some_and(|d| new.clashes(d.families())));
-    (!taken).then(|| (*new).clone())
+    (!taken).then(|| new.clone())
 }
 /// An Omen of Putrefaction's "up to 6 Unrevealed modifiers", also with a rune that gives more room.
 pub const PUTREFIED: i32 = 6;

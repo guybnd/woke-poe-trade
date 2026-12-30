@@ -189,9 +189,12 @@ const SHIELD_CLASSES = ['Shield', 'TowerShield', 'Targe', 'CrestShield']
 export const KINDS = {
   Amulets: { cls: 'Amulet' },
   Belts: { cls: 'Belt' },
-  ...Object.fromEntries([...ARMOUR, 'str_dex_int'].map(a => [`Body_Armours_${a}`, { cls: 'Body Armour', tag: `${a}_armour` }])),
+  ...Object.fromEntries(ARMOUR.map(a => [`Body_Armours_${a}`, { cls: 'Body Armour', tag: `${a}_armour` }])),
+  // Its page gives no weights.
+  Body_Armours_str_dex_int: { cls: 'Body Armour', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Body_Armours_${a}`) },
   ...Object.fromEntries(ARMOUR.map(a => [`Boots_${a}`, { cls: 'Boots', tag: `${a}_armour` }])),
-  Boots_str_dex_int: { cls: 'Boots', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Boots_${a}`) },
+  // The Grand pieces, named so that apps up to 2.0.6 still list the other kinds first.
+  Boots_str_int_dex: { cls: 'Boots', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Boots_${a}`) },
   Bows: { cls: 'Bow' },
   Bucklers: { cls: 'Buckler', without: 'str_dex_armour' },
   // Runemastered Venerable Defender: a str/dex buckler, which rolls str/dex armour mods.
@@ -207,9 +210,9 @@ export const KINDS = {
   Flails: { cls: 'Flail' },
   Foci: { cls: 'Focus' },
   ...Object.fromEntries(ARMOUR.map(a => [`Gloves_${a}`, { cls: 'Gloves', tag: `${a}_armour` }])),
-  Gloves_str_dex_int: { cls: 'Gloves', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Gloves_${a}`) },
+  Gloves_str_int_dex: { cls: 'Gloves', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Gloves_${a}`) },
   ...Object.fromEntries(ARMOUR.map(a => [`Helmets_${a}`, { cls: 'Helmet', tag: `${a}_armour` }])),
-  Helmets_str_dex_int: { cls: 'Helmet', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Helmets_${a}`) },
+  Helmets_str_int_dex: { cls: 'Helmet', tag: 'str_dex_int_armour', weightsFrom: ARMOUR.map(a => `Helmets_${a}`) },
   Life_Flasks: { cls: 'LifeFlask' },
   Mana_Flasks: { cls: 'ManaFlask' },
   One_Hand_Axes: { cls: 'One Hand Axe' },

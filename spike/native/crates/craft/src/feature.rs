@@ -716,7 +716,7 @@ impl Craft {
                 if free_sockets(&i) == 0 && i.sockets >= self.most_sockets() { return false }
                 self.push(rune_step(&i, &r));
             }
-            Do::Sockets(by) => { if i.locked() || (by < 0 && free_sockets(&i) == 0) || (by > 0 && i.sockets >= self.most_sockets()) { return false } self.push(socket_step(&i, by)) }
+            Do::Sockets(by) => { if i.locked() || by == 0 || free_sockets(&i) + by.min(0) < 0 || (by > 0 && i.sockets + by > self.most_sockets()) { return false } self.push(socket_step(&i, by)) }
             Do::EmptySockets => if i.locked() || i.rune_lines.is_empty() { return false } else { self.push(empty_sockets_step(&i)) },
             Do::Anoint(r) => { if refusal(&i).is_some() { return false } self.push(anoint_step(&i, &r)) }
             Do::View(v) => self.view = v,

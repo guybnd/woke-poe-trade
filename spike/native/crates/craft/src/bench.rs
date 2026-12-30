@@ -75,6 +75,8 @@ pub struct WellDraw { pub three: Vec<Arc<crate::pool::CraftMod>>, /** How often 
 impl Bench {
     /// Whose a Well choice is: "Normal", "Otherworldly", its lord, or "Abyss".
     pub fn whose(&self, m: &Arc<crate::pool::CraftMod>) -> &'static str { if is_normal(&self.pool, std::slice::from_ref(m)) { "Normal" } else if self.pool.is_otherworldly(m) { OTHERWORLDLY } else { lord_of(m).unwrap_or("Abyss") } }
+    /// The most sockets it can be given: 3, or what its copy had.
+    pub fn most_sockets(&self) -> i32 { self.steps[0].item.sockets.max(crate::edits::MAX_SOCKETS) }
     pub fn numbers(&self, i: &CraftItem, more: Option<&Rune>) -> Numbers { self.base.numbers.with(i, &stat_lines(i, &self.runes, more)) }
     pub fn stacked(&self) -> bool { self.item.rarity == Rarity::Unique }
     pub fn held(&self) -> bool { self.held && self.pick.is_some() }

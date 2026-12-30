@@ -1,5 +1,5 @@
 {
- "source": "game files 1.0.1.1.2: Mods (domain 30, the Bloodforged suffixes), ConquerorsCurrencyTypes (Bloodvials)",
+ "source": "game files 1.0.1.2.3: Mods (domain 30, the Bloodforged suffixes), ConquerorsCurrencyTypes (Bloodvials)",
  "level": 65,
  "blood": {
   "Amulets": [
@@ -484,6 +484,26 @@
     ]
    }
   ],
+  "Boots_str_int_dex": [
+   {
+    "text": "Grants Skill: Decompose",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Immune to Chill",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Cannot be Frozen",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
   "Bows": [
    {
     "text": "Always Poison on Hit with Attacks",
@@ -778,6 +798,32 @@
     ]
    }
   ],
+  "Gloves_str_int_dex": [
+   {
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Critical Strikes have Culling Strike",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(40-50)% increased Blind Effect",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
   "Helmets_dex": [
    {
     "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
@@ -879,6 +925,26 @@
    }
   ],
   "Helmets_str_int": [
+   {
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Curse Skills have (-30-50)% increased Skill Effect Duration",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Skills generate (3-5) Glory when you Warcry",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Helmets_str_int_dex": [
    {
     "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
     "vials": [

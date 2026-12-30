@@ -6,6 +6,7 @@ use crate::engine::magic_only;
 use crate::feature::{Bases, Do, State};
 use crate::item::Rarity;
 use crate::setup::{CraftBase, CraftType, Defence};
+use crate::sim::{can_socket, free_sockets};
 use crate::text::s;
 use gpui::{AnyElement, App, Context, Div, Entity, FocusHandle, Focusable, Render, ScrollEvent, SharedString, Stateful, Subscription, UniformListScrollHandle, Window, div, prelude::*, px, relative, uniform_list};
 use std::rc::Rc;
@@ -206,14 +207,22 @@ pub fn strip(this: &CraftWindow, u: &U, w: &mut Window, cx: &mut Context<CraftWi
     let dot = || div().text_color(FAINT).child("·");
     let quality = (!unique && b.has_quality).then(|| {
         let (tell, wheel_tell, q) = (u.tell.clone(), u.tell.clone(), i.quality);
-        div().flex().flex_none().items_center().gap(px(6.)).child(dot()).child(lab("Q"))
-            .child(div().placed("quality-box").flex().items_center().gap(px(2.)).child(number_box("quality", woke_ui::steps::Steps::within(0., MAX_QUALITY as f64).keys_only().at(q as f64), 40., on(move |v: f64, _: &mut Window, _: &mut App| tell(Do::Quality((v.round() as i32).clamp(0, MAX_QUALITY)))), w, cx)).child(div().num(SM).text_color(DIM).child("%")).tooltip(tip("Quality: type it, or scroll over it"))
+        div().flex().flex_none().items_center().gap(px(6.)).child(dot()).child(lab("Quality"))
+            .child(div().placed("quality-box").flex().items_center().gap(px(2.)).child(number_box("quality", woke_ui::steps::Steps::within(0., MAX_QUALITY as f64).keys_only().at(q as f64), 40., on(move |v: f64, _: &mut Window, _: &mut App| tell(Do::Quality((v.round() as i32).clamp(0, MAX_QUALITY)))), w, cx)).child(div().num(SM).text_color(DIM).child("%")).tooltip(tip("Type it, or scroll over it. An exceptional base drops with up to 30%."))
                 .on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("quality", e, cx) { let to = (q + if up { 1 } else { -1 }).clamp(0, MAX_QUALITY); if to != q { wheel_tell(Do::Quality(to)) } }))
-            .children([0, 20].map(|n| chip_button(("quality-set", n as usize), q == n).child(n.to_string()).on_click(u.click(move || Do::Quality(n)))))
+            .children([0, 20, MAX_QUALITY].map(|n| chip_button(("quality-set", n as usize), q == n).child(n.to_string()).on_click(u.click(move || Do::Quality(n)))))
+    });
+    let sockets = (u.poe2 && !unique && (i.sockets > 0 || (!b.runes.is_empty() && can_socket(&i.class)))).then(|| {
+        let (now, full) = (i.sockets, i.sockets - free_sockets(i));
+        div().flex().flex_none().items_center().gap(px(6.)).child(dot()).child(lab("Sockets")).children((0..=b.most_sockets()).map(|n| {
+            let off = i.locked() || n < full;
+            chip_button(("sockets-set", n as usize), now == n).child(n.to_string()).when(off, |d| d.opacity(0.5)).when(!off, |d| d.on_click(u.click(move || Do::Sockets(n - now))))
+                .tooltip(tip(if n < full { "Take its runes out first" } else { "How many augment sockets it has. An exceptional base drops with one more than usual: 2, or 3 on body armour and two-handed weapons." }))
+        }))
     });
     let white = b.can_reset && !(i.rarity == Rarity::Normal && !i.corrupted && i.mods.is_empty());
     strip_box().child(spot.mark()).child(pick).child(div().flex().flex_none().gap(px(8.)).px(px(4.)).children(rarities))
-        .when(!unique, |d| d.child(dot()).children(level(u, w, cx))).children(quality).child(grow())
+        .when(!unique, |d| d.child(dot()).children(level(u, w, cx))).children(quality).children(sockets).child(grow())
         .child(button("uncorrupt").reach().child(if i.sanctified { "Unsanctify" } else { "Uncorrupt" }).off(!i.finished()).tooltip(tip(if i.sanctified { "As it was before it was sanctified. A copied item: its numbers stay" } else { "As it was before it was corrupted. A copied item: its corruption's own lines come off" })).when(i.finished(), |d| d.on_click(u.click(|| Do::Uncorrupt))))
         .child(icon_button("white", '\u{f12d}', "Back to white: takes every mod off, and any corruption").off(!white).when(white, |d| d.on_click(u.click(|| Do::White)))).into_any_element()
 }

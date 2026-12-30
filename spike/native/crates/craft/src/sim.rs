@@ -239,7 +239,7 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             let at = one(&check.removes, rnd).0;
             let new = fluxed(item, pool, at, a.element?)?;
             let (was, mut next) = (&item.mods[at], item.clone());
-            next.mods[at] = ItemMod { crafted: was.crafted, desecrated: was.desecrated, ..rolled_mod(&new, rnd) };
+            next.mods[at] = ItemMod { crafted: was.crafted, desecrated: was.desecrated, mark: was.mark.clone(), ..rolled_mod(&new, rnd) };
             let note = format!("Turned {} into {}", mod_text(was), mod_text(&next.mods[at]));
             Some(Pressed { item: next, note, odds: format!("1 in {}", check.removes.len()) })
         }

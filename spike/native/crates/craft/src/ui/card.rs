@@ -46,7 +46,8 @@ struct Line<'a> { of: &'a ItemMod, /** Its place on the item; none for one that 
 fn same(p: &ItemMod, pat: usize, m: &ItemMod, at: usize) -> bool {
     if p.side != m.side { return false }
     match (&p.data, &m.data) {
-        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        // Another tier of it in its place is still the same line.
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b) || (pat == at && a.family == b.family && a.words == b.words),
         (None, None) => p.lines == m.lines || (pat == at && p.lines.iter().map(|l| template(l)).eq(m.lines.iter().map(|l| template(l)))),
         _ => false,
     }
@@ -266,13 +267,15 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
         .child(header(i.rarity, double, u.poe2)).child(div().relative().flex_none().child(pic(art, 34., '\u{f1b2}')))
         .child(div().relative().flex().flex_col().min_w_0().line_height(relative(1.2)).child(div().placed("item-name").children(word(|| i.name.clone())).child(i.name.clone())).when(double, |d| d.child(name_of("item-base", &i.base).whitespace_normal())));
 
-    let mut first = true;
-    let mut block = || section(std::mem::take(&mut first), i.rarity, u.poe2);
-    let numbers = block().child(div().text_color(FAINT).child(i.class.to_string())).when(i.quality != 0, |d| d.child(number("Quality", None, format!("+{}%", i.quality), MOD_CRAFTED)))
-        .children(weapon_lines(u)).children(defence_lines(u)).children(sockets(u));
-    let level = block().child(number("Item Level", None, i.level.to_string(), FG));
+    // Only what changed lights up, never the whole card.
     let fresh = |now: bool| now && before.is_some();
     let new_line = |id: &'static str, on: bool| on.then(|| div().absolute().inset_0().with_animation((id, b.rev), Animation::new(Duration::from_millis(1100)), |d, t| d.bg(ca(0x8fe08a, 0.35 * (1. - t)))));
+    let lit = |d: Div, id: &'static str, on: bool| d.relative().children(new_line(id, on));
+    let mut first = true;
+    let mut block = || section(std::mem::take(&mut first), i.rarity, u.poe2);
+    let numbers = block().child(div().text_color(FAINT).child(i.class.to_string())).when(i.quality != 0, |d| d.child(lit(number("Quality", None, format!("+{}%", i.quality), MOD_CRAFTED), "new-quality", before.is_some_and(|p| p.quality != i.quality))))
+        .children(weapon_lines(u)).children(defence_lines(u)).children(sockets(u).map(|d| lit(d, "new-sockets", before.is_some_and(|p| p.sockets != i.sockets))));
+    let level = block().child(lit(number("Item Level", None, i.level.to_string(), FG), "new-level", before.is_some_and(|p| p.level != i.level)));
     let own = (!b.implicits.is_empty() || i.enchant.is_some() || !i.anoints.is_empty()).then(|| block()
         .children(i.anoints.iter().map(|a| div().relative().text_center().text_color(MOD_ENCHANT).children(new_line("new-anoint", fresh(before.is_some_and(|p| !p.anoints.contains(a))))).child(div().flex().gap(px(4.)).child("Allocates").child(div().text_color(GOLD_HI).children(word(|| a.clone())).child(a.clone())))))
         .children(b.implicits.iter().map(|l| div().text_center().text_color(MAGIC).child(line(l))))
@@ -295,7 +298,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
         .children(more.into_iter().enumerate().map(|(n, (tag, text, ink))| div().placed(("preview", n)).flex().w_full().items_center().gap(px(4.)).px(px(4.)).rounded(px(2.)).border_1().border_dashed().border_color(ink).text_color(ink)
             .child(div().flex_none().w(px(GUTTER)).num(XS).child(tag)).child(div().flex_1().min_w_0().text_center().child(no_range(&text))).child(div().flex_none().w(px(GUTTER)))))
         .when(none, |d| d.child(small("No modifiers")));
-    let state = (i.fractured || i.finished()).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(div().text_color(MOD_CORRUPTED).child(if i.twice() { "Twice Corrupted" } else { "Corrupted" }))).when(i.sanctified, |d| d.child(div().text_color(GOLD_HI).child("Sanctified"))));
+    let state = (i.fractured || i.finished()).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(lit(div().text_color(MOD_CORRUPTED).child(if i.twice() { "Twice Corrupted" } else { "Corrupted" }), "new-corrupted", before.is_some_and(|p| !p.corrupted || p.twice() != i.twice())))).when(i.sanctified, |d| d.child(lit(div().text_color(GOLD_HI).child("Sanctified"), "new-sanctified", before.is_some_and(|p| !p.sanctified)))));
     let open = (!i.finished() && i.rarity != Rarity::Unique).then(|| {
         let of = |n: i32, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "es" });
         let side = |g: Gen, l: &'static str| div().flex().items_center().gap(px(4.)).child(div().body(XS).text_color(DIM).child(l)).child(pips(b.slots[g]));
@@ -311,18 +314,10 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
             .children(by.map(|by| div().absolute().right(px(6.)).top(px(-6.)).num(SM).bold().text_color(if by > 0. { UP } else { DOWN }).child(format!("{}{} DPS", if by > 0. { "+" } else { "" }, one(by)))
                 .with_animation(("dps", b.rev), Animation::new(Duration::from_millis(1400)), |d, t| if t >= 1. { d.hidden() } else { d.opacity(if t < 0.2 { t * 5. } else { (1. - t) * 1.25 }).mt(px(6. - 24. * t)) })))
     });
-    let burst = before.filter(|_| b.steps[b.at].roll.is_none()).map(|_| div().absolute().inset_0().with_animation(("burst", b.rev), Animation::new(Duration::from_millis(700)), { let ink = burst(u); move |d, t| d.bg(dim(ink, 0.32 * (1. - t))) }));
     let gone = i.gone.as_ref().map(|g| div().placed("destroyed").absolute().left(relative(0.1)).right(relative(0.1)).top(relative(0.4)).p(px(8.)).text_center().label(px(21.)).text_color(c(0xff5a4a)).border_2().border_color(c(0xff5a4a)).bg(ca(0x140000, 0.85)).child(match g { Gone::Destroyed => "Destroyed", Gone::Replaced => "Replaced by another item" }));
     let (me, armed) = (u.me.clone(), b.held());
     div().placed("card").relative().flex().flex_col().flex_none().overflow_hidden().bg(TIP_BG).border_1().border_color(dim(edge, 0.55)).label(MD).line_height(relative(1.3)).shadow(vec![shadow(0., 4., 14., 0., ca(0, 0.6), false)])
         .when(armed, |d| d.border_color(ACCENT).shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 18., 0., ca(0xe2bb5e, 0.45), false)]))
         .on_click(move |_, _, cx| if armed { let _ = me.update(cx, |this, cx| this.slam(None, cx)); })
-        .child(head).child(numbers).child(level).children(own).children(runes).child(mods).children(state).children(open).children(foot).children(burst).children(gone).into_any_element()
-}
-/// The colour of what was just used.
-fn burst(u: &U) -> Rgba {
-    let s = &u.b.steps[u.b.at];
-    match &*s.label { "Rune" => return RUNE, "Reveal" => return c(0xc58bff), _ => {} }
-    let family = s.used.as_ref().and_then(|n| crate::actions::actions(u.b.item.game).iter().find(|a| a.name == *n)).map(|a| a.family());
-    match family { Some("chaos") => c(0x8fb45a), Some("annul") => c(0xb9c8d8), Some("divine") => c(0xf3dc9a), Some("vaal") => c(0xc0392b), Some("bone") => c(0xc58bff), _ => c(0xe2bb5e) }
+        .child(head).child(numbers).child(level).children(own).children(runes).child(mods).children(state).children(open).children(foot).children(gone).into_any_element()
 }
