@@ -152,6 +152,13 @@ fn by_hand(p: &mut Play, rare: &str) {
     assert!(!p.r.any("replace-"), "nothing is in hand");
     p.r.click(&name);
     p.r.settle();
+    p.speed("a mod in hand");
+    // A press on a lit mod's rolls is for the mod in hand too.
+    let (rev, bar) = (p.b().rev, mid(p.r.at(&format!("replace-{}", on[0]))));
+    p.r.hover(bar);
+    p.r.settle();
+    assert!(!p.r.any("roll-"), "no roll to set by mistake");
+    assert_eq!(p.b().rev, rev);
     // The numbers it would leave, wherever one of its own counts; nothing moves for it.
     let still = p.r.at(&format!("replace-{}", on[0]));
     let mut differs = 0;

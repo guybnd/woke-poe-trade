@@ -199,7 +199,7 @@ impl CraftWindow {
                 cx.notify();
             }),
             // Back in the game, a pinned one has nothing in hand any more.
-            cx.observe_window_activation(w, |this, w, _| if !w.is_window_active() && this.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held) { this.feature.act(Do::Drop) }),
+            cx.observe_window_activation(w, |this, w, cx| if !w.is_window_active() { this.put_down(cx); if this.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held) { this.feature.act(Do::Drop) } }),
             cx.subscribe(&notable, |_, _, e: &FieldEvent, cx| if let FieldEvent::Changed = e { cx.notify() }),
         ];
         CraftWindow { at, feature, focus: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
@@ -410,6 +410,7 @@ impl Body for CraftWindow {
         self.seen = on;
         self.feature.act(Do::Shown(on));
         self.slam = None;
+        if !on { self.put_down(cx); }
         self.hear();
         cx.notify();
     }

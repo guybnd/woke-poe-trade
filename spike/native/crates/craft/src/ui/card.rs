@@ -110,6 +110,8 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
     let words = if marked.is_some() { MARK } else if m.unrevealed { MOD_DESECRATED } else if m.fractured { MOD_FRACTURED } else if m.desecrated { MOD_DESECRATED } else if m.crafted { MOD_CRAFTED } else { MAGIC };
     let tier = m.tier.filter(|t| *t > 0 && !m.unique && !m.unrevealed && !m.desecrated);
     let by = b.item.raise(m);
+    // With something in hand a press on the row is for that.
+    let rolls_free = !b.held() && !b.item.locked() && u.picked().is_none();
     let texts: Vec<AnyElement> = if let Some(k) = marked { vec![div().italic().child(mark_label(k)).into_any_element()] }
         else if m.unrevealed { vec![div().italic().child(if gone { "Unrevealed".into() } else { format!("Unrevealed Desecrated {}{}", if p { "Prefix" } else { "Suffix" }, m.veil.as_ref().and_then(|v| v.lord).map_or(String::new(), |l| format!(" ({l})"))) }).into_any_element()] }
         else if gone { m.lines.iter().map(|t| div().line_through().child(clean(t)).into_any_element()).collect() }
@@ -120,13 +122,13 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
             if all.is_empty() { let shown = raised(&shown, by); let said = no_range(&shown); return div().relative().children(word(|| said)).child(line(&shown)).into_any_element() }
             let (mut text, mut bars) = (shown, vec![]);
             for (k, r) in all.into_iter().enumerate() {
-                let (now, bar) = roll_bar(u, at, j, k, r, !b.held() && !b.item.locked(), w, cx);
+                let (now, bar) = roll_bar(u, at, j, k, r, rolls_free, w, cx);
                 if now != r.now { text = set_roll(&text, k, now) }
                 bars.push(bar);
             }
             let said = no_range(&raised(&text, by));
             div().relative().pb(px(9.)).child(line(&said)).children(word(|| said))
-                .when(!b.held() && !b.item.locked(), |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
+                .when(rolls_free, |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
         }).collect() };
     let middle = div().flex().flex_col().flex_1().min_w_0().text_center().children(texts);
     let row = div().placed(("mod", n)).group("mod").relative().flex().w_full().items_center().gap(px(4.)).rounded(px(2.)).label(MD).text_color(words)
@@ -170,7 +172,7 @@ fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
     let empty = m.unrevealed || m.mark.as_ref().is_some_and(|k| k.kind != Mark::Upgrade);
     // "Desecrated Modifiers cannot be Fractured" (keywords.json).
     let (locks, turns) = (!empty && (m.fractured || !m.desecrated), !empty && (data.is_some() || m.lines.iter().any(|l| !rolls(with_range(l)).is_empty())));
-    let swaps = !m.fractured && !i.finished() && !i.mirrored;
+    let swaps = !m.fractured && !i.finished() && !i.mirrored && i.rarity != Rarity::Unique;
     let (u, fractured) = (u.clone(), m.fractured);
     let title = if m.unrevealed { format!("Unrevealed Desecrated {}", if m.side == Gen::Prefix { "Prefix" } else { "Suffix" }) } else if let (true, Some(k)) = (empty, &m.mark) { mark_label(k) } else { m.lines.iter().map(|l| clean(l)).collect::<Vec<_>>().join(" / ") };
     let popups = u.popups.clone();

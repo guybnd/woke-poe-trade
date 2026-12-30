@@ -8,6 +8,7 @@ use crate::rows::range_text;
 use crate::text::pct;
 use crate::ways::{By, Chance, Way, up_to, ways};
 use gpui::{AnyElement, App, Div, MouseButton, SharedString, Stateful, div, prelude::*, px};
+use std::rc::Rc;
 use std::sync::Arc;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::menu_under;
@@ -18,12 +19,14 @@ use woke_ui::widgets::tip;
 const MOST: usize = 12;
 
 /// `want`: the tiers it's about, the best first. With something in hand the right-click lets that go instead.
-pub fn asks(u: &U, d: Stateful<Div>, want: Vec<Arc<CraftMod>>) -> Stateful<Div> {
-    if want.is_empty() || u.b.held() || u.own.replaces() { return d }
+pub fn asks(u: &U, d: Stateful<Div>, want: Rc<dyn Fn() -> Vec<Arc<CraftMod>>>) -> Stateful<Div> {
+    if u.b.held() || u.own.replaces() { return d }
     let u = u.clone();
     d.on_mouse_down(MouseButton::Right, move |e, _, cx| {
         cx.stop_propagation();
-        let (b, want, u, title, at) = (u.b.clone(), want.clone(), u.clone(), one_line(&range_text(want.iter().map(|m| &**m))), e.position);
+        let want = want();
+        if want.is_empty() { return }
+        let (b, u, title, at) = (u.b.clone(), u.clone(), one_line(&range_text(want.iter().map(|m| &**m))), e.position);
         // Some rerolls take a while to work out.
         let found = cx.background_executor().spawn(async move { ways(&b.item, &b.pool, &want) });
         cx.spawn(async move |cx| {
@@ -33,7 +36,9 @@ pub fn asks(u: &U, d: Stateful<Div>, want: Vec<Arc<CraftMod>>) -> Stateful<Div> 
     })
 }
 fn list(u: &U, title: &str, all: &[Way]) -> AnyElement {
-    let rows = all.iter().take(MOST).enumerate().map(|(n, w)| row(u, n, w));
+    // The least likely go when there are too many, never the sure ones at the end.
+    let (odds, like): (Vec<&Way>, Vec<&Way>) = all.iter().partition(|w| w.chance != Chance::Like);
+    let rows = odds.into_iter().take(MOST - like.len().min(MOST)).chain(like).enumerate().map(|(n, w)| row(u, n, w));
     let top = div().placed("ways").flex().flex_col().gap(px(2.)).px(px(6.)).pt(px(4.)).pb(px(6.))
         .child(div().flex().items_center().gap(px(12.)).pb(px(4.)).border_b_1().border_color(LINE).child(div().flex_1().min_w_0().child(line(title))).child(small("one use").flex_none()))
         .children(rows).when(all.is_empty(), |d| d.child(small("Nothing brings it with one use on the item as it is now.")))

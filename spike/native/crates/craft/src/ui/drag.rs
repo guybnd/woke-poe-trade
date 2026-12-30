@@ -38,14 +38,14 @@ impl Dragged {
 impl Render for Dragged { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { self.face() } }
 /// What is in hand now, and where it can go.
 #[derive(Clone)]
-pub struct Drag { pub of: Dragged, pub fits: Fits, /** Picked up with a click: it stays until it's put down. */ pub picked: bool, /** The item's numbers with it in each of those places. */ after: Rc<Vec<(usize, Numbers)>> }
-impl Drag { fn new(b: &Bench, of: Dragged, fits: Fits, picked: bool) -> Drag { Drag { after: Rc::new(fits.on.iter().map(|&at| (at, of.new.numbers(b, at))).collect()), of, fits, picked } } }
+pub struct Drag { pub of: Dragged, pub fits: Fits, /** Picked up with a click: it stays until it's put down. */ pub picked: bool, /** It was picked up already when this drag of it began. */ again: bool, /** The item's numbers with it in each of those places. */ after: Rc<Vec<(usize, Numbers)>> }
+impl Drag { fn new(b: &Bench, of: Dragged, fits: Fits, picked: bool, again: bool) -> Drag { Drag { again, after: Rc::new(fits.on.iter().map(|&at| (at, of.new.numbers(b, at))).collect()), of, fits, picked } } }
 
 pub type Act = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// A click that picks a mod up, or puts it down again. What else is in hand goes.
 fn pick(u: &U, of: Dragged, fits: Fits) -> Act {
     let (tell, b) = (u.tell.clone(), u.b.clone());
-    let set = u.own_click(move |o: &mut Own| { let same = o.drag.as_ref().is_some_and(|d| d.picked && d.of.row == of.row); o.put_down(); if !same { o.drag = Some(Drag::new(&b, of.clone(), fits.clone(), true)) } });
+    let set = u.own_click(move |o: &mut Own| { let same = o.drag.as_ref().is_some_and(|d| (d.picked || d.again) && d.of.row == of.row); o.put_down(); if !same { o.drag = Some(Drag::new(&b, of.clone(), fits.clone(), true, false)) } });
     Rc::new(move |e, w, cx| { tell(Do::Drop); set(e, w, cx) })
 }
 /// A row its mod can be taken from. `act`: what a click on it does; with none, it picks the mod up where that can replace one.
@@ -60,7 +60,7 @@ pub fn source(u: &U, d: Stateful<Div>, row: impl Into<SharedString>, data: &Arc<
     d.when(u.picked().is_some_and(|d| d.of.row == row), |d| d.bg(dim(UP, 0.24)))
         .on_drag(of, move |x, _, w, cx| {
             x.from.set(w.mouse_position());
-            let _ = me.update(cx, |this, cx| { let own = Rc::make_mut(&mut this.own); own.aim = None; own.drag = Some(Drag::new(&b, x.clone(), fits.clone(), false)); cx.notify() });
+            let _ = me.update(cx, |this, cx| { let own = Rc::make_mut(&mut this.own); let again = own.drag.as_ref().is_some_and(|d| d.picked && d.of.row == x.row); own.aim = None; own.drag = Some(Drag::new(&b, x.clone(), fits.clone(), false, again)); cx.notify() });
             cx.new(|_| x.clone())
         })
         .on_drop(move |x: &Dragged, w, cx| if let Some(act) = act.as_ref().filter(|_| x.row == row && (w.mouse_position() - x.from.get()).magnitude() < STILL) { act(&ClickEvent::default(), w, cx) })
