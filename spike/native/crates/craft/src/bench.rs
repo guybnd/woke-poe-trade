@@ -4,7 +4,7 @@ use crate::Str;
 use crate::actions::{Action, Does, Omen, Op, actions, does, essence_action, omens_for};
 use crate::anoint::{Recipe, refusal, takes_anoint};
 use crate::catalysts::raised;
-use crate::corrupting::{CorruptBlock, Held, With, lists_results, held as corrupting, on_corrupted, unique_blocks};
+use crate::corrupting::{CorruptBlock, Held, With, corrupted_blocks, lists_results, held as corrupting, on_corrupted, unique_blocks};
 use crate::divine::{RollRow, roll_rows};
 use crate::emotions::{EmotionRow, emotion_sides};
 use crate::engine::{Outcome, essence_outcome, free, limits, outcome, rarity_for, used};
@@ -14,7 +14,7 @@ use crate::item::{CraftItem, Mark, Rarity};
 use crate::kit::Brings;
 use crate::numbers::{Numbers, stat_lines, transforms};
 use crate::pool::{Essence, Gen, ModPool, Sides};
-use crate::rail::{grade_mark, grades, rail_for};
+use crate::rail::{Place, grade_mark, graded, grades, place, places, told};
 use crate::read::Base;
 use crate::rows::{Columns, OTHERWORLDLY, Lock, ModRow, State, bone_rows, clashes, columns, essence_row_open, essences_for, lock_mark, lock_text, mod_rows, pool_rows, side_chance};
 use crate::runes::Rune;
@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use woke_base::names::by_name;
 
-/// What the two boxes show: the mods, the item's rolls, or what the corrupting currency in hand can do.
+/// What the two boxes show: the mods, the item's rolls, or what corrupting it can do.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum View { #[default] Mods, Rolls, Corrupting }
 impl View {
@@ -41,10 +41,10 @@ impl Pick {
     pub fn does(&self) -> Option<Does> { does(&self.omens) }
 }
 
-/// One grade of an orb.
-pub struct Grade { pub id: Str, /** "II". */ pub mark: String, /** Shown by the item itself: a catalyst. */ pub icon: Option<Str>, pub title: String, /** Nothing on this item level fits it. */ pub empty: bool }
-/// An orb of the rail, at its grade.
-pub struct Orb { pub id: Str, pub now: &'static Action, pub mark: String, pub grades: Vec<Grade>, /** In hand, or picked. */ pub on: bool, pub usable: bool }
+/// One of those under an icon: a grade of an orb, a flux.
+pub struct Grade { pub id: Str, pub name: Str, /** "II", "Fire". */ pub mark: String, /** Shown by the item itself: a catalyst. */ pub icon: Option<Str>, /** The least level of its modifiers. */ pub level: Option<i32>, pub usable: bool, pub title: String, /** Nothing on this item level fits it. */ pub empty: bool }
+/// An icon of the rail, at the one under it last used.
+pub struct Orb { pub id: Str, pub now: &'static Action, /** Its grade, where it has one. */ pub mark: String, pub grades: Vec<Grade>, /** In hand, or picked. */ pub on: bool, pub usable: bool }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Slots { pub used: i32, pub limit: i32 }
@@ -139,7 +139,7 @@ pub struct Bench {
     pub grade: String,
     pub rolls: Vec<RollRow>,
     pub corrupting: Held,
-    /// A unique's: what each corrupting currency does.
+    /// What each corrupting currency does to a unique, or to an item corrupted already.
     pub blocks: Vec<CorruptBlock>,
 
     pub lit: Vec<Part>,
@@ -178,8 +178,8 @@ pub struct From<'a> {
     pub can_reset: bool,
     pub held: bool,
     pub pick: Option<Pick>,
-    /// The grade each orb was last used at.
-    pub grade_of: &'a dyn Fn(&'static Action) -> &'static Action,
+    /// The one of each icon's that was last used.
+    pub grade_of: &'a dyn Fn(&Place<'static>) -> &'static Action,
     pub omens_on: &'a [String],
     pub view: View,
     pub well: Option<WellDraw>,
@@ -212,7 +212,7 @@ impl Bench {
 
         let what = f.pick.as_ref().and_then(Pick::does);
         let rolls = roll_rows(i, what);
-        let view = match f.view { View::Corrupting if !op.is_some_and(lists_results) => View::Mods, View::Rolls if rolls.is_empty() => View::Mods, v => v };
+        let view = match f.view { View::Corrupting if !op.is_some_and(lists_results) && !i.corrupted => View::Mods, View::Rolls if rolls.is_empty() => View::Mods, v => v };
 
         let rows = sides(|g| if stacked { vec![] } else { mod_rows(i, p, g, out.as_ref()) });
         let chance = sides(|g| side_chance(&rows[g]));
@@ -284,17 +284,17 @@ impl Bench {
             }).collect()
         });
 
-        let rail: Vec<Orb> = rail_for(i, all).into_iter().map(|a| {
-            let now = (f.grade_of)(a);
+        let rail: Vec<Orb> = places(i, all).into_iter().map(|at| {
+            let now = (f.grade_of)(&at);
             let done = |a: &Action| outcome(i, p, a, &[]);
             Orb {
-                id: a.id.clone(), now, mark: grade_mark(now).into(),
-                grades: grades(a, all).into_iter().map(|x| Grade {
-                    id: x.id.clone(), mark: grade_mark(x).into(),
-                    icon: (x.op == Op::Catalyst).then(|| x.name.clone()), title: match x.min_level { Some(l) => format!("{}: modifiers of level {l} or more", x.name), None => x.name.to_string() },
+                id: at.id.into(), now, mark: if graded(now) { grade_mark(now).into() } else { String::new() },
+                grades: at.all.iter().map(|x| Grade {
+                    id: x.id.clone(), name: x.name.clone(), mark: told(x).into(), level: x.min_level.filter(|l| *l > 0), usable: done(x).ok(),
+                    icon: matches!(x.op, Op::Catalyst | Op::Flux | Op::Forgemark).then(|| x.name.clone()), title: match x.min_level { Some(l) => format!("{}: modifiers of level {l} or more", x.name), None => x.name.to_string() },
                     empty: x.min_level.is_some() && matches!(x.op, Op::Add | Op::Swap | Op::Reroll) && { let o = done(x); o.ok() && o.can_add().next().is_none() },
                 }).collect(),
-                on: essence.is_none() && action.is_some_and(|x| x.family() == a.family()),
+                on: essence.is_none() && action.is_some_and(|x| place(x) == at.id),
                 usable: done(now).ok(),
             }
         }).collect();
@@ -323,6 +323,10 @@ impl Bench {
         let mut shape = shape_of(i, f.brings, f.special);
         shape.sure |= f.pick.as_ref().is_some_and(|p| p.omens.iter().any(|o| o.name == SURE));
         let with = With { chances: &f.chances, does: what, enchants: &f.brings.enchants, shape: &shape, special: f.special, implicits: &f.implicits };
+        let blocks = if stacked { unique_blocks(i, &with) } else {
+            let was = i.before.as_deref().map(|b| (b, shape_of(b, f.brings, f.special)));
+            corrupted_blocks(i, &with, was.as_ref().map(|(b, s)| (*b, s)))
+        };
         let well = i.mods.iter().position(|m| m.unrevealed).map(|v| {
             let m = &i.mods[v];
             let from = well_choices(i, p, v);
@@ -350,7 +354,7 @@ impl Bench {
             odds_unknown: !p.weighted() && !out.as_ref().is_some_and(Outcome::has_chances),
             blood: if mods { f.blood.to_vec() } else { vec![] },
             vial: action.filter(|a| a.mark == Some(Mark::Blood)).and_then(|a| a.vial),
-            blocks: if stacked { unique_blocks(i, &with) } else { vec![] },
+            blocks,
             corrupting: corrupting(op, i, &with),
             marks: if i.finished() { vec![] } else { i.mods.iter().filter_map(|m| m.mark.as_ref()).map(mark_label).collect() },
             anoint: takes_anoint(&i.class).then(|| Anoint { recipes: f.recipes, refusal: refusal(i) }),

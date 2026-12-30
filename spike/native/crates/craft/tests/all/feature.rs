@@ -238,7 +238,7 @@ fn every_bone_brings_its_own() {
     }
     let b = start(&mut d, "Jewel");
     let bone = b.rail.iter().find(|o| o.now.family() == "bone").unwrap();
-    assert_eq!((&*bone.id, bone.usable, bone.grades.len()), ("bone:preserved-cranium", true, 1));
+    assert_eq!((&*bone.id, bone.usable, bone.grades.len()), ("bone", true, 1));
     d.hand("cranium", Do::PickUp("bone:preserved-cranium".into()), |b| b.held);
     assert!(d.on("cranium", Edit::Slam(None)).well.as_ref().unwrap().any);
 }
@@ -791,4 +791,83 @@ fn catalysts() {
     d.copy(&find(&copies(false), &["Quality (Attack Modifiers): +20%", "Crystal Belt", "per Power Charge"], &[]));
     let b = d.until("a unique", |s| s.bench.as_ref().is_some_and(|b| b.item.catalyst == Some("Attack"))).bench.clone().unwrap();
     assert_eq!(b.item.mods.iter().map(|m| b.item.raise(m)).filter(|x| *x > 0).collect::<Vec<_>>(), [20]);
+}
+
+/// A mod dragged on a full item goes in place of the one it's dropped on; one that clashes only in place of what it clashes with.
+#[test]
+fn dropped_on_a_mod() {
+    use woke_craft::edits::{Fits, fits};
+    for poe2 in [false, true] {
+        let mut d = Desk::new(poe2, Duration::from_secs(70));
+        d.h.act(Do::Shown(true));
+        d.until("bases", |s| s.bases.is_some());
+        d.h.act(Do::Start("Ruby Ring".into(), 82));
+        d.until("the ring", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Ruby Ring"));
+        let mut b = d.item("rare", Do::Rarity(Rarity::Rare));
+        while let Some(g) = Gen::BOTH.into_iter().find(|g| b.room(*g, false)) {
+            let r = b.lists[g].rows.iter().find(|r| r.of.state == woke_craft::rows::State::Can).unwrap();
+            let m = r.of.tiers.iter().filter(|t| !t.too_high).last().unwrap().data.clone();
+            assert!(fits(&b.item, &m, Comes::default()).add);
+            b = d.on("add", Edit::Add(m, Comes::default()));
+        }
+        let of = |b: &Bench, g: Gen| (0..6).filter(|n| b.item.mods[*n].side == g).collect::<Vec<_>>();
+        let (prefixes, first) = (of(&b, Gen::Prefix), b.item.mods[of(&b, Gen::Prefix)[0]].data.clone().unwrap());
+        let other = b.pool.mods.iter().find(|m| m.side == Gen::Prefix && m.level <= 82 && b.item.mods.iter().all(|o| !m.clashes(o.data.as_ref().unwrap().families()))).unwrap().clone();
+        let better = b.pool.mods.iter().find(|m| m.family == first.family && m.words == first.words && m.text != first.text && m.level <= 82).unwrap().clone();
+        assert_eq!(fits(&b.item, &other, Comes::default()), Fits { on: prefixes.clone(), add: false });
+        assert_eq!(fits(&b.item, &better, Comes::default()), Fits { on: vec![prefixes[0]], add: false });
+        let b = d.on("in its place", Edit::Replace(prefixes[1], other.clone(), Comes::default()));
+        assert_eq!((b.item.mods.len(), &b.item.mods[prefixes[1]].data.as_ref().unwrap().text), (6, &other.text));
+        assert!(b.steps[b.at].note.starts_with("Replaced "));
+        // A fractured one stays, and nothing goes on a corrupted item.
+        let b = d.on("fracture", Edit::Mod(prefixes[0], ModEdit::Fracture));
+        assert_eq!(fits(&b.item, &better, Comes::default()), Fits::default());
+        d.hand("vaal", Do::PickUp("vaal".into()), |b| b.held);
+        let b = d.on("vaal", Edit::Slam(None));
+        assert_eq!(fits(&b.item, &other, Comes::default()), Fits::default());
+    }
+}
+/// The fluxes share one icon, which keeps to the one last picked; so do the Forgemarks.
+#[test]
+fn one_icon_for_a_kind() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.copy(include_str!("../../../../../../testing/fixtures/poe2/RareRingResLife.txt"));
+    let b = d.until("read", |s| s.phase == Phase::Item).bench.clone().unwrap();
+    let orb = |b: &Bench, id: &str| { let mut all = b.rail.iter().filter(|o| &*o.id == id); let o = all.next().unwrap(); assert!(all.next().is_none()); (o.now.id.to_string(), o.grades.len(), o.on) };
+    let (first, many, _) = orb(&b, "flux");
+    assert!(many >= 3 && first != "flux-chaos");
+    let b = d.hand("flux", Do::PickUp("flux-chaos".into()), |b| b.held);
+    assert_eq!(orb(&b, "flux"), ("flux-chaos".into(), many, true));
+    let b = d.hand("let go", Do::LetGo, |b| b.pick.is_none());
+    assert_eq!(orb(&b, "flux"), ("flux-chaos".into(), many, false));
+    let b = d.hand("the wheel", Do::Grade("flux".into(), false), |b| b.rail.iter().any(|o| &*o.id == "flux" && &*o.now.id != "flux-chaos"));
+    assert!(b.pick.is_none());
+    assert!(orb(&b, "forge").1 > 3);
+}
+/// A corrupted item says what that could have done, and what still works on it; it opens there.
+#[test]
+fn what_corrupting_could_do() {
+    for poe2 in [false, true] {
+        let all = copies(poe2);
+        let mut d = Desk::new(poe2, Duration::from_secs(70));
+        let rare = find(&all, &["Item Class: Rings", "Rarity: Rare", "{ Prefix Modifier"], &["Corrupted", "Mirrored", "Unidentified"]);
+        d.copy(&rare);
+        d.until("read", |s| s.phase == Phase::Item);
+        assert!(d.bench().blocks.is_empty());
+        d.hand("vaal", Do::PickUp("vaal".into()), |b| b.held);
+        let could = d.bench().corrupting.outcomes.len();
+        let mut b = d.on("vaal", Edit::Slam(None));
+        // PoE 1's can make another item of it.
+        while b.item.rarity != Rarity::Rare || !b.item.corrupted { d.item("undo", Do::Step(-1)); b = d.on("vaal", Edit::Slam(None)); }
+        let b = d.hand("let go", Do::LetGo, |b| b.pick.is_none());
+        assert_eq!(b.view, View::Corrupting);
+        let names: Vec<_> = b.blocks.iter().map(|x| x.currency).collect();
+        assert_eq!((names.last(), b.blocks.last().unwrap().outcomes.len()), (Some(&"Vaal Orb"), could));
+        assert_eq!(names.contains(&"Architect's Orb"), poe2, "{names:?}");
+        // A copy of a corrupted item opens there too.
+        d.copy(&format!("{rare}\n--------\nCorrupted"));
+        let b = d.until("read", |s| s.bench.as_ref().is_some_and(|b| b.steps.len() == 1 && b.item.corrupted)).bench.clone().unwrap();
+        assert_eq!(b.view, View::Corrupting);
+        d.hand("the mods", Do::View(View::Mods), |b| b.view == View::Mods);
+    }
 }

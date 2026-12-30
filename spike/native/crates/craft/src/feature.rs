@@ -13,7 +13,7 @@ use crate::focus::Part;
 use crate::item::{CraftItem, Rarity};
 use crate::kit::{Brings, Kit};
 use crate::pool::{CraftMod, Essence, Gen};
-use crate::rail::{grades, rail_for, short_name, toggled};
+use crate::rail::{Place, place, places, rail_for, short_name, toggled};
 use crate::read::Base;
 use crate::rolls::rolls;
 use crate::rows::essences_for;
@@ -103,6 +103,7 @@ pub enum Edit {
     Mod(usize, ModEdit),
     /** Off, from its row in the lists. */ TakeOff(usize),
     Add(Arc<CraftMod>, Comes),
+    /** Dropped on that mod: it goes in its place. */ Replace(usize, Arc<CraftMod>, Comes),
     /** A Bloodforged suffix, by its text. */ Blood(Str),
     Unsocket(usize),
     /** One of the Well's three. */ Keep(usize),
@@ -117,7 +118,7 @@ pub enum Do {
     /** One back or on. */ Step(i32),
     /** By its place in the rail. */ PickNth(usize),
     /** An orb at this grade; the one in hand again: let go. */ PickUp(Str),
-    /** The wheel over an orb: a grade up or down. */ Grade(Str, bool),
+    /** The wheel over an icon of the rail: the next or the last of those under it. */ Grade(Str, bool),
     LetGo, /** Off the mouse; it stays picked. */ Drop,
     Essence(Str, Gen), Emotion(Str, Option<Gen>), /** The essence that gives this row's mod. */ EssenceOf(String),
     Omen(&'static str),
@@ -312,7 +313,8 @@ impl Craft {
         let item = self.steps.item().expect("just begun").clone();
         let kept = self.orb().is_none_or(|a| rail_for(&item, actions(self.game)).iter().any(|x| x.family() == a.family()));
         if !kept { self.action = None; self.omens.clear(); self.keep_pick(cx) }
-        self.view = View::of(self.orb());
+        // Corrupted already: what that could do comes first.
+        self.view = if item.corrupted && item.rarity != Rarity::Unique { View::Corrupting } else { View::of(self.orb()) };
     }
     fn remember(&mut self, base: &str, level: i32, cx: &mut Cx<Self>) {
         self.set.last = (Some(base.into()), Some(level));
@@ -355,11 +357,10 @@ impl Craft {
         Some(Pick { omens: self.omens_on(&action), action, essence: self.essence.clone() })
     }
     fn keep_pick(&self, cx: &mut Cx<Self>) { let (a, o) = (self.action.clone(), self.omens.clone()); cx.change_tool(KIND, |w| { w["action"] = json!(a.as_deref()); w["omens"] = json!(o) }) }
-    /// An orb's grade: the picked one's own, else the last used, else the plain one.
-    fn grade(&self, a: &'static Action) -> &'static Action {
-        let all = grades(a, actions(self.game));
-        let find = |id: Option<&Str>| all.iter().find(|g| Some(&g.id) == id).copied();
-        find(self.action.as_ref()).or_else(|| find(self.grade_of.get(&a.id))).unwrap_or(a)
+    /// The one of an icon's: the picked one, else the last used, else its first.
+    fn grade(&self, p: &Place<'static>) -> &'static Action {
+        let find = |id: Option<&Str>| p.all.iter().find(|g| Some(&g.id) == id).copied();
+        find(self.action.as_ref()).or_else(|| find(self.grade_of.get(p.id))).unwrap_or(p.first)
     }
     fn choose(&mut self, id: &Str, cx: &mut Cx<Self>) {
         let Some(a) = action(self.game, id) else { return };
@@ -367,7 +368,7 @@ impl Craft {
         self.essence = None;
         if was.as_deref() != Some(a.family()) { self.omens.clear() }
         self.action = Some(id.clone());
-        if let Some(item) = self.steps.item() && let Some(orb) = rail_for(item, actions(self.game)).into_iter().find(|x| grades(x, actions(self.game)).iter().any(|g| g.id == *id)) { self.grade_of.insert(orb.id.clone(), id.clone()); }
+        self.grade_of.insert(place(a).into(), id.clone());
         self.view = View::of(Some(a));
         // A unique's one view shows what it does in its own part.
         if corrupts(a.op) && self.steps.item().is_some_and(|i| i.rarity == Rarity::Unique) {
@@ -380,7 +381,9 @@ impl Craft {
 
     fn let_go(&mut self, cx: &mut Cx<Self>) {
         self.held = false;
-        if self.view == View::of(self.pick().as_ref().map(|p| &p.action)) { self.view = View::Mods }
+        // A corrupted item's outcomes are its own, whatever was held.
+        let own = self.view == View::Corrupting && self.steps.item().is_some_and(|i| i.corrupted);
+        if !own && self.view == View::of(self.pick().as_ref().map(|p| &p.action)) { self.view = View::Mods }
         self.essence = None;
         self.action = None;
         self.omens.clear();
@@ -451,6 +454,7 @@ impl Craft {
             Edit::Mod(at, how) => if i.mods.get(at).is_some_and(|m| !m.unrevealed || matches!(how, ModEdit::Remove)) { self.push(mod_step(&i, at, &how, &mut dice)) },
             Edit::TakeOff(at) => if at < i.mods.len() { self.push(remove_step(&i, at)) },
             Edit::Add(data, comes) => if !i.finished() && rarity_for(&i, data.side, comes.rare_only()).is_some() { self.push(add_step(&i, &data, &mut dice, comes)) },
+            Edit::Replace(at, data, comes) => if fits(&i, &data, comes).on.contains(&at) { self.push(replace_step(&i, at, &data, &mut dice, comes)) },
             Edit::Blood(text) => {
                 let comes = Comes { fractured: true, desecrated: false };
                 if i.finished() || rarity_for(&i, Gen::Suffix, true).is_none() { return }
@@ -508,7 +512,7 @@ impl Craft {
             base: &base, brings: &brings, special: kit.extras.special.as_ref(), implicits, chances,
             blood: kit.extras.forge.as_ref().map_or(&[], |f| f.blood(&base.pool.kind)),
             can_reset: item.rarity != Rarity::Unique || kit.white_base(&item).is_some(),
-            held: self.held, pick, grade_of: &|a| self.grade(a), omens_on: &self.omens, view: self.view, well: self.well.clone(), recipes,
+            held: self.held, pick, grade_of: &|p| self.grade(p), omens_on: &self.omens, view: self.view, well: self.well.clone(), recipes,
         });
         if std::mem::take(&mut self.unfold) { for p in bench.lit.iter().flat_map(Part::over) { self.folds.set(Fold::Part(p), true) } }
         self.owes_divine = self.divine.is_none() && (bench.stacked() || bench.view == View::Rolls);
@@ -665,18 +669,18 @@ impl Craft {
             Do::Go(at) => if self.steps.to(at) { self.moved() } else { return false },
             Do::Step(by) => if self.steps.by(by) { self.moved() } else { return false },
             Do::PickNth(n) => {
-                let Some(a) = rail_for(&i, actions(self.game)).get(n).map(|a| self.grade(a)) else { return false };
+                let Some(a) = places(&i, actions(self.game)).get(n).map(|p| self.grade(p)) else { return false };
                 self.pick_up(&a.id, cx);
             }
             Do::PickUp(id) => self.pick_up(&id, cx),
             Do::Grade(orb, up) => {
-                let Some(a) = action(self.game, &orb) else { return false };
-                let all = grades(a, actions(self.game));
-                let Some(at) = all.iter().position(|g| g.id == self.grade(a).id) else { return false };
+                let Some(p) = places(&i, actions(self.game)).into_iter().find(|p| p.id == &*orb) else { return false };
+                let (all, now) = (&p.all, self.grade(&p));
+                let Some(at) = all.iter().position(|g| g.id == now.id) else { return false };
                 let to = if up { at + 1 } else { at.wrapping_sub(1) };
                 let Some(next) = all.get(to) else { return false };
-                self.grade_of.insert(a.id.clone(), next.id.clone());
-                if self.essence.is_none() && self.orb().is_some_and(|x| x.family() == a.family()) { self.choose(&next.id, cx) }
+                self.grade_of.insert(orb, next.id.clone());
+                if self.essence.is_none() && self.orb().is_some_and(|x| place(x) == p.id) { self.choose(&next.id, cx) }
             }
             Do::LetGo => self.let_go(cx),
             Do::Drop => if std::mem::take(&mut self.held) { } else { return false },

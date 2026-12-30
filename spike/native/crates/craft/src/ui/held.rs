@@ -9,7 +9,7 @@ use crate::divine::RollRow;
 use crate::feature::{Do, Fold};
 use crate::pool::Gen;
 use crate::sim::{CorruptOutcome, chance_of};
-use crate::text::pct;
+use crate::text::{pct, template};
 use gpui::{AnyElement, App, Div, Rgba, ScrollHandle, SharedString, Window, div, prelude::*, px, relative};
 use woke_net::js::{num, to_fixed};
 use woke_ui::look::wide;
@@ -80,21 +80,47 @@ pub fn boxes(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) ->
             scrolls("rolls", title("Each number in its range").child(head_note(b.rolls.len().to_string(), SM)).into_any_element(), &scroll[1], [div().flex().flex_col().children(roll_rows(&b.rolls)).into_any_element()]).into_any_element(),
         ]);
     }
+    if !b.blocks.is_empty() { return corrupted(u, scroll, w, cx) }
     let h = &b.corrupting;
-    let has = |id: &str| h.outcomes.iter().any(|o| o.id == id);
-    let lists: Vec<&CorruptOutcome> = h.outcomes.iter().filter(|o| !o.list.is_empty()).collect();
-    let what = if h.badge == "Chance" { "Uniques" } else if has("sac") { "Its enchantment, upgraded" } else if has("cult") { "Its own pool" } else if has("implicit") { "Corrupted implicits" } else { "Corrupted enchantments" };
-    let mut shown: Vec<AnyElement> = lists.iter().filter_map(|o| {
-        // The search hides rows, not their chances.
-        let rows: Vec<_> = o.list.iter().enumerate().filter(|e| u.matches(e.1)).map(|(k, e)| div().flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).border_t_1().border_color(ROW_LINE).child(if o.id == "unique" { div().flex_1().min_w_0().child(name_of(("turns", k), e)) } else { lines(e).flex_1() }).children(o.chances.get(k).map(|p| div().flex_none().num(SM).text_color(DIM).child(pct(*p))))).collect();
-        (!rows.is_empty()).then(|| group(false).when(o.id == "unique", |d| d.child(div().px(px(4.)).py(px(3.)).child(small("Uniques it can become")))).children(rows).into_any_element())
-    }).collect();
-    if shown.is_empty() { shown.push(small(if !lists.is_empty() { "Nothing here with this search." } else if has("implicit") { "No known list of the implicits it can give this item." } else if has("sac") { "It has no corruption enchantment to upgrade." } else if h.badge == "Chance" { "No unique it can become has this base." } else { "None known for this item." }).into_any_element()) }
-    let count = if let [one] = lists[..] { Some(head_note(each(one), SM)) } else { None };
+    let (what, count, shown) = results(u, &h.outcomes, h.badge);
     pair("craft-sides", w, cx, [
         scrolls("outcomes", title(format!("What {} can do", h.what)).child(head_note(if h.outcomes.len() == 1 { "always".into() } else if h.outcomes.iter().any(|o| o.chance.is_some()) { "estimated".into() } else { format!("each {}", pct(h.each)) }, SM)).child(help("each-why", h.why)).into_any_element(), &scroll[0], [group(false).children(outcomes(u, &h.outcomes, h.badge, None)).into_any_element()]).into_any_element(),
         scrolls("vaal-list", title(what).children(count).into_any_element(), &scroll[1], shown).into_any_element(),
     ])
+}
+/// An item corrupted already: what each currency can still do to it and what its Vaal Orb could have done, and the lists of one of them.
+fn corrupted(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) -> AnyElement {
+    let b = &u.b;
+    let of = |name: &str| b.blocks.iter().find(|x| x.currency == name);
+    let now = u.own.block.and_then(of).or_else(|| of(&b.action()?.name)).unwrap_or(&b.blocks[0]);
+    let all = b.blocks.iter().map(|x| {
+        let (name, on) = (x.currency, x.currency == now.currency);
+        let head = named(div().placed(SharedString::from(format!("block-{name}"))), name).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).body(MD).bg(dim(MOD_CORRUPTED, if on { 0.2 } else { 0.1 })).border_b_1().border_color(dim(MOD_CORRUPTED, 0.35)).cursor(woke_ui::cursors::ROW).hover(|s| s.bg(dim(MOD_CORRUPTED, 0.28))).reach()
+            .on_click(u.own_click(move |o| o.block = Some(name)))
+            .child(pic(name, 20., '\u{f111}')).child(div().semibold().text_color(MOD_CORRUPTED).child(name)).child(grow()).child(small(x.note.clone()).truncate());
+        group(on).child(head).children(outcomes(u, &x.outcomes, x.badge, None)).into_any_element()
+    }).collect::<Vec<_>>();
+    let (what, count, shown) = results(u, &now.outcomes, now.badge);
+    pair("craft-sides", w, cx, [
+        scrolls("outcomes", title("What corrupting does").child(help("each-why", "GGG publishes none of these odds. A Vaal Orb's results count as equally likely; the Architect's Orb goes half and half, by guides.")).into_any_element(), &scroll[0], all).into_any_element(),
+        scrolls("vaal-list", title(what).children(count).into_any_element(), &scroll[1], shown).into_any_element(),
+    ])
+}
+/// What the results of one currency are lists of: its heading, how many, and the rows. What the item has of them says so.
+fn results(u: &U, all: &[CorruptOutcome], badge: &str) -> (&'static str, Option<Div>, Vec<AnyElement>) {
+    let has = |id: &str| all.iter().any(|o| o.id == id);
+    let i = &u.b.item;
+    let own: Vec<String> = i.enchant.iter().chain(&i.enchant2).chain(i.implicits.iter().flatten()).filter(|_| i.corrupted).map(|l| template(l)).collect();
+    let lists: Vec<&CorruptOutcome> = all.iter().filter(|o| !o.list.is_empty()).collect();
+    let what = if badge == "Chance" { "Uniques" } else if has("sac") { "Its enchantment, upgraded" } else if has("cult") { "Its own pool" } else if has("implicit") { "Corrupted implicits" } else { "Corrupted enchantments" };
+    let mut shown: Vec<AnyElement> = lists.iter().filter_map(|o| {
+        // The search hides rows, not their chances.
+        let rows: Vec<_> = o.list.iter().enumerate().filter(|e| u.matches(e.1)).map(|(k, e)| { let on = own.contains(&template(e)); div().flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).border_t_1().border_color(ROW_LINE).child(if o.id == "unique" { div().flex_1().min_w_0().child(name_of(("turns", k), e)) } else { lines(e).flex_1() }).children(o.chances.get(k).map(|p| div().flex_none().num(SM).text_color(DIM).child(pct(*p)))).when(on, |d| d.bg(dim(UP, 0.12)).child(tag(UP).child("on item"))) }).collect();
+        (!rows.is_empty()).then(|| group(false).when(o.id == "unique", |d| d.child(div().px(px(4.)).py(px(3.)).child(small("Uniques it can become")))).children(rows).into_any_element())
+    }).collect();
+    if shown.is_empty() { shown.push(small(if !lists.is_empty() { "Nothing here with this search." } else if has("implicit") { "No known list of the implicits it can give this item." } else if has("sac") { "It has no corruption enchantment to upgrade." } else if badge == "Chance" { "No unique it can become has this base." } else { "None known for this item." }).into_any_element()) }
+    let count = if let [one] = lists[..] { Some(head_note(each(one), SM)) } else { None };
+    (what, count, shown)
 }
 
 /// A unique's numbers: the totals, then each in its range.

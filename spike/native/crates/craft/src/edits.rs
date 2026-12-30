@@ -134,6 +134,30 @@ pub fn add_step(i: &CraftItem, data: &Arc<CraftMod>, rnd: Random, comes: Comes) 
     next.mods.push(m);
     Step { odds: PICKED.into(), ..step(next, "Add", note) }
 }
+/// Where a mod dragged from the lists can go: in place of these, or simply on the item.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Fits { pub on: Vec<usize>, pub add: bool }
+pub fn fits(i: &CraftItem, data: &CraftMod, comes: Comes) -> Fits {
+    if i.finished() || i.mirrored || i.rarity == Rarity::Unique { return Fits::default() }
+    // It can't be there with one of its mod group, nor a desecrated one with another: only that one can go.
+    let rivals: Vec<usize> = i.mods.iter().enumerate().filter(|(_, m)| m.data.as_ref().is_some_and(|d| data.clashes(d.families())) || (comes.desecrated && m.desecrated)).map(|m| m.0).collect();
+    let goes = |at: usize| { let m = &i.mods[at]; m.side == data.side && !m.fractured && (!comes.rare_only() || i.rarity == Rarity::Rare) && m.data.as_ref().is_none_or(|d| d.text != data.text || m.desecrated != comes.desecrated) };
+    match rivals[..] {
+        [] => Fits { on: (0..i.mods.len()).filter(|&at| goes(at)).collect(), add: rarity_for(i, data.side, comes.rare_only()).is_some() },
+        [one] if goes(one) => Fits { on: vec![one], add: false },
+        _ => Fits::default(),
+    }
+}
+/// Dropped on the mod at this place: that one goes, and those past the room it gave.
+pub fn replace_step(i: &CraftItem, at: usize, data: &Arc<CraftMod>, rnd: Random, comes: Comes) -> Step {
+    let m = ItemMod { fractured: comes.fractured, desecrated: comes.desecrated, ..rolled_mod(data, rnd) };
+    let mut mods = i.mods.clone();
+    let was = std::mem::replace(&mut mods[at], m.clone());
+    let mut next = i.changed(mods);
+    next.fractured |= m.fractured;
+    let (next, gone) = if next.extra == i.extra { (next, vec![]) } else { fit_room(next) };
+    Step { odds: PICKED.into(), ..step(next, "Replace", format!("Replaced {} with {}{}", text(&was), text(&m), no_room(&gone))) }
+}
 
 /// The item as it was before any corruption: exactly, when it was corrupted here; from a copy
 /// corrupted already, its enchantments and a Vaal Orb's implicits come off (`implicits`: its own, back in their place).
