@@ -20,6 +20,7 @@ Standing product rules Guy has decided. Change them only with his say. Process r
 - Outside data that stays is credited: every new outside source gets an entry in `main/build/notices/sources.mjs` (which writes `THIRD_PARTY_NOTICES.txt`) and a row in Credits (`renderer/src/web/woke/settings/credits.ts`).
 - Never drop data on spawn-weight evidence alone. Zero spawn weight isn't "can't roll" (Delve, fossils, other routes): check live trade listings first.
 - Game sounds and art ship as extracted copies. No runtime DLL decoding in the repo.
+- Hourly prices are kept for good, for comparing leagues later: never delete the archive ([price-server.md](price-server.md)).
 
 ## Licence
 
