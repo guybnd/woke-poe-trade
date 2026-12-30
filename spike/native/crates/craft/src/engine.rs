@@ -227,6 +227,69 @@ fn shares(mods: &[Arc<CraftMod>], r: &Room, f: &Filter) -> Chances {
     out
 }
 
+/// What one use makes of a mod: its chance to be on the item after, or that it can come and no weights are known.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Once { Odds(f64), Unknown }
+/// How many times the draws of a reroll are followed, for each way it can start.
+const FOLLOWED: usize = 64;
+/// The chance that one use of `action` leaves one of these on the item, however many mods it rolls; none: it can't.
+pub fn once(item: &CraftItem, pool: &ModPool, action: &Action, want: &dyn Fn(&CraftMod) -> bool) -> Option<Once> {
+    let o = outcome(item, pool, action, &[]);
+    if !o.ok() { return None }
+    if action.op == Op::Flux {
+        let into = |at: usize| match action.harvest { Some(Harvest::Turn(what, from, to)) => turned(item, pool, at, what, from, to), _ => fluxed(item, pool, at, action.element.unwrap_or("")) };
+        return Some(o.removes.iter().filter(|r| into(r.0).is_some_and(|m| want(&m))).map(|r| r.1).sum::<f64>()).filter(|p| *p > 0.).map(Once::Odds);
+    }
+    if !matches!(action.op, Op::Add | Op::Swap | Op::Reroll) || !o.lines().flat_map(|l| &l.tiers).any(|t| want(&t.0)) { return None }
+    if !o.has_chances() { return Some(Once::Unknown) }
+    let odds = if action.op == Op::Reroll || (action.op == Op::Swap && action.count.is_some_and(|n| n > 1)) { followed(item, pool, action, o.rarity, want) } else { o.lines().flat_map(|l| &l.tiers).filter(|t| want(&t.0)).filter_map(|t| t.1).sum() };
+    (odds > 0.).then_some(Once::Odds(odds))
+}
+/// The same for one that draws several, each from what the ones before left. The draws are followed as if none
+/// of these came, and their share at each draw is what was missed: far steadier than counting how often one comes.
+fn followed(item: &CraftItem, pool: &ModPool, a: &Action, rarity: Rarity, want: &dyn Fn(&CraftMod) -> bool) -> f64 {
+    let (mods, limits) = (&pool.mods, limits(item, rarity));
+    let typed = |t: &str| -> Vec<bool> { mods.iter().map(|m| pool.counts.is(m, t)).collect() };
+    let likelier = match a.harvest { Some(Harvest::Same(times)) => { let on = pool.counts.on(&item.mods); Some((mods.iter().map(|m| pool.counts.share(m, on)).collect(), times)) } _ => None };
+    let all = Filter { level: item.level, min: a.min_level.unwrap_or(0), likelier, ..Filter::default() };
+    let sure = a.harvest.and_then(Harvest::sure).map(|t| Filter { only: Some(typed(t)), blocks: item.cannot_roll.clone(), ..all.clone() });
+    // What stays, how likely that is, and how many come then.
+    let ways = ways(item);
+    let mut starts: Vec<(Vec<&ItemMod>, f64, Vec<(usize, f64)>)> = vec![];
+    for w in &ways {
+        let of = ways.len() as f64;
+        if a.op == Op::Reroll {
+            let stay: Vec<&ItemMod> = w.mods.iter().zip(kept(w)).filter(|x| x.1).map(|x| x.0).collect();
+            let come = spread(a, item.kind.as_deref(), limits).into_iter().map(|(n, p)| (n.saturating_sub(stay.len()).max(sure.is_some() as usize), p)).collect();
+            starts.push((stay, 1. / of, come));
+        } else {
+            let sets = some_of(&removable(w, &[]), a.count.unwrap_or(1));
+            for gone in &sets { starts.push((w.mods.iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|m| m.1).collect(), 1. / (of * sets.len() as f64), vec![(gone.len(), 1.)])) }
+        }
+    }
+    let mut seed = 7u64;
+    let mut rnd = || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) as f64 / (1u64 << 31) as f64 };
+    let times = (FOLLOWED / starts.len().max(1)).max(8);
+    let mut sum = 0.;
+    for (stay, how, come) in &starts {
+        let f = Filter { blocks: blocks_on(item, stay.iter().copied()), ..all.clone() };
+        let (first, most) = (room(stay.iter().copied(), limits), come.iter().map(|c| c.0).max().unwrap_or(0));
+        for _ in 0..times {
+            let (mut s, mut missed) = (first.clone(), vec![1.]);
+            for k in 0..most {
+                let list = draw_once(mods, &s, sure.as_ref().filter(|_| k == 0).unwrap_or(&f));
+                let hit: f64 = list.iter().filter(|x| want(&mods[x.0])).map(|x| x.1).sum();
+                missed.push(missed[k] * (1. - hit).max(0.));
+                let mut left = rnd() * (1. - hit);
+                let Some(next) = list.iter().filter(|x| !want(&mods[x.0])).find(|x| { left -= x.1; left <= 0. }).or_else(|| list.iter().rfind(|x| !want(&mods[x.0]))) else { break };
+                s = s.taking(&mods[next.0]);
+            }
+            sum += how / times as f64 * come.iter().map(|(n, p)| p * (1. - missed[(*n).min(missed.len() - 1)])).sum::<f64>();
+        }
+    }
+    sum
+}
+
 /// Ladders, most likely first; those of no known weight have no chance.
 pub fn lines_of<'a>(all: impl Iterator<Item = (&'a Arc<CraftMod>, Option<f64>)>) -> Sides<Vec<AddLine>> {
     let mut groups: Vec<AddLine> = vec![];

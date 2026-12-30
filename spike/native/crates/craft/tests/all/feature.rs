@@ -1018,3 +1018,43 @@ fn harvest() {
     d.hand("back", Do::Go(0), |b| b.at == 0);
     assert_eq!(own(&d.bench()), had);
 }
+/// "Ways to get it": what one use makes of a modifier is what pressing it does.
+#[test]
+fn ways_to_get_it() {
+    use woke_craft::actions::action;
+    use woke_craft::engine::{Once, once, outcome};
+    use woke_craft::sim::{Extra, press};
+    use woke_craft::ways::{By, Chance, ways};
+    let mut seed = 11u64;
+    let mut rnd = move || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) as f64 / (1u64 << 31) as f64 };
+    for poe2 in [false, true] {
+        let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
+        let mut d = Desk::new(poe2, Duration::from_secs(70));
+        d.h.act(Do::Shown(true));
+        d.until("bases", |s| s.bases.is_some());
+        d.h.act(Do::Start("Ruby Ring".into(), 82));
+        d.until("the ring", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Ruby Ring"));
+        let mut b = d.item("rare", Do::Rarity(Rarity::Rare));
+        for g in [Gen::Prefix, Gen::Suffix, Gen::Suffix] { let m = b.lists[g].rows.iter().find(|r| r.of.state == woke_craft::rows::State::Can).unwrap().of.tiers.iter().rfind(|t| !t.too_high).unwrap().data.clone(); b = d.on("add", Edit::Add(m, Comes::default())) }
+        let (item, pool) = (&b.item, &b.pool);
+        for id in if poe2 { &["exalt", "chaos"][..] } else { &["chaos", "exalt", "harvest:with-life", "harvest:same", "bench:three"] } {
+            let a = action(game, id).unwrap();
+            let life: Vec<_> = pool.mods.iter().filter(|m| &*m.words == "+# to maximum Life" || m.text.ends_with(" to maximum Life")).cloned().collect();
+            assert!(life.len() > 3);
+            let is = |m: &woke_craft::pool::CraftMod| life.iter().any(|l| std::ptr::eq(&**l, m));
+            assert!(outcome(item, pool, a, &[]).ok(), "{id}");
+            let Some(Once::Odds(says)) = once(item, pool, a, &is) else { panic!("{id} can bring life") };
+            let n = 600;
+            let came = (0..n).filter(|_| press(item, pool, a, &[], &mut rnd, &Extra::default()).unwrap().item.mods.iter().skip(if *id == "exalt" { item.mods.len() } else { 0 }).any(|m| m.data.as_ref().is_some_and(|m| is(m)))).count() as f64 / n as f64;
+            assert!((came - says).abs() < 0.065, "{id}: came {came}, says {says}");
+        }
+        let life: Vec<_> = pool.mods.iter().filter(|m| m.side == Gen::Prefix && m.text.ends_with(" to maximum Life") && m.level <= 82).cloned().collect();
+        let all = ways(item, pool, &life);
+        let odds: Vec<f64> = all.iter().filter_map(|w| match w.chance { Chance::Odds(p) => Some(p), _ => None }).collect();
+        assert!(odds.len() > 1 && odds.is_sorted_by(|a, b| a >= b), "{odds:?}");
+        let has = |id: &str| all.iter().any(|w| matches!(&w.by, By::Action(a) if &*a.id == id));
+        assert!(has("chaos") && has("exalt"));
+        // Harvest only where its type is the modifier's, and the bench with what it goes up to.
+        if !poe2 { assert!(has("harvest:with-life") && !has("harvest:with-cold") && all.iter().any(|w| w.name == "Crafting bench" && w.gives.is_some() && w.chance == Chance::Like), "{:?}", all.iter().map(|w| &w.name).collect::<Vec<_>>()) }
+    }
+}

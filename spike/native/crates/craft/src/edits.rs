@@ -24,7 +24,7 @@ pub const MAX_SOCKETS: i32 = 3;
 
 fn step(item: CraftItem, label: impl Into<String>, note: String) -> Step { Step { item: item.into(), label: label.into(), note, odds: YOURS.into(), used: None, uses: vec![], cost: vec![], roll: None } }
 /// What a note calls a mod: its text, or what it is while it has none.
-fn text(m: &ItemMod) -> String {
+pub fn text(m: &ItemMod) -> String {
     if m.unrevealed { return format!("the unrevealed {}", m.side.word()) }
     if let (true, Some(k)) = (m.lines.is_empty(), &m.mark) { return format!("the {}", mark_label(k)) }
     m.lines.iter().map(|l| clean(l)).collect::<Vec<_>>().join(" / ")
