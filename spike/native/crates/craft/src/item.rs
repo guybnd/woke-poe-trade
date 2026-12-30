@@ -2,6 +2,7 @@
 //! suffixes, read from the advanced copy. The copy heads each mod with
 //! { Prefix Modifier "Name" (Tier: 3) — Tags } in both games.
 use crate::Str;
+use crate::catalysts::{Types, typed};
 use crate::metamods::{Blocked, implicit_blocks};
 use crate::pool::{CraftMod, Gen, ModFile, ModPool, Sides};
 use crate::text::{clean, n, re};
@@ -35,6 +36,10 @@ pub struct ItemMod {
     /// As the item shows them: "+94(85-99) to maximum Life".
     pub lines: Vec<String>,
     pub tags: Vec<String>,
+    /// "— Unscalable Value": nothing raises it.
+    pub unscalable: bool,
+    /// The catalyst type its copy shows it raised by ("— 20% Increased").
+    pub typed: Option<&'static str>,
     pub fractured: bool,
     pub crafted: bool,
     pub desecrated: bool,
@@ -50,7 +55,7 @@ pub struct ItemMod {
 }
 impl ItemMod {
     pub fn new(side: Gen) -> ItemMod {
-        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], fractured: false, crafted: false, desecrated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
+        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], unscalable: false, typed: None, fractured: false, crafted: false, desecrated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
     }
 }
 
@@ -70,6 +75,10 @@ pub struct CraftItem {
     pub fractured: bool,
     /// In %.
     pub quality: i32,
+    /// The type of a catalyst's quality ("Mana"): it raises those mods and nothing else.
+    pub catalyst: Option<&'static str>,
+    /// What each mod counts as.
+    pub types: Arc<Types>,
     pub mods: Vec<ItemMod>,
     /// The data's kind of gear ("Helmets_str_int"); none for one it has no list for.
     pub kind: Option<Str>,
@@ -145,6 +154,7 @@ pub fn read_mods(text: &str) -> Vec<ItemMod> {
         m.desecrated |= line.ends_with(" (desecrated)");
         let bare = re!(r" \((?:fractured|crafted|desecrated|augmented)\)$").replace(line, "");
         // "— Unscalable Value": the copy's note on a fixed line of a unique, not its text.
+        m.unscalable |= bare.ends_with(" — Unscalable Value");
         m.lines.push(bare.strip_suffix(" — Unscalable Value").unwrap_or(&bare).to_owned());
     }
     out
@@ -193,7 +203,16 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
     let refname = item.info.ref_name.as_str();
     let unique = item.rarity == Some(ItemRarity::Unique);
     let rune_lines = item.rune_mods.clone().unwrap_or_default();
-    let mods = read_mods(text);
+    let mut mods = read_mods(text);
+    let quality = at(re!(r"(?m)^Quality(?: \([^)\n]+ Modifiers\))?: \+([0-9]+)%"), text).map_or(0, |q| n(q) as i32);
+    let catalyst = at(re!(r"(?m)^Quality \(([^)\n]+) Modifiers\): \+"), text).and_then(|w| typed(game, w));
+    // "Attack — 20% Increased": raised by this quality. (Another number has more behind it than that.)
+    for m in &mut mods {
+        let Some((tag, by)) = m.tags.last().and_then(|t| re!(r"^(?:(.*) [—-] )?([0-9]+)% Increased$").captures(t)).map(|c| (c.get(1).map(|t| t.as_str().to_owned()), n(&c[2]) as i32)) else { continue };
+        if by == quality { m.typed = catalyst }
+        m.tags.pop();
+        m.tags.extend(tag);
+    }
     let implicits = implicit_lines(text, false);
     CraftItem {
         game,
@@ -207,7 +226,9 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
         sanctified: item.is_sanctified,
         mirrored: item.is_mirrored,
         fractured: item.is_fractured,
-        quality: at(re!(r"(?m)^Quality: \+([0-9]+)%"), text).map_or(0, |q| n(q) as i32),
+        quality,
+        catalyst,
+        types: file.types.clone(),
         extra: room_in(mods.iter().flat_map(|m| &m.lines).chain(&rune_lines)),
         base_room: room_in(&implicits),
         mods,

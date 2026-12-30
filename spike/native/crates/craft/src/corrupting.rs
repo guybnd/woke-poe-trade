@@ -37,7 +37,7 @@ pub fn outcomes_of(op: Op, i: &CraftItem, x: &With) -> Vec<CorruptOutcome> {
             out
         }
         Op::Siphon => one("siphon", "After its kills: a random modifier gone, the others' numbers up, to 10% past their best", vec![]),
-        Op::Infuse => vec![CorruptOutcome::new("infuse", "Quality up 1 or 2%, to 30% at most"), CorruptOutcome::new("infuse-corrupt", "Corrupted, with no more quality")],
+        Op::Infuse => vec![CorruptOutcome::new("infuse", "Quality up 1 or 2%, to 10% past its maximum at most"), CorruptOutcome::new("infuse-corrupt", "Corrupted, with no more quality")],
         Op::Volatile => vec![CorruptOutcome::new("multiply", "Each modifier's values ×0.78–1.22, by players' reports"), CorruptOutcome::new("arch-destroy", "The item is destroyed")],
         Op::Chance => {
             let any = x.does == Some(Does::AnyUnique);
@@ -60,7 +60,7 @@ pub fn unique_blocks(i: &CraftItem, x: &With) -> Vec<CorruptBlock> {
     if !i.locked() {
         let outcomes = outcomes_of(Op::Corrupt, i, x);
         out.push(vaal(format!("each {} · odds not published", pct(each(&outcomes))), outcomes));
-        for a in rail_for(i, actions(i.game)).into_iter().filter(|a| a.op == Op::Volatile || (a.op == Op::Infuse && (20..INFUSED).contains(&i.quality))) {
+        for a in rail_for(i, actions(i.game)).into_iter().filter(|a| a.op == Op::Volatile || (a.op == Op::Infuse && (i.top_quality()..i.top_quality() + INFUSED).contains(&i.quality))) {
             out.push(CorruptBlock { currency: &a.name, badge: if a.op == Op::Infuse { "Infuser" } else { "Volatile" }, note: "odds not published".into(), outcomes: outcomes_of(a.op, i, x) });
         }
     }

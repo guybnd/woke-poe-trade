@@ -3,6 +3,7 @@
 use crate::Str;
 use crate::actions::{Action, Does, Omen, Op, actions, does, essence_action, omens_for};
 use crate::anoint::{Recipe, refusal, takes_anoint};
+use crate::catalysts::raised;
 use crate::corrupting::{CorruptBlock, Held, With, lists_results, held as corrupting, on_corrupted, unique_blocks};
 use crate::divine::{RollRow, roll_rows};
 use crate::emotions::{EmotionRow, emotion_sides};
@@ -41,7 +42,7 @@ impl Pick {
 }
 
 /// One grade of an orb.
-pub struct Grade { pub id: Str, /** "II". */ pub mark: String, pub title: String, /** Nothing on this item level fits it. */ pub empty: bool }
+pub struct Grade { pub id: Str, /** "II". */ pub mark: String, /** Shown by the item itself: a catalyst. */ pub icon: Option<Str>, pub title: String, /** Nothing on this item level fits it. */ pub empty: bool }
 /// An orb of the rail, at its grade.
 pub struct Orb { pub id: Str, pub now: &'static Action, pub mark: String, pub grades: Vec<Grade>, /** In hand, or picked. */ pub on: bool, pub usable: bool }
 
@@ -289,7 +290,7 @@ impl Bench {
                 id: a.id.clone(), now, mark: grade_mark(now).into(),
                 grades: grades(a, all).into_iter().map(|x| Grade {
                     id: x.id.clone(), mark: grade_mark(x).into(),
-                    title: match x.min_level { Some(l) => format!("{}: modifiers of level {l} or more", x.name), None => x.name.to_string() },
+                    icon: (x.op == Op::Catalyst).then(|| x.name.clone()), title: match x.min_level { Some(l) => format!("{}: modifiers of level {l} or more", x.name), None => x.name.to_string() },
                     empty: x.min_level.is_some() && matches!(x.op, Op::Add | Op::Swap | Op::Reroll) && { let o = done(x); o.ok() && o.can_add().next().is_none() },
                 }).collect(),
                 on: essence.is_none() && action.is_some_and(|x| x.family() == a.family()),
@@ -339,7 +340,7 @@ impl Bench {
             rev: f.rev, run: f.run, steps: f.steps.to_vec(), at: f.at,
             numbers: numbers(i), numbers_before: f.before.as_deref().map(numbers).unwrap_or_default(), numbers_bare: f.base.numbers.bare(),
             transform: transforms(&i.runes, &runes),
-            implicits: i.implicits.clone().unwrap_or_else(|| implicit_lines(&f.base.copy, false)),
+            implicits: i.implicits.clone().unwrap_or_else(|| implicit_lines(&f.base.copy, false)).iter().map(|l| raised(l, i.raise_line(l))).collect(),
             can_reset: f.can_reset, has_quality: f.base.numbers.weapon.is_some() || f.base.numbers.defence.is_some(),
             can_use: out.as_ref().is_some_and(|o| usable(i, &o.action, o)),
             omens: action.map_or(vec![], |a| omens_for(a, i).into_iter().map(|o| (o, f.omens_on.iter().any(|n| n == o.name))).collect()),

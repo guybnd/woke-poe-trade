@@ -26,6 +26,7 @@
 //       "guessed weight" place, so both files read the same.)
 //     essence: [gen, family, level, text, essence]
 //     desecrated: [] (PoE 2 only; kept so both files read the same)
+import { catalystTypes } from './catalyst-types.mjs'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,6 +56,7 @@ export function buildCraftMods (src, essences = []) {
   const words = []
   const textIndex = new Map()
   const wordIndex = new Map()
+  const types = catalystTypes('poe1')
   const textId = t => { let i = textIndex.get(t); if (i == null) { i = texts.length; texts.push(t); textIndex.set(t, i) } return i }
   const wordId = t => { let i = wordIndex.get(t); if (i == null) { i = words.length; words.push(t); wordIndex.set(t, i) } return i }
   const replaced = id => Object.hasOwn(src.mods, `${id}New`)
@@ -103,6 +105,7 @@ export function buildCraftMods (src, essences = []) {
     }
     const mods = rolled.map(r => {
       const [tier, tiers] = tierOf.get(r)
+      types.add(textId(r.text), r.m.implicit_tags)
       return [r.m.generation_type === 'prefix' ? 1 : 2, wordId((r.m.groups ?? []).join('+')), r.m.required_level || 1, textId(r.text), wordId(r.m.name || ''), r.weight, tier, tiers, ...(blockTags(r.m) ? [0, blockTags(r.m)] : [])]
     })
     // Prefixes first, then by family and level: a stable, readable file.
@@ -114,11 +117,12 @@ export function buildCraftMods (src, essences = []) {
       if (!m) continue
       const text = modText(src, m.stats ?? [], m.grants_effects)
       if (!text) continue
+      types.add(textId(text), m.implicit_tags)
       essence.push([m.generation_type === 'prefix' ? 1 : 2, wordId((m.groups ?? []).join('+')), m.required_level || 1, textId(text), wordId(e.name)])
     }
     classes[key] = { cls, tag: armour ? `${armour}_armour` : '', mods, essence, desecrated: [] }
   }
-  return { texts, words, classes }
+  return { texts, words, types: types.list(), classes }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -3,6 +3,7 @@
 use super::bits::*;
 use super::frame::{header, inks, section};
 use super::{CraftWindow, U};
+use crate::catalysts::raised;
 use crate::defence::NAMES;
 use crate::feature::Edit;
 use crate::edits::ModEdit;
@@ -15,7 +16,7 @@ use crate::runes::Rune;
 use crate::sim::{copied_sockets, mark_label, transform};
 use crate::text::{clean, no_range, template};
 use crate::weapon::Damage;
-use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, ElementId, MouseButton, MouseDownEvent, Rgba, ScrollEvent, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
+use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, ElementId, MouseButton, MouseDownEvent, Rgba, ScrollEvent, SharedString, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -72,7 +73,7 @@ fn tier_badge(t: i32) -> Div {
     let (ink, edge, ground) = match t { ..=1 => (c(0xffd76a), c(0xb8913a), ca(0xb89139, 0.18)), 2..=3 => (c(0xe8d4a0), c(0x7a6a48), NONE), 4..=5 => (c(0xb8ab90), c(0x5a4e3a), NONE), _ => (c(0x8a8070), c(0x3e372c), NONE) };
     div().flex().flex_none().justify_center().min_w(px(22.)).px(px(3.)).rounded(px(2.)).border_1().border_color(edge).bg(ground).num(XS).text_color(ink).child(format!("T{t}"))
 }
-fn part_chip(text: &'static str, ink: Rgba, edge: Rgba) -> Div { div().flex_none().px(px(5.)).rounded(px(2.)).border_1().border_color(dim(edge, 0.6)).bg(dim(edge, 0.16)).num(XS).semibold().text_color(ink).whitespace_nowrap().child(text) }
+fn part_chip(text: impl Into<SharedString>, ink: Rgba, edge: Rgba) -> Stateful<Div> { let text = text.into(); div().id(text.clone()).flex_none().px(px(5.)).rounded(px(2.)).border_1().border_color(dim(edge, 0.6)).bg(dim(edge, 0.16)).num(XS).semibold().text_color(ink).whitespace_nowrap().child(text) }
 
 /// One number's place in its range: dragged, or turned with the wheel. Gives what it stands at now.
 fn roll_bar(u: &U, at: usize, line: usize, k: usize, r: Roll, free: bool, w: &mut Window, cx: &mut App) -> (f64, AnyElement) {
@@ -108,6 +109,7 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
     let ink = if m.mark.is_some() { MARK } else if m.unrevealed || m.desecrated { MOD_DESECRATED } else if m.fractured { MOD_FRACTURED } else if gone { FAINT } else if p { PREFIX } else { SUFFIX };
     let words = if marked.is_some() { MARK } else if m.unrevealed { MOD_DESECRATED } else if m.fractured { MOD_FRACTURED } else if m.desecrated { MOD_DESECRATED } else if m.crafted { MOD_CRAFTED } else { MAGIC };
     let tier = m.tier.filter(|t| *t > 0 && !m.unique && !m.unrevealed && !m.desecrated);
+    let by = b.item.raise(m);
     let texts: Vec<AnyElement> = if let Some(k) = marked { vec![div().italic().child(mark_label(k)).into_any_element()] }
         else if m.unrevealed { vec![div().italic().child(if gone { "Unrevealed".into() } else { format!("Unrevealed Desecrated {}{}", if p { "Prefix" } else { "Suffix" }, m.veil.as_ref().and_then(|v| v.lord).map_or(String::new(), |l| format!(" ({l})"))) }).into_any_element()] }
         else if gone { m.lines.iter().map(|t| div().line_through().child(clean(t)).into_any_element()).collect() }
@@ -115,14 +117,14 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
             let shown = transform(with_range(t), &b.transform);
             let all = rolls(with_range(t));
             let at = l.at.expect("on the item");
-            if all.is_empty() { let said = no_range(&shown); return div().relative().children(word(|| said)).child(line(&shown)).into_any_element() }
+            if all.is_empty() { let shown = raised(&shown, by); let said = no_range(&shown); return div().relative().children(word(|| said)).child(line(&shown)).into_any_element() }
             let (mut text, mut bars) = (shown, vec![]);
             for (k, r) in all.into_iter().enumerate() {
                 let (now, bar) = roll_bar(u, at, j, k, r, !b.held() && !b.item.locked(), w, cx);
                 if now != r.now { text = set_roll(&text, k, now) }
                 bars.push(bar);
             }
-            let said = no_range(&text);
+            let said = no_range(&raised(&text, by));
             div().relative().pb(px(9.)).child(line(&said)).children(word(|| said))
                 .when(!b.held() && !b.item.locked(), |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
         }).collect() };
@@ -134,7 +136,7 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
         let fractured = m.fractured.then(|| part_chip("Fractured", c(0xd8c48c), c(0xd8c48c)));
         let forged = m.mark.as_ref().is_some_and(|k| k.kind == Mark::Upgrade).then(|| part_chip("Forgemarked", c(0xf08a78), MARK));
         row.child(div().flex().flex_none().items_center().gap(px(4.)).min_w(px(GUTTER)).num(XS).child(div().text_color(ink).child(side)).children(tier.map(tier_badge)))
-            .child(middle).child(div().flex().flex_none().justify_end().gap(px(3.)).min_w(px(GUTTER)).children(fractured).children(forged))
+            .child(middle).child(div().flex().flex_none().justify_end().gap(px(3.)).min_w(px(GUTTER)).children(fractured).children(forged).children((by > 0 && !gone).then(|| part_chip(format!("+{by}%"), MOD_CRAFTED, MOD_CRAFTED).tooltip(tip(format!("Raised by its {} quality", b.item.catalyst.unwrap_or("")))))))
     };
     if let Some(at) = l.at {
         let (me, menu, holds) = (u.me.clone(), u.clone(), b.held());
@@ -273,7 +275,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let lit = |d: Div, id: &'static str, on: bool| d.relative().children(new_line(id, on));
     let mut first = true;
     let mut block = || section(std::mem::take(&mut first), i.rarity, u.poe2);
-    let numbers = block().child(div().text_color(FAINT).child(i.class.to_string())).when(i.quality != 0, |d| d.child(lit(number("Quality", None, format!("+{}%", i.quality), MOD_CRAFTED), "new-quality", before.is_some_and(|p| p.quality != i.quality))))
+    let numbers = block().child(div().text_color(FAINT).child(i.class.to_string())).when(i.quality != 0, |d| d.child(lit(number(&i.catalyst.map_or("Quality".into(), |w| format!("Quality ({w} Modifiers)")), None, format!("+{}%", i.quality), MOD_CRAFTED), "new-quality", before.is_some_and(|p| p.quality != i.quality || p.catalyst != i.catalyst))))
         .children(weapon_lines(u)).children(defence_lines(u)).children(sockets(u).map(|d| lit(d, "new-sockets", before.is_some_and(|p| p.sockets != i.sockets))));
     let level = block().child(lit(number("Item Level", None, i.level.to_string(), FG), "new-level", before.is_some_and(|p| p.level != i.level)));
     let own = (!b.implicits.is_empty() || i.enchant.is_some() || !i.anoints.is_empty()).then(|| block()

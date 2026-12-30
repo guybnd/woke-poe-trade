@@ -4,6 +4,7 @@
 pub mod actions;
 pub mod anoint;
 pub mod bench;
+pub mod catalysts;
 pub mod copy_text;
 pub mod colour;
 pub mod corrupting;

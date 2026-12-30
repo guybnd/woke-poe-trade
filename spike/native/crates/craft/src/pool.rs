@@ -1,6 +1,7 @@
 //! The mods one kind of gear can roll (craft-mods.json for PoE 1,
 //! poe2/mod-tiers.json for PoE 2: one shape).
 use crate::Str;
+use crate::catalysts::Types;
 use crate::item::ItemMod;
 use crate::text::{RANGE, n, ranges, re, rolled, template, wording};
 use serde::Deserialize;
@@ -45,13 +46,14 @@ struct Gear {
     #[serde(default)] alloy: Vec<Vec<f64>>,
 }
 #[derive(Deserialize)]
-struct File { #[serde(default)] source: String, #[serde(default)] built: String, texts: Vec<Str>, words: Vec<Str>, classes: crate::data::InOrder<Gear> }
+struct File { #[serde(default)] source: String, #[serde(default)] built: String, texts: Vec<Str>, words: Vec<Str>, /** The mods each catalyst raises, by their texts. */ #[serde(default)] types: Vec<(String, Vec<usize>)>, classes: crate::data::InOrder<Gear> }
 
 /// A game's mods of every kind of gear. About 1 MB of JSON: read it off the window's thread.
-pub struct ModFile { file: File, pub game: Game }
+pub struct ModFile { file: File, pub game: Game, /** What each mod counts as, for catalysts. */ pub types: Arc<Types> }
 impl ModFile {
     pub fn load(data: &std::path::Path, game: Game) -> Result<ModFile, String> {
-        Ok(ModFile { file: crate::data::read(data, if game == Game::Poe2 { "poe2/mod-tiers.json" } else { "craft-mods.json" })?, game })
+        let file: File = crate::data::read(data, if game == Game::Poe2 { "poe2/mod-tiers.json" } else { "craft-mods.json" })?;
+        Ok(ModFile { types: Types::new(game, &file.texts, &file.types).into(), file, game })
     }
     /// Where it's from, and of when.
     pub fn source(&self) -> String { format!("{}, {}", self.file.source, self.file.built) }

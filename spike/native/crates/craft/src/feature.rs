@@ -112,7 +112,7 @@ pub enum Do {
     /** The window came into sight, or went. */ Shown(bool),
     /** A white item of this base. */ Start(String, i32),
     /** Picked in the Ctrl + Space search: its window opens with it. */ Entry(Arc<BaseType>),
-    Base(String), Level(i32), Quality(i32), Rarity(Rarity), White, Uncorrupt,
+    Base(String), Level(i32), Quality(i32), /** A catalyst's type, or none. */ Catalyst(Option<&'static str>), Rarity(Rarity), White, Uncorrupt,
     /** To this step. */ Go(usize),
     /** One back or on. */ Step(i32),
     /** By its place in the rail. */ PickNth(usize),
@@ -343,7 +343,7 @@ impl Craft {
         }
         let kit = self.kit()?;
         let (white, _) = self.white(kit.white_base(&i)?, i.level)?;
-        Some(CraftItem { quality: i.quality, sockets: i.sockets, ..(*white).clone() }.into())
+        Some(CraftItem { quality: i.quality, catalyst: i.catalyst, sockets: i.sockets, ..(*white).clone() }.into())
     }
 
     // ---- what is in hand ----
@@ -640,6 +640,10 @@ impl Craft {
                 if q == i.quality { return false }
                 let from = self.steps.run_from(is_quality);
                 self.carry_on(from.is_some(), quality_step(&i, from.as_ref().unwrap_or(&i).quality, q));
+            }
+            Do::Catalyst(word) => {
+                if word == i.catalyst { return false }
+                self.push(catalyst_step(&i, word));
             }
             Do::Rarity(r) => {
                 if r == i.rarity { return false }

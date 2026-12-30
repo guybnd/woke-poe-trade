@@ -3,7 +3,7 @@
 //
 //   const raw = await poe2Mods(await openGame('poe2'))
 //   raw.mods.IncreasedLife3 -> { id, domain: 1, gen: 1, level: 16, name: 'Sanguine',
-//     families: ['IncreasedLife'], stats: [{ id, min, max }], spawn: [{ tag, weight }], essenceOnly, radius? }
+//     families: ['IncreasedLife'], stats: [{ id, min, max }], spawn: [{ tag, weight }], tags: ['life'], essenceOnly, radius? }
 //   radius: a Time-Lost jewel mod's 'small' or 'notable' passives in radius.
 //   raw.radiusWording.notable -> 'Notable Passive Skills in Radius also grant {0}'
 //
@@ -39,7 +39,7 @@ export const SUFFIX = 2
 export async function poe2Mods (game) {
   if (game.game !== 'poe2') throw new Error('poe2Mods: PoE 2 only')
   const [mods, stats, tags, families, bases, classes, essences, essenceMods, essenceTargets, clientStrings, statText] = await Promise.all([
-    game.table('Mods', ['Id', 'Level', 'Domain', 'Name', 'GenerationType', 'Families', 'SpawnWeight_Tags', 'SpawnWeight_Values', 'IsUnscalable', 'RadiusJewelType',
+    game.table('Mods', ['Id', 'Level', 'Domain', 'Name', 'GenerationType', 'Families', 'SpawnWeight_Tags', 'SpawnWeight_Values', 'IsUnscalable', 'RadiusJewelType', 'ImplicitTags',
       ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`Stat${k}`, `Stat${k}Value`])]),
     game.table('Stats', ['Id']),
     game.table('Tags', ['Id']),
@@ -71,6 +71,8 @@ export async function poe2Mods (game) {
       families: (m.Families ?? []).map(k => families[k].Id),
       stats: modStats,
       spawn: (m.SpawnWeight_Tags ?? []).map((k, i) => ({ tag: tags[k].Id, weight: m.SpawnWeight_Values[i] })),
+      // What the game counts it as ("mana", "attack"): the types a catalyst's quality goes by.
+      tags: (m.ImplicitTags ?? []).map(k => tags[k].Id),
       // dat-schema called this IsEssenceOnlyModifier before 1.0 (the same column).
       essenceOnly: Boolean(m.IsUnscalable),
       ...(RADIUS[m.RadiusJewelType] ? { radius: RADIUS[m.RadiusJewelType] } : {})

@@ -1,0 +1,123 @@
+//! Catalysts: quality of one type on a ring, amulet, belt or jewel, which raises the numbers of
+//! the modifiers of that type. A type is worded as the copy has it: "Quality (Mana Modifiers): +20%".
+use crate::Str;
+use crate::actions::{Action, Omen};
+use crate::item::{CraftItem, ItemMod, Rarity};
+use crate::pool::{CraftMod, Gen};
+use crate::text::{RANGE, decimals, n, re, template, wording};
+use std::collections::HashMap;
+use woke_core::Game;
+use woke_core::parser::mods::incr_roll;
+use woke_net::js::num;
+
+/// Each catalyst, and the type of its quality.
+pub const POE2: &[(&str, &str)] = &[
+    ("Flesh Catalyst", "Life"), ("Neural Catalyst", "Mana"), ("Adaptive Catalyst", "Attribute"), ("Carapace Catalyst", "Armour, Evasion and Energy Shield"),
+    ("Xoph's Catalyst", "Fire"), ("Tul's Catalyst", "Cold"), ("Esh's Catalyst", "Lightning"), ("Chayula's Catalyst", "Chaos"), ("Uul-Netol's Catalyst", "Physical"),
+    ("Reaver Catalyst", "Attack"), ("Sibilant Catalyst", "Caster"), ("Skittering Catalyst", "Speed"), ("Necrotic Catalyst", "Minion"),
+];
+pub const POE1: &[(&str, &str)] = &[
+    ("Fertile Catalyst", "Life and Mana"), ("Intrinsic Catalyst", "Attribute"), ("Tempering Catalyst", "Defence"), ("Prismatic Catalyst", "Resistance"),
+    ("Turbulent Catalyst", "Elemental Damage"), ("Noxious Catalyst", "Physical and Chaos Damage"), ("Abrasive Catalyst", "Attack"), ("Imbued Catalyst", "Caster"),
+    ("Unstable Catalyst", "Critical"), ("Accelerating Catalyst", "Speed"), ("Sinistral Catalyst", PREFIX), ("Dextral Catalyst", SUFFIX),
+];
+const PREFIX: &str = "Prefix";
+const SUFFIX: &str = "Suffix";
+pub fn all(game: Game) -> &'static [(&'static str, &'static str)] { if game == Game::Poe2 { POE2 } else { POE1 } }
+/// The type a copy names; none for one we have no catalyst of.
+pub fn typed(game: Game, word: &str) -> Option<&'static str> { all(game).iter().map(|x| x.1).find(|w| *w == word || (word.starts_with("Defence") && (*w == "Defence" || w.starts_with("Armour")))) }
+
+/// Which types each modifier counts as, from the mod file.
+#[derive(Debug, Default)]
+pub struct Types { /** By its text, ranges and all: every one the file has. */ texts: HashMap<Str, Vec<&'static str>>, /** By its words ("# to maximum Life"): the types all those with them share. */ words: HashMap<String, Vec<&'static str>> }
+impl Types {
+    pub fn new(game: Game, texts: &[Str], types: &[(String, Vec<usize>)]) -> Types {
+        let mut of: Vec<Vec<&'static str>> = vec![vec![]; texts.len()];
+        for (word, list) in types { if let Some(word) = typed(game, word) { for t in list { of[*t].push(word) } } }
+        let mut words: HashMap<String, Vec<&'static str>> = HashMap::new();
+        for (t, l) in texts.iter().zip(&of) { words.entry(template(t)).and_modify(|w| w.retain(|x| l.contains(x))).or_insert_with(|| l.clone()); }
+        Types { texts: texts.iter().cloned().zip(of).collect(), words }
+    }
+    pub fn of(&self, m: &CraftMod, word: &str) -> bool {
+        by_side(word, Some(m.side)).unwrap_or_else(|| self.texts.get(&m.text).or_else(|| self.words.get(&*m.words)).is_some_and(|l| l.contains(&word)))
+    }
+    /// A mod on the item: by the data's, else its own lines, else what its copy counts it as.
+    fn on(&self, m: &ItemMod, word: &'static str) -> bool {
+        if m.unscalable { return false }
+        if m.typed == Some(word) { return true }
+        if let Some(d) = &m.data { return self.of(d, word) }
+        if let Some(side) = by_side(word, (!m.unique).then_some(m.side)) { return side }
+        self.words.get(&m.lines.iter().map(|l| wording(l)).collect::<Vec<_>>().join("\n")).map_or_else(|| m.tags.iter().any(|t| tags(word).contains(&t.as_str())), |l| l.contains(&word))
+    }
+    /// A line of no mod we know (a Two-Stone Ring's "to Fire and Cold Resistances"): by what it says.
+    fn line(&self, line: &str, word: &str) -> bool {
+        if line.contains("Unscalable Value") || by_side(word, None).is_some() { return false }
+        let w = wording(line);
+        self.words.get(&w).map_or_else(|| w.split(' ').any(|x| x == word), |l| l.contains(&word))
+    }
+}
+/// The types that go by a mod's side alone (PoE 1); none for any other.
+fn by_side(word: &str, side: Option<Gen>) -> Option<bool> { match word { PREFIX => Some(side == Some(Gen::Prefix)), SUFFIX => Some(side == Some(Gen::Suffix)), _ => None } }
+/// What a copy's heading says of a mod of this type.
+fn tags(word: &'static str) -> Vec<&'static str> { match word { "Life and Mana" => vec!["Life", "Mana"], "Defence" | "Armour, Evasion and Energy Shield" => vec!["Defences"], w => vec![w] } }
+
+impl CraftItem {
+    /// How much its catalyst quality raises this mod, in %; 0 when it isn't of the type.
+    pub fn raise(&self, m: &ItemMod) -> i32 { self.catalyst.filter(|w| self.types.on(m, w)).map_or(0, |_| self.quality) }
+    /// The same for one of its implicits.
+    pub fn raise_line(&self, line: &str) -> i32 { self.catalyst.filter(|w| self.types.line(line, w)).map_or(0, |_| self.quality) }
+    /// The most quality it takes without a Vaal Infuser: a Breach Ring's own implicit makes it more.
+    pub fn top_quality(&self) -> i32 {
+        let more = self.implicit_rolls.iter().chain(self.mods.iter().flat_map(|m| &m.lines)).filter_map(|l| re!(r"^\+([0-9]+)% to Maximum Quality$").captures(l)).map(|c| n(&c[1]) as i32).sum::<i32>();
+        20 + more
+    }
+    /// Quality of a type is all it can have: jewellery and jewels.
+    pub fn jewellery(&self) -> bool { matches!(&*self.class, "Rings" | "Amulets") || (self.game == Game::Poe2 && &*self.class == "Jewels") || (self.game == Game::Poe1 && &*self.class == "Belts") }
+    /// Whether a Vaal Infuser takes it past its maximum: no jewel, and none of PoE 1's jewellery.
+    pub fn infusable(&self) -> bool { !self.jewellery() || (self.game == Game::Poe2 && &*self.class != "Jewels") }
+    /// "Catalysts can be applied to this item" (a Grasping Mail).
+    fn mail(&self) -> bool { self.game == Game::Poe2 && self.base.ends_with("Grasping Mail") }
+    pub fn takes_catalysts(&self) -> bool { self.jewellery() || self.mail() }
+    pub fn takes_catalyst(&self, a: &Action) -> bool { self.takes_catalysts() && a.id.starts_with("refined") == (self.game == Game::Poe2 && &*self.class == "Jewels") }
+}
+
+/// A line with its numbers raised by so many %: whole ones stay whole, the rest is cut, as the game does.
+/// "+178(165-179) to maximum Mana" by 18 is "+210(165-179)": the range is the tier's own.
+pub fn raised(line: &str, by: i32) -> String {
+    if by == 0 { return line.to_owned() }
+    let (ranged, mut first) = (RANGE.is_match(line), true);
+    let up = |v: &str, range: Option<regex::Match>| {
+        let range = range.map_or("", |r| r.as_str());
+        let x = n(v);
+        format!("{}{range}", num(x.signum() * incr_roll(x.abs() + 1e-9, by as f64, if decimals(v) > 0 || range.contains('.') { 2 } else { 0 })))
+    };
+    // A number, or two that go together: "Adds 4 to 14".
+    re!(r"(-?[0-9]+(?:\.[0-9]+)?)(\(-?[0-9.]+--?[0-9.]+\))?(?: to ([0-9]+(?:\.[0-9]+)?)(\(-?[0-9.]+--?[0-9.]+\))?)?").replace_all(line, |c: &regex::Captures| {
+        // Without ranges only the first is the mod's: "20% increased Damage for 4 seconds".
+        if !(c.get(2).is_some() || c.get(4).is_some() || (!ranged && std::mem::take(&mut first))) { return c[0].to_owned() }
+        format!("{}{}", up(&c[1], c.get(2)), c.get(3).map_or(String::new(), |b| format!(" to {}", up(b.as_str(), c.get(4)))))
+    }).into_owned()
+}
+
+/// The least a catalyst adds on this item, by its level: Craft of Exile's numbers, GGG publishes none. When that is 1, it's 2 one time in five.
+pub fn least(item: &CraftItem) -> i32 { if item.rarity == Rarity::Unique { 1 } else { ((30. * (-item.level as f64 / 30.).exp() - 0.3).floor() as i32).clamp(1, 20) } }
+
+pub const CATALYSING: &str = "Omen of Catalysing Exaltation";
+/// What an Omen of Catalysing Exaltation makes likelier on this item, and how many times: Craft of Exile's numbers.
+pub fn likelier(item: &CraftItem, omens: &[Omen]) -> Option<(&'static str, f64)> {
+    let word = item.catalyst.filter(|_| item.quality > 0 && omens.iter().any(|o| o.name == CATALYSING))?;
+    let (to, past) = (item.quality.min(20) as f64, (item.quality - 20).max(0) as f64);
+    Some((word, 1. + 0.2 * to + 0.12 * past))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_catalyst_raises_whole_numbers_whole() {
+        for (line, by, to) in [
+            ("+178(165-179) to maximum Mana", 18, "+210(165-179) to maximum Mana"), ("Regenerate 8.1(6-9.5) Life per second", 20, "Regenerate 9.72(6-9.5) Life per second"),
+            ("+3 to Level of all Minion Skills", 20, "+3 to Level of all Minion Skills"), ("20% increased Damage for 4 seconds", 20, "24% increased Damage for 4 seconds"),
+            ("-10(-12--8)% to Fire Resistance", 20, "-12(-12--8)% to Fire Resistance"), ("Adds 4 to 14 Physical Damage to Attacks", 20, "Adds 4 to 16 Physical Damage to Attacks"), ("Adds 5 to 12(10-13) Cold Damage", 20, "Adds 6 to 14(10-13) Cold Damage"), ("Adds 3(2-4) to 9(8-10) Fire Damage", 40, "Adds 4(2-4) to 12(8-10) Fire Damage"),
+        ] { assert_eq!(super::raised(line, by), to) }
+    }
+}
