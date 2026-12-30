@@ -43,7 +43,7 @@ fn read2(book: &PriceBook, net: bool) -> (Prices2, bool) {
     let mut item: HashMap<Str, f64> = HashMap::new();
     let mut unique: HashMap<Str, Vec<(Str, f64)>> = HashMap::new();
     let mut all = true;
-    for b in book.blocks.iter().filter(|b| b.ns == "ITEM" || b.ns == "UNIQUE") {
+    for b in book.blocks.iter().filter(|b| matches!(b.ns, "ITEM" | "UNIQUE" | "GEM")) {
         for r in book.rows(b) {
             all &= r.est.is_none() && r.variant.as_deref() != Some("Relic");
             // The first row found answers, so a stand-in found first hides a live one.
