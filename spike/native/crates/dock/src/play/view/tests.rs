@@ -20,28 +20,73 @@ fn comes_back(game: Game, cx: &mut TestAppContext) {
         assert!(!wrong(None, cx).0);
     }
 }
-/// The gear is there with the overlay open only, opens the row's settings, and the icons don't move for it.
+/// The row as a hand uses it, at three sizes: an icon dragged past another, Ctrl and the wheel, and the three signs.
 #[gpui::test]
-fn the_gear_opens_the_rows_settings(cx: &mut TestAppContext) {
-    for game in [Game::Poe1, Game::Poe2] {
-        let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+fn the_row_by_hand(cx: &mut TestAppContext) {
+    cx.update(super::dressed);
+    for (game, size) in [Game::Poe1, Game::Poe2].into_iter().flat_map(|g| ["s", "m", "xxl"].map(|s| (g, s))) {
+        let mut book = Book::of(game).default.clone();
+        book["woke"]["setupDone"] = json!(true);
+        book["woke"]["dock"] = json!({ "x": 50, "y": 60, "centred": true, "size": size });
+        let settings = Rc::new(RefCell::new(Settings::new(game, book)));
+        let kept = settings.clone();
         let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
-        let asked = Rc::new(RefCell::new(vec![]));
-        let to = asked.clone();
-        cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Settings(p) = e { to.borrow_mut().push(p.clone()) }).detach());
-        let spot = |active: bool, cx: &mut gpui::VisualTestContext| {
-            play.update(cx, |p, cx| { p.state(true, active, false, cx); p.tell("toolkit", "problem", &json!({ "key": "client-log", "text": "Not found" }), cx) });
-            cx.run_until_parked();
-            play.read_with(cx, |p, _| (p.icons.borrow()["toolkit"], p.row.get()))
-        };
-        let press = |row: Bounds<Pixels>, cx: &mut gpui::VisualTestContext| { cx.simulate_click(point(row.right() - px(8.), row.top() + px(15.)), Modifiers::default()); cx.run_until_parked() };
-        let playing = spot(false, cx);
-        press(playing.1, cx);
-        assert!(asked.borrow().is_empty(), "{game:?}: no gear while you play");
-        let open = spot(true, cx);
-        assert_eq!(playing, open, "{game:?}: the icons stay where they are");
-        press(open.1, cx);
-        assert_eq!(*asked.borrow(), ["Icon row"], "{game:?}");
+        let said = Rc::new(RefCell::new(vec![]));
+        let to = said.clone();
+        cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| match e { PlayEvent::Settings(p) => to.borrow_mut().push(p.to_string()), PlayEvent::Open(_) => to.borrow_mut().push("window".into()), _ => {} }).detach());
+        let icons = json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "wmId": 4 }, { "id": "boss-runs", "title": "Boss runs", "show": true }, { "id": "market", "title": "Market movers", "show": true }] });
+        play.update(cx, |p, cx| { p.state(true, false, false, cx); p.from_page(icons, cx) });
+        let settle = |cx: &mut gpui::VisualTestContext| for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() };
+        settle(cx);
+        let at = |id: &str, cx: &mut gpui::VisualTestContext| play.read_with(cx, |p, _| p.icons.borrow()[id]);
+        let playing = at("trade", cx);
+        play.update(cx, |p, cx| p.state(true, true, false, cx));
+        settle(cx);
+        assert_eq!(playing, at("trade", cx), "{game:?} {size}: the icons stay where they are as the overlay opens");
+        let z = play.read_with(cx, |p, _| p.row_zoom());
+        assert!((playing.size.width - px(SLOT * z)).abs() < px(1.), "{game:?} {size}: {:?}", playing.size);
+        let order = |cx: &mut gpui::VisualTestContext| play.read_with(cx, |p, _| p.core.groups().iter().map(|g| g.host.id).filter(|i| *i != "whats-new").collect::<Vec<_>>());
+
+        // Past the middle of the last one, step by step.
+        let (from, last) = (at("trade", cx).center(), at("market", cx).center());
+        cx.simulate_mouse_move(from, None, Modifiers::none());
+        cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        for i in 1..=8 { cx.simulate_mouse_move(point(from.x + (last.x + px(4.) - from.x) * (i as f32 / 8.), from.y), Some(MouseButton::Left), Modifiers::none()); settle(cx) }
+        cx.simulate_mouse_up(point(last.x + px(4.), from.y), MouseButton::Left, Modifiers::none());
+        settle(cx);
+        assert_eq!(order(cx), ["boss-runs", "market", "trade"], "{game:?} {size}");
+        assert!(said.borrow().is_empty(), "{game:?} {size}: the end of a drag is no click");
+        let now = at("trade", cx).center();
+        cx.simulate_click(now, Modifiers::none());
+        assert_eq!(said.take(), ["window"], "{game:?} {size}: a click still is one");
+
+        // The signs: plus in the row, bell and gear after it.
+        let row = play.read_with(cx, |p, _| p.row.get());
+        let sign = |along: f32| point(row.right() + px(along * z), row.top() + px(15. * z));
+        cx.simulate_click(sign(-8.), Modifiers::none());
+        settle(cx);
+        assert_eq!(play.read_with(cx, |p, _| p.sheet.map(|s| s.what)), Some(sheets::What::Icons), "{game:?} {size}: the plus");
+        assert!(play.update(cx, |p, cx| p.escape(cx)));
+        settle(cx);
+        cx.simulate_click(sign(GAP + 11.), Modifiers::none());
+        assert!(play.read_with(cx, |p, _| p.core.silent().is_some()), "{game:?} {size}: the bell");
+        cx.simulate_click(sign(GAP * 2. + 22. + 8.), Modifiers::none());
+        settle(cx);
+        let sheet = play.read_with(cx, |p, _| p.sheet.unwrap());
+        assert_eq!(sheet.what, sheets::What::Switches, "{game:?} {size}: the gear");
+        // "All settings" is its last line, just over the gear.
+        cx.simulate_click(point(sheet.by.center().x, sheet.by.top() - px(GAP + THIN + 8. + 12.)), Modifiers::none());
+        settle(cx);
+        assert_eq!(said.take(), ["Icon row"], "{game:?} {size}");
+        assert!(play.read_with(cx, |p, _| p.sheet.is_none()));
+
+        // A step smaller, from between two icons too.
+        let gap = at("boss-runs", cx);
+        let turn = |y: f32, control: bool, cx: &mut gpui::VisualTestContext| { cx.simulate_event(ScrollEvent { position: point(gap.right() + px(GAP * z / 2.), gap.center().y), delta: ScrollDelta::Pixels(point(px(0.), px(y))), modifiers: Modifiers { control, ..Default::default() }, ..Default::default() }); settle(cx) };
+        turn(-16., false, cx);
+        assert_eq!(Row::of(&kept.borrow()).size(), size, "the wheel alone does nothing");
+        turn(-16., true, cx);
+        assert_eq!(Row::of(&kept.borrow()).size(), match size { "s" | "m" => "s", _ => "xl" }, "{game:?}");
     }
 }
 #[gpui::test]

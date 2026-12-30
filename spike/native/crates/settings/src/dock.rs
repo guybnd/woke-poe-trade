@@ -15,6 +15,8 @@ const EDGE: f64 = 48.;
 pub const BELOW_BUFFS: f64 = 10.5;
 
 fn size_index(size: Option<&str>) -> usize { size.and_then(|s| SIZES.iter().position(|x| *x == s)).unwrap_or(DEFAULT_SIZE) }
+/// How much bigger than M that is; what is no size is M.
+pub fn zoom_of(size: Option<&str>) -> f32 { size.and_then(|s| SIZES.iter().position(|x| *x == s)).map_or(1., |i| ZOOM[i]) }
 pub fn step_size(size: Option<&str>, bigger: bool) -> &'static str {
     let i = size_index(size);
     SIZES[if bigger { (i + 1).min(SIZES.len() - 1) } else { i.saturating_sub(1) }]
