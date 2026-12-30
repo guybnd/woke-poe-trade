@@ -1,0 +1,1 @@
+- PoE 2 price check: Megalomaniacs, jewels that allocate passives around a keystone or in a ring, and mods that allocate a notable find their listings again. The search came back empty for all of them.

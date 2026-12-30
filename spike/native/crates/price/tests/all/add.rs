@@ -67,7 +67,7 @@ fn an_anointment_is_an_amulets_and_sizes_go_by_size() {
     let on = s.list(&amulet, "allocates void", None);
     assert_eq!(on[0], ("Allocates Void".into(), AddedModKind::Enchant, false));
     assert!(on.contains(&("Allocates Void".into(), AddedModKind::Explicit, true)));
-    assert_eq!(s.asked(&amulet, "allocates void", None, AddedGroupType::And), json!([{ "type": "and", "filters": [{ "id": "enchant.stat_2954116742", "value": { "option": 3492 }, "disabled": false }] }]));
+    assert_eq!(s.asked(&amulet, "allocates void", None, AddedGroupType::And), json!([{ "type": "and", "filters": [{ "id": "enchant.stat_2954116742|3492", "value": {}, "disabled": false }] }]));
     // Some passives can only be anointed.
     assert_eq!(s.list(&amulet, "allocates ruination", None).iter().map(|l| l.1).collect::<Vec<_>>(), [AddedModKind::Enchant]);
     // The site has this one, but not as a crafted mod.
@@ -126,7 +126,7 @@ fn choices_of_one_name_are_one_line() {
     assert_eq!(f.added_mods[0].options, [19183., 45177.]);
     let body = search_body(&data, &f, &[]).unwrap();
     let any = body["query"]["stats"].as_array().unwrap().iter().find(|s| s["type"] == "count").expect("either will do");
-    assert_eq!((any["value"]["min"].as_f64(), any["filters"].as_array().unwrap().iter().map(|x| x["value"]["option"].as_f64().unwrap()).collect::<Vec<_>>()), (Some(1.), vec![19183., 45177.]));
+    assert_eq!((any["value"]["min"].as_f64(), any["filters"].as_array().unwrap().iter().map(|x| x["id"].as_str().unwrap()).collect::<Vec<_>>()), (Some(1.), vec!["enchant.stat_2954116742|19183", "enchant.stat_2954116742|45177"]));
 
     // One of the two can't be a mod: only the other is searched there, as before.
     let mut f = new();
