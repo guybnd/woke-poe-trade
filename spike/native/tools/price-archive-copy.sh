@@ -17,14 +17,18 @@ ask() { { printf 'user = "%s:%s"\n' "$id" "$secret"; [ -z "${more:-}" ] || cat "
 touch "$list"; n=0
 case $way in
 copy)
+  all=$(cd "$archive" && find . -name '*.gz' -not -path './.back/*' -printf '%P\n' | sort)
+  # 1: nothing is left to send. Anything else went wrong, and must not pass for that.
+  new=$(grep -vxFf "$list" <<< "$all") || [ $? = 1 ] || { echo "copy: $list can't be read"; exit 1; }
   while IFS= read -r f; do
+    [ -n "$f" ] || continue
     sum=$(md5sum "$archive/$f" | cut -d' ' -f1)
     to=$(python3 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1]))' "$f")
     said=$(ask --max-time 60 -T "$archive/$f" -D - -o /dev/null "https://$host/$bucket/$to") || { echo "copy: $f was refused; $n copied"; exit 1; }
     grep -qi "^etag: \"$sum\"" <<< "$said" || { echo "copy: $f arrived damaged; $n copied"; exit 1; }
     echo "$f" >> "$list"; n=$((n + 1))
-  done < <(cd "$archive" && find . -name '*.gz' -not -path './.back/*' -printf '%P\n' | sort | grep -vxFf "$list" || true)
-  echo "copied $n to Cloudflare";;
+  done <<< "$new"
+  echo "copied $n to Cloudflare, $(wc -l < "$list") are there";;
 back)
   tmp=$archive/.back; rm -rf "$tmp"; mkdir -p "$tmp/new"; trap 'rm -rf "$tmp"' EXIT
   # What is there, a thousand at a time: sum and name.

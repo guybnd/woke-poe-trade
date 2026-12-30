@@ -144,7 +144,8 @@ impl Panel {
         let name = match id { Some(LineId::Row(r)) => ("tip-row", r.0 as usize), Some(LineId::Added(i)) => ("tip-added", i), Some(LineId::Group(g)) => ("tip-group", g as usize), Some(LineId::Head(n)) => ("tip-head", n as usize), None => ("tip-line", 0) };
         let line = div().map(|d| if id.is_some() { d.marked(name) } else { d.id(("tip-fixed", (text.w * 64.) as usize)) }).relative().w(px(wide)).h(px(high))
             .when(row.head, |d| d.bg(if row.not { ca(0x8a3a30, 0.16) } else { ca(0xd4a64a, 0.09) }))
-            .when_some(id.filter(|_| !row.head), |d, id| d.cursor_pointer().child(self.tooltip.motion.points(id, ca(0xd4a64a, 0.10), lit)))
+            // No gold line round it: the bar of its number lies over the lower edge and would cut it.
+            .when_some(id.filter(|_| !row.head), |d, id| d.cursor(woke_ui::cursors::ROW).child(self.tooltip.motion.points(id, ca(0xd4a64a, 0.10), lit)))
             .child(self.tooltip.motion.fill(id, fill))
             .when(row.part && !row.on && !row.not, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(c(0x3f8f88))))
             .when_some(will, |d, to| d.opacity(if to { 1. } else { 0.6 }).when(to, |d| d.bg(ca(0xd4a64a, 0.16))));
