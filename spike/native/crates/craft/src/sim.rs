@@ -166,7 +166,7 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             let (from, mut odds) = (next.mods.len(), None);
             for _ in 0..count.max(1) {
                 let Some(got) = add_one(&mut next, pool, a, omens, rnd) else { break };
-                odds.get_or_insert_with(|| if got.chance > 0. { format!("This tier: {} · this line: {}", pct(got.chance), pct(got.line)) } else { UNKNOWN_ODDS.into() });
+                odds.get_or_insert_with(|| if got.chance > 0. { format!("This tier: {} · this line: {}", pct(got.chance), pct(got.line)) } else if let Some((word, times)) = likelier(item, omens) { format!("No weights known: {word} modifiers taken as {} times as likely as the rest", num(round(times * 10.) / 10.)) } else { UNKNOWN_ODDS.into() });
             }
             let mut note = format!("Added {}", next.mods[from..].iter().map(mod_text).collect::<Vec<_>>().join(", and "));
             if likelier(item, omens).is_some() { (next.catalyst, next.quality) = (None, 0); note += "; its catalyst quality is used up" }

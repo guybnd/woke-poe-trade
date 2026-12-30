@@ -753,11 +753,20 @@ fn catalysts() {
     d.hand("Neural", Do::PickUp("catalyst:mana".into()), |b| b.action().is_some_and(|a| &*a.name == "Neural Catalyst"));
     let b = d.on("Mana", Edit::Slam(None));
     assert!(b.item.catalyst == Some("Mana") && matches!(b.item.quality, 1 | 2));
+    let b = d.item("another type", Do::Catalyst(Some("Life")));
+    assert_eq!(b.item.quality, 20);
     // Onto armour it goes; a Breach Ring takes more, and a jewel has catalysts of its own.
     let b = d.item("a helmet", Do::Base("Grand Visage".into()));
     assert_eq!((b.item.catalyst, b.item.quality), (None, 20));
+    d.item("a ring again", Do::Base("Ruby Ring".into()));
+    assert_eq!(d.item("the helmet", Do::Base("Grand Visage".into())).item.quality, 20);
     start(&mut d, "Breach Ring");
     assert_eq!(d.item("40%", Do::Catalyst(Some("Life"))).item.quality, 40);
+    assert_eq!(d.item("less room", Do::Base("Ruby Ring".into())).item.quality, 20);
+    // Crit on an amulet is no Attack modifier, though a weapon's reads the same.
+    let b = start(&mut d, "Amber Amulet");
+    let crit: Vec<_> = b.base.pool.mods.iter().filter(|m| &*m.words == "#% increased Critical Hit Chance").collect();
+    assert!(!crit.is_empty() && crit.iter().all(|m| !b.item.types.of(m, "Attack")));
     let has = |b: &Bench, id: &str| b.rail.iter().any(|o| &*o.id == id);
     let b = start(&mut d, "Ruby");
     assert!(has(&b, "refined") && !has(&b, "catalyst"));
@@ -778,4 +787,8 @@ fn catalysts() {
     d.copy(&find(&copies(false), &["Quality (Attribute Modifiers): +20%", "Heavy Belt", "of the Lynx", "Fecund"], &[]));
     let b = d.until("the copy", |s| s.bench.as_ref().is_some_and(|b| b.item.catalyst == Some("Attribute"))).bench.clone().unwrap();
     assert_eq!(raised(&b), ["Dexterity"]);
+    // A unique's by what its copy says; an implicit nothing scales stays.
+    d.copy(&find(&copies(false), &["Quality (Attack Modifiers): +20%", "Crystal Belt", "per Power Charge"], &[]));
+    let b = d.until("a unique", |s| s.bench.as_ref().is_some_and(|b| b.item.catalyst == Some("Attack"))).bench.clone().unwrap();
+    assert_eq!(b.item.mods.iter().map(|m| b.item.raise(m)).filter(|x| *x > 0).collect::<Vec<_>>(), [20]);
 }

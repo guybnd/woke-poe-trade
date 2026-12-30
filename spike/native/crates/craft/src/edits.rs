@@ -1,5 +1,6 @@
 //! The changes you make to the item by hand (setup strip, right-click a mod, drag a
 //! roll, click a line), each as the step it adds.
+use crate::engine::INFUSED;
 use crate::Random;
 use crate::anoint::Recipe;
 use crate::engine::rarity_for;
@@ -39,7 +40,13 @@ pub fn base_step(i: &CraftItem, white: &CraftItem, pool: &ModPool, implicits: Op
     // Another kind of gear: its runes stay behind, with the room they gave.
     if white.class != i.class { next.extra = room_in(next.mods.iter().flat_map(|m| &m.lines)); next.runes = vec![]; next.rune_lines = vec![]; next.rune_sockets = None; next.sockets = 0; next.anoints = vec![] }
     // A catalyst's quality stays only where one goes, and a ring has no other.
-    if next.catalyst.is_some() && !next.takes_catalysts() { (next.catalyst, next.quality) = (None, CRAFT_QUALITY) } else if next.catalyst.is_none() && next.jewellery() { next.quality = 0 }
+    if next.catalyst.is_some() && next.takes_catalysts() {
+        // A Breach Ring takes more than another.
+        let past = if i.quality > i.top_quality() && next.infusable() { INFUSED } else { 0 };
+        next.quality = next.quality.min(next.top_quality() + past);
+    } else if next.catalyst.take().is_some() || i.jewellery() != next.jewellery() {
+        next.quality = if next.jewellery() || matches!(&*next.class, "Belts" | "Quivers" | "Jewels" | "Abyss Jewels") { 0 } else { CRAFT_QUALITY };
+    }
     // PoE 1: a Vaal Orb's stay. PoE 2 has none of those: only what an Omen of the Blessed rolled, of the last base.
     if !i.corrupted || i.game == Game::Poe2 { next.implicits = implicits.cloned() }
     if let Some(b) = &i.before { next.before = Some(base_step(b, white, pool, implicits).item) }
@@ -53,7 +60,7 @@ pub fn base_step(i: &CraftItem, white: &CraftItem, pool: &ModPool, implicits: Op
 
 /// Quality of a catalyst's type at its maximum, or none of any.
 pub fn catalyst_step(i: &CraftItem, word: Option<&'static str>) -> Step {
-    let quality = match word { None if i.jewellery() => 0, None => CRAFT_QUALITY, Some(_) if i.catalyst.is_some() => i.quality, Some(_) => i.top_quality() };
+    let quality = match word { None if i.jewellery() => 0, None => CRAFT_QUALITY, Some(_) => i.top_quality() };
     let note = match word { Some(w) => format!("{w} quality, {quality}%"), None => "No catalyst quality".into() };
     step(also(i, |i| (i.catalyst, i.quality) = (word, quality)), "Catalyst", note)
 }
