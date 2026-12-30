@@ -389,6 +389,20 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     p.hand("collarbone", |r| r.click("orb-bone"), |b| b.held);
     p.hand("altered", |r| r.click("grade-O"), |b| b.action().is_some_and(|a| a.otherworldly));
     p.r.shot("otherworldly");
+    // Putrefaction on it: six unrevealed ones, the first at the Well.
+    p.hand("putrefaction", |r| r.click("omen-Omen of Putrefaction"), |b| b.omens.iter().any(|o| o.1));
+    p.r.shot("putrefaction-held");
+    p.makes("putrefy", |r| r.click("use"));
+    p.hand("the Well", |r| r.click("well-draw"), |b| b.well.as_ref().is_some_and(|w| w.shown.is_some()));
+    p.r.shot("putrefaction-after");
+    // An Orb of Chance on a white amulet, and with an Omen of the Ancients.
+    p.h.act(Do::Start("Stellar Amulet".into(), 82));
+    p.until("an amulet", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Stellar Amulet" && b.steps.len() == 1));
+    p.hand("chance", |r| r.click("orb-chance"), |b| b.held);
+    p.r.shot("chance-held");
+    p.hand("the Ancients", |r| r.click("omen-Omen of the Ancients"), |b| b.omens.iter().any(|o| o.1));
+    p.makes("chance", |r| r.click("use"));
+    p.r.shot("chance-after");
 }
 pub fn main() {
     let mut args = std::env::args().skip(1);

@@ -82,13 +82,13 @@ pub fn boxes(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) ->
     let h = &b.corrupting;
     let has = |id: &str| h.outcomes.iter().any(|o| o.id == id);
     let lists: Vec<&CorruptOutcome> = h.outcomes.iter().filter(|o| !o.list.is_empty()).collect();
-    let what = if has("sac") { "Its enchantment, upgraded" } else if has("cult") { "Its own pool" } else if has("implicit") { "Corrupted implicits" } else { "Corrupted enchantments" };
+    let what = if h.badge == "Chance" { "Uniques" } else if has("sac") { "Its enchantment, upgraded" } else if has("cult") { "Its own pool" } else if has("implicit") { "Corrupted implicits" } else { "Corrupted enchantments" };
     let mut shown: Vec<AnyElement> = lists.iter().filter_map(|o| {
         // The search hides rows, not their chances.
         let rows: Vec<_> = o.list.iter().enumerate().filter(|e| u.matches(e.1)).map(|(k, e)| div().flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).border_t_1().border_color(ROW_LINE).child(if o.id == "unique" { div().flex_1().min_w_0().child(name_of(("turns", k), e)) } else { lines(e).flex_1() }).children(o.chances.get(k).map(|p| div().flex_none().num(SM).text_color(DIM).child(pct(*p))))).collect();
         (!rows.is_empty()).then(|| group(false).when(o.id == "unique", |d| d.child(div().px(px(4.)).py(px(3.)).child(small("Uniques it can become")))).children(rows).into_any_element())
     }).collect();
-    if shown.is_empty() { shown.push(small(if !lists.is_empty() { "Nothing here with this search." } else if has("implicit") { "No known list of the implicits it can give this item." } else if has("sac") { "It has no corruption enchantment to upgrade." } else { "None known for this item." }).into_any_element()) }
+    if shown.is_empty() { shown.push(small(if !lists.is_empty() { "Nothing here with this search." } else if has("implicit") { "No known list of the implicits it can give this item." } else if has("sac") { "It has no corruption enchantment to upgrade." } else if h.badge == "Chance" { "No unique it can become has this base." } else { "None known for this item." }).into_any_element()) }
     let count = if let [one] = lists[..] { Some(head_note(each(one), SM)) } else { None };
     pair("craft-sides", w, cx, [
         scrolls("outcomes", title(format!("What {} can do", h.what)).child(head_note(if h.each == 1. { "always".into() } else { format!("each {}", pct(h.each)) }, SM)).child(help("each-why", h.why)).into_any_element(), &scroll[0], [group(false).children(outcomes(u, &h.outcomes, h.badge, None)).into_any_element()]).into_any_element(),

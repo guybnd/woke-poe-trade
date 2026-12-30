@@ -1,14 +1,14 @@
 //! Press a currency and get one real result, drawn with the chances the lists
 //! show, so you can try a craft, undo, and go on. The random numbers come from
 //! outside, in the same order as today's app takes them.
-use crate::actions::{Action, Group, Omen, Op};
-use crate::engine::{bone_replaces, INFUSED, cleared_rarity, emotion_pairs, essence_outcome, essence_sides, first_of_each, free, limits, markable, outcome, rolls_of};
+use crate::actions::{Action, Does, Group, Omen, Op, does};
+use crate::engine::{bone_replaces, INFUSED, cleared_rarity, emotion_pairs, essence_outcome, essence_sides, first_of_each, free, limits, markable, outcome, PUTREFIED, putrefied, rolls_of};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Gone, ItemMod, Mark, Marked, Rarity, Veil};
 use crate::metamods::{kept, metamods, sides_text};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, Sides};
 use crate::special::{SpecialData, cultivate, sacrifice, siphon, stealing, stolen, turns};
-use crate::text::{n, pct, re, roll, roll_keep, s, template, wording};
+use crate::text::{clean, n, pct, re, roll, roll_keep, s, template, wording};
 use crate::{Random, Str, engine};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -120,6 +120,7 @@ pub struct Extra<'a> {
     /** Those it can give (PoE 1), with their chances. */ pub implicits: &'a [ImplicitRoll],
     pub shape: CorruptShape,
     pub special: Option<&'a SpecialData>,
+    /** The uniques an Orb of Chance can make it. */ pub chances: &'a [String],
     /** The mod a Forgemark goes on, by its place. */ pub target: Option<usize>,
     /** A unique's white base and its mods: what a Vaal Orb that makes it a Rare builds on. */ pub white: Option<(&'a CraftItem, &'a ModPool)>,
     /** A unique by its name: what a Vaal Orb can turn the item into. */ pub made: Option<&'a dyn Fn(&str) -> Option<CraftItem>>,
@@ -138,7 +139,7 @@ impl ForgeData {
 /// One press on the item, drawn at random. None when it can't be used.
 pub fn press(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Random, extra: &Extra) -> Option<Pressed> {
     let mut p = pressed(item, pool, a, omens, rnd, extra)?;
-    if !item.corrupted && p.item.corrupted { p.item.before = Some(Arc::new(item.clone())) }
+    if !item.finished() && p.item.finished() { p.item.before = Some(Arc::new(item.clone())) }
     Some(p)
 }
 fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Random, extra: &Extra) -> Option<Pressed> {
@@ -216,6 +217,23 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             let name = if rarity == Rarity::Rare { &item.name } else { &item.base }.clone();
             Some(Pressed { item: CraftItem { rarity, name, ..item.with(mods) }, note: if locked.is_empty() { "Removed every modifier".into() } else { format!("Removed {}{locked}", gone.join(", and ")) }, odds: "Always".into() })
         }
+        Op::Values if does(omens) == Some(Does::Implicits) => {
+            let next = blessed(item, rnd);
+            let note = format!("Rerolled its implicit: {}", next.implicits.iter().flatten().cloned().collect::<Vec<_>>().join(" / "));
+            Some(Pressed { item: next, note, odds: "Each number anywhere in its range".into() })
+        }
+        Op::Values if does(omens) == Some(Does::Sanctify) => Some(Pressed { item: sanctified(item, rnd), note: "Sanctified: every number rerolled, then each modifier's multiplied (×0.78–1.22)".into(), odds: "Each number anywhere in its tier, each multiplier as likely".into() }),
+        Op::Chance => {
+            let how = does(omens);
+            if how == Some(Does::AnyUnique) && extra.chances.is_empty() { return None }
+            let made = if extra.chances.is_empty() || (how != Some(Does::AnyUnique) && rnd() >= 0.5) { None } else { Some(one(extra.chances, rnd)) };
+            let odds = if how == Some(Does::AnyUnique) { format!("1 of {} (each taken as equally likely)", extra.chances.len()) } else if extra.chances.is_empty() { "No unique it can become has this base".into() } else { EVEN.into() };
+            Some(match made {
+                Some(name) => Pressed { item: become_unique(item, name, extra, rnd).unwrap_or_else(|| CraftItem { gone: Some(Gone::Replaced), ..item.clone() }), note: format!("Orb of Chance: became {name}"), odds },
+                None if how == Some(Does::Spare) => Pressed { item: item.clone(), note: "Orb of Chance: no unique, and the omen kept the item".into(), odds },
+                None => Pressed { item: CraftItem { gone: Some(Gone::Destroyed), ..item.clone() }, note: "Orb of Chance: the item was destroyed".into(), odds },
+            })
+        }
         Op::Values => Some(Pressed { item: divined(item, rnd), note: format!("Rerolled every number within its tier{}", kept_note(item)), odds: "Each number anywhere in its tier".into() }),
         Op::Fracture => {
             let at = one(&check.removes, rnd).0;
@@ -234,6 +252,28 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
         Op::Essence | Op::Architect | Op::Cultivate | Op::Sacrifice | Op::Siphon => None,
     }
 }
+/// The unique an orb makes of the item: its own mods, each at a roll of its own; the runes and the anoint stay.
+fn become_unique(item: &CraftItem, name: &str, extra: &Extra, rnd: Random) -> Option<CraftItem> {
+    let i = extra.made?(name)?;
+    let mods = i.mods.iter().map(|m| ItemMod { lines: rerolled(m, rnd), ..m.clone() }).collect();
+    Some(CraftItem { mods, level: item.level, quality: item.quality, sockets: item.sockets, runes: item.runes.clone(), rune_lines: item.rune_lines.clone(), rune_sockets: item.rune_sockets, anoints: item.anoints.clone(), ..i })
+}
+/// The item with its implicits as its only mods, for what rolls those.
+pub fn implicits_only(item: &CraftItem) -> CraftItem { item.with(vec![ItemMod { unique: true, lines: item.implicit_rolls.clone(), ..ItemMod::new(Gen::Prefix) }]) }
+/// A Divine Orb with an Omen of the Blessed: the implicits' numbers, and no other.
+fn blessed(item: &CraftItem, rnd: Random) -> CraftItem {
+    let lines = rerolled(&implicits_only(item).mods[0], rnd);
+    CraftItem { implicits: Some(lines.iter().map(|l| clean(l)).collect()), implicit_rolls: lines, ..item.clone() }
+}
+/// A Divine Orb with an Omen of Sanctification: rolled, then each mod's numbers times one factor.
+fn sanctified(item: &CraftItem, rnd: Random) -> CraftItem {
+    let on = divinable(item);
+    let mut next = divined(item, rnd);
+    for (m, _) in next.mods.iter_mut().zip(on).filter(|m| m.1) { *m = multiplied(m, 0.78 + rnd() * 0.44) }
+    CraftItem { sanctified: true, ..next }
+}
+/// What a Divine Orb makes of the item, with the omen on it.
+pub fn valued(item: &CraftItem, does: Option<Does>, rnd: Random) -> CraftItem { match does { Some(Does::Implicits) => blessed(item, rnd), Some(Does::Sanctify) => sanctified(item, rnd), _ => divined(item, rnd) } }
 /// The item with every number a Divine Orb rolls rolled.
 pub fn divined(item: &CraftItem, rnd: Random) -> CraftItem {
     let on = divinable(item);
@@ -243,6 +283,18 @@ pub fn divined(item: &CraftItem, rnd: Random) -> CraftItem {
 }
 
 fn desecrate(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Random) -> Option<Pressed> {
+    if does(omens) == Some(Does::Putrefy) {
+        let mut next = putrefied(item);
+        let open = free(&next);
+        for g in Gen::BOTH {
+            if !pool.desecrated.iter().any(|d| d.side == g) { continue }
+            for _ in 0..open[g].min(PUTREFIED - next.mods.iter().filter(|m| m.unrevealed).count() as i32) { next.mods.push(ItemMod { desecrated: true, unrevealed: true, veil: Some(Veil { lord: None, min_level: a.min_level, otherworldly: a.otherworldly }), ..ItemMod::new(g) }) }
+        }
+        let new = next.mods.iter().filter(|m| m.unrevealed).count();
+        if new == 0 { return None }
+        next.corrupted = true;
+        return Some(Pressed { item: next, note: format!("Putrefied: {new} unrevealed modifier{}, and corrupted", s(new)), odds: "How many isn't published: every open slot here".into() });
+    }
     let side = omens.iter().find_map(|o| o.side);
     let free = free(item);
     // No room on the sides its mods go on: it replaces one of those at random.
@@ -446,7 +498,7 @@ fn corrupt(item: &CraftItem, pool: &ModPool, omens: &[Omen], rnd: Random, extra:
     let done = CraftItem { corrupted: true, ..item.clone() };
     // As a Rare it is its base, with that base's mods.
     let white = extra.white.filter(|_| item.rarity == Rarity::Unique);
-    let as_base = |i: CraftItem| match white { Some((w, _)) => CraftItem { kind: w.kind.clone(), base: w.base.clone(), cannot_roll: w.cannot_roll.clone(), base_room: w.base_room, ..i }, None => i };
+    let as_base = |i: CraftItem| match white { Some((w, _)) => CraftItem { kind: w.kind.clone(), base: w.base.clone(), cannot_roll: w.cannot_roll.clone(), base_room: w.base_room, implicit_rolls: w.implicit_rolls.clone(), ..i }, None => i };
     let (item, note) = match o.id {
         "enchants" => {
             let e = roll(one(&o.list, rnd), rnd);
@@ -458,11 +510,7 @@ fn corrupt(item: &CraftItem, pool: &ModPool, omens: &[Omen], rnd: Random, extra:
         }
         "unique" => {
             let name = one(&o.list, rnd);
-            let next = match extra.made.and_then(|f| f(name)) {
-                // Its own mods, each at a roll of its own.
-                Some(i) => { let mods = i.mods.iter().map(|m| ItemMod { lines: rerolled(m, rnd), ..m.clone() }).collect(); CraftItem { mods, corrupted: true, level: item.level, quality: item.quality, sockets: item.sockets, ..i } }
-                None => CraftItem { gone: Some(Gone::Replaced), ..done },
-            };
+            let next = become_unique(item, name, extra, rnd).map_or_else(|| CraftItem { gone: Some(Gone::Replaced), ..done }, |i| CraftItem { corrupted: true, ..i });
             (next, format!("Corrupted: became {name}"))
         }
         "other" => (CraftItem { gone: Some(Gone::Replaced), ..done }, "Corrupted: became another unique, unknown which".into()),

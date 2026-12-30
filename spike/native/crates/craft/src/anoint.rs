@@ -91,6 +91,7 @@ pub fn find_anoints<'a>(list: &'a [Recipe], query: &str, limit: usize) -> Vec<&'
 /// Why the item can't take one now.
 pub fn refusal(item: &CraftItem) -> Option<&'static str> {
     if !takes_anoint(&item.class) { return Some("Only amulets take an anoint.") }
+    if item.sanctified { return Some("The amulet is sanctified: it can't be anointed.") }
     // PoE 1 talismans are always corrupted, and still take one.
     if item.corrupted && !(item.game == Game::Poe1 && item.base.ends_with("Talisman")) { return Some("The amulet is corrupted: it can't be anointed.") }
     if item.mirrored { return Some("The amulet is mirrored: it can't be changed.") }

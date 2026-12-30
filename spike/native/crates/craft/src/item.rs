@@ -5,7 +5,7 @@ use crate::Str;
 use crate::metamods::{Blocked, implicit_blocks};
 use crate::pool::{CraftMod, Gen, ModFile, ModPool, Sides};
 use crate::text::{clean, n, re};
-use crate::weapon::implicit_lines;
+use crate::weapon::{implicit_lines, implicit_ranges};
 use std::sync::Arc;
 use woke_core::Game;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
@@ -64,6 +64,8 @@ pub struct CraftItem {
     pub rarity: Rarity,
     pub level: i32,
     pub corrupted: bool,
+    /// By an Omen of Sanctification (PoE 2): nothing changes it any more.
+    pub sanctified: bool,
     pub mirrored: bool,
     pub fractured: bool,
     /// In %.
@@ -87,6 +89,8 @@ pub struct CraftItem {
     pub rune_sockets: Option<i32>,
     /// Its implicits where Craft changed them (a PoE 1 Vaal Orb's, or the base's own once uncorrupted); else the copy's.
     pub implicits: Option<Vec<String>>,
+    /// Its own implicits with their ranges ("+30(20-30)%"): what an Omen of the Blessed rolls.
+    pub implicit_rolls: Vec<String>,
     /// The item just before Craft corrupted it: what Uncorrupt brings back.
     pub before: Option<Arc<CraftItem>>,
     /// Its corruption enchantment, and a second one from an Architect's Orb (PoE 2).
@@ -200,6 +204,7 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
         rarity: match item.rarity { Some(ItemRarity::Magic) => Rarity::Magic, Some(ItemRarity::Rare) => Rarity::Rare, Some(ItemRarity::Unique) => Rarity::Unique, _ => Rarity::Normal },
         level: item.item_level.unwrap_or(1.) as i32,
         corrupted: item.is_corrupted,
+        sanctified: item.is_sanctified,
         mirrored: item.is_mirrored,
         fractured: item.is_fractured,
         quality: at(re!(r"(?m)^Quality: \+([0-9]+)%"), text).map_or(0, |q| n(q) as i32),
@@ -213,6 +218,7 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
         rune_sockets: None,
         rune_lines,
         implicits: None,
+        implicit_rolls: implicit_ranges(text),
         before: None,
         enchant: None,
         enchant2: None,
@@ -222,8 +228,10 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
 }
 impl CraftItem {
     fn says(&self, line: &str) -> bool { self.mods.iter().flat_map(|m| &m.lines).any(|l| clean(l) == line) }
-    /// Corrupted, so no currency changes it: all but Glimpse of Chaos, in both games.
-    pub fn locked(&self) -> bool { self.corrupted && !self.says("Can be modified while Corrupted") }
+    /// Corrupted or sanctified, so no currency changes it: all but Glimpse of Chaos, in both games.
+    pub fn locked(&self) -> bool { self.sanctified || (self.corrupted && !self.says("Can be modified while Corrupted")) }
+    /// Nothing more is added to it, by hand either.
+    pub fn finished(&self) -> bool { self.corrupted || self.sanctified }
     /// An Essence of Insanity's belt: corrupting it always gives two enchantments.
     pub fn gains_two(&self) -> bool { self.says("On Corruption, Item gains two Enchantments") }
     /// Corrupted a second time (by an Architect's Orb), not given both enchantments at once.

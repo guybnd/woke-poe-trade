@@ -4,7 +4,8 @@
 use crate::Random;
 use crate::item::CraftItem;
 use crate::pool::Gen;
-use crate::sim::{divinable, divined};
+use crate::actions::Does;
+use crate::sim::{divinable, implicits_only, valued};
 use crate::text::{RANGE, n, re};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,8 +17,9 @@ impl Value {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RollRow { /** The mod by its place, and its line. */ pub at: (usize, usize), pub side: Gen, pub tier: Option<i32>, /** A unique's own: no side. */ pub unique: bool, pub text: String, pub values: Vec<Value> }
 
-/// Each line a Divine Orb rolls, with its numbers and their ranges.
-pub fn roll_rows(item: &CraftItem) -> Vec<RollRow> {
+/// Each line a Divine Orb rolls, with its numbers and their ranges; with an omen, those it rolls then.
+pub fn roll_rows(item: &CraftItem, does: Option<Does>) -> Vec<RollRow> {
+    if does == Some(Does::Implicits) { return roll_rows(&implicits_only(item), None) }
     let on = divinable(item);
     let mut out = vec![];
     for (i, m) in item.mods.iter().enumerate().filter(|m| on[m.0]) {
@@ -45,14 +47,14 @@ pub struct Total { pub key: &'static str, pub label: &'static str, pub value: f6
 pub struct StatOutcome { pub key: &'static str, pub label: &'static str, pub now: f64, pub worst: f64, pub typical: f64, pub best: f64, /** The chance a press beats the item as it is. */ pub beat: f64 }
 
 /// Each total now and after a Divine Orb, over `times` presses. Some thousand sums: off the window's thread.
-pub fn divine_outcome(item: &CraftItem, totals: impl Fn(&CraftItem) -> Vec<Total>, rnd: Random, times: usize) -> Vec<StatOutcome> {
+pub fn divine_outcome(item: &CraftItem, totals: impl Fn(&CraftItem) -> Vec<Total>, rnd: Random, times: usize, does: Option<Does>) -> Vec<StatOutcome> {
     let now = totals(item);
     if now.is_empty() { return vec![] }
     let find = |list: &[Total], key: &str| list.iter().find(|t| t.key == key).map(|t| t.value);
-    let (lo, hi) = (totals(&divined(item, &mut || 0.)), totals(&divined(item, &mut || 0.999999)));
+    let (lo, hi) = (totals(&valued(item, does, &mut || 0.)), totals(&valued(item, does, &mut || 0.999999)));
     let mut samples = vec![Vec::with_capacity(times); now.len()];
     for _ in 0..times {
-        let s = totals(&divined(item, rnd));
+        let s = totals(&valued(item, does, rnd));
         for (x, list) in now.iter().zip(&mut samples) { list.push(find(&s, x.key).unwrap_or(0.)) }
     }
     now.iter().zip(samples).map(|(x, mut list)| {

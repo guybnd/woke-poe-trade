@@ -1,7 +1,7 @@
 //! What a currency (with its omens) does to an item: whether it can be used, which
 //! mods it may take, and every mod it may add with its chance from the spawn
 //! weights. The same rules in both games; the differences are in actions.rs.
-use crate::actions::{Action, Omen, Op};
+use crate::actions::{Action, Omen, Op, Does, does};
 use crate::item::{CraftItem, ItemMod, Mark, Rarity};
 use crate::metamods::{Blocked, blocked_by, blocks_on, essence_stopper, kept, metamods, sides_text, types_text};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, Sides};
@@ -109,7 +109,7 @@ pub struct Outcome {
 }
 impl Outcome {
     pub fn ok(&self) -> bool { self.why.is_none() }
-    fn refuse(self, why: impl Into<String>) -> Outcome { Outcome { why: Some(why.into()), ..self } }
+    pub(crate) fn refuse(self, why: impl Into<String>) -> Outcome { Outcome { why: Some(why.into()), ..self } }
     /// Whether it has chances of its own to show.
     pub fn has_chances(&self) -> bool { self.ok() && self.mode != Mode::None && self.lines().any(|l| l.tiers.iter().any(|t| t.1.is_some())) }
     pub fn lines(&self) -> impl Iterator<Item = &AddLine> { self.adds.iter().flatten() }
@@ -259,6 +259,14 @@ pub fn markable(item: &CraftItem, a: &Action) -> Vec<usize> {
 fn takes(a: &Action) -> String { a.takes.iter().map(|r| r.name()).collect::<Vec<_>>().join(" or ") }
 fn class_word(item: &CraftItem) -> &str { if item.class.is_empty() { "this item" } else { &item.class } }
 
+/// Whether a line has a number with a range: "+30(20-30)%".
+fn ranged(line: &str) -> bool { re!(r"[0-9]\(-?[0-9.]+--?[0-9.]+\)").is_match(line) }
+/// Why no currency changes a locked item.
+fn stuck(item: &CraftItem) -> &'static str { if item.sanctified { "The item is sanctified: no currency changes it." } else { "The item is corrupted: no currency changes it." } }
+/// An Omen of Putrefaction's "up to 6 Unrevealed modifiers", also with a rune that gives more room.
+pub const PUTREFIED: i32 = 6;
+/// The item as an Omen of Putrefaction leaves it for its unrevealed mods: only the fractured ones still on.
+pub fn putrefied(item: &CraftItem) -> CraftItem { item.changed(item.pick(|i| item.mods[i].fractured)) }
 /// The outcome of using `action` with `omens` active on the item.
 pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]) -> Outcome {
     let mut o = Outcome { action: action.clone(), omens: omens.to_vec(), why: None, destructive: false, rarity: action.becomes.unwrap_or(item.rarity), mode: Mode::Exact, adds: Sides::default(), removes: vec![], forced: None, unknown: 0, notes: vec![], says: vec![] };
@@ -277,13 +285,14 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             if !action.takes.contains(&item.rarity) { return o.refuse(format!("Takes a {} item.", takes(action))) }
             if action.classes.is_some_and(|c| !c.takes(&item.class)) { return o.refuse(format!("Doesn't take {}.", class_word(item))) }
             if action.op == Op::Sacrifice && item.enchant.is_none() { return o.refuse("Needs a corruption enchantment to upgrade.") }
+            if action.op == Op::Siphon && item.mods.iter().all(|m| m.fractured || m.unrevealed) { return o.refuse("No modifier it can siphon.") }
             o.mode = Mode::None;
             o.notes.push(if action.op == Op::Cultivate { "A Vaal unique: 1 or 2 of its modifiers replaced from its own pool. Any other unique: replaced by another corrupted unique of its class." } else if action.op == Op::Siphon { "After its kills (how many isn't published), a random modifier is gone and the others' numbers rise, to 10% past their best." } else { "Upgrades its corruption enchantment and removes a random modifier." }.into());
             return o;
         }
         _ => {}
     }
-    if item.locked() { return o.refuse("The item is corrupted: no currency changes it.") }
+    if item.locked() { return o.refuse(stuck(item)) }
     if item.mirrored { return o.refuse("The item is mirrored: it can't be changed.") }
     if !action.takes.contains(&item.rarity) { return o.refuse(format!("Takes a {} item; this one is {}.", takes(action), item.rarity.name())) }
     if o.rarity == Rarity::Rare && item.rarity != Rarity::Rare && magic_only(kind) { return o.refuse(NO_RARE) }
@@ -311,9 +320,24 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
         Op::Desecrate => {
             // "Items with Desecrated Modifiers cannot be Desecrated again" (keywords.json, Abyssalify).
             if item.mods.iter().any(|m| m.desecrated) { return o.refuse("Has a desecrated modifier: it can't be desecrated again.") }
-            let mut s = room(&item.mods, limits);
             let any = Filter { level: 100, ..f };
             o.mode = Mode::None;
+            if does(omens) == Some(Does::Putrefy) {
+                let bare = putrefied(item);
+                let s = room(&bare.mods, self::limits(&bare, bare.rarity));
+                let open = (s.free.prefix.max(0) + s.free.suffix.max(0)).min(PUTREFIED);
+                if open < 1 { return o.refuse("Fractured modifiers fill every slot: nothing it can replace.") }
+                let from: Vec<_> = pool.bones(action.otherworldly).cloned().collect();
+                let list = candidates(&from, &s, &any);
+                if list.is_empty() { return o.refuse("No desecrated modifier fits this item.") }
+                o.adds = lines_of(list.0.iter().map(|&i| (&from[i], None)));
+                o.destructive = true;
+                o.removes = (0..item.mods.len()).filter(|&i| !item.mods[i].fractured).map(|i| (i, 1.)).collect();
+                o.notes.push(format!("Every modifier goes{}, up to {open} unrevealed ones come, and the item is corrupted. Each is then revealed at the Well of Souls.", if bare.mods.is_empty() { "" } else { " but the fractured ones" }));
+                o.notes.push("The game says \"up to 6\" and not how many: Craft fills every open slot.".into());
+                return o;
+            }
+            let mut s = room(&item.mods, limits);
             let full = bone_replaces(item, pool, limits, side);
             if let Some(full) = &full {
                 let g = full.sides[0];
@@ -346,6 +370,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             if all.is_empty() { return o.refuse(if f.blocks.is_empty() { "No modifier can roll: every family is taken or the item level is too low.".into() } else { format!("No modifier can roll: the item can't roll {}, and no other fits.", types_text(&f.blocks, "or")) }) }
             o.lists(&pool.mods, &all, &draw_many(&pool.mods, &s, &f, count.min(open as usize)));
             if count > 1 { o.notes.push(format!("Adds {count}: the chance is of each one being among them.")) }
+            if omens.iter().any(|x| x.name.contains("Catalysing")) { o.notes.push("Catalysing: uses up the catalyst quality, and modifiers of its type come more often. How much isn't published, so the chances shown are without it.".into()) }
             if omens.iter().any(|x| x.name.contains("Homogenising")) { o.notes.push("Homogenising: only modifiers sharing a type with one on the item can roll; the chances shown are for every modifier.".into()) }
             o
         }
@@ -430,6 +455,24 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             o.rarity = cleared_rarity(item.rarity, n);
             o.keeps(&meta.keeps, "");
             if n > 0 { o.notes.push(format!("With {} left the item is {}.", if n == 1 { "one modifier".into() } else { format!("{n} modifiers") }, o.rarity.name())) }
+            o
+        }
+        Op::Values if does(omens) == Some(Does::Implicits) => {
+            o.mode = Mode::None;
+            if !item.implicit_rolls.iter().any(|l| ranged(l)) { return o.refuse("It has no implicit with a number to roll.") }
+            o.notes.push("Rerolls the numbers of its implicit modifiers; the others stay as they are.".into());
+            o
+        }
+        Op::Values if does(omens) == Some(Does::Sanctify) => {
+            o.mode = Mode::None;
+            if item.rarity != Rarity::Rare { return o.refuse(format!("Omen of Sanctification works on a Rare item; this one is {}.", item.rarity.name())) }
+            o.notes.push("Rerolls every number within its tier, then multiplies each modifier's by 0.78 to 1.22 (players' reports). No currency changes it afterwards.".into());
+            o
+        }
+        Op::Chance => {
+            o.mode = Mode::None;
+            o.destructive = !matches!(does(omens), Some(Does::Spare | Does::AnyUnique));
+            o.notes.push("The odds aren't published. Uniques only a boss or another source drops can't come of it.".into());
             o
         }
         Op::Values => {
@@ -565,7 +608,7 @@ pub fn essence_sides<'a>(mods: impl IntoIterator<Item = &'a ItemMod> + Clone, li
 /// An essence's: its own mod, and what it takes or rolls besides.
 pub fn essence_outcome(item: &CraftItem, pool: &ModPool, e: &Essence, action: &Action, omens: &[Omen]) -> Outcome {
     let mut o = Outcome { action: action.clone(), omens: omens.to_vec(), why: None, destructive: false, rarity: action.becomes.unwrap_or(item.rarity), mode: Mode::None, adds: Sides::default(), removes: vec![], forced: Some(e.clone()), unknown: 0, notes: vec![], says: vec![] };
-    if item.locked() { return o.refuse("The item is corrupted: no currency changes it.") }
+    if item.locked() { return o.refuse(stuck(item)) }
     if item.mirrored { return o.refuse("The item is mirrored: it can't be changed.") }
     if e.emotion.is_some() { return emotion_outcome(o, item, e) }
     let either = |join: &str, a: &str| e.sides.iter().map(|g| format!("{a}{}", g.word())).collect::<Vec<_>>().join(join);

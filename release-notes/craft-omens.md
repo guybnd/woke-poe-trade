@@ -1,0 +1,1 @@
+- Craft (PoE 2): the Orb of Chance, and the omens it lacked: Putrefaction, Sanctification, the Blessed, Catalysing Exaltation, Chance and the Ancients.

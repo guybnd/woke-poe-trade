@@ -46,7 +46,7 @@ pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut Ap
         .child(div().placed("socket-count").px(px(8.)).border_1().border_color(LINE).bg(ca(0, 0.3)).num(SM).text_color(FG).child(format!("{}/{}", i.sockets - free, i.sockets)).tooltip(tip(format!("{free} of {} sockets free. Hover a rune to see it on the item and the DPS change.", i.sockets))))
         .child(icon_button("socket-more", '\u{f067}', format!("Add a socket (up to {max}; most gear has 1 or 2, a Vaal Orb can add one)")).off(!more).when(more, |d| d.on_click(u.click(|| Do::Sockets(1)))));
     let body = open.then(|| {
-        let says = if i.locked() { Some("Corrupted: no rune can be added now. Uncorrupt it above to try some.") }
+        let says = if i.locked() { Some(if i.sanctified { "Sanctified: no rune can be added now. Unsanctify it above to try some." } else { "Corrupted: no rune can be added now. Uncorrupt it above to try some." }) }
             else if !i.rune_lines.is_empty() { Some("Has runes the copy doesn't name. Add a socket, or take them out.") }
             else { None };
         let can_out = !i.locked();

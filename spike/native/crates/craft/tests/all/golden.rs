@@ -142,7 +142,7 @@ fn look(w: &World, n: &Now, held: Option<&Held>, all: bool) -> Value {
     let lines = stat_lines(i, &n.runes, None);
     let rail = rail_for(i, actions(w.game));
     let c = corrupting(w, n);
-    let with = With { enchants: &n.enchants, shape: &c.shape, special: w.extras.special.as_ref(), implicits: &c.implicits };
+    let with = With { chances: &[], does: None, enchants: &n.enchants, shape: &c.shape, special: w.extras.special.as_ref(), implicits: &c.implicits };
     let rows = |l: &[ModRow]| l.iter().map(|r| d.row(r)).collect::<Vec<_>>();
     let mut out = vec![
         json!(lists.iter().map(|l| d.list(l)).collect::<Vec<_>>()),
@@ -156,7 +156,7 @@ fn look(w: &World, n: &Now, held: Option<&Held>, all: bool) -> Value {
         })),
         json!(rail.iter().map(|a| &*a.id).collect::<Vec<_>>()),
         json!([lines, numbers(&n.base.numbers.with(i, &lines)), n.base.numbers.totals(i, &n.runes).iter().map(|t| json!({ "key": t.key, "label": t.label, "value": t.value })).collect::<Vec<_>>(),
-            roll_rows(i).iter().map(|r| json!([format!("{}|{}", r.at.0, r.at.1), r.text, r.tier, r.unique, r.values.iter().map(|v| [v.now, v.lo, v.hi, v.place()]).collect::<Vec<_>>()])).collect::<Vec<_>>()]),
+            roll_rows(i, None).iter().map(|r| json!([format!("{}|{}", r.at.0, r.at.1), r.text, r.tier, r.unique, r.values.iter().map(|v| [v.now, v.lo, v.hi, v.place()]).collect::<Vec<_>>()])).collect::<Vec<_>>()]),
         Value::Array(vec![json!((i.rarity == Rarity::Unique).then(|| unique_blocks(i, &with).iter().map(|b| json!([b.currency, b.badge, b.note, b.outcomes.iter().map(corrupted).collect::<Vec<_>>()])).collect::<Vec<_>>())), {
             let h = held_corrupting(held.map(|h| h.action.op), i, &with);
             json!([h.outcomes.iter().map(corrupted).collect::<Vec<_>>(), h.badge, h.each, h.why, h.what])
@@ -167,7 +167,7 @@ fn look(w: &World, n: &Now, held: Option<&Held>, all: bool) -> Value {
             json!(rail.iter().flat_map(|a| grades(a, actions(w.game))).map(|a| json!([&*a.id, d.outcome(&outcome(i, pool, a, &[]))])).collect::<Vec<_>>()),
             json!(pool.essences.iter().map(|e| d.outcome(&essence_outcome(i, pool, e, &essence_action(e, w.game), &[]))).collect::<Vec<_>>()),
             json!(lists.iter().flatten().filter(|r| r.key.contains("|essence|")).map(|r| json!([essences_for(&r.key, pool).iter().map(|e| &*e.essence).collect::<Vec<_>>(), essence_row_open(i, pool, &r.key)])).collect::<Vec<_>>()),
-            json!(divine_outcome(i, |x| n.base.numbers.totals(x, &n.runes), &mut random(5), 60).iter().map(|s| json!({ "key": s.key, "label": s.label, "now": s.now, "worst": s.worst, "best": s.best, "typical": s.typical, "beat": s.beat })).collect::<Vec<_>>()),
+            json!(divine_outcome(i, |x| n.base.numbers.totals(x, &n.runes), &mut random(5), 60, None).iter().map(|s| json!({ "key": s.key, "label": s.label, "now": s.now, "worst": s.worst, "best": s.best, "typical": s.typical, "beat": s.beat })).collect::<Vec<_>>()),
             json!(i.mods.iter().flat_map(|m| &m.lines).map(|l| json!([text_parts(l).iter().map(|p| json!([p.0, p.1.map(tone)])).collect::<Vec<_>>(), rolls(l).iter().map(|r| [r.now, r.lo, r.hi, r.step, r.stepped(true), r.stepped(false)]).collect::<Vec<_>>()])).collect::<Vec<_>>()),
             json!(refusal(i)),
         ]);
@@ -195,7 +195,7 @@ fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
             let a = action(w.game, word(2)).unwrap();
             let c = corrupting(w, n);
             let base = if i.rarity == Rarity::Unique { w.white(&i.base) } else { None };
-            let extra = Extra { corruptions: &n.enchants, implicits: &c.implicits, shape: c.shape, special: w.extras.special.as_ref(), target: Some(at(4)).filter(|t| *t < i.mods.len()), white: base.as_ref().map(|b| (&*b.item, &*b.base.pool)), made: None };
+            let extra = Extra { chances: &[], corruptions: &n.enchants, implicits: &c.implicits, shape: c.shape, special: w.extras.special.as_ref(), target: Some(at(4)).filter(|t| *t < i.mods.len()), white: base.as_ref().map(|b| (&*b.item, &*b.base.pool)), made: None };
             step(press(i, pool, a, &named(3), rnd, &extra)?, &a.name)
         }
         "essence" => { let e = &pool.essences[at(2)]; step(press_essence(i, pool, e, &essence_action(e, w.game), &named(3), rnd)?, &e.essence) }
