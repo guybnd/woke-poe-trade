@@ -2,17 +2,17 @@
 //! stands at its ends while Alt is held.
 use super::frame::text_width;
 use super::header::rarity_colour;
-use super::item_tip::text::{LINE_FACE, Span, span};
+use super::item_tip::text::{LINE_FACE, Span, brighter, span};
 use super::list::paint;
 use super::magic_menu::Scope;
-use super::motion::{Spot, spotted};
+use super::motion::{Spot, frame, framed, spotted};
 use super::numbers::Num;
 use super::row::{kind_colour, word_colour};
 use super::tooltip::{LineId, Pop};
 use super::tooltip_add::{GroupBox, PREFIX, SUFFIX};
 use super::tooltip_line::{Tag, TipRow, chip_width, num_width, tag_chip};
 use super::Panel;
-use gpui::{AnyElement, Bounds, Context, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
+use gpui::{AnyElement, Bounds, Context, Hsla, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
 use woke_price::actions::{Fracture, is_total, rarity::{self, Step}};
 use woke_price::filters::item_filters::{can_be_fractured, has_rarity_chip};
@@ -48,11 +48,13 @@ fn tone(t: Tone) -> Rgba { match t { Tone::White => VALUE, Tone::Raised => RAISE
 pub(crate) fn inked(pieces: Vec<(String, Piece)>, ink: Rgba, not: bool) -> Vec<Span> {
     pieces.into_iter().map(|(t, p)| span(t, LINE_FACE, match p { _ if not => BAD_FG, Piece::Word(w) => word_colour(w), Piece::Range => super::tooltip_range::RANGE_INK, _ => ink })).collect()
 }
-/// A word of the item that is a choice.
+/// A word of the item that is a choice: framed while it's on.
 pub(crate) fn word(id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
     div().marked(id).flex().items_center().px(px(5.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ca(0xd4a64a, 0.12)))
-        .relative().when(on, |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(1.)).bg(ACCENT)))
+        .relative().when(on, |d| d.child(frame()))
 }
+/// A word's colour, brighter while it's on.
+fn lit(ink: Rgba, on: bool) -> Hsla { match on { true if ink == LABEL_INK => c(0xddd3bf).into(), true => brighter(ink.into()), false => ink.into() } }
 
 impl Panel {
     pub(crate) fn tip_wide(&self) -> f32 { self.frame.inner() + 32. }
@@ -209,7 +211,7 @@ impl Panel {
             let on = Step::of(r) != Step::Any;
             let said = self.rarity_said();
             let help = rarity::clash(said, self.stats()).unwrap_or_else(|| format!("{} items only. The wheel picks another rarity.", said.label()));
-            out.push(word("rarity", on).text_color(step_ink(said)).child(said.label()).tooltip(tip(help))
+            out.push(word("rarity", on).text_color(lit(step_ink(said), on)).child(said.label()).tooltip(tip(help))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.tooltip.pop = None; let to = if on { Step::Any } else { said }; this.to_rarity(to, cx) }))
                 .on_scroll(cx.listener(|this, e: &gpui::ScrollEvent, _, cx| if let Some(up) = wheel::notch("rarity", e, cx) { this.wheel_rarity(up, cx) })).into_any_element());
             // A button of its own, a little way off: missed by a hair, the word would go off.
@@ -224,17 +226,20 @@ impl Panel {
         let to = |to: Scope, d: gpui::Stateful<gpui::Div>, cx: &mut Context<Self>| d
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.to_scope(to, cx) }))
             .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_magic_menu(e.position, cx)));
-        // The class is a word of the base's name where it has one: "Siege Crossbow".
+        let ink = rarity_colour(self.item.rarity);
+        // The class is a word of the base's name where it has one: "Siege Crossbow". This base only is the whole name.
         match base.split_once(class.as_str()).filter(|_| !class.is_empty()) {
             Some((before, after)) => {
                 let on = !any && scope == Scope::Own;
-                if !before.trim().is_empty() { out.push(to(Scope::Own, word("base", on).pr(px(2.)), cx).tooltip(tip("This base only")).child(before.trim().to_owned()).into_any_element()) }
-                out.push(to(Scope::Any, word("class", any).px(px(3.)), cx).tooltip(tip("Any of this class")).child(class).into_any_element());
-                if !after.trim().is_empty() { out.push(to(Scope::Own, word("base-end", on), cx).child(after.trim().to_owned()).into_any_element()) }
+                let mut name = vec![];
+                if !before.trim().is_empty() { name.push(to(Scope::Own, word("base", false).pr(px(2.)), cx).tooltip(tip("This base only")).child(before.trim().to_owned()).into_any_element()) }
+                name.push(to(Scope::Any, word("class", any).px(px(3.)).when(any, |d| d.text_color(lit(ink, true))), cx).tooltip(tip("Any of this class")).child(class).into_any_element());
+                if !after.trim().is_empty() { name.push(to(Scope::Own, word("base-end", false), cx).child(after.trim().to_owned()).into_any_element()) }
+                out.push(div().relative().flex().items_center().when(on, |d| d.text_color(lit(ink, true)).child(frame())).children(name).into_any_element());
             }
             None => {
-                out.push(to(Scope::Own, word("base", scope == Scope::Own), cx).tooltip(tip("This base only")).child(base).into_any_element());
-                if !class.is_empty() { out.push(to(Scope::Any, word("class", any), cx).tooltip(tip("Any of this class")).child(class).into_any_element()) }
+                out.push(to(Scope::Own, word("base", scope == Scope::Own).text_color(lit(ink, scope == Scope::Own)), cx).tooltip(tip("This base only")).child(base).into_any_element());
+                if !class.is_empty() { out.push(to(Scope::Any, word("class", any).text_color(lit(ink, any)), cx).tooltip(tip("Any of this class")).child(class).into_any_element()) }
             }
         }
         out
@@ -498,7 +503,7 @@ impl Panel {
         // One light for both words: an item is one or the other.
         let spots: [Spot; 2] = Default::default();
         let lit = if self.is_sanctified() { Some(1) } else { self.preset().filters.corrupted.filter(|k| k.search != CorruptedSearch::Any).map(|_| 0) };
-        let light = self.tooltip.motion.light("corrupted-light", lit.map(|n| spots[n].clone()), false, |b, w| w.paint_quad(gpui::fill(Bounds { origin: gpui::point(b.left(), b.bottom() - px(1.)), size: gpui::size(b.size.width, px(1.)) }, ACCENT)));
+        let light = self.tooltip.motion.light("corrupted-light", lit.map(|n| spots[n].clone()), false, framed);
         let word = self.corrupted_word(&spots[0], cx);
         let many = self.many_word(cx);
         let sanctified = self.sanctified_word(&spots[1], alt, cx);
@@ -526,7 +531,7 @@ impl Panel {
         let mut out = vec![];
         let unid = alt || self.tooltip.held == Some("unidentified");
         if let Some(s) = f.unidentified.filter(|s| !s.hidden && (unid || !s.disabled)) {
-            out.push(word("unidentified", !s.disabled).text_color(if s.disabled { c(0x9a4038) } else { MOD_CORRUPTED }).child("Unidentified").tooltip(tip(if s.disabled { "Click for unidentified items only" } else { "Only unidentified items. Click for any." }))
+            out.push(word("unidentified", !s.disabled).text_color(if s.disabled { c(0x9a4038).into() } else { lit(MOD_CORRUPTED, true) }).child("Unidentified").tooltip(tip(if s.disabled { "Click for unidentified items only" } else { "Only unidentified items. Click for any." }))
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("unidentified", *on, cx)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(s) = &mut this.preset_mut().filters.unidentified { s.disabled = !s.disabled }
@@ -588,7 +593,7 @@ impl Panel {
         let now = self.facts.fracture.unwrap_or(Fracture::Any);
         let (words, ink) = match now { Fracture::Not => ("Not Fractured", LABEL_INK), Fracture::Only => ("Fractured", MOD_FRACTURED), Fracture::Any => ("Fractured or not", c(0x7a6a4c)) };
         // As wide with each of its words, so nothing beside it moves.
-        Some(word("fractured", now != Fracture::Any).w(px(128.)).justify_center().text_color(ink).children(places::word(|| words)).child(words)
+        Some(word("fractured", now != Fracture::Any).w(px(128.)).justify_center().text_color(lit(ink, now != Fracture::Any)).children(places::word(|| words)).child(words)
             .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("fractured", *on, cx)))
             .on_click(cx.listener(|this, _, _, cx| this.edit(cx, |p| p.turn_whole_fracture()))).into_any_element())
     }
@@ -599,7 +604,7 @@ impl Panel {
         if f.sanctified.is_none() && (!self.data.is_poe2() || f.corrupted.is_none() || self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_tip().is_some()) { return None }
         let on = self.is_sanctified();
         let ink = if on { SANCTIFIED } else { c(0x7a6a4c) };
-        Some(word("sanctified", false).child(spotted(at)).ml(px(10.)).text_color(ink).child("Sanctified").tooltip(tip(if on { "Only sanctified items. Click for any." } else { "Click for sanctified items only" }))
+        Some(word("sanctified", false).child(spotted(at)).ml(px(10.)).text_color(lit(ink, on)).child("Sanctified").tooltip(tip(if on { "Only sanctified items. Click for any." } else { "Click for sanctified items only" }))
             .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("sanctified", *on, cx)))
             .on_click(cx.listener(|this, _, _, cx| {
                 let on = !this.is_sanctified();
@@ -636,7 +641,7 @@ impl Panel {
             CorruptedSearch::Any if self.item.is_corrupted => (own, MOD_CORRUPTED),
             CorruptedSearch::Any => ("Corrupted or not", c(0x7a6a4c)),
         };
-        Some(word("corrupted", false).child(spotted(at)).text_color(ink).children(places::word(|| words)).child(words)
+        Some(word("corrupted", false).child(spotted(at)).text_color(lit(ink, k.search != CorruptedSearch::Any && !self.is_sanctified())).children(places::word(|| words)).child(words)
                 // From Sanctified a click here takes its light: that one stays until the mouse is off.
                 .on_hover(cx.listener(|this, on: &bool, _, cx| if !*on || this.is_sanctified() { this.hold("corrupted", *on, cx) }))
                 .on_click(cx.listener(|this, _, _, cx| {
