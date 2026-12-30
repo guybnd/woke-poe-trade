@@ -321,9 +321,10 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
                 if full.out.is_empty() { return o.refuse(format!("Every {} is fractured: nothing it can replace.", full.sides.iter().map(|s| s.word()).collect::<Vec<_>>().join(" and "))) }
                 s.free = Sides { prefix: full.sides.contains(&Gen::Prefix) as i32, suffix: full.sides.contains(&Gen::Suffix) as i32 };
             }
-            let list = candidates(&pool.desecrated, &s, &any);
+            let from: Vec<_> = pool.bones(action.otherworldly).cloned().collect();
+            let list = candidates(&from, &s, &any);
             if full.is_some() && list.is_empty() { return Outcome { mode: Mode::Exact, ..o }.refuse("No desecrated modifier fits this item.") }
-            o.adds = lines_of(list.0.iter().map(|&i| (&pool.desecrated[i], None)));
+            o.adds = lines_of(list.0.iter().map(|&i| (&from[i], None)));
             if let Some(full) = full {
                 o.destructive = true;
                 o.removes = each_as_likely(&full.out);

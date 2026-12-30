@@ -36,6 +36,8 @@ struct Gear {
     #[serde(default)] essence: Vec<Vec<f64>>,
     // Side, family, level, text, name, tier, tiers.
     #[serde(default)] desecrated: Vec<Vec<f64>>,
+    // The same: those only an Altered Collarbone brings.
+    #[serde(default)] otherworldly: Vec<Vec<f64>>,
     // The same and the pool a rune unlocks ("Soul").
     #[serde(default)] pools: Vec<Vec<f64>>,
     #[serde(default)] alloy: Vec<Vec<f64>>,
@@ -151,6 +153,8 @@ pub struct ModPool {
     pub mods: Vec<Arc<CraftMod>>,
     pub essences: Vec<Essence>,
     pub desecrated: Vec<Arc<CraftMod>>,
+    /// The desecrated mods only an Altered Collarbone brings.
+    pub otherworldly: Vec<Arc<CraftMod>>,
     /// Those runes unlock.
     pub unlocked: Vec<Arc<CraftMod>>,
 }
@@ -168,20 +172,24 @@ impl ModPool {
         let list = |of: fn(&Gear) -> &Vec<Vec<f64>>| gear.into_iter().flat_map(move |g| of(g));
         let mut mods: Vec<CraftMod> = list(|g| &g.mods).map(|m| CraftMod { weight: m[5], guessed: at(m, 8) != 0., attack: at(m, 9) as u8 & 1 != 0, caster: at(m, 9) as u8 & 2 != 0, ..tiered(m, 6) }).collect();
         let mut desecrated: Vec<CraftMod> = list(|g| &g.desecrated).map(|m| tiered(m, 5)).collect();
+        let mut otherworldly: Vec<CraftMod> = list(|g| &g.otherworldly).map(|m| tiered(m, 5)).collect();
         let mut unlocked: Vec<CraftMod> = list(|g| &g.pools).map(|m| CraftMod { weight: 1., pool: Some(word(m, 7)), ..tiered(m, 5) }).collect();
-        let mut sorted: Vec<Str> = mods.iter().chain(&desecrated).chain(&unlocked).map(|m| m.text.clone()).collect::<HashSet<_>>().into_iter().collect();
+        let mut sorted: Vec<Str> = mods.iter().chain(&desecrated).chain(&unlocked).chain(&otherworldly).map(|m| m.text.clone()).collect::<HashSet<_>>().into_iter().collect();
         sorted.sort_by(|a, b| woke_base::names::by_name(a, b));
         let place: HashMap<Str, u32> = sorted.into_iter().zip(0..).collect();
-        for m in mods.iter_mut().chain(&mut desecrated).chain(&mut unlocked) { m.place = place[&m.text] }
+        for m in mods.iter_mut().chain(&mut desecrated).chain(&mut unlocked).chain(&mut otherworldly) { m.place = place[&m.text] }
         let essence = |m: &Vec<f64>, alloy| Essence { alloy, ..Essence::new(word(m, 4), Gen::of(m[0]), word(m, 1), m[2] as i32, texts[m[3] as usize].clone()) };
         let arcs = |l: Vec<CraftMod>| l.into_iter().map(Arc::new).collect();
         // Alloys ride with the essences: held, used and listed the same way.
         let essences = merge_sides(list(|g| &g.essence).map(|m| essence(m, false)).chain(list(|g| &g.alloy).map(|m| essence(m, true))));
-        ModPool { game: file.game, kind: kind.into(), mods: arcs(mods), essences, desecrated: arcs(desecrated), unlocked: arcs(unlocked) }
+        ModPool { game: file.game, kind: kind.into(), mods: arcs(mods), essences, desecrated: arcs(desecrated), otherworldly: arcs(otherworldly), unlocked: arcs(unlocked) }
     }
     /// Whether any mod has a known weight (PoE 2's flasks, jewels and charms have none).
     pub fn weighted(&self) -> bool { self.mods.iter().any(|m| m.weight > 0.) }
-    pub fn all(&self) -> impl Iterator<Item = &Arc<CraftMod>> { self.mods.iter().chain(&self.desecrated).chain(&self.unlocked) }
+    pub fn all(&self) -> impl Iterator<Item = &Arc<CraftMod>> { self.mods.iter().chain(&self.desecrated).chain(&self.unlocked).chain(&self.otherworldly) }
+    /// What a bone can bring: an Altered Collarbone the otherworldly ones too.
+    pub fn bones(&self, otherworldly: bool) -> impl Iterator<Item = &Arc<CraftMod>> { self.desecrated.iter().chain(self.otherworldly.iter().filter(move |_| otherworldly)) }
+    pub fn is_otherworldly(&self, m: &Arc<CraftMod>) -> bool { self.otherworldly.iter().any(|o| Arc::ptr_eq(o, m)) }
 
     /// The mod an advanced copy names ({ Prefix Modifier "Hale" (Tier: 10) }). A name can
     /// sit on more than one mod: the tier and the item's lines narrow it.

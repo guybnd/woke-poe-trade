@@ -36,7 +36,7 @@ pub const ROW_LIT: Rgba = ca(0xffffff, 0.04);
 pub const NONE: Rgba = ca(0, 0.);
 
 pub fn dim(ink: Rgba, a: f32) -> Rgba { Rgba { a: ink.a * a, ..ink } }
-pub fn lord_ink(lord: Option<&str>) -> Rgba { match lord { Some("Ulaman") => c(0x7fd0ff), Some("Amanamu") => c(0xff8a6a), Some("Kurgal") => c(0xc58bff), _ => MOD_DESECRATED } }
+pub fn lord_ink(lord: Option<&str>) -> Rgba { match lord { Some("Ulaman") => c(0x7fd0ff), Some("Amanamu") => c(0xff8a6a), Some("Kurgal") => c(0xc58bff), Some(crate::rows::OTHERWORLDLY) => c(0xe57ac0), _ => MOD_DESECRATED } }
 
 pub fn tone_ink(t: Tone) -> Rgba {
     match t {

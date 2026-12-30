@@ -383,6 +383,12 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     let jewel = find(all, &["Item Class: Jewels", "Rarity: Rare", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified"]);
     p.copy(&jewel);
     p.r.shot("jewel");
+    // An Altered Collarbone on a ring: its otherworldly mods.
+    let ring = find(all, &["Item Class: Rings", "Rarity: Rare", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified", "desecrated", "Desecrated"]);
+    p.copy(&ring);
+    p.hand("collarbone", |r| r.click("orb-bone"), |b| b.held);
+    p.hand("altered", |r| r.click("grade-O"), |b| b.action().is_some_and(|a| a.otherworldly));
+    p.r.shot("otherworldly");
 }
 pub fn main() {
     let mut args = std::env::args().skip(1);

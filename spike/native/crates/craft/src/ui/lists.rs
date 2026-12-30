@@ -151,12 +151,12 @@ fn mod_row(u: &U, list: &List, most: f64, n: usize, r: &Row, scroll: &ScrollHand
 fn bones(u: &U, g: Gen, rows: &[&Row]) -> AnyElement {
     let part = Part::Bones(g);
     let open = u.s.folds.part(&part);
-    let head = group_head(u, Fold::Part(part.clone()), "head", MOD_DESECRATED, "Desecrated", rows.len()).child(grow()).child(small("chance to be shown")).child(help("help", "The Well shows three of these, and the item's own mods (Normal) unless an omen names a lord. Keep one. Odds unpublished: each as likely."));
+    let head = group_head(u, Fold::Part(part.clone()), "head", MOD_DESECRATED, "Desecrated", rows.len()).child(grow()).child(small("chance to be shown")).child(help("help", "The Well shows three of these, and the item's own mods (Normal) unless an omen names a lord. Otherworldly ones need an Altered Collarbone. Keep one. Odds unpublished: each as likely."));
     pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bones-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let m = r.of.data.clone().filter(|_| r.addable);
         div().placed(("bone", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(r.of.state == State::Blocked, |d| d.opacity(0.6))
             .hover(|s| s.bg(ROW_LIT)).when_some(m, |d, m| d.cursor(woke_ui::cursors::ROW).tooltip(tip("Click to add it to the item")).on_click(u.edit(move || Edit::Add(m.clone(), Comes { desecrated: true, fractured: false }))))
-            .child(div().flex().flex_none().w(wide(70.)).child(tag(if r.of.badge == "Normal" { DIM } else { lord_ink(r.of.lord) }).child(r.of.badge.clone())))
+            .child(div().flex().flex_none().w(wide(84.)).child(tag(if r.of.badge == "Normal" { DIM } else { lord_ink(Some(&r.of.badge)) }).child(r.of.badge.clone())))
             .child(mod_lines(&r.of.text).flex_1().when(!r.of.why.is_empty(), |d| d.child(small(r.of.why.clone())))).child(pill(r.of.chance))
     }))).into_any_element()
 }

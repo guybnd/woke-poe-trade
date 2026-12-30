@@ -15,7 +15,7 @@ type Raw = Vec<i64>;
 pub struct Mods { pub texts: Vec<String>, pub words: Vec<String>, classes: Ordered<Kind> }
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct Kind { cls: String, tag: String, mods: Vec<Raw>, essence: Vec<Raw>, desecrated: Vec<Raw>, pools: Vec<Raw>, alloy: Vec<Raw> }
+struct Kind { cls: String, tag: String, mods: Vec<Raw>, essence: Vec<Raw>, desecrated: Vec<Raw>, otherworldly: Vec<Raw>, pools: Vec<Raw>, alloy: Vec<Raw> }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Side { Prefix, Suffix }
@@ -63,6 +63,8 @@ impl Mods {
     fn kind(&self, kind: &str) -> Option<&Kind> { self.classes.get(kind) }
     pub fn rolls<'a>(&'a self, kind: &str) -> Vec<Mod<'a>> { self.kind(kind).map(|k| self.list(&k.mods, |r, m| { (m.weight, m.tier, m.tiers) = (r[5], r[6], r[7]); m.guessed = r.get(8) == Some(&1) }).collect()).unwrap_or_default() }
     pub fn desecrated<'a>(&'a self, kind: &str) -> Vec<Mod<'a>> { self.kind(kind).map(|k| self.list(&k.desecrated, |r, m| (m.tier, m.tiers) = (r[5], r[6])).collect()).unwrap_or_default() }
+    /// The desecrated mods only an Altered Collarbone brings.
+    pub fn otherworldly<'a>(&'a self, kind: &str) -> Vec<Mod<'a>> { self.kind(kind).map(|k| self.list(&k.otherworldly, |r, m| (m.tier, m.tiers) = (r[5], r[6])).collect()).unwrap_or_default() }
     /// What a rune unlocks.
     pub fn unlocked<'a>(&'a self, kind: &str) -> Vec<Mod<'a>> {
         self.kind(kind).map(|k| self.list(&k.pools, |r, m| (m.weight, m.tier, m.tiers, m.pool) = (1, r[5], r[6], Some(self.word(r.get(7))))).collect()).unwrap_or_default()
