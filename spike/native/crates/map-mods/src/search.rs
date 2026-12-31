@@ -3,7 +3,7 @@
 use crate::entry::Options;
 use crate::lists::{Lists, also};
 use crate::texts::{CHART_LINES, CHART_TOOLTIP, HEIST_TOOLTIP, PRESETS};
-use crate::token::{Around, Input, Min, Others, OR, Search, TOOLTIP, at_least, build, trimmed, unique_of};
+use crate::token::{Around, Builder, Input, Min, Others, OR, Search, TOOLTIP, at_least, trimmed, unique_of};
 use std::collections::HashSet;
 use woke_core::GameData;
 use woke_price::maps::poe2::Family;
@@ -40,7 +40,8 @@ pub fn of_profile(data: &GameData, lists: &Lists, ground: &Ground, mode: Mode, r
     let (universe, extra) = match mode { Mode::Maps => &ground.maps, Mode::Heist => &ground.heist, Mode::Charts => &ground.charts };
     // The rare names and heist targets on the others can't be listed: a short text could be in one ("ail" is in "Nautical Travail").
     let on = Around { universe, extra, least: if maps { 3 } else { 5 }, ends: true };
-    let make = |i: &Input| build(i, &on);
+    let mut builder = Builder::new(&on);
+    let mut make = |i: &Input| builder.build(i);
     // What builds can't run is left out last.
     if own.trim { trimmed(&input, |m| PRESETS.iter().any(|p| p.mods.contains(&m)) as u32, make) } else { make(&input) }
 }
@@ -85,8 +86,9 @@ pub(crate) fn of_mods(mods: &[Family], tablets: bool, input: Input, must: &[Stri
         let token = unique_of(&m, &others, on.least);
         (m, token)
     }).collect();
-    let make = |i: &Input| {
-        let mut s = build(i, &on);
+    let mut builder = Builder::new(&on);
+    let mut make = |i: &Input| {
+        let mut s = builder.build(i);
         let first = must.iter().filter_map(|m| m.1.as_ref()).map(|t| format!("\"{t}\""));
         s.text = first.chain([s.text].into_iter().filter(|t| !t.is_empty())).chain(mins.iter().cloned()).collect::<Vec<_>>().join(" ");
         s.too_long = s.len() > crate::token::MAX_SEARCH;

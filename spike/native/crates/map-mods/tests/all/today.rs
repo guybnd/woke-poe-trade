@@ -12,7 +12,7 @@ use woke_map_mods::lists::Lists;
 use woke_map_mods::plan::{self, Plan, Texts};
 use woke_map_mods::poe2::{self, juice, plan as plan2, trials::{self, Trials}};
 use woke_map_mods::search::{self, Ground, Number};
-use woke_map_mods::token::Search;
+use woke_map_mods::token::{Around, Builder, Input, OR, Search};
 use woke_map_mods::card;
 use woke_price::maps::check::{Verdict, heist_rows};
 use woke_price::maps::poe2::{Tab, WaystoneMods};
@@ -183,4 +183,30 @@ fn poe2() {
         } else { entry_line(&mut told, &g, &Default::default()) }
     }
     told.end(120);
+}
+
+/// With mods left out one by one, a search that keeps the texts of the last is the one made from nothing.
+#[test]
+fn texts_kept_are_the_shortest_still() {
+    let maps = Lists::new(&GameData::load(&public(), Game::Poe1).unwrap()).maps;
+    let two = WaystoneMods::read(&file("poe2/waystone-mods.json")).unwrap();
+    // Every other one as a mod that also reads otherwise, as those that can roll one do.
+    let tablets: Vec<String> = two.tablet.mods.iter().enumerate().map(|(i, m)| { let all = m.lines.join("\n"); if i % 2 == 0 { format!("{all}{OR}{}", all.replacen('#', "an", 1).replace("Map", "Maps")) } else { all } }).collect();
+    for (universe, step, least, ends) in [(maps, 8, 3, true), (tablets, 2, 6, false)] {
+        let on = Around { universe: &universe, extra: &[], least, ends };
+        let picked: Vec<String> = universe.iter().step_by(step).cloned().collect();
+        let (avoid, want) = picked.split_at(picked.len() / 2);
+        let mut input = Input { avoid: avoid.to_vec(), want: want.to_vec(), ..Input::default() };
+        let (mut kept, mut changed) = (Builder::new(&on), 0);
+        let mut last = kept.build(&input);
+        while input.avoid.len() + input.want.len() > 2 {
+            let from = if input.want.len() > input.avoid.len() { &mut input.want } else { &mut input.avoid };
+            from.remove(from.len() / 3);
+            let now = kept.build(&input);
+            assert_eq!(now, Builder::new(&on).build(&input), "{input:?}");
+            changed += now.tokens.iter().filter(|(m, t)| last.token(m) != Some(t)).count();
+            last = now;
+        }
+        assert!(changed > 0, "no text had to be made anew");
+    }
 }
