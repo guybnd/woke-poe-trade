@@ -1,0 +1,1 @@
+- Price check: a mod you add yourself now has its tiers too. Its bar shows every tier, and holding Alt lets you click one.

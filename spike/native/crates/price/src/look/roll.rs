@@ -91,7 +91,9 @@ impl Roll {
         let (low, step) = (base.low, base.step);
         let mut segs: Vec<Seg> = if r.tiers.len() > 1 {
             let mid = (r.own.0 + r.own.1) / 2.;
-            let mine = r.tiers.iter().position(|t| (t.min, t.max) == r.own).or_else(|| r.tiers.iter().position(|t| (t.min..=t.max).contains(&mid)));
+            let mine = r.tiers.iter().position(|t| (t.min, t.max) == r.own).or_else(|| r.tiers.iter().position(|t| (t.min..=t.max).contains(&mid)))
+                // A mod you added rolls all of them: none is its own.
+                .filter(|_| r.tiers.iter().any(|t| (t.min, t.max) == r.own || t.min < r.own.0 || t.max > r.own.1));
             r.tiers.iter().enumerate().map(|(i, t)| Seg { from: t.min, to: t.max, label: format!("T{}", t.tier), kind: Kind::Tier, mine: mine == Some(i), x: (0., 0.) }).collect()
         } else { vec![Seg { from: r.own.0, to: r.own.1, label: "Roll".into(), kind: Kind::Own, mine: true, x: (0., 0.) }] };
         segs.sort_by(|a, b| a.from.total_cmp(&b.from).then(a.to.total_cmp(&b.to)));
@@ -126,7 +128,10 @@ impl Roll {
         all.hi = all.segs.iter().map(|s| s.to).fold(f64::MIN, f64::max);
         let mut from = all.hi;
         for s in past { all.over.push(Past { from, to: s.to, wide: STEP, label: Some(s.label) }); from = s.to }
-        (all.ends, all.scale) = ([r.own.0, r.own.1], true);
+        // With no tier of its own it is all of them, and what only a hybrid or an influence rolls comes past the best.
+        let own = all.segs.iter().any(|s| s.mine);
+        if !own && r.own.1 > from { all.over.push(Past { from, to: r.own.1, wide: STEP, label: Some("Special".into()) }) }
+        (all.ends, all.scale) = (if own { [r.own.0, r.own.1] } else { [all.lo, all.hi] }, true);
         Some(all)
     }
     /// Where a box stands: at its number, or where it asks for nothing at the range's end, on a scale at what it says.

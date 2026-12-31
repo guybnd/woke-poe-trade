@@ -148,6 +148,36 @@ fn a_press_on_a_tier_asks_for_it(cx: &mut TestAppContext) {
     }
 }
 
+/// A mod you added has the tiers the same mod has on an item, no hybrid's among them, and with Alt each can be pressed.
+#[gpui::test]
+fn an_added_mod_has_its_tiers(cx: &mut TestAppContext) {
+    for (game, name, words) in [(Game::Poe1, "rare-body-armour-tiers", "increased Energy Shield"), (Game::Poe2, "RareSpear", "increased Physical Damage")] {
+        let (mut o, id) = picked(game, name, words, cx);
+        let ranges = |o: &mut Open, line| o.panel.update(o.cx, |p, _| p.reach_of(line).unwrap().tiers.iter().map(|t| (t.tier, t.min, t.max)).collect::<Vec<_>>());
+        let stat = o.panel.read_with(o.cx, |p, _| p.row(id).unwrap().stat_ref.clone());
+        // Its own mod again, in a group: outside one it is only ticked.
+        o.step("find-group=Count");
+        o.step(&format!("find-own={words}"));
+        o.step("shut-box");
+        o.panel.update(o.cx, |p, cx| { let m = &mut p.preset_mut().filters.added_mods[0]; assert_eq!(m.stat_ref, stat); (m.min, m.max) = (None, None); p.changed(cx) });
+        draw(&mut o);
+        let line = LineId::Added(0);
+        let own = ranges(&mut o, LineId::Row(id));
+        assert_eq!(ranges(&mut o, line), own, "{game:?}");
+        let r = o.panel.update(o.cx, |p, _| { let r = p.reach_of(line).unwrap(); p.roll_of(line, &r) });
+        assert!(r.scale && r.segs.iter().all(|s| !s.mine) && r.ends == [r.lo, r.hi], "{game:?}: all of them, none its own");
+        let b = place(&mut o, "tip-added-0");
+        o.step("alt");
+        o.cx.simulate_mouse_move(point(b.center().x, b.top() + px(6.)), None, Modifiers::default());
+        draw(&mut o);
+        for (tier, min, _) in [own[1], own[0]] {
+            let at = place(&mut o, &format!("{line:?} tier T{tier}")).center();
+            click(&mut o, at, MouseButton::Left);
+            assert_eq!(o.panel.read_with(o.cx, |p, _| { let m = &p.preset().filters.added_mods[0]; (m.min, m.max, m.disabled) }), (Some(min), None, false), "{game:?} T{tier}");
+        }
+    }
+}
+
 /// Where the bar is always every tier: the boxes stand round what is asked for, clear of each other, and a drag of the
 /// empty one goes on from there.
 #[gpui::test]
