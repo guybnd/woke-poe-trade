@@ -7,6 +7,7 @@ mod edits;
 mod lists;
 mod map_board;
 mod maps;
+mod reported;
 mod search;
 mod unique_lines;
 mod waystone_tier;
