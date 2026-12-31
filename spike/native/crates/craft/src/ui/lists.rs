@@ -181,7 +181,7 @@ fn mod_row(u: &U, list: &List, most: f64, n: usize, r: &Row, scroll: &ScrollHand
         .hover({ let picks = o.state == State::Special || r.addable; move |s| s.bg(if picks { dim(ESSENCE, 0.12) } else { ROW_LIT }) })
         .when(cols.caret, |d| d.child(if many { caret(open) } else { div().flex_none().w(px(13.)) })).children(tier)
         .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).text_color(if clash { c(0xffb4a8) } else if locked { DIM } else { FG }).child(mod_lines(&o.text)).children(excludes)).child(end)
-        .when(o.state == State::Special, |d| d.tooltip(tip(format!("Click to pick the {} that adds it", if o.badge == "Alloy" { "alloy" } else { "essence" })))).when(r.addable && !many, |d| d.tooltip(tip("Click to add it to the item")))
+        .map(|d| says(d, &o.text, u.poe2, if o.state == State::Special { Some(format!("Click to pick the {} that adds it", if o.badge == "Alloy" { "alloy" } else { "essence" }).into()) } else { (r.addable && !many).then(|| "Click to add it to the item".into()) }))
         .when(o.state == State::Can, |d| d.on_hover(u.over(|o| &mut o.row, (o.side, o.text.clone()))));
     pale(div().id(SharedString::from(o.key.clone())), r.faded).relative().flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(clash, |d| d.bg(ca(0xc0504a, 0.16)).shadow(vec![shadow(0., 0., 0., 1., c(0xc0504a), true)]))
         .child(ways::asks(u, row_click(u, row, r), asked(u, r))).when(open && many, |d| d.child(tiers(u, r, false))).children(flash(u, &o.key, scroll)).into_any_element()
@@ -199,7 +199,7 @@ fn instead(u: &U, g: Gen, at: usize, scroll: &ScrollHandle) -> AnyElement {
         let (open, many) = (u.own.open.contains(&open_key), r.is_some_and(|r| r.of.tiers.len() > 1));
         let turn = u.own_click(move |o| if !o.open.remove(&open_key) { o.open.insert(open_key.clone()); });
         div().id(SharedString::from(format!("instead-{key}"))).flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE))
-            .child(swaps(u, div().placed("instead").flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)), at, m, comes)
+            .child(swaps(u, says(div().placed("instead"), &m.text, u.poe2, None).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)), at, m, comes)
                 .child(if many { caret(open).placed("instead-tiers").tooltip(tip("Its tiers")).on_click(turn) } else { div().id("none").flex_none().w(px(13.)) })
                 .child(div().flex_none().w(wide(28.)).num(SM).text_color(DIM).children((m.tier > 0 && !comes.desecrated && !comes.fractured).then(|| format!("T{}", m.tier))))
                 .child(mod_lines(&m.text).flex_1()).child(end))
@@ -231,9 +231,9 @@ fn bones(u: &U, g: Gen, rows: &[&Row]) -> AnyElement {
         let act = r.of.data.clone().filter(|_| r.addable).map(|m| Rc::new(u.edit(move || Edit::Add(m.clone(), comes))) as drag::Act);
         let adds = act.is_some();
         div().placed(("bone", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(r.of.state == State::Blocked, |d| d.opacity(0.6))
-            .hover(|s| s.bg(ROW_LIT)).when(adds, |d| d.tooltip(tip("Click to add it to the item"))).map(|d| acts(u, d, r.of.key.clone(), act, r.of.data.clone(), comes))
+            .hover(|s| s.bg(ROW_LIT)).map(|d| says(d, &r.of.text, u.poe2, adds.then(|| "Click to add it to the item".into()))).map(|d| acts(u, d, r.of.key.clone(), act, r.of.data.clone(), comes))
             .child(div().flex().flex_none().w(wide(84.)).child(tag(if r.of.badge == "Normal" { DIM } else { lord_ink(Some(&r.of.badge)) }).child(r.of.badge.clone())))
-            .child(mod_lines(&r.of.text).flex_1().when(!r.of.why.is_empty(), |d| d.child(small(r.of.why.clone())))).child(pill(r.of.chance))
+            .child(told_lines(&format!("bone-{}", r.of.key), &r.of.text, u.poe2).flex_1().when(!r.of.why.is_empty(), |d| d.child(small(r.of.why.clone())))).child(pill(r.of.chance))
     }))).into_any_element()
 }
 /// What the Genesis Tree grows its items from.
@@ -248,8 +248,8 @@ fn unlocked(u: &U, x: &Unlocked, rows: &[&Row], scroll: &ScrollHandle) -> AnyEle
         let open = u.own.open.contains(&o.key);
         let row = div().placed("row").group("row").flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(o.state == State::Blocked, |d| d.opacity(0.6)).hover(|s| s.bg(ROW_LIT))
             .when(carets, |d| d.child(if many { caret(open) } else { div().flex_none().w(px(13.)) })).child(div().flex().flex_none().w(wide(70.)).child(tag(RUNE).child(o.badge.clone())))
-            .child(mod_lines(&o.text).flex_1().when(!o.why.is_empty(), |d| d.child(small(o.why.clone()))).children(x.rune.as_ref().map(|n| div().flex().mt(px(2.)).child(named(tag(RUNE).placed("rune"), n).child(pic(n, 16., '\u{f3a5}')).child(format!("Needs {n}"))))))
-            .child(pill(o.chance)).when(r.addable && !many, |d| d.tooltip(tip("Click to add it to the item"))).when(o.state == State::Can, |d| d.on_hover(u.over(|o| &mut o.row, (o.side, o.text.clone()))));
+            .child(told_lines(&format!("rune-{}", o.key), &o.text, u.poe2).flex_1().when(!o.why.is_empty(), |d| d.child(small(o.why.clone()))).children(x.rune.as_ref().map(|n| div().flex().mt(px(2.)).child(named(tag(RUNE).placed("rune"), n).child(pic(n, 16., '\u{f3a5}')).child(format!("Needs {n}"))))))
+            .child(pill(o.chance)).map(|d| says(d, &o.text, u.poe2, (r.addable && !many).then(|| "Click to add it to the item".into()))).when(o.state == State::Can, |d| d.on_hover(u.over(|o| &mut o.row, (o.side, o.text.clone()))));
         div().id(SharedString::from(o.key.clone())).relative().flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).child(row_click(u, row, r)).when(open && many, |d| d.child(tiers(u, r, true))).children(flash(u, &o.key, scroll))
     }))).into_any_element()
 }
@@ -280,10 +280,10 @@ fn blood(u: &U) -> AnyElement {
     pale(group(Part::Blood.is_in(&b.lit)).id("blood"), b.faded(&Part::Blood)).child(head).when(u.s.folds.part(&Part::Blood), |d| d.children(b.blood.iter().enumerate().map(|(n, x)| {
         let text = x.text.clone();
         div().placed(("blood", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(b.vial.is_some() && !from(x), |d| d.opacity(0.6)).hover(|s| s.bg(ROW_LIT))
-            .when(room, |d| d.tooltip(tip("Click to add it to the item (fractured, as the bench makes it)")))
+            .map(|d| says(d, &x.text, u.poe2, room.then(|| "Click to add it to the item (fractured, as the bench makes it)".into())))
             .map(|d| acts(u, d, format!("blood-{}", x.text), room.then(|| Rc::new(u.edit(move || Edit::Blood(text.clone()))) as drag::Act), Some(ForgeData::made(65, &x.text)), Comes { fractured: true, ..Comes::default() }))
             .child(div().flex().flex_wrap().flex_none().gap(px(2.)).w(wide(70.)).children(x.vials.iter().enumerate().map(|(k, v)| { let v = vial_name(v); named(div().placed(("vial", k)), &v).child(pic(&v, 18., '\u{f043}')) })))
-            .child(lines(&x.text).flex_1()).child(pill(from(x).then(|| 1. / many as f64)))
+            .child(told_lines(&format!("blood-{n}"), &x.text, u.poe2).flex_1()).child(pill(from(x).then(|| 1. / many as f64)))
     }))).into_any_element()
 }
 fn estimated() -> impl IntoElement { tag(DIM).placed("estimated").child("estimated").tooltip(tip("No weights are published or measured for this kind of item: these are worked out from similar kinds.")) }

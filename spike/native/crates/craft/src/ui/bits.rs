@@ -13,6 +13,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
 use woke_net::prices::units::Show;
+use woke_panel::item_tip::{explained_in, skill_tip};
 use woke_ui::parts::item::{Named, art, tipped, tipped_in_hand};
 use woke_ui::parts::look::*;
 use woke_ui::parts::price::window_price;
@@ -70,9 +71,22 @@ fn marked(text: &str) -> Marked {
     })
 }
 /// A mod's line, its numbers and what they're about in their colours.
-pub fn line(text: &str) -> StyledText {
+pub fn line(text: &str) -> StyledText { let (text, inks) = coloured(text); StyledText::new(text).with_highlights(inks) }
+fn coloured(text: &str) -> (SharedString, Vec<(Range<usize>, HighlightStyle)>) {
     let (text, runs) = marked(text);
-    StyledText::new(text).with_highlights(runs.iter().map(|(r, t)| (r.clone(), HighlightStyle { color: Some(tone_ink(*t).into()), font_weight: (*t != Tone::Range).then_some(FontWeight::SEMIBOLD), ..HighlightStyle::default() })))
+    (text, runs.iter().map(|(r, t)| (r.clone(), HighlightStyle { color: Some(tone_ink(*t).into()), font_weight: (*t != Tone::Range).then_some(FontWeight::SEMIBOLD), ..HighlightStyle::default() })).collect())
+}
+/// Every line of a mod, with the game's words in it underlined: each has its meaning on hover, a skill its tooltip.
+pub fn told_lines(id: &str, text: &str, poe2: bool) -> Div {
+    div().flex().flex_col().min_w_0().children(text.split('\n').enumerate().map(|(i, l)| {
+        if radius_split(l).is_some() { return mod_line(i, l, false) }
+        let (words, inks) = coloured(l);
+        div().relative().min_w_0().children(said(l)).child(explained_in(SharedString::from(format!("{id}-{i}")), words, inks, &[], poe2)).into_any_element()
+    }))
+}
+/// A mod's row on hover: the tooltip of the skill it gives, or else `hint`.
+pub fn says(d: Stateful<Div>, text: &str, poe2: bool, hint: Option<SharedString>) -> Stateful<Div> {
+    match (skill_tip(text, poe2), hint) { (Some(skill), _) => d.tooltip(skill), (None, Some(h)) => d.tooltip(tip(h)), _ => d }
 }
 /// Its words, for a test to find it by.
 fn said(text: &str) -> Option<impl IntoElement + use<>> { word(|| marked(text).0) }
