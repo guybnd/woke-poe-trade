@@ -42,6 +42,7 @@ impl Overlay {
         platform::send(Cmd::Hotkeys(s.shortcuts()));
         let keys = on("logKeys");
         drop(s);
+        self.tell_tick_keys(cx);
         self.tools.update(cx, |t, cx| t.needs(cx));
         self.see_features(cx);
         self.play.icons.update(cx, |p, cx| p.settings(cx));
@@ -72,6 +73,8 @@ impl Overlay {
     /// The key that keeps a check under the mouse open.
     pub(super) fn hold(&self) -> Hold { if self.settings.borrow().widget("price-check")["hotkeyHold"] == "Alt" { Hold::Alt } else { Hold::Ctrl } }
     pub(super) fn pin_key(&self) -> Option<String> { self.settings.borrow().widget("price-check")["wokePinKey"].as_str().filter(|k| !k.is_empty()).map(Into::into) }
+    /// Unticks every mod of a check, and ticks the best.
+    pub(super) fn tick_keys(&self) -> [Option<String>; 2] { woke_settings::keys::tick_keys(self.settings.borrow().widget("price-check")) }
     pub(super) fn save_settings(&self) {
         self.keep_prices();
         if self.trial { return }

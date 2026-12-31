@@ -53,6 +53,9 @@ pub enum LeagueAct { Retry, Browser, Take, Stay }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Open { Look, League }
+/// The parts of the gear's menu.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Tab { Settings, Tips, Look }
 
 pub struct Frame {
     pub width: f32,
@@ -75,6 +78,8 @@ pub struct Frame {
     /// The item's tooltip has its own header, so the window's is only a strip.
     pub(crate) quiet: bool,
     open: Option<Open>,
+    /// Of a window with settings of its own, the one last open.
+    pub(crate) tab: Tab,
     /// The room the scroll bar takes at the right while there is more than fits, where it can't hang outside.
     pub(crate) bar: f32,
     /// There is room beside the window for its scroll bar ([`HANGS`]): nothing in it moves then when the bar comes.
@@ -95,7 +100,7 @@ pub struct Frame {
 impl Frame {
     pub fn new(poe2: bool) -> Frame {
         Frame {
-            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, quiet: false, open: None, bar: 0., outside: false, hung: 0.,
+            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, quiet: false, open: None, tab: Tab::Settings, bar: 0., outside: false, hung: 0.,
             at: Rc::default(), menu: Rc::default(), menus: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
@@ -127,7 +132,9 @@ impl Frame {
     pub(crate) fn step(&mut self, step: &str) {
         match step {
             "outside" => self.outside = true,
-            "look" => self.open = Some(Open::Look),
+            "look" => (self.open, self.tab) = (Some(Open::Look), Tab::Look),
+            "gear" => (self.open, self.tab) = (Some(Open::Look), Tab::Settings),
+            "tips" => (self.open, self.tab) = (Some(Open::Look), Tab::Tips),
             "league" => self.open = Some(Open::League),
             "allowance" => self.meter.show(),
             "wide" => (self.width, self.tall, self.moved) = (640., Some(700.), true),
@@ -166,6 +173,9 @@ pub(crate) trait Framed: Metered + EventEmitter<PanelEvent> {
     /// Whether that look moves.
     fn moves(&self) -> bool { true }
     fn set_moves(&mut self, _on: bool, _cx: &mut Context<Self>) where Self: Sized {}
+    /// Its own settings and tips; false for a window with the look menu alone.
+    fn has_gear(&self) -> bool { false }
+    fn gear(&mut self, _tab: Tab, _cx: &mut Context<Self>) -> Option<Div> where Self: Sized { None }
 }
 
 pub(crate) fn text_width(text: &str, size: Pixels, window: &Window) -> f32 {
@@ -206,7 +216,9 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().flex().flex_wrap().gap_x(px(4.)).child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
     let allowance = allowance_bar(this, cx);
     let (tooltip, moves) = (this.tooltip_look(), this.moves());
-    let menus = [look_menu(this.frame(), tooltip, moves, cx), league_menu(this.frame(), &league, cx)];
+    let gear = this.has_gear();
+    let own = (this.frame().open == Some(Open::Look) && gear).then(|| { let tab = this.frame().tab; this.gear(tab, cx) }).flatten();
+    let menus = [look_menu(this.frame(), tooltip, moves, gear, own, cx), league_menu(this.frame(), &league, cx)];
     let tells = tells_menus(this.frame(), cx);
     let f = this.frame();
     f.hung = if f.outside && scroll.bar_room() > px(0.) { HANGS } else { 0. };
@@ -224,7 +236,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let close = if set == Set::Poe2 { 14. } else { 10. };
     let pin = bar_sign("pin", '\u{f08d}', false, if pinned { 1. } else { 0.6 }).tooltip(tip(pin_help)).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Pin)));
     let dock = moved.then(|| bar_button("dock", '\u{f0db}', false).tooltip(tip("Back to the side of the screen")).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Dock))));
-    let look = bar_button("look", '\u{f53f}', open == Some(Open::Look)).tooltip(tip("Look and size")).on_click(cx.listener(|this, _, _, cx| {
+    let look = bar_button("look", if gear { '\u{f013}' } else { '\u{f53f}' }, open == Some(Open::Look)).tooltip(tip(if gear { "Settings, tips and look" } else { "Look and size" })).on_click(cx.listener(|this, _, _, cx| {
         let f = this.frame();
         f.open = if f.open == Some(Open::Look) { None } else { Some(Open::Look) };
         cx.notify();
@@ -315,9 +327,14 @@ fn tells_menus<T: Framed>(f: &Frame, cx: &mut Context<T>) -> impl IntoElement + 
     }, |_, _, _, _| ()).absolute().size_0()).with_priority(20)).with_priority(20)
 }
 
-fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, cx: &mut Context<T>) -> Option<AnyElement> {
+/// `gear`: under tabs, with `own` in place of the look.
+fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, gear: bool, own: Option<Div>, cx: &mut Context<T>) -> Option<AnyElement> {
     if f.open != Some(Open::Look) { return None }
     let b = f.at.get();
+    let at = b.origin + point(b.size.width - px(34.), px(f.title() - 6.));
+    let tabs = gear.then(|| div().flex().h(px(26.)).border_b_1().border_color(LINE_STRONG).label(px(13.)).children([("tab-settings", "Settings", Tab::Settings), ("tab-tips", "Tips", Tab::Tips), ("tab-look", "Look", Tab::Look)].map(|(id, word, to)| super::tooltip_bar::part(id, f.tab == to).border_l_0().px(px(14.)).child(word)
+        .on_click(cx.listener(move |this, _, _, cx| { this.frame().tab = to; cx.notify() })))));
+    if let Some(own) = own { return Some(popup(f, "look-menu", at, gpui::Anchor::TopRight, div().w(px(400.)).num(px(12.5)).line_height(relative(1.3)).children(tabs).child(own), cx)) }
     let one = |set: Set, name: &'static str, help: &'static str, from: u32, to: u32, cx: &mut Context<T>| {
         let on = f.look() == set;
         div().placed(name).flex_1().flex().items_center().gap(px(8.)).p(px(4.)).cursor_pointer().num(MD).whitespace_nowrap().when(on, |d| d.text_color(ACCENT)).hover(|s| s.text_color(ACCENT))
@@ -370,7 +387,8 @@ fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, cx: &mut 
         .children(animated)
         .child(div().id("look-name").text_color(DIM).child("Look").tooltip(tip("Changes every panel"))).child(looks)
         .child(div().id("size-name").text_color(DIM).child("Size").tooltip(tip("Sizes this window, map check and Settings. UI size in the toolbar menu or Settings sizes all panels."))).child(sizes);
-    Some(popup(f, "look-menu", b.origin + point(b.size.width - px(34.), px(f.title() - 6.)), gpui::Anchor::TopRight, body, cx))
+    let body = if gear { div().w(px(400.)).children(tabs).child(body.w_full()) } else { body };
+    Some(popup(f, "look-menu", at, gpui::Anchor::TopRight, body, cx))
 }
 
 /// Today's app opens Settings on this click. Here the leagues are listed right away.

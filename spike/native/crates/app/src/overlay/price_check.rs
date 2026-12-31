@@ -11,6 +11,11 @@ impl Overlay {
     pub(super) fn check_seen(&self, cx: &mut Context<Self>) -> Option<Entity<Panel>> {
         match self.open.as_ref()? { Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), fade: Some(_), .. } if self.by_itself(cx).is_none() => Some(p.clone()), _ => None }
     }
+    /// While a check is open the game under it gives up the two keys that tick its mods.
+    pub(super) fn tell_tick_keys(&mut self, cx: &mut Context<Self>) {
+        let keys = if self.check_seen(cx).is_some() { self.tick_keys() } else { Default::default() };
+        if self.told_keys != keys { self.told_keys = keys.clone(); platform::send(Cmd::TickKeys(keys)) }
+    }
     /// Draws a sample item unseen, so the first real check is as quick as the next.
     pub(super) fn warm(&mut self, game: Game, cx: &mut Context<Self>) -> bool {
         let Some(books) = self.books.clone().filter(|_| self.open.is_none()) else { return false };
@@ -131,6 +136,8 @@ impl Overlay {
                 this.keep_unit(*unit, cx)
             }
             PanelEvent::Tooltip(on) => this.keep_tooltip(*on, cx),
+            PanelEvent::Picks(picks) => this.keep_picks(picks, cx),
+            PanelEvent::AllSettings => this.settings_page(Some("price-check"), cx),
             PanelEvent::TooltipMoves(on) => this.keep_tooltip_moves(*on, cx),
             PanelEvent::Art(art) => this.keep_art(*art, cx),
             PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
@@ -221,6 +228,7 @@ impl Overlay {
             frames(8, pressed, window);
         }
         platform::send(Cmd::Show(true));
+        self.tell_tick_keys(cx);
         if let Some(Open { shown: Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }, .. }) = &self.open { crate::faults::note(&format!("shown {:.0} ms after the key", ms(built))) }
     }
     /// The loot filter's word on a window that shows: on a new check, and again on one that comes

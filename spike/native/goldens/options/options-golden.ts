@@ -140,7 +140,8 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
   // ---- keys and presets, for settings the other golden already shook ----
   const text = gunzipSync(fs.readFileSync(path.resolve(here, `../settings/settings-${game}.ndjson.gz`))).toString()
   const configs = text.split('\n').slice(1, 81).map(l => JSON.parse(l).config as Config)
-  const help: Record<string, string> = {}
+  // The native app's own two keys: today's page has no row for them.
+  const help: Record<string, string> = Object.fromEntries(['pc-no-ticks', 'pc-best-ticks'].map(id => [id, hotkeyHelp({ id } as any, null as any)!]))
   const keys = configs.map((c, line) => {
     updateConfig(copy(c))
     const config = AppConfig()

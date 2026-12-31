@@ -358,7 +358,8 @@ pub fn price_check(poe2: bool) -> Page {
     let mut out = Page::new("")
         .part("League and account", vec![game(poe2).parts.remove(0).rows.remove(0), account_name("Account name")]).ask("stash-auth-status", json!({}))
         .part("Search", vec![
-            Row::pick("rares", "Mods ticked on rares", p("wokeRareAutoTick"), "wanted", picks(&[("wanted", "Best mods"), ("off", "None")])).hint("Best mods ticks up to 4 mods buyers look for on that kind of gear. None starts every rare with nothing ticked. Right-click a mod for Always tick or Never tick."),
+            Row::pick("rares", "Mods ticked on rares", p("wokeRareAutoTick"), "obvious", picks(&[("off", "None"), ("obvious", "Obvious only"), ("wanted", "Best 4")])).hint("Obvious only: what that gear is bought for, at tier 3 or better. Best 4 adds rare mods. The price check's gear has more."),
+            Row::pick("state", if poe2 { "Corrupted and Sanctified" } else { "Corrupted" }, p("wokeCorruptedStart"), "any", picks(&[("any", "Any"), ("mine", "Like mine")])).hint("Any finds every copy, and the listings say which are corrupted. Like mine leaves corrupted copies out, unless yours is corrupted."),
             Row::number("range", "Fill stat values", p("searchStatRange"), 10., (0., 50.), "% around the roll").hint("0 searches for the exact value.").beside(button("Exact value", Do::Change(Doc::All, Rc::new(|v, x| of_first("price-check", "searchStatRange").write(v, 0.into(), x)))).off(|see| see.other("price-check")["searchStatRange"] == 0)),
             Row::switch("stock", "Always select \"Stock\" filter", p("activateStockFilter"), false),
             Row::switch("merchant", "Merchant Only", p("merchantOnly"), true).hint("Every search starts with this and the currency below."),

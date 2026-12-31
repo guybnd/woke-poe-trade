@@ -15,6 +15,8 @@ impl Framed for Panel {
     fn wear(&mut self, tooltip: bool, cx: &mut Context<Self>) { self.wear_tooltip(tooltip, cx) }
     fn moves(&self) -> bool { self.kit.player().tooltip_moves }
     fn set_moves(&mut self, on: bool, cx: &mut Context<Self>) { self.move_tooltip(on, cx) }
+    fn has_gear(&self) -> bool { true }
+    fn gear(&mut self, tab: super::frame::Tab, cx: &mut Context<Self>) -> Option<gpui::Div> { self.gear_menu(tab, cx) }
 }
 impl Metered for Panel {
     fn meter(&mut self) -> &mut Meter { &mut self.frame.meter }

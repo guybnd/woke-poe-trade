@@ -1,0 +1,120 @@
+//! How a rare starts: only what its gear is bought for, on items corrupted or not.
+use crate::world::*;
+use woke_price::actions::Edits;
+use woke_price::filters::wanted::Start;
+use woke_price::*;
+
+fn open(w: &'static World, file: &str, start: Start) -> Open {
+    let item = woke_core::parse(&w.data, &text(file)).unwrap();
+    let made = create_presets(&w.data, &w.tables, &item, &Options { start, like_mine: false, ..Options::new("Standard") }).unwrap();
+    let preset = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
+    Open { w, item, preset, edits: Edits::default() }
+}
+fn on(o: &Open) -> Vec<&str> { o.ticked().into_iter().map(|i| o.row(i).stat_ref.as_str()).collect() }
+
+#[test]
+fn a_rare_starts_with_its_obvious_mods() {
+    let res = "+#% total Elemental Resistance";
+    let (res2, life) = ("#% total Elemental Resistance", "+# total maximum Life");
+    for (w, file, wants) in [
+        // Flat damage on a ring isn't obvious.
+        (&*ONE, "items/rare-ring.txt", vec![res, life]),
+        // Life of tier 4 isn't.
+        (&*ONE, "items/rare-belt-catalysed.txt", vec![res]),
+        (&*ONE, "items/rare-body-armour-es.txt", vec!["Energy Shield: #", res, "+#% total to Chaos Resistance", life]),
+        // A weapon by its DPS and a high critical chance, never its resistance.
+        (&*ONE, "items/rare-sword-ele-chaos.txt", vec!["Total DPS: #", "Critical Strike Chance: #%"]),
+        (&*ONE, "items/rare-ring-fractured.txt", vec!["Adds # to # Physical Damage to Attacks"]),
+        (&*TWO, "poe2/RareRingResLife.txt", vec![res2, life]),
+        (&*TWO, "poe2/RareFocus.txt", vec![res2, "#% increased Spell Damage"]),
+        (&*TWO, "poe2/RareSpear.txt", vec!["Physical DPS: #", "Critical Hit Chance: #%"]),
+        (&*TWO, "poe2/RareStaffSanctified.txt", vec!["Gain #% of Damage as Extra Fire Damage", "#% increased Spell Damage", "# to Level of all Fire Spell Skills"]),
+        // Its three prefixes and sockets say nothing.
+        (&*TWO, "poe2/RareGoldenTarge.txt", vec![]),
+    ] {
+        assert_eq!(on(&open(w, file, Start::Obvious)), wants, "{file}");
+        assert!(on(&open(w, file, Start::Nothing)).is_empty(), "{file}: none is none");
+    }
+}
+
+/// What gear nobody made a list for sells on isn't known: it starts with its best mods, and a cluster jewel with what makes it one.
+#[test]
+fn jewels_start_with_their_best_mods() {
+    for (w, file) in [(&*ONE, "items/rare-cluster-large.txt"), (&*ONE, "items/rare-jewel-cobalt.txt"), (&*TWO, "poe2/RareRubyJewel.txt")] {
+        let best = open(w, file, Start::Best);
+        assert!(!on(&best).is_empty(), "{file}");
+        assert_eq!(on(&open(w, file, Start::Obvious)), on(&best), "{file}");
+        assert!(on(&open(w, file, Start::Nothing)).is_empty(), "{file}");
+    }
+}
+
+/// A sceptre whose mods raised its Spirit: by its own switch, and off with "None".
+#[test]
+fn raised_spirit_is_a_kind_too() {
+    use woke_price::filters::wanted::{Kind, Obvious};
+    let file = "poe2/SpectreIncSpirit.txt";
+    let has = |o: &Open| on(o).contains(&"Spirit: #");
+    assert!(has(&open(&TWO, file, Start::Obvious)) && !has(&open(&TWO, file, Start::Nothing)));
+    let item = woke_core::parse(&TWO.data, &text(file)).unwrap();
+    let mut obvious = Obvious::default();
+    obvious.set(Kind::Spirit, false);
+    let made = create_presets(&TWO.data, &TWO.tables, &item, &Options { start: Start::Obvious, obvious, ..Options::new("Standard") }).unwrap();
+    let preset = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
+    assert!(!has(&Open { w: &TWO, item, preset, edits: Edits::default() }));
+}
+
+/// Other numbers from the settings: not on a row set by hand, and a mod left out has none until it is back.
+#[test]
+fn another_range_leaves_numbers_set_by_hand() {
+    for (w, file) in [(&*ONE, "items/rare-sword-ele-chaos.txt"), (&*TWO, "poe2/RareFocus.txt")] {
+        let made = |range: f64| {
+            let item = woke_core::parse(&w.data, &text(file)).unwrap();
+            let made = create_presets(&w.data, &w.tables, &item, &Options { search_stat_range: range, ..Options::new("Standard") }).unwrap();
+            let preset = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
+            Open { w, item, preset, edits: Edits::default() }
+        };
+        let (was, new, mut o) = (made(10.), made(0.), made(10.));
+        let differ: Vec<usize> = (0..o.preset.stats.len()).filter(|&i| matches!(o.preset.stats[i], FilterOrGroup::Row(_)) && was.min(i) != new.min(i)).collect();
+        let left = *differ.iter().find(|&&i| woke_price::actions::can_exclude(o.row(i))).unwrap();
+        let [hand, other] = *differ.iter().copied().filter(|&i| i != left).take(2).collect::<Vec<_>>() else { panic!("{file}") };
+        if let FilterOrGroup::Row(r) = &mut o.preset.stats[hand] { r.roll.as_mut().unwrap().min = Some(7.) }
+        let id = o.row(left).id;
+        o.panel().toggle_exclude(id);
+        o.panel().numbers_like(&was.preset, &new.preset);
+        assert_eq!((o.min(hand), o.min(other), o.min(left)), (Some(7.), new.min(other), None), "{file}");
+        o.panel().toggle_exclude(id);
+        assert_eq!(o.min(left), new.min(left), "{file}");
+    }
+}
+
+/// Only "like mine" asks for the item's own state. A gem and what a corruption gave stay as they were.
+#[test]
+fn corrupted_and_sanctified_start_off() {
+    for (w, file) in [(&*ONE, "items/rare-ring.txt"), (&*TWO, "poe2/RareRingResLife.txt"), (&*TWO, "poe2/RareStaffSanctified.txt")] {
+        let q = open(w, file, Start::Obvious).query();
+        let misc = &q["filters"]["misc_filters"]["filters"];
+        assert!(misc["corrupted"].is_null() && misc["sanctified"].is_null(), "{file}: {misc}");
+    }
+    let own = Open::of(&TWO, "poe2/RareStaffSanctified.txt").query();
+    assert_eq!(own["filters"]["misc_filters"]["filters"]["sanctified"]["option"], "true");
+}
+
+/// The menu puts another start on an open check, and a number typed stays.
+#[test]
+fn another_start_goes_on_an_open_check() {
+    for (w, file) in [(&*ONE, "items/rare-ring.txt"), (&*TWO, "poe2/RareFocus.txt")] {
+        let best = open(w, file, Start::Best);
+        let mut o = open(w, file, Start::Obvious);
+        let at = o.ticked()[0];
+        if let FilterOrGroup::Row(r) = &mut o.preset.stats[at] { r.roll.as_mut().unwrap().min = Some(7.) }
+        let to = o.panel().ticks_like(&best.preset);
+        o.panel().tick_only(&to);
+        assert_eq!((on(&o), o.min(at)), (on(&best), Some(7.)), "{file}");
+        assert!(o.panel().clear_all() && on(&o).is_empty());
+        // The box brings those back; "Every mod" is all of them.
+        o.panel().toggle_all();
+        assert_eq!(on(&o), on(&best), "{file}");
+        o.panel().tick_every();
+        assert!(best.ticked().iter().all(|i| o.ticked().contains(i)), "{file}");
+    }
+}

@@ -79,6 +79,11 @@ pub fn all_keys(see: &See, reader: bool) -> Vec<Key> {
         out.push(k("pc-locked", "Price check", "hotkeyLocked"));
         out.push(Key { hold: Some(field(id, "hotkeyHold".into()).or("Ctrl")), ..k("pc", "Price check (closes when the mouse moves away)", "hotkey") });
         out.push(k("pc-pin", "Price check: pin open / unpin", "wokePinKey"));
+        for ((name, label), (prop, first)) in [("pc-no-ticks", "Price check: untick every mod"), ("pc-best-ticks", "Price check: tick the best mods")].into_iter().zip(woke_settings::keys::TICK_KEYS) {
+            let (a, b) = (field(id, prop.into()), field(id, prop.into()));
+            let at = by(Doc::All, move |v, x| if entry_of(v, id).is_some_and(|w| w.get(prop).is_none()) { first.into() } else { a.read(v, x) }, move |v, k, x| b.write_as_is(v, k, x));
+            out.push(Key { first, ..key(name.into(), label, "Price check", Some("price-check"), at, off) });
+        }
     }
     if let Some(id) = find("item-check") {
         for (prop, label) in [("hotkey", "Item info"), ("wikiKey", "Open item on the wiki"), ("poedbKey", "Open item on poedb"), ("craftOfExileKey", "Open item on Craft of Exile"), ("stashSearchKey", "Search similar items in stash"), ("bookmarksKey", "Open bookmarks")] {
@@ -236,7 +241,17 @@ mod tests {
             for (settings, want) in configs.into_iter().zip(some.map(|i| &want[i])) {
                 let docs = Docs { settings: Arc::new(settings.clone()), ..Docs::default() };
                 let see = See { docs: &docs, tool: None, poe2 };
-                let keys = all_keys(&see, false);
+                let mut keys = all_keys(&see, false);
+                // The two that tick mods, which today's page doesn't have: on from the start, and off stays off.
+                let new = |k: &Key| ["pc-no-ticks", "pc-best-ticks"].contains(&k.id.as_str());
+                let ticks: Vec<Key> = keys.extract_if(.., |k| new(k)).collect();
+                assert_eq!(ticks.iter().filter_map(|k| k.now(&see)).collect::<Vec<_>>(), ["Alt + N", "Alt + B"]);
+                for k in &ticks {
+                    let mut now = settings.clone();
+                    k.at.write(&mut now, Value::Null, &see.around());
+                    let docs = Docs { settings: Arc::new(now), ..Docs::default() };
+                    assert_eq!(k.now(&See { docs: &docs, tool: None, poe2 }), None);
+                }
                 let all: Vec<&Key> = keys.iter().collect();
                 let said: Vec<Value> = grouped(&all, |_| false).iter().map(|(name, keys)| json!({ "name": name, "keys": keys.iter().map(|k| json!({
                     "id": k.id, "label": k.label, "page": k.page, "off": k.off, "required": k.required, "bare": k.hold.is_some(), "hold": k.hold.as_ref().map(|h| see.get(h)), "scan": k.scan, "key": k.now(&see) })).collect::<Vec<_>>() })).collect();
@@ -258,7 +273,7 @@ mod tests {
                     let docs = Docs { settings: Arc::new(now.clone()), ..Docs::default() };
                     let then = See { docs: &docs, tool: None, poe2 };
                     let after = all_keys(&then, false);
-                    for (a, b) in keys.iter().zip(&after) { assert_eq!(b.now(&then), if a.id == k.id { Some("Alt + F12".into()) } else { a.now(&see) }, "{game} {line} {} {}", k.id, a.id) }
+                    for (a, b) in keys.iter().zip(after.iter().filter(|k| !new(k))) { assert_eq!(b.now(&then), if a.id == k.id { Some("Alt + F12".into()) } else { a.now(&see) }, "{game} {line} {} {}", k.id, a.id) }
                     k.at.write(&mut now, Value::Null, &see.around());
                     let docs = Docs { settings: Arc::new(now), ..Docs::default() };
                     let then = See { docs: &docs, tool: None, poe2 };

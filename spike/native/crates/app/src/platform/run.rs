@@ -65,6 +65,10 @@ pub(super) fn run(titles: Vec<String>) {
                     }
                     // The check is about to open: one more press does nothing, and isn't the game's.
                     else if id == AGAIN_ID {}
+                    else if let Some(i) = TICK_IDS.iter().position(|t| *t == id) {
+                        hotkey_ends_look(msg.time);
+                        emit(Event::Ticks { best: i == 1 })
+                    }
                     else if id == SITE_ID {
                         catch_up(msg.time, &mut actions, &mut pc);
                         // The overlay's thread shuts it, and may take a moment: one more press opens it again after that.
@@ -306,6 +310,7 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
             done(actions.asked(what, idle, version.as_deref(), who, pc))
         }
         Cmd::LogKeys(on) => { with(|s| { s.log_keys = on; s.keys_named = Default::default() }); hear_keys() }
+        Cmd::TickKeys(keys) => { with(|s| s.tick_keys = keys); tick_keys() }
         Cmd::StashScroll(on) => { with(|s| s.stash_scroll = on); listen() }
         Cmd::RestoreClipboard(on) => actions.restore = on,
     }

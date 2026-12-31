@@ -40,6 +40,7 @@ impl Panel {
         let (body, wide) = match pop {
             Pop::Number(id) => (self.number_pop(id, window, cx)?, WIDE),
             Pop::Rarity => (self.rarity_pop(cx), 110.),
+            Pop::Ticks => (self.ticks_pop(cx), 290.),
             Pop::Farms => (self.farms_pop(cx), 190.),
             Pop::Tablets => (self.tablets_pop(cx), 170.),
             Pop::Bases => (self.bases_pop(cx), 310.),

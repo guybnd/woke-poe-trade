@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 woke-price = { path = "../price" }
+woke-settings = { path = "../settings" }
 woke-net = { path = "../net" }
 serde_json = { workspace = true }
 

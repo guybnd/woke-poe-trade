@@ -346,6 +346,8 @@ pub struct Overlay {
     hidden: bool,
     /// Alt is held to see the game: only a tooltip left over it is drawn.
     peek: bool,
+    /// `Cmd::TickKeys` as last sent.
+    told_keys: [Option<String>; 2],
     /// What keeps the window over the game, as last said in the log.
     holding: std::cell::RefCell<String>,
     /// Only for `examples/acts.rs`.
@@ -552,6 +554,7 @@ impl Overlay {
         }
         if felt { self.feel() }
         platform::send(Cmd::StopTrack);
+        self.tell_tick_keys(cx);
         self.fades_out(if matches!(was.shown, Shown::Ready) { moves::READY_GOES } else { moves::SHUTS }, cx);
         // The dock stays while the overlay has the keyboard.
         self.on_screen();

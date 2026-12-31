@@ -1243,3 +1243,120 @@ fn changes_are_taken_back(cx: &mut TestAppContext) {
         assert!(undo(&mut o) && now(&o) == changed, "{game:?}: the reset taken back");
     }
 }
+
+/// The arrow beside the count: none, obvious, best, and what new checks start with. The two keys do the same, and nothing searches.
+#[gpui::test]
+fn the_menu_and_the_keys_tick_mods(cx: &mut TestAppContext) {
+    use woke_price::filters::wanted::Start;
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareFocus")] {
+        let mut o = styled(game, name, cx);
+        let on = |o: &Open| o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| !s.head().disabled && s.head().hidden.is_none()).map(|s| s.head().stat_ref.clone()).collect::<Vec<_>>());
+        let press = |o: &mut Open, what: &'static str| { let at = place(o, what).center(); click(o, at, MouseButton::Left); draw(o) };
+        let best = on(&o);
+        press(&mut o, "ticks");
+        press(&mut o, "ticks-none");
+        assert!(on(&o).is_empty(), "{name}");
+        press(&mut o, "ticks-obvious");
+        let obvious = on(&o);
+        assert!(!obvious.is_empty() && obvious.len() < best.len(), "{name}: {obvious:?} of {best:?}");
+        press(&mut o, "ticks-best");
+        assert_eq!(on(&o), best, "{name}");
+
+        let told: std::rc::Rc<std::cell::RefCell<Vec<woke_choices::Pick>>> = Default::default();
+        let (tells, panel) = (told.clone(), o.panel.clone());
+        let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if let crate::PanelEvent::Picks(to) = e { tells.borrow_mut().extend(to.clone()) }));
+        press(&mut o, "start-none");
+        assert_eq!((told.borrow().clone(), on(&o).len()), (vec![woke_choices::Pick::Start(Start::Nothing)], 0), "{name}");
+
+        for (is_best, to) in [(true, &best), (false, &vec![]), (true, &best)] {
+            o.panel.update(o.cx, |p, cx| p.tick_key(is_best, cx));
+            draw(&mut o);
+            assert_eq!(&on(&o), to, "{name}");
+        }
+        assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_none()), "{name}: not searched");
+        // One Ctrl + Z for the last of them.
+        assert!(o.panel.update(o.cx, |p, cx| p.undo_change(cx)) && on(&o).is_empty(), "{name}");
+    }
+}
+/// With none ticked from the start the box ticks the best, not every mod.
+#[gpui::test]
+fn the_box_of_a_blank_start_ticks_the_best(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareFocus")] {
+        let mut o = styled(game, name, cx);
+        let on = |o: &Open| o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| !s.head().disabled).map(|s| s.head().id).collect::<Vec<_>>());
+        let best = on(&o);
+        o.panel.update(o.cx, |p, cx| { for s in p.preset_mut().stats.iter_mut() { s.head_mut().disabled = true } p.changed(cx) });
+        draw(&mut o);
+        for to in [&best, &vec![], &best] {
+            let at = place(&mut o, "all").center();
+            click(&mut o, at, MouseButton::Left);
+            assert_eq!(&on(&o), to, "{name}");
+        }
+    }
+}
+
+/// The gear's settings go on the open check at once, are told to the app, and go back to a new player's.
+#[gpui::test]
+fn the_gear_changes_the_open_check(cx: &mut TestAppContext) {
+    use woke_choices::Pick;
+    use woke_price::filters::types::CorruptedSearch;
+    use woke_price::filters::wanted::{Kind, Start};
+    for (game, name, state) in [(Game::Poe1, "rare-ring", "state-Like mine"), (Game::Poe2, "RareStaffSanctified", "state-Like mine")] {
+        let mut o = styled(game, name, cx);
+        let on = |o: &Open| o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| !s.head().disabled && s.head().hidden.is_none()).map(|s| s.head().stat_ref.clone()).collect::<Vec<_>>());
+        let press = |o: &mut Open, what: &'static str| { let at = place(o, what).center(); click(o, at, MouseButton::Left); draw(o) };
+        let told: std::rc::Rc<std::cell::RefCell<Vec<Pick>>> = Default::default();
+        let (tells, panel) = (told.clone(), o.panel.clone());
+        let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if let crate::PanelEvent::Picks(to) = e { tells.borrow_mut().extend(to.clone()) }));
+        o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::Start(Start::Best), Pick::LikeMine(true)], cx));
+        press(&mut o, "look");
+        press(&mut o, "gear-defaults");
+        let obvious = on(&o);
+        assert!(!obvious.is_empty(), "{name}");
+        let of = |o: &Open| o.panel.read_with(o.cx, |p, _| { let f = &p.preset().filters; (f.corrupted.unwrap().search, f.sanctified.is_some_and(|s| !s.disabled), f.trade.merchant_only, f.trade.currency.clone()) });
+        assert_eq!(of(&o), (CorruptedSearch::Any, false, true, None), "{name}");
+        // Life of the ring, and the levels of the staff.
+        let (chip, kind) = if game == Game::Poe1 { ("kind-life", Kind::Life) } else { ("kind-levels", Kind::Levels) };
+        press(&mut o, chip);
+        assert_eq!(on(&o).len(), obvious.len() - 1, "{name}: {chip}");
+        press(&mut o, state);
+        press(&mut o, "currency-Divine");
+        press(&mut o, "merchant-start");
+        assert_eq!(of(&o), (CorruptedSearch::NotCorrupted, game == Game::Poe2, false, Some("divine".into())), "{name}");
+        // What was set by hand on this check stays when the other of the two changes, and with the defaults it already has.
+        o.panel.update(o.cx, |p, cx| { p.preset_mut().filters.trade.currency = Some("chaos".into()); p.changed(cx) });
+        press(&mut o, "merchant-start");
+        assert_eq!(of(&o).3.as_deref(), Some("chaos"), "{name}");
+        press(&mut o, "merchant-start");
+        press(&mut o, "start-on-None");
+        assert!(on(&o).is_empty() && spot(&mut o, chip).is_none(), "{name}");
+        for p in [Pick::Kind(kind, false), Pick::LikeMine(true), Pick::MerchantOnly(false), Pick::Start(Start::Nothing)] { assert!(told.borrow().contains(&p), "{name}: {p:?}") }
+        press(&mut o, "gear-defaults");
+        assert_eq!((on(&o), of(&o)), (obvious, (CorruptedSearch::Any, false, true, None)), "{name}");
+        press(&mut o, "tab-tips");
+        assert!(spot(&mut o, "gear-defaults").is_none(), "{name}");
+    }
+}
+/// "Search again after a click": one search once the clicks rest, and none before the first.
+#[gpui::test]
+fn a_searched_check_can_search_again_by_itself(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareFocus")] {
+        let mut o = styled(game, name, cx);
+        o.panel.update(o.cx, |p, cx| p.set_picks(vec![woke_choices::Pick::SearchAgain(true)], cx));
+        let wait = |o: &mut Open| { o.cx.executor().advance_clock(std::time::Duration::from_millis(1000)); draw(o) };
+        o.panel.update(o.cx, |p, cx| p.tick_key(false, cx));
+        wait(&mut o);
+        assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_none()), "{name}");
+        o.panel.update(o.cx, |p, cx| p.submit(cx));
+        o.until("listings", |p, _| !p.can_search());
+        o.panel.update(o.cx, |p, cx| p.tick_key(true, cx));
+        assert!(o.panel.read_with(o.cx, |p, _| p.can_search()), "{name}: old");
+        wait(&mut o);
+        assert!(!o.panel.read_with(o.cx, |p, _| p.can_search()), "{name}: searched");
+        o.panel.update(o.cx, |p, cx| p.tick_key(false, cx));
+        wait(&mut o);
+        assert!(o.panel.update(o.cx, |p, cx| p.undo_change(cx)));
+        wait(&mut o);
+        assert!(!o.panel.read_with(o.cx, |p, _| p.can_search()), "{name}: after Ctrl + Z too");
+    }
+}

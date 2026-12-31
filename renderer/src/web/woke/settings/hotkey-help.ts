@@ -13,6 +13,10 @@ const BY_ID: Record<string, string> = {
 - Hold the first key (Ctrl or Alt) to keep it open while you move onto it.`,
   'pc-pin': `Keeps the price check window open while you play, or lets it close again.
 - With no price check open, it brings the last one back, pinned.`,
+  'pc-no-ticks': `Unticks every mod of the price check that is open, also while you play.
+- It only changes the ticks. The search waits for you.`,
+  'pc-best-ticks': `Ticks the mods buyers look for most on that kind of item, up to 4, also while you play.
+- It only changes the ticks. The search waits for you.`,
   'ic-hotkey': 'Opens the item info window for the item under your mouse.',
   'ic-wikiKey': 'Opens the wiki page of the item under your mouse.',
   'ic-poedbKey': 'Opens the poedb page of the item under your mouse.',

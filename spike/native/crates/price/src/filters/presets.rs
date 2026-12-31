@@ -4,6 +4,7 @@ use super::item_filters::{Options, create_filters, is, is_any};
 use super::magic_base::apply_magic_base;
 use super::stat_filters::{Env, Mode, exact_rows, mod_rows};
 use super::types::*;
+use super::wanted::{Kind, Start};
 use super::{pickers, poe2, pseudo::mercenary};
 use crate::Error;
 use crate::tables::Tables;
@@ -25,7 +26,7 @@ const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
 /// The presets of an item and which one opens. Fails where today's app throws.
 pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts: &Options) -> Result<Presets, Error> {
     let mut env = Env::new(data, tables, item, 1);
-    env.rare_auto_tick = opts.rare_auto_tick;
+    (env.start, env.obvious) = (opts.start, opts.obvious);
     env.map_search = opts.map_search;
     env.ticks = opts.ticks.clone();
     let mut out = game_presets(&env, opts)?;
@@ -34,6 +35,21 @@ pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts:
     }
     for preset in out.presets.iter_mut().filter(|p| p.id != BASE) {
         pickers::use_picker(item, &mut preset.filters, &mut preset.stats, data.is_poe2());
+    }
+    if opts.start != Start::Best && item.rarity == Some(ItemRarity::Rare) && !searched_as_it_is(item) {
+        let kind = |k| opts.start == Start::Obvious && opts.obvious.has(k);
+        for p in out.presets.iter_mut().filter(|p| p.id == PSEUDO) {
+            for s in &mut p.stats {
+                // "None" is none. "Obvious" leaves out its sockets and the skill its base grants.
+                let by = match s { FilterOrGroup::Row(r) => r.trade_id.first().map_or("", String::as_str), _ => "" };
+                if opts.start == Start::Nothing || by == "item.rune_sockets" || by.starts_with("skill.") || (by == "item.spirit" && !kind(Kind::Spirit)) { s.head_mut().disabled = true }
+            }
+            if let Some(l) = p.filters.linked_sockets.as_mut().filter(|_| !kind(Kind::Links)) { l.disabled = true }
+        }
+    }
+    // A corrupted copy is no base to craft on.
+    for p in out.presets.iter_mut().filter(|p| p.id == BASE && !item.is_corrupted && !is_any(item, |c| matches!(c, Jewel | AbyssJewel | ClusterJewel))) {
+        if let Some(c) = &mut p.filters.corrupted { c.search = CorruptedSearch::NotCorrupted }
     }
     apply_magic_base(item, &mut out.presets, &opts.magic_base);
     Ok(out)

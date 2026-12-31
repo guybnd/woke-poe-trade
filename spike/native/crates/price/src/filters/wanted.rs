@@ -11,7 +11,42 @@ use woke_core::parser::item::ParsedItem;
 use woke_core::parser::meta::ItemCategory::*;
 use woke_core::parser::modifiers::{ModifierType, StatSource};
 
-const MAX_TICKED: usize = 4;
+/// The most mods "Best 4" ticks.
+pub const MOST: usize = 4;
+/// Settings › Price check › "Mods ticked on rares": how a new check of a rare starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Start {
+    Nothing,
+    /// Only what this gear is bought for: resistances, a high life roll, its DPS.
+    #[default]
+    Obvious,
+    /// The best four, filled up with rare mods.
+    Best,
+}
+/// What "Obvious" can be about, each on or off in the check's own settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind { Resistances, Life, Defences, /** Spell damage and extra arrows too. */ Dps, Crit, Levels, /** Boots' speed, and the attack speed of gloves. */ Speed, Suppression, Links, Spirit, Rarity, Attributes }
+impl Kind {
+    pub const ALL: [Kind; 12] = [Kind::Resistances, Kind::Life, Kind::Defences, Kind::Dps, Kind::Crit, Kind::Levels, Kind::Speed, Kind::Suppression, Kind::Links, Kind::Spirit, Kind::Rarity, Kind::Attributes];
+    /// Its name in the settings.
+    pub fn id(self) -> &'static str {
+        match self {
+            Kind::Resistances => "resistances", Kind::Life => "life", Kind::Defences => "defences", Kind::Dps => "dps", Kind::Crit => "crit", Kind::Levels => "levels", Kind::Speed => "speed",
+            Kind::Suppression => "suppression", Kind::Links => "links", Kind::Spirit => "spirit", Kind::Rarity => "rarity", Kind::Attributes => "attributes",
+        }
+    }
+    /// What the game has of it.
+    pub fn is_in(self, poe2: bool) -> bool { match self { Kind::Suppression | Kind::Links => !poe2, Kind::Spirit | Kind::Rarity => poe2, _ => true } }
+    pub fn starts_on(self) -> bool { self != Kind::Attributes }
+}
+/// How "Obvious" is judged.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Obvious { /** A mod counts down to this tier. */ pub tier: f64, kinds: [bool; Kind::ALL.len()] }
+impl Default for Obvious { fn default() -> Obvious { Obvious { tier: 3., kinds: Kind::ALL.map(Kind::starts_on) } } }
+impl Obvious {
+    pub fn has(&self, kind: Kind) -> bool { self.kinds[kind as usize] }
+    pub fn set(&mut self, kind: Kind, on: bool) { self.kinds[kind as usize] = on }
+}
 /// A wanted mod ticks down to this tier; any other only at 1 or 2.
 const WANTED_MAX_TIER: f64 = 3.0;
 pub(super) const CHARM_SLOTS: &str = "Has # Charm Slot";
@@ -131,12 +166,13 @@ pub fn choice(ticks: &std::collections::BTreeMap<String, bool>, row: &StatFilter
 
 /// Ticks a new rare's rows; false when its gear has no list.
 pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup]) -> bool {
-    if !env.rare_auto_tick {
+    if env.start == Start::Nothing {
         rows.iter_mut().for_each(|f| f.disabled = true);
         groups.iter_mut().for_each(FilterGroup::untick);
         return true;
     }
     let Some(list) = list_for(env) else { return false };
+    if env.start == Start::Obvious { obvious_only(env, rows, groups, list); return true }
     let property = FilterTag::Property;
     let is_wanted = |f: &StatFilter, s: &StatSource| wants(list, f, s);
     let top = |f: &StatFilter, s: &StatSource| is_top(f, s, 2.0, Some(list));
@@ -181,18 +217,83 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
     if let Some(i) = charms.filter(|_| env.item.category == Some(Belt) && env.data.is_poe2()) {
         picks.insert(0, i);
     }
-    picks.truncate(MAX_TICKED.saturating_sub(always));
+    picks.truncate(MOST.saturating_sub(always));
     for &i in &picks {
         rows[i].disabled = false;
     }
 
     // Default totals give way to picked mods. Properties like DPS don't count.
     let on: Vec<usize> = open.into_iter().filter(|&i| !rows[i].disabled && rows[i].tag != property).collect();
-    let extra = (on.len() + always).saturating_sub(MAX_TICKED);
+    let extra = (on.len() + always).saturating_sub(MOST);
     let totals = on.into_iter().filter(|i| !picks.contains(i));
     let totals: Vec<usize> = totals.filter(|&i| rows[i].tag == FilterTag::Type(ModifierType::Pseudo)).collect();
     for i in totals.into_iter().take(extra) {
         rows[i].disabled = true;
     }
     true
+}
+
+const DEFENCES: [&str; 4] = ["Armour: #", "Evasion Rating: #", "Energy Shield: #", "Ward: #"];
+/// What an obvious row may be besides resistance, life, defences and DPS, per kind of gear.
+fn sells(env: &Env, text: &str) -> Option<Kind> {
+    let has = |words: &[&str]| words.iter().any(|w| text.contains(w));
+    let (poe2, of) = (env.data.is_poe2(), env.item.category.as_ref());
+    let suppress = has(&["chance to Suppress Spell"]);
+    let spell = has(&["more Spell Damage", "increased Spell Damage"]);
+    match of {
+        Some(Boots) if has(&["increased Movement Speed"]) => Some(Kind::Speed),
+        Some(Gloves) if has(&["increased Attack Speed"]) => Some(Kind::Speed),
+        Some(Boots | Gloves | Helmet | BodyArmour | Shield | Buckler) if suppress => Some(Kind::Suppression),
+        Some(Helmet | BodyArmour | Amulet) if has(&["to Spirit"]) => Some(Kind::Spirit),
+        Some(Shield | Buckler) if has(&["to all maximum", "to all Maximum"]) => Some(Kind::Resistances),
+        Some(Amulet | Ring) if poe2 && has(&["increased Rarity of Items found"]) => Some(Kind::Rarity),
+        Some(Focus | Wand | Sceptre | RuneDagger | Staff) if spell => Some(Kind::Dps),
+        Some(Wand | Sceptre | RuneDagger | Staff) if has(&["of Damage as Extra"]) => Some(Kind::Dps),
+        Some(Wand | Sceptre | RuneDagger | Staff) if has(&["increased Spirit"]) => Some(Kind::Spirit),
+        Some(Quiver) if has(&["additional Arrow"]) => Some(Kind::Dps),
+        Some(Boots | Ring | Belt) | None => None,
+        Some(c) if c.is_weapon() && has(&["additional Arrow", "additional Projectile", "additional bolt"]) => Some(Kind::Dps),
+        _ => text.contains("to Level of ").then_some(Kind::Levels),
+    }
+}
+/// Resistances always, life from its tier up, a defence with two such prefixes, DPS and a high critical chance on weapons, and what `sells`.
+fn obvious_only(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup], list: &WantedMods) {
+    use woke_core::parser::meta::ItemCategory;
+    groups.iter_mut().for_each(FilterGroup::untick);
+    let (tier, by) = (env.obvious.tier, env.obvious);
+    let caster = matches!(env.item.category, Some(Wand | Sceptre | RuneDagger | Staff));
+    let weapon = env.item.category.as_ref().is_some_and(ItemCategory::is_weapon);
+    let crit = |text: &str| weapon && (text.contains("Critical Strike Chance") || text.contains("Critical Hit Chance"));
+    let attributes = |text: &str| ["Strength", "Dexterity", "Intelligence", "Attributes"].iter().any(|w| text.contains(w));
+    // A PoE 1 wand with high added damage is bought to attack with.
+    let attack_wand = |row: &StatFilter| !env.data.is_poe2() && env.item.category == Some(Wand) && row.sources.iter().any(|s| s.modifier.info.tier.is_some_and(|t| t <= tier));
+    for row in rows.iter_mut().filter(|r| r.hidden.is_none()) {
+        let top = |s: &StatSource| is_top(row, s, tier, Some(list));
+        let has_top = || row.sources.iter().any(top);
+        let text = row.stat_ref.as_str();
+        let pseudo = row.tag == FilterTag::Type(ModifierType::Pseudo);
+        let on = if let Some(yes) = choice(&env.ticks, row) { yes }
+        else if row.tag == FilterTag::Property {
+            if DEFENCES.contains(&text) {
+                let mut mods: Vec<_> = vec![];
+                for s in &row.sources {
+                    let info = &s.modifier.info;
+                    if info.generation == Some(woke_core::parser::mods::Generation::Prefix) && info.tier.is_some_and(|t| t <= tier) && !mods.iter().any(|m| std::sync::Arc::ptr_eq(m, &s.modifier)) { mods.push(s.modifier.clone()) }
+                }
+                by.has(Kind::Defences) && mods.len() >= 2
+            } else { (text.ends_with("DPS: #") && by.has(Kind::Dps) && !row.disabled && (!caster || attack_wand(row))) || (crit(text) && by.has(Kind::Crit) && has_top()) }
+        }
+        else if sells_belt(row) { true }
+        else if text.contains("Elemental Resistance") && pseudo { by.has(Kind::Resistances) && !weapon }
+        else if text.contains("Chaos Resistance") { by.has(Kind::Resistances) && !weapon && has_top() }
+        else if text.contains("maximum Life") { by.has(Kind::Life) && !weapon && has_top() }
+        else if crit(text) { by.has(Kind::Crit) && !row.in_total && has_top() }
+        else if text.starts_with("#% increased Elemental Damage with Attack") { by.has(Kind::Dps) && weapon && !caster && row.sources.iter().any(|s| is_top(row, s, tier.min(2.), Some(list))) }
+        // On no list of what sells: its tier says it all.
+        else if pseudo && attributes(text) { by.has(Kind::Attributes) && row.sources.iter().any(|s| s.modifier.info.tier.is_some_and(|t| t <= tier)) }
+        else { row.sources.iter().any(|s| sells(env, text).or_else(|| sells(env, &s.stat.stat.ref_)).is_some_and(|k| by.has(k)) && top(s)) };
+        row.disabled = !on;
+    }
+    let dps = |r: &StatFilter| r.hidden.is_none() && r.tag == FilterTag::Property && r.stat_ref.ends_with("DPS: #") && choice(&env.ticks, r).is_none();
+    if by.has(Kind::Dps) && weapon && !caster && !rows.iter().any(|r| dps(r) && !r.disabled) && let Some(row) = rows.iter_mut().find(|r| dps(r)) { row.disabled = false }
 }

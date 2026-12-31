@@ -150,6 +150,8 @@ impl Panel {
             ("box", Some(id)) => self.open_pop(super::tooltip::Pop::Number(super::tooltip::LineId::Row(id)), window, cx),
             ("find" | "find-cat" | "find-group" | "find-pick" | "find-own", _) => self.finder_step(what, text, window, cx),
             ("shut-box", _) => { self.shut_pop(window, cx); }
+            ("ticks-box", _) => self.open_pop(super::tooltip::Pop::Ticks, window, cx),
+            ("untick", _) => self.tick_box(cx),
             ("base-box", _) => self.open_pop(super::tooltip::Pop::Bases, window, cx),
             ("base-pick", _) => if let Some(b) = self.unique_bases().and_then(|l| l.into_iter().find(|b| b.name == text)) { self.pick_unique_base(&b, cx) },
             ("rarity-box", _) => self.open_pop(super::tooltip::Pop::Rarity, window, cx),
@@ -172,7 +174,7 @@ impl Panel {
             ("colours", _) => self.toggle_colour_tiles(cx),
             // The mouse on this row of the listings.
             ("over", _) => if let Some(l) = self.listings.as_mut() { l.over = text.parse().ok() },
-            ("look" | "craft" | "outside" | "league" | "allowance" | "wide" | "moved" | "low" | "loading" | "failed" | "stale" | "offer" | "update", _) => { self.frame.step(what); self.width_changed(cx) }
+            ("look" | "gear" | "tips" | "craft" | "outside" | "league" | "allowance" | "wide" | "moved" | "low" | "loading" | "failed" | "stale" | "offer" | "update", _) => { self.frame.step(what); self.width_changed(cx) }
             ("pick" | "pick-tick" | "pick-type" | "pick-key" | "pick-class" | "legacies" | "legacy" | "duplicates", _) => self.pick_step(what, text, window, cx),
             ("save" | "save-folder" | "save-new" | "save-replace" | "save-list" | "save-now", _) => self.save_step(what, text, window, cx),
             ("listed-pick" | "listed-type" | "listed-save" | "listed-under" | "listed-match" | "listed-clear" | "listed-more", _) => self.listed_step(what, text, window, cx),

@@ -148,6 +148,8 @@ pub enum Cmd {
     Line { what: What, idle: bool, version: Option<String>, who: Who },
     /// Ctrl + wheel turns the stash's tabs, anywhere but over the stash.
     StashScroll(bool),
+    /// The check's own keys, while one is open over the game: every mod off, and the best on. None there: the game has them.
+    TickKeys([Option<String>; 2]),
     /// Every key pressed in the game is written to the log.
     LogKeys(bool),
 }
@@ -173,6 +175,8 @@ pub enum Event {
     HideExclusive,
     /// Alt + wheel in the game, a notch up or down, beside a quick check with rolls. The game doesn't get it.
     Wheel(bool),
+    /// One of the check's own keys, pressed in the game: the best mods, or none.
+    Ticks { best: bool },
     /// The mouse is in the zone, or left it.
     InZone(bool),
     /// The hit areas under the mouse now, all of them; with the overlay open too.
@@ -227,6 +231,8 @@ const SHIFT_ESCAPE_ID: i32 = 4;
 /// The check's key by itself, and with what is held beside it, while the check opens: see [`front::Again`].
 const BARE_ID: i32 = 5;
 const AGAIN_ID: i32 = 6;
+/// `Cmd::TickKeys`, the first and the second.
+const TICK_IDS: [i32; 2] = [7, 8];
 const FIRST_ID: i32 = 10;
 /// Those with Alt in them, without it: while Alt is up for a copy and the player holds it, see [`Lifted`].
 const ALT_ID: i32 = 1000;
@@ -462,6 +468,7 @@ struct State {
     /// Hears the keyboard and, with Ctrl held, the wheel.
     listener: isize,
     stash_scroll: bool,
+    tick_keys: [Option<String>; 2],
     log_keys: bool,
     /// What of them may be named: never what is typed.
     keys_named: woke_desktop::typing::Typing,
