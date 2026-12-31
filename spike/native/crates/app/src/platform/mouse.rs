@@ -12,7 +12,27 @@ pub(super) fn unhook_mouse() {
     let hook = with(|s| if s.track.is_none() && s.zone.is_none() && !s.touch.live() && !s.lifted.has_ctrl() { s.mouse_hook.take() } else { None });
     if let Some(h) = hook { unsafe { let _ = UnhookWindowsHookEx(h); } }
 }
+/// The check that is tracked takes Alt + wheel.
+pub(super) static ROLLS: AtomicBool = AtomicBool::new(false);
+/// It's hidden, for a look at the game.
+pub(super) static PEEKS: AtomicBool = AtomicBool::new(false);
+/// Whether this turn of the wheel is the check's and not the game's. Within the hook: it asks nothing of the state, which may be held.
+fn turns_rolls(p: POINT, data: u32) -> bool {
+    static TURNED: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+    let down = |vk: VIRTUAL_KEY| unsafe { GetAsyncKeyState(vk.0 as i32) } < 0;
+    let now = now();
+    if !ROLLS.load(Ordering::SeqCst) || PEEKS.load(Ordering::SeqCst) || !now.focused || now.open || !now.game.is_some_and(|g| g.has(p.x, p.y)) || !down(VK_MENU) || down(VK_CONTROL) { return false }
+    // Some wheels tell of less than a notch at a time.
+    let by = (data >> 16) as i16 as i32;
+    let was = TURNED.load(Ordering::Relaxed);
+    let sum = if was.signum() == -by.signum() { by } else { was + by };
+    let whole = sum.abs() >= WHEEL_DELTA as i32;
+    TURNED.store(if whole { 0 } else { sum }, Ordering::Relaxed);
+    if whole { emit(Event::Wheel(sum > 0)) }
+    true
+}
 pub(super) fn stop_track() {
+    ROLLS.store(false, Ordering::SeqCst);
     with(|s| s.track = None);
     unhook_mouse();
 }
@@ -20,6 +40,7 @@ pub(super) fn stop_track() {
 unsafe extern "system" fn on_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if code >= 0 {
         let e = unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) };
+        if wp.0 as u32 == WM_MOUSEWHEEL && turns_rolls(e.pt, e.mouseData) { return LRESULT(1) }
         Came::Mouse { m: wp.0 as u32, at: e.pt, data: e.mouseData }.take();
     }
     unsafe { CallNextHookEx(None, code, wp, lp) }

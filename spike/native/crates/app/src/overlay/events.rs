@@ -118,6 +118,7 @@ impl Overlay {
             }
             Event::Trigger { target, focus_overlay, .. } => self.key_used(&target, focus_overlay, window, cx),
             Event::HideExclusive => if !self.pinned { self.close(cx) },
+            Event::Wheel(up) => if let Some(p) = self.check_seen(cx) { p.update(cx, |p, cx| p.wheel_in_game(up, cx)) },
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
             Event::MouseOver(ids) => { self.carried_over(&ids, cx); self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)) }

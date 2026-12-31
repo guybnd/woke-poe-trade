@@ -1089,6 +1089,48 @@ fn the_wheel_over_mine_widens_them_all(cx: &mut TestAppContext) {
     }
 }
 
+/// With Alt held the wheel does the same where nothing is under the mouse; over a mod, over a check that scrolls and without Alt it doesn't.
+#[gpui::test]
+fn alt_and_the_wheel_beside_the_mods_widen_them_all(cx: &mut TestAppContext) {
+    for (game, name, words_of, _) in RARES {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words_of);
+        o.panel.update(o.cx, |p, cx| { if let Some(f) = p.row_mut(id) { f.disabled = false } p.changed(cx) });
+        draw(&mut o);
+        let turn = |o: &mut Open, at: Point<Pixels>, alt: bool, y: f32| {
+            let modifiers = Modifiers { alt, ..NONE };
+            o.cx.simulate_mouse_move(at, None, modifiers);
+            o.cx.simulate_event(gpui::ScrollEvent { position: at, delta: gpui::ScrollDelta::Lines(point(0., y)), modifiers, ..Default::default() });
+            draw(o);
+            (min(o, id), max(o, id))
+        };
+        let l = line(&mut o, id);
+        // The bar is lower with Alt held, as the item says more of itself then.
+        let free = |o: &mut Open| point(place(o, "all-Any").left() - px(12.), place(o, "tip-bar").center().y);
+        let at = free(&mut o);
+        let was = (min(&o, id), max(&o, id));
+        assert_eq!(turn(&mut o, at, false, 1.), was, "{game:?}: without Alt");
+        // A wheel that just scrolled goes on scrolling till it rests.
+        let rest = || std::thread::sleep(std::time::Duration::from_millis(520));
+        rest();
+        assert_eq!(turn(&mut o, words(l), true, 1.), was, "{game:?}: over a mod");
+        rest();
+        let at = free(&mut o);
+        let (one, two) = (turn(&mut o, at, true, 1.), turn(&mut o, at, true, 1.));
+        assert!(two.0 < one.0 && two.1 > one.1, "{game:?}: {one:?} {two:?}");
+        assert_eq!(turn(&mut o, at, true, -1.), one, "{game:?}");
+        assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_none()), "{game:?}: not searched yet");
+        o.cx.executor().advance_clock(std::time::Duration::from_millis(800));
+        draw(&mut o);
+        assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_some()), "{game:?}: searched");
+        // Too long for its window, it scrolls.
+        o.cx.simulate_resize(size(px(700.), px(260.)));
+        draw(&mut o);
+        let now = (min(&o, id), max(&o, id));
+        assert_eq!(turn(&mut o, point(px(300.), px(120.)), true, 1.), now, "{game:?}: a long check");
+    }
+}
+
 /// A drag from the left half of a line moves its min, from the right half its max. Lines the mouse passes don't light up.
 #[gpui::test]
 fn a_drag_goes_by_the_half_it_starts_in(cx: &mut TestAppContext) {

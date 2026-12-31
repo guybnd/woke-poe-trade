@@ -7,6 +7,10 @@ impl Overlay {
         let Some(Open { shown: Shown::Window(c), .. }) = self.open.as_ref().filter(|_| !self.hidden && self.by_itself(cx).is_none() && !self.dock.read(cx).has_popup()) else { return false };
         c.view.back_out(w, cx) || self.shut_past(cx)
     }
+    /// The check on screen, by its mods.
+    pub(super) fn check_seen(&self, cx: &mut Context<Self>) -> Option<Entity<Panel>> {
+        match self.open.as_ref()? { Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), fade: Some(_), .. } if !self.hidden && self.by_itself(cx).is_none() => Some(p.clone()), _ => None }
+    }
     /// Draws a sample item unseen, so the first real check is as quick as the next.
     pub(super) fn warm(&mut self, game: Game, cx: &mut Context<Self>) -> bool {
         let Some(books) = self.books.clone().filter(|_| self.open.is_none()) else { return false };
@@ -265,7 +269,7 @@ impl Overlay {
         if focus { platform::open_overlay_now() } else if self.pinned {
             self.feel();
         } else {
-            platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), also: self.check_menu, close_px: 40. * self.scale as f64, hold: self.hold() });
+            platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), also: self.check_menu, close_px: 40. * self.scale as f64, hold: self.hold(), rolls: self.check_seen(cx).is_some() });
         }
         cx.notify();
     }
@@ -505,7 +509,7 @@ impl Overlay {
         let real = |v: Pixels| (f32::from(v) * scale) as i32;
         let area = Rect { x: rect.x + real(area.origin.x), y: rect.y + real(area.origin.y), w: real(area.size.width), h: real(area.size.height) };
         if let Some(Open { shown: Shown::Card { mouse, tracked, focus, .. }, .. }) = &mut self.open && !*focus && tracked.as_ref() != Some(&area) {
-            platform::send(Cmd::Track { from: *mouse, area, also: None, close_px: 40. * scale as f64, hold });
+            platform::send(Cmd::Track { from: *mouse, area, also: None, close_px: 40. * scale as f64, hold, rolls: false });
             *tracked = Some(area);
         }
         cx.notify();

@@ -93,6 +93,8 @@ impl Overlay {
         let closes = s.value["overlayBackgroundClose"] != false;
         let hears = div().id("ground").absolute().top_0().left_0().size_full()
             .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| if !woke_ui::beside::shut_one(cx) { this.leave(cx) })));
+        // Alt + wheel beside the windows, with a check open: how close its rolls have to be.
+        let hears = hears.on_scroll(cx.listener(|this, e, _, cx| if let Some(p) = this.check_seen(cx) { p.update(cx, |p, cx| p.wheel_beside(e, cx)) }));
         shade.map(|s| moves::part(1, s).comes(moves::shade_comes).goes(moves::shuts)).into_iter().chain([moves::part(0, hears)]).collect()
     }
 }

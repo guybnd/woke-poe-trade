@@ -38,6 +38,7 @@ pub(super) fn peek_tick() {
 /// The whole window is away, not only what isn't left over the game.
 pub(super) fn gone(s: &State) -> bool { s.peek && !s.touch.stays() }
 fn peeked(on: bool) {
+    mouse::PEEKS.store(on, Ordering::SeqCst);
     let (at, down) = (mouse_at(), buttons_down());
     touched(with(|s| s.touch.peek(on, at, &down, clock())));
     if !on || with(|s| s.touch.stays()) { emit(Event::Peek(on)) }
