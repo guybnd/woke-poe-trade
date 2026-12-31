@@ -189,7 +189,7 @@
    "wmType": "price-check",
    "topic": "Prices & search",
    "name": "Price check",
-   "note": "New: press a unique's base to search it on another one, such as the normal one instead of Runemastered",
+   "note": "New: press a unique's base to search another, such as normal instead of Runemastered",
    "show": false
   },
   {

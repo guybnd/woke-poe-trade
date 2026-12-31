@@ -46,6 +46,24 @@ fn the_normal_base_is_searched_from_a_runemastered_copy(cx: &mut TestAppContext)
         pick(&mut o, 1);
         assert_eq!(body(&o), own, "{look}: back as it was copied");
         assert!(o.panel.read_with(o.cx, |p, _| p.swapped.is_none()));
+        // Ctrl + Z takes a pick back, the item's own base and price with it.
+        o.panel.update(o.cx, |p, _| p.before_changes());
+        pick(&mut o, 0);
+        let plain = |o: &Open| o.panel.read_with(o.cx, |p, _| p.item.unique_base.as_ref().unwrap().ref_name.clone());
+        assert_eq!(plain(&o), "Rhoahide Coat");
+        // As it is found again among the past searches.
+        let again = o.panel.read_with(o.cx, |p, _| crate::past::item_again(&p.data, &crate::past::item_words(&p.item)).unwrap());
+        assert_eq!((again.unique_base.unwrap().ref_name.as_str(), again.info.unique.as_ref().unwrap().base.as_str()), ("Rhoahide Coat", "Rhoahide Coat"));
+        // As it drops, and back: the copy isn't forgotten.
+        o.panel.update(o.cx, |p, cx| { p.as_it_drops(cx); p.unid_clicked(cx) });
+        assert!(o.panel.read_with(o.cx, |p, _| p.swapped.is_some()));
+        draw(&mut o);
+        pick(&mut o, 1);
+        assert_eq!(body(&o), own, "{look}: back after it was searched unidentified");
+        o.panel.update(o.cx, |p, _| p.before_changes());
+        pick(&mut o, 0);
+        assert!(o.panel.update(o.cx, |p, cx| p.undo_change(cx)));
+        assert_eq!((body(&o), plain(&o).as_str()), (own, "Runemastered Rhoahide Coat"), "{look}");
     }
 }
 #[gpui::test]

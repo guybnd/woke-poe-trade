@@ -61,7 +61,7 @@ impl Panel {
         })
     }
     /// The base under a unique's name, or beside a name that isn't the base.
-    fn base_name(&self, heading: &str) -> Option<String> {
+    pub(crate) fn base_name(&self, heading: &str) -> Option<String> {
         if let Some(b) = &self.item.unique_base {
             return Some(if self.item.is_vestigial { format!("Vestigial {}", b.name) } else { b.name.clone() });
         }

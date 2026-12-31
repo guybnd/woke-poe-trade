@@ -14,8 +14,9 @@ use woke_price::*;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
-/// The copied item, set aside while another base is searched, and the rows that went off for it, by search and place.
-pub(crate) struct Swapped { own: Arc<ParsedItem>, off: Vec<(usize, usize)> }
+/// The copied item, set aside while another base is searched, and the rows that went off for it, by search.
+#[derive(Clone)]
+pub(crate) struct Swapped { own: Arc<ParsedItem>, off: Vec<(usize, RowId)> }
 
 fn is_runic(name: &str) -> bool { name.starts_with("Runemastered ") || name.starts_with("Runeforged ") }
 /// Each base has mods of its own, not only numbers: a roll of the copied one is on no other.
@@ -45,7 +46,7 @@ impl Panel {
         let was = self.swapped.take();
         let own = was.as_ref().map_or_else(|| self.item.clone(), |s| s.own.clone());
         for (p, row) in was.map(|s| s.off).unwrap_or_default() {
-            if let Some(s) = self.presets.presets.get_mut(p).and_then(|p| p.stats.get_mut(row)) { set_off(s, false) }
+            if let Some(s) = self.presets.presets.get_mut(p).and_then(|p| p.stats.iter_mut().find(|s| s.head().id == row)) { set_off(s, false) }
         }
         let Some(from) = own.unique_base.clone() else { return };
         let back = from.ref_name == base.ref_name;
@@ -60,8 +61,8 @@ impl Panel {
             let differs = |f: &StatFilter| all || (f.tag == FilterTag::Property && !is_socket_box(f)) || (implicits && f.is_kind(ModifierType::Implicit));
             let mut off = vec![];
             for (i, p) in self.presets.presets.iter_mut().enumerate() {
-                for (k, s) in p.stats.iter_mut().enumerate() {
-                    if !s.head().disabled && differs(s.head()) { set_off(s, true); off.push((i, k)) }
+                for s in &mut p.stats {
+                    if !s.head().disabled && differs(s.head()) { off.push((i, s.head().id)); set_off(s, true) }
                 }
             }
             let info = self.data.items_by_ref(Namespace::Unique, &own.info.ref_name).into_iter().flatten().find(|u| u.unique.as_ref().is_some_and(|u| u.base == base.ref_name)).unwrap_or_else(|| own.info.clone());
@@ -69,19 +70,25 @@ impl Panel {
             self.swapped = Some(Swapped { own, off });
         }
         self.changed(cx);
+        self.priced_anew(cx);
+    }
+    /// The same check on another base: its prices are other ones, and Reprice still knows its listing.
+    pub(crate) fn priced_anew(&mut self, cx: &mut Context<Self>) {
+        let reprice = self.listed.reprice.clone();
         self.renew_prices(cx);
+        self.set_reprice(reprice);
     }
     /// The word or chip with the base searched, which opens the others.
     pub(crate) fn opens_bases(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.unique_bases()?;
-        let base = self.item.unique_base.as_ref()?.name.clone();
+        let base = self.base_name("")?;
         let help = if self.swapped.is_some() { "The base searched, not your copy's. Press to pick another." } else { "The base searched. Press to pick another." };
         Some(self.opens(Pop::Bases, d.gap(px(5.)).child(base).child(icon('\u{f078}', px(8.)).text_color(c(0xa0978a))).tooltip(tip(help)), cx))
     }
     pub(crate) fn bases_pop(&self, cx: &mut Context<Self>) -> AnyElement {
-        let (now, own) = (self.item.unique_base.as_ref().map(|b| b.ref_name.clone()), self.copied_base().map(|b| b.ref_name.clone()));
-        // Made from the data, not copied: no base is yours.
-        let copied = self.item.raw_text != woke_price::filters::presets::VIRTUAL;
+        let now = self.item.unique_base.as_ref().map(|b| b.ref_name.clone());
+        // By the copied text: a past search opens on the base it was made with, and one made by name has no base of yours.
+        let yours = |b: &BaseType| self.item.raw_text.split("--------").next().is_some_and(|top| top.lines().any(|l| l.trim() == b.name));
         let league = &self.preset().filters.trade.league;
         let book = self.market.as_ref().map(|m| m.prices.book()).filter(|b| b.league == *league);
         let (rates, poe2, name) = (self.rates(), self.data.is_poe2(), self.item.info.ref_name.clone());
@@ -90,7 +97,7 @@ impl Panel {
             self.names_item(div().marked(("unique-base", i)), b.ref_name.clone()).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).label(px(14.)).line_height(px(18.)).cursor_pointer().hover(|h| h.bg(ACCENT_SOFT))
                 .when(now.as_ref() == Some(&b.ref_name), |d| d.bg(ca(0xd4a64a, 0.18)))
                 .child(div().flex_1().min_w_0().child(b.name.clone()))
-                .when(copied && own.as_ref() == Some(&b.ref_name), |d| d.child(div().flex_none().label(SM).text_color(ACCENT).child("yours")))
+                .when(yours(&b), |d| d.child(div().flex_none().label(SM).text_color(ACCENT).child("yours")))
                 .children(price.map(|p| div().marked(("unique-base-price", i)).flex_none().tooltip(tip("On poe.ninja")).child(coined(&rates, p, 12., 15., poe2))))
                 .on_click(cx.listener(move |this, _, w, cx| { this.shut_pop(w, cx); this.pick_unique_base(&b, cx) }))
         })).into_any_element()

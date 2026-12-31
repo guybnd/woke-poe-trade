@@ -259,7 +259,7 @@ pub struct Panel {
     lists: bool,
     unid: Option<unid::Picker>,
     /// The identified copy, set aside while its unidentified one is searched.
-    identified: Option<Box<(Arc<ParsedItem>, Presets)>>,
+    identified: Option<Box<(Arc<ParsedItem>, Presets, Option<unique_base::Swapped>)>>,
     /// The copied unique, while it is searched on another base.
     swapped: Option<unique_base::Swapped>,
     art: Option<ArtLook>,

@@ -70,7 +70,7 @@ pub(crate) struct Listed {
     writes: Rc<RefCell<Writes>>,
     failed: bool,
     /// The listing Net worth's Reprice opened this check for: the bar is of that one alone.
-    reprice: Option<String>,
+    pub(crate) reprice: Option<String>,
     /// Bumped by a new item, so an older one's answer is dropped.
     turn: u32,
 }
@@ -256,7 +256,8 @@ impl Panel {
     }
 
     pub(crate) fn listed_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.lists && !self.listed.asked { self.read_listed(cx) }
+        // Searched on another base than yours, its prices say nothing of your copy.
+        if self.lists && !self.listed.asked && self.swapped.is_none() { self.read_listed(cx) }
         self.listed.copy()?;
         if self.listed.typed.is_none() {
             let field = cx.new(|cx| Field::number("Your price", window, cx).stepped());
