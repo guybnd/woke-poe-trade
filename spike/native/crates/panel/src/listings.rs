@@ -94,11 +94,11 @@ impl Table {
     /// A line's tags: why it is left out of the price, and that it is corrupted.
     fn chips(&self, fix: Option<&'static str>, x: &woke_net::trade::listing::Listing) -> [Option<&'static str>; 3] {
         let short = self.terse == Terse::Short;
-        let corrupt = (self.says[0] && x.corrupted == Some(true) && (fix.is_none() || self.terse == Terse::No)).then_some(match (x.twice_corrupted, short) {
+        let corrupt = (x.corrupted == Some(true) && (fix.is_none() || self.terse == Terse::No)).then_some(match (x.twice_corrupted, short) {
             (true, false) => "Twice Corrupted", (true, true) => "2\u{d7} Corr.", (false, false) => "Corrupted", (false, true) => "Corr.",
-        }).or_else(|| (self.says[1] && x.sanctified && (fix.is_none() || self.terse == Terse::No)).then_some(if short { "Sanct." } else { "Sanctified" }));
+        }).or_else(|| (x.sanctified && (fix.is_none() || self.terse == Terse::No)).then_some(if short { "Sanct." } else { "Sanctified" }));
         // Where it's tight it goes first: only alone, and in short.
-        let frac = self.says[2] && x.fractured && match self.terse { Terse::No => true, _ => fix.is_none() && corrupt.is_none() };
+        let frac = x.fractured && match self.terse { Terse::No => true, _ => fix.is_none() && corrupt.is_none() };
         [fix, corrupt, frac.then_some(if self.terse == Terse::No && corrupt.is_none() { "Fractured" } else { "Frac." })]
     }
     /// The width every corrupted tag takes beside a "Twice Corrupted", so that they line up. Not where it's tight.
@@ -162,7 +162,6 @@ pub(crate) struct Table {
     runes: usize,
     warnings: Vec<String>,
     /// Which tags are wanted: corrupted, sanctified, fractured.
-    says: [bool; 3],
     /// Loaded, before the coins and tighter ranges take rows out.
     loaded: usize,
     /// Taken out by a Valdo map's Has and Not.
@@ -526,8 +525,7 @@ impl Panel {
         let marks = marked.iter().map(|m| m.iter().take(3).map(|m| mark_width(&m.0)).sum::<f32>() + if m.len() > 3 { 22. } else { 0. }).fold(0., f32::max);
         let runes = if poe2 { listings.iter().map(|g| rune_slots(&g.listing.listed_item).len()).max().unwrap_or(0) } else { 0 };
         let runes = if runes > 0 { runes.max(self.item.rune_sockets.unwrap_or(0) as usize) } else { 0 };
-        let says = self.kit.player().tags;
-        let (corrupted, sanctified, fractured) = (|g: &Grouped| says[0] && g.listing.corrupted == Some(true), |g: &Grouped| says[1] && g.listing.sanctified, |g: &Grouped| says[2] && g.listing.fractured);
+        let (corrupted, sanctified, fractured) = (|g: &Grouped| g.listing.corrupted == Some(true), |g: &Grouped| g.listing.sanctified, |g: &Grouped| g.listing.fractured);
         let tags = listings.iter().any(|g| corrupted(g) || sanctified(g) || fractured(g) || found.dropped.contains_key(&g.listing.id));
         let twice = listings.iter().any(|g| corrupted(g) && g.listing.twice_corrupted);
         let (gem, level, quality, stack) = (self.is_gem(), self.shows_level(), self.shows_quality(), self.item.stack_size.is_some());
@@ -591,7 +589,7 @@ impl Panel {
             // By all of them, so that nothing moves aside when a seller's open.
             any_yours: listings.iter().any(|g| worth.your_unit(g.listing.price_amount, &g.listing.price_currency).is_some()), counts,
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
-            says, columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, left_out, marks, ways, keeps, in_coin, bulk_sellers, fewer,
+            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, left_out, marks, ways, keeps, in_coin, bulk_sellers, fewer,
             narrowed: false, all_shops: false, blank, snug: None, no_quality: false, no_sockets: false, terse: Terse::No, tags_need: 0.,
         };
         table.all_shops = table.listings.iter().all(|g| g.listing.has_fee);

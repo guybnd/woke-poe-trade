@@ -38,8 +38,6 @@ pub struct Choices {
     pub obvious: Obvious,
     /// A check with listings searches again after a click.
     pub search_again: bool,
-    /// The tags a listing shows: corrupted, sanctified, fractured.
-    pub tags: [bool; 3],
     /// New checks ask for items as corrupted or sanctified as theirs.
     pub like_mine: bool,
     pub magic_base: MagicBase,
@@ -89,7 +87,6 @@ impl Choices {
                 o
             },
             search_again: check["wokeSearchAgain"] == true,
-            tags: TAGS.map(|t| check["wokeListingTags"][t] != false),
             like_mine: check["wokeCorruptedStart"] == "mine",
             magic_base: match magic["mode"].as_str() {
                 Some("always") => MagicBase::Always,
@@ -207,16 +204,14 @@ pub fn keep_tooltip_moves(settings: &mut Value, on: bool) -> bool {
     true
 }
 
-const TAGS: [&str; 3] = ["corrupted", "sanctified", "fractured"];
 /// One choice of the price check window's own settings, which Settings has too or keeps for it.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Pick { Start(Start), Tier(f64), Kind(Kind, bool), LikeMine(bool), Range(f64), SearchAgain(bool), MerchantOnly(bool), Currency(Option<String>), /** By its place in `Choices::tags`. */ Tag(usize, bool), Seller(Seller) }
+pub enum Pick { Start(Start), Tier(f64), Kind(Kind, bool), LikeMine(bool), Range(f64), SearchAgain(bool), MerchantOnly(bool), Currency(Option<String>), Seller(Seller) }
 impl Pick {
     /// What a new player has.
     pub fn defaults() -> Vec<Pick> {
         let mut all = vec![Pick::Start(Start::Obvious), Pick::Tier(3.), Pick::LikeMine(false), Pick::Range(10.), Pick::SearchAgain(false), Pick::MerchantOnly(true), Pick::Currency(None), Pick::Seller(Seller::No)];
         all.extend(Kind::ALL.map(|k| Pick::Kind(k, k.starts_on())));
-        all.extend((0..TAGS.len()).map(|i| Pick::Tag(i, true)));
         all
     }
 }
@@ -225,7 +220,7 @@ impl Choices {
         match pick {
             Pick::Start(to) => self.start = *to, Pick::Tier(to) => self.obvious.tier = *to, Pick::Kind(k, on) => self.obvious.set(*k, *on), Pick::LikeMine(on) => self.like_mine = *on,
             Pick::Range(to) => self.stat_range = *to, Pick::SearchAgain(on) => self.search_again = *on, Pick::MerchantOnly(on) => self.merchant_only = *on,
-            Pick::Currency(to) => self.currency = to.clone(), Pick::Tag(i, on) => self.tags[*i] = *on, Pick::Seller(to) => self.seller = *to,
+            Pick::Currency(to) => self.currency = to.clone(), Pick::Seller(to) => self.seller = *to,
         }
     }
 }
@@ -244,7 +239,6 @@ pub fn keep_picks(settings: &mut Value, poe2: bool, picks: &[Pick]) -> bool {
             Pick::SearchAgain(on) => check["wokeSearchAgain"] = (*on).into(),
             Pick::MerchantOnly(on) => check["merchantOnly"] = (*on).into(),
             Pick::Currency(to) => if !poe2 { check["defaultCurrency"] = json!(to) },
-            Pick::Tag(i, on) => check["wokeListingTags"][TAGS[*i]] = (*on).into(),
             Pick::Seller(to) => check["showSeller"] = match to { Seller::No => false.into(), Seller::Account => "account".into(), Seller::Character => "ign".into() },
         }
     }
@@ -306,7 +300,7 @@ mod tests {
         for poe2 in [false, true] {
             let mut kept = json!({ "widgets": [{ "wmType": "price-check" }], "woke": {} });
             let new = Choices::read(&kept, poe2);
-            let picks = [Pick::Start(Start::Best), Pick::Tier(1.), Pick::Kind(Kind::Life, false), Pick::Kind(Kind::Attributes, true), Pick::LikeMine(true), Pick::Range(0.), Pick::SearchAgain(true), Pick::MerchantOnly(false), Pick::Currency(Some("divine".into())), Pick::Tag(1, false), Pick::Seller(Seller::Character)];
+            let picks = [Pick::Start(Start::Best), Pick::Tier(1.), Pick::Kind(Kind::Life, false), Pick::Kind(Kind::Attributes, true), Pick::LikeMine(true), Pick::Range(0.), Pick::SearchAgain(true), Pick::MerchantOnly(false), Pick::Currency(Some("divine".into())), Pick::Seller(Seller::Character)];
             let mut want = new.clone();
             picks.iter().for_each(|p| want.pick(p));
             assert!(keep_picks(&mut kept, poe2, &picks) && !keep_picks(&mut kept, poe2, &picks));

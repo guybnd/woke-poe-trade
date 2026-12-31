@@ -1,4 +1,4 @@
-//! The gear's menu: how checks start, what their listings say, and tips.
+//! The gear's menu: how checks start and search, and its keys.
 use super::frame::Tab;
 use super::tooltip_bar::part;
 use super::{Panel, PanelEvent};
@@ -8,7 +8,7 @@ use woke_price::filters::wanted::{Kind, Start};
 use woke_ui::parts::bits::switch;
 use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
-use woke_ui::widgets::tip;
+use woke_ui::widgets::{Act, key_cap, tip};
 
 /// Its word, and what it is about where that says too little.
 fn word(kind: Kind) -> (&'static str, &'static str) {
@@ -50,7 +50,6 @@ impl Panel {
                 .when(!help.is_empty(), |d| d.tooltip(tip(help))).on_click(cx.listener(move |this, _, _, cx| this.set_picks(vec![pick.clone()], cx)))
         };
         let kinds: Vec<_> = Kind::ALL.into_iter().filter(|k| k.is_in(poe2)).map(|k| { let ((name, help), on) = (word(k), p.obvious.has(k)); chip(format!("kind-{}", k.id()), name, help, on, Pick::Kind(k, !on), cx) }).collect();
-        let tags: Vec<_> = [("Corrupted", true), ("Sanctified", poe2), ("Fractured", true)].into_iter().enumerate().filter(|(_, t)| t.1).map(|(i, (name, _))| chip(format!("tag-{i}"), name, "", p.tags[i], Pick::Tag(i, !p.tags[i]), cx)).collect();
         let obvious = p.start == Start::Obvious;
         let money = |to: Option<&str>| (p.currency.as_deref() == to, Pick::Currency(to.map(Into::into)));
         let coin = |name: &'static str, to: Option<&str>| -> One { let (on, pick) = money(to); (name, on, pick) };
@@ -71,20 +70,26 @@ impl Panel {
             .child(row("Merchant Only", "", turn("merchant-start", p.merchant_only, Pick::MerchantOnly(!p.merchant_only), cx)))
             .child(row("Currency", "", of("currency", coins, cx)))
             .child(head("Listings"))
-            .child(row("Tags", "", div().flex().gap(px(4.)).children(tags).into_any_element()))
             .child(row("Show the seller", "", of("seller", vec![who("No", Seller::No), who("Account", Seller::Account), who("Character", Seller::Character)], cx)))
             .child(div().mt(px(6.)).pt(px(7.)).border_t_1().border_color(LINE).flex().items_center().justify_between()
                 .child(div().placed("all-settings").debug_selector(|| "all-settings".into()).cursor_pointer().text_color(ACCENT).hover(|s| s.text_color(GOLD_HI)).child("All price check settings").on_click(cx.listener(|this, _, _, cx| { this.frame.shut(); cx.emit(PanelEvent::AllSettings); cx.notify() })))
                 .child(div().placed("gear-defaults").debug_selector(|| "gear-defaults".into()).cursor_pointer().text_color(DIM).hover(|s| s.text_color(GOLD_HI)).child("Back to the defaults").on_click(cx.listener(|this, _, _, cx| this.set_picks(Pick::defaults(), cx)))))
     }
+    /// Only what can't be seen in the window: keys, and what the mouse does with one.
     fn gear_tips(&self, body: Div) -> Div {
         let head = |t: &'static str| div().mt(px(6.)).label(px(13.)).text_color(ACCENT).child(t);
-        let say = |keys: String, what: &'static str| div().flex().gap(px(10.)).py(px(4.)).child(div().w(px(118.)).flex_none().text_color(GOLD_HI).child(keys)).child(div().flex_1().min_w_0().text_color(FG).child(what));
+        let mouse = |act: Act, word: &'static str| key_cap("").flex().items_center().gap(px(4.)).child(act.sign()).child(word);
+        let caps = |keys: &str| keys.split(" + ").map(|k| key_cap(k.to_string())).collect::<Vec<_>>();
+        let say = |keys: Vec<Div>, what: &'static str| div().flex().items_center().gap(px(10.)).py(px(4.)).child(div().w(px(118.)).flex().flex_none().gap(px(3.)).children(keys)).child(div().flex_1().min_w_0().text_color(FG).child(what));
+        let with = |key: &'static str, m: Div| vec![key_cap(key), m];
         let [none, best] = self.kit.player().tick_keys;
-        body.child(head("On a mod")).child(say("Click".into(), "Search for it, or leave it out of the search")).child(say("Ctrl + click".into(), "Search for this mod only")).child(say("Alt + click".into(), "Only items without it"))
-            .child(say("Right-click".into(), "Always tick or never tick it, from now on"))
-            .child(head("All mods")).children(none.map(|k| say(k, "Untick all, in the game too"))).children(best.map(|k| say(k, "Tick the best ones, in the game too")))
-            .child(say("Alt + scroll".into(), "Accept lower and higher rolls, or closer ones")).child(say("+ Add".into(), "Search for a mod this item doesn't have")).child(say("Ctrl + Z".into(), "Take the last change back"))
-            .child(head("Good to know")).child(div().py(px(4.)).text_color(FG).child("No results? Untick the mod you care about least. Too cheap? Tick one more."))
+        body.child(head("On a modifier"))
+            .child(say(with("Ctrl", mouse(Act::Click, "Click")), "Search only this modifier"))
+            .child(say(with("Alt", mouse(Act::Click, "Click")), "Remove modifier"))
+            .child(say(vec![mouse(Act::Right, "Right-click")], "Always tick, or never"))
+            .child(head("On all of them"))
+            .children(none.map(|k| say(caps(&k), "Untick all"))).children(best.map(|k| say(caps(&k), "Tick the best")))
+            .child(say(with("Alt", mouse(Act::Wheel, "Wheel")), "Widen or narrow the rolls"))
+            .child(say(caps("Ctrl + Z"), "Undo"))
     }
 }
