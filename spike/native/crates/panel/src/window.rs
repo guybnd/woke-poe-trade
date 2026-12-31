@@ -72,7 +72,7 @@ impl Render for Panel {
         // Each on its own: a fault in one leaves the others.
         let whole = !asking && self.as_tooltip();
         let item = if whole { cx.part_if_any(self, window, |t, w, cx| Some(t.tooltip_view(w, cx))) } else { None };
-        let pop = if whole { cx.part_if_any(self, window, |t, w, cx| t.pop_layer(w, cx)) } else { None };
+        let pop = if whole || (!asking && self.tooltip.pop == Some(super::tooltip::Pop::Bases)) { cx.part_if_any(self, window, |t, w, cx| t.pop_layer(w, cx)) } else { None };
         let head = (!whole).then(|| cx.part(self, window, |t, w, cx| t.header(w, cx)));
         let mods = (!whole).then(|| cx.part(self, window, |t, w, cx| t.mods(w, cx)));
         let maps = cx.part_if_any(self, window, |t, w, cx| t.map_strips(w, cx));

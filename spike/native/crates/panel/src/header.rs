@@ -81,7 +81,9 @@ impl Panel {
 
     pub(crate) fn header(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let name = self.heading();
-        let base = self.base_name(&name);
+        // One of several is a chip of its own, which opens the others.
+        let bases = self.opens_bases(chip("unique-base", self.swapped.is_some()).debug_selector(|| "unique-base".into()), cx);
+        let base = self.base_name(&name).filter(|_| bases.is_none());
         let steps = self.scopes().len() > 1;
         let level = self.level_shown();
         let nums: Vec<Num> = Num::CHIPS.into_iter()
@@ -121,7 +123,7 @@ impl Panel {
             }
         };
         let tabs = self.search_tabs(cx);
-        let flows = steps || tabs.is_some();
+        let flows = steps || tabs.is_some() || bases.is_some();
         let small = |b: String| div().h(look::tall(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b).into_any_element();
         let mut facts = self.header_facts(cx);
         facts.extend(colours.map(|c| div().flex().children(c).into_any_element()));
@@ -130,7 +132,7 @@ impl Panel {
             width: px(self.frame.inner()), flows,
             name: div().relative().max_w(px(self.frame.inner())).flex().items_center().gap(px(6.)).child(self.tablet_kind(cx).unwrap_or_else(|| title.into_any_element())).children(self.cluster_drop(cx)).children(self.magic_pin(cx)).into_any_element(),
             base: base.map(small),
-            switches: tabs.into_iter().chain(self.switches(cx)).collect(),
+            switches: bases.into_iter().chain(tabs).chain(self.switches(cx)).collect(),
             facts,
             filter: self.filter_chip.clone(),
             flat: (!level_line.is_empty()).then(|| div().flex().flex_wrap().justify_end().gap(px(4.)).children(level_line).into_any_element()),

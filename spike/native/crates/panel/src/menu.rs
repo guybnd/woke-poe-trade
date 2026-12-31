@@ -150,6 +150,8 @@ impl Panel {
             ("box", Some(id)) => self.open_pop(super::tooltip::Pop::Number(super::tooltip::LineId::Row(id)), window, cx),
             ("find" | "find-cat" | "find-group" | "find-pick" | "find-own", _) => self.finder_step(what, text, window, cx),
             ("shut-box", _) => { self.shut_pop(window, cx); }
+            ("base-box", _) => self.open_pop(super::tooltip::Pop::Bases, window, cx),
+            ("base-pick", _) => if let Some(b) = self.unique_bases().and_then(|l| l.into_iter().find(|b| b.name == text)) { self.pick_unique_base(&b, cx) },
             ("rarity-box", _) => self.open_pop(super::tooltip::Pop::Rarity, window, cx),
             ("click" | "only" | "not", Some(id)) => self.click(id, keys, cx),
             ("fold", Some(id)) => self.edit(cx, |p| p.fold_group(id)),
