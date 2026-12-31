@@ -758,7 +758,8 @@ fn options(img: &Image, look: &Look, read: rumour::Read) -> Option<Seen> {
     let waits = Some(Seen { sig: Some(sig.clone()), ..Default::default() });
     if look.last_read == Some(&sig) || !look.instant && look.stable != Some(&sig) { return waits }
     let texts = read(&lines);
-    if !texts.iter().any(|t| t.to_lowercase().contains("essence of")) { return None }
+    // Each names two; a line of a monster's label never does.
+    if !texts.iter().any(|t| t.to_lowercase().matches("essence of").count() > 1) { return None }
     let lines: Vec<Value> = texts.iter().zip(&places).map(|(text, r)| json!({ "text": text, "rect": part(*r, img.w, img.h) })).collect();
     Some(Seen { sig: Some(sig), lines: Some(vec!["options".into()]), data: Some(json!({ "kind": "options", "lines": lines })) })
 }

@@ -157,7 +157,7 @@ impl Expedition {
                 }).collect()
             }
             Some(Seen::Essences(all)) => all.iter().enumerate().flat_map(|(i, m)| m.draw(i, s, rates, places, tips)).collect(),
-            Some(Seen::Options(all)) => options(all, s, rates, places, tips),
+            Some(Seen::Options(held)) => options(held, s, rates, all.width, places, tips),
             Some(Seen::Rumours { right, lines, best }) => lines.iter().enumerate().map(|(i, (at, r))| {
                 div().absolute().right(relative(*right as f32)).top(relative((at.y + at.height / 2.) as f32)).h_0().flex().items_center().child(match r {
                     Some(r) => rated(false).child(div().flex_none().text_color(MAP).child(r.map.as_str())).child(tips.words(mods(r), ("over-mods", i), r.mods.clone())).child(tier(&r.rating, *best == Some(i), false, tips, i)),
@@ -186,13 +186,15 @@ const ESSENCES: &str = "showEssences";
 fn chip() -> Div { div().relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(high(LG) + px(6.)).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).border_1().border_color(LINE_STRONG).text_color(FG) }
 
 /// Beside each option its essences' prices, in its order and below each other; the dearest of each tier in green.
-fn options(all: &[Choice], s: &Sources, rates: &Rates, places: &Places, tips: Tips) -> Vec<AnyElement> {
+fn options(all: &[Choice], s: &Sources, rates: &Rates, wide: Pixels, places: &Places, tips: Tips) -> Vec<AnyElement> {
+    /// As wide as four prices get, with the room before them.
+    const FOUR: f32 = 400.;
     let left = all.iter().map(|c| c.rect.x).fold(1., f64::min);
     let right = all.iter().map(|c| c.rect.x + c.rect.width).fold(0., f64::max);
     all.iter().enumerate().map(|(i, c)| {
         let middle = c.rect.y + c.rect.height / 2.;
         // Clear of the passive's own frame; left of its numbers when the screen ends right of it.
-        let place = if right < 0.8 { beside(right, middle).pl(px(20.)) } else { div().absolute().right(relative((1. - left) as f32)).top(relative(middle as f32)).h_0().flex().items_center().pr(relative(0.04)) };
+        let place = if right as f32 * wide.as_f32() + FOUR < wide.as_f32() { beside(right, middle).pl(px(20.)) } else { div().absolute().right(relative((1. - left) as f32)).top(relative(middle as f32)).h_0().flex().items_center().pr(relative(0.04)) };
         let held = c.held.iter().enumerate().map(|(n, (e, p, best))| tips.item(div().flex().flex_none().items_center().gap(px(5.)).when(n + 1 < c.held.len(), |d| d.min_w(px(84.))).when(*best, |d| d.text_color(UP))
             .children((s.icon)(&e.name).map(|url| picture_or(&url, 20., || div().into_any_element()))).child(price(rates, *p, LG, true).semibold()), ("over-option", i * 10 + n), &e.name));
         place.child(chip().children(held).child(places.note_with(1., 1.))).into_any_element()
