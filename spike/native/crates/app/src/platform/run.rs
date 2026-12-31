@@ -273,7 +273,8 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::SiteKey(key) => { with(|s| s.site_key.held(key)); site_key() }
         Cmd::Sites(window, key) => { with(|s| s.site_key.sites(window, key)); site_key() }
         Cmd::TrackAlso(also) => with(|s| if let Some(t) = &mut s.track { t.also = also }),
-        Cmd::Track { from, area, also, close_px, hold } => {
+        Cmd::Track { from, area, also, close_px, hold, rolls } => {
+            mouse::ROLLS.store(rolls, Ordering::SeqCst);
             with(|s| s.track = Some(Track { from, area, also, close_px, hold }));
             hook_mouse();
         }

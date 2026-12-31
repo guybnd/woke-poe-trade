@@ -306,7 +306,23 @@ impl Panel {
     }
     /// The wheel over "Mine", and leaving it.
     pub(crate) fn widens(&self, button: gpui::Stateful<gpui::Div>, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        self.offers_mine.set(true);
         button.on_scroll(cx.listener(|this, e, _, cx| if let Some(up) = woke_ui::text_input::wheel::notch("all-mine", e, cx) { this.widen(up, cx) }))
+    }
+    /// "Mine" will be there, before the first drawing: a gem's bar and a map's have other buttons.
+    pub fn will_offer_mine(&self) -> bool {
+        let others = self.as_tooltip() && (self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_farms().is_some());
+        !others && !self.asks_which() && self.roll_words().contains(&super::list::MINE)
+    }
+    /// The wheel with Alt held where nothing else is under the mouse: as over "Mine".
+    pub fn wheel_beside(&mut self, e: &gpui::ScrollEvent, cx: &mut Context<Self>) {
+        if e.modifiers.alt && self.offers_mine.get() && let Some(up) = woke_ui::text_input::wheel::notch("all-mine", e, cx) { self.widen(up, cx) }
+    }
+    /// The same a notch at a time, from the game under the check.
+    pub fn wheel_in_game(&mut self, up: bool, cx: &mut Context<Self>) { if self.offers_mine.get() { self.widen(up, cx) } }
+    /// On the check's own ground. A check longer than its window scrolls there, with Alt too.
+    pub(crate) fn wheel_on_ground(&mut self, e: &gpui::ScrollEvent, cx: &mut Context<Self>) {
+        if self.scroll.max_offset().y < gpui::px(1.) { self.wheel_beside(e, cx) }
     }
     pub(crate) fn roll_one(&mut self, id: RowId, preset: RollPreset, cx: &mut Context<Self>) {
         self.with_catalyst(cx);
