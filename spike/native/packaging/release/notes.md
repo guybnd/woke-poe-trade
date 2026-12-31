@@ -4,12 +4,13 @@
 
 - **Price check, a mod you add yourself** has its tiers too. Its bar shows every tier, and holding Alt lets you click one.
 - **Price check, what is on** is easier to see: the words you search by, such as the rarity, base, class and Corrupted, stand in a bright gold frame instead of on a thin line.
+- **Price check, Mageblood (PoE 2):** its legacies show once, each a line of the belt you click on or off. Under them you pick how many duplicates it has at least, and "Add a legacy" opens the flasks the belt doesn't have.
 - **Craft, skills in modifiers:** a modifier that grants or triggers a skill shows that skill's tooltip when you point at it, in the lists and on the item. In the Bloodforged, Desecrated and rune lists, words such as Chill and Frozen are underlined and say what they mean.
 - **Craft, where modifiers come from:** the Desecrated, rune, Bloodforged and Crafting bench headers show the game's picture of what brings them, and each Bloodforged suffix shows its Bloodvials, with their tooltips.
 
 ### Fixed in 2.0.8
 
-- **Price check without signing in:** searches the trade site refused as "too complex" go through now: PoE 2's Mageblood with a repeated legacy, and PoE 1's rare maps.
+- **Price check without signing in:** PoE 2's Mageblood with a repeated legacy and PoE 1's rare maps can be searched now. The trade site refused both as "too complex".
 - **Price check (PoE 1):** Elder, Shaper and Citadel maps find their listings again.
 - **Price check (PoE 2):** an item with a rune that can never be replaced finds itself again. The trade site doesn't count that socket, so the search no longer asks for it.
 - **Jewels (PoE 1):** searching for a Forbidden Flame or Forbidden Flesh finds listings again. The search came back empty for all of them.
