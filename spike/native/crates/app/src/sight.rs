@@ -18,7 +18,7 @@ use woke_screen::{Emit, Fetch, Game, Input, Key, Screen};
 /// The game's window as the scans see it. `grab`: for the window it was made for.
 #[derive(Default)]
 struct Playing { grab: Mutex<Option<(isize, Grab)>> }
-/// Today's app's way until the faster two were tried on Windows: `WOKE_GRAB=fast`.
+/// The faster two stay off: in PoE 2 one stuttered and one was too bright (capture/README.md). To try them: `WOKE_GRAB=fast`.
 fn ways() -> &'static [Way] { if std::env::var("WOKE_GRAB").as_deref() == Ok("fast") { &[Way::Window, Way::Desktop, Way::Gdi] } else { &[Way::Gdi] } }
 impl Game for Playing {
     fn bounds(&self) -> Option<Rect> { platform::now().game.filter(|r| r.w > 0 && r.h > 0).map(|r| Rect { x: r.x, y: r.y, w: r.w, h: r.h }) }

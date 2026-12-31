@@ -38,7 +38,28 @@ that hides it from players' own streams and screenshots too, so it isn't used.
 Opens its own window with a picture it knows, a pink one over it, on every
 screen, borderless and in a frame. It fails on one wrong pixel, on pink in
 `Window`'s picture, and on a border. It also prints times, memory and load.
-`WOKE_TITLE=<exact title>` times a real window instead and saves no picture.
+`WOKE_TITLE=<exact title>` times a real window instead and saves no picture. With
+`WOKE_ONLY=Gdi` (or `Window`, `Desktop`) too, it only looks that one way every
+400 ms for 30 s, as a scan does, so a player can feel it.
 
-What only the real game can show: exclusive fullscreen, HDR as the game draws
-it, whether a look makes the game stutter.
+## In the real game: the fast ways stay off
+
+Tried in PoE 2 on Guy's PC on 31 December 2026 (Windows 11, 2560x1440,
+borderless, DirectX 12, HDR off). The app uses `Gdi` alone. Don't switch the
+others on without solving what is below.
+
+| Whole window | `Window` | `Desktop` | `Gdi` |
+|---|---|---|---|
+| Set up and grab | 355 ms | 246 ms | 34 ms |
+| Kept open | 12 ms | 5 ms | 33 ms |
+| Average colour (blue, green, red) | 44, 50, 53 | 77, 86, 89 | 49, 54, 56 |
+| CPU, a look every 400 ms | 1.9% of a core | 2.7% | 3.9% |
+
+- `Window`: the game stuttered. The spikes on its frame graph fit the times the
+  check set this way up again and again, with calm while it stayed open. That is
+  matched by time, not measured. The app sets it up anew for every single read.
+- `Desktop`: its picture is much brighter than the game, which could break the
+  reads. Why isn't known. Setting it up is slow too.
+- `Gdi`: smooth, by itself for 30 s at a scan's pace. No picture failed.
+
+Not tried: PoE 1, the app's own reads by the fast ways, exclusive fullscreen, HDR.
