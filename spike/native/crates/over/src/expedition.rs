@@ -2,7 +2,7 @@
 //! pays, and how good the island rumours are. Its reading is kept, and what is
 //! drawn of it worked out again when the prices or the player's list change.
 use crate::look::*;
-use crate::rules::essence2::{self, Counted, Rated, Verdict};
+use crate::rules::essence2::{self, Counted, Essence, Rated, Tier, Verdict};
 use crate::rules::rumour::{self, Rumour};
 use crate::rules::rune::{self, FoundRow, Mark, Place, Reward, Row, Rules, SAME, Table};
 use crate::{Over, OverEvent, Sources};
@@ -20,7 +20,7 @@ const TABLE: &str = "runeshape-combinations.json";
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
-enum Found { Combos { rows: Vec<FoundRow> }, Rumours { body: Place, lines: Vec<Line> }, Map { title: String, rect: Place, mods: Option<Place> }, Essences { labels: Vec<Label> } }
+enum Found { Combos { rows: Vec<FoundRow> }, Rumours { body: Place, lines: Vec<Line> }, Map { title: String, rect: Place, mods: Option<Place> }, Essences { labels: Vec<Label> }, /** A passive that lets you pick one. */ Options { lines: Vec<Line> } }
 #[derive(Deserialize)]
 struct Line { text: String, rect: Place }
 /// An imprisoned monster's.
@@ -35,7 +35,10 @@ enum Seen {
     Rumours { right: f64, lines: Vec<(Place, Option<&'static Rumour>)>, best: Option<usize> },
     Map { title: String, rect: Place, mods: Option<Place>, rumour: Option<&'static Rumour> },
     Essences(Vec<Monster>),
+    Options(Vec<Choice>),
 }
+/// An option that names essences: each with its price, and whether no other of its tier there sells for more.
+struct Choice { rect: Place, held: Vec<(Essence, Option<f64>, bool)> }
 struct Monster { held: Vec<(String, Place)>, rated: Rated, /** Its middle and its foot. */ at: (f64, f64) }
 #[derive(Default)]
 pub(crate) struct Expedition { running: bool, found: Option<Found>, seen: Option<Seen>, table: Arc<Table>, /** The list before it was cleared. */ before: Option<Vec<String>> }
@@ -92,6 +95,15 @@ impl Expedition {
                 }).collect();
                 (!all.is_empty()).then_some(Seen::Essences(all))
             }
+            Some(Found::Options { lines }) if w[ESSENCES] != false => {
+                let book = (s.book)();
+                let mut all: Vec<Choice> = lines.iter().map(|l| Choice { rect: l.rect, held: essence2::match_option(&l.text).into_iter().map(|e| { let p = book.as_ref().and_then(|b| b.find(&Query::item(&e.name))).map(|f| f.row.chaos); (e, p, false) }).collect() }).filter(|c| !c.held.is_empty()).collect();
+                for tier in [Tier::Greater, Tier::Perfect] {
+                    let best = all.iter().flat_map(|c| &c.held).filter(|h| h.0.tier == tier).filter_map(|h| h.1).fold(0., f64::max);
+                    for h in all.iter_mut().flat_map(|c| &mut c.held).filter(|h| h.0.tier == tier) { h.2 = h.1.is_some_and(|p| p >= best) }
+                }
+                (!all.is_empty()).then_some(Seen::Options(all))
+            }
             Some(Found::Map { title, rect, mods }) if rumours => Some(Seen::Map { title: title.clone(), rect: *rect, mods: *mods, rumour: rumour::of_map(title) }),
             _ => None,
         };
@@ -117,6 +129,7 @@ impl Expedition {
             }
             Some(Seen::Rumours { lines, best, .. }) => json!({ "rumours": lines.iter().map(|(_, r)| r.map(|r| [&r.name, &r.map, &r.rating])).collect::<Vec<_>>(), "best": best }),
             Some(Seen::Essences(all)) => json!({ "essences": all.iter().map(|m| json!({ "held": m.held.iter().map(|h| &h.0).collect::<Vec<_>>(), "prices": m.rated.rows.iter().map(|r| r.map(|c| c.chaos)).collect::<Vec<_>>(), "total": m.rated.total, "verdict": m.rated.verdict, "gain": m.rated.gain })).collect::<Vec<_>>() }),
+            Some(Seen::Options(all)) => json!({ "options": all.iter().map(|c| c.held.iter().map(|h| json!([h.0.name, h.1, h.2])).collect::<Vec<_>>()).collect::<Vec<_>>() }),
             Some(Seen::Map { title, rumour, .. }) => json!({ "map": title, "rumour": rumour.map(|r| [&r.name, &r.map, &r.rating]) }),
         }
     }
@@ -144,6 +157,7 @@ impl Expedition {
                 }).collect()
             }
             Some(Seen::Essences(all)) => all.iter().enumerate().flat_map(|(i, m)| m.draw(i, s, rates, places, tips)).collect(),
+            Some(Seen::Options(held)) => options(held, s, rates, all.width, places, tips),
             Some(Seen::Rumours { right, lines, best }) => lines.iter().enumerate().map(|(i, (at, r))| {
                 div().absolute().right(relative(*right as f32)).top(relative((at.y + at.height / 2.) as f32)).h_0().flex().items_center().child(match r {
                     Some(r) => rated(false).child(div().flex_none().text_color(MAP).child(r.map.as_str())).child(tips.words(mods(r), ("over-mods", i), r.mods.clone())).child(tier(&r.rating, *best == Some(i), false, tips, i)),
@@ -169,10 +183,27 @@ impl Expedition {
 /// The setting that leaves essences out.
 const ESSENCES: &str = "showEssences";
 
+fn chip() -> Div { div().relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(high(LG) + px(6.)).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).border_1().border_color(LINE_STRONG).text_color(FG) }
+
+/// Beside each option its essences' prices, in its order and below each other; the dearest of each tier in green.
+fn options(all: &[Choice], s: &Sources, rates: &Rates, wide: Pixels, places: &Places, tips: Tips) -> Vec<AnyElement> {
+    /// As wide as four prices get, with the room before them.
+    const FOUR: f32 = 400.;
+    let left = all.iter().map(|c| c.rect.x).fold(1., f64::min);
+    let right = all.iter().map(|c| c.rect.x + c.rect.width).fold(0., f64::max);
+    all.iter().enumerate().map(|(i, c)| {
+        let middle = c.rect.y + c.rect.height / 2.;
+        // Clear of the passive's own frame; left of its numbers when the screen ends right of it.
+        let place = if right as f32 * wide.as_f32() + FOUR < wide.as_f32() { beside(right, middle).pl(px(20.)) } else { div().absolute().right(relative((1. - left) as f32)).top(relative(middle as f32)).h_0().flex().items_center().pr(relative(0.04)) };
+        let held = c.held.iter().enumerate().map(|(n, (e, p, best))| tips.item(div().flex().flex_none().items_center().gap(px(5.)).when(n + 1 < c.held.len(), |d| d.min_w(px(84.))).when(*best, |d| d.text_color(UP))
+            .children((s.icon)(&e.name).map(|url| picture_or(&url, 20., || div().into_any_element()))).child(price(rates, *p, LG, true).semibold()), ("over-option", i * 10 + n), &e.name));
+        place.child(chip().children(held).child(places.note_with(1., 1.))).into_any_element()
+    }).collect()
+}
+
 impl Monster {
     /// A price beside each essence, and the word with the total under the label.
     fn draw(&self, n: usize, s: &Sources, rates: &Rates, places: &Places, tips: Tips) -> Vec<AnyElement> {
-        let chip = || div().relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(high(LG) + px(6.)).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).border_1().border_color(LINE_STRONG).text_color(FG);
         let left = self.held.iter().map(|h| h.1.x).fold(1., f64::min);
         let right = self.held.iter().map(|h| h.1.x + h.1.width).fold(0., f64::max);
         let prices = self.held.iter().zip(&self.rated.rows).enumerate().map(|(i, ((name, at), row))| {

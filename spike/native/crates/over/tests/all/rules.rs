@@ -124,3 +124,20 @@ fn poe2_essences() {
     assert_eq!((unknown.total, unknown.verdict), (Some(0.33), None));
     assert_eq!(match_line("Essence of the Abyss").unwrap().tier, Tier::None);
 }
+
+/// The options of Essence Dowsing and Crystalline Patterns, as read at 1440p and off a blurred 1080p.
+#[test]
+fn poe2_essence_options() {
+    let of = |l: &str| woke_over::rules::essence2::match_option(l).into_iter().map(|e| e.name).collect::<Vec<_>>().join(", ");
+    for (line, is) in [
+        ("Greater Essence of the Body and: Perfect Essence of the Body", "Greater Essence of the Body, Perfect Essence of the Body"),
+        ("Greaterf Perfect Essence of Flames and: Greaterf Perfect Essence of Insulation", "Greater Essence of Flames, Perfect Essence of Flames, Greater Essence of Insulation, Perfect Essence of Insulation"),
+        ("Gieater: + Dertoce Essence of Flames and Greater: Perfect Lssence of Insulation", "Greater Essence of Flames, Perfect Essence of Flames, Greater Essence of Insulation, Perfect Essence of Insulation"),
+        ("Gicaterf Pertect Fasence of Ice and: Grealey: + Peifect Fssence of Thawing", "Greater Essence of Ice, Perfect Essence of Ice, Greater Essence of Thawing, Perfect Essence of Thawing"),
+        ("Grealer' FPertect Essence of Plectricity: and Greatler' Perfect Fssence of Grounding", "Greater Essence of Electricity, Perfect Essence of Electricity, Greater Essence of Grounding, Perfect Essence of Grounding"),
+        ("Greater Essence of Enhancement and Motfect Essence of Enhancement", "Greater Essence of Enhancement, Perfect Essence of Enhancement"),
+        ("Greater/Perfect Essence of Haste and Greater/Perfect Essence of Alacrity", "Greater Essence of Haste, Perfect Essence of Haste, Greater Essence of Alacrity, Perfect Essence of Alacrity"),
+        ("Greater Essence of the Infinite and Perfect Essence of the Infinite", "Greater Essence of the Infinite, Perfect Essence of the Infinite"),
+        ("100% increased chance of Essences", ""), ("Lavish Wombgifts", ""),
+    ] { assert_eq!(of(line), is, "{line}") }
+}

@@ -1,0 +1,1 @@
+- PoE 2, Expedition Solver: Alt + Q on the atlas passives Essence Dowsing and Crystalline Patterns shows what each essence sells for beside every option, the dearest Greater and Perfect in green. The next click puts it away.

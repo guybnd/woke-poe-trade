@@ -61,6 +61,7 @@ impl Panel {
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tour_turn();
+        self.offers_mine.set(false);
         woke_ui::look::draws(self.data.is_poe2());
         // The scroll bar came or went inside the window: the table and the chart have that much less room, or have it back.
         let (bar, quiet) = (if self.frame.outside { 0. } else { f32::from(self.scroll.bar_room()) }, Framed::tooltip_look(self) == Some(true));
@@ -98,12 +99,15 @@ impl Render for Panel {
         let (rate, note, scroll) = (self.rate_chip(), self.note_line(cx), self.scroll.clone());
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| (whole || self.list_open) && !self.stats().is_empty());
         let (tip_spot, mods_spot) = if whole { (mods_spot, None) } else { (None, mods_spot) };
-        let content = div().flex().flex_col().children(unid)
+        // Rows under the mouse are something: Alt + wheel over them isn't for every roll.
+        let rows = || div().flex().flex_col().on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere());
+        let (maps, results, bulk) = (maps.map(|m| rows().child(m)), results.map(|r| rows().child(r)), bulk.map(|b| rows().child(b)));
+        let content = div().flex().flex_col().on_scroll(cx.listener(|this, e, _, cx| this.wheel_on_ground(e, cx))).children(unid)
             .when(!asking, |d| d.child(div().p(px(16.)).pt(px(5.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
                 .child(div().placed("filters").debug_selector(|| "filters".into()).on_mouse_move(cx.listener(|this, _, _, _| this.before_changes())).on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
                     .children(head).children(item.map(|i| div().relative().child(i).children(tip_spot))).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
-                    .child(div().relative().children(mods).children(mods_spot)))
+                    .child(div().relative().on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).children(mods).children(mods_spot)))
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line())));
         // The bar for a new price stays in view under a long list.
         shell(self, &scroll, rate, right, content, listed, note.map(|n| (self.noted, n)), window, cx)
@@ -112,6 +116,8 @@ impl Render for Panel {
                 else if w.context_stack().iter().any(|c| c.contains("Field")) { w.blur(cx) } else { cx.propagate() }))
             .capture_any_mouse_down(cx.listener(|this, e, w, cx| { this.tooltip.slid = false; this.before_changes(); this.press_beside(e, w, cx) }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
+            // Its title and its foot.
+            .on_scroll(cx.listener(|this, e, _, cx| this.wheel_on_ground(e, cx)))
             .children(self.drag_beyond(cx))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))

@@ -37,6 +37,7 @@ Prices are the ones the app last saved (`market-latest`), the same file the esse
 The gilded runes to take, what each row pays, the island rumours' and islands' ratings. Prices are poe.ninja's live ones, as today: call `known(cx)` after new prices, and after a settings change from a page.
 
 - An imprisoned monster's essences, at the read key alone, when none of Expedition's panels is there: a price beside each and the word under the label (`rules/essence2.rs`). The odds are players' counts, and every kind counts as equally likely. `showEssences` leaves them out.
+- The options of an atlas passive that names essences (Essence Dowsing, Crystalline Patterns), at the same key: each essence's price beside its option, the dearest Greater and Perfect in green. The other passives with options name nothing that has a price.
 - Native keys: `woke-runeshape-read:`, `-carry:`, `-reset:`. `-scan:` (watching on and off) stays the page's.
 - `heard` gives false for a right-click on the panel: it's done here, so the page isn't to get that event.
 - The reader ends a single read itself, 3 s with nothing found or 1.5 s after it's gone. Its state event and status say `once`, so the page leaves those stops alone.

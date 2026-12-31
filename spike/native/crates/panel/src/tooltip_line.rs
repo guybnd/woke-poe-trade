@@ -77,6 +77,7 @@ impl Panel {
             LineId::Head(_) | LineId::Group(_) | LineId::Legacy(_) | LineId::Duplicates => line,
         };
         line.on_click(cx.listener(move |this, e: &ClickEvent, w, cx| this.click_line(id, e, w, cx)))
+            .on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere())
             .on_mouse_move(cx.listener(move |this, _: &gpui::MouseMoveEvent, _, cx| this.mouse_at(id, cx)))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if !on { this.mouse_left(id, cx) }))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {

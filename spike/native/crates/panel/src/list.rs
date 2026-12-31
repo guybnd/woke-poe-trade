@@ -318,7 +318,7 @@ impl Panel {
     pub(crate) fn roll_help(&self, word: &str) -> &'static str {
         match word {
             ANY => "Any roll of each ticked mod. Runs the search.",
-            MINE => "Close to this item's rolls (map stats: this roll or better). Scroll to widen them. Runs the search.",
+            MINE => "Close to this item's rolls (map stats: this roll or better). Scroll, or Alt + scroll beside the mods, widens them. Runs the search.",
             TOP => "The best quarter of each ticked mod's range. Runs the search.",
             _ if self.has_worth() => super::worth::BY_VALUE,
             _ => super::worth::BY_WANTED,

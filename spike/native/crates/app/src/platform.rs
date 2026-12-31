@@ -127,8 +127,8 @@ pub enum Cmd {
     SiteKey(Option<String>),
     /// The window for sites alone, and the overlay's key: while it is in front that works there.
     Sites(isize, String),
-    /// `also`: a menu of it that reaches past `area`.
-    Track { from: (i32, i32), area: Rect, also: Option<Rect>, close_px: f64, hold: Hold },
+    /// `also`: a menu of it that reaches past `area`. `rolls`: Alt + wheel over the game is for it.
+    Track { from: (i32, i32), area: Rect, also: Option<Rect>, close_px: f64, hold: Hold, rolls: bool },
     /// The tracked window's menu opened, moved or shut. Nothing when none is tracked.
     TrackAlso(Option<Rect>),
     StopTrack,
@@ -171,6 +171,8 @@ pub enum Event {
     NotOpened { late: bool },
     /// The mouse left a quick check's area.
     HideExclusive,
+    /// Alt + wheel in the game, a notch up or down, beside a quick check with rolls. The game doesn't get it.
+    Wheel(bool),
     /// The mouse is in the zone, or left it.
     InZone(bool),
     /// The hit areas under the mouse now, all of them; with the overlay open too.
