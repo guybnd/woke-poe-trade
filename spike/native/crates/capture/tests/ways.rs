@@ -189,7 +189,10 @@ fn all_ways() {
         for way in WAYS {
             let (mut g, mut today) = (Grab::by(hwnd, &[way]), Grab::by(hwnd, &[Way::Gdi]));
             let all = Rect { x: 0, y: 0, w, h };
-            let _ = g.shot(all);
+            let mean = g.shot(all).map(|p| [0, 1, 2].map(|c| p.data.iter().skip(c).step_by(4).map(|v| *v as u64).sum::<u64>() * 4 / p.data.len() as u64));
+            let (was, from) = (cpu(), Instant::now());
+            while ms(from) < 4000. { let _ = g.shot(all); std::thread::sleep(Duration::from_millis(400)) }
+            println!("LOOK {way:?}: average colour (blue, green, red) {mean:?} | a look every 400 ms: CPU {:.1}% of a core", (cpu() - was) / ms(from) * 100.);
             let off = (0..5).filter_map(|_| { std::thread::sleep(Duration::from_millis(200)); Some(apart(&g.shot(all).ok()?, &today.shot(all).ok()?)) }).collect();
             println!("SAME {way:?} against Gdi, colours apart on average (of 255): {}", line(off));
         }
