@@ -84,7 +84,7 @@ impl Panel {
             let _ = this.update(cx, |this, cx| {
                 if this.changes.turn != turn { return }
                 if this.drag.is_some() { return this.search_after_clicks(cx) }
-                if this.listings.is_some() && this.can_search() { this.search(false, false, cx) }
+                if let Some(bulk) = this.listings.as_ref().map(|l| l.is_bulk()).filter(|_| this.can_search()) { this.search(bulk, false, cx) }
             });
         }).detach();
     }
@@ -115,5 +115,6 @@ impl Panel {
         self.changed(cx);
         self.changes.last = None;
         self.changes.ends = ends.map(|mut e| { e.1 = self.kept_now(); e });
+        self.search_after_clicks(cx);
     }
 }

@@ -1257,6 +1257,7 @@ fn the_gear_changes_the_open_check(cx: &mut TestAppContext) {
         let told: std::rc::Rc<std::cell::RefCell<Vec<Pick>>> = Default::default();
         let (tells, panel) = (told.clone(), o.panel.clone());
         let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if let crate::PanelEvent::Picks(to) = e { tells.borrow_mut().extend(to.clone()) }));
+        o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::Start(Start::Best), Pick::LikeMine(true)], cx));
         press(&mut o, "look");
         press(&mut o, "gear-defaults");
         let obvious = on(&o);
@@ -1271,6 +1272,11 @@ fn the_gear_changes_the_open_check(cx: &mut TestAppContext) {
         press(&mut o, "currency-Divine");
         press(&mut o, "merchant-start");
         assert_eq!(of(&o), (CorruptedSearch::NotCorrupted, game == Game::Poe2, false, Some("divine".into())), "{name}");
+        // What was set by hand on this check stays when the other of the two changes, and with the defaults it already has.
+        o.panel.update(o.cx, |p, cx| { p.preset_mut().filters.trade.currency = Some("chaos".into()); p.changed(cx) });
+        press(&mut o, "merchant-start");
+        assert_eq!(of(&o).3.as_deref(), Some("chaos"), "{name}");
+        press(&mut o, "merchant-start");
         press(&mut o, "start-on-None");
         assert!(on(&o).is_empty() && spot(&mut o, chip).is_none(), "{name}");
         for p in [Pick::Kind(kind, false), Pick::LikeMine(true), Pick::MerchantOnly(false), Pick::Start(Start::Nothing)] { assert!(told.borrow().contains(&p), "{name}: {p:?}") }
@@ -1296,5 +1302,10 @@ fn a_searched_check_can_search_again_by_itself(cx: &mut TestAppContext) {
         assert!(o.panel.read_with(o.cx, |p, _| p.can_search()), "{name}: old");
         wait(&mut o);
         assert!(!o.panel.read_with(o.cx, |p, _| p.can_search()), "{name}: searched");
+        o.panel.update(o.cx, |p, cx| p.tick_key(false, cx));
+        wait(&mut o);
+        assert!(o.panel.update(o.cx, |p, cx| p.undo_change(cx)));
+        wait(&mut o);
+        assert!(!o.panel.read_with(o.cx, |p, _| p.can_search()), "{name}: after Ctrl + Z too");
     }
 }

@@ -89,11 +89,14 @@ impl Panel<'_> {
             (tick && !s.head().not).then(|| s.head().id)
         }).collect()
     }
-    /// The least and the most of another check of this item, on the same rows here.
-    pub fn numbers_like(&mut self, other: &FilterPreset) {
+    /// The least and the most of a new check, on the rows here that are as another check had them. Those set by hand stay.
+    pub fn numbers_like(&mut self, was: &FilterPreset, new: &FilterPreset) {
         for row in self.stats.iter_mut().filter_map(|s| match s { FilterOrGroup::Row(r) => Some(r), _ => None }) {
-            let same = other.stats.iter().map(FilterOrGroup::head).find(|f| f.tag == row.tag && f.stat_ref == row.stat_ref);
-            if let (Some(to), Some(r)) = (same.and_then(|f| f.roll.as_ref()), &mut row.roll) { (r.min, r.max) = (to.min, to.max) }
+            let of = |p: &FilterPreset| p.stats.iter().map(FilterOrGroup::head).find(|f| f.tag == row.tag && f.stat_ref == row.stat_ref).and_then(|f| f.roll.as_ref()).map(|r| (r.min, r.max));
+            let (Some(from), Some(to)) = (of(was), of(new)) else { continue };
+            // A mod left out has none now: those it gets back.
+            if row.not { if let Some((kept, _)) = self.edits.before_exclude.get_mut(&row.id).filter(|k| k.0 == from) { *kept = to } }
+            else if let Some(r) = row.roll.as_mut().filter(|r| (r.min, r.max) == from) { (r.min, r.max) = to }
         }
     }
     /// Only these on. Their numbers stay as they are.

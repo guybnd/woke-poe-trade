@@ -266,6 +266,8 @@ impl Table {
     fn ids(&self) -> impl Iterator<Item = &str> { self.lines.iter().map(|l| self.listings[l.row.members[0]].listing.id.as_str()) }
 }
 impl Listings {
+    /// As it was asked for, also while the ones before are still shown.
+    pub(crate) fn is_bulk(&self) -> bool { self.to_come.unwrap_or(self.bulk) }
     fn new(search: ListingSearch, query: ListingQuery, columns: Vec<Column>, asked: serde_json::Value, name: String, searched: Vec<StatRow>) -> Listings {
         Listings {
             search, query, columns, asked, made_at: now_ms().round(), name, searched, gem: Default::default(), now: Results::Current, want: Arc::new(Mutex::new((false, false, Coins::All, 0))), before: None, to_come: None, bulk: false, least: 0, open: HashSet::new(), keep: false, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), folding: Folding::default(), rated: false, over: None,
@@ -381,7 +383,7 @@ impl Panel {
     pub fn search(&mut self, bulk: bool, fresh: bool, cx: &mut Context<Self>) { self.run_search(bulk, fresh, false, cx) }
     /// The trade site didn't answer: asks for what's missing. A search answered in the last few minutes isn't sent again.
     pub(crate) fn try_again(&mut self, cx: &mut Context<Self>) {
-        let bulk = self.listings.as_ref().is_some_and(|l| l.to_come.unwrap_or(l.bulk));
+        let bulk = self.listings.as_ref().is_some_and(Listings::is_bulk);
         self.run_search(bulk, false, true, cx);
     }
     fn query_of(&self, body: &serde_json::Value, columns: &[Column], fresh: bool) -> ListingQuery {

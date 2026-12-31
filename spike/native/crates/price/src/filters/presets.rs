@@ -36,16 +36,20 @@ pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts:
     for preset in out.presets.iter_mut().filter(|p| p.id != BASE) {
         pickers::use_picker(item, &mut preset.filters, &mut preset.stats, data.is_poe2());
     }
-    if opts.start != Start::Best && item.rarity == Some(ItemRarity::Rare) {
-        // Its sockets and the skill its base grants.
-        for row in out.presets.iter_mut().flat_map(|p| &mut p.stats).filter_map(|s| match s { FilterOrGroup::Row(r) => Some(r), _ => None }) {
-            if row.trade_id.first().is_some_and(|i| i == "item.rune_sockets" || i.starts_with("skill.")) { row.disabled = true }
+    if opts.start != Start::Best && item.rarity == Some(ItemRarity::Rare) && !searched_as_it_is(item) {
+        let kind = |k| opts.start == Start::Obvious && opts.obvious.has(k);
+        for p in out.presets.iter_mut().filter(|p| p.id == PSEUDO) {
+            for s in &mut p.stats {
+                // "None" is none. "Obvious" leaves out its sockets and the skill its base grants.
+                let by = match s { FilterOrGroup::Row(r) => r.trade_id.first().map_or("", String::as_str), _ => "" };
+                if opts.start == Start::Nothing || by == "item.rune_sockets" || by.starts_with("skill.") || (by == "item.spirit" && !kind(Kind::Spirit)) { s.head_mut().disabled = true }
+            }
+            if let Some(l) = p.filters.linked_sockets.as_mut().filter(|_| !kind(Kind::Links)) { l.disabled = true }
         }
     }
-    // "None" is none, and links are one of the kinds "Obvious" is about.
-    let links = match opts.start { Start::Nothing => false, Start::Obvious => opts.obvious.has(Kind::Links), Start::Best => true };
-    if !links && item.rarity == Some(ItemRarity::Rare) {
-        for p in out.presets.iter_mut().filter(|p| p.id == PSEUDO) { if let Some(l) = &mut p.filters.linked_sockets { l.disabled = true } }
+    // A corrupted copy is no base to craft on.
+    for p in out.presets.iter_mut().filter(|p| p.id == BASE && !item.is_corrupted && !is_any(item, |c| matches!(c, Jewel | AbyssJewel | ClusterJewel))) {
+        if let Some(c) = &mut p.filters.corrupted { c.search = CorruptedSearch::NotCorrupted }
     }
     apply_magic_base(item, &mut out.presets, &opts.magic_base);
     Ok(out)

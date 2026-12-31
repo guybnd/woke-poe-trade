@@ -15,7 +15,7 @@ pub const PRICE_PIN: &str = "price-check-pin";
 /// In the price check's settings: unticks every mod, and ticks the best. Never set isn't the same as taken off.
 pub const TICK_KEYS: [(&str, &str); 2] = [("wokeNoTicksKey", "Alt + N"), ("wokeBestTicksKey", "Alt + B")];
 /// Those that are set, of the price check's own settings.
-pub fn tick_keys(check: &Value) -> [Option<String>; 2] { TICK_KEYS.map(|(prop, new)| Some(check.get(prop).map_or(new, text)).filter(|k| !k.is_empty()).map(Into::into)) }
+pub fn tick_keys(check: &Value) -> [Option<String>; 2] { TICK_KEYS.map(|(prop, new)| Some(check.get(prop).map_or(new, text)).filter(|k| !k.is_empty() && !RESERVED.contains(k) && *k != RESCUE).map(Into::into)) }
 pub const BOOKMARKS: &str = "item-lookup-bookmarks";
 pub const HIDE_ALL: &str = "woke-hide-all";
 pub const MAP_CHECK: &str = "woke-map-mods";

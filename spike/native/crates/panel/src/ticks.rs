@@ -42,10 +42,18 @@ impl Panel {
     }
     /// The ticks a check starts with, on this one. Numbers typed since stay.
     pub(crate) fn start_as(&mut self, start: Start, cx: &mut Context<Self>) {
+        let Some(fresh) = self.fresh(start) else { return };
+        let on = self.act(|p| p.ticks_like(&fresh));
+        // Nothing is best: what was ticked by hand stays.
+        if start == Start::Best && on.is_empty() { return }
         self.before_changes();
-        if start == Start::Nothing { self.beside_strips(|p| p.act(|p| p.clear_all())); return self.changed(cx) }
-        self.beside_strips(|p| if let Some(on) = p.ticks_of(start) { p.act(|p| p.tick_only(&on)) });
+        self.beside_strips(|p| p.act(|p| if start == Start::Nothing { p.clear_all(); } else { p.tick_only(&on) }));
+        self.links_like(&fresh);
         self.changed(cx)
+    }
+    fn links_like(&mut self, fresh: &woke_price::FilterPreset) {
+        if !self.starts_ticked() { return }
+        if let (Some(l), Some(to)) = (&mut self.preset_mut().filters.linked_sockets, &fresh.filters.linked_sockets) { l.disabled = to.disabled }
     }
     /// Alt + N and Alt + B, in the overlay and in the game under the check. Neither searches.
     pub fn tick_key(&mut self, best: bool, cx: &mut Context<Self>) {
@@ -58,20 +66,24 @@ impl Panel {
     pub(crate) fn set_picks(&mut self, picks: Vec<Pick>, cx: &mut Context<Self>) {
         self.before_changes();
         let mut player = self.kit.player();
+        // Only what is new changes this check: the rest may have been set by hand on it.
+        let news: Vec<&Pick> = picks.iter().filter(|p| { let mut to = player.clone(); to.pick(p); to != player }).collect();
+        let any = |test: fn(&Pick) -> bool| news.iter().any(|p| test(p));
+        let (ticks, state, range) = (any(|p| matches!(p, Pick::Start(_) | Pick::Tier(_) | Pick::Kind(..))), any(|p| matches!(p, Pick::LikeMine(_))), any(|p| matches!(p, Pick::Range(_))));
+        let (merchant, currency) = (any(|p| matches!(p, Pick::MerchantOnly(_))), any(|p| matches!(p, Pick::Currency(_))));
+        let was = if range { self.fresh(player.start) } else { None };
         for p in &picks { player.pick(p) }
         self.seller = player.seller;
         let start = player.start;
         self.kit.set_player(player);
-        let any = |test: fn(&Pick) -> bool| picks.iter().any(test);
-        let (ticks, state, range, trade) = (any(|p| matches!(p, Pick::Start(_) | Pick::Tier(_) | Pick::Kind(..))), any(|p| matches!(p, Pick::LikeMine(_))), any(|p| matches!(p, Pick::Range(_))), any(|p| matches!(p, Pick::MerchantOnly(_) | Pick::Currency(_))));
         if let Some(fresh) = self.fresh(start) {
-            if range { self.at_full(cx, |this, _| this.beside_strips(|p| p.act(|p| p.numbers_like(&fresh)))) }
-            let rare = self.starts_ticked();
+            if let Some(was) = was { self.at_full(cx, |this, _| this.beside_strips(|p| p.act(|p| p.numbers_like(&was, &fresh)))) }
             let f = &mut self.preset_mut().filters;
             if state { (f.corrupted, f.sanctified) = (fresh.filters.corrupted, fresh.filters.sanctified) }
-            if trade { (f.trade.merchant_only, f.trade.currency) = (fresh.filters.trade.merchant_only, fresh.filters.trade.currency.clone()) }
-            if ticks && rare {
-                if let (Some(l), Some(to)) = (&mut f.linked_sockets, &fresh.filters.linked_sockets) { l.disabled = to.disabled }
+            if merchant { f.trade.merchant_only = fresh.filters.trade.merchant_only }
+            if currency { f.trade.currency = fresh.filters.trade.currency.clone() }
+            if ticks && self.starts_ticked() {
+                self.links_like(&fresh);
                 let on = self.act(|p| p.ticks_like(&fresh));
                 self.beside_strips(|p| p.act(|p| if on.is_empty() { p.clear_all(); } else { p.tick_only(&on) }));
             }

@@ -434,7 +434,6 @@ fn tick_top_tiers(ctx: &mut Ctx, frac_lead: bool) {
         return;
     }
     let rows = &mut ctx.filters;
-    if env.start == wanted::Start::Obvious { rows.iter_mut().filter(|f| f.tag != FilterTag::Property).for_each(|f| f.disabled = true); return }
     let mut top: Vec<usize> =
         (0..rows.len()).filter(|&i| rows[i].hidden.is_none() && is_top_tier_row(env, &rows[i])).collect();
     top.sort_by(|&a, &b| {

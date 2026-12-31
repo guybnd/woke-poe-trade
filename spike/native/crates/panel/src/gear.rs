@@ -64,9 +64,9 @@ impl Panel {
             .when(obvious, |d| d
                 .child(row("Counts as obvious from", "Elemental resistance and weapon DPS count at any roll", of("tier", vec![tier("Tier 1", 1.), tier("Tier 2", 2.), tier("Tier 3", 3.)], cx)))
                 .child(div().flex().flex_wrap().gap(px(4.)).pt(px(3.)).pb(px(5.)).children(kinds)))
-            .child(row(if poe2 { "Corrupted, Sanctified" } else { "Corrupted" }, "", of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Like mine", p.like_mine, Pick::LikeMine(true))], cx)))
+            .child(row(if poe2 { "Corrupted, Sanctified" } else { "Corrupted" }, "Like mine: no corrupted ones, unless yours is", of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Like mine", p.like_mine, Pick::LikeMine(true))], cx)))
             .child(head("Search"))
-            .child(row("Rolls start at", "How far below yours still counts", of("range", vec![range("Exact", 0.), range("10%", 10.), range("20%", 20.), range("Any", 100.)], cx)))
+            .child(row("Rolls start at", "How far below yours still counts, inside its tier", of("range", vec![range("Exact", 0.), range("10%", 10.), range("20%", 20.), range("Whole tier", 100.)], cx)))
             .child(row("Search again after a click", "Off: it waits for Search or Enter", turn("search-again", p.search_again, Pick::SearchAgain(!p.search_again), cx)))
             .child(row("Merchant Only", "", turn("merchant-start", p.merchant_only, Pick::MerchantOnly(!p.merchant_only), cx)))
             .child(row("Currency", "", of("currency", coins, cx)))

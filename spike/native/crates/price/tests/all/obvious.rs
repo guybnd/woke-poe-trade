@@ -37,6 +37,56 @@ fn a_rare_starts_with_its_obvious_mods() {
     }
 }
 
+/// What gear nobody made a list for sells on isn't known: it starts with its best mods, and a cluster jewel with what makes it one.
+#[test]
+fn jewels_start_with_their_best_mods() {
+    for (w, file) in [(&*ONE, "items/rare-cluster-large.txt"), (&*ONE, "items/rare-jewel-cobalt.txt"), (&*TWO, "poe2/RareRubyJewel.txt")] {
+        let best = open(w, file, Start::Best);
+        assert!(!on(&best).is_empty(), "{file}");
+        assert_eq!(on(&open(w, file, Start::Obvious)), on(&best), "{file}");
+        assert!(on(&open(w, file, Start::Nothing)).is_empty(), "{file}");
+    }
+}
+
+/// A sceptre whose mods raised its Spirit: by its own switch, and off with "None".
+#[test]
+fn raised_spirit_is_a_kind_too() {
+    use woke_price::filters::wanted::{Kind, Obvious};
+    let file = "poe2/SpectreIncSpirit.txt";
+    let has = |o: &Open| on(o).contains(&"Spirit: #");
+    assert!(has(&open(&TWO, file, Start::Obvious)) && !has(&open(&TWO, file, Start::Nothing)));
+    let item = woke_core::parse(&TWO.data, &text(file)).unwrap();
+    let mut obvious = Obvious::default();
+    obvious.set(Kind::Spirit, false);
+    let made = create_presets(&TWO.data, &TWO.tables, &item, &Options { start: Start::Obvious, obvious, ..Options::new("Standard") }).unwrap();
+    let preset = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
+    assert!(!has(&Open { w: &TWO, item, preset, edits: Edits::default() }));
+}
+
+/// Other numbers from the settings: not on a row set by hand, and a mod left out has none until it is back.
+#[test]
+fn another_range_leaves_numbers_set_by_hand() {
+    for (w, file) in [(&*ONE, "items/rare-sword-ele-chaos.txt"), (&*TWO, "poe2/RareFocus.txt")] {
+        let made = |range: f64| {
+            let item = woke_core::parse(&w.data, &text(file)).unwrap();
+            let made = create_presets(&w.data, &w.tables, &item, &Options { search_stat_range: range, ..Options::new("Standard") }).unwrap();
+            let preset = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
+            Open { w, item, preset, edits: Edits::default() }
+        };
+        let (was, new, mut o) = (made(10.), made(0.), made(10.));
+        let differ: Vec<usize> = (0..o.preset.stats.len()).filter(|&i| matches!(o.preset.stats[i], FilterOrGroup::Row(_)) && was.min(i) != new.min(i)).collect();
+        let left = *differ.iter().find(|&&i| woke_price::actions::can_exclude(o.row(i))).unwrap();
+        let [hand, other] = *differ.iter().copied().filter(|&i| i != left).take(2).collect::<Vec<_>>() else { panic!("{file}") };
+        if let FilterOrGroup::Row(r) = &mut o.preset.stats[hand] { r.roll.as_mut().unwrap().min = Some(7.) }
+        let id = o.row(left).id;
+        o.panel().toggle_exclude(id);
+        o.panel().numbers_like(&was.preset, &new.preset);
+        assert_eq!((o.min(hand), o.min(other), o.min(left)), (Some(7.), new.min(other), None), "{file}");
+        o.panel().toggle_exclude(id);
+        assert_eq!(o.min(left), new.min(left), "{file}");
+    }
+}
+
 /// Only "like mine" asks for the item's own state. A gem and what a corruption gave stay as they were.
 #[test]
 fn corrupted_and_sanctified_start_off() {

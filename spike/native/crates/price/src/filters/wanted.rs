@@ -265,6 +265,8 @@ fn obvious_only(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup], 
     let weapon = env.item.category.as_ref().is_some_and(ItemCategory::is_weapon);
     let crit = |text: &str| weapon && (text.contains("Critical Strike Chance") || text.contains("Critical Hit Chance"));
     let attributes = |text: &str| ["Strength", "Dexterity", "Intelligence", "Attributes"].iter().any(|w| text.contains(w));
+    // A PoE 1 wand with high added damage is bought to attack with.
+    let attack_wand = |row: &StatFilter| !env.data.is_poe2() && env.item.category == Some(Wand) && row.sources.iter().any(|s| s.modifier.info.tier.is_some_and(|t| t <= tier));
     for row in rows.iter_mut().filter(|r| r.hidden.is_none()) {
         let top = |s: &StatSource| is_top(row, s, tier, Some(list));
         let has_top = || row.sources.iter().any(top);
@@ -279,7 +281,7 @@ fn obvious_only(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup], 
                     if info.generation == Some(woke_core::parser::mods::Generation::Prefix) && info.tier.is_some_and(|t| t <= tier) && !mods.iter().any(|m| std::sync::Arc::ptr_eq(m, &s.modifier)) { mods.push(s.modifier.clone()) }
                 }
                 by.has(Kind::Defences) && mods.len() >= 2
-            } else { (text.ends_with("DPS: #") && by.has(Kind::Dps) && !caster && !row.disabled) || (crit(text) && by.has(Kind::Crit) && has_top()) }
+            } else { (text.ends_with("DPS: #") && by.has(Kind::Dps) && !row.disabled && (!caster || attack_wand(row))) || (crit(text) && by.has(Kind::Crit) && has_top()) }
         }
         else if sells_belt(row) { true }
         else if text.contains("Elemental Resistance") && pseudo { by.has(Kind::Resistances) && !weapon }
