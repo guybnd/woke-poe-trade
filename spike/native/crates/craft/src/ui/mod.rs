@@ -196,6 +196,9 @@ impl CraftWindow {
     pub fn new(at: At, feature: Handle<Craft>, w: &mut Window, cx: &mut Context<Self>) -> CraftWindow {
         let mut rings = feature.watch();
         cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(); cx.notify() }).is_err() { break } }).detach();
+        // The skills mods give have the game's tooltip: their texts are read before one is asked for.
+        let (poe2, read) = (at.poe2, cx.background_executor().clone());
+        cx.spawn(async move |this, cx| { read.spawn(async move { woke_panel::item_tip::warm(poe2) }).await; let _ = this.update(cx, |_, cx| cx.notify()); }).detach();
         let search = cx.new(|cx| Field::new("Search mods or essences…", w, cx));
         let notable = cx.new(|cx| Field::new("Search notables or what they do…", w, cx));
         let heard = vec![

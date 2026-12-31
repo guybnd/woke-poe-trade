@@ -70,10 +70,18 @@ pub(super) fn word_tip(say: Arc<Say>, poe2: bool) -> impl Fn(&mut Window, &mut g
         wrap(view, poe2, cx)
     }
 }
+/// The tooltip of the skill a mod gives, for the whole of its row. None where it gives none, or their texts aren't read yet (`warm`).
+pub fn skill_tip(text: &str, poe2: bool) -> Option<impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static> {
+    // Every row asks in every frame: most are done after a look at their words.
+    if !["Grants ", "rigger", "upported by", "Curse Enemies with"].iter().any(|w| text.contains(w)) { return None }
+    text.split('\n').find_map(|l| super::here::granted(l, poe2)).map(|s| word_tip(Arc::new(Say::Skill(s)), poe2))
+}
 /// A line of a mod outside a tooltip, in the font and colour around it: the game's keywords underlined, each with its meaning on hover.
 pub fn explained(id: impl Into<gpui::ElementId>, text: impl Into<gpui::SharedString>, poe2: bool) -> AnyElement { explained_on(id, text, &[], poe2) }
 /// The same with all of its item's lines, which tell apart skills of one name.
-pub fn explained_on(id: impl Into<gpui::ElementId>, text: impl Into<gpui::SharedString>, item: &[String], poe2: bool) -> AnyElement {
+pub fn explained_on(id: impl Into<gpui::ElementId>, text: impl Into<gpui::SharedString>, item: &[String], poe2: bool) -> AnyElement { explained_in(id, text, vec![], item, poe2) }
+/// The same over a text with colours of its own.
+pub fn explained_in(id: impl Into<gpui::ElementId>, text: impl Into<gpui::SharedString>, inks: Vec<(std::ops::Range<usize>, gpui::HighlightStyle)>, item: &[String], poe2: bool) -> AnyElement {
     let text: gpui::SharedString = text.into();
     let mut said = super::keywords(poe2).said(&text);
     if let Some(s) = super::here::granted_on(&text, item, poe2) && let Some(at) = text.find(&s.name) {
@@ -82,10 +90,10 @@ pub fn explained_on(id: impl Into<gpui::ElementId>, text: impl Into<gpui::Shared
         let i = said.partition_point(|(r, _)| r.start < skill.start);
         said.insert(i, (skill, Arc::new(Say::Skill(s))));
     }
-    if said.is_empty() { return text.into_any_element() }
+    if said.is_empty() { return if inks.is_empty() { text.into_any_element() } else { gpui::StyledText::new(text).with_highlights(inks).into_any_element() } }
     let under = gpui::HighlightStyle { underline: Some(gpui::UnderlineStyle { thickness: px(1.), color: None, wavy: false }), ..Default::default() };
     let ranges: Vec<_> = said.iter().map(|s| s.0.clone()).collect();
-    let words = gpui::StyledText::new(text).with_highlights(ranges.iter().map(|r| (r.clone(), under)));
+    let words = gpui::StyledText::new(text).with_highlights(gpui::combine_highlights(inks, ranges.iter().map(|r| (r.clone(), under))));
     let (layout, places) = (words.layout().clone(), said.clone());
     let places = canvas(move |_, w, _| for (r, say) in &places {
         let (Some(name), Some(from), Some(to)) = (say.name(), layout.position_for_index(r.start), layout.position_for_index(r.end)) else { continue };
