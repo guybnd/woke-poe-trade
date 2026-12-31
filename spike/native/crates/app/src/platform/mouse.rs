@@ -12,7 +12,7 @@ pub(super) fn unhook_mouse() {
     let hook = with(|s| if s.track.is_none() && s.zone.is_none() && !s.touch.live() && !s.lifted.has_ctrl() { s.mouse_hook.take() } else { None });
     if let Some(h) = hook { unsafe { let _ = UnhookWindowsHookEx(h); } }
 }
-/// The check that is tracked takes Alt + wheel.
+/// The check that is tracked takes Alt + wheel. Alt held doesn't hide it then.
 pub(super) static ROLLS: AtomicBool = AtomicBool::new(false);
 /// It's hidden, for a look at the game.
 pub(super) static PEEKS: AtomicBool = AtomicBool::new(false);
@@ -21,7 +21,8 @@ fn turns_rolls(p: POINT, data: u32) -> bool {
     static TURNED: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
     let down = |vk: VIRTUAL_KEY| unsafe { GetAsyncKeyState(vk.0 as i32) } < 0;
     let now = now();
-    if !ROLLS.load(Ordering::SeqCst) || PEEKS.load(Ordering::SeqCst) || !now.focused || now.open || !now.game.is_some_and(|g| g.has(p.x, p.y)) || !down(VK_MENU) || down(VK_CONTROL) { return false }
+    // The dock and the kept tooltips have their own use for it.
+    if !ROLLS.load(Ordering::SeqCst) || catcher::ON.load(Ordering::SeqCst) || PEEKS.load(Ordering::SeqCst) || !now.focused || now.open || !now.game.is_some_and(|g| g.has(p.x, p.y)) || !down(VK_MENU) || down(VK_CONTROL) { return false }
     // Some wheels tell of less than a notch at a time.
     let by = (data >> 16) as i16 as i32;
     let was = TURNED.load(Ordering::Relaxed);

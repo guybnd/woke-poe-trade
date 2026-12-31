@@ -1,1 +1,1 @@
-- Price check: hold Alt and turn the mouse wheel to widen or narrow every ticked roll, as over the Mine button. It works anywhere that nothing else is under the mouse: beside the check, on its empty parts, and over the game while the check's own Alt key is held.
+- Price check: hold Alt and turn the mouse wheel to widen or narrow every ticked roll, as over the Mine button. It works where nothing else is under the mouse: beside the check, on its empty parts, and over the game during a quick check. Holding Alt no longer hides a quick check that has the Mine button.

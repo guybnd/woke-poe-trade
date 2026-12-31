@@ -21,6 +21,7 @@ fn hear_wheel(on: bool) {
 pub(super) fn peek_key(vk: u16, down: bool, right: bool, at: u32) {
     let held = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
     if vk == VK_MENU.0 && down && !right && !held(VK_SHIFT) && !held(VK_CONTROL) {
+        if mouse::ROLLS.load(Ordering::SeqCst) { return }
         if with(|s| s.through.alt(at) && s.peek_timer == 0 && (s.show || s.quiet)) { let t = unsafe { SetTimer(None, TIMER_PEEK, PEEK_AFTER, None) }; with(|s| s.peek_timer = t) }
     } else if down { peek_over() }
     else if vk == VK_MENU.0 { peek_over() }

@@ -309,6 +309,11 @@ impl Panel {
         self.offers_mine.set(true);
         button.on_scroll(cx.listener(|this, e, _, cx| if let Some(up) = woke_ui::text_input::wheel::notch("all-mine", e, cx) { this.widen(up, cx) }))
     }
+    /// "Mine" will be there, before the first drawing: a gem's bar and a map's have other buttons.
+    pub fn will_offer_mine(&self) -> bool {
+        let others = self.as_tooltip() && (self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_farms().is_some());
+        !others && !self.asks_which() && self.roll_words().contains(&super::list::MINE)
+    }
     /// The wheel with Alt held where nothing else is under the mouse: as over "Mine".
     pub fn wheel_beside(&mut self, e: &gpui::ScrollEvent, cx: &mut Context<Self>) {
         if e.modifiers.alt && self.offers_mine.get() && let Some(up) = woke_ui::text_input::wheel::notch("all-mine", e, cx) { self.widen(up, cx) }

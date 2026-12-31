@@ -1109,6 +1109,7 @@ fn alt_and_the_wheel_beside_the_mods_widen_them_all(cx: &mut TestAppContext) {
         let free = |o: &mut Open| point(place(o, "all-Any").left() - px(12.), place(o, "tip-bar").center().y);
         let at = free(&mut o);
         let was = (min(&o, id), max(&o, id));
+        assert!(o.panel.read_with(o.cx, |p, _| p.will_offer_mine() && p.offers_mine.get()), "{game:?}");
         assert_eq!(turn(&mut o, at, false, 1.), was, "{game:?}: without Alt");
         // A wheel that just scrolled goes on scrolling till it rests.
         let rest = || std::thread::sleep(std::time::Duration::from_millis(520));

@@ -9,7 +9,7 @@ impl Overlay {
     }
     /// The check on screen, by its mods.
     pub(super) fn check_seen(&self, cx: &mut Context<Self>) -> Option<Entity<Panel>> {
-        match self.open.as_ref()? { Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), fade: Some(_), .. } if !self.hidden && self.by_itself(cx).is_none() => Some(p.clone()), _ => None }
+        match self.open.as_ref()? { Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), fade: Some(_), .. } if self.by_itself(cx).is_none() => Some(p.clone()), _ => None }
     }
     /// Draws a sample item unseen, so the first real check is as quick as the next.
     pub(super) fn warm(&mut self, game: Game, cx: &mut Context<Self>) -> bool {
@@ -269,7 +269,7 @@ impl Overlay {
         if focus { platform::open_overlay_now() } else if self.pinned {
             self.feel();
         } else {
-            platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), also: self.check_menu, close_px: 40. * self.scale as f64, hold: self.hold(), rolls: self.check_seen(cx).is_some() });
+            platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), also: self.check_menu, close_px: 40. * self.scale as f64, hold: self.hold(), rolls: self.check_seen(cx).is_some_and(|p| p.read(cx).will_offer_mine()) });
         }
         cx.notify();
     }
