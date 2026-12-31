@@ -143,7 +143,7 @@ pub fn siphon(item: &CraftItem, pool: &ModPool, rnd: Random) -> Option<Pressed> 
     for (_, m) in next.mods.iter_mut().enumerate().filter(|m| m.0 != at) { for l in &mut m.lines { *l = improved(l, rnd) } }
     // "The tier of a random modifier on the item will be downgraded" (poe2db). At its lowest: open, taken as staying.
     let was = &item.mods[at];
-    let lower = was.data.as_ref().and_then(|d| pool.all().filter(|m| m.side == d.side && m.family == d.family && m.words == d.words && m.level < d.level).max_by_key(|m| m.level));
+    let lower = was.data.as_ref().and_then(|d| pool.all().filter(|m| m.side == d.side && m.family == d.family && m.words == d.words && m.pool == d.pool && m.level < d.level).max_by_key(|m| m.level));
     if let Some(low) = lower { next.mods[at] = ItemMod { crafted: was.crafted, desecrated: was.desecrated, ..rolled_mod(low, rnd) } }
     let says = if lower.is_some() { format!("{} down to {}", mod_text(was), mod_text(&next.mods[at])) } else { format!("{} stays, at its lowest", mod_text(was)) };
     Some(Pressed { item: next, note: format!("Vaal Siphoner: {says}, the others' numbers up"), odds: format!("Which modifier: 1 in {}", can.len()) })

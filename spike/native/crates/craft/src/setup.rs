@@ -209,7 +209,7 @@ pub fn carry_mods(mods: &[ItemMod], pool: &ModPool, cannot_roll: &[Blocked]) -> 
         let same = |x: &&Arc<CraftMod>| x.side == m.side && x.words == own.words && blocked_by(x, cannot_roll).is_none();
         // The bench's own: where the bench has it for this base too. An essence's: where an essence gives it.
         let all = || { let (rolled, crafted) = if m.crafted && !pool.bench.is_empty() { (None, Some(pool.bench.iter())) } else { (Some(pool.all()), None) }; rolled.into_iter().flatten().chain(crafted.into_iter().flatten()) };
-        let next = all().find(|x| same(x) && x.tier == own.tier).or_else(|| all().find(same)).cloned()
+        let next = all().filter(same).min_by_key(|x| (x.pool != own.pool, x.tier != own.tier)).cloned()
             .or_else(|| pool.essences.iter().any(|e| e.sides.contains(&m.side) && e.words == own.words).then(|| own.clone()));
         match next {
             Some(d) => keep.push(ItemMod { tier: if Arc::ptr_eq(&d, own) { m.tier } else { Some(d.tier) }, data: Some(d), ..m.clone() }),
@@ -240,7 +240,7 @@ pub fn with_rarity(item: &CraftItem, rarity: Rarity) -> (CraftItem, Vec<ItemMod>
     let name = if rarity == Rarity::Rare && item.rarity == Rarity::Rare { &item.name } else { &item.base }.clone();
     let next = CraftItem { rarity, name, ..item.changed(item.pick(|i| stay[i])) };
     // The room one of them gave went with it.
-    if next.extra == item.extra { return (next, gone) }
+    if next.extra() == item.extra() { return (next, gone) }
     let (next, more) = with_rarity(&next, rarity);
     (next, gone.into_iter().chain(more).collect())
 }

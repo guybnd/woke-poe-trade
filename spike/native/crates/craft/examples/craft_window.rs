@@ -118,6 +118,7 @@ fn play(out: PathBuf, poe2: bool, part: Option<&str>) {
     if on("changes") { replaces(&mut p, &rare); corrupts(&mut p, &all); corrupted(&mut p, &rare) }
     if on("bench") && !poe2 { bench(&mut p, &rare, &all) }
     if on("replace") { by_hand(&mut p, &rare); if poe2 { let sword = find(&all, &["Critical", "Attacks per Second", "Rarity: Rare", "{ Prefix"], not); numbers(&mut p, &sword) } }
+    if on("runes") && poe2 { runes(&mut p) }
     if on("skills") { skills(&mut p, poe2, &all) }
     let _ = &p.app;
 }
@@ -130,6 +131,21 @@ fn in_sight(p: &mut Play, words: &str) -> gpui::Bounds<gpui::Pixels> {
     }
     p.r.shot("not-in-sight");
     panic!("{}: {words} never came in sight", p.r.tag)
+}
+/// A rune's modifiers: apart, and among the item's own once it is in.
+fn runes(p: &mut Play) {
+    p.until("bases", |s| s.bases.is_some());
+    p.h.act(Do::Start("Stocky Mitts".into(), 82));
+    p.until("gloves", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Stocky Mitts"));
+    p.h.act(Do::Rarity(woke_craft::item::Rarity::Rare));
+    p.until("rare", |s| s.bench.as_ref().is_some_and(|b| b.item.rarity == woke_craft::item::Rarity::Rare));
+    if p.b().pick.is_some() { p.h.act(Do::LetGo); p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none())); }
+    p.r.shot("rune-out");
+    let rev = p.b().rev;
+    p.h.act(Do::Rune("Katla's Gloom".into()));
+    p.until("the rune", |s| s.bench.as_ref().is_some_and(|b| b.rev != rev));
+    p.r.settle();
+    p.r.shot("rune-in");
 }
 /// A mod that gives a skill shows its tooltip from anywhere on its row, in the lists and on the item; a word of the game's its meaning.
 fn skills(p: &mut Play, poe2: bool, all: &[String]) {

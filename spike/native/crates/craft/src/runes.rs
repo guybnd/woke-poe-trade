@@ -30,6 +30,8 @@ impl Rune {
     }
 }
 
+/// "Can roll Destruction modifiers": Destruction.
+pub fn unlocks(line: &str) -> Option<Str> { re!(r"^Can roll ([0-9A-Za-z_]+) modifiers$").captures(line).map(|c| c[1].into()) }
 pub fn effect_of(lines: &[String]) -> RuneEffect {
     let mut e = RuneEffect::default();
     for l in lines {
@@ -40,7 +42,7 @@ pub fn effect_of(lines: &[String]) -> RuneEffect {
         if let Some(c) = re!(r"^(?i-u:Transforms all )(.+?)(?i-u: modifiers ).*?(?i-u:(?:into|to) equivalent ([0-9A-Za-z_]+) modifiers)").captures(l) {
             e.transform = re!(r", | and ").split(&c[1]).map(|from| (from.trim().to_owned(), c[2].to_owned())).collect();
         }
-        if let Some(c) = re!(r"^Can roll ([0-9A-Za-z_]+) modifiers$").captures(l) { e.unlocks = Some(c[1].into()) }
+        if let Some(to) = unlocks(l) { e.unlocks = Some(to) }
     }
     e
 }

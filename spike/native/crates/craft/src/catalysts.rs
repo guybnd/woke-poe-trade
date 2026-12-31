@@ -69,8 +69,8 @@ impl CraftItem {
     /// The most quality it takes without a Vaal Infuser: a Breach Ring's own implicit makes it more.
     pub fn top_quality(&self) -> i32 {
         let more = self.implicit_rolls.iter().chain(self.mods.iter().flat_map(|m| &m.lines)).filter_map(|l| re!(r"^\+([0-9]+)% to Maximum Quality$").captures(l)).map(|c| n(&c[1]) as i32).sum::<i32>();
-        // Ixchel's Temptation: "Maximum Quality is 200%".
-        let set = self.mods.iter().flat_map(|m| &m.lines).find_map(|l| re!(r"^Maximum Quality is ([0-9]+)%$").captures(l)).map(|c| n(&c[1]) as i32);
+        // Ixchel's Temptation: "Maximum Quality is 200%"; a Legacy of Serle's Grit in a mace: 40%.
+        let set = self.mods.iter().flat_map(|m| &m.lines).chain(self.rune_says()).filter_map(|l| re!(r"^Maximum Quality is ([0-9]+)%$").captures(l)).map(|c| n(&c[1]) as i32).max();
         set.unwrap_or(20) + more
     }
     /// Quality of a type is all it can have: jewellery and jewels.

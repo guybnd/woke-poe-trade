@@ -8,7 +8,8 @@ use crate::harvest::{Harvest, turned, type_word};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Gone, ItemMod, Mark, Marked, Rarity, Veil};
 use crate::metamods::{kept, metamods, sides_text, ways};
-use crate::pool::{CraftMod, Essence, Gen, ModPool, Sides};
+use crate::pool::{CraftMod, Essence, Gen, ModPool};
+use crate::runes::Rune;
 use crate::special::{SpecialData, cultivate, sacrifice, siphon, stealing, stolen, turns};
 use crate::text::{clean, n, pct, re, roll, roll_keep, s, template, wording};
 use crate::{Random, Str, engine};
@@ -332,7 +333,7 @@ pub fn infuse_corrupts(item: &CraftItem) -> f64 { 0.05 * (item.quality - item.to
 fn become_unique(item: &CraftItem, name: &str, extra: &Extra, rnd: Random) -> Option<CraftItem> {
     let i = extra.made?(name)?;
     let mods = i.mods.iter().map(|m| ItemMod { lines: rerolled(m, rnd), ..m.clone() }).collect();
-    Some(CraftItem { mods, level: item.level, quality: item.quality, catalyst: item.catalyst, sockets: item.sockets, runes: item.runes.clone(), rune_lines: item.rune_lines.clone(), rune_sockets: item.rune_sockets, anoints: item.anoints.clone(), ..i })
+    Some(CraftItem { mods, level: item.level, quality: item.quality, catalyst: item.catalyst, sockets: item.sockets, runes: item.runes.clone(), rune_gives: item.rune_gives.clone(), rune_lines: item.rune_lines.clone(), rune_sockets: item.rune_sockets, anoints: item.anoints.clone(), ..i })
 }
 /// The item with its implicits as its only mods, for what rolls those.
 pub fn implicits_only(item: &CraftItem) -> CraftItem { item.with(vec![ItemMod { unique: true, lines: item.implicit_rolls.clone(), ..ItemMod::new(Gen::Prefix) }]) }
@@ -430,7 +431,7 @@ pub fn reforge(item: &CraftItem, pool: &ModPool, forge: Option<&ForgeData>, rnd:
         let got = match mark.kind {
             Mark::Upgrade => {
                 // The same stat one tier up: a family can hold several stats with their own tiers.
-                let better = mk.data.as_ref().and_then(|d| pool.mods.iter().find(|m| m.family == d.family && m.side == mk.side && m.tier == d.tier - 1 && m.words == d.words));
+                let better = mk.data.as_ref().and_then(|d| pool.mods.iter().chain(&pool.unlocked).find(|m| m.family == d.family && m.side == mk.side && m.tier == d.tier - 1 && m.words == d.words && m.pool == d.pool));
                 if better.is_none() { same = true; notes.push(format!("{} was already its best tier", mod_text(&mk))) }
                 Some(better.map_or_else(|| mk.clone(), |b| rolled_mod(b, rnd)))
             }
@@ -647,12 +648,6 @@ fn corrupt(item: &CraftItem, pool: &ModPool, omens: &[Omen], rnd: Random, extra:
     Pressed { item, note, odds }
 }
 
-fn more(has: Option<Sides<i32>>, x: Option<Sides<i32>>) -> Option<Sides<i32>> {
-    let Some(x) = x else { return has };
-    let has = has.unwrap_or_default();
-    Some(Sides { prefix: has.prefix + x.prefix, suffix: has.suffix + x.suffix })
-}
-
 /// An essence on the item: its mod added, and for some, one gone first.
 pub fn press_essence(item: &CraftItem, pool: &ModPool, e: &Essence, a: &Action, omens: &[Omen], rnd: Random) -> Option<Pressed> {
     let out = essence_outcome(item, pool, e, a, omens);
@@ -695,7 +690,7 @@ fn press_emotion(item: &CraftItem, emotion: &Essence, rnd: Random) -> Option<Pre
     let e = add.emotion.as_ref()?;
     let m = ItemMod { name: e.name.clone(), crafted: true, fractured: e.fractured, ..essence_mod(add, add.side, rnd) };
     let note = format!("Removed {}, added {}", mod_text(&item.mods[gone]), mod_text(&m));
-    let mut next = CraftItem { rarity: Rarity::Rare, extra: more(item.extra, e.slots), ..item.without(gone) };
+    let mut next = CraftItem { rarity: Rarity::Rare, ..item.without(gone) };
     next.fractured |= m.fractured;
     next.mods.push(m);
     Some(Pressed { item: next, note, odds: format!("Removed: 1 in {}{}", gones.len(), if emotion.alts().is_empty() { "" } else { " · which of its two: not published" }) })
@@ -714,9 +709,9 @@ pub fn well_choices(item: &CraftItem, pool: &ModPool, veiled: usize) -> Vec<Vec<
     let mut out: Vec<Vec<Arc<CraftMod>>> = pool.bones(otherworldly).filter(|d| free(d) && (lord.is_none() || lord_of(d) == lord)).map(|d| vec![d.clone()]).collect();
     if lord.is_some() { return out }
     let from = out.len();
-    let mut by: HashMap<(&Str, &Str), usize> = HashMap::new();
+    let mut by: HashMap<(&Str, &Str, Option<&Str>), usize> = HashMap::new();
     for m in pool.mods.iter().filter(|m| free(m) && m.level <= item.level) {
-        let at = *by.entry((&m.family, &m.words)).or_insert_with(|| { out.push(vec![]); out.len() - 1 });
+        let at = *by.entry((&m.family, &m.words, m.pool.as_ref())).or_insert_with(|| { out.push(vec![]); out.len() - 1 });
         out[at].push(m.clone());
     }
     for tiers in &mut out[from..] { tiers.sort_by_key(|m| m.tier) }
@@ -793,10 +788,11 @@ pub fn reveal(item: &CraftItem, veiled: usize, picked: &Arc<CraftMod>, rnd: Rand
     next
 }
 
-/// A rune socketed: its name kept, its extra room added.
-pub fn socket(item: &CraftItem, name: &Str, room: Option<Sides<i32>>) -> CraftItem {
-    let mut next = CraftItem { extra: more(item.extra, room), ..item.clone() };
-    next.runes.push(name.clone());
+/// A rune socketed, with all it gives.
+pub fn socket(item: &CraftItem, r: &Rune) -> CraftItem {
+    let mut next = item.clone();
+    next.runes.push(r.name.clone());
+    next.rune_gives.push(r.lines.clone());
     next
 }
 /// Sockets the copy's own runes fill: all it had, as it doesn't say which runes, or how many.

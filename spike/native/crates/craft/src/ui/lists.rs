@@ -180,11 +180,17 @@ fn mod_row(u: &U, list: &List, most: f64, n: usize, r: &Row, scroll: &ScrollHand
         .when(o.state == State::On, |d| d.border_l_3().border_color(UP).bg(gpui::linear_gradient(90., gpui::linear_color_stop(dim(UP, 0.16), 0.), gpui::linear_color_stop(dim(UP, 0.04), 1.))))
         .hover({ let picks = o.state == State::Special || r.addable; move |s| s.bg(if picks { dim(ESSENCE, 0.12) } else { ROW_LIT }) })
         .when(cols.caret, |d| d.child(if many { caret(open) } else { div().flex_none().w(px(13.)) })).children(tier)
-        .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).text_color(if clash { c(0xffb4a8) } else if locked { DIM } else { FG }).child(mod_lines(&o.text)).children(excludes)).child(end)
+        .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).text_color(if clash { c(0xffb4a8) } else if locked { DIM } else { FG }).children(from_rune(u, r)).child(mod_lines(&o.text)).children(excludes)).child(end)
         .map(|d| says(d, &o.text, u.poe2, if o.state == State::Special { Some(format!("Click to pick the {} that adds it", if o.badge == "Alloy" { "alloy" } else { "essence" }).into()) } else { (r.addable && !many).then(|| "Click to add it to the item".into()) }))
         .when(o.state == State::Can, |d| d.on_hover(u.over(|o| &mut o.row, (o.side, o.text.clone()))));
     pale(div().id(SharedString::from(o.key.clone())), r.faded).relative().flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(clash, |d| d.bg(ca(0xc0504a, 0.16)).shadow(vec![shadow(0., 0., 0., 1., c(0xc0504a), true)]))
         .child(ways::asks(u, row_click(u, row, r), asked(u, r))).when(open && many, |d| d.child(tiers(u, r, false))).children(flash(u, &o.key, scroll)).into_any_element()
+}
+/// The rune in it that lets it roll this one.
+fn from_rune(u: &U, r: &Row) -> Option<Stateful<Div>> {
+    let pool = r.of.tiers.first()?.data.pool.clone()?;
+    let rune = u.b.runes.iter().find(|x| x.effect.unlocks.as_ref() == Some(&pool))?;
+    Some(div().placed("rune").flex_none().child(pic(&rune.name, 16., '\u{f3a5}')).tooltip(tip(format!("Can roll because {} is socketed", rune.name))))
 }
 /// What can go in place of a mod of the item, each at its best tier: a click swaps it.
 fn instead(u: &U, g: Gen, at: usize, scroll: &ScrollHandle) -> AnyElement {

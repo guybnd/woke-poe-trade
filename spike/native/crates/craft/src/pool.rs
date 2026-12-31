@@ -4,7 +4,7 @@ use crate::Str;
 use crate::catalysts::Types;
 use crate::crafts::Cost;
 use crate::harvest::Counts;
-use crate::item::ItemMod;
+use crate::item::{CraftItem, ItemMod};
 use crate::text::{RANGE, n, ranges, re, rolled, template, wording};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
@@ -130,7 +130,7 @@ pub fn parts(family: &str) -> Box<[Str]> { if family.is_empty() { [].into() } el
 
 /// A Liquid Emotion's mod (PoE 2): added crafted once a random mod goes.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Emotion { pub name: Str, /** It stays (Potent Liquid Contempt). */ pub fractured: bool, /** The room it gives. */ pub slots: Option<Sides<i32>>, /** The other mods it may add instead. */ pub alts: Vec<Essence> }
+pub struct Emotion { pub name: Str, /** It stays (Potent Liquid Contempt). */ pub fractured: bool, /** The other mods it may add instead. */ pub alts: Vec<Essence> }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Essence {
@@ -168,6 +168,22 @@ fn merge_sides(list: impl Iterator<Item = Essence>) -> Vec<Essence> {
         }
     }
     out
+}
+
+/// How often a mod a rune unlocks comes once it is in: Craft of Exile's numbers (December 2026), on the scale of the
+/// item's own. The game's files have none, and no numbers for the Genesis Tree's: those are as likely.
+fn rune_weight(pool: &str, m: &CraftMod) -> f64 {
+    let (level, has) = (m.level, |all: &[&str]| all.iter().any(|t| m.text.contains(t)));
+    let rare = match pool {
+        "Soul" => true,
+        "Destruction" => return if has(&["Elemental Damage"]) { 250. } else { 500. },
+        "Decay" => has(&["Curse Duration", "Curse Activation"]),
+        "Marksman" => has(&["to Level of all"]) || (level >= 75 && has(&["Critical Hit Chance", "chance to Pierce", "Chain an additional time"])),
+        "Chronomancy" => level >= 78 && !has(&["while Sprinting"]),
+        "Berserking" => level >= 75 && has(&["Damage with Warcries", "effect of Fully Broken Armour"]),
+        _ => return 1.,
+    };
+    if rare { 500. } else { 1000. }
 }
 
 /// One kind of gear's mods ("Helmets_str_int", "Rings"). Its mods are told apart by where they are: `same`.
@@ -224,7 +240,7 @@ impl ModPool {
         mods.extend(gear.into_iter().flat_map(|g| of.influences.iter().filter_map(|i| g.influence.get(influence(*i)))).flatten().map(|m| CraftMod { influence: true, ..row(m, m[5]) }));
         let mut desecrated: Vec<CraftMod> = list(|g| &g.desecrated).map(|m| tiered(m, 5)).collect();
         let mut otherworldly: Vec<CraftMod> = list(|g| &g.otherworldly).map(|m| tiered(m, 5)).collect();
-        let mut unlocked: Vec<CraftMod> = list(|g| &g.pools).map(|m| CraftMod { weight: 1., pool: Some(word(m, 7)), ..tiered(m, 5) }).collect();
+        let mut unlocked: Vec<CraftMod> = list(|g| &g.pools).map(|m| { let (pool, m) = (word(m, 7), tiered(m, 5)); CraftMod { weight: rune_weight(&pool, &m), pool: Some(pool), ..m } }).collect();
         let mut bench: Vec<CraftMod> = gear.and_then(|g| file.file.bench.get(&g.cls)).into_iter().flatten().map(|m| CraftMod { attack: at(m, 7) as u8 & 1 != 0, caster: at(m, 7) as u8 & 2 != 0, cost: file.file.costs[at(m, 8) as usize].clone(), ..tiered(m, 5) }).collect();
         let mut sorted: Vec<Str> = mods.iter().chain(&desecrated).chain(&unlocked).chain(&otherworldly).chain(&bench).map(|m| m.text.clone()).collect::<HashSet<_>>().into_iter().collect();
         sorted.sort_by(|a, b| woke_base::names::by_name(a, b));
@@ -235,6 +251,13 @@ impl ModPool {
         // Alloys ride with the essences: held, used and listed the same way.
         let essences = merge_sides(list(|g| &g.essence).map(|m| essence(m, false)).chain(list(|g| &g.alloy).map(|m| essence(m, true))));
         ModPool { game: file.game, kind: kind.into(), mods: arcs(mods), essences, desecrated: arcs(desecrated), otherworldly: arcs(otherworldly), unlocked: arcs(unlocked), bench: arcs(bench), counts: file.counts.clone() }
+    }
+    /// What this item rolls: the mods its runes unlock are among the others then, one pool and one set of chances.
+    pub fn opened(self: &Arc<ModPool>, item: &CraftItem) -> Arc<ModPool> {
+        let open = item.opens();
+        let (now, shut): (Vec<_>, Vec<_>) = self.unlocked.iter().cloned().partition(|m| m.pool.as_ref().is_some_and(|p| open.contains(p)));
+        if now.is_empty() { return self.clone() }
+        ModPool { game: self.game, kind: self.kind.clone(), mods: self.mods.iter().cloned().chain(now).collect(), essences: self.essences.clone(), desecrated: self.desecrated.clone(), otherworldly: self.otherworldly.clone(), unlocked: shut, bench: self.bench.clone(), counts: self.counts.clone() }.into()
     }
     /// Whether any mod has a known weight (PoE 2's flasks, jewels and charms have none).
     pub fn weighted(&self) -> bool { self.mods.iter().any(|m| m.weight > 0.) }

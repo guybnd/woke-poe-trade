@@ -3,7 +3,7 @@
 //! or Diamond. Basic emotions go on basic jewels, Ancient ones on Time-Lost jewels.
 //! poe2/emotions.json is the game's LiquidEmotionOutcomes table.
 use crate::Str;
-use crate::pool::{Emotion, Essence, Gen, ModPool, Sides};
+use crate::pool::{Emotion, Essence, Gen, ModPool};
 use crate::text::template;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -42,9 +42,8 @@ pub fn emotion_rows(file: &EmotionFile, pool: &ModPool) -> Vec<EmotionRow> {
             let side = if *g == 1 { Gen::Prefix } else { Gen::Suffix };
             // The game's own family; else the jewel's mod of that text; else one of its own.
             let family = own.filter(|f| !f.is_empty()).or_else(|| families.get(&(side, template(text).as_str())).copied()).cloned().unwrap_or_else(|| format!("Emotion: {}|{colour}|{}", e.name, side.word()).into());
-            let slots = match &**text { "+1 Prefix Modifier allowed" => Some(Sides { prefix: 1, suffix: 0 }), "+1 Suffix Modifier allowed" => Some(Sides { prefix: 0, suffix: 1 }), _ => None };
             // Potent Liquid Contempt's mod is fractured as well as crafted (its own text).
-            let emotion = Emotion { name: name.clone(), fractured: e.name.ends_with("Liquid Contempt"), slots, alts: vec![] };
+            let emotion = Emotion { name: name.clone(), fractured: e.name.ends_with("Liquid Contempt"), alts: vec![] };
             Essence { emotion: Some(emotion), ..Essence::new(e.name.clone(), side, family, 1, text.clone()) }
         }).collect();
         EmotionRow { name: e.name.clone(), grade: grade_of(&e.name), adds }

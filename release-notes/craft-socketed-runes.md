@@ -1,0 +1,1 @@
+- Craft (PoE 2): with a rune like Katla's Gloom or Thrud's Might in the item, the modifiers it unlocks are now among the item's own prefixes and suffixes, with their real share of the pool, and orbs roll them too. This works for runes on a copied item as well. A rune that raises the maximum quality counts, and a second desecrated modifier is no longer offered.
