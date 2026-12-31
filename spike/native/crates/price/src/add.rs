@@ -115,8 +115,6 @@ impl Index {
     }
 }
 
-/// Choices the trade site has no such kind of: an id it doesn't know fails the whole search.
-const UNLISTED: [(&str, f64); 1] = [("crafted.stat_3891355829", 1.)];
 /// A line for each choice of a stat. PoE 1 has a stat for each already, but for a Temple's rooms: open is 1.
 fn choices_of(stat: Stat, poe2: bool) -> Vec<Entry> {
     let ids = KINDS.map(|k| ids_of(&stat, k.0));
@@ -135,9 +133,9 @@ fn choices_of(stat: Stat, poe2: bool) -> Vec<Entry> {
         for (kind, ..) in KINDS {
             // Some passives can only be anointed.
             if m.no_explicit == Some(true) && kind != Enchant { continue }
-            let its: Vec<String> = ids[kind as usize].iter().filter(|id| !UNLISTED.contains(&(id.as_str(), value))).cloned().collect();
-            if its.is_empty() { continue }
-            out[i].ids[kind as usize] = its;
+            // An id the trade site doesn't know fails the whole search.
+            if ids[kind as usize].is_empty() || m.lacks.iter().any(|k| k == kind_id(kind)) { continue }
+            out[i].ids[kind as usize] = ids[kind as usize].clone();
             out[i].options[kind as usize].push(value);
         }
     }

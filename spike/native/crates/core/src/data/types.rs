@@ -51,6 +51,9 @@ pub struct StatMatcher {
     /// An "Allocates #" option the trade site lists only as an anoint.
     #[serde(default, rename = "noExplicit", skip_serializing_if = "is_none")]
     pub no_explicit: Option<bool>,
+    /// The kinds the trade site has of the stat but not of this option.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lacks: Vec<String>,
     #[serde(default, skip_serializing_if = "is_none")]
     pub oils: Option<String>,
 }
