@@ -436,3 +436,24 @@ fn a_single_look_reads_essence_labels_when_no_panel_is_there() {
     d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
     assert_eq!((d.count("clear"), d.ask("runeshape-scan-status", json!({}))["running"] == true), (clears + 1, true));
 }
+
+/// Essence Dowsing on the atlas tree, from a player's screen at 1440p; smaller and larger as on other screens.
+#[test]
+fn a_single_look_reads_a_passives_options() {
+    let png = std::fs::read(at("testing/fixtures/screens/atlas-options-essences-1440p.png")).unwrap();
+    for (w, h) in [(2560, 1440), (1920, 1080), (3840, 2160)] {
+        let mut img = image::load_from_memory(&png).unwrap().resize_exact(w, h, image::imageops::FilterType::Triangle).into_rgba8();
+        for p in img.chunks_exact_mut(4) { p.swap(0, 2) }
+        let d = desk(Image { w: w as i32, h: h as i32, data: img.into_raw().into() }, 60_000);
+        d.ask("runeshape-scan-start", json!({ "once": true, "essences": true }));
+        wait("the options", || readings(&d).last().is_some_and(|r| r["kind"] == "options"));
+        let is = readings(&d).last().unwrap().clone();
+        println!("{h}: {is:#}");
+        assert_eq!(is["lines"].as_array().unwrap().len(), 8, "{is}");
+        // They stay while they're there, read no more than once more, and go at a click.
+        nap(400);
+        assert!(d.count("reading") <= 2 && d.count("clear") == 0);
+        d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
+        assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], false);
+    }
+}

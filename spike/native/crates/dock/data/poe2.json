@@ -697,6 +697,18 @@
  },
  "news": [
   {
+   "id": "poe2-atlas-options-alt-q",
+   "since": "2.0.9",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-runeshape-scan",
+   "goto": "panel",
+   "name": "Expedition Solver",
+   "note": "New: Alt + Q on Essence Dowsing or Crystalline Patterns prices the essences of every option",
+   "show": false
+  },
+  {
    "id": "craft-drag",
    "since": "2.0.7",
    "games": [
@@ -1518,15 +1530,15 @@
   }
  ],
  "toolIcons": {
-  "woke-craft": {
-   "name": "",
-   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
-   "fa": "fa-hammer"
-  },
   "woke-runeshape-scan": {
    "name": "",
    "art": "/images/runeshape/power.png",
    "fa": "fa-gem"
+  },
+  "woke-craft": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
+   "fa": "fa-hammer"
   },
   "settings": {
    "name": "",
