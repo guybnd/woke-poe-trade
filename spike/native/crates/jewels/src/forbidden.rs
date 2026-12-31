@@ -52,9 +52,9 @@ pub fn groups<'a>(all: &'a [Notable], class: &str, mine: Option<&str>) -> Vec<Se
     out
 }
 impl Notable {
-    /// The search for one of the two, the cheapest first.
+    /// The search for one of the two, the cheapest first. The site has an id for each notable: as an option's value it finds nothing.
     pub fn query(&self, jewel: Jewel, status: &str) -> Value {
-        json!({ "query": { "status": { "option": status }, "name": jewel.name(), "type": jewel.base(), "stats": [{ "type": "and", "filters": [{ "id": if jewel == Jewel::Flame { &self.flame } else { &self.flesh }, "value": { "option": self.node } }] }] }, "sort": { "price": "asc" } })
+        json!({ "query": { "status": { "option": status }, "name": jewel.name(), "type": jewel.base(), "stats": [{ "type": "and", "filters": [{ "id": format!("{}|{}", if jewel == Jewel::Flame { &self.flame } else { &self.flesh }, self.node) }] }] }, "sort": { "price": "asc" } })
     }
     /// The jewel as if it was copied in the game, for the price check. It reads mods only under a header.
     pub fn text(&self, jewel: Jewel) -> String {
