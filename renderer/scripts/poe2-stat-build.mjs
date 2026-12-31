@@ -455,6 +455,17 @@ function dedupeMatchers (stats) {
   return out
 }
 
+/** The kinds the site has of a stat but not of one of its values: it refuses a search for those. */
+function lacking (list) {
+  const kind = r => r.type === 'augment' ? 'rune' : r.type
+  const kinds = [...new Set(list.map(kind))].sort()
+  const has = new Set(list.map(r => `${kind(r)}|${r.value}`))
+  return value => {
+    const lacks = kinds.filter(k => !has.has(`${k}|${value}`))
+    return lacks.length ? { lacks } : {}
+  }
+}
+
 /** Stats the trade site lists one id per value of. */
 function optionStats (rows, opts) {
   const byHash = new Map()
@@ -485,11 +496,13 @@ function optionStats (rows, opts) {
     // Notables the site lists as an explicit option (Megalomaniac's); 1.0 lists
     // some only as an anoint (enchant) option, which an explicit search never finds.
     const explicitValues = new Set(list.filter(r => r.type === 'explicit').map(r => r.value))
+    const lacks = lacking(list)
     for (const r of list) {
       ;(ids[r.type === 'augment' ? 'rune' : r.type] ??= new Set()).add(r.base)
       const m = { string: r.text, value: r.value }
       if (hash === H.ALLOCATES_NOTABLE && opts.oils?.has(r.value)) m.oils = opts.oils.get(r.value)
       if (hash === H.ALLOCATES_NOTABLE && !explicitValues.has(r.value)) m.noExplicit = true
+      else Object.assign(m, lacks(r.value))
       if (hash === H.UNIQUE_JEWEL_PLUS_LEVEL) m.string = m.string.replace(/\+/g, '')
       const k = JSON.stringify(m)
       if (!seen.has(k)) { seen.add(k); matchers.push(m) }
@@ -531,14 +544,12 @@ function indexOptionStats (rows, byDesc) {
     const ids = {}
     const matchers = []
     const seen = new Set()
-    // Notables the site lists as an explicit option (Megalomaniac's); 1.0 lists
-    // some only as an anoint (enchant) option, which an explicit search never finds.
-    const explicitValues = new Set(list.filter(r => r.type === 'explicit').map(r => r.value))
+    const lacks = lacking(list)
     for (const r of list) {
       ;(ids[r.type === 'augment' ? 'rune' : r.type] ??= new Set()).add(r.base)
       if (seen.has(r.value)) continue
       seen.add(r.value)
-      matchers.push({ string: r.text, value: r.value, advanced: r.text + range })
+      matchers.push({ string: r.text, value: r.value, advanced: r.text + range, ...lacks(r.value) })
     }
     out.push({ ref: own === '#' ? '#' + range : own, id: desc.id, hash: [hash], better: desc.better, matchers, trade: { ids: Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, [...v]])), option: true } })
   }

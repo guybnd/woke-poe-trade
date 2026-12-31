@@ -916,6 +916,7 @@ pub(super) fn atzoatl_rooms(data: &GameData, section: &[String], item: &mut Pars
             negate: None,
             value: None,
             no_explicit: None,
+            lacks: Vec::new(),
             oils: None,
         };
         let roll = Some(Roll {

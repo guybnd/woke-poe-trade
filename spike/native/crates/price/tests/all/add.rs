@@ -70,6 +70,9 @@ fn an_anointment_is_an_amulets_and_sizes_go_by_size() {
     assert_eq!(s.asked(&amulet, "allocates void", None, AddedGroupType::And), json!([{ "type": "and", "filters": [{ "id": "enchant.stat_2954116742|3492", "value": {}, "disabled": false }] }]));
     // Some passives can only be anointed.
     assert_eq!(s.list(&amulet, "allocates despoliation", None).iter().map(|l| l.1).collect::<Vec<_>>(), [AddedModKind::Enchant]);
+    // The site has Ruin as a mod, but not as a fractured one.
+    let ruin = |kind| s.list(&ring, "allocates ruin", Some(kind)).iter().filter(|l| l.0 == "Allocates Ruin").count();
+    assert_eq!((ruin(AddedModKind::Explicit), ruin(AddedModKind::Fractured)), (1, 0));
     // The site has this one, but not as a crafted mod.
     let jewel = |kind| s.list(&ring, "upgrades radius to medium", Some(kind)).len();
     assert_eq!((jewel(AddedModKind::Explicit), jewel(AddedModKind::Crafted)), (1, 0));
