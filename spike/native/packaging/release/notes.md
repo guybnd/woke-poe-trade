@@ -1,6 +1,23 @@
-**Version 2.0.7, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.8, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.7
+### New in 2.0.8
+
+- **Price check, a mod you add yourself** has its tiers too. Its bar shows every tier, and holding Alt lets you click one.
+- **Price check, what is on** is easier to see: the words you search by, such as the rarity, base, class and Corrupted, stand in a bright gold frame instead of on a thin line.
+- **Price check, Mageblood (PoE 2):** its legacies show once, each a line of the belt you click on or off. Under them you pick how many duplicates it has at least, and "Add a legacy" opens the flasks the belt doesn't have.
+- **Craft, skills in modifiers:** a modifier that grants or triggers a skill shows that skill's tooltip when you point at it, in the lists and on the item. In the Bloodforged, Desecrated and rune lists, words such as Chill and Frozen are underlined and say what they mean.
+- **Craft, where modifiers come from:** the Desecrated, rune, Bloodforged and Crafting bench headers show the game's picture of what brings them, and each Bloodforged suffix shows its Bloodvials, with their tooltips.
+
+### Fixed in 2.0.8
+
+- **Price check without signing in:** PoE 2's Mageblood with a repeated legacy and PoE 1's rare maps can be searched now. The trade site refused both as "too complex".
+- **Price check (PoE 1):** Elder, Shaper and Citadel maps find their listings again.
+- **Price check (PoE 2):** an item with a rune that can never be replaced finds itself again. The trade site doesn't count that socket, so the search no longer asks for it.
+- **Jewels (PoE 1):** searching for a Forbidden Flame or Forbidden Flesh finds listings again. The search came back empty for all of them.
+- **Price check, tier buttons** under a number's slider go the same way as the slider, with the highest numbers on the right, and fill the whole width.
+- **Loot filter (PoE 2):** lineage gems sound and look like what they sell for now. They went by prices from a league's first days, so cheap ones like Ailith's Chimes got the Tink and Medved's Felling didn't. Save + Reload once to update your filter.
+
+### New in 2.0.7, if you skipped it
 
 - **Price check, roll ranges** always show, without Alt. A picked mod has a box at each end of a bar, its lower and its upper limit: drag them, scroll over them or type in them. On a rare the bar is every tier of the mod, from the worst to the best. Hold Alt and click a tier to search for it. A limit past the best tier, which takes corruption or a catalyst, is purple.
 - **Price check, from a mod to Craft:** hold Alt and point at a tier beside the item for the mod's tags. A click on one opens Craft with only the mods of that tag.
@@ -15,7 +32,7 @@
 - **Essence monsters (PoE 2):** Alt + Q on an imprisoned monster's label shows what each essence sells for, the total, and whether a Vaal Orb pays on average. The next click puts it away.
 - **Loot filter (PoE 2):** Precursor tablets no longer drop in violet. Every tablet has one stone box that goes from charcoal to ember as its price goes up, the outline shows its mechanic, and the name shows its rarity. Save + Reload once to update your filter.
 
-### Fixed in 2.0.7
+### Fixed in 2.0.7, if you skipped it
 
 - **Price check (PoE 2):** Megalomaniacs, jewels that allocate passives around a keystone or in a ring, and mods that allocate a notable find their listings again. The search came back empty for all of them.
 - **Price check, a max without a min:** Search keeps it, for item level, quality, links and the item's other numbers. It switched them off. A max of 0 is searched too.
