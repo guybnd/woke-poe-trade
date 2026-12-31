@@ -449,7 +449,7 @@ pub fn row_of(env: &Env, calc: &StatCalculated, mut percent: f64) -> Result<Stat
                 row.tag = FilterTag::Variant;
             }
         }
-        if let Some(mechanic) = sources.iter().find_map(|s| s.modifier.info.mechanic) {
+        if let Some(mechanic) = sources.iter().find_map(|s| s.modifier.info.mechanic).filter(|m| *m != ModifierMechanic::Cultivated) {
             row.tag = FilterTag::Mechanic(mechanic);
         }
     }

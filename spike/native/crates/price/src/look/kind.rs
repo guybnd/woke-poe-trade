@@ -4,7 +4,7 @@ use woke_core::parser::modifiers::{ModifierMechanic as M, ModifierType as T};
 use woke_core::parser::mods::Eldritch;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind { Local, Pseudo, Enchant, Implicit, Explicit, Crafted, Fractured, Scourge, Foulborn, Vestigial, Desecrated }
+pub enum Kind { Local, Pseudo, Enchant, Implicit, Explicit, Crafted, Fractured, Scourge, Foulborn, Vestigial, Desecrated, Cultivated }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Section { Property, Enchant, Implicit, Explicit }
@@ -16,7 +16,7 @@ pub struct Look {
     pub label: String,
     /// A picture before the text, from the app's images folder.
     pub icon: Option<&'static str>,
-    /// The red diamond of a corruption implicit.
+    /// A Vaal Orb gave it: its picture stands before the text.
     pub corrupted: bool,
 }
 
@@ -41,6 +41,13 @@ fn icon(tag: FilterTag) -> Option<(&'static str, &'static str)> {
 fn has_source(f: &StatFilter, kind: T) -> bool {
     f.sources.iter().any(|s| s.modifier.info.kind == kind)
 }
+
+fn only_mechanic(f: &StatFilter) -> Option<M> {
+    let [s] = &f.sources[..] else { return None };
+    s.modifier.info.mechanic
+}
+/// A line a Vaal Orb gave: PoE 1's corruption implicits, PoE 2's enchantments.
+pub fn from_vaal(f: &StatFilter) -> bool { f.origin.is_none() && only_mechanic(f) == Some(M::Corruption) }
 
 pub fn look(f: &StatFilter) -> Look {
     let mut out = base_look(f);
@@ -72,9 +79,11 @@ fn base_look(f: &StatFilter) -> Look {
         FilterTag::Type(T::Pseudo) => match f.sources.first().map(|s| s.modifier.info.kind) {
             Some(T::Fractured) => is(Kind::Fractured, "Total, from a fractured modifier"),
             Some(T::Crafted) => is(Kind::Crafted, "Total, from a crafted modifier"),
-            Some(T::Implicit) => is(Kind::Implicit, "Total, from an implicit"),
+            Some(T::Implicit) => Look { corrupted: from_vaal(f), ..is(Kind::Implicit, "Total, from an implicit") },
+            Some(T::Enchant) => Look { corrupted: from_vaal(f), ..is(Kind::Enchant, "Total, from an enchantment") },
             _ => is(Kind::Explicit, "Total, from one modifier"),
         },
+        FilterTag::Type(T::Enchant) if from_vaal(f) => Look { corrupted: true, ..is(Kind::Enchant, "Corruption enchantment") },
         FilterTag::Type(T::Enchant) => is(Kind::Enchant, "Enchant"),
         FilterTag::Type(T::Crafted) => is(Kind::Crafted, "Crafted modifier"),
         FilterTag::Type(T::Fractured) => is(Kind::Fractured, "Fractured modifier"),
@@ -87,6 +96,7 @@ fn base_look(f: &StatFilter) -> Look {
         FilterTag::Mechanic(M::Eldritch) => is(Kind::Implicit, "Eldritch implicit"),
         _ if has_source(f, T::Fractured) => is(Kind::Fractured, "Fractured modifier"),
         _ if has_source(f, T::Crafted) => is(Kind::Crafted, "Crafted modifier"),
+        _ if only_mechanic(f) == Some(M::Cultivated) => is(Kind::Cultivated, "Vaal unique modifier"),
         _ => is(Kind::Explicit, "Explicit modifier"),
     }
 }

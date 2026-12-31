@@ -39,7 +39,7 @@ pub fn read_copy(text: &str, parsed: &ParsedItem, file: &ModFile) -> Result<(Cra
     // PoE 1: a Vaal Orb's implicits show and count like its own.
     let own = implicit_lines(text, false);
     let vaaled = implicit_lines(text, true);
-    if !vaaled.is_empty() { item.implicits = Some([own.clone(), vaaled].concat()) }
+    if !vaaled.is_empty() { item.vaal_implicits = vaaled.len(); item.implicits = Some([own.clone(), vaaled].concat()) }
     let item = item.told();
     let lines = stat_lines(&item, &[]);
     let weapon = weapon_base(text, &lines);

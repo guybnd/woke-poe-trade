@@ -150,8 +150,11 @@ pub struct TipItem {
     pub base: String,
     pub sockets: String,
     pub implicits: Vec<String>,
+    /// How many of those, the first ones, are enchantments.
+    #[serde(skip)]
+    pub enchant_lines: usize,
     pub mods: Vec<String>,
-    /// "fractured", "crafted" or "", one a mod.
+    /// "fractured", "crafted", "cultivated" (PoE 2) or "", one a mod.
     pub mod_kinds: Vec<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quality: Option<f64>,
@@ -207,12 +210,17 @@ pub fn tip_item(item: &Value) -> Option<TipItem> {
         mods(item, "explicitMods").iter().filter(|m| keep(mod_domain(m))).map(mod_text).filter(|t| !t.is_empty()).collect()
     };
     let of = |domain: &'static str| listed(&|d| d == domain);
-    let implicits = [texts("enchantMods"), of("enchant"), texts("implicitMods"), of("implicit")].concat();
+    let enchants = [texts("enchantMods"), of("enchant")].concat();
+    let enchant_lines = enchants.len();
+    let implicits = [enchants, texts("implicitMods"), of("implicit")].concat();
     let fractured = [texts("fracturedMods"), of("fractured")].concat();
-    let plain = [texts("utilityMods"), listed(&|d| !["enchant", "implicit", "fractured", "crafted"].contains(&d))].concat();
+    let is_plain = |m: &&Value| !["enchant", "implicit", "fractured", "crafted"].contains(&mod_domain(m)) && !mod_text(m).is_empty();
+    let own: Vec<&Value> = mods(item, "explicitMods").iter().filter(is_plain).collect();
+    let utility = texts("utilityMods");
+    let plain_kinds: Vec<&str> = std::iter::repeat_n("", utility.len()).chain(own.iter().map(|m| if m.get("flags").is_some_and(|f| on(f, "mutated")) { "cultivated" } else { "" })).collect();
+    let plain = [utility, own.into_iter().map(mod_text).collect()].concat();
     let crafted = [texts("craftedMods"), of("crafted")].concat();
-    let kinds = [("fractured", fractured.len()), ("", plain.len()), ("crafted", crafted.len())];
-    let mod_kinds: Vec<&str> = kinds.into_iter().flat_map(|(k, n)| std::iter::repeat_n(k, n)).collect();
+    let mod_kinds = [vec!["fractured"; fractured.len()], plain_kinds, vec!["crafted"; crafted.len()]].concat();
     let mod_lines = [fractured, plain, crafted].concat();
 
     let props = mods(item, "properties");
@@ -232,6 +240,7 @@ pub fn tip_item(item: &Value) -> Option<TipItem> {
         base: text(item, "typeLine").or_else(|| text(item, "baseType")).unwrap_or("").into(),
         sockets: sockets_text(item),
         implicits,
+        enchant_lines,
         mods: mod_lines,
         mod_kinds,
         quality: number(quality_prop(item)),
