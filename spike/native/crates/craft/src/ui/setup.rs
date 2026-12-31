@@ -7,7 +7,7 @@ use crate::engine::{INFUSED, magic_only};
 use crate::feature::{Bases, Do, State};
 use crate::item::Rarity;
 use crate::setup::{CraftBase, CraftType, Defence};
-use crate::sim::{can_socket, free_sockets};
+use crate::sim::free_sockets;
 use crate::text::s;
 use gpui::{AnyElement, App, Context, Div, Entity, FocusHandle, Focusable, Render, ScrollEvent, SharedString, Stateful, Subscription, UniformListScrollHandle, Window, div, prelude::*, px, relative, uniform_list};
 use std::rc::Rc;
@@ -185,7 +185,7 @@ fn level(u: &U, w: &mut Window, cx: &mut App) -> Vec<AnyElement> {
     vec![
         lab("ilvl").into_any_element(),
         div().placed("ilvl-box").child(typed).on_scroll(turn("ilvl")).tooltip(tip("Type a level, or scroll over it (Shift: 5 at a time)")).into_any_element(),
-        div().placed("ilvl-slider").relative().flex().flex_none().flex_col().w(px(256.)).pb(px(14.)).on_scroll(turn("ilvl-range")).child(div().flex().child(bar)).child(div().absolute().left_0().right_0().bottom_0().h(px(14.)).children(ticks)).into_any_element(),
+        div().placed("ilvl-slider").relative().flex().flex_col().w(px(160.)).flex_grow(1000.).max_w(px(256.)).pb(px(14.)).on_scroll(turn("ilvl-range")).child(div().flex().child(bar)).child(div().absolute().left_0().right_0().bottom_0().h(px(14.)).children(ticks)).into_any_element(),
     ]
 }
 /// The item's own controls in one strip.
@@ -223,13 +223,13 @@ pub fn strip(this: &CraftWindow, u: &U, w: &mut Window, cx: &mut Context<CraftWi
                 .on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("quality", e, cx) { let to = (q + if up { 1 } else { -1 }).clamp(0, most); if to != q { wheel_tell(Do::Quality(to)) } }))
             .children([0, top, past].into_iter().take(if past > top { 3 } else { 2 }).map(|n| chip_button(("quality-set", n as usize), q == n).child(n.to_string()).on_click(u.click(move || Do::Quality(n)))))
     });
-    let sockets = (u.poe2 && !unique && (i.sockets > 0 || (!b.runes.is_empty() && can_socket(&i.class)))).then(|| {
+    let sockets = (!unique && b.sockets).then(|| {
         let (now, full) = (i.sockets, i.sockets - free_sockets(i));
-        div().flex().flex_none().items_center().gap(px(6.)).child(dot()).child(lab("Sockets")).children((0..=b.most_sockets()).map(|n| {
-            let off = i.locked() || n < full;
+        div().flex().flex_none().items_center().gap(px(6.)).child(dot()).child(lab("Sockets")).children((0..=b.most_sockets()).chain(Some(now).filter(|n| *n > b.most_sockets())).map(|n| {
+            let off = n < full;
             chip_button(("sockets-set", n as usize), now == n).child(n.to_string()).when(off, |d| d.opacity(0.5)).when(!off, |d| d.on_click(u.click(move || Do::Sockets(n - now))))
                 .tooltip(tip(if n < full { "Take its runes out first" } else { "How many augment sockets it has. An exceptional base drops with one more than usual: 2, or 3 on body armour and two-handed weapons." }))
-        }))
+        })).child(button("runes").reach().child(pic(super::sockets::PICTURE, 18., '\u{f3a5}')).child("Runes").on_click(u.click(|| Do::View(crate::bench::View::Sockets))))
     });
     let white = b.can_reset && !(i.rarity == Rarity::Normal && !i.corrupted && i.mods.is_empty());
     strip_box().child(spot.mark()).child(pick).child(div().flex().flex_none().gap(px(8.)).px(px(4.)).children(rarities))
