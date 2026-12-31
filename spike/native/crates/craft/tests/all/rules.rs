@@ -288,7 +288,9 @@ fn homogenising() {
 /// An Aldur's rune turns what the item has into the same tier of the other element, once: what comes later stays as it came.
 #[test]
 fn aldurs_runes_turn_once() {
-    use woke_craft::edits::{Comes, add_step, rune_step, unsocket_step};
+    use woke_craft::edits::{Comes, add_step, base_step, rune_step, unsocket_step};
+    use woke_craft::item::{Mark, Marked};
+    use woke_craft::sim::reforge;
     let w = World::load(Game::Poe2);
     let sword = w.white(&w.bases.iter().find(|b| b.category == "One Hand Sword" && b.weapon.is_some()).unwrap().name).unwrap();
     let (pool, mut rnd) = (&sword.base.pool, random(4));
@@ -309,5 +311,36 @@ fn aldurs_runes_turn_once() {
         let more = add_step(&step.item, find(" Fire Damage"), &mut rnd, Comes::default()).item;
         assert!(more.mods[2].lines[0].ends_with(" Fire Damage"));
         assert_eq!(unsocket_step(&step.item, 0).item.mods[0].lines, now.lines);
+        // Onto another base it stays, and an Upgrading Forgemark finds its next tier.
+        let other = w.white(&w.bases.iter().rfind(|b| b.category == "One Hand Sword" && b.name != sword.item.base).unwrap().name).unwrap();
+        let moved = base_step(&step.item, &other.item, &other.base.pool, None);
+        assert!(moved.item.mods.len() == 2 && moved.item.mods[0].lines == now.lines, "{}", moved.note);
+        let best = now.data.as_ref().unwrap();
+        let ladder = step.item.types.ladder(best);
+        assert!(best.tier == 1 && ladder.len() as i32 == best.tiers && ladder[0].text == best.text, "{:?}", ladder.iter().map(|m| (m.tier, &m.text)).collect::<Vec<_>>());
+        let mut low = (*step.item).clone();
+        low.mods[0] = ItemMod { data: Some(ladder[1].clone()), tier: Some(2), mark: Some(Marked { kind: Mark::Upgrade, grade: None, min_level: None, vial: None }), ..low.mods[0].clone() };
+        assert_eq!(reforge(&low, pool, None, &mut rnd).unwrap().item.mods[0].data.as_ref().unwrap().text, best.text);
     }
+}
+
+/// PoE 1: a ring's own "50% increased Suffix Modifier magnitudes" raises every suffix it has, those crafted here too, and stays behind with it.
+#[test]
+fn a_rings_own_raise() {
+    use woke_craft::edits::{Comes, add_step, base_step};
+    let w = World::load(Game::Poe1);
+    let ring = w.white("Helical Ring").unwrap();
+    let fire = ring.base.pool.mods.iter().find(|m| m.side == Gen::Suffix && m.text.ends_with("% to Fire Resistance")).unwrap();
+    let copy = format!("{}{{ Suffix Modifier \"of the Drake\" (Tier: 6) — Elemental, Fire, Resistance — 50% Increased }}\n+20(18-23)% to Fire Resistance\n", ring.base.copy.replace("Rarity: Normal\n", "Rarity: Rare\nDoom Loop\n"));
+    let read = w.read(&copy).unwrap().unwrap().item;
+    assert!(read.mods.len() == 1 && read.raise(&read.mods[0]) == 50 && read.mods[0].more == 0, "{:?}", read.mods);
+    let mut rnd = random(3);
+    let rare = CraftItem { rarity: Rarity::Rare, ..(*ring.item).clone() };
+    let made = add_step(&rare, fire, &mut rnd, Comes::default()).item;
+    let made = CraftItem { mods: made.mods.iter().cloned().chain([ItemMod { side: Gen::Prefix, ..made.mods[0].clone() }]).collect(), ..(*made).clone() };
+    assert_eq!(made.mods.iter().map(|m| made.raise(m)).collect::<Vec<_>>(), [50, 0]);
+    let plain = w.white("Ruby Ring").unwrap();
+    let odd = CraftItem { mods: vec![ItemMod { more: 7, ..made.mods[0].clone() }], ..made.clone() };
+    let moved = base_step(&odd, &plain.item, &plain.base.pool, None).item;
+    assert_eq!(moved.raise(&moved.mods[0]), 0);
 }

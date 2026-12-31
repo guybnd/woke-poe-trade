@@ -23,10 +23,9 @@ pub struct RuneEffect {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rune { pub name: Str, pub group: RuneGroup, /** What it gives on this class, numbers filled in. */ pub lines: Vec<String>, pub effect: RuneEffect }
 impl Rune {
-    /// Every line only changes what the item can roll: no use on a unique. Aldur's transforms are
-    /// kept out: whether they touch a unique's lines isn't known.
+    /// Every line only changes what the item can roll, or goes in a Rare weapon only (Aldur's, by their own text): no use on a unique.
     pub fn craft_only(&self) -> bool {
-        !self.lines.is_empty() && self.lines.iter().all(|l| re!(r"^(?i-u:[0-9]+ (?:Prefix|Suffix) Modifiers? allowed)$|^(?i-u:Can roll [0-9a-z_]+ modifiers)$|^(?i-u:Can have [0-9]+ additional Crafted Modifiers?)$").is_match(l))
+        !self.lines.is_empty() && self.lines.iter().all(|l| re!(r"^(?i-u:[0-9]+ (?:Prefix|Suffix) Modifiers? allowed)$|^(?i-u:Can roll [0-9a-z_]+ modifiers)$|^(?i-u:Can have [0-9]+ additional Crafted Modifiers?)$|^(?:When socketed, )?Transforms all ").is_match(l))
     }
 }
 

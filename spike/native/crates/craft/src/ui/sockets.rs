@@ -28,7 +28,7 @@ fn note(r: &Rune) -> Option<String> {
     if !e.transform.is_empty() {
         let mut from: Vec<&str> = e.transform.keys().map(|k| &**k).collect();
         from.sort();
-        return Some(format!("Turns the {} modifiers it has now to {}; later ones stay", from.join(" and "), e.transform[from[0]]));
+        return Some(format!("Turns the {} modifiers it has now to {}; later ones stay", match &from[..] { [all @ .., last] if !all.is_empty() => format!("{} and {last}", all.join(", ")), _ => from.concat() }, e.transform[from[0]]));
     }
     e.unlocks.as_ref().map(|n| format!("Unlocks {n} modifiers"))
 }

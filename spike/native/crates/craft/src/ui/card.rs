@@ -168,6 +168,7 @@ fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
     // One the lists don't know (an essence's, a new one) has no tiers; its numbers roll in the range its copy gives.
     let data = m.data.clone();
     let mut tiers: Vec<Arc<CraftMod>> = data.as_ref().map_or(vec![], |d| { let words = template(&d.text); let (of, more, any) = if m.crafted && !u.poe2 { (&u.b.pool.bench, None, true) } else { (&u.b.pool.mods, Some(&u.b.pool.unlocked), false) }; of.iter().chain(more.into_iter().flatten()).filter(|x| x.side == m.side && x.pool == d.pool && x.family == d.family && (any || x.level <= i.level) && template(&x.text) == words).cloned().collect() });
+    if tiers.is_empty() && let Some(d) = &data { tiers = i.types.ladder(d); tiers.retain(|x| x.level <= i.level) }
     tiers.sort_by_key(|x| x.tier);
     // A mark, or one not revealed yet, has nothing to change.
     let empty = m.unrevealed || m.mark.as_ref().is_some_and(|k| k.kind != Mark::Upgrade);
@@ -183,7 +184,7 @@ fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
         let act = |how: ModEdit| { let tell = u.tell.clone(); on(move |(), _: &mut Window, _: &mut App| tell(crate::feature::Do::On(rev, Edit::Mod(at, how.clone())))) };
         let chips = div().flex().flex_wrap().items_center().gap(px(3.)).children(tiers.iter().map(|t| {
             let (go, close): (_, gpui::Entity<Popups>) = (act(ModEdit::Tier(t.clone())), inner.clone());
-            chip_button(SharedString::from(format!("tier-{}", t.tier)), data.as_ref().is_some_and(|d| Arc::ptr_eq(t, d))).child(format!("T{}", t.tier)).tooltip(tip(one_line(&t.text))).on_click(move |_, w, cx| { close.update(cx, |p, cx| p.close(cx)); go((), w, cx) })
+            chip_button(SharedString::from(format!("tier-{}", t.tier)), data.as_ref().is_some_and(|d| Arc::ptr_eq(t, d) || (t.tier == d.tier && t.text == d.text))).child(format!("T{}", t.tier)).tooltip(tip(one_line(&t.text))).on_click(move |_, w, cx| { close.update(cx, |p, cx| p.close(cx)); go((), w, cx) })
         }));
         let top = div().flex().flex_col().gap(px(5.)).px(px(6.)).pt(px(4.)).pb(px(6.)).border_b_1().border_color(LINE).child(line(&title))
             .when(tiers.len() > 1, |d| d.child(div().flex().items_start().gap(px(6.)).child(small("Tier:")).child(chips.flex_1())));

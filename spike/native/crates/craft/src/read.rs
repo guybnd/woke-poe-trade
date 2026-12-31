@@ -33,7 +33,6 @@ pub fn read_copy(text: &str, parsed: &ParsedItem, file: &ModFile) -> Result<(Cra
     // One its base can't roll came by another way (a recombinator): still the mod it is.
     if let Some(kind) = item.kind.clone().filter(|_| file.game == Game::Poe1 && item.mods.iter().any(|m| m.data.is_none())) { item = item.matched(&ModPool::wide(&kind, file)) }
     for at in 0..item.mods.len() { if item.mods[at].data.is_none() && let Some(d) = made_by_aldur(&item, &pool, &item.mods[at]) { item.mods[at].data = Some(d) } }
-    let mut item = item.told();
     if takes_anoint(&item.class) { item.anoints = anoint_lines(text) }
     // A corrupted copy's enchantments: two make it twice corrupted.
     if item.game == Game::Poe2 && item.corrupted { let mut e = enchant_lines(text).into_iter(); item.enchant = e.next(); item.enchant2 = e.next() }
@@ -41,6 +40,7 @@ pub fn read_copy(text: &str, parsed: &ParsedItem, file: &ModFile) -> Result<(Cra
     let own = implicit_lines(text, false);
     let vaaled = implicit_lines(text, true);
     if !vaaled.is_empty() { item.implicits = Some([own.clone(), vaaled].concat()) }
+    let item = item.told();
     let lines = stat_lines(&item, &[]);
     let weapon = weapon_base(text, &lines);
     let defence = if weapon.is_some() { None } else { defence_base(text, &lines, item.implicits.clone().unwrap_or(own)) };

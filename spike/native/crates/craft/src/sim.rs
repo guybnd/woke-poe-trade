@@ -428,8 +428,11 @@ pub fn reforge(item: &CraftItem, pool: &ModPool, forge: Option<&ForgeData>, rnd:
             Mark::Upgrade => {
                 // The same stat one tier up: a family can hold several stats with their own tiers.
                 let better = mk.data.as_ref().and_then(|d| pool.mods.iter().chain(&pool.unlocked).find(|m| m.family == d.family && m.side == mk.side && m.tier == d.tier - 1 && m.words == d.words && m.pool == d.pool));
+                // One an Aldur's rune made has its tiers in the runes' table.
+                let turned = || { let d = mk.data.as_ref()?; item.types.ladder(d).into_iter().find(|m| m.tier == d.tier - 1) };
+                let better = better.cloned().or_else(turned);
                 if better.is_none() { same = true; notes.push(format!("{} was already its best tier", mod_text(&mk))) }
-                Some(better.map_or_else(|| mk.clone(), |b| rolled_mod(b, rnd)))
+                Some(better.map_or_else(|| mk.clone(), |b| rolled_mod(&b, rnd)))
             }
             Mark::Blood => {
                 let list: Vec<&Blood> = forge.map_or(&[][..], |f| f.blood(&pool.kind)).iter().filter(|b| b.vials.iter().any(|v| Some(v.as_str()) == mark.vial)).collect();
