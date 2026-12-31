@@ -171,9 +171,9 @@ impl List {
             let Some(&at) = explicit.get(k).filter(|at| had.insert(**at)) else { continue };
             let e = index.entry(&Hit::of(at, Explicit));
             let line = rolled.get(k);
-            let tiers: Vec<Rung> = line.map_or(vec![], |l| l.steps.iter().enumerate().map(|(i, s)| Rung { tier: i + 1, min: s.0, max: s.1 }).collect());
+            let tiers: Vec<Rung> = line.map_or(vec![], |l| l.tiers.iter().enumerate().map(|(i, s)| Rung { tier: i + 1, min: s.0, max: s.1 }).collect());
             let own = Row {
-                range: (!tiers.is_empty()).then(|| (tiers.iter().map(|t| t.min).fold(f64::MAX, f64::min), tiers.iter().map(|t| t.max).fold(0., f64::max))),
+                range: line.map(|l| &l.steps).filter(|s| !s.is_empty()).map(|s| (s.iter().map(|t| t.0).fold(f64::MAX, f64::min), s.iter().map(|t| t.1).fold(0., f64::max))),
                 side: line.map(|l| if l.prefix { 'P' } else { 'S' }), tiers, ..row(Hit::of(at, Explicit), e.stat_ref.clone(), about(&e.stat_ref))
             };
             // The same line, asked for in its own way.

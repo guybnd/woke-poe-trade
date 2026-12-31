@@ -87,7 +87,13 @@ pub struct Step {
 
 /// A line a kind of gear rolls: "#% increased Attack Speed", and what each mod with it gives, best first.
 #[derive(Debug, Clone, PartialEq)]
-pub struct RolledLine { pub template: String, pub prefix: bool, pub steps: Vec<(f64, f64)> }
+pub struct RolledLine {
+    pub template: String,
+    pub prefix: bool,
+    pub steps: Vec<(f64, f64)>,
+    /// The tiers of its plain mod, the best first, as an item with it counts them: no hybrids, no influences.
+    pub tiers: Vec<(f64, f64)>,
+}
 fn near(v: f64) -> f64 { (v * 100.).round() / 100. }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -138,15 +144,31 @@ impl Tiers {
         let Some(class) = self.class_of(item) else { return vec![] };
         let mut out: Vec<RolledLine> = vec![];
         let mut at: std::collections::HashMap<String, usize> = Default::default();
+        /// The tiers of one mod: its family, its side, how many lines it has, and the level and roll of each.
+        struct Rolls<'r> { family: &'r str, prefix: bool, lines: usize, tiers: Vec<(f64, (f64, f64))> }
+        let mut mods: Vec<Vec<Rolls>> = vec![];
         for r in self.rows(class) {
             for l in &r.lines {
                 let n = l.ranges.len() as f64;
                 let step = (!l.ranges.is_empty()).then(|| (near(l.ranges.iter().map(|x| x.0).sum::<f64>() / n), near(l.ranges.iter().map(|x| x.1).sum::<f64>() / n)));
-                let i = *at.entry(l.template.clone()).or_insert_with(|| { out.push(RolledLine { template: l.template.clone(), prefix: r.prefix, steps: vec![] }); out.len() - 1 });
-                if let Some(s) = step.filter(|s| !out[i].steps.contains(s)) { out[i].steps.push(s) }
+                let i = *at.entry(l.template.clone()).or_insert_with(|| { out.push(RolledLine { template: l.template.clone(), prefix: r.prefix, steps: vec![], tiers: vec![] }); mods.push(vec![]); out.len() - 1 });
+                let Some(s) = step else { continue };
+                if !out[i].steps.contains(&s) { out[i].steps.push(s) }
+                match mods[i].iter_mut().find(|m| (m.family, m.prefix, m.lines) == (&*r.family, r.prefix, r.lines.len())) {
+                    Some(m) => m.tiers.push((r.level, s)),
+                    None => mods[i].push(Rolls { family: &r.family, prefix: r.prefix, lines: r.lines.len(), tiers: vec![(r.level, s)] }),
+                }
             }
         }
-        for l in &mut out { l.steps.sort_by(|a, b| b.1.total_cmp(&a.1)) }
+        for (l, mods) in out.iter_mut().zip(mods) {
+            l.steps.sort_by(|a, b| b.1.total_cmp(&a.1));
+            // A plain mod of just this line, and of those the one with the most tiers.
+            let Some(mut m) = mods.into_iter().min_by_key(|m| (m.family.contains(':'), m.lines, std::cmp::Reverse(m.tiers.len()))) else { continue };
+            m.tiers.sort_by(|a, b| b.0.total_cmp(&a.0));
+            // Two at one level share a tier.
+            m.tiers.dedup_by(|a, b| a.0 == b.0);
+            l.tiers = m.tiers.into_iter().map(|t| t.1).collect();
+        }
         out
     }
 

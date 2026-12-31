@@ -88,7 +88,12 @@ impl Panel {
     pub(crate) fn tiers_of(&self, id: LineId, r: &look::reach::Reach) -> Option<Roll> { Roll::tiered(r, &self.past_best(id, r)?) }
     /// What there is past the best tier of a mod.
     fn past_best(&self, id: LineId, r: &look::reach::Reach) -> Option<Vec<More>> {
-        let LineId::Row(row) = id else { return None };
+        let row = match id {
+            LineId::Row(row) => row,
+            // One you added has its tiers, and nothing of this item's to raise it.
+            LineId::Added(_) => return Some(vec![]),
+            _ => return None,
+        };
         let f = self.row(row)?;
         let jewel = self.item.category.as_ref().is_some_and(|c| c.is_jewellery());
         // Only a mod of the item's own can be corrupted or catalysed past its roll: one mod, though PoE 2 searches life

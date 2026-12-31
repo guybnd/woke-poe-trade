@@ -139,6 +139,7 @@ impl Panel {
             ("catalyst", _) => self.turn_catalyst(cx),
             ("fracture", Some(id)) => self.edit(cx, |p| p.turn_fracture(id)),
             ("alt", _) => { self.tooltip.alt = Some(text != "off"); cx.notify() }
+            ("hover-added", _) => { self.tooltip.at = Some(super::tooltip::LineId::Added(0)); cx.notify() }
             ("hover", Some(id)) => { self.tooltip.hover = Some(id); cx.notify() }
             // A least and a most, the most a tenth more.
             ("both", Some(id)) => {

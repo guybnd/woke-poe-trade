@@ -159,6 +159,8 @@ p2-tip-scale | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=max
 p1-tip-scale-alt | poe1 | items/rare-sword-local-phys | 1000 | tooltip | outside | alt | click=increased Attack Speed | hover=increased Attack Speed
 p2-tip-scale-alt | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | alt | click=maximum Mana | hover=maximum Mana
 p1-tip-scale-alt-asked | poe1 | items/rare-sword-local-phys | 1000 | tooltip | outside | click=increased Attack Speed | ask-tier=T4 increased Attack Speed | alt | hover=increased Attack Speed
+p1-tip-scale-added-alt | poe1 | items/rare-eldritch | 1000 | tooltip | outside | find=increased Movement Speed | find-pick=increased Movement Speed | shut-box | alt | hover-added
+p2-tip-scale-added-alt | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | find=to Dexterity | find-pick=to Dexterity | shut-box | alt | hover-added
 p2-tip-scale-asked | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana | ask-tier=T3 maximum Mana
 p2-tip-scale-alt-asked | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana | ask-tier=T3 maximum Mana | alt | hover=maximum Mana
 p2-tip-scale-past | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana | least=maximum Mana
