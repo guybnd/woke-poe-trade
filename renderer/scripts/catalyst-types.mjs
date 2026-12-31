@@ -29,3 +29,18 @@ export function catalystTypes (game) {
     list: () => CATALYST_TYPES[game].map(([type, by]) => [type, [...tags].filter(([, t]) => by.some(x => t.has(x))).map(([text]) => text).sort((a, b) => a - b)])
   }
 }
+
+// Tags no player sees on a copy: they group or bait mods, and each comes with a plain one ("fire_resistance" with "fire").
+const INNER_TAGS = /_herring$|^(?:resource|life_flask|flat_life_regen|vaal|chaos_warband)$|_mod$|_(?:damage|resistance|speed|critical)$/
+
+/**
+ * What each text's mods count as, by the game's own tags: [tag, texts], in the tags' order.
+ * @param {string[]} [also] inner tags to keep
+ */
+export function modTags (also = []) {
+  const tags = new Map()
+  return {
+    add (text, of) { for (const t of of ?? []) if (also.includes(t) || !INNER_TAGS.test(t)) (tags.get(t) ?? tags.set(t, new Set()).get(t)).add(text) },
+    list: () => [...tags].map(([t, l]) => [t, [...l].sort((a, b) => a - b)]).sort((a, b) => a[0].localeCompare(b[0]))
+  }
+}

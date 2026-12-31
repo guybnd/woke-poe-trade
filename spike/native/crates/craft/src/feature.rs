@@ -455,7 +455,7 @@ impl Craft {
         let (_, fresh) = kit.white_of(kit.base(&i.base)?, i.level, &item.influences).ok()?;
         let was = self.ctx(i)?.clone();
         let base = self.bases.entry(key(&item)).or_insert(Base { pool: fresh.pool, ..was }).clone();
-        let item = item.with(i.mods.iter().map(|m| carry_mods(std::slice::from_ref(m), &base.pool, &i.cannot_roll).0.pop().unwrap_or_else(|| m.clone())).collect());
+        let item = item.with(i.mods.iter().map(|m| carry_mods(std::slice::from_ref(m), &base.pool, &i.cannot_roll, &i.types).0.pop().unwrap_or_else(|| m.clone())).collect());
         let named = item.influences.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>().join(" and ");
         let rolls = if i.rarity == Rarity::Magic { (1, 2) } else { (4, 6) };
         let got = if i.rarity == Rarity::Normal { Pressed { item: item.clone(), note: String::new(), odds: String::new() } } else { press(&item, &base.pool.opened(&item), &Action { harvest: None, rolls: Some(rolls), ..a.clone() }, &[], dice, &Extra::default())? };
@@ -745,7 +745,8 @@ impl Craft {
                 let Some(r) = self.brings.as_ref().filter(|_| !i.locked()).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
                 // The buttons' own rules: a second click can come before they are drawn anew.
                 if free_sockets(&i) == 0 && i.sockets >= self.most_sockets() { return false }
-                self.push(rune_step(&i, &r));
+                let Some(pool) = self.ctx(&i).map(|b| b.pool.opened(&i)) else { return false };
+                self.push(rune_step(&i, &pool, &r));
             }
             Do::Sockets(by) => { if i.locked() || by == 0 || free_sockets(&i) + by.min(0) < 0 || (by > 0 && i.sockets + by > self.most_sockets()) { return false } self.push(socket_step(&i, by)) }
             Do::EmptySockets => if i.locked() || i.rune_lines.is_empty() { return false } else { self.push(empty_sockets_step(&i)) },

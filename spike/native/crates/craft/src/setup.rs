@@ -1,6 +1,7 @@
 //! Pick a type, a base and an item level, change the rarity, or start with no item.
 //! A base becomes an item the usual way: a made-up advanced copy of it, white, read
 //! like any other (its defences pick PoE 1's mod list).
+use crate::catalysts::Types;
 use crate::data::InOrder;
 use crate::engine::limits;
 use crate::item::{CraftItem, ItemMod, Mark, Rarity, jewel_kind};
@@ -201,7 +202,7 @@ impl CraftBase {
 
 /// The item's mods that a new base's list has too, and those it can't roll. A mod the data
 /// doesn't know (an essence's, a desecrated one) stays.
-pub fn carry_mods(mods: &[ItemMod], pool: &ModPool, cannot_roll: &[Blocked]) -> (Vec<ItemMod>, Vec<ItemMod>) {
+pub fn carry_mods(mods: &[ItemMod], pool: &ModPool, cannot_roll: &[Blocked], types: &Types) -> (Vec<ItemMod>, Vec<ItemMod>) {
     let (mut keep, mut gone) = (vec![], vec![]);
     for m in mods {
         let Some(own) = m.data.as_ref().filter(|_| !m.unique) else { keep.push(m.clone()); continue };
@@ -210,7 +211,9 @@ pub fn carry_mods(mods: &[ItemMod], pool: &ModPool, cannot_roll: &[Blocked]) -> 
         // The bench's own: where the bench has it for this base too. An essence's: where an essence gives it.
         let all = || { let (rolled, crafted) = if m.crafted && !pool.bench.is_empty() { (None, Some(pool.bench.iter())) } else { (Some(pool.all()), None) }; rolled.into_iter().flatten().chain(crafted.into_iter().flatten()) };
         let next = all().filter(same).min_by_key(|x| (x.pool != own.pool, x.tier != own.tier)).cloned()
-            .or_else(|| pool.essences.iter().any(|e| e.sides.contains(&m.side) && e.words == own.words).then(|| own.clone()));
+            .or_else(|| pool.essences.iter().any(|e| e.sides.contains(&m.side) && e.words == own.words).then(|| own.clone()))
+            // One an Aldur's rune made: where the one it was made from rolls.
+            .or_else(|| types.turned(own, |x| blocked_by(x, cannot_roll).is_none() && pool.all().any(|p| p.side == x.side && p.text == x.text)));
         match next {
             Some(d) => keep.push(ItemMod { tier: if Arc::ptr_eq(&d, own) { m.tier } else { Some(d.tier) }, data: Some(d), ..m.clone() }),
             None => gone.push(m.clone()),

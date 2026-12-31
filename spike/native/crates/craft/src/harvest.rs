@@ -6,6 +6,7 @@ use crate::actions::{Action, Group, Op};
 use crate::item::{CraftItem, ItemMod, Rarity};
 use crate::metamods::kept;
 use crate::pool::{CraftMod, ModPool};
+use crate::text::{template, wording};
 use std::collections::HashMap;
 use std::sync::Arc;
 use woke_core::Game;
@@ -79,21 +80,34 @@ pub fn crafts() -> Vec<Action> {
 
 /// What each modifier counts as ("fire", "life"), and those of one kind in each element.
 #[derive(Debug, Default)]
-pub struct Counts { names: Vec<String>, texts: HashMap<Str, u64>, /** Of what, its element, and whose twin it is. */ turns: Vec<(String, String, String)>, turned: HashMap<Str, Vec<usize>> }
+pub struct Counts { names: Vec<String>, texts: HashMap<Str, u64>, /** By its words: what all those with them share. */ words: HashMap<String, u64>, /** Of what, its element, and whose twin it is. */ turns: Vec<(String, String, String)>, turned: HashMap<Str, Vec<usize>> }
 impl Counts {
     pub fn new(texts: &[Str], tags: &[(String, Vec<usize>)], turns: &[(String, String, String, Vec<usize>)]) -> Counts {
         let mut out = Counts { names: tags.iter().map(|t| t.0.clone()).collect(), turns: turns.iter().map(|t| (t.0.clone(), t.1.clone(), t.2.clone())).collect(), ..Counts::default() };
         for (n, t) in tags.iter().enumerate().take(64) { for at in &t.1 { *out.texts.entry(texts[*at].clone()).or_default() |= 1 << n } }
+        if !tags.is_empty() { for t in texts { let on = out.texts.get(t).copied().unwrap_or(0); out.words.entry(template(t)).and_modify(|w| *w &= on).or_insert(on); } }
         for (n, t) in turns.iter().enumerate() { for at in &t.3 { out.turned.entry(texts[*at].clone()).or_default().push(n) } }
         out
     }
     fn of(&self, m: &CraftMod) -> u64 { self.texts.get(&m.text).copied().unwrap_or(0) }
+    /// A mod on the item: by the data's, else its own lines, else what its copy counts it as.
+    fn has(&self, m: &ItemMod) -> u64 {
+        if m.unrevealed { return 0 }
+        if let Some(d) = &m.data { return self.texts.get(&d.text).or_else(|| self.words.get(&*d.words)).copied().unwrap_or(0) }
+        let words = m.lines.iter().map(|l| wording(l)).collect::<Vec<_>>().join("\n");
+        self.words.get(&words).copied().unwrap_or_else(|| m.tags.iter().fold(0, |n, t| n | self.bit(&t.to_lowercase())))
+    }
+    fn bit(&self, tag: &str) -> u64 { self.names.iter().position(|n| n == tag).map_or(0, |n| 1 << n) }
+    /// Whether a mod on the item counts as this.
+    pub fn marks(&self, m: &ItemMod, tag: &str) -> bool { self.has(m) & self.bit(tag) != 0 }
+    /// The file says nothing of what they count as.
+    pub fn empty(&self) -> bool { self.names.is_empty() }
     /// The file says which modifiers have this one.
     pub fn knows(&self, tag: &str) -> bool { self.names.iter().any(|n| n == tag) }
     pub fn is(&self, m: &CraftMod, tag: &str) -> bool { if tag == INFLUENCE { m.influence } else { self.names.iter().position(|n| n == tag).is_some_and(|n| self.of(m) >> n & 1 == 1) } }
     pub fn share(&self, m: &CraftMod, types: u64) -> bool { self.of(m) & types != 0 }
     /// Every type its modifiers have.
-    pub fn on<'a>(&self, mods: impl IntoIterator<Item = &'a ItemMod>) -> u64 { mods.into_iter().filter_map(|m| m.data.as_deref()).fold(0, |n, m| n | self.of(m)) }
+    pub fn on<'a>(&self, mods: impl IntoIterator<Item = &'a ItemMod>) -> u64 { mods.into_iter().fold(0, |n, m| n | self.has(m)) }
     fn sets(&self, m: &CraftMod) -> &[usize] { self.turned.get(&m.text).map_or(&[], |l| l) }
 }
 /// The other element's modifier Harvest makes of the one at this place, of the same tier or the nearest.

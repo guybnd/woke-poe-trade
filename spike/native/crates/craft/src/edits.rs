@@ -10,7 +10,7 @@ use crate::pool::{CraftMod, ModPool};
 use crate::rolls::set_roll;
 use crate::runes::Rune;
 use crate::setup::{carry_mods, with_rarity};
-use crate::sim::{Step, free_sockets, mark_label, rerolled, rolled_mod, socket};
+use crate::sim::{Step, aldur, free_sockets, mark_label, mod_text, rerolled, rolled_mod, socket};
 use crate::text::{clean, s};
 use std::sync::Arc;
 use woke_core::Game;
@@ -33,7 +33,9 @@ fn texts(list: &[ItemMod]) -> String { list.iter().map(text).collect::<Vec<_>>()
 
 /// Onto another base. `white`: that base, white, `pool`: its mods, `implicits`: its own, when its copy shows a Vaal Orb's.
 pub fn base_step(i: &CraftItem, white: &CraftItem, pool: &ModPool, implicits: Option<&Vec<String>>) -> Step {
-    let (mods, gone) = carry_mods(&i.mods, pool, &white.cannot_roll);
+    let (mods, gone) = carry_mods(&i.mods, pool, &white.cannot_roll, &i.types);
+    // What only its copy told of was the last base's.
+    let mods = mods.into_iter().map(|m| ItemMod { more: 0, ..m }).collect();
     let base = &white.base;
     let mut next = CraftItem { base: base.clone(), class: white.class.clone(), kind: white.kind.clone(), cannot_roll: white.cannot_roll.clone(), base_room: white.base_room, implicit_rolls: white.implicit_rolls.clone(), ..i.changed(mods) };
     if i.name == i.base { next.name = base.clone() }
@@ -197,10 +199,11 @@ fn fit_room(i: CraftItem) -> (CraftItem, Vec<ItemMod>) {
 fn no_room(gone: &[ItemMod]) -> String { if gone.is_empty() { String::new() } else { format!("; no room for {}", texts(gone)) } }
 pub fn socket_step(i: &CraftItem, by: i32) -> Step { step(CraftItem { sockets: i.sockets + by, ..i.clone() }, "Sockets", format!("{} {}: {} now", if by > 0 { "Added" } else { "Took off" }, if by.abs() == 1 { "a socket".into() } else { format!("{} sockets", by.abs()) }, i.sockets + by)) }
 /// A rune in, with a socket for it when none is free.
-pub fn rune_step(i: &CraftItem, r: &Rune) -> Step {
+pub fn rune_step(i: &CraftItem, pool: &ModPool, r: &Rune) -> Step {
     let more = free_sockets(i) == 0;
-    let item = socket(&CraftItem { sockets: i.sockets + more as i32, ..i.clone() }, r);
-    let note = format!("Socketed {}{}: {}", r.name, if more { " in a new socket" } else { "" }, r.lines.join(" / "));
+    let item = socket(&CraftItem { sockets: i.sockets + more as i32, ..i.clone() }, pool, r);
+    let turned: Vec<String> = aldur(i, pool, r).iter().map(|(at, m)| format!("; {} is now {}", clean(&mod_text(&i.mods[*at])), clean(&mod_text(m)))).collect();
+    let note = format!("Socketed {}{}: {}{}", r.name, if more { " in a new socket" } else { "" }, r.lines.join(" / "), turned.concat());
     Step { odds: "A rune always gives this".into(), used: Some(r.name.clone()), ..step(item, "Rune", note) }
 }
 /// One rune out, by its place.

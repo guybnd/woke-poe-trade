@@ -5,6 +5,7 @@
 //   raw.mods.IncreasedLife3 -> { id, domain: 1, gen: 1, level: 16, name: 'Sanguine',
 //     families: ['IncreasedLife'], stats: [{ id, min, max }], spawn: [{ tag, weight }], tags: ['life'], essenceOnly, radius? }
 //   radius: a Time-Lost jewel mod's 'small' or 'notable' passives in radius.
+//   raw.turns: [fire, cold, lightning, chaos] mod ids, one mod in each element (null: none), for Aldur's runes
 //   raw.radiusWording.notable -> 'Notable Passive Skills in Radius also grant {0}'
 //
 // PoE 2's spawn weights are placeholders: GGG ships 1 for "can roll here" and
@@ -38,7 +39,7 @@ export const SUFFIX = 2
 /** @param game openGame('poe2') */
 export async function poe2Mods (game) {
   if (game.game !== 'poe2') throw new Error('poe2Mods: PoE 2 only')
-  const [mods, stats, tags, families, bases, classes, essences, essenceMods, essenceTargets, clientStrings, needs, statText] = await Promise.all([
+  const [mods, stats, tags, families, bases, classes, essences, essenceMods, essenceTargets, clientStrings, needs, conversions, statText] = await Promise.all([
     game.table('Mods', ['Id', 'Level', 'Domain', 'Name', 'GenerationType', 'Families', 'SpawnWeight_Tags', 'SpawnWeight_Values', 'IsUnscalable', 'RadiusJewelType', 'ImplicitTags',
       ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`Stat${k}`, `Stat${k}Value`])]),
     game.table('Stats', ['Id']),
@@ -51,6 +52,8 @@ export async function poe2Mods (game) {
     game.table('EssenceTargetItemCategories', ['Id', 'ItemClasses']),
     game.table('ClientStrings', ['Id', 'Text']),
     game.table('AttributeRequirements', ['BaseItemType', 'ReqStr', 'ReqDex', 'ReqInt']),
+    // What Aldur's runes turn a mod into, by element. No community name for it: found by the mods it points at.
+    game.table('Expedition2ElementalModConversions', ['Fire', 'Cold', 'Lightning', 'Chaos']),
     game.text('data/statdescriptions/stat_descriptions.csd')
   ])
 
@@ -138,5 +141,7 @@ export async function poe2Mods (game) {
   }
   const radiusWording = { small: cs('ModStatJewelAddToSmall'), notable: cs('ModStatJewelAddToNotable') }
 
-  return { mods: outMods, bases: baseItems, essences: essenceList, radiusWording, stat_translations: parseStatDescriptions(statText) }
+  const turns = conversions.map(c => [c.Fire, c.Cold, c.Lightning, c.Chaos].map(k => mods[k]?.Id ?? null))
+
+  return { mods: outMods, bases: baseItems, essences: essenceList, turns, radiusWording, stat_translations: parseStatDescriptions(statText) }
 }

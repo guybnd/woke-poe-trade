@@ -14,7 +14,7 @@ use crate::focus::{Part, focus_of, lit_by, own_list};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Mark, Rarity};
 use crate::kit::Brings;
-use crate::numbers::{Numbers, stat_lines, transforms};
+use crate::numbers::{Numbers, stat_lines};
 use crate::pool::{Essence, Gen, ModPool, Sides};
 use crate::rail::{Place, grade_mark, graded, grades, place, places, told};
 use crate::read::Base;
@@ -23,7 +23,6 @@ use crate::runes::Rune;
 use crate::sim::{Blood, SURE, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
 use crate::special::SpecialData;
 use crate::weapon::implicit_lines;
-use std::collections::HashMap;
 use std::sync::Arc;
 use woke_base::names::by_name;
 
@@ -84,7 +83,7 @@ impl Bench {
     pub fn whose(&self, m: &Arc<crate::pool::CraftMod>) -> &'static str { if is_normal(&self.pool, std::slice::from_ref(m)) { "Normal" } else if self.pool.is_otherworldly(m) { OTHERWORLDLY } else { lord_of(m).unwrap_or("Abyss") } }
     /// The most sockets it can be given: 3, or what its copy had.
     pub fn most_sockets(&self) -> i32 { self.steps[0].item.sockets.max(crate::edits::MAX_SOCKETS) }
-    pub fn numbers(&self, i: &CraftItem, more: Option<&Rune>) -> Numbers { self.base.numbers.with(i, &stat_lines(i, &self.runes, more)) }
+    pub fn numbers(&self, i: &CraftItem) -> Numbers { self.base.numbers.with(i, &stat_lines(i, &self.runes)) }
     pub fn stacked(&self) -> bool { self.item.rarity == Rarity::Unique }
     /// The bone its desecrated mods come from: the one in hand, or the one for this kind of gear.
     pub fn bone(&self) -> &str {
@@ -119,8 +118,6 @@ pub struct Bench {
     pub numbers: Numbers,
     pub numbers_before: Numbers,
     pub numbers_bare: Numbers,
-    /// What the runes in it turn its mods into.
-    pub transform: HashMap<String, String>,
     pub implicits: Vec<String>,
     /// It has a white item to go back to.
     pub can_reset: bool,
@@ -355,12 +352,11 @@ impl Bench {
             };
             Well { text, left: i.mods.iter().filter(|m| m.unrevealed).count(), any: !from.is_empty(), shown: f.well }
         });
-        let numbers = |i: &CraftItem| f.base.numbers.with(i, &stat_lines(i, &runes, None));
+        let numbers = |i: &CraftItem| f.base.numbers.with(i, &stat_lines(i, &runes));
 
         Bench {
             rev: f.rev, run: f.run, steps: f.steps.to_vec(), at: f.at,
             numbers: numbers(i), numbers_before: f.before.as_deref().map(numbers).unwrap_or_default(), numbers_bare: f.base.numbers.bare(),
-            transform: transforms(&i.runes, &runes),
             implicits: i.implicits.clone().unwrap_or_else(|| implicit_lines(&f.base.copy, false)).iter().map(|l| raised(l, i.raise_line(l))).collect(),
             can_reset: f.can_reset, has_quality: f.base.numbers.weapon.is_some() || f.base.numbers.defence.is_some(),
             can_use: op != Some(Op::Bench) && out.as_ref().is_some_and(|o| usable(i, &o.action, o)),

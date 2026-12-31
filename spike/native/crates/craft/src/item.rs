@@ -41,6 +41,10 @@ pub struct ItemMod {
     pub unscalable: bool,
     /// The catalyst type its copy shows it raised by ("— 20% Increased").
     pub typed: Option<&'static str>,
+    /// What its copy says it's raised by in all, until that is worked out (`CraftItem::told`).
+    pub heading: Option<i32>,
+    /// How much more its copy shows it raised by than the item's own lines and quality tell, in %.
+    pub more: i32,
     /// Picked to stay for this press ("1 Prefix Modifier cannot be changed").
     pub stays: bool,
     pub fractured: bool,
@@ -58,7 +62,7 @@ pub struct ItemMod {
 }
 impl ItemMod {
     pub fn new(side: Gen) -> ItemMod {
-        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], unscalable: false, typed: None, stays: false, fractured: false, crafted: false, desecrated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
+        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], unscalable: false, typed: None, heading: None, more: 0, stays: false, fractured: false, crafted: false, desecrated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
     }
 }
 
@@ -211,10 +215,10 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
     let mut mods = read_mods(text);
     let quality = at(re!(r"(?m)^Quality(?: \([^)\n]+ Modifiers\))?: \+([0-9]+)%"), text).map_or(0, |q| n(q) as i32);
     let catalyst = at(re!(r"(?m)^Quality \(([^)\n]+) Modifiers\): \+"), text).and_then(|w| typed(game, w));
-    // "Attack — 20% Increased": raised by this quality. (Another number has more behind it than that.)
+    // "Attack — 20% Increased": raised by its quality, by its other mods, or both.
     for m in &mut mods {
         let Some((tag, by)) = m.tags.last().and_then(|t| re!(r"^(?:(.*) [—-] )?([0-9]+)% Increased$").captures(t)).map(|c| (c.get(1).map(|t| t.as_str().to_owned()), n(&c[2]) as i32)) else { continue };
-        if by == quality { m.typed = catalyst }
+        m.heading = Some(by);
         m.tags.pop();
         m.tags.extend(tag);
     }

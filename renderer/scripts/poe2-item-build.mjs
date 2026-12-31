@@ -13,7 +13,7 @@
 import { STATIC_SKIPPED } from '../../scripts/poe2-trade-sync.mjs'
 
 // What a rune or soul core's category names, as item classes.
-const MARTIAL = ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff']
+const MARTIAL = ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff', 'TrapTool']
 const CASTER = ['Staff', 'Wand']
 const ARMOUR_CLASSES = { 'Body Armour': 1, Boots: 1, Gloves: 1, Helmet: 1, Shield: 1, Buckler: 1, Focus: 1 }
 const ARMOUR = ['Helmet', 'Body Armour', 'Boots', 'Gloves', 'Buckler', 'Focus', 'Shield']

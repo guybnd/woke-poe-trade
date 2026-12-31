@@ -2,10 +2,12 @@
 //! the modifiers of that type. A type is worded as the copy has it: "Quality (Mana Modifiers): +20%".
 use crate::Str;
 use crate::actions::{Action, Omen};
+use crate::harvest::Counts;
 use crate::item::{CraftItem, ItemMod, Rarity};
 use crate::pool::{CraftMod, Gen};
-use crate::text::{RANGE, decimals, n, re, template, wording};
+use crate::text::{RANGE, clean, decimals, n, re, template, wording};
 use std::collections::HashMap;
+use std::sync::Arc;
 use woke_core::Game;
 use woke_core::parser::mods::incr_roll;
 use woke_net::js::num;
@@ -29,17 +31,44 @@ pub fn typed(game: Game, word: &str) -> Option<&'static str> { all(game).iter().
 
 /// Which types each modifier counts as, from the mod file.
 #[derive(Debug, Default)]
-pub struct Types { /** By its text, ranges and all: every one the file has. */ texts: HashMap<Str, Vec<&'static str>>, /** By its words ("# to maximum Life"): the types all those with them share. */ words: HashMap<String, Vec<&'static str>> }
+pub struct Types { /** By its text, ranges and all: every one the file has. */ texts: HashMap<Str, Vec<&'static str>>, /** By its words ("# to maximum Life"): the types all those with them share. */ words: HashMap<String, Vec<&'static str>>,
+    /** What each counts as in the game's own words, finer than a catalyst's. */ pub counts: Arc<Counts>,
+    /** PoE 2: a modifier in fire, cold, lightning and chaos, for Aldur's runes. */ pub elements: Vec<[Option<CraftMod>; 4]> }
 impl Types {
-    pub fn new(game: Game, texts: &[Str], types: &[(String, Vec<usize>)]) -> Types {
+    pub fn new(game: Game, texts: &[Str], types: &[(String, Vec<usize>)], counts: Arc<Counts>, elements: Vec<[Option<CraftMod>; 4]>) -> Types {
         let mut of: Vec<Vec<&'static str>> = vec![vec![]; texts.len()];
         for (word, list) in types { if let Some(word) = typed(game, word) { for t in list { of[*t].push(word) } } }
         let mut words: HashMap<String, Vec<&'static str>> = HashMap::new();
         for (t, l) in texts.iter().zip(&of) { words.entry(template(t)).and_modify(|w| w.retain(|x| l.contains(x))).or_insert_with(|| l.clone()); }
-        Types { texts: texts.iter().cloned().zip(of).collect(), words }
+        Types { texts: texts.iter().cloned().zip(of).collect(), words, counts, elements }
     }
     pub fn of(&self, m: &CraftMod, word: &str) -> bool {
         by_side(word, Some(m.side)).unwrap_or_else(|| self.texts.get(&m.text).or_else(|| self.words.get(&*m.words)).is_some_and(|l| l.contains(&word)))
+    }
+    /// The tiers of a modifier this gear can't roll (one an Aldur's rune made), the best first; none for one no rune makes.
+    pub fn ladder(&self, d: &CraftMod) -> Vec<Arc<CraftMod>> {
+        for k in 0..4 {
+            let row = |at: usize| self.elements.get(at).and_then(|e| e[k].as_ref()).filter(|x| x.side == d.side && x.family == d.family && x.words == d.words);
+            let Some(at) = (0..self.elements.len()).find(|&at| row(at).is_some_and(|x| x.text == d.text && x.name == d.name && x.level == d.level)) else { continue };
+            // One kind of gear's tiers follow each other in the table, the lowest first.
+            let up = |a: usize| a > 0 && matches!((row(a - 1), row(a)), (Some(x), Some(y)) if x.level <= y.level);
+            let (mut from, mut to) = (at, at);
+            while up(from) { from -= 1 }
+            while up(to + 1) { to += 1 }
+            let mut out: Vec<&CraftMod> = (from..=to).rev().filter_map(row).collect();
+            out.dedup_by_key(|x| x.level);
+            let own = out.iter().position(|x| x.level == d.level).unwrap_or(0) as i32;
+            return out.into_iter().zip(0..).map(|(x, n)| { let mut x = x.clone(); (x.tier, x.tiers) = (d.tier + n - own, d.tiers); Arc::new(x) }).filter(|x| x.tier > 0).collect();
+        }
+        vec![]
+    }
+    /// What such a modifier is on the gear of this pool: known there by the one a rune makes it from.
+    pub fn turned(&self, d: &CraftMod, rolls: impl Fn(&CraftMod) -> bool) -> Option<Arc<CraftMod>> {
+        let of = self.elements.iter().flat_map(|e| (0..4).filter_map(move |k| Some((e[k].as_ref()?, e, k)))).filter(|(x, ..)| x.side == d.side && x.words == d.words);
+        let (x, ..) = of.filter(|(_, e, k)| (0..4).any(|j| j != *k && e[j].as_ref().is_some_and(&rolls))).min_by_key(|(x, ..)| (x.name != d.name, x.level != d.level, x.text != d.text))?;
+        let mut x = x.clone();
+        (x.tier, x.tiers) = (d.tier, d.tiers);
+        Some(Arc::new(x))
     }
     /// A mod on the item: by the data's, else its own lines, else what its copy counts it as.
     fn on(&self, m: &ItemMod, word: &'static str) -> bool {
@@ -56,14 +85,60 @@ impl Types {
         self.words.get(&w).map_or_else(|| w.split(' ').any(|x| x == word), |l| l.contains(&word))
     }
 }
+/// Which mods a line of the item's raises.
+enum Raises { All, Side(Gen), Desecrated, Tag(String) }
+impl Raises {
+    fn fits(&self, m: &ItemMod, counts: &Counts) -> bool { match self { Raises::All => true, Raises::Side(g) => !m.unique && m.side == *g, Raises::Desecrated => m.desecrated, Raises::Tag(t) => counts.marks(m, t) } }
+}
+/// "13% increased Explicit Physical Modifier magnitudes", "51% increased Effect of Suffixes", a Helical Ring's "50% increased Suffix Modifier magnitudes": how much, and what.
+fn raiser(line: &str) -> Option<(i32, Raises)> {
+    if !line.contains("Modifier magnitudes") && !line.contains("Effect of ") { return None }
+    let line = clean(line);
+    let c = re!(r"^([0-9]+)% (increased|reduced) (?:(Explicit(?: ([A-Za-z ]+))?|Desecrated|(Prefix|Suffix)) Modifier magnitudes|Effect of (Prefix|Suffix)es)$").captures(&line)?;
+    let by = n(&c[1]) as i32 * if &c[2] == "reduced" { -1 } else { 1 };
+    let what = match (c.get(5).or(c.get(6)).map(|s| s.as_str()), c.get(4)) {
+        (Some("Prefix"), _) => Raises::Side(Gen::Prefix),
+        (Some(_), _) => Raises::Side(Gen::Suffix),
+        (_, Some(t)) => Raises::Tag(match t.as_str() { "Defence" => "defences".into(), t => t.to_lowercase().replace(' ', "_") }),
+        _ if &c[3] == "Desecrated" => Raises::Desecrated,
+        _ => Raises::All,
+    };
+    Some((by, what))
+}
 /// The types that go by a mod's side alone (PoE 1); none for any other.
 fn by_side(word: &str, side: Option<Gen>) -> Option<bool> { match word { PREFIX => Some(side == Some(Gen::Prefix)), SUFFIX => Some(side == Some(Gen::Suffix)), _ => None } }
 /// What a copy's heading says of a mod of this type.
 fn tags(word: &'static str) -> Vec<&'static str> { match word { "Life and Mana" => vec!["Life", "Mana"], "Defence" | "Armour, Evasion and Energy Shield" => vec!["Defences"], w => vec![w] } }
 
 impl CraftItem {
+    /// How much this mod is raised, in %: by the item's catalyst quality, by its other mods, and by what only its copy tells of.
+    pub fn raise(&self, m: &ItemMod) -> i32 { if m.unscalable { 0 } else { self.by_catalyst(m) + self.by_mods(m).iter().map(|x| x.1).sum::<i32>() + m.more } }
+    /// The same in words.
+    pub fn raised_by(&self, m: &ItemMod) -> String {
+        let mut by: Vec<String> = self.by_mods(m).into_iter().map(|x| x.0).collect();
+        let quality = self.by_catalyst(m);
+        if quality > 0 { by.insert(0, format!("{quality}% {} quality", self.catalyst.unwrap_or(""))) }
+        if m.more > 0 { by.push(format!("{}% more in its copy", m.more)) }
+        format!("Raised by: {}", by.join(" · "))
+    }
+    /// The item's lines that raise this mod ("13% increased Explicit Physical Modifier magnitudes"), and by how much: they add up.
+    fn by_mods(&self, m: &ItemMod) -> Vec<(String, i32)> {
+        if m.unscalable || m.unrevealed || m.lines.iter().any(|l| raiser(l).is_some()) { return vec![] }
+        let all = self.mods.iter().filter(|x| !x.unrevealed).flat_map(|x| &x.lines).chain(self.rune_says()).chain(self.implicits.as_ref().unwrap_or(&self.implicit_rolls));
+        all.filter_map(|l| { let (by, what) = raiser(l)?; what.fits(m, &self.types.counts).then(|| (clean(l), by)) }).collect()
+    }
+    /// What its copy says raises its mods ("— 51% Increased") past what we can tell from its own lines.
+    pub(crate) fn told(mut self) -> CraftItem {
+        for at in 0..self.mods.len() {
+            let Some(by) = self.mods[at].heading.take() else { continue };
+            let known: i32 = self.by_mods(&self.mods[at]).iter().map(|x| x.1).sum();
+            if self.quality > 0 && by - known == self.quality { self.mods[at].typed = self.catalyst }
+            self.mods[at].more = (by - self.raise(&self.mods[at])).max(0);
+        }
+        self
+    }
     /// How much its catalyst quality raises this mod, in %; 0 when it isn't of the type.
-    pub fn raise(&self, m: &ItemMod) -> i32 { self.catalyst.filter(|w| self.types.on(m, w)).map_or(0, |_| self.quality) }
+    pub fn by_catalyst(&self, m: &ItemMod) -> i32 { self.catalyst.filter(|w| self.types.on(m, w)).map_or(0, |_| self.quality) }
     /// The same for one of its implicits.
     pub fn raise_line(&self, line: &str) -> i32 { self.catalyst.filter(|w| self.types.line(line, w)).map_or(0, |_| self.quality) }
     /// The most quality it takes without a Vaal Infuser: a Breach Ring's own implicit makes it more.

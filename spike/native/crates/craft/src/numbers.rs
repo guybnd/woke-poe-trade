@@ -5,10 +5,8 @@ use crate::defence::{DefenceBase, Defences};
 use crate::divine::{Total, line_totals};
 use crate::item::{CraftItem, ItemMod};
 use crate::runes::Rune;
-use crate::sim::transform;
 use crate::text::clean;
 use crate::weapon::{WeaponBase, WeaponStats};
-use std::collections::HashMap;
 use woke_core::Game;
 
 /// What a base brings beyond its mods; at most one of the two.
@@ -17,19 +15,13 @@ pub struct BaseNumbers { pub weapon: Option<WeaponBase>, pub defence: Option<Def
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Numbers { pub weapon: Option<WeaponStats>, pub defence: Option<Defences> }
 
-/// What its runes turn into what ("Fire" into "Lightning").
-pub fn transforms<'a>(names: impl IntoIterator<Item = &'a crate::Str>, runes: &[Rune]) -> HashMap<String, String> {
-    names.into_iter().filter_map(|n| runes.iter().find(|r| r.name == *n)).flat_map(|r| r.effect.transform.clone()).collect()
-}
-/// Every line that counts on the item; `more`: a rune's, as if it were in it too.
-pub fn stat_lines(item: &CraftItem, runes: &[Rune], more: Option<&Rune>) -> Vec<String> {
-    let mut to = transforms(&item.runes, runes);
-    if let Some(r) = more { to.extend(r.effect.transform.clone()) }
+/// Every line that counts on the item.
+pub fn stat_lines(item: &CraftItem, runes: &[Rune]) -> Vec<String> {
     // A ring's Evasion on a Grasping Mail is the player's, though it reads as the armour's own.
     let worn = |m: &ItemMod| item.game == Game::Poe2 && &*item.class == "Body Armours" && m.data.as_ref().is_some_and(|d| &*d.family == "IncreasedEvasionRating");
-    let mods = item.mods.iter().filter(|m| !m.unrevealed && !worn(m)).flat_map(|m| { let by = item.raise(m); m.lines.iter().map(move |l| raised(l, by)) }).map(|l| transform(&clean(&l), &to));
+    let mods = item.mods.iter().filter(|m| !m.unrevealed && !worn(m)).flat_map(|m| { let by = item.raise(m); m.lines.iter().map(move |l| raised(l, by)) }).map(|l| clean(&l));
     let enchants = item.enchant.iter().chain(&item.enchant2).filter(|l| !l.is_empty()).flat_map(|l| l.split('\n').map(clean));
-    let socketed = item.runes.iter().filter_map(|n| runes.iter().find(|r| r.name == *n)).chain(more).flat_map(|r| r.lines.iter().cloned());
+    let socketed = item.runes.iter().filter_map(|n| runes.iter().find(|r| r.name == *n)).flat_map(|r| r.lines.iter().cloned());
     mods.chain(item.rune_lines.iter().cloned()).chain(enchants).chain(socketed).collect()
 }
 impl BaseNumbers {
@@ -54,7 +46,7 @@ impl BaseNumbers {
     }
     /// The totals the Divine view follows.
     pub fn totals(&self, item: &CraftItem, runes: &[Rune]) -> Vec<Total> {
-        let lines = stat_lines(item, runes, None);
+        let lines = stat_lines(item, runes);
         let now = self.with(item, &lines);
         let mut out = vec![];
         if let Some(w) = now.weapon { out.extend([("pdps", "Physical DPS", w.pdps), ("edps", "Elemental DPS", w.edps + w.cdps), ("dps", "Total DPS", w.dps)]) }

@@ -146,6 +146,34 @@ fn runes(p: &mut Play) {
     p.until("the rune", |s| s.bench.as_ref().is_some_and(|b| b.rev != rev));
     p.r.settle();
     p.r.shot("rune-in");
+    // A listed sword whose rune's modifier raises the others; then an Aldur's rune in it.
+    let listed: Vec<Value> = serde_json::from_str(include_str!("../tests/all/listed.json")).unwrap();
+    let sword = listed.iter().find(|l| l["base"] == "Greatsword").unwrap()["text"].as_str().unwrap().replace("{class}", "Item Class: Two Hand Swords");
+    p.copy(&sword);
+    p.r.settle();
+    p.r.shot("rune-raises");
+    use woke_craft::pool::Gen;
+    p.h.act(Do::Start("Dread Longsword".into(), 82));
+    p.until("a sword", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Dread Longsword"));
+    let mut b = p.b();
+    for (g, end) in [(Gen::Prefix, " Fire Damage"), (Gen::Prefix, " Cold Damage"), (Gen::Suffix, "Attack Speed")] {
+        let m = b.pool.mods.iter().filter(|m| m.side == g && m.text.ends_with(end) && m.level <= 60).max_by_key(|m| m.level).unwrap().clone();
+        let (h, rev) = (p.h.clone(), b.rev);
+        b = p.makes("fill it", |_| h.act(Do::On(rev, Edit::Add(m, Default::default()))));
+    }
+    p.r.settle();
+    p.r.shot("aldur-out");
+    let h = p.h.clone();
+    p.makes("Aldur", |_| h.act(Do::Rune("Ire of Aldur".into())));
+    p.r.settle();
+    p.r.shot("aldur-in");
+    // A Homogenising omen: what shares no type is kept out.
+    p.h.act(Do::PickUp("exalt".into()));
+    p.until("exalt", |s| s.bench.as_ref().is_some_and(|b| b.action().is_some_and(|a| &*a.id == "exalt")));
+    p.h.act(Do::Omen("Omen of Homogenising Exaltation"));
+    p.until("the omen", |s| s.bench.as_ref().is_some_and(|b| b.omens.iter().any(|o| o.1)));
+    p.r.settle();
+    p.r.shot("omen");
 }
 /// A mod that gives a skill shows its tooltip from anywhere on its row, in the lists and on the item; a word of the game's its meaning.
 fn skills(p: &mut Play, poe2: bool, all: &[String]) {

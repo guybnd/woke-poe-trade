@@ -24,7 +24,7 @@ pub struct New { pub data: Arc<CraftMod>, pub comes: Comes }
 impl PartialEq for New { fn eq(&self, o: &New) -> bool { Arc::ptr_eq(&self.data, &o.data) && self.comes == o.comes } }
 impl New {
     /// The item's numbers with it in that place, at the middle of its rolls.
-    fn numbers(&self, b: &Bench, at: usize) -> Numbers { b.numbers(&replace_step(&b.item, at, &self.data, &mut || 0.5, self.comes).item, None) }
+    fn numbers(&self, b: &Bench, at: usize) -> Numbers { b.numbers(&replace_step(&b.item, at, &self.data, &mut || 0.5, self.comes).item) }
 }
 #[derive(Clone)]
 pub struct Dragged { row: SharedString, new: New, rev: u64, from: Cell<Point<Pixels>> }

@@ -139,7 +139,7 @@ fn look(w: &World, n: &Now, held: Option<&Held>, all: bool) -> Value {
     let d = Dump::new(pool);
     let o = held.map(|h| match h.essence { Some(e) => essence_outcome(i, pool, e, &h.action, &h.omens), None => outcome(i, pool, &h.action, &h.omens) });
     let lists = both(|g| mod_rows(i, pool, g, o.as_ref()));
-    let lines = stat_lines(i, &n.runes, None);
+    let lines = stat_lines(i, &n.runes);
     let rail = rail_for(i, actions(w.game));
     let c = corrupting(w, n);
     let with = With { chances: &[], does: None, enchants: &n.enchants, shape: &c.shape, special: w.extras.special.as_ref(), implicits: &c.implicits };
@@ -223,7 +223,7 @@ fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
             reset_step(i, &clean, rarity(2))
         }
         "socket" => socket_step(i, 1),
-        "rune" => rune_step(i, n.runes.get(at(2))?),
+        "rune" => rune_step(i, pool, n.runes.get(at(2))?),
         "unsocket" => { i.runes.last()?; unsocket_step(i, i.runes.len() - 1) }
         "empty" => { if i.rune_lines.is_empty() { return None } empty_sockets_step(i) }
         "roll" => { i.mods.get(at(2))?.lines.get(at(3)).filter(|l| !l.is_empty())?; roll_step(i, at(2), at(3), at(4), op[5].as_f64().unwrap(), None)? }
