@@ -729,8 +729,8 @@
    ],
    "wmType": "woke-craft",
    "name": "Craft",
-   "note": "New: runes have their own Sockets tab, and the search finds them. Click a socket on the item to add or change a rune",
-   "show": true
+   "note": "New: runes have a Sockets tab, and the search finds them. Click a socket on the item to change its rune",
+   "show": false
   },
   {
    "id": "price-check-unique-base",
