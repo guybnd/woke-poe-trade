@@ -35,11 +35,12 @@ fn draw() {
     let shots = include_str!("../pictures.txt").lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| l.split(" | ").collect::<Vec<_>>()).filter(|l| at.wants(l[0])).map(|l| {
         let file = std::fs::read(at.fixtures.join(format!("screens/{}.png", l[1]))).unwrap();
         let screen = woke_screen::picture::decode(&file, u64::MAX).unwrap();
-        let held: Vec<&str> = l[2].split(", ").collect();
+        let held: Vec<&str> = l.get(2).map_or(vec![], |l| l.split(", ").collect());
         let look = woke_screen::tooltip::Look { cursor: (0, 0), instant: true, origin: (0, 0), ref_h: screen.h, whole: false, stable: None, last_read: None };
         let data = woke_screen::scan::labels(&screen, &look, &|lines| {
             let mut names = held.iter();
-            ocr.lines(lines).unwrap().into_iter().map(|t| if crate::rules::essence::match_line(&t).is_some() { names.next().copied().unwrap_or_default().to_owned() } else { t }).collect()
+            // A picture from PoE 2 itself keeps its names.
+            ocr.lines(lines).unwrap().into_iter().map(|t| if !held.is_empty() && crate::rules::essence::match_line(&t).is_some() { names.next().copied().unwrap_or_default().to_owned() } else { t }).collect()
         }).unwrap().data.unwrap();
         let mut game = image::load_from_memory(&file).unwrap().into_rgba8();
         for p in game.chunks_exact_mut(4) { p.swap(0, 2) }

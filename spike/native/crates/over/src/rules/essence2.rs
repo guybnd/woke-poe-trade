@@ -52,6 +52,23 @@ pub fn match_line(line: &str) -> Option<Essence> {
     let tier = if tiered { tier } else { Tier::None };
     Some(Essence { name: named(kind, tier), tier })
 }
+/// The essences an option of a passive names, in its order: "Greater/Perfect Essence of Ice and Greater/Perfect Essence of
+/// Thawing" is four. Each kind comes in every tier the line has: the game writes no option another way.
+pub fn match_option(line: &str) -> Vec<Essence> {
+    let line = simplify(line);
+    let has = |w: &str| line.split(' ').any(|x| similarity(x.as_bytes(), w.as_bytes()) >= 0.55);
+    let tiers: Vec<Tier> = [(Tier::Greater, "greater"), (Tier::Perfect, "perfect")].into_iter().filter(|t| has(t.1)).map(|t| t.0).collect();
+    let mut all: Vec<(f64, usize, usize, &str)> = std::iter::once(0).chain(line.match_indices(' ').map(|(i, _)| i + 1)).filter_map(|at| {
+        let rest = &line.as_bytes()[at..];
+        KINDS.iter().filter(|k| k.1).map(|(kind, _, name)| (similarity(&rest[..name.len().min(rest.len())], name.as_bytes()), at, at + name.len(), *kind)).max_by(|a, b| a.0.total_cmp(&b.0))
+    }).filter(|k| k.0 >= ALIKE).collect();
+    all.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut kinds: Vec<(usize, usize, &str)> = vec![];
+    for (_, from, to, kind) in all { if kinds.iter().all(|k| (to <= k.0 || from >= k.1) && k.2 != kind) { kinds.push((from, to, kind)) } }
+    // By where each is named first, not by its best read name.
+    kinds.sort();
+    kinds.into_iter().flat_map(|(_, _, kind)| tiers.iter().map(move |t| Essence { name: named(kind, *t), tier: *t })).collect()
+}
 /// The game's own word on a monster that was corrupted already.
 pub fn says_corrupted(line: &str) -> bool { similarity(simplify(line).as_bytes(), b"corrupted") >= ALIKE }
 

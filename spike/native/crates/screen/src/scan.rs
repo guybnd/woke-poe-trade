@@ -724,6 +724,9 @@ pub fn essence(img: &Image, look: &Look, read: rumour::Read) -> Seen {
 /// None: no label. One that names no essence is read once, then left alone. What was read stays while its labels
 /// stand where they did; once one moved it's gone, and read anew when it stands still.
 pub fn labels(img: &Image, look: &Look, read: rumour::Read) -> Option<Seen> {
+    // Read already: looked for first, and most often still there.
+    let known = look.last_read.is_some_and(|s| s.starts_with("e:o"));
+    if known && let Some(seen) = options(img, look, read) { return Some(seen) }
     let tips = tooltip::all(img);
     let sig = |tips: &[tooltip::Tip]| "e:".to_string() + &tips.iter().map(|t| format!("{},{}", round(t.at.0), round(t.at.1))).collect::<Vec<_>>().join("|");
     let stand = |was: &str| was.strip_prefix("e:").is_some_and(|was| {
@@ -732,6 +735,7 @@ pub fn labels(img: &Image, look: &Look, read: rumour::Read) -> Option<Seen> {
     });
     let same = |s: Option<&str>| s.filter(|s| stand(s)).map(|s| Seen { sig: Some(s.into()), ..Default::default() });
     if let Some(seen) = same(look.last_read) { return Some(seen) }
+    if !known && let Some(seen) = options(img, look, read) { return Some(seen) }
     if tips.is_empty() { return None }
     if !look.instant && !look.stable.is_some_and(stand) { return Some(Seen { sig: Some(sig(&tips)), ..Default::default() }) }
     let all = sig(&tips);
@@ -744,6 +748,19 @@ pub fn labels(img: &Image, look: &Look, read: rumour::Read) -> Option<Seen> {
         "lines": said.iter().zip(&t.places).map(|(text, r)| json!({ "text": text, "rect": part(*r, img.w, img.h) })).collect::<Vec<_>>(),
     })).collect();
     Some(Seen { sig: Some(sig(&tips)), lines: Some(vec!["essences".into()]), data: Some(json!({ "kind": "essences", "labels": labels })) })
+}
+
+/// The options of a passive that name essences: each one's text and place. Its sign starts as the labels' does: it's asked for,
+/// stays and goes as they do. None: no options, or none names one.
+fn options(img: &Image, look: &Look, read: rumour::Read) -> Option<Seen> {
+    let (lines, places): (Vec<_>, Vec<_>) = tooltip::options(img)?.into_iter().unzip();
+    let sig = "e:o".to_string() + &places.iter().map(|r| round(r.y as f64 / 6.).to_string()).collect::<Vec<_>>().join(".");
+    let waits = Some(Seen { sig: Some(sig.clone()), ..Default::default() });
+    if look.last_read == Some(&sig) || !look.instant && look.stable != Some(&sig) { return waits }
+    let texts = read(&lines);
+    if !texts.iter().any(|t| t.to_lowercase().contains("essence of")) { return None }
+    let lines: Vec<Value> = texts.iter().zip(&places).map(|(text, r)| json!({ "text": text, "rect": part(*r, img.w, img.h) })).collect();
+    Some(Seen { sig: Some(sig), lines: Some(vec!["options".into()]), data: Some(json!({ "kind": "options", "lines": lines })) })
 }
 
 fn part(r: Rect, w: i32, h: i32) -> Value {

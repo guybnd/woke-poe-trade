@@ -3,3 +3,4 @@
 over-p2-essences-open | essence-real-17 | Greater Essence of Opulence, Greater Essence of Haste
 over-p2-essences-vaal | essence-real-18 | Greater Essence of the Mind, Greater Essence of Battle
 over-p2-essences-done | essence-real-20 | Lesser Essence of Alacrity, Essence of Horror, Greater Essence of Ice
+over-p2-options | atlas-options-essences-1440p

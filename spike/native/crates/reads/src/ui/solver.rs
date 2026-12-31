@@ -84,7 +84,7 @@ impl Render for SolverWindow {
         let s: Arc<State> = self.of.state().unwrap_or_default();
         let read = Tile {
             id: "read", word: "Read once", is: s.read, key: s.read_key.clone(), key_id: "read-key", key_title: "Set the read key", what: || Do::Read,
-            title: match s.read { Light::Paused => "Paused while another scan runs", Light::On => "Reading the screen until your next click in game. Click: stop", Light::Off => "Read the screen once: the Combinations panel, a charted island or an essence monster's label. Any click in game puts it away" },
+            title: match s.read { Light::Paused => "Paused while another scan runs", Light::On => "Reading the screen until your next click in game. Click: stop", Light::Off => "Read the screen once: the Combinations panel, a charted island, an essence monster's label or an atlas passive's essence options. Any click in game puts it away" },
         };
         let watch = Tile {
             id: "watch", word: "Watch", is: s.watch, key: s.watch_key.clone(), key_id: "watch-key", key_title: "Set the Watch key", what: || Do::Watch,

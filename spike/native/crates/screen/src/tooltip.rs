@@ -321,6 +321,34 @@ pub fn all(img: &Image) -> Vec<Tip> {
     }).collect()
 }
 
+/// The numbered options of a passive that lets you pick one (PoE 2), top to bottom: each one's text and
+/// place. They start below each other, equally far apart; a blue icon may stand before a text. None: there are none.
+pub fn options(img: &Image) -> Option<Vec<(Line, Rect)>> {
+    let line_h = line_h(img.h);
+    let l = line_h as f64;
+    let m = Masks::of(img, 0, img.w, false, false);
+    let mut parts: Vec<Span> = blobs(&m, BLUE, line_h).into_iter().filter(|(b, _)| { let h = b.h() as f64; h >= l * 0.4 && h <= l * 1.4 && b.w() as f64 >= l * 0.6 }).map(|b| b.0).collect();
+    parts.sort_by_key(|b| b.x0);
+    // An icon parts a text's pieces.
+    let mut lines: Vec<Span> = vec![];
+    for b in parts {
+        let level = |a: &Span| ((a.y0 + a.y1 - b.y0 - b.y1) as f64 / 2.).abs() <= l * 0.35;
+        match lines.iter_mut().find(|a| level(a) && b.x0 as f64 - a.x1 as f64 <= l * 2.5) {
+            Some(a) => *a = Span { x0: a.x0, x1: a.x1.max(b.x1), y0: a.y0.min(b.y0), y1: a.y1.max(b.y1) },
+            None => lines.push(b),
+        }
+    }
+    lines.retain(|b| b.w() as f64 >= l * 3. && b.h() as f64 <= l * 1.6);
+    lines.sort_by_key(|b| b.y0);
+    let mut runs: Vec<Vec<Span>> = vec![];
+    for b in lines {
+        let next = |a: &Span| (a.x0 - b.x0).abs() as f64 <= l * 1.6 && { let d = (b.y0 + b.y1 - a.y0 - a.y1) as f64 / 2.; d >= l * 1.6 && d <= l * 2.3 };
+        match runs.iter_mut().find(|r| next(&r[r.len() - 1])) { Some(r) => r.push(b), None => runs.push(vec![b]) }
+    }
+    let best = runs.into_iter().rev().filter(|r| r.len() >= 3).max_by_key(|r| r.len())?;
+    Some(best.iter().take(MAX_LINES).map(|s| (cut(&m, BLUE, s, line_h), Rect { x: s.x0, y: s.y0, w: s.w(), h: s.h() })).collect())
+}
+
 /// The game's own list of an area's mods: blue lines right-aligned against the
 /// window's edge. `img` is that corner. None when it isn't open.
 pub fn area_mods(img: &Image, ref_h: i32) -> Option<Vec<Line>> {
