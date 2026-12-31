@@ -259,7 +259,11 @@ impl CraftWindow {
     }
     fn parts(&self, cx: &Context<Self>) -> Option<U> {
         let s = self.state()?;
-        Some(U { b: s.bench.clone()?, s, own: self.own.clone(), tell: self.tell(), me: cx.weak_entity(), popups: self.at.popups.clone(), focus: self.focus.clone(), poe2: self.at.poe2 })
+        let b = s.bench.clone()?;
+        let mut own = self.own.clone();
+        // A unique has no search: the words wait for the next item that has.
+        if b.stacked() && !own.words.is_empty() { Rc::make_mut(&mut own).words.clear() }
+        Some(U { b, s, own, tell: self.tell(), me: cx.weak_entity(), popups: self.at.popups.clone(), focus: self.focus.clone(), poe2: self.at.poe2 })
     }
     /// A menu opens once the mouse rests on its icon, at once while another is open, and stays until it has left both.
     fn over_menu(&mut self, id: &crate::Str, inside: bool, on: bool, cx: &mut Context<Self>) {

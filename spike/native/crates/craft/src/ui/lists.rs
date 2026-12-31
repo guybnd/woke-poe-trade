@@ -333,20 +333,21 @@ fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
         .children(list.chance.map(|p| div().flex_none().num(SM).text_color(FG).child(pct(p))))
         .child(div().placed("slots").flex().flex_none().items_center().gap(px(5.)).when(slots.full(), |d| d.child(icon('\u{f023}', px(9.)).text_color(FULL))).child(pips(slots)).tooltip(tip(format!("{} {}/{}", plural(g), slots.used, slots.limit))));
     let mut inside: Vec<AnyElement> = vec![];
+    if !open { stays(u, g) }
     if open {
         let most = rows.iter().filter_map(|r| r.of.chance.or(r.of.open)).fold(0., f64::max);
         // An essence's own modifier comes first while it's in hand, as a bone's do.
         let (given, rows): (Vec<&Row>, Vec<&Row>) = rows.into_iter().partition(|r| b.held && gives(b, r));
         inside.extend((!given.is_empty()).then(|| group(true).placed("given").children(given.iter().enumerate().map(|(n, r)| mod_row(u, list, most, n, r, scroll))).into_any_element()));
-        let first_touched = rows.iter().position(|r| b.held && touches(b, r));
+        // A bone's own mods come first while it's in hand.
+        let bones_first = u.own.filter.is_none() && b.held && b.action().is_some_and(|a| a.op == crate::actions::Op::Desecrate) && b.in_focus(&Part::Bones(g)) && b.bones[g].iter().any(|r| u.shows(&r.of));
+        let first_touched = rows.iter().position(|r| b.held && touches(b, r)).filter(|_| given.is_empty() && !bones_first);
+        if first_touched.is_none() { stays(u, g) }
         let main = (!rows.is_empty()).then(|| group(Part::List(g).is_in(&b.lit)).children(rows.iter().enumerate().map(|(n, r)| { let row = mod_row(u, list, most, n, r, scroll); if first_touched == Some(n) { div().relative().child(row).child(reveal(u, g, scroll)).into_any_element() } else { row } })).into_any_element());
         let mut more: Vec<AnyElement> = vec![];
-        let mut first = false;
         if u.own.filter.is_none() {
             let found: Vec<&Row> = b.bones[g].iter().filter(|r| u.shows(&r.of)).collect();
             if !found.is_empty() && b.in_focus(&Part::Bones(g)) { more.push(bones(u, g, &found)) }
-            // A bone's own mods come first while it's in hand.
-            first = !more.is_empty() && b.held && b.action().is_some_and(|a| a.op == crate::actions::Op::Desecrate);
             let found: Vec<&Row> = b.crafts[g].iter().filter(|r| u.shows(&r.of)).collect();
             if !found.is_empty() && b.in_focus(&Part::Bench(g)) { more.push(crafts(u, g, &found, scroll)) }
             for x in b.unlocked[g].iter().filter(|x| b.in_focus(&x.part)) {
@@ -359,7 +360,7 @@ fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
             let name = b.action().map(short_name).filter(|_| b.narrow && u.own.filter.is_none() && u.own.words.is_empty() && u.own.tag.is_none());
             inside.push(small(name.map_or("Nothing here with this filter.".into(), |n| format!("{n} adds no {} here.", plural(g).to_lowercase()))).into_any_element());
         }
-        if first { inside.push(more.remove(0)) }
+        if bones_first { inside.push(more.remove(0)) }
         inside.extend(main);
         inside.extend(more);
     }
@@ -383,6 +384,7 @@ pub fn sides(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) ->
     let none = |g| !u.own.words.is_empty() && u.own.place.is_none() && finds(u, g) == 0;
     let bare = |g: Gen| boxed().child(head_bar(div().placed(SharedString::from(format!("side-{}", g.word()))), LG).bg(HEAD_GROUND).border_color(NONE).text_color(dim(GOLD, 0.6)).child(letter(g)).child(plural(g)).child(count_of(0)).child(grow()).child(pips(u.b.slots[g])));
     let empty = Gen::BOTH.map(none);
+    for g in Gen::BOTH { if none(g) { stays(u, g) } }
     if empty == [false, false] { return pair("craft-sides", w, cx, [side(u, Gen::Prefix, &scroll[0]), side(u, Gen::Suffix, &scroll[1])]) }
     let (width, mark) = measured("craft-sides", 900., w, cx);
     let slim = width < 576.;
@@ -397,6 +399,12 @@ fn gives(b: &crate::bench::Bench, r: &Row) -> bool {
 fn touches(b: &crate::bench::Bench, r: &Row) -> bool {
     let Some(o) = b.outcome.as_ref().filter(|o| o.ok()) else { return false };
     o.removes.iter().any(|x| Some(x.0) == r.of.on) || (o.has_chances() && r.of.chance.is_some_and(|p| p > 0.)) || b.lit.contains(&r.part)
+}
+/// Nothing to bring into sight on this side for what was picked up, now or later.
+fn stays(u: &U, g: Gen) {
+    let mut done = u.own.touched.get();
+    done[(g == Gen::Suffix) as usize] = u.own.touch;
+    u.own.touched.set(done);
 }
 /// On the first of those: once after a currency is picked up it comes to the top, where it was out of sight.
 fn reveal(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {

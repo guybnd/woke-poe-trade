@@ -81,6 +81,8 @@ impl Play {
             if let Some(s) = self.h.state().filter(|s| f(s)) { self.r.settle(); return s }
             assert!(Instant::now() < end, "{}: {what}", self.r.tag);
             std::thread::sleep(Duration::from_millis(2));
+            // The window may have more to send once it hears of what was done.
+            self.r.settle();
         }
     }
     fn b(&self) -> Arc<Bench> { self.h.state().unwrap().bench.clone().unwrap() }
@@ -791,6 +793,10 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     let ring = find(all, &["Item Class: Rings", "Rarity: Rare", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified", "desecrated", "Desecrated"]);
     p.copy(&ring);
     p.hand("collarbone", |r| r.click("orb-bone"), |b| b.held);
+    // Its menu, open while the mouse was on it, lies over the grades until it shuts.
+    let off = mid(p.r.at("item-name"));
+    p.r.hover(off);
+    p.r.later(Duration::from_millis(400));
     p.hand("altered", |r| r.click("grade-O"), |b| b.action().is_some_and(|a| a.otherworldly));
     p.r.shot("otherworldly");
     // Putrefaction on it: six unrevealed ones, the first at the Well.

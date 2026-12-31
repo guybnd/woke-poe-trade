@@ -197,38 +197,54 @@ fn fit_room(i: CraftItem) -> (CraftItem, Vec<ItemMod>) {
     (CraftItem { name: i.name, ..item }, gone)
 }
 fn no_room(gone: &[ItemMod]) -> String { if gone.is_empty() { String::new() } else { format!("; no room for {}", texts(gone)) } }
-pub fn socket_step(i: &CraftItem, by: i32) -> Step { step(CraftItem { sockets: i.sockets + by, ..i.clone() }, "Sockets", format!("{} {}: {} now", if by > 0 { "Added" } else { "Took off" }, if by.abs() == 1 { "a socket".into() } else { format!("{} sockets", by.abs()) }, i.sockets + by)) }
+/// As `also`, for what is in its sockets: the item, and the mods it has no room for any more.
+fn both(i: &CraftItem, change: impl Fn(&CraftItem) -> (CraftItem, Vec<ItemMod>)) -> (CraftItem, Vec<ItemMod>) {
+    let (mut next, gone) = change(i);
+    if let Some(b) = &i.before { next.before = Some(Arc::new(change(b).0)) }
+    (next, gone)
+}
+pub fn socket_step(i: &CraftItem, by: i32) -> Step {
+    // A corruption can have added the one that comes off.
+    let (item, _) = both(i, |i| (CraftItem { sockets: i.sockets + by.max(-free_sockets(i)), ..i.clone() }, vec![]));
+    step(item, "Sockets", format!("{} {}: {} now", if by > 0 { "Added" } else { "Took off" }, if by.abs() == 1 { "a socket".into() } else { format!("{} sockets", by.abs()) }, i.sockets + by))
+}
 /// A rune in, with a socket for it when none is free.
 pub fn rune_step(i: &CraftItem, pool: &ModPool, r: &Rune) -> Step {
-    let more = free_sockets(i) == 0;
-    let item = socket(&CraftItem { sockets: i.sockets + more as i32, ..i.clone() }, pool, r);
+    let full = |i: &CraftItem| free_sockets(i) == 0;
+    let (item, _) = both(i, |i| (socket(&CraftItem { sockets: i.sockets + full(i) as i32, ..i.clone() }, pool, r), vec![]));
     let turned: Vec<String> = aldur(i, pool, r).iter().map(|(at, m)| format!("; {} is now {}", clean(&mod_text(&i.mods[*at])), clean(&mod_text(m)))).collect();
-    let note = format!("Socketed {}{}: {}{}", r.name, if more { " in a new socket" } else { "" }, r.lines.join(" / "), turned.concat());
+    let note = format!("Socketed {}{}: {}{}", r.name, if full(i) { " in a new socket" } else { "" }, r.lines.join(" / "), turned.concat());
     Step { odds: "A rune always gives this".into(), used: Some(r.name.clone()), ..step(item, "Rune", note) }
 }
 /// Another rune where one stands: what the old one gave goes with it.
 pub fn change_rune_step(i: &CraftItem, pool: &ModPool, at: usize, r: &Rune) -> Step {
-    let mut out = i.clone();
-    let name = out.runes.remove(at);
-    out.rune_gives.remove(at);
-    let mut next = socket(&out, pool, r);
-    let (new, gives) = (next.runes.pop().unwrap_or_default(), next.rune_gives.pop().unwrap_or_default());
-    next.runes.insert(at, new);
-    next.rune_gives.insert(at, gives);
-    let (item, gone) = fit_room(fit_quality(i, next));
-    Step { odds: "A rune always gives this".into(), used: Some(r.name.clone()), ..step(item, "Rune", format!("Changed {name} to {}: {}{}", r.name, r.lines.join(" / "), no_room(&gone))) }
+    let (item, gone) = both(i, |i| {
+        if at >= i.runes.len() { return (i.clone(), vec![]) }
+        let mut out = i.clone();
+        out.runes.remove(at);
+        out.rune_gives.remove(at);
+        let mut next = socket(&out, pool, r);
+        let (new, gives) = (next.runes.pop().unwrap_or_default(), next.rune_gives.pop().unwrap_or_default());
+        next.runes.insert(at, new);
+        next.rune_gives.insert(at, gives);
+        fit_room(fit_quality(i, next))
+    });
+    Step { odds: "A rune always gives this".into(), used: Some(r.name.clone()), ..step(item, "Rune", format!("Changed {} to {}: {}{}", i.runes[at], r.name, r.lines.join(" / "), no_room(&gone))) }
 }
 /// One rune out, by its place.
 pub fn unsocket_step(i: &CraftItem, at: usize) -> Step {
-    let mut next = i.clone();
-    let name = next.runes.remove(at);
-    next.rune_gives.remove(at);
-    let (item, gone) = fit_room(fit_quality(i, next));
-    step(item, "Rune out", format!("Took out {name}{}", no_room(&gone)))
+    let (item, gone) = both(i, |i| {
+        if at >= i.runes.len() { return (i.clone(), vec![]) }
+        let mut next = i.clone();
+        next.runes.remove(at);
+        next.rune_gives.remove(at);
+        fit_room(fit_quality(i, next))
+    });
+    step(item, "Rune out", format!("Took out {}{}", i.runes[at], no_room(&gone)))
 }
 /// The runes a copy came with, all at once: it doesn't say which they are.
 pub fn empty_sockets_step(i: &CraftItem) -> Step {
-    let (item, gone) = fit_room(fit_quality(i, CraftItem { rune_lines: vec![], rune_sockets: None, ..i.clone() }));
+    let (item, gone) = both(i, |i| fit_room(fit_quality(i, CraftItem { rune_lines: vec![], rune_sockets: None, ..i.clone() })));
     step(item, "Runes out", format!("Took out its runes: {}{}", i.rune_lines.join(" / "), no_room(&gone)))
 }
 

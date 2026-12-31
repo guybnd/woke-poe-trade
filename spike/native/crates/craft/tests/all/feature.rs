@@ -583,17 +583,23 @@ fn any_rune_anywhere() {
     let b = d.bench();
     assert_eq!((b.item.sockets, b.item.runes.len(), b.slots.suffix.limit), (4, 4, 4));
     // What the old one gave goes with it, and the others keep their places.
-    let b = d.item("changed", Do::ChangeRune(1, plain[3].clone()));
+    let b = d.on("changed", Edit::ChangeRune(1, plain[3].clone()));
     assert_eq!((&b.item.runes[..], b.item.sockets, b.slots.suffix.limit), (&[plain[0].clone(), plain[3].clone(), plain[1].clone(), plain[2].clone()][..], 4, 3));
     assert_eq!(b.item.rune_gives.len(), 4);
     assert_eq!(d.item("undo", Do::Step(-1)).item.runes[1], room);
-    d.h.act(Do::ChangeRune(9, plain[3].clone()));
+    // On an item that has changed since, or where no rune is: nothing.
+    d.h.act(Do::On(d.bench().rev - 1, Edit::ChangeRune(1, plain[3].clone())));
+    d.h.act(Do::On(d.bench().rev, Edit::ChangeRune(9, plain[3].clone())));
     d.hand("vaal", Do::PickUp("vaal".into()), |b| b.held);
     let b = d.on("corrupted", Edit::Slam(None));
     assert!(b.item.corrupted);
     let (had, n) = (b.item.runes.len(), b.item.sockets);
     let b = d.item("one more", Do::Rune(plain[0].clone()));
     assert!(b.item.corrupted && b.item.runes.len() == had + 1 && b.item.sockets == n.max(had as i32 + 1));
+    d.on("changed on it", Edit::ChangeRune(0, plain[3].clone()));
+    let b = d.on("out of it", Edit::Unsocket(2));
+    let (runes, clean) = (b.item.runes.clone(), d.item("uncorrupted", Do::Uncorrupt).item.clone());
+    assert!(!clean.corrupted && clean.runes == runes && clean.rune_gives.len() == runes.len(), "what was socketed on it since stays: {:?} {runes:?}", clean.runes);
 }
 
 /// A fractured mod Craft's lists don't know, as a belt's "bonuses gained from right Equipped Ring", changed by hand.

@@ -108,7 +108,7 @@ pub enum Edit {
     Add(Arc<CraftMod>, Comes),
     /** Dropped on that mod: it goes in its place. */ Replace(usize, Arc<CraftMod>, Comes),
     /** A Bloodforged suffix, by its text. */ Blood(Str),
-    Unsocket(usize),
+    Unsocket(usize), /** Another rune where one stands, by its place. */ ChangeRune(usize, Str),
     /** One of the Well's three. */ Keep(usize),
     /** A mod's line, its number there, and the new one. */ Roll { at: usize, line: usize, k: usize, value: f64 },
 }
@@ -126,7 +126,7 @@ pub enum Do {
     Essence(Str, Gen), Emotion(Str, Option<Gen>), /** The essence that gives this row's mod. */ EssenceOf(String),
     Omen(&'static str),
     On(u64, Edit),
-    Use, Reforge, DrawWell, Rune(Str), /** Another rune where one stands, by its place. */ ChangeRune(usize, Str), Sockets(i32), EmptySockets, Anoint(Recipe),
+    Use, Reforge, DrawWell, Rune(Str), Sockets(i32), EmptySockets, Anoint(Recipe),
     View(View), Fold(Fold), Left(Option<f32>),
 }
 
@@ -372,7 +372,9 @@ impl Craft {
         self.grade_of.insert(place(a).into(), id.clone());
         self.view = View::of(Some(a));
         // A unique's one view shows what it does in its own part.
-        if corrupts(a.op) && self.steps.item().is_some_and(|i| i.rarity == Rarity::Unique) {
+        let unique = self.steps.item().is_some_and(|i| i.rarity == Rarity::Unique);
+        if unique && self.view == View::Rolls { self.folds.set(Fold::Rolls, true) }
+        if unique && corrupts(a.op) {
             self.folds.set(Fold::Corruption, true);
             if let Some(b) = self.bench.as_ref().and_then(|b| b.blocks.iter().find(|b| *b.currency == *a.name)) { self.folds.set(Fold::Block(b.currency), true) }
         }
@@ -480,6 +482,11 @@ impl Craft {
                 self.push(add_step(&i, &ForgeData::made(level, &text), &mut dice, comes));
             }
             Edit::Unsocket(at) => if at < i.runes.len() { self.push(unsocket_step(&i, at)) },
+            Edit::ChangeRune(at, name) => {
+                let Some(r) = self.brings.as_ref().filter(|_| i.gone.is_none() && at < i.runes.len()).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return };
+                let Some(pool) = self.ctx(&i).map(|b| b.pool.opened(&i)) else { return };
+                self.push(change_rune_step(&i, &pool, at, &r));
+            }
             Edit::Keep(at) => {
                 let (Some(v), Some(well), Some(base)) = (i.mods.iter().position(|m| m.unrevealed), self.well.clone(), self.ctx(&i)) else { return };
                 let Some(m) = well.three.get(at) else { return };
@@ -742,11 +749,6 @@ impl Craft {
                 let Some(r) = self.brings.as_ref().filter(|_| i.gone.is_none()).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
                 let Some(pool) = self.ctx(&i).map(|b| b.pool.opened(&i)) else { return false };
                 self.push(rune_step(&i, &pool, &r));
-            }
-            Do::ChangeRune(at, name) => {
-                let Some(r) = self.brings.as_ref().filter(|_| i.gone.is_none() && at < i.runes.len()).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
-                let Some(pool) = self.ctx(&i).map(|b| b.pool.opened(&i)) else { return false };
-                self.push(change_rune_step(&i, &pool, at, &r));
             }
             // More than the game allows too, and on a corrupted item: it's for trying things out.
             Do::Sockets(by) => { if i.gone.is_some() || by == 0 || free_sockets(&i) + by.min(0) < 0 { return false } self.push(socket_step(&i, by)) }

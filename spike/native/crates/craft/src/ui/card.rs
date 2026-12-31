@@ -264,17 +264,22 @@ fn defence_lines(u: &U, tried: Option<&Numbers>, could: &[Numbers]) -> Vec<Div> 
     }).collect()
 }
 /// Its sockets: a full one is clicked to change its rune, a plus to put one in. There is always one more, whatever the game allows.
+/// With a currency in hand a click there uses it, as anywhere on the item.
 fn sockets(u: &U) -> Option<Div> {
     let i = &u.b.item;
     if !super::sockets::has(u) { return None }
     let copied = copied_sockets(i);
-    let to = |slot: Option<usize>| { let (set, tell) = (u.own_click(move |o| o.slot = slot.filter(|_| o.slot != slot)), u.tell.clone()); move |e: &gpui::ClickEvent, w: &mut Window, cx: &mut App| { tell(crate::feature::Do::View(crate::bench::View::Sockets)); set(e, w, cx) } };
-    let ring = |id: (&'static str, usize)| div().placed(id).flex().flex_none().items_center().justify_center().size(px(26.)).rounded_full().border_1().cursor_pointer().bg(c(0x14120d));
-    let empty = |id| ring(id).border_dashed().border_color(GOLD).text_color(GOLD).hover(|s| s.text_color(GOLD_HI).bg(CHIP_ON)).child(icon('\u{f067}', px(10.))).tooltip(tip("Put a rune in")).on_click(to(None));
+    let to = |slot: Option<usize>| { let (set, tell) = (u.own_click(move |o| o.slot = slot.filter(|_| o.slot != slot)), u.tell.clone()); let me = u.me.clone(); move |e: &gpui::ClickEvent, w: &mut Window, cx: &mut App| {
+        tell(crate::feature::Do::View(crate::bench::View::Sockets));
+        let _ = me.update(cx, |this, _| for h in [&this.main, &this.runes] { h.set_offset(gpui::point(px(0.), px(0.))) });
+        set(e, w, cx)
+    } };
+    let ring = |id: (&'static str, usize)| div().placed(id).flex().flex_none().items_center().justify_center().size(px(26.)).rounded_full().border_1().when(!u.b.held, |d| d.cursor_pointer()).bg(c(0x14120d));
+    let empty = |id| ring(id).border_dashed().border_color(GOLD).text_color(GOLD).hover(|s| s.text_color(GOLD_HI).bg(CHIP_ON)).child(icon('\u{f067}', px(10.))).tooltip(tip("Put a rune in")).when(!u.b.held, |d| d.on_click(to(None)));
     let free = crate::sim::free_sockets(i);
     Some(div().flex().flex_wrap().justify_center().items_center().gap(px(8.)).child(div().text_color(FAINT).child("Sockets:"))
-        .children((0..copied).map(|n| ring(("copied", n as usize)).border_color(RUNE).bg(linear_gradient(135., linear_color_stop(c(0xbfe6ff), 0.), linear_color_stop(c(0x1f5a8a), 1.))).tooltip(tip("A rune (the copy doesn't say which)")).on_click(to(None))))
-        .children(i.runes.iter().enumerate().map(|(n, r)| { let on = u.own.slot == Some(n); named(ring(("socket", n)), r).border_color(if on { c(0xffcf6a) } else { RUNE }).when(on, |d| d.shadow(vec![shadow(0., 0., 7., 0., ca(0xffc85a, 0.5), false)])).child(pic(r, 20., '\u{f3a5}')).on_click(to(Some(n))) }))
+        .children((0..copied).map(|n| ring(("copied", n as usize)).border_color(RUNE).bg(linear_gradient(135., linear_color_stop(c(0xbfe6ff), 0.), linear_color_stop(c(0x1f5a8a), 1.))).tooltip(tip("A rune (the copy doesn't say which)")).when(!u.b.held, |d| d.on_click(to(None)))))
+        .children(i.runes.iter().enumerate().map(|(n, r)| { let on = u.own.slot == Some(n); named(ring(("socket", n)), r).border_color(if on { c(0xffcf6a) } else { RUNE }).when(on, |d| d.shadow(vec![shadow(0., 0., 7., 0., ca(0xffc85a, 0.5), false)])).child(pic(r, 20., '\u{f3a5}')).when(!u.b.held, |d| d.on_click(to(Some(n)))) }))
         .children((0..free).map(|n| empty(("free", n as usize))))
         .when(free == 0, |d| d.child(empty(("next", 0)))))
 }
@@ -302,7 +307,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
         .children(i.anoints.iter().map(|a| div().relative().text_center().text_color(MOD_ENCHANT).children(new_line("new-anoint", fresh(before.is_some_and(|p| !p.anoints.contains(a))))).child(div().flex().gap(px(4.)).child("Allocates").child(div().text_color(GOLD_HI).children(word(|| a.clone())).child(a.clone())))))
         .children(b.implicits.iter().enumerate().map(|(n, l)| says(div().id(("implicit", n)), l, u.poe2, None).text_center().text_color(MAGIC).child(line(l))))
         .children([(&i.enchant, before.and_then(|p| p.enchant.as_ref()), "new-enchant"), (&i.enchant2, before.and_then(|p| p.enchant2.as_ref()), "new-enchant-2")].into_iter().filter_map(|(now, was, id)| { let now = now.as_ref()?; Some(div().relative().text_center().text_color(MOD_ENCHANT).children(new_line(id, fresh(was.is_none()))).child(line(now))) })));
-    let runes: Vec<(&String, bool)> = i.rune_lines.iter().map(|l| (l, false)).chain(i.runes.iter().enumerate().flat_map(|(n, r)| { let new = before.is_some_and(|p| n >= p.runes.len()); b.runes.iter().filter(move |x| x.name == *r).flat_map(move |x| x.lines.iter().map(move |l| (l, new))) })).collect();
+    let runes: Vec<(&String, bool)> = i.rune_lines.iter().map(|l| (l, false)).chain(i.runes.iter().enumerate().flat_map(|(n, r)| { let new = before.is_some_and(|p| i.runes.len() >= p.runes.len() && p.runes.get(n) != Some(r)); b.runes.iter().filter(move |x| x.name == *r).flat_map(move |x| x.lines.iter().map(move |l| (l, new))) })).collect();
     let runes = (!runes.is_empty()).then(|| block().children(runes.into_iter().enumerate().map(|(n, (l, new))| div().relative().flex().w_full().items_center().gap(px(4.)).text_color(MOD_ENCHANT)
         .children(new.then(|| div().absolute().inset_0().with_animation(SharedString::from(format!("new-rune-{}-{n}", b.rev)), Animation::new(Duration::from_millis(1100)), |d, t| d.bg(ca(0x8fe08a, 0.35 * (1. - t))))))
         .child(div().flex_none().w(px(GUTTER)).num(XS).child("Rune")).child(div().flex_1().min_w_0().text_center().child(line(l))).child(div().flex_none().w(px(GUTTER))))));
@@ -331,7 +336,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
         let new = tried.as_ref().and_then(|n| n.weapon.as_ref());
         let s = new.unwrap_or(own);
         let says = |label: &'static str, v: f64| div().flex().items_center().gap(px(4.)).child(label).child(div().num(SM).semibold().text_color(FG).child(one(v)));
-        let after = hovered(u).and_then(|r| b.numbers.weapon.as_ref().and({ let i = &socket(i, &b.pool, r); b.base.numbers.with(i, &stat_lines(i, &b.runes)) }.weapon)).map(|n| div().num(SM).semibold().text_color(if n.dps >= s.dps { UP } else { DOWN }).child(format!("→ {}", one(n.dps))));
+        let after = hovered(u).and_then(|r| b.numbers.weapon.as_ref().and({ let i = &match u.own.slot.filter(|n| *n < i.runes.len()) { Some(n) => crate::edits::change_rune_step(i, &b.pool, n, r).item, None => socket(i, &b.pool, r).into() }; b.base.numbers.with(i, &stat_lines(i, &b.runes)) }.weapon)).map(|n| div().num(SM).semibold().text_color(if n.dps >= s.dps { UP } else { DOWN }).child(format!("→ {}", one(n.dps))));
         let by = before.and(b.numbers_before.weapon.as_ref()).filter(|_| new.is_none()).map(|p| s.dps - p.dps).filter(|d| d.abs() >= 0.05);
         div().relative().flex().flex_none().flex_wrap().justify_center().gap_x(px(12.)).px(px(8.)).py(px(4.)).border_t_1().border_color(dim(edge, 0.3)).body(SM).text_color(DIM)
             .child(says("Physical", s.pdps)).child(says("Elemental", s.edps + s.cdps)).child(says("DPS", s.dps).children(after).map(|d| if new.is_some() { differs(d, s.dps - own.dps, one(s.dps - own.dps)) } else { d }))
