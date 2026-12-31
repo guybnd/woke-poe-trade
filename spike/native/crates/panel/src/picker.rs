@@ -494,6 +494,8 @@ impl Panel {
     /// words find, `pick-type=words` leaves them typed.
     pub(crate) fn pick_step(&mut self, step: &str, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         match step {
+            "legacy" => if let Some(l) = woke_price::filters::poe2::LEGACIES.iter().find(|l| l.1 == text) { self.click_legacy(l.0, cx) },
+            "duplicates" => self.click_duplicates(cx),
             "legacies" => { self.legacies_open = !self.legacies_open; cx.notify() }
             "pick-class" => { if let Some(c) = self.picking.read().and_then(|l| l.classes.iter().find(|c| **c == text).copied()) { self.set_class(c) } cx.notify() }
             "pick-key" => self.pick_key(text, window, cx),

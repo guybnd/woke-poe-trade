@@ -90,7 +90,7 @@ impl Panel {
         }
         let rows: Vec<FilterOrGroup> = self.stats().to_vec();
         let mut list: Vec<AnyElement> = Vec::new();
-        list.extend(cx.part_if_any(self, window, |t, _, cx| t.legacies(cx)));
+        list.extend(cx.part_if_any(self, window, |t, w, cx| t.legacies(t.frame.inner() + 10., w, cx)));
         list.extend(cx.part_if_any(self, window, |t, w, cx| t.picker_box(w, cx)));
         // The prefixes and the suffixes each keep an edge of their own colour.
         let mut side: Option<(AffixSide, Vec<AnyElement>)> = None;

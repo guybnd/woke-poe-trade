@@ -821,16 +821,15 @@ fn mageblood(q: &mut Query, filter: &MagebloodFilter) {
     if extra == 0 {
         return;
     }
-    // Picks and copies that fill all 4 lines leave no other legacy to be copied.
-    let is_full = q.light && picks.len() as u32 + extra >= slots;
-    if (filter.copies_of_picks || is_full) && !picks.is_empty() {
+    // Copies of any legacy at all are a search the site refuses from a player who isn't signed in.
+    if (filter.copies_of_picks || q.light) && !picks.is_empty() {
         // N extra copies of one legacy are N + 1 of it: asking for more only makes the search bigger, and the
         // site refuses a big one from a player who isn't signed in.
         let most = if q.light { extra + 1 } else { 4 };
         let copies = |&pick: &u32| (2..=most).map(move |min| (pick, min));
         let copies = picks.iter().flat_map(copies).map(|(pick, min)| json!({ "id": id(pick), "value": { "min": min }, "disabled": false }));
         q.groups.push(count(f64::from(extra), None, copies.collect()));
-    } else {
+    } else if !q.light {
         // N copies among 4 lines leave 4 - N different legacies.
         let value = Some(range(None, Some(f64::from(slots - extra))));
         q.groups.push(Group { kind: "count", value, disabled: None, filters: (1..=14).map(there).collect(), off_first: false });

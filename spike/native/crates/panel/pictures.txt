@@ -120,6 +120,9 @@ p2-tip-nothing | poe2 | pickers/poe2/from-nothing | 760 | tooltip
 p2-tip-megalo | poe2 | pickers/poe2/megalomaniac | 760 | tooltip
 p2-tip-megalo-list | poe2 | pickers/poe2/megalomaniac | 760 | tooltip | pick=Echoing Thunder | pick-type=
 p2-tip-mageblood | poe2 | poe2/UniqueMageblood | 760 | tooltip
+p2-tip-mageblood-twice | poe2 | poe2/UniqueMagebloodDuplicates | 760 | tooltip
+p2-tip-mageblood-add | poe2 | poe2/UniqueMagebloodDuplicates | 900 | tooltip | legacy=Bismuth | legacies
+p2-mageblood | poe2 | poe2/UniqueMagebloodDuplicates | 900 | legacies
 p2-tip-prism | poe2 | poe2/PrismOfBelief | 760 | tooltip
 p2-tip-metamorph | poe2 | poe2/ControlledMetamorphosisAdvanced | 760 | tooltip
 p2-tip-pale | poe2 | poe2/PaleSovereignsDemand | 760 | tooltip

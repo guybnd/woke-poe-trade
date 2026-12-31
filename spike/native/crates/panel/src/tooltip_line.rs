@@ -27,6 +27,8 @@ pub(crate) struct TipRow {
     pub nums: Option<[Option<f64>; 2]>,
     /// Just its min, and no more: "= 19".
     pub exact: bool,
+    /// What stands right before its words: a legacy's flask.
+    pub before: Option<Tag>,
     /// What stands right after its words: a gem's sockets.
     pub after: Option<Tag>,
     pub reach: Option<Reach>,
@@ -46,10 +48,10 @@ pub(crate) struct TipRow {
 }
 impl TipRow {
     pub fn plain(words: Vec<Span>) -> TipRow {
-        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, exact: false, after: None, reach: None, value: None, part: false, named: None, skill: None, help: None, head: false, wing: None }
+        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, exact: false, before: None, after: None, reach: None, value: None, part: false, named: None, skill: None, help: None, head: false, wing: None }
     }
     /// What its line is called.
-    pub fn name(&self) -> (&'static str, usize) { match self.id { Some(LineId::Row(r)) => ("tip-row", r.0 as usize), Some(LineId::Added(i)) => ("tip-added", i), Some(LineId::Group(g)) => ("tip-group", g as usize), Some(LineId::Head(n)) => ("tip-head", n as usize), None => ("tip-line", 0) } }
+    pub fn name(&self) -> (&'static str, usize) { match self.id { Some(LineId::Row(r)) => ("tip-row", r.0 as usize), Some(LineId::Added(i)) => ("tip-added", i), Some(LineId::Group(g)) => ("tip-group", g as usize), Some(LineId::Head(n)) => ("tip-head", n as usize), Some(LineId::Legacy(l)) => ("tip-legacy", l as usize), Some(LineId::Duplicates) => ("tip-duplicates", 0), None => ("tip-line", 0) } }
     pub fn shows_numbers(&self) -> bool { self.on && !self.not && self.nums.is_some() }
 }
 
@@ -72,7 +74,7 @@ impl Panel {
                 .on_mouse_down(MouseButton::Middle, cx.listener(move |this, _: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.tip_exclude(row, cx) })),
             LineId::Added(at) => line
                 .on_mouse_down(MouseButton::Middle, cx.listener(move |this, _: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.exclude_added(at, cx) })),
-            LineId::Head(_) | LineId::Group(_) => line,
+            LineId::Head(_) | LineId::Group(_) | LineId::Legacy(_) | LineId::Duplicates => line,
         };
         line.on_click(cx.listener(move |this, e: &ClickEvent, w, cx| this.click_line(id, e, w, cx)))
             .on_mouse_move(cx.listener(move |this, _: &gpui::MouseMoveEvent, _, cx| this.mouse_at(id, cx)))
@@ -100,15 +102,17 @@ impl Panel {
             LineId::Head(n) => self.switch_num(n, cx),
             LineId::Added(at) => self.click_added(at, e.modifiers().control, cx),
             LineId::Group(_) => {}
+            LineId::Legacy(l) => self.click_legacy(l, cx),
+            LineId::Duplicates => self.click_duplicates(cx),
         }
     }
     /// The x while the mouse is on the line, from `at` on.
     pub(crate) fn remove_mark(&self, id: LineId, lit: bool, at: f32, cx: &mut Context<Self>) -> AnyElement {
-        let name = match id { LineId::Row(row) => ("tip-remove", row.0 as usize), LineId::Added(at) => ("tip-remove-added", at), LineId::Group(g) => ("tip-remove-group", g as usize), LineId::Head(_) => return div().into_any_element() };
+        let name = match id { LineId::Row(row) => ("tip-remove", row.0 as usize), LineId::Added(at) => ("tip-remove-added", at), LineId::Group(g) => ("tip-remove-group", g as usize), LineId::Head(_) | LineId::Legacy(_) | LineId::Duplicates => return div().into_any_element() };
         div().marked(name).absolute().left(px(at)).top(px(1.)).size(px(16.)).flex().items_center().justify_center().text_color(c(0x8f8778)).when(!lit, |d| d.opacity(0.))
             .hover(|s| s.text_color(c(0xff8a7a))).child(icon('\u{f00d}', px(10.)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); match id { LineId::Row(row) => this.tip_remove(row, cx), LineId::Added(at) => this.remove_added(at, cx), LineId::Group(g) => this.drop_group(g, cx), LineId::Head(_) => () } })).into_any_element()
+            .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); match id { LineId::Row(row) => this.tip_remove(row, cx), LineId::Added(at) => this.remove_added(at, cx), LineId::Group(g) => this.drop_group(g, cx), LineId::Head(_) | LineId::Legacy(_) | LineId::Duplicates => () } })).into_any_element()
     }
 }
 
