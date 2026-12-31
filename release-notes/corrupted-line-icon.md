@@ -1,0 +1,1 @@
+- PoE 2: a line a Vaal Orb gave an item no longer has a rune beside it in the price check. It was already searched as a corruption enchantment, so results are the same.

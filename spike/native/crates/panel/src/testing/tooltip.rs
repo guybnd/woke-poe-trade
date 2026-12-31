@@ -406,6 +406,34 @@ fn a_roll_before_its_catalyst(cx: &mut TestAppContext) {
     }
 }
 
+/// A Vaal Orb's line has no rune beside it, though a soul core can give the same one, and is searched as an enchantment. A real rune's line has its rune.
+#[gpui::test]
+fn only_a_runes_line_has_a_rune(cx: &mut TestAppContext) {
+    const CRIT: &str = "increased Critical Hit Chance for Spells";
+    let staff = |runes: &str, vaal: &str| format!("Item Class: Staves\nRarity: Unique\nThe Searing Touch\nPyrophyte Staff\n--------\nRequires: Level 58, 133 Int\n--------\nSockets: S S\n--------\nItem Level: 75\n--------\n{runes}{vaal}--------\n{{ Implicit Modifier }}\nGrants Skill: Level 18 Solar Orb\n--------\n{{ Unique Modifier \u{2014} Damage, Elemental, Fire, Caster }}\n60(51-62)% more Spell Fire Damage\n{{ Unique Modifier \u{2014} Caster, Speed }}\n19(10-20)% increased Cast Speed\n--------\nCorrupted\n");
+    let core = format!("20% {CRIT} (rune)\n--------\n");
+    let head = |roll: &str| format!("{{ Corruption Enhancement \u{2014} Caster, Critical }}\n{roll} {CRIT}\n");
+    // The last: both roll the same.
+    for (runes, vaal, value) in [("", head("23(20-30)%"), 23.), ("", format!("23% {CRIT} (enchant)\n"), 23.), (&*core, head("23(20-30)%"), 23.), (&*core, head("20(20-30)%"), 20.)] {
+        let mut o = styled_text(Game::Poe2, &staff(runes, &vaal), cx);
+        let rows = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).filter(|f| f.text.contains(CRIT)).map(|f| (f.id, f.trade_id[0].clone(), f.disabled, f.roll.as_ref().unwrap().value)).collect::<Vec<_>>());
+        assert_eq!(rows.len(), 1 + !runes.is_empty() as usize, "{rows:?}");
+        for (id, trade, off, rolled) in rows {
+            let rune = trade.starts_with("rune.");
+            assert_eq!((&*trade, off, rolled), if rune { ("rune.stat_737908626", true, 20.) } else { ("enchant.stat_737908626", false, value) });
+            line(&mut o, id);
+            assert_eq!(spot(&mut o, &format!("tip-rune-{}", id.0)).is_some(), rune, "{trade} {value}");
+        }
+        let filters = sent(&o)["query"]["stats"][0]["filters"].as_array().unwrap().clone();
+        let on: Vec<_> = filters.iter().filter(|f| f["disabled"] != true).map(|f| f["id"].as_str().unwrap()).filter(|id| id.ends_with("stat_737908626")).collect();
+        assert_eq!(on, ["enchant.stat_737908626"]);
+    }
+    for name in ["unique-dawnbreaker", "rare-onyx-amulet-anointed"] {
+        let o = styled(Game::Poe1, name, cx);
+        assert!(o.panel.read_with(o.cx, |p, _| p.extras.rune_art.is_empty()), "{name}");
+    }
+}
+
 /// What sets an item apart is asked for from the start: quality over 20%, more sockets than its base has.
 #[gpui::test]
 fn what_is_special_is_picked(cx: &mut TestAppContext) {
