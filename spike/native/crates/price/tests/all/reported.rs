@@ -55,20 +55,25 @@ fn a_socket_with_a_bound_rune_is_not_asked_for() {
     };
     let min = |text: &str| {
         let (p, q) = opened(text);
-        let row = p.stats.iter().map(|s| s.head()).find(|r| r.trade_id.first().is_some_and(|t| t == "item.rune_sockets")).unwrap();
-        (row.roll.as_ref().unwrap().min.unwrap(), q["filters"]["equipment_filters"]["filters"]["rune_sockets"]["min"].as_f64())
+        let row = p.stats.iter().map(|s| s.head()).find(|r| r.trade_id.first().is_some_and(|t| t == "item.rune_sockets"));
+        (row.map_or(0., |r| r.roll.as_ref().unwrap().min.unwrap()), q["filters"]["equipment_filters"]["filters"]["rune_sockets"]["min"].as_f64())
     };
     const ASTRID: &str = "Can have 1 additional Crafted Modifier";
     const IRON: &str = "18% increased Physical Damage";
     assert_eq!(min(&dagger("S S", IRON)), (2., Some(2.)), "a rune that can be replaced");
     assert_eq!(min(&dagger("S S", &format!("{IRON}\n{ASTRID}"))), (1., Some(1.)));
     assert_eq!(min(&dagger("S S", &format!("Forged by the Passion of Aldur\n{IRON}"))), (1., Some(1.)));
-    assert_eq!(min(&dagger("S S", &format!("Forged by the Passion of Aldur\n{ASTRID}"))).1, None, "none left to ask for");
-    assert_eq!(min(&dagger("S", ASTRID)).1, None);
+    assert_eq!(min(&dagger("S S", &format!("Forged by the Passion of Aldur\n{ASTRID}"))), (0., None), "none left to ask for");
+    assert_eq!(min(&dagger("S", ASTRID)), (0., None));
     // Two lines of one rune are one socket.
     let helmet = text("poe2/CorruptedHelmetVaalAdvanced.txt").replace("Sockets: S", "Sockets: S S")
         .replace("+4 to Maximum Rage (rune)", "Corrupting will always result in change (rune)\n1% increased Spirit for each Corrupted Item Equipped (rune)");
     assert_eq!(min(&helmet), (1., Some(1.)));
+    // A shield's rune gives this line too, a body armour's only one that stays. And a rune whose one line is two on the item.
+    let on = |class: &str, base: &str, runes: &str| format!("Item Class: {class}\nRarity: Normal\n{base}\n--------\nSockets: S S S\n--------\nItem Level: 80\n--------\n{runes}\n");
+    assert_eq!(min(&on("Body Armours", "Rusted Cuirass", "50% of Armour also applies to Elemental Damage (rune)")), (2., Some(2.)));
+    let hit = "On Hitting an enemy, gains maximum added Lightning damage equal to (rune)\nthe enemy's Power for 20 seconds, up to a total of 120 (rune)";
+    assert_eq!(min(&on("One Hand Maces", "Wooden Club", hit)), (2., Some(2.)));
 }
 
 /// PoE 1: a map's kinds, left out one by one, made its search too big for a player who isn't signed in.
@@ -82,6 +87,24 @@ fn a_map_leaves_out_other_kinds_at_once() {
         assert_eq!(none(&q), at_least(others), "{file}");
         assert!(q["filters"]["map_filters"]["filters"]["map_blighted"].is_null(), "{file}");
     }
+    // The Elder's guardian is one of an Elder map's implicits: the map finds itself, and so does one asked for by its kind.
+    assert_eq!(none(&query("items/map-originator-elder.txt")), at_least(4));
+    let elder = text("items/map-originator-elder.txt").replace("{ Implicit Modifier }\nArea is Influenced by the Originator's Memories\n", "").replace("{ Implicit Modifier }\nArea is Influenced by the Originator's Memories (implicit)\n", "");
+    let opened = |text: &str| {
+        let item = parse(&ONE.data, text).unwrap();
+        let made = create_presets(&ONE.data, &ONE.tables, &item, &Options::new("Standard")).unwrap();
+        let p = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
+        woke_price::trade::search_body(&ONE.data, &p.filters, &p.stats).unwrap()["query"].take()
+    };
+    assert_eq!(none(&opened(&elder)), at_least(3));
+    // An implicit we can't read is one more than we know of.
+    let new = elder.replacen("{ Implicit Modifier }\n", "{ Implicit Modifier }\nSomething the next patch brings\n{ Implicit Modifier }\n", 1);
+    assert!(none(&opened(&new)).as_array().unwrap().len() > 1);
+    let mut o = Open::of(&ONE, "items/map-rare-t16.txt");
+    for s in &mut o.preset.stats {
+        if let FilterOrGroup::Row(r) = s && let Some(k) = r.map_kind.as_mut().filter(|k| k.family == "elder") { k.pick = "has:2".into() }
+    }
+    assert_eq!(none(&o.query()), at_least(3));
     // An implicit the player adds isn't left out with them.
     let mut o = Open::of(&ONE, "items/map-rare-t16.txt");
     let ix = add::Index::new(&ONE.data, false);

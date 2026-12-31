@@ -64,6 +64,8 @@ fn count(min: f64, disabled: Option<bool>, filters: Vec<Value>) -> Group {
 }
 
 struct Query {
+    /// Said with as few filters as the site needs (`request`).
+    light: bool,
     /// By group and key: "misc_filters", "ilvl".
     filters: Map<String, Value>,
     and: Vec<Value>,
@@ -168,7 +170,7 @@ fn with_disc(name: &str, disc: Option<&String>) -> Value {
 /// The body of a search, laid out for the open game's site. Fails where
 /// today's app throws.
 pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup]) -> Result<Value, Error> {
-    let mut body = search_request(data, filters, stats)?;
+    let mut body = request(data, filters, stats, true)?;
     every_listing(&mut body);
     Ok(if data.is_poe2() { woke_core::trade2::lay_out(body) } else { body })
 }
@@ -185,8 +187,14 @@ fn every_listing(body: &mut Value) {
 /// the letter. Its text names a search in the player's own price checks, so
 /// the order of everything in it must stay today's.
 pub fn search_request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup]) -> Result<Value, Error> {
+    request(data, filters, stats, false)
+}
+
+/// `light` is how it is sent: the same said with fewer filters, as the trade site refuses a search over 100 by its own
+/// count when the player isn't signed in. The name keeps the long one, so past price checks are still found.
+fn request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup], light: bool) -> Result<Value, Error> {
     let trade = &filters.trade;
-    let mut q = Query { filters: Map::new(), and: Vec::new(), not: Vec::new(), groups: Vec::new() };
+    let mut q = Query { light, filters: Map::new(), and: Vec::new(), not: Vec::new(), groups: Vec::new() };
     let mut query = json!({ "status": { "option": match trade {
         t if t.offline => "any",
         t if t.merchant_only => "securable",
@@ -281,7 +289,7 @@ pub fn search_request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrG
         let ids = ids_of(&pseudo_by_ref(data, influence_ref(influence.value))?, ModifierType::Pseudo);
         q.row(&Row::new(&ids, influence.disabled));
     }
-    if filters.map_blighted == Some(MapBlighted::No) { no_other_kind(&mut q, filters, stats) }
+    if light && filters.map_blighted == Some(MapBlighted::No) { no_other_kind(&mut q, filters, stats) }
     added_mods(&mut q, filters);
     for m in &filters.template_not {
         q.not.extend(m.trade_id.iter().map(|id| json!({ "id": id, "disabled": false })));
@@ -330,16 +338,17 @@ fn chips(q: &mut Query, f: &ItemFilters) {
     if f.imbued_gem {
         q.option(misc, "gem_imbued", "false");
     }
-    // No map is split, and next to none are mirrored: left out, as a map's search is near the site's limit.
-    let is_map = f.map_blighted.is_some();
-    if f.split.is_some_and(|s| s.disabled) && !is_map {
+    // No map is split, and next to none are mirrored: a map's search is near the site's limit, so it says it only when the player did.
+    let spare = |s: Switch| q.light && f.map_blighted.is_some() && s.hidden;
+    let (split, mirrored) = [f.split, f.mirrored].map(|s| s.is_some_and(|s| s.disabled && !spare(s))).into();
+    if split {
         q.option(misc, "split", "false");
     }
     if f.foulborn == Some(false) { q.option(misc, "foulborn_item", yes_no(false)) }
     if f.vestigial == Some(false) {
         q.option(misc, "vestigial", "false");
     }
-    if f.mirrored.is_some_and(|s| s.disabled) && !is_map {
+    if mirrored {
         q.option(misc, "mirrored", "false");
     }
     q.at_least(misc, "gem_level", f.gem_level, true);
@@ -528,7 +537,8 @@ fn map_kind(q: &mut Query, row: &StatFilter) {
     let bare = json!({ "id": family.id });
     match kind.pick.as_str() {
         "off" => {}
-        "not" => q.not.push(bare),
+        "not" if q.light || family.options.is_empty() => q.not.push(bare),
+        "not" => q.not.extend(family.options.iter().map(|&o| by_option(o))),
         pick => {
             let list = pick.strip_prefix("has:").filter(|_| !family.options.is_empty());
             let options: Option<Vec<Value>> =
@@ -542,17 +552,27 @@ fn map_kind(q: &mut Query, row: &StatFilter) {
     }
 }
 
+/// "Map is occupied by The Purifier".
+const GUARDIAN: &str = "implicit.stat_3624393862";
+
 /// Every kind a map can be is an implicit of it: with no other implicits on this one, "no more than its own kinds" leaves
 /// out all the rest, the blighted ones too. Said kind by kind the search is too big for the trade site when the player
-/// isn't signed in (over 100 by its count).
+/// isn't signed in (over 100 by its count). The Elder's guardian is an implicit too, one every Elder map has.
 fn no_other_kind(q: &mut Query, filters: &ItemFilters, stats: &[FilterOrGroup]) {
     // One the player added is more than its kinds.
     if filters.added_mods.iter().any(|m| m.trade_id.iter().any(|id| id.starts_with("implicit."))) { return }
     let rows = || stats.iter().flat_map(|s| match s { FilterOrGroup::Row(r) => std::slice::from_ref(r), FilterOrGroup::Group(g) => &g.stats[..] });
-    if rows().any(|r| r.map_kind.is_none() && r.tag == FilterTag::Type(ModifierType::Implicit)) { return }
-    let kinds: Vec<&str> = rows().filter(|r| !r.disabled).filter_map(|r| Some(r.map_kind.as_ref()?.pick.as_str())).filter(|p| *p != "off").collect();
-    if kinds.len() != KIND_FAMILIES.len() || !kinds.contains(&"not") { return }
-    let more = kinds.iter().filter(|p| **p != "not").count() + 1;
+    let other = |r: &StatFilter| r.map_kind.is_none() && r.trade_id.iter().any(|id| id.starts_with("implicit.") && id.split('|').next() != Some(GUARDIAN));
+    if filters.map_unread_implicit || rows().any(other) { return }
+    let kinds: Vec<_> = rows().filter(|r| !r.disabled).filter_map(|r| r.map_kind.as_ref()).filter(|k| k.pick != "off").collect();
+    if kinds.len() != KIND_FAMILIES.len() || !kinds.iter().any(|k| k.pick == "not") { return }
+    let guardian = match kinds.iter().find(|k| k.family == "elder").map(|k| k.pick.as_str()) {
+        Some("has:2") => 1,
+        Some("not" | "has:1") => 0,
+        // The Elder's or the Shaper's: they don't have as many.
+        _ => return,
+    };
+    let more = kinds.iter().filter(|k| k.pick != "not").count() + guardian + 1;
     q.not.retain(|f| !KIND_FAMILIES.iter().any(|k| f["id"] == k.id));
     q.not.push(json!({ "id": "pseudo.pseudo_number_of_implicit_mods", "value": { "min": more } }));
     if let Some(map) = q.filters.get_mut("map_filters").and_then(|g| g["filters"].as_object_mut()) {
@@ -799,11 +819,12 @@ fn mageblood(q: &mut Query, filter: &MagebloodFilter) {
         return;
     }
     // Picks and copies that fill all 4 lines leave no other legacy to be copied.
-    let is_full = picks.len() as u32 + extra >= slots;
+    let is_full = q.light && picks.len() as u32 + extra >= slots;
     if (filter.copies_of_picks || is_full) && !picks.is_empty() {
         // N extra copies of one legacy are N + 1 of it: asking for more only makes the search bigger, and the
         // site refuses a big one from a player who isn't signed in.
-        let copies = |&pick: &u32| (2..=extra + 1).map(move |min| (pick, min));
+        let most = if q.light { extra + 1 } else { 4 };
+        let copies = |&pick: &u32| (2..=most).map(move |min| (pick, min));
         let copies = picks.iter().flat_map(copies).map(|(pick, min)| json!({ "id": id(pick), "value": { "min": min }, "disabled": false }));
         q.groups.push(count(f64::from(extra), None, copies.collect()));
     } else {

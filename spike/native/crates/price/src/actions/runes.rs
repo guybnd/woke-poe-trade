@@ -18,7 +18,7 @@ pub(crate) fn class_of(item: &ParsedItem) -> Option<String> {
 }
 
 /// The class names a rune line can name for this item; `None` is every one.
-fn classes_of(data: &GameData, item: &ParsedItem) -> Option<Vec<String>> {
+pub(crate) fn classes_of(data: &GameData, item: &ParsedItem) -> Option<Vec<String>> {
     let class = class_of(item)?;
     if let Some(other) = counts_as(&item.raw_text) {
         const NAMED: [&str; 7] = ["Body Armour", "Helmet", "Gloves", "Boots", "Shield", "Focus", "Buckler"];
