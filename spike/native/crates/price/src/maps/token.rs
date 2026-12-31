@@ -5,7 +5,8 @@
 //! by a space must all be found, `|` in a term is or, and `!` at its start
 //! turns the whole term round.
 use regex::Regex;
-use std::collections::{BTreeSet, HashSet};
+use std::cell::LazyCell;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
 /// The game's search box takes no more letters.
@@ -70,14 +71,18 @@ impl Hay {
 /// starts or ends (`^`, `$`). PoE 2's search box finds nothing by those.
 pub struct Others { lines: Vec<String>, ends: bool }
 impl Others {
-    pub fn new<S: AsRef<str>>(all: impl IntoIterator<Item = S>, ends: bool) -> Others { Others { lines: all.into_iter().map(|o| canon(&o.as_ref().replace(OR, "\n"))).collect(), ends } }
+    pub fn new<S: AsRef<str>>(all: impl IntoIterator<Item = S>, ends: bool) -> Others { Others { lines: all.into_iter().map(|o| lines_of(o.as_ref())).collect(), ends } }
 }
+fn lines_of(text: &str) -> String { canon(&text.replace(OR, "\n")) }
 /// Between a mod's line and how it reads at another roll ("2 additional Shrines", "an additional Shrine").
 pub const OR: char = '\u{1}';
 /// The text that finds a mod however it reads: one for both when there is one, or each its own.
-pub fn unique_of(target: &str, others: &Others, least: usize) -> Option<String> {
+pub fn unique_of(target: &str, others: &Others, least: usize) -> Option<String> { one_for_all(target, &each_way(target, others, least)) }
+/// A text for each way a mod reads.
+fn each_way(target: &str, others: &Others, least: usize) -> Vec<Option<Token>> { target.split(OR).map(|w| token_of(w, others, least)).collect() }
+fn one_for_all(target: &str, each: &[Option<Token>]) -> Option<String> {
     let ways: Vec<&str> = target.split(OR).collect();
-    let mut all = ways.iter().map(|w| unique(w, others, least)).collect::<Option<Vec<_>>>()?;
+    let mut all = each.iter().map(|t| t.as_ref().map(Token::text)).collect::<Option<Vec<_>>>()?;
     if all.len() == 1 { return all.pop() }
     let finds = |t: &str| Regex::new(&format!("(?im){t}")).is_ok_and(|re| ways.iter().all(|w| re.is_match(&w.replace('#', "2"))));
     if let Some(one) = all.iter().filter(|t| finds(t)).min_by_key(|t| t.len()) { return Some(one.clone()) }
@@ -90,7 +95,14 @@ pub fn unique_of(target: &str, others: &Others, least: usize) -> Option<String> 
 /// line break. A line that reads like one of the target's own isn't in the way: it shows the same text.
 /// Without `ends` there may be none, as another line has all of this one and more ("Map contains # additional
 /// Azmeri Spirits"): then the text finds that one too.
-pub fn unique(target: &str, others: &Others, least: usize) -> Option<String> {
+pub fn unique(target: &str, others: &Others, least: usize) -> Option<String> { token_of(target, others, least).map(|t| t.text()) }
+/// A piece of a line, as compared, and whether the line has to start or end there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Token { start: bool, body: String, end: bool }
+impl Token {
+    fn text(&self) -> String { format!("{}{}{}", if self.start { "^" } else { "" }, typed(&self.body), if self.end { "$" } else { "" }) }
+}
+fn token_of(target: &str, others: &Others, least: usize) -> Option<Token> {
     let target = canon(target);
     let own: HashSet<&str> = target.split('\n').collect();
     let lines = || others.lines.iter().flat_map(|o| o.split('\n'));
@@ -98,14 +110,14 @@ pub fn unique(target: &str, others: &Others, least: usize) -> Option<String> {
     shortest(&target, &hay, least, others.ends).or_else(|| shortest(&target, &hay, 3, others.ends).filter(|_| least > 3))
         .or_else(|| if others.ends { None } else { shortest(&target, &Hay::new(lines().filter(|l| !own.iter().any(|o| l.contains(o))), &own), least, false) })
 }
-fn shortest(target: &str, hay: &Hay, least: usize, ends: bool) -> Option<String> {
+fn shortest(target: &str, hay: &Hay, least: usize, ends: bool) -> Option<Token> {
     let lines: Vec<(&str, Vec<usize>)> = target.split('\n').map(|l| (l, l.char_indices().map(|(i, _)| i).chain([l.len()]).collect())).collect();
     // Whether what starts at a place is already its own: longer is then too.
     let mut alone: Vec<Vec<bool>> = lines.iter().map(|(_, at)| vec![false; at.len()]).collect();
     // Safe first, then short, then by the alphabet.
-    let mut best: Option<(bool, usize, String)> = None;
+    let mut best: Option<((bool, usize, String), Token)> = None;
     for len in least..=60 {
-        if best.as_ref().is_some_and(|b| !b.0 && len > b.1) { break }
+        if best.as_ref().is_some_and(|(b, _)| !b.0 && len > b.1) { break }
         for (n, (line, at)) in lines.iter().enumerate() {
             for i in 0..at.len().saturating_sub(len) {
                 let body = &line[at[i]..at[i + len]];
@@ -114,21 +126,22 @@ fn shortest(target: &str, hay: &Hay, least: usize, ends: bool) -> Option<String>
                 let risky = joined_by_a_letter(body);
                 // A space at an open end is easily lost, and a number there says nothing.
                 let (from, to) = (!body.starts_with([' ', '#']), !body.ends_with([' ', '#']));
+                let typed = typed(body);
                 for (start, end) in [(false, false), (true, false), (false, true), (true, true)] {
                     if ((start || end) && !ends) || (start && !first) || (end && !last) || (!start && !from) || (!end && !to) { continue }
-                    let text = format!("{}{}{}", if start { "^" } else { "" }, typed(body), if end { "$" } else { "" });
+                    let text = format!("{}{typed}{}", if start { "^" } else { "" }, if end { "$" } else { "" });
                     let mine = (risky, text.len(), text);
-                    if best.as_ref().is_some_and(|b| *b <= mine) { continue }
+                    if best.as_ref().is_some_and(|(b, _)| *b <= mine) { continue }
                     if !alone[n][i] {
                         if hay.has(start, body, end) { continue }
                         if !start && !end { alone[n][i] = true }
                     }
-                    best = Some(mine);
+                    best = Some((mine, Token { start, body: body.to_owned(), end }));
                 }
             }
         }
     }
-    best.map(|b| b.2)
+    best.map(|b| b.1)
 }
 
 /// Finds whole numbers from `n` on: 80 is ([8-9][0-9]|[1-9][0-9][0-9]). `digits`: as long as they get.
@@ -183,24 +196,58 @@ pub fn cost(token: &str) -> usize { token.len() + 1 }
 /// What tokens are made against: every line of such an item, its other text, the shortest token, and `Others`' `ends`.
 pub struct Around<'a> { pub universe: &'a [String], pub extra: &'a [String], pub least: usize, pub ends: bool }
 
-pub fn build(input: &Input, on: &Around<'_>) -> Search {
-    let mut out = Search::default();
-    // One that also finds another of its own group changes nothing, and is shorter.
-    let mut tokens = |mods: &[String]| -> Vec<String> {
+/// Builds one search after another and keeps the texts of the last. With a mod fewer, only what finds
+/// that mod's lines is made anew: there is more to stay clear of, so any other text is still the shortest.
+pub struct Builder<'a> { on: &'a Around<'a>, /** Each of `on.universe`: in small letters, and its lines. */ universe: Vec<(String, String)>, rest: Vec<String>, avoid: Group, want: Group }
+/// The mods to avoid or those wanted, as last built.
+#[derive(Default)]
+struct Group { /** In small letters. */ mine: HashSet<String>, made: HashMap<String, Made> }
+/// A mod's text for each way it reads, and the one the search takes.
+struct Made { each: Vec<Option<Token>>, text: Option<String> }
+impl<'a> Builder<'a> {
+    pub fn new(on: &'a Around<'a>) -> Builder<'a> {
+        Builder {
+            on, universe: on.universe.iter().map(|u| (u.to_lowercase(), lines_of(u))).collect(),
+            rest: TOOLTIP.into_iter().chain(on.extra.iter().map(String::as_str)).map(lines_of).collect(), avoid: Group::default(), want: Group::default(),
+        }
+    }
+    pub fn build(&mut self, input: &Input) -> Search {
+        let mut out = Search::default();
+        let avoid = self.tokens(&input.avoid, true, &mut out);
+        let want = if input.bad { vec![] } else { self.tokens(&input.want, false, &mut out) };
+        written(input, &avoid, &want, out)
+    }
+    fn tokens(&mut self, mods: &[String], avoid: bool, out: &mut Search) -> Vec<String> {
+        let last = std::mem::take(if avoid { &mut self.avoid } else { &mut self.want });
+        // One that also finds another of its own group changes nothing, and is shorter.
         let mine: HashSet<String> = mods.iter().map(|m| m.to_lowercase()).collect();
-        let others = Others::new(on.universe.iter().filter(|u| !mine.contains(&u.to_lowercase())).map(String::as_str).chain(TOOLTIP).chain(on.extra.iter().map(String::as_str)), on.ends);
+        // What there is to stay clear of since the last one. With a mod more, the last texts may not be the shortest.
+        let more: Option<Vec<&str>> = mine.is_subset(&last.mine).then(|| self.universe.iter().filter(|u| last.mine.contains(&u.0) && !mine.contains(&u.0)).map(|u| u.1.as_str()).collect());
+        let others = LazyCell::new(|| Others { lines: self.universe.iter().filter(|u| !mine.contains(&u.0)).map(|u| &u.1).chain(&self.rest).cloned().collect(), ends: self.on.ends });
+        let mut made = last.made;
+        made.retain(|m, had| mine.contains(&m.to_lowercase()) && more.as_ref().is_some_and(|more| still_clear(m, &had.each, more)));
         let mut all = BTreeSet::new();
         for m in mods {
-            match unique_of(m, &others, on.least) { Some(t) => { all.insert(t.clone()); out.tokens.push((m.clone(), t)) } None => out.missing.push(m.clone()) }
+            let had = made.entry(m.clone()).or_insert_with(|| { let each = each_way(m, &others, self.on.least); Made { text: one_for_all(m, &each), each } });
+            match &had.text { Some(t) => { all.insert(t.clone()); out.tokens.push((m.clone(), t.clone())) } None => out.missing.push(m.clone()) }
         }
+        drop(others);
+        *(if avoid { &mut self.avoid } else { &mut self.want }) = Group { mine, made };
         all.into_iter().collect()
-    };
+    }
+}
+/// Whether a mod's texts find none of `more`, its own lines aside. A way with no text gets none by having more in its way.
+fn still_clear(target: &str, each: &[Option<Token>], more: &[&str]) -> bool {
+    more.is_empty() || target.split(OR).zip(each).all(|(way, t)| t.as_ref().is_none_or(|t| {
+        let way = canon(way);
+        !Hay::new(more.iter().copied(), &way.split('\n').collect()).has(t.start, &t.body, t.end)
+    }))
+}
+fn written(input: &Input, avoid: &[String], want: &[String], mut out: Search) -> Search {
     let mut terms = vec![];
-    let avoid = tokens(&input.avoid);
     if input.bad { if !avoid.is_empty() { terms.push(format!("\"{}\"", avoid.join("|"))) } }
     else {
         if !avoid.is_empty() { terms.push(format!("\"!{}\"", avoid.join("|"))) }
-        let want = tokens(&input.want);
         if !want.is_empty() { terms.push(format!("\"{}\"", want.join("|"))) }
         let mins: Vec<String> = input.mins.iter().filter(|m| m.1 > 0.).map(|(m, v)| format!("{}{}%", m.prefix(), at_least(*v, 3))).collect();
         if input.any && mins.len() > 1 { terms.push(format!("\"{}\"", mins.join("|"))) } else { terms.extend(mins.iter().map(|m| format!("\"{m}\""))) }
@@ -210,9 +257,9 @@ pub fn build(input: &Input, on: &Around<'_>) -> Search {
     out
 }
 /// Leaves mods out until it fits: wanted ones first, then those to avoid, the
-/// least important and longest first. Tokens are made anew each time: with one mod
-/// fewer they may not share its text.
-pub fn trimmed(input: &Input, priority: impl Fn(&str) -> u32, make: impl Fn(&Input) -> Search) -> Search {
+/// least important and longest first. `make` is asked each time: with one mod fewer the
+/// others may not share its text (`Builder`).
+pub fn trimmed(input: &Input, priority: impl Fn(&str) -> u32, mut make: impl FnMut(&Input) -> Search) -> Search {
     let mut now = input.clone();
     let mut out = make(&now);
     let mut dropped = vec![];
