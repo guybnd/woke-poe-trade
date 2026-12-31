@@ -1,0 +1,1 @@
+- Craft: the Desecrated, rune, Bloodforged and Crafting bench headers show the game's picture of what brings those modifiers, and each Bloodforged suffix shows its Bloodvials, with their tooltips.
