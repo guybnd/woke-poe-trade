@@ -528,16 +528,18 @@ fn stat_row(q: &mut Query, row: &StatFilter) {
     }
 }
 
-/// An option stat asked for without an option matches nothing, so each influence goes in
-/// by its options. Left out without one, it leaves out them all.
+/// An option stat without an option matches nothing, so each influence goes in
+/// by its options.
 fn map_kind(q: &mut Query, row: &StatFilter) {
     let Some(kind) = row.map_kind.as_ref().filter(|_| !row.disabled) else { return };
     let Some(family) = KIND_FAMILIES.iter().find(|f| f.name == kind.family) else { return };
-    let by_option = |option: u32| json!({ "id": family.id, "value": { "option": option } });
+    // The site knows each option by an id of its own; asked for as a value it finds nothing.
+    let light = q.light;
+    let by_option = |option: u32| if light { json!({ "id": format!("{}|{option}", family.id) }) } else { json!({ "id": family.id, "value": { "option": option } }) };
     let bare = json!({ "id": family.id });
     match kind.pick.as_str() {
         "off" => {}
-        "not" if q.light || family.options.is_empty() => q.not.push(bare),
+        "not" if family.options.is_empty() => q.not.push(bare),
         "not" => q.not.extend(family.options.iter().map(|&o| by_option(o))),
         pick => {
             let list = pick.strip_prefix("has:").filter(|_| !family.options.is_empty());
@@ -557,7 +559,8 @@ const GUARDIAN: &str = "implicit.stat_3624393862";
 
 /// Every kind a map can be is an implicit of it: with no other implicits on this one, "no more than its own kinds" leaves
 /// out all the rest, the blighted ones too. Said kind by kind the search is too big for the trade site when the player
-/// isn't signed in (over 100 by its count). The Elder's guardian is an implicit too, one every Elder map has.
+/// isn't signed in (over 100 by its count). An Elder map's guardian is a line
+/// of the same implicit: the site counts the two as one.
 fn no_other_kind(q: &mut Query, filters: &ItemFilters, stats: &[FilterOrGroup]) {
     // One the player added is more than its kinds.
     if filters.added_mods.iter().any(|m| m.trade_id.iter().any(|id| id.starts_with("implicit."))) { return }
@@ -566,14 +569,14 @@ fn no_other_kind(q: &mut Query, filters: &ItemFilters, stats: &[FilterOrGroup]) 
     if filters.map_unread_implicit || rows().any(other) { return }
     let kinds: Vec<_> = rows().filter(|r| !r.disabled).filter_map(|r| r.map_kind.as_ref()).filter(|k| k.pick != "off").collect();
     if kinds.len() != KIND_FAMILIES.len() || !kinds.iter().any(|k| k.pick == "not") { return }
-    let guardian = match kinds.iter().find(|k| k.family == "elder").map(|k| k.pick.as_str()) {
-        Some("has:2") => 1,
-        Some("not" | "has:1") => 0,
-        // The Elder's or the Shaper's: they don't have as many.
-        _ => return,
-    };
-    let more = kinds.iter().filter(|k| k.pick != "not").count() + guardian + 1;
-    q.not.retain(|f| !KIND_FAMILIES.iter().any(|k| f["id"] == k.id));
+    let more = kinds.iter().filter(|k| k.pick != "not").count() + 1;
+    let is_elder = kinds.iter().any(|k| k.family == "elder" && k.pick == "has:2");
+    // No unique map is the Elder's.
+    if is_elder && filters.rarity.as_ref().is_some_and(|r| r.disabled || r.value == "nonunique") && let Some(kind) = q.filters.get_mut("type_filters").and_then(|g| g["filters"].as_object_mut()) {
+        kind.shift_remove("rarity");
+        if kind.is_empty() { q.filters.shift_remove("type_filters"); }
+    }
+    q.not.retain(|f| !KIND_FAMILIES.iter().any(|k| f["id"].as_str().and_then(|id| id.split('|').next()) == Some(k.id)));
     q.not.push(json!({ "id": "pseudo.pseudo_number_of_implicit_mods", "value": { "min": more } }));
     if let Some(map) = q.filters.get_mut("map_filters").and_then(|g| g["filters"].as_object_mut()) {
         for key in ["map_blighted", "map_uberblighted"] { map.shift_remove(key); }

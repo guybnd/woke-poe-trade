@@ -87,8 +87,11 @@ fn a_map_leaves_out_other_kinds_at_once() {
         assert_eq!(none(&q), at_least(others), "{file}");
         assert!(q["filters"]["map_filters"]["filters"]["map_blighted"].is_null(), "{file}");
     }
-    // The Elder's guardian is one of an Elder map's implicits: the map finds itself, and so does one asked for by its kind.
-    assert_eq!(none(&query("items/map-originator-elder.txt")), at_least(4));
+    // The site counts an Elder map's two lines, the Elder and its guardian, as one implicit.
+    assert_eq!(none(&query("items/map-originator-elder.txt")), at_least(3));
+    // The site knows the Elder by an id of its own: as an option's value it finds nothing.
+    assert_eq!(query("items/map-originator-elder.txt")["stats"][0]["filters"][0], serde_json::json!({ "id": "implicit.stat_1792283443|2" }));
+    assert!(query("items/map-originator-elder.txt")["filters"]["type_filters"].is_null(), "that it isn't unique goes without saying");
     let elder = text("items/map-originator-elder.txt").replace("{ Implicit Modifier }\nArea is Influenced by the Originator's Memories\n", "").replace("{ Implicit Modifier }\nArea is Influenced by the Originator's Memories (implicit)\n", "");
     let opened = |text: &str| {
         let item = parse(&ONE.data, text).unwrap();
@@ -96,7 +99,7 @@ fn a_map_leaves_out_other_kinds_at_once() {
         let p = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
         woke_price::trade::search_body(&ONE.data, &p.filters, &p.stats).unwrap()["query"].take()
     };
-    assert_eq!(none(&opened(&elder)), at_least(3));
+    assert_eq!(none(&opened(&elder)), at_least(2));
     // An implicit we can't read is one more than we know of.
     let new = elder.replacen("{ Implicit Modifier }\n", "{ Implicit Modifier }\nSomething the next patch brings\n{ Implicit Modifier }\n", 1);
     assert!(none(&opened(&new)).as_array().unwrap().len() > 1);
@@ -104,20 +107,20 @@ fn a_map_leaves_out_other_kinds_at_once() {
     for s in &mut o.preset.stats {
         if let FilterOrGroup::Row(r) = s && let Some(k) = r.map_kind.as_mut().filter(|k| k.family == "elder") { k.pick = "has:2".into() }
     }
-    assert_eq!(none(&o.query()), at_least(3));
+    assert_eq!(none(&o.query()), at_least(2));
     // An implicit the player adds isn't left out with them.
     let mut o = Open::of(&ONE, "items/map-rare-t16.txt");
     let ix = add::Index::new(&ONE.data, false);
     let gear = add::Gear::new(&ONE.data, &o.item, None, None);
     let hit = ix.search("vaal skills do not apply soul gain", Some(AddedModKind::Implicit), &gear, &[]).into_iter().next().expect("the implicit");
     ix.add(&ONE.data, &o.item, &gear, &hit, &mut o.preset.filters, 0);
-    assert_eq!(none(&o.query()).as_array().unwrap().len(), 3);
+    assert_eq!(none(&o.query()).as_array().unwrap().len(), 7);
     // One picked as any: the others are left out by name again, blighted ones too.
     let mut o = Open::of(&ONE, "items/map-rare-t16.txt");
     for s in &mut o.preset.stats {
         if let FilterOrGroup::Row(r) = s && let Some(k) = r.map_kind.as_mut().filter(|k| k.family == "elder") { k.pick = "off".into() }
     }
     let q = o.query();
-    assert_eq!(none(&q).as_array().unwrap().len(), 2);
+    assert_eq!(none(&q).as_array().unwrap().len(), 5);
     assert_eq!(q["filters"]["map_filters"]["filters"]["map_blighted"]["option"], "false");
 }
