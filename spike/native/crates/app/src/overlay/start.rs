@@ -156,6 +156,7 @@ pub fn run(args: &[String]) {
                 keys: cx.focus_handle(),
                 pinned: false,
                 peek: false,
+                told_keys: Default::default(),
                 leaves: false, fades: None, covered: false, stays: false, in_game: false,
                 boxed: false,
                 lent: false,

@@ -141,6 +141,12 @@ impl Render for Overlay {
                     if !e.is_held { this.pin_pressed(w, cx) }
                     return
                 }
+                let ticks = this.tick_keys().iter().position(|k| k.as_ref().is_some_and(|k| hotkey::is(&e.keystroke, k)));
+                if let Some(i) = ticks && this.by_itself(cx).is_none() && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open && !this.hidden {
+                    cx.stop_propagation();
+                    if !e.is_held { panel.clone().update(cx, |p, cx| p.tick_key(i == 1, cx)) }
+                    return
+                }
                 if !e.is_held { this.filter_hint(&e.keystroke, w, cx) }
                 if this.play_key(e, w, cx) || this.typed_beside(e, w, cx) { return cx.stop_propagation() }
                 // The filter's window took it already when the keyboard was in there.

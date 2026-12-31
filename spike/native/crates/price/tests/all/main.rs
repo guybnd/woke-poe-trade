@@ -1,5 +1,6 @@
 //! The price check's tests in one program.
 #![recursion_limit = "256"]
+mod obvious;
 mod add;
 mod bend;
 mod bought_for;

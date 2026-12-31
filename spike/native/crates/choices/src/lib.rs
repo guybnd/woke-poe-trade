@@ -4,7 +4,7 @@
 use serde_json::{Map, Value, json};
 use woke_net::prices::units::PriceUnit;
 use woke_net::trade::leagues::Saved;
-use woke_price::filters::{Collapse, FilterOrGroup, Options, StatFilter, magic_base::MagicBase, wanted::{choice, tick_key, was_total}};
+use woke_price::filters::{Collapse, FilterOrGroup, Options, StatFilter, magic_base::MagicBase, wanted::{Kind, Obvious, Start, choice, tick_key, was_total}};
 use std::collections::BTreeMap;
 
 /// As JavaScript's `if (v)`.
@@ -33,7 +33,15 @@ pub struct Choices {
     pub stock_filter: bool,
     /// How far around a roll a search looks, in %.
     pub stat_range: f64,
-    pub rare_auto_tick: bool,
+    pub start: Start,
+    /// What "Obvious" is about.
+    pub obvious: Obvious,
+    /// A check with listings searches again after a click.
+    pub search_again: bool,
+    /// The tags a listing shows: corrupted, sanctified, fractured.
+    pub tags: [bool; 3],
+    /// New checks ask for items as corrupted or sanctified as theirs.
+    pub like_mine: bool,
     pub magic_base: MagicBase,
     /// The groups ticked for "Per group", kept while another choice is on.
     pub magic_groups: Vec<String>,
@@ -55,6 +63,8 @@ pub struct Choices {
     pub tooltip_look: bool,
     /// And its lines, numbers and lights move.
     pub tooltip_moves: bool,
+    /// Unticks every mod, and ticks the best: while a check is open. None: taken off.
+    pub tick_keys: [Option<String>; 2],
 }
 
 impl Choices {
@@ -71,7 +81,16 @@ impl Choices {
             collapse: if check.get("collapseListings").is_none_or(|v| v == "api") { Collapse::Api } else { Collapse::App },
             stock_filter: or("activateStockFilter", false),
             stat_range: check["searchStatRange"].as_f64().unwrap_or(10.),
-            rare_auto_tick: check["wokeRareAutoTick"] != "off",
+            start: match check["wokeRareAutoTick"].as_str() { Some("off") => Start::Nothing, Some("wanted") => Start::Best, _ => Start::Obvious },
+            obvious: {
+                let mut o = Obvious::default();
+                if let Some(t) = check["wokeObviousTier"].as_f64().filter(|t| [1., 2., 3.].contains(t)) { o.tier = t }
+                for k in Kind::ALL { if let Some(on) = check["wokeObviousKinds"][k.id()].as_bool() { o.set(k, on) } }
+                o
+            },
+            search_again: check["wokeSearchAgain"] == true,
+            tags: TAGS.map(|t| check["wokeListingTags"][t] != false),
+            like_mine: check["wokeCorruptedStart"] == "mine",
             magic_base: match magic["mode"].as_str() {
                 Some("always") => MagicBase::Always,
                 Some("group") | None => MagicBase::Groups(texts(&magic["groups"]).unwrap_or_default()),
@@ -88,6 +107,7 @@ impl Choices {
             account: settings["accountName"].as_str().unwrap_or("").into(),
             tooltip_look: check["wokeTooltipLook"] != false,
             tooltip_moves: check["wokeTooltipMoves"] != false,
+            tick_keys: woke_settings::keys::tick_keys(check),
         }
     }
     /// What a check starts with. `last`: the currency picked for the same
@@ -99,7 +119,9 @@ impl Choices {
             collapse_listings: self.collapse,
             activate_stock_filter: self.stock_filter,
             search_stat_range: self.stat_range,
-            rare_auto_tick: self.rare_auto_tick,
+            start: self.start,
+            obvious: self.obvious,
+            like_mine: self.like_mine,
             magic_base: self.magic_base.clone(),
             map_search: true,
             ..Options::new(league)
@@ -185,6 +207,50 @@ pub fn keep_tooltip_moves(settings: &mut Value, on: bool) -> bool {
     true
 }
 
+const TAGS: [&str; 3] = ["corrupted", "sanctified", "fractured"];
+/// One choice of the price check window's own settings, which Settings has too or keeps for it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pick { Start(Start), Tier(f64), Kind(Kind, bool), LikeMine(bool), Range(f64), SearchAgain(bool), MerchantOnly(bool), Currency(Option<String>), /** By its place in `Choices::tags`. */ Tag(usize, bool), Seller(Seller) }
+impl Pick {
+    /// What a new player has.
+    pub fn defaults() -> Vec<Pick> {
+        let mut all = vec![Pick::Start(Start::Obvious), Pick::Tier(3.), Pick::LikeMine(false), Pick::Range(10.), Pick::SearchAgain(false), Pick::MerchantOnly(true), Pick::Currency(None), Pick::Seller(Seller::No)];
+        all.extend(Kind::ALL.map(|k| Pick::Kind(k, k.starts_on())));
+        all.extend((0..TAGS.len()).map(|i| Pick::Tag(i, true)));
+        all
+    }
+}
+impl Choices {
+    pub fn pick(&mut self, pick: &Pick) {
+        match pick {
+            Pick::Start(to) => self.start = *to, Pick::Tier(to) => self.obvious.tier = *to, Pick::Kind(k, on) => self.obvious.set(*k, *on), Pick::LikeMine(on) => self.like_mine = *on,
+            Pick::Range(to) => self.stat_range = *to, Pick::SearchAgain(on) => self.search_again = *on, Pick::MerchantOnly(on) => self.merchant_only = *on,
+            Pick::Currency(to) => self.currency = to.clone(), Pick::Tag(i, on) => self.tags[*i] = *on, Pick::Seller(to) => self.seller = *to,
+        }
+    }
+}
+/// Puts them in the settings. False: nothing to save.
+pub fn keep_picks(settings: &mut Value, poe2: bool, picks: &[Pick]) -> bool {
+    let was = settings.clone();
+    if poe2 { for p in picks { if let Pick::Currency(to) = p { settings["woke"]["poe2"]["defaultCurrency"] = json!(to) } } }
+    let Some(check) = settings.get_mut("widgets").and_then(Value::as_array_mut).into_iter().flatten().find(|w| w["wmType"] == "price-check") else { return false };
+    for p in picks {
+        match p {
+            Pick::Start(to) => check["wokeRareAutoTick"] = match to { Start::Nothing => "off", Start::Obvious => "obvious", Start::Best => "wanted" }.into(),
+            Pick::Tier(to) => check["wokeObviousTier"] = json!(*to as u32),
+            Pick::Kind(k, on) => check["wokeObviousKinds"][k.id()] = (*on).into(),
+            Pick::LikeMine(on) => check["wokeCorruptedStart"] = if *on { "mine" } else { "any" }.into(),
+            Pick::Range(to) => check["searchStatRange"] = json!(*to as u32),
+            Pick::SearchAgain(on) => check["wokeSearchAgain"] = (*on).into(),
+            Pick::MerchantOnly(on) => check["merchantOnly"] = (*on).into(),
+            Pick::Currency(to) => if !poe2 { check["defaultCurrency"] = json!(to) },
+            Pick::Tag(i, on) => check["wokeListingTags"][TAGS[*i]] = (*on).into(),
+            Pick::Seller(to) => check["showSeller"] = match to { Seller::No => false.into(), Seller::Account => "account".into(), Seller::Character => "ign".into() },
+        }
+    }
+    *settings != was
+}
+
 /// The league picked in this game, and those listed and seen before. Settings,
 /// the setup window and today's app all keep them here.
 pub fn league(settings: &Value, poe2: bool) -> Saved {
@@ -223,7 +289,7 @@ mod tests {
     #[test]
     fn settings_that_are_not_there() {
         let c = Choices::read(&Value::Null, false);
-        let (got, new) = (c.options("Standard", None), Options { map_search: true, ..Options::new("Standard") });
+        let (got, new) = (c.options("Standard", None), Options { map_search: true, start: Start::Obvious, like_mine: false, ..Options::new("Standard") });
         assert_eq!(format!("{got:?}"), format!("{new:?}"));
         assert!(c.auto_search && c.auto_search_locked && c.ninja_first && c.ninja_card);
         assert_eq!((c.seller, c.latency, c.account.as_str()), (Seller::No, 2., ""));
@@ -236,6 +302,18 @@ mod tests {
         // It moves until that's switched off.
         assert!(c.tooltip_moves && Choices::read(&kept, false).tooltip_moves && !keep_tooltip_moves(&mut kept, true));
         assert!(keep_tooltip_moves(&mut kept, false) && !Choices::read(&kept, false).tooltip_moves && !keep_tooltip_moves(&mut kept, false));
+        // The window's own settings come back as they were picked, and the defaults are a new player's.
+        for poe2 in [false, true] {
+            let mut kept = json!({ "widgets": [{ "wmType": "price-check" }], "woke": {} });
+            let new = Choices::read(&kept, poe2);
+            let picks = [Pick::Start(Start::Best), Pick::Tier(1.), Pick::Kind(Kind::Life, false), Pick::Kind(Kind::Attributes, true), Pick::LikeMine(true), Pick::Range(0.), Pick::SearchAgain(true), Pick::MerchantOnly(false), Pick::Currency(Some("divine".into())), Pick::Tag(1, false), Pick::Seller(Seller::Character)];
+            let mut want = new.clone();
+            picks.iter().for_each(|p| want.pick(p));
+            assert!(keep_picks(&mut kept, poe2, &picks) && !keep_picks(&mut kept, poe2, &picks));
+            assert_eq!(Choices::read(&kept, poe2), want);
+            assert!(keep_picks(&mut kept, poe2, &Pick::defaults()));
+            assert_eq!(Choices::read(&kept, poe2), new);
+        }
         assert_eq!(league(&json!([]), true), Saved::default());
         assert!(!keep_league(&mut Value::Null, false, &Saved { league_id: Some("Standard".into()), ..Saved::default() }));
     }

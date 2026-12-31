@@ -39,7 +39,7 @@ fn choices() {
         }).into_iter().collect();
         let got = json!({
             "league": o.league, "merchantOnly": o.merchant_only, "currency": o.currency, "activateStockFilter": o.activate_stock_filter,
-            "collapseListings": if o.collapse_listings == Collapse::Api { "api" } else { "app" }, "autoTick": o.rare_auto_tick,
+            "collapseListings": if o.collapse_listings == Collapse::Api { "api" } else { "app" }, "autoTick": o.start != woke_price::filters::wanted::Start::Nothing,
             "auto": c.auto_search, "locked": c.auto_search_locked, "ninjaFirst": c.ninja_first, "card": c.ninja_card, "account": c.account,
             "unit": unit(&l["config"], l["poe2"] == true),
             "picks": picks,

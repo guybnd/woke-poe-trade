@@ -4,6 +4,7 @@ use super::item_filters::{Options, create_filters, is, is_any};
 use super::magic_base::apply_magic_base;
 use super::stat_filters::{Env, Mode, exact_rows, mod_rows};
 use super::types::*;
+use super::wanted::{Kind, Start};
 use super::{pickers, poe2, pseudo::mercenary};
 use crate::Error;
 use crate::tables::Tables;
@@ -25,7 +26,7 @@ const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
 /// The presets of an item and which one opens. Fails where today's app throws.
 pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts: &Options) -> Result<Presets, Error> {
     let mut env = Env::new(data, tables, item, 1);
-    env.rare_auto_tick = opts.rare_auto_tick;
+    (env.start, env.obvious) = (opts.start, opts.obvious);
     env.map_search = opts.map_search;
     env.ticks = opts.ticks.clone();
     let mut out = game_presets(&env, opts)?;
@@ -34,6 +35,17 @@ pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts:
     }
     for preset in out.presets.iter_mut().filter(|p| p.id != BASE) {
         pickers::use_picker(item, &mut preset.filters, &mut preset.stats, data.is_poe2());
+    }
+    if opts.start != Start::Best && item.rarity == Some(ItemRarity::Rare) {
+        // Its sockets and the skill its base grants.
+        for row in out.presets.iter_mut().flat_map(|p| &mut p.stats).filter_map(|s| match s { FilterOrGroup::Row(r) => Some(r), _ => None }) {
+            if row.trade_id.first().is_some_and(|i| i == "item.rune_sockets" || i.starts_with("skill.")) { row.disabled = true }
+        }
+    }
+    // "None" is none, and links are one of the kinds "Obvious" is about.
+    let links = match opts.start { Start::Nothing => false, Start::Obvious => opts.obvious.has(Kind::Links), Start::Best => true };
+    if !links && item.rarity == Some(ItemRarity::Rare) {
+        for p in out.presets.iter_mut().filter(|p| p.id == PSEUDO) { if let Some(l) = &mut p.filters.linked_sockets { l.disabled = true } }
     }
     apply_magic_base(item, &mut out.presets, &opts.magic_base);
     Ok(out)

@@ -298,6 +298,7 @@ impl ItemTip {
         mark(detail.fractured, "Fractured Item", MOD_FRACTURED);
         mark(detail.synthesised, "Synthesised Item", look.label);
         mark(tip.mirrored, "Mirrored", look.aug);
+        mark(tip.sanctified, "Sanctified", woke_ui::theme::c(0xf2dc96));
         mark(tip.corrupted, if tip.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, look.corrupted);
         lines(tail, &mut blocks);
 

@@ -193,12 +193,13 @@ impl Panel {
                 None => d.child(div().num(SM).text_color(DIM).child(x.price_currency.clone())),
             })
             .when(t.any_yours, |d| d.child(div().w(look::wide(yours_wide)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
-        let [fix, corrupt] = t.chips(line.row.dropped.and_then(|d| d.tag()), x);
+        let [fix, corrupt, frac] = t.chips(line.row.dropped.and_then(|d| d.tag()), x);
         let covered = t.ways.covers_tags(&line.way, over == Some(i));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.)).when(!line.marks.is_empty(), |d| d.w_full().overflow_hidden())
             .child(self.way(i, &line.way, x.has_note, t.ways, over == Some(i), t.counts.then_some(line.row.count), cx))
             .children(fix.map(|s| chip(s, 0.).when(covered, |d| d.invisible())))
-            .children(corrupt.map(|s| chip(s, t.even()).when(covered, |d| d.invisible())))
+            .children(corrupt.map(|s| chip(s, t.even()).when(s.starts_with("Sanct"), |d| d.text_color(c(0xf2dc96)).border_color(ca(0xf2dc96, 0.45))).when(covered, |d| d.invisible())))
+            .children(frac.map(|s| chip(s, 0.).text_color(MOD_FRACTURED).border_color(ca(0xa29162, 0.5)).when(covered, |d| d.invisible())))
             .children(beast_keep(self.item.category.as_ref(), &x.listed_item).map(|n| div().placed(("keep", i)).flex_none().px(px(4.)).border_1().border_color(UP).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(UP).whitespace_nowrap()
                 .tooltip(tip(format!("{n}% chance not to be consumed when sacrificed at the Blood Altar"))).child(format!("{n}% keep"))))
             .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().placed(("mark", i * 4 + k)), *r).num(XS).line_height(px(14.)).px(px(4.)).flex_shrink(1.).min_w_0().max_w(look::wide(220.)).truncate()

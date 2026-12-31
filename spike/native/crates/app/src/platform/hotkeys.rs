@@ -90,6 +90,8 @@ pub(super) fn register() {
     // The overlay's log names those that are refused.
     for k in with(|s| std::mem::replace(&mut s.refused, failed.clone())) { if !failed.contains(&k) && keys.contains(&k) { log(format!("hotkey {k} is free again, and ours")) } }
     with(|s| (s.registered, s.tries) = (keys.len(), 0));
+    // After the player's own: one on the same key goes first.
+    tick_keys();
     refused_later();
     // None too: the warning about a taken key goes once it is free, or another was picked.
     emit(Event::HotkeysFailed(failed));
@@ -125,10 +127,20 @@ pub(super) fn refused_again() {
     // Not a try: the next one doesn't wait longer for it.
     if asked { refused_later() } else { watcher::keys_in(front::next_try(2)) }
 }
+/// The check's own keys, on only with the hotkeys and a check open.
+pub(super) fn tick_keys() {
+    let keys = with(|s| if s.registered > 0 { s.tick_keys.clone() } else { Default::default() });
+    for (id, key) in TICK_IDS.into_iter().zip(keys) {
+        unsafe { let _ = UnregisterHotKey(None, id); }
+        let Some((m, vk)) = key.as_deref().and_then(parse_keys) else { continue };
+        if unsafe { RegisterHotKey(None, id, m, vk) }.is_err() { log(format!("{} doesn't tick mods: taken", key.unwrap_or_default())) }
+    }
+}
 pub(super) fn unregister() {
     watcher::keys_in(0);
     if with(|s| std::mem::take(&mut s.own_registered)) && let Some(i) = with(|s| s.own_place()) { unsafe { let _ = UnregisterHotKey(None, FIRST_ID + i as i32); } }
     for i in 0..with(|s| std::mem::take(&mut s.registered)) { unsafe { let _ = UnregisterHotKey(None, FIRST_ID + i as i32); } }
+    tick_keys();
     // Until here that key was taken, by ourselves.
     site_key()
 }

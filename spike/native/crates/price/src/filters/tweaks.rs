@@ -29,7 +29,6 @@ const VARIABLE_ABYSS_SOCKETS: [&str; 6] = [
     "Command of the Pit",
     "Hale Negator",
 ];
-const MAX_TICKED_ON_RARE: usize = 4;
 /// A unique's roll this near the top of its range starts ticked.
 pub const UNIQUE_HIGH_ROLL: f64 = 0.9;
 
@@ -369,6 +368,7 @@ pub(super) fn finish(ctx: &mut Ctx) -> Result<(), Error> {
             }
         }
         ctx.groups.iter_mut().for_each(FilterGroup::untick);
+        if env.start == wanted::Start::Nothing && item.rarity == Some(ItemRarity::Rare) { ctx.filters.iter_mut().for_each(|f| f.disabled = true) }
     }
     Ok(())
 }
@@ -434,19 +434,20 @@ fn tick_top_tiers(ctx: &mut Ctx, frac_lead: bool) {
         return;
     }
     let rows = &mut ctx.filters;
+    if env.start == wanted::Start::Obvious { rows.iter_mut().filter(|f| f.tag != FilterTag::Property).for_each(|f| f.disabled = true); return }
     let mut top: Vec<usize> =
         (0..rows.len()).filter(|&i| rows[i].hidden.is_none() && is_top_tier_row(env, &rows[i])).collect();
     top.sort_by(|&a, &b| {
         let tier = |i: usize| best_tier(&rows[i], |s| is_top(&rows[i], s, 2.0, None));
         order(tier(a), tier(b)).then_with(|| by_goodness(&rows[a], &rows[b]))
     });
-    for i in top.into_iter().take(MAX_TICKED_ON_RARE) {
+    for i in top.into_iter().take(wanted::MOST) {
         rows[i].disabled = false;
     }
     // Default totals give way to top mods. Properties like DPS don't count.
     let shown = |f: &StatFilter| !f.disabled && f.hidden.is_none() && f.tag != FilterTag::Property;
     let ticked: Vec<usize> = (0..rows.len()).filter(|&i| shown(&rows[i])).collect();
-    let extra = ticked.len().saturating_sub(MAX_TICKED_ON_RARE);
+    let extra = ticked.len().saturating_sub(wanted::MOST);
     let totals = |&i: &usize| rows[i].is_kind(ModifierType::Pseudo) && !is_top_tier_row(env, &rows[i]);
     let totals: Vec<usize> = ticked.into_iter().filter(totals).take(extra).collect();
     for i in totals {

@@ -79,8 +79,8 @@ impl Snug {
             amount = amount.max(words(&woke_net::client::number_text(x.price_amount), 8.4));
             yours = yours.max(l.yours.as_deref().map_or(0., |s| words(s, 6.8)));
             unit = unit.max(match coin(&x.price_currency) { Some((_, word)) => still(19.) + still(18.).max(words(word, 6.8)), None => words(&x.price_currency, 7.4) });
-            let [fix, corrupt] = t.chips(l.row.dropped.and_then(|d| d.tag()), x);
-            tags = tags.max(fix.map_or(0., |s| words(s, 6.8) + still(15.)) + corrupt.map_or(0., |s| words(s, 6.8).max(t.even()) + still(15.)));
+            let [fix, corrupt, frac] = t.chips(l.row.dropped.and_then(|d| d.tag()), x);
+            tags = tags.max(fix.map_or(0., |s| words(s, 6.8) + still(15.)) + corrupt.map_or(0., |s| words(s, 6.8).max(t.even()) + still(15.)) + frac.map_or(0., |s| words(s, 6.8) + still(15.)));
         }
         let (amount, yours) = (amount.min(36.), yours.min(75.));
         let price = still(19.) + amount + unit + if t.any_yours { still(3.) + yours } else { 0. };
@@ -92,12 +92,14 @@ impl Snug {
 enum Terse { #[default] No, /** One a line: a row left out of the price says why, not that it is corrupted. */ One, /** And short words. */ Short }
 impl Table {
     /// A line's tags: why it is left out of the price, and that it is corrupted.
-    fn chips(&self, fix: Option<&'static str>, x: &woke_net::trade::listing::Listing) -> [Option<&'static str>; 2] {
+    fn chips(&self, fix: Option<&'static str>, x: &woke_net::trade::listing::Listing) -> [Option<&'static str>; 3] {
         let short = self.terse == Terse::Short;
-        let corrupt = (x.corrupted == Some(true) && (fix.is_none() || self.terse == Terse::No)).then_some(match (x.twice_corrupted, short) {
+        let corrupt = (self.says[0] && x.corrupted == Some(true) && (fix.is_none() || self.terse == Terse::No)).then_some(match (x.twice_corrupted, short) {
             (true, false) => "Twice Corrupted", (true, true) => "2\u{d7} Corr.", (false, false) => "Corrupted", (false, true) => "Corr.",
-        });
-        [fix, corrupt]
+        }).or_else(|| (self.says[1] && x.sanctified && (fix.is_none() || self.terse == Terse::No)).then_some(if short { "Sanct." } else { "Sanctified" }));
+        // Where it's tight it goes first: only alone, and in short.
+        let frac = self.says[2] && x.fractured && match self.terse { Terse::No => true, _ => fix.is_none() && corrupt.is_none() };
+        [fix, corrupt, frac.then_some(if self.terse == Terse::No && corrupt.is_none() { "Fractured" } else { "Frac." })]
     }
     /// The width every corrupted tag takes beside a "Twice Corrupted", so that they line up. Not where it's tight.
     fn even(&self) -> f32 { if self.twice && self.snug.is_none() { 98. } else { 0. } }
@@ -159,6 +161,8 @@ pub(crate) struct Table {
     narrowed: bool,
     runes: usize,
     warnings: Vec<String>,
+    /// Which tags are wanted: corrupted, sanctified, fractured.
+    says: [bool; 3],
     /// Loaded, before the coins and tighter ranges take rows out.
     loaded: usize,
     /// Taken out by a Valdo map's Has and Not.
@@ -347,7 +351,7 @@ impl Panel {
     }
 
     /// The trade site's request for the check as it stands.
-    pub(crate) fn body(&self) -> Option<serde_json::Value> {
+    pub fn body(&self) -> Option<serde_json::Value> {
         let p = self.preset();
         woke_price::trade::search_body(&self.data, &p.filters, &p.stats).ok()
     }
@@ -520,14 +524,17 @@ impl Panel {
         let marks = marked.iter().map(|m| m.iter().take(3).map(|m| mark_width(&m.0)).sum::<f32>() + if m.len() > 3 { 22. } else { 0. }).fold(0., f32::max);
         let runes = if poe2 { listings.iter().map(|g| rune_slots(&g.listing.listed_item).len()).max().unwrap_or(0) } else { 0 };
         let runes = if runes > 0 { runes.max(self.item.rune_sockets.unwrap_or(0) as usize) } else { 0 };
-        let tags = listings.iter().any(|g| g.listing.corrupted == Some(true) || found.dropped.contains_key(&g.listing.id));
-        let twice = listings.iter().any(|g| g.listing.corrupted == Some(true) && g.listing.twice_corrupted);
+        let says = self.kit.player().tags;
+        let (corrupted, sanctified, fractured) = (|g: &Grouped| says[0] && g.listing.corrupted == Some(true), |g: &Grouped| says[1] && g.listing.sanctified, |g: &Grouped| says[2] && g.listing.fractured);
+        let tags = listings.iter().any(|g| corrupted(g) || sanctified(g) || fractured(g) || found.dropped.contains_key(&g.listing.id));
+        let twice = listings.iter().any(|g| corrupted(g) && g.listing.twice_corrupted);
         let (gem, level, quality, stack) = (self.is_gem(), self.shows_level(), self.shows_quality(), self.item.stack_size.is_some());
         let mut width = 200. + if self.seller == Seller::No { 0. } else { SELLER as f64 };
         for on in [stack, level, gem, quality, self.six_sockets()] { if on { width += NUMBER as f64 } }
         if runes > 0 { width += 16. + 18. * runes as f64 }
         if tags { width += 60. }
         if twice { width += 40. }
+        if listings.iter().any(|g| fractured(g) && (corrupted(g) || sanctified(g))) { width += 42. }
         if keeps > 0 { width += KEEP as f64 }
         width += ways.sets_aside(listings.iter().any(|g| g.listed_times > 1));
         let marks = marks.min((self.room() - width as f32 - 6.).max(MARKS));
@@ -582,7 +589,7 @@ impl Panel {
             // By all of them, so that nothing moves aside when a seller's open.
             any_yours: listings.iter().any(|g| worth.your_unit(g.listing.price_amount, &g.listing.price_currency).is_some()), counts,
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
-            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, left_out, marks, ways, keeps, in_coin, bulk_sellers, fewer,
+            says, columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, left_out, marks, ways, keeps, in_coin, bulk_sellers, fewer,
             narrowed: false, all_shops: false, blank, snug: None, no_quality: false, no_sockets: false, terse: Terse::No, tags_need: 0.,
         };
         table.all_shops = table.listings.iter().all(|g| g.listing.has_fee);

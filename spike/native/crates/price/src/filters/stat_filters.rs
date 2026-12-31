@@ -18,6 +18,7 @@ use woke_core::parser::modifiers::{
     ModifierMechanic, ModifierType, StatCalculated, StatRoll, StatSource, TotalMode, stat_sources_total,
     translate_stat_with_roll,
 };
+use super::wanted::Start;
 use woke_core::parser::mods::apply_incr;
 
 /// What every row of a check is made from.
@@ -25,7 +26,8 @@ pub struct Env<'a> {
     pub data: &'a GameData,
     pub tables: &'a Tables,
     pub item: &'a ParsedItem,
-    pub rare_auto_tick: bool,
+    pub start: Start,
+    pub obvious: super::wanted::Obvious,
     pub map_search: bool,
     /// `Options::ticks`.
     pub ticks: std::collections::BTreeMap<String, bool>,
@@ -35,7 +37,7 @@ pub struct Env<'a> {
 impl<'a> Env<'a> {
     /// `next` is the first row id to give out.
     pub fn new(data: &'a GameData, tables: &'a Tables, item: &'a ParsedItem, next: u32) -> Env<'a> {
-        Env { data, tables, item, rare_auto_tick: true, map_search: false, ticks: Default::default(), next: Cell::new(next) }
+        Env { data, tables, item, start: Start::Best, obvious: Default::default(), map_search: false, ticks: Default::default(), next: Cell::new(next) }
     }
     /// The first id not given out.
     pub fn next_id(&self) -> u32 {

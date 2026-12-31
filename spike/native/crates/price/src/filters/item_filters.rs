@@ -13,6 +13,7 @@ use woke_core::parser::item::{ItemRarity, ParsedItem, SocketColours};
 use woke_core::parser::meta::ItemCategory::{self, *};
 use woke_core::parser::meta::is_corpse;
 use woke_core::parser::modifiers::{ModifierMechanic, ModifierType};
+use super::wanted::Start;
 use woke_core::parser::q20::prop_quality;
 
 /// Settings and the league, as the app hands them to a new check.
@@ -27,8 +28,11 @@ pub struct Options {
     pub search_stat_range: f64,
     /// Names go to the trade site in English.
     pub use_en: bool,
-    /// Settings › Price check › "Mods ticked on rares": off ticks none.
-    pub rare_auto_tick: bool,
+    /// Settings › Price check › "Mods ticked on rares".
+    pub start: Start,
+    pub obvious: super::wanted::Obvious,
+    /// A check starts on items as corrupted or sanctified as its own, not on any.
+    pub like_mine: bool,
     /// Which magic gear starts on its base type.
     pub magic_base: MagicBase,
     /// A white or magic map gets the map search too, not Bulk alone, and every number a map can have.
@@ -38,7 +42,7 @@ pub struct Options {
 }
 
 impl Options {
-    /// A fresh profile's settings.
+    /// The first versions' start, which the recorded checks were made with. The app's own comes from `Choices`.
     pub fn new(league: impl Into<String>) -> Options {
         Options {
             league: league.into(),
@@ -48,7 +52,9 @@ impl Options {
             activate_stock_filter: false,
             search_stat_range: 10.0,
             use_en: false,
-            rare_auto_tick: true,
+            start: Start::Best,
+            obvious: Default::default(),
+            like_mine: true,
             magic_base: MagicBase::Groups(Vec::new()),
             map_search: false,
             ticks: Default::default(),
@@ -278,7 +284,7 @@ pub(crate) fn create_filters(
         f.corrupted = Some(CorruptedFilter {
             search: if !item.is_corrupted {
                 // Some jewels only ever drop corrupted: "Not Corrupted" would find none of them.
-                if is_any(item, |c| matches!(c, Jewel | AbyssJewel | ClusterJewel)) { CorruptedSearch::Any } else { CorruptedSearch::NotCorrupted }
+                if !opts.like_mine || is_any(item, |c| matches!(c, Jewel | AbyssJewel | ClusterJewel)) { CorruptedSearch::Any } else { CorruptedSearch::NotCorrupted }
             } else if adorned_jewel || corrupt_implicit {
                 CorruptedSearch::Corrupted
             } else {

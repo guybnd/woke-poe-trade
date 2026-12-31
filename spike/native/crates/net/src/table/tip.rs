@@ -172,6 +172,8 @@ pub struct TipItem {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub twice_corrupted: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sanctified: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub mirrored: bool,
     pub influences: Vec<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -241,6 +243,7 @@ pub fn tip_item(item: &Value) -> Option<TipItem> {
         granted_skills: skill_lines(item),
         corrupted: on(item, "corrupted"),
         twice_corrupted: on(item, "doubleCorrupted"),
+        sanctified: on(item, "sanctified"),
         mirrored: on(item, "mirrored"),
         influences: item.get("influences").and_then(Value::as_object).map(|o| o.keys().map(|k| capital(k)).collect()).unwrap_or_default(),
         vestigial: on(item, "vestigial"),

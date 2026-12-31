@@ -25,7 +25,7 @@ fn pick(id: impl Into<gpui::ElementId>, on: bool, at: &Spot) -> gpui::Stateful<g
 
 impl Panel {
     pub(crate) fn tooltip_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let (map, tablet) = (self.map_counted().or_else(|| self.tablet_counted()), self.tablet_tip().is_some());
+        let map = self.map_counted().or_else(|| self.tablet_counted());
         let all = match map { Some((0, _)) => AllState::None, Some((n, of)) if n == of => AllState::All, Some(_) => AllState::Mixed, None => self.facts.all.unwrap_or(AllState::None) };
         let none = all == AllState::None;
         let glyph = match all { AllState::Mixed => icon('\u{f146}', px(10.)), _ => tick_box(!none, px(10.)) };
@@ -46,11 +46,16 @@ impl Panel {
         };
         let count = woke_ui::parts::roll::roll("tip-count", said.clone(), 14., |t: &String| div().child(t.clone()).into_any_element(), window, cx);
         div().marked("tip-bar").relative().w(px(self.tip_wide())).h(px(BAR)).flex().items_center().bg(CHIP_GROUND).border_y_1().border_color(CHIP_LINE).label(px(13.)).text_color(DIM).whitespace_nowrap().children(lights)
-            // Nothing to tick on one known by its name.
-            .children((said != "No" && !is_gem).then(|| div().marked("all").flex().items_center().gap(px(5.)).h_full().px(px(10.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).text_color(if none { DIM } else { FG })
-                .child(glyph).child(count).tooltip(tip(if none { "Tick the mods back" } else { "Untick every mod" }))
-                .on_click(cx.listener(move |this, _, _, cx| if tablet { this.toggle_tablet(cx) } else if map.is_some() { this.toggle_plain(cx) } else { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
-            .children(self.can_add().then(|| self.opens(super::tooltip::Pop::Add, div().marked("tip-add-button").flex().items_center().h_full().px(px(6.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child("+ Add a mod"), cx)))
+            .children((said != "No" && !is_gem).then(|| div().flex().h_full()
+                .child(div().marked("all").flex().items_center().gap(px(5.)).h_full().px(px(10.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).text_color(if none { DIM } else { FG })
+                    .child(glyph).child(count).tooltip(tip(if none { "Tick the mods back" } else { "Untick every mod" }))
+                    .on_click(cx.listener(|this, _, _, cx| this.tick_box(cx))))
+                .children(self.starts_ticked().then(|| {
+                    let arrow = div().marked("ticks").flex().items_center().h_full().px(px(7.)).border_x_1().border_color(CHIP_LINE).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI).bg(CHIP_ON)).child(icon('\u{f0d7}', px(10.))).tooltip(tip("Which mods to tick"));
+                    self.opens(super::tooltip::Pop::Ticks, arrow, cx)
+                }))))
+            // Shorter beside the arrow: with Reset there is no room for more.
+            .children(self.can_add().then(|| self.opens(super::tooltip::Pop::Add, div().marked("tip-add-button").flex().items_center().h_full().px(px(6.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).map(|d| if self.starts_ticked() { d.child("+ Add").tooltip(tip("Add a mod")) } else { d.child("+ Add a mod") }), cx)))
             .children(self.is_changed().then(|| self.tooltip.motion.came("reset comes", woke_ui::parts::moves::popover_comes, div().marked("tip-reset").flex().items_center().h_full().px(px(6.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Reset")
                 .tooltip(tip("As it opened")).on_click(cx.listener(|this, _, _, cx| this.reset_changes(cx))))))
             .child(div().flex_1())

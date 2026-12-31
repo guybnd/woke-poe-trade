@@ -180,6 +180,19 @@
    "show": false
   },
   {
+   "id": "fewer-ticks",
+   "since": "2.0.9",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: rares open with only the obvious mods ticked, and the gear in the window sets which",
+   "show": false
+  },
+  {
    "id": "craft-crafting-bench",
    "since": "2.0.7",
    "games": [

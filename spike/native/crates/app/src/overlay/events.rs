@@ -118,6 +118,7 @@ impl Overlay {
             }
             Event::Trigger { target, focus_overlay, .. } => self.key_used(&target, focus_overlay, window, cx),
             Event::HideExclusive => if !self.pinned { self.close(cx) },
+            Event::Ticks { best } => match self.check_seen(cx) { Some(p) => p.update(cx, |p, cx| p.tick_key(best, cx)), None => self.tell_tick_keys(cx) },
             Event::Wheel(up) => if let Some(p) = self.check_seen(cx) { p.update(cx, |p, cx| p.wheel_in_game(up, cx)) },
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
@@ -254,6 +255,13 @@ impl Overlay {
     /// How the price check looks, as Settings has it too.
     pub(super) fn keep_tooltip(&mut self, on: bool, cx: &mut Context<Self>) {
         if !woke_choices::keep_tooltip(&mut self.settings.borrow_mut().value, on) { return }
+        self.save_settings();
+        self.tools.read(cx).told();
+    }
+    /// The window's own settings, as Settings has them too.
+    pub(super) fn keep_picks(&mut self, picks: &[woke_choices::Pick], cx: &mut Context<Self>) {
+        let poe2 = self.game == Game::Poe2;
+        if !woke_choices::keep_picks(&mut self.settings.borrow_mut().value, poe2, picks) { return }
         self.save_settings();
         self.tools.read(cx).told();
     }

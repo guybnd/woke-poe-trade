@@ -45,6 +45,11 @@ pub struct Listing {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub corrupted: Option<bool>,
     pub twice_corrupted: bool,
+    /// PoE 2, by an Omen of Sanctification.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sanctified: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fractured: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quality: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -80,7 +85,8 @@ impl Listing {
     /// Clean, corrupted and twice-corrupted copies sell differently: they never share a row.
     pub fn corrupt_kind(&self) -> u8 {
         match (self.corrupted == Some(true), self.twice_corrupted) {
-            (false, _) => 0,
+            // Neither is what a sanctified one asks.
+            (false, _) => if self.sanctified { 3 } else { 0 },
             (true, false) => 1,
             (true, true) => 2,
         }
@@ -165,6 +171,8 @@ pub fn read_listing(raw: &RawListing, account_name: &str, now: f64) -> Listing {
         stack_size: item.get("stackSize").and_then(Value::as_f64),
         corrupted: item.get("corrupted").and_then(Value::as_bool),
         twice_corrupted: item.get("doubleCorrupted") == Some(&Value::Bool(true)),
+        sanctified: item.get("sanctified") == Some(&Value::Bool(true)),
+        fractured: item.get("fractured") == Some(&Value::Bool(true)),
         quality: property(item, 6),
         level: property(item, 5),
         corrupt_level: corrupt_level_of(item),

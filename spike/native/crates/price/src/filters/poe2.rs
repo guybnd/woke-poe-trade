@@ -9,7 +9,6 @@ use super::types::*;
 use crate::Error;
 use crate::actions::runes::classes_of;
 use crate::look::order::is_uses_box;
-use std::collections::HashSet;
 use std::sync::Arc;
 use woke_core::data::{Augment, BaseType, Decimals, GameData, Stat, StatMatcher, StatOrGroup};
 use woke_core::js;
@@ -322,7 +321,7 @@ fn mark_origins(stats: &mut [FilterOrGroup]) {
     }
 }
 
-fn tweak_filters(item: &ParsedItem, filters: &mut ItemFilters, base: bool) {
+fn tweak_filters(item: &ParsedItem, filters: &mut ItemFilters, base: bool, like_mine: bool) {
     let own = |value, disabled| FilterNumeric { value, max: None, disabled, suggested: false };
     // A unique's granted skill gets its level from the item level.
     let levelled = item.granted_skills.iter().flatten().any(|line| parse_skill_line(line).is_some());
@@ -343,7 +342,7 @@ fn tweak_filters(item: &ParsedItem, filters: &mut ItemFilters, base: bool) {
         filters.area_level = Some(own(level, false));
     }
     if item.is_sanctified {
-        filters.sanctified = Some(Switch { disabled: base, hidden: false });
+        filters.sanctified = Some(Switch { disabled: base || !like_mine, hidden: false });
     }
 }
 
@@ -367,7 +366,7 @@ pub(super) fn add_rows(env: &Env, out: &mut Presets, opts: &Options) -> Result<(
     }
     for preset in &mut out.presets {
         let base = preset.id == "filters.preset_base_item";
-        tweak_filters(item, &mut preset.filters, base);
+        tweak_filters(item, &mut preset.filters, base, opts.like_mine);
         use_mageblood(item, preset);
         mark_origins(&mut preset.stats);
         // A 1-use tablet never prices a 10-use one: on from the start, at its own uses.

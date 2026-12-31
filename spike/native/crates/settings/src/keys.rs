@@ -12,6 +12,10 @@ pub const RESERVED: &[&str] = &["Ctrl + C", "Ctrl + V", "Ctrl + A", "Ctrl + F", 
 pub const SEARCH: &str = "woke-search-open";
 pub const PRICE_CHECK: &str = "price-check";
 pub const PRICE_PIN: &str = "price-check-pin";
+/// In the price check's settings: unticks every mod, and ticks the best. Never set isn't the same as taken off.
+pub const TICK_KEYS: [(&str, &str); 2] = [("wokeNoTicksKey", "Alt + N"), ("wokeBestTicksKey", "Alt + B")];
+/// Those that are set, of the price check's own settings.
+pub fn tick_keys(check: &Value) -> [Option<String>; 2] { TICK_KEYS.map(|(prop, new)| Some(check.get(prop).map_or(new, text)).filter(|k| !k.is_empty()).map(Into::into)) }
 pub const BOOKMARKS: &str = "item-lookup-bookmarks";
 pub const HIDE_ALL: &str = "woke-hide-all";
 pub const MAP_CHECK: &str = "woke-map-mods";
@@ -155,6 +159,7 @@ impl Settings {
             let hold = Some(text(&w["hotkeyHold"])).filter(|h| !h.is_empty()).unwrap_or("Ctrl");
             if truthy(&w["hotkey"]) { add("Price check (closes when the mouse moves away)", &format!("{hold} + {}", text(&w["hotkey"]))) }
             add("Price check: pin open / unpin", text(&w["wokePinKey"]));
+            for (label, key) in ["Price check: untick every mod", "Price check: tick the best mods"].into_iter().zip(tick_keys(w)) { add(label, key.as_deref().unwrap_or("")) }
         }
         if self.module_on("apt-item-info") {
             let w = self.widget("item-check");

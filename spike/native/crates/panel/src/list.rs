@@ -145,7 +145,7 @@ impl Panel {
             .children(has_all.then(|| div().placed("all").flex().flex_none().items_center().h(look::tall(BAR)).pl(px(8.)).pr(px(6.)).cursor_pointer()
                 .text_color(if none { DIM } else { FG }).hover(|s| s.text_color(GOLD_HI)).child(glyph)
                 .tooltip(tip(if !none { "Untick every mod" } else { "Tick the mods back" }))
-                .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
+                .on_click(cx.listener(|this, _, _, cx| { this.tick_box(cx) }))))
             .child(div().placed("fold").folds(self.list_open).flex().flex_none().items_center().gap(px(5.)).pr(px(8.)).when(!has_all, |d| d.pl(px(8.))).cursor_pointer()
                 .text_color(FG).hover(|s| s.text_color(GOLD_HI))
                 .child(self.counted()).child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(8.)).text_color(DIM))

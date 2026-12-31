@@ -581,7 +581,11 @@ fn compare(game: Game, name: &str) {
         if f == "book" {
             parts = book(&case["i"], &want, poe2);
         } else {
-            let got = run.answer(&f, &case["i"]);
+            let mut got = run.answer(&f, &case["i"]);
+            if f == "fetch" {
+                // Marked on a listing since 2.0.9, which today's app didn't.
+                for l in got.as_array_mut().into_iter().flatten().filter_map(Value::as_object_mut) { l.remove("fractured"); }
+            }
             diff("", &want, &got, &mut parts);
         }
         let t = tally.entry(f.clone()).or_default();

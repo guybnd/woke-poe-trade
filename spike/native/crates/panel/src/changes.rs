@@ -12,6 +12,8 @@ use woke_price::{Presets, RowId};
 /// A number that goes on within this long is still one change.
 const GOES_ON: Duration = Duration::from_millis(700);
 const MOST: usize = 100;
+/// Clicks this close together are searched for once.
+const RESTS: Duration = Duration::from_millis(900);
 
 /// What the search asks, to see whether a click changed it.
 #[derive(Clone, PartialEq)]
@@ -37,6 +39,8 @@ pub(crate) struct Changes {
     /// The change that runs moves a number.
     pub number: bool,
     last: Option<(Instant, bool)>,
+    /// How many changes a search was to follow.
+    turn: usize,
 }
 
 impl Panel {
@@ -68,6 +72,21 @@ impl Panel {
             c.before.push(was);
         }
         c.last = number.then_some((at, dragged));
+        self.search_after_clicks(cx);
+    }
+    /// "Search again after a click": once the clicks rest, and only a check that was searched.
+    fn search_after_clicks(&mut self, cx: &mut Context<Self>) {
+        if self.listings.is_none() || !self.kit.player().search_again { return }
+        self.changes.turn += 1;
+        let turn = self.changes.turn;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(RESTS).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.changes.turn != turn { return }
+                if this.drag.is_some() { return this.search_after_clicks(cx) }
+                if this.listings.is_some() && this.can_search() { this.search(false, false, cx) }
+            });
+        }).detach();
     }
     /// It isn't as it opened.
     pub(crate) fn is_changed(&self) -> bool { self.changes.ends.as_ref().is_some_and(|e| e.0.asks != e.1.asks) }

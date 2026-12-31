@@ -79,6 +79,8 @@ mod motion;
 mod stat_tiles;
 mod valdo_strip;
 mod strips;
+mod ticks;
+mod gear;
 mod tablet_board;
 mod travel;
 mod window;
@@ -154,6 +156,10 @@ pub enum PanelEvent {
     Art(woke_ui::art::Set),
     /// Whether the check looks like the item's tooltip was picked. To be saved.
     Tooltip(bool),
+    /// Choices of the window's own settings. To be saved.
+    Picks(Vec<woke_choices::Pick>),
+    /// Settings, on the price check's page.
+    AllSettings,
     /// Whether that look moves was picked. To be saved.
     TooltipMoves(bool),
     /// Open Craft on this item's text.
