@@ -117,6 +117,11 @@ pub(crate) fn item_again(data: &GameData, words: &Value) -> Option<ParsedItem> {
     // An unidentified unique, of which the player had picked one.
     if words["info"]["namespace"] != Namespace::Unique.as_str() { return None }
     let picked = data.items_by_ref(Namespace::Unique, name)?.iter().find(|i| is_it(i))?.clone();
+    // Or the player's own, searched on another base.
+    if item.info.namespace == Namespace::Unique {
+        let base = data.items_by_ref(Namespace::Item, base?)?.first().cloned();
+        return Some(ParsedItem { info: picked, unique_base: base, ..item });
+    }
     Some(make_identified_unique(data, picked, &item))
 }
 

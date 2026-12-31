@@ -44,6 +44,7 @@ mod tooltip;
 mod tooltip_range;
 mod tooltip_gem;
 mod unid;
+mod unique_base;
 mod waystone_box;
 
 pub(crate) type Trade = Arc<dyn Fn(&Request) -> Result<Response, String> + Send + Sync>;
