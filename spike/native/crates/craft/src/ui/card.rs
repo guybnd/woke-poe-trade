@@ -263,18 +263,21 @@ fn defence_lines(u: &U, tried: Option<&Numbers>, could: &[Numbers]) -> Vec<Div> 
         differs(number(NAMES[k], base, num(d[k]), MOD_CRAFTED), by, num(by))
     }).collect()
 }
+/// Its sockets: a full one is clicked to change its rune, a plus to put one in. There is always one more, whatever the game allows.
 fn sockets(u: &U) -> Option<Div> {
     let i = &u.b.item;
-    if i.sockets <= 0 { return None }
+    if !super::sockets::has(u) { return None }
     let copied = copied_sockets(i);
-    Some(div().flex().items_center().gap(px(9.)).child(div().text_color(FAINT).child("Sockets:")).children((0..i.sockets).map(|n| {
-        let name = (n - copied).try_into().ok().and_then(|at: usize| i.runes.get(at));
-        let says: SharedString = match name { Some(r) => r.to_string().into(), None if n < copied => "A rune (the copy doesn't say which)".into(), None => "Empty socket".into() };
-        let full = name.is_some() || n < copied;
-        div().placed(("socket", n as usize)).size(px(12.)).rounded_full().border_1().border_color(FRAME_HI).map(|d| if full { d.bg(linear_gradient(135., linear_color_stop(c(0xbfe6ff), 0.), linear_color_stop(c(0x1f5a8a), 1.))) } else { d.bg(c(0x14120d)) }).tooltip(tip(says))
-    })))
+    let to = |slot: Option<usize>| { let (set, tell) = (u.own_click(move |o| o.slot = slot.filter(|_| o.slot != slot)), u.tell.clone()); move |e: &gpui::ClickEvent, w: &mut Window, cx: &mut App| { tell(crate::feature::Do::View(crate::bench::View::Sockets)); set(e, w, cx) } };
+    let ring = |id: (&'static str, usize)| div().placed(id).flex().flex_none().items_center().justify_center().size(px(26.)).rounded_full().border_1().cursor_pointer().bg(c(0x14120d));
+    let empty = |id| ring(id).border_dashed().border_color(GOLD).text_color(GOLD).hover(|s| s.text_color(GOLD_HI).bg(CHIP_ON)).child(icon('\u{f067}', px(10.))).tooltip(tip("Put a rune in")).on_click(to(None));
+    let free = crate::sim::free_sockets(i);
+    Some(div().flex().flex_wrap().justify_center().items_center().gap(px(8.)).child(div().text_color(FAINT).child("Sockets:"))
+        .children((0..copied).map(|n| ring(("copied", n as usize)).border_color(RUNE).bg(linear_gradient(135., linear_color_stop(c(0xbfe6ff), 0.), linear_color_stop(c(0x1f5a8a), 1.))).tooltip(tip("A rune (the copy doesn't say which)")).on_click(to(None))))
+        .children(i.runes.iter().enumerate().map(|(n, r)| { let on = u.own.slot == Some(n); named(ring(("socket", n)), r).border_color(if on { c(0xffcf6a) } else { RUNE }).when(on, |d| d.shadow(vec![shadow(0., 0., 7., 0., ca(0xffc85a, 0.5), false)])).child(pic(r, 20., '\u{f3a5}')).on_click(to(Some(n))) }))
+        .children((0..free).map(|n| empty(("free", n as usize))))
+        .when(free == 0, |d| d.child(empty(("next", 0)))))
 }
-
 pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let (b, i) = (&u.b, &*u.b.item);
     let before = b.before.as_deref();

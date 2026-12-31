@@ -556,8 +556,8 @@ fn clicks_past_the_rules() {
     d.h.act(Do::EmptySockets);
     d.h.act(Do::Rarity(Rarity::Rare));
     let b = d.until("rare", |s| s.bench.as_ref().is_some_and(|b| b.item.rarity == Rarity::Rare)).bench.clone().unwrap();
-    assert_eq!((b.item.sockets, b.steps.len() as i32), (had.max(3), had.max(3) - had + 2));
-    for _ in 0..6 { d.h.act(Do::Sockets(-1)) }
+    assert_eq!((b.item.sockets, b.steps.len() as i32), (had + 6, 6 + 2));
+    for _ in 0..12 { d.h.act(Do::Sockets(-1)) }
     d.h.act(Do::Rarity(Rarity::Magic));
     let b = d.until("magic", |s| s.bench.as_ref().is_some_and(|b| b.item.rarity == Rarity::Magic)).bench.clone().unwrap();
     assert_eq!(b.item.sockets, 0);
@@ -565,6 +565,35 @@ fn clicks_past_the_rules() {
     assert_eq!(d.item("two", Do::Sockets(2)).item.sockets, 2);
     d.h.act(Do::Sockets(-3));
     assert_eq!((d.item("30%", Do::Quality(30)).item.quality, d.bench().item.sockets), (30, 2));
+}
+
+/// Runes past what the game allows: more than three, on a corrupted item, and one changed for another in its place.
+#[test]
+fn any_rune_anywhere() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    let bases = d.until("bases", |s| s.bases.is_some()).bases.clone().unwrap();
+    d.h.act(Do::Start(bases.all.iter().find(|b| b.category == "Body Armour").unwrap().name.clone(), 82));
+    d.until("armour", |s| s.bench.is_some());
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    let runes = d.bench().runes.clone();
+    let room = runes.iter().find(|r| r.effect.extra.is_some_and(|x| x.suffix == 1)).expect("a rune that gives room").name.clone();
+    let plain: Vec<_> = runes.iter().filter(|r| r.group == woke_craft::runes::RuneGroup::Rune).map(|r| r.name.clone()).collect();
+    for r in [&plain[0], &room, &plain[1], &plain[2]] { d.item("a rune", Do::Rune(r.clone())); }
+    let b = d.bench();
+    assert_eq!((b.item.sockets, b.item.runes.len(), b.slots.suffix.limit), (4, 4, 4));
+    // What the old one gave goes with it, and the others keep their places.
+    let b = d.item("changed", Do::ChangeRune(1, plain[3].clone()));
+    assert_eq!((&b.item.runes[..], b.item.sockets, b.slots.suffix.limit), (&[plain[0].clone(), plain[3].clone(), plain[1].clone(), plain[2].clone()][..], 4, 3));
+    assert_eq!(b.item.rune_gives.len(), 4);
+    assert_eq!(d.item("undo", Do::Step(-1)).item.runes[1], room);
+    d.h.act(Do::ChangeRune(9, plain[3].clone()));
+    d.hand("vaal", Do::PickUp("vaal".into()), |b| b.held);
+    let b = d.on("corrupted", Edit::Slam(None));
+    assert!(b.item.corrupted);
+    let (had, n) = (b.item.runes.len(), b.item.sockets);
+    let b = d.item("one more", Do::Rune(plain[0].clone()));
+    assert!(b.item.corrupted && b.item.runes.len() == had + 1 && b.item.sockets == n.max(had as i32 + 1));
 }
 
 /// A fractured mod Craft's lists don't know, as a belt's "bonuses gained from right Equipped Ring", changed by hand.

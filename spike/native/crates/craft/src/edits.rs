@@ -206,6 +206,18 @@ pub fn rune_step(i: &CraftItem, pool: &ModPool, r: &Rune) -> Step {
     let note = format!("Socketed {}{}: {}{}", r.name, if more { " in a new socket" } else { "" }, r.lines.join(" / "), turned.concat());
     Step { odds: "A rune always gives this".into(), used: Some(r.name.clone()), ..step(item, "Rune", note) }
 }
+/// Another rune where one stands: what the old one gave goes with it.
+pub fn change_rune_step(i: &CraftItem, pool: &ModPool, at: usize, r: &Rune) -> Step {
+    let mut out = i.clone();
+    let name = out.runes.remove(at);
+    out.rune_gives.remove(at);
+    let mut next = socket(&out, pool, r);
+    let (new, gives) = (next.runes.pop().unwrap_or_default(), next.rune_gives.pop().unwrap_or_default());
+    next.runes.insert(at, new);
+    next.rune_gives.insert(at, gives);
+    let (item, gone) = fit_room(fit_quality(i, next));
+    Step { odds: "A rune always gives this".into(), used: Some(r.name.clone()), ..step(item, "Rune", format!("Changed {name} to {}: {}{}", r.name, r.lines.join(" / "), no_room(&gone))) }
+}
 /// One rune out, by its place.
 pub fn unsocket_step(i: &CraftItem, at: usize) -> Step {
     let mut next = i.clone();

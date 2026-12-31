@@ -128,6 +128,8 @@ pub fn boxed() -> Div { div().flex().flex_col().border_1().border_color(FRAME).r
 pub fn head_bar(d: Stateful<Div>, size: Pixels) -> Stateful<Div> {
     d.flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(4.)).label(size).text_color(GOLD).bg(vertical(ca(0xe2bb5e, 0.12), ca(0xe2bb5e, 0.03))).border_b_1().border_color(FRAME)
 }
+/// How many a search found, in a head.
+pub fn count_of(n: usize) -> Div { div().flex_none().num(SM).text_color(if n > 0 { FG } else { FAINT }).child(format!("{n} found")) }
 pub fn small(text: impl Into<SharedString>) -> Div { div().body(SM).text_color(DIM).child(text.into()) }
 /// The same at the right of a gold heading, in the heading's letters.
 pub fn head_note(text: impl Into<SharedString>, size: Pixels) -> Div { div().label(size).text_color(DIM).child(text.into()) }
@@ -144,7 +146,7 @@ pub fn source_head(u: &U, part: &Part, ink: Rgba, title: impl IntoElement, count
 /// A little head that folds what is under it: a source of mods, in its colour.
 pub fn group_head(u: &U, fold: Fold, id: impl Into<ElementId>, ink: Rgba, title: impl IntoElement, count: usize) -> Stateful<Div> { head_of(u, fold, id, ink, None, title, count) }
 fn head_of(u: &U, fold: Fold, id: impl Into<ElementId>, ink: Rgba, face: Option<Stateful<Div>>, title: impl IntoElement, count: usize) -> Stateful<Div> {
-    let open = u.s.folds.open(&fold);
+    let open = u.s.folds.open(&fold) || !u.own.words.is_empty();
     div().placed(id).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).body(MD).bg(dim(ink, 0.12)).border_b_1().border_color(dim(ink, 0.35)).cursor(woke_ui::cursors::ROW).hover(move |s| s.bg(dim(ink, 0.2))).reach().on_click(u.click(move || Do::Fold(fold.clone())))
         .child(caret(open)).children(face).child(div().semibold().text_color(ink).child(title)).child(tag(ink).child(count.to_string()))
 }

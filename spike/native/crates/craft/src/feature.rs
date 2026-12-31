@@ -126,7 +126,7 @@ pub enum Do {
     Essence(Str, Gen), Emotion(Str, Option<Gen>), /** The essence that gives this row's mod. */ EssenceOf(String),
     Omen(&'static str),
     On(u64, Edit),
-    Use, Reforge, DrawWell, Rune(Str), Sockets(i32), EmptySockets, Anoint(Recipe),
+    Use, Reforge, DrawWell, Rune(Str), /** Another rune where one stands, by its place. */ ChangeRune(usize, Str), Sockets(i32), EmptySockets, Anoint(Recipe),
     View(View), Fold(Fold), Left(Option<f32>),
 }
 
@@ -262,9 +262,6 @@ impl Craft {
         self.moved();
         self.bench = None;
     }
-
-    /// As many sockets as you can give it.
-    fn most_sockets(&self) -> i32 { self.steps.list().first().map_or(0, |s| s.item.sockets).max(MAX_SOCKETS) }
 
     // ---- the first item ----
 
@@ -742,16 +739,23 @@ impl Craft {
                 self.rev += 1;
             }
             Do::Rune(name) => {
-                let Some(r) = self.brings.as_ref().filter(|_| !i.locked()).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
-                // The buttons' own rules: a second click can come before they are drawn anew.
-                if free_sockets(&i) == 0 && i.sockets >= self.most_sockets() { return false }
+                let Some(r) = self.brings.as_ref().filter(|_| i.gone.is_none()).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
                 let Some(pool) = self.ctx(&i).map(|b| b.pool.opened(&i)) else { return false };
                 self.push(rune_step(&i, &pool, &r));
             }
-            Do::Sockets(by) => { if i.locked() || by == 0 || free_sockets(&i) + by.min(0) < 0 || (by > 0 && i.sockets + by > self.most_sockets()) { return false } self.push(socket_step(&i, by)) }
-            Do::EmptySockets => if i.locked() || i.rune_lines.is_empty() { return false } else { self.push(empty_sockets_step(&i)) },
+            Do::ChangeRune(at, name) => {
+                let Some(r) = self.brings.as_ref().filter(|_| i.gone.is_none() && at < i.runes.len()).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
+                let Some(pool) = self.ctx(&i).map(|b| b.pool.opened(&i)) else { return false };
+                self.push(change_rune_step(&i, &pool, at, &r));
+            }
+            // More than the game allows too, and on a corrupted item: it's for trying things out.
+            Do::Sockets(by) => { if i.gone.is_some() || by == 0 || free_sockets(&i) + by.min(0) < 0 { return false } self.push(socket_step(&i, by)) }
+            Do::EmptySockets => if i.rune_lines.is_empty() { return false } else { self.push(empty_sockets_step(&i)) },
             Do::Anoint(r) => { if refusal(&i).is_some() { return false } self.push(anoint_step(&i, &r)) }
-            Do::View(v) => self.view = v,
+            Do::View(v) => {
+                self.view = v;
+                if v == View::Sockets && i.rarity == Rarity::Unique { self.folds.set(Fold::UniqueSockets, true) }
+            }
             Do::Shown(_) | Do::Start(..) | Do::Entry(_) | Do::Left(_) | Do::Fold(_) => {}
         }
         true
