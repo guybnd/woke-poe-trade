@@ -65,7 +65,10 @@ fn a_socket_with_a_bound_rune_is_not_asked_for() {
     assert_eq!(min(&dagger("S S", &format!("Forged by the Passion of Aldur\n{IRON}"))), (1., Some(1.)));
     assert_eq!(min(&dagger("S S", &format!("Forged by the Passion of Aldur\n{ASTRID}"))), (0., None), "none left to ask for");
     assert_eq!(min(&dagger("S", ASTRID)), (0., None));
-    // Two lines of one rune are one socket.
+    // Two lines of one rune are one socket, also where the data has that rune twice.
+    let helmet2 = text("poe2/CorruptedHelmetVaalAdvanced.txt").replace("Sockets: S", "Sockets: S S")
+        .replace("+4 to Maximum Rage (rune)", "Every Rage also grants 1% increased Armour (rune)\nGain 5 Rage on Melee Hit (rune)");
+    assert_eq!(min(&helmet2), (1., Some(1.)));
     let helmet = text("poe2/CorruptedHelmetVaalAdvanced.txt").replace("Sockets: S", "Sockets: S S")
         .replace("+4 to Maximum Rage (rune)", "Corrupting will always result in change (rune)\n1% increased Spirit for each Corrupted Item Equipped (rune)");
     assert_eq!(min(&helmet), (1., Some(1.)));
