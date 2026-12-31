@@ -123,7 +123,8 @@ fn property(id: &str) -> Option<(&'static str, Prop, bool)> {
         "item.evasion_rating" => ("EV", Extended("ev"), false),
         "item.energy_shield" => ("ES", Extended("es"), false),
         "item.ward" => ("Ward", Extended("ward"), false),
-        "item.rune_sockets" => ("Sockets", RuneSockets, false),
+        // A listing's own count has those with a rune for good in them too, which the site's filter leaves out.
+        "item.rune_sockets" => ("Sockets", RuneSockets, true),
         "item.block" => ("Block", Named(&["Chance to Block", "Block chance"]), false),
         "item.base_percentile" => ("Base", Extended("base_defence_percentile"), false),
         "item.total_dps" => ("DPS", Extended("dps"), false),

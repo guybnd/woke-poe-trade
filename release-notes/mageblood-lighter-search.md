@@ -1,0 +1,1 @@
+- Price check: searches the trade site refused as "too complex" when you aren't signed in now go through: PoE 2's Mageblood with a repeated legacy, and PoE 1's rare maps. In PoE 2, a socket with a rune that can never be replaced is no longer asked for, as the trade site doesn't count it, so the item itself turns up again.

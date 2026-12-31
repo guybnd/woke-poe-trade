@@ -8,8 +8,9 @@ use super::presets::VIRTUAL;
 use super::types::*;
 use crate::Error;
 use crate::look::order::is_uses_box;
+use std::collections::HashSet;
 use std::sync::Arc;
-use woke_core::data::{Decimals, GameData, Stat, StatMatcher, StatOrGroup};
+use woke_core::data::{BaseType, Decimals, GameData, Stat, StatMatcher, StatOrGroup};
 use woke_core::js;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory::*;
@@ -166,6 +167,28 @@ fn rune_rows(env: &Env, range: f64) -> Result<Vec<StatFilter>, Error> {
     Ok(out)
 }
 
+/// How many of the item's sockets hold a rune that never leaves them. A line another rune can give too tells nothing.
+fn bound_sockets(env: &Env) -> u32 {
+    let Some(lines) = env.item.rune_mods.as_ref().filter(|l| !l.is_empty()) else { return 0 };
+    let is_bound = |i: &BaseType| env.tables.bound_augments.contains(&i.name);
+    let ids = |i: &BaseType| -> Vec<String> { i.augment.iter().flatten().filter_map(|a| a.trade_id.as_ref()?.first().cloned()).collect() };
+    let (bound, free): (Vec<BaseType>, Vec<BaseType>) = env.data.items("\"category\":\"SoulCore\"", &[]).partition(is_bound);
+    let free: HashSet<String> = free.iter().flat_map(ids).collect();
+    let mut left: Vec<String> = lines.iter().filter_map(|l| rune_stat(env.data, l)?.stat.trade.ids.get("rune")?.first().cloned()).collect();
+    let mut found = 0;
+    for rune in &bound {
+        // An item names these four instead of saying what they do.
+        let by_name = lines.iter().any(|l| l.strip_prefix("Forged by the ") == Some(&rune.name));
+        let own: Vec<String> = ids(rune).into_iter().filter(|id| !free.contains(id)).collect();
+        let by_lines = !own.is_empty() && own.iter().all(|id| left.contains(id));
+        if by_name || by_lines {
+            left.retain(|id| !own.contains(id));
+            found += 1;
+        }
+    }
+    found
+}
+
 /// Quality doesn't raise Spirit in PoE 2, and every sceptre base has the same:
 /// ticked only when mods raised it.
 fn spirit_row(env: &Env, spirit: f64, range: f64) -> Result<StatFilter, Error> {
@@ -212,15 +235,20 @@ fn top_rows(env: &Env, range: f64, base: bool) -> Result<Vec<StatFilter>, Error>
     if sockets > 0 || takes_rune_sockets(item) {
         let usual = usual_rune_sockets(item);
         let extra = sockets > usual;
-        let tip = if extra {
+        // The trade site doesn't count a socket whose rune is there for good.
+        let bound = if sockets > 0 { bound_sockets(env).min(sockets) } else { 0 };
+        let open = sockets - bound;
+        let tip = if bound > 0 {
+            format!("Augmentable sockets: {open} of its {sockets}. The trade site doesn't count one whose rune can't be replaced.")
+        } else if extra {
             format!("More augmentable sockets than this base usually has ({usual}). Ticked for you.")
         } else {
             "Augmentable sockets, for runes and soul cores.".into()
         };
         let ref_ = "Augmentable Sockets: #";
         // By its name only, or without any: what the base usually has.
-        let own = if item.raw_text == VIRTUAL || sockets == 0 { usual } else { sockets };
-        rows.push(number_row(env, range, ref_, "item.rune_sockets", f64::from(own), extra, tip)?);
+        let own = if item.raw_text == VIRTUAL || open == 0 { usual } else { open };
+        rows.push(number_row(env, range, ref_, "item.rune_sockets", f64::from(own), extra && open > 0, tip)?);
     }
     if let Some(n) = item.gem_sockets.filter(|&n| n > 0) {
         let tip = "Support gem sockets on this skill gem.".into();

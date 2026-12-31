@@ -281,6 +281,7 @@ pub fn search_request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrG
         let ids = ids_of(&pseudo_by_ref(data, influence_ref(influence.value))?, ModifierType::Pseudo);
         q.row(&Row::new(&ids, influence.disabled));
     }
+    if filters.map_blighted == Some(MapBlighted::No) { no_other_kind(&mut q, filters, stats) }
     added_mods(&mut q, filters);
     for m in &filters.template_not {
         q.not.extend(m.trade_id.iter().map(|id| json!({ "id": id, "disabled": false })));
@@ -329,14 +330,16 @@ fn chips(q: &mut Query, f: &ItemFilters) {
     if f.imbued_gem {
         q.option(misc, "gem_imbued", "false");
     }
-    if f.split.is_some_and(|s| s.disabled) {
+    // No map is split, and next to none are mirrored: left out, as a map's search is near the site's limit.
+    let is_map = f.map_blighted.is_some();
+    if f.split.is_some_and(|s| s.disabled) && !is_map {
         q.option(misc, "split", "false");
     }
     if f.foulborn == Some(false) { q.option(misc, "foulborn_item", yes_no(false)) }
     if f.vestigial == Some(false) {
         q.option(misc, "vestigial", "false");
     }
-    if f.mirrored.is_some_and(|s| s.disabled) {
+    if f.mirrored.is_some_and(|s| s.disabled) && !is_map {
         q.option(misc, "mirrored", "false");
     }
     q.at_least(misc, "gem_level", f.gem_level, true);
@@ -516,8 +519,8 @@ fn stat_row(q: &mut Query, row: &StatFilter) {
     }
 }
 
-/// An option stat without an option matches nothing, so each influence goes in
-/// by its options.
+/// An option stat asked for without an option matches nothing, so each influence goes in
+/// by its options. Left out without one, it leaves out them all.
 fn map_kind(q: &mut Query, row: &StatFilter) {
     let Some(kind) = row.map_kind.as_ref().filter(|_| !row.disabled) else { return };
     let Some(family) = KIND_FAMILIES.iter().find(|f| f.name == kind.family) else { return };
@@ -525,8 +528,7 @@ fn map_kind(q: &mut Query, row: &StatFilter) {
     let bare = json!({ "id": family.id });
     match kind.pick.as_str() {
         "off" => {}
-        "not" if family.options.is_empty() => q.not.push(bare),
-        "not" => q.not.extend(family.options.iter().map(|&o| by_option(o))),
+        "not" => q.not.push(bare),
         pick => {
             let list = pick.strip_prefix("has:").filter(|_| !family.options.is_empty());
             let options: Option<Vec<Value>> =
@@ -537,6 +539,25 @@ fn map_kind(q: &mut Query, row: &StatFilter) {
                 Some(some) => q.groups.push(count(1.0, None, some)),
             }
         }
+    }
+}
+
+/// Every kind a map can be is an implicit of it: with no other implicits on this one, "no more than its own kinds" leaves
+/// out all the rest, the blighted ones too. Said kind by kind the search is too big for the trade site when the player
+/// isn't signed in (over 100 by its count).
+fn no_other_kind(q: &mut Query, filters: &ItemFilters, stats: &[FilterOrGroup]) {
+    // One the player added is more than its kinds.
+    if filters.added_mods.iter().any(|m| m.trade_id.iter().any(|id| id.starts_with("implicit."))) { return }
+    let rows = || stats.iter().flat_map(|s| match s { FilterOrGroup::Row(r) => std::slice::from_ref(r), FilterOrGroup::Group(g) => &g.stats[..] });
+    if rows().any(|r| r.map_kind.is_none() && r.tag == FilterTag::Type(ModifierType::Implicit)) { return }
+    let kinds: Vec<&str> = rows().filter(|r| !r.disabled).filter_map(|r| Some(r.map_kind.as_ref()?.pick.as_str())).filter(|p| *p != "off").collect();
+    if kinds.len() != KIND_FAMILIES.len() || !kinds.contains(&"not") { return }
+    let more = kinds.iter().filter(|p| **p != "not").count() + 1;
+    q.not.retain(|f| !KIND_FAMILIES.iter().any(|k| f["id"] == k.id));
+    q.not.push(json!({ "id": "pseudo.pseudo_number_of_implicit_mods", "value": { "min": more } }));
+    if let Some(map) = q.filters.get_mut("map_filters").and_then(|g| g["filters"].as_object_mut()) {
+        for key in ["map_blighted", "map_uberblighted"] { map.shift_remove(key); }
+        if map.is_empty() { q.filters.shift_remove("map_filters"); }
     }
 }
 
@@ -777,11 +798,14 @@ fn mageblood(q: &mut Query, filter: &MagebloodFilter) {
     if extra == 0 {
         return;
     }
-    if filter.copies_of_picks && !picks.is_empty() {
-        let copies = |&pick: &u32| {
-            [2, 3, 4].map(|min| json!({ "id": id(pick), "value": { "min": min }, "disabled": false }))
-        };
-        q.groups.push(count(f64::from(extra), None, picks.iter().flat_map(copies).collect()));
+    // Picks and copies that fill all 4 lines leave no other legacy to be copied.
+    let is_full = picks.len() as u32 + extra >= slots;
+    if (filter.copies_of_picks || is_full) && !picks.is_empty() {
+        // N extra copies of one legacy are N + 1 of it: asking for more only makes the search bigger, and the
+        // site refuses a big one from a player who isn't signed in.
+        let copies = |&pick: &u32| (2..=extra + 1).map(move |min| (pick, min));
+        let copies = picks.iter().flat_map(copies).map(|(pick, min)| json!({ "id": id(pick), "value": { "min": min }, "disabled": false }));
+        q.groups.push(count(f64::from(extra), None, copies.collect()));
     } else {
         // N copies among 4 lines leave 4 - N different legacies.
         let value = Some(range(None, Some(f64::from(slots - extra))));
