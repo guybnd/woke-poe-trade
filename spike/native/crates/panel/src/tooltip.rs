@@ -41,7 +41,7 @@ impl LineId {
 }
 /// What is open over it, one at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Pop { Number(LineId), Rarity, /** "Add a mod". */ Add, /** The saved searches the bar has no room for. */ Farms, /** The types a group can have. */ Kind(u32), /** The types of tablet. */ Tablets }
+pub(crate) enum Pop { Number(LineId), Rarity, /** "Add a mod". */ Add, /** The saved searches the bar has no room for. */ Farms, /** The types a group can have. */ Kind(u32), /** The types of tablet. */ Tablets, /** The bases a unique comes on. */ Bases }
 
 /// Where the mouse went down for a drag along a line.
 #[derive(Debug, Clone, Copy, PartialEq)]
