@@ -129,6 +129,9 @@ pub struct ItemFilters {
     /// What a waystone's tier box switched off at Tier 16.
     pub top_tier_off: Option<TopTierOff>,
     pub map_blighted: Option<MapBlighted>,
+    /// The map has an implicit the data doesn't know: how many it has isn't known then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub map_unread_implicit: bool,
     pub map_completion_reward: Option<MapReward>,
     pub item_level: Option<FilterNumeric>,
     /// Searched as at most this.
@@ -159,7 +162,7 @@ impl ItemFilters {
             search_exact: SearchFilter::default(), search_relaxed: None, rarity: None, linked_sockets: None,
             white_sockets: None, socket_colours: None, not_catalysed: None, corrupted: None, fractured: None,
             imbued_gem: false, mirrored: None, split: None, foil: None, foulborn: None, vestigial: None,
-            influences: Vec::new(), quality: None, gem_level: None, gem_vaal: GemVaal::default(), map_tier: None, top_tier_off: None, map_blighted: None,
+            influences: Vec::new(), quality: None, gem_level: None, gem_vaal: GemVaal::default(), map_tier: None, top_tier_off: None, map_blighted: None, map_unread_implicit: false,
             map_completion_reward: None, item_level: None, required_level: None, stack_size: None,
             unidentified: None, veiled: None, area_level: None, sentinel_charge: None, sanctified: None,
             mageblood: None, picker: None, added_mods: Vec::new(), added_groups: Vec::new(),

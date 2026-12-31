@@ -1,7 +1,7 @@
 //! The data files only the price check reads.
 
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::path::Path;
 use woke_core::Game;
@@ -24,6 +24,22 @@ pub struct Tables {
     pub wanted: HashMap<String, WantedMods>,
     /// Eldritch implicits by the number in their trade id.
     pub eldritch: HashMap<String, Vec<ShownRow>>,
+    /// PoE 2's runes and soul cores that never leave their socket: the trade site doesn't count that socket.
+    pub bound_augments: HashSet<String>,
+}
+
+/// The names in PoE 2's item-text.json whose own text says so.
+fn bound_augments(data: &Path) -> Result<HashSet<String>, TableError> {
+    #[derive(Deserialize)]
+    struct Texts { stackables: HashMap<String, Text> }
+    #[derive(Deserialize)]
+    struct Text { help: Option<String> }
+    let texts: Texts = read(data, "poe2/item-text.json")?;
+    let stays = |t: &Text| t.help.as_ref().is_some_and(|h| h.contains("cannot be retrieved or replaced"));
+    let mut names: HashSet<String> = texts.stackables.into_iter().filter(|(_, t)| stays(t)).map(|(name, _)| name).collect();
+    // Our text of it still says it can be replaced; the site counts it as bound (listings of 31 Dec 2026).
+    names.insert("Astrid's Creativity".into());
+    Ok(names)
 }
 
 #[derive(Debug)]
@@ -52,6 +68,7 @@ impl Tables {
         Ok(Tables {
             wanted: if game == Game::Poe2 { wanted.poe2 } else { wanted.poe1 },
             eldritch: implicits.shown,
+            bound_augments: if game == Game::Poe2 { bound_augments(data)? } else { HashSet::new() },
         })
     }
 }

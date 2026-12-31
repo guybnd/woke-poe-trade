@@ -363,6 +363,8 @@ impl Panel {
         let rows = stat_rows(&p.stats, self.data.is_poe2());
         let places: Vec<Option<u8>> = p.stats.iter().filter(|s| s.is_sent()).map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
         let mut columns = cols::stat_columns_with_places(&rows, &places);
+        // Listings show all their sockets, so yours are all counted there too.
+        for c in columns.iter_mut().filter(|c| c.key.contains("|item.rune_sockets|")) { c.yours = self.item.rune_sockets.map(f64::from).or(c.yours) }
         let added: Vec<AddedRow> = p.filters.added_mods.iter().filter(|m| m.options.is_empty()).map(|m| AddedRow {
             stat_ref: m.stat_ref.clone(), trade_id: m.trade_id.clone(), kind: format!("{:?}", m.kind).to_lowercase(), min: m.min, max: m.max, disabled: m.disabled, group: m.group,
             not_group: p.filters.added_groups.iter().any(|g| g.id == m.group && g.kind == AddedGroupType::Not), total: parts(&m.stat_ref, self.data.is_poe2()),

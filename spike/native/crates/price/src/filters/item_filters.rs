@@ -385,6 +385,7 @@ fn searched_base(
             "Map" => Some(MapBlighted::No),
             _ => None,
         };
+        f.map_unread_implicit = item.unknown_modifiers.iter().any(|m| m.kind == ModifierType::Implicit);
         if let Some(reward) = &item.map_completion_reward {
             f.map_completion_reward = Some(MapReward {
                 name: reward.name.clone(),
