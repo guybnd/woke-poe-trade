@@ -108,7 +108,7 @@ fn tagged(line: &str) -> (Vec<&str>, String) {
 }
 
 /// What a mod can be, as PoB marks it or the site's read says it.
-const KINDS: [&str; 6] = ["crafted", "fractured", "rune", "enchant", "vestigial", ""];
+const KINDS: [&str; 7] = ["cultivated", "crafted", "fractured", "rune", "enchant", "vestigial", ""];
 impl Item {
     /// Back from its JSON: worn gear as the reader of your character says it.
     pub fn of(v: &serde_json::Value) -> Item {
@@ -153,6 +153,7 @@ impl Item {
             let heading = match self.mod_kinds.as_ref().and_then(|k| k.get(i)).copied() {
                 Some("crafted") => "{ Master Crafted Modifier }",
                 Some("fractured") => "{ Fractured Modifier }",
+                Some("cultivated") => "{ Vaal Unique Modifier }",
                 _ => "{ Unique Modifier }",
             };
             [heading.into(), line.clone()]

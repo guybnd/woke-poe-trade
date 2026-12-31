@@ -188,16 +188,22 @@ fn mark_mod_origins(data: &GameData, item: &mut ParsedItem) -> Done {
 }
 
 /// A corrupted item's enchantment comes from the Vaal Orb: marked as PoE 1's
-/// corruption implicit is. An anointment is the one other source.
+/// corruption implicit is.
 fn mark_corruption_enchants(data: &GameData, item: &mut ParsedItem) -> Done {
     if !item.is_corrupted {
         return Ok(());
+    }
+    // Those the trade site has no stat for too.
+    for line in &mut item.unknown_modifiers {
+        if line.kind == ModifierType::Enchant && line.mechanic.is_none() && super::mods::vaal_enchant(&line.text) {
+            line.mechanic = Some(ModifierMechanic::Corruption);
+        }
     }
     let mut any = false;
     for modifier in &mut item.new_mods {
         if modifier.info.kind == ModifierType::Enchant
             && modifier.info.mechanic.is_none()
-            && !modifier.stats.iter().any(|s| s.stat.ref_.starts_with("Allocates "))
+            && modifier.stats.iter().all(|s| super::mods::vaal_enchant(&s.stat.ref_))
         {
             Arc::make_mut(modifier).info.mechanic = Some(ModifierMechanic::Corruption);
             any = true;

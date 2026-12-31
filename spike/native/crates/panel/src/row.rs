@@ -32,6 +32,7 @@ pub fn kind_colour(k: Kind) -> Rgba {
         Kind::Foulborn => MOD_FOULBORN,
         Kind::Vestigial => MOD_VESTIGIAL,
         Kind::Desecrated => MOD_DESECRATED,
+        Kind::Cultivated => MOD_CULTIVATED,
     }
 }
 
@@ -179,10 +180,10 @@ impl Panel {
             .child(format!("Q{q}")).into_any_element())
     }
 
-    /// The picture or diamond before the text.
-    fn lead(look: &kind::Look) -> Option<AnyElement> {
+    /// The picture before the text.
+    fn lead(&self, f: &StatFilter, look: &kind::Look) -> Option<AnyElement> {
         if let Some(file) = look.icon { return Some(picture(file, 18.)) }
-        look.corrupted.then(|| icon('\u{f219}', px(9.)).text_color(MOD_CORRUPTED).into_any_element())
+        look.corrupted.then(|| self.vaal_orb(f.id.0.to_string(), 18.))
     }
 
     pub(crate) fn click_row(&mut self, id: RowId, e: &ClickEvent, cx: &mut Context<Self>) {
@@ -274,7 +275,7 @@ impl Panel {
         let (id, look) = (f.id, kind::look(f));
         // The text stands in the middle until it needs the room beside the tier, and wraps only when the whole row is too short.
         let words = self.words_on_hover(div().placed(("words", id.0 as usize)), f, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(if actions::is_total(f) { kind::Kind::Pseudo } else { look.kind }))
-            .children(Self::lead(&look)).children(gem_icon(f))
+            .children(self.lead(f, &look)).children(gem_icon(f))
             .when(f.not, |d| d.child(not_tag()))
             .child(div().min_w_0().child(self.mod_text(f)).children(places::word(|| text::row_text(f))))
             .children(ring_spot(f));
@@ -317,7 +318,7 @@ impl Panel {
                 .child(div().placed("text").flex().min_w_0().justify_center().items_start().gap(px(5.)).px(px(4.)).label(LG).line_height(relative(1.3)).text_center()
                     .text_color(kind_colour(if actions::is_total(f) { kind::Kind::Pseudo } else { look.kind })).cursor_pointer().map(|d| self.words_on_hover(d, f, Some(help.into())))
                     .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
-                    .children(Self::lead(&look)).children(gem_icon(f))
+                    .children(self.lead(f, &look)).children(gem_icon(f))
                     .when(f.not, |d| d.child(not_tag()))
                     .child(div().min_w_0().child(self.mod_text(f)).children(places::word(|| text::row_text(f))))
                     .children(ring_spot(f)))

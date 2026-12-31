@@ -64,6 +64,8 @@ pub const MOD_ENCHANT: Rgba = c(0xb8daf2);
 pub const MOD_SCOURGE: Rgba = c(0xff9b52);
 pub const MOD_FOULBORN: Rgba = c(0xe8889c);
 pub const MOD_VESTIGIAL: Rgba = c(0xcba5f2);
+/// What a Vaal Cultivation Orb gave.
+pub const MOD_CULTIVATED: Rgba = c(0xffffff);
 pub const MOD_PSEUDO: Rgba = c(0x5ec8c0);
 pub const MOD_CORRUPTED: Rgba = c(0xd23a2a);
 

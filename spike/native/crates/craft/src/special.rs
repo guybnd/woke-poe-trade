@@ -112,7 +112,7 @@ pub fn cultivate(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> P
     let mut next = item.clone();
     for at in gone {
         let text = fresh.remove((rnd() * fresh.len() as f64) as usize);
-        next.mods[at] = ItemMod { lines: text.split('\n').map(|l| roll_keep(l, rnd)).collect(), unique: true, ..ItemMod::new(Gen::Prefix) };
+        next.mods[at] = ItemMod { lines: text.split('\n').map(|l| roll_keep(l, rnd)).collect(), unique: true, cultivated: true, ..ItemMod::new(Gen::Prefix) };
     }
     Pressed { item: next, note: format!("Vaal Cultivation Orb: {k} modifier{} replaced", s(k)), odds: format!("1 or 2 replaced, each from {} in this unique's pool (equal odds taken)", own.len()) }
 }

@@ -47,18 +47,20 @@ fn listed(i: &Item, poe2: bool, weapons: Option<&Weapons>) -> Value {
     if let Some(w) = &weapon { put("ownDps", json!([w.dps, w.pdps, w.edps, w.cdps])) }
     let sockets = i.sockets.split_whitespace().enumerate().flat_map(|(g, all)| all.split('-').filter(|c| !c.is_empty()).map(move |c| if poe2 { json!({ "group": g, "type": "rune" }) } else { json!({ "group": g, "sColour": c }) }));
     put("sockets", sockets.collect());
-    let mut lists: [(&str, Vec<&str>); 6] = ["runeMods", "enchantMods", "implicitMods", "fracturedMods", "explicitMods", "craftedMods"].map(|k| (k, vec![]));
+    let mut lists: [(&str, Vec<Value>); 6] = ["runeMods", "enchantMods", "implicitMods", "fracturedMods", "explicitMods", "craftedMods"].map(|k| (k, vec![]));
     let mut skills = vec![];
     for (n, line) in i.implicits.iter().enumerate() {
         match i.implicit_kinds.as_ref().and_then(|k| k.get(n)).copied() {
-            Some("rune") => lists[0].1.push(line),
-            Some("crafted" | "enchant") => lists[1].1.push(line),
-            _ if line.starts_with("Allocates ") => lists[1].1.push(line),
-            _ => match line.strip_prefix("Grants Skill: ") { Some(s) => skills.push(json!({ "name": "Grants Skill", "values": [[s, 0]] })), None => lists[2].1.push(line) },
+            Some("rune") => lists[0].1.push(json!(line)),
+            Some("crafted" | "enchant") => lists[1].1.push(json!(line)),
+            _ if line.starts_with("Allocates ") => lists[1].1.push(json!(line)),
+            _ => match line.strip_prefix("Grants Skill: ") { Some(s) => skills.push(json!({ "name": "Grants Skill", "values": [[s, 0]] })), None => lists[2].1.push(json!(line)) },
         }
     }
     for (n, line) in i.mods.iter().enumerate() {
-        lists[match i.mod_kinds.as_ref().and_then(|k| k.get(n)).copied() { Some("fractured") => 3, Some("crafted") => 5, _ => 4 }].1.push(line)
+        let kind = i.mod_kinds.as_ref().and_then(|k| k.get(n)).copied();
+        let line = if kind == Some("cultivated") { json!({ "description": line, "flags": { "mutated": true } }) } else { json!(line) };
+        lists[match kind { Some("fractured") => 3, Some("crafted") => 5, _ => 4 }].1.push(line)
     }
     for (k, lines) in lists { if !lines.is_empty() { put(k, json!(lines)) } }
     if !skills.is_empty() { put("grantedSkills", skills.into()) }

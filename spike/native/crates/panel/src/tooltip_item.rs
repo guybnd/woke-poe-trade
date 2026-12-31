@@ -330,7 +330,7 @@ impl Panel {
         let wing = f.filter(|_| self.has_wing(alt, window) && l.adds.is_none()).and_then(|f| self.tier_said(l, f).map(|(words, ink, top)| self.wing_tier(f.id, words, ink, top, l.side.is_none_or(|s| s == AffixSide::Both), cx)));
         TipRow {
             wing, id, words, on, not, any: false, nums, exact: false, before: None, after: None, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
-            tags: skill_picture(l, part).into_iter().chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
+            tags: skill_picture(l, part).into_iter().chain(l.vaal.then(|| (20., self.vaal_orb(f.map_or_else(|| match &l.words { Words::Line(t) => t.clone(), _ => String::new() }, |f| f.id.0.to_string()), 20.)))).chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: None,
             named: f.filter(|f| self.map_row(f.id).is_none() && f.hidden.is_none()).filter(|f| super::row::named_item(f).is_some() || l.adds.is_none() && self.has_tiers(f)).cloned(),

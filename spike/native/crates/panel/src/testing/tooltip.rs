@@ -4,6 +4,8 @@ use crate::numbers::{End2, NumberBox};
 use crate::tooltip::{LineId, Pop};
 use gpui::{Bounds, Modifiers, MouseButton, Pixels, Point, point, px, size};
 use woke_price::RowId;
+use woke_price::look::kind::Kind;
+use woke_price::look::tooltip::{Part, Words};
 
 const NONE: Modifiers = Modifiers { control: false, alt: false, shift: false, platform: false, function: false };
 
@@ -423,7 +425,10 @@ fn only_a_runes_line_has_a_rune(cx: &mut TestAppContext) {
             assert_eq!((&*trade, off, rolled), if rune { ("rune.stat_737908626", true, 20.) } else { ("enchant.stat_737908626", false, value) });
             line(&mut o, id);
             assert_eq!(spot(&mut o, &format!("tip-rune-{}", id.0)).is_some(), rune, "{trade} {value}");
+            assert_eq!(spot(&mut o, &format!("vaal-line-{}", id.0)).is_some(), !rune, "{trade} {value}");
         }
+        // Its roll's range stays beside it, though a rune's line with the same number is over it.
+        assert!(!vaal.contains('{') || said(&o).iter().any(|l| l.1 == vaal.lines().nth(1).unwrap()), "{:?}", said(&o));
         let filters = sent(&o)["query"]["stats"][0]["filters"].as_array().unwrap().clone();
         let on: Vec<_> = filters.iter().filter(|f| f["disabled"] != true).map(|f| f["id"].as_str().unwrap()).filter(|id| id.ends_with("stat_737908626")).collect();
         assert_eq!(on, ["enchant.stat_737908626"]);
@@ -432,6 +437,24 @@ fn only_a_runes_line_has_a_rune(cx: &mut TestAppContext) {
         let o = styled(Game::Poe1, name, cx);
         assert!(o.panel.read_with(o.cx, |p, _| p.extras.rune_art.is_empty()), "{name}");
     }
+}
+
+fn said(o: &Open) -> Vec<(Part, String, Kind)> {
+    o.panel.read_with(o.cx, |p, _| p.tooltip.tip.as_ref().unwrap().sections.iter().flat_map(|s| s.1.iter().filter_map(|l| match &l.words { Words::Line(t) => Some((s.0, t.clone(), l.kind)), _ => None })).collect())
+}
+/// What Vaal Orbs did shows as in the game: PoE 1's corrupted implicit and a line the trade site can't search have the orb, a cultivated mod is white and searched as any other.
+#[gpui::test]
+fn what_vaal_orbs_did(cx: &mut TestAppContext) {
+    let ring = "Item Class: Rings\nRarity: Rare\nWoe Loop\nIron Ring\n--------\nItem Level: 80\n--------\n{ Corruption Implicit Modifier }\n+1 to Maximum Power Charges\n--------\n{ Prefix Modifier \"Healthy\" (Tier: 8) }\n+25(20-29) to maximum Life\n--------\nCorrupted\n";
+    let mut o = styled_text(Game::Poe1, ring, cx);
+    let id = row(&o, "Maximum Power Charges");
+    assert!(spot(&mut o, &format!("vaal-line-{}", id.0)).is_some());
+    let bow = "Item Class: Bows\nRarity: Unique\nWidowhail\nCrude Bow\n--------\nItem Level: 80\n--------\n{ Corruption Enhancement }\n+10% to Quality of all Skills\n--------\n{ Vaal Unique Modifier }\n+35(30-40) to Strength\n{ Unique Modifier }\n+20(10-30) to Dexterity\n--------\nCorrupted\n";
+    let mut o = styled_text(Game::Poe2, bow, cx);
+    assert_eq!(said(&o), [(Part::Enchants, "+10% to Quality of all Skills".into(), Kind::Enchant), (Part::Mods, "+35(30-40) to Strength".into(), Kind::Cultivated), (Part::Mods, "+20(10-30) to Dexterity".into(), Kind::Explicit)]);
+    assert!(spot(&mut o, "vaal-line-+10% to Quality of all Skills").is_some());
+    let id = row(&o, "to Strength");
+    assert_eq!(o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.id == id).unwrap().trade_id.clone()), ["explicit.stat_4080418644"]);
 }
 
 /// What sets an item apart is asked for from the start: quality over 20%, more sockets than its base has.

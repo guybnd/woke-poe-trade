@@ -1,5 +1,6 @@
 //! The item's name and what it is: chips that switch parts of the search, and its numbers.
 use woke_ui::places::Placed as _;
+use super::tooltip::Marked as _;
 use super::numbers::Num;
 use super::Panel;
 use super::magic_menu::Scope;
@@ -270,6 +271,11 @@ impl Panel {
             Some(icon) => item_picture(&icon, size),
             None => div().flex_none().size(px(size)).into_any_element(),
         }
+    }
+
+    /// A Vaal Orb's, beside a line one gave.
+    pub(crate) fn vaal_orb(&self, line: String, size: f32) -> AnyElement {
+        self.names_item(div().marked(SharedString::from(format!("vaal-line-{line}"))).flex_none().size(px(size)).child(self.orb("Vaal Orb", size)), "Vaal Orb").into_any_element()
     }
 
     /// Search, and what else can be asked before the first search.

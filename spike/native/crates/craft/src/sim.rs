@@ -638,7 +638,7 @@ fn corrupt(item: &CraftItem, pool: &ModPool, omens: &[Omen], rnd: Random, extra:
                 let got = &extra.implicits[at];
                 let lines: Vec<String> = got.text.split('\n').map(|l| roll(l, rnd)).collect();
                 let note = format!("Corrupted: its implicit became {}", lines.join(" / "));
-                return Pressed { item: CraftItem { implicits: Some(lines), ..done }, note, odds: format!("{odds} · this implicit: {}", pct(got.chance)) };
+                return Pressed { item: CraftItem { vaal_implicits: lines.len(), implicits: Some(lines), ..done }, note, odds: format!("{odds} · this implicit: {}", pct(got.chance)) };
             }
         },
         "sockets" => (done, "Corrupted: one or more sockets turned white".into()),

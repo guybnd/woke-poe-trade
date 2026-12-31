@@ -20,14 +20,14 @@ pub fn pob_text(t: &TipItem) -> String {
     parts.push(props);
     parts.push(if t.sockets.is_empty() { vec![] } else { vec![format!("Sockets: {} ", t.sockets)] });
     parts.push(t.item_level.filter(|l| *l > 0.).map(|l| format!("Item Level: {l}")).into_iter().collect());
-    let (enchants, rest): (Vec<&String>, Vec<&String>) = t.implicits.iter().partition(|l| l.starts_with("Allocates "));
+    let (enchants, rest): (Vec<&String>, Vec<&String>) = t.implicits.iter().enumerate().fold((vec![], vec![]), |(mut e, mut r), (i, l)| { if i < t.enchant_lines || l.starts_with("Allocates ") { e.push(l) } else { r.push(l) } (e, r) });
     let (skills, implicits): (Vec<&String>, Vec<&String>) = rest.into_iter().partition(|l| l.starts_with("Grants Skill: "));
     parts.push(enchants.into_iter().map(|l| format!("{l} (enchant)")).collect());
     parts.push(skills.into_iter().cloned().collect());
     if !implicits.is_empty() { parts.push(std::iter::once("{ Implicit Modifier }".to_string()).chain(implicits.into_iter().cloned()).collect()) }
     // A heading on every line: lines under one heading read as one mod.
     parts.push(t.mods.iter().enumerate().flat_map(|(i, line)| {
-        let heading = match t.mod_kinds.get(i) { Some(&"crafted") => "{ Master Crafted Modifier }", Some(&"fractured") => "{ Fractured Modifier }", _ => "{ Unique Modifier }" };
+        let heading = match t.mod_kinds.get(i) { Some(&"crafted") => "{ Master Crafted Modifier }", Some(&"fractured") => "{ Fractured Modifier }", Some(&"cultivated") => "{ Vaal Unique Modifier }", _ => "{ Unique Modifier }" };
         [heading.to_string(), line.clone()]
     }).collect());
     parts.push(t.influences.iter().map(|n| format!("{n} Item")).collect());
@@ -47,5 +47,14 @@ mod tests {
             mods: vec!["+40 to maximum Life".into(), "+10 to Strength".into()], mod_kinds: vec!["", "crafted"], item_level: Some(84.), corrupted: true, ..TipItem::default()
         };
         assert_eq!(pob_text(&t), "Item Class: Build item\nRarity: Rare\nWoe Loop\nTwo-Stone Ring\n--------\nItem Level: 84\n--------\nAllocates Wicked Pall (enchant)\n--------\n{ Implicit Modifier }\n+12% to Fire Resistance\n--------\n{ Unique Modifier }\n+40 to maximum Life\n{ Master Crafted Modifier }\n+10 to Strength\n--------\nCorrupted\n");
+    }
+
+    /// A listed item is checked as the item itself is: its corruption enchantment as one, its cultivated mod as one.
+    #[test]
+    fn what_vaal_orbs_did() {
+        let item = serde_json::json!({ "rarity": "Unique", "name": "Glimpse of Chaos", "typeLine": "Tribal Mask", "ilvl": 81, "corrupted": true, "enchantMods": ["10% increased Block chance"],
+            "implicitMods": ["+5 to Strength"], "explicitMods": [{ "description": "+112 to maximum Energy Shield", "flags": { "mutated": true } }, "33% increased Fire Damage"] });
+        let text = pob_text(&crate::table::tip::tip_item(&item).unwrap());
+        assert!(text.contains("10% increased Block chance (enchant)\n--------\n{ Implicit Modifier }\n+5 to Strength\n--------\n{ Vaal Unique Modifier }\n+112 to maximum Energy Shield\n{ Unique Modifier }\n33% increased Fire Damage\n"), "{text}");
     }
 }

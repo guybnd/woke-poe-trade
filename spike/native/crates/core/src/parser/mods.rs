@@ -151,6 +151,8 @@ pub fn parse_mod_info_line(data: &GameData, line: &str) -> Result<ModifierInfo, 
             info.mechanic = Some(ModifierMechanic::Foulborn);
         } else if kind == s.vestigial_implicit {
             info.mechanic = Some(ModifierMechanic::Vestigial);
+        } else if s.vaal_unique_modifier == Some(kind) {
+            info.mechanic = Some(ModifierMechanic::Cultivated);
         }
 
         info.name = group("name").map(str::to_owned);
@@ -175,6 +177,10 @@ pub fn parse_mod_info_line(data: &GameData, line: &str) -> Result<ModifierInfo, 
     }
     Ok(info)
 }
+
+/// Whether an enchantment on a corrupted PoE 2 item is the Vaal Orb's: an anointment
+/// and a waystone's delirium are the others.
+pub fn vaal_enchant(line: &str) -> bool { !line.starts_with("Allocates ") && !line.ends_with("% Delirious") }
 
 /// Whether a header's inside is this kind.
 fn is_header(header: &str, kind: &str) -> bool {

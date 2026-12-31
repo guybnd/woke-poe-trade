@@ -50,7 +50,7 @@ pub fn base_step(i: &CraftItem, white: &CraftItem, pool: &ModPool, implicits: Op
         next.quality = if next.jewellery() || matches!(&*next.class, "Belts" | "Quivers" | "Jewels" | "Abyss Jewels") { 0 } else { CRAFT_QUALITY };
     }
     // PoE 1: a Vaal Orb's stay. PoE 2 has none of those: only what an Omen of the Blessed rolled, of the last base.
-    if !i.corrupted || i.game == Game::Poe2 { next.implicits = implicits.cloned() }
+    if !i.corrupted || i.game == Game::Poe2 { next.implicits = implicits.cloned(); next.vaal_implicits = 0 }
     if let Some(b) = &i.before { next.before = Some(base_step(b, white, pool, implicits).item) }
     // Its base can have less room than the last one's.
     let (next, past) = fit_room(next);
@@ -168,7 +168,7 @@ pub fn replace_step(i: &CraftItem, at: usize, data: &Arc<CraftMod>, rnd: Random,
 /// corrupted already, its enchantments and a Vaal Orb's implicits come off (`implicits`: its own, back in their place).
 pub fn uncorrupted(i: &CraftItem, implicits: Option<&Vec<String>>) -> CraftItem {
     if let Some(b) = &i.before { return (**b).clone() }
-    CraftItem { corrupted: false, sanctified: false, gone: None, enchant: None, enchant2: None, implicits: implicits.cloned(), cannot_roll: implicits.map_or_else(|| i.cannot_roll.clone(), |l| implicit_blocks(i.game, l)), base_room: implicits.map_or(i.base_room, room_in), ..i.clone() }
+    CraftItem { corrupted: false, sanctified: false, gone: None, enchant: None, enchant2: None, implicits: implicits.cloned(), vaal_implicits: 0, cannot_roll: implicits.map_or_else(|| i.cannot_roll.clone(), |l| implicit_blocks(i.game, l)), base_room: implicits.map_or(i.base_room, room_in), ..i.clone() }
 }
 pub fn uncorrupt_step(i: &CraftItem, implicits: Option<&Vec<String>>) -> Step {
     let gone: Vec<&str> = i.enchant.iter().chain(&i.enchant2).map(String::as_str).collect();
