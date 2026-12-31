@@ -225,7 +225,7 @@ fn instead(u: &U, g: Gen, at: usize, scroll: &ScrollHandle) -> AnyElement {
 fn bones(u: &U, g: Gen, rows: &[&Row]) -> AnyElement {
     let part = Part::Bones(g);
     let open = u.s.folds.part(&part);
-    let head = group_head(u, Fold::Part(part.clone()), "head", MOD_DESECRATED, "Desecrated", rows.len()).child(grow()).child(small("chance to be shown")).child(help("help", "The Well shows three: one Desecrated, the others 8% of the time (players' counts), always with a lord's omen. Otherworldly: Altered Collarbone only."));
+    let head = source_head(u, &part, MOD_DESECRATED, "Desecrated", rows.len(), Face::Item(u.b.bone(), '\u{f5d7}')).child(grow()).child(small("chance to be shown")).child(help("help", "The Well shows three: one Desecrated, the others 8% of the time (players' counts), always with a lord's omen. Otherworldly: Altered Collarbone only."));
     pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bones-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let comes = Comes { desecrated: true, ..Comes::default() };
         let act = r.of.data.clone().filter(|_| r.addable).map(|m| Rc::new(u.edit(move || Edit::Add(m.clone(), comes))) as drag::Act);
@@ -236,11 +236,13 @@ fn bones(u: &U, g: Gen, rows: &[&Row]) -> AnyElement {
             .child(mod_lines(&r.of.text).flex_1().when(!r.of.why.is_empty(), |d| d.child(small(r.of.why.clone())))).child(pill(r.of.chance))
     }))).into_any_element()
 }
+/// What the Genesis Tree grows its items from.
+const GENESIS: &str = "Ornate Wombgift";
 /// The mods a rune unlocks, or the Genesis Tree.
 fn unlocked(u: &U, x: &Unlocked, rows: &[&Row], scroll: &ScrollHandle) -> AnyElement {
     let hovered = u.own.rune.as_ref().and_then(|n| u.b.runes.iter().find(|r| r.name == *n)).is_some_and(|r| r.effect.unlocks.as_deref() == Some(&*x.name));
     let carets = x.rows.iter().any(|r| r.of.tiers.len() > 1);
-    let head = group_head(u, Fold::Part(x.part.clone()), "head", RUNE, x.name.to_string(), rows.len()).child(grow()).child(small(x.note.clone()).truncate()).child(help("help", x.help.clone()));
+    let head = source_head(u, &x.part, RUNE, x.name.to_string(), rows.len(), Face::Item(x.rune.as_deref().unwrap_or(GENESIS), '\u{f3a5}')).child(grow()).child(small(x.note.clone()).truncate()).child(help("help", x.help.clone()));
     pale(group(hovered || x.part.is_in(&u.b.lit)).id(SharedString::from(format!("pool-{:?}", x.part))), u.b.faded(&x.part)).child(head).when(u.s.folds.part(&x.part), |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let (o, many) = (&r.of, r.of.tiers.len() > 1);
         let open = u.own.open.contains(&o.key);
@@ -254,7 +256,7 @@ fn unlocked(u: &U, x: &Unlocked, rows: &[&Row], scroll: &ScrollHandle) -> AnyEle
 /// What the crafting bench puts on, each with what it takes.
 fn crafts(u: &U, g: Gen, rows: &[&Row], scroll: &ScrollHandle) -> AnyElement {
     let part = Part::Bench(g);
-    let head = group_head(u, Fold::Part(part.clone()), "head", MOD_CRAFTED, "Crafting bench", rows.len()).child(grow()).child(help("help", "Click one to craft it. An item takes one crafted modifier, or three with “Can have up to 3 Crafted Modifiers” on first."));
+    let head = source_head(u, &part, MOD_CRAFTED, "Crafting bench", rows.len(), Face::Hammer).child(grow()).child(help("help", "Click one to craft it. An item takes one crafted modifier, or three with “Can have up to 3 Crafted Modifiers” on first."));
     let open = u.s.folds.part(&part) || (u.b.held && u.b.action().is_some_and(|a| a.op == crate::actions::Op::Bench));
     pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bench-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let (o, many) = (&r.of, r.of.tiers.len() > 1);
@@ -266,19 +268,21 @@ fn crafts(u: &U, g: Gen, rows: &[&Row], scroll: &ScrollHandle) -> AnyElement {
         div().id(SharedString::from(o.key.clone())).relative().flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).child(row_click(u, row, r)).when(open && many, |d| d.child(tiers(u, r, false))).children(flash(u, &o.key, scroll))
     }))).into_any_element()
 }
+/// The forge data has a vial by its boss ("Rithva"), the game's items by its whole name.
+fn vial_name(of: &str) -> String { format!("Bloodvial of {of}") }
 /// The Bloodforged suffixes a Bloodmark becomes.
 fn blood(u: &U) -> AnyElement {
     let b = &u.b;
     let from = |x: &crate::sim::Blood| b.vial.is_some_and(|v| x.vials.iter().any(|w| w == v));
     let many = b.blood.iter().filter(|x| from(x)).count().max(1);
     let room = b.room(Gen::Suffix, true);
-    let head = group_head(u, Fold::Part(Part::Blood), "head", BLOOD, "Bloodforged", b.blood.len()).child(grow()).child(small(b.vial.map_or("from a Bloodmark at the Reforging Bench".into(), |v| format!("from {v}, each as likely"))).truncate());
+    let head = source_head(u, &Part::Blood, BLOOD, "Bloodforged", b.blood.len(), Face::Item(&vial_name(b.vial.unwrap_or("Eldra")), '\u{f043}')).child(grow()).child(small(b.vial.map_or("from a Bloodmark at the Reforging Bench".into(), |v| format!("from {v}, each as likely"))).truncate());
     pale(group(Part::Blood.is_in(&b.lit)).id("blood"), b.faded(&Part::Blood)).child(head).when(u.s.folds.part(&Part::Blood), |d| d.children(b.blood.iter().enumerate().map(|(n, x)| {
         let text = x.text.clone();
         div().placed(("blood", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(b.vial.is_some() && !from(x), |d| d.opacity(0.6)).hover(|s| s.bg(ROW_LIT))
             .when(room, |d| d.tooltip(tip("Click to add it to the item (fractured, as the bench makes it)")))
             .map(|d| acts(u, d, format!("blood-{}", x.text), room.then(|| Rc::new(u.edit(move || Edit::Blood(text.clone()))) as drag::Act), Some(ForgeData::made(65, &x.text)), Comes { fractured: true, ..Comes::default() }))
-            .child(div().flex().flex_wrap().flex_none().gap(px(2.)).w(wide(70.)).children(x.vials.iter().enumerate().map(|(k, v)| named(div().placed(("vial", k)), v).child(pic(v, 18., '\u{f043}')))))
+            .child(div().flex().flex_wrap().flex_none().gap(px(2.)).w(wide(70.)).children(x.vials.iter().enumerate().map(|(k, v)| { let v = vial_name(v); named(div().placed(("vial", k)), &v).child(pic(&v, 18., '\u{f043}')) })))
             .child(lines(&x.text).flex_1()).child(pill(from(x).then(|| 1. / many as f64)))
     }))).into_any_element()
 }
