@@ -17,6 +17,15 @@ use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
 const WIDE: f32 = 330.;
+const TILE_GAP: f32 = 4.;
+
+/// Which tiers stand in which row: as few rows as their words fit in, and none more than one tile longer than another.
+fn tile_rows(tiers: usize, longest: usize) -> Vec<std::ops::Range<usize>> {
+    let wide = (longest as f32 * 6.5 + 10.).max(34.);
+    let most = (((WIDE - 22. + TILE_GAP) / (wide + TILE_GAP)) as usize).max(1);
+    let rows = tiers.div_ceil(most);
+    (0..rows).map(|i| i * tiers / rows..(i + 1) * tiers / rows).collect()
+}
 
 pub(crate) fn button(id: impl Into<gpui::ElementId>, on: bool) -> gpui::Stateful<gpui::Div> {
     div().marked(id).flex_none().px(px(10.)).py(px(3.)).label(MD).line_height(px(16.)).rounded(px(2.)).border_1().cursor_pointer()
@@ -62,12 +71,18 @@ impl Panel {
         let rolls = picks.map(|(row, now)| [(RollPreset::Any, "Any"), (RollPreset::Near, "Mine"), (RollPreset::Top, "Top")].into_iter().map(|(p, word)| button(word, now == Some(p)).child(word)
             .on_click(cx.listener(move |this, _, _, cx| this.roll_one(row, p, cx))).into_any_element()).collect::<Vec<_>>()).unwrap_or_default();
         let lit = reach.as_ref().and_then(|r| r.tier_of([min, max]));
-        let tiers = reach.as_ref().filter(|r| r.tiers.len() > 1).map(|r| div().flex().flex_wrap().gap(px(4.)).children(r.tiers.iter().map(|t| {
-            let (from, to) = (t.min, t.max);
-            button(("tip-tier-pick", t.tier), lit == Some(t.tier)).px(px(7.)).num(SM).line_height(px(13.)).flex().flex_col().items_center().child(format!("T{}", t.tier))
-                .child(div().num(px(10.5)).text_color(DIM).child(if to > from { format!("{}\u{2013}{}", show_number(from), show_number(to)) } else { show_number(from) }))
-                .on_click(cx.listener(move |this, _, _, cx| this.ask_tier(id, from, to, cx)))
-        })));
+        // The slider's way round: the lowest numbers on the left. Each row is as wide as the slider.
+        let tiers = reach.as_ref().filter(|r| r.tiers.len() > 1).map(|r| {
+            let mut tiers: Vec<_> = r.tiers.iter().map(|t| (*t, if t.max > t.min { format!("{}\u{2013}{}", show_number(t.min), show_number(t.max)) } else { show_number(t.min) })).collect();
+            tiers.sort_by(|(a, _), (b, _)| a.min.total_cmp(&b.min).then(a.max.total_cmp(&b.max)));
+            let longest = tiers.iter().map(|t| t.1.chars().count()).max().unwrap_or(0);
+            div().flex().flex_col().gap(px(TILE_GAP)).children(tile_rows(tiers.len(), longest).into_iter().map(|row| div().flex().gap(px(TILE_GAP)).children(tiers[row].iter().map(|(t, words)| {
+                let (from, to) = (t.min, t.max);
+                button(("tip-tier-pick", t.tier), lit == Some(t.tier)).flex_1().min_w_0().px(px(0.)).num(SM).line_height(px(13.)).whitespace_nowrap().flex().flex_col().items_center().child(format!("T{}", t.tier))
+                    .child(div().num(px(10.5)).text_color(DIM).child(words.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| this.ask_tier(id, from, to, cx)))
+            }))))
+        });
         let slider = reach.filter(|r| r.hi > r.lo).map(|r| self.pop_slider(id, r, [min, max], value, cx));
         if slider.is_none() && !has_row { return None }
         Some(div().p(px(10.)).flex().flex_col().gap(px(8.)).children(slider)

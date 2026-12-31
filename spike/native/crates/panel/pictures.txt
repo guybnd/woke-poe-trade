@@ -55,6 +55,8 @@ p2-tip-bow-alt | poe2 | poe2/BowThreeAugments | 1000 | tooltip | alt
 p2-tip-ring-alt | poe2 | poe2/RareRingResLife | 900 | tooltip | alt
 p2-tip-helmet-alt | poe2 | poe2/CorruptedHelmetVaalAdvanced | 900 | tooltip | alt
 p1-tip-ring-hover | poe1 | items/rare-ring | 1000 | tooltip | hover=maximum Life
+p1-tip-tiers-box | poe1 | items/rare-body-armour-tiers | 800 | tooltip | box=maximum Life
+p2-tip-tiers-box | poe2 | poe2/FracturedFireResBody | 800 | tooltip | box=to Fire Res
 p2-tip-ring-box | poe2 | poe2/RareRingResLife | 900 | tooltip | box=maximum Life
 p1-tip-ring-rarity | poe1 | items/magic-ring | 500 | tooltip | rarity-box
 p2-tip-rarity | poe2 | poe2/MagicItem | 600 | tooltip | rarity-box
