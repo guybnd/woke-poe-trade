@@ -69,7 +69,7 @@ fn an_anointment_is_an_amulets_and_sizes_go_by_size() {
     assert!(on.contains(&("Allocates Void".into(), AddedModKind::Explicit, true)));
     assert_eq!(s.asked(&amulet, "allocates void", None, AddedGroupType::And), json!([{ "type": "and", "filters": [{ "id": "enchant.stat_2954116742|3492", "value": {}, "disabled": false }] }]));
     // Some passives can only be anointed.
-    assert_eq!(s.list(&amulet, "allocates ruination", None).iter().map(|l| l.1).collect::<Vec<_>>(), [AddedModKind::Enchant]);
+    assert_eq!(s.list(&amulet, "allocates despoliation", None).iter().map(|l| l.1).collect::<Vec<_>>(), [AddedModKind::Enchant]);
     // The site has this one, but not as a crafted mod.
     let jewel = |kind| s.list(&ring, "upgrades radius to medium", Some(kind)).len();
     assert_eq!((jewel(AddedModKind::Explicit), jewel(AddedModKind::Crafted)), (1, 0));
@@ -128,9 +128,9 @@ fn choices_of_one_name_are_one_line() {
     let any = body["query"]["stats"].as_array().unwrap().iter().find(|s| s["type"] == "count").expect("either will do");
     assert_eq!((any["value"]["min"].as_f64(), any["filters"].as_array().unwrap().iter().map(|x| x["id"].as_str().unwrap()).collect::<Vec<_>>()), (Some(1.), vec!["enchant.stat_2954116742|19183", "enchant.stat_2954116742|45177"]));
 
-    // One of the two can't be a mod: only the other is searched there, as before.
+    // As a mod too, now that the trade site has both as one.
     let mut f = new();
     ix.add(&data, &item, &gear, &find("allocates devastation", "Allocates Devastation", AddedModKind::Explicit), &mut f, 0);
-    assert_eq!(f.added_mods[0].options, [48006.]);
+    assert_eq!(f.added_mods[0].options, [1155., 48006.]);
     find("random keystone zealot", "Random keystone: Zealot's Oath", AddedModKind::Explicit);
 }
