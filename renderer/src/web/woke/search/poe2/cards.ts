@@ -50,8 +50,8 @@ export interface Poe2Item {
 
 // Gear: a base with these classes is a base type, with its uniques (the
 // martial weapons and armour join below).
-// Traps (TrapTool) are two-handed weapons with their own mods, but not martial
-// weapons: a rune's "Martial weapons" list doesn't name them (slotLabel).
+// Traps (TrapTool) are two-handed weapons with their own mods, no martial
+// weapons, though they take the same runes.
 const GEAR = new Set(['Amulet', 'Ring', 'Belt', 'Quiver', 'Staff', 'Wand', 'Sceptre', 'Flask', 'Charm', 'Jewel', 'Relic', 'TrapTool'])
 const CATEGORY_LABEL: Record<string, string> = {
   'SoulCore': 'Socketable',
@@ -209,7 +209,7 @@ const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.l
 export function slotLabel (categories: readonly string[]): string {
   const rest = [...categories]
   const parts: string[] = []
-  if (sameSet(rest, [...MARTIAL, 'Staff', 'Wand', ...ARMOUR, 'Sceptre'])) return 'Any gear'
+  if (sameSet(rest, [...MARTIAL, 'Staff', 'Wand', ...ARMOUR, 'Sceptre', 'TrapTool'])) return 'Any gear'
   if (MARTIAL.every(c => rest.includes(c))) {
     parts.push('Martial weapons')
     for (const c of MARTIAL) rest.splice(rest.indexOf(c), 1)

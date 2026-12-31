@@ -31,7 +31,7 @@ impl Kind {
     fn group(self) -> &'static str { crate::groups::POE2_ITEMS[self as usize] }
     fn icon(self) -> &'static str { match self { Kind::Gem => "fas fa-gem", Kind::Waystone => "fas fa-map", Kind::Omen => "fas fa-eye", Kind::Rune => "fas fa-circle-dot", _ => "fas fa-cube" } }
 }
-/// Bases too, though no weapon or armour. A trap isn't a martial weapon: a rune's "Martial weapons" doesn't mean it.
+/// Bases too, though no weapon or armour. A trap is no martial weapon, though it takes the same runes.
 const JEWELLERY: [&str; 12] = ["Amulet", "Ring", "Belt", "Quiver", "Staff", "Wand", "Sceptre", "Flask", "Charm", "Jewel", "Relic", "TrapTool"];
 pub const MARTIAL: [&str; 14] = ["Bow", "Claw", "Crossbow", "Dagger", "Flail", "One Hand Axe", "One Hand Mace", "One Hand Sword", "Spear", "Talisman", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword", "Warstaff"];
 pub const ARMOUR: [&str; 7] = ["Helmet", "Body Armour", "Boots", "Gloves", "Buckler", "Focus", "Shield"];
@@ -122,7 +122,7 @@ fn augment_line(text: &str, values: &[f64]) -> String {
 /// "Martial weapons, armour and wands".
 fn slot_label(categories: &[String]) -> String {
     let mut rest: Vec<&str> = categories.iter().map(|c| &**c).collect();
-    let any: Vec<&str> = MARTIAL.into_iter().chain(["Staff", "Wand"]).chain(ARMOUR).chain(["Sceptre"]).collect();
+    let any: Vec<&str> = MARTIAL.into_iter().chain(["Staff", "Wand"]).chain(ARMOUR).chain(["Sceptre", "TrapTool"]).collect();
     if same(&rest, &any) { return "Any gear".into() }
     let mut parts: Vec<String> = vec![];
     for (all, label) in [(&MARTIAL[..], "Martial weapons"), (&ARMOUR[..], "Armour")] {
