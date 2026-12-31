@@ -8,7 +8,7 @@ use super::tooltip_line::TipRow;
 use gpui::{AnyElement, Context, MouseButton, ObjectFit, Window, div, prelude::*, px, relative};
 use woke_price::look::kind::Kind;
 use woke_price::MagebloodFilter;
-use woke_price::filters::poe2::{LEGACIES, LEGACY_SLOTS, own_legacies};
+use woke_price::filters::poe2::{LEGACIES, LEGACY_SLOTS};
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
@@ -32,22 +32,19 @@ impl Panel {
         if let Some(f) = &mut self.preset_mut().filters.mageblood { change(f) }
         self.changed(cx);
     }
-    pub(crate) fn click_legacy(&mut self, id: u32, cx: &mut Context<Self>) { self.change_legacies(cx, |f| f.toggle(id)) }
+    /// `only`: this one and nothing else, as Ctrl does on any mod.
+    pub(crate) fn click_legacy(&mut self, id: u32, only: bool, cx: &mut Context<Self>) {
+        if only { self.edit(cx, |p| p.search_only_legacy(id)) } else { self.change_legacies(cx, |f| f.toggle(id)) }
+    }
     /// Off, or back to as many as the belt has.
     pub(crate) fn click_duplicates(&mut self, cx: &mut Context<Self>) {
-        let own = own_legacies(&self.item);
-        let mut once = own.clone();
-        once.sort_unstable();
-        once.dedup();
-        let has = (own.len() - once.len()).max(1) as u32;
-        self.change_legacies(cx, |f| f.set_duplicates(if f.duplicates() > 0 { 0 } else { has.min(f.room()) }));
+        let room = self.preset().filters.mageblood.as_ref().map_or(0, |f| f.room());
+        if room > 0 { self.change_legacies(cx, |f| f.set_duplicates(if f.duplicates() > 0 { 0 } else { f.own_duplicates().clamp(1, room) })) }
     }
 
     pub(crate) fn legacies(&mut self, wide: f32, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = self.preset().filters.mageblood.clone()?;
-        // The belt's own in its order, then the added ones.
-        let mut shown: Vec<u32> = vec![];
-        for id in own_legacies(&self.item).into_iter().chain(f.picks.iter().copied()) { if !shown.contains(&id) { shown.push(id) } }
+        let shown = f.shown();
         let ink = kind_colour(Kind::Explicit);
         let mut rows = vec![];
         for (id, name, grants) in shown.iter().filter_map(|id| LEGACIES.iter().find(|l| l.0 == *id)) {
@@ -109,6 +106,6 @@ fn legacy_tile((id, name, grants): (u32, &'static str, &'static str), full: bool
     div().marked(("legacy", id as usize)).flex_1().min_w_0().h(px(58.)).flex().flex_col().items_center().justify_center().gap(px(2.)).border_1().border_color(LINE).rounded(px(3.)).bg(ca(0, 0.25))
         .text_size(px(11.)).line_height(relative(1.2)).text_color(DIM).whitespace_nowrap().when(full, |d| d.opacity(0.4))
         .tooltip(tip(format!("Legacy of {name}: {grants}.{}", if full { format!(" {FULL}") } else { String::new() })))
-        .when(!full, |d| d.cursor_pointer().hover(|s| s.border_color(ACCENT).text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { this.legacies_open = false; this.click_legacy(id, cx) })))
+        .when(!full, |d| d.cursor_pointer().hover(|s| s.border_color(ACCENT).text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { this.legacies_open = false; this.click_legacy(id, false, cx) })))
         .child(flask(name, 18., 35.)).child(name).into_any_element()
 }

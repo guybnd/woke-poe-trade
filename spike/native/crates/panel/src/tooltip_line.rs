@@ -102,7 +102,7 @@ impl Panel {
             LineId::Head(n) => self.switch_num(n, cx),
             LineId::Added(at) => self.click_added(at, e.modifiers().control, cx),
             LineId::Group(_) => {}
-            LineId::Legacy(l) => self.click_legacy(l, cx),
+            LineId::Legacy(l) => self.click_legacy(l, e.modifiers().control, cx),
             LineId::Duplicates => self.click_duplicates(cx),
         }
     }

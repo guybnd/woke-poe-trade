@@ -1,6 +1,6 @@
 //! The box over the list that ticks and unticks every row.
 
-use super::{Panel, lookups};
+use super::{Panel, lookups, lookups_of};
 use crate::filters::types::*;
 use crate::look::order::{is_empty_row, is_header_box};
 
@@ -17,9 +17,9 @@ fn ticked(s: &FilterOrGroup) -> bool {
 impl Panel<'_> {
     pub fn all_state(&mut self) -> AllState {
         let (mut on, mut all) = (false, true);
-        for off in lookups(self.filters) {
-            on |= !*off;
-            all &= !*off;
+        for is_on in lookups_of(self.filters) {
+            on |= is_on;
+            all &= is_on;
         }
         on |= self.stats.iter().any(|s| ticked(s) && !is_row(s, is_header_box));
         // Judged on the rows on show: a hidden constant roll doesn't make it "some".
@@ -38,7 +38,7 @@ impl Panel<'_> {
     pub fn toggle_all(&mut self) {
         let on: Vec<RowId> =
             self.stats.iter().filter(|s| ticked(s) && !is_row(s, is_header_box)).map(|s| s.head().id).collect();
-        let lookup_on = lookups(self.filters).any(|off| !*off);
+        let lookup_on = lookups_of(self.filters).any(|on| on);
         if !on.is_empty() || lookup_on {
             self.stats.iter_mut().map(FilterOrGroup::head_mut).filter(|h| on.contains(&h.id)).for_each(|h| h.disabled = true);
             lookups(self.filters).for_each(|off| *off = true);
@@ -50,6 +50,8 @@ impl Panel<'_> {
         if self.edits.cleared_lookup || saved.is_none() {
             lookups(self.filters).for_each(|off| *off = false);
         }
+        // Not cleared by the box: all the belt has, like the other rows on show.
+        if !self.edits.cleared_lookup && saved.is_none() && let Some(m) = &mut self.filters.mageblood { m.pick_own() }
         self.edits.cleared_lookup = false;
         // Nothing cleared by the box: the rows on show, never a mod already in a total.
         let back: Vec<RowId> = self.stats.iter()

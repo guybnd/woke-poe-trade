@@ -42,23 +42,30 @@ fn a_magebloods_lines_never_ask_for_more_than_fits() {
     let f = p.filters.mageblood.as_mut().unwrap();
     let now = |f: &MagebloodFilter| (f.lit().to_vec(), f.duplicates(), f.is_full());
     assert_eq!(now(f), (vec![3, 14], 2, true));
+    // Without its Bismuths the belt has one duplicate, and is still found.
+    f.toggle(3);
+    assert_eq!(now(f), (vec![14], 1, false));
+    f.toggle(3);
+    assert_eq!(now(f), (vec![3, 14], 2, true));
     f.toggle(5);
     assert_eq!(now(f), (vec![3, 5, 14], 1, true));
     f.set_duplicates(2);
     assert_eq!(f.duplicates(), 1, "no room for 2");
     f.toggle(5);
-    f.set_duplicates(1);
-    assert_eq!(now(f), (vec![3, 14], 1, false));
+    assert_eq!(now(f), (vec![3, 14], 2, true));
     f.toggle(3);
     f.toggle(14);
     assert_eq!(now(f), (vec![], 0, false));
     f.toggle(14);
     assert_eq!(now(f), (vec![14], 1, false), "the last one comes back as it was");
     // All turned off at once: only the one clicked comes back.
-    f.toggle(3);
     f.disabled = true;
     f.toggle(5);
     assert_eq!(now(f), (vec![5], 0, false));
+    assert_eq!(f.shown(), [14, 3, 5], "its own lines stay");
+    let mut kept = serde_json::to_value(&*f).unwrap();
+    kept.as_object_mut().unwrap().remove("own");
+    assert!(serde_json::from_value::<MagebloodFilter>(kept).is_ok(), "a search kept by an older version still opens");
 }
 
 /// The trade site doesn't count a socket whose rune can't be replaced, so neither does the search.
