@@ -7,6 +7,8 @@ export interface StatMatcher {
   value?: number
   /** woke: an "Allocates #" option the trade site lists only as an anoint, never explicit: an anoint-only notable a Megalomaniac can't roll. */
   noExplicit?: true
+  // The kinds the trade site has of the stat but not of this option.
+  lacks?: string[]
 }
 
 export enum StatBetter {

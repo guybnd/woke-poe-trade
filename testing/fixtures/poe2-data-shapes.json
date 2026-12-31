@@ -396,6 +396,8 @@
     "[].id: string",
     "[].matchers: array",
     "[].matchers[].advanced: string",
+    "[].matchers[].lacks: array",
+    "[].matchers[].lacks[]: string",
     "[].matchers[].negate: boolean",
     "[].matchers[].noExplicit: boolean",
     "[].matchers[].oils: string",

@@ -1,0 +1,1 @@
+- **Price check (PoE 2):** "Add a mod" no longer offers about 300 notables as fractured, or a few as crafted, that the trade site doesn't have that way.
