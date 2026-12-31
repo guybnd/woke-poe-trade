@@ -85,6 +85,11 @@ impl Bench {
     pub fn most_sockets(&self) -> i32 { self.steps[0].item.sockets.max(crate::edits::MAX_SOCKETS) }
     pub fn numbers(&self, i: &CraftItem, more: Option<&Rune>) -> Numbers { self.base.numbers.with(i, &stat_lines(i, &self.runes, more)) }
     pub fn stacked(&self) -> bool { self.item.rarity == Rarity::Unique }
+    /// The bone its desecrated mods come from: the one in hand, or the one for this kind of gear.
+    pub fn bone(&self) -> &str {
+        let fits = |a: &&Action| a.op == Op::Desecrate && a.name.starts_with("Preserved") && a.classes.is_some_and(|c| c.takes(&self.item.class));
+        self.action().filter(|a| a.op == Op::Desecrate).or_else(|| actions(self.item.game).iter().find(fits)).map_or("Preserved Rib", |a| &a.name)
+    }
     pub fn held(&self) -> bool { self.held && self.pick.is_some() }
     pub fn action(&self) -> Option<&Action> { self.pick.as_ref().map(|p| &p.action) }
     /// Whether one more mod can go on this side by hand; `rare`: one only Rare items have.

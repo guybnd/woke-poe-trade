@@ -5,6 +5,7 @@ use crate::Str;
 use crate::bench::Slots;
 use crate::colour::{Tone, radius_split, text_parts};
 use crate::feature::{Do, Fold};
+use crate::focus::Part;
 use gpui::{AnyElement, Div, ElementId, Entity, FontWeight, HighlightStyle, Pixels, Rgba, SharedString, Stateful, StyledText, div, prelude::*, px};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -118,11 +119,20 @@ pub fn small(text: impl Into<SharedString>) -> Div { div().body(SM).text_color(D
 pub fn head_note(text: impl Into<SharedString>, size: Pixels) -> Div { div().label(size).text_color(DIM).child(text.into()) }
 pub fn grow() -> Div { div().flex_1() }
 
+/// What a source of mods is known by: the item that brings them, with its tooltip, or the bench's hammer.
+pub enum Face<'a> { Item(&'a str, char), Hammer }
+/// The same head with its picture, in a frame of the source's colour.
+pub fn source_head(u: &U, part: &Part, ink: Rgba, title: impl IntoElement, count: usize, face: Face) -> Stateful<Div> {
+    let frame = div().placed("face").flex().flex_none().items_center().justify_center().size(px(30.)).border_1().border_color(dim(ink, 0.5)).rounded(px(3.)).bg(WELL);
+    let frame = match face { Face::Item(name, instead) => named(frame, name).child(pic(name, 26., instead)), Face::Hammer => frame.child(hammer(26.)) };
+    head_of(u, Fold::Part(part.clone()), "head", ink, Some(frame), title, count)
+}
 /// A little head that folds what is under it: a source of mods, in its colour.
-pub fn group_head(u: &U, fold: Fold, id: impl Into<ElementId>, ink: Rgba, title: impl IntoElement, count: usize) -> Stateful<Div> {
+pub fn group_head(u: &U, fold: Fold, id: impl Into<ElementId>, ink: Rgba, title: impl IntoElement, count: usize) -> Stateful<Div> { head_of(u, fold, id, ink, None, title, count) }
+fn head_of(u: &U, fold: Fold, id: impl Into<ElementId>, ink: Rgba, face: Option<Stateful<Div>>, title: impl IntoElement, count: usize) -> Stateful<Div> {
     let open = u.s.folds.open(&fold);
     div().placed(id).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).body(MD).bg(dim(ink, 0.12)).border_b_1().border_color(dim(ink, 0.35)).cursor(woke_ui::cursors::ROW).hover(move |s| s.bg(dim(ink, 0.2))).reach().on_click(u.click(move || Do::Fold(fold.clone())))
-        .child(caret(open)).child(div().semibold().text_color(ink).child(title)).child(tag(ink).child(count.to_string()))
+        .child(caret(open)).children(face).child(div().semibold().text_color(ink).child(title)).child(tag(ink).child(count.to_string()))
 }
 pub fn group(lit: bool) -> Div {
     div().flex().flex_none().flex_col().border_1().rounded(px(2.)).overflow_hidden().map(|d| if lit { d.bg(c(0x0c0a08)).border_color(dim(ACCENT, 0.8)).shadow(vec![shadow(0., 0., 12., 0., dim(ACCENT, 0.25), false)]) } else { d.border_color(LINE) })
