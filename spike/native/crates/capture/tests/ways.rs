@@ -130,6 +130,8 @@ fn wrong(p: &Picture, part: Rect, size: (i32, i32), skip_over: bool) -> (usize, 
     }
     (n, most)
 }
+/// How far two pictures' colours are apart, on average.
+fn apart(a: &Picture, b: &Picture) -> f64 { a.data.iter().zip(&b.data).map(|(a, b)| a.abs_diff(*b) as f64).sum::<f64>() / a.data.len().max(1) as f64 }
 fn pink(p: &Picture) -> usize { p.data.as_chunks::<4>().0.iter().filter(|q| q[..3] == PINK).count() }
 
 fn times(hwnd: isize, way: Way, what: &str, part: Rect) {
@@ -182,6 +184,14 @@ fn all_ways() {
             times(hwnd, way, "whole window", Rect { x: 0, y: 0, w, h });
             times(hwnd, way, "a panel's place", part);
             println!("REAL {way:?}: {}", Grab::by(hwnd, &[way]).shot(part).map_or_else(|e| e, |p| if blank(&p) { "BLANK".into() } else { "a picture".into() }));
+        }
+        // Against today's picture of the same moment. The game moves and our overlay may be over it, so never quite 0.
+        for way in WAYS {
+            let (mut g, mut today) = (Grab::by(hwnd, &[way]), Grab::by(hwnd, &[Way::Gdi]));
+            let all = Rect { x: 0, y: 0, w, h };
+            let _ = g.shot(all);
+            let off = (0..5).filter_map(|_| { std::thread::sleep(Duration::from_millis(200)); Some(apart(&g.shot(all).ok()?, &today.shot(all).ok()?)) }).collect();
+            println!("SAME {way:?} against Gdi, colours apart on average (of 255): {}", line(off));
         }
         let mut g = Grab::new(hwnd);
         let _ = g.shot(part);
