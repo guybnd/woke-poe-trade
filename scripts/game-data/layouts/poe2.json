@@ -100,6 +100,16 @@
    "ItemCountStat:key>Stats",
    "TrackingStat:key>Stats"
   ],
+  "ArchnemesisMods": [
+   "Mod:key>Mods",
+   "Name:string",
+   "Visual:key>ArchnemesisModVisuals",
+   "TextStyles:string[]",
+   ":bool",
+   ":bool",
+   ":bool",
+   ":i32"
+  ],
   "ArmourTypes": [
    "BaseItemType:key>BaseItemTypes",
    "Armour:i32",
@@ -610,6 +620,10 @@
    "ActorLevel:f32",
    "ReservationMultiplier:i32",
    ":i32"
+  ],
+  "IndexableMonsterMods": [
+   "Index:i32",
+   "Mod:key>Mods"
   ],
   "ItemClassCategories": [
    "Id:string",

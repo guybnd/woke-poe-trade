@@ -1,0 +1,1 @@
+- Headhunter's corruption mods in PoE 2 ("When stealing Increased Area of Effect, instead gain a random Abyss Modifier") can be ticked and searched in the price check, and found by name under "Add a mod". Before, they were listed as unknown.

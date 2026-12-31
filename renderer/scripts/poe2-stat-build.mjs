@@ -221,6 +221,9 @@ function valueOf (placeholders, hash) {
   return VALUE_OF[p]
 }
 
+/** Handlers that write a name for the number, where the trade site has one id for all of them and is searched by the number. */
+const NAMED_NUMBER = /headhunter_indexable_monster_mod_name/
+
 /**
  * One stat description ({ ids, English: [{ condition, format,
  * index_handlers, string }] }) as our description: its hash, first stat id,
@@ -237,6 +240,7 @@ export function describe (entry) {
     if (!v.string || /table_only/.test(v.string) || v.gem_quality) continue
     const handlers = (v.index_handlers ?? []).flat().join(' ')
     if (/_index( |$)/.test(handlers)) indexed = true
+    if (NAMED_NUMBER.test(handlers)) out.named = handlers.match(NAMED_NUMBER)[0]
     const placeholders = (v.condition ?? []).map(placeholderOf)
     let string = plainText(v.string)
       .replace(/\{(?:\d+)?(?::[^}]+)?\}/g, '#')
@@ -306,6 +310,18 @@ function uniqMatchers (list) {
   return [...out.values()]
 }
 
+/**
+ * One fixed wording per name, worth its number, in place of the "#" no copy shows. A name two numbers share has
+ * a wording for each. Neither higher nor lower is better: it's searched as exactly that number.
+ */
+function nameNumbers (row, head, { namedNumbers, prevStats = [] }) {
+  const names = namedNumbers?.[head.named]
+  const before = prevStats.find(s => s.ref === row.ref)
+  if (names) row.matchers = Object.entries(names).map(([n, name]) => ({ string: row.ref.replace('#', () => plainText(name)), value: Number(n) }))
+  else if (before) row.matchers = before.matchers
+  row.better = 0
+}
+
 function sortMatchers (list) {
   const group = m => (!('negate' in m) && !('value' in m)) ? 0 : 'negate' in m ? 1 : 2
   return list.map((m, i) => [m, i]).sort(([a, i], [b, j]) => (group(a) - group(b)) || (a.string.length - b.string.length) || (i - j)).map(([m]) => m)
@@ -319,7 +335,8 @@ export const byRef = (a, b) => a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0
  * @param tradeStats [[id, text]] from the trade site, in its order
  * @param descs descriptions(files)
  * @param opts { areaStatIds: Set of game stat ids on map mods, factions: [name],
- *   advanced: { [statId]: matchers } (advanced_mod_stat_descriptions) }
+ *   advanced: { [statId]: matchers } (advanced_mod_stat_descriptions),
+ *   namedNumbers: { [handler]: { [number]: name } }, prevStats: the lines being replaced }
  */
 export function buildStats (tradeStats, descs, opts = {}) {
   // Last text per id wins, like a dict.
@@ -364,6 +381,7 @@ export function buildStats (tradeStats, descs, opts = {}) {
       row.id = head.id
       row.better = head.better
       if (head.dp) row.dp = true
+      if (head.named) nameNumbers(row, head, opts)
     } else {
       // The game's files describe no jewel radius line, but which way is better holds.
       row.better = hashes.map(h => BETTER.get(h)).find(b => b != null)
