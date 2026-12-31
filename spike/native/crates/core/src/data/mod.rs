@@ -16,6 +16,7 @@ use index::Index;
 use memchr::{memchr, memmem, memrchr};
 use regex::Regex;
 use serde::Deserialize;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::{fmt, fs, io};
@@ -62,8 +63,8 @@ pub struct GameData {
     stats: FileText,
     stats_by_ref: Index,
     stats_by_match: Index,
-    /// images/poe2-art/files.json as it is: the pictures the app ships.
-    local_art: Box<str>,
+    /// images/poe2-art/files.json: the pictures the app ships.
+    local_art: HashSet<Box<str>>,
     drops: Box<str>,
     drops_read: OnceLock<Vec<DropEntry>>,
 }
@@ -93,7 +94,8 @@ impl GameData {
             // PoE 2 names can be the same as PoE 1's, so PoE 2 has no drop groups.
             Game::Poe1 => data.drops = read("data/item-drop.json")?.into(),
             Game::Poe2 => {
-                data.local_art = read("images/poe2-art/files.json").unwrap_or_default().into();
+                let files = read("images/poe2-art/files.json").unwrap_or_default();
+                data.local_art = serde_json::from_str(&files).unwrap_or_default();
             }
         }
         Ok(data)
@@ -121,7 +123,7 @@ impl GameData {
             stats,
             stats_by_ref,
             stats_by_match,
-            local_art: Box::default(),
+            local_art: HashSet::new(),
             drops: Box::default(),
             drops_read: OnceLock::new(),
         })
@@ -182,7 +184,7 @@ impl GameData {
         }
         if let Some(art) = &item.local_art
             && let Some(file) = art.strip_prefix("/images/poe2-art/")
-            && self.local_art.contains(&format!("\"{file}\""))
+            && self.local_art.contains(file)
         {
             item.icon.clone_from(art);
             return item;

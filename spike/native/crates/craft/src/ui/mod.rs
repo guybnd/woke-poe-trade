@@ -74,6 +74,8 @@ struct Own {
     /// Under the mouse: a mod that can roll, a rune, an outcome, and Use.
     row: Option<(Gen, String)>,
     rune: Option<crate::Str>,
+    /// The socket whose rune the next one picked takes the place of.
+    slot: Option<usize>,
     outcome: Option<&'static str>,
     on_use: bool,
     /// The icon of the rail whose menu is open.
@@ -92,6 +94,9 @@ struct Own {
     flash: Option<(String, u32)>,
     /// The last of those that was scrolled to.
     reached: Rc<Cell<u32>>,
+    /// Goes up with each currency picked up, and up to which each box has brought what it works on into sight.
+    touch: u32,
+    touched: Rc<Cell<[u32; 2]>>,
     rolling: Option<Rolling>,
     /// The item level while the wheel turns it.
     level: Option<i32>,
@@ -101,8 +106,8 @@ struct Own {
 
 impl Own {
     /// Nothing of the lists' is in hand, and they show everything again.
-    fn put_down(&mut self) { (self.drag, self.aim, self.place, self.new) = (None, None, None, None) }
-    fn replaces(&self) -> bool { self.place.is_some() || self.drag.as_ref().is_some_and(|d| d.picked) }
+    fn put_down(&mut self) { (self.drag, self.aim, self.place, self.new, self.slot) = (None, None, None, None, None) }
+    fn replaces(&self) -> bool { self.place.is_some() || self.slot.is_some() || self.drag.as_ref().is_some_and(|d| d.picked) }
 }
 
 /// What every part of the window is drawn from.
@@ -162,6 +167,8 @@ pub struct CraftWindow {
     own: Rc<Own>,
     /// The item's `rev` and `run` as last drawn, and whether a currency was on the mouse.
     was: (u64, u64),
+    /// The part it showed, and what was picked.
+    sees: (View, Option<(crate::Str, Option<(crate::Str, Gen)>)>),
     /// The last tag it was opened with.
     tagged: u64,
     held: bool,
@@ -213,7 +220,7 @@ impl CraftWindow {
             cx.observe_window_activation(w, |this, w, cx| if !w.is_window_active() { this.put_down(cx); if this.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held) { this.feature.act(Do::Drop) } }),
             cx.subscribe(&notable, |_, _, e: &FieldEvent, cx| if let FieldEvent::Changed = e { cx.notify() }),
         ];
-        CraftWindow { at, feature, focus: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), tagged: 0, held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
+        CraftWindow { at, feature, focus: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), sees: Default::default(), tagged: 0, held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
             split: None, menu_on: None, menu_turn: 0, rests: 0, left: ScrollHandle::new(), main: ScrollHandle::new(), sides: [ScrollHandle::new(), ScrollHandle::new()], steps: ScrollHandle::new(), runes: ScrollHandle::new(), _heard: heard }
     }
     /// What there is to show, unless you have just gone to the other game.
@@ -228,6 +235,16 @@ impl CraftWindow {
         // A currency on the mouse takes the place of a mod in hand.
         if b.held && !std::mem::replace(&mut self.held, b.held) && self.own.replaces() { Rc::make_mut(&mut self.own).put_down() }
         self.held = b.held;
+        // What another currency does, or another part, starts at its top.
+        let seen = (b.view, b.pick.as_ref().map(|p| (p.action.id.clone(), p.essence.as_ref().map(|e| (e.essence.clone(), e.side)))));
+        if seen != self.sees {
+            if (seen.1.is_some() && seen.1 != self.sees.1) || (seen.0 != self.sees.0 && seen.0 != View::Mods) {
+                for h in self.sides.iter().chain([&self.main, &self.runes]) { h.set_offset(point(px(0.), px(0.))) }
+                let own = Rc::make_mut(&mut self.own);
+                (own.block, own.touch) = (None, own.touch + 1);
+            }
+            self.sees = seen;
+        }
         if self.was == (b.rev, b.run) { return }
         let new = self.was.1 != b.run;
         self.was = (b.rev, b.run);
@@ -242,7 +259,11 @@ impl CraftWindow {
     }
     fn parts(&self, cx: &Context<Self>) -> Option<U> {
         let s = self.state()?;
-        Some(U { b: s.bench.clone()?, s, own: self.own.clone(), tell: self.tell(), me: cx.weak_entity(), popups: self.at.popups.clone(), focus: self.focus.clone(), poe2: self.at.poe2 })
+        let b = s.bench.clone()?;
+        let mut own = self.own.clone();
+        // A unique has no search: the words wait for the next item that has.
+        if b.stacked() && !own.words.is_empty() { Rc::make_mut(&mut own).words.clear() }
+        Some(U { b, s, own, tell: self.tell(), me: cx.weak_entity(), popups: self.at.popups.clone(), focus: self.focus.clone(), poe2: self.at.poe2 })
     }
     /// A menu opens once the mouse rests on its icon, at once while another is open, and stays until it has left both.
     fn over_menu(&mut self, id: &crate::Str, inside: bool, on: bool, cx: &mut Context<Self>) {
@@ -366,12 +387,23 @@ impl CraftWindow {
                 .children(sources::essences(u))
                 .children(sources::emotions(u)));
         let stacked = u.b.stacked();
-        let main = div().placed("main").flex().flex_col().gap(px(8.)).flex_1().min_h_0().children(lists::tabs_row(u, &self.search, w, cx)).child(lists::implicits(u));
+        let main = div().placed("main").flex().flex_col().gap(px(8.)).flex_1().min_h_0().children(lists::tabs_row(u, &self.search, w, cx)).children(lists::implicits(u));
         let main = if stacked {
+            // What the currency in hand does, or the part asked for, comes first.
+            let mut parts = [(View::Rolls, held::unique_rolls(u)), (View::Sockets, sockets::on_unique(u, w, cx).into_iter().collect()), (View::Corrupting, held::corruption(u).into_iter().collect())];
+            parts.sort_by_key(|p| p.0 != u.b.view);
             main.child(div().relative().flex().flex_col().flex_1().min_h_0()
-                .child(div().placed("unique").flex().flex_col().gap(px(8.)).flex_1().min_h_0().pr(px(4.)).overflow_y_scroll().track_scroll(&self.main).children(held::unique_rolls(u)).children(sockets::sockets(u, None, w, cx)).children(held::corruption(u))))
+                .child(div().placed("unique").flex().flex_col().gap(px(8.)).flex_1().min_h_0().pr(px(4.)).overflow_y_scroll().track_scroll(&self.main).children(parts.into_iter().flat_map(|p| p.1))))
         } else {
-            main.child(if u.b.view == View::Mods { lists::sides(u, &self.sides, w, cx) } else { held::boxes(u, &self.sides, w, cx) }).children(sockets::sockets(u, Some(&self.runes), w, cx))
+            let runes = u.b.view == View::Sockets;
+            let seeks = !u.own.words.is_empty() && u.own.place.is_none();
+            let mods = Gen::BOTH.iter().any(|g| lists::finds(u, *g) > 0);
+            // A search shows every part that has something; the sockets first when it began there.
+            let (lists_too, runes_too) = if seeks { (!runes || mods, sockets::finds(u) > 0 || (runes && !mods)) } else { (!runes, runes) };
+            let lists = lists_too.then(|| if matches!(u.b.view, View::Mods | View::Sockets) { lists::sides(u, &self.sides, w, cx) } else { held::boxes(u, &self.sides, w, cx) });
+            let both = lists_too && runes_too && (mods || !matches!(u.b.view, View::Mods | View::Sockets));
+            let found = runes_too.then(|| { let b = sockets::boxes(u, &self.runes, w, cx); if both { div().flex().flex_none().max_h(gpui::relative(0.45)).child(b).into_any_element() } else { b } });
+            if runes { main.children(found).children(lists) } else { main.children(lists).children(found) }
         };
         let right = div().flex().flex_col().flex_1().min_h_0().min_w(px(MAIN_LEAST)).child(main);
         div().flex().flex_col().flex_auto().h(px(4000.)).min_h_0().gap(px(8.)).pl(px(8.)).pr(px(10.)).py(px(8.))

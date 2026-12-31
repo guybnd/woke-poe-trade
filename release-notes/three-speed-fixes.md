@@ -1,0 +1,1 @@
+- Map mods: with many mods ticked, the search is made much faster when some have to be left out to fit, in both games. With 80 mods to avoid and 40 you want it took over a third of a second, now under 20 ms.

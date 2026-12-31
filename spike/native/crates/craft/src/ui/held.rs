@@ -93,7 +93,7 @@ fn corrupted(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) ->
     let b = &u.b;
     let of = |name: &str| b.blocks.iter().find(|x| x.currency == name);
     let now = u.own.block.and_then(of).or_else(|| of(&b.action()?.name)).unwrap_or(&b.blocks[0]);
-    let all = b.blocks.iter().map(|x| {
+    let all = in_hand_first(u).into_iter().map(|x| {
         let (name, on) = (x.currency, x.currency == now.currency);
         let head = named(div().placed(SharedString::from(format!("block-{name}"))), name).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).body(MD).bg(dim(MOD_CORRUPTED, if on { 0.2 } else { 0.1 })).border_b_1().border_color(dim(MOD_CORRUPTED, 0.35)).cursor(woke_ui::cursors::ROW).hover(|s| s.bg(dim(MOD_CORRUPTED, 0.28))).reach()
             .on_click(u.own_click(move |o| o.block = Some(name)))
@@ -123,6 +123,12 @@ fn results(u: &U, all: &[CorruptOutcome], badge: &str) -> (&'static str, Option<
     (what, count, shown)
 }
 
+/// What each corrupting currency does, the one in hand before the others.
+fn in_hand_first(u: &U) -> Vec<&crate::corrupting::CorruptBlock> {
+    let mut all: Vec<_> = u.b.blocks.iter().collect();
+    all.sort_by_key(|x| u.b.action().is_none_or(|a| *a.name != *x.currency));
+    all
+}
 /// A unique's numbers: the totals, then each in its range.
 pub fn unique_rolls(u: &U) -> Vec<AnyElement> {
     let mut out: Vec<AnyElement> = totals(u).into_iter().collect();
@@ -136,7 +142,7 @@ pub fn corruption(u: &U) -> Option<AnyElement> {
     let open = u.s.folds.open(&Fold::Corruption);
     let some = b.blocks.iter().any(|x| !x.outcomes.is_empty());
     Some(boxed().flex_none().child(head_bar(div().placed("corruption"), LG).cursor_pointer().reach().hover(|s| s.text_color(GOLD_HI)).on_click(u.click(|| Do::Fold(Fold::Corruption))).child(caret(open)).child("Corruption").child(grow()).when(b.item.corrupted, |d| d.child(tag(MOD_CORRUPTED).child("Corrupted"))))
-        .when(open, |d| d.child(div().flex().flex_col().gap(px(8.)).p(px(8.)).when(!some, |d| d.child(small(first.note.clone()))).children(b.blocks.iter().filter(|x| !x.outcomes.is_empty()).map(|x| {
+        .when(open, |d| d.child(div().flex().flex_col().gap(px(8.)).p(px(8.)).when(!some, |d| d.child(small(first.note.clone()))).children(in_hand_first(u).into_iter().filter(|x| !x.outcomes.is_empty()).map(|x| {
             let (name, fold) = (x.currency, Fold::Block(x.currency));
             let title = named(div().placed("name"), name).flex().items_center().gap(px(4.)).child(pic(name, 18., '\u{f111}')).child(name);
             group(b.action().is_some_and(|a| *a.name == *name)).child(group_head(u, fold.clone(), SharedString::from(format!("block-{name}")), MOD_CORRUPTED, title, x.outcomes.len()).child(grow()).child(small(x.note.clone()).truncate()))

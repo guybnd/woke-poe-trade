@@ -12,17 +12,15 @@ use crate::pool::{CraftMod, Gen};
 use crate::rail::short_name;
 use crate::rows::{Lock, State, essences_for, tier_label};
 use crate::sim::ForgeData;
-use crate::text::{pct, s};
+use crate::text::{pct, s, template};
 use std::rc::Rc;
 use std::sync::Arc;
 use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, Entity, Rgba, ScrollHandle, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, relative};
 use woke_ui::look::wide;
 use woke_ui::parts::bits::{icon_button, measured};
 use woke_ui::parts::look::*;
-use woke_ui::parts::on;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::chip_button;
-use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::tip;
@@ -36,9 +34,6 @@ pub fn tabs_row(u: &U, search: &Entity<Field>, w: &mut Window, cx: &mut App) -> 
     let row = div().flex().flex_none().flex_wrap().items_end().gap(px(8.));
     if b.stacked() { return source.map(|s| row.child(grow()).child(s).into_any_element()) }
     let tell = u.tell.clone();
-    let mut all = vec![tab(View::Mods, "Modifiers")];
-    if !b.rolls.is_empty() { all.push(tab(View::Rolls, "Rolls").count(b.rolls.len())) }
-    if b.item.corrupted || b.view == View::Corrupting || b.action().is_some_and(|a| lists_results(a.op)) { all.push(tab(View::Corrupting, "Outcomes")) }
     let f = search.read(cx);
     let (focused, any, clear) = (f.is_focused(w), !f.text().is_empty(), search.clone());
     let finds = woke_ui::text_input::well(focused).placed("mod-search").flex().flex_1().flex_wrap().items_center().gap(px(3.)).min_w(px(288.)).min_h(woke_ui::look::tall(26.)).py(px(2.)).pl(px(8.)).pr(px(4.))
@@ -48,19 +43,45 @@ pub fn tabs_row(u: &U, search: &Entity<Field>, w: &mut Window, cx: &mut App) -> 
         .children(FILTERS.map(|(state, label)| {
             let (set, tell) = (u.own_click(move |o| { o.put_down(); o.filter = state }), u.tell.clone());
             // The filters are the mods': used on Rolls, they go there.
-            chip_button(SharedString::from(format!("filter-{label}")), u.own.filter == state).label(SM).px(px(5.)).child(label).on_click(move |e, w, cx| { tell(Do::View(View::Mods)); set(e, w, cx) })
+            chip_button(SharedString::from(format!("filter-{label}")), u.own.filter == state).label(SM).px(px(5.)).flex().items_center().gap(px(4.)).children(match state {
+                None => None, Some(State::On) => Some(icon('\u{f00c}', px(10.)).text_color(UP).into_any_element()), Some(State::Can) => Some(icon('\u{f522}', px(11.)).into_any_element()), Some(State::Blocked) => Some(icon('\u{f023}', px(10.)).text_color(LOCK).into_any_element()), _ => Some(pic(&u.b.essence_icon, 15., '\u{f0c3}')) }).child(label).on_click(move |e, w, cx| { tell(Do::View(View::Mods)); set(e, w, cx) })
         }));
-    Some(row.child(tabs("craft-tabs", &b.view, all, woke_ui::look::art(u.poe2), on(move |v, _: &mut Window, _: &mut App| tell(Do::View(v))), w, cx)).child(finds).children(source).into_any_element())
+    Some(row.items_center().child(heads(u, tell)).child(finds).children(source).into_any_element())
+}
+/// The tabs, each a box with the game's own art: the open one in gold, as a head that is on in the price check.
+fn heads(u: &U, tell: super::Tell) -> AnyElement {
+    let b = &u.b;
+    let mut all: Vec<(View, &'static str, Option<String>, &'static str, char)> = vec![(View::Mods, "Modifiers", None, "Exalted Orb", '\u{f0ca}')];
+    if !b.rolls.is_empty() { all.push((View::Rolls, "Rolls", Some(b.rolls.len().to_string()), "Divine Orb", '\u{f522}')) }
+    if super::sockets::has(u) { all.push((View::Sockets, "Sockets", Some(format!("{}/{}", b.item.sockets - crate::sim::free_sockets(&b.item), b.item.sockets)), super::sockets::PICTURE, '\u{f3a5}')) }
+    if b.item.corrupted || b.view == View::Corrupting || b.action().is_some_and(|a| lists_results(a.op)) { all.push((View::Corrupting, "Outcomes", None, "Vaal Orb", '\u{f0e7}')) }
+    div().flex().flex_none().items_center().gap(px(4.)).children(all.into_iter().map(|(v, name, n, art, sign)| {
+        let (lit, tell) = (b.view == v, tell.clone());
+        div().placed(SharedString::from(format!("tab-{name}"))).relative().flex().flex_none().items_center().gap(px(7.)).h(px(32.)).px(px(12.)).rounded(px(2.)).border_1().label(LG).spaced(0.03).whitespace_nowrap().cursor_pointer().reach()
+            .map(|d| if lit { d.border_color(c(0xffcf6a)).bg(ca(0xd4a64a, 0.14)).text_color(c(0xffe2a0)).shadow(vec![shadow(0., 0., 7., 0., ca(0xffc85a, 0.28), false)]) } else { d.border_color(FRAME).bg(BOX_GROUND).text_color(DIM).hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI)) })
+            .child(div().when(!lit, |d| d.opacity(0.9)).child(pic(art, 22., sign)))
+            .child(name).children(n.map(|n| div().num(SM).text_color(if lit { FG } else { FAINT }).child(n)))
+            .on_click(move |_, _, _| tell(Do::View(v)))
+    })).into_any_element()
+}
+/// The side's letter, as the item card has it.
+fn letter(g: Gen) -> Div { if g == Gen::Prefix { badge(PREFIX, "P") } else { badge(SUFFIX, "S") } }
+fn badge(ink: gpui::Rgba, is: &'static str) -> Div {
+    div().flex().flex_none().items_center().justify_center().size(px(20.)).rounded(px(2.)).border_1().border_color(dim(ink, 0.6)).bg(dim(ink, 0.14)).num(SM).bold().text_color(ink).child(is)
 }
 fn help_i(source: &str) -> AnyElement { woke_ui::parts::bits::info("mod-source", &format!("Data: {source}")).into_any_element() }
 
-/// The base's own lines and its corruption, one strip that stays.
-pub fn implicits(u: &U) -> AnyElement {
-    let i = &u.b.item;
-    let all: Vec<&String> = u.b.implicits.iter().chain(&i.enchant).chain(&i.enchant2).collect();
-    boxed().placed("implicits").flex_row().flex_none().items_center().gap(px(12.)).px(px(12.)).py(px(4.)).body(MD).when(Part::Implicits.is_in(&u.b.lit), lit_up)
-        .child(div().flex_none().label(LG).text_color(GOLD).child("Implicits"))
-        .map(|d| if all.is_empty() { d.child(div().text_color(FAINT).child("none")) } else { d.child(div().flex().flex_wrap().flex_1().min_w_0().gap_x(px(16.)).text_color(MAGIC).children(all.into_iter().map(|l| line(l)))) }).into_any_element()
+/// The base's own lines and its corruption's. With neither it takes no room.
+pub fn implicits(u: &U) -> Option<AnyElement> {
+    let (i, own) = (&u.b.item, u.b.implicits.iter().collect::<Vec<_>>());
+    let enchants: Vec<&String> = i.enchant.iter().chain(&i.enchant2).collect();
+    if own.is_empty() && enchants.is_empty() { return None }
+    let part = |is, name: &str, all: Vec<&String>| (!all.is_empty()).then(|| div().flex().items_center().gap(px(8.)).min_w_0().child(badge(MAGIC, is))
+        .child(div().flex_none().label(LG).text_color(GOLD).child(format!("{name}{}", s(all.len()))))
+        .child(div().flex().flex_wrap().min_w_0().gap_x(px(16.)).pl(px(6.)).text_color(MAGIC).children(all.into_iter().map(|l| line(l)))));
+    Some(boxed().placed("implicits").flex_row().flex_none().flex_wrap().items_center().gap_x(px(28.)).gap_y(px(4.)).px(px(12.)).py(px(5.)).body(MD)
+        .bg(gpui::linear_gradient(90., gpui::linear_color_stop(dim(MAGIC, 0.16), 0.), gpui::linear_color_stop(dim(MAGIC, 0.02), 1.))).border_color(dim(MAGIC, 0.4)).when(Part::Implicits.is_in(&u.b.lit), lit_up)
+        .children(part("I", "Implicit", own)).children(part("E", "Enchantment", enchants)).into_any_element())
 }
 fn lit_up<T: Styled>(d: T) -> T { d.border_color(dim(ACCENT, 0.8)).shadow(vec![shadow(0., 0., 12., 0., dim(ACCENT, 0.25), false)]) }
 /// Those the currency in hand can't touch: pale, clearer under the mouse.
@@ -230,7 +251,7 @@ fn instead(u: &U, g: Gen, at: usize, scroll: &ScrollHandle) -> AnyElement {
 /// The desecrated mods a bone can add.
 fn bones(u: &U, g: Gen, rows: &[&Row]) -> AnyElement {
     let part = Part::Bones(g);
-    let open = u.s.folds.part(&part);
+    let open = opens(u, &part);
     let head = source_head(u, &part, MOD_DESECRATED, "Desecrated", rows.len(), Face::Item(u.b.bone(), '\u{f5d7}')).child(grow()).child(small("chance to be shown")).child(help("help", "The Well shows three: one Desecrated, the others 8% of the time (players' counts), always with a lord's omen. Otherworldly: Altered Collarbone only."));
     pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bones-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let comes = Comes { desecrated: true, ..Comes::default() };
@@ -249,7 +270,7 @@ fn unlocked(u: &U, x: &Unlocked, rows: &[&Row], scroll: &ScrollHandle) -> AnyEle
     let hovered = u.own.rune.as_ref().and_then(|n| u.b.runes.iter().find(|r| r.name == *n)).is_some_and(|r| r.effect.unlocks.as_deref() == Some(&*x.name));
     let carets = x.rows.iter().any(|r| r.of.tiers.len() > 1);
     let head = source_head(u, &x.part, RUNE, x.name.to_string(), rows.len(), Face::Item(x.rune.as_deref().unwrap_or(GENESIS), '\u{f3a5}')).child(grow()).child(small(x.note.clone()).truncate()).child(help("help", x.help.clone()));
-    pale(group(hovered || x.part.is_in(&u.b.lit)).id(SharedString::from(format!("pool-{:?}", x.part))), u.b.faded(&x.part)).child(head).when(u.s.folds.part(&x.part), |d| d.children(rows.iter().enumerate().map(|(n, r)| {
+    pale(group(hovered || x.part.is_in(&u.b.lit)).id(SharedString::from(format!("pool-{:?}", x.part))), u.b.faded(&x.part)).child(head).when(opens(u, &x.part), |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let (o, many) = (&r.of, r.of.tiers.len() > 1);
         let open = u.own.open.contains(&o.key);
         let row = div().placed("row").group("row").flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(o.state == State::Blocked, |d| d.opacity(0.6)).hover(|s| s.bg(ROW_LIT))
@@ -263,7 +284,7 @@ fn unlocked(u: &U, x: &Unlocked, rows: &[&Row], scroll: &ScrollHandle) -> AnyEle
 fn crafts(u: &U, g: Gen, rows: &[&Row], scroll: &ScrollHandle) -> AnyElement {
     let part = Part::Bench(g);
     let head = source_head(u, &part, MOD_CRAFTED, "Crafting bench", rows.len(), Face::Hammer).child(grow()).child(help("help", "Click one to craft it. An item takes one crafted modifier, or three with “Can have up to 3 Crafted Modifiers” on first."));
-    let open = u.s.folds.part(&part) || (u.b.held && u.b.action().is_some_and(|a| a.op == crate::actions::Op::Bench));
+    let open = opens(u, &part) || (u.b.held && u.b.action().is_some_and(|a| a.op == crate::actions::Op::Bench));
     pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bench-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let (o, many) = (&r.of, r.of.tiers.len() > 1);
         let open = u.own.open.contains(&o.key);
@@ -283,7 +304,7 @@ fn blood(u: &U) -> AnyElement {
     let many = b.blood.iter().filter(|x| from(x)).count().max(1);
     let room = b.room(Gen::Suffix, true);
     let head = source_head(u, &Part::Blood, BLOOD, "Bloodforged", b.blood.len(), Face::Item(&vial_name(b.vial.unwrap_or("Eldra")), '\u{f043}')).child(grow()).child(small(b.vial.map_or("from a Bloodmark at the Reforging Bench".into(), |v| format!("from {v}, each as likely"))).truncate());
-    pale(group(Part::Blood.is_in(&b.lit)).id("blood"), b.faded(&Part::Blood)).child(head).when(u.s.folds.part(&Part::Blood), |d| d.children(b.blood.iter().enumerate().map(|(n, x)| {
+    pale(group(Part::Blood.is_in(&b.lit)).id("blood"), b.faded(&Part::Blood)).child(head).when(opens(u, &Part::Blood), |d| d.children(b.blood.iter().filter(|x| u.matches(&x.text)).enumerate().map(|(n, x)| {
         let text = x.text.clone();
         div().placed(("blood", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(b.vial.is_some() && !from(x), |d| d.opacity(0.6)).hover(|s| s.bg(ROW_LIT))
             .map(|d| says(d, &x.text, u.poe2, room.then(|| "Click to add it to the item (fractured, as the bench makes it)".into())))
@@ -308,43 +329,94 @@ fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
         None => d.when(b.estimated, |d| d.child(estimated())).child("share of the pool").child(help("share-help", "Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room.")),
     }));
     let head = head_bar(div().placed(SharedString::from(format!("side-{}", g.word()))), LG).bg(HEAD_GROUND).cursor(woke_ui::cursors::ROW).hover(|s| s.text_color(GOLD_HI)).reach().on_click(u.click(move || Do::Fold(fold.clone())))
-        .child(caret(open)).child(div().text_color(ink(slots.full(), GOLD)).child(plural(g))).child(grow()).children(note)
+        .child(caret(open)).child(letter(g)).child(div().text_color(ink(slots.full(), GOLD)).child(plural(g))).child(grow()).children(note)
         .children(list.chance.map(|p| div().flex_none().num(SM).text_color(FG).child(pct(p))))
         .child(div().placed("slots").flex().flex_none().items_center().gap(px(5.)).when(slots.full(), |d| d.child(icon('\u{f023}', px(9.)).text_color(FULL))).child(pips(slots)).tooltip(tip(format!("{} {}/{}", plural(g), slots.used, slots.limit))));
     let mut inside: Vec<AnyElement> = vec![];
+    if !open { stays(u, g) }
     if open {
         let most = rows.iter().filter_map(|r| r.of.chance.or(r.of.open)).fold(0., f64::max);
-        let main = (!rows.is_empty()).then(|| group(Part::List(g).is_in(&b.lit)).children(rows.iter().enumerate().map(|(n, r)| mod_row(u, list, most, n, r, scroll))).into_any_element());
+        // An essence's own modifier comes first while it's in hand, as a bone's do.
+        let (given, rows): (Vec<&Row>, Vec<&Row>) = rows.into_iter().partition(|r| b.held && gives(b, r));
+        inside.extend((!given.is_empty()).then(|| group(true).placed("given").children(given.iter().enumerate().map(|(n, r)| mod_row(u, list, most, n, r, scroll))).into_any_element()));
+        // A bone's own mods come first while it's in hand.
+        let bones_first = u.own.filter.is_none() && b.held && b.action().is_some_and(|a| a.op == crate::actions::Op::Desecrate) && b.in_focus(&Part::Bones(g)) && b.bones[g].iter().any(|r| u.shows(&r.of));
+        let first_touched = rows.iter().position(|r| b.held && touches(b, r)).filter(|_| given.is_empty() && !bones_first);
+        if first_touched.is_none() { stays(u, g) }
+        let main = (!rows.is_empty()).then(|| group(Part::List(g).is_in(&b.lit)).children(rows.iter().enumerate().map(|(n, r)| { let row = mod_row(u, list, most, n, r, scroll); if first_touched == Some(n) { div().relative().child(row).child(reveal(u, g, scroll)).into_any_element() } else { row } })).into_any_element());
         let mut more: Vec<AnyElement> = vec![];
-        let mut first = false;
         if u.own.filter.is_none() {
             let found: Vec<&Row> = b.bones[g].iter().filter(|r| u.shows(&r.of)).collect();
             if !found.is_empty() && b.in_focus(&Part::Bones(g)) { more.push(bones(u, g, &found)) }
-            // A bone's own mods come first while it's in hand.
-            first = !more.is_empty() && b.held && b.action().is_some_and(|a| a.op == crate::actions::Op::Desecrate);
             let found: Vec<&Row> = b.crafts[g].iter().filter(|r| u.shows(&r.of)).collect();
             if !found.is_empty() && b.in_focus(&Part::Bench(g)) { more.push(crafts(u, g, &found, scroll)) }
             for x in b.unlocked[g].iter().filter(|x| b.in_focus(&x.part)) {
                 let found: Vec<&Row> = x.rows.iter().filter(|r| u.shows(&r.of)).collect();
                 if !found.is_empty() { more.push(unlocked(u, x, &found, scroll)) }
             }
-            if g == Gen::Suffix && !b.blood.is_empty() && b.in_focus(&Part::Blood) { more.push(blood(u)) }
+            if g == Gen::Suffix && b.blood.iter().any(|x| u.matches(&x.text)) && b.in_focus(&Part::Blood) { more.push(blood(u)) }
         }
-        if main.is_none() && more.is_empty() {
+        if main.is_none() && more.is_empty() && given.is_empty() {
             let name = b.action().map(short_name).filter(|_| b.narrow && u.own.filter.is_none() && u.own.words.is_empty() && u.own.tag.is_none());
             inside.push(small(name.map_or("Nothing here with this filter.".into(), |n| format!("{n} adds no {} here.", plural(g).to_lowercase()))).into_any_element());
         }
-        if first { inside.push(more.remove(0)) }
+        if bones_first { inside.push(more.remove(0)) }
         inside.extend(main);
         inside.extend(more);
     }
     scrolls(if g == Gen::Prefix { "prefixes" } else { "suffixes" }, head.into_any_element(), scroll, inside).into_any_element()
+}
+/// Unfolded, or searched: what a search finds is never under a fold.
+fn opens(u: &U, p: &Part) -> bool { u.s.folds.part(p) || !u.own.words.is_empty() }
+/// How many of a side's modifiers the search leaves in, from every source.
+pub fn finds(u: &U, g: Gen) -> usize {
+    let b = &u.b;
+    let of = |rows: &[Row]| rows.iter().filter(|r| u.shows(&r.of)).count();
+    of(&b.lists[g].rows) + of(&b.bones[g]) + of(&b.crafts[g]) + b.unlocked[g].iter().map(|x| of(&x.rows)).sum::<usize>() + if g == Gen::Suffix { b.blood.iter().filter(|x| u.matches(&x.text)).count() } else { 0 }
 }
 /// Two boxes that never move: beside each other where there's room.
 pub fn pair(id: &'static str, w: &mut Window, cx: &mut App, two: [AnyElement; 2]) -> AnyElement {
     let (width, mark) = measured(id, 900., w, cx);
     div().relative().flex().when(width < 576., |d| d.flex_col()).flex_1().min_h_0().gap(px(8.)).child(mark).children(two).into_any_element()
 }
+/// The mods' two boxes. While a search finds nothing in one, only its head stays.
 pub fn sides(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) -> AnyElement {
-    pair("craft-sides", w, cx, [side(u, Gen::Prefix, &scroll[0]), side(u, Gen::Suffix, &scroll[1])])
+    let none = |g| !u.own.words.is_empty() && u.own.place.is_none() && finds(u, g) == 0;
+    let bare = |g: Gen| boxed().child(head_bar(div().placed(SharedString::from(format!("side-{}", g.word()))), LG).bg(HEAD_GROUND).border_color(NONE).text_color(dim(GOLD, 0.6)).child(letter(g)).child(plural(g)).child(count_of(0)).child(grow()).child(pips(u.b.slots[g])));
+    let empty = Gen::BOTH.map(none);
+    for g in Gen::BOTH { if none(g) { stays(u, g) } }
+    if empty == [false, false] { return pair("craft-sides", w, cx, [side(u, Gen::Prefix, &scroll[0]), side(u, Gen::Suffix, &scroll[1])]) }
+    let (width, mark) = measured("craft-sides", 900., w, cx);
+    let slim = width < 576.;
+    let all = Gen::BOTH.map(|g| if none(g) { bare(g).map(|d| if slim { d.flex_none() } else { d.flex_1().self_start() }).into_any_element() } else { side(u, g, &scroll[(g == Gen::Suffix) as usize]) });
+    div().relative().flex().when(slim, |d| d.flex_col()).map(|d| if empty == [true, true] { d.flex_none() } else { d.flex_1().min_h_0() }).gap(px(8.)).child(mark).children(all).into_any_element()
+}
+/// Whether it's the one the essence in hand is sure to give.
+fn gives(b: &crate::bench::Bench, r: &Row) -> bool {
+    b.outcome.as_ref().and_then(|o| o.forced.as_ref()).is_some_and(|e| e.sides.contains(&r.of.side) && (r.of.key.split_once("|essence|").is_some_and(|k| *k.1 == *e.words) || r.of.tiers.iter().any(|t| template(&t.data.text) == *e.words)))
+}
+/// Whether what is in hand works on this mod: brings it, takes it off or changes it.
+fn touches(b: &crate::bench::Bench, r: &Row) -> bool {
+    let Some(o) = b.outcome.as_ref().filter(|o| o.ok()) else { return false };
+    o.removes.iter().any(|x| Some(x.0) == r.of.on) || (o.has_chances() && r.of.chance.is_some_and(|p| p > 0.)) || b.lit.contains(&r.part)
+}
+/// Nothing to bring into sight on this side for what was picked up, now or later.
+fn stays(u: &U, g: Gen) {
+    let mut done = u.own.touched.get();
+    done[(g == Gen::Suffix) as usize] = u.own.touch;
+    u.own.touched.set(done);
+}
+/// On the first of those: once after a currency is picked up it comes to the top, where it was out of sight.
+fn reveal(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
+    let (turn, seen, scroll) = (u.own.touch, u.own.touched.clone(), scroll.clone());
+    canvas(move |b, w, _| {
+        let mut done = seen.get();
+        if std::mem::replace(&mut done[(g == Gen::Suffix) as usize], turn) == turn { return }
+        seen.set(done);
+        let (view, at) = (scroll.bounds(), scroll.offset());
+        if view.size.height > px(0.) && b.bottom() > view.bottom() {
+            scroll.set_offset(point(at.x, (at.y - (b.top() - view.top() - px(8.))).min(px(0.)).max(-scroll.max_offset().y)));
+            w.request_animation_frame();
+        }
+    }, |_, _, _, _| ()).absolute().inset_0().into_any_element()
 }
