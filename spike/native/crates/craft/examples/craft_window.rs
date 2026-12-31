@@ -1,4 +1,4 @@
-//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes|bench|replace|skills]`.
+//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes|bench|replace|sockets|outcomes|skills]`.
 //! On Linux. It's worked as a player does, and a step that does nothing fails it.
 #[cfg(not(target_os = "linux"))]
 fn main() {}
@@ -15,7 +15,7 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use woke_craft::bench::Bench;
+use woke_craft::bench::{Bench, View};
 use woke_craft::feature::{Craft, Do, Edit, KIND, State, TARGET};
 use woke_craft::ui::CraftWindow;
 use woke_feature::*;
@@ -81,6 +81,8 @@ impl Play {
             if let Some(s) = self.h.state().filter(|s| f(s)) { self.r.settle(); return s }
             assert!(Instant::now() < end, "{}: {what}", self.r.tag);
             std::thread::sleep(Duration::from_millis(2));
+            // The window may have more to send once it hears of what was done.
+            self.r.settle();
         }
     }
     fn b(&self) -> Arc<Bench> { self.h.state().unwrap().bench.clone().unwrap() }
@@ -119,8 +121,101 @@ fn play(out: PathBuf, poe2: bool, part: Option<&str>) {
     if on("bench") && !poe2 { bench(&mut p, &rare, &all) }
     if on("replace") { by_hand(&mut p, &rare); if poe2 { let sword = find(&all, &["Critical", "Attacks per Second", "Rarity: Rare", "{ Prefix"], not); numbers(&mut p, &sword) } }
     if on("runes") && poe2 { runes(&mut p) }
+    if on("sockets") { sockets(&mut p, poe2) }
+    if on("outcomes") { outcomes(&mut p, poe2, &all) }
     if on("skills") { skills(&mut p, poe2, &all) }
     let _ = &p.app;
+}
+/// Into the search: its middle can be one of its buttons.
+fn type_in(p: &mut Play) { let at = p.r.at("mod-search"); p.r.left(gpui::point(at.left() + gpui::px(60.), at.center().y)) }
+/// The sockets from every way in, runes past what the game allows, one changed for another, and what a search finds.
+fn sockets(p: &mut Play, poe2: bool) {
+    p.h.act(Do::Start(if poe2 { "Sapphire Ring" } else { "Coral Ring" }.into(), 81));
+    p.until("a ring", |s| s.bench.is_some());
+    p.r.shot("implicit");
+    assert!(p.r.find("implicits").is_some());
+    let base = if poe2 { "Massive Mitts" } else { "Titan Gauntlets" };
+    p.h.act(Do::Start(base.into(), 81));
+    p.until("gloves", |s| s.bench.as_ref().is_some_and(|b| b.item.base == base));
+    let h = p.h.clone();
+    p.makes("rare", |_| h.act(Do::Rarity(woke_craft::item::Rarity::Rare)));
+    if p.b().pick.is_some() { p.h.act(Do::LetGo); p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none())); }
+    p.r.shot("start");
+    assert!(p.r.find("implicits").is_none() && p.r.find("tab-Sockets").is_some() == poe2);
+    let look = |p: &mut Play, word: &str| {
+        if p.r.find("clear").is_some() { p.r.click("clear") }
+        type_in(p);
+        for k in word.chars() { p.r.key(k.to_string().leak()) }
+        p.r.settle();
+        p.r.shot(&format!("search-{word}"));
+    };
+    if !poe2 { look(p, "cannot"); look(p, "life"); return }
+    let to_mods = |p: &mut Play| { p.r.click("tab-Modifiers"); p.until("the mods", |s| s.bench.as_ref().is_some_and(|b| b.view == View::Mods)); };
+    let to_sockets = |p: &mut Play, from: &str| { p.r.click(from); p.until("the sockets", |s| s.bench.as_ref().is_some_and(|b| b.view == View::Sockets)); };
+    to_sockets(p, "tab-Sockets"); to_mods(p);
+    to_sockets(p, "runes"); to_mods(p);
+    let had = p.b().item.sockets;
+    to_sockets(p, if had > 0 { "free-0" } else { "next-0" });
+    p.r.shot("sockets");
+    // One after the other, more than the game's three.
+    let put = |p: &mut Play, rune: &str| { let at = p.r.at(&format!("rune-{rune}")); let all = p.r.all("put"); all.into_iter().find(|b| b.top() < at.center().y && b.bottom() > at.center().y && b.left() > at.left() && b.right() <= at.right() + gpui::px(1.)).expect("its button").center() };
+    for r in ["Serle's Triumph", "Perfect Body Rune", "Perfect Desert Rune", "Perfect Storm Rune"] { let at = put(p, r); p.makes(r, |x| x.left(at)); }
+    assert_eq!((p.b().item.sockets, p.b().item.runes.len()), (4, 4));
+    p.r.shot("four");
+    assert!(p.r.find("next-0").is_some());
+    p.r.click("socket-1");
+    p.r.hover(gpui::point(gpui::px(700.), gpui::px(8.)));
+    p.r.settle();
+    p.r.shot("change");
+    let at = put(p, "Perfect Iron Rune");
+    let b = p.makes("another in its place", |r| r.left(at));
+    assert_eq!((b.item.runes.iter().map(|r| &**r).collect::<Vec<_>>(), b.item.sockets), (vec!["Serle's Triumph", "Perfect Iron Rune", "Perfect Desert Rune", "Perfect Storm Rune"], 4));
+    p.r.shot("changed");
+    look(p, "serl");
+    assert!(p.r.find("rune-Serle's Triumph").is_some());
+    to_mods(p);
+    p.r.settle();
+    p.r.shot("search-serl-mods");
+    assert!(p.r.find("rune-Serle's Triumph").is_some());
+    look(p, "life");
+    p.r.click("clear");
+}
+/// What the currency in hand does is at the top, on a unique and in the mods' lists.
+fn outcomes(p: &mut Play, poe2: bool, all: &[String]) {
+    let hold = |p: &mut Play, id: &str| { let h = p.h.clone(); p.hand(id, |_| h.act(Do::PickUp(id.into())), |b| b.held && b.action().is_some_and(|a| &*a.id == id)); p.r.settle() };
+    let unique = if poe2 { include_str!("../../../../../testing/fixtures/poe2/UniqueBriskwrapCorrupted3Sockets.txt").to_owned() } else { find(all, &["Rarity: Unique", "Item Class: Body Armours", "{ Unique"], &["Corrupted", "Unidentified", "Mirrored"]) };
+    p.copy(&unique);
+    p.r.shot("unique");
+    for id in if poe2 { &["cultivate", "architect"][..] } else { &["vaal"][..] } {
+        hold(p, id);
+        p.r.shot(&format!("unique-{id}"));
+        let name = p.b().action().unwrap().name.clone();
+        let its = p.r.at(&format!("block-{name}"));
+        // What isn't in sight has no place.
+        assert!(p.r.find("rolls-head").is_none_or(|o| o.top() > its.top()) && p.b().blocks.iter().filter(|b| *b.currency != *name).all(|b| p.r.find(&format!("block-{}", b.currency)).is_none_or(|o| o.top() > its.top())), "{id}");
+    }
+    hold(p, "divine");
+    if poe2 {
+        p.h.act(Do::LetGo);
+        p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none()));
+        p.r.click("free-0");
+        p.until("the sockets", |s| s.bench.as_ref().is_some_and(|b| b.view == View::Sockets));
+        p.r.settle();
+        p.r.shot("unique-sockets");
+        let top = p.r.at("sockets-head").top();
+        assert!(p.r.find("rolls-head").is_none_or(|o| o.top() > top));
+    }
+    let rare = find(all, &["Item Class: Body Armours", "Rarity: Rare", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified", "Fractured", "fractured", "desecrated"]);
+    p.copy(&rare);
+    // One whose modifier only it gives: those stand last in the list.
+    let b = p.b();
+    let key = b.lists.iter().flat_map(|l| &l.rows).map(|r| &r.of.key).filter(|k| woke_craft::rows::essences_for(k, &b.pool).iter().any(|x| b.essences.iter().any(|e| e.1 && e.0.essence == x.essence))).last().expect("an essence with a modifier of its own").clone();
+    let h = p.h.clone();
+    p.hand("an essence", |_| h.act(Do::EssenceOf(key)), |b| b.held && b.pick.as_ref().is_some_and(|p| p.essence.is_some()));
+    p.r.settle();
+    p.r.shot("essence");
+    assert!(p.r.find("given").is_some());
+    for id in ["annul", "chaos"] { hold(p, id); p.r.shot(id) }
 }
 /// Scrolls the suffixes down until the words are whole in sight: what isn't has no place.
 fn in_sight(p: &mut Play, words: &str) -> gpui::Bounds<gpui::Pixels> {
@@ -501,7 +596,7 @@ fn window(p: &mut Play, all: &[String], rare: &String) {
     p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none()));
 
     // The search narrows both sides and the essences.
-    p.r.click("mod-search");
+    type_in(p);
     for k in ["l", "i", "f", "e"] { p.r.key(k) }
     p.r.settle();
     p.r.shot("search");
@@ -658,7 +753,7 @@ fn corrupts(p: &mut Play, all: &[String]) {
 fn poe2_only(p: &mut Play, all: &[String]) {
     let rare = find(all, &["Item Class: Body Armours", "Rarity: Rare", "{ Prefix Modifier"], &["Corrupted", "Mirrored", "Unidentified", "Fractured", "fractured", "desecrated"]);
     p.copy(&rare);
-    p.r.click("sockets-head");
+    p.r.click("tab-Sockets");
     p.r.wait("socket-more");
     p.r.shot("runes");
     let b = p.makes("a socket", |r| r.click("socket-more"));
@@ -672,7 +767,6 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     let b = p.makes("socket it", |r| r.left(mid(put)));
     assert_eq!(b.item.runes.len(), 1);
     p.r.shot("socketed");
-    p.r.click("sockets-head");
     // A bone, and the Well of Souls.
     p.hand("bone", |r| r.click("orb-bone"), |b| b.held);
     p.r.shot("bone");
@@ -699,6 +793,10 @@ fn poe2_only(p: &mut Play, all: &[String]) {
     let ring = find(all, &["Item Class: Rings", "Rarity: Rare", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified", "desecrated", "Desecrated"]);
     p.copy(&ring);
     p.hand("collarbone", |r| r.click("orb-bone"), |b| b.held);
+    // Its menu, open while the mouse was on it, lies over the grades until it shuts.
+    let off = mid(p.r.at("item-name"));
+    p.r.hover(off);
+    p.r.later(Duration::from_millis(400));
     p.hand("altered", |r| r.click("grade-O"), |b| b.action().is_some_and(|a| a.otherworldly));
     p.r.shot("otherworldly");
     // Putrefaction on it: six unrevealed ones, the first at the Well.
@@ -758,7 +856,7 @@ pub fn main() {
     let out = PathBuf::from(args.next().expect("craft_window <out folder> [poe1|poe2]"));
     let (only, part) = (args.next(), args.next());
     let icons = here("../../../../testing/fixtures/icons");
-    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok().or_else(|| { use std::io::Write; let to = PathBuf::from(std::env::var_os("CRAFT_ART")?); let name = url.replace(['/', ':', '?'], "_"); std::fs::read(to.join(&name)).ok().or_else(|| { let _ = writeln!(std::fs::OpenOptions::new().create(true).append(true).open(to.join("want.txt")).ok()?, "{url} {name}"); None }) }));
     woke_panel::item_tip::set_data_root(public());
     for poe2 in [false, true] {
         if only.as_deref().is_some_and(|o| (o == "poe2") != poe2) { continue }
