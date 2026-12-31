@@ -1,0 +1,1 @@
+- Craft: a modifier that grants or triggers a skill shows that skill's tooltip on hover, in the lists and on the item. In the Bloodforged, Desecrated and rune lists, words such as Chill and Frozen are underlined and say what they mean.

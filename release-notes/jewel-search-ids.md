@@ -1,0 +1,1 @@
+- Searching for a Forbidden Flame or Forbidden Flesh in PoE 1's Jewels finds listings again: the trade site returned nothing for any of them.

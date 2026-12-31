@@ -34,9 +34,10 @@ fn bound_augments(data: &Path) -> Result<HashSet<String>, TableError> {
     struct Texts { stackables: HashMap<String, Text> }
     #[derive(Deserialize)]
     struct Text { help: Option<String> }
+    // A few Legacy runes have an older text, two of them the lines of another that stays: the site counts those as staying too (listings of 31 Dec 2026).
     let texts: Texts = read(data, "poe2/item-text.json")?;
     let stays = |t: &Text| t.help.as_ref().is_some_and(|h| h.contains("cannot be retrieved or replaced"));
-    let mut names: HashSet<String> = texts.stackables.into_iter().filter(|(_, t)| stays(t)).map(|(name, _)| name).collect();
+    let mut names: HashSet<String> = texts.stackables.into_iter().filter(|(name, t)| stays(t) || name.starts_with("Legacy of ")).map(|(name, _)| name).collect();
     // Our text of it still says it can be replaced; the site counts it as bound (listings of 31 Dec 2026).
     names.insert("Astrid's Creativity".into());
     Ok(names)

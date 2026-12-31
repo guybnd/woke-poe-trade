@@ -1,4 +1,4 @@
-//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes|bench|replace]`.
+//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes|bench|replace|skills]`.
 //! On Linux. It's worked as a player does, and a step that does nothing fails it.
 #[cfg(not(target_os = "linux"))]
 fn main() {}
@@ -118,7 +118,60 @@ fn play(out: PathBuf, poe2: bool, part: Option<&str>) {
     if on("changes") { replaces(&mut p, &rare); corrupts(&mut p, &all); corrupted(&mut p, &rare) }
     if on("bench") && !poe2 { bench(&mut p, &rare, &all) }
     if on("replace") { by_hand(&mut p, &rare); if poe2 { let sword = find(&all, &["Critical", "Attacks per Second", "Rarity: Rare", "{ Prefix"], not); numbers(&mut p, &sword) } }
+    if on("skills") { skills(&mut p, poe2, &all) }
     let _ = &p.app;
+}
+/// Scrolls the suffixes down until the words are whole in sight: what isn't has no place.
+fn in_sight(p: &mut Play, words: &str) -> gpui::Bounds<gpui::Pixels> {
+    for _ in 0..40 {
+        if let Some(at) = p.r.find(words).filter(|b| b.bottom() < gpui::px(980.)) { return at }
+        p.r.wheel(gpui::point(gpui::px(1500.), gpui::px(700.)), -3.);
+        p.r.settle();
+    }
+    p.r.shot("not-in-sight");
+    panic!("{}: {words} never came in sight", p.r.tag)
+}
+/// A mod that gives a skill shows its tooltip from anywhere on its row, in the lists and on the item; a word of the game's its meaning.
+fn skills(p: &mut Play, poe2: bool, all: &[String]) {
+    use woke_craft::pool::Gen;
+    let gives = |t: &str| t.contains("upported by") || t.starts_with("Grants Skill") || t.contains("Trigger Level");
+    if !poe2 {
+        let mut tried = all.iter().filter(|t| t.contains("Rarity: Rare") && ["Shaper Item", "Elder Item", "Hunter Item", "Warlord Item", "Redeemer Item", "Crusader Item"].iter().any(|i| t.contains(i)) && !["Corrupted", "Mirrored", "Unidentified"].iter().any(|n| t.contains(n))).take(25);
+        let text = loop {
+            let b = p.copy(tried.next().expect("an influenced item with a support"));
+            if let Some(r) = Gen::BOTH.into_iter().flat_map(|g| &b.lists[g].rows).find(|r| gives(&r.of.text)) { break r.of.text.split('\n').next().unwrap().to_owned() }
+        };
+        println!("poe1: {text}");
+        let at = in_sight(p, &text);
+        p.r.hover(at.center());
+        p.r.later(Duration::from_secs(1));
+        p.r.shot("skill-row");
+        return
+    }
+    p.h.act(Do::Start("Stellar Amulet".into(), 82));
+    let b = p.until("an amulet", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Stellar Amulet")).bench.clone().unwrap();
+    println!("poe2: {:?}", b.blood.iter().map(|x| &x.text).collect::<Vec<_>>());
+    let n = b.blood.iter().position(|x| gives(&x.text)).expect("one that grants a skill");
+    let text = b.blood[n].text.clone();
+    p.h.act(Do::Fold(woke_craft::feature::Fold::Part(woke_craft::focus::Part::Blood)));
+    let at = in_sight(p, &text);
+    // Right of its words, where the row has nothing.
+    p.r.hover(gpui::point(at.right() + gpui::px(40.), at.center().y));
+    p.r.later(Duration::from_secs(1));
+    p.r.shot("skill-row");
+    let word = p.r.names().into_iter().find(|n| n.starts_with("keyword ")).expect("a word with a meaning");
+    println!("poe2: {word}");
+    let at = in_sight(p, &word);
+    p.r.hover(at.center());
+    p.r.later(Duration::from_secs(1));
+    p.r.shot("word");
+    let b = p.makes("the skill on it", |r| r.click(&text));
+    assert!(b.item.mods.iter().any(|m| m.lines.iter().any(|l| l.contains("Grants Skill"))));
+    let card = p.r.at("mod-0");
+    p.r.hover(gpui::point(card.left() + gpui::px(60.), card.center().y));
+    p.r.later(Duration::from_secs(1));
+    p.r.shot("skill-on-item");
+    p.speed("with a skill on it");
 }
 /// The item with no room left.
 fn full(p: &mut Play, text: &str) -> Arc<Bench> {
