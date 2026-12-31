@@ -23,7 +23,7 @@ impl<E: InteractiveElement + ParentElement> Marked for E {}
 
 /// What a line of it stands for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum LineId { Row(RowId), /** One of the item's own numbers: item level, required level. */ Head(super::numbers::Num), /** A mod added by hand, by its place. */ Added(usize), Group(u32) }
+pub(crate) enum LineId { Row(RowId), /** One of the item's own numbers: item level, required level. */ Head(super::numbers::Num), /** A mod added by hand, by its place. */ Added(usize), Group(u32), /** A Mageblood's legacy. */ Legacy(u32), /** How many duplicates it has. */ Duplicates }
 impl LineId {
     pub fn number(self, end: End2) -> NumberBox {
         use super::numbers::AddBox;
@@ -34,6 +34,8 @@ impl LineId {
             LineId::Head(n) => NumberBox::Head(n, !min && n != super::numbers::Num::RequiredLevel),
             LineId::Added(i) => NumberBox::Add(if min { AddBox::Min(i) } else { AddBox::Max(i) }),
             LineId::Group(g) => NumberBox::Add(if min { AddBox::GroupMin(g) } else { AddBox::GroupMax(g) }),
+            // Without a number: no mod stands there.
+            LineId::Legacy(_) | LineId::Duplicates => NumberBox::Add(if min { AddBox::Min(usize::MAX) } else { AddBox::Max(usize::MAX) }),
         }
     }
 }
@@ -197,6 +199,7 @@ impl Panel {
             LineId::Row(id) => { let raw = self.tooltip.raw.is_some(); self.act(|p| p.row(id).cloned().and_then(|f| p.reach_as(&f, raw))) }
             LineId::Added(at) => if self.tablet_tip().is_some() { self.tablet_reach(at) } else { self.added_reach(at) },
             LineId::Group(g) => self.group_reach(g),
+            LineId::Legacy(_) | LineId::Duplicates => None,
             LineId::Head(n) => {
                 let v = self.num(n)?.value;
                 // What one corruption does, or two.

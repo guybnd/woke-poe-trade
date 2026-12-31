@@ -87,9 +87,15 @@ impl Panel {
             let rows = self.gem_rows(g, alt, window, cx);
             sections.extend(rows.into_iter().map(|(p, rows)| (p, rows.into_iter().map(|r| (None, Drawn::Line(Box::new(r)))).collect())));
         }
+        let mut legacies_in = false;
         for (part, lines) in tip_now.sections.iter().filter(|_| tablet.is_none()) {
             let mut rows = vec![];
             for l in lines {
+                // A Mageblood's legacies are lines to click, where the first one stands.
+                if let Words::Line(t) = &l.words && l.row.is_none() && super::legacies::is_legacy(t) && self.preset().filters.mageblood.is_some() {
+                    if !std::mem::replace(&mut legacies_in, true) { rows.extend(cx.part_if_any(self, window, |t, w, cx| t.legacies(wide, w, cx)).map(|el| (None, Drawn::Whole(el)))) }
+                    continue;
+                }
                 let f = l.row.map(|at| self.stats()[at].head().clone());
                 if f.as_ref().is_some_and(|f| gone.contains(&f.id)) { continue }
                 // A gem's own numbers are drawn above; what else it says isn't searched.
@@ -132,8 +138,9 @@ impl Panel {
             match sections.iter_mut().find(|s| s.0 == Part::Mods) { Some(s) => s.1.extend(open.into_iter().chain(more)), None => sections.push((Part::Mods, open.into_iter().chain(more).collect())) }
         }
         // What is picked from a list stands where the item says it.
-        let lists: Vec<AnyElement> = [cx.part_if_any(self, window, |t, _, cx| t.legacies(cx)), cx.part_if_any(self, window, |t, w, cx| t.picker_box(w, cx))].into_iter().flatten()
-            .map(|el| div().marked("tip-list").px(px(12.)).py(px(3.)).child(el).into_any_element()).collect();
+        let legacies = if legacies_in { None } else { cx.part_if_any(self, window, |t, w, cx| t.legacies(wide, w, cx)) };
+        let lists: Vec<AnyElement> = legacies.into_iter().chain(cx.part_if_any(self, window, |t, w, cx| t.picker_box(w, cx))
+            .map(|el| div().marked("tip-list").px(px(12.)).py(px(3.)).child(el).into_any_element())).collect();
         if !lists.is_empty() {
             let lists = lists.into_iter().map(|el| (None, Drawn::Whole(el)));
             match sections.iter_mut().find(|s| s.0 == Part::Mods) { Some(s) => s.1.extend(lists), None => sections.push((Part::Mods, lists.collect())) }
@@ -322,7 +329,7 @@ impl Panel {
         let reach = id.filter(|_| on).and_then(|id| self.reach_of(id));
         let wing = f.filter(|_| self.has_wing(alt, window) && l.adds.is_none()).and_then(|f| self.tier_said(l, f).map(|(words, ink, top)| self.wing_tier(f.id, words, ink, top, l.side.is_none_or(|s| s == AffixSide::Both), cx)));
         TipRow {
-            wing, id, words, on, not, any: false, nums, exact: false, after: None, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
+            wing, id, words, on, not, any: false, nums, exact: false, before: None, after: None, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
             tags: skill_picture(l, part).into_iter().chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: None,

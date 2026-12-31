@@ -185,7 +185,7 @@ pub struct VeiledFilter { pub stat_refs: Vec<String>, pub disabled: bool }
 
 /// picks: the trade site's legacy options. extra: at least this many extra copies.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct MagebloodFilter { pub picks: Vec<u32>, pub extra: u32, pub copies_of_picks: bool, pub disabled: bool }
+pub struct MagebloodFilter { /** The belt's own legacies as it lists them, a duplicate each time. Not in a search kept before 2.0.8. */ #[serde(default)] pub own: Vec<u32>, pub picks: Vec<u32>, pub extra: u32, pub copies_of_picks: bool, pub disabled: bool }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PickerKind { Ring, Radius, Keystone, Forbidden, Megalo, Cluster, Pale, Grip, Lich, Cane, Prism, Auls, Split, Imbued }
