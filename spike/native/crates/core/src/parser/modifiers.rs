@@ -57,6 +57,8 @@ names! {
         Eldritch = "eldritch",
         Foulborn = "foulborn",
         Vestigial = "vestigial",
+        // By a Vaal Cultivation Orb (PoE 2), of a unique: searched as its other mods are.
+        Cultivated = "cultivated",
         RareOnly = "explicit-rareonly",
         Shaper = "explicit-shaper",
         Elder = "explicit-elder",

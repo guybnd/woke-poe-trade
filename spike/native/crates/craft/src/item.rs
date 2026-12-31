@@ -50,6 +50,8 @@ pub struct ItemMod {
     pub fractured: bool,
     pub crafted: bool,
     pub desecrated: bool,
+    /// By a Vaal Cultivation Orb.
+    pub cultivated: bool,
     /// An unrevealed desecrated mod (PoE 2): takes a slot, no stats yet.
     pub unrevealed: bool,
     /// The data's mod, when found: its family keeps others of the family out.
@@ -62,7 +64,7 @@ pub struct ItemMod {
 }
 impl ItemMod {
     pub fn new(side: Gen) -> ItemMod {
-        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], unscalable: false, typed: None, heading: None, more: 0, stays: false, fractured: false, crafted: false, desecrated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
+        ItemMod { side, name: "".into(), tier: None, lines: vec![], tags: vec![], unscalable: false, typed: None, heading: None, more: 0, stays: false, fractured: false, crafted: false, desecrated: false, cultivated: false, unrevealed: false, data: None, unique: false, veil: None, mark: None }
     }
 }
 
@@ -107,6 +109,8 @@ pub struct CraftItem {
     pub rune_sockets: Option<i32>,
     /// Its implicits where Craft changed them (a PoE 1 Vaal Orb's, or the base's own once uncorrupted); else the copy's.
     pub implicits: Option<Vec<String>>,
+    /// How many of those, the last ones, a Vaal Orb gave.
+    pub vaal_implicits: usize,
     /// Its own implicits with their ranges ("+30(20-30)%"): what an Omen of the Blessed rolls.
     pub implicit_rolls: Vec<String>,
     /// The item just before Craft corrupted it: what Uncorrupt brings back.
@@ -150,6 +154,7 @@ pub fn read_mods(text: &str) -> Vec<ItemMod> {
                 fractured: kinds.contains("fractured"),
                 crafted: kinds.contains("crafted"),
                 desecrated: kinds.contains("desecrated"),
+                cultivated: kinds.contains("vaal"),
                 unrevealed: kinds.contains("unrevealed"),
                 ..ItemMod::new(if &c["side"] == "Suffix" { Gen::Suffix } else { Gen::Prefix })
             });
@@ -249,6 +254,7 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
         rune_sockets: None,
         rune_lines,
         implicits: None,
+        vaal_implicits: 0,
         implicit_rolls: implicit_ranges(text),
         before: None,
         enchant: None,

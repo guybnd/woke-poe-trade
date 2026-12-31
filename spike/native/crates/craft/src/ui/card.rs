@@ -107,7 +107,7 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
     let (p, s) = (m.side == Gen::Prefix, if m.side == Gen::Prefix { "P" } else { "S" });
     let side = if m.unrevealed { format!("{s} ?") } else if m.desecrated { format!("{s} Des") } else { s.into() };
     let ink = if m.mark.is_some() { MARK } else if m.unrevealed || m.desecrated { MOD_DESECRATED } else if m.fractured { MOD_FRACTURED } else if gone { FAINT } else if p { PREFIX } else { SUFFIX };
-    let words = if marked.is_some() { MARK } else if m.unrevealed { MOD_DESECRATED } else if m.fractured { MOD_FRACTURED } else if m.desecrated { MOD_DESECRATED } else if m.crafted { MOD_CRAFTED } else { MAGIC };
+    let words = if marked.is_some() { MARK } else if m.unrevealed { MOD_DESECRATED } else if m.fractured { MOD_FRACTURED } else if m.desecrated { MOD_DESECRATED } else if m.crafted { MOD_CRAFTED } else if m.cultivated { MOD_CULTIVATED } else { MAGIC };
     let tier = m.tier.filter(|t| *t > 0 && !m.unique && !m.unrevealed && !m.desecrated);
     let by = b.item.raise(m);
     // With something in hand a press on the row is for that.
@@ -305,8 +305,8 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let level = block().child(lit(number("Item Level", None, i.level.to_string(), FG), "new-level", before.is_some_and(|p| p.level != i.level)));
     let own = (!b.implicits.is_empty() || i.enchant.is_some() || !i.anoints.is_empty()).then(|| block()
         .children(i.anoints.iter().map(|a| div().relative().text_center().text_color(MOD_ENCHANT).children(new_line("new-anoint", fresh(before.is_some_and(|p| !p.anoints.contains(a))))).child(div().flex().gap(px(4.)).child("Allocates").child(div().text_color(GOLD_HI).children(word(|| a.clone())).child(a.clone())))))
-        .children(b.implicits.iter().enumerate().map(|(n, l)| says(div().id(("implicit", n)), l, u.poe2, None).text_center().text_color(MAGIC).child(line(l))))
-        .children([(&i.enchant, before.and_then(|p| p.enchant.as_ref()), "new-enchant"), (&i.enchant2, before.and_then(|p| p.enchant2.as_ref()), "new-enchant-2")].into_iter().filter_map(|(now, was, id)| { let now = now.as_ref()?; Some(div().relative().text_center().text_color(MOD_ENCHANT).children(new_line(id, fresh(was.is_none()))).child(line(now))) })));
+        .children(b.implicits.iter().enumerate().map(|(n, l)| says(div().id(("implicit", n)), l, u.poe2, None).text_center().text_color(MAGIC).map(|d| if n + i.vaal_implicits >= b.implicits.len() { d.child(vaaled(("vaal-implicit", n), line(l))) } else { d.child(line(l)) })))
+        .children([(&i.enchant, before.and_then(|p| p.enchant.as_ref()), "new-enchant"), (&i.enchant2, before.and_then(|p| p.enchant2.as_ref()), "new-enchant-2")].into_iter().filter_map(|(now, was, id)| { let now = now.as_ref()?; Some(div().relative().text_center().text_color(MOD_ENCHANT).children(new_line(id, fresh(was.is_none()))).child(vaaled(SharedString::from(format!("vaal-{id}")), line(now)))) })));
     let runes: Vec<(&String, bool)> = i.rune_lines.iter().map(|l| (l, false)).chain(i.runes.iter().enumerate().flat_map(|(n, r)| { let new = before.is_some_and(|p| i.runes.len() >= p.runes.len() && p.runes.get(n) != Some(r)); b.runes.iter().filter(move |x| x.name == *r).flat_map(move |x| x.lines.iter().map(move |l| (l, new))) })).collect();
     let runes = (!runes.is_empty()).then(|| block().children(runes.into_iter().enumerate().map(|(n, (l, new))| div().relative().flex().w_full().items_center().gap(px(4.)).text_color(MOD_ENCHANT)
         .children(new.then(|| div().absolute().inset_0().with_animation(SharedString::from(format!("new-rune-{}-{n}", b.rev)), Animation::new(Duration::from_millis(1100)), |d, t| d.bg(ca(0x8fe08a, 0.35 * (1. - t))))))

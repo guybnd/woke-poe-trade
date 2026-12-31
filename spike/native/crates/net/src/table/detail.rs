@@ -61,6 +61,8 @@ pub enum LineKind {
     Vestigial,
     /// One a Foulborn copy has and the plain unique doesn't: only in a tooltip by name.
     Foulborn,
+    /// By a Vaal Cultivation Orb (PoE 2).
+    Cultivated,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -98,6 +100,9 @@ pub struct ModLine {
     /// A corrupted item's implicit, to check against those corruption gives.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub corruption: Option<ImplicitKey>,
+    /// A Vaal Orb gave it (PoE 2, where those are enchantments).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub vaal: bool,
     /// Shown on hover.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -571,6 +576,7 @@ fn build_groups(data: &GameData, item: &Value, catalyst: Option<&Catalyst>) -> V
             "fractured" => LineKind::Fractured,
             "crafted" => LineKind::Crafted,
             "foulborn" => LineKind::Foulborn,
+            _ if data.is_poe2() && m.get("flags").is_some_and(|f| on(f, "mutated")) => LineKind::Cultivated,
             _ => LineKind::Plain,
         };
         Some((m.clone(), kind))
@@ -674,7 +680,9 @@ pub fn detail(data: &GameData, item: &Value) -> Detail {
     let catalyst = catalyst.as_ref();
     let of = |domain: &'static str| mods(item, "explicitMods").iter().filter(move |m| mod_domain(m) == domain);
     // Rune and soul core lines first, then enchants: both pale blue, above the implicits.
-    let enchants = mods(item, "runeMods").iter().chain(mods(item, "enchantMods")).chain(of("enchant"));
+    let runes = mods(item, "runeMods").iter().map(|m| (m, false));
+    let vaaled = data.is_poe2() && on(item, "corrupted");
+    let enchants = runes.chain(mods(item, "enchantMods").iter().chain(of("enchant")).map(|m| (m, vaaled && woke_core::parser::mods::vaal_enchant(&mod_text(m)))));
     let implicits = mods(item, "implicitMods").iter().chain(of("implicit"));
     let shown = |m: &&Value| !mod_text(m).is_empty();
     let own = own_dps(item);
@@ -685,8 +693,8 @@ pub fn detail(data: &GameData, item: &Value) -> Detail {
         props: mods(item, "properties").iter().map(prop_line).collect(),
         requires: requires_line(item),
         implicits: enchants
-            .filter(shown)
-            .map(|m| build_line(data, m, LineKind::Enchant, catalyst, true))
+            .filter(|(m, _)| shown(m))
+            .map(|(m, vaal)| ModLine { vaal, ..build_line(data, m, LineKind::Enchant, catalyst, true) })
             .chain(implicits.filter(shown).map(|m| implicit_line(data, item, m, catalyst)))
             .collect(),
         groups: build_groups(data, item, catalyst),
