@@ -226,11 +226,6 @@
  },
  {
   "file": "settings-window/src/pages/general.rs",
-  "text": "Best mods ticks up to 4 mods buyers look for on that kind of gear. None starts every rare with nothing ticked. Right-click a mod for Always tick or Never tick.",
-  "why": "Older than the check. Shorten it when you change it."
- },
- {
-  "file": "settings-window/src/pages/general.rs",
   "text": "{}, as you left it. Comes back when Path of Exile is closed. What you changed or recorded here stays here. Updates are off there until you turn them on in Settings › Install & updates",
   "why": "Older than the check. Shorten it when you change it."
  },
