@@ -19,11 +19,16 @@
 // prints what changed against the previous file and stops if tiers went
 // missing (pass --accept to write anyway).
 //
-// Writes { v, source, built, texts, words, types, classes }:
+// Writes { v, source, built, texts, words, types, tags, aldur, classes }:
 //   texts: mod lines with their ranges, "+(30-39) to maximum Life"; several
 //     lines joined by a newline. words: mod names, essence names and families.
 //     Rows point into both by index.
 //   types: the mods each catalyst's quality raises (catalyst-types.mjs).
+//   tags: [tag, texts], what each mod counts as ("fire", "critical"), as a copy lists it, and
+//     elemental_damage: the ones "increased Explicit Elemental Damage Modifier magnitudes" raises.
+//   aldur: [fire, cold, lightning, chaos]: a mod in each element, what an Aldur rune turns
+//     the others into. Each [gen, family, level, text, name], or null. (Not `turns`: that is
+//     craft-mods.json's, in another shape, and released apps read both files with one reader.)
 //   classes[kind]: one kind of gear ("Helmets_str", poe2db's page name):
 //     cls: the base's item class in PoE 2's data ("Helmet")
 //     tag: the base tags that pick this kind among the class's ("str_armour");
@@ -52,7 +57,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { modText, sources } from './build-mod-tiers.mjs'
-import { catalystTypes } from './catalyst-types.mjs'
+import { catalystTypes, modTags } from './catalyst-types.mjs'
 import { fillWeights } from './poe2-weights.mjs'
 
 // Mods.GenerationType: prefix and suffix.
@@ -249,7 +254,7 @@ export const POOLS = {
   marksman: { name: 'Marksman', classes: ['Gloves'] },
   chronomancy: { name: 'Chronomancy', classes: ['Boots'] },
   berserking: { name: 'Berserking', classes: ['Helmet'] },
-  destruction: { name: 'Destruction', classes: ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff', 'Staff', 'Wand', 'Sceptre'] }
+  destruction: { name: 'Destruction', classes: ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff', 'TrapTool', 'Staff', 'Wand', 'Sceptre'] }
 }
 // The mod pools the Genesis Tree's nodes add to the Rings and Belts it births
 // ("Birthed Items can roll additional Caster-related Modifiers"), by spawn
@@ -261,10 +266,12 @@ export const GENESIS = {
 }
 // A pool's defence hybrids ("Armour and Evasion") name no spawn tag of the
 // base: keep those whose defences are exactly this kind's ("str_dex_armour").
+// Armour with all three (Sacrificial Regalia) takes every one: no hybrid is
+// kept off it, and listings have them.
 const DEFENCE = { Armour: 'str', Evasion: 'dex', EnergyShield: 'int' }
 export function fitsDefences (id, tag) {
   const hybrid = /Hybrid((?:Armour|Evasion|EnergyShield)+)$/.exec(id)
-  if (!hybrid) return true
+  if (!hybrid || tag?.split(',').includes('str_dex_int_armour')) return true
   const want = hybrid[1].match(/Armour|Evasion|EnergyShield/g).map(d => DEFENCE[d]).join('_')
   return !!tag && tag.split(',').some(t => t === `${want}_armour`)
 }
@@ -302,7 +309,7 @@ const pool = () => {
  * @param {(kind: string) => Map<string, number | null> | null} [weights]
  *   mod id (or "name|level") -> weight, or null when poe2db can't say; the
  *   whole map null when there's no page. A mod not in the map has no weight.
- * @returns {{ texts: string[], words: string[], types: [string, number[]][], classes: Record<string, any>, guessed: number, missing: string[], modIds: Record<string, string[]>, needs: Record<string, number[]> }}
+ * @returns {{ texts: string[], words: string[], types: [string, number[]][], tags: [string, number[]][], aldur: (any[] | null)[][], classes: Record<string, any>, guessed: number, missing: string[], modIds: Record<string, string[]>, needs: Record<string, number[]> }}
  */
 export function buildPoe2ModTiers (raw, weights = () => null) {
   // A gem's quality wording ("...Efficiency", not "...Efficiency of Skills") is never a mod's.
@@ -318,6 +325,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
   const texts = pool()
   const words = pool()
   const types = catalystTypes('poe2')
+  const tags = modTags(['elemental_damage'])
   const ladders = new Map()
   const ids = new Map()
   const all = Object.values(raw.mods)
@@ -330,6 +338,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     ladders.set(r, ladderOf(m.id))
     ids.set(r, m.id)
     types.add(r[3], m.tags)
+    tags.add(r[3], m.tags)
     return r
   }
   const wording = r => template(texts.list[r[3]])
@@ -426,7 +435,9 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     modIds[kind] = [...new Set([...[...mods, ...essence, ...alloy, ...desecrated, ...otherworldly].map(r => ids.get(r)), ...poolIds])]
     classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, ...(not.length ? { not } : {}), essence, desecrated, ...(otherworldly.length ? { otherworldly } : {}), ...(pools.length ? { pools } : {}), ...(alloy.length ? { alloy } : {}) }
   }
-  return { texts: texts.list, words: words.list, types: types.list(), classes, guessed, missing, modIds, needs }
+  // Last, so the rows before keep their places.
+  const aldur = (raw.turns ?? []).map(t => t.map(id => id && raw.mods[id] ? row(raw.mods[id]) : null)).filter(t => t.filter(Boolean).length > 1)
+  return { texts: texts.list, words: words.list, types: types.list(), tags: tags.list(), aldur, classes, guessed, missing, modIds, needs }
 }
 
 // poe2db's weights for one kind: its page's mods by id (where the link still
@@ -527,6 +538,8 @@ async function main () {
     texts: built.texts,
     words: built.words,
     types: built.types,
+    tags: built.tags,
+    aldur: built.aldur,
     classes: built.classes
   }
 

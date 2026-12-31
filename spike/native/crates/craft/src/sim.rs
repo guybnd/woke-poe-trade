@@ -8,10 +8,10 @@ use crate::harvest::{Harvest, turned, type_word};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Gone, ItemMod, Mark, Marked, Rarity, Veil};
 use crate::metamods::{kept, metamods, sides_text, ways};
-use crate::pool::{CraftMod, Essence, Gen, ModPool};
+use crate::pool::{CraftMod, Essence, Gen, ModPool, holds};
 use crate::runes::Rune;
 use crate::special::{SpecialData, cultivate, sacrifice, siphon, stealing, stolen, turns};
-use crate::text::{clean, n, pct, re, roll, roll_keep, s, template, wording};
+use crate::text::{clean, decimals, n, pct, ranges, re, roll, roll_keep, rolled, s, template, wording};
 use crate::{Random, Str, engine};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -50,12 +50,6 @@ fn weighted(list: impl Iterator<Item = f64> + Clone, rnd: Random) -> Option<usiz
     for (i, w) in list.enumerate() { r -= w; last = i; if r <= 0. { return Some(i) } }
     Some(last)
 }
-/// A PoE 2 Aldur rune's change on a line: "Adds 3 to 5 Fire Damage" is "... Cold Damage".
-pub fn transform(line: &str, to: &HashMap<String, String>) -> String {
-    if to.is_empty() { return line.into() }
-    re!(r"\b(Fire|Cold|Lightning)\b").replace_all(line, |c: &regex::Captures| to.get(&c[0]).cloned().unwrap_or_else(|| c[0].into())).into_owned()
-}
-
 /// A mod's lines with new numbers in their tier's ranges. A line of an advanced copy has its own
 /// range ("177(170-179)%"): that one is used and kept; else the data's text gives it.
 pub fn rerolled(m: &ItemMod, rnd: Random) -> Vec<String> {
@@ -186,6 +180,8 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
         Op::Add => {
             let mut next = CraftItem { rarity: becomes, ..item.clone() };
             let (from, mut odds) = (next.mods.len(), None);
+            // A Homogenising omen looks at the item as it was: the first of two doesn't count for the second.
+            let a = &Action { like: Some(pool.counts.on(&item.mods)), ..a.clone() };
             for _ in 0..count.max(1) {
                 let Some(got) = add_one(&mut next, pool, a, omens, rnd) else { break };
                 odds.get_or_insert_with(|| if got.chance > 0. { format!("This tier: {} · this line: {}", pct(got.chance), pct(got.line)) } else if let Some((word, times)) = likelier(item, omens) { format!("No weights known: {word} modifiers taken as {} times as likely as the rest", num(round(times * 10.) / 10.)) } else { UNKNOWN_ODDS.into() });
@@ -788,9 +784,54 @@ pub fn reveal(item: &CraftItem, veiled: usize, picked: &Arc<CraftMod>, rnd: Rand
     next
 }
 
-/// A rune socketed, with all it gives.
-pub fn socket(item: &CraftItem, r: &Rune) -> CraftItem {
+/// This gear's own of a modifier of the elements' table; none where the gear rolls no such.
+fn own(pool: &ModPool, m: &CraftMod) -> Option<Arc<CraftMod>> {
+    pool.all().find(|x| x.side == m.side && x.name == m.name && x.text == m.text).cloned().or_else(|| pool.essences.iter().find(|e| e.sides.contains(&m.side) && e.text == m.text).map(|e| Arc::new(e.as_mod(m.side))))
+}
+/// What a copied mod its gear can't roll is, where an Aldur's rune made it ("Adds 35 to 69 Chaos damage" on a sword).
+pub(crate) fn made_by_aldur(item: &CraftItem, pool: &ModPool, m: &ItemMod) -> Option<Arc<CraftMod>> {
+    let words = m.lines.iter().map(|l| wording(l)).collect::<Vec<_>>().join("\n");
+    let all = || item.types.elements.iter().flatten().flatten().filter(|d| d.side == m.side && d.name == m.name && *d.words == *words);
+    let d = all().find(|d| holds(d, &m.lines)).or_else(|| all().next())?;
+    Some(own(pool, d).unwrap_or_else(|| { let mut d = d.clone(); d.tier = m.tier.unwrap_or(d.tier); Arc::new(d) }))
+}
+/// Those of its mods an Aldur's rune (PoE 2) turns into the same of another element, by their place: "further added
+/// modifiers will not be transformed". Which one each becomes is the game's own table.
+pub fn aldur(item: &CraftItem, pool: &ModPool, r: &Rune) -> Vec<(usize, ItemMod)> {
+    const ALL: [&str; 4] = ["Fire", "Cold", "Lightning", "Chaos"];
+    let to: Vec<(usize, usize)> = (0..4).filter_map(|k| { let to = r.effect.transform.get(ALL[k])?; Some((k, ALL.iter().position(|e| e == to)?)) }).collect();
+    let known = |m: &CraftMod| own(pool, m);
+    let turned = |m: &ItemMod| {
+        let d = m.data.as_ref().filter(|_| !to.is_empty() && !m.unrevealed && !m.lines.is_empty())?;
+        let twins = to.iter().flat_map(|&(from, to)| item.types.elements.iter().filter_map(move |e| Some((e[from].as_ref()?, e[to].as_ref()?))));
+        // A few read the same on two kinds of gear: the one of its name and level, whose twin this gear has.
+        let (_, twin) = twins.filter(|t| t.0.side == d.side && t.0.text == d.text).max_by_key(|t| (t.0.name == d.name, t.0.level == d.level, known(t.1).is_some()))?;
+        let new = known(twin).unwrap_or_else(|| { let mut t = twin.clone(); (t.tier, t.tiers) = (d.tier, d.tiers); Arc::new(t) });
+        Some(ItemMod { name: new.name.clone(), tier: m.tier.map(|_| new.tier), lines: placed(&new.text, &d.text, &m.lines), tags: vec![], typed: None, data: Some(new), ..m.clone() })
+    };
+    item.mods.iter().enumerate().filter_map(|(at, m)| Some((at, turned(m)?))).collect()
+}
+/// This text with each number as far up its range as those of `lines` are up theirs in `was`. (Where they land isn't published.)
+fn placed(text: &str, was: &str, lines: &[String]) -> Vec<String> {
+    text.split('\n').zip(was.split('\n').map(Some).chain(std::iter::repeat(None))).enumerate().map(|(i, (text, was))| {
+        let up: Vec<f64> = match (was, lines.get(i)) {
+            (Some(was), Some(line)) => ranges(was).iter().zip(rolled(line)).map(|((lo, hi), v)| if hi > lo { ((v - lo) / (hi - lo)).clamp(0., 1.) } else { 0.5 }).collect(),
+            _ => vec![],
+        };
+        let mut at = 0;
+        re!(r"\((-?[0-9.]+)-(-?[0-9.]+)\)|-?[0-9]+(?:\.[0-9]+)?").replace_all(text, |c: &regex::Captures| {
+            at += 1;
+            let Some((lo, hi)) = c.get(1).zip(c.get(2)) else { return c[0].to_owned() };
+            let f = 10f64.powi(decimals(lo.as_str()).max(decimals(hi.as_str())) as i32);
+            let (lo, hi) = (n(lo.as_str()), n(hi.as_str()));
+            format!("{}{}", num(round((lo + (hi - lo) * up.get(at - 1).copied().unwrap_or(0.5)) * f) / f), &c[0])
+        }).into_owned()
+    }).collect()
+}
+/// A rune socketed, with all it gives and all it turns.
+pub fn socket(item: &CraftItem, pool: &ModPool, r: &Rune) -> CraftItem {
     let mut next = item.clone();
+    for (at, m) in aldur(item, pool, r) { next.mods[at] = m }
     next.runes.push(r.name.clone());
     next.rune_gives.push(r.lines.clone());
     next

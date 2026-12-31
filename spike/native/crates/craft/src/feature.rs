@@ -745,7 +745,8 @@ impl Craft {
                 let Some(r) = self.brings.as_ref().filter(|_| !i.locked()).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
                 // The buttons' own rules: a second click can come before they are drawn anew.
                 if free_sockets(&i) == 0 && i.sockets >= self.most_sockets() { return false }
-                self.push(rune_step(&i, &r));
+                let Some(pool) = self.ctx(&i).map(|b| b.pool.opened(&i)) else { return false };
+                self.push(rune_step(&i, &pool, &r));
             }
             Do::Sockets(by) => { if i.locked() || by == 0 || free_sockets(&i) + by.min(0) < 0 || (by > 0 && i.sockets + by > self.most_sockets()) { return false } self.push(socket_step(&i, by)) }
             Do::EmptySockets => if i.locked() || i.rune_lines.is_empty() { return false } else { self.push(empty_sockets_step(&i)) },

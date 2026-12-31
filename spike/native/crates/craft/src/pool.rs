@@ -62,14 +62,19 @@ struct File { #[serde(default)] source: String, #[serde(default)] built: String,
     // PoE 1, for the bench and Harvest: what crafts cost, what mods count as, the elements' twins, and by class
     // side, family, level, text, name, tier, tiers, tags, cost.
     #[serde(default)] costs: Vec<Cost>, #[serde(default)] tags: Vec<(String, Vec<usize>)>, #[serde(default)] turns: Vec<(String, String, String, Vec<usize>)>, #[serde(default)] bench: HashMap<String, Vec<Vec<f64>>>,
+    // PoE 2: a mod in fire, cold, lightning and chaos: side, family, level, text, name.
+    #[serde(default)] aldur: Vec<[Option<[usize; 5]>; 4]>,
     classes: crate::data::InOrder<Gear> }
 
 /// A game's mods of every kind of gear. About 1 MB of JSON: read it off the window's thread.
-pub struct ModFile { file: File, pub game: Game, /** What each mod counts as, for catalysts. */ pub types: Arc<Types>, /** And for Harvest. */ counts: Arc<Counts> }
+pub struct ModFile { file: File, pub game: Game, /** What each mod counts as, for catalysts. */ pub types: Arc<Types>, /** And for Harvest and PoE 2's Homogenising omens. */ counts: Arc<Counts> }
 impl ModFile {
     pub fn load(data: &std::path::Path, game: Game) -> Result<ModFile, String> {
         let file: File = crate::data::read(data, if game == Game::Poe2 { "poe2/mod-tiers.json" } else { "craft-mods.json" })?;
-        Ok(ModFile { types: Types::new(game, &file.texts, &file.types).into(), counts: Counts::new(&file.texts, &file.tags, &file.turns).into(), file, game })
+        let counts = Arc::new(Counts::new(&file.texts, &file.tags, &file.turns));
+        let made = |m: &[usize; 5]| CraftMod::new(file.words[m[4]].clone(), Gen::of(m[0] as f64), file.words[m[1]].clone(), m[2] as i32, file.texts[m[3]].clone());
+        let elements = file.aldur.iter().map(|r| std::array::from_fn(|k| r[k].as_ref().map(made))).collect();
+        Ok(ModFile { types: Types::new(game, &file.texts, &file.types, counts.clone(), elements).into(), counts, file, game })
     }
     /// Where it's from, and of when.
     pub fn source(&self) -> String { format!("{}, {}", self.file.source, self.file.built) }
@@ -199,7 +204,7 @@ pub struct ModPool {
     pub unlocked: Vec<Arc<CraftMod>>,
     /// What the crafting bench adds (PoE 1).
     pub bench: Vec<Arc<CraftMod>>,
-    /// What each counts as for Harvest (PoE 1).
+    /// What each counts as: for Harvest (PoE 1), for the Homogenising omens (PoE 2).
     pub counts: Arc<Counts>,
 }
 /// Whether an item's mod is this one of the data's.
@@ -323,7 +328,7 @@ fn fits(text: &str, values: &[f64]) -> bool {
 }
 fn fits_all(text: &str, values: &[Vec<f64>]) -> bool { text.split('\n').enumerate().all(|(i, l)| values.get(i).is_some_and(|v| fits(l, v))) }
 /// Whether the mod holds an item's numbers, line by line, in any order.
-fn holds(m: &CraftMod, lines: &[String]) -> bool { m.text.split('\n').zip(m.words.split('\n')).all(|(l, words)| lines.iter().any(|x| wording(x) == words && fits(l, &rolled(x)))) }
+pub(crate) fn holds(m: &CraftMod, lines: &[String]) -> bool { m.text.split('\n').zip(m.words.split('\n')).all(|(l, words)| lines.iter().any(|x| wording(x) == words && fits(l, &rolled(x)))) }
 /// The ranges a line prints.
 fn printed(text: &str) -> Vec<(f64, f64)> { RANGE.captures_iter(text).map(|c| { let (a, b) = (n(&c[1]), n(&c[2])); (a.min(b), a.max(b)) }).collect() }
 /// Whether a copy prints a range the data's mod doesn't have ("+44(40-45)%" on a "(42-45)%" mod).

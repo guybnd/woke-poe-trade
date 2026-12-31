@@ -13,7 +13,7 @@ use crate::numbers::{Numbers, stat_lines};
 use crate::pool::{CraftMod, Gen};
 use crate::rolls::{Roll, rolls, set_roll};
 use crate::runes::Rune;
-use crate::sim::{copied_sockets, mark_label, transform};
+use crate::sim::{aldur, copied_sockets, mark_label, socket};
 use crate::text::{clean, no_range, template};
 use crate::weapon::Damage;
 use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, ElementId, MouseButton, MouseDownEvent, Rgba, ScrollEvent, SharedString, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
@@ -116,7 +116,7 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
         else if m.unrevealed { vec![div().italic().child(if gone { "Unrevealed".into() } else { format!("Unrevealed Desecrated {}{}", if p { "Prefix" } else { "Suffix" }, m.veil.as_ref().and_then(|v| v.lord).map_or(String::new(), |l| format!(" ({l})"))) }).into_any_element()] }
         else if gone { m.lines.iter().map(|t| div().line_through().child(clean(t)).into_any_element()).collect() }
         else { m.lines.iter().enumerate().map(|(j, t)| {
-            let shown = transform(with_range(t), &b.transform);
+            let shown = with_range(t).to_owned();
             let all = rolls(with_range(t));
             let at = l.at.expect("on the item");
             if all.is_empty() { let shown = raised(&shown, by); let said = no_range(&shown); return div().relative().children(word(|| said)).child(line(&shown)).into_any_element() }
@@ -139,7 +139,7 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
         let fractured = m.fractured.then(|| part_chip("Fractured", c(0xd8c48c), c(0xd8c48c)));
         let forged = m.mark.as_ref().is_some_and(|k| k.kind == Mark::Upgrade).then(|| part_chip("Forgemarked", c(0xf08a78), MARK));
         row.child(div().flex().flex_none().items_center().gap(px(4.)).min_w(px(GUTTER)).num(XS).child(div().text_color(ink).child(side)).children(tier.map(tier_badge)))
-            .child(middle).child(div().flex().flex_none().justify_end().gap(px(3.)).min_w(px(GUTTER)).children(fractured).children(forged).children((by > 0 && !gone).then(|| part_chip(format!("+{by}%"), MOD_CRAFTED, MOD_CRAFTED).tooltip(tip(format!("Raised by its {} quality", b.item.catalyst.unwrap_or("")))))))
+            .child(middle).child(div().flex().flex_none().justify_end().gap(px(3.)).min_w(px(GUTTER)).children(fractured).children(forged).children((by > 0 && !gone).then(|| part_chip(format!("+{by}%"), MOD_CRAFTED, MOD_CRAFTED).tooltip(tip(b.item.raised_by(m))))))
     };
     if let Some(at) = l.at {
         let (me, menu, holds, puts, tell) = (u.me.clone(), u.clone(), b.held(), u.puts(at), u.tell.clone());
@@ -215,11 +215,7 @@ fn previews(u: &U) -> Vec<(&'static str, String, Rgba)> {
     if let Some((g, text)) = &own.row { out.push((if *g == Gen::Prefix { "+ P" } else { "+ S" }, one_line(text), c(0xb9b2ff))) }
     if let Some(r) = hovered(u) {
         out.extend(r.lines.iter().map(|l| ("+ Rune", l.clone(), RUNE)));
-        if !r.effect.transform.is_empty() {
-            let mut to = b.transform.clone();
-            to.extend(r.effect.transform.clone());
-            for l in b.item.mods.iter().filter(|m| !m.unrevealed).flat_map(|m| &m.lines) { let l = clean(l); let after = transform(&l, &to); if after != l { out.push(("Turns", after, c(0xffcf8a))) } }
-        }
+        for (_, m) in aldur(&b.item, &b.pool, r) { let by = b.item.raise(&m); out.extend(m.lines.iter().map(|l| ("Turns", clean(&raised(l, by)), c(0xffcf8a)))) }
     }
     out
 }
@@ -331,7 +327,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
         let new = tried.as_ref().and_then(|n| n.weapon.as_ref());
         let s = new.unwrap_or(own);
         let says = |label: &'static str, v: f64| div().flex().items_center().gap(px(4.)).child(label).child(div().num(SM).semibold().text_color(FG).child(one(v)));
-        let after = hovered(u).and_then(|r| b.numbers.weapon.as_ref().and(b.base.numbers.with(i, &stat_lines(i, &b.runes, Some(r))).weapon)).map(|n| div().num(SM).semibold().text_color(if n.dps >= s.dps { UP } else { DOWN }).child(format!("→ {}", one(n.dps))));
+        let after = hovered(u).and_then(|r| b.numbers.weapon.as_ref().and({ let i = &socket(i, &b.pool, r); b.base.numbers.with(i, &stat_lines(i, &b.runes)) }.weapon)).map(|n| div().num(SM).semibold().text_color(if n.dps >= s.dps { UP } else { DOWN }).child(format!("→ {}", one(n.dps))));
         let by = before.and(b.numbers_before.weapon.as_ref()).filter(|_| new.is_none()).map(|p| s.dps - p.dps).filter(|d| d.abs() >= 0.05);
         div().relative().flex().flex_none().flex_wrap().justify_center().gap_x(px(12.)).px(px(8.)).py(px(4.)).border_t_1().border_color(dim(edge, 0.3)).body(SM).text_color(DIM)
             .child(says("Physical", s.pdps)).child(says("Elemental", s.edps + s.cdps)).child(says("DPS", s.dps).children(after).map(|d| if new.is_some() { differs(d, s.dps - own.dps, one(s.dps - own.dps)) } else { d }))

@@ -15,7 +15,7 @@ pub enum RuneGroup { Special, Legacy, Rune, Named, Core, Other }
 pub struct RuneEffect {
     /// "1 Suffix Modifier allowed": one more of that side.
     pub extra: Option<Sides<i32>>,
-    /// Aldur's: "Transforms all Fire and Cold modifiers ... into equivalent Lightning modifiers".
+    /// Aldur's: "Transforms all Fire and Cold modifiers ... into equivalent Lightning modifiers", once, when it goes in.
     pub transform: HashMap<String, String>,
     /// "Can roll Destruction modifiers".
     pub unlocks: Option<Str>,
@@ -39,7 +39,7 @@ pub fn effect_of(lines: &[String]) -> RuneEffect {
             let x = e.extra.get_or_insert_default();
             *if &c[2] == "Prefix" { &mut x.prefix } else { &mut x.suffix } = n(&c[1]) as i32;
         }
-        if let Some(c) = re!(r"^(?i-u:Transforms all )(.+?)(?i-u: modifiers ).*?(?i-u:(?:into|to) equivalent ([0-9A-Za-z_]+) modifiers)").captures(l) {
+        if let Some(c) = re!(r"^(?i-u:(?:When socketed, )?Transforms all )(.+?)(?i-u: modifiers ).*?(?i-u:(?:into|to) equivalent ([0-9A-Za-z_]+) modifiers)").captures(l) {
             e.transform = re!(r", | and ").split(&c[1]).map(|from| (from.trim().to_owned(), c[2].to_owned())).collect();
         }
         if let Some(to) = unlocks(l) { e.unlocks = Some(to) }

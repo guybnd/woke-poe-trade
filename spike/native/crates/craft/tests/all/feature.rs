@@ -700,7 +700,7 @@ fn bases_and_fluxes() {
     let of = |w: &str| b.base.pool.mods.iter().find(|m| m.words.contains(w)).unwrap().clone();
     assert!(of("to Spirit").weight > 0. && of("to Fire Resistance").weight > 0. && of("increased Armour, Evasion").weight > 0.);
     // A ring's Evasion isn't the armour's.
-    let evasion = |family: &str| { let m = b.base.pool.mods.iter().find(|m| &*m.family == family && m.text.ends_with(" to Evasion Rating") && !m.text.contains("\n")).unwrap(); let i = b.item.with(vec![woke_craft::item::ItemMod { data: Some(m.clone()), lines: vec!["+50 to Evasion Rating".into()], ..woke_craft::item::ItemMod::new(m.side) }]); b.numbers(&i, None).defence.unwrap()[1] };
+    let evasion = |family: &str| { let m = b.base.pool.mods.iter().find(|m| &*m.family == family && m.text.ends_with(" to Evasion Rating") && !m.text.contains("\n")).unwrap(); let i = b.item.with(vec![woke_craft::item::ItemMod { data: Some(m.clone()), lines: vec!["+50 to Evasion Rating".into()], ..woke_craft::item::ItemMod::new(m.side) }]); b.numbers(&i).defence.unwrap()[1] };
     assert!(evasion("BaseLocalDefences") > evasion("IncreasedEvasionRating"));
 
     use woke_craft::engine::fluxed;
@@ -771,7 +771,7 @@ fn catalysts() {
     let b = start(&mut d, "Ruby");
     assert!(has(&b, "refined") && !has(&b, "catalyst"));
     let b = start(&mut d, "Grasping Mail");
-    assert!(has(&b, "catalyst") && b.item.quality == 20 && b.numbers(&b.item, None).defence != b.numbers(&woke_craft::item::CraftItem { catalyst: Some("Life"), ..(*b.item).clone() }, None).defence);
+    assert!(has(&b, "catalyst") && b.item.quality == 20 && b.numbers(&b.item).defence != b.numbers(&woke_craft::item::CraftItem { catalyst: Some("Life"), ..(*b.item).clone() }).defence);
 
     let raised = |b: &Bench| b.item.mods.iter().filter(|m| b.item.raise(m) > 0).map(|m| m.lines[0].split(" to ").last().unwrap().to_owned()).collect::<Vec<_>>();
     d.copy(&find(&copies(true), &["Quality (Mana Modifiers): +18%", "\"Blue\"", "of the Ice"], &[]));

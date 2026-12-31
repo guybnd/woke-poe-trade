@@ -141,7 +141,7 @@ fn runes_open_their_modifiers() {
             seen.insert(rune.name.to_string());
             let had = now.base.pool.unlocked.iter().filter(|m| m.pool.as_ref() == Some(&name)).count();
             assert!(had > 0, "{kind}: {name}");
-            let item = (*rune_step(&white, rune).item).clone();
+            let item = (*rune_step(&white, &now.base.pool, rune).item).clone();
             let pool = now.base.pool.opened(&item);
             assert_eq!(pool.mods.len(), now.base.pool.mods.len() + had, "{kind}: {name}");
             // The same from a copy, which has only the rune's line.
@@ -183,7 +183,7 @@ fn what_is_on_it_counts() {
     let w = World::load(Game::Poe2);
     let mace = w.white(&w.bases.iter().find(|b| b.category == "One Hand Mace").unwrap().name).unwrap();
     let grit = mace.runes.iter().find(|r| r.lines.iter().any(|l| l == "Maximum Quality is 40%")).expect("a rune with more quality");
-    assert_eq!([&*mace.item, &*rune_step(&mace.item, grit).item].map(CraftItem::top_quality), [20, 40]);
+    assert_eq!([&*mace.item, &*rune_step(&mace.item, &mace.base.pool, grit).item].map(CraftItem::top_quality), [20, 40]);
     let jewel = w.white(&w.bases.iter().find(|b| b.category == "Jewel").unwrap().name).unwrap();
     let giver = ItemMod { lines: vec!["+1 Prefix Modifier allowed".into()], crafted: true, ..ItemMod::new(Gen::Suffix) };
     let rare = CraftItem { rarity: Rarity::Rare, ..jewel.item.with(vec![giver]) };
@@ -217,4 +217,97 @@ fn what_is_on_it_counts() {
     let can = |i: &CraftItem| Gen::BOTH.iter().flat_map(|g| woke_craft::rows::bone_rows(i, pool, *g)).filter(|r| r.state == woke_craft::rows::State::Can).count();
     assert!(can(&rare) > 0);
     assert_eq!(can(&woke_craft::edits::add_step(&rare, &pool.desecrated[0], &mut random(1), comes).item), 0);
+}
+
+/// Real items off the trade site (their numbers, worded as an advanced copy): each rune's modifiers are its own, a line that
+/// raises others does so as the game shows, and what is left of a weapon's damage is its base's.
+#[test]
+fn listed_items() {
+    #[derive(serde::Deserialize)]
+    struct Listed { rune: String, base: String, /** What each of its modifiers is raised by, in %. */ raises: Vec<i32>, text: String }
+    let all: Vec<Listed> = serde_json::from_str(&std::env::var("WOKE_LISTED").map_or_else(|_| include_str!("listed.json").into(), |f| std::fs::read_to_string(f).unwrap())).unwrap();
+    let w = World::load(Game::Poe2);
+    let (mut runes, mut raised) = (std::collections::BTreeSet::new(), 0);
+    let mut wrong = vec![];
+    for l in &all {
+        let Some(base) = w.bases.iter().find(|b| b.name == l.base) else { wrong.push(format!("no base {}", l.base)); continue };
+        let now = w.read(&l.text.replace("{class}", base.copy(82).lines().next().unwrap())).unwrap().unwrap();
+        let (i, what) = (&*now.item, format!("{} {} {}", l.rune, i_name(&l.text), l.base));
+        let got: Vec<i32> = i.mods.iter().map(|m| i.raise(m)).collect();
+        if got != l.raises || i.mods.iter().any(|m| m.more != 0) { wrong.push(format!("{what}: raised by {got:?}, not {:?}", l.raises)) }
+        raised += got.iter().filter(|x| **x > 0).count();
+        for m in i.mods.iter().filter(|m| m.data.is_none()) { wrong.push(format!("{what}: doesn't know {:?} {:?}", m.name, m.lines)) }
+        if i.opens().iter().any(|p| **p == *l.rune) {
+            runes.insert(l.rune.clone());
+            let pool = now.base.pool.opened(i);
+            if !pool.mods.iter().any(|m| m.pool.as_deref() == Some(&*l.rune)) { wrong.push(format!("{what}: its modifiers aren't among the others")) }
+        } else if !["Fire", "Cold", "Lightning", "Chaos"].contains(&&*l.rune) { wrong.push(format!("{what}: the rune isn't seen")) }
+        if let (Some(own), Some(has)) = (&base.weapon, &now.base.numbers.weapon) {
+            let (lo, hi) = (has.base.hit.0 - own.hit.0, has.base.hit.1 - own.hit.1);
+            if lo.abs() > 1. || hi.abs() > 1. { wrong.push(format!("{what}: base {:?}, not {:?}", has.base.hit, own.hit)) }
+        }
+    }
+    assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.join("\n"));
+    assert!(runes.len() == 6 && raised > 5, "{runes:?} {raised}");
+}
+fn i_name(text: &str) -> &str { text.lines().nth(2).unwrap_or("") }
+
+/// With a Homogenising omen only modifiers sharing a type with one on the item come, by the lists, the chances and the press;
+/// what came first of two doesn't count for the second.
+#[test]
+fn homogenising() {
+    use woke_craft::actions::omens;
+    use woke_craft::edits::{Comes, add_step};
+    use woke_craft::engine::outcome;
+    use woke_craft::rows::{Lock, State, mod_rows};
+    let w = World::load(Game::Poe2);
+    let now = w.white("Ruby Ring").unwrap();
+    let (pool, mut rnd) = (&now.base.pool, random(9));
+    let rare = CraftItem { rarity: Rarity::Rare, ..(*now.item).clone() };
+    let life = pool.mods.iter().find(|m| m.text.ends_with(" to maximum Life") && m.level <= 82).unwrap();
+    let item = (*add_step(&rare, life, &mut rnd, Comes::default()).item).clone();
+    let named = |names: &[&str]| omens(w.game).iter().filter(|o| names.contains(&o.name)).cloned().collect::<Vec<_>>();
+    let (alike, two) = (named(&["Omen of Homogenising Exaltation"]), named(&["Omen of Homogenising Exaltation", "Omen of Greater Exaltation"]));
+    let exalt = action(w.game, "exalt").unwrap();
+    let is_life = |m: &woke_craft::pool::CraftMod| pool.counts.is(m, "life");
+    for (omens, sum) in [(&alike, 1.), (&two, 2.)] {
+        let o = outcome(&item, pool, exalt, omens);
+        assert!(o.ok() && o.lines().flat_map(|l| &l.tiers).all(|t| is_life(&t.0)));
+        near(o.lines().flat_map(|l| &l.tiers).filter_map(|t| t.1).sum(), sum, 1e-9, "their chances");
+        let mut others = 0;
+        for r in Gen::BOTH.iter().flat_map(|g| mod_rows(&item, pool, *g, Some(&o))).filter(|r| r.state != State::On && r.state != State::Special && !r.tiers.iter().any(|t| is_life(&t.data))) {
+            assert!(r.chance.is_none() && r.state == State::Blocked, "{}", r.text);
+            others += (r.lock == Some(Lock::Other) && r.badge == "No shared type") as i32;
+        }
+        assert!(others > 10);
+        for _ in 0..200 { let got = press(&item, pool, exalt, omens, &mut rnd, &Extra::default()).unwrap().item; assert!(got.mods.len() == 1 + sum as usize && got.mods.iter().all(|m| is_life(m.data.as_ref().unwrap()))) }
+    }
+    // Nothing on it to match.
+    assert!(outcome(&rare, pool, exalt, &alike).why.is_some() && outcome(&rare, pool, exalt, &[]).ok());
+}
+/// An Aldur's rune turns what the item has into the same tier of the other element, once: what comes later stays as it came.
+#[test]
+fn aldurs_runes_turn_once() {
+    use woke_craft::edits::{Comes, add_step, rune_step, unsocket_step};
+    let w = World::load(Game::Poe2);
+    let sword = w.white(&w.bases.iter().find(|b| b.category == "One Hand Sword" && b.weapon.is_some()).unwrap().name).unwrap();
+    let (pool, mut rnd) = (&sword.base.pool, random(4));
+    let find = |end: &str| pool.mods.iter().filter(|m| m.text.starts_with("Adds ") && m.text.ends_with(end) && m.level <= 82).max_by_key(|m| m.level).unwrap();
+    let rare = CraftItem { rarity: Rarity::Rare, ..(*sword.item).clone() };
+    let fire = (*add_step(&rare, find(" Fire Damage"), &mut rnd, Comes { fractured: true, ..Comes::default() }).item).clone();
+    let physical = (*add_step(&fire, find(" Physical Damage"), &mut rnd, Comes::default()).item).clone();
+    let dps = |i: &CraftItem| sword.base.numbers.with(i, &woke_craft::numbers::stat_lines(i, &sword.runes)).weapon.unwrap();
+    for (rune, to) in [("Breath of Aldur", "Cold"), ("Ire of Aldur", "Lightning"), ("Betrayal of Aldur", "Chaos")] {
+        let Some(rune) = sword.runes.iter().find(|r| &*r.name == rune).filter(|r| r.effect.transform.get("Fire").is_some_and(|t| t == to)) else { panic!("{rune}: {:?}", sword.runes.iter().filter(|r| !r.effect.transform.is_empty()).map(|r| (&r.name, &r.effect.transform)).collect::<Vec<_>>()) };
+        let step = rune_step(&physical, pool, rune);
+        let [now, kept] = &step.item.mods[..] else { panic!() };
+        assert!(now.fractured && now.lines[0].to_lowercase().ends_with(&format!(" {} damage", to.to_lowercase())) && kept.lines == physical.mods[1].lines, "{:?}", now.lines);
+        assert!(step.note.contains(" is now ") && now.data.as_ref().unwrap().level > 60);
+        let (was, is) = (dps(&physical), dps(&step.item));
+        assert!(was.edps > 0. && was.cdps == 0. && if to == "Chaos" { is.cdps > 0. && is.edps == 0. } else { is.edps > 0. && is.cdps == 0. }, "{to}");
+        // Later ones stay, and the runes out leave it as it is.
+        let more = add_step(&step.item, find(" Fire Damage"), &mut rnd, Comes::default()).item;
+        assert!(more.mods[2].lines[0].ends_with(" Fire Damage"));
+        assert_eq!(unsocket_step(&step.item, 0).item.mods[0].lines, now.lines);
+    }
 }

@@ -43,7 +43,7 @@ pub fn weapon_stats<'a>(base: &Bare, mods: impl Iterator<Item = &'a str>, qualit
     let (mut phys, mut speed, mut inc_crit, mut flat_crit, mut none) = (0., 0., 0., 0., false);
     for l in mods {
         // Local on a weapon: no "to Attacks", no "to Spells".
-        if let Some(c) = re!(r"^Adds ([0-9]+(?:\.[0-9]+)?) to ([0-9]+(?:\.[0-9]+)?) (Physical|Fire|Cold|Lightning|Chaos) Damage$").captures(l) {
+        if let Some(c) = re!(r"^Adds ([0-9]+(?:\.[0-9]+)?) to ([0-9]+(?:\.[0-9]+)?) (Physical|Fire|Cold|Lightning|Chaos) [Dd]amage$").captures(l) {
             let was = added[Damage::of(&c[3]).expect("one of them") as usize].get_or_insert((0., 0.));
             *was = (was.0 + n(&c[1]), was.1 + n(&c[2]));
         } else if let Some(c) = re!(r"^([0-9]+(?:\.[0-9]+)?)% (increased|reduced) (Physical Damage|Attack Speed|Critical (?:Strike|Hit) Chance)$").captures(l) {

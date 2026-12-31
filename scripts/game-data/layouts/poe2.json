@@ -445,6 +445,14 @@
    ":any[]",
    "ReplacementType:key[]>EssenceReplacementType"
   ],
+  "Expedition2ElementalModConversions": [
+   "Id:string",
+   "Fire:key>Mods",
+   "Cold:key>Mods",
+   "Lightning:key>Mods",
+   "Chaos:key>Mods",
+   ":bool"
+  ],
   "Flasks": [
    "BaseItemType:key>BaseItemTypes",
    "Name:string",
