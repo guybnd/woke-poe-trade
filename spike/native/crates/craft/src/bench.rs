@@ -20,7 +20,7 @@ use crate::rail::{Place, grade_mark, graded, grades, place, places, told};
 use crate::read::Base;
 use crate::rows::{Columns, OTHERWORLDLY, Lock, ModRow, State, bone_rows, clashes, columns, essence_row_open, essences_for, lock_mark, lock_text, mod_rows, pool_rows, side_chance};
 use crate::runes::Rune;
-use crate::sim::{Blood, SURE, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
+use crate::sim::{Blood, SURE, can_socket, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
 use crate::special::SpecialData;
 use crate::weapon::implicit_lines;
 use std::sync::Arc;
@@ -28,7 +28,7 @@ use woke_base::names::by_name;
 
 /// What the two boxes show: the mods, the item's rolls, or what corrupting it can do.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum View { #[default] Mods, Rolls, Corrupting }
+pub enum View { #[default] Mods, Rolls, Corrupting, Sockets }
 impl View {
     /// Where a currency's work is seen.
     pub fn of(a: Option<&Action>) -> View { match a.map(|a| a.op) { Some(op) if lists_results(op) => View::Corrupting, Some(Op::Values) => View::Rolls, _ => View::Mods } }
@@ -81,7 +81,7 @@ pub struct WellDraw { pub three: Vec<Arc<crate::pool::CraftMod>>, /** How often 
 impl Bench {
     /// Whose a Well choice is: "Normal", "Otherworldly", its lord, or "Abyss".
     pub fn whose(&self, m: &Arc<crate::pool::CraftMod>) -> &'static str { if is_normal(&self.pool, std::slice::from_ref(m)) { "Normal" } else if self.pool.is_otherworldly(m) { OTHERWORLDLY } else { lord_of(m).unwrap_or("Abyss") } }
-    /// The most sockets it can be given: 3, or what its copy had.
+    /// The most sockets the game gives it: 3, or what its copy had. Craft adds more when asked to.
     pub fn most_sockets(&self) -> i32 { self.steps[0].item.sockets.max(crate::edits::MAX_SOCKETS) }
     pub fn numbers(&self, i: &CraftItem) -> Numbers { self.base.numbers.with(i, &stat_lines(i, &self.runes)) }
     pub fn stacked(&self) -> bool { self.item.rarity == Rarity::Unique }
@@ -134,6 +134,8 @@ pub struct Bench {
     pub free: Sides<i32>,
 
     pub view: View,
+    /// It can hold runes.
+    pub sockets: bool,
     pub lists: Sides<List>,
     pub bones: Sides<Vec<Row>>,
     /// What the crafting bench has.
@@ -222,7 +224,8 @@ impl Bench {
 
         let what = f.pick.as_ref().and_then(Pick::does);
         let rolls = roll_rows(i, what);
-        let view = match f.view { View::Corrupting if !op.is_some_and(lists_results) && !i.corrupted => View::Mods, View::Rolls if rolls.is_empty() => View::Mods, v => v };
+        let sockets = i.game == woke_core::Game::Poe2 && i.gone.is_none() && (i.sockets > 0 || (!runes.is_empty() && can_socket(&i.class)));
+        let view = match f.view { View::Corrupting if !op.is_some_and(lists_results) && !i.corrupted => View::Mods, View::Rolls if rolls.is_empty() => View::Mods, View::Sockets if !sockets => View::Mods, v => v };
 
         let rows = sides(|g| if stacked { vec![] } else { mod_rows(i, p, g, out.as_ref()) });
         let chance = sides(|g| if op == Some(Op::Bench) { None } else { match out.as_ref().filter(|o| o.ok()).and_then(|o| o.lands) { Some(l) => Some(l[g]).filter(|p| *p > 0.), None => side_chance(&rows[g]) } });
@@ -265,7 +268,8 @@ impl Bench {
             }
         };
         let lists = sides(list);
-        let mods = !stacked && view == View::Mods;
+        // A search from the sockets finds mods too.
+        let mods = !stacked && matches!(view, View::Mods | View::Sockets);
         // The lord an omen names for the bone in hand: only that one's mods are listed.
         let bone = f.pick.as_ref().filter(|x| f.held && x.action.op == Op::Desecrate);
         let lord = bone.and_then(|x| x.omens.iter().find_map(|o| o.lord));
@@ -372,7 +376,7 @@ impl Bench {
             anoint: takes_anoint(&i.class).then(|| Anoint { recipes: f.recipes, refusal: refusal(i) }),
             essences: if grid { essences } else { vec![] },
             before: f.before, base: f.base.clone(), held: f.held, pick: f.pick, outcome: out,
-            view, lists, bones, crafts, unlocked, rolls, grade, rail, lit, focus, narrow, well, essence_icon, emotions, runes, pool, item,
+            view, sockets, lists, bones, crafts, unlocked, rolls, grade, rail, lit, focus, narrow, well, essence_icon, emotions, runes, pool, item,
         }
     }
 }

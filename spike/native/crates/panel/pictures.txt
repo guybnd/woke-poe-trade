@@ -167,3 +167,7 @@ p2-tip-scale-added-alt | poe2 | poe2/RareRingResLife | 900 | tooltip | outside |
 p2-tip-scale-asked | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana | ask-tier=T3 maximum Mana
 p2-tip-scale-alt-asked | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana | ask-tier=T3 maximum Mana | alt | hover=maximum Mana
 p2-tip-scale-past | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | click=maximum Mana | least=maximum Mana
+# A unique on more than one base, and the list of them.
+p2-unique-base | poe2 | poe2/UniqueBriskwrapCorrupted3Sockets | 700 | tooltip | base-pick=Runemastered Rhoahide Coat | base-box
+p2-unique-base-usual | poe2 | poe2/UniqueBriskwrapCorrupted3Sockets | 800 | base-box
+p1-unique-base | poe1 | items/unique-grand-spectrum-endurance | 500 | tooltip | base-box

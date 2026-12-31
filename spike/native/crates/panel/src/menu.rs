@@ -152,6 +152,8 @@ impl Panel {
             ("shut-box", _) => { self.shut_pop(window, cx); }
             ("ticks-box", _) => self.open_pop(super::tooltip::Pop::Ticks, window, cx),
             ("untick", _) => self.tick_box(cx),
+            ("base-box", _) => self.open_pop(super::tooltip::Pop::Bases, window, cx),
+            ("base-pick", _) => if let Some(b) = self.unique_bases().and_then(|l| l.into_iter().find(|b| b.name == text)) { self.pick_unique_base(&b, cx) },
             ("rarity-box", _) => self.open_pop(super::tooltip::Pop::Rarity, window, cx),
             ("click" | "only" | "not", Some(id)) => self.click(id, keys, cx),
             ("fold", Some(id)) => self.edit(cx, |p| p.fold_group(id)),

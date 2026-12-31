@@ -130,6 +130,8 @@ fn wrong(p: &Picture, part: Rect, size: (i32, i32), skip_over: bool) -> (usize, 
     }
     (n, most)
 }
+/// How far two pictures' colours are apart, on average.
+fn apart(a: &Picture, b: &Picture) -> f64 { a.data.iter().zip(&b.data).map(|(a, b)| a.abs_diff(*b) as f64).sum::<f64>() / a.data.len().max(1) as f64 }
 fn pink(p: &Picture) -> usize { p.data.as_chunks::<4>().0.iter().filter(|q| q[..3] == PINK).count() }
 
 fn times(hwnd: isize, way: Way, what: &str, part: Rect) {
@@ -177,11 +179,34 @@ fn all_ways() {
         let hwnd = unsafe { FindWindowW(None, &HSTRING::from(title.as_str())) }.expect("no window with that title").0 as isize;
         let (w, h) = inside(hwnd);
         println!("REAL {title:?}, inside {w}x{h}, dpi {}", unsafe { GetDpiForWindow(HWND(hwnd as _)) });
+        // One way alone, as a scan looks: for the player to feel. WOKE_ONLY=Gdi, for 30 s.
+        if let Ok(only) = std::env::var("WOKE_ONLY") {
+            let way = WAYS.into_iter().find(|w| format!("{w:?}") == only).expect("Window, Desktop or Gdi");
+            let (mut g, mut took, mut fails, from) = (Grab::by(hwnd, &[way]), vec![], 0, Instant::now());
+            while ms(from) < 30_000. {
+                let at = Instant::now();
+                match g.shot(Rect { x: 0, y: 0, w, h }) { Ok(_) => took.push(ms(at)), Err(_) => fails += 1 }
+                std::thread::sleep(Duration::from_millis(400).saturating_sub(at.elapsed()));
+            }
+            println!("ONLY {way:?}, whole window every 400 ms for 30 s: first {:.1}, {}, failed {fails}", took.first().unwrap_or(&0.), line(took.clone()));
+            return;
+        }
         let part = Rect { x: w * 27 / 1000, y: h * 142 / 1000, w: w * 26 / 100, h: h / 2 };
         for way in WAYS {
             times(hwnd, way, "whole window", Rect { x: 0, y: 0, w, h });
             times(hwnd, way, "a panel's place", part);
             println!("REAL {way:?}: {}", Grab::by(hwnd, &[way]).shot(part).map_or_else(|e| e, |p| if blank(&p) { "BLANK".into() } else { "a picture".into() }));
+        }
+        // Against today's picture of the same moment. The game moves and our overlay may be over it, so never quite 0.
+        for way in WAYS {
+            let (mut g, mut today) = (Grab::by(hwnd, &[way]), Grab::by(hwnd, &[Way::Gdi]));
+            let all = Rect { x: 0, y: 0, w, h };
+            let mean = g.shot(all).map(|p| [0, 1, 2].map(|c| p.data.iter().skip(c).step_by(4).map(|v| *v as u64).sum::<u64>() * 4 / p.data.len() as u64));
+            let (was, from) = (cpu(), Instant::now());
+            while ms(from) < 4000. { let _ = g.shot(all); std::thread::sleep(Duration::from_millis(400)) }
+            println!("LOOK {way:?}: average colour (blue, green, red) {mean:?} | a look every 400 ms: CPU {:.1}% of a core", (cpu() - was) / ms(from) * 100.);
+            let off = (0..5).filter_map(|_| { std::thread::sleep(Duration::from_millis(200)); Some(apart(&g.shot(all).ok()?, &today.shot(all).ok()?)) }).collect();
+            println!("SAME {way:?} against Gdi, colours apart on average (of 255): {}", line(off));
         }
         let mut g = Grab::new(hwnd);
         let _ = g.shot(part);

@@ -722,6 +722,17 @@
    "show": false
   },
   {
+   "id": "craft-sockets-tab",
+   "since": "2.0.9",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: runes have a Sockets tab, and the search finds them. Click a socket on the item to change its rune",
+   "show": false
+  },
+  {
    "id": "fewer-ticks",
    "since": "2.0.9",
    "games": [
@@ -732,6 +743,19 @@
    "topic": "Prices & search",
    "name": "Price check",
    "note": "New: rares open with only the obvious mods ticked, and the gear in the window sets which",
+   "show": false
+  },
+  {
+   "id": "price-check-unique-base",
+   "since": "2.0.9",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: press a unique's base to search another, such as normal instead of Runemastered",
    "show": false
   },
   {

@@ -1,7 +1,7 @@
 //! The number tiles over the list: DPS and its damage types, defences, and the
 //! chips for runes, sockets and a granted skill.
 use super::dps::{ADDS_CHAOS, Split, roll_fill, weapon_dps};
-use crate::filters::types::{Fold, FilterOrGroup, FilterTag, Range, StatFilter};
+use crate::filters::types::{Fold, FilterOrGroup, FilterTag, Origin, Range, StatFilter};
 use woke_core::parser::item::ParsedItem;
 use woke_core::parser::modifiers::ModifierType as T;
 use woke_core::parser::q20::trade_max_quality;
@@ -262,7 +262,7 @@ pub fn chip(f: &StatFilter) -> Chip {
         return Chip { kind: "Skill", full: format!("Grants Skill: Level {n} {name}"), num: n, item_tip: f.item_tip.clone() };
     }
     let full = if f.roll.is_some() { f.text.replacen('#', &n, 1) } else { f.text.clone() };
-    let kind = if f.not && !f.disabled { "Not" } else if f.tag == FilterTag::Type(T::Enchant) { "Rune" } else { "" };
+    let kind = if f.not && !f.disabled { "Not" } else if f.origin == Some(Origin::Rune) { "Rune" } else { "" };
     Chip { kind, num: line_number(&full).into(), full, item_tip: None }
 }
 

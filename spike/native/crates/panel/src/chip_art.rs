@@ -4,6 +4,7 @@ use super::Panel;
 use gpui::{AnyElement, Bounds, Context, Pixels, anchored, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
 use std::rc::Rc;
+use woke_price::filters::types::Origin;
 use woke_price::RowId;
 use woke_price::actions::runes;
 use woke_price::look::tiles::{self, Chip};
@@ -18,7 +19,7 @@ impl Panel {
         self.extras.rune_names.clear();
         if !self.data.is_poe2() { return }
         let rows: Vec<(RowId, String, Option<f64>)> = self.stats().iter().map(|s| s.head())
-            .filter(|r| matches!(tiles::chip(r).kind, "Rune" | "Not")).map(|r| (r.id, r.stat_ref.clone(), r.roll.as_ref().map(|r| r.value))).collect();
+            .filter(|r| r.origin == Some(Origin::Rune)).map(|r| (r.id, r.stat_ref.clone(), r.roll.as_ref().map(|r| r.value))).collect();
         if rows.is_empty() { return }
         let (data, item) = (self.data.clone(), self.item.clone());
         let read = cx.background_spawn(async move {

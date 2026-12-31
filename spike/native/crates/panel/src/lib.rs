@@ -36,6 +36,7 @@ mod map_board;
 mod map_strip;
 mod cluster;
 mod magic_menu;
+mod unique_base;
 mod maps;
 pub use maps::{mod_tip, rating_box};
 mod menu;
@@ -264,7 +265,9 @@ pub struct Panel {
     lists: bool,
     unid: Option<unid::Picker>,
     /// The identified copy, set aside while its unidentified one is searched.
-    identified: Option<Box<(Arc<ParsedItem>, Presets)>>,
+    identified: Option<Box<(Arc<ParsedItem>, Presets, Option<unique_base::Swapped>)>>,
+    /// The copied unique, while it is searched on another base.
+    swapped: Option<unique_base::Swapped>,
     art: Option<ArtLook>,
     saved: Option<SavedPrices>,
     tour: tour::Guide,
@@ -292,7 +295,7 @@ impl Panel {
         let mut check = check;
         let plain = maps::one_search(&check.item, &mut check.presets);
         let mut panel = Panel {
-            frame, shelf: None, log: Default::default(), past: Default::default(), listed: Default::default(), lists: false, unid: None, identified: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
+            frame, shelf: None, log: Default::default(), past: Default::default(), listed: Default::default(), lists: false, unid: None, identified: None, swapped: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, by_value: None, changes: Default::default(), widened: 0, offers_mine: Default::default(),
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(), typed: None,

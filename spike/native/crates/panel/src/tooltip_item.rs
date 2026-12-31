@@ -226,6 +226,7 @@ impl Panel {
         }
         if let Some(kind) = self.tablet_word(cx) { out.push(kind); return out }
         if let Some(words) = self.tier_words(&base, window, cx) { out.extend(words); return out }
+        if let Some(bases) = self.opens_bases(word("unique-base", self.swapped.is_some()), cx) { out.push(bases); return out }
         let class = self.item.category.as_ref().map(|c| c.as_str().to_owned()).unwrap_or_default();
         let scopes = self.scopes();
         if !scopes.contains(&Scope::Any) || self.item.rarity == Some(ItemRarity::Unique) { out.push(div().px(px(4.)).child(base).into_any_element()); return out }

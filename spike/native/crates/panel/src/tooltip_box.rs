@@ -43,6 +43,7 @@ impl Panel {
             Pop::Ticks => (self.ticks_pop(cx), 290.),
             Pop::Farms => (self.farms_pop(cx), 190.),
             Pop::Tablets => (self.tablets_pop(cx), 170.),
+            Pop::Bases => (self.bases_pop(cx), 310.),
             Pop::Kind(g) => (self.group_kinds(g, cx), 250.),
             // It stands in the page, under the bar.
             Pop::Add => return None,

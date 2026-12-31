@@ -1,9 +1,12 @@
 //! Takes changes to a check back: the last one, or all of them.
 use super::edits::Tick;
 use super::Panel;
+use super::unique_base::Swapped;
 use gpui::Context;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+use woke_core::ParsedItem;
 use woke_price::actions::Edits;
 use woke_price::filters::types::ItemFilters;
 use woke_price::maps::{strip, tablet, valdo};
@@ -22,6 +25,9 @@ struct Asks { preset: &'static str, filters: ItemFilters, stats: String }
 struct Kept {
     asks: Asks,
     presets: Presets,
+    /// A unique can be searched on another base than the copied one.
+    item: Arc<ParsedItem>,
+    swapped: Option<Swapped>,
     edits: Edits,
     by_value: Option<Vec<Tick>>,
     raw: Option<HashMap<RowId, [super::tooltip::Ends; 2]>>,
@@ -48,7 +54,7 @@ impl Panel {
         let p = self.preset();
         let asks = Asks { preset: self.presets.active, filters: ItemFilters { picker: None, ..p.filters.clone() }, stats: format!("{:?}", p.stats) };
         Kept {
-            asks, presets: self.presets.clone(), edits: self.edits.clone(), by_value: self.by_value.clone(), raw: self.tooltip.raw.clone(), gone: self.tooltip.gone.clone(),
+            asks, presets: self.presets.clone(), item: self.item.clone(), swapped: self.swapped.clone(), edits: self.edits.clone(), by_value: self.by_value.clone(), raw: self.tooltip.raw.clone(), gone: self.tooltip.gone.clone(),
             tablet_was: self.tooltip.tablet_was.clone(), strips: (self.maps.strip.clone(), self.maps.tablet.clone(), self.maps.valdo.clone()),
         }
     }
@@ -103,6 +109,8 @@ impl Panel {
         self.put_kept(first, cx);
     }
     fn put_kept(&mut self, to: Kept, cx: &mut Context<Self>) {
+        let base = !Arc::ptr_eq(&to.item, &self.item);
+        (self.item, self.swapped) = (to.item, to.swapped);
         let other = to.presets.active != self.presets.active;
         self.shut_menu();
         self.boxes.clear();
@@ -113,6 +121,7 @@ impl Panel {
         if other { self.ceilings = self.start_ceilings(); self.league_follows(cx) }
         let ends = self.changes.ends.take();
         self.changed(cx);
+        if base { self.priced_anew(cx) }
         self.changes.last = None;
         self.changes.ends = ends.map(|mut e| { e.1 = self.kept_now(); e });
         self.search_after_clicks(cx);

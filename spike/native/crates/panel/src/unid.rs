@@ -135,7 +135,7 @@ impl Panel {
         let it = self.item.clone();
         // The copy that was set aside, as it was ticked.
         if let Some(own) = self.identified.take() {
-            if self.start_over((*own.0).clone(), cx) { self.presets = own.1; self.changed(cx) }
+            if self.start_over((*own.0).clone(), cx) { (self.presets, self.swapped) = (own.1, own.2); self.changed(cx) }
             return;
         }
         let Some(off) = self.preset().filters.unidentified.map(|u| u.disabled) else { return };
@@ -160,7 +160,7 @@ impl Panel {
     }
     /// The same unique unidentified: its rolls say nothing there, so none is asked for.
     pub(crate) fn as_it_drops(&mut self, cx: &mut Context<Self>) {
-        let own = Box::new((self.item.clone(), self.presets.clone()));
+        let own = Box::new((self.item.clone(), self.presets.clone(), self.swapped.clone()));
         let made = ParsedItem { is_unidentified: true, unid_unticked: false, ..virtual_unique(&self.data, &self.item.info, None, false) };
         if self.start_over(made, cx) { self.identified = Some(own) }
     }
