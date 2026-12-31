@@ -1,0 +1,1 @@
+- Price check, item tooltip style: the tier buttons under a number's slider now go the same way as the slider, with the highest numbers on the right, and fill the whole width.

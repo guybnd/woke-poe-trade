@@ -60,6 +60,8 @@ fn the_slider_drags_and_scrolls(cx: &mut TestAppContext) {
         click(&mut o, m.center(), MouseButton::Left);
         let track = place(&mut o, "tip-track");
         let r = o.panel.update(o.cx, |p, _| p.reach_of(LineId::Row(id)).unwrap());
+        let tiles: Vec<_> = { let mut t = r.tiers.clone(); t.sort_by(|a, b| a.min.total_cmp(&b.min)); t }.iter().map(|t| place(&mut o, &format!("tip-tier-pick-{}", t.tier))).collect();
+        assert!(tiles.windows(2).all(|t| t[1].left() > t[0].left() || t[1].top() > t[0].top()), "{game:?}: the tiers go the slider's way, the most on the right");
         let at = |v: f64| point(track.left() + track.size.width * r.at(v) as f32, track.center().y);
         let from = at(min(&o, id).unwrap());
         let to = point(track.left() + track.size.width * 0.6, from.y + px(3.));
