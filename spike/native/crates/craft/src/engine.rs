@@ -63,9 +63,12 @@ pub fn spread_text(all: &[(usize, f64)]) -> String {
 /// The highest level of the random mods beside a PoE 1 essence's own: "Properties restricted to level 60 and below".
 pub fn essence_cap(name: &str) -> Option<i32> { [("Whispering ", 35), ("Muttering ", 45), ("Weeping ", 60), ("Wailing ", 75)].iter().find(|x| name.starts_with(x.0)).map(|x| x.1) }
 /// The item's room at this rarity, with what a rune gives and its base gives or takes.
-pub fn limits(item: &CraftItem, rarity: Rarity) -> Sides<i32> {
+pub fn limits(item: &CraftItem, rarity: Rarity) -> Sides<i32> { limits_with(item, rarity, &item.mods) }
+/// The same with only these of its mods: what one gives goes with it.
+fn limits_with<'a>(item: &'a CraftItem, rarity: Rarity, mods: impl IntoIterator<Item = &'a ItemMod>) -> Sides<i32> {
     let mut l = limits_of(rarity, item.kind.as_deref());
-    let more = |g| [item.extra, item.base_room].into_iter().flatten().map(|x| x[g]).sum::<i32>();
+    let extra = item.extra_with(mods);
+    let more = |g| extra[g] + item.base_room.map_or(0, |x| x[g]);
     for g in Gen::BOTH { if l[g] != 0 { l[g] = (l[g] + more(g)).max(0) } }
     l
 }
@@ -273,7 +276,7 @@ fn followed(item: &CraftItem, pool: &ModPool, a: &Action, rarity: Rarity, want: 
     let mut sum = 0.;
     for (stay, how, come) in &starts {
         let f = Filter { blocks: blocks_on(item, stay.iter().copied()), ..all.clone() };
-        let (first, most) = (room(stay.iter().copied(), limits), come.iter().map(|c| c.0).max().unwrap_or(0));
+        let (first, most) = (room(stay.iter().copied(), limits_with(item, rarity, stay.iter().copied())), come.iter().map(|c| c.0).max().unwrap_or(0));
         for _ in 0..times {
             let (mut s, mut missed) = (first.clone(), vec![1.]);
             for k in 0..most {
@@ -293,9 +296,10 @@ fn followed(item: &CraftItem, pool: &ModPool, a: &Action, rarity: Rarity, want: 
 /// Ladders, most likely first; those of no known weight have no chance.
 pub fn lines_of<'a>(all: impl Iterator<Item = (&'a Arc<CraftMod>, Option<f64>)>) -> Sides<Vec<AddLine>> {
     let mut groups: Vec<AddLine> = vec![];
-    let mut by: HashMap<(Gen, &Str, &Str), usize> = HashMap::new();
+    // A rune's mod can read as the item's own (Marksman's Critical Hit Chance): each has its own tiers.
+    let mut by: HashMap<(Gen, &Str, &Str, Option<&Str>), usize> = HashMap::new();
     for (m, p) in all {
-        let at = *by.entry((m.side, &m.family, &m.words)).or_insert_with(|| {
+        let at = *by.entry((m.side, &m.family, &m.words, m.pool.as_ref())).or_insert_with(|| {
             groups.push(AddLine { side: m.side, family: m.family.clone(), text: m.text.clone(), words: m.words.clone(), best: m.tier, worst: m.tier, chance: None, tiers: vec![] });
             groups.len() - 1
         });
@@ -523,10 +527,11 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
         Op::Swap => {
             o.destructive = true;
             if removable(item, omens).is_empty() { return o.refuse("No modifier it can remove.") }
+            let rarity = o.rarity;
             // What the item is with these gone. A side omen limits what goes, not what comes (sim.rs leaves it off the add).
             let after = |gone: &[usize]| {
                 let rest: Vec<&ItemMod> = item.mods.iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|m| m.1).collect();
-                (room(rest.iter().copied(), limits), Filter { side: None, blocks: blocks_on(item, rest), ..f.clone() })
+                (room(rest.iter().copied(), limits_with(item, rarity, rest.iter().copied())), Filter { side: None, blocks: blocks_on(item, rest), ..f.clone() })
             };
             let n = action.count.unwrap_or(1);
             // Harvest's leaves room for the one it adds.
@@ -784,11 +789,10 @@ fn is_emotion_mod(m: &ItemMod, add: &Essence) -> bool {
 /// The mods a Liquid Emotion can take and what each lets it add: the added mod needs room on its
 /// side once the other is gone, and no mod of its family left.
 pub fn emotion_pairs<'e>(item: &CraftItem, emotion: &'e Essence) -> Vec<(usize, &'e Essence)> {
-    let limits = limits(item, Rarity::Rare);
     let mut out = vec![];
     for gone in removable(item, &[]) {
         let rest = || item.mods.iter().enumerate().filter(move |(i, _)| *i != gone).map(|m| m.1);
-        let s = room(rest().collect::<Vec<_>>(), limits);
+        let s = room(rest().collect::<Vec<_>>(), limits_with(item, Rarity::Rare, rest()));
         for add in std::iter::once(emotion).chain(emotion.alts()) {
             if s.free[add.side] > 0 && !rest().any(|m| is_emotion_mod(m, add)) && !s.has(&pool::parts(&add.family)) { out.push((gone, add)) }
         }
@@ -818,7 +822,7 @@ fn emotion_outcome(mut o: Outcome, item: &CraftItem, emotion: &Essence) -> Outco
 /// or one whose text no orb rolls on this kind of item.
 pub fn has_essence_mod(item: &CraftItem, pool: &ModPool) -> bool {
     let of = |is: &dyn Fn(&Essence) -> bool| pool.essences.iter().any(is);
-    item.mods.iter().filter_map(|m| m.data.as_ref()).any(|d| of(&|e| e.essence == d.name) || (of(&|e| e.words == d.words) && !pool.mods.iter().any(|m| m.words == d.words)))
+    item.mods.iter().filter_map(|m| m.data.as_ref()).any(|d| of(&|e| e.essence == d.name) || (of(&|e| e.words == d.words) && d.pool.is_none() && !pool.mods.iter().any(|m| m.words == d.words && m.pool.is_none())))
 }
 /// The sides an essence's mod can go on with these mods on the item: a free slot there and no mod of its family.
 pub fn essence_sides<'a>(mods: impl IntoIterator<Item = &'a ItemMod> + Clone, limits: Sides<i32>, e: &Essence) -> Vec<Gen> {
@@ -851,7 +855,7 @@ pub fn essence_outcome(item: &CraftItem, pool: &ModPool, e: &Essence, action: &A
             let out = removable(item, omens);
             if out.is_empty() { return o.refuse("No modifier it can remove.") }
             // Its mod must fit once one is gone. Craft takes only such a removal, each as likely.
-            let fits: Vec<usize> = out.into_iter().filter(|&r| !essence_sides(item.mods.iter().enumerate().filter(move |(i, _)| *i != r).map(|m| m.1), limits, e).is_empty()).collect();
+            let fits: Vec<usize> = out.into_iter().filter(|&r| !essence_sides(item.mods.iter().enumerate().filter(move |(i, _)| *i != r).map(|m| m.1), limits_with(item, Rarity::Rare, item.mods.iter().enumerate().filter(|(i, _)| *i != r).map(|m| m.1)), e).is_empty()).collect();
             if fits.is_empty() { return o.refuse(format!("No room for its {}.", either(" or ", ""))) }
             o.removes = each_as_likely(&fits);
             o.notes.push("Removes a random modifier, then adds the guaranteed one.".into());

@@ -651,9 +651,9 @@ fn only_a_rares() {
     let mut giver = plain[0].clone();
     giver.lines = vec!["+1 Suffix Modifier allowed".into()];
     let last = item.mods.last().unwrap().clone();
-    let full = woke_craft::item::CraftItem { extra: woke_craft::item::room_in(&giver.lines), fractured: false, ..item.with(vec![giver, last.clone(), last.clone(), last.clone(), last]) };
+    let full = woke_craft::item::CraftItem { fractured: false, ..item.with(vec![giver, last.clone(), last.clone(), last.clone(), last]) };
     let step = mod_step(&full, 0, &ModEdit::Remove, &mut || 0.5);
-    assert_eq!((step.item.mods.len(), step.item.extra), (3, None));
+    assert_eq!((step.item.mods.len(), step.item.extra()), (3, Default::default()));
     assert!(step.note.contains("no room for"), "{}", step.note);
     // An Upgrading Forgemark goes, its mod stays; a Forgemark that is a mod itself goes.
     let marked = |kind| Some(Marked { kind, grade: None, min_level: None, vial: None });

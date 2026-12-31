@@ -4,7 +4,7 @@ use crate::engine::INFUSED;
 use crate::Random;
 use crate::anoint::Recipe;
 use crate::engine::rarity_for;
-use crate::item::{CraftItem, ItemMod, Rarity, less, room_in};
+use crate::item::{CraftItem, ItemMod, Rarity, room_in};
 use crate::metamods::implicit_blocks;
 use crate::pool::{CraftMod, ModPool};
 use crate::rolls::set_roll;
@@ -38,7 +38,7 @@ pub fn base_step(i: &CraftItem, white: &CraftItem, pool: &ModPool, implicits: Op
     let mut next = CraftItem { base: base.clone(), class: white.class.clone(), kind: white.kind.clone(), cannot_roll: white.cannot_roll.clone(), base_room: white.base_room, implicit_rolls: white.implicit_rolls.clone(), ..i.changed(mods) };
     if i.name == i.base { next.name = base.clone() }
     // Another kind of gear: its runes stay behind, with the room they gave.
-    if white.class != i.class { next.extra = room_in(next.mods.iter().flat_map(|m| &m.lines)); next.runes = vec![]; next.rune_lines = vec![]; next.rune_sockets = None; next.sockets = 0; next.anoints = vec![] }
+    if white.class != i.class { next.runes = vec![]; next.rune_gives = vec![]; next.rune_lines = vec![]; next.rune_sockets = None; next.sockets = 0; next.anoints = vec![]; next = fit_quality(i, next) }
     // A catalyst's quality stays only where one goes, and a ring has no other.
     if next.catalyst.is_some() && next.takes_catalysts() {
         // A Breach Ring takes more than another.
@@ -113,7 +113,7 @@ pub fn mod_step(i: &CraftItem, at: usize, how: &ModEdit, rnd: Random) -> Step {
 /// One mod off, and those past the room it gave.
 fn taken_off(i: &CraftItem, at: usize) -> Step {
     let next = i.changed(i.pick(|n| n != at));
-    let (next, gone) = if next.extra == i.extra { (next, vec![]) } else { fit_room(next) };
+    let (next, gone) = if next.extra() == i.extra() { (next, vec![]) } else { fit_room(next) };
     step(next, "Remove", format!("Removed {}{}", text(&i.mods[at]), no_room(&gone)))
 }
 /// Taken off from its row in the lists.
@@ -157,7 +157,7 @@ pub fn replace_step(i: &CraftItem, at: usize, data: &Arc<CraftMod>, rnd: Random,
     let was = std::mem::replace(&mut mods[at], m.clone());
     let mut next = i.changed(mods);
     next.fractured |= m.fractured;
-    let (next, gone) = if next.extra == i.extra { (next, vec![]) } else { fit_room(next) };
+    let (next, gone) = if next.extra() == i.extra() { (next, vec![]) } else { fit_room(next) };
     let cost = if comes.crafted { data.cost.clone() } else { vec![] };
     Step { odds: PICKED.into(), used: cost.first().map(|c| c.1.clone()), cost, ..step(next, "Replace", format!("Replaced {} with {}{}", text(&was), text(&m), no_room(&gone))) }
 }
@@ -182,6 +182,11 @@ pub fn reset_step(was: &CraftItem, clean: &CraftItem, r: Rarity) -> Step {
     s
 }
 
+/// A rune that let it have more quality is out: what an Infuser can still have given stays.
+fn fit_quality(was: &CraftItem, mut i: CraftItem) -> CraftItem {
+    if i.top_quality() < was.top_quality() { i.quality = i.quality.min(i.top_quality() + INFUSED) }
+    i
+}
 /// A rune that gave room is out: the mods past it go too, last first.
 fn fit_room(i: CraftItem) -> (CraftItem, Vec<ItemMod>) {
     if i.rarity == Rarity::Unique { return (i, vec![]) }
@@ -194,21 +199,21 @@ pub fn socket_step(i: &CraftItem, by: i32) -> Step { step(CraftItem { sockets: i
 /// A rune in, with a socket for it when none is free.
 pub fn rune_step(i: &CraftItem, r: &Rune) -> Step {
     let more = free_sockets(i) == 0;
-    let item = socket(&CraftItem { sockets: i.sockets + more as i32, ..i.clone() }, &r.name, r.effect.extra);
+    let item = socket(&CraftItem { sockets: i.sockets + more as i32, ..i.clone() }, r);
     let note = format!("Socketed {}{}: {}", r.name, if more { " in a new socket" } else { "" }, r.lines.join(" / "));
     Step { odds: "A rune always gives this".into(), used: Some(r.name.clone()), ..step(item, "Rune", note) }
 }
-/// One rune out, by its place. `r`: what it gives.
-pub fn unsocket_step(i: &CraftItem, at: usize, r: Option<&Rune>) -> Step {
+/// One rune out, by its place.
+pub fn unsocket_step(i: &CraftItem, at: usize) -> Step {
     let mut next = i.clone();
     let name = next.runes.remove(at);
-    next.extra = less(i.extra, r.and_then(|r| r.effect.extra));
-    let (item, gone) = fit_room(next);
+    next.rune_gives.remove(at);
+    let (item, gone) = fit_room(fit_quality(i, next));
     step(item, "Rune out", format!("Took out {name}{}", no_room(&gone)))
 }
 /// The runes a copy came with, all at once: it doesn't say which they are.
 pub fn empty_sockets_step(i: &CraftItem) -> Step {
-    let (item, gone) = fit_room(CraftItem { rune_lines: vec![], rune_sockets: None, extra: less(i.extra, room_in(&i.rune_lines)), ..i.clone() });
+    let (item, gone) = fit_room(fit_quality(i, CraftItem { rune_lines: vec![], rune_sockets: None, ..i.clone() }));
     step(item, "Runes out", format!("Took out its runes: {}{}", i.rune_lines.join(" / "), no_room(&gone)))
 }
 

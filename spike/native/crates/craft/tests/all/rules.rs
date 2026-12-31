@@ -121,3 +121,100 @@ fn poe2() {
     let (all, by) = became(&["Headhunter".into(), "Another".into()]);
     assert!(all < 0.05 && by[0] < 0.01);
 }
+
+/// A rune that unlocks modifiers puts them among the item's own, one pool, for each such rune the game has: socketed
+/// here or on the copy. Without it they stay apart.
+#[test]
+fn runes_open_their_modifiers() {
+    use std::sync::Arc;
+    use woke_craft::edits::{Comes, add_step, base_step, rune_step, unsocket_step};
+    use woke_craft::engine::outcome;
+    use woke_craft::rows::{State, mod_rows, pool_rows};
+    let w = World::load(Game::Poe2);
+    let (mut rnd, mut seen) = (random(3), std::collections::BTreeSet::new());
+    for kind in ["Gloves", "Boots", "Helmet", "Body Armour", "Bow", "Two Hand Mace", "Wand", "Talisman"] {
+        let now = w.white(&w.bases.iter().find(|b| b.category == kind).unwrap().name).unwrap();
+        let white = CraftItem { rarity: Rarity::Rare, ..(*now.item).clone() };
+        assert!(Arc::ptr_eq(&now.base.pool, &now.base.pool.opened(&white)), "{kind}: nothing in it");
+        for rune in now.runes.iter().filter(|r| r.effect.unlocks.is_some()) {
+            let name = rune.effect.unlocks.clone().unwrap();
+            seen.insert(rune.name.to_string());
+            let had = now.base.pool.unlocked.iter().filter(|m| m.pool.as_ref() == Some(&name)).count();
+            assert!(had > 0, "{kind}: {name}");
+            let item = (*rune_step(&white, rune).item).clone();
+            let pool = now.base.pool.opened(&item);
+            assert_eq!(pool.mods.len(), now.base.pool.mods.len() + had, "{kind}: {name}");
+            // The same from a copy, which has only the rune's line.
+            let copied = CraftItem { rune_lines: rune.lines.clone(), ..white.clone() };
+            assert_eq!(now.base.pool.opened(&copied).mods.len(), pool.mods.len());
+            assert!(!Gen::BOTH.iter().any(|g| pool_rows(&item, &pool, *g).iter().any(|p| p.0 == name)), "{kind}: {name} is still apart");
+            // Every chance of the one pool adds up, by the lists and by an Exalted Orb, and they come as often as they say.
+            let rows: Vec<_> = Gen::BOTH.iter().flat_map(|g| mod_rows(&item, &pool, *g, None)).collect();
+            near(rows.iter().filter_map(|r| r.chance).sum(), 1., 1e-9, kind);
+            let keys: std::collections::HashSet<_> = rows.iter().map(|r| &r.key).collect();
+            assert_eq!(keys.len(), rows.len(), "{kind}: a row twice");
+            let ours = |m: &woke_craft::pool::CraftMod| m.pool.as_ref() == Some(&name);
+            assert!(rows.iter().any(|r| r.state == State::Can && ours(&r.tiers[0].data)));
+            let exalt = action(w.game, "exalt").unwrap();
+            let odds: f64 = outcome(&item, &pool, exalt, &[]).lines().flat_map(|l| &l.tiers).filter(|t| ours(&t.0)).filter_map(|t| t.1).sum();
+            assert!(odds > 0.01 && odds < 0.5, "{kind}: {odds}");
+            let came = (0..1500).filter(|_| press(&item, &pool, exalt, &[], &mut rnd, &Extra::default()).unwrap().item.mods[0].data.as_ref().is_some_and(|m| ours(m))).count();
+            near(came as f64 / 1500., odds, 0.045, kind);
+            // Out again: apart again, and what it brought stays on the item.
+            let on = add_step(&item, pool.mods.iter().find(|m| ours(m)).unwrap(), &mut rnd, Comes::default()).item;
+            let out = unsocket_step(&on, 0).item;
+            let shut = now.base.pool.opened(&out);
+            assert!(Arc::ptr_eq(&shut, &now.base.pool) && out.mods.len() == 1);
+            assert!(Gen::BOTH.iter().flat_map(|g| pool_rows(&out, &shut, *g)).flat_map(|p| p.1).any(|r| r.state == State::On));
+            // Another kind of gear leaves the rune behind.
+            let ring = w.white("Ruby Ring").unwrap();
+            assert!(base_step(&item, &ring.item, &ring.base.pool, None).item.opens().is_empty());
+        }
+    }
+    assert_eq!(seen.len(), 6, "{seen:?}");
+    // PoE 1 has none.
+    let one = World::load(Game::Poe1);
+    assert!(one.file.kinds().all(|k| woke_craft::pool::ModPool::new(k, &one.file).unlocked.is_empty()));
+}
+/// A rune in a mace sets its most quality, and a jewel's room goes with the modifier that gave it, by a currency too.
+#[test]
+fn what_is_on_it_counts() {
+    use woke_craft::edits::{Comes, rune_step};
+    let w = World::load(Game::Poe2);
+    let mace = w.white(&w.bases.iter().find(|b| b.category == "One Hand Mace").unwrap().name).unwrap();
+    let grit = mace.runes.iter().find(|r| r.lines.iter().any(|l| l == "Maximum Quality is 40%")).expect("a rune with more quality");
+    assert_eq!([&*mace.item, &*rune_step(&mace.item, grit).item].map(CraftItem::top_quality), [20, 40]);
+    let jewel = w.white(&w.bases.iter().find(|b| b.category == "Jewel").unwrap().name).unwrap();
+    let giver = ItemMod { lines: vec!["+1 Prefix Modifier allowed".into()], crafted: true, ..ItemMod::new(Gen::Suffix) };
+    let rare = CraftItem { rarity: Rarity::Rare, ..jewel.item.with(vec![giver]) };
+    let limit = |i: &CraftItem| woke_craft::engine::limits(i, Rarity::Rare).prefix;
+    let after = pressed(&w, &jewel, &rare, "annul", "", &mut random(1)).item;
+    assert_eq!((limit(&rare) - limit(&after), after.mods.len()), (1, 0));
+    // An emotion counts the room as it is once that one has gone: never past it.
+    let kit = jewel.emotions.iter().flat_map(|e| Gen::BOTH.map(|g| e.held(Some(g)))).flatten();
+    let mods = |g: Gen, n: usize| { let mut out: Vec<ItemMod> = vec![]; for m in jewel.base.pool.mods.iter().filter(|m| m.side == g) { if out.len() < n && out.iter().all(|o| !m.clashes(o.data.as_ref().unwrap().families())) { out.push(woke_craft::sim::rolled_mod(m, &mut random(2))) } } out };
+    let full = CraftItem { mods: [rare.mods.clone(), mods(Gen::Prefix, 2)].concat(), ..rare.clone() };
+    let mut used = 0;
+    for e in kit {
+        for seed in 0..12 {
+            let Some(got) = press_essence(&full, &jewel.base.pool, &e, &woke_craft::actions::essence_action(&e, w.game), &[], &mut random(seed)) else { continue };
+            used += 1;
+            assert!(got.item.mods.iter().filter(|m| m.side == Gen::Prefix).count() as i32 <= limit(&got.item), "{}", got.note);
+        }
+    }
+    assert!(used > 0);
+    // An essence's modifier that reads as a rune's is still the essence's: one an item.
+    let armour = w.bases.iter().find(|b| b.category == "Body Armour").unwrap();
+    let text = w.white(&armour.name).unwrap().base.copy.replace("Rarity: Normal", "Rarity: Rare\nDoom Shell") + "\n--------\n{ Prefix Modifier \"Essences\" }\n9% increased maximum Life";
+    let worn = w.read(&text).unwrap().unwrap();
+    assert!(worn.item.mods.len() == 1 && worn.item.mods[0].data.as_ref().is_some_and(|d| d.pool.is_none()), "{:?}", worn.item.mods);
+    assert!(woke_craft::engine::has_essence_mod(&worn.item, &worn.base.pool));
+    // One desecrated modifier an item: no second one is offered.
+    let ring = w.white("Ruby Ring").unwrap();
+    let pool = &ring.base.pool;
+    let comes = Comes { desecrated: true, ..Comes::default() };
+    let rare = CraftItem { rarity: Rarity::Rare, ..(*ring.item).clone() };
+    let can = |i: &CraftItem| Gen::BOTH.iter().flat_map(|g| woke_craft::rows::bone_rows(i, pool, *g)).filter(|r| r.state == woke_craft::rows::State::Can).count();
+    assert!(can(&rare) > 0);
+    assert_eq!(can(&woke_craft::edits::add_step(&rare, &pool.desecrated[0], &mut random(1), comes).item), 0);
+}

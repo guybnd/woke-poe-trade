@@ -91,7 +91,7 @@ impl Dump {
     }
     fn item(&self, i: &CraftItem) -> Value {
         json!([i.name, i.base, &*i.class, i.kind.as_deref(), i.rarity.word(), i.level, i.quality, bits(&[i.corrupted, i.mirrored, i.fractured]), i.mods.iter().map(|m| self.modifier(m)).collect::<Vec<_>>(),
-            i.extra.filter(|x| x.prefix != 0 || x.suffix != 0).map(|x| [x.prefix, x.suffix]), i.cannot_roll.iter().map(|b| b.word()).collect::<Vec<_>>(), i.runes.iter().map(|r| &**r).collect::<Vec<_>>(), i.rune_lines, i.sockets, i.rune_sockets, i.implicits,
+            Some(i.extra()).filter(|x| x.prefix != 0 || x.suffix != 0).map(|x| [x.prefix, x.suffix]), i.cannot_roll.iter().map(|b| b.word()).collect::<Vec<_>>(), i.runes.iter().map(|r| &**r).collect::<Vec<_>>(), i.rune_lines, i.sockets, i.rune_sockets, i.implicits,
             i.enchant, i.enchant2, i.anoints, i.gone.map(|g| if g == Gone::Destroyed { "destroyed" } else { "replaced" }), i.before.as_ref().map(|b| self.item(b))])
     }
     fn outcome(&self, o: &Outcome) -> Value {
@@ -135,7 +135,7 @@ fn corrupting(w: &World, n: &Now) -> Corrupting {
 struct Held<'a> { action: Action, omens: Vec<Omen>, essence: Option<&'a Essence> }
 
 fn look(w: &World, n: &Now, held: Option<&Held>, all: bool) -> Value {
-    let (i, pool) = (&*n.item, &*n.base.pool);
+    let (i, pool) = (&*n.item, &*n.base.pool.opened(&n.item));
     let d = Dump::new(pool);
     let o = held.map(|h| match h.essence { Some(e) => essence_outcome(i, pool, e, &h.action, &h.omens), None => outcome(i, pool, &h.action, &h.omens) });
     let lists = both(|g| mod_rows(i, pool, g, o.as_ref()));
@@ -177,7 +177,7 @@ fn look(w: &World, n: &Now, held: Option<&Held>, all: bool) -> Value {
 
 fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
     let i = &*n.item;
-    let pool = &*n.base.pool;
+    let pool = &*n.base.pool.opened(i);
     let mut rnd = random(op[1].as_i64().unwrap() as i32);
     let rnd = &mut rnd;
     let num = |k: usize| op[k].as_i64().unwrap_or(-1) as i32;
@@ -224,7 +224,7 @@ fn apply(w: &World, n: &Now, op: &[Value]) -> Option<(Step, Now)> {
         }
         "socket" => socket_step(i, 1),
         "rune" => rune_step(i, n.runes.get(at(2))?),
-        "unsocket" => { let last = i.runes.last()?; unsocket_step(i, i.runes.len() - 1, n.runes.iter().find(|r| r.name == *last)) }
+        "unsocket" => { i.runes.last()?; unsocket_step(i, i.runes.len() - 1) }
         "empty" => { if i.rune_lines.is_empty() { return None } empty_sockets_step(i) }
         "roll" => { i.mods.get(at(2))?.lines.get(at(3)).filter(|l| !l.is_empty())?; roll_step(i, at(2), at(3), at(4), op[5].as_f64().unwrap(), None)? }
         "base" => { now = w.white(word(2))?; base_step(i, &now.item, &now.base.pool, own(word(2)).as_ref()) }
@@ -317,7 +317,7 @@ fn item(w: &World, l: &mut Value, full: &Full, steps: &std::sync::atomic::Atomic
             continue;
         };
         now = next;
-        let pool = now.base.pool.clone();
+        let pool = now.base.pool.opened(&now.item);
         let held = s[1].as_array().map(|h| match h[0].as_str() {
             Some(id) => Held { action: action(w.game, id).unwrap().clone(), omens: omens(w.game).iter().filter(|o| h[1][0] == o.name).cloned().collect(), essence: None },
             None => { let e = &pool.essences[h[0].as_u64().unwrap() as usize]; Held { action: essence_action(e, w.game), omens: vec![], essence: Some(e) } }

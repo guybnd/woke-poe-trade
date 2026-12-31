@@ -7,6 +7,7 @@ use crate::catalysts::raised;
 use crate::crafts;
 use crate::corrupting::{CorruptBlock, Held, With, corrupted_blocks, lists_results, held as corrupting, on_corrupted, unique_blocks};
 use crate::divine::{RollRow, roll_rows};
+use crate::edits::{Comes, fits};
 use crate::emotions::{EmotionRow, emotion_sides};
 use crate::engine::{Outcome, essence_outcome, free, limits, outcome, rarity_for, used};
 use crate::focus::{Part, focus_of, lit_by, own_list};
@@ -211,7 +212,7 @@ impl Bench {
     pub fn new(f: From) -> Bench {
         let step = &f.steps[f.at];
         let item = step.item.clone();
-        let (i, pool, runes) = (&*item, f.base.pool.clone(), f.brings.runes.clone());
+        let (i, pool, runes) = (&*item, f.base.pool.opened(&item), f.brings.runes.clone());
         let p = &*pool;
         let all = actions(i.game);
         let action = f.pick.as_ref().map(|x| &x.action);
@@ -240,12 +241,12 @@ impl Bench {
             // An essence's own mod on a full side locks only when no essence that gives it
             // works: a Perfect one takes a mod off itself.
             let full = r.state == State::Special && room[r.side] <= 0 && !essence_row_open(i, p, &r.key);
-            let fits = r.state == State::Can || (r.state == State::Blocked && r.lock == Some(Lock::Full));
+            let can = r.state == State::Can || (r.state == State::Blocked && r.lock == Some(Lock::Full));
             let own = r.on.map(|at| &i.mods[at]);
             Row {
                 lock: lock_text(&r, full).zip(lock_mark(&r, full)),
                 essence: (r.state == State::Special).then(|| essences_for(&r.key, p).first().map(|e| e.essence.clone())).flatten(),
-                addable: fits && hand(r.side, part_is_bone(&part)) && (r.data.is_some() || r.tiers.iter().filter(|t| !t.too_high).count() == 1),
+                addable: can && (!part_is_bone(&part) || r.data.as_ref().is_some_and(|m| fits(i, m, Comes { desecrated: true, ..Comes::default() }).add)) && hand(r.side, part_is_bone(&part)) && (r.data.is_some() || r.tiers.iter().filter(|t| !t.too_high).count() == 1),
                 removable: r.state == State::On && own.is_some(),
                 faded: whole && faded(&part),
                 clashes, part, of: r,
@@ -286,13 +287,12 @@ impl Bench {
                 Unlocked {
                     note: match (&genesis, &rune) {
                         (Some(_), _) => "birthed by the Genesis Tree".into(),
-                        (_, Some(r)) if i.runes.contains(r) => format!("{r} is socketed"),
                         (_, Some(r)) => format!("with {r} socketed"),
                         _ => format!("with a rune that unlocks {name}"),
                     },
                     help: match genesis {
                         Some(k) => format!("Only on a Ring or Belt the Genesis Tree births, with a node that says “Birthed Items can roll additional {k}-related Modifiers” (or always have one). The game gives each the same weight."),
-                        None => format!("Only with a rune that says “Can roll {name} modifiers” in a socket. The game gives each the same weight."),
+                        None => format!("Only with a rune that says “Can roll {name} modifiers” in a socket. The chances are among these alone, by Craft of Exile's weights."),
                     },
                     rows: rows.into_iter().map(|r| row(r, vec![], part.clone(), false)).collect(),
                     part, name, rune,

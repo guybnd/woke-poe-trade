@@ -122,7 +122,7 @@ pub fn mod_rows(item: &CraftItem, pool: &ModPool, side: Gen, held: Option<&Outco
         let best = fit().next().unwrap_or(last);
         let can = || l.tiers.iter().any(|t| possible.contains(&Arc::as_ptr(&t.0)));
         let text = match on { Some(i) => shown(&item.mods[i]), None if fits => range_text(fit()), None => range_text([best].into_iter()) };
-        let mut row = ModRow::new(format!("{}|{}|{}", side.word(), l.family, l.words), side, State::Can, text);
+        let mut row = ModRow::new(format!("{}|{}|{}{}", side.word(), l.family, l.words, if last.pool.is_some() { "|rune" } else { "" }), side, State::Can, text);
         row.chance = total(l.tiers.iter().map(|t| of(&chance, &t.0)));
         row.tiers = l.tiers.iter().map(|(m, _)| TierRow { chance: of(&chance, m), too_high: m.level > item.level, on_item: on.is_some_and(|i| same(&item.mods[i], m)), below_grade: m.level < min, data: m.clone() }).collect();
         row.weight = fit().fold(0., |n, m| n + m.weight);
@@ -164,7 +164,7 @@ pub fn mod_rows(item: &CraftItem, pool: &ModPool, side: Gen, held: Option<&Outco
 /// Essence-only mods: what no orb rolls here.
 fn essence_only(item: &CraftItem, pool: &ModPool, side: Gen, rows: &mut Vec<ModRow>) {
     struct Kind<'a> { e: &'a Essence, names: Vec<&'a str>, alloy: bool }
-    let normal: HashSet<&str> = pool.mods.iter().filter(|m| m.side == side).map(|m| &*m.words).collect();
+    let normal: HashSet<&str> = pool.mods.iter().filter(|m| m.side == side && m.pool.is_none()).map(|m| &*m.words).collect();
     let mut kinds: Vec<Kind> = vec![];
     // Every rank of each type on this kind of item.
     let mut ranks: HashMap<&str, HashSet<&str>> = HashMap::new();
@@ -177,7 +177,7 @@ fn essence_only(item: &CraftItem, pool: &ModPool, side: Gen, rows: &mut Vec<ModR
         }
     }
     for k in kinds {
-        let on = item.mods.iter().position(|m| !(m.crafted && item.game == woke_core::Game::Poe1) && m.data.as_ref().is_some_and(|d| d.words == k.e.words));
+        let on = item.mods.iter().position(|m| !(m.crafted && item.game == woke_core::Game::Poe1) && m.data.as_ref().is_some_and(|d| d.words == k.e.words && d.pool.is_none()));
         // "Screaming Essence of Greed" and its other ranks are one essence here when every
         // rank gives the mod; else the ranks that do ("Perfect Essence of Ruin").
         let mut names: Vec<&str> = vec![];
@@ -218,6 +218,7 @@ pub const OTHERWORLDLY: &str = "Otherworldly";
 /// PoE 2's desecrated pool, by side: on the item, blocked, and the chance to be among the Well's three.
 pub fn bone_rows(item: &CraftItem, pool: &ModPool, side: Gen) -> Vec<ModRow> {
     let veiled = item.mods.iter().position(|m| m.unrevealed && m.side == side);
+    let has = item.mods.iter().any(|m| m.desecrated);
     let choices = veiled.map_or(vec![], |v| well_choices(item, pool, v));
     // Each choice's chance to be among the Well's three.
     let chances = well_chances(&choices, pool);
@@ -226,10 +227,10 @@ pub fn bone_rows(item: &CraftItem, pool: &ModPool, side: Gen) -> Vec<ModRow> {
         let share = choices.iter().position(|c| c.iter().any(|m| Arc::ptr_eq(m, d))).map(|i| chances[i]);
         let in_well = share.is_some();
         let (lord, otherworldly) = (lord_of(d), pool.is_otherworldly(d));
-        let state = if on.is_some() { State::On } else if in_well || veiled.is_none() { State::Can } else { State::Blocked };
+        let state = if on.is_some() { State::On } else if in_well || (veiled.is_none() && !has && rival(item, d.families()).is_none()) { State::Can } else { State::Blocked };
         let mut row = ModRow::new(format!("{}|des|{}|{}", side.word(), d.name, d.text), side, state, on.map_or_else(|| d.text.to_string(), |i| shown(&item.mods[i])));
         row.badge = if otherworldly { OTHERWORLDLY } else { lord.unwrap_or("Abyss") }.into();
-        row.why = if on.is_some() { "On the item".into() } else if let Some(by) = rival(item, d.families()) { group_note(by) } else if veiled.is_some() && !in_well && otherworldly { if veiled.is_some_and(|v| item.mods[v].veil.is_none()) { "Only if an Altered Collarbone was used" } else { "Only an Altered Collarbone brings it" }.into() } else if veiled.is_some() && !in_well { "Not allowed by this bone or omen".into() } else { String::new() };
+        row.why = if on.is_some() { "On the item".into() } else if let Some(by) = rival(item, d.families()) { group_note(by) } else if veiled.is_some() && !in_well && otherworldly { if veiled.is_some_and(|v| item.mods[v].veil.is_none()) { "Only if an Altered Collarbone was used" } else { "Only an Altered Collarbone brings it" }.into() } else if veiled.is_some() && !in_well { "Not allowed by this bone or omen".into() } else if veiled.is_none() && has { "Has a desecrated modifier already: one an item".into() } else { String::new() };
         row.chance = share;
         row.lord = lord;
         row.data = Some(d.clone());
@@ -251,8 +252,8 @@ pub fn bone_rows(item: &CraftItem, pool: &ModPool, side: Gen) -> Vec<ModRow> {
     rows
 }
 
-/// The mods runes unlock (PoE 2's Soul, Decay ...), by pool. The game gives each the same weight,
-/// so every tier that fits the item level is as likely as the next.
+/// The mods runes unlock (PoE 2's Soul, Decay ...) while none is in, by pool: each one's share of those
+/// that fit the item level. Once the rune is in they are among the item's own (`ModPool::opened`).
 pub fn pool_rows(item: &CraftItem, pool: &ModPool, side: Gen) -> Vec<(Str, Vec<ModRow>)> {
     let room = rarity_for(item, side, false).is_some();
     let mut names: Vec<&Str> = vec![];
@@ -260,7 +261,7 @@ pub fn pool_rows(item: &CraftItem, pool: &ModPool, side: Gen) -> Vec<(Str, Vec<M
     names.into_iter().filter_map(|name| {
         let mods = || pool.unlocked.iter().filter(|m| m.pool.as_ref() == Some(name) && m.side == side);
         mods().next()?;
-        let fitting = mods().filter(|m| m.level <= item.level).count() as f64;
+        let fitting = mods().filter(|m| m.level <= item.level).map(|m| m.weight).sum::<f64>();
         let lines = std::mem::take(&mut lines_of(mods().map(|m| (m, None)))[side]);
         let mut rows: Vec<ModRow> = lines.into_iter().map(|l| {
             let fit = || l.tiers.iter().map(|t| &*t.0).filter(|m| m.level <= item.level);
@@ -274,8 +275,8 @@ pub fn pool_rows(item: &CraftItem, pool: &ModPool, side: Gen) -> Vec<(Str, Vec<M
             let low = count == 0;
             row.badge = if on.is_some() { "On item".into() } else if low { format!("Level {}", last.level) } else { span(fit().map(|m| m.tier)) };
             row.why = if on.is_some() { String::new() } else if low { format!("Needs item level {} (this one is {})", last.level, item.level) } else { by.map_or(String::new(), group_note) };
-            row.chance = (on.is_none() && !low).then(|| count as f64 / fitting);
-            row.tiers = l.tiers.iter().map(|(m, _)| { let too_high = m.level > item.level; TierRow { chance: (!too_high).then(|| 1. / fitting), too_high, on_item: on.is_some_and(|i| same(&item.mods[i], m)), below_grade: false, data: m.clone() } }).collect();
+            row.chance = (on.is_none() && !low).then(|| fit().map(|m| m.weight).sum::<f64>() / fitting);
+            row.tiers = l.tiers.iter().map(|(m, _)| { let too_high = m.level > item.level; TierRow { chance: (!too_high).then(|| m.weight / fitting), too_high, on_item: on.is_some_and(|i| same(&item.mods[i], m)), below_grade: false, data: m.clone() } }).collect();
             row.on = on;
             row
         }).collect();

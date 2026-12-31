@@ -87,8 +87,6 @@ pub struct CraftItem {
     pub kind: Option<Str>,
     /// PoE 1: whose mods it rolls too ("Elder Item"), on another base as well.
     pub influences: Vec<ItemInfluence>,
-    /// More room than the rarity gives (a PoE 2 rune: "1 Suffix Modifier allowed").
-    pub extra: Option<Sides<i32>>,
     /// The room its base gives or takes, of an implicit ("-1 Prefix Modifier allowed" on a Gloam Ring).
     pub base_room: Option<Sides<i32>>,
     /// The types its implicit keeps off it (PoE 1: "Cannot roll Caster Modifiers" on a Kinetic Wand).
@@ -96,6 +94,8 @@ pub struct CraftItem {
 
     /// The runes socketed here, in order.
     pub runes: Vec<Str>,
+    /// What each of those gives.
+    pub rune_gives: Vec<Vec<String>>,
     /// Those the copy came with: their lines. Sockets with them are full.
     pub rune_lines: Vec<String>,
     pub sockets: i32,
@@ -235,12 +235,12 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
         quality,
         catalyst,
         types: file.types.clone(),
-        extra: room_in(mods.iter().flat_map(|m| &m.lines).chain(&rune_lines)),
         base_room: room_in(&implicits),
         mods,
         kind: kind_of(item, file),
         cannot_roll: implicit_blocks(game, &implicits),
         runes: vec![],
+        rune_gives: vec![],
         sockets: if game == Game::Poe2 { item.rune_sockets.unwrap_or(0) as i32 } else { 0 },
         rune_sockets: None,
         rune_lines,
@@ -270,31 +270,30 @@ impl CraftItem {
             if m.data.is_some() { continue }
             if m.crafted && let Some(d) = crate::crafts::find(pool, m.side, &m.lines) { m.tier = Some(d.tier); m.data = Some(d); continue }
             if m.name.is_empty() { continue }
-            if let Some(d) = pool.find(&m.name, m.side, m.tier, &m.lines) { m.tier = Some(d.tier); m.data = Some(d) } else if let Some(d) = pool.essence_mod(m.side, &m.lines) { m.data = Some(Arc::new(d)) }
+            // An essence's can read as a rune's (Soul's maximum Life): that one only by its own name.
+            let found = pool.find(&m.name, m.side, m.tier, &m.lines).filter(|d| d.pool.is_none() || d.name == m.name || pool.essence_mod(m.side, &m.lines).is_none());
+            if let Some(d) = found { m.tier = Some(d.tier); m.data = Some(d) } else if let Some(d) = pool.essence_mod(m.side, &m.lines) { m.data = Some(Arc::new(d)) }
         }
         self
     }
     /// The item with other mods.
     pub fn with(&self, mods: Vec<ItemMod>) -> CraftItem { CraftItem { mods, ..self.clone() } }
-    /// With other mods, changed by hand: the room one gave goes with it, and it's a fractured item only while one of them is.
-    pub fn changed(&self, mods: Vec<ItemMod>) -> CraftItem {
-        let room = |l: &[ItemMod]| room_in(l.iter().flat_map(|m| &m.lines)).unwrap_or_default();
-        let (was, now) = (room(&self.mods), room(&mods));
-        let extra = less(self.extra, Some(Sides { prefix: was.prefix - now.prefix, suffix: was.suffix - now.suffix }).filter(|x| *x != Sides::default()));
-        CraftItem { fractured: still_fractured(self, &mods), extra, ..self.with(mods) }
-    }
+    /// With other mods, changed by hand: it's a fractured item only while one of them is.
+    pub fn changed(&self, mods: Vec<ItemMod>) -> CraftItem { CraftItem { fractured: still_fractured(self, &mods), ..self.with(mods) } }
+    /// Every line of the runes in it: those its copy came with, and those socketed here.
+    pub fn rune_says(&self) -> impl Iterator<Item = &String> { self.rune_lines.iter().chain(self.rune_gives.iter().flatten()) }
+    /// More room than the rarity gives: a rune's "1 Suffix Modifier allowed", a Liquid Emotion's mod.
+    pub fn extra(&self) -> Sides<i32> { self.extra_with(&self.mods) }
+    /// The same with only these of its mods.
+    pub fn extra_with<'a>(&'a self, mods: impl IntoIterator<Item = &'a ItemMod>) -> Sides<i32> { room_in(mods.into_iter().flat_map(|m| &m.lines).chain(self.rune_says())).unwrap_or_default() }
+    /// The mods its runes let it roll ("Soul").
+    pub fn opens(&self) -> Vec<Str> { self.rune_says().filter_map(|l| crate::runes::unlocks(l)).collect() }
     /// Without the mod at this place.
     pub fn without(&self, at: usize) -> CraftItem { let mut i = self.clone(); i.mods.remove(at); i }
     /// The mods of these places, or the others.
     pub fn pick(&self, on: impl Fn(usize) -> bool) -> Vec<ItemMod> { self.mods.iter().enumerate().filter(|(i, _)| on(*i)).map(|(_, m)| m.clone()).collect() }
 }
 
-/// Room taken back.
-pub fn less(has: Option<Sides<i32>>, x: Option<Sides<i32>>) -> Option<Sides<i32>> {
-    let Some(x) = x else { return has };
-    let was = has.unwrap_or_default();
-    Some(Sides { prefix: was.prefix - x.prefix, suffix: was.suffix - x.suffix }).filter(|l| *l != Sides::default())
-}
 /// The room these lines give or take: a rune's "1 Suffix Modifier allowed", a crafted Liquid
 /// Emotion's "+1 Prefix Modifier allowed", a base's "-3 Suffix Modifiers allowed".
 pub fn room_in<'a>(lines: impl IntoIterator<Item = &'a String>) -> Option<Sides<i32>> {

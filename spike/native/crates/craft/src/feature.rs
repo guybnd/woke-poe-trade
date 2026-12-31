@@ -423,7 +423,7 @@ impl Craft {
     fn use_it(&mut self, on: Option<usize>) -> bool {
         let (Some(kit), Some(i), Some(p)) = (self.kit(), self.steps.item().cloned(), self.pick()) else { return false };
         let Some(base) = self.ctx(&i).cloned() else { return false };
-        let pool = base.pool.clone();
+        let pool = base.pool.opened(&i);
         if !usable(&i, &p.action, &outcome_of(&i, &pool, &p)) { return false }
         let mut dice = self.rnd.dice();
         let turned = RefCell::new(None);
@@ -458,7 +458,7 @@ impl Craft {
         let item = item.with(i.mods.iter().map(|m| carry_mods(std::slice::from_ref(m), &base.pool, &i.cannot_roll).0.pop().unwrap_or_else(|| m.clone())).collect());
         let named = item.influences.iter().map(|x| format!("{x:?}")).collect::<Vec<_>>().join(" and ");
         let rolls = if i.rarity == Rarity::Magic { (1, 2) } else { (4, 6) };
-        let got = if i.rarity == Rarity::Normal { Pressed { item: item.clone(), note: String::new(), odds: String::new() } } else { press(&item, &base.pool, &Action { harvest: None, rolls: Some(rolls), ..a.clone() }, &[], dice, &Extra::default())? };
+        let got = if i.rarity == Rarity::Normal { Pressed { item: item.clone(), note: String::new(), odds: String::new() } } else { press(&item, &base.pool.opened(&item), &Action { harvest: None, rolls: Some(rolls), ..a.clone() }, &[], dice, &Extra::default())? };
         Some(Pressed { note: format!("Influence: {named}. {}", got.note).trim_end().into(), odds: format!("Each influence as likely (an estimate). {}", got.odds).trim_end().into(), ..got })
     }
     fn edit(&mut self, e: Edit) {
@@ -474,7 +474,7 @@ impl Craft {
             Edit::Mod(at, how) => if i.mods.get(at).is_some_and(|m| !m.unrevealed || matches!(how, ModEdit::Remove)) { self.push(mod_step(&i, at, &how, &mut dice)) },
             Edit::TakeOff(at) => if at < i.mods.len() { self.push(remove_step(&i, at)) },
             Edit::Add(data, comes) if comes.crafted => if crafts::refusal(&i, &data).is_none() { self.push(crafts::step(&i, &data, &mut dice)) },
-            Edit::Add(data, comes) => if !i.finished() && rarity_for(&i, data.side, comes.rare_only()).is_some() { self.push(add_step(&i, &data, &mut dice, comes)) },
+            Edit::Add(data, comes) => if !i.finished() && rarity_for(&i, data.side, comes.rare_only()).is_some() && (!comes.desecrated || fits(&i, &data, comes).add) { self.push(add_step(&i, &data, &mut dice, comes)) },
             Edit::Replace(at, data, comes) => if fits(&i, &data, comes).on.contains(&at) { self.push(replace_step(&i, at, &data, &mut dice, comes)) },
             Edit::Blood(text) => {
                 let comes = Comes { fractured: true, ..Comes::default() };
@@ -482,14 +482,11 @@ impl Craft {
                 let level = self.kit().and_then(|k| k.extras.forge.as_ref().map(|f| f.level)).unwrap_or(65);
                 self.push(add_step(&i, &ForgeData::made(level, &text), &mut dice, comes));
             }
-            Edit::Unsocket(at) => if let Some(name) = i.runes.get(at) {
-                let of = self.brings.as_ref().and_then(|b| b.1.runes.iter().find(|r| r.name == *name).cloned());
-                self.push(unsocket_step(&i, at, of.as_ref()));
-            },
+            Edit::Unsocket(at) => if at < i.runes.len() { self.push(unsocket_step(&i, at)) },
             Edit::Keep(at) => {
                 let (Some(v), Some(well), Some(base)) = (i.mods.iter().position(|m| m.unrevealed), self.well.clone(), self.ctx(&i)) else { return };
                 let Some(m) = well.three.get(at) else { return };
-                let from = well_choices(&i, &base.pool, v).len();
+                let from = well_choices(&i, &base.pool.opened(&i), v).len();
                 let next = reveal(&i, v, m, &mut dice);
                 let again = match well.draws - 1 { 0 => String::new(), 1 => ", after 1 reroll".into(), n => format!(", after {n} rerolls") };
                 let (note, odds) = (format!("Revealed {}", next.mods[v].lines.join(" / ")), format!("Kept 1 of {} shown, from {from} possible{again}", well.three.len()));
@@ -662,7 +659,7 @@ impl Craft {
                 self.remember(&was.base.clone(), level, cx);
                 // Dragged back to where it was: no step at all.
                 if from.is_some() && level == was.level { self.steps.drop_last(); self.moved(); return true }
-                let step = level_step(&i, was.level, level, &base.pool);
+                let step = level_step(&i, was.level, level, &base.pool.opened(&i));
                 self.carry_on(from.is_some(), step);
             }
             Do::Quality(q) => {
@@ -731,15 +728,16 @@ impl Craft {
                 if i.finished() { return false }
                 let Some(base) = self.ctx(&i).cloned() else { return false };
                 let mut dice = self.rnd.dice();
-                let Some(p) = reforge(&i, &base.pool, kit.extras.forge.as_ref(), &mut dice) else { return false };
+                let Some(p) = reforge(&i, &base.pool.opened(&i), kit.extras.forge.as_ref(), &mut dice) else { return false };
                 self.push(Step { odds: p.odds, ..first_step(p.item, "Reforge", p.note) });
             }
             Do::DrawWell => {
                 let (Some(v), Some(base)) = (i.mods.iter().position(|m| m.unrevealed), self.ctx(&i).cloned()) else { return false };
-                let from = well_choices(&i, &base.pool, v);
+                let pool = base.pool.opened(&i);
+                let from = well_choices(&i, &pool, v);
                 if from.is_empty() { return false }
                 let mut dice = self.rnd.dice();
-                self.well = Some(WellDraw { three: draw_reveal(from, &base.pool, &mut dice), draws: self.well.as_ref().map_or(0, |w| w.draws) + 1 });
+                self.well = Some(WellDraw { three: draw_reveal(from, &pool, &mut dice), draws: self.well.as_ref().map_or(0, |w| w.draws) + 1 });
                 // A click on one of the last three isn't on these.
                 self.rev += 1;
             }
