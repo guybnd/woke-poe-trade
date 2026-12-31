@@ -408,12 +408,10 @@ fn use_mageblood(item: &ParsedItem, preset: &mut FilterPreset) {
         return;
     }
     let lines = item.stats_by_type.iter().filter(|c| c.stat.ref_ == LEGACY_REF).flat_map(|c| &c.sources);
-    let mut picks: Vec<u32> = lines.filter_map(|s| s.stat.roll.as_ref()).map(|r| r.value as u32).collect();
-    let all = picks.len();
-    picks.sort_unstable();
-    picks.dedup();
-    let extra = (all - picks.len()) as u32;
-    preset.filters.mageblood = Some(MagebloodFilter { picks, extra, copies_of_picks: true, disabled: false });
+    let own = lines.filter_map(|s| s.stat.roll.as_ref()).map(|r| r.value as u32).collect();
+    let mut filter = MagebloodFilter { own, picks: vec![], extra: 0, copies_of_picks: true, disabled: false };
+    filter.pick_own();
+    preset.filters.mageblood = Some(filter);
     preset.stats.retain(|s| !matches!(s, FilterOrGroup::Row(r) if r.stat_ref == LEGACY_REF));
 }
 
@@ -437,38 +435,50 @@ pub static LEGACIES: [(u32, &str, &str); 14] = [
 ];
 
 impl MagebloodFilter {
-    /// More ticks leave less room: the number shown never asks for more than fits.
-    pub fn shown_extra(&self) -> u32 { self.extra.min(max_extra(self)) }
-    /// No ticks search copies of any legacy, so the switch shows that.
-    pub fn is_any(&self) -> bool { !self.copies_of_picks || self.picks.is_empty() }
-    pub fn is_full(&self) -> bool { self.picks.len() as u32 >= LEGACY_SLOTS }
+    /// The legacies asked for. Off, it still knows the last ones.
+    pub fn lit(&self) -> &[u32] { if self.disabled { &[] } else { &self.picks } }
+    /// Each legacy with a line: the belt's own in its order, then the added ones.
+    pub fn shown(&self) -> Vec<u32> {
+        let mut out: Vec<u32> = vec![];
+        for &id in self.own.iter().chain(&self.picks) { if !out.contains(&id) { out.push(id) } }
+        out
+    }
+    /// How many of the belt's own lines repeat one of these.
+    fn repeats(&self, of: &[u32]) -> u32 { of.iter().map(|id| self.own.iter().filter(|o| *o == id).count().saturating_sub(1) as u32).sum() }
+    /// As many duplicates as the belt has of the ones asked for.
+    pub fn own_duplicates(&self) -> u32 { self.repeats(self.lit()) }
+    /// The most duplicates that fit beside them: only a legacy asked for can be a duplicate.
+    pub fn room(&self) -> u32 { if self.lit().is_empty() { 0 } else { max_extra(self) } }
+    pub fn duplicates(&self) -> u32 { self.extra.min(self.room()) }
+    /// All 4 lines of a belt are asked for.
+    pub fn is_full(&self) -> bool { self.lit().len() as u32 + self.duplicates() >= LEGACY_SLOTS }
+    /// All it has, as it has them.
+    pub fn pick_own(&mut self) {
+        let mut picks = self.own.clone();
+        picks.sort_unstable();
+        picks.dedup();
+        (self.extra, self.disabled) = (self.repeats(&picks), false);
+        self.picks = picks;
+    }
+    /// Just this one.
+    pub fn pick_only(&mut self, id: u32) { (self.picks, self.extra, self.copies_of_picks, self.disabled) = (vec![id], 0, true, false) }
     pub fn toggle(&mut self, id: u32) {
-        match self.picks.iter().position(|p| *p == id) {
-            Some(i) => { self.picks.remove(i); }
-            None if self.is_full() => {}
-            None => { self.picks.push(id); self.picks.sort_unstable() }
+        self.copies_of_picks = true;
+        if self.disabled {
+            // The last one turned off comes back with its duplicates.
+            if self.picks != [id] { (self.picks, self.extra) = (vec![id], self.repeats(&[id])) }
+            self.disabled = false;
+            return;
         }
-        self.disabled = false;
+        let had = self.own_duplicates();
+        let off = self.picks.contains(&id);
+        if off && self.picks.len() == 1 { self.disabled = true; return }
+        if off { self.picks.retain(|p| *p != id) } else if self.picks.len() as u32 >= LEGACY_SLOTS { return } else { self.picks.push(id); self.picks.sort_unstable() }
+        // The belt itself is still found: one that is off takes its duplicates along, and brings them back.
+        if self.extra == had || off && self.extra < had { self.extra = if off { self.extra.min(self.own_duplicates()) } else { self.own_duplicates() } }
     }
-    pub fn set_extra(&mut self, n: u32) {
-        self.extra = n.min(max_extra(self));
-        self.disabled = false;
-    }
-    pub fn toggle_any(&mut self) {
-        self.copies_of_picks = self.is_any();
-        self.disabled = false;
-    }
-    /// The search in words.
-    pub fn words(&self) -> String {
-        let names: Vec<&str> = LEGACIES.iter().filter(|l| self.picks.contains(&l.0)).map(|l| l.1).collect();
-        let (names, n) = (names.join(", "), self.shown_extra());
-        let copies = format!("{n} extra {}", if n == 1 { "copy" } else { "copies" });
-        match (names.is_empty(), n) {
-            (true, 0) => "Any legacies: tick the ones you want".into(),
-            (true, _) => format!("Any legacies with {copies}"),
-            (false, 0) => names,
-            (false, _) => format!("{names} + {copies} {}", if self.is_any() { "of any legacy" } else { "of them" }),
-        }
+    pub fn set_duplicates(&mut self, n: u32) {
+        if n <= self.room() { (self.extra, self.copies_of_picks) = (n, true) }
     }
 }
 

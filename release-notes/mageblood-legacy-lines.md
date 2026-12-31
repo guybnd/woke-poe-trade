@@ -1,0 +1,1 @@
+- Price check, PoE 2: a Mageblood's legacies show once, each a line of the belt you click on or off. Under them you pick how many duplicates it has at least (1, 2 or 3, of any legacy that is on), and "Add a legacy" opens the flasks the belt doesn't have.

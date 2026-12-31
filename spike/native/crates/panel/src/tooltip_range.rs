@@ -199,8 +199,9 @@ impl Panel {
         let mut at = side;
         let tags = tags.into_iter().map(|(w, tag)| { let left = at; at += w + 5.; div().absolute().left(px(left)).top(px((words_high - LINE) / 2.)).h(px(LINE)).flex().items_center().child(tag) }).collect::<Vec<_>>();
         let after = row.after.take().map(|(_, art)| div().absolute().left(px(x + text.w)).top(px(y)).child(art));
+        let before = row.before.take().map(|(w, art)| div().absolute().left(px(x - w - 6.)).top(px((words_high - LINE) / 2.)).h(px(LINE)).flex().items_center().child(art));
         let wing = row.wing.take().map(|w| self.out_of_item(1, w));
-        let mut line = line.child(words).children(after).children(tags).children(wing);
+        let mut line = line.child(words).children(before).children(after).children(tags).children(wing);
 
         let Some(id) = id else { return line.into_any_element() };
         // Where a press goes, unless a box or a handle of the other end is under the mouse.

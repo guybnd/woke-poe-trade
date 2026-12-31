@@ -28,17 +28,44 @@ fn a_mageblood_asks_for_its_copies_once() {
     let is = |l: &[(&str, f64)]| l.iter().map(|(a, b)| (a.to_string(), *b)).collect::<Vec<_>>();
     let (mut p, q) = opened(&belt(["Gold", "Diamond", "Silver", "Gold"]));
     assert_eq!(copies(&q), is(&[("4", 2.), ("5", 2.), ("11", 2.)]));
-    // The fourth line can only copy one of the three: "any legacy" is the same search.
-    p.filters.mageblood.as_mut().unwrap().toggle_any();
+    // An older kept search can still say copies of any legacy, which the site refuses.
+    p.filters.mageblood.as_mut().unwrap().copies_of_picks = false;
     assert_eq!(copies(&asked(&p)), copies(&q));
     assert_eq!(copies(&opened(&belt(["Gold", "Silver", "Gold", "Silver"])).1), is(&[("5", 2.), ("5", 3.), ("11", 2.), ("11", 3.)]));
-    let (mut p, q) = opened(&belt(["Gold", "Gold", "Gold", "Gold"]));
-    assert_eq!(copies(&q), is(&[("5", 2.), ("5", 3.), ("5", 4.)]));
-    // Two of any, one of them known: which legacies are copied stays open.
+    assert_eq!(copies(&opened(&belt(["Gold", "Gold", "Gold", "Gold"])).1), is(&[("5", 2.), ("5", 3.), ("5", 4.)]));
+}
+
+/// A click on a line of the belt asks for that legacy or not, and never for more than its 4 lines.
+#[test]
+fn a_magebloods_lines_never_ask_for_more_than_fits() {
+    let mut p = opened(&text("poe2/UniqueMagebloodDuplicates.txt")).0;
     let f = p.filters.mageblood.as_mut().unwrap();
-    f.set_extra(2);
-    f.toggle_any();
-    assert_eq!(copies(&asked(&p)).len(), 14);
+    let now = |f: &MagebloodFilter| (f.lit().to_vec(), f.duplicates(), f.is_full());
+    assert_eq!(now(f), (vec![3, 14], 2, true));
+    // Without its Bismuths the belt has one duplicate, and is still found.
+    f.toggle(3);
+    assert_eq!(now(f), (vec![14], 1, false));
+    f.toggle(3);
+    assert_eq!(now(f), (vec![3, 14], 2, true));
+    f.toggle(5);
+    assert_eq!(now(f), (vec![3, 5, 14], 1, true));
+    f.set_duplicates(2);
+    assert_eq!(f.duplicates(), 1, "no room for 2");
+    f.toggle(5);
+    assert_eq!(now(f), (vec![3, 14], 2, true));
+    f.toggle(3);
+    f.toggle(14);
+    assert_eq!(now(f), (vec![], 0, false));
+    f.toggle(14);
+    assert_eq!(now(f), (vec![14], 1, false), "the last one comes back as it was");
+    // All turned off at once: only the one clicked comes back.
+    f.disabled = true;
+    f.toggle(5);
+    assert_eq!(now(f), (vec![5], 0, false));
+    assert_eq!(f.shown(), [14, 3, 5], "its own lines stay");
+    let mut kept = serde_json::to_value(&*f).unwrap();
+    kept.as_object_mut().unwrap().remove("own");
+    assert!(serde_json::from_value::<MagebloodFilter>(kept).is_ok(), "a search kept by an older version still opens");
 }
 
 /// The trade site doesn't count a socket whose rune can't be replaced, so neither does the search.
