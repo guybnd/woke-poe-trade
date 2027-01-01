@@ -1,0 +1,1 @@
+- **Price check:** in PoE 2, the first check of an unidentified unique after a start no longer asks which one when only one can drop.
