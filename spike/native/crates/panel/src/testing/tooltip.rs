@@ -484,7 +484,7 @@ fn runes_fold_under_the_sockets(cx: &mut TestAppContext) {
     fold(&mut o);
     assert_eq!((shown(&mut o, rage), shown(&mut o, vaal), shown(&mut o, sockets)), (false, true, true));
     assert_eq!(asked(&o), was, "folding searches nothing else");
-    // One that is searched is in sight, and once unticked stays for as long as the mouse is on it.
+    // One that is searched is in sight, and unticked again it stays until they are folded anew: nothing moves under the mouse.
     o.panel.update(o.cx, |p, cx| { p.row_mut(rage).unwrap().disabled = false; p.changed(cx) });
     assert!(shown(&mut o, rage));
     let at = words(line(&mut o, rage));
@@ -492,6 +492,14 @@ fn runes_fold_under_the_sockets(cx: &mut TestAppContext) {
     assert!(shown(&mut o, rage) && o.panel.read_with(o.cx, |p, _| p.row(rage).unwrap().disabled));
     let at = words(line(&mut o, sockets));
     o.cx.simulate_mouse_move(at, None, NONE);
+    assert!(shown(&mut o, rage));
+    fold(&mut o);
+    fold(&mut o);
+    assert!(!shown(&mut o, rage));
+    // With the sockets taken off nothing could unfold them: they are there, for a drag too.
+    o.panel.update(o.cx, |p, cx| p.tip_remove(sockets, cx));
+    assert!(shown(&mut o, rage) && o.panel.read_with(o.cx, |p, _| p.tip_rows().contains(&rage)));
+    o.panel.update(o.cx, |p, cx| p.put_back(cx));
     assert!(!shown(&mut o, rage));
     fold(&mut o);
     assert!(shown(&mut o, rage));

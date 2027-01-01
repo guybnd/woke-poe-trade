@@ -121,6 +121,8 @@ impl Panel {
             if !rows.is_empty() { sections.push((*part, rows)) }
         }
         // Its sockets, over the runes in them.
+        let asked: Vec<RowId> = self.stats().iter().map(|s| s.head()).filter(|f| f.origin == Some(Origin::Rune) && !f.disabled).map(|f| f.id).collect();
+        self.tooltip.runes_out.extend(asked);
         if let Some(mut row) = self.sockets_line(cx).filter(|_| !self.known_by_name()) {
             let enchants = sections.iter_mut().find(|s| s.0 == Part::Enchants);
             // Only what the runes give folds: the item's own enchantments stay.
@@ -464,16 +466,17 @@ impl Panel {
         Some(TipRow { not, after: Some(after), ..self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK)], on, [r.min, r.max]) })
     }
     fn is_rune(&self, id: RowId) -> bool { self.row(id).is_some_and(|f| f.origin == Some(Origin::Rune)) }
-    /// A rune's line that isn't shown as they are folded. One that is searched stays, and so does the one under the mouse:
-    /// a click that unticks it can be taken back.
+    /// A rune's line that isn't shown as they are folded. One that is searched, or was since they were, stays: no click on
+    /// it moves the lines under the mouse. Without a line for the sockets nothing could unfold them.
     pub(crate) fn folded_away(&self, id: RowId) -> bool {
-        !self.kit.folds.is_open(RUNES) && self.is_rune(id) && self.row(id).is_some_and(|f| f.disabled) && self.tooltip.at != Some(LineId::Row(id))
+        !self.kit.folds.is_open(RUNES) && self.is_rune(id) && self.row(id).is_some_and(|f| f.disabled) && !self.tooltip.runes_out.contains(&id)
+            && self.sockets_row().is_some_and(|f| !self.tooltip.gone.contains(&f.id))
     }
     /// Beside the sockets: what the runes in them give folds away, for every item from then on.
     fn runes_fold(&self, n: usize, w: &Window, cx: &mut Context<Self>) -> Tag {
         let open = self.kit.folds.is_open(RUNES);
         let (wide, chip) = mods_fold(div().marked("runes-fold").folds(open), n, open, LABEL_INK, w);
-        (wide, chip.on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.kit.folds.toggle(RUNES); cx.notify() })).into_any_element())
+        (wide, chip.on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.kit.folds.toggle(RUNES); this.tooltip.runes_out.clear(); cx.notify() })).into_any_element())
     }
     /// The quality has a line though the item says none, to ask for some.
     pub(crate) fn adds_quality(&self) -> bool {
