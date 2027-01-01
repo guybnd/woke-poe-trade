@@ -1,6 +1,19 @@
-**Version 2.0.10, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.11, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.10
+### New in 2.0.11
+
+- **Expedition Solver, boss maps (PoE 2):** Alt + Q on a boss's map on the Atlas shows its boss and drops, with chances and prices. Ctrl + Space finds a boss by its map too.
+- **Boss Runs (PoE 2):** Sevira and the three castle bosses list the signets and Bloodvials they drop.
+- **Price Check, item lists (PoE 2):** 3 Affinities on Pale Sovereign's Demand and 3 Notables on Megalomaniac find any copy with three. A Pale Sovereign's Demand with three starts with only that selected.
+- **Loot Filter, maps and waystones** drop with a 30% quieter sound, in both games. A volume you set yourself stays.
+
+### Fixed in 2.0.11
+
+- **Loot Filter, prices in exalts or divines:** a step or item price you set in them no longer drifts with the exchange rate. Set old ones again to fix them.
+- **Price Check, tablets (PoE 2):** those with reduced Tribute costs for Deferring or Rerolling Favours, or slower Delirium Fog, find listings again.
+- **Search (Ctrl + Space):** modifiers with "reduced", such as "of the Antitoxin", are searched too.
+
+### New in 2.0.10, if you skipped it
 
 - **Settings** are easier to read: short names, a symbol on every line and cards side by side. Hotkeys shows the keys you use first. In the price check's gear, what you rarely change is folded away, and Best takes 1 to 6 mods.
 - **Names across the app** are shorter and use the game's own words. The gold box around the item you check is now called Item Highlight.
@@ -11,7 +24,7 @@
 - **Regex Library:** each game has its own saved strings. A string made for one game no longer shows in the other's list.
 - **Buttons that open a small panel or menu** close it again on a second click, such as the gear of the price check.
 
-### Fixed in 2.0.10
+### Fixed in 2.0.10, if you skipped it
 
 - **Price Check, corrupted items (PoE 2)** are searched at their own quality, as the trade site counts them, instead of at 20%.
 - **Price Check, fractured items** start with their exact base only while you can still craft on them: magic, or rare with up to 4 modifiers, and not corrupted or sanctified. A finished one starts like any other rare.
