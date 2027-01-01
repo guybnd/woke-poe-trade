@@ -52,8 +52,10 @@ fn quality_changed(item: &ParsedItem) -> bool {
     item.stats_by_type.iter().any(|c| QUALITY_CHANGING_ENCHANT.contains(&c.stat.ref_.as_str()))
 }
 
-/// The quality the trade site counts: 20%, or the item's own when it's higher.
-pub fn trade_max_quality(item: &ParsedItem) -> f64 {
+/// The quality the trade site counts: 20%, or the item's own when it's higher. PoE 2's counts a corrupted
+/// item as it is, as nobody can raise its quality; PoE 1's doesn't (both read from listings, 1 Jan 2027).
+pub fn trade_max_quality(data: &GameData, item: &ParsedItem) -> f64 {
+    if data.is_poe2() && item.is_corrupted { return prop_quality(item) }
     if quality_changed(item) { 0.0 } else { js::max(20.0, item.quality.unwrap_or(0.0)) }
 }
 
@@ -78,7 +80,7 @@ pub fn prop_at_20_quality(
     let PropBase { incr, flat, sources } = prop_parts(data, stats, item)?;
     let base = calc_flat(total, incr.value, prop_quality(item)) - flat.value;
     let [min, max] = bounds.unwrap_or([base, base]);
-    let quality = trade_max_quality(item);
+    let quality = trade_max_quality(data, item);
     let roll = if base.is_nan() {
         StatRoll::default()
     } else {

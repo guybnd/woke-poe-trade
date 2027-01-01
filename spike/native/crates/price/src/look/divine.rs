@@ -111,7 +111,7 @@ fn words(r: &Rolled, poe2: bool) -> String {
 }
 
 fn read(data: &GameData, item: &ParsedItem, sum: &Sum, bounds: Option<[f64; 2]>) -> Option<Divine> {
-    let quality = trade_max_quality(item);
+    let quality = trade_max_quality(data, item);
     let at = |pick: fn(&StatRoll) -> f64| sum.total(quality, None, |_, r| pick(r));
     let (now, least, most) = (at(|r| r.value), at(|r| r.min), at(|r| r.max));
     // Nothing on it rolls, or a copy without its ranges.
@@ -131,7 +131,7 @@ fn read(data: &GameData, item: &ParsedItem, sum: &Sum, bounds: Option<[f64; 2]>)
     Some(Divine {
         now: down(now), least: down(least), most: up(most), percent: percent(now, least, most), stuck, mods, base,
         quality: (stuck.is_none() && raises && quality < HIGH_QUALITY).then(high).map(|q| q.map(down)).filter(|q| q[0] > down(now)),
-        below_20: raises && prop_quality(item) < 20.,
+        below_20: raises && prop_quality(item) < quality,
     })
 }
 

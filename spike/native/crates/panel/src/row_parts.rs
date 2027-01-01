@@ -69,7 +69,7 @@ impl Panel {
     pub(crate) fn compared_at(&self, f: &StatFilter) -> Option<AnyElement> {
         const COMPARED: [&str; 6] = ["item.armour", "item.evasion_rating", "item.energy_shield", "item.ward", "item.total_dps", "item.physical_dps"];
         if !f.trade_id.first().is_some_and(|t| COMPARED.contains(&t.as_str())) { return None }
-        let q = show_number(trade_max_quality(&self.item));
+        let q = show_number(trade_max_quality(&self.data, &self.item));
         Some(div().placed(("compared", f.id.0 as usize)).flex_none().ml(px(8.)).mr(px(4.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).line_height(relative(1.3)).text_color(DIM).whitespace_nowrap()
             .tooltip(tip(format!("Compared at {q}% quality, as the trade site does."))).child(format!("Q{q}")).into_any_element())
     }
