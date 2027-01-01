@@ -2,7 +2,7 @@
 
 ### New in 2.0.9
 
-- **Price check, fewer mods ticked:** a rare opens with only the obvious ones on, tier 3 or better: total resistances, life, defences, damage per second, crit and the like. The box over the mods ticks or unticks them all, and the arrow beside it has None, Obvious, Best 4 and All. Alt + N unticks all, Alt + B ticks the best ones, and you can change both keys. Corrupted and Sanctified start on Any, and results say when an item is corrupted, sanctified or fractured.
+- **Price check, fewer mods ticked:** a rare opens with only the obvious ones on: total elemental resistance, a weapon's damage per second, and life, defences, crit and the like from tier 3 or better. The box over the mods ticks or unticks them all, and the arrow beside it has None, Obvious, Best 4 and All. Alt + N unticks all, Alt + B ticks the best ones, and you can change both keys. Corrupted and Sanctified start on Any, and results say when an item is corrupted, sanctified or fractured.
 - **Price check, a gear in the window** opens its settings: what starts ticked and from which tier, how wide the ranges are, and when fractured mods are on. It can search rares at once, and close the check after Travel to Hideout. Under Look you choose the tier beside each mod, the roll ranges, tighter lines and the gold box around your item.
 - **Price check, how good the rolls are:** a weapon's DPS and an armour's armour, evasion, energy shield and ward show a percentage, 0% for the worst rolls and 100% for perfect ones. Hover it for the range and for what a Divine Orb or 30% quality could add.
 - **Price check, type to add a modifier:** with the mouse on the check, the first letter you type opens the list of modifiers. On a pinned check, click "+ Add" first.
