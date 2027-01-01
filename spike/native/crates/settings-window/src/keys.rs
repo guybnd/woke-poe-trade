@@ -79,7 +79,7 @@ pub fn all_keys(see: &See, reader: bool) -> Vec<Key> {
         out.push(k("pc-locked", "Price check", "hotkeyLocked"));
         out.push(Key { hold: Some(field(id, "hotkeyHold".into()).or("Ctrl")), ..k("pc", "Price check (closes when the mouse moves away)", "hotkey") });
         out.push(k("pc-pin", "Price check: pin open / unpin", "wokePinKey"));
-        for ((name, label), (prop, first)) in [("pc-no-ticks", "Price check: untick every mod"), ("pc-best-ticks", "Price check: tick the best mods")].into_iter().zip(woke_settings::keys::TICK_KEYS) {
+        for ((name, label), (prop, first)) in [("pc-no-ticks", "Price check: Deselect All"), ("pc-best-ticks", "Price check: Select Best")].into_iter().zip(woke_settings::keys::TICK_KEYS) {
             let (a, b) = (field(id, prop.into()), field(id, prop.into()));
             let at = by(Doc::All, move |v, x| if entry_of(v, id).is_some_and(|w| w.get(prop).is_none()) { first.into() } else { a.read(v, x) }, move |v, k, x| b.write_as_is(v, k, x));
             out.push(Key { first, ..key(name.into(), label, "Price check", Some("price-check"), at, off) });

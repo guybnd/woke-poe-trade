@@ -99,12 +99,12 @@ impl Element for Page {
     }
 }
 
-/// The same light under the picked part of a switch, 2 from its sides (controls.css, `.w-seg`).
+/// The light under the picked part of a switch, 2 from its sides (controls.css, `.w-seg`): gold with either art, as a tab's is not.
 pub(super) fn lit_foot() -> impl IntoElement {
-    let ink = ink(crate::look::worn());
+    let ink = ink(Set::Poe1);
     canvas(|_, _, _| (), move |b, _, w, _| draw_bar(Bar { x: 2., y: f32::from(b.size.height) - 2., w: f32::from(b.size.width) - 4. }, b.origin, &ink, w)).absolute().inset_0()
 }
-pub(super) fn lit_ink() -> Rgba { ink(crate::look::worn()).lit }
+pub(super) fn lit_ink() -> Rgba { ink(Set::Poe1).lit }
 
 fn draw_bar(b: Bar, row: Point<Pixels>, ink: &Ink, w: &mut Window) {
     let at = |from: f32, to: f32| Bounds { origin: row + point(px(b.x + b.w * from), px(b.y)), size: size(px(b.w * (to - from)), px(2.)) };
