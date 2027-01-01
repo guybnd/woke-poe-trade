@@ -1475,7 +1475,7 @@ fn how_good_its_rolls_are(cx: &mut TestAppContext) {
         let (id, said) = o.panel.read_with(o.cx, |p, _| {
             let tip = woke_price::look::tooltip::tooltip(&p.data, &p.item, p.stats(), &[], false, false);
             let l = tip.lines().find(|l| l.divine.is_some()).expect("a number with rolls");
-            (p.stats()[l.row.unwrap()].head().id, l.divine.as_ref().unwrap().percent())
+            (p.stats()[l.row.unwrap()].head().id, l.divine.as_ref().unwrap().percent)
         });
         assert!((said - percent).abs() <= 2., "{game:?}: {said}");
         let at = place(&mut o, chip).center();

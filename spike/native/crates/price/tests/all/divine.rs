@@ -132,24 +132,24 @@ Item Level: 84
 +44(42-45)% to Cold Resistance"#;
 
 fn read(w: &World, text: &str) -> ParsedItem { parse(&w.data, text).unwrap() }
-fn round(d: &Divine) -> [f64; 4] { [d.now.round(), d.least.round(), d.most.round(), d.percent()] }
+fn said(d: &Divine) -> [f64; 4] { [d.now, d.least, d.most, d.percent] }
 fn mods(d: &Divine) -> Vec<(&str, f64)> { d.mods.iter().map(|m| (m.0.as_str(), m.1.round())).collect() }
 
 #[test]
 fn a_sanctified_sword_says_its_rolls_but_not_to_divine_it() {
     let d = of_weapon(&TWO.data, &read(&TWO, SWORD)).unwrap();
-    assert_eq!(round(&d), [1077., 969., 1219., 43.]);
+    assert_eq!(said(&d), [1077., 968., 1219., 43.]);
     assert_eq!(mods(&d), [("Adds 40(34-51) to 63(58-86) Physical Damage", 98.), ("221(193-229)% increased Physical Damage", 23.), ("26(26-28)% increased Attack Speed", 17.)]);
     assert_eq!((d.stuck, d.worth_it(), d.quality), (Some("Sanctified"), false, None));
     // The same sword that can still be changed.
     let d = of_weapon(&TWO.data, &read(&TWO, SWORD.trim_end_matches("Sanctified").trim_end().trim_end_matches("--------"))).unwrap();
-    assert_eq!((d.stuck, d.worth_it(), d.quality.map(|q| q.map(f64::round))), (None, true, Some([1167., 1321.])));
+    assert_eq!((d.stuck, d.worth_it(), d.quality.map(|q| q)), (None, true, Some([1167., 1320.])));
 }
 
 #[test]
 fn two_mods_of_one_stat_are_one_line_of_an_energy_shield() {
     let d = of_defence(&TWO.data, &read(&TWO, ROBE), "es").unwrap();
-    assert_eq!((round(&d), d.quality.map(|q| q.map(f64::round))), ([968., 934., 1020., 39.], Some([1049., 1105.])));
+    assert_eq!((said(&d), d.quality.map(|q| q)), ([968., 934., 1020., 39.], Some([1048., 1104.])));
     assert_eq!(mods(&d), [("143(140-152)% increased Energy Shield", 31.), ("+114(107-120) to maximum Energy Shield", 20.)]);
     assert_eq!(d.base, None);
 }
@@ -157,7 +157,7 @@ fn two_mods_of_one_stat_are_one_line_of_an_energy_shield() {
 #[test]
 fn quality_raises_only_the_physical_part() {
     let d = of_weapon(&ONE.data, &read(&ONE, THREE)).unwrap();
-    assert_eq!((round(&d), d.quality.map(|q| q.map(f64::round))), ([755., 705., 795., 55.], Some([779., 820.])));
+    assert_eq!((said(&d), d.quality.map(|q| q)), ([755., 705., 796., 55.], Some([778., 819.])));
     // A fractured mod is locked: it has no line, and its roll is no part of the range.
     let locked = THREE.replace("{ Prefix Modifier \"Malicious\"", "{ Fractured Prefix Modifier \"Malicious\"");
     let d = of_weapon(&ONE.data, &read(&ONE, &locked)).unwrap();
@@ -168,7 +168,7 @@ fn quality_raises_only_the_physical_part() {
 #[test]
 fn an_armours_own_roll_is_for_a_sacred_orb() {
     let d = of_defence(&ONE.data, &read(&ONE, ARMOUR), "armour").unwrap();
-    assert_eq!((round(&d), d.below_20), ([1237., 1187., 1288., 50.], true));
+    assert_eq!((said(&d), d.below_20), ([1237., 1186., 1288., 50.], true));
     assert_eq!(mods(&d), [("105(101-110)% increased Armour and Evasion", 30.), ("+92(81-100) to Armour", 20.)]);
     let b = d.base.unwrap();
     assert_eq!([b.now.round(), b.least, b.most, b.percent(), b.adds.round()], [411., 380., 437., 54., 64.]);
@@ -201,7 +201,7 @@ fn it_says_the_number_that_is_searched() {
                 let (Some(d), Words::Prop { key, .. }) = (&l.divine, &l.words) else { continue };
                 seen[k] += 1;
                 let asked = match *key { "dps" | "phys" | "ele" | "chaos" => weapon_dps(&w.data, &item).unwrap().total.value, _ => made.presets[0].stats[l.row.unwrap()].head().roll.as_ref().unwrap().value };
-                assert!((d.now - asked).abs() <= 1., "{file} {key}: {} and {asked}", d.now);
+                assert!((d.now - asked.floor()).abs() < 0.01, "{file} {key}: {} and {asked}", d.now);
                 assert!(d.least <= d.most && !d.mods.is_empty() && d.mods.iter().all(|m| !m.0.contains('#') && m.1 > -0.01), "{file}: {d:?}");
                 if let Some(b) = &d.base { assert!(b.now > b.least - 1.5 && b.now < b.most + 1.5, "{file}: {b:?}") }
             }
