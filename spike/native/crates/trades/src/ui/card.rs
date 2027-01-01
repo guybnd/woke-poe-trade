@@ -242,7 +242,7 @@ impl Draw<'_> {
         let does = |what: Do| { let tell = self.tell.clone(); on(move |(), _: &mut Window, _: &mut App| tell(what.clone())) };
         let send = |r: Reply, name: &'static str, sign: char| line(name, does(Do::Reply(o.id.clone(), r))).sign(sign).title(self.says(o, r)).into();
         let mut all: Vec<Entry> = match o.dir {
-            Dir::Sell => vec![send(Reply::Busy, "Busy", '\u{f017}'), send(Reply::Still, "Still interested?", '\u{f128}'), send(Reply::Sold, "Already sold", '\u{f05e}')],
+            Dir::Sell => vec![send(Reply::Busy, "Busy", '\u{f017}'), send(Reply::Still, "Still Interested?", '\u{f128}'), send(Reply::Sold, "Already Sold", '\u{f05e}')],
             Dir::Buy => vec![send(Reply::Again, "Send My Whisper Again", '\u{f2f9}')],
         };
         all.extend([Entry::Line, line(if o.dir == Dir::Sell { "Log as Sold" } else { "Log as Bought" }, does(Do::Traded(o.id.clone()))).sign('\u{f00c}').into()]);

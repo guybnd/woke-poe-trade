@@ -207,7 +207,7 @@ fn sources(w: &World, q: &str, _: &Ask) -> Option<Card> {
     let kinds = best.iter().map(|b| &b.1.0).collect::<HashSet<_>>().len();
     let count = if with.is_empty() { String::new() } else { format!(" · {} bases", with.len()) };
     let bases = with.iter().take(20).map(|b| TableRow::new(vec![Cell::item(&b.name), b.implicits.iter().filter(|l| (stat.line)(l)).cloned().collect::<Vec<_>>().join("; ").into()])).collect::<Vec<_>>();
-    Some(Card::new(format!("stat-sources:{}", stat.label), "Answer", format!("Where to get {}", stat.label.to_lowercase()), format!("{kinds} kinds of gear{count}"), "fas fa-magnifying-glass-chart")
+    Some(Card::new(format!("stat-sources:{}", stat.label), "Answer", format!("Where to Get {}", stat.label.to_lowercase()), format!("{kinds} kinds of gear{count}"), "fas fa-magnifying-glass-chart")
         .sections((!gear.is_empty()).then(|| Section::table(Table::new(&["Gear", "Best Tier", "Affix", "At ilvl"], gear)).label("Gear Mods (Best Tier)")))
         .sections((!bases.is_empty()).then(|| Section::table(Table::new(&["Base", "Implicit"], bases)).label("Bases with It"))))
 }

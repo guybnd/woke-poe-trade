@@ -313,7 +313,7 @@ fn source(name: &str, gem: &Gem, cx: &Cx) -> Option<Card> {
     let lowest = rows[0].chaos.unwrap_or(f64::INFINITY);
     rows.extend(uncut.cheapest(tier, cx).filter(|c| c.0 != tier && c.1 < lowest).map(|c| row(c.0, "cheapest")));
     let from = if gem.class == "support" { "Uncut gems drop anywhere." } else { "Uncut gems drop anywhere, at a level that follows the area level; the gem starts at that level." };
-    Some(Card::new(format!("poe2:gem-source:{name}"), "Where to Get Gems", format!("Where to get {name}"), format!("{}, level {tier}+", uncut.name), "fas fa-gem").title(name).tip(Tip::of(name))
+    Some(Card::new(format!("poe2:gem-source:{name}"), "Where to Get Gems", format!("Where to Get {name}"), format!("{}, level {tier}+", uncut.name), "fas fa-gem").title(name).tip(Tip::of(name))
         .section(Section::text(vec![format!("Engrave it with an {} of level {tier} or higher.", uncut.name), from.into()])).section(Section::rows(rows))
         .action(Action::url("poe2wiki", wiki_page(name))))
 }

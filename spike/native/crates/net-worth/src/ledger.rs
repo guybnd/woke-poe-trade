@@ -126,10 +126,10 @@ pub fn gain_of(d: &Diff, since: Option<i64>, now: Option<f64>, divine: Option<f6
 pub fn mark_action(g: &Gain, back: f64) -> Option<(&'static str, Option<&'static str>)> {
     let auto = g.auto.as_deref() == Some("spend");
     match g.mark.as_deref() {
-        Some("spend") => Some(("Not a purchase", None)),
+        Some("spend") => Some(("Not a Purchase", None)),
         Some("counted") if auto => Some(("Count as Purchase", None)),
         Some("counted") => (g.net_chaos > 0.).then_some(("Cancel the Purchase", None)),
-        _ if auto => Some(("Not a purchase", Some("counted"))),
+        _ if auto => Some(("Not a Purchase", Some("counted"))),
         _ if back > 0. => Some(("Count as Profit", Some("counted"))),
         _ => (g.net_chaos < 0.).then_some(("Count as Purchase", Some("spend"))),
     }

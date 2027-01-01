@@ -74,7 +74,7 @@ fn off_and_own_numbers() {
     assert_eq!(ids("Nightmare of", Some(json!({}))), ["nightmare:all"]);
     assert_eq!(ids("catarina", Some(json!({}))).iter().filter(|i| i.starts_with("nightmare")).collect::<Vec<_>>(), ["nightmare:nightmare-ziggurat"]);
     let maven = &ask(&app, "uber maven", None)[0];
-    assert_eq!((&*maven.id, maven.actions.iter().map(|a| &*a.label).collect::<Vec<_>>()), ("boss:uber-maven", vec!["Drop rate source", "poedb"]));
+    assert_eq!((&*maven.id, maven.actions.iter().map(|a| &*a.label).collect::<Vec<_>>()), ("boss:uber-maven", vec!["Drop Rate Source", "poedb"]));
     let malachai = |tool| ask(&app, "malachai's mark", tool).into_iter().find(|c| c.id == "drop:Malachai's Mark");
     assert!(malachai(None).is_none());
     // The player's own rate, and no word of an estimate.
@@ -91,10 +91,10 @@ fn lineage_gems_say_where_they_drop() {
     let app = App::new("poe2");
     let on = || Some(json!({}));
     let top = ask(&app, "lineage gems", on());
-    assert_eq!((top.len(), &*top[0].group), (5, "Lineage gems, top 5 by price"));
+    assert_eq!((top.len(), &*top[0].group), (5, "Lineage Gems, Top 5 by Price"));
     assert!(top.iter().all(|c| c.sub.contains("drops ")), "{:?}", top.iter().map(|c| &c.sub).collect::<Vec<_>>());
     let c = &ask(&app, "rakiata's flow", on())[0];
-    assert_eq!((&*c.name, &*c.actions[0].label), ("Rakiata's Flow drops from Manoki, the Chosen", "All lineage gems, in Boss Runs"));
+    assert_eq!((&*c.name, &*c.actions[0].label), ("Rakiata's Flow drops from Manoki, the Chosen", "All Lineage Gems, in Boss Runs"));
     let said = serde_json::to_string(c).unwrap();
     assert!(said.contains("Relevant Atlas Modifiers") && said.contains("~2%"), "{said}");
     assert!(ask(&App::new("poe1"), "lineage gems", on()).is_empty());

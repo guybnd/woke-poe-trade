@@ -27,7 +27,7 @@ fn class(s: &Summary) -> &str { if s.ascend_class_name.is_empty() { &s.class_nam
 /// Its class with its level, and its main skill.
 fn about(class: &str, s: &Summary) -> Vec<Row> {
     let level = s.level.map(|l| format!(", level {l}")).unwrap_or_default();
-    [("Class", (!class.is_empty()).then(|| format!("{class}{level}"))), ("Main skill", Some(s.main_skill.clone()).filter(|m| !m.is_empty()))].into_iter().filter_map(|(k, v)| Some(Row::new(k).value(v?))).collect()
+    [("Class", (!class.is_empty()).then(|| format!("{class}{level}"))), ("Main Skill", Some(s.main_skill.clone()).filter(|m| !m.is_empty()))].into_iter().filter_map(|(k, v)| Some(Row::new(k).value(v?))).collect()
 }
 
 pub struct InSearch { of: Handle<Builds>, read: Mutex<Option<Instant>> }

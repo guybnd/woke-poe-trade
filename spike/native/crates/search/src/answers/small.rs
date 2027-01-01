@@ -68,7 +68,7 @@ const EXAMPLES1: [Example; 21] = [
     ("lab reset", "Time to the lab layout reset", "fa-hourglass-half", Says),
     ("market", "Opens Market", "fa-chart-line", Says),
     ("keys", "Every hotkey you have set and every mouse trick", "fa-keyboard", Says),
-    ("a saved name or folder", "Your regexes, trade searches, PoB Builds, atlas strategies", "fa-bookmark", Hint("Find your saved items")),
+    ("a saved name or folder", "Your regexes, trade searches, PoB builds, atlas strategies", "fa-bookmark", Hint("Find your saved items")),
     ("any words", "poewiki and poedb search", "fa-book", Hint("Search the Web")),
 ];
 const EXAMPLES2: [Example; 18] = [

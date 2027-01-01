@@ -54,7 +54,7 @@ impl Page {
         let (priced, worth) = f.built.as_ref().and_then(|b| b.recipes.get(i).copied()).unwrap_or_default();
         // A pick shows at once, before its build lands.
         let step = own.unwrap_or(priced);
-        let by_price = if own.is_none() { if step > 0 { format!("By price · {}", STEP_NAMES[step as usize]) } else { "By Price · Off".into() } } else { "By Price".into() };
+        let by_price = if own.is_none() { if step > 0 { format!("By Price · {}", STEP_NAMES[step as usize]) } else { "By Price · Off".into() } } else { "By Price".into() };
         let ink = |s: u8| full(s, Cat::Other, c, None, None, false);
         let inks: Vec<gpui::Rgba> = (1..=4).map(|s| ink(s).text.as_ref().map_or(FG, css)).collect();
         let (sign, words) = match own { None => ('\u{f51e}', by_price.clone()), Some(0) => ('\u{f070}', "Off".into()), Some(s) => ('\u{f08d}', STEP_NAMES[s as usize].to_string()) };

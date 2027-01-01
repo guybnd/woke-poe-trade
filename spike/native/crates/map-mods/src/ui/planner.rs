@@ -38,7 +38,7 @@ fn asked(p: &Planned) -> String {
         }
     }
     if p.tier > 0. { all.push(format!("tier {}+", num(p.tier))) }
-    format!("{} with {}", if matches!(p.goal, Goal::Two(_)) { "Waystones" } else { "T17 maps" }, all.join(", "))
+    format!("{} with {}", if matches!(p.goal, Goal::Two(_)) { "Waystones" } else { "T17 Maps" }, all.join(", "))
 }
 
 /// "… at least": the game's font has no sign for it.

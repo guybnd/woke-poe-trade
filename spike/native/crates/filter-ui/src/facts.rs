@@ -278,7 +278,7 @@ pub fn price_tip(r: &Row, fixed: bool, eff: &Eff, rates: &Rates, now: f64) -> St
     debug_assert!(mode_of(eff, r) as u8 <= 2);
     if fixed { format!("No price: a filter can't see which implicit or mods it has, so it shows at a set step. {EDIT}") }
     else if r.kind == "gold" { "No price: the Gold ruler steps each pile by its size".into() }
-    else if r.own { "Your price".into() }
+    else if r.own { "Your Price".into() }
     else if r.none { if rates.poe2 { format!("No price now or last league: always shown. {EDIT}") } else { format!("No price now or last league: counts as {}. {EDIT}", one()) } }
     else if r.free { format!("No price on poe.ninja: counts as {}", one()) }
     else if let Some(why) = r.why { format!("{why}. {EDIT}") }

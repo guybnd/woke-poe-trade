@@ -12,9 +12,9 @@ pub const ALL: [(&str, &str, &str); 10] = [
     ("kick", "Kick", "/kick {who}"),
     ("busy", "Busy", "@{who} Busy right now, I'll invite you in a minute."),
     ("sold", "Sold", "@{who} Sorry, {item} is already sold."),
-    ("still", "Still interested?", "@{who} Still interested in {item} for {price}?"),
+    ("still", "Still Interested?", "@{who} Still interested in {item} for {price}?"),
     ("hideout", "Visit Hideout", "/hideout {who}"),
-    ("buyThanks", "Thanks (buying)", "@{who} Thanks!"),
+    ("buyThanks", "Thanks (Buying)", "@{who} Thanks!"),
     ("wrong", "Wrong Price", "@{who} Sorry, that price was a mistake."),
 ];
 fn key(dir: Dir, r: Reply) -> Option<&'static str> {

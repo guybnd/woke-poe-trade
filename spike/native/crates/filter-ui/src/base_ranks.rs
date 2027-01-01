@@ -62,13 +62,13 @@ pub const DOLL: [Slot; 10] = [
 ];
 impl Slot {
     pub fn cats(&self, poe2: bool) -> &'static [&'static str] { if poe2 { self.cats2 } else { self.cats } }
-    pub fn label(&self, poe2: bool) -> &'static str { if poe2 && self.key == "shield" { "Off hands" } else { self.label } }
+    pub fn label(&self, poe2: bool) -> &'static str { if poe2 && self.key == "shield" { "Off Hands" } else { self.label } }
 }
 pub fn kind_label(poe2: bool, k: &'static str) -> &'static str {
     match k {
-        "Claw" => "Claws", "Dagger" => "Daggers", "Rune Dagger" => "Rune daggers", "One-Handed Sword" | "One Hand Sword" => "One hand swords", "One-Handed Axe" | "One Hand Axe" => "One hand axes", "One-Handed Mace" | "One Hand Mace" => "One hand maces",
-        "Sceptre" => "Sceptres", "Wand" => "Wands", "Bow" => "Bows", "Staff" => "Staves", "Warstaff" => if poe2 { "Quarterstaves" } else { "Warstaves" }, "Two-Handed Sword" | "Two Hand Sword" => "Two hand swords", "Two-Handed Axe" | "Two Hand Axe" => "Two hand axes",
-        "Two-Handed Mace" | "Two Hand Mace" => "Two hand maces", "Quiver" => "Quivers", "Flail" => "Flails", "Spear" => "Spears", "Talisman" => "Talismans", "Crossbow" => "Crossbows", "Focus" => "Foci", "Buckler" => "Bucklers", "TrapTool" => "Traps",
+        "Claw" => "Claws", "Dagger" => "Daggers", "Rune Dagger" => "Rune Daggers", "One-Handed Sword" | "One Hand Sword" => "One Hand Swords", "One-Handed Axe" | "One Hand Axe" => "One Hand Axes", "One-Handed Mace" | "One Hand Mace" => "One Hand Maces",
+        "Sceptre" => "Sceptres", "Wand" => "Wands", "Bow" => "Bows", "Staff" => "Staves", "Warstaff" => if poe2 { "Quarterstaves" } else { "Warstaves" }, "Two-Handed Sword" | "Two Hand Sword" => "Two Hand Swords", "Two-Handed Axe" | "Two Hand Axe" => "Two Hand Axes",
+        "Two-Handed Mace" | "Two Hand Mace" => "Two Hand Maces", "Quiver" => "Quivers", "Flail" => "Flails", "Spear" => "Spears", "Talisman" => "Talismans", "Crossbow" => "Crossbows", "Focus" => "Foci", "Buckler" => "Bucklers", "TrapTool" => "Traps",
         "Helmet" => "Helmets", "Body Armour" => "Body Armours", "Shield" => "Shields", "Amulet" => "Amulets", "Ring" => "Rings", "Belt" => "Belts", k => k,
     }
 }

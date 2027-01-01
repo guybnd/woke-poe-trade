@@ -220,16 +220,16 @@ impl Priced {
         let scope = Scope::Page(self.kind);
         let (off, prices) = (c.off_by.contains_key(scope.key()), c.rulers.contains_key(scope.key()));
         let custom = off || prices;
-        let says = if custom { format!("{title}: custom steps, instead of All loot's{}", if prices { ". Strictness still moves its prices" } else { "" }) } else { format!("{title}: same as All loot\n[[Drag]] a handle or [[Click]] a dot to give {} custom steps", title.to_lowercase()) };
+        let says = if custom { format!("{title}: custom steps, instead of All Loot's{}", if prices { ". Strictness still moves its prices" } else { "" }) } else { format!("{title}: same as All Loot\n[[Drag]] a handle or [[Click]] a dot to give {} custom steps", title.to_lowercase()) };
         let cat = names::samples(self.kind, poe2)[0];
-        let opts = RulerOpts { scope, cat, name: Some(title.into()), samples: Default::default(), built_in: "All loot's".into(), others: self.others(poe2, cat) };
+        let opts = RulerOpts { scope, cat, name: Some(title.into()), samples: Default::default(), built_in: "All Loot's".into(), others: self.others(poe2, cat) };
         let r = ruler("page-steps", &self.p.filter, &self.p.popups, opts, window, cx);
         div().relative().child(crate::tour::mark("page-steps")).flex().flex_none().items_center().gap(px(10.)).px(px(8.)).pt(px(4.)).pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
             .child(div().flex().flex_col().flex_none().gap(px(2.))
                 .child(div().placed("page-name").flex().items_center().gap(px(4.)).body(MD).bold().child(title).when(custom, |d| d.child(div().size(px(6.)).rounded_full().bg(ACCENT))).tooltip(tip(says)))
                 .child(div().flex().gap(px(2.))
-                    .when(off, |d| d.child(icon_button("off-back", '\u{f0e2}', format!("{title} steps back to All loot's")).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| edit::set_off(c, scope.key(), None))))))
-                    .when(prices, |d| d.child(icon_button("prices-back", '\u{f1de}', format!("{title} back to All loot's step prices")).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| edit::set_ruler(c, scope.key(), None))))))))
+                    .when(off, |d| d.child(icon_button("off-back", '\u{f0e2}', format!("{title} steps back to All Loot's")).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| edit::set_off(c, scope.key(), None))))))
+                    .when(prices, |d| d.child(icon_button("prices-back", '\u{f1de}', format!("{title} back to All Loot's step prices")).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| edit::set_ruler(c, scope.key(), None))))))))
             .child(r).into_any_element()
     }
     fn gold_card(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -247,7 +247,7 @@ impl Priced {
             square_chip(id, lit).child(icon(sign, XS)).child(n.to_string()).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.set_only(only, cx)))
         };
         div().flex().flex_none().items_center().gap(px(8.))
-            .child(chip("all", Only::All, '\u{f03a}', all, "All items", cx)).child(chip("shown", Only::Shown, '\u{f06e}', self.facts.shown, "Can show", cx))
+            .child(chip("all", Only::All, '\u{f03a}', all, "All Items", cx)).child(chip("shown", Only::Shown, '\u{f06e}', self.facts.shown, "Can Show", cx))
             .child(chip("hidden", Only::Hidden, '\u{f070}', all - self.facts.shown, "Always hidden: never shows in maps", cx)).child(chip("edited", Only::Edited, '\u{f304}', self.facts.edited, "Edited, custom price bias included", cx))
             .into_any_element()
     }
@@ -474,7 +474,7 @@ impl Priced {
         line().placed(SharedString::from(format!("row-{}", r.name))).relative().children(bring.flatten()).when(picked && self.brought.is_some(), |d| d.child(crate::tour::mark(crate::show_me::FOCUS))).group("row").cursor(woke_ui::cursors::ROW).rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
             .child(match r.cat { Cat::Gold => section_picture(f, "/images/gold.png", 20., '\u{f51e}'), _ => picture(f, picture_name(it), 20.) })
             .child(div().flex().flex_1().min_w(px(128.)).max_w(px(240.)).items_center().overflow_hidden().child(if gold { div().flex_none().w(px(22.)).into_any_element() } else { state.into_any_element() }).children(star)
-                .child(div().placed("name").flex_none().max_w_full().truncate().when(r.never, |d| d.opacity(0.5)).text_color(NAME).child(names::row_name(&r.name, r.cat).to_string()).map(|d| if gold { d } else { d.tooltip(uniques::row_tip(&self.p.filter, it)) }))
+                .child(div().placed("name").flex_none().max_w_full().truncate().when(r.never, |d| d.opacity(0.5)).text_color(NAME).child(woke_base::text::game_caps(names::row_name(&r.name, r.cat))).map(|d| if gold { d } else { d.tooltip(uniques::row_tip(&self.p.filter, it)) }))
                 .child(div().flex().flex_1().min_w_0().overflow_hidden().items_center().children(self.notes.get(i).into_iter().flatten().enumerate().map(|(k, n)| uniques::note_view(k, n, f)))))
             .child(div().placed("price").flex().flex_none().justify_end().w(px(PRICE)).num(SM).whitespace_nowrap().when(r.never, |d| d.opacity(0.5)).when(it.own, |d| d.text_color(GOLD_HI)).child(price).tooltip(tip(facts::price_tip(it, r.fixed, &eff, &rates, now))))
             .child(div().flex_none().w(px(TAG)).body(XS).text_color(FAINT).whitespace_nowrap().overflow_hidden().child(div().placed("tag").child(tag).when_some(facts::held_title(it, &rates, now), |d, t| d.tooltip(tip(t)))))
@@ -554,7 +554,7 @@ impl Priced {
             .child(icon_button("fold", '\u{f054}', "Fold the drops preview to a strip").on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.fold("ground", cx)))))
             .child(div().placed("name").label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops Preview").tooltip(tip("Drops preview: how this page's loot drops as it is now")))
             .child(icon_button("legend", '\u{f518}', "Legend: every class from Small to Tink, with its map icon").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.ask_legend(kind, cx))))
-            .child(icon_button("dice", '\u{f522}', "Drop a New Pile").on_click(cx.listener(|this, _, _, cx| { this.seed += 1; cx.notify() })))
+            .child(icon_button("dice", '\u{f522}', "Drop a new pile").on_click(cx.listener(|this, _, _, cx| { this.seed += 1; cx.notify() })))
             .child(still_chip("falls").child(icon('\u{f06e}', XS)).child((all - hidden).to_string()).tooltip(tip(format!("{} of {all} drops show", all - hidden))))
             .child(chip("ghosts", '\u{f070}', hidden, ghosts)
                 .tooltip(tip(format!("Show filtered: also show the {hidden} drops the filter hides, struck through. {hint}"))).on_click(cx.listener(|this, _, _, cx| { this.ghosts = !this.ghosts; cx.notify() })));

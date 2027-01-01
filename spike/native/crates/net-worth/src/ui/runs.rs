@@ -466,7 +466,7 @@ fn columns(v: &mut NetWorthWindow, ui: &Ui, x: &Opened, w: &mut Window, cx: &mut
     let only = v.runs.changed;
     let mut all = vec![];
     if changed > 0 {
-        let says = if only { "Show Every Row".to_string() } else { format!("Only the rows you edited or left out{}", if o.run.manual.is_empty() { "" } else { ", and the ones you added" }) };
+        let says = if only { "Show every row".to_string() } else { format!("Only the rows you edited or left out{}", if o.run.manual.is_empty() { "" } else { ", and the ones you added" }) };
         all.push(div().flex().justify_end().child(chip_button("run-changed", only).child(format!("Changed {changed}")).tooltip(tip(says)).on_click(ui.click(|v, _, _| v.runs.changed = !v.runs.changed))).into_any_element());
     }
     const GAP: f32 = 18.;
@@ -497,7 +497,7 @@ fn past(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWor
     let unit = if rows.iter().any(|r| r.fights > 0.) { if rows.iter().any(|r| r.maps > 0.) { "run" } else { "fight" } } else { "map" };
     let col = |by: By, label: String, says: &'static str| { let c = Col::new(by.id(), label).title(says); if by == By::New { c } else { c.wide(WIDE[by as usize]).right() } };
     let mut cols = vec![
-        col(By::New, "Run".into(), "Newest First"), col(By::Maps, "Maps".into(), "Most Maps and Boss Fights First"), col(By::Profit, "Profit".into(), "Biggest Profit First"), col(By::PerMap, format!("Per {unit}"), "Best per Map or Fight First"), col(By::PerHour, "Per Hour".into(), "Best per Hour First"),
+        col(By::New, "Run".into(), "Newest first"), col(By::Maps, "Maps".into(), "Most maps and boss fights first"), col(By::Profit, "Profit".into(), "Biggest profit first"), col(By::PerMap, format!("Per {unit}"), "Best per map or fight first"), col(By::PerHour, "Per Hour".into(), "Best per hour first"),
         col(By::Cost, "Cost".into(), "Cost a map: maps, scarabs and fragments used up, plus costs typed on older runs. Cheapest first").up_first(),
         col(By::WithoutTop, format!("Per {unit}, No Best Drop"), "Per map without the run's biggest drop, shown under the number. Currency and plain maps aren't drops. Best first"),
     ];

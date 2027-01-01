@@ -99,11 +99,11 @@ fn card(b: &Boss, cx: &Cx) -> Card {
     };
     Told {
         id: format!("boss:{}", b.id), entry, cost: cost.filter(|_| !b.entry.is_empty()),
-        loot: (!known.is_empty()).then(|| ("Loot per kill (known rates)", known.iter().sum())),
+        loot: (!known.is_empty()).then(|| ("Loot per Kill (Known Rates)", known.iter().sum())),
         drops: b.drops.iter().map(|d| (drop_price(cx, d).unwrap_or(0.), drop_row(cx, d, d.chance.map_or_else(|| d.name.clone(), |c| format!("{} · {}", d.name, percent(c)))))).collect(),
         words: vec![words],
     }.card(b, cx)
-        .actions(b.source.as_ref().map(|s| Action::url("Drop rate source", &s.url)))
+        .actions(b.source.as_ref().map(|s| Action::url("Drop Rate Source", &s.url)))
         .action(Action::url("poedb", format!("https://www.google.com/search?q={}", js::encode_uri_component(&format!("site:poedb.tw/us {}", b.name)))))
 }
 
@@ -146,7 +146,7 @@ impl Offers for DropsFrom {
                 let (about, end) = if d.rate_from == RateFrom::Estimate { ("~", " (est.)") } else { ("", "") };
                 let copies = d.chance.map(|_| given(d));
                 let label = match copies { None => w.boss.name.clone(), Some(n) => format!("{} · {about}{} a kill{end}", w.boss.name, if n > 1. { js::num(js::fixed(n, 1)) } else { percent(n) }) };
-                (copies.unwrap_or(-1.), (w.boss.name.clone(), Row::new(label).value("Nightmare map")))
+                (copies.unwrap_or(-1.), (w.boss.name.clone(), Row::new(label).value("Nightmare Map")))
             }));
             // Likeliest first.
             from.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -205,7 +205,7 @@ impl Offers for Nightmare {
         let all = evaluate(mine, cx);
         // "nightmare of" names every boss: all five say it best.
         let cards = if every || hits.len() > 2 { vec![overview(&all, &vaults, cx)] } else { hits.iter().filter_map(|m| all.iter().find(|w| w.boss.id == m.id)).map(|w| map_card(w, &vaults, cx)).collect() };
-        cards.into_iter().map(|c| c.section(Section::line(&note)).actions(open(cx)).action(Action::url("Rates source", nightmare::SOURCE.1))).collect()
+        cards.into_iter().map(|c| c.section(Section::line(&note)).actions(open(cx)).action(Action::url("Rates Source", nightmare::SOURCE.1))).collect()
     }
 }
 fn overview(all: &[Worth], vaults: &Vaults, cx: &Cx) -> Card {
@@ -306,7 +306,7 @@ impl Offers for TopGems {
         all.into_iter().take(TOP).map(|(g, p)| {
             let o = g.from[0];
             let from = match o { Origin::AnyMap => "drops in any map".into(), o => format!("drops from {}{}", o.name(), if o.chance() == boss2::Chance::Unknown { String::new() } else { format!(", {}", o.text()) }) };
-            gem_card(g, p, "Lineage gems, top 5 by price", g.name.into(), from, cx)
+            gem_card(g, p, "Lineage Gems, Top 5 by Price", g.name.into(), from, cx)
         }).collect()
     }
 }
@@ -334,6 +334,6 @@ fn gem_card(g: &Gem, price: Option<f64>, group: &str, name: String, says: String
         .section(Section::rows(vec![Row::new(g.name).chaos(price).item(g.name).bulk()]))
         .section(Section::rows(rows).label("Drops From")).sections((!raises.is_empty()).then(|| Section::text(raises).label(RAISES)))
         .sections((first != Origin::AnyMap).then(|| Section::line(first.hover(g.name).1)))
-        .actions((cx.on)(KIND).then(|| Action::open("All lineage gems, in Boss Runs", KIND, "gems")))
+        .actions((cx.on)(KIND).then(|| Action::open("All Lineage Gems, in Boss Runs", KIND, "gems")))
         .actions(g.from.iter().filter_map(|o| if let Origin::Boss(f, _) = o { Some(Action::search(&f.name, &f.name)) } else { None }))
 }

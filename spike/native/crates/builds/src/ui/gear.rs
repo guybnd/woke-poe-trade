@@ -49,12 +49,12 @@ impl BuildsWindow {
             let main = main_group(groups);
             out = out.child(caps(if s.poe2 { "Skills" } else { "Other Gems" })).children(all.loose.iter().enumerate().map(|(i, g)| {
                 div().id(("loose", i)).flex().flex_col().flex_none().pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE_SOFT)
-                    .children(main.is_some_and(|m| std::ptr::eq(m, *g)).then(|| dim("Main skill").text_color(ACCENT))).child(self.chain(s, o, "chain", g))
+                    .children(main.is_some_and(|m| std::ptr::eq(m, *g)).then(|| dim("Main Skill").text_color(ACCENT))).child(self.chain(s, o, "chain", g))
             }));
         }
         if !all.linked.is_empty() {
             let title = set.filter(|_| real(&o.d.item_sets).len() > 1).map_or(String::new(), |x| format!(" · {}", x.title));
-            out = out.child(caps(format!("{}{title}", if all.main.is_some() || !all.loose.is_empty() { "Other links" } else { "Gear" })));
+            out = out.child(caps(format!("{}{title}", if all.main.is_some() || !all.loose.is_empty() { "Other Links" } else { "Gear" })));
             for (i, r) in all.linked.iter().enumerate() {
                 let head = self.row_head(r, false, false, cx);
                 out = out.child(div().id(("item", i)).flex().flex_col().flex_none().min_w_0().pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE_SOFT).child(head).children(chains(self, r)));

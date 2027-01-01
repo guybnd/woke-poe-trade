@@ -146,7 +146,7 @@ fn item_pick(this: &CraftWindow, bases: &Bases, now: Option<&str>, strip: &Spot,
     let down = || icon('\u{f0d7}', XS).text_color(DIM);
     div().flex().flex_none().min_w_0().gap(px(4.))
         .child(button("craft-type").reach().max_w(px(192.)).tooltip(tip("Type of item")).children(kind.map(|t| pic(&t.icon, 18., '\u{f1b2}'))).child(div().min_w_0().truncate().child(kind.map_or("Type".into(), |t| t.label.clone()))).child(down()).on_click(open_types))
-        .child(button("craft-base").reach().min_w(px(176.)).max_w(px(272.)).justify_start().tooltip(tip(now.map_or("Pick a base".into(), |n| format!("Base: {n}")))).children(now.map(|n| pic(n, 18., '\u{f1b2}'))).child(div().flex_1().min_w_0().truncate().when(now.is_none(), |d| d.text_color(DIM)).child(now.unwrap_or("Pick a base").to_owned())).child(down())
+        .child(button("craft-base").reach().min_w(px(176.)).max_w(px(272.)).justify_start().tooltip(tip(now.map_or("Pick a base".into(), |n| format!("Base: {n}")))).children(now.map(|n| pic(n, 18., '\u{f1b2}'))).child(div().flex_1().min_w_0().truncate().when(now.is_none(), |d| d.text_color(DIM)).child(now.unwrap_or("Pick a Base").to_owned())).child(down())
             .on_click(move |_, w, cx| { cx.stop_propagation(); show_bases(&category, true, w, cx) }))
 }
 
@@ -172,7 +172,7 @@ fn level(u: &U, w: &mut Window, cx: &mut App) -> Vec<AnyElement> {
         let title = move || {
             let mut open: Vec<_> = pool.mods.iter().filter(|m| m.level > from && m.level <= n && m.weight > 0.).collect();
             open.sort_by_key(|m| (m.tier, -m.level));
-            let mut out = format!("Item level {n}");
+            let mut out = format!("Item Level {n}");
             if !open.is_empty() { out += &format!(": {} tier{} open above {from}", open.len(), s(open.len())) }
             for m in open.iter().take(8) { out += &format!("\nT{} {}", m.tier, one_line(&m.text)) }
             if open.len() > 8 { out += &format!("\n…{} more", open.len() - 8) }
@@ -207,7 +207,7 @@ pub fn strip(this: &CraftWindow, u: &U, w: &mut Window, cx: &mut Context<CraftWi
     let dot = || div().text_color(FAINT).child("·");
     // A catalyst's type; on jewellery its quality is all there is.
     let catalyst = (!unique && i.takes_catalysts()).then(|| {
-        let (tell, off) = (u.tell.clone(), if i.jewellery() { "No catalyst" } else { "Armour's own" });
+        let (tell, off) = (u.tell.clone(), if i.jewellery() { "No Catalyst" } else { "Armour's Own" });
         let types = std::iter::once((None, off.into())).chain(catalysts::all(i.game).iter().map(|x| (Some(x.1), x.1.into()))).collect();
         choose("quality-type", &i.catalyst, types, &this.at.popups, on(move |t: Option<&'static str>, _: &mut Window, _: &mut App| tell(Do::Catalyst(t))))
             .tooltip(tip("Which modifiers its quality raises: a catalyst's type. Picking one sets it to the most it takes."))

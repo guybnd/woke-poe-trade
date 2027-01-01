@@ -29,7 +29,7 @@ use woke_ui::parts::item::OnBase;
 use woke_ui::theme::*;
 
 pub(crate) type Line = Vec<(String, Rgba)>;
-const ON_BASE: &str = "Uniques that drop on this base";
+const ON_BASE: &str = "Uniques That Drop on This Base";
 pub(crate) type Group = Vec<Line>;
 
 /// The app's prices as they are when the tooltip opens.
@@ -388,7 +388,7 @@ fn map(name: &str, asked: Option<&Asked>) -> Vec<Group> {
         line
     }).collect();
     vec![
-        vec![words("Divination cards here", FAINT)], if cards.is_empty() { vec![words("No cards listed", DIM)] } else { cards },
+        vec![words("Divination Cards Here", FAINT)], if cards.is_empty() { vec![words("No cards listed", DIM)] } else { cards },
         tip.average.map(|a| words(format!("Average: {a} per card"), DIM)).into_iter().collect(),
     ]
 }
@@ -540,7 +540,7 @@ mod tests {
         let axe = read(Game::Poe1, "Abyssal Axe");
         assert_eq!(axe[..4], ["Physical Damage: 81-121", "Critical Strike Chance: 5.00%", "Attacks per Second: 1.25", "Requires Level 55, 128 Str, 60 Dex"], "{axe:?}");
         let ring = read(Game::Poe1, "Two-Stone Ring");
-        assert!(ring.contains(&"One of these:".into()) && ring.contains(&"Uniques that drop on this base".into()), "{ring:?}");
+        assert!(ring.contains(&"One of these:".into()) && ring.contains(&"Uniques That Drop on This Base".into()), "{ring:?}");
         let sledge = read(Game::Poe2, "Aberrant Sledge");
         assert!(sledge.contains(&"Attacks per Second: 1.20".into()) && sledge.contains(&"Requires: Level 70, 163 Str".into()), "{sledge:?}");
         let charm = read(Game::Poe2, "Amethyst Charm");

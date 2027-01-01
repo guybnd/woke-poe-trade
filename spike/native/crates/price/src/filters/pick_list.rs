@@ -374,7 +374,7 @@ pub const FLAME: &str = "Forbidden Flame";
 pub const FLESH: &str = "Forbidden Flesh";
 pub use woke_core::classes::CLASSES;
 /// The group of the notables no ascendancy has.
-pub const ONLY_HERE: &str = "Only on Forbidden jewels";
+pub const ONLY_HERE: &str = "Only on Forbidden Jewels";
 
 pub fn class_of(ascendancy: &str) -> Option<&'static str> { woke_core::classes::of_ascendancy(ascendancy).map(|c| CLASSES[c]) }
 /// The one notable per class that only these jewels give.

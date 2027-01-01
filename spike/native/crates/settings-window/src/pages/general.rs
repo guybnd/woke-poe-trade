@@ -309,7 +309,7 @@ pub fn modules_page(poe2: bool) -> Page {
     if poe2 { p = p.ask(SYNC_KINDS, json!({})) }
     p.part("Shared Services", vec![
         needs("Client.txt Reader", &["log"], "Needed by", ""),
-        needs("poe.ninja refresh every 10 min", &["poll"], "Needed by", "Off; prices still load when you price check"),
+        needs("poe.ninja Refresh Every 10 min", &["poll"], "Needed by", "Off; prices still load when you price check"),
         needs("Saved Price Snapshots", &["poll", "prices"], "Used by", "Nothing is written to price history"),
         needs("OCR Worker", &["ocr"], "Loads on first use by", "Never loaded"),
     ]).dress(Dress::Tools).part("", vec![Row::key("hide-all", "Hide All Toolkit Panels", all("woke.hideAllHotkey")).hint("Press once to hide every panel, again to bring them back.\n- For clearing the screen: panels never take clicks while the game has focus.")]).dress(Dress::Line)
@@ -460,7 +460,7 @@ pub fn install(_: bool) -> Page {
             .hint("Helps a slow processor, but takes graphics power from the game. Some tools use the card either way.")]).sign('\u{f2db}')
         .part("Support", vec![
             Row::switch("crash", "Report Crashes", app("crashPrompt"), true).sign('\u{f071}').words("offer to report a crash").hint("After a crash, the next start asks whether to open a ready-made report. Nothing is sent by itself."),
-            Row::buttons("crashes", "Crash Reports", vec![ask("Open folder", "crash-folder")]).sign('\u{f07c}'),
+            Row::buttons("crashes", "Crash Reports", vec![ask("Open Folder", "crash-folder")]).sign('\u{f07c}'),
             Row::buttons("report", "Report an Issue", vec![ask("Report…", "report").sign('\u{f188}')]).sign('\u{f188}').hint("A bug or an idea. Opens a pre-filled GitHub issue in your browser; nothing is sent by itself."),
             Row::buttons("discord", "Discord", vec![link("Join the Discord", DISCORD).sign(woke_ui::signs::DISCORD)]).sign('\u{f4ad}').hint("Ask questions and share ideas with other players. Opens in your browser."),
         ]).sign('\u{f188}')
@@ -525,7 +525,7 @@ pub fn credits(poe2: bool) -> Page {
     }
     let notices = || asked("licences");
     p.part("Licences", vec![
-        Row::buttons("licences", "Full Licences", vec![ask("Show licence texts", "licences")]).hint("It is also THIRD_PARTY_NOTICES.txt in the install folder.").when(move |see| see.get(&notices()).is_null()),
+        Row::buttons("licences", "Full Licences", vec![ask("Show Licence Texts", "licences")]).hint("It is also THIRD_PARTY_NOTICES.txt in the install folder.").when(move |see| see.get(&notices()).is_null()),
         Row::note("no-licences", "Installed App Only").when(move |see| see.get(&notices()) == false),
         Row::block("texts", "", move |see| text(&see.get(&notices())).into()).when(move |see| see.get(&notices()).is_string()),
         Row::note("unofficial", "Woke PoE Trade is an unofficial fan project, not affiliated with or endorsed by Grinding Gear Games."),

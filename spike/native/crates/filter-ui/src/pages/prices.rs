@@ -366,8 +366,8 @@ impl Prices {
         let lines = (!self.shut.contains(&f)).then(|| rows.iter().map(|l| {
             let (m, one) = (&l.m, answers([l]));
             let id = |what: &str| SharedString::from(format!("{what}-{}", m.key));
-            let (under, title, button) = if f == Fold::Later { (cat_name(m.cat).to_string(), format!("Ask about {} now", m.name), "Ask now") } else {
-                (format!("kept{} at {} · market now {}", m.kept_at.map_or(String::new(), |at| format!(" {}", days_ago(at, self.now))), self.price(m.was, cx), self.price(m.live, cx)), format!("Ask about {} again", m.name), "Let it move")
+            let (under, title, button) = if f == Fold::Later { (cat_name(m.cat).to_string(), format!("Ask about {} now", m.name), "Ask Now") } else {
+                (format!("kept{} at {} · market now {}", m.kept_at.map_or(String::new(), |at| format!(" {}", days_ago(at, self.now))), self.price(m.was, cx), self.price(m.live, cx)), format!("Ask about {} again", m.name), "Let It Move")
             };
             let who = div().placed(id("who")).flex().flex_1().min_w_0().items_center().gap(px(8.)).child(picture(self.p.filter.read(cx), &l.item.art, 24.))
                 .child(div().flex().flex_col().min_w_0().child(div().truncate().body(SM).when(l.item.unique, |d| d.text_color(UNIQUE)).child(m.name.to_string())).child(div().truncate().body(XS).text_color(FAINT).child(under)))

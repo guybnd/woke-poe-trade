@@ -551,7 +551,7 @@ impl Panel {
                 .tooltip(tip("Add mods to this group")).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.aim_at(id, w, cx); if this.tooltip.pop != Some(Pop::Add) { this.open_adding(id, w, cx) } })).into_any_element())];
         if add::is_weighted(g.kind) && !self.is_signed_in() {
-            tags.push((12., div().marked(("tip-key", id as usize)).text_color(c(0xa8884f)).child(icon('\u{f084}', px(10.))).tooltip(tip("Needs pathofexile.com sign-in\nNet worth settings, Stash reader")).into_any_element()));
+            tags.push((12., div().marked(("tip-key", id as usize)).text_color(c(0xa8884f)).child(icon('\u{f084}', px(10.))).tooltip(tip("Needs pathofexile.com sign-in\nNet Worth settings, Stash reader")).into_any_element()));
         }
         let words = match g.kind {
             _ if n == 0 => "Empty: pick its mods".to_owned(),

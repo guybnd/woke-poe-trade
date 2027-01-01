@@ -247,7 +247,7 @@ const BY_NAME: &[Shot] = &[
     ("by-name-shown", &[Tap("filter-help", "show-0")]),
     ("by-name-gold", &[Tap("rail", "Currency"), Key("tab"), Key("enter")]),
     ("by-name-ladder", &[Tap("", "ladder"), Key("right")]),
-    ("by-name-always", &[Tap("rail", "Always on")]),
+    ("by-name-always", &[Tap("rail", "Always On")]),
     ("by-name-gear", &[Tap("", "Gear"), Tap("gear-rail", "Base Ranks")]),
     ("by-name-copy", &[Tap("", "Your Rules"), Tap("", "profile")]),
     ("by-name-named", &[Tap("menu", "3")]),

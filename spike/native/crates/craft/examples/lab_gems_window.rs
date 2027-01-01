@@ -134,7 +134,7 @@ pub fn main() {
     p.r.click(&format!("base-{base}"));
     p.r.wait("versions");
     p.r.click("gem-mode");
-    p.r.click("I pick the version");
+    p.r.click("I Pick the Version");
     p.until("chosen", |s| s.set.mode == Mode::Choose);
     let first = p.sum().picks[0].pick.base.clone();
     if first != base { p.r.click(&format!("base-{first}")) }

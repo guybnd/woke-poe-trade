@@ -77,7 +77,7 @@ fn link(w: &Wanted, cx: &Cx) -> Option<String> {
     let body = woke_net::trade::poe2::for_game(&json!({ "query": query, "sort": { "price": "asc" } }), cx.poe2);
     Some(woke_net::trade::poe2::search_url("www.pathofexile.com", cx.league, &body, cx.poe2))
 }
-fn with_link(card: Card, url: Option<String>) -> Card { match url { Some(u) => card.action(Action::url("Open in trade", u)), None => card.section(Section::line("Pick a league in the settings first.")) } }
+fn with_link(card: Card, url: Option<String>) -> Card { match url { Some(u) => card.action(Action::url("Open in Trade", u)), None => card.section(Section::line("Pick a league in the settings first.")) } }
 
 /// The site's name for a class; it has axes, maces and swords by hand only: a search each.
 fn on_site(class: &Class) -> Vec<Item> {
@@ -243,7 +243,7 @@ pub fn words(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         let id = format!("trade-words:{}{}", take_uses(&take_level(said).0).0, if i > 0 { format!(":{i}") } else { String::new() });
         let url = link(&r, &ask.cx);
         let (label, name, base) = r.item.map_or(("Any Item".into(), None, None), |i| (i.label, i.name, i.base));
-        let mut card = Card::new(id, "Trade", format!("Search trade: {label}"), sub, "fas fa-scale-balanced");
+        let mut card = Card::new(id, "Trade", format!("Search Trade: {label}"), sub, "fas fa-scale-balanced");
         card.tip = name.clone().or(base).map(Tip::of);
         with_link(card.section(if tablet { uses_field(typed) } else { level_field(typed) }).sections(name.map(|n| Section::rows(vec![Row::new(&n).item(&n)])))
             .sections((!rows.is_empty()).then(|| Section::rows(rows).label("Stats")))

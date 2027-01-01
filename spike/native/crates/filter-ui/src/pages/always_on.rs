@@ -26,7 +26,7 @@ const STEPS: [Choice<u8>; 6] = {
     [Choice { ink: DIM, ..s(0, '\u{f070}') }, s(1, '\u{f111}'), s(2, '\u{f111}'), s(3, '\u{f111}'), s(4, '\u{f111}'), s(5, '\u{f111}')]
 };
 fn reason(r: Reason) -> (char, &'static str) {
-    match r { Reason::Default => ('\u{f08d}', "Default"), Reason::Mine => ('\u{f007}', "You set it"), Reason::Floor => ('\u{f3bf}', "Floor"), Reason::Steps => ('\u{f1de}', "Custom Steps") }
+    match r { Reason::Default => ('\u{f08d}', "Default"), Reason::Mine => ('\u{f007}', "You Set It"), Reason::Floor => ('\u{f3bf}', "Floor"), Reason::Steps => ('\u{f1de}', "Custom Steps") }
 }
 
 pub fn view(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyView { let p = p.clone(); cx.new(|cx| Always::new(p, window, cx)).into() }
@@ -155,11 +155,11 @@ impl Render for Always {
             div().placed("steps").group("steps").flex().flex_none().items_center().gap(px(7.)).px(px(9.)).py(px(2.)).min_h(px(24.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL)
                 .tooltip(tip(steps.iter().map(|r| format!("{}: {}", r.name, r.why)).collect::<Vec<_>>().join("\n")))
                 .child(div().w(px(12.)).flex().justify_center().text_color(ACCENT).child(icon('\u{f1de}', XS))).child(div().body(SM).text_color(NAME).child(format!("Custom steps on {n}"))).child(div().flex_1())
-                .child(icon_button("reset-steps", '\u{f0e2}', format!("Reset all {n} back to All loot's steps: {}", steps.iter().map(|r| r.name.to_string()).collect::<Vec<_>>().join(", "))).opacity(0.45).group_hover("steps", |s| s.opacity(1.))
+                .child(icon_button("reset-steps", '\u{f0e2}', format!("Reset all {n} back to All Loot's steps: {}", steps.iter().map(|r| r.name.to_string()).collect::<Vec<_>>().join(", "))).opacity(0.45).group_hover("steps", |s| s.opacity(1.))
                     .on_click(cx.listener(|this, _, _, cx| { let all = this.lists.clone(); this.edit(cx, |c| for l in &all.steps { always::reset(c, l) }) })))
         });
         div().placed("always").size_full().overflow_y_scroll().child(div().flex().flex_col().gap(px(6.)).px(px(10.)).py(px(8.)).when(!wide, |d| d.max_w(px(640.)))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).child(div().label(LG).child("Always on")).child(info("info", "Strictness and prices don't decide these: they show (or hide) whatever an item's price says.")).child(div().flex_1())
+            .child(div().flex().flex_none().items_center().gap(px(8.)).child(div().label(LG).child("Always On")).child(info("info", "Strictness and prices don't decide these: they show (or hide) whatever an item's price says.")).child(div().flex_1())
                 .child(div().flex().gap(px(4.)).child(self.tab(false, cx)).child(self.tab(true, cx))))
             .child(div().flex().flex_none().items_center().gap(px(6.)).child(chip("yours", only).border_color(if only { ACCENT } else { NONE }).child(icon('\u{f007}', XS)).child("Yours").tooltip(tip("Only what you set yourself")).on_click(cx.listener(|this, _, _, cx| { this.only = !this.only; cx.notify() })))
                 .child(div().flex_1().min_w_0().child(search(&self.find, 0., window, cx))))

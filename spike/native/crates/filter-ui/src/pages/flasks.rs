@@ -41,7 +41,7 @@ const RANKS: [Choice<Wk>; 4] = [
     Choice { value: Wk::R1, label: "Rank 1", says: "", ink: c(0x5a9cff), sign: '\u{f111}' },
     Choice { value: Wk::R2, label: "Rank 2", says: "", ink: c(0x29d2a0), sign: '\u{f111}' },
     Choice { value: Wk::R3, label: "Rank 3", says: "", ink: c(0xd8d877), sign: '\u{f111}' },
-    Choice { value: Wk::Rj, label: "Don't care", says: "", ink: FAINT, sign: '\u{f05e}' },
+    Choice { value: Wk::Rj, label: "Don't Care", says: "", ink: FAINT, sign: '\u{f05e}' },
 ];
 const RANK_INK: [gpui::Rgba; 4] = [c(0xe6c98a), c(0xb89a68), c(0x8a7650), c(0x8a7a6a)];
 fn rank_of(f: &FlaskSettings, k: Wk) -> f64 { match k { Wk::R1 => f.rank.r1, Wk::R2 => f.rank.r2, Wk::R3 => f.rank.r3, _ => f.rank.rj } }

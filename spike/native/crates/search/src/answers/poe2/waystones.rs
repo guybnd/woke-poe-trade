@@ -88,7 +88,7 @@ fn mods(all: &Mods, q: &str, cx: &Cx) -> Vec<Card> {
     if waystone && asked && re!(r"\bdesecrated\b|\babyss").is_match(q) { return vec![waystones(cx, &mine, "poe2-waystone:desecrated".into(), "Desecrated Waystone Mods".into(), &of("desecrated"))] }
     let name = of_mods.replace(q, "");
     let mut out: Vec<Card> = all.tablet.iter().filter(|m| !m.name.is_empty() && (m.name.to_lowercase() == q || (asked && rank(&m.name, name.trim()) == Some(0)))).take(3)
-        .map(|m| tablets(cx, &mine, format!("poe2-tablet-name:{}:{}", m.name, m.lines[0]), format!("Tablet mod: {}", m.name), &[m], None)).collect();
+        .map(|m| tablets(cx, &mine, format!("poe2-tablet-name:{}:{}", m.name, m.lines[0]), format!("Tablet Mod: {}", m.name), &[m], None)).collect();
     // By what it says only with "waystone" or "mod", or plain searches would fill with them.
     if !waystone && !asked { return out }
     let rest = one(&of_mods.replace(&of_waystones.replace(q, " "), " "));
@@ -116,7 +116,7 @@ fn tablets(cx: &Cx, mine: &Mine, id: String, name: String, list: &[&Tablet], kin
     let c = card(cx, id, name, sub, "fas fa-map", &format!("https://poe2db.tw/us/{}_Tablet", kind.unwrap_or("Breach"))).sections(list.iter().take(MOST).map(|m| {
         let mut text = m.lines.clone();
         if !m.rolls.is_empty() { text.push(format!("Rolls {}", rolls(&m.rolls))) }
-        text.push(m.tablets.as_ref().map_or("Every tablet type".into(), |t| format!("{} Tablet only", t.join(", "))));
+        text.push(m.tablets.as_ref().map_or("Every Tablet Type".into(), |t| format!("{} Tablet only", t.join(", "))));
         text.push(rated(mine.tablet(&m.lines[0]), "Tablets"));
         Section::text(text).label(if m.name.is_empty() { side(&m.kind).into() } else { format!("{} · {}", m.name, side(&m.kind)) })
     }));
@@ -127,7 +127,7 @@ fn by_reward(all: &Mods, reward: &str, mine: &Mine, cx: &Cx) -> Option<Card> {
     list.sort_by(|a, b| b.gives(reward).total_cmp(&a.gives(reward)).then_with(|| locale_cmp(&a.lines[0], &b.lines[0])));
     let (best, of) = (list.first()?.gives(reward), format!("More {}", word(reward)));
     let rows = list.iter().take(MOST).map(|m| TableRow::new(vec![Cell::sub(m.lines.join(", "), Some(m.gives_text())), format!("+{}%", num(m.gives(reward))).into(), mine.waystone(&m.lines[0]).unwrap_or(Rating::Ok).word().into()])).collect();
-    Some(card(cx, format!("poe2-waystone-reward:{reward}"), format!("Waystone mods with more {}", word(reward)), format!("{} mods, best +{}%", list.len(), num(best)), "fas fa-map", WAYSTONES)
+    Some(card(cx, format!("poe2-waystone-reward:{reward}"), format!("Waystone Mods with More {}", word(reward)), format!("{} mods, best +{}%", list.len(), num(best)), "fas fa-map", WAYSTONES)
         .section(Section::table(Table::new(&["Mod", &of, "Yours"], rows))).section(Section::line("Every waystone mod adds a reward. Skip your Bad mods and you lose theirs.")))
 }
 
@@ -205,7 +205,7 @@ fn expedition(all: &Expedition, q: &str, cx: &Cx) -> Option<Card> {
     }
     if (logbook || re!(r"\bislands?\b").is_match(q)) && of_mods.is_match(q) {
         let list: Vec<String> = all.island.iter().filter(|m| m.boss.is_none()).map(|m| m.lines.join(", ")).collect();
-        return Some(card(cx, "poe2-expedition:islands".into(), "Logbook island mods", format!("{} mods a revealed island can have", list.len()), "fas fa-book", LOGBOOKS).section(Section::text(list)));
+        return Some(card(cx, "poe2-expedition:islands".into(), "Logbook Island Mods", format!("{} mods a revealed island can have", list.len()), "fas fa-book", LOGBOOKS).section(Section::text(list)));
     }
     if !re!(r"\bsagas?\b").is_match(q) && !(logbook && re!(r"\bboss(?:es)?\b|\bhow\b|\bsaga").is_match(q)) { return None }
     let sagas = ["Medved", "Vorana", "Uhtred", "Olroth"].map(|b| (b, format!("Your next Logbook's biome has {b} in it"))).into_iter().chain([("Aldur", "Adds special mods to the Grand Expeditions your next Logbook reveals".into())]);

@@ -171,7 +171,7 @@ pub fn main() {
         p.r.press(MouseButton::Left, at, 1, ctrl);
         p.r.right("saved-4");
         p.r.shot("regex-group");
-        p.r.click("Copy strings");
+        p.r.click("Copy Strings");
         p.r.settle();
         assert_eq!(p.r.with(|_, _, cx| cx.read_from_clipboard().and_then(|c| c.text())).as_deref(), Some("\"sockets: ......\"\n\"!corrupted\""));
         p.r.right("saved-4");
@@ -199,7 +199,7 @@ pub fn main() {
         // A folder's menu: a new one in it, and gone with all in it.
         p.r.right("folder-Vendor");
         p.r.shot("regex-folder-menu");
-        p.r.click("New string here");
+        p.r.click("New String Here");
         p.r.wait("form");
         p.r.click("form-text");
         p.typed("quiver");

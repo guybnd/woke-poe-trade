@@ -55,7 +55,7 @@ pub fn draw(v: &NetWorthWindow, ui: &Ui, o: &OpenRun, s: &Summary, w: &mut Windo
 /// Each number beside what it is on your other runs of the name.
 fn against(ui: &Ui, o: &OpenRun, s: &Summary) -> Stateful<Div> {
     let (name, t) = (&o.run.name, &o.totals);
-    let title = format!("Vs your {name} runs");
+    let title = format!("Vs Your {name} Runs");
     let Some(u) = &s.usual else { return panel("summary-vs", title, None, None).child(small_words(format!("Your first {name} run. The next one with this name is compared to it."))) };
     let unit = unit_of(t.maps, t.fights);
     let rows = [(format!("Per {unit}"), t.per_map, u.per_map, false), ("Per Hour".into(), o.per_hour, u.per_hour, false), (format!("Cost a {unit}"), t.cost_per_map, u.cost_per_map, true)];
@@ -71,7 +71,7 @@ fn against(ui: &Ui, o: &OpenRun, s: &Summary) -> Stateful<Div> {
             .child(div().flex_none().whitespace_nowrap().child(money(ui, me)))
             .child(div().flex_none().w(px(88.)).flex().justify_end().num(XS).whitespace_nowrap().text_color(match a.1 { None => DIM, Some(true) => UP, Some(false) => DOWN }).child(a.0)));
     }
-    let foot = if all.is_empty() { small_words("No maps to compare per map or per hour yet.") } else { legend().child(key(LINE_STRONG, "Usual")).child(key(dim(GOLD, 0.6), "This run")) };
+    let foot = if all.is_empty() { small_words("No maps to compare per map or per hour yet.") } else { legend().child(key(LINE_STRONG, "Usual")).child(key(dim(GOLD, 0.6), "This Run")) };
     panel("summary-vs", title, None, Some(format!("{} · {}", words::many(u.count, "earlier run", "earlier runs"), count_label(u.maps, u.fights)))).children(all).child(foot)
 }
 /// "▲ 1.2 (30%)", and whether that is good. A small step is as usual.
@@ -112,7 +112,7 @@ fn tile(v: &NetWorthWindow, ui: &Ui, run: &str, d: &Drop, wide: f32, w: &mut Win
     let id = SharedString::from(format!("drop {}", d.manual.as_ref().unwrap_or(&d.key)));
     let of = known(v, ui, (!d.key.starts_with("manual:")).then_some(&*d.key), &d.name).count(d.count);
     let what = d.manual.clone().map_or_else(|| What::Item(d.key.clone()), What::Manual);
-    let p = Profit { leaves: d.manual.is_none(), removes: d.manual.is_some(), words: (if d.edited { "Change my price…" } else { "Set my price…" }, "Back to as read"), ..Profit::read(d.out, d.edited) };
+    let p = Profit { leaves: d.manual.is_none(), removes: d.manual.is_some(), words: (if d.edited { "Change My Price…" } else { "Set My Price…" }, "Back to as Read"), ..Profit::read(d.out, d.edited) };
     let one = d.chaos / d.count.max(1.);
     let (rid, box_id, name) = (run.to_string(), id.clone(), d.name.clone());
     let act = ui.does(move |v, a: Ask, w, cx| if a == Ask::Edit {

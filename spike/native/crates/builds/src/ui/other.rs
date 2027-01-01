@@ -148,12 +148,12 @@ impl BuildsWindow {
                 .child(div().placed("open-search").flex().flex_1().items_center().gap(px(6.)).min_w_0().px(px(4.)).py(px(5.)).cursor_pointer().reach_row().children(x.pinned.then(|| icon('\u{f08d}', XS).text_color(FAINT)))
                     .child(div().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())).children(inside)
                     .child(small(ago_phrase(x.opened.map(|t| t as f64), now_ms() as f64)).ml_auto().flex_none().whitespace_nowrap()).tooltip(tip(format!("Open {} in the trade window", if x.name.is_empty() { "this search" } else { &x.name }))).on_click(open(Where::Here)))
-                .child(icon_button("search-out", '\u{f35d}', "Open in Your Browser").on_click(open(Where::Browser)))
+                .child(icon_button("search-out", '\u{f35d}', "Open in your browser").on_click(open(Where::Browser)))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                     cx.stop_propagation();
                     let all: Vec<Entry> = vec![
                         this.says("Open in the trade window", '\u{f002}', cx, move |this, _, _| this.search(id, Where::Here)).into(),
-                        this.says("Open in Your Browser", '\u{f35d}', cx, move |this, _, _| this.search(id, Where::Browser)).into(),
+                        this.says("Open in your browser", '\u{f35d}', cx, move |this, _, _| this.search(id, Where::Browser)).into(),
                     ];
                     open_menu("search-menu", all, e.position, &this.at.popups, cx)
                 })))

@@ -227,7 +227,7 @@ pub fn well(u: &U) -> Option<AnyElement> {
     };
     let ink = MOD_DESECRATED;
     Some(div().placed("well").flex().flex_none().flex_col().gap(px(8.)).p(px(8.)).border_1().border_color(ink).rounded(px(3.)).bg(vertical(dim(ink, 0.1), ca(0, 0.25)))
-        .child(div().flex().flex_wrap().items_center().gap(px(8.)).child(div().label(MD).text_color(ink).child("Well of Souls")).when(w.shown.is_some(), |d| d.child(small("Keep One"))).when(w.left > 1, |d| d.child(small(format!("{} to reveal", w.left)))).child(help("well-help", w.text.clone())).child(grow()).child(act))
+        .child(div().flex().flex_wrap().items_center().gap(px(8.)).child(div().label(MD).text_color(ink).child("Well of Souls")).when(w.shown.is_some(), |d| d.child(small("Keep one"))).when(w.left > 1, |d| d.child(small(format!("{} to reveal", w.left)))).child(help("well-help", w.text.clone())).child(grow()).child(act))
         .children(w.shown.as_ref().map(|s| div().flex().flex_col().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().bg(ca(0, 0.35)).children(s.three.iter().enumerate().map(|(n, m)| {
             let whose = b.whose(m);
             div().placed(("well-opt", n)).group("opt").flex().items_center().gap(px(8.)).p(px(8.)).when(n > 0, |d| d.border_t_1().border_color(ca(0xffffff, 0.08))).body(MD).cursor_pointer().reach().hover(move |s| s.bg(dim(ink, 0.12))).on_click(u.edit(move || Edit::Keep(n)))
@@ -259,11 +259,11 @@ pub fn log(u: &U) -> AnyElement {
     let n = b.steps.len() - 1;
     let head = div().placed("log-head").flex().flex_none().items_center().gap(px(8.)).min_h(tall(28.)).px(px(8.)).label(MD).text_color(GOLD).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(ROW_LIT)).on_click(u.click(move || Do::Fold(fold.clone())))
         .child(caret(open))
-        .map(|d| if b.at == 0 { d.child("Craft log").child(grow()) } else { d.child(sign(now, b.at)).child(div().flex_1().min_w_0().truncate().text_color(FG).child(line(&now.note))).when(!now.odds.is_empty(), |d| d.child(help("last-odds", now.odds.clone()))) })
+        .map(|d| if b.at == 0 { d.child("Craft Log").child(grow()) } else { d.child(sign(now, b.at)).child(div().flex_1().min_w_0().truncate().text_color(FG).child(line(&now.note))).when(!now.odds.is_empty(), |d| d.child(help("last-odds", now.odds.clone()))) })
         .child(div().flex().flex_none().items_center().gap(px(4.)).label(SM).text_color(DIM).child(format!("{n} step{}", s(n))).when(!used.is_empty(), |d| d.child("·").child(u.money("spent", (!known.is_empty()).then(|| known.iter().sum()), ""))));
     boxed().placed("log").flex_none().child(head).when(open, |d| d.children(b.steps.iter().enumerate().map(|(i, s)| {
         div().placed(("log", i)).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(2.)).border_t_1().border_color(ROW_LINE).body(SM).cursor_pointer().reach().hover(|s| s.bg(ROW_LIT)).when(i == b.at, |d| d.bg(ca(0xe2bb5e, 0.1))).when(i > b.at, |d| d.opacity(0.5)).on_click(u.click(move || Do::Go(i)))
-            .child(sign(s, i)).child(div().flex_1().min_w_0().child(line(if i == 0 { "Your item" } else { &s.note })))
+            .child(sign(s, i)).child(div().flex_1().min_w_0().child(line(if i == 0 { "Your Item" } else { &s.note })))
             .children(s.used.as_ref().map(|n| u.money(("log-cost", i), u.spent(s), if s.uses.is_empty() && s.cost.is_empty() { n } else { "" }).when(!s.cost.is_empty(), |d| d.tooltip(tip(cost_words(s.cost.iter().map(|c| (c.0, &*c.1))))))))
     }))).into_any_element()
 }

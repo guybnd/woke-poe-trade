@@ -52,7 +52,7 @@ impl Body for TimerWindow {
         let run = t.st.run.as_ref();
         let title = self.looked_back(t).or(run).map(|r| if r.char_name.is_empty() { "Unnamed Run".into() } else { SharedString::from(r.char_name.clone()) });
         let buttons = match run.filter(|r| !r.finished) {
-            None => vec![self.button("start", '\u{f04b}', "Start a Run Now", || Do::Start)],
+            None => vec![self.button("start", '\u{f04b}', "Start a run now", || Do::Start)],
             Some(r) => vec![
                 if r.going() { self.button("pause", '\u{f04c}', "Pause", || Do::Pause) } else { self.button("pause", '\u{f04b}', "Resume", || Do::Pause) },
                 self.button("end", '\u{f11e}', t.rules.end_title(), || Do::End),

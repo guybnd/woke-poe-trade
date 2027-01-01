@@ -77,10 +77,10 @@ pub fn commands(ask: &Ask, typed: &Typed) -> Section {
     let mut add = |id: &str, name: &str, sub: &str, icon: &str, about: &str, verb, aliases: &[&str], act| {
         all.push(row(format!("c:{id}"), name, sub, Do { icon: icon.into(), about: about.into(), verb, keys: None, aliases: aliases.iter().map(|a| a.to_string()).collect(), act }))
     };
-    add("check-updates", "Check for Updates", &format!("Version {}", ask.version), "fas fa-download", "Asks for a new version now and opens Settings > Install & updates with the answer.", "Check Now", &[], Act::Updates);
+    add("check-updates", "Check for Updates", &format!("Version {}", ask.version), "fas fa-download", "Asks for a new version now and opens Settings > Install & Updates with the answer.", "Check Now", &[], Act::Updates);
     for (dir, icon, steps) in [("bigger", "fas fa-search-plus", 1), ("smaller", "fas fa-search-minus", -1)] {
         let about = format!("UI size one step {dir}: panels, the price check, pinned things, menus and tooltips. Fine-tune in Settings > Look & icon row.");
-        add(&format!("ui-size-{dir}"), &format!("Make everything {dir} (UI size)"), &format!("UI size {}%", ask.ui_size), icon, &about, "Do It", &[], Act::Size(steps));
+        add(&format!("ui-size-{dir}"), &format!("Make Everything {dir} (UI Size)"), &format!("UI size {}%", ask.ui_size), icon, &about, "Do It", &[], Act::Size(steps));
     }
     add("report-issue", "Report an Issue", "Bug or idea, on GitHub", "fas fa-bug", "Write up a bug or an idea. Opens a pre-filled GitHub issue in your browser; nothing is sent by itself.", "Open", &["report", "bug", "issue", "feedback", "github", "idea"], Act::Report);
     add("discord", "Join the Discord", "Questions and ideas, with other players", "fab fa-discord", "The Woke PoE Trade Discord server. Opens the invite in your browser.", "Open", &["discord", "community", "chat", "help", "support", "server"], Act::Discord);

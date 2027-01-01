@@ -25,7 +25,7 @@ use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::tip;
 
-const FILTERS: [(Option<State>, &str); 5] = [(None, "All"), (Some(State::On), "On item"), (Some(State::Can), "Can roll"), (Some(State::Blocked), "Locked"), (Some(State::Special), "Essence only")];
+const FILTERS: [(Option<State>, &str); 5] = [(None, "All"), (Some(State::On), "On Item"), (Some(State::Can), "Can Roll"), (Some(State::Blocked), "Locked"), (Some(State::Special), "Essence Only")];
 
 /// Modifiers, Rolls or what corrupting it does, the search with its filters, and where the mods come from.
 pub fn tabs_row(u: &U, search: &Entity<Field>, w: &mut Window, cx: &mut App) -> Option<AnyElement> {

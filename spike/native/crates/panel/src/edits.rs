@@ -213,7 +213,7 @@ impl Panel {
         if self.as_tooltip() {
             items = tooltip_words(items);
             let at = items.iter().position(|i| matches!(i, MenuItem::Heading(_))).unwrap_or(items.len());
-            items.insert(at, MenuItem::Entry(Entry { label: "Remove this line".into(), action: Action::Remove, keys: "", checked: false }));
+            items.insert(at, MenuItem::Entry(Entry { label: "Remove This Line".into(), action: Action::Remove, keys: "", checked: false }));
         }
         // A row that names an item has that item's menu over its own.
         let item = self.row(id).and_then(super::row::named_item);

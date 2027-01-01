@@ -122,7 +122,7 @@ impl SearchBox {
         let (pin, watch) = (it.clone(), it.clone());
         let hides = |d: gpui::Stateful<Div>, on: bool| d.when(on, |d| d.text_color(ACCENT)).when_some(group.clone().filter(|_| !on), |d, g| d.invisible().group_hover(g, |s| s.visible()));
         let mut out = vec![hides(icon_button(("pin", i), '\u{f08d}', "Pin to compare"), pinned).on_click(cx.listener(move |b, _, _, cx| { cx.stop_propagation(); b.pin(&pin, cx) })).into_any_element()];
-        out.extend(watched(it, cx).map(|on| hides(icon_button(("watch", i), '\u{f005}', if on { "Stop watching" } else { "Watch Price" }), on).on_click(cx.listener(move |b, _, _, cx| { cx.stop_propagation(); b.watch(&watch, !on, cx) })).into_any_element()));
+        out.extend(watched(it, cx).map(|on| hides(icon_button(("watch", i), '\u{f005}', if on { "Stop watching" } else { "Watch price" }), on).on_click(cx.listener(move |b, _, _, cx| { cx.stop_propagation(); b.watch(&watch, !on, cx) })).into_any_element()));
         out
     }
     /// The one price of the picked item: its pin and its star are up with its buttons.

@@ -85,7 +85,7 @@ impl LabGemsWindow {
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.)).child(label("Bring"))
             .child(choose("gem-state", &s.set.state, states, &self.popups, self.sets(Do::State)).tooltip(tip("The gem's level / quality you bring")))
             .when(s.set.one_gem, |d| d
-                .child(choose("gem-mode", &s.set.mode, vec![(Mode::Choose, "I pick the version".into()), (Mode::Random, "Random Version".into())], &self.popups, self.sets(Do::Mode)).tooltip(tip("The font only sometimes offers the choice of version; otherwise it's a random gem of that colour")))
+                .child(choose("gem-mode", &s.set.mode, vec![(Mode::Choose, "I Pick the Version".into()), (Mode::Random, "Random Version".into())], &self.popups, self.sets(Do::Mode)).tooltip(tip("The font only sometimes offers the choice of version; otherwise it's a random gem of that colour")))
                 .child(grow()).child(label("Min Profit"))
                 .child(div().placed("min-profit").flex().flex_none().items_center().gap(px(3.)).child(number_box("min-profit-box", woke_ui::steps::Steps::from(0.).at(s.set.min_profit), 56., self.sets(Do::MinProfit), w, cx)).child(picture("chaos.png", 16.)).tooltip(tip("Minimum profit, in chaos"))))
             .when(!s.set.one_gem, |d| d.child(grow()))
@@ -194,7 +194,7 @@ impl Tool for LabGemsIcon {
     fn id(&self) -> Id { ICON }
     fn look(&self, w: &World) -> Look {
         let show = !w.poe2() && w.zone.kind == Some(Kind::Lab) && self.0.state().is_some();
-        Look { into: Some("lab".into()), wm_id: Some(w.window(KIND)), ..Look::of(w.facts, ICON, "Lab Gems, best per colour", show) }
+        Look { into: Some("lab".into()), wm_id: Some(w.window(KIND)), ..Look::of(w.facts, ICON, "Lab Gems, Best per Colour", show) }
     }
     fn card(&self, _: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.0.state() else { return div().into_any_element() };

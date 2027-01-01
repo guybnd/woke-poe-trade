@@ -65,6 +65,6 @@ pub fn numbers(p: &Value, w: &mut Window, cx: &mut App) -> AnyElement {
         }
     };
     div().relative().flex().flex_col().gap(px(16.)).mt(px(-14.)).w_full().max_w(woke_ui::look::wide(672.)).px(px(8.)).body(MD).text_color(FG).children(word(|| format!("text {report}")))
-        .child(div().flex().items_center().gap(px(8.)).child(div().relative().flex_1().flex().items_center().gap(px(8.)).text_color(DIM).children(word(|| "This Session")).child("This Session").children(hint("own.report-hint", "Timings from this session.\n- Updates every few seconds while this page is open.\n- To share the numbers, press **Copy report** and paste them."))).child(copy))
+        .child(div().flex().items_center().gap(px(8.)).child(div().relative().flex_1().flex().items_center().gap(px(8.)).text_color(DIM).children(word(|| "This Session")).child("This Session").children(hint("own.report-hint", "Timings from this session.\n- Updates every few seconds while this page is open.\n- To share the numbers, press **Copy Report** and paste them."))).child(copy))
         .child(start).child(times).child(load).into_any_element()
 }

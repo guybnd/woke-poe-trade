@@ -188,12 +188,12 @@ impl Body for ChallengesWindow {
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let s = self.state();
         let (sync, out) = (self.of.clone(), self.of.clone());
-        let says = match s.synced { Some(at) => { let (h, m) = woke_clock::time_of_day(at); format!("Sync from your profile (last {h:02}:{m:02})") } None => "Sync from Your Profile".into() };
+        let says = match s.synced { Some(at) => { let (h, m) = woke_clock::time_of_day(at); format!("Sync from your profile (last {h:02}:{m:02})") } None => "Sync from your profile".into() };
         let rows = &s.merged.rows;
         let mut buttons = vec![];
         if !rows.is_empty() { buttons.push(bar(rows.iter().filter(|r| r.done).count(), rows.len())) }
         buttons.push(icon_button("sync", '\u{f2f1}', says).when(s.reads.is_some(), |d| d.opacity(0.35).cursor_default()).on_click(move |_, _, _| sync.act(Do::Sync)).into_any_element());
-        buttons.push(icon_button("browser", '\u{f35d}', "Open in Your Browser").on_click(move |_, _, _| out.act(Do::Browser)).into_any_element());
+        buttons.push(icon_button("browser", '\u{f35d}', "Open in your browser").on_click(move |_, _, _| out.act(Do::Browser)).into_any_element());
         Head { title: s.title.clone().map(Into::into), busy: s.reads.is_some(), hotkey: s.hotkey.clone(), keys: vec![("/", "Filter")], buttons, ..Head::default() }
     }
     fn beside(&mut self, w: &mut Window, cx: &mut Context<Self>) -> Option<Beside> {

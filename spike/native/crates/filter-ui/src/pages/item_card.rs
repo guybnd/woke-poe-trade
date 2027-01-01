@@ -40,7 +40,7 @@ static ITEM: [Choice<Show>; 8] = [
 ];
 const MODE_HELP: &str = "What this level does with the item:\n- **By price estimate**: its price picks the step on the ruler.\n- **Always show**: at least Small, whatever the price, or at a step you pick.\n- **Always hide**: never shows in maps.";
 const PRICE_HELP: &str = "The price the filter uses: poe.ninja's, yours if you set one, or a guess when nobody lists it.\n- A stack counts for more than one, up to a full stack.\n- [[Click]] it to type your own; ↺ goes back.\n- The bias changes what it counts as.";
-const LEVEL_HELP: &str = "The rule path: All loot › page › section › item. The highlighted level is what your changes cover; a dot marks a level that is Custom.\n- [[Click]] the section to change every item in it, and the item to come back down.";
+const LEVEL_HELP: &str = "The rule path: All Loot › page › section › item. The highlighted level is what your changes cover; a dot marks a level that is Custom.\n- [[Click]] the section to change every item in it, and the item to come back down.";
 const BIAS_HELP: &str = "Price bias: drag the needle on the ruler, and the item counts as that price, so it shows louder or quieter.\n- The % is the share of its real price it counts at (20% to 300%). 100% changes nothing.\n- It covers the level lit in the rule path. The item's and its section's biases add up.";
 const RULER_HELP: &str = "The steps, each as wide as its price range and drawn in its label look; each step's price is under where it starts.\n- The bright needle is a full stack, the faint one a single item.\n- [[Drag]] the needle to set the price bias; a dashed mark keeps where it sat at 100%.";
 const FLAGS_HELP: &str = "Each icon is lit when it's set; hover one for what it does.\n- **Levelling**: shows as at least Normal below maps.\n- **Stack floor**: a stack this big or more always shows.\n- **Collecting** (cards): every stack shows as at least Normal.\n- **Custom look**: the item's own size, colours, sound, beam and map icon.";
@@ -134,7 +134,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let page = names::short_name(kind);
     let is_custom = |on: bool| if on { " (Custom)" } else { "" };
     let path = div().flex().flex_wrap().items_center().gap(px(4.)).body(SM)
-        .child(still("all").child(icon('\u{f023}', px(9.))).child("All Loot").tooltip(tip("All loot: its steps and Strictness change on the Loot tab")))
+        .child(still("all").child(icon('\u{f023}', px(9.))).child("All Loot").tooltip(tip("All Loot: its steps and Strictness change on the Loot tab")))
         .when(page != sec || page_custom, |d| d.child(sep()).child(still("page").child(page).when(page_custom, |d| d.child(div().size(px(6.)).rounded_full().bg(ACCENT))).tooltip(tip(format!("{page}: its steps change on the Loot tab{}", is_custom(page_custom))))))
         .child(sep()).child(crumb("sec", sec.into(), by_sec, sec_custom).tooltip(tip(format!("Change every item in {sec}{}", is_custom(sec_custom)))).on_click(to(true)))
         .child(sep()).child(crumb("item", name.to_string(), !by_sec, custom).tooltip(tip(format!("Change just {name}{}", is_custom(custom)))).on_click(to(false))).child(info("level-help", LEVEL_HELP));

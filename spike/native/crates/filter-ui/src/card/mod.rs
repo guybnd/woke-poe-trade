@@ -61,7 +61,7 @@ struct Copy { text: String, parsed: Option<Arc<ParsedItem>>, facts: Option<Facts
 
 /// The first Alt+F's cards (filter-tour.ts), and what remembers they were seen.
 const TOUR: [(&str, &str); 3] = [
-    ("Shows or Hidden", "What your filter does with the item, why, and its price."),
+    ("Shown or Hidden", "What your filter does with the item, why, and its price."),
     ("Its step", "Press 1 to 5 to set how loud it is, 0 to hide it. The first button gives it back to its price."),
     ("Ctrl+Z", "Ctrl + Z undoes the last change."),
 ];
@@ -371,7 +371,7 @@ impl ItemCard {
         let (can, off) = (f.reload().is_some(), f.saving);
         let reload = |words: &'static str, cx: &mut Context<Self>| crate::banner_button("banner-reload").child(words).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.reload_now(cx))));
         let (text, act) = if let Some(name) = f.wrong_in_game() {
-            (format!("Your changes won't show in game: it's using \"{name}\", not your saved copy."), can.then(|| reload("Use Mine in Game", cx)))
+            (format!("Your changes won't show in game: it's using \"{name}\", not your saved copy."), can.then(|| reload("Use mine in game", cx)))
         } else {
             let (is, old) = (self.older.as_ref()?, f.dirty());
             let act = if old { Some(crate::banner_button("banner-save").child("Save").map(|d| if off { d.opacity(0.5) } else { d.on_click(cx.listener(|this, _, _, cx| this.save(cx))) })) } else { can.then(|| reload("Reload", cx)) };
@@ -433,7 +433,7 @@ impl ItemCard {
         let (title, text) = TOUR[at];
         let more = at + 1 < TOUR.len();
         Some(div().flex().flex_col().gap(px(4.)).px(px(8.)).py(px(6.)).bg(PANEL_SOLID).border_1().border_color(ACCENT).body(XS)
-            .child(div().flex().items_center().justify_between().label(XS).text_color(ACCENT).child(format!("{} of {} · {title}", at + 1, TOUR.len())).child(icon_button("tour-end", '\u{f00d}', "End the Tour").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx)))))
+            .child(div().flex().items_center().justify_between().label(XS).text_color(ACCENT).child(format!("{} of {} · {title}", at + 1, TOUR.len())).child(icon_button("tour-end", '\u{f00d}', "End the tour").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx)))))
             .child(div().body(XS).child(text))
             .child(div().flex().justify_end().gap(px(4.)).child(ghost("tour-done").child("Got It").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx))))
                 .when(more, |d| d.child(button("tour-next").child("Next").on_click(cx.listener(|this, _, _, cx| { this.tour += 1; cx.notify() }))))).into_any_element())

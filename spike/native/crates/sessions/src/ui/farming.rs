@@ -173,7 +173,7 @@ impl SessionsWindow {
             .child(div().flex().flex_col().flex_none().items_end().gap(px(4.)).child(div().num(MD).text_color(sign_of(value)).when(r.excluded, |d| d.line_through()).child(money.plus(value)))
                 .map(|d| match here {
                     Some(b) => d.child(b),
-                    None => d.child(div().invisible().group_hover(id, |s| s.visible()).child(bits::icon_button(("leave", i), if r.excluded { '\u{f0e2}' } else { '\u{f05e}' }, if r.excluded { "Count It Again" } else { "Leave out: it stops counting" }).on_click(move |_, w, cx| { cx.stop_propagation(); leave(Ask::Out(!line.out), w, cx) }))),
+                    None => d.child(div().invisible().group_hover(id, |s| s.visible()).child(bits::icon_button(("leave", i), if r.excluded { '\u{f0e2}' } else { '\u{f05e}' }, if r.excluded { "Count it again" } else { "Leave out: it stops counting" }).on_click(move |_, w, cx| { cx.stop_propagation(); leave(Ask::Out(!line.out), w, cx) }))),
                 }))
     }
     /// A drop: a click takes it to another map, the right button has your price and leave out.

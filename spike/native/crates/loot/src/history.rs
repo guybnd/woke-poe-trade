@@ -412,10 +412,10 @@ pub fn describe(before: &Part, after: &Part, game: Game, look_of: LookOf) -> Str
         let added: Vec<&Value> = a.iter().filter(|r| twin(b, r).is_none()).collect();
         let gone: Vec<&Value> = b.iter().filter(|r| twin(a, r).is_none()).collect();
         parts.push(match (&added[..], &gone[..]) {
-            ([one], []) => format!("New rule: {}", text(&one["name"])),
-            ([], [one]) => format!("Deleted rule: {}", text(&one["name"])),
+            ([one], []) => format!("New Rule: {}", text(&one["name"])),
+            ([], [one]) => format!("Deleted Rule: {}", text(&one["name"])),
             _ => match a.iter().find(|r| twin(b, r).is_some_and(|x| !same(x, r))) {
-                Some(r) => format!("Changed rule: {}", text(&r["name"])),
+                Some(r) => format!("Changed Rule: {}", text(&r["name"])),
                 None => "Changed Your Rules".to_string(),
             },
         });

@@ -15,7 +15,7 @@ use woke_loot::weights::BaseRow;
 use woke_loot::weights::score::{Corrupt, Item, look_in_game, look_of};
 use woke_ui::widgets::tip;
 
-const RANKS: [(Wk, &str); 7] = [(X1, "Exotic Top"), (X2, "Exotic"), (R1, "Rank 1"), (R2, "Rank 2"), (R3, "Rank 3"), (R0, "No rank"), (Rj, "Don’t care")];
+const RANKS: [(Wk, &str); 7] = [(X1, "Exotic Top"), (X2, "Exotic"), (R1, "Rank 1"), (R2, "Rank 2"), (R3, "Rank 3"), (R0, "No Rank"), (Rj, "Don’t care")];
 const STEPS: [&str; 4] = ["Small", "Normal", "Big, sound", "Beam"];
 const COL: f32 = 100.;
 /// One mark on a plain drop.

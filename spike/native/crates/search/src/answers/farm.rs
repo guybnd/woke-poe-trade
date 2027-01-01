@@ -144,7 +144,7 @@ pub fn map_bonus(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         let Some(top) = mods.first() else { return vec![] };
         let of = more(kind);
         let rows = mods.iter().take(MOST).map(|(p, m)| TableRow::new(vec![Cell::sub(format!("{} ({})", m.n, m.tiers()), Some(m.lines.join(" · "))), format!("+{}%", num(*p)).into()])).collect();
-        return vec![card(format!("map-bonus:{kind}"), format!("Map mods with more {of}"), format!("{} mods, best {} +{}%", mods.len(), top.1.n, num(top.0)))
+        return vec![card(format!("map-bonus:{kind}"), format!("Map Mods with More {of}"), format!("{} mods, best {} +{}%", mods.len(), top.1.n, num(top.0)))
             .section(Section::table(Table::new(&["Mod", &format!("More {of}")], rows))).section(Section::line("Only T17 mods give a more-X bonus. Every map mod also adds Atlas Drops, rarity and pack size."))];
     }
     // "map mod" asks for them; without it only an affix's whole name does.
@@ -161,7 +161,7 @@ pub fn map_bonus(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     for m in all.mods.iter().filter(|m| if asked { starts(&m.n, &rest) } else { m.n.to_lowercase() == rest }) {
         match names.iter_mut().find(|n| n.0 == m.n) { Some(n) => n.1.push(m), None => names.push((&m.n, vec![m])) }
     }
-    if !names.is_empty() { return names.into_iter().take(CARDS).map(|(n, m)| mod_card(format!("map-bonus:name:{n}"), format!("Map mod: {n}"), &m)).collect() }
+    if !names.is_empty() { return names.into_iter().take(CARDS).map(|(n, m)| mod_card(format!("map-bonus:name:{n}"), format!("Map Mod: {n}"), &m)).collect() }
     if !asked { return vec![] }
     let hits: Vec<&Mod> = all.mods.iter().filter(|m| m.lines.iter().any(|l| l.to_lowercase().contains(&rest))).collect();
     if hits.is_empty() { vec![] } else { vec![mod_card(format!("map-bonus:text:{rest}"), format!("Map mods with \"{rest}\""), &hits)] }

@@ -105,7 +105,7 @@ pub fn rows(uniques: &[Unique], list: &List) -> (Vec<Row>, usize) {
 pub enum Limit { Dust, Chaos, Gold, /** What 10,000 gold is worth. */ Worth }
 impl Limit {
     fn key(self) -> &'static str { match self { Limit::Dust => "minDust", Limit::Chaos => "maxChaos", Limit::Gold => "maxGold", Limit::Worth => "goldChaosPer10k" } }
-    pub fn title(self) -> &'static str { match self { Limit::Dust => "Least Dust", Limit::Chaos => "Highest Price in Chaos", Limit::Gold => "Highest Gold Fee", Limit::Worth => "10k gold is worth, in chaos" } }
+    pub fn title(self) -> &'static str { match self { Limit::Dust => "Least Dust", Limit::Chaos => "Highest Price in Chaos", Limit::Gold => "Highest Gold Fee", Limit::Worth => "10k Gold Is Worth, in Chaos" } }
     pub fn sign(self) -> &'static str { match self { Limit::Dust => "≥", Limit::Worth => "10k =", _ => "≤" } }
     /// What was typed. The least dust and the worth are never under 0 and 0 when
     /// nothing is said; the highest of a thing is no limit then.

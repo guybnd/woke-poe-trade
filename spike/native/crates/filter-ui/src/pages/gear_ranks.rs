@@ -230,7 +230,7 @@ impl Ranks {
     }
     fn own_ranks(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.own.is_empty() && self.own_extra.is_empty() { return None }
-        let word = |k: Wk| match k { Wk::X1 => "X1", Wk::X2 => "X2", Wk::R1 => "Rank 1", Wk::R2 => "Rank 2", Wk::R3 => "Rank 3", Wk::Rj => "Don't care", _ => "Rank –" };
+        let word = |k: Wk| match k { Wk::X1 => "X1", Wk::X2 => "X2", Wk::R1 => "Rank 1", Wk::R2 => "Rank 2", Wk::R3 => "Rank 3", Wk::Rj => "Don't Care", _ => "Rank –" };
         let chips = self.own.iter().map(|(n, k)| {
             let name = n.clone();
             div().placed(SharedString::from(n.to_string())).flex().items_center().gap(px(4.)).pl(px(6.)).pr(px(2.)).py(px(1.)).rounded(px(2.)).bg(PANEL_2).child(n.to_string()).child(div().text_color(GOLD_HI).child(word(*k)))

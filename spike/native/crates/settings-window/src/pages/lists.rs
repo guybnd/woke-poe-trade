@@ -126,7 +126,7 @@ pub fn trade_searches(poe2: bool) -> Page {
         .part("", vec![
             title(),
             Row::switch("keys", "Search Hotkeys", tool("enableHotkeys"), true).sign('\u{f11c}').words("use search hotkeys use each search's hotkey"),
-            Row::switch("league", "Current League", tool("followLeague"), true).sign('\u{f024}').words("use current league open searches in the league you play").hint("Even if they were saved in an older league. It's the league picked under Game & league."),
+            Row::switch("league", "Current League", tool("followLeague"), true).sign('\u{f024}').words("use current league open searches in the league you play").hint("Even if they were saved in an older league. It's the league picked under Game & League."),
         ])
         .part("Saved Searches", vec![Row::list("entries", "", List::new(list, name, fields).ordered().share(out, back)
             .add("Add a Search", |all, _| json!({ "id": next_id(all), "name": "", "url": "", "category": "", "tags": [], "notes": "", "hotkeyOverlay": null, "hotkeyExternal": null })))]).sign('\u{f02d}')

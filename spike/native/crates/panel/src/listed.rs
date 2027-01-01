@@ -260,7 +260,7 @@ impl Panel {
         if self.lists && !self.listed.asked && self.swapped.is_none() { self.read_listed(cx) }
         self.listed.copy()?;
         if self.listed.typed.is_none() {
-            let field = cx.new(|cx| Field::number("Your price", window, cx).stepped());
+            let field = cx.new(|cx| Field::number("Your Price", window, cx).stepped());
             let events = cx.subscribe(&field, |this: &mut Panel, _, e: &FieldEvent, cx| match e { FieldEvent::Submit => this.save_typed(cx), FieldEvent::Changed => cx.notify(), FieldEvent::Step(up) => this.step_typed(*up, cx), _ => {} });
             self.listed.typed = Some((field, events));
         }

@@ -81,7 +81,7 @@ fn crafts(poe2: bool) {
     assert_eq!(*d.app.opened.lock().unwrap(), [KIND]);
     d.h.act(Do::Shown(true));
     let b = s.bench.clone().unwrap();
-    assert_eq!((b.steps.len(), b.steps[0].label.as_str(), b.action().map(|a| &*a.id)), (1, "Your item", Some("chaos")));
+    assert_eq!((b.steps.len(), b.steps[0].label.as_str(), b.action().map(|a| &*a.id)), (1, "Your Item", Some("chaos")));
     assert!(!b.held && b.can_use && b.lists.iter().any(|l| l.rows.iter().any(|r| r.of.chance.is_some())));
     let bases = s.bases.clone().unwrap();
     assert!(bases.all.len() > 300 && bases.types.len() > 3);

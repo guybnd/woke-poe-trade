@@ -291,7 +291,7 @@ impl Asked<'_> {
     fn sort(&self, by_name: bool) -> Section { Section::default().sort(vec![SortBy::new("Cost", &self.base, !by_name), SortBy::new("Name", format!("{} by name", self.base), by_name)]) }
     fn oils(&self, oils: &[&String]) -> Section { Section::rows(oils.iter().map(|o| Row::new(*o).item(*o).chaos(self.cx.price(o)).bulk()).collect()).label(self.game.oils) }
     fn card(&self, id: String, name: &str, sub: String) -> Card {
-        Card::new(id, self.game.group, name, sub, "fas fa-droplet").action(Action::stash(format!("Find {} in stash", self.game.oils.to_lowercase()), self.game.stash))
+        Card::new(id, self.game.group, name, sub, "fas fa-droplet").action(Action::stash(format!("Find {} in Stash", self.game.oils.to_lowercase()), self.game.stash))
     }
     fn more(&self, card: Card, all: &[Priced], by_name: bool) -> Card {
         card.section(self.table(all)).sections((all.len() > MOST).then(|| Section::line(format!("And {} more: add a word to narrow.", all.len() - MOST)))).section(self.sort(by_name))

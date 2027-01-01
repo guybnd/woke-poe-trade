@@ -25,7 +25,7 @@ impl Rating {
         match self {
             Self::Deadly => "Bad: your build can't run it",
             Self::Warn => "Care: runnable, but watch out",
-            Self::Good => "Good: You Want It",
+            Self::Good => "Good: you want it",
             Self::Ok => "Not Rated",
         }
     }

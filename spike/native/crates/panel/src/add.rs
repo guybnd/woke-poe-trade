@@ -318,7 +318,7 @@ impl Panel {
             }
             out = out.child(div().mx(px(2.)).mb(px(2.)).pb(px(2.)).flex().flex_col().border_1().border_color(GOLD_FADE).bg(PANEL_SOLID)
                 .when(typed, |d| d.child(div().flex().flex_wrap().gap(px(4.)).px(px(8.)).pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE).children(chips))).children(lines)
-                .child(div().flex().gap(px(12.)).px(px(8.)).pt(px(3.)).border_t_1().border_color(LINE).num(XS).text_color(DIM).when(typed, |d| d.child("Tab Kind")).child("\u{2191}\u{2193} pick").child("Enter add")));
+                .child(div().flex().gap(px(12.)).px(px(8.)).pt(px(3.)).border_t_1().border_color(LINE).num(XS).text_color(DIM).when(typed, |d| d.child("Tab kind")).child("\u{2191}\u{2193} pick").child("Enter add")));
         }
         out.into_any_element()
     }

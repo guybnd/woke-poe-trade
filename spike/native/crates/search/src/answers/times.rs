@@ -36,7 +36,7 @@ fn card(id: &str, name: String, sub: impl Into<String>, icon: &str, rows: Vec<Ro
 fn league_day(cx: &Cx, id: &str, start: Option<f64>, news: &str) -> Option<Card> {
     let start = start.filter(|s| *s <= cx.now && cx.now - s < 200. * DAY && !cx.league.is_empty())?;
     let day = ((cx.now - start) / DAY).floor() + 1.;
-    Some(card(id, format!("Day {day} of {}", cx.league), "League age", "fas fa-calendar-day", vec![
+    Some(card(id, format!("Day {day} of {}", cx.league), "League Age", "fas fa-calendar-day", vec![
         Row::new("Started").value(date(start)), Row::new("Ends").value("Not announced yet. GGG usually says a few weeks ahead.").dim(),
     ], ("Announcements", news)))
 }
@@ -46,7 +46,7 @@ pub fn poe1(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let mut out = vec![];
     if wanted(typed, &["lab reset", "lab layout", "lab timer", "labyrinth reset", "reset", "countdown"]) {
         let left = DAY - cx.now % DAY;
-        out.push(card("answer:lab-reset", format!("Lab layout resets in {}", duration(left)), "Countdown", "fas fa-hourglass-half", vec![
+        out.push(card("answer:lab-reset", format!("Lab Layout Resets in {}", duration(left)), "Countdown", "fas fa-hourglass-half", vec![
             Row::new("Resets At").value(format!("00:00 UTC ({} your time)", local(cx.now + left, false))),
             Row::new("What Changes").value("A new layout for every difficulty").dim(),
         ], ("Open poelab.com", "https://www.poelab.com/")));
@@ -57,7 +57,7 @@ pub fn poe1(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
             let days = (left / DAY).floor();
             let text = if days >= 1. { format!("{days}d {}", duration(left - days * DAY)) } else { duration(left) };
             out.push(card("answer:league-next", format!("{} starts in {text}", NEXT1.0), format!("Patch {} countdown", NEXT1.1), "fas fa-flag-checkered",
-                vec![Row::new("Starts").value(format!("{} your time", local(NEXT1.2, false)))], ("Patch notes", "https://www.pathofexile.com/forum/view-forum/patch-notes")));
+                vec![Row::new("Starts").value(format!("{} your time", local(NEXT1.2, false)))], ("Patch Notes", "https://www.pathofexile.com/forum/view-forum/patch-notes")));
         }
         out.extend(league_day(cx, "answer:league-day", cx.league_start, "https://www.pathofexile.com/forum/view-forum/news"));
     }
@@ -71,7 +71,7 @@ pub fn poe2(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         let left = NEXT2.1 - cx.now;
         if left > 0. {
             let (n, unit) = if left >= 2. * DAY { ((left / DAY).floor(), "day") } else if left >= HOUR { ((left / HOUR).floor(), "hour") } else { ((left / 60_000.).ceil(), "minute") };
-            out.push(card("poe2:next-league", format!("{} launches in {}", NEXT2.0, crate::text::count(n as usize, unit)), "Launch countdown", "fas fa-flag-checkered",
+            out.push(card("poe2:next-league", format!("{} launches in {}", NEXT2.0, crate::text::count(n as usize, unit)), "Launch Countdown", "fas fa-flag-checkered",
                 vec![Row::new("Launches").value(format!("{}, your time", local(NEXT2.1, true)))], ("Launch FAQ", "https://pathofexile2.com/news/93")));
         }
         let own = STARTS2.iter().find(|s| s.0 == cx.league.strip_prefix("HC ").unwrap_or(cx.league)).map(|s| s.1);

@@ -351,7 +351,7 @@ fn changes_col(v: &NetWorthWindow, ui: &Ui, n: &Now, tonight: Option<&Session>, 
         if g.lines.len() > 5 { rows.push(div().body(XS).text_color(DIM).child(format!("+{} more", g.lines.len() - 5)).into_any_element()) }
         for r in spends { let (at, mark) = (r.at, r.mark); rows.push(div().flex().items_center().justify_between().gap(px(6.)).body(XS).text_color(DIM).child(div().id(("spend-says", at as usize)).flex().items_center().gap(px(3.)).min_w_0().overflow_hidden().whitespace_nowrap().child(div().min_w_0().truncate().child(r.text)).children(r.not.map(|c| div().flex().flex_none().gap(px(3.)).child(ui.sum(c, 11.)).child("not counted"))).tooltip(tip("Purchases count 0 toward profit per hour or in Sessions"))).child(small_link(("spend", at as usize), r.label).text_color(ACCENT).on_click(ui.tells(move || Do::Spend { at, mark, chaos: None }))).into_any_element()) }
     }
-    if groups.len() > most { rows.push(small_link("older", format!("Show older ({})", groups.len() - most)).mt(px(4.)).on_click(ui.click(|v, _, _| v.hold.more.more += GROUPS)).into_any_element()) }
+    if groups.len() > most { rows.push(small_link("older", format!("Show Older ({})", groups.len() - most)).mt(px(4.)).on_click(ui.click(|v, _, _| v.hold.more.more += GROUPS)).into_any_element()) }
     out.push(div().id("changes-list").flex().flex_col().gap(px(1.)).pr(px(2.)).when(!fixed, |d| d.max_h(px(320.)).overflow_y_scroll()).children(rows).into_any_element());
     out
 }

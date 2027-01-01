@@ -22,7 +22,7 @@ const fn l(page: Loot, name: &'static str, art: &'static str) -> Line {
 }
 const fn i(page: Loot, name: &'static str, sign: char) -> Line { Line { page, name, art: "", sign } }
 type Group = (&'static str, &'static [Line]);
-const TOP: [Line; 2] = [i(Loot::OwnRules, "Your Rules", '\u{f1de}'), i(Loot::AlwaysOn, "Always on", '\u{f08d}')];
+const TOP: [Line; 2] = [i(Loot::OwnRules, "Your Rules", '\u{f1de}'), i(Loot::AlwaysOn, "Always On", '\u{f08d}')];
 const ONE: [Group; 4] = [
     ("", &TOP),
     ("Currency & Drops", &[l(Loot::Priced(Kind::Currency), "Currency", "Chaos Orb"), l(Loot::Priced(Kind::Gold), "Gold", "/images/gold.png"), l(Loot::Priced(Kind::Fragments), "Fragments", "Fragment of the Phoenix"),

@@ -403,7 +403,7 @@ impl SearchBox {
         let star = lone.as_ref().and_then(|it| crate::acts::watched(it, cx));
         let pinned = lone.as_ref().is_some_and(|it| self.lines().pins.contains(&pin_of(it)));
         let pin = lone.clone().map(|it| act(small("pin-it", '\u{f08d}'), "Pin to compare.".into(), Some("Ctrl + P")).when(pinned, |d| d.text_color(ACCENT)).on_click(cx.listener(move |b, _, _, cx| b.pin(&it, cx))));
-        let watch = lone.zip(star).map(|(it, on)| small("watch-it", '\u{f005}').when(on, |d| d.text_color(ACCENT)).tooltip(tip(if on { "Stop watching" } else { "Watch Price" })).on_click(cx.listener(move |b, _, _, cx| b.watch(&it, !on, cx))));
+        let watch = lone.zip(star).map(|(it, on)| small("watch-it", '\u{f005}').when(on, |d| d.text_color(ACCENT)).tooltip(tip(if on { "Stop watching" } else { "Watch price" })).on_click(cx.listener(move |b, _, _, cx| b.watch(&it, !on, cx))));
         div().flex().flex_1().min_w_0().flex_wrap().items_center().gap(px(4.))
             .when(it.checks, |d| d.child(inside(act(primary("check"), "Price it from live listings, here in the overlay.".into(), Some("Enter")), '\u{f51e}', "Price Check", Some("Enter"), true).on_click(cx.listener(|b, e: &ClickEvent, w, cx| b.check(Some(clicked(e, w)), cx)))))
             .child(inside(act(trade, format!("Search the trade site for {name}."), Some(trade_key)), '\u{f362}', "Trade Site", Some(trade_key), !it.checks).on_click(cx.listener(|b, _, _, cx| b.trade(cx))))

@@ -102,7 +102,7 @@ impl Body for ItemInfoWindow {
                 let Some((url, title)) = this.pages.as_ref().and_then(|p| Some((p.url(cx)?, p.title(cx)))) else { return };
                 this.feature.act(Do::Star { url, title });
             })).into_any_element());
-            let words = s.keys.of(p.tab).map_or("Open in Your Browser".to_string(), |k| format!("Open in your browser ({k})"));
+            let words = s.keys.of(p.tab).map_or("Open in your browser".to_string(), |k| format!("Open in your browser ({k})"));
             buttons.push(icon_button("out", '\u{f35d}', words).on_click(cx.listener(|this, _, _, cx| this.out(cx))).into_any_element());
         }
         Head { title: Some(p.item.as_ref().map_or("Bookmarks".into(), |i| i.name.clone().into())), buttons, ..Head::default() }

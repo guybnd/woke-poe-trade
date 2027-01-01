@@ -13,7 +13,7 @@ use woke_tree::{next_id, paths::clean};
 pub enum Kept { Saved, Exists, /** The library is switched off. */ Off }
 impl Kept {
     pub fn words(self) -> &'static str {
-        match self { Kept::Saved => "Saved to the Regex Library", Kept::Exists => "Already in the Regex Library", Kept::Off => "Turn on the Regex library in Settings → Modules to save searches" }
+        match self { Kept::Saved => "Saved to the Regex Library", Kept::Exists => "Already in the Regex Library", Kept::Off => "Turn on the Regex Library in Settings → Modules to save searches" }
     }
 }
 /// A saved search, and where it is.
@@ -47,7 +47,7 @@ fn first(settings: &mut Value, poe2: bool) -> Option<&mut Value> {
         if !settings["widgets"].is_array() { settings["widgets"] = json!([]) }
         let all = settings["widgets"].as_array_mut()?;
         let id = all.iter().filter_map(|w| w["wmId"].as_i64()).max().unwrap_or(0).max(0) + 1;
-        all.push(json!({ "wmId": id, "wmType": KIND, "wmTitle": "Regex library", "wmWants": "hide", "wmZorder": null, "wmFlags": ["invisible-on-blur"], "anchor": { "pos": "tl", "x": 10, "y": 12 }, "enableHotkeys": true, "entries": poe1() }));
+        all.push(json!({ "wmId": id, "wmType": KIND, "wmTitle": "Regex Library", "wmWants": "hide", "wmZorder": null, "wmFlags": ["invisible-on-blur"], "anchor": { "pos": "tl", "x": 10, "y": 12 }, "enableHotkeys": true, "entries": poe1() }));
     }
     // Made from the shared list where the player used that in PoE 2.
     if poe2 { second::make(settings) }

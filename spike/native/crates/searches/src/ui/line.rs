@@ -49,7 +49,7 @@ pub fn line(this: &mut SearchesWindow, id: i64, cx: &mut Context<SearchesWindow>
             small("rename", '\u{f304}', "Rename", "F2", false).on_click(cx.listener(move |this, _: &ClickEvent, w, cx| { cx.stop_propagation(); saved_tree::act(this, w, cx, |t, l| t.edit(l, At::Item(id), Kind::Rename)) })).into_any_element(),
             small("remove", '\u{f1f8}', "Remove", "Del", false).on_click(cx.listener(move |this, _: &ClickEvent, w, cx| { cx.stop_propagation(); this.done(vec![Change::Remove(vec![id])], w, cx) })).into_any_element(),
         ],
-        always: vec![icon_button("open-outside", '\u{f35d}', "Open in Your Browser").on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.feature.act(Do::Open(id, Where::Browser)) })).into_any_element()],
+        always: vec![icon_button("open-outside", '\u{f35d}', "Open in your browser").on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.feature.act(Do::Open(id, Where::Browser)) })).into_any_element()],
         active: s.site.as_ref().is_some_and(|o| o.id == id),
         ..Line::default()
     }

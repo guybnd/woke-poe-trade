@@ -208,7 +208,7 @@ pub fn valdo(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let mut hits: Vec<(u8, &str)> = rewards.filter_map(|i| Some((rank(&i.name, rest)?, &*i.name))).filter(|h| w.data.items_by_ref(Namespace::Unique, h.1).is_some_and(|l| !l.is_empty())).collect();
     hits.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| locale_cmp(a.1, b.1)));
     hits.into_iter().take(5).map(|(_, name)| {
-        Card::new(format!("valdo:{name}"), group, format!("Valdo map: {name}"), "Price check Valdo maps with this reward", icon).tip(Tip::of(name))
+        Card::new(format!("valdo:{name}"), group, format!("Valdo Map: {name}"), "Price check Valdo maps with this reward", icon).tip(Tip::of(name))
             .section(Section::rows(vec![Row::new(name).chaos(ask.cx.price(name)).item(name)]))
             .section(Section::line("Opens a price check for Valdo maps that reward it. Your Map Mods template hides listings with mods you set Not."))
             .action(Action::new("Price Check", woke_search_rows::Does::PriceCheck(valdo_text(name))))

@@ -325,8 +325,8 @@ impl MarketWindow {
             Some(Why::History) => vec![div().placed("no-history").flex_none().child(empty_with(Some(self.orb_art()), format!("Not enough history for {period}"), (s.picks.period != Period::D7).then(|| self.button("week", '\u{f201}', "Show 7d", Do::Period(Period::D7)).into_any_element()).into_iter().collect()))
                 .tooltip(tip(format!("Not enough history yet for {period}. Keep the app running and check back later."))).into_any_element()],
             Some(Why::Filters) => {
-                let clear = s.picks.filtered().then(|| self.button("clear-filters", '\u{f00d}', "Clear filters", Do::ClearFilters).into_any_element());
-                let least = (s.picks.least > LEAST).then(|| self.button("least", '\u{f013}', "Min price", Do::Settings("market", "Lowest price in Movers")).tooltip(tip("The lowest price Movers shows is set in Settings")).into_any_element());
+                let clear = s.picks.filtered().then(|| self.button("clear-filters", '\u{f00d}', "Clear Filters", Do::ClearFilters).into_any_element());
+                let least = (s.picks.least > LEAST).then(|| self.button("least", '\u{f013}', "Min Price", Do::Settings("market", "Lowest price in Movers")).tooltip(tip("The lowest price Movers shows is set in Settings")).into_any_element());
                 vec![div().placed("no-movers").flex_none().child(empty_with(Some(big_sign('\u{f0b0}')), "No items match these filters", clear.into_iter().chain(least).collect())).into_any_element()]
             }
             None => { let all = self.entries(s, w, cx); self.table(s, all, w, cx) }

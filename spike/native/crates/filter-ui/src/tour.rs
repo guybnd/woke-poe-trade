@@ -43,7 +43,7 @@ fn spot(name: &str, cx: &App) -> Option<Bounds<Pixels>> {
 struct Step { title: &'static str, at: &'static [&'static str], text: &'static str }
 static STEPS: [Step; 6] = [
     Step { title: "All Loot", at: &["all"], text: "One set of step prices for everything. Open it, drag a handle, or click a step's dot to turn it off." },
-    Step { title: "Custom Steps", at: &["page-steps"], text: "Under Customize, a page or section gets its own steps. They win over All loot. The undo arrow goes back to All loot." },
+    Step { title: "Custom Steps", at: &["page-steps"], text: "Under Customize, a page or section gets its own steps. They win over All Loot. The undo arrow goes back to All Loot." },
     Step { title: "Steps", at: &["all-steps", "all-open"], text: "Small, Normal, Decent, Big, Tink. Each is bigger and louder. Decent and up get a beam." },
     Step { title: "Section Choice", at: &["mode"], text: "By price estimate follows the step prices. Always show or Always hide sets the whole section, whatever the price." },
     Step { title: "Gear", at: &["tab-gear"], text: "Base ranks put the best bases first, in groups. Weights say which mods make a rare worth a look." },
@@ -77,7 +77,7 @@ struct Tile { name: &'static str, text: &'static str, picture: Picture, show: Sh
 const fn t(name: &'static str, text: &'static str, picture: Picture, show: Show) -> Tile { Tile { name, text, picture, show, open: false } }
 static TILES: [Tile; 7] = [
     t("All Loot", "One set of step prices for everything. Drag a handle; click a step's dot to turn it off.", Picture::Steps, Show::At(Tab::Loot, "all")),
-    t("Custom Steps", "A page or section can have its own steps. They win over All loot until you undo them.", Picture::Steps, Show::At(Tab::Loot, "page-steps")),
+    t("Custom Steps", "A page or section can have its own steps. They win over All Loot until you undo them.", Picture::Steps, Show::At(Tab::Loot, "page-steps")),
     Tile { open: true, ..t("Steps", "Small to Tink: bigger, louder, a beam from Decent up.", Picture::Steps, Show::At(Tab::Loot, "all-steps")) },
     t("Section Choice", "By price estimate, Always show or Always hide, for a whole section.", Picture::Mode, Show::At(Tab::Loot, "mode")),
     t("Alt+F", "On an item in game: why it shows, and its step on keys 0 to 5. Ctrl+Z undoes.", Picture::Keys, Show::Sample),
@@ -179,7 +179,7 @@ impl Tour {
             .child(mark("tour-card"))
             // The arrow: a sliver of the frame's colour towards the target.
             .child(div().absolute().left(px(arrow - 4.)).w(px(8.)).h(px(4.)).bg(ACCENT).map(|d| if above { d.bottom(px(-5.)) } else { d.top(px(-5.)) }))
-            .child(div().flex().items_center().justify_between().gap(px(6.)).label(XS).text_color(ACCENT).child(format!("{n} of {of} · {}", step.title)).child(icon_button("tour-end", '\u{f00d}', "End the Tour").on_click(cx.listener(|this, _, _, cx| this.end(cx)))))
+            .child(div().flex().items_center().justify_between().gap(px(6.)).label(XS).text_color(ACCENT).child(format!("{n} of {of} · {}", step.title)).child(icon_button("tour-end", '\u{f00d}', "End the tour").on_click(cx.listener(|this, _, _, cx| this.end(cx)))))
             .child(div().mt(px(3.)).mb(px(4.)).body(XS).child(step.text))
             .child(div().flex().justify_end().gap(px(4.)).child(ghost("tour-done").child("Got It").on_click(cx.listener(|this, _, _, cx| this.end(cx))))
                 .children(later.map(|i| button("tour-next").child("Next").on_click(cx.listener(move |this, _, _, cx| { if let Some(r) = &mut this.run { r.at = Some(i) } cx.notify() })))));

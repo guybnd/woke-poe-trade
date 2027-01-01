@@ -15,7 +15,7 @@ use woke_ui::places::Placed as _;
 use woke_ui::widgets::{button, tip};
 
 const GROUPS: [(RuneGroup, &str, &str); 6] = [
-    (RuneGroup::Special, "Changes what the item can have", ""), (RuneGroup::Legacy, "Legacy Runes", "several lines each"), (RuneGroup::Rune, "Runes", "the best tier of each"),
+    (RuneGroup::Special, "Changes What the Item Can Have", ""), (RuneGroup::Legacy, "Legacy Runes", "several lines each"), (RuneGroup::Rune, "Runes", "the best tier of each"),
     (RuneGroup::Named, "Named Runes", ""), (RuneGroup::Core, "Soul Cores", ""), (RuneGroup::Other, "Idols and Others", ""),
 ];
 /// What stands for sockets: a rune.

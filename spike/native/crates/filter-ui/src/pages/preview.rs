@@ -160,7 +160,7 @@ impl Preview {
 
     fn name(&self, against: Against, cx: &App) -> String {
         match against {
-            Against::Off => format!("Your filter · {}", LEVEL_NAMES[self.p.filter.read(cx).cfg.level.min(6)]),
+            Against::Off => format!("Your Filter · {}", LEVEL_NAMES[self.p.filter.read(cx).cfg.level.min(6)]),
             Against::Untouched => "our base, no rules on it".into(),
             Against::Level(l) => format!("{}, with your changes", LEVEL_NAMES[l]),
         }
@@ -175,7 +175,7 @@ impl Preview {
         let set = { let this = this.clone(); on(move |a, _: &mut Window, cx: &mut App| this.update(cx, |t, cx| { t.area = a; t.read(cx) })) };
         let area = choose("preview-area", &self.area, areas, &self.p.popups, set).tooltip(tip("Area level the pile drops in"));
         let level = self.p.filter.read(cx).cfg.level;
-        let mut others: Vec<(u8, SharedString)> = vec![(0, "No comparison".into()), (1, "vs our base, no rules on it".into())];
+        let mut others: Vec<(u8, SharedString)> = vec![(0, "No Comparison".into()), (1, "vs our base, no rules on it".into())];
         others.extend(LEVEL_NAMES.iter().enumerate().filter(|(i, _)| *i != level).map(|(i, n)| (i as u8 + 2, format!("vs {n}, with your changes").into())));
         let now = match self.against { Against::Off => 0, Against::Untouched => 1, Against::Level(l) => l as u8 + 2 };
         let set = { let this = this.clone(); on(move |a: u8, _: &mut Window, cx: &mut App| this.update(cx, |t, cx| { t.against = match a { 0 => Against::Off, 1 => Against::Untouched, l => Against::Level(l as usize - 2) }; t.stir(); t.read(cx) })) };

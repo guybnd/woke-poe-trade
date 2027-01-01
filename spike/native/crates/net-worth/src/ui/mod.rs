@@ -328,7 +328,7 @@ impl NetWorthWindow {
     fn page(&mut self, ui: &Ui, v: View, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let s = &ui.s;
         let one = |e: gpui::Div| vec![e.into_any_element()];
-        if s.league.is_empty() { return one(empty_with(Some(sign('\u{f54e}')), "Pick a league under Settings › Game & league.", vec![])) }
+        if s.league.is_empty() { return one(empty_with(Some(sign('\u{f54e}')), "Pick a league under Settings › Game & League.", vec![])) }
         let asks = self.asks_sign_in(s, v);
         match v {
             View::Sales if asks => one(parts::sign_in(ui, "Sign in to pathofexile.com to see your sales.")),

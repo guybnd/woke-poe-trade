@@ -22,7 +22,7 @@ use woke_ui::widgets::tip;
 const NAMES: &[(&str, &str, char)] = &[
     ("Show / Hide the Overlay", "Show or Hide", '\u{f06e}'), ("Hide All Toolkit Panels", "Hide All Windows", '\u{f070}'),
     ("Search Items, Prices, Tools and Settings", "Search Everything", '\u{f002}'),
-    ("Price Check", "Price Check", '\u{f002}'), ("Price check (closes when the mouse moves away)", "Quick Price Check", '\u{f0e7}'), ("Price Check: Pin Open / Unpin", "Pin", '\u{f08d}'),
+    ("Price Check", "Price Check", '\u{f002}'), ("Price Check (Closes When the Mouse Moves Away)", "Quick Price Check", '\u{f0e7}'), ("Price Check: Pin Open / Unpin", "Pin", '\u{f08d}'),
     ("Price Check: Deselect All", "Deselect All", '\u{f0c8}'), ("Price Check: Select Best", "Select Best", '\u{f14a}'),
     ("Item Info", "Item Info", '\u{f05a}'), ("Open Item on the Wiki", "Open Wiki", '\u{f02d}'), ("Open Item on poedb", "Open PoEDB", '\u{f1c0}'), ("Open Item on Craft of Exile", "Open Craft of Exile", '\u{f6e3}'), ("Search Similar Items in Stash", "Find in Stash", '\u{f466}'), ("Open Bookmarks", "Bookmarks", '\u{f02e}'),
     ("Campaign: Keep the Card Open", "Keep Guide Open", '\u{f08d}'), ("Campaign: Step Back", "Step Back", '\u{f060}'), ("Campaign: Step Done", "Step Done", '\u{f00c}'),

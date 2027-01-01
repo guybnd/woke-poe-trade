@@ -97,9 +97,9 @@ impl BossRunsWindow {
         let top = l.runs_for_top.filter(|_| l.top_share >= 0.25);
         let name = l.top_name.as_deref().unwrap_or("");
         boxed().child(caps("Luck Check"))
-            .child(line("Runs that beat entry".into(), format!("~{}%", words::whole_percent(l.beat_entry)).into_any_element()))
+            .child(line("Runs That Beat Entry".into(), format!("~{}%", words::whole_percent(l.beat_entry)).into_any_element()))
             .child(line("Typical Run".into(), price("typical", l.median_profit)))
-            .children(top.map(|runs| line(format!("Runs for one {}", name.strip_suffix(" Support").unwrap_or(name)).into(), format!("~{}", js::num(js::round(runs))).into_any_element())))
+            .children(top.map(|runs| line(format!("Runs for One {}", name.strip_suffix(" Support").unwrap_or(name)).into(), format!("~{}", js::num(js::round(runs))).into_any_element())))
             .children(top.map(|_| line("Profit Without It".into(), price("without", l.profit_without_top))))
             .child(div().placed("luck-bar").flex().items_center().gap(px(8.)).tooltip(tip(bar.tip.clone()))
                 .child(div().flex_none().body(XS).text_color(DIM).child("Top Drop"))

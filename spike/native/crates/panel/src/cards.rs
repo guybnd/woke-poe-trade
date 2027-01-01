@@ -276,7 +276,7 @@ impl Render for MapTipView {
         tip_frame().min_w(px(240.)).flex().flex_col().items_center().label(MD)
             .child(div().text_size(LG).text_color(if t.tier.is_some() { NORMAL } else { UNIQUE }).child(t.name.clone()))
             .children(t.tier.map(|n| div().text_color(NORMAL).child(format!("Map Tier {n}"))))
-            .child(line().w_full()).child(div().text_color(FAINT).child("Divination cards here")).child(line().w_full())
+            .child(line().w_full()).child(div().text_color(FAINT).child("Divination Cards Here")).child(line().w_full())
             .children(t.cards.iter().map(|c| div().flex().gap(px(8.)).whitespace_nowrap().child(div().text_color(DIVINATION).child(c.name.clone()))
                 .children(c.price.clone().map(|p| div().text_color(gpui::white()).child(p))).children(c.one_in.clone().map(|n| div().text_color(DIM).child(n)))))
             .when(t.cards.is_empty(), |d| d.child(div().text_color(DIM).child("No cards listed")))

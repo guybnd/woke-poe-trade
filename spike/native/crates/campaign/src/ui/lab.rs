@@ -61,14 +61,14 @@ impl LabWindow {
                     .child(first().when(fit == Some(Fit::Below), |d| d.text_color(FAINT)).child(l.name()))
                     .children(s.key.as_ref().filter(|k| s.usual == Some(l) && !k.is_empty()).map(|k| keys(k)))
                     .child(div().flex_none().num(XS).text_color(ink).child(l.level().to_string()))
-                    .child(icon_button("browser", BROWSER, "Open in Your Browser").on_click(self.ask(move || Do::Browser(l))))
+                    .child(icon_button("browser", BROWSER, "Open in your browser").on_click(self.ask(move || Do::Browser(l))))
             }))
             .when(!s.notes.is_empty(), |d| d.child(div().id("notes").flex_1().min_h_0().overflow_y_scroll().px(px(PAD)).py(px(8.)).body(MD).text_color(DIM).child(s.notes.clone())))
     }
     fn failed(&self, lab: Lab, why: &str, cx: &mut Context<Self>) -> Div {
         banner(DOWN, format!("Couldn't load the layout: {why}"))
             .child(ghost("again").child(icon('\u{f01e}', XS)).child("Try Again").on_click(cx.listener(|this, _, _, cx| { this.page = None; this.labs.act(Do::Again); cx.notify() })))
-            .child(icon_button("page", BROWSER, "Open poelab's Page in Your Browser").on_click(self.ask(move || Do::Browser(lab))))
+            .child(icon_button("page", BROWSER, "Open poelab's page in your browser").on_click(self.ask(move || Do::Browser(lab))))
     }
     /// With no picture: poelab's page as a browser shows it, and the picture from there once
     /// it can be read. When that doesn't load either, what went wrong.

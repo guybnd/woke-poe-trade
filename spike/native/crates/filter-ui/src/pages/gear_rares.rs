@@ -298,9 +298,9 @@ impl Rares {
         top.push(self.card(Art::Of("Vaal Orb"), "Corruption", "", r, cx));
         if !two {
             let r = rows(self, ids, window, cx);
-            top.push(self.card(Art::Of("Scroll of Wisdom"), "Identified mods", "Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower.", r, cx));
+            top.push(self.card(Art::Of("Scroll of Wisdom"), "Identified Mods", "Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower.", r, cx));
             let r = of_cases(self, 0, window, cx);
-            top.push(self.card(Art::Of("Thief's Trinket"), "Item kinds", "Not rare gear: their points are their whole score", r, cx));
+            top.push(self.card(Art::Of("Thief's Trinket"), "Item Kinds", "Not rare gear: their points are their whole score", r, cx));
         }
         let mut marks: Vec<Card> = vec![];
         let r = rows(self, special, window, cx);
@@ -313,7 +313,7 @@ impl Rares {
             let mut r = rows(self, legacy, window, cx);
             r.extend(of_cases(self, 1, window, cx));
             marks.push(self.card(Art::Of("Simulacrum Splinter"), "Legacy", "Marks from past leagues: still scored when one drops", r, cx));
-            for (i, art, title, says) in [(2, gear::VEILED, "Veiled", "Veiled Mods"), (3, gear::TEMPLE, "Temple", "Temple Mods"), (4, gear::DELVE, "Delve, Beasts, Mercenaries", "Delve, Beast and Mercenary Mods"), (5, "Vaal Orb", "More Special Gear", "Special gear's rules for fractured, corrupted, enchanted and influenced gear")] {
+            for (i, art, title, says) in [(2, gear::VEILED, "Veiled", "Veiled mods"), (3, gear::TEMPLE, "Temple", "Temple mods"), (4, gear::DELVE, "Delve, Beasts, Mercenaries", "Delve, beast and mercenary mods"), (5, "Vaal Orb", "More Special Gear", "Special gear's rules for fractured, corrupted, enchanted and influenced gear")] {
                 let r = of_cases(self, i, window, cx);
                 marks.push(self.card(Art::Of(art), title, says, r, cx));
             }

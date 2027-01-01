@@ -24,7 +24,7 @@ fn step(tier: &str) -> Option<usize> {
 /// Uniques kept above the priced ones ("u-own6link").
 fn kept_uniques(game: Game, tier: &str) -> Option<String> {
     Some(match tier.strip_prefix("u-")? {
-        "ownoverqual" => return Some(format!("Uniques with {}% quality or more", if game == Poe2 { 21 } else { 27 })),
+        "ownoverqual" => return Some(format!("Uniques with {}% Quality or More", if game == Poe2 { 21 } else { 27 })),
         "own6link" => "6-link Uniques",
         "ownsynth" => "Synthesised Uniques",
         "ownjewels" => "Unique Cobalt, Crimson and Viridian Jewels",
@@ -43,10 +43,10 @@ fn kept_uniques(game: Game, tier: &str) -> Option<String> {
 fn rest_name(game: Game, tier: &str) -> Option<String> {
     let p2 = game == Poe2;
     if let Some(n) = tier.strip_prefix("oversocket").filter(|n| n.len() == 1 && number(n).is_some()) {
-        return Some(format!("Gear with an extra socket ({n}+)"));
+        return Some(format!("Gear with an Extra Socket ({n}+)"));
     }
     if let Some(n) = tier.strip_prefix("mapsup").filter(|n| number(n).is_some()) {
-        return Some(format!("Tier {n} waystones, above this map"));
+        return Some(format!("Tier {n} Waystones, Above This Map"));
     }
     if let Some(from) = tier.strip_prefix("maps").and_then(number) {
         // The tiers one map rule covers, by its first ("maps6").

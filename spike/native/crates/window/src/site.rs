@@ -265,7 +265,7 @@ pub fn bar_as(site: &Entity<Site>, title: Option<SharedString>, ends: Vec<AnyEle
         .child(icon_button("site-forward", '\u{f061}', "Forward").when(!s.forward, |d| d.opacity(0.35).cursor_default()).on_click(act(Site::go_forward)))
         .child(icon_button("site-reload", '\u{f2f9}', "Load Again").on_click(act(Site::reload)))
         .child(div().flex_1().min_w_0().truncate().body(SM).text_color(DIM).child(words))
-        .children((!url.is_empty()).then(|| icon_button("site-out", '\u{f35d}', "Open in Your Browser").on_click(move |_, _, cx| woke_ui::open_link(&url, cx))))
+        .children((!url.is_empty()).then(|| icon_button("site-out", '\u{f35d}', "Open in your browser").on_click(move |_, _, cx| woke_ui::open_link(&url, cx))))
         .children(ends)
         .children(s.loads.then(|| div().absolute().bottom(px(-1.)).left_0().right_0().h(px(2.)).bg(gpui::Rgba { a: 0.6, ..ACCENT })))
 }

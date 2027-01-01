@@ -64,7 +64,7 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
     let tuning = c.tuning_id();
     let tunes = tune.then(|| div().flex().flex_none().border_1().border_color(c_(0x4a3c26)).rounded(px(10.)).overflow_hidden().children([
         (TuningId::Std, "Standard", "Standard: each Strictness level shows about what NeverSink's filter does"),
-        (TuningId::Woke, "Woke tuned", "Woke tuned: currency stays through Strict (PoE 2: from 0.2 ex). Cheap cards, cheap uniques and plain rares go from Strict, campaign gear sooner"),
+        (TuningId::Woke, "Woke Tuned", "Woke tuned: currency stays through Strict (PoE 2: from 0.2 ex). Cheap cards, cheap uniques and plain rares go from Strict, campaign gear sooner"),
     ].map(|(t, name, says)| {
         let (lit, f) = (tuning == t, p.filter.clone());
         div().placed(name).px(px(8.)).py(px(1.)).body(XS).cursor_pointer().whitespace_nowrap().text_color(if lit { ACCENT } else { c_(0xa8987a) }).when(lit, |d| d.bg(ca(0xc8a565, 0.18))).when(t == TuningId::Woke, |d| d.border_l_1().border_color(c_(0x4a3c26)))
@@ -124,7 +124,7 @@ pub fn all_loot(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
     let vivid = c.vivid();
     let customs: usize = { let mut keys: Vec<&str> = c.rulers.keys().map(|k| k.as_str()).chain(c.off_by.keys().map(|k| k.as_str()).filter(|k| *k != "all")).collect(); keys.sort(); keys.dedup(); keys.len() };
     let starts = f.eff().map(|e| { let r = crate::edit::Ruler::new(&e, Scope::All); let rates = f.rates(); (1..=5).map(|s| format!("{} {}", STEP_NAMES[s], rates.text(r.shown[s - 1], None))).collect::<Vec<_>>().join(", ") }).unwrap_or_default();
-    let title = format!("All loot: every page and section, unless it has custom steps{}. Steps start at {starts}\n[[Click]] to {} the step prices", if customs > 0 { format!(" ({customs} have)") } else { String::new() }, if is_open { "fold" } else { "open" });
+    let title = format!("All Loot: every page and section, unless it has custom steps{}. Steps start at {starts}\n[[Click]] to {} the step prices", if customs > 0 { format!(" ({customs} have)") } else { String::new() }, if is_open { "fold" } else { "open" });
     let fold = p.filter.clone();
     let filter = p.filter.clone();
     let row = div().flex().flex_wrap().items_center().gap(px(10.))
@@ -134,7 +134,7 @@ pub fn all_loot(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
         .child(icon_button("palette", '\u{f53f}', if vivid { "Palette: Colourful. Each section its own colours and map icon colour" } else { "Palette: Classic. Each step has one look and one map icon; a section only colours the edge" })
             .when(vivid, |d| d.text_color(ACCENT)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.palette = if c.vivid() { None } else { Some("vivid".into()) }))))
         .when(customs > 0, |d| d.child(div().placed("customs").flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(ACCENT).child(icon('\u{f1de}', XS)).child(customs.to_string())
-            .tooltip(tip(format!("Custom steps: {customs} {} not on All loot's steps. Strictness still moves them\n[[Click]] to list", if customs == 1 { "page or section" } else { "pages and sections" })))
+            .tooltip(tip(format!("Custom steps: {customs} {} not on All Loot's steps. Strictness still moves them\n[[Click]] to list", if customs == 1 { "page or section" } else { "pages and sections" })))
             .cursor_pointer().on_click({ let nav = p.nav.clone(); move |_, _, cx| nav.update(cx, |n, cx| n.go(crate::nav::Tab::Loot, Some(Loot::AlwaysOn), cx)) })));
     let steps = is_open.then(|| div().relative().child(crate::tour::mark("all-steps")).child(ruler("all-steps", &p.filter, &p.popups, RulerOpts { scope: Scope::All, cat, name: None, samples: Default::default(), built_in: "Built-in".into(), others: vec![] }, window, cx)));
     div().relative().child(crate::tour::mark("all")).flex_none().mx(px(6.)).mt(px(6.)).flex().flex_col().gap(px(6.)).px(px(10.)).py(px(5.)).border_1().border_color(ACCENT).rounded(px(2.)).bg(PANEL).child(row).children(steps).into_any_element()

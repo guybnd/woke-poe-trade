@@ -16,7 +16,7 @@ use woke_ui::widgets::{Act, key_cap, picture, tip};
 fn word(kind: Kind) -> (&'static str, &'static str, &'static str) {
     match kind {
         Kind::Resistances => ("Resistances", "tag-icons/stats/ele.png", "Elemental at any roll, chaos and maximum resistances by their tier"),
-        Kind::Life => ("Life", "tag-icons/stats/life.png", "Maximum Life"),
+        Kind::Life => ("Life", "tag-icons/stats/life.png", "Maximum life"),
         Kind::Defences => ("Defences", "tag-icons/stats/armour.png", "Armour, evasion or energy shield, with two good prefixes that raise it"),
         Kind::Dps => ("DPS", "tag-icons/stats/dps.png", "A weapon's DPS at any roll, elemental damage with attacks, spell damage and extra arrows"),
         Kind::Crit => ("Crit", "tag-icons/stats/crit.png", "Critical chance on weapons"),
@@ -159,11 +159,11 @@ impl Panel {
         let with = |key: &'static str, m: Div| vec![key_cap(key), m];
         let [none, best] = self.kit.player().tick_keys;
         body.child(head("On a Modifier"))
-            .child(say(with("Ctrl", mouse(Act::Click, "Click")), "Search Only This Modifier"))
-            .child(say(with("Alt", mouse(Act::Click, "Click")), "Remove Modifier"))
+            .child(say(with("Ctrl", mouse(Act::Click, "Click")), "Search only this modifier"))
+            .child(say(with("Alt", mouse(Act::Click, "Click")), "Remove modifier"))
             .child(say(vec![mouse(Act::Right, "Right-click")], "Always select, or never"))
             .child(head("On All of Them"))
-            .children(none.map(|k| say(caps(&k), "Deselect All"))).children(best.map(|k| say(caps(&k), "Select the Best")))
+            .children(none.map(|k| say(caps(&k), "Deselect all"))).children(best.map(|k| say(caps(&k), "Select the best")))
             .child(say(with("Alt", mouse(Act::Wheel, "Wheel")), "Widen or narrow the rolls"))
             // A pinned check leaves the keyboard to the game.
             .when(self.can_type_to_add(), |d| d.child(if self.pinned { say(vec![mouse(Act::Click, "Click")], "\u{201c}Add a mod\u{201d}, then type") } else { say(vec![key_cap("A"), key_cap("\u{2026}"), key_cap("Z")], "Type to add a modifier") }))

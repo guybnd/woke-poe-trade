@@ -714,7 +714,7 @@ impl SettingsWindow {
         if let Some(share) = l.share.clone() {
             let (out_, all_) = (share.out.clone(), all.clone());
             let (l, cell2, name) = (l.clone(), cell.clone(), name.clone());
-            foot = foot.when(!all.is_empty(), |d| d.child(small(id(format!("{}-copy", cell.key)), "Copy all").tooltip(tip("To the clipboard, to share or keep")).on_click(cx.listener(move |_, _, _, cx| { cx.emit(copied(&out_(&all_), cx)) }))))
+            foot = foot.when(!all.is_empty(), |d| d.child(small(id(format!("{}-copy", cell.key)), "Copy All").tooltip(tip("To the clipboard, to share or keep")).on_click(cx.listener(move |_, _, _, cx| { cx.emit(copied(&out_(&all_), cx)) }))))
                 .child(small(id(format!("{}-paste", cell.key)), "Paste").tooltip(tip("Adds what someone shared, from the clipboard")).on_click(cx.listener(move |this, _, _, cx| {
                     let got = cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default();
                     let docs = this.docs();

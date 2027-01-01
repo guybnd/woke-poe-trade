@@ -87,7 +87,7 @@ fn sekhemas(all: &Trials, rated: &Rated) -> Card {
     let (major, minor) = (of(true), of(false));
     let sub = format!("{} major, {} minor", major.len(), minor.len());
     let list = |rows, label: &str| Section::table(Table::new(&["Affliction", "Does", "Danger"], rows)).label(label);
-    Card::new("poe2:trials:afflictions", "Trials", "Trial of the Sekhemas afflictions", sub, "fas fa-hourglass-half").section(list(major, "Major")).section(list(minor, "Minor"))
+    Card::new("poe2:trials:afflictions", "Trials", "Trial of the Sekhemas Afflictions", sub, "fas fa-hourglass-half").section(list(major, "Major")).section(list(minor, "Minor"))
 }
 fn affliction(all: &Trials, name: &str, rated: &Rated) -> Card {
     let mine: Vec<&Affliction> = all.afflictions.iter().filter(|a| a.name == name).collect();

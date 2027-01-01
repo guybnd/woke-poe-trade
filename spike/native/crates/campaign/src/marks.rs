@@ -9,11 +9,11 @@ pub enum Pin { Run, Act, Delta, Boss, Zone, Level, Step, Hint }
 pub const PINS: [(Pin, &str, &str); 8] = [
     (Pin::Run, "run", "Run Time"),
     (Pin::Act, "act", "Act Time"),
-    (Pin::Delta, "delta", "Ahead or behind your best"),
-    (Pin::Boss, "boss", "Time to next boss, against your best"),
-    (Pin::Zone, "zone", "Time in this zone"),
-    (Pin::Level, "level", "Level and XP penalty"),
-    (Pin::Step, "step", "Current step"),
+    (Pin::Delta, "delta", "Ahead or Behind Your Best"),
+    (Pin::Boss, "boss", "Time to Next Boss, Against Your Best"),
+    (Pin::Zone, "zone", "Time in This Zone"),
+    (Pin::Level, "level", "Level and XP Penalty"),
+    (Pin::Step, "step", "Current Step"),
     (Pin::Hint, "hint", "Area hint for the current step (\"Go ↗\")"),
 ];
 impl Pin {

@@ -222,7 +222,7 @@ impl Host for AtlasWindow {
                 small("copy", '\u{f14d}', "Copy Strategy Code", "Ctrl + C").on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.copy(&[id], "", "Strategy code copied", cx) })).into_any_element(),
                 small("remove", '\u{f1f8}', "Remove", "Del").on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.done(vec![Change::Remove(vec![id])], w, cx) })).into_any_element(),
             ],
-            always: vec![icon_button("open", '\u{f054}', if lit { "Open" } else { "Open Its Tree" }).when(lit, |d| d.text_color(ACCENT)).on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.done(vec![Change::Select(Some(id))], w, cx) })).into_any_element()],
+            always: vec![icon_button("open", '\u{f054}', if lit { "Open" } else { "Open its tree" }).when(lit, |d| d.text_color(ACCENT)).on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.done(vec![Change::Select(Some(id))], w, cx) })).into_any_element()],
             active: lit, ..Line::default()
         }
     }
@@ -230,15 +230,15 @@ impl Host for AtlasWindow {
         if group.len() > 1 {
             let (n, copies, gone) = (group.len(), group.clone(), group);
             return vec![
-                self.says(format!("Move {n} to folder"), '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit_group(l, id))).into(),
+                self.says(format!("Move {n} to Folder"), '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit_group(l, id))).into(),
                 self.says("Copy Strategy Code", '\u{f14d}', cx, move |this, _, cx| this.copy(&copies, "", "Strategy code copied", cx)).keys("Ctrl + C").into(),
                 Entry::Line,
-                self.says(format!("Remove {n} strategies"), '\u{f1f8}', cx, move |this, w, cx| this.done(vec![Change::Remove(gone.clone())], w, cx)).keys("Del").ink(DOWN).into(),
+                self.says(format!("Remove {n} Strategies"), '\u{f1f8}', cx, move |this, w, cx| this.done(vec![Change::Remove(gone.clone())], w, cx)).keys("Del").ink(DOWN).into(),
             ]
         }
         vec![
             self.says("Rename", '\u{f304}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename))).keys("F2").into(),
-            self.says("Move to folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
+            self.says("Move to Folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
             self.says("Duplicate", '\u{f24d}', cx, move |this, _, _| this.feature.act(Do::Duplicate(id))).into(),
             self.says("Copy Strategy Code", '\u{f14d}', cx, move |this, _, cx| this.copy(&[id], "", "Strategy code copied", cx)).keys("Ctrl + C").into(),
             Entry::Line,
@@ -249,7 +249,7 @@ impl Host for AtlasWindow {
         let inside: Vec<i64> = self.state().map_or(vec![], |s| s.library.all.iter().filter(|x| is_under(&clean(&x.folder), path)).map(|x| x.id).collect());
         let (here, base, gone, none) = (path.to_string(), path.to_string(), path.to_string(), inside.is_empty());
         let new = self.says("New Strategy Here", '+', cx, move |this, _, _| this.feature.act(Do::New(here.clone())));
-        let code = self.says("Copy folder code", '\u{f14d}', cx, move |this, _, cx| this.copy(&inside, &base, "Folder code copied", cx)).off(none);
+        let code = self.says("Copy Folder Code", '\u{f14d}', cx, move |this, _, cx| this.copy(&inside, &base, "Folder code copied", cx)).off(none);
         let remove = self.says("Remove folder", '\u{f1f8}', cx, move |this, _, _| this.feature.act(Do::RemoveFolder(gone.clone()))).ink(DOWN);
         saved_tree::folder_menu(path, vec![new.into(), code.into()], Some(remove.into()), false, cx)
     }

@@ -202,7 +202,7 @@ impl Host for BuildsWindow {
                 small("rename", '\u{f304}', "Rename", "F2", false).on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename)) })).into_any_element(),
                 small("remove", '\u{f1f8}', "Remove", "Del", false).on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.done(vec![Change::Remove(vec![id])], w, cx) })).into_any_element(),
             ],
-            always: vec![icon_button("use", '\u{f058}', if used { "In use" } else { "Use Build" }).when(used, |d| d.text_color(ACCENT))
+            always: vec![icon_button("use", '\u{f058}', if used { "In Use" } else { "Use Build" }).when(used, |d| d.text_color(ACCENT))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if !used { this.feature.act(Do::Use(rel.clone())) } })).into_any_element()],
             active: s.picked_build().is_some_and(|p| p.id == id),
             ..Line::default()
@@ -214,7 +214,7 @@ impl Host for BuildsWindow {
         if group.len() > 1 {
             let (gone, n) = (group.clone(), group.len());
             return vec![
-                self.says(format!("Move {n} to folder"), '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit_group(l, id))).into(),
+                self.says(format!("Move {n} to Folder"), '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit_group(l, id))).into(),
                 Entry::Line,
                 self.says(format!("Remove {n} builds"), '\u{f1f8}', cx, move |this, w, cx| this.done(vec![Change::Remove(gone.clone())], w, cx)).keys("Del").ink(DOWN).into(),
             ]
@@ -224,12 +224,12 @@ impl Host for BuildsWindow {
         let (used, pinned, open) = (s.active() == Some(&rel), s.pinned(&rel), s.picked_build().is_some_and(|p| p.id == id));
         let act = |what: Do| move |this: &mut Self, _: &mut Window, _: &mut Context<Self>| this.feature.act(what.clone());
         vec![
-            self.says(if open { "Hide details" } else { "Show Details" }, '\u{f05a}', cx, move |this, _, _| this.toggle(id)).keys("Enter").into(),
-            self.says(if used { "In use" } else { "Use Build" }, '\u{f058}', cx, act(Do::Use(rel.clone()))).off(used).into(),
+            self.says(if open { "Hide Details" } else { "Show Details" }, '\u{f05a}', cx, move |this, _, _| this.toggle(id)).keys("Enter").into(),
+            self.says(if used { "In Use" } else { "Use Build" }, '\u{f058}', cx, act(Do::Use(rel.clone()))).off(used).into(),
             self.says(if pinned { "Unpin" } else { "Pin to Top" }, '\u{f08d}', cx, act(Do::Pin(rel.clone()))).keys("P").into(),
             self.says("Rename", '\u{f304}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename))).keys("F2").into(),
             self.says("Duplicate", '\u{f24d}', cx, act(Do::Copy(rel))).into(),
-            self.says("Move to folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
+            self.says("Move to Folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
             Entry::Line,
             self.says("Remove", '\u{f1f8}', cx, move |this, w, cx| this.done(vec![Change::Remove(vec![id])], w, cx)).keys("Del").ink(DOWN).into(),
         ]
@@ -256,7 +256,7 @@ impl Body for BuildsWindow {
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let (own, loading, some) = self.state().map_or((false, false, false), |s| (s.own_order(), s.loading, !s.builds.is_empty()));
         let feature = self.feature.clone();
-        let sorts = icon_button("sort", '\u{f160}', format!("Sort: {}", if own { "My Order" } else { "Latest Save First" })).when(own, |d| d.text_color(ACCENT)).relative().child(self.sort.mark())
+        let sorts = icon_button("sort", '\u{f160}', format!("Sort: {}", if own { "my order" } else { "latest save first" })).when(own, |d| d.text_color(ACCENT)).relative().child(self.sort.mark())
             .on_click(opener(&self.sort, &self.at.popups, "sorts".into(), move |popups| menu(popups, [("Latest Save First", false), ("My Order", true)].into_iter().map(|(words, v)| {
                 let feature = feature.clone();
                 item(words, on(move |(), _: &mut Window, _: &mut App| if v != own { feature.act(Do::OwnOrder(v)) })).checked(v == own).into()

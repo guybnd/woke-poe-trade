@@ -88,7 +88,7 @@ pub fn pob_builds(poe2: bool) -> Page {
     Page::new("woke-pob-builds").part("", rows)
 }
 
-pub const PINS: [(&str, &str); 8] = [("run", "Run Time"), ("act", "Act Time"), ("delta", "Ahead or behind your best"), ("boss", "Time to next boss, against your best"), ("zone", "Time in this zone"), ("level", "Level and XP penalty"), ("step", "Current step"), ("hint", "Area hint for the current step")];
+pub const PINS: [(&str, &str); 8] = [("run", "Run Time"), ("act", "Act Time"), ("delta", "Ahead or Behind Your Best"), ("boss", "Time to Next Boss, Against Your Best"), ("zone", "Time in This Zone"), ("level", "Level and XP Penalty"), ("step", "Current Step"), ("hint", "Area Hint for the Current Step")];
 pub fn campaign(poe2: bool) -> Page {
     let fresh = json!({ "step": 0, "state": { "townTrip": null }, "route": { "leagueStart": true, "library": true, "bandit": "kill" }, "craftsFolded": true });
     let fresh = { let mut f = fresh; f["state"] = json!({}); f };

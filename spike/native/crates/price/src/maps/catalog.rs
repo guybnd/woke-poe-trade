@@ -45,7 +45,7 @@ impl Tab {
     }
     pub fn title(self) -> &'static str {
         match self {
-            Tab::All => "Every mod it can have", Tab::Prefix => "Prefixes Only", Tab::Suffix => "Suffixes Only", Tab::Desecrated => "Mods that only desecrating gives",
+            Tab::All => "Every mod it can have", Tab::Prefix => "Prefixes only", Tab::Suffix => "Suffixes only", Tab::Desecrated => "Mods that only desecrating gives",
             Tab::Unwanted => "The mods you rated Bad", Tab::Wanted => "The mods you rated Good",
         }
     }

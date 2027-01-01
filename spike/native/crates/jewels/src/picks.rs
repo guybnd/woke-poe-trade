@@ -137,7 +137,7 @@ impl View {
 pub fn only_top() -> String { format!("Only the top {} go in: the trade site takes no more.", megalo::MAX_FILTERS) }
 
 const NO_FIT: &str = "Fits none of your tags";
-const OTHER_HITS: &str = "Other matches (outside your tags)";
+const OTHER_HITS: &str = "Other Matches (Outside Your Tags)";
 /// Under the tag each fits best, by weight then name.
 fn groups(read: &Read, rows: &[Row], weights: &[(&'static str, f64)], query: &str, others: bool) -> Vec<Group> {
     let query = query.trim().to_lowercase();

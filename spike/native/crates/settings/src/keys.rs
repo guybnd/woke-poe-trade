@@ -157,7 +157,7 @@ impl Settings {
             let w = self.widget("price-check");
             add("Price Check", text(&w["hotkeyLocked"]));
             let hold = Some(text(&w["hotkeyHold"])).filter(|h| !h.is_empty()).unwrap_or("Ctrl");
-            if truthy(&w["hotkey"]) { add("Price check (closes when the mouse moves away)", &format!("{hold} + {}", text(&w["hotkey"]))) }
+            if truthy(&w["hotkey"]) { add("Price Check (Closes When the Mouse Moves Away)", &format!("{hold} + {}", text(&w["hotkey"]))) }
             add("Price Check: Pin Open / Unpin", text(&w["wokePinKey"]));
             for (label, key) in ["Price Check: Deselect All", "Price Check: Select Best"].into_iter().zip(tick_keys(w)) { add(label, key.as_deref().unwrap_or("")) }
         }

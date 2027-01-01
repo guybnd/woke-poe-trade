@@ -153,30 +153,30 @@ impl Host for SearchesWindow {
         if group.len() > 1 {
             let (copied, gone, n) = (group.clone(), group.clone(), group.len());
             return vec![
-                self.says(format!("Move {n} to folder"), '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit_group(l, id))).into(),
-                self.says("Copy links", '\u{f0c5}', cx, move |this, _, cx| this.copy(&copied, cx)).keys("Ctrl + C").into(),
+                self.says(format!("Move {n} to Folder"), '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit_group(l, id))).into(),
+                self.says("Copy Links", '\u{f0c5}', cx, move |this, _, cx| this.copy(&copied, cx)).keys("Ctrl + C").into(),
                 Entry::Line,
-                self.says(format!("Remove {n} searches"), '\u{f1f8}', cx, move |this, w, cx| this.remove(gone.clone(), w, cx)).keys("Del").ink(DOWN).into(),
+                self.says(format!("Remove {n} Searches"), '\u{f1f8}', cx, move |this, w, cx| this.remove(gone.clone(), w, cx)).keys("Del").ink(DOWN).into(),
             ]
         }
         let Some(one) = self.state().and_then(|s| s.saved.get(id).cloned()) else { return vec![] };
-        let browser = self.says("Open in browser", '\u{f35d}', cx, move |this, _, _| this.feature.act(Do::Open(id, Where::Browser)));
+        let browser = self.says("Open in Browser", '\u{f35d}', cx, move |this, _, _| this.feature.act(Do::Open(id, Where::Browser)));
         vec![
-            self.says("Open here", '\u{f2d0}', cx, move |this, _, _| this.feature.act(Do::Open(id, Where::Here))).keys(one.hotkey.unwrap_or("Enter".into())).into(),
+            self.says("Open Here", '\u{f2d0}', cx, move |this, _, _| this.feature.act(Do::Open(id, Where::Here))).keys(one.hotkey.unwrap_or("Enter".into())).into(),
             match one.browser_key { Some(k) => browser.keys(k), None => browser }.into(),
             self.says("Copy Link", '\u{f0c5}', cx, move |this, _, cx| this.copy(&[id], cx)).keys("Ctrl + C").into(),
             self.says(if one.pinned { "Unpin" } else { "Pin to the Top" }, '\u{f08d}', cx, move |this, _, _| this.feature.act(Do::Pin(id))).keys("P").into(),
             self.says("Rename", '\u{f304}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename))).keys("F2").into(),
-            self.says("Move to folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
+            self.says("Move to Folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
             Entry::Line,
             self.says("Remove", '\u{f1f8}', cx, move |this, w, cx| this.remove(vec![id], w, cx)).keys("Del").ink(DOWN).into(),
         ]
     }
     fn folder_menu(&mut self, path: &str, cx: &mut Context<Self>) -> Vec<Entry> {
         let (p, gone) = (path.to_string(), path.to_string());
-        let art = self.says("Change icon", '\u{f03e}', cx, move |this, _, cx| { this.picking = if this.picking.as_ref() == Some(&p) { None } else { Some(p.clone()) }; cx.notify() });
+        let art = self.says("Change Icon", '\u{f03e}', cx, move |this, _, cx| { this.picking = if this.picking.as_ref() == Some(&p) { None } else { Some(p.clone()) }; cx.notify() });
         // Its searches move up to the top, with Undo, not away.
-        let remove = self.says("Remove folder, keep searches", '\u{f1f8}', cx, move |this, _, _| this.feature.act(Do::RemoveFolder(gone.clone()))).ink(DOWN);
+        let remove = self.says("Remove Folder, Keep Searches", '\u{f1f8}', cx, move |this, _, _| this.feature.act(Do::RemoveFolder(gone.clone()))).ink(DOWN);
         saved_tree::folder_menu(path, vec![art.into()], Some(remove.into()), false, cx)
     }
     fn folder_art(&mut self, path: &str) -> Option<AnyElement> {

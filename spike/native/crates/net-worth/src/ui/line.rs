@@ -180,7 +180,7 @@ pub fn card(ui: &Ui, p: &Piece, i: usize, known: Option<&super::hold::Known>, sp
         div().flex().items_center().gap(px(6.)).num(XS).child("Spent").child(well(spent.read(cx).is_focused(w)).id("spent").w(px(64.)).h(px(20.)).flex().items_center().px(px(4.)).child(div().flex_1().min_w_0().child(spent.clone()))).child(ui.coin(13.))
             .child(small("mark", "Mark as Purchase").on_click(move |_, _, cx| { let n = field.read(cx).value().filter(|n| *n >= 0.); f.act(Do::Spend { at, mark, chaos: n.map(|n| n * rate) }); shut(cx) }))
     });
-    let start = start.filter(|_| !x.daily).map(|go| { let at = x.at; let shut = shut.clone(); div().flex().child(small("run-from", "Start a run from here").on_click(move |_, w, cx| { go(at, w, cx); shut(cx) })) });
+    let start = start.filter(|_| !x.daily).map(|go| { let at = x.at; let shut = shut.clone(); div().flex().child(small("run-from", "Start a Run from Here").on_click(move |_, w, cx| { go(at, w, cx); shut(cx) })) });
     tip_frame().id("chart-card").border_1().border_color(GOLD).max_w(px(320.)).flex().flex_col().gap(px(3.)).on_click(|_, _, cx| cx.stop_propagation())
         .children(lead(ui, p, i).into_iter().enumerate().map(|(n, (t, ink))| div().num(if n == 0 { SM } else { XS }).when(n == 0, |d| d.font_weight(gpui::FontWeight::BOLD)).text_color(ink).child(t)))
         .children(rows).children((all.len() > MOST_SOLD).then(|| div().num(XS).text_color(DIM).child(format!("+{} more sold", all.len() - MOST_SOLD))))

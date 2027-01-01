@@ -145,7 +145,7 @@ pub fn bar<T: Metered>(this: &mut T, cx: &mut Context<T>) -> Option<AnyElement> 
     Some(div().placed("allowance").debug_selector(|| "allowance".into()).relative().flex_none().flex().items_center().gap(px(8.)).px(px(10.)).pt(px(2.)).pb(px(3.)).border_t_1().border_color(LINE).num(XS)
         .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .on_hover(cx.listener(|this, on: &bool, _, cx| { this.meter().on_bar = *on; hovered(this, cx) }))
-        .child(div().label(MD).text_color(DIM).whitespace_nowrap().child("Trade allowance")).child(track(share, 4., tone(level)))
+        .child(div().label(MD).text_color(DIM).whitespace_nowrap().child("Trade Allowance")).child(track(share, 4., tone(level)))
         .child(div().whitespace_nowrap().text_color(tone(level)).relative().children(woke_ui::places::word(|| format!("allowance {words}"))).child(words.clone())).children(card).into_any_element())
 }
 
@@ -338,7 +338,7 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
         .when(!types.is_empty(), |d| d.child(sub(format!("{} by item type", card.kind.label()))).children(types))
         .when(card.blocked_for > 0., |d| d.child(div().mt(px(2.)).flex().child(chip(DOWN, '\u{f023}', format!("locked {}", short_wait(card.blocked_for))).placed("allowance-locked").tooltip(tip(format!("Locked by the trade site for {}.", wait_label(card.blocked_for)))))))
         .children(tips).children(acts)
-        .when(!left.is_empty(), |d| d.child(sub("Still left".into())).children(left))
+        .when(!left.is_empty(), |d| d.child(sub("Still Left".into())).children(left))
         .child(corners())
 }
 

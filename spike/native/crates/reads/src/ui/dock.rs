@@ -118,7 +118,7 @@ impl Tool for SolverIcon {
         if watching { open.push(Bit::Text(" Marks appear on their own, no key needed.")) }
         card(ink, div().child(match (&s.message, s.paused()) { (Some(m), _) => trouble(m, false), (None, true) => small(WAITS.into()).px(PAD).pt(px(8.)), _ => div() })
             .child(div().flex().flex_col().items_start().gap(px(4.)).px(PAD).pt(px(8.)).pb(px(2.))
-                .child(div().flex().w_full().items_center().gap(px(8.)).child(div().placed("mode").flex_none().flex().border_1().border_color(FRAME).rounded(px(2.)).bg(WELL).overflow_hidden().child(way("passive", "Passive", !watching, false)).child(div().w(px(1.)).bg(FRAME)).child(way("always", "Always on", watching, watching)))
+                .child(div().flex().w_full().items_center().gap(px(8.)).child(div().placed("mode").flex_none().flex().border_1().border_color(FRAME).rounded(px(2.)).bg(WELL).overflow_hidden().child(way("passive", "Passive", !watching, false)).child(div().w(px(1.)).bg(FRAME)).child(way("always", "Always On", watching, watching)))
                     // With the instructions away its key is said here.
                     .children(if help { None } else if watching { s.watch_key.as_ref() } else { s.read_key.as_ref() }.map(|k| keys(k).placed("mode-key").tooltip(tip(if watching { "Always on: on or off" } else { "Reads the screen once" }))))
                     .child(div().flex_1())

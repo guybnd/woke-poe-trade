@@ -83,7 +83,7 @@ impl Dock {
         of.push(rule());
         if tab.anchored {
             let kind = tab.kind.clone();
-            of.push(self.line('\u{f0e2}', "Reset window position", true, false, cx, move |this, _, cx| {
+            of.push(self.line('\u{f0e2}', "Reset Window Position", true, false, cx, move |this, _, cx| {
                 this.change(cx, |s| { s.reset_window(id); s.set_open(id, true) });
                 this.close_popup(cx);
                 cx.emit(DockEvent::Open { id, kind: kind.clone() });
@@ -107,14 +107,14 @@ impl Dock {
             of.push(rule());
             if tab.copies > 1 {
                 let t = tab.clone();
-                of.push(self.line('\u{f24d}', format!("Remove extra copies ({})", tab.copies - 1), true, true, cx, move |this, _, cx| {
+                of.push(self.line('\u{f24d}', format!("Remove Extra Copies ({})", tab.copies - 1), true, true, cx, move |this, _, cx| {
                     let extra: Vec<i64> = this.settings.borrow().tabs().iter().filter(|o| o.kind == t.kind && o.id != t.id).map(|o| o.id).collect();
                     let said = if extra.len() == 1 { format!("{} copy deleted", t.name) } else { format!("{} {} copies deleted", extra.len(), t.name) };
                     this.take_off(&extra, said, cx);
                 }));
             }
             let name = tab.name.clone();
-            of.push(self.line('\u{f1f8}', "Remove from overlay", true, true, cx, move |this, _, cx| this.take_off(&[id], format!("{name} deleted"), cx)));
+            of.push(self.line('\u{f1f8}', "Remove from Overlay", true, true, cx, move |this, _, cx| this.take_off(&[id], format!("{name} deleted"), cx)));
         }
         Some(div().flex().flex_col().children(of).into_any_element())
     }
@@ -153,13 +153,13 @@ impl Dock {
                 .when(on, |d| d.cursor_pointer().hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI)).on_click(move |_, _, cx| me.update(cx, |this, cx| this.set_looks(Looks { size: to, ..looks }, cx))))
         };
         div().flex().flex_col().line_height(px(20.))
-            .child(div().px(px(8.)).pt(px(6.)).body(MD).line_height(px(17.)).bold().child("Toolbar layout and size"))
+            .child(div().px(px(8.)).pt(px(6.)).body(MD).line_height(px(17.)).bold().child("Toolbar Layout and Size"))
             .child(head("Layout"))
             .child(row().children([("Vertical", false), ("Horizontal", true)].map(|(t, on)| chip(t.into(), flat == on).on_click(cx.listener(move |this, _, w, cx| if flat != on { this.set_flat(on, w, cx) })))))
             .child(head("Size").child(div().id("size-keys").pl(px(2.)).tooltip(tip("Over the toolbar")).child(caps("Ctrl + Wheel", 1.))))
             .child(row().children(SIZES.map(|s| chip(s.to_uppercase(), s == size).on_click(cx.listener(move |this, _, w, cx| this.set_size(s, w, cx))))))
             .child(rule())
-            .child(div().px(px(8.)).pt(px(6.)).body(MD).line_height(px(17.)).bold().child("Tools look and size"))
+            .child(div().px(px(8.)).pt(px(6.)).body(MD).line_height(px(17.)).bold().child("Tools Look and Size"))
             .child(head("Theme"))
             .child(row().children([("PoE 1", false), ("PoE 2", true)].map(|(t, on)| chip(t.into(), looks.poe2 == on)
                 .tooltip(tip(format!("{t}: The default UI theme of Path of Exile {}", if on { 2 } else { 1 })))

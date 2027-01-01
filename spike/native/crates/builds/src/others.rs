@@ -15,7 +15,7 @@ const FORBIDDEN: &str = "woke-forbidden";
 
 /// PoE 2's gems drop uncut and its sockets have no colours, so it has only the last three.
 const RULES: [(&str, &str); 5] = [
-    ("gems", "Show my gems while levelling"), ("links", "Linked items in my colours while levelling"), ("uniques", "My Uniques"),
+    ("gems", "Show My Gems While Levelling"), ("links", "Linked Items in My Colours While Levelling"), ("uniques", "My Uniques"),
     ("bases", "My Rare Bases"), ("hideWeapons", "Hide Other Weapon Types While Levelling"),
 ];
 #[derive(Clone, Debug, Default, PartialEq)]

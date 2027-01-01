@@ -77,6 +77,6 @@ fn by_words(all: &[Enchant], words: &[String], cx: &Cx) -> Option<Card> {
     let hits: Vec<&Enchant> = all.iter().filter(|e| e.has(words)).collect();
     let slots = |e: &Enchant| SLOTS.iter().filter(|s| s.takes(e)).map(|s| s.label).collect::<Vec<_>>().join(", ");
     let words = words.join(" ");
-    Some(card(format!("poe2:corrupt:words:{words}"), format!("Vaal Orb enchantments: {words}"), format!("{} · {}", count(hits.len(), "enchantment"), hits.first()?.text))
+    Some(card(format!("poe2:corrupt:words:{words}"), format!("Vaal Orb Enchantments: {words}"), format!("{} · {}", count(hits.len(), "enchantment"), hits.first()?.text))
         .section(Section::rows(hits.iter().map(|e| Row::new(&e.text).note(slots(e))).collect())).section(Section::line(NOTE)).section(Section::rows(vec![bulk("Vaal Orb", cx)])))
 }

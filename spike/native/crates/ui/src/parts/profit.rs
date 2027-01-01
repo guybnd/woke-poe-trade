@@ -29,9 +29,9 @@ pub struct Profit {
 }
 impl Profit {
     /// One whose number is a price poe.ninja gives.
-    pub fn priced(out: bool, mine: bool) -> Profit { Profit { out, mine, edits: true, leaves: true, removes: false, words: (if mine { "Change my price…" } else { "Set my price…" }, "Back to poe.ninja's price") } }
+    pub fn priced(out: bool, mine: bool) -> Profit { Profit { out, mine, edits: true, leaves: true, removes: false, words: (if mine { "Change My Price…" } else { "Set My Price…" }, "Back to poe.ninja's price") } }
     /// One read from the game: how many of it, and its price.
-    pub fn read(out: bool, mine: bool) -> Profit { Profit { removes: true, words: ("Edit how many and the price", "Back to as read"), ..Profit::priced(out, mine) } }
+    pub fn read(out: bool, mine: bool) -> Profit { Profit { removes: true, words: ("Edit How Many and the Price", "Back to as Read"), ..Profit::priced(out, mine) } }
 
     /// What its menu offers now, in order.
     pub fn asks(self) -> Vec<Ask> {

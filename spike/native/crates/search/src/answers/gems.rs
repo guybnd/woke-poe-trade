@@ -71,7 +71,7 @@ fn card(all: &Gems, name: &str) -> Option<Card> {
             },
         };
     }
-    Some(Card::new(format!("gem:{name}"), "Where to Get Gems", format!("Where to get {name}"), sub, "fas fa-gem").title(name).tip(Tip::of(name).kind("SkillGem")).sections(parts).action(Action::url("poedb", db_page(false, name))))
+    Some(Card::new(format!("gem:{name}"), "Where to Get Gems", format!("Where to Get {name}"), sub, "fas fa-gem").title(name).tip(Tip::of(name).kind("SkillGem")).sections(parts).action(Action::url("poedb", db_page(false, name))))
 }
 pub fn sources(w: &World, typed: &str, _: &Ask) -> Vec<Card> {
     const MOST: usize = 3;

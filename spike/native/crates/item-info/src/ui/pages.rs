@@ -108,7 +108,7 @@ impl ItemInfoWindow {
         let rows: Vec<_> = rows.into_iter().map(|b| {
             let (it, gone, url) = (b.clone(), b.clone(), b.url.clone());
             let ends = vec![
-                icon_button(SharedString::from(format!("bookmark-out-{}", b.id)), '\u{f35d}', "Open in Your Browser").on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.outside(&url, cx) })).into_any_element(),
+                icon_button(SharedString::from(format!("bookmark-out-{}", b.id)), '\u{f35d}', "Open in your browser").on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.outside(&url, cx) })).into_any_element(),
                 icon_button(SharedString::from(format!("bookmark-remove-{}", b.id)), '\u{f1f8}', "Remove").on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.remove(&gone, cx) })).into_any_element(),
             ];
             let me = cx.entity().downgrade();

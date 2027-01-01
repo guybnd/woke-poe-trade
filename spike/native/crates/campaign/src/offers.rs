@@ -223,7 +223,7 @@ fn gem_card(name: &str) -> Option<Card> {
         };
     }
     Some(Card {
-        id: format!("gem:{name}"), group: "Where to Get Gems".into(), name: format!("Where to get {name}"), title: Some(name.into()), sub, icon: "fas fa-gem".into(),
+        id: format!("gem:{name}"), group: "Where to Get Gems".into(), name: format!("Where to Get {name}"), title: Some(name.into()), sub, icon: "fas fa-gem".into(),
         tip: Some(Tip::of(name).kind("SkillGem")), sections,
         actions: vec![Action::url("poedb", format!("https://poedb.tw/us/{}", page(&name.replace('\'', ""))))],
         ..Card::default()

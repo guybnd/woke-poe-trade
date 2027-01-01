@@ -381,7 +381,7 @@ impl Tool for DecksIcon {
         let row = |r: &Row, cheap: bool| {
             let id: SharedString = format!("card-{}", r.name).into();
             let act = div().absolute().right_0().top_0().bottom_0().flex().items_center().invisible().group_hover(id.clone(), |d| d.visible()).child(
-                ink.does(div().px(px(5.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).text_color(DIM), "leave", if r.out { "back" } else { "out" }, &of_session(&n.id, &r.name)).hover(|d| d.text_color(GOLD)).child(icon(if r.out { '\u{f0e2}' } else { '\u{f05e}' }, XS)).tooltip(tip(if r.out { "Count It Again" } else { "Leave out: it stops counting" })));
+                ink.does(div().px(px(5.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).text_color(DIM), "leave", if r.out { "back" } else { "out" }, &of_session(&n.id, &r.name)).hover(|d| d.text_color(GOLD)).child(icon(if r.out { '\u{f0e2}' } else { '\u{f05e}' }, XS)).tooltip(tip(if r.out { "Count it again" } else { "Leave out: it stops counting" })));
             let (name, line) = (format!("price:{}", of_session(&n.id, &r.name)), Profit::priced(r.out, r.mine));
             let opens = Arc::new(ink.types(&name, &typed_as(r)));
             // Its menu, as in the window.
@@ -404,7 +404,7 @@ impl Tool for DecksIcon {
             .child(div().flex().flex_none().flex_col().children(t.rows.iter().take(IN_CARD).map(|r| row(r, false))).when(more > 0, |d| d.child(div().pt(px(2.)).body(XS).text_color(FAINT).child(format!("and {more} more cards"))))
                 .when(!t.cheap.is_empty(), |d| d.child(ink.does(div().flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).border_t_1().border_dashed().border_color(LINE).body(MD).text_color(DIM), "cheap", "cheap", if s.cheap { "" } else { "1" }).folds(s.cheap).hover(|d| d.text_color(FG).bg(LINE_SOFT))
                     .child(div().flex_none().w(px(16.)).flex().justify_center().child(fold(s.cheap))).child(div().flex_1().min_w_0().truncate().child(s.filter.line(t, &n.rates))).child(text(&n.rates.price(t.cheap_chaos), MD))
-                    .tooltip(tip_acts(s.filter.title(), vec![(Act::Click, if s.cheap { "Fold" } else { "Show the Cards" }.into())], None))))
+                    .tooltip(tip_acts(s.filter.title(), vec![(Act::Click, if s.cheap { "Fold" } else { "Show the cards" }.into())], None))))
                 .when(s.cheap, |d| d.children(t.cheap.iter().map(|r| row(r, true)))))
             .child(ink.does(div().flex().items_center().justify_center().gap(px(6.)).h(px(30.)).mx(px(-PAD)).border_t_1().border_color(LINE).body(MD).text_color(DIM), "new", "new", "").hover(|d| d.text_color(FG).bg(LINE_SOFT)).child(icon('\u{f01e}', XS)).child("New Session")).into_any_element()
     }

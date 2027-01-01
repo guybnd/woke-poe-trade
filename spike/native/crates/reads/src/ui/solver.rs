@@ -98,7 +98,7 @@ impl Render for SolverWindow {
             .children(s.message.as_ref().map(|m| trouble(m, false)).or_else(|| s.problem.as_ref().map(|p| trouble(p, true))))
             .child(div().flex().flex_none().gap(px(8.)).px(PAD).pt(px(8.)).pb(px(2.)).child(self.tile(read, cx)).child(self.tile(watch, cx)))
             .child(head("Carried Runes").children((!s.carried.is_empty()).then(|| count(s.carried.len()))).child(div().flex_1())
-                .children((!s.carried.is_empty()).then(|| icon_button("clear", '\u{f01e}', match &s.clear_key { Some(k) => format!("Clear the list\n[[{k}]]"), None => "Clear the List".into() })
+                .children((!s.carried.is_empty()).then(|| icon_button("clear", '\u{f01e}', match &s.clear_key { Some(k) => format!("Clear the list\n[[{k}]]"), None => "Clear the list".into() })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.of.act(Do::Clear);
                         let of = this.of.clone();

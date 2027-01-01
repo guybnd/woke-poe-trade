@@ -414,7 +414,7 @@ impl SettingsWindow {
             .when(p.id == "hotkeys" && problems > 0, |d| d.child(div().id("problems").flex_none().px(px(6.)).rounded_full().bg(DOWN).num(XS).text_color(c(0xffffff)).child(problems.to_string()).tooltip(tip(format!("{problems} hotkey problem{}", if problems > 1 { "s" } else { "" })))))
             .when(!of.is_empty(), |d| d.child(div().placed(SharedString::from(format!("switch-{}", p.id))).flex_none().w(woke_ui::look::wide(32.)).text_center().label(XS).line_height(woke_ui::look::tall(17.)).border_1().rounded(px(2.)).reach()
                 .map(|d| if off { d.bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(c(0x6f5a43)) } else { d.bg(CHIP_ON).border_color(FRAME_HI).text_color(GOLD_HI) }).hover(|s| s.border_color(FRAME_LIT))
-                .child(if off { "Off" } else { "On" }).tooltip(tip(format!("{} {}", if off { "Turn on" } else { "Turn off" }, p.name)))
+                .child(if off { "Off" } else { "On" }).tooltip(tip(format!("{} {}", if off { "Turn on" } else { "Turn Off" }, p.name)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     let ids: Vec<&str> = of.iter().map(|m| m.id.as_str()).collect();

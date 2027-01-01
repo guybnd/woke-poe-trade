@@ -109,7 +109,7 @@ impl History {
             }
         }
         let mut out = vec![];
-        for (name, list) in [("Does nothing now", lost), ("Your Older Changes", older)] {
+        for (name, list) in [("Does Nothing Now", lost), ("Your Older Changes", older)] {
             if !list.is_empty() { out.push(title(name).into_any_element()); out.extend(list) }
         }
         out
@@ -152,6 +152,6 @@ impl Render for History {
         let saves = self.saves(cx);
         div().placed("history").size_full().overflow_y_scroll().flex().flex_col().body(MD).children(problems)
             .child(line().child(icon('\u{f0f3}', SM).text_color(DIM)).child(tell)).child(self.undo_row(cx)).children(self.changes(cx))
-            .when(!saves.is_empty(), |d| d.child(title("Earlier saves")).children(saves))
+            .when(!saves.is_empty(), |d| d.child(title("Earlier Saves")).children(saves))
     }
 }

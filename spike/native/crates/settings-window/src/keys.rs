@@ -77,7 +77,7 @@ pub fn all_keys(see: &See, reader: bool) -> Vec<Key> {
         let off = !on("apt-price-check");
         let k = |name: &str, label, prop: &str| key(name.into(), label, "Price Check", Some("price-check"), field(id, prop.into()), off);
         out.push(k("pc-locked", "Price Check", "hotkeyLocked"));
-        out.push(Key { hold: Some(field(id, "hotkeyHold".into()).or("Ctrl")), ..k("pc", "Price check (closes when the mouse moves away)", "hotkey") });
+        out.push(Key { hold: Some(field(id, "hotkeyHold".into()).or("Ctrl")), ..k("pc", "Price Check (Closes When the Mouse Moves Away)", "hotkey") });
         out.push(k("pc-pin", "Price Check: Pin Open / Unpin", "wokePinKey"));
         for ((name, label), (prop, first)) in [("pc-no-ticks", "Price Check: Deselect All"), ("pc-best-ticks", "Price Check: Select Best")].into_iter().zip(woke_settings::keys::TICK_KEYS) {
             let (a, b) = (field(id, prop.into()), field(id, prop.into()));
