@@ -222,15 +222,12 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             let from = next.mods.len();
             let spread = spread(a, item.kind.as_deref(), limits(&next, next.rarity));
             let many = how_many(&spread, rnd);
-            let most = omens.iter().find_map(|o| o.most);
             let mut a = Action { like: Some(pool.counts.on(&item.mods)), ..a.clone() };
             let sure = a.harvest.and_then(Harvest::sure);
             if sure.is_some() { add_one(&mut next, pool, &a, omens, rnd); a.harvest = None }
             let a = &a;
             for _ in next.mods.len()..many {
-                let side = most.filter(|&g| free(&next)[g] > 0);
-                let omens = side.map(|g| Omen { name: "most", side: Some(g), ..Omen::default() });
-                if add_one(&mut next, pool, a, omens.as_slice(), rnd).is_none() { break }
+                if add_one(&mut next, pool, a, &[], rnd).is_none() { break }
             }
             let new = next.mods.len() - from;
             Some(Pressed { item: next, note: format!("Rolled {new} new modifier{}{}", s(new), kept_note(item)), odds: format!("{} modifiers, each by its weight{}", spread_text(&spread), sure.map_or(String::new(), |t| format!("; the first a {} one", type_word(t)))) })
@@ -286,7 +283,7 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             Some(Pressed { item: next, note: format!("Fractured {}", mod_text(&item.mods[at])), odds: format!("1 in {}", check.removes.len()) })
         }
         Op::Desecrate => desecrate(item, pool, a, omens, rnd),
-        Op::Corrupt => Some(corrupt(item, pool, omens, rnd, extra)),
+        Op::Corrupt => Some(corrupt(item, pool, rnd, extra)),
         Op::Infuse => {
             let fails = infuse_corrupts(item);
             Some(if rnd() >= fails {
@@ -463,7 +460,7 @@ pub struct CorruptShape {
     /** PoE 1: no sockets to turn white. */ pub socketless: bool,
     /** PoE 1: a ring, an amulet, a belt or a quiver. */ pub jewellery: bool,
     /** The uniques it can become, and the chance of that where it's known. */ pub turns: (&'static [&'static str], Option<f64>),
-    /** Always changed: an Omen of Corruption, or one of Atziri's Soul Cores in it. */ pub sure: bool,
+    /** Always changed: one of Atziri's Soul Cores in it. */ pub sure: bool,
     /** Always two enchantments: an Essence of Insanity's belt. */ pub two: bool,
     /** Glimpse of Chaos has outcomes of its own. */ pub glimpse: bool,
     /** PoE 2: no socket to gain, so nothing half the time (Maxroll; Craft of Exile has jewels so too). */ pub half: bool,
@@ -473,7 +470,6 @@ pub struct CorruptShape {
 fn no_socket(class: &str) -> bool { matches!(class, "Rings" | "Amulets" | "Belts" | "Jewels" | "Quivers" | "Waystones" | "Tablets" | "Relics") }
 /// Whether this class of PoE 2 gear has augment sockets at all.
 pub fn can_socket(class: &str) -> bool { !no_socket(class) && !matches!(class, "Life Flasks" | "Mana Flasks" | "Flasks" | "Charms") }
-pub const SURE: &str = "Omen of Corruption";
 pub fn corrupt_shape(item: &CraftItem, has_runes: bool, special: Option<&SpecialData>) -> CorruptShape {
     let (class, name) = (&*item.class, item.name.as_str());
     let quality = matches!(class, "Wands" | "Staves" | "Life Flasks" | "Mana Flasks" | "Flasks" | "Charms");
@@ -571,10 +567,9 @@ fn multiplied(m: &ItemMod, k: f64) -> ItemMod {
 
 fn krangled(item: &CraftItem, rnd: Random) -> Vec<ItemMod> { item.mods.iter().map(|m| if m.unrevealed { m.clone() } else { multiplied(m, 0.78 + rnd() * 0.44) }).collect() }
 
-fn corrupt(item: &CraftItem, pool: &ModPool, omens: &[Omen], rnd: Random, extra: &Extra) -> Pressed {
-    let odds = if item.game == Game::Poe1 { "Which outcome: each as likely, by guides; on jewellery nothing half the time" } else { if extra.shape.flask { "Always" } else if extra.shape.half && !extra.shape.sure && !omens.iter().any(|o| o.name == SURE) { "Which outcome: not published; nothing half the time, by guides" } else { "Which outcome: not published, each taken as equally likely" } }.to_owned();
-    let shape = CorruptShape { sure: extra.shape.sure || omens.iter().any(|o| o.name == SURE), ..extra.shape.clone() };
-    let all = vaal_outcomes(pool.game, extra.corruptions, &shape, extra.implicits);
+fn corrupt(item: &CraftItem, pool: &ModPool, rnd: Random, extra: &Extra) -> Pressed {
+    let odds = if item.game == Game::Poe1 { "Which outcome: each as likely, by guides; on jewellery nothing half the time" } else { if extra.shape.flask { "Always" } else if extra.shape.half && !extra.shape.sure { "Which outcome: not published; nothing half the time, by guides" } else { "Which outcome: not published, each taken as equally likely" } }.to_owned();
+    let all = vaal_outcomes(pool.game, extra.corruptions, &extra.shape, extra.implicits);
     let rest = each(&all);
     let o = if all.iter().all(|o| o.chance.is_none()) { one(&all, rnd) } else { &all[weighted(all.iter().map(|o| o.chance.unwrap_or(rest)), rnd).unwrap_or(0)] };
     let done = CraftItem { corrupted: true, ..item.clone() };

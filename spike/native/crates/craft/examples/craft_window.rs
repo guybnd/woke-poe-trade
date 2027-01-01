@@ -256,6 +256,17 @@ fn marks(p: &mut Play, poe2: bool, all: &[String]) {
         p.r.settle();
         assert!(p.r.find("level-0").is_none(), "as before");
         hold(p, "chaos", &["Omen of Whittling"]);
+        // Its catalyst quality stays in sight beside the levels.
+        for id in ["catalyst", "chaos"] { hold(p, id, &[]); if id == "catalyst" { let (h, rev) = (p.h.clone(), p.b().rev); p.makes("quality", |_| h.act(Do::On(rev, Edit::Slam(None)))); } }
+        hold(p, "chaos", &["Omen of Whittling"]);
+        // Two of the lowest level, either of which can go.
+        p.copy(&sword);
+        let b = p.b();
+        let on = |m: &woke_craft::pool::CraftMod| b.item.mods.iter().any(|x| x.data.as_ref().is_some_and(|d| d.family == m.family));
+        let low: Vec<_> = b.pool.mods.iter().filter(|m| m.level == 1 && m.side == Gen::Suffix && !on(m)).fold(vec![], |mut l: Vec<std::sync::Arc<woke_craft::pool::CraftMod>>, m| { if l.len() < 2 && l.iter().all(|x| x.family != m.family) { l.push(m.clone()) } l });
+        for m in low { let (h, rev) = (p.h.clone(), p.b().rev); p.makes("low", |_| h.act(Do::On(rev, Edit::Add(m, Default::default())))); }
+        hold(p, "chaos", &["Omen of Whittling"]);
+        p.r.shot("marks-tied");
         let amulet = find(all, &["Item Class: Amulets", "Rarity: Unique"], &["Corrupted", "Mirrored", "Unidentified"]);
         p.copy(&amulet);
         // One of the catalysts that does something for it.

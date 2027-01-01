@@ -704,7 +704,7 @@
    ],
    "wmType": "woke-craft",
    "name": "Craft",
-   "note": "New: hover an omen to see what it would do to your item. Whittling shows modifier levels",
+   "note": "New: hover an omen to see what it would remove or where it adds. Omen of Whittling shows modifier levels",
    "show": false
   },
   {
@@ -731,6 +731,18 @@
    "name": "Settings",
    "note": "New: short names and a symbol on every setting, side by side in cards, and the hotkeys you use come first",
    "show": true
+  },
+  {
+   "id": "runes-by-sockets",
+   "since": "2.0.10",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: right-click a socket to change its rune",
+   "show": false
   },
   {
    "id": "price-check-alt-wheel",

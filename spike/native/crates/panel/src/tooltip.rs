@@ -41,7 +41,7 @@ impl LineId {
 }
 /// What is open over it, one at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Pop { Number(LineId), Rarity, /** How many mods are ticked. */ Ticks, /** "Add a mod". */ Add, /** The saved searches the bar has no room for. */ Farms, /** The types a group can have. */ Kind(u32), /** The types of tablet. */ Tablets, /** The bases a unique comes on. */ Bases, /** "Stop showing", over what stands on this line. */ Stop(super::runes_in::Shown, &'static str) }
+pub(crate) enum Pop { Number(LineId), Rarity, /** How many mods are ticked. */ Ticks, /** "Add a mod". */ Add, /** The saved searches the bar has no room for. */ Farms, /** The types a group can have. */ Kind(u32), /** The types of tablet. */ Tablets, /** The bases a unique comes on. */ Bases, /** "Stop showing", over what stands on this line. */ Stop(super::runes_in::Shown, &'static str), /** What goes in this socket. */ Socket(u32) }
 
 /// Where the mouse went down for a drag along a line.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -122,7 +122,7 @@ impl Panel {
     pub(crate) fn wear_tooltip(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.kit.player().tooltip_look == on && self.tooltip.style.is_none() { return }
         // Nothing stays changed that only that look can show.
-        if !on { self.put_runes(0); self.with_catalyst(cx); self.put_back(cx); self.leave_gem(); self.tooltip.pop = None }
+        if !on { self.put_runes(&Default::default()); self.with_catalyst(cx); self.put_back(cx); self.leave_gem(); self.tooltip.pop = None }
         let mut player = self.kit.player();
         player.tooltip_look = on;
         self.kit.set_player(player);

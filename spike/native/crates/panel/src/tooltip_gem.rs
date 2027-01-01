@@ -198,11 +198,12 @@ impl Panel {
     pub(crate) fn rings(&self, id: RowId, own: usize, rings: usize, asked: f64, cx: &mut Context<Self>) -> Tag {
         let art = div().pl(px(5.)).flex().items_center().h(px(self.line_high())).children((1..=rings).map(|n| {
             let (has, lit) = (n <= own, n as f64 <= asked);
-            div().marked(("tip-ring", n)).w(px(RING)).h_full().flex().items_center().justify_center().cursor_pointer().group("tip-ring")
-                .when_some(self.rune_in(n, own), |d, art| d.child(div().marked(("added-rune", n)).absolute().size(px(RING - 1.)).flex().items_center().justify_center().rounded_full().border_1().border_dashed().border_color(super::runes_in::ADDED).child(item_picture(art, RING - 4.))))
-                .when(self.rune_in(n, own).is_none(), |d| d.child(self.tooltip.motion.pops(("ring pops", n), lit, n, div().size(px(11.)).rounded_full().border_2().border_color(if lit { GOLD_HI } else if has { GEM } else { ca(0x1ba29b, 0.28) }).group_hover("tip-ring", |s| s.border_color(FRAME_LIT)))))
+            let ring = div().marked(("tip-ring", n)).w(px(RING)).h_full().flex().items_center().justify_center().cursor_pointer().group("tip-ring")
+                .when_some(self.rune_in(n), |d, art| d.child(div().marked(("added-rune", n)).absolute().size(px(RING - 1.)).flex().items_center().justify_center().rounded_full().border_1().border_dashed().border_color(super::runes_in::ADDED).child(item_picture(art, RING - 4.))))
+                .when(self.rune_in(n).is_none(), |d| d.child(self.tooltip.motion.pops(("ring pops", n), lit, n, div().size(px(11.)).rounded_full().border_2().border_color(if lit { GOLD_HI } else if has { GEM } else { ca(0x1ba29b, 0.28) }).group_hover("tip-ring", |s| s.border_color(FRAME_LIT)))))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.ask_sockets(id, n as f64, cx) }))
+                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.ask_sockets(id, n as f64, cx) }));
+            self.can_fill(n as u32, ring, cx)
         }));
         (RING * rings as f32 + 5., art.into_any_element())
     }

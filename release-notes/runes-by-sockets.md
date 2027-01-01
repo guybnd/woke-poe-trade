@@ -1,0 +1,1 @@
+- **Price check:** in PoE 2, right-click a socket to change its rune or soul core. Rune Preview now uses the number of sockets you search for.

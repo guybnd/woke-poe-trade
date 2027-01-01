@@ -254,7 +254,9 @@ impl CraftWindow {
         let new = self.was.1 != b.run;
         self.was = (b.rev, b.run);
         let own = Rc::make_mut(&mut self.own);
-        (own.row, own.rune, own.outcome, own.omen, own.level, own.clashes) = (None, None, None, None, None, None);
+        (own.row, own.rune, own.outcome, own.level, own.clashes) = (None, None, None, None, None);
+        // The mouse is still on it after an undo.
+        own.omen = own.omen.filter(|o| b.omens.iter().any(|x| x.0.name == *o));
         own.put_down();
         self.steps.scroll_to_item(b.at);
         if new { self.slam = None; own.menu = None; own.open.clear(); own.flash = None; own.outcomes.clear(); own.block = None; for h in self.sides.iter().chain([&self.main, &self.left]) { h.set_offset(point(px(0.), px(0.))) } }
@@ -269,6 +271,7 @@ impl CraftWindow {
         // A unique has no search: the words wait for the next item that has.
         if b.stacked() && !own.words.is_empty() { Rc::make_mut(&mut own).words.clear() }
         // Worked out once for as long as the mouse stays.
+        if own.omen.is_none() { self.tried.take(); }
         let tried = own.omen.and_then(|name| {
             let mut kept = self.tried.borrow_mut();
             if !kept.as_ref().is_some_and(|k| k.0 == name && Arc::ptr_eq(&k.1, &b)) { *kept = Some((name, b.clone(), crate::fates::with_omen(&b, name).map(Arc::new))) }
@@ -465,7 +468,8 @@ impl Body for CraftWindow {
         self.seen = on;
         self.feature.act(Do::Shown(on));
         self.slam = None;
-        if !on { self.put_down(cx); Rc::make_mut(&mut self.own).menu = None; }
+        // Nothing says the mouse left what is no longer drawn.
+        if !on { self.put_down(cx); let own = Rc::make_mut(&mut self.own); (own.menu, own.row, own.rune, own.outcome, own.omen, own.level) = (None, None, None, None, None, None); self.tried.take(); }
         self.hear();
         cx.notify();
     }

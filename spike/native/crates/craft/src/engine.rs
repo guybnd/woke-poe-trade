@@ -612,20 +612,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             }
             if let Some(Harvest::Same(times)) = action.harvest { o.notes.push(format!("Modifiers that share a type with one on the item come {} times as often.", num(times))) }
             o.lists(&pool.mods, &all, &chances);
-            let (lo, hi) = rolls_of(action, kind, limits);
             o.notes.push(format!("Rolls {} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.", spread_text(&spread(action, kind, limits))));
-            if let Some((most, name)) = omens.iter().find_map(|x| x.most.map(|m| (m, x.name))) {
-                // The omen fills its side first, so the split is known; each mod's share within its side is unchanged.
-                let split = |n: usize| {
-                    let fresh = n.saturating_sub(n_kept) as i32;
-                    let a = s.free[most].min(fresh);
-                    let b = s.free[most.other()].min(fresh - a);
-                    let say = |k: i32, g: Gen| format!("{k} {}{}", g.word(), if k == 1 { "" } else { "es" });
-                    if most == Gen::Prefix { format!("{} and {}", say(a, most), say(b, Gen::Suffix)) } else { format!("{} and {}", say(b, Gen::Prefix), say(a, most)) }
-                };
-                let how = if lo == hi { split(lo) } else { format!("{} to {}", split(lo), split(hi)) };
-                o.notes.push(format!("Most {}es ({name}): {how}{}.", most.word(), if n_kept > 0 { " new" } else { "" }));
-            }
             if stay().any(|m| m.fractured) { o.notes.push("Fractured modifiers stay.".into()) }
             o
         }

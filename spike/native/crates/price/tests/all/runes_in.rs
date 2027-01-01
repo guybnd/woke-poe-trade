@@ -3,7 +3,7 @@ use crate::world::*;
 use woke_core::{ParsedItem, parse};
 use woke_price::actions::Edits;
 use woke_price::actions::runes::lines_on;
-use woke_price::actions::runes_in::{ByHand, RunesIn, follow, offer, raises, used};
+use woke_price::actions::runes_in::{ByHand, Pick, RunesIn, choices, follow, offer, raises, used};
 use woke_price::look::dps::weapon_dps;
 use woke_price::*;
 
@@ -12,7 +12,7 @@ fn bow(phys: &str, more: &str, mods: &str) -> String {
     format!("Item Class: Bows\nRarity: Rare\nDoom Song\nWarmonger Bow\n--------\nPhysical Damage: {phys}\n{more}Critical Hit Chance: 5.00%\nAttacks per Second: 1.20\n--------\nRequires: Level 77, 163 Dex\n--------\nSockets: S S \n--------\nItem Level: 82\n--------\n{mods}")
 }
 fn read(text: &str) -> ParsedItem { parse(&TWO.data, text).unwrap() }
-fn offered(item: &ParsedItem) -> Option<RunesIn> { offer(&TWO.data, &TWO.tables, item, used(&lines_on(&TWO.data, item).0, item)) }
+fn offered(item: &ParsedItem) -> Option<RunesIn> { offer(&TWO.data, &TWO.tables, item, used(&lines_on(&TWO.data, item).0, item), 0, &[]) }
 fn numbers(r: &RunesIn, item: &ParsedItem, n: u32) -> Vec<(String, i64)> {
     r.numbers(&TWO.data, &TWO.tables, item, n, 10.).iter().map(|f| (f.trade_id[0].clone(), f.roll.as_ref().unwrap().value.trunc() as i64)).collect()
 }
@@ -89,17 +89,17 @@ fn the_search_follows() {
     let was = at(&presets);
     assert!(!was.is_empty());
     let (mut edits, mut hand) = (Edits::default(), ByHand::default());
-    follow(&mut presets, &mut edits, &mut hand, &none, &two, |_| false);
+    follow(&mut presets, &mut edits, &mut hand, &none, &two);
     let up = at(&presets);
     assert!(up.iter().all(|r| r.0.trunc() == 621. && r.1.unwrap() > was[0].1.unwrap() * 1.1), "{was:?} {up:?}");
-    follow(&mut presets, &mut edits, &mut hand, &two, &none, |_| false);
+    follow(&mut presets, &mut edits, &mut hand, &two, &none);
     assert_eq!(at(&presets), was, "just as it was");
     // A number typed by hand goes up as much.
     let set = |p: &mut Presets, v| for s in p.presets.iter_mut().flat_map(|p| &mut p.stats) { if let FilterOrGroup::Row(f) = s && raises(f) { f.roll.as_mut().unwrap().min = v } };
     set(&mut presets, Some(500.));
-    follow(&mut presets, &mut edits, &mut hand, &none, &two, |_| false);
+    follow(&mut presets, &mut edits, &mut hand, &none, &two);
     assert_eq!(at(&presets)[0].1, Some((500. * two[0].roll.as_ref().unwrap().value / none[0].roll.as_ref().unwrap().value).round()));
-    follow(&mut presets, &mut edits, &mut hand, &two, &none, |_| false);
+    follow(&mut presets, &mut edits, &mut hand, &two, &none);
     assert_eq!(at(&presets)[0].1, Some(500.));
     // By any steps, and wherever it was typed.
     let all: Vec<_> = (0..=4).map(of).collect();
@@ -107,7 +107,7 @@ fn the_search_follows() {
         for start in [0, 4] {
             set(&mut presets, Some(f64::from(typed)));
             let way: Vec<usize> = if start == 0 { vec![0, 4, 3, 2, 1, 0] } else { vec![4, 0, 2, 4] };
-            for w in way.windows(2) { follow(&mut presets, &mut edits, &mut hand, &all[w[0]], &all[w[1]], |_| false) }
+            for w in way.windows(2) { follow(&mut presets, &mut edits, &mut hand, &all[w[0]], &all[w[1]]) }
             assert_eq!(at(&presets)[0].1, Some(f64::from(typed)), "from {start}");
         }
     }
@@ -115,9 +115,9 @@ fn the_search_follows() {
 
 #[test]
 fn poe_1_has_no_runes() {
-    for file in ["items/map-rare-t16.txt"] { assert!(offer(&ONE.data, &ONE.tables, &parse(&ONE.data, &text(file)).unwrap(), Some(0)).is_none()) }
+    for file in ["items/map-rare-t16.txt"] { assert!(offer(&ONE.data, &ONE.tables, &parse(&ONE.data, &text(file)).unwrap(), Some(0), 0, &[]).is_none()) }
     let item = parse(&ONE.data, "Item Class: Body Armours\nRarity: Rare\nGolem Hide\nTriumphant Lamellar\n--------\nArmour: 1031 (augmented)\n--------\nRequirements:\nLevel: 69\n--------\nSockets: R-G-G\n--------\nItem Level: 84\n").unwrap();
-    assert!(offer(&ONE.data, &ONE.tables, &item, Some(0)).is_none());
+    assert!(offer(&ONE.data, &ONE.tables, &item, Some(0), 0, &[]).is_none());
 }
 
 /// Full of other runes: theirs go out of the numbers and the search, and come back.
@@ -131,7 +131,7 @@ fn runes_in_place_of_others() {
     let full = bow("150-250 (augmented)", "Lightning Damage: 11-300 (augmented)\n", mods).replace("Attacks per Second: 1.20", "Attacks per Second: 1.26 (augmented)").replace("Item Level: 82\n--------\n", "Item Level: 82\n--------\nAdds 1 to 10 Lightning Damage (rune)\n5% increased Attack Speed (rune)\n--------\n");
     let full = read(&full);
     let r = offered(&full).unwrap();
-    assert_eq!((r.steps.as_slice(), r.empty, r.replaces(2)), (&[2][..], 0, true));
+    assert_eq!((r.steps.as_slice(), r.replaces(2)), (&[2][..], true));
     let (new, want) = (dps(&r.put_in(&TWO.data, &full, 2)), dps(&offered(&plain).unwrap().put_in(&TWO.data, &plain, 2)));
     assert!((new.total.value - want.total.value).abs() < 0.01 && (new.aps.value - 1.2).abs() < 1e-9, "{new:?} {want:?}");
     // The row that was searched for the old rune is off, and on again after.
@@ -142,9 +142,9 @@ fn runes_in_place_of_others() {
     assert!(!rows(&was).is_empty());
     let (mut edits, mut hand) = (Edits::default(), ByHand::default());
     let of = |n| r.numbers(&TWO.data, &TWO.tables, &full, n, options.search_stat_range);
-    follow(&mut presets, &mut edits, &mut hand, &of(0), &of(2), |f| r.takes_out(&TWO.data, f, 2));
+    follow(&mut presets, &mut edits, &mut hand, &of(0), &of(2));
     assert!(rows(&presets).iter().all(|on| !on));
-    follow(&mut presets, &mut edits, &mut hand, &of(2), &of(0), |f| r.takes_out(&TWO.data, f, 0));
+    follow(&mut presets, &mut edits, &mut hand, &of(2), &of(0));
     assert_eq!(rows(&presets), rows(&was));
 }
 
@@ -157,7 +157,7 @@ fn a_bound_rune_stays() {
     }).min().unwrap();
     let item = read(&MANTLE.replace("S S S S ", "S S ").replace("--------\n{ Prefix Modifier \"Unf", &format!("--------\n{rune} (rune)\n+12% to Fire Resistance (rune)\n--------\n{{ Prefix Modifier \"Unf")));
     let r = offered(&item).unwrap();
-    assert_eq!((r.bound, r.most()), (1, 1), "{rune}");
+    assert_eq!((r.rings(1), r.most()), (&[2][..], 1), "{rune}");
     assert_eq!(r.put_in(&TWO.data, &item, 1).rune_mods.unwrap(), [rune, "18% increased Armour, Evasion and Energy Shield".into()]);
 }
 
@@ -176,9 +176,44 @@ fn speed_and_block_follow() {
         let first = at(&presets);
         assert!((first.value - was).abs() < 0.01);
         let (mut edits, mut hand) = (Edits::default(), ByHand::default());
-        follow(&mut presets, &mut edits, &mut hand, &of(0), &of(r.most()), |_| false);
+        follow(&mut presets, &mut edits, &mut hand, &of(0), &of(r.most()));
         assert!((at(&presets).value - now).abs() < 0.01 && at(&presets).min < first.min, "{id} {:?}", at(&presets));
-        follow(&mut presets, &mut edits, &mut hand, &of(r.most()), &of(0), |_| false);
+        follow(&mut presets, &mut edits, &mut hand, &of(r.most()), &of(0));
         assert_eq!(at(&presets), first);
     }
+}
+
+/// Asked for more sockets than it has, it is priced as if it had them, up to what the game gives one like it.
+#[test]
+fn as_many_as_the_sockets_asked_for() {
+    let asked = |text: &str, asked: u32| { let item = read(text); offer(&TWO.data, &TWO.tables, &item, used(&lines_on(&TWO.data, &item).0, &item), asked, &[]).map(|r| r.steps) };
+    let two = MANTLE.replace("S S S S ", "S S ");
+    for (n, steps) in [(0, vec![1, 2]), (1, vec![1, 2]), (3, vec![1, 2, 3]), (4, vec![1, 2, 3, 4]), (6, vec![1, 2, 3, 4])] { assert_eq!(asked(&two, n), Some(steps), "{n}") }
+    // Beside its own in the new one, or all of them in place of its own.
+    let full = two.replace("--------\n{ Prefix Modifier \"Unf", "--------\n+12% to Fire Resistance (rune)\n+12% to Cold Resistance (rune)\n--------\n{ Prefix Modifier \"Unf");
+    assert_eq!((asked(&full, 0), asked(&full, 3)), (Some(vec![2]), Some(vec![1, 3])));
+    // None yet: nothing, until it is asked for.
+    let none = MANTLE.replace("Sockets: S S S S \n--------\n", "");
+    assert_eq!((asked(&none, 0), asked(&none, 2)), (None, Some(vec![1, 2])));
+}
+
+/// An item that makes runes stronger: 0.45% of life a second is 0.54%, not none.
+#[test]
+fn a_small_number_raised() {
+    let item = read(&format!("{MANTLE}{{ Suffix Modifier \"of Runes\" (Tier: 1) }}\n20(10-20)% increased effect of Socketed Runes\n"));
+    let all = choices(&TWO.data, &TWO.tables, &item);
+    let says = |name: &str| all.iter().find(|c| c.rune == name).unwrap().words().map(String::from).collect::<Vec<_>>();
+    assert_eq!((says("Greater Rebirth Rune"), says("Greater Iron Rune")), (vec!["Regenerate 0.54% of maximum Life per second".into()], vec!["21% increased Armour, Evasion and Energy Shield".into()]));
+}
+
+/// 60 Life is one strong rune or two weak ones: with another rune in one of the sockets none of it is sure to be left.
+#[test]
+fn what_can_not_be_told_goes() {
+    let with = |line: &str| {
+        let item = read(&MANTLE.replace("S S S S ", "S S ").replace("--------\n{ Prefix Modifier \"Unf", &format!("--------\n{line} (rune)\n--------\n{{ Prefix Modifier \"Unf")));
+        let picks = [Pick { ring: 1, rune: "Greater Desert Rune".into() }];
+        offer(&TWO.data, &TWO.tables, &item, used(&lines_on(&TWO.data, &item).0, &item), 0, &picks).unwrap().put_in(&TWO.data, &item, 0).rune_mods.unwrap()
+    };
+    assert_eq!(with("+60 to maximum Life").len(), 1);
+    assert_eq!(with("+150 to maximum Life")[0], "+75 to maximum Life");
 }

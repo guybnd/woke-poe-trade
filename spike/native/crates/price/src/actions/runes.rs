@@ -85,7 +85,7 @@ pub struct RuneLine {
     pub value: Option<f64>,
 }
 
-fn fill(a: &Augment) -> String {
+pub(crate) fn fill(a: &Augment) -> String {
     let mut values = a.values.iter();
     let mut line = String::new();
     for c in a.string.chars() {

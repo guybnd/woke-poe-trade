@@ -21,7 +21,7 @@ use crate::rail::{Place, grade_mark, graded, grades, place, places, told};
 use crate::read::Base;
 use crate::rows::{Columns, OTHERWORLDLY, Lock, ModRow, State, bone_rows, clashes, columns, essence_grid, essence_row_open, essences_for, lock_mark, lock_text, mod_rows, pool_rows, side_chance};
 use crate::runes::Rune;
-use crate::sim::{Blood, SURE, can_socket, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
+use crate::sim::{Blood, can_socket, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
 use crate::special::SpecialData;
 use crate::weapon::implicit_lines;
 use std::sync::Arc;
@@ -354,8 +354,7 @@ impl Bench {
             }).collect())).collect()
         };
 
-        let mut shape = shape_of(i, f.brings, f.special);
-        shape.sure |= f.pick.as_ref().is_some_and(|p| p.omens.iter().any(|o| o.name == SURE));
+        let shape = shape_of(i, f.brings, f.special);
         let with = With { chances: &f.chances, does: what, enchants: &f.brings.enchants, shape: &shape, special: f.special, implicits: &f.implicits };
         let blocks = if stacked { unique_blocks(i, &with) } else {
             let was = i.before.as_deref().map(|b| (b, shape_of(b, f.brings, f.special)));

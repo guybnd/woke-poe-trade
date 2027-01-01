@@ -401,14 +401,12 @@ fn corrupting_poe2() {
     unique(&mut d, true, "Guiding Palm of the Heart");
     let b = until_pressed(&mut d, "vaal", |b| b.item.name == "Palm of the Dreamer");
     assert!(b.item.corrupted && !b.item.mods.is_empty() && !b.rolls.is_empty());
-    // An Omen of Corruption: never unchanged.
+    // A ring can stay as it is.
     d.h.act(Do::Start("Ruby Ring".into(), 82));
     d.until("ring", |s| s.bench.as_ref().is_some_and(|b| b.item.base == "Ruby Ring"));
     until_pressed(&mut d, "alch", |_| true);
-    let b = d.hand("vaal", Do::PickUp("vaal".into()), |b| b.held);
+    let b = d.hand("vaal", Do::PickUp("vaal".into()), |b| b.action().is_some_and(|a| &*a.id == "vaal"));
     assert!(b.corrupting.outcomes.iter().any(|o| o.id == "none"));
-    let b = d.hand("omen", Do::Omen("Omen of Corruption"), |b| b.omens.iter().any(|o| o.1));
-    assert!(b.corrupting.outcomes.iter().all(|o| o.id != "none"));
     // Corrupted, a Vaal Siphoner takes none of its modifiers away.
     let b = until_pressed(&mut d, "vaal", |b| b.item.mods.len() > 1);
     let mods = b.item.mods.len();
