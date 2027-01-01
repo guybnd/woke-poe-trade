@@ -21,7 +21,7 @@ impl AffixSide {
 fn first_id(f: &StatFilter) -> &str {
     f.trade_id.first().map_or("", String::as_str)
 }
-fn is_random(kind: T) -> bool {
+pub(crate) fn is_random(kind: T) -> bool {
     matches!(kind, T::Explicit | T::Fractured | T::Veiled | T::Crafted)
 }
 

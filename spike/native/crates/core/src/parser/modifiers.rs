@@ -160,7 +160,7 @@ pub fn sum_stats_by_mod_type(mods: &[Arc<ParsedModifier>]) -> Vec<StatCalculated
     out
 }
 
-fn is_option_stat(stat: &Stat) -> bool {
+pub fn is_option_stat(stat: &Stat) -> bool {
     !stat.matchers.is_empty() && stat.matchers.iter().all(|m| m.value.is_some())
 }
 
