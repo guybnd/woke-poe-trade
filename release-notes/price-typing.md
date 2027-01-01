@@ -1,0 +1,1 @@
+- Price check: start typing to add a modifier. With the mouse on the check, or after a click in it, the first letter opens the list of modifiers with what you typed, as "+ Add" does. On a pinned check, where the game keeps the keyboard, click "+ Add" first. The gear's Tips tab says so.
