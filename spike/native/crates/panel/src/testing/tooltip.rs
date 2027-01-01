@@ -1382,3 +1382,30 @@ fn a_searched_check_can_search_again_by_itself(cx: &mut TestAppContext) {
         assert!(!o.panel.read_with(o.cx, |p, _| p.can_search()), "{name}: after Ctrl + Z too");
     }
 }
+
+/// The button after a DPS or a defence: its card comes on hover with "Worth divining" under 50%, and a click is the line's.
+#[gpui::test]
+fn how_good_its_rolls_are(cx: &mut TestAppContext) {
+    for (game, text, chip, percent) in [
+        (Game::Poe1, "Item Class: Body Armours\nRarity: Rare\nVengeance Guardian\nVaal Regalia\n--------\nQuality: +20% (augmented)\nEnergy Shield: 655 (augmented)\n--------\nItem Level: 86\n--------\n{ Prefix Modifier \"Unfaltering\" (Tier: 1) \u{2014} Energy Shield }\n102(101-110)% increased Energy Shield\n{ Prefix Modifier \"Incandescent\" (Tier: 1) \u{2014} Energy Shield }\n+92(91-100) to maximum Energy Shield\n", "divine-es", 10.),
+        (Game::Poe2, "Item Class: Two Hand Swords\nRarity: Rare\nDragon Edge\nGreatsword\n--------\nQuality: +20% (augmented)\nPhysical Damage: 200-400 (augmented)\nCritical Hit Chance: 7.50%\nAttacks per Second: 1.10\n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"Tyrannical\" (Tier: 2) \u{2014} Damage, Physical, Attack }\n160(155-165)% increased Physical Damage\n", "divine-phys", 50.),
+    ] {
+        let mut o = styled_text(game, text, cx);
+        let (id, said) = o.panel.read_with(o.cx, |p, _| {
+            let tip = woke_price::look::tooltip::tooltip(&p.data, &p.item, p.stats(), &[], false, false);
+            let l = tip.lines().find(|l| l.divine.is_some()).expect("a number with rolls");
+            (p.stats()[l.row.unwrap()].head().id, l.divine.as_ref().unwrap().percent())
+        });
+        assert!((said - percent).abs() <= 2., "{game:?}: {said}");
+        let at = place(&mut o, chip).center();
+        assert!(line(&mut o, id).contains(&at), "{game:?}: on its line");
+        o.cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
+        o.cx.executor().advance_clock(std::time::Duration::from_secs(2));
+        draw(&mut o);
+        place(&mut o, "divine-card");
+        let on = |o: &Open| o.panel.read_with(o.cx, |p, _| !p.row(id).unwrap().disabled);
+        let was = on(&o);
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(on(&o), !was, "{game:?}: a click is the line's");
+    }
+}

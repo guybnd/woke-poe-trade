@@ -1,5 +1,6 @@
 //! The item as the game's own tooltip, for the price check's tooltip look: its lines in the game's order and
 //! words, each with the search row it picks. A total stands where the first mod it adds up was.
+use super::divine::{self, Divine};
 use super::kind::{self, Kind};
 use super::order::{AffixSide, AffixSlots, affix_slots, is_empty_row, is_header_box, is_socket_box, side_of};
 use super::tiles::{self, Paint};
@@ -46,6 +47,8 @@ pub struct TipLine {
     pub raised: Option<f64>,
     /// A Vaal Orb gave it.
     pub vaal: bool,
+    /// How good the rolls behind this number are.
+    pub divine: Option<Box<Divine>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -179,11 +182,13 @@ fn part_of(f: &StatFilter) -> Part {
 
 const ELEMENTS: [(&str, Paint); 3] = [("Fire", Paint::Fire), ("Cold", Paint::Cold), ("Lightning", Paint::Lightning)];
 
+fn dps_name(key: &str) -> &'static str { match key { "phys" => "Physical DPS", "ele" => "Elemental DPS", _ => "Chaos DPS" } }
+
 /// The item's numbers, as the copy lists them.
 fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles>) -> Vec<TipLine> {
     let mut out: Vec<TipLine> = vec![];
     let cells: Vec<&tiles::Cell> = tiles.iter().flat_map(|t| t.cells()).collect();
-    let line = |row, label: &str, value, dps, key| TipLine { row, words: Words::Prop { label: label.into(), value, dps, key }, kind: Kind::Local, side: None, adds: None, part: false, raised: None, vaal: false };
+    let line = |row, label: &str, value, dps, key| TipLine { row, words: Words::Prop { label: label.into(), value, dps, key }, kind: Kind::Local, side: None, adds: None, part: false, raised: None, vaal: false, divine: None };
     let stops = |l: &str| l.starts_with(['{', '"']) || ["Requires", "Requirements", "Sockets", "Item Level", "Level", "Str", "Dex", "Int"].iter().any(|w| l.strip_prefix(w).is_some_and(|r| r.starts_with(':')));
     let all = sections(&item.raw_text);
     let own = all.iter().skip(1).take(2).take_while(|s| s.first().is_some_and(|l| !stops(l))).find(|s| s.iter().any(|l| l.contains(": ")));
@@ -194,7 +199,7 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
     let own = if told { all.iter().skip(1).take(2).find(|s| s.first().is_some_and(|l| !stops(l))) } else { own };
     for l in own.into_iter().flatten() {
         let Some((label, value)) = l.split_once(": ") else {
-            if told && !l.starts_with("Currently has") { out.push(TipLine { row: None, words: Words::Line(l.replace(" (augmented)", "")), kind: Kind::Local, side: None, adds: None, part: false, raised: None, vaal: false }) }
+            if told && !l.starts_with("Currently has") { out.push(TipLine { row: None, words: Words::Line(l.replace(" (augmented)", "")), kind: Kind::Local, side: None, adds: None, part: false, raised: None, vaal: false, divine: None }) }
             continue
         };
         // It's in the name.
@@ -215,10 +220,16 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
         let row = match key { "chaos" | "quality" => by_label(label), "" => by_label(label), _ => cell.and_then(|c| c.row) };
         // Defences are searched as they are at 20% quality.
         let dps = match key {
-            "phys" | "ele" | "chaos" => cell.map(|c| format!("{} dps", c.text)),
             "armour" | "evasion" | "es" | "ward" => cell.filter(|c| c.text != value.split(" (").next().unwrap_or(value).replace(',', "")).map(|c| format!("{} at 20%", c.text)),
             _ => None,
         };
+        // A weapon says its DPS, which is what a click searches.
+        if let ("phys" | "ele" | "chaos", Some(c)) = (key, cell) {
+            if key == "ele" && elements.is_some() { continue }
+            if key == "ele" { elements = Some(out.len()) }
+            out.push(line(row, dps_name(key), vec![(c.text.clone(), Tone::White)], None, key));
+            continue
+        }
         // Which colour each of PoE 1's numbers has: the item's own mods, in the game's order.
         let added: Vec<Paint> = ELEMENTS.iter().filter(|(e, _)| item.new_mods.iter().flat_map(|m| &m.stats).any(|s| s.stat.ref_ == format!("Adds # to # {e} Damage"))).map(|x| x.1).collect();
         let pieces: Vec<&str> = if element.is_some() { value.split(", ").collect() } else { vec![value] };
@@ -241,12 +252,17 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
     if let Some(all) = cells.iter().find(|c| c.key == "dps" && c.row.is_some()) {
         let last = out.iter().rposition(|l| matches!(&l.words, Words::Prop { key, .. } if matches!(*key, "phys" | "ele" | "chaos"))).map_or(0, |i| i + 1);
         let kinds = out.iter().filter(|l| matches!(&l.words, Words::Prop { key, .. } if matches!(*key, "phys" | "ele" | "chaos"))).count();
-        if kinds == 1 { let l = &mut out[last - 1]; l.row = all.row; if let Words::Prop { dps, .. } = &mut l.words { *dps = Some(format!("{} dps", all.text)) } }
+        if kinds == 1 { let l = &mut out[last - 1]; l.row = all.row; if let Words::Prop { label, value, key, .. } = &mut l.words { (*label, *value) = (dps_name(key).into(), vec![(all.text.clone(), Tone::White)]) } }
         else {
             // One made without a copy can have a single kind, and no line of its own for it.
             let of = all.row.and_then(|at| stats[at].head().trade_id.first()).map(String::as_str);
-            let label = match of { Some("item.physical_dps") => "Physical", Some("item.elemental_dps") => "Elemental", _ => "Total" };
-            out.insert(last, line(all.row, label, vec![(format!("{} dps", all.text), Tone::White)], None, "dps"))
+            let label = match of { Some("item.physical_dps") => "Physical DPS", Some("item.elemental_dps") => "Elemental DPS", _ => "Total DPS" };
+            // A rune's chaos isn't counted: then it is the DPS of the other kind alone.
+            let alone = match of { Some("item.physical_dps") => "phys", Some("item.elemental_dps") => "ele", _ => "" };
+            if let Some(l) = out.iter_mut().find(|l| matches!(&l.words, Words::Prop { key, .. } if !alone.is_empty() && *key == alone)) {
+                l.row = all.row;
+                if let Words::Prop { label: l, value, .. } = &mut l.words { (*l, *value) = (label.into(), vec![(all.text.clone(), Tone::White)]) }
+            } else { out.insert(last, line(all.row, label, vec![(all.text.clone(), Tone::White)], None, "dps")) }
         }
     }
     // What the game doesn't write on the item, and what was made without a copy.
@@ -264,7 +280,14 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
 /// `before_catalyst`: each mod as it was rolled, not as a catalyst raised it.
 pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], opened: &[(RowId, Vec<RowId>)], hidden_too: bool, before_catalyst: bool) -> Tip {
     let tiles = tiles::build(data, item, stats);
-    let head = props(item, stats, tiles.as_ref());
+    let mut head = props(item, stats, tiles.as_ref());
+    // One for a weapon, where all its damage is. A search for its base has no DPS, just the damage.
+    let key = |l: &TipLine| match &l.words { Words::Prop { key, .. } => *key, _ => "" };
+    let says_dps = |l: &TipLine| matches!(&l.words, Words::Prop { label, .. } if label.ends_with("DPS"));
+    let whole = head.iter().position(|l| key(l) == "dps").or_else(|| head.iter().position(|l| matches!(key(l), "phys" | "ele" | "chaos") && says_dps(l)));
+    for (i, l) in head.iter_mut().enumerate() {
+        l.divine = if whole == Some(i) { divine::of_weapon(data, item) } else { divine::of_defence(data, item, key(l)) }.map(Box::new);
+    }
     let mut used: HashSet<usize> = head.iter().filter_map(|l| l.row).collect();
     used.extend(tiles.iter().flat_map(|t| t.cells()).filter(|c| c.key != "chaos").filter_map(|c| c.row));
     let mut copy = Copy::new(&item.raw_text, data.is_poe2());
@@ -303,7 +326,7 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
         let f = stats[at].head();
         let adds = (f.sources.len() > 1 || alone(f)).then_some(f.sources.len());
         let kind = if crate::actions::is_total(f) && adds.is_some() { Kind::Pseudo } else { kind::look(f).kind };
-        TipLine { row: Some(at), words, kind, side, adds, part, raised: None, vaal: kind::from_vaal(f) }
+        TipLine { row: Some(at), words, kind, side, adds, part, raised: None, vaal: kind::from_vaal(f), divine: None }
     };
     let seed_group = |o: &Own| stats.iter().position(|s| matches!(s, FilterOrGroup::Group(g) if g.kind == GroupKind::One && g.stats.iter().any(|f| f.sources.len() == 1 && o.is(&f.sources[0]))));
     let mine_is = |k: usize| mine[k].filter(|at| !used.contains(at));
@@ -329,15 +352,15 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
             Some(at) => { done.insert(at); lines.push((o.part(), TipLine { raised: raise(&o.of, &o.stat), ..of_row(at, Words::Line(o.words.clone()), false, o.side()) })) }
             None if in_total(k) => {}
             // A timeless jewel's own line, which its group asks for with any of the leaders.
-            None if seed_group(o).is_some_and(|at| !done.contains(&at)) => { let at = seed_group(o); done.extend(at); lines.push((o.part(), TipLine { row: at, words: Words::Line(o.words.clone()), kind: o.kind(), side: o.side(), adds: None, part: false, raised: None, vaal: o.vaal() })) }
-            None => lines.push((o.part(), TipLine { row: None, words: Words::Line(o.words.clone()), kind: o.kind(), side: o.side(), adds: None, part: false, raised: raise(&o.of, &o.stat), vaal: o.vaal() })),
+            None if seed_group(o).is_some_and(|at| !done.contains(&at)) => { let at = seed_group(o); done.extend(at); lines.push((o.part(), TipLine { row: at, words: Words::Line(o.words.clone()), kind: o.kind(), side: o.side(), adds: None, part: false, raised: None, vaal: o.vaal(), divine: None })) }
+            None => lines.push((o.part(), TipLine { row: None, words: Words::Line(o.words.clone()), kind: o.kind(), side: o.side(), adds: None, part: false, raised: raise(&o.of, &o.stat), vaal: o.vaal(), divine: None })),
         }
     }
     for l in item.granted_skills.iter().flatten() {
         let words = format!("{GRANTS}{l}");
         let at = (0..stats.len()).find(|&i| !done.contains(&i) && row(i).is_some_and(|f| f.fold == Some(Fold::Skill) && f.item_tip.as_deref() == Some(skill_name(&words))));
         if let Some(at) = at { done.insert(at); }
-        lines.push((Part::Skills, TipLine { row: at, words: Words::Line(words), kind: Kind::Explicit, side: None, adds: None, part: false, raised: None, vaal: false }));
+        lines.push((Part::Skills, TipLine { row: at, words: Words::Line(words), kind: Kind::Explicit, side: None, adds: None, part: false, raised: None, vaal: false, divine: None }));
     }
     // What the search asks for and no line of the item says.
     let mut hidden = 0;
@@ -357,11 +380,11 @@ pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], open
                 hidden += usize::from(f.disabled && f.hidden.is_some());
                 lines.push((part_of(f), of_row(at, Words::Row, false, side_of(f).filter(|s| *s != AffixSide::Both))));
             }
-            FilterOrGroup::Group(_) => lines.push((Part::Mods, TipLine { row: Some(at), words: Words::Group, kind: Kind::Explicit, side: None, adds: None, part: false, raised: None, vaal: false })),
+            FilterOrGroup::Group(_) => lines.push((Part::Mods, TipLine { row: Some(at), words: Words::Group, kind: Kind::Explicit, side: None, adds: None, part: false, raised: None, vaal: false, divine: None })),
         }
     }
     // A catalyst's quality is one of the item's numbers already.
-    for l in super::unknown::listed(item).into_iter().filter(|l| !l.text.starts_with("Quality")) { lines.push((part_as(l.kind), TipLine { row: None, words: Words::Line(l.text.clone()), kind: kind_as(l.kind, l.mechanic), side: None, adds: None, part: false, raised: None, vaal: l.mechanic == Some(M::Corruption) })) }
+    for l in super::unknown::listed(item).into_iter().filter(|l| !l.text.starts_with("Quality")) { lines.push((part_as(l.kind), TipLine { row: None, words: Words::Line(l.text.clone()), kind: kind_as(l.kind, l.mechanic), side: None, adds: None, part: false, raised: None, vaal: l.mechanic == Some(M::Corruption), divine: None })) }
 
     let slots = affix_slots(data, item);
     if slots.is_some() { lines.sort_by_key(|l| (l.0, if l.0 == Part::Mods { l.1.side.map_or(2, |s| s as usize) } else { 0 })) } else { lines.sort_by_key(|l| l.0) }
