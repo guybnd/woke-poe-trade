@@ -1,0 +1,1 @@
+- **Price check:** uniques no longer start with their base implicit or granted skill selected, as every copy has them.
