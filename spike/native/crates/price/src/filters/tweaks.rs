@@ -321,7 +321,9 @@ pub(super) fn finish(ctx: &mut Ctx) -> Result<(), Error> {
     ctx.drop_unsearchable_rows();
     promote_fractured(ctx)?;
     let frac_lead = ctx.filters.iter().any(|f| f.frac_lead && !f.disabled);
-    tick_top_tiers(ctx, frac_lead);
+    // Bought for its fractured mod on that base: nothing else starts ticked.
+    let alone = frac_lead && super::item_filters::fractured_base(item);
+    tick_top_tiers(ctx, alone);
     // With none of them asked for it starts as any other item, and no other rule ticks them.
     if !frac_lead { ctx.filters.iter_mut().filter(|f| f.frac_lead).for_each(|f| f.disabled = true) }
     if env.data.is_poe2() && item.rarity == Some(ItemRarity::Magic) && is_tablet(item) {
@@ -360,8 +362,7 @@ pub(super) fn finish(ctx: &mut Ctx) -> Result<(), Error> {
         }
     }
 
-    if frac_lead {
-        // Bought for its fractured mod on that base: everything else starts off.
+    if alone {
         // A cluster jewel's base is its enchant and passive count.
         let cluster = is(item, ClusterJewel);
         for row in ctx.filters.iter_mut().filter(|f| !f.frac_lead) {

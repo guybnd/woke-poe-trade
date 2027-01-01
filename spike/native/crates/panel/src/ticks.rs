@@ -97,7 +97,7 @@ impl Panel {
         let fractured = self.item.is_fractured && any(|p| matches!(p, Pick::Fractured(_)));
         let ticks = ticks || fractured;
         // Both sides of that are about the item as it is.
-        let runes = if range { self.filled().clone() } else { Default::default() };
+        let runes = if range || fractured { self.filled().clone() } else { Default::default() };
         if !runes.is_empty() { self.put_runes(&Default::default()) }
         let was = if range { self.fresh(player.start) } else { None };
         for p in &picks { player.pick(p) }
@@ -105,6 +105,11 @@ impl Panel {
         let start = player.start;
         self.kit.set_player(player);
         if let Some(fresh) = self.fresh(start) {
+            // A finished item's fractured mod stands among its others with "Only good ones": other rows, so a new list of them.
+            let leads = |p: &woke_price::FilterPreset| p.stats.iter().any(|s| s.head().frac_lead);
+            if fractured && leads(&fresh) != leads(self.preset()) {
+                self.at_full(cx, |this, _| this.beside_strips(|p| p.act(|p| p.rows_like(&fresh))));
+            }
             if let Some(was) = was { self.at_full(cx, |this, _| this.beside_strips(|p| p.act(|p| p.numbers_like(&was, &fresh)))) }
             let f = &mut self.preset_mut().filters;
             if state { (f.corrupted, f.sanctified) = (fresh.filters.corrupted, fresh.filters.sanctified) }

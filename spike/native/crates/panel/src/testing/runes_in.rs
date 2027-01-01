@@ -421,3 +421,39 @@ fn another_kind_of_damage_is_searched(cx: &mut TestAppContext) {
     pick(&mut o, 1, "Greater Storm Rune");
     assert!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods.len()) == 1 && sent(&o).contains("rune.stat"), "{}", sent(&o));
 }
+
+/// "Fractured mods" makes the list of a finished item anew: the runes put in it stay in, and come out to the item as it is.
+#[gpui::test]
+fn fractured_mods_change_with_runes_in(cx: &mut TestAppContext) {
+    use woke_price::filters::wanted::Fractured;
+    let set = |o: &mut Open, to| { o.panel.update(o.cx, |p, cx| p.set_picks(vec![woke_choices::Pick::Fractured(to)], cx)); draw(o) };
+    let rows = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.stats().iter().map(|s| s.head()).map(|f| (f.stat_ref.clone(), f.frac_lead, f.disabled, f.out, f.roll.as_ref().map(|r| (r.value, r.min)))).collect::<Vec<_>>(), p.preset().filters.added_mods.iter().map(|m| (m.stat_ref.clone(), m.min, m.disabled)).collect::<Vec<_>>()));
+    // As it is with the setting from the start, without runes and with them.
+    let mut want = vec![];
+    for to in [Fractured::Always, Fractured::Good] {
+        let mut o = styled(Game::Poe2, "FracturedFireResBody", cx);
+        set(&mut o, Fractured::Always);
+        set(&mut o, to);
+        let bare = rows(&o);
+        pick(&mut o, 1, "Greater Desert Rune");
+        pick(&mut o, 2, "Greater Iron Rune");
+        let with = rows(&o);
+        assert!(added(&o) == 2 && with.1.len() == 1 && with != bare, "{with:?}");
+        want.push((to, bare, with));
+    }
+    assert_eq!([0, 1].map(|i| want[i].1.0.iter().any(|r| r.1)), [true, false], "another list");
+    let mut o = styled(Game::Poe2, "FracturedFireResBody", cx);
+    set(&mut o, Fractured::Always);
+    set(&mut o, Fractured::Good);
+    pick(&mut o, 1, "Greater Desert Rune");
+    pick(&mut o, 2, "Greater Iron Rune");
+    for i in [0, 1, 0] {
+        set(&mut o, want[i].0);
+        assert_eq!((added(&o), rows(&o)), (2, want[i].2.clone()), "{:?}", want[i].0);
+    }
+    o.panel.update(o.cx, |p, cx| p.fill_runes(&Default::default(), false, cx));
+    draw(&mut o);
+    // The second socket, which it doesn't have, is still asked for.
+    let but_sockets = |mut r: (Vec<_>, Vec<_>)| { r.0.retain(|f: &(String, bool, bool, bool, Option<(f64, Option<f64>)>)| !f.0.contains("Sockets")); r };
+    assert_eq!(but_sockets(rows(&o)), but_sockets(want[0].1.clone()));
+}

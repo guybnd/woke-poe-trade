@@ -1,0 +1,38 @@
+Item Class: Quarterstaves
+Rarity: Rare
+Bramble Chant
+Bolting Quarterstaff
+--------
+Quality: +20% (augmented)
+Physical Damage: 66-267 (augmented)
+Elemental Damage: 79-122 (fire), 14-365 (lightning)
+Critical Hit Chance: 14.00% (augmented)
+Attacks per Second: 1.69 (augmented)
+--------
+Requires: Level 78, 122 (augmented) Dex, 48 (augmented) Int
+--------
+Sockets: S S S
+--------
+Item Level: 79
+--------
+Gain 5% of Damage as Extra Damage of all Elements (rune)
+Gain 20% of Damage as Extra Damage of a random Element (rune)
+-20% to all Elemental Resistances (rune)
+Adds 23 to 34 Fire Damage to Attacks against Ignited Enemies (rune)
+--------
+{ Fractured Prefix Modifier "Cruel" (Tier: 3) — Damage, Physical, Attack }
+139(135-154)% increased Physical Damage
+{ Prefix Modifier "Electrocuting" (Tier: 2) — Damage, Elemental, Lightning, Attack }
+Adds 13(1-15) to 265(219-275) Lightning Damage
+{ Prefix Modifier "Blasting" (Tier: 3) — Damage, Elemental, Fire, Attack }
+Adds 79(67-89) to 122(102-137) Fire Damage
+{ Suffix Modifier "of Infamy" (Tier: 2) — Attack, Speed }
+25(23-25)% increased Attack Speed
+{ Suffix Modifier "of Valour" (Tier: 3) — Life }
+Gain 53(41-53) Life per enemy killed
+{ Crafted Suffix Modifier "of Calamity" (Tier: 3) — Attack, Critical }
+40(37-46)% increased Critical Hit Chance
+--------
+Corrupted
+--------
+Fractured Item
