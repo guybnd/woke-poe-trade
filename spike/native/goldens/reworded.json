@@ -52,7 +52,7 @@
  ["map-mods/map-mods-poe2.ndjson.gz","Tick at least {} suffixes ({} ticked).","Select at least {} suffixes ({} selected)."],
  ["map-mods/map-mods-poe2.ndjson.gz","No stash search text for {}. Untick it or use the trade search.","No stash search text for {}. Deselect it or use the trade search."],
  ["search/found-poe1.ndjson.gz","Nightmare Map, one price for all five","Nightmare Map"],
- ["search/found-poe1.ndjson.gz","Vault: {} · ~typical pick, not in profit","Vault: {} (average, not in profit)"],
+ ["search/found-poe1.ndjson.gz","Vault: {} · ~typical pick, not in profit","Extra: {} (average)"],
  ["search/found-poe1.ndjson.gz","About {} per card from this map's list (by drop weight)","Average: {} per card"],
  ["search/found-poe1.ndjson.gz","Profit per item put in","Profit per Item"],
  ["search/found-poe1.ndjson.gz","Average Tattoo and 3 for 1, per tribe","Average by Tribe"],

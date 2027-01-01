@@ -90,6 +90,8 @@ export function kindOf (s) {
   // The mouse is drawn on hovers only, and a question is asked once.
   if (/\[\[|\?$/.test(s.text)) return 'passes'
   for (const c of s.in) {
+    // `ink.button(id, its sign, "what it does")`, on a card of the dock.
+    if (c.call === '.button' && c.root === 'ink' && c.arg === 2) return 'passes'
     // `(value, "Name", "what it does")`: one of a few, with its hover.
     if (!c.call) { if (c.later) return 'passes'; continue }
     for (const said of [c.call, c.root]) {

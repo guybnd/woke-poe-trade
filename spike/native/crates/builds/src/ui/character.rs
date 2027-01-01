@@ -74,7 +74,7 @@ impl BuildsWindow {
             out = out.child(small(format!("In Path of Building (PoE 2), open Import/Export Build › Import from website, pick {} and save. Import again to update it.", if s.me.name.is_empty() { "your character" } else { &s.me.name })).pt(px(4.)))
         }
         if s.poe2 && c.import.as_ref().is_some_and(|i| i.rel == o.rel) {
-            return out.child(div().pt(px(8.)).text_color(DIM).child("This is your own character")).into_any_element()
+            return out.child(div().pt(px(8.)).text_color(DIM).child("Your own character")).into_any_element()
         }
         let Some(a) = c.against.clone().filter(|_| there) else { return out.into_any_element() };
         out.child(self.to_take(s, &a, cx)).children(a.defences.as_ref().map(|d| self.defences(s, o, d))).children(self.to_buy(s, &a, cx)).child(self.worn(s, &a)).child(self.socketed(s, o, &a)).into_any_element()
