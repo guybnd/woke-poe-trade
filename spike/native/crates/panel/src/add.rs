@@ -161,7 +161,7 @@ impl Panel {
         }
         if add::is_weighted(g.kind) { self.ask_signed_in(cx) }
         if add::is_weighted(g.kind) && self.adding.signed_in != Some(true) {
-            out = out.child(div().px(px(8.)).pt(px(2.)).pb(px(3.)).body(px(12.)).text_color(DIM).child("Weighted sums only search while you are signed in to pathofexile.com in Woke (Net worth settings, Stash reader)."));
+            out = out.child(div().id("weighted-sign-in").tooltip(tip("In Net worth settings, Stash reader")).px(px(8.)).pt(px(2.)).pb(px(3.)).body(px(12.)).text_color(DIM).child("Needs pathofexile.com sign-in"));
         }
         if all.len() > 1 { out = out.child(self.add_line(id, "Add a mod to this group\u{2026}", window, cx)) }
         out.into_any_element()
@@ -294,7 +294,7 @@ impl Panel {
                 if h.unusual && !(i > 0 && hits[i - 1].unusual) {
                     lines.push(div().placed("unusual").mt(px(2.)).pt(px(4.)).pb(px(2.)).px(px(8.)).border_t_1().border_color(LINE).label(px(12.)).text_color(DIM)
                         .tooltip(tip("Not a prefix or suffix on this kind of item. A unique, a corruption or an older item can have them."))
-                        .child("Not usually on this item").into_any_element());
+                        .child("Unusual on this item").into_any_element());
                 }
                 let mut line = div().placed(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor(woke_ui::cursors::ROW).body(LG).text_color(colour(h.kind))
                     .when(Some(i) == sel, |d| d.bg(ground()))

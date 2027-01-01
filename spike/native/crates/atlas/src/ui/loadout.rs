@@ -186,7 +186,7 @@ impl Loadout {
         let out = div().flex().flex_col().flex_none().gap(px(3.)).child(heading("Currency per map").children(total));
         if self.editing { return out.child(self.lines("costs", &of.costs, "One per line: 1x Orb of Alchemy, 1x Vaal Orb…", Set::Costs, w, cx)) }
         let lines = cost_lines(&of.costs, s);
-        if lines.is_empty() { return out.child(div().placed("no-costs").text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("None yet. Add what each map takes.").on_click(cx.listener(|this, _, _, cx| { this.editing = true; cx.notify() }))) }
+        if lines.is_empty() { return out.child(div().placed("no-costs").text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("No map costs yet").on_click(cx.listener(|this, _, _, cx| { this.editing = true; cx.notify() }))) }
         out.children(lines.into_iter().enumerate().map(|(i, l)| {
             let row = div().placed(("cost-line", i)).flex().items_center().gap(px(8.)).min_w_0().child(art(&l.named, 18., '\u{f51e}')).child(div().flex_none().num(MD).text_color(DIM).child(format!("{}×", l.count)))
                 .child(div().relative().flex_1().min_w_0().truncate().children(word(|| l.name.clone())).child(l.name.clone())).child(match l.chaos { Some(c) => price(c, &s.rates, MD).text_color(DIM), None => div().num(MD).text_color(FAINT).child("—") });
@@ -292,8 +292,8 @@ impl Loadout {
             div().flex().flex_wrap().items_center().gap(px(3.)).pt(px(2.)).child(div().placed(id).flex_none().num(MD).text_color(ink).child(format!("{sign}{}", all.len())).tooltip(tip(says))).children(all.iter().map(|n| self.passive(&m, n, ink, cx)).collect::<Vec<_>>())
         });
         let (n, k) = (add.len(), gone.len());
-        let add = row("compare-add", '+', UP, &add, format!("Also take: {n} the other strategy has"), cx);
-        let gone = row("compare-gone", '−', DOWN, &gone, format!("Refund: {k} the other strategy doesn't take"), cx);
+        let add = row("compare-add", '+', UP, &add, format!("Allocate: {n}"), cx);
+        let gone = row("compare-gone", '−', DOWN, &gone, format!("Refund: {k}"), cx);
         Some(out.children(add).children(gone))
     }
     /// A passive in its frame: round for a notable, a diamond for a keystone.

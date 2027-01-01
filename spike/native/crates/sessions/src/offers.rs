@@ -150,10 +150,10 @@ fn last_death(s: &State, cx: &Cx) -> Option<Card> {
     rows.extend(last.voice.as_ref().map(|v| Row::new("Last voice").value(format!("{}, {} before", v.name, short_time(v.ms_before)))));
     let of_map = last.run_key.as_ref().map(|_| match run.map(|r| (r, mods(r))).filter(|m| !m.1.is_empty()) {
         Some((r, rows)) => {
-            let which = match r.candidates { Some(n) if n > 1 => format!("the last of {n} waystones of this tier"), _ => "the last waystone of this tier".into() };
-            Section::rows(rows).label(format!("Waystone mods (likely: {which} you checked)"))
+            let of = r.candidates.filter(|n| *n > 1).map_or(String::new(), |n| format!(" (last of {n} checked)"));
+            Section::rows(rows).label(format!("Likely Waystone Mods{of}"))
         }
-        None => Section::line("Not known: price check a waystone before opening it to have its mods kept.").label("Waystone mods"),
+        None => Section::line("Not known: price check a waystone before opening it to have its mods kept.").label("Waystone Mods"),
     });
     let earlier: Vec<Row> = before.iter().take(EARLIER).map(|d: &Death| Row::new(&d.name).value(format!("{} death", ordinal(d.nth))).note(when(d.at, cx.now as i64))).collect();
     Some(Card::new("poe2-death-last", "Deaths", format!("Last death: {}", last.name), when(last.at, cx.now as i64), "fas fa-skull").title(&last.name)

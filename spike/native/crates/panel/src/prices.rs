@@ -366,7 +366,7 @@ impl Panel {
     pub(crate) fn retired_note(&self) -> Option<AnyElement> {
         self.retired().then(|| div().flex().flex_col().mb(px(8.)).px(px(10.)).py(px(8.)).bg(WELL).border_1().border_color(CHIP_LINE).num(MD).text_color(DIM)
             .child(div().label(LG).text_color(FG).child("Retired item"))
-            .child("The trade site no longer lists it, so there is nothing to search.").into_any_element())
+            .child("No longer on the trade site").into_any_element())
     }
     pub(crate) fn chart(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let chart = self.parts.as_ref()?.mark.read(cx).chart();

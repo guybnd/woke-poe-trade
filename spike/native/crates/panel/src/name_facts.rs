@@ -389,7 +389,7 @@ fn map(name: &str, asked: Option<&Asked>) -> Vec<Group> {
     }).collect();
     vec![
         vec![words("Divination cards here", FAINT)], if cards.is_empty() { vec![words("No cards listed", DIM)] } else { cards },
-        tip.average.map(|a| words(format!("About {a} per card from this map's list (by drop weight)"), DIM)).into_iter().collect(),
+        tip.average.map(|a| words(format!("Average: {a} per card"), DIM)).into_iter().collect(),
     ]
 }
 

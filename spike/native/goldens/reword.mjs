@@ -10,6 +10,7 @@ const at = f => new URL(f, import.meta.url)
 const inJson = s => Array.isArray(s) ? JSON.stringify(s) : JSON.stringify(s).slice(1, -1)
 const all = JSON.parse(fs.readFileSync(at('reworded.json'), 'utf8'))
 for (const file of new Set(all.map(a => a[0]))) {
+  if (!fs.existsSync(at(file))) { console.log(`${file}: not here`); continue }
   const was = zlib.gunzipSync(fs.readFileSync(at(file))).toString('utf8')
   let now = was, n = 0
   for (const [, from, to] of all.filter(a => a[0] === file)) {

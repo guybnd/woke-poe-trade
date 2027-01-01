@@ -151,7 +151,7 @@ impl MapModsWindow {
             return vec![
                 count(tab(Tab::Mods(List::Waystones), "Waystones").title("Waystone mods: rate them, see what each adds, and search the stash"), set.waystone.ratings.iter().count()),
                 count(tab(Tab::Mods(List::Tablets), "Tablets").title("Precursor tablet mods, by tablet type"), n.own.raw["poe2"]["tablet"]["ratings"].as_object().map_or(0, |o| o.values().filter(|r| **r != "ok").count())),
-                tab(Tab::Planner, "Planner").title("Pick a reward, tick the waystone mods that add it, and search for waystones with enough of them"),
+                tab(Tab::Planner, "Planner").title("Pick a reward, select the waystone mods that add it, and search for waystones with enough of them"),
                 tab(Tab::Juice, "Juice").title("Tablet and waystone mods by what you want more of"),
                 count(tab(Tab::Trials, "Trials").title("Trial of Chaos modifiers and Sekhemas afflictions: rate their danger for your build"), trials),
                 count(tab(Tab::Expedition, "Expedition").title("Remnant mods: mark the ones your build must skip. Logbooks and Sagas show them on the price check"), set.expedition.ratings.iter().count()),

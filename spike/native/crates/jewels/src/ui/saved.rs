@@ -42,7 +42,7 @@ fn open<T: Sets>(this: &mut T, named: Option<String>, w: &mut Window, cx: &mut C
     let can = named.is_some();
     let start = this.sets().1.filter(|_| can).unwrap_or_else(|| named.unwrap_or_default().into());
     let (name, b, popups) = (this.saved_box().name.clone(), this.saved_box().from.get(), this.popups());
-    name.update(cx, |f, cx| { f.set_placeholder(if can { "Name" } else { "Tick something to save it" }); f.set(start, cx) });
+    name.update(cx, |f, cx| { f.set_placeholder(if can { "Name" } else { "Nothing selected" }); f.set(start, cx) });
     // Under the button, right edges lined up.
     let at = point((b.right() - px(WIDE)).max(px(4.)), b.bottom() + px(4.));
     let (me, inner) = (cx.weak_entity(), popups.clone());
@@ -69,7 +69,7 @@ fn list<T: Sets>(this: &mut T, can: bool, popups: &Entity<Popups>, w: &mut Windo
     }).collect::<Vec<_>>();
     div().placed("saved-list").w(px(WIDE)).flex().flex_col().gap(px(1.)).p(px(4.)).bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(SM).text_color(FG)
         .children(rows).when(any, |d| d.child(div().h(px(1.)).my(px(3.)).bg(LINE)))
-        .child(div().flex().items_center().gap(px(6.)).p(px(2.)).child(well(focused).flex_1().min_w_0().h(tall(24.)).px(px(6.)).flex().items_center().body(SM).when(!can, |d| d.opacity(0.6)).child(if can { name.into_any_element() } else { div().text_color(FAINT).child("Tick something to save it").into_any_element() }))
+        .child(div().flex().items_center().gap(px(6.)).p(px(2.)).child(well(focused).flex_1().min_w_0().h(tall(24.)).px(px(6.)).flex().items_center().body(SM).when(!can, |d| d.opacity(0.6)).child(if can { name.into_any_element() } else { div().text_color(FAINT).child("Nothing selected").into_any_element() }))
             .child(ghost("save-set").child(icon('\u{f00c}', XS)).child("Save").map(|d| if named { d.on_click(cx.listener(|this, _, _, cx| save_typed(this, cx))) } else { d.opacity(0.5).cursor_default() }))).into_any_element()
 }
 fn save_typed<T: Sets>(this: &mut T, cx: &mut Context<T>) {

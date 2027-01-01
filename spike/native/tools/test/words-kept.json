@@ -61,7 +61,7 @@
  },
  {
   "file": "search/src/answers/jewels.rs",
-  "text": "A tab per jewel. Megalomaniac: scores every notable it can roll and searches for jewels with the ones you tick. Pale Sovereign: the Affinities {PALE} can roll, by tag.",
+  "text": "A tab per jewel. Megalomaniac: scores every notable it can roll and searches for jewels with the ones you select. Pale Sovereign: the Affinities {PALE} can roll, by tag.",
   "why": "Older than the check. Shorten it when you change it."
  },
  {
@@ -71,7 +71,7 @@
  },
  {
   "file": "search/src/answers/jewels.rs",
-  "text": "Tick the legacies you want and set the extra copies, of those or of any legacy. An extra copy doesn't repeat the bonus, but raises the effect of all your legacies.",
+  "text": "Select the legacies you want and set the extra copies, of those or of any legacy. An extra copy doesn't repeat the bonus, but raises the effect of all your legacies.",
   "why": "Older than the check. Shorten it when you change it."
  },
  {
@@ -123,5 +123,10 @@
   "file": "search/src/answers/poe2/waystones.rs",
   "text": "Expedition Logbook (0.5): reveals an Ocean Biome on the Atlas with at least one Grand Expedition. Used at a Logbook Expedition node; it has no mods of its own.",
   "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "panel/src/name_rows.rs",
+  "text": "Added Small Passive Skills grant: {g}",
+  "why": "The game's own line."
  }
 ]

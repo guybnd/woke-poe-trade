@@ -396,7 +396,7 @@ impl Ranks {
             div().relative().child(crate::tour::mark(crate::show_me::EXTRA)).flex().flex_none().items_center().gap(px(6.)).child(div().body(XS).text_color(DIM).whitespace_nowrap().child("Extra score for all"))
                 .child(extra_score("class-extra", now, says, on(move |e, _, cx: &mut App| me.update(cx, |this, cx| this.extra(&names, e, cx))), window, cx))
         });
-        let needs_score = (self.asked && !self.scored).then(|| div().relative().child(crate::tour::mark(crate::show_me::EXTRA)).body(XS).text_color(DIM).child("Extra scores need Rare gear's score on"));
+        let needs_score = (self.asked && !self.scored).then(|| div().relative().child(crate::tour::mark(crate::show_me::EXTRA)).body(XS).text_color(DIM).child("Needs Rare gear's score"));
         let head = div().flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).min_h(px(36.)).border_b_1().border_color(c(0x2a2218)).bg(vertical(c(0x1c1710), c(0x120e0a))).children(art.map(|a| item_picture(a, 28.))).child(div().label(MD).text_color(GOLD_HI).child(title)).child(div().body(XS).text_color(FAINT).child(format!("{} bases", self.shown.len()))).child(div().flex_1()).children(needs_score).children(all)
             .child(icon_button("pick-all", '\u{f5fd}', "Pick every base shown · Ctrl+A").border_1().border_color(LINE).on_click(cx.listener(|this, _, _, cx| { let l = this.on_screen(); this.add(l); cx.notify() })))
             .child(group().children([0u16, 60, 68].into_iter().enumerate().map(|(i, v)| seg(["All", "60+", "68+"][i], self.level == v, i == 0).child(["All", "60+", "68+"][i]).tooltip(tip("Drop level")).on_click(cx.listener(move |this, _, _, cx| { this.level = v; this.fresh(cx) })))));

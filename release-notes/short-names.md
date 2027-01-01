@@ -1,0 +1,1 @@
+- Shorter, clearer names and messages across the app, in the words the game uses.

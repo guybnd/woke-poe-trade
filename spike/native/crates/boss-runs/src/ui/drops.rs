@@ -35,7 +35,7 @@ fn gem_here(b: &crate::table::Boss, d: &Row) -> Option<(String, String, Vec<(Str
 impl BossRunsWindow {
     pub(super) fn drops(&self, it: &Weighed, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let all = &it.worth.drops;
-        if all.is_empty() { return empty("No drop list for this boss yet. Log a kill or add drops under Rates & sources.").into_any_element() }
+        if all.is_empty() { return empty("No drops for this boss yet").into_any_element() }
         let title = |i: usize, words: &'static str| col(COLS[i]).child(words);
         let mut rows = vec![];
         for (i, d) in all.iter().enumerate() {

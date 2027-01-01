@@ -90,7 +90,7 @@ impl History {
                 })).into()
             }).collect())
         });
-        Some(ghost(("home", i)).relative().child(spot.mark()).child("Give it a new home…").child(icon('\u{f0d7}', XS)).on_click(open))
+        Some(ghost(("home", i)).relative().child(spot.mark()).child("Move to…").child(icon('\u{f0d7}', XS)).on_click(open))
     }
     fn changes(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let f = self.p.filter.read(cx);
@@ -137,7 +137,7 @@ impl Render for History {
         let off: Vec<String> = f.cfg.rest.get("noticesOff").and_then(Value::as_array).into_iter().flatten().filter_map(|v| v.as_str().map(Into::into)).collect();
         let told = !NOTICES.iter().all(|n| off.iter().any(|o| o == n));
         let filter = self.p.filter.clone();
-        let tell = toggle("tell", told, "Tell me on the dock icon", on(move |v: bool, _: &mut Window, cx: &mut App| {
+        let tell = toggle("tell", told, "Dock Icon Alert", on(move |v: bool, _: &mut Window, cx: &mut App| {
             let mut l: Vec<String> = off.iter().filter(|o| !NOTICES.contains(&o.as_str())).cloned().collect();
             if !v { l.extend(NOTICES.map(String::from)) }
             filter.update(cx, |f, cx| f.keep_apart("noticesOff", json!(l), cx));

@@ -77,7 +77,7 @@ pub fn boxes(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) ->
         let left = totals(u).unwrap_or_else(|| small(if u.s.divine.is_none() { "Working it out…" } else { "No totals a Divine Orb can change." }).into_any_element());
         return pair("craft-sides", w, cx, [
             scrolls("totals", title("Totals after a Divine").into_any_element(), &scroll[0], [left]).into_any_element(),
-            scrolls("rolls", title("Each number in its range").child(head_note(b.rolls.len().to_string(), SM)).into_any_element(), &scroll[1], [div().flex().flex_col().children(roll_rows(&b.rolls)).into_any_element()]).into_any_element(),
+            scrolls("rolls", title("Rolls").child(head_note(b.rolls.len().to_string(), SM)).into_any_element(), &scroll[1], [div().flex().flex_col().children(roll_rows(&b.rolls)).into_any_element()]).into_any_element(),
         ]);
     }
     if !b.blocks.is_empty() { return corrupted(u, scroll, w, cx) }
@@ -132,7 +132,7 @@ fn in_hand_first(u: &U) -> Vec<&crate::corrupting::CorruptBlock> {
 /// A unique's numbers: the totals, then each in its range.
 pub fn unique_rolls(u: &U) -> Vec<AnyElement> {
     let mut out: Vec<AnyElement> = totals(u).into_iter().collect();
-    out.push(group(false).child(group_head(u, Fold::Rolls, "rolls-head", ACCENT, "Each number in its range", u.b.rolls.len())).when(u.s.folds.open(&Fold::Rolls), |d| d.children(roll_rows(&u.b.rolls))).into_any_element());
+    out.push(group(false).child(group_head(u, Fold::Rolls, "rolls-head", ACCENT, "Rolls", u.b.rolls.len())).when(u.s.folds.open(&Fold::Rolls), |d| d.children(roll_rows(&u.b.rolls))).into_any_element());
     out
 }
 /// What each corrupting currency does to a unique. The one in hand lights its own.

@@ -202,7 +202,7 @@ impl JewelWindow {
                     let list = div().placed("seeds").flex().flex_col().flex_none().when(old, |d| d.opacity(0.5)).child(table.head());
                     body.push(list.children(rows.iter().map(|x| { let (t, x) = (table.clone(), *x); in_sight(22. * gpui::text_scale(), move |_, _| t.row(&x, false).into_any_element()) })).into_any_element());
                     under = mine.map(|m| div().flex_none().pl(px(8.)).pr(px(8.)).child(table.row(&m.1, true)).into_any_element());
-                    if s.way.as_ref().is_some_and(|w| w.tie) { body.push(div().placed("tie").flex_none().text_color(DIM).child("Two equally short paths from this socket.").tooltip(tip("Two paths from this socket to your start are equally short. Seeds count the lit one. The game may use the other.")).into_any_element()) }
+                    if s.way.as_ref().is_some_and(|w| w.tie) { body.push(div().placed("tie").flex_none().text_color(DIM).child("Two Shortest Paths").tooltip(tip("Two paths from this socket to your start are equally short. Seeds count the lit one. The game may use the other.")).into_any_element()) }
                     let more = ranked.seeds.len() - rows.len();
                     let standing = s.standing(ranked);
                     body.push(div().flex().flex_none().items_center().justify_between().gap(px(8.)).py(px(2.)).child(div().placed("standing").relative().text_color(DIM).children(word(|| standing.clone())).child(standing))
@@ -238,11 +238,11 @@ impl JewelWindow {
         let (s1, r1, u1) = (s.clone(), r.clone(), u.clone());
         let shown = s.sockets.iter().find(|x| x.0 == s.socket).map_or(String::new(), |x| label(r, *x));
         let socket = drop_chip("socket", Some(stat_icon(of(r, s.socket), None, 15.).into_any_element()), shown, &u.popups, move || {
-            std::iter::once(Entry::Head("Jewel socket, named after what's in its ring".into())).chain(s1.sockets.iter().map(|x| {
+            std::iter::once(Entry::Head("Jewel Sockets".into())).chain(s1.sockets.iter().map(|x| {
                 let (id, art) = (x.0, of(&r1, x.0));
                 choice(&u1, label(&r1, *x), id == s1.socket, move |v| v["socket"] = id.into()).art(move || stat_icon(art.clone(), None, 15.).into_any_element()).into()
             })).collect()
-        }).tooltip(tip("Jewel socket, named after what's in its ring"));
+        }).tooltip(tip("Jewel Socket"));
         let parts = if s.ascendancy.is_some() {
             Some(segmented_told("keep", s.keep, &[(false, "Any seed", "Lists seeds that change an ascendancy notable you take, too"), (true, "Keep my ascendancy", "Only seeds that leave the ascendancy notables you take as they are")], u.sets(|k: bool, v: &mut Value| v["timeless"]["keepAsc"] = k.into())))
         } else if s.walks() { None } else {
@@ -291,7 +291,7 @@ impl JewelWindow {
         let most = (2 * all().map(|x| hits_of(x).len()).max().unwrap_or(0).max(1)).min(14);
         div().placed("beside").flex().flex_col().flex_none().min_h_0().gap(px(6.)).pl(px(8.)).pb(px(6.)).child(self.timeless.ring.clone())
             .child(div().placed("key").flex().flex_col().min_h_0().gap(px(5.)).w(wide(272.)).h(tall(most as f32 * LINE_TALL)).py(px(2.)).pl(px(2.)).overflow_y_scroll().track_scroll(&self.timeless.scrolls[0]).body(SM).children(lines)
-                .when(s.wants.is_empty(), |d| d.child(div().text_color(DIM).child("Pick the stats you want to see which seeds give them.")))).into_any_element()
+                .when(s.wants.is_empty(), |d| d.child(div().text_color(DIM).child("No stats selected")))).into_any_element()
     }
     fn add(&mut self, key: String, s: &Setup, cx: &mut Context<Self>) {
         self.feature.act(Do::Change(s.put(move |all| if all.len() < COLOURS.len() && all.iter().all(|w| w.key != key) { all.push(Want { key, weight: 100., must: false }) })));
@@ -310,7 +310,7 @@ impl JewelWindow {
         let typed = t.find.read(cx).text().trim().to_string();
         let list = t.adding.then(|| {
             let all = s.matches(&typed);
-            let none = all.is_empty().then(|| div().px(px(6.)).py(px(3.)).text_color(DIM).child(format!("Nothing {} gives has those words.", s.item())));
+            let none = all.is_empty().then(|| div().px(px(6.)).py(px(3.)).text_color(DIM).child(format!("No stats found on {}", s.item())));
             let line = |(n, o): (usize, &Stat)| {
                 let (key, s) = (o.key.clone(), s.clone());
                 div().placed(SharedString::from(format!("option-{n}"))).flex().flex_none().items_center().gap(px(8.)).px(px(6.)).py(px(3.)).text_color(MOD).cursor_pointer().reach().hover(|s| s.bg(ca(0xffffff, 0.06))).when(n == 0 && !typed.is_empty(), |d| d.bg(ca(0xffffff, 0.06)))

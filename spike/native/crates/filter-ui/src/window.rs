@@ -298,7 +298,7 @@ impl Render for Editor {
         }
         // The Loot pages are told apart; the other tabs are one page each.
         let key = (tab, if tab == Tab::Loot { loot } else { Loot::Priced(Kind::Currency) });
-        let body = if !ready && !failed { loading().into_any_element() } else if !ready { div().flex().flex_col().flex_1().child(empty("The filter couldn't be read. Press Retry, or open the filter folder and check the file."))
+        let body = if !ready && !failed { loading().into_any_element() } else if !ready { div().flex().flex_col().flex_1().child(empty("Couldn't read the filter"))
             .map(|d| { let f = self.p.filter.clone(); d.items_center().pb(px(120.)).child(div().flex().gap(px(8.)).child(button("retry").child("Retry").on_click(move |_, _, cx| f.update(cx, |f, cx| f.retry(cx)))).child(crate::footer::folder(&self.p.filter, cx).child("Open filter folder"))) }).into_any_element() } else {
             if !self.pages.contains_key(&key) { let v = pages::view(tab, loot, &self.p, window, cx); self.pages.insert(key, v); }
             let page = div().relative().child(tour::mark("page")).flex_1().min_w_0().min_h_0().child(gpui::selectable("words", self.pages[&key].clone()));

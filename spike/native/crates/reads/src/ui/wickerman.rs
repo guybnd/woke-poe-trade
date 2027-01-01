@@ -144,7 +144,7 @@ impl Render for WickermanWindow {
         })).collect()).tooltip(tip("Slot"));
         let version = match level_label(s.level) { "Low" => "Lesser", "High" => "Greater", _ => "Plain" };
         let clear = self.typed.clone();
-        let inside = if s.no_table { empty_with(Some(sign(BONE)), "The Viscera list couldn't be read. A restart of the app reads it again.", vec![]).into_any_element() }
+        let inside = if s.no_table { empty_with(Some(sign(BONE)), "Couldn't read the Viscera list: restart the app", vec![]).into_any_element() }
             else if s.table.is_none() { empty_with(Some(sign(BONE)), "Reading the Viscera list.", vec![]).into_any_element() }
             else if count > 0 { self.rows(&s, found, w, cx) }
             else if !typed.is_empty() { no_match(&typed, None, on(move |(), _, cx| clear.update(cx, |f, cx| { f.set("", cx); cx.emit(FieldEvent::Changed) }))).into_any_element() }

@@ -62,7 +62,7 @@ pub fn by_rating(mods: Vec<Mod>, order: impl Fn(&str) -> Rating, most: usize) ->
     }
     let over = rows.iter().skip(most).filter(|r| matches!(r, Row::Mod(_))).count();
     rows.truncate(most);
-    if over > 0 { rows.push(Row::Words(format!("{over} more. Search to narrow the list.").into())) }
+    if over > 0 { rows.push(Row::Words(format!("{over} more in search").into())) }
     rows
 }
 

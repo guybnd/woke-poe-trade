@@ -160,7 +160,7 @@ pub fn jewel_card(p: &PageCx, list: &[(Row, u8)], cx: &App) -> AnyElement {
     let (rates, open) = (f.rates(), f.is_open("unique-jewels"));
     let fold = { let f = p.filter.clone(); on(move |(), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.fold("unique-jewels", cx))) };
     let head = header("unique-jewels", open, fold).child(picture(f, "Prismatic Jewel", 18.)).child(div().body(SM).text_color(crate::parts::bits::NAME).child("Unique jewels"))
-        .child(div().body(XS).text_color(DIM).child(format!("{} of {} show · set in Uniques", list.iter().filter(|x| x.1 > 0).count(), list.len())));
+        .child(div().body(XS).text_color(DIM).child(format!("{} of {} shown", list.iter().filter(|x| x.1 > 0).count(), list.len())));
     let rows = list.iter().enumerate().filter(|_| open).map(|(i, (r, step))| {
         let (nav, name) = (p.nav.clone(), r.name.clone());
         let top = r.top.clone();

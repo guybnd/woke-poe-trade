@@ -65,7 +65,7 @@ pub fn notes(ask: &Ask, cx: &mut App) -> AnyView {
             { "n": 2, "text": "Removed \"Leaguestart\" and 12 strategies. They are in the bin until you close the window.", "undo": true, "at": [0.3, 0.45], "ms": 600000 }] }), cx);
         p.say_note("Copied \"Divine Orb\"".into(), std::time::Duration::from_secs(600), Place::Foot, None, cx);
         p.say_note("Opening Market…".into(), std::time::Duration::from_secs(600), Place::Beside, None, cx);
-        p.say_note("Taking to the next Remnant: list cleared".into(), std::time::Duration::from_secs(600), Place::Icon("runeshape-scan"), Some(Own::Scan), cx);
+        p.say_note("Carried Runes cleared".into(), std::time::Duration::from_secs(600), Place::Icon("runeshape-scan"), Some(Own::Scan), cx);
         p
     }).into()
 }
