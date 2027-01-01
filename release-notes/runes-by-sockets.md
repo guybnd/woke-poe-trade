@@ -1,1 +1,1 @@
-- **Price check:** in PoE 2, right-click a socket to change its rune or soul core. Those that modify base stats come first, each with the DPS or defences it makes; the others are added to the search. Rune Preview now uses the number of sockets you search for, and shows what the runes add once they are in, like "3 = +120".
+- **Price check:** in PoE 2, right-click a socket to change its rune or soul core. Rune Preview now uses the number of sockets you search for.

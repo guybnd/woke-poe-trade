@@ -313,7 +313,7 @@ impl Panel {
         let held = runes.more_sockets(n).map_or(held.into(), |s| format!("{held} in {s} sockets"));
         let help = if lit { format!("{label} with {many}{held}. Without {them}: {}\n[[Click]] to remove {}", none.trunc(), if runes.picks().count() > counted.len() { "all added runes" } else { them }) }
             else { format!("{label} with {many}{held}\n[[Click]] to add {them}") };
-        let help = if some { format!("{help}\n[[Scroll]] to change how many") } else { help };
+        let help = if some { format!("{help}\n[[Scroll]] to change") } else { help };
         let icon = if n == 0 { runes.picks().find(|p| p.1.counts).map_or(runes.icon.as_str(), |p| p.1.icon.as_str()) } else { runes.icon.as_str() };
         let chip = div().marked(gpui::SharedString::from(format!("runes-in-{key}"))).relative().flex().flex_none().items_center().gap(px(3.)).h(px(18.)).w(px(wide)).px(px(5.)).rounded(px(2.)).border_1().border_color(edge).bg(if lit { c(0x2a1f0c) } else { c(0x0a0806) })
             .num(px(SIZE)).semibold().line_height(px(16.)).text_color(ink).whitespace_nowrap().cursor_pointer().hover(|s| s.border_color(FRAME_LIT))
