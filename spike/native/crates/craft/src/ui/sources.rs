@@ -1,11 +1,10 @@
-//! What goes on the item from under it: essences and alloys, Liquid Emotions, and an amulet's anoint.
+//! What goes on the item from under it: Liquid Emotions, and an amulet's anoint.
 use super::U;
 use super::bits::*;
 use crate::anoint::{Recipe, find_anoints};
 use crate::feature::{Do, Fold};
 use crate::focus::Part;
-use crate::pool::{Essence, Gen};
-use crate::rows::essence_grid;
+use crate::pool::Gen;
 use gpui::{AnyElement, App, Div, Entity, SharedString, Stateful, Window, div, prelude::*, px, relative};
 use std::rc::Rc;
 use woke_ui::look::wide;
@@ -13,7 +12,7 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
-use woke_ui::widgets::{tip, whole};
+use woke_ui::widgets::whole;
 
 const PICKED: gpui::Rgba = c(0x6fb060);
 fn lit_box(d: Div, lit: bool) -> Div { d.flex_none().when(lit, |d| d.border_color(ESSENCE).shadow(vec![shadow(0., 0., 0., 1., dim(ESSENCE, 0.25), true)])) }
@@ -21,44 +20,6 @@ fn note(text: impl Into<SharedString>) -> Div { div().body(XS).text_color(DIM).c
 /// A row that's picked: green, with an edge.
 fn picked(d: Stateful<Div>, on: bool) -> Stateful<Div> { d.border_l_3().map(|d| if on { d.bg(ca(0x508c46, 0.25)).border_color(PICKED) } else { d.border_color(NONE).hover(|s| s.bg(ROW_LIT)) }) }
 
-/// A row for each kind, its ranks left to right. Those the item can't take now are pale.
-pub fn essences(u: &U) -> Option<AnyElement> {
-    let b = &u.b;
-    if b.essences.is_empty() { return None }
-    let held = b.pick.as_ref().and_then(|p| p.essence.as_ref());
-    // A search shows what it finds.
-    let open = u.s.folds.part(&Part::Essences) || !u.own.words.is_empty();
-    let all: Vec<Essence> = b.essences.iter().map(|e| e.0.clone()).collect();
-    let found: Vec<&Essence> = all.iter().filter(|e| u.matches(&format!("{} {}", e.essence, e.text))).collect();
-    let grid = essence_grid(&found, &all);
-    let mut kinds: Vec<&str> = grid.rows.iter().map(|r| r.kind).collect();
-    kinds.dedup();
-    let kinds: std::collections::HashSet<&str> = kinds.into_iter().collect();
-    let none = grid.rows.is_empty() && grid.single.is_empty() && grid.alloys.is_empty();
-    let head = fold_head(u, Fold::Part(Part::Essences), "essences-head", &b.essence_icon, '\u{f0c3}', "Essences", Some(kinds.len() + grid.single.len() + grid.alloys.len())).when(open, |d| d.child(head_note("click one to hold it", XS)));
-    let cell = |e: &Essence| {
-        let on = held.is_some_and(|h| h.emotion.is_none() && h.essence == e.essence);
-        let takes = b.essences.iter().any(|x| x.1 && x.0.essence == e.essence && x.0.side == e.side);
-        let (name, side) = (e.essence.clone(), e.side);
-        to_pick(div().placed(SharedString::from(format!("ess-{}-{}", e.side.word(), e.essence))).flex().items_center().justify_center().h(px(32.)).border_1().rounded(px(2.)).bg(CHIP_GROUND).cursor_pointer().reach(), &e.essence, 300)
-            .map(|d| if on { d.border_color(GOLD_HI).shadow(vec![shadow(0., 0., 6., 0., ca(0xffd278, 0.45), false)]) } else { d.border_color(CHIP_LINE).hover(|s| s.border_color(ACCENT)) }).when(!takes, |d| d.opacity(0.38))
-            .child(pic(&e.essence, 26., '\u{f0c3}')).on_click(u.click(move || Do::Essence(name.clone(), side)))
-    };
-    let row = || div().flex().flex_none().items_center().gap(px(3.));
-    let name = |t: &str| div().flex_1().min_w(px(72.)).truncate().body(SM).text_color(FG).child(t.to_owned());
-    let place = || div().flex_1().flex_basis(px(36.)).min_w(px(26.)).max_w(px(36.));
-    let short = |t: &str| { let t = t.strip_prefix("Essence of ").unwrap_or(t); t.strip_prefix("the ").unwrap_or(t).to_owned() };
-    let many = |title: &str, list: &[&Essence]| row().items_start().child(name(title).max_w(px(110.)).pt(px(8.))).child(div().flex().flex_wrap().flex_1().gap(px(3.)).children(list.iter().map(|e| cell(e).w(px(36.)))));
-    let body = open.then(|| div().flex().flex_col().gap(px(2.)).px(px(8.)).pt(px(4.)).pb(px(8.))
-        .when(none, |d| d.child(note("No essence or alloy matches the search.")))
-        .when(!grid.rows.is_empty(), |d| d.child(row().child(name("")).children(grid.heads.iter().enumerate().map(|(i, (numeral, says))| place().child(div().placed(("rank", i)).text_center().label(XS).text_color(GOLD).child(*numeral).tooltip(tip(*says)))))))
-        .children(grid.rows.iter().enumerate().map(|(i, r)| div().flex().flex_col().gap(px(2.))
-            .when(i == 0 || grid.rows[i - 1].side != r.side, |d| d.child(div().pt(px(3.)).body(XS).text_color(FAINT).border_b_1().border_color(ca(0xffffff, 0.06)).child(plural(r.side))))
-            .child(row().child(name(&short(r.kind))).children(r.cells.iter().map(|e| place().child(match e { Some(e) => cell(e).into_any_element(), None => div().h(px(32.)).border_1().border_dashed().border_color(ca(0xffffff, 0.06)).rounded(px(2.)).into_any_element() }))))))
-        .when(!grid.single.is_empty(), |d| d.child(many(grid.single_name, &grid.single)))
-        .when(!grid.alloys.is_empty(), |d| d.child(many("Alloys", &grid.alloys))));
-    Some(lit_box(boxed(), held.is_some_and(|h| h.emotion.is_none())).child(head).children(body).into_any_element())
-}
 pub fn plural(g: Gen) -> &'static str { if g == Gen::Prefix { "Prefixes" } else { "Suffixes" } }
 
 /// Liquid Emotions: one row for each, with the mod it adds to this jewel, by its side.
