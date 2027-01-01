@@ -1,12 +1,13 @@
 //! How a rare starts: only what its gear is bought for, on items corrupted or not.
 use crate::world::*;
 use woke_price::actions::Edits;
-use woke_price::filters::wanted::Start;
+use woke_price::filters::wanted::{Fractured, Kind, Obvious, Start};
 use woke_price::*;
 
-fn open(w: &'static World, file: &str, start: Start) -> Open {
+fn open(w: &'static World, file: &str, start: Start) -> Open { with(w, file, Options { start, fractured: Fractured::Good, ..Options::new("Standard") }) }
+fn with(w: &'static World, file: &str, o: Options) -> Open {
     let item = woke_core::parse(&w.data, &text(file)).unwrap();
-    let made = create_presets(&w.data, &w.tables, &item, &Options { start, like_mine: false, ..Options::new("Standard") }).unwrap();
+    let made = create_presets(&w.data, &w.tables, &item, &Options { like_mine: false, ..o }).unwrap();
     let preset = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
     Open { w, item, preset, edits: Edits::default() }
 }
@@ -51,7 +52,6 @@ fn jewels_start_with_their_best_mods() {
 /// A sceptre whose mods raised its Spirit: by its own switch, and off with "None".
 #[test]
 fn raised_spirit_is_a_kind_too() {
-    use woke_price::filters::wanted::{Kind, Obvious};
     let file = "poe2/SpectreIncSpirit.txt";
     let has = |o: &Open| on(o).contains(&"Spirit: #");
     assert!(has(&open(&TWO, file, Start::Obvious)) && !has(&open(&TWO, file, Start::Nothing)));
@@ -117,4 +117,55 @@ fn another_start_goes_on_an_open_check() {
         o.panel().tick_every();
         assert!(best.ticked().iter().all(|i| o.ticked().contains(i)), "{file}");
     }
+}
+
+/// "Fractured mods": only what its gear is bought for, all of them, or none. The item's own fractured filter and its base go the same way.
+#[test]
+fn fractured_mods_start_as_the_player_says() {
+    let asks = |o: &Open| { let q = o.query().to_string(); q.contains("\"fractured.") && q.contains("\"disabled\":false") && on_fractured(o) > 0 };
+    for (w, file, good) in [
+        (&*ONE, "items/rare-fractured.txt", 1), (&*ONE, "items/rare-ring-fractured.txt", 1), (&*ONE, "items/rare-body-fractured-fire-res.txt", 1),
+        (&*TWO, "poe2/NewExplicitTypeDefinitions.txt", 1), (&*TWO, "poe2/RareRubyInstilled.txt", 1),
+        // Nobody buys a body armour for no Corrupted Blood, and the resistance is of tier 5.
+        (&*TWO, "poe2/RareBodySanctified.txt", 0),
+    ] {
+        let made = |fractured, start| with(w, file, Options { start, fractured, ..Options::new("Standard") });
+        for start in [Start::Obvious, Start::Best] {
+            let o = made(Fractured::Good, start);
+            assert_eq!(on_fractured(&o), good, "{file} {start:?}");
+            assert!(good == 0 || on(&o).len() == good, "{file}: bought for that alone");
+            assert!(on_fractured(&made(Fractured::Always, start)) > 0 && asks(&made(Fractured::Always, start)), "{file}: always");
+            let never = made(Fractured::Never, start);
+            assert!(on_fractured(&never) == 0 && never.query()["filters"]["misc_filters"]["filters"]["fractured_item"].is_null(), "{file}: never");
+            // Over 20% quality is searched by its base in any case.
+            assert!(file.contains("Sanctified") || never.preset.filters.search_relaxed.as_ref().is_none_or(|r| !r.disabled), "{file}: not by its base then");
+        }
+        assert_eq!(on(&made(Fractured::Good, Start::Nothing)).len(), 0, "{file}: none is none");
+        assert!(on_fractured(&made(Fractured::Always, Start::Nothing)) > 0, "{file}: always is always");
+    }
+    // By the same switches and tier as the obvious mods.
+    let file = "items/rare-body-fractured-fire-res.txt";
+    let mut obvious = Obvious::default();
+    obvious.set(Kind::Resistances, false);
+    assert_eq!(on_fractured(&with(&ONE, file, Options { start: Start::Obvious, obvious, fractured: Fractured::Good, ..Options::new("Standard") })), 0);
+    let mut strict = Obvious::default();
+    strict.tier = 1.;
+    assert_eq!(on_fractured(&with(&ONE, "items/rare-ring-fractured.txt", Options { start: Start::Obvious, obvious: strict, fractured: Fractured::Good, ..Options::new("Standard") })), 0, "tier 3");
+    // A copy that marks no mod is asked for as a fractured item only with Always.
+    for (to, want) in [(Fractured::Good, None), (Fractured::Always, Some(true)), (Fractured::Never, None)] {
+        assert_eq!(with(&TWO, "poe2/FracturedItemNoModMarked.txt", Options { start: Start::Obvious, fractured: to, ..Options::new("Standard") }).preset.filters.fractured, want, "{to:?}");
+    }
+}
+fn on_fractured(o: &Open) -> usize { o.ticked().into_iter().filter(|i| o.row(*i).frac_lead).count() }
+
+/// As Guy's sceptre: a fractured mod nobody buys a caster weapon for.
+#[test]
+fn an_allies_regeneration_mod_is_not_a_good_one() {
+    let text = "Item Class: Sceptres\r\nRarity: Rare\r\nDoom Song\r\nRattling Sceptre\r\n--------\r\nItem Level: 82\r\n--------\r\n{ Fractured Suffix Modifier \"of Nourishing\" (Tier: 2) \u{2014} Life }\r\nAllies in your Presence Regenerate 13.3(13.1-18) Life per second\r\n--------\r\nFractured Item";
+    let item = woke_core::parse(&TWO.data, text).unwrap();
+    let count = |fractured| {
+        let made = create_presets(&TWO.data, &TWO.tables, &item, &Options { start: Start::Obvious, fractured, ..Options::new("Standard") }).unwrap();
+        made.presets[0].stats.iter().filter(|s| s.head().frac_lead && !s.head().disabled).count()
+    };
+    assert_eq!((count(Fractured::Good), count(Fractured::Always)), (0, 1));
 }

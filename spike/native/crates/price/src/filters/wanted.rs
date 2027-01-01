@@ -23,6 +23,15 @@ pub enum Start {
     /// The best four, filled up with rare mods.
     Best,
 }
+/// Settings › Price check › "Fractured mods": which of them a new check ticks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Fractured {
+    /// What this gear is bought for, by the tier and the kinds that count as obvious.
+    #[default]
+    Good,
+    Always,
+    Never,
+}
 /// What "Obvious" can be about, each on or off in the check's own settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind { Resistances, Life, Defences, /** Spell damage and extra arrows too. */ Dps, Crit, Levels, /** Boots' speed, and the attack speed of gloves. */ Speed, Suppression, Links, Spirit, Rarity, Attributes }
@@ -231,6 +240,43 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
         rows[i].disabled = true;
     }
     true
+}
+
+/// A fractured mod's row starts ticked.
+pub(super) fn ticks_fractured(env: &Env, row: &StatFilter) -> bool {
+    match env.fractured {
+        Fractured::Always => return true,
+        Fractured::Never => return false,
+        Fractured::Good if env.start == Start::Nothing && env.item.rarity == Some(woke_core::parser::item::ItemRarity::Rare) => return false,
+        Fractured::Good => {}
+    }
+    let by = env.obvious;
+    // Nobody made a list for jewels: by their tier alone, and a cluster jewel's by its notables.
+    let Some(list) = list_for(env) else {
+        return if env.item.category == Some(ClusterJewel) { super::tweaks::is_top_tier_row(env, row) } else { row.sources.iter().any(|s| is_top(row, s, by.tier, None)) };
+    };
+    row.sources.iter().any(|s| {
+        let text = s.stat.stat.ref_.as_str();
+        let kind = kind_of(env, text);
+        is_top(row, s, by.tier, Some(list)) && match kind {
+            Some(Kind::Attributes) => by.has(Kind::Attributes),
+            Some(k) => by.has(k) && (on_list(&list.wanted, s) || sells(env, text).is_some()),
+            None => on_list(&list.wanted, s),
+        }
+    })
+}
+/// The switch of the settings that a mod goes by.
+fn kind_of(env: &Env, text: &str) -> Option<Kind> {
+    let has = |words: &[&str]| words.iter().any(|w| text.contains(w));
+    let weapon = env.item.category.as_ref().is_some_and(woke_core::parser::meta::ItemCategory::is_weapon);
+    if let Some(k) = sells(env, text) { return Some(k) }
+    if has(&["Resistance"]) { return Some(Kind::Resistances) }
+    if has(&["maximum Life"]) { return Some(Kind::Life) }
+    if has(&["maximum Energy Shield", "increased Armour", "Evasion Rating"]) { return Some(Kind::Defences) }
+    if weapon && has(&["Critical Strike Chance", "Critical Hit Chance"]) { return Some(Kind::Crit) }
+    if weapon && (has(&["increased Physical Damage", "increased Attack Speed", "increased Elemental Damage with Attack"]) || text.starts_with("Adds # to # ")) { return Some(Kind::Dps) }
+    if has(&["to Strength", "to Dexterity", "to Intelligence", "to all Attributes"]) { return Some(Kind::Attributes) }
+    None
 }
 
 const DEFENCES: [&str; 4] = ["Armour: #", "Evasion Rating: #", "Energy Shield: #", "Ward: #"];

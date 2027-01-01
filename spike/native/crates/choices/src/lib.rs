@@ -4,7 +4,7 @@
 use serde_json::{Map, Value, json};
 use woke_net::prices::units::PriceUnit;
 use woke_net::trade::leagues::Saved;
-use woke_price::filters::{Collapse, FilterOrGroup, Options, StatFilter, magic_base::MagicBase, wanted::{Kind, Obvious, Start, choice, tick_key, was_total}};
+use woke_price::filters::{Collapse, FilterOrGroup, Options, StatFilter, magic_base::MagicBase, wanted::{Fractured, Kind, Obvious, Start, choice, tick_key, was_total}};
 use std::collections::BTreeMap;
 
 /// As JavaScript's `if (v)`.
@@ -39,6 +39,8 @@ pub struct Choices {
     pub start: Start,
     /// What "Obvious" is about.
     pub obvious: Obvious,
+    /// Which fractured mods a check starts with.
+    pub fractured: Fractured,
     /// A check with listings searches again after a click.
     pub search_again: bool,
     /// New checks ask for items as corrupted or sanctified as theirs.
@@ -102,6 +104,7 @@ impl Choices {
                 for k in Kind::ALL { if let Some(on) = check["wokeObviousKinds"][k.id()].as_bool() { o.set(k, on) } }
                 o
             },
+            fractured: match check["wokeFracturedStart"].as_str() { Some("always") => Fractured::Always, Some("never") => Fractured::Never, _ => Fractured::Good },
             search_again: check["wokeSearchAgain"] == true,
             like_mine: check["wokeCorruptedStart"] == "mine",
             magic_base: match magic["mode"].as_str() {
@@ -140,6 +143,7 @@ impl Choices {
             search_stat_range: self.stat_range,
             start: self.start,
             obvious: self.obvious,
+            fractured: self.fractured,
             like_mine: self.like_mine,
             magic_base: self.magic_base.clone(),
             map_search: true,
@@ -228,11 +232,11 @@ pub fn keep_tooltip_moves(settings: &mut Value, on: bool) -> bool {
 
 /// One choice of the price check window's own settings, which Settings has too or keeps for it.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Pick { Start(Start), Tier(f64), Kind(Kind, bool), LikeMine(bool), Range(f64), SearchAgain(bool), MerchantOnly(bool), Currency(Option<String>), Seller(Seller), RaresAtOnce(bool), TravelShuts(bool), /** The rest are in Look. */ TiersAlways(bool), Ranges(Ranges), Tight(bool), Outline(bool) }
+pub enum Pick { Start(Start), Tier(f64), Kind(Kind, bool), Fractured(Fractured), LikeMine(bool), Range(f64), SearchAgain(bool), MerchantOnly(bool), Currency(Option<String>), Seller(Seller), RaresAtOnce(bool), TravelShuts(bool), /** The rest are in Look. */ TiersAlways(bool), Ranges(Ranges), Tight(bool), Outline(bool) }
 impl Pick {
     /// What a new player has in Settings: the look stays as it is.
     pub fn defaults() -> Vec<Pick> {
-        let mut all = vec![Pick::Start(Start::Obvious), Pick::Tier(3.), Pick::LikeMine(false), Pick::Range(10.), Pick::SearchAgain(false), Pick::MerchantOnly(true), Pick::Currency(None), Pick::Seller(Seller::No), Pick::RaresAtOnce(false), Pick::TravelShuts(false)];
+        let mut all = vec![Pick::Start(Start::Obvious), Pick::Tier(3.), Pick::Fractured(Fractured::Good), Pick::LikeMine(false), Pick::Range(10.), Pick::SearchAgain(false), Pick::MerchantOnly(true), Pick::Currency(None), Pick::Seller(Seller::No), Pick::RaresAtOnce(false), Pick::TravelShuts(false)];
         all.extend(Kind::ALL.map(|k| Pick::Kind(k, k.starts_on())));
         all
     }
@@ -240,7 +244,7 @@ impl Pick {
 impl Choices {
     pub fn pick(&mut self, pick: &Pick) {
         match pick {
-            Pick::Start(to) => self.start = *to, Pick::Tier(to) => self.obvious.tier = *to, Pick::Kind(k, on) => self.obvious.set(*k, *on), Pick::LikeMine(on) => self.like_mine = *on,
+            Pick::Start(to) => self.start = *to, Pick::Tier(to) => self.obvious.tier = *to, Pick::Kind(k, on) => self.obvious.set(*k, *on), Pick::Fractured(to) => self.fractured = *to, Pick::LikeMine(on) => self.like_mine = *on,
             Pick::Range(to) => self.stat_range = *to, Pick::SearchAgain(on) => self.search_again = *on, Pick::MerchantOnly(on) => self.merchant_only = *on,
             Pick::Currency(to) => self.currency = to.clone(), Pick::Seller(to) => self.seller = *to,
             Pick::RaresAtOnce(on) => self.rares_at_once = *on, Pick::TravelShuts(on) => self.travel_shuts = *on,
@@ -258,6 +262,7 @@ pub fn keep_picks(settings: &mut Value, poe2: bool, picks: &[Pick]) -> bool {
             Pick::Start(to) => check["wokeRareAutoTick"] = match to { Start::Nothing => "off", Start::Obvious => "obvious", Start::Best => "wanted" }.into(),
             Pick::Tier(to) => check["wokeObviousTier"] = json!(*to as u32),
             Pick::Kind(k, on) => check["wokeObviousKinds"][k.id()] = (*on).into(),
+            Pick::Fractured(to) => check["wokeFracturedStart"] = match to { Fractured::Good => "good", Fractured::Always => "always", Fractured::Never => "never" }.into(),
             Pick::LikeMine(on) => check["wokeCorruptedStart"] = if *on { "mine" } else { "any" }.into(),
             Pick::Range(to) => check["searchStatRange"] = json!(*to as u32),
             Pick::SearchAgain(on) => check["wokeSearchAgain"] = (*on).into(),
@@ -313,7 +318,7 @@ mod tests {
     #[test]
     fn settings_that_are_not_there() {
         let c = Choices::read(&Value::Null, false);
-        let (got, new) = (c.options("Standard", None), Options { map_search: true, start: Start::Obvious, like_mine: false, ..Options::new("Standard") });
+        let (got, new) = (c.options("Standard", None), Options { map_search: true, start: Start::Obvious, fractured: Fractured::Good, like_mine: false, ..Options::new("Standard") });
         assert_eq!(format!("{got:?}"), format!("{new:?}"));
         assert!(c.auto_search && c.auto_search_locked && c.ninja_first && c.ninja_card);
         assert_eq!((c.seller, c.latency, c.account.as_str()), (Seller::No, 2., ""));
@@ -332,7 +337,7 @@ mod tests {
         for poe2 in [false, true] {
             let mut kept = json!({ "widgets": [{ "wmType": "price-check" }], "woke": {} });
             let new = Choices::read(&kept, poe2);
-            let picks = [Pick::Start(Start::Best), Pick::Tier(1.), Pick::Kind(Kind::Life, false), Pick::Kind(Kind::Attributes, true), Pick::LikeMine(true), Pick::Range(0.), Pick::SearchAgain(true), Pick::MerchantOnly(false), Pick::Currency(Some("divine".into())), Pick::Seller(Seller::Character), Pick::RaresAtOnce(true), Pick::TravelShuts(true)];
+            let picks = [Pick::Start(Start::Best), Pick::Tier(1.), Pick::Fractured(Fractured::Never), Pick::Kind(Kind::Life, false), Pick::Kind(Kind::Attributes, true), Pick::LikeMine(true), Pick::Range(0.), Pick::SearchAgain(true), Pick::MerchantOnly(false), Pick::Currency(Some("divine".into())), Pick::Seller(Seller::Character), Pick::RaresAtOnce(true), Pick::TravelShuts(true)];
             let mut want = new.clone();
             picks.iter().for_each(|p| want.pick(p));
             assert!(keep_picks(&mut kept, poe2, &picks) && !keep_picks(&mut kept, poe2, &picks));

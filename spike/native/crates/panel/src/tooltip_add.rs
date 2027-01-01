@@ -520,7 +520,7 @@ impl Panel {
         }
         let nums = m.stat_ref.contains('#').then_some([m.min, m.max]);
         let reach = if on && !not && nums.is_some() { self.reach_of(id) } else { None };
-        let ranges = known.as_ref().and_then(|r| r.range).map(|(a, b)| if a == b { show_number(a) } else { format!("{}-{}", show_number(a), show_number(b)) });
+        let ranges = known.as_ref().and_then(|r| r.range).filter(|_| self.shows_ranges(on || not)).map(|(a, b)| if a == b { show_number(a) } else { format!("{}-{}", show_number(a), show_number(b)) });
         TipRow { id: Some(id), on, not: not && on, nums, reach, tags, ranges, help: Some(help_of(m, known.as_deref())), ..TipRow::plain(inked(pieces, colour(m.kind), not && on)) }
     }
     /// How many times a mod counts in a sum.

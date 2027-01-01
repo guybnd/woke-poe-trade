@@ -42,7 +42,7 @@ const STAYS: f32 = 8.;
 const LEAVES: Duration = Duration::from_millis(220);
 
 /// The card of a mod's tiers and tags.
-pub(crate) struct Card { row: RowId, tiers: Option<AnyView>, at: Bounds<Pixels>, /** The mouse is on its tier, on the card. */ on: [bool; 2] }
+pub(crate) struct Card { row: RowId, tiers: Option<AnyView>, at: Bounds<Pixels>, /** The mouse is on its tier, on the card. */ on: [bool; 2], /** Alt was held as it came. */ alt: bool }
 
 /// How wide the boxes of an item's lines are, all the same.
 pub(crate) fn box_width(rows: &[&TipRow], w: &Window) -> f32 {
@@ -157,7 +157,9 @@ impl Panel {
         let tags = std::mem::take(&mut row.tags);
         let left = side + tags.iter().map(|t| t.0 + 5.).sum::<f32>();
         let tier = row.tier.take();
-        let right = wide - side - tier.as_ref().map_or(0., |t| t.0 + 5.);
+        // A mod without a number has no box: its tier keeps clear of the x.
+        let tier_side = if row.nums.is_some() { side } else { 24. };
+        let right = wide - tier.as_ref().map_or(side, |t| tier_side + t.0 + 5.);
         let more = row.after.as_ref().map_or(0., |a| a.0);
         let glow = (row.on && !row.not && !row.head).then(|| {
             let ink = if row.any { ca(0x3f8f88, 0.05) } else { ca(0xffc85a, 0.035) };
@@ -214,8 +216,11 @@ impl Panel {
         let away = 16. + if own_row || bare || row.nums.is_none() { 4. } else { EDGE + bw + 14. };
         line = line.child(self.remove_mark(id, lit, wide - away, cx));
         // The strip of tiers has its own lit, and elsewhere the x can need its place.
-        let tier = tier.and_then(|(w, el)| Some((w, el?))).filter(|_| all.is_none() && (!lit || away <= 20.));
-        line = line.children(tier.map(|(w, el)| div().absolute().left(px(wide - side - w)).top(px((words_high - line_high) / 2.)).h(px(line_high)).flex().items_center().child(el)));
+        let hides = lit && away > 20.;
+        // Hidden, it never says that the mouse left it.
+        if hides && all.is_none() && let LineId::Row(r) = id && self.tooltip.card.as_ref().is_some_and(|c| c.row == r && !c.on[1]) { self.tooltip.card = None }
+        let tier = tier.and_then(|(w, el)| Some((w, el?))).filter(|_| all.is_none() && !hides);
+        line = line.children(tier.map(|(w, el)| div().absolute().left(px(wide - tier_side - w)).top(px((words_high - line_high) / 2.)).h(px(line_high)).flex().items_center().child(el)));
         if let Some(all) = &all {
             // Of a scale it is the same bar, so nothing on it moves.
             let from = if scale { inset } else { EDGE + bw + 8. };
@@ -461,13 +466,14 @@ impl Panel {
                 cx.stop_propagation();
                 if this.row(id).is_some_and(|f| f.disabled) { this.tip_click(id, false, cx) }
                 this.tooltip.card = None;
-                this.open_pop(Pop::Number(LineId::Row(id)), w, cx);
+                // A mod without a number has no box to open.
+                if this.row(id).is_some_and(|f| f.roll.is_some()) { this.open_pop(Pop::Number(LineId::Row(id)), w, cx) }
             }))
     }
     pub(crate) fn over_tier(&mut self, id: RowId, at: Bounds<Pixels>, on: bool, w: &mut Window, cx: &mut Context<Self>) {
         if on && self.tooltip.card.as_ref().is_none_or(|c| c.row != id) {
             let tiers = self.row(id).cloned().and_then(|f| self.tiers_view(&f, w, cx));
-            self.tooltip.card = Some(Card { row: id, tiers, at, on: [true, false] });
+            self.tooltip.card = Some(Card { row: id, tiers, at, on: [true, false], alt: self.alt_held(w) });
             return cx.notify();
         }
         self.on_card(id, 0, on, cx);
@@ -488,8 +494,8 @@ impl Panel {
         out
     }
     pub(crate) fn card_layer(&mut self, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
-        // Its tier went with Alt: only the mouse on the card keeps it.
-        if !alt && !self.kit.player().tiers_always && self.tooltip.card.as_ref().is_some_and(|c| !c.on[1]) { self.tooltip.card = None }
+        // Alt moves the tiers, so the one it came from is gone: only the mouse on the card keeps it.
+        if self.tooltip.card.as_ref().is_some_and(|c| c.alt != alt && !c.on[1]) { self.tooltip.card = None }
         let (id, tiers, at) = self.tooltip.card.as_ref().map(|c| (c.row, c.tiers.clone(), c.at))?;
         let tags = self.mod_tags(id);
         if tiers.is_none() && tags.is_empty() { return None }

@@ -31,6 +31,8 @@ pub struct Options {
     /// Settings › Price check › "Mods ticked on rares".
     pub start: Start,
     pub obvious: super::wanted::Obvious,
+    /// Which fractured mods start ticked.
+    pub fractured: super::wanted::Fractured,
     /// A check starts on items as corrupted or sanctified as its own, not on any.
     pub like_mine: bool,
     /// Which magic gear starts on its base type.
@@ -54,6 +56,7 @@ impl Options {
             use_en: false,
             start: Start::Best,
             obvious: Default::default(),
+            fractured: super::wanted::Fractured::Always,
             like_mine: true,
             magic_base: MagicBase::Groups(Vec::new()),
             map_search: false,
@@ -313,7 +316,7 @@ pub(crate) fn create_filters(
     {
         f.split = Some(Switch { disabled: true, hidden: true });
     }
-    f.fractured = fractured_at_start(item);
+    f.fractured = fractured_at_start(item).filter(|_| opts.fractured == super::wanted::Fractured::Always);
     if item.is_foil {
         f.foil = Some(Switch::default());
     }

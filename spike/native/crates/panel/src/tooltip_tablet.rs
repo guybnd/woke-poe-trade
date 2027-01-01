@@ -111,6 +111,8 @@ impl Panel {
         let said = match &own { Some((Words::Line(t), _)) => t.clone(), _ => l.text.clone() };
         let mut pieces = vec![];
         text::words(&said, &mut pieces);
+        let ranges = self.shows_ranges(l.state != Want::Off);
+        pieces.retain(|p| ranges || p.1 != text::Part::Range);
         let mut tags = vec![self.tablet_sign(l, cx)];
         let (key, rating) = self.tablet_rating(l.listed);
         if let Some((art, ink)) = rated_as(rating).filter(|_| key.is_some()) {
@@ -119,14 +121,21 @@ impl Panel {
                 .tooltip(tip(if rating == Rating::Good { "High value: starts in the search on every tablet you check. Click to change it".to_owned() } else { format!("You rated it {}. Click to change it", rating_word(rating)) }))
                 .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); this.rate_tablet(listed, e.position(), cx) })).into_any_element()));
         }
+        let rolled = own.as_ref().map(|o| kind::tier(&o.1)).unwrap_or_default();
+        let always = self.kit.player().tiers_always;
+        let mut tier = None;
+        if always && !alt && !rolled.is_empty() {
+            let ink = if kind::is_top_tier(&rolled) { GOLD_HI } else { c(0x8f8778) };
+            tier = Some((num_width(&rolled, 11., w).ceil(), Some(div().marked(("tablet-tier", l.at)).num(XS).semibold().text_color(ink).child(rolled.clone()).into_any_element())));
+        }
         if let Some(prefix) = l.prefix.filter(|_| alt) {
-            let tier = own.as_ref().map(|o| kind::tier(&o.1)).unwrap_or_default();
+            let tier = &rolled;
             let words = format!("{}{}", if prefix { "P" } else { "S" }, tier.strip_prefix('T').unwrap_or(""));
             tags.push((num_width(&words, 11., w), div().marked(("tablet-tier", l.at)).num(XS).semibold().text_color(if prefix { PREFIX } else { SUFFIX }).child(words).into_any_element()));
         }
         let nums = l.number.then_some([m.min, m.max]);
         let reach = if on && nums.is_some() { self.reach_of(id) } else { None };
-        TipRow { id: Some(id), on, not, any: l.state == Want::Some, nums, reach, tags, help: Some(l.text.clone()), value: own.and_then(|o| o.1.roll).map(|r| r.value),
+        TipRow { tier, id: Some(id), on, not, any: l.state == Want::Some, nums, reach, tags, help: Some(l.text.clone()), value: own.and_then(|o| o.1.roll).map(|r| r.value),
             ..TipRow::plain(inked(pieces, kind_colour(Kind::Explicit), not)) }
     }
     /// Must, Any or Never. A line that asks for nothing keeps its place empty.

@@ -77,8 +77,9 @@ impl Panel {
         // Only what is new changes this check: the rest may have been set by hand on it.
         let news: Vec<&Pick> = picks.iter().filter(|p| { let mut to = player.clone(); to.pick(p); to != player }).collect();
         let any = |test: fn(&Pick) -> bool| news.iter().any(|p| test(p));
-        let (ticks, state, range) = (any(|p| matches!(p, Pick::Start(_) | Pick::Tier(_) | Pick::Kind(..))), any(|p| matches!(p, Pick::LikeMine(_))), any(|p| matches!(p, Pick::Range(_))));
+        let (ticks, state, range) = (any(|p| matches!(p, Pick::Start(_) | Pick::Tier(_) | Pick::Kind(..) | Pick::Fractured(_))), any(|p| matches!(p, Pick::LikeMine(_))), any(|p| matches!(p, Pick::Range(_))));
         let (merchant, currency) = (any(|p| matches!(p, Pick::MerchantOnly(_))), any(|p| matches!(p, Pick::Currency(_))));
+        let fractured = any(|p| matches!(p, Pick::Fractured(_)));
         let was = if range { self.fresh(player.start) } else { None };
         for p in &picks { player.pick(p) }
         self.seller = player.seller;
@@ -88,6 +89,11 @@ impl Panel {
             if let Some(was) = was { self.at_full(cx, |this, _| this.beside_strips(|p| p.act(|p| p.numbers_like(&was, &fresh)))) }
             let f = &mut self.preset_mut().filters;
             if state { (f.corrupted, f.sanctified) = (fresh.filters.corrupted, fresh.filters.sanctified) }
+            // The whole item's word goes with its mods, and so does the base they are on.
+            if fractured {
+                f.fractured = fresh.filters.fractured;
+                if let (Some(r), Some(to)) = (&mut f.search_relaxed, &fresh.filters.search_relaxed) { r.disabled = to.disabled }
+            }
             if merchant { f.trade.merchant_only = fresh.filters.trade.merchant_only }
             if currency { f.trade.currency = fresh.filters.trade.currency.clone() }
             if ticks && self.starts_ticked() {

@@ -304,9 +304,11 @@ impl Panel {
 
     // ---- its lines ----
 
+    /// A line that is on or off says what it could have rolled.
+    pub(crate) fn shows_ranges(&self, on: bool) -> bool { match self.kit.player().ranges { Ranges::Always => true, Ranges::Ticked => on, Ranges::Off => false } }
     fn tip_row(&mut self, l: &TipLine, f: Option<&StatFilter>, part: Part, alt: bool, window: &Window, cx: &mut Context<Self>) -> TipRow {
         let (on, not) = (f.is_some_and(|f| !f.disabled && !f.not), f.is_some_and(|f| f.not && !f.disabled));
-        let ranges = self.known_by_name() || match self.kit.player().ranges { Ranges::Always => true, Ranges::Ticked => on || not, Ranges::Off => false };
+        let ranges = self.known_by_name() || self.shows_ranges(on || not);
         let words = match &l.words {
             Words::Prop { label, value, dps, key } => {
                 let mut out = vec![span(format!("{label}: "), LINE_FACE, if not { BAD_FG } else { name_ink(key) })];
@@ -358,7 +360,7 @@ impl Panel {
         });
         TipRow {
             tier, wing, id, words, on, not, any: false, nums, exact: false, before: None, after: None, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
-            tags: skill_picture(l, part).into_iter().chain(kind::orb_of(l.kind, l.vaal).map(|orb| (20., self.gave(orb, f.map_or_else(|| match &l.words { Words::Line(t) => t.clone(), _ => String::new() }, |f| f.id.0.to_string()), 20.)))).chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
+            tags: skill_picture(l, part, self.line_high()).into_iter().chain(kind::orb_of(l.kind, l.vaal).map(|orb| (20., self.gave(orb, f.map_or_else(|| match &l.words { Words::Line(t) => t.clone(), _ => String::new() }, |f| f.id.0.to_string()), self.line_high().min(20.))))).chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: None,
             named: f.filter(|f| self.map_row(f.id).is_none() && f.hidden.is_none()).filter(|f| super::row::named_item(f).is_some() || l.adds.is_none() && self.has_tiers(f)).cloned(),
@@ -385,7 +387,7 @@ impl Panel {
                 .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.turn_catalyst(cx) })).into_any_element()));
         }
         if part == Part::Enchants && let Some(art) = self.extras.rune_art.get(&id) {
-            let picture = div().marked(key("tip-rune")).size(px(20.)).flex_none().child(item_picture(art, 20.));
+            let picture = div().marked(key("tip-rune")).size(px(self.line_high().min(20.))).flex_none().child(item_picture(art, self.line_high().min(20.)));
             let picture = match self.extras.rune_names.get(&id).and_then(|n| n.first()) { Some(n) => self.names_item(picture, n.clone()), None => picture };
             out.push((20., picture.into_any_element()));
         }
@@ -698,10 +700,10 @@ impl Panel {
     }
 }
 /// The skill's own picture at the left of its line, as the runes have theirs.
-fn skill_picture(l: &TipLine, part: Part) -> Option<Tag> {
+fn skill_picture(l: &TipLine, part: Part, size: f32) -> Option<Tag> {
     let Words::Line(t) = &l.words else { return None };
     let icon = (part == Part::Skills).then(|| super::item_tip::gem::skill_icon(look::tooltip::skill_name(t))).flatten()?;
-    Some((22., div().debug_selector(|| "tip-skill".into()).size(px(22.)).flex_none().child(picture(&icon, 22.)).into_any_element()))
+    Some((size, div().debug_selector(|| "tip-skill".into()).size(px(size)).flex_none().child(picture(&icon, size)).into_any_element()))
 }
 fn small_line(id: &'static str) -> gpui::Stateful<gpui::Div> {
     div().marked(id).h(px(20.)).flex().justify_center().items_center().gap(px(5.)).label(px(11.5)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD_HI))

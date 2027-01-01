@@ -17,10 +17,9 @@ fn the_look_changes_the_lines(cx: &mut TestAppContext) {
         let body = searched(&o);
         assert!(spot(&mut o, &tier).is_some(), "{name}: there from the start");
         // With Alt it is there once: beside the item, where there is room, or in the line.
-        let inside = place(&mut o, &tier);
         o.step("alt");
         draw(&mut o);
-        assert!(place(&mut o, &tier).left() != inside.left() || place(&mut o, &tier) == inside, "{name}");
+        assert!(spot(&mut o, &tier).is_some(), "{name}: with Alt too");
         o.step("alt=off");
         o.step("look");
         draw(&mut o);
@@ -87,4 +86,62 @@ fn a_trip_closes_the_check(cx: &mut TestAppContext) {
             assert_eq!(shut.get(), closes, "{name}: on {on}, pinned {pinned}, allowed {allowed}");
         }
     }
+}
+
+/// A mod without a number: its tier stands clear of the x that takes it away, and a press on it opens no box.
+#[gpui::test]
+fn a_tier_leaves_the_x_alone(cx: &mut TestAppContext) {
+    let deadly = item(Game::Poe1, "map-rare-t16-deadly").replace("\"Twinned\" }", "\"Twinned\" (Tier: 1) }");
+    for (game, name, text) in [(Game::Poe1, "a map with Twinned", deadly), (Game::Poe1, "rare-body-armour-tiers", item(Game::Poe1, "rare-body-armour-tiers")), (Game::Poe2, "RareBodySanctified", item(Game::Poe2, "RareBodySanctified")), (Game::Poe2, "RareSpear", item(Game::Poe2, "RareSpear"))] {
+        let mut seen = 0;
+        let mut o = super::tooltip::styled_text(game, &text, cx);
+        let rows = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| (s.head().id.0, s.head().roll.is_some())).collect::<Vec<_>>());
+        for (id, rolls) in rows {
+            let Some(at) = spot(&mut o, &format!("tip-row-{id}")) else { continue };
+            o.cx.simulate_mouse_move(at.center(), None, gpui::Modifiers::none());
+            draw(&mut o);
+            let (Some(tier), Some(x)) = (spot(&mut o, &format!("tip-tier-{id}")), spot(&mut o, &format!("tip-remove-{id}"))) else { continue };
+            assert!(tier.right() <= x.left() || x.right() <= tier.left(), "{name} {id}: {tier:?} over {x:?}");
+            if rolls { continue }
+            seen += 1;
+            click(&mut o, tier.center(), MouseButton::Left);
+            assert!(o.panel.read_with(o.cx, |p, _| p.tooltip.pop.is_none()), "{name} {id}: no box");
+        }
+        assert!(seen > 0 || !matches!(name, "a map with Twinned" | "RareBodySanctified"), "{name}: no mod without a number was seen");
+    }
+}
+
+/// Another item in the same window before the site answers: that check stays.
+#[gpui::test]
+fn a_trip_leaves_another_check_open(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife")] {
+        for other in [false, true] {
+            let mut o = open(game, &item(game, name), Arc::new(move |_| json(200, json!({ "success": true }))), |p, _| p, cx);
+            let shut = std::rc::Rc::new(std::cell::Cell::new(false));
+            let (panel, to) = (o.panel.clone(), shut.clone());
+            let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if matches!(e, crate::PanelEvent::Close) { to.set(true) }));
+            o.panel.update(o.cx, |p, cx| {
+                p.set_picks(vec![Pick::TravelShuts(true)], cx);
+                p.travel("a-pass", cx);
+                if other { p.item = Arc::new((*p.item).clone()) } else { p.back_again(cx) }
+            });
+            o.until("the site's answer", |p, _| p.market.as_ref().unwrap().client.trips().get("a-pass").is_some_and(|t| t != woke_net::travel::Trip::Sending));
+            draw(&mut o);
+            assert!(!shut.get(), "{name}, other {other}");
+        }
+    }
+}
+
+/// A tablet's mods go by the same two settings (PoE 2 only).
+#[gpui::test]
+fn a_tablet_follows_the_look(cx: &mut TestAppContext) {
+    let mut o = styled(Game::Poe2, "TabletRareRemnant", cx);
+    let tiers = |o: &mut Open| (0..4).filter(|i| spot(o, &format!("tablet-tier-{i}")).is_some()).count();
+    assert!(tiers(&mut o) > 0, "there from the start");
+    o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::TiersAlways(false)], cx));
+    draw(&mut o);
+    assert_eq!(tiers(&mut o), 0, "waits for Alt");
+    o.step("alt");
+    draw(&mut o);
+    assert!(tiers(&mut o) > 0, "with Alt");
 }

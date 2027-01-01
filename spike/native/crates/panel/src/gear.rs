@@ -4,7 +4,7 @@ use super::tooltip_bar::part;
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*, px};
 use woke_choices::{Pick, Ranges, Seller};
-use woke_price::filters::wanted::{Kind, Start};
+use woke_price::filters::wanted::{Fractured, Kind, Start};
 use woke_ui::parts::bits::switch;
 use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
@@ -81,12 +81,14 @@ impl Panel {
         let range = |name: &'static str, to: f64| -> One { (name, p.stat_range == to, Pick::Range(to)) };
         let start = |name: &'static str, to: Start| -> One { (name, p.start == to, Pick::Start(to)) };
         let tier = |name: &'static str, to: f64| -> One { (name, p.obvious.tier == to, Pick::Tier(to)) };
+        let fractured = |name: &'static str, to: Fractured| -> One { (name, p.fractured == to, Pick::Fractured(to)) };
         let who = |name: &'static str, to: Seller| -> One { (name, p.seller == to, Pick::Seller(to)) };
         body.child(head("Ticked at the start"))
             .child(row("Mods on rares", "", self.gear_of("start-on", vec![start("None", Start::Nothing), start("Obvious", Start::Obvious), start("Best 4", Start::Best)], cx)))
             .when(obvious, |d| d
                 .child(row("Counts as obvious from", "Elemental resistance and weapon DPS count at any roll", self.gear_of("tier", vec![tier("Tier 1", 1.), tier("Tier 2", 2.), tier("Tier 3", 3.)], cx)))
                 .child(div().flex().flex_wrap().gap(px(4.)).pt(px(3.)).pb(px(5.)).children(kinds)))
+            .child(row("Fractured mods", "Good: what this gear is bought for, at an obvious tier", self.gear_of("fractured-start", vec![fractured("Only good ones", Fractured::Good), fractured("Always", Fractured::Always), fractured("Never", Fractured::Never)], cx)))
             .child(row(if poe2 { "Corrupted, Sanctified" } else { "Corrupted" }, "Like mine: no corrupted ones, unless yours is", self.gear_of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Like mine", p.like_mine, Pick::LikeMine(true))], cx)))
             .child(head("Search"))
             .child(row("Rolls start at", "How far below yours still counts, inside its tier", self.gear_of("range", vec![range("Exact", 0.), range("10%", 10.), range("20%", 20.), range("Whole tier", 100.)], cx)))

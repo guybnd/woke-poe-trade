@@ -328,12 +328,13 @@ impl Panel {
     }
     /// The held mouse is at this place.
     pub(crate) fn drag_along(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let line_high = self.line_high();
         let Some(Drag::Along { id, end, grab, right, from, beside, track, reach, first, moved }) = &mut self.drag else { return };
         let at = at + gpui::point(*beside, px(0.));
         let (dx, dy) = (f32::from(at.x - from.x), f32::from(at.y - from.y));
         if !*moved && *grab != Grab::Slider {
             // Straight down or up, off the line: that marks them, as in the usual layout. A little askew it's still its number.
-            if *grab == Grab::Line && !*right && dy.abs() >= super::tooltip_line::LINE && dx.abs() < DRAG_FROM && let LineId::Row(row) = *id {
+            if *grab == Grab::Line && !*right && dy.abs() >= line_high && dx.abs() < DRAG_FROM && let LineId::Row(row) = *id {
                 self.drag = Some(Drag::Paint { first: row, last: row, on: false });
                 return cx.notify()
             }
