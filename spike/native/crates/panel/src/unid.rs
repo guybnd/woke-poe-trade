@@ -30,7 +30,13 @@ pub(crate) struct Picker {
     order: Option<Vec<String>>,
     late: bool,
     guess: Guess,
+    /// What can't drop is still being read, as right after the app starts.
+    unread: bool,
+    /// What was asked for meanwhile, done once the only one it can be is known.
+    asked: Option<Asked>,
 }
+#[derive(Clone, Copy)]
+pub(crate) enum Asked { Begin(/** wanted */ bool), Search }
 /// How long the tiles wait for the art and the prices. An answer after that marks its tile where it is.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
 
@@ -40,7 +46,7 @@ const TILE_WORDS: f32 = 32.;
 impl Kit {
     /// Off the drawing thread, after the first check can open. Without it nothing is ruled out.
     pub fn read_unid_rules(&self) {
-        if !self.data.is_poe2() { return }
+        if !self.data.is_poe2() || self.ruled_out.get().is_some() { return }
         let read = std::fs::read_to_string(self.files().join("poe2/uniques.json")).ok().and_then(|t| RuledOut::read(&t));
         if let Some(r) = read { let _ = self.ruled_out.set(r); }
     }
@@ -59,16 +65,49 @@ impl Panel {
     }
     /// Finds what an unidentified unique can be. The only one it can be is taken right away.
     pub fn with_unid(mut self, cx: &mut Context<Self>) -> Panel {
-        let Some(of) = resolve(&self.data, &self.item, self.kit.ruled_out.get()) else { return self };
+        // Once for both: the app reads it at the same time.
+        let out = self.kit.ruled_out.get();
+        let Some(of) = resolve(&self.data, &self.item, out) else { return self };
         let only = if of.fits.len() == 1 { Some(of.fits[0].clone()) } else { None };
-        self.unid = Some(Picker { of, made: None, open: false, rows: vec![], order: None, late: false, guess: Guess::None });
-        if only.is_none() { self.ask_art(cx) }
+        let unread = only.is_none() && self.data.is_poe2() && out.is_none();
+        self.unid = Some(Picker { of, made: None, open: false, rows: vec![], order: None, late: false, guess: Guess::None, unread, asked: None });
+        if unread { self.await_rules(cx) } else if only.is_none() { self.ask_art(cx) }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(HOLD).await;
             let _ = this.update(cx, |this, cx| { this.unid_late(); cx.notify() });
         }).detach();
         if let Some(one) = only { self.take_unique(one, false, cx); }
         self
+    }
+    /// The first check can open before what can't drop is read.
+    fn await_rules(&mut self, cx: &mut Context<Self>) {
+        let kit = self.kit.clone();
+        let read = cx.background_spawn(async move { kit.read_unid_rules() });
+        cx.spawn(async move |this, cx| {
+            read.await;
+            let _ = this.update(cx, |this, cx| this.rules_read(cx));
+        }).detach();
+    }
+    fn rules_read(&mut self, cx: &mut Context<Self>) {
+        // Picked by the player meanwhile.
+        let Some(u) = self.unid.as_mut().filter(|u| u.made.is_none()) else { return };
+        u.unread = false;
+        let asked = u.asked.take();
+        if let Some(of) = resolve(&self.data, &u.of.item, self.kit.ruled_out.get()) { u.of = of }
+        if let [one] = &u.of.fits[..] {
+            let one = one.clone();
+            if self.take_unique(one, false, cx) {
+                match asked { Some(Asked::Begin(wanted)) => self.begin_for(wanted, cx), Some(Asked::Search) => self.search(false, false, cx), None => {} }
+            }
+            return;
+        }
+        self.ask_art(cx);
+        self.unid_rows();
+        cx.notify();
+    }
+    /// Kept while it isn't known yet whether there is anything to pick. The first one says how the check was opened.
+    pub(crate) fn asked_early(&mut self, what: Asked) {
+        if let Some(u) = self.unid.as_mut().filter(|u| u.unread && u.made.is_none()) { u.asked.get_or_insert(what); }
     }
     /// Asks what the picture shows, on a thread of its own: it can take a download.
     fn ask_art(&mut self, cx: &mut Context<Self>) {
@@ -100,7 +139,8 @@ impl Panel {
         let Some(from) = self.unid.as_ref().map(|u| u.of.item.clone()) else { return false };
         let item = make_identified_unique(&self.data, unique, &from);
         let picker = self.unid.take().map(|u| Picker { made: Some(by_you), open: false, ..u });
-        if self.start_over(item, cx) { self.unid = picker; self.unid_rows(); return true }
+        let reprice = self.listed.reprice.clone();
+        if self.start_over(item, cx) { self.unid = picker; self.set_reprice(reprice); self.unid_rows(); return true }
         self.unid = picker.map(|u| Picker { made: None, ..u });
         false
     }
@@ -191,7 +231,7 @@ impl Panel {
         }
         let order = match &u.order {
             Some(o) => o.clone(),
-            None if u.late || (book.is_some() && u.guess != Guess::Reading) => { u.of.sort(&mut rows, |b| u.guess.is_best(&b.ref_name)); rows.iter().map(|r| r.0.ref_name.clone()).collect() }
+            None if !u.unread && (u.late || (book.is_some() && u.guess != Guess::Reading)) => { u.of.sort(&mut rows, |b| u.guess.is_best(&b.ref_name)); rows.iter().map(|r| r.0.ref_name.clone()).collect() }
             None => return,
         };
         rows.sort_by_key(|r| order.iter().position(|n| *n == r.0.ref_name));

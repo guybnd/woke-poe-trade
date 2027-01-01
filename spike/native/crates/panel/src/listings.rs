@@ -427,7 +427,8 @@ impl Panel {
         // A header number you emptied is off, though its box still has the keyboard. The one typed in goes first: its other end gives way.
         if let Some(id) = self.typed { self.left_box(id, cx) }
         for id in self.boxes.keys().copied().collect::<Vec<_>>() { self.left_box(id, cx) }
-        if self.asks_which() || self.answered_elsewhere(cx) { return }
+        if self.asks_which() { return if !bulk { self.asked_early(super::unid::Asked::Search) } }
+        if self.answered_elsewhere(cx) { return }
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
         let (columns, name) = (self.columns(), self.log_name());
         let (rows, query) = (stat_rows(self.stats(), self.data.is_poe2()), self.query_of(&body, &columns, fresh));
