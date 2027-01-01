@@ -1,0 +1,19 @@
+Item Class: Spears
+Rarity: Unique
+Grand Spear
+--------
+Physical Damage: 56-84
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.40
+--------
+Requires: 68 Strength, 109 (unmet) Dex
+--------
+Item Level: 84
+--------
+{ Implicit Modifier — Attack }
+25% increased Melee Strike Range with this weapon
+--------
+Grants Skill: Spear Throw
+Grants Skill: Level 19 Righteous Descent
+--------
+Unidentified

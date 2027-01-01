@@ -154,3 +154,43 @@ fn a_map_leaves_out_other_kinds_at_once() {
     assert_eq!(none(&q).as_array().unwrap().len(), 5);
     assert_eq!(q["filters"]["map_filters"]["filters"]["map_blighted"]["option"], "false");
 }
+
+/// What every copy of a unique has says nothing of this one: its base's implicit and skill start off, before it is identified and after.
+#[test]
+fn a_unique_starts_without_what_every_copy_has() {
+    let starts = |w: &'static World, text: &str, name: &str| {
+        let item = parse(&w.data, text).unwrap();
+        let item = if item.is_unidentified { woke_core::make_identified_unique(&w.data, w.data.items_by_ref(woke_core::Namespace::Unique, name).unwrap()[0].clone(), &item) } else { item };
+        let made = create_presets(&w.data, &w.tables, &item, &Options::new("Standard")).unwrap();
+        let preset = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
+        let rows: Vec<&StatFilter> = preset.stats.iter().map(|s| s.head()).filter(|r| r.hidden.is_none()).collect();
+        (rows.iter().filter(|r| r.fold == Some(Fold::Skill) || r.is_kind(woke_core::parser::modifiers::ModifierType::Implicit)).count(), rows.iter().filter(|r| !r.disabled).map(|r| r.stat_ref.clone()).collect::<Vec<_>>())
+    };
+    let (spear, belt, belt2) = (text("poe2/UnidentifiedGrandSpear.txt"), text("items/unique-mageblood-unid.txt"), text("poe2/UnidentifiedUnique.txt"));
+    // There to select, and off.
+    assert_eq!(starts(&TWO, &spear, "The Ordained"), (2, vec![]));
+    assert_eq!(starts(&TWO, &belt2, "Mageblood"), (1, vec![]));
+    assert_eq!(starts(&ONE, &belt, "Mageblood"), (1, vec![]));
+    let own = |w: &'static World, text: String, name: &str| starts(w, &text, name).1;
+    // Identified, its skill of level 19 is off too.
+    assert_eq!(own(&TWO, spear.replace("Grand Spear\n", "The Ordained\nGrand Spear\n").replace("Unidentified\n", "{ Unique Modifier }\n50% increased Elemental Damage\n"), "The Ordained"), Vec::<String>::new());
+    // What a Vaal Orb put there stays on, beside what the base has.
+    let vaal = own(&TWO, spear.replace("{ Implicit", "{ Corruption Enhancement }\n15% increased Attack Speed\n--------\n{ Implicit") + "--------\nCorrupted\n", "The Ordained");
+    assert_eq!(vaal, ["#% increased Attack Speed"]);
+    assert_eq!(own(&ONE, belt.replace("{ Implicit Modifier \u{2014} Attribute }\n+33(25-35) to Strength", "{ Corruption Implicit Modifier }\n6(6-8)% increased maximum Life") + "--------\nCorrupted\n", "Mageblood"), ["#% increased maximum Life"]);
+    // More charm slots than it has to have, and a skill only some copies have.
+    let slots = |n: u32| belt2.replace("20% of Flask Recovery applied Instantly", &format!("Has {n}(1-3) Charm Slots"));
+    assert_eq!(own(&TWO, slots(3), "Mageblood"), ["Has # Charm Slot"]);
+    assert_eq!(own(&TWO, slots(1), "Mageblood"), Vec::<String>::new());
+    assert_eq!(own(&TWO, text("poe2/UniqueVariantSceptre.txt"), ""), ["Grants Skill: Purity of Lightning"]);
+    // A tablet's uses left are its price.
+    for (name, rest) in [("The Grand Project\nIrradiated Tablet", "{ Unique Modifier }\n25% increased Quantity of Items found in Map"), ("Irradiated Tablet", "Unidentified")] {
+        let tablet = format!("Item Class: Tablet\nRarity: Unique\n{name}\n--------\nItem Level: 80\n--------\n{{ Implicit Modifier }}\nAdds Irradiated to a Map\n1 use remaining\n--------\n{rest}\n");
+        let item = parse(&TWO.data, &tablet).unwrap();
+        let made = create_presets(&TWO.data, &TWO.tables, &item, &Options::new("Standard")).unwrap();
+        let uses = made.presets[0].stats.iter().map(|s| s.head()).find(|r| look::order::is_uses_box(r)).expect(name);
+        assert!(!uses.disabled, "{name}");
+    }
+    let ring = "Item Class: Rings\nRarity: Unique\nTwo-Stone Ring\n--------\nItem Level: 80\n--------\n{ Implicit Modifier \u{2014} Elemental, Fire, Cold, Resistance }\n+14(12-16)% to Fire and Cold Resistances\n--------\nUnidentified\n";
+    assert_eq!(own(&ONE, ring.into(), "Precursor's Emblem"), ["+#% to Fire and Cold Resistances"]);
+}
