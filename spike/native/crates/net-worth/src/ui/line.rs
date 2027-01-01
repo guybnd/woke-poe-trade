@@ -118,7 +118,7 @@ fn lead(ui: &Ui, p: &Piece, i: usize) -> Vec<(String, Rgba)> {
     if let Some(m) = line_marks::map_of(&p.maps, x.at).filter(|_| !p.by_kind) { out.push((format!("{}{}", m.name, m.gain.map_or(String::new(), |g| format!(" · {} {unit}", words::signed(g)))), FG)) }
     if let Some((t, counts)) = sold_line(ui, &marks(&ui.s, &p.sold(i))) { out.push((t, if counts { GOLD } else { DIM })) }
     if let Some(c) = x.spent.filter(|s| *s != 0.) { out.push((format!("Purchase: {} {unit}, not counted as a loss", format_amount(c)), INFO)) }
-    if x.daily { out.push(("That day's last read".into(), DIM)) }
+    if x.daily { out.push(("That Day's Last Read".into(), DIM)) }
     out
 }
 /// The dearest of them first.
@@ -178,9 +178,9 @@ pub fn card(ui: &Ui, p: &Piece, i: usize, known: Option<&super::hold::Known>, sp
         let rate = g.and_then(|g| g.net_divine.filter(|d| *d != 0. && g.net_chaos != 0.).map(|d| g.net_chaos / d)).or(ui.s.divine).unwrap_or(1.);
         let field = spent.clone();
         div().flex().items_center().gap(px(6.)).num(XS).child("Spent").child(well(spent.read(cx).is_focused(w)).id("spent").w(px(64.)).h(px(20.)).flex().items_center().px(px(4.)).child(div().flex_1().min_w_0().child(spent.clone()))).child(ui.coin(13.))
-            .child(small("mark", "Mark as purchase").on_click(move |_, _, cx| { let n = field.read(cx).value().filter(|n| *n >= 0.); f.act(Do::Spend { at, mark, chaos: n.map(|n| n * rate) }); shut(cx) }))
+            .child(small("mark", "Mark as Purchase").on_click(move |_, _, cx| { let n = field.read(cx).value().filter(|n| *n >= 0.); f.act(Do::Spend { at, mark, chaos: n.map(|n| n * rate) }); shut(cx) }))
     });
-    let start = start.filter(|_| !x.daily).map(|go| { let at = x.at; let shut = shut.clone(); div().flex().child(small("run-from", "Start a run from here").on_click(move |_, w, cx| { go(at, w, cx); shut(cx) })) });
+    let start = start.filter(|_| !x.daily).map(|go| { let at = x.at; let shut = shut.clone(); div().flex().child(small("run-from", "Start a Run from Here").on_click(move |_, w, cx| { go(at, w, cx); shut(cx) })) });
     tip_frame().id("chart-card").border_1().border_color(GOLD).max_w(px(320.)).flex().flex_col().gap(px(3.)).on_click(|_, _, cx| cx.stop_propagation())
         .children(lead(ui, p, i).into_iter().enumerate().map(|(n, (t, ink))| div().num(if n == 0 { SM } else { XS }).when(n == 0, |d| d.font_weight(gpui::FontWeight::BOLD)).text_color(ink).child(t)))
         .children(rows).children((all.len() > MOST_SOLD).then(|| div().num(XS).text_color(DIM).child(format!("+{} more sold", all.len() - MOST_SOLD))))

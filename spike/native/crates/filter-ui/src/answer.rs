@@ -84,7 +84,7 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
         section, mode, says, fixed, layer: layer(c, cat, e, says == Mode::Always), normal_map, item_pct, sec_pct, base, mult, starts, stacks,
         worth: pile_worth(base * mult, r.full, n.min(r.full).max(1.), eff.from[1]),
         floor_at: if r.kind == "gold" { 0. } else { starts[0] * if poe2 { r.slots().sqrt() } else { r.slots() } },
-        off_who: if c.off_by.contains_key(cat.as_str()) { section } else if c.off_by.contains_key(kind.as_str()) { names::page_name(kind) } else { "All loot" },
+        off_who: if c.off_by.contains_key(cat.as_str()) { section } else if c.off_by.contains_key(kind.as_str()) { names::page_name(kind) } else { "All Loot" },
         faint: eff.faint() && !eff.forced_hidden(r), shown: 0, unsure: None, pile_step: 0, verdict: String::new(), why: String::new(), decides: String::new(), off, edit: ItemEdit::default(),
     };
     let dragging = drag.pct.is_some();
@@ -106,16 +106,16 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
         let reached = a.raw_step(a.worth);
         let counts = format!("Counts {}{}", text(a.worth), if mult != 1. || sec_pct != 100. { " with bias" } else { "" });
         let start = eff.start.is_some() && r.kind != "gold" && matches!(kind, Kind::Currency | Kind::Fragments);
-        if says == Mode::Off { "Always hide".into() } else if sec_hides { format!("{section}: Always hide") }
+        if says == Mode::Off { "Always Hide".into() } else if sec_hides { format!("{section}: Always Hide") }
         else if fixed.is_some() { if s > 0 { format!("Set step: {named} (no price can judge it)") } else { String::new() } }
         else if e.step.is_some() { if s > 0 { format!("Set to {named}") } else { String::new() } }
-        else if s > 0 && (reached == 0 || a.off.contains(&reached)) { format!("{}: at least {named}", if start { "League start" } else { "Always show" }) }
+        else if s > 0 && (reached == 0 || a.off.contains(&reached)) { format!("{}: at least {named}", if start { "League start" } else { "Always Show" }) }
         else if let Some((n, v)) = a.unsure.as_ref().filter(|_| s == 4) { format!("Can be {n} ({}), so Big at most", v.map_or("no price".into(), text)) }
         else if s > 0 { format!("{counts} → {named}") }
         else if a.pile_step > 0 { format!("{counts} → {}, which {} turns off", STEP_NAMES[a.pile_step as usize], a.off_who) }
         else if under_slider {
             let from = eff.map_from();
-            let what = if poe2 { "Waystones" } else { "Normal maps" };
+            let what = if poe2 { "Waystones" } else { "Normal Maps" };
             if from > 16 { format!("{what} are all hidden") } else { format!("{what} show from tier {from}") }
         }
         else if eff.forced_hidden(r) { "Hidden unless you turn it on".into() }
@@ -132,20 +132,20 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
     a.decides = if under_slider { format!("the {} slider", if poe2 { "Waystones" } else { "Maps" }) } else { match a.layer {
         Layer::Item => {
             let bits: Vec<String> = [
-                (says == Mode::Always && e.supply == Some(1.)).then(|| "Always show".into()), e.price.map(|v| format!("your {} price", text(v))), e.mult.map(|_| format!("your {}% bias", js::num(item_pct))),
-                e.step.map(|s| if s == 0 { "Always hide".into() } else { format!("set to {}", STEP_NAMES[s as usize]) }), e.min.map(|_| "Collecting".into()),
+                (says == Mode::Always && e.supply == Some(1.)).then(|| "Always Show".into()), e.price.map(|v| format!("your {} price", text(v))), e.mult.map(|_| format!("your {}% bias", js::num(item_pct))),
+                e.step.map(|s| if s == 0 { "Always Hide".into() } else { format!("set to {}", STEP_NAMES[s as usize]) }), e.min.map(|_| "Collecting".into()),
                 e.supply.filter(|n| *n > 1.).map(|n| format!("always from a stack of {}", js::num(n))), e.look.as_ref().map(|_| "a custom look".into()),
             ].into_iter().flatten().collect();
             format!("{} ({})", r.name, if bits.is_empty() { "your settings".into() } else { bits.join(", ") })
         }
         Layer::Section => {
             let bits: Vec<String> = [
-                match mode { Mode::Auto => None, Mode::Off => Some("Always hide".into()), Mode::Always => Some("Always show".into()) }, c.rulers.contains_key(cat.as_str()).then(|| "custom step prices".into()),
+                match mode { Mode::Auto => None, Mode::Off => Some("Always Hide".into()), Mode::Always => Some("Always Show".into()) }, c.rulers.contains_key(cat.as_str()).then(|| "custom step prices".into()),
                 c.bias.contains_key(cat.as_str()).then(|| format!("a {}% bias", js::num(sec_pct))), c.off_by.get(cat.as_str()).filter(|l| !l.is_empty()).map(|l| format!("{} off", step_names(l))),
             ].into_iter().flatten().collect();
             format!("{section} ({})", if bits.is_empty() { "custom settings".into() } else { bits.join(", ") })
         }
-        Layer::All => if s == 0 && !a.off.is_empty() { format!("{} ({} off)", a.off_who, step_names(&a.off)) } else { "All loot".into() },
+        Layer::All => if s == 0 && !a.off.is_empty() { format!("{} ({} off)", a.off_who, step_names(&a.off)) } else { "All Loot".into() },
     } };
     a.edit = edit;
     a

@@ -20,13 +20,13 @@ fn card(q: &QuestItem) -> Card {
     let mut acts: Vec<&str> = vec![];
     for a in q.ways.iter().filter_map(|w| w.act.as_deref()).filter(|a| !a.is_empty()) { if !acts.contains(&a) { acts.push(a) } }
     let sub = match &acts[..] {
-        [] => q.does.clone().unwrap_or("Quest item".into()),
+        [] => q.does.clone().unwrap_or("Quest Item".into()),
         [a, .., z] if acts.len() > 2 => format!("{a} to {z} · {} sources", q.ways.len()),
         acts => acts.join(", "),
     };
     let flavour = q.flavour.iter().filter(|f| !f.is_empty()).map(|f| f.split('\n').map(String::from).collect()).collect();
     let tip = Tip { own: Some(OwnTip { quest: true, art: q.art.clone(), sections: flavour, base: None }), ..Tip::of(&q.name) };
-    Card::new(format!("quest-item:{}", q.name), "Quest items", &q.name, sub, q.art.as_deref().unwrap_or("fas fa-scroll")).tip(tip.clone()).section(Section::tip(tip))
+    Card::new(format!("quest-item:{}", q.name), "Quest Items", &q.name, sub, q.art.as_deref().unwrap_or("fas fa-scroll")).tip(tip.clone()).section(Section::tip(tip))
         .sections(quest_sections(q).into_iter().map(|s| Section { label: s.label.map(String::from), rows: s.rows.into_iter().map(|(l, v)| Row::new(l).value(v)).collect(), text: s.text, ..Section::default() }))
-        .action(Action::copy("Copy name", &q.name))
+        .action(Action::copy("Copy Name", &q.name))
 }

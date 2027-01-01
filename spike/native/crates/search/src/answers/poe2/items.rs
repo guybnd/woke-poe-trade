@@ -37,9 +37,9 @@ pub const MARTIAL: [&str; 14] = ["Bow", "Claw", "Crossbow", "Dagger", "Flail", "
 pub const ARMOUR: [&str; 7] = ["Helmet", "Body Armour", "Boots", "Gloves", "Buckler", "Focus", "Shield"];
 fn category_label(c: &str) -> &str {
     match c {
-        "" => "Item", "SoulCore" => "Socketable", "MapFragment" => "Fragment", "PinnacleKey" => "Pinnacle key", "VaultKey" => "Reliquary key", "TowerAugment" => "Precursor tablet",
-        "MiscMapItem" => "Map item", "UncutSkillGem" => "Uncut gem", "BrequelFruit" => "Brequel fruit", "ExpeditionLogbook" => "Logbook", "TrapTool" => "Trap",
-        "MetaSkillGem" => "Meta gem", "Active Skill Gem" => "Skill gem", "Support Skill Gem" => "Support gem", c => c,
+        "" => "Item", "SoulCore" => "Socketable", "MapFragment" => "Fragment", "PinnacleKey" => "Pinnacle Key", "VaultKey" => "Reliquary Key", "TowerAugment" => "Precursor Tablet",
+        "MiscMapItem" => "Map Item", "UncutSkillGem" => "Uncut Gem", "BrequelFruit" => "Brequel Fruit", "ExpeditionLogbook" => "Logbook", "TrapTool" => "Trap",
+        "MetaSkillGem" => "Meta Gem", "Active Skill Gem" => "Skill Gem", "Support Skill Gem" => "Support Gem", c => c,
     }
 }
 
@@ -123,15 +123,15 @@ fn augment_line(text: &str, values: &[f64]) -> String {
 fn slot_label(categories: &[String]) -> String {
     let mut rest: Vec<&str> = categories.iter().map(|c| &**c).collect();
     let any: Vec<&str> = MARTIAL.into_iter().chain(["Staff", "Wand"]).chain(ARMOUR).chain(["Sceptre", "TrapTool"]).collect();
-    if same(&rest, &any) { return "Any gear".into() }
+    if same(&rest, &any) { return "Any Gear".into() }
     let mut parts: Vec<String> = vec![];
-    for (all, label) in [(&MARTIAL[..], "Martial weapons"), (&ARMOUR[..], "Armour")] {
+    for (all, label) in [(&MARTIAL[..], "Martial Weapons"), (&ARMOUR[..], "Armour")] {
         if all.iter().all(|c| rest.contains(c)) {
             parts.push(label.into());
             for c in all { if let Some(i) = rest.iter().position(|r| r == c) { rest.remove(i); } }
         }
     }
-    parts.extend(rest.iter().map(|c| match *c { "Body Armour" => "Body armours".into(), "Staff" => "Staves".into(), "Warstaff" => "Warstaves".into(), "Focus" => "Foci".into(), "TrapTool" => "Traps".into(), c => format!("{c}s") }));
+    parts.extend(rest.iter().map(|c| match *c { "Body Armour" => "Body Armours".into(), "Staff" => "Staves".into(), "Warstaff" => "Warstaves".into(), "Focus" => "Foci".into(), "TrapTool" => "Traps".into(), c => format!("{c}s") }));
     for p in parts.iter_mut().skip(1) { *p = p.to_lowercase() }
     match &parts[..] { [] => "Gear".into(), [one] => one.clone(), [most @ .., last] => format!("{} and {last}", most.join(", ")) }
 }
@@ -196,14 +196,14 @@ impl Read<'_> {
         let unique = self.wiki.uniques.get(&e.name).filter(|_| e.kind == Kind::Unique);
         let gem = self.texts.gems.get(&e.name).filter(|_| e.kind == Kind::Gem);
         let stack = self.texts.stack(&e.name).filter(|_| !matches!(e.kind, Kind::Unique | Kind::Gem));
-        if let Some(l) = unique.and_then(|u| u.level).filter(|l| *l != 0.) { facts.push(Row::new("Requires level").value(num(l))) }
+        if let Some(l) = unique.and_then(|u| u.level).filter(|l| *l != 0.) { facts.push(Row::new("Requires Level").value(num(l))) }
         let rows = |copies: &[ArmourInfo]| defences(copies).into_iter();
         let base = (e.kind == Kind::Base).then(|| pool::Facts::of(self.w));
         match e.kind {
             Kind::Unique => if let Some(b) = e.bases.first().and_then(|b| self.index.by_name.get(b)) { facts.extend(rows(&self.index.all[*b].armours).map(|(l, v)| Row::new(format!("Base {}", l.to_lowercase())).value(v))) },
             Kind::Base => {
                 facts.extend(rows(&e.armours).map(|(l, v)| Row::new(l).value(v)));
-                facts.extend(base.as_ref().and_then(|b| b.drops.get(&e.name)).map(|l| Row::new("Drops from item level").value(num(*l))));
+                facts.extend(base.as_ref().and_then(|b| b.drops.get(&e.name)).map(|l| Row::new("Drops from Item Level").value(num(*l))));
             }
             Kind::Waystone => facts.extend(e.tier.map(|t| Row::new("Tier").value(t.to_string()))),
             _ => {}
@@ -240,14 +240,14 @@ impl Read<'_> {
             if let Some(kind) = list.first().and_then(|b| kind_of_base(self.w, &mods, b)) { out.extend(rolled(&mods.rolls(&kind))) }
             let mut on: Vec<Row> = self.index.on.get(&e.name).into_iter().flatten().map(|u| Row::new(u).item(u).chaos(cx.prices.of_ns("UNIQUE", u))).collect();
             on.sort_by(|a, b| b.chaos.unwrap_or(-1.).total_cmp(&a.chaos.unwrap_or(-1.)).then_with(|| locale_cmp(&a.label, &b.label)));
-            if !on.is_empty() { out.push(Section::rows(on).label("Uniques on this base")) }
+            if !on.is_empty() { out.push(Section::rows(on).label("Uniques on This Base")) }
         }
         let kind = kind_line(e, &self.index);
         let icon = if gear::is_web(&e.icon) || e.icon.starts_with('/') { &e.icon } else { e.kind.icon() };
         let item = CardItem { name: e.name.clone(), namespace: e.ns.as_str().into(), trade: self.trade(e), wiki: wiki_page(&e.name), db: db_page(true, &page_name(&e.name)), db_name: "poe2db".into() };
         let can_check = self.w.data.items_by_ref(e.ns, &e.name).is_some_and(|l| l.first().is_some_and(|i| woke_net::related::made::can_make(i, true)));
         let card = Card::new(e.id(), e.kind.group(), &e.name, chaos.map_or(kind.clone(), |c| format!("{kind} · {}", cx.rates.price(c))), icon).tip(Tip::of(&e.name)).sections(out)
-            .action(if can_check { Action::new("Price check", Does::CheckItem { name: e.name.clone(), namespace: e.ns.as_str().into() }) } else { Action::url("Trade site", item.trade.clone().unwrap_or_default()) });
+            .action(if can_check { Action::new("Price Check", Does::CheckItem { name: e.name.clone(), namespace: e.ns.as_str().into() }) } else { Action::url("Trade Site", item.trade.clone().unwrap_or_default()) });
         Card { item: Some(item), ..card }
     }
     /// The trade site's page for it; none without a league.
@@ -270,7 +270,7 @@ fn unique_facts(u: &Poe2Unique) -> Vec<Section> {
     out.extend(u.variants.iter().map(|v| Section::text(lines(v)).label(format!("On {}", v.base.as_deref().unwrap_or("")))));
     let from = u.drop.as_deref().filter(|d| !d.is_empty());
     let drops = if u.removed { Some("Not in the game now.") } else if u.no_drop { Some(from.unwrap_or("Doesn't drop.")) } else { from.filter(|_| u.restricted) };
-    out.extend(drops.map(|d| Section::line(d).label("Where it drops")));
+    out.extend(drops.map(|d| Section::line(d).label("Where It Drops")));
     out
 }
 
@@ -288,7 +288,7 @@ fn rolled(mods: &[Mod]) -> Vec<Section> {
         let mut best: Vec<(i64, &Mod, &Vec<&Mod>)> = all.iter().filter_map(|(weight, all)| Some((*weight, *all.iter().min_by_key(|m| m.tier)?, all))).collect();
         best.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| locale_cmp(a.1.text, b.1.text)));
         let rows: Vec<TableRow> = best.into_iter().map(|(_, top, all)| TableRow { ladder: ladder(all), ..TableRow::new(vec![top.text.replace('\n', " / ").into(), top.tiers.to_string().into(), top.level.to_string().into()]) }).collect();
-        (!rows.is_empty()).then(|| Section::table(Table::new(&["Best tier", "Tiers", "Item level"], rows)).label(side.plural()))
+        (!rows.is_empty()).then(|| Section::table(Table::new(&["Best Tier", "Tiers", "Item Level"], rows)).label(side.plural()))
     }).collect()
 }
 /// Every tier of a mod, the best first.
@@ -313,7 +313,7 @@ fn source(name: &str, gem: &Gem, cx: &Cx) -> Option<Card> {
     let lowest = rows[0].chaos.unwrap_or(f64::INFINITY);
     rows.extend(uncut.cheapest(tier, cx).filter(|c| c.0 != tier && c.1 < lowest).map(|c| row(c.0, "cheapest")));
     let from = if gem.class == "support" { "Uncut gems drop anywhere." } else { "Uncut gems drop anywhere, at a level that follows the area level; the gem starts at that level." };
-    Some(Card::new(format!("poe2:gem-source:{name}"), "Where to get gems", format!("Where to get {name}"), format!("{}, level {tier}+", uncut.name), "fas fa-gem").title(name).tip(Tip::of(name))
+    Some(Card::new(format!("poe2:gem-source:{name}"), "Where to Get Gems", format!("Where to Get {name}"), format!("{}, level {tier}+", uncut.name), "fas fa-gem").title(name).tip(Tip::of(name))
         .section(Section::text(vec![format!("Engrave it with an {} of level {tier} or higher.", uncut.name), from.into()])).section(Section::rows(rows))
         .action(Action::url("poe2wiki", wiki_page(name))))
 }

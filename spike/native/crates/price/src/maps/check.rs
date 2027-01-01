@@ -207,7 +207,7 @@ pub fn check(data: &GameData, item: &ParsedItem, set: &MapMods) -> MapCheck {
     let good = mods.iter().filter(|m| m.rating == Rating::Good).count();
     let props = [
         ("Drops", item.area_atlas_drops), ("Quant", item.area_item_quantity), ("Rarity", item.area_item_rarity), ("Pack", item.area_pack_size),
-        ("Currency", item.map_more_currency), ("Threads", item.map_more_threads), ("Maps", item.map_more_maps), ("Div cards", item.map_more_div_cards),
+        ("Currency", item.map_more_currency), ("Threads", item.map_more_threads), ("Maps", item.map_more_maps), ("Div Cards", item.map_more_div_cards),
     ];
     MapCheck {
         mode,

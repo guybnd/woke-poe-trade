@@ -147,8 +147,8 @@ impl Panel {
                 rows
             }, cx))
             .child(div().pt(px(7.)).border_t_1().border_color(LINE).flex().items_center().justify_between()
-                .child(div().placed("all-settings").debug_selector(|| "all-settings".into()).cursor_pointer().text_color(ACCENT).hover(|s| s.text_color(GOLD_HI)).child("All price check settings").on_click(cx.listener(|this, _, _, cx| { this.frame.shut(); cx.emit(PanelEvent::AllSettings); cx.notify() })))
-                .child(div().placed("gear-defaults").debug_selector(|| "gear-defaults".into()).cursor_pointer().text_color(DIM).hover(|s| s.text_color(GOLD_HI)).child("Back to the defaults").on_click(cx.listener(|this, _, _, cx| this.set_picks(Pick::defaults(), cx)))))
+                .child(div().placed("all-settings").debug_selector(|| "all-settings".into()).cursor_pointer().text_color(ACCENT).hover(|s| s.text_color(GOLD_HI)).child("All Price Check Settings").on_click(cx.listener(|this, _, _, cx| { this.frame.shut(); cx.emit(PanelEvent::AllSettings); cx.notify() })))
+                .child(div().placed("gear-defaults").debug_selector(|| "gear-defaults".into()).cursor_pointer().text_color(DIM).hover(|s| s.text_color(GOLD_HI)).child("Back to the Defaults").on_click(cx.listener(|this, _, _, cx| this.set_picks(Pick::defaults(), cx)))))
     }
     /// Only what can't be seen in the window: keys, and what the mouse does with one.
     fn gear_tips(&self, body: Div) -> Div {
@@ -158,11 +158,11 @@ impl Panel {
         let say = |keys: Vec<Div>, what: &'static str| div().flex().items_center().gap(px(10.)).py(px(4.)).child(div().w(px(118.)).flex().flex_none().gap(px(3.)).children(keys)).child(div().flex_1().min_w_0().text_color(FG).child(what));
         let with = |key: &'static str, m: Div| vec![key_cap(key), m];
         let [none, best] = self.kit.player().tick_keys;
-        body.child(head("On a modifier"))
+        body.child(head("On a Modifier"))
             .child(say(with("Ctrl", mouse(Act::Click, "Click")), "Search only this modifier"))
             .child(say(with("Alt", mouse(Act::Click, "Click")), "Remove modifier"))
             .child(say(vec![mouse(Act::Right, "Right-click")], "Always select, or never"))
-            .child(head("On all of them"))
+            .child(head("On All of Them"))
             .children(none.map(|k| say(caps(&k), "Deselect all"))).children(best.map(|k| say(caps(&k), "Select the best")))
             .child(say(with("Alt", mouse(Act::Wheel, "Wheel")), "Widen or narrow the rolls"))
             // A pinned check leaves the keyboard to the game.

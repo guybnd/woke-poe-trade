@@ -219,12 +219,12 @@ fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
         let top = div().flex().flex_col().gap(px(5.)).px(px(6.)).pt(px(4.)).pb(px(6.)).border_b_1().border_color(LINE).child(line(&title))
             .when(tiers.len() > 1, |d| d.child(div().flex().items_start().gap(px(6.)).child(small("Tier:")).child(chips.flex_1())));
         let mut all = vec![];
-        if swaps { let me = u.me.clone(); all.push(entry("Replace with…", on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.replace_with(at, cx)); })).sign('\u{f362}').into()) }
-        all.push(entry("Remove it", act(ModEdit::Remove)).sign('\u{f00d}').into());
-        if locks { all.push(entry(if fractured { "Remove fracture" } else { "Fracture" }, act(ModEdit::Fracture)).sign(if fractured { '\u{f09c}' } else { '\u{f023}' }).into()) }
+        if swaps { let me = u.me.clone(); all.push(entry("Replace With…", on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.replace_with(at, cx)); })).sign('\u{f362}').into()) }
+        all.push(entry("Remove It", act(ModEdit::Remove)).sign('\u{f00d}').into());
+        if locks { all.push(entry(if fractured { "Remove Fracture" } else { "Fracture" }, act(ModEdit::Fracture)).sign(if fractured { '\u{f09c}' } else { '\u{f023}' }).into()) }
         if turns {
-            all.push(entry("Reroll its numbers", act(ModEdit::Reroll)).sign('\u{f522}').into());
-            all.push(entry("Best roll of its tier", act(ModEdit::Best)).sign('\u{f005}').into());
+            all.push(entry("Reroll Its Numbers", act(ModEdit::Reroll)).sign('\u{f522}').into());
+            all.push(entry("Best Roll of Its Tier", act(ModEdit::Best)).sign('\u{f005}').into());
         }
         menu_under(Some(top.into_any_element()), &inner, all)
     }));

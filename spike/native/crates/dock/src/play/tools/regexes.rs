@@ -34,9 +34,9 @@ impl Tool for Regexes {
         let all = entries(w);
         let show = !all.is_empty() && w.zone.at_home() && w.settings.borrow().widget_on(KIND);
         let keyed = all.iter().any(|e| e.key.is_some());
-        let mut menu: Vec<Choice> = first(all).into_iter().take(3).map(|e| Choice::new(format!("Search stash: {}", e.name), "fas fa-search", "search").arg(e.text)).collect();
-        if keyed { menu.push(Choice::new("Entry hotkeys", "far fa-keyboard", "keys").checked(keys_on(w))) }
-        Look { wm_id: Some(super::window(w, KIND)), menu, ..Look::of(w.facts, "regex-library", "Regex library", show) }
+        let mut menu: Vec<Choice> = first(all).into_iter().take(3).map(|e| Choice::new(format!("Search Stash: {}", e.name), "fas fa-search", "search").arg(e.text)).collect();
+        if keyed { menu.push(Choice::new("Entry Hotkeys", "far fa-keyboard", "keys").checked(keys_on(w))) }
+        Look { wm_id: Some(super::window(w, KIND)), menu, ..Look::of(w.facts, "regex-library", "Regex Library", show) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let on = keys_on(w);

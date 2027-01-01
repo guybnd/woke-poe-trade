@@ -13,9 +13,9 @@ pub struct Choice<T: 'static> { pub value: T, pub label: &'static str, pub says:
 
 /// What a section can do with its items (SECTION_MODES).
 pub const MODES: [Choice<Mode>; 3] = [
-    Choice { value: Mode::Off, label: "Always hide", says: "Hidden in maps (area level 68+).", ink: DOWN, sign: '\u{f070}' },
-    Choice { value: Mode::Auto, label: "By price estimate", says: "Its price × stack picks the step.", ink: GOLD, sign: '\u{f51e}' },
-    Choice { value: Mode::Always, label: "Always show", says: "Shows as at least Small, whatever the price.", ink: UP, sign: '\u{f06e}' },
+    Choice { value: Mode::Off, label: "Always Hide", says: "Hidden in maps (area level 68+).", ink: DOWN, sign: '\u{f070}' },
+    Choice { value: Mode::Auto, label: "By Price Estimate", says: "Its price × stack picks the step.", ink: GOLD, sign: '\u{f51e}' },
+    Choice { value: Mode::Always, label: "Always Show", says: "Shows as at least Small, whatever the price.", ink: UP, sign: '\u{f06e}' },
 ];
 
 /// `now` None: its items differ. `moved`: not on its own default.

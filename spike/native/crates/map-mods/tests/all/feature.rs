@@ -200,7 +200,7 @@ fn what_the_window_changes() {
     p.until("trade", |_| p.app.did.lock().unwrap().iter().any(|d| d.starts_with("link https://www.pathofexile.com/trade/search/Mirage?q=") && d.contains("securable")));
     // The Regex library, made by the first save.
     let text = p.h.state().unwrap().search(List::Maps).unwrap().text.clone();
-    for (n, words) in [(1, "Saved to the Regex library"), (2, "Already in the Regex library")] {
+    for (n, words) in [(1, "Saved to the Regex Library"), (2, "Already in the Regex Library")] {
         p.h.act(Do::Save { name: "Maps: Main".into(), text: text.clone(), folder: "Maps" });
         let s = p.until("note", |s| s.note.as_ref().is_some_and(|x| x.n == n));
         assert_eq!(s.note.as_ref().unwrap().text, words);

@@ -77,8 +77,8 @@ impl Tool for TradesIcon {
         let mut menu = vec![];
         // Sends one chat line, from this click.
         if let Some((o, name)) = s.cards.first().and_then(|c| Some((&s.offers[c.picked].offer, card::verb(c.next?)))) { menu.push(Choice::new(format!("{name} {}", o.who), "fas fa-reply", "step").arg(format!("{name} {}", o.id))) }
-        menu.push(Choice { disabled: open == 0, ..Choice::new(if open > 1 { format!("Clear all {open} offers") } else { "Clear the offer".into() }, "fas fa-broom", "clear") });
-        menu.push(Choice::new("Sound on new offers", "fas fa-volume-up", "ping").checked(pings(w)));
+        menu.push(Choice { disabled: open == 0, ..Choice::new(if open > 1 { format!("Clear All {open} Offers") } else { "Clear the Offer".into() }, "fas fa-broom", "clear") });
+        menu.push(Choice::new("Sound on New Offers", "fas fa-volume-up", "ping").checked(pings(w)));
         Look {
             badge: if s.unseen { Some("!".into()) } else { (s.count > 0).then(|| s.count.to_string()) },
             tone: if s.unseen { Tone::Warn } else if s.here { Tone::Up } else { Tone::Accent },

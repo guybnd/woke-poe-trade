@@ -58,7 +58,7 @@ impl Focusable for MechanicsWindow { fn focus_handle(&self, _: &gpui::App) -> Fo
 
 impl Body for MechanicsWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "League mechanics", picture: Some("/images/delve.png"), width: 640., tall: Tall::Px(520.), least: (520., 260.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "League Mechanics", picture: Some("/images/delve.png"), width: 640., tall: Tall::Px(520.), least: (520., 260.) } }
     fn first(_: bool) -> Value {
         json!({
             "wmFlags": ["invisible-on-blur"], "wmTitle": "League mechanics", "anchor": { "pos": "tl", "x": 10, "y": 8 },
@@ -93,7 +93,7 @@ impl Body for MechanicsWindow {
 impl MechanicsWindow {
     pub fn new(of: Handle<Mechanics>, at: At, w: &mut Window, cx: &mut Context<Self>) -> Self {
         follow(&of, cx);
-        let query = cx.new(|cx| Field::new("Search rewards", w, cx));
+        let query = cx.new(|cx| Field::new("Search Rewards", w, cx));
         let _heard = cx.subscribe(&query, |_, _, e, cx| if matches!(e, FieldEvent::Changed) { cx.notify() });
         // Research pays most, so it's looked at most.
         MechanicsWindow { of, at, focus: cx.focus_handle(), now: Arc::default(), in_sight: false, last: String::new(), division: 2, board: false, query, met: crate::betrayal::members().next().unwrap_or_default().into(), scroll: Default::default(), across: Default::default(), to: None, _heard }
@@ -140,7 +140,7 @@ impl MechanicsWindow {
             groups: v.groups.iter().collect(), loaded: self.now.prices_at.is_some(), money: self.money(), set: art(self.now.poe2), popups: &self.at.popups, top: None,
             pick: Some(on(move |kind, _, _| me.act(Do::Kind(kind)))),
         };
-        let chip = (!v.groups.is_empty()).then(|| div().flex().flex_none().px(PAD).pt(px(8.)).pb(px(4.)).child(chip_button("skip-thin", skip).child(icon('\u{f06a}', XS)).child("Skip low confidence")
+        let chip = (!v.groups.is_empty()).then(|| div().flex().flex_none().px(PAD).pt(px(8.)).pb(px(4.)).child(chip_button("skip-thin", skip).child(icon('\u{f06a}', XS)).child("Skip Low Confidence")
             .tooltip(tip(skip_thin_title(self.now.poe2))).on_click(cx.listener(move |this, _, _, _| this.edit(Edit::SkipThin(!skip))))).into_any_element());
         chip.into_iter().chain(list.show()).collect()
     }
@@ -161,7 +161,7 @@ impl MechanicsWindow {
         // Nothing worth saying about it: no heading either.
         if v.of.tips.is_empty() { return out }
         let open = self.now.prefs.tips;
-        let head = group_fold("Rules of thumb", set, open).pr(px(18.)).placed("tips").folds(open).cursor_pointer().reach().child(count(v.of.tips.len()))
+        let head = group_fold("Rules of Thumb", set, open).pr(px(18.)).placed("tips").folds(open).cursor_pointer().reach().child(count(v.of.tips.len()))
             // To go when WOKEPOET-156 rewrites the guide for 3.30.
             .when(!self.now.poe2, |d| d.child(chip(false).id("guide-version").relative().text_color(WARN).border_color(WARN.alpha(0.45)).child("3.29").tooltip(tip("Written for 3.29: many mechanics change in 3.30, and this guide is being updated."))))
             .on_click(cx.listener(move |this, _, _, _| this.edit(Edit::Tips(!open))));

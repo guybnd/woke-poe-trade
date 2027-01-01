@@ -18,7 +18,7 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
-const HELP: &str = "Pick what to search for, then press **Search**.\n- **Has**: the map has this mod.\n- **Not**: the map doesn't have this mod.\n- **Any**: ignores this mod.\n\n**Numbers** are minimums. Drag, type or [[Scroll]] to change one.\n\nThe badge and dots show your **Map mods** ratings.";
+const HELP: &str = "Pick what to search for, then press **Search**.\n- **Has**: the map has this mod.\n- **Not**: the map doesn't have this mod.\n- **Any**: ignores this mod.\n\n**Numbers** are minimums. Drag, type or [[Scroll]] to change one.\n\nThe badge and dots show your **Map Mods** ratings.";
 pub(crate) const PLAIN_MAP: &str = "maps/normal.png";
 
 
@@ -61,7 +61,7 @@ impl Panel {
         let open = self.mods_open();
         let tone = verdict_colour(f.tone);
         let head = div().placed("map-head").flex().items_center().gap(px(8.)).cursor_pointer()
-            .child(div().flex_none().label(SM).text_color(GOLD).child("Trade search")).child(div().flex_1())
+            .child(div().flex_none().label(SM).text_color(GOLD).child("Trade Search")).child(div().flex_1())
             .when(!f.headline.is_empty(), |d| d.child(div().min_w_0().truncate().font_weight(FontWeight::MEDIUM).when_some(tone, |d, t| d.text_color(t)).child(f.headline)))
             .child(div().flex_none().px(px(6.)).py(px(1.)).rounded(px(2.)).text_size(XS).line_height(px(15.)).semibold().map(|d| match tone { Some(t) => d.bg(t).text_color(ON_ACCENT), None => d.bg(HIGH).text_color(DIM) }).child(f.badge))
             .when_some(f.juice, |d, j| d.child(div().text_size(XS).text_color(DIM).child("Juice")).child(div().num(MD).semibold().text_color(ACCENT).child(woke_price::maps::num(j))))
@@ -83,7 +83,7 @@ impl Panel {
             zone = zone.child(list.child(self.add_part(window, cx)));
         } else {
             zone = zone.child(div().placed("unfold").mt(px(4.)).py(px(3.)).flex().items_center().justify_center().gap(px(6.)).text_size(SM).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).cursor_pointer()
-                .hover(|s| s.bg(CHIP_GROUND)).child(icon('\u{f078}', XS).text_color(ACCENT)).child("Show the map mods")
+                .hover(|s| s.bg(CHIP_GROUND)).child(icon('\u{f078}', XS).text_color(ACCENT)).child("Show the Map Mods")
                 .when(!f.rows.is_empty(), |d| d.child(div().text_color(DIM).child(f.rows.len().to_string())))
                 .on_click(cx.listener(|this, _, _, cx| this.open_mods(true, cx))));
         }
@@ -155,7 +155,7 @@ impl Panel {
         out
     }
     fn plain_row(&self, f: &strip::Facts, cx: &mut Context<Self>) -> AnyElement {
-        div().flex().justify_end().child(tool("base-map", f.base_only).tooltip(tip(f.base_title)).child(picture(PLAIN_MAP, 16.)).child("Plain map")
+        div().flex().justify_end().child(tool("base-map", f.base_only).tooltip(tip(f.base_title)).child(picture(PLAIN_MAP, 16.)).child("Plain Map")
             .on_click(cx.listener(|this, _, _, cx| this.strip_step(cx, |s, at| s.toggle_base(at))))).into_any_element()
     }
     fn pick_kind(&mut self, key: &str, cx: &mut Context<Self>) {
@@ -184,7 +184,7 @@ impl Panel {
             "Rarity" if self.data.is_poe2() => "maps/num-rarity2.png",
             "Drops" => "maps/num-drops.png", "Quant" => "maps/num-quant.png", "Rarity" => "maps/num-rarity.png", "Pack" => "maps/num-pack.png",
             "Currency" => "maps/num-currency.png", "Threads" => "maps/num-threads.png", "Maps" => "maps/num-maps.png", "Waystones" => "maps/num-waystones.png",
-            "Mon. rarity" => "maps/num-monsters.png", "Effect" => "maps/sign-effect.png", "Revives" => "maps/num-revives.png", _ => "maps/num-cards.png",
+            "Mon. Rarity" => "maps/num-monsters.png", "Effect" => "maps/sign-effect.png", "Revives" => "maps/num-revives.png", _ => "maps/num-cards.png",
         }, size)
     }
     fn map_tiles(&mut self, f: &strip::Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -277,7 +277,7 @@ impl Panel {
                 .on_click(cx.listener(move |this, _, _, cx| this.strip_step(cx, |s, at| s.set_state(at, id, state.next())))))
             .child(if r.rated { self.rate_chip_for(("rate", i), Rated::Map(r.matcher.clone()), r.rating, Some(profile), cx) } else { div().flex_none().w(px(37.4)).into_any_element() })
             .when(r.rare_only, |d| d.child(div().placed(("rare-only", i)).flex_none().tooltip(tip("Rare-only map mod")).child(picture("rareonly.png", 14.))))
-            .child(div().placed(("map-mod-text", i)).flex_1().min_w_0().text_color(colour).when(state == State::Not, |d| d.line_through()).tooltip(mod_tip("Map mod", &r.text, notes)).child(r.text.clone()))
+            .child(div().placed(("map-mod-text", i)).flex_1().min_w_0().text_color(colour).when(state == State::Not, |d| d.line_through()).tooltip(mod_tip("Map Mod", &r.text, notes)).child(r.text.clone()))
             .when_some(r.any_of.as_ref().zip(filter), |d, (a, id)| d.child(div().placed(("any-of", i)).flex().flex_none().items_center().gap(px(3.)).text_size(XS).text_color(if a.on { FG } else { DIM }).whitespace_nowrap().cursor(woke_ui::cursors::ROW)
                 .tooltip(tip(a.title.clone())).child(tick_box(a.on, px(12.)).when(a.on, |d| d.text_color(ACCENT))).child(format!("any {}", a.label))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.strip_step(cx, |s, at| s.toggle_any_of(at, id)) }))))

@@ -69,7 +69,7 @@ impl RegexWindow {
         if self.page.as_ref().is_some_and(|p| p.poe2 != self.at.poe2) { self.page = None }
         let p = self.page.as_ref()?;
         let ends = vec![
-            primary("site-save", "Save to library", true).gap(px(5.)).tooltip(tip(format!("Save the string {} has built to your Regex library", name(p.poe2)))).on_click(cx.listener(|this, _, w, cx| this.start_save(w, cx))).into_any_element(),
+            primary("site-save", "Save to Library", true).gap(px(5.)).tooltip(tip(format!("Save the string {} has built to your Regex Library", name(p.poe2)))).on_click(cx.listener(|this, _, w, cx| this.start_save(w, cx))).into_any_element(),
             icon_button("site-close", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| { this.page = None; cx.notify() })).into_any_element(),
         ];
         let form = p.saves.as_ref().map(|s| {

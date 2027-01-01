@@ -283,7 +283,7 @@ fn steps(p: &mut Play) {
     p.all.log_lines("a", &evening(p.poe2, now - 21 * MIN, 4, 9), |l| line_time(l), 5);
     p.all.log_lines("a", &[at(now, &area(id, level, 7)), at(now, name), at(now, "Sister Cassia: Watch out!"), at(now, ": Zed has been slain."), at(now, &area("HideoutFelled", 60, 1)), at(now, &area(if p.poe2 { "MapSump" } else { "MapWorldsDunes" }, level, 8))], |l| line_time(l), 6);
     p.until("tonight", |s, _| s.live.as_ref().is_some_and(|n| n.maps.len() == 6) && s.deaths.deaths.len() >= 6);
-    p.r.at("This session");
+    p.r.at("This Session");
     p.r.shot("tonight");
     // The map in the strip: its row, unfolded.
     let map = format!("map-{}", p.h.state().unwrap().live.as_ref().unwrap().maps[4].entered_at);
@@ -301,7 +301,7 @@ fn steps(p: &mut Play) {
     p.r.shot("rated");
     p.r.right("rate-0");
     p.r.shot("rate-menu");
-    p.r.click("Not rated");
+    p.r.click("Not Rated");
     p.until("not rated", |s, _| s.desk.mods.as_ref().unwrap().rated.iter().all(|r| r.rating == woke_price::maps::settings::Rating::Ok));
     let m = p.r.at("mod-0");
     p.r.hover(m.center());
@@ -322,8 +322,8 @@ fn steps(p: &mut Play) {
     p.r.at(&format!("Only {met}"));
     p.r.shot("filtered");
     p.r.click("history-filter");
-    p.r.click("All maps");
-    p.r.click("7 days");
+    p.r.click("All Maps");
+    p.r.click("7 Days");
     p.until("the range", |_, a| a.settings()["widgets"][0]["range"] == "7d" || a.settings()["widgets"][0]["poe2"]["range"] == "7d");
     p.r.key("shift-right");
     p.until("the range by key", |s, _| s.desk.range == woke_sessions::totals::Range::League);
@@ -419,7 +419,7 @@ fn steps(p: &mut Play) {
     p.r.click("Back to poe.ninja's price");
     p.kept("poe.ninja's", "one", |s| s["runs"][0]["loot"][1]["chaos"] == 9000);
     p.r.right("loot-0-1");
-    p.r.click("Leave out");
+    p.r.click("Leave Out");
     p.kept("left out", "one", |s| s["runs"][0]["loot"][1]["out"] == true);
     p.r.shot("left-out");
     // To another map, then its Undo finds it there.
@@ -454,7 +454,7 @@ fn steps(p: &mut Play) {
     p.r.click("tab-Sessions");
     p.r.click("row-0");
     p.r.right("run-0");
-    p.r.click("Leave out");
+    p.r.click("Leave Out");
     p.r.wait("again-Farming sessions");
     p.r.shot("fault");
     *p.app.fault.lock().unwrap() = None;

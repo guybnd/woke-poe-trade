@@ -73,7 +73,7 @@ impl Regexes {
         if all.iter().any(saves) { self.at_list(cx, |l| for c in &all { change::apply(l, c) }); }
         for c in all {
             match c {
-                Change::OwnOrder => self.say("Sorted by My order", None, cx),
+                Change::OwnOrder => self.say("Sorted by My Order", None, cx),
                 Change::Open(id) => self.search(id, cx),
                 Change::Remove(ids) => self.remove(&ids, cx),
                 Change::Note(text) => self.say(text, None, cx),

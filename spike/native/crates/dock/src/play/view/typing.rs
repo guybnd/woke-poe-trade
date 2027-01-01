@@ -135,7 +135,7 @@ mod tests {
         }
     }
     fn card(on: bool) -> Value {
-        json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked decks", "show": true, "icon": "fas fa-clone", "card": { "h": 20, "parts": [{ "k": "field", "r": [0, 0, 60, 18], "u": 4, "n": 0, "v": "12", "s": 13, "c": "#ffffffff", "num": true, "on": on }] } }] })
+        json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked Decks", "show": true, "icon": "fas fa-clone", "card": { "h": 20, "parts": [{ "k": "field", "r": [0, 0, 60, 18], "u": 4, "n": 0, "v": "12", "s": 13, "c": "#ffffffff", "num": true, "on": on }] } }] })
     }
     fn typed(game: Game, key: &str, cx: &mut TestAppContext) -> Vec<String> {
         cx.update(|cx| { woke_ui::text_input::bind_keys(cx); cx.bind_keys([gpui::KeyBinding::new("escape", Escape, Some("Overlay"))]) });
@@ -164,7 +164,7 @@ mod tests {
     struct Priced(Rc<RefCell<Vec<String>>>);
     impl super::super::super::Tool for Priced {
         fn id(&self) -> Id { "stacked-decks" }
-        fn look(&self, _: &super::super::super::World) -> Look { Look { show: true, title: "Stacked decks".into(), icon: "fas fa-clone".into(), card_width: 200., ..Look::default() } }
+        fn look(&self, _: &super::super::super::World) -> Look { Look { show: true, title: "Stacked Decks".into(), icon: "fas fa-clone".into(), card_width: 200., ..Look::default() } }
         fn card(&self, _: &super::super::super::World, ink: &Ink) -> AnyElement {
             let opens = ink.types("price:A", "12");
             match ink.box_of("price:A") { Some(f) => div().w(px(60.)).child(f).into_any_element(), None => div().placed("number").w(px(60.)).h(px(20.)).on_click(move |_, w, cx| opens(w, cx)).into_any_element() }

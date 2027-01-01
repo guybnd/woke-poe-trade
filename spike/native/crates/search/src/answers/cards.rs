@@ -78,7 +78,7 @@ fn set_card(name: &str, s: &Set, cx: &Cx) -> Card {
     let tip = Tip::of(name).kind(CARD);
     let each = cx.price(name);
     let set = each.map(|c| c * s.stack);
-    let mut rows = vec![Row::new(format!("1 card (set of {})", num(s.stack))).chaos(each).tip(tip.clone()).bulk(), Row::new(format!("Full set: {} cards", num(s.stack))).chaos(set)];
+    let mut rows = vec![Row::new(format!("1 card (set of {})", num(s.stack))).chaos(each).tip(tip.clone()).bulk(), Row::new(format!("Full Set: {} Cards", num(s.stack))).chaos(set)];
     let worth = s.reward.as_ref().filter(|r| r.priced).and_then(|r| Some(cx.price_of(&r.name, r.variant.as_deref())? * r.count));
     if let Some(r) = &s.reward {
         let row = Row::new(format!("Reward: {}", r.text));
@@ -92,7 +92,7 @@ fn set_card(name: &str, s: &Set, cx: &Cx) -> Card {
         rows.push(Row::new(&verdict).chaos(gain));
     }
     let sub = s.reward.as_ref().map_or_else(|| format!("Set of {}", num(s.stack)), |r| format!("{} × card → {}", num(s.stack), r.text));
-    Card::new(format!("card:{name}"), "Div card sets", format!("{name}: {}", small(&verdict)), sub, "fas fa-layer-group").title(name).tip(tip)
+    Card::new(format!("card:{name}"), "Div Card Sets", format!("{name}: {}", small(&verdict)), sub, "fas fa-layer-group").title(name).tip(tip)
         .section(Section::rows(rows)).section(Section::line("Prices are poe.ninja's. Card sets sell for a little more than single cards."))
         .actions(s.reward.as_ref().filter(|r| r.priced).map(|r| Action::search(format!("Look up {}", r.name), &r.name))).action(Action::url("poedb", db_page(false, name)))
 }
@@ -100,7 +100,7 @@ fn set_card(name: &str, s: &Set, cx: &Cx) -> Card {
 // ---- by map ----
 
 const SCRYING: &str = "woke-scrying";
-const GROUP: &str = "Div cards by map";
+const GROUP: &str = "Div Cards by Map";
 const SITE: &str = "https://divicards-site.pages.dev";
 
 pub fn by_map(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {

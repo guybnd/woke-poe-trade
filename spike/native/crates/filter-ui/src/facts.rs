@@ -278,7 +278,7 @@ pub fn price_tip(r: &Row, fixed: bool, eff: &Eff, rates: &Rates, now: f64) -> St
     debug_assert!(mode_of(eff, r) as u8 <= 2);
     if fixed { format!("No price: a filter can't see which implicit or mods it has, so it shows at a set step. {EDIT}") }
     else if r.kind == "gold" { "No price: the Gold ruler steps each pile by its size".into() }
-    else if r.own { "Your price".into() }
+    else if r.own { "Your Price".into() }
     else if r.none { if rates.poe2 { format!("No price now or last league: always shown. {EDIT}") } else { format!("No price now or last league: counts as {}. {EDIT}", one()) } }
     else if r.free { format!("No price on poe.ninja: counts as {}", one()) }
     else if let Some(why) = r.why { format!("{why}. {EDIT}") }
@@ -297,7 +297,7 @@ fn held_says(h: &Held, rates: &Rates, now: f64) -> String {
     if let Some(at) = h.snoozed { return format!("You said ask me later: poe.ninja says {live} now. It asks again on the Prices tab {} {}.", if same_day(at) { "at" } else { "tomorrow at" }, time_text(at)) }
     if h.kept { return format!("You kept it here: poe.ninja says {live} now. A price that moves it to other steps asks again.") }
     let lead = if h.doubt { format!("Held until the price proves real: poe.ninja says {live} now, from few listings or a 10x rise.") } else { format!("Held so its step doesn't flip: poe.ninja says {live} now.") };
-    let Some(since) = h.since else { return format!("{lead} It moves once the price clears the step's line by 20% (50% going down) for {}.", if h.doubt { "3 days" } else { "a day" }) };
+    let Some(since) = h.since else { return format!("{lead} It moves once the price clears the step's line by 20% (50% going down) for {}.", if h.doubt { "3 Days" } else { "a day" }) };
     let when = since + if h.doubt { DOUBT_MS } else { HOLD_MS };
     let at = if same_day(when) { format!("at {}", time_text(when)) } else if h.doubt { until_text(when).replacen(' ', " at ", 1) } else { format!("tomorrow at {}", time_text(when)) };
     format!("{lead} Past the step's line since {}: it moves {at} if it stays there.", time_text(since))

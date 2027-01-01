@@ -118,7 +118,7 @@ fn it_switches_in_town_only(cx: &mut TestAppContext) {
         assert_eq!(r.is(), (4, false));
         assert!(r.file() != first);
         let (text, back) = r.last();
-        assert_eq!((text.as_str(), back), (format!("Loot filter: Very strict, for area level {} maps.", top.1).as_str(), Some(Back { level: 1, paused: true })));
+        assert_eq!((text.as_str(), back), (format!("Loot Filter: Very Strict, for area level {} maps.", top.1).as_str(), Some(Back { level: 1, paused: true })));
         // The lab isn't a map: three low ones bring it down, whatever its level.
         for m in [low, lab, low, lab, low, lab, home] { r.go(m) }
         assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.area_level(), f.in_town())), (lab.1.into(), Some(true)));
@@ -147,7 +147,7 @@ fn it_waits_for_your_changes(cx: &mut TestAppContext) {
         r.act(|f, cx| f.edit(cx, |c| c.presets.currency.on = !c.presets.currency.on));
         r.go(top); r.go(town); r.wait(5); r.go(town); r.wait(5);
         assert_eq!((r.is().0, r.file() == saved), (1, true));
-        let waits = "Auto strictness wants Very strict, but waits until you save your changes.";
+        let waits = "Auto strictness wants Very Strict, but waits until you save your changes.";
         assert_eq!(r.said.borrow().iter().filter(|s| s.0 == waits).count(), 1);
         r.act(|f, cx| f.save(cx));
         r.go(town); r.wait(5);
@@ -187,11 +187,11 @@ fn the_game_is_told_only_when_you_say(cx: &mut TestAppContext) {
         r.go(top); r.go(town); r.wait(5);
         assert_eq!((r.is().0, r.sent.borrow().len()), (4, 1));
         assert!(r.last().0.ends_with("maps. Click its dock icon to use it."), "{}", r.last().0);
-        assert_eq!(reload(&r).unwrap().text, "Loot filter saved. The game still uses your old filter.");
+        assert_eq!(reload(&r).unwrap().text, "Loot Filter saved. The game still uses your old filter.");
         // One reminder in town.
         let before = r.said.borrow().len();
         for _ in 0..3 { r.go(town); r.wait(5) }
-        assert_eq!((r.said.borrow().len() - before, r.last().0.as_str()), (1, "Loot filter saved. Click its dock icon to use it."));
+        assert_eq!((r.said.borrow().len() - before, r.last().0.as_str()), (1, "Loot Filter saved. Click its dock icon to use it."));
         r.act(|f, cx| f.reload_now(cx));
         assert_eq!((r.sent.borrow().len(), reload(&r)), (2, None));
     });
@@ -214,7 +214,7 @@ fn a_new_file_shows_its_steps(cx: &mut TestAppContext) {
         assert_eq!((steps(&r), r.sent.borrow().len(), reload(&r).unwrap().new_file), (None, 0, true));
         // Known by now: a rebuild and a key's step only say how to use it. Save shows them again.
         r.act(|f, cx| assert!(f.rebuild_saved(cx)));
-        assert_eq!((steps(&r), r.last().0), (None, format!("Loot filter rebuilt with today's prices.{HINT}")));
+        assert_eq!((steps(&r), r.last().0), (None, format!("Loot Filter rebuilt with today's prices.{HINT}")));
         r.act(|f, cx| f.step(1, cx));
         assert_eq!((steps(&r), r.filter.read_with(&r.cx, |f, _| f.new_file_hint())), (None, Some(HINT.trim().into())));
         r.act(|f, cx| f.save(cx));
@@ -238,7 +238,7 @@ fn what_the_dock_is_told(cx: &mut TestAppContext) {
         assert!(!ids(&r).contains(&"wrong"));
         uses(&mut r, "Another.filter", true);
         assert!(ids(&r).contains(&"wrong"));
-        uses(&mut r, "Loot filter (offline).filter", true);
+        uses(&mut r, "Loot Filter (offline).filter", true);
         assert!(ids(&r).contains(&"noapp"));
         uses(&mut r, "Another.filter", false);
         assert!(ids(&r).contains(&"load"));
@@ -293,7 +293,7 @@ fn a_key_reloads_in_town_only(cx: &mut TestAppContext) {
         r.go(low);
         r.act(|f, cx| f.step(1, cx));
         assert_eq!((r.is().0, r.sent.borrow().len()), (2, 1));
-        assert_eq!(reload(&r).unwrap().text, "Loot filter saved. The game still uses your old filter.");
+        assert_eq!(reload(&r).unwrap().text, "Loot Filter saved. The game still uses your old filter.");
         r.go(town);
         r.act(|f, cx| f.step(1, cx));
         assert_eq!((r.is().0, r.sent.borrow().len(), reload(&r)), (3, 2, None));
@@ -465,7 +465,7 @@ fn a_profile_you_switch_to_is_saved(cx: &mut TestAppContext) {
         assert!(r.last().0.starts_with("Your filter has unsaved changes"));
         r.act(|f, cx| f.save(cx));
         r.act(|f, cx| f.rebuild_saved(cx));
-        assert_eq!(r.last().0, "Loot filter rebuilt with today's prices.");
+        assert_eq!(r.last().0, "Loot Filter rebuilt with today's prices.");
     });
 }
 /// Discard and its Undo bring the Strictness along.

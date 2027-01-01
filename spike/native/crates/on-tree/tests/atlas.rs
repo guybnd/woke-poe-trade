@@ -33,7 +33,7 @@ fn an_atlas_strategy_is_drawn_as_today() {
             same(&what, &strokes(&m), &look["strokes"]);
             let count = m["note"]["line"].as_array().unwrap().iter().map(|w| w["text"].as_str().unwrap()).collect::<String>();
             let refund = if f.to_refund().is_empty() { String::new() } else { format!(" · {} to refund", f.to_refund().len()) };
-            assert_eq!(count, format!("{}{refund} · Harvest", if f.left > 0 { format!("{} to take", f.left) } else { "Strategy done".into() }));
+            assert_eq!(count, format!("{}{refund} · Harvest", if f.left > 0 { format!("{} to take", f.left) } else { "Strategy Done".into() }));
         }
     }
 }

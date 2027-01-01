@@ -195,8 +195,8 @@ pub fn vaal_ev(rows: &[GemVersion], vaal_orb: Option<f64>, has_vaal_form: bool) 
     let mut out: Vec<Outcome> = vec![];
     let mut add = |label: String, chance: f64, (chaos, est): Priced| out.push(Outcome { label, chance, chaos, est, delta: chaos.map(|c| c - now) });
     if has_vaal_form {
-        add("No change".into(), 0.25, same);
-        add("Vaal form".into(), 0.25, corrupted_price(rows, true, level, quality));
+        add("No Change".into(), 0.25, same);
+        add("Vaal Form".into(), 0.25, corrupted_price(rows, true, level, quality));
     } else {
         add("No change \u{b7} no Vaal form".into(), 0.5, same);
     }

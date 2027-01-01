@@ -2,7 +2,7 @@
  "pages": [
   {
    "id": "game",
-   "name": "Game & league",
+   "name": "Game & League",
    "about": "Set once here. Every module reads these.",
    "group": "general",
    "sub": null,
@@ -14,27 +14,27 @@
    "kinds": [],
    "find": [
     "League",
-    "Private league",
-    "Game language",
+    "Private League",
+    "Game Language",
     "Client.txt",
-    "Game log",
+    "Game Log",
     "production_Config.ini",
-    "Loot filter folder",
+    "Loot Filter Folder",
     "Character",
-    "Account name",
-    "Prices in",
-    "Price unit",
+    "Account Name",
+    "Prices In",
+    "Price Unit",
     "Exalted",
     "Chaos",
     "Divines",
     "Currency",
-    "Per hour",
-    "Time counted",
-    "Hideout time",
+    "Per Hour",
+    "Time Counted",
+    "Hideout Time",
     "AFK",
-    "Game closed",
-    "Leave out hideout",
-    "Count hideout"
+    "Game Closed",
+    "Leave Out Hideout",
+    "Count Hideout"
    ],
    "aliases": [
     "settings.general"
@@ -54,11 +54,11 @@
    "modules": [],
    "kinds": [],
    "find": [
-    "Overlay key",
-    "Hotkey clashes",
-    "Stash scroll",
-    "Ctrl + mouse wheel",
-    "Give clicks back to the game"
+    "Overlay Key",
+    "Hotkey Clashes",
+    "Stash Scroll",
+    "Ctrl + Mouse Wheel",
+    "Give Clicks Back to the Game"
    ],
    "aliases": [
     "Hotkey list",
@@ -82,17 +82,17 @@
     "Search",
     "Ctrl Space",
     "Ctrl + Space",
-    "Search results",
-    "Result groups",
+    "Search Results",
+    "Result Groups",
     "Folded",
-    "Search the web"
+    "Search the Web"
    ],
    "aliases": [],
    "opt": false
   },
   {
    "id": "look",
-   "name": "Look & icon row",
+   "name": "Look & Icon Row",
    "about": "UI size, theme, app colours, text size, panel opacity, the overlay backdrop and the row of icons you see while playing.",
    "group": "general",
    "sub": null,
@@ -106,50 +106,50 @@
     "Theme",
     "PoE 1",
     "PoE 2",
-    "Window art",
-    "App colours",
+    "Window Art",
+    "App Colours",
     "Colours",
     "Colors",
     "Accent",
-    "App icon",
-    "Tray icon",
-    "UI size",
+    "App Icon",
+    "Tray Icon",
+    "UI Size",
     "Bigger",
     "Smaller",
     "Zoom",
     "Scale",
-    "Panel size",
-    "Pinned size",
-    "Font size",
-    "Text size",
-    "Price check window size",
-    "Window size",
-    "Overlay background",
-    "Panel opacity",
+    "Panel Size",
+    "Pinned Size",
+    "Font Size",
+    "Text Size",
+    "Price Check Window Size",
+    "Window Size",
+    "Overlay Background",
+    "Panel Opacity",
     "Transparency",
     "See-through",
-    "Darken the game",
+    "Darken the Game",
     "Animations",
     "Fade",
-    "Restore clipboard",
-    "Window title",
-    "Overlay ready notice",
-    "Icon row",
+    "Restore Clipboard",
+    "Window Title",
+    "Overlay Ready Notice",
+    "Icon Row",
     "Peek",
     "Dock",
     "Tips",
     "Hints",
-    "Show tips again"
+    "Show Tips Again"
    ],
    "aliases": [
     "Appearance",
-    "Icon row"
+    "Icon Row"
    ],
    "opt": false
   },
   {
    "id": "screen",
-   "name": "Screen reading",
+   "name": "Screen Reading",
    "about": "Text recognition (OCR) for the scans that read the game screen.",
    "group": "general",
    "sub": null,
@@ -161,7 +161,7 @@
    "kinds": [],
    "find": [
     "OCR",
-    "Text recognition"
+    "Text Recognition"
    ],
    "aliases": [],
    "opt": false
@@ -184,8 +184,8 @@
    ],
    "find": [
     "Path of Building",
-    "PoB folder",
-    "Builds folder",
+    "PoB Folder",
+    "Builds Folder",
     "PoB.exe"
    ],
    "aliases": [],
@@ -193,7 +193,7 @@
   },
   {
    "id": "modules",
-   "name": "All modules",
+   "name": "All Modules",
    "about": "Switch modules on and off, pick a preset, and see what runs in the background.",
    "group": "modules",
    "sub": null,
@@ -206,11 +206,11 @@
    "find": [
     "Modules",
     "Presets",
-    "Shared services",
-    "Run setup again",
-    "Hide all toolkit panels",
-    "Net worth (stash reader)",
-    "PoE 2 stash sync (experimental)"
+    "Shared Services",
+    "Run Setup Again",
+    "Hide All Toolkit Panels",
+    "Net Worth (Stash Reader)",
+    "PoE 2 Stash Sync (Experimental)"
    ],
    "aliases": [
     "Modules"
@@ -219,10 +219,10 @@
   },
   {
    "id": "price-check",
-   "name": "Price check",
+   "name": "Price Check",
    "about": "Prices for the item under your cursor.",
    "group": "modules",
-   "sub": "Trade & prices",
+   "sub": "Trade & Prices",
    "icon": {
     "art": "/images/chaos.png",
     "fa": "fas fa-coins"
@@ -232,14 +232,14 @@
    ],
    "kinds": [],
    "find": [
-    "Show seller",
-    "Fill rolls",
-    "Stock filter",
-    "Built-in browser",
-    "Auto search",
+    "Show Seller",
+    "Fill Rolls",
+    "Stock Filter",
+    "Built-in Browser",
+    "Auto Search",
     "poe.ninja price first",
-    "Instant price card",
-    "Collapse listings"
+    "Instant Price Card",
+    "Collapse Listings"
    ],
    "aliases": [
     "price_check.name"
@@ -248,10 +248,10 @@
   },
   {
    "id": "item-info",
-   "name": "Item info",
+   "name": "Item Info",
    "about": "Item details, and wiki and poedb links.",
    "group": "modules",
-   "sub": "Trade & prices",
+   "sub": "Trade & Prices",
    "icon": {
     "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lJZGVudGlmaWNhdGlvbiIsInNjYWxlIjoxfV0/c2d03ed3fd/CurrencyIdentification.png",
     "fa": "fas fa-info-circle"
@@ -261,7 +261,7 @@
    ],
    "kinds": [],
    "find": [
-    "Item info",
+    "Item Info",
     "Wiki",
     "poedb",
     "Craft of Exile"
@@ -273,10 +273,10 @@
   },
   {
    "id": "trade-searches",
-   "name": "Trade searches",
+   "name": "Trade Searches",
    "about": "Saved trade site searches and live search alerts.",
    "group": "modules",
-   "sub": "Trade & prices",
+   "sub": "Trade & Prices",
    "icon": {
     "art": "/images/exa.png",
     "fa": "fas fa-search-dollar"
@@ -288,9 +288,9 @@
     "woke-trade-searches"
    ],
    "find": [
-    "Saved searches",
-    "Live search alert",
-    "Open old searches in the current league"
+    "Saved Searches",
+    "Live Search Alert",
+    "Open Old Searches in the Current League"
    ],
    "aliases": [],
    "opt": false
@@ -300,7 +300,7 @@
    "name": "Trades",
    "about": "Trade whispers in the icon row, one-key replies and a sales log.",
    "group": "modules",
-   "sub": "Trade & prices",
+   "sub": "Trade & Prices",
    "icon": {
     "art": "/images/art/bust-of-emperor-caspiro.png",
     "fa": "fas fa-handshake"
@@ -312,12 +312,12 @@
     "woke-trade"
    ],
    "find": [
-    "Trade whispers",
-    "Next step",
-    "Busy reply",
+    "Trade Whispers",
+    "Next Step",
+    "Busy Reply",
     "Invite",
     "Kick",
-    "Sales log",
+    "Sales Log",
     "Replies",
     "Ping"
    ],
@@ -329,7 +329,7 @@
    "name": "Market",
    "about": "Movers and watchlist from poe.ninja.",
    "group": "modules",
-   "sub": "Trade & prices",
+   "sub": "Trade & Prices",
    "icon": {
     "art": "/images/divine.png",
     "fa": "fas fa-chart-line"
@@ -346,17 +346,17 @@
    "find": [
     "Market",
     "Watchlist",
-    "Net worth"
+    "Net Worth"
    ],
    "aliases": [],
    "opt": false
   },
   {
    "id": "net-worth",
-   "name": "Net worth",
+   "name": "Net Worth",
    "about": "Your sales on the trade site, once you sign in.",
    "group": "modules",
-   "sub": "Trade & prices",
+   "sub": "Trade & Prices",
    "icon": {
     "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
     "fa": "fas fa-scale-balanced"
@@ -368,21 +368,21 @@
     "woke-net-worth"
    ],
    "find": [
-    "Net worth",
-    "Stash reader",
-    "Stash value",
-    "PoE 2 stash sync",
-    "Public tabs"
+    "Net Worth",
+    "Stash Reader",
+    "Stash Value",
+    "PoE 2 Stash Sync",
+    "Public Tabs"
    ],
    "aliases": [],
    "opt": true
   },
   {
    "id": "campaign",
-   "name": "Campaign & run timer",
+   "name": "Campaign & Run Timer",
    "about": "Next steps for your act, and act splits with personal bests.",
    "group": "modules",
-   "sub": "Campaign & lab",
+   "sub": "Campaign & Lab",
    "icon": {
     "art": "/images/art/admiral-darnaws-papers.png",
     "fa": "fas fa-route"
@@ -396,12 +396,12 @@
     "woke-run-timer"
    ],
    "find": [
-    "League start stops",
-    "Library gem",
-    "Guide card",
-    "Act notes",
-    "Zone notes",
-    "Auto start",
+    "League Start Stops",
+    "Library Gem",
+    "Guide Card",
+    "Act Notes",
+    "Zone Notes",
+    "Auto Start",
     "Sub-splits",
     "Splits"
    ],
@@ -410,10 +410,10 @@
   },
   {
    "id": "map-mods",
-   "name": "Map mods",
+   "name": "Map Mods",
    "about": "Danger strip for waystone and tablet mods, and its hotkeys.",
    "group": "modules",
-   "sub": "Maps & atlas",
+   "sub": "Maps & Atlas",
    "icon": {
     "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9BdGxhczJNYXBzL05ldy9OaWdodG1hcmVNYXBTeW1ib2wiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwibW4iOjI0LCJtdCI6MCwibW5tIjp0cnVlfV0/1dbcda3237/NightmareMapSymbol.png",
     "fa": "fas fa-map"
@@ -425,9 +425,9 @@
     "woke-map-mods"
    ],
    "find": [
-    "Danger strip",
-    "Map regex",
-    "Map check"
+    "Danger Strip",
+    "Map Regex",
+    "Map Check"
    ],
    "aliases": [
     "map_check.name"
@@ -439,7 +439,7 @@
    "name": "Expedition Solver",
    "about": "Marks gilded runes worth carrying and rates Island Rumours (PoE 2).",
    "group": "modules",
-   "sub": "Maps & atlas",
+   "sub": "Maps & Atlas",
    "icon": {
     "art": "/images/runeshape/power.png",
     "fa": "fas fa-gem"
@@ -452,10 +452,10 @@
    ],
    "find": [
     "Runes of Aldur",
-    "Runeshape scan",
+    "Runeshape Scan",
     "Runeshape",
-    "Gilded runes",
-    "Carried runes",
+    "Gilded Runes",
+    "Carried Runes",
     "Island Rumours",
     "Uncharted Waters",
     "Expedition",
@@ -466,10 +466,10 @@
   },
   {
    "id": "boss-runs",
-   "name": "Boss runs",
+   "name": "Boss Runs",
    "about": "Profit per boss kill.",
    "group": "modules",
-   "sub": "Maps & atlas",
+   "sub": "Maps & Atlas",
    "icon": {
     "art": "/images/maven-witness.png",
     "fa": "fas fa-skull"
@@ -481,8 +481,8 @@
     "woke-boss-runs"
    ],
    "find": [
-    "Boss runs",
-    "Boss kill"
+    "Boss Runs",
+    "Boss Kill"
    ],
    "aliases": [],
    "opt": false
@@ -492,7 +492,7 @@
    "name": "Sessions",
    "about": "Your play sessions and every map you ran: profit, time, deaths and what killed you.",
    "group": "modules",
-   "sub": "Maps & atlas",
+   "sub": "Maps & Atlas",
    "icon": {
     "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9UZW1wbGVNYXAiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/9be10cc6b3/TempleMap.png",
     "fa": "fas fa-chart-bar"
@@ -504,21 +504,21 @@
     "woke-session-analytics"
    ],
    "find": [
-    "Session analytics",
-    "Session story",
-    "Death recap",
-    "Map history",
-    "Not counted as maps"
+    "Session Analytics",
+    "Session Story",
+    "Death Recap",
+    "Map History",
+    "Not Counted as Maps"
    ],
    "aliases": [],
    "opt": false
   },
   {
    "id": "mechanics",
-   "name": "League mechanics",
+   "name": "League Mechanics",
    "about": "What the overlay shows for each league mechanic, when it shows it, and what you can change.",
    "group": "modules",
-   "sub": "Maps & atlas",
+   "sub": "Maps & Atlas",
    "icon": {
     "art": "/images/incursion.png",
     "fa": "fas fa-puzzle-piece"
@@ -530,8 +530,8 @@
     "woke-mechanics"
    ],
    "find": [
-    "Panel follows my zone",
-    "Show or hide a mechanic",
+    "Panel Follows My Zone",
+    "Show or Hide a Mechanic",
     "Expedition",
     "Breach",
     "Delirium",
@@ -543,10 +543,10 @@
   },
   {
    "id": "loot-filter",
-   "name": "Loot filter editor",
+   "name": "Loot Filter Editor",
    "about": "Your own filter, and the rule for an item you hover.",
    "group": "modules",
-   "sub": "Maps & atlas",
+   "sub": "Maps & Atlas",
    "icon": {
     "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
     "fa": "fas fa-filter"
@@ -558,15 +558,15 @@
     "woke-loot-filter"
    ],
    "find": [
-    "Reload filter via chat",
-    "Area level"
+    "Reload Filter via Chat",
+    "Area Level"
    ],
    "aliases": [],
    "opt": false
   },
   {
    "id": "regex-library",
-   "name": "Regex library",
+   "name": "Regex Library",
    "about": "Saved stash search strings, with hotkeys.",
    "group": "modules",
    "sub": "Tools",
@@ -582,7 +582,7 @@
    ],
    "find": [
     "Regex",
-    "Stash search strings",
+    "Stash Search Strings",
     "Import",
     "Export"
    ],
@@ -591,7 +591,7 @@
   },
   {
    "id": "chat",
-   "name": "Chat commands",
+   "name": "Chat Commands",
    "about": "Text pasted into chat with one key, like /hideout.",
    "group": "modules",
    "sub": "Tools",
@@ -604,7 +604,7 @@
    "find": [
     "/hideout",
     "/exit",
-    "Chat command"
+    "Chat Command"
    ],
    "aliases": [
     "settings.chat"
@@ -613,7 +613,7 @@
   },
   {
    "id": "install",
-   "name": "Install & updates",
+   "name": "Install & Updates",
    "about": "Updates, starting with Windows, crash reports, reporting an issue, the Discord and the setup window.",
    "group": "app",
    "sub": null,
@@ -624,14 +624,14 @@
    "modules": [],
    "kinds": [],
    "find": [
-    "Auto update",
-    "Check for updates",
-    "Restart to update while playing",
+    "Auto Update",
+    "Check for Updates",
+    "Restart to Update While Playing",
     "Start with Windows",
-    "Crash reports",
-    "Report an issue",
+    "Crash Reports",
+    "Report an Issue",
     "Discord",
-    "Setup window",
+    "Setup Window",
     "Version"
    ],
    "aliases": [],
@@ -653,7 +653,7 @@
     "Performance",
     "CPU",
     "Memory",
-    "Copy report"
+    "Copy Report"
    ],
    "aliases": [
     "Performance"
@@ -675,7 +675,7 @@
    "find": [
     "Debug",
     "Log",
-    "Log keys"
+    "Log Keys"
    ],
    "aliases": [
     "settings.debug"
@@ -720,29 +720,29 @@
     "Credits",
     "License",
     "Licence",
-    "Licence texts",
+    "Licence Texts",
     "Awakened PoE Trade",
     "Exile-UI",
     "Exiled Exchange 2",
     "exile-leveling",
     "GemCheck",
-    "NeverSink filter",
+    "NeverSink Filter",
     "poe-disenchant-tool",
     "Path of Building Community",
     "dat-schema",
     "RePoE",
     "Sidekick",
-    "Atlas tree export",
-    "PoE 2 passive tree export",
-    "Path of Exile Wiki data",
-    "Path of Exile 2 Wiki data",
+    "Atlas Tree Export",
+    "PoE 2 Passive Tree Export",
+    "Path of Exile Wiki Data",
+    "Path of Exile 2 Wiki Data",
     "poedb and poe2db data",
     "divicards",
     "Prohibited Library",
-    "Path of Exile website",
+    "Path of Exile Website",
     "poe.ninja",
     "PoELab",
-    "CraniumCarnage's challenge guide",
+    "CraniumCarnage's Challenge Guide",
     "poe.how",
     "poe.re",
     "poe2.re",
@@ -762,7 +762,7 @@
     "Font Awesome Free",
     "Inter",
     "Hero Patterns",
-    "Path of Exile art and sounds",
+    "Path of Exile Art and Sounds",
     "Fontin",
     "Exo 2",
     "JetBrains Mono"
@@ -811,7 +811,7 @@
   },
   {
    "id": "boss-runs",
-   "name": "Boss runs",
+   "name": "Boss Runs",
    "about": "Profit per boss kill",
    "group": "economy",
    "opt": false,
@@ -830,7 +830,7 @@
   },
   {
    "id": "map-mods",
-   "name": "Map mods",
+   "name": "Map Mods",
    "about": "Danger strip on price check, and map regex",
    "group": "mapping",
    "opt": false,
@@ -868,7 +868,7 @@
   },
   {
    "id": "loot-filter",
-   "name": "Loot filter editor",
+   "name": "Loot Filter Editor",
    "about": "Your own filter priced daily; Alt+F on a drop opens its rule",
    "group": "mapping",
    "opt": false,
@@ -887,7 +887,7 @@
   },
   {
    "id": "mechanics",
-   "name": "League mechanics",
+   "name": "League Mechanics",
    "about": "Prices and picks for each league mechanic",
    "group": "mapping",
    "opt": false,
@@ -924,7 +924,7 @@
   },
   {
    "id": "run-timer",
-   "name": "Run timer",
+   "name": "Run Timer",
    "about": "Act splits and personal bests",
    "group": "campaign",
    "opt": false,
@@ -942,7 +942,7 @@
   },
   {
    "id": "pob-builds",
-   "name": "PoB builds",
+   "name": "PoB Builds",
    "about": "Your Path of Building folder",
    "group": "builds",
    "opt": false,
@@ -958,7 +958,7 @@
   },
   {
    "id": "trade-searches",
-   "name": "Trade searches",
+   "name": "Trade Searches",
    "about": "Saved trade site searches",
    "group": "builds",
    "opt": false,
@@ -996,7 +996,7 @@
   },
   {
    "id": "megalo",
-   "name": "Jewel searcher",
+   "name": "Jewel Searcher",
    "about": "Trade searches for jewels that roll notables or Affinities: Megalomaniac, Forbidden Flame and Flesh, Pale Sovereign's Demand",
    "group": "builds",
    "opt": false,
@@ -1030,7 +1030,7 @@
   },
   {
    "id": "regex-library",
-   "name": "Regex library",
+   "name": "Regex Library",
    "about": "Saved stash search strings",
    "group": "builds",
    "opt": false,
@@ -1048,7 +1048,7 @@
   },
   {
    "id": "apt-price-check",
-   "name": "Price check hotkeys",
+   "name": "Price Check Hotkeys",
    "about": "Check an item under the cursor",
    "group": "apt",
    "opt": false,
@@ -1064,7 +1064,7 @@
   },
   {
    "id": "apt-item-info",
-   "name": "Item info hotkeys",
+   "name": "Item Info Hotkeys",
    "about": "Item info, wiki, poedb, Craft of Exile, similar items",
    "group": "apt",
    "opt": false,
@@ -1080,7 +1080,7 @@
   },
   {
    "id": "net-worth",
-   "name": "Net worth",
+   "name": "Net Worth",
    "about": "Your sales on the trade site",
    "group": "economy",
    "opt": true,
@@ -1111,15 +1111,15 @@
   },
   {
    "id": "campaign",
-   "label": "Campaign & lab"
+   "label": "Campaign & Lab"
   },
   {
    "id": "builds",
-   "label": "Builds & trade"
+   "label": "Builds & Trade"
   },
   {
    "id": "apt",
-   "label": "Price check (Awakened PoE Trade)"
+   "label": "Price Check (Awakened PoE Trade)"
   }
  ],
  "presets": [
@@ -1187,7 +1187,7 @@
   },
   {
    "id": "price-check-only",
-   "name": "Price check only",
+   "name": "Price Check Only",
    "all": false,
    "on": []
   }
@@ -1195,7 +1195,7 @@
  "credits": [
   {
    "id": "built-on",
-   "title": "Built on",
+   "title": "Built On",
    "credits": [
     {
      "name": "Awakened PoE Trade",
@@ -1207,7 +1207,7 @@
   },
   {
    "id": "code-data",
-   "title": "Code and data we use",
+   "title": "Code and Data We Use",
    "credits": [
     {
      "name": "Exile-UI",
@@ -1248,7 +1248,7 @@
     {
      "name": "Path of Building Community",
      "url": "https://github.com/PathOfBuildingCommunity/PathOfBuilding",
-     "use": "The build files and codes the PoB builds panel reads, and unique and base item data for tooltips.",
+     "use": "The build files and codes the PoB Builds panel reads, and unique and base item data for tooltips.",
      "license": "MIT"
     },
     {
@@ -1283,7 +1283,7 @@
   },
   {
    "id": "data",
-   "title": "Data we ship",
+   "title": "Data We Ship",
    "credits": [
     {
      "name": "Path of Exile Wiki data",
@@ -1316,7 +1316,7 @@
   },
   {
    "id": "websites",
-   "title": "Websites we use",
+   "title": "Websites We Use",
    "credits": [
     {
      "name": "Path of Exile website",
@@ -1346,12 +1346,12 @@
     {
      "name": "poe.re",
      "url": "https://poe.re/",
-     "use": "Stash search strings to save in the Regex library, and the idea for our map search strings."
+     "use": "Stash search strings to save in the Regex Library, and the idea for our map search strings."
     },
     {
      "name": "poe2.re",
      "url": "https://poe2.re/",
-     "use": "Path of Exile 2 stash search strings (waystones, tablets, relics, vendor) to save in the Regex library."
+     "use": "Path of Exile 2 stash search strings (waystones, tablets, relics, vendor) to save in the Regex Library."
     },
     {
      "name": "pobb.in",
@@ -1481,7 +1481,7 @@
    "note": ""
   },
   {
-   "name": "Base types",
+   "name": "Base Types",
    "note": ""
   },
   {
@@ -1493,7 +1493,7 @@
    "note": ""
   },
   {
-   "name": "Runes and soul cores",
+   "name": "Runes and Soul Cores",
    "note": ""
   },
   {
@@ -1505,23 +1505,23 @@
    "note": ""
   },
   {
-   "name": "More items",
+   "name": "More Items",
    "note": ""
   },
   {
-   "name": "Where to get gems",
+   "name": "Where to Get Gems",
    "note": ""
   },
   {
-   "name": "Uniques with this mod",
+   "name": "Uniques with This Mod",
    "note": "type part of a mod"
   },
   {
-   "name": "Runes and cores with this mod",
+   "name": "Runes and Cores with This Mod",
    "note": "type part of a mod"
   },
   {
-   "name": "Mod tiers",
+   "name": "Mod Tiers",
    "note": ""
   },
   {
@@ -1541,7 +1541,7 @@
    "note": ""
   },
   {
-   "name": "Uncut gems",
+   "name": "Uncut Gems",
    "note": ""
   },
   {
@@ -1549,11 +1549,11 @@
    "note": ""
   },
   {
-   "name": "Vendor recipes",
+   "name": "Vendor Recipes",
    "note": ""
   },
   {
-   "name": "Omen guide",
+   "name": "Omen Guide",
    "note": ""
   },
   {
@@ -1561,7 +1561,7 @@
    "note": ""
   },
   {
-   "name": "Vaal Orb outcomes",
+   "name": "Vaal Orb Outcomes",
    "note": ""
   },
   {
@@ -1569,7 +1569,7 @@
    "note": ""
   },
   {
-   "name": "Your sales",
+   "name": "Your Sales",
    "note": ""
   },
   {
@@ -1613,7 +1613,7 @@
    "note": "a tooltip keyword, and what mentions it"
   },
   {
-   "name": "Quest items",
+   "name": "Quest Items",
    "note": ""
   },
   {
@@ -1621,7 +1621,7 @@
    "note": ""
   },
   {
-   "name": "Passive tree",
+   "name": "Passive Tree",
    "note": ""
   },
   {
@@ -1629,19 +1629,19 @@
    "note": ""
   },
   {
-   "name": "Mageblood lookup",
+   "name": "Mageblood Lookup",
    "note": ""
   },
   {
-   "name": "Campaign zones",
+   "name": "Campaign Zones",
    "note": ""
   },
   {
-   "name": "Run timer",
+   "name": "Run Timer",
    "note": ""
   },
   {
-   "name": "Loot filter",
+   "name": "Loot Filter",
    "note": ""
   },
   {
@@ -1649,19 +1649,19 @@
    "note": ""
   },
   {
-   "name": "Where it drops",
+   "name": "Where It Drops",
    "note": ""
   },
   {
-   "name": "Your build",
+   "name": "Your Build",
    "note": ""
   },
   {
-   "name": "Your saved items",
+   "name": "Your Saved Items",
    "note": ""
   },
   {
-   "name": "Do it now",
+   "name": "Do It Now",
    "note": ""
   },
   {
@@ -1669,19 +1669,19 @@
    "note": ""
   },
   {
-   "name": "Search the web",
+   "name": "Search the Web",
    "note": "poe2wiki and poe2db"
   }
  ],
  "dock": [
   {
    "id": "toolkit",
-   "name": "Toolkit health",
+   "name": "Toolkit Health",
    "peeks": false
   },
   {
    "id": "whats-new",
-   "name": "What's new",
+   "name": "What's New",
    "peeks": false
   },
   {
@@ -1696,7 +1696,7 @@
   },
   {
    "id": "run-timer",
-   "name": "Run timer",
+   "name": "Run Timer",
    "peeks": false
   },
   {
@@ -1706,27 +1706,27 @@
   },
   {
    "id": "lab-gems",
-   "name": "Lab gems",
+   "name": "Lab Gems",
    "peeks": false
   },
   {
    "id": "challenges",
-   "name": "Challenge guide",
+   "name": "Challenge Guide",
    "peeks": false
   },
   {
    "id": "mechanics",
-   "name": "League mechanics",
+   "name": "League Mechanics",
    "peeks": false
   },
   {
    "id": "stacked-decks",
-   "name": "Stacked decks",
+   "name": "Stacked Decks",
    "peeks": false
   },
   {
    "id": "boss-runs",
-   "name": "Boss runs",
+   "name": "Boss Runs",
    "peeks": false
   },
   {
@@ -1736,7 +1736,7 @@
   },
   {
    "id": "essence-scan",
-   "name": "Essence scan",
+   "name": "Essence Scan",
    "peeks": false
   },
   {
@@ -1746,22 +1746,22 @@
   },
   {
    "id": "trade-live",
-   "name": "Live search",
+   "name": "Live Search",
    "peeks": true
   },
   {
    "id": "atlas",
-   "name": "Atlas strategy",
+   "name": "Atlas Strategy",
    "peeks": false
   },
   {
    "id": "regex-library",
-   "name": "Regex library",
+   "name": "Regex Library",
    "peeks": false
   },
   {
    "id": "market",
-   "name": "Market movers",
+   "name": "Market Movers",
    "peeks": false
   },
   {
@@ -1771,7 +1771,7 @@
   },
   {
    "id": "loot-filter",
-   "name": "Loot filter",
+   "name": "Loot Filter",
    "peeks": true
   },
   {
@@ -1781,12 +1781,12 @@
   },
   {
    "id": "pob-builds",
-   "name": "PoB builds",
+   "name": "PoB Builds",
    "peeks": false
   },
   {
    "id": "net-worth",
-   "name": "Net worth",
+   "name": "Net Worth",
    "peeks": false
   }
  ],

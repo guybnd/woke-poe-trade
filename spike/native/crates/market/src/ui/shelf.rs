@@ -71,7 +71,7 @@ impl MarketWindow {
     pub(super) fn shelf(&mut self, s: &Arc<Shown>, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let typed = self.filter.read(cx).text().trim().to_string();
         let open = s.shelf.as_ref().and_then(|x| x.groups.iter().flat_map(|g| &g.all).find(|c| c.kind == x.kind));
-        let words = open.map_or("Filter prices".into(), |c| format!("Filter {}", c.label));
+        let words = open.map_or("Filter Prices".into(), |c| format!("Filter {}", c.label));
         self.filter.update(cx, |f, _| f.set_placeholder(words));
         let shown = s.shelf.as_ref().filter(|_| open.is_some()).map(|x| (x, self.found_rows(s, x, &typed)));
 
@@ -80,7 +80,7 @@ impl MarketWindow {
         let rows = match &shown {
             Some((x, found)) => self.shelf_rows(s, x, open.map_or("", |c| &c.label), found.clone(), &typed, w, cx),
             None if s.league.is_empty() => vec![self.no_league()],
-            None if s.late || s.shelf.is_some() => vec![self.no_prices("No poe.ninja prices yet", "Try again")],
+            None if s.late || s.shelf.is_some() => vec![self.no_prices("No poe.ninja prices yet", "Try Again")],
             None => vec![skeleton("load", 12).into_any_element()],
         };
         let side = self.categories(s, w, cx);
@@ -98,7 +98,7 @@ impl MarketWindow {
             .child(div().placed("filter").flex_1().min_w(px(160.)).child(search(&self.filter, 0., w, cx)))
             .child(div().placed("range-is").flex_none().child(segmented("range", p.range, &Range::ALL.map(|r| (r, r.id(), None, ACCENT)), does(Do::Range)).min_h(woke_ui::look::row_height())).tooltip(tip(range_title(p.range, s.poe2))))
             .children(gems)
-            .child(chip_button("skip-thin", sure).min_h(woke_ui::look::row_height()).child("Skip low confidence").tooltip(tip(skip_thin_title(s.poe2))).on_click(move |_, _, cx| { let _ = me.update(cx, |this, _| this.shelf_does(Do::Sure(!sure))); }))
+            .child(chip_button("skip-thin", sure).min_h(woke_ui::look::row_height()).child("Skip Low Confidence").tooltip(tip(skip_thin_title(s.poe2))).on_click(move |_, _, cx| { let _ = me.update(cx, |this, _| this.shelf_does(Do::Sure(!sure))); }))
             .into_any_element()
     }
     /// Hits for the typed word in the other categories: a click goes there, the word kept.

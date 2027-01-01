@@ -135,7 +135,7 @@ fn editor(ui: &Ui, e: &Editor, w: &mut Window, cx: &mut App) -> AnyElement {
     let unit = if ui.money.divine.is_some() { segmented("price-in", e.div, &[(false, "c", None, GOLD_HI), (true, "div", None, GOLD_HI)], ui.does(|v, d: bool, _, cx| v.flip_run_row(d, cx))).into_any_element() } else { div().num(XS).text_color(DIM).child("c").into_any_element() };
     let _ = &cx;
     div().placed("run-editor").flex().flex_wrap().items_end().gap_x(px(10.)).gap_y(px(4.)).pl(px(24.)).pt(px(4.)).pb(px(6.)).border_b_1().border_color(LINE)
-        .child(field("How many", &e.count, None)).child(field("Price each", &e.each, Some(unit))).children(e.bought.as_ref().map(|b| field("Bought (optional)", b, None))).child(div().flex_1())
+        .child(field("How Many", &e.count, None)).child(field("Price Each", &e.each, Some(unit))).children(e.bought.as_ref().map(|b| field("Bought (Optional)", b, None))).child(div().flex_1())
         .child(div().flex().gap(px(4.)).child(button("save-row").child("Save").on_click(ui.click(|v, _, cx| v.save_run_row(cx)))).child(ghost("cancel-row").child("Cancel").on_click(ui.click(|v, _, _| v.runs.edit = None))))
         .into_any_element()
 }

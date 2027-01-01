@@ -43,12 +43,12 @@ impl MechanicsIcon {
 impl Tool for MechanicsIcon {
     fn id(&self) -> Id { ID }
     fn look(&self, w: &World) -> Look {
-        let Some((s, m)) = self.state(w).and_then(|s| Some((s.clone(), s.here?))) else { return Look::of(w.facts, ID, "League mechanics", false) };
+        let Some((s, m)) = self.state(w).and_then(|s| Some((s.clone(), s.here?))) else { return Look::of(w.facts, ID, "League Mechanics", false) };
         Look {
             art: art_of(m), icon: m.sign.clone(), wm_id: Some(w.window(KIND)), card_width: 304.,
             menu: vec![
-                Choice::new("Switch mechanic by zone", "fas fa-random", "follow").arg(if s.prefs.follow { "off" } else { "on" }).checked(s.prefs.follow),
-                Choice::new(format!("Never show {}", m.label), "fas fa-eye-slash", "hide"),
+                Choice::new("Switch Mechanic by Zone", "fas fa-random", "follow").arg(if s.prefs.follow { "off" } else { "on" }).checked(s.prefs.follow),
+                Choice::new(format!("Never Show {}", m.label), "fas fa-eye-slash", "hide"),
             ],
             head: w.active.then(|| Choice::new("Expand", "fas fa-expand-alt", "activate")),
             ..Look::of(w.facts, ID, &m.label, true)
@@ -108,13 +108,13 @@ fn syndicate(s: &State, money: Money, loaded: bool) -> Vec<AnyElement> {
     if !goals.is_empty() {
         let at = |m: &str| s.prefs.at.get(m).copied();
         let (done, open): (Vec<_>, Vec<_>) = goals.iter().partition(|g| at(&g.member) == Some(g.division));
-        return std::iter::once(group(format!("Goals · {} of {} in place", done.len(), goals.len()), set).into_any_element()).chain(open.into_iter().map(|g| {
+        return std::iter::once(group(format!("Goals · {} of {} in Place", done.len(), goals.len()), set).into_any_element()).chain(open.into_iter().map(|g| {
             let now = at(&g.member).and_then(|d| divisions().get(d)).map_or("where now?".into(), |d| format!("now {}", d.0));
             row().placed(SharedString::from(format!("goal-{}", g.member))).child(div().flex().flex_1().min_w_0().gap(px(4.)).child(lead(&g.member)).child(div().truncate().child(format!("→ {}", divisions()[g.division].0))))
                 .child(div().flex_none().body(SM).text_color(DIM).child(now)).into_any_element()
         })).collect();
     }
-    let mut out = vec![group("Most valuable slots", set).into_any_element()];
+    let mut out = vec![group("Most Valuable Slots", set).into_any_element()];
     if !loaded { out.push(skeleton("waits", 3).into_any_element()) }
     out.extend(top(&s.slots).into_iter().map(|t| row().placed(SharedString::from(format!("slot-{}", t.key())))
         .child(div().id("reward").flex().flex_1().min_w_0().gap(px(4.)).child(lead(t.member)).child(div().min_w_0().truncate().child(format!("· {}", reward_first(&t.reward)))).tooltip(tip(t.reward.clone())))
@@ -136,7 +136,7 @@ fn vendors(s: &State, v: &View, money: Money, loaded: bool, ink: &Ink) -> Vec<An
             .child(div().label(MD).text_color(ACCENT).child(format!("{} is here", r.tag.as_deref().unwrap_or_default())))
             .child(div().flex().items_center().justify_between().gap(px(8.)).body(MD).child(item(r)).child(div().flex().flex_none().items_center().gap(px(8.)).child(money.each("price", r.chaos).bold()).children(week(r)))).into_any_element());
     }
-    out.push(group(if here.is_some() { "Others, each · week" } else { "Refresh currency, each · week" }, set).into_any_element());
+    out.push(group(if here.is_some() { "Others, Each · Week" } else { "Refresh Currency, Each · Week" }, set).into_any_element());
     if !loaded { out.push(skeleton("waits", 4).into_any_element()) }
     else if all.is_empty() { out.push(faint("poe.ninja has no prices for these.").into_any_element()) }
     out.extend(all.iter().enumerate().filter(|(i, _)| Some(*i) != here).map(|(_, r)| {

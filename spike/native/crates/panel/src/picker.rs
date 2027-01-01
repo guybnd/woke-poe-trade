@@ -249,7 +249,7 @@ impl Panel {
             let name = match &o { Some(o) => self.pick_tip(name, o, false), None => name };
             let (ticked, gone, turned) = (k.clone(), k.clone(), k.clone());
             out.push(div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.)).when(i % 2 == 0, |d| d.bg(ca(0xffffff, 0.025)))
-                .child(div().placed(("unpick", i)).debug_selector(|| format!("unpick-{i}")).flex_none().cursor_pointer().tooltip(tip(if on { "Leave it out of the search" } else { "Search with it" })).child(tick_box(on, px(13.)))
+                .child(div().placed(("unpick", i)).debug_selector(|| format!("unpick-{i}")).flex_none().cursor_pointer().tooltip(tip(if on { "Leave it out of the search" } else { "Search with It" })).child(tick_box(on, px(13.)))
                     .on_click(cx.listener(move |this, _, _, cx| this.tick_pick(&ticked, cx))))
                 .child(name)
                 .children(o.and_then(|o| o.group).map(|g| small().flex_none().child(g)))
@@ -389,7 +389,7 @@ impl Panel {
                     // Name matches under their groups; effect matches after, under one head.
                     let head = match (line, before) {
                         (Some(_), Some((_, Some(_)))) => None,
-                        (Some(_), _) => Some("By what it does".to_owned()),
+                        (Some(_), _) => Some("By What It Does".to_owned()),
                         (None, Some((b, _))) if b.group == o.group => None,
                         (None, _) => o.group.clone(),
                     };
@@ -466,7 +466,7 @@ impl Panel {
                 .child(step("fewer", "-", format!("Search for any {} of these", need.saturating_sub(1)), need.saturating_sub(1), need <= 1))
                 .child(div().min_w(px(28.)).px(px(6.)).flex().justify_center().text_color(ACCENT).border_l_1().border_r_1().border_color(LINE).child(need.to_string()))
                 .child(step("more", "+", format!("Search for at least {} of these", need + 1), need + 1, need >= f.most()));
-            out.push(line().child(small().child("At least")).child(stepper).child(small().child(format!("of these {}", f.searched().len()))).into_any_element());
+            out.push(line().child(small().child("At Least")).child(stepper).child(small().child(format!("of these {}", f.searched().len()))).into_any_element());
         }
         if f.num.is_some() {
             let mut number = |end, hint, w: &mut Window, cx: &mut Context<Self>| {

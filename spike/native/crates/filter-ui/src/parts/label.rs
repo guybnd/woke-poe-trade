@@ -39,10 +39,10 @@ pub fn extras(look: &Patch, filter: &Entity<Filter>) -> Div {
         }))
 }
 
-const GAME_SOUNDS: [(&str, &str); 7] = [("1", "Shboong (big)"), ("2", "Normal"), ("3", "Decent"), ("4", "Map drop"), ("5", "Big map"), ("6", "Tink"), ("9", "Small")];
+const GAME_SOUNDS: [(&str, &str); 7] = [("1", "Shboong (Big)"), ("2", "Normal"), ("3", "Decent"), ("4", "Map Drop"), ("5", "Big Map"), ("6", "Tink"), ("9", "Small")];
 pub const PACK: [(&str, &str); 8] = [
-    ("6veryvaluable.mp3", "Very valuable"), ("1maybevaluable.mp3", "Maybe valuable"), ("2currency.mp3", "Currency"), ("3uniques.mp3", "Uniques"),
-    ("4maps.mp3", "Maps"), ("5highmaps.mp3", "High maps"), ("7chancing.mp3", "Chancing base"), ("12leveling.mp3", "Leveling"),
+    ("6veryvaluable.mp3", "Very Valuable"), ("1maybevaluable.mp3", "Maybe Valuable"), ("2currency.mp3", "Currency"), ("3uniques.mp3", "Uniques"),
+    ("4maps.mp3", "Maps"), ("5highmaps.mp3", "High Maps"), ("7chancing.mp3", "Chancing Base"), ("12leveling.mp3", "Leveling"),
 ];
 pub const NAMED: [&str; 10] = ["ShAlchemy", "ShBlessed", "ShChaos", "ShDivine", "ShExalted", "ShFusing", "ShGeneral", "ShMirror", "ShRegal", "ShVaal"];
 /// "6 Tink", as a list of the game's sounds shows it.

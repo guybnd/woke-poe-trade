@@ -34,9 +34,9 @@ impl BuildsWindow {
     // ---- the loot filter ----
 
     pub(super) fn rules(&mut self, s: &Shown, o: &Open, l: &Loadout, used: bool, cx: &mut Context<Self>) -> AnyElement {
-        let Some(r) = &s.others.filter else { return empty_with(Some(sign('\u{f0b0}')), "Needs the Loot filter editor", vec![]).into_any_element() };
+        let Some(r) = &s.others.filter else { return empty_with(Some(sign('\u{f0b0}')), "Needs the Loot Filter editor", vec![]).into_any_element() };
         let from = (!used).then(|| div().placed("rules-from").text_color(DIM).child(format!("· from {}", s.active().map_or("no build", name_of))).tooltip(tip(Self::use_hint(s, used))));
-        let head = caps_row().child("Loot filter rules").children(from).child(info("rules-info", "Rules from the build in use go at the top of your saved filter copy. Save in the loot filter editor to write them."))
+        let head = caps_row().child("Loot Filter Rules").children(from).child(info("rules-info", "Rules from the build in use go at the top of your saved filter copy. Save in the loot filter editor to write them."))
             .children(r.hotkey.as_ref().map(|k| div().id("rules-key").ml_auto().child(keys(k)).tooltip(tip("Opens the loot filter editor, where Save writes them"))));
         let (skills, gear) = (l.skills.as_ref().map(|x| &x.item.title), l.gear.as_ref().map(|x| &x.item.title));
         let sets = skills.filter(|_| used && real(&o.d.skill_sets).len() > 1).map(|t| div().pb(px(4.)).text_color(DIM).child(format!("Uses {t}{}.", gear.filter(|g| *g != t).map_or(String::new(), |g| format!(" and {g}")))));
@@ -62,10 +62,10 @@ impl BuildsWindow {
         });
         let mine = lines_box(SharedString::from(format!("notes {}", o.rel)), &now, "What to buy next, what to swap at which act…", set, w, cx).min_h(woke_ui::look::tall(88.));
         let raw = if o.d.notes_raw.is_empty() { &o.d.notes } else { &o.d.notes_raw };
-        let out = div().placed("notes").flex().flex_col().flex_none().child(caps_row().child("Your notes").child(info("notes-info", "Kept by this app, not in the build file: PoB rewrites the whole file when it saves.")))
+        let out = div().placed("notes").flex().flex_col().flex_none().child(caps_row().child("Your Notes").child(info("notes-info", "Kept by this app, not in the build file: PoB rewrites the whole file when it saves.")))
             .child(div().placed("my-notes").child(mine)).child(caps("Regex")).child(self.regexes(s, &o.rel, w, cx));
         if o.d.notes.is_empty() { return out.child(small("No notes in the build file.").pt(px(8.))).into_any_element() }
-        out.child(caps("From the build")).child(div().placed("build-notes").text_color(DIM).child(coloured(raw))).into_any_element()
+        out.child(caps("From the Build")).child(div().placed("build-notes").text_color(DIM).child(coloured(raw))).into_any_element()
     }
     fn regexes(&mut self, s: &Shown, rel: &str, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let all = s.others.regexes(rel);
@@ -80,10 +80,10 @@ impl BuildsWindow {
             out = out.child(div().flex().child(boxed(&name, w, cx))).child(div().flex().items_center().gap(px(4.)).child(boxed(&text, w, cx))
                 .child(button("regex-add").when(empty, |d| d.opacity(0.5).cursor_default()).child("Add").on_click(cx.listener(|this, _, _, cx| this.add_regex(cx)))));
         }
-        if !s.others.regexes_on { return out.child(small("Turn on the Regex library in Settings › Modules to keep regexes here.")).into_any_element() }
+        if !s.others.regexes_on { return out.child(small("Turn on the Regex Library in Settings › Modules to keep regexes here.")).into_any_element() }
         let place = regex_folder(rel).split('/').collect::<Vec<_>>().join(" › ");
         let to = rel.to_string();
-        out.child(div().flex().flex_none().items_center().gap(px(8.)).child(small(format!("{}In the Regex library under {place}", if none { "None yet. " } else { "" })).min_w_0().truncate())
+        out.child(div().flex().flex_none().items_center().gap(px(8.)).child(small(format!("{}In the Regex Library under {place}", if none { "None yet. " } else { "" })).min_w_0().truncate())
             .children(self.regex.is_none().then(|| button("regex-new").ml_auto().gap(px(5.)).child(icon('+', XS)).child("Add").on_click(cx.listener(move |this, _, w, cx| {
                 let (name, text) = (cx.new(|cx| Field::new("Name, e.g. Gear to buy", w, cx)), cx.new(|cx| Field::new("\"t: \\+([5-9]\\d)% to f\"", w, cx)));
                 cx.subscribe(&text, |this: &mut Self, _, e, cx| if matches!(e, FieldEvent::Submit) { this.add_regex(cx) } else { cx.notify() }).detach();
@@ -113,7 +113,7 @@ impl BuildsWindow {
                 let (a, b, rel) = (menu.clone(), menu.clone(), rel.clone());
                 let all: Vec<Entry> = vec![
                     this.says("Copy", '\u{f0c5}', cx, move |_, _, cx| copied(&a, cx)).into(),
-                    this.says("Search with it", '\u{f002}', cx, move |this, _, _| this.feature.act(Do::SearchStash(b.clone()))).into(),
+                    this.says("Search with It", '\u{f002}', cx, move |this, _, _| this.feature.act(Do::SearchStash(b.clone()))).into(),
                     Entry::Line,
                     this.says("Remove", '\u{f1f8}', cx, move |this, _, _| this.feature.act(Do::RemoveRegex(rel.clone(), id))).ink(DOWN).into(),
                 ];
@@ -124,24 +124,24 @@ impl BuildsWindow {
     // ---- trade searches ----
 
     pub(super) fn trades(&mut self, s: &Shown, o: &Open, b: &Build, cx: &mut Context<Self>) -> AnyElement {
-        let Some(kept) = &s.others.searches else { return empty_with(Some(sign('\u{f002}')), "Needs the Trade searches window", vec![]).into_any_element() };
+        let Some(kept) = &s.others.searches else { return empty_with(Some(sign('\u{f002}')), "Needs the Trade Searches window", vec![]).into_any_element() };
         let all = folders(kept);
         let folder = Some(paths::clean(s.mine()["tradeFolders"][&o.rel].as_str().unwrap_or(""))).filter(|f| all.contains(f));
-        let mut picks: Vec<(String, SharedString)> = vec![(String::new(), "No folder".into())];
+        let mut picks: Vec<(String, SharedString)> = vec![(String::new(), "No Folder".into())];
         picks.extend(all.into_iter().map(|f| (f.clone(), f.into())));
         let (feature, rel) = (self.feature.clone(), o.rel.clone());
         let pick = choose("trade-folder", &folder.clone().unwrap_or_default(), picks, &self.at.popups, on(move |f: String, _: &mut Window, _: &mut App| feature.act(Do::Trades(rel.clone(), (!f.is_empty()).then_some(f)))));
         let out = div().placed("trades").flex().flex_col().flex_none().gap(px(2.)).child(div().flex().items_center().gap(px(8.)).pt(px(4.)).pb(px(6.)).child(dim("Folder")).child(div().id("folder").flex_1().min_w_0().child(pick.w_full()).tooltip(tip("The saved-searches folder for this build"))));
         let Some(folder) = folder else {
             let (rel, name) = (o.rel.clone(), b.e.name.clone());
-            let make = button("new-trades").child(format!("New folder \"{name}\"")).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::NewTrades(rel.clone(), name.clone()))));
+            let make = button("new-trades").child(format!("New Folder \"{name}\"")).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::NewTrades(rel.clone(), name.clone()))));
             return out.child(empty_with(Some(sign('\u{f0c1}')), "No search folder for this build", vec![make.into_any_element()])).into_any_element()
         };
         let found = searches_in(kept, &folder);
         if found.is_empty() { return out.child(empty_with(Some(sign('\u{f07c}')), format!("No searches in {folder} yet"), vec![])).into_any_element() }
         out.children(found.into_iter().enumerate().filter_map(|(i, (id, sub))| {
             let x = kept.get(id)?;
-            let name: SharedString = if x.name.is_empty() { "Untitled search".into() } else { x.name.clone().into() };
+            let name: SharedString = if x.name.is_empty() { "Untitled Search".into() } else { x.name.clone().into() };
             let open = |at: Where| cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, _, _| this.search(id, at));
             let inside = (!sub.is_empty()).then(|| div().id("sub").flex().items_center().gap(px(4.)).min_w_0().max_w(gpui::relative(0.4)).body(SM).text_color(FAINT).child(icon('\u{f07b}', px(9.))).child(div().min_w_0().truncate().child(sub.clone())).tooltip(tip(format!("In {folder}/{sub}"))));
             Some(div().placed(("search", i)).flex().flex_none().items_center().gap(px(4.)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))

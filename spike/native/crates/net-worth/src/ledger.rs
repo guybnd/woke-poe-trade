@@ -126,12 +126,12 @@ pub fn gain_of(d: &Diff, since: Option<i64>, now: Option<f64>, divine: Option<f6
 pub fn mark_action(g: &Gain, back: f64) -> Option<(&'static str, Option<&'static str>)> {
     let auto = g.auto.as_deref() == Some("spend");
     match g.mark.as_deref() {
-        Some("spend") => Some(("Not a purchase", None)),
-        Some("counted") if auto => Some(("Count as purchase", None)),
-        Some("counted") => (g.net_chaos > 0.).then_some(("Cancel the purchase", None)),
-        _ if auto => Some(("Not a purchase", Some("counted"))),
-        _ if back > 0. => Some(("Count as profit", Some("counted"))),
-        _ => (g.net_chaos < 0.).then_some(("Count as purchase", Some("spend"))),
+        Some("spend") => Some(("Not a Purchase", None)),
+        Some("counted") if auto => Some(("Count as Purchase", None)),
+        Some("counted") => (g.net_chaos > 0.).then_some(("Cancel the Purchase", None)),
+        _ if auto => Some(("Not a Purchase", Some("counted"))),
+        _ if back > 0. => Some(("Count as Profit", Some("counted"))),
+        _ => (g.net_chaos < 0.).then_some(("Count as Purchase", Some("spend"))),
     }
 }
 pub fn add_gain(gains: &mut Vec<Gain>, g: Gain) {
@@ -324,7 +324,7 @@ pub fn by_runs(diffs: &[Diff], runs: &[Ran], start: i64) -> Vec<Group> {
         groups.entry((run.map_or(-1, |r| r as i64), hub)).or_default().push(d);
     }
     groups.iter().rev().map(|((run, hub), diffs)| {
-        let title = if *hub { format!("Hideout after Map {}", run + 1) } else { usize::try_from(*run).ok().map_or("Before the first map".into(), |i| format!("Map {} · {} · {}", i + 1, runs[i].name, length(runs[i].ms))) };
+        let title = if *hub { format!("Hideout after Map {}", run + 1) } else { usize::try_from(*run).ok().map_or("Before the First Map".into(), |i| format!("Map {} · {} · {}", i + 1, runs[i].name, length(runs[i].ms))) };
         group(format!("{}:{run}", if *hub { "hub" } else { "run" }), title, diffs)
     }).collect()
 }

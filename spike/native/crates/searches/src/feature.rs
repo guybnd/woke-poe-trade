@@ -150,7 +150,7 @@ impl Searches {
         }
         for c in all {
             match c {
-                Change::OwnOrder => self.say("Sorted by My order", None, cx),
+                Change::OwnOrder => self.say("Sorted by My Order", None, cx),
                 Change::Open(id) => self.open(id, Where::Here, cx),
                 Change::Remove(ids) => self.remove(&ids, cx),
                 Change::Note(text) => self.say(text, None, cx),
@@ -225,7 +225,7 @@ impl Feature for Searches {
             },
             Do::Seen => if self.live.unseen > 0 { self.live.unseen = 0; cx.changed() },
             Do::Ping(on) => { cx.change_tool(KIND, |w| w["liveAlert"] = on.into()); self.read(cx) }
-            Do::Settings => cx.open("settings", serde_json::json!({ "page": "Trade searches" })),
+            Do::Settings => cx.open("settings", serde_json::json!({ "page": "Trade Searches" })),
             // Added once for each game, when its list is first looked at.
             Do::ListShown => if !self.saved.levelling {
                 let (poe2, league) = (self.poe2, if self.league.is_empty() { "Standard".into() } else { self.league.clone() });

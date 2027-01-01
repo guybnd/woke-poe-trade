@@ -312,7 +312,7 @@ fn market(out: PathBuf, poe2: bool) {
     p.r.click("sort-value");
     p.until("by value", |s| s.picks.sort == woke_market::browse::Sort::Value && s.picks.desc);
     p.r.key("shift-left");
-    p.until("3 days", |s| s.picks.range == Range::D3);
+    p.until("3 Days", |s| s.picks.range == Range::D3);
     p.r.key("shift-left");
     p.until("saved prices", |s| s.picks.range == Range::D2 && s.shelf.as_ref().is_some_and(|x| !x.reading));
     p.r.shot("prices-saved");

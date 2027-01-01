@@ -23,10 +23,10 @@ use woke_core::parser::meta::ItemCategory;
 const MANY: &str = "# Modifiers";
 /// From this tier maps roll More Currency, Maps, Threads and Cards by themselves.
 const BONUS_TIER: f64 = 17.;
-const BONUSES: [&str; 4] = ["Currency", "Threads", "Maps", "Div cards"];
+const BONUSES: [&str; 4] = ["Currency", "Threads", "Maps", "Div Cards"];
 /// The tiles always there, three to a line.
-const TILES_1: [&str; 6] = ["Drops", "Rarity", "Pack", "Currency", "Maps", "Div cards"];
-const TILES_2: [&str; 6] = ["Rarity", "Pack", "Waystones", "Mon. rarity", "Effect", "Revives"];
+const TILES_1: [&str; 6] = ["Drops", "Rarity", "Pack", "Currency", "Maps", "Div Cards"];
+const TILES_2: [&str; 6] = ["Rarity", "Pack", "Waystones", "Mon. Rarity", "Effect", "Revives"];
 /// Those that show once they are the map's own or searched.
 const MORE_1: [&str; 2] = ["Threads", "Quant"];
 
@@ -36,14 +36,14 @@ pub fn gentle(label: &str, poe2: bool) -> f64 {
         ("Drops", _) => 70.,
         ("Pack", false) => 25.,
         ("Waystones", _) => 100.,
-        ("Mon. rarity", _) => 20.,
+        ("Mon. Rarity", _) => 20.,
         ("Pack" | "Effect", _) => 10.,
         ("Revives", _) => 1.,
         _ => 40.,
     }
 }
 /// What a tile says for a number.
-pub fn tile_name(label: &'static str) -> &'static str { if label == "Div cards" { "Cards" } else { label } }
+pub fn tile_name(label: &'static str) -> &'static str { if label == "Div Cards" { "Cards" } else { label } }
 
 impl Goal {
     pub fn of(poe2: bool) -> &'static [Goal] {
@@ -74,7 +74,7 @@ impl Goal {
     fn on(self) -> &'static [&'static str] {
         match self {
             Goal::Any => &[], Goal::Currency => &["Rarity", "Pack", "Currency"], Goal::Atlas => &["Drops", "Pack", "Threads", "Maps"],
-            Goal::Rarity => &["Rarity"], Goal::Pack => &["Pack"], Goal::Waystones => &["Waystones"], Goal::Monsters => &["Mon. rarity"],
+            Goal::Rarity => &["Rarity"], Goal::Pack => &["Pack"], Goal::Waystones => &["Waystones"], Goal::Monsters => &["Mon. Rarity"],
         }
     }
 }
@@ -600,7 +600,7 @@ fn describe(t: &Template, with: &With) -> String {
         if all.len() > 5 { out.push(format!("and {} more", all.len() - 5)) }
         out
     };
-    let parts = [list("Numbers", t.on.iter().map(name).collect()), list("Must have", some(&t.has)), list("Never", some(&t.not)), (t.many == Some(true)).then(|| "8 mods or more".to_owned())];
+    let parts = [list("Numbers", t.on.iter().map(name).collect()), list("Must Have", some(&t.has)), list("Never", some(&t.not)), (t.many == Some(true)).then(|| "8 Mods or More".to_owned())];
     let all: Vec<String> = parts.into_iter().flatten().collect();
     if all.is_empty() { "Asks for no number or mod".into() } else { all.join("\n") }
 }

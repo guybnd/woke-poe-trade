@@ -94,7 +94,7 @@ fn zone_card(z: &Zone) -> Card {
     let act = if z.act > 10 { "Epilogue".to_string() } else { z.act.to_string() };
     let act_name = if z.act > 10 { act.clone() } else { format!("Act {act}") };
     let mut facts = vec![Row::new("Act").value(act)];
-    if !z.town { facts.push(Row::new("Area level").value(z.level.to_string())) }
+    if !z.town { facts.push(Row::new("Area Level").value(z.level.to_string())) }
     facts.push(Row::new("Waypoint").value(if z.waypoint { "Yes" } else { "No" }));
     if let Some(home) = z.home.as_ref().filter(|_| !z.town) { facts.push(Row::new("Town").value(home)) }
     let list = |label: &str, of: &[String]| (!of.is_empty()).then(|| Section::rows(of.iter().map(Row::new).collect()).label(label));
@@ -107,10 +107,10 @@ fn zone_card(z: &Zone) -> Card {
         Some(Section::rows(facts)),
         (!z.bosses.is_empty()).then(|| Section::rows(bosses.collect()).label("Bosses")),
         z.trial.then(|| Section::line("This zone has a Labyrinth trial.").label("Trial of Ascendancy")),
-        list("Quest objectives", &z.objectives),
-        (!z.quests.is_empty()).then(|| Section::rows(quests.collect()).label("Quests handed in here")),
-        list("Crafting recipes", &z.crafts),
-        (!z.next.is_empty()).then(|| Section::line(z.next.join(", ")).label("Next on the route")),
+        list("Quest Objectives", &z.objectives),
+        (!z.quests.is_empty()).then(|| Section::rows(quests.collect()).label("Quests Handed in Here")),
+        list("Crafting Recipes", &z.crafts),
+        (!z.next.is_empty()).then(|| Section::line(z.next.join(", ")).label("Next on the Route")),
         Some(Section::line("Route: exile-leveling. Only bosses it kills are listed.")),
     ];
     Card {
@@ -162,15 +162,15 @@ impl Offers for Zones2 {
         let mut hits: Vec<_> = game.data.areas.iter().filter(|(_, a)| a.act != 0).filter_map(|(id, a)| Some((typed.on(&a.name)?, id, a))).collect();
         hits.sort_by_key(|h| (h.0, h.2.act));
         hits.into_iter().take(MOST).map(|(_, id, a)| {
-            let mut rows = vec![Row::new("Area level").value(a.level.to_string())];
-            if let Some((lo, hi)) = game.suggested(id) { rows.push(Row::new("Suggested character level").value(format!("{lo}–{hi}"))) }
+            let mut rows = vec![Row::new("Area Level").value(a.level.to_string())];
+            if let Some((lo, hi)) = game.suggested(id) { rows.push(Row::new("Suggested Character Level").value(format!("{lo}–{hi}"))) }
             rows.push(Row::new("Waypoint").value(if a.town { "Town" } else if a.waypoint { "Yes" } else { "No" }));
             let text: Vec<String> = route.steps.iter().filter(|s| s.before == *id).take(STEPS).flat_map(|s| [flat(&s.parts)].into_iter().chain(s.subs.iter().map(|p| format!("  {}", flat(p))))).collect();
             Card {
-                id: format!("poe2-zone:{id}"), group: "Campaign zones".into(), name: a.name.clone(),
+                id: format!("poe2-zone:{id}"), group: "Campaign Zones".into(), name: a.name.clone(),
                 sub: format!("{} · level {}{}", game.act_label(a.act), a.level, if a.town { " · town" } else { "" }),
                 icon: if a.town { "fas fa-campground" } else { "fas fa-route" }.into(),
-                sections: [Some(Section::rows(rows)), (!text.is_empty()).then(|| Section::text(text).label("On the route"))].into_iter().flatten().collect(),
+                sections: [Some(Section::rows(rows)), (!text.is_empty()).then(|| Section::text(text).label("On the Route"))].into_iter().flatten().collect(),
                 actions: vec![Action::tool("Open Campaign", GUIDE)],
                 ..Card::default()
             }
@@ -198,21 +198,21 @@ fn drop_of(name: &str) -> Option<Drop> {
 fn is_gem(name: &str) -> bool { Gems::load().find(name).is_some_and(|g| !g.other && g.name == name) }
 fn gem_card(name: &str) -> Option<Card> {
     let g = Gems::load().find(name)?;
-    let mut rows = vec![Row::new("Needs level").value(g.level.to_string())];
+    let mut rows = vec![Row::new("Needs Level").value(g.level.to_string())];
     if g.coloured { rows.push(Row::new("Colour").value(match g.colour { "r" => "Strength (red)", "g" => "Dexterity (green)", "b" => "Intelligence (blue)", "w" => "White", c => c })) }
     let mut sections = vec![Section::rows(rows)];
     let sub;
     if g.other {
         let base = &name[..name.rfind(" of ")?];
         sections.push(Section::text(vec![format!("A transfigured {base}. No quest or vendor gives it: use the Divine Font in the Labyrinth on {base}, find one, or buy one.")]));
-        sub = "Transfigured gem".into();
+        sub = "Transfigured Gem".into();
     } else {
         let by = |kind: &str| { let mut l: Vec<&From> = g.from.iter().filter(|s| s.3 == kind).collect(); l.sort_by_key(|s| s.0); l };
         let (free, sold) = (by("q"), by("v"));
-        if !free.is_empty() { sections.push(Section::rows(free.iter().map(|s| Row::new(format!("Act {} · {}", s.0, s.1)).value(classes(&s.4))).collect()).label("Quest reward (free)")) }
-        if !sold.is_empty() { sections.push(Section::rows(sold.iter().map(|s| Row::new(format!("Act {} · {}, after {}", s.0, s.2, s.1)).value(classes(&s.4))).collect()).label("Sold by")) }
+        if !free.is_empty() { sections.push(Section::rows(free.iter().map(|s| Row::new(format!("Act {} · {}", s.0, s.1)).value(classes(&s.4))).collect()).label("Quest Reward (Free)")) }
+        if !sold.is_empty() { sections.push(Section::rows(sold.iter().map(|s| Row::new(format!("Act {} · {}, after {}", s.0, s.2, s.1)).value(classes(&s.4))).collect()).label("Sold By")) }
         sub = if let Some(s) = free.first() { format!("Reward, Act {}", s.0) } else if let Some(s) = sold.first() { format!("Sold by {}, Act {}", s.2, s.0) } else if let Some(d) = drop_of(name) {
-            sections.push(Section::text(d.text.into_iter().chain(d.voidstone.then(|| VOIDSTONE.into())).collect()).label("Where it drops"));
+            sections.push(Section::text(d.text.into_iter().chain(d.voidstone.then(|| VOIDSTONE.into())).collect()).label("Where It Drops"));
             d.sub
         } else {
             sections.push(Section::text(vec![match name.strip_prefix("Vaal ").filter(|n| is_gem(n)) {
@@ -223,7 +223,7 @@ fn gem_card(name: &str) -> Option<Card> {
         };
     }
     Some(Card {
-        id: format!("gem:{name}"), group: "Where to get gems".into(), name: format!("Where to get {name}"), title: Some(name.into()), sub, icon: "fas fa-gem".into(),
+        id: format!("gem:{name}"), group: "Where to Get Gems".into(), name: format!("Where to Get {name}"), title: Some(name.into()), sub, icon: "fas fa-gem".into(),
         tip: Some(Tip::of(name).kind("SkillGem")), sections,
         actions: vec![Action::url("poedb", format!("https://poedb.tw/us/{}", page(&name.replace('\'', ""))))],
         ..Card::default()
@@ -286,15 +286,15 @@ impl RunCard {
             None => pb.map_or_else(|| "No run yet · starts on The Riverbank".into(), |(_, ms)| format!("PB {}", clock(ms))),
         };
         if let Some((r, ms)) = pb { rows.push(Row::new(format!("PB{}", if r.char_name.is_empty() { String::new() } else { format!(" · {}", r.char_name) })).value(clock(ms))) }
-        if let Some(ms) = look.sum_of_best { rows.push(Row::new("Sum of best").value(clock(ms))) }
-        rows.push(Row::new("Saved PoE 2 runs").value(st.history.len().to_string()).dim());
+        if let Some(ms) = look.sum_of_best { rows.push(Row::new("Sum of Best").value(clock(ms))) }
+        rows.push(Row::new("Saved PoE 2 Runs").value(st.history.len().to_string()).dim());
         let splits = pb.map(|(r, _)| {
             let none = || "—".to_string();
             let acts = r.splits.iter().map(|s| s.act).chain(rules.chapters().iter().copied().filter(|c| r.split(*c).is_none()));
             let rows = acts.map(|c| TableRow { cells: vec![rules.label(c).into(), rules.segment(r, c).map_or_else(none, clock).into(), r.split(c).map_or_else(none, |s| clock(s.total_ms)).into()], ..TableRow::default() }).collect();
-            Section::table(Table { head: vec!["".into(), "Time".into(), "Total".into()], rows, ..Table::default() }).label("PB splits")
+            Section::table(Table { head: vec!["".into(), "Time".into(), "Total".into()], rows, ..Table::default() }).label("PB Splits")
         });
-        Card { id: "poe2-run-timer".into(), group: "Run timer".into(), name: "Run timer".into(), sub, icon: "fas fa-stopwatch".into(), sections: [Some(Section::rows(rows)), splits].into_iter().flatten().collect(), actions: vec![Action::tool("Open the run timer", TIMER)], ..Card::default() }
+        Card { id: "poe2-run-timer".into(), group: "Run Timer".into(), name: "Run Timer".into(), sub, icon: "fas fa-stopwatch".into(), sections: [Some(Section::rows(rows)), splits].into_iter().flatten().collect(), actions: vec![Action::tool("Open the Run Timer", TIMER)], ..Card::default() }
     }
 }
 impl Offers for RunCard {

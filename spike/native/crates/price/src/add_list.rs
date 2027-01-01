@@ -21,8 +21,8 @@ pub const ON_MAPS: [Cat; 5] = [You, Damage, Monsters, Ailments, Area];
 impl Cat {
     pub fn label(self) -> &'static str {
         match self {
-            Own => "On this item", First => "Suggested", Corruption => "Corruption", Life => "Life, mana", Defences => "Defences", Resistances => "Resistances", Attributes => "Attributes", Damage => "Damage", Speed => "Speed",
-            Critical => "Critical", Attack => "Attack", Skills => "Skills", Open => "Open slots", Other => "Other", You => "On you", Monsters => "Monsters", Ailments => "Ailments", Area => "Area",
+            Own => "On This Item", First => "Suggested", Corruption => "Corruption", Life => "Life, Mana", Defences => "Defences", Resistances => "Resistances", Attributes => "Attributes", Damage => "Damage", Speed => "Speed",
+            Critical => "Critical", Attack => "Attack", Skills => "Skills", Open => "Open Slots", Other => "Other", You => "On You", Monsters => "Monsters", Ailments => "Ailments", Area => "Area",
         }
     }
     /// The game's own picture for it (images/tag-icons).
@@ -232,8 +232,8 @@ impl List {
     pub fn is_unique(&self) -> bool { self.unique }
     /// What the list opens on: a unique's mods are fixed, but for what corrupting it can add.
     pub fn start(&self) -> Cat { if self.unique && self.rows.iter().any(|r| r.vaal) { Corruption } else { First } }
-    fn vaal_head(&self) -> String { format!("{} on {}", if self.poe2 { "Corruption enchantments" } else { "Corrupted implicits" }, self.on) }
-    fn head(&self, r: &Row) -> &'static str { if r.vaal { if self.poe2 { "Corruption enchantments" } else { "Corrupted implicits" } } else { match r.hit.kind { Rune => "Runes and soul cores", k => label(k) } } }
+    fn vaal_head(&self) -> String { format!("{} on {}", if self.poe2 { "Corruption Enchantments" } else { "Corrupted Implicits" }, self.on) }
+    fn head(&self, r: &Row) -> &'static str { if r.vaal { if self.poe2 { "Corruption Enchantments" } else { "Corrupted Implicits" } } else { match r.hit.kind { Rune => "Runes and Soul Cores", k => label(k) } } }
 
     /// All that fits what is typed and the kind, in the order of the kinds; the ones it doesn't usually have at the end.
     fn found(&self, index: &Index, ask: &Ask) -> Vec<(bool, Arc<Row>)> {
@@ -282,9 +282,9 @@ impl List {
             }
             for (hit, from) in suggest::suggest_up_to(24, index, &self.known, have, picked) {
                 let Some(r) = self.rows.iter().find(|r| r.hit.at == hit.at && r.hit.kind == hit.kind) else { continue };
-                put(match from { From::Build => "Your build".into(), From::Like => "Like your picks".into(), From::Popular => format!("Popular on {}", self.on) }, r.clone());
+                put(match from { From::Build => "Your Build".into(), From::Like => "Like Your Picks".into(), From::Popular => format!("Popular on {}", self.on) }, r.clone());
             }
-            for r in self.rows.iter().filter(|r| r.hit.kind == Pseudo && (r.cat == Open || ["+#% total Elemental Resistance", "+# total maximum Life", "+#% total to Chaos Resistance"].contains(&&*r.text)) && !have.contains(&&*r.text)) { put(if r.cat == Open { "Open slots" } else { "Totals" }.into(), r.clone()) }
+            for r in self.rows.iter().filter(|r| r.hit.kind == Pseudo && (r.cat == Open || ["+#% total Elemental Resistance", "+# total maximum Life", "+#% total to Chaos Resistance"].contains(&&*r.text)) && !have.contains(&&*r.text)) { put(if r.cat == Open { "Open Slots" } else { "Totals" }.into(), r.clone()) }
             return out;
         }
         for (unusual, r) in all.iter().cloned() {

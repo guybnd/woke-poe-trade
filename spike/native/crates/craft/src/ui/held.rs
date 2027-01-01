@@ -50,7 +50,7 @@ fn totals(u: &U) -> Option<AnyElement> {
     Some(div().flex().flex_none().flex_col().max_w(px(736.)).w_full().child(div().flex().child(name()).children(["Now", "Worst", "Typical", "Best"].map(head)).child(head("Upgrade").child(help("upgrade-help", "Chance one Divine raises this. Worst and best: every number at its low or high end. Typical: the middle of 600 Divines."))))
         .children(all.iter().map(|s| {
             let f = |v: f64| -> SharedString { if s.key.ends_with("dps") { to_fixed(v, 1) } else { num(v.round()) }.into() };
-            div().flex().py(px(1.)).border_t_1().border_color(LINE).child(name().body(MD).child(s.label)).child(cell(f(s.now), FG).semibold()).child(cell(f(s.worst), DOWN)).child(cell(f(s.typical), FG)).child(cell(f(s.best), UP)).child(cell(pct(s.beat).into(), if s.beat >= 0.5 { UP } else if s.beat < 0.2 { DOWN } else { FG }))
+            div().flex().py(px(1.)).border_t_1().border_color(LINE).child(name().body(MD).child(woke_base::text::game_caps(s.label))).child(cell(f(s.now), FG).semibold()).child(cell(f(s.worst), DOWN)).child(cell(f(s.typical), FG)).child(cell(f(s.best), UP)).child(cell(pct(s.beat).into(), if s.beat >= 0.5 { UP } else if s.beat < 0.2 { DOWN } else { FG }))
         })).into_any_element())
 }
 /// Each number's place in its range.
@@ -112,11 +112,11 @@ fn results(u: &U, all: &[CorruptOutcome], badge: &str) -> (&'static str, Option<
     let i = &u.b.item;
     let own: Vec<String> = i.enchant.iter().chain(&i.enchant2).chain(i.implicits.iter().flatten()).filter(|_| i.corrupted).map(|l| template(l)).collect();
     let lists: Vec<&CorruptOutcome> = all.iter().filter(|o| !o.list.is_empty()).collect();
-    let what = if badge == "Chance" { "Uniques" } else if has("sac") { "Its enchantment, upgraded" } else if has("cult") { "Its own pool" } else if has("implicit") { "Corrupted implicits" } else { "Corrupted enchantments" };
+    let what = if badge == "Chance" { "Uniques" } else if has("sac") { "Its Enchantment, Upgraded" } else if has("cult") { "Its Own Pool" } else if has("implicit") { "Corrupted Implicits" } else { "Corrupted Enchantments" };
     let mut shown: Vec<AnyElement> = lists.iter().filter_map(|o| {
         // The search hides rows, not their chances.
         let rows: Vec<_> = o.list.iter().enumerate().filter(|e| u.matches(e.1)).map(|(k, e)| { let on = own.contains(&template(e)); div().flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).border_t_1().border_color(ROW_LINE).child(if o.id == "unique" { div().flex_1().min_w_0().child(name_of(("turns", k), e)) } else { lines(e).flex_1() }).children(o.chances.get(k).map(|p| div().flex_none().num(SM).text_color(DIM).child(pct(*p)))).when(on, |d| d.bg(dim(UP, 0.12)).child(tag(UP).child("on item"))) }).collect();
-        (!rows.is_empty()).then(|| group(false).when(o.id == "unique", |d| d.child(div().px(px(4.)).py(px(3.)).child(small("Uniques it can become")))).children(rows).into_any_element())
+        (!rows.is_empty()).then(|| group(false).when(o.id == "unique", |d| d.child(div().px(px(4.)).py(px(3.)).child(small("Uniques It Can Become")))).children(rows).into_any_element())
     }).collect();
     if shown.is_empty() { shown.push(small(if !lists.is_empty() { "Nothing here with this search." } else if has("implicit") { "No known list of the implicits it can give this item." } else if has("sac") { "It has no corruption enchantment to upgrade." } else if badge == "Chance" { "No unique it can become has this base." } else { "None known for this item." }).into_any_element()) }
     let count = if let [one] = lists[..] { Some(head_note(each(one), SM)) } else { None };

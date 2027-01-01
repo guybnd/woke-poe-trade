@@ -37,7 +37,7 @@ use woke_base::sync::Anyway;
 
 const SITE: &str = "www.pathofexile.com";
 const ACCOUNT_PAGE: &str = "/my-account";
-const SIGNED_OUT: &str = "Signed out of pathofexile.com. Sign in again in Settings › Game & league.";
+const SIGNED_OUT: &str = "Signed out of pathofexile.com. Sign in again in Settings › Game & League.";
 const NO_ANSWER: &str = "pathofexile.com did not answer.";
 /// A read that ended in a panic.
 const BROKE: &str = "Something went wrong while reading. Try again.";

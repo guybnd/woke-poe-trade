@@ -126,7 +126,7 @@ fn icons_come_and_go_with_the_zone() {
         assert!(c.wanted());
         // The one with a key comes first, and a turned round term is typed so.
         let first = c.look("regex-library").unwrap().menu[0].clone();
-        assert_eq!((first.label.as_str(), first.arg.as_str()), ("Search stash: \"!abc\"", "\"!abc\""));
+        assert_eq!((first.label.as_str(), first.arg.as_str()), ("Search Stash: \"!abc\"", "\"!abc\""));
         c.act("regex-library", "search", &first.arg);
         assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Search(t) if t == "\"!abc\"")));
         enter(&mut c, map, 75, "A map");
@@ -198,7 +198,7 @@ fn cards_on_a_click_only() {
 fn a_row_switched_off_leaves_pins_and_cards_of_keys() {
     for game in [Game::Poe1, Game::Poe2] {
         let mut c = core(game);
-        c.from_page(&json!({ "icons": [{ "id": "boss-runs", "title": "Boss runs", "show": true }, { "id": "campaign", "title": "Campaign", "show": true, "lines": [{ "key": "a", "text": "Next", "at": 0 }] }] }));
+        c.from_page(&json!({ "icons": [{ "id": "boss-runs", "title": "Boss Runs", "show": true }, { "id": "campaign", "title": "Campaign", "show": true, "lines": [{ "key": "a", "text": "Next", "at": 0 }] }] }));
         c.pin("boss-runs", None);
         c.show_card("campaign");
         assert_eq!((c.groups().len(), c.lines().0.len()), (2, 1));
@@ -219,7 +219,7 @@ fn a_row_switched_off_leaves_pins_and_cards_of_keys() {
 fn five(c: &mut Core) {
     c.from_page(&json!({ "icons": [
         { "id": "trade", "title": "Trades", "show": true, "badge": "2", "lines": [{ "key": "a", "text": "Offer", "at": 0 }] },
-        { "id": "boss-runs", "title": "Boss runs", "show": true, "badge": "3" }, { "id": "market", "title": "Market movers", "show": true }] }));
+        { "id": "boss-runs", "title": "Boss Runs", "show": true, "badge": "3" }, { "id": "market", "title": "Market Movers", "show": true }] }));
 }
 /// Of those three, whichever others this game brings by itself.
 fn in_row(c: &Core) -> Vec<Id> { c.groups().iter().map(|g| g.host.id).filter(|id| ["trade", "boss-runs", "market"].contains(id)).collect() }
@@ -312,7 +312,7 @@ fn the_list_of_every_icon_adds_and_removes() {
 fn a_press_opens_the_window_only_when_it_was_ours() {
     let mut c = core(Game::Poe1);
     let window = 12;
-    c.from_page(&json!({ "icons": [{ "id": "boss-runs", "title": "Boss runs", "show": true, "wmId": window }] }));
+    c.from_page(&json!({ "icons": [{ "id": "boss-runs", "title": "Boss Runs", "show": true, "wmId": window }] }));
     c.said();
     assert!(!c.press("boss-runs", false));
     assert!(!c.said().iter().any(|e| matches!(e, PlayEvent::Open(_))));
@@ -345,7 +345,7 @@ fn a_card_makes_way_for_its_window() {
     struct Worth(Rc<Cell<bool>>);
     impl Tool for Worth {
         fn id(&self) -> Id { "net-worth" }
-        fn look(&self, w: &World) -> Look { Look { wm_id: Some(w.window("woke-net-worth")), up: self.0.get(), ..Look::of(w.facts, "net-worth", "Net worth", true) } }
+        fn look(&self, w: &World) -> Look { Look { wm_id: Some(w.window("woke-net-worth")), up: self.0.get(), ..Look::of(w.facts, "net-worth", "Net Worth", true) } }
         fn card(&self, _: &World, _: &view::Ink) -> gpui::AnyElement { gpui::IntoElement::into_any_element(gpui::Empty) }
     }
     for g in BOTH {
@@ -379,7 +379,7 @@ fn dismissed_for_this_map_lasts_through_a_trip_home() {
     let mut c = core(Game::Poe1);
     enter(&mut c, "MapWorldsStrand", 83, "Strand");
     trouble(&mut c, "hotkeys", Some("x"));
-    assert_eq!(c.here(), "This map");
+    assert_eq!(c.here(), "This Map");
     let map = c.world.zone.clone();
     c.dismiss("toolkit", For::Here);
     assert!(ids(&c).is_empty());
@@ -500,7 +500,7 @@ fn an_update_counts_up_and_then_restarts() {
 #[test]
 fn a_box_is_asked_for_on_its_own_area() {
     let mut c = core(Game::Poe1);
-    let card = |on: bool| json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked decks", "show": true, "icon": "fas fa-clone", "card": { "h": 20, "parts": [{ "k": "field", "r": [0, 0, 60, 18], "u": 4, "n": 0, "v": "12", "s": 13, "c": "#ffffffff", "num": true, "on": on }] } }] });
+    let card = |on: bool| json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked Decks", "show": true, "icon": "fas fa-clone", "card": { "h": 20, "parts": [{ "k": "field", "r": [0, 0, 60, 18], "u": 4, "n": 0, "v": "12", "s": 13, "c": "#ffffffff", "num": true, "on": on }] } }] });
     c.from_page(&card(false));
     c.show_card("stacked-decks");
     assert!(c.asked_box().is_none());
@@ -533,7 +533,7 @@ fn the_filter_shows_when_it_needs_you() {
     for g in BOTH {
         let mut c = core(g);
         c.world.settings.borrow_mut().place("woke-loot-filter");
-        let state = |level: usize, notes: Value, reload: bool| json!({ "ready": true, "levels": true, "level": level, "auto": true, "paused": true, "wanted": 3, "notes": notes, "reload": if reload { json!({ "text": "Loot filter saved." }) } else { Value::Null } });
+        let state = |level: usize, notes: Value, reload: bool| json!({ "ready": true, "levels": true, "level": level, "auto": true, "paused": true, "wanted": 3, "notes": notes, "reload": if reload { json!({ "text": "Loot Filter saved." }) } else { Value::Null } });
         let has = |c: &Core| ids(c).contains(&"loot-filter");
         c.state(true, false, false);
         c.tell("loot-filter", "state", &state(2, json!([]), false));
@@ -668,7 +668,7 @@ fn the_run_timer_and_the_campaign_stay_while_you_play() {
         c.state(true, false, false);
         let page = |clock: &str| json!({ "every": 1000, "icons": [
             { "id": "campaign", "title": "Campaign", "show": true, "pinnable": true, "progress": 0.5, "readouts": [{ "text": clock, "minCh": 5 }], "steady": { "text": "Enter the caves", "menu": [] }, "card": { "h": 40, "parts": [] } },
-            { "id": "run-timer", "title": "Run timer", "show": true, "wmId": 9, "card": { "h": 60, "parts": [] } },
+            { "id": "run-timer", "title": "Run Timer", "show": true, "wmId": 9, "card": { "h": 60, "parts": [] } },
         ] });
         c.from_page(&page("1:00"));
         assert!(c.wanted());

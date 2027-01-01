@@ -12,7 +12,7 @@ macro_rules! re { ($name:ident, $text:literal) => { static $name: LazyLock<Regex
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Group { Pools, Resistances, Crit, Speed, Damage, Defence, Other }
 impl Group {
-    pub const ALL: [(Group, &str); 7] = [(Group::Pools, "Attributes and pools"), (Group::Resistances, "Resistances"), (Group::Crit, "Critical strikes"), (Group::Speed, "Speed"), (Group::Damage, "Damage"), (Group::Defence, "Defence"), (Group::Other, "Other")];
+    pub const ALL: [(Group, &str); 7] = [(Group::Pools, "Attributes and Pools"), (Group::Resistances, "Resistances"), (Group::Crit, "Critical Strikes"), (Group::Speed, "Speed"), (Group::Damage, "Damage"), (Group::Defence, "Defence"), (Group::Other, "Other")];
     /// The first that fits, so a line about two things lands where it's most of use:
     /// penetration is damage, damage taken or leeched is defence.
     fn of(text: &str) -> Group {

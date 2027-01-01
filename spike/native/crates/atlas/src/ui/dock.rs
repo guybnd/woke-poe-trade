@@ -28,9 +28,9 @@ impl AtlasIcon {
 impl Tool for AtlasIcon {
     fn id(&self) -> Id { ID }
     fn look(&self, w: &World) -> Look {
-        let Some((s, of)) = self.state(w).and_then(|s| { let of = picked(&s)?.clone(); Some((s, of)) }) else { return Look::of(w.facts, ID, "Atlas strategy", false) };
+        let Some((s, of)) = self.state(w).and_then(|s| { let of = picked(&s)?.clone(); Some((s, of)) }) else { return Look::of(w.facts, ID, "Atlas Strategy", false) };
         let menu = searches(&s, of.id).enumerate().flat_map(|(i, (name, _))| [Choice::new(format!("Search: {name}"), "fas fa-search", "search").arg(i.to_string()), Choice::new(format!("Copy: {name}"), "far fa-copy", "copy").arg(i.to_string())]).collect();
-        Look { wm_id: Some(w.window(KIND)), card_width: 336., menu, ..Look::of(w.facts, ID, if of.name.is_empty() { "Atlas strategy" } else { &of.name }, w.zone.kind == Some(Kind::Hideout)) }
+        Look { wm_id: Some(w.window(KIND)), card_width: 336., menu, ..Look::of(w.facts, ID, if of.name.is_empty() { "Atlas Strategy" } else { &of.name }, w.zone.kind == Some(Kind::Hideout)) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
@@ -47,7 +47,7 @@ impl Tool for AtlasIcon {
             tipped(row(6.).placed(("cost", i)).child(art(&l.named, 18., '\u{f51e}')).child(div().relative().flex_1().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())).children(l.chaos.map(|c| money(c).text_color(DIM))), l.named)
         });
         ink.col(2.).px(ink.px(12.)).pt(ink.px(4.)).pb(ink.px(6.)).text_size(ink.px(13.)).line_height(ink.px(20.)).children(threads).children(lines)
-            .children(map_cost(of, &s).map(|c| row(8.).placed("per-map").justify_between().child(div().text_color(DIM).child("Per map")).child(money(c).text_color(ACCENT))))
+            .children(map_cost(of, &s).map(|c| row(8.).placed("per-map").justify_between().child(div().text_color(DIM).child("Per Map")).child(money(c).text_color(ACCENT))))
             .children(Some(trim(&of.device)).filter(|d| !d.is_empty()).map(|d| div().placed("device").text_size(ink.px(11.5)).text_color(DIM).child(d.to_string())))
             .children(searches(&s, of.id).enumerate().map(|(i, (name, text))| row(4.).text_size(ink.px(11.5)).child(div().flex_none().max_w(ink.px(96.)).truncate().text_color(DIM).child(name)).child(div().flex_1().min_w_0().truncate().num(ink.px(11.5)).child(text))
                 .child(ink.does(div().flex().flex_none().items_center().justify_center().size(ink.px(24.)).text_color(DIM), ("copy", i), "copy", &i.to_string()).hover(|s| s.text_color(GOLD_HI)).child(outline_icon('\u{f0c5}', px(11.))))))

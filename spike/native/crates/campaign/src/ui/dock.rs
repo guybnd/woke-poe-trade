@@ -30,7 +30,7 @@ const GUIDE_ICON: Id = "campaign";
 const TIMER_ICON: Id = "run-timer";
 const LAB_ICON: Id = "lab";
 /// Of the settings, for all of the guide's.
-const PAGE: &str = "Campaign & run timer";
+const PAGE: &str = "Campaign & Run Timer";
 const OFFERING: &str = "/images/app-icons/offering-to-the-goddess.png";
 /// Of the reset's countdown.
 const HALF_MINUTE: f64 = 30_000.;
@@ -67,9 +67,9 @@ impl Tool for GuideIcon {
         let now = w.now as i64;
         let t = s.timer.as_ref().map(|t| (t, Numbers::of(&t.st, t.rules, now)));
         let racing = t.as_ref().and_then(|(t, n)| Some(Racing { rules: t.rules, run: n.shown.run.as_ref()?, cmp: n.cmp.as_ref(), bosses: t.bosses, act: n.act, delta: n.delta, rough: n.rough() }));
-        let mut menu = vec![Choice::new("Next step", "fas fa-step-forward", "step").arg("1"), Choice::new("Previous step", "fas fa-step-backward", "step").arg("-1")];
-        if t.is_some() { menu.push(Choice::new("Splits and past runs", "far fa-clock", "runs").arg("splits")) }
-        menu.push(Choice::new("Choose what stays on screen", "fas fa-thumbtack", "settings"));
+        let mut menu = vec![Choice::new("Next Step", "fas fa-step-forward", "step").arg("1"), Choice::new("Previous Step", "fas fa-step-backward", "step").arg("-1")];
+        if t.is_some() { menu.push(Choice::new("Splits and Past Runs", "far fa-clock", "runs").arg("splits")) }
+        menu.push(Choice::new("Choose What Stays on Screen", "fas fa-thumbtack", "settings"));
         Look {
             badge: c.badge.clone(),
             tone: ahead(racing.as_ref().and_then(|r| r.delta)),
@@ -278,7 +278,7 @@ impl Drawn<'_> {
         let time = |ms: i64| div().flex_none().num(ink.px(13.)).child(clock(ms));
         let why = "Timed before town and AFK time were kept, so this still has some of them in";
         let count = t.st.history.len();
-        let runs = self.quiet("runs", "runs", "history").tooltip(tip("Past runs")).child(ink.sign("fa-list", 12.)).child("Runs").children((count > 0).then(|| div().num(ink.px(11.5)).text_color(FAINT).child(count.to_string())));
+        let runs = self.quiet("runs", "runs", "history").tooltip(tip("Past Runs")).child(ink.sign("fa-list", 12.)).child("Runs").children((count > 0).then(|| div().num(ink.px(11.5)).text_color(FAINT).child(count.to_string())));
         // Bigger text takes a second line.
         let line = self.under(ink.row(6.)).flex_wrap().whitespace_nowrap();
         let Some(run) = &t.st.run else {
@@ -324,29 +324,29 @@ impl Drawn<'_> {
                 None => whole("tree", words),
             };
             let how = format!("Open the passive tree in game first{}", c.tree_key.as_ref().map(|k| format!("\n[[{k}]]")).unwrap_or_default());
-            d = d.child(row().child(title).child(div().flex_1()).child(ink.button("draw", "tree", "").child(ink.sign("fa-diagram-project", 11.)).child("Draw on tree").tooltip(tip(how))));
+            d = d.child(row().child(title).child(div().flex_1()).child(ink.button("draw", "tree", "").child(ink.sign("fa-diagram-project", 11.)).child("Draw on Tree").tooltip(tip(how))));
         }
         if !p.buys.is_empty() {
             let mut from: Vec<&str> = vec![];
             for b in &p.buys { if !from.contains(&b.npc.as_str()) { from.push(&b.npc) } }
-            d = d.child(self.name(format!("In town · buy from {}", from.join(", ")))).children(p.buys.iter().enumerate().map(|(i, b)| {
+            d = d.child(self.name(format!("In Town · Buy from {}", from.join(", ")))).children(p.buys.iter().enumerate().map(|(i, b)| {
                 let early = c.level.is_some_and(|l| b.level > l).then(|| div().flex_none().text_color(ACCENT).child(format!("at lv {} · ", b.level)));
                 row().children(self.tick(("bought", i), std::slice::from_ref(&b.name), "Got it: stop listing this gem")).child(self.gem(("buy", i), &b.name, &b.name).min_w_0().truncate()).child(div().flex_1())
                     .child(right(b.npc.clone()).flex().id(("from", i)).tooltip(tip(format!("Unlocked by {} (Act {})", b.quest, b.act))).children(early).flex_row_reverse())
             }));
         } else if let Some(n) = &p.next {
-            d = d.child(row().child(div().flex_none().text_color(DIM).child("Next gem")).child(self.gem("next-gem", &n.name, &bare(&n.name)).min_w_0().truncate()).child(div().flex_none().num(ink.px(11.5)).text_color(FAINT).child(format!("· lv {}", n.level))))
+            d = d.child(row().child(div().flex_none().text_color(DIM).child("Next Gem")).child(self.gem("next-gem", &n.name, &bare(&n.name)).min_w_0().truncate()).child(div().flex_none().num(ink.px(11.5)).text_color(FAINT).child(format!("· lv {}", n.level))))
                 .children(n.from.clone().map(|f| whole("next-from", f).text_size(ink.px(11.5)).text_color(DIM)));
         }
         if !p.rewards.is_empty() {
-            d = d.child(self.name("Quest rewards this act")).children(p.rewards.iter().enumerate().map(|(i, r)| {
+            d = d.child(self.name("Quest Rewards This Act")).children(p.rewards.iter().enumerate().map(|(i, r)| {
                 let gems = r.gems.iter().enumerate().flat_map(|(j, g)| [(j > 0).then(|| div().flex_none().text_color(GEM).child(" or ").into_any_element()), Some(self.gem(("reward", i * 100 + j), g, g).flex_none().into_any_element())]).flatten();
                 row().children(self.tick(("taken", i), &r.gems, "Taken: stop listing these")).child(div().flex().flex_1().min_w_0().flex_wrap().gap_x(ink.px(4.)).children(gems))
                     .child(whole(("quest", i), r.quest.clone()).max_w(relative(0.45)).text_size(ink.px(11.5)).text_color(DIM))
             }));
         }
         if !p.links.is_empty() {
-            let title = match &p.set { Some(s) => format!("Your links · {s}"), None => "Your links".into() };
+            let title = match &p.set { Some(s) => format!("Your links · {s}"), None => "Your Links".into() };
             d = d.child(self.name(title)).children(p.links.iter().take(if self.all { 2 } else { 1 }).enumerate().map(|(i, l)| {
                 let gems = l.gems.iter().enumerate().flat_map(|(j, g)| [(j > 0).then(|| div().flex_none().text_color(GEM).child("·").into_any_element()), Some(self.gem(("link", i * 100 + j), g, &bare(g)).flex_none().into_any_element())]).flatten();
                 row().items_start().child(div().h(tall(20. * ink.z)).flex().items_center().child(self.sockets(i, &l.colours))).child(div().flex().flex_1().min_w_0().flex_wrap().gap_x(ink.px(4.)).children(gems))
@@ -374,8 +374,8 @@ impl Drawn<'_> {
         let known = !keys.is_empty();
         let line = ink.row(10.).flex_wrap().text_size(ink.px(11.)).text_color(FAINT).whitespace_nowrap().child(does(Act::Wheel, "Step"))
             .children(known.then(|| ink.row(4.).children(keys).child("Step"))).child(does(Act::Click, "Unpin")).child(div().flex_1())
-            .children((!known).then(|| ink.does(ink.keys("Set keys"), "set-keys", "settings", "").hover(|s| s.text_color(FG)).tooltip(tip("Set step keys in Settings"))));
-        ink.col(3.).child(self.under(ink.row(4.)).child(arrow("back", "fa-chevron-left", "Step back", "-1")).child(arrow("on", "fa-chevron-right", "Step done", "1")).child(div().flex_1()).children(other)).child(line)
+            .children((!known).then(|| ink.does(ink.keys("Set Keys"), "set-keys", "settings", "").hover(|s| s.text_color(FG)).tooltip(tip("Set step keys in Settings"))));
+        ink.col(3.).child(self.under(ink.row(4.)).child(arrow("back", "fa-chevron-left", "Step Back", "-1")).child(arrow("on", "fa-chevron-right", "Step Done", "1")).child(div().flex_1()).children(other)).child(line)
     }
 }
 /// The step you're on: a square on its corner, with a glow.
@@ -410,10 +410,10 @@ impl Tool for TimerIcon {
     fn id(&self) -> Id { TIMER_ICON }
     fn look(&self, w: &World) -> Look {
         let s = mine(&self.of, w.poe2()).filter(|s| TimerIcon::shows(s, w));
-        let Some(t) = s.as_ref().and_then(|s| s.timer.as_ref()) else { return Look::of(w.facts, TIMER_ICON, "Run timer", false) };
+        let Some(t) = s.as_ref().and_then(|s| s.timer.as_ref()) else { return Look::of(w.facts, TIMER_ICON, "Run Timer", false) };
         let past = Numbers::of(&t.st, t.rules, w.now as i64).delta;
-        let pause = if going(t).is_some() { Choice::new("Pause run", "fas fa-pause", "pause") } else { Choice::new("Resume run", "fas fa-play", "pause") };
-        Look { badge: past.map(delta), tone: ahead(past), wm_id: Some(w.window(TIMER)), card_width: 272., menu: vec![pause, Choice::new("End run", "fas fa-flag-checkered", "end")], ..Look::of(w.facts, TIMER_ICON, "Run timer", true) }
+        let pause = if going(t).is_some() { Choice::new("Pause Run", "fas fa-pause", "pause") } else { Choice::new("Resume Run", "fas fa-play", "pause") };
+        Look { badge: past.map(delta), tone: ahead(past), wm_id: Some(w.window(TIMER)), card_width: 272., menu: vec![pause, Choice::new("End Run", "fas fa-flag-checkered", "end")], ..Look::of(w.facts, TIMER_ICON, "Run Timer", true) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let s = mine(&self.of, w.poe2());
@@ -428,7 +428,7 @@ impl Tool for TimerIcon {
         ink.col(4.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(8.)).line_height(ink.px(20.))
             .child(whole("where", head).label(ink.px(15.)).text_color(ACCENT))
             .child(row("Run".into(), time(n.total)))
-            .when(n.town > 0, |d| d.child(row("Out of town".into(), time(total - n.town))).child(row("Town & hideout".into(), time(n.town))))
+            .when(n.town > 0, |d| d.child(row("Out of Town".into(), time(total - n.town))).child(row("Town & Hideout".into(), time(n.town))))
             .children(act.map(|a| row("Act".into(), time(a.segment.unwrap_or(0)).flex().children(a.cmp_segment.map(|c| div().text_color(FAINT).whitespace_nowrap().child(format!(" / {}", clock(c))))))))
             .child(row("Zone".into(), time(total - run.zone_since_ms)))
             .children(n.delta.map(|d| row(format!("vs {raced}"), div().text_color(tone(Some(d))).child(delta(d)))))
@@ -456,7 +456,7 @@ impl Tool for LabIcon {
     fn id(&self) -> Id { LAB_ICON }
     fn look(&self, w: &World) -> Look {
         let Some(s) = self.of.state().filter(|s| s.shows()) else { return Look::of(w.facts, LAB_ICON, "Labyrinth", false) };
-        let menu = s.room.map(|_| vec![Choice::new("Open today's layout", "fas fa-map", "show"), Choice::new("Open poelab in your browser", "fas fa-external-link-alt", "room-page")]).unwrap_or_default();
+        let menu = s.room.map(|_| vec![Choice::new("Open Today's Layout", "fas fa-map", "show"), Choice::new("Open poelab in Your Browser", "fas fa-external-link-alt", "room-page")]).unwrap_or_default();
         Look { badge: s.lab().map(|l| l.name()[..1].into()), wm_id: Some(w.window(LAB)), card_width: 720., menu, ..Look::of(w.facts, LAB_ICON, "Labyrinth", true) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
@@ -466,7 +466,7 @@ impl Tool for LabIcon {
         let small = || div().text_size(ink.px(11.)).text_color(DIM);
         let head = ink.row(8.).px(ink.px(12.)).py(ink.px(4.)).text_size(ink.px(11.)).text_color(DIM)
             .child(ink.row(4.).flex_1().when(s.last_run(), |d| d.text_color(FG)).relative().children(s.lab().and_then(|l| word(|| format!("{} Labyrinth", l.name())))).child(s.lab().map_or("Labyrinth".into(), |l| format!("{} Labyrinth", l.name())))
-                .children(s.last_run().then(|| ink.chip().id("last-run").child("Last run").tooltip(tip("Your last lab, until the first room")))))
+                .children(s.last_run().then(|| ink.chip().id("last-run").child("Last Run").tooltip(tip("Your last lab, until the first room")))))
             .child(ink.row(4.).flex_none().whitespace_nowrap().id("resets").child(outline_icon('\u{f017}', ink.px(11.))).child(div().num(ink.px(11.)).child(left.clone())).tooltip(tip(format!("Resets in {left} (labs reset at midnight UTC)"))));
         let picks = s.picks().then(|| div().flex().flex_wrap().gap(ink.px(4.)).px(ink.px(12.)).pb(ink.px(4.)).children(LABS.into_iter().map(|l| {
             let on = s.lab() == Some(l);
@@ -510,8 +510,8 @@ impl LabIcon {
     fn failed(&self, ink: &Ink, l: &Layout) -> AnyElement {
         let why = if let Picture::Failed(why) = &l.picture { why.clone() } else { "the picture didn't come".into() };
         banner(DOWN, "Couldn't load the layout").id("failed").tooltip(tip(format!("Couldn't load the layout: {why}")))
-            .child(ink.button("again", "again", "").child(ink.sign("fa-redo", 11.)).child("Try again"))
-            .child(ink.button("show", "show", l.lab.id()).tooltip(tip("Open poelab's page in the Labyrinth window")).child("Show the page"))
+            .child(ink.button("again", "again", "").child(ink.sign("fa-redo", 11.)).child("Try Again"))
+            .child(ink.button("show", "show", l.lab.id()).tooltip(tip("Open poelab's page in the Labyrinth window")).child("Show the Page"))
             .child(ink.does(div().flex().flex_none().items_center().justify_center().size(ink.px(24.)).text_color(DIM), "page", "page", l.lab.id()).hover(|s| s.text_color(GOLD_HI)).child(ink.sign("fa-external-link-alt", 11.)).tooltip(tip("Open poelab's page in your browser"))).into_any_element()
     }
 }

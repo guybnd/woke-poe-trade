@@ -26,7 +26,7 @@ impl Rating {
             Self::Deadly => "Bad: your build can't run it",
             Self::Warn => "Care: runnable, but watch out",
             Self::Good => "Good: you want it",
-            Self::Ok => "Not rated",
+            Self::Ok => "Not Rated",
         }
     }
     /// What a click makes it.

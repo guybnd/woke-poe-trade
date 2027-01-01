@@ -88,7 +88,7 @@ fn families_of(kinds: &[(String, Vec<Mod>)]) -> Vec<Family> {
 }
 fn by_side(all: &[Family], weighted: bool) -> Vec<Section> {
     let apart = all.iter().any(|f| !f.on.is_empty());
-    let mut head = vec!["Best tier", "Tiers", "At ilvl"];
+    let mut head = vec!["Best Tier", "Tiers", "At ilvl"];
     if weighted { head.push("Weight") }
     if apart { head.push("On") }
     [Side::Prefix, Side::Suffix].into_iter().filter_map(|side| {
@@ -145,7 +145,7 @@ fn slot_mods(w: &World, q: &str) -> Option<Card> {
             each.iter_mut().for_each(|k| k.1.retain(|m| genesis(m) == (from == Way::Genesis)));
             let all = families_of(&each);
             let apart = all.iter().any(|f| !f.on.is_empty());
-            let mut head = vec![if from == Way::Runes { "Rune pool" } else { "Genesis pool" }, "Mod", "At ilvl"];
+            let mut head = vec![if from == Way::Runes { "Rune Pool" } else { "Genesis Pool" }, "Mod", "At ilvl"];
             if apart { head.push("On") }
             vec![Section::table(Table::new(&head, all.iter().map(|f| {
                 let pool = list.iter().find(|m| m.text == f.text).and_then(|m| m.pool).unwrap_or("");
@@ -174,14 +174,14 @@ struct Hunted { label: &'static str, words: &'static str, line: fn(&str) -> bool
 /// Only what people hunt for by itself: "life boots" stays with the answers that own it.
 const HUNTED: [Hunted; 9] = [
     Hunted { label: "Spirit", words: "spirit", line: |l| re!(r"\b(to|increased) Spirit$").is_match(l), poe2_only: true },
-    Hunted { label: "Critical hit chance", words: "crit|crit chance|critical chance|critical hit chance|critical strike chance", line: |l| re!("Critical (Hit|Strike) Chance").is_match(l), poe2_only: false },
-    Hunted { label: "Critical damage bonus", words: "crit bonus|crit damage|crit multi|critical damage bonus|critical strike multiplier", line: |l| re!("Critical (Damage Bonus|Strike Multiplier)").is_match(l), poe2_only: false },
-    Hunted { label: "Movement speed", words: "movement speed|move speed|movespeed", line: |l| l.ends_with("increased Movement Speed"), poe2_only: false },
-    Hunted { label: "Skill levels", words: "skill levels|+skills|plus skills|gem levels|+1 skills|skill level", line: |l| re!("Level of all .*(Skill|Gem)s?").is_match(l), poe2_only: false },
-    Hunted { label: "Attack speed", words: "attack speed", line: |l| l.ends_with("increased Attack Speed"), poe2_only: false },
-    Hunted { label: "Cast speed", words: "cast speed", line: |l| l.ends_with("increased Cast Speed"), poe2_only: false },
+    Hunted { label: "Critical Hit Chance", words: "crit|crit chance|critical chance|critical hit chance|critical strike chance", line: |l| re!("Critical (Hit|Strike) Chance").is_match(l), poe2_only: false },
+    Hunted { label: "Critical Damage Bonus", words: "crit bonus|crit damage|crit multi|critical damage bonus|critical strike multiplier", line: |l| re!("Critical (Damage Bonus|Strike Multiplier)").is_match(l), poe2_only: false },
+    Hunted { label: "Movement Speed", words: "movement speed|move speed|movespeed", line: |l| l.ends_with("increased Movement Speed"), poe2_only: false },
+    Hunted { label: "Skill Levels", words: "skill levels|+skills|plus skills|gem levels|+1 skills|skill level", line: |l| re!("Level of all .*(Skill|Gem)s?").is_match(l), poe2_only: false },
+    Hunted { label: "Attack Speed", words: "attack speed", line: |l| l.ends_with("increased Attack Speed"), poe2_only: false },
+    Hunted { label: "Cast Speed", words: "cast speed", line: |l| l.ends_with("increased Cast Speed"), poe2_only: false },
     Hunted { label: "Resistances", words: "resistances|all res|all resistances|res", line: |l| re!("Resistances?$").is_match(l), poe2_only: false },
-    Hunted { label: "Maximum life", words: "life|maximum life|max life", line: |l| re!("(to|increased) maximum Life$").is_match(l), poe2_only: false },
+    Hunted { label: "Maximum Life", words: "life|maximum life|max life", line: |l| re!("(to|increased) maximum Life$").is_match(l), poe2_only: false },
 ];
 fn sources(w: &World, q: &str, _: &Ask) -> Option<Card> {
     let m = re!(r"^(?:where (?:to get|do i get) |how to get |sources? of )?(.+?)(?: sources?| where)?$").captures(q)?;
@@ -207,7 +207,7 @@ fn sources(w: &World, q: &str, _: &Ask) -> Option<Card> {
     let kinds = best.iter().map(|b| &b.1.0).collect::<HashSet<_>>().len();
     let count = if with.is_empty() { String::new() } else { format!(" · {} bases", with.len()) };
     let bases = with.iter().take(20).map(|b| TableRow::new(vec![Cell::item(&b.name), b.implicits.iter().filter(|l| (stat.line)(l)).cloned().collect::<Vec<_>>().join("; ").into()])).collect::<Vec<_>>();
-    Some(Card::new(format!("stat-sources:{}", stat.label), "Answer", format!("Where to get {}", stat.label.to_lowercase()), format!("{kinds} kinds of gear{count}"), "fas fa-magnifying-glass-chart")
-        .sections((!gear.is_empty()).then(|| Section::table(Table::new(&["Gear", "Best tier", "Affix", "At ilvl"], gear)).label("Gear mods (best tier)")))
-        .sections((!bases.is_empty()).then(|| Section::table(Table::new(&["Base", "Implicit"], bases)).label("Bases with it"))))
+    Some(Card::new(format!("stat-sources:{}", stat.label), "Answer", format!("Where to Get {}", stat.label.to_lowercase()), format!("{kinds} kinds of gear{count}"), "fas fa-magnifying-glass-chart")
+        .sections((!gear.is_empty()).then(|| Section::table(Table::new(&["Gear", "Best Tier", "Affix", "At ilvl"], gear)).label("Gear Mods (Best Tier)")))
+        .sections((!bases.is_empty()).then(|| Section::table(Table::new(&["Base", "Implicit"], bases)).label("Bases with It"))))
 }

@@ -102,7 +102,7 @@ impl FlipsWindow {
         let noun = capital(s.family.noun);
         let right = |id, label: &str, wide| Col::new(id, label.to_string()).wide(wide).right().plain();
         match &t.flip {
-            Flip::Range(l) => (vec![Col::new("name", noun).plain(), right("price", "Price", 66.), right("cost", &format!("Cost of {}", js::num(s.method.inputs)), 76.).title(format!("What {} of this cost", js::num(s.method.inputs))), right("back", "Gives back", 104.).title("The cheapest and priciest result one recipe can give, after your sell discount")], l.iter().cloned().map(Line::Range).collect()),
+            Flip::Range(l) => (vec![Col::new("name", noun).plain(), right("price", "Price", 66.), right("cost", &format!("Cost of {}", js::num(s.method.inputs)), 76.).title(format!("What {} of this cost", js::num(s.method.inputs))), right("back", "Gives Back", 104.).title("The cheapest and priciest result one recipe can give, after your sell discount")], l.iter().cloned().map(Line::Range).collect()),
             Flip::Tribes(l) => (vec![Col::new("name", "Tribe").plain(), right("average", "Average", 66.).title("What one Tattoo from the recipe sells for on average, after your sell discount"), right("cheapest", "Cheapest", 120.).title("The cheapest Tattoo of the tribe to put in"), right("each", "3 for 1", 70.).title("Average result minus 3 of the cheapest, per Tattoo put in")],
                 l.iter().flat_map(|t| { let open = self.tribe == Some(t.tribe); std::iter::once(Line::Tribe(t.clone(), open)).chain((0..if open { t.tattoos.len() } else { 0 }).map(|i| Line::Tattoo(t.clone(), i))) }).collect()),
             f => {
@@ -188,9 +188,9 @@ impl FlipsWindow {
             .child(line(short(n), FG).flex_1().min_w_0()).child(cell(80.).flex().justify_end().child(price("price", Some(*chaos), false, &s.rates, false))).child(cell(48.).digits().text_color(DIM).child(percent(*part))), Named::new(n.to_string()).kind(Some(kind)), &self.at.popups, Vec::new);
         div().placed("odds").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll()
             .child(div().flex_none().px(px(PAD)).pt(px(8.)).pb(px(6.)).child(cells("odds-cells", tiles)))
-            .child(div().flex().flex_none().flex_wrap().gap(px(16.)).px(px(PAD)).pb(px(6.)).body(SM).text_color(DIM).child(key(DIM, "Chance of this result")).child(key(ACCENT, "Share of the value")))
+            .child(div().flex().flex_none().flex_wrap().gap(px(16.)).px(px(PAD)).pb(px(6.)).body(SM).text_color(DIM).child(key(DIM, "Chance of This Result")).child(key(ACCENT, "Share of the Value")))
             .children(o.buckets.iter().map(bucket))
-            .child(div().flex_none().px(px(PAD)).pt(px(10.)).pb(px(4.)).label(SM).text_color(GOLD).child("Biggest sources of value")).children(o.sources.iter().enumerate().map(source)).into_any_element()
+            .child(div().flex_none().px(px(PAD)).pt(px(10.)).pb(px(4.)).label(SM).text_color(GOLD).child("Biggest Sources of Value")).children(o.sources.iter().enumerate().map(source)).into_any_element()
     }
     /// Nothing to list: why, and what helps.
     fn nothing(&self, s: &Shown, id: &'static str, words: String, title: String, button: Option<AnyElement>) -> AnyElement {
@@ -201,12 +201,12 @@ impl FlipsWindow {
     }
     fn page(&self, s: &Arc<Shown>, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let noun = s.family.noun;
-        if s.league.is_empty() { return vec![self.nothing(s, "no-league", "No league picked".into(), String::new(), Some(self.settings("pick-league", '\u{f013}', "Pick a league", ("Game & league", "League"))))] }
+        if s.league.is_empty() { return vec![self.nothing(s, "no-league", "No league picked".into(), String::new(), Some(self.settings("pick-league", '\u{f013}', "Pick a League", ("Game & League", "League"))))] }
         if s.at.is_none() { return vec![skeleton("load", 8).into_any_element()] }
         let Some(t) = &s.table else { return vec![self.nothing(s, "no-prices", format!("No {noun} prices yet"), format!("poe.ninja has no {noun} prices yet."), None)] };
         match &t.flip {
             Flip::NoPool => vec![self.nothing(s, "no-pool", format!("No usable {noun} prices yet"), format!("poe.ninja has {noun} prices, but none this method can use yet."), None)],
-            Flip::NoCost => { let colour = if let How::Harvest(c) = s.method.how { c } else { "" }; vec![self.nothing(s, "no-cost", format!("No {colour} lifeforce price yet"), format!("No {colour} Crystallised Lifeforce price yet, so the cost of a reroll is unknown."), Some(self.settings("lifeforce", '\u{f013}', "Lifeforce per item", ("market", "Lifeforce per item for Harvest rerolls"))))] }
+            Flip::NoCost => { let colour = if let How::Harvest(c) = s.method.how { c } else { "" }; vec![self.nothing(s, "no-cost", format!("No {colour} lifeforce price yet"), format!("No {colour} Crystallised Lifeforce price yet, so the cost of a reroll is unknown."), Some(self.settings("lifeforce", '\u{f013}', "Lifeforce per Item", ("market", "Lifeforce per item for Harvest rerolls"))))] }
             Flip::Range(l) if l.is_empty() => vec![self.nothing(s, "no-range", "Too few prices for a range".into(), format!("Too few priced {noun}s to show a range."), None)],
             Flip::Tribes(l) if l.is_empty() => vec![self.nothing(s, "no-tribes", "No Tattoo prices yet".into(), "poe.ninja has no tribe Tattoo prices yet.".into(), None)],
             Flip::Range(_) | Flip::Tribes(_) => self.table(s, t, w, cx).into(),
@@ -258,7 +258,7 @@ impl Tool for FlipsIcon {
     fn look(&self, w: &World) -> Look {
         let s = self.state(w);
         let best = s.as_ref().and_then(|s| s.best.as_ref());
-        let copy = Choice { disabled: best.is_none(), ..Choice::new(best.map_or("Copy best supply".into(), |b| format!("Copy best supply: {}", short(&b.row.name))), "far fa-copy", "copy") };
+        let copy = Choice { disabled: best.is_none(), ..Choice::new(best.map_or("Copy Best Supply".into(), |b| format!("Copy Best Supply: {}", short(&b.row.name))), "far fa-copy", "copy") };
         Look { wm_id: Some(w.window(KIND)), menu: vec![copy], ..Look::of(w.facts, self.id(), "Flips", s.as_ref().is_some_and(|s| s.at.is_some() && s.home)) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {

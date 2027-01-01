@@ -44,7 +44,7 @@ impl Regex {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sort { #[default] Manual, Name, Hotkey }
 impl Sort {
-    pub const ALL: [(Sort, &str); 3] = [(Sort::Manual, "My order"), (Sort::Name, "Name"), (Sort::Hotkey, "Hotkeyed first")];
+    pub const ALL: [(Sort, &str); 3] = [(Sort::Manual, "My Order"), (Sort::Name, "Name"), (Sort::Hotkey, "Hotkeyed First")];
     pub fn key(self) -> &'static str { match self { Sort::Manual => "manual", Sort::Name => "name", Sort::Hotkey => "hotkey" } }
     fn of(v: &Value) -> Sort { Sort::ALL.into_iter().map(|s| s.0).find(|s| v == s.key()).unwrap_or_default() }
 }

@@ -452,7 +452,7 @@ impl Builds {
         // Its names and its numbers come with the tree; both games' are big, so only once there's a build to show.
         if self.in_use.is_some() || matches!(self.look, Some((_, Look::Is(_)))) || self.want.2 || self.character.read.is_some() { self.load_passives(cx) }
         if self.poe2 && self.gems2.is_none() && !self.kept.is_empty() {
-            match Gems2::read(&cx.data_root()) { Ok(g) => { self.gems2 = Some(Arc::new(g)); return self.work_out(cx) } Err(e) => cx.log(&format!("PoB builds: PoE 2's gems: {e}")) }
+            match Gems2::read(&cx.data_root()) { Ok(g) => { self.gems2 = Some(Arc::new(g)); return self.work_out(cx) } Err(e) => cx.log(&format!("PoB Builds: PoE 2's gems: {e}")) }
         }
         self.price(cx);
         self.compare(cx);
@@ -468,7 +468,7 @@ impl Builds {
         let (root, pictures, poe2) = (cx.data_root(), self.outside.pictures(), self.poe2);
         cx.later(Lane::Aside, move || (Passives::load(&root, poe2).map(|mut p| { p.root = pictures; p }), Weapons::load(&root, poe2)), move |(p, weapons), f, cx| {
             if f.poe2 != poe2 { return }
-            f.weapons = Some(Arc::new(weapons.unwrap_or_else(|e| { cx.log(&format!("PoB builds: weapon damage: {e}")); Weapons::default() })));
+            f.weapons = Some(Arc::new(weapons.unwrap_or_else(|e| { cx.log(&format!("PoB Builds: weapon damage: {e}")); Weapons::default() })));
             match p {
                 Ok(p) => {
                     f.free = Arc::new(if poe2 { HashSet::new() } else { p.nodes.values().filter(|n| matches!(n.kind, Kind::Asc | Kind::AscStart | Kind::Start)).map(|n| n.id).collect() });
@@ -542,7 +542,7 @@ impl Builds {
         if self.poe2 || self.tool["characterLiveBuild"] == false || r.read_at == self.live_saved { return }
         self.live_saved = r.read_at;
         let args = self.args(json!({ "name": r.name, "xml": live::xml(&r, &p.jewel_slots, cx.now()) }));
-        cx.ask_later(Lane::Files, "pob-live-save", args, |a, f, cx| match a { Ok(_) => f.refresh(cx), Err(e) => cx.log(&format!("PoB builds: your character wasn't saved as a build: {e}")) });
+        cx.ask_later(Lane::Files, "pob-live-save", args, |a, f, cx| match a { Ok(_) => f.refresh(cx), Err(e) => cx.log(&format!("PoB Builds: your character wasn't saved as a build: {e}")) });
     }
     /// PoE 2: the build PoB imported from the character you play, or from any.
     fn look_for_import(&mut self, cx: &mut Cx<Self>) {
@@ -590,7 +590,7 @@ impl Builds {
             (against_import(&mine, &o, self.mine(), self.passives.as_deref()), import.and_then(|i| defences::poe2(i, &o.d.summary.stats)).map(Defences::Two))
         } else {
             let l = o.loadout();
-            if self.needs.is_none() { match Needs::load(&cx.data_root()) { Ok(n) => self.needs = Some(Arc::new(n)), Err(e) => cx.log(&format!("PoB builds: what gems and items ask for: {e}")) } }
+            if self.needs.is_none() { match Needs::load(&cx.data_root()) { Ok(n) => self.needs = Some(Arc::new(n)), Err(e) => cx.log(&format!("PoB Builds: what gems and items ask for: {e}")) } }
             let d = (|| Some(Defences::One(defences::poe1(self.character.read.as_ref()?, &mine, Some(&l), self.me.act, self.passives.as_ref()?, self.needs.as_ref()?, data.as_ref()?))))();
             (compare(&mine, &o.d, &l, nodes, &o.owner(l.tree)), d)
         };
@@ -733,7 +733,7 @@ impl Builds {
                 Change::Rename(id, name) => self.rename_to(id, name, cx),
                 Change::Open(id) => { let rel = ids.get(&id).cloned(); self.pick(rel.filter(|r| self.picked.as_ref() != Some(r)), cx) }
                 Change::Remove(ids) => self.remove(&ids, cx),
-                Change::OwnOrder => self.say("Sorted by My order", None, cx),
+                Change::OwnOrder => self.say("Sorted by My Order", None, cx),
                 Change::Note(text) => self.say(text, None, cx),
                 _ => {}
             }
@@ -767,7 +767,7 @@ impl Builds {
         // Your character's own build isn't there until it's read signed in.
         let own = rel.starts_with("Live/") && op == "pob-open";
         cx.ask_later(Lane::Aside, op, args, move |a, f, cx| if let Err(e) = a {
-            f.trouble = Some(if own && e.contains("in the builds folder yet") { "Not saved as a PoB build yet: sign in under Net worth, then press Read now.".into() } else { e });
+            f.trouble = Some(if own && e.contains("in the builds folder yet") { "Not saved as a PoB build yet: sign in under Net Worth, then press Read now.".into() } else { e });
             cx.changed()
         });
         cx.changed();
@@ -909,7 +909,7 @@ impl Feature for Builds {
                 let (poe2, mut gone) = (self.poe2, None);
                 let name = self.others.regexes(&rel).into_iter().find(|r| r.id == id).map(|r| r.shown().to_string()).unwrap_or_default();
                 cx.change(|s| gone = others::remove_regex(s, poe2, &rel, id));
-                if let Some(g) = gone { self.say(format!("Removed \"{name}\" from the Regex library"), Some(Undo::Regex(g)), cx) }
+                if let Some(g) = gone { self.say(format!("Removed \"{name}\" from the Regex Library"), Some(Undo::Regex(g)), cx) }
                 self.look_at_settings(cx)
             }
             Do::SearchStash(text) => cx.search_stash(&text),
@@ -927,7 +927,7 @@ impl Feature for Builds {
                 self.own_pob(&mut args);
                 cx.ask_later(Lane::Aside, "pob-timeless", args, move |a, f, cx| match answer(a) {
                     Ok(a) => { f.timeless = Some(Arc::new((ask, a))); cx.changed() }
-                    Err(e) => cx.log(&format!("PoB builds: Timeless jewels weren't read: {e}")),
+                    Err(e) => cx.log(&format!("PoB Builds: Timeless jewels weren't read: {e}")),
                 });
             }
             Do::Undo(n) => if let Some(Some(u)) = self.notes.take(n) { cx.changed(); self.undo(u, cx) },

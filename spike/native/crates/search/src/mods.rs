@@ -29,7 +29,7 @@ const WEAPONS: [&str; 14] = ["Claw", "Bow", "Sceptre", "Wand", "Staff", "Warstaf
 /// Words that name a kind of item, the classes they keep, and how the heading says it.
 const SLOTS: [(&[&str], &[&str], &str); 21] = [
     (&["helm", "helms", "helmet", "helmets", "hat"], &["Helmet"], "Helmets"), (&["glove", "gloves"], &["Gloves"], "Gloves"), (&["boot", "boots"], &["Boots"], "Boots"),
-    (&["body", "chest", "chests"], &["Body Armour"], "Body armours"), (&["belt", "belts"], &["Belt"], "Belts"), (&["ring", "rings"], &["Ring"], "Rings"),
+    (&["body", "chest", "chests"], &["Body Armour"], "Body Armours"), (&["belt", "belts"], &["Belt"], "Belts"), (&["ring", "rings"], &["Ring"], "Rings"),
     (&["amulet", "amulets", "ammy", "amu"], &["Amulet"], "Amulets"), (&["shield", "shields"], &["Shield"], "Shields"), (&["quiver", "quivers"], &["Quiver"], "Quivers"),
     (&["jewel", "jewels"], &["Jewel", "Abyss Jewel", "Cluster Jewel"], "Jewels"), (&["flask", "flasks"], &["Flask"], "Flasks"),
     (&["sword", "swords"], &["One-Handed Sword", "Two-Handed Sword"], "Swords"), (&["axe", "axes"], &["One-Handed Axe", "Two-Handed Axe"], "Axes"),

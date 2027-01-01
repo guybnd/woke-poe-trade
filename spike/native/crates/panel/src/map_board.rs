@@ -21,8 +21,8 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
 use woke_ui::widgets::{chip, picture, tip};
 
-const HELP_1: &str = "Pick what to search for, then press **Search**.\n- {up \u{f00c}} **Must**: the map has this mod.\n- {down \u{f05e}} **Never**: the map doesn't have this mod.\n- {dim \u{f00d}} Remove\n\n**Numbers** are minimums. Drag, type or [[Scroll]] to change one.\n\n**Farming buttons** set the numbers for what you farm. [[Right-click]] one to edit it.\n\n[[Right-click]] a mod to rate it, as in **Map mods**.";
-const HELP_2: &str = "Pick what to search for, then press **Search**.\n- {up \u{f00c}} **Must**: the waystone has this mod.\n- {down \u{f05e}} **Never**: the waystone doesn't have this mod.\n- {dim \u{f00d}} Remove\n\n**Numbers** are minimums. Drag, type or [[Scroll]] to change one.\n\n**Save this search** keeps the numbers and mods.\n\n[[Right-click]] a mod to rate it, as in **Map mods**.";
+const HELP_1: &str = "Pick what to search for, then press **Search**.\n- {up \u{f00c}} **Must**: the map has this mod.\n- {down \u{f05e}} **Never**: the map doesn't have this mod.\n- {dim \u{f00d}} Remove\n\n**Numbers** are minimums. Drag, type or [[Scroll]] to change one.\n\n**Farming buttons** set the numbers for what you farm. [[Right-click]] one to edit it.\n\n[[Right-click]] a mod to rate it, as in **Map Mods**.";
+const HELP_2: &str = "Pick what to search for, then press **Search**.\n- {up \u{f00c}} **Must**: the waystone has this mod.\n- {down \u{f05e}} **Never**: the waystone doesn't have this mod.\n- {dim \u{f00d}} Remove\n\n**Numbers** are minimums. Drag, type or [[Scroll]] to change one.\n\n**Save this search** keeps the numbers and mods.\n\n[[Right-click]] a mod to rate it, as in **Map Mods**.";
 /// About how high a row of the list is, until it's drawn.
 const NEAR: f32 = 30.;
 const LIST: f32 = 300.;
@@ -46,7 +46,7 @@ impl Picking { pub fn sort(&self) -> Sort { self.sort } }
 
 /// What a rating is called.
 pub(crate) fn rating_word(r: Rating) -> &'static str {
-    match r { Rating::Deadly => "Bad", Rating::Warn => "Care", Rating::Good => "Good", Rating::Ok => "Not rated" }
+    match r { Rating::Deadly => "Bad", Rating::Warn => "Care", Rating::Good => "Good", Rating::Ok => "Not Rated" }
 }
 /// A part by its name: for the app tests on the screen, and for those of this crate off it.
 pub(super) trait Seen: InteractiveElement + ParentElement {
@@ -60,7 +60,7 @@ impl<E: InteractiveElement + ParentElement> Seen for E {}
 
 fn edge(r: Rating) -> Rgba { match r { Rating::Deadly => DOWN, Rating::Warn => WARN, Rating::Good => UP, Rating::Ok => LINE_STRONG } }
 /// What a number is called where there's little room.
-fn short(label: &'static str) -> &'static str { match label { "Waystones" => "Stones", "Mon. rarity" => "Monsters", _ => board::tile_name(label) } }
+fn short(label: &'static str) -> &'static str { match label { "Waystones" => "Stones", "Mon. Rarity" => "Monsters", _ => board::tile_name(label) } }
 /// The names over a mod's two buttons.
 pub(super) fn two_names() -> gpui::Div {
     // Each as near its button's middle as leaves a gap: "Never" is wider than one.
@@ -140,7 +140,7 @@ impl Panel {
         if never && !on { return None }
         let title = if never { "Only waystones with 8 mods or more. A Tier 16 has six at most, so this finds nothing there." }
             else if on { "Only maps with 8 mods or more\n[[Click]] to find any number" } else { "Only maps with 8 mods or more. Only corrupting gives that many, so Not corrupted goes off" };
-        Some(chip("many-mods", on).debug_selector(|| "many-mods".into()).tooltip(tip(title)).gap(px(5.)).child(self.orb("Exalted Orb", 16.)).child("8 mods").on_click(cx.listener(|this, _, _, cx| this.toggle_many(cx))).into_any_element())
+        Some(chip("many-mods", on).debug_selector(|| "many-mods".into()).tooltip(tip(title)).gap(px(5.)).child(self.orb("Exalted Orb", 16.)).child("8 Mods").on_click(cx.listener(|this, _, _, cx| this.toggle_many(cx))).into_any_element())
     }
     pub(crate) fn save_farm(&mut self, name: &str, ms: u64) { self.board_edit(|s, at, with, set, _| s.save_farm(at, with, set, name, ms)); }
     pub(crate) fn move_mod(&mut self, pick: Pick, to: State, cx: &mut Context<Self>) { self.board_step(cx, |s, at, _, _, _| s.move_pick(at, pick, to)) }
@@ -167,13 +167,13 @@ impl Panel {
         if !open {
             let n = f.own.len() + f.must.len() + f.never.len();
             zone = zone.child(div().seen("unfold").py(px(3.)).flex().items_center().justify_center().gap(px(6.)).text_size(SM).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).cursor_pointer()
-                .hover(|s| s.bg(CHIP_GROUND)).child(icon('\u{f078}', XS).text_color(ACCENT)).child("Show the map mods").when(n > 0, |d| d.child(div().text_color(DIM).child(n.to_string())))
+                .hover(|s| s.bg(CHIP_GROUND)).child(icon('\u{f078}', XS).text_color(ACCENT)).child("Show the Map Mods").when(n > 0, |d| d.child(div().text_color(DIM).child(n.to_string())))
                 .on_click(cx.listener(|this, _, _, cx| this.open_mods(true, cx))));
         } else {
             zone = zone.children(self.picked_mods(&f, cx));
             for g in &f.groups { zone = zone.child(self.board_group(g, window, cx)) }
             if !f.own.is_empty() {
-                let words = if self.data.is_poe2() { "On this waystone" } else { "On this map" };
+                let words = if self.data.is_poe2() { "On This Waystone" } else { "On This Map" };
                 zone = zone.child(div().flex().flex_col().gap(px(3.)).child(div().flex().items_end().justify_between().pr(px(4.)).child(heading(words, GOLD)).child(two_names())).children(f.own.iter().enumerate().map(|(i, r)| self.picked_row("own", i, r, State::Any, cx))));
             }
             if !f.bulk { zone = zone.child(self.mod_list(&f, window, cx)) }
@@ -197,8 +197,8 @@ impl Panel {
             .child(div().seen("headline").flex_1().min_w_0().truncate().text_size(SM).text_color(words_ink).when(!words.is_empty(), |d| d.tooltip(tip(if many { "The mods behind this, each with its rating" } else { "What this one's mods come to, by your ratings" })))
                 .when(many, |d| d.flex().items_center().gap(px(5.)).cursor_pointer().hover(|s| s.text_color(FG)).on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.maps.why_open = !this.maps.why_open; cx.notify() })))
                 .child(div().min_w_0().truncate().child(words.clone())).when(many, |d| d.child(chevron(listed))))
-            .when_some(juice, |d, j| d.child(div().seen("juice").flex().items_center().gap(px(4.)).tooltip(tip("Juice: how much this map gives, by your weights in Map mods")).child(div().text_size(XS).text_color(DIM).child("Juice")).child(div().num(MD).semibold().text_color(ACCENT).child(num(j)))))
-            .when_some(f.base, |d, (on, title)| d.child(tool("base-map", on).tooltip(tip(title)).child(self.plain_map(16.)).child(if self.data.is_poe2() { "Plain waystone" } else { "Plain map" })
+            .when_some(juice, |d, j| d.child(div().seen("juice").flex().items_center().gap(px(4.)).tooltip(tip("Juice: how much this map gives, by your weights in Map Mods")).child(div().text_size(XS).text_color(DIM).child("Juice")).child(div().num(MD).semibold().text_color(ACCENT).child(num(j)))))
+            .when_some(f.base, |d, (on, title)| d.child(tool("base-map", on).tooltip(tip(title)).child(self.plain_map(16.)).child(if self.data.is_poe2() { "Plain Waystone" } else { "Plain Map" })
                 .on_click(cx.listener(|this, _, _, cx| this.board_step(cx, |s, at, _, _, _| s.toggle_base(at))))))
             .child(help("map-help", if self.data.is_poe2() { HELP_2 } else { HELP_1 }))
             .when(fold, |d| d.cursor_pointer().child(chevron(open)).on_click(cx.listener(move |this, _, _, cx| this.open_mods(!open, cx))));
@@ -289,7 +289,7 @@ impl Panel {
                 .child(icon('\u{2b}', px(12.)).text_color(GOLD));
             cells.push(match new {
                 Some(n) => (30. + NAMING, save.child(n)),
-                None if poe2 => (30. + 17. * LETTER * gpui::text_scale(), save.px(px(7.)).child("Save this search").cursor_pointer().hover(|s| s.text_color(FG).bg(CHIP_GROUND)).on_click(cx.listener(|this, _, w, cx| this.start_naming(None, w, cx)))),
+                None if poe2 => (30. + 17. * LETTER * gpui::text_scale(), save.px(px(7.)).child("Save This Search").cursor_pointer().hover(|s| s.text_color(FG).bg(CHIP_GROUND)).on_click(cx.listener(|this, _, w, cx| this.start_naming(None, w, cx)))),
                 None => (30., save.px(px(9.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).on_click(cx.listener(|this, _, w, cx| this.start_naming(None, w, cx)))),
             });
         }
@@ -358,7 +358,7 @@ impl Panel {
     fn picked_mods(&self, f: &Facts, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out = vec![];
         if !f.must.is_empty() {
-            out.push(div().seen("must-have").flex().flex_col().gap(px(3.)).child(heading("Must have", UP)).children(f.must.iter().enumerate().map(|(i, r)| self.picked_row("must", i, r, State::Has, cx))).into_any_element());
+            out.push(div().seen("must-have").flex().flex_col().gap(px(3.)).child(heading("Must Have", UP)).children(f.must.iter().enumerate().map(|(i, r)| self.picked_row("must", i, r, State::Has, cx))).into_any_element());
         }
         // A blank search offers what it never wants from the start.
         if !f.never.is_empty() || f.by_name && !f.bulk && self.keeps() {
@@ -398,7 +398,7 @@ impl Panel {
         if r.rare_only { notes.push("Only on rare maps".into()) }
         let rated = r.key.clone().filter(|_| self.keeps());
         if rated.is_some() { notes.push(if r.rating == Rating::Ok { "[[Right-click]] to rate it".into() } else { format!("Rated {}\n[[Right-click]] to change it", rating_word(r.rating)) }) }
-        let head = if self.data.is_poe2() { "Waystone mod" } else { "Map mod" };
+        let head = if self.data.is_poe2() { "Waystone Mod" } else { "Map Mod" };
         let ids = match list { "must" => ("must-set", "must-text", "must-drop"), "never" => ("never-set", "never-text", "never-drop"), _ => ("map-state", "map-mod-text", "own-drop") };
         let row = match list { "must" => ("must-mod", i), "never" => ("never-mod", i), _ => ("map-mod", i) };
         let (pick, key, rating) = (r.pick, rated.map(|k| self.rated(&k)), r.rating);
@@ -532,7 +532,7 @@ impl Panel {
         let state = self.board_edit(|s, a, _, _, _| s.state_of_mod(a, m)).unwrap_or(State::Any);
         let tint = match state { State::Has => Some(UP), State::Not => Some(DOWN), State::Any => None };
         let of = self.rated(&m.key);
-        let kind = match (m.prefix, m.desecrated) { (Some(true), true) => "Desecrated prefix", (Some(true), _) => "Prefix", (Some(false), true) => "Desecrated suffix", (Some(false), _) => "Suffix", _ => "Map mod" };
+        let kind = match (m.prefix, m.desecrated) { (Some(true), true) => "Desecrated Prefix", (Some(true), _) => "Prefix", (Some(false), true) => "Desecrated Suffix", (Some(false), _) => "Suffix", _ => "Map Mod" };
         let mut notes: Vec<String> = vec![];
         if !m.gives.is_empty() { notes.push(format!("Gives {}", m.gives)) }
         let keeps = self.keeps();
@@ -595,8 +595,8 @@ impl Panel {
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum FarmDo { Replace, Rename, Delete, Default_ }
 pub(crate) fn farm_menu(b: &Farm) -> Vec<(FarmDo, &'static str)> {
-    let mut out = vec![(FarmDo::Replace, "Replace with current search")];
-    if b.goal.is_none() { out.extend([(FarmDo::Rename, "Rename"), (FarmDo::Delete, "Delete")]) } else if b.changed { out.push((FarmDo::Default_, "Back to default")) }
+    let mut out = vec![(FarmDo::Replace, "Replace with Current Search")];
+    if b.goal.is_none() { out.extend([(FarmDo::Rename, "Rename"), (FarmDo::Delete, "Delete")]) } else if b.changed { out.push((FarmDo::Default_, "Back to Default")) }
     out
 }
 fn headline(c: &woke_price::maps::check::MapCheck) -> String {

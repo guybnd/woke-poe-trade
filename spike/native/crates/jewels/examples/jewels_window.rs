@@ -141,7 +141,7 @@ fn megalo(p: &mut Play, poe2: bool) {
         p.r.shot("megalo-build");
         p.r.click("source");
         p.r.shot("megalo-source");
-        p.r.click("Tags only");
+        p.r.click("Tags Only");
         p.until("tags only", |s| s.tool["source"] == "none");
         assert_eq!(p.app.settings()["widgets"][2]["source"], "pob");
     }
@@ -202,7 +202,7 @@ fn pale(p: &mut Play) {
 fn rare(p: &mut Play, poe2: bool) {
     let game = if poe2 { "poe2" } else { "poe1" };
     let own = move |s: &Shown| s.tool["rare"][game].clone();
-    p.r.click("Rare jewels");
+    p.r.click("Rare Jewels");
     p.until("the mods", |s| matches!(s.rare, Got::Is(_)));
     p.r.click("tag-Critical");
     p.until("a tag", |s| own(s)["tags"].as_array().is_some_and(|t| t.contains(&json!("Critical"))));
@@ -249,7 +249,7 @@ fn forbidden(p: &mut Play) {
     p.until("the notables", |s| matches!(s.pairs, Got::Is(_)));
     p.r.shot("forbidden");
     p.r.click("source");
-    p.r.click("Pick a class");
+    p.r.click("Pick a Class");
     p.until("a class", |s| s.forbidden["source"] == "class");
     p.r.wait("pair-Bastion of Elements");
     p.r.click("ask-Bastion of Elements");
@@ -366,7 +366,7 @@ fn timeless(p: &mut Play) {
     p.r.shot("timeless-priced");
     // No build: every passive an Abyss jewel's seed reaches.
     p.r.click("source");
-    p.r.click("Tags only");
+    p.r.click("Tags Only");
     p.r.click("jewel");
     p.r.click("Destructive Aspiration");
     p.until("another jewel", |s| s.tool["timeless"]["jewel"] == "amanamu" && s.tool["source"] == "none");
@@ -391,7 +391,7 @@ fn timeless(p: &mut Play) {
     p.r.hover(mine);
     p.r.later(Duration::from_millis(900));
     p.r.shot("timeless-zorath");
-    p.r.click("Keep my ascendancy");
+    p.r.click("Keep My Ascendancy");
     p.r.wait("nothing");
     p.r.click("remove-0");
     p.r.gone("want-0");
@@ -447,7 +447,7 @@ fn eye(p: &mut Play) {
     p.r.wait("1 of 1");
     p.r.click("mod-Damage Penetrates #% Cold Resistance while affected by Hatred");
     p.r.wait("2 of 2");
-    p.r.wait("Price check");
+    p.r.wait("Price Check");
     let line = p.r.at(&grace.replacen("mod-", "line-", 1)).center();
     p.r.hover(line);
     p.r.later(Duration::from_millis(900));
@@ -455,7 +455,7 @@ fn eye(p: &mut Play) {
     let need = p.r.at("need");
     p.r.left(gpui::point(need.left() + gpui::px(12.), need.center().y));
     p.until("one of them", |s| s.eye["atLeast"] == 1);
-    p.r.wait("Search on trade");
+    p.r.wait("Search on Trade");
     p.r.shot("eye-some");
     // Kept under a name, cleared and loaded.
     p.r.click("saved");
@@ -517,7 +517,7 @@ fn speed(p: &mut Play, poe2: bool) {
     };
     one(p, "open, first time", Open(0), "add-tags");
     one(p, "all the tags", Click("add-tags"), "tag-browser");
-    one(p, "Rare jewels", Click("Rare jewels"), "Prefixes");
+    one(p, "Rare Jewels", Click("Rare Jewels"), "Prefixes");
     p.words("find-mod", "");
     one(p, "its search", Key("a"), "search-note");
     if poe2 { return one(p, "Pale Sovereign", Click("Pale Sovereign"), "tag-Attack") }

@@ -92,7 +92,7 @@ impl Overlay {
     pub(super) fn see_health(&mut self, cx: &mut Context<Self>) {
         let (builds, unread) = self.build_now();
         self.health.build = unread.clone();
-        let build = unread.map(|e| format!("Can't read your active PoB build ({e}). Pick it again in PoB builds."));
+        let build = unread.map(|e| format!("Can't read your active PoB build ({e}). Pick it again in PoB Builds."));
         if std::mem::replace(&mut self.health.builds, builds) != builds { self.play.icons.update(cx, |p, cx| p.tell("whats-new", "builds", &builds.into(), cx)) }
         let settings = self.host.setup.settings();
         let now: Vec<Value> = problems(&settings, self.game == Game::Poe2, self.host.reader(), &self.health.failed, self.health.files).into_iter().chain([("pob-active-build", build)]).map(|(key, text)| json!({ "key": key, "text": text })).collect();

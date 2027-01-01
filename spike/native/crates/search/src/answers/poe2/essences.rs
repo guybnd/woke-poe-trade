@@ -121,5 +121,5 @@ fn card(w: &World, (family, list): &(String, Vec<Essence>), slot: Option<&str>, 
     if !on_rare.is_empty() { text.push(format!("{}: on a rare item, swaps a random mod for this one.", on_rare.join(", "))) }
     let icon = w.data.items_by_ref(Namespace::Item, &first.name).and_then(|l| Some(l.first()?.icon.clone())).unwrap_or("fas fa-flask".into());
     Some(Card::new(format!("poe2:essence:{family}:{}", slot.unwrap_or("")), "Essences", slot.map_or(family.clone(), |s| format!("{family} on {}", slot_label(s))), format!("{last} · {}", count(shown.len(), "tier")), icon)
-        .tip(Tip::of(&first.name)).section(Section::rows(shown.iter().map(|(e, line)| bulk(&e.name, cx).note(*line)).collect())).section(Section::text(text)).action(Action::stash("Find essences in stash", "Essence")))
+        .tip(Tip::of(&first.name)).section(Section::rows(shown.iter().map(|(e, line)| bulk(&e.name, cx).note(*line)).collect())).section(Section::text(text)).action(Action::stash("Find Essences in Stash", "Essence")))
 }

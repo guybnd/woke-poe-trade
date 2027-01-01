@@ -142,7 +142,7 @@ fn counted(total: &str) -> &'static [&'static str] {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum From { Build, Like, Popular }
 impl From {
-    pub fn label(self) -> &'static str { match self { From::Build => "Your build", From::Like => "Like your picks", From::Popular => "Popular" } }
+    pub fn label(self) -> &'static str { match self { From::Build => "Your Build", From::Like => "Like Your Picks", From::Popular => "Popular" } }
 }
 
 /// What the list goes by, read once for an item.

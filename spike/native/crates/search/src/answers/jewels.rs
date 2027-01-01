@@ -17,21 +17,21 @@ pub fn searcher(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let (q, cx) = (typed.trim(), &ask.cx);
     if letters_of(q) < 4 || !(cx.on)(SEARCHER) { return vec![] }
     let card = |id: &str, name: &str, sub: &str, tip: &str, text: String, jewels: &[&str], tab: &str| vec![Card::new(id, "Megalomaniac", name, sub, "fas fa-circle-nodes").tip(Tip::of(tip))
-        .section(Section::line(text)).section(Section::rows(jewels.iter().map(|j| jewel(j, cx)).collect())).action(Action::open("Open the searcher", SEARCHER, tab))];
+        .section(Section::line(text)).section(Section::rows(jewels.iter().map(|j| jewel(j, cx)).collect())).action(Action::open("Open the Searcher", SEARCHER, tab))];
     // Only by its own words: "jewel" is the whole searcher's.
-    if !cx.poe2 && re!(r"(?i)\b(timel\w*|seeds?)\b").is_match(q) && any(&["Timeless jewel seed finder", "Timeless seeds", "Seed finder"], q) {
-        return card("jewel-searcher-timeless", "Jewel searcher: Timeless seeds", "The best Timeless jewel seeds for the stats you want", "Lethal Pride",
+    if !cx.poe2 && re!(r"(?i)\b(timel\w*|seeds?)\b").is_match(q) && any(&["Timeless Jewel Seed Finder", "Timeless Seeds", "Seed Finder"], q) {
+        return card("jewel-searcher-timeless", "Jewel Searcher: Timeless Seeds", "The best Timeless jewel seeds for the stats you want", "Lethal Pride",
             "Pick a Timeless jewel, a socket and the stats you want. It goes through every seed, lists the best ones, shows what each does to your passives, and looks up their prices.".into(),
             &["Lethal Pride", "Brutal Restraint", "Militant Faith", "Elegant Hubris", "Glorious Vanity", "Heroic Tragedy"], "timeless");
     }
-    if cx.poe2 && any(&[PALE, "Pale Sovereign finder", "Affinity search"], q) {
-        return card("jewel-searcher-pale", "Jewel searcher: Pale Sovereign", "Trade search for the Affinities your build wants", PALE,
+    if cx.poe2 && any(&[PALE, "Pale Sovereign Finder", "Affinity Search"], q) {
+        return card("jewel-searcher-pale", "Jewel Searcher: Pale Sovereign", "Trade search for the Affinities your build wants", PALE,
             format!("Pick your build's tags and select the Affinities you want at each tier: it searches trade for a {PALE} with them."), &["Megalomaniac", PALE], "pale");
     }
-    if !any(&["Jewel searcher", "Megalomaniac searcher", "Megalo search"], q) { return vec![] }
+    if !any(&["Jewel Searcher", "Megalomaniac Searcher", "Megalo Search"], q) { return vec![] }
     let text = if cx.poe2 { format!("A tab per jewel. Megalomaniac: scores every notable it can roll and searches for jewels with the ones you select. Pale Sovereign: the Affinities {PALE} can roll, by tag.") }
         else { "Megalomaniac: the best notables for your build. Forbidden Flame and Flesh: your class's notables and what each pair costs. Timeless: the best seeds for the stats you want.".into() };
-    card("megalo-searcher", "Jewel searcher", "Trade search for the notables your build wants", "Megalomaniac", text, if cx.poe2 { &["Megalomaniac", PALE] } else { &["Megalomaniac", FLAME, FLESH] }, "megalo")
+    card("megalo-searcher", "Jewel Searcher", "Trade search for the notables your build wants", "Megalomaniac", text, if cx.poe2 { &["Megalomaniac", PALE] } else { &["Megalomaniac", FLAME, FLESH] }, "megalo")
 }
 
 /// "bone barrier": an ascendancy notable's Forbidden Flame and Flesh.
@@ -39,13 +39,13 @@ pub fn forbidden(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     const MOST: usize = 3;
     let (q, cx) = (typed.trim(), &ask.cx);
     if letters_of(q) < 4 || !(cx.on)(SEARCHER) { return vec![] }
-    let card = |id: String, name: &str, sub: String| Card::new(id, "Forbidden pairs", name, sub, "fas fa-fire");
+    let card = |id: String, name: &str, sub: String| Card::new(id, "Forbidden Pairs", name, sub, "fas fa-fire");
     let both = || [Row::new(FLAME).item(FLAME), Row::new(FLESH).item(FLESH)];
     let mut out = vec![];
-    if any(&["Forbidden pair finder", "Forbidden Flame Flesh"], q) {
-        out.push(card("forbidden-finder".into(), "Jewel searcher: Forbidden Flame and Flesh", "The notables your class can take, and what each pair costs".into()).tip(Tip::of(FLAME))
+    if any(&["Forbidden Pair Finder", "Forbidden Flame Flesh"], q) {
+        out.push(card("forbidden-finder".into(), "Jewel Searcher: Forbidden Flame and Flesh", "The notables your class can take, and what each pair costs".into()).tip(Tip::of(FLAME))
             .section(Section::line("Pairs are priced from poe.ninja. Price finds the cheapest real pair with two trade searches. Flame or Flesh price checks that jewel."))
-            .section(Section::rows(both().into())).action(Action::open("Open the searcher", SEARCHER, "forbidden")));
+            .section(Section::rows(both().into())).action(Action::open("Open the Searcher", SEARCHER, "forbidden")));
     }
     struct Pairs(Vec<Pair>);
     let all: Arc<Pairs> = w.kept(|w| Pairs(pairs(&w.data, &|f| Some(w.text(f)).filter(|t| !t.is_empty())).unwrap_or_default()));
@@ -58,10 +58,10 @@ pub fn forbidden(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         let only = p.group == ONLY_HERE;
         let lines = if !p.lines.is_empty() { p.lines.clone() } else { vec![if p.group == "Ascendant" { format!("The Ascendant's {} node.", p.name) } else { "No stats in the tree data.".into() }] };
         let mut rows = both().to_vec();
-        rows.push(Row { dim: pair.is_none(), ..Row::new("The pair, poe.ninja").chaos(pair) });
+        rows.push(Row { dim: pair.is_none(), ..Row::new("The Pair, poe.ninja").chaos(pair) });
         card(format!("forbidden:{}", p.node), &p.name, format!("Forbidden pair · {}", if only { format!("{} only", p.class) } else { p.group.clone() }))
-            .section(Section::text(lines).label(if only { format!("Only on Forbidden jewels ({})", p.class) } else { format!("{} notable ({})", p.group, p.class) }))
-            .section(Section::rows(rows).label("Both jewels name it")).action(Action::open("Open in the searcher", SEARCHER, format!("forbidden:{}", p.name)))
+            .section(Section::text(lines).label(if only { format!("Only on Forbidden jewels ({})", p.class) } else { format!("{} Notable ({})", p.group, p.class) }))
+            .section(Section::rows(rows).label("Both Jewels Name It")).action(Action::open("Open in the Searcher", SEARCHER, format!("forbidden:{}", p.name)))
     }));
     out
 }
@@ -102,22 +102,22 @@ pub fn watchers_eye(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let q = typed.trim();
     if letters_of(q) < 4 || !(ask.cx.on)(FINDER) { return vec![] }
     let eye = w.kept(Eye::read);
-    let card = |id: String, name: &str, sub: String| Card::new(id, "Watcher's Eye mods", name, sub, &eye.icon).tip(Tip::of(EYE));
+    let card = |id: String, name: &str, sub: String| Card::new(id, "Watcher's Eye Mods", name, sub, &eye.icon).tip(Tip::of(EYE));
     let mut out: Vec<Card> = AURAS.into_iter().filter(|a| rank(a, q) == Some(0)).map(|aura| {
         let lines: Vec<String> = eye.mods.iter().filter(|m| m.aura == aura).map(|m| m.line.clone()).collect();
         card(format!("we-aura:{aura}"), &format!("{aura} on Watcher's Eye"), format!("{} Watcher's Eye mods, in the finder", if lines.is_empty() { "Its".into() } else { lines.len().to_string() }))
             .section(if lines.is_empty() { Section::line(EYE_HOW) } else { Section::text(lines).label(format!("Watcher's Eye: {aura}")) })
-            .action(Action::open("Open in the finder", FINDER, format!("aura:{aura}")))
+            .action(Action::open("Open in the Finder", FINDER, format!("aura:{aura}")))
     }).collect();
-    if out.is_empty() && ["Watcher's Eye finder", "Watchers Eye"].iter().any(|n| rank(n, q) == Some(0)) {
-        out.push(card("we-finder".into(), "Watcher's Eye finder", "Every mod for the auras you run, priced in one search".into()).section(Section::line(EYE_HOW)).action(Action::tool("Open the finder", FINDER)));
+    if out.is_empty() && ["Watcher's Eye Finder", "Watchers Eye"].iter().any(|n| rank(n, q) == Some(0)) {
+        out.push(card("we-finder".into(), "Watcher's Eye Finder", "Every mod for the auras you run, priced in one search".into()).section(Section::line(EYE_HOW)).action(Action::tool("Open the Finder", FINDER)));
     }
     // Together they're six letters: "life" alone isn't enough.
     let typed: Vec<String> = eye_words(q).into_iter().filter(|w| w.len() >= 3 && !w.bytes().all(|b| b.is_ascii_digit())).collect();
     if typed.iter().map(String::len).sum::<usize>() >= 6 {
         out.extend(eye.mods.iter().filter(|m| crate::text::all_start(&m.words, &typed)).take(MOST).map(|m| {
             card(format!("we-mod:{}", m.id), &m.line, format!("Watcher's Eye · {}", m.aura))
-                .section(Section::line(&m.line).label(format!("While affected by {}", m.aura))).action(Action::open("Pick it in the finder", FINDER, format!("mod:{}", m.id)))
+                .section(Section::line(&m.line).label(format!("While Affected by {}", m.aura))).action(Action::open("Pick It in the Finder", FINDER, format!("mod:{}", m.id)))
         }));
     }
     out
@@ -131,8 +131,8 @@ pub fn mageblood(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     // "gold" or "ruby" alone is an item.
     let low = q.to_lowercase();
     if letters_of(q) < 4 || !(low.contains("legac") || low.contains("mage")) { return vec![] }
-    if !any(&["Mageblood lookup", "Mage's Legacy", "Legacy search"], q) && !LEGACIES.iter().any(|l| rank(&format!("Legacy of {l}"), q).is_some()) { return vec![] }
-    vec![Card::new("mageblood-lookup", "Mageblood lookup", "Mageblood lookup", "Trade search by Mage's Legacies and extra copies", "fas fa-gem").tip(Tip::of("Mageblood"))
+    if !any(&["Mageblood Lookup", "Mage's Legacy", "Legacy Search"], q) && !LEGACIES.iter().any(|l| rank(&format!("Legacy of {l}"), q).is_some()) { return vec![] }
+    vec![Card::new("mageblood-lookup", "Mageblood Lookup", "Mageblood Lookup", "Trade search by Mage's Legacies and extra copies", "fas fa-gem").tip(Tip::of("Mageblood"))
         .section(Section::line("Select the legacies you want and set the extra copies, of those or of any legacy. An extra copy doesn't repeat the bonus, but raises the effect of all your legacies."))
-        .section(Section::rows(vec![jewel("Mageblood", &ask.cx)])).action(Action::new("Open the lookup", Does::CheckItem { name: "Mageblood".into(), namespace: "UNIQUE".into() }))]
+        .section(Section::rows(vec![jewel("Mageblood", &ask.cx)])).action(Action::new("Open the Lookup", Does::CheckItem { name: "Mageblood".into(), namespace: "UNIQUE".into() }))]
 }

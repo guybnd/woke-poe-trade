@@ -185,7 +185,7 @@ fn poe2_counts_with_what_players_counted() {
     // 41% of 1,000, less the three fragments.
     assert_eq!((w.ready, w.entry, w.loot.round(), w.profit.round()), (true, 30., 410., 380.));
     let places = woke_boss_runs::calc::by_place(&s.bosses, s.sort);
-    assert_eq!((places.iter().map(|(_, l)| l.len()).sum::<usize>(), places[0].0), (34, "Anomaly maps"));
+    assert_eq!((places.iter().map(|(_, l)| l.len()).sum::<usize>(), places[0].0), (34, "Anomaly Maps"));
     // The best of its place first.
     let atlas = &places.iter().find(|(p, _)| *p == "Atlas").unwrap().1;
     assert_eq!(s.bosses[atlas[0]].worth.boss.id, "poe2-arbiter-of-ash");

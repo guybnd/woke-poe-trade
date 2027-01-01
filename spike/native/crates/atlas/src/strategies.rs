@@ -86,7 +86,7 @@ fn claimed(all: &mut [Strategy]) {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sort { #[default] Manual, Name, Earnings, Changed }
 impl Sort {
-    pub const ALL: [(Sort, &str); 4] = [(Sort::Manual, "My order"), (Sort::Name, "Name"), (Sort::Earnings, "Earnings per hour"), (Sort::Changed, "Last changed")];
+    pub const ALL: [(Sort, &str); 4] = [(Sort::Manual, "My Order"), (Sort::Name, "Name"), (Sort::Earnings, "Earnings per Hour"), (Sort::Changed, "Last Changed")];
     pub fn key(self) -> &'static str { match self { Sort::Manual => "manual", Sort::Name => "name", Sort::Earnings => "earnings", Sort::Changed => "changed" } }
 }
 /// The tool's entry, read.

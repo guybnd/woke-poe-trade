@@ -34,7 +34,7 @@ fn the_row_by_hand(cx: &mut TestAppContext) {
         let said = Rc::new(RefCell::new(vec![]));
         let to = said.clone();
         cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| match e { PlayEvent::Settings(p) => to.borrow_mut().push(p.to_string()), PlayEvent::Open(_) => to.borrow_mut().push("window".into()), _ => {} }).detach());
-        let icons = json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "wmId": 4 }, { "id": "boss-runs", "title": "Boss runs", "show": true }, { "id": "market", "title": "Market movers", "show": true }] });
+        let icons = json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "wmId": 4 }, { "id": "boss-runs", "title": "Boss Runs", "show": true }, { "id": "market", "title": "Market Movers", "show": true }] });
         play.update(cx, |p, cx| { p.state(true, false, false, cx); p.from_page(icons, cx) });
         let settle = |cx: &mut gpui::VisualTestContext| for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() };
         settle(cx);
@@ -77,7 +77,7 @@ fn the_row_by_hand(cx: &mut TestAppContext) {
         // "All settings" is its last line, just over the gear.
         cx.simulate_click(point(sheet.by.center().x, sheet.by.top() - px(GAP + THIN + 8. + 12.)), Modifiers::none());
         settle(cx);
-        assert_eq!(said.take(), ["Icon row"], "{game:?} {size}");
+        assert_eq!(said.take(), ["Icon Row"], "{game:?} {size}");
         assert!(play.read_with(cx, |p, _| p.sheet.is_none()));
 
         // A step smaller, from between two icons too.
@@ -354,7 +354,7 @@ fn an_undo_over_the_game_takes_its_click(cx: &mut TestAppContext) {
 fn opened_under_the_mouse(game: Game, cx: &mut TestAppContext) {
     let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
     let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
-    play.update(cx, |p, cx| { p.state(true, false, false, cx); p.from_page(json!({ "icons": [{ "id": "boss-runs", "title": "Boss runs", "show": true, "card": { "h": 200, "parts": [] } }] }), cx) });
+    play.update(cx, |p, cx| { p.state(true, false, false, cx); p.from_page(json!({ "icons": [{ "id": "boss-runs", "title": "Boss Runs", "show": true, "card": { "h": 200, "parts": [] } }] }), cx) });
     for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
     let icon = Spot::Icon("boss-runs");
     let at = play.read_with(cx, |p, _| p.icons.borrow()["boss-runs"].center());

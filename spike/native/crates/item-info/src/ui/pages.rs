@@ -90,8 +90,8 @@ impl ItemInfoWindow {
         let room = room.children(word(|| url.clone()));
         if now.failed() {
             let buttons: Vec<AnyElement> = vec![
-                button("page-again").child("Try again").on_click(move |_, _, cx| again.update(cx, |s, cx| { let to = s.url().to_string(); s.go(to, cx) })).into_any_element(),
-                button("page-out").child("Open in your browser").on_click(cx.listener(|this, _, _, cx| this.out(cx))).into_any_element(),
+                button("page-again").child("Try Again").on_click(move |_, _, cx| again.update(cx, |s, cx| { let to = s.url().to_string(); s.go(to, cx) })).into_any_element(),
+                button("page-out").child("Open in Your Browser").on_click(cx.listener(|this, _, _, cx| this.out(cx))).into_any_element(),
             ];
             return div().flex().flex_col().flex_1().min_h_0().child(room.items_center().justify_center().child(empty_with(Some(sign(glyph(p.tab))), format!("{name} didn't load"), buttons)))
         }

@@ -33,7 +33,7 @@ impl Want {
         match (self, &e.what) {
             (Want::Id(id), _) => e.id == *id,
             (Want::Beast(name), What::Price(p)) => &*p.kind == "Beast" && *p.name == **name,
-            (Want::Answer, What::Card(c)) => ![WEB, "Things to try"].contains(&c.group.as_str()),
+            (Want::Answer, What::Card(c)) => ![WEB, "Things to Try"].contains(&c.group.as_str()),
             _ => false,
         }
     }

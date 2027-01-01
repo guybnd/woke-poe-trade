@@ -64,7 +64,7 @@ impl Panel {
             })
             .when(self.item.category == Some(ItemCategory::CapturedBeast), |d| d.child(self.small("keep-only", l.keep).gap(px(4.))
                 .tooltip(tip("Only loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for it."))
-                .child(Self::icon("\u{f1b8}", 9.)).child("Keep only").on_click(cx.listener(|this, _, _, cx| this.toggle_keep(cx)))))
+                .child(Self::icon("\u{f1b8}", 9.)).child("Keep Only").on_click(cx.listener(|this, _, _, cx| this.toggle_keep(cx)))))
             .when_some(self.floor(), |d, from| d.child(self.small("pricier", false).tooltip(tip(words::pricier(&from))).child("Pricier").children(l.said(Spot::Pricier))
                 .on_click(cx.listener(|this, _, _, cx| this.pricier(cx)))))
             // Said after the last one was found: the button is gone by then.
@@ -168,7 +168,7 @@ impl Panel {
     /// Under the item's tooltip.
     pub(super) fn sold_by(&self, t: &Table, line: &Line) -> String {
         let of = &t.listings[line.row.members[0]];
-        let mut words = if of.listing.is_mine { "Your own listing".to_owned() } else { format!("Sold by {}", of.listing.account_name.split('#').next().unwrap_or("")) };
+        let mut words = if of.listing.is_mine { "Your Own Listing".to_owned() } else { format!("Sold by {}", of.listing.account_name.split('#').next().unwrap_or("")) };
         if let Some((_, n)) = line.seller { words += &format!(", with {n} listings here") }
         if let Some(open) = line.fold { words += if open { ". Click to fold" } else { ". Click for all" } }
         // What the verdict makes of a row, where the item itself has less to say.
@@ -388,7 +388,7 @@ impl Panel {
                 let base = woke_price::filters::waystone::name_at_tier(&self.item.info.name, self.preset().filters.map_tier);
                 d.child(self.notice_of(if n == 0. { format!("No white {base} listed{}.", if merchant { " by Merchant sellers" } else { "" }) } else { format!("Only {n} white {base} listed.") })
                     .child(div().placed("any-rarity").text_color(ACCENT).cursor_pointer().tooltip(tip("Set the rarity chip to Any and search again: magic and rare copies of this base too, which may carry mods."))
-                        .child("Search any rarity").on_click(cx.listener(|this, _, _, cx| this.any_rarity(cx))))
+                        .child("Search Any Rarity").on_click(cx.listener(|this, _, _, cx| this.any_rarity(cx))))
                     .when(merchant && n == 0., |d| d.child(everyone(cx))))
             })
             .when(settled && t.hidden > 0 && self.matched().is_none() && t.loaded - t.hidden < SHORT_LIST, |d| {
@@ -411,7 +411,7 @@ impl Panel {
             .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).bg(Rgba { a: 0.07, ..INFO }).border_t_1().border_dashed().border_color(LINE).items_center().gap(px(6.)).map(|d| if v.more_pages || l.loading_more {
                 let idle = !l.loading_more && held == 0.;
                 d.child(self.small("load-more", false).gap(px(4.)).tooltip(tip(words::load_more(held > 0., v.left_to_load))).when(!idle, |d| d.opacity(0.5).cursor_default())
-                    .child(if l.loading_more { "Loading" } else if v.page_no_answer { "Try again" } else { "Load more" }).when(held > 0., |d| d.child(wait_clock(held)))
+                    .child(if l.loading_more { "Loading" } else if v.page_no_answer { "Try Again" } else { "Load More" }).when(held > 0., |d| d.child(wait_clock(held)))
                     .on_click(cx.listener(|this, _, _, cx| this.load_more(cx))))
             } else if let Some(from) = self.floor() {
                 d.child(self.small("load-pricier", false).tooltip(tip(words::pricier(&from))).child("Pricier").children(l.said(Spot::Pricier)).on_click(cx.listener(|this, _, _, cx| this.pricier(cx))))

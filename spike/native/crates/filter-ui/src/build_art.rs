@@ -8,7 +8,7 @@ pub const HANDS: [(Hands, &str); 3] = [(Hands::One, "One hand"), (Hands::Two, "T
 use Hands::*;
 type Row = (&'static str, &'static str, &'static str, Hands);
 const WEAPONS: [Row; 15] = [
-    ("Claws", "Nailed Fist", "Claws", One), ("Daggers", "Glass Shank", "Daggers", One), ("Rune Daggers", "Carving Knife", "Rune daggers", One), ("One Hand Axes", "Rusted Hatchet", "Axes", One), ("One Hand Maces", "Driftwood Club", "Maces", One),
+    ("Claws", "Nailed Fist", "Claws", One), ("Daggers", "Glass Shank", "Daggers", One), ("Rune Daggers", "Carving Knife", "Rune Daggers", One), ("One Hand Axes", "Rusted Hatchet", "Axes", One), ("One Hand Maces", "Driftwood Club", "Maces", One),
     ("One Hand Swords", "Rusted Sword", "Swords", One), ("Thrusting One Hand Swords", "Rusted Spike", "Thrusting", One), ("Sceptres", "Driftwood Sceptre", "Sceptres", One), ("Wands", "Driftwood Wand", "Wands", One), ("Staves", "Gnarled Branch", "Staves", Two),
     ("Warstaves", "Iron Staff", "Warstaves", Two), ("Two Hand Axes", "Stone Axe", "Axes", Two), ("Two Hand Maces", "Driftwood Maul", "Maces", Two), ("Two Hand Swords", "Corroded Blade", "Swords", Two), ("Bows", "Short Bow", "Bows", Ranged),
 ];
@@ -29,5 +29,5 @@ pub fn off_hand(poe2: bool, key: &str) -> &'static str {
 }
 /// (bit, name, picture) of each defence.
 pub fn defences(poe2: bool) -> [(u8, &'static str, &'static str); 3] {
-    if poe2 { [(1, "Armour", "Rusted Cuirass"), (2, "Evasion", "Leather Vest"), (4, "Energy shield", "Tattered Robe")] } else { [(1, "Armour", "Plate Vest"), (2, "Evasion", "Shabby Jerkin"), (4, "Energy shield", "Simple Robe")] }
+    if poe2 { [(1, "Armour", "Rusted Cuirass"), (2, "Evasion", "Leather Vest"), (4, "Energy Shield", "Tattered Robe")] } else { [(1, "Armour", "Plate Vest"), (2, "Evasion", "Shabby Jerkin"), (4, "Energy Shield", "Simple Robe")] }
 }

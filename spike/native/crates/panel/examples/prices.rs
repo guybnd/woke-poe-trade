@@ -926,7 +926,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                         "byType": [{ "tool": "stash-sync", "key": "gem", "searches": 7, "fetches": 9 }, { "tool": "price-check", "key": "Rare belts", "searches": 6, "fetches": 9 }, { "tool": "stash-sync", "key": "card", "searches": 2, "fetches": 3 }] }] });
                 let ask: woke_panel::allowance::Ask = Arc::new(move |op, _| Some(match op {
                     "trade-allowance" => all.clone(),
-                    "poe2-sync-exclusions" => json!({ "excluded": ["card"], "options": [{ "key": "gem", "label": "Skill gems" }, { "key": "card", "label": "Divination cards" }] }),
+                    "poe2-sync-exclusions" => json!({ "excluded": ["card"], "options": [{ "key": "gem", "label": "Skill Gems" }, { "key": "card", "label": "Divination Cards" }] }),
                     "poe2-stash-sync-pause" => json!({ "pausedUntil": null }),
                     _ => json!({}),
                 }));

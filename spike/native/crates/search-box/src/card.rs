@@ -61,7 +61,7 @@ fn unsaid(i: usize, s: &Section, table: bool, d: Option<&Detail>) -> Option<Sect
     }
     let Some(d) = d else { return Some(s) };
     let said = match (&d.whose, s.label.as_deref()) {
-        (Some(Whose::Unique), Some(l)) => matches!(l, "Base" | "Bases" | "Implicit" | "Mods" | "Where it drops") || l.strip_prefix("On ").is_some_and(|b| d.unique.as_ref().is_some_and(|u| u.covered.iter().any(|c| c == b))),
+        (Some(Whose::Unique), Some(l)) => matches!(l, "Base" | "Bases" | "Implicit" | "Mods" | "Where It Drops") || l.strip_prefix("On ").is_some_and(|b| d.unique.as_ref().is_some_and(|u| u.covered.iter().any(|c| c == b))),
         // Its flavour.
         (Some(Whose::Unique), None) => s.table.is_none() && s.rows.is_empty(),
         (Some(Whose::Base(_)), Some(l)) => l == "Implicit",

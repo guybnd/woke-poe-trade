@@ -154,14 +154,14 @@ fn undo_puts_back() {
         r.until("back", |s| s.note.is_none());
         (was, r.app.settings())
     };
-    let (was, now) = undo(Do::Tree(vec![woke_tree::Change::Remove(vec![id])]), "Removed \"New strategy\"");
+    let (was, now) = undo(Do::Tree(vec![woke_tree::Change::Remove(vec![id])]), "Removed \"New Strategy\"");
     assert_eq!(was, now);
     let (was, now) = undo(Do::RemoveFolder("A".into()), "Removed \"A\" and 1 strategy");
     assert_eq!(was["widgets"][0]["strategies"], now["widgets"][0]["strategies"]);
     r.h.act(Do::AddRegex(id, " ".into(), " \"x\" ".into()));
     let e = r.until("a regex", |s| s.regexes_of(id).len() == 1).regexes_of(id)[0].clone();
     assert_eq!((e.name.as_str(), e.text.as_str()), ("Regex", "\"x\""));
-    let (was, now) = undo(Do::RemoveRegex(e), "Removed \"Regex\" from the Regex library");
+    let (was, now) = undo(Do::RemoveRegex(e), "Removed \"Regex\" from the Regex Library");
     assert_eq!(was["widgets"][1]["entries"], now["widgets"][1]["entries"]);
     r.stop();
 }

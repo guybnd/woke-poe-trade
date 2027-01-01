@@ -4,9 +4,9 @@ use woke_search_rows::Tip;
 
 pub struct Kind { id: &'static str, pub name: &'static str, label: &'static str, levels: std::ops::RangeInclusive<u32>, /** The lowest level that cuts a gem is its tier. */ tiers: &'static [u32] }
 const KINDS: [Kind; 3] = [
-    Kind { id: "skill", name: "Uncut Skill Gem", label: "Skill gems", levels: 1..=20, tiers: &[1, 3, 5, 7, 9, 11, 13] },
-    Kind { id: "spirit", name: "Uncut Spirit Gem", label: "Spirit gems", levels: 4..=20, tiers: &[4, 8, 14] },
-    Kind { id: "support", name: "Uncut Support Gem", label: "Support gems", levels: 1..=5, tiers: &[1, 2, 3, 4, 5] },
+    Kind { id: "skill", name: "Uncut Skill Gem", label: "Skill Gems", levels: 1..=20, tiers: &[1, 3, 5, 7, 9, 11, 13] },
+    Kind { id: "spirit", name: "Uncut Spirit Gem", label: "Spirit Gems", levels: 4..=20, tiers: &[4, 8, 14] },
+    Kind { id: "support", name: "Uncut Support Gem", label: "Support Gems", levels: 1..=5, tiers: &[1, 2, 3, 4, 5] },
 ];
 impl Kind {
     /// What a gem is cut from.
@@ -40,8 +40,8 @@ fn card(kinds: &[Kind], cx: &Cx) -> Card {
     if !priced { text.push("poe.ninja has no uncut gem prices for this league yet.".into()) }
     let id = format!("poe2:uncut:{}", kinds.iter().map(|k| k.id).collect::<Vec<_>>().join("-"));
     let sub = one.map_or("Skill, Spirit and Support, by level".into(), |k| format!("Levels {}-{}, priced", k.levels.start(), k.levels.end()));
-    let card = Card::new(id, "Uncut gems", one.map_or("Uncut gems", |k| k.name), sub, "fas fa-gem")
+    let card = Card::new(id, "Uncut Gems", one.map_or("Uncut Gems", |k| k.name), sub, "fas fa-gem")
         .sections(kinds.iter().map(|k| if one.is_some() { list(k) } else { list(k).label(k.label) }))
-        .section(Section::text(text)).action(Action::stash("Find in stash", "Uncut"));
+        .section(Section::text(text)).action(Action::stash("Find in Stash", "Uncut"));
     match one { Some(k) => card.tip(Tip::of(k.name)), None => card }
 }

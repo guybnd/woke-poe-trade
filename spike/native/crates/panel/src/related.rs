@@ -579,7 +579,7 @@ impl Side {
             top = top.child(div().placed("drop-tier").flex().flex_none().items_center().gap(self.z(5.)).num(SM * self.k()).text_color(DIM).child(pips).child(format!("T{}", t.tier)).tooltip(tip(format!("Drop rarity: {}", t.word))));
         }
         if let Some(f) = filter {
-            top = top.child(div().placed("filter-tier").min_w_0().child((f.draw)(f.short.clone(), self.k() * 0.85, false)).tooltip(tip(format!("Loot filter: {}", f.place))));
+            top = top.child(div().placed("filter-tier").min_w_0().child((f.draw)(f.short.clone(), self.k() * 0.85, false)).tooltip(tip(format!("Loot Filter: {}", f.place))));
         }
         let head = self.fold("head/tier".into(), open, true, "Tier".into()).child(top)
             .on_click(cx.listener(|this, _, _, cx| {
@@ -605,9 +605,9 @@ impl Side {
             // On the ground an unidentified unique shows its base's name.
             let info = &self.about.item.info;
             let name = info.unique.as_ref().filter(|_| self.about.item.is_unidentified).map_or(&info.name, |u| &u.base).clone();
-            let place = if f.safety { "Safety net".into() } else if f.hidden { format!("{} · hidden", f.place) } else { f.place.to_string() };
+            let place = if f.safety { "Safety Net".into() } else if f.hidden { format!("{} · hidden", f.place) } else { f.place.to_string() };
             out.push(line("filter-tier-note").gap(self.z(6.)).child((f.draw)(name.into(), self.k(), true)).child(place)
-                .when(f.goes, |d| d.child(div().placed("go-to-rule").text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(FG)).child("Go to rule \u{203a}")
+                .when(f.goes, |d| d.child(div().placed("go-to-rule").text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(FG)).child("Go to Rule \u{203a}")
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SideEvent::GoToRule))))).into_any_element());
         }
         out
@@ -654,7 +654,7 @@ impl Side {
                 needs.push(price(cost));
             }
             if let Some(red) = r.red { needs.push(plus()); needs.push(div().child(format!("{red} red beast of any kind")).into_any_element()) }
-            if needs.is_empty() { needs.push(div().child("This beast alone").into_any_element()) }
+            if needs.is_empty() { needs.push(div().child("This Beast Alone").into_any_element()) }
             div().flex().flex_col().flex_none().gap(self.z(1.)).px(self.z(12.)).py(self.z(5.)).when(i + 1 < n, |d| d.border_b_1().border_color(LINE_SOFT))
                 .child(div().placed(SharedString::from(format!("recipe/{i}"))).font_weight(gpui::FontWeight::MEDIUM).child(r.title.clone()).tooltip(tip(r.words.clone())))
                 .child(self.small().flex().flex_wrap().items_baseline().gap_x(self.z(5.)).gap_y(self.z(2.)).text_color(DIM).children(needs))
@@ -663,13 +663,13 @@ impl Side {
         let keep = a.keep.map(|k| self.small().placed("keep").flex().items_center().gap(self.z(6.)).px(self.z(12.)).py(self.z(5.)).text_color(UP).when(n > 0, |d| d.border_b_1().border_color(LINE))
             .child(icon('\u{f1b8}', SM * self.k())).child(format!("{k}% chance this beast isn't used up"))
             .tooltip(tip(format!("The trade site can't search for this. Listings that have it show a {k}% keep tag."))));
-        self.boxed().child(self.head().id("altar-name").tooltip(tip("[[Click]] a beast to price check it")).justify_between().child("Blood Altar").children((n > 0).then(|| self.count(format!("{n} recipe{}", if n > 1 { "s" } else { "" })))))
+        self.boxed().child(self.head().id("altar-name").tooltip(tip("[[Click]] a beast to price check it")).justify_between().child("Blood Altar").children((n > 0).then(|| self.count(format!("{n} Recipe{}", if n > 1 { "s" } else { "" })))))
             .children(keep).when(n > 0, |d| d.child(self.list("altar".into(), window).children(rows)))
     }
 
     fn failed(&self, why: &str, cx: &mut Context<Self>) -> AnyElement {
         div().flex().items_center().justify_between().gap(self.z(8.)).px(self.z(12.)).py(self.z(6.)).bg(ca(0xe0675a, 0.14)).text_color(DOWN)
-            .child(div().min_w_0().child(why.to_string())).child(button("related-retry").child("Try again").on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))).into_any_element()
+            .child(div().min_w_0().child(why.to_string())).child(button("related-retry").child("Try Again").on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))).into_any_element()
     }
 }
 

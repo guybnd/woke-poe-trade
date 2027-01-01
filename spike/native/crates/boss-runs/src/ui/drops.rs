@@ -43,7 +43,7 @@ impl BossRunsWindow {
             if d.price.mode.is_some() && self.pricing.as_ref() == Some(&d.name) { rows.push(self.pricing_row(d, cx)) }
         }
         div().flex().flex_col().flex_none()
-            .child(head().child(div().flex_1().child("Drop")).child(title(0, "Chance")).child(title(1, "Price")).child(title(2, "Per run")).child(title(3, "Share").justify_start()))
+            .child(head().child(div().flex_1().child("Drop")).child(title(0, "Chance")).child(title(1, "Price")).child(title(2, "Per Run")).child(title(3, "Share").justify_start()))
             .children(rows)
             .child(self.notes(it, cx))
             .into_any_element()
@@ -125,9 +125,9 @@ impl BossRunsWindow {
             .child(item::names(div().id("which"), named, &self.at.popups, Vec::new).text_color(ACCENT).child(d.name.clone()))
             .children(d.price.listings.map(|n| div().text_color(DIM).child(format!("{} unidentified instant buyouts.", js::locale(n)))))
             .child(div().flex().items_center().gap(px(4.)).text_color(DIM).child("poe.ninja").child(money.show("ninja", d.price.spread.map(|s| s.median), MD)))
-            .child(segmented("mode", mode, &[(Mode::Unid, "Unidentified", None, GOLD_HI), (Mode::Median, "poe.ninja", None, GOLD_HI), (Mode::Custom, "My price", None, GOLD_HI)], set))
+            .child(segmented("mode", mode, &[(Mode::Unid, "Unidentified", None, GOLD_HI), (Mode::Median, "poe.ninja", None, GOLD_HI), (Mode::Custom, "My Price", None, GOLD_HI)], set))
             .children(own)
-            .child(ghost("unid-page").child(icon('\u{f35d}', XS)).child("Unidentified on trade").on_click(cx.listener(move |this, _, _, _| this.of.act(Do::UnidPage(page.clone())))))
+            .child(ghost("unid-page").child(icon('\u{f35d}', XS)).child("Unidentified on Trade").on_click(cx.listener(move |this, _, _, _| this.of.act(Do::UnidPage(page.clone())))))
             .into_any_element()
     }
     fn notes(&self, it: &Weighed, cx: &mut Context<Self>) -> impl IntoElement + use<> {

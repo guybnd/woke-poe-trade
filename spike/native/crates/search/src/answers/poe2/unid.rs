@@ -28,6 +28,6 @@ pub fn look_up(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         let mut rows: Vec<Row> = names.iter().map(|n| { let r = Row::new(n).item(n).chaos(cx.price(n)); match out(n) { Some(why) => r.dim().note(why), None => r } }).collect();
         rows.sort_by(|a, b| a.dim.cmp(&b.dim).then_with(|| b.chaos.unwrap_or(0.).total_cmp(&a.chaos.unwrap_or(0.))));
         Card::new(format!("unid-base-{base}"), "Unidentified", format!("Unidentified {base}"), format!("{} uniques on this base", names.len()), icon).tip(Tip::of(base))
-            .section(Section::line("Price check an unidentified one: the one its art looks like is listed first.")).section(Section::rows(rows).label("Can be"))
+            .section(Section::line("Price check an unidentified one: the one its art looks like is listed first.")).section(Section::rows(rows).label("Can Be"))
     }).collect()
 }

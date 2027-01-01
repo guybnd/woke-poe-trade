@@ -72,7 +72,7 @@ pub fn table(g: &Levels, from: u32) -> Option<Section> {
     let needs = g.requires.as_deref().unwrap_or_default();
     // The game's list stops at 20.
     let level = |l: u32| needs.get((l as usize).min(needs.len().saturating_sub(1))).copied().unwrap_or(0.);
-    add("Char level", &|l, _| if g.requires.is_some() { num(level(l).max(1.)) } else { String::new() });
+    add("Char Level", &|l, _| if g.requires.is_some() { num(level(l).max(1.)) } else { String::new() });
     let full = |n: f64| if n == 0. { String::new() } else { num(n) };
     for (p, name) in g.attributes.iter().zip(["Str", "Dex", "Int"]).filter(|a| *a.0 > 0) { add(name, &|l, _| full(attribute(level(l), *p))) }
     let mana = levels.iter().all(|(_, r)| r.cost.is_empty() || r.cost.ends_with(" Mana"));
@@ -133,5 +133,5 @@ pub fn table(g: &Levels, from: u32) -> Option<Section> {
         Cell::Full { text: if t.is_empty() { "–".into() } else { t.clone() }, sub: None, items: vec![], hi: lit }
     })).collect()) }).collect();
     let fold = (natural > 0 && natural < levels.len()).then_some(natural);
-    Some(Section::table(Table { head, rows, numeric: true, fold, fold_label: fold.map(|_| format!("Levels {} to {}", NATURAL + 1, levels[levels.len() - 1].0)), ..Table::default() }).label("By level"))
+    Some(Section::table(Table { head, rows, numeric: true, fold, fold_label: fold.map(|_| format!("Levels {} to {}", NATURAL + 1, levels[levels.len() - 1].0)), ..Table::default() }).label("By Level"))
 }

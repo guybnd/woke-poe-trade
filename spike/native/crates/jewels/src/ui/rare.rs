@@ -1,5 +1,5 @@
 //! Rare jewels' tab: every mod they roll, by tag, each with its own lowest roll and weight; and the sets you saved.
-use super::bits::{Ask, Box, Foot, MOD, boxed_number, finder, foot, number, small, tag_icon, tick_button};
+use super::bits::{Ask, Box, Foot, MOD, boxed_number, finder, foot, number, small, tag_icon, tag_name, tick_button};
 use super::saved::{SavedBox, Sets, saved_button};
 use super::{JewelWindow, Part, U};
 use crate::feature::{Got, Tab};
@@ -165,13 +165,13 @@ fn rail(v: &Rc<View>, u: &U) -> AnyElement {
             let spot = if id == META { "meta-tag".into() } else { SharedString::from(format!("tag-{id}")) };
             div().placed(spot).relative().flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(2.)).rounded(px(2.)).label(SM).cursor_pointer().reach()
                 .map(|d| if lit { d.text_color(ink).bg(Rgba { a: 0.12, ..ink }).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ink)) } else { d.text_color(DIM).hover(|s| s.text_color(FG).bg(WELL)) })
-                .tooltip(tip(if t.marked > 0 { format!("{id}: {} marked of {}", t.marked, t.count) } else { id.to_string() })).on_click(flip)
-                .child(div().flex_none().opacity(if lit { 1. } else { 0.45 }).child(tag_icon(id, 12., v.poe2))).child(div().relative().min_w_0().truncate().children(word(|| id)).child(id))
+                .tooltip(tip(if t.marked > 0 { format!("{}: {} marked of {}", tag_name(id), t.marked, t.count) } else { tag_name(id) })).on_click(flip)
+                .child(div().flex_none().opacity(if lit { 1. } else { 0.45 }).child(tag_icon(id, 12., v.poe2))).child(div().relative().min_w_0().truncate().children(word(|| tag_name(id))).child(tag_name(id)))
                 .when(v.found.contains(&id), |d| d.child(div().placed(SharedString::from(format!("own-{id}"))).text_color(GOLD_HI).child("•").tooltip(tip("Your build uses it"))))
                 .child(div().flex_1()).when(t.marked > 0, |d| d.child(div().flex_none().px(px(5.)).rounded(px(2.)).bg(GOLD_HI).num(XS).text_color(PANEL_SOLID).child(t.marked.to_string())))
                 .child(div().flex_none().num(XS).text_color(DIM).child(t.count.to_string()))
         }))
-        .when(!v.lit.is_empty(), |d| { let poe2 = v.poe2; d.child(div().placed("show-all").flex_none().px(px(6.)).py(px(4.)).body(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).children(word(|| "Show all")).child("Show all").on_click(u.click(move || Some(std::boxed::Box::new(move |t| view::own(t, poe2)["tags"] = json!([])))))) })
+        .when(!v.lit.is_empty(), |d| { let poe2 = v.poe2; d.child(div().placed("show-all").flex_none().px(px(6.)).py(px(4.)).body(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).children(word(|| "Show All")).child("Show All").on_click(u.click(move || Some(std::boxed::Box::new(move |t| view::own(t, poe2)["tags"] = json!([])))))) })
         .into_any_element()
 }
 /// The names over the columns.

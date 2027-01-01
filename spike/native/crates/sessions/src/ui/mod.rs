@@ -42,7 +42,7 @@ use words::Money;
 
 /// Its picture: a Chronicle of Atzoatl.
 pub(crate) const ART: &str = "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9UZW1wbGVNYXAiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/9be10cc6b3/TempleMap.png";
-const OLD: &str = "From Farming's old history";
+const OLD: &str = "From Farming's Old History";
 const RANGES: [Range; 3] = [Range::Week, Range::League, Range::All];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -186,24 +186,24 @@ impl SessionsWindow {
 
     fn tabs(&self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let me = cx.entity().downgrade();
-        let mut all = vec![tab(Tab::History, "Map history"), tab(Tab::Nights, "Play sessions")];
-        if self.has_decks() { all.push(tab(Tab::Decks, "Stacked decks")) }
+        let mut all = vec![tab(Tab::History, "Map History"), tab(Tab::Nights, "Play Sessions")];
+        if self.has_decks() { all.push(tab(Tab::Decks, "Stacked Decks")) }
         if self.has_old() { all.extend([tab(Tab::Sessions, "Sessions").title(OLD).quiet(), tab(Tab::Maps, "Maps").title(OLD).quiet()]) }
         tabs("sessions-tabs", &self.tab, all, art(self.now.poe2), on(move |t, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.turn_to(t, cx)); }), w, cx)
     }
     fn tools(&self) -> impl IntoElement + use<> {
         let (of, per) = (self.of.clone(), self.of.clone());
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).px(PAD).py(px(6.))
-            .child(segmented("range", self.now.desk.range, &[(Range::Week, "7 days", None, GOLD_HI), (Range::League, "League", None, GOLD_HI), (Range::All, "All", None, GOLD_HI)], on(move |r, _, _| of.act(Do::Range(r)))))
+            .child(segmented("range", self.now.desk.range, &[(Range::Week, "7 Days", None, GOLD_HI), (Range::League, "League", None, GOLD_HI), (Range::All, "All", None, GOLD_HI)], on(move |r, _, _| of.act(Do::Range(r)))))
             .child(div().ml(px(8.)).num(XS).text_color(DIM).child("Per hour of"))
             .child(per_hour_of("per-hour", self.now.desk.time, on(move |t, _, _| per.act(Do::Per(t)))))
     }
     /// What couldn't be read or saved. What was there stays under it.
     fn faults(&self) -> Vec<AnyElement> {
         let s = &self.now;
-        [("play sessions", &s.nights_error), ("map history", &s.maps_error), ("deaths", &s.deaths_error), ("Farming sessions", &s.desk.farming_error)].into_iter().filter(|e| !e.1.is_empty()).map(|(what, why)| {
+        [("play sessions", &s.nights_error), ("map history", &s.maps_error), ("deaths", &s.deaths_error), ("Farming Sessions", &s.desk.farming_error)].into_iter().filter(|e| !e.1.is_empty()).map(|(what, why)| {
             let of = self.of.clone();
-            let again = button(SharedString::from(format!("again-{what}"))).reach().child("Try again").on_click(move |_, _, _| of.act(Do::Retry));
+            let again = button(SharedString::from(format!("again-{what}"))).reach().child("Try Again").on_click(move |_, _, _| of.act(Do::Retry));
             banner(Tone::Error, words::short(&format!("Couldn't read or save your {what}: {why}")), vec![again.into_any_element()]).into_any_element()
         }).collect()
     }

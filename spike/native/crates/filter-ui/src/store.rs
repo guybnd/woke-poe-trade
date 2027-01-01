@@ -230,10 +230,10 @@ impl Why {
     pub fn since(last: &LastSave, stamp: &str, prices_at: Option<f64>) -> Why { Why { prices: prices_at.is_some() && prices_at != last.prices_at, update: last.defaults.as_deref() != Some(stamp) } }
     pub fn note(self) -> &'static str {
         match (self.prices, self.update) {
-            (true, true) => "Loot filter updated with new prices and an app update.",
-            (true, false) => "Loot filter updated with new prices.",
-            (false, true) => "Loot filter updated with an app update.",
-            _ => "Loot filter updated.",
+            (true, true) => "Loot Filter updated with new prices and an app update.",
+            (true, false) => "Loot Filter updated with new prices.",
+            (false, true) => "Loot Filter updated with an app update.",
+            _ => "Loot Filter updated.",
         }
     }
 }
@@ -412,7 +412,7 @@ mod tests {
         assert_eq!(held(), None);
         write_filter(&d, "a.filter", "2", Some(p), before::place(true)).unwrap();
         write_filter(&d, "a.filter", "3", Some(Why { update: true, ..Why::default() }), before::place(true)).unwrap();
-        assert_eq!(held_why(&d, "a.filter").unwrap().note(), "Loot filter updated with new prices and an app update.");
+        assert_eq!(held_why(&d, "a.filter").unwrap().note(), "Loot Filter updated with new prices and an app update.");
         assert_eq!(held().as_deref(), Some("1"));
         assert_eq!(std::fs::read_to_string(dir.join("game/a.filter")).unwrap(), "3");
         unhold(&d, "a.filter");

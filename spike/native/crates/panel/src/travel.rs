@@ -155,7 +155,7 @@ impl Panel {
             }),
             Way::SignIn => {
                 let waiting = self.web.signing_in.load(Ordering::Relaxed);
-                let s = Shown { tone: None, lit: false, dim: !waiting, face: sign("\u{f52a}"), label: "Sign in", mark: false, title: SIGN_IN.into(), disabled: waiting };
+                let s = Shown { tone: None, lit: false, dim: !waiting, face: sign("\u{f52a}"), label: "Sign In", mark: false, title: SIGN_IN.into(), disabled: waiting };
                 Some(door(i, over, s).when(waiting && !over, |d| d.text_color(ACCENT).border_color(LINE_STRONG).bg(ACCENT_SOFT))
                     .on_click(cx.listener(move |_, _, _, cx| { cx.stop_propagation(); if !waiting { cx.emit(PanelEvent::SignIn) } })).into_any_element())
             }

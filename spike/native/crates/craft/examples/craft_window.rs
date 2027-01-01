@@ -508,7 +508,7 @@ fn by_hand(p: &mut Play, rare: &str) {
         let at = p.b().item.mods.iter().position(|m| m.side == g).unwrap();
         let n = woke_craft_card_order(&p.b()).iter().position(|x| *x == at).unwrap();
         p.r.right(&format!("mod-{n}"));
-        p.r.click("Replace with…");
+        p.r.click("Replace With…");
         p.r.wait("in-place");
         let rows = p.r.all("instead");
         assert!(rows.len() > 3 && p.r.find("not-here").is_some());
@@ -539,7 +539,7 @@ fn numbers(p: &mut Play, sword: &str) {
     let at = b.item.mods.iter().position(|m| m.side == woke_craft::pool::Gen::Prefix && !m.fractured).unwrap();
     let n = woke_craft_card_order(&b).iter().position(|x| *x == at).unwrap();
     p.r.right(&format!("mod-{n}"));
-    p.r.click("Replace with…");
+    p.r.click("Replace With…");
     p.r.wait("in-place");
     let rows = p.r.all("instead");
     let Some(to) = rows.iter().take(12).map(|r| mid(*r)).find(|to| { p.r.hover(*to); p.r.settle(); !p.r.all("differs").is_empty() }) else { panic!("none changes the damage") };
@@ -649,13 +649,13 @@ fn window(p: &mut Play, all: &[String], rare: &String) {
     p.r.hover(on);
     p.r.shot("tier-remove");
     p.r.right(&format!("mod-{n}"));
-    p.r.wait("Remove it");
+    p.r.wait("Remove It");
     p.r.shot("menu");
     let b = p.makes("fracture", |r| r.click("Fracture"));
     assert!(b.item.mods[last].fractured);
     p.r.shot("fractured");
     p.r.right(&format!("mod-{n}"));
-    let b = p.makes("remove", |r| r.click("Remove it"));
+    let b = p.makes("remove", |r| r.click("Remove It"));
     assert_eq!(b.item.mods.len(), mods);
     p.h.act(Do::Go(0));
     p.until("at its start", |s| s.bench.as_ref().is_some_and(|b| b.at == 0));
@@ -669,12 +669,12 @@ fn window(p: &mut Play, all: &[String], rare: &String) {
     assert!(b.item.mods[at].data.is_none());
     let n = woke_craft_card_order(&b).iter().position(|x| *x == at).unwrap();
     p.r.right(&format!("mod-{n}"));
-    p.r.wait("Remove fracture");
+    p.r.wait("Remove Fracture");
     p.r.shot("menu-fractured");
-    let b2 = p.makes("remove the fracture", |r| r.click("Remove fracture"));
+    let b2 = p.makes("remove the fracture", |r| r.click("Remove Fracture"));
     assert!(!b2.item.fractured && b2.item.mods.len() == b.item.mods.len());
     p.r.right(&format!("mod-{n}"));
-    let b2 = p.makes("remove", |r| r.click("Remove it"));
+    let b2 = p.makes("remove", |r| r.click("Remove It"));
     assert_eq!(b2.item.mods.len(), b.item.mods.len() - 1);
     p.copy(rare);
 

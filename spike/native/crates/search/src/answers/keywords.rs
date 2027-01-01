@@ -121,7 +121,7 @@ fn sources(w: &World) -> Sources {
         r.add("Uniques", uniques.uniques.0.iter().map(|(n, u)| (n.clone(), Is::Item, unique_lines(u).into_iter().map(Cow::Owned).collect())));
         let texts: Texts = w.json("poe2/item-text.json");
         r.add("Gems", texts.gems.0.iter().filter_map(|(n, g)| Some((n.clone(), Is::Item, vec![Cow::Borrowed(g.text.as_deref().filter(|t| !t.is_empty())?)]))));
-        r.add("Currency and runes", texts.stackables.0.iter().map(|(n, s)| (n.clone(), Is::Item, s.now.iter().chain(&s.text).filter(|t| !t.is_empty()).take(1).chain(&s.stats).chain(s.augment.iter().flat_map(|a| a.stats.iter().chain(&a.bonded))).map(|l| Cow::Owned(varies(l))).collect())));
+        r.add("Currency and Runes", texts.stackables.0.iter().map(|(n, s)| (n.clone(), Is::Item, s.now.iter().chain(&s.text).filter(|t| !t.is_empty()).take(1).chain(&s.stats).chain(s.augment.iter().flat_map(|a| a.stats.iter().chain(&a.bonded))).map(|l| Cow::Owned(varies(l))).collect())));
     } else {
         let index = w.kept(crate::mods::Index::read);
         // Its Vestigial lines are at the end of the list.

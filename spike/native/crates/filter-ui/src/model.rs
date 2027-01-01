@@ -465,7 +465,7 @@ impl Filter {
         // Said once a run: what you set by hand stays where it is.
         let mine = self.by_hand();
         if mine > 0 && !std::mem::replace(&mut self.said_mine, true) {
-            cx.emit(FilterEvent::Toast(format!("Loot filter: {}. What you set by hand ({mine}) stays as it is.", LEVEL_NAMES[level.min(6)]).into()));
+            cx.emit(FilterEvent::Toast(format!("Loot Filter: {}. What you set by hand ({mine}) stays as it is.", LEVEL_NAMES[level.min(6)]).into()));
         }
     }
     /// The stricter and looser keys: one step, saved at once. What to say, and
@@ -473,7 +473,7 @@ impl Filter {
     pub fn step(&mut self, by: i64, cx: &mut Context<Self>) -> (String, Option<(usize, bool)>) {
         let (level, paused) = (self.cfg.level, self.auto().paused);
         let next = (level as i64 + by).clamp(0, 6) as usize;
-        if next == level { return (format!("Loot filter is already {}", LEVEL_NAMES[level]), None) }
+        if next == level { return (format!("Loot Filter is already {}", LEVEL_NAMES[level]), None) }
         let (edits, auto) = (self.dirty(), self.auto());
         // It says its own words, so the one about what you set by hand can wait.
         let said = std::mem::replace(&mut self.said_mine, true);
@@ -481,7 +481,7 @@ impl Filter {
         self.said_mine = said;
         self.game_side.by_key = true;
         self.save(cx);
-        (format!("Loot filter: {}{}{}", LEVEL_NAMES[next], if auto.on && !paused { " · auto strictness paused" } else { "" }, if edits { ". Your unsaved edits were saved with it." } else { "" }), Some((level, paused)))
+        (format!("Loot Filter: {}{}{}", LEVEL_NAMES[next], if auto.on && !paused { " · auto strictness paused" } else { "" }, if edits { ". Your unsaved edits were saved with it." } else { "" }), Some((level, paused)))
     }
     /// The step didn't save: back to the level the file still has, so the next press steps again.
     pub fn step_back(&mut self, (level, paused): (usize, bool), cx: &mut Context<Self>) -> String {
@@ -656,7 +656,7 @@ impl Filter {
         })
     }
     /// What Save is called now: it tells the game too where it can.
-    pub(crate) fn save_name(&self) -> &'static str { if self.reload().is_some() { "Save + reload" } else { "Save" } }
+    pub(crate) fn save_name(&self) -> &'static str { if self.reload().is_some() { "Save + Reload" } else { "Save" } }
     /// Nothing goes into such a file before you save.
     fn wait_for_save(&mut self, cx: &mut Context<Self>) {
         self.look_before(cx);
@@ -784,7 +784,7 @@ impl Filter {
     fn say_saved(&mut self, saved: bool, cx: &mut Context<Self>) {
         let (said, then) = match self.once_saved.take() {
             Some(OnceSaved::Switched(said)) => (said, if !saved { None } else if self.is_new_in_game() { self.new_file_hint() } else if self.waits_for_reload() { Some("It loads in game once you're in town or your hideout.".into()) } else { self.reload().map(|_| "The game is on it now.".into()) }),
-            Some(OnceSaved::Rebuilt) if saved => ((if self.market.prices.is_some() { "Loot filter rebuilt with today's prices." } else { "Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list." }).to_string(), self.new_file_hint()),
+            Some(OnceSaved::Rebuilt) if saved => ((if self.market.prices.is_some() { "Loot Filter rebuilt with today's prices." } else { "Loot Filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list." }).to_string(), self.new_file_hint()),
             _ => return,
         };
         cx.emit(FilterEvent::Toast(match then { Some(t) => format!("{said} {t}"), None => said }.into()));

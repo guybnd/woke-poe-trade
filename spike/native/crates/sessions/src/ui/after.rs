@@ -44,7 +44,7 @@ pub(super) fn after(a: &After, rules: &Rules, at: Option<(f32, f32)>, size: Opti
     match a.usual { Some(Usual::Hour(ms, n)) => rows.push(pair(format!("1h avg ({n})"), clock(ms))), Some(Usual::Maps(ms)) => rows.push(pair("Usual", clock(ms))), None => {} }
     // The run of the bar the mouse is on stands where the last map did.
     if let Some((i, ms)) = bar.and_then(|i| Some((i, *a.runs.get(i)? as f64))) {
-        let name = if i == now { "This map".to_string() } else { a.run.name.clone() };
+        let name = if i == now { "This Map".to_string() } else { a.run.name.clone() };
         rows.push(pair(div().truncate().text_color(INFO).child(name), if i == now { time(ms) } else { time(ms).child(diff(ms)) }));
     } else if let Some((name, ms)) = &a.last {
         let of = if *name == a.run.name { "Last".to_string() } else { format!("Last {name}") };
@@ -56,7 +56,7 @@ pub(super) fn after(a: &After, rules: &Rules, at: Option<(f32, f32)>, size: Opti
     let level = a.run.char_level.filter(|_| a.run.levels_gained > 0).map(|l| chip(false).text_color(ACCENT).child(format!("Level {}", l + a.run.levels_gained)));
     let foot = if asks {
         let small = |act: &str, text: &'static str| ink.does_there(chip(false).px(px(8.)).py(px(1.)).hover(|s| s.text_color(ACCENT).border_color(ACCENT)).children(word(|| text.to_string())).child(text), act.to_string(), act, "");
-        div().flex().gap(px(6.)).child(small("pop-off", "Don't show again")).child(small("pop-settings", "Settings")).into_any_element()
+        div().flex().gap(px(6.)).child(small("pop-off", "Don't Show Again")).child(small("pop-settings", "Settings")).into_any_element()
     } else {
         div().flex().items_end().gap(px(8.)).child(div().flex().flex_1().min_w_0().flex_wrap().gap(px(4.)).children(died).children(met).children(level))
             .child(div().flex_none().text_size(SM).text_color(FAINT).mr(px(12.)).child(woke_ui::parts::help::line("[[Click]] to dismiss"))).into_any_element()
@@ -65,5 +65,5 @@ pub(super) fn after(a: &After, rules: &Rules, at: Option<(f32, f32)>, size: Opti
         .child(div().flex_1().flex().items_center().gap(px(14.)).pt(px(8.)).pb(px(4.)).child(lead).children(bars).child(div().flex_1().min_w_0().num(MD).children(rows)))
         .child(div().h(px(1.)).mx(px(18.)).mt(px(4.)).mb(px(7.)).bg(LINE))
         .child(foot);
-    Popped { title: a.run.name.clone(), small: rules.tier_text(a.run.area_level.max(0) as u32, &a.run.name), body: body.into_any_element(), at, size, cog: Some(("pop-cog", "Settings of this summary")) }
+    Popped { title: a.run.name.clone(), small: rules.tier_text(a.run.area_level.max(0) as u32, &a.run.name), body: body.into_any_element(), at, size, cog: Some(("pop-cog", "Settings of This Summary")) }
 }

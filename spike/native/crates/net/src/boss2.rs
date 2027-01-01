@@ -166,7 +166,7 @@ pub fn dropped_by(unique: &str) -> impl Iterator<Item = &'static Fight> { fights
 pub enum Origin { Boss(&'static Fight, Chance), /** What gives it, and its place. */ Else(&'static str, &'static str), AnyMap }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind { #[default] All, Pinnacle, Anomaly, League, AnyMap }
-const ANOMALY: &str = "Anomaly maps";
+const ANOMALY: &str = "Anomaly Maps";
 impl Origin {
     pub fn kind(&self) -> Kind { match self { Origin::Boss(f, _) if f.pinnacle => Kind::Pinnacle, Origin::Boss(f, _) if f.place == ANOMALY => Kind::Anomaly, Origin::AnyMap => Kind::AnyMap, _ => Kind::League } }
     /// "Xesht, We That Are One".

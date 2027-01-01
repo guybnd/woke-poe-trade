@@ -31,7 +31,7 @@ fn week(q: &str, cx: &Cx) -> Option<Card> {
     let m = re!(r"^(?:(.+?) (?:history|price history|trend|this week)|(?:history|price history|trend)(?: of)? (.+))$").captures(q)?;
     let i = named(cx, m.get(1).or(m.get(2))?.as_str())?;
     let now = Row::new("Today").tip(Tip { variant: (!i.variant.is_empty()).then(|| i.variant.to_string()), ..Tip::of(&*i.name) }).chaos(i.chaos);
-    let past = [("Yesterday", i.d1), ("A week ago", i.d7)].into_iter().filter_map(|(label, then)| Some(Row::new(label).chaos(then?).note(moved(i.chaos, then).unwrap_or_default())));
+    let past = [("Yesterday", i.d1), ("A Week Ago", i.d7)].into_iter().filter_map(|(label, then)| Some(Row::new(label).chaos(then?).note(moved(i.chaos, then).unwrap_or_default())));
     Some(Card::new(format!("history:{}:{}", i.name, i.variant), "Answer", format!("{}, this week", i.name), moved(i.chaos, i.d7).map_or("no week yet".into(), |m| format!("week: {m}")), "fas fa-chart-line").tip(Tip::of(&*i.name))
         .section(Section::rows(std::iter::once(now).chain(past).collect()))
         .sections(i.d7.is_none().then(|| Section::line("poe.ninja has no week of prices for it yet."))))
@@ -100,5 +100,5 @@ fn versus(w: &World, q: &str, cx: &Cx) -> Option<Card> {
     let rows = std::iter::once(TableRow::new(vec![Cell::item(&a), Cell::item(&b)])).chain(lines.iter().map(|(l, r)| TableRow::new(vec![cell(l), cell(r)]))).collect();
     Some(Card::new(format!("compare:{a}:{b}"), "Answer", format!("{a} vs {b}"), sub, "fas fa-scale-balanced")
         .section(Section::rows(prices).label("Price"))
-        .sections((!lines.is_empty()).then(|| Section::table(Table::new(&["", ""], rows)).label(if alike > 0 { format!("Mods · {alike} alike, lined up") } else { "Mods".into() }))))
+        .sections((!lines.is_empty()).then(|| Section::table(Table::new(&["", ""], rows)).label(if alike > 0 { format!("Mods · {alike} Alike, Lined Up") } else { "Mods".into() }))))
 }

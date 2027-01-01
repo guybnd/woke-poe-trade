@@ -16,11 +16,11 @@ impl Update {
 impl Tool for Update {
     fn id(&self) -> Id { ID }
     fn look(&self, w: &World) -> Look {
-        let page = Choice::new("Open Install & updates", "fas fa-cog", "page");
-        let own = Look::of(w.facts, ID, "App update", !self.version.is_empty());
+        let page = Choice::new("Open Install & Updates", "fas fa-cog", "page");
+        let own = Look::of(w.facts, ID, "App Update", !self.version.is_empty());
         if self.ready {
             let restart = Choice::new(format!("Restart on {}", self.version), "fas fa-rotate-right", "restart");
-            return Look { icon: "fas fa-rotate-right".into(), glow: true, game_click: true, readouts: vec![Readout { text: "Restart to update".into(), ..Default::default() }], menu: vec![restart, page], card_width: 300., ..own };
+            return Look { icon: "fas fa-rotate-right".into(), glow: true, game_click: true, readouts: vec![Readout { text: "Restart to Update".into(), ..Default::default() }], menu: vec![restart, page], card_width: 300., ..own };
         }
         let beside = self.percent().map(|text| Readout { text, tone: Some(Tone::Dim), min_ch: 4. });
         Look { icon: "fas fa-download".into(), progress: Some(self.part.unwrap_or(0.)), readouts: beside.into_iter().collect(), menu: vec![page], card_width: 300., ..own }
@@ -29,7 +29,7 @@ impl Tool for Update {
         let col = ink.col(8.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(10.));
         if self.ready {
             return col.child(format!("{} is ready", self.version))
-                .child(ink.row(0.).child(ink.button("restart", "restart", "Only the app restarts, the game keeps running").child("Restart now"))).into_any_element();
+                .child(ink.row(0.).child(ink.button("restart", "restart", "Only the app restarts, the game keeps running").child("Restart Now"))).into_any_element();
         }
         let far = self.percent().map_or(String::new(), |p| format!(": {p}"));
         col.child(format!("Downloading {}{far}", self.version)).into_any_element()
