@@ -316,7 +316,7 @@ mod tests {
         l.record(Kind::Fetch, 429, &Headers::default(), 0.);
         let a = l.snapshot(1000.);
         assert_eq!((a.worst(), a.top_share()), (Some(Kind::Fetch), 1.));
-        assert_eq!(a.bar().unwrap().3, "Item reads Locked");
+        assert_eq!(a.bar().unwrap().3, "Item Reads Locked");
         assert_eq!(l.snapshot(60_000.).top_share(), 0.2);
     }
     /// The app's count has every tool in it, the PoE 2 stash sync's kinds of item too.
