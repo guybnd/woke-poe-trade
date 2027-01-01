@@ -354,6 +354,12 @@ fn a_tablets_reduced_mods_find_it() {
             assert_eq!(ask(at.preset), was);
             strip.facts(&mut at, &set);
             assert_eq!(ask(at.preset), was, "{} at zero", m.key);
+            // Taken out while the box was away, it is back with the tablet's own number.
+            strip.without_box(at.preset);
+            at.preset.filters.added_mods.clear();
+            strip.facts(&mut at, &set);
+            strip.set(&mut at, 0, Want::Must);
+            assert_eq!(ask(at.preset), turn(high), "{} back again", m.key);
         }
         // Another tablet of its type, without the mod.
         let other = parse(&TWO.data, &format!("Item Class: Tablet\nRarity: Normal\n{base}\n--------\nItem Level: 80\n")).unwrap();
