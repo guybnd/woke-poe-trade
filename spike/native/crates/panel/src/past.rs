@@ -219,8 +219,10 @@ impl Panel {
         self.presets.active = self.presets.presets.iter().find(|p| p.id == past.whole.filters.id()).map_or(self.presets.active, |p| p.id);
         // The map boxes tick what you farm the first time they see a search: before it is as it was, not after.
         self.lay_out();
-        self.put_runes(past.whole.runes);
         let item = self.item.clone();
+        // How many runes fit goes by the sockets it asked for. Its numbers have them in already, so those go last.
+        past.whole.filters.put(&item, &mut self.presets);
+        self.put_runes(past.whole.runes);
         past.whole.filters.put(&item, &mut self.presets);
         // The other look has no button for them.
         if !self.as_tooltip() { self.put_runes(0) }

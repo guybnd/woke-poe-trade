@@ -255,6 +255,8 @@ pub fn usual_rune_sockets(item: &ParsedItem) -> u32 {
     );
     if two { 2 } else { 1 }
 }
+/// The most one like it can have: an exceptional base has one more than usual, and corruption can add another.
+pub fn most_rune_sockets(item: &ParsedItem) -> u32 { item.rune_sockets.unwrap_or(0).max(usual_rune_sockets(item) + 2) }
 
 /// `base`: the base item preset, where nothing its mods or runes give is a row.
 fn top_rows(env: &Env, range: f64, base: bool) -> Result<Vec<StatFilter>, Error> {

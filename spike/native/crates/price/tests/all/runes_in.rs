@@ -12,7 +12,7 @@ fn bow(phys: &str, more: &str, mods: &str) -> String {
     format!("Item Class: Bows\nRarity: Rare\nDoom Song\nWarmonger Bow\n--------\nPhysical Damage: {phys}\n{more}Critical Hit Chance: 5.00%\nAttacks per Second: 1.20\n--------\nRequires: Level 77, 163 Dex\n--------\nSockets: S S \n--------\nItem Level: 82\n--------\n{mods}")
 }
 fn read(text: &str) -> ParsedItem { parse(&TWO.data, text).unwrap() }
-fn offered(item: &ParsedItem) -> Option<RunesIn> { offer(&TWO.data, &TWO.tables, item, used(&lines_on(&TWO.data, item).0, item)) }
+fn offered(item: &ParsedItem) -> Option<RunesIn> { offer(&TWO.data, &TWO.tables, item, used(&lines_on(&TWO.data, item).0, item), 0) }
 fn numbers(r: &RunesIn, item: &ParsedItem, n: u32) -> Vec<(String, i64)> {
     r.numbers(&TWO.data, &TWO.tables, item, n, 10.).iter().map(|f| (f.trade_id[0].clone(), f.roll.as_ref().unwrap().value.trunc() as i64)).collect()
 }
@@ -115,9 +115,9 @@ fn the_search_follows() {
 
 #[test]
 fn poe_1_has_no_runes() {
-    for file in ["items/map-rare-t16.txt"] { assert!(offer(&ONE.data, &ONE.tables, &parse(&ONE.data, &text(file)).unwrap(), Some(0)).is_none()) }
+    for file in ["items/map-rare-t16.txt"] { assert!(offer(&ONE.data, &ONE.tables, &parse(&ONE.data, &text(file)).unwrap(), Some(0), 0).is_none()) }
     let item = parse(&ONE.data, "Item Class: Body Armours\nRarity: Rare\nGolem Hide\nTriumphant Lamellar\n--------\nArmour: 1031 (augmented)\n--------\nRequirements:\nLevel: 69\n--------\nSockets: R-G-G\n--------\nItem Level: 84\n").unwrap();
-    assert!(offer(&ONE.data, &ONE.tables, &item, Some(0)).is_none());
+    assert!(offer(&ONE.data, &ONE.tables, &item, Some(0), 0).is_none());
 }
 
 /// Full of other runes: theirs go out of the numbers and the search, and come back.
@@ -181,4 +181,18 @@ fn speed_and_block_follow() {
         follow(&mut presets, &mut edits, &mut hand, &of(r.most()), &of(0), |_| false);
         assert_eq!(at(&presets), first);
     }
+}
+
+/// Asked for more sockets than it has, it is priced as if it had them, up to what the game gives one like it.
+#[test]
+fn as_many_as_the_sockets_asked_for() {
+    let asked = |text: &str, asked: u32| { let item = read(text); offer(&TWO.data, &TWO.tables, &item, used(&lines_on(&TWO.data, &item).0, &item), asked).map(|r| r.steps) };
+    let two = MANTLE.replace("S S S S ", "S S ");
+    for (n, steps) in [(0, vec![1, 2]), (1, vec![1, 2]), (3, vec![1, 2, 3]), (4, vec![1, 2, 3, 4]), (6, vec![1, 2, 3, 4])] { assert_eq!(asked(&two, n), Some(steps), "{n}") }
+    // Beside its own in the new one, or all of them in place of its own.
+    let full = two.replace("--------\n{ Prefix Modifier \"Unf", "--------\n+12% to Fire Resistance (rune)\n+12% to Cold Resistance (rune)\n--------\n{ Prefix Modifier \"Unf");
+    assert_eq!((asked(&full, 0), asked(&full, 3)), (Some(vec![2]), Some(vec![1, 3])));
+    // None yet: nothing, until it is asked for.
+    let none = MANTLE.replace("Sockets: S S S S \n--------\n", "");
+    assert_eq!((asked(&none, 0), asked(&none, 2)), (None, Some(vec![1, 2])));
 }

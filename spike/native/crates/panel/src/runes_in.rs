@@ -9,6 +9,7 @@ use woke_choices::Pick;
 use woke_core::parser::item::ParsedItem;
 use woke_core::parser::meta::ItemCategory;
 use woke_price::actions::runes_in::{self, ByHand, RunesIn};
+use woke_price::look::order::is_socket_box;
 use woke_price::look::tooltip::{TipLine, Words};
 use woke_price::*;
 use woke_ui::text_input::wheel;
@@ -30,6 +31,9 @@ pub(crate) struct Added {
     /// The item `offer` is about.
     of: Option<Arc<ParsedItem>>,
     offer: Option<Offer>,
+    /// How many of its sockets hold something, and how many sockets the search asks for: what `offer` goes by.
+    used: Option<u32>,
+    asked: u32,
     n: u32,
     by_hand: ByHand,
     /// The item with them in it.
@@ -44,11 +48,34 @@ impl Panel {
     /// `used`: how many of its sockets hold something. None: it can't be told.
     pub(crate) fn offer_runes(&mut self, used: Option<u32>) {
         if self.knows_runes() { return }
-        let offer = runes_in::offer(&self.data, &self.kit.tables, &self.item, used).map(|runes| {
+        let asked = self.sockets_asked();
+        self.tooltip.runes = Added { of: Some(self.item.clone()), offer: self.offer_for(used, asked), used, asked, ..Added::default() };
+    }
+    fn offer_for(&self, used: Option<u32>, asked: u32) -> Option<Offer> {
+        runes_in::offer(&self.data, &self.kit.tables, &self.item, used, asked).map(|runes| {
             let with = std::iter::once(0).chain(runes.steps.iter().copied()).map(|n| (n, self.numbers_with(&runes, n))).collect();
             Offer { runes, with }
-        });
-        self.tooltip.runes = Added { of: Some(self.item.clone()), offer, ..Added::default() };
+        })
+    }
+    /// The search is for one with so many sockets or more. 0: it doesn't say.
+    fn sockets_asked(&self) -> u32 {
+        self.stats().iter().map(FilterOrGroup::head).find(|f| is_socket_box(f) && !f.disabled && !f.not).and_then(|f| f.roll.as_ref()?.min).map_or(0, |n| n.max(0.) as u32)
+    }
+    /// What could go in it goes by the sockets that are asked for.
+    fn fit_offer(&mut self) {
+        let asked = self.sockets_asked();
+        if !self.knows_runes() || asked == self.tooltip.runes.asked { return }
+        let offer = self.offer_for(self.tooltip.runes.used, asked);
+        (self.tooltip.runes.offer, self.tooltip.runes.asked) = (offer, asked);
+    }
+    /// After a change: with other sockets asked for, as many runes as those hold. Fewer that were picked stay so many.
+    pub(crate) fn runes_follow_sockets(&mut self) {
+        let (n, was) = (self.runes_added(), self.tooltip.runes.offer.as_ref().map(|o| o.runes.clone()));
+        let asked = self.tooltip.runes.asked;
+        self.fit_offer();
+        let Some(was) = was.filter(|_| n > 0 && asked != self.tooltip.runes.asked) else { return };
+        let to = if n == was.most() { self.most_runes() } else { n };
+        self.move_runes(&was, n, to);
     }
     fn numbers_with(&self, runes: &RunesIn, n: u32) -> Vec<StatFilter> { runes.numbers(&self.data, &self.kit.tables, &self.item, n, self.kit.player().stat_range) }
     pub(crate) fn runes_by_hand(&self) -> &ByHand { &self.tooltip.runes.by_hand }
@@ -63,6 +90,7 @@ impl Panel {
             let used = runes_in::used(&woke_price::actions::runes::lines_on(&self.data, &self.item).0, &self.item);
             self.offer_runes(used);
         }
+        self.fit_offer();
         let made = self.tooltip.runes.offer.as_ref().map(|o| o.runes.fits(n)).filter(|n| *n > 0 && self.knows_runes());
         let item = made.and_then(|n| Some(Arc::new(self.tooltip.runes.offer.as_ref()?.runes.put_in(&self.data, &self.item, n))));
         (self.tooltip.runes.n, self.tooltip.runes.item) = (made.unwrap_or(0), item);
@@ -71,12 +99,19 @@ impl Panel {
     pub(crate) fn put_runes(&mut self, n: u32) {
         let was = self.runes_added();
         if n == was { return }
+        if !self.knows_runes() { self.has_runes(n) }
+        let Some(runes) = self.tooltip.runes.offer.as_ref().map(|o| o.runes.clone()) else { return };
+        self.move_runes(&runes, was, n);
+    }
+    /// From `n` of them, as they were in it, to so many.
+    fn move_runes(&mut self, were: &RunesIn, n: u32, to: u32) {
         let by_value = self.is_by_value();
-        self.has_runes(n);
-        let Some(o) = &self.tooltip.runes.offer else { return };
-        let n = self.runes_added();
-        let (was, now) = (self.numbers_with(&o.runes, was), self.numbers_with(&o.runes, n));
-        runes_in::follow(&mut self.presets, &mut self.edits, &mut self.tooltip.runes.by_hand, &was, &now, |f| o.runes.takes_out(&self.data, f, n));
+        self.has_runes(to);
+        let (was, n) = (self.numbers_with(were, n), self.runes_added());
+        // Nothing goes in it any more: then none of them are, by either.
+        let runes = self.tooltip.runes.offer.as_ref().map_or(were, |o| &o.runes);
+        let now = self.numbers_with(runes, n);
+        runes_in::follow(&mut self.presets, &mut self.edits, &mut self.tooltip.runes.by_hand, &was, &now, |f| runes.takes_out(&self.data, f, n));
         if by_value { self.by_value = Some(super::edits::ticks(self.stats())) }
         self.tooltip.tip = None;
     }
@@ -102,9 +137,9 @@ impl Panel {
     }
     pub(crate) fn raised_by_runes(&self, f: &StatFilter) -> bool { self.runes_added() > 0 && self.with_runes(f, self.runes_added()).is_some() }
     /// The added rune's picture where a socket has one: they go in the empty ones, after those that hold something, or in all but those whose rune stays.
-    pub(crate) fn rune_in(&self, ring: usize, own: usize) -> Option<&str> {
+    pub(crate) fn rune_in(&self, ring: usize) -> Option<&str> {
         let (added, o) = (self.runes_added() as usize, self.tooltip.runes.offer.as_ref()?);
-        let used = if o.runes.replaces(added as u32) { o.runes.bound } else { (own as u32).saturating_sub(o.runes.empty) } as usize;
+        let used = o.runes.held(added as u32) as usize;
         (ring > used && ring <= used + added).then_some(o.runes.icon.as_str())
     }
 
@@ -123,14 +158,19 @@ impl Panel {
         let total = || self.tooltip.tip.iter().flat_map(|t| t.lines()).any(|l| l.row.and_then(|r| self.stats().get(r)).is_some_and(|s| is_total(s.head())));
         if weapon && !is_total(f) && total() { return None }
 
-        let say = |n: u32, v: f64| if short { v.trunc().to_string() } else { format!("{n} = {}", v.trunc()) };
-        let words = say(n, with);
+        // With them in, the line has the number itself: then it says what they add.
+        let say = |n: u32, v: f64, on: bool| {
+            let v = if on { format!("+{}", v.trunc() - none.trunc()) } else { v.trunc().to_string() };
+            if short { v } else { format!("{n} = {v}") }
+        };
+        let words = say(n, with, added > 0);
         // As wide for any number of them: what stands beside it stays.
-        let wide = runes.steps.iter().filter_map(|n| Some(num_width(&say(*n, self.with_runes(f, *n)?.1), SIZE, w))).fold(0., f32::max).ceil() + ART + 3. + 12.;
+        let wide = runes.steps.iter().filter_map(|n| Some((*n, self.with_runes(f, *n)?.1))).flat_map(|(n, v)| [false, true].map(|on| num_width(&say(n, v, on), SIZE, w))).fold(0., f32::max).ceil() + ART + 3. + 12.;
         let (ink, edge) = if added > 0 { (ADDED, c(0xa8843e)) } else { (c(0xa89a7c), c(0x4a3d28)) };
         let many = format!("{n} {}{}", runes.rune, if n == 1 { "" } else { "s" });
         let (some, them) = (runes.steps.len() > 1, if n == 1 { "it" } else { "them" });
         let held = if runes.replaces(n) { "in place of its own" } else { "in the empty sockets" };
+        let held = runes.more_sockets(n).map_or(held.into(), |s| format!("{held}, as if it had {s} sockets"));
         let help = if added > 0 { format!("{label} with {many} {held}. Without {them} it is {}.\n[[Click]] to take {them} out", none.trunc()) }
             else { format!("{label} with {many} {held}\n[[Click]] to price it like that") };
         let help = if some { format!("{help}\n[[Scroll]] for fewer or more") } else { help };

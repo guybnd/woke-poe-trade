@@ -1,0 +1,1 @@
+- **Price check:** in PoE 2 the button for iron runes goes by the sockets you search for. Ask for 3 or 4 on the Sockets line and it prices the item with that many runes, as if it had those sockets, up to the most an item like it can have. Once they are in, the button says what they add, as in "3 = +120".

@@ -484,10 +484,8 @@ impl Panel {
         let f = self.sockets_row()?;
         let (id, on, not, r) = (f.id, !f.disabled && !f.not, f.not && !f.disabled, f.roll.clone()?);
         if self.tooltip.gone.contains(&id) { return None }
-        // An exceptional base has one more than usual, and corruption can add another.
-        let usual = filters::poe2::usual_rune_sockets(&self.item);
-        let own = if self.known_by_name() { usual } else { self.item.rune_sockets.unwrap_or(0) };
-        let after = self.rings(id, own as usize, own.max(usual + 2) as usize, r.min.filter(|_| on).unwrap_or(0.), cx);
+        let own = if self.known_by_name() { filters::poe2::usual_rune_sockets(&self.item) } else { self.item.rune_sockets.unwrap_or(0) };
+        let after = self.rings(id, own as usize, filters::poe2::most_rune_sockets(&self.item) as usize, r.min.filter(|_| on).unwrap_or(0.), cx);
         Some(TipRow { not, after: Some(after), ..self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK)], on, [r.min, r.max]) })
     }
     fn is_rune(&self, id: RowId) -> bool { self.row(id).is_some_and(|f| f.origin == Some(Origin::Rune)) }

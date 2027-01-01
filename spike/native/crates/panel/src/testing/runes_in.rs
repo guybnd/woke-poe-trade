@@ -234,3 +234,56 @@ fn the_words_stay_in_the_middle(cx: &mut TestAppContext) {
         assert!(moved < px(if line == "item.total_dps" { 0.5 } else { 40. }), "{line}: {moved:?}");
     }
 }
+
+/// The sockets that are asked for say how many runes the button counts: more than it has, up to what it can have.
+#[gpui::test]
+fn the_button_goes_by_the_sockets_asked_for(cx: &mut TestAppContext) {
+    let two = MANTLE.replace("S S S S ", "S S ");
+    let mut o = styled_text(Game::Poe2, &two, cx);
+    let (was, four) = (es(&o), 700.);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o).0), (2, 621.));
+    press(&mut o, "tip-ring-4", MouseButton::Left);
+    assert_eq!((added(&o), es(&o).0), (4, four), "they go along");
+    let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
+    assert!(body(&o).contains(r#""rune_sockets":{"min":4}"#));
+    assert!((1..=4).all(|n| spot(&mut o, &format!("added-rune-{n}")).is_some()));
+    // One undo for the ring and its runes.
+    o.panel.update(o.cx, |p, cx| p.undo_change(cx));
+    draw(&mut o);
+    assert_eq!((added(&o), es(&o).0), (2, 621.));
+    press(&mut o, "tip-ring-4", MouseButton::Left);
+    // Fewer, picked with the wheel, stay so many while they fit.
+    wheel(&mut o, "runes-in-es", -1.);
+    press(&mut o, "tip-ring-4", MouseButton::Left);
+    assert_eq!(added(&o), 2, "only its own two are left");
+    press(&mut o, "tip-ring-3", MouseButton::Left);
+    assert_eq!(added(&o), 3);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o)), (0, was));
+    // A number no such item can have.
+    let id = number(&o, "item.rune_sockets").0;
+    o.panel.update(o.cx, |p, cx| p.set_number(NumberBox::Row(id, End2::Min), Some(6.), cx));
+    draw(&mut o);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o).0), (4, four));
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!(es(&o), was);
+}
+
+/// Full of its own, one more socket takes one beside them, and back without it the item is as it was.
+#[gpui::test]
+fn a_socket_more_beside_its_own(cx: &mut TestAppContext) {
+    let text = MANTLE.replace("S S S S ", "S S ").replace("--------\n{ Prefix Modifier \"Unf", "--------\n+12% to Fire Resistance (rune)\n+12% to Cold Resistance (rune)\n--------\n{ Prefix Modifier \"Unf");
+    let mut o = styled_text(Game::Poe2, &text, cx);
+    super::tooltip::runes_read(&mut o);
+    let (was, out) = (es(&o), |o: &Open| o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| s.head().out).count()));
+    press(&mut o, "tip-ring-3", MouseButton::Left);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), out(&o)), (3, 2));
+    wheel(&mut o, "runes-in-es", -1.);
+    assert_eq!((added(&o), out(&o)), (1, 0));
+    assert!(spot(&mut o, "added-rune-2").is_none() && spot(&mut o, "added-rune-3").is_some());
+    press(&mut o, "tip-ring-3", MouseButton::Left);
+    assert_eq!((added(&o), es(&o), out(&o)), (0, was, 0));
+}

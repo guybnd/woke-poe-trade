@@ -4,7 +4,7 @@ use super::runes::{RuneLine, classes_of, runes_for};
 use super::Edits;
 use crate::filters::pseudo::properties::own_numbers;
 use crate::filters::stat_filters::Env;
-use crate::filters::poe2::{bound_runes, rune_ids};
+use crate::filters::poe2::{bound_runes, most_rune_sockets, rune_ids, takes_rune_sockets};
 use crate::filters::presets::VIRTUAL;
 use crate::filters::types::*;
 use crate::look::dps::{ADDS_COLD, ADDS_FIRE, ADDS_LIGHTNING, weapon_dps};
@@ -32,7 +32,10 @@ pub struct RunesIn {
     /// Its line on this item, with "#" for each number, and what one rune gives.
     line: &'static str,
     gives: Vec<f64>,
-    /// So many of its sockets are empty, as far as can be told. More of them go in place of what is in the others.
+    /// The sockets it counts with: its own, or as many as the search asks for.
+    pub sockets: u32,
+    own: u32,
+    /// So many of those are empty, as far as can be told. More of them go in place of what is in the others.
     pub empty: u32,
     /// Sockets whose rune never leaves them, and the lines of those.
     pub bound: u32,
@@ -48,7 +51,7 @@ fn raised(item: &ParsedItem) -> f64 {
 }
 
 /// What its sockets have room for.
-struct Room { empty: u32, free: u32, bound: u32, stays: Vec<String> }
+struct Room { sockets: u32, own: u32, empty: u32, free: u32, bound: u32, stays: Vec<String> }
 
 fn rune(data: &GameData, item: &ParsedItem, name: &str, line: &'static str, room: &Room) -> Option<RunesIn> {
     let classes = classes_of(data, item)?;
@@ -56,7 +59,7 @@ fn rune(data: &GameData, item: &ParsedItem, name: &str, line: &'static str, room
     let gives = rune.augment.iter().flatten().find(|a| a.string == line && a.categories.iter().any(|c| classes.contains(c)))?;
     let more = 1. + raised(item) / 100.;
     let gives = gives.values.iter().map(|v| (v * more + 1e-9).floor()).collect();
-    let mut out = RunesIn { rune: rune.name.clone(), icon: rune.icon.clone(), line, gives, empty: room.empty, bound: room.bound, stays: room.stays.clone(), steps: vec![] };
+    let mut out = RunesIn { rune: rune.name.clone(), icon: rune.icon.clone(), line, gives, sockets: room.sockets, own: room.own, empty: room.empty, bound: room.bound, stays: room.stays.clone(), steps: vec![] };
     let mut best = worth(data, item);
     for n in (1..=room.empty).chain((room.free > room.empty).then_some(room.free)) {
         let with = worth(data, &out.put_in(data, item, n));
@@ -75,14 +78,18 @@ fn worth(data: &GameData, item: &ParsedItem) -> f64 {
 }
 
 /// What could go in its sockets; `used` of them hold something, None where that can't be told. None: nothing raises its
-/// DPS or defences.
-pub fn offer(data: &GameData, tables: &Tables, item: &ParsedItem, used: Option<u32>) -> Option<RunesIn> {
+/// DPS or defences. `asked`: the search is for one with so many sockets, as the trade site counts them. It is then
+/// priced as if it had them, up to what the game gives one like it.
+pub fn offer(data: &GameData, tables: &Tables, item: &ParsedItem, used: Option<u32>, asked: u32) -> Option<RunesIn> {
     // Nobody can put a rune in a mirrored item or in one that is only a name.
     if !data.is_poe2() || item.raw_text == VIRTUAL || item.is_mirrored { return None }
-    let sockets = item.rune_sockets.filter(|n| *n > 0)?;
+    let own = item.rune_sockets.unwrap_or(0);
+    if own == 0 && !takes_rune_sockets(item) { return None }
     let (bound, stays) = bound_runes(data, tables, item);
+    // The site doesn't count a socket whose rune never leaves it.
+    let sockets = own.max(asked.saturating_add(bound).min(most_rune_sockets(item)));
     let free = sockets.checked_sub(bound).filter(|n| *n > 0)?;
-    let room = Room { empty: used.map_or(0, |u| sockets.saturating_sub(u.max(bound))), free, bound, stays };
+    let room = Room { sockets, own, empty: sockets - own + used.map_or(0, |u| own.saturating_sub(u.max(bound))), free, bound, stays };
     let there = |x| js::truthy(x).is_some();
     if item.category.as_ref().is_some_and(ItemCategory::is_armour) {
         return rune(data, item, IRON, DEFENCES, &room).filter(|_| there(item.armour_ar) || there(item.armour_ev) || there(item.armour_es));
@@ -98,6 +105,10 @@ impl RunesIn {
     pub fn most(&self) -> u32 { self.steps.last().copied().unwrap_or(0) }
     /// So many of them don't fit beside what is in its sockets: that is taken out.
     pub fn replaces(&self, n: u32) -> bool { n > self.empty }
+    /// So many sockets hold something other than these with `n` of them in it.
+    pub fn held(&self, n: u32) -> u32 { if self.replaces(n) { self.bound } else { self.sockets - self.empty } }
+    /// It has too few sockets for `n` of them: how many that takes.
+    pub fn more_sockets(&self, n: u32) -> Option<u32> { Some(self.held(n) + n).filter(|s| *s > self.own) }
     /// One step up or down from `n`, or `n` at the ends.
     pub fn step(&self, n: u32, up: bool) -> u32 {
         let next = if up { self.steps.iter().copied().find(|s| *s > n) } else { self.steps.iter().rev().copied().find(|s| *s < n).or(Some(0)) };
