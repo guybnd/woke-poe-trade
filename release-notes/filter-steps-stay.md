@@ -1,1 +1,1 @@
-- Loot filter: a step or item price you set in exalts or divines stays at that number. It used to be kept in chaos, so it crept up or down with the exchange rate. Set yours once more to fix it in place.
+- Loot filter: a step or item price you set in exalts or divines no longer drifts with the exchange rate. Set old ones again to fix them.
