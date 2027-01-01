@@ -5,11 +5,13 @@ use super::magic_base::apply_magic_base;
 use super::stat_filters::{Env, Mode, exact_rows, mod_rows};
 use super::types::*;
 use super::wanted::{Fractured, Kind, Start};
+use super::tweaks::has_more_charm_slots;
 use super::{pickers, poe2, pseudo::mercenary};
 use crate::Error;
+use crate::look::order::is_uses_box;
 use crate::tables::Tables;
 use std::sync::Arc;
-use woke_core::data::GameData;
+use woke_core::data::{GameData, Namespace};
 use woke_core::js;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory::*;
@@ -48,6 +50,11 @@ pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts:
                 if (opts.start == Start::Nothing && !kept) || by == "item.rune_sockets" || by.starts_with("skill.") || (by == "item.spirit" && !kind(Kind::Spirit)) { s.head_mut().disabled = true }
             }
             if let Some(l) = p.filters.linked_sockets.as_mut().filter(|_| !kind(Kind::Links)) { l.disabled = true }
+        }
+    }
+    if item.rarity == Some(ItemRarity::Unique) {
+        for s in out.presets.iter_mut().flat_map(|p| &mut p.stats) {
+            if let FilterOrGroup::Row(r) = s && every_copy_has(&env, r) { r.disabled = true }
         }
     }
     // A corrupted copy is no base to craft on.
@@ -145,6 +152,21 @@ fn game_presets(env: &Env, opts: &Options) -> Result<Presets, Error> {
         out.presets.push(as_is(BASE, Mode::Plain)?);
     }
     Ok(out)
+}
+
+/// A unique's line that says nothing of this copy: its base's implicit and the skill it grants. Not what corruption
+/// put there, a synthesised item's own, a map's influence or more charm slots than a belt has to have.
+fn every_copy_has(env: &Env, row: &StatFilter) -> bool {
+    let item = env.item;
+    // Two-Stone Ring, Shrine Sceptre: a record for each implicit or skill a copy can have.
+    let base = item.unique_base.as_ref().unwrap_or(&item.info);
+    let one = env.data.items_by_ref(Namespace::Item, &base.ref_name).is_none_or(|l| l.len() == 1);
+    if row.fold == Some(Fold::Skill) { return one || !is(item, Sceptre) }
+    // How many uses a tablet has left, and lines with no word on which of them corruption put there.
+    if !one || is_uses_box(row) || (item.is_corrupted && item.raw_text.contains("(implicit)")) { return false }
+    let own = row.sources.iter().any(|s| s.modifier.info.mechanic.is_some());
+    let implicit = !row.sources.is_empty() && row.sources.iter().all(|s| s.modifier.info.kind == ModifierType::Implicit);
+    implicit && !own && !item.is_synthesised && !is_any(item, |c| matches!(c, Map | Jewel | AbyssJewel | ClusterJewel)) && !has_more_charm_slots(env, row)
 }
 
 /// Not by its totals: bases, maps, flasks...
