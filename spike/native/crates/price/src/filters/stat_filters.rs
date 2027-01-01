@@ -27,6 +27,8 @@ pub struct Env<'a> {
     pub tables: &'a Tables,
     pub item: &'a ParsedItem,
     pub start: Start,
+    /// The most mods "Best" ticks.
+    pub most: usize,
     pub obvious: super::wanted::Obvious,
     pub fractured: super::wanted::Fractured,
     pub map_search: bool,
@@ -38,7 +40,7 @@ pub struct Env<'a> {
 impl<'a> Env<'a> {
     /// `next` is the first row id to give out.
     pub fn new(data: &'a GameData, tables: &'a Tables, item: &'a ParsedItem, next: u32) -> Env<'a> {
-        Env { data, tables, item, start: Start::Best, obvious: Default::default(), fractured: super::wanted::Fractured::Always, map_search: false, ticks: Default::default(), next: Cell::new(next) }
+        Env { data, tables, item, start: Start::Best, most: super::wanted::MOST, obvious: Default::default(), fractured: super::wanted::Fractured::Always, map_search: false, ticks: Default::default(), next: Cell::new(next) }
     }
     /// The first id not given out.
     pub fn next_id(&self) -> u32 {

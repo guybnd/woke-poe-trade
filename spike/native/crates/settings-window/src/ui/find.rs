@@ -65,7 +65,7 @@ impl SettingsWindow {
             if page.id != "hotkeys" { continue }
             for k in &all {
                 let now = k.whole(&see).unwrap_or_default();
-                if !has(&k.label) && !(now.to_lowercase().replace(' ', "").contains(&tight)) { continue }
+                if !has(&k.label) && !has(&super::keys_page::short(k)) && !(now.to_lowercase().replace(' ', "").contains(&tight)) { continue }
                 out.push(Hit { page, label: k.label.clone(), value: if now.is_empty() { "Not set".into() } else { String::new() }, key: Some(now).filter(|k| !k.is_empty()), row: true });
             }
         }

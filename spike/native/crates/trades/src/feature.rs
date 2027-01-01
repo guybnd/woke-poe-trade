@@ -325,7 +325,7 @@ impl Trades {
         let (own, root, league, card) = (k.own.clone(), cx.data_root(), league_of(&o, &self.league), o.card());
         let worth = Worth::of_listings(&self.prices, self.unit, &league);
         // Nobody sees this search to tick more, so it doesn't start with less, nor with corrupted ones, nor without its fractured mod.
-        let options = woke_price::Options { start: woke_price::filters::wanted::Start::Best, like_mine: true, fractured: woke_price::filters::wanted::Fractured::Always, ..woke_choices::Choices::read(&cx.settings(), game == Game::Poe2).options(&league, None) };
+        let options = woke_price::Options { start: woke_price::filters::wanted::Start::Best, most: woke_price::filters::wanted::MOST, like_mine: true, fractured: woke_price::filters::wanted::Fractured::Always, ..woke_choices::Choices::read(&cx.settings(), game == Game::Poe2).options(&league, None) };
         cx.later(Lane::Aside, move || {
             let ask = || Ask { client: &client, data: &data, root: &root, league: &league, options, worth: &worth }.check(&o, own);
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask)).unwrap_or_else(|_| Err("The price check failed".into()))

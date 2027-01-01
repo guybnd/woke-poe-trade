@@ -1376,7 +1376,7 @@ fn the_menu_and_the_keys_tick_mods(cx: &mut TestAppContext) {
         let told: std::rc::Rc<std::cell::RefCell<Vec<woke_choices::Pick>>> = Default::default();
         let (tells, panel) = (told.clone(), o.panel.clone());
         let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if let crate::PanelEvent::Picks(to) = e { tells.borrow_mut().extend(to.clone()) }));
-        press(&mut o, "start-none");
+        press(&mut o, "start-None");
         assert_eq!((told.borrow().clone(), on(&o).len()), (vec![woke_choices::Pick::Start(Start::Nothing)], 0), "{name}");
 
         for (is_best, to) in [(true, &best), (false, &vec![]), (true, &best)] {
@@ -1387,6 +1387,28 @@ fn the_menu_and_the_keys_tick_mods(cx: &mut TestAppContext) {
         assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_none()), "{name}: not searched");
         // One Ctrl + Z for the last of them.
         assert!(o.panel.update(o.cx, |p, cx| p.undo_change(cx)) && on(&o).is_empty(), "{name}");
+    }
+}
+/// How many of the best: set in the gear, on the open check at once, by its key too, and never under one.
+#[gpui::test]
+fn the_best_go_by_their_number(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareFocus")] {
+        let mut o = styled(game, name, cx);
+        let mods = |o: &Open| o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| !s.head().disabled && s.head().hidden.is_none() && !s.head().frac_lead && s.head().tag != woke_price::FilterTag::Property).count());
+        let press = |o: &mut Open, what: &'static str| { let at = place(o, what).center(); click(o, at, MouseButton::Left); draw(o) };
+        o.panel.update(o.cx, |p, cx| p.set_picks(woke_choices::Pick::defaults(), cx));
+        o.step("gear");
+        draw(&mut o);
+        // Its first click picks Best too.
+        for most in [3, 2, 1, 1] {
+            press(&mut o, "start-on-fewer");
+            let p = o.panel.read_with(o.cx, |p, _| p.kit.player());
+            assert_eq!((p.start, p.most, mods(&o)), (woke_price::filters::wanted::Start::Best, most, most), "{name}");
+        }
+        press(&mut o, "start-on-more");
+        o.panel.update(o.cx, |p, cx| p.tick_key(false, cx));
+        o.panel.update(o.cx, |p, cx| p.tick_key(true, cx));
+        assert_eq!(mods(&o), 2, "{name}: by its key");
     }
 }
 /// With none ticked from the start the box ticks the best, not every mod.
@@ -1412,7 +1434,7 @@ fn the_gear_changes_the_open_check(cx: &mut TestAppContext) {
     use woke_choices::Pick;
     use woke_price::filters::types::CorruptedSearch;
     use woke_price::filters::wanted::{Kind, Start};
-    for (game, name, state) in [(Game::Poe1, "rare-ring", "state-Like mine"), (Game::Poe2, "RareStaffSanctified", "state-Like mine")] {
+    for (game, name, state) in [(Game::Poe1, "rare-ring", "state-Match"), (Game::Poe2, "RareStaffSanctified", "state-Match")] {
         let mut o = styled(game, name, cx);
         let on = |o: &Open| o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| !s.head().disabled && s.head().hidden.is_none()).map(|s| s.head().stat_ref.clone()).collect::<Vec<_>>());
         let press = |o: &mut Open, what: &'static str| { let at = place(o, what).center(); click(o, at, MouseButton::Left); draw(o) };
@@ -1430,6 +1452,8 @@ fn the_gear_changes_the_open_check(cx: &mut TestAppContext) {
         let (chip, kind) = if game == Game::Poe1 { ("kind-life", Kind::Life) } else { ("kind-levels", Kind::Levels) };
         press(&mut o, chip);
         assert_eq!(on(&o).len(), obvious.len() - 1, "{name}: {chip}");
+        assert!(spot(&mut o, state).is_none(), "{name}: folded");
+        press(&mut o, "fold-special");
         press(&mut o, state);
         press(&mut o, "currency-Divine");
         press(&mut o, "merchant-start");

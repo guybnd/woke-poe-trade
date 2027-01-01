@@ -1,0 +1,1 @@
+- Settings are easier to read: short names, a symbol on every line and cards side by side. Hotkeys shows the keys you use first. The price check's gear folds what you rarely change, and "Best" takes 1 to 6 mods.

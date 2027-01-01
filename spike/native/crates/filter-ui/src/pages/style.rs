@@ -3,7 +3,8 @@
 use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::look::*;
-use crate::parts::bits::{COLOURS, info, toggle};
+use crate::parts::bits::COLOURS;
+use woke_ui::parts::{On, bits::check, reach::ByKey as _};
 use crate::parts::choose::number_box;
 use crate::parts::label::label;
 use crate::parts::on;
@@ -12,7 +13,7 @@ use woke_loot::js;
 use woke_loot::label_look::LabelLook;
 use woke_loot::presets::Presets;
 use woke_loot::style::Patch;
-use woke_ui::widgets::{button, tip};
+use woke_ui::widgets::{button, help_tip, tip};
 
 pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
     let p = p.clone();
@@ -32,7 +33,20 @@ struct Style { p: PageCx }
 impl Style {
     fn edit(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Presets)) { self.p.filter.update(cx, |x, cx| x.edit(cx, |c| f(&mut c.presets))) }
 }
-fn card() -> Div { div().flex().flex_none().flex_col().gap(px(6.)).px(px(10.)).py(px(8.)).bg(PANEL_2).rounded(px(2.)) }
+/// A setting of its own in a card: its sign and name, what it does over them, its switch at the right.
+fn card(id: &'static str, sign: char, name: &'static str, says: &'static str, is: bool, set: On<bool>) -> Div {
+    let to = set.clone();
+    div().flex().flex_col().flex_1().min_w(px(230.)).gap(px(8.)).px(px(14.)).pt(px(8.)).pb(px(10.)).bg(ca(0, 0.42)).border_1().border_color(LINE).rounded(px(2.))
+        .child(div().flex().items_center().gap(px(8.)).min_h(px(30.))
+            .child(div().id((id, 1usize)).flex().flex_1().min_w_0().items_center().gap(px(8.)).label(LG).text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(help_tip(says))
+                .child(sign_box(sign).text_color(ACCENT)).child(div().min_w_0().child(name)).on_click(move |_, w, cx| to(!is, w, cx)))
+            .child(check(id, is).reach().on_click(move |_, w, cx| set(!is, w, cx))))
+}
+fn sign_box(sign: char) -> Div { div().flex().flex_none().justify_center().w(px(17.)).text_color(c(0xb08d4c)).child(icon(sign, px(12.))) }
+/// A number of it, under the name.
+fn row(sign: char, name: &'static str, control: impl IntoElement, unit: &'static str) -> Div {
+    div().flex().items_center().gap(px(8.)).body(LG).text_color(FG).child(sign_box(sign)).child(div().flex_1().child(name)).child(control).when(!unit.is_empty(), |d| d.child(div().body(SM).text_color(DIM).child(unit)))
+}
 impl Render for Style {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = &self.p.filter.read(cx).cfg.presets;
@@ -49,11 +63,13 @@ impl Render for Style {
         let ink = |n: &str| COLOURS.iter().find(|c| c.0 == n).map_or(FG, |c| c.1);
         let dot = |n: &'static str| div().flex().items_center().gap(px(4.)).child(div().size(px(8.)).rounded_full().bg(ink(n))).child(n);
         div().placed("style").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).pt(px(8.)).pb(px(12.)).children(old)
-            .child(card().child(div().flex().items_center().gap(px(8.)).child(toggle("bigger", bigger, "Minimum Label Size", edit(|p, v| p.bigger.on = v))).child(size_box)
-                .child(label("Orb of Augmentation", &Patch { font_size: Some(size), ..Patch::default() }, 1., false))))
-            .child(card().child(div().flex().child(toggle("blind", blind, "Colour-blind Mode", edit(|p, v| p.colour_blind.on = v))))
-                .child(div().flex().items_center().gap(px(8.)).body(XS).text_color(DIM).children(SWAPS.map(|(from, to)| div().flex().items_center().gap(px(4.)).child(dot(from)).child(icon('\u{f061}', XS).text_color(FAINT)).child(dot(to))))))
-            .child(card().child(div().flex().items_center().gap(px(8.)).child(toggle("volume", volume, "Drop sound volume", edit(|p, v| p.volume.on = v))).child(volume_box).child(div().body(SM).text_color(DIM).child("%"))
-                .child(info("volume-info", "Every alert sound at this share of its volume."))))
+            .child(div().flex().flex_wrap().gap(px(12.))
+                .child(card("bigger", '\u{f031}', "Minimum Label Size", "No drop label gets smaller than this.", bigger, edit(|p, v| p.bigger.on = v))
+                    .child(div().flex().justify_center().overflow_hidden().child(label("Orb of Augmentation", &Patch { font_size: Some(size), ..Patch::default() }, 1., false)))
+                    .child(row('\u{f00e}', "Size", size_box, "")))
+                .child(card("blind", '\u{f53f}', "Colour-blind Mode", "For beams and map icons: red turns orange.", blind, edit(|p, v| p.colour_blind.on = v))
+                    .child(div().flex().flex_wrap().gap_x(px(16.)).gap_y(px(6.)).body(SM).text_color(DIM).children(SWAPS.map(|(from, to)| div().flex().items_center().gap(px(6.)).child(dot(from)).child(icon('\u{f061}', XS).text_color(FAINT)).child(dot(to))))))
+                .child(card("volume", '\u{f028}', "Drop Volume", "50%: every alert sound plays at half its volume.", volume, edit(|p, v| p.volume.on = v))
+                    .child(row('\u{f1de}', "Volume", volume_box, "%"))))
     }
 }
