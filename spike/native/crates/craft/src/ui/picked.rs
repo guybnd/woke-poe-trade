@@ -1,16 +1,17 @@
 //! The left column but for the card: the currencies, the steps, what is in hand (CraftPicked.vue),
 //! the Well of Souls, the Reforging Bench and the log.
-use super::U;
+use super::{U, essences};
 use super::bits::*;
 use crate::actions::{Group, Op};
 use crate::bench::{Grade, Orb};
 use crate::engine::{Outcome, emotion_adds};
 use crate::feature::{Do, Edit, Fold};
 use crate::focus::Part;
+use crate::Str;
 use crate::item::Mark;
 use crate::pool::Gen;
 use crate::text::s;
-use gpui::{Animation, AnimationExt as _, AnyElement, App, ScrollHandle, ScrollEvent, SharedString, Window, anchored, deferred, div, prelude::*, px, relative};
+use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, Pixels, ScrollHandle, ScrollEvent, SharedString, Window, anchored, deferred, div, prelude::*, px, relative};
 use std::time::Duration;
 use woke_ui::look::{tall, wide};
 use woke_ui::parts::bits::{icon_button, info};
@@ -36,7 +37,7 @@ fn kinds(u: &U, o: &Orb) -> Vec<AnyElement> {
     })))).into_any_element()).collect()
 }
 /// All that is under one icon of the rail, beside it.
-fn menu(u: &U, o: &Orb) -> AnyElement {
+fn menu(u: &U, o: &Orb, tallest: Pixels) -> AnyElement {
     let kinds = kinds(u, o);
     let many = !kinds.is_empty();
     let rows = o.grades.iter().filter(|_| !many).map(|g| {
@@ -50,13 +51,19 @@ fn menu(u: &U, o: &Orb) -> AnyElement {
                 .when(g.icon.is_some() && !g.name.contains(&g.mark), |d| d.child(small(g.mark.clone()))))
             .on_click(move |e, w, cx| { pick(e, w, cx); shut(cx) })
     });
-    let list = boxed().placed("rail-menu").gap(px(1.)).p(px(4.)).map(|d| if many { d.w(px(392.)).pt(px(6.)) } else { d.min_w(px(200.)) }).max_h(px(620.)).overflow_y_scroll().bg(SOLID).border_color(FRAME_HI).shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.7), false)]).children(rows).children(kinds);
+    let list = boxed().placed("rail-menu").gap(px(1.)).p(px(4.)).map(|d| if many { d.w(px(392.)).pt(px(6.)) } else { d.min_w(px(200.)) }).max_h(tallest.min(px(620.))).overflow_y_scroll().bg(SOLID).border_color(FRAME_HI).shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.7), false)]).children(rows).children(kinds);
+    beside(u, &o.id, list.into_any_element())
+}
+fn beside(u: &U, id: &Str, list: AnyElement) -> AnyElement {
     // The gap between the two is the menu's: the mouse can cross it.
-    div().absolute().left(px(40.)).top(px(-1.)).child(deferred(anchored().snap_to_window_with_margin(px(8.)).child(div().id("rail-menu-over").occlude().pl(px(5.)).on_hover(u.menu(&o.id, true)).child(list)))).into_any_element()
+    div().absolute().left(px(40.)).top(px(-1.)).child(deferred(anchored().snap_to_window_with_margin(px(8.)).child(div().id("rail-menu-over").occlude().pl(px(5.)).on_hover(u.menu(id, true)).child(list)))).into_any_element()
 }
 
+/// Which grade an icon is at, in its corner.
+fn corner(mark: SharedString) -> Div { div().absolute().right(px(1.)).bottom(px(1.)).min_w(px(13.)).px(px(2.)).text_center().label(XS).line_height(px(12.)).text_color(GOLD_HI).bg(ca(0x0a0805, 0.88)).border_1().border_color(FRAME).rounded(px(2.)).child(mark) }
+
 /// The currencies this item takes. The wheel over one goes through those under it.
-pub fn rail(u: &U) -> AnyElement {
+pub fn rail(u: &U, tallest: Pixels) -> AnyElement {
     let b = &u.b;
     let gap = || div().flex_none().h(px(1.)).mx(px(6.)).my(px(3.)).bg(FRAME);
     let orb = |id: SharedString, on: bool| div().placed(id).relative().flex().flex_none().items_center().justify_center().size(px(42.)).border_1().rounded(px(2.)).cursor_pointer().reach()
@@ -69,18 +76,30 @@ pub fn rail(u: &U) -> AnyElement {
         // One that has a menu says what it is there.
         out.push(if many { icon.on_hover(u.menu(&o.id, false)) } else { to_pick(icon, &o.now.name, 500) }
             .child(div().when(!o.usable, |d| d.opacity(0.35)).child(if &*o.id == "bench" { hammer(34.) } else { face(o.now, 34.) }))
-            .when(many && !o.mark.is_empty(), |d| d.child(div().absolute().right(px(1.)).bottom(px(1.)).min_w(px(13.)).px(px(2.)).text_center().label(XS).line_height(px(12.)).text_color(GOLD_HI).bg(ca(0x0a0805, 0.88)).border_1().border_color(FRAME).rounded(px(2.)).child(o.mark.clone())))
+            .when(many && !o.mark.is_empty(), |d| d.child(corner(o.mark.clone().into())))
             .when(i < 9, |d| d.child(div().absolute().left(px(2.)).top(px(1.)).num(XS).line_height(px(11.)).text_color(FAINT).child((i + 1).to_string())))
             .when(many, |d| d.child(div().absolute().right(px(2.)).top(px(2.)).text_color(GOLD_FADE).child(super::bits::more())))
-            .when(many && u.own.menu.as_ref() == Some(&o.id), |d| d.child(menu(u, o)))
+            .when(many && u.own.menu.as_ref() == Some(&o.id), |d| d.child(menu(u, o, tallest)))
             .on_click(u.click(move || Do::PickUp(id.clone())))
             .when(many, |d| d.on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch(("grade", &*wheeled), e, cx) { tell(Do::Grade(wheeled.clone(), up)) }))
             .into_any_element());
     }
     if !b.essences.is_empty() {
         if !out.is_empty() { out.push(gap().into_any_element()) }
-        let on = b.pick.as_ref().is_some_and(|p| p.essence.is_some());
-        out.push(orb("orb-essences".into(), on).child(pic(&b.essence_icon, 34., '\u{f0c3}')).tooltip(tip(if u.s.folds.part(&Part::Essences) { "Essences: under the item. Click to fold them" } else { "Essences: click to show them under the item" })).on_click(u.click(|| Do::Fold(Fold::Part(Part::Essences)))).into_any_element());
+        let on = b.pick.as_ref().and_then(|p| p.essence.as_ref()).is_some_and(|e| e.emotion.is_none());
+        let id: Str = essences::ICON.into();
+        let open = u.own.menu.as_ref() == Some(&id);
+        let (tell, last, mark) = (u.tell.clone(), b.essence_now.as_ref().map(|e| (e.0.essence.clone(), e.0.side)), b.essence_now.as_ref().map_or("", |e| e.1));
+        let list = u.list.clone();
+        let (pick, show) = (last.clone().map(|(name, side)| u.click(move || Do::Essence(name.clone(), side))), { let id = id.clone(); u.own_click(move |o| o.menu = Some(id.clone())) });
+        out.push(orb("orb-essences".into(), on).on_hover(u.menu(&id, false)).child(pic(&b.essence_icon, 34., '\u{f0c3}'))
+            .when(!mark.is_empty(), |d| d.child(corner(mark.into())))
+            .child(div().absolute().right(px(2.)).top(px(2.)).text_color(GOLD_FADE).child(super::bits::more()))
+            .when(open, |d| d.child(beside(u, &id, essences::menu(u, tallest))))
+            // The last one picked, as the others do. Before there is one, the list. By keyboard there is no hover: the list again.
+            .on_click(move |e, w, cx| match &pick { Some(pick) if !e.is_keyboard() => pick(e, w, cx), _ => { show(e, w, cx); if e.is_keyboard() { let list = list.clone(); w.defer(cx, move |w, cx| w.focus(&list, cx)) } } })
+            .when(last.is_some(), |d| d.on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch(("grade", essences::ICON), e, cx) { tell(Do::Rank(up)) }))
+            .into_any_element());
     }
     div().placed("rail").flex().flex_none().flex_col().gap(px(4.)).min_h_0().max_h_full().pl(px(2.)).pr(px(2.)).py(px(2.)).overflow_y_scroll().children(out).into_any_element()
 }

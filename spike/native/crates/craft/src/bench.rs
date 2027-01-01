@@ -18,7 +18,7 @@ use crate::numbers::{Numbers, stat_lines};
 use crate::pool::{Essence, Gen, ModPool, Sides};
 use crate::rail::{Place, grade_mark, graded, grades, place, places, told};
 use crate::read::Base;
-use crate::rows::{Columns, OTHERWORLDLY, Lock, ModRow, State, bone_rows, clashes, columns, essence_row_open, essences_for, lock_mark, lock_text, mod_rows, pool_rows, side_chance};
+use crate::rows::{Columns, OTHERWORLDLY, Lock, ModRow, State, bone_rows, clashes, columns, essence_grid, essence_row_open, essences_for, lock_mark, lock_text, mod_rows, pool_rows, side_chance};
 use crate::runes::Rune;
 use crate::sim::{Blood, SURE, can_socket, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
 use crate::special::SpecialData;
@@ -166,6 +166,8 @@ pub struct Bench {
     pub essences: Vec<(Essence, bool)>,
     /// The one its button shows.
     pub essence_icon: Str,
+    /// The one in hand or last picked, when this gear has it, and its rank's numeral.
+    pub essence_now: Option<(Essence, &'static str)>,
     /// By the side they add to (none: nothing on this jewel), and whether the jewel takes them.
     pub emotions: Vec<(Option<Gen>, Vec<(EmotionRow, bool)>)>,
     /// An amulet's.
@@ -192,6 +194,8 @@ pub struct From<'a> {
     pub pick: Option<Pick>,
     /// The one of each icon's that was last used.
     pub grade_of: &'a dyn Fn(&Place<'static>) -> &'static Action,
+    /// The essence last picked.
+    pub essence_last: Option<&'a (Str, Gen)>,
     pub omens_on: &'a [String],
     pub view: View,
     pub well: Option<WellDraw>,
@@ -325,8 +329,17 @@ impl Bench {
         let grid = !i.finished() && !stacked;
         let mut essences: Vec<(Essence, bool)> = p.essences.iter().map(|e| (e.clone(), grid && takes(e))).collect();
         essences.sort_by(|a, b| by_name(&a.0.family, &b.0.family).then_with(|| b.0.level.cmp(&a.0.level)).then_with(|| by_name(&a.0.essence, &b.0.essence)));
-        // The held one, else the best this item takes.
-        let essence_icon = essence.filter(|e| e.emotion.is_none()).map(|e| e.essence.clone())
+        let essence_now = essence.filter(|e| e.emotion.is_none()).map(|e| (e.essence.clone(), e.side)).or_else(|| f.essence_last.cloned())
+            .and_then(|(name, side)| { let of = || p.essences.iter().filter(|e| e.essence == name); of().find(|e| e.side == side).or_else(|| of().next()).cloned() })
+            .map(|e| {
+                let refs: Vec<&Essence> = p.essences.iter().collect();
+                let ranks = essence_grid(&refs, &p.essences);
+                let at = ranks.rows.iter().find_map(|r| r.cells.iter().position(|c| c.is_some_and(|c| c.essence == e.essence)));
+                let mark = at.map_or("", |n| ranks.heads[n].0);
+                (e, mark)
+            });
+        // That one, else the best this item takes.
+        let essence_icon = essence_now.as_ref().map(|e| e.0.essence.clone())
             .or_else(|| { let mut best: Vec<_> = essences.iter().filter(|e| !e.0.alloy).collect(); best.sort_by_key(|e| std::cmp::Reverse(e.0.level)); best.iter().find(|e| e.1).map(|e| e.0.essence.clone()) })
             .or_else(|| essences.iter().find(|e| !e.0.alloy).map(|e| e.0.essence.clone()))
             .unwrap_or_else(|| "Essence of Greed".into());
@@ -376,7 +389,7 @@ impl Bench {
             anoint: takes_anoint(&i.class).then(|| Anoint { recipes: f.recipes, refusal: refusal(i) }),
             essences: if grid { essences } else { vec![] },
             before: f.before, base: f.base.clone(), held: f.held, pick: f.pick, outcome: out,
-            view, sockets, lists, bones, crafts, unlocked, rolls, grade, rail, lit, focus, narrow, well, essence_icon, emotions, runes, pool, item,
+            view, sockets, lists, bones, crafts, unlocked, rolls, grade, rail, lit, focus, narrow, well, essence_icon, essence_now, emotions, runes, pool, item,
         }
     }
 }
