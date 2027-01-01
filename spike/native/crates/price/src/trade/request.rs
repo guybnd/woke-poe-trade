@@ -224,7 +224,7 @@ fn request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup], ligh
     }
     chips(&mut q, filters);
     for stat in stats {
-        if let FilterOrGroup::Row(row) = stat {
+        if let FilterOrGroup::Row(row) = stat && !row.out {
             let id = row.trade_id.first().ok_or(Error("a row without a trade id"))?;
             if id == "item.has_empty_modifier" {
                 open_affix(data, &mut q, row)?;
@@ -236,7 +236,7 @@ fn request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup], ligh
     if data.is_poe2() {
         for stat in stats {
             if let FilterOrGroup::Row(row) = stat
-                && !row.disabled
+                && !row.disabled && !row.out
             {
                 poe2_number(&mut q, row);
             }

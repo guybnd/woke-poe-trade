@@ -109,7 +109,7 @@ impl Panel {
                     continue;
                 }
                 let f = l.row.map(|at| self.stats()[at].head().clone());
-                if f.as_ref().is_some_and(|f| gone.contains(&f.id) || self.rune_is_out(f)) { continue }
+                if f.as_ref().is_some_and(|f| gone.contains(&f.id) || f.out) { continue }
                 // A gem's own numbers are drawn above; what else it says isn't searched.
                 if gem.is_some() && f.as_ref().is_none_or(woke_price::vaal_gem::is_gem_sockets) { continue }
                 if f.is_none() && let Words::Line(t) = &l.words && (listed.contains(&super::picker::only_words(t)) || self.is_picked_line(&tip_now, t)) { continue }
@@ -124,7 +124,7 @@ impl Panel {
             if !rows.is_empty() { sections.push((*part, rows)) }
         }
         // Its sockets, over the runes in them.
-        let asked: Vec<RowId> = self.stats().iter().map(|s| s.head()).filter(|f| f.origin == Some(Origin::Rune) && !f.disabled).map(|f| f.id).collect();
+        let asked: Vec<RowId> = self.stats().iter().map(|s| s.head()).filter(|f| f.origin == Some(Origin::Rune) && !f.disabled && !f.out).map(|f| f.id).collect();
         self.tooltip.runes_out.extend(asked);
         if let Some(mut row) = self.sockets_line(cx).filter(|_| !self.known_by_name()) {
             let enchants = sections.iter_mut().find(|s| s.0 == Part::Enchants);

@@ -13,7 +13,7 @@ pub struct Kept { id: String, filters: ItemFilters, stats: Vec<FilterOrGroup> }
 impl Kept {
     pub fn of(p: &FilterPreset) -> Kept {
         // Which totals are open isn't kept: a mod that was searched by itself is a row like any other.
-        let mut stats: Vec<FilterOrGroup> = p.stats.iter().filter(|s| s.is_sent()).cloned().collect();
+        let mut stats: Vec<FilterOrGroup> = p.stats.iter().filter(|s| s.is_sent() || s.head().out).cloned().collect();
         for (i, row) in stats.iter_mut().map(FilterOrGroup::head_mut).filter(|r| r.opened).enumerate() {
             (row.opened, row.id) = (false, RowId(OPENED_ID + i as u32));
         }

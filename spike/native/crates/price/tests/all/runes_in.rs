@@ -138,7 +138,7 @@ fn runes_in_place_of_others() {
     let mut presets = create_presets(&TWO.data, &TWO.tables, &full, &options).unwrap();
     for f in presets.presets.iter_mut().flat_map(|p| &mut p.stats).filter_map(|s| match s { FilterOrGroup::Row(f) => Some(f), _ => None }) { if f.origin == Some(Origin::Rune) { f.disabled = false } }
     let was = presets.clone();
-    let rows = |p: &Presets| p.presets.iter().flat_map(|p| &p.stats).map(|s| s.head()).filter(|f| f.origin == Some(Origin::Rune)).map(|f| !f.disabled).collect::<Vec<_>>();
+    let rows = |p: &Presets| p.presets.iter().flat_map(|p| &p.stats).map(|s| s.head()).filter(|f| f.origin == Some(Origin::Rune)).map(|f| !f.disabled && !f.out).collect::<Vec<_>>();
     assert!(!rows(&was).is_empty());
     let (mut edits, mut hand) = (Edits::default(), ByHand::default());
     let of = |n| r.numbers(&TWO.data, &TWO.tables, &full, n, options.search_stat_range);
@@ -159,4 +159,26 @@ fn a_bound_rune_stays() {
     let r = offered(&item).unwrap();
     assert_eq!((r.bound, r.most()), (1, 1), "{rune}");
     assert_eq!(r.put_in(&TWO.data, &item, 1).rune_mods.unwrap(), [rune, "18% increased Armour, Evasion and Energy Shield".into()]);
+}
+
+/// Attack speed is asked for as it is without the old runes, and a shield's block too.
+#[test]
+fn speed_and_block_follow() {
+    let options = Options::new("Standard");
+    let shield = "Item Class: Shields\nRarity: Rare\nDoom Ward\nSplintered Tower Shield\n--------\nBlock chance: 30% (augmented)\nArmour: 100\n--------\nSockets: S \n--------\nItem Level: 82\n--------\n15% increased Block chance (rune)\n--------\n{ Prefix Modifier \"Reinforced\" (Tier: 3) \u{2014} Defences }\n+20(16-25) to Armour\n";
+    let bow = bow("150-250 (augmented)", "", "{ Prefix Modifier \"Tyrannical\" (Tier: 2) \u{2014} Damage, Physical, Attack }\n150(135-154)% increased Physical Damage\n").replace("Attacks per Second: 1.20", "Attacks per Second: 1.26 (augmented)").replace("Item Level: 82\n--------\n", "Item Level: 82\n--------\n5% increased Attack Speed (rune)\n12% increased Mana Regeneration Rate (rune)\n--------\n");
+    for (text, id, was, now) in [(shield, "item.block", 30., 26.), (&bow, "item.aps", 1.26, 1.2)] {
+        let item = read(text);
+        let r = offered(&item).unwrap_or_else(|| panic!("{id}"));
+        let mut presets = create_presets(&TWO.data, &TWO.tables, &item, &options).unwrap();
+        let of = |n| r.numbers(&TWO.data, &TWO.tables, &item, n, options.search_stat_range);
+        let at = |p: &Presets| p.presets.iter().flat_map(|p| &p.stats).map(|s| s.head()).find(|f| f.trade_id[0] == id).unwrap().roll.clone().unwrap();
+        let first = at(&presets);
+        assert!((first.value - was).abs() < 0.01);
+        let (mut edits, mut hand) = (Edits::default(), ByHand::default());
+        follow(&mut presets, &mut edits, &mut hand, &of(0), &of(r.most()), |_| false);
+        assert!((at(&presets).value - now).abs() < 0.01 && at(&presets).min < first.min, "{id} {:?}", at(&presets));
+        follow(&mut presets, &mut edits, &mut hand, &of(r.most()), &of(0), |_| false);
+        assert_eq!(at(&presets), first);
+    }
 }

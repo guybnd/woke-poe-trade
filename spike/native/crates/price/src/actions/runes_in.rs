@@ -9,7 +9,7 @@ use crate::filters::presets::VIRTUAL;
 use crate::filters::types::*;
 use crate::look::dps::{ADDS_COLD, ADDS_FIRE, ADDS_LIGHTNING, weapon_dps};
 use crate::tables::Tables;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use woke_core::GameData;
 use woke_core::data::Namespace;
 use woke_core::js;
@@ -146,6 +146,13 @@ impl RunesIn {
         if js::truthy(item.weapon_elemental).is_some() && out.weapon_elemental.is_none() {
             out.raw_text = out.raw_text.split('\n').filter(|l| !["Fire", "Cold", "Lightning", "Elemental"].iter().any(|e| l.strip_prefix(e).is_some_and(|r| r.starts_with(" Damage: ")))).collect::<Vec<_>>().join("\n");
         }
+        if js::truthy(out.armour_block).is_some() {
+            let now = moved(out.armour_block, &PropStats { flat: &["#% to Block chance"], incr: &["#% increased Block chance"] }, 0.).map(js::round);
+            if now != item.armour_block && let Some(v) = now {
+                out.armour_block = now;
+                out.raw_text = out.raw_text.split('\n').map(|l| if l.starts_with("Block chance: ") { format!("Block chance: {v}% (augmented)") } else { l.into() }).collect::<Vec<_>>().join("\n");
+            }
+        }
         if js::truthy(out.weapon_as).is_some() {
             let now = moved(out.weapon_as, &PropStats { flat: &[], incr: &["#% increased Attack Speed"] }, 0.);
             if now != out.weapon_as && let Some(v) = now {
@@ -172,43 +179,33 @@ pub fn same_number<'a>(rows: &'a [StatFilter], f: &StatFilter) -> Option<&'a Sta
 
 /// A row whose number goes by what is in the sockets.
 pub fn raises(f: &StatFilter) -> bool {
-    f.tag == FilterTag::Property && f.trade_id.first().is_some_and(|id| matches!(id.as_str(), "item.armour" | "item.evasion_rating" | "item.energy_shield" | "item.ward" | "item.total_dps" | "item.physical_dps" | "item.elemental_dps"))
+    f.tag == FilterTag::Property && f.trade_id.first().is_some_and(|id| matches!(id.as_str(), "item.armour" | "item.evasion_rating" | "item.energy_shield" | "item.ward" | "item.block" | "item.aps" | "item.total_dps" | "item.physical_dps" | "item.elemental_dps"))
 }
 
 /// Set as, the item's number then, what became of it, and the item's number it became that for.
 type Typed = (f64, f64, f64, f64);
 /// Where a row stands: in the search itself (0), or among what another click puts back.
 type Place = (&'static str, RowId, u8);
-/// What is put back once the runes are taken out. Numbers set by hand: as they were set, the item's own then, and what
-/// became of them. From there they go up and back down, so that no step rounds a rounded one. And the rows that were
-/// searched for what is taken out of the sockets.
+/// Numbers set by hand. From what they were set as they go up and back down, so that no step rounds a rounded one.
 #[derive(Debug, Clone, Default)]
-pub struct ByHand { numbers: HashMap<(Place, bool), Typed>, off: HashSet<Place> }
+pub struct ByHand(HashMap<(Place, bool), Typed>);
 
 /// The rows of every search go from the numbers `was` has to those of `now`. One set by hand goes up or down as much. And
-/// so does what the other clicks would put back. `gone`: a row the item has nothing for now; it is searched again once it has.
+/// so does what the other clicks would put back. `gone`: a row the item has nothing for now.
 pub fn follow(presets: &mut Presets, edits: &mut Edits, by_hand: &mut ByHand, was: &[StatFilter], now: &[StatFilter], gone: impl Fn(&StatFilter) -> bool) {
     for p in &mut presets.presets {
         for f in p.stats.iter_mut().filter_map(|s| match s { FilterOrGroup::Row(f) => Some(f), _ => None }) {
-            let number = raises(f);
-            if !number && f.origin != Some(Origin::Rune) { continue }
+            if !raises(f) { f.out = gone(f); continue }
             let (preset, id) = (p.id, f.id);
-            let gone = gone(f) || number && same_number(was, f).is_some() && same_number(now, f).is_none();
-            let base = edits.base.get_mut(preset).into_iter().flat_map(|b| b.kept());
-            let white = edits.white.get_mut(preset).into_iter().flat_map(|w| w.kept());
-            let mut kept: Vec<(u8, _)> = base.chain(white).enumerate().filter_map(|(i, k)| Some((2 + i as u8, k.1.iter_mut().find(|m| m.0 == id)?))).collect();
-            let off = &mut by_hand.off;
-            let mut turn = |place: Place, disabled: &mut bool| {
-                if gone { if !*disabled { *disabled = true; off.insert(place); } } else if off.remove(&place) { *disabled = false }
-            };
-            turn((preset, id, 0), &mut f.disabled);
-            for (which, m) in &mut kept { turn((preset, id, *which), &mut m.1) }
-
-            let Some((from, to)) = Some(()).filter(|_| number && !gone).and_then(|_| Some((same_number(was, f)?.roll.clone()?, same_number(now, f)?.roll.clone()?))) else { continue };
-            let numbers = &mut by_hand.numbers;
+            let to = same_number(now, f).and_then(|r| r.roll.clone());
+            f.out = to.is_none();
+            // One that comes back has the numbers it went with.
+            let Some((from, to)) = same_number(was, f).and_then(|r| r.roll.clone()).zip(to) else { continue };
+            let numbers = &mut by_hand.0;
+            let places = if to.dp { 100. } else { 1. };
             let mut one = |which: u8, top: bool, v: Option<f64>| {
                 let (from_end, to_end) = if top { (from.max, to.max) } else { (from.min, to.min) };
-                let scaled = |set: f64, at: f64| if at == to.value { set } else { js::round(set * to.value / at) };
+                let scaled = |set: f64, at: f64| if at == to.value { set } else { js::round(set * to.value / at * places) / places };
                 let key = ((preset, id, which), top);
                 // The same number typed again with other runes in is a new one.
                 if let (Some(v), Some(k)) = (v, numbers.get(&key).copied()) && k.2 == v && k.3 == from.value { let next = scaled(k.0, k.1); numbers.insert(key, (k.0, k.1, next, to.value)); return Some(next) }
@@ -220,12 +217,18 @@ pub fn follow(presets: &mut Presets, edits: &mut Edits, by_hand: &mut ByHand, wa
             let mut ends = |which, min: &mut Option<f64>, max: &mut Option<f64>| (*min, *max) = (one(which, false, *min), one(which, true, *max));
             if let Some(((min, max), _)) = edits.before_exclude.get_mut(&id) { ends(1, min, max) }
             // A row left out asks for nothing, there too.
-            if !f.not { for (which, m) in &mut kept { ends(*which, &mut m.2, &mut m.3) } }
-            let Some(r) = &mut f.roll else { continue };
-            if !f.not { ends(0, &mut r.min, &mut r.max) }
-            (r.value, r.default, r.bounds) = (to.value, to.default, to.bounds);
+            if f.not { says(f, &to); continue }
+            let base = edits.base.get_mut(preset).into_iter().flat_map(|b| b.kept());
+            let white = edits.white.get_mut(preset).into_iter().flat_map(|w| w.kept());
+            for (i, k) in base.chain(white).enumerate() { if let Some(m) = k.1.iter_mut().find(|m| m.0 == id) { ends(2 + i as u8, &mut m.2, &mut m.3) } }
+            if let Some(r) = &mut f.roll { ends(0, &mut r.min, &mut r.max) }
+            says(f, &to);
         }
     }
+}
+/// What the row says the item has.
+fn says(f: &mut StatFilter, to: &RowRoll) {
+    if let Some(r) = &mut f.roll { (r.value, r.default, r.bounds) = (to.value, to.default, to.bounds) }
 }
 
 /// How many of its sockets hold something, by the lines runes gave it. `lines`: each line one can give on this gear.

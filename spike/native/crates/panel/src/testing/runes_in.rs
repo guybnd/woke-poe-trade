@@ -185,7 +185,7 @@ fn they_go_in_place_of_others(cx: &mut TestAppContext) {
         assert_eq!(runes.len(), 2);
         o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.row_mut(runes[0]).unwrap().disabled = false));
         draw(&mut o);
-        let on = |o: &Open| o.panel.read_with(o.cx, |p, _| runes.iter().map(|r| !p.row(*r).unwrap().disabled).collect::<Vec<_>>());
+        let on = |o: &Open| o.panel.read_with(o.cx, |p, _| runes.iter().map(|r| { let f = p.row(*r).unwrap(); !f.disabled && !f.out }).collect::<Vec<_>>());
         let was = es(&o);
         assert!(spot(&mut o, &format!("tip-row-{}", runes[0].0)).is_some());
         press(&mut o, "runes-in-es", MouseButton::Left);
@@ -196,8 +196,20 @@ fn they_go_in_place_of_others(cx: &mut TestAppContext) {
         wheel(&mut o, "runes-in-es", -1.);
         assert_eq!((added(&o), es(&o), on(&o)), (0, was, vec![true, false]), "all of them or none");
         press(&mut o, "runes-in-es", MouseButton::Left);
+        // Neither is asked for, whatever ticks it meanwhile, and both come back.
+        let asks = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string().contains("rune.stat"));
+        assert!(!asks(&o));
+        o.panel.update(o.cx, |p, cx| { p.edit(cx, |p| p.tick_every()); });
+        draw(&mut o);
+        assert!(!asks(&o) && on(&o) == [false, false]);
+        o.panel.update(o.cx, |p, cx| while p.runes_added() > 0 { p.undo_change(cx); });
+        draw(&mut o);
+        assert_eq!((added(&o), es(&o), on(&o)), (0, was, vec![true, false]));
+        // Out, in, and back by undo: the tick is still the player's.
+        for _ in 0..2 { press(&mut o, "runes-in-es", MouseButton::Left); }
         o.panel.update(o.cx, |p, cx| p.undo_change(cx));
         draw(&mut o);
+        press(&mut o, "runes-in-es", MouseButton::Left);
         assert_eq!((added(&o), es(&o), on(&o)), (0, was, vec![true, false]));
     }
 }

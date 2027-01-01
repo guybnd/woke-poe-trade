@@ -17,7 +17,7 @@ use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory::*;
 use woke_core::parser::modifiers::{ModifierType, StatCalculated, StatRoll, StatSource};
 use woke_core::parser::mods::{ModOrigin, ParsedModifier};
-use woke_core::parser::q20::{PropStats, prop_base, prop_bounds};
+use woke_core::parser::q20::{PropStats, numbers_out, prop_base, prop_bounds};
 use woke_core::parser::stats::{ParsedStat, Roll};
 
 const SPIRIT: PropStats = PropStats { flat: &["# to Spirit"], incr: &["#% increased Spirit"] };
@@ -203,7 +203,9 @@ pub(crate) fn bound_runes(data: &GameData, tables: &Tables, item: &ParsedItem) -
             for (i, l) in lines.iter().enumerate() {
                 let named = by_name && l.strip_prefix("Forged by the ") == Some(&rune.name);
                 let in_pair = pair(i).is_some_and(|p| is_own(&p)) || i > 0 && pair(i - 1).is_some_and(|p| is_own(&p));
-                if named || is_own(l) || in_pair { theirs.push(l.clone()) }
+                // Where another gives the same line: with its own numbers.
+                let alike = || gives(rune).iter().any(|a| says(a, &keys(l)) && numbers_out(l).1 == a.values.iter().map(|v| v.abs()).collect::<Vec<_>>());
+                if named || is_own(l) || in_pair || alike() { theirs.push(l.clone()) }
             }
             found += 1;
         }

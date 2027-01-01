@@ -51,6 +51,8 @@ impl Panel {
         self.tooltip.runes = Added { of: Some(self.item.clone()), offer, ..Added::default() };
     }
     fn numbers_with(&self, runes: &RunesIn, n: u32) -> Vec<StatFilter> { runes.numbers(&self.data, &self.kit.tables, &self.item, n, self.kit.player().stat_range) }
+    pub(crate) fn runes_by_hand(&self) -> &ByHand { &self.tooltip.runes.by_hand }
+    pub(crate) fn set_by_hand(&mut self, to: ByHand) { self.tooltip.runes.by_hand = to }
     /// How many are added now.
     pub(crate) fn runes_added(&self) -> u32 { self.tooltip.runes.n }
     /// The item as the tooltip shows it.
@@ -88,8 +90,6 @@ impl Panel {
         self.changed(cx);
     }
     fn most_runes(&self) -> u32 { self.tooltip.runes.offer.as_ref().map_or(0, |o| o.runes.most()) }
-    /// A rune's line that isn't on it now: the added ones are in its socket.
-    pub(crate) fn rune_is_out(&self, f: &StatFilter) -> bool { self.runes_added() > 0 && self.tooltip.runes.offer.as_ref().is_some_and(|o| o.runes.takes_out(&self.data, f, self.runes_added())) }
     /// All of them, or none.
     pub(crate) fn turn_runes(&mut self, cx: &mut Context<Self>) { let n = if self.runes_added() > 0 { 0 } else { self.most_runes() }; self.add_runes(n, false, cx) }
 
