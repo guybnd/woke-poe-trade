@@ -525,7 +525,7 @@ fn the_right_rune_is_named(cx: &mut TestAppContext) {
     }
 }
 /// The item list is read away from the window.
-fn runes_read(o: &mut Open) {
+pub(crate) fn runes_read(o: &mut Open) {
     let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while !o.panel.read_with(o.cx, |p, _| p.extras.runes_read) && std::time::Instant::now() < end { std::thread::sleep(std::time::Duration::from_millis(5)); draw(o) }
     draw(o);

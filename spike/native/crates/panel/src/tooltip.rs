@@ -41,7 +41,7 @@ impl LineId {
 }
 /// What is open over it, one at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Pop { Number(LineId), Rarity, /** How many mods are ticked. */ Ticks, /** "Add a mod". */ Add, /** The saved searches the bar has no room for. */ Farms, /** The types a group can have. */ Kind(u32), /** The types of tablet. */ Tablets, /** The bases a unique comes on. */ Bases }
+pub(crate) enum Pop { Number(LineId), Rarity, /** How many mods are ticked. */ Ticks, /** "Add a mod". */ Add, /** The saved searches the bar has no room for. */ Farms, /** The types a group can have. */ Kind(u32), /** The types of tablet. */ Tablets, /** The bases a unique comes on. */ Bases, /** "Stop showing", over what stands on this line. */ Stop(super::runes_in::Shown, &'static str) }
 
 /// Where the mouse went down for a drag along a line.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -87,6 +87,8 @@ pub(crate) struct Tooltip {
     pub slid: bool,
     /// Where each line's bar was drawn.
     pub bars: Rc<RefCell<HashMap<LineId, Bounds<Pixels>>>>,
+    /// The runes added to it.
+    pub runes: super::runes_in::Added,
     /// What moved last.
     pub motion: Rc<super::motion::Motion>,
     /// Lines taken off with their x.
@@ -120,7 +122,7 @@ impl Panel {
     pub(crate) fn wear_tooltip(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.kit.player().tooltip_look == on && self.tooltip.style.is_none() { return }
         // Nothing stays changed that only that look can show.
-        if !on { self.with_catalyst(cx); self.put_back(cx); self.leave_gem(); self.tooltip.pop = None }
+        if !on { self.put_runes(0); self.with_catalyst(cx); self.put_back(cx); self.leave_gem(); self.tooltip.pop = None }
         let mut player = self.kit.player();
         player.tooltip_look = on;
         self.kit.set_player(player);
@@ -161,7 +163,7 @@ impl Panel {
     pub(crate) fn tip(&mut self) -> Rc<Tip> {
         if let Some(t) = &self.tooltip.tip { return t.clone() }
         let opened = self.act(|p| p.open_totals());
-        let tip = Rc::new(look::tooltip::tooltip(&self.data, &self.item, self.stats(), &opened, self.hidden_too, self.tooltip.raw.is_some()));
+        let tip = Rc::new(look::tooltip::tooltip(&self.data, self.item_shown(), self.stats(), &opened, self.hidden_too, self.tooltip.raw.is_some()));
         self.tooltip.tip = Some(tip.clone());
         tip
     }

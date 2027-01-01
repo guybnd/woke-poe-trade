@@ -165,7 +165,10 @@ impl Panel {
         let side = if first > EDGE { past + bw + 6. } else { far.max(past) };
         let tags = std::mem::take(&mut row.tags);
         let left = side + tags.iter().map(|t| t.0 + 5.).sum::<f32>();
-        let right = wide - far;
+        // What stands at the right edge, clear of the boxes where they are on the words' own row.
+        let chips = row.chips.take();
+        let chips_end = wide - if numbers && bar.is_none() { far } else { 8. };
+        let right = chips.as_ref().map_or(wide - far, |c| chips_end - c.0);
         let more = row.after.as_ref().map_or(0., |a| a.0);
         let glow = (row.on && !row.not && !row.head).then(|| {
             let ink = if row.any { ca(0x3f8f88, 0.05) } else { ca(0xffc85a, 0.035) };
@@ -211,7 +214,10 @@ impl Panel {
         let tags = tags.into_iter().map(|(w, tag)| { let left = at; at += w + 5.; in_row(left, tag) }).collect::<Vec<_>>();
         let after = row.after.take().map(|(_, art)| div().absolute().left(px(x + text.w)).top(px(y)).child(art));
         let before = row.before.take().map(|(w, art)| div().absolute().left(px(x - w - 6.)).top(px((words_high - line_high) / 2.)).h(px(line_high)).flex().items_center().child(art));
-        let mut line = line.child(words).children(before).children(after).children(lead).children(tags);
+        // Its x is at the left then.
+        let x_left = chips.is_some().then_some(if past > 0. { past } else { 6. });
+        let chips = chips.map(|(_, art)| div().absolute().right(px(wide - chips_end)).top(px((words_high - line_high) / 2.)).child(art));
+        let mut line = line.child(words).children(chips).children(before).children(after).children(lead).children(tags);
 
         let Some(id) = id else { return line.into_any_element() };
         // Where a press goes, unless a box or a handle of the other end is under the mouse.
@@ -221,7 +227,7 @@ impl Panel {
         // The x keeps well clear of the box and of the handle beside it, and lies under both: a press on a number never
         // takes the mod away.
         let away = 16. + if own_row || bare || row.nums.is_none() { 4. } else { EDGE + bw + 14. };
-        line = line.child(self.remove_mark(id, lit, wide - away, cx));
+        line = line.child(self.remove_mark(id, lit, x_left.unwrap_or(wide - away), cx));
         if let Some(all) = &all {
             // Of a scale it is the same bar, so nothing on it moves.
             let from = if scale { inset } else { EDGE + bw + 8. };

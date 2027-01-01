@@ -12,7 +12,7 @@ fn is_row(s: &FilterOrGroup, test: fn(&StatFilter) -> bool) -> bool {
     matches!(s, FilterOrGroup::Row(r) if test(r))
 }
 fn ticked(s: &FilterOrGroup) -> bool {
-    !s.head().disabled
+    !s.head().disabled && !s.head().out
 }
 
 impl Panel<'_> {
@@ -26,7 +26,7 @@ impl Panel<'_> {
         // Judged on the rows on show: a hidden constant roll doesn't make it "some".
         all &= self.stats.iter()
             .filter(|s| !(is_row(s, is_empty_row) && !ticked(s)) && !is_row(s, is_header_box))
-            .filter(|s| s.head().hidden.is_none())
+            .filter(|s| s.head().hidden.is_none() && !s.head().out)
             .all(ticked);
         match (on, all) {
             (false, _) => AllState::None,
@@ -49,7 +49,7 @@ impl Panel<'_> {
         let back: Vec<RowId> = self.stats.iter()
             .filter(|s| match &saved {
                 Some(saved) => saved.contains(&s.head().id),
-                None => s.head().hidden.is_none() && !is_row(s, |r| r.in_total || is_empty_row(r) || is_header_box(r)),
+                None => s.head().hidden.is_none() && !s.head().out && !is_row(s, |r| r.in_total || is_empty_row(r) || is_header_box(r)),
             })
             .map(|s| s.head().id)
             .collect();

@@ -190,7 +190,7 @@ pub fn prop_parts(data: &GameData, stats: &PropStats, item: &ParsedItem) -> Resu
 }
 
 /// `\d+(?:\.\d+)?` out of a line, with "#" in their place.
-fn numbers_out(line: &str) -> (String, Vec<f64>) {
+pub fn numbers_out(line: &str) -> (String, Vec<f64>) {
     let (mut text, mut numbers, mut rest) = (String::with_capacity(line.len()), Vec::new(), line);
     while let Some(at) = rest.find(|c: char| c.is_ascii_digit()) {
         text.push_str(&rest[..at]);

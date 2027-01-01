@@ -7,6 +7,7 @@ use super::stat_filters::{Env, Mode, exact_rows, row_of};
 use super::presets::VIRTUAL;
 use super::types::*;
 use crate::Error;
+use crate::tables::Tables;
 use crate::actions::runes::classes_of;
 use crate::look::order::is_uses_box;
 use std::sync::Arc;
@@ -16,7 +17,7 @@ use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory::*;
 use woke_core::parser::modifiers::{ModifierType, StatCalculated, StatRoll, StatSource};
 use woke_core::parser::mods::{ModOrigin, ParsedModifier};
-use woke_core::parser::q20::{PropStats, prop_base, prop_bounds};
+use woke_core::parser::q20::{PropStats, numbers_out, prop_base, prop_bounds};
 use woke_core::parser::stats::{ParsedStat, Roll};
 
 const SPIRIT: PropStats = PropStats { flat: &["# to Spirit"], incr: &["#% increased Spirit"] };
@@ -167,14 +168,16 @@ fn rune_rows(env: &Env, range: f64) -> Result<Vec<StatFilter>, Error> {
     Ok(out)
 }
 
-/// How many of the item's sockets hold a rune that never leaves them. A line another rune can give too tells nothing.
-fn bound_sockets(env: &Env) -> u32 {
-    let Some(lines) = env.item.rune_mods.as_ref().filter(|l| !l.is_empty()) else { return 0 };
-    let classes = classes_of(env.data, env.item);
+/// How many of the item's sockets hold a rune that never leaves them.
+fn bound_sockets(env: &Env) -> u32 { bound_runes(env.data, env.tables, env.item).0 }
+/// The same, and which of its lines are theirs. A line another rune can give too tells nothing.
+pub(crate) fn bound_runes(data: &GameData, tables: &Tables, item: &ParsedItem) -> (u32, Vec<String>) {
+    let Some(lines) = item.rune_mods.as_ref().filter(|l| !l.is_empty()) else { return (0, vec![]) };
+    let classes = classes_of(data, item);
     let fits = |a: &&Augment| classes.as_ref().is_none_or(|mine| a.categories.iter().any(|c| mine.contains(c)));
     // A line goes by its stat, and by its words where the data has none for it.
     let keys = |text: &str| -> Vec<String> {
-        let id = rune_stat(env.data, text).and_then(|s| s.stat.trade.ids.get("rune")?.first().cloned());
+        let id = rune_stat(data, text).and_then(|s| s.stat.trade.ids.get("rune")?.first().cloned());
         std::iter::once(only_words(text)).chain(id).collect()
     };
     // One rune's line can be two of the item's.
@@ -183,11 +186,11 @@ fn bound_sockets(env: &Env) -> u32 {
     let says = |a: &Augment, keys: &[String]| keys.contains(&only_words(&a.string)) || a.trade_id.iter().flatten().any(|id| keys.contains(id));
     let gives = |i: &BaseType| -> Vec<Augment> { i.augment.iter().flatten().filter(fits).cloned().collect() };
     let (bound, free): (Vec<BaseType>, Vec<BaseType>) =
-        env.data.items("\"category\":\"SoulCore\"", &[]).partition(|i| env.tables.bound_augments.contains(&i.name));
+        data.items("\"category\":\"SoulCore\"", &[]).partition(|i| tables.bound_augments.contains(&i.name));
     let free: Vec<Augment> = free.iter().flat_map(gives).collect();
     left.retain(|keys| !free.iter().any(|a| says(a, keys)));
     let is_free = |a: &Augment| free.iter().any(|f| f.string == a.string || f.trade_id.iter().flatten().any(|id| a.trade_id.iter().flatten().any(|own| own == id)));
-    let mut found = 0;
+    let (mut found, mut theirs) = (0, vec![]);
     for rune in &bound {
         // An item names these four instead of saying what they do.
         let by_name = lines.iter().any(|l| l.strip_prefix("Forged by the ") == Some(&rune.name));
@@ -195,11 +198,22 @@ fn bound_sockets(env: &Env) -> u32 {
         let by_lines = !own.is_empty() && own.iter().all(|a| left.iter().any(|keys| says(a, keys)));
         if by_name || by_lines {
             left.retain(|keys| !own.iter().any(|a| says(a, keys)));
+            let pair = |i: usize| lines.get(i..i + 2).map(|w| w.join("\n"));
+            let is_own = |l: &str| own.iter().any(|a| says(a, &keys(l)));
+            for (i, l) in lines.iter().enumerate() {
+                let named = by_name && l.strip_prefix("Forged by the ") == Some(&rune.name);
+                let in_pair = pair(i).is_some_and(|p| is_own(&p)) || i > 0 && pair(i - 1).is_some_and(|p| is_own(&p));
+                // Where another gives the same line: with its own numbers.
+                let alike = || gives(rune).iter().any(|a| says(a, &keys(l)) && numbers_out(l).1 == a.values.iter().map(|v| v.abs()).collect::<Vec<_>>());
+                if named || is_own(l) || in_pair || alike() { theirs.push(l.clone()) }
+            }
             found += 1;
         }
     }
-    found
+    (found, theirs)
 }
+/// The ids the trade site has for a rune's line.
+pub(crate) fn rune_ids(data: &GameData, line: &str) -> Vec<String> { rune_stat(data, line).and_then(|s| Some(s.stat.trade.ids.get("rune")?.to_vec())).unwrap_or_default() }
 
 /// Without its numbers and their signs.
 fn only_words(text: &str) -> String {

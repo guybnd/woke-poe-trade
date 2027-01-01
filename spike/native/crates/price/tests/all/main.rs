@@ -11,6 +11,7 @@ mod lists;
 mod map_board;
 mod maps;
 mod reported;
+mod runes_in;
 mod search;
 mod unique_lines;
 mod waystone_tier;

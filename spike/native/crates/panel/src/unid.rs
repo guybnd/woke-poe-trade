@@ -160,6 +160,7 @@ impl Panel {
     }
     /// The same unique unidentified: its rolls say nothing there, so none is asked for.
     pub(crate) fn as_it_drops(&mut self, cx: &mut Context<Self>) {
+        self.put_runes(0);
         let own = Box::new((self.item.clone(), self.presets.clone(), self.swapped.clone()));
         let made = ParsedItem { is_unidentified: true, unid_unticked: false, ..virtual_unique(&self.data, &self.item.info, None, false) };
         if self.start_over(made, cx) { self.identified = Some(own) }

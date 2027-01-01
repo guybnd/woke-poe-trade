@@ -84,6 +84,7 @@ mod valdo_strip;
 mod strips;
 mod ticks;
 mod gear;
+mod runes_in;
 mod tablet_board;
 mod travel;
 mod window;

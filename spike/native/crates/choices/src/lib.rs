@@ -71,6 +71,9 @@ pub struct Choices {
     pub ranges: Ranges,
     /// Its lines stand closer together.
     pub tight: bool,
+    /// How good the rolls behind a DPS or a defence are, and what runes in the empty sockets would make of it (PoE 2).
+    pub roll_percent: bool,
+    pub runes_added: bool,
     /// The gold box around the checked item.
     pub outline: bool,
     /// A rare with something ticked searches by itself too.
@@ -126,6 +129,8 @@ impl Choices {
             tiers_always: check["wokeModTiers"] != "alt",
             ranges: match check["wokeRollRanges"].as_str() { Some("ticked") => Ranges::Ticked, Some("off") => Ranges::Off, _ => Ranges::Always },
             tight: check["wokeTightLines"] == true,
+            roll_percent: check["wokeRollPercent"] != false,
+            runes_added: check["wokeRunesAdded"] != false,
             outline: check["showCursor"] != false,
             rares_at_once: check["wokeRaresAtOnce"] == true,
             travel_shuts: check["wokeTravelShuts"] == true,
@@ -232,7 +237,7 @@ pub fn keep_tooltip_moves(settings: &mut Value, on: bool) -> bool {
 
 /// One choice of the price check window's own settings, which Settings has too or keeps for it.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Pick { Start(Start), Tier(f64), Kind(Kind, bool), Fractured(Fractured), LikeMine(bool), Range(f64), SearchAgain(bool), MerchantOnly(bool), Currency(Option<String>), Seller(Seller), RaresAtOnce(bool), TravelShuts(bool), /** The rest are in Look. */ TiersAlways(bool), Ranges(Ranges), Tight(bool), Outline(bool) }
+pub enum Pick { Start(Start), Tier(f64), Kind(Kind, bool), Fractured(Fractured), LikeMine(bool), Range(f64), SearchAgain(bool), MerchantOnly(bool), Currency(Option<String>), Seller(Seller), RaresAtOnce(bool), TravelShuts(bool), /** The rest are in Look. */ TiersAlways(bool), Ranges(Ranges), Tight(bool), Outline(bool), RollPercent(bool), RunesAdded(bool) }
 impl Pick {
     /// What a new player has in Settings: the look stays as it is.
     pub fn defaults() -> Vec<Pick> {
@@ -248,7 +253,7 @@ impl Choices {
             Pick::Range(to) => self.stat_range = *to, Pick::SearchAgain(on) => self.search_again = *on, Pick::MerchantOnly(on) => self.merchant_only = *on,
             Pick::Currency(to) => self.currency = to.clone(), Pick::Seller(to) => self.seller = *to,
             Pick::RaresAtOnce(on) => self.rares_at_once = *on, Pick::TravelShuts(on) => self.travel_shuts = *on,
-            Pick::TiersAlways(on) => self.tiers_always = *on, Pick::Ranges(to) => self.ranges = *to, Pick::Tight(on) => self.tight = *on, Pick::Outline(on) => self.outline = *on,
+            Pick::TiersAlways(on) => self.tiers_always = *on, Pick::Ranges(to) => self.ranges = *to, Pick::Tight(on) => self.tight = *on, Pick::Outline(on) => self.outline = *on, Pick::RollPercent(on) => self.roll_percent = *on, Pick::RunesAdded(on) => self.runes_added = *on,
         }
     }
 }
@@ -275,6 +280,8 @@ pub fn keep_picks(settings: &mut Value, poe2: bool, picks: &[Pick]) -> bool {
             Pick::Ranges(to) => check["wokeRollRanges"] = match to { Ranges::Always => "always", Ranges::Ticked => "ticked", Ranges::Off => "off" }.into(),
             Pick::Tight(on) => check["wokeTightLines"] = (*on).into(),
             Pick::Outline(on) => check["showCursor"] = (*on).into(),
+            Pick::RollPercent(on) => check["wokeRollPercent"] = (*on).into(),
+            Pick::RunesAdded(on) => check["wokeRunesAdded"] = (*on).into(),
         }
     }
     *settings != was
@@ -345,8 +352,8 @@ mod tests {
             assert!(keep_picks(&mut kept, poe2, &Pick::defaults()));
             assert_eq!(Choices::read(&kept, poe2), new);
             // The look starts as agreed, and the defaults of Settings leave it alone.
-            assert!(new.tiers_always && new.ranges == Ranges::Always && !new.tight && new.outline);
-            let look = [Pick::TiersAlways(false), Pick::Ranges(Ranges::Ticked), Pick::Tight(true), Pick::Outline(false)];
+            assert!(new.tiers_always && new.ranges == Ranges::Always && !new.tight && new.outline && new.roll_percent && new.runes_added);
+            let look = [Pick::TiersAlways(false), Pick::Ranges(Ranges::Ticked), Pick::Tight(true), Pick::Outline(false), Pick::RollPercent(false), Pick::RunesAdded(false)];
             let mut want = new.clone();
             look.iter().for_each(|p| want.pick(p));
             assert!(keep_picks(&mut kept, poe2, &look) && !keep_picks(&mut kept, poe2, &Pick::defaults()));
