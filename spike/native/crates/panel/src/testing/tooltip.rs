@@ -513,14 +513,30 @@ fn runes_fold_under_the_sockets(cx: &mut TestAppContext) {
     for (game, name) in [(Game::Poe2, "UniqueBriskwrapCorrupted3Sockets"), (Game::Poe1, "rare-body-armour-tiers")] { assert!(spot(&mut styled(game, name, o.cx), "runes-fold").is_none(), "{name}") }
 }
 
+/// A weapon's rune is the one that gives just this much damage, and one that gives two lines is told by both.
+#[gpui::test]
+fn the_right_rune_is_named(cx: &mut TestAppContext) {
+    let mace = |lines: &str| format!("Item Class: One Hand Maces\nRarity: Rare\nDoom Bane\nSmithing Hammer\n--------\nPhysical Damage: 20-40\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.45\n--------\nSockets: S S\n--------\nItem Level: 82\n--------\n{lines}\n--------\n{{ Prefix Modifier \"Vigorous\" (Tier: 2) }}\n+90(85-99) to maximum Life");
+    for (lines, runes) in [("Adds 1 to 10 Lightning Damage (rune)", vec!["Lesser Storm Rune"]), ("Adds 2 to 40 Lightning Damage (rune)", vec!["Storm Rune"]), ("Adds 13 to 16 Fire Damage (rune)\n15% of Skill Mana Costs Converted to Life Costs (rune)", vec!["Rune of Vital Flame"; 2])] {
+        let mut o = styled_text(Game::Poe2, &mace(lines), cx);
+        runes_read(&mut o);
+        let names = o.panel.read_with(o.cx, |p, _| p.stats().iter().filter_map(|s| p.extras.rune_names.get(&s.head().id)).map(|n| n[0].clone()).collect::<Vec<_>>());
+        assert_eq!(names, runes, "{lines}");
+    }
+}
+/// The item list is read away from the window.
+fn runes_read(o: &mut Open) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !o.panel.read_with(o.cx, |p, _| p.extras.runes_read) && std::time::Instant::now() < end { std::thread::sleep(std::time::Duration::from_millis(5)); draw(o) }
+    draw(o);
+}
+
 /// The runes stand beside the sockets: one that gives two lines once, and a click on it shows those two alone.
 #[gpui::test]
 fn a_rune_shows_its_own_lines(cx: &mut TestAppContext) {
     let text = "Item Class: Sceptres\nRarity: Rare\nDoom Call\nOmen Sceptre\n--------\nSpirit: 100\n--------\nRequires: Level 78\n--------\nSockets: S S S\n--------\nItem Level: 80\n--------\nCompanions have 12% increased Attack Speed (rune)\nCompanions in your Presence have -20% to all Elemental Resistances (rune)\nCompanions in your Presence Gain 20% of Damage as Extra Damage of a random Element (rune)\nMinions have 8% increased Attack and Cast Speed (rune)\n--------\n{ Prefix Modifier \"Vigorous\" (Tier: 2) }\n+90(85-99) to maximum Life";
     let mut o = styled_text(Game::Poe2, text, cx);
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    while !o.panel.read_with(o.cx, |p, _| p.extras.runes_read) && std::time::Instant::now() < end { std::thread::sleep(std::time::Duration::from_millis(5)); draw(&mut o) }
-    draw(&mut o);
+    runes_read(&mut o);
     let lines = ["Companions have", "Presence have", "random Element", "Minions have"].map(|t| row(&o, t));
     let shown = |o: &mut Open| { draw(o); lines.iter().map(|id| spot(o, &format!("tip-row-{}", id.0)).is_some()).collect::<Vec<_>>() };
     let press = |o: &mut Open, what: &str| { let at = place(o, what).center(); click(o, at, MouseButton::Left) };

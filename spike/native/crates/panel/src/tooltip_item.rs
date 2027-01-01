@@ -506,11 +506,13 @@ impl Panel {
         let arrow = div().marked("runes-fold").folds(open || seen.is_some()).h(px(LINE)).w(px(FOLD_ARROW + said)).flex().items_center().num(XS).semibold().text_color(LABEL_INK).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).whitespace_nowrap()
             .child(div().w(px(FOLD_ARROW)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child(words)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.kit.folds.toggle(RUNES); this.tooltip.runes_out.clear(); this.tooltip.rune_seen = None; cx.notify() }));
         let runes = runes.into_iter().enumerate().map(|(i, (name, art))| {
             let (on, to) = (seen == Some(name), name.to_owned());
             let rune = div().marked(("rune-seen", i)).size(px(RUNE)).flex_none().rounded(px(2.)).border_1().border_color(if on { LABEL_INK } else { ca(0, 0.) }).when(on, |d| d.bg(ca(0xffffff, 0.11))).hover(|s| s.bg(ca(0xd4a64a, 0.2))).cursor_pointer().child(item_picture(art, RUNE - 2.))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, e: &gpui::ClickEvent, w, cx| {
                     cx.stop_propagation();
                     // With Alt a click only keeps its tooltip.
