@@ -790,6 +790,10 @@ fn picks(q: &mut Query, picker: &PickerFilter) {
         };
         pickers::key_filters(key).into_iter().map(one).collect()
     };
+    // Three of them asked by name say it already.
+    if picker.three == Some(true) && picker.needed() < 3 && let Some(id) = picker.kind.three_id(true) {
+        q.and.push(json!({ "id": id, "value": { "min": 3 }, "disabled": false }));
+    }
     let list = picker.searched();
     if picker.kind == PickerKind::Megalo {
         let (must, want): (Vec<&String>, Vec<&String>) = list.iter().copied().partition(|k| picker.must.contains(k));

@@ -466,6 +466,10 @@ impl PickerKind {
             PickerKind::Imbued => "Imbued Support",
         }
     }
+    /// The line that asks for a copy with three of them.
+    pub fn three_words(self) -> &'static str {
+        if self == PickerKind::Pale { "3 Affinities" } else { "3 Notables" }
+    }
     /// A short list, all on show; else the picks with a box to add more by typing.
     pub fn is_short(self) -> bool {
         matches!(self, PickerKind::Ring | PickerKind::Radius | PickerKind::Cluster | PickerKind::Split)
@@ -531,6 +535,23 @@ impl PickerFilter {
         self.tick(key);
         self.settle();
     }
+    /// Any copy with three of them, or not.
+    pub fn toggle_three(&mut self) {
+        self.three = self.three.map(|on| self.disabled || !on);
+        self.disabled = false;
+        self.rest();
+    }
+    fn asks(&self) -> bool { self.three == Some(true) || !self.searched().is_empty() }
+    /// With nothing in it selected the box is off too.
+    pub fn rest(&mut self) { if !self.picks.is_empty() && !self.asks() { self.disabled = true } }
+    /// The box's own switch. Turned on with nothing in it selected, it's as it began.
+    pub fn turn(&mut self, on: bool) {
+        self.disabled = !on;
+        if !on || self.asks() { return }
+        if self.kind == PickerKind::Pale && self.is_full() { self.three = Some(true) } else { self.off.clear() }
+    }
+    /// Something the search would ask for, or could.
+    pub fn is_used(&self) -> bool { !self.picks.is_empty() || self.three == Some(true) }
     /// Off as a whole becomes each of them off.
     pub fn wake(&mut self) {
         if self.disabled { self.off = self.picks.clone(); self.disabled = false }
@@ -668,7 +689,7 @@ mod tests {
     use super::*;
 
     fn filter(kind: PickerKind) -> PickerFilter {
-        PickerFilter { kind, picks: vec![], must: vec![], need: kind.counts().then_some(1), num: None, class: None, off: vec![], ranges: vec![], disabled: true }
+        PickerFilter { kind, picks: vec![], must: vec![], need: kind.counts().then_some(1), three: None, num: None, class: None, off: vec![], ranges: vec![], disabled: true }
     }
     fn none(_: &str) -> Option<String> { None }
 

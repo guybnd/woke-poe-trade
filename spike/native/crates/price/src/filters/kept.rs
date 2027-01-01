@@ -35,7 +35,10 @@ impl Kept {
             }
         }
         let p = &mut presets.presets[at];
+        // One kept before its box had the line gets it, off.
+        let three = p.filters.picker.as_ref().and_then(|p| p.three).map(|_| false);
         (p.filters, p.stats) = (self.filters.clone(), stats);
+        if let Some(k) = &mut p.filters.picker { k.three = k.three.or(three) }
         presets.active = p.id;
         true
     }
