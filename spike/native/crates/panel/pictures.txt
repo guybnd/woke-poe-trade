@@ -116,6 +116,7 @@ p1-tip-impossible | poe1 | pickers/poe1/impossible-escape | 760 | tooltip
 p2-tip-charm | poe2 | poe2/CharmQuality | 760 | tooltip
 p2-tip-relic | poe2 | poe2/MagicRelic | 760 | tooltip
 p2-tip-unid | poe2 | poe2/UnidentifiedTier | 760 | tooltip
+p2-tip-unid-unique | poe2 | poe2/UnidentifiedStuddedGreatclub | 760 | tooltip
 p2-tip-kulemak | poe2 | pickers/poe2/grip-of-kulemak | 760 | tooltip
 p2-tip-nothing | poe2 | pickers/poe2/from-nothing | 760 | tooltip
 p2-tip-megalo | poe2 | pickers/poe2/megalomaniac | 760 | tooltip
