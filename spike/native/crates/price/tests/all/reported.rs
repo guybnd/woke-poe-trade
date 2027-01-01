@@ -183,4 +183,14 @@ fn a_unique_starts_without_what_every_copy_has() {
     assert_eq!(own(&TWO, slots(3), "Mageblood"), ["Has # Charm Slot"]);
     assert_eq!(own(&TWO, slots(1), "Mageblood"), Vec::<String>::new());
     assert_eq!(own(&TWO, text("poe2/UniqueVariantSceptre.txt"), ""), ["Grants Skill: Purity of Lightning"]);
+    // A tablet's uses left are its price.
+    for (name, rest) in [("The Grand Project\nIrradiated Tablet", "{ Unique Modifier }\n25% increased Quantity of Items found in Map"), ("Irradiated Tablet", "Unidentified")] {
+        let tablet = format!("Item Class: Tablet\nRarity: Unique\n{name}\n--------\nItem Level: 80\n--------\n{{ Implicit Modifier }}\nAdds Irradiated to a Map\n1 use remaining\n--------\n{rest}\n");
+        let item = parse(&TWO.data, &tablet).unwrap();
+        let made = create_presets(&TWO.data, &TWO.tables, &item, &Options::new("Standard")).unwrap();
+        let uses = made.presets[0].stats.iter().map(|s| s.head()).find(|r| look::order::is_uses_box(r)).expect(name);
+        assert!(!uses.disabled, "{name}");
+    }
+    let ring = "Item Class: Rings\nRarity: Unique\nTwo-Stone Ring\n--------\nItem Level: 80\n--------\n{ Implicit Modifier \u{2014} Elemental, Fire, Cold, Resistance }\n+14(12-16)% to Fire and Cold Resistances\n--------\nUnidentified\n";
+    assert_eq!(own(&ONE, ring.into(), "Precursor's Emblem"), ["+#% to Fire and Cold Resistances"]);
 }
