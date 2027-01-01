@@ -180,6 +180,7 @@ impl Panel {
     }
     /// After any change to the check.
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
+        self.runes_follow_sockets();
         self.lay_out();
         self.note_change(cx);
         self.reroll();

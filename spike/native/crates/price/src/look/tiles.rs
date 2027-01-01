@@ -148,7 +148,7 @@ pub fn build(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup]) -> Opt
     let prop = |id: &str| rows().find(|(_, f)| is_header_row(f) && f.trade_id[0] == id);
     if !rows().any(|(_, f)| is_header_row(f)) { return None }
 
-    let quality = trade_max_quality(item);
+    let quality = trade_max_quality(data, item);
     let at_quality = if quality > 0. { format!("max at {quality}% quality") } else { String::new() };
     let bounds_fill = |f: Found| {
         let r = f?.1.roll.as_ref()?;

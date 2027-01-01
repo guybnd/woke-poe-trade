@@ -69,9 +69,13 @@ impl Panel {
     pub(crate) fn compared_at(&self, f: &StatFilter) -> Option<AnyElement> {
         const COMPARED: [&str; 6] = ["item.armour", "item.evasion_rating", "item.energy_shield", "item.ward", "item.total_dps", "item.physical_dps"];
         if !f.trade_id.first().is_some_and(|t| COMPARED.contains(&t.as_str())) { return None }
-        let q = show_number(trade_max_quality(&self.item));
+        let as_it_is = self.data.is_poe2() && self.item.is_corrupted;
+        let counted = trade_max_quality(&self.data, &self.item);
+        if as_it_is && counted == 0. { return None }
+        let q = show_number(counted);
+        let why = if as_it_is { "its own, as the trade site does for corrupted items" } else { "as the trade site does" };
         Some(div().placed(("compared", f.id.0 as usize)).flex_none().ml(px(8.)).mr(px(4.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).line_height(relative(1.3)).text_color(DIM).whitespace_nowrap()
-            .tooltip(tip(format!("Compared at {q}% quality, as the trade site does."))).child(format!("Q{q}")).into_any_element())
+            .tooltip(tip(format!("Compared at {q}% quality, {why}."))).child(format!("Q{q}")).into_any_element())
     }
 
     /// How the mod's roll was changed: a Volatile Vaal Orb, a Reflecting Mist, or an increase.

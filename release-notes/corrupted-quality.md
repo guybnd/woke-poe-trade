@@ -1,0 +1,1 @@
+- **Price check:** PoE 2 corrupted items are searched at their own quality, as the trade site counts them, instead of at 20%.

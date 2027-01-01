@@ -137,7 +137,7 @@ pub struct Detail {
     pub fractured: bool,
     pub synthesised: bool,
     pub foot: Vec<FootStat>,
-    /// The foot's numbers are at 20% quality, what the filters search on.
+    /// The foot's numbers are at 20% quality, what the filters search on. A corrupted PoE 2 item counts as it is.
     pub foot_note: &'static str,
 }
 
@@ -700,7 +700,7 @@ pub fn detail(data: &GameData, item: &Value) -> Detail {
         groups: build_groups(data, item, catalyst),
         fractured: on(item, "fractured"),
         synthesised: on(item, "synthesised"),
-        foot_note: if !as_is && !foot.is_empty() && !(quality >= 20.0) { "at 20% quality" } else { "" },
+        foot_note: if !as_is && !foot.is_empty() && !(quality >= 20.0) && !vaaled { "at 20% quality" } else { "" },
         foot,
     }
 }

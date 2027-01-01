@@ -185,7 +185,7 @@ const ELEMENTS: [(&str, Paint); 3] = [("Fire", Paint::Fire), ("Cold", Paint::Col
 fn dps_name(key: &str) -> &'static str { match key { "phys" => "Physical DPS", "ele" => "Elemental DPS", _ => "Chaos DPS" } }
 
 /// The item's numbers, as the copy lists them.
-fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles>) -> Vec<TipLine> {
+fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles>, as_it_is: bool) -> Vec<TipLine> {
     let mut out: Vec<TipLine> = vec![];
     let cells: Vec<&tiles::Cell> = tiles.iter().flat_map(|t| t.cells()).collect();
     let line = |row, label: &str, value, dps, key| TipLine { row, words: Words::Prop { label: label.into(), value, dps, key }, kind: Kind::Local, side: None, adds: None, part: false, raised: None, vaal: false, divine: None };
@@ -220,7 +220,7 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
         let row = match key { "chaos" | "quality" => by_label(label), "" => by_label(label), _ => cell.and_then(|c| c.row) };
         // Defences are searched as they are at 20% quality.
         let dps = match key {
-            "armour" | "evasion" | "es" | "ward" => cell.filter(|c| c.text != value.split(" (").next().unwrap_or(value).replace(',', "")).map(|c| format!("{} at 20%", c.text)),
+            "armour" | "evasion" | "es" | "ward" if !as_it_is => cell.filter(|c| c.text != value.split(" (").next().unwrap_or(value).replace(',', "")).map(|c| format!("{} at 20%", c.text)),
             _ => None,
         };
         // A weapon says its DPS, which is what a click searches.
@@ -270,7 +270,7 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
         if out.iter().any(|l| l.row == c.row) { continue }
         let hidden = c.row.is_some_and(|at| stats[at].head().hidden.is_some() && stats[at].head().disabled);
         // Defences are searched as they are at 20% quality.
-        let dps = matches!(c.key, "armour" | "evasion" | "es" | "ward").then(|| "at 20%".to_owned());
+        let dps = (!as_it_is && matches!(c.key, "armour" | "evasion" | "es" | "ward")).then(|| "at 20%".to_owned());
         if !hidden { out.push(line(c.row, c.name, vec![(c.text.clone(), Tone::White)], dps, c.key)) }
     }
     out
@@ -280,7 +280,7 @@ fn props(item: &ParsedItem, stats: &[FilterOrGroup], tiles: Option<&tiles::Tiles
 /// `before_catalyst`: each mod as it was rolled, not as a catalyst raised it.
 pub fn tooltip(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], opened: &[(RowId, Vec<RowId>)], hidden_too: bool, before_catalyst: bool) -> Tip {
     let tiles = tiles::build(data, item, stats);
-    let mut head = props(item, stats, tiles.as_ref());
+    let mut head = props(item, stats, tiles.as_ref(), data.is_poe2() && item.is_corrupted);
     // One for a weapon, where all its damage is. A search for its base has no DPS, just the damage.
     let key = |l: &TipLine| match &l.words { Words::Prop { key, .. } => *key, _ => "" };
     let says_dps = |l: &TipLine| matches!(&l.words, Words::Prop { label, .. } if label.ends_with("DPS"));

@@ -24,6 +24,7 @@ use woke_core::{GameData, Namespace, make_identified_unique};
 use woke_net::table::insight::Insight;
 use woke_net::table::local::Results;
 use woke_net::trade::listing::{Listing, SearchResult};
+use woke_price::actions::runes_in::Filled;
 use woke_price::filters::kept::Kept;
 use woke_price::saved_search::{propose_name, short_label};
 use woke_price::{Check, FilterPreset, create_presets};
@@ -67,7 +68,7 @@ pub struct Entry {
 }
 /// The rest of one.
 #[derive(Clone, Serialize, Deserialize)]
-struct Whole { key: String, ts: f64, item: Value, filters: Kept, found: SearchResult, listings: Vec<Listing>, /** Runes it was searched as if it had. */ #[serde(default)] runes: u32 }
+struct Whole { key: String, ts: f64, item: Value, filters: Kept, found: SearchResult, listings: Vec<Listing>, /** Runes it was searched as if it had. */ #[serde(default)] runes: u32, #[serde(default)] picked: Vec<woke_price::actions::runes_in::Pick> }
 
 /// One read back, ready for a window.
 pub struct Past { pub entry: Entry, pub check: Check, whole: Whole }
@@ -189,7 +190,7 @@ impl Panel {
         let (Some(shelf), Some(l), Some(found)) = (self.shelf.clone(), self.listings.as_ref(), found) else { return };
         if !matches!(l.now, Results::Current) || l.is_put_back() || l.then().is_some() { return }
         let Some(result) = l.found().cloned() else { return };
-        let (p, item, runes) = (self.preset().clone(), self.item.clone(), self.runes_added());
+        let (p, item, runes) = (self.preset().clone(), self.item.clone(), self.filled().clone());
         let entry = Entry {
             slot: 0, key: log_key(l.league(), &l.asked), ts: l.made_at, league: l.league().into(), name: propose_name(&item, &[], p.filters.map_tier), ref_name: item.info.ref_name.clone(),
             rarity: rarity(&item).into(), mods: String::new(), price: found.range.map(|r| self.rates().price(r.fair)),
@@ -206,7 +207,7 @@ impl Panel {
                 let words = item_words(&item);
                 // One that couldn't be opened again is no use in the list.
                 item_again(&data, &words)?;
-                let whole = Whole { key: entry.key.clone(), ts: entry.ts, item: words, filters: Kept::of(&p), found: SearchResult { result: vec![], ..result }, listings, runes };
+                let whole = Whole { key: entry.key.clone(), ts: entry.ts, item: words, filters: Kept::of(&p), found: SearchResult { result: vec![], ..result }, listings, runes: runes.n, picked: runes.picks };
                 write(&shelf, data.is_poe2(), Entry { mods: mods_line(&p), ..entry }, whole)
             }).await;
             if kept.is_some() { let _ = this.update(cx, |_, cx| cx.emit(super::PanelEvent::PastKept)); }
@@ -219,11 +220,13 @@ impl Panel {
         self.presets.active = self.presets.presets.iter().find(|p| p.id == past.whole.filters.id()).map_or(self.presets.active, |p| p.id);
         // The map boxes tick what you farm the first time they see a search: before it is as it was, not after.
         self.lay_out();
-        self.put_runes(past.whole.runes);
         let item = self.item.clone();
+        // How many runes fit goes by the sockets it asked for. Its numbers have them in already, so those go last.
+        past.whole.filters.put(&item, &mut self.presets);
+        self.put_runes(&Filled { n: past.whole.runes, picks: past.whole.picked.clone() });
         past.whole.filters.put(&item, &mut self.presets);
         // The other look has no button for them.
-        if !self.as_tooltip() { self.put_runes(0) }
+        if !self.as_tooltip() { self.put_runes(&Filled::default()) }
         self.ceilings = self.start_ceilings();
         self.lay_out();
         self.reroll();
