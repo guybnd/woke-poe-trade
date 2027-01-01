@@ -1,0 +1,1 @@
+- PoE 2, Boss Runs and Expedition Solver: Sevira and the three castle bosses list the signets and Bloodvials they drop.

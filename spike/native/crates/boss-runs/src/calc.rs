@@ -153,7 +153,10 @@ pub fn weigh(boss: &Arc<Boss>, poe2: bool, prefs: &Prefs, px: &dyn Prices) -> Wo
     let (mut unpriced, mut unrated, mut varies) = (0, 0, vec![]);
     let mut drops: Vec<Row> = drops_of(boss, poe2, prefs).into_iter().map(|d| {
         let logged = || Some(mine.get(d.name.as_str()).copied().unwrap_or(0.));
+        // Kills logged before the table had it don't say it never fell.
+        let always = boss.fight.is_some_and(|f| f.always(&d.name));
         let (mut chance, rate_from) = if let Some(t) = typed.and_then(|t| t.get(&d.name)) { (Some(*t), RateFrom::Typed) }
+            else if always { (d.chance, RateFrom::Counted) }
             else if kills.len() >= OWN_KILLS { (logged(), RateFrom::Mine) }
             else if d.chance.is_some() { (d.chance, RateFrom::Counted) }
             else if kills.len() >= OWN_KILLS_ALONE { (logged(), RateFrom::Mine) }
