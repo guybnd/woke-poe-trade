@@ -16,23 +16,23 @@ fn the_look_changes_the_lines(cx: &mut TestAppContext) {
         let press = |o: &mut Open, what: &str| { let at = place(o, what).center(); click(o, at, MouseButton::Left); draw(o) };
         let searched = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body());
         let body = searched(&o);
-        assert!(spot(&mut o, &tier).is_some(), "{name}: there from the start");
-        // With Alt it is there once: beside the item, where there is room, or in the line.
+        assert!(spot(&mut o, &tier).is_none(), "{name}: waits for Alt from the start");
+        o.step("alt");
+        draw(&mut o);
+        assert!(spot(&mut o, &tier).is_some(), "{name}: with Alt");
+        o.step("alt=off");
+        draw(&mut o);
+        assert!(spot(&mut o, &tier).is_none(), "{name}: and goes with it");
+        o.step("gear");
+        draw(&mut o);
+        press(&mut o, "show-tiers");
+        assert!(spot(&mut o, &tier).is_some(), "{name}: switched on");
         o.step("alt");
         draw(&mut o);
         assert!(spot(&mut o, &tier).is_some(), "{name}: with Alt too");
         o.step("alt=off");
         o.step("look");
         draw(&mut o);
-        press(&mut o, "tiers-With Alt");
-        assert!(spot(&mut o, &tier).is_none(), "{name}: waits for Alt");
-        o.step("alt");
-        draw(&mut o);
-        assert!(spot(&mut o, &tier).is_some(), "{name}: with Alt");
-        o.step("alt=off");
-        draw(&mut o);
-        press(&mut o, "tiers-Always");
-        assert!(spot(&mut o, &tier).is_some(), "{name}: back");
 
         let wide = place(&mut o, &says).size.width;
         press(&mut o, "ranges-Off");
@@ -96,6 +96,8 @@ fn a_tier_leaves_the_x_alone(cx: &mut TestAppContext) {
     for (game, name, text) in [(Game::Poe1, "a map with Twinned", deadly), (Game::Poe1, "rare-body-armour-tiers", item(Game::Poe1, "rare-body-armour-tiers")), (Game::Poe2, "RareBodySanctified", item(Game::Poe2, "RareBodySanctified")), (Game::Poe2, "RareSpear", item(Game::Poe2, "RareSpear"))] {
         let mut seen = 0;
         let mut o = super::tooltip::styled_text(game, &text, cx);
+        o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::TiersAlways(true)], cx));
+        draw(&mut o);
         let rows = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| (s.head().id.0, s.head().roll.is_some())).collect::<Vec<_>>());
         for (id, rolls) in rows {
             let Some(at) = spot(&mut o, &format!("tip-row-{id}")) else { continue };
@@ -138,13 +140,14 @@ fn a_trip_leaves_another_check_open(cx: &mut TestAppContext) {
 fn a_tablet_follows_the_look(cx: &mut TestAppContext) {
     let mut o = styled(Game::Poe2, "TabletRareRemnant", cx);
     let tiers = |o: &mut Open| (0..4).filter(|i| spot(o, &format!("tablet-tier-{i}")).is_some()).count();
-    assert!(tiers(&mut o) > 0, "there from the start");
-    o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::TiersAlways(false)], cx));
-    draw(&mut o);
     assert_eq!(tiers(&mut o), 0, "waits for Alt");
     o.step("alt");
     draw(&mut o);
     assert!(tiers(&mut o) > 0, "with Alt");
+    o.step("alt=off");
+    o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::TiersAlways(true)], cx));
+    draw(&mut o);
+    assert!(tiers(&mut o) > 0, "switched on");
 }
 
 /// "Fractured mods" on the open check: its ticks and its base go along, and an item without one is left as it was set.
@@ -173,6 +176,8 @@ fn the_open_check_follows_fractured_mods(cx: &mut TestAppContext) {
 fn the_tiers_are_one_column(cx: &mut TestAppContext) {
     for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "RareRingResLife"), (Game::Poe2, "RareSpear"), (Game::Poe2, "RareStaffSanctified")] {
         let mut o = styled(game, name, cx);
+        o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::TiersAlways(true)], cx));
+        draw(&mut o);
         let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head().id).collect::<Vec<_>>());
         let all = |o: &mut Open| ids.iter().map(|id| (spot(o, &format!("tip-tier-{}", id.0)), spot(o, &format!("words-{}", id.0)))).collect::<Vec<_>>();
         let lefts = |o: &mut Open| all(o).into_iter().map(|s| (s.0.map(|b| b.left()), s.1.map(|b| b.left()))).collect::<Vec<_>>();

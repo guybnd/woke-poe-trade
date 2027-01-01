@@ -48,12 +48,10 @@ impl Panel {
     pub(crate) fn gear_look(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let p = self.kit.player();
         let tooltip = super::frame::Framed::tooltip_look(self) == Some(true);
-        let tier = |name: &'static str, to: bool| -> One { (name, p.tiers_always == to, Pick::TiersAlways(to)) };
         let range = |name: &'static str, to: Ranges| -> One { (name, p.ranges == to, Pick::Ranges(to)) };
         let line = |name: &'static str, to: bool| -> One { (name, p.tight == to, Pick::Tight(to)) };
         let mut out = vec![];
         if tooltip {
-            out.push(row("Mod tiers", "T1, T2 \u{2026} beside each mod", self.gear_of("tiers", vec![tier("Always", true), tier("With Alt", false)], cx)));
             out.push(row("Roll ranges", "", self.gear_of("ranges", vec![range("Always", Ranges::Always), range("Ticked", Ranges::Ticked), range("Off", Ranges::Off)], cx)));
             out.push(row("Lines", "", self.gear_of("lines", vec![line("Normal", false), line("Tight", true)], cx)));
         }
@@ -96,7 +94,9 @@ impl Panel {
             .child(row("Search rares at once", "With what is ticked at the start", self.gear_turn("rares-at-once", p.rares_at_once, Pick::RaresAtOnce(!p.rares_at_once), cx)))
             .child(row("Merchant Only", "", self.gear_turn("merchant-start", p.merchant_only, Pick::MerchantOnly(!p.merchant_only), cx)))
             .child(row("Currency", "", self.gear_of("currency", coins, cx)))
-            .when(tooltip, |d| d.child(head("Beside DPS and defences"))
+            .when(tooltip, |d| d.child(head("Beside the mods"))
+                .child(row("Show mod tiers", "Off: only while you hold Alt", self.gear_turn("show-tiers", p.tiers_always, Pick::TiersAlways(!p.tiers_always), cx)))
+                .child(head("Beside DPS and defences"))
                 .child(row("Roll percentage", "How good its rolls are", self.gear_turn("roll-percent", p.roll_percent, Pick::RollPercent(!p.roll_percent), cx)))
                 .when(poe2, |d| d.child(row("What runes would add", "What they would be with them in its sockets", switch("runes-added", p.runes_added).debug_selector(|| "runes-added".into()).on_click(cx.listener(move |this, _, _, cx| this.show_or_not(super::runes_in::Shown::Runes, !p.runes_added, cx))).into_any_element()))))
             .child(head("Listings"))
