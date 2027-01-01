@@ -70,7 +70,7 @@ fn a_second_click_shuts_a_menu(cx: &mut TestAppContext) {
     impl Render for Two {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             let all = || -> Vec<Entry> { vec![item("One", on(|(), _: &mut Window, _: &mut gpui::App| ())).into()] };
-            div().size_full().relative().child(beside::starts()).children((0..2).map(|i| {
+            div().size_full().relative().child(beside::starts()).children((0..2usize).map(|i| {
                 let (a, b) = (self.0.clone(), self.0.clone());
                 div().id(("more", i)).absolute().top_0().left(px(300. * i as f32)).size(px(20.))
                     .on_click(move |_, _, cx| click_menu(format!("more-{i}"), all(), point(px(300. * i as f32), px(40.)), &a, cx))
