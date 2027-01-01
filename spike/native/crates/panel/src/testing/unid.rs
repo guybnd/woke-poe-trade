@@ -112,3 +112,29 @@ fn an_unread_unique_waits_for_the_pick(game: Game, text: &str, cx: &mut TestAppC
 
 #[gpui::test]
 fn an_unread_unique_waits_for_the_pick_poe1(cx: &mut TestAppContext) { an_unread_unique_waits_for_the_pick(Game::Poe1, "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n", cx) }
+
+/// A price stands beside the unique it is for: the only one on the base by itself, one of several once picked. In both looks.
+fn a_price_says_whose_it_is(game: Game, text: &str, name: &str, one: bool, cx: &mut TestAppContext) {
+    let mut o = open(game, text, Arc::new(|_| json(200, json!({ "id": "Q", "total": 0, "result": [] }))), |p, cx| p.with_unid(cx), cx);
+    assert_eq!(o.panel.read_with(o.cx, |p, _| p.asks_which()), !one);
+    if !one {
+        o.panel.update(o.cx, |p, cx| {
+            let pick = p.data.items_by_ref(Namespace::Unique, name).unwrap()[0].clone();
+            p.pick_unique(pick, cx);
+        });
+    }
+    o.panel.read_with(o.cx, |p, _| assert_eq!((&*p.given_name(), &*p.heading()), (name, name)));
+    o.step("tooltip");
+    draw(o.cx);
+    assert!(o.cx.debug_bounds("plate-name").is_some());
+}
+#[gpui::test]
+fn a_price_says_whose_it_is_poe1(cx: &mut TestAppContext) {
+    let real = include_str!("../../../../../../testing/fixtures/items/unique-mageblood-unid.txt");
+    a_price_says_whose_it_is(Game::Poe1, real, "Mageblood", false, cx);
+    a_price_says_whose_it_is(Game::Poe1, "Item Class: One Hand Axes\r\nRarity: Unique\r\nSuperior Butcher Axe\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n", "Actum", true, cx);
+}
+#[gpui::test]
+fn a_price_says_whose_it_is_poe2(cx: &mut TestAppContext) {
+    a_price_says_whose_it_is(Game::Poe2, include_str!("../../../../../../testing/fixtures/poe2/UnidentifiedStuddedGreatclub.txt"), "Brain Rattler", true, cx);
+}

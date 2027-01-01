@@ -1,0 +1,13 @@
+Item Class: Two Hand Maces
+Rarity: Unique
+Studded Greatclub
+--------
+Physical Damage: 28-42
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.15
+--------
+Requires: 30 (augmented) Strength
+--------
+Item Level: 66
+--------
+Unidentified

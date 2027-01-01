@@ -1,0 +1,1 @@
+- **Price check:** an unidentified unique shows its name over its base, so you see which unique the price is for. Hover the name for its mods.
