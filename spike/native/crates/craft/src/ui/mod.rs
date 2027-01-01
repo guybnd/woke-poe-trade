@@ -494,7 +494,7 @@ impl Render for CraftWindow {
             let says = |text: SharedString| div().flex().flex_wrap().items_center().justify_center().gap(px(5.)).body(MD).text_color(DIM).child(text);
             return root.child(match (&s.phase, &s.bases) {
                 (Phase::Loading, _) => skeleton("craft-loads", 6).into_any_element(),
-                (Phase::Failed, _) => empty_with(Some(picture("essence.png", 40.)), "Couldn't load the mod list. Press the key again to retry.", key().map(|k| k.into_any_element()).into_iter().collect()).into_any_element(),
+                (Phase::Failed, _) => empty_with(Some(picture("essence.png", 40.)), "Couldn't load the mod list, try again", key().map(|k| k.into_any_element()).into_iter().collect()).into_any_element(),
                 (_, Some(bases)) => setup::scratch(self, &s, bases, w, cx),
                 _ => div().p(px(24.)).child(says(s.why.clone().unwrap_or_default().into())).into_any_element(),
             }).into_any_element()
