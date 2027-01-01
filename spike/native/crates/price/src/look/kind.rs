@@ -6,6 +6,13 @@ use woke_core::parser::mods::Eldritch;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind { Local, Pseudo, Enchant, Implicit, Explicit, Crafted, Fractured, Scourge, Foulborn, Vestigial, Desecrated, Cultivated }
 
+pub const VAAL_ORB: &str = "Vaal Orb";
+pub const CULTIVATION_ORB: &str = "Vaal Cultivation Orb";
+/// Which of the two gave a line, whose picture stands beside it.
+pub fn orb_of(kind: Kind, vaal: bool) -> Option<&'static str> {
+    if vaal { Some(VAAL_ORB) } else { (kind == Kind::Cultivated).then_some(CULTIVATION_ORB) }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Section { Property, Enchant, Implicit, Explicit }
 

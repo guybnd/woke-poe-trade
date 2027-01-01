@@ -183,7 +183,7 @@ impl Panel {
     /// The picture before the text.
     fn lead(&self, f: &StatFilter, look: &kind::Look) -> Option<AnyElement> {
         if let Some(file) = look.icon { return Some(picture(file, 18.)) }
-        look.corrupted.then(|| self.vaal_orb(f.id.0.to_string(), 18.))
+        kind::orb_of(look.kind, look.corrupted).map(|orb| self.gave(orb, f.id.0.to_string(), 18.))
     }
 
     pub(crate) fn click_row(&mut self, id: RowId, e: &ClickEvent, cx: &mut Context<Self>) {
