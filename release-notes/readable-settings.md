@@ -1,0 +1,1 @@
+- The price check's gear is easier to read: short names, a symbol on every line, stats in the game's colors, and the settings you rarely change folded to one line each. What a setting does shows when you hover it. "Best" has a number you can change, from 1 to 6 mods.

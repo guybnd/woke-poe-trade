@@ -5,9 +5,11 @@ use woke_ui::parts::moves;
 use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::PanelEvent;
+use super::setting_rows::{Sign, line, parts, setting};
+use woke_ui::parts::bits::switch;
 use super::allowance::{Meter, Metered, bar as allowance_bar};
 use gpui::{
-    AnyElement, Bounds, Context, CursorStyle, Div, EventEmitter, MouseButton, MouseDownEvent, PathBuilder, Pixels, Point, Rgba, ScrollHandle, SharedString, TextRun, Window,
+    AnyElement, Bounds, Context, CursorStyle, Div, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Rgba, ScrollHandle, SharedString, TextRun, Window,
     anchored, bounds, canvas, deferred, div, point, prelude::*, px, relative, size,
 };
 use std::cell::Cell;
@@ -80,6 +82,8 @@ pub struct Frame {
     open: Option<Open>,
     /// Of a window with settings of its own, the one last open.
     pub(crate) tab: Tab,
+    /// What is unfolded in the gear's settings.
+    pub(crate) folds: Vec<super::gear::Fold>,
     /// The room the scroll bar takes at the right while there is more than fits, where it can't hang outside.
     pub(crate) bar: f32,
     /// There is room beside the window for its scroll bar ([`HANGS`]): nothing in it moves then when the bar comes.
@@ -100,7 +104,7 @@ pub struct Frame {
 impl Frame {
     pub fn new(poe2: bool) -> Frame {
         Frame {
-            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, quiet: false, open: None, tab: Tab::Settings, bar: 0., outside: false, hung: 0.,
+            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, quiet: false, open: None, tab: Tab::Settings, folds: vec![], bar: 0., outside: false, hung: 0.,
             at: Rc::default(), menu: Rc::default(), menus: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
@@ -134,6 +138,7 @@ impl Frame {
             "outside" => self.outside = true,
             "look" => (self.open, self.tab) = (Some(Open::Look), Tab::Look),
             "gear" => (self.open, self.tab) = (Some(Open::Look), Tab::Settings),
+            "folds" => (self.open, self.tab, self.folds) = (Some(Open::Look), Tab::Settings, vec![super::gear::Fold::Special, super::gear::Fold::When, super::gear::Fold::Display]),
             "tips" => (self.open, self.tab) = (Some(Open::Look), Tab::Tips),
             "league" => self.open = Some(Open::League),
             "allowance" => self.meter.show(),
@@ -338,60 +343,34 @@ fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, gear: boo
     let tabs = gear.then(|| div().flex().h(px(26.)).border_b_1().border_color(LINE_STRONG).label(px(13.)).children([("tab-settings", "Settings", Tab::Settings), ("tab-tips", "Tips", Tab::Tips), ("tab-look", "Look", Tab::Look)].map(|(id, word, to)| super::tooltip_bar::part(id, f.tab == to).border_l_0().px(px(14.)).child(word)
         .on_click(cx.listener(move |this, _, _, cx| { this.frame().tab = to; cx.notify() })))));
     if let Some(own) = own { return Some(popup(f, "look-menu", at, gpui::Anchor::TopRight, div().w(px(400.)).num(px(12.5)).line_height(relative(1.3)).children(tabs).child(own), cx)) }
-    let one = |set: Set, name: &'static str, help: &'static str, from: u32, to: u32, cx: &mut Context<T>| {
-        let on = f.look() == set;
-        div().placed(name).flex_1().flex().items_center().gap(px(8.)).p(px(4.)).cursor_pointer().num(MD).whitespace_nowrap().when(on, |d| d.text_color(ACCENT)).hover(|s| s.text_color(ACCENT))
-            .tooltip(tip(help))
-            .child(div().relative().w(px(24.)).h(px(16.)).flex_none().overflow_hidden().rounded(px(3.)).border_1().border_color(if on { ACCENT } else { LINE_STRONG }).bg(c(from))
-                .child(canvas(|_, _, _| (), move |b, _, w, _| {
-                    let (far, wide, high) = (b.origin + point(b.size.width, b.size.height), b.size.width, b.size.height);
-                    let mut p = PathBuilder::fill();
-                    p.move_to(far);
-                    p.line_to(point(far.x, far.y - high));
-                    p.line_to(point(far.x - wide * 0.25, far.y - high));
-                    p.line_to(point(far.x - wide * 0.7, far.y));
-                    p.close();
-                    if let Ok(p) = p.build() { w.paint_path(p, gpui::Hsla::from(c(to))) }
-                }).size_full()))
-            .child(name)
-            .on_click(cx.listener(move |this, _, _, cx| { look::set_art(this.frame().poe2, set, cx); cx.emit(PanelEvent::Art(set)); cx.notify() }))
-    };
-    let looks = div().flex().gap(px(8.))
-        .child(one(Set::Poe1, "PoE 1", "The default UI theme of Path of Exile 1", 0x1a130a, 0xc8a25a, cx))
-        .child(one(Set::Poe2, "PoE 2", "The default UI theme of Path of Exile 2", 0x15110d, 0xb8b0a0, cx));
+    let on_off = |id: &'static str, word: &'static str, on: bool| super::tooltip_bar::part(id, on).child(word);
+    let worn = |set: Set, name: &'static str, cx: &mut Context<T>| on_off(name, name, f.look() == set).on_click(cx.listener(move |this, _, _, cx| { look::set_art(this.frame().poe2, set, cx); cx.emit(PanelEvent::Art(set)); cx.notify() }));
+    let frames = parts([worn(Set::Poe1, "PoE 1", cx), worn(Set::Poe2, "PoE 2", cx)]);
     let step = |id: &'static str, sign: char, help: &'static str, by: f64, cx: &mut Context<T>| {
         let to = sized(f.font, by);
         let can = to != f.font;
-        div().placed(id).size(px(26.)).flex_none().flex().items_center().justify_center().border_1().border_color(LINE_STRONG).rounded(px(3.)).tooltip(tip(help))
+        div().placed(id).size(px(22.)).flex_none().flex().items_center().justify_center().border_1().border_color(LINE_STRONG).tooltip(tip(help))
             .map(|d| if can { d.cursor_pointer().hover(|s| s.border_color(ACCENT).text_color(ACCENT)) } else { d.opacity(0.4) }).child(icon(sign, XS))
             .when(can, |d| d.on_click(cx.listener(move |this, _, _, cx| { this.frame().font = to; cx.emit(PanelEvent::Size(to)); cx.notify() })))
     };
     let sizes = div().flex().items_center().gap(px(6.))
         .child(step("size-smaller", '\u{f068}', "Smaller", -1., cx))
-        .child(div().min_w(px(42.)).text_center().text_size(MD).child(format!("{}%", (f.font / 16. * 100.).round())))
+        .child(div().min_w(px(42.)).text_center().child(format!("{}%", (f.font / 16. * 100.).round())))
         .child(step("size-bigger", '\u{2b}', "Bigger", 1., cx));
     let style = tooltip.map(|now| {
-        let one = |to: bool, id: &'static str, name: &'static str, cx: &mut Context<T>| {
-            let on = now == to;
-            div().placed(id).debug_selector(move || id.into()).flex_1().flex().items_center().gap(px(8.)).p(px(4.)).cursor_pointer().num(MD).whitespace_nowrap().when(on, |d| d.text_color(ACCENT)).hover(|s| s.text_color(ACCENT))
-                .child(tick_box(on, px(12.))).child(name)
-                .on_click(cx.listener(move |this, _, _, cx| { this.wear(to, cx); cx.notify() }))
-        };
-        div().flex().gap(px(8.)).child(one(false, "style-list", "Classic", cx)).child(one(true, "style-tooltip", "Item tooltip", cx))
+        let one = |to: bool, id: &'static str, name: &'static str, cx: &mut Context<T>| on_off(id, name, now == to).on_click(cx.listener(move |this, _, _, cx| { this.wear(to, cx); cx.notify() }));
+        setting("style", Sign::Of('\u{f553}'), "Style", "In-Game: the check looks like the item's own tooltip", parts([one(true, "style-tooltip", "In-Game", cx), one(false, "style-list", "Classic", cx)]))
     });
     // Switched off for all of Woke, or in Windows, nothing moves here either.
     let nowhere = cx.reduce_motion();
-    let animated = (tooltip == Some(true)).then(|| div().placed("style-moves").debug_selector(|| "style-moves".into()).flex().items_center().gap(px(8.)).p(px(4.)).cursor_pointer().num(MD).whitespace_nowrap()
-        .when(nowhere, |d| d.opacity(0.5).tooltip(tip("Animations are off for all of Woke, in Settings \u{203a} Look, or in Windows"))).when(moves, |d| d.text_color(ACCENT)).hover(|s| s.text_color(ACCENT))
-        .child(tick_box(moves, px(12.))).child("Animations")
-        .on_click(cx.listener(move |this, _, _, cx| { this.set_moves(!moves, cx); cx.notify() })));
-    let body = div().w(px(300.)).px(px(10.)).pt(px(8.)).pb(px(10.)).flex().flex_col().gap(px(6.)).num(SM).line_height(relative(1.3))
-        .when_some(style, |d, s| d.child(div().id("style-name").text_color(DIM).child("Style").tooltip(tip("How the price check shows the item"))).child(s))
-        .children(animated)
-        .children(more)
-        .child(div().id("look-name").text_color(DIM).child("Look").tooltip(tip("Changes every panel"))).child(looks)
-        .child(div().id("size-name").text_color(DIM).child("Size").tooltip(tip("Sizes this window, map check and Settings. UI size in the toolbar menu or Settings sizes all panels."))).child(sizes);
-    let body = if gear { div().w(px(400.)).children(tabs).child(body.w_full()) } else { body };
+    let animated = (tooltip == Some(true)).then(|| setting("animations", Sign::Of('\u{f72b}'), "Animations", if nowhere { "Animations are off for all of Woke, in Settings \u{203a} Look, or in Windows" } else { "" }, switch("style-moves", moves).debug_selector(|| "style-moves".into()))
+        .cursor_pointer().when(nowhere, |d| d.opacity(0.5)).on_click(cx.listener(move |this, _, _, cx| { this.set_moves(!moves, cx); cx.notify() })));
+    let more_there = animated.is_some() || !more.is_empty();
+    let body = div().w(px(400.)).num(px(12.5)).line_height(relative(1.3)).children(tabs).child(div().px(px(12.)).pt(px(6.)).pb(px(8.)).flex().flex_col()
+        .children(style)
+        .child(setting("frame", Sign::Of('\u{f2d0}'), "Frame", "The frame and colors of every window", frames))
+        .child(setting("size", Sign::Of('\u{f00e}'), "Size Scaling", "Sizes this window, map check and Settings. UI size in the toolbar menu or Settings sizes all panels.", sizes))
+        .when(more_there, |d| d.child(line())).children(more).children(animated));
     Some(popup(f, "look-menu", at, gpui::Anchor::TopRight, body, cx))
 }
 

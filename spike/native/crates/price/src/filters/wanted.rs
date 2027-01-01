@@ -11,8 +11,9 @@ use woke_core::parser::item::ParsedItem;
 use woke_core::parser::meta::ItemCategory::*;
 use woke_core::parser::modifiers::{ModifierType, StatSource};
 
-/// The most mods "Best 4" ticks.
+/// The most mods "Best" ticks until the player picks another number, and the numbers there are.
 pub const MOST: usize = 4;
+pub const MOST_OF: std::ops::RangeInclusive<usize> = 1..=6;
 /// Settings › Price check › "Mods ticked on rares": how a new check of a rare starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Start {
@@ -20,7 +21,7 @@ pub enum Start {
     /// Only what this gear is bought for: resistances, a high life roll, its DPS.
     #[default]
     Obvious,
-    /// The best four, filled up with rare mods.
+    /// The best few, filled up with rare mods.
     Best,
 }
 /// Settings › Price check › "Fractured mods": which of them a new check ticks.
@@ -227,14 +228,14 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
     if let Some(i) = charms.filter(|_| env.item.category == Some(Belt) && env.data.is_poe2()) {
         picks.insert(0, i);
     }
-    picks.truncate(MOST.saturating_sub(always));
+    picks.truncate(env.most.saturating_sub(always));
     for &i in &picks {
         rows[i].disabled = false;
     }
 
     // Default totals give way to picked mods. Properties like DPS don't count.
     let on: Vec<usize> = open.into_iter().filter(|&i| !rows[i].disabled && rows[i].tag != property).collect();
-    let extra = (on.len() + always).saturating_sub(MOST);
+    let extra = (on.len() + always).saturating_sub(env.most);
     let totals = on.into_iter().filter(|i| !picks.contains(i));
     let totals: Vec<usize> = totals.filter(|&i| rows[i].tag == FilterTag::Type(ModifierType::Pseudo)).collect();
     for i in totals.into_iter().take(extra) {

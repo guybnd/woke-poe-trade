@@ -116,6 +116,7 @@ fn either_button_can_be_switched_off(cx: &mut TestAppContext) {
         }
         o.step("gear");
         draw(&mut o);
+        press(&mut o, "fold-display", MouseButton::Left);
         press(&mut o, "roll-percent", MouseButton::Left);
         assert_eq!(spot(&mut o, "runes-added").is_some(), runes, "{game:?}: PoE 1 has no runes");
         if runes { press(&mut o, "runes-added", MouseButton::Left); }
