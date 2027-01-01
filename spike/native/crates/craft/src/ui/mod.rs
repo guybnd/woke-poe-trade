@@ -4,6 +4,7 @@
 mod bits;
 mod card;
 mod drag;
+mod essences;
 mod frame;
 mod held;
 mod lab_gems;
@@ -112,7 +113,7 @@ impl Own {
 
 /// What every part of the window is drawn from.
 #[derive(Clone)]
-struct U { s: Arc<State>, b: Arc<Bench>, own: Rc<Own>, tell: Tell, me: WeakEntity<CraftWindow>, popups: Entity<Popups>, focus: FocusHandle, poe2: bool }
+struct U { s: Arc<State>, b: Arc<Bench>, own: Rc<Own>, tell: Tell, me: WeakEntity<CraftWindow>, popups: Entity<Popups>, focus: FocusHandle, /** The essences' list, for the keyboard. */ list: FocusHandle, poe2: bool }
 impl U {
     /// After a click the keys are the window's again: Space uses what is in hand, it doesn't click the button once more.
     fn back(e: &ClickEvent, focus: &FocusHandle, w: &mut Window, cx: &mut App) { if !e.is_keyboard() { w.focus(focus, cx) } }
@@ -163,6 +164,7 @@ pub struct CraftWindow {
     at: At,
     feature: Handle<Craft>,
     focus: FocusHandle,
+    list: FocusHandle,
     seen: bool,
     own: Rc<Own>,
     /// The item's `rev` and `run` as last drawn, and whether a currency was on the mouse.
@@ -220,7 +222,7 @@ impl CraftWindow {
             cx.observe_window_activation(w, |this, w, cx| if !w.is_window_active() { this.put_down(cx); if this.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held) { this.feature.act(Do::Drop) } }),
             cx.subscribe(&notable, |_, _, e: &FieldEvent, cx| if let FieldEvent::Changed = e { cx.notify() }),
         ];
-        CraftWindow { at, feature, focus: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), sees: Default::default(), tagged: 0, held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
+        CraftWindow { at, feature, focus: cx.focus_handle(), list: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), sees: Default::default(), tagged: 0, held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
             split: None, menu_on: None, menu_turn: 0, rests: 0, left: ScrollHandle::new(), main: ScrollHandle::new(), sides: [ScrollHandle::new(), ScrollHandle::new()], steps: ScrollHandle::new(), runes: ScrollHandle::new(), _heard: heard }
     }
     /// What there is to show, unless you have just gone to the other game.
@@ -252,7 +254,7 @@ impl CraftWindow {
         (own.row, own.rune, own.outcome, own.level, own.clashes) = (None, None, None, None, None);
         own.put_down();
         self.steps.scroll_to_item(b.at);
-        if new { self.slam = None; own.open.clear(); own.flash = None; own.outcomes.clear(); own.block = None; for h in self.sides.iter().chain([&self.main, &self.left]) { h.set_offset(point(px(0.), px(0.))) } }
+        if new { self.slam = None; own.menu = None; own.open.clear(); own.flash = None; own.outcomes.clear(); own.block = None; for h in self.sides.iter().chain([&self.main, &self.left]) { h.set_offset(point(px(0.), px(0.))) } }
         // The wheel turned on while the last one was set.
         own.rolling = own.rolling.take().filter(|r| r.want != r.sent && b.steps[b.at].roll == Some((r.at, r.line))).map(|r| Rolling { rev: b.rev, sent: r.want, ..r });
         if let Some(r) = &own.rolling { self.feature.act(Do::On(b.rev, Edit::Roll { at: r.at, line: r.line, k: r.k, value: r.want })) }
@@ -263,7 +265,7 @@ impl CraftWindow {
         let mut own = self.own.clone();
         // A unique has no search: the words wait for the next item that has.
         if b.stacked() && !own.words.is_empty() { Rc::make_mut(&mut own).words.clear() }
-        Some(U { b, s, own, tell: self.tell(), me: cx.weak_entity(), popups: self.at.popups.clone(), focus: self.focus.clone(), poe2: self.at.poe2 })
+        Some(U { b, s, own, tell: self.tell(), me: cx.weak_entity(), popups: self.at.popups.clone(), focus: self.focus.clone(), list: self.list.clone(), poe2: self.at.poe2 })
     }
     /// A menu opens once the mouse rests on its icon, at once while another is open, and stays until it has left both.
     fn over_menu(&mut self, id: &crate::Str, inside: bool, on: bool, cx: &mut Context<Self>) {
@@ -384,8 +386,8 @@ impl CraftWindow {
                 .children(picked::bench(u))
                 .child(picked::log(u))
                 .children(sources::anoint(u, &self.notable, w, cx))
-                .children(sources::essences(u))
-                .children(sources::emotions(u)));
+                .children(sources::emotions(u))
+                .children(essences::found(u)));
         let stacked = u.b.stacked();
         let main = div().placed("main").flex().flex_col().gap(px(8.)).flex_1().min_h_0().children(lists::tabs_row(u, &self.search, w, cx)).children(lists::implicits(u));
         let main = if stacked {
@@ -408,7 +410,7 @@ impl CraftWindow {
         let right = div().flex().flex_col().flex_1().min_h_0().min_w(px(MAIN_LEAST)).child(main);
         div().flex().flex_col().flex_auto().h(px(4000.)).min_h_0().gap(px(8.)).pl(px(8.)).pr(px(10.)).py(px(8.))
             .child(setup::strip(self, u, w, cx))
-            .child(div().flex().flex_1().min_h_0().child(picked::rail(u)).child(div().w(px(12.)).flex_none()).child(left).child(self.split(u)).child(right))
+            .child(div().flex().flex_1().min_h_0().child(picked::rail(u, w.viewport_size().height - px(24.), cx)).child(div().w(px(12.)).flex_none()).child(left).child(self.split(u)).child(right))
             .into_any_element()
     }
     /// What the mouse holds is the mouse itself, once its picture is in: nothing is drawn as it moves. Until
@@ -454,12 +456,13 @@ impl Body for CraftWindow {
         self.seen = on;
         self.feature.act(Do::Shown(on));
         self.slam = None;
-        if !on { self.put_down(cx); }
+        if !on { self.put_down(cx); Rc::make_mut(&mut self.own).menu = None; }
         self.hear();
         cx.notify();
     }
-    fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.put_down(cx) { return true }
+        if self.own.menu.is_some() { if self.list.contains_focused(w, cx) { w.focus(&self.focus, cx) } Rc::make_mut(&mut self.own).menu = None; cx.notify(); return true }
         let held = self.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held);
         if held { self.feature.act(Do::Drop) }
         held

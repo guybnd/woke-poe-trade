@@ -1,0 +1,1 @@
+- Craft: essences open in a list beside their icon, like the other currencies. Each row has an essence's ranks and the modifier it adds, those your item takes come first, and a click on the icon takes the last one you picked. The box under the item is gone; a search still shows the essences it finds there.

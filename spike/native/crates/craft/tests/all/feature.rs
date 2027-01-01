@@ -8,7 +8,6 @@ use woke_core::Game;
 use woke_craft::bench::{Bench, View};
 use woke_craft::edits::{Comes, ModEdit};
 use woke_craft::feature::{Craft, Do, Edit, Fold, KIND, Phase, State, TARGET};
-use woke_craft::focus::Part;
 use woke_craft::item::Rarity;
 use woke_craft::pool::Gen;
 use woke_feature::*;
@@ -128,8 +127,17 @@ fn crafts(poe2: bool) {
     // An essence in hand, its row's own one, and off it again.
     let e = b.essences.iter().find(|e| e.1).or(b.essences.first()).unwrap().0.clone();
     d.hand("essence", Do::Essence(e.essence.clone(), e.side), |b| b.held && b.pick.as_ref().is_some_and(|p| p.essence.is_some()));
-    assert!(d.h.state().unwrap().folds.part(&Part::Essences));
-    d.hand("essence off", Do::Essence(e.essence, e.side), |b| !b.held);
+    d.hand("essence off", Do::Essence(e.essence.clone(), e.side), |b| !b.held);
+    // Its icon stays at it, and the wheel there goes through its ranks with nothing taken in hand.
+    assert!(d.bench().essence_now.as_ref().is_some_and(|n| n.0.essence == e.essence));
+    let ranked = d.bench().essences.iter().map(|x| x.0.clone()).find(|x| woke_craft::rows::essence_rank(&x.essence) == if poe2 { "Lesser" } else { "Screaming" }).expect("one with ranks");
+    d.hand("a low rank", Do::Essence(ranked.essence.clone(), ranked.side), |b| b.held);
+    let up = d.hand("the next rank", Do::Rank(true), |b| b.pick.as_ref().and_then(|p| p.essence.as_ref()).is_some_and(|x| x.essence != ranked.essence));
+    assert!(up.held && up.essence_now.as_ref().is_some_and(|n| woke_craft::rows::essence_type(&n.0.essence) == woke_craft::rows::essence_type(&ranked.essence) && !n.1.is_empty()));
+    let back = d.hand("back a rank", Do::Rank(false), |b| b.pick.as_ref().and_then(|p| p.essence.as_ref()).is_some_and(|x| x.essence == ranked.essence));
+    assert!(back.held);
+    d.hand("let go", Do::LetGo, |b| b.pick.is_none());
+    d.hand("wheel, nothing in hand", Do::Rank(true), |b| b.pick.is_none() && b.essence_now.as_ref().is_some_and(|n| n.0.essence != ranked.essence));
     // Another base and back: its own mod list each time.
     let other = bases.all.iter().find(|x| x.category == "Ring").unwrap();
     let pool = d.bench().pool.clone();
@@ -419,6 +427,21 @@ fn corrupting_poe2() {
     // An Infuser takes 20% quality past it, or corrupts.
     let b = until_pressed(&mut d, "infuse-armourer", |b| !b.item.corrupted);
     assert!((21..=22).contains(&b.item.quality));
+}
+/// On a sceptre the Perfect Essence of Command is a suffix, its other ranks prefixes: the wheel gets to it and back.
+#[test]
+fn a_rank_on_the_other_side() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    let base = d.until("bases", |s| s.bases.is_some()).bases.as_ref().unwrap().all.iter().find(|b| b.category == "Sceptre").unwrap().name.clone();
+    d.h.act(Do::Start(base, 82));
+    d.until("a sceptre", |s| s.bench.is_some());
+    let of = |rank: &str| { let name = format!("{rank} Essence of Command"); move |b: &Bench| b.pick.as_ref().and_then(|p| p.essence.as_ref()).is_some_and(|e| *e.essence == *name) };
+    let greater = d.bench().essences.iter().map(|e| e.0.clone()).find(|e| &*e.essence == "Greater Essence of Command").unwrap();
+    d.hand("greater", Do::Essence(greater.essence.clone(), greater.side), of("Greater"));
+    let b = d.hand("perfect", Do::Rank(true), of("Perfect"));
+    assert!(b.essence_now.as_ref().unwrap().0.side != greater.side);
+    d.hand("greater again", Do::Rank(false), of("Greater"));
 }
 /// A Vaal Cultivation Orb: each Vaal unique's own list, and the modifiers it can't take away.
 #[test]
