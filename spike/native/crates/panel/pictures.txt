@@ -64,7 +64,6 @@ p1-tip-add | poe1 | items/rare-ring | 1000 | tooltip | find=
 p2-tip-ring-menu | poe2 | poe2/RareRingResLife | 900 | tooltip | not=maximum Mana | menu=maximum Life
 p2-tip-add | poe2 | poe2/RareRingResLife | 900 | tooltip | find=vaal
 p2-coin | poe2 | poe2/MagicProsperosCoin | 760 | type=life
-p2-tip-coin | poe2 | poe2/MagicProsperosCoin | 760 | tooltip | find=
 p1-tip-groups | poe1 | items/rare-ring | 900 | tooltip | find=to all Attributes | find-pick=to all Attributes | find=Cast Speed | find-pick=not Cast Speed | find-group=Count | find-own=Life | find-own=Physical | find=Mana | find-pick=to maximum Mana | find-group=Weighted sum | find-own=Life | shut-box
 p2-tip-groups | poe2 | poe2/RareRingResLife | 900 | tooltip | find=vaal | find-pick=increased Damage | find-group=Not | find=Mana | find-pick=to maximum Mana | shut-box | alt
 p1-tip-map | poe1 | items/map-rare-t16-deadly | 1000 | tooltip
