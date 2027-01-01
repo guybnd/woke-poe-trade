@@ -30,7 +30,7 @@ use woke_ui::widgets::{button, shaded, tip};
 pub const SIZE: (f32, f32) = (1088., 860.);
 
 pub enum EditorEvent { Close, /** To its title bar alone, or back. */ Small, /** Back to its own size, where it stands. */ OwnSize, /** The mouse went down on the title bar: whoever shows the window moves it. */ Bar(gpui::MouseDownEvent) }
-const KEYS: [(&str, &str); 7] = [("Ctrl + Z", "Undo"), ("Ctrl + Y", "Redo"), ("Ctrl + S", "Save"), ("Tab", "To the next button"), ("Enter", "Press it"), ("Mouse back", "Back"), ("Double-click", "On the title: minimize")];
+const KEYS: [(&str, &str); 7] = [("Ctrl + Z", "Undo"), ("Ctrl + Y", "Redo"), ("Ctrl + S", "Save"), ("Tab", "To the next button"), ("Enter", "Press it"), ("Mouse Back", "Back"), ("Double-click", "On the title: minimize")];
 const BAR: f32 = 40.;
 /// Its title bar alone, and as wide.
 pub const SMALL: (f32, f32) = (256., BAR);
@@ -201,7 +201,7 @@ impl Editor {
     }
     /// The title bar: held, it moves the window.
     fn bar(&self, cx: &mut Context<Self>) -> gpui::Div {
-        div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into()))
+        div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot Filter".into()))
             .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &gpui::MouseDownEvent, _, cx| cx.emit(if e.click_count == 2 { EditorEvent::Small } else { EditorEvent::Bar(e.clone()) })))
             .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| {
                 cx.stop_propagation();
@@ -210,10 +210,10 @@ impl Editor {
                 popups.update(cx, |p, cx| p.show("window-menu", e.position, cx, move |_, _| {
                     let tell = |what: fn() -> EditorEvent| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut gpui::App| me.update(cx, |_, cx| cx.emit(what()))) };
                     let mut all = vec![
-                        item(if small { "Restore window" } else { "Minimize window" }, tell(|| EditorEvent::Small)).sign(if small { '\u{f2d0}' } else { '\u{f068}' }).into(),
-                        item("Hide window", tell(|| EditorEvent::Close)).sign('\u{f00d}').into(),
+                        item(if small { "Restore Window" } else { "Minimize Window" }, tell(|| EditorEvent::Small)).sign(if small { '\u{f2d0}' } else { '\u{f068}' }).into(),
+                        item("Hide Window", tell(|| EditorEvent::Close)).sign('\u{f00d}').into(),
                     ];
-                    if sized && !small { all.push(item("Reset size", tell(|| EditorEvent::OwnSize)).sign('\u{f0e2}').into()) }
+                    if sized && !small { all.push(item("Reset Size", tell(|| EditorEvent::OwnSize)).sign('\u{f0e2}').into()) }
                     menu(&inner, all)
                 }));
             }))
@@ -261,12 +261,12 @@ impl Editor {
             (None, 0) => {
                 let filter = self.p.filter.clone();
                 let text = format!("Your changes won't show in game: it's using \"{}\", not your saved copy \"{}\".", f.wrong_in_game()?, new_file::listed_as(&f.file()));
-                return Some(bar(text).children(f.reload().map(|_| crate::banner_button("use-mine").child("Use mine in game").on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))))));
+                return Some(bar(text).children(f.reload().map(|_| crate::banner_button("use-mine").child("Use Mine in Game").on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))))));
             }
             (None, n) => if n == 1 { "1 of your changes does nothing in this filter. See History.".into() } else { format!("{n} of your changes do nothing in this filter. See History.") },
         };
         let nav = self.p.nav.clone();
-        Some(bar(text).child(ghost("review").child("Review changes").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
+        Some(bar(text).child(ghost("review").child("Review Changes").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
     }
 }
 
@@ -299,7 +299,7 @@ impl Render for Editor {
         // The Loot pages are told apart; the other tabs are one page each.
         let key = (tab, if tab == Tab::Loot { loot } else { Loot::Priced(Kind::Currency) });
         let body = if !ready && !failed { loading().into_any_element() } else if !ready { div().flex().flex_col().flex_1().child(empty("Couldn't read the filter"))
-            .map(|d| { let f = self.p.filter.clone(); d.items_center().pb(px(120.)).child(div().flex().gap(px(8.)).child(button("retry").child("Retry").on_click(move |_, _, cx| f.update(cx, |f, cx| f.retry(cx)))).child(crate::footer::folder(&self.p.filter, cx).child("Open filter folder"))) }).into_any_element() } else {
+            .map(|d| { let f = self.p.filter.clone(); d.items_center().pb(px(120.)).child(div().flex().gap(px(8.)).child(button("retry").child("Retry").on_click(move |_, _, cx| f.update(cx, |f, cx| f.retry(cx)))).child(crate::footer::folder(&self.p.filter, cx).child("Open Filter Folder"))) }).into_any_element() } else {
             if !self.pages.contains_key(&key) { let v = pages::view(tab, loot, &self.p, window, cx); self.pages.insert(key, v); }
             let page = div().relative().child(tour::mark("page")).flex_1().min_w_0().min_h_0().child(gpui::selectable("words", self.pages[&key].clone()));
             if tab == Tab::Loot {
@@ -326,7 +326,7 @@ impl Render for Editor {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(BAR)));
                 art::title_bar(w, set, bar);
-                let name = crate::title_width("Loot filter", w);
+                let name = crate::title_width("Loot Filter", w);
                 art::crest(w, set, bounds(point(bar.center().x - px(name / 2.), bar.origin.y + px(14.)), size(px(name), px(10.))));
             }).absolute().size_full())
             .child(self.bar(cx))

@@ -396,6 +396,6 @@ impl Profiles {
     }
     pub fn new_name(&self) -> String {
         let mut all = (self.list().len() + 1..100).map(|i| format!("Profile {i}"));
-        all.find(|n| self.name_problem(n, None).is_none()).unwrap_or_else(|| "New profile".to_string())
+        all.find(|n| self.name_problem(n, None).is_none()).unwrap_or_else(|| "New Profile".to_string())
     }
 }

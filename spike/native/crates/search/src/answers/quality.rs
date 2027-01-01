@@ -49,10 +49,10 @@ pub fn look_up(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let Some(m) = re!(r"^(?:(?:quality|catalysts?)(?: (?:for|on|of))? (.+)|(.+) (?:quality|catalysts?)|quality currency|catalysts)$").captures(&q) else { return vec![] };
     let word = m.get(1).or(m.get(2)).map_or("", |m| m.as_str().trim());
     let all = w.kept(|w| All(if w.poe2 { read2(w) } else { table(false, "quality") }));
-    let (hits, title): (Vec<&Gives>, String) = if word.is_empty() { (all.0.iter().collect(), "Quality currency".into()) } else {
+    let (hits, title): (Vec<&Gives>, String) = if word.is_empty() { (all.0.iter().collect(), "Quality Currency".into()) } else {
         let class = asked(word, cx.poe2).class;
         if let Some(c) = class { (all.0.iter().filter(|g| g.on.iter().any(|o| c.has(o))).collect(), format!("Quality for {}", c.label.to_lowercase())) }
-        else if ["gem", "gems", "skill gem", "skill gems"].contains(&word) { (all.0.iter().filter(|g| g.on.iter().any(|o| o == "Gem")).collect(), "Quality for gems".into()) }
+        else if ["gem", "gems", "skill gem", "skill gems"].contains(&word) { (all.0.iter().filter(|g| g.on.iter().any(|o| o == "Gem")).collect(), "Quality for Gems".into()) }
         else {
             // A kind of mod, in part or in full: "life", "attributes", "ele". One letter is still being typed.
             let kind = re!(r" (?:modifiers?|mods?)$").replace(word, "");

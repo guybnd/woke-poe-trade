@@ -255,7 +255,7 @@ impl Panel {
             .child(Self::icon("\u{f1da}", 11.).text_color(ACCENT))
             .child(div().min_w_0().truncate().child(words)).children(count.map(|c| div().flex_none().text_color(DIM).child(c))).child(div().flex_1())
             // As high as with its button, so nothing moves when a preview is settled.
-            .when(!preview, |d| d.child(super::header::glowing(true, woke_ui::widgets::bevel("past-again").h(look::tall(24.)).label(MD).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search again")
+            .when(!preview, |d| d.child(super::header::glowing(true, woke_ui::widgets::bevel("past-again").h(look::tall(24.)).label(MD).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search Again")
                 .on_click(cx.listener(|this, _, _, cx| this.search(false, false, cx))))))
             .into_any_element()
     }

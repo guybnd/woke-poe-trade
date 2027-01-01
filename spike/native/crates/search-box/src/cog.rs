@@ -20,7 +20,7 @@ impl SearchBox {
     }
     pub(crate) fn draw_cog(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let all = groups::all(self.model.poe2);
-        let changed = all.iter().any(|(id, _)| self.model.picks[*id].is_string());
+        let changed = all.iter().any(|(id, _)| self.model.mode(id) != Mode::Folded);
         let me = cx.entity();
         let rows = all.iter().map(|(id, says)| {
             let (id, me) = (*id, me.clone());
@@ -29,11 +29,11 @@ impl SearchBox {
                 .child(div().flex().flex_1().min_w_0().items_baseline().gap(px(8.)).child(div().flex_none().max_w_full().truncate().child(id)).when(!says.is_empty(), |d| d.child(div().min_w_0().truncate().body(SM).text_color(FAINT).child(*says))))
                 .child(segmented_signs(id, self.model.mode(id), &MODES, set))
         });
-        let top = div().flex().flex_none().items_center().gap(px(8.)).child(caps("What search shows").flex_1().text_color(ACCENT))
+        let top = div().flex().flex_none().items_center().gap(px(8.)).child(caps("What Search Shows").flex_1().text_color(ACCENT))
             .child(ghost("reset").when(!changed, |d| d.opacity(0.45).cursor_default()).child("Reset").on_click(cx.listener(move |b, _, _, cx| {
                 let poe2 = b.model.poe2;
                 // The other game's own groups stay as they are.
-                b.keep_groups(move |g| Value::Object(g.as_object().cloned().unwrap_or_default().into_iter().filter(|(k, _)| !groups::all(poe2).iter().any(|(id, _)| id == k)).collect()), cx)
+                b.keep_groups(move |g| Value::Object(g.as_object().cloned().unwrap_or_default().into_iter().filter(|(k, _)| !groups::all(poe2).iter().any(|(id, _)| id.eq_ignore_ascii_case(k))).collect()), cx)
             })))
             .child(button("done").child("Done").on_click(cx.listener(|b, _, _, cx| b.set_cog(false, cx))));
         div().relative().flex().flex_col().flex_1().min_h_0()

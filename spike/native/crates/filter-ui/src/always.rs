@@ -46,9 +46,9 @@ impl Lists {
 }
 
 const REST: [(Cat, &str, &str); 8] = [
-    (Cat::Sgveil, "Veiled mods", "Vermillion Ring"), (Cat::Sgmods, "League mods", "Two-Toned Boots"), (Cat::Sgvar, "Fractured, corrupted and enchanted", "Onyx Amulet"),
-    (Cat::Sginfl, "Influenced gear", "Hubris Circlet"), (Cat::Sgclass, "Rare item kinds", "Fishing Rod"), (Cat::Sgshroud, "Enshrouded items", "Enshrouded Quiver"), (Cat::Sgidol, "Idols", "Minor Idol"),
-    (Cat::Flasklife, "Life and mana flasks", "Divine Life Flask"),
+    (Cat::Sgveil, "Veiled Mods", "Vermillion Ring"), (Cat::Sgmods, "League Mods", "Two-Toned Boots"), (Cat::Sgvar, "Fractured, Corrupted and Enchanted", "Onyx Amulet"),
+    (Cat::Sginfl, "Influenced Gear", "Hubris Circlet"), (Cat::Sgclass, "Rare Item Kinds", "Fishing Rod"), (Cat::Sgshroud, "Enshrouded Items", "Enshrouded Quiver"), (Cat::Sgidol, "Idols", "Minor Idol"),
+    (Cat::Flasklife, "Life and Mana Flasks", "Divine Life Flask"),
 ];
 /// A section's name and art, those without a page of their own too.
 pub fn section(cat: Cat) -> (&'static str, &'static str) {
@@ -63,7 +63,7 @@ pub const PAGES: [(Kind, &str); 11] = [
     (Kind::Currency, "Chaos Orb"), (Kind::Gold, "Gold"), (Kind::Fragments, "Fragment of the Phoenix"), (Kind::Cards, "The Doctor"), (Kind::League, "Expedition Logbook"), (Kind::Uniques, "Headhunter"),
     (Kind::Gems, "Enlighten Support"), (Kind::Maps, "Map"), (Kind::Jewels, "Large Cluster Jewel"), (Kind::Flasks, "Divine Life Flask"), (Kind::Special, ""),
 ];
-pub fn page_label(kind: Kind) -> &'static str { if kind == Kind::Special { "Special gear" } else { names::short_name(kind) } }
+pub fn page_label(kind: Kind) -> &'static str { if kind == Kind::Special { "Special Gear" } else { names::short_name(kind) } }
 /// A section this game shows (sectionInGame). Today's Always on page doesn't
 /// ask, and lists both games' sections in each.
 pub fn in_game(cat: Cat, poe2: bool) -> bool {

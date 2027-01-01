@@ -18,7 +18,7 @@ impl Reward {
     pub fn key(self) -> &'static str { ["rarity", "pack", "magicRare", "effect", "waystones"][self as usize] }
     pub fn of(key: &str) -> Option<Reward> { Reward::ALL.into_iter().find(|r| r.key() == key) }
     /// As the tooltip says it: "15% more Waystones found".
-    pub fn word(self) -> &'static str { ["Item Rarity", "Pack Size", "Monster Rarity", "Monster Effectiveness", "Waystones found"][self as usize] }
+    pub fn word(self) -> &'static str { ["Item Rarity", "Pack Size", "Monster Rarity", "Monster Effectiveness", "Waystones Found"][self as usize] }
     pub fn from(self, m: &Family) -> f64 { m.reward(self.key()).unwrap_or(0.) }
 }
 /// What a waystone or tablet says besides its mods, with every tablet's implicit.

@@ -16,8 +16,8 @@ impl Kind {
     /// Its id, its heading and what finds it in the stash.
     fn words(self) -> (&'static str, &'static str, Option<&'static str>) {
         match self {
-            Kind::Rune => ("rune", "Runes", Some("Rune")), Kind::Core => ("core", "Soul cores", Some("Soul Core")), Kind::Idol => ("idol", "Idols", Some("Idol")), Kind::Legacy => ("legacy", "Legacies", Some("Legacy of")),
-            Kind::Eye => ("eye", "Abyssal eyes", Some("Rune")), Kind::Other => ("other", "Other socketables", None), Kind::All => ("all", "Socketables", None),
+            Kind::Rune => ("rune", "Runes", Some("Rune")), Kind::Core => ("core", "Soul Cores", Some("Soul Core")), Kind::Idol => ("idol", "Idols", Some("Idol")), Kind::Legacy => ("legacy", "Legacies", Some("Legacy of")),
+            Kind::Eye => ("eye", "Abyssal Eyes", Some("Rune")), Kind::Other => ("other", "Other Socketables", None), Kind::All => ("all", "Socketables", None),
         }
     }
 }
@@ -29,9 +29,9 @@ const KINDS: [(Kind, &[&str]); 6] = [
 struct Slot { label: &'static str, words: &'static [&'static str], classes: &'static [&'static str] }
 const fn s(label: &'static str, words: &'static [&'static str], classes: &'static [&'static str]) -> Slot { Slot { label, words, classes } }
 const SLOTS: [Slot; 20] = [
-    s("Helmets", &["helmet", "helmets", "helm"], &["Helmet"]), s("Body armours", &["body", "chest"], &["Body Armour"]), s("Boots", &["boots", "boot"], &["Boots"]), s("Gloves", &["gloves", "glove"], &["Gloves"]),
+    s("Helmets", &["helmet", "helmets", "helm"], &["Helmet"]), s("Body Armours", &["body", "chest"], &["Body Armour"]), s("Boots", &["boots", "boot"], &["Boots"]), s("Gloves", &["gloves", "glove"], &["Gloves"]),
     s("Shields", &["shield", "shields"], &["Shield"]), s("Bucklers", &["buckler", "bucklers"], &["Buckler"]), s("Foci", &["focus", "foci"], &["Focus"]), s("Armour", &["armour", "armor"], &ARMOUR),
-    s("Martial weapons", &["weapon", "weapons", "martial"], &MARTIAL), s("Bows", &["bow", "bows"], &["Bow"]), s("Crossbows", &["crossbow", "crossbows"], &["Crossbow"]), s("Spears", &["spear", "spears"], &["Spear"]),
+    s("Martial Weapons", &["weapon", "weapons", "martial"], &MARTIAL), s("Bows", &["bow", "bows"], &["Bow"]), s("Crossbows", &["crossbow", "crossbows"], &["Crossbow"]), s("Spears", &["spear", "spears"], &["Spear"]),
     s("Quarterstaves", &["quarterstaff", "quarterstaves", "warstaff"], &["Warstaff"]), s("Maces", &["mace", "maces"], &["One Hand Mace", "Two Hand Mace"]), s("Swords", &["sword", "swords"], &["One Hand Sword", "Two Hand Sword"]),
     s("Axes", &["axe", "axes"], &["One Hand Axe", "Two Hand Axe"]), s("Talismans", &["talisman", "talismans"], &["Talisman"]), s("Staves", &["staff", "staves"], &["Staff"]), s("Wands", &["wand", "wands"], &["Wand"]), s("Sceptres", &["sceptre", "sceptres", "scepter"], &["Sceptre"]),
 ];
@@ -92,7 +92,7 @@ fn of_kind(all: &All, kind: Kind, cx: &Cx) -> Card {
     let (id, label, stash) = kind.words();
     Card::new(format!("poe2:socketables:{id}"), "Socketables", label, format!("{} · priciest first", mine.len()), picture(mine.iter().copied()))
         .section(Section::line("Type a slot with it (\"boots runes\") for what each gives there, or a slot and a stat (\"boots life\")."))
-        .section(Section::rows(mine.iter().take(MOST).map(|s| bulk(&s.name, cx)).collect())).sections(more(mine.len(), "type a name or a slot")).actions(stash.map(|s| Action::stash("Find in stash", s)))
+        .section(Section::rows(mine.iter().take(MOST).map(|s| bulk(&s.name, cx)).collect())).sections(more(mine.len(), "type a name or a slot")).actions(stash.map(|s| Action::stash("Find in Stash", s)))
 }
 fn in_slot(all: &All, slot: &Slot, kind: Option<Kind>, rest: &[String], cx: &Cx) -> Option<Card> {
     let gives = |s: &Socketable| s.lines.iter().filter(|(on, l)| { let l = l.to_lowercase(); on.iter().any(|c| slot.classes.contains(&&**c)) && rest.iter().all(|w| l.contains(w)) }).map(|l| l.1.clone()).collect::<Vec<_>>();

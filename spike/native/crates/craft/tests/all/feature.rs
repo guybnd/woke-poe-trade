@@ -81,7 +81,7 @@ fn crafts(poe2: bool) {
     assert_eq!(*d.app.opened.lock().unwrap(), [KIND]);
     d.h.act(Do::Shown(true));
     let b = s.bench.clone().unwrap();
-    assert_eq!((b.steps.len(), b.steps[0].label.as_str(), b.action().map(|a| &*a.id)), (1, "Your item", Some("chaos")));
+    assert_eq!((b.steps.len(), b.steps[0].label.as_str(), b.action().map(|a| &*a.id)), (1, "Your Item", Some("chaos")));
     assert!(!b.held && b.can_use && b.lists.iter().any(|l| l.rows.iter().any(|r| r.of.chance.is_some())));
     let bases = s.bases.clone().unwrap();
     assert!(bases.all.len() > 300 && bases.types.len() > 3);
@@ -1127,9 +1127,9 @@ fn ways_to_get_it() {
         // Gone, or a jewel at the bench: nothing.
         assert!(ways(&woke_craft::item::CraftItem { gone: Some(woke_craft::item::Gone::Destroyed), ..(**item).clone() }, pool, &life).is_empty());
         let jewel = ways(&woke_craft::item::CraftItem { class: "Jewels".into(), ..(**item).clone() }, pool, &life);
-        assert!(!jewel.is_empty() && !jewel.iter().any(|w| w.name.starts_with("Crafting bench")));
+        assert!(!jewel.is_empty() && !jewel.iter().any(|w| w.name.starts_with("Crafting Bench")));
         // Harvest only where its type is the modifier's, and the bench with what it goes up to.
-        if !poe2 { assert!(has("harvest:with-life") && !has("harvest:with-cold") && all.iter().any(|w| w.name == "Crafting bench" && w.gives.is_some() && w.chance == Chance::Like), "{:?}", all.iter().map(|w| &w.name).collect::<Vec<_>>()) }
+        if !poe2 { assert!(has("harvest:with-life") && !has("harvest:with-cold") && all.iter().any(|w| w.name == "Crafting Bench" && w.gives.is_some() && w.chance == Chance::Like), "{:?}", all.iter().map(|w| &w.name).collect::<Vec<_>>()) }
     }
 }
 

@@ -42,10 +42,10 @@ fn spot(name: &str, cx: &App) -> Option<Bounds<Pixels>> {
 
 struct Step { title: &'static str, at: &'static [&'static str], text: &'static str }
 static STEPS: [Step; 6] = [
-    Step { title: "All loot", at: &["all"], text: "One set of step prices for everything. Open it, drag a handle, or click a step's dot to turn it off." },
-    Step { title: "Custom steps", at: &["page-steps"], text: "Under Customize, a page or section gets its own steps. They win over All loot. The undo arrow goes back to All loot." },
+    Step { title: "All Loot", at: &["all"], text: "One set of step prices for everything. Open it, drag a handle, or click a step's dot to turn it off." },
+    Step { title: "Custom Steps", at: &["page-steps"], text: "Under Customize, a page or section gets its own steps. They win over All Loot. The undo arrow goes back to All Loot." },
     Step { title: "Steps", at: &["all-steps", "all-open"], text: "Small, Normal, Decent, Big, Tink. Each is bigger and louder. Decent and up get a beam." },
-    Step { title: "Section choice", at: &["mode"], text: "By price estimate follows the step prices. Always show or Always hide sets the whole section, whatever the price." },
+    Step { title: "Section Choice", at: &["mode"], text: "By price estimate follows the step prices. Always show or Always hide sets the whole section, whatever the price." },
     Step { title: "Gear", at: &["tab-gear"], text: "Base ranks put the best bases first, in groups. Weights say which mods make a rare worth a look." },
     Step { title: "Preview", at: &["tab-preview"], text: "Sample drops with your filter. They change as you do." },
 ];
@@ -76,10 +76,10 @@ enum Show { At(Tab, &'static str), Sample }
 struct Tile { name: &'static str, text: &'static str, picture: Picture, show: Show, open: bool }
 const fn t(name: &'static str, text: &'static str, picture: Picture, show: Show) -> Tile { Tile { name, text, picture, show, open: false } }
 static TILES: [Tile; 7] = [
-    t("All loot", "One set of step prices for everything. Drag a handle; click a step's dot to turn it off.", Picture::Steps, Show::At(Tab::Loot, "all")),
-    t("Custom steps", "A page or section can have its own steps. They win over All loot until you undo them.", Picture::Steps, Show::At(Tab::Loot, "page-steps")),
+    t("All Loot", "One set of step prices for everything. Drag a handle; click a step's dot to turn it off.", Picture::Steps, Show::At(Tab::Loot, "all")),
+    t("Custom Steps", "A page or section can have its own steps. They win over All Loot until you undo them.", Picture::Steps, Show::At(Tab::Loot, "page-steps")),
     Tile { open: true, ..t("Steps", "Small to Tink: bigger, louder, a beam from Decent up.", Picture::Steps, Show::At(Tab::Loot, "all-steps")) },
-    t("Section choice", "By price estimate, Always show or Always hide, for a whole section.", Picture::Mode, Show::At(Tab::Loot, "mode")),
+    t("Section Choice", "By price estimate, Always show or Always hide, for a whole section.", Picture::Mode, Show::At(Tab::Loot, "mode")),
     t("Alt+F", "On an item in game: why it shows, and its step on keys 0 to 5. Ctrl+Z undoes.", Picture::Keys, Show::Sample),
     t("Gear", "Base ranks in groups, and the mod weights that make a rare worth a look.", Picture::None, Show::At(Tab::Gear, "page")),
     t("Preview", "Sample drops with your filter, live.", Picture::None, Show::At(Tab::Preview, "page")),
@@ -181,7 +181,7 @@ impl Tour {
             .child(div().absolute().left(px(arrow - 4.)).w(px(8.)).h(px(4.)).bg(ACCENT).map(|d| if above { d.bottom(px(-5.)) } else { d.top(px(-5.)) }))
             .child(div().flex().items_center().justify_between().gap(px(6.)).label(XS).text_color(ACCENT).child(format!("{n} of {of} · {}", step.title)).child(icon_button("tour-end", '\u{f00d}', "End the tour").on_click(cx.listener(|this, _, _, cx| this.end(cx)))))
             .child(div().mt(px(3.)).mb(px(4.)).body(XS).child(step.text))
-            .child(div().flex().justify_end().gap(px(4.)).child(ghost("tour-done").child("Got it").on_click(cx.listener(|this, _, _, cx| this.end(cx))))
+            .child(div().flex().justify_end().gap(px(4.)).child(ghost("tour-done").child("Got It").on_click(cx.listener(|this, _, _, cx| this.end(cx))))
                 .children(later.map(|i| button("tour-next").child("Next").on_click(cx.listener(move |this, _, _, cx| { if let Some(r) = &mut this.run { r.at = Some(i) } cx.notify() })))));
         Some(div().absolute().top_0().left_0().size_full()
             .child(shade(0., 0., w.width, top)).child(shade(0., b, w.width, w.height - b)).child(shade(0., top, l, b - top)).child(shade(r, top, w.width - r, b - top)).child(ring).child(card).into_any_element())
@@ -209,7 +209,7 @@ impl Tour {
         let tiles = TILES.iter().enumerate().map(|(i, t)| {
             let picture = match t.picture {
                 Picture::Steps => Some(div().children((1..=5u8).map(|s| label(STEP_NAMES[s as usize], &look::full(s, cat, c, None, None, false), 0.5, false).flex_none()))),
-                Picture::Mode => Some(div().child(control(("mode", i)).child(div().size(px(7.)).rounded_full().bg(GOLD)).child("By price estimate").child(icon('\u{f0d7}', XS)))),
+                Picture::Mode => Some(div().child(control(("mode", i)).child(div().size(px(7.)).rounded_full().bg(GOLD)).child("By Price Estimate").child(icon('\u{f0d7}', XS)))),
                 Picture::Keys => Some(div().child(keys(f.hotkey("sampleHotkey").unwrap_or("Alt + F"))).child(div().text_color(FAINT).child("then")).child(keys("Ctrl + Z"))),
                 Picture::None => None,
             };
@@ -218,11 +218,11 @@ impl Tour {
             div().flex().flex_col().w(px(250.)).gap(px(6.)).px(px(10.)).py(px(8.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
                 .child(div().body(SM).bold().text_color(ACCENT).child(t.name)).children(picture.map(|d| d.flex().flex_wrap().items_center().gap(px(3.)).min_h(px(22.)).body(XS)))
                 .child(div().flex_1().body(XS).child(t.text))
-                .when(can, |d| d.child(div().flex().child(button(("show", i)).child("Show me").on_click(cx.listener(move |this, _, w, cx| this.show(&TILES[i], w, cx))))))
+                .when(can, |d| d.child(div().flex().child(button(("show", i)).child("Show Me").on_click(cx.listener(move |this, _, w, cx| this.show(&TILES[i], w, cx))))))
         }).collect::<Vec<_>>();
         div().placed("filter-help").absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).occlude().overflow_y_scroll().px(px(12.)).pt(px(10.)).pb(px(12.)).bg(woke_ui::theme::POPUP).border_t_1().border_color(ACCENT).text_color(FG)
-            .child(div().flex().items_center().gap(px(6.)).mb(px(10.)).child(div().label(LG).text_color(ACCENT).child("How the filter works")).child(div().flex_1())
-                .child(button("replay").child(icon('\u{f01e}', XS)).child(div().pl(px(5.)).child("Replay tour")).on_click(cx.listener(|this, _, _, cx| this.replay(cx))))
+            .child(div().flex().items_center().gap(px(6.)).mb(px(10.)).child(div().label(LG).text_color(ACCENT).child("How the Filter Works")).child(div().flex_1())
+                .child(button("replay").child(icon('\u{f01e}', XS)).child(div().pl(px(5.)).child("Replay Tour")).on_click(cx.listener(|this, _, _, cx| this.replay(cx))))
                 .child(ghost("help-close").child("Close").on_click(cx.listener(|this, _, _, cx| this.toggle_help(cx))))
                 .child(icon_button("help-x", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| this.toggle_help(cx)))))
             .child(div().flex().flex_wrap().gap(px(8.)).children(tiles)).into_any_element()
@@ -230,7 +230,7 @@ impl Tour {
     /// The "?" of the title bar.
     pub fn button(&self, cx: &mut Context<Self>) -> AnyElement {
         let lit = self.lit(cx);
-        div().placed("how").relative().child(mark("help")).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).border_1().body(SM).cursor_pointer().child("?").tooltip(tip("How the filter works"))
+        div().placed("how").relative().child(mark("help")).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).border_1().body(SM).cursor_pointer().child("?").tooltip(tip("How the Filter Works"))
             .border_color(if lit || self.help { ACCENT } else { LINE_STRONG }).text_color(if lit || self.help { ACCENT } else { DIM }).hover(|s| s.text_color(FG))
             .when(lit, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT_SOFT, false)])).on_click(cx.listener(|this, _, _, cx| this.toggle_help(cx))).into_any_element()
     }

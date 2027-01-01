@@ -195,7 +195,7 @@ impl SetupWindow {
         let mine = (!picked.is_empty() && !logs.iter().any(|l| l["path"] == *picked)).then(|| json!({ "path": picked, "mine": true }));
         for (i, l) in logs.iter().chain(&mine).enumerate() {
             let path = l["path"].as_str().unwrap_or("").to_string();
-            let source = match l["source"].as_str() { Some("running") => "Running now", Some("standalone") => "Standalone client", Some("steam") => "Steam", _ => "Found on disk" };
+            let source = match l["source"].as_str() { Some("running") => "Running now", Some("standalone") => "Standalone Client", Some("steam") => "Steam", _ => "Found on disk" };
             let under = if l["mine"] == true { "Picked by you".into() } else { format!("{source} · written {}", says::ago(&l["modified"], &now.docs.facts)) };
             list = list.child(row(i + 1, path.clone(), div().mono(MD).truncate().child(path).into_any_element(), under.into()));
         }
@@ -205,13 +205,13 @@ impl SetupWindow {
         let searching = now.searching(poe2);
         out.push(div().flex().gap(px(8.)).child(signed("browse", '\u{f07c}', "Browse…").on_click(cx.listener(|this, _, _, cx| {
             let rows = this.rows[usize::from(this.poe2)].clone();
-            rows.update(cx, |s, _| s.browse(&Cell { key: "log".into(), tool: None }, &pages::game_log(), &"Game log".into(), Some(&["txt"]), "", "setup-browse-log"));
-        }))).child(ghost("again").children(word(|| "Search again")).child(icon('\u{f021}', XS)).child("Search again").when(searching, |b| b.opacity(0.45).cursor_default()).when(!searching, |b| b.on_click(cx.listener(|this, _, _, _| this.find_logs())))).into_any_element());
+            rows.update(cx, |s, _| s.browse(&Cell { key: "log".into(), tool: None }, &pages::game_log(), &"Game Log".into(), Some(&["txt"]), "", "setup-browse-log"));
+        }))).child(ghost("again").children(word(|| "Search Again")).child(icon('\u{f021}', XS)).child("Search Again").when(searching, |b| b.opacity(0.45).cursor_default()).when(!searching, |b| b.on_click(cx.listener(|this, _, _, _| this.find_logs())))).into_any_element());
         out
     }
     fn pick_log(&mut self, path: &str, cx: &mut Context<Self>) {
         let to = if path.is_empty() { Value::Null } else { path.into() };
-        self.rows[usize::from(self.poe2)].update(cx, |s, cx| s.put(&Cell { key: "log".into(), tool: None }, &pages::game_log(), to, "Game log".into(), false, cx));
+        self.rows[usize::from(self.poe2)].update(cx, |s, cx| s.put(&Cell { key: "log".into(), tool: None }, &pages::game_log(), to, "Game Log".into(), false, cx));
         cx.notify();
     }
     fn league(&self, now: &Now, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -222,7 +222,7 @@ impl SetupWindow {
             let of = &now.docs.facts["leaguesOf"][GAMES[usize::from(poe2)]];
             out.push(if of["failed"] == true {
                 boxed().flex().flex_wrap().items_center().gap(px(8.)).px(px(12.)).py(px(8.)).child(icon('\u{f071}', SM).text_color(DOWN)).child("Couldn't load leagues")
-                    .child(small(SharedString::from(format!("try-{}", GAMES[usize::from(poe2)])), "Try again").on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Leagues(poe2))))).into_any_element()
+                    .child(small(SharedString::from(format!("try-{}", GAMES[usize::from(poe2)])), "Try Again").on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Leagues(poe2))))).into_any_element()
             } else if of["ids"].is_array() { self.drawn(poe2, "league", &self.pages[usize::from(poe2)][0], w, cx).into_any_element() } else { says_("Loading leagues…", DIM) });
         }
         out.push(says_("Set the game to English: price checks and the tools that read its log need it.", FAINT));
@@ -269,7 +269,7 @@ impl Render for SetupWindow {
                 out.push(self.drawn(self.poe2, "tools", &self.pages[usize::from(self.poe2)][1], w, cx).mx(px(-26.)).into_any_element());
                 out
             }
-            3 => vec![head("Updates and problems"), if now.docs.app["game"].is_string() { self.drawn(self.poe2, "updates", &self.updates, w, cx).into_any_element() } else { says_("Loading…", DIM) }],
+            3 => vec![head("Updates and Problems"), if now.docs.app["game"].is_string() { self.drawn(self.poe2, "updates", &self.updates, w, cx).into_any_element() } else { says_("Loading…", DIM) }],
             _ => self.ready(&now),
         };
         let last = self.step == STEPS.len() - 1;

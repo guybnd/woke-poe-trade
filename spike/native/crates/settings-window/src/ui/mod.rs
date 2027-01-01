@@ -153,7 +153,7 @@ impl SettingsWindow {
         let told = feature.state().and_then(|s| s.note.as_ref().map(|n| n.0)).unwrap_or(0);
         let mut rings = feature.watch();
         cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
-        let typed = cx.new(|cx| Field::new("Search settings", w, cx));
+        let typed = cx.new(|cx| Field::new("Search Settings", w, cx));
         cx.subscribe_in(&typed, w, |this, _, e, w, cx| match e {
             FieldEvent::Changed => { this.lit = 0; this.scroll.set_offset(point(px(0.), px(0.))); cx.notify() }
             FieldEvent::Submit => { let hits = this.hits(cx); if let Some(h) = hits.get(this.lit) { this.go_to(h, w, cx) } }
@@ -345,9 +345,9 @@ impl SettingsWindow {
             let s = &docs.settings;
             let mut uses = vec![];
             if needs("poll") || needs("prices") { uses.push(Use { label: "League", value: of(if poe2 { &s["woke"]["poe2"]["leagueId"] } else { &s["leagueId"] }), page: "game", warn: false }) }
-            if needs("account") { let a = of(&s["accountName"]).or_else(|| Some(pages::signed_name(&docs.facts).to_string()).filter(|n| !n.is_empty())); uses.push(Use { label: "Account name", warn: a.is_none(), value: a.or(Some("not set".into())), page: "game" }) }
-            if needs("log") { uses.push(Use { label: "Game log", value: Some(if of(if poe2 { &s["woke"]["poe2"]["clientLog"] } else { &s["clientLog"] }).is_some() { "set" } else { "automatic" }.into()), page: "game", warn: false }) }
-            if needs("ocr") { uses.push(Use { label: "Screen reading", value: None, page: "screen", warn: false }) }
+            if needs("account") { let a = of(&s["accountName"]).or_else(|| Some(pages::signed_name(&docs.facts).to_string()).filter(|n| !n.is_empty())); uses.push(Use { label: "Account Name", warn: a.is_none(), value: a.or(Some("not set".into())), page: "game" }) }
+            if needs("log") { uses.push(Use { label: "Game Log", value: Some(if of(if poe2 { &s["woke"]["poe2"]["clientLog"] } else { &s["clientLog"] }).is_some() { "set" } else { "automatic" }.into()), page: "game", warn: false }) }
+            if needs("ocr") { uses.push(Use { label: "Screen Reading", value: None, page: "screen", warn: false }) }
             if needs("hotkeys") { uses.push(Use { label: "Hotkeys", value: None, page: "hotkeys", warn: false }) }
             out.push(Block { cell: Cell { key: "on".into(), tool: None }, title: "".into(), what: What::Switches(rows.expect("just made"), uses) });
         }
@@ -395,7 +395,7 @@ impl SettingsWindow {
             }
         }
         let quit = self.feature.clone();
-        rows.push(div().placed("quit").flex_none().mt(px(16.)).mb(px(12.)).mx(px(16.)).body(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(DOWN)).children(word(|| "Quit the app")).child("Quit the app").on_click(move |_, _, _| quit.act(Ask::Ask("app-quit", Value::Null))).into_any_element());
+        rows.push(div().placed("quit").flex_none().mt(px(16.)).mb(px(12.)).mx(px(16.)).body(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(DOWN)).children(word(|| "Quit the App")).child("Quit the App").on_click(move |_, _, _| quit.act(Ask::Ask("app-quit", Value::Null))).into_any_element());
         let (field, focused) = (self.typed.clone(), self.typed.read(cx).is_focused(w));
         let typed = !self.typed.read(cx).text().is_empty();
         let find = well(focused).flex().flex_none().items_center().gap(px(8.)).m(px(8.)).mb(px(4.)).h(woke_ui::look::tall(32.)).px(px(8.)).when(focused || typed, |d| d.border_color(c(0xa8834c)))
@@ -414,7 +414,7 @@ impl SettingsWindow {
             .when(p.id == "hotkeys" && problems > 0, |d| d.child(div().id("problems").flex_none().px(px(6.)).rounded_full().bg(DOWN).num(XS).text_color(c(0xffffff)).child(problems.to_string()).tooltip(tip(format!("{problems} hotkey problem{}", if problems > 1 { "s" } else { "" })))))
             .when(!of.is_empty(), |d| d.child(div().placed(SharedString::from(format!("switch-{}", p.id))).flex_none().w(woke_ui::look::wide(32.)).text_center().label(XS).line_height(woke_ui::look::tall(17.)).border_1().rounded(px(2.)).reach()
                 .map(|d| if off { d.bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(c(0x6f5a43)) } else { d.bg(CHIP_ON).border_color(FRAME_HI).text_color(GOLD_HI) }).hover(|s| s.border_color(FRAME_LIT))
-                .child(if off { "Off" } else { "On" }).tooltip(tip(format!("{} {}", if off { "Turn on" } else { "Turn off" }, p.name)))
+                .child(if off { "Off" } else { "On" }).tooltip(tip(format!("{} {}", if off { "Turn on" } else { "Turn Off" }, p.name)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     let ids: Vec<&str> = of.iter().map(|m| m.id.as_str()).collect();

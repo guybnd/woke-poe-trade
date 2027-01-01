@@ -61,12 +61,12 @@ impl Panel {
     /// The type searched, in the place of the name.
     pub(crate) fn tablet_kind(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = self.maps.tablet_facts.as_ref()?;
-        let name = |k: Option<usize>| k.map_or("Any type", |k| tablet::TYPES[k].0);
+        let name = |k: Option<usize>| k.map_or("Any Type", |k| tablet::TYPES[k].0);
         let kind = f.kind;
         let menu = || div().placed("tablet-types").border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED).py(px(2.))
             .shuts_beside(cx, |this, _| { let open = this.maps.kinds_open; this.maps.shut_lists(); open })
             .children(std::iter::once(None).chain((0..tablet::TYPES.len()).map(Some)).enumerate().map(|(i, k)| {
-                let word = k.map_or("Any type", tablet::short);
+                let word = k.map_or("Any Type", tablet::short);
                 div().seen(("tablet-type", i)).flex().items_center().gap(px(6.)).h(look::tall(24.)).px(px(8.)).text_size(MD).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).when(k == kind, |d| d.bg(ACCENT_SOFT).text_color(ACCENT))
                     .child(match icon_of(k) { Some(n) => self.orb(n, 18.), None => div().flex_none().w(px(18.)).into_any_element() }).child(word)
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_type(k, cx)))
@@ -80,7 +80,7 @@ impl Panel {
     pub(crate) fn tablet_chips(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out = vec![];
         if let Some((least, on)) = self.maps.tablet_facts.as_ref().and_then(|f| f.uses) {
-            out.push(chip("tablet-uses", on).debug_selector(|| "tablet-uses".into()).relative().children(super::flash::mark("uses-box")).tooltip(tip("Only tablets with this many uses left or more\n[[Scroll]] to change it")).child(format!("{}+ uses left", num(least)))
+            out.push(chip("tablet-uses", on).debug_selector(|| "tablet-uses".into()).relative().children(super::flash::mark("uses-box")).tooltip(tip("Only tablets with this many uses left or more\n[[Scroll]] to change it")).child(format!("{}+ Uses Left", num(least)))
                 .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| this.wheel(NumberBox::Head(Num::Uses, false), e, cx)))
                 .on_click(cx.listener(|this, _, _, cx| this.switch_num(Num::Uses, cx))).into_any_element());
         }
@@ -92,7 +92,7 @@ impl Panel {
     pub(crate) fn tablet_board(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = self.maps.tablet_facts.clone()?;
         let mut zone = zone().seen("tablet-board").gap(px(7.)).p(px(8.)).child(self.tablet_saved(&f, window, cx));
-        for (words, id, lines) in [("On this tablet", "tablet-own", &f.own), ("Added", "tablet-added", &f.added)] {
+        for (words, id, lines) in [("On This Tablet", "tablet-own", &f.own), ("Added", "tablet-added", &f.added)] {
             if lines.is_empty() { continue }
             let rows: Vec<AnyElement> = lines.iter().map(|l| self.tablet_line(l, window, cx)).collect();
             zone = zone.child(div().seen(id).flex().flex_col().gap(px(3.)).child(div().flex().items_end().justify_between().pr(px(24.)).child(heading(words, GOLD)).child(three_names())).children(rows));
@@ -130,7 +130,7 @@ impl Panel {
             let save = part("save-tablet".into()).border_dashed().children(icon_of(f.kind).map(|n| self.orb(n, 18.)).filter(|_| new.is_some()));
             row = row.child(match new {
                 Some(n) => save.child(n),
-                None => save.cursor_pointer().hover(|s| s.text_color(FG).bg(CHIP_GROUND)).tooltip(tip("Save the type, the uses and every mod, also those that are off")).child(icon('\u{2b}', px(10.)).text_color(GOLD)).child("Save this search")
+                None => save.cursor_pointer().hover(|s| s.text_color(FG).bg(CHIP_GROUND)).tooltip(tip("Save the type, the uses and every mod, also those that are off")).child(icon('\u{2b}', px(10.)).text_color(GOLD)).child("Save This Search")
                     .on_click(cx.listener(|this, _, w, cx| this.name_tablet(None, w, cx))),
             });
         }
@@ -203,7 +203,7 @@ impl Panel {
         let on = now == Rating::Good;
         div().seen(("high-value", id)).flex_none().px(px(5.)).border_1().rounded(px(2.)).text_size(XS).line_height(px(14.)).whitespace_nowrap().cursor_pointer()
             .map(|d| if on { d.border_color(GOLD_FADE).text_color(GOLD_HI) } else { d.absolute().top_0().right_0().bg(RAISED).border_color(LINE_STRONG).text_color(DIM).opacity(0.).group_hover("tablet-mod", |s| s.opacity(1.)).hover(|s| s.text_color(FG)) })
-            .tooltip(tip(if on { "Starts in the search on every tablet you check\n[[Click]] to stop that" } else { "Start in the search on every tablet you check" })).child("High value")
+            .tooltip(tip(if on { "Starts in the search on every tablet you check\n[[Click]] to stop that" } else { "Start in the search on every tablet you check" })).child("High Value")
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.rate(&Rated::Poe2(tablet::TAB, key.clone()), if on { Rating::Ok } else { Rating::Good }, cx) }))
             .into_any_element()
     }
@@ -214,7 +214,7 @@ impl Panel {
         let keeps = self.keeps();
         let tint = match now { Want::Must => Some(UP), Want::Some => Some(ACCENT), Want::Never => Some(DOWN), Want::Off => None };
         let edge = match rating { Rating::Deadly => DOWN, Rating::Warn => WARN, _ => LINE_STRONG };
-        let head = match prefix { Some(true) => "Prefix", Some(false) => "Suffix", None => "Tablet mod" };
+        let head = match prefix { Some(true) => "Prefix", Some(false) => "Suffix", None => "Tablet Mod" };
         let mut notes = vec!["[[Click]] Must, Any, Never, off".to_owned()];
         if keeps && key.is_some() { notes.push(if rating == Rating::Ok { "[[Right-click]] to rate it".into() } else { format!("Rated {}\n[[Right-click]] to change it", rating_word(rating)) }) }
         let rated = key.clone().filter(|_| keeps);
@@ -263,7 +263,7 @@ impl Panel {
             (0, n) => return words(format!("Shows tablets with all {n} Must mods.")),
             _ => {}
         }
-        let first = match f.must { 0 => "Tablet needs".to_owned(), n => format!("{} and at least", count(n, "Must mod", "Must mods")) };
+        let first = match f.must { 0 => "Tablet Needs".to_owned(), n => format!("{} and at least", count(n, "Must Mod", "Must Mods")) };
         div().seen("tablet-need").flex().items_center().gap(px(6.)).text_size(MD).child(first)
             .child(segment().placed("tablet-count").children((1..=f.room.max(1)).map(|n| div().seen(("tablet-count", n)).px(px(8.)).py(px(1.)).num(SM).cursor_pointer().when(n > 1, |d| d.border_l_1().border_color(LINE))
                 .map(|d| if n == f.need { d.bg(ACCENT_SOFT).text_color(FG) } else { d.text_color(DIM).hover(|s| s.text_color(FG)) }).child(n.to_string())
@@ -273,7 +273,7 @@ impl Panel {
                     let y: f32 = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
                     if y != 0. { this.tablet_step(false, cx, |s, at, _| s.step_need(at, y > 0.)) }
                 })))
-            .child(format!("of {}", count(f.some, "Any mod", "Any mods"))).into_any_element()
+            .child(format!("of {}", count(f.some, "Any Mod", "Any Mods"))).into_any_element()
     }
 
     // ---- the list ----

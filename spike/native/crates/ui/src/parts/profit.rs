@@ -29,9 +29,9 @@ pub struct Profit {
 }
 impl Profit {
     /// One whose number is a price poe.ninja gives.
-    pub fn priced(out: bool, mine: bool) -> Profit { Profit { out, mine, edits: true, leaves: true, removes: false, words: (if mine { "Change my price…" } else { "Set my price…" }, "Back to poe.ninja's price") } }
+    pub fn priced(out: bool, mine: bool) -> Profit { Profit { out, mine, edits: true, leaves: true, removes: false, words: (if mine { "Change My Price…" } else { "Set My Price…" }, "Back to poe.ninja's price") } }
     /// One read from the game: how many of it, and its price.
-    pub fn read(out: bool, mine: bool) -> Profit { Profit { removes: true, words: ("Edit how many and the price", "Back to as read"), ..Profit::priced(out, mine) } }
+    pub fn read(out: bool, mine: bool) -> Profit { Profit { removes: true, words: ("Edit How Many and the Price", "Back to as Read"), ..Profit::priced(out, mine) } }
 
     /// What its menu offers now, in order.
     pub fn asks(self) -> Vec<Ask> {
@@ -40,7 +40,7 @@ impl Profit {
     pub fn menu(self, act: &On<Ask>) -> Vec<Entry> {
         self.asks().into_iter().map(|a| {
             let act = act.clone();
-            let (words, sign) = match a { Ask::Edit => (self.words.0, '\u{f304}'), Ask::Reset => (self.words.1, '\u{f0e2}'), Ask::Out(true) => ("Leave out", '\u{f05e}'), Ask::Out(false) => ("Count it again", '\u{f0e2}'), Ask::Remove => ("Remove", '\u{f1f8}') };
+            let (words, sign) = match a { Ask::Edit => (self.words.0, '\u{f304}'), Ask::Reset => (self.words.1, '\u{f0e2}'), Ask::Out(true) => ("Leave Out", '\u{f05e}'), Ask::Out(false) => ("Count It Again", '\u{f0e2}'), Ask::Remove => ("Remove", '\u{f1f8}') };
             let l = line(words, on(move |(), w: &mut Window, cx: &mut App| act(a, w, cx))).sign(sign);
             if a == Ask::Remove { l.ink(DOWN) } else { l }.into()
         }).collect()
@@ -72,7 +72,7 @@ impl Profit {
         let rest = self.asks().iter().any(|a| !matches!(a, Ask::Out(_)));
         div().absolute().right_0().top_0().bottom_0().flex().items_center().invisible().group_hover(id.into(), |s| s.visible()).child(
             div().flex().items_center().gap(px(6.)).pl(px(6.)).pr(px(4.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).shadow(vec![shadow(-10., 0., 8., 2., PANEL_SOLID, false), shadow(0., 0., 0., 1., LINE, false)])
-                .children(self.leaves.then(|| if self.out { button("back", '\u{f0e2}', "Count it again") } else { button("leave", '\u{f05e}', "Leave out: it stops counting") }.on_click(move |_, w, cx| { cx.stop_propagation(); leave(Ask::Out(!self.out), w, cx) })))
+                .children(self.leaves.then(|| if self.out { button("back", '\u{f0e2}', "Count It Again") } else { button("leave", '\u{f05e}', "Leave out: it stops counting") }.on_click(move |_, w, cx| { cx.stop_propagation(); leave(Ask::Out(!self.out), w, cx) })))
                 .children(rest.then(|| button("more", '\u{f141}', "More").on_click(move |e: &ClickEvent, w, cx| { cx.stop_propagation(); item::menu(&of, self.menu(&more), e.position(), &popups, w, cx) }))))
     }
     /// Its number: a click opens the box for your own, which is gold with a pin. Left out it is struck.

@@ -84,7 +84,7 @@ pub fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -
     wait(3000);
     shot("tool");
     let tool = spot();
-    say("The Regex library opens from All tools", shown.is_some() && tool != shaded && !front(), format!("{} browser processes", tree(app).len() - alone));
+    say("The Regex Library opens from All tools", shown.is_some() && tool != shaded && !front(), format!("{} browser processes", tree(app).len() - alone));
     click(sw * 3 / 4, sh * 3 / 4);
     wait(500);
     shot("tool-away");

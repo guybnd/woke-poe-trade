@@ -192,7 +192,7 @@ impl SearchBox {
         };
         let fetch = (waiting == 0 && n > 0).then(|| {
             let what = if stale.is_some() { "Refresh" } else { "Fetch" };
-            button("fetch").child(if n == 1 { format!("{what} price") } else { format!("{what} {n} prices") })
+            button("fetch").child(if n == 1 { format!("{what} Price") } else { format!("{what} {n} Prices") })
                 .tooltip(tip(if n == 1 { "One search on the trade site".into() } else { format!("{n} searches on the trade site, about {} seconds", n * 10) }))
                 // The last asked for is looked up first.
                 .on_click(cx.listener(move |_, _, _, cx| for k in due.iter().rev() { cx.emit(Event::Unid(k.clone())) }))

@@ -131,8 +131,8 @@ impl MarketWindow {
         follow(&feature, cx);
         follow(&saved, cx);
         want_patches(cx);
-        let find = cx.new(|cx| Field::new("Search every price", w, cx));
-        let filter = cx.new(|cx| Field::new("Filter prices", w, cx));
+        let find = cx.new(|cx| Field::new("Search Every Price", w, cx));
+        let filter = cx.new(|cx| Field::new("Filter Prices", w, cx));
         let _heard = [cx.subscribe(&find, |this, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) { this.typed(cx) }), cx.subscribe(&filter, |this, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) { this.shelf.top(); cx.notify() })];
         MarketWindow {
             at, feature, saved, focus: cx.focus_handle(), find, filter, list: Table::new(), shelf: Table::new(), side: ScrollHandle::new(), editor: None,
@@ -164,10 +164,10 @@ impl MarketWindow {
     // ---- shared by the tabs ----
 
     pub(super) fn orb_art(&self) -> AnyElement { item_picture(if self.at.poe2 { "/images/poe2/divine.png" } else { "/images/divine.png" }, 28.) }
-    pub(super) fn no_league(&self) -> AnyElement { div().placed("no-league").flex_none().child(empty_with(Some(self.orb_art()), "No league picked", vec![self.button("pick-league", '\u{f013}', "Pick a league", Do::Settings("Game & league", "League")).into_any_element()])).into_any_element() }
+    pub(super) fn no_league(&self) -> AnyElement { div().placed("no-league").flex_none().child(empty_with(Some(self.orb_art()), "No league picked", vec![self.button("pick-league", '\u{f013}', "Pick a League", Do::Settings("Game & League", "League")).into_any_element()])).into_any_element() }
     pub(super) fn no_prices(&self, words: &'static str, again: &'static str) -> AnyElement { div().placed("no-prices").flex_none().child(empty_with(Some(self.orb_art()), words, vec![self.button("again", '\u{f01e}', again, Do::Again).into_any_element()])).into_any_element() }
     /// While there are no prices: they're on their way, or they aren't.
-    fn waiting(&self, s: &Shown, rows: usize) -> AnyElement { if s.late { self.no_prices("No poe.ninja prices yet", "Try again") } else { skeleton("load", rows).into_any_element() } }
+    fn waiting(&self, s: &Shown, rows: usize) -> AnyElement { if s.late { self.no_prices("No poe.ninja prices yet", "Try Again") } else { skeleton("load", rows).into_any_element() } }
 
     // ---- what is watched ----
 
@@ -248,8 +248,8 @@ impl MarketWindow {
         let (f, me) = (self.feature.clone(), cx.weak_entity());
         move || {
             let (alert, only) = ((me.clone(), of.clone()), (me.clone(), of.clone()));
-            let alert = entry("Set price alert…", on(move |(), w: &mut Window, cx: &mut App| { let _ = alert.0.update(cx, |this, cx| { this.look_for("", cx); this.turn(Tab::Watchlist, cx); this.edit(alert.1.clone(), w, cx) }); })).sign('\u{f0f3}');
-            let only = entry("Show only this category", on(move |(), _: &mut Window, cx: &mut App| { let _ = only.0.update(cx, |this, cx| { this.look_for("", cx); this.turn(Tab::Movers, cx); this.feature.act(Do::Kind(Some(only.1.0.clone()))) }); })).sign('\u{f0b0}');
+            let alert = entry("Set Price Alert…", on(move |(), w: &mut Window, cx: &mut App| { let _ = alert.0.update(cx, |this, cx| { this.look_for("", cx); this.turn(Tab::Watchlist, cx); this.edit(alert.1.clone(), w, cx) }); })).sign('\u{f0f3}');
+            let only = entry("Show Only This Category", on(move |(), _: &mut Window, cx: &mut App| { let _ = only.0.update(cx, |this, cx| { this.look_for("", cx); this.turn(Tab::Movers, cx); this.feature.act(Do::Kind(Some(only.1.0.clone()))) }); })).sign('\u{f0b0}');
             f.state().is_some_and(|s| is_watched(&s, &of)).then(|| alert.into()).into_iter().chain([only.into()]).collect()
         }
     }
@@ -285,7 +285,7 @@ impl MarketWindow {
                     let old = Rates { exalt: s.then.as_ref().and_then(|t| t.exalt).or(s.rates.exalt), ..s.rates };
                     let name = if *sub { line(i.variant.to_string(), FG).into_any_element() } else { with_art(&i.kind, &i.name, &i.variant).into_any_element() };
                     names(l.cells([
-                        star(of, lit, if lit { "Remove from watchlist" } else { "Add to watchlist" }, "W"), name,
+                        star(of, lit, if lit { "Remove from Watchlist" } else { "Add to Watchlist" }, "W"), name,
                         price_as("then", then.map(|t| in_row(&old, &i.name, t, i.chaos)), None, s.poe2).text_color(DIM).into_any_element(),
                         price_as("now", Some(in_row(&s.rates, &i.name, i.chaos, i.chaos)), thin_mark(i.gaps, i.vol, s.poe2).map(|t| t.text()), s.poe2).into_any_element(),
                         delta(*change).into_any_element(),
@@ -296,7 +296,7 @@ impl MarketWindow {
                     let live = s.now.as_ref().and_then(|n| n.list.find(x.key()));
                     let shut = { let (me, of) = (me.clone(), key(r)); move |_: &gpui::ClickEvent, w: &mut Window, cx: &mut App| { cx.stop_propagation(); let _ = me.update(cx, |this, cx| if this.editor.as_ref().is_some_and(|e| e.of == of) { this.editor = None; cx.notify() } else { this.edit(of.clone(), w, cx) }); } };
                     names(l.cells([
-                        star(key(r), true, "Remove from watchlist", "Del"), with_art(&x.kind, &x.name, &x.variant).into_any_element(),
+                        star(key(r), true, "Remove from Watchlist", "Del"), with_art(&x.kind, &x.name, &x.variant).into_any_element(),
                         alert_chips(r, &s).folds(matches!(all.get(l.i + 1), Some(Entry_::Editor))).on_click(shut).into_any_element(),
                         div().w_full().h(px(20.)).children(spark(r, &s)).into_any_element(),
                         price_as("now", r.now.map(|c| s.rates.format(c, Show::Auto, x.name == "Exalted Orb")), live.and_then(|i| thin_mark(i.gaps, i.vol, s.poe2)).map(|t| t.text()), s.poe2).into_any_element(),
@@ -325,8 +325,8 @@ impl MarketWindow {
             Some(Why::History) => vec![div().placed("no-history").flex_none().child(empty_with(Some(self.orb_art()), format!("Not enough history for {period}"), (s.picks.period != Period::D7).then(|| self.button("week", '\u{f201}', "Show 7d", Do::Period(Period::D7)).into_any_element()).into_iter().collect()))
                 .tooltip(tip(format!("Not enough history yet for {period}. Keep the app running and check back later."))).into_any_element()],
             Some(Why::Filters) => {
-                let clear = s.picks.filtered().then(|| self.button("clear-filters", '\u{f00d}', "Clear filters", Do::ClearFilters).into_any_element());
-                let least = (s.picks.least > LEAST).then(|| self.button("least", '\u{f013}', "Min price", Do::Settings("market", "Lowest price in Movers")).tooltip(tip("The lowest price Movers shows is set in Settings")).into_any_element());
+                let clear = s.picks.filtered().then(|| self.button("clear-filters", '\u{f00d}', "Clear Filters", Do::ClearFilters).into_any_element());
+                let least = (s.picks.least > LEAST).then(|| self.button("least", '\u{f013}', "Min Price", Do::Settings("market", "Lowest price in Movers")).tooltip(tip("The lowest price Movers shows is set in Settings")).into_any_element());
                 vec![div().placed("no-movers").flex_none().child(empty_with(Some(big_sign('\u{f0b0}')), "No items match these filters", clear.into_iter().chain(least).collect())).into_any_element()]
             }
             None => { let all = self.entries(s, w, cx); self.table(s, all, w, cx) }
@@ -357,13 +357,13 @@ impl MarketWindow {
                 let mut kinds: Vec<Arc<str>> = s.now.iter().flat_map(|n| n.list.items.iter().map(|i| i.kind.clone())).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
                 // One the prices don't have now is still what is picked.
                 if let Some(k) = &p.kind && !kinds.iter().any(|x| **x == **k) { kinds.push(k.as_str().into()) }
-                let all = std::iter::once((None, "All categories".into())).chain(kinds.iter().map(|k| (Some(k.to_string()), k.to_string().into()))).collect();
+                let all = std::iter::once((None, "All Categories".into())).chain(kinds.iter().map(|k| (Some(k.to_string()), k.to_string().into()))).collect();
                 d = d.child(choose("category", &p.kind, all, &self.at.popups, self.ask(Do::Kind)).max_w(px(176.)));
             }
             d = d.child(corrupted_button("corrupted", p.corrupted, s.poe2, self.ask(Do::Corrupted)));
             if !searching {
                 let (set, thin) = (self.ask(Do::Thin), p.thin);
-                d = d.child(chip_button("skip-thin", !thin).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip(skip_thin_title(s.poe2))).on_click(move |_, w, cx| set(!thin, w, cx)));
+                d = d.child(chip_button("skip-thin", !thin).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip Low Confidence").tooltip(tip(skip_thin_title(s.poe2))).on_click(move |_, w, cx| set(!thin, w, cx)));
             }
         }
         d.into_any_element()
@@ -508,7 +508,7 @@ impl Tool for MarketIcon {
     fn look(&self, w: &World) -> Look {
         let s = self.state(w);
         let unseen = s.as_ref().map_or(0, |s| s.unseen);
-        let menu = vec![Choice { disabled: unseen == 0, ..Choice::new("Mark alerts as seen", "fas fa-check-double", "seen") }];
+        let menu = vec![Choice { disabled: unseen == 0, ..Choice::new("Mark Alerts as Seen", "fas fa-check-double", "seen") }];
         Look { wm_id: Some(w.window(KIND)), badge: (unseen > 0).then(|| unseen.to_string()), tone: IconTone::Down, wake: unseen as u32, card_width: 320., menu, ..Look::of(w.facts, self.id(), "Market", s.is_some_and(|s| s.home && s.past().next().is_some())) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {

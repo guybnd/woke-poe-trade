@@ -179,9 +179,9 @@ pub fn sections(w: &World, cx: &Cx, stock: &Stock, take: Corrupted, typed: &str)
     let without = no_price_on(w, cx, stock, &bases);
     uniques.extend(without.into_iter().filter(|e| !other.iter().any(|o| o.id == e.id)));
     listed.extend(other.iter().map(|e| e.id.clone()));
-    let label = match &bases[..] { [b] => format!("Uniques on {}", b.name), _ => "Uniques on these bases".into() };
+    let label = match &bases[..] { [b] => format!("Uniques on {}", b.name), _ => "Uniques on These Bases".into() };
     let prices = Section { capped: priced.len() >= LIMIT, ..Section::new("Prices", priced.into_iter().map(price_row).collect()) };
-    (vec![prices, Section::new(label, uniques), crate::mods::section(w, stock, take, typed, &listed), Section::new("Other items", other)], bases)
+    (vec![prices, Section::new(label, uniques), crate::mods::section(w, stock, take, typed, &listed), Section::new("Other Items", other)], bases)
 }
 
 /// A unique found through its base says which base.

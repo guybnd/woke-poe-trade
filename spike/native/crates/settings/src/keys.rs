@@ -151,24 +151,24 @@ impl Settings {
     pub fn keys_set(&self) -> Vec<(String, String)> {
         let mut out: Vec<(String, String)> = vec![];
         let mut add = |label: &str, key: &str| if !key.is_empty() { out.push((label.into(), key.into())) };
-        add("Show / hide the overlay", text(&self.value["overlayKey"]));
-        add("Hide all toolkit panels", text(&self.value["woke"]["hideAllHotkey"]));
+        add("Show / Hide the Overlay", text(&self.value["overlayKey"]));
+        add("Hide All Toolkit Panels", text(&self.value["woke"]["hideAllHotkey"]));
         if self.module_on("apt-price-check") {
             let w = self.widget("price-check");
-            add("Price check", text(&w["hotkeyLocked"]));
+            add("Price Check", text(&w["hotkeyLocked"]));
             let hold = Some(text(&w["hotkeyHold"])).filter(|h| !h.is_empty()).unwrap_or("Ctrl");
-            if truthy(&w["hotkey"]) { add("Price check (closes when the mouse moves away)", &format!("{hold} + {}", text(&w["hotkey"]))) }
-            add("Price check: pin open / unpin", text(&w["wokePinKey"]));
-            for (label, key) in ["Price check: Deselect All", "Price check: Select Best"].into_iter().zip(tick_keys(w)) { add(label, key.as_deref().unwrap_or("")) }
+            if truthy(&w["hotkey"]) { add("Price Check (Closes When the Mouse Moves Away)", &format!("{hold} + {}", text(&w["hotkey"]))) }
+            add("Price Check: Pin Open / Unpin", text(&w["wokePinKey"]));
+            for (label, key) in ["Price Check: Deselect All", "Price Check: Select Best"].into_iter().zip(tick_keys(w)) { add(label, key.as_deref().unwrap_or("")) }
         }
         if self.module_on("apt-item-info") {
             let w = self.widget("item-check");
-            for (prop, label) in [("hotkey", "Item info"), ("wikiKey", "Open item on the wiki"), ("poedbKey", "Open item on poedb"), ("craftOfExileKey", "Open item on Craft of Exile"), ("stashSearchKey", "Search similar items in stash"), ("bookmarksKey", "Open bookmarks")] { add(label, text(&w[prop])) }
+            for (prop, label) in [("hotkey", "Item Info"), ("wikiKey", "Open Item on the Wiki"), ("poedbKey", "Open Item on poedb"), ("craftOfExileKey", "Open Item on Craft of Exile"), ("stashSearchKey", "Search Similar Items in Stash"), ("bookmarksKey", "Open Bookmarks")] { add(label, text(&w[prop])) }
         }
         for c in self.value["commands"].as_array().into_iter().flatten() {
             add(&format!("Chat: {}", Some(text(&c["text"])).filter(|t| !t.is_empty()).unwrap_or("(empty)")), text(&c["hotkey"]));
         }
-        if self.module_on("map-mods") && self.widget("woke-map-mods").is_null() { add("Check the hovered map", "Alt + M") }
+        if self.module_on("map-mods") && self.widget("woke-map-mods").is_null() { add("Check the Hovered Map", "Alt + M") }
         let mut tree = false;
         for w in self.widgets() {
             let kind = text(&w["wmType"]);

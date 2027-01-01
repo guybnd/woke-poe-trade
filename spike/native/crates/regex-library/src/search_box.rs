@@ -19,7 +19,7 @@ fn one(r: &Regex) -> Saved {
     let find = [ATLAS, POB].iter().find_map(|root| folder.strip_prefix(root).and_then(|f| if f.is_empty() { Some(f) } else { f.strip_prefix('/') })).unwrap_or(folder);
     let texts = [r.typed.as_str(), trim(&r.notes)];
     let card = Card::new(format!("saved:regex:{}", r.id), "", r.shown(), if folder.is_empty() { "Regex".into() } else { format!("Regex · {folder}") }, "fas fa-search")
-        .section(Section::rows(vec![Row::new("Regex library").value(if folder.is_empty() { "Top level" } else { folder })])).sections(texts.iter().filter(|t| !trim(t).is_empty()).map(|t| Section::line(*t)))
-        .action(Action::open("Open in Regex library", KIND, r.id.to_string())).action(Action::copy("Copy", &r.typed));
+        .section(Section::rows(vec![Row::new("Regex Library").value(if folder.is_empty() { "Top level" } else { folder })])).sections(texts.iter().filter(|t| !trim(t).is_empty()).map(|t| Section::line(*t)))
+        .action(Action::open("Open in Regex Library", KIND, r.id.to_string())).action(Action::copy("Copy", &r.typed));
     Saved { card, folder: find.into(), tags: r.tags.clone() }
 }

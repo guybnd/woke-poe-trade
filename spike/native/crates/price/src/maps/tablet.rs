@@ -101,12 +101,12 @@ impl Mods {
         let words: Vec<&str> = typed.split_whitespace().collect();
         if !words.is_empty() { return fit.into_iter().filter(|i| words.iter().all(|w| self.mods[*i].hay.contains(w))).map(Item::Mod).collect() }
         let (high, rest): (Vec<usize>, Vec<usize>) = fit.into_iter().partition(|i| place(i) != usize::MAX);
-        let mut parts = vec![("High value".to_owned(), high)];
+        let mut parts = vec![("High Value".to_owned(), high)];
         for k in 0..TYPES.len() {
             let name = if kind.is_some() { format!("{} only", short(k)) } else { short(k).to_owned() };
             parts.push((name, rest.iter().copied().filter(|i| self.mods[*i].only == Some(k)).collect()));
         }
-        parts.push(("Any tablet".into(), rest.into_iter().filter(|i| self.mods[*i].only.is_none()).collect()));
+        parts.push(("Any Tablet".into(), rest.into_iter().filter(|i| self.mods[*i].only.is_none()).collect()));
         parts.into_iter().filter(|p| !p.1.is_empty()).flat_map(|(head, all)| std::iter::once(Item::Head(head)).chain(all.into_iter().map(Item::Mod))).collect()
     }
 }
@@ -323,7 +323,7 @@ impl Strip {
     }
     /// A name to start from: "My Breach".
     pub fn new_name(&self, at: &At, set: &MapMods) -> String {
-        let base = self.of(at).and_then(|k| k.kind).map_or("My search".to_owned(), |i| format!("My {}", short(i)));
+        let base = self.of(at).and_then(|k| k.kind).map_or("My Search".to_owned(), |i| format!("My {}", short(i)));
         let taken = |n: &String| set.poe2.tablet_searches.iter().any(|t| t.name == *n);
         if !taken(&base) { return base }
         (2..).map(|n| format!("{base} {n}")).find(|n| !taken(n)).unwrap_or(base)

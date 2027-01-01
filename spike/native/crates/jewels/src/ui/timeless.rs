@@ -189,7 +189,7 @@ impl JewelWindow {
         let table = u.s.scan.clone().filter(|_| ranked.is_some()).map(|scan| Table { u: u.clone(), r: r.clone(), s: s.clone(), scan, scope: Scope { jewel: s.jewel, conquerors: s.conquerors(), max_div: s.max_div }, now: now_ms(), on: current.map(|c| c.seed), me: cx.weak_entity() });
         let side = self.beside(&s, &r, lit, table.as_ref(), &rows, mine.map(|m| m.1), current, cx);
 
-        let mut body = vec![div().placed("wants").flex().flex_none().justify_between().pb(px(2.)).border_b_1().border_color(LINE).child("Stats you want").child(div().text_color(DIM).mr(px(28.)).child("worth")).into_any_element()];
+        let mut body = vec![div().placed("wants").flex().flex_none().justify_between().pb(px(2.)).border_b_1().border_color(LINE).child("Stats You Want").child(div().text_color(DIM).mr(px(28.)).child("worth")).into_any_element()];
         body.extend(s.wants.iter().enumerate().map(|(i, x)| want(i, x, &s, &r, u, w, cx)));
         if s.wants.len() < COLOURS.len() { body.push(self.adder(&s, &r, w, cx)) }
         let mut under = None;
@@ -206,7 +206,7 @@ impl JewelWindow {
                     let more = ranked.seeds.len() - rows.len();
                     let standing = s.standing(ranked);
                     body.push(div().flex().flex_none().items_center().justify_between().gap(px(8.)).py(px(2.)).child(div().placed("standing").relative().text_color(DIM).children(word(|| standing.clone())).child(standing))
-                        .when(more > 0, |d| d.child(ghost("more").child(format!("Show {} more", more.min(ROWS))).on_click(cx.listener(|this, _, _, cx| { this.timeless.shown += ROWS; cx.notify() })))).into_any_element())
+                        .when(more > 0, |d| d.child(ghost("more").child(format!("Show {} More", more.min(ROWS))).on_click(cx.listener(|this, _, _, cx| { this.timeless.shown += ROWS; cx.notify() })))).into_any_element())
                 }
             } else { body.push(skeleton("seeds-load", 8).into_any_element()) }
         }
@@ -217,7 +217,7 @@ impl JewelWindow {
         let named = |j: Jewel| Named::new(j.rule().item);
         let (now, u1) = (s.jewel, u.clone());
         let jewel = tipped(drop_chip("jewel", Some(art(&named(now), 17., '\u{f3a5}')), now.rule().item, &u.popups, move || {
-            std::iter::once(Entry::Head("Timeless jewel".into())).chain(jewels().map(|j| choice(&u1, j.rule().item.into(), j == now, move |v| v["jewel"] = j.rule().id.into()).art(move || art(&named(j), 18., '\u{f3a5}')).into())).collect()
+            std::iter::once(Entry::Head("Timeless Jewel".into())).chain(jewels().map(|j| choice(&u1, j.rule().item.into(), j == now, move |v| v["jewel"] = j.rule().id.into()).art(move || art(&named(j), 18., '\u{f3a5}')).into())).collect()
         }), named(now));
         let lord_art = |r: &Rings, k: Option<&str>| art_at(r, k.and_then(|k| r.t.keystones.get(k)).copied());
         let lord = (s.lords.len() > 1).then(|| {
@@ -225,15 +225,15 @@ impl JewelWindow {
             let picked = s.conqueror.map(|c| c.keystone.map_or(c.name, |k| k.0));
             let sign = match s.conqueror { None => icon('\u{f0c0}', px(11.)).into_any_element(), Some(c) => stat_icon(lord_art(r, c.keystone.map(|k| k.0)), None, 15.).into_any_element() };
             let (head, text, notes) = card(s.lord_card());
-            drop_chip("conqueror", Some(sign), picked.unwrap_or("Any conqueror"), &u.popups, move || {
-                let any = choice(&u1, "Any conqueror".into(), s1.conqueror.is_none(), |v| v["conqueror"] = "any".into()).sign('\u{f0c0}');
-                [Entry::Head("Conqueror's keystone".into()), any.into()].into_iter().chain(s1.lords.iter().map(|l| {
+            drop_chip("conqueror", Some(sign), picked.unwrap_or("Any Conqueror"), &u.popups, move || {
+                let any = choice(&u1, "Any Conqueror".into(), s1.conqueror.is_none(), |v| v["conqueror"] = "any".into()).sign('\u{f0c0}');
+                [Entry::Head("Conqueror's Keystone".into()), any.into()].into_iter().chain(s1.lords.iter().map(|l| {
                     let (name, id, art) = (l.keystone.map_or(l.name.into(), |k| format!("{} ({})", k.0, l.name)), l.id, lord_art(&r1, l.keystone.map(|k| k.0)));
                     choice(&u1, name, s1.conqueror.is_some_and(|c| c.id == id), move |v| v["conqueror"] = id.into()).art(move || stat_icon(art.clone(), None, 15.).into_any_element()).into()
                 })).collect()
             }).tooltip(mod_tip(head, &text, notes))
         });
-        let label = |r: &Rings, (id, has, own): (u32, bool, bool)| format!("{}{}", r.places.socket(id).map_or("Jewel socket", |s| &s.name), if !has { "" } else if own { " (yours)" } else { " (taken)" });
+        let label = |r: &Rings, (id, has, own): (u32, bool, bool)| format!("{}{}", r.places.socket(id).map_or("Jewel Socket", |s| &s.name), if !has { "" } else if own { " (yours)" } else { " (taken)" });
         let of = |r: &Rings, id: u32| art_at(r, r.places.socket(id).and_then(|s| s.by));
         let (s1, r1, u1) = (s.clone(), r.clone(), u.clone());
         let shown = s.sockets.iter().find(|x| x.0 == s.socket).map_or(String::new(), |x| label(r, *x));
@@ -244,11 +244,11 @@ impl JewelWindow {
             })).collect()
         }).tooltip(tip("Jewel Socket"));
         let parts = if s.ascendancy.is_some() {
-            Some(segmented_told("keep", s.keep, &[(false, "Any seed", "Lists seeds that change an ascendancy notable you take, too"), (true, "Keep my ascendancy", "Only seeds that leave the ascendancy notables you take as they are")], u.sets(|k: bool, v: &mut Value| v["timeless"]["keepAsc"] = k.into())))
+            Some(segmented_told("keep", s.keep, &[(false, "Any Seed", "Lists seeds that change an ascendancy notable you take, too"), (true, "Keep My Ascendancy", "Only seeds that leave the ascendancy notables you take as they are")], u.sets(|k: bool, v: &mut Value| v["timeless"]["keepAsc"] = k.into())))
         } else if s.walks() { None } else {
             let taken = if s.taken.is_empty() { "Needs a build: pick one above" } else { "Only the passives your build takes count" };
             let all = if s.jewel.rule().spreads { "Every passive the seed reaches counts" } else { "Every passive in the ring counts" };
-            Some(segmented_told("scope", s.whole, &[(false, "Taken passives", taken), (true, s.whole_label(), all)], u.sets(|k: bool, v: &mut Value| v["timeless"]["whole"] = k.into())))
+            Some(segmented_told("scope", s.whole, &[(false, "Taken Passives", taken), (true, s.whole_label(), all)], u.sets(|k: bool, v: &mut Value| v["timeless"]["whole"] = k.into())))
         };
         div().flex().items_center().gap(px(6.)).child(jewel).children(lord).child(socket).children(parts).into_any_element()
     }

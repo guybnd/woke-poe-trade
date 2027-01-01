@@ -8,7 +8,7 @@ use std::sync::Arc;
 use woke_base::names::by_name;
 use woke_base::text::{trim, utf16};
 
-const GROUP: &str = "Your saved items";
+const GROUP: &str = "Your Saved Items";
 const MOST: usize = 8;
 
 pub struct Saved {

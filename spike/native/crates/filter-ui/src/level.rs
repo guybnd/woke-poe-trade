@@ -1,5 +1,5 @@
 //! Strictness in words, and the offline copy's name and header (noapp.ts).
-use woke_loot::{LEVEL_NAMES, Str};
+use woke_loot::{LEVEL_NAMES, LEVELS_IN_FILE, Str};
 
 pub const SHORT: [&str; 7] = ["Soft", "Regular", "Semi", "Strict", "Very", "Uber", "Uber+"];
 
@@ -13,7 +13,7 @@ pub fn copy_choices(level: usize) -> Vec<(usize, usize)> {
     out
 }
 pub fn choice_label(c: (usize, usize)) -> String {
-    format!("{} ({})", ["Your Strictness", "One looser", "Two looser"][c.1], LEVEL_NAMES[c.0])
+    format!("{} ({})", ["Your Strictness", "One Looser", "Two Looser"][c.1], LEVEL_NAMES[c.0])
 }
 /// "Bossing (woke).filter" copies to "Bossing (offline).filter".
 pub fn copy_name(file: &str) -> String {
@@ -34,8 +34,8 @@ pub fn copy_header(x: &Copy) -> Vec<Str> {
     let mut out = vec!["# WOKE-NO-APP-COPY".to_string()];
     out.push(format!("# Offline copy, made {}{}.", day(x.at), x.league.map(|l| format!(" for {l}")).unwrap_or_default()));
     out.push(match x.from - x.level.min(x.from) {
-        0 => format!("# {}.", LEVEL_NAMES[x.level]),
-        n => format!("# {}: {} looser than your {}.", LEVEL_NAMES[x.level], ["", "one", "two"][n.min(2)], LEVEL_NAMES[x.from]),
+        0 => format!("# {}.", LEVELS_IN_FILE[x.level]),
+        n => format!("# {}: {} looser than your {}.", LEVELS_IN_FILE[x.level], ["", "one", "two"][n.min(2)], LEVELS_IN_FILE[x.from]),
     });
     if x.league_start { out.push("# League start: not included.".into()) }
     out.push(match x.prices_at {

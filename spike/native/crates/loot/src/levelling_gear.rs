@@ -6,7 +6,7 @@ use crate::doc::{Action, Block, Cond, Visibility};
 use crate::items::{Defence, Ns};
 use crate::presets::Weapons;
 use crate::tables::get;
-use crate::{Ctx, LEVEL_NAMES, Str, act, cond, js, l, levelling, tables_gen as t};
+use crate::{Ctx, LEVELS_IN_FILE, Str, act, cond, js, l, levelling, tables_gen as t};
 
 pub const TYPE: Str = l!("woke->levelling");
 const SECTION: Str = l!("[[0050]] Levelling (woke)");
@@ -255,7 +255,7 @@ impl Maker<'_> {
                 self.put(Some(mine), step, &format!("{note}, exotic"), c, own);
             }
             conds.extend(self.spare(&spared));
-            self.put(Some(conds), 0, &format!("{note} (hidden past {})", LEVEL_NAMES[until.min(6.0) as usize]), c, None);
+            self.put(Some(conds), 0, &format!("{note} (hidden past {})", LEVELS_IN_FILE[until.min(6.0) as usize]), c, None);
         } else {
             self.put(conds, step, note, c, own);
         }

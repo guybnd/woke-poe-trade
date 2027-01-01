@@ -508,7 +508,7 @@ impl Client {
     /// Each policy's rules as the limiter has them, (used, max, seconds), and how many calls wait for their turn.
     pub fn rules(&self) -> [(&'static str, Vec<(usize, f64, f64)>, u32); 3] {
         let now = self.0.clock.now();
-        [("Searches", Policy::Search), ("Exchange", Policy::Exchange), ("Item reads", Policy::Fetch)].map(|(label, p)| {
+        [("Searches", Policy::Search), ("Exchange", Policy::Exchange), ("Item Reads", Policy::Fetch)].map(|(label, p)| {
             let mut l = lock(self.0.limits(p));
             l.release(now);
             (label, l.rules.iter().map(|r| (r.stack.len(), r.max, r.window)).collect(), self.0.waiting[p as usize].load(Ordering::Relaxed))

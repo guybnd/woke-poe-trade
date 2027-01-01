@@ -44,7 +44,7 @@ fn as_today() {
             let (shown, place) = &c.rows[i];
             let g = &got[i.to_string()];
             n += 1;
-            if g["shown"] != *shown || g["where"] != **place { bad.push(format!("{k}: {} at {}\n  got  {g}\n  want {shown} {place}", all.items[i]["name"], c.area)) }
+            if g["shown"] != *shown || g["where"].as_str().map(str::to_lowercase) != Some(place.to_lowercase()) { bad.push(format!("{k}: {} at {}\n  got  {g}\n  want {shown} {place}", all.items[i]["name"], c.area)) }
         }
     }
     assert!(bad.is_empty(), "{} of {n} differ\n{}", bad.len(), bad.iter().step_by((bad.len() / 25).max(1)).cloned().collect::<Vec<_>>().join("\n"));

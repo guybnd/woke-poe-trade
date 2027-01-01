@@ -102,7 +102,7 @@ fn a_card_goes_with_the_overlay_and_a_page_stays() {
         p.h.act(Do::Similar);
         p.until("stash", |_, _| p.app.did.lock().unwrap().iter().filter(|d| d.starts_with("stash")).count() == 2);
         assert_eq!(p.app.did.lock().unwrap()[4..], [format!("stash \"{name}\""), format!("open {KIND} null"), format!("stash \"{name}\"")]);
-        assert_eq!(p.entry()["maps"], json!({ "selectedStats": [1] }), "the old map ratings are Map mods' to read");
+        assert_eq!(p.entry()["maps"], json!({ "selectedStats": [1] }), "the old map ratings are Map Mods' to read");
     }
 }
 #[test]

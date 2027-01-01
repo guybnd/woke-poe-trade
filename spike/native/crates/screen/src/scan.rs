@@ -23,7 +23,7 @@ pub enum Kind { Essence, Runeshape }
 pub const KINDS: [Kind; 2] = [Kind::Essence, Kind::Runeshape];
 impl Kind {
     pub fn topic(self) -> &'static str { if self == Kind::Essence { "essence-scan" } else { "runeshape-scan" } }
-    fn name(self) -> &'static str { if self == Kind::Essence { "Essence scan mode" } else { "Runeshape scan" } }
+    fn name(self) -> &'static str { if self == Kind::Essence { "Essence Scan Mode" } else { "Runeshape Scan" } }
     fn frame(self) -> Duration { Duration::from_millis(if self == Kind::Essence { 200 } else { 400 }) }
 }
 

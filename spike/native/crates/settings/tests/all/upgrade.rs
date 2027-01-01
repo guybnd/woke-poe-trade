@@ -109,7 +109,7 @@ fn check(name: &str, game: Game) {
             // Off only because the page heard of the game before it had the settings.
             let off = today["woke"]["off"].as_array_mut().unwrap();
             off.remove(off.iter().rposition(|o| o == "stacked-decks").unwrap());
-            *better.entry("Stacked decks isn't switched off by chance").or_default() += 1;
+            *better.entry("Stacked Decks isn't switched off by chance").or_default() += 1;
         }
         let mut out = vec![];
         differs(String::new(), &value, &today, &mut out);

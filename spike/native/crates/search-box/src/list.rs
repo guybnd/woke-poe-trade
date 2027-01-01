@@ -58,7 +58,7 @@ impl SearchBox {
                         let n = groups.len();
                         let says = format!("Switched off in the cog: {}. {results} results there.", groups.join(", "));
                         lit(div().placed("off").relative().flex().flex_none().items_center().gap(px(4.)).px(PAD).pt(px(6.)).pb(px(3.)).cursor_pointer(), on)
-                            .child(caps(format!("{n} group{} off", if n == 1 { "" } else { "s" })).flex_none()).child(div().min_w_0().truncate().body(SM).text_color(DIM).child(format!("{} · show", groups.join(", ")))).tooltip(tip(says)).on_click(clicks(&me, line.id())).into_any_element()
+                            .child(caps(format!("{n} Group{} Off", if n == 1 { "" } else { "s" })).flex_none()).child(div().min_w_0().truncate().body(SM).text_color(DIM).child(format!("{} · show", groups.join(", ")))).tooltip(tip(says)).on_click(clicks(&me, line.id())).into_any_element()
                     }
                 });
             }
@@ -80,7 +80,7 @@ fn clicks(me: &Entity<SearchBox>, id: &str) -> impl Fn(&ClickEvent, &mut Window,
 /// What a row whose price is still to come is.
 fn kind_of(e: &Entry) -> &'static str {
     match &e.what {
-        What::Item(t) => match t.ns { Namespace::Item => "Base", Namespace::Unique => "Unique", Namespace::Gem => "Gem", Namespace::DivinationCard => "Divination card", _ => "Item" },
+        What::Item(t) => match t.ns { Namespace::Item => "Base", Namespace::Unique => "Unique", Namespace::Gem => "Gem", Namespace::DivinationCard => "Divination Card", _ => "Item" },
         _ if e.saved => "Saved",
         _ => "Item",
     }

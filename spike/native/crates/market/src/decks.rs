@@ -438,7 +438,7 @@ pub fn signed(n: f64, size: impl Fn(f64) -> String) -> String { if n == 0. { siz
 impl Filter {
     /// The line the cheap ones fold into.
     pub fn line(&self, t: &Totals, rates: &Rates) -> String { format!("{} {} under {}{}", js::locale(t.cheap_count as f64), if t.cheap_count == 1 { "card" } else { "cards" }, rates.format(self.under, Show::Chaos, false), if self.count { "" } else { " · not counted" }) }
-    pub fn title(&self) -> &'static str { if self.count { "Still counted in Got and Result. Change it in the Stacked decks settings." } else { "Left out of Got, Result and the chart. Change it in the Stacked decks settings." } }
+    pub fn title(&self) -> &'static str { if self.count { "Still counted in Got and Result. Change it in the Stacked Decks settings." } else { "Left out of Got, Result and the chart. Change it in the Stacked Decks settings." } }
 }
 impl Own {
     pub fn how(&self) -> String { format!("From all {} decks you've opened, at today's poe.ninja prices.{}", js::locale(self.decks), if self.decks < FEW { format!(" Still a small sample: under {FEW} decks one card can swing it.") } else { String::new() }) }

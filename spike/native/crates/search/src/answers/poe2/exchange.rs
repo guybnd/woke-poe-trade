@@ -22,7 +22,7 @@ pub fn look_up(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if !all && one.is_none() { return vec![] }
     let found = match &ask.exchange {
         Reading::Read(e) => e,
-        wait => return vec![card("poe2:exchange:loading".into(), "Currency Exchange flips", if matches!(wait, Reading::Failed) { "poe.ninja didn't answer" } else { "Reading the exchange from poe.ninja…" })
+        wait => return vec![card("poe2:exchange:loading".into(), "Currency Exchange Flips", if matches!(wait, Reading::Failed) { "poe.ninja didn't answer" } else { "Reading the exchange from poe.ninja…" })
             .section(Section::line("Reading each currency's pairs from poe.ninja. This takes a few seconds the first time."))],
     };
     match one.filter(|_| !all) { None => vec![flips(found, &ask.cx)], Some(name) => found.items.iter().filter(|i| starts(&i.name, name)).take(3).map(|i| pairs(found, i, &ask.cx)).collect() }
@@ -34,7 +34,7 @@ fn flips(all: &Exchange, cx: &Cx) -> Card {
     let sub = if worth > 0 { format!("{worth} worth a look · {} best", gain(&list[0].1)) } else { "No pair gap worth flipping right now".into() };
     if worth > 0 { list.truncate(worth) }
     list.truncate(12);
-    let mut c = card("poe2:exchange:flips".into(), "Currency Exchange flips", sub).section(Section::rows(list.iter().map(|(name, f)| bulk(*name, cx).note(gain(f))).collect()));
+    let mut c = card("poe2:exchange:flips".into(), "Currency Exchange Flips", sub).section(Section::rows(list.iter().map(|(name, f)| bulk(*name, cx).note(gain(f))).collect()));
     if !list.is_empty() { c = c.section(Section::text(list.iter().map(|(name, f)| format!("{name}: buy at {}, sell at {} ({})", ratio(&f.buy), ratio(&f.sell), gain(f))).collect()).label("Route")) }
     c.section(Section::line(format!("Average rates from poe.ninja, for pairs trading {} div or more a day among the {} busiest currencies. You may not get both prices. The gold fee isn't counted.", num(THIN), all.items.len())))
         .action(Action::search("Type exchange and a currency for its pairs", "exchange "))

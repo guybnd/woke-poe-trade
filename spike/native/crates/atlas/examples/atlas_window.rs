@@ -82,7 +82,7 @@ fn settings(m: &Model) -> Value {
             one(4, "Empty one", "", String::new(), json!({})),
         ] },
         { "wmId": 8, "wmType": "woke-regex-library", "entries": [
-            { "id": 1, "name": "Map mods", "text": "\"!ins$|refl|o el\" \"m q.*(1[0-9].|[7-9].)%\"", "category": "Atlas strategies/Juicing/Breach rush", "tags": [] }, { "id": 2, "name": "Breach maps", "text": "\"breach\"", "category": "Atlas strategies/Juicing/Breach rush", "tags": [] } ] },
+            { "id": 1, "name": "Map Mods", "text": "\"!ins$|refl|o el\" \"m q.*(1[0-9].|[7-9].)%\"", "category": "Atlas Strategies/Juicing/Breach rush", "tags": [] }, { "id": 2, "name": "Breach maps", "text": "\"breach\"", "category": "Atlas Strategies/Juicing/Breach rush", "tags": [] } ] },
         { "wmId": 9, "wmType": "woke-net-worth" }
     ] })
 }

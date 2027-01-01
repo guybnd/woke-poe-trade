@@ -174,7 +174,7 @@ impl Rares {
             .child(div().flex_1())
             .child(tool("looks", '\u{f53f}', format!("Looks: {looks}"), self.panel == Panel::Looks).on_click(cx.listener(|this, _, _, cx| this.show(Panel::Looks, cx))))
             .child(tool("legend", '\u{f518}', "Legend: every look a rare can get, and which edge wins".into(), self.panel == Panel::Legend).on_click(cx.listener(|this, _, _, cx| this.show(Panel::Legend, cx))))
-            .when(now.changed, |d| d.child(tool("defaults", '\u{f0e2}', "Back to the defaults".into(), false).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| { let g = f.game; f.edit(cx, |c| gear::reset(&mut c.presets.weights, &Weights::defaults(g), &mut c.presets.currency, g)) })))))
+            .when(now.changed, |d| d.child(tool("defaults", '\u{f0e2}', "Back to the Defaults".into(), false).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| { let g = f.game; f.edit(cx, |c| gear::reset(&mut c.presets.weights, &Weights::defaults(g), &mut c.presets.currency, g)) })))))
             .into_any_element()
     }
     fn ruler(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -285,22 +285,22 @@ impl Rares {
         });
         let h = |n: usize| 28. + 19. * n as f32 + 6.;
         let r = rows(self, rank, window, cx);
-        top.push(self.card_of(Art::Sign('\u{f3ed}'), "Base rank", "How good the base is. Set a base's rank in Base ranks, or on a test drop.", own, h(r.len()), div().children(r).into_any_element(), cx));
+        top.push(self.card_of(Art::Sign('\u{f3ed}'), "Base Rank", "How good the base is. Set a base's rank in Base ranks, or on a test drop.", own, h(r.len()), div().children(r).into_any_element(), cx));
         let r = rows(self, rarity, window, cx);
         top.push(self.card(Art::Of("Regal Orb"), "Rarity", "", r, cx));
         let r = rows(self, ilvl, window, cx);
-        top.push(self.card(Art::Of("Orb of Alchemy"), "Item level", "", r, cx));
+        top.push(self.card(Art::Of("Orb of Alchemy"), "Item Level", "", r, cx));
         let r = rows(self, size, window, cx);
-        top.push(self.card(Art::Sign('\u{f009}'), "Size and age", "", r, cx));
+        top.push(self.card(Art::Sign('\u{f009}'), "Size and Age", "", r, cx));
         let r = self.tiers(window, cx);
-        top.push(self.card_of(Art::Of("Chaos Orb"), "Drop tier", "The game's drop tier for the base and item level", None, 98., r, cx));
+        top.push(self.card_of(Art::Of("Chaos Orb"), "Drop Tier", "The game's drop tier for the base and item level", None, 98., r, cx));
         let r = rows(self, corr, window, cx);
         top.push(self.card(Art::Of("Vaal Orb"), "Corruption", "", r, cx));
         if !two {
             let r = rows(self, ids, window, cx);
-            top.push(self.card(Art::Of("Scroll of Wisdom"), "Identified mods", "Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower.", r, cx));
+            top.push(self.card(Art::Of("Scroll of Wisdom"), "Identified Mods", "Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower.", r, cx));
             let r = of_cases(self, 0, window, cx);
-            top.push(self.card(Art::Of("Thief's Trinket"), "Item kinds", "Not rare gear: their points are their whole score", r, cx));
+            top.push(self.card(Art::Of("Thief's Trinket"), "Item Kinds", "Not rare gear: their points are their whole score", r, cx));
         }
         let mut marks: Vec<Card> = vec![];
         let r = rows(self, special, window, cx);
@@ -313,14 +313,14 @@ impl Rares {
             let mut r = rows(self, legacy, window, cx);
             r.extend(of_cases(self, 1, window, cx));
             marks.push(self.card(Art::Of("Simulacrum Splinter"), "Legacy", "Marks from past leagues: still scored when one drops", r, cx));
-            for (i, art, title, says) in [(2, gear::VEILED, "Veiled", "Veiled mods"), (3, gear::TEMPLE, "Temple", "Temple mods"), (4, gear::DELVE, "Delve, beasts, mercenaries", "Delve, beast and mercenary mods"), (5, "Vaal Orb", "More special gear", "Special gear's rules for fractured, corrupted, enchanted and influenced gear")] {
+            for (i, art, title, says) in [(2, gear::VEILED, "Veiled", "Veiled mods"), (3, gear::TEMPLE, "Temple", "Temple mods"), (4, gear::DELVE, "Delve, Beasts, Mercenaries", "Delve, beast and mercenary mods"), (5, "Vaal Orb", "More Special Gear", "Special gear's rules for fractured, corrupted, enchanted and influenced gear")] {
                 let r = of_cases(self, i, window, cx);
                 marks.push(self.card(Art::Of(art), title, says, r, cx));
             }
         }
         div().flex().flex_col().gap(px(6.)).child(columns(top, cols))
             .child(div().relative().pt(px(18.)).px(px(5.)).border_1().border_dashed().border_color(ca(0xc8a565, 0.55)).rounded(px(2.)).bg(ca(0xc8a565, 0.035))
-                .child(div().placed("best").absolute().top(px(2.)).left(px(8.)).flex().items_center().gap(px(5.)).label(XS).text_color(GOLD_HI).child(icon('\u{f005}', XS)).child("Best one counts").tooltip(tip("A drop with several of these scores only its biggest. None count on corrupted or mirrored gear.")))
+                .child(div().placed("best").absolute().top(px(2.)).left(px(8.)).flex().items_center().gap(px(5.)).label(XS).text_color(GOLD_HI).child(icon('\u{f005}', XS)).child("Best One Counts").tooltip(tip("A drop with several of these scores only its biggest. None count on corrupted or mirrored gear.")))
                 .child(columns(marks, cols))).into_any_element()
     }
     fn tiers(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -380,7 +380,7 @@ type Card = (f32, AnyElement);
 enum Art { Sign(char), Of(&'static str) }
 fn c_(hex: u32) -> gpui::Rgba { c(hex) }
 pub(super) fn channel(ch: Channel) -> (&'static str, &'static str) {
-    match ch { Channel::Border => ("Border", "The best special mark"), Channel::Bg => ("Background", "How good it is, at a glance"), Channel::Text => ("Text colour", "What kind of item it is") }
+    match ch { Channel::Border => ("Border", "The best special mark"), Channel::Bg => ("Background", "How good it is, at a glance"), Channel::Text => ("Text Colour", "What kind of item it is") }
 }
 pub(super) fn swatch(k: Look) -> gpui::Div {
     let list = gear::swatch(k);

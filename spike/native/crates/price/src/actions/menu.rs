@@ -36,8 +36,8 @@ impl Panel<'_> {
     pub fn menu(&self, id: RowId) -> Vec<MenuItem> {
         let Some(f) = self.row(id) else { return Vec::new() };
         let line = |label, action, keys, checked| MenuItem::Entry(Entry { label: Cow::Borrowed(label), action, keys, checked });
-        let mut out = vec![line("Search only this", Action::SearchOnly, "Ctrl + Click", false)];
-        if can_exclude(f) { out.push(line("Leave it out", Action::Exclude, "Alt + Click", f.not)) }
+        let mut out = vec![line("Search Only This", Action::SearchOnly, "Ctrl + Click", false)];
+        if can_exclude(f) { out.push(line("Leave It Out", Action::Exclude, "Alt + Click", f.not)) }
         if !f.not { out.extend([MenuItem::Heading("Auto Select"), MenuItem::TickPref]) }
         out
     }
@@ -50,10 +50,10 @@ impl Panel<'_> {
         let not = |g: &AddedGroup| g.kind == AddedGroupType::Not;
         let line = |label, action, keys, checked| MenuItem::Entry(Entry { label, action, keys, checked });
         let mut out = vec![
-            line("Search only this".into(), Action::SearchOnly, "Ctrl + Click", false),
-            line("Leave it out".into(), Action::Exclude, "Alt + Click", groups.iter().any(|g| g.id == home && not(g))),
+            line("Search Only This".into(), Action::SearchOnly, "Ctrl + Click", false),
+            line("Leave It Out".into(), Action::Exclude, "Alt + Click", groups.iter().any(|g| g.id == home && not(g))),
             line("Remove".into(), Action::Remove, "", false),
-            MenuItem::Heading("Move to a group"),
+            MenuItem::Heading("Move to a Group"),
         ];
         // The first Not is where "Leave it out" puts it.
         let left_out = groups.iter().find(|g| not(g)).map(|g| g.id);
@@ -62,7 +62,7 @@ impl Panel<'_> {
             let name = add::GROUP_TYPES[g.kind as usize].1;
             out.push(line(first.map_or(format!("{name}, empty"), |m| format!("{name}: {}", m.stat_ref)).into(), Action::MoveTo(g.id), "", false));
         }
-        out.push(line("New group".into(), Action::NewGroup, "", false));
+        out.push(line("New Group".into(), Action::NewGroup, "", false));
         out
     }
 

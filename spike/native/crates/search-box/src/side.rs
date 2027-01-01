@@ -306,7 +306,7 @@ impl SearchBox {
     fn on_base(&self, all: &[OnBase], w: &Window, cx: &mut Context<Self>) -> Div {
         let money = self.money();
         let names = all.iter().map(|u| text_width(&u.name, BODY, f32::from(MD) * gpui::text_scale(), w)).fold(140., f32::max);
-        div().max_w(px(names + SMALL + 160.)).flex().flex_col().flex_none().mt(px(12.)).child(head("Uniques on this base").justify_between().child(caps("Price"))).children(all.iter().enumerate().map(|(i, u)| {
+        div().max_w(px(names + SMALL + 160.)).flex().flex_col().flex_none().mt(px(12.)).child(head("Uniques on This Base").justify_between().child(caps("Price"))).children(all.iter().enumerate().map(|(i, u)| {
             let of = u.row.as_ref().and_then(named_of).unwrap_or_else(|| Tip::of(&u.name));
             let named = item_of(&of);
             let price = match u.row.as_ref().map(|r| &r.what) { Some(What::Price(p)) => money.range(p.low(), p.high(), true), _ => money.price(None, false) };
@@ -337,17 +337,17 @@ impl SearchBox {
                 let name = div().placed(SharedString::from(format!("beast {at} {b}"))).child(short_beast(b).to_string());
                 let name = if chaos.is_some() { name.text_color(ACCENT).cursor_pointer().hover(|s| s.underline()).on_click(cx.listener(move |x, _, _, cx| x.type_in(&go.clone(), Some(Want::Beast(go.clone())), cx))) } else { name };
                 needs.push(about(div().placed(SharedString::from(format!("needs {at} {b}"))), &Tip::of(b).kind("Beast"), &self.popups).flex().flex_none().items_center().gap(px(4.)).child(name).child(money.price(chaos, true).opacity(0.75))
-                    .child(icon_button(SharedString::from(format!("buy {at} {b}")), '\u{f002}', format!("Search trade for {b}")).on_click(cx.listener(move |x, _, _, cx| x.trade_beast(&buy, cx)))).into_any_element());
+                    .child(icon_button(SharedString::from(format!("buy {at} {b}")), '\u{f002}', format!("Search Trade for {b}")).on_click(cx.listener(move |x, _, _, cx| x.trade_beast(&buy, cx)))).into_any_element());
             }
             match r.red.filter(|n| *n > 0) {
                 Some(n) => { if !needs.is_empty() { needs.push(plus().into_any_element()) } needs.push(div().text_color(DIM).child(format!("{n} red beast")).into_any_element()) }
-                None if needs.is_empty() => needs.push(div().text_color(DIM).child("This beast alone").into_any_element()),
+                None if needs.is_empty() => needs.push(div().text_color(DIM).child("This Beast Alone").into_any_element()),
                 None => {}
             }
             row().gap(px(8.)).child(first().child(make)).child(second().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(2.)).body(SM).children(needs)).child(cell(COST).child(money.price(r.cost(price), false)))
         });
         div().flex().flex_col().flex_none().mt(px(12.))
-            .child(div().flex().items_center().gap(px(8.)).min_h(tall(24.)).border_b_1().border_color(LINE).child(first().child(caps(a.heading.clone()))).child(second().child(caps(if a.me.is_some() { "Also needs" } else { "Needs" }))).child(cell(COST).child(caps("Beasts"))))
+            .child(div().flex().items_center().gap(px(8.)).min_h(tall(24.)).border_b_1().border_color(LINE).child(first().child(caps(a.heading.clone()))).child(second().child(caps(if a.me.is_some() { "Also Needs" } else { "Needs" }))).child(cell(COST).child(caps("Beasts"))))
             .children(rows).when(!a.note.is_empty(), |d| d.child(note(a.note.clone()).mt(px(4.)))).into_any_element()
     }
     fn drops(&self, f: &DropFacts, d: &Detail, e: &Entry, cx: &mut Context<Self>) -> AnyElement {
@@ -361,7 +361,7 @@ impl SearchBox {
         });
         let none = (f.maps.is_empty() && f.other.is_empty()).then(|| note(if f.disabled { "Not in the game right now." } else { "Divcord has no verified source for this card yet." }));
         let name = d.info.as_ref().map_or(e.name.clone(), |i| i.ref_name.clone());
-        div().flex().flex_col().flex_none().gap(px(3.)).mt(px(12.)).child(head("Drops in").when(!line.is_empty(), |d| d.child(note(line))))
+        div().flex().flex_col().flex_none().gap(px(3.)).mt(px(12.)).child(head("Drops In").when(!line.is_empty(), |d| d.child(note(line))))
             .child(div().flex().flex_wrap().items_center().gap(px(4.)).my(px(2.)).children(maps)).children(f.other.iter().map(|o| div().child(o.clone()))).children(none)
             .child(div().flex().items_center().justify_between().gap(px(8.)).mt(px(2.))
                 .child(div().flex().flex_wrap().gap(px(4.)).children(SOURCES.iter().map(|(name, says)| chip(false).placed(*name).child(*name).tooltip(tip(*says)))))
@@ -405,8 +405,8 @@ impl SearchBox {
         let pin = lone.clone().map(|it| act(small("pin-it", '\u{f08d}'), "Pin to compare.".into(), Some("Ctrl + P")).when(pinned, |d| d.text_color(ACCENT)).on_click(cx.listener(move |b, _, _, cx| b.pin(&it, cx))));
         let watch = lone.zip(star).map(|(it, on)| small("watch-it", '\u{f005}').when(on, |d| d.text_color(ACCENT)).tooltip(tip(if on { "Stop watching" } else { "Watch price" })).on_click(cx.listener(move |b, _, _, cx| b.watch(&it, !on, cx))));
         div().flex().flex_1().min_w_0().flex_wrap().items_center().gap(px(4.))
-            .when(it.checks, |d| d.child(inside(act(primary("check"), "Price it from live listings, here in the overlay.".into(), Some("Enter")), '\u{f51e}', "Price check", Some("Enter"), true).on_click(cx.listener(|b, e: &ClickEvent, w, cx| b.check(Some(clicked(e, w)), cx)))))
-            .child(inside(act(trade, format!("Search the trade site for {name}."), Some(trade_key)), '\u{f362}', "Trade site", Some(trade_key), !it.checks).on_click(cx.listener(|b, _, _, cx| b.trade(cx))))
+            .when(it.checks, |d| d.child(inside(act(primary("check"), "Price it from live listings, here in the overlay.".into(), Some("Enter")), '\u{f51e}', "Price Check", Some("Enter"), true).on_click(cx.listener(|b, e: &ClickEvent, w, cx| b.check(Some(clicked(e, w)), cx)))))
+            .child(inside(act(trade, format!("Search the trade site for {name}."), Some(trade_key)), '\u{f362}', "Trade Site", Some(trade_key), !it.checks).on_click(cx.listener(|b, _, _, cx| b.trade(cx))))
             .children(craft)
             .child(sep())
             .child(act(small("stash", '\u{f49e}'), "Find it in your stash.".into(), Some("Ctrl + F")).on_click(cx.listener(|b, _, _, cx| b.stash(cx))))

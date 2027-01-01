@@ -108,9 +108,9 @@ const HELP: &str = "An exceptional unique counts as the priciest unique on its b
 /// A kind's name and its built-in multiplier.
 fn kind(id: &str) -> (&'static str, f64) {
     match id {
-        "twice" => ("Twice corrupted", 50.),
-        "socket" => ("Extra socket", 25.),
-        "socketc" => ("Extra socket, corrupted", 12.),
+        "twice" => ("Twice Corrupted", 50.),
+        "socket" => ("Extra Socket", 25.),
+        "socketc" => ("Extra Socket, Corrupted", 12.),
         "q28" => ("Quality 28%+", 20.),
         "q25" => ("Quality 25%+", 12.),
         "q23" => ("Quality 23%+", 8.),
@@ -143,7 +143,7 @@ pub fn exceptional(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement 
         rows.push(div().flex().gap(px(18.)).children(line));
     }
     div().flex().flex_col().flex_none().gap(px(4.)).px(px(8.)).py(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).body(SM)
-        .child(div().flex().items_center().gap(px(6.)).child(div().placed("exceptional").bold().text_color(UNIQUE).child("Exceptional uniques").tooltip(tip("Exceptional uniques: price multipliers"))).child(info("exceptional-info", HELP)))
+        .child(div().flex().items_center().gap(px(6.)).child(div().placed("exceptional").bold().text_color(UNIQUE).child("Exceptional Uniques").tooltip(tip("Exceptional uniques: price multipliers"))).child(info("exceptional-info", HELP)))
         .child(div().flex().flex_col().gap(px(4.)).children(rows)).into_any_element()
 }
 
@@ -159,7 +159,7 @@ pub fn jewel_card(p: &PageCx, list: &[(Row, u8)], cx: &App) -> AnyElement {
     let f = p.filter.read(cx);
     let (rates, open) = (f.rates(), f.is_open("unique-jewels"));
     let fold = { let f = p.filter.clone(); on(move |(), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.fold("unique-jewels", cx))) };
-    let head = header("unique-jewels", open, fold).child(picture(f, "Prismatic Jewel", 18.)).child(div().body(SM).text_color(crate::parts::bits::NAME).child("Unique jewels"))
+    let head = header("unique-jewels", open, fold).child(picture(f, "Prismatic Jewel", 18.)).child(div().body(SM).text_color(crate::parts::bits::NAME).child("Unique Jewels"))
         .child(div().body(XS).text_color(DIM).child(format!("{} of {} shown", list.iter().filter(|x| x.1 > 0).count(), list.len())));
     let rows = list.iter().enumerate().filter(|_| open).map(|(i, (r, step))| {
         let (nav, name) = (p.nav.clone(), r.name.clone());

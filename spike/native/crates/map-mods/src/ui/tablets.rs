@@ -83,7 +83,7 @@ fn level_box<T: Styled + FluentBuilder>(d: T, l: Level) -> T {
 }
 /// A folder's name for it: "Expedition: additional Verisium Remnant".
 fn name_of(r: &Recipe, mods: &[Family], taken: &[library::Entry]) -> String {
-    let kind = r.kind.as_deref().unwrap_or("Any tablet");
+    let kind = r.kind.as_deref().unwrap_or("Any Tablet");
     let words = |k: &str| mods.iter().find(|m| m.key() == k).map(|m| look(m).words).filter(|w| !w.is_empty()).map(str::to_owned);
     let what = if let Some(p) = r.picks.first() { words(p) } else if r.bad { Some("to skip".into()) } else { r.at(mods, Level::Must).into_iter().min_by_key(|m| m.tablets.is_none()).and_then(|m| words(m.key())) };
     let name = format!("{kind}: {}", what.unwrap_or_else(|| if r.light == Light::Best { "Best".into() } else { "Good".into() }));
@@ -133,7 +133,7 @@ impl MapModsWindow {
         let me = cx.weak_entity();
         let entries = Level::PICK.into_iter().chain([Level::None]).map(|l| {
             let (me, key) = (me.clone(), key.to_owned());
-            item(if l == Level::None { "Not rated" } else { l.word() }, on(move |(), _: &mut Window, cx: &mut App| if l != now { let _ = me.update(cx, |this, cx| this.set_level(&key, l, cx)); })).checked(l == now).into()
+            item(if l == Level::None { "Not Rated" } else { l.word() }, on(move |(), _: &mut Window, cx: &mut App| if l != now { let _ = me.update(cx, |this, cx| this.set_level(&key, l, cx)); })).checked(l == now).into()
         }).collect();
         open_menu("rate", entries, at, &self.at.popups, cx);
     }
@@ -211,7 +211,7 @@ impl MapModsWindow {
                 }))
         }).collect();
         let filters = if s.dropped.is_empty() { vec![] } else { vec![(Filter::All, "All".into()), (Filter::Trimmed, format!("Trimmed {}", s.dropped.len()).into())] };
-        let top = div().flex().flex_col().flex_none().gap(px(6.)).px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE).child(self.finder("Find a tablet mod".into(), filters, w, cx)).child(div().flex().flex_wrap().w_full().items_center().gap(px(4.)).children(chips));
+        let top = div().flex().flex_col().flex_none().gap(px(6.)).px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE).child(self.finder("Find a Tablet Mod".into(), filters, w, cx)).child(div().flex().flex_wrap().w_full().items_center().gap(px(4.)).children(chips));
 
         let fits = |m: &&Family| rolls_on(m, r.kind.as_deref()) && (typed.is_empty() || m.lines.join(" ").to_lowercase().contains(&typed)) && (self.filter != Filter::Trimmed || s.dropped.iter().any(|d| d == m.key()));
         let order = |m: &Family| self.tablets.order.as_ref().and_then(|o| o.1.get(m.key()).copied()).unwrap_or_default();
@@ -260,17 +260,17 @@ impl MapModsWindow {
         self.keep_saving(&s, "Tablets");
         let me = cx.weak_entity();
         let picking = !r.picks.is_empty();
-        let head = div().flex().flex_col().items_start().gap(px(6.)).child(group("Stash search"))
+        let head = div().flex().flex_col().items_start().gap(px(6.)).child(group("Stash Search"))
             .children(self.tablets.draft.as_ref().map(|d| div().placed("open-search").flex().w_full().items_center().gap(px(6.)).px(px(8.)).py(px(4.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT).body(SM)
                 .child(icon('\u{f304}', XS).text_color(ACCENT)).child(div().flex_1().min_w_0().truncate().child(d.name.clone())).child(ghost("close-search").child("Close").tooltip(tip("Back to your own levels, which stayed as they were")).on_click(cx.listener(|this, _, _, cx| { this.tablets.draft = None; this.tablets.clear(); cx.notify() })))));
         let head = if picking {
             head.child(div().placed("picked").flex().w_full().items_center().gap(px(8.)).body(MD).child(div().text_color(GOLD_HI).child(format!("{} picked", r.picks.len()))).child(div().flex_1()).child(ghost("clear-picks").child("Clear").tooltip(tip("Back to the search of your levels")).on_click(cx.listener(|this, _, _, cx| { this.tablets.clear(); cx.notify() }))))
-                .child(segmented_told("any-all", r.all, &[(false, "Any of them", "One of the picked mods is enough"), (true, "All of them", "Only tablets with every picked mod")], on(move |to: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.tablets.all = to; cx.notify() }); })))
+                .child(segmented_told("any-all", r.all, &[(false, "Any of Them", "One of the picked mods is enough"), (true, "All of Them", "Only tablets with every picked mod")], on(move |to: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.tablets.all = to; cx.notify() }); })))
         } else {
             let to_light = me.clone();
-            let head = head.child(segmented("highlight", r.bad, &[(false, "Tablets to use", None, GOLD_HI), (true, "Tablets to skip", None, GOLD_HI)], on(move |to: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.set_recipe(|r| r.bad = to, Do::Bad(List::Tablets, to), cx)); })));
+            let head = head.child(segmented("highlight", r.bad, &[(false, "Tablets to Use", None, GOLD_HI), (true, "Tablets to Skip", None, GOLD_HI)], on(move |to: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.set_recipe(|r| r.bad = to, Do::Bad(List::Tablets, to), cx)); })));
             if r.bad { head } else {
-                head.child(div().flex().items_center().gap(px(8.)).body(SM).text_color(DIM).child("Light up").child(segmented_told("light", r.light, &[
+                head.child(div().flex().items_center().gap(px(8.)).body(SM).text_color(DIM).child("Light Up").child(segmented_told("light", r.light, &[
                     (Light::Must, "Must", "Tablets with every Must, whatever else they have"), (Light::Best, "Best", "Tablets with every Must and at least one Best"), (Light::Good, "Good", "Tablets with every Must and at least one Best or Good"),
                 ], on(move |to: Light, _: &mut Window, cx: &mut App| { let _ = to_light.update(cx, |this, cx| this.set_recipe(|r| r.light = to, Do::Light(to), cx)); }))))
             }

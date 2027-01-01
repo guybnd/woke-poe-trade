@@ -65,7 +65,7 @@ pub fn map_cost(st: &crate::strategies::Strategy, s: &Shown) -> Option<f64> { cr
 pub fn node_tip(n: &Node, picked: Option<&str>, note: String) -> Passive {
     let frame = match n.kind { Kind::Key => Frame::Keystone, Kind::Notable => Frame::Notable, _ => Frame::Small };
     let stats = match picked { Some(p) if n.stats.is_empty() => vec![p.to_string()], Some(p) => n.stats.iter().map(|s| format!("{s}: {p}")).collect(), None => n.stats.clone() };
-    Passive { name: if n.name.is_empty() { "Atlas passive".into() } else { n.name.clone().into() }, stats, frame, note }
+    Passive { name: if n.name.is_empty() { "Atlas Passive".into() } else { n.name.clone().into() }, stats, frame, note }
 }
 
 /// Pictures cut from the tree's own sheets, on another thread. None: it's being made, or has none.

@@ -63,7 +63,7 @@ impl ChallengesWindow {
     pub fn new(of: Handle<Challenges>, _: At, w: &mut Window, cx: &mut Context<Self>) -> ChallengesWindow {
         let mut rings = of.watch();
         cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.ticks(cx); cx.notify() }).is_err() { break } }).detach();
-        let filter = cx.new(|cx| Field::new("Filter challenges", w, cx));
+        let filter = cx.new(|cx| Field::new("Filter Challenges", w, cx));
         let guide = Site::new(KIND, cx);
         let _heard = [cx.subscribe(&filter, |_, _, e, cx| if matches!(e, FieldEvent::Changed) { cx.notify() }), cx.observe(&guide, |_, _, cx| cx.notify()), cx.subscribe(&guide, |this, _, e, cx| this.hear(e, cx))];
         ChallengesWindow { of, focus: cx.focus_handle(), guide, sent: String::new(), filter, ticking: None, scroll: ScrollHandle::new(), seen: false, _heard }
@@ -124,7 +124,7 @@ impl ChallengesWindow {
         };
         let (again, privacy) = (self.of.clone(), self.of.clone());
         let mut ends = vec![];
-        if *p != Problem::NoAccount { ends.push(button("again").reach().gap(px(5.)).child(icon('\u{f01e}', XS)).child("Try again").on_click(move |_, _, _| again.act(Do::Sync)).into_any_element()) }
+        if *p != Problem::NoAccount { ends.push(button("again").reach().gap(px(5.)).child(icon('\u{f01e}', XS)).child("Try Again").on_click(move |_, _, _| again.act(Do::Sync)).into_any_element()) }
         if *p == Problem::Private { ends.push(icon_button("privacy", '\u{f35d}', "Open your privacy settings on pathofexile.com").on_click(move |_, _, _| privacy.act(Do::Privacy)).into_any_element()) }
         Some(banner(Tone::Warn, words, vec![]).flex_wrap().placed("problem").when_some(more, |d, m| d.tooltip(tip(m))).children((!ends.is_empty()).then(|| div().flex().flex_none().items_center().gap(px(6.)).ml_auto().children(ends))).into_any_element())
     }

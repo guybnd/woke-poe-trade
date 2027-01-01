@@ -165,13 +165,13 @@ pub fn main() {
         // A folder's menu: its picture, a folder in it, and gone with Undo.
         p.r.right("folder-Gems");
         p.r.shot("searches-folder-menu");
-        p.r.click("Change icon");
+        p.r.click("Change Icon");
         p.r.wait("icon-plain");
         p.r.shot("searches-icons");
         p.r.click("icon-item:Chaos Orb");
         p.until("icon", |l| l["folders"].as_array().unwrap().iter().any(|f| f["name"] == "Gems" && f["icon"] == "item:Chaos Orb"));
         p.r.right("folder-Gems");
-        p.r.click("Remove folder, keep searches");
+        p.r.click("Remove Folder, Keep Searches");
         p.until("folder gone", |l| folder(l, 6).is_empty());
         p.r.click("note-undo");
         p.until("folder back", |l| folder(l, 6) == "Gems");

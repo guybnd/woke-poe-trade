@@ -191,7 +191,7 @@ pub fn by_map<'a>(sessions: impl Iterator<Item = &'a Session>, unit: Unit, time:
     }
     let mut out: Vec<Tile> = groups.into_iter().map(|(name, p, ms)| {
         let n = p.len() as f64;
-        Tile { name: if name.is_empty() { "Unknown map".into() } else { name }, runs: p.len(), per_map: p.iter().sum::<f64>() / n, typical: median(&p).unwrap_or(0.), minutes: ms / n / 60_000., best: p.iter().copied().fold(f64::NEG_INFINITY, f64::max) }
+        Tile { name: if name.is_empty() { "Unknown Map".into() } else { name }, runs: p.len(), per_map: p.iter().sum::<f64>() / n, typical: median(&p).unwrap_or(0.), minutes: ms / n / 60_000., best: p.iter().copied().fold(f64::NEG_INFINITY, f64::max) }
     }).collect();
     out.sort_by(|a, b| b.runs.cmp(&a.runs).then(b.per_map.total_cmp(&a.per_map)));
     out

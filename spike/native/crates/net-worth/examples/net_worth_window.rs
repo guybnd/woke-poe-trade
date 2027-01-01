@@ -138,7 +138,7 @@ impl Play {
         app.says.lock().unwrap().insert("trade-allowance".into(), json!({ "at": at, "fetch": { "readAt": at - 4000, "blockedUntil": null, "fullest": { "hits": 21, "max": 50, "period": 60 } }, "search": { "readAt": at - 4000, "blockedUntil": null, "fullest": { "hits": 16, "max": 20, "period": 60 } },
             "usage": [{ "period": 60, "byTool": { "price-check": count(6, 9), "stash-sync": if poe2 { count(9, 12) } else { count(0, 0) }, "other": count(1, 0) },
                 "byType": if poe2 { json!([{ "tool": "stash-sync", "key": "gem", "searches": 7, "fetches": 9 }, { "tool": "price-check", "key": "Rare belts", "searches": 6, "fetches": 9 }]) } else { json!([{ "tool": "price-check", "key": "Rare belts", "searches": 6, "fetches": 9 }]) } }] }));
-        app.says.lock().unwrap().insert("poe2-sync-exclusions".into(), json!({ "excluded": ["card"], "options": [{ "key": "gem", "label": "Skill gems" }, { "key": "card", "label": "Divination cards" }] }));
+        app.says.lock().unwrap().insert("poe2-sync-exclusions".into(), json!({ "excluded": ["card"], "options": [{ "key": "gem", "label": "Skill Gems" }, { "key": "card", "label": "Divination Cards" }] }));
         app.says.lock().unwrap().insert("poe2-stash-sync-pause".into(), json!({ "pausedUntil": null }));
         let (all, h) = begin(&app, game, LEAGUE);
         let r = Run::new(out.into(), tag, poe2, (1700., 1500.), vec![entry], { let h = h.clone(); move |a| a.add(move |at, w, cx| NetWorthWindow::new(at, h.clone(), None, w, cx)) });
@@ -371,7 +371,7 @@ impl woke_ui::parts::item::Items for Items {
     fn bases(&self, unique: &str) -> Vec<String> { self.0.bases(unique) }
     fn menu(&self, of: &Named, mut more: Vec<Entry>, at: gpui::Point<gpui::Pixels>, popups: &gpui::Entity<Popups>, _: &mut gpui::Window, cx: &mut gpui::App) {
         let (name, inner) = (of.name.clone(), popups.clone());
-        more.insert(0, item("Copy name", on(move |(), _, cx| inner.update(cx, |_, cx| cx.emit(Did(format!("Copied {name}").into(), None))))).into());
+        more.insert(0, item("Copy Name", on(move |(), _, cx| inner.update(cx, |_, cx| cx.emit(Did(format!("Copied {name}").into(), None))))).into());
         open_menu("item-menu", more, at, popups, cx)
     }
 }

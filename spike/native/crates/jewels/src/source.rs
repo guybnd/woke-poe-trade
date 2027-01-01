@@ -17,7 +17,7 @@ use woke_pob::parse::{Details, Tree};
 pub enum From { Pob, Character, None, Class }
 impl From {
     pub fn id(self) -> &'static str { ["pob", "character", "none", "class"][self as usize] }
-    pub fn label(self) -> &'static str { ["PoB build", "Character", "Tags only", "Pick a class"][self as usize] }
+    pub fn label(self) -> &'static str { ["PoB Build", "Character", "Tags Only", "Pick a Class"][self as usize] }
     pub fn sign(self) -> char { ['\u{f15c}', '\u{f007}', '\u{f02c}', '\u{f0c0}'][self as usize] }
     /// As an entry of the settings has it. PoE 2 can read neither.
     pub fn of(entry: &Value, poe2: bool) -> From {
@@ -110,7 +110,7 @@ impl Who {
         match From::of(&s.forbidden, false) {
             From::Class => Who { class: class_of(s.forbidden["pickClass"].as_str().unwrap_or("Witch")).or(Some("Witch")), ..Who::default() },
             From::Character => {
-                let Some(c) = character(b) else { return wrong("No character read yet. Read it in PoB builds › Character, or pick a class.".into()) };
+                let Some(c) = character(b) else { return wrong("No character read yet. Read it in PoB Builds › Character, or pick a class.".into()) };
                 let Some(class) = class_of(&c.class) else { return wrong(format!("Can't tell the class of {}. Pick a class instead.", c.name)) };
                 whose(&c.name, &c.class, class, &c.class, c.nodes.iter().copied().collect())
             }
@@ -120,7 +120,7 @@ impl Who {
                     return match &build {
                         Build::Reading(r) => Who { strip: Strip { sub: Some(format!("Reading {}…", short(r))), ..Strip::default() }, reading: true, ..Who::default() },
                         Build::Unread(r) => wrong(unread(r)),
-                        _ => wrong("No PoB build in use. Pick one in PoB builds, or pick a class.".into()),
+                        _ => wrong("No PoB build in use. Pick one in PoB Builds, or pick a class.".into()),
                     }
                 };
                 let asc = Some(&*d.summary.ascend_class_name).filter(|a| *a != "None").unwrap_or("");

@@ -42,8 +42,8 @@ impl BuildsWindow {
             None => "Level unknown: Campaign reads it from Client.txt.".into(),
         };
         let (listed, lists) = (self.gems.unwrap_or(s.tool["levelingView"] == "gems"), !o.gems.is_empty());
-        let (one, two) = if s.poe2 { (("Skills", "Each skill with its supports"), ("Uncut gems", "Every gem by the uncut gem that cuts it\n[[Click]] one once you have it")) }
-            else { (("Links", "Each link with its gems"), ("Campaign order", "Every gem where the campaign hands it out\n[[Click]] one once you have it")) };
+        let (one, two) = if s.poe2 { (("Skills", "Each skill with its supports"), ("Uncut Gems", "Every gem by the uncut gem that cuts it\n[[Click]] one once you have it")) }
+            else { (("Links", "Each link with its gems"), ("Campaign Order", "Every gem where the campaign hands it out\n[[Click]] one once you have it")) };
         let me = cx.weak_entity();
         let views = lists.then(|| div().flex().flex_none().pt(px(6.)).child(segmented_told("gem-view", listed, &[(false, one.0, one.1), (true, two.0, two.1)], on(move |v: bool, _: &mut Window, cx: &mut App| {
             let _ = me.update(cx, |this, cx| { this.gems = None; this.feature.act(Do::Set("levelingView", json!(if v { "gems" } else { "skills" }))); cx.notify() });
@@ -161,14 +161,14 @@ impl BuildsWindow {
     fn to_get(&mut self, s: &Shown, o: &Open, cx: &mut Context<Self>) -> AnyElement {
         let names_of = o.gems.names();
         let have = s.got.as_ref().map(|g| div().placed("gems-got").ml_auto().num(MD).text_color(DIM).child(format!("{} / {}", names_of.iter().filter(|n| g.contains(**n)).count(), names_of.len())).tooltip(tip("Gems you have, of this list")));
-        let mut out = div().placed("gem-list").flex().flex_col().flex_none().child(caps_row().child(if s.poe2 { "Gems by uncut gem" } else { "Gems by campaign order" }).children(have));
+        let mut out = div().placed("gem-list").flex().flex_col().flex_none().child(caps_row().child(if s.poe2 { "Gems by Uncut Gem" } else { "Gems by Campaign Order" }).children(have));
         let rule = |words: AnyElement| div().flex().flex_none().items_center().gap(px(6.)).pt(px(6.)).label(MD).text_color(FAINT).child(words).child(div().flex_1().h(px(1.)).bg(LINE_SOFT));
         match &o.gems {
             GemList::Quests(all) => {
                 let mut act = None;
                 for (n, q) in all.iter().enumerate() {
                     let now = q.at.as_ref().map(|a| a.0);
-                    if act != Some(now) { act = Some(now); out = out.child(rule(now.map_or("Trade or drop".into(), |a| format!("Act {a}")).into_any_element())) }
+                    if act != Some(now) { act = Some(now); out = out.child(rule(now.map_or("Trade or Drop".into(), |a| format!("Act {a}")).into_any_element())) }
                     if let Some((_, name)) = &q.at { out = out.child(div().flex_none().pt(px(2.)).body(XS).text_color(ACCENT).child(name.clone())) }
                     for (i, g) in q.gems.iter().enumerate() {
                         let source = Gems::load().find(&g.name).map_or("Not sold in the campaign: buy or drop".into(), |_| ways_to(&g.name, &o.class).join("\n"));

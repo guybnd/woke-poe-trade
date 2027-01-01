@@ -29,7 +29,7 @@ use woke_ui::parts::item::OnBase;
 use woke_ui::theme::*;
 
 pub(crate) type Line = Vec<(String, Rgba)>;
-const ON_BASE: &str = "Uniques that drop on this base";
+const ON_BASE: &str = "Uniques That Drop on This Base";
 pub(crate) type Group = Vec<Line>;
 
 /// The app's prices as they are when the tooltip opens.
@@ -288,7 +288,7 @@ fn top_tiers(mods: &[(&str, f64)], poe2: bool) -> Group {
     levels.sort_by(|a, b| b.total_cmp(a));
     levels.dedup();
     if levels.is_empty() { return vec![] }
-    [words("Top tier needs", DIM)].into_iter().chain(levels.into_iter().take(3).map(|l| {
+    [words("Top Tier Needs", DIM)].into_iter().chain(levels.into_iter().take(3).map(|l| {
         let names: Vec<&str> = top.iter().filter(|t| t.1 == l).map(|t| t.0).take(3).collect();
         pair(&names.join(", "), format!("item level {l}"))
     })).collect()
@@ -329,7 +329,7 @@ fn slots(all: &[String]) -> Vec<String> {
     let both: Vec<&str> = ONE.into_iter().chain(TWO).collect();
     let mut left: Vec<&str> = all.iter().map(String::as_str).collect();
     let mut out: Vec<String> = vec![];
-    for (group, word) in [(&both[..], "Weapons"), (&ONE, "One-hand weapons"), (&TWO, "Two-hand weapons"), (&["Body Armour", "Boots", "Gloves", "Helmet", "Shield"], "Armour"), (&["Amulet", "Ring", "Belt"], "Jewellery")] {
+    for (group, word) in [(&both[..], "Weapons"), (&ONE, "One-hand Weapons"), (&TWO, "Two-hand Weapons"), (&["Body Armour", "Boots", "Gloves", "Helmet", "Shield"], "Armour"), (&["Amulet", "Ring", "Belt"], "Jewellery")] {
         if group.iter().all(|s| left.contains(s)) { left.retain(|s| !group.contains(s)); out.push(word.into()) }
     }
     out.extend(left.into_iter().map(|s| s.replace(" Handed", "-handed").replace("Thrusting One-handed Sword", "Rapier")));
@@ -388,7 +388,7 @@ fn map(name: &str, asked: Option<&Asked>) -> Vec<Group> {
         line
     }).collect();
     vec![
-        vec![words("Divination cards here", FAINT)], if cards.is_empty() { vec![words("No cards listed", DIM)] } else { cards },
+        vec![words("Divination Cards Here", FAINT)], if cards.is_empty() { vec![words("No cards listed", DIM)] } else { cards },
         tip.average.map(|a| words(format!("Average: {a} per card"), DIM)).into_iter().collect(),
     ]
 }
@@ -396,7 +396,7 @@ fn map(name: &str, asked: Option<&Asked>) -> Vec<Group> {
 fn corpse(name: &str) -> Vec<Group> {
     let corpses = CORPSES.read();
     let Some(c) = corpses.as_deref().and_then(|all| all.get(name)) else { return vec![] };
-    vec![vec![pair("Monster", c.c.clone())], c.a.iter().map(|l| words(l, MAGIC)).collect(), (c.m > 0).then(|| words("Mirage areas only", DIM)).into_iter().collect()]
+    vec![vec![pair("Monster", c.c.clone())], c.a.iter().map(|l| words(l, MAGIC)).collect(), (c.m > 0).then(|| words("Mirage Areas Only", DIM)).into_iter().collect()]
 }
 
 /// What each effect of a Viscera sells for, the dearest first: one price for the name would only be one effect's.
@@ -469,17 +469,17 @@ fn beast(data: &GameData, name: &str) -> Vec<Group> {
     let Some(tips) = super::related::read_tips(data) else { return vec![] };
     // The game's own spelling put right, as today's.
     let lines: Group = tips.bestiary.with(name).flat_map(|r| [words(format!("{}: {}", r.g.replace("Modifer", "Modifier"), r.r), MAGIC)].into_iter().chain(r.n.iter().map(|n| words(n.clone(), DIM)))).collect();
-    if lines.is_empty() { vec![] } else { vec![vec![words("Blood Altar recipes", FAINT)], lines] }
+    if lines.is_empty() { vec![] } else { vec![vec![words("Blood Altar Recipes", FAINT)], lines] }
 }
 
 /// What stands under its name in the bar: which kind of thing it is, where the name doesn't say.
 pub(crate) fn under(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> String {
     if !data.is_poe2() && is_map(name) && let Some(t) = map_tier(name) { return format!("Map Tier {t}") }
     let Some(info) = info else { return String::new() };
-    if info.namespace == Namespace::CapturedBeast { return "Captured beast".into() }
-    if CORPSES.read().is_some_and(|c| c.contains_key(name)) { return "Raise Spectre corpse".into() }
+    if info.namespace == Namespace::CapturedBeast { return "Captured Beast".into() }
+    if CORPSES.read().is_some_and(|c| c.contains_key(name)) { return "Raise Spectre Corpse".into() }
     if !is_viscera(info) { return String::new() }
-    match asked.map_or(0, |a| a.book.variants("ITEM", name).iter().filter(|r| r.variant.is_some()).count()) { 0 => "Viscera".into(), 1 => "Viscera \u{b7} 1 effect".into(), n => format!("Viscera \u{b7} {n} effects") }
+    match asked.map_or(0, |a| a.book.variants("ITEM", name).iter().filter(|r| r.variant.is_some()).count()) { 0 => "Viscera".into(), 1 => "Viscera \u{b7} 1 Effect".into(), n => format!("Viscera \u{b7} {n} effects") }
 }
 pub(crate) fn is_viscera(info: &BaseType) -> bool { info.craftable.as_ref().is_some_and(|c| c.category.as_str() == "Viscera") }
 /// Everything of it, group by group, and what is listed under those. `info`: none for a name the data doesn't have. `variant`: poe.ninja's word for which one.
@@ -540,7 +540,7 @@ mod tests {
         let axe = read(Game::Poe1, "Abyssal Axe");
         assert_eq!(axe[..4], ["Physical Damage: 81-121", "Critical Strike Chance: 5.00%", "Attacks per Second: 1.25", "Requires Level 55, 128 Str, 60 Dex"], "{axe:?}");
         let ring = read(Game::Poe1, "Two-Stone Ring");
-        assert!(ring.contains(&"One of these:".into()) && ring.contains(&"Uniques that drop on this base".into()), "{ring:?}");
+        assert!(ring.contains(&"One of these:".into()) && ring.contains(&"Uniques That Drop on This Base".into()), "{ring:?}");
         let sledge = read(Game::Poe2, "Aberrant Sledge");
         assert!(sledge.contains(&"Attacks per Second: 1.20".into()) && sledge.contains(&"Requires: Level 70, 163 Str".into()), "{sledge:?}");
         let charm = read(Game::Poe2, "Amethyst Charm");

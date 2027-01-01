@@ -44,7 +44,7 @@ impl Pick {
 pub struct Up { pub table: Table, pub find: Entity<Field>, pick: Option<Pick>, /** Only what is in it. */ tab: Option<String> }
 impl Up {
     pub fn new(w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Up {
-        let find = cx.new(|cx| Field::new("Filter listings", w, cx));
+        let find = cx.new(|cx| Field::new("Filter Listings", w, cx));
         cx.subscribe(&find, |v, _, e: &FieldEvent, cx| { if matches!(e, FieldEvent::Changed) { v.up.table.top() } cx.notify() }).detach();
         Up { table: Table::new(), find, pick: None, tab: None }
     }
@@ -160,13 +160,13 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             .tooltip(tip("One trade search on your account when you enter your hideout, at most every 30 min, after your first Refresh. Never while AFK."))).child(since("Read", "Not read yet"))
     }.into_any_element()];
     // In PoE 2 they come with the sync of your public tabs.
-    let (cue, what) = if poe2 { (cue("cue-listed", '\u{f0ac}', "Public tabs", "Read from the trade site: only public tabs, synced hourly", None), "Public tabs") }
+    let (cue, what) = if poe2 { (cue("cue-listed", '\u{f0ac}', "Public Tabs", "Read from the trade site: only public tabs, synced hourly", None), "Public Tabs") }
         else { (cue("cue-listed", '\u{f05a}', "As of your last read", "Listings show as of your last read; sold items drop off by themselves", None), "Listings") };
     let mut foot = Foot::new(vec![cue], read_age(ui, what, read, s.reading_listed || running));
     if !known {
         all.push(if s.reading_listed || running { progress(if poe2 { "Reading your public tabs" } else { "Reading your Faustus listings" }, None, None, false) } else {
             let cools = poe2 && s.sync.as_ref().and_then(|x| x.status.next_sync_at).is_some_and(|n| n > ui.now);
-            let (id, label, says) = if poe2 { ("sync-tabs", "Sync tabs", "Items with a price note in your public tabs show here") } else { ("read-now", "Read now", "One trade search on your account") };
+            let (id, label, says) = if poe2 { ("sync-tabs", "Sync Tabs", "Items with a price note in your public tabs show here") } else { ("read-now", "Read Now", "One trade search on your account") };
             let b = button(id).gap(px(5.)).child(icon('\u{f2f1}', XS)).child(label).tooltip(tip(says)).when(cools, |d| d.opacity(0.5).cursor_default()).when(!cools, |d| d.on_click(ui.tells(move || if poe2 { Do::ReadStash } else { Do::ReadListed })));
             empty_with(Some(sign('\u{f54e}')), if poe2 { "Your priced items show here after a sync" } else { "Your Faustus listings show here after a read" }, vec![b.into_any_element()])
         }.into_any_element());
@@ -204,7 +204,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let set = { let f = ui.clone(); on(move |n: f64, _: &mut Window, _: &mut App| if (1. ..=30.).contains(&n) { f.set("staleDays", whole(woke_net::js::round(n))) }) };
     all.push(line(div()).items_baseline().gap(px(12.)).child(div().placed("listed-total").num(px(20.)).text_color(GOLD).child(ui.sum(head.asks, 18.)).tooltip(tip(title)))
         .child(div().flex().flex_wrap().body(SM).text_color(DIM).child(said).children(worth).children(late).children((!after.is_empty()).then(|| div().child(format!("\u{a0}{}", after.trim_start())))))
-        .child(div().flex_1()).child(div().id("stale-days").flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(DIM).child("Stale after").child(div().px(px(3.)).border_1().border_color(LINE).bg(PANEL_2).child(number::number("stale-after", days, set, w, cx))).child("d")
+        .child(div().flex_1()).child(div().id("stale-days").flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(DIM).child("Stale After").child(div().px(px(3.)).border_1().border_color(LINE).bg(PANEL_2).child(number::number("stale-after", days, set, w, cx))).child("d")
             .tooltip(tip("A listing unsold this many days counts as stale: the dock icon counts them"))).into_any_element());
 
     if every.is_empty() { all.push(empty_with(Some(sign('\u{f00c}')), if poe2 { "No priced items in your public tabs" } else { "Nothing listed that hasn't sold." }, vec![]).into_any_element()) } else {
@@ -214,7 +214,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             .when(!says.is_empty(), |d| d.tooltip(tip(says))).on_click(ui.click(move |v, _, _| { v.up.pick = if v.up.pick == Some(p) { None } else { Some(p) }; v.up.table.top() })).into_any_element();
         let mut chips = vec![];
         for (p, id, ink, name, says) in [
-            (Pick::Stale, "stale", Some(WARN), "Stale", format!("Unsold {d} days or more")), (Pick::Reprice, "reprice", Some(WARN), "To reprice", format!("Listings you set a new price on from the price check: reprice them {whose}")),
+            (Pick::Stale, "stale", Some(WARN), "Stale", format!("Unsold {d} days or more")), (Pick::Reprice, "reprice", Some(WARN), "To Reprice", format!("Listings you set a new price on from the price check: reprice them {whose}")),
             (Pick::Undercut, "undercut", Some(DOWN), "Undercut", "Your last Check found someone cheaper".into()), (Pick::Over, "over", None, "Overpriced", "Asking 10% or more over poe.ninja's price".into()),
         ] { let n = count(p); if n > 0 { chips.push(chip(id.into(), p, ink, None, format!("{name} {n}"), says)) } }
         for k in Kind::ALL {
@@ -224,7 +224,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         }
         if out > 0 { chips.push(chip("listed-changed".into(), Pick::Changed, None, None, format!("Changed {out}"), "Only the listings you left out of the total".into())) }
         if tabs.len() > 1 {
-            let of = std::iter::once((None, "All tabs".into())).chain(tabs.iter().map(|t| (Some(t.0.to_string()), format!("{} ({})", t.0, t.1).into()))).collect();
+            let of = std::iter::once((None, "All Tabs".into())).chain(tabs.iter().map(|t| (Some(t.0.to_string()), format!("{} ({})", t.0, t.1).into()))).collect();
             chips.push(choose("listed-tab", &tab, of, &ui.popups, ui.does(|v, t, _, _| { v.up.tab = t; v.up.table.top() })).w(px(150.)).into_any_element());
         }
         if poe2 { chips.extend(tab.as_deref().and_then(|t| leave_out(ui, t))) }
@@ -281,7 +281,7 @@ fn row(ui: &Ui, line: &Line, r: &Row) -> AnyElement {
     let against = match r.versus { Some(v) if v.abs() >= NEAR => if v > 0. { DOWN } else { UP }, _ => DIM };
     let menu = { let (act, f, tab) = (act.clone(), ui.feature.clone(), Some(tab_of(l).to_string()).filter(|t| !t.is_empty() && ui.poe2 && ui.s.sync.as_ref().is_some_and(|x| x.can_pick()))); move || {
         let mut all = p.menu(&act);
-        if let Some(name) = tab.clone() { let f = f.clone(); all.push(entry("Leave out its whole tab", on(move |(), _: &mut Window, _: &mut App| f.act(Do::CountTab { name: name.clone(), on: false }))).sign('\u{f05e}').into()) }
+        if let Some(name) = tab.clone() { let f = f.clone(); all.push(entry("Leave Out Its Whole Tab", on(move |(), _: &mut Window, _: &mut App| f.act(Do::CountTab { name: name.clone(), on: false }))).sign('\u{f05e}').into()) }
         all
     } };
     let (u, k) = (ui.clone(), known.clone());
@@ -325,7 +325,7 @@ fn cheapest(ui: &Ui, l: &Sale, group: &SharedString) -> AnyElement {
             div().placed("quick-rank").flex_none().px(px(6.)).py(px(2.)).text_color(if failed.is_some() { DOWN } else { DIM }).cursor_pointer().hover(|s| s.text_color(GOLD)).when(failed.is_none(), |d| d.invisible().group_hover(group.clone(), |s| s.visible()))
                 .child(icon('\u{f0e7}', XS)).tooltip(tip(says)).on_click(ask())
         });
-        return cell().children(bolt).child(look(ghost("price-check")).flex_none().when(check.is_none(), |d| d.child("Price check")).tooltip(tip(says)).on_click(move |e, w, cx| { cx.stop_propagation(); opens(e.position(), w, cx) })).into_any_element();
+        return cell().children(bolt).child(look(ghost("price-check")).flex_none().when(check.is_none(), |d| d.child("Price Check")).tooltip(tip(says)).on_click(move |e, w, cx| { cx.stop_propagation(); opens(e.position(), w, cx) })).into_any_element();
     }
     if !by_name { return cell().id("no-check").text_color(DIM).child("—").tooltip(tip(if ui.poe2 { "No mods to price check it by: price check it in game" } else { "Rare gear read before its mods were kept: Refresh, or price check it in game" })).into_any_element() }
     let says = title.or_else(|| failed.map(|e| format!("Check failed: {e}\n[[Click]] to try again"))).unwrap_or_else(|| "One trade search: where your price ranks among other instant buyout listings of it".into());

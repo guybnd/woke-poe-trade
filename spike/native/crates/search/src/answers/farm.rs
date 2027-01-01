@@ -70,19 +70,19 @@ fn item_card(f: &Family, name: &str, s: &Sums, cx: &Cx) -> Option<Card> {
     let tip = Tip::of(name).kind(f.kind);
     let card = Card::new(format!("flip:{name}"), "Flips", format!("Flip {name}"), format!("{}: {sub}", f.label), "fas fa-recycle").title(name).tip(tip.clone())
         .section(Section::rows(vec![Row::new("Price").tip(tip).chaos(cx.price(name)).bulk()]))
-        .section(Section::rows(lines.into_iter().map(|l| l.0).collect()).label(if range { "One recipe" } else { "Profit per Item" }))
+        .section(Section::rows(lines.into_iter().map(|l| l.0).collect()).label(if range { "One Recipe" } else { "Profit per Item" }))
         .sections(if range { Some(RANGE_NOTE) } else { s.doubt(f) }.map(Section::line));
     Some(open_flips(card, cx))
 }
 fn best_card(s: &Sums, cx: &Cx) -> Card {
-    let card = |sub: String| Card::new("flip:best", "Flips", "Best flip right now", sub, "fas fa-recycle");
+    let card = |sub: String| Card::new("flip:best", "Flips", "Best Flip Right Now", sub, "fas fa-recycle");
     let card = match best(&s.prices, &Feeds::default(), &s.rules) {
         None => card("Nothing is worth flipping right now".into()).section(Section::line("No flip makes a profit at today's prices.")),
         Some(b) => {
             let name = &*b.row.item;
             let tip = Tip::of(name).kind(b.family.kind);
             card(format!("{}: {}, {} each", name, b.method.label.to_lowercase(), signed(b.row.each, cx))).tip(tip.clone())
-                .section(Section::rows(vec![Row::new(b.family.label).value(b.method.label), Row::new("Buy").tip(tip).chaos(cx.price(name)).bulk(), Row::new("Profit per item").value(signed(b.row.each, cx))]))
+                .section(Section::rows(vec![Row::new(b.family.label).value(b.method.label), Row::new("Buy").tip(tip).chaos(cx.price(name)).bulk(), Row::new("Profit per Item").value(signed(b.row.each, cx))]))
                 .section(Section::line("By profit per item. The Flips panel also weighs how much trades a day."))
         }
     };
@@ -101,7 +101,7 @@ fn tribe_card(s: &Sums, only: Option<&str>, cx: &Cx) -> Option<Card> {
     let (name, sub, list) = if one.is_some() {
         let rows = top.tattoos.iter().map(|t| { let r = Row::new(short(&t.name)).tip(Tip::of(&*t.name).kind(f.kind)); if !t.unpriced { r.chaos(t.chaos).bulk() } else { r.value("no price").dim() } }).collect();
         (format!("{} Tattoos", top.tribe), line(top), Section::rows(rows).label(format!("{} Tattoos", top.tribe)))
-    } else { ("Tattoo tribes".into(), format!("Top: {}, {}", top.tribe, line(top)), Section::rows(rows.iter().map(|t| Row::new(t.tribe).value(line(t))).collect()).label("Average by Tribe")) };
+    } else { ("Tattoo Tribes".into(), format!("Top: {}, {}", top.tribe, line(top)), Section::rows(rows.iter().map(|t| Row::new(t.tribe).value(line(t))).collect()).label("Average by Tribe")) };
     let notes = std::iter::once("3 Tattoos of one tribe vendor for 1 random Tattoo of that tribe.").chain(s.doubt(f)).map(String::from).collect();
     Some(open_flips(Card::new(format!("flip:tattoos:{}", only.unwrap_or("all")), "Flips", name, sub, "fas fa-recycle").section(list).section(Section::text(notes)), cx))
 }
@@ -124,12 +124,12 @@ pub fn map_bonus(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     const CARDS: usize = 3;
     let q = plain(typed);
     if letters_of(&q) < 4 { return vec![] }
-    let card = |id: String, name: String, sub: String| Card::new(id, "Atlas", name, sub, "fas fa-map").actions((ask.cx.on)(MAP_MODS).then(|| Action::tool("Open Map mods", MAP_MODS))).action(Action::url("poedb: T17 map mods", "https://poedb.tw/us/Maps_uber_tier"));
+    let card = |id: String, name: String, sub: String| Card::new(id, "Atlas", name, sub, "fas fa-map").actions((ask.cx.on)(MAP_MODS).then(|| Action::tool("Open Map Mods", MAP_MODS))).action(Action::url("poedb: T17 map mods", "https://poedb.tw/us/Maps_uber_tier"));
     if re!(r"^(?:map goal|(?:map )?(?:farming goal|farm goal|farm(?:ing)? (?:currency|maps?|threads?)|atlas drops?|what does atlas drops? do\??))$").is_match(&q) {
         let rows = |l: &[(&str, &str)]| Section::rows(l.iter().map(|(l, v)| Row::new(*l).value(*v)).collect());
-        return vec![card("map-goal".into(), "Map farming goal".into(), "Currency: Rarity, Pack size, More Currency · Maps & Threads: Atlas Drops, More Maps, More Threads".into())
-            .section(rows(&[("Item Rarity", "better currency drops"), ("Pack size", "more of everything"), ("More Currency (T17)", "more currency items")]).label("Farming currency"))
-            .section(rows(&[("Atlas Drops", "more Maps, Threads, league resources"), ("More Maps, More Threads (T17)", "more of each"), ("Pack size", "more of everything")]).label("Farming maps and Threads"))
+        return vec![card("map-goal".into(), "Map Farming Goal".into(), "Currency: Rarity, Pack size, More Currency · Maps & Threads: Atlas Drops, More Maps, More Threads".into())
+            .section(rows(&[("Item Rarity", "better currency drops"), ("Pack Size", "more of everything"), ("More Currency (T17)", "more currency items")]).label("Farming Currency"))
+            .section(rows(&[("Atlas Drops", "more Maps, Threads, league resources"), ("More Maps, More Threads (T17)", "more of each"), ("Pack Size", "more of everything")]).label("Farming Maps and Threads"))
             .section(Section::text(vec!["In 3.30 Atlas Drops replaced Item Quantity on map mods. It raises Maps, Threads and league resources found (Splinters, Hiveblood, Lifeforce), not currency, and also counts as Item Rarity.".into(),
                 "Pick Farming when you price check a map and these stats start selected. It also sets the Planner's goal.".into()]))
             .action(Action::url("Patch notes: poedb", "https://poedb.tw/us/Version_3.30.0"))];
@@ -144,7 +144,7 @@ pub fn map_bonus(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         let Some(top) = mods.first() else { return vec![] };
         let of = more(kind);
         let rows = mods.iter().take(MOST).map(|(p, m)| TableRow::new(vec![Cell::sub(format!("{} ({})", m.n, m.tiers()), Some(m.lines.join(" · "))), format!("+{}%", num(*p)).into()])).collect();
-        return vec![card(format!("map-bonus:{kind}"), format!("Map mods with more {of}"), format!("{} mods, best {} +{}%", mods.len(), top.1.n, num(top.0)))
+        return vec![card(format!("map-bonus:{kind}"), format!("Map Mods with More {of}"), format!("{} mods, best {} +{}%", mods.len(), top.1.n, num(top.0)))
             .section(Section::table(Table::new(&["Mod", &format!("More {of}")], rows))).section(Section::line("Only T17 mods give a more-X bonus. Every map mod also adds Atlas Drops, rarity and pack size."))];
     }
     // "map mod" asks for them; without it only an affix's whole name does.
@@ -161,7 +161,7 @@ pub fn map_bonus(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     for m in all.mods.iter().filter(|m| if asked { starts(&m.n, &rest) } else { m.n.to_lowercase() == rest }) {
         match names.iter_mut().find(|n| n.0 == m.n) { Some(n) => n.1.push(m), None => names.push((&m.n, vec![m])) }
     }
-    if !names.is_empty() { return names.into_iter().take(CARDS).map(|(n, m)| mod_card(format!("map-bonus:name:{n}"), format!("Map mod: {n}"), &m)).collect() }
+    if !names.is_empty() { return names.into_iter().take(CARDS).map(|(n, m)| mod_card(format!("map-bonus:name:{n}"), format!("Map Mod: {n}"), &m)).collect() }
     if !asked { return vec![] }
     let hits: Vec<&Mod> = all.mods.iter().filter(|m| m.lines.iter().any(|l| l.to_lowercase().contains(&rest))).collect();
     if hits.is_empty() { vec![] } else { vec![mod_card(format!("map-bonus:text:{rest}"), format!("Map mods with \"{rest}\""), &hits)] }

@@ -13,9 +13,9 @@ impl Bonus {
     pub const ALL: [Bonus; 8] = [Bonus::Drops, Bonus::Rarity, Bonus::Pack, Bonus::Currency, Bonus::Maps, Bonus::Threads, Bonus::DivCards, Bonus::Scarabs];
     pub fn key(self) -> &'static str { ["d", "r", "p", "currency", "maps", "threads", "divCards", "scarabs"][self as usize] }
     pub fn of(key: &str) -> Option<Bonus> { Bonus::ALL.into_iter().find(|b| b.key() == key) }
-    pub fn label(self) -> &'static str { ["Atlas Drops", "Rarity", "Pack size", "More currency", "More maps", "More threads", "More div cards", "More scarabs"][self as usize] }
+    pub fn label(self) -> &'static str { ["Atlas Drops", "Rarity", "Pack Size", "More Currency", "More Maps", "More Threads", "More Div Cards", "More Scarabs"][self as usize] }
     /// "50% more Currency".
-    pub fn thing(self) -> &'static str { ["Atlas Drops", "Rarity", "Pack size", "Currency", "Maps", "Threads", "Div Cards", "Scarabs"][self as usize] }
+    pub fn thing(self) -> &'static str { ["Atlas Drops", "Rarity", "Pack Size", "Currency", "Maps", "Threads", "Div Cards", "Scarabs"][self as usize] }
     pub fn is_more(self) -> bool { self as usize > 2 }
 }
 
@@ -90,7 +90,7 @@ impl RowBonus {
     /// The one "more" there's room for: what the list is sorted by, else the first.
     pub fn shown(&self, by: Option<Bonus>) -> Option<&More> { self.more.iter().find(|m| Some(m.what) == by).or(self.more.first()) }
     pub fn more_words(&self, by: Option<Bonus>) -> String {
-        let Some(first) = self.shown(by) else { return "No more-X bonus".into() };
+        let Some(first) = self.shown(by) else { return "No More-X Bonus".into() };
         [first].into_iter().chain(self.more.iter().filter(|m| *m != first)).map(|m| format!("{}+{}% more {}", if m.t17 { "T17 mod: " } else { "" }, num(m.pct), m.what.thing())).collect::<Vec<_>>().join("\n")
     }
 }

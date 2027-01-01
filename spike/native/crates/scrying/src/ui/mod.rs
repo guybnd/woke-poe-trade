@@ -93,14 +93,14 @@ impl ScryingWindow {
         let (sort, per_map) = (self.of.clone(), self.of.clone());
         let busy = !s.asked.is_empty();
         let now = s.per_map;
-        let cards = drop_chip("cards", None, cards_label(now), &self.at.popups, move || std::iter::once(Entry::Head("Cards per map".into())).chain(steps(now).into_iter().map(|n| {
+        let cards = drop_chip("cards", None, cards_label(now), &self.at.popups, move || std::iter::once(Entry::Head("Cards per Map".into())).chain(steps(now).into_iter().map(|n| {
             let (set, lit) = (per_map.clone(), n == now);
             row(cards_label(n), on(move |(), _, _| if !lit { set.act(Do::PerMap(n)) })).checked(lit).into()
-        })).collect()).min_h(woke_ui::look::row_height()).tooltip(tip("Cards per map"));
+        })).collect()).min_h(woke_ui::look::row_height()).tooltip(tip("Cards per Map"));
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.))
-            .child(segmented("sort", s.sort, &[(Sort::Gain, "Gain / map", None, GOLD_HI), (Sort::Payback, "Pays back", None, GOLD_HI)], on(move |v, _, _| sort.act(Do::Sort(v)))).min_h(woke_ui::look::row_height()))
+            .child(segmented("sort", s.sort, &[(Sort::Gain, "Gain / Map", None, GOLD_HI), (Sort::Payback, "Pays Back", None, GOLD_HI)], on(move |v, _, _| sort.act(Do::Sort(v)))).min_h(woke_ui::look::row_height()))
             .child(cards)
-            .child(chip_button("price-orbs", busy).min_h(woke_ui::look::row_height()).child(icon(if busy { '\u{f110}' } else { '\u{f002}' }, XS)).child("Price orbs")
+            .child(chip_button("price-orbs", busy).min_h(woke_ui::look::row_height()).child(icon(if busy { '\u{f110}' } else { '\u{f002}' }, XS)).child("Price Orbs")
                 .tooltip(tip("Look up the Scrying Orb of the top maps poe.ninja has no price for on trade. One search every 10 seconds, kept for an hour."))
                 .on_click(cx.listener(|this, _, _, cx| if this.now.trades && this.now.ready {
                     match this.now.to_price(woke_base::time::now_ms() as f64) { Ok(all) => this.of.act(Do::Price(all)), Err(why) => cx.emit(Say::Note(why.into(), None)) }
@@ -116,7 +116,7 @@ impl ScryingWindow {
         let all = std::iter::once((None, "Not set".into())).chain(s.all.iter().map(|m| (Some(m.clone()), label(m).to_string().into()))).collect();
         div().placed("yours").relative().flex().flex_none().items_center().gap(px(6.)).py(px(6.)).pl(PAD).pr(px(6.)).border_b_1().border_color(LINE)
             .child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(LINE_STRONG))
-            .child(picture(MAP, 16.)).child(div().flex_none().body(SM).text_color(DIM).child("Your map"))
+            .child(picture(MAP, 16.)).child(div().flex_none().body(SM).text_color(DIM).child("Your Map"))
             .child(choose("from", &s.from, all, &self.at.popups, on(move |m, _, _| me.act(Do::From(m)))).flex_1().min_w_0().tooltip(tip("The map you run and scry. Its own cards are what a scry replaces.")))
             .child(match self.unpriced() {
                 Some(why) => div().placed("unpriced").flex_none().text_color(WARN).child(icon('\u{f071}', SM)).tooltip(tip(why)),
@@ -131,9 +131,9 @@ impl ScryingWindow {
             let r = &s.ranked;
             let set = art(false);
             rows.when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).body(SM).text_color(FAINT).child("No map beats yours at these prices.")))
-                .children([("Worth scrying", &r.good), ("Not worth it", &r.losing), ("No card prices", &r.no_data)].into_iter().filter(|g| !g.1.is_empty()).flat_map(|(words, all)| {
+                .children([("Worth Scrying", &r.good), ("Not worth it", &r.losing), ("No card prices", &r.no_data)].into_iter().filter(|g| !g.1.is_empty()).flat_map(|(words, all)| {
                     let head = group(words, set).child(div().relative().flex_none().num(SM).text_color(DIM).child(all.len().to_string())).into_any_element();
-                    std::iter::once(head).chain(all.iter().map(|i| self.map(&s.rows[*i], s.open == Some(*i), words != "Worth scrying").into_any_element())).collect::<Vec<_>>()
+                    std::iter::once(head).chain(all.iter().map(|i| self.map(&s.rows[*i], s.open == Some(*i), words != "Worth Scrying").into_any_element())).collect::<Vec<_>>()
                 }))
         };
         div().flex().flex_col().flex_none().w(wide(256.)).border_r_1().border_color(LINE).when(s.ready, |d| d.child(self.yours())).child(div().relative().flex().flex_col().flex_1().min_h_0().child(rows))
@@ -170,7 +170,7 @@ impl ScryingWindow {
                 .child(names(div().id("name"), named, &self.at.popups, Vec::new).flex_1().min_w_0().truncate().label(XL).child(label(&r.map).to_string())).child(chip(false).child(format!("T{}", r.tier))))
             .child(self.hero(r, act))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(PAD).pb(px(8.))
-                .child(button("buy").when(!self.now.trades, |d| d.opacity(0.5).cursor_default()).reach().child(icon('\u{f35d}', XS)).child("Buy orb").when(self.now.trades, |d| d.on_click(act(Do::Buy))))
+                .child(button("buy").when(!self.now.trades, |d| d.opacity(0.5).cursor_default()).reach().child(icon('\u{f35d}', XS)).child("Buy Orb").when(self.now.trades, |d| d.on_click(act(Do::Buy))))
                 .children(listings.map(|n| div().placed("on-trade").body(SM).text_color(FAINT).child(format!("{} on trade", js::locale(n))))))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(PAD).border_b_1().border_color(LINE_SOFT).label(MD).text_color(GOLD).child(div().flex_1().child("Card")).child(head(0, "Chance")).child(head(1, "Price")).child(head(2, "Adds")))
             .children(rows))
@@ -194,8 +194,8 @@ impl ScryingWindow {
         let high = self.unpriced().map(|why| chip(false).id("high").text_color(WARN).border_color(WARN.alpha(0.45)).child(icon('\u{f071}', XS)).child("high").tooltip(tip(why)));
         let gain = div().flex().items_center().gap(px(6.)).text_color(sign_of(r.gain.unwrap_or(0.))).child(self.money("gain", r.gain, XL)).children(high);
         div().flex().flex_none().gap(px(10.)).px(PAD).pb(px(8.))
-            .child(cell("Card value", Some(VALUE_HELP), self.money("value", r.value, XL).into_any_element())).child(cell("Gain / map", Some(GAIN_HELP), gain.into_any_element()))
-            .child(cell("Orb", None, orb)).child(cell("Pays back", None, pays))
+            .child(cell("Card Value", Some(VALUE_HELP), self.money("value", r.value, XL).into_any_element())).child(cell("Gain / Map", Some(GAIN_HELP), gain.into_any_element()))
+            .child(cell("Orb", None, orb)).child(cell("Pays Back", None, pays))
     }
 }
 fn sign_of(gain: f64) -> Rgba { if gain > 0. { UP } else { DOWN } }

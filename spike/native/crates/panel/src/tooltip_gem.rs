@@ -223,9 +223,9 @@ impl Panel {
         let p = self.preset();
         Some(g.buttons(p).into_iter().enumerate().map(|(i, v)| {
             let (word, help) = match v {
-                Vaal::Clean => ("Clean".to_owned(), "Not corrupted".to_owned()),
+                Vaal::Clean => ("Clean".to_owned(), "Not Corrupted".to_owned()),
                 Vaal::Level(n) => (format!("{} Lvl", signed(f64::from(n))), format!("Corrupted, {} level{}", signed(f64::from(n)), if n.abs() == 1 { "" } else { "s" })),
-                Vaal::Quality => ("21%+".into(), "Corrupted, more than 20% quality".into()),
+                Vaal::Quality => ("21%+".into(), "Corrupted, Over 20% Quality".into()),
                 Vaal::Socket => { let n = show_number(g.sockets.unwrap_or(0.) + 1.); (format!("{n} Sockets"), format!("Corrupted, {n} sockets or more")) }
                 Vaal::Form => { let name = g.form().unwrap_or_default().to_owned(); (name.clone(), name) }
             };

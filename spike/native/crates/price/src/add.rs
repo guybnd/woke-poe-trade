@@ -392,8 +392,8 @@ pub const GROUP_TYPES: [(AddedGroupType, &str, &str, &str); 6] = [
     (AddedGroupType::Not, "Not", "has none", "Listings have none of the mods in this group."),
     (AddedGroupType::If, "If", "only if present", "A mod's range only counts when the listing has the mod: listings without it still show."),
     (AddedGroupType::Count, "Count", "has N of these", "Listings have at least (and at most) this many of the mods, each in its own range."),
-    (AddedGroupType::Weight, "Weighted sum", "sum, every range holds", "Each mod's value times its weight, added up, must be in the group's range. Every mod's own range must still hold. Needs you signed in to pathofexile.com."),
-    (AddedGroupType::Weight2, "Weighted sum v2", "sum of rows that pass", "Each mod's value times its weight, added up, must be in the group's range. A mod outside its own range is left out of the sum instead of failing the listing. Needs you signed in to pathofexile.com."),
+    (AddedGroupType::Weight, "Weighted Sum", "sum, every range holds", "Each mod's value times its weight, added up, must be in the group's range. Every mod's own range must still hold. Needs you signed in to pathofexile.com."),
+    (AddedGroupType::Weight2, "Weighted Sum v2", "sum of rows that pass", "Each mod's value times its weight, added up, must be in the group's range. A mod outside its own range is left out of the sum instead of failing the listing. Needs you signed in to pathofexile.com."),
 ];
 
 fn new_group(id: u32) -> AddedGroup { AddedGroup { id, kind: AddedGroupType::And, min: None, max: None } }

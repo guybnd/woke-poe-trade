@@ -15,13 +15,13 @@ pub struct Toolkit { /** Key and text, the hotkeys' first. */ lines: Vec<(String
 const OWN: [&str; 4] = ["hotkeys", "client-log", "game-settings", "pob-active-build"];
 /// The page of the settings that fixes it.
 fn page(key: &str) -> Option<&'static str> {
-    match key { "hotkeys" => Some("Hotkeys"), "client-log" | "game-settings" => Some("Game & league"), _ => None }
+    match key { "hotkeys" => Some("Hotkeys"), "client-log" | "game-settings" => Some("Game & League"), _ => None }
 }
 impl Tool for Toolkit {
     fn id(&self) -> Id { "toolkit" }
     fn look(&self, w: &World) -> Look {
-        let mut menu = vec![Choice::new("Copy the problems", "far fa-copy", "copy"), Choice::new("Open Hotkeys", "far fa-keyboard", "go").arg("Hotkeys")];
-        if self.lines.iter().any(|l| page(&l.0) == Some("Game & league")) { menu.push(Choice::new("Open Game & league", "fas fa-gamepad", "go").arg("Game & league")) }
+        let mut menu = vec![Choice::new("Copy the Problems", "far fa-copy", "copy"), Choice::new("Open Hotkeys", "far fa-keyboard", "go").arg("Hotkeys")];
+        if self.lines.iter().any(|l| page(&l.0) == Some("Game & League")) { menu.push(Choice::new("Open Game & League", "fas fa-gamepad", "go").arg("Game & League")) }
         Look {
             badge: Some(self.lines.len().to_string()), tone: Tone::Down, led: Some(Led::Error), card_width: 352., menu, wake: self.wake,
             ..Look::of(w.facts, "toolkit", "Toolkit", !self.lines.is_empty())

@@ -41,7 +41,7 @@ fn map(s: &State, h: &Here, now: i64) -> Vec<Div> {
     out
 }
 fn left(s: &State) -> Div {
-    let Some(a) = s.after.as_ref().filter(|_| s.desk.glance.has(Field::Last)) else { return dim("Out of maps") };
+    let Some(a) = s.after.as_ref().filter(|_| s.desk.glance.has(Field::Last)) else { return dim("Out of Maps") };
     let diff = a.usual.map(|u| a.run.map_ms as f64 - u.ms()).filter(|d| d.abs() >= 1000.);
     group().child(dim("Last")).child(div().text_color(ACCENT).child(a.run.name.clone())).child(clock(a.run.map_ms as f64)).children(diff.map(|d| div().text_color(if d > 0. { DOWN } else { UP }).child(words::signed(d, clock))))
 }

@@ -6,7 +6,7 @@ For every text a player reads: names, buttons, menus, headings, empty states, ho
 
 1. **Look it up first.** The game's own word, then the trade site's, then poe.ninja's or Path of Building's. Make one up only when none of them has it, and say so when you hand over.
 2. **Name the thing, not what happens.** "Item Highlight", not "Box around your item".
-3. **Names and headings have the game's capitals:** "Minimum Roll". Hovers and messages are plain sentences.
+3. **Every name has the game's capitals** (Guy, 1 January 2027): buttons, headings, menu rows, tabs, settings, choices, tools: "Minimum Roll", "Move Up", "Pin to the Toolbar". Small words (a, the, of, in, on, to, for, and, or, per, with, at, by, from, as) stay small inside a name. Hovers, messages, explanations and states ("No runs yet") are plain sentences. The check refuses a name without them.
 4. **No explanation where the control says it.** No grey line under a control, no second sentence. What needs explaining goes on the hover, as an example: "If your roll is 100: 10%: 90+".
 5. **Leave out what nobody asked.** A line beginning "Each hit does" got "who cares, remove that".
 6. **The same thing has one name everywhere:** on the control, in Settings, in search, in the notes.

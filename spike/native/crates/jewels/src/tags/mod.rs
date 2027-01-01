@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 pub enum Group { Damage, Skill, Minions, Weapon, Ailments, Crit, Buffs, Charges, Defence, Recovery, Other }
 impl Group {
     pub const ALL: [Group; 11] = [Group::Damage, Group::Skill, Group::Minions, Group::Weapon, Group::Ailments, Group::Crit, Group::Buffs, Group::Charges, Group::Defence, Group::Recovery, Group::Other];
-    pub fn label(self) -> &'static str { ["Damage type", "Skill kind", "Minions", "Weapon", "Ailments & DoT", "Crit & speed", "Buffs & debuffs", "Charges", "Defence", "Recovery", "Flasks & other"][self as usize] }
+    pub fn label(self) -> &'static str { ["Damage Type", "Skill Kind", "Minions", "Weapon", "Ailments & DoT", "Crit & Speed", "Buffs & Debuffs", "Charges", "Defence", "Recovery", "Flasks & Other"][self as usize] }
 }
 pub struct Tag {
     pub id: &'static str,

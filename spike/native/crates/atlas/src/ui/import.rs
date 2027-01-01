@@ -90,7 +90,7 @@ impl ImportBox {
         let mut any = false;
         for e in c.into_entries() {
             match e {
-                ClipboardEntry::Image(i) => { any = true; self.add("Pasted screenshot".into(), move || Some(i.bytes), cx) }
+                ClipboardEntry::Image(i) => { any = true; self.add("Pasted Screenshot".into(), move || Some(i.bytes), cx) }
                 ClipboardEntry::ExternalPaths(p) => any |= self.files(p.paths(), cx),
                 ClipboardEntry::String(_) => {}
             }
@@ -129,7 +129,7 @@ impl Render for ImportBox {
         let reading = self.pictures.iter().any(|p| !p.lost && i.shots.iter().find(|x| x.id == p.id).is_none_or(|x| x.how == How::Reading));
         let label = if reading { "Reading…".into() } else if i.passives > 0 { format!("Import {}", plural(i.passives, "passive")) } else { "Import".to_string() };
         let off = i.busy || reading || trim(self.text.read(cx).text()).is_empty() && i.passives == 0;
-        let folders: Vec<(String, SharedString)> = std::iter::once((String::new(), "The top".into())).chain(s.library.all_folders().into_iter().map(|f| { let says = f.split('/').collect::<Vec<_>>().join(" › "); (f, says.into()) })).collect();
+        let folders: Vec<(String, SharedString)> = std::iter::once((String::new(), "The Top".into())).chain(s.library.all_folders().into_iter().map(|f| { let says = f.split('/').collect::<Vec<_>>().join(" › "); (f, says.into()) })).collect();
         let me = cx.weak_entity();
         let into = choose("import-into", &self.into, folders, &self.popups, on(move |f: String, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |t, cx| { t.into = f; cx.notify() }); })).flex_1().min_w_0().h(tall(24.));
         let pictures: Vec<_> = self.pictures.iter().map(|p| self.picture(p, i.shots.iter().find(|x| x.id == p.id), cx)).collect();

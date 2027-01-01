@@ -133,7 +133,7 @@ impl woke_ui::parts::item::Items for Items {
     fn bases(&self, unique: &str) -> Vec<String> { self.0.bases(unique) }
     fn menu(&self, of: &Named, mut more: Vec<Entry>, at: gpui::Point<gpui::Pixels>, popups: &gpui::Entity<Popups>, _: &mut gpui::Window, cx: &mut gpui::App) {
         let (name, inner) = (of.name.clone(), popups.clone());
-        more.insert(0, item("Copy name", on(move |(), _, cx| inner.update(cx, |_, cx| cx.emit(Did(format!("Copied {name}").into(), None))))).into());
+        more.insert(0, item("Copy Name", on(move |(), _, cx| inner.update(cx, |_, cx| cx.emit(Did(format!("Copied {name}").into(), None))))).into());
         open_menu("item-menu", more, at, popups, cx)
     }
 }
@@ -203,7 +203,7 @@ pub fn main() {
         p.r.shot("log-tooltip");
         p.r.press(gpui::MouseButton::Right, first, 1, gpui::Modifiers::default());
         p.r.shot("log-menu");
-        p.r.click("Remove from the log");
+        p.r.click("Remove from the Log");
         p.r.wait("note-undo");
         p.until("removed", |a| a.trades.lock().unwrap().len() == 3);
         p.r.click("note-undo");
@@ -274,7 +274,7 @@ pub fn main() {
         // One beside another: the second takes the first one's place. A press on the card shuts it.
         for _ in 0..2 { p.r.press(gpui::MouseButton::Right, item, 1, gpui::Modifiers::default()); p.r.wait("menu"); assert!(menu_up(&mut p)) }
         // What a line did is said by the icon.
-        p.r.click("Copy name");
+        p.r.click("Copy Name");
         p.r.gone("menu");
         p.r.settle();
         p.r.shot("dock-item-note");

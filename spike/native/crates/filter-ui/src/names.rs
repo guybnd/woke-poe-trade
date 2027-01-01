@@ -16,9 +16,9 @@ pub const CURRENCY: [Section; 19] = [
     s(Cat::Expedition, "Expedition", "Exotic Coinage"),
     s(Cat::Tainted, "Tainted", "Tainted Chaos Orb"),
     s(Cat::Essences, "Essences", "Deafening Essence of Greed"),
-    s(Cat::Fossils, "Fossils and resonators", "Fractured Fossil"),
+    s(Cat::Fossils, "Fossils and Resonators", "Fractured Fossil"),
     s(Cat::Oils, "Oils", "Golden Oil"),
-    s(Cat::Delirium, "Delirium orbs", "Fine Delirium Orb"),
+    s(Cat::Delirium, "Delirium Orbs", "Fine Delirium Orb"),
     s(Cat::Omens, "Omens", "Omen of Fortune"),
     s(Cat::Tattoos, "Tattoos", "Journey Tattoo of the Body"),
     s(Cat::Ducats, "Ducats", "Kishara's Ducat"),
@@ -34,104 +34,104 @@ pub const CURRENCY2: [Section; 18] = [
     s(Cat::Essences2, "Essences", "Greater Essence of Haste"),
     s(Cat::Omens2, "Omens", "Omen of Light"),
     s(Cat::Runes2, "Runes", "Greater Rune of Leadership"),
-    s(Cat::Cores2, "Soul cores", "Soul Core of Tacati"),
+    s(Cat::Cores2, "Soul Cores", "Soul Core of Tacati"),
     s(Cat::Idols2, "Idols", "Bear Idol"),
-    s(Cat::Augments2, "Other augments", "Ire of Aldur"),
-    s(Cat::Legacy2, "Legacy runes (crafted, never drop)", "Legacy of Ashrend"),
+    s(Cat::Augments2, "Other Augments", "Ire of Aldur"),
+    s(Cat::Legacy2, "Legacy Runes (Crafted, Never Drop)", "Legacy of Ashrend"),
     s(Cat::Catalysts2, "Catalysts", "Flesh Catalyst"),
-    s(Cat::Emotions2, "Liquid emotions", "Diluted Liquid Ire"),
+    s(Cat::Emotions2, "Liquid Emotions", "Diluted Liquid Ire"),
     s(Cat::Splinters2, "Splinters", "Breach Splinter"),
-    s(Cat::Abyss2, "Abyssal bones", "Ancient Collarbone"),
+    s(Cat::Abyss2, "Abyssal Bones", "Ancient Collarbone"),
     s(Cat::Wombgifts2, "Wombgifts", "Lavish Wombgift"),
     s(Cat::Exped2, "Expedition", "Exotic Coinage"),
     s(Cat::Verisium2, "Verisium", "Verisium"),
     s(Cat::Forge2, "Forgemarks and Bloodmarks", "Sanguar Thread"),
-    s(Cat::Alloys2, "Alloys, flux and infusers", "Runic Alloy"),
+    s(Cat::Alloys2, "Alloys, Flux and Infusers", "Runic Alloy"),
     s(Cat::Currother2, "Other", "Albino Rhoa Feather"),
 ];
 pub const GOLD: [Section; 1] = [w(Cat::Gold, "Gold", "Gold", "/images/gold.png")];
 pub const FRAGMENTS: [Section; 7] = [
-    s(Cat::Invites, "Invitations and writs", "The Maven's Writ"),
-    s(Cat::Uber, "Uber boss fragments", "Cosmic Fragment"),
+    s(Cat::Invites, "Invitations and Writs", "The Maven's Writ"),
+    s(Cat::Uber, "Uber Boss Fragments", "Cosmic Fragment"),
     s(Cat::Shaper, "Shaper and Elder", "Fragment of Knowledge"),
-    s(Cat::Crests, "Conqueror crests", "Baran's Crest"),
-    s(Cat::Emblems, "Legion emblems", "Timeless Karui Emblem"),
-    s(Cat::Lab, "Labyrinth offerings", "Offering to the Goddess"),
-    s(Cat::Fragother, "Other fragments", "Simulacrum"),
+    s(Cat::Crests, "Conqueror Crests", "Baran's Crest"),
+    s(Cat::Emblems, "Legion Emblems", "Timeless Karui Emblem"),
+    s(Cat::Lab, "Labyrinth Offerings", "Offering to the Goddess"),
+    s(Cat::Fragother, "Other Fragments", "Simulacrum"),
 ];
 pub const FRAGMENTS2: [Section; 3] = [
     s(Cat::Frag2, "Fragments", "Breachstone"),
-    s(Cat::Tablets2, "Precursor tablets", "Irradiated Tablet"),
-    s(Cat::Keys2, "Reliquary keys and sagas", "Twilight Reliquary Key"),
+    s(Cat::Tablets2, "Precursor Tablets", "Irradiated Tablet"),
+    s(Cat::Keys2, "Reliquary Keys and Sagas", "Twilight Reliquary Key"),
 ];
 pub const CARDS: [Section; 6] = [
-    w(Cat::Cardcur, "Currency rewards", "House of Mirrors", "Mirror of Kalandra"),
-    w(Cat::Carduniq, "Unique rewards", "The Doctor", "Headhunter"),
-    w(Cat::Cardgem, "Gem rewards", "The Dragon's Heart", "Empower Support"),
-    w(Cat::Cardgear, "Gear rewards", "Emperor of Purity", "Holy Chainmail"),
-    w(Cat::Cardmap, "Map rewards", "Boundless Realms", "Nightmare Map"),
-    w(Cat::Cardother, "Other rewards", "The Nurse", "Scroll of Wisdom"),
+    w(Cat::Cardcur, "Currency Rewards", "House of Mirrors", "Mirror of Kalandra"),
+    w(Cat::Carduniq, "Unique Rewards", "The Doctor", "Headhunter"),
+    w(Cat::Cardgem, "Gem Rewards", "The Dragon's Heart", "Empower Support"),
+    w(Cat::Cardgear, "Gear Rewards", "Emperor of Purity", "Holy Chainmail"),
+    w(Cat::Cardmap, "Map Rewards", "Boundless Realms", "Nightmare Map"),
+    w(Cat::Cardother, "Other Rewards", "The Nurse", "Scroll of Wisdom"),
 ];
 pub const UNIQUES: [Section; 12] = [
-    w(Cat::Uniqchase, "Chase uniques", "Leather Belt", "Headhunter"),
+    w(Cat::Uniqchase, "Chase Uniques", "Leather Belt", "Headhunter"),
     w(Cat::Uniqplain, "Uniques", "Sadist Garb", "Kaom's Heart"),
-    w(Cat::Uniqvar, "High variance", "Crude Bow", "Widowhail"),
-    w(Cat::Uniqearly, "Early league", "Bone Helmet", "Goldrim"),
-    w(Cat::Uniqboss, "Boss and special drops", "Cabalist Regalia", "Voidforge"),
-    w(Cat::Uniqbossmix, "Boss drops, also world drops", "Agate Amulet", "Yoke of Suffering"),
+    w(Cat::Uniqvar, "High Variance", "Crude Bow", "Widowhail"),
+    w(Cat::Uniqearly, "Early League", "Bone Helmet", "Goldrim"),
+    w(Cat::Uniqboss, "Boss and Special Drops", "Cabalist Regalia", "Voidforge"),
+    w(Cat::Uniqbossmix, "Boss Drops, Also World Drops", "Agate Amulet", "Yoke of Suffering"),
     w(Cat::Uniqfoul, "Foulborn", "Paua Amulet", "Foulborn Regal Orb"),
-    w(Cat::Uniqspec, "Special rolls", "Simple Robe", "Impossible Escape"),
+    w(Cat::Uniqspec, "Special Rolls", "Simple Robe", "Impossible Escape"),
     w(Cat::Uniqrep, "Replicas", "Leather Belt", "Replica Farrul's Fur"),
     w(Cat::Uniqlinks, "6-links", "Vaal Regalia", "Tabula Rasa"),
-    w(Cat::Uniqcraft2, "Runeforged (crafted, never drop)", "Runeforged Fur Plate", "Blackbraid"),
-    s(Cat::Uniqtablet2, "Unique tablets", "Irradiated Tablet"),
+    w(Cat::Uniqcraft2, "Runeforged (Crafted, Never Drop)", "Runeforged Fur Plate", "Blackbraid"),
+    s(Cat::Uniqtablet2, "Unique Tablets", "Irradiated Tablet"),
 ];
 pub const GEMS: [Section; 6] = [
     s(Cat::Gemexc, "Exceptional", "Enlighten Support"),
     s(Cat::Gemawk, "Awakened", "Awakened Multistrike Support"),
     s(Cat::Gemtrans, "Transfigured", "Ice Nova of Frostbolts"),
-    w(Cat::Gemvaal, "Vaal gems", "Vaal Grace", "/images/vaal-grace.png"),
+    w(Cat::Gemvaal, "Vaal Gems", "Vaal Grace", "/images/vaal-grace.png"),
     s(Cat::Gemsup, "Supports", "Multistrike Support"),
-    w(Cat::Gemskill, "Skill gems", "Arc", "Fireball"),
+    w(Cat::Gemskill, "Skill Gems", "Arc", "Fireball"),
 ];
 pub const GEMS2: [Section; 4] = [
-    s(Cat::Gemskill2, "Uncut skill gems", "Uncut Skill Gem"),
-    s(Cat::Gemspirit2, "Uncut spirit gems", "Uncut Spirit Gem"),
-    s(Cat::Gemsup2, "Uncut support gems", "Uncut Support Gem"),
-    s(Cat::Gemlineage2, "Lineage supports", "Uul-Netol's Embrace"),
+    s(Cat::Gemskill2, "Uncut Skill Gems", "Uncut Skill Gem"),
+    s(Cat::Gemspirit2, "Uncut Spirit Gems", "Uncut Spirit Gem"),
+    s(Cat::Gemsup2, "Uncut Support Gems", "Uncut Support Gem"),
+    s(Cat::Gemlineage2, "Lineage Supports", "Uul-Netol's Embrace"),
 ];
 pub const MAPS: [Section; 9] = [
-    s(Cat::Mapnormal, "Normal maps", "Map"),
-    s(Cat::Mapend, "Endgame maps", "Nightmare Map"),
-    s(Cat::Mapguard, "Guardian and Citadel maps", "Shaper Guardian Map"),
-    w(Cat::Maporig, "Originator maps", "Map", "Originator's Exalted Orb"),
-    w(Cat::Mapmods, "Content mods", "Map", "Abyss Scarab"),
+    s(Cat::Mapnormal, "Normal Maps", "Map"),
+    s(Cat::Mapend, "Endgame Maps", "Nightmare Map"),
+    s(Cat::Mapguard, "Guardian and Citadel Maps", "Shaper Guardian Map"),
+    w(Cat::Maporig, "Originator Maps", "Map", "Originator's Exalted Orb"),
+    w(Cat::Mapmods, "Content Mods", "Map", "Abyss Scarab"),
     w(Cat::Mapcorr, "Corrupted", "Map", "Vaal Orb"),
-    s(Cat::Mapblight, "Blighted maps", "Blighted Map"),
-    s(Cat::Mapravaged, "Blight-ravaged maps", "Blight-ravaged Map"),
-    w(Cat::Mapuniq, "Unique maps", "Acton's Nightmare", "The Coward's Trial"),
+    s(Cat::Mapblight, "Blighted Maps", "Blighted Map"),
+    s(Cat::Mapravaged, "Blight-ravaged Maps", "Blight-ravaged Map"),
+    w(Cat::Mapuniq, "Unique Maps", "Acton's Nightmare", "The Coward's Trial"),
 ];
 pub const JEWELS: [Section; 3] = [
-    s(Cat::Jewabyss, "Abyss jewels", "Murderous Eye Jewel"),
+    s(Cat::Jewabyss, "Abyss Jewels", "Murderous Eye Jewel"),
     s(Cat::Jewplain, "Jewels", "Cobalt Jewel"),
-    s(Cat::Jewclus, "Cluster jewels", "Large Cluster Jewel"),
+    s(Cat::Jewclus, "Cluster Jewels", "Large Cluster Jewel"),
 ];
 pub const JEWELS2: [Section; 1] = [s(Cat::Jewels2, "Jewels", "Sapphire")];
 pub const LEAGUE: [Section; 12] = [
-    s(Cat::Lgexped, "Expedition logbooks", "Expedition Logbook"),
-    s(Cat::Lgheist, "Heist contracts and blueprints", "Blueprint: Bunker"),
+    s(Cat::Lgexped, "Expedition Logbooks", "Expedition Logbook"),
+    s(Cat::Lgheist, "Heist Contracts and Blueprints", "Blueprint: Bunker"),
     s(Cat::Lgchron, "Chronicles of Atzoatl", "Chronicle of Atzoatl"),
     w(Cat::Lgviscera, "Viscera", "Maven's Orrery", "\u{f5d7}"),
-    s(Cat::Lgkeys, "Reliquary keys", "Ancient Reliquary Key"),
+    s(Cat::Lgkeys, "Reliquary Keys", "Ancient Reliquary Key"),
     s(Cat::Lgult, "Inscribed Ultimatums", "Inscribed Ultimatum"),
-    s(Cat::Lgsanctum, "Sanctum research", "Forbidden Tome"),
+    s(Cat::Lgsanctum, "Sanctum Research", "Forbidden Tome"),
     s(Cat::Lgcharts, "Charts", "Coral Reef Chart"),
-    s(Cat::Lgmerc, "Mercenary warrants", "Mercenary Warrant"),
-    s(Cat::Lgheistgear, "Heist gear", "Whisper-woven Cloak"),
+    s(Cat::Lgmerc, "Mercenary Warrants", "Mercenary Warrant"),
+    s(Cat::Lgheistgear, "Heist Gear", "Whisper-woven Cloak"),
     s(Cat::Lgcorpse, "Corpses", "Perfect Forest Tiger"),
     s(Cat::Lgwomb, "Wombgifts", "Ancient Wombgift"),
 ];
-pub const LEAGUE2: [Section; 2] = [s(Cat::Relics2, "Sanctum relics", "Urn Relic"), s(Cat::Logbook2, "Expedition logbooks", "Expedition Logbook")];
+pub const LEAGUE2: [Section; 2] = [s(Cat::Relics2, "Sanctum Relics", "Urn Relic"), s(Cat::Logbook2, "Expedition Logbooks", "Expedition Logbook")];
 
 /// What stands for a section until its picture is in (section-icons.ts).
 pub fn stand_in(cat: Cat) -> char {
@@ -187,11 +187,11 @@ pub fn samples(kind: Kind, poe2: bool) -> &'static [Cat] {
 }
 /// A page's name on its own page (PAGE_LABEL_FULL).
 pub fn page_name(kind: Kind) -> &'static str {
-    match kind { Kind::Maps => "Special maps", Kind::Flasks => "Life and mana flasks", Kind::Special => "Special gear", k => short_name(k) }
+    match kind { Kind::Maps => "Special Maps", Kind::Flasks => "Life and Mana Flasks", Kind::Special => "Special Gear", k => short_name(k) }
 }
 /// The same on an item's rule path (PAGE_LABEL).
 pub fn short_name(kind: Kind) -> &'static str {
-    match kind { Kind::Currency => "Currency", Kind::Gold => "Gold", Kind::Fragments => "Fragments", Kind::Cards => "Divination cards", Kind::Uniques => "Uniques", Kind::Gems => "Gems", Kind::Maps => "Maps", Kind::Jewels => "Jewels", Kind::League => "League items", Kind::Special => "Special gear", Kind::Flasks => "Flasks" }
+    match kind { Kind::Currency => "Currency", Kind::Gold => "Gold", Kind::Fragments => "Fragments", Kind::Cards => "Divination Cards", Kind::Uniques => "Uniques", Kind::Gems => "Gems", Kind::Maps => "Maps", Kind::Jewels => "Jewels", Kind::League => "League Items", Kind::Special => "Special Gear", Kind::Flasks => "Flasks" }
 }
 
 const ESSENCES: [&str; 8] = ["Deafening", "Shrieking", "Screaming", "Wailing", "Weeping", "Muttering", "Whispering", "Special"];
@@ -201,7 +201,7 @@ const BANDS: [&str; 11] = [
     "20/20", "20/0", "1/20", "1/0+",
 ];
 const VAAL_BANDS: [&str; 7] = ["21/23", "21/20", "20/23", "20/20", "20/0", "1/20", "1/0+"];
-const CLUSTERS: [&str; 4] = ["Any size", "Large Cluster Jewel", "Medium Cluster Jewel", "Small Cluster Jewel"];
+const CLUSTERS: [&str; 4] = ["Any Size", "Large Cluster Jewel", "Medium Cluster Jewel", "Small Cluster Jewel"];
 /// The folds inside a section, in their order; empty for most.
 pub fn groups(cat: Cat) -> &'static [&'static str] {
     match cat { Cat::Essences => &ESSENCES, Cat::Gemtrans | Cat::Gemsup | Cat::Gemskill => &BANDS, Cat::Gemvaal => &VAAL_BANDS, Cat::Jewclus => &CLUSTERS, _ => &[] }

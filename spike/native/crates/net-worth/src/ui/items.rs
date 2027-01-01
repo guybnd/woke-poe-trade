@@ -132,7 +132,7 @@ pub fn table(ui: &Ui, s: Show, w: &mut Window, cx: &mut App) -> Vec<AnyElement> 
     cols.push(Col::new("tab", "Tab").up_first().right());
     let head = s.list.table.heads(&cols, s.list.sort, ui.does(|v, to: Sort, _, _| { v.items_mut().sort = to; v.items_mut().table.top() }));
     if s.rows.is_empty() {
-        let all = s.filtered.then(|| button("show-all").child("Show all").on_click(ui.click(|v, _, cx| v.clear_filters(cx))));
+        let all = s.filtered.then(|| button("show-all").child("Show All").on_click(ui.click(|v, _, cx| v.clear_filters(cx))));
         return vec![head.into_any_element(), div().flex().flex_1().gap(px(8.)).px(px(PAD)).py(px(8.)).body(SM).text_color(DIM).child(div().pt(px(4.)).child("Nothing matches.")).children(all).into_any_element()];
     }
     let (count, rows, week) = (s.rows.len(), s.rows, s.week);

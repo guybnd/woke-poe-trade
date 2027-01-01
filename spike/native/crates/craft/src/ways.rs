@@ -53,7 +53,7 @@ pub fn ways(i: &CraftItem, pool: &ModPool, want: &[Arc<CraftMod>]) -> Vec<Way> {
     let essences: Vec<_> = pool.essences.iter().filter(takes).collect();
     if let Some(e) = essences.iter().find(|e| want.len() == 1 && e.text == best.text).or(essences.iter().max_by_key(|e| e.level)) { fixed(By::Essence(e.essence.clone(), e.side), e.essence.to_string(), &e.text) }
     if let Some(m) = pool.bench.iter().filter(|m| m.side == best.side && m.words == best.words && crafts::refusal(i, m).is_none()).min_by_key(|m| m.tier)
-        && let Some(a) = rail.iter().find(|a| a.op == Op::Bench) { fixed(By::Action((*a).clone()), "Crafting bench".into(), &m.text) }
+        && let Some(a) = rail.iter().find(|a| a.op == Op::Bench) { fixed(By::Action((*a).clone()), "Crafting Bench".into(), &m.text) }
     let place = |c: &Chance| match c { Chance::Always => (0, 0.), Chance::Odds(p) => (1, -p), Chance::Unknown => (2, 0.), Chance::Like => (3, 0.) };
     out.sort_by(|a, b| { let (a, b) = (place(&a.chance), place(&b.chance)); a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)) });
     out

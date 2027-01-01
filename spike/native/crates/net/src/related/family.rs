@@ -96,18 +96,18 @@ static POE1: [Rule; 26] = [
     starts("Allflame Ember of ", "Allflame Embers"),
     starts("Soul Core of ", "Soul Cores"),
     starts("Maven's Chisel of ", "Maven's Chisels"),
-    starts("Tainted ", "Tainted currency"),
+    starts("Tainted ", "Tainted Currency"),
     // One tier of every essence: what a stack of them is sold beside.
     rule(
         |n| line_start(&format!("{} Essence of ", word(n))),
         |n| Some(word(n)).filter(|t| ESSENCE_TIERS.contains(t) && n[t.len()..].starts_with(" Essence of ")).map(String::from),
         |t| format!("{t} essences"),
     ),
-    rule(|_| line_start("Essence of "), |n| CORRUPT_ESSENCES.contains(&n).then(|| "corrupt".into()), |_| "Corruption essences".into()),
+    rule(|_| line_start("Essence of "), |n| CORRUPT_ESSENCES.contains(&n).then(|| "corrupt".into()), |_| "Corruption Essences".into()),
     rule(
         |_| "Eldritch ".into(),
         |n| re!(r"^(Lesser|Greater|Grand|Exceptional) Eldritch (Ember|Ichor)$").is_match(n).then(|| "eldritch".into()),
-        |_| "Eldritch currency".into(),
+        |_| "Eldritch Currency".into(),
     ),
     // Scarabs by league mechanic: "Abyss Scarab", "Abyss Scarab of Crystals".
     rule(
@@ -195,8 +195,8 @@ static POE2: [Rule; 15] = [
         |t| if t == "plain" { "Rune of… runes".into() } else { format!("{t} Rune of… runes") },
     ),
     // "Farrul's Rune of the Hunt", "Fenumus' Rune of Agony".
-    rule(|_| " Rune of ".into(), |n| re!(r"^[A-Z][^']*'s? Rune of ").is_match(n).then(|| "named".into()), |_| "Named runes".into()),
-    starts("Warding Rune of ", "Warding runes"),
+    rule(|_| " Rune of ".into(), |n| re!(r"^[A-Z][^']*'s? Rune of ").is_match(n).then(|| "named".into()), |_| "Named Runes".into()),
+    starts("Warding Rune of ", "Warding Runes"),
     rule(
         // The special ones by "Essence": Bloodbound Essence has no "of".
         |n| if SPECIAL_ESSENCES.contains(&n) { "Essence".into() } else { line_start(&essence_tier(n).map_or("Essence of ".into(), |t| format!("{t} Essence of "))) },
@@ -207,7 +207,7 @@ static POE2: [Rule; 15] = [
         },
         |t| match t {
             "plain" => "Essences".into(),
-            "special" => "Special essences".into(),
+            "special" => "Special Essences".into(),
             _ => format!("{t} essences"),
         },
     ),
@@ -216,7 +216,7 @@ static POE2: [Rule; 15] = [
     rule(
         |_| "Liquid ".into(),
         |n| emotion(n).map(String::from),
-        |k| if k == "ancient" { "Ancient distilled emotions" } else { "Distilled emotions" }.into(),
+        |k| if k == "ancient" { "Ancient Distilled Emotions" } else { "Distilled Emotions" }.into(),
     ),
     rule(|_| line_end(" Idol"), |n| re!(r"^[A-Z]\w+ Idol$").is_match(n).then(|| "idol".into()), |_| "Idols".into()),
     starts("Idol of ", "Idols of…"),
@@ -240,7 +240,7 @@ static POE2: [Rule; 15] = [
     rule(
         |_| line_end(" Catalyst"),
         |n| n.ends_with(" Catalyst").then(|| if n.starts_with("Refined ") { "refined" } else { "plain" }.into()),
-        |k| if k == "refined" { "Refined catalysts" } else { "Catalysts" }.into(),
+        |k| if k == "refined" { "Refined Catalysts" } else { "Catalysts" }.into(),
     ),
 ];
 
@@ -319,9 +319,9 @@ mod tests {
         let one = |n| label(n, false).unwrap_or_default();
         assert_eq!(one("Pristine Fossil"), "Fossils");
         assert_eq!(one("Tainted Catalyst"), "Catalysts");
-        assert_eq!(one("Tainted Chaos Orb"), "Tainted currency");
+        assert_eq!(one("Tainted Chaos Orb"), "Tainted Currency");
         assert_eq!(one("Deafening Essence of Greed"), "Deafening essences");
-        assert_eq!(one("Essence of Horror"), "Corruption essences");
+        assert_eq!(one("Essence of Horror"), "Corruption Essences");
         assert_eq!(one("Abyss Scarab of Descending"), "Abyss Scarabs");
         assert_eq!(one("Timeless Eternal Empire Splinter"), "Timeless splinters");
         assert_eq!(one("Honoured Tattoo of the Oak"), "Honoured Tattoos");
@@ -330,10 +330,10 @@ mod tests {
         assert_eq!(two("Greater Iron Rune"), "Greater runes");
         assert_eq!(two("Iron Rune"), "Runes");
         assert_eq!(two("Ancient Rune of Decay"), "Ancient Rune of… runes");
-        assert_eq!(two("Farrul's Rune of the Hunt"), "Named runes");
-        assert_eq!(two("Essence of the Abyss"), "Special essences");
-        for new in ["Essence of the Sanguar", "Bloodbound Essence"] { assert_eq!(two(new), "Special essences") }
-        assert_eq!(two("Potent Liquid Ire"), "Distilled emotions");
+        assert_eq!(two("Farrul's Rune of the Hunt"), "Named Runes");
+        assert_eq!(two("Essence of the Abyss"), "Special Essences");
+        for new in ["Essence of the Sanguar", "Bloodbound Essence"] { assert_eq!(two(new), "Special Essences") }
+        assert_eq!(two("Potent Liquid Ire"), "Distilled Emotions");
         assert_eq!(two("Liquid Verisium"), "Verisium");
         assert_eq!(two("Omen of Light"), "Omens");
         assert_eq!(omen_craft("Omen of Light"), Some("Orb of Annulment"));

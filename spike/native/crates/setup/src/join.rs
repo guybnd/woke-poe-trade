@@ -336,7 +336,7 @@ impl Run {
                 }
             }
         }
-        self.tool = "Row of tools".into();
+        self.tool = "Row of Tools".into();
         let to = |id: Option<i64>| id.and_then(|id| ids.iter().find(|i| i.0 == id)).map(|i| i.1);
         let find = |l: &[Value]| l.iter().position(|w| w["wmType"] == "menu");
         let (Some(their), Some(i)) = (find(&theirs), find(mine)) else { return };

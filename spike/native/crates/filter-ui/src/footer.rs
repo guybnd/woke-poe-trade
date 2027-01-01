@@ -67,14 +67,14 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
                     item(format!("{} · {}, {}", crate::new_file::listed_as(&b.name()), day_label(&day_of(b.at), now), time_text(b.at)), on(move |(), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.put_file_back(&b2, cx))))
                         .sign('\u{f0e2}').title(format!("Kept before woke wrote over it. Goes back to {}", b.path.display())).into()
                 });
-                menu(&inner, std::iter::once(Entry::Head("Put an old filter back".into())).chain(lines).collect())
+                menu(&inner, std::iter::once(Entry::Head("Put an Old Filter Back".into())).chain(lines).collect())
             }));
         })
     });
     let spot = Spot::default();
     let offline = {
         let (popups, filter, at) = (p.popups.clone(), p.filter.clone(), spot.clone());
-        ghost("offline").when(!f.ready(), |d| d.opacity(0.5).cursor_default()).child(spot.mark()).child(crate::tour::mark("offline")).child(icon('\u{f56e}', XS)).child("Offline copy").when(!p.popups.read(cx).is_open("offline"), |d| d.tooltip(tip("Save a copy: pick its Strictness"))).on_click(move |_, _, cx| {
+        ghost("offline").when(!f.ready(), |d| d.opacity(0.5).cursor_default()).child(spot.mark()).child(crate::tour::mark("offline")).child(icon('\u{f56e}', XS)).child("Offline Copy").when(!p.popups.read(cx).is_open("offline"), |d| d.tooltip(tip("Save a copy: pick its Strictness"))).on_click(move |_, _, cx| {
             let (filter, inner) = (filter.clone(), popups.clone());
             popups.update(cx, |p, cx| p.toggle("offline", at.under(), cx, move |_, cx| {
                 let level = filter.read(cx).level();
@@ -84,8 +84,8 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     };
     // The game reads a filter only when told to.
     let can = f.reload();
-    let copy = can.clone().zip(f.copied.clone().filter(|c| !c.created)).map(|(r, c)| ghost("use-copy").child("Use it now").tooltip(tip("Types /itemfilter in chat to play on the offline copy")).on_click({ let dir = f.folder(); move |_, _, cx| r(&dir.join(&c.name), cx) }));
-    let again = can.clone().filter(|_| saved && !dirty).map(|_| { let filter = p.filter.clone(); ghost("reload").child("Reload now").tooltip(tip("Types /itemfilter in chat to reload the saved filter")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))) });
+    let copy = can.clone().zip(f.copied.clone().filter(|c| !c.created)).map(|(r, c)| ghost("use-copy").child("Use It Now").tooltip(tip("Types /itemfilter in chat to play on the offline copy")).on_click({ let dir = f.folder(); move |_, _, cx| r(&dir.join(&c.name), cx) }));
+    let again = can.clone().filter(|_| saved && !dirty).map(|_| { let filter = p.filter.clone(); ghost("reload").child("Reload Now").tooltip(tip("Types /itemfilter in chat to reload the saved filter")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))) });
     let offered = f.copied.is_none();
     let save = {
         let filter = p.filter.clone();

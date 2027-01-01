@@ -50,7 +50,7 @@ const ART2: [(&str, &str); 47] = [
 ];
 /// The same for PoE 1's, as `name_facts` words them.
 const ART1: [(&str, &str); 27] = [
-    ("Weapons", "Rusted Sword"), ("One-hand weapons", "Rusted Sword"), ("Two-hand weapons", "Corroded Blade"), ("Armour", "Plate Vest"), ("Jewellery", "Iron Ring"),
+    ("Weapons", "Rusted Sword"), ("One-hand Weapons", "Rusted Sword"), ("Two-hand Weapons", "Corroded Blade"), ("Armour", "Plate Vest"), ("Jewellery", "Iron Ring"),
     ("Claw", "Nailed Fist"), ("Dagger", "Glass Shank"), ("One-handed Axe", "Rusted Hatchet"), ("One-handed Mace", "Driftwood Club"), ("One-handed Sword", "Rusted Sword"),
     ("Rapier", "Rusted Spike"), ("Sceptre", "Driftwood Sceptre"), ("Wand", "Driftwood Wand"), ("Bow", "Short Bow"), ("Staff", "Gnarled Branch"),
     ("Two-handed Axe", "Stone Axe"), ("Two-handed Mace", "Driftwood Maul"), ("Two-handed Sword", "Corroded Blade"), ("Body Armour", "Plate Vest"), ("Boots", "Iron Greaves"),
@@ -138,8 +138,8 @@ fn fits(slot: &str, kind: &str, poe2: bool) -> bool {
         "One Handed Melee Weapon" | "One Handed Melee Weapons" => among(&[&ONE_MELEE]),
         "Two Handed Melee Weapon" | "Two Handed Melee Weapons" => among(&[&TWO_MELEE]),
         "Caster Weapon" | "Caster Weapons" => among(&[&CASTER]),
-        "One-hand weapons" => ["Claw", "Dagger", "One Hand Axe", "One Hand Mace", "One Hand Sword", "Sceptre", "Thrusting One Hand Sword", "Wand"].contains(&kind),
-        "Two-hand weapons" => ["Bow", "Staff", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword"].contains(&kind),
+        "One-hand Weapons" => ["Claw", "Dagger", "One Hand Axe", "One Hand Mace", "One Hand Sword", "Sceptre", "Thrusting One Hand Sword", "Wand"].contains(&kind),
+        "Two-hand Weapons" => ["Bow", "Staff", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword"].contains(&kind),
         "Mace" | "Maces" => kind.ends_with("Hand Mace"),
         "Sword" | "Swords" => kind.ends_with("Hand Sword"),
         "Axe" | "Axes" => kind.ends_with("Hand Axe"),

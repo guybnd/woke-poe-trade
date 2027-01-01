@@ -45,7 +45,7 @@ impl BossRunsWindow {
         let sum = |name: &'static str| div().flex().items_center().gap(px(4.)).body(MD).text_color(DIM).child(name);
         div().flex().flex_col().flex_none()
             .child(div().flex().flex_none().gap(px(16.)).px(PAD).py(px(8.))
-                .child(sum("My average loot").child(div().text_color(ACCENT).child(money.show("average", w.my_loot, MD))))
+                .child(sum("My Average Loot").child(div().text_color(ACCENT).child(money.show("average", w.my_loot, MD))))
                 .when(w.drops.iter().any(|d| d.chance.is_some_and(|c| c > 0.)), |d| d.child(sum("Expected").child(money.show("expected", Some(w.loot), MD)))))
             .children(rows).into_any_element()
     }
@@ -66,7 +66,7 @@ impl BossRunsWindow {
             .child(div().flex().flex_wrap().gap(px(4.)).children(chips))
             .when(!self.now.poe2, |d| d.child(self.other.show("other", |this| &mut this.other, |this, name, variant, cx| this.dropped(&name, variant.as_deref(), cx), &self.at.popups, w, cx)))
             .child(div().flex().gap(px(8.))
-                .child(strong("save-kill").child(icon('\u{f00c}', XS)).child("Save kill").on_click(cx.listener(|this, _, _, cx| {
+                .child(strong("save-kill").child(icon('\u{f00c}', XS)).child("Save Kill").on_click(cx.listener(|this, _, _, cx| {
                     if let Some(l) = this.log.take() { this.of.act(Do::LogKill { boss: l.boss, drops: l.drops }) }
                     cx.notify();
                 })))
@@ -83,5 +83,5 @@ impl BossRunsWindow {
     }
 }
 fn remove_line(me: gpui::WeakEntity<BossRunsWindow>, at: usize) -> Vec<Entry> {
-    vec![line("Remove kill", on(move |(), _: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| this.remove_kill(at, cx)); })).sign('\u{f1f8}').ink(DOWN).into()]
+    vec![line("Remove Kill", on(move |(), _: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| this.remove_kill(at, cx)); })).sign('\u{f1f8}').ink(DOWN).into()]
 }

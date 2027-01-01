@@ -93,7 +93,7 @@ pub fn main() {
         p.r.click("tools.on-market");
         p.until("one off", |_, v| v["woke"]["off"].as_array().unwrap().len() == 1);
         p.r.click("next");
-        p.r.wait("Updates and problems");
+        p.r.wait("Updates and Problems");
         p.r.shot("setup-updates");
         p.r.click("updates.login");
         p.until("with Windows", |a, _| a.app.lock().unwrap()["openAtLogin"] == true);
@@ -102,7 +102,7 @@ pub fn main() {
         p.r.shot("setup-ready");
         assert!(p.r.find(&format!("The app restarts for {name} when you press Finish.")).is_none(), "it runs for that game already");
         p.r.click("back");
-        p.r.wait("Updates and problems");
+        p.r.wait("Updates and Problems");
         p.r.click("step-4");
         p.r.wait("You're set");
         assert!(p.finished().is_none());

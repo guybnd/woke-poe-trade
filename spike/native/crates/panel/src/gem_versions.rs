@@ -153,7 +153,7 @@ impl Panel {
         let word = |t: &'static str| div().child(t).into_any_element();
         let part = |w: f64, colour| div().h_full().w(relative(w as f32)).bg(colour);
         Some(card(368.)
-            .child(div().flex().flex_wrap().items_baseline().gap(px(6.)).child(div().label(MD).child("Vaal it?"))
+            .child(div().flex().flex_wrap().items_baseline().gap(px(6.)).child(div().label(MD).child("Vaal It?"))
                 .child(div().num(SM).bold().text_color(if r.profit >= 0. { UP } else { DOWN }).child(signed(&rates, r.profit)))
                 .child(div().flex().items_center().gap(px(3.)).text_color(DIM).child("avg").child(price(Some(r.ev))).child("vs").child(price(Some(r.now))).child(format!("for a clean {start}"))))
             .child(div().flex().gap(px(1.)).h(px(8.)).rounded(px(1.)).overflow_hidden().child(part(r.gain, UP)).child(part(r.same, LINE_STRONG)).child(part(r.lose, DOWN)))
