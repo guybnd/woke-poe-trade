@@ -279,3 +279,39 @@ fn a_whisper_that_never_went_out_isnt_said_to_have(cx: &mut TestAppContext) {
         assert_eq!(bulk.read_with(o.cx, |b, _| b.said().0.map(str::to_owned)), None);
     }
 }
+
+/// One tag a line: corrupted goes before fractured, and no tag reaches into the next column, at any text size.
+fn a_line_has_one_tag_in_its_own_column(game: Game, name: &str, cx: &mut TestAppContext) {
+    let site: Trade = Arc::new(|req| {
+        if req.path.contains("/search/") { return super::json(200, json!({ "id": "Q", "total": 6, "result": (0..6).map(|i| format!("row{i}")).collect::<Vec<_>>() })) }
+        let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
+        super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+            let n = id[3..].parse::<u32>().unwrap();
+            json!({ "id": id, "item": { "ilvl": 84, "identified": true, "corrupted": n < 2, "sanctified": n == 2, "fractured": n != 4,
+                "sockets": [{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }], "socketedItems": [{ "socket": 0, "baseType": "Body Rune" }] },
+                "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": n + 100, "currency": "chaos" }, "account": { "name": format!("seller{n}#1234"), "lastCharacterName": "x", "online": {} }, "whisper": "@x hi" } })
+        }).collect::<Vec<_>>() }))
+    });
+    let mut o = open(game, &item(game, name), site, |p, _| p, cx);
+    o.step("search");
+    o.until("six listings", |p, _| p.settled() && p.loaded() == 6);
+    assert_eq!(o.panel.read_with(o.cx, |p, _| p.tags_shown()), [Some("Corrupted"), Some("Corrupted"), Some("Sanctified"), Some("Fractured"), None, Some("Fractured")], "{name}");
+    for seller in [woke_choices::Seller::No, woke_choices::Seller::Account] {
+        for scale in [1., 1.25, 1.5, 2.] {
+            gpui::set_text_scale(scale);
+            o.panel.update(o.cx, |p, cx| { p.seller = seller; p.recount(cx); });
+            o.cx.run_until_parked();
+            let cell = o.cx.debug_bounds("tag-cell").unwrap();
+            for (i, tag) in o.panel.read_with(o.cx, |p, _| p.tags_shown()).into_iter().enumerate() {
+                let Some(tag) = tag else { continue };
+                let at = o.cx.debug_bounds(format!("tag-{i}").leak()).unwrap();
+                assert!(at.right() <= cell.right(), "{name} at {scale}: {tag} ends at {:?}, its column at {:?}", at.right(), cell.right());
+            }
+        }
+    }
+    gpui::set_text_scale(1.);
+}
+#[gpui::test]
+fn a_line_has_one_tag_in_its_own_column_poe1(cx: &mut TestAppContext) { a_line_has_one_tag_in_its_own_column(Game::Poe1, "rare-body-fractured-fire-res", cx) }
+#[gpui::test]
+fn a_line_has_one_tag_in_its_own_column_poe2(cx: &mut TestAppContext) { a_line_has_one_tag_in_its_own_column(Game::Poe2, "FracturedFireResBody", cx) }

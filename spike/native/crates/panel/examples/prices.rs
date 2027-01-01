@@ -198,7 +198,7 @@ impl Saved {
                 "method": "psapi", "indexed": iso(self.now - hours * 3_600_000.), "whisper": format!("@Seller{i} Hi"), "account": { "name": if i % 4 == 1 { "Coolzero036#1234".into() } else { format!("seller{i}#1234") }, "lastCharacterName": format!("Seller{i}"), "online": {} },
                 "price": { "type": "~price", "amount": amount, "currency": coin },
             }, "item": { "name": "Doom Shell", "typeLine": "Astral Plate", "baseType": "Astral Plate", "frameType": 2, "ilvl": 80 + i, "identified": true, "explicitMods": [format!("+{} to maximum Life", 90 + i)],
-                "corrupted": runes && i != 3, "doubleCorrupted": runes && i == 5, "sockets": if runes { json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]) } else { json!([]) },
+                "corrupted": runes && i != 3, "doubleCorrupted": runes && i == 5, "fractured": runes && i % 2 == 1, "sockets": if runes { json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]) } else { json!([]) },
                 "socketedItems": if runes && i % 2 == 0 { json!([{ "socket": 0, "baseType": "Body Rune" }]) } else { json!([]) } } });
             return Some(json!({ "result": rows.iter().enumerate().map(made).collect::<Vec<_>>() }).to_string().into_bytes());
         }
@@ -853,6 +853,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("unfold-closed-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &[]), ("unfold-open-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["unfold=total Elemental"]), ("unfold-ticked-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["unfold=total Elemental", "click=Fire", "click=Cold"]),
         // A line of the listings pointed at, a side with no room asked for an empty one, and an added mod with its menu.
         ("seller", false, armour.clone(), Site::Listed, "Covens", &["search", "over=1"]), ("seller-poe2", true, poe2_rare.clone(), Site::Runes, "Forbidden Rites", &["search", "over=1"]),
+        ("seller-tags", false, armour.clone(), Site::Runes, "Covens", &["search"]),
         // In a window its content is too high for: the scroll bar has room of its own.
         ("scrolls", false, one.item("rare-ring"), Site::Listed, "Covens", &["low", "search"]), ("scrolls-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["low", "search"]),
         ("seller-wide", false, armour.clone(), Site::Listed, "Covens", &["wide", "search", "over=2"]), ("seller-ring-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["search", "over=1"]),
