@@ -91,6 +91,8 @@ pub(crate) struct Tooltip {
     pub motion: Rc<super::motion::Motion>,
     /// Lines taken off with their x.
     pub gone: Vec<RowId>,
+    /// The runes' lines that were searched since they were last folded: those stay in sight.
+    pub runes_out: std::collections::HashSet<RowId>,
     /// The word under the mouse: one that only Alt or its own filter shows stays while it's clicked.
     pub held: Option<&'static str>,
     /// The line whose bar is every tier now.
@@ -163,7 +165,7 @@ impl Panel {
     }
     /// The rows a sweep can cover, as they stand.
     pub(crate) fn tip_rows(&self) -> Vec<RowId> {
-        self.tooltip.tip.iter().flat_map(|t| t.lines()).filter_map(|l| self.stats().get(l.row?)).filter(|s| matches!(s, FilterOrGroup::Row(_))).map(|s| s.head().id).filter(|id| !self.tooltip.gone.contains(id)).collect()
+        self.tooltip.tip.iter().flat_map(|t| t.lines()).filter_map(|l| self.stats().get(l.row?)).filter(|s| matches!(s, FilterOrGroup::Row(_))).map(|s| s.head().id).filter(|id| !self.tooltip.gone.contains(id) && !self.folded_away(*id)).collect()
     }
 
     // ---- the boxes over it ----

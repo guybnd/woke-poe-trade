@@ -1,0 +1,1 @@
+- **Price check, PoE 2:** click "2 mods" beside Sockets to fold away the modifiers that the runes and soul cores in them give. It stays that way for every item, also after a restart. One you have ticked stays in sight, and so do enchantments such as a Vaal Orb's.
