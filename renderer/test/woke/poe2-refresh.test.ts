@@ -71,7 +71,7 @@ describe('PoE 2 data build', () => {
     const handler = 'headhunter_indexable_monster_mod_name'
     const d = describeStat(entry(['steal_x'], 'When stealing {0}, instead gain a [Shrine] buff', [handler]))
     const trade = [[`enchant.stat_${statHash(['steal_x'])}`, 'When stealing #, instead gain a Shrine buff']]
-    const build = (opts: object) => buildStats(trade, [d], opts) as Array<{ better: number, matchers: unknown[] }>
+    const build = (opts: object) => buildStats(trade, [d], opts) as unknown as Array<{ better: number, matchers: unknown[] }>
     const first = build({ namedNumbers: { [handler]: { 1: 'Hasted', 2: '[Shroud|Shroud Walker]', 3: '[Shroud2|Shroud Walker]' } } })
     expect(first[0]).toMatchObject({ better: 0, matchers: [
       { string: 'When stealing Hasted, instead gain a Shrine buff', value: 1 },
