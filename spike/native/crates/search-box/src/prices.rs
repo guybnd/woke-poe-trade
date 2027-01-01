@@ -164,7 +164,7 @@ impl SearchBox {
                 Unid::TooFew { .. } => format!("Too few {kind}instant buyouts on trade for a price"),
                 _ => return None,
             };
-            Some(format!("{found}, {}. Click to open them on the trade site.", ago(at(u)?)))
+            Some(format!("{found}, {}\n[[Click]] to open them on the trade site", ago(at(u)?)))
         };
         // Its price, and a click opens the very search it's from.
         let opens = |p: gpui::Stateful<Div>, key: &str, u: &Unid, cx: &mut Context<Self>| {

@@ -71,7 +71,7 @@ impl Panel {
                     .child(match icon_of(k) { Some(n) => self.orb(n, 18.), None => div().flex_none().w(px(18.)).into_any_element() }).child(word)
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_type(k, cx)))
             }));
-        Some(div().relative().child(chip("tablet-kind", kind.is_some()).debug_selector(|| "tablet-kind".into()).tooltip(tip("The type of tablet searched. Press to pick another.")).gap(px(5.))
+        Some(div().relative().child(chip("tablet-kind", kind.is_some()).debug_selector(|| "tablet-kind".into()).tooltip(tip("The type of tablet searched")).gap(px(5.))
                 .children(icon_of(kind).map(|n| self.orb(n, 18.))).child(name(kind)).child(icon('\u{f0d7}', px(10.)).text_color(DIM))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.maps.kinds_open = !this.maps.just_shut(); cx.notify() })))
             .when(self.maps.kinds_open, |d| d.child(gpui::deferred(div().absolute().top_full().left_0().mt(px(3.)).w(px(170.)).occlude().body(SM).text_color(FG).child(super::frame::felt(&self.frame.reach())).child(menu())).with_priority(5)))
@@ -80,7 +80,7 @@ impl Panel {
     pub(crate) fn tablet_chips(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out = vec![];
         if let Some((least, on)) = self.maps.tablet_facts.as_ref().and_then(|f| f.uses) {
-            out.push(chip("tablet-uses", on).debug_selector(|| "tablet-uses".into()).relative().children(super::flash::mark("uses-box")).tooltip(tip("Only tablets with this many uses left or more. Scroll to change it.")).child(format!("{}+ uses left", num(least)))
+            out.push(chip("tablet-uses", on).debug_selector(|| "tablet-uses".into()).relative().children(super::flash::mark("uses-box")).tooltip(tip("Only tablets with this many uses left or more\n[[Scroll]] to change it")).child(format!("{}+ uses left", num(least)))
                 .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| this.wheel(NumberBox::Head(Num::Uses, false), e, cx)))
                 .on_click(cx.listener(|this, _, _, cx| this.switch_num(Num::Uses, cx))).into_any_element());
         }
@@ -116,7 +116,7 @@ impl Panel {
             let (id, of, on) = (s.id.clone(), s.id.clone(), s.on);
             let renamed = naming.as_ref().filter(|(_, of)| of.as_ref() == Some(&s.id)).map(|(n, _)| field(n.clone()));
             row = row.child(part(("tablet-search", i).into()).cursor_pointer().map(|d| if on { d.border_color(ACCENT).bg(ACCENT_SOFT).text_color(FG) } else { d.hover(|s| s.text_color(FG).bg(CHIP_GROUND)) })
-                .tooltip(tip("Your saved search. Right-click to replace, rename or delete it."))
+                .tooltip(tip("Your saved search\n[[Right-click]] to replace, rename or delete it"))
                 .children(icon_of(s.kind).map(|n| self.orb(n, 18.))).child(renamed.unwrap_or_else(|| div().min_w_0().truncate().child(s.name.clone()).into_any_element()))
                 .on_click(cx.listener(move |this, _, _, cx| this.load_tablet(&id, cx)))
                 .when(keeps, |d| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
@@ -203,7 +203,7 @@ impl Panel {
         let on = now == Rating::Good;
         div().seen(("high-value", id)).flex_none().px(px(5.)).border_1().rounded(px(2.)).text_size(XS).line_height(px(14.)).whitespace_nowrap().cursor_pointer()
             .map(|d| if on { d.border_color(GOLD_FADE).text_color(GOLD_HI) } else { d.absolute().top_0().right_0().bg(RAISED).border_color(LINE_STRONG).text_color(DIM).opacity(0.).group_hover("tablet-mod", |s| s.opacity(1.)).hover(|s| s.text_color(FG)) })
-            .tooltip(tip(if on { "Starts in the search on every tablet you check. Press to stop that." } else { "Press to have it start in the search on every tablet you check." })).child("High value")
+            .tooltip(tip(if on { "Starts in the search on every tablet you check\n[[Click]] to stop that" } else { "Start in the search on every tablet you check" })).child("High value")
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.rate(&Rated::Poe2(tablet::TAB, key.clone()), if on { Rating::Ok } else { Rating::Good }, cx) }))
             .into_any_element()
     }
@@ -215,8 +215,8 @@ impl Panel {
         let tint = match now { Want::Must => Some(UP), Want::Some => Some(ACCENT), Want::Never => Some(DOWN), Want::Off => None };
         let edge = match rating { Rating::Deadly => DOWN, Rating::Warn => WARN, _ => LINE_STRONG };
         let head = match prefix { Some(true) => "Prefix", Some(false) => "Suffix", None => "Tablet mod" };
-        let mut notes = vec!["Click to switch: Must, Any, Never, off".to_owned()];
-        if keeps && key.is_some() { notes.push(if rating == Rating::Ok { "Right-click to rate it".into() } else { format!("Rated {}. Right-click to change it.", rating_word(rating)) }) }
+        let mut notes = vec!["[[Click]] Must, Any, Never, off".to_owned()];
+        if keeps && key.is_some() { notes.push(if rating == Rating::Ok { "[[Right-click]] to rate it".into() } else { format!("Rated {}\n[[Right-click]] to change it", rating_word(rating)) }) }
         let rated = key.clone().filter(|_| keeps);
         div().seen(id).group("tablet-mod").flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(4.)).py(px(2.)).min_h(px(23.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(tint.unwrap_or(edge)).cursor(woke_ui::cursors::ROW)
             .map(|d| match tint { Some(t) => d.bg(faint(t, 0.13)), None => d.hover(|s| s.bg(CHIP_GROUND)) })
@@ -235,7 +235,7 @@ impl Panel {
         let least = (l.number && l.state != Want::Never).then(|| self.box_of(NumberBox::Add(AddBox::Min(i)), "any", if l.state == Want::Off { DIM } else { ACCENT }, window, cx));
         self.tablet_row(("tablet-mod", i), l.text.clone(), l.prefix, l.state, l.state == Want::Off, l.listed, cx)
             .on_click(cx.listener(move |this, _, _, cx| this.press_tablet(i, cx)))
-            .children(least.map(|b| div().seen(("tablet-min", i)).flex().flex_none().items_center().gap(px(2.)).num(SM).text_color(DIM).tooltip(tip("At least this much. Drag it, type or scroll.")).child("\u{2265}")
+            .children(least.map(|b| div().seen(("tablet-min", i)).flex().flex_none().items_center().gap(px(2.)).num(SM).text_color(DIM).tooltip(tip("At least this much\n[[Scroll]], [[Drag]] or type to change")).child("\u{2265}")
                 .child(b.w(look::tall(36.)).h(look::tall(18.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(ZONE)).on_click(|_, _, cx| cx.stop_propagation())))
             .child(self.three_buttons(("tablet-set", i), l.state, cx, move |this, to, cx| this.tablet_step(false, cx, |s, at, _| s.set(at, i, to))))
             .child(div().seen(("tablet-drop", i)).flex().flex_none().items_center().justify_center().w(px(18.)).h(px(19.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip("Remove")).child(icon('\u{f00d}', px(11.)))
@@ -251,7 +251,7 @@ impl Panel {
             let (on, set) = (now == to, set.clone());
             div().seen((id.0, id.1 * 3 + n)).flex().flex_none().items_center().justify_center().w(px(24.)).h(px(19.)).border_1().rounded(px(2.)).cursor_pointer()
                 .map(|d| if on { d.border_color(ink).bg(faint(ink, 0.45)).text_color(FG) } else { d.border_color(LINE_STRONG).bg(RAISED).text_color(ink).hover(move |s| s.border_color(ink).bg(faint(ink, 0.16))) })
-                .tooltip(tip(if on { "Click to switch it off" } else { title })).child(icon(sign, px(11.)))
+                .tooltip(tip(if on { "Turn it off" } else { title })).child(icon(sign, px(11.)))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); set(this, if on { Want::Off } else { to }, cx) }))
         })).into_any_element()
     }

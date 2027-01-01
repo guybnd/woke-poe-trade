@@ -31,9 +31,9 @@ impl Play {
         let hidden = move |d: Stateful<Div>| if controls { d } else { d.opacity(0.) };
         let button = |name: &'static str, s: &str| div().placed(name).flex_none().flex().items_center().px(p(6.)).py(p(2.)).rounded(px(2.)).text_color(dim).cursor_pointer().hover(|s| s.text_color(FG).bg(ca(0xffffff, 0.06))).child(icon(glyph(s), p(11.)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
-        let help = help("pin-help", "Drag the title: move it. Towns and hideouts keep one spot, maps another\nWheel over the half-moon: more or less see-through\nClick the crossed-out pin: unpin it", self.set(), z);
+        let help = help("pin-help", "Towns and hideouts keep one spot, maps another\n[[Drag]] the title to move it\n[[Scroll]] on the half-moon to see through it", self.set(), z);
         let head = div().placed("pin-head").flex_none().flex().items_center().gap(p(6.)).py(p(4.)).pr(p(4.)).pl(p(12.)).border_b_1().border_color(LINE).cursor_grab()
-            .tooltip(tip("Drag to move. It keeps one spot in towns and hideouts and another everywhere else."))
+            .tooltip(tip("[[Drag]] to move. Towns and hideouts keep one spot, maps another"))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 let Some(b) = this.pins.borrow().get(&id).copied() else { return };
@@ -45,7 +45,7 @@ impl Play {
                 .child(div().flex_1().min_w_0().truncate().label(p(13.)).text_color(ACCENT).when(sliding, |d| d.opacity(0.)).child(kept.title.clone()))
                 .child(hidden(help).when(sliding, |d| d.opacity(0.)))
                 .children(sliding.then(|| self.range(id, level, z, cx))))
-            .child(hidden(button("pin-fade", "fa-adjust")).when(sliding, |d| d.text_color(FG).bg(ACCENT_SOFT)).tooltip(tip(format!("See-through: {level}%. Click for a slider, or scroll")))
+            .child(hidden(button("pin-fade", "fa-adjust")).when(sliding, |d| d.text_color(FG).bg(ACCENT_SOFT)).tooltip(tip(format!("See-through: {level}%\n[[Scroll]] to change\n[[Click]] for a slider")))
                 .on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.slider = if c.slider == Some(id) { None } else { Some(id) })))
                 .on_hover(cx.listener(move |this, on: &bool, _, cx| this.on_moon(id, *on, cx)))
                 .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {

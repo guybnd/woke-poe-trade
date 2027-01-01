@@ -263,6 +263,8 @@ impl Overlay {
         let poe2 = self.game == Game::Poe2;
         if !woke_choices::keep_picks(&mut self.settings.borrow_mut().value, poe2, picks) { return }
         self.save_settings();
+        // The box around the item goes at once.
+        self.apply_prefs(cx);
         self.tools.read(cx).told();
     }
     pub(super) fn keep_tooltip_moves(&mut self, on: bool, cx: &mut Context<Self>) {

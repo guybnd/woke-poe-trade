@@ -394,7 +394,7 @@ impl Frame {
             .children((!small && self.body.pins()).then(|| {
                 let on = self.kept.pinned;
                 div().placed("pin").flex().items_center().justify_center().size(px(22.)).cursor_pointer().text_color(if on { ACCENT } else { STEEL }).hover(|s| s.text_color(STEEL_LIT)).child(icon('\u{f08d}', XS))
-                    .tooltip(tip(if on { "Pinned: stays open while you play. Click to unpin" } else { "Pin: stay open when you go back to the game" })).on_click(cx.listener(|f, _, _, cx| f.pin(cx)))
+                    .tooltip(tip(if on { "Pinned: stays open while you play\n[[Click]] to unpin" } else { "Pin: stay open when you go back to the game" })).on_click(cx.listener(|f, _, _, cx| f.pin(cx)))
             }))
             .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().size(px(22.)).cursor_pointer().text_color(STEEL).hover(|s| s.text_color(STEEL_LIT)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))));
         let close = div().absolute().top(px(7.)).right(px(right)).child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(set)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
@@ -450,7 +450,7 @@ impl Frame {
             .children(std::mem::take(&mut head.lights).into_iter().enumerate().map(|(i, (ink, says))| div().placed(("light", i)).flex_none().size(px(8.)).rounded_full().bg(ink).tooltip(tip(says))))
             .children(age)
             .children(head.hotkey.take().filter(|k| !k.is_empty()).map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}")))))
-            .child(help("window-keys", "Keys and mouse in this window", std::mem::take(&mut head.keys).into_iter().chain(self.body.shrinks().then_some(("Double-click", "The title: minimize"))).collect()))
+            .child(help("window-keys", "Keys and mouse in this window", std::mem::take(&mut head.keys).into_iter().chain(self.body.shrinks().then_some(("Double-click", "On the title: minimize"))).collect()))
             .children(std::mem::take(&mut head.buttons))
     }
     fn edges(&self, cx: &mut Context<Self>) -> [Stateful<Div>; 8] {

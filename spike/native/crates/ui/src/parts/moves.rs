@@ -35,9 +35,9 @@ pub fn page_comes(right: bool) -> Moving { Moving::new().slide(point(px(if right
 
 /// The head of a part that opens and shuts under it: what that moves glides there (motion.ts, `glideFold`).
 /// Not for one that opens a menu. The head needs an id of its own.
-pub trait Folds: ParentElement + Sized { fn folds(self, open: bool) -> Self { self.child(FoldMark(open)) } }
+pub trait Folds: ParentElement + Sized { fn folds(self, open: bool) -> Self { self.child(FoldMark(open, HERE.get())) } }
 impl<T: ParentElement> Folds for T {}
-struct FoldMark(bool);
+struct FoldMark(bool, /** It opens and shuts at once. */ bool);
 impl Element for FoldMark {
     type RequestLayoutState = ();
     type PrepaintState = ();
@@ -48,7 +48,21 @@ impl Element for FoldMark {
         (w.request_layout(Style { position: Position::Absolute, inset: all, ..Style::default() }, None, cx), ())
     }
     fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), _: &mut Window, _: &mut App) {}
-    fn paint(&mut self, id: Option<&GlobalElementId>, _: Option<&InspectorElementId>, b: Bounds<Pixels>, _: &mut (), _: &mut (), w: &mut Window, cx: &mut App) { if let Some(id) = id { w.fold_head(id, b, self.0, ms(130), ease, cx) } }
+    fn paint(&mut self, id: Option<&GlobalElementId>, _: Option<&InspectorElementId>, b: Bounds<Pixels>, _: &mut (), _: &mut (), w: &mut Window, cx: &mut App) { if let Some(id) = id.filter(|_| !self.1) { w.fold_head(id, b, self.0, ms(130), ease, cx) } }
+}
+
+thread_local! { static HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
+/// What is made till this goes stands still, for a window with a switch of its own. Held through its `render`.
+pub struct Still(bool);
+pub fn still(on: bool) -> Still { Still(HERE.replace(on)) }
+impl Drop for Still { fn drop(&mut self) { HERE.set(self.0) } }
+/// This window's own switch alone.
+pub fn here() -> bool { HERE.get() }
+/// Nothing moves in what is made now: switched off for all of Woke, or for this window.
+pub fn off(cx: &App) -> bool { HERE.get() || cx.reduce_motion() }
+/// Something that goes on and on, drawn at `t` of each round. Standing still it's as at its start.
+pub fn rounds<E: IntoElement + 'static>(id: impl Into<ElementId>, round: gpui::Animation, el: E, draw: impl Fn(E, f32) -> E + 'static) -> AnyElement {
+    if HERE.get() { draw(el, 0.).into_any_element() } else { gpui::AnimationExt::with_animation(el, id, round.repeat(), draw).into_any_element() }
 }
 
 /// Something that is there or isn't: what it's called among those beside it, and how it comes and goes.
@@ -77,7 +91,7 @@ const LATE: Duration = ms(600);
 /// Asked for on every draw, also with none: that's how it hears that they went.
 pub fn come_and_go(id: &'static str, all: Vec<Part>, w: &mut Window, cx: &mut App) -> Vec<AnyElement> {
     let kept = w.use_keyed_state(id, cx, |_, _| Rc::new(RefCell::new(Shown::default()))).read(cx).clone();
-    let (moves, now) = (!cx.reduce_motion(), cx.background_executor().now());
+    let (moves, now) = (!off(cx), cx.background_executor().now());
     let mut was = std::mem::take(&mut kept.borrow_mut().0);
     was.retain(|x| moves && x.going.as_ref().is_none_or(|(m, since)| !m.done(cx) && now.saturating_duration_since(*since) < LATE));
     let mut out = Vec::with_capacity(all.len());
@@ -154,10 +168,10 @@ impl Element for Ghost {
 }
 
 /// Something that just opened, for as long as it's there without a frame between. `id`: another one in its place comes anew.
-pub fn came(id: impl Into<ElementId>, how: fn() -> Moving, el: impl IntoElement) -> Came { Came { id: id.into(), how, child: el.into_any_element(), key: None } }
+pub fn came(id: impl Into<ElementId>, how: fn() -> Moving, el: impl IntoElement) -> Came { Came { id: id.into(), how, child: el.into_any_element(), key: None, still: HERE.get() } }
 /// A menu that just opened.
 pub fn menu(id: impl Into<ElementId>, el: impl IntoElement) -> Came { came(id, opens, el) }
-pub struct Came { id: ElementId, how: fn() -> Moving, child: AnyElement, key: Option<u64> }
+pub struct Came { id: ElementId, how: fn() -> Moving, child: AnyElement, key: Option<u64>, still: bool }
 impl Came { /** Its picture stays for when it's gone. */ pub fn kept(mut self, key: u64) -> Came { self.key = Some(key); self } }
 impl Element for Came {
     type RequestLayoutState = ();
@@ -167,7 +181,7 @@ impl Element for Came {
     fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, w: &mut Window, cx: &mut App) -> (LayoutId, ()) { (self.child.request_layout(w, cx), ()) }
     fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), w: &mut Window, cx: &mut App) { self.child.prepaint(w, cx); }
     fn paint(&mut self, id: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), _: &mut (), w: &mut Window, cx: &mut App) {
-        let still = cx.reduce_motion();
+        let still = self.still || cx.reduce_motion();
         let moving = id.map(|id| w.with_element_state(id, |was: Option<Moving>, _| { let m = was.unwrap_or_else(|| if still { Moving::new() } else { (self.how)() }); (m.clone(), m) }));
         let (key, child) = (self.key, &mut self.child);
         let paint = |w: &mut Window| match moving.filter(|m| !still && !m.done(cx)) { Some(m) => w.with_moving(&m, |w| child.paint(w, cx)), None => child.paint(w, cx) };

@@ -5,7 +5,7 @@ use woke_ui::places::Placed as _;
 use super::numbers::{End2, NumberBox};
 use super::row::gem_icon;
 use super::Panel;
-use gpui::{AnimationExt, AnyElement, Bounds, Context, Div, Path, PathBuilder, Pixels, Rgba, SharedString, Window, canvas, div, point, prelude::*, px, relative};
+use gpui::{AnyElement, Bounds, Context, Div, Path, PathBuilder, Pixels, Rgba, SharedString, Window, canvas, div, point, prelude::*, px, relative};
 use woke_price::*;
 use woke_ui::look::tall;
 use woke_ui::theme::*;
@@ -67,7 +67,7 @@ impl Panel {
                     .map(|d| if !on && head.is_some_and(|g| g.expanded) {
                         // Open but not ticked: its rows do nothing until it is.
                         let mix = |t: f32| Rgba { r: SLATE.r + (GREY.r - SLATE.r) * t, g: SLATE.g + (GREY.g - SLATE.g) * t, b: SLATE.b + (GREY.b - SLATE.b) * t, a: 1. };
-                        d.child(div().child(tick_box(false, px(14.))).with_animation("unticked", gpui::Animation::new(std::time::Duration::from_secs(1)).repeat(),
+                        d.child(woke_ui::parts::moves::rounds("unticked", gpui::Animation::new(std::time::Duration::from_secs(1)), div().child(tick_box(false, px(14.))),
                             move |d, t| d.text_color(mix(gpui::ease_out_quint()(1. - (2. * t - 1.).abs())))))
                     } else { d.child(tick_box(on, px(14.))) })
                     .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.tick(id)))))

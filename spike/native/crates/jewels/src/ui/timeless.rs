@@ -336,7 +336,7 @@ fn want(i: usize, x: &Want, s: &Rc<Setup>, r: &Rings, u: &U, w: &mut Window, cx:
     let line = match s.stat_card(&x.key).map(card) { Some((head, text, notes)) => line.tooltip(mod_tip(head, &text, notes)), None => line };
     div().placed(id("want")).flex().flex_none().items_center().gap(px(8.)).min_h(tall(26.)).py(px(2.)).border_b_1().border_color(LINE_SOFT).body(SM)
         .child(div().placed(id("must")).flex().flex_none().items_center().justify_center().size(tall(14.)).rounded(px(2.)).bg(gpui::rgb(COLOURS[i])).cursor_pointer().reach().when(x.must, |d| d.child(icon('\u{f023}', px(8.)).text_color(PANEL_SOLID)))
-            .tooltip(tip(if x.must { "Every seed listed has it. Click to make it optional." } else { "Click so every seed listed has it" })).on_click(change(|all, i| all[i].must = !all[i].must)))
+            .tooltip(tip(if x.must { "Every seed listed has it\n[[Click]] to make it optional" } else { "Only seeds that have it" })).on_click(change(|all, i| all[i].must = !all[i].must)))
         .child(stat_icon(art_at(r, s.stat(&x.key).and_then(|o| o.icon)), None, 15.)).child(line).child(worth)
         .child(icon_button(id("remove"), '\u{f00d}', "Remove").text_color(DIM).on_click(change(|all, i| { all.remove(i); }))).into_any_element()
 }

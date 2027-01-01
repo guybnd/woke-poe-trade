@@ -2,7 +2,6 @@
 use woke_ui::places::Placed as _;
 use super::Market;
 use super::ninja::{coin_file, price_text};
-use woke_ui::widgets::key_cap;
 use gpui::{Bounds, Context, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -81,7 +80,7 @@ impl RateChip {
                 .child(div().px(px(8.)).text_color(FAINT).child("→"))
                 .child(div().flex().flex_1().justify_end().child(price_text(&r.text, 11.5, poe2)))))
             .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).flex().items_center().gap(px(10.)).text_size(XS).text_color(FAINT)
-                .child("From poe.ninja").child(div().flex_1()).child(div().flex().items_center().gap(px(4.)).child(key_cap("Right-click")).child("unit"))))
+                .child("From poe.ninja").child(div().flex_1()).child(div().flex().items_center().gap(px(4.)).child(woke_ui::parts::bits::keys("Right-click")).child("unit"))))
     }
 }
 

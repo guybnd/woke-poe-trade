@@ -280,10 +280,10 @@ impl NinjaMark {
         let can = chart.ranges();
         let range = [ChartRange::Week, ChartRange::Mine].into_iter().find(|r| can.contains(r)).or(can.first().copied()).unwrap_or(ChartRange::Mine);
         let change = series_change(&chart.series(range)).map(|ch| format!("{} {}%", if ch >= 0. { "up" } else { "down" }, (ch * 100.).round().abs()));
-        let click = if chart.is_open() { "Click to close the chart" } else { "Click for the chart" };
+        let click = if chart.is_open() { "[[Click]] to close the chart" } else { "[[Click]] for the chart" };
         let Some(f) = self.about.near() else {
             let change = change.map(|ch| format!(": {ch} since the first one")).unwrap_or_default();
-            return format!("My checks of this search{change}. {click}.");
+            return format!("My checks of this search{change}\n{click}");
         };
         let over = match range {
             ChartRange::Week => " in 7 days",
@@ -639,7 +639,7 @@ impl InstantCard {
             .border_1().border_color(tan(0.55)).bg(c(0x060504)).shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)])
             .label(z(11.5)).text_color(DIM)
             .when(has, |d| d.on_scroll(cx.listener(|this, e, _, cx| this.wheel(e, cx)))
-                .child(div().flex().items_center().justify_between().px(px(10.)).pt(px(8.)).pb(px(4.)).child(div().placed("instant-spans").tooltip(tip("Scroll or click: 24h, 3 days, 7 days")).flex().gap(px(3.)).children(SPANS.into_iter().map(|(span, label)| {
+                .child(div().flex().items_center().justify_between().px(px(10.)).pt(px(8.)).pb(px(4.)).child(div().placed("instant-spans").tooltip(tip("[[Scroll]] 24h, 3 days, 7 days")).flex().gap(px(3.)).children(SPANS.into_iter().map(|(span, label)| {
                     div().placed(label).px(px(7.)).border_1().border_color(ca(0, 0.)).text_size(px(15.)).cursor_pointer()
                         .map(|d| if span == self.span { d.text_color(CURRENCY).border_color(tan(0.55)).bg(tan(0.1)) } else { d.hover(|s| s.text_color(FG)) })
                         .child(label).on_click(cx.listener(move |this, _, _, cx| this.set_span(span, cx)))
@@ -665,6 +665,7 @@ fn left_click(width: f32) -> Div {
 
 impl Render for InstantCard {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _still = crate::as_the_check();
         let found = self.about.found();
         let info = &self.about.item.info;
         let (tint, art) = match () {
@@ -693,7 +694,7 @@ impl Render for InstantCard {
                 .bg(vertical(c(0x2a2117), c(0x1a140e))).text_color(CURRENCY).cursor_pointer().hover(|s| s.bg(vertical(c(0x3a2e20), c(0x241b12))))
                 .child("Price check").child(div().ml(z(2.)).child(key_cap("Space").text_size(z(11.)).line_height(z(14.)).px(z(5.))))
                 .child(div().text_color(DIM).child("/")).child(left_click(11. * BIG))
-                .tooltip(tip("Live offers from the trade site: Space or a click"))
+                .tooltip(tip("Live offers from the trade site"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(NinjaEvent::Search)))));
         let graph = found.as_ref().map(|f| self.graph(f, cx));
         div().flex().flex_col().gap(z(6.)).occlude().child(card)
@@ -824,6 +825,7 @@ impl NinjaVerdict {
 
 impl Render for NinjaVerdict {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _still = crate::as_the_check();
         let found = self.about.found();
         let gamble = is_unid_variable_unique(&self.about.item, self.about.poe2());
         let body = match (&self.unid, &found) {

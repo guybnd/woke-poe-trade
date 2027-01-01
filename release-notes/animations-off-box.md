@@ -1,0 +1,1 @@
+- Price check: with Animations off in its Look tab, the gold box around the checked item is there at once instead of a line running round it. The window, its menus and the glow on Search stand still too.

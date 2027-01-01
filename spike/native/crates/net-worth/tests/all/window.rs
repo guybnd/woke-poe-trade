@@ -40,11 +40,19 @@ fn money() {
 }
 #[test]
 fn an_items_words() {
+    // Shorter since 2.0.9: the same numbers and rules, without the guess at why a price jumped.
+    let shorter = |said: &str| [
+        (", so likely fake listings. Counts again once that price comes down", "\nCounts again once that price comes down"),
+        (" in a thin market, which one fake listing can cause", ""), (" if it holds, sooner if it falls back", " if it holds"),
+        (" (10c or more, with no earlier price to check it against)", ", with no earlier price"), (", so it may be fake. ", ". "),
+        (", which a few fake listings can cause. A step this big counts only once it has been the price for about 2 weeks", "\nCounts once it has held about 2 weeks"),
+        (", which a few fake listings can cause. ", "\n"), (". Right-click to set", "\n[[Right-click]] to set"),
+    ].iter().fold(said.to_string(), |s, (was, now)| s.replace(was, now));
     for v in of("held") {
         let l = &v["l"];
         let why = match l["heldKind"].as_str() { None => Why::Jump, Some("one-day") => Why::OneDay, Some("spike") => Why::Spike, _ => Why::DropRate };
         let line = Line { key: "".into(), name: "".into(), icon: "".into(), category: Default::default(), count: 1., unit: f(&l["unitChaos"]).unwrap(), chaos: 0., tabs: vec![], frame: 0, tip: "".into(), variant: None, graph: None, mine: false, ninja: f(&l["ninjaChaos"]), off: None, held: Some((l["heldSince"].as_i64().unwrap(), why)), solid: None, released: None };
-        same("held", json!(words::held_note(&line, |c| format!("{} c", woke_net::js::to_fixed(c, 2)))), &v["said"]);
+        same("held", json!(words::held_note(&line, |c| format!("{} c", woke_net::js::to_fixed(c, 2)))), &json!(shorter(v["said"].as_str().unwrap())));
     }
     for v in of("plain") { assert_eq!(v["said"], words::plain_name(v["s"].as_str().unwrap()), "{v}") }
     for v in of("top") { let (n, name) = words::parse_top(v["s"].as_str().unwrap()); same("top", json!([n, name]), &v["said"]) }

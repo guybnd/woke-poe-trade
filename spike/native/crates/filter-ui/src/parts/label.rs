@@ -34,7 +34,7 @@ pub fn extras(look: &Patch, filter: &Entity<Filter>) -> Div {
         .children(sound.map(|s| {
             let (own, plays, filter) = (is_file(&s.id), can_play(&s.id), filter.clone());
             div().placed("sound").flex().items_center().gap(px(3.)).text_color(DIM).child(icon(if own { '\u{f001}' } else { '\u{f028}' }, XS)).when(!own, |d| d.child(s.id.to_string()))
-                .tooltip(tip(format!("{}, volume {}{}", sound_name(&s.id), woke_loot::js::num(s.volume), if plays { " (click to play)" } else { "" })))
+                .tooltip(tip(format!("{}, volume {}{}", sound_name(&s.id), woke_loot::js::num(s.volume), if plays { "\n[[Click]] to play" } else { "" })))
                 .when(plays, |d| d.cursor_pointer().hover(|x| x.text_color(ACCENT)).on_click(move |_, _, cx| { cx.stop_propagation(); filter.update(cx, |f, cx| f.play(&s.id, s.volume, cx)) }))
         }))
 }

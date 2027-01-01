@@ -255,8 +255,8 @@ impl Panel {
                 .children(o.and_then(|o| o.group).map(|g| small().flex_none().child(g)))
                 .when(f.kind == PickerKind::Megalo, |d| d.child(div().placed(("must", i)).flex_none().px(px(6.)).border_1().rounded(px(3.)).text_size(px(12.)).cursor_pointer()
                     .border_color(if must { ACCENT } else { LINE }).text_color(if must { ACCENT } else { DIM })
-                    .tooltip(tip(if must { "Must: the jewel has this notable. Click to make it a Want." }
-                        else { "Want: counts towards the number below. Click to make it a Must." }))
+                    .tooltip(tip(if must { "Must: the jewel has this notable\n[[Click]] to make it a Want" }
+                        else { "Want: counts towards the number below\n[[Click]] to make it a Must" }))
                     .child(if must { "Must" } else { "Want" }).on_click(cx.listener(move |this, _, _, cx| this.change_picks(cx, |f, _| f.toggle_must(&turned))))))
                 .child(cross(("remove-pick", i)).tooltip(tip("Remove")).on_click(cx.listener(move |this, _, _, cx| this.toggle_pick(&gone, cx))))
                 .into_any_element());

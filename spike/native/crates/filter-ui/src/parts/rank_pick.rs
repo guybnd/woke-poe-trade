@@ -21,7 +21,7 @@ pub fn rank_sign(k: Wk) -> char { match k { X1 | X2 => '\u{f3a5}', R1 => '\u{f52
 pub fn rank_pick(id: impl Into<SharedString>, popups: &Entity<Popups>, name: &str, rank: Wk, was: Option<Wk>, mult: Mult, pick: On<Option<Wk>>, cx: &App) -> AnyElement {
     let id = id.into();
     let own = was.map(|w| format!(" (yours; the filter says {})", w.label())).unwrap_or_default();
-    let title = format!("{name}: {}{own}. Click to pick a rank.", rank.label());
+    let title = format!("{name}: {}{own}\n[[Click]] to pick a rank", rank.label());
     let (spot, inner, open) = (Spot::default(), popups.clone(), popups.read(cx).is_open(&id));
     let at = spot.clone();
     let popups = popups.clone();

@@ -1,8 +1,8 @@
 //! The card of a help mark (HelpCard.vue): a lead line, lists, bold names and boxed keys. And the "?" of a window: its keys, and what each does.
-use super::bits::{keys, text_width, words};
+use super::bits::{key, keys, text_width, words};
 use super::look::*;
 use crate::places::{Placed as _, spot, word};
-use crate::widgets::tip_frame;
+use crate::widgets::{Act, tip_frame};
 use gpui::{AnyElement, Context, Div, ElementId, FontWeight, HighlightStyle, Render, Rgba, SharedString, Stateful, StyledText, Window, div, prelude::*, px, rems};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,7 +24,34 @@ fn pieces(line: &str) -> Vec<Piece<'_>> {
     if text < line.len() { out.push(Piece::Text(&line[text..])) }
     out
 }
-fn line(text: &str) -> AnyElement {
+/// Keys between words, a cap each. Before "to", "for", "or" and what it does the mouse stands alone; before a thing it's done to it keeps its word.
+fn inline(all: &str, next: &str) -> Div {
+    let next = next.trim_start();
+    let alone = ["to ", "for ", "or "].iter().any(|w| next.starts_with(w)) || next.starts_with([',', '+']) || next.starts_with(char::is_uppercase);
+    div().flex().flex_none().items_center().gap(px(3.)).children(all.split('+').map(str::trim).filter(|k| !k.is_empty()).map(|k| Act::named(k).filter(|_| alone).map_or_else(|| key(k), Act::sign)))
+}
+/// A plain tooltip's text. A line that starts with a key or the mouse says what that does: small and dim.
+pub(crate) fn said(text: &SharedString) -> AnyElement {
+    if !text.contains("[[") { return text.clone().into_any_element() }
+    div().flex().flex_col().children(text.lines().enumerate().map(|(i, l)| {
+        let act = l.starts_with("[[");
+        div().when(l.is_empty(), |d| d.h(px(6.))).when(act, |d| d.text_size(XS).text_color(DIM)).when(act && i > 0, |d| d.mt(px(3.))).child(if act { act_line(l) } else { line(l) })
+    })).into_any_element()
+}
+/// The keys, then what they do in one piece: the tooltip is as wide as that takes, and what wraps stays clear of the keys.
+fn act_line(l: &str) -> AnyElement {
+    let all = pieces(l);
+    div().flex().items_start().gap(px(4.)).children(all.iter().enumerate().map(|(i, p)| {
+        let next = match all.get(i + 1) { Some(Piece::Text(t) | Piece::Bold(t)) => t, _ => "" };
+        match p {
+            Piece::Keys(k) => inline(k, next).h(rems(1.)),
+            Piece::Text(t) => div().min_w_0().child(t.trim().to_owned()),
+            Piece::Bold(t) => div().min_w_0().font_weight(FontWeight::SEMIBOLD).text_color(FG).child(t.trim().to_owned()),
+        }
+    })).into_any_element()
+}
+/// One line of the help format: `**bold**`, and `[[Scroll]]` as the mouse or a key cap.
+pub fn line(text: &str) -> AnyElement {
     let all = pieces(text);
     if !all.iter().any(|p| matches!(p, Piece::Keys(_))) {
         let (mut out, mut marks) = (String::new(), vec![]);
@@ -36,8 +63,9 @@ fn line(text: &str) -> AnyElement {
     }
     // Key caps stand between the words, so each word is a part of its own and the line still wraps. What touches stays together.
     let mut parts: Vec<Vec<AnyElement>> = vec![vec![]];
-    for p in all {
-        let (text, bold) = match p { Piece::Keys(k) => { parts.last_mut().unwrap().push(keys(k).into_any_element()); continue } Piece::Text(t) => (t, false), Piece::Bold(t) => (t, true) };
+    for (i, p) in all.iter().enumerate() {
+        let next = match all.get(i + 1) { Some(Piece::Text(t) | Piece::Bold(t)) => t, _ => "" };
+        let (text, bold) = match *p { Piece::Keys(k) => { parts.last_mut().unwrap().push(inline(k, next).into_any_element()); continue } Piece::Text(t) => (t, false), Piece::Bold(t) => (t, true) };
         for one in text.split_inclusive(' ') {
             let d = div().flex_none().when(bold, |d| d.font_weight(FontWeight::SEMIBOLD).text_color(FG));
             let bare = one.trim_end();
@@ -82,7 +110,7 @@ impl Render for Card {
     fn render(&mut self, w: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let plain = words(&self.text.lines().map(|l| l.strip_prefix("- ").and_then(button).map_or_else(|| l.to_owned(), |b| format!("- {}", b.3))).collect::<Vec<_>>().join("\n"));
         // The keys' column is as wide as its longest.
-        let wide = self.rows.iter().map(|(k, _)| k.split('+').map(|k| text_width(k.trim(), NUM, 11., w) + 15.).sum::<f32>()).fold(0f32, f32::max) * gpui::text_scale();
+        let wide = self.rows.iter().map(|(k, _)| k.split('+').map(|k| text_width(k.trim(), NUM, 11., w) + match Act::named(k.trim()) { Some(Act::Twice) => 40., Some(_) => 28., None => 15. }).sum::<f32>()).fold(0f32, f32::max) * gpui::text_scale();
         tip_frame().debug_selector(|| "tip".into()).max_w(px(300.)).relative().children(spot(|| "hint")).children(word(|| plain.clone())).children(spot(|| format!("tip {plain}"))).children(blocks(&self.text))
             .when(!self.rows.is_empty(), |d| d.child(div().flex().flex_col().gap(px(4.)).mt(px(6.)).children(self.rows.iter().map(|(k, says)| {
                 div().flex().items_center().gap(px(8.)).child(div().w(px(wide)).flex_none().flex().child(keys(k))).child(div().flex_1().min_w_0().text_color(DIM).child(says.clone()))

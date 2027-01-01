@@ -406,7 +406,7 @@ impl BulkTable {
             let side = *side;
             let total = self.sides.get(&side).and_then(|s| s.found.as_ref()).map(|f| f.total);
             let (on, off) = (self.side == side, !self.asked.contains(&side));
-            let hint = format!("Offers asking {}: {}", side.what(), total.map_or("not searched yet, click to search".into(), number_text));
+            let hint = format!("Offers asking {}: {}", side.what(), total.map_or("not searched yet".into(), number_text));
             div().placed(side.label()).flex().items_center().gap(px(3.)).h(look::tall(20.)).px(px(7.)).when(i > 0, |d| d.border_l_1().border_color(LINE_SOFT))
                 .when(on, |d| d.bg(CHIP_GROUND).text_color(GOLD_HI))
                 .map(|d| if off { d.opacity(0.5) } else { d.cursor_pointer().when(!on, |d| d.hover(|s| s.text_color(FG))).on_click(cx.listener(move |this, _, _, cx| this.pick(side, cx))) })
@@ -524,6 +524,7 @@ fn amount_box(size: Pixels) -> Div {
 
 impl Render for BulkTable {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _still = crate::as_the_check();
         if self.wants_sign_in() { return self.sign_in_box(cx) }
         if let Some(e) = self.error.clone() { return self.error_box(&e, cx) }
         self.make_boxes(window, cx);

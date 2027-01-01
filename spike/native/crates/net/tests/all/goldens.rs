@@ -577,7 +577,13 @@ fn compare(game: Game, name: &str) {
     for case in &cases {
         let f = text(&case["f"]);
         let mut parts = vec![];
-        let want = case.get("o").cloned().unwrap_or_default();
+        let mut want = case.get("o").cloned().unwrap_or_default();
+        // Said with a key cap since 2.0.9, on its own line.
+        for t in want.get_mut("titles").and_then(Value::as_array_mut).into_iter().flatten().filter(|_| f == "currency") {
+            let (now, rest) = t.as_str().and_then(|t| t.split_once(" Click to change: ")).expect("a title");
+            let (all, filters) = rest.split_once(". ").expect("what it filters");
+            *t = format!("{now} {filters}\n[[Click]] {all}").into();
+        }
         if f == "book" {
             parts = book(&case["i"], &want, poe2);
         } else {

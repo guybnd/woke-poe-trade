@@ -132,7 +132,7 @@ fn card(say: &Say, poe2: bool, kept: bool, w: &Window) -> AnyElement {
             let wide = paras.iter().map(|p| p.w + 30.).fold(head.w + 70., f32::max).clamp(200., 432.);
             look.shell(wide).child(div().flex().justify_center().py(px(5.)).border_b_1().border_color(ca(0xc8c8c8, 0.35)).child(head.draw()))
                 .child(div().flex().flex_col().items_center().gap(px(6.)).px(px(14.)).pt(px(6.)).pb(px(8.)).children(paras.iter().map(Rich::draw)))
-                .when(!kept, |d| d.child(div().pb(px(5.)).flex().justify_center().body(XS).text_color(DIM).child("Alt + click: keep open")).children(woke_ui::places::spot(|| "word-card"))).into_any_element()
+                .when(!kept, |d| d.child(div().pb(px(5.)).flex().justify_center().body(XS).text_color(DIM).child(woke_ui::parts::help::line("[[Alt + Click]] Keep open"))).children(woke_ui::places::spot(|| "word-card"))).into_any_element()
         }
         Say::Steps(steps) => look.shell(MIN).px(px(10.)).py(px(6.)).gap(px(2.)).children(steps.iter().map(|s| {
             let part = |t: &str, color| Rc::new(lay(&[span(t, FOOT_FACE, color)], FOOT_FACE, MIN, true, w)).draw();
@@ -154,7 +154,7 @@ pub(crate) fn layer(poe2: bool, over: bool) -> AnyElement {
         let mut e = if let Say::Skill(s) = &*say {
             let view = match skill { Some(v) => v, None => super::here::skill_view(s, w, cx)? };
             OPEN.with_borrow_mut(|o| if let Some(o) = o { o.skill = Some(view.clone()) });
-            let hint = Look::new(poe2, "").shell(0.).w_auto().self_stretch().mt(px(-1.)).py(px(3.)).items_center().body(XS).text_color(DIM).child("Alt + click: keep open");
+            let hint = Look::new(poe2, "").shell(0.).w_auto().self_stretch().mt(px(-1.)).py(px(3.)).items_center().body(XS).text_color(DIM).child(woke_ui::parts::help::line("[[Alt + Click]] Keep open"));
             div().relative().flex().flex_col().child(view).child(hint).children(woke_ui::places::spot(|| "word-card")).into_any_element()
         } else { card(&say, poe2, false, w) };
         let size = e.layout_as_root(AvailableSpace::min_size(), w, cx);

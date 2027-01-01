@@ -122,7 +122,7 @@ impl DustWindow {
             let tick = { let (f, name) = (f.clone(), r.name.clone()); move || f.act(Do::Tick(name.clone())) };
             cells.push(div().flex().items_center().gap(px(4.))
                 .child(icon_button("trade", '\u{f002}', format!("Open {} on the trade site, cheapest first", r.name)).text_color(COPPER).on_click(move |_, _, cx| { cx.stop_propagation(); open() }))
-                .child(tick_button("bought", ticked, if ticked { "Bought. Click to untick" } else { "Tick when bought" }).on_click(move |_, _, cx| { cx.stop_propagation(); tick() })).into_any_element());
+                .child(tick_button("bought", ticked, if ticked { "Bought\n[[Click]] to untick" } else { "Tick when bought" }).on_click(move |_, _, cx| { cx.stop_propagation(); tick() })).into_any_element());
             let open = trade(&f, r);
             let more = move || { let open = open.clone(); vec![item("Open on the trade site", on(move |(), _: &mut Window, _: &mut App| open())).sign('\u{f002}').into()] };
             names(l.cells(cells).when(ticked, |d| d.opacity(0.45)), Named::new(r.name.to_string()), &popups, more).into_any_element()

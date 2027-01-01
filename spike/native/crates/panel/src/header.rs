@@ -3,8 +3,9 @@ use woke_ui::places::Placed as _;
 use super::tooltip::Marked as _;
 use super::numbers::Num;
 use super::Panel;
+use woke_price::look::kind::CULTIVATION_ORB;
 use super::magic_menu::Scope;
-use gpui::{AnimationExt as _, AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::data::Namespace;
 use woke_core::parser::item::ItemRarity;
 use woke_core::parser::meta::ItemCategory;
@@ -183,8 +184,8 @@ impl Panel {
             };
             let red = k.search == CorruptedSearch::Corrupted;
             out.push(chip("corrupted", lit).relative().tooltip(tip(if k.twice {
-                    "This item is twice corrupted. Corrupted filter: click to change: any, corrupted only (once or twice), or not corrupted."
-                } else { "Corrupted filter. Click to change: any, corrupted only, or not corrupted." }))
+                    "This item is twice corrupted\n[[Click]] Any, corrupted once or twice, not corrupted"
+                } else { "[[Click]] Any, corrupted only, not corrupted" }))
                 .when(lit, |d| d.bg(ACCENT_SOFT)).gap(px(5.))
                 .when(red, |d| d.border_color(DOWN).text_color(DOWN).bg(Rgba { a: 0.12, ..DOWN }))
                 .child(self.orb("Vaal Orb", 16.)).child(word)
@@ -203,7 +204,7 @@ impl Panel {
         // The base's price is this button as well, where there is one.
         if base && self.can_price_as_base() && !self.has_base_price() {
             out.push(chip("as-base", self.facts.base).child("As base")
-                .tooltip(tip("Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo."))
+                .tooltip(tip("Price it as its base: item level, influence and quality over 20, no mods"))
                 .on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());
         }
         let exact = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };
@@ -275,9 +276,10 @@ impl Panel {
         }
     }
 
-    /// A Vaal Orb's, beside a line one gave.
-    pub(crate) fn vaal_orb(&self, line: String, size: f32) -> AnyElement {
-        self.names_item(div().marked(SharedString::from(format!("vaal-line-{line}"))).flex_none().size(px(size)).child(self.orb("Vaal Orb", size)), "Vaal Orb").into_any_element()
+    /// The Vaal Orb's or Vaal Cultivation Orb's picture (`VAAL_ORB`, `CULTIVATION_ORB`), beside a line it gave.
+    pub(crate) fn gave(&self, orb: &str, line: String, size: f32) -> AnyElement {
+        let mark = if orb == CULTIVATION_ORB { "cultivated-line" } else { "vaal-line" };
+        self.names_item(div().marked(SharedString::from(format!("{mark}-{line}"))).flex_none().size(px(size)).child(self.orb(orb, size)), orb).into_any_element()
     }
 
     /// Search, and what else can be asked before the first search.
@@ -329,8 +331,8 @@ impl Panel {
 /// The button to press next: its glow comes and goes, slowly enough to cost next to nothing.
 /// It lies behind the button, which stays the same one as the glow starts and stops.
 pub(crate) fn glowing(on: bool, button: gpui::Stateful<gpui::Div>) -> gpui::Div {
-    let pulse = gpui::Animation::new(std::time::Duration::from_millis(1600)).repeat().with_max_fps(12.);
-    div().relative().flex().flex_none().when(on, |d| d.child(div().absolute().inset_0().rounded(px(2.)).with_animation("glow", pulse, |d, t| {
+    let pulse = gpui::Animation::new(std::time::Duration::from_millis(1600)).with_max_fps(12.);
+    div().relative().flex().flex_none().when(on, |d| d.child(woke_ui::parts::moves::rounds("glow", pulse, div().absolute().inset_0().rounded(px(2.)), |d, t| {
         let far = gpui::ease_in_out(1. - (2. * t - 1.).abs());
         d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10. - 6. * far, 2. - 2. * far, Rgba { a: 0.55 - 0.25 * far, ..ACCENT }, false)])
     }))).child(button)

@@ -491,7 +491,7 @@ impl Body for SettingsWindow {
         let last = self.undo.last().map(|s| s.label.clone());
         // Engraved in the bar, no plate.
         let undo = div().placed("undo").relative().flex().flex_none().items_center().gap(px(6.)).h(px(22.)).label(MD).spaced(0.04).reach().map(|d| if last.is_none() { d.text_color(c(0x6f5a43)) } else { d.text_color(c(0xb39a73)).cursor_pointer().hover(|s| s.text_color(c(0xf0dcb2))) })
-            .child(icon('\u{f0e2}', XS)).children(word(|| String::from("Undo"))).child("Undo").tooltip(tip(last.map_or("Changes save as you go. Nothing to undo yet.".into(), |l| format!("Undo {l} (Ctrl + Z)"))))
+            .child(icon('\u{f0e2}', XS)).children(word(|| String::from("Undo"))).child("Undo").tooltip(tip(last.map_or("Changes save as you go. Nothing to undo yet.".into(), |l| format!("Undo {l}\n[[Ctrl + Z]]"))))
             .on_click(cx.listener(|this, _, _, cx| { this.take_back(cx); }));
         Head { buttons: vec![undo.into_any_element()], ..Head::default() }
     }

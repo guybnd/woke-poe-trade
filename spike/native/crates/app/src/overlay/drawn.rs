@@ -78,6 +78,7 @@ impl Overlay {
     fn check_part(&self, drawn: AnyElement) -> moves::Part {
         let part = moves::part(0, drawn);
         match &self.open {
+            Some(Open { shown: Shown::Window(_) | Shown::Card { .. }, .. }) if self.check_still() => part.moving(None, self.count),
             // One that only readies the pictures was never seen.
             Some(Open { fade: Some(_), comes, shown: Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }, .. }) => part.moving(comes.clone(), self.count).goes(moves::shuts),
             Some(Open { comes, shown: Shown::Ready, .. }) => part.moving(comes.clone(), self.count).goes(moves::ready_goes),
@@ -104,6 +105,7 @@ impl Render for Overlay {
         let screen = window.viewport_size();
         woke_window::site::begin();
         woke_ui::look::draws(self.settings.borrow().poe2());
+        woke_panel::set_still(self.check_still());
         self.see_tools(screen, cx);
         self.windows_in_sight(window, cx);
         window.keep_scrolled(self.kept_scrolled(cx));

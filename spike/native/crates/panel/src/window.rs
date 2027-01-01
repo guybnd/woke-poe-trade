@@ -15,6 +15,7 @@ impl Framed for Panel {
     fn wear(&mut self, tooltip: bool, cx: &mut Context<Self>) { self.wear_tooltip(tooltip, cx) }
     fn moves(&self) -> bool { self.kit.player().tooltip_moves }
     fn set_moves(&mut self, on: bool, cx: &mut Context<Self>) { self.move_tooltip(on, cx) }
+    fn look_rows(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> { self.gear_look(cx) }
     fn has_gear(&self) -> bool { true }
     fn gear(&mut self, tab: super::frame::Tab, cx: &mut Context<Self>) -> Option<gpui::Div> { self.gear_menu(tab, cx) }
 }
@@ -69,6 +70,8 @@ impl Render for Panel {
         let (bar, quiet) = (if self.frame.outside { 0. } else { f32::from(self.scroll.bar_room()) }, Framed::tooltip_look(self) == Some(true));
         if (std::mem::replace(&mut self.frame.bar, bar) != bar) | (std::mem::replace(&mut self.frame.quiet, quiet) != quiet) { self.width_changed(cx) }
         self.tooltip.motion.begins(!quiet || !self.kit.player().tooltip_moves);
+        super::set_still(quiet && !self.kit.player().tooltip_moves);
+        let _still = super::as_the_check();
         // Until one of several uniques is picked there is no item to show or price: only the pick.
         let asking = self.asks_which();
         // Each on its own: a fault in one leaves the others.

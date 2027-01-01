@@ -78,7 +78,7 @@ impl Render for EssenceWindow {
             .children(s.entries.is_empty().then(|| empty_with(Some(picture("essence.png", 32.)), "Hover a monolith", vec![])))
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(4.)).min_h(woke_ui::look::tall(28.)).border_t_1().border_color(LINE).body(SM).text_color(DIM)
                 .child(div().flex_1().min_w_0().truncate().child(format!("{} read \u{b7} flag {flags}", s.entries.len())))
-                .children((!s.entries.is_empty()).then(|| icon_button("clear", '\u{f12d}', "Clear. You can undo.").on_click(cx.listener(|this, _, _, cx| {
+                .children((!s.entries.is_empty()).then(|| icon_button("clear", '\u{f12d}', "Clear").on_click(cx.listener(|this, _, _, cx| {
                     this.of.act(Do::Clear);
                     let of = this.of.clone();
                     cx.emit(Say::Note("Scan list cleared".into(), Some(on(move |(), _, _| of.act(Do::PutBack)))));

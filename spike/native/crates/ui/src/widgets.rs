@@ -104,14 +104,15 @@ pub fn undo_word(id: impl Into<ElementId>) -> Stateful<Div> {
 struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        tip_frame().debug_selector(|| "tip".into()).max_w(px(320.)).relative().children(spot(|| "hint")).children(word(|| self.0.clone())).children(spot(|| format!("tip {}", self.0))).child(self.0.clone())
+        let plain = crate::parts::bits::words(&self.0);
+        tip_frame().debug_selector(|| "tip".into()).max_w(px(320.)).relative().children(spot(|| "hint")).children(word(|| plain.clone())).children(spot(|| format!("tip {plain}"))).child(crate::parts::help::said(&self.0))
     }
 }
 pub fn tip_frame() -> Div {
     div().relative().px(px(15.)).py(px(12.)).child(sheet(crate::look::worn(), 6., 1.))
         .num(px(12.)).line_height(relative(1.45)).text_color(FG)
 }
-/// For `.tooltip(tip("..."))`.
+/// For `.tooltip(tip("..."))`. `[[Scroll]] to change` draws the mouse or the key, and a line that starts with one is small and dim.
 pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
     let text = text.into();
     move |_, cx| cx.new(|_| Tip(text.clone())).into()
@@ -147,6 +148,10 @@ impl Act {
             Some((act, word.trim().to_string().into()))
         }).collect()
     }
+    /// The one a text names between `[[` and `]]`.
+    pub fn named(key: &str) -> Option<Act> {
+        Some(match key { "Click" => Act::Click, "Right-click" => Act::Right, "Scroll" | "Wheel" => Act::Wheel, "Double-click" => Act::Twice, "Drag" => Act::Drag, _ => return None })
+    }
     pub fn sign(self) -> Div {
         let mouse = |lit: Div| div().relative().flex_none().w(px(9.)).h(px(12.)).rounded(px(4.)).border_1().border_color(Rgba { a: 0.75, ..DIM }).child(lit.absolute().bg(ACCENT));
         let left = || mouse(div().left_0().top_0().w(px(3.5)).h(px(5.)).rounded_tl(px(3.)));
@@ -162,7 +167,7 @@ impl Act {
 struct Acts { text: SharedString, acts: Vec<(Act, SharedString)>, keys: Option<SharedString> }
 impl Render for Acts {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        tip_frame().max_w(px(300.)).relative().children(spot(|| "hint")).children(word(|| self.text.clone())).children(spot(|| format!("tip {}", self.text))).child(self.text.clone()).children((!self.acts.is_empty()).then(|| div().flex().flex_wrap().gap_x(px(10.)).gap_y(px(4.)).mt(px(4.)).text_size(XS).text_color(DIM)
+        tip_frame().max_w(px(300.)).relative().children(spot(|| "hint")).children(word(|| crate::parts::bits::words(&self.text))).children(spot(|| format!("tip {}", crate::parts::bits::words(&self.text)))).child(crate::parts::help::said(&self.text)).children((!self.acts.is_empty()).then(|| div().flex().flex_wrap().gap_x(px(10.)).gap_y(px(4.)).mt(px(4.)).text_size(XS).text_color(DIM)
             .children(self.acts.iter().map(|(act, word)| div().flex().items_center().gap(px(4.)).whitespace_nowrap().child(act.sign()).child(word.clone())))))
             .children(self.keys.as_ref().map(|k| div().flex().gap(px(3.)).mt(px(5.)).children(k.split(" + ").map(|k| div().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).child(k.to_string())))))
     }

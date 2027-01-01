@@ -39,12 +39,12 @@ static ITEM: [Choice<Show>; 8] = [
     at(3, "Always show · Decent", "Always looks Decent, whatever the price."), at(4, "Always show · Big", "Always looks Big, whatever the price."), at(5, "Always show · Tink", "Always looks Tink, whatever the price."),
 ];
 const MODE_HELP: &str = "What this level does with the item:\n- **By price estimate**: its price picks the step on the ruler.\n- **Always show**: at least Small, whatever the price, or at a step you pick.\n- **Always hide**: never shows in maps.";
-const PRICE_HELP: &str = "The price the filter uses: poe.ninja's, yours if you set one, or a guess when nobody lists it.\n- A stack counts for more than one, up to a full stack.\n- Click it to type your own; ↺ goes back.\n- The bias changes what it counts as.";
-const LEVEL_HELP: &str = "The rule path: All loot › page › section › item. The highlighted level is what your changes cover; a dot marks a level that is Custom.\n- Click the section to change every item in it, and the item to come back down.";
+const PRICE_HELP: &str = "The price the filter uses: poe.ninja's, yours if you set one, or a guess when nobody lists it.\n- A stack counts for more than one, up to a full stack.\n- [[Click]] it to type your own; ↺ goes back.\n- The bias changes what it counts as.";
+const LEVEL_HELP: &str = "The rule path: All loot › page › section › item. The highlighted level is what your changes cover; a dot marks a level that is Custom.\n- [[Click]] the section to change every item in it, and the item to come back down.";
 const BIAS_HELP: &str = "Price bias: drag the needle on the ruler, and the item counts as that price, so it shows louder or quieter.\n- The % is the share of its real price it counts at (20% to 300%). 100% changes nothing.\n- It covers the level lit in the rule path. The item's and its section's biases add up.";
-const RULER_HELP: &str = "The steps, each as wide as its price range and drawn in its label look; each step's price is under where it starts.\n- The bright needle is a full stack, the faint one a single item.\n- Drag the needle to set the price bias; a dashed mark keeps where it sat at 100%.";
+const RULER_HELP: &str = "The steps, each as wide as its price range and drawn in its label look; each step's price is under where it starts.\n- The bright needle is a full stack, the faint one a single item.\n- [[Drag]] the needle to set the price bias; a dashed mark keeps where it sat at 100%.";
 const FLAGS_HELP: &str = "Each icon is lit when it's set; hover one for what it does.\n- **Levelling**: shows as at least Normal below maps.\n- **Stack floor**: a stack this big or more always shows.\n- **Collecting** (cards): every stack shows as at least Normal.\n- **Custom look**: the item's own size, colours, sound, beam and map icon.";
-const TIER_HELP: &str = "Normal maps from this tier up show; lower ones hide (Loot › Maps).\n- Click a tier, or Left / Right, to move it.\n- The gold ring is the map you checked.\n- A tier set to Always show or Always hide on its own row wins over it.";
+const TIER_HELP: &str = "Normal maps from this tier up show; lower ones hide (Loot › Maps).\n- [[Click]] a tier, or [[Left]] [[Right]], to move it.\n- The gold ring is the map you checked.\n- A tier set to Always show or Always hide on its own row wins over it.";
 const NO_PRICE: &str = "No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step";
 
 /// Always, or not, below maps; the list's own answer leaves no entry.
@@ -169,7 +169,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
         let set = put.clone();
         let words = if r.none && e.price.is_none() { "no price".to_string() } else { format!("~{} {}", text(base), if r.pool.as_ref().is_some_and(|p| !p.uniques.is_empty()) { "avg" } else { "each" }) };
         let input = shown(format!("price-{name}"), words, typed, on(move |v: f64, _, cx: &mut App| if v > 0. && v != typed { let v = rates.from(v, unit).clamp(0.0001, 1e7); set(&|e| e.price = Some(v), cx) }), window, cx);
-        div().placed("price").flex().items_center().gap(px(4.)).border_b_1().border_dashed().border_color(ACCENT).child(input).child(div().text_color(ACCENT).child(icon('\u{f304}', px(9.)))).tooltip(tip("Click to type your own price")).into_any_element()
+        div().placed("price").flex().items_center().gap(px(4.)).border_b_1().border_dashed().border_color(ACCENT).child(input).child(div().text_color(ACCENT).child(icon('\u{f304}', px(9.)))).tooltip(tip("Type your own price")).into_any_element()
     };
     let counted = r.pool.as_ref().map_or(0, |p| p.uniques.iter().filter(|u| u.counted).count());
     let from: String = if fixed.is_some() { String::new() } else if e.price.is_some() { "yours".into() } else if counted > 0 { format!("of {counted} unique{}", if counted == 1 { "" } else { "s" }) } else if r.none { "not on poe.ninja".into() }
@@ -199,7 +199,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
 
     let lv = matches!(kind, Kind::Currency | Kind::Fragments | Kind::Cards).then(|| {
         let (filter, item) = (p.filter.clone(), name.clone());
-        flag("levelling", '\u{f4d8}', level_on, format!("Levelling: {name} shows as at least {} below maps{}", if poe2 { "Small" } else { "Normal" }, if level_on { "" } else { " (off: click to set)" }))
+        flag("levelling", '\u{f4d8}', level_on, format!("Levelling: {name} shows as at least {} below maps{}", if poe2 { "Small" } else { "Normal" }, if level_on { "" } else { "\n[[Click]] to set" }))
             .on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit_currency(cx, |c| set_levelling(c, &item, !level_on, listed))))
     });
     let spot = Spot::default();
@@ -212,17 +212,17 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
             all.extend(edit::floors(full).into_iter().map(|n| Entry::from(item(if n == full { format!("{} (a full stack)", grouped(n)) } else { format!("{}+", grouped(n)) }, go(Some(n))).checked(floor == Some(n)))));
             menu(pop, all)
         };
-        let title = floor.map_or("Stack floor: off. Click to always show it from a stack size".to_string(), |n| format!("Always shows from {}: a stack this big shows as at least Small", grouped(n)));
+        let title = floor.map_or("Always show it from a stack size".to_string(), |n| format!("Always shows from {}: a stack this big shows as at least Small", grouped(n)));
         flag("floor", '\u{f5fd}', floor.is_some(), title).relative().child(spot.mark()).children(floor.map(|n| format!("{}+", grouped(n)))).on_click(opener(&spot, &p.popups, format!("floor-{name}"), draw))
     });
     let star = (kind == Kind::Cards).then(|| {
         let (filter, item) = (p.filter.clone(), name.clone());
-        flag("collect", '\u{f005}', e.min.is_some(), format!("Collecting: every stack shows as at least Normal{}", if e.min.is_some() { "" } else { " (off: click to set)" }))
+        flag("collect", '\u{f005}', e.min.is_some(), format!("Collecting: every stack shows as at least Normal{}", if e.min.is_some() { "" } else { "\n[[Click]] to set" }))
             .on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit_currency(cx, |c| uniques::collect(c, &item))))
     });
     let has_look = if by_sec { edit::look_set(c_, cat) } else { e.look.is_some() };
     let who = if by_sec { sec.to_string() } else { name.to_string() };
-    let palette = (!(normal_map && by_sec)).then(|| flag("look", '\u{f53f}', has_look, if has_look { format!("Custom look: {who} has its own look. Click to change it") } else { format!("Custom look: {who} looks like its step{}. Click to give it its own", if by_sec { "s" } else { "" }) })
+    let palette = (!(normal_map && by_sec)).then(|| flag("look", '\u{f53f}', has_look, if has_look { format!("Custom look: {who} has its own look\n[[Click]] to change it") } else { format!("Custom look: {who} looks like its step{}\n[[Click]] to give it its own", if by_sec { "s" } else { "" }) })
         .on_click({ let l = look_open.clone(); move |_, _, cx| l.update(cx, |l, cx| { *l = !*l; cx.notify() }) }));
     let reset = {
         let put = put.clone();
@@ -233,7 +233,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
         let set = set_bias.clone();
         div().flex().items_center().gap(px(6.)).child(div().placed("bias").flex().flex_none().items_center().gap(px(4.)).px(px(6.)).border_1().border_color(if moved { ACCENT } else { LINE }).rounded(px(2.)).body(XS).text_color(if moved { GOLD } else { DIM }).whitespace_nowrap()
             .child("↔ Price bias").child(div().text_color(if moved { GOLD_HI } else { FG }).child(format!("{}%", js::num(pct))))
-            .tooltip(tip(format!("Price bias: {} counts at {}% of its price{}. Drag the needle to change it", if by_sec { format!("every item in {sec}") } else { name.to_string() }, js::num(pct), is_custom(moved))))
+            .tooltip(tip(format!("Price bias: {} counts at {}% of its price{}\n[[Drag]] the needle to change it", if by_sec { format!("every item in {sec}") } else { name.to_string() }, js::num(pct), is_custom(moved))))
             .when(moved, |d| d.child(div().placed("none").text_color(GOLD).cursor_pointer().child(icon('\u{f0e2}', px(9.))).tooltip(tip("Back to 100%")).on_click(move |_, w, cx| set(100., w, cx)))))
             .child(info("bias-help", BIAS_HELP))
     });

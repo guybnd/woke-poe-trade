@@ -195,7 +195,7 @@ impl Preview {
             let gear = d.facts.width.is_some() && matches!(d.facts.rarity.as_deref(), Some("Magic" | "Rare"));
             let words = if gear { format!("{} · {}", d.label, d.facts.rarity.as_deref().unwrap_or_default()) } else { d.label.clone() };
             square_chip(("pick", i), false).child(words).child(icon('\u{f00d}', XS))
-                .tooltip(name_tip(&self.p.filter, d.facts.name.to_string(), frame(d), Some("Click to take it off the ground".into()))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.take_pick(i, cx)))
+                .tooltip(name_tip(&self.p.filter, d.facts.name.to_string(), frame(d), Some("Take it off the ground".into()))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.take_pick(i, cx)))
         })).into_any_element())
     }
     fn side(&self, n: usize, cx: &mut Context<Self>) -> AnyElement {

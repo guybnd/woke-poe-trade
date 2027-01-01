@@ -63,7 +63,7 @@ pub(super) fn frame(this: &mut SettingsWindow, cell: &Cell, label: &str, back: O
                 p.close();
                 if let Ok(p) = p.build() { w.paint_path(p, GOLD_HI) }
             }).size_full())
-            .tooltip(tip(format!("Changed. Default: {}. Click to reset.", b.says))).on_click(move |_, w, cx| (b.act)((), w, cx))))
+            .tooltip(tip(format!("Default: {}\n[[Click]] to reset", b.says))).on_click(move |_, w, cx| (b.act)((), w, cx))))
 }
 
 impl SettingsWindow {

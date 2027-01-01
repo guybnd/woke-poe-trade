@@ -93,7 +93,7 @@ impl Page {
                 })))
         }).collect::<Vec<_>>();
         div().flex().flex_col().flex_none().gap(px(6.)).mt(px(6.)).px(px(10.)).py(px(8.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
-            .child(div().flex().items_center().gap(px(8.)).child(toggle("chaos", c.on, "Chaos recipe: unidentified item level 60-74 rares", set)).child(info("chaos-info", "One colour per slot. Click a slot to drop it once you have enough.")))
+            .child(div().flex().items_center().gap(px(8.)).child(toggle("chaos", c.on, "Chaos recipe: unidentified item level 60-74 rares", set)).child(info("chaos-info", "One colour per slot. [[Click]] a slot to drop it once you have enough.")))
             .child(div().flex().flex_wrap().gap(px(6.)).children(slots)).into_any_element()
     }
 }

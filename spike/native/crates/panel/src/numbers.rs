@@ -456,11 +456,11 @@ impl Panel {
             Num::OwnLevel | Num::VaalLevel => return None,
         }.trim_end_matches(':');
         let help = match n {
-            Num::Sockets => "Augmentable sockets, for runes and soul cores.\nClick to turn on or off. Scroll or type to change it.",
-            Num::Uses => "Uses left: tablets with this many uses or more.",
-            Num::ItemLevel => "Item level: items of this level or higher.",
-            Num::RequiredLevel => "Level requirement: items that need this level or lower.",
-            _ => "Click to turn on or off. Scroll, drag or type to change it.",
+            Num::Sockets => "Augmentable sockets, for runes and soul cores\n[[Click]] On or off\n[[Scroll]] or type to change",
+            Num::Uses => "Tablets with this many uses left or more",
+            Num::ItemLevel => "Items of this level or higher",
+            Num::RequiredLevel => "Items that need this level or lower",
+            _ => "[[Click]] On or off\n[[Scroll]], [[Drag]] or type to change",
         };
         let id = NumberBox::Head(n, false);
         let wide = |v: Option<f64>| look::tall((0.6 + v.map_or(1, |v| v.to_string().len()) as f32) * 7.6) + px(2.);
@@ -475,7 +475,7 @@ impl Panel {
         let tiles = n == Num::Links && self.item.sockets.as_ref().is_some_and(|s| s.colours.r + s.colours.g + s.colours.b > 0);
         let shut = tiles && self.preset().filters.socket_colours.is_none();
         let letter = match n { Num::Red => Some(c(0xe0645c)), Num::Green => Some(c(0x7fc94f)), Num::Blue => Some(c(0x6f9cf0)), _ => None };
-        let help: SharedString = if tiles { format!("{help}\nRight-click: {}", if shut { "Socket colour tiles" } else { "Socket colour tiles: show or hide" }).into() } else { help.into() };
+        let help: SharedString = if tiles { format!("{help}\n[[Right-click]] {}", if shut { "Socket colour tiles" } else { "Socket colour tiles: show or hide" }).into() } else { help.into() };
         let max = f.max.is_some().then(|| self.box_of(NumberBox::Head(n, true), "\u{2026}", ink, window, cx).w(wide(f.max)));
         let spot = match n { Num::Sockets => "socket-box", Num::Uses => "uses-box", Num::Links => "links-box", Num::ItemLevel | Num::RequiredLevel => "req-level", _ => "" };
         Some(div().placed(("num", n as usize)).relative().children(super::flash::mark(spot)).group("num").flex().flex_none().items_center().gap(px(1.)).h(h).pl(px(if shut { 21. } else { 8. })).pr(px(2.))

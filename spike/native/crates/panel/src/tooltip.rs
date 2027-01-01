@@ -91,6 +91,8 @@ pub(crate) struct Tooltip {
     pub motion: Rc<super::motion::Motion>,
     /// Lines taken off with their x.
     pub gone: Vec<RowId>,
+    /// The runes' lines that were searched since they were last folded: those stay in sight.
+    pub runes_out: std::collections::HashSet<RowId>,
     /// The word under the mouse: one that only Alt or its own filter shows stays while it's clicked.
     pub held: Option<&'static str>,
     /// The line whose bar is every tier now.
@@ -151,6 +153,10 @@ impl Panel {
         let gem = it.category == Some(Gem) && it.info.gem.is_some() && self.presets.active != "filters.preset_bulk" && !self.by_exchange();
         (gear || map || gem || self.maps.tablet_facts.is_some()) && !it.mods_lost && (named || it.raw_text.contains("--------"))
     }
+    /// Its mods say their tier in the lines: with Alt that stands beside the item, where there is room.
+    pub(crate) fn tiers_in_lines(&self, alt: bool, w: &Window) -> bool { self.kit.player().tiers_always && !self.has_wing(alt, w) }
+    /// How high a line is, for each line of its words.
+    pub(crate) fn line_high(&self) -> f32 { if self.kit.player().tight { super::tooltip_line::TIGHT } else { super::tooltip_line::LINE } }
     pub(crate) fn alt_held(&self, w: &Window) -> bool { self.tooltip.alt.unwrap_or_else(|| w.modifiers().alt) }
 
     /// The item's lines, made once after each change.
@@ -163,7 +169,7 @@ impl Panel {
     }
     /// The rows a sweep can cover, as they stand.
     pub(crate) fn tip_rows(&self) -> Vec<RowId> {
-        self.tooltip.tip.iter().flat_map(|t| t.lines()).filter_map(|l| self.stats().get(l.row?)).filter(|s| matches!(s, FilterOrGroup::Row(_))).map(|s| s.head().id).filter(|id| !self.tooltip.gone.contains(id)).collect()
+        self.tooltip.tip.iter().flat_map(|t| t.lines()).filter_map(|l| self.stats().get(l.row?)).filter(|s| matches!(s, FilterOrGroup::Row(_))).map(|s| s.head().id).filter(|id| !self.tooltip.gone.contains(id) && !self.folded_away(*id)).collect()
     }
 
     // ---- the boxes over it ----
@@ -322,12 +328,13 @@ impl Panel {
     }
     /// The held mouse is at this place.
     pub(crate) fn drag_along(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let line_high = self.line_high();
         let Some(Drag::Along { id, end, grab, right, from, beside, track, reach, first, moved }) = &mut self.drag else { return };
         let at = at + gpui::point(*beside, px(0.));
         let (dx, dy) = (f32::from(at.x - from.x), f32::from(at.y - from.y));
         if !*moved && *grab != Grab::Slider {
             // Straight down or up, off the line: that marks them, as in the usual layout. A little askew it's still its number.
-            if *grab == Grab::Line && !*right && dy.abs() >= super::tooltip_line::LINE && dx.abs() < DRAG_FROM && let LineId::Row(row) = *id {
+            if *grab == Grab::Line && !*right && dy.abs() >= line_high && dx.abs() < DRAG_FROM && let LineId::Row(row) = *id {
                 self.drag = Some(Drag::Paint { first: row, last: row, on: false });
                 return cx.notify()
             }

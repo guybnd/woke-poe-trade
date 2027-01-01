@@ -733,6 +733,19 @@
    "show": false
   },
   {
+   "id": "divine-roll-percent",
+   "since": "2.0.9",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: DPS, armour, evasion and energy shield say how good their rolls are; hover the percentage to see if it is worth divining",
+   "show": false
+  },
+  {
    "id": "fewer-ticks",
    "since": "2.0.9",
    "games": [
@@ -743,6 +756,31 @@
    "topic": "Prices & search",
    "name": "Price check",
    "note": "New: rares open with only the obvious mods ticked, and the gear in the window sets which",
+   "show": false
+  },
+  {
+   "id": "price-check-look-rows",
+   "since": "2.0.9",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Tooltips",
+   "name": "Price check",
+   "note": "New: the tier beside each mod. Its gear has that, roll ranges and tighter lines under Look",
+   "show": false
+  },
+  {
+   "id": "price-check-runes-fold",
+   "since": "2.0.9",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: fold away what an item's runes give, beside its sockets",
    "show": false
   },
   {

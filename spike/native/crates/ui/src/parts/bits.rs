@@ -6,7 +6,7 @@ use gpui::{AnyElement, App, Bounds, Div, ElementId, Font, FontFeatures, FontWeig
 use std::cell::Cell;
 use std::rc::Rc;
 use super::look::*;
-use crate::widgets::tip;
+use crate::widgets::{Act, tip};
 
 /// Today's --w-panel-2, --w-panel and the gold of a card's name.
 pub const NAME: Rgba = c(0xe2d3ad);
@@ -22,9 +22,14 @@ fn key_label(key: &str) -> &str {
         k => k,
     }
 }
+/// One cap. What the mouse does has the mouse drawn before its word.
+pub fn key(k: &str) -> Div {
+    let cap = div().px(px(5.)).border_1().border_b_2().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).num(XS).line_height(px(14.)).text_color(FG);
+    match Act::named(k) { Some(act) => cap.flex().items_center().gap(px(4.)).child(act.sign()).child(k.to_string()), None => cap.child(key_label(k).to_string()) }
+}
 /// Key caps: "Alt + BracketLeft" as Alt [.
 pub fn keys(all: &str) -> Div {
-    div().flex().flex_none().items_center().gap(px(3.)).children(all.split('+').map(str::trim).filter(|k| !k.is_empty()).map(|k| div().px(px(5.)).border_1().border_b_2().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).num(XS).line_height(px(14.)).text_color(FG).child(key_label(k).to_string())))
+    div().flex().flex_none().items_center().gap(px(3.)).children(all.split('+').map(str::trim).filter(|k| !k.is_empty()).map(key))
 }
 /// One of the game's coins, a little brighter under the mouse.
 pub fn coin_of(art: &'static str, size: f32) -> Div {

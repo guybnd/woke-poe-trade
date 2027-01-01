@@ -83,7 +83,7 @@ pub fn title(step: Step, category: Option<&ItemCategory>, rarity: Option<ItemRar
     } else {
         steps(category).iter().map(|s| s.label()).collect::<Vec<_>>().join(", ")
     };
-    let text = format!("Rarity filter: searching {}. Click to change: {words}.", step.what());
+    let text = format!("Searching {}\n[[Click]] {words}", step.what());
     match clash { Some(c) => format!("{c} {text}"), None => text }
 }
 

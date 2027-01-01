@@ -63,7 +63,7 @@ impl Panel {
                     .on_click(cx.listener(|this, _, _, cx| this.step_coins(cx))))
             })
             .when(self.item.category == Some(ItemCategory::CapturedBeast), |d| d.child(self.small("keep-only", l.keep).gap(px(4.))
-                .tooltip(tip("Show only the loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for this mod, so this filters the listings already loaded."))
+                .tooltip(tip("Only loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for it."))
                 .child(Self::icon("\u{f1b8}", 9.)).child("Keep only").on_click(cx.listener(|this, _, _, cx| this.toggle_keep(cx)))))
             .when_some(self.floor(), |d, from| d.child(self.small("pricier", false).tooltip(tip(words::pricier(&from))).child("Pricier").children(l.said(Spot::Pricier))
                 .on_click(cx.listener(|this, _, _, cx| this.pricier(cx)))))
@@ -170,7 +170,7 @@ impl Panel {
         let of = &t.listings[line.row.members[0]];
         let mut words = if of.listing.is_mine { "Your own listing".to_owned() } else { format!("Sold by {}", of.listing.account_name.split('#').next().unwrap_or("")) };
         if let Some((_, n)) = line.seller { words += &format!(", with {n} listings here") }
-        if let Some(open) = line.fold { words += if open { ". Click to fold them." } else { ". Click to see them all." } }
+        if let Some(open) = line.fold { words += if open { ". Click to fold" } else { ". Click for all" } }
         // What the verdict makes of a row, where the item itself has less to say.
         if !crate::item_tip::has_item_tip(&self.data, &of.listing.listed_item) && let Some(more) = line.row.title(of) { words = format!("{words}\n{more}") }
         words

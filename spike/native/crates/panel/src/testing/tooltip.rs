@@ -442,7 +442,7 @@ fn only_a_runes_line_has_a_rune(cx: &mut TestAppContext) {
 fn said(o: &Open) -> Vec<(Part, String, Kind)> {
     o.panel.read_with(o.cx, |p, _| p.tooltip.tip.as_ref().unwrap().sections.iter().flat_map(|s| s.1.iter().filter_map(|l| match &l.words { Words::Line(t) => Some((s.0, t.clone(), l.kind)), _ => None })).collect())
 }
-/// What Vaal Orbs did shows as in the game: PoE 1's corrupted implicit and a line the trade site can't search have the orb, a cultivated mod is white and searched as any other.
+/// What Vaal Orbs did shows as in the game: PoE 1's corrupted implicit and a line the trade site can't search have the orb, a cultivated mod is white, has its own orb and is searched as any other.
 #[gpui::test]
 fn what_vaal_orbs_did(cx: &mut TestAppContext) {
     let ring = "Item Class: Rings\nRarity: Rare\nWoe Loop\nIron Ring\n--------\nItem Level: 80\n--------\n{ Corruption Implicit Modifier }\n+1 to Maximum Power Charges\n--------\n{ Prefix Modifier \"Healthy\" (Tier: 8) }\n+25(20-29) to maximum Life\n--------\nCorrupted\n";
@@ -454,6 +454,9 @@ fn what_vaal_orbs_did(cx: &mut TestAppContext) {
     assert_eq!(said(&o), [(Part::Enchants, "+10% to Quality of all Skills".into(), Kind::Enchant), (Part::Mods, "+35(30-40) to Strength".into(), Kind::Cultivated), (Part::Mods, "+20(10-30) to Dexterity".into(), Kind::Explicit)]);
     assert!(spot(&mut o, "vaal-line-+10% to Quality of all Skills").is_some());
     let id = row(&o, "to Strength");
+    assert!(spot(&mut o, &format!("cultivated-line-{}", id.0)).is_some());
+    let own = row(&o, "to Dexterity");
+    assert!(spot(&mut o, &format!("cultivated-line-{}", own.0)).is_none());
     assert_eq!(o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.id == id).unwrap().trade_id.clone()), ["explicit.stat_4080418644"]);
 }
 
@@ -467,6 +470,95 @@ fn what_is_special_is_picked(cx: &mut TestAppContext) {
     let quality = |o: &Open| o.panel.read_with(o.cx, |p, _| p.preset().filters.quality.map(|q| (q.value, q.disabled)));
     assert_eq!(quality(&styled(Game::Poe2, "HighDamageRareItem", cx)), Some((29., false)));
     assert_eq!(quality(&styled(Game::Poe2, "FracturedFireResBody", cx)).map(|q| q.1), Some(true));
+}
+
+/// What the runes give folds under the sockets, and stays so. What is searched, a Vaal Orb's enchantment and the sockets stay.
+#[gpui::test]
+fn runes_fold_under_the_sockets(cx: &mut TestAppContext) {
+    let mut o = styled(Game::Poe2, "CorruptedHelmetVaalAdvanced", cx);
+    let (rage, vaal, sockets) = (row(&o, "Maximum Rage"), row(&o, "Attribute Requirements"), row(&o, "Augmentable Sockets"));
+    let shown = |o: &mut Open, id: RowId| { draw(o); spot(o, &format!("tip-row-{}", id.0)).is_some() };
+    let fold = |o: &mut Open| { let at = place(o, "runes-fold").center(); click(o, at, MouseButton::Left) };
+    let was = asked(&o);
+    assert!(shown(&mut o, rage));
+    fold(&mut o);
+    assert_eq!((shown(&mut o, rage), shown(&mut o, vaal), shown(&mut o, sockets)), (false, true, true));
+    assert_eq!(asked(&o), was, "folding searches nothing else");
+    // One that is searched is in sight, and unticked again it stays until they are folded anew: nothing moves under the mouse.
+    o.panel.update(o.cx, |p, cx| { p.row_mut(rage).unwrap().disabled = false; p.changed(cx) });
+    assert!(shown(&mut o, rage));
+    let at = words(line(&mut o, rage));
+    click(&mut o, at, MouseButton::Left);
+    assert!(shown(&mut o, rage) && o.panel.read_with(o.cx, |p, _| p.row(rage).unwrap().disabled));
+    let at = words(line(&mut o, sockets));
+    o.cx.simulate_mouse_move(at, None, NONE);
+    assert!(shown(&mut o, rage));
+    fold(&mut o);
+    fold(&mut o);
+    assert!(!shown(&mut o, rage));
+    // With the sockets taken off nothing could unfold them: they are there, for a drag too.
+    o.panel.update(o.cx, |p, cx| p.tip_remove(sockets, cx));
+    assert!(shown(&mut o, rage) && o.panel.read_with(o.cx, |p, _| p.tip_rows().contains(&rage)));
+    o.panel.update(o.cx, |p, cx| p.put_back(cx));
+    assert!(!shown(&mut o, rage));
+    fold(&mut o);
+    assert!(shown(&mut o, rage));
+    // The next start finds it as it was left.
+    let kept = std::env::temp_dir().join(format!("woke-panel-folds-{}", std::process::id()));
+    std::fs::create_dir_all(&kept).unwrap();
+    crate::chips::Folds::open(&kept).toggle("runes");
+    assert!(!crate::chips::Folds::open(&kept).is_open("runes"));
+    let _ = std::fs::remove_dir_all(kept);
+    // Sockets with nothing in them have nothing to fold, and PoE 1 has no such lines.
+    for (game, name) in [(Game::Poe2, "UniqueBriskwrapCorrupted3Sockets"), (Game::Poe1, "rare-body-armour-tiers")] { assert!(spot(&mut styled(game, name, o.cx), "runes-fold").is_none(), "{name}") }
+}
+
+/// A weapon's rune is the one that gives just this much damage, and one that gives two lines is told by both.
+#[gpui::test]
+fn the_right_rune_is_named(cx: &mut TestAppContext) {
+    let mace = |lines: &str| format!("Item Class: One Hand Maces\nRarity: Rare\nDoom Bane\nSmithing Hammer\n--------\nPhysical Damage: 20-40\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.45\n--------\nSockets: S S\n--------\nItem Level: 82\n--------\n{lines}\n--------\n{{ Prefix Modifier \"Vigorous\" (Tier: 2) }}\n+90(85-99) to maximum Life");
+    for (lines, runes) in [("Adds 1 to 10 Lightning Damage (rune)", vec!["Lesser Storm Rune"]), ("Adds 2 to 40 Lightning Damage (rune)", vec!["Storm Rune"]), ("Adds 13 to 16 Fire Damage (rune)\n15% of Skill Mana Costs Converted to Life Costs (rune)", vec!["Rune of Vital Flame"; 2])] {
+        let mut o = styled_text(Game::Poe2, &mace(lines), cx);
+        runes_read(&mut o);
+        let names = o.panel.read_with(o.cx, |p, _| p.stats().iter().filter_map(|s| p.extras.rune_names.get(&s.head().id)).map(|n| n[0].clone()).collect::<Vec<_>>());
+        assert_eq!(names, runes, "{lines}");
+    }
+}
+/// The item list is read away from the window.
+fn runes_read(o: &mut Open) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !o.panel.read_with(o.cx, |p, _| p.extras.runes_read) && std::time::Instant::now() < end { std::thread::sleep(std::time::Duration::from_millis(5)); draw(o) }
+    draw(o);
+}
+
+/// The runes stand beside the sockets: one that gives two lines once. A click on it searches those two, beside the next one's.
+#[gpui::test]
+fn a_click_on_a_rune_searches_its_lines(cx: &mut TestAppContext) {
+    let text = "Item Class: Sceptres\nRarity: Rare\nDoom Call\nOmen Sceptre\n--------\nSpirit: 100\n--------\nRequires: Level 78\n--------\nSockets: S S S\n--------\nItem Level: 80\n--------\nCompanions have 12% increased Attack Speed (rune)\nCompanions in your Presence have -20% to all Elemental Resistances (rune)\nCompanions in your Presence Gain 20% of Damage as Extra Damage of a random Element (rune)\nMinions have 8% increased Attack and Cast Speed (rune)\n--------\n{ Prefix Modifier \"Vigorous\" (Tier: 2) }\n+90(85-99) to maximum Life";
+    let mut o = styled_text(Game::Poe2, text, cx);
+    runes_read(&mut o);
+    let lines = ["Companions have", "Presence have", "random Element", "Minions have"].map(|t| row(&o, t));
+    let shown = |o: &mut Open| { draw(o); lines.iter().map(|id| spot(o, &format!("tip-row-{}", id.0)).is_some()).collect::<Vec<_>>() };
+    let press = |o: &mut Open, what: &str| { let at = place(o, what).center(); click(o, at, MouseButton::Left) };
+    let was = asked(&o);
+    assert!(spot(&mut o, "rune-seen-2").is_some() && spot(&mut o, "rune-seen-3").is_none(), "three runes");
+    assert_eq!(shown(&mut o), [true; 4]);
+    let on = |o: &Open| o.panel.read_with(o.cx, |p, _| lines.iter().map(|id| p.row(*id).is_some_and(|f| !f.disabled && !f.not)).collect::<Vec<_>>());
+    press(&mut o, "runes-fold");
+    assert_eq!(shown(&mut o), [false; 4]);
+    for (rune, now) in [("rune-seen-1", [false, true, true, false]), ("rune-seen-0", [true, true, true, false]), ("rune-seen-1", [true, false, false, false])] {
+        press(&mut o, rune);
+        assert_eq!((shown(&mut o), on(&o)), (now.to_vec(), now.to_vec()), "{rune}");
+    }
+    // One of its two searched already, and the other left out: a click asks for both.
+    o.panel.update(o.cx, |p, cx| { p.tip_click(lines[1], false, cx); p.tip_exclude(lines[2], cx) });
+    press(&mut o, "rune-seen-1");
+    assert_eq!(on(&o), [true, true, true, false]);
+    // Unfolded they all stay in sight.
+    press(&mut o, "runes-fold");
+    press(&mut o, "rune-seen-1");
+    press(&mut o, "rune-seen-0");
+    assert_eq!((shown(&mut o), asked(&o)), (vec![true; 4], was), "and it's as it was");
 }
 
 /// The Fractured chip asks for the mod fractured, either way, or for no fractured item, and moves no word of its line. A total opens to the mods it adds up.
@@ -957,6 +1049,25 @@ fn a_click_moves_what_it_changes(cx: &mut TestAppContext) {
     assert_eq!(*told.borrow(), [false, true]);
 }
 
+/// The menus of a check go by its own switch too, in both games.
+#[gpui::test]
+fn its_menus_stand_still_with_animations_off(cx: &mut TestAppContext) {
+    for (game, name, words_of) in [(Game::Poe1, "rare-body-armour-es", "increased Energy Shield"), (Game::Poe2, "RareBodySanctified", "increased Energy Shield")] {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words_of);
+        for on in [false, true] {
+            o.panel.update(o.cx, |p, cx| { p.menu = None; p.move_tooltip(on, cx) });
+            for _ in 0..12 { o.cx.executor().advance_clock(std::time::Duration::from_millis(50)); draw(&mut o); o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx)) }
+            assert!(!o.cx.update(|w, _| w.is_moving()), "{game:?} at rest");
+            let at = words(place(&mut o, &format!("tip-row-{}", id.0)));
+            click(&mut o, at, MouseButton::Right);
+            o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx));
+            assert!(o.panel.read_with(o.cx, |p, _| p.menu.is_some()), "{game:?}: the menu is open");
+            assert_eq!(o.cx.update(|w, _| w.is_moving()), on, "{game:?} {on}");
+        }
+    }
+}
+
 /// The plain strip over the item holds all of the title bar, side by side, whatever the league is called.
 #[gpui::test]
 fn the_strip_has_everything_side_by_side(cx: &mut TestAppContext) {
@@ -1358,5 +1469,54 @@ fn a_searched_check_can_search_again_by_itself(cx: &mut TestAppContext) {
         assert!(o.panel.update(o.cx, |p, cx| p.undo_change(cx)));
         wait(&mut o);
         assert!(!o.panel.read_with(o.cx, |p, _| p.can_search()), "{name}: after Ctrl + Z too");
+    }
+}
+
+/// The button after a DPS or a defence: its card comes on hover with "Worth divining" under 50%, and a click is the line's.
+#[gpui::test]
+fn how_good_its_rolls_are(cx: &mut TestAppContext) {
+    for (game, text, chip, percent) in [
+        (Game::Poe1, "Item Class: Body Armours\nRarity: Rare\nVengeance Guardian\nVaal Regalia\n--------\nQuality: +20% (augmented)\nEnergy Shield: 655 (augmented)\n--------\nItem Level: 86\n--------\n{ Prefix Modifier \"Unfaltering\" (Tier: 1) \u{2014} Energy Shield }\n102(101-110)% increased Energy Shield\n{ Prefix Modifier \"Incandescent\" (Tier: 1) \u{2014} Energy Shield }\n+92(91-100) to maximum Energy Shield\n", "divine-es", 10.),
+        (Game::Poe2, "Item Class: Two Hand Swords\nRarity: Rare\nDragon Edge\nGreatsword\n--------\nQuality: +20% (augmented)\nPhysical Damage: 200-400 (augmented)\nCritical Hit Chance: 7.50%\nAttacks per Second: 1.10\n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"Tyrannical\" (Tier: 2) \u{2014} Damage, Physical, Attack }\n160(155-165)% increased Physical Damage\n", "divine-phys", 50.),
+    ] {
+        let mut o = styled_text(game, text, cx);
+        let (id, said) = o.panel.read_with(o.cx, |p, _| {
+            let tip = woke_price::look::tooltip::tooltip(&p.data, &p.item, p.stats(), &[], false, false);
+            let l = tip.lines().find(|l| l.divine.is_some()).expect("a number with rolls");
+            (p.stats()[l.row.unwrap()].head().id, l.divine.as_ref().unwrap().percent)
+        });
+        assert!((said - percent).abs() <= 2., "{game:?}: {said}");
+        let at = place(&mut o, chip).center();
+        assert!(line(&mut o, id).contains(&at), "{game:?}: on its line");
+        o.cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
+        o.cx.executor().advance_clock(std::time::Duration::from_secs(2));
+        draw(&mut o);
+        place(&mut o, "divine-card");
+        let on = |o: &Open| o.panel.read_with(o.cx, |p, _| !p.row(id).unwrap().disabled);
+        let was = on(&o);
+        click(&mut o, at, MouseButton::Left);
+        assert_eq!(on(&o), !was, "{game:?}: a click is the line's");
+    }
+}
+
+/// The ornament at the left of a glove's plate says something on hover, the same each time, and nothing on other items.
+#[gpui::test]
+fn the_plate_of_gloves(cx: &mut TestAppContext) {
+    for (game, class, base, boots) in [(Game::Poe1, "Gloves", "Crusader Gloves", "Crusader Boots"), (Game::Poe2, "Gloves", "Blacksteel Gauntlets", "Rawhide Boots")] {
+        let text = |class: &str, base: &str, end: &str| format!("Item Class: {class}\nRarity: Rare\nEntropy Clutches\n{base}\n--------\nItem Level: 82\n--------\n{{ Prefix Modifier \"Rotund\" (Tier: 3) \u{2014} Life }}\n+64(60-69) to maximum Life\n{end}");
+        let roll = |o: &Open| o.panel.read_with(o.cx, |p, _| crate::tooltip_plate::rolled(&p.item));
+        let mut o = styled_text(game, &text(class, base, ""), cx);
+        let (at, plate) = (place(&mut o, "plate-end"), place(&mut o, "plate"));
+        assert!(plate.contains(&at.origin) && plate.contains(&at.bottom_right()), "{game:?}");
+        o.cx.simulate_mouse_move(at.center(), None, gpui::Modifiers::none());
+        o.cx.executor().advance_clock(std::time::Duration::from_secs(2));
+        draw(&mut o);
+        place(&mut o, "plate-said");
+        let first = roll(&o);
+        assert!((3. ..=9.).contains(&first) && (first * 10.).fract() == 0., "{game:?}: {first}");
+        let o = styled_text(game, &text(class, base, "--------\nNote: ~price 1 divine\n"), cx);
+        assert_eq!(roll(&o), first, "{game:?}: with a price on it");
+        let mut o = styled_text(game, &text("Boots", boots, ""), cx);
+        assert!(spot(&mut o, "plate").is_some() && spot(&mut o, "plate-end").is_none(), "{game:?}: boots");
     }
 }

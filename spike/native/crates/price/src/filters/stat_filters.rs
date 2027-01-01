@@ -28,6 +28,7 @@ pub struct Env<'a> {
     pub item: &'a ParsedItem,
     pub start: Start,
     pub obvious: super::wanted::Obvious,
+    pub fractured: super::wanted::Fractured,
     pub map_search: bool,
     /// `Options::ticks`.
     pub ticks: std::collections::BTreeMap<String, bool>,
@@ -37,7 +38,7 @@ pub struct Env<'a> {
 impl<'a> Env<'a> {
     /// `next` is the first row id to give out.
     pub fn new(data: &'a GameData, tables: &'a Tables, item: &'a ParsedItem, next: u32) -> Env<'a> {
-        Env { data, tables, item, start: Start::Best, obvious: Default::default(), map_search: false, ticks: Default::default(), next: Cell::new(next) }
+        Env { data, tables, item, start: Start::Best, obvious: Default::default(), fractured: super::wanted::Fractured::Always, map_search: false, ticks: Default::default(), next: Cell::new(next) }
     }
     /// The first id not given out.
     pub fn next_id(&self) -> u32 {
@@ -286,7 +287,7 @@ fn count_fractured_in_totals(ctx: &mut Ctx, from: usize, all: Vec<StatCalculated
 }
 
 /// A fractured item's fractured rows move to the top under the properties,
-/// ticked, searching the fractured copy.
+/// searching the fractured copy, ticked as the player's "Fractured mods" says.
 pub(super) fn promote_fractured(ctx: &mut Ctx) -> Result<(), Error> {
     if !ctx.env.item.is_fractured {
         return Ok(());
@@ -310,7 +311,7 @@ pub(super) fn promote_fractured(ctx: &mut Ctx) -> Result<(), Error> {
         f.hidden = None;
         f.in_total = false;
         f.frac_lead = true;
-        f.disabled = false;
+        f.disabled = !super::wanted::ticks_fractured(ctx.env, f);
     }
     let (props, rest): (Vec<_>, Vec<_>) =
         std::mem::take(&mut ctx.filters).into_iter().partition(|f| f.tag == FilterTag::Property);

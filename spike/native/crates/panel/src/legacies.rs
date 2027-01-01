@@ -92,7 +92,7 @@ impl Panel {
         let said = |word: &str| std::rc::Rc::new(lay(&[super::item_tip::text::Span { color: if n > 0 { brighter(ink.into()) } else { ink.into() }, ..span(word, LINE_FACE, ink) }], LINE_FACE, f32::MAX, true, window));
         let (word, longest) = (said(if n == 1 { " duplicate" } else { " duplicates" }), said(" duplicates").w);
         let wide = 6. + NUMBER * (LEGACY_SLOTS - 1) as f32 + 2. + longest;
-        let after = div().pl(px(6.)).h(px(22.)).flex().items_center().child(numbers).child(div().w(px(word.w)).h(px(word.h)).child(word.draw()));
+        let after = div().pl(px(6.)).h(px(self.line_high())).flex().items_center().child(numbers).child(div().w(px(word.w)).h(px(word.h)).child(word.draw()));
         TipRow {
             id: Some(LineId::Duplicates), on: n > 0, after: Some((wide, after.into_any_element())),
             help: Some("How many of its 4 lines at least repeat a legacy that is on, whichever one.".into()),

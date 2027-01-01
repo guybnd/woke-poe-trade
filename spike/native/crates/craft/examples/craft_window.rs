@@ -1,4 +1,4 @@
-//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes|bench|replace|sockets|outcomes|skills]`.
+//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes|bench|replace|sockets|outcomes|essences|skills]`.
 //! On Linux. It's worked as a player does, and a step that does nothing fails it.
 #[cfg(not(target_os = "linux"))]
 fn main() {}
@@ -123,6 +123,7 @@ fn play(out: PathBuf, poe2: bool, part: Option<&str>) {
     if on("runes") && poe2 { runes(&mut p) }
     if on("sockets") { sockets(&mut p, poe2) }
     if on("outcomes") { outcomes(&mut p, poe2, &all) }
+    if on("essences") { essences(&mut p, poe2, &rare, &all) }
     if on("skills") { skills(&mut p, poe2, &all) }
     let _ = &p.app;
 }
@@ -216,6 +217,80 @@ fn outcomes(p: &mut Play, poe2: bool, all: &[String]) {
     p.r.shot("essence");
     assert!(p.r.find("given").is_some());
     for id in ["annul", "chaos"] { hold(p, id); p.r.shot(id) }
+}
+/// The essences' list beside their icon: open on hover, one picked, the icon stays at it, the wheel, the keys and the search.
+fn essences(p: &mut Play, poe2: bool, rare: &str, all: &[String]) {
+    p.copy(rare);
+    if p.b().pick.is_some() { p.h.act(Do::LetGo); p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none())); }
+    let away = |p: &mut Play| { p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.))); p.r.later(Duration::from_millis(400)); assert!(p.r.find("rail-menu").is_none(), "the list shuts") };
+    let open = |p: &mut Play| { let at = mid(p.r.at("orb-essences")); p.r.hover(at); p.r.later(Duration::from_millis(300)); p.r.wait("rail-menu"); };
+    assert!(p.r.find("essences-head").is_none(), "nothing of them under the item");
+    open(p);
+    p.r.shot("list");
+    p.speed("the essences' list");
+    open(p);
+    // Nothing picked yet: a click leaves the list, and takes nothing.
+    p.r.click("orb-essences");
+    assert!(p.r.find("rail-menu").is_some() && p.b().pick.is_none());
+    let b = p.b();
+    let rank = if poe2 { "Perfect" } else { "Screaming" };
+    let e = b.essences.iter().find(|e| e.1 && woke_craft::rows::essence_rank(&e.0.essence) == rank && p.r.find(&format!("ess-{}-{}", e.0.side.word(), e.0.essence)).is_some()).expect("one the item takes").0.clone();
+    let id = format!("ess-{}-{}", e.side.word(), e.essence);
+    let to = mid(p.r.at(&id));
+    p.r.hover(to);
+    let has = |b: &Bench, name: &str| b.held && b.pick.as_ref().and_then(|x| x.essence.as_ref()).is_some_and(|x| &*x.essence == name);
+    p.hand("an essence", |r| r.click(&id), |b| has(b, &e.essence));
+    away(p);
+    p.r.shot("held");
+    p.h.act(Do::LetGo);
+    p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none()));
+    // The icon is at it now: a click takes it, the wheel another rank.
+    p.hand("the same again", |r| r.click("orb-essences"), |b| has(b, &e.essence));
+    let at = mid(p.r.at("orb-essences"));
+    p.hand("another rank", |r| r.wheel(at, -1.), |b| b.held && !has(b, &e.essence));
+    p.h.act(Do::LetGo);
+    p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none()));
+    away(p);
+    // By keyboard: Tab to the icon from the one over it, Enter for the list, Tab into it, Enter takes one.
+    let last = format!("orb-{}", p.b().rail.last().expect("a currency").id);
+    let other = all.iter().find(|t| t.contains("Item Class: Body Armours") && t.contains("Rarity: Normal") && !t.contains("Corrupted") && !t.contains("Unidentified")).expect("a white one").clone();
+    let stops = (10..60).find(|n| {
+        p.r.click(&last);
+        p.h.act(Do::LetGo);
+        p.r.settle();
+        for _ in 0..*n { p.r.key("tab") }
+        p.r.key("enter");
+        p.r.settle();
+        let open = p.r.find("essence-list").is_some();
+        if !open { p.r.key("escape"); p.copy(&other); p.copy(rare); }
+        open
+    });
+    assert!(stops.is_some(), "the keyboard never got there");
+    p.r.key("tab");
+    p.r.shot("keys");
+    // A press beside it shuts it.
+    p.r.click("mod-search");
+    assert!(p.r.find("rail-menu").is_none(), "a press beside the list shuts it");
+    for _ in 0..stops.unwrap() { if p.r.find("rail-menu").is_some() { break } p.r.click(&last); p.h.act(Do::LetGo); p.r.settle(); for _ in 0..stops.unwrap() { p.r.key("tab") } p.r.key("enter"); p.r.settle(); }
+    p.r.key("tab");
+    p.hand("by keyboard", |r| r.key("enter"), |b| b.held && b.pick.as_ref().is_some_and(|x| x.essence.is_some()));
+    assert!(p.r.find("rail-menu").is_none());
+    p.h.act(Do::LetGo);
+    p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none()));
+    type_in(p);
+    for k in if poe2 { ["b", "o", "d", "y"] } else { ["r", "e", "e", "d"] } { p.r.key(k) }
+    p.r.settle();
+    p.r.shot("search-essence");
+    assert!(p.r.find("essences-head").is_some(), "a search shows the essences it finds");
+    p.r.click("clear");
+    // An item that takes some now, and a white one.
+    for (name, rarity) in [("magic", "Rarity: Magic"), ("normal", "Rarity: Normal")] {
+        let Some(t) = all.iter().find(|t| t.contains("Item Class: Body Armours") && t.contains(rarity) && !["Corrupted", "Mirrored", "Unidentified"].iter().any(|n| t.contains(n))) else { continue };
+        p.copy(t);
+        open(p);
+        p.r.shot(name);
+        away(p);
+    }
 }
 /// Scrolls the suffixes down until the words are whole in sight: what isn't has no place.
 fn in_sight(p: &mut Play, words: &str) -> gpui::Bounds<gpui::Pixels> {

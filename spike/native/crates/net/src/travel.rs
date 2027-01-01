@@ -170,11 +170,11 @@ pub fn door(trip: Option<&Trip>, expiry: Option<f64>, now: f64) -> Door {
     }
     match trip {
         Some(Trip::InDemand) => {
-            Door { mark: true, ..make(Look::Warn, Face::Door, "Again", "In demand: others are buying this item too. Click again to go anyway.") }
+            Door { mark: true, ..make(Look::Warn, Face::Door, "Again", "In demand: others are buying this item too\n[[Click]] again to go anyway") }
         }
         Some(Trip::Limited(None)) => make(Look::Wait, Face::Hourglass, "Wait", "Rate limited: too many requests to the trade site. Wait a moment."),
-        Some(Trip::Failed(why)) => Door { mark: true, ..make(Look::Bad, Face::Door, "Travel", &format!("Couldn't travel: {why}. Click to try again.")) },
-        Some(Trip::Travelling(_)) => make(Look::Idle, Face::Door, "Travel", "Sent: the trade site accepted it. Click to travel there again."),
+        Some(Trip::Failed(why)) => Door { mark: true, ..make(Look::Bad, Face::Door, "Travel", &format!("Couldn't travel: {why}\n[[Click]] to try again")) },
+        Some(Trip::Travelling(_)) => make(Look::Idle, Face::Door, "Travel", "Sent: the trade site accepted it\n[[Click]] to travel there again"),
         _ => make(Look::Idle, Face::Door, "Travel", "Travel to the seller's hideout"),
     }
 }

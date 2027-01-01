@@ -166,7 +166,7 @@ impl Draw<'_> {
         let set = c.better.map(|(amount, tag)| {
             let to = price_label(Some(&Price { amount, currency: currency::name(tag, self.s.game) }), self.s.game);
             wide("set-price").child(icon(if c.is_set { '\u{f00c}' } else { '\u{f02b}' }, px(11.))).child(if c.is_set { format!("New price {to}") } else { format!("Set {to}") })
-                .tooltip(tip(if c.is_set { "Click to take it back. Change it in your stash too" } else { "Saves it as the new price for this item in Net worth" })).on_click(self.act(Do::SetPrice(o.id.clone())))
+                .tooltip(tip(if c.is_set { "Change it in your stash too\n[[Click]] to take it back" } else { "Saves it as the new price for this item in Net worth" })).on_click(self.act(Do::SetPrice(o.id.clone())))
         });
         let wrong = (sell && verdict == Verdict::Low).then(|| wide("wrong-price").child(icon('\u{f05e}', px(11.))).child("Wrong price").tooltip(tip(self.says(o, Reply::Wrong))).on_click(self.act(Do::Reply(o.id.clone(), Reply::Wrong))));
         let last = (set.is_some() || wrong.is_some()).then(|| div().flex().gap(px(6.)).children(set).children(wrong));
@@ -227,7 +227,7 @@ impl Draw<'_> {
             match state {
                 StepState::Now => d.flex_1().min_w_0().label(px(if c.rows.len() > 1 && *s == Step::Invite && key.is_none() { 15. } else { 17. })).when(calm, |d| d.border_color(FRAME_HI)).child(icon(sign(*s), px(13.))).child(div().min_w_0().truncate().child(if c.rows.len() > 1 && *s == Step::Invite && key.is_none() { format!("{name} {}", o.who) } else { name.into() })).children(key.map(keys)).tooltip(tip(says)),
                 other => d.px_0().w(px(38.)).map(|d| match other {
-                    StepState::Done => d.text_color(ACCENT).bg(PRESSED).child(icon('\u{f00c}', px(13.))).tooltip(tip(format!("{name}: done. Click to send again"))),
+                    StepState::Done => d.text_color(ACCENT).bg(PRESSED).child(icon('\u{f00c}', px(13.))).tooltip(tip(format!("{name}: done\n[[Click]] to send again"))),
                     StepState::Missed => d.text_color(WARN).child(icon('\u{f071}', px(13.))).tooltip(tip(format!("{name}: not sent"))),
                     _ => d.text_color(DIM).child(icon(sign(*s), px(13.))).tooltip(tip(says)),
                 }),

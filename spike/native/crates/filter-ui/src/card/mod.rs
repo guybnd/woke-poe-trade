@@ -526,15 +526,15 @@ impl Render for ItemCard {
             }).absolute().top_0().left_0().size_full())
             .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor(woke_ui::cursors::MOVE).on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.menu(e.position, cx) })).flex().items_center().label(LG).text_color(c(0xf3e2bd))
                 .map(|d| if crest { d.justify_center().child(shaded(TITLE.into())) } else { d.pl(px(52.)).pr(px(if folded { 102. } else { 130. })).child(div().min_w_0().truncate().child(TITLE)) }))
-            .when(!folded, |d| d.child(div().absolute().top(px(8.)).right(px(102.)).child(info("window-keys", KEYS))))
+            .when(!folded, |d| d.child(div().absolute().top(px(8.)).right(px(102.)).child(woke_ui::parts::help::help("window-keys", "Keys and mouse in this window", KEYS.to_vec()))))
             .child(div().placed("small").absolute().top(px(7.)).right(px(76.)).flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if folded { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if folded { "Restore" } else { "Minimize" })).on_click(cx.listener(|this, _, _, cx| this.fold(cx))))
-            .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(woke_ui::parts::bits::close_coin(woke_ui::look::art(poe2))).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
+            .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(woke_ui::parts::bits::close_coin(woke_ui::look::art(poe2))).tooltip(tip("Close\n[[Esc]]")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
             .when(!folded, |d| d.children(edges).children(toast)).child(self.p.popups.clone())
     }
 }
 
 const TITLE: &str = "Filter rule for this item";
-const KEYS: &str = "Keys and mouse in this window\n- Ctrl + Z: Undo\n- Ctrl + Y: Redo\n- Ctrl + S: Save\n- Double-click: The title: minimize";
+const KEYS: [(&str, &str); 4] = [("Ctrl + Z", "Undo"), ("Ctrl + Y", "Redo"), ("Ctrl + S", "Save"), ("Double-click", "On the title: minimize")];
 /// "Briskwrap Rhoahide Coat": the name on top, the base under it.
 fn named(f: &Facts) -> (&str, &str) {
     let full: &str = if f.name.is_empty() { f.base_type.as_deref().unwrap_or_default() } else { &f.name };

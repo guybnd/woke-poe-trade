@@ -156,9 +156,9 @@ pub fn group(lit: bool) -> Div {
 
 /// The picture of what is called so.
 pub fn pic(name: &str, size: f32, instead: char) -> AnyElement { art(&Named::new(name.to_owned()), size, instead) }
-/// A line a Vaal Orb gave, after its picture.
-pub fn vaaled(id: impl Into<ElementId>, words: impl IntoElement) -> Div {
-    div().relative().flex().justify_center().items_center().gap(px(5.)).child(named(div().placed(id).flex_none(), "Vaal Orb").child(pic("Vaal Orb", 18., '\u{f219}'))).child(div().min_w_0().child(words))
+/// A line after the picture of the orb that gave it.
+pub fn after_orb(orb: &str, id: impl Into<ElementId>, words: impl IntoElement) -> Div {
+    div().relative().flex().justify_center().items_center().gap(px(5.)).child(named(div().placed(id).flex_none(), orb).child(pic(orb, 18., '\u{f219}'))).child(div().min_w_0().child(words))
 }
 /// Something of an item's: its tooltip on hover.
 pub fn named(d: Stateful<Div>, name: &str) -> Stateful<Div> { tipped(d, Named::new(name.to_owned())) }

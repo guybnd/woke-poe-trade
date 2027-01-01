@@ -32,10 +32,10 @@ pub fn banner(tone: Tone, text: impl Into<SharedString>, buttons: Vec<AnyElement
 
 /// A grey bar with a light passing through it, `wide` of its row: something is on its way.
 pub fn waiting_bar(id: impl Into<ElementId>, high: Pixels, wide: f32) -> Div {
-    div().relative().h(high).w(relative(wide)).rounded(px(2.)).overflow_hidden().bg(PANEL_2).child(
-        div().absolute().top_0().h_full().w(relative(4.)).flex()
-            .children((0..4).map(|i| { let (a, b) = if i % 2 == 0 { (PANEL_2, PANEL_3) } else { (PANEL_3, PANEL_2) }; div().w(relative(0.25)).h_full().bg(linear_gradient(90., linear_color_stop(a, 0.), linear_color_stop(b, 1.))) }))
-            .with_animation(id, Animation::new(Duration::from_millis(1400)).repeat().with_max_fps(30.), |d, t| d.left(relative(2. * t - 2.))))
+    let light = div().absolute().top_0().h_full().w(relative(4.)).flex()
+        .children((0..4).map(|i| { let (a, b) = if i % 2 == 0 { (PANEL_2, PANEL_3) } else { (PANEL_3, PANEL_2) }; div().w(relative(0.25)).h_full().bg(linear_gradient(90., linear_color_stop(a, 0.), linear_color_stop(b, 1.))) }));
+    div().relative().h(high).w(relative(wide)).rounded(px(2.)).overflow_hidden().bg(PANEL_2)
+        .child(super::moves::rounds(id, Animation::new(Duration::from_millis(1400)).with_max_fps(30.), light, |d, t| d.left(relative(2. * t - 2.))))
 }
 /// Grey rows while the first ones are on their way (WSkeleton). Later ones: keep the rows, and `Head::busy`.
 pub fn skeleton(id: impl Into<SharedString>, rows: usize) -> Div { skeleton_of(id, rows, true) }

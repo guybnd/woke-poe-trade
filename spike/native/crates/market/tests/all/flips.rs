@@ -12,6 +12,11 @@ const AT: f64 = 1_796_000_000_000.;
 fn source(s: Source) -> &'static str { match s { Source::Sample => "sample", Source::Guess => "estimate", Source::Yours => "yours" } }
 fn row(r: &Row) -> Value { json!({ "name": r.name, "item": r.item, "into": r.into, "chaos": r.chaos, "share": r.share, "source": source(r.source), "traded": r.traded, "supply": r.supply, "profit": r.profit, "each": r.each, "day": r.a_day, "rare": r.rare, "cheap": r.rare_cheap }) }
 
+/// Shorter since 2.0.9.
+fn shorter(want: &Value) -> Value {
+    let was = "No one has measured the odds yet, so this shows the worst and best result, not an average. Set your own weights in Settings for one.";
+    serde_json::from_str(&want.to_string().replace(was, woke_net::prices::flips::RANGE_NOTE)).unwrap()
+}
 fn case(n: usize, c: &Value) {
     let pages = c["pages"].clone();
     let app = Fake::new(c["tool"].clone(), json!({ "priceUnit": { "poe1": c["unit"] } }), move |_, op, a| {
@@ -29,7 +34,7 @@ fn case(n: usize, c: &Value) {
     until("answered", || h.state().filter(|_| app.ops().len() == kinds));
     // The last answer may still be on its way in.
     let s = settled(|| h.state().unwrap());
-    let is = |part: &str, got: Value| same(&format!("case {n} {} {} {part}", s.family.id, s.method.id()), got, &c[part]);
+    let is = |part: &str, got: Value| same(&format!("case {n} {} {} {part}", s.family.id, s.method.id()), got, &shorter(&c[part]));
     let t = s.table.as_deref();
     let flip = t.map(|t| &t.flip);
     is("families", s.families.iter().map(|f| f.id).collect());

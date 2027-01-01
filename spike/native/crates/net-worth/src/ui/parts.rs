@@ -131,7 +131,7 @@ pub fn hide_chip(ui: &Ui, of: Limit, w: &mut Window, cx: &mut App) -> Stateful<D
     let (hide, chaos) = (words::Hide::of(&ui.s.set), of == Limit::Chaos);
     let (v, lit, key, on_key) = if chaos { (hide.chaos, hide.chaos_on, "hideBelowChaos", "hideChaosOn") } else { (hide.div, hide.div_on, "hideBelowDiv", "hideDivOn") };
     let idle = lit && hide.floor(ui.money.divine).1.is_some_and(|l| l != of);
-    let says = match (idle, chaos) { (true, true) => "The divine limit is higher, so it is the one hiding rows", (true, false) => "The chaos limit is higher, so it is the one hiding rows", _ => "Hide rows worth less in total. Scroll the number or click it to type" };
+    let says = match (idle, chaos) { (true, true) => "The divine limit is higher, so it is the one hiding rows", (true, false) => "The chaos limit is higher, so it is the one hiding rows", _ => "Hide rows worth less in total\n[[Scroll]] or type to change" };
     let set = { let ui = ui.clone(); on(move |n: f64, _: &mut Window, _: &mut App| if n >= 0. { ui.set(key, whole(n)); ui.set(on_key, true) }) };
     let (turn, flip) = (set.clone(), ui.clone());
     let id = if chaos { "hide-chaos" } else { "hide-div" };
@@ -173,7 +173,7 @@ pub fn counts_chip(ui: &Ui) -> Stateful<Div> {
             .child(head('\u{f51e}', "Counts")).child(segmented_told("counts-loot", s.inflation, &LOOT, on(move |i, _: &mut Window, _: &mut App| b.act(Do::Inflation(i))))).into_any_element()
     });
     chip_button("counts", false).relative().child(spot.mark()).child(div().num(XS).child(format!("{} · {}", t.1, l.1))).child(icon('\u{f0d7}', px(9.)).opacity(0.7))
-        .tooltip(tip(format!("Per hour counts: {}\n{}.\nClick to change", first(t.2), first(l.2)))).on_click(opens)
+        .tooltip(tip(format!("Per hour counts: {}\n{}.\n[[Click]] to change", first(t.2), first(l.2)))).on_click(opens)
 }
 /// A tab of yours to filter by, with its own colour on top.
 pub fn tab_label(id: impl Into<ElementId>, name: impl Into<SharedString>, count: impl IntoElement, colour: Option<Rgba>, lit: bool, public: bool) -> Stateful<Div> {

@@ -135,7 +135,7 @@ fn row(me: &Entity<SearchBox>, b: &SearchBox, e: &Entry, on: bool, loading: bool
                 .child(act("save", mark.into_any_element(), if saved { "Stop saving: back to Recent" } else { "Save: keep it here until you remove it" })
                     // A double click's second one lands on what came in its place.
                     .on_click(move |e, _, cx| { cx.stop_propagation(); if e.click_count() == 1 { mine.update(cx, |b, cx| b.save(&it, cx)) } }))
-                .child(act("remove", icon('\u{f00d}', XS).into_any_element(), "Remove (Delete)")
+                .child(act("remove", icon('\u{f00d}', XS).into_any_element(), "Remove\n[[Delete]]")
                     .on_click(move |e, _, cx| { cx.stop_propagation(); if e.click_count() == 1 { me.update(cx, |b, cx| b.remove_line(&gone, cx)) } })))
     });
     div().group(group).relative().w_full().h_full().child(body).children(acts).into_any_element()

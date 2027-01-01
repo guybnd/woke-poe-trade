@@ -42,8 +42,8 @@ impl BuildsWindow {
             None => "Level unknown: Campaign reads it from Client.txt.".into(),
         };
         let (listed, lists) = (self.gems.unwrap_or(s.tool["levelingView"] == "gems"), !o.gems.is_empty());
-        let (one, two) = if s.poe2 { (("Skills", "Each skill with its supports"), ("Uncut gems", "Every gem by the uncut gem that cuts it: click one once you have it")) }
-            else { (("Links", "Each link with its gems"), ("Campaign order", "Every gem where the campaign hands it out: click one once you have it")) };
+        let (one, two) = if s.poe2 { (("Skills", "Each skill with its supports"), ("Uncut gems", "Every gem by the uncut gem that cuts it\n[[Click]] one once you have it")) }
+            else { (("Links", "Each link with its gems"), ("Campaign order", "Every gem where the campaign hands it out\n[[Click]] one once you have it")) };
         let me = cx.weak_entity();
         let views = lists.then(|| div().flex().flex_none().pt(px(6.)).child(segmented_told("gem-view", listed, &[(false, one.0, one.1), (true, two.0, two.1)], on(move |v: bool, _: &mut Window, cx: &mut App| {
             let _ = me.update(cx, |this, cx| { this.gems = None; this.feature.act(Do::Set("levelingView", json!(if v { "gems" } else { "skills" }))); cx.notify() });
@@ -148,7 +148,7 @@ impl BuildsWindow {
     #[allow(clippy::too_many_arguments)]
     fn to_tick(&self, s: &Shown, o: &Open, id: (usize, usize), name: &str, level: (String, Option<String>), note: Option<String>, later: bool, end: (Option<&'static str>, Option<AnyElement>), cx: &mut Context<Self>) -> AnyElement {
         let (can, got) = (s.got.is_some(), s.got.as_ref().is_some_and(|g| g.contains(name)));
-        let click = format!("Click to mark as {}", if got { "not got yet" } else { "got" });
+        let click = format!("Mark as {}", if got { "not got yet" } else { "got" });
         let note = if can { Some(note.map_or(click.clone(), |n| format!("{n}\n{click}"))) } else { note };
         let what = name.to_string();
         div().placed(SharedString::from(format!("gem-{}-{}", id.0, id.1))).flex().flex_none().items_center().gap(px(6.)).min_w_0().w_full().py(px(2.)).when(later || got, |d| d.opacity(0.62))

@@ -198,7 +198,7 @@ impl Rules {
                 let chips: Vec<AnyElement> = cond.values.iter().enumerate().map(|(n, v)| {
                     let (edit, gone) = (edit.clone(), v.clone());
                     chip(n, false).text_color(FG).child(v.to_string()).child(icon('\u{f00d}', XS).text_color(FAINT))
-                        .map(|d| if is_base { d.tooltip(name_tip(&self.p.filter, v.to_string(), "normal", Some(format!("Click to remove {v}")))) } else { d.tooltip(tip(format!("Remove {v}"))) })
+                        .map(|d| if is_base { d.tooltip(name_tip(&self.p.filter, v.to_string(), "normal", Some("Remove".to_string()))) } else { d.tooltip(tip(format!("Remove {v}"))) })
                         .on_click(move |_, _, cx| { let gone = gone.clone(); edit(Box::new(move |c| c.values.retain(|x| *x != gone)), cx) }).into_any_element()
                 }).collect();
                 let (hint, names) = match cond.key.as_str() { "Class" => ("Add a class…", self.read.classes.clone()), "HasExplicitMod" => ("Add a mod name…", Arc::default()), _ => ("Add a base type…", self.read.bases.clone()) };

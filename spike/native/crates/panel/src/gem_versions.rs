@@ -109,7 +109,7 @@ impl Panel {
                 let Some(v) = v else { return cell().flex_1().into_any_element() };
                 let (key, on) = (key_of(v), is(v));
                 let gem = if v.is.vaal { g.forms.vaal.as_ref().unwrap_or(&g.forms.base) } else { &g.forms.base };
-                let note = if on { "The search below" } else if v.own { "Click to search your gem again (1 trade search)" } else { "Click to search this version (1 trade search)" };
+                let note = if on { "The search below" } else if v.own { "Search your gem again (1 trade search)" } else { "Search this version (1 trade search)" };
                 let ink = if on || v.own { GOLD_HI } else if i > 0 { MOD_CORRUPTED } else { FG };
                 cell().placed(SharedString::from(key.clone())).flex_1().justify_end().rounded(px(2.)).cursor_pointer().text_color(ink)
                     .hover(|s| s.bg(CHIP_GROUND).shadow(vec![shadow(0., 0., 0., 1., LINE_STRONG, true)]))

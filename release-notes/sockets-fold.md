@@ -1,0 +1,1 @@
+- **Price check, PoE 2:** the runes and soul cores of an item stand beside Sockets. Click a rune to search for its modifiers, and another to add those too. The arrow folds them away for every item, also after a restart. One you have ticked stays in sight, and so do enchantments such as a Vaal Orb's.

@@ -320,8 +320,10 @@ pub(super) fn finish(ctx: &mut Ctx) -> Result<(), Error> {
 
     ctx.drop_unsearchable_rows();
     promote_fractured(ctx)?;
-    let frac_lead = ctx.filters.iter().any(|f| f.frac_lead);
+    let frac_lead = ctx.filters.iter().any(|f| f.frac_lead && !f.disabled);
     tick_top_tiers(ctx, frac_lead);
+    // With none of them asked for it starts as any other item, and no other rule ticks them.
+    if !frac_lead { ctx.filters.iter_mut().filter(|f| f.frac_lead).for_each(|f| f.disabled = true) }
     if env.data.is_poe2() && item.rarity == Some(ItemRarity::Magic) && is_tablet(item) {
         for row in ctx.filters.iter_mut().filter(|f| f.hidden.is_none() && f.is_kind(ModifierType::Explicit)) {
             row.disabled = false;
@@ -368,7 +370,6 @@ pub(super) fn finish(ctx: &mut Ctx) -> Result<(), Error> {
             }
         }
         ctx.groups.iter_mut().for_each(FilterGroup::untick);
-        if env.start == wanted::Start::Nothing && item.rarity == Some(ItemRarity::Rare) { ctx.filters.iter_mut().for_each(|f| f.disabled = true) }
     }
     Ok(())
 }
@@ -435,7 +436,7 @@ fn tick_top_tiers(ctx: &mut Ctx, frac_lead: bool) {
     }
     let rows = &mut ctx.filters;
     let mut top: Vec<usize> =
-        (0..rows.len()).filter(|&i| rows[i].hidden.is_none() && is_top_tier_row(env, &rows[i])).collect();
+        (0..rows.len()).filter(|&i| rows[i].hidden.is_none() && !rows[i].frac_lead && is_top_tier_row(env, &rows[i])).collect();
     top.sort_by(|&a, &b| {
         let tier = |i: usize| best_tier(&rows[i], |s| is_top(&rows[i], s, 2.0, None));
         order(tier(a), tier(b)).then_with(|| by_goodness(&rows[a], &rows[b]))

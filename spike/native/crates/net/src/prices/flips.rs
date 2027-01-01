@@ -97,7 +97,7 @@ pub static FAMILIES: [Family; 8] = [
     },
 ];
 /// Instead of an average, here and in Ctrl + Space.
-pub const RANGE_NOTE: &str = "No one has measured the odds yet, so this shows the worst and best result, not an average. Set your own weights in Settings for one.";
+pub const RANGE_NOTE: &str = "The odds aren't known, so this is the worst and best result. Set your own weights in Settings for an average.";
 
 /// Stopped dropping in 3.30: priced in Standard, but no reroll gives them.
 const RETIRED: [&str; 12] = ["Abyssal", "Challenging", "Foreboding", "Fossilised", "Fragmented", "Imperial", "Kalguuran", "Obscured", "Portentous", "Primal", "Skittering", "Timeless"];

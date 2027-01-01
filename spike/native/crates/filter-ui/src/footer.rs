@@ -22,7 +22,7 @@ impl Render for Changes {
         let more = self.0.len().saturating_sub(12);
         woke_ui::widgets::framed(div().flex().flex_col().w(px(320.)).gap(px(1.)).px(px(8.)).py(px(6.)).num(SM).text_color(FG)
             .child(div().text_color(DIM).child("Since your last save")).children(self.0.iter().take(12).cloned().map(|l| div().truncate().child(l)))
-            .when(more > 0, |d| d.child(div().text_color(FAINT).child(format!("…and {more} more. Click for all of them")))))
+            .when(more > 0, |d| d.child(div().text_color(FAINT).child(format!("…and {more} more")))))
     }
 }
 
@@ -51,9 +51,9 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let undo = f.undo_label().map(|l| {
         let filter = p.filter.clone();
         ghost("undo").child(icon('\u{f0e2}', XS)).child("Undo").child(div().max_w(px(224.)).truncate().opacity(0.75).child(l.to_string())).child(div().mono(XS).text_color(FAINT).child("Ctrl Z"))
-            .tooltip(tip(format!("Undo: {l} (Ctrl + Z)"))).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.undo(cx)))
+            .tooltip(tip(format!("Undo: {l}"))).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.undo(cx)))
     });
-    let discard = (dirty && saved).then(|| { let filter = p.filter.clone(); ghost("discard").text_color(DOWN).child(icon('\u{f2ed}', XS)).child("Discard").tooltip(tip("Back to what your last save wrote; Undo brings it all back")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.discard(cx))) });
+    let discard = (dirty && saved).then(|| { let filter = p.filter.clone(); ghost("discard").text_color(DOWN).child(icon('\u{f2ed}', XS)).child("Discard").tooltip(tip("Back to your last save")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.discard(cx))) });
     let folder = folder(&p.filter, cx).tooltip(tip("Open the filter folder"));
     let old = Spot::default();
     let before = (!f.before.is_empty()).then(|| {

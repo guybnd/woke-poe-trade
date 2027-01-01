@@ -2,7 +2,7 @@
 //! where "Trade" opens. The rules are woke_net::travel's.
 use woke_ui::places::Placed as _;
 use super::{Panel, PanelEvent};
-use gpui::{Animation, AnimationExt, AnyElement, Context, Div, FontWeight, Rgba, SharedString, canvas, div, point, prelude::*, px};
+use gpui::{Animation, AnyElement, Context, Div, FontWeight, Rgba, SharedString, canvas, div, point, prelude::*, px};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -12,7 +12,7 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
-const SIGN_IN: &str = "Travel needs a pathofexile.com sign-in: the trade site only sends the travel pass to signed-in searches. Click to sign in.";
+const SIGN_IN: &str = "Travel needs a pathofexile.com sign-in: the trade site only sends the travel pass to signed-in searches\n[[Click]] to sign in";
 /// A door slid out to read its word covers this much.
 const WIDE: f32 = 64.;
 const BAR: f32 = 28.;
@@ -103,8 +103,7 @@ fn spinner() -> AnyElement {
         }).size_full())
     };
     let place = div().size(px(11.));
-    if !super::moving() { return notch(place, 0.).into_any_element() }
-    place.with_animation("spin", Animation::new(Duration::from_secs(2)).repeat(), notch).into_any_element()
+    woke_ui::parts::moves::rounds("spin", Animation::new(Duration::from_secs(2)), place, notch)
 }
 fn read(d: travel::Door) -> Shown {
     let tone = match d.look { Look::Idle => None, Look::Dim => Some(DIM), Look::Busy => Some(ACCENT), Look::Ok => Some(UP), Look::Warn | Look::Wait => Some(WARN), Look::Bad => Some(DOWN) };
@@ -178,9 +177,15 @@ impl Panel {
         self.wind_clock(cx);
         let Some(job) = trip else { return };
         let done = cx.background_spawn(async move { job.wait() });
+        let (client, token) = (market.client.clone(), token.to_string());
+        // Another item in the same window, or the check shut and brought back: that one stays.
+        let (item, opened) = (self.item.clone(), self.opened);
         cx.spawn(async move |this, cx| {
             let _ = done.await;
-            let _ = this.update(cx, |this, cx| this.wind_clock(cx));
+            let _ = this.update(cx, |this, cx| {
+                this.wind_clock(cx);
+                if this.kit.player().travel_shuts && !this.pinned && std::sync::Arc::ptr_eq(&item, &this.item) && this.opened == opened && matches!(client.trips().get(&token), Some(travel::Trip::Travelling(_))) { cx.emit(PanelEvent::Close) }
+            });
         }).detach();
     }
 

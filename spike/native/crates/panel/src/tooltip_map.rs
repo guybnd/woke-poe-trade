@@ -99,12 +99,12 @@ impl Panel {
         if state == State::Any {
             let (art, ink) = sign?;
             let word = rating_word(rating);
-            let chip = tag_chip(id, word, ink, Rgba { a: 0.55, ..ink }).tooltip(tip(format!("You rated this {word}. Click to change it"))).child(icon(art, px(9.)))
+            let chip = tag_chip(id, word, ink, Rgba { a: 0.55, ..ink }).tooltip(tip(format!("You rated this {word}\n[[Click]] to change"))).child(icon(art, px(9.)))
                 .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); if let Some(key) = key.clone() { this.open_rating(key, rating, e.position(), cx) } }));
             return Some((chip_width(word, w) + 13., chip.into_any_element()))
         }
         let want = state == State::Has;
-        let (word, ink, edge, help) = if want { ("Want", GOLD_HI, FRAME_HI, "Only maps with this mod. Click to leave it out instead") } else { ("Not", BAD_FG, BAD_LINE, "Only maps without this mod. Click to want it instead") };
+        let (word, ink, edge, help) = if want { ("Want", GOLD_HI, FRAME_HI, "Only maps with this mod\n[[Click]] to leave it out instead") } else { ("Not", BAD_FG, BAD_LINE, "Only maps without this mod\n[[Click]] to want it instead") };
         let help = if self.data.is_poe2() { help.replace("maps", "waystones") } else { help.to_owned() };
         // With Alt its tier stands beside it: a sign takes less room there.
         let (wide, chip) = if alt { (20., tag_chip(id, "", ink, edge).gap(px(0.)).child(icon(if want { '\u{f00c}' } else { '\u{f05e}' }, px(10.)))) } else { (chip_width(word, w), tag_chip(id, word, ink, edge)) };
@@ -168,7 +168,7 @@ impl Panel {
         let top = self.ceiling(Num::MapTier);
         let what = if self.data.is_poe2() { "waystones" } else { "maps" };
         let mut out = vec![div().pl(px(4.)).child(format!("{bare} (")).into_any_element()];
-        out.push(word("tier", on).px(px(2.)).child(if on { "Tier".to_owned() } else { format!("Tier {}", f.value) }).tooltip(tip(if on { format!("Click for {what} of any tier") } else { format!("Any tier. Click for {what} of this one") }))
+        out.push(word("tier", on).px(px(2.)).child(if on { "Tier".to_owned() } else { format!("Tier {}", f.value) }).tooltip(tip(if on { format!("Only {what} of this tier\n[[Click]] for any") } else { format!("Any tier\n[[Click]] for {what} of this one") }))
             .on_click(cx.listener(|this, _, _, cx| this.switch_num(Num::MapTier, cx))).into_any_element());
         if on {
             let id = NumberBox::Head(Num::MapTier, false);
@@ -177,7 +177,7 @@ impl Panel {
             field.update(cx, |f, _| { f.set_colour(GOLD_HI); f.set_align(gpui::TextAlign::Center) });
             out.push(div().marked("tier-sign").ml(px(3.)).w(px(16.)).h(px(17.)).flex().items_center().justify_center().rounded(px(2.)).num(px(13.)).semibold().text_color(FRAME_HI).cursor_pointer().hover(|s| s.bg(CHIP_ON).text_color(GOLD_HI))
                 .children(places::word(|| if up { "tier or higher" } else { "tier only" })).child(if up { "\u{2265}" } else { "=" })
-                .tooltip(tip(if up { "This tier or higher. Click for only this one" } else { "Only this tier. Click for this one or higher" }))
+                .tooltip(tip(if up { "This tier or higher\n[[Click]] for only this one" } else { "Only this tier\n[[Click]] for this one or higher" }))
                 .on_click(cx.listener(move |this, _, _, cx| { this.edit_num(Num::MapTier, |f| f.max = if up { None } else { Some(top.max(f.value)) }); this.changed(cx) })).into_any_element());
             out.push(div().marked("tier-box").w(px(24.)).h(px(18.)).flex().items_center().rounded(px(2.)).border_1().border_color(gpui::transparent_black()).num(px(13.)).semibold().hover(|s| s.bg(WELL).border_color(FRAME)).cursor(woke_ui::cursors::NUMBER)
                 .child(field).on_scroll(cx.listener(move |this, e, _, cx| this.wheel(id, e, cx))).into_any_element());
@@ -194,7 +194,7 @@ impl Panel {
         let (verdict, badge, words, _) = self.map_verdict()?;
         let ink = verdict_colour(verdict).map_or(DIM, |_| match badge { _ if verdict == Some(woke_price::maps::check::Verdict::Skip) => BAD, _ if verdict == Some(woke_price::maps::check::Verdict::Careful) => CARE, _ => GOOD });
         Some(div().marked("tip-verdict").px(px(3.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_ON)).label(px(14.)).text_color(ink).children(places::word(|| badge)).child(badge)
-            .tooltip(tip(if words.is_empty() { "What this one's mods come to, by your ratings. Click for all of them".to_owned() } else { format!("{words}\nClick for all your ratings") }))
+            .tooltip(tip(if words.is_empty() { "What this one's mods come to, by your ratings\n[[Click]] for all of them".to_owned() } else { format!("{words}\n[[Click]] for all your ratings") }))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(super::PanelEvent::MapMods))).into_any_element())
     }
     /// "8 mods", which only corrupting gives. No Tier 16 waystone has more than six: seen there only to take it off.
@@ -204,7 +204,7 @@ impl Panel {
         if never && !on { return None }
         let what = if self.data.is_poe2() { "waystones" } else { "maps" };
         let help = if never { "Only waystones with 8 mods or more. A Tier 16 has six at most, so this finds nothing there.".to_owned() }
-            else if on { format!("Only {what} with 8 mods or more. Click to find any number.") } else { format!("Click for {what} with 8 mods or more. Only corrupting gives that many, so Not Corrupted goes off.") };
+            else if on { format!("Only {what} with 8 mods or more\n[[Click]] to find any number") } else { format!("Only {what} with 8 mods or more. Only corrupting gives that many, so Not Corrupted goes off") };
         Some(div().marked("many-mods").ml(px(8.)).h(px(20.)).px(px(5.)).flex().items_center().gap(px(4.)).label(px(13.)).whitespace_nowrap().rounded(px(2.)).border_1().cursor_pointer()
             .map(|d| if on { d.bg(CHIP_ON).border_color(ACCENT).text_color(GOLD_HI) } else { d.bg(WELL).border_color(FRAME).text_color(DIM).hover(|s| s.text_color(GOLD_HI).border_color(FRAME_LIT)) })
             .child(self.orb("Vaal Orb", 16.)).child("8 mods").tooltip(tip(help)).on_click(cx.listener(|this, _, _, cx| this.toggle_many(cx))).into_any_element())

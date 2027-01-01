@@ -113,9 +113,9 @@ fn in_row(rates: &Rates, name: &str, chaos: f64, now: f64) -> String {
 /// The Vaal Orb: each click goes on to the next of all, only corrupted and none of them (WCorruptedFilter).
 pub(super) fn corrupted_button(id: &'static str, now: Corrupted, poe2: bool, set: On<Corrupted>) -> AnyElement {
     let (next, word, title) = match now {
-        Corrupted::Any => (Corrupted::Only, None, "Corrupted gems are shown. Click to show only them."),
-        Corrupted::Only => (Corrupted::Hide, Some("Only"), "Only corrupted gems. Click to hide them."),
-        Corrupted::Hide => (Corrupted::Any, Some("Hidden"), "Corrupted gems are hidden. Click to show everything."),
+        Corrupted::Any => (Corrupted::Only, None, "Corrupted gems are shown\n[[Click]] to show only them"),
+        Corrupted::Only => (Corrupted::Hide, Some("Only"), "Only corrupted gems\n[[Click]] to hide them"),
+        Corrupted::Hide => (Corrupted::Any, Some("Hidden"), "Corrupted gems are hidden\n[[Click]] to show everything"),
     };
     let orb = item::art(&Named::new("Vaal Orb").kind(Some("Currency")), 16., if poe2 { '\u{f3a5}' } else { '\u{f06d}' });
     woke_ui::widgets::chip(id, false).h(woke_ui::look::tall(26.)).px(px(6.)).justify_center().reach().hover(|s| s.border_color(FRAME_HI))

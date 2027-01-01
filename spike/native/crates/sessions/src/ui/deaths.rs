@@ -49,7 +49,7 @@ impl SessionsWindow {
             let chip = rating_box(div().placed(("rate", i)), now).w(px(37.4)).flex().justify_center().child(now.word());
             if !can { return chip }
             chip.cursor_pointer().reach().when(now == Rating::Ok, |d| d.hover(|s| s.border_color(LINE_STRONG).text_color(FG)))
-                .tooltip(tip(format!("{}. Click for the next: Bad, Care, Want, none; right-click to pick{}.", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")))))
+                .tooltip(tip(format!("{}{}\n[[Click]] Bad, Care, Want, none\n[[Right-click]] Pick one", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")))))
                 .on_click(cx.listener(move |this, _, _, _| this.of.act(Do::Rate { key: next.clone(), rating: now.next() })))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                     cx.stop_propagation();

@@ -58,17 +58,17 @@ pub fn mode(d: &Row, asked: bool) -> &'static str {
     }
 }
 pub fn mode_tip(d: &Row, rates: &Rates, asked: bool) -> String {
-    const ASK: &str = "Click to choose how to price it.";
+    const ASK: &str = "\n[[Click]] to choose how to price it";
     if d.price.mode == Some(Mode::Unid) {
-        if let Some(n) = d.price.listings { return format!("Middle of the cheapest 10 of {} unidentified instant buyouts on trade. {ASK}", js::num(n)) }
-        if asked { return format!("Looking up unidentified listings on trade. {ASK}") }
-        return format!("Depends on the hidden roll: no price until Search trade checks unidentified listings. poe.ninja's one price for it is a guess. {ASK}")
+        if let Some(n) = d.price.listings { return format!("Middle of the cheapest 10 of {} unidentified instant buyouts on trade{ASK}", js::num(n)) }
+        if asked { return format!("Looking up unidentified listings on trade{ASK}") }
+        return format!("Depends on the hidden roll: no price until Search trade checks unidentified listings. poe.ninja's one price for it is a guess{ASK}")
     }
-    let Some(s) = d.price.spread else { return format!("No poe.ninja price. {ASK}") };
+    let Some(s) = d.price.spread else { return format!("No poe.ninja price{ASK}") };
     let v = rates.auto_currency(&[s.min, s.max]);
     let n = |n: f64| group_amount(&format_amount(n));
     let unit = match v.currency { "div" => " div", "ex" => " ex", _ => "c" };
-    format!("{} poe.ninja {}, {} to {}{unit}. {ASK}", s.count, if s.count == 1 { "row" } else { "rows" }, n(v.min), n(v.max))
+    format!("{} poe.ninja {}, {} to {}{unit}{ASK}", s.count, if s.count == 1 { "row" } else { "rows" }, n(v.min), n(v.max))
 }
 /// Why a price may be no real one.
 pub fn thin(d: &Row) -> Option<String> {
