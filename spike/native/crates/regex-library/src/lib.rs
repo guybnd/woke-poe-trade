@@ -2,6 +2,7 @@
 //! each game its own list. Rules first (`text`, `list`, `change`, `poe2`, `site`),
 //! then what other tools save here (`save`), what works with no window open
 //! (`feature`), and the window (`ui`).
+mod apart;
 pub mod change;
 pub mod feature;
 pub mod list;
