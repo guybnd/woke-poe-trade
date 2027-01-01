@@ -370,7 +370,7 @@ pub fn price_check(poe2: bool) -> Page {
         .part("Window", vec![
             Row::switch("tooltip-look", "Item tooltip style", p("wokeTooltipLook"), true).hint("The price check looks like the item in the game: click its words and lines to search for them."),
             Row::switch("tooltip-moves", "Animations in that style", p("wokeTooltipMoves"), true).hint("Lines light up, numbers count, and a gold line runs round the checked item. Off, all of it is there at once.").when(tooltip),
-            Row::pick("mod-tiers", "Mod tiers", p("wokeModTiers"), "always", picks(&[("always", "Always"), ("alt", "With Alt")])).hint("T1, T2 and so on beside each mod.").when(tooltip),
+            Row::switch("mod-tiers", "Show mod tiers", p("wokeTiersShown"), false).hint("P1, S2 and so on beside each mod. Off, they show while you hold Alt.").when(tooltip),
             Row::pick("roll-ranges", "Roll ranges", p("wokeRollRanges"), "always", picks(&[("always", "Always"), ("ticked", "Ticked"), ("off", "Off")])).hint("What each mod could have rolled, in grey.").when(tooltip),
             Row::switch("tight", "Tight lines", p("wokeTightLines"), false).hint("Fits long items on the screen with less scrolling.").when(tooltip),
             Row::switch("roll-percent", "Roll percentage", p("wokeRollPercent"), true).hint("How good the rolls behind DPS and defences are, beside each.").when(tooltip),
