@@ -11,6 +11,8 @@ list. PoE 1 and PoE 2. Ported from `renderer/src/web/woke/regex-library`.
 - `list.rs`, `change.rs`: the list as the settings hold it, and what is done to
   it. A change touches only what it means; what this app doesn't know stays.
 - `poe2.rs`: PoE 2's list and its starters, made once.
+- `apart.rs`: takes the strings the two lists got from the one they shared out of
+  the game they aren't for, once. Both lists as they were stay under `poe2.before`.
 - `save.rs`: how another tool saves a search here (Map mods, the site), with
   this window closed or never opened. The tools' own folders (`ATLAS`, `POB`)
   can't be renamed or moved.

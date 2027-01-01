@@ -1,0 +1,1 @@
+- Regex library: PoE 1 and PoE 2 each have their own saved strings now. Strings you made for one game no longer show in the other's list.

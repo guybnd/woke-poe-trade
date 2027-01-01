@@ -46,7 +46,7 @@ pub struct Regexes { poe2: bool, /** Its entry in the settings, as last read. */
 
 impl Regexes {
     fn read(&mut self, cx: &mut Cx<Self>) {
-        if self.poe2 && poe2::needs(&cx.settings()) { cx.change(poe2::set_up) }
+        if poe2::needs(&cx.settings(), self.poe2) { cx.change(poe2::set_up) }
         if let Some(l) = read_if_new(&mut self.tool, cx.tool(KIND), self.poe2) { self.library = l; cx.changed() }
     }
     /// Changes this game's list, as it is saved now.

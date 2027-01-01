@@ -24,6 +24,8 @@ pub const INFLUENCE: &str = "influence";
 impl Harvest {
     /// The type of the modifier it's sure to bring.
     pub fn sure(self) -> Option<&'static str> { match self { Harvest::With(t) | Harvest::Add(t) => Some(t), _ => None } }
+    /// The element it turns one to.
+    pub fn turns_to(self) -> Option<&'static str> { if let Harvest::Turn(.., to) = self { Some(to) } else { None } }
     /// What its part of the menu is called.
     pub fn head(self) -> &'static str {
         match self { Harvest::With(_) => "Reforge with", Harvest::Same(_) => "Reforge, same types", Harvest::Add(_) => "Add, and remove another", Harvest::Turn("Damage", ..) => "Change damage", Harvest::Turn(..) => "Change resistance", Harvest::Influences => "Influence" }

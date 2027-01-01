@@ -5,7 +5,7 @@ use crate::change::{entries, list_mut};
 use crate::list::{each, number, strings};
 use crate::save::{folder_of, text_of, windows};
 use crate::starters::{self, empty};
-use crate::{ATLAS, KIND, POB};
+use crate::{apart, ATLAS, KIND, POB};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use woke_tree::next_id;
@@ -16,9 +16,9 @@ const OLD_STARTERS: [(&str, &str); 7] = [
     ("Maps", r#""tity: \+([89]\d|\d{3})%""#), ("Maps", r#""Pack Size: +3""#), ("Maps", "Reflect"), ("Maps", r#""Cannot Leech""#), ("Dump sorting", "Currency"), ("Dump sorting", r#""Divination Card""#), ("Dump sorting", r#""Map Tier""#),
 ];
 /// PoE 2's starters have it too, so it isn't PoE 1's alone.
-const BOTH: &str = "unidentified";
+pub(crate) const BOTH: &str = "unidentified";
 /// Folders only PoE 1's tools file into.
-const POE1_FOLDERS: [&str; 8] = ["Heist", "Charts", "Bestiary", "Tattoo", "Runegraft", "Scarab", "Boat", "poe.re"];
+pub(crate) const POE1_FOLDERS: [&str; 8] = ["Heist", "Charts", "Bestiary", "Tattoo", "Runegraft", "Scarab", "Boat", "poe.re"];
 
 /// The folders of the PoB builds a game's own settings name.
 fn pob_folders(settings: &Value, game: &str) -> HashSet<String> {
@@ -79,13 +79,21 @@ pub(crate) fn make(settings: &mut Value) {
     if let Some(w) = first(settings) { w["poe2"] = new }
 }
 
-/// Whether `set_up` has something to do.
-pub fn needs(settings: &Value) -> bool {
+/// Whether `set_up` has something to do. In PoE 1 only for a player whose list was both games'.
+pub fn needs(settings: &Value, poe2: bool) -> bool {
+    apart::needs(settings) || (poe2 || windows(settings).any(|w| w["poe2Starters"] == true)) && starts(settings)
+}
+fn starts(settings: &Value) -> bool {
     windows(settings).next().is_some_and(|w| !w["poe2"]["entries"].is_array() || w["poe2"]["starters"] != true && !windows(settings).skip(1).any(|o| o["poe2"]["starters"] == true) || w["poe2Starters"] == true && w["poe2StartersMoved"] != true)
 }
 /// The list, with the ready-made searches once: those you delete stay away. And the
 /// untouched ones that lie in PoE 1's list from before go out of it, once.
 pub fn set_up(settings: &mut Value) {
+    start(settings);
+    apart::take(settings);
+}
+/// The same as the app before this one did it (goldens/regex-library).
+pub fn start(settings: &mut Value) {
     make(settings);
     let others = windows(settings).skip(1).any(|w| w["poe2"]["starters"] == true);
     let Some(w) = first(settings) else { return };

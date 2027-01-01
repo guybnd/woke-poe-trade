@@ -72,13 +72,12 @@ struct Own {
     open: HashSet<String>,
     /// A unique's outcomes unfolded or folded by hand: the currency's and the outcome's.
     outcomes: HashMap<(&'static str, &'static str), bool>,
-    /// Under the mouse: a mod that can roll, a rune, an outcome, and Use.
+    /// Under the mouse: a mod that can roll, a rune and an outcome.
     row: Option<(Gen, String)>,
     rune: Option<crate::Str>,
     /// The socket whose rune the next one picked takes the place of.
     slot: Option<usize>,
     outcome: Option<&'static str>,
-    on_use: bool,
     /// The icon of the rail whose menu is open.
     menu: Option<crate::Str>,
     /// The mod in hand from the lists, and the one on the item under it, by its place.
@@ -495,7 +494,7 @@ impl Render for CraftWindow {
             let says = |text: SharedString| div().flex().flex_wrap().items_center().justify_center().gap(px(5.)).body(MD).text_color(DIM).child(text);
             return root.child(match (&s.phase, &s.bases) {
                 (Phase::Loading, _) => skeleton("craft-loads", 6).into_any_element(),
-                (Phase::Failed, _) => empty_with(Some(picture("essence.png", 40.)), "Couldn't load the mod list. Press the key again to retry.", key().map(|k| k.into_any_element()).into_iter().collect()).into_any_element(),
+                (Phase::Failed, _) => empty_with(Some(picture("essence.png", 40.)), "Couldn't load the mod list, try again", key().map(|k| k.into_any_element()).into_iter().collect()).into_any_element(),
                 (_, Some(bases)) => setup::scratch(self, &s, bases, w, cx),
                 _ => div().p(px(24.)).child(says(s.why.clone().unwrap_or_default().into())).into_any_element(),
             }).into_any_element()
