@@ -79,30 +79,32 @@ impl Snug {
             amount = amount.max(words(&woke_net::client::number_text(x.price_amount), 8.4));
             yours = yours.max(l.yours.as_deref().map_or(0., |s| words(s, 6.8)));
             unit = unit.max(match coin(&x.price_currency) { Some((_, word)) => still(19.) + still(18.).max(words(word, 6.8)), None => words(&x.price_currency, 7.4) });
-            let [fix, corrupt, frac] = t.chips(l.row.dropped.and_then(|d| d.tag()), x);
-            tags = tags.max(fix.map_or(0., |s| words(s, 6.8) + still(15.)) + corrupt.map_or(0., |s| words(s, 6.8).max(t.even()) + still(15.)) + frac.map_or(0., |s| words(s, 6.8) + still(15.)));
+            tags = tags.max(t.tag(l.row.dropped, x).map_or(0., |(what, s)| words(s, 6.8).max(t.even(what)) + still(15.)));
         }
         let (amount, yours) = (amount.min(36.), yours.min(75.));
         let price = still(19.) + amount + unit + if t.any_yours { still(3.) + yours } else { 0. };
         Snug { amount, yours, price, count: still(16. + t.ways.width(t.counts).max(0.)) + tags }
     }
 }
-/// How much of the tags is left out where the table is still too wide for them.
-#[derive(Clone, Copy, Default, PartialEq, PartialOrd)]
-enum Terse { #[default] No, /** One a line: a row left out of the price says why, not that it is corrupted. */ One, /** And short words. */ Short }
+/// How much the tags say where the table is still too wide for them.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Terse { #[default] No, /** Short words. */ Short, /** None: the line's tooltip has it all. */ Gone }
+/// What a line's one tag is about.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Tag { LeftOut, Corrupted, Sanctified, Fractured }
 impl Table {
-    /// A line's tags: why it is left out of the price, and that it is corrupted.
-    fn chips(&self, fix: Option<&'static str>, x: &woke_net::trade::listing::Listing) -> [Option<&'static str>; 3] {
-        let short = self.terse == Terse::Short;
-        let corrupt = (x.corrupted == Some(true) && (fix.is_none() || self.terse == Terse::No)).then_some(match (x.twice_corrupted, short) {
-            (true, false) => "Twice Corrupted", (true, true) => "2\u{d7} Corr.", (false, false) => "Corrupted", (false, true) => "Corr.",
-        }).or_else(|| (x.sanctified && (fix.is_none() || self.terse == Terse::No)).then_some(if short { "Sanct." } else { "Sanctified" }));
-        // Where it's tight it goes first: only alone, and in short.
-        let frac = x.fractured && match self.terse { Terse::No => true, _ => fix.is_none() && corrupt.is_none() };
-        [fix, corrupt, frac.then_some(if self.terse == Terse::No && corrupt.is_none() { "Fractured" } else { "Frac." })]
+    /// A line's one tag, what matters most to a buyer: why it is left out of the price, then what ends crafting on it
+    /// (corrupted, sanctified), then fractured. The line's tooltip has all of them.
+    fn tag(&self, dropped: Option<insight::DropReason>, x: &Listing) -> Option<(Tag, &'static str)> {
+        let word = |long: &'static str, short: &'static str| if self.terse == Terse::Short { short } else { long };
+        if self.terse == Terse::Gone { return None }
+        if let Some(why) = dropped.and_then(|d| d.tag()) { return Some((Tag::LeftOut, why)) }
+        if x.corrupted == Some(true) { return Some((Tag::Corrupted, if x.twice_corrupted { word("Twice Corrupted", "2\u{d7} Corr.") } else { word("Corrupted", "Corr.") })) }
+        if x.sanctified { return Some((Tag::Sanctified, word("Sanctified", "Sanct."))) }
+        x.fractured.then(|| (Tag::Fractured, word("Fractured", "Frac.")))
     }
-    /// The width every corrupted tag takes beside a "Twice Corrupted", so that they line up. Not where it's tight.
-    fn even(&self) -> f32 { if self.twice && self.snug.is_none() { 98. } else { 0. } }
+    /// The width every corrupted or sanctified tag takes beside a "Twice Corrupted", so that they line up. Not where it's tight.
+    fn even(&self, what: Tag) -> f32 { if self.twice && self.snug.is_none() && matches!(what, Tag::Corrupted | Tag::Sanctified) { 98. } else { 0. } }
 }
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
@@ -161,13 +163,12 @@ pub(crate) struct Table {
     narrowed: bool,
     runes: usize,
     warnings: Vec<String>,
-    /// Which tags are wanted: corrupted, sanctified, fractured.
     /// Loaded, before the coins and tighter ranges take rows out.
     loaded: usize,
-    /// Taken out by a Valdo map's Has and Not.
     terse: Terse,
     /// The least the tags' column can be.
     tags_need: f32,
+    /// Taken out by a Valdo map's Has and Not.
     hidden: usize,
     /// "4 of 10 shown · 6 are 20 from the gem": what was left out as the trade site can't be asked for it.
     left_out: Option<String>,
@@ -534,7 +535,6 @@ impl Panel {
         if runes > 0 { width += 16. + 18. * runes as f64 }
         if tags { width += 60. }
         if twice { width += 40. }
-        if listings.iter().any(|g| fractured(g) && (corrupted(g) || sanctified(g))) { width += 42. }
         if keeps > 0 { width += KEEP as f64 }
         width += ways.sets_aside(listings.iter().any(|g| g.listed_times > 1));
         let marks = marks.min((self.room() - width as f32 - 6.).max(MARKS));
@@ -608,7 +608,7 @@ impl Panel {
         table.no_quality = look::widened() > 1. && wide(&table) && table.listings.iter().all(|g| g.listing.quality.as_deref().unwrap_or_default().is_empty());
         while table.fit > 1 && wide(&table) { table.fit -= 1 }
         // The last one, and "Yours" with it, stays when the prices and tags can stand closer, or say less.
-        let closer = |t: &mut Table| for terse in [Terse::No, Terse::One, Terse::Short] {
+        let closer = |t: &mut Table| for terse in [Terse::No, Terse::Short] {
             if wide(t) && (terse == Terse::No || t.tags) {
                 t.terse = terse;
                 snug(t);
@@ -631,10 +631,15 @@ impl Panel {
         if table.runes > 0 && wide(&table) { table.runes = 0 }
         // The same for its quality and its links, in a window made very narrow.
         if wide(&table) { (table.no_quality, table.no_sockets) = (true, true) }
-        // A long tag may reach into the empty start of the number after it.
+        // A tag may reach into the gap after it, never into the next column: too wide even for that, there are none.
         let names = if self.seller == Seller::No { 0. } else { SELLER - SELLER_LEAST };
-        let over = self.used(&table) - Self::gives(&table) - names - self.room();
-        if let Some(s) = table.snug.as_mut().filter(|_| over > 0. && table.tags) { s.count -= over.min(if table.runes > 0 { 6. } else { 28. }) }
+        let over = |t: &Table| self.used(t) - Self::gives(t) - names - self.room();
+        if table.tags && over(&table) > 6. {
+            table.terse = Terse::Gone;
+            snug(&mut table);
+        }
+        let over = over(&table);
+        if let Some(s) = table.snug.as_mut().filter(|_| over > 0. && table.tags) { s.count -= over.min(6.) }
         // Still too wide: the rated mods are cut shorter.
         let over = (self.used(&table) - self.room()).max(0.);
         table.marks -= over.min(table.marks);
@@ -680,6 +685,9 @@ impl Panel {
         }).detach();
     }
 
+    /// Each line's tag.
+    #[cfg(test)]
+    pub(crate) fn tags_shown(&self) -> Vec<Option<&'static str>> { self.listings.as_ref().map_or(vec![], |l| l.table.lines.iter().map(|x| l.table.tag(x.row.dropped, &l.table.listings[x.row.members[0]].listing).map(|t| t.1)).collect()) }
     #[cfg(test)]
     pub(crate) fn open_sellers(&mut self, cx: &mut Context<Self>) {
         if let Some(l) = self.listings.as_mut() { l.open = l.table.listings.iter().map(|g| g.listing.account_name.clone()).collect() }
