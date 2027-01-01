@@ -24,7 +24,7 @@ use std::time::Duration;
 use woke_core::{GameData, Namespace};
 use woke_loot::build_rules::Switches;
 use woke_loot::compose::{Built, Config, drop_stale};
-use woke_loot::currency::{Currency, Eff, shown_level};
+use woke_loot::currency::{PerUnit, Currency, Eff, shown_level};
 use woke_loot::history::{self, Part, Timeline};
 use woke_loot::id_mods::{self, Counted};
 use woke_loot::matcher::Facts;
@@ -289,9 +289,9 @@ impl Filter {
     pub fn currency(&self) -> &Currency { &self.today }
     /// `cfg` or the prices changed.
     fn work_out(&mut self) {
-        let rates = self.market.prices.as_ref().map(|p| p.per_unit(self.poe2())).unwrap_or_default();
-        self.today = self.cfg.presets.currency.at_rates(rates);
+        self.today = self.cfg.presets.currency.at_rates(self.per_unit());
     }
+    fn per_unit(&self) -> PerUnit { self.market.prices.as_ref().map(|p| p.per_unit(self.poe2())).unwrap_or_default() }
     pub fn tables(&self) -> Option<&woke_loot::GameTables> { Some(&self.tables.as_ref()?.game) }
     pub fn ctx(&self) -> Option<Ctx<'_>> { Some(self.tables.as_ref()?.game.ctx(self.currency().tuning_id())) }
     /// What a job off the window's thread needs to read the newest build.
@@ -461,16 +461,13 @@ impl Filter {
     pub fn ruler_do(&mut self, scope: Scope, what: Do, cx: &mut Context<Self>) {
         let Some(e) = self.eff() else { return };
         let (level, gold) = (e.level, if self.currency().gold[4] > 0. { e.gold[4] / self.currency().gold[4] } else { 1. });
-        let mut c = self.cfg.presets.currency.clone();
-        // Back to the price without your change: in its own unit, so chaos unless you set that one too.
-        let unit = match what {
-            Do::Start(i, v) if scope != Scope::Gold => {
-                let above = edit::above_unit(&self.today, scope, i);
-                if (edit::Ruler::new(&e, scope).built_in[i] - v).abs() > v * 1e-9 { self.rates().unit(v, None) } else { above.and_then(|u| self.rates().of(u)) }
-            }
-            _ => None,
+        let kept = &self.cfg.presets.currency;
+        let mut c = if let Do::Start(..) | Do::Strictness = what { kept.of_today(self.per_unit()) } else { kept.clone() };
+        let (unit, back) = match what {
+            Do::Start(i, v) if scope != Scope::Gold => (self.rates().unit(v, None), (edit::Ruler::new(&e, scope).built_in[i] - v).abs() <= v * 1e-9),
+            _ => (None, false),
         };
-        if let Some(cx) = self.ctx() { edit::ruler_do(&mut c, &self.today, &cx, level, gold, scope, what, unit) }
+        if let Some(cx) = self.ctx() { edit::ruler_do(&mut c, &self.today, &cx, level, gold, scope, what, unit, back) }
         self.edit_currency(cx, |now| *now = c);
     }
     pub fn set_level(&mut self, level: usize, cx: &mut Context<Self>) {

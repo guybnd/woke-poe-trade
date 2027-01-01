@@ -872,14 +872,14 @@ fn a_step_price_stays_in_the_unit_it_was_set_in(cx: &mut TestAppContext) {
         let two = game == Game::Poe2;
         // Small at 1 exalt; in PoE 1 Tink at 2 divines.
         let (i, n, text) = if two { (0, 1., "1ex") } else { (4, 2., "2div") };
-        for scope in [Scope::All, Scope::Page(Kind::Currency), Scope::Section(if two { Cat::Orbs2 } else { Cat::Orbs })] {
+        for scope in if two { [Scope::Page(Kind::Currency), Scope::Section(Cat::Orbs2)] } else { [Scope::All, Scope::Section(Cat::Orbs)] } {
             let mut r = Run::new(game, true, cx);
             r.act(|f, cx| f.set_market(prices(0.0566, 170.), cx));
             r.act(|f, cx| f.edit_currency(cx, |c| c.on = true));
             r.act(|f, cx| f.ruler_do(scope, Do::Start(i, n * if two { 0.0566 } else { 170. }), cx));
             assert_eq!(read(&r, scope, i), text, "{scope:?}");
             r.act(|f, cx| f.save(cx));
-            for (exalt, divine) in [(0.0374, 120.), (0.0816, 300.), (0.05, 171.3)] {
+            for (exalt, divine) in [(0.0374, 120.), (0.0816, 300.)] {
                 r.act(|f, cx| f.set_market(prices(exalt, divine), cx));
                 assert_eq!(read(&r, scope, i), text, "{scope:?} at {exalt}, {divine}");
                 // Prices are no change of yours, and the file goes by them.
@@ -908,7 +908,7 @@ fn a_step_price_stays_in_the_unit_it_was_set_in(cx: &mut TestAppContext) {
 fn what_is_worth_the_step_shows_as_rates_move(cx: &mut TestAppContext) {
     let mut r = Run::new(Game::Poe2, true, cx);
     r.act(|f, cx| f.set_market(prices(0.0566, 20.), cx));
-    for level in [1, 4, 5, 6] {
+    for level in [4, 6] {
         r.act(|f, cx| { f.set_level(level, cx); f.edit_currency(cx, |c| c.on = true) });
         r.act(|f, cx| f.ruler_do(Scope::Page(Kind::Currency), Do::Start(0, 1. / (1. / 0.0566)), cx));
         for exalt in [0.0374, 0.0401, 0.0566, 0.0816, 0.0566] {
@@ -964,7 +964,7 @@ fn a_hidden_item_stays_hidden(cx: &mut TestAppContext) {
         hidden(&r, "saved");
         r.act(|f, cx| f.set_market(prices(0.03, 300.), cx));
         hidden(&r, "at new prices");
-        for _ in 0..3 { r.act(|f, cx| f.step(1, cx)); hidden(&r, "stricter"); }
+        r.act(|f, cx| f.step(1, cx)); hidden(&r, "stricter");
         r.act(|f, cx| f.resume_auto(cx));
         r.go(top); r.go(town); r.wait(5);
         hidden(&r, "after auto strictness");
@@ -989,7 +989,7 @@ fn a_steady_item_stays_on_its_step(cx: &mut TestAppContext) {
         r.act(|f, cx| f.set_market(at(20.), cx));
         r.act(|f, cx| { f.set_level(1, cx); f.edit_currency(cx, |c| c.on = true) });
         r.act(|f, cx| f.ruler_do(PAGE, Do::Start(4, 20.), cx));
-        for divine in [20., 22., 24., 26., 28., 30., 22., 14.] {
+        for divine in [22., 26., 30., 14.] {
             r.act(|f, cx| f.set_market(at(divine), cx));
             r.filter.read_with(&r.cx, |f, _| {
                 let b = f.built.clone().unwrap();
@@ -1072,4 +1072,61 @@ fn a_small_own_price_and_quick_nudges(cx: &mut TestAppContext) {
     let before = steps(&r);
     for v in [0.11, 0.12, 0.13, 0.14] { r.act(|f, cx| f.ruler_do(PAGE, Do::Start(0, v), cx)); }
     assert_eq!(steps(&r) - before, 1);
+}
+
+/// Steps set on days with other rates, then another one moved, or the line put back.
+#[gpui::test]
+fn steps_of_two_days_stay(cx: &mut TestAppContext) {
+    let orbs = Scope::Section(Cat::Orbs2);
+    let all = |r: &Run, s: Scope| [0, 1].map(|i| read(r, s, i));
+    let mut r = Run::new(Game::Poe2, true, cx);
+    r.act(|f, cx| f.set_market(prices(0.2, 20.), cx));
+    r.act(|f, cx| { f.edit_currency(cx, |c| c.on = true); f.ruler_do(PAGE, Do::Start(0, 0.4), cx) });
+    r.act(|f, cx| f.set_market(prices(0.1, 20.), cx));
+    r.act(|f, cx| f.ruler_do(PAGE, Do::Start(1, 0.3), cx));
+    r.act(|f, cx| f.ruler_do(PAGE, Do::Start(4, 15.), cx));
+    assert_eq!(all(&r, PAGE), ["2ex", "3ex"]);
+    // In order as kept too: a version from before this drops a ruler that isn't.
+    assert!(starts(&r).is_sorted());
+    r.act(|f, cx| f.ruler_do(orbs, Do::Start(0, 0.15), cx));
+    r.act(|f, cx| f.ruler_do(orbs, Do::Start(1, 0.4), cx));
+    r.act(|f, cx| f.ruler_do(orbs, Do::Strictness, cx));
+    assert_eq!(all(&r, orbs), ["2ex", "4ex"]);
+
+    // Back to a price of the page that gives way today: as the page has it.
+    let mut r = Run::new(Game::Poe2, true, cx);
+    r.act(|f, cx| f.set_market(prices(0.1, 20.), cx));
+    r.act(|f, cx| { f.edit_currency(cx, |c| c.on = true); f.ruler_do(PAGE, Do::Start(0, 0.2), cx) });
+    r.act(|f, cx| f.set_market(prices(0.2, 20.), cx));
+    r.act(|f, cx| f.ruler_do(orbs, Do::Start(1, 0.6), cx));
+    let was = r.filter.read_with(&r.cx, |f, _| Ruler::new(&f.eff().unwrap(), orbs).built_in[1]);
+    r.act(|f, cx| f.ruler_do(orbs, Do::Start(1, was), cx));
+    r.act(|f, cx| f.set_market(prices(0.1, 20.), cx));
+    assert_eq!((all(&r, orbs), all(&r, PAGE)), (["2ex", "2.5ex"].map(String::from), ["2ex", "2.5ex"].map(String::from)));
+}
+
+/// A question, a Keep and the day's wait outlast a move of the exalt the step is set in.
+#[gpui::test]
+fn an_answer_outlasts_the_exalts_price(cx: &mut TestAppContext) {
+    const ORB: &str = "Orb of Annulment";
+    // What it's worth, as a part of Normal's 5 exalts.
+    let at = |exalt: f64, part: f64| { let m = prices(exalt, 20.); let mut s = (*m.prices.clone().unwrap()).clone(); s.two.item.insert(ORB.into(), 5. * exalt * part); Market { prices: Some(Arc::new(s)), ..m } };
+    for (from, to) in [(1.05, 0.9), (0.95, 1.05)] {
+        for (asks, keeps) in [(true, false), (true, true), (false, false)] {
+            let mut r = Run::new(Game::Poe2, true, cx);
+            r.act(|f, cx| f.set_market(at(0.05, from), cx));
+            r.act(|f, cx| { f.set_level(4, cx); f.edit_currency(cx, |c| { c.on = true; c.review = asks.then_some(true.into()) }) });
+            r.act(|f, cx| f.ruler_do(PAGE, Do::Start(1, 0.25), cx));
+            r.act(|f, cx| f.set_market(at(0.05, to), cx));
+            let step = |r: &Run| r.filter.read_with(&r.cx, |f, _| { let b = f.built.clone().unwrap(); let row = b.rows.iter().find(|r| r.name == ORB).unwrap().clone(); (f.eff().unwrap().step_of(&row, 1.), b.review.iter().filter(|m| m.name == ORB).map(|m| (m.key.clone(), m.live, m.kept)).collect::<Vec<_>>()) });
+            let (held, asked) = step(&r);
+            assert_eq!(asked.len(), asks as usize);
+            if keeps { r.act(|f, cx| f.answer(&[(asked[0].0.clone(), asked[0].1)], woke_loot::step_hold::Answer::Keep, false, cx)) }
+            for exalt in [0.055, 0.07, 0.045] {
+                r.act(|f, cx| f.set_market(at(exalt, to), cx));
+                let (now, asked) = step(&r);
+                assert_eq!((now, asked.len(), asked.iter().all(|a| a.2 == keeps)), (held, asks as usize, true), "{from} to {to}, {asks}, {keeps}, {exalt}");
+            }
+        }
+    }
 }

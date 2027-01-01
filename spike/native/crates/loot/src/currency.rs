@@ -367,6 +367,28 @@ impl Currency {
         let key = [cat.as_str(), cat.kind().as_str()].into_iter().find(|k| self.rulers.contains_key(*k)).unwrap_or("all");
         self.starts_in.get(key).map_or([None; 5], |l| l.map(|t| t.map(|t| t.unit)))
     }
+    /// The same to keep: each price as it is today, none put in order, and none under the least that
+    /// can be read back. How many exalts or divines it is stays.
+    pub fn of_today(&self, rates: PerUnit) -> Currency {
+        let mut c = self.clone();
+        c.drop_old_units();
+        let mut units = std::mem::take(&mut c.starts_in);
+        for (k, l) in &mut units {
+            let Some(mut starts) = c.kept(k) else { continue };
+            for (i, t) in l.iter_mut().enumerate() {
+                let Some(t) = t else { continue };
+                t.chaos = t.now(rates).chaos.clamp(0.01, if k == "all" && i == 0 { 10.0 } else { 1e6 });
+                starts[i] = t.chaos;
+            }
+            if k == "all" {
+                (c.line, c.from) = (starts[0], [starts[1], starts[2], starts[3], starts[4]]);
+            } else {
+                c.rulers.insert(k.clone(), starts);
+            }
+        }
+        c.starts_in = units;
+        c
+    }
     /// What you set in exalts or divines at what those cost now. Without a rate it stays as it was.
     pub fn at_rates(&self, rates: PerUnit) -> Currency {
         let mut c = self.clone();

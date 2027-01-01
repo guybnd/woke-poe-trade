@@ -225,6 +225,23 @@ fn with_rates(r: &Row, eff: &Eff, rates: PerUnit) -> [Option<(Unit, f64)>; 2] {
     [(Unit::Exalt, rates.exalt), (Unit::Divine, rates.divine)].map(|(u, p)| p.filter(|p| *p > 0.0 && p.is_finite() && units.contains(&Some(u))).map(|p| (u, p)))
 }
 
+/// The steps as they were when an exalt and a divine cost this much less: `by` times today's.
+fn eff_then<'a>(eff: &Eff<'a>, by: [f64; 2]) -> Eff<'a> {
+    let mut e = eff.clone();
+    for (k, l) in &eff.c.starts_in {
+        for (i, t) in l.iter().enumerate() {
+            let Some(t) = t else { continue };
+            let by = by[(t.unit == Unit::Divine) as usize];
+            match (k.as_str(), i) {
+                ("all", 0) => (e.line, e.est_line) = (e.line / by, e.est_line / by),
+                ("all", i) => e.from[i - 1] /= by,
+                _ => if let Some(r) = e.rulers.get_mut(k) { r[i] /= by },
+            }
+        }
+    }
+    e
+}
+
 /// Puts the held price on rows that must not move yet (holdSteps).
 pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
     let empty = League::default();
@@ -241,6 +258,7 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
     let mut out = Output::default();
     let mut seen: std::collections::HashSet<Str> = Default::default();
     let mut result = Vec::with_capacity(rows.len());
+    let mut that_day: Option<([f64; 2], Eff)> = None;
     for mut it in rows {
         if !holdable(&it) {
             result.push(it);
@@ -252,8 +270,13 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
         seen.insert(key.clone());
         // With a step set in exalts: what one cost when this price was kept, and costs now.
         let rates = with_rates(&it, eff, x.rates);
-        for (unit, now) in rates.iter().flatten() {
-            n.rate(*unit).entry(key.clone()).or_insert(*now);
+        let units = eff.c.units_of(it.cat);
+        for (i, unit) in [Unit::Exalt, Unit::Divine].into_iter().enumerate() {
+            if !units.contains(&Some(unit)) {
+                if let Unit::Exalt = unit { &mut n.ex } else { &mut n.div }.as_mut().map(|m| m.shift_remove(&key));
+            } else if let Some((_, now)) = rates[i] {
+                n.rate(unit).entry(key.clone()).or_insert(now);
+            }
         }
         let at_now = |n: &mut League| for (unit, now) in rates.iter().flatten() {
             n.rate(*unit).insert(key.clone(), *now);
@@ -268,24 +291,35 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
         let stacks = |chaos: f64| eff.stacks(&Row { chaos: chaos * mult, ..it.clone() });
         // A step set in exalts moves with the exalt's price, and what is worth just enough with it. Held at
         // its old price it would be under a step that only followed the exalt.
-        let (a, b) = (stacks(was), stacks(live));
-        let far = |p: f64| libm::log(p / live).abs();
-        let moved = rates.iter().zip([&prev.ex, &prev.div]).filter_map(|(r, prev)| {
-            let (unit, now) = (*r)?;
-            let units = eff.c.units_of(it.cat);
-            (0..5).any(|i| units[i] == Some(unit) && a[i] != b[i]).then_some(was * now / get(prev, &key)?)
-        });
-        let with = moved.filter(|p| far(*p) < far(was)).min_by(|a, b| far(*a).total_cmp(&far(*b)));
-        if with.is_some() { at_now(&mut n) }
-        let was = with.unwrap_or(was);
+        // The step it had that day says which price keeps it there; one in chaos keeps its chaos.
         let one = |chaos: f64| one_step(&stacks(chaos));
+        let by = [(0, &prev.ex), (1, &prev.div)].map(|(i, prev)| rates[i].and_then(|(_, now)| Some(now / get(prev, &key)?)).unwrap_or(1.0));
+        let scale = if by == [1.0; 2] { 1.0 } else {
+            if !matches!(&that_day, Some((of, _)) if *of == by) { that_day = Some((by, eff_then(eff, by))); }
+            let then = &that_day.as_ref().unwrap().1;
+            let (had, now) = (one_step(&then.stacks(&Row { chaos: was * mult, ..it.clone() })) as usize, one(live) as usize);
+            let edge = if now > had { had } else { had.max(1) - 1 };
+            let by = match eff.c.units_of(it.cat)[edge] { Some(Unit::Exalt) => by[0], Some(Unit::Divine) => by[1], None => 1.0 };
+            // Never over a step in chaos on the way.
+            if one(was * by) as usize == had { by } else { 1.0 }
+        };
+        let was = was * scale;
+        let kept_at = |m: &Option<Nums>| get(m, &key).map(|v| v * scale);
+        if scale != 1.0 {
+            at_now(&mut n);
+            if !asks {
+                for (old, new) in [(&prev.k, &mut n.k), (&prev.kf, &mut n.kf)] {
+                    if let (Some(v), Some(new)) = (kept_at(old), new.as_mut()) { new.insert(key.clone(), v); }
+                }
+            }
+        }
         let (from, to) = (one(was), one(live));
         let row = |at: f64| (from != to).then(|| StepMove { key: key.clone(), name: it.name.clone(), cat: it.cat, was, live, from, to, at, doubt });
         if asks {
             let passes = x.review == Review::Drops && to > from && !doubt;
             if passes {
-                for (old, new) in [(&prev.k, &mut n.k), (&prev.kt, &mut n.kt), (&prev.kf, &mut n.kf)] {
-                    if let Some(v) = get(old, &key) {
+                for (old, new) in [(kept_at(&prev.k), &mut n.k), (get(&prev.kt, &key), &mut n.kt), (kept_at(&prev.kf), &mut n.kf)] {
+                    if let Some(v) = old {
                         new.as_mut().unwrap().insert(key.clone(), v);
                     }
                 }
@@ -298,8 +332,8 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
                 put(&mut n.h, 1.0);
                 let mut r = PriceReview { key: key.clone(), name: it.name.clone(), cat: it.cat, was, live, from, to, kept: false, kept_at: None, snoozed: None, doubt };
                 let mut held = Held { live, ..Held::default() };
-                let kept_from = get(&prev.kf, &key);
-                let kept = get(&prev.k, &key).filter(|k| one(*k) == to && kept_from.is_none_or(|f| one(f) == from));
+                let kept_from = kept_at(&prev.kf);
+                let kept = kept_at(&prev.k).filter(|k| one(*k) == to && kept_from.is_none_or(|f| one(f) == from));
                 if let Some(kept) = kept {
                     put(&mut n.k, kept);
                     r.kept = true;
