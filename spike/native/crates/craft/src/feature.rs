@@ -17,7 +17,7 @@ use crate::pool::{CraftMod, Essence, Gen, INFLUENCES};
 use crate::rail::{Place, place, places, rail_for, short_name, toggled};
 use crate::read::Base;
 use crate::rolls::rolls;
-use crate::rows::essences_for;
+use crate::rows::{essence_grid, essence_type, essences_for};
 use crate::runes::RuneGroup;
 use crate::setup::{CraftBase, CraftType, carry_mods};
 use crate::sim::{free_sockets, Extra, ForgeData, Pressed, Step, draw_reveal, press, press_essence, reforge, reveal, well_choices};
@@ -121,7 +121,7 @@ pub enum Do {
     /** One back or on. */ Step(i32),
     /** By its place in the rail. */ PickNth(usize),
     /** An orb at this grade; the one in hand again: let go. */ PickUp(Str),
-    /** The wheel over an icon of the rail: the next or the last of those under it. */ Grade(Str, bool),
+    /** The wheel over an icon of the rail: the next or the last of those under it. */ Grade(Str, bool), /** And over the essences': the next or the last rank of the one it's at. */ Rank(bool),
     LetGo, /** Off the mouse; it stays picked. */ Drop,
     Essence(Str, Gen), Emotion(Str, Option<Gen>), /** The essence that gives this row's mod. */ EssenceOf(String),
     Omen(&'static str),
@@ -154,6 +154,8 @@ pub struct Craft {
     omens: Vec<String>,
     held: bool,
     grade_of: HashMap<Str, Str>,
+    /// The essence last picked: what its icon in the rail is at.
+    essence_last: Option<(Str, Gen)>,
     view: View,
     folds: Folds,
     well: Option<WellDraw>,
@@ -204,7 +206,7 @@ impl Craft {
     pub fn with(seed: Option<u64>, keep: Duration) -> Craft {
         Craft {
             files: Files::None, wait: None, shown: false, game: Game::Poe1, why: None, steps: Steps::default(), bases: HashMap::new(), last_copy: String::new(), tag: (0, None), brings: None,
-            action: None, essence: None, omens: vec![], held: false, grade_of: HashMap::new(), view: View::Mods, folds: Folds::default(), well: None, divine: None, divine_with: None,
+            action: None, essence: None, omens: vec![], held: false, grade_of: HashMap::new(), essence_last: None, view: View::Mods, folds: Folds::default(), well: None, divine: None, divine_with: None,
             rev: 0, run: 0, bench: None, worth: Arc::default(), unit: PriceUnit::default(), rates: Rates::default(), set: Set::default(), rnd: seed.map_or_else(Rnd::new, Rnd), leave: None, owes_divine: false, unfold: false, keep,
         }
     }
@@ -400,10 +402,10 @@ impl Craft {
         self.held = true;
     }
     fn pick_essence(&mut self, e: Essence, cx: &mut Cx<Self>) {
-        // The same again: let go. An emotion's other side holds that side instead.
-        if self.essence.as_ref().is_some_and(|x| x.essence == e.essence && x.side == e.side) { self.essence = None; self.held = false; return }
+        // The same again: let go, or its work shows first when that is out of sight. An emotion's other side holds that side instead.
+        if self.view == View::Mods && self.essence.as_ref().is_some_and(|x| x.essence == e.essence && x.side == e.side) { self.essence = None; self.held = false; return }
         if self.pick().is_none_or(|p| p.action.family() != "essence") { self.omens.clear(); self.keep_pick(cx) }
-        self.folds.set(Fold::Part(Part::Essences), true);
+        if e.emotion.is_none() { self.essence_last = Some((e.essence.clone(), e.side)) }
         self.essence = Some(e);
         self.view = View::Mods;
         self.held = true;
@@ -534,7 +536,7 @@ impl Craft {
             base: &base, brings: &brings, special: kit.extras.special.as_ref(), implicits, chances,
             blood: kit.extras.forge.as_ref().map_or(&[], |f| f.blood(&base.pool.kind)),
             can_reset: item.rarity != Rarity::Unique || kit.white_base(&item).is_some(),
-            held: self.held, pick, grade_of: &|p| self.grade(p), omens_on: &self.omens, view: self.view, well: self.well.clone(), recipes,
+            held: self.held, pick, grade_of: &|p| self.grade(p), essence_last: self.essence_last.as_ref(), omens_on: &self.omens, view: self.view, well: self.well.clone(), recipes,
         });
         if std::mem::take(&mut self.unfold) { for p in bench.lit.iter().flat_map(Part::over) { self.folds.set(Fold::Part(p), true) } }
         self.owes_divine = self.divine.is_none() && (bench.stacked() || bench.view == View::Rolls);
@@ -597,6 +599,7 @@ impl Feature for Craft {
         self.empty();
         self.set.last = (None, None);
         self.grade_of.clear();
+        self.essence_last = None;
         self.reload(cx);
     }
     fn prices(&mut self, cx: &mut Cx<Self>) { self.price(cx) }
@@ -707,6 +710,19 @@ impl Craft {
                 let Some(next) = all.get(to) else { return false };
                 self.grade_of.insert(orb, next.id.clone());
                 if self.essence.is_none() && self.orb().is_some_and(|x| place(x) == p.id) { self.choose(&next.id, cx) }
+            }
+            Do::Rank(up) => {
+                let (Some(base), Some((now, _))) = (self.ctx(&i), self.bench.as_ref().and_then(|b| b.essence_now.clone())) else { return false };
+                let all: Vec<&Essence> = base.pool.essences.iter().collect();
+                let grid = essence_grid(&all, &base.pool.essences);
+                // A rank on the other side only has a row of its own there.
+                let kind = essence_type(&now.essence);
+                let of = |n: usize, g: Gen| grid.rows.iter().filter(|r| r.kind == kind && r.side == g).find_map(|r| r.cells[n]);
+                let ranks: Vec<&Essence> = (0..grid.heads.len()).filter_map(|n| of(n, now.side).or_else(|| of(n, now.side.other()))).collect();
+                let Some(at) = ranks.iter().position(|e| e.essence == now.essence) else { return false };
+                let Some(next) = ranks.get(if up { at + 1 } else { at.wrapping_sub(1) }).map(|e| (*e).clone()) else { return false };
+                self.essence_last = Some((next.essence.clone(), next.side));
+                if self.essence.as_ref().is_some_and(|e| e.emotion.is_none()) { self.essence = Some(next) }
             }
             Do::LetGo => self.let_go(cx),
             Do::Drop => if std::mem::take(&mut self.held) { } else { return false },
