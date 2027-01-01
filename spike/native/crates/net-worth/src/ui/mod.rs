@@ -112,7 +112,7 @@ impl NetWorthWindow {
         self.told = note.n;
         // Shut by now: the frame leaves it at the foot of the screen.
         let (n, f) = (note.n, self.feature.clone());
-        if note.sign_in { cx.emit(Say::Door(note.text.into(), "Sign in".into(), on(move |(), _: &mut Window, _: &mut App| f.act(Do::SignIn)))) }
+        if note.sign_in { cx.emit(Say::Door(note.text.into(), "Sign In".into(), on(move |(), _: &mut Window, _: &mut App| f.act(Do::SignIn)))) }
         else { cx.emit(Say::Note(note.text.into(), note.undo.then(|| on(move |(), _: &mut Window, _: &mut App| f.act(Do::Undo(n)))))) }
         let f = self.feature.clone();
         cx.spawn(async move |_, cx| { cx.background_executor().timer(NOTE).await; f.act(Do::NoteOver(n)) }).detach();
@@ -211,7 +211,7 @@ fn refresh(ui: &Ui, off: bool, says: Option<String>, label: impl Into<SharedStri
 
 impl Body for NetWorthWindow {
     const KIND: &'static str = KIND;
-    fn spec(poe2: bool) -> Spec { Spec { title: "Net worth", picture: Some(if poe2 { "/images/poe2/divine.png" } else { "/images/divine.png" }), width: 704., tall: Tall::Fits(0.85), least: (480., 260.) } }
+    fn spec(poe2: bool) -> Spec { Spec { title: "Net Worth", picture: Some(if poe2 { "/images/poe2/divine.png" } else { "/images/divine.png" }), width: 704., tall: Tall::Fits(0.85), least: (480., 260.) } }
     fn first(_: bool) -> Value { json!({ "wmFlags": ["invisible-on-blur"], "wmTitle": "Net worth", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "hotkey": null, "dockIcon": true }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let Some(ui) = self.ui(cx) else { return Head::default() };
@@ -229,7 +229,7 @@ impl Body for NetWorthWindow {
                 let st = s.sync.as_ref().map(|x| &x.status);
                 let cools = st.and_then(|x| x.next_sync_at).is_some_and(|n| n > ui.now);
                 let says = if cools { "Sync now waits 15 minutes after the last sync, to go easy on the trade site" } else { "Read your public tabs from the trade site now" };
-                all.push(refresh(&ui, busy || cools || asks || s.league.is_empty(), Some(says.into()), st.map_or("Sync now".into(), |x| x.button(ui.now)), || Do::ReadStash));
+                all.push(refresh(&ui, busy || cools || asks || s.league.is_empty(), Some(says.into()), st.map_or("Sync Now".into(), |x| x.button(ui.now)), || Do::ReadStash));
                 if s.sync.as_ref().is_some_and(|x| x.can_pick()) { all.push(icon_button("choose-tabs", '\u{f5fd}', "Choose which tabs count").on_click(ui.click(|v, _, _| v.two.tabs.toggle())).into_any_element()) }
             }
             View::Listed => all.push(refresh(&ui, busy || asks || s.league.is_empty(), Some("Read your Faustus listings: one trade search".into()), "Refresh", || Do::ReadListed)),
@@ -342,8 +342,8 @@ impl NetWorthWindow {
             _ if s.worth.is_none() && s.reader.running => one(parts::progress("Reading your tabs", s.reader.progress.as_ref().map(|p| (p.done, p.total)), None, false)),
             _ if asks => one(parts::sign_in(ui, "Sign in to pathofexile.com to see what your stash is worth.")),
             _ if s.worth.is_none() && s.reader.last_read_at.is_none() => one(empty_with(Some(sign('\u{f24e}')), "Stash not read yet", vec![
-                button("read-now").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Read my stash now").on_click(ui.tells(|| Do::ReadStash)).into_any_element(),
-                button("choose").gap(px(5.)).child(icon('\u{f5fd}', XS)).child("Choose tabs").on_click(ui.tells(|| Do::Tabs(PickDo::Open))).into_any_element(),
+                button("read-now").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Read My Stash Now").on_click(ui.tells(|| Do::ReadStash)).into_any_element(),
+                button("choose").gap(px(5.)).child(icon('\u{f5fd}', XS)).child("Choose Tabs").on_click(ui.tells(|| Do::Tabs(PickDo::Open))).into_any_element(),
             ])),
             _ if s.worth.is_none() => one(empty_with(Some(sign('\u{f252}')), "Waiting for poe.ninja prices…", vec![])),
             _ => hold::draw(self, ui, w, cx),

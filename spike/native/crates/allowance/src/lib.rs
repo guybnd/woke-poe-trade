@@ -312,7 +312,7 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
     }).collect();
     let acts = (sync.is_some() && (synced || paused > 0.) && !in_tip).then(|| {
         let row = div().mt(px(2.)).flex().items_center().gap(px(6.));
-        if paused <= 0. { return row.child(pause("pause-sync", "Pause sync 1 h", 60, cx)) }
+        if paused <= 0. { return row.child(pause("pause-sync", "Pause Sync 1 h", 60, cx)) }
         row.child(div().text_color(DIM).child(format!("Stash sync paused for {}", wait_label(paused)))).child(pause("resume-sync", "Resume", 0, cx))
     });
     let left: Vec<_> = client.map(Client::rules).into_iter().flatten().filter_map(|(label, rules, waiting)| {
@@ -351,7 +351,7 @@ pub fn why<T: Metered>(meter: &Meter, client: Option<&Client>, cx: &mut Context<
     let paused = sync.is_some_and(|s| s.paused_for > 0.);
     Some(div().flex().flex_wrap().items_center().gap(px(6.)).child(line)
         .when(paused, |d| d.child(div().text_color(DIM).child("Stash sync paused.")))
-        .when(sync.is_some() && !paused && synced > 0, |d| d.child(pause("pause-why", "Pause sync 1 h", 60, cx))))
+        .when(sync.is_some() && !paused && synced > 0, |d| d.child(pause("pause-why", "Pause Sync 1 h", 60, cx))))
 }
 
 // For the tests of the windows that have one.

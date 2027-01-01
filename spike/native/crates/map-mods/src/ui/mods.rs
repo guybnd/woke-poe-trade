@@ -89,7 +89,7 @@ impl MapModsWindow {
             all.sort_by(|a, b| worth[b.as_str()].total_cmp(&worth[a.as_str()]));
             self.wantable = all.iter().filter(|m| ratings.get(m).is_none() && bonus::wants(&of[*m], by)).cloned().collect();
         }
-        let kind = |m: &str| match mode { Mode::Heist => "Contract mod", Mode::Charts => "Chart mod", Mode::Maps if b.lists.t17.contains(m) => "T17 map mod", Mode::Maps => "Map mod" };
+        let kind = |m: &str| match mode { Mode::Heist => "Contract Mod", Mode::Charts => "Chart Mod", Mode::Maps if b.lists.t17.contains(m) => "T17 Map Mod", Mode::Maps => "Map Mod" };
         let mods = all.into_iter().map(|m| {
             let from = of.get(&m).filter(|f| !f.is_empty());
             let adds = from.and_then(|f| RowBonus::new(f));
@@ -213,23 +213,23 @@ impl MapModsWindow {
         let (families, ratings) = (&mods.waystone.mods, &n.own.set.poe2.waystone.ratings);
         self.fresh(n, tab, ratings, cx, |this, v| this.two_rows(families, ratings, &s, v));
         let filters = self.filters(families.iter().filter(|m| ratings.get(m.key()).is_some()).count(), &s, &[]);
-        let top = tools().child(self.finder("Find a waystone mod".into(), filters, w, cx)).child(self.presets(n, &WAYSTONE_PRESETS, list, ratings, None, cx));
+        let top = tools().child(self.finder("Find a Waystone Mod".into(), filters, w, cx)).child(self.presets(n, &WAYSTONE_PRESETS, list, ratings, None, cx));
         let head = heads(Reward::ALL.iter().map(|r| div().id(r.key()).flex().flex_none().justify_end().w(px(COLUMN)).child(reward_pic(*r).draw(14.)).tooltip(tip(r.word())).into_any_element()).collect());
         col.child(top).child(head.pr(px(PAD) + self.rows.bar())).child(self.listed(n, tab, cx)).into_any_element()
     }
     fn sorting(&self, n: &Now, b: &One, t17: bool, cx: &mut Context<Self>) -> Div {
         let me = cx.weak_entity();
-        let all = std::iter::once((None, "Rated first".into())).chain(SORTS.iter().map(|b| (Some(*b), b.label().into()))).collect();
+        let all = std::iter::once((None, "Rated First".into())).chain(SORTS.iter().map(|b| (Some(*b), b.label().into()))).collect();
         let sort = choose("sort", &self.sort, all, &self.at.popups, on(move |to: Option<Bonus>, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.sort = to; cx.notify() }); }));
         let row = div().flex().w_full().items_center().gap(px(8.)).body(SM).text_color(DIM).child("Sort").child(sort.tooltip(tip("Order the list by what each mod adds to a map")));
         let row = row.when(b.bonuses.is_none(), |d| {
             let tell = n.tell.clone();
-            d.child(pill("no-rewards", Some(WARN)).child(warn()).child("No reward numbers").tooltip(tip("The file with what each mod adds to a map didn't load"))).child(small("read-again", Some('\u{f01e}'), "Try again", false).on_click(move |_, _, _| tell(Do::Again)))
+            d.child(pill("no-rewards", Some(WARN)).child(warn()).child("No reward numbers").tooltip(tip("The file with what each mod adds to a map didn't load"))).child(small("read-again", Some('\u{f01e}'), "Try Again", false).on_click(move |_, _, _| tell(Do::Again)))
         });
         let tell = n.tell.clone();
-        let row = row.child(toggle("t17-mods", t17, "T17 mods", on(move |on: bool, _: &mut Window, _: &mut App| tell(Do::HideT17(!on))))).child(div().flex_1());
+        let row = row.child(toggle("t17-mods", t17, "T17 Mods", on(move |on: bool, _: &mut Window, _: &mut App| tell(Do::HideT17(!on))))).child(div().flex_1());
         let Some(by) = self.sort.filter(|_| !self.wantable.is_empty()) else { return row };
-        row.child(small("want-all", Some('\u{f00c}'), format!("Rate all {} with {} Good", self.wantable.len(), by.label().to_lowercase()), false).tooltip(tip(WANT_ALL)).on_click(cx.listener(|this, _, _, cx| {
+        row.child(small("want-all", Some('\u{f00c}'), format!("Rate All {} with {} Good", self.wantable.len(), by.label().to_lowercase()), false).tooltip(tip(WANT_ALL)).on_click(cx.listener(|this, _, _, cx| {
             if let Some(n) = this.now() { this.sort_after(&n.own); (n.tell)(Do::Rate(List::Maps, this.wantable.clone(), Rating::Good)) }
             cx.notify();
         })))
@@ -249,13 +249,13 @@ impl MapModsWindow {
         self.fresh(n, Tab::Juice, &Ratings::default(), cx, |_, _| {
             let (tablet, waystone) = juice::mods(goal, data);
             let head = |what: &str, n: usize| Row::Head(format!("{what} · {n}").into(), DIM);
-            let mut rows = vec![head("Tablet mods", tablet.len())];
+            let mut rows = vec![head("Tablet Mods", tablet.len())];
             rows.extend(tablet.iter().map(|m| Row::Mod(Box::new(Mod {
                 key: m.key().into(), name: Some(juice::name(m).into()), text: juice::tablet_line(m).into(), tag: Some((if m.prefix() { "Prefix" } else { "Suffix" }.into(), FAINT, false)), tip: tablet_tip(m), rating: set.tablet.ratings.get(m.key()).unwrap_or_default(),
                 cells: vec![], found: None, tablets: Some(m.tablets.iter().flatten().map(|t| t.clone().into()).collect()), rewards: vec![], second: false,
             }))));
             if tablet.is_empty() { rows.push(Row::Words("No tablet mods".into())) }
-            if !waystone.is_empty() { rows.push(head("Waystone mods", waystone.len())) }
+            if !waystone.is_empty() { rows.push(head("Waystone Mods", waystone.len())) }
             rows.extend(waystone.iter().map(|m| Row::Mod(Box::new(Mod {
                 key: m.key().into(), name: None, text: juice::waystone_line(m).into(), tag: m.desecrated().then(|| ("Desecrated".into(), FAINT, false)), tip: waystone_tip(m), rating: set.waystone.ratings.get(m.key()).unwrap_or_default(),
                 cells: vec![], found: None, tablets: None, rewards: goal.reward.map(|r| (r, r.from(m))).into_iter().collect(), second: true,
@@ -299,7 +299,7 @@ impl MapModsWindow {
             by_rating(mods, |m| this.order.get(m).unwrap_or_default(), usize::MAX)
         });
         let filters = vec![(Filter::All, "All".into()), (Filter::Down, "Downsides".into()), (Filter::Up, "Upsides".into()), (Filter::Rated, format!("Rated {rated}").into())];
-        col.child(tools().child(self.finder("Find a remnant mod".into(), filters, w, cx))).child(self.listed(n, Tab::Expedition, cx)).into_any_element()
+        col.child(tools().child(self.finder("Find a Remnant Mod".into(), filters, w, cx))).child(self.listed(n, Tab::Expedition, cx)).into_any_element()
     }
     /// What a Logbook and the Sagas do, and the mods an island can have.
     pub(super) fn expedition_side(&self, n: &Now) -> AnyElement {
@@ -311,7 +311,7 @@ impl MapModsWindow {
         let island = n.s.book.as_ref().and_then(|b| b.two()).and_then(|b| b.remnants.as_ref()).map(|r| {
             // The bosses' lines never roll: the Sagas have them.
             let all: Vec<_> = r.island.iter().filter(|m| m.boss.is_none()).collect();
-            part(false).gap(px(4.)).child(group(format!("Island mods · {}", all.len())))
+            part(false).gap(px(4.)).child(group(format!("Island Mods · {}", all.len())))
                 .children(all.into_iter().enumerate().map(|(i, m)| small().id(("island", i)).py(px(1.)).border_t_1().border_color(LINE_SOFT).child(m.lines.join(", ")).tooltip(woke_panel::mod_tip("Logbook island mod", &m.lines.join("\n"), Vec::<SharedString>::new()))))
         });
         div().flex().flex_col().child(logbooks).child(sagas).children(island).into_any_element()

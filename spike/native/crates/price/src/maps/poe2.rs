@@ -200,7 +200,7 @@ pub fn read<'a>(text: &str, data: &'a WaystoneMods, set: &Poe2) -> Option<Read<'
 pub fn waystone(text: &str, data: &WaystoneMods, set: &MapMods) -> Option<Facts> {
     if !set.strip_on_price_check { return None }
     let r = read(text, data, &set.poe2)?;
-    let head = if r.tab == Tab::Waystone { "Waystone mod" } else { "Tablet mod" };
+    let head = if r.tab == Tab::Waystone { "Waystone Mod" } else { "Tablet Mod" };
     let rows = r.mods.into_iter().filter(|m| m.2 != Rating::Ok).filter_map(|(line, m, rating)| {
         Some(Row { key: m?.lines[0].clone(), tip: line.clone(), text: line.replace('\n', " "), rating, head })
     }).collect();
@@ -235,14 +235,14 @@ pub fn expedition(ref_name: &str, data: &Remnants, set: &MapMods) -> Option<Fact
     let mut rows: Vec<Row> = data.remnant.iter().filter_map(|m| {
         let key = m.lines.join("\n");
         let rating = ratings.get(&key).filter(|r| *r < Rating::Good)?;
-        Some(Row { text: m.lines.join(", "), tip: key.clone(), key, rating, head: if m.kind == "S" { "Remnant upside" } else { "Remnant downside" } })
+        Some(Row { text: m.lines.join(", "), tip: key.clone(), key, rating, head: if m.kind == "S" { "Remnant Upside" } else { "Remnant Downside" } })
     }).collect();
     rows.sort_by_key(|r| r.rating);
     Some(Facts {
         tab: Tab::Expedition, badge: if saga.is_some() { "Saga" } else { "Logbook" }, verdict: None,
         headline: saga.unwrap_or_else(|| "Reveals an Ocean Biome with at least one Grand Expedition".into()),
         side: Side::None, meets: [None; 4],
-        note: Some(if rows.is_empty() { "Mark the remnant mods your build can't take in Map mods, Expedition tab, and they show here." } else { "Remnants to watch for:" }),
+        note: Some(if rows.is_empty() { "Mark the remnant mods your build can't take in Map Mods, Expedition tab, and they show here." } else { "Remnants to watch for:" }),
         rows,
     })
 }

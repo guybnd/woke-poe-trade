@@ -48,9 +48,9 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, _: &mut Window, _: &mut Context<Net
         let names = names.clone();
         chip_button(id, lit).child(text).tooltip(tip(says)).on_click(ui.click(move |v, _, _| v.two.tabs.ticks = names.iter().map(|n| (n.clone(), to(n))).collect())).into_any_element()
     };
-    let mut chips = vec![set("tabs-all", "All", "Select every tab", |_| true)];
-    if tabs.iter().any(|t| is_dump(&t.name)) { chips.push(set("tabs-plain", "Without dump tabs", "Every tab but those called dump and those whose name puts one price on all in them", |n| !is_dump(n))) }
-    chips.push(set("tabs-none", "None", "Deselect every tab", |_| false));
+    let mut chips = vec![set("tabs-all", "All", "Select Every Tab", |_| true)];
+    if tabs.iter().any(|t| is_dump(&t.name)) { chips.push(set("tabs-plain", "Without Dump Tabs", "Every tab but those called dump and those whose name puts one price on all in them", |n| !is_dump(n))) }
+    chips.push(set("tabs-none", "None", "Deselect Every Tab", |_| false));
 
     let list = div().id("tab-list").flex().flex_col().flex_1().min_h(px(120.)).max_h(px(400.)).overflow_y_scroll().border_1().border_color(LINE).rounded(px(2.)).children(tabs.iter().map(|t| line(ui, t, pick.on(t), worth.get(t.name.as_str()).copied())));
     let take = {
@@ -59,17 +59,17 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, _: &mut Window, _: &mut Context<Net
         ui.click(move |v, _, _| { f.act(Do::CountTabs(to.clone(), None)); v.two.tabs.shut(); })
     };
     let off = count == 0;
-    let main = button("count-tabs").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Count these tabs").when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(take));
+    let main = button("count-tabs").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Count These Tabs").when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(take));
     let cancel = (!must).then(|| button("tabs-cancel").child("Cancel").on_click(ui.click(|v, _, _| { v.two.tabs.shut(); })));
     let st = &sync.status;
     let mut all = vec![];
     if st.running { all.push(progress(st.words(), st.progress.map(|p| (p.done, p.total)), st.resumes(ui.now), true).into_any_element()) }
     all.push(div().flex().flex_col().flex_auto().min_h_0().gap(px(8.)).px(px(PAD)).py(px(8.))
-        .child(caps("Tabs to count"))
+        .child(caps("Tabs to Count"))
         .child(div().flex().flex_wrap().gap(px(4.)).children(chips)).child(list)
         .child(div().flex().items_center().justify_between().gap(px(8.)).child(div().placed("tabs-sum").flex().items_center().body(SM).text_color(DIM).child(format!("{count} of {}", many(tabs.len(), "tab", "tabs"))).when(!worth.is_empty(), |d| d.child("\u{a0}·\u{a0}").child(ui.sum(sum, 13.))))
             .child(div().flex().gap(px(6.)).children(cancel).child(main))).into_any_element());
-    v.foot = Some(Foot::new(vec![cue("cue-tabs", '\u{f0ac}', many(tabs.len(), "public tab", "public tabs"), "Only public tabs are read: the trade site never shows private ones. To see a tab here, make it public in its tab settings.", None)], read_age(ui, "Public tabs", st.read_at, st.running)));
+    v.foot = Some(Foot::new(vec![cue("cue-tabs", '\u{f0ac}', many(tabs.len(), "public tab", "public tabs"), "Only public tabs are read: the trade site never shows private ones. To see a tab here, make it public in its tab settings.", None)], read_age(ui, "Public Tabs", st.read_at, st.running)));
     all
 }
 fn line(ui: &Ui, t: &StashTab, lit: bool, worth: Option<f64>) -> AnyElement {
@@ -91,6 +91,6 @@ fn line(ui: &Ui, t: &StashTab, lit: bool, worth: Option<f64>) -> AnyElement {
 pub fn leave_out(ui: &Ui, tab: &str) -> Option<AnyElement> {
     if !ui.s.sync.as_ref().is_some_and(|x| x.can_pick()) { return None }
     let name = tab.to_string();
-    Some(button("leave-tab").flex_none().gap(px(5.)).child(icon('\u{f05e}', XS)).child("Leave this tab out").tooltip(tip(format!("“{name}” stops counting: in your total, in Listed and as stale")))
+    Some(button("leave-tab").flex_none().gap(px(5.)).child(icon('\u{f05e}', XS)).child("Leave This Tab Out").tooltip(tip(format!("“{name}” stops counting: in your total, in Listed and as stale")))
         .on_click(ui.tells(move || Do::CountTab { name: name.clone(), on: false })).into_any_element())
 }

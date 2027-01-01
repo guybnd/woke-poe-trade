@@ -29,5 +29,5 @@ pub fn off_hand(poe2: bool, key: &str) -> &'static str {
 }
 /// (bit, name, picture) of each defence.
 pub fn defences(poe2: bool) -> [(u8, &'static str, &'static str); 3] {
-    if poe2 { [(1, "Armour", "Rusted Cuirass"), (2, "Evasion", "Leather Vest"), (4, "Energy shield", "Tattered Robe")] } else { [(1, "Armour", "Plate Vest"), (2, "Evasion", "Shabby Jerkin"), (4, "Energy shield", "Simple Robe")] }
+    if poe2 { [(1, "Armour", "Rusted Cuirass"), (2, "Evasion", "Leather Vest"), (4, "Energy Shield", "Tattered Robe")] } else { [(1, "Armour", "Plate Vest"), (2, "Evasion", "Shabby Jerkin"), (4, "Energy Shield", "Simple Robe")] }
 }

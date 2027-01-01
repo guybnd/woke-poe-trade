@@ -137,7 +137,7 @@ pub struct List {
 
 const FAMILY_ROWS: usize = 6;
 const FOUL_ROWS: usize = 3;
-const ALSO: &str = "Also drops";
+const ALSO: &str = "Also Drops";
 /// A unique's own groups: they open or fold as the player last left them.
 pub const KEPT_FOLDS: [&str; 5] = ["versions", "foulborn", "vestigial", "vestigial-from", "chance-it"];
 
@@ -290,7 +290,7 @@ impl Ask<'_> {
             return None;
         }
         let prices: Vec<f64> = g.query.iter().filter_map(|id| self.chaos_of(&*self.by_id(id)?)).collect();
-        Some(self.sum("Full set", prices.iter().sum(), g.query.len() - prices.len(), g.query.len(), None))
+        Some(self.sum("Full Set", prices.iter().sum(), g.query.len() - prices.len(), g.query.len(), None))
     }
     fn sum(&self, label: &'static str, chaos: f64, missing: usize, count: usize, makes: Option<f64>) -> SumLine {
         let none = missing == count;
@@ -396,7 +396,7 @@ impl Ask<'_> {
             let row = self.row(info, price, false, format!("card:{}", c.card));
             Some(Row { qty: Some(c.stack), gives: Some(c.gives).filter(|g| *g > 1.0), tag: c.corrupted.then(|| "corrupted".into()), ..row })
         }).collect();
-        (!rows.is_empty()).then(|| Section::new("cards", "Related cards", rows))
+        (!rows.is_empty()).then(|| Section::new("cards", "Related Cards", rows))
     }
 
     /// What a card's full stack gives, against the stack's price.
@@ -437,7 +437,7 @@ impl Ask<'_> {
             let about = if approx.is_some() { "~" } else { "" };
             format!("{about}{}{}", if gain < 0.0 { '−' } else { '+' }, with_unit(&self.rates.auto_currency(&[gain.abs()])))
         });
-        Some(Section { sum: Some(sum), ..Section::new("reward", "Full stack", rows) })
+        Some(Section { sum: Some(sum), ..Section::new("reward", "Full Stack", rows) })
     }
 
     /// A card's reward in chaos, and why it's an estimate when it is one.
@@ -525,7 +525,7 @@ impl Ask<'_> {
         // Nothing turns a magic jewel into one: the priciest few.
         let jewel = matches!(item.category, Some(ItemCategory::Jewel | ItemCategory::AbyssJewel | ItemCategory::ClusterJewel));
         let note = Some(note.join(" ")).filter(|n| !n.is_empty());
-        let title = match self.bases { [] => format!("Uniques on {}", item.info.name), [one] => format!("Uniques on {one}"), _ => "Unique tablets".into() };
+        let title = match self.bases { [] => format!("Uniques on {}", item.info.name), [one] => format!("Uniques on {one}"), _ => "Unique Tablets".into() };
         Some(Section { cap: (!normal && jewel).then_some(5), note, ..Section::new("chance", title, rows) })
     }
 
@@ -574,7 +574,7 @@ impl Ask<'_> {
                 "ITEM::Expedition Logbook" => Some("Expedition"),
                 _ => None,
             });
-            Some(Section { sum: self.set_sum(g), ..Section::new(format!("from:{i}"), title.unwrap_or("Drops from"), rows) })
+            Some(Section { sum: self.set_sum(g), ..Section::new(format!("from:{i}"), title.unwrap_or("Drops From"), rows) })
         }).collect()
     }
 
@@ -623,10 +623,10 @@ impl Ask<'_> {
         let mut out = vec![];
         let entry = f.entry.as_deref().unwrap_or_default();
         let cost = entry.iter().try_fold(0., |sum, e| Some(sum + boss2::price(self.book, &e.name)? * e.qty));
-        let label = match entry { [e] if e.qty == 1. => None, [e] => Some(format!("{} of it, one fight", js::num(e.qty))), l if l.iter().all(|e| e.name.ends_with(" Fragment")) => Some("One of each fragment".into()), _ => Some("One of each".into()) };
+        let label = match entry { [e] if e.qty == 1. => None, [e] => Some(format!("{} of it, one fight", js::num(e.qty))), l if l.iter().all(|e| e.name.ends_with(" Fragment")) => Some("One of Each Fragment".into()), _ => Some("One of Each".into()) };
         out.extend(label.zip(cost).map(|(label, c)| Total { label, value: text(c), tip: None }));
         let loot = f.loot(|n| boss2::price(self.book, n));
-        if loot.chaos > 0. { out.push(Total { label: "Average loot per kill".into(), value: text(loot.chaos), tip: Some(boss2::estimate(&f.basis(), &loot.uncounted, &loot.unpriced)) }) }
+        if loot.chaos > 0. { out.push(Total { label: "Average Loot per Kill".into(), value: text(loot.chaos), tip: Some(boss2::estimate(&f.basis(), &loot.uncounted, &loot.unpriced)) }) }
         out
     }
 
@@ -943,7 +943,7 @@ mod tests {
     fn a_card_says_what_its_stack_gives() {
         let s = shop(Game::Poe1, &[("Currency", "Divine Orb", None, 200.0), ("DivinationCard", "The Doctor", None, 1000.0), ("UniqueAccessory", "Headhunter", Some("Leather Belt"), 10000.0)]);
         let l = s.list(&s.item(Namespace::DivinationCard, "The Doctor"));
-        let r = section(&l, "Full stack");
+        let r = section(&l, "Full Stack");
         assert_eq!((r.rows[0].qty, r.rows[1].info.name.as_str()), (Some(8.0), "Headhunter"));
         assert_eq!(r.sum.as_ref().unwrap().gain.as_deref(), Some("+10 div"));
         assert!(!titles(&l).contains(&"The Doctor gives"));
@@ -981,7 +981,7 @@ mod tests {
         let d = section(&l, "Drops from The Arbiter of Ash");
         assert_eq!(d.rows.iter().take(2).map(|r| (r.info.ref_name.as_str(), r.tag.as_deref())).collect::<Vec<_>>(), [("Arbiter's Ignition", Some("6%")), ("Morior Invictus", Some("41%"))]);
         // 41% of 100 and 6% of 1,000.
-        assert_eq!(d.totals.iter().map(|t| (t.label.as_str(), t.value.as_str())).collect::<Vec<_>>(), [("One of each fragment", "45 ex"), ("Average loot per kill", "51 ex")]);
+        assert_eq!(d.totals.iter().map(|t| (t.label.as_str(), t.value.as_str())).collect::<Vec<_>>(), [("One of Each Fragment", "45 ex"), ("Average Loot per Kill", "51 ex")]);
         assert!(d.totals[1].tip.as_ref().unwrap().contains("Left out, no price"));
         assert!(titles(&l).contains(&"Crisis fragments"));
 

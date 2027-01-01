@@ -18,7 +18,7 @@ pub fn sign(s: char) -> AnyElement { icon(s, px(18.)).text_color(FAINT).into_any
 /// A search that leaves nothing (WNoMatch). `more`: why some things have no row at all.
 pub fn no_match(typed: &str, more: Option<&str>, clear: On<()>) -> Div {
     let text = format!("Nothing matches \"{}\"{}", typed.trim(), more.map_or(String::new(), |m| format!(". {m}")));
-    empty_with(Some(sign('\u{f002}')), text, vec![button("clear-search").child("Clear search").on_click(move |_, w, cx| clear((), w, cx)).into_any_element()])
+    empty_with(Some(sign('\u{f002}')), text, vec![button("clear-search").child("Clear Search").on_click(move |_, w, cx| clear((), w, cx)).into_any_element()])
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

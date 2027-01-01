@@ -128,7 +128,7 @@ pub fn all_loot(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
     let fold = p.filter.clone();
     let filter = p.filter.clone();
     let row = div().flex().flex_wrap().items_center().gap(px(10.))
-        .child(div().placed("all").folds(is_open).relative().child(crate::tour::mark("all-open")).flex().flex_none().items_center().gap(px(6.)).cursor_pointer().child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)).text_color(DIM)).child(div().body(MD).bold().text_color(FG).child("All loot"))
+        .child(div().placed("all").folds(is_open).relative().child(crate::tour::mark("all-open")).flex().flex_none().items_center().gap(px(6.)).cursor_pointer().child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)).text_color(DIM)).child(div().body(MD).bold().text_color(FG).child("All Loot"))
             .reach().tooltip(tip(title)).on_click(move |_, _, cx| fold.update(cx, |f, cx| f.fold("all-loot", cx))))
         .child(strictness(p, true, window, cx)).child(div().flex_1())
         .child(icon_button("palette", '\u{f53f}', if vivid { "Palette: Colourful. Each section its own colours and map icon colour" } else { "Palette: Classic. Each step has one look and one map icon; a section only colours the edge" })

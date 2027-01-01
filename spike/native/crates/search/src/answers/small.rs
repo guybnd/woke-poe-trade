@@ -20,7 +20,7 @@ const TRICKS: [(&str, &str); 14] = [
     ("Ctrl + Click a mod", "Price check: search only that mod"),
     ("Alt + Click a mod", "Price check: leave it out"),
     ("Right-click a mod", "Price check: search only it, leave it out, always select it"),
-    ("Click a dashed number", "Your own price or count (Net worth, decks)"),
+    ("Click a dashed number", "Your own price or count (Net Worth, decks)"),
     ("Wheel over a number", "Step it up or down"),
     ("Double-click a title", "Minimize, or back to its size"),
     ("Right-click a dock icon", "Its menu"),
@@ -35,10 +35,10 @@ pub fn keys(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if !["keys", "hotkeys", "shortcuts", "keyboard shortcuts", "tips", "mouse", "key list"].contains(&plain(typed).as_str()) { return vec![] }
     let set = ask.settings.keys_set();
     let sub = format!("{} hotkeys set · {} mouse tricks", set.len(), TRICKS.len());
-    vec![Card::new("keys", "Answer", "Keys and mouse", sub, "fas fa-keyboard")
-        .sections((!set.is_empty()).then(|| Section::rows(set.into_iter().map(|(l, k)| Row::new(l).value(k)).collect()).label("Your hotkeys")))
-        .section(Section::rows(TRICKS.iter().map(|t| Row::new(t.0).value(t.1)).collect()).label("Mouse and keys"))
-        .action(Action::search("Change hotkeys", "hotkeys settings"))]
+    vec![Card::new("keys", "Answer", "Keys and Mouse", sub, "fas fa-keyboard")
+        .sections((!set.is_empty()).then(|| Section::rows(set.into_iter().map(|(l, k)| Row::new(l).value(k)).collect()).label("Your Hotkeys")))
+        .section(Section::rows(TRICKS.iter().map(|t| Row::new(t.0).value(t.1)).collect()).label("Mouse and Keys"))
+        .action(Action::search("Change Hotkeys", "hotkeys settings"))]
 }
 
 /// `Hint(title)`: words about it, not a search. `Of(id, tool)`: only while that kind of answer is
@@ -51,7 +51,7 @@ type Example = (&'static str, &'static str, &'static str, Try);
 const EXAMPLES1: [Example; 21] = [
     ("mageblood", "Price per flask count; 24h and 7d change", "fa-coins", Says),
     ("the doctor", "8-card set price vs Headhunter", "fa-layer-group", Says),
-    ("1 mirror in div", "Value in divines", "fa-calculator", Live),
+    ("1 mirror in div", "Value in Divines", "fa-calculator", Live),
     ("2 div + 30c", "Sums with currency at poe.ninja prices", "fa-calculator", Live),
     ("dunes map", "Its divination cards, odds and value", "fa-map", Says),
     ("valdo headhunter", "Valdo maps with that reward, priced", "fa-box-open", Says),
@@ -62,18 +62,18 @@ const EXAMPLES1: [Example; 21] = [
     ("herald of ash", "Quest reward and vendors, by class", "fa-gem", Says),
     ("item rarity", "Every unique with that mod, priced", "fa-list", Says),
     ("resolute technique", "Keystone stats; uniques that grant it", "fa-dharmachakra", Says),
-    ("lord of drought", "Cluster jewel notable stats", "fa-circle-nodes", Says),
+    ("lord of drought", "Cluster Jewel Notable Stats", "fa-circle-nodes", Says),
     ("the coast", "Act, area level, waypoint, next zones", "fa-map-location-dot", Says),
     ("soul of lunaris", "Pantheon powers; maps for the upgrade souls", "fa-sun", Says),
     ("lab reset", "Time to the lab layout reset", "fa-hourglass-half", Says),
     ("market", "Opens Market", "fa-chart-line", Says),
     ("keys", "Every hotkey you have set and every mouse trick", "fa-keyboard", Says),
-    ("a saved name or folder", "Your regexes, trade searches, PoB builds, atlas strategies", "fa-bookmark", Hint("Find your saved items")),
-    ("any words", "poewiki and poedb search", "fa-book", Hint("Search the web")),
+    ("a saved name or folder", "Your regexes, trade searches, PoB Builds, atlas strategies", "fa-bookmark", Hint("Find your saved items")),
+    ("any words", "poewiki and poedb search", "fa-book", Hint("Search the Web")),
 ];
 const EXAMPLES2: [Example; 18] = [
     ("headhunter", "poe.ninja price, mods and where it drops", "fa-coins", Part("boss-drops", "poe.ninja price and mods")),
-    ("1 div in ex", "Value in exalts", "fa-calculator", Live),
+    ("1 div in ex", "Value in Exalts", "fa-calculator", Live),
     ("2 div + 30 ex", "Sums with currency at poe.ninja prices", "fa-calculator", Live),
     ("burial bog", "Its boss and your runs this league", "fa-map", Part("ran", "Its boss and what it says")),
     ("waystone mods more rarity", "Waystone mods that add rarity, best first", "fa-scroll", Says),
@@ -88,8 +88,8 @@ const EXAMPLES2: [Example; 18] = [
     ("death", "Your last death and the waystone's mods", "fa-skull-crossbones", Of("death-recap", "woke-session-analytics")),
     ("league", "Which day of the league it is", "fa-calendar-day", Says),
     ("keys", "Every hotkey you have set and every mouse trick", "fa-keyboard", Says),
-    ("a saved name or folder", "Your regexes, trade searches and PoB builds", "fa-bookmark", Hint("Find your saved items")),
-    ("any words", "poe2wiki and poe2db search", "fa-book", Hint("Search the web")),
+    ("a saved name or folder", "Your regexes, trade searches and PoB Builds", "fa-bookmark", Hint("Find your saved items")),
+    ("any words", "poe2wiki and poe2db search", "fa-book", Hint("Search the Web")),
 ];
 pub fn examples(w: &World, ask: &Ask) -> Vec<Card> {
     let list: &[Example] = if ask.cx.poe2 { &EXAMPLES2 } else { &EXAMPLES1 };
@@ -99,7 +99,7 @@ pub fn examples(w: &World, ask: &Ask) -> Vec<Card> {
         let shows = match how { Part(id, less) if !has(id) => less, _ => shows };
         let live = matches!(how, Live).then(|| sums::calc(w, q, ask).into_iter().chain(sums::currency(w, q, ask)).next().map(|c| c.name)).flatten();
         let (title, button, search) = if let Hint(title) = how { (title.to_string(), "Type anything".into(), "") } else { (format!("Try \"{q}\""), format!("Search \"{q}\""), *q) };
-        Card::new(format!("example:{q}"), "Things to try", *q, live.unwrap_or(shows.to_string()), format!("fas {icon}")).title(title).section(Section::line(*shows)).action(Action::search(button, search))
+        Card::new(format!("example:{q}"), "Things to Try", *q, live.unwrap_or(shows.to_string()), format!("fas {icon}")).title(title).section(Section::line(*shows)).action(Action::search(button, search))
     }).collect()
 }
 /// What the empty box says, another one each time it opens.

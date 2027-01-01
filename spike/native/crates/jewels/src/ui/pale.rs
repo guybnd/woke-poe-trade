@@ -43,7 +43,7 @@ impl JewelWindow {
     pub(super) fn pale(&mut self, u: &U, w: &mut Window, cx: &mut Context<Self>) -> Part {
         let own = &u.s.tool["pale"];
         let (tags, picks) = (words(&own["tags"]), words(&own["picks"]));
-        let top = head().child("Your build's tags").child(info("about-tags", ABOUT)).child(grow()).when(!tags.is_empty(), |d| d.child(ghost("clear-tags").child("Clear tags").on_click(u.click(|| Some(Box::new(|v| v["pale"]["tags"] = json!([])))))));
+        let top = head().child("Your Build's Tags").child(info("about-tags", ABOUT)).child(grow()).when(!tags.is_empty(), |d| d.child(ghost("clear-tags").child("Clear Tags").on_click(u.click(|| Some(Box::new(|v| v["pale"]["tags"] = json!([])))))));
         let all = match &u.s.pale { Got::Is(a) => a.clone(), other => return Part { body: vec![top.into_any_element(), super::load(u, Tab::Pale, other.failed().map(Into::into), 8, false)], ..Part::default() } };
         let query = self.pale.find.read(cx).text().trim().to_string();
         let chips = div().flex().flex_none().flex_wrap().gap(px(4.)).pt(px(3.)).pb(px(6.)).children(pale::counts(&all.list).into_iter().map(|(t, n)| tag_chip(SharedString::from(format!("tag-{t}")), t, Tagged { lit: tags.iter().any(|x| x == t), count: Some(n), ..Tagged::default() }, true).on_click(u.click(move || Some(flip(t.into(), "tags"))))));
@@ -100,7 +100,7 @@ fn pale_foot(all: &Affinities, picks: &[String], own: &Value, u: &U, w: &mut Win
     let need = own["need"].as_u64().unwrap_or(2) as usize;
     let any = (own["mode"] == "any").then_some(need);
     let by = |all: &[(usize, &'static str)]| all.iter().map(|(v, l)| (*v, *l, None, GOLD_HI)).collect::<Vec<_>>();
-    let mut left = vec![segmented("mode", usize::from(any.is_some()), &by(&[(0, "One per tier"), (1, "Any")]), u.sets(|m: usize, t: &mut Value| t["pale"]["mode"] = ["tier", "any"][m].into())).into_any_element()];
+    let mut left = vec![segmented("mode", usize::from(any.is_some()), &by(&[(0, "One per Tier"), (1, "Any")]), u.sets(|m: usize, t: &mut Value| t["pale"]["mode"] = ["tier", "any"][m].into())).into_any_element()];
     if any.is_some() { left.push(div().placed("need-box").child(segmented("need", need, &by(&[(1, "1"), (2, "2"), (3, "3")]), u.sets(|n: usize, t: &mut Value| t["pale"]["need"] = json!(n)))).tooltip(tip("How many of the selected Affinities a jewel needs")).into_any_element()) }
     let n = picked.len();
     let stats: Vec<(Tier, String)> = picked.iter().filter_map(|(t, name)| Some((*t, all.stats.get(&pale::key(*t, name))?.clone()))).collect();

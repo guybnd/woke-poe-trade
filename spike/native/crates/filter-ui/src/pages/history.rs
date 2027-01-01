@@ -90,7 +90,7 @@ impl History {
                 })).into()
             }).collect())
         });
-        Some(ghost(("home", i)).relative().child(spot.mark()).child("Move to…").child(icon('\u{f0d7}', XS)).on_click(open))
+        Some(ghost(("home", i)).relative().child(spot.mark()).child("Move To…").child(icon('\u{f0d7}', XS)).on_click(open))
     }
     fn changes(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let f = self.p.filter.read(cx);
@@ -109,7 +109,7 @@ impl History {
             }
         }
         let mut out = vec![];
-        for (name, list) in [("Does nothing now", lost), ("Your older changes", older)] {
+        for (name, list) in [("Does nothing now", lost), ("Your Older Changes", older)] {
             if !list.is_empty() { out.push(title(name).into_any_element()); out.extend(list) }
         }
         out
@@ -121,7 +121,7 @@ impl History {
             line().child(icon('\u{f1da}', SM).text_color(DIM)).child(div().flex_1().min_w_0().truncate().child(s["label"].as_str().unwrap_or_default().to_string()))
                 .when(!whole, |d| d.child(div().placed(("old", i)).body(XS).text_color(FAINT).child("only rule changes").tooltip(tip(OLD_SAVE))))
                 .child(div().placed(("saved", i)).num(XS).text_color(FAINT).child(ago_phrase(Some(ts), now)).tooltip(tip(moment(ts))))
-                .child(ghost(("restore", i)).child("Go back to this").tooltip(tip(if whole { "Everything you set goes back to how it was at this save. Strictness stays." } else { OLD_SAVE }))
+                .child(ghost(("restore", i)).child("Go Back to This").tooltip(tip(if whole { "Everything you set goes back to how it was at this save. Strictness stays." } else { OLD_SAVE }))
                     .on_click(move |_, _, cx| filter.update(cx, |f, cx| f.restore_save(ts, cx)))).into_any_element()
         });
         list.collect()
@@ -145,7 +145,7 @@ impl Render for History {
         let problems = (!self.read.problems.is_empty()).then(|| div().flex().flex_none().flex_col().gap(px(3.)).px(px(10.)).py(px(8.)).border_b_1().border_color(LINE).body(SM).children(self.read.problems.iter().enumerate().map(|(i, (p, rule))| {
             let page = self.p.clone();
             div().flex().items_center().gap(px(6.)).child(icon('\u{f071}', SM).text_color(DOWN)).child(div().min_w_0().child(p.clone()))
-                .children(rule.clone().map(|rule| ghost(("open-rule", i)).child("Open rule").on_click(move |_, _, cx| if let Some(says) = crate::card::land(&page.filter, &page.nav, &rule, None, cx) {
+                .children(rule.clone().map(|rule| ghost(("open-rule", i)).child("Open Rule").on_click(move |_, _, cx| if let Some(says) = crate::card::land(&page.filter, &page.nav, &rule, None, cx) {
                     page.filter.update(cx, |_, cx| cx.emit(crate::FilterEvent::Toast(says.into())))
                 })))
         })));

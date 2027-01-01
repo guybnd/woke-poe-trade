@@ -27,7 +27,7 @@ const REVIVES: Rgba = c(0xe06a6a);
 
 pub fn ink(r: Rating) -> Rgba { match r { Rating::Deadly => DOWN, Rating::Warn => WARN, Rating::Good => UP, Rating::Ok => DIM } }
 /// Over the mods with it.
-pub fn heading(r: Rating) -> &'static str { if r == Rating::Ok { "Not rated" } else { r.word() } }
+pub fn heading(r: Rating) -> &'static str { if r == Rating::Ok { "Not Rated" } else { r.word() } }
 
 /// A mod's rating: a click makes it the next, a right-click picks. `profile`: where it's saved, on hover.
 pub fn rate_chip(id: impl Into<ElementId>, now: Rating, profile: Option<&str>, popups: &Entity<Popups>, set: On<Rating>) -> Stateful<Div> {
@@ -91,7 +91,7 @@ pub fn small(id: impl Into<ElementId>, sign: Option<char>, words: impl Into<Shar
 pub fn waiting(failed: bool, what: &str, tell: &Tell) -> Div {
     if !failed { return skeleton("map-mods-loading", 8) }
     let tell = tell.clone();
-    empty_with(Some(sign('\u{f071}')), format!("Couldn't load {what}."), vec![small("try-again", Some('\u{f01e}'), "Try again", false).on_click(move |_, _, _| tell(Do::Again)).into_any_element()])
+    empty_with(Some(sign('\u{f071}')), format!("Couldn't load {what}."), vec![small("try-again", Some('\u{f01e}'), "Try Again", false).on_click(move |_, _, _| tell(Do::Again)).into_any_element()])
 }
 /// The right-hand side of a tab: parts under each other, a line between them.
 pub fn part(first: bool) -> Div { div().flex().flex_col().flex_none().gap(px(7.)).px(px(PAD)).py(px(10.)).when(!first, |d| d.border_t_1().border_color(LINE)) }

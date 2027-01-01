@@ -37,7 +37,7 @@ impl Focusable for DustWindow { fn focus_handle(&self, _: &App) -> FocusHandle {
 impl DustWindow {
     pub fn new(at: At, feature: Handle<Disenchant>, w: &mut Window, cx: &mut Context<Self>) -> DustWindow {
         follow(&feature, cx);
-        let find = cx.new(|cx| Field::new("Unique or base", w, cx));
+        let find = cx.new(|cx| Field::new("Unique or Base", w, cx));
         cx.subscribe(&find, |this, f, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) { this.table.top(); this.feature.act(Do::Find(f.read(cx).text().into())) }).detach();
         DustWindow { at, feature, focus: cx.focus_handle(), find, table: Table::new(), typing: None }
     }
@@ -75,12 +75,12 @@ impl DustWindow {
     fn tools(&self, s: &Shown, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let ranks: Vec<_> = Rank::ALL.iter().map(|r| (*r, r.label(), None, ACCENT)).collect();
         let pick = { let (f, table) = (self.feature.clone(), self.table.clone()); on(move |r, _: &mut Window, _: &mut App| { table.top(); f.act(Do::Rank(r)) }) };
-        let words = if s.counting { "Counting…".into() } else { s.counts.as_ref().map_or("Count listings".into(), |c| format!("Counted {}", ago_phrase(Some(c.at as f64), woke_base::time::now_ms() as f64))) };
+        let words = if s.counting { "Counting…".into() } else { s.counts.as_ref().map_or("Count Listings".into(), |c| format!("Counted {}", ago_phrase(Some(c.at as f64), woke_base::time::now_ms() as f64))) };
         let rest = s.league.is_empty() || s.counting || s.too_soon;
         let thin = s.filters.skip_thin;
         let first = div().flex().flex_wrap().items_center().gap(px(8.))
             .child(segmented("rank", s.filters.rank, &ranks, pick).min_h(woke_ui::look::row_height())).child(search(&self.find, 160., w, cx))
-            .child(chip_button("skip-thin", thin).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip("Leave out uniques poe.ninja had no price for on 3 or more of the last 7 days")).on_click({ let (f, table) = (self.feature.clone(), self.table.clone()); move |_, _, _| { table.top(); f.act(Do::SkipThin(!thin)) } }))
+            .child(chip_button("skip-thin", thin).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip Low Confidence").tooltip(tip("Leave out uniques poe.ninja had no price for on 3 or more of the last 7 days")).on_click({ let (f, table) = (self.feature.clone(), self.table.clone()); move |_, _, _| { table.top(); f.act(Do::SkipThin(!thin)) } }))
             .child(ghost("count-listings").child(icon('\u{f5fd}', XS)).child(words).tooltip(tip(s.recount_title())).map(|d| if rest { d.opacity(0.5).cursor_default() } else { d.on_click(self.act(Do::Count)) }))
             .child(div().ml_auto().child(info("about", INFO)));
         let limits = [Limit::Dust, Limit::Chaos, Limit::Gold, Limit::Worth].into_iter().filter(|l| *l != Limit::Worth || s.filters.rank == Rank::Gold);
@@ -122,9 +122,9 @@ impl DustWindow {
             let tick = { let (f, name) = (f.clone(), r.name.clone()); move || f.act(Do::Tick(name.clone())) };
             cells.push(div().flex().items_center().gap(px(4.))
                 .child(icon_button("trade", '\u{f002}', format!("Open {} on the trade site, cheapest first", r.name)).text_color(COPPER).on_click(move |_, _, cx| { cx.stop_propagation(); open() }))
-                .child(tick_button("bought", ticked, if ticked { "Bought\n[[Click]] to undo" } else { "Mark as bought" }).on_click(move |_, _, cx| { cx.stop_propagation(); tick() })).into_any_element());
+                .child(tick_button("bought", ticked, if ticked { "Bought\n[[Click]] to undo" } else { "Mark as Bought" }).on_click(move |_, _, cx| { cx.stop_propagation(); tick() })).into_any_element());
             let open = trade(&f, r);
-            let more = move || { let open = open.clone(); vec![item("Open on the trade site", on(move |(), _: &mut Window, _: &mut App| open())).sign('\u{f002}').into()] };
+            let more = move || { let open = open.clone(); vec![item("Open on the Trade Site", on(move |(), _: &mut Window, _: &mut App| open())).sign('\u{f002}').into()] };
             names(l.cells(cells).when(ticked, |d| d.opacity(0.45)), Named::new(r.name.to_string()), &popups, more).into_any_element()
         }).tall(|_| two_lines()).key(move |i| keyed.rows[i].name.to_string().into());
         // Nothing sorts here: the ranking does.
@@ -160,7 +160,7 @@ impl Render for DustWindow {
         let root = div().flex().flex_col().flex_1().min_h_0();
         let Some(s) = self.state() else { return root };
         let nothing = |words: String| div().flex().flex_col().flex_1().child(empty_with(Some(picture("dust.png", 28.)), words, vec![]));
-        let root = root.child(self.tools(&s, w, cx)).children(s.failed.as_ref().map(|e| banner(Tone::Error, format!("Listing count failed: {e}"), vec![button("count-again").child(icon('\u{f01e}', XS)).child("Try again").on_click(self.act(Do::Count)).into_any_element()])));
+        let root = root.child(self.tools(&s, w, cx)).children(s.failed.as_ref().map(|e| banner(Tone::Error, format!("Listing count failed: {e}"), vec![button("count-again").child(icon('\u{f01e}', XS)).child("Try Again").on_click(self.act(Do::Count)).into_any_element()])));
         let root = if s.at.is_none() || s.data == Data::Reading { root.child(skeleton("load", 8)).child(div().flex_1()) }
             else if s.data == Data::NoDust { root.child(nothing("The item data has no dust values, so there's nothing to rank.".into())) }
             else if s.all == 0 { root.child(nothing(format!("poe.ninja has no unique prices for {} yet.", s.league))) }

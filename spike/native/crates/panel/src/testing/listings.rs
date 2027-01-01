@@ -164,7 +164,7 @@ fn bulk_finds_who_has_more(game: Game, name: &str, cx: &mut TestAppContext) {
     }
     assert_eq!(*asked.lock().unwrap(), [false], "{game:?}: one search, for every listing");
     o.panel.update(o.cx, |p, cx| { p.preset_mut().filters.trade.offline = true; p.search(true, false, cx) });
-    o.until("Search bulk", |p, _| p.settled() && p.is_bulk() && lines(p) == 4);
+    o.until("Search Bulk", |p, _| p.settled() && p.is_bulk() && lines(p) == 4);
     assert_eq!(*asked.lock().unwrap(), [false, false], "{game:?}: offline sellers too");
 }
 

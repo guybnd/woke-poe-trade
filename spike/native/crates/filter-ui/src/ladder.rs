@@ -105,7 +105,7 @@ pub fn maps(p: &PageCx, window: &mut Window, cx: &mut App) -> (AnyElement, Optio
     let in_game = (looser.is_some() || stricter.is_some()).then(|| div().flex().items_center().gap(px(8.)).body(XS).text_color(DIM).child("Step in game:")
         .children(looser.map(|k| keys(&k))).when(has.0, |d| d.child("looser")).children(stricter.map(|k| keys(&k))).when(has.1, |d| d.child("stricter")));
     let fold = div().flex().flex_col().gap(px(6.)).w(relative(1.)).px(px(8.)).py(px(6.)).bg(PANEL_2).rounded(px(2.))
-        .child(div().flex().items_center().gap(px(8.)).child(toggle("follow", a.on, format!("Follow my last {RECENT_MAPS} maps"), follow)).child(info("follow-info", FOLLOW)).child(div().flex_1()).children(resume))
+        .child(div().flex().items_center().gap(px(8.)).child(toggle("follow", a.on, format!("Follow My Last {RECENT_MAPS} Maps"), follow)).child(info("follow-info", FOLLOW)).child(div().flex_1()).children(resume))
         .child(div().flex().gap(px(8.)).children(steps.collect::<Vec<_>>())).children(in_game);
     (chip.into_any_element(), Some(fold.into_any_element()))
 }

@@ -30,7 +30,7 @@ use woke_ui::widgets::{button, item_picture, tip};
 use woke_window::{At, Body, Head, Say, Spec, Tall, follow_with, pass_on};
 
 const PAD: f32 = 12.;
-const VIEWS: [(View, char, &str); 4] = [(View::All, '\u{f03a}', "All"), (View::Pinned, '\u{f08d}', "Pinned"), (View::Recent, '\u{f1da}', "Recently opened"), (View::Live, '\u{f0e7}', "Live searches")];
+const VIEWS: [(View, char, &str); 4] = [(View::All, '\u{f03a}', "All"), (View::Pinned, '\u{f08d}', "Pinned"), (View::Recent, '\u{f1da}', "Recently Opened"), (View::Live, '\u{f0e7}', "Live Searches")];
 
 pub struct SearchesWindow {
     at: At,
@@ -100,7 +100,7 @@ impl SearchesWindow {
                 row(v.key(), s.saved.view == v && !filtering).child(sign(c)).child(div().relative().min_w_0().truncate().children(word(|| words)).child(words))
                     .child(div().ml_auto().flex_none().num(XS).text_color(FAINT).children((n > 0).then(|| n.to_string()))).on_click(cx.listener(move |this, _, _, cx| this.view(v, cx)))
             }))
-            .child(row("new-folder", false).text_color(DIM).child(sign('+')).child("New folder").on_click(cx.listener(|this, _, w, cx| {
+            .child(row("new-folder", false).text_color(DIM).child(sign('+')).child("New Folder").on_click(cx.listener(|this, _, w, cx| {
                 saved_tree::act(this, w, cx, |t, l| t.new_folder(l, ""))
             })))
     }
@@ -113,13 +113,13 @@ impl SearchesWindow {
         }
         if !s.saved.searches.is_empty() {
             return room.child(outline_icon('\u{f07c}', px(20.)).text_color(FAINT)).child("Nothing here yet")
-                .children((s.saved.view != View::All).then(|| small("show-all").child(icon('\u{f03a}', XS)).child("Show all").on_click(cx.listener(|this, _, _, cx| this.view(View::All, cx)))))
+                .children((s.saved.view != View::All).then(|| small("show-all").child(icon('\u{f03a}', XS)).child("Show All").on_click(cx.listener(|this, _, _, cx| this.view(View::All, cx)))))
         }
         let feature = self.feature.clone();
         room.child(woke_ui::widgets::picture(woke_ui::parts::price::coin_file("ex", s.poe2), 24.))
             .child(div().placed("no-searches").child("No saved searches").tooltip(tip("Save one with the bookmark next to Trade in price check, or paste a trade link in Settings.")))
             .child(div().id("how").flex().items_center().gap(px(5.)).text_size(XS).text_color(FAINT).child(outline_icon('\u{f02e}', XS)).child("in price check").child(icon('\u{f30b}', XS)).child("a folder here").tooltip(tip("The bookmark next to Trade in price check saves its search into a folder here")))
-            .child(small("paste-link").child(icon('\u{f0ea}', XS)).child("Paste a trade link").tooltip(tip("Paste a pathofexile.com/trade search link in Settings › Trade searches")).on_click(move |_, _, _| feature.act(Do::Settings)))
+            .child(small("paste-link").child(icon('\u{f0ea}', XS)).child("Paste a trade link").tooltip(tip("Paste a pathofexile.com/trade search link in Settings › Trade Searches")).on_click(move |_, _, _| feature.act(Do::Settings)))
     }
     fn picture(&mut self, id: i64) -> Option<art::Picture> {
         let (s, data) = (self.state()?, self.at.data.now()?);
@@ -164,8 +164,8 @@ impl Host for SearchesWindow {
         vec![
             self.says("Open here", '\u{f2d0}', cx, move |this, _, _| this.feature.act(Do::Open(id, Where::Here))).keys(one.hotkey.unwrap_or("Enter".into())).into(),
             match one.browser_key { Some(k) => browser.keys(k), None => browser }.into(),
-            self.says("Copy link", '\u{f0c5}', cx, move |this, _, cx| this.copy(&[id], cx)).keys("Ctrl + C").into(),
-            self.says(if one.pinned { "Unpin" } else { "Pin to the top" }, '\u{f08d}', cx, move |this, _, _| this.feature.act(Do::Pin(id))).keys("P").into(),
+            self.says("Copy Link", '\u{f0c5}', cx, move |this, _, cx| this.copy(&[id], cx)).keys("Ctrl + C").into(),
+            self.says(if one.pinned { "Unpin" } else { "Pin to the Top" }, '\u{f08d}', cx, move |this, _, _| this.feature.act(Do::Pin(id))).keys("P").into(),
             self.says("Rename", '\u{f304}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename))).keys("F2").into(),
             self.says("Move to folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
             Entry::Line,
@@ -191,7 +191,7 @@ impl Host for SearchesWindow {
         let one = |id: SharedString, title: &str, lit: bool| div().placed(id).flex().flex_none().items_center().justify_center().w(px(64.)).h(px(28.)).rounded(px(2.)).text_color(DIM).cursor_pointer().reach().hover(|s| s.bg(ACCENT_SOFT)).when(lit, |d| d.bg(ACCENT_SOFT)).tooltip(tip(title.to_string()));
         let set = |key: Option<&'static str>| { let p = path.to_string(); cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, _, cx| { this.picking = None; this.feature.act(Do::Icon(p.clone(), key.map(Into::into))); cx.notify() }) };
         let all = art::FOLDER_ICONS.iter().filter_map(|k| Some((*k, art::of_folder(k, &data)?))).map(|(k, src)| one(SharedString::from(format!("icon-{k}")), k.split_once(':').map_or(k, |x| x.1), now == Some(k)).child(item_picture(&src, 22.)).on_click(set(Some(k))).into_any_element()).collect::<Vec<_>>();
-        Some(div().flex().flex_none().flex_wrap().gap(px(2.)).px(px(4.)).pt(px(2.)).pb(px(8.)).children(all).child(one("icon-plain".into(), "Plain folder", now.is_none()).child(icon('\u{f07b}', MD)).on_click(set(None))).into_any_element())
+        Some(div().flex().flex_none().flex_wrap().gap(px(2.)).px(px(4.)).pt(px(2.)).pb(px(8.)).children(all).child(one("icon-plain".into(), "Plain Folder", now.is_none()).child(icon('\u{f07b}', MD)).on_click(set(None))).into_any_element())
     }
     fn item_key(&mut self, id: i64, e: &KeyDownEvent, _: &mut Window, _: &mut Context<Self>) -> bool {
         let m = e.keystroke.modifiers;
@@ -203,7 +203,7 @@ impl Host for SearchesWindow {
 
 impl Body for SearchesWindow {
     const KIND: &'static str = KIND;
-    fn spec(poe2: bool) -> Spec { Spec { title: "Trade searches", picture: Some(if poe2 { "/images/poe2/exa.png" } else { "/images/exa.png" }), width: 608., tall: Tall::Fits(0.7), least: (420., 220.) } }
+    fn spec(poe2: bool) -> Spec { Spec { title: "Trade Searches", picture: Some(if poe2 { "/images/poe2/exa.png" } else { "/images/exa.png" }), width: 608., tall: Tall::Fits(0.7), least: (420., 220.) } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Trade searches", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "enableHotkeys": true, "entries": [] }) }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let sort = self.state().map(|s| s.saved.sort).unwrap_or_default();

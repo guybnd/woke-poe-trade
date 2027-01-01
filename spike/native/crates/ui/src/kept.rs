@@ -129,7 +129,7 @@ impl RenderOnce for KeyLine {
             None if alt => Some(line(Some("Alt"), "Let go to close · drag the name to keep it")),
             None => match keeps {
                 gpui::TipKeeps::Alt => self.says.get().then(|| line(Some("Alt"), "Hold to Inspect")),
-                gpui::TipKeeps::Click => Some(line(Some("Alt + Click"), "Keep open")),
+                gpui::TipKeeps::Click => Some(line(Some("Alt + Click"), "Keep Open")),
                 gpui::TipKeeps::Never => None,
             },
         };

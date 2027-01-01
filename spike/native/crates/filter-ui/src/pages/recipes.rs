@@ -54,7 +54,7 @@ impl Page {
         let (priced, worth) = f.built.as_ref().and_then(|b| b.recipes.get(i).copied()).unwrap_or_default();
         // A pick shows at once, before its build lands.
         let step = own.unwrap_or(priced);
-        let by_price = if own.is_none() { if step > 0 { format!("By price · {}", STEP_NAMES[step as usize]) } else { "By price · Off".into() } } else { "By price".into() };
+        let by_price = if own.is_none() { if step > 0 { format!("By price · {}", STEP_NAMES[step as usize]) } else { "By Price · Off".into() } } else { "By Price".into() };
         let ink = |s: u8| full(s, Cat::Other, c, None, None, false);
         let inks: Vec<gpui::Rgba> = (1..=4).map(|s| ink(s).text.as_ref().map_or(FG, css)).collect();
         let (sign, words) = match own { None => ('\u{f51e}', by_price.clone()), Some(0) => ('\u{f070}', "Off".into()), Some(s) => ('\u{f08d}', STEP_NAMES[s as usize].to_string()) };
@@ -108,7 +108,7 @@ impl Render for Page {
         let set = on(move |v, _: &mut Window, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.on = v)));
         let rows: Vec<_> = RECIPES.iter().enumerate().map(|(i, r)| self.row(i, r, cx)).collect();
         div().placed("recipes").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("on", is_on, "Prices decide endgame loot", set))
+            .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("on", is_on, "Prices Decide Endgame Loot", set))
                 .child(div().px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).text_color(DIM).child("Beta")).child(info("info", INFO_)))
             .children(rows).children(note.map(|n| div().body(SM).text_color(DIM).child(n))).child(self.chaos(cx))
     }

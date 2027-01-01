@@ -109,7 +109,7 @@ pub fn parse_top(s: &str) -> (f64, &str) {
 // ---- its settings ----
 
 /// The parts of Holdings that can be switched off.
-pub const SECTIONS: [(&str, &str); 8] = [("chart", "Chart"), ("perHour", "Per hour"), ("numbers", "Numbers"), ("moves", "Price moves"), ("changes", "Since last refresh"), ("sold", "Sold"), ("where", "Where it is"), ("tabs", "Tab labels")];
+pub const SECTIONS: [(&str, &str); 8] = [("chart", "Chart"), ("perHour", "Per Hour"), ("numbers", "Numbers"), ("moves", "Price Moves"), ("changes", "Since Last Refresh"), ("sold", "Sold"), ("where", "Where It Is"), ("tabs", "Tab Labels")];
 pub fn section_on(set: &Value, id: &str) -> bool { !set["hiddenSections"].as_array().is_some_and(|l| l.iter().any(|x| x == id)) }
 /// The list with that one in it or not.
 pub fn listed(list: &Value, id: &str, on: bool) -> Value {

@@ -207,7 +207,7 @@ impl SearchBox {
             .child(icon('\u{f002}', MD))
             .child(div().placed("words").relative().flex_1().min_w_0().num(LG).text_color(FG).on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(self.field.clone()))
             .child(lit(icon_button("help", '?', "What can I search for?"), help).on_click(cx.listener(move |b, _, _, cx| b.type_in(if help { "" } else { HELP }, None, cx))))
-            .child(lit(icon_button("groups", '\u{f013}', "What search shows"), self.cog).on_click(cx.listener(|b, _, _, cx| { let to = !b.cog; b.set_cog(to, cx) })))
+            .child(lit(icon_button("groups", '\u{f013}', "What Search Shows"), self.cog).on_click(cx.listener(|b, _, _, cx| { let to = !b.cog; b.set_cog(to, cx) })))
             .children(vaal)
     }
     fn chips(&self, cx: &mut Context<Self>) -> Option<Div> {

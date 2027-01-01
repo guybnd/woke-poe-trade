@@ -25,8 +25,8 @@ const SLOTS: [Slot; 27] = [
 /// "dex_armour" is "Evasion bases".
 fn bases(tags: &str) -> String {
     tags.split(',').map(|t| match t {
-        "str_armour" => "Armour bases".into(), "dex_armour" => "Evasion bases".into(), "int_armour" => "Energy Shield bases".into(), "str_dex_armour" => "Armour and Evasion bases".into(),
-        "str_int_armour" => "Armour and Energy Shield bases".into(), "dex_int_armour" => "Evasion and Energy Shield bases".into(), t => t.replace('_', " "),
+        "str_armour" => "Armour Bases".into(), "dex_armour" => "Evasion Bases".into(), "int_armour" => "Energy Shield Bases".into(), "str_dex_armour" => "Armour and Evasion Bases".into(),
+        "str_int_armour" => "Armour and Energy Shield Bases".into(), "dex_int_armour" => "Evasion and Energy Shield Bases".into(), t => t.replace('_', " "),
     }).collect::<Vec<_>>().join(" or ")
 }
 
@@ -54,12 +54,12 @@ pub fn look_up(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if let Some(s) = slot { return vec![on_slot(s, all, &words, cx)] }
     if words.iter().map(|w| w.len()).sum::<usize>() >= 3 { return by_words(all, &words, cx).into_iter().collect() }
     let slots = SLOTS.iter().map(|s| Row::new(s.label).value(all.iter().filter(|e| s.takes(e)).count().to_string()).action(Action::search("Show", format!("vaal {}", s.words[0])))).collect();
-    vec![card("poe2:corrupt:all".into(), "Vaal Orb outcomes".into(), format!("{} enchantments by slot", all.len()))
+    vec![card("poe2:corrupt:all".into(), "Vaal Orb Outcomes".into(), format!("{} enchantments by slot", all.len()))
         .section(Section::line("Type a slot (\"vaal boots\", \"corrupt ring\") for its enchantments, or a mod (\"vaal max res\") for the slots that roll it."))
-        .section(Section::rows(slots).label("Enchantments by slot")).section(Section::line(NOTE)).section(Section::rows(vec![bulk("Vaal Orb", cx)]))]
+        .section(Section::rows(slots).label("Enchantments by Slot")).section(Section::line(NOTE)).section(Section::rows(vec![bulk("Vaal Orb", cx)]))]
 }
 const NOTE: &str = "A Vaal Orb can add one of these as an enchantment; it can also do something else or nothing. Omen of Corruption makes sure it changes the item.";
-fn card(id: String, name: String, sub: String) -> Card { Card::new(id, "Vaal Orb outcomes", name, sub, "fas fa-skull").tip(Tip::of("Vaal Orb")).action(Action::url("poe2db", "https://poe2db.tw/us/Corrupted")) }
+fn card(id: String, name: String, sub: String) -> Card { Card::new(id, "Vaal Orb Outcomes", name, sub, "fas fa-skull").tip(Tip::of("Vaal Orb")).action(Action::url("poe2db", "https://poe2db.tw/us/Corrupted")) }
 fn on_slot(s: &Slot, all: &[Enchant], words: &[String], cx: &Cx) -> Card {
     let own: Vec<&Enchant> = all.iter().filter(|e| s.takes(e) && e.has(words)).collect();
     let (every, some): (Vec<&Enchant>, Vec<&Enchant>) = own.iter().partition(|e| s.classes.iter().all(|c| e.on.get(*c).is_some_and(|t| t.is_none())));
@@ -70,7 +70,7 @@ fn on_slot(s: &Slot, all: &[Enchant], words: &[String], cx: &Cx) -> Card {
     let first = every.first().map_or(String::new(), |e| format!(" · {}", e.text));
     let mut c = card(format!("poe2:corrupt:{}:{}", s.id, words.join(" ")), format!("Vaal Orb on {}", s.label), format!("{}{first}", count(own.len(), "enchantment")));
     if !every.is_empty() { c = c.section(Section::rows(every.iter().map(|e| Row::new(&e.text)).collect())) }
-    if !some.is_empty() { c = c.section(Section::rows(some.iter().map(|e| Row::new(&e.text).note(note(e))).collect()).label("On some bases")) }
+    if !some.is_empty() { c = c.section(Section::rows(some.iter().map(|e| Row::new(&e.text).note(note(e))).collect()).label("On Some Bases")) }
     c.section(Section::line(NOTE)).section(Section::rows(vec![bulk("Vaal Orb", cx), bulk("Omen of Corruption", cx)]))
 }
 fn by_words(all: &[Enchant], words: &[String], cx: &Cx) -> Option<Card> {

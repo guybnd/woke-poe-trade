@@ -20,22 +20,22 @@ use woke_ui::widgets::tip;
 
 /// How a key is called on its card, and its sign. Its whole name is what the search looks through.
 const NAMES: &[(&str, &str, char)] = &[
-    ("Show / hide the overlay", "Show or Hide", '\u{f06e}'), ("Hide all toolkit panels", "Hide All Windows", '\u{f070}'),
-    ("Search items, prices, tools and settings", "Search Everything", '\u{f002}'),
-    ("Price check", "Price Check", '\u{f002}'), ("Price check (closes when the mouse moves away)", "Quick Price Check", '\u{f0e7}'), ("Price check: pin open / unpin", "Pin", '\u{f08d}'),
-    ("Price check: Deselect All", "Deselect All", '\u{f0c8}'), ("Price check: Select Best", "Select Best", '\u{f14a}'),
-    ("Item info", "Item Info", '\u{f05a}'), ("Open item on the wiki", "Open Wiki", '\u{f02d}'), ("Open item on poedb", "Open PoEDB", '\u{f1c0}'), ("Open item on Craft of Exile", "Open Craft of Exile", '\u{f6e3}'), ("Search similar items in stash", "Find in Stash", '\u{f466}'), ("Open bookmarks", "Bookmarks", '\u{f02e}'),
-    ("Campaign: keep the card open", "Keep Guide Open", '\u{f08d}'), ("Campaign: step back", "Step Back", '\u{f060}'), ("Campaign: step done", "Step Done", '\u{f00c}'),
-    ("Run timer: pause / resume", "Pause Timer", '\u{f04c}'), ("Run timer: show / hide splits", "Show Splits", '\u{f0ae}'),
-    ("Check the hovered map", "Check Map", '\u{f279}'), ("Paste the map regex", "Paste Map Regex", '\u{f0ea}'),
-    ("Craft: what each currency can do to the hovered item", "Open Craft", '\u{f6e3}'),
-    ("Essence scan on / off", "Toggle Essence Scan", '\u{f06e}'), ("Read every essence once", "Scan Essences Once", '\u{f030}'),
-    ("Expedition mode on / off", "Toggle Expedition", '\u{f06e}'), ("Read the screen once: rune chart or island", "Scan Expedition", '\u{f030}'), ("Expedition Solver: the rune under the mouse is carried", "Carry Rune", '\u{f466}'), ("Expedition Solver: new run", "New Run", '\u{f2f9}'),
-    ("Lab layout in the overlay", "Lab Layout", '\u{f279}'), ("Lab layout in your browser", "Browser Layout", '\u{f0ac}'),
-    ("Loot filter rule for the hovered item", "Show Item Rule", '\u{f002}'), ("Open the loot filter editor", "Open Editor", '\u{f0b0}'), ("Reload the saved loot filter in game", "Reload Filter", '\u{f2f1}'), ("Loot filter one step stricter", "Stricter", '\u{f062}'), ("Loot filter one step looser", "Looser", '\u{f063}'),
-    ("Net worth: open your Faustus listings", "Faustus Listings", '\u{f54e}'), ("Net worth: show / hide", "Show or Hide", '\u{f06e}'),
-    ("Show / hide the challenge guide", "Show or Hide", '\u{f06e}'), ("Draw the build (or atlas strategy) on the game's tree", "Draw Tree", '\u{f542}'),
-    ("Trade: busy reply", "Busy Reply", '\u{f017}'), ("Trade: next step for the top offer", "Next Step", '\u{f061}'), ("Trade: skip to the next offer", "Skip Offer", '\u{f051}'),
+    ("Show / Hide the Overlay", "Show or Hide", '\u{f06e}'), ("Hide All Toolkit Panels", "Hide All Windows", '\u{f070}'),
+    ("Search Items, Prices, Tools and Settings", "Search Everything", '\u{f002}'),
+    ("Price Check", "Price Check", '\u{f002}'), ("Price check (closes when the mouse moves away)", "Quick Price Check", '\u{f0e7}'), ("Price Check: Pin Open / Unpin", "Pin", '\u{f08d}'),
+    ("Price Check: Deselect All", "Deselect All", '\u{f0c8}'), ("Price Check: Select Best", "Select Best", '\u{f14a}'),
+    ("Item Info", "Item Info", '\u{f05a}'), ("Open Item on the Wiki", "Open Wiki", '\u{f02d}'), ("Open Item on poedb", "Open PoEDB", '\u{f1c0}'), ("Open Item on Craft of Exile", "Open Craft of Exile", '\u{f6e3}'), ("Search Similar Items in Stash", "Find in Stash", '\u{f466}'), ("Open Bookmarks", "Bookmarks", '\u{f02e}'),
+    ("Campaign: Keep the Card Open", "Keep Guide Open", '\u{f08d}'), ("Campaign: Step Back", "Step Back", '\u{f060}'), ("Campaign: Step Done", "Step Done", '\u{f00c}'),
+    ("Run Timer: Pause / Resume", "Pause Timer", '\u{f04c}'), ("Run Timer: Show / Hide Splits", "Show Splits", '\u{f0ae}'),
+    ("Check the Hovered Map", "Check Map", '\u{f279}'), ("Paste the Map Regex", "Paste Map Regex", '\u{f0ea}'),
+    ("Craft: What Each Currency Can Do to the Hovered Item", "Open Craft", '\u{f6e3}'),
+    ("Essence Scan On / Off", "Toggle Essence Scan", '\u{f06e}'), ("Read Every Essence Once", "Scan Essences Once", '\u{f030}'),
+    ("Expedition Mode On / Off", "Toggle Expedition", '\u{f06e}'), ("Read the Screen Once: Rune Chart or Island", "Scan Expedition", '\u{f030}'), ("Expedition Solver: The Rune Under the Mouse Is Carried", "Carry Rune", '\u{f466}'), ("Expedition Solver: New Run", "New Run", '\u{f2f9}'),
+    ("Lab Layout in the Overlay", "Lab Layout", '\u{f279}'), ("Lab Layout in Your Browser", "Browser Layout", '\u{f0ac}'),
+    ("Loot Filter Rule for the Hovered Item", "Show Item Rule", '\u{f002}'), ("Open the Loot Filter Editor", "Open Editor", '\u{f0b0}'), ("Reload the Saved Loot Filter in Game", "Reload Filter", '\u{f2f1}'), ("Loot Filter One Step Stricter", "Stricter", '\u{f062}'), ("Loot Filter One Step Looser", "Looser", '\u{f063}'),
+    ("Net Worth: Open Your Faustus Listings", "Faustus Listings", '\u{f54e}'), ("Net Worth: Show / Hide", "Show or Hide", '\u{f06e}'),
+    ("Show / Hide the Challenge Guide", "Show or Hide", '\u{f06e}'), ("Draw the build (or atlas strategy) on the game's tree", "Draw Tree", '\u{f542}'),
+    ("Trade: Busy Reply", "Busy Reply", '\u{f017}'), ("Trade: Next Step for the Top Offer", "Next Step", '\u{f061}'), ("Trade: Skip to the Next Offer", "Skip Offer", '\u{f051}'),
 ];
 fn named(k: &Key) -> Option<&'static (&'static str, &'static str, char)> { NAMES.iter().find(|n| n.0 == k.label) }
 pub(super) fn short(k: &Key) -> String {
@@ -107,7 +107,7 @@ impl SettingsWindow {
         let tall = 1.6 + shown.len() as f32 + if rest.is_empty() { 0. } else { 1. };
         let rows: Vec<AnyElement> = shown.into_iter().map(|k| self.key_row(k, taken, see, true, w, cx)).collect();
         (self.signs, self.whole_names) = (false, false);
-        let more = (!rest.is_empty()).then(|| self.fold_line(fold, if open { "Hide unset hotkeys".into() } else { format!("{} more without a hotkey", rest.len()) }, open, cx));
+        let more = (!rest.is_empty()).then(|| self.fold_line(fold, if open { "Hide Unset Hotkeys".into() } else { format!("{} more without a hotkey", rest.len()) }, open, cx));
         Piece::Card(rows::card().child(title).children(rows).children(more).into_any_element(), tall)
     }
     /// The row looked for is a key's: only the one with that very name is it. One just set is brought in again once it's saved, in its new place.

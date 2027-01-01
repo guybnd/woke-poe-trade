@@ -39,9 +39,9 @@ pub fn gear_order(slot: &str) -> usize { ORDER.iter().position(|s| *s == slot).u
 pub fn slot_label(slot: &str) -> &str {
     match slot {
         "Weapon 1" => "Weapon", "Weapon 2" => "Offhand", "Body Armour" => "Body", "Ring 1" => "Ring",
-        "Weapon 1 Swap" => "Weapon swap", "Weapon 2 Swap" => "Offhand swap",
+        "Weapon 1 Swap" => "Weapon Swap", "Weapon 2 Swap" => "Offhand Swap",
         // PoE 2's third.
-        "Weapon 1 Set 3" => "Weapon set 3", "Weapon 2 Set 3" => "Offhand set 3",
+        "Weapon 1 Set 3" => "Weapon Set 3", "Weapon 2 Set 3" => "Offhand Set 3",
         s if is_flask(s) => "Flask",
         s => s,
     }

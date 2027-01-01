@@ -76,13 +76,13 @@ fn regex_rows(at: &At) -> Vec<Row> {
     ]
 }
 pub fn regex_library(_poe2: bool) -> Page {
-    let name = |e: &Value| [&e["name"], &e["text"]].map(text).into_iter().find(|t| !t.is_empty()).unwrap_or("New string").to_string();
+    let name = |e: &Value| [&e["name"], &e["text"]].map(text).into_iter().find(|t| !t.is_empty()).unwrap_or("New String").to_string();
     Page::new(library::KIND)
         .part("", vec![
             title(),
             Row::switch("keys", "String Hotkeys", tool("enableHotkeys"), true).sign('\u{f11c}').words("use string hotkeys use each string's hotkey"),
         ])
-        .part("Saved Strings", vec![Row::list("entries", "", List::new(library_list(), name, regex_rows).add("Add a string", |all, _| new_regex(all)).ordered().share(regexes_out, |t, all, _| regexes_in(t, all)))]).sign('\u{f02d}')
+        .part("Saved Strings", vec![Row::list("entries", "", List::new(library_list(), name, regex_rows).add("Add a String", |all, _| new_regex(all)).ordered().share(regexes_out, |t, all, _| regexes_in(t, all)))]).sign('\u{f02d}')
         .opens(|all, id, poe2| {
             if poe2 { library::poe2::make_for(all, id) }
             if library::poe2::needs(all, poe2) { library::poe2::set_up(all) }
@@ -93,7 +93,7 @@ pub fn regex_library(_poe2: bool) -> Page {
 
 pub fn trade_searches(poe2: bool) -> Page {
     let list = by(Doc::Tool, |v, a| woke_searches::saved::list_of(v, a.poe2)["entries"].clone(), |v, list, a| woke_searches::change::list_mut(v, a.poe2)["entries"] = list);
-    let name = |e: &Value| [&e["name"], &e["url"]].map(text).into_iter().find(|t| !t.is_empty()).unwrap_or("New search").to_string();
+    let name = |e: &Value| [&e["name"], &e["url"]].map(text).into_iter().find(|t| !t.is_empty()).unwrap_or("New Search").to_string();
     let fields = move |at: &At| {
         // Your own link is no ready-made one any more.
         let url = by(Doc::Tool, |e, _| e["url"].clone(), |e, v, _| { e["url"] = v; if let Some(e) = e.as_object_mut() { e.shift_remove("preset"); } });
@@ -129,7 +129,7 @@ pub fn trade_searches(poe2: bool) -> Page {
             Row::switch("league", "Current League", tool("followLeague"), true).sign('\u{f024}').words("use current league open searches in the league you play").hint("Even if they were saved in an older league. It's the league picked under Game & league."),
         ])
         .part("Saved Searches", vec![Row::list("entries", "", List::new(list, name, fields).ordered().share(out, back)
-            .add("Add a search", |all, _| json!({ "id": next_id(all), "name": "", "url": "", "category": "", "tags": [], "notes": "", "hotkeyOverlay": null, "hotkeyExternal": null })))]).sign('\u{f02d}')
+            .add("Add a Search", |all, _| json!({ "id": next_id(all), "name": "", "url": "", "category": "", "tags": [], "notes": "", "hotkeyOverlay": null, "hotkeyExternal": null })))]).sign('\u{f02d}')
 }
 
 // ---- Atlas strategies ----
@@ -153,7 +153,7 @@ fn drop_draft(tool: &mut Value, id: &Value) { if let Some(d) = tool["drafts"].as
 
 pub fn atlas(_poe2: bool) -> Page {
     let all = || tool("strategies");
-    let name = |e: &Value| match text(&e["name"]) { "" => "New strategy".to_string(), n => n.into() };
+    let name = |e: &Value| match text(&e["name"]) { "" => "New Strategy".to_string(), n => n.into() };
     let fields = move |at: &At| {
         let (read, write, which) = (at.field("treeUrl"), at.field("treeUrl"), at.which());
         // A link typed here goes over an unsaved change of the tree, which would hide it.
@@ -163,7 +163,7 @@ pub fn atlas(_poe2: bool) -> Page {
             if let Some(id) = id { drop_draft(v, &id) }
         });
         vec![
-            Row::text("name", "Name", at.field("name"), "Strategy name"),
+            Row::text("name", "Name", at.field("name"), "Strategy Name"),
             Row::text("league", "League", at.field("league"), "Optional"),
             Row::text("tree", "Atlas Tree Link", url, "pathofexile.com, poeplanner or poeatlasplanner").wide().whole(),
             Row::text("tags", "Tags", tags(at.field("tags")), "with commas between them"),
@@ -187,7 +187,7 @@ pub fn atlas(_poe2: bool) -> Page {
     Page::new("woke-atlas-strategies")
         .part("", vec![title()])
         .part("Strategies", vec![Row::list("strategies", "", List::new(all(), name, fields).ordered().share(out, back)
-            .add("Add a strategy", |all, see| {
+            .add("Add a Strategy", |all, see| {
                 let mut s = json!({ "id": next_id(all), "name": "", "folder": "", "league": "", "tags": [], "treeUrl": "", "threads": [], "scarabs": "", "device": "", "regex": "", "notes": "" });
                 s["regexFolder"] = own_folder(&s, all, see.all()).into();
                 s

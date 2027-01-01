@@ -20,7 +20,7 @@ use woke_ui::widgets::{button, tip};
 pub struct Picks { pub find: Entity<Field>, name: Entity<Field>, kind: Kind }
 impl Picks {
     pub fn new(w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Picks {
-        let (find, name) = (cx.new(|cx| Field::new("Find a tab", w, cx)), cx.new(|cx| Field::new("Name this selection", w, cx)));
+        let (find, name) = (cx.new(|cx| Field::new("Find a Tab", w, cx)), cx.new(|cx| Field::new("Name this selection", w, cx)));
         cx.subscribe(&find, |_, _, _: &FieldEvent, cx| cx.notify()).detach();
         cx.subscribe(&name, |v, _, e: &FieldEvent, cx| { if matches!(e, FieldEvent::Submit) { v.save_ticks(cx) } cx.notify() }).detach();
         Picks { find, name, kind: Kind::All }
@@ -42,7 +42,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let Some(p) = &ui.s.picker else { return vec![skeleton("tabs-wait", 5).into_any_element()] };
     let Some(all) = &p.tabs else {
         if p.loading { return vec![skeleton("tabs-wait", 5).into_any_element()] }
-        return vec![empty_with(Some(sign('\u{f5fd}')), p.failed.clone(), vec![button("tabs-again").child("Try again").on_click(ui.tells(|| Do::Tabs(PickDo::Open))).into_any_element()]).into_any_element()];
+        return vec![empty_with(Some(sign('\u{f5fd}')), p.failed.clone(), vec![button("tabs-again").child("Try Again").on_click(ui.tells(|| Do::Tabs(PickDo::Open))).into_any_element()]).into_any_element()];
     };
     let pick = |to: Pick| ui.tells(move || Do::Tabs(PickDo::Pick(to.clone())));
     let mut chips: Vec<AnyElement> = TEMPLATES.iter().map(|(id, name, says)| {
@@ -64,11 +64,11 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let named = !v.picks.name.read(cx).text().trim().is_empty();
     let (count, skipped, running) = (p.count(), ui.s.reader.skipped.unwrap_or(0), ui.s.reader.running);
     let (no_save, no_read) = (!named || count == 0 || p.busy, count == 0 || p.busy || running);
-    let save = big("save-set", no_save, false).child("Save set").when(!no_save, |d| d.on_click(ui.click(|v, _, cx| v.save_ticks(cx))));
-    let read = big("read-tabs", no_read, true).child("Read these tabs").when(running, |d| d.tooltip(tip("Wait for the read under way to finish"))).when(!no_read, |d| d.on_click(ui.tells(|| Do::Tabs(PickDo::Read))));
+    let save = big("save-set", no_save, false).child("Save Set").when(!no_save, |d| d.on_click(ui.click(|v, _, cx| v.save_ticks(cx))));
+    let read = big("read-tabs", no_read, true).child("Read These Tabs").when(running, |d| d.tooltip(tip("Wait for the read under way to finish"))).when(!no_read, |d| d.on_click(ui.tells(|| Do::Tabs(PickDo::Read))));
     let cancel = (!ui.s.needs_pick).then(|| button("tabs-cancel").child("Cancel").on_click(ui.tells(|| Do::Tabs(PickDo::Shut))));
     vec![div().flex().flex_col().flex_auto().min_h_0().gap(px(8.)).px(px(PAD)).py(px(8.))
-        .child(div().flex().items_baseline().justify_between().child(caps("Tabs to read")).child(div().body(SM).text_color(DIM).child(SharedString::from(all.league.clone()))))
+        .child(div().flex().items_baseline().justify_between().child(caps("Tabs to Read")).child(div().body(SM).text_color(DIM).child(SharedString::from(all.league.clone()))))
         .child(div().flex().flex_wrap().gap(px(4.)).children(chips))
         .child(div().flex().items_center().gap(px(8.)).child(div().flex_1().child(search(&v.picks.find, 0., w, cx))).child(kind))
         .child(list)

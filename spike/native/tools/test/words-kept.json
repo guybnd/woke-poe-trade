@@ -1,7 +1,7 @@
 [
  {
   "file": "boss-runs/src/offers.rs",
-  "text": "~ is an estimate: no drop rates are published. {} fragments a kill, 80% from the boss's favoured ones, 5% for the unique (3.29 guide). % is copies a kill. Change it or log kills in Boss runs › Nightmare.",
+  "text": "~ is an estimate: no drop rates are published. {} fragments a kill, 80% from the boss's favoured ones, 5% for the unique (3.29 guide). % is copies a kill. Change it or log kills in Boss Runs › Nightmare.",
   "why": "Older than the check. Shorten it when you change it."
  },
  {
@@ -138,5 +138,10 @@
   "file": "settings-window/src/pages/general.rs",
   "text": "Woke PoE Trade is an unofficial fan project, not affiliated with or endorsed by Grinding Gear Games.",
   "why": "The legal line: it has to be whole."
+ },
+ {
+  "file": "search/src/answers/league.rs",
+  "text": "Map boss",
+  "why": "Compared with the game data's own word, never drawn."
  }
 ]

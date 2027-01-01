@@ -58,13 +58,13 @@ fn filter_tier(x: &Found, game: woke_loot::tuning::Game, filter: Entity<Filter>)
     let safety = x.source == Source::Net;
     let rule = x.rule.as_ref();
     let short = match (x.source, rule) {
-        (Source::Net, _) => "Safety net".into(),
+        (Source::Net, _) => "Safety Net".into(),
         (_, None) => "No rule".into(),
         (Source::Own, _) => "Your rule".into(),
         (_, Some(r)) if r.kind == "woke->rule" => "Your rule".into(),
         (_, Some(r)) => altf::step_name(&r.kind, &r.tier).map_or_else(|| rule_label(game, &r.kind, if r.kind.starts_with("woke->") { "" } else { &r.tier }), String::from),
     };
-    let place = if safety { "Safety net".into() } else { rule.map_or_else(|| rule_label(game, "", ""), |r| r.place.clone()) };
+    let place = if safety { "Safety Net".into() } else { rule.map_or_else(|| rule_label(game, "", ""), |r| r.place.clone()) };
     let (mut look, hidden) = (x.look.clone(), x.hidden);
     // The game's own colour of a unique, where no rule sets one.
     if look.text.is_none() { look.text = Some(Colour::new([175., 96., 37.], 255.)) }

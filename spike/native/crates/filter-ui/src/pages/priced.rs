@@ -56,16 +56,16 @@ fn empty_text(kind: Kind, built: bool, is_on: bool, waits: bool) -> String {
 }
 /// What the tier slider leaves to a chip of its own; None is the slider.
 pub const NORMAL_MAPS: [Choice<Option<Mode>>; 4] = [
-    Choice { value: None, label: "From tier", says: "The tier slider decides: from its tier up they show.", ink: GOLD, sign: '\u{f886}' },
-    Choice { value: Some(Mode::Auto), label: "By price estimate", says: "Each tier by its price, like other loot. The slider does nothing.", ink: GOLD, sign: '\u{f51e}' },
-    Choice { value: Some(Mode::Always), label: "Always show", says: "Every tier shows.", ink: UP, sign: '\u{f06e}' },
-    Choice { value: Some(Mode::Off), label: "Always hide", says: "No normal map shows in maps.", ink: DOWN, sign: '\u{f070}' },
+    Choice { value: None, label: "From Tier", says: "The tier slider decides: from its tier up they show.", ink: GOLD, sign: '\u{f886}' },
+    Choice { value: Some(Mode::Auto), label: "By Price Estimate", says: "Each tier by its price, like other loot. The slider does nothing.", ink: GOLD, sign: '\u{f51e}' },
+    Choice { value: Some(Mode::Always), label: "Always Show", says: "Every tier shows.", ink: UP, sign: '\u{f06e}' },
+    Choice { value: Some(Mode::Off), label: "Always Hide", says: "No normal map shows in maps.", ink: DOWN, sign: '\u{f070}' },
 ];
 /// The Normal maps chip and its help.
 pub fn normal_maps(id: &'static str, p: &PageCx, cx: &App) -> gpui::Div {
     let set = { let f = p.filter.clone(); on(move |m: Option<Mode>, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| c.map_normal = m))) };
     let now = p.filter.read(cx).currency().map_normal;
-    div().flex().items_center().gap(px(4.)).child(state_chip(id, "Normal maps", Some(now), &NORMAL_MAPS, now.is_some(), &p.popups, set)).child(info("normal-maps-info", NORMAL_MAP_HELP))
+    div().flex().items_center().gap(px(4.)).child(state_chip(id, "Normal Maps", Some(now), &NORMAL_MAPS, now.is_some(), &p.popups, set)).child(info("normal-maps-info", NORMAL_MAP_HELP))
 }
 const SIDE: f32 = 352.;
 /// The page gives way with the drops preview, down to what its ruler needs.
@@ -206,7 +206,7 @@ impl Priced {
         let filter = self.p.filter.clone();
         let cats = cats.to_vec();
         div().flex().flex_wrap().items_center().gap(px(8.))
-            .child(toggle("prices-decide", is_on, "Prices decide", on(move |v, _, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.on = v))))
+            .child(toggle("prices-decide", is_on, "Prices Decide", on(move |v, _, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.on = v))))
                 .tooltip(tip(format!("Prices decide endgame currency{}. {}", if self.kind == Kind::Currency { String::new() } else { format!(" and {}", names::page_name(self.kind).to_lowercase()) }, if state.is_empty() { size.as_str() } else { state }))))
             .child(info("info", &info_text(self.kind))).when(!state.is_empty(), |d| d.child(div().body(XS).text_color(FAINT).child(state))).child(div().flex_1())
             .when(changed, |d| d.child(icon_button("defaults", '\u{f0e2}', "Defaults: min price, step prices and section price bias back to the start. Your item edits stay")
@@ -238,7 +238,7 @@ impl Priced {
         let r = ruler("gold-steps", &self.p.filter, &self.p.popups, opts, window, cx);
         let set = { let f = self.p.filter.clone(); on(move |v: bool, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| c.gold_sound = (!v).then_some(false)))) };
         div().flex().flex_col().flex_none().gap(px(2.)).pt(px(4.)).pb(px(4.)).border_b_1().border_color(LINE).child(div().flex().child(r))
-            .child(div().flex().child(toggle("gold-sound", sound, "Gold sound", set).tooltip(tip("Big and Tink gold piles play a sound of their own (14), which no other drop uses. Smaller piles are always silent")))).into_any_element()
+            .child(div().flex().child(toggle("gold-sound", sound, "Gold Sound", set).tooltip(tip("Big and Tink gold piles play a sound of their own (14), which no other drop uses. Smaller piles are always silent")))).into_any_element()
     }
     fn chips(&self, cx: &mut Context<Self>) -> AnyElement {
         let all = self.facts.rows.len();
@@ -342,7 +342,7 @@ impl Priced {
         let f = self.p.filter.read(cx);
         let (c, poe2) = (f.currency(), f.poe2());
         let page = self.kind.as_str();
-        let base = if c.rulers.contains_key(page) || c.off_by.contains_key(page) { names::page_name(self.kind) } else { "All loot" };
+        let base = if c.rulers.contains_key(page) || c.off_by.contains_key(page) { names::page_name(self.kind) } else { "All Loot" };
         let ruled = c.rulers.contains_key(cat.as_str()) || c.rulers.contains_key(page);
         let hidden = c.mode(cat) == Mode::Off;
         let custom = edit::is_custom(c, Scope::Section(cat));
@@ -357,7 +357,7 @@ impl Priced {
         let set = { let f = self.p.filter.clone(); on(move |n: f64, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.ruler_do(Scope::Section(cat), Do::Bias(n), cx))) };
         let name = s.name;
         panel_box().child(div().flex().child(r)).child(div().flex().items_center().gap(px(8.))
-            .child(div().placed("bias").body(XS).text_color(c_(0xa89a7a)).child("Price bias").tooltip(tip("Every item in this section counts at this share of its price. An item's own bias is on its Alt + F card")))
+            .child(div().placed("bias").body(XS).text_color(c_(0xa89a7a)).child("Price Bias").tooltip(tip("Every item in this section counts at this share of its price. An item's own bias is on its Alt + F card")))
             .child(div().flex().w(px(260.)).child(bias("section-bias", &format!("{name} price bias"), b, ruled || hidden, set, window, cx)))
             .when(!state.is_empty(), |d| d.child(div().placed("state").body(XS).text_color(FAINT).child(state).tooltip(tip(why))))
             .when(custom, |d| d.child(icon_button("reset", '\u{f0e2}', format!("{name}: steps, step prices and price bias back to {base}'s")).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| edit::reset_section(c, cat)))))))
@@ -393,9 +393,9 @@ impl Priced {
             let now = match g.whole { Whole::One(m) => Some(m), Whole::Mixed => None };
             div().flex().items_center().gap(px(8.)).px(px(2.)).py(px(3.)).mt(px(2.)).border_b_1().border_color(LINE)
                 .child(div().placed(g.name).folds(is_open).reach().flex().flex_shrink(1.).min_w_0().items_center().gap(px(8.)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.fold(at, cx)))
-                    .child(div().w(px(10.)).text_color(DIM).child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child({ let d = div().placed("group-name").min_w(px(88.)).body(SM).text_color(c_(0xd8c89c)).child(g.name); if s.cat == Cat::Jewclus && g.name != "Any size" { d.tooltip(name_tip(&self.p.filter, g.name, "normal", None)) } else { d } })
+                    .child(div().w(px(10.)).text_color(DIM).child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child({ let d = div().placed("group-name").min_w(px(88.)).body(SM).text_color(c_(0xd8c89c)).child(g.name); if s.cat == Cat::Jewclus && g.name != "Any Size" { d.tooltip(name_tip(&self.p.filter, g.name, "normal", None)) } else { d } })
                     .child(div().flex_none().body(XS).text_color(DIM).child(format!("{} of {} show", g.shown, g.all))).child(div().flex().w(px(128.)).min_w_0().flex_shrink(1.).child(bar(&g.steps))))
-                .child(div().flex_1()).child(div().flex_none().body(XS).text_color(DIM).child(if self.kind == Kind::Gems { "Whole band" } else if s.cat == Cat::Jewclus { "Whole size" } else { "Whole tier" }))
+                .child(div().flex_1()).child(div().flex_none().body(XS).text_color(DIM).child(if self.kind == Kind::Gems { "Whole Band" } else if s.cat == Cat::Jewclus { "Whole Size" } else { "Whole Tier" }))
                 .child(div().flex_none().child(state_chip(format!("whole-{}", g.name), format!("Every {} item", g.name), now, &MODES, now != Some(Mode::Auto), &self.p.popups, set)))
         });
         let rows: Vec<AnyElement> = if is_open { g.rows.iter().flat_map(|i| {
@@ -539,7 +539,7 @@ impl Priced {
         let side = div().flex().h_full().border_l_1().border_color(LINE).bg(PANEL);
         if !self.p.filter.read(cx).is_open("ground") {
             return side.flex_none().child(div().placed("strip").flex().flex_col().items_center().gap(px(2.)).w(px(24.)).py(px(10.)).label(MD).text_color(ACCENT).cursor_pointer().hover(|s| s.bg(PANEL_2))
-                .child(icon('\u{f053}', XS)).children("Drops preview".chars().map(|c| div().line_height(px(12.)).child(c.to_string())))
+                .child(icon('\u{f053}', XS)).children("Drops Preview".chars().map(|c| div().line_height(px(12.)).child(c.to_string())))
                 .tooltip(tip("Open the drops preview: how this page's loot drops as it is now")).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.fold("ground", cx))))).into_any_element();
         }
         let (width, sizer) = measured("ground", SIDE - 18., window, cx);
@@ -552,9 +552,9 @@ impl Priced {
         let chip = |id: &'static str, sign: char, n: usize, lit: bool| square_chip(id, lit).child(icon(sign, XS)).child(n.to_string());
         let head = div().flex().flex_wrap().items_center().gap(px(4.)).pb(px(6.))
             .child(icon_button("fold", '\u{f054}', "Fold the drops preview to a strip").on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.fold("ground", cx)))))
-            .child(div().placed("name").label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops preview").tooltip(tip("Drops preview: how this page's loot drops as it is now")))
+            .child(div().placed("name").label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops Preview").tooltip(tip("Drops preview: how this page's loot drops as it is now")))
             .child(icon_button("legend", '\u{f518}', "Legend: every class from Small to Tink, with its map icon").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.ask_legend(kind, cx))))
-            .child(icon_button("dice", '\u{f522}', "Drop a new pile").on_click(cx.listener(|this, _, _, cx| { this.seed += 1; cx.notify() })))
+            .child(icon_button("dice", '\u{f522}', "Drop a New Pile").on_click(cx.listener(|this, _, _, cx| { this.seed += 1; cx.notify() })))
             .child(still_chip("falls").child(icon('\u{f06e}', XS)).child((all - hidden).to_string()).tooltip(tip(format!("{} of {all} drops show", all - hidden))))
             .child(chip("ghosts", '\u{f070}', hidden, ghosts)
                 .tooltip(tip(format!("Show filtered: also show the {hidden} drops the filter hides, struck through. {hint}"))).on_click(cx.listener(|this, _, _, cx| { this.ghosts = !this.ghosts; cx.notify() })));
@@ -636,7 +636,7 @@ impl Render for Priced {
         let none = (page.rows.is_empty() || list.is_empty()).then(|| empty(if page.rows.is_empty() { empty_text(self.kind, built, is_on, waits) } else { "Nothing here fits.".into() }));
         let clear = self.filtered().then(|| {
             let nav = self.p.nav.clone();
-            ghost("clear").child(icon('\u{f00d}', XS)).child("Show all").on_click(cx.listener(move |this, _, _, cx| { nav.update(cx, |n, cx| n.search("".into(), cx)); this.set_only(Only::All, cx) }))
+            ghost("clear").child(icon('\u{f00d}', XS)).child("Show All").on_click(cx.listener(move |this, _, _, cx| { nav.update(cx, |n, cx| n.search("".into(), cx)); this.set_only(Only::All, cx) }))
         });
         let above = (self.kind == Kind::Uniques && poe2).then(|| uniques::exceptional(&self.p, window, cx));
         let slider = (self.kind == Kind::Maps && !poe2).then(|| waystones::map_from(&self.p, window, cx));

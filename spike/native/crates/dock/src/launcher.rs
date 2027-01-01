@@ -160,7 +160,7 @@ impl Dock {
             .when(open, |d| d.child(div().id("window-open").flex_none().size(px(6.)).rounded_full().bg(INFO).tooltip(tip("Window open"))))
             .when(copies > 1, |d| d.child(div().id("copies").tooltip(tip("Several copies of this tool")).flex_none().num(XS).px(px(3.)).border_1().border_color(ca(0xe0675a, 0.45)).rounded(px(2.)).text_color(DOWN).child(format!("×{copies}"))))
             .child(div().flex_1())
-            .when(off, |d| d.child(tag("Off"))).when(e.state == State::Dock, |d| d.child(tag("Icon row")))
+            .when(off, |d| d.child(tag("Off"))).when(e.state == State::Dock, |d| d.child(tag("Icon Row")))
             .when_some(tab, |d, id| d.child(div().placed("pin").flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).hover(|s| s.bg(PANEL_3).text_color(FG))
                 .map(|d| if pinned { d.text_color(ACCENT) } else { d.absolute().right(px(4.)).bg(PANEL_SOLID).text_color(DIM).invisible().group_hover(group, |s| s.visible()) })
                 .tooltip(tip(if pinned { "Unpin from the toolbar" } else { "Pin to the toolbar" })).child(icon('\u{f08d}', XS)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.change(cx, |s| s.toggle_pin(id)) }))))
@@ -189,7 +189,7 @@ impl Dock {
         } else if no_tools {
             let q = self.find.read(cx).text().trim().to_string();
             div().flex().flex_col().items_center().gap(px(8.)).py(px(24.)).line_height(px(20.)).text_color(DIM).child(icon('\u{f002}', px(18.)).text_color(FAINT)).child(format!("Nothing matches \"{q}\""))
-                .child(plate(self.set(), "clear", "Clear search").on_click(cx.listener(|this, _, w, cx| {
+                .child(plate(self.set(), "clear", "Clear Search").on_click(cx.listener(|this, _, w, cx| {
                     this.find.update(cx, |f, cx| f.set("", cx));
                     let focus = this.find.focus_handle(cx);
                     w.focus(&focus, cx);

@@ -15,9 +15,9 @@ impl Keeps for InSearch {
 pub fn kept(all: &Library) -> Vec<Saved> { all.all.iter().map(one).collect() }
 fn one(s: &Strategy) -> Saved {
     let folder = s.folder.as_str();
-    let mut rows = vec![Row::new("Atlas strategies").value(if folder.is_empty() { "Top level" } else { folder })];
+    let mut rows = vec![Row::new("Atlas Strategies").value(if folder.is_empty() { "Top Level" } else { folder })];
     rows.extend([("League", s.league.clone()), ("Tags", s.tags.join(", "))].into_iter().filter(|r| !r.1.is_empty()).map(|(k, v)| Row::new(k).value(v)));
-    let card = Card::new(format!("saved:atlas:{}", s.id), "", if s.name.is_empty() { "Unnamed strategy" } else { &s.name }, if folder.is_empty() { "Atlas strategy".into() } else { format!("Atlas strategy · {folder}") }, "fas fa-globe")
-        .section(Section::rows(rows)).sections((!trim(&s.notes).is_empty()).then(|| Section::line(trim(&s.notes)))).action(Action::open("Open in Atlas strategies", KIND, s.id.to_string()));
+    let card = Card::new(format!("saved:atlas:{}", s.id), "", if s.name.is_empty() { "Unnamed Strategy" } else { &s.name }, if folder.is_empty() { "Atlas Strategy".into() } else { format!("Atlas strategy · {folder}") }, "fas fa-globe")
+        .section(Section::rows(rows)).sections((!trim(&s.notes).is_empty()).then(|| Section::line(trim(&s.notes)))).action(Action::open("Open in Atlas Strategies", KIND, s.id.to_string()));
     Saved { card, folder: folder.into(), tags: s.tags.clone() }
 }

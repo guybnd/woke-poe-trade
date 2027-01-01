@@ -47,8 +47,8 @@ pub fn poe1(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if wanted(typed, &["lab reset", "lab layout", "lab timer", "labyrinth reset", "reset", "countdown"]) {
         let left = DAY - cx.now % DAY;
         out.push(card("answer:lab-reset", format!("Lab layout resets in {}", duration(left)), "Countdown", "fas fa-hourglass-half", vec![
-            Row::new("Resets at").value(format!("00:00 UTC ({} your time)", local(cx.now + left, false))),
-            Row::new("What changes").value("A new layout for every difficulty").dim(),
+            Row::new("Resets At").value(format!("00:00 UTC ({} your time)", local(cx.now + left, false))),
+            Row::new("What Changes").value("A new layout for every difficulty").dim(),
         ], ("Open poelab.com", "https://www.poelab.com/")));
     }
     if wanted(typed, &["league start", "league end", "league day", "league timer", "next league", "countdown"]) {
@@ -78,8 +78,8 @@ pub fn poe2(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         out.extend(league_day(cx, "poe2:league-day", cx.league_start.or(own), "https://pathofexile2.com/news"));
     }
     if wanted(typed, &["vendor recipe", "recipe", "reforge", "reforging bench", "forgemaster's bench", "3 to 1", "three to one"]) {
-        out.push(Card::new("poe2:reforge", "Vendor recipes", "Forgemaster's Bench: three items into one", "PoE 2's recipe (the Reforging Bench before 1.0)", "fas fa-hammer")
-            .section(Section::line("Three identified items of the same base type and rarity (a unique: the same unique). Not normal gear, corrupted or mirrored items; waystones can be normal.").label("Put in"))
+        out.push(Card::new("poe2:reforge", "Vendor Recipes", "Forgemaster's Bench: three items into one", "PoE 2's recipe (the Reforging Bench before 1.0)", "fas fa-hammer")
+            .section(Section::line("Three identified items of the same base type and rarity (a unique: the same unique). Not normal gear, corrupted or mirrored items; waystones can be normal.").label("Put In"))
             .section(Section::line("One item of that base and rarity, at the lowest item level of the three, with new mods, sockets and quality. Socketed runes are lost.").label("Get"))
             .section(Section::line("In town and your hideout, once you hand The Hammer of Kamasa to Oswald in Act 3 (Treasures of Utzaal).").label("Where"))
             .action(Action::url("poe2wiki", "https://www.poe2wiki.net/wiki/Reforging_Bench")));

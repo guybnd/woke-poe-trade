@@ -46,7 +46,7 @@ pub fn icon_row(ask: &Ask, open: bool, cx: &mut App) -> AnyView {
         p.state(true, open, false, cx);
         let facts = woke_dock::play::facts::Facts::of(game);
         let icon = |id: &str, title: &str, badge: Option<&str>| { let i = facts.icons.get(id); serde_json::json!({ "id": id, "title": title, "show": true, "badge": badge, "icon": i.map(|i| i.fa.clone()), "art": i.and_then(|i| i.art.clone()) }) };
-        p.from_page(serde_json::json!({ "icons": [icon("trade", "Trades", Some("2")), icon("boss-runs", "Boss runs", None), icon("market", "Market movers", None), icon("regex-library", "Regex library", None)] }), cx);
+        p.from_page(serde_json::json!({ "icons": [icon("trade", "Trades", Some("2")), icon("boss-runs", "Boss Runs", None), icon("market", "Market Movers", None), icon("regex-library", "Regex Library", None)] }), cx);
         p
     }).into()
 }
@@ -59,7 +59,7 @@ pub fn notes(ask: &Ask, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         let mut p = woke_dock::play::Play::new(Rc::new(RefCell::new(s)), 0., cx);
         p.state(true, true, false, cx);
-        p.from_page(serde_json::json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "icon": "fas fa-comments-dollar" }, { "id": "boss-runs", "title": "Boss runs", "show": true, "icon": "fas fa-skull" }] }), cx);
+        p.from_page(serde_json::json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "icon": "fas fa-comments-dollar" }, { "id": "boss-runs", "title": "Boss Runs", "show": true, "icon": "fas fa-skull" }] }), cx);
         p.page_notes(&serde_json::json!({ "list": [
             { "n": 1, "text": "Removed Ann's offer", "undo": true, "icon": "trade", "ms": 600000 },
             { "n": 2, "text": "Removed \"Leaguestart\" and 12 strategies. They are in the bin until you close the window.", "undo": true, "at": [0.3, 0.45], "ms": 600000 }] }), cx);

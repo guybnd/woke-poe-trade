@@ -13,9 +13,9 @@ pub const ALL: [(&str, &str, &str); 10] = [
     ("busy", "Busy", "@{who} Busy right now, I'll invite you in a minute."),
     ("sold", "Sold", "@{who} Sorry, {item} is already sold."),
     ("still", "Still interested?", "@{who} Still interested in {item} for {price}?"),
-    ("hideout", "Visit hideout", "/hideout {who}"),
+    ("hideout", "Visit Hideout", "/hideout {who}"),
     ("buyThanks", "Thanks (buying)", "@{who} Thanks!"),
-    ("wrong", "Wrong price", "@{who} Sorry, that price was a mistake."),
+    ("wrong", "Wrong Price", "@{who} Sorry, that price was a mistake."),
 ];
 fn key(dir: Dir, r: Reply) -> Option<&'static str> {
     Some(match r {

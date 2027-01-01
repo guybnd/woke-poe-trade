@@ -20,9 +20,9 @@ const CRAFTS: [Craft; 15] = [
     c("vaal", "Vaal Orb", true, &["vaal"], &["Vaal Orb"]),
     c("essence", "Essences", false, &["essence"], &["Essence"]),
     c("desecrate", "Desecration", false, &["desecrat"], &["Desecrat"]),
-    c("logbook", "Expedition logbooks", false, &["logbook", "expedition", "saga"], &["Logbook"]),
-    c("survival", "Staying alive", false, &["low life"], &["Low Life", "Experience loss"]),
-    c("gold", "Gambling and selling", false, &["gamble", "vendor"], &["Gold", "Gamble"]),
+    c("logbook", "Expedition Logbooks", false, &["logbook", "expedition", "saga"], &["Logbook"]),
+    c("survival", "Staying Alive", false, &["low life"], &["Low Life", "Experience Loss"]),
+    c("gold", "Gambling and Selling", false, &["gamble", "vendor"], &["Gold", "Gamble"]),
     c("encounter", "Encounters", false, &["shrine", "strongbox", "possessed"], &["Shrine", "Strongbox", "Rogue Exile", "Possessed"]),
     c("other", "Other", false, &[], &[]),
 ];
@@ -89,15 +89,15 @@ pub fn look_up(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
 fn card(craft: &Craft, list: &[&Omen], cx: &Cx) -> Card {
     let names = list.iter().take(3).map(|o| o.short()).collect::<Vec<_>>().join(", ");
     let icon = list.iter().map(|o| &*o.icon).find(|i| is_web(i)).unwrap_or("fas fa-eye");
-    let mut c = Card::new(format!("poe2:omens:{}", craft.id), "Omen guide", format!("Omens for {}", craft.label), format!("{} · {names}{}", count(list.len(), "omen"), if list.len() > 3 { "…" } else { "" }), icon)
-        .section(Section::rows(list.iter().map(|o| bulk(&o.name, cx)).collect())).section(Section::text(list.iter().map(|o| format!("{}: {}", o.short(), o.does())).collect()).label("What each does"));
+    let mut c = Card::new(format!("poe2:omens:{}", craft.id), "Omen Guide", format!("Omens for {}", craft.label), format!("{} · {names}{}", count(list.len(), "omen"), if list.len() > 3 { "…" } else { "" }), icon)
+        .section(Section::rows(list.iter().map(|o| bulk(&o.name, cx)).collect())).section(Section::text(list.iter().map(|o| format!("{}: {}", o.short(), o.does())).collect()).label("What Each Does"));
     if craft.item { c = c.tip(Tip::of(craft.label)).section(Section::rows(vec![bulk(craft.label, cx)]).label("Changes")) }
-    c.section(Section::line("Right click an omen to make it active; the next craft of its kind uses it up.")).action(Action::stash("Find omens in stash", "Omen"))
+    c.section(Section::line("Right click an omen to make it active; the next craft of its kind uses it up.")).action(Action::stash("Find Omens in Stash", "Omen"))
 }
 fn guide(all: &Omens, cx: &Cx) -> Card {
     let groups = CRAFTS.iter().enumerate().map(|(i, c)| (c, all.of(i, cx))).filter(|g| !g.1.is_empty());
-    Card::new("poe2:omens:guide", "Omen guide", "Omen guide", format!("{} omens by the craft they change", all.0.len()), "fas fa-eye")
+    Card::new("poe2:omens:guide", "Omen Guide", "Omen Guide", format!("{} omens by the craft they change", all.0.len()), "fas fa-eye")
         .section(Section::line("Type a craft (exalted, annul, desecrate) for its omens and what each does."))
-        .sections(groups.map(|(c, list)| Section::rows(list.iter().map(|o| bulk(&o.name, cx)).collect()).label(format!("{} omens", c.label))))
-        .action(Action::stash("Find omens in stash", "Omen"))
+        .sections(groups.map(|(c, list)| Section::rows(list.iter().map(|o| bulk(&o.name, cx)).collect()).label(format!("{} Omens", c.label))))
+        .action(Action::stash("Find Omens in Stash", "Omen"))
 }

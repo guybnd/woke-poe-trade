@@ -84,7 +84,7 @@ fn area(m: &Model, order: &[u64]) -> Area {
 impl TreeView {
     pub fn new(feature: Handle<Atlas>, id: i64, popups: Entity<Popups>, art: Arc<Kept>, w: &mut Window, cx: &mut Context<Self>) -> TreeView {
         woke_window::follow(&feature, cx);
-        let query = cx.new(|cx| Field::new("Find a passive", w, cx));
+        let query = cx.new(|cx| Field::new("Find a Passive", w, cx));
         cx.subscribe(&query, |this: &mut Self, _, e, cx| if matches!(e, FieldEvent::Changed) { this.find(cx); cx.notify() }).detach();
         let me = cx.weak_entity();
         let board = cx.new(|cx| Board::new(ZOOM, true, art.clone(), Rc::new(move |d, n, cx| match me.upgrade() { Some(t) => t.read(cx).dress(d, n), None => d.into_any_element() }), cx));
@@ -222,7 +222,7 @@ impl TreeView {
         cx.notify()
     }
     fn ask_name(&mut self, shown: &str, w: &mut Window, cx: &mut Context<Self>) {
-        let field = cx.new(|cx| { let mut f = Field::new("New strategy name", w, cx); f.set(format!("{shown} (new)"), cx); f.select_all_text(cx); f });
+        let field = cx.new(|cx| { let mut f = Field::new("New Strategy Name", w, cx); f.set(format!("{shown} (new)"), cx); f.select_all_text(cx); f });
         cx.subscribe(&field, |this: &mut Self, _, e, cx| match e { FieldEvent::Submit => this.save_as(cx), FieldEvent::Changed => cx.notify(), _ => {} }).detach();
         w.focus(&gpui::Focusable::focus_handle(field.read(cx), cx), cx);
         self.save_as = Some(field);
@@ -250,7 +250,7 @@ impl TreeView {
     fn head(&self, dirty: bool, l: &Library, name: &str, cx: &mut Context<Self>) -> Div {
         let (name, open, feature) = (name.to_string(), !l.mechanics_hidden, self.feature.clone());
         let step = |id: &'static str, sign: char, says: &'static str, can: bool, back: bool| icon_button(id, sign, says).when(!can, |d| d.opacity(0.35).cursor_default()).on_click(cx.listener(move |this, _, _, cx| this.undo(back, cx)));
-        div().flex().flex_none().items_center().gap(px(2.)).h(px(32.)).pl(px(12.)).pr(px(8.)).border_b_1().border_color(LINE).child(div().min_w_0().truncate().label(LG).text_color(GOLD).child("Atlas tree")).child(div().flex_1())
+        div().flex().flex_none().items_center().gap(px(2.)).h(px(32.)).pl(px(12.)).pr(px(8.)).border_b_1().border_color(LINE).child(div().min_w_0().truncate().label(LG).text_color(GOLD).child("Atlas Tree")).child(div().flex_1())
             .children(dirty.then(|| icon_button("save-as", '\u{f24d}', "Save as a new strategy, leaving this one as it was").on_click(cx.listener(move |this, _, w, cx| this.ask_name(&name, w, cx)))))
             .child(icon_button("mechanics", '\u{f03a}', "Mechanics: light a mechanic's passives").when(open, |d| d.text_color(ACCENT)).on_click(move |_, _, _| feature.act(Do::Edit(Edit::HideMechanics(open)))))
             .child(step("tree-undo", '\u{f0e2}', "Undo\n[[Ctrl + Z]]", self.plan.can_undo(), true)).child(step("tree-redo", '\u{f01e}', "Redo\n[[Ctrl + Y]]", self.plan.can_redo(), false))
@@ -290,7 +290,7 @@ impl TreeView {
         }
         let (web, copied) = (link.clone(), self.copied.is_some());
         row.child(div().w(px(176.)).child(search(&self.query, 0., w, cx)))
-            .child(button("copy-link").reach().h(tall(22.)).gap(px(5.)).when(link.is_empty(), |d| d.opacity(0.5).cursor_default()).child(if copied { icon('\u{f00c}', XS) } else { outline_icon('\u{f0c5}', XS) }).child("Copy link").on_click(cx.listener(move |this, _, _, cx| if !link.is_empty() { this.copy(link.clone(), cx) })))
+            .child(button("copy-link").reach().h(tall(22.)).gap(px(5.)).when(link.is_empty(), |d| d.opacity(0.5).cursor_default()).child(if copied { icon('\u{f00c}', XS) } else { outline_icon('\u{f0c5}', XS) }).child("Copy Link").on_click(cx.listener(move |this, _, _, cx| if !link.is_empty() { this.copy(link.clone(), cx) })))
             .children((!web.is_empty()).then(|| button("website").reach().h(tall(22.)).gap(px(5.)).child(icon('\u{f35d}', XS)).child("Website").tooltip(tip("Open on pathofexile.com")).on_click(move |_, _, cx| woke_ui::open_link(&web, cx))))
     }
     /// The mechanics there are: a click lights one's passives, each in a colour of its own.
@@ -349,7 +349,7 @@ impl Render for TreeView {
         if self.plan.unreadable.is_some() { let u = l.tree_of(of); link = if u.contains("pathofexile.com") { u.into() } else { String::new() } }
         let rings = self.rings(&l.lit, at);
         self.board.update(cx, |b, cx| b.ring(rings, cx));
-        let why = self.plan.unreadable.clone().map(|why| banner(Tone::Warn, format!("This tree can't be edited here: {why}. It stays as it is until you start over."), vec![button("start-over").reach().child("Start over").on_click(cx.listener(|this, _, _, cx| { this.plan.start_over(); this.changed(cx) })).into_any_element()]).placed("unreadable"));
+        let why = self.plan.unreadable.clone().map(|why| banner(Tone::Warn, format!("This tree can't be edited here: {why}. It stays as it is until you start over."), vec![button("start-over").reach().child("Start Over").on_click(cx.listener(|this, _, _, cx| { this.plan.start_over(); this.changed(cx) })).into_any_element()]).placed("unreadable"));
         let list = (!l.mechanics_hidden).then(|| self.list(&m, &l.lit, dirty, cx));
         out.child(self.head(dirty, &l, of.shown(), cx)).children(why)
             .child(div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(6.)).px(px(12.)).py(px(6.)).border_b_1().border_color(LINE)
@@ -364,7 +364,7 @@ fn waiting(s: &Shown, feature: &Handle<Atlas>) -> Div {
     let out = div().relative().flex().flex_col().flex_1().min_h_0();
     if let Some(e) = &s.no_tree {
         let feature = feature.clone();
-        return out.child(banner(Tone::Error, "Atlas tree didn't load", vec![button("tree-again").reach().child("Try again").on_click(move |_, _, _| feature.act(Do::Need { again: true })).into_any_element()]).placed("no-tree")).child(div().p(px(24.)).text_center().text_color(DIM).child(e.clone()))
+        return out.child(banner(Tone::Error, "Atlas tree didn't load", vec![button("tree-again").reach().child("Try Again").on_click(move |_, _, _| feature.act(Do::Need { again: true })).into_any_element()]).placed("no-tree")).child(div().p(px(24.)).text_center().text_color(DIM).child(e.clone()))
     }
     out.items_center().justify_center().child(div().placed("tree-loading").relative().size(px(300.)).children((0..4u32).map(|i| {
         let wide = 0.22 * (i + 1) as f32;

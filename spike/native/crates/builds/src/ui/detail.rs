@@ -74,7 +74,7 @@ fn strips(s: &Shown, o: &Open, l: &Loadout) -> (Vec<Strip>, bool, bool) {
     if trees.len() > 1 && l.tree.map(|t| &t.title) != now_skills.map(|x| &x.title) {
         out.push(Strip { label: "Tree", mode: Mode::Plain, sets: trees.iter().map(|t| {
             let used = l.tree.is_some_and(|n| std::ptr::eq(n, *t));
-            (t.title.clone(), used, if used { "The tree your passive points are on\n[[Click]] to open it" } else { "Open this tree" }, Go::Tree(t.title.clone()))
+            (t.title.clone(), used, if used { "The tree your passive points are on\n[[Click]] to open it" } else { "Open This Tree" }, Go::Tree(t.title.clone()))
         }).collect() })
     }
     (out, can, linked)
@@ -99,7 +99,7 @@ impl BuildsWindow {
             .child(div().ml_auto().child(icon_button("detail-close", '\u{f00d}', "Close").on_click(act(Do::Pick(None)))));
         let open = if let Look::Is(o) = look { Some(o.clone()) } else { None };
         let use_it = button("use-build").placed("use-build").gap(px(5.)).tooltip(tip(hint))
-            .map(|d| if used { d.opacity(0.6).child(icon('\u{f058}', XS)).child("In use") } else { d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 0., Rgba { a: 0.55, ..ACCENT }, false)]).child("Use build").on_click(act(Do::Use(rel.clone()))) });
+            .map(|d| if used { d.opacity(0.6).child(icon('\u{f058}', XS)).child("In use") } else { d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 0., Rgba { a: 0.55, ..ACCENT }, false)]).child("Use Build").on_click(act(Do::Use(rel.clone()))) });
         let out = || icon('\u{f35d}', XS);
         let tree = open.as_ref().and_then(|o| { let l = o.loadout(); l.tree.or(o.trees().first().copied()).map(|t| t.title.clone()) });
         let entries = self.more_menu(s, &rel, cx);
@@ -129,7 +129,7 @@ impl BuildsWindow {
         };
         let unread = if let Look::Unread(e) = look {
             Some(banner(Tone::Error, format!("Couldn't read this build. {e}"), vec![
-                button("again").child("Try again").on_click(act(Do::Pick(Some(rel.clone())))).into_any_element(),
+                button("again").child("Try Again").on_click(act(Do::Pick(Some(rel.clone())))).into_any_element(),
                 ghost("unread-pob").child(out()).child("Open in PoB").on_click(act(Do::OpenInPob(rel.clone()))).into_any_element(),
             ]))
         } else { None };
@@ -155,8 +155,8 @@ impl BuildsWindow {
         let act = |what: Do| move |this: &mut Self, _: &mut Window, _: &mut Context<Self>| this.feature.act(what.clone());
         let mut out: Vec<Entry> = vec![self.says("Show file", '\u{f07c}', cx, act(Do::ShowFile(rel.into()))).into()];
         if !s.poe2 {
-            out.push(self.says("Jewel searcher: Megalomaniac", '\u{e4e2}', cx, act(Do::JewelSearch(rel.into(), false))).into());
-            out.push(self.says("Jewel searcher: Forbidden Flame and Flesh", '\u{f06d}', cx, act(Do::JewelSearch(rel.into(), true))).into());
+            out.push(self.says("Jewel Searcher: Megalomaniac", '\u{e4e2}', cx, act(Do::JewelSearch(rel.into(), false))).into());
+            out.push(self.says("Jewel Searcher: Forbidden Flame and Flesh", '\u{f06d}', cx, act(Do::JewelSearch(rel.into(), true))).into());
         }
         let name = &s.me.name;
         if !name.is_empty() {

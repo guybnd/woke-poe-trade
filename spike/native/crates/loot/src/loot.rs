@@ -372,17 +372,19 @@ fn gem_lv_floors(eff: &Eff) -> Vec<LvFloor> {
 pub struct Recipe {
     pub id: &'static str,
     pub name: &'static str,
+    /// The filter's file says it so: an untouched file is known by its text.
+    in_file: &'static str,
     /// What the vendor gives, and how many.
     pub gives: &'static str,
     pub count: f64,
     usual: u8,
 }
 pub const RECIPES: [Recipe; 5] = [
-    Recipe { id: "link6", name: "6-link", gives: "Orb of Fusing", count: 20.0, usual: 4 },
-    Recipe { id: "six", name: "6 sockets", gives: "Jeweller's Orb", count: 7.0, usual: 2 },
-    Recipe { id: "gem20", name: "20% quality gems", gives: "Gemcutter's Prism", count: 1.0, usual: 1 },
-    Recipe { id: "flask20", name: "20% quality flasks", gives: "Glassblower's Bauble", count: 1.0, usual: 1 },
-    Recipe { id: "rgb", name: "R-G-B linked", gives: "Chromatic Orb", count: 1.0, usual: 0 },
+    Recipe { id: "link6", name: "6-link", in_file: "6-link", gives: "Orb of Fusing", count: 20.0, usual: 4 },
+    Recipe { id: "six", name: "6 Sockets", in_file: "6 sockets", gives: "Jeweller's Orb", count: 7.0, usual: 2 },
+    Recipe { id: "gem20", name: "20% Quality Gems", in_file: "20% quality gems", gives: "Gemcutter's Prism", count: 1.0, usual: 1 },
+    Recipe { id: "flask20", name: "20% Quality Flasks", in_file: "20% quality flasks", gives: "Glassblower's Bauble", count: 1.0, usual: 1 },
+    Recipe { id: "rgb", name: "R-G-B Linked", in_file: "R-G-B linked", gives: "Chromatic Orb", count: 1.0, usual: 0 },
 ];
 /// What the vendor gives for it is worth, your own price and bias in.
 pub fn recipe_worth(eff: &Eff, r: &Recipe, prices: &dyn Lookup) -> Option<f64> {
@@ -421,7 +423,7 @@ fn recipe_blocks(eff: &Eff, prices: &dyn Lookup) -> Vec<Block> {
         if let Some(cs) = conds(r.id).filter(|_| s > 0) {
             let mut all = lv::gate_conds(&eff.cx, eff.c);
             all.extend(cs);
-            out.push(block(s, all, &format!("recipe: {}", r.name), Some(&look(s, Cat::Other, eff.c, None)), None));
+            out.push(block(s, all, &format!("recipe: {}", r.in_file), Some(&look(s, Cat::Other, eff.c, None)), None));
         }
     }
     out

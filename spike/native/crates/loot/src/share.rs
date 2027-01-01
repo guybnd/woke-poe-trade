@@ -52,9 +52,9 @@ impl Page {
             Page::Maps => "Maps",
             Page::Jewels => "Jewels",
             Page::League => "League",
-            Page::Gear => "Equipment, flasks, recipes",
-            Page::Presets => "Looks, sounds, presets",
-            Page::Changes => "Rule changes, own rules",
+            Page::Gear => "Equipment, Flasks, Recipes",
+            Page::Presets => "Looks, Sounds, Presets",
+            Page::Changes => "Rule Changes, Own Rules",
         }
     }
 }

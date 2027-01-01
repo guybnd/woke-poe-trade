@@ -63,14 +63,14 @@ pub fn quest_sections(q: &QuestItem) -> Vec<Section> {
         [] => {}
         [w] => {
             let place = (w.act.is_some() || w.quest.is_some()).then(|| (if w.quest.is_some() { "Quest" } else { "Act" }.to_string(), head(w)));
-            add(None, row("Where from", &w.from).into_iter().chain(place).collect(), vec![]);
-            add(Some("Quest log"), vec![], w.log.clone().unwrap_or_default());
+            add(None, row("Where From", &w.from).into_iter().chain(place).collect(), vec![]);
+            add(Some("Quest Log"), vec![], w.log.clone().unwrap_or_default());
         }
         ways if ways.iter().all(|w| w.quest.is_none() && w.from.is_none() && w.log.is_none()) => {
             let acts: Vec<&str> = ways.iter().map(|w| w.act.as_deref().map_or("?", |a| a.strip_prefix("Act ").unwrap_or(a))).collect();
             add(None, vec![("Acts".into(), acts.join(", "))], vec![]);
         }
-        ways => add(Some("Where from"), ways.iter().map(|w| {
+        ways => add(Some("Where From"), ways.iter().map(|w| {
             let label = head(w);
             let value = w.from.clone().or_else(|| w.log.as_ref()?.first().cloned()).unwrap_or_default();
             (if label.is_empty() { "Elsewhere".into() } else { label }, value)

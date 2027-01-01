@@ -222,7 +222,7 @@ pub fn pick_list(kind: PickerKind, item: &ParsedItem, data: &GameData, read: Rea
             let mut list = from_pool(kind, pools.lich.into_iter().map(|m| (m.lines, None)).collect(), data);
             let skills = of("Grants Skill: Level #", &|s| s.ref_.strip_prefix(HEAD).is_some_and(|n| pools.lich_skills.iter().any(|l| l == n)),
                 &|t| t.strip_prefix(HEAD).unwrap_or(t).to_owned());
-            list.options.extend(skills.into_iter().map(|o| PickOption { group: Some("Granted skill".into()), ..o }));
+            list.options.extend(skills.into_iter().map(|o| PickOption { group: Some("Granted Skill".into()), ..o }));
             return Ok(list);
         }
         PickerKind::Forbidden => return forbidden(item, data, read),
@@ -456,14 +456,14 @@ impl PickerKind {
             PickerKind::Keystone => "Keystone",
             PickerKind::Forbidden => "Notable",
             PickerKind::Megalo => "Notables",
-            PickerKind::Cluster => "Other notables it can have",
+            PickerKind::Cluster => "Other Notables It Can Have",
             PickerKind::Pale => "Affinities",
             PickerKind::Grip | PickerKind::Lich => "Mods",
-            PickerKind::Cane => "Unveiled mods",
+            PickerKind::Cane => "Unveiled Mods",
             PickerKind::Prism => "Skill",
-            PickerKind::Auls => "No reservation",
+            PickerKind::Auls => "No Reservation",
             PickerKind::Split => "Bonuses",
-            PickerKind::Imbued => "Imbued support",
+            PickerKind::Imbued => "Imbued Support",
         }
     }
     /// A short list, all on show; else the picks with a box to add more by typing.

@@ -134,7 +134,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let page = names::short_name(kind);
     let is_custom = |on: bool| if on { " (Custom)" } else { "" };
     let path = div().flex().flex_wrap().items_center().gap(px(4.)).body(SM)
-        .child(still("all").child(icon('\u{f023}', px(9.))).child("All loot").tooltip(tip("All loot: its steps and Strictness change on the Loot tab")))
+        .child(still("all").child(icon('\u{f023}', px(9.))).child("All Loot").tooltip(tip("All loot: its steps and Strictness change on the Loot tab")))
         .when(page != sec || page_custom, |d| d.child(sep()).child(still("page").child(page).when(page_custom, |d| d.child(div().size(px(6.)).rounded_full().bg(ACCENT))).tooltip(tip(format!("{page}: its steps change on the Loot tab{}", is_custom(page_custom))))))
         .child(sep()).child(crumb("sec", sec.into(), by_sec, sec_custom).tooltip(tip(format!("Change every item in {sec}{}", is_custom(sec_custom)))).on_click(to(true)))
         .child(sep()).child(crumb("item", name.to_string(), !by_sec, custom).tooltip(tip(format!("Change just {name}{}", is_custom(custom)))).on_click(to(false))).child(info("level-help", LEVEL_HELP));
@@ -208,8 +208,8 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
         let (put, full) = (put.clone(), r.full);
         let draw = move |pop: &gpui::Entity<crate::parts::popup::Popups>| {
             let go = |n: Option<f64>| -> On<()> { let put = put.clone(); on(move |(), _: &mut Window, cx: &mut App| put(&|e| e.supply = n.or(e.supply.filter(|s| *s == 1.)), cx)) };
-            let mut all = vec![Entry::Head("Always shows from".into()), item("Off", go(None)).checked(floor.is_none()).into()];
-            all.extend(edit::floors(full).into_iter().map(|n| Entry::from(item(if n == full { format!("{} (a full stack)", grouped(n)) } else { format!("{}+", grouped(n)) }, go(Some(n))).checked(floor == Some(n)))));
+            let mut all = vec![Entry::Head("Always Shows From".into()), item("Off", go(None)).checked(floor.is_none()).into()];
+            all.extend(edit::floors(full).into_iter().map(|n| Entry::from(item(if n == full { format!("{} (a Full Stack)", grouped(n)) } else { format!("{}+", grouped(n)) }, go(Some(n))).checked(floor == Some(n)))));
             menu(pop, all)
         };
         let title = floor.map_or("Always show it from a stack size".to_string(), |n| format!("Always shows from {}: a stack this big shows as at least Small", grouped(n)));
@@ -263,7 +263,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let ruler_part = ruler_part.map(|o| div().flex().items_start().gap(px(6.)).child(card_ruler::view(o, &ruler, &drag, window, cx)).child(div().pt(px(24.)).child(info("ruler-help", RULER_HELP))));
     let look_part = look_part.map(|(e, set)| div().px(px(8.)).py(px(6.)).border_1().border_color(ACCENT).rounded(px(2.)).bg(PANEL_2).child(style_editor(e, &p.filter, &p.popups, set, on(|_, _, _| ()), window, cx)));
     let can_be_part = (!can_be_rows.is_empty()).then(|| can_be::list(p, can_be_rows, &rates, window, cx));
-    let map_part = tiers.map(|(from, mine, dead)| div().flex().flex_col().gap(px(8.)).child(div().flex().items_center().gap(px(8.)).child(div().text_color(DIM).child("Normal maps")).child(priced::normal_maps("card-normal-maps", p, cx))).child(map_tiers(p, from, mine, dead)));
+    let map_part = tiers.map(|(from, mine, dead)| div().flex().flex_col().gap(px(8.)).child(div().flex().items_center().gap(px(8.)).child(div().text_color(DIM).child("Normal Maps")).child(priced::normal_maps("card-normal-maps", p, cx))).child(map_tiers(p, from, mine, dead)));
     div().placed(key("body")).flex().flex_col().gap(px(8.)).body(SM).text_color(FG).child(path).child(top).children(ruler_part).child(flags).children(look_part).children(can_be_part).children(map_part).into_any_element()
 }
 
@@ -278,7 +278,7 @@ fn map_tiers(p: &PageCx, from: i64, mine: Option<i64>, dead: bool) -> AnyElement
             .when(!dead, |d| d.cursor_pointer().on_click(move |_, _, cx| if t != from { filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.map_from = t)) }))
     });
     let words = match from { ..=1 => "every tier".to_string(), 17.. => "none".into(), n => format!("tier {n}") };
-    div().flex().flex_wrap().items_center().gap(px(8.)).when(dead, |d| d.opacity(0.45)).child(div().text_color(DIM).child("From tier")).child(div().flex().gap(px(2.)).children(cells)).child(words).child(info("tier-help", TIER_HELP)).into_any_element()
+    div().flex().flex_wrap().items_center().gap(px(8.)).when(dead, |d| d.opacity(0.45)).child(div().text_color(DIM).child("From Tier")).child(div().flex().gap(px(2.)).children(cells)).child(words).child(info("tier-help", TIER_HELP)).into_any_element()
 }
 
 #[cfg(test)]

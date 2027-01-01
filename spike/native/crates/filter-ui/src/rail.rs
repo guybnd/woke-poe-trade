@@ -22,26 +22,26 @@ const fn l(page: Loot, name: &'static str, art: &'static str) -> Line {
 }
 const fn i(page: Loot, name: &'static str, sign: char) -> Line { Line { page, name, art: "", sign } }
 type Group = (&'static str, &'static [Line]);
-const TOP: [Line; 2] = [i(Loot::OwnRules, "Your rules", '\u{f1de}'), i(Loot::AlwaysOn, "Always on", '\u{f08d}')];
+const TOP: [Line; 2] = [i(Loot::OwnRules, "Your Rules", '\u{f1de}'), i(Loot::AlwaysOn, "Always on", '\u{f08d}')];
 const ONE: [Group; 4] = [
     ("", &TOP),
-    ("Currency & drops", &[l(Loot::Priced(Kind::Currency), "Currency", "Chaos Orb"), l(Loot::Priced(Kind::Gold), "Gold", "/images/gold.png"), l(Loot::Priced(Kind::Fragments), "Fragments", "Fragment of the Phoenix"),
-        l(Loot::Priced(Kind::Cards), "Divination cards", "The Doctor"), l(Loot::Priced(Kind::League), "League items", "Expedition Logbook")]),
-    ("Uniques, gems, maps", &[l(Loot::Priced(Kind::Uniques), "Uniques", "Headhunter"), l(Loot::Chancing, "Chancing bases", "Orb of Chance"), l(Loot::Priced(Kind::Gems), "Gems", "Enlighten Support"),
+    ("Currency & Drops", &[l(Loot::Priced(Kind::Currency), "Currency", "Chaos Orb"), l(Loot::Priced(Kind::Gold), "Gold", "/images/gold.png"), l(Loot::Priced(Kind::Fragments), "Fragments", "Fragment of the Phoenix"),
+        l(Loot::Priced(Kind::Cards), "Divination Cards", "The Doctor"), l(Loot::Priced(Kind::League), "League Items", "Expedition Logbook")]),
+    ("Uniques, Gems, Maps", &[l(Loot::Priced(Kind::Uniques), "Uniques", "Headhunter"), l(Loot::Chancing, "Chancing Bases", "Orb of Chance"), l(Loot::Priced(Kind::Gems), "Gems", "Enlighten Support"),
         i(Loot::Priced(Kind::Maps), "Maps", '\u{f279}'), l(Loot::Priced(Kind::Jewels), "Jewels", "Large Cluster Jewel")]),
-    ("Other", &[l(Loot::Priced(Kind::Flasks), "Life & mana flasks", "Divine Life Flask"), l(Loot::Recipes, "Recipes", "Chromatic Orb"), l(Loot::Levelling, "Levelling & build", "Scroll of Wisdom")]),
+    ("Other", &[l(Loot::Priced(Kind::Flasks), "Life & Mana Flasks", "Divine Life Flask"), l(Loot::Recipes, "Recipes", "Chromatic Orb"), l(Loot::Levelling, "Levelling & Build", "Scroll of Wisdom")]),
 ];
 const TWO: [Group; 4] = [
     ("", &TOP),
-    ("Currency & drops", &[l(Loot::Priced(Kind::Currency), "Currency", "Divine Orb"), l(Loot::Priced(Kind::Gold), "Gold", "/images/gold.png"), l(Loot::Priced(Kind::Fragments), "Fragments", "Simulacrum"), l(Loot::Priced(Kind::League), "Sanctum relics", "Urn Relic")]),
-    ("Uniques, gems, jewels", &[l(Loot::Priced(Kind::Uniques), "Uniques", "Headhunter"), l(Loot::Chancing, "Chancing bases", "Orb of Chance"), l(Loot::Priced(Kind::Gems), "Uncut gems", "Gemcutter's Prism"), l(Loot::Priced(Kind::Jewels), "Jewels", "Timeless Jewel"), i(Loot::Waystones, "Waystones", '\u{f279}')]),
-    ("Other", &[i(Loot::Charms, "Charms", '\u{f3ed}'), i(Loot::Flasks, "Life & mana flasks", '\u{f0c3}'), l(Loot::Levelling, "Levelling & build", "Scroll of Wisdom")]),
+    ("Currency & Drops", &[l(Loot::Priced(Kind::Currency), "Currency", "Divine Orb"), l(Loot::Priced(Kind::Gold), "Gold", "/images/gold.png"), l(Loot::Priced(Kind::Fragments), "Fragments", "Simulacrum"), l(Loot::Priced(Kind::League), "Sanctum Relics", "Urn Relic")]),
+    ("Uniques, Gems, Jewels", &[l(Loot::Priced(Kind::Uniques), "Uniques", "Headhunter"), l(Loot::Chancing, "Chancing Bases", "Orb of Chance"), l(Loot::Priced(Kind::Gems), "Uncut Gems", "Gemcutter's Prism"), l(Loot::Priced(Kind::Jewels), "Jewels", "Timeless Jewel"), i(Loot::Waystones, "Waystones", '\u{f279}')]),
+    ("Other", &[i(Loot::Charms, "Charms", '\u{f3ed}'), i(Loot::Flasks, "Life & Mana Flasks", '\u{f0c3}'), l(Loot::Levelling, "Levelling & Build", "Scroll of Wisdom")]),
 ];
 fn lines(poe2: bool) -> &'static [Group; 4] { if poe2 { &TWO } else { &ONE } }
 pub fn name_of(tab: Tab, page: Loot, poe2: bool) -> &'static str {
     match tab {
         Tab::Loot => lines(poe2).iter().flat_map(|g| g.1).find(|l| l.page == page).map_or("Loot", |l| l.name),
-        Tab::Gear => "Gear", Tab::Style => "Style", Tab::Prices => "Price updates", Tab::Preview => "Preview", Tab::Legend => "Legend", Tab::History => "History",
+        Tab::Gear => "Gear", Tab::Style => "Style", Tab::Prices => "Price Updates", Tab::Preview => "Preview", Tab::Legend => "Legend", Tab::History => "History",
     }
 }
 

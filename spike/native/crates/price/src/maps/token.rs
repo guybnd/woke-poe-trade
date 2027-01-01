@@ -18,7 +18,7 @@ pub enum Min { Quantity, Rarity, PackSize, Quality, Currency, Scarabs, Maps, Div
 impl Min {
     pub const ALL: [Min; 8] = [Min::Quantity, Min::Rarity, Min::PackSize, Min::Quality, Min::Currency, Min::Scarabs, Min::Maps, Min::DivCards];
     pub fn key(self) -> &'static str { ["quantity", "rarity", "packSize", "quality", "currency", "scarabs", "maps", "divCards"][self as usize] }
-    pub fn label(self) -> &'static str { ["Atlas drops", "Item rarity", "Pack size", "Quality", "More currency", "More threads", "More maps", "More div cards"][self as usize] }
+    pub fn label(self) -> &'static str { ["Atlas Drops", "Item Rarity", "Pack Size", "Quality", "More Currency", "More Threads", "More Maps", "More Div Cards"][self as usize] }
     /// The end of its line on a map ("Atlas Drops: +112%"), which no other line has. `.` is the plus.
     pub fn prefix(self) -> &'static str { ["ops: .", "rity: .", "ze: .", "lity: .", "ncy: .", "eads: .", "aps: .", "rds: ."][self as usize] }
 }

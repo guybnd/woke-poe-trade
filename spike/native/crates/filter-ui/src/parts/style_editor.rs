@@ -64,7 +64,7 @@ impl Sounds {
         for b in doc.blocks().filter(|b| !b.disabled && b.visibility != Visibility::Hide) {
             let Some(id) = b.actions.iter().find(|a| matches!(a.key.as_str(), "PlayAlertSound" | "PlayAlertSoundPositional" | "CustomAlertSound" | "CustomAlertSoundOptional")).and_then(|a| a.args.first()) else { continue };
             let list = uses.entry(id.clone()).or_default();
-            let name = if b.kind.is_empty() { "Other rules".into() } else { group_label(&b.kind) };
+            let name = if b.kind.is_empty() { "Other Rules".into() } else { group_label(&b.kind) };
             if !list.contains(&name) { list.push(name) }
         }
         Sounds { own: sound::own(folder), uses }
@@ -191,9 +191,9 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
             let none = put_beam.clone();
             let step = s.edits == Edits::Step;
             more = Some(body().child(div().flex().flex_wrap().items_center().gap(px(4.)).when(step, |d| d.child(div().body(XS).text_color(FAINT).child("Colour: each section's own.")))
-                .when(!step, |d| d.child(dot("no-beam", beam.is_none(), "No beam").text_color(FAINT).child(icon('\u{f05e}', XS)).on_click(move |_, w, cx| none(None, w, cx)))
+                .when(!step, |d| d.child(dot("no-beam", beam.is_none(), "No Beam").text_color(FAINT).child(icon('\u{f05e}', XS)).on_click(move |_, w, cx| none(None, w, cx)))
                 .children(COLOURS.iter().map(|(n, ink)| { let put = put_beam.clone(); dot(*n, beam.as_ref().is_some_and(|b| *b.color == **n), *n).child(bar(*ink)).on_click(move |_, w, cx| put(Some(Effect { color: (*n).into(), temp }), w, cx)) })))
-                .children(beam.clone().map(|b| { let put = put_beam.clone(); super::bits::toggle("on-drop", b.temp, "Only on drop", on(move |t, w, cx| put(Some(Effect { temp: t, ..b.clone() }), w, cx))).body(XS).ml(px(6.)).tooltip(tip("A temporary beam shows for a few seconds when the item drops")) }))));
+                .children(beam.clone().map(|b| { let put = put_beam.clone(); super::bits::toggle("on-drop", b.temp, "Only on Drop", on(move |t, w, cx| put(Some(Effect { temp: t, ..b.clone() }), w, cx))).body(XS).ml(px(6.)).tooltip(tip("A temporary beam shows for a few seconds when the item drops")) }))));
         }
         (head, more)
     };
@@ -204,7 +204,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
         let flip = on(move |yes: bool, w: &mut Window, cx: &mut App| put(yes.then(|| was.clone().unwrap_or(base.clone())), w, cx));
         let size_name = |n: f64| ["Large", "Medium", "Small"].get(n as usize).copied().unwrap_or_default();
         let line = div().flex().min_w_0().items_center().gap(px(6.)).body(XS).children(mark.as_ref().map(|m| div().text_color(game_colour(&m.color)).child(glyph(&m.shape)))).child(div().min_w_0().truncate().child(mark.as_ref().map_or("None".into(), |m| if s.edits == Edits::Section { m.color.to_lowercase() } else { format!("{} {}", size_name(m.size), m.color.to_lowercase()) })));
-        let head = fold(2, "Map icon", line.into_any_element(), mark.is_some(), flip);
+        let head = fold(2, "Map Icon", line.into_any_element(), mark.is_some(), flip);
         let mut more = None;
         if open == Some(2) {
             let cur = mark.clone().unwrap_or(plain);

@@ -55,7 +55,7 @@ fn enter_opens_the_right_one(game: Game, cx: &mut TestAppContext) {
     assert_eq!(o.said(), ["search Mageblood"]);
     // A price beats a tool that would first have to be placed.
     o.find("essence");
-    assert_eq!(o.act(|d, _, cx| d.found(cx).iter().any(|g| !g.1.is_empty())), game == Game::Poe1, "the Essence scan");
+    assert_eq!(o.act(|d, _, cx| d.found(cx).iter().any(|g| !g.1.is_empty())), game == Game::Poe1, "the Essence Scan");
     o.act(|d, _, cx| d.open_first(cx));
     assert_eq!(o.said(), ["search Essence Dust"]);
     // One that is placed beats a price; with no price the first tool opens.

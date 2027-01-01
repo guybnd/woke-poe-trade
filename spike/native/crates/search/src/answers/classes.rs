@@ -10,7 +10,7 @@ const fn c(label: &'static str, words: &'static str, classes: &'static [&'static
 const WEAPONS: &[&str] = &["Bow", "Crossbow", "Spear", "Flail", "Talisman", "TrapTool", "Claw", "Dagger", "Rune Dagger", "Wand", "Sceptre", "Staff", "Warstaff", "One-Handed Axe", "Two-Handed Axe", "One-Handed Mace", "Two-Handed Mace", "One-Handed Sword", "Two-Handed Sword"];
 pub static CLASSES: [Class; 31] = [
     c("Helmets", "helmet|helmets|helm|helms", &["Helmet"]),
-    c("Body armours", "body armour|body armours|body armor|body|chest|chests", &["Body Armour"]),
+    c("Body Armours", "body armour|body armours|body armor|body|chest|chests", &["Body Armour"]),
     c("Boots", "boots|boot", &["Boots"]),
     c("Gloves", "gloves|glove", &["Gloves"]),
     c("Shields", "shield|shields", &["Shield"]),

@@ -37,7 +37,7 @@ impl Dock {
             let r = self.settings.borrow().rail();
             r.fixed.iter().chain(&r.pins).chain(&r.open).any(|t| t.kind == kind)
         };
-        let names = [("All tools", None), ("Settings", None), ("Search", key)].into_iter().filter(|(name, _)| on(name)).filter_map(|(name, keys)| Some(Tip { name: name.into(), open: false, keys, at: *marks.get(name)? }));
+        let names = [("All Tools", None), ("Settings", None), ("Search", key)].into_iter().filter(|(name, _)| on(name)).filter_map(|(name, keys)| Some(Tip { name: name.into(), open: false, keys, at: *marks.get(name)? }));
         div().absolute().inset_0().children(names.enumerate().map(|(i, t)| self.beside(&t, Some(i), screen))).into_any_element()
     }
 
@@ -66,15 +66,15 @@ impl Dock {
         let lines = [
             price.map(|k| line(caps(&k, 1.).into_any_element(), div().child("Price the item under your cursor"))),
             search.map(|k| line(caps(&k, 1.).into_any_element(), div().flex().items_center().child("Search any price, tool or setting")
-                .child(ghost("welcome-try", "Try it").on_click(cx.listener(|this, _, _, cx| { this.end_card(cx); this.search(TRY, cx) }))))),
+                .child(ghost("welcome-try", "Try It").on_click(cx.listener(|this, _, _, cx| { this.end_card(cx); this.search(TRY, cx) }))))),
             Some(line(sign('\u{f00a}'), div().child("All tools. Pin the ones you use to this rail."))),
             Some(line(sign('\u{f013}'), div().child("Settings: hotkeys, league, and which tools are on"))),
         ];
-        let done = plate(set, "welcome-done", "Got it").on_click(cx.listener(|this, _, _, cx| this.end_card(cx)));
+        let done = plate(set, "welcome-done", "Got It").on_click(cx.listener(|this, _, _, cx| this.end_card(cx)));
         // In a window this narrow the title stands at the left, between the carved ends, and has no plaque.
         let small = self.folded;
         let fold = |this: &mut Self, cx: &mut Context<Self>| { this.folded = !this.folded; cx.notify() };
-        let title = div().id("welcome-title").absolute().top_0().left_0().right_0().h(px(40.)).pl(px(52.)).pr(px(62.)).flex().items_center().gap(px(6.)).label(LG).text_color(c(0xf3e2bd)).child(div().flex_1().child("Getting started"))
+        let title = div().id("welcome-title").absolute().top_0().left_0().right_0().h(px(40.)).pl(px(52.)).pr(px(62.)).flex().items_center().gap(px(6.)).label(LG).text_color(c(0xf3e2bd)).child(div().flex_1().child("Getting Started"))
             .children((!small).then(|| div().id("welcome-keys").size(look::tall(24.)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip("[[Double-click]] the title to minimize"))))
             .child(div().placed("welcome-fold").size(px(22.)).flex().items_center().justify_center().text_color(c(0xb39a73)).cursor_pointer().hover(|s| s.text_color(c(0xf0dcb2))).child(icon('\u{f068}', px(9.))).on_click(cx.listener(move |this, e: &ClickEvent, _, cx| { cx.stop_propagation(); if e.click_count() == 1 { fold(this, cx) } })))
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| if e.click_count() == 2 { fold(this, cx) }));

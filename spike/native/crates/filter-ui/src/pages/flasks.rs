@@ -47,7 +47,7 @@ const RANK_INK: [gpui::Rgba; 4] = [c(0xe6c98a), c(0xb89a68), c(0x8a7650), c(0x8a
 fn rank_of(f: &FlaskSettings, k: Wk) -> f64 { match k { Wk::R1 => f.rank.r1, Wk::R2 => f.rank.r2, Wk::R3 => f.rank.r3, _ => f.rank.rj } }
 fn rank_mut(f: &mut FlaskSettings, k: Wk) -> &mut f64 { match k { Wk::R1 => &mut f.rank.r1, Wk::R2 => &mut f.rank.r2, Wk::R3 => &mut f.rank.r3, _ => &mut f.rank.rj } }
 fn name(set: FlaskSet) -> (&'static str, &'static str) {
-    match set { FlaskSet::Flasks => ("Flasks", "utility flasks"), FlaskSet::Tinctures => ("Tinctures", "tinctures"), FlaskSet::Charms => ("Charms", "charms"), FlaskSet::LifeMana => ("Life and mana flasks", "life and mana flasks") }
+    match set { FlaskSet::Flasks => ("Flasks", "utility flasks"), FlaskSet::Tinctures => ("Tinctures", "tinctures"), FlaskSet::Charms => ("Charms", "charms"), FlaskSet::LifeMana => ("Life and Mana Flasks", "life and mana flasks") }
 }
 
 impl Flasks {
@@ -92,7 +92,7 @@ impl Flasks {
                 .tooltip(tip(format!("Line: {} at {}, set by Strictness{}", points_text(pts(line_at(f.need, self.level))), LEVEL_NAMES[self.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
             .when(bias != 0., |d| d.child(tool("line-back", "The line back to where Strictness puts it").on_click(cx.listener(|this, _, _, cx| this.put(cx, |f| f.need = 4.)))))
             .child(div().flex_1())
-            .when(*f != FlaskSettings::default(), |d| d.child(tool("defaults", "Back to the defaults").on_click(cx.listener(|this, _, _, cx| this.put(cx, |f| *f = FlaskSettings::default())))))
+            .when(*f != FlaskSettings::default(), |d| d.child(tool("defaults", "Back to the Defaults").on_click(cx.listener(|this, _, _, cx| this.put(cx, |f| *f = FlaskSettings::default())))))
             .into_any_element()
     }
     fn ruler(&self, f: &FlaskSettings, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -105,7 +105,7 @@ impl Flasks {
         }
         let (p, set, level) = (self.p.clone(), self.set, self.level);
         let put = on(move |(i, v): (usize, f64), _, cx: &mut App| change(&p, cx, |_, w| set_handle(w.flasks.get_mut(set), i, v, level)));
-        let titles = ["Drops under this line hide. Strictness still moves it\n[[Drag]] to hide more or fewer", "Normal from here", "Big, with a sound, from here", "Beam from here"].map(String::from);
+        let titles = ["Drops under this line hide. Strictness still moves it\n[[Drag]] to hide more or fewer", "Normal from Here", "Big, with a sound, from here", "Beam from Here"].map(String::from);
         points_ruler(PointsRuler { id: "flask-ruler", starts: at, colours: FLASK_CSS, shares: Default::default(), titles }, &state, put, window, cx)
     }
     fn ranks(&self, f: &FlaskSettings, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -180,9 +180,9 @@ impl Render for Flasks {
         let vial = matches!(self.set, FlaskSet::Tinctures | FlaskSet::Charms);
         div().placed("flasks").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(10.)).pt(px(6.)).pb(px(8.)).child(top).child(ruler)
             .child(div().flex().flex_none().items_start().gap(px(6.))
-                .child(self.card('\u{f3ed}', "Base rank", "A base's rank: pick it on each row of the chart".into(), ranks).w(relative(0.29)))
+                .child(self.card('\u{f3ed}', "Base Rank", "A base's rank: pick it on each row of the chart".into(), ranks).w(relative(0.29)))
                 .child(self.card('\u{f062}', "Quality", "Points for each % of quality from 20. A box can't be lower than the one before it. An empty box copies the one before it.".into(), quality).flex_1())
-                .child(self.card('\u{f012}', "Item level", format!("Item level {} and up rolls the top mods", self.top), level).w(relative(0.23))))
+                .child(self.card('\u{f012}', "Item Level", format!("Item level {} and up rolls the top mods", self.top), level).w(relative(0.23))))
             .child(self.card(if vial { '\u{e4f3}' } else { '\u{f0c3}' }, name(self.set).0, String::new(), chart).flex_none())
     }
 }

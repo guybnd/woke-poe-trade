@@ -31,7 +31,7 @@ impl ItemInfoWindow {
             use futures::StreamExt;
             while rings.next().await.is_some() { if this.update(cx, |this: &mut Self, cx| { this.follow(cx); cx.notify() }).is_err() { break } }
         }).detach();
-        let typed = cx.new(|cx| Field::new("Search bookmarks", w, cx));
+        let typed = cx.new(|cx| Field::new("Search Bookmarks", w, cx));
         let _typed = cx.subscribe(&typed, |_, _, _: &FieldEvent, cx| cx.notify());
         let mut it = ItemInfoWindow { at, feature, focus: cx.focus_handle(), pages: None, over: None, typed, _typed };
         it.follow(cx);
@@ -88,7 +88,7 @@ impl Body for ItemInfoWindow {
     const KIND: &'static str = KIND;
     const SETTINGS: bool = false;
     const ALONE: bool = true;
-    fn spec(_: bool) -> Spec { Spec { title: "Item info", picture: None, width: 360., tall: Tall::Fits(0.8), least: (300., 120.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Item Info", picture: None, width: 360., tall: Tall::Fits(0.8), least: (300., 120.) } }
     fn first(_: bool) -> Value { first() }
     fn page(&self) -> Option<(f32, f32)> { self.pages.is_some().then_some((0.6, 0.88)) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
@@ -98,11 +98,11 @@ impl Body for ItemInfoWindow {
         let mut buttons = vec![];
         if let Some(url) = p.url(cx) {
             let on = s.bookmarks.iter().any(|b| b.url == url);
-            buttons.push(icon_button("star", '\u{f005}', if on { "Remove from bookmarks" } else { "Save to bookmarks" }).text_color(if on { ACCENT } else { FAINT }).on_click(cx.listener(|this, _, _, cx| {
+            buttons.push(icon_button("star", '\u{f005}', if on { "Remove from Bookmarks" } else { "Save to Bookmarks" }).text_color(if on { ACCENT } else { FAINT }).on_click(cx.listener(|this, _, _, cx| {
                 let Some((url, title)) = this.pages.as_ref().and_then(|p| Some((p.url(cx)?, p.title(cx)))) else { return };
                 this.feature.act(Do::Star { url, title });
             })).into_any_element());
-            let words = s.keys.of(p.tab).map_or("Open in your browser".to_string(), |k| format!("Open in your browser ({k})"));
+            let words = s.keys.of(p.tab).map_or("Open in Your Browser".to_string(), |k| format!("Open in your browser ({k})"));
             buttons.push(icon_button("out", '\u{f35d}', words).on_click(cx.listener(|this, _, _, cx| this.out(cx))).into_any_element());
         }
         Head { title: Some(p.item.as_ref().map_or("Bookmarks".into(), |i| i.name.clone().into())), buttons, ..Head::default() }

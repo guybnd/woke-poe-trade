@@ -630,7 +630,7 @@ impl InstantCard {
         }
         let other = trend.as_ref().and_then(|t| other_time(t, self.span));
         let short = other.as_ref().map_or(String::new(), |t| format!(" in {t}"));
-        let long = other.unwrap_or_else(|| match self.span { Span::Day => "24 hours", Span::ThreeDays => "3 days", Span::Week => "7 days" }.into());
+        let long = other.unwrap_or_else(|| match self.span { Span::Day => "24 Hours", Span::ThreeDays => "3 Days", Span::Week => "7 Days" }.into());
         let from = if trend.as_ref().is_some_and(|t| t.own) { "poe.ninja's prices, saved every hour or more often" } else { "poe.ninja's daily prices" };
         let (line, change) = trend.map_or((vec![], None), |t| (t.line, Some(t.change)));
         let tan = |a: f32| ca(0xaa9e82, a);
@@ -692,7 +692,7 @@ impl Render for InstantCard {
             .child(self.head(tint, art, cx)).child(self.rates(found.as_ref()).relative().children(woke_ui::places::word(|| found.as_ref().map_or("no price".into(), |f| format!("price {}", f.row.chaos)))).placed("instant-price").on_mouse_down(MouseButton::Right, self.menu(true, cx))).children(self.special.blocks(&self.about, tint, imbue, check))
             .when(ask, |d| d.child(div().placed("instant-live").flex().justify_center().items_center().gap(z(5.)).px(z(8.)).py(z(4.)).border_t_1().border_color(edge)
                 .bg(vertical(c(0x2a2117), c(0x1a140e))).text_color(CURRENCY).cursor_pointer().hover(|s| s.bg(vertical(c(0x3a2e20), c(0x241b12))))
-                .child("Price check").child(div().ml(z(2.)).child(key_cap("Space").text_size(z(11.)).line_height(z(14.)).px(z(5.))))
+                .child("Price Check").child(div().ml(z(2.)).child(key_cap("Space").text_size(z(11.)).line_height(z(14.)).px(z(5.))))
                 .child(div().text_color(DIM).child("/")).child(left_click(11. * BIG))
                 .tooltip(tip("Live offers from the trade site"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(NinjaEvent::Search)))));
@@ -774,9 +774,9 @@ impl NinjaVerdict {
             } else if { let r = a.rates(); r.divine.is_none() || poe2 && r.exalt.is_none() } {
                 d.child("Can be checked once poe.ninja's rates are in")
             } else {
-                d.child(Self::button("unid-ask", if quote.is_some() { "Check again" } else { "Check unid price" })
+                d.child(Self::button("unid-ask", if quote.is_some() { "Check Again" } else { "Check Unid Price" })
                     .tooltip(tip("One trade search: the middle of the cheapest unidentified instant buyouts. Saved for a week, for every window.")).on_click(ask))
-                    .child("1 search")
+                    .child("1 Search")
             })))
             .child(div().flex().flex_wrap().items_center().text_color(DIM)
                 .children(f.map(|f| div().flex().items_center().child("poe.ninja\u{a0}")
@@ -812,7 +812,7 @@ impl NinjaVerdict {
             .child(div().flex().items_center().gap(px(8.)).num(SM).line_height(px(16.)).text_color(DIM)
                 .child(div().placed("ninja-badge").flex_none().text_size(XS).semibold().line_height(px(14.)).px(px(5.)).border_1().border_color(NINJA_BLUE).rounded(px(2.)).text_color(NINJA_BLUE)
                     .child("POE.NINJA").tooltip(tip("poe.ninja price. For live offers, press Enter")))
-                .child(if updated.is_empty() { "Cached price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
+                .child(if updated.is_empty() { "Cached Price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
                 .when_some(week, |d, t| d.child(div().w(px(32.)).flex_none().child(spark(t.line.clone(), 14.))).child(change_text(t.change.round(), &if t.days() < WEEK { format!(" {}d", t.days()) } else { " 7d".into() }))))
             .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(main)
                 .child(div().flex().items_center().num(SM).text_color(DIM)
@@ -839,7 +839,7 @@ impl Render for NinjaVerdict {
         verdict_box().id("verdict").on_mouse_down(MouseButton::Right, cx.listener(|_, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); cx.emit(NinjaEvent::UnitMenu(e.position)) })).child(body).child(if self.about.name() == "Chaos Orb" {
             row.child("Traded on Currency Exchange")
         } else {
-            row.child(super::header::glowing(glow, Self::button("live", "Check live offers").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child(key_cap("Enter"))
+            row.child(super::header::glowing(glow, Self::button("live", "Check Live Offers").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child(key_cap("Enter"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(NinjaEvent::Search)))))
                 .child(format!("uses one {} search", if self.bulk { "exchange" } else { "trade" }))
         }).into_any_element()
@@ -872,5 +872,5 @@ pub fn stack_value(about: &About, have: f64) -> Option<AnyElement> {
         .child(div().label(MD).text_color(DIM).child(label)).child(format!("×{n}"))
         .child(div().text_color(DIM).opacity(0.7).child("→")).child(price_text(&price(n), 13., poe2));
     Some(div().mt(px(8.)).pt(px(6.)).px(px(2.)).border_t_1().border_color(CHIP_LINE).flex().flex_wrap().gap_x(px(16.)).gap_y(px(4.))
-        .child(cell("You have", have)).children(max.map(|m| cell("Stack", m))).into_any_element())
+        .child(cell("You Have", have)).children(max.map(|m| cell("Stack", m))).into_any_element())
 }

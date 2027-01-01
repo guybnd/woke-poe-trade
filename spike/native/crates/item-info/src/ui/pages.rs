@@ -90,8 +90,8 @@ impl ItemInfoWindow {
         let room = room.children(word(|| url.clone()));
         if now.failed() {
             let buttons: Vec<AnyElement> = vec![
-                button("page-again").child("Try again").on_click(move |_, _, cx| again.update(cx, |s, cx| { let to = s.url().to_string(); s.go(to, cx) })).into_any_element(),
-                button("page-out").child("Open in your browser").on_click(cx.listener(|this, _, _, cx| this.out(cx))).into_any_element(),
+                button("page-again").child("Try Again").on_click(move |_, _, cx| again.update(cx, |s, cx| { let to = s.url().to_string(); s.go(to, cx) })).into_any_element(),
+                button("page-out").child("Open in Your Browser").on_click(cx.listener(|this, _, _, cx| this.out(cx))).into_any_element(),
             ];
             return div().flex().flex_col().flex_1().min_h_0().child(room.items_center().justify_center().child(empty_with(Some(sign(glyph(p.tab))), format!("{name} didn't load"), buttons)))
         }
@@ -108,7 +108,7 @@ impl ItemInfoWindow {
         let rows: Vec<_> = rows.into_iter().map(|b| {
             let (it, gone, url) = (b.clone(), b.clone(), b.url.clone());
             let ends = vec![
-                icon_button(SharedString::from(format!("bookmark-out-{}", b.id)), '\u{f35d}', "Open in your browser").on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.outside(&url, cx) })).into_any_element(),
+                icon_button(SharedString::from(format!("bookmark-out-{}", b.id)), '\u{f35d}', "Open in Your Browser").on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.outside(&url, cx) })).into_any_element(),
                 icon_button(SharedString::from(format!("bookmark-remove-{}", b.id)), '\u{f1f8}', "Remove").on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.remove(&gone, cx) })).into_any_element(),
             ];
             let me = cx.entity().downgrade();

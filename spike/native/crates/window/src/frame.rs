@@ -324,12 +324,12 @@ impl Frame {
         self.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
             let tell = |f: fn(&mut Frame, &mut Context<Frame>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |it, cx| f(it, cx))) };
             let mut all = vec![];
-            if shrinks { all.push(if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into()) }
+            if shrinks { all.push(if small { item("Restore Window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize Window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into()) }
             // A page alone is gone once it's shut, so there is nothing to have back.
-            if !paged { all.push(item("Hide window", tell(|f, cx| f.shut(true, cx))).sign('\u{f00d}').into()) }
+            if !paged { all.push(item("Hide Window", tell(|f, cx| f.shut(true, cx))).sign('\u{f00d}').into()) }
             if gear { all.push(item("Edit", tell(|_, cx| cx.emit(FrameEvent::Settings))).sign('\u{f013}').into()) }
-            if !small { all.push(item(if choosing { "Done choosing anchor" } else { "Choose anchor corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
-            if sized && !small { all.push(item("Reset size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
+            if !small { all.push(item(if choosing { "Done Choosing Anchor" } else { "Choose Anchor Corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
+            if sized && !small { all.push(item("Reset Size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
             menu(&inner, all)
         }));
     }
@@ -370,7 +370,7 @@ impl Frame {
     /// The bar of the app's own window: the Options header, dark letters on its bright plaque.
     fn options_title(&self, head: &mut Head, cx: &mut Context<Self>) -> AnyElement {
         let set = woke_ui::look::art(self.poe2);
-        let words = head.title.take().unwrap_or_else(|| self.spec.title.into());
+        let words = self.words(head);
         let right = if set == art::Set::Poe2 { 14. } else { 10. };
         let letters = |up: f32, ink: Rgba| div().absolute().top(px(up)).left_0().right_0().h(px(OPTIONS_BAR - 2.)).flex().items_center().justify_center().whitespace_nowrap().label(XL * 1.2).spaced(0.06).text_color(ink).child(words.clone());
         let ends = div().absolute().top(px((OPTIONS_BAR - 22.) / 2.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(54. - right)).children(std::mem::take(&mut head.buttons))
@@ -382,9 +382,11 @@ impl Frame {
             .child(ends.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()))
             .into_any_element()
     }
+    /// Its own name, unless the player gave it another: settings keep the name it had, in other capitals, from before.
+    fn words(&self, head: &mut Head) -> SharedString { head.title.take().filter(|t| !t.eq_ignore_ascii_case(self.spec.title)).unwrap_or_else(|| self.spec.title.into()) }
     fn title(&self, head: &mut Head, bar: f32, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (set, small) = (woke_ui::look::art(self.poe2), self.kept.small.is_some());
-        let words = head.title.take().unwrap_or_else(|| self.spec.title.into());
+        let words = self.words(head);
         let picture_of = head.picture.take().or(self.spec.picture.map(SharedString::from));
         // The dark socket of the bar's right end, which the close coin has to itself: the buttons end before the carving.
         let right = if set == art::Set::Poe2 { 14. } else { 10. };

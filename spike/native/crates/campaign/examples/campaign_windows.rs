@@ -106,7 +106,7 @@ fn timer(out: &std::path::Path, tag: &str, game: Game, scene: i64, part: f64) {
     p.r.click("Splits");
     p.r.shot("raced");
     if p.r.find("Timeline").is_some() { p.r.click("Timeline"); p.r.settle(); p.r.shot("raced-timeline") }
-    p.r.click("Past runs");
+    p.r.click("Past Runs");
     p.r.shot("past");
     if p.r.find("quits").is_some() { p.r.click("quits"); p.r.shot("past-quits") }
     let id = st.history[0].id;

@@ -212,9 +212,9 @@ impl EyeWindow {
         }
         let shown: Vec<String> = picks.iter().map(|p| p.0.id.clone()).collect();
         let clear = { let f = self.feature.clone(); on(move |(), _: &mut Window, _: &mut App| { let shown = shown.clone(); f.act(Do::ChangeEye(Box::new(move |t| eye::clear(t, &shown)))) }) };
-        let site = { let (u, ask) = (u.clone(), ask.clone()); icon_button("trade-site", '\u{f35d}', "Open on the trade site").text_color(GOLD).map(|d| if n > 0 { d.on_click(move |_, _, cx| u.search(&ask, cx)) } else { d.opacity(0.4).cursor_default() }) };
-        let label = if some.is_some() { "Search on trade" } else { "Price check" };
-        let says = match some { _ if n == 0 => "Pick mods to search".into(), None => "One trade search for a Watcher's Eye with all picked mods, in the price check".into(), Some(k) => format!("Opens the trade site: at least {k} of the {n} picks") };
+        let site = { let (u, ask) = (u.clone(), ask.clone()); icon_button("trade-site", '\u{f35d}', "Open on the Trade Site").text_color(GOLD).map(|d| if n > 0 { d.on_click(move |_, _, cx| u.search(&ask, cx)) } else { d.opacity(0.4).cursor_default() }) };
+        let label = if some.is_some() { "Search on Trade" } else { "Price Check" };
+        let says = match some { _ if n == 0 => "Pick Mods to Search".into(), None => "One trade search for a Watcher's Eye with all picked mods, in the price check".into(), Some(k) => format!("Opens the trade site: at least {k} of the {n} picks") };
         let main = primary("search").min_w(px(70.)).children(word(|| label)).child(label).when(some.is_some(), |d| d.child(icon('\u{f35d}', px(9.)))).tooltip(tip(says)).map(|d| {
             if n == 0 { return d.opacity(0.5) }
             let (text, u, ask) = (eye::text(&picks), u.clone(), ask.clone());
@@ -250,7 +250,7 @@ impl Sets for EyeWindow {
 
 impl Body for EyeWindow {
     const KIND: &'static str = EYE;
-    fn spec(_: bool) -> Spec { Spec { title: "Watcher's Eye finder", picture: None, width: 544., tall: Tall::Fits(0.8), least: (420., 240.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Watcher's Eye Finder", picture: None, width: 544., tall: Tall::Fits(0.8), least: (420., 240.) } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Watcher's Eye finder", "wmFlags": ["invisible-on-blur"], "auras": [], "offAuras": [], "picks": [], "atLeast": null, "saved": [] }) }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let picture = self.at.data.now().and_then(|d| Some(SharedString::from(d.items_by_ref(woke_core::data::Namespace::Unique, NAME)?.first()?.icon.clone())));
@@ -279,7 +279,7 @@ impl Render for EyeWindow {
         let mut body = vec![div().flex().flex_none().items_center().gap(px(8.)).child(source).child(info("about", ABOUT)).child(grow()).child(saved_button(self, (!v.auras.is_empty()).then(|| v.name(&s.eye)), cx)).into_any_element(), self.chips(&v, w, cx)];
         match &s.mods {
             Got::Is(_) => {}
-            Got::Failed(e) => { let f = self.feature.clone(); body.push(div().placed("load-failed").flex_none().child(banner(Tone::Error, e.clone(), vec![button("retry").child(icon('\u{f01e}', XS)).child("Try again").on_click(move |_, _, _| f.act(Do::Mods(true))).into_any_element()])).into_any_element()) }
+            Got::Failed(e) => { let f = self.feature.clone(); body.push(div().placed("load-failed").flex_none().child(banner(Tone::Error, e.clone(), vec![button("retry").child(icon('\u{f01e}', XS)).child("Try Again").on_click(move |_, _, _| f.act(Do::Mods(true))).into_any_element()])).into_any_element()) }
             _ => body.push(skeleton("mods-load", 8).into_any_element()),
         }
         if !mods.is_empty() && v.auras.is_empty() { body.push(div().placed("empty").flex_none().text_color(DIM).child("No auras selected").into_any_element()) }

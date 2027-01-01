@@ -33,7 +33,7 @@ impl Play {
     pub(super) fn grip_pick(&mut self, i: usize, cx: &mut Context<Self>) {
         self.grip_menu = None;
         let id = self.core.away().get(i).map(|a| a.0);
-        self.with(cx, |c| match id { Some(id) => c.bring_back(id), None => c.world.say(PlayEvent::Settings("Icon row".into())) });
+        self.with(cx, |c| match id { Some(id) => c.bring_back(id), None => c.world.say(PlayEvent::Settings("Icon Row".into())) });
     }
     /// When the newest note with an Undo came up.
     pub fn undo_since(&self) -> Option<Instant> { self.core.undo_since() }
@@ -70,7 +70,7 @@ mod tests {
             let (play, _, cx) = opened(game, cx);
             assert!(!press(&play, "down", cx) && !press(&play, "enter", cx), "{game:?}: nothing is open");
             play.update(cx, |p, cx| {
-                p.from_page(json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked decks", "show": true, "icon": "fas fa-cog" }] }), cx);
+                p.from_page(json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked Decks", "show": true, "icon": "fas fa-cog" }] }), cx);
                 p.with(cx, |c| c.dismiss("stacked-decks", For::Today));
                 p.grip_menu = Some(GripMenu { at: point(px(300.), px(300.)), lit: None });
             });
@@ -91,7 +91,7 @@ mod tests {
         for game in [Game::Poe1, Game::Poe2] {
             let (play, _, cx) = opened(game, cx);
             play.update(cx, |p, cx| {
-                p.from_page(json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked decks", "show": true, "icon": "fas fa-cog" }] }), cx);
+                p.from_page(json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked Decks", "show": true, "icon": "fas fa-cog" }] }), cx);
                 p.with(cx, |c| { c.pin("stacked-decks", Some(At { x: 10., y: 20. })); c.fade("stacked-decks", 50) });
             });
             let level = |cx: &mut VisualTestContext| play.read_with(cx, |p, _| p.core.pin_level("stacked-decks"));
@@ -107,7 +107,7 @@ mod tests {
             let (play, _, cx) = opened(game, cx);
             play.update(cx, |p, cx| {
                 assert!(!p.undo_note(cx));
-                p.from_page(json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked decks", "show": true, "icon": "fas fa-cog" }] }), cx);
+                p.from_page(json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked Decks", "show": true, "icon": "fas fa-cog" }] }), cx);
                 p.with(cx, |c| c.dismiss("stacked-decks", For::Today));
                 assert!(p.undo_note(cx) && p.core.away().is_empty() && !p.undo_note(cx), "{game:?}");
                 // One with nothing to undo stays as it is.

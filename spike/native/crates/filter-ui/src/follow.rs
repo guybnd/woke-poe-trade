@@ -85,8 +85,8 @@ impl Filter {
         let edits = self.edited();
         if auto.on { auto.paused = !wanted }
         self.cfg.rest.insert(KEY.into(), auto.save());
-        let said = if edits { Some(format!("Loot filter: {}. Your unsaved edits were saved with it.", LEVEL_NAMES[level])) }
-            else { (self.disk_in_game() && self.reload().is_none()).then(|| format!("Loot filter: {}. Reload it in the game's options to use it.", LEVEL_NAMES[level])) };
+        let said = if edits { Some(format!("Loot Filter: {}. Your unsaved edits were saved with it.", LEVEL_NAMES[level])) }
+            else { (self.disk_in_game() && self.reload().is_none()).then(|| format!("Loot Filter: {}. Reload it in the game's options to use it.", LEVEL_NAMES[level])) };
         self.switch_to(level, Switch { said: said.map(Into::into), was, undo: was, yours: true }, cx);
     }
     /// "Back to auto", and Resume.
@@ -118,7 +118,7 @@ impl Filter {
         self.follow.held = None;
         let top = self.follow.recent.iter().copied().fold(0., f64::max);
         let was = Back { level: self.cfg.level, paused: self.auto().paused };
-        let said = format!("Loot filter: {}, for area level {top} maps.{}", LEVEL_NAMES[to], self.reload_hint().map(|h| format!(" {h}")).unwrap_or_default());
+        let said = format!("Loot Filter: {}, for area level {top} maps.{}", LEVEL_NAMES[to], self.reload_hint().map(|h| format!(" {h}")).unwrap_or_default());
         self.switch_to(to, Switch { said: Some(said.into()), was, undo: Back { paused: true, ..was }, yours: false }, cx);
         true
     }
@@ -170,6 +170,6 @@ impl Filter {
         self.follow.reminded_prices = true;
         self.follow.reminded |= yours;
         if self.is_new_in_game() { return self.note_new_file(cx) }
-        cx.emit(FilterEvent::Toast(format!("{} {hint}", if yours { "Loot filter saved." } else { self.why_waiting().note() }).into()));
+        cx.emit(FilterEvent::Toast(format!("{} {hint}", if yours { "Loot Filter saved." } else { self.why_waiting().note() }).into()));
     }
 }

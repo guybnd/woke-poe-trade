@@ -6,8 +6,8 @@ use std::collections::HashSet;
 /// By the ids they're saved under, their names and what they do.
 pub const TEMPLATES: [(&str, &str, &str); 3] = [
     ("reasonable", "Reasonable", "Special tabs, and tabs named $ or ~price / ~b/o. New tabs that fit join by themselves."),
-    ("currency", "Currency only", "The currency tab only."),
-    ("league", "This league, all", "Every tab. New tabs join by themselves."),
+    ("currency", "Currency Only", "The currency tab only."),
+    ("league", "This League, All", "Every tab. New tabs join by themselves."),
 ];
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
@@ -59,7 +59,7 @@ impl Tabs {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind { All, Special, Plain, Ticked }
-impl Kind { pub const ALL: [(Kind, &str); 4] = [(Kind::All, "All tabs"), (Kind::Special, "Special tabs"), (Kind::Plain, "Normal & quad"), (Kind::Ticked, "Selected")]; }
+impl Kind { pub const ALL: [(Kind, &str); 4] = [(Kind::All, "All Tabs"), (Kind::Special, "Special Tabs"), (Kind::Plain, "Normal & Quad"), (Kind::Ticked, "Selected")]; }
 /// "QuadStash" as "Quad", "DivinationCardStash" as "Divination Card".
 pub fn kind_label(kind: &str) -> String {
     let (short, mut out, mut low) = (kind.strip_suffix("Stash").unwrap_or(kind), String::new(), false);

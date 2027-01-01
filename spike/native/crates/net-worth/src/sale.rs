@@ -82,7 +82,7 @@ pub enum Kind { Uniques, Gems, Gear, Currency, Fragments, Cards, Maps, Other }
 impl Kind {
     pub const ALL: [Kind; 8] = [Kind::Uniques, Kind::Gems, Kind::Gear, Kind::Currency, Kind::Fragments, Kind::Cards, Kind::Maps, Kind::Other];
     pub fn id(self) -> &'static str { ["uniques", "gems", "gear", "currency", "fragments", "cards", "maps", "other"][self as usize] }
-    pub fn label(self) -> &'static str { ["Uniques", "Gems", "Rare gear", "Currency", "Fragments & scarabs", "Div cards", "Maps", "Other"][self as usize] }
+    pub fn label(self) -> &'static str { ["Uniques", "Gems", "Rare Gear", "Currency", "Fragments & Scarabs", "Div Cards", "Maps", "Other"][self as usize] }
 }
 /// A whole word of the name: `\bMap\b`.
 pub(crate) fn has_word(text: &str, w: &str) -> bool { text.match_indices(w).any(|(at, _)| !text[..at].ends_with(is_word) && !text[at + w.len()..].starts_with(is_word)) }

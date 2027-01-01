@@ -44,15 +44,15 @@ impl EventEmitter<Say> for TimerWindow {}
 impl Focusable for TimerWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
 impl Body for TimerWindow {
     const KIND: &'static str = TIMER;
-    fn spec(_: bool) -> Spec { Spec { title: "Run timer", width: 336. * widened(), tall: Tall::Fits(0.6), least: (300. * widened(), 220.), ..Spec::default() } }
+    fn spec(_: bool) -> Spec { Spec { title: "Run Timer", width: 336. * widened(), tall: Tall::Fits(0.6), least: (300. * widened(), 220.), ..Spec::default() } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Run timer", "anchor": { "pos": "tc", "x": 50, "y": 1 }, "autoStart": true, "charName": "", "subSplits": true, "hotkeyPause": null, "hotkeySplits": null }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let Some(s) = self.now() else { return Head::default() };
         let Some(t) = &s.timer else { return Head::default() };
         let run = t.st.run.as_ref();
-        let title = self.looked_back(t).or(run).map(|r| if r.char_name.is_empty() { "Unnamed run".into() } else { SharedString::from(r.char_name.clone()) });
+        let title = self.looked_back(t).or(run).map(|r| if r.char_name.is_empty() { "Unnamed Run".into() } else { SharedString::from(r.char_name.clone()) });
         let buttons = match run.filter(|r| !r.finished) {
-            None => vec![self.button("start", '\u{f04b}', "Start a run now", || Do::Start)],
+            None => vec![self.button("start", '\u{f04b}', "Start a Run Now", || Do::Start)],
             Some(r) => vec![
                 if r.going() { self.button("pause", '\u{f04c}', "Pause", || Do::Pause) } else { self.button("pause", '\u{f04b}', "Resume", || Do::Pause) },
                 self.button("end", '\u{f11e}', t.rules.end_title(), || Do::End),
@@ -118,13 +118,13 @@ impl TimerWindow {
         let one = |id: &'static str, counts: bool, name: &'static str, title: &'static str, what: fn() -> Do| chip(id, counts).when(!counts, |d| d.line_through().opacity(0.55)).child(icon(if counts { '\u{f00c}' } else { '\u{f05e}' }, px(10.))).child(name).tooltip(tip(title)).on_click(self.ask(what));
         div().flex().flex_col().flex_none().px(px(PAD)).pt(px(7.)).gap(px(3.))
             .child(div().placed("leave-out").flex().items_center().gap(px(5.)).body(MD).text_color(FAINT).child("Count")
-                .child(one("town", !leave.town, "Town & hideout", if leave.town { "Town and hideout time is left out\n[[Click]] to count it" } else { "Counted\n[[Click]] to leave town and hideout time out of these times" }, || Do::CountTown))
+                .child(one("town", !leave.town, "Town & Hideout", if leave.town { "Town and hideout time is left out\n[[Click]] to count it" } else { "Counted\n[[Click]] to leave town and hideout time out of these times" }, || Do::CountTown))
                 .child(one("afk", !leave.afk, "AFK", if leave.afk { "AFK time is left out\n[[Click]] to count it" } else { "Counted\n[[Click]] to leave AFK time out of these times" }, || Do::CountAfk)))
             .into_any_element()
     }
     fn splits(&self, t: &Times, l: &Look) -> Vec<AnyElement> {
         let leave = t.st.leave();
-        let words = match (leave.town, leave.afk) { (true, true) => "Run time, no town or AFK", (true, _) => "Run time out of town", (_, true) => "Run time, not AFK", _ => "Run time" };
+        let words = match (leave.town, leave.afk) { (true, true) => "Run time, no town or AFK", (true, _) => "Run time out of town", (_, true) => "Run Time, Not AFK", _ => "Run Time" };
         let who = t.st.run.as_ref().filter(|r| !r.class_name.is_empty()).map(|r| format!("{} {}", r.class_name, r.level.map_or(String::new(), |l| l.to_string())));
         let small = || div().flex().items_center().gap(px(2.)).body(MD).text_color(FAINT);
         let big = || div().num(XL).font_weight(gpui::FontWeight::MEDIUM).whitespace_nowrap();
@@ -175,7 +175,7 @@ impl TimerWindow {
         if quit.is_empty() { return out }
         let open = self.now().is_some_and(|s| s.quits);
         let sign = if open { '\u{f078}' } else { '\u{f054}' };
-        out.push(row("quits").folds(open).cursor_pointer().reach().text_color(DIM).gap(px(6.)).child(div().w(px(10.)).child(icon(sign, px(9.)))).child(format!("Quit early ({})", quit.len())).on_click(cx.listener(move |s, _, _, _| s.runs.act(Do::Quits(!open)))).into_any_element());
+        out.push(row("quits").folds(open).cursor_pointer().reach().text_color(DIM).gap(px(6.)).child(div().w(px(10.)).child(icon(sign, px(9.)))).child(format!("Quit Early ({})", quit.len())).on_click(cx.listener(move |s, _, _, _| s.runs.act(Do::Quits(!open)))).into_any_element());
         if open { out.extend(quit.iter().map(|r| self.past_row(r, t, l, cx))) }
         out
     }
@@ -187,7 +187,7 @@ impl TimerWindow {
         let is_rough = r.is_rough(t.st.leave());
         let name: SharedString = if r.char_name.is_empty() { "Unknown".into() } else { r.char_name.clone().into() };
         let after = r.level.filter(|_| whole).map(|l| div().flex_none().text_color(FAINT).child(format!("lv {l}")));
-        let who = if r.class_name.is_empty() { "Open this run's timeline".into() } else { format!("{} {}. Open this run's timeline", r.class_name, r.level.map_or(String::new(), |l| l.to_string())) };
+        let who = if r.class_name.is_empty() { "Open This Run's Timeline".into() } else { format!("{} {}. Open this run's timeline", r.class_name, r.level.map_or(String::new(), |l| l.to_string())) };
         let quit_in = (!whole).then(|| tag("quit-in", false).child(t.rules.label(r.act)).tooltip(tip(format!("Quit in {}", t.rules.label(r.act)))));
         let mark = if best { Some(div().placed("best").flex_none().child(crown()).tooltip(tip("Personal best")).into_any_element()) } else if racing { Some(flag(XS).tooltip(tip("Racing this run")).into_any_element()) } else { None };
         let menu = { let me = cx.entity(); move |at, cx: &mut App| me.update(cx, |s, cx| s.row_menu(id, whole && !racing, at, cx)) };
@@ -206,8 +206,8 @@ impl TimerWindow {
     fn row_menu(&self, id: i64, can_race: bool, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
         let me = cx.entity();
         let act = |f: fn(&mut Self, i64, &mut Context<Self>)| tell(&me, move |s: &mut Self, (), cx| f(s, id, cx));
-        let mut all: Vec<Entry> = vec![item("Open its timeline", act(|s, id, cx| { s.past = Some(id); s.look(cx) })).sign('\u{f4d7}').into()];
-        if can_race { all.push(item("Race this run", act(|s, id, _| s.runs.act(Do::Race(id)))).sign('\u{f11e}').into()) }
+        let mut all: Vec<Entry> = vec![item("Open Its Timeline", act(|s, id, cx| { s.past = Some(id); s.look(cx) })).sign('\u{f4d7}').into()];
+        if can_race { all.push(item("Race This Run", act(|s, id, _| s.runs.act(Do::Race(id)))).sign('\u{f11e}').into()) }
         all.push(item("Remove", act(|s, id, cx| {
             s.runs.act(Do::Remove(id));
             let runs = s.runs.clone();
@@ -222,7 +222,7 @@ impl TimerWindow {
             let back = link("back", "").num(SM).flex().items_center().gap(px(4.)).child(icon('\u{f053}', px(9.))).child("Runs").on_click(cx.listener(|s, _, _, cx| { s.past = None; s.look(cx); cx.notify() }));
             let state = if l.best.is_some_and(|b| b.0 == id) { Some(seal().into_any_element()) }
                 else if l.cmp.as_ref().is_some_and(|c| c.id == id) { Some(div().placed("racing").flex().items_center().gap(px(4.)).child(flag(XS)).child("Racing").tooltip(tip("Racing this run")).into_any_element()) }
-                else if t.rules.complete(r) { Some(link("race", "Race this run").on_click(self.ask(move || Do::Race(id))).into_any_element()) }
+                else if t.rules.complete(r) { Some(link("race", "Race This Run").on_click(self.ask(move || Do::Race(id))).into_any_element()) }
                 else { None };
             return Some(foot.child(back).child(div().flex_1()).children(state))
         }
@@ -231,8 +231,8 @@ impl TimerWindow {
         let best_rough = l.best.is_some_and(|b| t.st.history.iter().any(|r| r.id == b.0 && r.is_rough(t.st.leave())));
         Some(foot
             .children(l.best.map(|b| div().flex().items_center().gap(px(4.)).child(crown()).child("PB").children(rough("best-rough", best_rough, ROUGH)).child(div().num(SM).child(clock(b.1)))))
-            .children(l.sum_of_best.map(|ms| div().placed("sum-of-best").flex().items_center().gap(px(4.)).child("Sum of best").child(div().num(SM).child(clock(ms))).tooltip(tip("Your best time of every act, together"))))
-            .when(picked, |d| d.child(div().flex_1()).child(link("race-best", "Race PB instead").on_click(self.ask(|| Do::RaceBest)))))
+            .children(l.sum_of_best.map(|ms| div().placed("sum-of-best").flex().items_center().gap(px(4.)).child("Sum of Best").child(div().num(SM).child(clock(ms))).tooltip(tip("Your best time of every act, together"))))
+            .when(picked, |d| d.child(div().flex_1()).child(link("race-best", "Race PB Instead").on_click(self.ask(|| Do::RaceBest)))))
     }
 }
 fn crown() -> Div { icon('\u{f521}', px(9.)).text_color(WARN) }
@@ -256,7 +256,7 @@ impl Render for TimerWindow {
         let l = Look::of(&t.st, t.rules, now);
         let mut names = vec![tab(Tab::Splits, "Splits")];
         if run.is_some() { names.push(tab(Tab::Timeline, "Timeline")) }
-        names.push(tab(Tab::Past, "Past runs").count(t.st.history.len()));
+        names.push(tab(Tab::Past, "Past Runs").count(t.st.history.len()));
         let pick = tell(&cx.entity(), |s: &mut Self, v, cx| { s.tab = v; s.past = None; s.look(cx) });
         let row = tabs("tabs", &self.tab, names, woke_ui::look::art(self.at.poe2), pick, w, cx);
         let past = self.looked_back(t);

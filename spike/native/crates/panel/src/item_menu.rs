@@ -189,10 +189,10 @@ fn buttons(e: &Entry, poe2: bool, acts: Acts, cx: &App) -> Div {
     };
     let solid = |sign: char| icon(sign, px(16.)).text_color(ACCENT).into_any_element();
     let mut strip = vec![
-        button(Act::Price, "Price", "Price check".into(), solid('\u{f24e}'), e.check.is_some()),
-        button(Act::Trade, "Trade", "Open on the trade site".into(), solid('\u{f35d}'), true),
-        button(Act::Wiki, "Wiki", "Open the wiki in the overlay".into(), solid('\u{f518}'), true),
-        button(Act::Copy, "Copy", "Copy the name".into(), solid('\u{f0c5}'), true),
+        button(Act::Price, "Price", "Price Check".into(), solid('\u{f24e}'), e.check.is_some()),
+        button(Act::Trade, "Trade", "Open on the Trade Site".into(), solid('\u{f35d}'), true),
+        button(Act::Wiki, "Wiki", "Open the Wiki in the Overlay".into(), solid('\u{f518}'), true),
+        button(Act::Copy, "Copy", "Copy the Name".into(), solid('\u{f0c5}'), true),
     ];
     if e.text.is_some() { strip.push(button(Act::Text, "Text", "Copy the item text (paste into PoB or the trade site)".into(), solid('\u{f0ea}'), true)) }
     if let Some(t) = ties::menu(cx) {

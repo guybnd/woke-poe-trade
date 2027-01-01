@@ -207,7 +207,7 @@ impl Panel {
             else if on { format!("Only {what} with 8 mods or more\n[[Click]] to find any number") } else { format!("Only {what} with 8 mods or more. Only corrupting gives that many, so Not Corrupted goes off") };
         Some(div().marked("many-mods").ml(px(8.)).h(px(20.)).px(px(5.)).flex().items_center().gap(px(4.)).label(px(13.)).whitespace_nowrap().rounded(px(2.)).border_1().cursor_pointer()
             .map(|d| if on { d.bg(CHIP_ON).border_color(ACCENT).text_color(GOLD_HI) } else { d.bg(WELL).border_color(FRAME).text_color(DIM).hover(|s| s.text_color(GOLD_HI).border_color(FRAME_LIT)) })
-            .child(self.orb("Vaal Orb", 16.)).child("8 mods").tooltip(tip(help)).on_click(cx.listener(|this, _, _, cx| this.toggle_many(cx))).into_any_element())
+            .child(self.orb("Vaal Orb", 16.)).child("8 Mods").tooltip(tip(help)).on_click(cx.listener(|this, _, _, cx| this.toggle_many(cx))).into_any_element())
     }
 
     // ---- the bar ----
@@ -279,7 +279,7 @@ impl Panel {
     /// Under the bar: the map's kind, how much it gives, and what was just deleted.
     pub(crate) fn map_extras(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if self.map_tip().is_none() { return vec![] }
-        let juice = self.map_verdict().and_then(|v| v.3).map(|j| div().marked("juice").flex().items_center().gap(px(4.)).px(px(4.)).tooltip(tip("Juice: how much this map gives, by your weights in Map mods")).child(div().text_size(XS).text_color(DIM).child("Juice")).child(div().num(MD).semibold().text_color(ACCENT).child(woke_price::maps::num(j))).into_any_element());
+        let juice = self.map_verdict().and_then(|v| v.3).map(|j| div().marked("juice").flex().items_center().gap(px(4.)).px(px(4.)).tooltip(tip("Juice: how much this map gives, by your weights in Map Mods")).child(div().text_size(XS).text_color(DIM).child("Juice")).child(div().num(MD).semibold().text_color(ACCENT).child(woke_price::maps::num(j))).into_any_element());
         self.kind_chip(cx).into_iter().chain(juice).chain(self.undo_line(cx)).collect()
     }
     /// "Item Rarity: " and "+56%": one of the map's numbers it has no line for.

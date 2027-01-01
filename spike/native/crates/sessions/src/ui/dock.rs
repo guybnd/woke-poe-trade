@@ -24,7 +24,7 @@ impl Tool for SessionsIcon {
     fn look(&self, w: &World) -> Look {
         let live = self.state(w).is_some_and(|s| s.live.is_some());
         Look {
-            wm_id: Some(w.window(KIND)), card_width: 384., menu: vec![Choice::new("Map history", "fas fa-map", "history"), Choice::new("All play sessions", "fas fa-list", "nights")],
+            wm_id: Some(w.window(KIND)), card_width: 384., menu: vec![Choice::new("Map History", "fas fa-map", "history"), Choice::new("All Play Sessions", "fas fa-list", "nights")],
             ..Look::of(w.facts, ID, "Sessions", live)
         }
     }

@@ -244,7 +244,7 @@ impl Feature for Flips {
                 self.change(cx, |w| { if !w["methods"].is_object() { w["methods"] = json!({}) } w["methods"][family.id] = m.id().into() });
             }
             Do::Settings(page, find) => cx.open("settings", json!({ "page": page, "find": find })),
-            Do::Weights => cx.open("settings", json!({ "page": "market", "find": format!("Drop weights: {}", self.open().0.label) })),
+            Do::Weights => cx.open("settings", json!({ "page": "market", "find": format!("Drop Weights: {}", self.open().0.label) })),
             Do::View(v) => self.change(cx, |w| w["tab"] = v.id().into()),
             Do::Sort(by) => { let s = self.sort(self.table.as_ref().is_some_and(|t| t.flip.has_volume())).click(by); self.change(cx, |w| w["sort"] = json!({ "key": s.by.id(), "dir": if s.desc { "desc" } else { "asc" } })) }
         }
@@ -274,7 +274,7 @@ pub(crate) fn capital(s: &str) -> String { let mut c = s.chars(); c.next().map_o
 
 impl Shown {
     pub fn views(&self) -> Vec<View> { views(self.table.as_deref(), self.family) }
-    pub fn view_name(&self, v: View) -> String { match v { View::Buy => "Buy list".into(), View::Odds => "Odds".into(), View::Rare => format!("Rare & cheap {}", self.table.as_ref().map_or(0, |t| t.rare.len())) } }
+    pub fn view_name(&self, v: View) -> String { match v { View::Buy => "Buy List".into(), View::Odds => "Odds".into(), View::Rare => format!("Rare & cheap {}", self.table.as_ref().map_or(0, |t| t.rare.len())) } }
     fn model(&self) -> Option<&Model> { match self.table.as_deref() { Some(Table { flip: Flip::Pool(m), .. }) => Some(m), _ => None } }
     fn odds(&self) -> Option<&Odds> { self.table.as_ref()?.odds.as_ref() }
     fn price(&self, chaos: f64) -> String { self.rates.price(chaos) }
@@ -345,11 +345,11 @@ impl Shown {
         let (Some(o), Some(m)) = (self.odds(), self.model()) else { return vec![] };
         let (word, sale) = (self.word(), self.price(o.sale));
         let mut l = vec![Cell { label: "Average".into(), title: format!("Average sale before {word}s: {sale}."), value: sale, gold: false }];
-        if let Some(half) = o.median { let v = self.price(half); l.push(Cell { label: "Half under".into(), title: format!("Half return {v} or less."), value: v, gold: false }) }
+        if let Some(half) = o.median { let v = self.price(half); l.push(Cell { label: "Half Under".into(), title: format!("Half return {v} or less."), value: v, gold: false }) }
         if let Some(one_in) = o.jackpot.map(round) {
             let (jackpot, safe) = (flips::JACKPOT, self.price((o.without_jackpot - m.cost) / m.inputs));
             l.push(Cell { label: format!("Jackpot {jackpot}c+"), value: format!("1 in {}", js::locale(one_in)), title: format!("A {jackpot}c+ result comes about 1 in {one_in} {word}s."), gold: false });
-            l.push(Cell { label: "Safe buy line".into(), title: format!("Without those, a {word} sells for {}, so {safe} each is the safer buy line.", self.price(o.without_jackpot)), value: safe, gold: true });
+            l.push(Cell { label: "Safe Buy Line".into(), title: format!("Without those, a {word} sells for {}, so {safe} each is the safer buy line.", self.price(o.without_jackpot)), value: safe, gold: true });
         }
         l
     }
@@ -361,7 +361,7 @@ impl Shown {
             How::Harvest(_) => "What each item makes: the return of a reroll, minus the item and the lifeforce. Lifeforce per item is in Settings, under Market & flips.".into(),
             _ => format!("What each item you put in makes: the return of a recipe, minus its {n} items, divided by {n}."),
         };
-        let mut l = vec![(By::Item, capital(self.family.noun), String::new()), (By::Price, "Price".into(), String::new()), (By::Profit, "Profit each".into(), profit)];
+        let mut l = vec![(By::Item, capital(self.family.noun), String::new()), (By::Price, "Price".into(), String::new()), (By::Profit, "Profit Each".into(), profit)];
         if self.table.as_ref().is_some_and(|t| t.flip.has_volume()) { l.push((By::Supply, "Supply".into(), self.supply_title())) }
         l
     }

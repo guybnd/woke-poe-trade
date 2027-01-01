@@ -155,14 +155,14 @@ unsafe fn menu(window: HWND) {
         }
         line();
         // They're drawn over the game: without one there's no place for them.
-        row(SETTINGS, if now.found { "Settings" } else { "Settings (game closed)" }, now.found);
+        row(SETTINGS, if now.found { "Settings" } else { "Settings (Game Closed)" }, now.found);
         row(TAB, "Open in Browser", true);
         if crate::tab::from_afar() { row(TAB_LINK, "Copy Browser Link", true) }
-        row(KEY, &format!("Reset overlay key to {FIRST_KEY}"), now.key != FIRST_KEY);
-        row(SETUP, "Run setup again", true);
-        if woke_setup::takeover::problem(&crate::paths::kept()).is_some() { row(TAKE_OVER, "Import Old Settings (restarts)", true) }
+        row(KEY, &format!("Reset Overlay Key to {FIRST_KEY}"), now.key != FIRST_KEY);
+        row(SETUP, "Run Setup Again", true);
+        if woke_setup::takeover::problem(&crate::paths::kept()).is_some() { row(TAKE_OVER, "Import Old Settings (Restarts)", true) }
         line();
-        row(FOLDER, "Open config folder", true);
+        row(FOLDER, "Open Config Folder", true);
         let back = crate::updates::menu();
         for (i, (words, _)) in back.iter().enumerate() { row(BACK + i * 100, words, true) }
         if crate::next::waits() { row(NEXT, "Restart to Update", true) }

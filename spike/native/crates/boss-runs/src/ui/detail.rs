@@ -26,7 +26,7 @@ impl BossRunsWindow {
         let (worth, b) = (&it.worth, &it.worth.boss);
         let me = cx.entity().downgrade();
         let pick = on(move |t: Tab, _: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| { this.keep(cx); this.tab = t; cx.notify() }); });
-        let all = vec![tab(Tab::Drops, "Drops"), tab(Tab::Kills, "My kills").count(worth.kills), tab(Tab::Rates, "Rates & sources")];
+        let all = vec![tab(Tab::Drops, "Drops"), tab(Tab::Kills, "My Kills").count(worth.kills), tab(Tab::Rates, "Rates & Sources")];
         let page = match self.tab { Tab::Drops => self.drops(it, w, cx), Tab::Kills => self.kills(it, w, cx), Tab::Rates => self.rates(it, w, cx) };
         div().flex().flex_col().flex_1().min_w_0().min_h_0()
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).pt(px(10.)).pb(px(6.))
@@ -52,11 +52,11 @@ impl BossRunsWindow {
             .child(div().flex().num(XL).child(this.set_cell(what, cx)));
         div().flex().flex_none().gap(px(10.)).px(PAD).pb(px(8.))
             .child(cell("Entry", FG, price("entry", w.entry_missing.is_empty().then_some(w.entry)), None))
-            .child(cell("Loot / run", FG, price("loot", rated.then_some(w.loot)), Some(words::estimate(w))))
-            .when(w.boss.tier == Tier::Nightmare, |d| d.child(mine(What::Frags, "Frags / kill", self, cx)))
-            .child(cell("Profit / run", sign_of(w.profit), price("profit", w.ready.then_some(w.profit)), Some(words::UNLIKELY.into())))
-            .child(mine(What::RunTime, "Run time", self, cx))
-            .child(cell("Per hour", sign_of(w.per_hour), price("per-hour", w.ready.then_some(w.per_hour)), None))
+            .child(cell("Loot / Run", FG, price("loot", rated.then_some(w.loot)), Some(words::estimate(w))))
+            .when(w.boss.tier == Tier::Nightmare, |d| d.child(mine(What::Frags, "Frags / Kill", self, cx)))
+            .child(cell("Profit / Run", sign_of(w.profit), price("profit", w.ready.then_some(w.profit)), Some(words::UNLIKELY.into())))
+            .child(mine(What::RunTime, "Run Time", self, cx))
+            .child(cell("Per Hour", sign_of(w.per_hour), price("per-hour", w.ready.then_some(w.per_hour)), None))
     }
     /// A number you set: a click to type, the wheel to step. The box takes its place, so nothing around it moves.
     fn set_cell(&self, what: What, cx: &mut Context<Self>) -> AnyElement {
@@ -87,7 +87,7 @@ impl BossRunsWindow {
         div().placed("side").flex().flex_col().flex_none().w(wide(240.)).gap(px(10.)).px(PAD).py(px(10.)).overflow_y_scroll()
             .children(it.luck.as_ref().map(|l| self.luck(l)))
             .child(boxed().child(caps("Entry")).children(entry).children(note.map(|n| div().body(XS).text_color(FAINT).child(n))))
-            .child(strong("log-kill").child(icon('\u{2b}', XS)).child("Log a kill").on_click(cx.listener(move |this, _, _, cx| this.start_log(id.clone(), cx))))
+            .child(strong("log-kill").child(icon('\u{2b}', XS)).child("Log a Kill").on_click(cx.listener(move |this, _, _, cx| this.start_log(id.clone(), cx))))
     }
     fn luck(&self, l: &Luck) -> impl IntoElement + use<> {
         let money = self.money();
@@ -96,13 +96,13 @@ impl BossRunsWindow {
         let bar = Bar::new(l.top_share);
         let top = l.runs_for_top.filter(|_| l.top_share >= 0.25);
         let name = l.top_name.as_deref().unwrap_or("");
-        boxed().child(caps("Luck check"))
+        boxed().child(caps("Luck Check"))
             .child(line("Runs that beat entry".into(), format!("~{}%", words::whole_percent(l.beat_entry)).into_any_element()))
-            .child(line("Typical run".into(), price("typical", l.median_profit)))
+            .child(line("Typical Run".into(), price("typical", l.median_profit)))
             .children(top.map(|runs| line(format!("Runs for one {}", name.strip_suffix(" Support").unwrap_or(name)).into(), format!("~{}", js::num(js::round(runs))).into_any_element())))
-            .children(top.map(|_| line("Profit without it".into(), price("without", l.profit_without_top))))
+            .children(top.map(|_| line("Profit Without It".into(), price("without", l.profit_without_top))))
             .child(div().placed("luck-bar").flex().items_center().gap(px(8.)).tooltip(tip(bar.tip.clone()))
-                .child(div().flex_none().body(XS).text_color(DIM).child("Top drop"))
+                .child(div().flex_none().body(XS).text_color(DIM).child("Top Drop"))
                 .child(div().flex_1().min_w_0().child(bars::share(bar.share, if bar.swingy { WARN } else { UP }, Some(SWINGY))))
                 .child(chip("luck-word", false, false).line_height(relative(1.2)).child(bar.word())))
     }

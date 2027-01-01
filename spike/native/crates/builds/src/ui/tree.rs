@@ -168,9 +168,9 @@ impl TreeView {
 impl Render for TreeView {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let out = div().placed("tree").flex().flex_col().size_full().min_w_0().min_h_0().body(MD);
-        let head = |web: Option<String>, cx: &mut Context<Self>| div().flex().flex_none().items_center().gap(px(2.)).h(px(32.)).pl(px(PAD)).pr(px(8.)).border_b_1().border_color(LINE).child(div().min_w_0().truncate().label(LG).text_color(GOLD).child("Passive tree")).child(div().flex_1())
+        let head = |web: Option<String>, cx: &mut Context<Self>| div().flex().flex_none().items_center().gap(px(2.)).h(px(32.)).pl(px(PAD)).pr(px(8.)).border_b_1().border_color(LINE).child(div().min_w_0().truncate().label(LG).text_color(GOLD).child("Passive Tree")).child(div().flex_1())
             .child(icon_button("tree-fit", '\u{f78c}', "Fit the build\n[[Double-click]] the tree does it too").on_click(cx.listener(|this, _, _, cx| this.board.update(cx, |b, cx| b.fit(cx)))))
-            .children(web.map(|u| icon_button("tree-web", '\u{f35d}', "Open on the website").on_click(move |_, _, cx| woke_ui::open_link(&u, cx))))
+            .children(web.map(|u| icon_button("tree-web", '\u{f35d}', "Open on the Website").on_click(move |_, _, cx| woke_ui::open_link(&u, cx))))
             .child(icon_button("tree-close", '\u{f00d}', "Close").on_click(cx.listener(|_, _, _, cx| cx.emit(Closed))));
         let Some(s) = self.feature.state().filter(|s| s.poe2 == self.poe2) else { return out };
         let Some(o) = s.open().cloned() else { return out };
@@ -205,13 +205,13 @@ impl Render for TreeView {
             chip_button(("tree-pick", i), i == at).max_w_full().child(t.title.clone()).on_click(cx.listener(move |this, _, _, cx| { this.pick.at = i; cx.notify() }))
         }).collect::<Vec<_>>();
         let sets = (!m.sets.is_empty()).then(|| div().placed("weapon-sets").flex().flex_wrap().items_center().gap(px(4.)).children(m.sets.iter().map(|&n| {
-            chip_button(("weapon-set", usize::from(n)), self.held == Some(n)).child(div().size(px(7.)).rounded_full().bg(gpui::rgb(SETS[usize::from(n) - 1]))).child(format!("Weapon set {}", SET_NAMES[usize::from(n) - 1])).on_click(cx.listener(move |this, _, _, cx| { this.held = Some(n); if let Some((_, m)) = this.map.clone() { this.board.update(cx, |b, cx| b.show(m.clone(), m.area(), Some(n), cx)) } cx.notify() }))
+            chip_button(("weapon-set", usize::from(n)), self.held == Some(n)).child(div().size(px(7.)).rounded_full().bg(gpui::rgb(SETS[usize::from(n) - 1]))).child(format!("Weapon Set {}", SET_NAMES[usize::from(n) - 1])).on_click(cx.listener(move |this, _, _, cx| { this.held = Some(n); if let Some((_, m)) = this.map.clone() { this.board.update(cx, |b, cx| b.show(m.clone(), m.area(), Some(n), cx)) } cx.notify() }))
         })).tooltip(tip("Weapon set passives only work while you hold that set: the other set's fade, and Totals counts this one")));
         let tools = self.tools(&all, from, at, &m, cx);
         let key = if self.poe2 { None } else { match s.tool.get("treeHotkey") { None => Some("Alt + T".to_string()), Some(k) => k.as_str().map(Into::into) } };
         let news = key.filter(|_| !woke_ui::tips::gone(DRAWN_TIP)).map(|k| div().placed("tree-tip").flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).body(SM).text_color(ACCENT).child(icon('\u{f542}', XS))
             .child(div().flex().flex_wrap().flex_1().items_center().gap(px(4.)).child("New: in game, open your passive tree and press").child(keys(&k)).child("to draw the active build's missing points right on it."))
-            .child(icon_button("tree-tip-close", '\u{f00d}', "Got it").on_click(cx.listener(|_, _, _, cx| { woke_ui::tips::retire(DRAWN_TIP); cx.notify() }))));
+            .child(icon_button("tree-tip-close", '\u{f00d}', "Got It").on_click(cx.listener(|_, _, _, cx| { woke_ui::tips::retire(DRAWN_TIP); cx.notify() }))));
         let side = self.side.then(|| self.side(&m, w, cx));
         let rings = self.rings();
         self.board.update(cx, |b, cx| b.ring(rings, cx));

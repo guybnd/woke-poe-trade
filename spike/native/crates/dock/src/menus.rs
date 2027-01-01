@@ -72,11 +72,11 @@ impl Dock {
         let mut of = vec![div().px(px(8.)).pt(px(5.)).pb(px(3.)).label(MD).text_color(DIM).child(tab.name.clone()).into_any_element()];
         let t = tab.clone();
         let shuts = tab.open && !self.hides(id);
-        of.push(self.line(if shuts { '\u{f070}' } else { '\u{f06e}' }, if shuts { "Close window" } else { "Open" }, true, false, cx, move |this, _, cx| { this.close_popup(cx); this.toggle(&t, cx) }));
-        of.push(self.line('\u{f08d}', if tab.pinned { "Unpin from the toolbar" } else { "Pin to the toolbar" }, true, false, cx, move |this, _, cx| { this.change(cx, |s| s.toggle_pin(id)); this.close_popup(cx) }));
+        of.push(self.line(if shuts { '\u{f070}' } else { '\u{f06e}' }, if shuts { "Close Window" } else { "Open" }, true, false, cx, move |this, _, cx| { this.close_popup(cx); this.toggle(&t, cx) }));
+        of.push(self.line('\u{f08d}', if tab.pinned { "Unpin from the Toolbar" } else { "Pin to the Toolbar" }, true, false, cx, move |this, _, cx| { this.change(cx, |s| s.toggle_pin(id)); this.close_popup(cx) }));
         if tab.pinned && !tab.icon_only {
             let i = pins.iter().position(|p| p.id == id);
-            let (back, on) = if flat { (('\u{f053}', "Move left"), ('\u{f054}', "Move right")) } else { (('\u{f077}', "Move up"), ('\u{f078}', "Move down")) };
+            let (back, on) = if flat { (('\u{f053}', "Move Left"), ('\u{f054}', "Move Right")) } else { (('\u{f077}', "Move Up"), ('\u{f078}', "Move Down")) };
             of.push(self.line(back.0, back.1, i.is_some_and(|i| i > 0), false, cx, move |this, _, cx| this.change(cx, |s| s.shift_pin(id, false))));
             of.push(self.line(on.0, on.1, i.is_some_and(|i| i + 1 < pins.len()), false, cx, move |this, _, cx| this.change(cx, |s| s.shift_pin(id, true))));
         }
@@ -164,10 +164,10 @@ impl Dock {
             .child(row().children([("PoE 1", false), ("PoE 2", true)].map(|(t, on)| chip(t.into(), looks.poe2 == on)
                 .tooltip(tip(format!("{t}: The default UI theme of Path of Exile {}", if on { 2 } else { 1 })))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_looks(Looks { poe2: on, ..looks }, cx))))))
-            .child(head("UI size"))
-            .child(row().child(step('\u{f068}', "Everything smaller", -UI_STEP)).child(div().flex_1().flex().items_center().justify_center().num(MD).child(format!("{}%", looks.size))).child(step('+', "Everything bigger", UI_STEP)))
+            .child(head("UI Size"))
+            .child(row().child(step('\u{f068}', "Everything Smaller", -UI_STEP)).child(div().flex_1().flex().items_center().justify_center().num(MD).child(format!("{}%", looks.size))).child(step('+', "Everything Bigger", UI_STEP)))
             .child(rule())
-            .child(self.line('\u{f0e2}', "Reset toolbar position and size", true, false, cx, |this, _, cx| { this.change(cx, |s| s.reset_dock()); this.close_popup(cx) }))
+            .child(self.line('\u{f0e2}', "Reset Toolbar Position and Size", true, false, cx, |this, _, cx| { this.change(cx, |s| s.reset_dock()); this.close_popup(cx) }))
             .into_any_element()
     }
 }

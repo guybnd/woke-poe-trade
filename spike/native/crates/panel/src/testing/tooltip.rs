@@ -233,7 +233,7 @@ fn added_mods_and_groups(cx: &mut TestAppContext) {
         let life = row(&o, "maximum Life");
         assert!(o.panel.read_with(o.cx, |p, _| p.row(life).unwrap().disabled), "{game:?}");
         press(&mut o, &format!("tip-type-{}", group.id), MouseButton::Left);
-        press(&mut o, "type-Weighted sum", MouseButton::Left);
+        press(&mut o, "type-Weighted Sum", MouseButton::Left);
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_groups.last().unwrap().kind), Weight, "{game:?}");
         line_of(&mut o, "weight-0");
         press(&mut o, &format!("tip-remove-group-{}", group.id), MouseButton::Left);
@@ -258,14 +258,14 @@ fn corruption_has_its_own_list(cx: &mut TestAppContext) {
         let mut o = styled(game, unique, cx);
         let at = place(&mut o, "tip-add-button").center();
         click(&mut o, at, MouseButton::Left);
-        let vaal = if game == Game::Poe1 { "Corrupted implicits" } else { "Corruption enchantments" };
+        let vaal = if game == Game::Poe1 { "Corrupted Implicits" } else { "Corruption Enchantments" };
         let only = heads(&o);
         assert!(only.len() == 1 && only[0].0.starts_with(vaal), "{game:?}: {only:?}");
         // A second click on what is picked shows all again: a category, and a kind.
         let mut press = |o: &mut Open, name: &str| { let at = place(o, name).center(); click(o, at, MouseButton::Left); heads(o) };
         let all = press(&mut o, "cat-Corruption");
         assert!(all.len() > 1 && all[0] == only[0], "{game:?}: {all:?}");
-        assert_eq!(all.iter().any(|s| s.0 == "Runes and soul cores"), game == Game::Poe2, "{game:?}");
+        assert_eq!(all.iter().any(|s| s.0 == "Runes and Soul Cores"), game == Game::Poe2, "{game:?}");
         assert!(press(&mut o, "cat-Resistances") != all, "{game:?}");
         assert!(press(&mut o, "cat-Resistances") == all, "{game:?}");
         assert!(press(&mut o, "tip-kind-1") != all, "{game:?}");
@@ -362,11 +362,11 @@ fn saved_searches_stand_in_the_bar(cx: &mut TestAppContext) {
         let at = place(&mut o, "tip-save").center();
         click(&mut o, at, MouseButton::Left);
         assert!(o.panel.read_with(o.cx, |p, _| p.maps.naming.is_some()), "{game:?}");
-        o.cx.simulate_input("Boss runs");
+        o.cx.simulate_input("Boss Runs");
         o.cx.simulate_keystrokes("enter");
         draw(&mut o);
         let farms = |o: &Open| o.panel.read_with(o.cx, |p, _| p.maps.board.as_ref().unwrap().farms.iter().map(|f| (f.name.clone(), f.on)).collect::<Vec<_>>());
-        assert_eq!(farms(&o).last().unwrap(), &("Boss runs".to_owned(), true), "{game:?}");
+        assert_eq!(farms(&o).last().unwrap(), &("Boss Runs".to_owned(), true), "{game:?}");
         let last = farms(&o).len() - 1;
         // Everything off by the bar's tick, and back by the same.
         let all = place(&mut o, "all").center();

@@ -137,7 +137,7 @@ impl Facts {
 /// The tooltip look's own words for leaving a mod out.
 fn tooltip_words(items: Vec<MenuItem>) -> Vec<MenuItem> {
     items.into_iter().map(|i| match i {
-        MenuItem::Entry(e) if e.action == Action::Exclude => MenuItem::Entry(Entry { label: if e.checked { "Stop excluding" } else { "Exclude" }.into(), keys: "Middle-click", checked: false, ..e }),
+        MenuItem::Entry(e) if e.action == Action::Exclude => MenuItem::Entry(Entry { label: if e.checked { "Stop Excluding" } else { "Exclude" }.into(), keys: "Middle-click", checked: false, ..e }),
         i => i,
     }).collect()
 }

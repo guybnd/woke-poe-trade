@@ -39,7 +39,7 @@ fn with_tick_keys(card: &Value) -> Value {
     if card["id"] != "keys" { return card }
     let rows = card["sections"][0]["rows"].as_array_mut().unwrap();
     let was = rows.len();
-    rows.splice(1..1, [("Price check: Deselect All", "Alt + N"), ("Price check: Select Best", "Alt + B")].map(|(label, value)| serde_json::json!({ "label": label, "value": value })));
+    rows.splice(1..1, [("Price Check: Deselect All", "Alt + N"), ("Price Check: Select Best", "Alt + B")].map(|(label, value)| serde_json::json!({ "label": label, "value": value })));
     card["sub"] = card["sub"].as_str().unwrap().replace(&format!("{was} hotkeys"), &format!("{} hotkeys", was + 2)).into();
     card
 }
@@ -55,8 +55,8 @@ fn cards_as_today(game: &str) {
         let mut order: BTreeMap<String, Vec<String>> = Default::default();
         for s in app.ask(|a| app.search.find(q, a)) {
             for e in s.entries { if let woke_search::found::What::Card(c) = &e.what {
-                order.entry(s.label.clone()).or_default().push(c.id.clone());
-                got.insert(c.id.clone(), today(&serde_json::to_value(&**c).unwrap()));
+                order.entry(s.label.to_lowercase()).or_default().push(c.id.to_lowercase());
+                got.insert(c.id.to_lowercase(), today(&serde_json::to_value(&**c).unwrap()));
             } }
         }
         let mut want_order: BTreeMap<String, Vec<String>> = Default::default();
@@ -64,7 +64,9 @@ fn cards_as_today(game: &str) {
             for e in s["entries"].as_array().unwrap().iter().filter(|e| e["kind"] == "lookup") {
                 let id = e["card"]["id"].as_str().unwrap();
                 if others(app.poe2).iter().any(|o| id.starts_with(o)) { continue }
-                want_order.entry(s["label"].as_str().unwrap().into()).or_default().push(id.into());
+                // Some ids hold a name, and names have the game's capitals now.
+                let id = &*id.to_lowercase();
+                want_order.entry(s["label"].as_str().unwrap().to_lowercase()).or_default().push(id.into());
                 if !id.starts_with(&only) { got.remove(id); continue }
                 checked += 1;
                 let mut one = vec![];
@@ -94,5 +96,5 @@ fn poe2_cards() { cards_as_today("poe2") }
 fn poe2_enter_on_what_has_no_price_check() {
     let app = App::new("poe2");
     let first = |q: &str| app.cards(q).into_iter().find(|c| c.name.to_lowercase() == q && c.item.is_some()).expect(q).actions[0].label.clone();
-    assert_eq!((first("timeless jewel"), first("headhunter")), ("Trade site".into(), "Price check".into()));
+    assert_eq!((first("timeless jewel"), first("headhunter")), ("Trade Site".into(), "Price Check".into()));
 }

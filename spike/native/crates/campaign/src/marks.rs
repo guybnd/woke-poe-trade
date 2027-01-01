@@ -7,8 +7,8 @@ use crate::words::{clock, delta, gap};
 pub enum Pin { Run, Act, Delta, Boss, Zone, Level, Step, Hint }
 /// In the order they show: its saved name, and what Settings calls it.
 pub const PINS: [(Pin, &str, &str); 8] = [
-    (Pin::Run, "run", "Run time"),
-    (Pin::Act, "act", "Act time"),
+    (Pin::Run, "run", "Run Time"),
+    (Pin::Act, "act", "Act Time"),
     (Pin::Delta, "delta", "Ahead or behind your best"),
     (Pin::Boss, "boss", "Time to next boss, against your best"),
     (Pin::Zone, "zone", "Time in this zone"),

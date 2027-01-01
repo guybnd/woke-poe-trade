@@ -57,7 +57,7 @@ pub fn chip_label(k: Wk, poe2: bool) -> String {
     match k {
         // PoE 2's item level bands are its own.
         W86 if poe2 => "Craft 82", I68 if poe2 => "ilvl 65-74", I75 if poe2 => "ilvl 75-80", I83 if poe2 => "ilvl 81", I86 if poe2 => "ilvl 82",
-        Wr => "Rare", Wm => "Magic", Wn => "White", W86 => "Craft 86", X1 => "Exotic top", X2 => "Exotic", R1 => "Rank 1", R2 => "Rank 2", R3 => "Rank 3", R0 => "No rank", Rj => "Don't care",
+        Wr => "Rare", Wm => "Magic", Wn => "White", W86 => "Craft 86", X1 => "Exotic Top", X2 => "Exotic", R1 => "Rank 1", R2 => "Rank 2", R3 => "Rank 3", R0 => "No rank", Rj => "Don't care",
         I68 => "ilvl 68-74", I75 => "ilvl 75-82", I83 => "ilvl 83-85", I86 => "ilvl 86", Cp => "Corrupted", Ci => "Corr. implicit", Dc => "Double corr.", Big => "Large", Tiny => "Tiny", Old => "Old base",
         Rgb => "R-G-B", Strand => "Strands 70+", Mt1 => "Tier 1", Mt2 => "Tier 2", Mt3 => "Tier 3", Mt4 => "Tier 4", Mt5 => "Tier 5",
         k if QUALITY.contains(&k) => return format!("Quality {}", k.label()),
@@ -238,12 +238,12 @@ pub fn drop_lines(it: &Item) -> (Vec<String>, Vec<String>) {
         top.push(format!("Sockets: {s}{}", if it.abyssal { if s.is_empty() { "A" } else { " A" } } else { "" }));
     }
     let mut out = vec![];
-    if it.eldritch { out.push("Searing Exarch implicit".to_string()) }
-    for _ in 0..match it.corrupt { Corrupt::Double => 2, Corrupt::Implicit => 1, _ => 0 } { out.push("Corrupted implicit".into()) }
-    for (on, name) in [(it.fractured, "Fractured"), (it.synthesised, "Synthesised"), (it.fated, "Fated"), (it.abyssal, "Abyssal socket")] { if on { out.push(name.into()) } }
+    if it.eldritch { out.push("Searing Exarch Implicit".to_string()) }
+    for _ in 0..match it.corrupt { Corrupt::Double => 2, Corrupt::Implicit => 1, _ => 0 } { out.push("Corrupted Implicit".into()) }
+    for (on, name) in [(it.fractured, "Fractured"), (it.synthesised, "Synthesised"), (it.fated, "Fated"), (it.abyssal, "Abyssal Socket")] { if on { out.push(name.into()) } }
     if it.strands >= 70 { out.push(format!("Memory Strands: {}", it.strands)) }
     if it.enchanted { out.push("Enchanted".into()) }
-    if it.crucible { out.push("Crucible passive tree".into()) }
+    if it.crucible { out.push("Crucible Passive Tree".into()) }
     if it.influenced { out.push("Shaper Item".into()) }
     if it.rarity != Wn { out.push(if it.tier > 0 { format!("Unidentified (Tier {})", it.tier) } else { "Unidentified".into() }) }
     if it.corrupt != Corrupt::No { out.push(if it.corrupt == Corrupt::Double { "Twice Corrupted" } else { "Corrupted" }.into()) }

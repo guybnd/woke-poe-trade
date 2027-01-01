@@ -23,7 +23,7 @@ fn named(rows: Vec<Entry>, typed: &Typed) -> Vec<Entry> {
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 
 /// Old names of tools that the dock's list (`Tool.names`) hasn't: they find the tool there is now.
-const OLD: [(&str, &[&str]); 2] = [("woke-map-mods", &["Map check", "Map planner"]), ("woke-session-analytics", &["Session analytics", "Session story", "Death recap"])];
+const OLD: [(&str, &[&str]); 2] = [("woke-map-mods", &["Map Check", "Map Planner"]), ("woke-session-analytics", &["Session Analytics", "Session Story", "Death Recap"])];
 
 /// Every window of a tool that's switched on.
 pub fn tools(s: &Settings, typed: &Typed) -> Vec<Entry> {
@@ -40,7 +40,7 @@ pub fn tools(s: &Settings, typed: &Typed) -> Vec<Entry> {
         // A name the player gave it on the dock finds it too.
         let label = Some(text(&labels[id.to_string()])).filter(|l| !l.is_empty());
         let aliases = OLD.iter().filter(|o| o.0 == kind).flat_map(|o| o.1).copied().chain(tool.iter().flat_map(|t| &t.names).map(String::as_str)).chain(label).map(String::from).collect();
-        row(format!("t:{id}"), if title.is_empty() { known } else { title }, "Tool", Do {
+        row(format!("t:{id}"), if title.is_empty() || title.eq_ignore_ascii_case(known) { known } else { title }, "Tool", Do {
             icon: format!("fas {}", tool.map_or("fa-window-maximize", |t| &t.icon)), about: tool.map_or("", |t| &t.about).into(), verb: "Open", keys: None, aliases, act: Act::Tool(id),
         })
     }).collect();
@@ -49,15 +49,15 @@ pub fn tools(s: &Settings, typed: &Typed) -> Vec<Entry> {
 
 /// What a tool's own key does: its entry, the setting with the key, what the row says, what the key sends.
 const KEYS: [(&str, &str, &str, &str); 9] = [
-    ("woke-loot-filter", "reloadHotkey", "Reload the saved loot filter in game", "woke-loot-filter:{}:reload"),
-    ("woke-loot-filter", "stricterHotkey", "Make the loot filter stricter", "woke-loot-filter:{}:stricter"),
-    ("woke-loot-filter", "looserHotkey", "Make the loot filter looser", "woke-loot-filter:{}:looser"),
-    ("woke-runeshape-scan", "hotkey", "Expedition mode on or off", "woke-runeshape-scan:{}"),
-    ("woke-runeshape-scan", "scanHotkey", "Read the screen once: rune chart or island", "woke-runeshape-read:{}"),
-    ("woke-runeshape-scan", "resetHotkey", "Expedition Solver: new run", "woke-runeshape-reset:{}"),
-    ("woke-essence-scan", "hotkey", "Essence scan on or off", "woke-essence-scan:{}"),
-    ("woke-essence-scan", "onceHotkey", "Read every essence once", "woke-essence-once:{}"),
-    ("woke-run-timer", "hotkeyPause", "Pause or resume the run timer", "woke-run-timer:{}:pause"),
+    ("woke-loot-filter", "reloadHotkey", "Reload the Saved Loot Filter in Game", "woke-loot-filter:{}:reload"),
+    ("woke-loot-filter", "stricterHotkey", "Make the Loot Filter Stricter", "woke-loot-filter:{}:stricter"),
+    ("woke-loot-filter", "looserHotkey", "Make the Loot Filter Looser", "woke-loot-filter:{}:looser"),
+    ("woke-runeshape-scan", "hotkey", "Expedition Mode On or Off", "woke-runeshape-scan:{}"),
+    ("woke-runeshape-scan", "scanHotkey", "Read the Screen Once: Rune Chart or Island", "woke-runeshape-read:{}"),
+    ("woke-runeshape-scan", "resetHotkey", "Expedition Solver: New Run", "woke-runeshape-reset:{}"),
+    ("woke-essence-scan", "hotkey", "Essence Scan On or Off", "woke-essence-scan:{}"),
+    ("woke-essence-scan", "onceHotkey", "Read Every Essence Once", "woke-essence-once:{}"),
+    ("woke-run-timer", "hotkeyPause", "Pause or Resume the Run Timer", "woke-run-timer:{}:pause"),
 ];
 fn keys(s: &Settings) -> Vec<Command> {
     let not_here = if s.poe2() { "woke-essence-scan" } else { "woke-runeshape-scan" };
@@ -72,19 +72,19 @@ fn keys(s: &Settings) -> Vec<Command> {
 pub fn commands(ask: &Ask, typed: &Typed) -> Section {
     let mut all: Vec<Entry> = keys(ask.settings).into_iter().chain(ask.offers.iter().flat_map(|o| o.commands(ask.cx.poe2))).map(|c| {
         let about = format!("{}, then back to the game.", c.name);
-        row(format!("c:{}", c.target), &c.name, "Do it now", Do { icon: "fas fa-bolt".into(), about, verb: "Do it", keys: c.keys, aliases: vec![], act: Act::Send(c.target) })
+        row(format!("c:{}", c.target), &c.name, "Do It Now", Do { icon: "fas fa-bolt".into(), about, verb: "Do It", keys: c.keys, aliases: vec![], act: Act::Send(c.target) })
     }).collect();
     let mut add = |id: &str, name: &str, sub: &str, icon: &str, about: &str, verb, aliases: &[&str], act| {
         all.push(row(format!("c:{id}"), name, sub, Do { icon: icon.into(), about: about.into(), verb, keys: None, aliases: aliases.iter().map(|a| a.to_string()).collect(), act }))
     };
-    add("check-updates", "Check for updates", &format!("Version {}", ask.version), "fas fa-download", "Asks for a new version now and opens Settings > Install & updates with the answer.", "Check now", &[], Act::Updates);
+    add("check-updates", "Check for Updates", &format!("Version {}", ask.version), "fas fa-download", "Asks for a new version now and opens Settings > Install & updates with the answer.", "Check Now", &[], Act::Updates);
     for (dir, icon, steps) in [("bigger", "fas fa-search-plus", 1), ("smaller", "fas fa-search-minus", -1)] {
         let about = format!("UI size one step {dir}: panels, the price check, pinned things, menus and tooltips. Fine-tune in Settings > Look & icon row.");
-        add(&format!("ui-size-{dir}"), &format!("Make everything {dir} (UI size)"), &format!("UI size {}%", ask.ui_size), icon, &about, "Do it", &[], Act::Size(steps));
+        add(&format!("ui-size-{dir}"), &format!("Make everything {dir} (UI size)"), &format!("UI size {}%", ask.ui_size), icon, &about, "Do It", &[], Act::Size(steps));
     }
-    add("report-issue", "Report an issue", "Bug or idea, on GitHub", "fas fa-bug", "Write up a bug or an idea. Opens a pre-filled GitHub issue in your browser; nothing is sent by itself.", "Open", &["report", "bug", "issue", "feedback", "github", "idea"], Act::Report);
+    add("report-issue", "Report an Issue", "Bug or idea, on GitHub", "fas fa-bug", "Write up a bug or an idea. Opens a pre-filled GitHub issue in your browser; nothing is sent by itself.", "Open", &["report", "bug", "issue", "feedback", "github", "idea"], Act::Report);
     add("discord", "Join the Discord", "Questions and ideas, with other players", "fab fa-discord", "The Woke PoE Trade Discord server. Opens the invite in your browser.", "Open", &["discord", "community", "chat", "help", "support", "server"], Act::Discord);
-    Section::new("Do it now", named(all, typed))
+    Section::new("Do It Now", named(all, typed))
 }
 
 /// A page of Settings and the rows on it (data/pages-<game>.json, written by
@@ -111,14 +111,14 @@ pub fn settings(s: &Settings, typed: &str) -> Section {
     let go = |icon: &str, about: String, verb, page: Option<&Page>, find: Option<&str>| Do {
         icon: icon.into(), about, verb, keys: None, aliases: vec![], act: Act::Settings { page: page.map(|p| p.id.clone()), find: find.map(String::from) },
     };
-    let open = || row("s:open".into(), "Open settings", "Settings", go("fas fa-cog", "The settings window, where you left it.".into(), "Open settings", None, None));
-    let page = |p: &Page| row(format!("s:{}", p.id), &p.name, "Settings page", go("fas fa-cog", format!("The {} page in Settings. {}", p.name, p.about), "Open settings", Some(p), None));
+    let open = || row("s:open".into(), "Open Settings", "Settings", go("fas fa-cog", "The settings window, where you left it.".into(), "Open Settings", None, None));
+    let page = |p: &Page| row(format!("s:{}", p.id), &p.name, "Settings Page", go("fas fa-cog", format!("The {} page in Settings. {}", p.name, p.about), "Open Settings", Some(p), None));
     let q = rest.join(" ");
     // "settings" alone, or "settings h" on the way to "settings hotkeys".
     if len(&q) < MIN_QUERY { return label(std::iter::once(open()).chain(pages.iter().map(|p| page(p))).collect()) }
     let typed = Typed::new(&q);
     let mut out = vec![];
-    if rest.len() < all.len() || rank("Open settings", &q) == Some(0) { out.push(open()) }
+    if rest.len() < all.len() || rank("Open Settings", &q) == Some(0) { out.push(open()) }
     let mut hits: Vec<(u8, &Page)> = pages.iter().filter_map(|p| Some((std::iter::once(&p.name).chain(&p.aliases).filter_map(|n| typed.on(n)).min()?, *p))).collect();
     hits.sort_by_key(|h| h.0);
     out.extend(hits.into_iter().take(MOST).map(|h| page(h.1)));

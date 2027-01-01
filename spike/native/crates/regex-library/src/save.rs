@@ -13,7 +13,7 @@ use woke_tree::{next_id, paths::clean};
 pub enum Kept { Saved, Exists, /** The library is switched off. */ Off }
 impl Kept {
     pub fn words(self) -> &'static str {
-        match self { Kept::Saved => "Saved to the Regex library", Kept::Exists => "Already in the Regex library", Kept::Off => "Turn on the Regex library in Settings → Modules to save searches" }
+        match self { Kept::Saved => "Saved to the Regex Library", Kept::Exists => "Already in the Regex Library", Kept::Off => "Turn on the Regex library in Settings → Modules to save searches" }
     }
 }
 /// A saved search, and where it is.

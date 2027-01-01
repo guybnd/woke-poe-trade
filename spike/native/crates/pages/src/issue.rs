@@ -104,7 +104,7 @@ pub fn build(draft: &Draft, names: &Names, limit: usize) -> Issue {
     let typed = |t: &str| scrub(t, names, false);
     let labels = match draft.kind { "idea" => "enhancement", "crash" => "crash", _ => "bug" };
     let mut title = cut(&typed(draft.title.trim()), 120);
-    if title.is_empty() { title = match draft.kind { "idea" => "Idea", "crash" => "Crash", _ => "Problem report" }.into() }
+    if title.is_empty() { title = match draft.kind { "idea" => "Idea", "crash" => "Crash", _ => "Problem Report" }.into() }
     let log = scrub(&draft.log, names, true);
     let log: Vec<&str> = if draft.log.is_empty() { vec![] } else { log.trim_end().split('\n').collect() };
     let mut error = cut(&scrub(&draft.error, names, true), 2500);
@@ -119,7 +119,7 @@ pub fn build(draft: &Draft, names: &Names, limit: usize) -> Issue {
         if !text.is_empty() { head.push(format!("{text}{}", if text_cut { "\n\n(cut short: too long for a link)" } else { "" })) }
         if !info.is_empty() { head.push(format!("**Details** (added by the app)\n{}", info.iter().map(|l| format!("- {l}")).collect::<Vec<_>>().join("\n"))) }
         let label = if log_cut { format!("Log (last {} of {} lines)", shown.len(), log.len()) } else { "Log".into() };
-        let body = head.join("\n\n") + &block("Error", &error) + &block("Overlay errors", &overlay)
+        let body = head.join("\n\n") + &block("Error", &error) + &block("Overlay Errors", &overlay)
             + &if log_cut { format!("\n\n**{NOTE}**") } else { String::new() } + &block(&label, &shown.join("\n"));
         let url = link(&title, &body, labels);
         let done = |url| Issue { url, title: title.clone(), body: body.clone(), labels, clipboard: log_cut.then(|| log.join("\n")), log_lines: log.len(), log_lines_shown: shown.len() };

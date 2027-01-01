@@ -319,7 +319,7 @@ impl NameTip {
             Some(Namespace::CapturedBeast) => "normal",
             None if self.instead.is_some() => "gem",
             _ if self.info.as_ref().is_some_and(|i| name_facts::is_viscera(i)) => "normal",
-            _ if self.info.as_ref().is_some_and(|i| i.trade_tag.is_some()) || self.under == "Raise Spectre corpse" => "currency",
+            _ if self.info.as_ref().is_some_and(|i| i.trade_tag.is_some()) || self.under == "Raise Spectre Corpse" => "currency",
             _ => texted.unwrap_or("normal"),
         };
         let row = self.stands.as_ref();

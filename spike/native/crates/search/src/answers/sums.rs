@@ -64,7 +64,7 @@ fn big(n: f64) -> String {
 /// Chaos, or exalts in PoE 2.
 struct Small { orb: &'static str, label: &'static str, unit: &'static str }
 fn small(cx: &Cx) -> Small {
-    if cx.rates.small_exalt().is_some() { Small { orb: "Exalted Orb", label: "In exalts", unit: "ex" } } else { Small { orb: "Chaos Orb", label: "In chaos", unit: "c" } }
+    if cx.rates.small_exalt().is_some() { Small { orb: "Exalted Orb", label: "In Exalts", unit: "ex" } } else { Small { orb: "Chaos Orb", label: "In Chaos", unit: "c" } }
 }
 fn rates(cx: &Cx, names: impl IntoIterator<Item = String>, text: impl Fn(f64) -> String) -> Option<Section> {
     let s = small(cx);
@@ -81,7 +81,7 @@ fn worth(cx: &Cx, typed: &str) -> Option<Card> {
     let cents = |n: f64| js::num((n * 100. + 0.5).floor() / 100.);
     let divine = cx.rates.divine.filter(|d| *d > 0.);
     let mut rows = vec![Row::new(s.label).value(text(chaos))];
-    if let Some(d) = divine.filter(|_| q.of != "Divine Orb") { rows.push(Row::new("In divines").value(format!("{} div", big(chaos / d)))) }
+    if let Some(d) = divine.filter(|_| q.of != "Divine Orb") { rows.push(Row::new("In Divines").value(format!("{} div", big(chaos / d)))) }
     let (mut head, mut copy) = (text(chaos), cents(cx.rates.to_small(chaos)));
     if let Some(to) = q.to.as_ref().filter(|t| *t != s.orb) {
         let n = chaos / cx.price(to)?;
@@ -231,7 +231,7 @@ pub fn calc(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let (head, copy) = if money {
         let div = cx.rates.divine.filter(|d| *d > 0.).map(|d| value / d);
         rows.push(Row::new(s.label).value(text(value)));
-        if let Some(d) = div { rows.push(Row::new("In divines").value(format!("{} div", written(d, 2, false)))) }
+        if let Some(d) = div { rows.push(Row::new("In Divines").value(format!("{} div", written(d, 2, false)))) }
         // In divines when divines were typed.
         match div.filter(|_| units.iter().any(|u| u == "Divine Orb")) { Some(d) => (format!("{} div", written(d, 2, false)), written(d, 2, true)), None => (text(value), written(cx.rates.to_small(value), 2, true)) }
     } else { (written(value, 6, false), written(value, 6, true)) };
@@ -262,9 +262,9 @@ fn dps(q: &str) -> Option<Card> {
     let one = |n| js::to_fixed(n, 1);
     let total = one(phys + other);
     let mut rows = vec![Row::new("Physical").value(one(phys)).note(format!("({} + {}) / 2 × {}", js::num(first.0), js::num(first.1), js::num(speed)))];
-    if !rest.is_empty() { rows.push(Row::new("Other damage").value(one(other)).note(rest.iter().map(|r| format!("{}-{}", js::num(r.0), js::num(r.1))).collect::<Vec<_>>().join(" + "))) }
-    rows.push(Row::new("Attacks a second").value(js::to_fixed(speed, 2)));
-    rows.push(Row::new("At 20% quality").value(one(phys * 1.2 + other)).note("if it has none now: physical × 1.2").dim());
+    if !rest.is_empty() { rows.push(Row::new("Other Damage").value(one(other)).note(rest.iter().map(|r| format!("{}-{}", js::num(r.0), js::num(r.1))).collect::<Vec<_>>().join(" + "))) }
+    rows.push(Row::new("Attacks a Second").value(js::to_fixed(speed, 2)));
+    rows.push(Row::new("At 20% Quality").value(one(phys * 1.2 + other)).note("if it has none now: physical × 1.2").dim());
     Some(Card::new(format!("dps:{total}"), "Answer", format!("{total} DPS"), "Enter copies it", ICON).section(Section::rows(rows)).action(Action::copy("Copy", total)))
 }
 
@@ -293,14 +293,14 @@ fn xp(q: &str, poe2: bool) -> Option<Card> {
         let short = if gap == 0 { "level with it".into() } else { format!("{} {side}", gap.abs()) };
         let long = if gap == 0 { "level with the area".into() } else { format!("{} {side} it", gap.abs()) };
         return Some(Card::new(format!("xp:poe2:{level}:{area}"), "Answer", format!("Level {level} in {place}"), format!("area level {area} · {short}"), icon)
-            .section(Section::rows(vec![noted(Row::new("Area level").value(area.to_string()), tier.map(|t| format!("waystone tier {t}"))), Row::new("Your level").value(level.to_string()).note(long)]))
+            .section(Section::rows(vec![noted(Row::new("Area Level").value(area.to_string()), tier.map(|t| format!("waystone tier {t}"))), Row::new("Your Level").value(level.to_string()).note(long)]))
             .section(Section::line("PoE 2's experience penalty isn't published, so no percentage: the further over the area level you are, the less you get.")));
     }
     let share = |area: i32| format!("{}%", (kept(level as f64, area as f64) * 100. + 0.5).floor());
-    let mut rows = vec![noted(Row::new("Area level").value(area.to_string()), tier.map(|t| format!("tier {t}")))];
-    if area > 70 { rows.push(Row::new("Counts as").value(js::to_fixed(counts_as(area as f64), 1)).note("area levels over 70 count lower").dim()) }
-    rows.push(Row::new("Safe range").value(format!("±{}", safe_range(level as f64))).note("3 + level / 16"));
-    rows.extend(tier.into_iter().flat_map(|t| [t - 1, t + 1]).filter(|t| (1..=most).contains(t)).map(|t| Row::new(format!("In tier {t}")).value(share(base + t)).note(format!("area {}", base + t))));
+    let mut rows = vec![noted(Row::new("Area Level").value(area.to_string()), tier.map(|t| format!("tier {t}")))];
+    if area > 70 { rows.push(Row::new("Counts As").value(js::to_fixed(counts_as(area as f64), 1)).note("area levels over 70 count lower").dim()) }
+    rows.push(Row::new("Safe Range").value(format!("±{}", safe_range(level as f64))).note("3 + level / 16"));
+    rows.extend(tier.into_iter().flat_map(|t| [t - 1, t + 1]).filter(|t| (1..=most).contains(t)).map(|t| Row::new(format!("In Tier {t}")).value(share(base + t)).note(format!("area {}", base + t))));
     let place = if tier.is_some() { format!("{place} (area {area})") } else { place };
     Some(Card::new(format!("xp:poe1:{level}:{area}"), "Answer", format!("{} experience", share(area)), format!("level {level} · {place}"), icon)
         .section(Section::rows(rows))

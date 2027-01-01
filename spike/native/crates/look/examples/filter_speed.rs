@@ -157,7 +157,7 @@ fn main() {
                 r.time(cx, "a step's look", ruler(Do::StepLook(2, Some(look))), &still).await;
                 r.time(cx, "undo", { let f = f.clone(); move |_, cx| f.update(cx, |f, cx| f.undo(cx)) }, &still).await;
                 let uniques = Loot::Priced(Kind::Uniques);
-                let pages = [("Uniques", Tab::Loot, uniques), ("Cards", Tab::Loot, Loot::Priced(Kind::Cards)), ("Gems", Tab::Loot, Loot::Priced(Kind::Gems)), ("Always on", Tab::Loot, Loot::AlwaysOn), ("Levelling", Tab::Loot, Loot::Levelling), ("Gear", Tab::Gear, cur), ("Style", Tab::Style, cur), ("Price updates", Tab::Prices, cur), ("Preview", Tab::Preview, cur), ("Legend", Tab::Legend, cur), ("History", Tab::History, cur), ("Currency", Tab::Loot, cur)];
+                let pages = [("Uniques", Tab::Loot, uniques), ("Cards", Tab::Loot, Loot::Priced(Kind::Cards)), ("Gems", Tab::Loot, Loot::Priced(Kind::Gems)), ("Always on", Tab::Loot, Loot::AlwaysOn), ("Levelling", Tab::Loot, Loot::Levelling), ("Gear", Tab::Gear, cur), ("Style", Tab::Style, cur), ("Price Updates", Tab::Prices, cur), ("Preview", Tab::Preview, cur), ("Legend", Tab::Legend, cur), ("History", Tab::History, cur), ("Currency", Tab::Loot, cur)];
                 for round in ["first", "again"] {
                     for (name, tab, page) in pages {
                         if poe2 && matches!(page, Loot::Priced(Kind::Cards | Kind::Gems)) { continue }
@@ -178,7 +178,7 @@ fn main() {
                     let e = e.clone();
                     r.time(cx, &format!("search \"{t}\""), move |w, cx| { let find = e.read(cx).search_box().clone(); let h = find.focus_handle(cx); w.focus(&h, cx); find.update(cx, |f, cx| { f.set(t, cx); cx.emit(woke_ui::text_input::FieldEvent::Changed) }) }, &still).await;
                 }
-                for (name, what) in [("Uniques", Some(uniques)), ("Base ranks", None)] {
+                for (name, what) in [("Uniques", Some(uniques)), ("Base Ranks", None)] {
                     match what { Some(p) => r.time(cx, name, go(Tab::Loot, p), &still).await, None => r.time(cx, name, gear(Gear::Ranks), &still).await }
                     let (mut times, start) = (vec![], Instant::now());
                     for _ in 0..90 {

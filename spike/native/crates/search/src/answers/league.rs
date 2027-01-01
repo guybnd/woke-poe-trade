@@ -44,9 +44,9 @@ pub fn recipes(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         let mut got = Row::new(&made);
         if !r.base { got = got.item(&r.get).chaos(ask.cx.price(&r.get).map(|c| c * r.qty.unwrap_or(1.))) }
         // With what's sold: four recipes make an Orb of Chance.
-        Card::new(format!("recipe:{i}"), "Vendor recipes", format!("{made} from {}", small(&r.give[0])), format!("Vendor: {}", r.give.join(" + ")), "fas fa-store").title(made)
-            .section(Section::rows(r.give.iter().map(Row::new).collect()).label("Sell to a vendor")).section(Section::rows(vec![got]).label("Get"))
-            .sections(r.note.as_ref().map(Section::line)).action(Action::url("Recipe list on poedb", "https://poedb.tw/us/Vendor_recipe_system"))
+        Card::new(format!("recipe:{i}"), "Vendor Recipes", format!("{made} from {}", small(&r.give[0])), format!("Vendor: {}", r.give.join(" + ")), "fas fa-store").title(made)
+            .section(Section::rows(r.give.iter().map(Row::new).collect()).label("Sell to a Vendor")).section(Section::rows(vec![got]).label("Get"))
+            .sections(r.note.as_ref().map(Section::line)).action(Action::url("Recipe List on poedb", "https://poedb.tw/us/Vendor_recipe_system"))
     }).collect()
 }
 
@@ -66,8 +66,8 @@ pub fn viscera(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         Card::new(format!("viscera:{}", v.name), "Viscera", &v.name, sub, "fas fa-bone")
             .section(Section::rows(vec![Row::new("Slot").value(&v.slot).chaos(ask.cx.price(&v.name))]))
             .section(Section::rows(v.tiers.iter().map(|t| Row::new(&t.label).value(t.text.replace('\n', " · "))).collect()).label("Versions"))
-            .sections((!drops.is_empty()).then(|| Section::rows(drops).label("Dropped by")))
-            .action(Action::copy("Copy name", &v.name))
+            .sections((!drops.is_empty()).then(|| Section::rows(drops).label("Dropped By")))
+            .action(Action::copy("Copy Name", &v.name))
     }).collect()
 }
 
@@ -196,10 +196,10 @@ pub fn valdo(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let typed = one_line(typed);
     let Some(m) = re!(r"(?i)^valdo(?:'s)?(?:\s+maps?)?(?:\s+(.*))?$").captures(&typed) else { return vec![] };
     let rest = m.get(1).map_or("", |m| m.as_str().trim());
-    let (group, icon) = ("Valdo map", "fas fa-map");
+    let (group, icon) = ("Valdo Map", "fas fa-map");
     if rest.chars().count() < 2 {
-        return vec![Card::new("valdo-help", group, "Valdo map price check", "Type the reward: valdo headhunter", icon)
-            .section(Section::line("Type a unique after \"valdo\" to price check Valdo maps that reward it. Your Map mods template hides listings with mods you set Not."))
+        return vec![Card::new("valdo-help", group, "Valdo Map Price Check", "Type the reward: valdo headhunter", icon)
+            .section(Section::line("Type a unique after \"valdo\" to price check Valdo maps that reward it. Your Map Mods template hides listings with mods you set Not."))
             .action(Action::search("Type a reward", "valdo "))];
     }
     let mut seen = HashSet::new();
@@ -210,7 +210,7 @@ pub fn valdo(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     hits.into_iter().take(5).map(|(_, name)| {
         Card::new(format!("valdo:{name}"), group, format!("Valdo map: {name}"), "Price check Valdo maps with this reward", icon).tip(Tip::of(name))
             .section(Section::rows(vec![Row::new(name).chaos(ask.cx.price(name)).item(name)]))
-            .section(Section::line("Opens a price check for Valdo maps that reward it. Your Map mods template hides listings with mods you set Not."))
-            .action(Action::new("Price check", woke_search_rows::Does::PriceCheck(valdo_text(name))))
+            .section(Section::line("Opens a price check for Valdo maps that reward it. Your Map Mods template hides listings with mods you set Not."))
+            .action(Action::new("Price Check", woke_search_rows::Does::PriceCheck(valdo_text(name))))
     }).collect()
 }

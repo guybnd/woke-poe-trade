@@ -42,7 +42,7 @@ impl Prices {
     fn new(at: At, w: &mut Window, cx: &mut Context<Self>) -> Self {
         let names = if at.poe2 { ["Divine Orb", "Greater Jeweller's Orb", "Perfect Exalted Orb", "Headhunter", "Omen of Whittling", "Astramentis"] } else { ["Divine Orb", "Mageblood", "Exalted Orb", "Viscera of the Eater", "Screaming Invitation", "Headhunter"] };
         let all = (0..3000).map(|i| Price { name: if i < 6 { names[i].into() } else { format!("{} {}", names[i % 6], i) }, under: (i % 6 == 3).then_some("Leather Belt, with a very long line about what it does that is cut at the end"), value: 9000. / (i + 1) as f64, change: (i % 5 != 4).then(|| (i % 7) as f64 / 20. - 0.13) }).collect();
-        let find = cx.new(|cx| Field::new("Filter prices", w, cx));
+        let find = cx.new(|cx| Field::new("Filter Prices", w, cx));
         cx.subscribe(&find, |p, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) { p.look(cx) }).detach();
         let add = cx.new(|cx| Field::new("Find an item", w, cx));
         cx.observe(&add, |_, _, cx| cx.notify()).detach();
@@ -64,12 +64,12 @@ impl Prices {
 impl Render for Prices {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (poe2, me, me2, me3) = (self.at.poe2, cx.entity(), cx.entity(), cx.entity());
-        let cols = [Col::new("name", "Name").up_first(), Col::new("value", "Value").wide(84.).right(), Col::new("change", "Last 7 days").wide(130.).right().title("The change over a week")];
+        let cols = [Col::new("name", "Name").up_first(), Col::new("value", "Value").wide(84.).right(), Col::new("change", "Last 7 Days").wide(130.).right().title("The change over a week")];
         let typed = self.add.read(cx).text().to_string();
         let near: Vec<Found> = if typed.is_empty() { vec![] } else { self.all.iter().filter(|p| found(&p.name, &typed)).take(8).map(|p| Found { of: Named::new(p.name.clone()), price: Some(format!("{:.1} div", p.value).into()) }).collect() };
         let tools = div().flex().flex_none().items_center().gap(px(6.)).p(px(8.)).child(div().flex_1().child(search(&self.find, 0., w, cx)))
             .child(picker("add", &self.add, 150., near, poe2, &self.popups, on(move |i, _, cx| me3.update(cx, |p, _| p.opened = Some(i))), w, cx))
-            .child(chip_button("sure", self.sure).child("Skip low confidence").on_click(cx.listener(|p, _, _, cx| { p.sure = !p.sure; p.look(cx) })));
+            .child(chip_button("sure", self.sure).child("Skip Low Confidence").on_click(cx.listener(|p, _, _, cx| { p.sure = !p.sure; p.look(cx) })));
         let list = self.shown.clone();
         let rows = Rows::new(list.len(), {
             let list = list.clone();
@@ -84,8 +84,8 @@ impl Render for Prices {
         }).tall(move |i| if list[i].1.is_some() { two_lines() } else { one_line() }).open(on(move |i, _, cx| me.update(cx, |p, _| p.opened = Some(i))));
         let clear = on(move |(), _: &mut Window, cx: &mut App| me2.update(cx, |p, cx| p.find.update(cx, |f, cx| { f.set("", cx); cx.emit(FieldEvent::Changed) })));
         let body = div().relative().flex().flex_col().flex_1().min_h_0().child(tools);
-        if self.loading { return body.child(skeleton("load", 9)).child(empty_with(Some(sign('\u{f0ce}')), "No prices yet", vec![button("again").child("Try again").into_any_element()])) }
-        body.child(banner(Tone::Error, "poe.ninja didn't answer. These are from 2 hours ago.", vec![button("retry").child("Try again").into_any_element()]))
+        if self.loading { return body.child(skeleton("load", 9)).child(empty_with(Some(sign('\u{f0ce}')), "No prices yet", vec![button("again").child("Try Again").into_any_element()])) }
+        body.child(banner(Tone::Error, "poe.ninja didn't answer. These are from 2 hours ago.", vec![button("retry").child("Try Again").into_any_element()]))
             .child(heads(&cols, self.sort, on({ let me = cx.entity(); move |s, _, cx: &mut App| me.update(cx, |p, cx| { p.sort = s; p.look(cx) }) })))
             .map(|d| if self.shown.is_empty() { d.child(no_match(self.find.read(cx).text(), None, clear)).child(div().flex_1()) } else { d.child(self.table.rows("prices", &cols, rows, w, cx)) })
             .child(div().flex().flex_none().items_center().justify_between().border_t_1().border_color(LINE_SOFT).pr(px(12.)).py(px(4.)).child(key_line(true)).child(chip(false).child(format!("{}/{}", self.shown.len(), self.all.len()))))

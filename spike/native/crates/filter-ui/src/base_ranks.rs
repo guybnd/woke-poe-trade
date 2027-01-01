@@ -53,7 +53,7 @@ pub const DOLL: [Slot; 10] = [
     Slot { key: "helm", label: "Helmets", cats: &["Helmet"], cats2: &["Helmet"], at: (3., 0., 2., 2.) },
     Slot { key: "amulet", label: "Amulets", cats: &["Amulet"], cats2: &["Amulet"], at: (5., 1.5, 1., 1.) },
     Slot { key: "ring", label: "Rings", cats: &["Ring"], cats2: &["Ring"], at: (2., 3., 1., 1.) },
-    Slot { key: "body", label: "Body armours", cats: &["Body Armour"], cats2: &["Body Armour"], at: (3., 2., 2., 3.) },
+    Slot { key: "body", label: "Body Armours", cats: &["Body Armour"], cats2: &["Body Armour"], at: (3., 2., 2., 3.) },
     Slot { key: "ring", label: "Rings", cats: &["Ring"], cats2: &["Ring"], at: (5., 3., 1., 1.) },
     Slot { key: "shield", label: "Shields", cats: &["Shield"], cats2: &["Shield", "Buckler", "Focus"], at: (6., 1., 2., 4.) },
     Slot { key: "gloves", label: "Gloves", cats: &["Gloves"], cats2: &["Gloves"], at: (0., 5.2, 2., 2.) },
@@ -69,7 +69,7 @@ pub fn kind_label(poe2: bool, k: &'static str) -> &'static str {
         "Claw" => "Claws", "Dagger" => "Daggers", "Rune Dagger" => "Rune daggers", "One-Handed Sword" | "One Hand Sword" => "One hand swords", "One-Handed Axe" | "One Hand Axe" => "One hand axes", "One-Handed Mace" | "One Hand Mace" => "One hand maces",
         "Sceptre" => "Sceptres", "Wand" => "Wands", "Bow" => "Bows", "Staff" => "Staves", "Warstaff" => if poe2 { "Quarterstaves" } else { "Warstaves" }, "Two-Handed Sword" | "Two Hand Sword" => "Two hand swords", "Two-Handed Axe" | "Two Hand Axe" => "Two hand axes",
         "Two-Handed Mace" | "Two Hand Mace" => "Two hand maces", "Quiver" => "Quivers", "Flail" => "Flails", "Spear" => "Spears", "Talisman" => "Talismans", "Crossbow" => "Crossbows", "Focus" => "Foci", "Buckler" => "Bucklers", "TrapTool" => "Traps",
-        "Helmet" => "Helmets", "Body Armour" => "Body armours", "Shield" => "Shields", "Amulet" => "Amulets", "Ring" => "Rings", "Belt" => "Belts", k => k,
+        "Helmet" => "Helmets", "Body Armour" => "Body Armours", "Shield" => "Shields", "Amulet" => "Amulets", "Ring" => "Rings", "Belt" => "Belts", k => k,
     }
 }
 /// All gear's folds, each one category.
@@ -103,9 +103,9 @@ pub fn family(name: &str, icon: Option<&str>) -> Option<Family> {
     let has = |w: &str| p.contains(w);
     let any = |a: &str, ends: &[&str]| ends.iter().any(|e| p.contains(&format!("{a}{e}")));
     let ritual = ["Str", "Dex", "Int"].iter().any(|s| any(&format!("Ritual{s}"), &["Gloves", "Boots"]));
-    let f = if p.to_lowercase().contains("talisman") { ("talisman", "Talismans") } else if ["Helmet", "Gloves", "Boots"].iter().any(|s| has(&format!("Spirit{s}BaseType"))) { ("runic", "Runic (ward)") } else if has("BreachlordRing") { ("breachring", "Breach rings") }
-        else if has("LakeRing") { ("lakering", "Lake rings") } else if has("/Heist") || p.starts_with("Heist") || has("HeistShield") { ("heist", "Heist gear") } else if ritual { ("ritual", "Ritual gear") } else if has("Abyss") || p.ends_with("Eye") { ("abyss", "Abyss") }
-        else if has("MaskCrown") || p.ends_with("HelmetStrDexR") || p.ends_with("HelmetDexIntR") { ("crown", "Crowns and masks") } else { return None };
+    let f = if p.to_lowercase().contains("talisman") { ("talisman", "Talismans") } else if ["Helmet", "Gloves", "Boots"].iter().any(|s| has(&format!("Spirit{s}BaseType"))) { ("runic", "Runic (Ward)") } else if has("BreachlordRing") { ("breachring", "Breach Rings") }
+        else if has("LakeRing") { ("lakering", "Lake Rings") } else if has("/Heist") || p.starts_with("Heist") || has("HeistShield") { ("heist", "Heist Gear") } else if ritual { ("ritual", "Ritual Gear") } else if has("Abyss") || p.ends_with("Eye") { ("abyss", "Abyss") }
+        else if has("MaskCrown") || p.ends_with("HelmetStrDexR") || p.ends_with("HelmetDexIntR") { ("crown", "Crowns and Masks") } else { return None };
     // Jet Amulet and an orb share talisman art.
     (f.0 != "talisman" || name.ends_with("Talisman")).then_some(f)
 }
@@ -307,7 +307,7 @@ pub enum Row { Base { base: usize, kid: bool }, Family { key: String, label: &'s
 mod tests {
     use super::*;
     fn board(names: &[(&str, u16, Wk, bool)]) -> Bases {
-        let list: Vec<Info> = names.iter().map(|(n, drop, _, exotic)| Info { name: Str::from(*n), cat: "Helmet".into(), class: Some("Helmets".into()), defence: Some("AR"), drop: *drop, icon: None, family: n.starts_with("Rune").then_some(("runic", "Runic (ward)")), exotic: *exotic }).collect();
+        let list: Vec<Info> = names.iter().map(|(n, drop, _, exotic)| Info { name: Str::from(*n), cat: "Helmet".into(), class: Some("Helmets".into()), defence: Some("AR"), drop: *drop, icon: None, family: n.starts_with("Rune").then_some(("runic", "Runic (Ward)")), exotic: *exotic }).collect();
         Bases { at: list.iter().enumerate().map(|(i, b)| (b.name.clone(), i)).collect(), ours: names.iter().map(|x| (Str::from(x.0), x.2)).collect(), list }
     }
     #[test]

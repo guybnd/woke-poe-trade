@@ -46,7 +46,7 @@ impl Watched {
     /// The hover of the bell.
     pub fn title(&self, rates: &Rates) -> String {
         let set: Vec<String> = [Side::Above, Side::Below].into_iter().filter_map(|s| self.text(s, rates)).collect();
-        if set.is_empty() { "Set a price alert".into() } else { format!("Alert at {}", set.join(" or ")) }
+        if set.is_empty() { "Set a Price Alert".into() } else { format!("Alert at {}", set.join(" or ")) }
     }
 }
 fn divine(rates: &Rates) -> Option<f64> { rates.divine.filter(|d| *d > 0.) }

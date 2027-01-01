@@ -16,7 +16,7 @@ pub const FLASK_RANKS: [Wk; 4] = [R1, R2, R3, Rj];
 fn part_label(cx: &Ctx, k: Wk) -> String {
     let name = label(cx, k);
     if name.starts_with(|c: char| c.is_ascii_digit()) {
-        let group = match k { I68 | I75 | I83 | I86 => "Item level", Q21 | Q22 | Q23 | Q24 | Q25 | Q26 | Q27 | Q28 | Q29 | Q30 => "Quality", _ => "Sockets" };
+        let group = match k { I68 | I75 | I83 | I86 => "Item Level", Q21 | Q22 | Q23 | Q24 | Q25 | Q26 | Q27 | Q28 | Q29 | Q30 => "Quality", _ => "Sockets" };
         return format!("{group} {name}");
     }
     if name.starts_with("Tier ") { format!("Drop {}", name.to_lowercase()) } else { name.into() }
@@ -56,7 +56,7 @@ fn whole(parts: Vec<(String, f64)>, total: f64) -> Vec<(String, f64)> {
 }
 /// Your extra score for the base, and for its class.
 fn extra(row: &BaseRow) -> impl Iterator<Item = (String, f64)> {
-    [("Extra score", row.extra - row.extra_class), ("Extra score, its class", row.extra_class)].into_iter().filter(|p| p.1 != 0.).map(|p| (p.0.into(), p.1))
+    [("Extra Score", row.extra - row.extra_class), ("Extra Score, Its Class", row.extra_class)].into_iter().filter(|p| p.1 != 0.).map(|p| (p.0.into(), p.1))
 }
 
 /// `mods`: an identified item's, None while their table isn't in.

@@ -22,6 +22,8 @@ fn even(v: &Value) -> Value {
         Value::Number(n) => json!((n.as_f64().unwrap() * 1e9).round() / 1e9),
         Value::Object(o) => o.iter().filter(|(_, v)| !v.is_null() && **v != false).map(|(k, v)| (k.clone(), even(v))).collect(),
         Value::Array(l) => l.iter().map(even).collect(),
+        // Names have the game's capitals now, also inside a sentence.
+        Value::String(s) => s.to_lowercase().into(),
         v => v.clone(),
     }
 }
@@ -92,7 +94,7 @@ fn lineage_gems_say_where_they_drop() {
     assert_eq!((top.len(), &*top[0].group), (5, "Lineage gems, top 5 by price"));
     assert!(top.iter().all(|c| c.sub.contains("drops ")), "{:?}", top.iter().map(|c| &c.sub).collect::<Vec<_>>());
     let c = &ask(&app, "rakiata's flow", on())[0];
-    assert_eq!((&*c.name, &*c.actions[0].label), ("Rakiata's Flow drops from Manoki, the Chosen", "All lineage gems, in Boss runs"));
+    assert_eq!((&*c.name, &*c.actions[0].label), ("Rakiata's Flow drops from Manoki, the Chosen", "All lineage gems, in Boss Runs"));
     let said = serde_json::to_string(c).unwrap();
     assert!(said.contains("Relevant Atlas Modifiers") && said.contains("~2%"), "{said}");
     assert!(ask(&App::new("poe1"), "lineage gems", on()).is_empty());

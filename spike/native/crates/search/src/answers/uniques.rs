@@ -119,7 +119,7 @@ fn chase(word: &str, cx: &Cx) -> Option<Card> {
     best.sort_by(|a, b| b.chaos.total_cmp(&a.chaos));
     best.truncate(15);
     if best.is_empty() { return None }
-    let (name, title) = if at == 0 { ("Chase uniques".into(), "Priciest uniques".into()) } else { (format!("Chase {}", label.to_lowercase()), format!("Priciest unique {}", label.to_lowercase())) };
+    let (name, title) = if at == 0 { ("Chase Uniques".into(), "Priciest Uniques".into()) } else { (format!("Chase {}", label.to_lowercase()), format!("Priciest unique {}", label.to_lowercase())) };
     Some(Card::new(format!("uniques:chase:{key}"), "Uniques", name, format!("top {} · this league", best.len()), "fas fa-crown").title(title)
         .section(Section::rows(best.iter().map(|i| Row::new(&*i.name).item(&*i.name).chaos(i.chaos)).collect()).sort(KINDS.iter().enumerate().map(|(n, k)| SortBy::new(k.1, format!("chase {}", k.0), n == at)).collect())))
 }

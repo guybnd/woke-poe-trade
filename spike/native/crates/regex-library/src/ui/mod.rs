@@ -243,7 +243,7 @@ impl Host for RegexWindow {
 
 impl Body for RegexWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Regex library", picture: Some("/images/stash.png"), width: 352., tall: Tall::Fits(0.7), least: (280., 200.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Regex Library", picture: Some("/images/stash.png"), width: 352., tall: Tall::Fits(0.7), least: (280., 200.) } }
     fn first(_: bool) -> Value { first() }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let sort = self.state().map(|s| s.library.sort).unwrap_or_default();

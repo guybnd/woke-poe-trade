@@ -32,8 +32,8 @@ use woke_ui::widgets::tip;
 
 const MODES: [(&str, &str, &str); 3] = [
     ("off", "Automatic", "Prices move items by themselves once past the step's line for a day (3 days for a doubtful price)"),
-    ("drops", "Ask about drops", "Rises move by themselves; drops wait here for Apply, Keep or Tomorrow"),
-    ("all", "Ask about every move", "Every move waits here for Apply, Keep or Tomorrow"),
+    ("drops", "Ask About Drops", "Rises move by themselves; drops wait here for Apply, Keep or Tomorrow"),
+    ("all", "Ask About Every Move", "Every move waits here for Apply, Keep or Tomorrow"),
 ];
 const TICK_HELP: &str = "Select moves, then Apply.\n- [[Shift + Click]] a box to select every row between it and the last one you clicked.\n- The box on each list header selects every row in that list.\n- Doubtful rows and rows that would hide an item start deselected.\n- [[Right-click]] a selected row to keep the selected ones or ask about them tomorrow.";
 
@@ -283,7 +283,7 @@ impl Prices {
                 let (me, list) = (me.clone(), list.clone());
                 item(text, on(move |_, _: &mut Window, cx: &mut App| me.update(cx, |this, cx| this.answer(list.clone(), how, false, cx)))).sign(sign).into()
             };
-            let mut out = vec![line(format!("Apply: {to} at {live}"), '\u{f00c}', &one, Answer::Apply), line(format!("Keep it at {from}"), '\u{f023}', &one, Answer::Keep), line("Ask me tomorrow".into(), '\u{f017}', &one, Answer::Snooze)];
+            let mut out = vec![line(format!("Apply: {to} at {live}"), '\u{f00c}', &one, Answer::Apply), line(format!("Keep it at {from}"), '\u{f023}', &one, Answer::Keep), line("Ask Me Tomorrow".into(), '\u{f017}', &one, Answer::Snooze)];
             let n = ticked.len();
             if n > 1 {
                 out.extend([Entry::Line, Entry::Head(format!("{n} selected").into()), line(format!("Apply {n}"), '\u{f00c}', &ticked, Answer::Apply), line(format!("Keep {n} where they are"), '\u{f023}', &ticked, Answer::Keep), line(format!("Ask about {n} tomorrow"), '\u{f017}', &ticked, Answer::Snooze)]);
@@ -294,7 +294,7 @@ impl Prices {
     fn select(&mut self, e: &ClickEvent, cx: &mut Context<Self>) {
         let listed = self.listed();
         let n = |want: fn(&Line) -> bool| listed.iter().filter(|l| want(l)).count();
-        let lists: [(&str, char, fn(&Line) -> bool); 3] = [("Going up", '\u{f062}', |l| !l.second && l.up()), ("Going down", '\u{f063}', |l| !l.second && !l.up()), ("Needs a second look", '\u{f002}', |l| l.second)];
+        let lists: [(&str, char, fn(&Line) -> bool); 3] = [("Going Up", '\u{f062}', |l| !l.second && l.up()), ("Going Down", '\u{f063}', |l| !l.second && !l.up()), ("Needs a Second Look", '\u{f002}', |l| l.second)];
         let (yes, no): (fn(&Line) -> bool, fn(&Line) -> bool) = (|_| true, |_| false);
         let mut all = vec![(format!("All · {}", listed.len()), '\u{f560}', yes), ("None".into(), '\u{f0c8}', no)];
         all.extend(lists.into_iter().filter(|x| n(x.2) > 0).map(|(name, sign, want)| (format!("{name} · {}", n(want)), sign, want)));
@@ -342,23 +342,23 @@ impl Prices {
             .children(rest).into_any_element())
     }
     fn group(&self, f: Fold, rows: Vec<&Line>, cx: &mut Context<Self>) -> AnyElement {
-        let (id, name, hint) = match f { Fold::Second => ("second", "Needs a second look", "few listings or a 10x rise: never moves by itself"), Fold::Up => ("up", "Going up", "biggest step jump first"), _ => ("down", "Going down", "") };
+        let (id, name, hint) = match f { Fold::Second => ("second", "Needs a Second Look", "few listings or a 10x rise: never moves by itself"), Fold::Up => ("up", "Going Up", "biggest step jump first"), _ => ("down", "Going Down", "") };
         let (n, ticked, list) = (rows.len(), self.ticks.count(&rows), answers(rows.iter().copied()));
         let ink = if f == Fold::Second { WARN } else { GOLD_HI };
         let open = !self.shut.contains(&f);
         let all = ticked == n;
         let tick = self.tick("fold-tick".into(), ticked > 0, all).tooltip(tip(format!("Select or deselect every move in {name}"))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.put_ticks(Some(f), |_| !all, cx) }));
         let act = if f == Fold::Up {
-            fold_button("apply-all").child(format!("Apply all {n}")).tooltip(tip("Move every rise in this list to today's price. Drops and doubtful prices stay for you.")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.answer(list.clone(), Answer::Apply, false, cx) }))
+            fold_button("apply-all").child(format!("Apply All {n}")).tooltip(tip("Move every rise in this list to today's price. Drops and doubtful prices stay for you.")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.answer(list.clone(), Answer::Apply, false, cx) }))
         } else {
-            link("keep-all").child("Keep these").tooltip(tip("Keep every item in this list where it is")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.answer(list.clone(), Answer::Keep, false, cx) }))
+            link("keep-all").child("Keep These").tooltip(tip("Keep every item in this list where it is")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.answer(list.clone(), Answer::Keep, false, cx) }))
         };
         let head = band(id.into(), open, ink).on_click(cx.listener(move |this, _, _, cx| this.fold(f, cx))).child(tick).child(name).child(badge(n, ink)).when(!hint.is_empty(), |d| d.child(hint_(hint))).child(div().flex_1()).child(act);
         div().flex().flex_col().flex_none().child(head).when(open, |d| d.children(rows.into_iter().map(|l| self.row(f, l, cx)).collect::<Vec<_>>())).into_any_element()
     }
     /// The items you answered: asked again later, or kept.
     fn answered(&self, f: Fold, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (rows, id, name, sign) = if f == Fold::Later { (&self.lists.later, "later", "Asking again later", None) } else { (&self.lists.kept, "kept", "Kept by you", Some('\u{f13e}')) };
+        let (rows, id, name, sign) = if f == Fold::Later { (&self.lists.later, "later", "Asking again later", None) } else { (&self.lists.kept, "kept", "Kept by You", Some('\u{f13e}')) };
         if rows.is_empty() { return None }
         let far = if f == Fold::Kept { review::drifted(rows, self.now) } else { 0 };
         let says = if far > 0 { format!("{} · {far} far from the market", rows.len()) } else { rows.len().to_string() };
@@ -390,9 +390,9 @@ impl Prices {
         let (rows, undo) = (&self.lists.soon, self.p.filter.read(cx).can_undo_answer() == Some(true));
         if rows.is_empty() && !undo { return None }
         let (n, list) = (rows.len(), answers(rows));
-        let head = self.head(Fold::Soon, GOLD_HI, "soon", cx).child("Moving soon").map(|d| if n > 0 { d.child(badge(n, GOLD_HI)).child(hint_("moves by itself if the price holds")) } else { d.child(hint_("all applied")) }).child(div().flex_1())
+        let head = self.head(Fold::Soon, GOLD_HI, "soon", cx).child("Moving Soon").map(|d| if n > 0 { d.child(badge(n, GOLD_HI)).child(hint_("moves by itself if the price holds")) } else { d.child(hint_("all applied")) }).child(div().flex_1())
             .when(undo, |d| d.child(link("undo-soon").flex().items_center().gap(px(4.)).child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last Apply now\n[[Ctrl + Z]]")).on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.undo(cx) }))))
-            .when(n > 0, |d| d.child(fold_button("soon-all").child(format!("Apply all {n} now")).tooltip(tip("Move every item here to today's price now")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.answer(list.clone(), Answer::Apply, true, cx) }))));
+            .when(n > 0, |d| d.child(fold_button("soon-all").child(format!("Apply All {n} Now")).tooltip(tip("Move every item here to today's price now")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.answer(list.clone(), Answer::Apply, true, cx) }))));
         let open = !self.shut.contains(&Fold::Soon) && n > 0;
         let sorts = open.then(|| {
             let col = |by: Sort, name: &'static str| {
@@ -401,7 +401,7 @@ impl Prices {
                     .on_click(cx.listener(move |this, _, _, cx| { this.sort = (by, this.sort.0 == by && !this.sort.1); review::sort(&mut this.lists.soon, this.sort.0, this.sort.1); cx.notify() }))
             };
             columns(22.).body(XS).text_color(DIM).child(name_col().child(col(Sort::Name, "Item"))).child(step_col().flex().justify_center().child(col(Sort::Step, "Step"))).child(price_col().child(col(Sort::Price, "Price")))
-                .child(week_col().child("7 days")).child(end_col().child(col(Sort::When, "Moves"))).child(last_col())
+                .child(week_col().child("7 Days")).child(end_col().child(col(Sort::When, "Moves"))).child(last_col())
         });
         let lines = open.then(|| rows.iter().map(|l| {
             let (m, one) = (&l.m, answers([l]));
@@ -493,6 +493,6 @@ impl Render for Prices {
         let days: Vec<AnyElement> = self.days.iter().map(|(d, n)| self.day(d, *n, cx)).collect();
         div().placed("prices").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).size_full().flex().flex_col().body(MD).child(head).child(modes).children(bar).children(chips)
             .child(div().placed("price-lists").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().children(none).children(lists)
-                .child(div().flex_none().px(px(12.)).pt(px(10.)).pb(px(4.)).label(px(15.)).text_color(GOLD).child("Recent moves")).children(empty).children(days))
+                .child(div().flex_none().px(px(12.)).pt(px(10.)).pb(px(4.)).label(px(15.)).text_color(GOLD).child("Recent Moves")).children(empty).children(days))
     }
 }

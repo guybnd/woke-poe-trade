@@ -298,7 +298,7 @@ pub fn put_save(saves: &mut Vec<Value>, now: &Part, game: Game, ts: f64) -> bool
     if last.as_ref().is_some_and(|l| changed_parts(l, &mine).is_empty()) {
         return false;
     }
-    let label = last.map_or("Your whole filter".to_string(), |l| describe(&l, &mine, game, &|_, _| Patch::default()));
+    let label = last.map_or("Your Whole Filter".to_string(), |l| describe(&l, &mine, game, &|_, _| Patch::default()));
     let mut save = json!({ "ts": ts, "label": label });
     for k in PARTS {
         save[k] = now.get(k).cloned().unwrap_or_default();
@@ -355,7 +355,7 @@ pub fn describe_patch(patch: &Value, was: &Value) -> String {
     out.join(", ")
 }
 fn edit_words(game: Game, prev: Option<&Value>, next: &Value, look_of: LookOf) -> String {
-    let Some(e) = Edit::read(next) else { return "Changed settings".to_string() };
+    let Some(e) = Edit::read(next) else { return "Changed Settings".to_string() };
     if let What::Style { tier, .. } = &e.what {
         let mut was = json!({ "fontSize": 32, "text": [200, 200, 200, 255], "background": [0, 0, 0, 240] });
         let base = of(&look_of(&e.rule, tier));
@@ -416,7 +416,7 @@ pub fn describe(before: &Part, after: &Part, game: Game, look_of: LookOf) -> Str
             ([], [one]) => format!("Deleted rule: {}", text(&one["name"])),
             _ => match a.iter().find(|r| twin(b, r).is_some_and(|x| !same(x, r))) {
                 Some(r) => format!("Changed rule: {}", text(&r["name"])),
-                None => "Changed your rules".to_string(),
+                None => "Changed Your Rules".to_string(),
             },
         });
     }
@@ -427,22 +427,22 @@ pub fn describe(before: &Part, after: &Part, game: Game, look_of: LookOf) -> Str
         let was = |k: &str| b.get(k).filter(|v| !v.is_null()).or_else(|| defaults.get(k)).cloned().unwrap_or_default();
         let key = a.as_object().into_iter().flatten().find(|(k, v)| !same(&was(k), v)).map(|(k, _)| k.as_str());
         parts.push(match key {
-            None => "Changed presets".to_string(),
+            None => "Changed Presets".to_string(),
             Some(k) => {
                 let old = was(k);
                 let say = |on: &str, changed: &str, off: &str| if a[k]["on"] != true { off.to_string() } else if old["on"] == true { changed.to_string() } else { on.to_string() };
                 match k {
-                    "gear" => "Changed base ranks".to_string(),
+                    "gear" => "Changed Base Ranks".to_string(),
                     // Ranks set on Base ranks or an Alt + F card, and nothing else of the score.
-                    "weights" if same(&unranked(&old), &unranked(&a[k])) => "Changed base ranks".to_string(),
-                    "weights" => say("Rare weights on", "Changed rare weights", "Rare weights off"),
-                    "currency" => say("Currency weights on", item_step(&old, &a[k]).as_deref().unwrap_or("Changed currency weights"), "Currency weights off"),
+                    "weights" if same(&unranked(&old), &unranked(&a[k])) => "Changed Base Ranks".to_string(),
+                    "weights" => say("Rare Weights On", "Changed Rare Weights", "Rare Weights Off"),
+                    "currency" => say("Currency Weights On", item_step(&old, &a[k]).as_deref().unwrap_or("Changed Currency Weights"), "Currency Weights Off"),
                     _ => format!("Preset: {} {}", preset_name(k), say("on", "changed", "off")),
                 }
             }
         });
     }
-    if parts.is_empty() { "Changed settings".to_string() } else { parts.join("; ") }
+    if parts.is_empty() { "Changed Settings".to_string() } else { parts.join("; ") }
 }
 
 fn unranked(w: &Value) -> Value {
@@ -451,9 +451,9 @@ fn unranked(w: &Value) -> Value {
 fn item_step(before: &Value, after: &Value) -> Option<String> {
     if !same_or_none(before.get("review"), after.get("review")) && same(&without(before, "review"), &without(after, "review")) {
         let mode = match &after["review"] {
-            Value::String(s) if s == "drops" => "Ask about drops",
+            Value::String(s) if s == "drops" => "Ask About Drops",
             Value::Null | Value::Bool(false) => "Automatic",
-            _ => "Ask about every move",
+            _ => "Ask About Every Move",
         };
         return Some(format!("Price moves: {mode}"));
     }
@@ -468,11 +468,11 @@ fn item_step(before: &Value, after: &Value) -> Option<String> {
         let e = e?;
         let step = e["step"].as_f64();
         if step == Some(0.0) {
-            Some("Always hide")
+            Some("Always Hide")
         } else if step.is_some_and(|s| s > 0.0) || (step.is_none() && e["supply"].as_f64() == Some(1.0)) {
-            Some("Always show")
+            Some("Always Show")
         } else {
-            (e["priced"] == true).then_some("By price")
+            (e["priced"] == true).then_some("By Price")
         }
     };
     let now = mode(b.get(n));
@@ -485,7 +485,7 @@ pub fn preset_name(k: &str) -> &str {
         "quiet" => "quiet mode",
         "bigger" => "minimum label size",
         "colourBlind" => "colour-blind mode",
-        "sixSockets" => "6-socket items",
+        "sixSockets" => "6-socket Items",
         "dust" => "dust uniques",
         "hideGear" => "hide white and blue gear",
         "cheapCards" => "hide cheap cards",

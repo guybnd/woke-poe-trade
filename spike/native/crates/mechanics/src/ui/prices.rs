@@ -36,7 +36,7 @@ impl Prices<'_> {
         div().placed(SharedString::from(format!("group-{at}"))).flex().flex_none().flex_col().child(group(title, self.set))
             .when_some(self.pick.as_ref().filter(|_| !of.kinds.is_empty() && self.loaded), |d, pick| d.child(div().flex().flex_wrap().gap(px(4.)).px(super::bits::PAD).pt(px(4.)).pb(px(6.)).children(of.kinds.iter().map(|k| {
                 let (lit, pick, id) = (g.picked == Some(k), pick.clone(), k.id.clone());
-                chip_button(SharedString::from(format!("kind-{id}")), lit).children(kind_picture(k, 14.)).child(k.label.clone()).tooltip(tip(if lit { "Show all".into() } else { format!("Show only {}", k.label) }))
+                chip_button(SharedString::from(format!("kind-{id}")), lit).children(kind_picture(k, 14.)).child(k.label.clone()).tooltip(tip(if lit { "Show All".into() } else { format!("Show only {}", k.label) }))
                     .on_click(move |_, w, cx: &mut App| pick((!lit).then(|| id.clone()), w, cx))
             }))))
             .map(|d| if !self.loaded { d.child(skeleton(SharedString::from(format!("waits-{at}")), most.min(4))) }

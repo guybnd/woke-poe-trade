@@ -1,5 +1,5 @@
 //! Megalomaniac's tab: your build's tags, and every notable the jewel can have, under the tag it fits best.
-use super::bits::{Ask, Box, Foot, NONE, Tagged, bare_number, finder, foot, grow, head, number, small, tag_chip, tag_icon, tick, tick_button};
+use super::bits::{Ask, Box, Foot, NONE, Tagged, bare_number, finder, foot, grow, head, number, small, tag_chip, tag_icon, tag_name, tick, tick_button};
 use super::{JewelWindow, Part, U};
 use crate::feature::{Got, Tab};
 use crate::megalo::{self, Tick};
@@ -29,7 +29,7 @@ const FULL: &str = "Up to 3 must-haves: a Megalomaniac has 3 notables";
 
 pub struct Megalo { browse: bool, others: bool, tags: Entity<Field>, pub filter: Entity<Field>, seen: Option<(From, Rc<View>)> }
 impl Megalo {
-    pub fn new(w: &mut Window, cx: &mut Context<JewelWindow>) -> Megalo { Megalo { browse: false, others: false, tags: super::field("Find a tag", w, cx), filter: super::field("Filter notables or tags", w, cx), seen: None } }
+    pub fn new(w: &mut Window, cx: &mut Context<JewelWindow>) -> Megalo { Megalo { browse: false, others: false, tags: super::field("Find a Tag", w, cx), filter: super::field("Filter Notables or Tags", w, cx), seen: None } }
     pub fn forget(&mut self) { self.seen = None }
     fn view(&mut self, from: From) -> Rc<View> {
         if let Some((_, v)) = self.seen.as_ref().filter(|s| s.0 == from) { return v.clone() }
@@ -66,7 +66,7 @@ impl JewelWindow {
     }
     fn tags_part(&self, u: &U, v: Option<&Rc<View>>, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (poe2, open) = (u.s.poe2, self.megalo.browse);
-        let head = head().child("Your build's tags").child(info("about-tags", if poe2 { TAGS_2 } else { TAGS })).child(grow())
+        let head = head().child("Your Build's Tags").child(info("about-tags", if poe2 { TAGS_2 } else { TAGS })).child(grow())
             .child(ghost("add-tags").child(icon(if open { '\u{f00c}' } else { '\u{2b}' }, XS)).child(if open { "Done" } else { "Tags" }).on_click(cx.listener(|this, _, _, cx| { this.megalo.browse = !this.megalo.browse; cx.notify() })));
         let flip = |v: &Rc<View>, id: &'static str| { let v = v.clone(); u.click(move || v.flip_tag(id)) };
         let chips = v.map(|v| div().flex().flex_none().flex_wrap().gap(px(4.)).children(v.weights.iter().map(|(id, _)| {
@@ -118,7 +118,7 @@ fn group(at: usize, g: &crate::picks::Group, v: &Rc<View>, u: &U, out: &mut Vec<
         let (v, rows) = (v.clone(), g.rows.clone());
         tick_button(SharedString::from(format!("tick-{}", g.tag)), boxed(state), format!("{} every {} notable", if state == Ticked::All { "Deselect" } else { "Select" }, g.tag)).ml(px(4.)).mr(px(1.)).on_click(u.click(move || v.tick(&rows, state != Ticked::All)))
     });
-    out.push(div().placed(SharedString::from(format!("group-{}", g.tag))).flex().flex_none().items_center().gap(px(6.)).pt(px(4.)).label(SM).children(all).child(tag_icon(g.tag, 14., u.s.poe2)).child(g.tag).child(div().num(XS).text_color(DIM).child(g.rows.len().to_string())).into_any_element());
+    out.push(div().placed(SharedString::from(format!("group-{}", g.tag))).flex().flex_none().items_center().gap(px(6.)).pt(px(4.)).label(SM).children(all).child(tag_icon(g.tag, 14., u.s.poe2)).child(tag_name(g.tag)).child(div().num(XS).text_color(DIM).child(g.rows.len().to_string())).into_any_element());
     // Two to a line.
     for i in 0..g.rows.len().div_ceil(2) {
         let (v, u, tall_row) = (v.clone(), u.clone(), f32::from(tall(ROW)));

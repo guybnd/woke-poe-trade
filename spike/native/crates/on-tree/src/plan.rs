@@ -233,7 +233,7 @@ impl Course {
             strokes.push(json!({ "colour": REFUND, "rings": rings(&all), "cross": true }));
         }
         let s = &self.plan.stages[self.stage];
-        let mut count = if f.left > 0 { format!("{} to take", f.left) } else if atlas { "Strategy done".into() } else { "Tree done".into() };
+        let mut count = if f.left > 0 { format!("{} to take", f.left) } else if atlas { "Strategy Done".into() } else { "Tree Done".into() };
         if f.left_asc > 0 { count += &format!(" · {} ascendancy", f.left_asc) }
         let mut words = vec![json!({ "text": count })];
         if !f.refund.is_empty() { words.push(json!({ "text": format!(" · {} to refund", f.refund.len()), "colour": "rgb(235, 64, 52)" })) }

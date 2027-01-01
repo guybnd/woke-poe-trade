@@ -15,8 +15,8 @@ const FORBIDDEN: &str = "woke-forbidden";
 
 /// PoE 2's gems drop uncut and its sockets have no colours, so it has only the last three.
 const RULES: [(&str, &str); 5] = [
-    ("gems", "Show my gems while levelling"), ("links", "Linked items in my colours while levelling"), ("uniques", "My uniques"),
-    ("bases", "My rare bases"), ("hideWeapons", "Hide other weapon types while levelling"),
+    ("gems", "Show my gems while levelling"), ("links", "Linked items in my colours while levelling"), ("uniques", "My Uniques"),
+    ("bases", "My Rare Bases"), ("hideWeapons", "Hide Other Weapon Types While Levelling"),
 ];
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Rules { /** Its key, its words, and whether it's on. */ pub all: Vec<(&'static str, &'static str, bool)>, /** Opens the filter's window. */ pub hotkey: Option<String> }
@@ -96,12 +96,12 @@ fn libraries(settings: &mut Value) -> impl Iterator<Item = &mut Value> { setting
 pub fn add_regex(settings: &mut Value, poe2: bool, rel: &str, name: &str, text: &str) -> Result<(), &'static str> {
     let (folder, text) = (regex_folder(rel), woke_base::text::trim(text));
     let same = |e: &Value| paths::clean(e["category"].as_str().unwrap_or("")) == folder && e["text"].as_str().is_some_and(|t| woke_base::text::trim(t) == text);
-    if tools(settings, REGEXES).flat_map(|w| list(w, poe2)["entries"].as_array().into_iter().flatten()).any(same) { return Err("Already in the Regex library") }
+    if tools(settings, REGEXES).flat_map(|w| list(w, poe2)["entries"].as_array().into_iter().flatten()).any(same) { return Err("Already in the Regex Library") }
     let seeded = tools(settings, REGEXES).any(|w| w["poe2Starters"] == true);
-    let Some(w) = libraries(settings).next() else { return Err("Open the Regex library once, then add it here") };
+    let Some(w) = libraries(settings).next() else { return Err("Open the Regex Library once, then add it here") };
     if poe2 && !w["poe2"]["entries"].is_array() {
         // Its own strings of PoE 2 are still in the shared list: the library's window moves them first.
-        if seeded { return Err("Open the Regex library once, then add it here") }
+        if seeded { return Err("Open the Regex Library once, then add it here") }
         w["poe2"] = json!({ "entries": [] });
     }
     let l = if poe2 { &mut w["poe2"] } else { w };
@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn a_regex_goes_in_and_out() {
         let mut s = settings();
-        assert_eq!(add_regex(&mut s, false, REL, " ", " t1 "), Err("Already in the Regex library"));
+        assert_eq!(add_regex(&mut s, false, REL, " ", " t1 "), Err("Already in the Regex Library"));
         assert_eq!(add_regex(&mut s, false, REL, " ", " t2 "), Ok(()));
         let read = |s: &Value, g| Others::default().read(s, g).unwrap();
         let ids = |s: &Value, g| read(s, g).regexes(REL).iter().map(|r| (r.id, r.shown().to_string(), r.text.clone())).collect::<Vec<_>>();

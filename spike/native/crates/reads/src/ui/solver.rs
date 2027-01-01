@@ -73,7 +73,7 @@ impl Body for SolverWindow {
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let Some(s) = self.of.state() else { return Head::default() };
         let of = self.of.clone();
-        let area = chip_button("scan-area", false).child(if s.area { "Area: set" } else { "Area: auto" }).child(icon('\u{f304}', px(9.)).opacity(0.7))
+        let area = chip_button("scan-area", false).child(if s.area { "Area: Set" } else { "Area: Auto" }).child(icon('\u{f304}', px(9.)).opacity(0.7))
             .tooltip(tip(if s.area { "Scan area set by hand\n[[Click]] to show and move it" } else { "Scan area: the built-in place\n[[Click]] to show and move it" })).on_click(move |_, _, _| of.act(Do::Area));
         Head { title: s.title.clone().map(Into::into), buttons: vec![area.into_any_element()], ..Head::default() }
     }
@@ -83,22 +83,22 @@ impl Render for SolverWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s: Arc<State> = self.of.state().unwrap_or_default();
         let read = Tile {
-            id: "read", word: "Read once", is: s.read, key: s.read_key.clone(), key_id: "read-key", key_title: "Set the read key", what: || Do::Read,
+            id: "read", word: "Read Once", is: s.read, key: s.read_key.clone(), key_id: "read-key", key_title: "Set the Read Key", what: || Do::Read,
             title: match s.read { Light::Paused => "Paused while another scan runs", Light::On => "Reading the screen until your next click in game\n[[Click]] to stop", Light::Off => "Read once: the Combinations panel, a charted island, an essence monster or an atlas passive's essence options. Any click in game puts it away" },
         };
         let watch = Tile {
-            id: "watch", word: "Watch", is: s.watch, key: s.watch_key.clone(), key_id: "watch-key", key_title: "Set the Watch key", what: || Do::Watch,
+            id: "watch", word: "Watch", is: s.watch, key: s.watch_key.clone(), key_id: "watch-key", key_title: "Set the Watch Key", what: || Do::Watch,
             title: match s.watch { Light::Paused => "Paused while another scan runs\n[[Click]] to take the screen over", Light::On => "Marks each panel as it opens\n[[Click]] to stop", Light::Off => "Watch: re-reads the screen whenever a panel is open, till stopped" },
         };
         let (add, how) = match &s.carry_key {
             Some(k) => (keys(k).into_any_element(), format!("Taking a rune? Hover it and press [[{k}]], or [[Right-click]] it while marked")),
-            None => (self.set_key("carry-key", "Set the carry key", cx).into_any_element(), "Taking a rune? [[Right-click]] it while marked".into()),
+            None => (self.set_key("carry-key", "Set the Carry Key", cx).into_any_element(), "Taking a rune? [[Right-click]] it while marked".into()),
         };
         div().flex().flex_col().flex_1().min_h_0()
             .children(s.message.as_ref().map(|m| trouble(m, false)).or_else(|| s.problem.as_ref().map(|p| trouble(p, true))))
             .child(div().flex().flex_none().gap(px(8.)).px(PAD).pt(px(8.)).pb(px(2.)).child(self.tile(read, cx)).child(self.tile(watch, cx)))
             .child(head("Carried Runes").children((!s.carried.is_empty()).then(|| count(s.carried.len()))).child(div().flex_1())
-                .children((!s.carried.is_empty()).then(|| icon_button("clear", '\u{f01e}', match &s.clear_key { Some(k) => format!("Clear the list\n[[{k}]]"), None => "Clear the list".into() })
+                .children((!s.carried.is_empty()).then(|| icon_button("clear", '\u{f01e}', match &s.clear_key { Some(k) => format!("Clear the list\n[[{k}]]"), None => "Clear the List".into() })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.of.act(Do::Clear);
                         let of = this.of.clone();

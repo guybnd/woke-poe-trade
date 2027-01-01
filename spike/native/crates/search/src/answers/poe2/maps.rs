@@ -33,7 +33,7 @@ pub fn look_up(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if matches!(&*q, "unique maps" | "unique map" | "special maps") {
         let list: Vec<&Map> = all.maps.iter().filter(|m| m.unique).collect();
         let lines = |m: &Map| m.rules.iter().cloned().chain(runs(m).filter(|r| !r.is_empty()).map(|r| format!("Run {}× this league", r.len()))).collect();
-        return vec![Card::new("poe2:maps:unique", "Maps", "Unique maps", format!("{} unique maps", list.len()), "fas fa-map-marked-alt").sections(list.iter().map(|m| Section::text(lines(m)).label(&m.name))).action(site("https://poe2db.tw/us/Waystones".into()))];
+        return vec![Card::new("poe2:maps:unique", "Maps", "Unique Maps", format!("{} unique maps", list.len()), "fas fa-map-marked-alt").sections(list.iter().map(|m| Section::text(lines(m)).label(&m.name))).action(site("https://poe2db.tw/us/Waystones".into()))];
     }
     // Under five letters only a word's start: "ring" isn't Spring. A boss by the
     // start of its whole name, after the maps' own.
@@ -42,19 +42,19 @@ pub fn look_up(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     hits.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| locale_cmp(&a.1.name, &b.1.name)));
     hits.into_iter().take(4).map(|(_, m)| {
         let mine = runs(m);
-        let (kind, icon) = if m.unique { ("Unique map", "fas fa-map-marked-alt") } else if m.tower { ("Map, Precursor Tower", "fas fa-gopuram") } else { ("Map", "fas fa-map") };
+        let (kind, icon) = if m.unique { ("Unique Map", "fas fa-map-marked-alt") } else if m.tower { ("Map, Precursor Tower", "fas fa-gopuram") } else { ("Map", "fas fa-map") };
         let about = if m.bosses.is_empty() { m.rules.first().cloned() } else { Some(m.bosses.join(", ")) };
         let count = mine.as_ref().map(|r| r.len()).filter(|n| *n > 0).map(|n| format!("run {n}×"));
         let mut c = Card::new(format!("poe2:map:{}", m.id), "Maps", &m.name, [Some(kind.to_string()), about, count].into_iter().flatten().collect::<Vec<_>>().join(" · "), icon).action(site(format!("https://poe2db.tw/us/{}", woke_net::js::encode_uri_component(&m.name.replace(' ', "_")))));
         let facts: Vec<Row> = m.bosses.iter().map(|b| Row::new("Boss").value(b)).chain(m.tower.then(|| Row::new("Precursor Tower").value("Yes"))).collect();
         if !facts.is_empty() { c = c.section(Section::rows(facts)) }
         if !m.rules.is_empty() { c = c.section(Section::text(m.rules.clone()).label("Rules")) }
-        if !m.rumour.is_empty() { c = c.section(Section::line(&m.rumour).label("Island rumour")) }
+        if !m.rumour.is_empty() { c = c.section(Section::line(&m.rumour).label("Island Rumour")) }
         if let Some(r) = mine {
             let mut rows = vec![if r.is_empty() { Row::new("Runs").value("Not run yet").dim() } else { Row::new("Runs").value(r.len().to_string()) }];
-            if let Some(t) = r.iter().filter_map(|r| tier(r.level)).max() { rows.push(Row::new("Highest tier").value(t.to_string())) }
-            if let Some(at) = r.iter().map(|r| r.at).reduce(f64::max) { rows.push(Row::new("Last run").value(ago_phrase(Some(at), cx.now))) }
-            c = c.section(Section::rows(rows).label("This league"));
+            if let Some(t) = r.iter().filter_map(|r| tier(r.level)).max() { rows.push(Row::new("Highest Tier").value(t.to_string())) }
+            if let Some(at) = r.iter().map(|r| r.at).reduce(f64::max) { rows.push(Row::new("Last Run").value(ago_phrase(Some(at), cx.now))) }
+            c = c.section(Section::rows(rows).label("This League"));
         }
         if m.flavour.is_empty() { c } else { c.section(Section::line(&m.flavour)) }
     }).collect()
@@ -72,7 +72,7 @@ pub fn atlas(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     // "tower" alone is a Tower Shield.
     if !(letters_of(&q) >= 4 && "atlas progress".starts_with(&*q)) && !matches!(&*q, "towers" | "precursor towers" | "my towers" | "tower progress") { return vec![] }
     let on = (cx.on)(SESSIONS);
-    let card = |sub: String| Card::new("poe2:atlas", "Atlas", "Atlas progress", sub, "fas fa-map").actions(on.then(|| Action::tool("Open Sessions", SESSIONS)));
+    let card = |sub: String| Card::new("poe2:atlas", "Atlas", "Atlas Progress", sub, "fas fa-map").actions(on.then(|| Action::tool("Open Sessions", SESSIONS)));
     let end = Section::line("From the maps Sessions logs. Citadels aren't in the game log.");
     // Not read: that is no "nothing logged".
     let Some(ran) = cx.ran.or(if on { None } else { Some(&[]) }) else { return vec![card("From the maps Sessions logs".into()).section(Section::line("Sessions lists every map you ran.")).section(end)] };
@@ -96,11 +96,11 @@ pub fn atlas(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let top = tiers.last_key_value().map(|t| *t.0);
     let league = if cx.league.is_empty() { String::new() } else { format!(" · {}", cx.league) };
     let mut c = card(format!("{maps} maps · top tier {} · {} towers{league}", if above > 0 { "16+".into() } else { top.map_or("—".into(), |t| t.to_string()) }, towers.len())).section(Section::rows(vec![
-        Row::new("Maps run").value(maps.to_string()), Row::new("Different maps").value(names.len().to_string()),
-        Row::new("Highest waystone").value(if above > 0 { "Above tier 16".into() } else { top.map_or("—".into(), |t| format!("Tier {t}")) }), Row::new("Precursor Towers run").value(format!("{tower_runs} ({} kinds)", towers.len())),
+        Row::new("Maps Run").value(maps.to_string()), Row::new("Different Maps").value(names.len().to_string()),
+        Row::new("Highest Waystone").value(if above > 0 { "Above Tier 16".into() } else { top.map_or("—".into(), |t| format!("Tier {t}")) }), Row::new("Precursor Towers Run").value(format!("{tower_runs} ({} kinds)", towers.len())),
     ]));
     let rows: Vec<TableRow> = (above > 0).then(|| ("Level 81+".to_string(), above)).into_iter().chain(tiers.iter().rev().map(|t| (t.0.to_string(), *t.1))).map(|(t, n)| TableRow::new(vec![t.into(), n.to_string().into()])).collect();
-    if !rows.is_empty() { c = c.section(Section::table(Table::new(&["Tier", "Maps"], rows)).label("Maps by tier")) }
-    for (label, names) in [("Towers run", towers), ("Unique maps run", uniques)] { if !names.is_empty() { c = c.section(Section::line(names.into_iter().collect::<Vec<_>>().join(", ")).label(label)) } }
+    if !rows.is_empty() { c = c.section(Section::table(Table::new(&["Tier", "Maps"], rows)).label("Maps by Tier")) }
+    for (label, names) in [("Towers Run", towers), ("Unique Maps Run", uniques)] { if !names.is_empty() { c = c.section(Section::line(names.into_iter().collect::<Vec<_>>().join(", ")).label(label)) } }
     vec![c.section(end)]
 }

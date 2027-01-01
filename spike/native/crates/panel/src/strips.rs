@@ -133,7 +133,7 @@ impl Panel {
         let tag = |t: &'static str| div().flex_none().ml_auto().text_size(XS).px(px(5.)).rounded(px(2.)).border_1().border_color(ACCENT).child(t);
         let tiers = v.all.tiers.iter().enumerate().map(|(i, t)| {
             let (on, can) = (Some(i) == v.shown, Self::can_price(v, i));
-            let title = if Some(i) == v.held { "Back to your version".to_string() } else { format!("Price the {} version", t.label) };
+            let title = if Some(i) == v.held { "Back to Your Version".to_string() } else { format!("Price the {} version", t.label) };
             div().placed(("viscera", i)).flex().items_start().gap(px(8.)).px(px(4.)).py(px(1.)).mx(px(-4.)).rounded(px(2.)).when(on, |d| d.bg(ACCENT_SOFT))
                 .when(can, |d| d.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(CHIP_GROUND)).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.price_version(i, cx))))
                 .child(div().flex_none().min_w(px(40.)).label(SM).text_color(GOLD).child(t.label.clone()))
@@ -222,7 +222,7 @@ impl Panel {
             .map(|d| if state == Mine::Off { d.border_color(WELL_LINE).bg(WELL) } else { d.border_color(ACCENT).bg(ACCENT).text_color(c(0x1a1206)) })
             .map(|d| match state { Mine::On => d.child(icon('\u{f00c}', px(9.))), Mine::Mixed => d.child(div().w(px(7.)).h(px(2.)).bg(c(0x1a1206))), Mine::Off => d });
         let important = rooms.iter().filter(|r| r.important && r.row.is_some()).count();
-        let mine = temple::my_temple(stats, rooms).map(|state| row().border_t_0().placed("my-temple").cursor_pointer().child(tick(state)).child(div().flex_1().bold().child("My temple")).child(count(important))
+        let mine = temple::my_temple(stats, rooms).map(|state| row().border_t_0().placed("my-temple").cursor_pointer().child(tick(state)).child(div().flex_1().bold().child("My Temple")).child(count(important))
             .tooltip(tip(format!("Selects Tier 3 rooms, the Apex and rooms worth at least twice a usual Chronicle on poe.ninja ({important} here). Deselect to clear them.")))
             .on_click(cx.listener(|this, _, _, cx| this.tick_my_temple(cx))));
         let first = mine.is_none();

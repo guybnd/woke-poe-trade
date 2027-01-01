@@ -224,7 +224,7 @@ impl DecksWindow {
     fn session(&self, id: &Arc<str>, s: &Summary, rates: &Rates, shown: &Shown, switch: bool, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = self.feature.clone();
         let switch = (switch && shown.filter.under > 0.).then(|| div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).body(SM).child(div().flex().gap(px(4.)).text_color(DIM).child("Under").child(text(&rates.format(shown.filter.under, Show::Chaos, false), SM)))
-            .child(segmented("count-cheap", shown.filter.count, &[(true, "Hidden, counted", None, ACCENT), (false, "Not counted", None, ACCENT)], on(move |v, _: &mut Window, _: &mut App| f.act(Do::Count(v))))).into_any_element());
+            .child(segmented("count-cheap", shown.filter.count, &[(true, "Hidden, Counted", None, ACCENT), (false, "Not Counted", None, ACCENT)], on(move |v, _: &mut Window, _: &mut App| f.act(Do::Count(v))))).into_any_element());
         let t = &s.totals;
         let mut rows: Vec<AnyElement> = t.rows.iter().map(|r| self.row(id, r, s, rates, false, w, cx)).collect();
         if !t.cheap.is_empty() {
@@ -239,8 +239,8 @@ impl DecksWindow {
     }
     fn now(&self, n: &Now, s: &Shown, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (f, had) = (self.feature.clone(), n.decks > 0);
-        let head = div().flex().flex_none().items_center().gap(px(8.)).child(div().body(MD).text_color(GOLD).child("This session")).child(div().flex_1().body(XS).text_color(DIM).child(format!("since {}", clock(n.started_at as f64))))
-            .child(ghost("new-session").child(icon('\u{f01e}', XS)).child("New session").on_click(cx.listener(move |_, _, _, cx| { f.act(Do::New); if had { cx.emit(Say::Note("Saved. The next card starts a new session.".into(), None)) } })));
+        let head = div().flex().flex_none().items_center().gap(px(8.)).child(div().body(MD).text_color(GOLD).child("This Session")).child(div().flex_1().body(XS).text_color(DIM).child(format!("since {}", clock(n.started_at as f64))))
+            .child(ghost("new-session").child(icon('\u{f01e}', XS)).child("New Session").on_click(cx.listener(move |_, _, _, cx| { f.act(Do::New); if had { cx.emit(Say::Note("Saved. The next card starts a new session.".into(), None)) } })));
         let mut all = vec![head.into_any_element()];
         if let Some(sum) = &n.summary { all.extend(self.session(&n.id, sum, &n.rates, s, true, w, cx)) }
         all
@@ -248,7 +248,7 @@ impl DecksWindow {
     fn none(&self, s: &Shown, cx: &mut Context<Self>) -> AnyElement {
         let how = div().placed("how").flex().items_center().justify_center().gap(px(4.)).body(XS).text_color(FAINT).child(icon('\u{f5fd}', XS)).child("open a deck in game").child(icon('\u{f30b}', XS)).child(outline_icon('\u{f017}', XS)).child("15 min quiet ends it")
             .tooltip(tip("Open a Stacked Deck in game to start a session. It ends after 15 minutes without a card."));
-        let past = (s.saved > 0).then(|| button("to-past").child(icon('\u{f1da}', XS)).child("Past sessions").on_click(cx.listener(|this, _, _, cx| this.turn(true, cx))).into_any_element());
+        let past = (s.saved > 0).then(|| button("to-past").child(icon('\u{f1da}', XS)).child("Past Sessions").on_click(cx.listener(|this, _, _, cx| this.turn(true, cx))).into_any_element());
         div().placed("no-session").flex().flex_col().child(empty_with(Some(deck_art()), "No session running", std::iter::once(how.into_any_element()).chain(past).collect())).into_any_element()
     }
 
@@ -263,7 +263,7 @@ impl DecksWindow {
         let n = p.rows.len();
         let totals = div().flex().flex_none().items_center().justify_between().px(px(PAD)).pt(px(8.)).num(MD).child(div().body(MD).text_color(DIM).child(format!("{n} {} · {} decks", if n == 1 { "session" } else { "sessions" }, js::locale(p.decks as f64)))).child(text(&p.text, MD).semibold().text_color(tone(p.result)));
         let in_div = self.place == Place::Sessions && s.view.as_ref().is_some_and(|v| v.div);
-        let cols = [Col::new("when", "When").wide(118.).plain(), Col::new("decks", "Decks").wide(46.).right().plain(), Col::new("best", "Best card").plain(), Col::new("result", "").wide(76.).right().plain().beside(move || if in_div { sign("in-div", "divine.png", 14., "In divines") } else { sign("in-chaos", "chaos.png", 14., "In chaos") }.into_any_element())];
+        let cols = [Col::new("when", "When").wide(118.).plain(), Col::new("decks", "Decks").wide(46.).right().plain(), Col::new("best", "Best Card").plain(), Col::new("result", "").wide(76.).right().plain().beside(move || if in_div { sign("in-div", "divine.png", 14., "In Divines") } else { sign("in-chaos", "chaos.png", 14., "In Chaos") }.into_any_element())];
         let (list, popups, me) = (p.clone(), self.at.popups.clone(), cx.weak_entity());
         let (ids, keys) = (p.clone(), p.clone());
         let rows = Rows::new(n, move |l, _, _| {
@@ -298,7 +298,7 @@ impl DecksWindow {
     }
     fn history(&self, s: &Shown, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if let Files::Failed(e) = &s.files {
-            return vec![div().placed("past-error").flex().flex_col().child(empty_with(Some(big_sign('\u{f071}')), "Couldn't read your sessions", vec![button("read-again").child(icon('\u{f01e}', XS)).child("Try again").on_click(self.act(Do::Read)).into_any_element()])).tooltip(tip(format!("Couldn't read your deck sessions: {e}"))).into_any_element()]
+            return vec![div().placed("past-error").flex().flex_col().child(empty_with(Some(big_sign('\u{f071}')), "Couldn't read your sessions", vec![button("read-again").child(icon('\u{f01e}', XS)).child("Try Again").on_click(self.act(Do::Read)).into_any_element()])).tooltip(tip(format!("Couldn't read your deck sessions: {e}"))).into_any_element()]
         }
         if s.files == Files::Reading { return vec![skeleton("past", 4).into_any_element()] }
         let (past, open) = self.shelf(s);
@@ -314,13 +314,13 @@ impl DecksWindow {
 fn average(o: &Own, s: &Shown) -> Stateful<Div> {
     let n = |c: f64| text(&s.rates.price(c), SM).num(SM).text_color(FG);
     div().placed("own-average").flex().flex_none().items_center().gap(px(6.)).px(px(PAD)).py(px(8.)).body(SM).text_color(DIM)
-        .child(div().flex().flex_1().flex_wrap().gap_x(px(4.)).child("Your decks give").child(n(o.each)).child("each,").child(n(o.trimmed)).child("without your luckiest 1%").children(s.deck.map(|d| div().flex().gap(px(4.)).child("· a deck sells for").child(n(d))))).child(info("own-how", &o.how()))
+        .child(div().flex().flex_1().flex_wrap().gap_x(px(4.)).child("Your Decks Give").child(n(o.each)).child("each,").child(n(o.trimmed)).child("without your luckiest 1%").children(s.deck.map(|d| div().flex().gap(px(4.)).child("· a deck sells for").child(n(d))))).child(info("own-how", &o.how()))
 }
 impl Body for DecksWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Stacked decks", picture: Some(ART), width: 416., tall: Tall::Fits(0.75), least: (340., 200.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Stacked Decks", picture: Some(ART), width: 416., tall: Tall::Fits(0.75), least: (340., 200.) } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Stacked decks", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "hitPopup": true, "hitSound": false, "hitDiv": 1, "session": null, "seenUntil": null, "seenLines": [], "cheapUnder": 2, "countCheap": true }) }
-    fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head { updated: self.state().and_then(|s| s.at).map(|t| (t as i64, Age { fresh: 40, old: 180 })), keys: if self.past { vec![("Mouse back", "Back"), ("Delete", "Removes the picked session")] } else { vec![] }, ..Head::default() } }
+    fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head { updated: self.state().and_then(|s| s.at).map(|t| (t as i64, Age { fresh: 40, old: 180 })), keys: if self.past { vec![("Mouse Back", "Back"), ("Delete", "Removes the picked session")] } else { vec![] }, ..Head::default() } }
     fn go(&mut self, to: &Value, _: &mut Window, cx: &mut Context<Self>) { match to["tab"].as_str() { Some("past") => self.turn(true, cx), Some("session") => self.turn(false, cx), _ => () } }
     fn shown(&mut self, seen: bool, _: &mut Context<Self>) { self.feature.act(Do::Look(seen)) }
     fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -343,7 +343,7 @@ impl Render for DecksWindow {
         if self.place == Place::Sessions { return root.children(self.history(&s, w, cx)) }
         let me = cx.weak_entity();
         let pick = on(move |past: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.turn(past, cx)); });
-        let bar = div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("deck-tabs", &self.past, vec![tab(false, "Session"), tab(true, "Past sessions").count(s.saved)], woke_ui::look::art(false), pick, w, cx));
+        let bar = div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("deck-tabs", &self.past, vec![tab(false, "Session"), tab(true, "Past Sessions").count(s.saved)], woke_ui::look::art(false), pick, w, cx));
         root.child(bar)
             .children({
                 let all = if self.past { self.history(&s, w, cx).into_iter().map(IntoElement::into_any_element).collect() } else { match &s.now { Some(n) => { let all = self.now(n, &s, w, cx); vec![self.page("session", all).into_any_element()] } None => vec![self.none(&s, cx).into_any_element()] } };
@@ -371,9 +371,9 @@ impl Tool for DecksIcon {
     fn look(&self, w: &World) -> Look {
         let s = self.state(w);
         let now = s.as_ref().and_then(|s| s.now.as_ref());
-        let mut menu = vec![Choice::new("New session", "fas fa-redo", "new"), Choice::new("Open in window", "fas fa-up-right-from-square", "window")];
-        if s.as_ref().is_some_and(|s| s.popup) { menu.push(Choice::new("Place the big-hit popup", "fas fa-grip-vertical", "place")) }
-        Look { wm_id: Some(w.window(KIND)), badge: now.map(|n| n.decks.to_string()), glow: now.is_some_and(|n| n.glow), card_width: 352., menu, ..Look::of(w.facts, self.id(), "Stacked decks", now.is_some()) }
+        let mut menu = vec![Choice::new("New Session", "fas fa-redo", "new"), Choice::new("Open in Window", "fas fa-up-right-from-square", "window")];
+        if s.as_ref().is_some_and(|s| s.popup) { menu.push(Choice::new("Place the Big-hit Popup", "fas fa-grip-vertical", "place")) }
+        Look { wm_id: Some(w.window(KIND)), badge: now.map(|n| n.decks.to_string()), glow: now.is_some_and(|n| n.glow), card_width: 352., menu, ..Look::of(w.facts, self.id(), "Stacked Decks", now.is_some()) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some((n, sum)) = self.state(w).and_then(|s| Some((s.now.clone()?, s))).and_then(|(n, s)| Some((n.summary.clone()?, (n, s)))).map(|(sum, n)| (n, sum)) else { return div().into_any_element() };
@@ -381,7 +381,7 @@ impl Tool for DecksIcon {
         let row = |r: &Row, cheap: bool| {
             let id: SharedString = format!("card-{}", r.name).into();
             let act = div().absolute().right_0().top_0().bottom_0().flex().items_center().invisible().group_hover(id.clone(), |d| d.visible()).child(
-                ink.does(div().px(px(5.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).text_color(DIM), "leave", if r.out { "back" } else { "out" }, &of_session(&n.id, &r.name)).hover(|d| d.text_color(GOLD)).child(icon(if r.out { '\u{f0e2}' } else { '\u{f05e}' }, XS)).tooltip(tip(if r.out { "Count it again" } else { "Leave out: it stops counting" })));
+                ink.does(div().px(px(5.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).text_color(DIM), "leave", if r.out { "back" } else { "out" }, &of_session(&n.id, &r.name)).hover(|d| d.text_color(GOLD)).child(icon(if r.out { '\u{f0e2}' } else { '\u{f05e}' }, XS)).tooltip(tip(if r.out { "Count It Again" } else { "Leave out: it stops counting" })));
             let (name, line) = (format!("price:{}", of_session(&n.id, &r.name)), Profit::priced(r.out, r.mine));
             let opens = Arc::new(ink.types(&name, &typed_as(r)));
             // Its menu, as in the window.
@@ -404,9 +404,9 @@ impl Tool for DecksIcon {
             .child(div().flex().flex_none().flex_col().children(t.rows.iter().take(IN_CARD).map(|r| row(r, false))).when(more > 0, |d| d.child(div().pt(px(2.)).body(XS).text_color(FAINT).child(format!("and {more} more cards"))))
                 .when(!t.cheap.is_empty(), |d| d.child(ink.does(div().flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).border_t_1().border_dashed().border_color(LINE).body(MD).text_color(DIM), "cheap", "cheap", if s.cheap { "" } else { "1" }).folds(s.cheap).hover(|d| d.text_color(FG).bg(LINE_SOFT))
                     .child(div().flex_none().w(px(16.)).flex().justify_center().child(fold(s.cheap))).child(div().flex_1().min_w_0().truncate().child(s.filter.line(t, &n.rates))).child(text(&n.rates.price(t.cheap_chaos), MD))
-                    .tooltip(tip_acts(s.filter.title(), vec![(Act::Click, if s.cheap { "Fold" } else { "Show the cards" }.into())], None))))
+                    .tooltip(tip_acts(s.filter.title(), vec![(Act::Click, if s.cheap { "Fold" } else { "Show the Cards" }.into())], None))))
                 .when(s.cheap, |d| d.children(t.cheap.iter().map(|r| row(r, true)))))
-            .child(ink.does(div().flex().items_center().justify_center().gap(px(6.)).h(px(30.)).mx(px(-PAD)).border_t_1().border_color(LINE).body(MD).text_color(DIM), "new", "new", "").hover(|d| d.text_color(FG).bg(LINE_SOFT)).child(icon('\u{f01e}', XS)).child("New session")).into_any_element()
+            .child(ink.does(div().flex().items_center().justify_center().gap(px(6.)).h(px(30.)).mx(px(-PAD)).border_t_1().border_color(LINE).body(MD).text_color(DIM), "new", "new", "").hover(|d| d.text_color(FG).bg(LINE_SOFT)).child(icon('\u{f01e}', XS)).child("New Session")).into_any_element()
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         let now = self.state(w).and_then(|s| s.now.as_ref().map(|n| n.id.clone()));

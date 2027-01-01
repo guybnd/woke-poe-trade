@@ -389,7 +389,7 @@ impl SettingsWindow {
         let label = div().relative().flex().flex_wrap().items_center().gap(px(8.)).when(options, |d| d.text_size(LG).line_height(relative(1.33)).text_color(FG)).when(quiet, |d| d.text_size(SM).text_color(DIM))
             // A long name breaks and keeps its ? beside it, not on a line of its own.
             .child(words_of)
-            .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).body(XS).line_height(woke_ui::look::tall(16.)).text_color(WARN).child("Restart to apply")));
+            .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).body(XS).line_height(woke_ui::look::tall(16.)).text_color(WARN).child("Restart to Apply")));
         let narrow = options && self.narrow;
         let shown = shown.map(|t| { let t = words(&t).replace("\n• ", if options { " " } else { "\n• " }); div().relative().mt(px(2.)).body(SM).line_height(relative(1.4)).text_color(DIM).children(word(|| t.clone())).child(t) });
         // In a card it stands under both, as wide as the card.
@@ -676,7 +676,7 @@ impl SettingsWindow {
                 let (l, cell, called) = (l.clone(), cell.clone(), called.clone());
                 let to = i as isize + by;
                 let ok = to >= 0 && (to as usize) < count;
-                icon_button(id(format!("{key}-{}", if by < 0 { "up" } else { "down" })), if by < 0 { '\u{f062}' } else { '\u{f063}' }, if by < 0 { "Move up" } else { "Move down" }).when(!ok, |b| b.opacity(0.3).cursor_default())
+                icon_button(id(format!("{key}-{}", if by < 0 { "up" } else { "down" })), if by < 0 { '\u{f062}' } else { '\u{f063}' }, if by < 0 { "Move Up" } else { "Move Down" }).when(!ok, |b| b.opacity(0.3).cursor_default())
                     .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if ok { this.edit_list(&cell, &l, called.clone(), |now, _| if let Some(at) = which.find(now) { let to = at as isize + by; if to >= 0 && (to as usize) < now.len() { now.swap(at, to as usize) } }, true, cx) } }))
             };
             let mut buttons: Vec<AnyElement> = vec![];

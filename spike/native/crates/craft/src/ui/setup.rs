@@ -257,7 +257,7 @@ pub fn scratch(this: &mut CraftWindow, st: &State, bases: &Bases, w: &mut Window
     };
     div().flex().flex_col().gap(px(8.)).p(px(8.))
         .child(div().flex().flex_wrap().items_center().gap(px(4.)).body(SM).text_color(DIM).children(st.why.clone().map(|t| div().text_color(DOWN).child(t))).map(|d| match &st.hotkey { Some(k) => d.child("Hover an item in game and press").child(keys(k)).child(", or start from a base:"), None => d.child("Start from a base:") }))
-        .child(strip_box().child(spot.mark()).child(lab("Item")).child(pick).child(lab("Item level"))
+        .child(strip_box().child(spot.mark()).child(lab("Item")).child(pick).child(lab("Item Level"))
             .child(div().placed("scratch-ilvl").child(number_box("scratch-level", woke_ui::steps::Steps::within(1., 100.).keys_only().at(now as f64), 48., on(move |v: f64, _: &mut Window, cx: &mut App| typed(v.round() as i32, cx)), w, cx)).on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("scratch", e, cx) { turns(now + turned(e, up), cx) }))
             .child(div().flex().flex_none().gap(px(2.)).children(QUICK.map(|n| { let set = quick.clone(); chip_button(("quick", n as usize), n == now).child(n.to_string()).on_click(move |_, _, cx| set(n, cx)) }))).child(grow())
             .child(primary("start").child("Start").off(name.is_none()).when_some(name, |d, name| d.on_click(move |_, _, _| tell(Do::Start(name.clone(), now))))))

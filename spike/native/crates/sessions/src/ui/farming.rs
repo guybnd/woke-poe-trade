@@ -81,7 +81,7 @@ impl SessionsWindow {
         let page = div().flex().flex_col().flex_1().min_h_0().children(only);
         if list.is_empty() {
             let of = self.of.clone();
-            let show = (s.desk.range != Range::All).then(|| button("show-all").reach().child("Show all time").on_click(move |_, _, _| of.act(Do::Range(Range::All))).into_any_element());
+            let show = (s.desk.range != Range::All).then(|| button("show-all").reach().child("Show All Time").on_click(move |_, _, _| of.act(Do::Range(Range::All))).into_any_element());
             return page.child(empty_with(Some(sign('\u{f1da}')), "No saved sessions in this range.", show.into_iter().collect())).into_any_element()
         }
         let cols = [Col::new("when", "When").wide(104.).plain(), Col::new("strategy", "Strategy").plain(), Col::new("maps", "Maps").wide(36.).right().plain(), Col::new("time", "Time").wide(52.).right().plain(),
@@ -153,7 +153,7 @@ impl SessionsWindow {
         let value = one.rate(money.unit()).map(|k| one.run_profit(r) / k);
         let bar = |from: i64, long: i64, ink: Rgba| div().absolute().top_0().bottom_0().left(relative((from as f64 / longest) as f32)).w(relative((long as f64 / longest) as f32)).bg(ink);
         let (took, out) = (words::duration(r.map_ms as f64), words::duration(r.other_ms as f64));
-        let here = self.moving.filter(|m| m.0 != i).map(|(from, l)| button(SharedString::from(format!("here-{i}"))).reach().child("Move here").on_click(cx.listener(move |this, _, _, cx| {
+        let here = self.moving.filter(|m| m.0 != i).map(|(from, l)| button(SharedString::from(format!("here-{i}"))).reach().child("Move Here").on_click(cx.listener(move |this, _, _, cx| {
             this.moving = None;
             if let Some(id) = this.open.clone() { this.change(&id, move |s| s.move_loot(from, l, i)) }
             cx.notify();
@@ -173,7 +173,7 @@ impl SessionsWindow {
             .child(div().flex().flex_col().flex_none().items_end().gap(px(4.)).child(div().num(MD).text_color(sign_of(value)).when(r.excluded, |d| d.line_through()).child(money.plus(value)))
                 .map(|d| match here {
                     Some(b) => d.child(b),
-                    None => d.child(div().invisible().group_hover(id, |s| s.visible()).child(bits::icon_button(("leave", i), if r.excluded { '\u{f0e2}' } else { '\u{f05e}' }, if r.excluded { "Count it again" } else { "Leave out: it stops counting" }).on_click(move |_, w, cx| { cx.stop_propagation(); leave(Ask::Out(!line.out), w, cx) }))),
+                    None => d.child(div().invisible().group_hover(id, |s| s.visible()).child(bits::icon_button(("leave", i), if r.excluded { '\u{f0e2}' } else { '\u{f05e}' }, if r.excluded { "Count It Again" } else { "Leave out: it stops counting" }).on_click(move |_, w, cx| { cx.stop_propagation(); leave(Ask::Out(!line.out), w, cx) }))),
                 }))
     }
     /// A drop: a click takes it to another map, the right button has your price and leave out.
@@ -208,7 +208,7 @@ impl SessionsWindow {
             .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
                 cx.stop_propagation();
                 let mut all = line.menu(&menu);
-                all.push(choice("Move to another map", to.clone()).sign('\u{f0b2}').keys("Enter").into());
+                all.push(choice("Move to Another Map", to.clone()).sign('\u{f0b2}').keys("Enter").into());
                 item::menu(&on_it, all, e.position, &popups, w, cx)
             });
         tipped(chip, of.note(says)).into_any_element()
@@ -259,7 +259,7 @@ impl SessionsWindow {
         let (money, now) = (self.money(), now_ms());
         let tiles = by_map(all.iter().filter(|x| in_view(x, s.desk.range, &s.desk.league, now)), money.unit(), s.desk.time);
         if tiles.is_empty() { return empty_with(Some(item_picture(MAP, 24.)), "No maps in this range", vec![]).into_any_element() }
-        let cols = [Col::new("map", "Map").plain(), Col::new("runs", "Runs").wide(36.).right().plain(), Col::new("avg", "Avg").wide(56.).right().plain(), Col::new("typical", "Typical").wide(56.).right().plain().title("Median map"),
+        let cols = [Col::new("map", "Map").plain(), Col::new("runs", "Runs").wide(36.).right().plain(), Col::new("avg", "Avg").wide(56.).right().plain(), Col::new("typical", "Typical").wide(56.).right().plain().title("Median Map"),
             Col::new("best", "Best").wide(56.).right().plain(), Col::new("time", "Time").wide(56.).right().plain().beside(|| bits::info("maps-time", "Each map includes its share of hideout time and of loot not tied to a map. Maps you left out are not counted.").into_any_element())];
         let rows = Rows::new(tiles.len(), move |line, _, _| {
             let t = &tiles[line.i];

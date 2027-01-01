@@ -41,11 +41,11 @@ impl Tab {
         if poe2 { &[Tab::All, Tab::Prefix, Tab::Suffix, Tab::Desecrated, Tab::Unwanted, Tab::Wanted] } else { &[Tab::All, Tab::Unwanted, Tab::Wanted] }
     }
     pub fn label(self) -> &'static str {
-        match self { Tab::All => "All", Tab::Prefix => "Prefix", Tab::Suffix => "Suffix", Tab::Desecrated => "Desecrated", Tab::Unwanted => "Rated bad", Tab::Wanted => "Rated good" }
+        match self { Tab::All => "All", Tab::Prefix => "Prefix", Tab::Suffix => "Suffix", Tab::Desecrated => "Desecrated", Tab::Unwanted => "Rated Bad", Tab::Wanted => "Rated Good" }
     }
     pub fn title(self) -> &'static str {
         match self {
-            Tab::All => "Every mod it can have", Tab::Prefix => "Prefixes only", Tab::Suffix => "Suffixes only", Tab::Desecrated => "Mods that only desecrating gives",
+            Tab::All => "Every mod it can have", Tab::Prefix => "Prefixes Only", Tab::Suffix => "Suffixes Only", Tab::Desecrated => "Mods that only desecrating gives",
             Tab::Unwanted => "The mods you rated Bad", Tab::Wanted => "The mods you rated Good",
         }
     }
@@ -57,7 +57,7 @@ pub enum Sort { Adds(&'static str), Name, Rating }
 impl Sort {
     /// PoE 1's data doesn't say what a mod gives.
     pub fn of(poe2: bool) -> &'static [Sort] {
-        if poe2 { &[Sort::Adds("Rarity"), Sort::Adds("Pack"), Sort::Adds("Waystones"), Sort::Adds("Mon. rarity"), Sort::Adds("Effect")] } else { &[Sort::Name, Sort::Rating] }
+        if poe2 { &[Sort::Adds("Rarity"), Sort::Adds("Pack"), Sort::Adds("Waystones"), Sort::Adds("Mon. Rarity"), Sort::Adds("Effect")] } else { &[Sort::Name, Sort::Rating] }
     }
     /// The number searched for first, in PoE 2.
     pub fn first(poe2: bool, on: impl IntoIterator<Item = &'static str>) -> Sort {
@@ -102,7 +102,7 @@ pub(super) fn filled(m: &Family) -> String {
     out
 }
 fn adds(m: &Family) -> Vec<(&'static str, f64)> {
-    let word = |k: &str| match k { "rarity" => "Rarity", "pack" => "Pack", "magicRare" => "Mon. rarity", "effect" => "Effect", _ => "Waystones" };
+    let word = |k: &str| match k { "rarity" => "Rarity", "pack" => "Pack", "magicRare" => "Mon. Rarity", "effect" => "Effect", _ => "Waystones" };
     m.rewards.iter().filter_map(|(k, v)| Some((word(k), v.as_f64()?))).collect()
 }
 

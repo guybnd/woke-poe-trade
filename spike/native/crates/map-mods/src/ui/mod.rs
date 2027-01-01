@@ -169,7 +169,7 @@ impl MapModsWindow {
 
 impl Body for MapModsWindow {
     const KIND: &'static str = KIND;
-    fn spec(poe2: bool) -> Spec { Spec { title: "Map mods", picture: Some(PICTURE), width: if poe2 { 1152. } else { 960. }, tall: Tall::Share(0.85), least: (760., 360.) } }
+    fn spec(poe2: bool) -> Spec { Spec { title: "Map Mods", picture: Some(PICTURE), width: if poe2 { 1152. } else { 960. }, tall: Tall::Share(0.85), least: (760., 360.) } }
     fn first(_: bool) -> Value { let mut w = json!({}); shared::set_up(&mut w); w }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let Some(n) = self.now() else { return Head::default() };

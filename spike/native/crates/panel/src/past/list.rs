@@ -157,7 +157,7 @@ impl Render for PastList {
         let focused = self.find.read(cx).is_focused(window);
         div().placed("past-list").relative().occlude().pt(px(24.)).child(div().flex().flex_col().w(px(SIDE_WIDTH)).max_h(relative(1.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).overflow_hidden()
             .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.55), false)]).num(MD).line_height(relative(1.4)).text_color(FG)
-            .child(div().flex_none().flex().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).bg(PANEL_SOLID).border_b_1().border_color(LINE).label(MD).text_color(ACCENT).child("Past searches").child(div().flex_1())
+            .child(div().flex_none().flex().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).bg(PANEL_SOLID).border_b_1().border_color(LINE).label(MD).text_color(ACCENT).child("Past Searches").child(div().flex_1())
                 .child(div().placed("past-close").flex_none().px(px(4.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip("Close")).child(icon('\u{f00d}', px(12.))).on_click(cx.listener(|_, _, _, cx| cx.emit(PastEvent::Close)))))
             .child(div().flex_none().p(px(8.)).border_b_1().border_color(LINE_SOFT).child(well(focused).placed("past-find").h(px(26.)).px(px(8.)).flex().items_center().child(self.find.clone())))
             .children(nothing.map(|n| div().px(px(12.)).py(px(10.)).text_color(DIM).child(n)))

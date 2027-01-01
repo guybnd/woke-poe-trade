@@ -65,7 +65,9 @@ use std::path::Path;
 use tuning::{Game, Tuning, TuningId};
 
 /// The strictness levels, 0 to 6.
-pub const LEVEL_NAMES: [&str; 7] = ["Soft", "Regular", "Semi-strict", "Strict", "Very strict", "Uber strict", "Uber plus"];
+pub const LEVEL_NAMES: [&str; 7] = ["Soft", "Regular", "Semi-strict", "Strict", "Very Strict", "Uber Strict", "Uber Plus"];
+/// The same, as the filter's file says them: an untouched file is known by its text.
+pub const LEVELS_IN_FILE: [&str; 7] = ["Soft", "Regular", "Semi-strict", "Strict", "Very strict", "Uber strict", "Uber plus"];
 
 /// One game's tables, loaded once and shared by every build.
 pub struct GameTables {

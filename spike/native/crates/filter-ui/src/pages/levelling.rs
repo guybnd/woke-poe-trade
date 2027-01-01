@@ -54,19 +54,19 @@ const TIMELINE: [Rule; 17] = [
     ("4-links", "Simple Robe", "Decent", false, "Any 4-link.", &[(1, 10, Decent, None)]),
     ("3-links", "Plate Vest", "Normal", false, "Any 3-link until Act 3.", &[(1, 3, Normal, None)]),
     ("Small R-G-B", "Chromatic Orb", "Small", false, "Small items with red, green and blue linked sockets, for the Chromatic recipe.", &[(1, 3, Small, None)]),
-    ("Speed boots 10-15%", "Two-Toned Boots", "Decent", true, "Boots with 10 or 15% movement speed until Act 5.", &[(1, 5, Decent, None)]),
-    ("Speed boots 20%+", "Two-Toned Boots", "Decent", true, "Boots with 20% movement speed or more.", &[(1, 10, Decent, None)]),
-    ("Your weapons", "Rusted Sword", "Normal", false, "White and blue weapons of your build on a base that drops within 5 levels of the area.", &[(1, 10, Normal, None)]),
-    ("Rares", "Iron Hat", "Normal", false, "Every rare until Act 3, then rares on a base within 10 levels of the area. Big rares (2x3 and up) one step quieter.", &[(1, 3, Normal, Some("All")), (4, 10, Normal, Some("New base"))]),
-    ("Older rares", "Iron Hat", "Small", false, "Rares on an older base, and other builds' rares. Rare boots and jewellery always Normal.", &[(4, 10, Small, None)]),
+    ("Speed Boots 10-15%", "Two-Toned Boots", "Decent", true, "Boots with 10 or 15% movement speed until Act 5.", &[(1, 5, Decent, None)]),
+    ("Speed Boots 20%+", "Two-Toned Boots", "Decent", true, "Boots with 20% movement speed or more.", &[(1, 10, Decent, None)]),
+    ("Your Weapons", "Rusted Sword", "Normal", false, "White and blue weapons of your build on a base that drops within 5 levels of the area.", &[(1, 10, Normal, None)]),
+    ("Rares", "Iron Hat", "Normal", false, "Every rare until Act 3, then rares on a base within 10 levels of the area. Big rares (2x3 and up) one step quieter.", &[(1, 3, Normal, Some("All")), (4, 10, Normal, Some("New Base"))]),
+    ("Older Rares", "Iron Hat", "Small", false, "Rares on an older base, and other builds' rares. Rare boots and jewellery always Normal.", &[(4, 10, Small, None)]),
     ("Jewellery", "Ruby Ring", "Normal", false, "Every white and blue ring, amulet and belt until Act 2, then Ruby, Sapphire, Topaz and Two-Stone rings, Leather and Heavy belts, Amber, Jade, Lapis and Onyx amulets.", &[(1, 2, Normal, Some("All")), (3, 6, Normal, Some("Useful"))]),
-    ("Newest flask size", "Small Life Flask", "Decent", false, "The newest life, mana and hybrid flask size for the area.", &[(1, 10, Decent, None)]),
-    ("Second-newest size", "Small Mana Flask", "Normal", false, "The size before it. Older sizes without quality hide.", &[(1, 10, Normal, None)]),
-    ("Utility flasks", "Quicksilver Flask", "Normal", false, "Every utility flask and tincture; Quicksilver one step louder.", &[(1, 10, Normal, None)]),
-    ("Your armour", "Plate Vest", "Small", false, "White and blue armour in your defences: every piece in Act 1, then bases within 5 levels of the area. The rest hides.", &[(1, 1, Small, Some("All")), (2, 10, Small, Some("New base"))]),
+    ("Newest Flask Size", "Small Life Flask", "Decent", false, "The newest life, mana and hybrid flask size for the area.", &[(1, 10, Decent, None)]),
+    ("Second-newest Size", "Small Mana Flask", "Normal", false, "The size before it. Older sizes without quality hide.", &[(1, 10, Normal, None)]),
+    ("Utility Flasks", "Quicksilver Flask", "Normal", false, "Every utility flask and tincture; Quicksilver one step louder.", &[(1, 10, Normal, None)]),
+    ("Your Armour", "Plate Vest", "Small", false, "White and blue armour in your defences: every piece in Act 1, then bases within 5 levels of the area. The rest hides.", &[(1, 1, Small, Some("All")), (2, 10, Small, Some("New Base"))]),
     ("Uniques", "Goldrim", "Normal+", false, "Every unique at least Normal; prices make it louder.", &[(1, 10, Normal, None)]),
     ("Gems", "Arc", "Normal", false, "Every gem before Act 4, then gems with quality Small. Your build's gems show louder, from Your build below.", &[(1, 3, Normal, None), (4, 10, Small, Some("Quality"))]),
-    ("Quest-like items", "Treasure Key", "Green", false, "Lab trinkets and keys, incursion items and heist targets: green with a moon on the minimap, everywhere.", &[(1, 11, Green, None)]),
+    ("Quest-like Items", "Treasure Key", "Green", false, "Lab trinkets and keys, incursion items and heist targets: green with a moon on the minimap, everywhere.", &[(1, 11, Green, None)]),
 ];
 const ONE: &str = "The Loot tab's rules for acts 1 to 10 and hideouts.\n- Hideouts are area level 1: no levelling rules there, your Loot prices and strictness decide.\n- Everywhere: one look from Act 1 to the endgame.\n- Levelling rules keep supplies, uniques and gems visible below maps when their price would hide them.\n- They stop at area level 68 by themselves: no filter to switch.";
 const TWO: &str = "The Loot tab's rules for the campaign.\n- Everywhere: one look from Act 1 to the endgame.\n- Your build type hides other builds' white and blue weapons and dims their rares.\n- They stop at area level 65 (waystones) by themselves.";
@@ -94,8 +94,8 @@ impl Levelling {
         let ok = lv::conds(&c, cur, None).is_some();
         // Name, picture, stack, on, what it is.
         let mut rows: Vec<(SharedString, SharedString, Option<f64>, bool, Tick)> = lv::listed(&c).map(|(n, stack)| (n.to_string().into(), n.to_string().into(), stack, lv::currency_of(&c, cur, n).is_some(), Tick::One(n.clone()))).collect();
-        rows.push(if two { ("Lesser essences".into(), "Lesser Essence of Battle".into(), None, lv::essences(cur), Tick::Essences) } else { ("Low essences (Whispering to Wailing)".into(), "Wailing Essence of Greed".into(), None, lv::essences(cur), Tick::Essences) });
-        if two { rows.push(("Soul cores and runes".into(), "Lesser Iron Rune".into(), None, lv::sockets(cur), Tick::Sockets)) }
+        rows.push(if two { ("Lesser Essences".into(), "Lesser Essence of Battle".into(), None, lv::essences(cur), Tick::Essences) } else { ("Low Essences (Whispering to Wailing)".into(), "Wailing Essence of Greed".into(), None, lv::essences(cur), Tick::Essences) });
+        if two { rows.push(("Soul Cores and Runes".into(), "Lesser Iron Rune".into(), None, lv::sockets(cur), Tick::Sockets)) }
         rows.extend(lv::added(&c, cur).into_iter().map(|n| (n.to_string().into(), n.to_string().into(), None, true, Tick::One(n))));
         let cells = rows.into_iter().map(|(name, art, stack, is_on, what)| {
             let one = matches!(what, Tick::One(_));
@@ -165,8 +165,8 @@ impl Levelling {
         let now = TYPES.iter().find(|x| x.0 == w.archetype);
         let (spot, popups, p) = (Spot::default(), self.p.popups.clone(), self.p.clone());
         let (at, of) = (spot.clone(), w.archetype);
-        let kind = div().placed("build-type").relative().flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(7.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).label(SM).text_color(GOLD).cursor_pointer().hover(|s| s.border_color(FRAME_HI)).tooltip(tip("Build type"))
-            .child(spot.mark()).children(now.map(|x| art(x.2))).child(now.map_or("Build type", |x| x.1)).child(icon('\u{f0d7}', XS).opacity(0.6))
+        let kind = div().placed("build-type").relative().flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(7.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).label(SM).text_color(GOLD).cursor_pointer().hover(|s| s.border_color(FRAME_HI)).tooltip(tip("Build Type"))
+            .child(spot.mark()).children(now.map(|x| art(x.2))).child(now.map_or("Build Type", |x| x.1)).child(icon('\u{f0d7}', XS).opacity(0.6))
             .on_click(move |_, _, cx| {
                 let (inner, p) = (popups.clone(), p.clone());
                 popups.update(cx, |x, cx| x.toggle("build-type", at.under(), cx, move |_, _| menu(&inner, TYPES.iter().map(|(a, words, _)| {
@@ -197,10 +197,10 @@ impl Levelling {
         let p = self.p.clone();
         let under = if t.picked {
             div().placed("follow").body(XS).text_color(ACCENT).underline().cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Picked by hand · follow my weapons").on_click(move |_, _, cx| weapons(&p, cx, |_, _, w, _| w.off_hands = None)).into_any_element()
-        } else { div().body(XS).text_color(FAINT).child("Follows your weapons").into_any_element() };
+        } else { div().body(XS).text_color(FAINT).child("Follows Your Weapons").into_any_element() };
         boxes.push(self.boxed("Off-hand", off, Some(under), None));
         div().flex().flex_none().flex_col().gap(px(6.))
-            .child(div().flex().items_center().gap(px(10.)).child(div().w(px(84.)).body(SM).text_color(DIM).child("Build type")).child(kind)
+            .child(div().flex().items_center().gap(px(10.)).child(div().w(px(84.)).body(SM).text_color(DIM).child("Build Type")).child(kind)
                 .child(info("build-info", "The gear that shows while levelling.\n- Other builds' white and blue gear hides; their rares show Small.\n- Auto (PoB) reads your active PoB build.\n- Off-hands follow your weapons (a shield with a one-hander, a quiver with a bow) until you click one.")))
             .child(div().flex().flex_wrap().gap(px(8.)).children(boxes))
             .map(|d| match f.build() {
@@ -236,12 +236,12 @@ fn rule_rows(b: &BuildInput, all: &[Str], two: bool) -> Vec<RuleRow> {
     let mut out = vec![];
     // PoE 2's gems drop uncut and its sockets have no colours.
     if !two {
-        out.push(RuleRow { tier: "gems", name: "Show my gems", detail: format!("{} gems, while levelling (area level below 68)", b.gems.len()), sample: first(&b.gems, "Gem"), at: |s| &mut s.gems });
-        out.push(RuleRow { tier: if colours.len() >= 4 { "links4" } else { "links3" }, name: "Linked items in my colours", detail: if colours.len() >= 2 { format!("{} main link, 3- and 4-links, while levelling", colours.join("-")) } else { "The main link needs 2+ coloured gems".into() }, sample: "Linked item".into(), at: |s| &mut s.links });
+        out.push(RuleRow { tier: "gems", name: "Show My Gems", detail: format!("{} gems, while levelling (area level below 68)", b.gems.len()), sample: first(&b.gems, "Gem"), at: |s| &mut s.gems });
+        out.push(RuleRow { tier: if colours.len() >= 4 { "links4" } else { "links3" }, name: "Linked Items in My Colours", detail: if colours.len() >= 2 { format!("{} main link, 3- and 4-links, while levelling", colours.join("-")) } else { "The main link needs 2+ coloured gems".into() }, sample: "Linked Item".into(), at: |s| &mut s.links });
     }
-    out.push(RuleRow { tier: "uniques", name: "My uniques", detail: or(&b.unique_bases, format!("Bases: {}", few(&b.unique_bases)), "No uniques in the build"), sample: first(&b.unique_bases, "Unique"), at: |s| &mut s.uniques });
-    out.push(RuleRow { tier: "bases", name: "My rare bases", detail: or(&b.rare_bases, few(&b.rare_bases), "No rare items in the item set for your level"), sample: first(&b.rare_bases, "Rare"), at: |s| &mut s.bases });
-    out.push(RuleRow { tier: "otherweapons", name: "Hide other weapon types while levelling", detail: or(&b.weapon_classes, format!("White and blue only; keeps {} ({} types hidden)", b.weapon_classes.join(", "), all.len().saturating_sub(b.weapon_classes.len())), "No weapon in the build"), sample: "Other weapon".into(), at: |s| &mut s.hide_weapons });
+    out.push(RuleRow { tier: "uniques", name: "My Uniques", detail: or(&b.unique_bases, format!("Bases: {}", few(&b.unique_bases)), "No uniques in the build"), sample: first(&b.unique_bases, "Unique"), at: |s| &mut s.uniques });
+    out.push(RuleRow { tier: "bases", name: "My Rare Bases", detail: or(&b.rare_bases, few(&b.rare_bases), "No rare items in the item set for your level"), sample: first(&b.rare_bases, "Rare"), at: |s| &mut s.bases });
+    out.push(RuleRow { tier: "otherweapons", name: "Hide Other Weapon Types While Levelling", detail: or(&b.weapon_classes, format!("White and blue only; keeps {} ({} types hidden)", b.weapon_classes.join(", "), all.len().saturating_sub(b.weapon_classes.len())), "No weapon in the build"), sample: "Other Weapon".into(), at: |s| &mut s.hide_weapons });
     out
 }
 /// What the build in use wears; nothing without one.
@@ -262,7 +262,7 @@ impl Render for Levelling {
         let Some(c) = f.ctx() else { return div().placed("levelling").size_full() };
         let (two, cur) = (f.poe2(), f.currency());
         let (gate, layer, prices, boots) = (lv::gate(&c, cur), lv::is_on(cur), cur.on, f.cfg.presets.ms_boots.on);
-        let gates = [(2u8, "Everywhere"), (1, "From act 8"), (0, "Maps only")].into_iter().filter(|g| !two || g.0 != 1).collect::<Vec<_>>();
+        let gates = [(2u8, "Everywhere"), (1, "From Act 8"), (0, "Maps Only")].into_iter().filter(|g| !two || g.0 != 1).collect::<Vec<_>>();
         let (p1, p2, p3) = (self.p.clone(), self.p.clone(), self.p.clone());
         let seg = gates.iter().enumerate().map(|(i, (v, words))| {
             let (p, v, lit) = (self.p.clone(), *v, *v == gate);
@@ -273,14 +273,14 @@ impl Render for Levelling {
         let rules = (!two).then(|| self.timeline(cx));
         let build = self.build(cx);
         div().placed("levelling").flex().flex_col().size_full().overflow_y_scroll().track_scroll(&self.scroll).gap(px(6.)).p(px(10.))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("prices", prices, "Prices decide endgame loot", on(move |v, _, cx: &mut App| put(&p1, cx, |_, x| x.on = v))))
+            .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("prices", prices, "Prices Decide Endgame Loot", on(move |v, _, cx: &mut App| put(&p1, cx, |_, x| x.on = v))))
                 .child(div().body(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).px(px(4.)).child("Beta")).child(info("info", if two { TWO } else { ONE })))
             .child(div().flex().flex_none().items_center().gap(px(10.)).child(div().min_w(px(110.)).body(SM).text_color(DIM).child("Loot looks apply")).child(div().flex().border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).overflow_hidden().children(seg)))
-            .child(div().flex().flex_none().items_center().gap(px(10.)).child(toggle("layer", layer, "Levelling rules", on(move |v: bool, _: &mut Window, cx: &mut App| if gate != 0 { put(&p2, cx, |_, x| lv::set_switch(x, "lvon", Some(v.into()))) })).when(gate == 0, |d| d.opacity(0.45).tooltip(tip("Needs Loot looks below maps")))))
-            .child(self.head("Scroll of Wisdom", "Currency while levelling", cx))
+            .child(div().flex().flex_none().items_center().gap(px(10.)).child(toggle("layer", layer, "Levelling Rules", on(move |v: bool, _: &mut Window, cx: &mut App| if gate != 0 { put(&p2, cx, |_, x| lv::set_switch(x, "lvon", Some(v.into()))) })).when(gate == 0, |d| d.opacity(0.45).tooltip(tip("Needs Loot looks below maps")))))
+            .child(self.head("Scroll of Wisdom", "Currency While Levelling", cx))
             .child(currency)
-            .when_some(rules, |d, r| d.child(self.head("Quicksilver Flask", "Also below maps", cx)).child(r))
-            .child(self.head("Orb of Regret", "Your build", cx)).child(build)
+            .when_some(rules, |d, r| d.child(self.head("Quicksilver Flask", "Also Below Maps", cx)).child(r))
+            .child(self.head("Orb of Regret", "Your Build", cx)).child(build)
             .child(div().flex().flex_none().items_center().gap(px(8.)).mt(px(6.)).px(px(10.)).py(px(8.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
                 .child(toggle("ms-boots", boots, "Movement Speed Boots", on(move |v, _, cx: &mut App| p3.filter.update(cx, |f, cx| f.edit(cx, |c| c.presets.ms_boots.on = v)))))
                 .child(info("ms-info", "Magic and rare boots with Runner's or better, with a border and a sound.")))

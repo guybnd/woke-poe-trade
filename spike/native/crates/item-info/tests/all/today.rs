@@ -56,7 +56,7 @@ fn run(game: Game, name: &str) {
                 assert_eq!(of("search-similar"), Press::Similar(n.name.clone()));
                 assert_eq!(in_quotes(&n.name), t["similar"].as_str().unwrap());
                 for (target, s) in [("open-wiki", Site::Wiki), ("open-poedb", Site::Poedb), ("open-craft-of-exile", Site::Coe)] { assert_eq!(of(target), Press::Page(n.clone(), s)) }
-                assert_eq!(press::of(press::CARD, text, Some(&data), poe2, true) == Press::Map, card.unrated, "Map mods has the maps");
+                assert_eq!(press::of(press::CARD, text, Some(&data), poe2, true) == Press::Map, card.unrated, "Map Mods has the maps");
             } else {
                 assert!(matches!(of(press::CARD), Press::No(_)) && matches!(of("search-similar"), Press::No(_)));
                 assert_eq!(matches!(of("open-wiki"), Press::Page(..)), g["plate"].is_object(), "{text}");

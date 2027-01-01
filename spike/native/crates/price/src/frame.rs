@@ -65,7 +65,7 @@ pub enum Bit { Text(&'static str), Key(&'static str), Accent(&'static str), Dim(
 impl Stop {
     pub const ALL: [Stop; 3] = [Stop::Mods, Stop::Ninja, Stop::Listings];
     pub fn title(self) -> &'static str {
-        match self { Stop::Mods => "Mod rows", Stop::Ninja => "poe.ninja price", Stop::Listings => "Listings" }
+        match self { Stop::Mods => "Mod Rows", Stop::Ninja => "poe.ninja price", Stop::Listings => "Listings" }
     }
     /// Its card stands over what it points at, not under.
     pub fn above(self) -> bool { self == Stop::Listings }

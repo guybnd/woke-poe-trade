@@ -197,7 +197,7 @@ impl ShareBox {
     }
     /// A file window; the shared filters in the app's own folder where there is none.
     fn open_file(&mut self, cx: &mut Context<Self>) {
-        let asked = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Open a shared loot filter".into()) });
+        let asked = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Open a Shared Loot Filter".into()) });
         cx.spawn(async move |this, cx| {
             let path = match asked.await { Ok(Ok(Some(p))) => p.into_iter().next(), Ok(Ok(None)) => None, _ => { let _ = this.update(cx, |b, cx| b.pick_file(cx)); None } };
             let Some(path) = path.filter(|p| woke_made_up::may(p)) else { return };
@@ -217,7 +217,7 @@ impl ShareBox {
         names.sort();
         let (this, popups, names) = (cx.entity(), self.p.popups.clone(), Arc::new(names));
         self.p.popups.update(cx, |p, cx| p.toggle("share-files", self.files.under(), cx, move |_, _| {
-            let mut out = vec![Entry::Head(if names.is_empty() { format!("No shared filters in {}", dir.display()) } else { "Open a shared loot filter".into() }.into())];
+            let mut out = vec![Entry::Head(if names.is_empty() { format!("No shared filters in {}", dir.display()) } else { "Open a Shared Loot Filter".into() }.into())];
             out.extend(names.iter().map(|n| {
                 let (this, path) = (this.clone(), dir.join(n));
                 item(n.clone(), on(move |(), _: &mut Window, cx: &mut App| {
@@ -231,7 +231,7 @@ impl ShareBox {
     fn draw(&self, o: &Open, cx: &mut Context<Self>) -> AnyElement {
         let f = self.p.filter.read(cx);
         let name = f.profile_name(f.profiles.active());
-        let (title, says) = if o.import { ("Import a shared filter".to_string(), "Paste a code from another Woke player, or open their file. Nothing changes until you pick where it goes.") }
+        let (title, says) = if o.import { ("Import a Shared Filter".to_string(), "Paste a code from another Woke player, or open their file. Nothing changes until you pick where it goes.") }
             else { (format!("Share “{name}”"), "Your whole filter as a code or file other Woke players can import. Folders, hotkeys and prices stay out.") };
         let head = div().flex().items_center().gap(px(8.)).child(div().text_color(DIM).child(icon(if o.import { '\u{f56f}' } else { '\u{f1e0}' }, SM))).child(woke_ui::parts::carved::head(title).flex_shrink(1.).min_w_0()).child(info("share-info", says)).child(div().flex_1())
             .child(icon_button("share-close", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| this.close(cx))));
@@ -241,9 +241,9 @@ impl ShareBox {
             let blank = o.field.read(cx).text().trim().is_empty();
             let row = div().flex().items_center().gap(px(8.)).child(well(true).flex().items_center().flex_1().min_w_0().h(woke_ui::look::tall(24.)).px(px(7.)).child(div().flex_1().min_w_0().overflow_hidden().child(o.field.clone())))
                 .child(button("read").when(blank, |d| d.opacity(0.5).cursor_default()).child("Read").on_click(cx.listener(|this, _, _, cx| this.read(cx))))
-                .child(ghost("open-file").relative().child(self.files.mark()).child(icon('\u{f07c}', XS)).child("Open file…").on_click(cx.listener(|this, _, _, cx| this.open_file(cx))));
+                .child(ghost("open-file").relative().child(self.files.mark()).child(icon('\u{f07c}', XS)).child("Open File…").on_click(cx.listener(|this, _, _, cx| this.open_file(cx))));
             let what = o.code.as_ref().map(|s| {
-                let mut says = s.name.as_ref().map_or("A shared filter".to_string(), |n| format!("Profile “{n}”"));
+                let mut says = s.name.as_ref().map_or("A Shared Filter".to_string(), |n| format!("Profile “{n}”"));
                 if none { says += ". It holds nothing this version can read." }
                 else if !whole(s) { says += &format!(". This older code holds only part of a filter: {}. A new profile gets defaults for the rest; “{name}” keeps its own.", held(s)) }
                 div().body(XS).text_color(DIM).child(says)
@@ -253,13 +253,13 @@ impl ShareBox {
         let warn = (!o.missing.is_empty()).then(|| div().body(XS).text_color(WARN).child(missing_line(&o.missing)));
         let foot = if !o.import {
             Some(div().flex().flex_wrap().items_center().gap(px(8.))
-                .child(button("copy").child(icon(if o.copied > 0 { '\u{f00c}' } else { '\u{f0c5}' }, XS)).child(div().pl(px(5.)).child(if o.copied > 0 { "Copied" } else { "Copy code" })).on_click(cx.listener(|this, _, _, cx| this.copy(cx))))
-                .child(button("save-file").child(icon('\u{f0c7}', XS)).child(div().pl(px(5.)).child("Save file…")).on_click(cx.listener(|this, _, _, cx| this.save_code(cx))))
+                .child(button("copy").child(icon(if o.copied > 0 { '\u{f00c}' } else { '\u{f0c5}' }, XS)).child(div().pl(px(5.)).child(if o.copied > 0 { "Copied" } else { "Copy Code" })).on_click(cx.listener(|this, _, _, cx| this.copy(cx))))
+                .child(button("save-file").child(icon('\u{f0c7}', XS)).child(div().pl(px(5.)).child("Save File…")).on_click(cx.listener(|this, _, _, cx| this.save_code(cx))))
                 .child(ghost("save-filter").child(icon('\u{f56e}', XS)).child("Save .filter…").tooltip(tip("The finished .filter as it is now, for players without Woke. Its prices stay as they are today, and it doesn't follow your later changes.")).on_click(cx.listener(|this, _, _, cx| this.save_filter(cx))))
                 .children(o.size.map(|n| div().num(XS).text_color(FAINT).child(format!("{:.1} KB", n as f64 / 1024.)))))
         } else {
             o.code.is_some().then(|| div().flex().flex_wrap().items_center().gap(px(8.))
-                .child(button("as-new").when(none, |d| d.opacity(0.5).cursor_default()).child("As a new profile").on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(true, cx) })))
+                .child(button("as-new").when(none, |d| d.opacity(0.5).cursor_default()).child("As a New Profile").on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(true, cx) })))
                 .child(button("into").when(none, |d| d.opacity(0.5).cursor_default()).child(format!("Into “{name}”")).tooltip(tip(o.code.as_ref().filter(|s| !whole(s)).map_or(format!("Replaces everything in {name}. Undo works."), |s| format!("Replaces only what the code holds: {}. Undo works.", held(s))))).on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(false, cx) }))))
         };
         div().placed("share-box").occlude().flex().flex_col().gap(px(8.)).w(px(544.)).px(px(10.)).py(px(8.)).bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(3.)).body(SM).text_color(FG)

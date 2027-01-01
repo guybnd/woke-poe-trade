@@ -45,7 +45,7 @@ pub fn draw(v: &NetWorthWindow, ui: &Ui, o: &OpenRun, s: &Summary, w: &mut Windo
     let mut parts = parts.into_iter().map(|p| p.w(px(each)).flex_none());
     let mut lines = vec![];
     while parts.len() > 0 { lines.push(div().flex().gap(px(GAP)).children(parts.by_ref().take(n))) }
-    let mut look = panel("summary-tips", "Worth a look", None, None);
+    let mut look = panel("summary-tips", "Worth a Look", None, None);
     for t in &s.tips { look = look.child(div().body(SM).child(bold(&format!("**{}.** {}", t.lead, t.text)))) }
     if s.tips.is_empty() { look = look.child(small_words("Nothing stood out.")) }
     let more = link("summary-details", ACCENT).body(SM).self_start().child("See every item in and out").on_click(ui.click(|v, _, _| v.runs.details()));
@@ -58,7 +58,7 @@ fn against(ui: &Ui, o: &OpenRun, s: &Summary) -> Stateful<Div> {
     let title = format!("Vs your {name} runs");
     let Some(u) = &s.usual else { return panel("summary-vs", title, None, None).child(small_words(format!("Your first {name} run. The next one with this name is compared to it."))) };
     let unit = unit_of(t.maps, t.fights);
-    let rows = [(format!("Per {unit}"), t.per_map, u.per_map, false), ("Per hour".into(), o.per_hour, u.per_hour, false), (format!("Cost a {unit}"), t.cost_per_map, u.cost_per_map, true)];
+    let rows = [(format!("Per {unit}"), t.per_map, u.per_map, false), ("Per Hour".into(), o.per_hour, u.per_hour, false), (format!("Cost a {unit}"), t.cost_per_map, u.cost_per_map, true)];
     let mut all = vec![];
     for (label, me, usual, lower) in rows {
         let (Some(me), Some(usual)) = (me, usual) else { continue };
@@ -85,7 +85,7 @@ fn against_text(me: f64, usual: f64, lower: bool, money: impl Fn(f64) -> String)
 
 fn drops(v: &NetWorthWindow, ui: &Ui, o: &OpenRun, s: &Summary, wide: f32, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Stateful<Div> {
     let info = woke_ui::parts::bits::info("drops-info", DROPS_HELP);
-    let p = panel("summary-drops", "Best drops", Some(info.into_any_element()), None);
+    let p = panel("summary-drops", "Best Drops", Some(info.into_any_element()), None);
     // Its frame and the room in it.
     let room = wide - 18.;
     let n = (((room + 4.) / (152. + 4.)) as usize).max(1);
@@ -158,7 +158,7 @@ fn mechanic(label: &str) -> Option<AnyElement> {
     })
 }
 fn maps(s: &Summary) -> Stateful<Div> {
-    let p = panel("summary-maps", "Map times", None, s.average.map(|a| format!("avg {} · {}", clock(a), words::many(s.deaths as usize, "death", "deaths"))));
+    let p = panel("summary-maps", "Map Times", None, s.average.map(|a| format!("avg {} · {}", clock(a), words::many(s.deaths as usize, "death", "deaths"))));
     if s.maps.is_empty() { return p.child(small_words("No map times: Client.txt didn't cover this run.")) }
     const HIGH: f32 = 64.;
     let met: Vec<Vec<AnyElement>> = s.maps.iter().map(|m| m.npcs.iter().filter_map(|n| mechanic(n)).collect()).collect();
@@ -184,7 +184,7 @@ fn maps(s: &Summary) -> Stateful<Div> {
 }
 
 fn spent(ui: &Ui, o: &OpenRun, s: &Summary) -> Stateful<Div> {
-    let p = panel("summary-spent", "Spent and kept", None, None);
+    let p = panel("summary-spent", "Spent and Kept", None, None);
     if s.spent <= 0. { return p.child(small_words("Nothing spent that the stash or your kit shows.")) }
     let profit = o.totals.profit;
     let (red, green) = (dim(DOWN, 0.7), dim(UP, 0.7));

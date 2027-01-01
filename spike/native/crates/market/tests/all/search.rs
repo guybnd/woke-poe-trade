@@ -39,10 +39,10 @@ fn as_today() {
         // Today's card measured moves in chaos when the exalt has no price from yesterday, and called them exalts: left out here.
         let list = &prices.list;
         if list.exalt.is_some() && list.items.iter().find(|i| i.key() == ("Currency", "Exalted Orb", "")).is_none_or(|i| i.d1.is_none()) {
-            want[0]["sections"].as_array_mut().unwrap().retain(|s| s["label"] != "Moved most today");
+            want[0]["sections"].as_array_mut().unwrap().retain(|s| s["label"] != "Moved Most Today");
             left_out += 1;
         }
-        movers += usize::from(cards[0].sections.iter().any(|s| s.label.as_deref() == Some("Moved most today")));
+        movers += usize::from(cards[0].sections.iter().any(|s| s.label.as_deref() == Some("Moved Most Today")));
         same(&format!("case {n}"), serde_json::to_value(&cards).unwrap(), &want);
         // PoE 1's search has no such card, and a tool that's off says nothing.
         assert!(ask("movers", false, &prices, &data, Some(&c["tool"])).is_empty() && ask("movers", true, &prices, &data, None).is_empty());

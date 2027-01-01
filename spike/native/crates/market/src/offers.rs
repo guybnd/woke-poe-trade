@@ -77,7 +77,7 @@ impl Offers for MarketCard {
         let card = Card::new("poe2-market", "Tools", "Market", sub, "fas fa-chart-line")
             .section(if watched.is_empty() { Section::line("Nothing watched yet. Star an item in Market, or Watch it from any item tooltip.") } else { Section::rows(watched) }.label("Watchlist"));
         let moved: Vec<Row> = moved(list).into_iter().map(|(i, by)| row(&i.kind, &i.name, &i.variant).note(browse::percent(by * 100.)).value(worth(i.chaos, list))).collect();
-        let card = if moved.is_empty() { card } else { card.section(Section::rows(moved).label("Moved most today")) };
+        let card = if moved.is_empty() { card } else { card.section(Section::rows(moved).label("Moved Most Today")) };
         let card = match (list.exalt, list.divine) { (Some(e), Some(d)) => card.section(Section::line(format!("Divine {} ex · poe.ninja", js::num(js::round(d / e))))), _ => card };
         vec![card.actions([Action::tool("Open Market", KIND)])]
     }

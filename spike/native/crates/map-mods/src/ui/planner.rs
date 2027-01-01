@@ -53,7 +53,7 @@ impl MapModsWindow {
     }
     fn plan_list(&self, n: &Now, p: &Arc<Planned>, w: &Window) -> AnyElement {
         let goals: Vec<(Goal, Pic)> = match p.goal { Goal::One(_) => plan::Goal::ALL.iter().map(|g| (Goal::One(*g), bonus_pic(g.bonus()))).collect(), Goal::Two(_) => plan2::GOALS.iter().map(|g| (Goal::Two(*g), reward_pic(*g))).collect() };
-        let chips = div().flex().flex_wrap().items_center().gap(px(4.)).child(div().mr(px(4.)).body(SM).text_color(DIM).child("I want")).children(goals.into_iter().map(|(g, pic)| {
+        let chips = div().flex().flex_wrap().items_center().gap(px(4.)).child(div().mr(px(4.)).body(SM).text_color(DIM).child("I Want")).children(goals.into_iter().map(|(g, pic)| {
             let tell = n.tell.clone();
             chip_button(SharedString::from(format!("goal-{}", goal_words(g))), g == p.goal).child(pic.draw(15.)).child(goal_words(g)).on_click(move |_, _, _| tell(Do::PlanGoal(g)))
         }));
@@ -129,21 +129,21 @@ impl MapModsWindow {
         let count = |id: &'static str, now: usize, most: usize, what: Count| { let tell = n.tell.clone(); choose(id, &now, (0..=most).map(|i| (i, i.to_string().into())).collect(), &self.at.popups, on(move |i: usize, _: &mut Window, _: &mut App| tell(Do::PlanCount(what, i as f64)))) };
         let mut boxed = |id: &'static str, now: f64, none: &'static str, unit: &'static str, what: Count| { let tell = n.tell.clone(); number_or_none(id, Some(now).filter(|v| *v > 0.), none, unit, 80., on(move |v: Option<f64>, _: &mut Window, _: &mut App| tell(Do::PlanCount(what, v.unwrap_or(0.)))), w, cx) };
         let total = match p.goal { Goal::One(g) => Some(format!("Map total {}", g.bonus().label().to_lowercase())), Goal::Two(g) => Some(format!("Waystone {}", g.word().to_lowercase())) };
-        let need = part(true).child(group(format!("A {noun} must have")))
-            .child(line().child("At least").child(count("need", p.counts.need, 6, Count::Need).tooltip(tip("How many of the selected mods"))).child(format!("of the {} selected mods", p.ticked.len())))
+        let need = part(true).child(group(format!("A {noun} Must Have")))
+            .child(line().child("At Least").child(count("need", p.counts.need, 6, Count::Need).tooltip(tip("How many of the selected mods"))).child(format!("of the {} selected mods", p.ticked.len())))
             .child(line().child(least("of them prefixes")).child(count("prefixes", p.counts.pre, 3, Count::Pre).tooltip(tip(format!("Selected prefixes a {noun} needs")))).child(least("suffixes")).child(count("suffixes", p.counts.suf, 3, Count::Suf).tooltip(tip(format!("Selected suffixes a {noun} needs")))))
             .children(total.map(|t| line().child(least(t)).child(boxed("total", p.total, "–", "%", Count::Total))))
             .when(two, |d| d.child(line().child(least("Tier")).child(boxed("tier", p.tier, "any", "", Count::Tier)).child(div().text_color(FAINT).child("trade search"))));
         let off = p.ticked.is_empty() || p.problem.is_some();
         let tell = n.tell.clone();
         let note = p.problem.clone().or_else(|| match &p.no_stat[..] { [] => None, all => Some(format!("The trade site has no filter for {}: it counts the rest.", if let [one] = all { one.clone() } else { format!("{} of the selected mods", all.len()) })) });
-        let trade = part(false).child(group("Trade search")).child(hint(format!("{}.", asked(p)))).children(note.map(|t| div().id("trade-note").body(SM).text_color(WARN).child(t).when(p.no_stat.len() > 1, |d| d.tooltip(tip(p.no_stat.join(", "))))))
-            .child(small("search-trade", Some('\u{f35d}'), "Search trade", off).w_full().justify_start().when(!off, |d| d.on_click(move |_, _, _| tell(Do::Trade))));
+        let trade = part(false).child(group("Trade Search")).child(hint(format!("{}.", asked(p)))).children(note.map(|t| div().id("trade-note").body(SM).text_color(WARN).child(t).when(p.no_stat.len() > 1, |d| d.tooltip(tip(p.no_stat.join(", "))))))
+            .child(small("search-trade", Some('\u{f35d}'), "Search Trade", off).w_full().justify_start().when(!off, |d| d.on_click(move |_, _, _| tell(Do::Trade))));
         let s = &p.search;
         let about = (!two && s.usable()).then(|| if s.least > 3 {
             format!("Most mods are searched by {} or more characters, so few random map names match. Selecting more mods shortens it.", s.least)
         } else { "Each mod is searched by a short piece of its text, which can match a rare map's name. Fewer mods make it longer.".into() });
-        let stash = part(false).child(div().flex().items_center().gap(px(8.)).child(group("Stash search").flex_1()).children(about.map(|t| info("about-search", &t))));
+        let stash = part(false).child(div().flex().items_center().gap(px(8.)).child(group("Stash Search").flex_1()).children(about.map(|t| info("about-search", &t))));
         let stash = if s.too_long {
             stash.child(hint(format!("{} of {} is too long for the stash search box. Select fewer mods or use the trade search.", p.counts.need, p.ticked.len())))
         } else {
@@ -152,7 +152,7 @@ impl MapModsWindow {
             stash.child(woke_ui::text_input::well(false).px(px(8.)).py(px(6.)).child(code(&s.text, s.problem.as_deref().unwrap_or("No mods selected"))))
                 .when(!s.is_empty(), |d| d.child(div().flex().items_center().gap(px(8.)).num(XS).text_color(DIM).child(meter(s.len() as f32 / MAX_SEARCH as f32, 4., UP)).child(format!("{} / {MAX_SEARCH}", s.len()))))
                 .child(div().flex().items_center().gap(px(8.)).child(small("copy", Some(if self.copied.is_some() { '\u{f00c}' } else { '\u{f0c5}' }), "Copy", off).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.copy(&copy, cx)))))
-                    .child(small("paste", Some('\u{f002}'), "Paste in stash", off).tooltip(tip("Type it into the open stash's search box")).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Paste(paste.clone()))))))
+                    .child(small("paste", Some('\u{f002}'), "Paste in Stash", off).tooltip(tip("Type it into the open stash's search box")).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Paste(paste.clone()))))))
         };
         div().flex().flex_col().child(need).child(trade).child(stash).into_any_element()
     }

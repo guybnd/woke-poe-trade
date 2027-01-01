@@ -99,7 +99,7 @@ impl Overlay {
         let update = n.update.as_ref().filter(|u| n.hidden_update.as_ref() != Some(&u.version)).map(|u| {
             let version = u.version.clone();
             pill("notice-update", '\u{f0aa}', ACCENT, format!("Update {version} ready, installs {}", u.when).into())
-                .child(button("restart-now").child("Restart now").on_click(cx.listener(|this, _, _, cx| if !crate::updates::install_now() { this.end(true, cx) })))
+                .child(button("restart-now").child("Restart Now").on_click(cx.listener(|this, _, _, cx| if !crate::updates::install_now() { this.end(true, cx) })))
                 .child(div().placed("hide-update").p(px(4.)).cursor_pointer().text_color(DIM).hover(|d| d.text_color(FG)).tooltip(tip("Hide")).child(icon('\u{f00d}', SM))
                     .on_click(cx.listener(move |this, _, _, cx| { this.notices.hidden_update = Some(version.clone()); cx.notify() })))
         });
@@ -114,13 +114,13 @@ impl Overlay {
         let takeover = n.takeover.as_ref().map(|p| {
             let text = if p.partly { "Some of your old settings didn't come over" } else { "Your old settings didn't come over" };
             pill("notice-takeover", '\u{f06a}', DOWN, text.into()).tooltip(tip(p.why.clone()))
-                .child(button("takeover-again").child("Try again").tooltip(tip("Restarts the app and copies them once more. What you set here since is kept in a folder beside it.")).on_click(cx.listener(|this, _, _, cx| { takeover::ask(&crate::paths::kept()); this.end(true, cx) })))
+                .child(button("takeover-again").child("Try Again").tooltip(tip("Restarts the app and copies them once more. What you set here since is kept in a folder beside it.")).on_click(cx.listener(|this, _, _, cx| { takeover::ask(&crate::paths::kept()); this.end(true, cx) })))
                 .child(button("takeover-dismiss").child("Dismiss").tooltip(tip("The menu of the icon by the clock still has it")).on_click(cx.listener(|this, _, _, cx| { takeover::close(&crate::paths::kept()); this.notices.takeover = None; cx.notify() })))
         });
         let joined = n.joined.as_ref().map(|n| {
             let folder = n.folder.clone();
             pill("notice-joined", '\u{f05a}', ACCENT, n.short.clone().into()).tooltip(tip(n.long.clone()))
-                .child(button("joined-folder").child("Old settings").tooltip(tip("Opens the folder with your settings as they were here before")).on_click(cx.listener(move |this, _, _, _| if let Err(e) = woke_pages::desk::Desk::open_folder(&woke_pages::desk::Windows, &folder) { this.say(e) })))
+                .child(button("joined-folder").child("Old Settings").tooltip(tip("Opens the folder with your settings as they were here before")).on_click(cx.listener(move |this, _, _, _| if let Err(e) = woke_pages::desk::Desk::open_folder(&woke_pages::desk::Windows, &folder) { this.say(e) })))
                 .child(button("joined-dismiss").child("Dismiss").on_click(cx.listener(|this, _, _, cx| { woke_setup::catch_up::close_note(&crate::paths::kept()); this.notices.joined = None; cx.notify() })))
         });
         if update.is_none() && config.is_none() && crash.is_none() && takeover.is_none() && joined.is_none() { return None }

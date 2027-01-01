@@ -17,7 +17,7 @@ use woke_search_rows::{Cell, CellItem, Row, SortBy, Table, TableRow};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind { Keystone, Notable, Ascendancy, ClusterKeystone, Cluster }
 impl Kind {
-    fn label(self) -> &'static str { match self { Kind::Keystone => "Keystone", Kind::Notable => "Notable", Kind::Ascendancy => "Ascendancy notable", Kind::ClusterKeystone => "Cluster jewel keystone", Kind::Cluster => "Cluster jewel notable" } }
+    fn label(self) -> &'static str { match self { Kind::Keystone => "Keystone", Kind::Notable => "Notable", Kind::Ascendancy => "Ascendancy Notable", Kind::ClusterKeystone => "Cluster Jewel Keystone", Kind::Cluster => "Cluster Jewel Notable" } }
 }
 #[derive(Debug)]
 pub struct Passive {
@@ -173,18 +173,18 @@ fn cost(oils: &[String], cx: &Cx) -> Option<f64> { oils.iter().try_fold(0., |sum
 fn card(p: &Passive, tree: &Tree, cx: &Cx, line: Option<&str>) -> Card {
     let kind = match &p.owner {
         Some(o) => format!("{o} {}", if p.kind == Kind::Keystone { "keystone" } else { "notable" }),
-        None if p.anoint_only => "Anoint-only notable".into(),
+        None if p.anoint_only => "Anoint-only Notable".into(),
         None => p.kind.label().into(),
     };
     let gives = tree.gives.get(&p.name).filter(|_| p.kind == Kind::Keystone);
     let site = if cx.poe2 { "poe2db" } else { "poedb" };
     Card { not_item: Some("a passive skill, though an item may share its name".into()), ..Card::new(
-        format!("passive:{}:{}", p.kind.label(), p.key.as_ref().unwrap_or(&p.name)), "Passive tree", &p.name,
+        format!("passive:{}:{}", p.kind.label(), p.key.as_ref().unwrap_or(&p.name)), "Passive Tree", &p.name,
         line.map_or(kind.clone(), |l| format!("{kind} · {l}")), if p.kind == Kind::Keystone { "fas fa-dharmachakra" } else { "fas fa-circle-nodes" }) }
         .section(Section::text(if p.lines.is_empty() { vec!["No stats in the tree data.".into()] } else { p.lines.clone() }).label(kind))
         .sections((!p.oils.is_empty()).then(|| anoint(&p.oils, cx)))
-        .sections(gives.map(|g| Section::rows(g.iter().map(|n| Row::new(n).item(n).chaos(cx.price(n)).bulk()).collect()).label("Uniques that grant it")))
-        .action(Action::copy("Copy name", &p.name)).action(Action::url(site, db_page(cx.poe2, &p.name)))
+        .sections(gives.map(|g| Section::rows(g.iter().map(|n| Row::new(n).item(n).chaos(cx.price(n)).bulk()).collect()).label("Uniques That Grant It")))
+        .action(Action::copy("Copy Name", &p.name)).action(Action::url(site, db_page(cx.poe2, &p.name)))
 }
 
 /// Names first, then what they do: "onslaught" lists those that give it.
@@ -248,10 +248,10 @@ fn list(w: &World, q: &str) -> Option<Card> {
 /// How each game says it.
 struct Anoints { id: &'static str, group: &'static str, ask: fn(&str) -> bool, filler: fn(&str) -> bool, short: fn(&str) -> String, name: &'static str, sub: &'static str, oils: &'static str, hint: &'static str, unpriced: &'static str, stash: &'static str }
 const OILS: Anoints = Anoints {
-    id: "anoint", group: "Amulet anoints",
+    id: "anoint", group: "Amulet Anoints",
     ask: |w| re!(r"^(?:anoints?|anointed|anointing|anointments?)$").is_match(w), filler: |w| re!(r"^(?:amulets?|oils?|notables?)$").is_match(w),
     short: |o| o.strip_suffix(" Oil").unwrap_or(o).into(),
-    name: "Anoints: cheapest amulet anoints", sub: "three oils each", oils: "Oils",
+    name: "Anoints: Cheapest Amulet Anoints", sub: "three oils each", oils: "Oils",
     hint: "Add a word for what you want (\"anoint life\", \"anoint crit\") to list the notables that do it. Costs are poe.ninja's oil prices added up.",
     unpriced: "poe.ninja has no oil prices for this league yet.", stash: "Oil",
 };
@@ -263,7 +263,7 @@ const EMOTIONS: Anoints = Anoints {
         let grade = [m.get(1), m.get(2)].into_iter().flatten().map(|g| g.as_str().trim()).collect::<Vec<_>>().join(" ");
         if grade.is_empty() { m[3].into() } else { format!("{} ({grade})", &m[3]) }
     }),
-    name: "Instilling: cheapest anoints", sub: "three Distilled Emotions each", oils: "Distilled Emotions",
+    name: "Instilling: Cheapest Anoints", sub: "three Distilled Emotions each", oils: "Distilled Emotions",
     hint: "Add a word for what you want (\"anoint life\", \"instill fire\") to list the notables that do it.",
     unpriced: "poe.ninja has no emotion prices for this league yet.", stash: "Liquid",
 };
@@ -396,8 +396,8 @@ pub fn rings(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     hits.sort_by_key(|h| (h.0, h.1.text.encode_utf16().count()));
     hits.into_iter().take(MOST).map(|(_, r)| {
         let short: Vec<&str> = r.oils.iter().map(|o| o.strip_suffix(" Oil").unwrap_or(o)).collect();
-        Card::new(format!("ring-anoint:{}:{}", r.oils.join("+"), r.text), "Ring anoints", &r.text, format!("Blight ring anoint · {}", short.join(" + ")), "fas fa-ring")
-            .section(Section::text(vec![r.text.clone(), "Cassia anoints a ring with two oils. Works on your Blight towers.".into()]).label("Ring anoint"))
+        Card::new(format!("ring-anoint:{}:{}", r.oils.join("+"), r.text), "Ring Anoints", &r.text, format!("Blight ring anoint · {}", short.join(" + ")), "fas fa-ring")
+            .section(Section::text(vec![r.text.clone(), "Cassia anoints a ring with two oils. Works on your Blight towers.".into()]).label("Ring Anoint"))
             .section(anoint(&r.oils, &ask.cx)).action(Action::url("poedb", "https://poedb.tw/us/Anoint#AnointRings"))
     }).collect()
 }

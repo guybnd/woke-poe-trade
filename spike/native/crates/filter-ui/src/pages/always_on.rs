@@ -26,7 +26,7 @@ const STEPS: [Choice<u8>; 6] = {
     [Choice { ink: DIM, ..s(0, '\u{f070}') }, s(1, '\u{f111}'), s(2, '\u{f111}'), s(3, '\u{f111}'), s(4, '\u{f111}'), s(5, '\u{f111}')]
 };
 fn reason(r: Reason) -> (char, &'static str) {
-    match r { Reason::Default => ('\u{f08d}', "Default"), Reason::Mine => ('\u{f007}', "You set it"), Reason::Floor => ('\u{f3bf}', "Floor"), Reason::Steps => ('\u{f1de}', "Custom steps") }
+    match r { Reason::Default => ('\u{f08d}', "Default"), Reason::Mine => ('\u{f007}', "You set it"), Reason::Floor => ('\u{f3bf}', "Floor"), Reason::Steps => ('\u{f1de}', "Custom Steps") }
 }
 
 pub fn view(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyView { let p = p.clone(); cx.new(|cx| Always::new(p, window, cx)).into() }
@@ -46,7 +46,7 @@ impl Always {
     fn new(p: PageCx, window: &mut Window, cx: &mut Context<Self>) -> Always {
         cx.observe(&p.filter, |this, _, cx| this.heard(cx)).detach();
         cx.observe(&p.nav, |this, _, cx| this.heard(cx)).detach();
-        let find = cx.new(|cx| Field::new("Search this list", window, cx));
+        let find = cx.new(|cx| Field::new("Search This List", window, cx));
         let heard = cx.subscribe(&find, |_, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) { cx.notify() });
         let mut out = Always { p, stamp: None, lists: Arc::default(), hidden: false, only: false, find, open: None, _heard: heard };
         out.read(cx);
@@ -78,7 +78,7 @@ impl Always {
                 _ => {}
             }
             if !out.is_empty() && (l.open || l.mine()) { out.push(Entry::Line) }
-            if l.open { let l = l.clone(); out.push(item("Open its page", act(Box::new(move |t, cx| t.go(&l, cx)))).sign('\u{f35d}').into()) }
+            if l.open { let l = l.clone(); out.push(item("Open Its Page", act(Box::new(move |t, cx| t.go(&l, cx)))).sign('\u{f35d}').into()) }
             if l.mine() { let l = l.clone(); out.push(item("Reset", act(Box::new(move |t, cx| t.edit(cx, |c| always::reset(c, &l))))).sign('\u{f0e2}').into()) }
             menu(&pop, out)
         }));

@@ -34,7 +34,7 @@ fn asked_again_the_first_answer_shows(game: Game, name: &str, cx: &mut TestAppCo
     let (site, asked) = slow();
     let mut o = quick(game, name, site, cx);
     o.step("search");
-    o.until("Try again", |p, _| p.can_ask_again());
+    o.until("Try Again", |p, _| p.can_ask_again());
     assert_eq!(asked.lock().unwrap().len(), 1, "it asks once by itself");
     o.panel.update(o.cx, |p, cx| p.ask_again(cx));
     o.until("the second request", |_, _| asked.lock().unwrap().len() == 2);

@@ -198,11 +198,11 @@ impl Host for BuildsWindow {
             inside,
             under: vec![under],
             on_hover: vec![
-                small("pin", '\u{f08d}', if pinned { "Unpin" } else { "Pin to top" }, "P", pinned).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.feature.act(Do::Pin(to.clone())) })).into_any_element(),
+                small("pin", '\u{f08d}', if pinned { "Unpin" } else { "Pin to Top" }, "P", pinned).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.feature.act(Do::Pin(to.clone())) })).into_any_element(),
                 small("rename", '\u{f304}', "Rename", "F2", false).on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename)) })).into_any_element(),
                 small("remove", '\u{f1f8}', "Remove", "Del", false).on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.done(vec![Change::Remove(vec![id])], w, cx) })).into_any_element(),
             ],
-            always: vec![icon_button("use", '\u{f058}', if used { "In use" } else { "Use build" }).when(used, |d| d.text_color(ACCENT))
+            always: vec![icon_button("use", '\u{f058}', if used { "In use" } else { "Use Build" }).when(used, |d| d.text_color(ACCENT))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if !used { this.feature.act(Do::Use(rel.clone())) } })).into_any_element()],
             active: s.picked_build().is_some_and(|p| p.id == id),
             ..Line::default()
@@ -224,9 +224,9 @@ impl Host for BuildsWindow {
         let (used, pinned, open) = (s.active() == Some(&rel), s.pinned(&rel), s.picked_build().is_some_and(|p| p.id == id));
         let act = |what: Do| move |this: &mut Self, _: &mut Window, _: &mut Context<Self>| this.feature.act(what.clone());
         vec![
-            self.says(if open { "Hide details" } else { "Show details" }, '\u{f05a}', cx, move |this, _, _| this.toggle(id)).keys("Enter").into(),
-            self.says(if used { "In use" } else { "Use build" }, '\u{f058}', cx, act(Do::Use(rel.clone()))).off(used).into(),
-            self.says(if pinned { "Unpin" } else { "Pin to top" }, '\u{f08d}', cx, act(Do::Pin(rel.clone()))).keys("P").into(),
+            self.says(if open { "Hide details" } else { "Show Details" }, '\u{f05a}', cx, move |this, _, _| this.toggle(id)).keys("Enter").into(),
+            self.says(if used { "In use" } else { "Use Build" }, '\u{f058}', cx, act(Do::Use(rel.clone()))).off(used).into(),
+            self.says(if pinned { "Unpin" } else { "Pin to Top" }, '\u{f08d}', cx, act(Do::Pin(rel.clone()))).keys("P").into(),
             self.says("Rename", '\u{f304}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename))).keys("F2").into(),
             self.says("Duplicate", '\u{f24d}', cx, act(Do::Copy(rel))).into(),
             self.says("Move to folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
@@ -246,7 +246,7 @@ impl Host for BuildsWindow {
 
 impl Body for BuildsWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "PoB builds", picture: Some("/images/wisdom.png"), width: 320., tall: Tall::Fits(0.7), least: (280., 220.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "PoB Builds", picture: Some("/images/wisdom.png"), width: 320., tall: Tall::Fits(0.7), least: (280., 220.) } }
     fn first(poe2: bool) -> Value {
         let mut v = json!({ "wmTitle": "PoB builds", "wmFlags": ["invisible-on-blur"], "anchor": { "pos": "tl", "x": 10, "y": 12 }, "buildsDir": "", "pobExe": "", "pinned": [], "activeBuild": null, "followChars": {}, "followOff": [], "loadouts": {} });
         // Whose fields those are: without it they are PoE 1's.
@@ -256,8 +256,8 @@ impl Body for BuildsWindow {
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let (own, loading, some) = self.state().map_or((false, false, false), |s| (s.own_order(), s.loading, !s.builds.is_empty()));
         let feature = self.feature.clone();
-        let sorts = icon_button("sort", '\u{f160}', format!("Sort: {}", if own { "My order" } else { "Latest save first" })).when(own, |d| d.text_color(ACCENT)).relative().child(self.sort.mark())
-            .on_click(opener(&self.sort, &self.at.popups, "sorts".into(), move |popups| menu(popups, [("Latest save first", false), ("My order", true)].into_iter().map(|(words, v)| {
+        let sorts = icon_button("sort", '\u{f160}', format!("Sort: {}", if own { "My Order" } else { "Latest Save First" })).when(own, |d| d.text_color(ACCENT)).relative().child(self.sort.mark())
+            .on_click(opener(&self.sort, &self.at.popups, "sorts".into(), move |popups| menu(popups, [("Latest Save First", false), ("My Order", true)].into_iter().map(|(words, v)| {
                 let feature = feature.clone();
                 item(words, on(move |(), _: &mut Window, _: &mut App| if v != own { feature.act(Do::OwnOrder(v)) })).checked(v == own).into()
             }).collect())));
@@ -391,7 +391,7 @@ impl Render for BuildsWindow {
         else if !s.builds.is_empty() { Some(no_match(&typed, None, { let f = self.filter.clone(); on(move |(), _, cx: &mut App| f.update(cx, |f, cx| f.set("", cx))) })) }
         else {
             let text = format!("No builds in {}. Save one in Path of Building, or import a build link with the button above.", if s.dir.is_empty() { "the builds folder" } else { &s.dir });
-            Some(empty_with(Some(sign('\u{f07c}')), text, vec![button("import-first").child("Import a build").on_click(cx.listener(|this, _, w, cx| this.import_box(true, w, cx))).into_any_element()]))
+            Some(empty_with(Some(sign('\u{f07c}')), text, vec![button("import-first").child("Import a Build").on_click(cx.listener(|this, _, w, cx| this.import_box(true, w, cx))).into_any_element()]))
         };
         root.child(div().placed("list").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).child(list).children(rest))
     }

@@ -211,7 +211,7 @@ impl Host for AtlasWindow {
         if s.library.is_dirty(x) { inside.push(div().placed("dirty").flex_none().size(px(7.)).rounded_full().bg(ACCENT).tooltip(tip("Unsaved tree changes: open the tree to save or discard")).into_any_element()) }
         inside.push(div().placed("name").relative().min_w_0().truncate().children(word(|| name.clone())).child(name.clone()).tooltip(tip(name)).into_any_element());
         if let Some((e, c)) = s.earned.get(&x.name).and_then(|e| Some((e, e.per_hour?))) {
-            inside.push(div().placed("earned").ml_auto().flex().flex_none().items_center().text_color(if c >= 0. { UP } else { DOWN }).child(price(c, &s.rates, SM)).child(div().body(SM).text_color(FAINT).child("/h")).tooltip(tip(format!("Net worth: {} of this name", plural(e.runs as usize, "run")))).into_any_element())
+            inside.push(div().placed("earned").ml_auto().flex().flex_none().items_center().text_color(if c >= 0. { UP } else { DOWN }).child(price(c, &s.rates, SM)).child(div().body(SM).text_color(FAINT).child("/h")).tooltip(tip(format!("Net Worth: {} of this name", plural(e.runs as usize, "run")))).into_any_element())
         }
         let small = |id: &'static str, c: char, says: &'static str, key: &'static str| bare_icon(id, c).tooltip(tip_acts(says, vec![], Some(key.into())));
         Line {
@@ -219,10 +219,10 @@ impl Host for AtlasWindow {
             under: vec![self.under(x, &s)],
             on_hover: vec![
                 small("rename", '\u{f304}', "Rename", "F2").on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename)) })).into_any_element(),
-                small("copy", '\u{f14d}', "Copy strategy code", "Ctrl + C").on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.copy(&[id], "", "Strategy code copied", cx) })).into_any_element(),
+                small("copy", '\u{f14d}', "Copy Strategy Code", "Ctrl + C").on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.copy(&[id], "", "Strategy code copied", cx) })).into_any_element(),
                 small("remove", '\u{f1f8}', "Remove", "Del").on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.done(vec![Change::Remove(vec![id])], w, cx) })).into_any_element(),
             ],
-            always: vec![icon_button("open", '\u{f054}', if lit { "Open" } else { "Open its tree" }).when(lit, |d| d.text_color(ACCENT)).on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.done(vec![Change::Select(Some(id))], w, cx) })).into_any_element()],
+            always: vec![icon_button("open", '\u{f054}', if lit { "Open" } else { "Open Its Tree" }).when(lit, |d| d.text_color(ACCENT)).on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.done(vec![Change::Select(Some(id))], w, cx) })).into_any_element()],
             active: lit, ..Line::default()
         }
     }
@@ -231,7 +231,7 @@ impl Host for AtlasWindow {
             let (n, copies, gone) = (group.len(), group.clone(), group);
             return vec![
                 self.says(format!("Move {n} to folder"), '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit_group(l, id))).into(),
-                self.says("Copy strategy code", '\u{f14d}', cx, move |this, _, cx| this.copy(&copies, "", "Strategy code copied", cx)).keys("Ctrl + C").into(),
+                self.says("Copy Strategy Code", '\u{f14d}', cx, move |this, _, cx| this.copy(&copies, "", "Strategy code copied", cx)).keys("Ctrl + C").into(),
                 Entry::Line,
                 self.says(format!("Remove {n} strategies"), '\u{f1f8}', cx, move |this, w, cx| this.done(vec![Change::Remove(gone.clone())], w, cx)).keys("Del").ink(DOWN).into(),
             ]
@@ -240,7 +240,7 @@ impl Host for AtlasWindow {
             self.says("Rename", '\u{f304}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename))).keys("F2").into(),
             self.says("Move to folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
             self.says("Duplicate", '\u{f24d}', cx, move |this, _, _| this.feature.act(Do::Duplicate(id))).into(),
-            self.says("Copy strategy code", '\u{f14d}', cx, move |this, _, cx| this.copy(&[id], "", "Strategy code copied", cx)).keys("Ctrl + C").into(),
+            self.says("Copy Strategy Code", '\u{f14d}', cx, move |this, _, cx| this.copy(&[id], "", "Strategy code copied", cx)).keys("Ctrl + C").into(),
             Entry::Line,
             self.says("Remove", '\u{f1f8}', cx, move |this, w, cx| this.done(vec![Change::Remove(vec![id])], w, cx)).keys("Del").ink(DOWN).into(),
         ]
@@ -248,7 +248,7 @@ impl Host for AtlasWindow {
     fn folder_menu(&mut self, path: &str, cx: &mut Context<Self>) -> Vec<Entry> {
         let inside: Vec<i64> = self.state().map_or(vec![], |s| s.library.all.iter().filter(|x| is_under(&clean(&x.folder), path)).map(|x| x.id).collect());
         let (here, base, gone, none) = (path.to_string(), path.to_string(), path.to_string(), inside.is_empty());
-        let new = self.says("New strategy here", '+', cx, move |this, _, _| this.feature.act(Do::New(here.clone())));
+        let new = self.says("New Strategy Here", '+', cx, move |this, _, _| this.feature.act(Do::New(here.clone())));
         let code = self.says("Copy folder code", '\u{f14d}', cx, move |this, _, cx| this.copy(&inside, &base, "Folder code copied", cx)).off(none);
         let remove = self.says("Remove folder", '\u{f1f8}', cx, move |this, _, _| this.feature.act(Do::RemoveFolder(gone.clone()))).ink(DOWN);
         saved_tree::folder_menu(path, vec![new.into(), code.into()], Some(remove.into()), false, cx)
@@ -257,7 +257,7 @@ impl Host for AtlasWindow {
 
 impl Body for AtlasWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Atlas strategies", picture: Some("/images/art/atlas-maps-wheel.png"), width: 352., tall: Tall::Fits(0.7), least: (300., 220.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Atlas Strategies", picture: Some("/images/art/atlas-maps-wheel.png"), width: 352., tall: Tall::Fits(0.7), least: (300., 220.) } }
     fn first(_: bool) -> Value { first() }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let Some(s) = self.state() else { return Head::default() };
@@ -266,8 +266,8 @@ impl Body for AtlasWindow {
             updated: s.prices_at.map(|t| (t as i64, Age { fresh: 60, old: 360 })),
             keys: saved_tree::KEYS.into_iter().chain([("/", "Filter")]).collect(),
             buttons: vec![
-                icon_button("new", '+', "New strategy").on_click(cx.listener(move |this, _, _, _| feature.act(Do::New(this.new_in())))).into_any_element(),
-                icon_button("new-folder", '\u{f65e}', "New folder").on_click(cx.listener(|this, _, w, cx| { this.went_on(); let to = this.new_in(); saved_tree::act(this, w, cx, |t, l| t.new_folder(l, &to)); cx.notify() })).into_any_element(),
+                icon_button("new", '+', "New Strategy").on_click(cx.listener(move |this, _, _, _| feature.act(Do::New(this.new_in())))).into_any_element(),
+                icon_button("new-folder", '\u{f65e}', "New Folder").on_click(cx.listener(|this, _, w, cx| { this.went_on(); let to = this.new_in(); saved_tree::act(this, w, cx, |t, l| t.new_folder(l, &to)); cx.notify() })).into_any_element(),
                 icon_button("import", '\u{f56f}', "Import a tree link, guide text or strategy code").when(self.import.is_some(), |d| d.text_color(ACCENT)).on_click(cx.listener(|this, _, w, cx| this.import_box(this.import.is_none(), w, cx))).into_any_element(),
                 saved_tree::sorter(&self.sort, &self.at.popups, &Sort::ALL, s.library.sort, move |to| sorts.act(Do::Edit(Edit::Sort(to)))).into_any_element(),
             ], ..Head::default()
@@ -344,7 +344,7 @@ impl Render for AtlasWindow {
         let nothing = if !self.saved.is_empty() { None } else if s.library.is_empty() {
             let feature = self.feature.clone();
             Some(empty_with(Some(picture("maps/normal.png", 32.)), "No strategies yet", vec![
-                tree::primary("empty-new").gap(px(5.)).child(icon('+', XS)).child("New strategy").on_click(move |_, _, _| feature.act(Do::New(String::new()))).into_any_element(),
+                tree::primary("empty-new").gap(px(5.)).child(icon('+', XS)).child("New Strategy").on_click(move |_, _, _| feature.act(Do::New(String::new()))).into_any_element(),
                 button("empty-import").reach().gap(px(5.)).child(icon('\u{f56f}', XS)).child("Import").on_click(cx.listener(|this, _, w, cx| this.import_box(true, w, cx))).into_any_element(),
             ]))
         } else {

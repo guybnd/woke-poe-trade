@@ -263,7 +263,7 @@ pub struct Key {
 impl Key {
     /// Its tooltip: what it is, what it does and why it's marked.
     pub fn says(&self) -> String {
-        let name = self.rune_id.as_deref().and_then(by_id).map_or("Unknown rune".into(), |r| format!("{}: {}", r.name, r.effect));
+        let name = self.rune_id.as_deref().and_then(by_id).map_or("Unknown Rune".into(), |r| format!("{}: {}", r.name, r.effect));
         let what = match self.mark { Mark::Carried => "carried already", _ if self.top_pick => "best pick here", Mark::Valuable => "worth carrying", Mark::New => "new" };
         let more = if self.rune_id.is_none() && !self.top_pick { "\nNot named yet: name it in the Expedition Solver panel" } else { "" };
         format!("{name} ({what}, weight {}){more}", self.weight)

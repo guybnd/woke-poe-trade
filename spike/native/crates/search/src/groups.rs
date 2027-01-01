@@ -13,43 +13,45 @@ impl Mode {
 }
 /// Rows a folded group shows.
 pub const CAP: usize = 3;
-pub const MODS: &str = "Uniques with this mod";
-pub const WEB: &str = "Search the web";
-pub const CLOSEST: &str = "Closest name";
+pub const MODS: &str = "Uniques with This Mod";
+pub const WEB: &str = "Search the Web";
+pub const CLOSEST: &str = "Closest Name";
 
 /// The groups a game's search can show, in the order they come, with what some
 /// need to be told.
 pub fn all(poe2: bool) -> &'static [(&'static str, &'static str)] { if poe2 { &POE2 } else { &POE1 } }
 const POE1: [(&str, &str); 41] = [
-    (MODS, "type part of a mod, Foulborn and Vestigial too"), ("Other items", "items with no price"), ("Keywords", "a tooltip keyword, and what mentions it"),
-    ("Tools", ""), ("Bosses", ""), ("Where it drops", ""), ("Countdowns", ""), ("Div card sets", ""), ("Div cards by map", ""), ("Vendor recipes", ""), ("Flips", ""),
-    ("Atlas", ""), ("Valdo map", "price check by reward"), ("Where to get gems", ""), ("Vaal it?", ""), ("Passive tree", ""), ("Amulet anoints", "oil cost, cheapest first"),
-    ("Ring anoints", ""), ("Megalomaniac", ""), ("Forbidden pairs", ""), ("Watcher's Eye mods", ""), ("Pantheon", ""), ("Zones", ""), ("Quest items", ""),
-    ("Your saved items", ""), ("Your sales", ""), ("Crafting bench", ""), ("Harvest crafts", ""), ("Blood Altar", ""), ("Betrayal", ""), ("Viscera", "Wickerman"),
-    ("Uniques", ""), ("Bases", ""), ("Mods", ""), ("Gems", ""), ("Passives", ""), ("Trade", ""), ("Do it now", ""), ("Settings", ""), (WEB, "poewiki and poedb"), ("Your build", "")];
+    (MODS, "type part of a mod, Foulborn and Vestigial too"), ("Other Items", "items with no price"), ("Keywords", "a tooltip keyword, and what mentions it"),
+    ("Tools", ""), ("Bosses", ""), ("Where It Drops", ""), ("Countdowns", ""), ("Div Card Sets", ""), ("Div Cards by Map", ""), ("Vendor Recipes", ""), ("Flips", ""),
+    ("Atlas", ""), ("Valdo Map", "price check by reward"), ("Where to Get Gems", ""), ("Vaal It?", ""), ("Passive Tree", ""), ("Amulet Anoints", "oil cost, cheapest first"),
+    ("Ring Anoints", ""), ("Megalomaniac", ""), ("Forbidden Pairs", ""), ("Watcher's Eye Mods", ""), ("Pantheon", ""), ("Zones", ""), ("Quest Items", ""),
+    ("Your Saved Items", ""), ("Your Sales", ""), ("Crafting Bench", ""), ("Harvest Crafts", ""), ("Blood Altar", ""), ("Betrayal", ""), ("Viscera", "Wickerman"),
+    ("Uniques", ""), ("Bases", ""), ("Mods", ""), ("Gems", ""), ("Passives", ""), ("Trade", ""), ("Do It Now", ""), ("Settings", ""), (WEB, "poewiki and poedb"), ("Your Build", "")];
 const POE2: [(&str, &str); 49] = [
-    ("Uniques", ""), ("Base types", ""), ("Gems", ""), ("Waystones", ""), ("Runes and soul cores", ""), ("Omens", ""), ("Currency", ""), ("More items", ""),
-    ("Where to get gems", ""), (MODS, "type part of a mod"), (RUNE_MODS, "type part of a mod"), ("Mod tiers", ""), ("Tools", ""), ("Currency Exchange", ""), ("Atlas", ""),
-    ("Maps", ""), ("Uncut gems", ""), ("Countdowns", ""), ("Vendor recipes", ""), ("Omen guide", ""), ("Essences", ""), ("Vaal Orb outcomes", ""), ("Socketables", ""),
-    ("Your sales", ""), ("Juice", ""), ("Deaths", ""), ("Bases", ""), ("Mods", ""), ("Trade", ""), ("Items", "charms and flasks"), ("Trials", ""),
+    ("Uniques", ""), ("Base Types", ""), ("Gems", ""), ("Waystones", ""), ("Runes and Soul Cores", ""), ("Omens", ""), ("Currency", ""), ("More Items", ""),
+    ("Where to Get Gems", ""), (MODS, "type part of a mod"), (RUNE_MODS, "type part of a mod"), ("Mod Tiers", ""), ("Tools", ""), ("Currency Exchange", ""), ("Atlas", ""),
+    ("Maps", ""), ("Uncut Gems", ""), ("Countdowns", ""), ("Vendor Recipes", ""), ("Omen Guide", ""), ("Essences", ""), ("Vaal Orb Outcomes", ""), ("Socketables", ""),
+    ("Your Sales", ""), ("Juice", ""), ("Deaths", ""), ("Bases", ""), ("Mods", ""), ("Trade", ""), ("Items", "charms and flasks"), ("Trials", ""),
     ("Unidentified", "what an unidentified unique can be"), ("Instilling", "emotion cost, cheapest first"), ("Keywords", "a tooltip keyword, and what mentions it"),
-    ("Quest items", ""), ("Passives", ""), ("Passive tree", ""), ("Megalomaniac", ""), ("Mageblood lookup", ""), ("Campaign zones", ""), ("Run timer", ""), ("Loot filter", ""),
-    ("Bosses", ""), ("Where it drops", ""), ("Your build", ""), ("Your saved items", ""), ("Do it now", ""), ("Settings", ""), (WEB, "poe2wiki and poe2db")];
+    ("Quest Items", ""), ("Passives", ""), ("Passive Tree", ""), ("Megalomaniac", ""), ("Mageblood Lookup", ""), ("Campaign Zones", ""), ("Run Timer", ""), ("Loot Filter", ""),
+    ("Bosses", ""), ("Where It Drops", ""), ("Your Build", ""), ("Your Saved Items", ""), ("Do It Now", ""), ("Settings", ""), (WEB, "poe2wiki and poe2db")];
 /// A rune's or soul core's mod had the words typed.
-pub const RUNE_MODS: &str = "Runes and cores with this mod";
+pub const RUNE_MODS: &str = "Runes and Cores with This Mod";
 /// PoE 2's groups of items.
-pub const POE2_ITEMS: [&str; 9] = ["Uniques", "Base types", "Gems", "Waystones", "Runes and soul cores", "Omens", "Currency", "More items", RUNE_MODS];
+pub const POE2_ITEMS: [&str; 9] = ["Uniques", "Base Types", "Gems", "Waystones", "Runes and Soul Cores", "Omens", "Currency", "More Items", RUNE_MODS];
 
 /// Always in full: what was searched for, and the empty box's lists.
-fn is_locked(label: &str) -> bool { matches!(label, "Answer" | CLOSEST | "Prices" | "Recent" | "Saved" | "Things to try") || ["Uniques on ", "Lineage gems, top "].iter().any(|l| label.starts_with(l)) }
-/// `picks`: the settings' own, by the group's name.
+fn is_locked(label: &str) -> bool { matches!(label, "Answer" | CLOSEST | "Prices" | "Recent" | "Saved" | "Things to Try") || ["Uniques on ", "Lineage Gems, Top "].iter().any(|l| label.starts_with(l)) }
+/// `picks`: the settings' own, by the group's name, in whatever capitals it had when it was set.
 pub fn mode(label: &str, picks: &Value) -> Mode {
     if is_locked(label) { return Mode::Open }
-    Mode::ALL.into_iter().find(|m| picks[label] == m.id()).unwrap_or(Mode::Folded)
+    let set = picks.as_object().and_then(|p| p.iter().find(|(k, _)| k.eq_ignore_ascii_case(label))).map_or(&Value::Null, |p| p.1);
+    Mode::ALL.into_iter().find(|m| *set == m.id()).unwrap_or(Mode::Folded)
 }
 /// `picks` with one group set; only what differs from folded is kept.
 pub fn with_mode(picks: &Value, label: &str, mode: Mode) -> Value {
     let mut out = picks.as_object().cloned().unwrap_or_default();
+    out.retain(|k, _| k == label || !k.eq_ignore_ascii_case(label));
     if mode == Mode::Folded { out.shift_remove(label); } else { out.insert(label.into(), mode.id().into()); }
     Value::Object(out)
 }
@@ -93,9 +95,9 @@ impl Chip {
         match label {
             "Answer" | "Prices" | MODS => Chip::Prices,
             _ if label.starts_with("Uniques on ") => Chip::Prices,
-            "Other items" | CLOSEST => Chip::Items,
+            "Other Items" | CLOSEST => Chip::Items,
             _ if poe2 && POE2_ITEMS.contains(&label) => Chip::Items,
-            "Tools" | "Do it now" => Chip::Tools,
+            "Tools" | "Do It Now" => Chip::Tools,
             "Settings" => Chip::Settings,
             WEB => Chip::Web,
             _ => Chip::Facts,

@@ -69,7 +69,7 @@ fn faint(text: impl Into<SharedString>) -> Div { div().body(SM).text_color(FAINT
 impl Loadout {
     pub fn new(feature: Handle<Atlas>, id: i64, popups: Entity<Popups>, art: Arc<Kept>, w: &mut Window, cx: &mut Context<Self>) -> Loadout {
         woke_window::follow(&feature, cx);
-        let query = cx.new(|cx| Field::new("Find a stat", w, cx));
+        let query = cx.new(|cx| Field::new("Find a Stat", w, cx));
         cx.subscribe(&query, |this: &mut Self, _, e, cx| if matches!(e, FieldEvent::Changed) { this.off(cx); cx.notify() }).detach();
         cx.on_release(|this, cx| this.icons.let_go(cx)).detach();
         Loadout { feature, id, popups, art, editing: false, picking: None, adding: None, compare: None, query, copied: None, tree: None, icons: Cut::default(), over: None, scroll: ScrollHandle::new() }
@@ -114,7 +114,7 @@ impl Loadout {
     }
     fn add_box(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.adding.take().is_some() { return cx.notify() }
-        let (name, text) = (cx.new(|cx| Field::new("Name, e.g. Map mods", w, cx)), cx.new(|cx| Field::new("\"!ref|mana|ele\"", w, cx)));
+        let (name, text) = (cx.new(|cx| Field::new("Name, e.g. Map Mods", w, cx)), cx.new(|cx| Field::new("\"!ref|mana|ele\"", w, cx)));
         cx.subscribe(&text, |this: &mut Self, _, e, cx| match e { FieldEvent::Submit => this.add_regex(cx), FieldEvent::Changed => cx.notify(), _ => {} }).detach();
         w.focus(&gpui::Focusable::focus_handle(name.read(cx), cx), cx);
         self.adding = Some((name, text));
@@ -137,7 +137,7 @@ impl Loadout {
         let (cap, one) = cap(t.of.as_deref(), &t.taken);
         let slots = if one { 1 } else { SLOTS };
         let right = div().ml_auto().spaced(0.).text_color(DIM);
-        let mut out = div().flex().flex_col().flex_none().gap(px(3.)).child(heading("Threads per map").child(if one { right.id("one-type").child(format!("One type, up to {cap}")).tooltip(tip("Unwavering Vision: one type, up to 10")) } else { right.num(MD).id("slots").child(format!("{} of {slots}", of.threads.len())).tooltip(tip("Thread types in the map device")) }));
+        let mut out = div().flex().flex_col().flex_none().gap(px(3.)).child(heading("Threads per Map").child(if one { right.id("one-type").child(format!("One type, up to {cap}")).tooltip(tip("Unwavering Vision: one type, up to 10")) } else { right.num(MD).id("slots").child(format!("{} of {slots}", of.threads.len())).tooltip(tip("Thread types in the map device")) }));
         let slot = || div().flex().flex_none().items_center().gap(px(7.)).min_h(px(34.)).px(px(6.)).py(px(3.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2);
         for (i, x) in of.threads.iter().enumerate() {
             let with = |f: &dyn Fn(&mut Thread)| { let mut all = of.threads.clone(); f(&mut all[i]); Do::Edit(Edit::Of(of.id, Set::Threads(all))) };
@@ -152,9 +152,9 @@ impl Loadout {
                 .child(div().placed("type").flex_none().rounded(px(2.)).border_1().border_color(if picking { ACCENT } else { gpui::rgba(0).into() }).cursor_pointer().reach_row().hover(|s| s.border_color(ACCENT)).child(edged(&x.kind, 26.)).tooltip(tip("Pick another type")).on_click(cx.listener(move |this, _, _, cx| { this.picking = (this.picking != Some(i)).then_some(i); cx.notify() })))
                 .child(names(div().placed("thread").relative().flex_1().min_w_0().truncate().children(word(|| name.clone())).child(name), named, &self.popups, Vec::new))
                 .child(div().id("count").flex().flex_none().items_center().border_1().border_color(LINE_STRONG).rounded(px(2.)).on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = woke_ui::text_input::wheel::notch(wheel, e, cx) { feature.act(if up { more.clone() } else { fewer.clone() }) })
-                    .child(step("fewer", '\u{f068}', "One fewer", x.count.saturating_sub(1)))
+                    .child(step("fewer", '\u{f068}', "One Fewer", x.count.saturating_sub(1)))
                     .child(div().min_w(px(22.)).border_l_1().border_r_1().border_color(LINE).text_center().num(MD).font_weight(FontWeight::SEMIBOLD).text_color(if x.count > cap { DOWN } else { FG }).child(x.count.to_string()))
-                    .child(step("more", '+', "One more", x.count + 1)))
+                    .child(step("more", '+', "One More", x.count + 1)))
                 .child(div().id("cost").flex().flex_none().justify_end().min_w(px(56.)).map(|d| match cost { Some(c) => d.child(price(c, &s.rates, MD)), None => d.num(MD).text_color(FAINT).child("—").tooltip(tip(NO_PRICE)) }))
                 .child(div().placed("drop").flex_none().flex().items_center().justify_center().size(px(20.)).rounded(px(2.)).text_color(DIM).cursor_pointer().reach_in(group).hover(|s| s.text_color(FG)).child(icon('\u{f00d}', XS)).tooltip(tip("Take this slot out")).on_click(cx.listener(move |this, _, _, cx| { this.picking = None; this.feature.act(Do::DropThread(this.id, i)); cx.notify() }))));
             if picking { out = out.child(self.types(of, i, cx)) }
@@ -183,7 +183,7 @@ impl Loadout {
     }
     fn currency(&self, s: &Shown, of: &Strategy, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let total = map_cost(of, s).map(|c| div().id("map-cost").ml_auto().child(price(c, &s.rates, SM).text_color(ACCENT)).tooltip(tip("What a map costs: its Threads and currency")));
-        let out = div().flex().flex_col().flex_none().gap(px(3.)).child(heading("Currency per map").children(total));
+        let out = div().flex().flex_col().flex_none().gap(px(3.)).child(heading("Currency per Map").children(total));
         if self.editing { return out.child(self.lines("costs", &of.costs, "One per line: 1x Orb of Alchemy, 1x Vaal Orb…", Set::Costs, w, cx)) }
         let lines = cost_lines(&of.costs, s);
         if lines.is_empty() { return out.child(div().placed("no-costs").text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("No map costs yet").on_click(cx.listener(|this, _, _, cx| { this.editing = true; cx.notify() }))) }
@@ -203,21 +203,21 @@ impl Loadout {
         // Too wide for the heading's line, all of it goes under that.
         let mut right = div().ml_auto().flex().flex_none().max_w_full().flex_wrap().justify_end().items_center().gap(px(4.));
         right = match s.earned.get(&of.name).filter(|e| e.per_hour.is_some() || e.per_map.is_some()) {
-            Some(e) => right.children(e.per_hour.map(|c| small("per-hour", "Per hour".into()).child(price(c, &s.rates, MD).text_color(if c >= 0. { UP } else { DOWN })).child(slash("/h".into()))))
+            Some(e) => right.children(e.per_hour.map(|c| small("per-hour", "Per Hour".into()).child(price(c, &s.rates, MD).text_color(if c >= 0. { UP } else { DOWN })).child(slash("/h".into()))))
                 .children(e.per_map.map(|c| small("per-run", format!("Per {}", unit(e.maps, e.fights))).child(price(c, &s.rates, MD)).child(slash(format!("/{}", unit(e.maps, e.fights))))))
-                .child(small("run-count", format!("From {} Net worth {} named \"{}\"", e.runs, if e.runs == 1 { "run" } else { "runs" }, of.shown())).child(div().num(MD).child(counted(e.maps, e.fights))))
-                .children(s.worth_on.then(|| div().placed("runs").flex_none().rounded(px(2.)).cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).child(art(&Named::new("Mirror of Kalandra"), 16., '\u{f24e}')).tooltip(tip("Open Net worth's runs (By strategy groups them by name)")).on_click(act(&self.feature, Do::ShowRuns)))),
-            None => right.child(small("no-runs", "No runs yet".into()).child(slash("– /h".into()))).child(info("results-info", &format!("Net worth runs named **{}** show here: per hour, per map and how many maps. Name a run as the strategy when you start it.", of.shown()))),
+                .child(small("run-count", format!("From {} Net Worth {} named \"{}\"", e.runs, if e.runs == 1 { "run" } else { "runs" }, of.shown())).child(div().num(MD).child(counted(e.maps, e.fights))))
+                .children(s.worth_on.then(|| div().placed("runs").flex_none().rounded(px(2.)).cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).child(art(&Named::new("Mirror of Kalandra"), 16., '\u{f24e}')).tooltip(tip("Open Net Worth's runs (By strategy groups them by name)")).on_click(act(&self.feature, Do::ShowRuns)))),
+            None => right.child(small("no-runs", "No runs yet".into()).child(slash("– /h".into()))).child(info("results-info", &format!("Net Worth runs named **{}** show here: per hour, per map and how many maps. Name a run as the strategy when you start it.", of.shown()))),
         };
-        heading("Your results").placed("results").map(|d| div().flex().flex_none().child(d.w_full().flex_wrap().child(right)))
+        heading("Your Results").placed("results").map(|d| div().flex().flex_none().child(d.w_full().flex_wrap().child(right)))
     }
     fn regexes(&self, s: &Shown, of: &Strategy, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let folder = of.regexes.split('/').collect::<Vec<_>>().join(" › ");
         let right = div().ml_auto().flex().min_w_0().items_center().gap(px(4.));
         let right = if s.regexes_on {
-            right.child(chip_button("regex-folder", false).max_w(px(176.)).child(icon('\u{f07c}', XS)).child(div().min_w_0().truncate().child(folder.clone())).tooltip(tip(format!("Open {folder} in the Regex library"))).on_click(act(&self.feature, Do::ShowRegexes(of.id))))
-                .child(icon_button("add-regex", '+', "Add a regex").on_click(cx.listener(|this, _, w, cx| this.add_box(w, cx))))
-        } else { right.child(button("library-on").reach().h(tall(22.)).child("Turn on Regex library").tooltip(tip("Keeps this strategy's regexes in the Regex library, under its own folder")).on_click(act(&self.feature, Do::RegexLibrary))) };
+            right.child(chip_button("regex-folder", false).max_w(px(176.)).child(icon('\u{f07c}', XS)).child(div().min_w_0().truncate().child(folder.clone())).tooltip(tip(format!("Open {folder} in the Regex Library"))).on_click(act(&self.feature, Do::ShowRegexes(of.id))))
+                .child(icon_button("add-regex", '+', "Add a Regex").on_click(cx.listener(|this, _, w, cx| this.add_box(w, cx))))
+        } else { right.child(button("library-on").reach().h(tall(22.)).child("Turn On Regex Library").tooltip(tip("Keeps this strategy's regexes in the Regex Library, under its own folder")).on_click(act(&self.feature, Do::RegexLibrary))) };
         let all = s.regexes_of(of.id);
         let mut out = div().flex().flex_col().flex_none().gap(px(3.)).child(heading("Regex").child(right)).children(all.iter().enumerate().map(|(i, r)| self.regex(i, r, cx)));
         if let Some((name, text)) = &self.adding {
@@ -243,7 +243,7 @@ impl Loadout {
             let find = text.clone();
             open_menu("atlas-regex", vec![
                 item("Copy", on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.copy(text.clone(), &text, cx)); })).sign('\u{f0c5}').into(),
-                item("Search with it", on(move |(), _: &mut Window, _: &mut App| f.act(Do::Search(find.clone())))).sign('\u{f002}').into(), Entry::Line,
+                item("Search with It", on(move |(), _: &mut Window, _: &mut App| f.act(Do::Search(find.clone())))).sign('\u{f002}').into(), Entry::Line,
                 item("Remove", on(move |(), _: &mut Window, _: &mut App| g.act(Do::RemoveRegex(of.clone())))).sign('\u{f1f8}').ink(DOWN).into(),
             ], e.position, &this.popups, cx)
         })).into_any_element()
@@ -252,9 +252,9 @@ impl Loadout {
         let folded = s.library.totals_folded;
         let fold = act(&self.feature, Do::Edit(Edit::FoldTotals(!folded)));
         let count = (t.of.is_some() && t.error.is_none() && !t.url.is_empty()).then(|| div().ml_auto().num(MD).text_color(DIM).child(format!("{} points · {} notables", t.taken.len(), t.notables)));
-        let mut out = div().flex().flex_col().flex_none().gap(px(3.)).child(div().placed("totals-fold").folds(!folded).flex().items_center().gap(px(6.)).pt(px(8.)).pb(px(2.)).label(MD).spaced(0.08).text_color(FAINT).cursor_pointer().reach_row().hover(|s| s.text_color(FG)).child(icon(if folded { '\u{f054}' } else { '\u{f078}' }, px(9.))).child("Tree totals").children(count).tooltip(tip("What the taken passives add up to")).on_click(fold));
+        let mut out = div().flex().flex_col().flex_none().gap(px(3.)).child(div().placed("totals-fold").folds(!folded).flex().items_center().gap(px(6.)).pt(px(8.)).pb(px(2.)).label(MD).spaced(0.08).text_color(FAINT).cursor_pointer().reach_row().hover(|s| s.text_color(FG)).child(icon(if folded { '\u{f054}' } else { '\u{f078}' }, px(9.))).child("Tree Totals").children(count).tooltip(tip("What the taken passives add up to")).on_click(fold));
         if t.url.is_empty() {
-            out = out.child(div().flex().flex_wrap().text_color(FAINT).child("Nothing taken yet.\u{a0}").child(div().placed("open-tree").text_color(ACCENT).cursor_pointer().reach().hover(|s| s.text_color(GOLD_HI)).child("Open the tree").on_click(cx.listener(|_, _, _, cx| cx.emit(Did::Tree(true))))).child("\u{a0}and click passives,").child("or paste a link:"))
+            out = out.child(div().flex().flex_wrap().text_color(FAINT).child("Nothing taken yet.\u{a0}").child(div().placed("open-tree").text_color(ACCENT).cursor_pointer().reach().hover(|s| s.text_color(GOLD_HI)).child("Open the Tree").on_click(cx.listener(|_, _, _, cx| cx.emit(Did::Tree(true))))).child("\u{a0}and click passives,").child("or paste a link:"))
         }
         if self.editing || t.url.is_empty() {
             let (feature, id) = (self.feature.clone(), self.id);
@@ -279,7 +279,7 @@ impl Loadout {
         let all = std::iter::once((None, "Choose a strategy…".into())).chain(others.iter().map(|o| (Some(o.id), o.shown().to_string().into()))).collect();
         let now = self.compare.filter(|id| others.iter().any(|o| o.id == *id));
         let me = cx.weak_entity();
-        let out = div().flex().flex_col().flex_none().gap(px(3.)).child(heading("Compare with")).child(choose("atlas-compare", &now, all, &self.popups, on(move |v: Option<i64>, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.compare = v; this.off(cx); cx.notify() }); })).w_full());
+        let out = div().flex().flex_col().flex_none().gap(px(3.)).child(heading("Compare With")).child(choose("atlas-compare", &now, all, &self.popups, on(move |v: Option<i64>, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.compare = v; this.off(cx); cx.notify() }); })).w_full());
         let Some(other) = now.and_then(|id| s.library.get(id)) else { return Some(out) };
         let theirs = match decode(&other.tree) { Ok(t) => t.nodes, Err(e) => return Some(out.child(div().text_color(DOWN).child(e))) };
         let (add, gone) = diff(&t.taken, &theirs);
@@ -326,14 +326,14 @@ impl Render for Loadout {
         let t = self.read(&url, s.tree.as_ref(), cx);
         let mut out = out.child(self.head(&s, &of, !s.library.tree_hidden, cx));
         if let Some(e) = &t.error { out = out.child(banner(Tone::Error, format!("This atlas tree link can't be read: {e}"), vec![]).placed("bad-link")) }
-        else if let Some(e) = s.no_tree.as_ref().filter(|_| s.tree.is_none()) { out = out.child(banner(Tone::Error, format!("Atlas tree data didn't load: {e}"), vec![button("data-again").reach().child("Try again").on_click(act(&self.feature, Do::Need { again: true })).into_any_element()]).placed("no-data")) }
+        else if let Some(e) = s.no_tree.as_ref().filter(|_| s.tree.is_none()) { out = out.child(banner(Tone::Error, format!("Atlas tree data didn't load: {e}"), vec![button("data-again").reach().child("Try Again").on_click(act(&self.feature, Do::Need { again: true })).into_any_element()]).placed("no-data")) }
         let mut page = div().placed("loadout-rows").flex().flex_col().flex_auto().min_h_0().gap(px(1.)).px(px(12.)).pb(px(10.)).overflow_y_scroll().track_scroll(&self.scroll);
         if self.editing {
             let (feature, id) = (self.feature.clone(), self.id);
-            page = page.child(heading("Name")).child(whole_box(format!("atlas-name-{id}"), &of.name, "Strategy name", 344., on(move |n: String, _: &mut Window, _: &mut App| feature.act(Do::Edit(Edit::Of(id, Set::Name(n))))), w, cx).w_full().flex_none())
+            page = page.child(heading("Name")).child(whole_box(format!("atlas-name-{id}"), &of.name, "Strategy Name", 344., on(move |n: String, _: &mut Window, _: &mut App| feature.act(Do::Edit(Edit::Of(id, Set::Name(n))))), w, cx).w_full().flex_none())
         }
         page = page.child(self.threads(&s, &of, &t, cx)).child(self.currency(&s, &of, w, cx)).child(self.results(&s, &of)).child(self.regexes(&s, &of, w, cx));
-        for (title, id, now, like, set, ink) in [("Map device and crafting", "device", &of.device, "Scour, alch, reroll on the regex…", Set::Device as fn(String) -> Set, FG), ("Notes", "notes", &of.notes, "Notes", Set::Notes, DIM)] {
+        for (title, id, now, like, set, ink) in [("Map Device and Crafting", "device", &of.device, "Scour, alch, reroll on the regex…", Set::Device as fn(String) -> Set, FG), ("Notes", "notes", &of.notes, "Notes", Set::Notes, DIM)] {
             if self.editing { page = page.child(heading(title)).child(div().flex_none().child(self.lines(id, now, like, set, w, cx))) } else if !trim(now).is_empty() { page = page.child(heading(title)).child(div().placed(id).flex_none().text_color(ink).child(now.clone())) }
         }
         page = page.child(self.totals(&s, &of, &t, w, cx));

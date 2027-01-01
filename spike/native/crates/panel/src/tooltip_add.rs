@@ -54,7 +54,7 @@ impl Panel {
     /// Opens it on the suggestions, or for a group on the item's own lines.
     pub(crate) fn open_adding(&mut self, group: u32, w: &mut Window, cx: &mut Context<Self>) {
         let first = add::groups_of(&self.preset().filters)[0].id;
-        let hint = if self.data.is_poe2() && !self.is_map() && self.tablet_tip().is_none() { "Find a mod, rune or soul core" } else { "Find a mod" };
+        let hint = if self.data.is_poe2() && !self.is_map() && self.tablet_tip().is_none() { "Find a mod, rune or soul core" } else { "Find a Mod" };
         let field = cx.new(|cx| Field::new(hint, w, cx));
         let events = cx.subscribe_in(&field, w, |this: &mut Panel, _, e: &FieldEvent, w, cx| match e {
             FieldEvent::Changed => this.typed_mod(cx),
@@ -373,7 +373,7 @@ impl Panel {
         let room = wide - 130.;
         let mut lines: Vec<AnyElement> = vec![];
         if ask.cat == Cat::Own {
-            lines.push(heading("On this item", true));
+            lines.push(heading("On This Item", true));
             lines.extend(own.into_iter().map(|(id, words, on)| self.own_line(id, words, on, room, cx)));
         }
         let mut at = 0;

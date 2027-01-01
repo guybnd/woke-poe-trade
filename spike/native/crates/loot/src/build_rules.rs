@@ -52,7 +52,7 @@ pub fn blocks(cx: &Ctx, b: &BuildInput, on: &Switches) -> Vec<Block> {
     let name = b.build_name.replace(['\r', '\n'], " ");
     let mut put = |tier: &str, label: &str, visibility, conds: Vec<Cond>, actions| {
         let comment = Str::from(format!("$type->{TYPE} $tier->{tier} woke: {label} (build: {name})"));
-        out.push(Block { section: l!("Your build"), ..Block::made(visibility, comment, TYPE, Str::from(tier), conds, actions) });
+        out.push(Block { section: l!("Your Build"), ..Block::made(visibility, comment, TYPE, Str::from(tier), conds, actions) });
     };
     let levelling = cond!("AreaLevel", "<", if poe2 { 65i64 } else { 68 });
     if on.gems && !poe2 && !b.gems.is_empty() {

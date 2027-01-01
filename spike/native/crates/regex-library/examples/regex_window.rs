@@ -226,7 +226,7 @@ pub fn main() {
         p.r.wait("clear-search");
         p.r.click("clear-search");
         p.r.click("sort");
-        p.r.click("Hotkeyed first");
+        p.r.click("Hotkeyed First");
         p.until("sorted", |p| p.saved()["sortBy"] == "hotkey");
         // Its place from the Ctrl + Space search, in a folder that is shut.
         p.r.click("folder-Maps");

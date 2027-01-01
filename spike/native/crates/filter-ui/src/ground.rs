@@ -66,10 +66,10 @@ fn map(kind: &str, t: u32, r: &mut Rng) -> Fall {
         "blighted" => { let n = format!("Blighted Map (Tier {t})"); fall(n.clone(), None, Facts { blighted_map: Some(true), ..of(&plain(t), t, "Normal") }, Some(n)) }
         "ravaged" => { let t = t.max(14); let n = format!("Blight-ravaged Map (Tier {t})"); fall(n.clone(), None, Facts { uber_blighted_map: Some(true), ..of(&plain(t), t, "Rare") }, Some(n)) }
         "content" => { let (m, tag, row) = r.one(&CONTENT); fall(top.clone(), Some(tag.into()), Facts { identified: Some(true), explicit_mod_names: mods(&["Fecund", "Chaining", m]), ..of(&top, 16, "Rare") }, Some(row.into())) }
-        "eight" => fall(top.clone(), Some("8 mods".into()), Facts { identified: Some(true), corrupted: Some(true), explicit_mod_names: mods(&EIGHT), ..of(&top, 16, "Rare") }, Some("8 mods".into())),
-        "corrimpl" => { let f = Facts { corrupted: Some(true), corrupted_mods: Some(1.), has_implicit_mod: Some(true), ..of(&plain(t), t, any(r)) }; fall(plain(t), Some("Corrupted implicit".into()), f, Some("Corrupted implicit".into())) }
-        "elder" => fall(top.clone(), Some("Elder guardian".into()), Facts { influences: mods(&["Elder"]), has_implicit_mod: Some(true), ..of(&top, 16, "Rare") }, Some("Elder guardian maps (Tier 16)".into())),
-        "citadel" => { let c = r.one(&["Crusader", "Hunter", "Redeemer", "Warlord"]); fall(top.clone(), Some("Citadel".into()), Facts { influences: mods(&[c]), has_implicit_mod: Some(true), ..of(&top, 16, "Rare") }, Some("Citadel maps (Tier 16)".into())) }
+        "eight" => fall(top.clone(), Some("8 Mods".into()), Facts { identified: Some(true), corrupted: Some(true), explicit_mod_names: mods(&EIGHT), ..of(&top, 16, "Rare") }, Some("8 Mods".into())),
+        "corrimpl" => { let f = Facts { corrupted: Some(true), corrupted_mods: Some(1.), has_implicit_mod: Some(true), ..of(&plain(t), t, any(r)) }; fall(plain(t), Some("Corrupted Implicit".into()), f, Some("Corrupted Implicit".into())) }
+        "elder" => fall(top.clone(), Some("Elder Guardian".into()), Facts { influences: mods(&["Elder"]), has_implicit_mod: Some(true), ..of(&top, 16, "Rare") }, Some("Elder Guardian Maps (Tier 16)".into())),
+        "citadel" => { let c = r.one(&["Crusader", "Hunter", "Redeemer", "Warlord"]); fall(top.clone(), Some("Citadel".into()), Facts { influences: mods(&[c]), has_implicit_mod: Some(true), ..of(&top, 16, "Rare") }, Some("Citadel Maps (Tier 16)".into())) }
         "nightmare" => fall("Nightmare Map", None, of("Nightmare Map", 17, "Normal"), Some("Nightmare Map".into())),
         "temple" => fall("Vaal Temple Map", None, of("Vaal Temple Map", 16, "Normal"), Some("Vaal Temple Map".into())),
         "guardian" => fall("Shaper Guardian Map", None, of("Shaper Guardian Map", 16, "Normal"), Some("Shaper Guardian Map".into())),
@@ -108,17 +108,17 @@ fn jewel(kind: &str, r: &mut Rng) -> Fall {
         "abyss-five" => {
             let b = r.one(&ABYSS);
             let mods = ["Tempered", "Hazardous", "of Rending", "of Shelter", "of the Elements"].map(Str::from).to_vec();
-            fall(b, Some("Corrupted, 5 mods".into()), Facts { identified: Some(true), corrupted: Some(true), explicit_mod_names: mods, ..facts(b, "Abyss Jewels", "Rare", 84) }, Some("Rare abyss jewel, corrupted, 5 mods".into()))
+            fall(b, Some("Corrupted, 5 Mods".into()), Facts { identified: Some(true), corrupted: Some(true), explicit_mod_names: mods, ..facts(b, "Abyss Jewels", "Rare", 84) }, Some("Rare Abyss Jewel, Corrupted, 5 Mods".into()))
         }
-        "plain-rare" => { let (b, n) = (r.one(&PLAIN), r.one(&LEVELS)); fall(b, Some("Rare".into()), facts(b, "Jewels", "Rare", n), Some("Rare jewel".into())) }
+        "plain-rare" => { let (b, n) = (r.one(&PLAIN), r.one(&LEVELS)); fall(b, Some("Rare".into()), facts(b, "Jewels", "Rare", n), Some("Rare Jewel".into())) }
         "plain-low" => {
             let (b, magic, n) = (r.one(&PLAIN), r.next() < 0.7, r.one(&LEVELS));
-            fall(b, Some(if magic { "Magic" } else { "White" }.into()), facts(b, "Jewels", if magic { "Magic" } else { "Normal" }, n), Some("Magic or white jewel".into()))
+            fall(b, Some(if magic { "Magic" } else { "White" }.into()), facts(b, "Jewels", if magic { "Magic" } else { "Normal" }, n), Some("Magic or White Jewel".into()))
         }
         "plain-corr" => {
             let (b, magic, n) = (r.one(&PLAIN), r.next() < 0.5, r.one(&LEVELS));
             let rarity = if magic { "Magic" } else { "Rare" };
-            fall(b, Some("Corrupted implicit".into()), Facts { corrupted: Some(true), corrupted_mods: Some(1.), has_implicit_mod: Some(true), ..facts(b, "Jewels", rarity, n) }, Some(format!("{rarity} jewel with a corrupted implicit")))
+            fall(b, Some("Corrupted Implicit".into()), Facts { corrupted: Some(true), corrupted_mods: Some(1.), has_implicit_mod: Some(true), ..facts(b, "Jewels", rarity, n) }, Some(format!("{rarity} jewel with a corrupted implicit")))
         }
         "cluster" => {
             let (b, passives, enchant) = r.one(&CLUSTERS);

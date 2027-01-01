@@ -217,9 +217,9 @@ fn from_rune(u: &U, r: &Row) -> Option<Stateful<Div>> {
 fn instead(u: &U, g: Gen, at: usize, scroll: &ScrollHandle) -> AnyElement {
     let (b, m) = (&u.b, &u.b.item.mods[at]);
     let close = icon_button("place-close", '\u{f00d}', "Show everything again\n[[Esc]]").on_click(u.own_click(|o| o.put_down()));
-    let head = head_bar(div().placed("in-place"), LG).bg(HEAD_GROUND).child(div().flex_none().child("In place of")).child(div().flex_1().min_w_0().truncate().body(MD).text_color(FG).child(line(&one_line(&said(m)))));
+    let head = head_bar(div().placed("in-place"), LG).bg(HEAD_GROUND).child(div().flex_none().child("In Place Of")).child(div().flex_1().min_w_0().truncate().body(MD).text_color(FG).child(line(&one_line(&said(m)))));
     if m.side != g { return scrolls(if g == Gen::Prefix { "prefixes" } else { "suffixes" }, head_bar(div().placed("not-here"), LG).bg(HEAD_GROUND).text_color(dim(GOLD, 0.6)).child(plural(g)).into_any_element(), scroll, [small(format!("Only a {} can go in its place.", m.side.word())).into_any_element()]).into_any_element() }
-    let head = head.child(small(format!("{} that fit", plural(g).to_lowercase())).flex_none()).child(close);
+    let head = head.child(small(format!("{} That Fit", plural(g).to_lowercase())).flex_none()).child(close);
     let fit = |data: &Arc<CraftMod>, comes: Comes| u.matches(&data.text) && fits(&b.item, data, comes).on.contains(&at);
     let row = |n: usize, key: &str, m: &Arc<CraftMod>, comes: Comes, r: Option<&Row>, end: AnyElement| {
         let open_key = format!("instead:{key}");
@@ -238,10 +238,10 @@ fn instead(u: &U, g: Gen, at: usize, scroll: &ScrollHandle) -> AnyElement {
     let mut inside: Vec<AnyElement> = vec![];
     let mut part = |title: Option<(&'static str, Rgba)>, rows: Vec<AnyElement>| if !rows.is_empty() { inside.push(group(false).children(title.map(|(t, ink)| div().flex().px(px(8.)).py(px(3.)).body(MD).semibold().text_color(ink).bg(dim(ink, 0.12)).border_b_1().border_color(dim(ink, 0.35)).child(t))).children(rows).into_any_element()) };
     part(None, b.lists[g].rows.iter().filter_map(|r| Some((r, top(r)?))).enumerate().map(|(n, (r, (m, c)))| row(n, &r.of.key, &m, c, Some(r), level(&m))).collect());
-    part(Some(("Crafting bench", MOD_CRAFTED)), b.crafts[g].iter().filter_map(|r| Some((r, top(r)?))).enumerate().map(|(n, (r, (m, c)))| row(n, &r.of.key, &m, c, Some(r), cost("cost", &m).into_any_element())).collect());
+    part(Some(("Crafting Bench", MOD_CRAFTED)), b.crafts[g].iter().filter_map(|r| Some((r, top(r)?))).enumerate().map(|(n, (r, (m, c)))| row(n, &r.of.key, &m, c, Some(r), cost("cost", &m).into_any_element())).collect());
     let bone = Comes { desecrated: true, ..Comes::default() };
     part(Some(("Desecrated", MOD_DESECRATED)), b.bones[g].iter().filter_map(|r| Some((r, r.of.data.as_ref().filter(|m| fit(m, bone))?))).enumerate().map(|(n, (r, m))| row(n, &r.of.key, m, bone, None, tag(if r.of.badge == "Normal" { DIM } else { lord_ink(Some(&r.of.badge)) }).child(r.of.badge.clone()).into_any_element())).collect());
-    for x in &b.unlocked[g] { part(Some(("From a rune", RUNE)), x.rows.iter().filter_map(|r| Some((r, top(r)?))).enumerate().map(|(n, (r, (m, c)))| row(n, &r.of.key, &m, c, Some(r), tag(RUNE).child(x.name.to_string()).into_any_element())).collect()) }
+    for x in &b.unlocked[g] { part(Some(("From a Rune", RUNE)), x.rows.iter().filter_map(|r| Some((r, top(r)?))).enumerate().map(|(n, (r, (m, c)))| row(n, &r.of.key, &m, c, Some(r), tag(RUNE).child(x.name.to_string()).into_any_element())).collect()) }
     let forged = Comes { fractured: true, ..Comes::default() };
     if g == Gen::Suffix { part(Some(("Bloodforged", BLOOD)), b.blood.iter().map(|x| ForgeData::made(65, &x.text)).filter(|m| fit(m, forged)).enumerate().map(|(n, m)| row(n, &format!("blood-{}", m.text), &m, forged, None, div().into_any_element())).collect()) }
     if inside.is_empty() { inside.push(small("Nothing that fits here.").into_any_element()) }
@@ -283,7 +283,7 @@ fn unlocked(u: &U, x: &Unlocked, rows: &[&Row], scroll: &ScrollHandle) -> AnyEle
 /// What the crafting bench puts on, each with what it takes.
 fn crafts(u: &U, g: Gen, rows: &[&Row], scroll: &ScrollHandle) -> AnyElement {
     let part = Part::Bench(g);
-    let head = source_head(u, &part, MOD_CRAFTED, "Crafting bench", rows.len(), Face::Hammer).child(grow()).child(help("help", "An item takes one crafted modifier, or three with “Can have up to 3 Crafted Modifiers” on first."));
+    let head = source_head(u, &part, MOD_CRAFTED, "Crafting Bench", rows.len(), Face::Hammer).child(grow()).child(help("help", "An item takes one crafted modifier, or three with “Can have up to 3 Crafted Modifiers” on first."));
     let open = opens(u, &part) || (u.b.held && u.b.action().is_some_and(|a| a.op == crate::actions::Op::Bench));
     pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bench-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let (o, many) = (&r.of, r.of.tiers.len() > 1);

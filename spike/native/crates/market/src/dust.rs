@@ -38,7 +38,7 @@ pub enum Rank { #[default] Chaos, Gold, Slot, PerGold }
 impl Rank {
     pub const ALL: [Rank; 4] = [Rank::Chaos, Rank::Gold, Rank::Slot, Rank::PerGold];
     pub fn id(self) -> &'static str { match self { Rank::Chaos => "per-chaos", Rank::Gold => "total-cost", Rank::Slot => "per-slot", Rank::PerGold => "per-gold" } }
-    pub fn label(self) -> &'static str { match self { Rank::Chaos => "Dust/c", Rank::Gold => "With gold", Rank::Slot => "Per slot", Rank::PerGold => "Per gold" } }
+    pub fn label(self) -> &'static str { match self { Rank::Chaos => "Dust/c", Rank::Gold => "With Gold", Rank::Slot => "Per Slot", Rank::PerGold => "Per Gold" } }
     pub fn title(self) -> &'static str {
         match self { Rank::Chaos => "Dust per chaos spent on the item (and catalysts)", Rank::Gold => "Dust per chaos, counting the gold fee at your gold value", Rank::Slot => "Dust per chaos per inventory cell, so small items rank higher", Rank::PerGold => "Dust per gold fee, price left out" }
     }
@@ -105,7 +105,7 @@ pub fn rows(uniques: &[Unique], list: &List) -> (Vec<Row>, usize) {
 pub enum Limit { Dust, Chaos, Gold, /** What 10,000 gold is worth. */ Worth }
 impl Limit {
     fn key(self) -> &'static str { match self { Limit::Dust => "minDust", Limit::Chaos => "maxChaos", Limit::Gold => "maxGold", Limit::Worth => "goldChaosPer10k" } }
-    pub fn title(self) -> &'static str { match self { Limit::Dust => "Least dust", Limit::Chaos => "Highest price in chaos", Limit::Gold => "Highest gold fee", Limit::Worth => "10k gold is worth, in chaos" } }
+    pub fn title(self) -> &'static str { match self { Limit::Dust => "Least Dust", Limit::Chaos => "Highest Price in Chaos", Limit::Gold => "Highest Gold Fee", Limit::Worth => "10k gold is worth, in chaos" } }
     pub fn sign(self) -> &'static str { match self { Limit::Dust => "≥", Limit::Worth => "10k =", _ => "≤" } }
     /// What was typed. The least dust and the worth are never under 0 and 0 when
     /// nothing is said; the highest of a thing is no limit then.

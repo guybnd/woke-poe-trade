@@ -243,7 +243,7 @@ fn a_menu_by_keyboard(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let (me, popups) = (page.clone(), page.read_with(cx, |p, _| p.popups.clone()));
         let line = |name: &'static str| { let me = me.clone(); item(name, on(move |(), _: &mut Window, cx: &mut gpui::App| me.update(cx, |p, _| p.picked.push(name.into())))) };
-        let all = vec![Entry::Head("Open".into()), line("Open the wiki").off(true).into(), line("Copy name").into(), Entry::Line, line("Hide").checked(true).into(), line("Remove").ink(DOWN).into()];
+        let all = vec![Entry::Head("Open".into()), line("Open the wiki").off(true).into(), line("Copy Name").into(), Entry::Line, line("Hide").checked(true).into(), line("Remove").ink(DOWN).into()];
         cx.update(|_, cx| open_menu("menu", all, point(px(250.), px(20.)), &popups, cx));
         cx.run_until_parked();
     };
@@ -254,7 +254,7 @@ fn a_menu_by_keyboard(cx: &mut TestAppContext) {
     assert!(picked(cx).is_empty(), "nothing is lit yet");
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
-    assert_eq!(picked(cx), ["Copy name"], "past the heading and the line that is off");
+    assert_eq!(picked(cx), ["Copy Name"], "past the heading and the line that is off");
     assert!(holds(cx, false), "the keyboard goes back");
     opens(cx, false);
     cx.simulate_keystrokes("up up up up enter");

@@ -122,14 +122,14 @@ pub enum Shows { #[default] Change, Total, PerHour, Today }
 impl Shows {
     pub const ALL: [Shows; 4] = [Shows::Change, Shows::Total, Shows::PerHour, Shows::Today];
     pub fn id(self) -> &'static str { ["change", "total", "perHour", "today"][self as usize] }
-    pub fn label(self) -> &'static str { ["Since last refresh", "Net worth", "Per hour today", "Today"][self as usize] }
+    pub fn label(self) -> &'static str { ["Since Last Refresh", "Net Worth", "Per Hour Today", "Today"][self as usize] }
     pub fn read(id: &str) -> Shows { Shows::ALL.into_iter().find(|s| s.id() == id).unwrap_or_default() }
     pub fn next(self, on: bool) -> Shows { Shows::ALL[(self as usize + if on { 1 } else { 3 }) % 4] }
 }
 
 /// "today", or after a break "since Tue", "since 3 Nov"; and which read that was.
 pub fn since(from: Option<&str>, at: i64) -> (String, String) {
-    let today = || ("today".to_string(), "Since yesterday's last read".to_string());
+    let today = || ("today".to_string(), "Since Yesterday's Last Read".to_string());
     let part = |s: &str, n: usize| if s.len() == n { s.parse::<i64>().ok() } else { None };
     let mut p = from.unwrap_or_default().split('-');
     let (Some(y), Some(m), Some(d), None) = (p.next().and_then(|s| part(s, 4)), p.next().and_then(|s| part(s, 2)), p.next().and_then(|s| part(s, 2)), p.next()) else { return today() };
@@ -164,6 +164,6 @@ impl Glance {
         Some((format!("{sign}{amount}{unit}"), (!total).then_some(chaos > 0.)))
     }
     pub fn label(&self, s: Shows, now: i64) -> String {
-        match &self.today_from { Some(f) if s == Shows::Today && !f.is_empty() && self.of_day(now) => woke_base::text::capital(&since(Some(f), self.at).0), _ if s == Shows::Change && self.exalt.is_some() => "Since last sync".into(), _ => s.label().into() }
+        match &self.today_from { Some(f) if s == Shows::Today && !f.is_empty() && self.of_day(now) => woke_base::text::capital(&since(Some(f), self.at).0), _ if s == Shows::Change && self.exalt.is_some() => "Since Last Sync".into(), _ => s.label().into() }
     }
 }

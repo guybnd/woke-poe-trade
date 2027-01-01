@@ -16,13 +16,13 @@ use woke_search_rows::text::{Typed, starts};
 use woke_search_rows::{Action, Card, Cx, Offers, Row, Section, Tip};
 
 const ICON: &str = "fas fa-diagram-project";
-const YOURS: &str = "Your build";
+const YOURS: &str = "Your Build";
 /// So many rows of the build in use.
 const MOST: usize = 6;
 /// The folder is read again when the search opens this long after.
 const OLD: Duration = Duration::from_secs(300);
 
-fn open(rel: &str) -> Action { Action::open("Open in PoB builds", KIND, rel) }
+fn open(rel: &str) -> Action { Action::open("Open in PoB Builds", KIND, rel) }
 fn class(s: &Summary) -> &str { if s.ascend_class_name.is_empty() { &s.class_name } else { &s.ascend_class_name } }
 /// Its class with its level, and its main skill.
 fn about(class: &str, s: &Summary) -> Vec<Row> {
@@ -44,10 +44,10 @@ impl Keeps for InSearch {
 pub fn saved(e: &Entry) -> Saved {
     // PoB writes the word for a character with no ascendancy.
     let class = if e.summary.ascend_class_name == "None" { &e.summary.class_name } else { class(&e.summary) };
-    let mut rows = vec![Row::new("PoB builds").value(if e.folder.is_empty() { "Top level" } else { &e.folder })];
+    let mut rows = vec![Row::new("PoB Builds").value(if e.folder.is_empty() { "Top Level" } else { &e.folder })];
     rows.extend(about(class, &e.summary));
     Saved {
-        card: Card { id: format!("saved:build:{}", e.rel_path), name: e.name.clone(), sub: if e.folder.is_empty() { "PoB build".into() } else { format!("PoB build · {}", e.folder) }, icon: ICON.into(), sections: vec![Section::rows(rows)], actions: vec![open(&e.rel_path)], ..Card::default() },
+        card: Card { id: format!("saved:build:{}", e.rel_path), name: e.name.clone(), sub: if e.folder.is_empty() { "PoB Build".into() } else { format!("PoB build · {}", e.folder) }, icon: ICON.into(), sections: vec![Section::rows(rows)], actions: vec![open(&e.rel_path)], ..Card::default() },
         folder: e.folder.clone(), tags: [&e.summary.main_skill, class].into_iter().filter(|t| !t.is_empty()).map(|t| t.to_string()).collect(),
     }
 }
@@ -78,7 +78,7 @@ pub fn in_use(o: &Open, typed: &str) -> Vec<Card> {
         // A rare's name is its own; a unique is an item with a tooltip.
         let gear: Vec<Row> = all.main.iter().chain(&all.linked).chain(&all.plain).filter_map(|r| { let i = r.item?; let row = Row::new(slot_label(r.slot)).value(i.name.clone()); Some(if i.rarity == "UNIQUE" { row.item(i.name.clone()) } else { row }) }).collect();
         let sub = [class, &s.main_skill].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
-        out.push(Card::new(format!("poe2-build:{}", o.rel), YOURS, name, if sub.is_empty() { "PoB build".into() } else { sub }, ICON)
+        out.push(Card::new(format!("poe2-build:{}", o.rel), YOURS, name, if sub.is_empty() { "PoB Build".into() } else { sub }, ICON)
             .section(Section::rows(rows)).sections((!gear.is_empty()).then(|| Section::rows(gear).label("Gear"))).action(open(&o.rel)));
     }
     for g in all_links(groups) {
@@ -125,16 +125,16 @@ pub fn yours(s: &Shown, typed: &str) -> Option<Card> {
     };
     let who = if name.is_empty() { &i.name } else { name };
     let Some(o) = s.in_use.as_ref().filter(|o| o.rel != i.rel) else {
-        return Some(card(who, "Pick the build you follow in PoB builds".into()).section(Section::line("The build in use is your character's import: pick the build you follow to compare with it.")))
+        return Some(card(who, "Pick the build you follow in PoB Builds".into()).section(Section::line("The build in use is your character's import: pick the build you follow to compare with it.")))
     };
     let it = against_import(&Mine::of_import(&i.d), o, s.mine(), s.passives.as_deref());
     let (mut sections, mut sub) = (vec![], vec![]);
     if let Some(t) = &it.tree {
         let named = |all: &[std::sync::Arc<crate::passives::Node>], what: &str| all.iter().take(5).map(|n| Row::new(&*n.name).value(what).dim()).collect::<Vec<_>>();
-        let mut rows = vec![Row::new("To take").value(t.added.to_string()), Row::new("To refund").value(t.removed.to_string())];
+        let mut rows = vec![Row::new("To Take").value(t.added.to_string()), Row::new("To Refund").value(t.removed.to_string())];
         rows.extend(named(&t.added_names, "take"));
         rows.extend(named(&t.removed_names, "refund"));
-        sections.push(Section::rows(rows).label("Passive tree"));
+        sections.push(Section::rows(rows).label("Passive Tree"));
         sub.push(format!("{} to take, {} to refund", t.added, t.removed));
     }
     let gear: Vec<Row> = it.gear.iter().filter(|r| matches!(r.fit, Fit::Differs | Fit::Missing)).filter_map(|r| {
@@ -142,9 +142,9 @@ pub fn yours(s: &Shown, typed: &str) -> Option<Card> {
         let row = Row::new(slot_label(&r.slot)).value(b.name.clone());
         Some(if b.rarity == "UNIQUE" { row.item(b.name.clone()) } else { row })
     }).collect();
-    if !gear.is_empty() { sub.push(format!("{} gear", gear.len())); sections.push(Section::rows(gear).label("Gear to change")) }
+    if !gear.is_empty() { sub.push(format!("{} gear", gear.len())); sections.push(Section::rows(gear).label("Gear to Change")) }
     let missing: Vec<Row> = it.gems.iter().flat_map(|g| &g.gems).filter(|x| !x.2).take(10).map(|x| Row::new(x.0.clone()).tip(Tip::of(x.0.clone()).kind("SkillGem"))).collect();
-    if !missing.is_empty() { sections.push(Section::rows(missing).label("Skills missing")) }
+    if !missing.is_empty() { sections.push(Section::rows(missing).label("Skills Missing")) }
     if sections.is_empty() { sections.push(Section::line("Your character matches the build.")) }
     let sub = [format!("Against {}", leaf(&o.rel)), sub.join(" · ")].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
     Some(card(who, sub).sections(sections))

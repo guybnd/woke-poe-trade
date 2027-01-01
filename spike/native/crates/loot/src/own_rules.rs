@@ -54,18 +54,18 @@ use Input::*;
 /// The conditions a rule of yours can have: key, label, what it takes.
 pub type Kinds = &'static [(&'static str, &'static str, Input)];
 pub static KINDS: Kinds = &[
-    ("Class", "Item class", List),
-    ("BaseType", "Base type", List),
+    ("Class", "Item Class", List),
+    ("BaseType", "Base Type", List),
     ("Rarity", "Rarity", Rarity),
-    ("ItemLevel", "Item level", Number(1.0, 100.0)),
-    ("AreaLevel", "Area level", Number(1.0, 100.0)),
-    ("DropLevel", "Base drop level", Number(1.0, 100.0)),
+    ("ItemLevel", "Item Level", Number(1.0, 100.0)),
+    ("AreaLevel", "Area Level", Number(1.0, 100.0)),
+    ("DropLevel", "Base Drop Level", Number(1.0, 100.0)),
     ("Quality", "Quality", Number(0.0, 30.0)),
     ("Sockets", "Sockets", Number(0.0, 6.0)),
-    ("LinkedSockets", "Linked sockets", Number(0.0, 6.0)),
-    ("StackSize", "Stack size", Number(1.0, 5000.0)),
-    ("MapTier", "Map tier", Number(1.0, 17.0)),
-    ("GemLevel", "Gem level", Number(1.0, 21.0)),
+    ("LinkedSockets", "Linked Sockets", Number(0.0, 6.0)),
+    ("StackSize", "Stack Size", Number(1.0, 5000.0)),
+    ("MapTier", "Map Tier", Number(1.0, 17.0)),
+    ("GemLevel", "Gem Level", Number(1.0, 21.0)),
     ("Width", "Width", Number(1.0, 2.0)),
     ("Height", "Height", Number(1.0, 4.0)),
     ("Identified", "Identified", Bool),
@@ -74,29 +74,29 @@ pub static KINDS: Kinds = &[
     ("FracturedItem", "Fractured", Bool),
     ("SynthesisedItem", "Synthesised", Bool),
     ("HasInfluence", "Influence", Influence),
-    ("UnidentifiedItemTier", "Item tier", Tier(2.0, 5.0)),
+    ("UnidentifiedItemTier", "Item Tier", Tier(2.0, 5.0)),
 ];
 pub static KINDS2: Kinds = &[
-    ("Class", "Item class", List),
-    ("BaseType", "Base type", List),
+    ("Class", "Item Class", List),
+    ("BaseType", "Base Type", List),
     ("Rarity", "Rarity", Rarity),
-    ("ItemLevel", "Item level", Number(1.0, 100.0)),
-    ("AreaLevel", "Area level", Number(1.0, 100.0)),
-    ("DropLevel", "Base drop level", Number(1.0, 100.0)),
+    ("ItemLevel", "Item Level", Number(1.0, 100.0)),
+    ("AreaLevel", "Area Level", Number(1.0, 100.0)),
+    ("DropLevel", "Base Drop Level", Number(1.0, 100.0)),
     ("Quality", "Quality", Number(0.0, 30.0)),
-    ("Sockets", "Rune sockets", Number(0.0, 6.0)),
-    ("StackSize", "Stack size", Number(1.0, 5000.0)),
-    ("WaystoneTier", "Waystone tier", Number(1.0, 16.0)),
-    ("GemLevel", "Gem level", Number(1.0, 21.0)),
-    ("UnidentifiedItemTier", "Item tier", Number(1.0, 5.0)),
+    ("Sockets", "Rune Sockets", Number(0.0, 6.0)),
+    ("StackSize", "Stack Size", Number(1.0, 5000.0)),
+    ("WaystoneTier", "Waystone Tier", Number(1.0, 16.0)),
+    ("GemLevel", "Gem Level", Number(1.0, 21.0)),
+    ("UnidentifiedItemTier", "Item Tier", Number(1.0, 5.0)),
     ("Width", "Width", Number(1.0, 2.0)),
     ("Height", "Height", Number(1.0, 4.0)),
     ("Identified", "Identified", Bool),
     ("Corrupted", "Corrupted", Bool),
-    ("TwiceCorrupted", "Twice corrupted", Bool),
+    ("TwiceCorrupted", "Twice Corrupted", Bool),
     ("Mirrored", "Mirrored", Bool),
     ("AnyEnchantment", "Enchanted", Bool),
-    ("HasExplicitMod", "Explicit mod has", List),
+    ("HasExplicitMod", "Explicit Mod Has", List),
     // Not in the rule builder: a rule from a share code may have it, and the game reads it.
     ("FracturedItem", "Fractured", Bool),
 ];
@@ -183,7 +183,7 @@ pub fn blocks(cx: &Ctx, rules: &[OwnRule], doc: &Doc) -> Vec<Block> {
             c.op = Str::new();
         }
         let name = r.name.replace(['\r', '\n'], " ");
-        let mut b = added(TYPE, Str::from(format!("r{}", js::num(r.id))), cut(&name, 60), conds, r.visibility, l!("Your rules"));
+        let mut b = added(TYPE, Str::from(format!("r{}", js::num(r.id))), cut(&name, 60), conds, r.visibility, l!("Your Rules"));
         if r.visibility != Visibility::Hide {
             style::apply(&mut b, &r.patch);
         }

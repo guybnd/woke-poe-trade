@@ -400,7 +400,7 @@ impl BulkTable {
         // Three sides and a map's chip take two lines; the link stays on the first.
         let left = div().flex().flex_1().min_w_0().flex_wrap().items_center().gap_x(px(5.)).gap_y(px(4.));
         let map = self.is_map().then(|| div().placed("exchange-chip").flex().items_center().h(look::tall(19.)).px(px(6.)).border_1().border_color(GOLD).rounded(px(3.)).label(XS).text_color(GOLD_HI)
-            .cursor_pointer().child("Exchange").tooltip(tip("Back to listings")).on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))));
+            .cursor_pointer().child("Exchange").tooltip(tip("Back to Listings")).on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))));
         if !self.searched { return bar.child(left.child(div().text_color(FAINT).child("...")).children(map)) }
         let sides = Side::all(poe2).iter().enumerate().map(|(i, side)| {
             let side = *side;
@@ -489,18 +489,18 @@ impl BulkTable {
     fn sign_in_box(&self, cx: &mut Context<Self>) -> Div {
         let link = self.trade_link();
         let waiting = self.signs_in.as_ref().map(|w| w.load(Ordering::Relaxed));
-        let why = if waiting.is_some() { "The trade site only shows bulk offers to signed-in players." } else { "The trade site only shows bulk offers to signed-in players. Turn on Stash reader in the Net worth settings to sign in." };
+        let why = if waiting.is_some() { "The trade site only shows bulk offers to signed-in players." } else { "The trade site only shows bulk offers to signed-in players. Turn on Stash reader in the Net Worth settings to sign in." };
         div().mt(px(8.)).mb(px(8.)).p(px(12.)).border_1().border_color(LINE_STRONG).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
             .relative().children(woke_ui::places::word(|| "sign in".to_string())).child(div().label(LG).text_color(GOLD_HI).child("Sign in to see offers")).child(why)
             .child(div().flex().gap(px(6.))
                 .child(match waiting {
                     Some(true) => woke_ui::widgets::bevel("bulk-sign-in").opacity(0.5).child("Signing in\u{2026}"),
-                    Some(false) => woke_ui::widgets::bevel("bulk-sign-in").tooltip(tip("Opens the pathofexile.com sign-in. The offers load by themselves after it.")).child("Sign in")
+                    Some(false) => woke_ui::widgets::bevel("bulk-sign-in").tooltip(tip("Opens the pathofexile.com sign-in. The offers load by themselves after it.")).child("Sign In")
                         .on_click(cx.listener(|_, _, _, cx| { cx.emit(BulkEvent::SignIn); cx.notify() })),
                     None => woke_ui::widgets::bevel("bulk-retry").child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(cx))),
                 })
                 .child(woke_ui::widgets::bevel("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))
-                .when(self.is_map(), |d| d.child(woke_ui::widgets::bevel("bulk-back").child("Back to listings").on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))))))
+                .when(self.is_map(), |d| d.child(woke_ui::widgets::bevel("bulk-back").child("Back to Listings").on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))))))
     }
     fn error_box(&self, error: &str, cx: &mut Context<Self>) -> Div {
         let wait = self.retry_at.map_or(0., |t| t.saturating_duration_since(Instant::now()).as_secs_f64().ceil());
@@ -511,7 +511,7 @@ impl BulkTable {
             .child(div().flex().gap(px(6.))
                 .child(if wait > 0. { retry.opacity(0.5) } else { retry.on_click(cx.listener(|this, _, _, cx| this.search(cx))) })
                 .child(woke_ui::widgets::bevel("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))
-                .when(self.is_map(), |d| d.child(woke_ui::widgets::bevel("bulk-back").child("Back to listings").on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))))))
+                .when(self.is_map(), |d| d.child(woke_ui::widgets::bevel("bulk-back").child("Back to Listings").on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))))))
     }
 }
 
@@ -538,7 +538,7 @@ impl Render for BulkTable {
         } else if failed {
             let side = self.side;
             rows.push(div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(4.)).num(MD).child(if self.sides.get(&side).is_some_and(|s| s.unanswered) { format!("{NO_ANSWER}.") } else { "These offers didn't load.".into() })
-                .child(Self::small("bulk-again").child("Try again").on_click(cx.listener(move |this, _, _, cx| { this.load(side, cx); this.work(cx) }))).into_any_element());
+                .child(Self::small("bulk-again").child("Try Again").on_click(cx.listener(move |this, _, _, cx| { this.load(side, cx); this.work(cx) }))).into_any_element());
         } else {
             for i in 0..self.shown.offers.len() {
                 rows.extend(self.ninja_row(i));

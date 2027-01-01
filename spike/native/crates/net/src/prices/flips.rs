@@ -39,8 +39,8 @@ impl Method {
     pub fn lifeforce(&self) -> Option<String> { if let How::Harvest(colour) = self.how { Some(format!("{colour} Crystallised Lifeforce")) } else { None } }
 }
 const fn vendor(other: bool) -> Method { Method { how: How::Vendor, label: "Vendor 3 for 1", inputs: THREE, other } }
-const fn harvest(colour: &'static str) -> Method { Method { how: How::Harvest(colour), label: "Harvest reroll", inputs: 1., other: true } }
-const UPGRADE: Method = Method { how: How::Upgrade, label: "Vendor up a tier", inputs: THREE, other: false };
+const fn harvest(colour: &'static str) -> Method { Method { how: How::Harvest(colour), label: "Harvest Reroll", inputs: 1., other: true } }
+const UPGRADE: Method = Method { how: How::Upgrade, label: "Vendor Up a Tier", inputs: THREE, other: false };
 const TRIBE: Method = Method { how: How::Tribe, label: "Vendor 3 of a tribe for 1", inputs: THREE, other: false };
 
 #[derive(Debug)]
