@@ -265,6 +265,10 @@ pub fn look(step: u8, cat: Cat, c: &Currency, name: Option<&str>) -> Patch {
         put(&mut out, text, edge, col(ground));
     }
     if kind == Kind::Maps {
+        // Every map's sound is 30% quieter, unless you set the step's yourself.
+        if let (None, Some(Some(s))) = (&own.sound, &base.sound) {
+            out.sound = Some(Some(Sound { volume: round(s.volume * 0.7), ..s.clone() }));
+        }
         if let Some((bg, edge, text)) = map_card(step, rgb, c.map_look.as_deref()) {
             put(&mut out, text, edge, col(bg));
         }
