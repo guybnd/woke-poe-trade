@@ -270,7 +270,8 @@ impl Panel {
         let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(look::tall(28.)).border_t_1().border_dashed().border_color(LINE).map(|d| if strip { d.num(MD) } else { d.label(LG) })
             .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
             .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().pr(px(20.)).when(blank, |d| d.italic()).child(field));
-        let mut out = div().placed(("add", group as usize)).flex().flex_col()
+        let mut out = div().placed(("add", group as usize)).relative().flex().flex_col()
+            .when(add::groups_of(&self.preset().filters)[0].id == group, |d| d.debug_selector(|| "add-line".into()).children(super::flash::mark("add-line")))
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| this.add_key(group, e, cx)))
             .child(bar);
         if open {
@@ -444,18 +445,21 @@ impl Panel {
     pub fn type_to_add(&mut self, c: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let listed = self.tooltip.pop == Some(Pop::Add);
         if c.is_empty() || !c.chars().all(|c| if listed { !c.is_control() } else { c.is_alphabetic() }) || !self.can_type_to_add() { return false }
-        if self.tooltip.pop.is_some() && !listed || self.has_menu() || self.menu.is_some() || self.magic_menu.is_some() || self.cluster.is_some() || self.saving.as_ref().is_some_and(|s| s.read(cx).is_open()) { return false }
+        if self.tooltip.pop.is_some() && !listed || self.has_list_up(cx) { return false }
         let first = add::groups_of(&self.preset().filters)[0].id;
         let field = if self.as_tooltip() {
             if !listed { self.open_adding(first, window, cx) }
             self.tooltip.finder.as_ref().map(|f| f.field.clone())
         } else if self.maps.tablet_facts.is_some() {
             if self.maps.finder.is_none() { self.open_finder(window, cx) }
+            self.show_typed("add-mod", cx);
             self.maps.finder.as_ref().map(|f| f.field.clone())
         } else if self.maps.board.is_some() {
             if self.maps.picking.is_none() { self.open_picking(window, cx) }
+            self.show_typed("add-mod", cx);
             self.maps.picking.as_ref().map(|p| p.field.clone())
         } else {
+            self.show_typed("add-line", cx);
             self.search_line(first).map(|l| l.field.clone())
         };
         let Some(field) = field else { return false };
@@ -466,6 +470,18 @@ impl Panel {
         window.focus(&field.focus_handle(cx), cx);
         cx.notify();
         true
+    }
+    /// The classic look's box lies in what scrolls and folds: it is brought into sight.
+    fn show_typed(&mut self, spot: &'static str, cx: &mut Context<Self>) {
+        self.list_open = true;
+        if self.on_strip() && !self.mods_open() { self.open_mods(true, cx) }
+        super::flash::reveal(spot, self.scroll.clone());
+    }
+    /// A menu or a small window over the check, which the next key is for.
+    fn has_list_up(&self, cx: &gpui::App) -> bool {
+        let m = &self.maps;
+        self.has_menu() || self.menu.is_some() || self.magic_menu.is_some() || self.cluster.is_some() || self.online.is_some() || self.adding.menu.is_some() || self.picking.class_open
+            || m.kinds_open || m.reward.is_some() || m.naming.is_some() || self.parts.as_ref().is_some_and(|p| p.unit_menu.is_some()) || self.saving.as_ref().is_some_and(|s| s.read(cx).is_open())
     }
     /// Whether that works for this item: not for a Valdo's map, nor a map with no list of its own.
     pub(crate) fn can_type_to_add(&self) -> bool { self.can_add() && !self.asks_which() && (self.as_tooltip() || !self.on_strip() || !self.is_valdo() && (self.maps.board.is_some() || self.maps.tablet_facts.is_some())) }
