@@ -244,18 +244,19 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let close = if set == Set::Poe2 { 14. } else { 10. };
     let pin = bar_sign("pin", '\u{f08d}', false, if pinned { 1. } else { 0.6 }).tooltip(tip(pin_help)).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Pin)));
     let dock = moved.then(|| bar_button("dock", '\u{f0db}', false).tooltip(tip("Back to the side of the screen")).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Dock))));
-    let look = bar_button("look", if gear { '\u{f013}' } else { '\u{f53f}' }, open == Some(Open::Look)).tooltip(tip(if gear { "Settings, tips and look" } else { "Look and size" })).on_click(cx.listener(|this, _, _, cx| {
+    let look = bar_button("look", if gear { '\u{f013}' } else { '\u{f53f}' }, open == Some(Open::Look)).tooltip(tip(if gear { "Settings, tips and look" } else { "Look and size" })).shuts_again(cx, |this: &mut T| this.frame().open == Some(Open::Look)).on_click(cx.listener(|this, _, _, cx| {
         let f = this.frame();
-        f.open = if f.open == Some(Open::Look) { None } else { Some(Open::Look) };
+        f.open = if woke_ui::beside::was_open() || f.open == Some(Open::Look) { None } else { Some(Open::Look) };
         cx.notify();
     }));
     let league = div().placed("league").debug_selector(|| "league".into()).px(px(6.)).h_full().flex().items_center().map(|d| if quiet { d.label(MD).text_color(c(0xd8c49a)).hover(|s| s.text_color(c(0xf3e2bd))) } else { d.label(LG).text_color(c(0xf3e2bd)) })
         .map(|d| if has_leagues { d.cursor_pointer() } else { d.cursor(woke_ui::cursors::MOVE) }).relative().children(woke_ui::places::word(|| format!("league {name}"))).child(shaded(name.into()))
         .when_some(hint, |d, h| d.tooltip(tip(h)))
+        .shuts_again(cx, |this: &mut T| this.frame().open == Some(Open::League))
         .on_click(cx.listener(|this, _, _, cx| {
             let f = this.frame();
             if std::mem::take(&mut f.dragged) || f.leagues.is_empty() { return }
-            f.open = if f.open == Some(Open::League) { None } else { Some(Open::League) };
+            f.open = if woke_ui::beside::was_open() || f.open == Some(Open::League) { None } else { Some(Open::League) };
             cx.notify();
         }));
     let bar = div().placed("bar").absolute().top_0().left_0().right_0().h(px(if quiet { STRIP } else { TITLE })).flex().items_center().on_mouse_down(MouseButton::Left, grab(Edge::Bar, cx));

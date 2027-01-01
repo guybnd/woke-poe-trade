@@ -52,7 +52,7 @@ impl Panel {
         if on { zone = zone.child(div().flex().items_center().gap(px(8.)).child(label("Profile"))
             .child(tool("valdo-profile", false).text_size(SM).px(px(8.)).gap(px(6.)).text_color(FG)
                 .tooltip(tip("Your Not mods are kept on this Map Mods profile and apply to every Valdo map. Switching it switches Map Mods too.")).child(name.clone()).child(icon('\u{f078}', px(10.)).text_color(DIM))
-                .when(several > 0, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| { this.maps.menu = Some(MapMenu::Profiles(e.position)); cx.notify() }))))
+                .when(several > 0, |d| d.shuts_again(cx, |this| matches!(this.maps.menu, Some(MapMenu::Profiles(_)))).on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| if !woke_ui::beside::was_open() { this.maps.menu = Some(MapMenu::Profiles(e.position)); cx.notify() }))))
             .when(self.maps.saved, |d| d.child(div().min_w_0().truncate().text_size(XS).text_color(DIM).child(format!("Saved to {name}"))))) }
 
         let shown: Vec<(usize, &Row)> = f.rows.iter().enumerate().filter(|(_, r)| open || r.is_void).collect();

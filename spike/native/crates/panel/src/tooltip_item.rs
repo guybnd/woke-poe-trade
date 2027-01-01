@@ -9,6 +9,7 @@ use super::motion::{Spot, frame, framed, spotted};
 use super::numbers::Num;
 use super::row::{kind_colour, word_colour};
 use super::tooltip::{LineId, Pop};
+use woke_ui::beside::Beside as _;
 use super::tooltip_add::{GroupBox, PREFIX, SUFFIX};
 use super::tooltip_line::{LINE, Lead, TIER, Tag, TipRow, chip_width, num_width, tag_chip};
 use super::Panel;
@@ -283,7 +284,8 @@ impl Panel {
     pub(crate) fn opens(&self, pop: Pop, d: gpui::Stateful<gpui::Div>, cx: &mut Context<Self>) -> AnyElement {
         let spots = self.tooltip.spots.clone();
         d.relative().child(canvas(move |b, _, _| { spots.borrow_mut().insert(pop, b); }, |_, _, _, _| ()).absolute().size_full())
-            .on_click(cx.listener(move |this, _, w, cx| if pop == Pop::Add { let first = woke_price::add::groups_of(&this.preset().filters)[0].id; this.open_adding(first, w, cx) } else { this.open_pop(pop, w, cx) })).into_any_element()
+            .shuts_again(cx, move |this| this.tooltip.pop == Some(pop))
+            .on_click(cx.listener(move |this, _, w, cx| if woke_ui::beside::was_open() || this.tooltip.pop == Some(pop) { this.shut_pop(w, cx); } else if pop == Pop::Add { let first = woke_price::add::groups_of(&this.preset().filters)[0].id; this.open_adding(first, w, cx) } else { this.open_pop(pop, w, cx) })).into_any_element()
     }
     /// Any of its class, or this base.
     fn to_scope(&mut self, to: Scope, cx: &mut Context<Self>) {

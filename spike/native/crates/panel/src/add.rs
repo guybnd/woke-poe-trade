@@ -158,7 +158,8 @@ impl Panel {
             .child(div().placed(("type", id as usize)).flex_none().flex().items_center().gap(px(5.)).px(px(6.)).border_1().cursor_pointer()
                 .border_color(if not { ca(0xc0584a, 0.8) } else { GOLD_FADE }).text_color(if not { c(0xff9b8a) } else { GOLD_HI })
                 .tooltip(tip(help)).child(name).child(icon('\u{f0d7}', px(9.)))
-                .on_click(cx.listener(move |this, _, _, cx| { this.adding.menu = if this.adding.menu == Some(id) { None } else { Some(id) }; this.shut_group_menu(cx) })))
+                .shuts_again(cx, move |this| this.adding.menu == Some(id))
+                .on_click(cx.listener(move |this, _, _, cx| { this.adding.menu = if woke_ui::beside::was_open() || this.adding.menu == Some(id) { None } else { Some(id) }; this.shut_group_menu(cx) })))
             .child(div().flex_1().min_w_0().text_color(DIM).child(words));
         if add::has_range(g.kind) {
             head = head.child(self.add_box(AddBox::GroupMin(id), "min", 52., window, cx)).child(self.add_box(AddBox::GroupMax(id), "max", 52., window, cx));

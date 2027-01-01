@@ -64,8 +64,8 @@ impl Lines {
     fn typing(&self) -> bool { self.typed.borrow().as_ref().is_some_and(|t| t.1.elapsed() < TOGETHER) }
 }
 #[derive(Clone)]
-struct Open { id: SharedString, at: Point<Pixels>, draw: Draw, lines: Rc<Lines> }
-impl Open { fn new(id: SharedString, at: Point<Pixels>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Open { Open { id, at, draw: Rc::new(draw), lines: Rc::default() } } }
+struct Open { id: SharedString, /** The button it came from, when many open one of this name. */ by: Option<SharedString>, at: Point<Pixels>, draw: Draw, lines: Rc<Lines> }
+impl Open { fn new(id: SharedString, at: Point<Pixels>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Open { Open { id, by: None, at, draw: Rc::new(draw), lines: Rc::default() } } }
 /// The keyboard while a menu is open, and who had it before.
 struct Keyboard { of: FocusHandle, before: Option<FocusHandle> }
 pub struct Popups { open: Option<Open>, keyboard: Option<Keyboard>, shut: Option<(SharedString, Instant)>, /** Where it was drawn, in the window's own pixels. */ at: Bounds<Pixels>, /** The last drawing had something in it: a list that finds nothing is open and draws nothing. */ seen: Rc<Cell<bool>> }
@@ -92,6 +92,15 @@ impl Popups {
         self.opened(cx);
         cx.notify();
     }
+    /// A click on `button`, which opens a menu that others open too: whether it was that one's, and is shut now. Else `came_from` once it's open.
+    pub fn shut_by(&mut self, button: &str, cx: &mut Context<Self>) -> bool {
+        // The press that got here already closed it.
+        if self.shut.take().is_some_and(|(was, at)| was == button && at.elapsed() < Duration::from_millis(400)) { return true }
+        let open = self.open.as_ref().is_some_and(|o| o.by.as_deref() == Some(button));
+        if open { self.close(cx); self.shut = None }
+        open
+    }
+    pub fn came_from(&mut self, button: SharedString) { if let Some(o) = &mut self.open { o.by = Some(button) } }
     /// Opens it, in place of what is open.
     pub fn show(&mut self, id: impl Into<SharedString>, at: Point<Pixels>, cx: &mut Context<Self>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) {
         self.open = Some(Open::new(id.into(), at, draw));
@@ -170,13 +179,13 @@ impl Popups {
         cx.notify();
     }
     pub fn close(&mut self, cx: &mut Context<Self>) {
-        self.shut = self.open.take().map(|o| (o.id, Instant::now()));
+        self.shut = self.open.take().map(|o| (o.by.unwrap_or(o.id), Instant::now()));
         cx.notify();
     }
 }
 impl Render for Popups {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let shown = self.open.clone().map(|Open { id, at, draw, lines }| {
+        let shown = self.open.clone().map(|Open { id, at, draw, lines, .. }| {
             let was = lines.lit.get().and_then(|i| lines.drawn.borrow().get(i).map(|l| l.label.clone()));
             *lines.was.borrow_mut() = was;
             lines.drawn.borrow_mut().clear();
@@ -282,9 +291,13 @@ pub(super) fn opens(choice: bool, spot: &Spot, popups: &Entity<Popups>, id: Stri
     }
 }
 /// A menu at the mouse, as a right-click opens it.
-pub fn open_menu(id: impl Into<SharedString>, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) {
+pub fn open_menu(id: impl Into<SharedString>, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) { menu_at(false, id.into(), entries, at, popups, cx) }
+/// The same from a button: a second click shuts it. `id`: that one button's.
+pub fn click_menu(id: impl Into<SharedString>, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) { menu_at(true, id.into(), entries, at, popups, cx) }
+fn menu_at(again: bool, id: SharedString, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) {
     let entries: Vec<Entry> = entries.into_iter().chain(super::price::offered(at)).collect();
     if entries.is_empty() { return }
     let (inner, entries) = (popups.clone(), Rc::new(entries));
-    popups.update(cx, |p, cx| p.show(id, at, cx, move |_, _| menu(&inner, entries.to_vec())));
+    let draw = move |_: &mut Window, _: &mut App| menu(&inner, entries.to_vec());
+    popups.update(cx, |p, cx| if again { p.toggle(id, at, cx, draw) } else { p.show(id, at, cx, draw) });
 }

@@ -18,7 +18,7 @@ use woke_ui::parts::choose::{segmented, segmented_told};
 use woke_ui::parts::item::{Named, art};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
-use woke_ui::parts::popup::{item, open_menu};
+use woke_ui::parts::popup::{click_menu, item};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::chip_button;
 use woke_ui::places::{Placed as _, word};
@@ -135,7 +135,7 @@ impl MapModsWindow {
             let (me, key) = (me.clone(), key.to_owned());
             item(if l == Level::None { "Not Rated" } else { l.word() }, on(move |(), _: &mut Window, cx: &mut App| if l != now { let _ = me.update(cx, |this, cx| this.set_level(&key, l, cx)); })).checked(l == now).into()
         }).collect();
-        open_menu("rate", entries, at, &self.at.popups, cx);
+        click_menu(format!("rate-{key}"), entries, at, &self.at.popups, cx);
     }
     /// How much you want it: a click lets you choose.
     fn level_chip(&self, key: &str, now: Level, cx: &mut Context<Self>) -> Stateful<Div> {
