@@ -189,7 +189,7 @@
    "wmType": "price-check",
    "topic": "Prices & search",
    "name": "Price check",
-   "note": "New: DPS, armour, evasion and energy shield say how good their rolls are; hover the percentage to see if it is worth divining",
+   "note": "New: DPS and defences say how good their rolls are. Hover the percentage for what a Divine Orb could add",
    "show": false
   },
   {
