@@ -93,8 +93,6 @@ pub(crate) struct Tooltip {
     pub gone: Vec<RowId>,
     /// The runes' lines that were searched since they were last folded: those stay in sight.
     pub runes_out: std::collections::HashSet<RowId>,
-    /// The rune whose lines alone are shown while they are folded.
-    pub rune_seen: Option<String>,
     /// The word under the mouse: one that only Alt or its own filter shows stays while it's clicked.
     pub held: Option<&'static str>,
     /// The line whose bar is every tier now.
