@@ -210,7 +210,7 @@ impl Panel {
 
     fn unique_name(&self, id: (&'static str, usize), r: &Row) -> AnyElement {
         let name = self.with_name_menu(div().placed(id), super::item_menu::Named::Item(r.base.ref_name.clone())).child(r.base.name.clone());
-        name.tooltip(with_menu(super::by_name::in_check::name_tip(&self.data, r.base.ref_name.clone()))).into_any_element()
+        name.tooltip(with_menu(super::by_name::in_check::unique_tip(&self.data, &r.base))).into_any_element()
     }
     /// Over the check: the pick, or the one that was taken with a way to change it.
     pub(crate) fn unid_part(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

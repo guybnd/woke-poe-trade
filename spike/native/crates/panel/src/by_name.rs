@@ -91,6 +91,10 @@ pub(crate) mod in_check {
         let tip = super::name_tip(data, name);
         move |w, cx| with(|| tip(w, cx))
     }
+    pub(crate) fn unique_tip(data: &Arc<GameData>, unique: &Arc<BaseType>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let tip = super::unique_tip(data, unique);
+        move |w, cx| with(|| tip(w, cx))
+    }
     pub(crate) fn kind_tip(data: &Arc<GameData>, of: &Named) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
         let tip = super::kind_tip(data, of);
         move |w, cx| with(|| tip(w, cx))
@@ -111,6 +115,15 @@ pub(crate) fn priced_tip(data: &Arc<GameData>, name: impl Into<String>, shop: Op
         let (data, name, shop) = (data.clone(), name.clone(), shop.clone());
         let poe2 = data.is_poe2();
         let view = cx.new(|cx| NameTip::new(data, name, shop, None, cx)).into();
+        wrap(view, poe2, cx)
+    }
+}
+/// A unique on this base of it: Grand Spectrum has other mods on each. One with several has no price, which goes by the name alone.
+pub(crate) fn unique_tip(data: &Arc<GameData>, unique: &Arc<BaseType>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (data, unique) = (data.clone(), unique.clone());
+    move |_, cx| {
+        let (data, unique, poe2) = (data.clone(), unique.clone(), data.is_poe2());
+        let view = cx.new(|cx| NameTip::on_its_base(data, unique, cx)).into();
         wrap(view, poe2, cx)
     }
 }
@@ -199,6 +212,11 @@ struct NameTip {
 }
 impl NameTip {
     fn new(data: Arc<GameData>, name: String, shop: Option<Shop>, version: Option<Version>, cx: &mut Context<Self>) -> NameTip { NameTip::made(data, name, shop, version, None, None, 0., cx) }
+    fn on_its_base(data: Arc<GameData>, unique: Arc<BaseType>, cx: &mut Context<Self>) -> NameTip {
+        let several = data.items_by_ref(Namespace::Unique, &unique.ref_name).is_some_and(|l| l.len() > 1);
+        let tip = NameTip::of(data, unique.ref_name.clone(), Some("UNIQUE"), None, 0., cx);
+        NameTip { info: Some(unique), price: tip.price.clone().filter(|_| !several), ..tip }
+    }
     fn of(data: Arc<GameData>, name: String, is: Option<&'static str>, variant: Option<String>, count: f64, cx: &mut Context<Self>) -> NameTip {
         let version = variant.clone().filter(|_| is == Some("GEM")).map(|key| Version { key, note: "" });
         NameTip::made(data, name, None, version, is, variant, count, cx)
