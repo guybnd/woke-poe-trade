@@ -87,8 +87,8 @@ pub fn game(poe2: bool) -> Page {
     Page::new("").ask("leagues", Value::Null)
         .part("League", vec![Row::chips("league", "League", of_game("leagueId", "woke.poe2.leagueId"), leagues).sign('\u{f024}').typed("Private", "My League (PL12345)", "A private league: type its full name, like My League (PL12345)")
             .hint(if poe2 { "Price check, market, trade searches and your sales all use this one." } else { "Price check, market, lab gems, trade searches and sessions all use this one." }).words("private league")
-            .status(|see| if see.facts()["leaguesLoading"] == true { "Loading leagues…" } else if each(&see.facts()["leagues"]).next().is_none() { "Couldn't load the league list" } else { "" }.into())
-            .beside(button("", Do::Ask("leagues", json!({ "again": true }))).sign('\u{f2f1}').says("Load the league list again").off(|see| see.facts()["leaguesLoading"] == true)).beside_words(),
+            .status(|see| if see.facts()["leaguesLoading"] == true { "Loading leagues…" } else if each(&see.facts()["leagues"]).next().is_none() { "Couldn't load leagues" } else { "" }.into())
+            .beside(button("", Do::Ask("leagues", json!({ "again": true }))).sign('\u{f2f1}').says("Reload leagues").off(|see| see.facts()["leaguesLoading"] == true)).beside_words(),
             Row::note("english", "").shown(move |_| format!("Set {name} to English: price checks and the tools that read its log need it."))]).sign('\u{f024}')
         .part("Game Folders", vec![
             Row::file("log", "Game Log", log.clone(), &["txt"], format!("…\\{name}\\logs\\Client.txt"), "Found automatically").words("client.txt").hint("Zones, level-ups and chat come from here. Leave empty to follow the running game automatically.").beside(ask("Find", "setup-game-logs")),
@@ -409,7 +409,7 @@ pub fn price_check(poe2: bool) -> Page {
 /// Its keys are all it has.
 pub fn item_info(poe2: bool) -> Page {
     let here = Data::of(poe2).modules.iter().any(|m| m.id == "map-mods");
-    Page::new("").part("", if here { vec![Row::buttons("map-mods", "Map, heist and chart mod ratings are in Map mods now.", vec![button("Open Map mods", Do::Page("map-mods"))])] } else { vec![] })
+    Page::new("").part("", if here { vec![Row::buttons("map-mods", "Map Mod Ratings", vec![button("Open Map mods", Do::Page("map-mods"))]).words("heist chart")] } else { vec![] })
 }
 pub fn chat(_: bool) -> Page {
     let list = List::new(all("commands"), |c| match text(&c["text"]) { "" => "New command".into(), t => t.into() }, |at| vec![
@@ -449,7 +449,7 @@ pub fn install(_: bool) -> Page {
                 .beside(ask("Go back", "rollback-today")),
             Row::note("skip", "Skipped Version").sign('\u{f05e}').words("skipping a version").when(move |see| !text(&back(see)["skip"]).is_empty() && ["idle", "failed"].contains(&phase(see).as_str())).shown(move |see| format!("{}. Updates resume from the next version", text(&back(see)["skip"]))).beside(ask("Undo", "rollback-undo-skip")),
             Row::switch("auto", "Auto Update", app("autoUpdate"), true).words("update automatically").sign('\u{f019}').off(move |see| !updates(see)).shown(move |see| if updates(see) || see.docs.app["canAutoUpdate"].is_null() { "" } else { "This copy updates by hand (portable or development build)." }.into())
-                .tells(move |see| if updates(see) { "Downloads in the background. Installs when you open the app, when Path of Exile is closed, or when you quit.".into() } else { String::new() }),
+                .tells(move |see| if updates(see) && see.docs.app["updateWhilePlaying"] != true { "Installs after you play".into() } else { String::new() }),
             Row::switch("playing", "Update While Playing", app("updateWhilePlaying"), false).sign('\u{f2f1}').words("restart to update while playing").when(updates).off(move |see| !prefs("autoUpdate")(see)).hint("Installs a ready update after 3 minutes without using the overlay. The game keeps running; timers and pinned panels start again."),
         ]).sign('\u{f019}')
         .part("Game", vec![Row::pick("game", "Game", app("game"), "auto", picks(&[("auto", "Auto"), ("poe1", "PoE 1"), ("poe2", "PoE 2")])).sign('\u{f11b}').no_reset().beside(restart(game_waits))
@@ -457,7 +457,7 @@ pub fn install(_: bool) -> Page {
         .part("Startup", vec![Row::switch("login", "Start with Windows", app("openAtLogin"), false).sign('\u{f0a9}').off(move |see| !prefs("canOpenAtLogin")(see))]).sign('\u{f0a9}')
         .part("Drawing", vec![Row::switch("card", "Use Graphics Card", app("gpuDrawing"), false).sign('\u{f2db}').words("use the graphics card").beside(restart(card_waits))
             .shown(move |see| if card_waits(see) { if restarts(see) { "Takes effect after a restart." } else { "Takes effect when the development build restarts." } } else { "" }.into())
-            .tells(move |see| if card_waits(see) { String::new() } else { "Off by default, as the game needs the card. Turn it on if your processor is slow. Some tools use the card either way.".into() })]).sign('\u{f2db}')
+            .hint("Helps a slow processor, but takes graphics power from the game. Some tools use the card either way.")]).sign('\u{f2db}')
         .part("Support", vec![
             Row::switch("crash", "Report Crashes", app("crashPrompt"), true).sign('\u{f071}').words("offer to report a crash").hint("After a crash, the next start asks whether to open a ready-made report. Nothing is sent by itself."),
             Row::buttons("crashes", "Crash Reports", vec![ask("Open folder", "crash-folder")]).sign('\u{f07c}'),

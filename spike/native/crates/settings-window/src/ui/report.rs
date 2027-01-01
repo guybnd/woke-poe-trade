@@ -15,6 +15,7 @@ use woke_ui::parts::look::*;
 use woke_ui::places::Placed as _;
 use woke_ui::theme::shadow;
 use woke_ui::text_input::{Field, FieldEvent};
+use woke_ui::widgets::tip;
 use woke_window::Say;
 
 /// While typing goes on, the preview waits.
@@ -157,14 +158,14 @@ impl SettingsWindow {
             .child(small("report-preview", preview_words).on_click(cx.listener(move |this, _, _, cx| { if let Some(r) = &mut this.report { (r.preview, r.seen) = (!previews, Value::Null); r.since = r.nth } this.preview_soon(cx); cx.notify() })))
             .child(div().flex_1())
             .child(small("report-cancel", "Cancel").on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); })))
-            .child(small("report-send", "Open on GitHub").when(off, |b| b.opacity(0.45).cursor_default()).when(!off, |b| b.on_click(cx.listener(|this, _, _, cx| this.send_report(cx)))));
+            .child(small("report-send", "Open on GitHub").tooltip(tip("Opens in your browser, where you can edit it before sending")).when(off, |b| b.opacity(0.45).cursor_default()).when(!off, |b| b.on_click(cx.listener(|this, _, _, cx| this.send_report(cx)))));
         let head = div().placed("report-head").flex().flex_none().items_center().gap(px(8.)).pl(px(12.)).pr(px(8.)).py(px(8.)).cursor_grab().border_b_1().border_color(LINE)
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| if let Some(r) = &mut this.report { r.drag = Some((e.position, r.spot)); cx.notify() }))
             .child(icon('\u{f188}', px(14.)).text_color(GOLD)).child(div().flex_1().label(LG).text_color(GOLD_HI).child("Report an issue"))
             .child(div().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(icon_button("report-shut", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); }))));
         let form = div().id("report-form").flex().flex_col().min_h_0().overflow_y_scroll().track_scroll(&r.scroll).gap(px(10.)).p(px(12.))
             .child(div().flex().flex_none().child(kind)).child(boxed(&title, "report-title", like, false, cx)).child(boxed(&text, "report-text", like_text, true, cx)).child(switches.flex_none()).children(preview)
-            .child(div().flex_none().body(MD).text_color(DIM).child(SharedString::from("Opens a pre-filled issue on GitHub in your browser. You can edit it there before sending. Needs a GitHub account.")));
+            .child(div().flex_none().body(MD).text_color(DIM).child(SharedString::from("Needs a GitHub account")));
         let (rooms, cards) = (r.drawn.clone(), r.drawn.clone());
         let (typed, caret, scroll) = (text.clone(), r.caret.clone(), r.scroll.clone());
         let card = div().placed("report").relative().occlude().flex().flex_none().flex_col().w(px(440.)).max_w_full().max_h_full().bg(woke_ui::theme::POPUP).border_1().border_color(FRAME).rounded(px(3.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.7), false)])

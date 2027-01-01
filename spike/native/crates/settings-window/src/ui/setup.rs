@@ -221,9 +221,8 @@ impl SetupWindow {
             if both { out.push(div().label(LG).text_color(c(0xe3c48d)).mt(px(6.)).child(NAMES[usize::from(poe2)]).into_any_element()) }
             let of = &now.docs.facts["leaguesOf"][GAMES[usize::from(poe2)]];
             out.push(if of["failed"] == true {
-                boxed().flex().flex_wrap().items_center().gap(px(8.)).px(px(12.)).py(px(8.)).child(icon('\u{f071}', SM).text_color(DOWN)).child("Couldn't load the league list from pathofexile.com.")
-                    .child(small(SharedString::from(format!("try-{}", GAMES[usize::from(poe2)])), "Try again").on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Leagues(poe2)))))
-                    .child(div().text_color(DIM).child("You can also pick it later in the overlay's settings.")).into_any_element()
+                boxed().flex().flex_wrap().items_center().gap(px(8.)).px(px(12.)).py(px(8.)).child(icon('\u{f071}', SM).text_color(DOWN)).child("Couldn't load leagues")
+                    .child(small(SharedString::from(format!("try-{}", GAMES[usize::from(poe2)])), "Try again").on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Leagues(poe2))))).into_any_element()
             } else if of["ids"].is_array() { self.drawn(poe2, "league", &self.pages[usize::from(poe2)][0], w, cx).into_any_element() } else { says_("Loading leagues…", DIM) });
         }
         out.push(says_("Set the game to English: price checks and the tools that read its log need it.", FAINT));
@@ -275,7 +274,7 @@ impl Render for SetupWindow {
         };
         let last = self.step == STEPS.len() - 1;
         let foot = div().relative().flex().flex_none().items_center().gap(px(8.)).px(px(16.)).py(px(10.)).shadow(vec![shadow(0., -6., 10., -6., c(0), false)])
-            .child(match &self.note { Some(n) => div().flex_1().min_w_0().text_color(DOWN).child(n.clone()), None => div().flex_1().min_w_0().text_color(FAINT).child("You can change all of this later in Settings.") })
+            .child(match &self.note { Some(n) => div().flex_1().min_w_0().text_color(DOWN).child(n.clone()), None => div().flex_1().min_w_0().text_color(FAINT).child("Change later in Settings") })
             .when(self.step > 0, |d| d.child(ghost("back").children(word(|| "Back")).child("Back").on_click(cx.listener(|this, _, _, cx| this.go(this.step - 1, cx)))))
             .child(small("next", if last { "Finish" } else { "Next" }).when(self.finishing, |b| b.opacity(0.45).cursor_default()).on_click(cx.listener(move |this, _, _, cx| if last { this.finish(cx) } else { this.go(this.step + 1, cx) })));
         div().relative().size_full().flex().child(woke_ui::art::floor_on(woke_ui::look::worn(), GROUND, 1.)).text_color(FG).body(MD).track_focus(&self.focus).on_key_down(cx.listener(Self::key)).child(self.rail(&now, cx)).child(gpui::selectable("words",
