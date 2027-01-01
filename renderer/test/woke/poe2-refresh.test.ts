@@ -67,6 +67,20 @@ describe('PoE 2 data build', () => {
     expect(desc(entry(['y'], '{0}% increased Damage')).dp).toBeUndefined()
   })
 
+  it('words a number that stands for a name once per name, also without the game\'s tables', () => {
+    const handler = 'headhunter_indexable_monster_mod_name'
+    const d = describeStat(entry(['steal_x'], 'When stealing {0}, instead gain a [Shrine] buff', [handler]))
+    const trade = [[`enchant.stat_${statHash(['steal_x'])}`, 'When stealing #, instead gain a Shrine buff']]
+    const build = (opts: object) => buildStats(trade, [d], opts) as Array<{ better: number, matchers: unknown[] }>
+    const first = build({ namedNumbers: { [handler]: { 1: 'Hasted', 2: '[Shroud|Shroud Walker]', 3: '[Shroud2|Shroud Walker]' } } })
+    expect(first[0]).toMatchObject({ better: 0, matchers: [
+      { string: 'When stealing Hasted, instead gain a Shrine buff', value: 1 },
+      { string: 'When stealing Shroud Walker, instead gain a Shrine buff', value: 2 },
+      { string: 'When stealing Shroud Walker, instead gain a Shrine buff', value: 3 }
+    ] })
+    expect(build({ prevStats: first })).toEqual(first)
+  })
+
   it('writes a stat the trade site can\'t search with empty ids, not null', () => {
     const stats = buildStats([], [], { grantedSkills: [{ name: 'Parry', id: 'parry' }] }) as Array<{ ref: string, trade: { ids: unknown } }>
     expect(stats.find(s => s.ref === 'Grants Skill: Parry')?.trade.ids).toEqual({})

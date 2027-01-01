@@ -165,7 +165,8 @@ impl Panel {
         let at = kit.add_index(map).add(&data, &item, gear.gear(), &r.hit, &mut self.preset_mut().filters, group);
         if not && !(group == add::groups_of(&self.preset().filters)[0].id && self.turn_map_added(at, |_| woke_price::maps::State::Not, cx)) { add::toggle_not(&mut self.preset_mut().filters, at) }
         // Only a corrupted item can have one.
-        if r.vaal && r.hit.kind == vaal_kind(data.is_poe2()) && let Some(k) = self.preset_mut().filters.corrupted.as_mut().filter(|k| k.search == CorruptedSearch::NotCorrupted) {
+        let vaal = (r.vaal && r.hit.kind == vaal_kind(data.is_poe2())) || add_list::is_named(&self.preset().filters.added_mods[at].trade_id);
+        if vaal && let Some(k) = self.preset_mut().filters.corrupted.as_mut().filter(|k| k.search == CorruptedSearch::NotCorrupted) {
             k.search = CorruptedSearch::Any;
             self.set_sanctified(false);
         }

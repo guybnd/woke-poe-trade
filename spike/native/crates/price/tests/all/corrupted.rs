@@ -19,6 +19,9 @@ fn asked(stealing: &str) -> Value {
     let FilterOrGroup::Row(row) = &mut preset.stats[at] else { panic!("one row") };
     assert_eq!((row.text.as_str(), row.hidden.is_none()), (stealing, true));
     assert_eq!(row.sources[0].modifier.info.mechanic, Some(ModifierMechanic::Corruption));
+    // In a group of your own it says and asks the same.
+    let own = woke_price::add_list::own_mod(row, 1).unwrap();
+    assert_eq!((own.stat_ref.as_str(), own.kind, &own.trade_id), (stealing, AddedModKind::Enchant, &row.trade_id));
     row.disabled = false;
     let mut body = woke_price::trade::search_body(&TWO.data, &preset.filters, &preset.stats).unwrap();
     let groups = body["query"]["stats"].take();
