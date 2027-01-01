@@ -17,6 +17,7 @@ impl Panel {
     pub(crate) fn load_rune_art(&mut self, cx: &mut Context<Self>) {
         self.extras.rune_art.clear();
         self.extras.rune_names.clear();
+        self.extras.runes_read = false;
         if !self.data.is_poe2() { return }
         let rows: Vec<(RowId, String, Option<f64>)> = self.stats().iter().map(|s| s.head())
             .filter(|r| r.origin == Some(Origin::Rune)).map(|r| (r.id, r.stat_ref.clone(), r.roll.as_ref().map(|r| r.value))).collect();
@@ -25,8 +26,9 @@ impl Panel {
         let read = cx.background_spawn(async move {
             let lines = runes::lines_on(&data, &item).0;
             let art = rows.iter().filter_map(|(id, line, v)| Some((*id, runes::icon_for(&lines, line, *v)?.to_owned()))).collect();
-            let names = rows.iter().filter_map(|(id, line, _)| {
-                let mut from: Vec<&str> = Vec::new();
+            let names = rows.iter().filter_map(|(id, line, v)| {
+                // The one it has the picture of comes first.
+                let mut from: Vec<&str> = runes::rune_for(&lines, line, *v).map(|l| &*l.rune).into_iter().collect();
                 for l in lines.iter().filter(|l| l.stat_ref == *line) { if !from.contains(&&*l.rune) { from.push(&l.rune) } }
                 (!from.is_empty()).then(|| (*id, from.into_iter().map(String::from).collect()))
             }).collect();
@@ -34,7 +36,7 @@ impl Panel {
         });
         cx.spawn(async move |this, cx| {
             let found = read.await;
-            let _ = this.update(cx, |this, cx| { (this.extras.rune_art, this.extras.rune_names) = found; cx.notify() });
+            let _ = this.update(cx, |this, cx| { (this.extras.rune_art, this.extras.rune_names, this.extras.runes_read) = (found.0, found.1, true); cx.notify() });
         }).detach();
     }
 
