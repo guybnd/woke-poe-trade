@@ -305,7 +305,6 @@ fn a_line_has_one_tag_in_its_own_column(game: Game, name: &str, cx: &mut TestApp
             for (i, tag) in o.panel.read_with(o.cx, |p, _| p.tags_shown()).into_iter().enumerate() {
                 let Some(tag) = tag else { continue };
                 let at = o.cx.debug_bounds(format!("tag-{i}").leak()).unwrap();
-                println!("{name} {scale} {seller:?} {tag}: {:?} of {:?}", at.right(), cell.right());
                 assert!(at.right() <= cell.right(), "{name} at {scale}: {tag} ends at {:?}, its column at {:?}", at.right(), cell.right());
             }
         }
