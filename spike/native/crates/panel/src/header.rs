@@ -3,6 +3,7 @@ use woke_ui::places::Placed as _;
 use super::tooltip::Marked as _;
 use super::numbers::Num;
 use super::Panel;
+use woke_price::look::kind::CULTIVATION_ORB;
 use super::magic_menu::Scope;
 use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::data::Namespace;
@@ -275,9 +276,10 @@ impl Panel {
         }
     }
 
-    /// A Vaal Orb's, beside a line one gave.
-    pub(crate) fn vaal_orb(&self, line: String, size: f32) -> AnyElement {
-        self.names_item(div().marked(SharedString::from(format!("vaal-line-{line}"))).flex_none().size(px(size)).child(self.orb("Vaal Orb", size)), "Vaal Orb").into_any_element()
+    /// The Vaal Orb's or Vaal Cultivation Orb's picture (`VAAL_ORB`, `CULTIVATION_ORB`), beside a line it gave.
+    pub(crate) fn gave(&self, orb: &str, line: String, size: f32) -> AnyElement {
+        let mark = if orb == CULTIVATION_ORB { "cultivated-line" } else { "vaal-line" };
+        self.names_item(div().marked(SharedString::from(format!("{mark}-{line}"))).flex_none().size(px(size)).child(self.orb(orb, size)), orb).into_any_element()
     }
 
     /// Search, and what else can be asked before the first search.

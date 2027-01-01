@@ -119,7 +119,9 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
             let shown = with_range(t).to_owned();
             let all = rolls(with_range(t));
             let at = l.at.expect("on the item");
-            if all.is_empty() { let shown = raised(&shown, by); let said = no_range(&shown); return div().relative().children(word(|| said)).child(line(&shown)).into_any_element() }
+            // Once for a mod of two lines.
+            let given = |words: AnyElement| if m.cultivated && j == 0 { after_orb("Vaal Cultivation Orb", ("cultivated", n), words).into_any_element() } else { words };
+            if all.is_empty() { let shown = raised(&shown, by); let said = no_range(&shown); return div().relative().children(word(|| said)).child(given(line(&shown).into_any_element())).into_any_element() }
             let (mut text, mut bars) = (shown, vec![]);
             for (k, r) in all.into_iter().enumerate() {
                 let (now, bar) = roll_bar(u, at, j, k, r, rolls_free, w, cx);
@@ -127,7 +129,7 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
                 bars.push(bar);
             }
             let said = no_range(&raised(&text, by));
-            div().relative().pb(px(9.)).child(line(&said)).children(word(|| said))
+            div().relative().pb(px(9.)).child(given(line(&said).into_any_element())).children(word(|| said))
                 .when(rolls_free, |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
         }).collect() };
     let middle = div().flex().flex_col().flex_1().min_w_0().text_center().children(texts);
@@ -305,8 +307,8 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let level = block().child(lit(number("Item Level", None, i.level.to_string(), FG), "new-level", before.is_some_and(|p| p.level != i.level)));
     let own = (!b.implicits.is_empty() || i.enchant.is_some() || !i.anoints.is_empty()).then(|| block()
         .children(i.anoints.iter().map(|a| div().relative().text_center().text_color(MOD_ENCHANT).children(new_line("new-anoint", fresh(before.is_some_and(|p| !p.anoints.contains(a))))).child(div().flex().gap(px(4.)).child("Allocates").child(div().text_color(GOLD_HI).children(word(|| a.clone())).child(a.clone())))))
-        .children(b.implicits.iter().enumerate().map(|(n, l)| says(div().id(("implicit", n)), l, u.poe2, None).text_center().text_color(MAGIC).map(|d| if n + i.vaal_implicits >= b.implicits.len() { d.child(vaaled(("vaal-implicit", n), line(l))) } else { d.child(line(l)) })))
-        .children([(&i.enchant, before.and_then(|p| p.enchant.as_ref()), "new-enchant"), (&i.enchant2, before.and_then(|p| p.enchant2.as_ref()), "new-enchant-2")].into_iter().filter_map(|(now, was, id)| { let now = now.as_ref()?; Some(div().relative().text_center().text_color(MOD_ENCHANT).children(new_line(id, fresh(was.is_none()))).child(vaaled(SharedString::from(format!("vaal-{id}")), line(now)))) })));
+        .children(b.implicits.iter().enumerate().map(|(n, l)| says(div().id(("implicit", n)), l, u.poe2, None).text_center().text_color(MAGIC).map(|d| if n + i.vaal_implicits >= b.implicits.len() { d.child(after_orb("Vaal Orb", ("vaal-implicit", n), line(l))) } else { d.child(line(l)) })))
+        .children([(&i.enchant, before.and_then(|p| p.enchant.as_ref()), "new-enchant"), (&i.enchant2, before.and_then(|p| p.enchant2.as_ref()), "new-enchant-2")].into_iter().filter_map(|(now, was, id)| { let now = now.as_ref()?; Some(div().relative().text_center().text_color(MOD_ENCHANT).children(new_line(id, fresh(was.is_none()))).child(after_orb("Vaal Orb", SharedString::from(format!("vaal-{id}")), line(now)))) })));
     let runes: Vec<(&String, bool)> = i.rune_lines.iter().map(|l| (l, false)).chain(i.runes.iter().enumerate().flat_map(|(n, r)| { let new = before.is_some_and(|p| i.runes.len() >= p.runes.len() && p.runes.get(n) != Some(r)); b.runes.iter().filter(move |x| x.name == *r).flat_map(move |x| x.lines.iter().map(move |l| (l, new))) })).collect();
     let runes = (!runes.is_empty()).then(|| block().children(runes.into_iter().enumerate().map(|(n, (l, new))| div().relative().flex().w_full().items_center().gap(px(4.)).text_color(MOD_ENCHANT)
         .children(new.then(|| div().absolute().inset_0().with_animation(SharedString::from(format!("new-rune-{}-{n}", b.rev)), Animation::new(Duration::from_millis(1100)), |d, t| d.bg(ca(0x8fe08a, 0.35 * (1. - t))))))

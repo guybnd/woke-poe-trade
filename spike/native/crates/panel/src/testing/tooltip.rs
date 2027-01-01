@@ -442,7 +442,7 @@ fn only_a_runes_line_has_a_rune(cx: &mut TestAppContext) {
 fn said(o: &Open) -> Vec<(Part, String, Kind)> {
     o.panel.read_with(o.cx, |p, _| p.tooltip.tip.as_ref().unwrap().sections.iter().flat_map(|s| s.1.iter().filter_map(|l| match &l.words { Words::Line(t) => Some((s.0, t.clone(), l.kind)), _ => None })).collect())
 }
-/// What Vaal Orbs did shows as in the game: PoE 1's corrupted implicit and a line the trade site can't search have the orb, a cultivated mod is white and searched as any other.
+/// What Vaal Orbs did shows as in the game: PoE 1's corrupted implicit and a line the trade site can't search have the orb, a cultivated mod is white, has its own orb and is searched as any other.
 #[gpui::test]
 fn what_vaal_orbs_did(cx: &mut TestAppContext) {
     let ring = "Item Class: Rings\nRarity: Rare\nWoe Loop\nIron Ring\n--------\nItem Level: 80\n--------\n{ Corruption Implicit Modifier }\n+1 to Maximum Power Charges\n--------\n{ Prefix Modifier \"Healthy\" (Tier: 8) }\n+25(20-29) to maximum Life\n--------\nCorrupted\n";
@@ -454,6 +454,9 @@ fn what_vaal_orbs_did(cx: &mut TestAppContext) {
     assert_eq!(said(&o), [(Part::Enchants, "+10% to Quality of all Skills".into(), Kind::Enchant), (Part::Mods, "+35(30-40) to Strength".into(), Kind::Cultivated), (Part::Mods, "+20(10-30) to Dexterity".into(), Kind::Explicit)]);
     assert!(spot(&mut o, "vaal-line-+10% to Quality of all Skills").is_some());
     let id = row(&o, "to Strength");
+    assert!(spot(&mut o, &format!("cultivated-line-{}", id.0)).is_some());
+    let own = row(&o, "to Dexterity");
+    assert!(spot(&mut o, &format!("cultivated-line-{}", own.0)).is_none());
     assert_eq!(o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.id == id).unwrap().trade_id.clone()), ["explicit.stat_4080418644"]);
 }
 
