@@ -1,11 +1,13 @@
 //! What the currency in hand would do to each modifier on the item, before the press: taken off and how likely,
 //! kept, fractured, turned, raised or lowered; and the sides it adds to. From the same lists the press draws from.
-use crate::actions::{Action, Does, Omen, Op, does};
+use crate::catalysts::least;
+use crate::actions::{Does, Omen, Op, does};
 use crate::engine::{Outcome, emotion_adds, essence_sides, limits_with, markable};
 use crate::item::{CraftItem, Mark, Rarity};
 use crate::metamods::{kept, leaves};
 use crate::pool::{Gen, Sides};
-use crate::special::pickable;
+use crate::special::{SpecialData, cultivated, pickable, tier_down};
+use crate::pool::ModPool;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fate {
@@ -14,7 +16,7 @@ pub enum Fate {
     Fractures,
     /** Into another element's. */ Turns(&'static str),
     /** By a catalyst. */ Raised,
-    /** A tier down. */ Lowered,
+    /** A tier down, or its catalyst quality lost. */ Lowered,
     /** A click puts the Forgemark on it. */ Takes(Mark),
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -23,7 +25,7 @@ pub struct Fated { pub at: usize, pub fate: Fate, /** None: for sure. */ pub cha
 /// A modifier's level, as an Omen of Whittling goes by. An unrevealed one counts as 1 (PoE 2 wiki, 0.5; open for 1.0).
 pub fn mod_level(m: &crate::item::ItemMod) -> Option<i32> { if m.unrevealed { Some(1) } else { m.data.as_ref().map(|d| d.level) } }
 
-pub fn fates(item: &CraftItem, o: &Outcome) -> Vec<Fated> {
+pub fn fates(item: &CraftItem, pool: &ModPool, special: Option<&SpecialData>, o: &Outcome) -> Vec<Fated> {
     if !o.ok() { return vec![] }
     let a = &o.action;
     let sure = |p: f64| (p < 1. - 1e-9).then_some(p);
@@ -38,14 +40,25 @@ pub fn fates(item: &CraftItem, o: &Outcome) -> Vec<Fated> {
         Op::Fracture => all(Fate::Fractures, &o.removes),
         Op::Flux => all(Fate::Turns(a.element.or(a.harvest.and_then(crate::harvest::Harvest::turns_to)).unwrap_or("")), &o.removes),
         Op::Sacrifice => all(Fate::Goes, &one_of(pickable(item))),
-        Op::Siphon => all(Fate::Lowered, &one_of(pickable(item))),
-        Op::Catalyst => { let typed = CraftItem { catalyst: a.element, quality: 1, ..item.clone() }; all(Fate::Raised, &to_all((0..item.mods.len()).filter(|&i| !item.mods[i].unscalable && typed.by_catalyst(&item.mods[i]) > 0).collect())) }
+        Op::Siphon => {
+            // One at its lowest stays as it is.
+            all(Fate::Lowered, &one_of(pickable(item)).into_iter().filter(|x| tier_down(&item.mods[x.0], pool).is_some()).collect::<Vec<_>>())
+        }
+        Op::Cultivate => all(Fate::Goes, &cultivated(item, special)),
+        Op::Catalyst => {
+            // Another type's quality goes, and this one starts over.
+            let was = if item.catalyst == a.element { item.quality } else { 0 };
+            let typed = CraftItem { catalyst: a.element, quality: was + least(item), ..item.clone() };
+            let by = |i: usize| typed.by_catalyst(&item.mods[i]) - item.by_catalyst(&item.mods[i]);
+            let those = |up: bool| to_all((0..item.mods.len()).filter(|&i| !item.mods[i].unscalable && if up { by(i) > 0 } else { by(i) < 0 }).collect());
+            [all(Fate::Raised, &those(true)), all(Fate::Lowered, &those(false))].concat()
+        }
         Op::Forgemark => all(Fate::Takes(a.mark.unwrap_or(Mark::Forge)), &to_all(markable(item, a))),
         _ => vec![],
     };
     if o.omens.iter().any(|x| x.lowest) { for f in &mut out { f.level = mod_level(&item.mods[f.at]) } }
     // A fractured one says so itself.
-    if matches!(a.op, Op::Remove | Op::Swap | Op::Clear | Op::Reroll | Op::Values) && does(&o.omens) != Some(Does::Implicits) {
+    if matches!(a.op, Op::Remove | Op::Swap | Op::Clear | Op::Reroll | Op::Values | Op::Flux) && does(&o.omens) != Some(Does::Implicits) {
         out.extend(kept(item).iter().enumerate().filter(|(i, k)| **k && !item.mods[*i].fractured).map(|(at, _)| Fated { at, fate: Fate::Stays, chance: None, level: None }));
     }
     out
@@ -59,6 +72,15 @@ pub fn lands(item: &CraftItem, o: &Outcome) -> Sides<Lands> {
     if !o.ok() { return out }
     let many = o.omens.iter().find_map(|x: &Omen| x.count).or(o.action.count).is_some_and(|n| n > 1);
     match o.action.op {
+        // Its side is the one of the mod it replaces; with room on both, either.
+        Op::Desecrate if does(&o.omens) != Some(Does::Putrefy) => {
+            let open = Gen::BOTH.into_iter().filter(|&g| !o.adds[g].is_empty()).count() as f64;
+            let side = o.omens.iter().find_map(|x| x.side);
+            for g in Gen::BOTH {
+                let p = if o.removes.is_empty() { if o.adds[g].is_empty() { 0. } else { 1. / open } } else { o.removes.iter().filter(|r| side.unwrap_or(item.mods[r.0].side) == g).map(|r| r.1).sum() };
+                out[g] = Lands { on: p > 0., chance: Some(p).filter(|p| *p > 0. && *p < 1. - 1e-9) };
+            }
+        }
         Op::Add | Op::Swap | Op::Desecrate => for g in Gen::BOTH {
             let p: f64 = o.adds[g].iter().filter_map(|l| l.chance).sum();
             let can = if o.has_chances() { p > 0. } else { !o.adds[g].is_empty() };
@@ -66,15 +88,19 @@ pub fn lands(item: &CraftItem, o: &Outcome) -> Sides<Lands> {
         },
         // PoE 1's reforges the item.
         Op::Essence => if let Some(e) = o.forced.as_ref().filter(|e| e.emotion.is_some() || item.game == woke_core::Game::Poe2) {
-            let on: Vec<Gen> = if e.emotion.is_some() { emotion_adds(item, e).iter().map(|a| a.side).collect() } else {
+            // Which of an emotion's two comes isn't published.
+            if e.emotion.is_some() { for a in emotion_adds(item, e) { out[a.side].on = true } } else {
                 let after = |gone: Option<usize>| { let rest: Vec<_> = item.mods.iter().enumerate().filter(|(i, _)| Some(*i) != gone).map(|m| m.1).collect(); essence_sides(rest.iter().copied(), limits_with(item, Rarity::Rare, rest.iter().copied()), e) };
-                if o.removes.is_empty() { after(None) } else { o.removes.iter().flat_map(|r| after(Some(r.0))).collect() }
-            };
-            for g in on { out[g].on = true }
+                let ways = if o.removes.is_empty() { vec![(after(None), 1.)] } else { o.removes.iter().map(|r| (after(Some(r.0)), r.1)).collect() };
+                for g in Gen::BOTH {
+                    let p: f64 = ways.iter().filter(|w| w.0.contains(&g)).map(|(on, p)| p / on.len() as f64).sum();
+                    out[g] = Lands { on: p > 0., chance: Some(p).filter(|p| *p > 0. && *p < 1. - 1e-9) };
+                }
+            }
         },
         _ => {}
     }
     out
 }
 /// The card's marks say all this omen does.
-pub fn shown(x: &Omen, a: &Action) -> bool { x.lowest || x.desecrated || (x.side.is_some() && a.op != Op::Reroll) }
+pub fn shown(x: &Omen, o: &Outcome) -> bool { let a = &o.action; o.ok() && (a.op != Op::Essence || !o.removes.is_empty()) && (x.lowest || x.desecrated || (x.side.is_some() && a.op != Op::Reroll)) }

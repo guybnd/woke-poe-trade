@@ -538,7 +538,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
         Op::Swap => {
             o.destructive = true;
             if removable(item, omens).is_empty() { return o.refuse("No modifier it can remove.") }
-            if omens.iter().any(|x| x.lowest) { for m in item.mods.iter().filter(|m| !m.fractured && m.mark.is_none() && crate::fates::mod_level(m).is_none()) { o.notes.push(format!("Modifier level unknown: {}", m.lines.join(" / "))) } }
+            if omens.iter().any(|x| x.lowest) { for m in item.mods.iter().filter(|m| !m.fractured && m.mark.is_none() && side.is_none_or(|g| g == m.side) && crate::fates::mod_level(m).is_none()) { o.notes.push(format!("Unknown level: {}", m.lines.join(" / "))) } }
             let rarity = o.rarity;
             // What the item is with these gone. A side omen limits what goes, not what comes (sim.rs leaves it off the add).
             let after = |gone: &[usize]| {

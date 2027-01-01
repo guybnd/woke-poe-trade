@@ -364,26 +364,27 @@ fn marks_are_what_a_press_does() {
         let mut all = vec![("annul", vec![]), ("chaos", vec![])];
         let mut items = vec![("plain", item.clone()), ("fractured", { let mut i = item.clone(); i.mods[1].fractured = true; i })];
         if game == Game::Poe2 {
-            all.extend([("chaos", vec!["Omen of Whittling"]), ("chaos", vec!["Omen of Dextral Erasure"]), ("chaos", vec!["Omen of Sinistral Erasure", "Omen of Whittling"]), ("annul", vec!["Omen of Sinistral Annulment"]), ("fracture", vec![])]);
+            all.extend([("chaos", vec!["Omen of Whittling"]), ("chaos", vec!["Omen of Dextral Erasure"]), ("chaos", vec!["Omen of Sinistral Erasure", "Omen of Whittling"]), ("annul", vec!["Omen of Sinistral Annulment"]), ("fracture", vec![]), ("bone:preserved-collarbone", vec![]), ("bone:preserved-collarbone", vec!["Omen of Dextral Necromancy"])]);
+            items.push(("full", { let mut i = filled(&[(p, 40), (p, 20), (p, 60), (s, 20), (s, 40), (s, 60)]); i.mods[0].fractured = true; i }));
             items.push(("unrevealed", { let mut i = filled(&[(p, 40), (p, 60), (s, 20)]); i.mods.push(ItemMod { desecrated: true, unrevealed: true, ..ItemMod::new(s) }); i }));
-            let low = |i: &CraftItem, omens: &[&str]| { let a = action(game, "chaos").unwrap(); let omens: Vec<_> = omens_for(a, i).into_iter().filter(|o| omens.contains(&o.name)).cloned().collect(); fates(i, &outcome(i, pool, a, &omens)).into_iter().map(|f| (f.at, f.chance)).collect::<Vec<_>>() };
+            let low = |i: &CraftItem, omens: &[&str]| { let a = action(game, "chaos").unwrap(); let omens: Vec<_> = omens_for(a, i).into_iter().filter(|o| omens.contains(&o.name)).cloned().collect(); fates(i, pool, None, &outcome(i, pool, a, &omens)).into_iter().map(|f| (f.at, f.chance)).collect::<Vec<_>>() };
             // By the level, not the tier; two of the same share it.
             assert_eq!(item.mods.iter().map(|m| m.data.as_ref().unwrap().level).filter(|l| *l == 1).count(), 2, "two of level 1");
             assert_eq!(low(&item, &["Omen of Whittling"]), [(1, Some(0.5)), (3, Some(0.5))]);
             assert_eq!(low(&items[1].1, &["Omen of Whittling"]), [(3, None)], "a fractured one stays");
             assert_eq!(low(&item, &["Omen of Whittling", "Omen of Sinistral Erasure"]), [(1, None)]);
-            assert_eq!(low(&items[2].1, &["Omen of Whittling"]), [(3, None)], "an unrevealed one counts as level 1");
+            assert_eq!(low(&items.iter().find(|i| i.0 == "unrevealed").unwrap().1, &["Omen of Whittling"]), [(3, None)], "an unrevealed one counts as level 1");
         } else {
             all.extend([("scour", vec![]), ("bench:three", vec![])]);
             items.push(("locked", { let mut i = item.clone(); i.mods[4] = ItemMod { lines: vec!["Prefixes Cannot Be Changed".into()], crafted: true, ..ItemMod::new(s) }; i }));
             let (locked, annul) = (&items[2].1, action(game, "annul").unwrap());
-            assert_eq!(fates(locked, &outcome(locked, pool, annul, &[])).iter().filter(|f| f.fate == Fate::Stays).map(|f| f.at).collect::<Vec<_>>(), [0, 1, 2]);
+            assert_eq!(fates(locked, pool, None, &outcome(locked, pool, annul, &[])).iter().filter(|f| f.fate == Fate::Stays).map(|f| f.at).collect::<Vec<_>>(), [0, 1, 2]);
         }
         for (name, i) in &items { for (orb, omens) in &all {
             let a = action(game, orb).unwrap();
             let omens: Vec<_> = omens_for(a, i).into_iter().filter(|o| omens.contains(&o.name)).cloned().collect();
             let o = outcome(i, pool, a, &omens);
-            let (marks, adding, what) = (fates(i, &o), lands(i, &o), format!("{game:?} {name} {orb} {:?}", omens.iter().map(|o| o.name).collect::<Vec<_>>()));
+            let (marks, adding, what) = (fates(i, pool, None, &o), lands(i, &o), format!("{game:?} {name} {orb} {:?}", omens.iter().map(|o| o.name).collect::<Vec<_>>()));
             if !o.ok() { assert!(marks.is_empty(), "{what}"); continue }
             let (mut gone, mut came) = (vec![0; i.mods.len()], [0, 0]);
             const TIMES: usize = 1500;
@@ -395,13 +396,30 @@ fn marks_are_what_a_press_does() {
                     let hit = if a.op == woke_craft::actions::Op::Reroll { !got.item.mods.iter().any(|x| x.lines == m.lines && x.fractured == m.fractured) } else if *orb == "scour" { !got.item.mods.iter().any(|x| x.lines == m.lines) } else { off.contains(&mod_text(m)) };
                     gone[at] += hit as usize;
                 }
-                if *orb == "chaos" && game == Game::Poe2 { came[(got.item.mods.last().unwrap().side == s) as usize] += 1 }
+                if (*orb == "chaos" || orb.starts_with("bone")) && game == Game::Poe2 { came[(got.item.mods.last().unwrap().side == s) as usize] += 1 }
             }
             for at in 0..i.mods.len() {
                 let said = marks.iter().find(|f| f.at == at && f.fate != Fate::Stays).map_or(0., |f| f.chance.unwrap_or(1.));
                 near(gone[at] as f64 / TIMES as f64, said, if said == 0. { 1e-9 } else { 0.05 }, &format!("{what}: modifier {at}"));
             }
-            if *orb == "chaos" && game == Game::Poe2 { for (n, g) in [p, s].into_iter().enumerate() { near(came[n] as f64 / TIMES as f64, if adding[g].on { adding[g].chance.unwrap_or(1.) } else { 0. }, 0.05, &format!("{what}: {}", g.word())) } }
+            if (*orb == "chaos" || orb.starts_with("bone")) && game == Game::Poe2 { for (n, g) in [p, s].into_iter().enumerate() { near(came[n] as f64 / TIMES as f64, if adding[g].on { adding[g].chance.unwrap_or(1.) } else { 0. }, 0.05, &format!("{what}: {}", g.word())) } }
         } }
+    }    // What only corrupted items take.
+    let w = World::load(Game::Poe2);
+    let now = w.white("Ruby Ring").unwrap();
+    let (pool, mut rnd) = (&now.base.pool, random(9));
+    let data = w.extras.special.as_ref().unwrap();
+    let plain = |i: &CraftItem, id: &str| { let o = outcome(i, pool, action(Game::Poe2, id).unwrap(), &[]); fates(i, pool, Some(data), &o) };
+    let tiers = |lowest: bool| pool.mods.iter().filter(|m| m.side == Gen::Prefix && woke_craft::special::tier_down(&rolled_mod(m, &mut random(1)), pool).is_none() == lowest).max_by_key(|m| m.level).unwrap();
+    let low = tiers(true);
+    let high = pool.mods.iter().filter(|m| m.side == Gen::Suffix && !m.clashes(low.families())).max_by_key(|m| m.level).unwrap();
+    let corrupted = CraftItem { rarity: Rarity::Rare, corrupted: true, ..now.item.with(vec![rolled_mod(low, &mut rnd), rolled_mod(high, &mut rnd)]) };
+    assert_eq!(plain(&corrupted, "siphon").iter().map(|f| (f.at, f.fate, f.chance)).collect::<Vec<_>>(), [(1, Fate::Lowered, Some(0.5))], "one at its lowest stays");
+    for (name, own) in data.cultivation.iter().take(40) {
+        let item = CraftItem { rarity: Rarity::Unique, corrupted: true, name: name.clone(), ..now.item.with(own.iter().take(3).map(|t| ItemMod { lines: t.split('\n').map(str::to_owned).collect(), unique: true, ..ItemMod::new(Gen::Prefix) }).collect()) };
+        let said = woke_craft::special::cultivated(&item, Some(data));
+        let mut gone = vec![0; item.mods.len()];
+        for _ in 0..1500 { let got = woke_craft::special::cultivate(&item, Some(data), &mut rnd); for (at, m) in got.item.mods.iter().enumerate() { gone[at] += m.cultivated as usize } }
+        for at in 0..item.mods.len() { near(gone[at] as f64 / 1500., said.iter().find(|x| x.0 == at).map_or(0., |x| x.1), 0.06, &format!("{name}: {at}")) }
     }
 }

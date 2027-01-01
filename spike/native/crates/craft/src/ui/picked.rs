@@ -189,8 +189,8 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
                 .child(pic(name, 24., '\u{f06e}')).on_click(u.click(move || Do::Omen(name)))
         })));
     // What the item itself shows isn't said again.
-    let shown = o.ok() && b.omens.iter().any(|x| x.1 && crate::fates::shown(x.0, a));
-    let active: Vec<&str> = b.omens.iter().filter(|x| x.1 && !(o.ok() && crate::fates::shown(x.0, a))).map(|o| o.0.text).collect();
+    let shown = b.omens.iter().any(|x| x.1 && crate::fates::shown(x.0, o));
+    let active: Vec<&str> = b.omens.iter().filter(|x| x.1 && !crate::fates::shown(x.0, o)).map(|o| o.0.text).collect();
     let forced = forced(u, o);
     let why = o.why.as_deref().unwrap_or_default();
     let low = why.to_lowercase();
@@ -204,11 +204,14 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
     } else if !o.ok() { Some(div().text_color(DOWN).child(why.to_owned())) }
     else if let Some(w) = warn { Some(div().text_color(DOWN).child(w)) }
     else if let Some(v) = vial { Some(div().text_color(DIM).child(v)) }
-    else if a.op == Op::Forgemark { Some(div().text_color(DIM).child("Click a modifier on the item")) }
+    else if a.op == Op::Forgemark { None }
     else if !shown && active.is_empty() && forced.is_empty() { Some(div().text_color(DIM).child(a.text.to_string())) } else { None };
+    // The arrows and the locks on the item say these.
+    let locks = b.fates.iter().any(|f| f.fate == crate::fates::Fate::Stays);
+    let says: Vec<&str> = o.says.iter().map(String::as_str).filter(|t| !(a.op == Op::Catalyst && !b.fates.is_empty()) && !(locks && (t.starts_with("keeps prefixes") || *t == "keeps suffixes"))).collect();
     let two = forced.len() > 1;
     let text = div().placed("picked-text").flex().flex_col().h(words_room).min_h_0().overflow_hidden().line_height(relative(1.35)).when(!all.is_empty(), |d| d.tooltip(tip(all.join("\n"))))
-        .child(div().flex().items_start().gap(px(4.)).when(o.ok() && !o.says.is_empty(), |d| d.child(tag(GOLD).child(o.says.join(", ")))).children(main.map(|m| m.flex_1().min_w_0())))
+        .child(div().flex().items_start().gap(px(4.)).when(o.ok() && !says.is_empty(), |d| d.child(tag(GOLD).child(says.join(", ")))).children(main.map(|m| m.flex_1().min_w_0())))
         .children(forced.into_iter().enumerate().map(|(i, (side, text))| div().flex().items_start().gap(px(4.)).child(div().flex_none().text_color(DIM).child(format!("{}{side}:", if i > 0 { "or " } else if two { "Adds one: " } else { "Guaranteed " }))).child(div().flex_1().min_w_0().child(line(&text)))))
         .children(active.into_iter().map(|t| div().text_color(ACCENT).child(t)));
     frame.child(top).children(picks).child(text).into_any_element()

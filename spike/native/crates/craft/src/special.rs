@@ -99,14 +99,26 @@ impl SpecialData {
     }
 }
 
+/// What a Vaal Cultivation Orb can take of a Vaal unique, and what it can put there. None for any other unique.
+fn cultivable<'s>(item: &CraftItem, data: Option<&'s SpecialData>) -> Option<(Vec<usize>, Vec<&'s String>, usize)> {
+    let own = data?.cultivation.get(&item.name)?;
+    let has: HashSet<String> = item.mods.iter().flat_map(|m| &m.lines).map(|l| skeleton(l)).collect();
+    let fresh = own.iter().filter(|t| !t.split('\n').any(|l| has.contains(&skeleton(l)))).collect();
+    let can = item.mods.iter().enumerate().filter(|(_, m)| !m.unrevealed && !m.lines.iter().any(|l| stays(l))).map(|m| m.0).collect();
+    Some((can, fresh, own.len()))
+}
+/// How likely it takes each: one or two go, as often. Any other unique is replaced whole.
+pub fn cultivated(item: &CraftItem, data: Option<&SpecialData>) -> Vec<(usize, f64)> {
+    let Some((can, fresh, _)) = cultivable(item, data) else { return (0..item.mods.len()).map(|i| (i, 1.)).collect() };
+    let go = |k: usize| k.min(can.len()).min(fresh.len()) as f64;
+    let p = (go(1) + go(2)) / 2. / can.len().max(1) as f64;
+    can.into_iter().filter(|_| p > 0.).map(|i| (i, p)).collect()
+}
 /// Vaal Cultivation Orb on a corrupted unique.
 pub fn cultivate(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> Pressed {
-    let Some(own) = data.and_then(|d| d.cultivation.get(&item.name)) else {
+    let Some((mut can, mut fresh, own)) = cultivable(item, data) else {
         return Pressed { item: CraftItem { gone: Some(Gone::Replaced), ..item.clone() }, note: "Vaal Cultivation Orb: replaced by another corrupted unique of its class, unknown which".into(), odds: "Not a Vaal unique: it is always replaced".into() };
     };
-    let has: HashSet<String> = item.mods.iter().flat_map(|m| &m.lines).map(|l| skeleton(l)).collect();
-    let mut fresh: Vec<&String> = own.iter().filter(|t| !t.split('\n').any(|l| has.contains(&skeleton(l)))).collect();
-    let mut can: Vec<usize> = item.mods.iter().enumerate().filter(|(_, m)| !m.unrevealed && !m.lines.iter().any(|l| stays(l))).map(|m| m.0).collect();
     let k = (1 + (rnd() * 2.) as usize).min(can.len()).min(fresh.len());
     let gone: Vec<usize> = (0..k).map(|_| can.remove((rnd() * can.len() as f64) as usize)).collect();
     let mut next = item.clone();
@@ -114,7 +126,7 @@ pub fn cultivate(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> P
         let text = fresh.remove((rnd() * fresh.len() as f64) as usize);
         next.mods[at] = ItemMod { lines: text.split('\n').map(|l| roll_keep(l, rnd)).collect(), unique: true, cultivated: true, ..ItemMod::new(Gen::Prefix) };
     }
-    Pressed { item: next, note: format!("Vaal Cultivation Orb: {k} modifier{} replaced", s(k)), odds: format!("1 or 2 replaced, each from {} in this unique's pool (equal odds taken)", own.len()) }
+    Pressed { item: next, note: format!("Vaal Cultivation Orb: {k} modifier{} replaced", s(k)), odds: format!("1 or 2 replaced, each from {} in this unique's pool (equal odds taken)", own) }
 }
 
 /// The mods an Orb of Sacrifice or a Vaal Siphoner picks from, each as likely.
@@ -135,6 +147,8 @@ pub fn sacrifice(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> O
     })
 }
 
+/// The tier under a mod's own.
+pub fn tier_down<'p>(was: &ItemMod, pool: &'p ModPool) -> Option<&'p std::sync::Arc<crate::pool::CraftMod>> { was.data.as_ref().and_then(|d| pool.all().filter(|m| m.side == d.side && m.family == d.family && m.words == d.words && m.pool == d.pool && m.level < d.level).max_by_key(|m| m.level)) }
 /// A Vaal Siphoner once it has its kills: a random modifier gone (the game's own text), the other
 /// numbers anywhere from what they are to 10% past their best (poe2db).
 pub fn siphon(item: &CraftItem, pool: &ModPool, rnd: Random) -> Option<Pressed> {
@@ -145,7 +159,7 @@ pub fn siphon(item: &CraftItem, pool: &ModPool, rnd: Random) -> Option<Pressed> 
     for (_, m) in next.mods.iter_mut().enumerate().filter(|m| m.0 != at) { for l in &mut m.lines { *l = improved(l, rnd) } }
     // "The tier of a random modifier on the item will be downgraded" (poe2db). At its lowest: open, taken as staying.
     let was = &item.mods[at];
-    let lower = was.data.as_ref().and_then(|d| pool.all().filter(|m| m.side == d.side && m.family == d.family && m.words == d.words && m.pool == d.pool && m.level < d.level).max_by_key(|m| m.level));
+    let lower = tier_down(was, pool);
     if let Some(low) = lower { next.mods[at] = ItemMod { crafted: was.crafted, desecrated: was.desecrated, ..rolled_mod(low, rnd) } }
     let says = if lower.is_some() { format!("{} down to {}", mod_text(was), mod_text(&next.mods[at])) } else { format!("{} stays, at its lowest", mod_text(was)) };
     Some(Pressed { item: next, note: format!("Vaal Siphoner: {says}, the others' numbers up"), odds: format!("Which modifier: 1 in {}", can.len()) })

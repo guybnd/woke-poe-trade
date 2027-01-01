@@ -237,7 +237,7 @@ impl Bench {
 
         let rows = sides(|g| if stacked { vec![] } else { mod_rows(i, p, g, out.as_ref()) });
         let chance = sides(|g| if op == Some(Op::Bench) { None } else { match out.as_ref().filter(|o| o.ok()).and_then(|o| o.lands) { Some(l) => Some(l[g]).filter(|p| *p > 0.), None if op == Some(Op::Swap) => out.as_ref().filter(|o| o.ok() && o.has_chances()).map(|o| o.adds[g].iter().filter_map(|l| l.chance).sum()).filter(|p| *p > 0.), None => side_chance(&rows[g]) } });
-        let (fated, adding) = out.as_ref().filter(|o| usable(i, &o.action, o)).map_or_else(Default::default, |o| (fates(i, o), crate::fates::lands(i, o)));
+        let (fated, adding) = out.as_ref().filter(|o| usable(i, &o.action, o)).map_or_else(Default::default, |o| (fates(i, p, f.special, o), crate::fates::lands(i, o)));
         let lit = action.map_or(vec![], |a| lit_by(a, essence, out.as_ref()));
         // A bone lands where its own mods can; the side's share of the pool isn't its.
         let lands = |o: &Outcome, g: Gen| !o.adds[g].is_empty() || (o.action.op != Op::Desecrate && chance[g].is_some());
