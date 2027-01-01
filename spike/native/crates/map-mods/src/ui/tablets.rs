@@ -141,7 +141,7 @@ impl MapModsWindow {
     fn level_chip(&self, key: &str, now: Level, cx: &mut Context<Self>) -> Stateful<Div> {
         let press = key.to_owned();
         level_box(div().placed(SharedString::from(format!("level-{key}"))), now).cursor_pointer().reach().when(now == Level::None, |d| d.border_color(LINE).hover(|s| s.border_color(LINE_STRONG).text_color(FG)))
-            .child(now.word()).tooltip(tip(format!("{}. Click to choose", now.title())))
+            .child(now.word()).tooltip(tip(format!("{}\n[[Click]] to choose", now.title())))
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| { cx.stop_propagation(); this.level_menu(&press, now, e.position(), cx) }))
     }
     fn tick(&self, key: &str) -> Div {
@@ -157,7 +157,7 @@ impl MapModsWindow {
         let trimmed = s.dropped.contains(&key);
         let mut t = tablet_tip(m);
         t.notes.push(match s.token(&key) { Some(x) => format!("Searched as \"{x}\""), None if trimmed => "Left out to fit the search".into(), None => "Not in the search".into() });
-        t.notes.push("Click lines for a search of just the ticked ones, Shift-click for all up to here".into());
+        t.notes.extend(["[[Click]] Search only the ticked ones".into(), "[[Shift + Click]] All up to here".into()]);
         let press = key.clone();
         let words: SharedString = line.clone().into();
         div().placed(SharedString::from(format!("tablet-{key}"))).relative().flex().w_full().items_center().gap(px(8.)).min_h(px(27.)).px(px(PAD)).py(px(2.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach_row()
@@ -176,7 +176,7 @@ impl MapModsWindow {
             let words = if i == 0 { m.rolls.first().map_or("chance".into(), |x| format!("{}-{}%", x.0, x.1)) } else { "+1".into() };
             let mut t = tablet_tip(m);
             if let Some(x) = s.token(&key) { t.notes.push(format!("Searched as \"{x}\"")) }
-            t.notes.push("Click for a search of just the ticked ones".into());
+            t.notes.push("[[Click]] Search only the ticked ones".into());
             let press = key.clone();
             div().placed(SharedString::from(format!("tablet-{key}"))).flex().flex_none().items_center().gap(px(5.)).min_w(woke_ui::look::wide(if i == 0 { 112. } else { 76. })).body(XS).line_height(px(17.)).whitespace_nowrap().cursor_pointer().reach()
                 .text_color(if picked || now != Level::None { FG } else { DIM }).hover(|s| s.text_color(GOLD_HI)).child(self.tick(&key)).child(self.level_chip(&key, now, cx)).child(words)

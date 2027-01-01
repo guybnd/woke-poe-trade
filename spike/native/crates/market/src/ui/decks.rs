@@ -286,7 +286,7 @@ impl DecksWindow {
         let id = o.id.clone();
         let head = div().flex().flex_none().items_center().gap(px(8.)).child(ghost("back").child(icon('\u{f053}', XS)).child("Sessions").on_click(self.act(Do::Open(self.place, None))))
             .child(div().flex().flex_1().min_w_0().body(MD).child(div().semibold().whitespace_nowrap().child(when(o.started_at))).child(div().text_color(DIM).truncate().child(format!(" · {}", lasted(o.ended_at - o.started_at)))))
-            .child(ghost("remove").child(icon('\u{f1f8}', XS)).child("Remove").tooltip(tip("Remove this session. You can undo")).on_click(cx.listener(move |this, _, _, cx| this.remove(&id, cx))));
+            .child(ghost("remove").child(icon('\u{f1f8}', XS)).child("Remove").tooltip(tip("Remove this session")).on_click(cx.listener(move |this, _, _, cx| this.remove(&id, cx))));
         let mut all = vec![head.into_any_element()];
         all.extend(self.session(&o.id, &o.summary, &o.rates, s, false, w, cx));
         all.push(div().flex_none().body(XS).text_color(FAINT).child("At the prices when the session ended.").into_any_element());

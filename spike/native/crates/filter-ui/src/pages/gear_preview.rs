@@ -88,7 +88,7 @@ impl Rares {
             .child(div().flex().flex_col().gap(px(2.)).pt(px(4.)).pl(px(4.)).children(list))
             // The labels run out to the right instead of being cut.
             .child(div().absolute().top(px(22.)).right_0().bottom_0().w(px(28.)).bg(gpui::linear_gradient(90., gpui::linear_color_stop(ca(0x14100b, 0.), 0.), gpui::linear_color_stop(c(0x14100b), 1.))))
-            .tooltip(tip("Drops preview: click to slide it open. The test drops, best first, and why each one shows."))
+            .tooltip(tip("Drops preview: the test drops, best first, and why each one shows"))
             .on_click(cx.listener(|this, _, _, cx| { this.open = true; this.decide(cx); cx.notify() })).into_any_element()
     }
     pub(super) fn preview(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -104,10 +104,10 @@ impl Rares {
             .child(icon_button("close", '\u{f054}', "Slide it back").on_click(cx.listener(|this, _, _, cx| { this.open = false; cx.notify() })))
             .child(group().child(seg("weights", '\u{f005}', None, self.side == Side::Weights, "Weights: how this page shows them", |t, _| t.side = Side::Weights)).child(seg("now", '\u{f0b0}', None, self.side == Side::Now, "How the filter shows them without the weights", |t, cx| { t.side = Side::Now; t.decide(cx) })))
             .child(group().child(seg("set", '\u{f5fd}', None, self.source == Source::Set, "Test set: one of each kind of mark, and the mixes", |t, cx| t.pick_source(Source::Set, cx)))
-                .child(seg("random", '\u{f522}', None, self.source == Source::Random, "Random map drops, with rough odds for each mark. Click again to reroll.", |t, cx| t.pick_source(Source::Random, cx)))
+                .child(seg("random", '\u{f522}', None, self.source == Source::Random, "Random map drops, with rough odds for each mark\n[[Click]] again to reroll", |t, cx| t.pick_source(Source::Random, cx)))
                 .when(n > 0, |d| d.child(seg("pasted", '\u{f0ea}', Some(n.to_string()), self.source == Source::Pasted, "Only the items you pasted, newest first", |t, cx| t.pick_source(Source::Pasted, cx)))))
             .child(div().flex_1())
-            .child(icon_button("paste", '\u{f0ea}', "Copy an item in game (Ctrl+C), then paste here (Ctrl+V)").on_click(cx.listener(|this, _, _, cx| this.paste(cx))))
+            .child(icon_button("paste", '\u{f0ea}', "Paste an item copied in game\n[[Ctrl + V]]").on_click(cx.listener(|this, _, _, cx| this.paste(cx))))
             .when(n > 0, |d| d.child(icon_button("clear", '\u{f00d}', "Clear pasted items").on_click(cx.listener(|this, _, _, cx| { this.pasted.clear(); if this.source == Source::Pasted { this.source = Source::Set } this.read_drops(cx) }))));
         let at = self.pinned.unwrap_or(self.over).min(self.drops.len().saturating_sub(1));
         let rows: Vec<AnyElement> = self.order.iter().map(|i| self.drop_row(*i, *i == at, cx)).collect();

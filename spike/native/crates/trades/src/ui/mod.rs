@@ -88,7 +88,7 @@ impl TradesWindow {
     }
     fn foot(&self, s: &Shown, tell: &Tell, w: &mut Window, cx: &mut App) -> Div {
         let cues = div().flex().items_center().gap(px(10.)).mr_auto();
-        let cues = if s.on_log { cues.child(cue("cue-remove", Act::Right.sign().into_any_element(), "remove", "Right-click a trade to remove it")) } else {
+        let cues = if s.on_log { cues.child(cue("cue-remove", Act::Right.sign().into_any_element(), "remove", "[[Right-click]] a trade to remove it")) } else {
             cues.children(s.step_key.as_ref().map(|k| cue("cue-step", keys(k).into_any_element(), "next step", "Next step for the top offer")))
                 .child(cue("cue-reply", Act::Click.sign().into_any_element(), "reply", "Replies send one chat line per click"))
         };

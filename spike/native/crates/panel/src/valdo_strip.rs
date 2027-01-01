@@ -68,7 +68,7 @@ impl Panel {
     fn valdo_mod(&self, i: usize, r: &Row, profile: &str, cx: &mut Context<Self>) -> AnyElement {
         let mut notes = vec![];
         if !r.is_void && r.rating != Rating::Ok { notes.push(if r.rating == Rating::Deadly { "Bad: your build can't run it, so it is set Not" } else { r.rating.title() }) }
-        if r.can_cycle { notes.push("Click to cycle Has, Not, Any") }
+        if r.can_cycle { notes.push("[[Click]] Has, Not, Any") }
         let colour = match r.state { State::Has => UP, State::Not => DOWN, State::Any => FG };
         let over = self.maps.over == Some(i);
         let (state, text, next) = (r.state, r.text.clone(), r.text.clone());

@@ -169,7 +169,7 @@ impl Render for TreeView {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let out = div().placed("tree").flex().flex_col().size_full().min_w_0().min_h_0().body(MD);
         let head = |web: Option<String>, cx: &mut Context<Self>| div().flex().flex_none().items_center().gap(px(2.)).h(px(32.)).pl(px(PAD)).pr(px(8.)).border_b_1().border_color(LINE).child(div().min_w_0().truncate().label(LG).text_color(GOLD).child("Passive tree")).child(div().flex_1())
-            .child(icon_button("tree-fit", '\u{f78c}', "Fit the build (or double-click the tree)").on_click(cx.listener(|this, _, _, cx| this.board.update(cx, |b, cx| b.fit(cx)))))
+            .child(icon_button("tree-fit", '\u{f78c}', "Fit the build\n[[Double-click]] the tree does it too").on_click(cx.listener(|this, _, _, cx| this.board.update(cx, |b, cx| b.fit(cx)))))
             .children(web.map(|u| icon_button("tree-web", '\u{f35d}', "Open on the website").on_click(move |_, _, cx| woke_ui::open_link(&u, cx))))
             .child(icon_button("tree-close", '\u{f00d}', "Close").on_click(cx.listener(|_, _, _, cx| cx.emit(Closed))));
         let Some(s) = self.feature.state().filter(|s| s.poe2 == self.poe2) else { return out };

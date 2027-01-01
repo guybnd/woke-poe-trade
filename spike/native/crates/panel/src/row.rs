@@ -97,9 +97,9 @@ fn sweep_mark(to: bool, framed: bool) -> gpui::Div {
 /// What the Fractured chip searches now, and what a click makes of it.
 pub(crate) fn fracture_help(at: Fracture) -> &'static str {
     match at {
-        Fracture::Only => "Only with this mod fractured. Click for any copy",
-        Fracture::Any => "Fractured or not. Click to leave out fractured items",
-        Fracture::Not => "No fractured items. Click for only fractured ones",
+        Fracture::Only => "Only with this mod fractured\n[[Click]] for any copy",
+        Fracture::Any => "Fractured or not\n[[Click]] to leave out fractured items",
+        Fracture::Not => "No fractured items\n[[Click]] for only fractured ones",
     }
 }
 
@@ -145,7 +145,7 @@ impl Panel {
         let (it, them) = if n == 1 { ("mod", "it") } else { ("mods", "them") };
         // The gold arrow without the line round it: it's a quiet word, no button.
         d.cursor(woke_ui::cursors::ROW).hover(|s| s.text_color(GOLD_HI))
-            .tooltip(tip(if open { format!("Click to fold its {it} back into this total") } else { format!("{what}. Click to show {them}") }))
+            .tooltip(tip(if open { format!("Fold its {it} back into this total") } else { format!("{what}\n[[Click]] to show {them}") }))
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if !this.sweeping() { this.toggle_unfold(id, cx) } }))
             .child(woke_ui::parts::bits::dotted("Pseudo")).into_any_element()
     }
@@ -175,7 +175,7 @@ impl Panel {
         let (q, on) = fact.quality?;
         Some(div().placed(("q", f.id.0 as usize)).flex_none().num(XS).px(px(4.)).rounded(px(2.)).border_1().cursor_pointer()
             .border_color(if on { MAGIC } else { CHIP_LINE }).text_color(if on { MAGIC } else { DIM })
-            .tooltip(tip(if on { "Only items with this catalyst quality or more. Click to search any quality." } else { "A catalyst raised this line. Click to only find items with the same catalyst quality." }))
+            .tooltip(tip(if on { "Only items with this catalyst quality or more\n[[Click]] to search any quality" } else { "A catalyst raised this line\n[[Click]] to only find items with the same catalyst quality" }))
             .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.toggle_catalyst()) }))
             .child(format!("Q{q}")).into_any_element())
     }

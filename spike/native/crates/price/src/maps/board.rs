@@ -571,7 +571,7 @@ impl Strip {
             let kind = Kind::of(at.item);
             let choices = kind.choices();
             let shown = Self::current_kind(at, &choices);
-            let title = format!("{}Click to pick another kind.", shown.map_or("Your pick of influences. ".to_owned(), |i| if choices[i].key == "any" { "Searches maps of every kind. ".into() } else { format!("Searches only {} maps. ", choices[i].label) }));
+            let title = format!("{}\n[[Click]] to pick another kind", shown.map_or("Your pick of influences".to_owned(), |i| if choices[i].key == "any" { "Searches maps of every kind".into() } else { format!("Searches only {} maps", choices[i].label) }));
             out.kinds = Some(KindFacts { own: if by_name { String::new() } else { kind.key() }, current: shown.map(|i| choices[i].key.clone()), shown, citadel: kind.citadel, title, choices });
         }
         if !by_name && !bulk && (has_own || out.tiles.iter().any(|t| t.value.is_some())) { out.base = Some(self.base(at)) }

@@ -42,7 +42,7 @@ fn list(u: &U, title: &str, all: &[Way]) -> AnyElement {
     let top = div().placed("ways").flex().flex_col().gap(px(2.)).px(px(6.)).pt(px(4.)).pb(px(6.))
         .child(div().flex().items_center().gap(px(12.)).pb(px(4.)).border_b_1().border_color(LINE).child(div().flex_1().min_w_0().child(line(title))).child(small("one use").flex_none()))
         .children(rows).when(all.is_empty(), |d| d.child(small("Nothing brings it with one use on the item as it is now.")))
-        .when(!all.is_empty(), |d| d.child(small(if u.poe2 { "Click one to pick it up. Omens aren't counted." } else { "Click one to pick it up." }).pt(px(4.))));
+        .when(u.poe2 && !all.is_empty(), |d| d.child(small("Omens aren't counted.").pt(px(4.))));
     menu_under(Some(top.into_any_element()), &u.popups, vec![])
 }
 fn row(u: &U, n: usize, w: &Way) -> Stateful<Div> {

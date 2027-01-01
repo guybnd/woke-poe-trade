@@ -117,13 +117,13 @@ pub fn steps(u: &U, scroll: &ScrollHandle) -> AnyElement {
         let chip = chip.relative().when(now, |d| d.children(spot(|| "step-now")));
         let chip = match &s.used {
             Some(n) => named(chip, n).child(pic(n, 18., '\u{f111}')),
-            None if i == 0 => chip.child(icon('\u{f024}', XS)).tooltip(tip(format!("{}\nClick to go back to your item (Ctrl+Z steps back one)", s.note))),
-            None => chip.child(icon('\u{f304}', XS)).child(s.label.clone()).tooltip(tip(format!("{}\nClick to go back to this step", s.note))),
+            None if i == 0 => chip.child(icon('\u{f024}', XS)).tooltip(tip(format!("{}\n[[Click]] to go back to your item\n[[Ctrl + Z]] One step back", s.note))),
+            None => chip.child(icon('\u{f304}', XS)).child(s.label.clone()).tooltip(tip(format!("{}\n[[Click]] to go back to this step", s.note))),
         };
         div().flex().flex_none().items_center().when(i > b.at, |d| d.opacity(0.5)).when(i > 0, |d| d.child(div().flex_none().w(px(8.)).h(px(1.)).bg(FRAME))).child(chip)
     });
     div().flex().flex_none().items_center().gap(px(8.))
-        .child(div().flex().flex_none().gap(px(2.)).child(arrow("undo", '\u{f0e2}', "Undo (Ctrl+Z or the mouse's Back button)", back, -1)).child(arrow("redo", '\u{f01e}', "Redo (Ctrl+Y, Ctrl+Shift+Z or the mouse's Forward button)", on, 1)))
+        .child(div().flex().flex_none().gap(px(2.)).child(arrow("undo", '\u{f0e2}', "Undo\n[[Ctrl + Z]] or the mouse's Back button", back, -1)).child(arrow("redo", '\u{f01e}', "Redo\n[[Ctrl + Y]] or the mouse's Forward button", on, 1)))
         .child(div().placed("steps").flex().flex_1().min_w_0().py(px(1.)).overflow_x_scroll().track_scroll(scroll).children(all)).into_any_element()
 }
 

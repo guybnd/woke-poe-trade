@@ -131,7 +131,7 @@ impl Tool for SolverIcon {
             .map(|d| if s.carried.is_empty() { d.child(div().px(PAD).pt(px(2.)).pb(px(8.)).body(XS).text_color(FAINT).child("Empty.")) } else {
                 d.child(div().flex().flex_wrap().gap(px(4.)).px(PAD).pt(px(2.)).pb(px(8.)).children(s.carried.iter().map(|r| slot(r, ""))))
                     .child(div().flex().items_center().gap(px(6.)).px(PAD).pb(px(8.))
-                        .child(ink.does(div().flex().items_center().gap(px(5.)).px(px(7.)).h(tall(22.)).label(SM).text_color(GOLD), "clear-list", "clear", "").hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f01e}', XS)).child("Clear list").tooltip(tip("Forget these runes. You can undo.")))
+                        .child(ink.does(div().flex().items_center().gap(px(5.)).px(px(7.)).h(tall(22.)).label(SM).text_color(GOLD), "clear-list", "clear", "").hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f01e}', XS)).child("Clear list").tooltip(tip("Forget these runes")))
                         .children(s.clear_key.as_ref().map(|k| keys(k))))
             }))
     }

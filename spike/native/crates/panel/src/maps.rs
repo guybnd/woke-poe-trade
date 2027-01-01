@@ -360,7 +360,7 @@ impl Panel {
 
     pub(crate) fn rate_chip_for(&self, id: (&'static str, usize), of: Rated, now: Rating, profile: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         let colour = rating_colour(now);
-        let title = format!("{}. Click for the next: Bad, Care, Good, none; right-click to pick{}.", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")));
+        let title = format!("{}{}\n[[Click]] Bad, Care, Good, none\n[[Right-click]] Pick one", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")));
         let (next, menu) = (of.clone(), of);
         rating_box(div().placed(id), now).map(|d| if self.data.is_poe2() { d.label(XS) } else { d.num(XS) }).w(px(37.4)).flex().justify_center().cursor_pointer()
             .hover(move |s| match colour { Some(_) => s, None => s.border_color(LINE_STRONG).text_color(FG) })
@@ -493,13 +493,13 @@ impl Render for ModTip {
             .child(div().w_full().h(px(1.)).my(px(4.)).bg(LINE_STRONG))
             .children(self.lines.iter().map(|l| div().max_w(px(354.)).text_center().text_color(MAGIC).child(l.clone())))
             .when(!self.notes.is_empty(), |d| d.child(div().w_full().h(px(1.)).my(px(4.)).bg(LINE)))
-            .children(self.notes.iter().map(|l| div().max_w(px(354.)).text_center().text_color(DIM).child(l.clone())))
+            .children(self.notes.iter().map(|l| div().max_w(px(354.)).flex().justify_center().text_center().text_color(DIM).child(woke_ui::parts::help::line(l))))
     }
 }
 /// `notes`: what is said under it.
 pub fn mod_tip<H: Into<SharedString>, N: Into<SharedString>>(head: H, text: &str, notes: Vec<N>) -> impl Fn(&mut Window, &mut gpui::App) -> AnyView + 'static + use<H, N> {
     let lines: Vec<SharedString> = text.split('\n').map(str::trim).filter(|l| !l.is_empty()).map(|l| l.to_owned().into()).collect();
-    let (head, notes): (SharedString, Vec<SharedString>) = (head.into(), notes.into_iter().map(Into::into).collect());
+    let (head, notes): (SharedString, Vec<SharedString>) = (head.into(), notes.into_iter().flat_map(|n| n.into().lines().map(|l| SharedString::from(l.to_owned())).collect::<Vec<_>>()).collect());
     move |_, cx| {
         woke_ui::widgets::beside_the_mouse(250);
         cx.new(|_| ModTip { head: head.clone(), lines: lines.clone(), notes: notes.clone() }).into()

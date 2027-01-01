@@ -215,9 +215,9 @@ fn line(name: String, alone: bool) -> Stateful<Div> {
 }
 fn hint(e: &Entry) -> &'static str {
     match e.state {
-        State::Off if e.kind == "woke-net-worth" => "Off. Click for its switch in Settings (it asks first)",
-        State::Off => "Switched off. Click to turn it on and open it.",
-        State::Dock => "Lives in the icon row. Click for its settings.",
+        State::Off if e.kind == "woke-net-worth" => "Off\n[[Click]] for its switch in Settings",
+        State::Off => "Off\n[[Click]] to turn it on and open it",
+        State::Dock => "Lives in the icon row\n[[Click]] for its settings",
         _ => "",
     }
 }

@@ -116,7 +116,7 @@ pub fn one_in_text(n: f64) -> String {
     format!("1 in {}M", js::to_fixed(n / 1_000_000., 1).trim_end_matches(".0"))
 }
 pub fn rarity_words(one_in: f64) -> String {
-    format!("About {} Stacked Decks gives this card. Each deck draws one card by drop weight, the same odds as a card dropping anywhere (the Prohibited Library's research)", one_in_text(one_in))
+    format!("About {} Stacked Decks for this card, by its drop weight (the Prohibited Library's research)", one_in_text(one_in))
 }
 
 // ---- the full set ----

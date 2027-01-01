@@ -323,7 +323,7 @@ impl Drawn<'_> {
                 Some(u) => { let u = u.clone(); ink.row(5.).min_w_0().placed("tree").text_color(ACCENT).cursor_pointer().hover(|s| s.underline()).tooltip(tip(u.clone())).on_click(move |_, _, cx| cx.open_url(&u)).child(ink.sign("fa-external-link-alt", 11.)).child(div().min_w_0().truncate().child(words)) }
                 None => whole("tree", words),
             };
-            let how = format!("Open the passive tree in game, then click{}. A second click takes it off again.", c.tree_key.as_ref().map(|k| format!(" (or press {k})")).unwrap_or_default());
+            let how = format!("Open the passive tree in game first{}", c.tree_key.as_ref().map(|k| format!("\n[[{k}]]")).unwrap_or_default());
             d = d.child(row().child(title).child(div().flex_1()).child(ink.button("draw", "tree", "").child(ink.sign("fa-diagram-project", 11.)).child("Draw on tree").tooltip(tip(how))));
         }
         if !p.buys.is_empty() {

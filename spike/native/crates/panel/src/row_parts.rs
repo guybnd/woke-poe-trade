@@ -4,7 +4,6 @@
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::files;
-use woke_ui::widgets::key_cap;
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, px, relative};
 use std::collections::HashMap;
 use woke_core::Namespace;
@@ -50,7 +49,7 @@ impl Panel {
         let excludable = rows.iter().any(|r| matches!(r, FilterOrGroup::Row(f) if can_exclude(f)));
         if self.tip_line == TipLine::Unasked { self.tip_line = if tips::line(MOD_KEYS, 3) { TipLine::On } else { TipLine::Off } }
         if self.tip_line == TipLine::Off { return None }
-        let keys = |keys: &[&'static str]| div().flex().gap(px(3.)).mx(px(1.)).children(keys.iter().map(|k| key_cap(*k)).collect::<Vec<_>>()).into_any_element();
+        let keys = |keys: &[&'static str]| div().flex().gap(px(3.)).mx(px(1.)).children(keys.iter().map(|k| woke_ui::parts::bits::key(k)).collect::<Vec<_>>()).into_any_element();
         let mut line = vec![keys(&["Ctrl", "Click"])];
         // A word each, so it wraps as text does.
         let say = |line: &mut Vec<AnyElement>, words: &'static str| line.extend(words.split(' ').map(|w| div().child(w).into_any_element()));

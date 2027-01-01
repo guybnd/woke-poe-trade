@@ -196,7 +196,7 @@ impl Rares {
         let starts = [need, eff[0], eff[1], eff[2]].map(|x| pts(x).round());
         let settled = loud_at(now.need, &now.loud);
         const LOUD: [&str; 3] = ["Normal", "Big", "Beam"];
-        let titles = std::array::from_fn(|i| if i == 0 { "Drops under this line hide. Drag it to hide more or fewer. Strictness still moves it.".to_string() } else {
+        let titles = std::array::from_fn(|i| if i == 0 { "Drops under this line hide. Strictness still moves it\n[[Drag]] to hide more or fewer".to_string() } else {
             let i = i - 1;
             let held = settled[i] > now.loud[i];
             format!("Drops scoring {} or more show as {}{}", points_text(pts(settled[i])), LOUD[i], if !held { String::new() } else if i == 0 { ": held at the line, so nothing shows Small".into() } else { format!(": held at {0}, so there's no {0}", LOUD[i - 1]) })
@@ -281,7 +281,7 @@ impl Rares {
             let list = self.now.own.iter().map(|(n, was, to)| format!("{n} {} → {}", gear::rank_text(*was), gear::rank_text(*to))).collect::<Vec<_>>().join(", ");
             let nav = self.p.nav.clone();
             div().placed("own-ranks").flex().items_center().gap(px(3.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f007}', px(9.))).child(self.now.own.len().to_string())
-                .tooltip(tip(format!("Ranks you set: {list}. Click to see them in Base ranks."))).on_click(move |_, _, cx| { cx.stop_propagation(); nav.update(cx, |n, cx| n.pick_gear(crate::nav::Gear::Ranks, cx)) }).into_any_element()
+                .tooltip(tip(format!("Ranks you set: {list}\n[[Click]] to see them in Base ranks"))).on_click(move |_, _, cx| { cx.stop_propagation(); nav.update(cx, |n, cx| n.pick_gear(crate::nav::Gear::Ranks, cx)) }).into_any_element()
         });
         let h = |n: usize| 28. + 19. * n as f32 + 6.;
         let r = rows(self, rank, window, cx);
@@ -350,7 +350,7 @@ impl Rares {
             let chips = list.iter().copied().enumerate().filter(|(_, k)| score::look_in_game(&c, *k)).map(|(i, k)| {
                 let dead = gear::is_dead(&list, ch, i);
                 let title = if dead { format!("{}: under the score step, which always sets the background, so it never shows", k.label()) } else {
-                    format!("{}: rank {} for {}. Drag to move.", k.label(), i + 1, match ch { Channel::Bg => "background", Channel::Text => "text colour", Channel::Border => "border" })
+                    format!("{}: rank {} for {}\n[[Drag]] to move", k.label(), i + 1, match ch { Channel::Bg => "background", Channel::Text => "text colour", Channel::Border => "border" })
                 };
                 look_chip(k).placed((ch.as_str(), i)).group("chip").when(dead, |d| d.opacity(0.45)).cursor_grab().tooltip(tip(title)).child(div().text_color(FAINT).child((i + 1).to_string())).child(swatch(k)).child(k.label())
                     .child(div().placed("x").text_color(FAINT).opacity(0.).group_hover("chip", |s| s.opacity(1.)).hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); change(&this.p, cx, |_, w| gear::move_look(w, k, None, None)) })))

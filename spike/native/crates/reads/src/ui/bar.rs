@@ -172,7 +172,7 @@ impl Bar {
         let zoom = self.told.0.first()?.size.width.0 as f32 / f32::from(all.size.width).max(1.);
         let middle = (at.at.origin.x.0 as f32 + at.at.size.width.0 as f32 / 2.) / zoom.max(0.1);
         let off = |d: gpui::Div| d.flex().items_center().gap(px(5.)).pt(px(6.)).text_color(DIM);
-        let how = if self.open { Some(off(div()).child("Click: take it off")) } else { s.carry_key.as_ref().map(|k| off(div()).child(keys(k)).child("take it off")) };
+        let how = if self.open { Some(off(div()).child(woke_ui::parts::help::line("[[Click]] Take it off"))) } else { s.carry_key.as_ref().map(|k| off(div()).child(keys(k)).child("take it off")) };
         let left = (middle - WIDE / 2.).min(f32::from(screen.width) - WIDE).max(0.);
         let body = tip_frame().flex_none().max_w(px(320.)).debug_selector(|| "rune-tip".into()).child(div().child(r.title.clone())).children(how)
             // With its shadow.

@@ -193,10 +193,10 @@ pub fn sessions(_: bool) -> Page {
     let fields = tool("glanceFields").or(json!(["map", "time", "maps", "profit", "last"]));
     let (after, bar) = (|see: &See| see.tool()["afterMap"] != false, |see: &See| see.tool()["glance"] != false);
     Page::new("woke-session-analytics").part("After a map", vec![
-        Row::switch("after", "Summary after each map", tool("afterMap"), true).hint("When you leave a map: its time against your usual, deaths and what you met, over the game. A click dismisses it. Drag it to move it, and its corner to resize it. Its cog turns it off too."),
+        Row::switch("after", "Summary after each map", tool("afterMap"), true).hint("When you leave a map: its time against your usual, deaths and what you met.\n- [[Click]] to dismiss\n- [[Drag]] to move, or its corner to resize"),
         Row::pick("after-stays", "It stays", tool("chipSeconds"), 8, numbers(&[(5, "5 s"), (8, "8 s"), (15, "15 s"), (30, "30 s"), (0, "Until the next map")])).when(after),
     ]).part("During a map", vec![
-        Row::switch("bar", "Progress bar", tool("glance"), true).hint("A thin line over the game: the map you're in, its time so far, and this session. While you play, clicks go through it. Open the overlay to drag it."),
+        Row::switch("bar", "Progress bar", tool("glance"), true).hint("A thin line over the game: the map you're in, its time so far, and this session.\n- [[Drag]] to move, with the overlay open"),
         Row::pick("bar-shows", "Bar shows", tool("glanceShow"), "map", picks(&[("map", "In maps"), ("run", "While a run goes"), ("game", "All the time in game")])).when(bar).hint("**While a run goes**: also between maps, while a strategy run of Net worth goes.\n**All the time in game**: also between maps, as long as a session goes on."),
         Row::many("bar-fields", "On the bar", fields, picks(&[("map", "Map and tier"), ("time", "Map time"), ("deaths", "Deaths"), ("mechanics", "Mechanics"), ("maps", "Maps"), ("profit", "Profit"), ("perHour", "Per hour"), ("total", "Total time"), ("avg", "Average map"), ("last", "Last map")])).when(bar)
             .hint("**Map time** turns amber once past your usual time for it.\n**Deaths** and **Mechanics** come up once there are any.\n**Maps** to **Average map** are the strategy run's, or this session's with no run going.\n**Last map** shows between maps."),
@@ -413,7 +413,7 @@ pub fn net_worth(poe2: bool) -> Page {
         .part("", vec![
             icon,
             Row::switch("listed", "Count your unsold Faustus listings", tool("countListed"), true).hint("In your net worth, at poe.ninja's price where known."),
-            Row::switch("auto", "Refresh your Faustus listings by itself", tool("listedAuto"), true).hint("In hideout, at most every 30 minutes, with one trade search. Starts once your listings have been read: a Refresh on the Listed tab or a run's Start."),
+            Row::switch("auto", "Refresh your Faustus listings by itself", tool("listedAuto"), true).hint("In hideout, at most every 30 minutes, with one trade search. Starts after a Refresh on the Listed tab or a run's Start."),
             Row::number("hide-div", "Hide items under", tool("hideBelowDiv"), 1., ANY, "div").hint("What the list's \"Hide <\" switch leaves out while prices read in divines."),
             Row::number("hide-chaos", "Hide items under", tool("hideBelowChaos"), 10., ANY, "c").hint("The same while prices read in chaos."),
         ])

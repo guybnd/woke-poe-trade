@@ -193,7 +193,7 @@ fn row(i: usize, high: f32, icons: f32, v: &Rc<View>, u: &U, w: &mut Window, cx:
     let on_it = r.state != State::Off;
     let ink = c(crate::tags::rare(m.tags[0]).colour);
     let id = |what: &str| SharedString::from(format!("{what}-{}", m.key));
-    let (state, title) = match r.state { State::Off => (Box::Off, "Click to want it"), State::Want => (Box::On, "Want. Click again for Must."), State::Must => (Box::Must, "Must: every result has it. Click to untick.") };
+    let (state, title) = match r.state { State::Off => (Box::Off, "Want it"), State::Want => (Box::On, "Want\n[[Click]] again for Must"), State::Must => (Box::Must, "Must: every result has it\n[[Click]] to untick") };
     let step = { let v = v.clone(); u.click(move || Some(v.step(i))) };
     let min: On<Option<f64>> = { let (v, u) = (v.clone(), u.clone()); on(move |n, _: &mut Window, _: &mut App| u.does(Some(v.set_min(i, n)))) };
     let weight: On<Option<f64>> = { let (v, u) = (v.clone(), u.clone()); on(move |n, _: &mut Window, _: &mut App| u.does(Some(v.weigh(i, n)))) };

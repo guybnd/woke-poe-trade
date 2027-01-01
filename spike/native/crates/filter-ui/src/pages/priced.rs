@@ -220,7 +220,7 @@ impl Priced {
         let scope = Scope::Page(self.kind);
         let (off, prices) = (c.off_by.contains_key(scope.key()), c.rulers.contains_key(scope.key()));
         let custom = off || prices;
-        let says = if custom { format!("{title}: custom steps, instead of All loot's{}", if prices { ". Strictness still moves its prices" } else { "" }) } else { format!("{title}: same as All loot. Drag a handle or click a dot to give {} custom steps", title.to_lowercase()) };
+        let says = if custom { format!("{title}: custom steps, instead of All loot's{}", if prices { ". Strictness still moves its prices" } else { "" }) } else { format!("{title}: same as All loot\n[[Drag]] a handle or [[Click]] a dot to give {} custom steps", title.to_lowercase()) };
         let cat = names::samples(self.kind, poe2)[0];
         let opts = RulerOpts { scope, cat, name: Some(title.into()), samples: Default::default(), built_in: "All loot's".into(), others: self.others(poe2, cat) };
         let r = ruler("page-steps", &self.p.filter, &self.p.popups, opts, window, cx);
@@ -379,9 +379,9 @@ impl Priced {
     fn row_head(&self, cx: &App) -> AnyElement {
         let coin = picture(self.p.filter.read(cx), "Chaos Orb", 14.);
         line().h(px(20.)).body(XS).text_color(FAINT).child(div().flex_none().w(px(20.)))
-            .child(div().flex_1().min_w(px(128.)).max_w(px(240.)).flex().child(div().placed("eye").child(icon('\u{f06e}', XS)).tooltip(tip("Click a row's spot here: the price decides, hidden, or always shown (pinned)"))))
+            .child(div().flex_1().min_w(px(128.)).max_w(px(240.)).flex().child(div().placed("eye").child(icon('\u{f06e}', XS)).tooltip(tip("[[Click]] a row's spot: the price decides, hidden, or always shown"))))
             .child(div().placed("price").flex().flex_none().justify_end().w(px(PRICE)).child(coin).tooltip(tip("Price for one, poe.ninja"))).child(div().flex_none().w(px(TAG)))
-            .child(div().placed("steps").flex().flex_1().items_center().gap(px(4.)).child(icon('\u{f5fd}', XS)).child("1 → full").tooltip(tip("Its step by pile size, from 1 to a full stack. Hover a piece for its sizes")))
+            .child(div().placed("steps").flex().flex_1().items_center().gap(px(4.)).child(icon('\u{f5fd}', XS)).child("1 → full").tooltip(tip("Its step by stack size")))
             .into_any_element()
     }
     fn group(&self, s: &Section, g: &Group, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -453,7 +453,7 @@ impl Priced {
                 let bar = div().flex().flex_none().w(px(144.)).h(px(13.)).bg(c_(0x2a261e)).rounded(px(1.)).overflow_hidden().children(segs.iter().enumerate().map(|(k, (s, w))| {
                     let hid = s.step == 0 || s.off;
                     let can = pin && s.step == 0;
-                    let words = format!("{}{}", facts::seg_text(s, r.under, &r.why), if can { format!(". Click to always show {} (at least Small)", r.name) } else { String::new() });
+                    let words = format!("{}{}", facts::seg_text(s, r.under, &r.why), if can { format!("\n[[Click]] to always show {} (at least Small)", r.name) } else { String::new() });
                     let d = div().placed(k).relative().h_full().w(relative((*w / 100.) as f32)).flex().items_center().justify_center().overflow_hidden().tooltip_show_delay(std::time::Duration::ZERO).tooltip(tip(words));
                     if hid {
                         d.child(div().absolute().size_full().bg(pattern_slash(c_(0x3a352b), 3., 4.))).when(can, |d| d.cursor_pointer().on_click(cx.listener({

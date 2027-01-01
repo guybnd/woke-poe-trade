@@ -296,7 +296,7 @@ impl Bench {
                         _ => format!("with a rune that unlocks {name}"),
                     },
                     help: match genesis {
-                        Some(k) => format!("Only on a Ring or Belt the Genesis Tree births, with a node that says “Birthed Items can roll additional {k}-related Modifiers” (or always have one). The game gives each the same weight."),
+                        Some(k) => format!("Only on a Ring or Belt the Genesis Tree births, with the node for {k}-related Modifiers. Each is as likely."),
                         None => format!("Only with a rune that says “Can roll {name} modifiers” in a socket. The chances are among these alone, by Craft of Exile's weights."),
                     },
                     rows: rows.into_iter().map(|r| row(r, vec![], part.clone(), false)).collect(),

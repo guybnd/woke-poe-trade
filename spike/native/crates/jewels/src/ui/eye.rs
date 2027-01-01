@@ -28,7 +28,7 @@ use woke_ui::text_input::{Field, FieldEvent, well};
 use woke_ui::widgets::{button, tip};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
 
-const ABOUT: &str = "Pick the auras you run, then the mods you want on your Watcher's Eye.\n- Auras in your **PoB build** start ticked, marked with a gold dot. Click a chip to drop it.\n- **+ Aura**: type to pick another; your build's come first.\n- **Saved** keeps the auras and picks under a name, and loads them back.\n- A mod matches **any roll**. Tick it and type a number to ask for at least that roll.\n- **Price check** runs one trade search for a jewel with all your picks.\n- With fewer than all picks needed, **Search on trade** finds jewels with some of them, on the trade site.";
+const ABOUT: &str = "Pick the auras you run, then the mods you want on your Watcher's Eye.\n- Auras in your **PoB build** start ticked, marked with a gold dot. [[Click]] a chip to drop it.\n- **+ Aura**: type to pick another; your build's come first.\n- **Saved** keeps the auras and picks under a name, and loads them back.\n- A mod matches **any roll**. Tick it and type a number to ask for at least that roll.\n- **Price check** runs one trade search for a jewel with all your picks.\n- With fewer than all picks needed, **Search on trade** finds jewels with some of them, on the trade site.";
 /// The button that adds an aura, and the box in its place.
 const ADD: f32 = 104.;
 const ADDS: &str = "auras";

@@ -162,7 +162,7 @@ impl MapModsWindow {
             .child(div().placed("presets").folds(open).flex().flex_none().items_center().gap(px(5.)).mr(px(2.)).body(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("Presets").child(icon(if open { '\u{f077}' } else { '\u{f078}' }, px(9.)))
                 .tooltip(tip("Groups of mods rated together")).on_click(move |_, _, _| fold(Do::Fold(!open))))
             .children(shown.into_iter().map(|&(p, r)| {
-                let words = if p.why.is_empty() { "Click: Care → Bad → off".to_owned() } else { format!("{}. Click: Care → Bad → off", p.why) };
+                let words = if p.why.is_empty() { "[[Click]] Care, Bad, off".to_owned() } else { format!("{}\n[[Click]] Care, Bad, off", p.why) };
                 look(format!("preset-{}", p.id), r).child(p.label).tooltip(tip(words)).on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(n) = this.now() { this.sort_after(&n.own); (n.tell)(Do::Rate(list, p.mods.iter().map(|m| (*m).into()).collect(), next_preset(r))) }
                     cx.notify();

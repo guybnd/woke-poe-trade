@@ -144,7 +144,7 @@ fn imported_kept_live_and_opened() {
     let open = |rel: &str| ask("pob-open", json!({ "relPath": rel }));
     let calls = || desk.calls.lock().unwrap().drain(..).map(|c| c[0].clone()).collect::<Vec<_>>();
     assert_eq!(open("Missing.xml").unwrap_err(), "There's no Missing.xml in the builds folder yet.");
-    assert!(open("Imported/My build.xml").unwrap_err().starts_with("Path of Building isn't installed"));
+    assert!(open("Imported/My build.xml").unwrap_err().starts_with("Path of Building wasn't found"));
     assert_eq!(calls(), ["showItemInFolder"]);
     let app = home.join("appData/Path of Building Community");
     std::fs::create_dir_all(&app).unwrap();

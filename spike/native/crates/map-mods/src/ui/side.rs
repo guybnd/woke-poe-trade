@@ -21,7 +21,7 @@ use woke_ui::widgets::tip;
 pub(super) struct Saving { name: Entity<Field>, /** What the very same search is saved as already. */ existing: Option<String>, /** The saved ones are listed. */ open: bool, text: String, folder: &'static str, _heard: Subscription }
 
 const MINS: [Min; 8] = [Min::Quantity, Min::Rarity, Min::PackSize, Min::Currency, Min::Scarabs, Min::Maps, Min::DivCards, Min::Quality];
-const REWARDS: &str = "What you want from a map.\n- **Map must have**: the lowest roll you accept, like 40 under More currency. Blank: no minimum.\n- **Must meet every / any one**: all the minimums you set, or just one of them.\n- The [[Alt + M]] card ticks each minimum; the stash search lights only maps that meet them.\n- **Juice score**: the [[Alt + M]] card scores maps 0 to 100; the squares set how much each stat counts. None lit: ignored.\n- Click a square to set it, the last lit one to lower it. The score never changes the search.";
+const REWARDS: &str = "What you want from a map.\n- **Map must have**: the lowest roll you accept, like 40 under More currency. Blank: no minimum.\n- **Must meet every / any one**: all the minimums you set, or just one of them.\n- The [[Alt + M]] card ticks each minimum; the stash search lights only maps that meet them.\n- **Juice score**: the [[Alt + M]] card scores maps 0 to 100; the squares set how much each stat counts. None lit: ignored.\n- [[Click]] the last lit square to lower it. The score never changes the search.";
 const NUMBERS: &str = "What a waystone must have.\n- Minimums apply to Waystones to run: the stash search lights up only waystones that meet every one.\n- The map check card ([[Alt + M]] by default) shows them.\n- While the search lights up Waystones to skip, the minimums are off.";
 
 /// The search's own text, to be read: it wraps anywhere, and scrolls when it's long.
@@ -60,11 +60,11 @@ impl MapModsWindow {
             row.child(pill("too-long", Some(DOWN)).child(format!("+{} too long", s.len() - MAX_SEARCH))).child(div().body(SM).text_color(DIM).child("Biggest")).children(biggest(s).into_iter().enumerate().map(|(i, (key, token))| {
                 let key = key.to_owned();
                 pill(("biggest", i), None).cursor_pointer().reach_row().hover(|s| s.text_color(FG).border_color(LINE_STRONG)).child(div().min_w_0().max_w(px(150.)).truncate().child(key.replace('#', "N"))).child(div().num(XS).child(cost(token).to_string()))
-                    .tooltip(tip(format!("{key}\nSearched as \"{token}\", {} characters. Click to show it in the list", cost(token))))
+                    .tooltip(tip(format!("{key}\nSearched as \"{token}\", {} characters\n[[Click]] to show it in the list", cost(token))))
                     .on_click(cx.listener(move |this, _, _, cx| this.list_all(&key, cx)))
             }))
         } else if !s.dropped.is_empty() {
-            row.child(pill("trimmed", Some(WARN)).cursor_pointer().reach_row().child(icon('\u{f0c4}', XS)).child(format!("{} trimmed", s.dropped.len())).tooltip(tip(format!("Left out to fit:\n{}\n\nClick to list them", s.dropped.join("\n"))))
+            row.child(pill("trimmed", Some(WARN)).cursor_pointer().reach_row().child(icon('\u{f0c4}', XS)).child(format!("{} trimmed", s.dropped.len())).tooltip(tip(format!("Left out to fit:\n{}\n\n[[Click]] to list them", s.dropped.join("\n"))))
                 .on_click(cx.listener(|this, _, _, cx| { this.filter = Filter::Trimmed; cx.notify() })))
         } else { row };
         Some(row.when(!s.missing.is_empty(), |d| d.child(pill("missing", Some(WARN)).child(warn()).child(format!("{} can't be searched", s.missing.len())).tooltip(tip(format!("No unique text found for:\n{}", s.missing.join("\n")))))))
@@ -177,7 +177,7 @@ impl MapModsWindow {
                     div().flex().items_center().gap(px(3.)).children((1..=4usize).map(|i| {
                         let (tell, on) = (n.tell.clone(), lit >= i);
                         div().placed(SharedString::from(format!("weight-{}-{i}", m.key()))).flex_none().size(px(12.)).rounded(px(2.)).border_1().cursor_pointer().reach().map(|d| if on { d.bg(ACCENT).border_color(ACCENT) } else { d.bg(PANEL_3).border_color(LINE_STRONG).hover(|s| s.border_color(ACCENT)) })
-                            .tooltip(tip(format!("Counts {weight:.1}× toward the juice score. Click the last lit square to lower it"))).on_click(move |_, _, _| tell(Do::Weight(m.key(), if lit == i { i - 1 } else { i } as f64 * 0.5)))
+                            .tooltip(tip(format!("Counts {weight:.1}× toward the juice score\n[[Click]] the last lit square to lower it"))).on_click(move |_, _, _| tell(Do::Weight(m.key(), if lit == i { i - 1 } else { i } as f64 * 0.5)))
                     })).child(div().ml(px(4.)).body(XS).text_color(FAINT).child(["off", "low", "normal", "high", "max"][lit]))
                 };
                 cols().py(px(3.)).border_t_1().border_color(LINE_SOFT).body(SM).text_color(if weight == 0. && v.is_none() { DIM } else { FG })

@@ -54,7 +54,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
         Some(switch("faint", cur.faint.on).tooltip(tip(if cur.faint.on && !faint_now { "Faint: on, not at this Strictness" } else { "Faint: piles under the line, small and see-through" })).on_click(move |_, w, cx| act(Do::Faint(!cur.faint.on), w, cx)))
     } else if s < 5 {
         let (act, what) = (act.clone(), eye_does(&r, s));
-        Some(switch("on", is_on).tooltip(tip(if is_on { format!("{name}: on · click to turn off") } else { format!("{name}: off · click to turn on") })).on_click(move |_, w, cx| act(what.clone(), w, cx)))
+        Some(switch("on", is_on).tooltip(tip(if is_on { format!("{name}: on\n[[Click]] to turn off") } else { format!("{name}: off\n[[Click]] to turn on") })).on_click(move |_, w, cx| act(what.clone(), w, cx)))
     } else { None };
     let sample = o.samples[s as usize].clone().unwrap_or_else(|| name.into());
     let top = div().flex().flex_wrap().items_center().gap(px(7.)).children(main_switch)
@@ -70,7 +70,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
             d.child(icon_button("back", '\u{f0e2}', if custom { format!("{name} back to built-in, every section: {built_words}") } else { "Same as built-in".into() })
                 .when(!custom, |d| d.opacity(0.35)).when(custom, |d| d.on_click(move |_, w, cx| act(Do::StepLook(s, None), w, cx))))
         })
-        .child({ let popups = popups.clone(); icon_button("close", '\u{f00d}', "Close (Esc)").on_click(move |_, _, cx| popups.update(cx, |p, cx| p.close(cx))) });
+        .child({ let popups = popups.clone(); icon_button("close", '\u{f00d}', "Close\n[[Esc]]").on_click(move |_, _, cx| popups.update(cx, |p, cx| p.close(cx))) });
 
     let mut rows: Vec<AnyElement> = vec![top.into_any_element()];
     let box_ = || div().flex().flex_col().gap(px(6.)).p(px(6.)).bg(c(0x100c08)).border_1().border_color(FRAME).rounded(px(2.));
@@ -100,7 +100,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
         control("from").tooltip(tip(format!("{name} starts at this many {unit_word} (the ruler's handle)"))).child("From")
             .child(div().text_color(if moved { c(0xffe196) } else { GOLD_HI }).child(lined("step-from", woke_ui::text_input::show_number(n), n, set, window, cx))).when(!gold, |d| d.child(unit.as_str()))
             .when(moved, |d| d.child(div().placed("was").line_through().text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG)).child(js::num(was_n).to_string())
-                .tooltip(tip(format!("{}: {}{}. Click to go back", o.built_in, js::num(was_n), if gold { "" } else { unit.as_str() }))).on_click(move |_, w, cx| back(Do::Start(i, was), w, cx))))
+                .tooltip(tip(format!("{}: {}{}\n[[Click]] to go back", o.built_in, js::num(was_n), if gold { "" } else { unit.as_str() }))).on_click(move |_, w, cx| back(Do::Start(i, was), w, cx))))
     };
     rows.push(div().flex().child(from).into_any_element());
     let e = StyleEditor { base: built.clone(), no_sound: gold, ..StyleEditor::new(Edits::Step, format!("step-{s}"), name, look.clone()) };

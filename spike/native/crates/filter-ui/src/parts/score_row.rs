@@ -41,7 +41,7 @@ pub struct ScoreRow {
 pub fn score_row(filter: &Entity<Filter>, r: ScoreRow, act: On<RowDo>, window: &mut Window, cx: &mut App) -> AnyElement {
     let hover: SharedString = format!("score-{}", r.key).into();
     let pts = r.pts.round() + 0.;
-    let off_title = if r.off { format!("{}: off. It counts as nothing{}. Click to turn it on.", r.label, if r.mark { " and has no rules" } else { "" }) } else { format!("{}: click to turn it off", r.label) };
+    let off_title = if r.off { format!("{}: off. It counts as nothing{}\n[[Click]] to turn it on", r.label, if r.mark { " and has no rules" } else { "" }) } else { format!("{}: on\n[[Click]] to turn it off", r.label) };
     let face = match r.art {
         Some(a) if !r.off => picture_or(filter.read(cx), a, 14., r.sign),
         _ => icon(if r.off { '\u{f070}' } else { r.sign }, XS).text_color(if r.off { FAINT } else { r.ink }).into_any_element(),
@@ -65,7 +65,7 @@ pub fn score_row(filter: &Entity<Filter>, r: ScoreRow, act: On<RowDo>, window: &
     let pin = (r.pinnable && !r.off).then(|| {
         let low = r.label.to_lowercase();
         div().placed("pin").cursor_pointer().text_color(if r.pinned { ACCENT } else { NONE }).when(!r.pinned, |d| d.group_hover(hover.clone(), |s| s.text_color(FAINT))).hover(|s| s.text_color(FG)).child(icon('\u{f08d}', XS))
-            .tooltip(tip(if r.pinned { format!("Always shown (at least Small): {}. Click to let the score decide.", r.label) } else { format!("Always show {low}, whatever its score") }))
+            .tooltip(tip(if r.pinned { format!("Always shown (at least Small): {}\n[[Click]] to let the score decide", r.label) } else { format!("Always show {low}, whatever its score") }))
             .on_click(move |_, w, cx| act(RowDo::Pin, w, cx))
     });
     let title = r.title.clone().or_else(|| r.short.as_ref().map(|_| r.label.clone()));
@@ -74,7 +74,7 @@ pub fn score_row(filter: &Entity<Filter>, r: ScoreRow, act: On<RowDo>, window: &
         .child(div().placed("name").flex_1().min_w_0().truncate().text_color(FG).when(r.off, |d| d.line_through()).child(r.short.unwrap_or(r.label)).when_some(title, |d, t| d.tooltip(tip(t))))
         .map(|d| match r.hand.filter(|_| !r.off) {
             Some(step) => d.child(div().flex().flex_none().items_center().gap(px(4.)).whitespace_nowrap().text_color(GOLD_HI).child(format!("By hand: {step}"))
-                .child(div().placed("hand").text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).tooltip(tip("Set by hand. Click to go back to its points")).on_click(move |_, w, cx| act_hand(RowDo::ClearHand, w, cx)))),
+                .child(div().placed("hand").text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).tooltip(tip("Set by hand\n[[Click]] to go back to its points")).on_click(move |_, w, cx| act_hand(RowDo::ClearHand, w, cx)))),
             None => d.child(bar)
                 .child(div().flex().flex_none().justify_end().w(px(34.)).text_color(if pts < 0. { NEG } else if pts == 0. { FAINT } else { GOLD_HI }).when(r.moved, |d| d.semibold()).child(number)),
         })

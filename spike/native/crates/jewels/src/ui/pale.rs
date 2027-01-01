@@ -20,7 +20,7 @@ use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::Field;
 use woke_ui::widgets::tip;
 
-const ABOUT: &str = "Each Pale Sovereign's Demand rolls 1 Lesser, 1 Moderate and sometimes 1 Greater Affinity.\n- Pick the tags your build uses: the list shows the Affinities with those tags.\n- Each Affinity's lines unlock as more of your equipped items carry its tag (Lesser 3 lines, Moderate 5, Greater 7).\n- Tick L, M or G on a row for that tier. Hover a box for its lines.\n- Click a name to open it: each tier's lines with how many items with the tag unlock each one.";
+const ABOUT: &str = "Each Pale Sovereign's Demand rolls 1 Lesser, 1 Moderate and sometimes 1 Greater Affinity.\n- Pick the tags your build uses: the list shows the Affinities with those tags.\n- Each Affinity's lines unlock as more of your equipped items carry its tag (Lesser 3 lines, Moderate 5, Greater 7).\n- Tick L, M or G on a row for that tier. Hover a box for its lines.\n- [[Click]] a name to open it: each tier's lines with how many items with the tag unlock each one.";
 
 pub struct Pale { pub find: Entity<Field>, /** The names unfolded. */ open: HashSet<String> }
 impl Pale { pub fn new(w: &mut Window, cx: &mut Context<JewelWindow>) -> Pale { Pale { find: super::field("Search Affinities: name or line, e.g. ambush, crit", w, cx), open: HashSet::new() } } }

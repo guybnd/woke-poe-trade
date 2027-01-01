@@ -7,6 +7,8 @@ export const MOST = 25
 /** Our own words for the app's insides, and filler. */
 export const BANNED = [
   /\bin our data\b/i, /\bplain rules\b/i, /\breference filter\b/i, /\bbias over\b/i, /\bwithout any delay\b/i, /\bpolling\b/i, /\bunder the hood\b/i,
+  // The mouse is drawn, not written: `[[Scroll]] to change`.
+  /\bthe wheel\b/i, /(?<!\[)\b(?:Click|Press|Right-click|Double-click|Scroll|Drag) (?:to|for)\b/, /(?<!\[)\b(?:Click|Right-click|Scroll|Drag):/, /\bUndo for a moment\b/i, /\bYou can undo\b/i,
   /\bsimply\b/i, /\bseamless/i, /\bleverag/i, /\bnote that\b/i, /\bplease note\b/i, /\brest the mouse\b/i, /\bthe rest\) (is|are)\b/i, /\s\u2014\s/,
 ]
 
@@ -47,7 +49,7 @@ export function found(native) {
   const dir = path.join(native, 'crates')
   for (const f of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
     const full = path.join(f.parentPath, f.name), file = path.relative(dir, full).replaceAll('\\', '/')
-    if (!f.isFile() || !/^[^/]+\/src\/.*\.rs$/.test(file) || /testing|tests?\.rs$|\/bin\/|page_needs\.rs$/.test(file)) continue
+    if (!f.isFile() || !/^[^/]+\/src\/.*\.rs$/.test(file) || /testing|tests?\.rs$|\/bin\/|page_needs\.rs$|client_strings_gen\.rs$/.test(file)) continue
     const text = fs.readFileSync(full, 'utf8')
     read.files++
     for (const s of strings(text)) if (prose(s.text)) { read.texts++; const why = wrong(s.text); if (why.length) out.push({ file, line: s.line, text: s.text, why: why.join(', ') }) }

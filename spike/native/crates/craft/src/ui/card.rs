@@ -87,7 +87,7 @@ fn roll_bar(u: &U, at: usize, line: usize, k: usize, r: Roll, free: bool, w: &mu
     let end = |v: f64| div().flex_none().num(px(10.)).line_height(px(9.)).text_color(FAINT).child(num(v));
     let (spot, grab, back, turn, turned) = (Spot::default(), state.clone(), u.clone(), u.clone(), id.clone());
     let press = { let spot = spot.clone(); move |e: &MouseDownEvent, _: &mut Window, cx: &mut App| { cx.stop_propagation(); grab.update(cx, |s, cx| { *s = Held(Some((0, value(part(spot.get(), e.position.x))))); cx.notify() }) } };
-    let bar = div().placed(id).relative().flex_1().max_w(px(104.)).min_w(px(32.)).h(px(9.)).cursor_ew_resize().tooltip(tip(format!("{} of {}–{}: drag or scroll to set it", num(r.now), num(r.lo), num(r.hi))))
+    let bar = div().placed(id).relative().flex_1().max_w(px(104.)).min_w(px(32.)).h(px(9.)).cursor_ew_resize().tooltip(tip(format!("{} of {}–{}\n[[Drag]] or [[Scroll]] to set it", num(r.now), num(r.lo), num(r.hi))))
         .child(spot.mark())
         .child(div().absolute().left_0().right_0().top(px(2.)).h(px(5.)).rounded(px(2.)).bg(WELL_LINE))
         .child(div().absolute().left_0().w(relative(place)).top(px(2.)).h(px(5.)).rounded(px(2.)).bg(if place >= 1. { GOLD_HI } else { GOLD_FADE }))

@@ -32,9 +32,9 @@ enum Go { Pick(Pick), Tree(String) }
 fn hint(used: bool, by_hand: bool, by_stage: bool) -> &'static str {
     match (used, by_hand, by_stage) {
         (false, ..) => "Use this loadout in every window",
-        (_, true, _) => "Picked by hand. Click to go back to following your level",
-        (_, _, true) => "Picked from your level. Click to keep this one",
-        _ => "The set active in PoB. Click to keep this one",
+        (_, true, _) => "Picked by hand\n[[Click]] to follow your level",
+        (_, _, true) => "Picked from your level\n[[Click]] to keep this one",
+        _ => "The set active in PoB\n[[Click]] to keep this one",
     }
 }
 /// Which strips there are, whether gems and gear could move together, and whether they do.
@@ -74,7 +74,7 @@ fn strips(s: &Shown, o: &Open, l: &Loadout) -> (Vec<Strip>, bool, bool) {
     if trees.len() > 1 && l.tree.map(|t| &t.title) != now_skills.map(|x| &x.title) {
         out.push(Strip { label: "Tree", mode: Mode::Plain, sets: trees.iter().map(|t| {
             let used = l.tree.is_some_and(|n| std::ptr::eq(n, *t));
-            (t.title.clone(), used, if used { "The tree your passive points are on. Click to open it" } else { "Open this tree" }, Go::Tree(t.title.clone()))
+            (t.title.clone(), used, if used { "The tree your passive points are on\n[[Click]] to open it" } else { "Open this tree" }, Go::Tree(t.title.clone()))
         }).collect() })
     }
     (out, can, linked)
@@ -188,9 +188,9 @@ impl BuildsWindow {
             let rel = o.rel.clone();
             let mark = |d: gpui::Div| d.flex().flex_none().items_center().justify_center().w(px(22.)).border_r_1().border_color(LINE_STRONG);
             let mode = match x.mode {
-                Mode::ByHand => { let rel = rel.clone(); Some(mark(div()).placed("by-hand").text_color(ACCENT).cursor_pointer().reach().hover(|s| s.bg(LINE_SOFT)).child(icon('\u{f08d}', px(10.))).tooltip(tip("Picked by hand. Click to follow your level again"))
+                Mode::ByHand => { let rel = rel.clone(); Some(mark(div()).placed("by-hand").text_color(ACCENT).cursor_pointer().reach().hover(|s| s.bg(LINE_SOFT)).child(icon('\u{f08d}', px(10.))).tooltip(tip("Picked by hand\n[[Click]] to follow your level"))
                     .on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::SetPick(rel.clone(), Pick::default()))))) }
-                Mode::ByLevel => Some(mark(div()).placed("by-level").text_color(DIM).child(icon('\u{f3bf}', px(10.))).tooltip(tip("Follows your level. Click a set to keep it"))),
+                Mode::ByLevel => Some(mark(div()).placed("by-level").text_color(DIM).child(icon('\u{f3bf}', px(10.))).tooltip(tip("Follows your level\n[[Click]] a set to keep it"))),
                 Mode::Plain => None,
             };
             let last = x.sets.len().saturating_sub(1);
@@ -200,7 +200,7 @@ impl BuildsWindow {
                     .map(|d| if lit { d.bg(ACCENT).text_color(gpui::rgb(0x1a1208)) } else { d.text_color(DIM).hover(|s| s.text_color(FG).bg(LINE_SOFT)) }).children(word(|| text.clone())).child(text).tooltip(tip(hint))
                     .on_click(cx.listener(move |this, _, w, cx| match &go { Go::Pick(p) => this.feature.act(Do::SetPick(rel.clone(), p.clone())), Go::Tree(t) => this.open_tree(t, false, w, cx) }))
             }).collect::<Vec<_>>();
-            let link = (can && n == 0).then(|| { let rel = rel.clone(); icon_button("link-sets", if linked { '\u{f0c1}' } else { '\u{f127}' }, if linked { "Gems and gear move together. Click to pick them apart" } else { "Gems and gear are picked apart. Click to move them together" })
+            let link = (can && n == 0).then(|| { let rel = rel.clone(); icon_button("link-sets", if linked { '\u{f0c1}' } else { '\u{f127}' }, if linked { "Gems and gear move together\n[[Click]] to pick them apart" } else { "Gems and gear are picked apart\n[[Click]] to move them together" })
                 .when(linked, |d| d.text_color(ACCENT)).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Unlink(rel.clone(), linked)))) });
             div().placed(("strip", n)).flex().flex_none().items_center().gap(px(6.)).pt(px(4.)).min_w_0()
                 .children((!x.label.is_empty()).then(|| div().flex_none().w(woke_ui::look::wide(42.)).label(MD).text_color(FAINT).child(x.label)))

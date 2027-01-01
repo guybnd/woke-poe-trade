@@ -130,7 +130,7 @@ impl View {
             Some(format!("Tags: {}", if r.s.tags.is_empty() { "none".into() } else { list(&r.s.tags) })),
             Some(if hits.is_empty() { "Fits none of your tags.".into() } else { format!("Suggested {}: fits {}.", num(r.s.weight), hits.join(", ")) }),
             r.edited.then(|| format!("Your weight: {}.", num(r.weight))),
-            Some(match r.tick { Tick::Must => "Must: every result has it. Click to leave it out.", Tick::Want => "Want: it counts. Click to make it a must.", Tick::Off => "Off. Click to want it." }.into()),
+            Some(match r.tick { Tick::Must => "Must: every result has it\n[[Click]] to leave it out", Tick::Want => "Want: it counts\n[[Click]] to make it a must", Tick::Off => "Off\n[[Click]] to want it" }.into()),
         ].into_iter().flatten().collect()
     }
 }

@@ -71,7 +71,7 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &Ap
         return chip().opacity(0.6).child(icon('\u{f110}', XS)).child(div().min_w_0().truncate().child(name)).into_any_element();
     }
     let spot = Spot::default();
-    let says = format!("{name} · Our filter · {}\nSaves to {}\nIn use. Click for your other profiles, or to add, rename, share or remove one.", LEVEL_NAMES[f.level()], f.file());
+    let says = format!("{name} · Our filter · {}\nSaves to {}\n[[Click]] for your other profiles", LEVEL_NAMES[f.level()], f.file());
     let (popups, filter, ask, share, at) = (p.popups.clone(), p.filter.clone(), ask.clone(), share.clone(), spot.clone());
     let open = std::rc::Rc::new(move |cx: &mut App| {
             let (filter, ask, share, inner) = (filter.clone(), ask.clone(), share.clone(), popups.clone());

@@ -1,6 +1,5 @@
 //! The first checks' tour: a small card by what it explains, one after another.
 use woke_ui::places::Placed as _;
-use woke_ui::widgets::key_cap;
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Bounds, Context, PathBuilder, Pixels, anchored, canvas, deferred, div, point, prelude::*, px, relative};
 use std::cell::Cell;
@@ -83,7 +82,7 @@ impl Panel {
         // Words wrap one by one, round the keys between them.
         let words = stop.text(self.data.is_poe2()).into_iter().flat_map(|bit| {
             let (text, colour) = match bit {
-                Bit::Key(k) => return vec![key_cap(k).into_any_element()],
+                Bit::Key(k) => return vec![woke_ui::parts::bits::keys(k).into_any_element()],
                 Bit::Text(t) => (t, FG), Bit::Accent(t) => (t, ACCENT), Bit::Dim(t) => (t, DIM), Bit::Up(t) => (t, UP), Bit::Down(t) => (t, DOWN),
             };
             text.split_whitespace().map(|w| div().text_color(colour).child(w.to_string()).into_any_element()).collect()

@@ -156,7 +156,7 @@ fn summary(ui: &Ui, t: &Told, total: Option<f64>) -> Div {
         .child(div().placed("total").num(px(20.)).map(|d| match total { Some(c) => d.child(ui.sum(c, 18.)).tooltip(tip(ui.money.raw(c))), None => d.child("—") }))
         .children(t.today.map(|c| div().placed("today").flex().items_center().gap(px(4.)).text_color(tone(Some(c))).child(change(ui, c, 13.)).child("today").tooltip(tip(TODAY))))
         .children(s.hours.each[i].per_hour.map(|p| div().placed("rate").flex().items_center().child(change(ui, p, 13.)).child(div().text_color(tone(Some(p))).child("/h\u{a0}")).child(div().text_color(DIM).child(rates::WINDOWS[i]))))
-        .children((sold.count > 0).then(|| link("sold-today", GOLD).num(SM).child("Sold").child(ui.sum(sold.chaos, 13.)).child("today").tooltip(tip(format!("{} today. Click for the Sales view", count(sold.count, "sale", "sales")))).on_click(ui.tells(|| View::Sales.save(true)))))
+        .children((sold.count > 0).then(|| link("sold-today", GOLD).num(SM).child("Sold").child(ui.sum(sold.chaos, 13.)).child("today").tooltip(tip(format!("{} today\n[[Click]] for the Sales view", count(sold.count, "sale", "sales")))).on_click(ui.tells(|| View::Sales.save(true)))))
         .children(priced(ui, t))
         .child(div().flex_1()).children(unit_switch(ui, "Show values in divines or exalts"))
 }
@@ -164,7 +164,7 @@ fn summary(ui: &Ui, t: &Told, total: Option<f64>) -> Div {
 fn priced(ui: &Ui, t: &Told) -> Option<AnyElement> {
     let globe = || icon('\u{f0ac}', px(10.)).text_color(UP);
     (t.priced.0 > 0).then(|| link("priced", GOLD).num(SM).child(globe()).map(|d| if t.priced.1 > 0. { d.child("Priced").child(ui.sum(t.priced.1, 13.)) } else { d.child(format!("{} priced", t.priced.0)) })
-            .tooltip(tip(format!("{} with a price note in your public tabs. Click for the Listed view", count(t.priced.0, "item", "items")))).on_click(ui.tells(|| View::Listed.save(true)))).map(IntoElement::into_any_element)
+            .tooltip(tip(format!("{} with a price note in your public tabs\n[[Click]] for the Listed view", count(t.priced.0, "item", "items")))).on_click(ui.tells(|| View::Listed.save(true)))).map(IntoElement::into_any_element)
 }
 /// Today's sales, without those you left out.
 pub fn sold_today(ui: &Ui) -> sale::Totals { sale::Totals::of(ui.s.sales.list.iter().filter(|x| !ui.s.out.sale.contains(&x.id) && sale::Range::Today.keeps(x.at, ui.now)), &ui.s.rates) }
@@ -238,7 +238,7 @@ fn list(v: &mut NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>, foot
     let mut all = vec![div().flex().flex_none().flex_wrap().items_center().gap(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).child(search(&v.hold.find, 200., w, cx))
         .children((changed > 0).then(|| chip_button("changed", p.changed).child(format!("Changed {changed}")).tooltip(tip("Only the items you priced yourself or left out")).on_click(set(|p| { p.changed = !p.changed; p.falling = false }))))
         .children((!t.selling.is_empty()).then(|| chip_button("worth-selling", p.falling).child(format!("Falling {}", t.selling.len())).tooltip(tip(format!("Worth selling: {SELL_RULE}"))).on_click(set(|p| { p.falling = !p.falling; p.changed = false }))))
-        .children(p.kind.map(|k| chip_button("category", true).child(format!("{k} ×")).tooltip(tip(format!("Only {k}. Click to show every kind"))).on_click(set(|p| p.kind = None))))
+        .children(p.kind.map(|k| chip_button("category", true).child(format!("{k} ×")).tooltip(tip(format!("Only {k}\n[[Click]] to show every kind"))).on_click(set(|p| p.kind = None))))
         .children(ui.money.divine.map(|_| hide_chip(ui, Limit::Div, w, cx))).child(hide_chip(ui, Limit::Chaos, w, cx)).into_any_element()];
     let some = !rows.is_empty();
     let filtered = p.falling || p.changed || p.kind.is_some() || !p.tabs.is_empty() || !query.trim().is_empty() || floor > 0.;
@@ -262,10 +262,10 @@ fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Foot {
     if !uncounted(&ui.s, items) { all.push(cue("cue-tabs", '\u{f0ac}', if st.read_at.is_none() { "Public tabs".into() } else { count(t.rows.tabs.len(), "public tab", "public tabs") }, "Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings.", None)) }
     let picks = |id: &'static str, symbol: char, text: String, says: &'static str| cue(id, symbol, text, says, Some((false, ui.does(|v, (), _, _| v.two.tabs.toggle()))));
     let (new, left) = (new_tabs(&ui.s), ui.s.sync.as_ref().map_or(0, |x| x.tabs.iter().filter(|t| !t.on).count()));
-    if new > 0 { all.push(picks("cue-new-tabs", '\u{f067}', count(new, "new tab", "new tabs"), "Not there when you picked. Click to choose which tabs count")) }
-    if left > 0 { all.push(picks("cue-left-tabs", '\u{f05e}', format!("{} left out", count(left, "tab", "tabs")), "They count nowhere. Click to choose which tabs count")) }
-    if t.rows.unpriced > 0 { all.push(cue("cue-unpriced", '\u{f059}', format!("{} no price", t.rows.unpriced), format!("No poe.ninja price. Click to {}", if p.unpriced { "hide them" } else { "list them, to set your own" }), Some((p.unpriced, flips(|p| p.unpriced = !p.unpriced))))) }
-    if t.rows.ignored > 0 { all.push(cue("cue-out", '\u{f05e}', format!("{} left out", t.rows.ignored), format!("Left out of the total by you. Click to {}", if p.ignored { "hide them" } else { "list them" }), Some((p.ignored, flips(|p| p.ignored = !p.ignored))))) }
+    if new > 0 { all.push(picks("cue-new-tabs", '\u{f067}', count(new, "new tab", "new tabs"), "Not there when you picked\n[[Click]] to choose which tabs count")) }
+    if left > 0 { all.push(picks("cue-left-tabs", '\u{f05e}', format!("{} left out", count(left, "tab", "tabs")), "They count nowhere\n[[Click]] to choose which tabs count")) }
+    if t.rows.unpriced > 0 { all.push(cue("cue-unpriced", '\u{f059}', format!("{} no price", t.rows.unpriced), format!("No poe.ninja price\n[[Click]] to {}", if p.unpriced { "hide them" } else { "list them, to set your own" }), Some((p.unpriced, flips(|p| p.unpriced = !p.unpriced))))) }
+    if t.rows.ignored > 0 { all.push(cue("cue-out", '\u{f05e}', format!("{} left out", t.rows.ignored), format!("Left out of the total by you\n[[Click]] to {}", if p.ignored { "hide them" } else { "list them" }), Some((p.ignored, flips(|p| p.ignored = !p.ignored))))) }
     let rest = if st.running { String::new() } else { st.rest(items) };
     if st.unseen > 0 && !st.running { all.push(cue("cue-unseen", '\u{f070}', format!("{} not seen", st.unseen), rest, None)) }
         else if !rest.is_empty() { all.push(cue("cue-rest", '\u{f252}', rest.clone(), rest, None)) }

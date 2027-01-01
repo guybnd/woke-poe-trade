@@ -155,7 +155,7 @@ impl Panel {
         Some(Base {
             price: if v.min == v.max { one(v.min) } else { format!("{} ~ {}", one(v.min), one(v.max)) },
             coin: match v.currency { "div" => "div", "ex" => "ex", _ => "c" },
-            title: format!("poe.ninja price of the base: {}. Click to search listings by base.", what.join(", ")).into(),
+            title: format!("poe.ninja price of the base: {}\n[[Click]] to search by base", what.join(", ")).into(),
         })
     }
     fn dust_verdict(&self) -> Option<Dust> {
@@ -196,7 +196,7 @@ impl Panel {
         if let Some(h) = &x.high {
             out.push(pill("high-roll").text_color(GOLD_HI).border_color(GOLD_HI).bg(ACCENT_SOFT).cursor_pointer().hover(|s| s.bg(alpha(0.18, GOLD_HI)))
                 .child(format!("High roll {}%", h.pct))
-                .tooltip(tip(format!("This copy's lines average {}% up their ranges. poe.ninja prices an average copy.\nClick to search trade for rolls like these.", h.pct)))
+                .tooltip(tip(format!("This copy's lines average {}% up their ranges. poe.ninja prices an average copy\n[[Click]] to search for rolls like these", h.pct)))
                 .on_click(cx.listener(|this, _, _, cx| this.search_high_roll(cx))).into_any_element());
         }
         if let Some(b) = &x.base {

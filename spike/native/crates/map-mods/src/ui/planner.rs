@@ -142,7 +142,7 @@ impl MapModsWindow {
         let s = &p.search;
         let about = (!two && s.usable()).then(|| if s.least > 3 {
             format!("Most mods are searched by {} or more characters, so few random map names match. Ticking more mods shortens it.", s.least)
-        } else { "Each mod is searched by a short piece of its text. Rarely, that also matches a rare map's random name. Tick fewer mods for longer text.".into() });
+        } else { "Each mod is searched by a short piece of its text, which can match a rare map's name. Fewer mods make it longer.".into() });
         let stash = part(false).child(div().flex().items_center().gap(px(8.)).child(group("Stash search").flex_1()).children(about.map(|t| info("about-search", &t))));
         let stash = if s.too_long {
             stash.child(hint(format!("{} of {} is too long for the stash search box. Tick fewer mods or use the trade search.", p.counts.need, p.ticked.len())))

@@ -1,0 +1,1 @@
+- **Tooltips and help texts:** shorter and clearer in every window. Keys and mouse actions are drawn as key caps and a mouse instead of described, and lines that only repeated what's on screen are gone.

@@ -134,7 +134,7 @@ pub fn check_title(c: &Check, l: &Sale, poe2: bool, now: i64, price: impl Fn(f64
     if !c.asks.is_empty() { all.push(format!("Cheapest{}: {}", if l.stack > 1. { ", each" } else { "" }, c.asks.iter().map(|a| price(*a)).collect::<Vec<_>>().join(" · "))) }
     all.push(if c.price_check { format!("{n} other {word} in your price check {}", ago_phrase(c.at, now)) } else { format!("{n} other instant buyout {word} · checked {}", ago_phrase(c.at, now)) });
     if c.rough { all.push("Rough: its rolls, corruption or mods change the price".into()) }
-    if !can_reprice(l) { all.push("Click to check again (one trade search)".into()) }
+    if !can_reprice(l) { all.push("[[Click]] to check again (one trade search)".into()) }
     all.join("\n")
 }
 /// A magic or rare one only with its mods.
@@ -194,7 +194,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let d = format_amount(days);
 
     let raw = |c: f64| ui.money.raw(c);
-    let title = if pick.is_some() { format!("Asking {} for the picked chip (all {}: {}). Click the chip again for all", raw(head.asks), sum.count, raw(sum.asks)) } else { format!("Asking {}", raw(head.asks)) };
+    let title = if pick.is_some() { format!("Asking {} for the picked chip (all {}: {})\n[[Click]] the chip again for all", raw(head.asks), sum.count, raw(sum.asks)) } else { format!("Asking {}", raw(head.asks)) };
     let said = format!("asking{} · {}", pick.map_or(String::new(), |p| format!(" for {}", p.label())), many(head.count, "listing", "listings"));
     let worth = (head.worth != head.asks).then(|| div().placed("listed-worth").flex().items_center().child("\u{a0}· worth about\u{a0}").child(ui.sum(head.worth, 13.)));
     let mut after = String::new();
@@ -238,7 +238,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             Col::new("item", "Item").up_first().part(2.5), Col::new("tab", "Tab").up_first().part(1.5).title("Which of your tabs it's in. The sign says the price is the tab's own, from its name"), Col::new("asking", "Asking").part(1.6).right().title("What you ask for the whole stack"),
             Col::new("suggest", "Suggest").part(1.2).right().title("poe.ninja's price now, for the whole stack. Dim is rough: its rolls, corruption or a thin market (!) move the price"),
             Col::new("versus", "vs ninja").part(1.2).right().title("Your asking price against poe.ninja's"),
-            Col::new("cheapest", "Cheapest?").part(2.).right().title("Still cheapest? Price check a listing with its own mods to rank your price, then set a new one at the foot. The bolt searches by name only"),
+            Col::new("cheapest", "Cheapest?").part(2.).right().title("Price check a listing with its own mods to rank your price. The bolt searches by name only"),
             Col::new("listed", "Listed").part(0.9).right().title(if poe2 { format!("Days since a sync first saw it, or the trade site's time if older. Rough: syncs are hourly. Repricing doesn't reset it. Orange: {d}+ days") } else { format!("Since you first listed it (a reprice doesn't reset it). Orange: {d} days or more") }),
         ];
         all.push(v.up.table.heads(&cols, sort_of(ui), { let (f, top) = (ui.clone(), v.up.table.clone()); on(move |to: Sort, _: &mut Window, _: &mut App| { top.top(); f.set("listedSort", serde_json::json!({ "key": to.by, "dir": if to.down { "desc" } else { "asc" } })) }) }).into_any_element());
@@ -299,7 +299,7 @@ fn row(ui: &Ui, line: &Line, r: &Row) -> AnyElement {
 fn in_tab(ui: &Ui, l: &Sale) -> AnyElement {
     let (name, by) = (SharedString::from(tab_of(l).to_string()), by_tab(l));
     if name.is_empty() { return div().text_color(DIM).child("—").into_any_element() }
-    let says = format!("{name}{}\nClick to show only this tab", if by { "\nThe price comes from the tab's name, not from the item" } else { "" });
+    let says = format!("{name}{}\n[[Click]] to show only this tab", if by { "\nThe price comes from the tab's name, not from the item" } else { "" });
     let to = name.to_string();
     div().id("tab").flex().items_center().gap(px(4.)).size_full().min_w_0().body(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).children(by.then(|| icon('\u{f02b}', px(9.)).flex_none().text_color(WARN)))
         .child(div().min_w_0().truncate().child(name)).tooltip(tip(says)).on_click(ui.click(move |v, _, _| { v.up.tab = if v.up.tab.as_ref() == Some(&to) { None } else { Some(to.clone()) }; v.up.table.top() })).into_any_element()
@@ -319,15 +319,15 @@ fn cheapest(ui: &Ui, l: &Sale, group: &SharedString) -> AnyElement {
         let opens = ui.does(move |v, at: gpui::Point<gpui::Pixels>, w, cx| if !item::check(&text, Some(&id), at, w, cx) {
             cx.emit(Say::Note(if v.at.poe2 { "Can't price check this one by name: price check it from your stash in game" } else { "Can't price check this one by name: Ctrl+D it at Faustus in game" }.into(), None))
         });
-        let says = title.map_or("Price check this listing with its own mods: tune the filters, then set a new price at the foot".into(), |t| format!("{t}\nClick to price check it again"));
+        let says = title.map_or("Price check this listing with its own mods: tune the filters, then set a new price at the foot".into(), |t| format!("{t}\n[[Click]] to price check it again"));
         let bolt = by_name.then(|| {
-            let says = failed.map_or("Quick rank: one trade search by name, instant buyout only. It ignores the rolls".into(), |e| format!("Quick rank failed: {e}. Click to try again"));
+            let says = failed.map_or("Quick rank: one trade search by name, instant buyout only. It ignores the rolls".into(), |e| format!("Quick rank failed: {e}\n[[Click]] to try again"));
             div().placed("quick-rank").flex_none().px(px(6.)).py(px(2.)).text_color(if failed.is_some() { DOWN } else { DIM }).cursor_pointer().hover(|s| s.text_color(GOLD)).when(failed.is_none(), |d| d.invisible().group_hover(group.clone(), |s| s.visible()))
                 .child(icon('\u{f0e7}', XS)).tooltip(tip(says)).on_click(ask())
         });
         return cell().children(bolt).child(look(ghost("price-check")).flex_none().when(check.is_none(), |d| d.child("Price check")).tooltip(tip(says)).on_click(move |e, w, cx| { cx.stop_propagation(); opens(e.position(), w, cx) })).into_any_element();
     }
     if !by_name { return cell().id("no-check").text_color(DIM).child("—").tooltip(tip(if ui.poe2 { "No mods to price check it by: price check it in game" } else { "Rare gear read before its mods were kept: Refresh, or price check it in game" })).into_any_element() }
-    let says = title.or_else(|| failed.map(|e| format!("Check failed: {e}. Click to try again"))).unwrap_or_else(|| "One trade search: where your price ranks among other instant buyout listings of it".into());
+    let says = title.or_else(|| failed.map(|e| format!("Check failed: {e}\n[[Click]] to try again"))).unwrap_or_else(|| "One trade search: where your price ranks among other instant buyout listings of it".into());
     cell().child(look(ghost("check")).flex_none().when(check.is_none(), |d| if failed.is_some() { d.text_color(DOWN).child("Retry") } else { d.child("Check") }).tooltip(tip(says)).on_click(ask())).into_any_element()
 }

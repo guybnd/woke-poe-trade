@@ -116,7 +116,7 @@ impl MechanicsWindow {
         div().flex().flex_col().size_full().min_h_0()
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).border_b_1().border_color(LINE)
                 .child(div().flex_1().min_w_0().truncate().label(MD).text_color(GOLD_HI).child("Syndicate board"))
-                .child(info("board-help", "Click a slot to star it. Green = top 10% by value now.")).child(search(&self.query, 180., w, cx))
+                .child(info("board-help", "Green: top 10% by value now\n[[Click]] a slot to star it")).child(search(&self.query, 180., w, cx))
                 .child(icon_button("board-shut", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| { this.board = false; cx.notify() }))))
             .child(div().relative().flex().flex_1().min_h_0()
                 .child(div().placed("board-cells").flex_1().min_w_0().overflow_scroll().track_scroll(&scroll).child(div().relative().flex().flex_col().w(first + cell * members().count() as f32).pt(top).pb(px(8.)).children(rows).child(head))

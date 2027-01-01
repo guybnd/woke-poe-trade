@@ -9,7 +9,7 @@
 //! [`KeptTips::host`] and draws it over everything else while it is [`KeptTips::busy`].
 use crate::places::Placed as _;
 use crate::theme::*;
-use crate::widgets::{key_cap, tip};
+use crate::widgets::tip;
 use gpui::{AnyElement, AnyView, App, AvailableSpace, Bounds, Context, CursorStyle, Div, Element, ElementId, Entity, EntityId, Global, GlobalElementId, InspectorElementId, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Size, Style, Window, canvas, div, fill, point, prelude::*, px, zoomed};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -121,7 +121,7 @@ impl RenderOnce for KeyLine {
         let (stays, keeps) = w.tooltip_stays();
         let alt = w.modifiers().alt && stays;
         let line = |key: Option<&'static str>, text: &'static str| div().w_full().flex().flex_wrap().items_center().justify_center().text_center().gap(px(6.)).px(px(8.)).pt(px(3.)).pb(px(4.))
-            .bg(TIP_BG).border_1().border_t_0().border_color(LINE).body(XS).text_color(DIM).children(key.map(key_cap)).child(div().max_w_full().relative().children(crate::places::word(|| text)).child(text));
+            .bg(TIP_BG).border_1().border_t_0().border_color(LINE).body(XS).text_color(DIM).children(key.map(crate::parts::bits::keys)).child(div().max_w_full().relative().children(crate::places::word(|| text)).child(text));
         let own = match self.kept {
             Some((true, _)) => Some(line(Some("Alt"), "Hold to move or close · clicks go to the game").text_color(GOLD_HI)),
             Some((_, true)) => Some(line(None, "Lines the other lacks are lit · drag apart to split")),
@@ -129,7 +129,7 @@ impl RenderOnce for KeyLine {
             None if alt => Some(line(Some("Alt"), "Let go to close · drag the name to keep it")),
             None => match keeps {
                 gpui::TipKeeps::Alt => self.says.get().then(|| line(Some("Alt"), "Hold to Inspect")),
-                gpui::TipKeeps::Click => Some(line(Some("Alt + click"), "Keep open")),
+                gpui::TipKeeps::Click => Some(line(Some("Alt + Click"), "Keep open")),
                 gpui::TipKeeps::Never => None,
             },
         };
@@ -204,7 +204,7 @@ impl Render for Tip {
         let buttons = kept.zip(id).filter(|(k, _)| k.2).map(|((over, ..), id)| {
             let act = |f: fn(&mut KeptTips, usize, &mut Context<KeptTips>)| move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| if let Some(h) = cx.try_global::<Host>().map(|h| h.0.clone()) { h.update(cx, |h, cx| f(h, id, cx)) };
             [round("tip-close", 4., div().body(MD).child("×").into_any_element(), "Close").on_click(act(KeptTips::close)),
-             round("tip-over", 28., icon('\u{f08d}', px(9.)).into_any_element(), if over { "Stays over the game. Click to let it close with the overlay" } else { "Keep it over the game while you play (Alt to move or close it there)" })
+             round("tip-over", 28., icon('\u{f08d}', px(9.)).into_any_element(), if over { "Stays over the game\n[[Click]] to let it close with the overlay" } else { "Keep it over the game while you play\n[[Alt]] Hold to move or close it there" })
                 .when(over, |d| d.text_color(c(0x0b0b0b)).bg(GOLD_HI).border_color(GOLD_HI)).on_click(act(KeptTips::over))]
         });
         let away = kept.is_some_and(|k| !k.2);

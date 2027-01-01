@@ -157,7 +157,7 @@ impl Pob {
             self.desk.show(full);
             return Err(match set {
                 Some(set) => format!("Path of Building isn't at {set}. Fix the path in this window's settings."),
-                None => "Path of Building isn't installed, so the build file is shown in its folder. If PoB is somewhere unusual, set its path in this window's settings.".into(),
+                None => "Path of Building wasn't found, so here is the build file's folder. Set PoB's path in this window's settings.".into(),
             });
         };
         launch::point_at(&launch::settings(&*self.desk, self.flavour(), &exe), self.flavour(), full)?;

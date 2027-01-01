@@ -237,7 +237,7 @@ impl Panel {
         if let Some(r) = f.rarity.as_ref().filter(|_| has_rarity_chip(&self.item)) {
             let on = Step::of(r) != Step::Any;
             let said = self.rarity_said();
-            let help = rarity::clash(said, self.stats()).unwrap_or_else(|| format!("{} items only. The wheel picks another rarity.", said.label()));
+            let help = rarity::clash(said, self.stats()).unwrap_or_else(|| format!("{} items only\n[[Scroll]] to change", said.label()));
             out.push(word("rarity", on).text_color(lit(step_ink(said), on)).child(said.label()).tooltip(tip(help))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.tooltip.pop = None; let to = if on { Step::Any } else { said }; this.to_rarity(to, cx) }))
                 .on_scroll(cx.listener(|this, e: &gpui::ScrollEvent, _, cx| if let Some(up) = wheel::notch("rarity", e, cx) { this.wheel_rarity(up, cx) })).into_any_element());
@@ -379,14 +379,14 @@ impl Panel {
         if let Some(at) = fact.fractured {
             let (word, ink, edge) = match at { Fracture::Only if f.disabled => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Only => ("Fractured", c(0xc9b77c), c(0x8a7a4a)), Fracture::Any => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Not => ("Not fractured", BAD_FG, BAD_LINE) };
             // Room for its longest word, so that no click moves the line.
-            out.push((chip_width("Not fractured", w), tag_chip(key("tip-fractured"), word, ink, edge).when(at == Fracture::Any, |d| d.border_dashed().line_through()).tooltip(tip(if at == Fracture::Only && f.disabled { "Not searched. Click to leave out fractured items" } else { super::row::fracture_help(at) }))
+            out.push((chip_width("Not fractured", w), tag_chip(key("tip-fractured"), word, ink, edge).when(at == Fracture::Any, |d| d.border_dashed().line_through()).tooltip(tip(if at == Fracture::Only && f.disabled { "Not searched\n[[Click]] to leave out fractured items" } else { super::row::fracture_help(at) }))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.turn_fracture(id)) })).into_any_element()));
         }
         // An implicit can raise a mod too: only a catalyst's part can be taken off.
         if let Some(by) = l.raised.filter(|_| self.item.quality.is_some_and(|q| q > 0.) && self.item.category.as_ref().is_some_and(|c| c.is_jewellery())) {
             let (word, raw) = (format!("Q{}", show_number(by)), self.tooltip.raw.is_some());
             out.push((chip_width(&word, w), tag_chip(key("tip-catalyst"), word, if raw { c(0x77705f) } else { c(0x8fb8d8) }, if raw { c(0x4a4536) } else { c(0x4a6a86) }).when(raw, |d| d.border_dashed().line_through())
-                .tooltip(tip(if raw { "Its roll before the catalyst. Click for the roll with it" } else { "Raised by the catalyst. Click for the roll before it" }))
+                .tooltip(tip(if raw { "Its roll before the catalyst\n[[Click]] for the roll with it" } else { "Raised by the catalyst\n[[Click]] for the roll before it" }))
                 .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.turn_catalyst(cx) })).into_any_element()));
         }
         if part == Part::Enchants && let Some(art) = self.extras.rune_art.get(&id) {
@@ -619,7 +619,7 @@ impl Panel {
         let mut out = vec![];
         let unid = alt || self.tooltip.held == Some("unidentified");
         if let Some(s) = f.unidentified.filter(|s| !s.hidden && (unid || !s.disabled)) {
-            out.push(word("unidentified", !s.disabled).text_color(if s.disabled { c(0x9a4038).into() } else { lit(MOD_CORRUPTED, true) }).child("Unidentified").tooltip(tip(if s.disabled { "Click for unidentified items only" } else { "Only unidentified items. Click for any." }))
+            out.push(word("unidentified", !s.disabled).text_color(if s.disabled { c(0x9a4038).into() } else { lit(MOD_CORRUPTED, true) }).child("Unidentified").tooltip(tip(if s.disabled { "Unidentified items only" } else { "Only unidentified items\n[[Click]] for any" }))
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("unidentified", *on, cx)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(s) = &mut this.preset_mut().filters.unidentified { s.disabled = !s.disabled }
@@ -692,7 +692,7 @@ impl Panel {
         if f.sanctified.is_none() && (!self.data.is_poe2() || f.corrupted.is_none() || self.gem_tip().is_some() || self.map_tip().is_some() || self.tablet_tip().is_some()) { return None }
         let on = self.is_sanctified();
         let ink = if on { SANCTIFIED } else { c(0x7a6a4c) };
-        Some(word("sanctified", false).child(spotted(at)).ml(px(10.)).text_color(lit(ink, on)).child("Sanctified").tooltip(tip(if on { "Only sanctified items. Click for any." } else { "Click for sanctified items only" }))
+        Some(word("sanctified", false).child(spotted(at)).ml(px(10.)).text_color(lit(ink, on)).child("Sanctified").tooltip(tip(if on { "Only sanctified items\n[[Click]] for any" } else { "Sanctified items only" }))
             .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("sanctified", *on, cx)))
             .on_click(cx.listener(|this, _, _, cx| {
                 let on = !this.is_sanctified();

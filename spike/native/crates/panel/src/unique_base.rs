@@ -82,7 +82,7 @@ impl Panel {
     pub(crate) fn opens_bases(&self, d: Stateful<Div>, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.unique_bases()?;
         let base = self.base_name("")?;
-        let help = if self.swapped.is_some() { "The base searched, not your copy's. Press to pick another." } else { "The base searched. Press to pick another." };
+        let help = if self.swapped.is_some() { "The base searched, not your copy's" } else { "The base searched" };
         Some(self.opens(Pop::Bases, d.gap(px(5.)).child(base).child(icon('\u{f078}', px(8.)).text_color(c(0xa0978a))).tooltip(tip(help)), cx))
     }
     pub(crate) fn bases_pop(&self, cx: &mut Context<Self>) -> AnyElement {

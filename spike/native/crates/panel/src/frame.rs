@@ -231,7 +231,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let line = c(if f.quiet { 0x6b5129 } else { 0 });
     let strip = hung.then(|| div().placed("bar-outside").absolute().top(px(-1.)).bottom(px(-1.)).right(px(-side - HANGS)).w(px(HANGS)).occlude().bg(c(0x0f0c09)).border_1().border_l_0().border_color(line).child(felt(&f.reach())));
     let (set, moved, open, has_leagues, quiet) = (f.look(), f.moved, f.open, !f.leagues.is_empty(), f.quiet);
-    let pin_help = if pinned { "Pinned: stays open while you play. Click to unpin" } else { "Pin: keep this check open while you go and buy" };
+    let pin_help = if pinned { "Pinned: stays open while you play\n[[Click]] to unpin" } else { "Pin: keep this check open while you go and buy" };
     let pin_help = f.pin_key.as_ref().map_or(pin_help.to_string(), |k| format!("{pin_help} ({k})"));
     let (name, hint) = title(&league);
     let title_width = text_width(&name, LG, window);

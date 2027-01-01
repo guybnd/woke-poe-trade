@@ -191,7 +191,7 @@ impl SessionsWindow {
         let act = { let me = me.clone(); on(move |a: Ask, w: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.asked(i, j, a, w, cx)); }) };
         let pick = on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.moving = if this.moving == Some((i, j)) { None } else { Some((i, j)) }; cx.notify() }); });
         let worth = worth(l, one.rate(self.money().unit()), self.money());
-        let says = format!("{}. Click to move to another map. Right-click for your price or leave out.", if l.out { format!("Left out ({worth})") } else if line.mine { format!("Your price: {worth}") } else { worth });
+        let says = format!("{}\n[[Click]] to move to another map\n[[Right-click]] to set your price or leave it out", if l.out { format!("Left out ({worth})") } else if line.mine { format!("Your price: {worth}") } else { worth });
         let held = hold(SharedString::from(format!("{id}-keys")), w, cx);
         let (keys, menu, popups, on_it) = (act.clone(), act, self.at.popups.clone(), of.clone());
         let to = pick.clone();

@@ -179,7 +179,7 @@ impl SearchBox {
         let (money, many) = (self.money(), all.len() > 1);
         Some(div().placed("pins").flex().flex_none().gap(px(4.)).px(PAD).py(px(8.)).border_b_1().border_color(LINE).children(all.into_iter().enumerate().map(|(i, p)| {
             let top = i == 0 && many;
-            let of = Named::new(p.name.clone()).kind(Some(p.kind.clone())).variant((!p.variant.is_empty()).then(|| p.variant.clone())).note("Click: remove from the comparison");
+            let of = Named::new(p.name.clone()).kind(Some(p.kind.clone())).variant((!p.variant.is_empty()).then(|| p.variant.clone())).note("Remove from the comparison");
             let name = div().flex().gap(px(4.)).min_w_0().w_full().body(MD).child(div().min_w_0().truncate().text_color(ink(&p.kind)).child(SharedString::from(p.name.to_string())))
                 .when(!p.variant.is_empty(), |d| d.child(div().min_w_0().truncate().text_color(DIM).child(SharedString::from(p.variant.to_string()))));
             woke_ui::parts::item::names(div().placed(("pin", i)), of, &self.popups, Vec::new).flex().flex_col().flex_1().min_w_0().gap(px(1.)).items_start().px(px(8.)).py(px(4.)).rounded(px(2.)).border_1().bg(PANEL_2).cursor_pointer()
@@ -192,9 +192,9 @@ impl SearchBox {
         let help = self.field.read(cx).text().trim() == HELP;
         let lit = |d: Stateful<Div>, on: bool| d.when(on, |d| d.text_color(ACCENT).bg(ACCENT_SOFT));
         let (next, says, word) = match self.corrupted {
-            Corrupted::Any => (Corrupted::Only, "Corrupted gems are shown. Click to show only them.", None),
-            Corrupted::Only => (Corrupted::Hide, "Only corrupted gems. Click to hide them.", Some("Only")),
-            Corrupted::Hide => (Corrupted::Any, "Corrupted gems are hidden. Click to show everything.", Some("Hidden")),
+            Corrupted::Any => (Corrupted::Only, "Corrupted gems are shown\n[[Click]] to show only them", None),
+            Corrupted::Only => (Corrupted::Hide, "Only corrupted gems\n[[Click]] to hide them", Some("Only")),
+            Corrupted::Hide => (Corrupted::Any, "Corrupted gems are hidden\n[[Click]] to show everything", Some("Hidden")),
         };
         let only = self.corrupted == Corrupted::Only;
         let vaal = (!self.model.poe2).then(|| div().placed("corrupted").flex().flex_none().items_center().gap(px(4.)).h(tall(24.)).px(px(6.)).rounded(px(2.)).border_1().border_color(if only { MOD_CORRUPTED } else { CHIP_LINE }).bg(CHIP_GROUND).cursor_pointer()

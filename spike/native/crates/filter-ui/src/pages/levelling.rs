@@ -63,7 +63,7 @@ const TIMELINE: [Rule; 17] = [
     ("Newest flask size", "Small Life Flask", "Decent", false, "The newest life, mana and hybrid flask size for the area.", &[(1, 10, Decent, None)]),
     ("Second-newest size", "Small Mana Flask", "Normal", false, "The size before it. Older sizes without quality hide.", &[(1, 10, Normal, None)]),
     ("Utility flasks", "Quicksilver Flask", "Normal", false, "Every utility flask and tincture; Quicksilver one step louder.", &[(1, 10, Normal, None)]),
-    ("Your armour", "Plate Vest", "Small", false, "White and blue armour in your defences: every piece in Act 1, then on a base within 5 levels of the area. Other white and blue gear hides.", &[(1, 1, Small, Some("All")), (2, 10, Small, Some("New base"))]),
+    ("Your armour", "Plate Vest", "Small", false, "White and blue armour in your defences: every piece in Act 1, then bases within 5 levels of the area. The rest hides.", &[(1, 1, Small, Some("All")), (2, 10, Small, Some("New base"))]),
     ("Uniques", "Goldrim", "Normal+", false, "Every unique at least Normal; prices make it louder.", &[(1, 10, Normal, None)]),
     ("Gems", "Arc", "Normal", false, "Every gem before Act 4, then gems with quality Small. Your build's gems show louder, from Your build below.", &[(1, 3, Normal, None), (4, 10, Small, Some("Quality"))]),
     ("Quest-like items", "Treasure Key", "Green", false, "Lab trinkets and keys, incursion items and heist targets: green with a moon on the minimap, everywhere.", &[(1, 11, Green, None)]),

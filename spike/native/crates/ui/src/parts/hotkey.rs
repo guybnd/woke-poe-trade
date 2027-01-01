@@ -132,7 +132,7 @@ pub fn hotkey(id: impl Into<ElementId>, now: Option<&str>, rules: Rules, set: On
     let edge = if rules.bad { DOWN } else { LINE };
     div().placed(id).flex().flex_none().items_center().justify_center().gap(px(4.)).min_w(px(110.)).h(crate::look::tall(24.)).px(px(8.)).bg(PANEL_2).border_1().rounded(px(2.)).num(SM).cursor_pointer()
         .border_color(if listens { ACCENT } else { edge }).hover(|s| s.border_color(LINE_STRONG)).reach().track_focus(&track).on_click(start)
-        .tooltip(tip(if !listens { "Click, then press a key" } else if rules.required { "Press the new key. Esc cancels." } else { "Press the new key. Esc cancels, Backspace clears." }))
+        .tooltip(tip(if !listens { "[[Click]], then press a key" } else if rules.required { "[[Esc]] to cancel" } else { "[[Esc]] to cancel\n[[Backspace]] to clear" }))
         .map(|d| match now.filter(|k| !k.is_empty()) {
             _ if listens => d.relative().text_color(ACCENT).children(crate::places::word(|| "Press a key…")).child("Press a key…"),
             Some(k) => d.child(keys(k)),

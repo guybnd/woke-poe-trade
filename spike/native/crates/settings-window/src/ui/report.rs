@@ -149,7 +149,7 @@ impl SettingsWindow {
             if let Some(e) = of["error"].as_str() { return room.text_color(DOWN).child(format!("Couldn't build the preview: {e}")) }
             if !issue.is_object() { return room.text_color(DIM).child("…") }
             room.child(div().text_color(DIM).child(format!("Title: {} · Label: {}", t("title"), t("labels"))))
-                .when(issue["clipboard"].is_string(), |d| d.child(div().text_color(GOLD).child(format!("The log is too long for a link: the issue gets its last {} of {} lines, and the whole log goes to your clipboard to paste.", issue["logLinesShown"], issue["logLines"]))))
+                .when(issue["clipboard"].is_string(), |d| d.child(div().text_color(GOLD).child(format!("The issue gets the last {} of {} lines. The whole log is on your clipboard to paste.", issue["logLinesShown"], issue["logLines"]))))
                 .child(div().id("report-body").max_h(px(220.)).overflow_y_scroll().p(px(8.)).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).num(SM).text_color(DIM).child(t("body")))
         });
         let (previews, preview_words) = (r.preview, if r.preview { "Hide preview" } else { "Preview" });

@@ -267,7 +267,7 @@ impl Panel {
         let mut notes = vec![];
         if r.rated && r.rating != Rating::Ok { notes.push(r.rating.title()) }
         if r.rare_only { notes.push("Rare-only map mod") }
-        if r.filter.is_some() { notes.push("Click to cycle Has, Not, Any") }
+        if r.filter.is_some() { notes.push("[[Click]] Has, Not, Any") }
         let tint = match r.state { State::Has => Some(UP), State::Not => Some(DOWN), State::Any => None };
         let colour = if r.rare_only { c(0xe3b95a) } else if r.rating == Rating::Ok && r.filter.is_none() { DIM } else { FG };
         let (state, filter) = (r.state, r.filter);

@@ -1102,7 +1102,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     add("name-others", (1220., 780.), 2500, Box::new(move |w, cx| {
         use woke_panel::by_name::{name_tip, room_tip, version_tip};
         lend(&shop, &dir, cx);
-        let tips = vec![name_tip(&shop.data, "Craicic Vassal")(w, cx), version_tip(&shop.data, "Fireball".into(), "20/20", "Click to search this version (1 trade search)")(w, cx), room_tip("Locus of Corruption (Tier 3)")(w, cx)];
+        let tips = vec![name_tip(&shop.data, "Craicic Vassal")(w, cx), version_tip(&shop.data, "Fireball".into(), "20/20", "Search this version (1 trade search)")(w, cx), room_tip("Locus of Corruption (Tier 3)")(w, cx)];
         (vec![Part::Row(16., tips)], false)
     }));
 

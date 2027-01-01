@@ -74,7 +74,7 @@ impl Body for SolverWindow {
         let Some(s) = self.of.state() else { return Head::default() };
         let of = self.of.clone();
         let area = chip_button("scan-area", false).child(if s.area { "Area: set" } else { "Area: auto" }).child(icon('\u{f304}', px(9.)).opacity(0.7))
-            .tooltip(tip(if s.area { "Scan area set by hand. Click: show it and move it" } else { "Scan area: the built-in place. Click: show it and move it" })).on_click(move |_, _, _| of.act(Do::Area));
+            .tooltip(tip(if s.area { "Scan area set by hand\n[[Click]] to show and move it" } else { "Scan area: the built-in place\n[[Click]] to show and move it" })).on_click(move |_, _, _| of.act(Do::Area));
         Head { title: s.title.clone().map(Into::into), buttons: vec![area.into_any_element()], ..Head::default() }
     }
 }
@@ -84,21 +84,21 @@ impl Render for SolverWindow {
         let s: Arc<State> = self.of.state().unwrap_or_default();
         let read = Tile {
             id: "read", word: "Read once", is: s.read, key: s.read_key.clone(), key_id: "read-key", key_title: "Set the read key", what: || Do::Read,
-            title: match s.read { Light::Paused => "Paused while another scan runs", Light::On => "Reading the screen until your next click in game. Click: stop", Light::Off => "Read once: the Combinations panel, a charted island, an essence monster or an atlas passive's essence options. Any click in game puts it away" },
+            title: match s.read { Light::Paused => "Paused while another scan runs", Light::On => "Reading the screen until your next click in game\n[[Click]] to stop", Light::Off => "Read once: the Combinations panel, a charted island, an essence monster or an atlas passive's essence options. Any click in game puts it away" },
         };
         let watch = Tile {
             id: "watch", word: "Watch", is: s.watch, key: s.watch_key.clone(), key_id: "watch-key", key_title: "Set the Watch key", what: || Do::Watch,
-            title: match s.watch { Light::Paused => "Paused while another scan runs. Click: take the screen over", Light::On => "Watching: marks each panel as it opens. Click: stop", Light::Off => "Watch: re-reads the screen whenever a panel is open, till stopped" },
+            title: match s.watch { Light::Paused => "Paused while another scan runs\n[[Click]] to take the screen over", Light::On => "Marks each panel as it opens\n[[Click]] to stop", Light::Off => "Watch: re-reads the screen whenever a panel is open, till stopped" },
         };
         let (add, how) = match &s.carry_key {
-            Some(k) => (keys(k).into_any_element(), format!("Taking a rune? Hover it and press {k}, or right-click it while marked")),
-            None => (self.set_key("carry-key", "Set the carry key", cx).into_any_element(), "Taking a rune? Right-click it while marked".into()),
+            Some(k) => (keys(k).into_any_element(), format!("Taking a rune? Hover it and press [[{k}]], or [[Right-click]] it while marked")),
+            None => (self.set_key("carry-key", "Set the carry key", cx).into_any_element(), "Taking a rune? [[Right-click]] it while marked".into()),
         };
         div().flex().flex_col().flex_1().min_h_0()
             .children(s.message.as_ref().map(|m| trouble(m, false)).or_else(|| s.problem.as_ref().map(|p| trouble(p, true))))
             .child(div().flex().flex_none().gap(px(8.)).px(PAD).pt(px(8.)).pb(px(2.)).child(self.tile(read, cx)).child(self.tile(watch, cx)))
             .child(head("Taking to the next Remnant").children((!s.carried.is_empty()).then(|| count(s.carried.len()))).child(div().flex_1())
-                .children((!s.carried.is_empty()).then(|| icon_button("clear", '\u{f01e}', match &s.clear_key { Some(k) => format!("Clear the list ({k}). You can undo."), None => "Clear the list. You can undo.".into() })
+                .children((!s.carried.is_empty()).then(|| icon_button("clear", '\u{f01e}', match &s.clear_key { Some(k) => format!("Clear the list\n[[{k}]]"), None => "Clear the list".into() })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.of.act(Do::Clear);
                         let of = this.of.clone();
@@ -107,7 +107,7 @@ impl Render for SolverWindow {
             .child(div().placed("carried").flex().flex_none().flex_wrap().gap(px(4.)).px(PAD).pt(px(2.)).pb(px(8.))
                 .children(s.carried.iter().map(|r| {
                     let id = r.id.clone();
-                    slot(r, "\nClick: not carried after all").cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).on_click(cx.listener(move |this, _, _, _| this.of.act(Do::Carry(id.clone()))))
+                    slot(r, "\n[[Click]] if you didn't take it").cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).on_click(cx.listener(move |this, _, _, _| this.of.act(Do::Carry(id.clone()))))
                 }))
                 .child(div().placed("add").flex().flex_none().h(woke_ui::look::tall(34.)).min_w(woke_ui::look::tall(34.)).items_center().justify_center().px(px(4.)).border_1().border_dashed().border_color(FRAME).rounded(px(2.)).child(add).tooltip(tip(how))))
             .child(div().flex().flex_none().px(PAD).pb(px(8.)).child({

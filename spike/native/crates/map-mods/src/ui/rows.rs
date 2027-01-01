@@ -134,8 +134,8 @@ fn danger(i: usize, t: &Trial, does: &Does) -> AnyElement {
         return div().id(("trade-off", i)).flex().flex_none().justify_center().w(wide).body(XS).line_height(px(16.5)).border_1().border_color(LINE).rounded(px(2.)).text_color(DIM).child("Trade-off").tooltip(tip("A wager trades rewards for danger: nothing to rate")).into_any_element();
     }
     let now = t.own.unwrap_or(t.new);
-    let how = "Click for the next: Mild, Care, Deadly; right-click to pick";
-    let title = if t.own.is_some() { format!("{}: your rating, on every tier (the default is {}). {how}, or go back to the default", now.word(), t.new.word()) } else { format!("{}: the default rating, at the top tier. {how}; a pick holds on every tier", now.word()) };
+    let how = "\n[[Click]] Mild, Care, Deadly\n[[Right-click]] Pick one";
+    let title = if t.own.is_some() { format!("{}: your rating, on every tier (the default is {}){how}, or the default", now.word(), t.new.word()) } else { format!("{}: the default at the top tier. Yours holds on every tier{how}", now.word()) };
     let look = match now { Danger::Mild => Rating::Good, Danger::Care => Rating::Warn, _ => Rating::Deadly };
     let (set, key, popups) = (does.trial.clone(), t.key.clone(), does.popups.clone());
     let (pick, picked, own, new) = (set.clone(), key.clone(), t.own, t.new);
