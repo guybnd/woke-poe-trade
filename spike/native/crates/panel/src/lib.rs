@@ -75,6 +75,7 @@ mod tooltip_gem;
 mod tooltip_item;
 mod tooltip_line;
 mod tooltip_map;
+mod tooltip_plate;
 mod tooltip_range;
 mod tooltip_tablet;
 mod motion;
