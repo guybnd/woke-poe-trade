@@ -32,7 +32,7 @@ MIT. The repo stays a GitHub fork of Awakened PoE Trade, with Guy's own copyrigh
 - **Iconography** wherever it fits, ideally real PoE art, with detail behind hover.
 - **Every line item has a hover tooltip** (see CLAUDE.md).
 - **Every element earns its place.** Remove anything that repeats another control or shows the same data twice. Extra detail (drill-downs, comparisons) is opt-in and starts off.
-- **Labels only.** No hint lines or captions under controls, no uppercase eyebrow labels, no emoji in chrome, no em dashes. What explains goes in a hover, never longer on screen than it was. `spike/native/tools/test/words.test.mjs` reads every text and fails the build: 25 words at most in one go, no semicolon chains, none of our own words for the app.
+- **Labels only.** No hint lines or captions under controls, no uppercase eyebrow labels, no emoji in chrome, no em dashes. What explains goes in a hover, never longer on screen than it was. `spike/native/tools/test/words.test.mjs` reads every text and fails the build: 25 words at most in one go, no semicolon chains, none of our own words for the app. Names, buttons and headings are short nouns the game uses: [wording.md](wording.md).
 - **Direct controls.** Actions on the bar where the eye is, plus a right-click menu. Every window moves, resizes from any edge, closes with ×, and never ends up off screen. Resizing a window gives the content room; only the size sliders scale.
 - **UI size** is the master scale over panel zoom, price check and pins. Never scale with the root font on top of panel zoom.
 - App-wide choice rows use the T1 bronze track. Charts read at a glance and are labelled.
