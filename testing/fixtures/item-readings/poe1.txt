@@ -484,6 +484,23 @@ Rare · Body Armour · Twilight Regalia
   [generation suffix; name of the Genius; tier 1; type explicit; tags Attribute]
     +# to Intelligence worded "# to Intelligence" = 54 (51 to 55)
 
+== rare-body-fractured-four-mods.txt
+Rare · Body Armour · Twilight Regalia
+  armourES: 412
+  basePercentile: 55
+  isFractured: true
+  itemLevel: 86
+  requiredLevel: 84
+  sockets: {"white":0,"colours":{"r":1,"g":1,"b":4,"w":0},"layout":"B-B-B-G-R-B","linked":6}
+  [generation prefix; name Prime; tier 1; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 121 (120 to 129)
+  [generation prefix; name Seraphim's; tier 3; type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield = 45 (39 to 49)
+  [generation suffix; name of Tzteosh; tier 1; type fractured; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 47 (46 to 48)
+  [generation suffix; name of the Ice; tier 3; type explicit; tags Elemental, Cold, Resistance]
+    +#% to Cold Resistance worded "#% to Cold Resistance" = 41 (36 to 41)
+
 == rare-cluster-large.txt
 Rare · Cluster Jewel · Large Cluster Jewel
   itemLevel: 84
