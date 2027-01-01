@@ -103,11 +103,11 @@ impl View {
     pub fn over(&self) -> bool { self.ticked.len() > megalo::MAX_FILTERS }
     pub fn summary(&self) -> String {
         let n = self.ticked.len();
-        if n == 0 { return "Tick at least one notable to search.".into() }
+        if n == 0 { return "Select at least one notable to search.".into() }
         let over = if self.over() { format!(" {}", only_top()) } else { String::new() };
         let must: Vec<&str> = self.ticked[..self.musts].iter().map(|i| self.name(&self.rows[*i])).collect();
         let has = if must.is_empty() { "Jewels".to_string() } else { format!("Jewels with {}", must.join(" and ")) };
-        if self.weighted { return format!("{has}{} whose ticked notables add up to {} or more, out of {n}.{over}", if must.is_empty() { "" } else { "," }, num(self.least)) }
+        if self.weighted { return format!("{has}{} whose selected notables add up to {} or more, out of {n}.{over}", if must.is_empty() { "" } else { "," }, num(self.least)) }
         if must.is_empty() { return format!("Jewels with at least {} of these {n} notables.{over}", self.need.min(n)) }
         match self.left() { 0 => format!("{has}.{over}"), left => format!("{has}, and {left} more of the other {}.{over}", n - must.len()) }
     }

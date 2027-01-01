@@ -122,7 +122,7 @@ impl DustWindow {
             let tick = { let (f, name) = (f.clone(), r.name.clone()); move || f.act(Do::Tick(name.clone())) };
             cells.push(div().flex().items_center().gap(px(4.))
                 .child(icon_button("trade", '\u{f002}', format!("Open {} on the trade site, cheapest first", r.name)).text_color(COPPER).on_click(move |_, _, cx| { cx.stop_propagation(); open() }))
-                .child(tick_button("bought", ticked, if ticked { "Bought\n[[Click]] to untick" } else { "Tick when bought" }).on_click(move |_, _, cx| { cx.stop_propagation(); tick() })).into_any_element());
+                .child(tick_button("bought", ticked, if ticked { "Bought\n[[Click]] to undo" } else { "Mark as bought" }).on_click(move |_, _, cx| { cx.stop_propagation(); tick() })).into_any_element());
             let open = trade(&f, r);
             let more = move || { let open = open.clone(); vec![item("Open on the trade site", on(move |(), _: &mut Window, _: &mut App| open())).sign('\u{f002}').into()] };
             names(l.cells(cells).when(ticked, |d| d.opacity(0.45)), Named::new(r.name.to_string()), &popups, more).into_any_element()
@@ -132,7 +132,7 @@ impl DustWindow {
     }
     fn clear(&self, n: usize) -> impl Fn(&mut Context<Self>) + 'static {
         let f = self.feature.clone();
-        move |cx| { let back = f.clone(); f.act(Do::Clear); cx.emit(Say::Note(format!("Cleared {n} ticked").into(), Some(on(move |(), _: &mut Window, _: &mut App| back.act(Do::Back))))) }
+        move |cx| { let back = f.clone(); f.act(Do::Clear); cx.emit(Say::Note(format!("Cleared {n} bought").into(), Some(on(move |(), _: &mut Window, _: &mut App| back.act(Do::Back))))) }
     }
 }
 /// What small flat buttons are drawn in.
@@ -168,6 +168,6 @@ impl Render for DustWindow {
             else { root.children(self.table(&s, w, cx)) };
         let ticked = s.bought.len();
         root.child(div().flex().flex_none().items_center().justify_between().min_h(woke_ui::look::tall(28.)).border_t_1().border_color(LINE_SOFT).pr(px(PAD)).py(px(3.)).child(key_line(false))
-            .when(ticked > 0, |d| { let clear = self.clear(ticked); d.child(ghost("clear-ticked").child(format!("Clear {ticked} ticked")).on_click(cx.listener(move |_, _, _, cx| clear(cx)))) }))
+            .when(ticked > 0, |d| { let clear = self.clear(ticked); d.child(ghost("clear-ticked").child(format!("Clear {ticked} Bought")).on_click(cx.listener(move |_, _, _, cx| clear(cx)))) }))
     }
 }

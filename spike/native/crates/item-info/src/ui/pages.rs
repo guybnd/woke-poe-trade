@@ -101,7 +101,7 @@ impl ItemInfoWindow {
     }
     fn list(&self, p: &Pages, s: &Shown, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let room = div().flex().flex_col().flex_1().min_h_0();
-        if s.bookmarks.is_empty() { return room.child(empty_with(Some(sign('\u{f005}')), "No bookmarks yet. Press the star on a page to save it here.", vec![])) }
+        if s.bookmarks.is_empty() { return room.child(empty_with(Some(sign('\u{f005}')), "No bookmarks yet", vec![])) }
         let typed = p.typed.read(cx).text().to_string();
         let rows = found(&s.bookmarks, &typed);
         let none = rows.is_empty().then(|| { let f = p.typed.clone(); no_match(&typed, None, on(move |(), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| { f.set("", cx); cx.emit(FieldEvent::Changed) }))) });

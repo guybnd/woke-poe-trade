@@ -97,7 +97,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     // Not counted yet: what it was worth last stands meanwhile, above.
     if uncounted(&s, items.len()) {
         v.hold.rows = None;
-        if !st.running { all.push(empty_with(Some(sign('\u{f252}')), if s.two_fails { "Couldn't read what your tabs had. Trying again…" } else if s.two_waits { "Reading what your tabs had…" } else { "Waiting for poe.ninja prices…" }, vec![]).into_any_element()) }
+        if !st.running { all.push(empty_with(Some(sign('\u{f252}')), if s.two_fails { "Couldn't read your tabs, trying again…" } else if s.two_waits { "Reading what your tabs had…" } else { "Waiting for poe.ninja prices…" }, vec![]).into_any_element()) }
         all.push(div().flex_1().into_any_element());
         v.foot = Some(cues(v, ui, &t, items.len()));
         return all

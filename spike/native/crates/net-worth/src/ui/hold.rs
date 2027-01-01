@@ -211,7 +211,7 @@ pub fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, priced: Option<AnyElement>,
     let faustus = (n.listed.count > 0 && !ui.poe2).then(|| {
         let l = n.listed;
         let says = list(format!("**{} not sold yet**, worth about {}", words::many(l.count, "listing", "listings"), d(l.worth)), [
-            format!("Asking {}", d(l.asks)), if counts { "Counted in your total; the chart shows it as a band on top of your stash" } else { "Left out of your total (tick the box to count it)" }.into(),
+            format!("Asking {}", d(l.asks)), if counts { "Counted in your total; the chart shows it as a band on top of your stash" } else { "Not in your total" }.into(),
             if l.stale > 0 { format!("{} unsold {} days or more", l.stale, woke_net::js::num(s.set["staleDays"].as_f64().unwrap_or(listed::STALE_DAYS))) } else { String::new() }, "Click for the Listed view".into(),
         ]);
         let f = ui.clone();

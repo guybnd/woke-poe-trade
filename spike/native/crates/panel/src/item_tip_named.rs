@@ -246,7 +246,7 @@ impl Strip {
         };
         let gaps = shown.map_or(0, |(_, (_, t))| t.skips());
         foot(edge).child(top).child(under)
-            .children((gaps > 0).then(|| line().game_num(px(12.)).child(format!("No price on {gaps} of those days: the line skips {}", if gaps == 1 { "it" } else { "them" }))))
+            .children((gaps > 0).then(|| line().game_num(px(12.)).child(format!("No price on {gaps} of these days"))))
             .children(self.held.clone().map(|t| line().text_color(WARN).child(div().min_w_0().child(t))))
     }
 }

@@ -31,7 +31,7 @@ fn scaled_id(l: &(&str, &str, f64)) -> String {
 /// A Fire jewel is priced with the Cold and Lightning ones. The site's totals
 /// don't count these lines, so the row searches "any one of them".
 pub fn add_resistance_total(ctx: &mut Ctx) -> Result<(), Error> {
-    let fractured_item = ctx.env.item.is_fractured;
+    let fractured_item = crate::filters::stat_filters::leads_by_fractured(ctx.env);
     // An uncorrupted fractured mod is listed as explicit and as fractured: once
     // each, preferring the explicit copy.
     let mut lines: Vec<usize> = Vec::new();

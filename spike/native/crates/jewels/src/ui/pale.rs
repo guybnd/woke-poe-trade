@@ -20,7 +20,7 @@ use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::Field;
 use woke_ui::widgets::tip;
 
-const ABOUT: &str = "Each Pale Sovereign's Demand rolls 1 Lesser, 1 Moderate and sometimes 1 Greater Affinity.\n- Pick the tags your build uses: the list shows the Affinities with those tags.\n- Each Affinity's lines unlock as more of your equipped items carry its tag (Lesser 3 lines, Moderate 5, Greater 7).\n- Tick L, M or G on a row for that tier. Hover a box for its lines.\n- [[Click]] a name to open it: each tier's lines with how many items with the tag unlock each one.";
+const ABOUT: &str = "Each Pale Sovereign's Demand rolls 1 Lesser, 1 Moderate and sometimes 1 Greater Affinity.\n- Pick the tags your build uses: the list shows the Affinities with those tags.\n- Each Affinity's lines unlock as more of your equipped items carry its tag (Lesser 3 lines, Moderate 5, Greater 7).\n- Select L, M or G on a row for that tier. Hover a box for its lines.\n- [[Click]] a name to open it: each tier's lines with how many items with the tag unlock each one.";
 
 pub struct Pale { pub find: Entity<Field>, /** The names unfolded. */ open: HashSet<String> }
 impl Pale { pub fn new(w: &mut Window, cx: &mut Context<JewelWindow>) -> Pale { Pale { find: super::field("Search Affinities: name or line, e.g. ambush, crit", w, cx), open: HashSet::new() } } }
@@ -101,11 +101,11 @@ fn pale_foot(all: &Affinities, picks: &[String], own: &Value, u: &U, w: &mut Win
     let any = (own["mode"] == "any").then_some(need);
     let by = |all: &[(usize, &'static str)]| all.iter().map(|(v, l)| (*v, *l, None, GOLD_HI)).collect::<Vec<_>>();
     let mut left = vec![segmented("mode", usize::from(any.is_some()), &by(&[(0, "One per tier"), (1, "Any")]), u.sets(|m: usize, t: &mut Value| t["pale"]["mode"] = ["tier", "any"][m].into())).into_any_element()];
-    if any.is_some() { left.push(div().placed("need-box").child(segmented("need", need, &by(&[(1, "1"), (2, "2"), (3, "3")]), u.sets(|n: usize, t: &mut Value| t["pale"]["need"] = json!(n)))).tooltip(tip("How many of the ticked Affinities a jewel needs")).into_any_element()) }
+    if any.is_some() { left.push(div().placed("need-box").child(segmented("need", need, &by(&[(1, "1"), (2, "2"), (3, "3")]), u.sets(|n: usize, t: &mut Value| t["pale"]["need"] = json!(n)))).tooltip(tip("How many of the selected Affinities a jewel needs")).into_any_element()) }
     let n = picked.len();
     let stats: Vec<(Tier, String)> = picked.iter().filter_map(|(t, name)| Some((*t, all.stats.get(&pale::key(*t, name))?.clone()))).collect();
     let max = max_div(own);
-    let ask: Ask = Rc::new(move || if stats.is_empty() { Err("Tick at least one Affinity first") } else { Ok((pale::query(&stats, any, max), None)) });
+    let ask: Ask = Rc::new(move || if stats.is_empty() { Err("Select at least one Affinity first") } else { Ok((pale::query(&stats, any, max), None)) });
     let names: Vec<String> = picked.iter().map(|(t, n)| format!("{} {n}", t.word())).collect();
     let title = format!("{}: {}{}", pale::NAME, names[..n.min(2)].join(", "), if n > 2 { format!(" +{}", n - 2) } else { String::new() });
     let me = u.clone();

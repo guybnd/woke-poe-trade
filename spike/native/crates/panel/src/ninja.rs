@@ -650,7 +650,7 @@ impl InstantCard {
                 d.child(div().py(z(8.)).text_size(z(11.)).text_center().child("No change yet"))
             } else { d })
             .child(div().placed("instant-badge").pt(px(2.)).text_size(px(14.)).text_center().opacity(0.8).map(|d| if self.about.name() == "Chaos Orb" {
-                d.tooltip(tip("poe.ninja price. Chaos for divines trades in the game's Currency Exchange."))
+                d.tooltip(tip("poe.ninja price. Traded on Currency Exchange."))
             } else { d.tooltip(tip("poe.ninja price. For live offers, press Space")) }).child(if updated.is_empty() { "poe.ninja".into() } else { format!("poe.ninja, {updated}") }))
             .into_any_element()
     }
@@ -837,7 +837,7 @@ impl Render for NinjaVerdict {
         // The price is in doubt: a live search settles it.
         let glow = found.as_ref().and_then(|f| self.about.doubt(f)).is_some_and(|d| !matches!(d, Doubt::Thin(_)));
         verdict_box().id("verdict").on_mouse_down(MouseButton::Right, cx.listener(|_, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); cx.emit(NinjaEvent::UnitMenu(e.position)) })).child(body).child(if self.about.name() == "Chaos Orb" {
-            row.child("Chaos for divines trades in the game's Currency Exchange")
+            row.child("Traded on Currency Exchange")
         } else {
             row.child(super::header::glowing(glow, Self::button("live", "Check live offers").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child(key_cap("Enter"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(NinjaEvent::Search)))))

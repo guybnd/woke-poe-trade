@@ -48,9 +48,9 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, _: &mut Window, _: &mut Context<Net
         let names = names.clone();
         chip_button(id, lit).child(text).tooltip(tip(says)).on_click(ui.click(move |v, _, _| v.two.tabs.ticks = names.iter().map(|n| (n.clone(), to(n))).collect())).into_any_element()
     };
-    let mut chips = vec![set("tabs-all", "All", "Tick every tab", |_| true)];
+    let mut chips = vec![set("tabs-all", "All", "Select every tab", |_| true)];
     if tabs.iter().any(|t| is_dump(&t.name)) { chips.push(set("tabs-plain", "Without dump tabs", "Every tab but those called dump and those whose name puts one price on all in them", |n| !is_dump(n))) }
-    chips.push(set("tabs-none", "None", "Untick every tab", |_| false));
+    chips.push(set("tabs-none", "None", "Deselect every tab", |_| false));
 
     let list = div().id("tab-list").flex().flex_col().flex_1().min_h(px(120.)).max_h(px(400.)).overflow_y_scroll().border_1().border_color(LINE).rounded(px(2.)).children(tabs.iter().map(|t| line(ui, t, pick.on(t), worth.get(t.name.as_str()).copied())));
     let take = {

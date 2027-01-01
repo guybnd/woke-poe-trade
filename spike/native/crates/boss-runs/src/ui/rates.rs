@@ -29,7 +29,7 @@ impl BossRunsWindow {
                 div().flex().flex_col().child(line().child(div().text_color(DIM).child("Built-in rates:")).child(format!("{}.", s.label)).child(link("source", &s.url)))
                     .children(s.note.clone().map(|n| div().text_color(WARN).child(n)))
             }
-            None => div().text_color(DIM).child("No public drop data for this boss. Add its drops below and type rates you trust, or log kills."),
+            None => div().text_color(DIM).child("No public drop data for this boss"),
         };
         let guessed = (w.estimated > 0).then(|| {
             let e = b.estimate_source.as_ref();

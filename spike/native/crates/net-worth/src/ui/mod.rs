@@ -341,7 +341,7 @@ impl NetWorthWindow {
             _ if picking(s) => picks::draw(self, ui, w, cx),
             _ if s.worth.is_none() && s.reader.running => one(parts::progress("Reading your tabs", s.reader.progress.as_ref().map(|p| (p.done, p.total)), None, false)),
             _ if asks => one(parts::sign_in(ui, "Sign in to pathofexile.com to see what your stash is worth.")),
-            _ if s.worth.is_none() && s.reader.last_read_at.is_none() => one(empty_with(Some(sign('\u{f24e}')), "See what your stash is worth, and how it changes. You pick which tabs count.", vec![
+            _ if s.worth.is_none() && s.reader.last_read_at.is_none() => one(empty_with(Some(sign('\u{f24e}')), "Stash not read yet", vec![
                 button("read-now").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Read my stash now").on_click(ui.tells(|| Do::ReadStash)).into_any_element(),
                 button("choose").gap(px(5.)).child(icon('\u{f5fd}', XS)).child("Choose tabs").on_click(ui.tells(|| Do::Tabs(PickDo::Open))).into_any_element(),
             ])),

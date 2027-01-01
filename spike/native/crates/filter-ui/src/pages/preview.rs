@@ -220,7 +220,7 @@ impl Preview {
             }))
         });
         let head = div().flex().flex_wrap().items_center().gap(px(8.)).child(div().font_weight(gpui::FontWeight::BOLD).child(title))
-            .child(div().num(XS).text_color(DIM).child(format!("{} of {} shown · {beams} beam{} · {heard} with sound", shown.len(), side.list.len(), if beams == 1 { "" } else { "s" })))
+            .child(div().num(XS).text_color(DIM).child(format!("{}/{} shown · {beams} beam{} · {heard} with sound", shown.len(), side.list.len(), if beams == 1 { "" } else { "s" })))
             .when(only > 0, |d| d.child(div().body(XS).text_color(ACCENT).child(format!("· {only} shown here, hidden there"))))
             .when(kept > 0, |d| d.child(div().placed("levelling").flex().items_center().gap(px(4.)).body(XS).text_color(c(0xb8d48a)).child(icon('\u{f4d8}', XS)).child(format!("{kept} kept by levelling, whatever the strictness")).tooltip(tip(format!("Shown by levelling rules below area level {}, whatever the strictness", maps_from(self.p.filter.read(cx).poe2()))))))
             .children(counts);
