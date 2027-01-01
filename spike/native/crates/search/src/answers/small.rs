@@ -19,7 +19,7 @@ const TRICKS: [(&str, &str); 14] = [
     ("Right-click an item", "Wiki, trade, copy, price check, more"),
     ("Ctrl + Click a mod", "Price check: search only that mod"),
     ("Alt + Click a mod", "Price check: leave it out"),
-    ("Right-click a mod", "Price check: search only it, leave it out, always tick it"),
+    ("Right-click a mod", "Price check: search only it, leave it out, always select it"),
     ("Click a dashed number", "Your own price or count (Net worth, decks)"),
     ("Wheel over a number", "Step it up or down"),
     ("Double-click a title", "Minimize, or back to its size"),

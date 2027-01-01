@@ -117,7 +117,7 @@ pub fn magic_clash(stats: &[FilterOrGroup]) -> Option<String> {
         .map(|(n, word)| format!("{n} {word}"))
         .collect();
     (!over.is_empty()).then(|| format!(
-        "Magic items have one prefix and one suffix, but {} are ticked, so few or no magic items will match.",
+        "Magic items have one prefix and one suffix, but {} are selected, so few or no magic items will match.",
         over.join(" and ")
     ))
 }
@@ -130,7 +130,7 @@ pub fn normal_clash(stats: &[FilterOrGroup]) -> Option<String> {
         .filter(|f| f.sources.first().is_some_and(|s| s.modifier.info.generation.is_some()))
         .count();
     let words = if n == 1 { "mod is" } else { "mods are" };
-    (n > 0).then(|| format!("White items have no prefixes or suffixes, but {n} {words} ticked, so no white item will match."))
+    (n > 0).then(|| format!("White items have no prefixes or suffixes, but {n} {words} selected, so no white item will match."))
 }
 
 pub(super) fn is_catalyst_quality(f: &StatFilter) -> bool {

@@ -131,7 +131,7 @@ impl RegexWindow {
         }
         if !s.library.is_empty() || self.form.is_some() { return None }
         let site = site_name(s.poe2);
-        Some(empty_with(Some(picture("/images/stash.png", 32.)), format!("No saved searches yet. Add one, or build one on {site} and save it from there."), vec![
+        Some(empty_with(Some(picture("/images/stash.png", 32.)), format!("No saved searches yet"), vec![
             button("empty-new").reach().child(icon('+', XS)).child("New").on_click(cx.listener(|this, _, w, cx| this.add(None, w, cx))).into_any_element(),
             button("empty-site").reach().child(format!("Open {site}")).tooltip(tip(format!("Opens {site} beside the list"))).on_click(cx.listener(|this, _, _, cx| this.open_site(cx))).into_any_element(),
         ]).placed("no-regexes-at-all").map(|d| div().child(d)))

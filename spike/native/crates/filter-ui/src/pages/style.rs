@@ -64,10 +64,10 @@ impl Render for Style {
         let dot = |n: &'static str| div().flex().items_center().gap(px(4.)).child(div().size(px(8.)).rounded_full().bg(ink(n))).child(n);
         div().placed("style").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).pt(px(8.)).pb(px(12.)).children(old)
             .child(div().flex().flex_wrap().gap(px(12.))
-                .child(card("bigger", '\u{f031}', "Min Label Size", "No drop label gets smaller than this.", bigger, edit(|p, v| p.bigger.on = v))
+                .child(card("bigger", '\u{f031}', "Minimum Label Size", "No drop label gets smaller than this.", bigger, edit(|p, v| p.bigger.on = v))
                     .child(div().flex().justify_center().overflow_hidden().child(label("Orb of Augmentation", &Patch { font_size: Some(size), ..Patch::default() }, 1., false)))
                     .child(row('\u{f00e}', "Size", size_box, "")))
-                .child(card("blind", '\u{f53f}', "Colour-blind Colours", "For beams and map icons: red turns orange.", blind, edit(|p, v| p.colour_blind.on = v))
+                .child(card("blind", '\u{f53f}', "Colour-blind Mode", "For beams and map icons: red turns orange.", blind, edit(|p, v| p.colour_blind.on = v))
                     .child(div().flex().flex_wrap().gap_x(px(16.)).gap_y(px(6.)).body(SM).text_color(DIM).children(SWAPS.map(|(from, to)| div().flex().items_center().gap(px(6.)).child(dot(from)).child(icon('\u{f061}', XS).text_color(FAINT)).child(dot(to))))))
                 .child(card("volume", '\u{f028}', "Drop Volume", "50%: every alert sound plays at half its volume.", volume, edit(|p, v| p.volume.on = v))
                     .child(row('\u{f1de}', "Volume", volume_box, "%"))))

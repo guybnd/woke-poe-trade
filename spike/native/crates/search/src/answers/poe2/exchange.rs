@@ -49,5 +49,5 @@ fn pairs(all: &Exchange, t: &Traded, cx: &Cx) -> Card {
         None => (format!("{} pairs", rows.len()), "Its pairs agree: no flip worth the gold fee.".into()),
     };
     card(format!("poe2:exchange:{}", t.name), format!("{} on the exchange", t.name), sub).title(&t.name).tip(Tip::of(&t.name))
-        .section(Section::rows(rows).label("Its price in each pair")).section(Section::rows(vec![Row { label: "poe.ninja".into(), ..bulk(&t.name, cx) }])).section(Section::line(text))
+        .section(Section::rows(rows).label("Price by Pair")).section(Section::rows(vec![Row { label: "poe.ninja".into(), ..bulk(&t.name, cx) }])).section(Section::line(text))
 }

@@ -57,10 +57,10 @@ pub fn is_ticked(row: &Row, counts: &Counts, ratings: &Ratings) -> bool {
 /// Why the ticked mods can't meet the counts, for both searches.
 pub fn problem(rows: &[Row], ticked: &Ticked, c: &Counts) -> Option<String> {
     let on = rows.iter().filter(|r| ticked.contains(&r.key)).count();
-    if c.need > on { return Some(format!("Tick at least {} mods.", c.need)) }
+    if c.need > on { return Some(format!("Select at least {} mods.", c.need)) }
     let pre = rows.iter().filter(|r| r.prefix && ticked.contains(&r.key)).count();
-    if c.pre > pre { return Some(format!("Tick at least {} prefixes ({pre} ticked).", c.pre)) }
-    (c.suf > on - pre).then(|| format!("Tick at least {} suffixes ({} ticked).", c.suf, on - pre))
+    if c.pre > pre { return Some(format!("Select at least {} prefixes ({pre} selected).", c.pre)) }
+    (c.suf > on - pre).then(|| format!("Select at least {} suffixes ({} selected).", c.suf, on - pre))
 }
 
 fn groups(all: &[&str], k: usize) -> Vec<Vec<String>> {
@@ -109,7 +109,7 @@ fn stash_at(least: usize, rows: &[Row], ticked: &Ticked, c: &Counts, avoid: &[Ro
     if let Some(p) = problem(rows, ticked, c) { return none(p, false) }
     let on: Vec<(&Row, Option<String>)> = rows.iter().filter(|r| ticked.contains(&r.key)).map(|r| (r, token(r, least))).collect();
     let lost: Vec<&str> = on.iter().filter(|x| x.1.is_none()).map(|x| x.0.key.as_str()).collect();
-    if !lost.is_empty() { return none(format!("No stash search text for {}. Untick it or use the trade search.", lost.join(", ")), false) }
+    if !lost.is_empty() { return none(format!("No stash search text for {}. Deselect it or use the trade search.", lost.join(", ")), false) }
     let of = |keep: &dyn Fn(&Row) -> bool| on.iter().filter(|x| keep(x.0)).filter_map(|x| x.1.as_deref()).collect::<Vec<_>>();
     let mut terms: Vec<String> = vec![];
     for g in [at_least_terms(&of(&|_| true), c.need), at_least_terms(&of(&|r| r.prefix), c.pre), at_least_terms(&of(&|r| !r.prefix), c.suf)] {

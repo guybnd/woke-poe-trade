@@ -254,7 +254,7 @@ impl MapModsWindow {
                 key: m.key().into(), name: Some(juice::name(m).into()), text: juice::tablet_line(m).into(), tag: Some((if m.prefix() { "Prefix" } else { "Suffix" }.into(), FAINT, false)), tip: tablet_tip(m), rating: set.tablet.ratings.get(m.key()).unwrap_or_default(),
                 cells: vec![], found: None, tablets: Some(m.tablets.iter().flatten().map(|t| t.clone().into()).collect()), rewards: vec![], second: false,
             }))));
-            if tablet.is_empty() { rows.push(Row::Words("No tablet mod gives this.".into())) }
+            if tablet.is_empty() { rows.push(Row::Words("No tablet mods".into())) }
             if !waystone.is_empty() { rows.push(head("Waystone mods", waystone.len())) }
             rows.extend(waystone.iter().map(|m| Row::Mod(Box::new(Mod {
                 key: m.key().into(), name: None, text: juice::waystone_line(m).into(), tag: m.desecrated().then(|| ("Desecrated".into(), FAINT, false)), tip: waystone_tip(m), rating: set.waystone.ratings.get(m.key()).unwrap_or_default(),

@@ -48,10 +48,10 @@ impl Panel {
         div().marked("tip-bar").relative().w(px(self.tip_wide())).h(px(BAR)).flex().items_center().bg(CHIP_GROUND).border_y_1().border_color(CHIP_LINE).label(px(13.)).text_color(DIM).whitespace_nowrap().children(lights)
             .children((said != "No" && !is_gem).then(|| div().flex().h_full()
                 .child(div().marked("all").flex().items_center().gap(px(5.)).h_full().px(px(10.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).text_color(if none { DIM } else { FG })
-                    .child(glyph).child(count).tooltip(tip(if none { "Tick the mods back" } else { "Untick every mod" }))
+                    .child(glyph).child(count).tooltip(tip(if none { "Select the mods again" } else { "Deselect every mod" }))
                     .on_click(cx.listener(|this, _, _, cx| this.tick_box(cx))))
                 .children(self.starts_ticked().then(|| {
-                    let arrow = div().marked("ticks").flex().items_center().h_full().px(px(7.)).border_x_1().border_color(CHIP_LINE).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI).bg(CHIP_ON)).child(icon('\u{f0d7}', px(10.))).tooltip(tip("Which mods to tick"));
+                    let arrow = div().marked("ticks").flex().items_center().h_full().px(px(7.)).border_x_1().border_color(CHIP_LINE).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI).bg(CHIP_ON)).child(icon('\u{f0d7}', px(10.))).tooltip(tip("Which mods to select"));
                     self.opens(super::tooltip::Pop::Ticks, arrow, cx)
                 }))))
             // Shorter beside the arrow: with Reset there is no room for more.

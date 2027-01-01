@@ -138,7 +138,7 @@ impl JewelWindow {
             let set = { let (v, u) = (v.clone(), u.clone()); on(move |n, _: &mut Window, _: &mut App| u.does(Some(v.set_least(n)))) };
             number("least", icon('\u{f5cd}', px(11.)).text_color(DIM).into_any_element(), woke_ui::steps::Steps::from(0.).at(v.least), megalo::num(v.suggested).to_string(), "The lowest weighted total a jewel has", set, w, cx).into_any_element()
         } else {
-            div().placed("need-box").child(segmented("need", v.need, &plain(&[(1, "1"), (2, "2"), (3, "3"), (4, "4")]), u.sets(move |n: usize, t: &mut Value| view::own(t, poe2)["need"] = json!(n)))).tooltip(tip("How many of the ticked mods a jewel needs")).into_any_element()
+            div().placed("need-box").child(segmented("need", v.need, &plain(&[(1, "1"), (2, "2"), (3, "3"), (4, "4")]), u.sets(move |n: usize, t: &mut Value| view::own(t, poe2)["need"] = json!(n)))).tooltip(tip("How many of the selected mods a jewel needs")).into_any_element()
         };
         let (asked, cleared, me, this) = (v.clone(), v.clone(), u.clone(), cx.weak_entity());
         let ask: Ask = Rc::new(move || asked.query());
@@ -186,14 +186,14 @@ fn heads(v: &View, icons: f32, mark: AnyElement) -> AnyElement {
 }
 fn side_head(s: &Side) -> AnyElement {
     let name = if s.prefix { "Prefixes" } else { "Suffixes" };
-    div().placed(name).flex().flex_none().items_end().gap(px(6.)).h(tall(25.)).px(px(4.)).pb(px(2.)).border_b_1().border_color(LINE).label(SM).text_color(FG).child(name).child(div().text_color(DIM).child(format!("{} ticked · a jewel has up to 2", s.ticked))).into_any_element()
+    div().placed(name).flex().flex_none().items_end().gap(px(6.)).h(tall(25.)).px(px(4.)).pb(px(2.)).border_b_1().border_color(LINE).label(SM).text_color(FG).child(name).child(div().id("side-count").text_color(DIM).child(format!("{} selected", s.ticked)).tooltip(tip("A jewel has up to 2"))).into_any_element()
 }
 fn row(i: usize, high: f32, icons: f32, v: &Rc<View>, u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let (m, r): (&Mod, _) = (&v.mods()[i], v.rows[i]);
     let on_it = r.state != State::Off;
     let ink = c(crate::tags::rare(m.tags[0]).colour);
     let id = |what: &str| SharedString::from(format!("{what}-{}", m.key));
-    let (state, title) = match r.state { State::Off => (Box::Off, "Want it"), State::Want => (Box::On, "Want\n[[Click]] again for Must"), State::Must => (Box::Must, "Must: every result has it\n[[Click]] to untick") };
+    let (state, title) = match r.state { State::Off => (Box::Off, "Want it"), State::Want => (Box::On, "Want\n[[Click]] again for Must"), State::Must => (Box::Must, "Must: every result has it\n[[Click]] to deselect") };
     let step = { let v = v.clone(); u.click(move || Some(v.step(i))) };
     let min: On<Option<f64>> = { let (v, u) = (v.clone(), u.clone()); on(move |n, _: &mut Window, _: &mut App| u.does(Some(v.set_min(i, n)))) };
     let weight: On<Option<f64>> = { let (v, u) = (v.clone(), u.clone()); on(move |n, _: &mut Window, _: &mut App| u.does(Some(v.weigh(i, n)))) };

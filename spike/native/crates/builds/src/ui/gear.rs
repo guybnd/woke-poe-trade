@@ -38,7 +38,7 @@ impl BuildsWindow {
         let all = layout(set.map_or(&[], |x| &x.slots), groups);
         let mut out = div().placed("gear").flex().flex_col().flex_none();
         if all.main.is_none() && all.linked.is_empty() && all.plain.is_empty() && all.loose.is_empty() {
-            out = out.child(empty_with(Some(sign('\u{f553}')), "No items or gems in this set. Add them in PoB to see what to look for.", vec![]));
+            out = out.child(empty_with(Some(sign('\u{f553}')), "No items or gems in this set", vec![]));
         }
         let chains = |this: &Self, r: &Row| (!r.groups.is_empty()).then(|| div().flex().flex_col().gap(px(5.)).min_w_0().pt(px(4.)).pl(px(52.)).children(r.groups.iter().enumerate().map(|(i, g)| this.chain(s, o, ("chain", i), g))));
         if let Some(r) = &all.main {
@@ -47,7 +47,7 @@ impl BuildsWindow {
         }
         if !all.loose.is_empty() {
             let main = main_group(groups);
-            out = out.child(caps(if s.poe2 { "Skills" } else { "Gems PoB doesn't tie to an item" })).children(all.loose.iter().enumerate().map(|(i, g)| {
+            out = out.child(caps(if s.poe2 { "Skills" } else { "Other Gems" })).children(all.loose.iter().enumerate().map(|(i, g)| {
                 div().id(("loose", i)).flex().flex_col().flex_none().pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE_SOFT)
                     .children(main.is_some_and(|m| std::ptr::eq(m, *g)).then(|| dim("Main skill").text_color(ACCENT))).child(self.chain(s, o, "chain", g))
             }));

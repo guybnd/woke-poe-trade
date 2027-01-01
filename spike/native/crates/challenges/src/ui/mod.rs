@@ -116,7 +116,7 @@ impl ChallengesWindow {
     fn problem(&self, s: &State) -> Option<AnyElement> {
         let p = s.problem.as_ref()?;
         let (words, more) = match p {
-            Problem::NoAccount => ("Sign in to pathofexile.com, or set your account name in Settings under Challenge guide, to sync. Manual ticks still work.".to_string(), None),
+            Problem::NoAccount => ("Sign in to pathofexile.com to sync".to_string(), Some("Or set your account name in Settings, Challenge guide.")),
             Problem::Nobody(who) => (format!("No profile found for {who}. Check the account name in Settings."), None),
             Problem::Private => ("Profile challenges may be private".into(), Some("No challenges visible on your profile. It may be private: public profiles are needed to sync.")),
             Problem::Failed => ("Couldn't read your profile".into(), None),
@@ -156,7 +156,7 @@ impl ChallengesWindow {
             let me = cx.weak_entity();
             return vec![no_match(&typed, None, on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.filter.update(cx, |f, cx| f.set(String::new(), cx))); })).into_any_element()]
         }
-        vec![div().placed("all-hidden").px(px(12.)).py(px(6.)).body(SM).text_color(DIM).child("The matches are done (hidden).").into_any_element()]
+        vec![div().placed("all-hidden").px(px(12.)).py(px(6.)).body(SM).text_color(DIM).child("No unfinished matches").into_any_element()]
     }
 }
 

@@ -188,7 +188,7 @@ fn chart_part(v: &NetWorthWindow, ui: &Ui, n: &Now, l: &Layout, beside: bool, to
     let least = l.chart.unwrap_or(if beside { 80. } else { 60. }) as f32;
     let (u, piece) = (in_div.clone(), p.clone());
     let line = div().placed("line-room").relative().child(sized(&d.wide[1], true)).child(sized(&d.high[0], false)).map(|d| if beside { d.flex_1().min_h(px(least)) } else { d.flex_none().h(px(least)) })
-        .child(if empty { div().size_full().flex().items_center().justify_center().body(SM).text_color(DIM).child(if ui.poe2 { "The line fills in as your tabs are synced." } else { "The line fills in as you refresh." }).into_any_element() } else {
+        .child(if empty { div().size_full().flex().items_center().justify_center().body(SM).text_color(DIM).child(if ui.poe2 { "No history yet" } else { "No history yet" }).into_any_element() } else {
             div().absolute().top_0().left_0().size_full().child(fit(move |_, h, _, _| chart("worth-line", line::chart_of(&u, &piece, h, true), line::hover(&u, &piece, part, wide.get(), point_at.clone(), Some(press.clone()))).into_any_element())).into_any_element()
         });
     let key = |id: &'static str, sign: AnyElement, t: &'static str, says: Option<&'static str>| div().id(id).flex().items_center().gap(px(4.)).child(sign).child(t).when_some(says, |d, t| d.tooltip(tip(t))).into_any_element();

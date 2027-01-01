@@ -18,7 +18,7 @@ impl SessionsWindow {
         let ids: Vec<(String, bool)> = all(&s).map(|(n, live)| (n.id.clone(), live)).collect();
         if ids.is_empty() {
             if !s.nights_error.is_empty() { return div().into_any_element() }
-            return empty_with(Some(sign('\u{f186}')), "No sessions yet. One is read from the game's log, from your first map until it goes quiet for 15 minutes.", vec![]).into_any_element()
+            return empty_with(Some(sign('\u{f186}')), "No sessions yet", vec![]).into_any_element()
         }
         let (me, picked, money) = (cx.entity().downgrade(), self.night.clone(), self.money());
         let open = {

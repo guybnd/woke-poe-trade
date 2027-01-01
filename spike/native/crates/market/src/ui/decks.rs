@@ -289,7 +289,7 @@ impl DecksWindow {
             .child(ghost("remove").child(icon('\u{f1f8}', XS)).child("Remove").tooltip(tip("Remove this session")).on_click(cx.listener(move |this, _, _, cx| this.remove(&id, cx))));
         let mut all = vec![head.into_any_element()];
         all.extend(self.session(&o.id, &o.summary, &o.rates, s, false, w, cx));
-        all.push(div().flex_none().body(XS).text_color(FAINT).child("At the prices when the session ended.").into_any_element());
+        all.push(div().flex_none().body(XS).text_color(FAINT).child("Prices at Session End").into_any_element());
         self.page("opened", all)
     }
     /// A page that scrolls as one.
