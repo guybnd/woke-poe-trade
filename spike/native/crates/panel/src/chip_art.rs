@@ -3,6 +3,7 @@ use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, Bounds, Context, Pixels, anchored, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 use woke_price::filters::types::Origin;
 use woke_price::RowId;
@@ -15,26 +16,31 @@ use woke_ui::widgets::{item_picture, picture, tip_frame};
 impl Panel {
     /// Reads the whole item list, so away from the window's thread.
     pub(crate) fn load_rune_art(&mut self, cx: &mut Context<Self>) {
-        self.extras.rune_art.clear();
-        self.extras.rune_names.clear();
         if !self.data.is_poe2() { return }
-        let rows: Vec<(RowId, String, Option<f64>)> = self.stats().iter().map(|s| s.head())
-            .filter(|r| r.origin == Some(Origin::Rune)).map(|r| (r.id, r.stat_ref.clone(), r.roll.as_ref().map(|r| r.value))).collect();
-        if rows.is_empty() { return }
+        // Those of every search of the item: the one for its base has none, and another can be opened later.
+        // What was found before stays until this is read.
+        let all: Vec<Vec<(RowId, String, Option<f64>)>> = self.presets.presets.iter().map(|p| p.stats.iter().map(|s| s.head())
+            .filter(|r| r.origin == Some(Origin::Rune)).map(|r| (r.id, r.stat_ref.clone(), r.roll.as_ref().map(|r| r.value))).collect()).collect();
+        if all.iter().all(Vec::is_empty) { return }
         let (data, item) = (self.data.clone(), self.item.clone());
         let read = cx.background_spawn(async move {
             let lines = runes::lines_on(&data, &item).0;
-            let art = rows.iter().filter_map(|(id, line, v)| Some((*id, runes::icon_for(&lines, line, *v)?.to_owned()))).collect();
-            let names = rows.iter().filter_map(|(id, line, _)| {
-                let mut from: Vec<&str> = Vec::new();
-                for l in lines.iter().filter(|l| l.stat_ref == *line) { if !from.contains(&&*l.rune) { from.push(&l.rune) } }
-                (!from.is_empty()).then(|| (*id, from.into_iter().map(String::from).collect()))
-            }).collect();
+            let (mut art, mut names) = (HashMap::new(), HashMap::new());
+            for rows in all {
+                let on: Vec<(String, Option<f64>)> = rows.iter().map(|(_, line, v)| (line.clone(), *v)).collect();
+                for ((id, line, _), rune) in rows.iter().zip(runes::runes_for(&lines, &on)) {
+                    if let Some(l) = rune { art.insert(*id, l.icon.clone()); }
+                    // The one it has the picture of comes first.
+                    let mut from: Vec<&str> = rune.map(|l| &*l.rune).into_iter().collect();
+                    for l in lines.iter().filter(|l| l.stat_ref == *line) { if !from.contains(&&*l.rune) { from.push(&l.rune) } }
+                    if !from.is_empty() { names.insert(*id, from.into_iter().map(String::from).collect()); }
+                }
+            }
             (art, names)
         });
         cx.spawn(async move |this, cx| {
             let found = read.await;
-            let _ = this.update(cx, |this, cx| { (this.extras.rune_art, this.extras.rune_names) = found; cx.notify() });
+            let _ = this.update(cx, |this, cx| { (this.extras.rune_art, this.extras.rune_names, this.extras.runes_read) = (found.0, found.1, true); cx.notify() });
         }).detach();
     }
 

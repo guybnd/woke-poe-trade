@@ -81,7 +81,7 @@ pub struct RuneLine {
     pub stat_ref: String,
     /// With its numbers.
     pub line: String,
-    /// Its one number.
+    /// Its number, or the middle of its two, as a row has it.
     pub value: Option<f64>,
 }
 
@@ -109,7 +109,7 @@ pub fn lines_on(data: &GameData, item: &ParsedItem) -> (Vec<RuneLine>, HashSet<S
             let fits = classes.as_ref().is_none_or(|mine| a.categories.iter().any(|c| mine.contains(c)));
             if whole { (if fits { &mut on } else { &mut off }).extend(a.trade_id.iter().flatten().cloned()) }
             if !fits { continue }
-            let value = match a.values[..] { [one] => Some(one), _ => None };
+            let value = match a.values[..] { [one] => Some(one), [low, high] => Some((low + high) / 2.), _ => None };
             lines.push(RuneLine { rune: rune.name.clone(), icon: rune.icon.clone(), stat_ref: a.string.clone(), line: fill(a), value });
         }
     }
@@ -117,13 +117,24 @@ pub fn lines_on(data: &GameData, item: &ParsedItem) -> (Vec<RuneLine>, HashSet<S
     (lines, off)
 }
 
-/// The art for a socketed line: a rune that gives this much, or this much from a
-/// few of it (54% from three 18% runes), else any that gives the line.
-pub fn icon_for<'a>(lines: &'a [RuneLine], stat_ref: &str, value: Option<f64>) -> Option<&'a str> {
-    let times = |l: &RuneLine| match (value, l.value) { (Some(v), Some(one)) if one != 0. => v / one, _ => 0. };
-    let gives = || lines.iter().filter(|l| l.stat_ref == stat_ref && !l.icon.is_empty());
-    gives().filter(|l| { let n = times(l); (1. ..=6.).contains(&n) && n.fract() == 0. }).min_by(|a, b| times(a).total_cmp(&times(b)))
-        .or_else(|| gives().next()).map(|l| l.icon.as_str())
+/// What gives each of an item's socketed lines, by their `stat_ref` and number: a rune that gives this much, or this
+/// much from a few of it (54% from three 18% runes), else any that gives the line. One that gives several lines goes
+/// before others where all of its are on the item, and after them where one is missing.
+pub fn runes_for<'a>(lines: &'a [RuneLine], on: &[(String, Option<f64>)]) -> Vec<Option<&'a RuneLine>> {
+    // A row can have lost the half: 5 for the middle of "1 to 10".
+    let times = |l: &RuneLine, value: Option<f64>| match (value, l.value) {
+        (Some(v), Some(one)) if one != 0. => (1..=6).map(f64::from).find(|n| (v / one - n).abs() < 0.01 || v == (one * n).trunc()),
+        (None, None) => Some(1.),
+        _ => None,
+    };
+    let whole = |l: &RuneLine| {
+        let own: Vec<&RuneLine> = lines.iter().filter(|o| o.rune == l.rune).collect();
+        if own.iter().all(|o| on.iter().any(|(line, v)| o.stat_ref == *line && times(o, *v).is_some())) { own.len() } else { 0 }
+    };
+    on.iter().map(|(line, value)| {
+        let gives = || lines.iter().filter(|l| l.stat_ref == *line && !l.icon.is_empty());
+        gives().filter_map(|l| Some((l, std::cmp::Reverse(whole(l)), times(l, *value)?))).min_by(|a, b| a.1.cmp(&b.1).then(a.2.total_cmp(&b.2))).map(|f| f.0).or_else(|| gives().next())
+    }).collect()
 }
 
 /// The explicit stats each kind of gear can carry (poe2/explicit-pools.json).
