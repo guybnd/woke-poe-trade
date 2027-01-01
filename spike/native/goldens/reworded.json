@@ -72,6 +72,7 @@
  ["search/found-poe2.ndjson.gz","A tab per jewel. Megalomaniac: scores every notable it can roll and searches for jewels with the ones you tick. Pale Sovereign: the Affinities Pale Sovereign's Demand can roll, by tag.","A tab per jewel. Megalomaniac: scores every notable it can roll and searches for jewels with the ones you select. Pale Sovereign: the Affinities Pale Sovereign's Demand can roll, by tag."],
  ["search/found-poe2.ndjson.gz","Tick the legacies you want and set the extra copies, of those or of any legacy. An extra copy doesn't repeat the bonus, but raises the effect of all your legacies.","Select the legacies you want and set the extra copies, of those or of any legacy. An extra copy doesn't repeat the bonus, but raises the effect of all your legacies."],
  ["search/found-poe2.ndjson.gz","At least {} of {} ticked mods","At least {} of {} selected mods"],
+["campaign/search-poe1.json.gz","Where to get gems","Where to Get Gems"],
 ["campaign/search-poe1.json.gz","Where to get {}","Where to Get {}"],
 ["jewels/jewels-poe1.ndjson.gz","Only on Forbidden jewels","Only on Forbidden Jewels"]
 ]
