@@ -282,9 +282,13 @@ pub(super) fn opens(choice: bool, spot: &Spot, popups: &Entity<Popups>, id: Stri
     }
 }
 /// A menu at the mouse, as a right-click opens it.
-pub fn open_menu(id: impl Into<SharedString>, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) {
+pub fn open_menu(id: impl Into<SharedString>, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) { menu_at(false, id.into(), entries, at, popups, cx) }
+/// The same from a button: a second click shuts it. `id`: that one button's.
+pub fn click_menu(id: impl Into<SharedString>, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) { menu_at(true, id.into(), entries, at, popups, cx) }
+fn menu_at(again: bool, id: SharedString, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) {
     let entries: Vec<Entry> = entries.into_iter().chain(super::price::offered(at)).collect();
     if entries.is_empty() { return }
     let (inner, entries) = (popups.clone(), Rc::new(entries));
-    popups.update(cx, |p, cx| p.show(id, at, cx, move |_, _| menu(&inner, entries.to_vec())));
+    let draw = move |_: &mut Window, _: &mut App| menu(&inner, entries.to_vec());
+    popups.update(cx, |p, cx| if again { p.toggle(id, at, cx, draw) } else { p.show(id, at, cx, draw) });
 }

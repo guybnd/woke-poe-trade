@@ -13,7 +13,7 @@ use woke_ui::parts::bits::{empty, ghost, icon_button, info};
 use woke_ui::parts::item;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
-use woke_ui::parts::popup::{Entry, item as line, open_menu};
+use woke_ui::parts::popup::{Entry, item as line, click_menu};
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::tip;
 use woke_window::Say;
@@ -39,7 +39,7 @@ impl BossRunsWindow {
                 .child(div().placed("when").flex_none().w(wide(74.)).num(XS).text_color(DIM).child(words::day(ts, now)).tooltip(tip(words::moment(ts))))
                 .child(if got.is_empty() { div().flex_1().body(XS).text_color(FAINT).child("nothing of note") } else { div().flex().flex_1().min_w_0().flex_wrap().items_center().gap(px(6.)).children(got) })
                 .child(div().flex().flex_none().justify_end().w(wide(70.)).child(money.show("value", self.now.kill_values.get(i).copied(), MD)))
-                .child(icon_button("more", '\u{f141}', "More").on_click(cx.listener(move |this, e: &ClickEvent, _, cx| { let m = remove_line(cx.entity().downgrade(), i); open_menu("kill-menu", m, e.position(), &this.at.popups, cx) })))
+                .child(icon_button("more", '\u{f141}', "More").on_click(cx.listener(move |this, e: &ClickEvent, _, cx| { let m = remove_line(cx.entity().downgrade(), i); click_menu(format!("kill-menu-{i}"), m, e.position(), &this.at.popups, cx) })))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| { let m = remove_line(cx.entity().downgrade(), i); this.menu(e, m, cx) }))
         }).collect::<Vec<_>>();
         let sum = |name: &'static str| div().flex().items_center().gap(px(4.)).body(MD).text_color(DIM).child(name);

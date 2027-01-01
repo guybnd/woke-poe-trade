@@ -1,0 +1,1 @@
+- A second click on a button that opens a small panel or menu now closes it, such as the gear of the price check.

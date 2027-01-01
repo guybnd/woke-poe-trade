@@ -24,7 +24,7 @@ use woke_ui::parts::bits::{NONE, ghost, icon_button};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::passive;
-use woke_ui::parts::popup::{Entry, Popups, item, open_menu};
+use woke_ui::parts::popup::{Entry, Popups, item, click_menu};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
 use woke_ui::parts::slider::{HANDLE, Range, slider};
@@ -173,7 +173,7 @@ impl TreeView {
         let mut all = vec![Entry::Head(title.into())];
         all.extend(types.iter().map(|v| item(v.text.clone(), does(|t, m, id, e| if t.plan.has(id) { t.plan.now.picks.get(&id) != Some(&e) && t.plan.pick(id, e) } else { t.plan.take(m, id, Some(e)) }, v.effect)).title(v.text.clone()).checked(picked == Some(v.effect)).into()));
         if has { all.extend([Entry::Line, item("Refund", does(|t, m, id, _| t.plan.refund(m, id), 0)).sign('\u{f0e2}').into()]) }
-        open_menu("atlas-type", all, at, &self.popups, cx)
+        click_menu(format!("atlas-type-{id}"), all, at, &self.popups, cx)
     }
     fn dress(&self, d: Stateful<Div>, n: &Arc<Node>) -> AnyElement {
         let Some(m) = &self.model else { return d.into_any_element() };

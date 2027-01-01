@@ -102,3 +102,29 @@ fn a_press_in_the_check_shuts_its_lists(cx: &mut TestAppContext) {
         assert!(!is(&mut o), "{file} {steps:?} is still open");
     }
 }
+
+/// A second click on what opened a menu shuts it, and a third opens it again.
+fn a_second_click_shuts(game: Game, cx: &mut TestAppContext) {
+    use super::tooltip::{click, draw, place, styled};
+    type Is = fn(&Panel) -> bool;
+    let name = if game == Game::Poe2 { "RareItem" } else { "rare-ring" };
+    let buttons: [(&str, bool, Is); 5] = [
+        ("look", false, |p| !p.frame_shut()), ("league", false, |p| !p.frame_shut()),
+        ("look", true, |p| !p.frame_shut()), ("rarity-arrow", true, |p| p.tooltip.pop.is_some()), ("tip-add-button", true, |p| p.tooltip.pop.is_some()),
+    ];
+    for (button, tooltip, is) in buttons {
+        let mut o = if tooltip { styled(game, name, cx) } else { open(game, &item(game, name), empty(), |p, _| p, cx) };
+        // The list of leagues comes with its step; the clicks are what counts here.
+        if button == "league" { o.step("league"); o.panel.update(o.cx, |p, cx| { p.frame.shut(); cx.notify() }) }
+        draw(&mut o);
+        for (n, want) in [true, false, true].into_iter().enumerate() {
+            let at = place(&mut o, button).center();
+            click(&mut o, at, gpui::MouseButton::Left);
+            assert_eq!(o.panel.read_with(o.cx, |p, _| is(p)), want, "{game:?} {button}, in the tooltip look: {tooltip}, click {}", n + 1);
+        }
+    }
+}
+#[gpui::test]
+fn a_second_click_shuts_poe1(cx: &mut TestAppContext) { a_second_click_shuts(Game::Poe1, cx) }
+#[gpui::test]
+fn a_second_click_shuts_poe2(cx: &mut TestAppContext) { a_second_click_shuts(Game::Poe2, cx) }

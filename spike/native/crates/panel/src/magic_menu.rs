@@ -113,7 +113,8 @@ impl Panel {
         if !self.preset().filters.search_relaxed.as_ref()?.disabled || !self.starts_on_base(&group) { return None }
         let why = if self.magic_mode() == Mode::Always { "Magic items always use their base type\n[[Click]] to change" } else { "Magic items like this use their base type\n[[Click]] to change" };
         Some(div().placed("magic-pin").flex_none().size(px(22.)).flex().items_center().justify_center().border_1().border_color(LINE_SOFT).rounded(px(2.)).text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(FG))
-            .child(icon('\u{f08d}', px(10.))).tooltip(tip(why)).on_click(cx.listener(|this, e: &gpui::ClickEvent, _, cx| this.open_magic_menu(e.position(), cx))).into_any_element())
+            .child(icon('\u{f08d}', px(10.))).tooltip(tip(why)).shuts_again(cx, |this| this.magic_menu.is_some())
+            .on_click(cx.listener(|this, e: &gpui::ClickEvent, _, cx| if !woke_ui::beside::was_open() { this.open_magic_menu(e.position(), cx) })).into_any_element())
     }
     pub(crate) fn open_magic_menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         if self.magic_group().is_some() { self.magic_menu = Some(at); cx.notify() }

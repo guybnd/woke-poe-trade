@@ -335,7 +335,8 @@ impl Panel {
                 .on_scroll(cx.listener(|this, e, _, cx| if let Some(up) = wheel::notch("listed-price", e, cx) { this.step_typed(up, cx) })).into_any_element(),
             div().relative().child(div().placed("listed-coin").flex().items_center().gap(px(5.)).h(look::tall(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).label(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(|this, _, _, cx| { this.listed.coin_open = !this.listed.coin_open; cx.notify() }))).children(list).into_any_element(),
+                .shuts_again(cx, |this| this.listed.coin_open)
+                .on_click(cx.listener(|this, _, _, cx| { this.listed.coin_open = !woke_ui::beside::was_open() && !this.listed.coin_open; cx.notify() }))).children(list).into_any_element(),
             small("listed-save").child("Save").tooltip(tip("Saves the price you typed as this listing's new price on Net Worth \u{203a} Listed"))
                 .map(|d| if ready { d.on_click(cx.listener(|this, _, _, cx| this.save_typed(cx))) } else { d.opacity(0.5) }).into_any_element(),
         ];
