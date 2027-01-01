@@ -531,9 +531,9 @@ fn runes_read(o: &mut Open) {
     draw(o);
 }
 
-/// The runes stand beside the sockets: one that gives two lines once, and a click on it shows those two alone.
+/// The runes stand beside the sockets: one that gives two lines once. A click on it searches those two, beside the next one's.
 #[gpui::test]
-fn a_rune_shows_its_own_lines(cx: &mut TestAppContext) {
+fn a_click_on_a_rune_searches_its_lines(cx: &mut TestAppContext) {
     let text = "Item Class: Sceptres\nRarity: Rare\nDoom Call\nOmen Sceptre\n--------\nSpirit: 100\n--------\nRequires: Level 78\n--------\nSockets: S S S\n--------\nItem Level: 80\n--------\nCompanions have 12% increased Attack Speed (rune)\nCompanions in your Presence have -20% to all Elemental Resistances (rune)\nCompanions in your Presence Gain 20% of Damage as Extra Damage of a random Element (rune)\nMinions have 8% increased Attack and Cast Speed (rune)\n--------\n{ Prefix Modifier \"Vigorous\" (Tier: 2) }\n+90(85-99) to maximum Life";
     let mut o = styled_text(Game::Poe2, text, cx);
     runes_read(&mut o);
@@ -543,14 +543,22 @@ fn a_rune_shows_its_own_lines(cx: &mut TestAppContext) {
     let was = asked(&o);
     assert!(spot(&mut o, "rune-seen-2").is_some() && spot(&mut o, "rune-seen-3").is_none(), "three runes");
     assert_eq!(shown(&mut o), [true; 4]);
-    press(&mut o, "rune-seen-1");
-    assert_eq!(shown(&mut o), [false, true, true, false]);
-    press(&mut o, "rune-seen-0");
-    assert_eq!(shown(&mut o), [true, false, false, false]);
-    press(&mut o, "rune-seen-0");
-    assert_eq!(shown(&mut o), [false; 4]);
+    let on = |o: &Open| o.panel.read_with(o.cx, |p, _| lines.iter().map(|id| p.row(*id).is_some_and(|f| !f.disabled && !f.not)).collect::<Vec<_>>());
     press(&mut o, "runes-fold");
-    assert_eq!((shown(&mut o), asked(&o)), (vec![true; 4], was), "and nothing else is searched");
+    assert_eq!(shown(&mut o), [false; 4]);
+    for (rune, now) in [("rune-seen-1", [false, true, true, false]), ("rune-seen-0", [true, true, true, false]), ("rune-seen-1", [true, false, false, false])] {
+        press(&mut o, rune);
+        assert_eq!((shown(&mut o), on(&o)), (now.to_vec(), now.to_vec()), "{rune}");
+    }
+    // One of its two searched already, and the other left out: a click asks for both.
+    o.panel.update(o.cx, |p, cx| { p.tip_click(lines[1], false, cx); p.tip_exclude(lines[2], cx) });
+    press(&mut o, "rune-seen-1");
+    assert_eq!(on(&o), [true, true, true, false]);
+    // Unfolded they all stay in sight.
+    press(&mut o, "runes-fold");
+    press(&mut o, "rune-seen-1");
+    press(&mut o, "rune-seen-0");
+    assert_eq!((shown(&mut o), asked(&o)), (vec![true; 4], was), "and it's as it was");
 }
 
 /// The Fractured chip asks for the mod fractured, either way, or for no fractured item, and moves no word of its line. A total opens to the mods it adds up.
