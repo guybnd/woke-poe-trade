@@ -21,7 +21,7 @@ use woke_price::look::order::{AffixSide, SideSlots, is_empty_row};
 use woke_price::look::text::{self, Part as Piece};
 use woke_price::look::tooltip::{Part, TipLine, Tone, Words};
 use woke_price::*;
-use woke_ui::parts::item_bar;
+use woke_ui::parts::{item_bar, moves::Folds as _};
 use super::tooltip::Marked as _;
 use woke_ui::places;
 use woke_ui::text_input::{show_number, wheel};
@@ -52,6 +52,15 @@ pub(crate) fn inked(pieces: Vec<(String, Piece)>, ink: Rgba, not: bool) -> Vec<S
 pub(crate) fn word(id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
     div().marked(id).flex().items_center().px(px(5.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ca(0xd4a64a, 0.12)))
         .relative().when(on, |d| d.child(frame()))
+}
+/// What the folds are kept under.
+const RUNES: &str = "runes";
+/// "3 mods" and whether they are shown, to click.
+fn mods_fold(d: gpui::Stateful<gpui::Div>, n: usize, open: bool, ink: Rgba, w: &Window) -> (f32, gpui::Stateful<gpui::Div>) {
+    let words = if n == 1 { "1 mod".to_owned() } else { format!("{n} mods") };
+    (num_width(&words, 11., w) + 13., d.flex().items_center().gap(px(4.)).num(XS).semibold().text_color(ink).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).whitespace_nowrap()
+        .child(div().w(px(9.)).flex().justify_center().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child(words)
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()))
 }
 /// A word's colour, brighter while it's on.
 fn lit(ink: Rgba, on: bool) -> Hsla { match on { true if ink == LABEL_INK => c(0xddd3bf).into(), true => brighter(ink.into()), false => ink.into() } }
@@ -112,10 +121,15 @@ impl Panel {
             if !rows.is_empty() { sections.push((*part, rows)) }
         }
         // Its sockets, over the runes in them.
-        if let Some(row) = self.sockets_line(cx).filter(|_| !self.known_by_name()) {
+        if let Some(mut row) = self.sockets_line(cx).filter(|_| !self.known_by_name()) {
+            let enchants = sections.iter_mut().find(|s| s.0 == Part::Enchants);
+            // Only what the runes give folds: the item's own enchantments stay.
+            let of_rune = |r: &(Option<AffixSide>, Drawn)| match &r.1 { Drawn::Line(l) => match l.id { Some(LineId::Row(id)) => self.is_rune(id), _ => false }, _ => false };
+            let runes = enchants.as_ref().map_or(0, |s| s.1.iter().filter(|r| of_rune(r)).count());
+            if runes > 0 { row.tags.push(self.runes_fold(runes, window, cx)) }
             let line = (None, Drawn::Line(Box::new(row)));
-            match sections.iter_mut().find(|s| s.0 == Part::Enchants) {
-                Some(s) => s.1.insert(0, line),
+            match enchants {
+                Some(s) => { s.1.retain(|r| !matches!(&r.1, Drawn::Line(l) if matches!(l.id, Some(LineId::Row(id)) if self.folded_away(id)))); s.1.insert(0, line) }
                 None => { let at = sections.iter().take_while(|s| s.0 == Part::Props).count(); sections.insert(at, (Part::Enchants, vec![line])) }
             }
         }
@@ -363,12 +377,8 @@ impl Panel {
             out.push((20., picture.into_any_element()));
         }
         if let (Some(n), Some(open)) = (l.adds.filter(|_| is_total(f)), fact.unfolded) {
-            let words = if n == 1 { "1 mod".to_owned() } else { format!("{n} mods") };
-            let ink = kind_colour(kind::Kind::Pseudo);
-            out.push((num_width(&words, 11., w) + 13., div().marked(key("tip-open")).debug_selector(move || format!("tip-open-{}", id.0)).flex().items_center().gap(px(4.)).num(XS).semibold().text_color(ink).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).whitespace_nowrap()
-                .child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))).child(words)
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.toggle_unfold(id, cx) })).into_any_element()));
+            let (wide, chip) = mods_fold(div().marked(key("tip-open")).debug_selector(move || format!("tip-open-{}", id.0)), n, open, kind_colour(kind::Kind::Pseudo), w);
+            out.push((wide, chip.on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.toggle_unfold(id, cx) })).into_any_element()));
         }
         if alt && l.adds.is_none() && !self.has_wing(alt, w) && let Some((words, ink, top)) = self.tier_said(l, f) {
             let wide = num_width(&words, 11., w) + if top { 8. } else { 0. };
@@ -452,6 +462,18 @@ impl Panel {
         let own = if self.known_by_name() { usual } else { self.item.rune_sockets.unwrap_or(0) };
         let after = self.rings(id, own as usize, own.max(usual + 2) as usize, r.min.filter(|_| on).unwrap_or(0.), cx);
         Some(TipRow { not, after: Some(after), ..self.number_line(LineId::Row(id), vec![span("Sockets: ", LINE_FACE, LABEL_INK)], on, [r.min, r.max]) })
+    }
+    fn is_rune(&self, id: RowId) -> bool { self.row(id).is_some_and(|f| f.origin == Some(Origin::Rune)) }
+    /// A rune's line that isn't shown as they are folded. One that is searched stays, and so does the one under the mouse:
+    /// a click that unticks it can be taken back.
+    pub(crate) fn folded_away(&self, id: RowId) -> bool {
+        !self.kit.folds.is_open(RUNES) && self.is_rune(id) && self.row(id).is_some_and(|f| f.disabled) && self.tooltip.at != Some(LineId::Row(id))
+    }
+    /// Beside the sockets: what the runes in them give folds away, for every item from then on.
+    fn runes_fold(&self, n: usize, w: &Window, cx: &mut Context<Self>) -> Tag {
+        let open = self.kit.folds.is_open(RUNES);
+        let (wide, chip) = mods_fold(div().marked("runes-fold").folds(open), n, open, LABEL_INK, w);
+        (wide, chip.on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.kit.folds.toggle(RUNES); cx.notify() })).into_any_element())
     }
     /// The quality has a line though the item says none, to ask for some.
     pub(crate) fn adds_quality(&self) -> bool {

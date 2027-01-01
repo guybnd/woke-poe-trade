@@ -163,7 +163,7 @@ impl Panel {
     }
     /// The rows a sweep can cover, as they stand.
     pub(crate) fn tip_rows(&self) -> Vec<RowId> {
-        self.tooltip.tip.iter().flat_map(|t| t.lines()).filter_map(|l| self.stats().get(l.row?)).filter(|s| matches!(s, FilterOrGroup::Row(_))).map(|s| s.head().id).filter(|id| !self.tooltip.gone.contains(id)).collect()
+        self.tooltip.tip.iter().flat_map(|t| t.lines()).filter_map(|l| self.stats().get(l.row?)).filter(|s| matches!(s, FilterOrGroup::Row(_))).map(|s| s.head().id).filter(|id| !self.tooltip.gone.contains(id) && !self.folded_away(*id)).collect()
     }
 
     // ---- the boxes over it ----

@@ -472,6 +472,39 @@ fn what_is_special_is_picked(cx: &mut TestAppContext) {
     assert_eq!(quality(&styled(Game::Poe2, "FracturedFireResBody", cx)).map(|q| q.1), Some(true));
 }
 
+/// What the runes give folds under the sockets, and stays so. What is searched, a Vaal Orb's enchantment and the sockets stay.
+#[gpui::test]
+fn runes_fold_under_the_sockets(cx: &mut TestAppContext) {
+    let mut o = styled(Game::Poe2, "CorruptedHelmetVaalAdvanced", cx);
+    let (rage, vaal, sockets) = (row(&o, "Maximum Rage"), row(&o, "Attribute Requirements"), row(&o, "Augmentable Sockets"));
+    let shown = |o: &mut Open, id: RowId| { draw(o); spot(o, &format!("tip-row-{}", id.0)).is_some() };
+    let fold = |o: &mut Open| { let at = place(o, "runes-fold").center(); click(o, at, MouseButton::Left) };
+    let was = asked(&o);
+    assert!(shown(&mut o, rage));
+    fold(&mut o);
+    assert_eq!((shown(&mut o, rage), shown(&mut o, vaal), shown(&mut o, sockets)), (false, true, true));
+    assert_eq!(asked(&o), was, "folding searches nothing else");
+    // One that is searched is in sight, and once unticked stays for as long as the mouse is on it.
+    o.panel.update(o.cx, |p, cx| { p.row_mut(rage).unwrap().disabled = false; p.changed(cx) });
+    assert!(shown(&mut o, rage));
+    let at = words(line(&mut o, rage));
+    click(&mut o, at, MouseButton::Left);
+    assert!(shown(&mut o, rage) && o.panel.read_with(o.cx, |p, _| p.row(rage).unwrap().disabled));
+    let at = words(line(&mut o, sockets));
+    o.cx.simulate_mouse_move(at, None, NONE);
+    assert!(!shown(&mut o, rage));
+    fold(&mut o);
+    assert!(shown(&mut o, rage));
+    // The next start finds it as it was left.
+    let kept = std::env::temp_dir().join(format!("woke-panel-folds-{}", std::process::id()));
+    std::fs::create_dir_all(&kept).unwrap();
+    crate::chips::Folds::open(&kept).toggle("runes");
+    assert!(!crate::chips::Folds::open(&kept).is_open("runes"));
+    let _ = std::fs::remove_dir_all(kept);
+    // Sockets with nothing in them have nothing to fold, and PoE 1 has no such lines.
+    for (game, name) in [(Game::Poe2, "UniqueBriskwrapCorrupted3Sockets"), (Game::Poe1, "rare-body-armour-tiers")] { assert!(spot(&mut styled(game, name, o.cx), "runes-fold").is_none(), "{name}") }
+}
+
 /// The Fractured chip asks for the mod fractured, either way, or for no fractured item, and moves no word of its line. A total opens to the mods it adds up.
 #[gpui::test]
 fn fractured_or_not_and_a_total_unwinds(cx: &mut TestAppContext) {
