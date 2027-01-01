@@ -235,7 +235,7 @@ impl Panel {
         rating_box(div().seen(id), now).w(px(44.)).flex().items_center().justify_center().gap(px(3.)).cursor_pointer().child(if now == Rating::Ok { "Rate" } else { rating_word(now) }).child(icon('\u{f0d7}', px(8.)))
             .when(now == Rating::Ok, |d| d.border_color(LINE_STRONG).opacity(0.).group_hover("rated-mod", |s| s.opacity(1.)).hover(|s| s.text_color(FG)))
             .tooltip(tip(if now == Rating::Ok { "Rate this mod" } else { "Change its rating" }))
-            .shuts_again(cx, { let of = of.clone(); move |this| matches!(&this.maps.menu, Some(MapMenu::Rate { of: open, .. }) if *open == of) })
+            .shuts_again(cx, { let of = of.clone(); move |this| this.rating_open(&of) })
             .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); if !woke_ui::beside::was_open() { this.maps.menu = Some(MapMenu::Rate { at: e.position(), of: of.clone(), now }); cx.notify() } }))
             .into_any_element()
     }
@@ -377,6 +377,8 @@ impl Panel {
         }
         out
     }
+    /// Its ratings are open.
+    pub(crate) fn rating_open(&self, of: &Rated) -> bool { matches!(&self.maps.menu, Some(MapMenu::Rate { of: open, .. }) if open == of) }
     pub(crate) fn rated(&self, key: &str) -> Rated { if self.data.is_poe2() { Rated::Poe2(poe2::Tab::Waystone, key.into()) } else { Rated::Map(key.into()) } }
     /// The two buttons of a mod: the lit one says where it is, and takes it out again.
     pub(super) fn two_buttons(&self, id: (&'static str, usize), now: State, cx: &mut Context<Self>, set: impl Fn(&mut Panel, State, &mut Context<Panel>) + Clone + 'static) -> AnyElement {

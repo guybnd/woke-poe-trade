@@ -75,14 +75,23 @@ fn a_second_click_shuts_a_menu(cx: &mut TestAppContext) {
                 div().id(("more", i)).absolute().top_0().left(px(300. * i as f32)).size(px(20.))
                     .on_click(move |_, _, cx| click_menu(format!("more-{i}"), all(), point(px(300. * i as f32), px(40.)), &a, cx))
                     .on_mouse_down(MouseButton::Right, move |_, _, cx| open_menu("right", all(), point(px(300. * i as f32), px(40.)), &b, cx))
+            })).children((0..2usize).map(|i| {
+                // Two rows whose buttons open one menu, each its own.
+                let (p, from) = (self.0.clone(), gpui::SharedString::from(format!("row-{i}")));
+                div().id(("row", i)).absolute().top(px(100.)).left(px(300. * i as f32)).size(px(20.)).on_click(move |_, _, cx| {
+                    if p.update(cx, |p, cx| p.shut_by(&from, cx)) { return }
+                    open_menu("item", all(), point(px(300. * i as f32), px(140.)), &p, cx);
+                    p.update(cx, |p, _| p.came_from(from.clone()));
+                })
             })).child(self.0.clone())
         }
     }
     let (two, cx) = cx.add_window_view(|_, cx| Two(cx.new(|_| Popups::alone())));
     cx.simulate_resize(size(px(800.), px(600.)));
     let popups = two.read_with(cx, |t, _| t.0.clone());
-    let (one, other) = (point(px(10.), px(10.)), point(px(310.), px(10.)));
-    for (at, button, open) in [(one, MouseButton::Left, Some("more-0")), (one, MouseButton::Left, None), (one, MouseButton::Left, Some("more-0")), (other, MouseButton::Left, Some("more-1")), (one, MouseButton::Right, Some("right")), (one, MouseButton::Right, Some("right"))] {
+    let (one, other, row, next) = (point(px(10.), px(10.)), point(px(310.), px(10.)), point(px(10.), px(110.)), point(px(310.), px(110.)));
+    for (at, button, open) in [(one, MouseButton::Left, Some("more-0")), (one, MouseButton::Left, None), (one, MouseButton::Left, Some("more-0")), (other, MouseButton::Left, Some("more-1")), (one, MouseButton::Right, Some("right")), (one, MouseButton::Right, Some("right")),
+        (row, MouseButton::Left, Some("item")), (row, MouseButton::Left, None), (row, MouseButton::Left, Some("item")), (next, MouseButton::Left, Some("item")), (next, MouseButton::Left, None)] {
         press(cx, at, button);
         popups.read_with(cx, |p, _| assert_eq!((p.any(), open.is_none_or(|o| p.is_open(o))), (open.is_some(), true), "{open:?}"));
     }
