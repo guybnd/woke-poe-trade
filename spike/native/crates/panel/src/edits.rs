@@ -76,7 +76,10 @@ impl Kit {
     }
     /// Everything "Add a mod" of the tooltip look has for this item. Reads files.
     pub(crate) fn mod_list(&self, item: &ParsedItem, map: bool) -> woke_price::add_list::List {
-        let (gear, known) = if map { Default::default() } else { (self.gear(item), self.offers(item)) };
+        self.mod_list_of(item, map, if map { Known::default() } else { self.offers(item) })
+    }
+    pub(crate) fn mod_list_of(&self, item: &ParsedItem, map: bool, known: Known) -> woke_price::add_list::List {
+        let gear = if map { Default::default() } else { self.gear(item) };
         woke_price::add_list::List::new(&self.files, &self.data, item, self.tiers.get(), self.add_index(map), gear, known, map)
     }
     /// PoE 2's lists for "Add a mod". One that didn't read is tried again.

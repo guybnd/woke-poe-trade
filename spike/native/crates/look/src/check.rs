@@ -10,6 +10,7 @@ pub fn price(ask: &Ask, cx: &mut App) -> AnyView {
     let tables = woke_price::tables::Tables::load(&dir, ask.game()).unwrap();
     let presets = woke_price::filters::create_presets(&data, &tables, &item, &woke_price::filters::Options { map_search: true, ..woke_price::filters::Options::new("Standard") }).unwrap();
     let kit = Arc::new(woke_panel::Kit::new(data, tables, &dir, &ask.kept));
+    if let Ok(t) = woke_price::actions::Tiers::load(&dir, kit.data.game) { let _ = kit.tiers.set(t); }
     cx.new(|cx| woke_panel::Panel::new(kit, woke_price::filters::Check { item, presets }, "Standard".into(), cx)).into()
 }
 
@@ -23,6 +24,7 @@ pub fn past(ask: &Ask, window: &mut Window, cx: &mut App) -> AnyView {
     let tables = woke_price::tables::Tables::load(&dir, ask.game()).unwrap();
     let presets = woke_price::filters::create_presets(&data, &tables, &item, &woke_price::filters::Options::new("Standard")).unwrap();
     let kit = Arc::new(woke_panel::Kit::new(data, tables, &dir, &ask.kept));
+    if let Ok(t) = woke_price::actions::Tiers::load(&dir, kit.data.game) { let _ = kit.tiers.set(t); }
     let (shelf, market) = (sample::shelf(), sample::market(&kit, &ask.kept, &dir));
     sample::fill(&kit, &shelf, &texts);
     cx.new(|cx| sample::Beside::new(kit, woke_price::filters::Check { item, presets }, shelf, market, window, cx)).into()

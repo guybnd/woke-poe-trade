@@ -51,6 +51,8 @@ pub struct Entry {
     pub stat_ref: String,
     /// Its wordings in lower case.
     pub(crate) hay: String,
+    /// Those that count it the other way (`suggest::key`): "#% reduced" of an increase.
+    pub(crate) less: Vec<String>,
     ids: [Vec<String>; COUNT],
     /// One choice of a stat that has several ("Legacy of Ruby"): its number on the trade site.
     pub option: Option<f64>,
@@ -109,7 +111,8 @@ impl Index {
             }
             let hay = words.join("\n").to_lowercase();
             at.insert(stat.ref_.clone(), entries.len());
-            entries.push(Entry { stat_ref: stat.ref_, hay, ids, ..Default::default() });
+            let less = stat.matchers.iter().filter(|m| m.negate == Some(true)).map(|m| key(&m.string)).collect();
+            entries.push(Entry { stat_ref: stat.ref_, hay, less, ids, ..Default::default() });
         }
         Index { entries, by_key: OnceLock::new() }
     }
@@ -182,20 +185,25 @@ pub struct Gear {
     amulet: bool,
     /// A Chronicle of Atzoatl: a Temple's rooms can be on it.
     temple: bool,
+    /// A Prospero's Coin: nothing but its own mods is ever on it, and a list leaves the rest out.
+    pub only: bool,
 }
 impl Gear {
     /// `blood` with the index its lines are looked up in.
     pub fn new(data: &GameData, item: &ParsedItem, pools: Option<&runes::Pools>, blood: Option<(&Blood, &Index)>) -> Gear {
         if !data.is_poe2() { return Gear { temple: item.info.ref_name == "Chronicle of Atzoatl", ..Gear::default() } }
         let (runes, off) = runes::lines_on(data, item);
+        let pool = pools.and_then(|p| p.of(data, item, blood));
         Gear {
-            runes: runes.into_iter().map(Arc::new).collect(), off, pool: pools.and_then(|p| p.of(data, item, blood)),
+            only: pool.is_some() && item.info.craftable.as_ref().is_some_and(|c| c.category.as_str() == crate::actions::COIN),
+            runes: runes.into_iter().map(Arc::new).collect(), off, pool,
             amulet: item.category == Some(ItemCategory::Amulet), temple: false,
         }
     }
     pub(crate) fn has(&self, e: &Entry, kind: AddedModKind) -> bool {
         if !self.temple && e.of.starts_with(ROOM) { return false }
         let ids = e.ids(kind);
+        if self.only { return kind == Explicit && !self.unusual(e, kind) && !ids.is_empty() }
         !ids.is_empty() && (kind != Rune || !ids.iter().all(|id| self.off.contains(id)))
     }
     fn unusual(&self, e: &Entry, kind: AddedModKind) -> bool {

@@ -1,7 +1,7 @@
 //! "Add a mod" of the tooltip look: the list under the item, with what a mod can be about down its left. What it finds
 //! and adds is the usual search's (`woke_price::add`, `add_list`).
 use super::Panel;
-use super::add::colour;
+use super::add::{colour, span};
 use super::numbers::{AddBox, NumberBox};
 use super::row::word_colour;
 use super::tooltip::{LineId, Marked as _, Pop};
@@ -61,7 +61,7 @@ impl Panel {
             FieldEvent::Submit => this.enter_mod(w, cx),
             _ => cx.notify(),
         });
-        let ask = Ask { words: String::new(), kind: None, cat: if group == first { self.start_cat() } else { Cat::Own } };
+        let ask = Ask { words: String::new(), kind: None, cat: if group == first { self.start_cat() } else { Cat::Own }, side: None };
         self.tooltip.finder = Some(Finder { field: field.clone(), _events: events, ask, part: None, group, fresh: true, look: Look::default(), sel: None, rows: ScrollHandle::new(), top: Rc::default(), grown: Rc::default() });
         self.open_pop(Pop::Add, w, cx);
         w.focus(&field.focus_handle(cx), cx);
@@ -71,6 +71,7 @@ impl Panel {
     /// Reads what the item can have, off the window's thread. The build may have changed since the last time.
     fn know_mods(&mut self, cx: &mut Context<Self>) {
         let (kit, item, map) = (self.kit.clone(), self.item.clone(), self.is_map());
+        if !map && kit.tiers.get().is_none() { self.when_tiers_are_read(Self::know_mods, cx) }
         let read = cx.background_spawn({ let item = item.clone(); async move { kit.mod_list(&item, map) } });
         cx.spawn(async move |this, cx| {
             let list = Arc::new(read.await);
@@ -422,7 +423,6 @@ impl Panel {
         let state = self.state_of(r, group);
         let ink = colour(r.hit.kind);
         let words = r.text.replace('\n', " ");
-        let span = |a: f64, b: f64| if a == b { show_number(a) } else { format!("{}{}{}", show_number(a), if b < 0. { " to " } else { "-" }, show_number(b)) };
         let range = r.range.map(|(a, b)| span(a, b));
         let mut help = words.clone();
         for t in &r.tiers { help += &format!("\nT{}   {}", t.tier, span(t.min, t.max)) }

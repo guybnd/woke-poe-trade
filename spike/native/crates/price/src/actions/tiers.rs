@@ -38,7 +38,10 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for InOrder<T> {
     }
 }
 
-struct RawMod { text: usize, family: String, prefix: bool, level: f64 }
+/// Prospero's Coins in the game's files.
+pub(crate) const COIN: &str = "AssassinCoin";
+
+struct RawMod { text: usize, family: String, prefix: bool, level: f64, /** Above others of its level: Prospero's Coins have every tier at 1. */ rank: f64 }
 
 struct Class {
     key: String,
@@ -51,8 +54,10 @@ struct Class {
 }
 
 struct Line { template: String, ranges: Vec<(f64, f64)> }
-struct Row { lines: Vec<Line>, family: String, prefix: bool, level: f64 }
+struct Row { lines: Vec<Line>, family: String, prefix: bool, level: f64, rank: f64 }
 impl Row {
+    /// The better tier has the higher.
+    fn height(&self) -> f64 { self.level + self.rank / 100. }
     /// "elder" of "elder:IncreasedLife"; `None` for a plain mod.
     fn source(&self) -> Option<&str> {
         self.family.split_once(':').map(|f| f.0)
@@ -117,7 +122,7 @@ impl Tiers {
         let classes = file.classes.0.into_iter().map(|(key, mods)| {
             let extra = more.iter_mut().find(|m| m.0 == key).map(|m| std::mem::take(&mut m.1));
             let raw = mods.into_iter().chain(extra.unwrap_or_default());
-            let raw = raw.map(|(text, family, side, level)| RawMod { text, family, prefix: side == 1, level }).collect();
+            let raw = raw.map(|(text, family, side, level)| RawMod { text, family, prefix: side == 1, level, rank: 0. }).collect();
             Class { key, cls: String::new(), tags: Vec::new(), raw, rows: OnceLock::new() }
         }).collect();
         // Without the bench the crafted rows' wheel stops at their own tier.
@@ -140,10 +145,13 @@ impl Tiers {
     }
 
     /// Every line its kind of gear rolls as a prefix or suffix, with its tiers. A unique's too.
-    pub fn lines_on(&self, item: &ParsedItem) -> Vec<RolledLine> {
+    pub fn lines_on(&self, item: &ParsedItem) -> Vec<RolledLine> { self.lines(item, false) }
+    /// The same, a line that is a prefix and a suffix twice.
+    pub fn lines_by_side(&self, item: &ParsedItem) -> Vec<RolledLine> { self.lines(item, true) }
+    fn lines(&self, item: &ParsedItem, apart: bool) -> Vec<RolledLine> {
         let Some(class) = self.class_of(item) else { return vec![] };
         let mut out: Vec<RolledLine> = vec![];
-        let mut at: std::collections::HashMap<String, usize> = Default::default();
+        let mut at: std::collections::HashMap<(String, bool), usize> = Default::default();
         /// The tiers of one mod: its family, its side, how many lines it has, and the level and roll of each.
         struct Rolls<'r> { family: &'r str, prefix: bool, lines: usize, tiers: Vec<(f64, (f64, f64))> }
         let mut mods: Vec<Vec<Rolls>> = vec![];
@@ -151,12 +159,12 @@ impl Tiers {
             for l in &r.lines {
                 let n = l.ranges.len() as f64;
                 let step = (!l.ranges.is_empty()).then(|| (near(l.ranges.iter().map(|x| x.0).sum::<f64>() / n), near(l.ranges.iter().map(|x| x.1).sum::<f64>() / n)));
-                let i = *at.entry(l.template.clone()).or_insert_with(|| { out.push(RolledLine { template: l.template.clone(), prefix: r.prefix, steps: vec![], tiers: vec![] }); mods.push(vec![]); out.len() - 1 });
+                let i = *at.entry((l.template.clone(), apart && r.prefix)).or_insert_with(|| { out.push(RolledLine { template: l.template.clone(), prefix: r.prefix, steps: vec![], tiers: vec![] }); mods.push(vec![]); out.len() - 1 });
                 let Some(s) = step else { continue };
                 if !out[i].steps.contains(&s) { out[i].steps.push(s) }
                 match mods[i].iter_mut().find(|m| (m.family, m.prefix, m.lines) == (&*r.family, r.prefix, r.lines.len())) {
-                    Some(m) => m.tiers.push((r.level, s)),
-                    None => mods[i].push(Rolls { family: &r.family, prefix: r.prefix, lines: r.lines.len(), tiers: vec![(r.level, s)] }),
+                    Some(m) => m.tiers.push((r.height(), s)),
+                    None => mods[i].push(Rolls { family: &r.family, prefix: r.prefix, lines: r.lines.len(), tiers: vec![(r.height(), s)] }),
                 }
             }
         }
@@ -195,7 +203,7 @@ impl Tiers {
         class.rows.get_or_init(|| {
             class.raw.iter().filter_map(|m| {
                 let lines = self.texts.get(m.text)?.split('\n').map(|l| scan(l, '-')).collect();
-                Some(Row { lines, family: m.family.clone(), prefix: m.prefix, level: m.level })
+                Some(Row { lines, family: m.family.clone(), prefix: m.prefix, level: m.level, rank: m.rank })
             }).collect()
         })
     }
@@ -293,19 +301,21 @@ fn load_poe2(data: &Path) -> Result<Tiers, TableError> {
     #[derive(Deserialize)]
     struct Gear { cls: String, tag: String, mods: Vec<Vec<f64>>, #[serde(default)] desecrated: Vec<Vec<f64>>, #[serde(default)] otherworldly: Vec<Vec<f64>> }
     #[derive(Deserialize)]
-    struct File { texts: Vec<String>, words: Vec<String>, classes: InOrder<Gear> }
-    let file: File = read(data, "poe2/mod-tiers.json")?;
+    struct File { texts: Vec<String>, words: Vec<String>, classes: InOrder<Gear>, coins: Option<Gear> }
+    let mut file: File = read(data, "poe2/mod-tiers.json")?;
+    // Apart from the gear: what Craft makes and the search answers with is the gear's.
+    if let Some(c) = file.coins.take() { file.classes.0.push(("coins".into(), c)) }
     let raw = |row: &Vec<f64>, source: &str| {
         let [side, family, level, text, ..] = row[..] else { return None };
         let family = format!("{source}{}", file.words.get(family as usize)?);
-        Some(RawMod { text: text as usize, family, prefix: side == 1.0, level })
+        Some(RawMod { text: text as usize, family, prefix: side == 1.0, level, rank: 0. })
     };
     let classes = file.classes.0.iter().map(|(key, c)| Class {
         key: key.clone(),
         cls: c.cls.clone(),
         tags: c.tag.split(',').filter(|t| !t.is_empty()).map(Into::into).collect(),
         // Desecrated mods have tiers of their own, a ladder apart.
-        raw: c.mods.iter().filter_map(|m| raw(m, "")).chain(c.desecrated.iter().filter_map(|m| raw(m, "desecrated:")))
+        raw: c.mods.iter().filter_map(|m| Some(RawMod { rank: if c.cls == COIN && let [.., tier, tiers] = m[..] { tiers - tier } else { 0. }, ..raw(m, "")? })).chain(c.desecrated.iter().filter_map(|m| raw(m, "desecrated:")))
             // An Altered Collarbone's: never tiers of a lord's mod with the same line.
             .chain(c.otherworldly.iter().filter_map(|m| raw(m, "desecrated:Otherworldly "))).collect(),
         rows: OnceLock::new(),
@@ -469,7 +479,7 @@ fn line_ladder(
     // The copy's own source first, then plain mods, then the highest.
     hits.sort_by(|a, b| {
         let key = |r: &Row| (r.source() != source, r.family.contains(':'));
-        key(a).cmp(&key(b)).then(b.level.total_cmp(&a.level))
+        key(a).cmp(&key(b)).then(b.height().total_cmp(&a.height()))
     });
 
     let mut first = None;
@@ -478,11 +488,11 @@ fn line_ladder(
             .filter(|r| r.family == hit.family && r.prefix == hit.prefix)
             .filter_map(|r| Some((*r, r.line(template, sizes.len())?)))
             .collect();
-        family.sort_by(|a, b| b.0.level.total_cmp(&a.0.level));
+        family.sort_by(|a, b| b.0.height().total_cmp(&a.0.height()));
         // Two mods at one level share a tier.
-        family.dedup_by(|a, b| a.0.level == b.0.level);
+        family.dedup_by(|a, b| a.0.height() == b.0.height());
         let steps: Vec<Step> = family.iter().enumerate().map(|(i, (r, l))| step(i + 1, r.level, &l.ranges)).collect();
-        let mine = family.iter().position(|(r, _)| r.level == hit.level).map_or(0, |i| i + 1);
+        let mine = family.iter().position(|(r, _)| r.height() == hit.height()).map_or(0, |i| i + 1);
         let ladder = Ladder { steps, mine, source: hit.source().map(Into::into) };
         if tier.is_none_or(|t| t == mine as f64) { return Some(ladder) }
         first.get_or_insert(ladder);
