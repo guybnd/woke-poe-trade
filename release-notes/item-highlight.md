@@ -1,0 +1,1 @@
+- Price check: the setting for the gold box around the item you check is called Item Highlight now, in the gear and in Settings.
