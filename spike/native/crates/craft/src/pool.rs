@@ -67,7 +67,7 @@ struct File { #[serde(default)] source: String, #[serde(default)] built: String,
     classes: crate::data::InOrder<Gear> }
 
 /// A game's mods of every kind of gear. About 1 MB of JSON: read it off the window's thread.
-pub struct ModFile { file: File, pub game: Game, /** What each mod counts as, for catalysts. */ pub types: Arc<Types>, /** And for Harvest and PoE 2's Homogenising omens. */ counts: Arc<Counts> }
+pub struct ModFile { file: File, pub game: Game, /** What each mod counts as, for catalysts. */ pub types: Arc<Types>, /** And for Harvest. */ counts: Arc<Counts> }
 impl ModFile {
     pub fn load(data: &std::path::Path, game: Game) -> Result<ModFile, String> {
         let file: File = crate::data::read(data, if game == Game::Poe2 { "poe2/mod-tiers.json" } else { "craft-mods.json" })?;
@@ -204,7 +204,7 @@ pub struct ModPool {
     pub unlocked: Vec<Arc<CraftMod>>,
     /// What the crafting bench adds (PoE 1).
     pub bench: Vec<Arc<CraftMod>>,
-    /// What each counts as: for Harvest (PoE 1), for the Homogenising omens (PoE 2).
+    /// What each counts as: for Harvest (PoE 1).
     pub counts: Arc<Counts>,
 }
 /// Whether an item's mod is this one of the data's.

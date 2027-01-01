@@ -69,5 +69,5 @@ pub fn toggled(on: &[String], name: &str, omens: &[Omen]) -> Vec<String> {
     let rest = on.iter().filter(|n| *n != name).cloned();
     let Some(omen) = find(name).filter(|_| !on.iter().any(|n| n == name)) else { return rest.collect() };
     let alone = |a: &Omen, b: &Omen| a.does == Some(Does::Putrefy) && (b.side.is_some() || b.lord.is_some());
-    rest.filter(|n| find(n).is_none_or(|o| !(alone(o, omen) || alone(omen, o) || (o.does.is_some() && omen.does.is_some()) || (o.side.is_some() && omen.side.is_some()) || (o.count.is_some() && omen.count.is_some()) || (o.most.is_some() && omen.most.is_some()) || (o.lord.is_some() && omen.lord.is_some())))).chain([name.to_owned()]).collect()
+    rest.filter(|n| find(n).is_none_or(|o| !(alone(o, omen) || alone(omen, o) || (o.does.is_some() && omen.does.is_some()) || (o.side.is_some() && omen.side.is_some()) || (o.count.is_some() && omen.count.is_some()) || (o.lord.is_some() && omen.lord.is_some())))).chain([name.to_owned()]).collect()
 }
