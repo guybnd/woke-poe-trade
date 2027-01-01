@@ -57,6 +57,10 @@ impl Panel {
             out.push(row("Roll ranges", "", self.gear_of("ranges", vec![range("Always", Ranges::Always), range("Ticked", Ranges::Ticked), range("Off", Ranges::Off)], cx)));
             out.push(row("Lines", "", self.gear_of("lines", vec![line("Normal", false), line("Tight", true)], cx)));
         }
+        if tooltip {
+            out.push(row("Roll percentage", "How good the rolls behind DPS and defences are", self.gear_turn("roll-percent", p.roll_percent, Pick::RollPercent(!p.roll_percent), cx)));
+            if self.data.is_poe2() { out.push(row("What runes would add", "DPS and defences with iron runes in the empty sockets", switch("runes-added", p.runes_added).debug_selector(|| "runes-added".into()).on_click(cx.listener(move |this, _, _, cx| this.show_or_not(super::runes_in::Shown::Runes, !p.runes_added, cx))).into_any_element())) }
+        }
         out.push(row("Box around your item", "", self.gear_turn("outline", p.outline, Pick::Outline(!p.outline), cx)));
         out.into_iter().map(|r| r.px(px(4.)).into_any_element()).collect()
     }

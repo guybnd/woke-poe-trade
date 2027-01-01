@@ -29,6 +29,7 @@ struct Kept {
     item: Arc<ParsedItem>,
     swapped: Option<Swapped>,
     edits: Edits,
+    runes: u32,
     by_value: Option<Vec<Tick>>,
     raw: Option<HashMap<RowId, [super::tooltip::Ends; 2]>>,
     gone: Vec<RowId>,
@@ -54,7 +55,7 @@ impl Panel {
         let p = self.preset();
         let asks = Asks { preset: self.presets.active, filters: ItemFilters { picker: None, ..p.filters.clone() }, stats: format!("{:?}", p.stats) };
         Kept {
-            asks, presets: self.presets.clone(), item: self.item.clone(), swapped: self.swapped.clone(), edits: self.edits.clone(), by_value: self.by_value.clone(), raw: self.tooltip.raw.clone(), gone: self.tooltip.gone.clone(),
+            asks, presets: self.presets.clone(), item: self.item.clone(), swapped: self.swapped.clone(), edits: self.edits.clone(), runes: self.runes_added(), by_value: self.by_value.clone(), raw: self.tooltip.raw.clone(), gone: self.tooltip.gone.clone(),
             tablet_was: self.tooltip.tablet_was.clone(), strips: (self.maps.strip.clone(), self.maps.tablet.clone(), self.maps.valdo.clone()),
         }
     }
@@ -117,6 +118,7 @@ impl Panel {
         (self.drag, self.tooltip.pop) = (None, None);
         (self.presets, self.edits, self.by_value) = (to.presets, to.edits, to.by_value);
         (self.tooltip.raw, self.tooltip.gone, self.tooltip.tablet_was) = (to.raw, to.gone, to.tablet_was);
+        self.has_runes(to.runes);
         (self.maps.strip, self.maps.tablet, self.maps.valdo) = to.strips;
         if other { self.ceilings = self.start_ceilings(); self.league_follows(cx) }
         let ends = self.changes.ends.take();

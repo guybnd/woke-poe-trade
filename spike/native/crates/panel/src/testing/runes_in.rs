@@ -1,0 +1,137 @@
+//! The button that puts iron runes in the empty sockets, and the two switches beside a DPS and a defence.
+use super::tooltip::{click, draw, place, spot, styled, styled_text};
+use super::*;
+use crate::numbers::{End2, NumberBox};
+use crate::tooltip::Pop;
+use gpui::{MouseButton, point, px};
+use woke_price::RowId;
+
+const MANTLE: &str = "Item Class: Body Armours\nRarity: Rare\nTorment Mantle\nFeathered Raiment\n--------\nEnergy Shield: 453 (augmented)\n--------\nRequires: Level 65, 121 Int\n--------\nSockets: S S S S \n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"Unfaltering\" (Tier: 1) \u{2014} Energy Shield }\n108(101-110)% increased Energy Shield\n{ Prefix Modifier \"Divine\" (Tier: 1) \u{2014} Energy Shield }\n+28(26-30) to maximum Energy Shield\n42(39-42)% increased Energy Shield\n";
+const CROSSBOW: &str = "Item Class: Crossbows\nRarity: Rare\nDoom Song\nSiege Crossbow\n--------\nPhysical Damage: 120-480 (augmented)\nLightning Damage: 5-80 (augmented)\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.65\nReload Time: 0.80\n--------\nRequires: Level 79, 89 Str, 89 Dex\n--------\nSockets: S S \n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"Tyrannical\" (Tier: 2) \u{2014} Damage, Physical, Attack }\n150(135-154)% increased Physical Damage\n{ Prefix Modifier \"Electrocuting\" (Tier: 1) \u{2014} Damage, Elemental, Lightning, Attack }\nAdds 5(1-5) to 80(70-90) Lightning Damage\n";
+
+fn number(o: &Open, id: &str) -> (RowId, f64, Option<f64>, Option<f64>) {
+    o.panel.read_with(o.cx, |p, _| { let f = p.stats().iter().map(|s| s.head()).find(|f| f.trade_id.iter().any(|t| t == id)).unwrap_or_else(|| panic!("no {id}")); let r = f.roll.as_ref().unwrap(); (f.id, r.value.trunc(), r.min, r.max) })
+}
+fn press(o: &mut Open, what: &str, button: MouseButton) { let at = place(o, what).center(); click(o, at, button) }
+fn wheel(o: &mut Open, what: &str, y: f32) {
+    let at = place(o, what).center();
+    o.cx.simulate_mouse_move(at, None, Default::default());
+    o.cx.simulate_event(gpui::ScrollEvent { position: at, delta: gpui::ScrollDelta::Lines(point(0., y)), ..Default::default() });
+    draw(o);
+}
+fn added(o: &Open) -> u32 { o.panel.read_with(o.cx, |p, _| p.runes_added()) }
+fn es(o: &Open) -> (f64, Option<f64>) { let n = number(o, "item.energy_shield"); (n.1, n.2) }
+
+/// Click, wheel and undo, and the sockets and the search with them.
+#[gpui::test]
+fn a_click_fills_the_empty_sockets(cx: &mut TestAppContext) {
+    let mut o = styled_text(Game::Poe2, MANTLE, cx);
+    let (was, ticks) = (es(&o), |o: &Open| o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| (s.head().disabled, s.head().not)).collect::<Vec<_>>()));
+    let on = ticks(&o);
+    assert_eq!(was.0, 543.);
+    assert!(spot(&mut o, "added-rune-1").is_none());
+    let wide = place(&mut o, "runes-in-es").size.width;
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o).0), (4, 700.));
+    assert!(es(&o).1.unwrap() > was.1.unwrap() * 1.28, "{:?}", es(&o));
+    assert!((1..=4).all(|n| spot(&mut o, &format!("added-rune-{n}")).is_some()) && spot(&mut o, "added-rune-5").is_none());
+    assert_eq!(ticks(&o), on, "the line's own click isn't made, and nothing is ticked");
+    wheel(&mut o, "runes-in-es", 1.);
+    assert_eq!(added(&o), 4, "no more than fit");
+    wheel(&mut o, "runes-in-es", -1.);
+    wheel(&mut o, "runes-in-es", -1.);
+    assert_eq!((added(&o), es(&o).0), (2, 621.));
+    assert_eq!(place(&mut o, "runes-in-es").size.width, wide, "it doesn't move");
+    assert!(spot(&mut o, "added-rune-2").is_some() && spot(&mut o, "added-rune-3").is_none());
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o)), (0, was), "just as it was");
+    // Back through each change, to the item as it is.
+    for (n, number) in [(2, 621.), (4, 700.), (0, 543.)] {
+        assert!(o.panel.update(o.cx, |p, cx| p.undo_change(cx)));
+        draw(&mut o);
+        assert_eq!((added(&o), es(&o).0), (n, number));
+    }
+    assert_eq!(es(&o), was);
+}
+
+/// The item's own runes stay, and the added ones go in the sockets after theirs.
+#[gpui::test]
+fn real_runes_stay(cx: &mut TestAppContext) {
+    let text = MANTLE.replace("--------\n{ Prefix Modifier \"Unf", "--------\n36% increased Armour, Evasion and Energy Shield (rune)\n--------\n{ Prefix Modifier \"Unf");
+    let mut o = styled_text(Game::Poe2, &text, cx);
+    super::tooltip::runes_read(&mut o);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!(added(&o), 2);
+    let shown: Vec<bool> = (1..=4).map(|n| spot(&mut o, &format!("added-rune-{n}")).is_some()).collect();
+    assert_eq!(shown, [false, false, true, true]);
+    // Full: nothing to offer.
+    let mut o = styled_text(Game::Poe2, &text.replace("S S S S ", "S S "), cx);
+    super::tooltip::runes_read(&mut o);
+    assert!(spot(&mut o, "runes-in-es").is_none());
+}
+
+/// A weapon has one button, at the DPS the site counts all damage in.
+#[gpui::test]
+fn a_weapons_button_is_at_its_total(cx: &mut TestAppContext) {
+    let mut o = styled_text(Game::Poe2, CROSSBOW, cx);
+    let (total, phys, ele) = (number(&o, "item.total_dps").1, number(&o, "item.physical_dps").1, number(&o, "item.elemental_dps").1);
+    assert!(spot(&mut o, "runes-in-phys").is_none() && spot(&mut o, "runes-in-ele").is_none());
+    press(&mut o, "runes-in-dps", MouseButton::Left);
+    assert!(number(&o, "item.total_dps").1 > total && number(&o, "item.physical_dps").1 > phys);
+    assert_eq!(number(&o, "item.elemental_dps").1, ele);
+}
+
+/// A new range for the rolls goes by the item as it is, and the runes are still in it after.
+#[gpui::test]
+fn the_range_changes_with_runes_in(cx: &mut TestAppContext) {
+    let mut plain = styled_text(Game::Poe2, MANTLE, cx);
+    plain.panel.update(plain.cx, |p, cx| p.set_picks(vec![woke_choices::Pick::Range(20.)], cx));
+    press(&mut plain, "runes-in-es", MouseButton::Left);
+    let want = es(&plain);
+    let was = { let mut o = styled_text(Game::Poe2, MANTLE, cx); press(&mut o, "runes-in-es", MouseButton::Left); o.panel.update(o.cx, |p, cx| p.set_picks(vec![woke_choices::Pick::Range(20.)], cx)); draw(&mut o); assert_eq!(added(&o), 4); es(&o) };
+    assert_eq!(was, want);
+}
+
+/// "Stop showing" on a right click turns its switch off, and the gear turns it on again. Its line does nothing meanwhile.
+#[gpui::test]
+fn either_button_can_be_switched_off(cx: &mut TestAppContext) {
+    for (game, item, percent, runes) in [(Game::Poe1, None, None, false), (Game::Poe2, Some(MANTLE), Some("divine-es"), true)] {
+        let mut o = match item { Some(t) => styled_text(game, t, cx), None => styled(game, "rare-body-armour-tiers", cx) };
+        let percent = percent.unwrap_or_else(|| ["divine-es", "divine-armour", "divine-evasion"].into_iter().find(|n| spot(&mut o, n).is_some()).expect("a roll percentage"));
+        assert_eq!(spot(&mut o, "runes-in-es").is_some(), runes, "{game:?}");
+        let body = o.panel.read_with(o.cx, |p, _| p.body());
+        press(&mut o, percent, MouseButton::Right);
+        assert!(matches!(o.panel.read_with(o.cx, |p, _| p.tooltip.pop), Some(Pop::Stop(..))) && o.panel.read_with(o.cx, |p, _| p.menu.is_none()), "{game:?}");
+        press(&mut o, "stop-showing", MouseButton::Left);
+        assert!(spot(&mut o, percent).is_none() && !o.panel.read_with(o.cx, |p, _| p.kit.player().roll_percent), "{game:?}");
+        assert_eq!(spot(&mut o, "runes-in-es").is_some(), runes, "{game:?}: only that one");
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.body()), body, "{game:?}: nothing else changed");
+        if runes {
+            press(&mut o, "runes-in-es", MouseButton::Left);
+            press(&mut o, "runes-in-es", MouseButton::Right);
+            press(&mut o, "stop-showing", MouseButton::Left);
+            assert!(spot(&mut o, "runes-in-es").is_none());
+            assert_eq!((added(&o), o.panel.read_with(o.cx, |p, _| p.body())), (0, body), "its runes go with it");
+        }
+        o.step("look");
+        draw(&mut o);
+        press(&mut o, "roll-percent", MouseButton::Left);
+        assert_eq!(spot(&mut o, "runes-added").is_some(), runes, "{game:?}: PoE 1 has no runes");
+        if runes { press(&mut o, "runes-added", MouseButton::Left); }
+        assert!(spot(&mut o, percent).is_some() && spot(&mut o, "runes-in-es").is_some() == runes, "{game:?}");
+    }
+}
+
+/// A number typed by hand goes up as much as the item's.
+#[gpui::test]
+fn a_typed_number_follows(cx: &mut TestAppContext) {
+    let mut o = styled_text(Game::Poe2, MANTLE, cx);
+    let id = number(&o, "item.energy_shield").0;
+    o.panel.update(o.cx, |p, cx| p.set_number(NumberBox::Row(id, End2::Min), Some(500.), cx));
+    draw(&mut o);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!(es(&o).1, Some(645.));
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!(es(&o).1, Some(500.));
+    assert!(place(&mut o, "runes-in-es").size.width > px(60.));
+}

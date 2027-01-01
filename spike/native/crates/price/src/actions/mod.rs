@@ -14,6 +14,7 @@ pub mod number;
 pub mod rarity;
 pub mod rolls;
 pub mod runes;
+pub mod runes_in;
 pub mod scope;
 pub mod tiers;
 mod unfold;

@@ -3,7 +3,8 @@
 use super::Panel;
 use super::item_tip::text::{Face, LINE_FACE, lay};
 use super::row::kind_colour;
-use super::tooltip::Marked as _;
+use super::runes_in::Shown;
+use super::tooltip::{Marked as _, Pop};
 use super::tooltip_item::inked;
 use super::tooltip_line::{Tag, num_width};
 use gpui::{AnyElement, App, Context, Render, Rgba, Window, div, prelude::*, px};
@@ -79,15 +80,17 @@ impl Render for Card {
 
 impl Panel {
     /// The button after a number's words.
-    pub(crate) fn divine_chip(&self, l: &TipLine, w: &Window) -> Option<Tag> {
+    pub(crate) fn divine_chip(&self, l: &TipLine, w: &Window, cx: &mut Context<Self>) -> Option<Tag> {
+        if !self.kit.player().roll_percent { return None }
         let (of, Words::Prop { label, key, .. }) = (l.divine.clone()?, &l.words) else { return None };
         let percent = of.percent;
         let orb = coin_file("div", self.data.is_poe2());
         let chip = badge(percent, Some((orb, of.stuck.is_none())));
         let (title, dps) = (format!("{label}: {}", of.now.round()), matches!(*key, "dps" | "phys" | "ele" | "chaos"));
         let wide = num_width(&format!("{percent}%"), SIZE, w).ceil() + ORB + 3. + 12.;
-        let chip = div().marked(gpui::SharedString::from(format!("divine-{key}"))).ml(px(8.)).h(px(self.line_high())).flex().items_center().child(chip)
+        let chip = div().marked(gpui::SharedString::from(format!("divine-{key}"))).relative().h(px(self.line_high())).flex().items_center().child(chip)
             .tooltip(move |_: &mut Window, cx: &mut App| cx.new(|_| Card { of: of.clone(), title: title.clone(), dps, orb }).into());
-        Some((wide + 8., chip.into_any_element()))
+        let chip = self.can_stop(Pop::Stop(Shown::Percent, key), chip, cx);
+        Some((wide + 8., div().ml(px(8.)).child(chip).into_any_element()))
     }
 }

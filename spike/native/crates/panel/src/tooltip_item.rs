@@ -319,6 +319,7 @@ impl Panel {
                     if i > 0 { out.push(span(", ", LINE_FACE, LABEL_INK)) }
                     out.push(span(v.clone(), LINE_FACE, if *key == "dps" { if on { GOLD_HI } else { DPS } } else { tone(*t) }));
                 }
+                if f.is_some_and(|f| self.raised_by_runes(f)) { out[1..].iter_mut().filter(|s| &*s.text != ", ").for_each(|s| s.color = super::runes_in::ADDED.into()) }
                 if let Some(d) = dps { out.push(span(format!(" ({d})"), LINE_FACE, if on { GOLD_HI } else { DPS })) }
                 out
             }
@@ -361,8 +362,12 @@ impl Panel {
             let el = self.tiers_in_lines(alt, window).then(|| self.on_tier(f.id, div().marked(("tip-tier", f.id.0 as usize)), cx).num(XS).semibold().text_color(if top { GOLD_HI } else { LABEL_INK }).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child(tier).into_any_element());
             Some((wide, el))
         });
+        let after = match (self.divine_chip(l, window, cx), self.runes_chip(l, f, window, cx)) {
+            (Some(a), Some(b)) => Some((a.0 + b.0, div().flex().children([a.1, b.1]).into_any_element())),
+            (a, b) => a.or(b),
+        };
         TipRow {
-            tier, wing, id, words, on, not, any: false, nums, exact: false, before: None, rolled: l.divine.is_some(), after: self.divine_chip(l, window), reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
+            tier, wing, id, words, on, not, any: false, nums, exact: false, before: None, rolled: after.is_some(), after, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
             tags: skill_picture(l, part, self.line_high()).into_iter().chain(kind::orb_of(l.kind, l.vaal).map(|orb| (20., self.gave(orb, f.map_or_else(|| match &l.words { Words::Line(t) => t.clone(), _ => String::new() }, |f| f.id.0.to_string()), self.line_high().min(20.))))).chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: None,

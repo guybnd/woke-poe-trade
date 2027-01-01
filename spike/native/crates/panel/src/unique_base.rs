@@ -42,6 +42,7 @@ impl Panel {
     /// Searches the unique on this base. Picking never searches by itself, as with a tablet's type.
     pub(crate) fn pick_unique_base(&mut self, base: &Arc<BaseType>, cx: &mut Context<Self>) {
         if self.item.unique_base.as_ref().is_some_and(|b| b.ref_name == base.ref_name) { return }
+        self.put_runes(0);
         // As it was copied first, then what the other base changes.
         let was = self.swapped.take();
         let own = was.as_ref().map_or_else(|| self.item.clone(), |s| s.own.clone());

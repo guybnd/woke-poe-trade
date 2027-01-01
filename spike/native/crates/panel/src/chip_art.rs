@@ -5,9 +5,10 @@ use gpui::{AnyElement, Bounds, Context, Pixels, anchored, deferred, div, point, 
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 use woke_price::filters::types::Origin;
 use woke_price::RowId;
-use woke_price::actions::runes;
+use woke_price::actions::{runes, runes_in};
 use woke_price::look::tiles::{self, Chip};
 use woke_ui::art;
 use woke_ui::theme::*;
@@ -21,8 +22,9 @@ impl Panel {
         // What was found before stays until this is read.
         let all: Vec<Vec<(RowId, String, Option<f64>)>> = self.presets.presets.iter().map(|p| p.stats.iter().map(|s| s.head())
             .filter(|r| r.origin == Some(Origin::Rune)).map(|r| (r.id, r.stat_ref.clone(), r.roll.as_ref().map(|r| r.value))).collect()).collect();
-        if all.iter().all(Vec::is_empty) { return }
-        let (data, item) = (self.data.clone(), self.item.clone());
+        if self.item.rune_mods.as_ref().is_none_or(Vec::is_empty) { self.offer_runes(Some(0)) }
+        if all.iter().all(Vec::is_empty) && self.knows_runes() { return }
+        let (data, item, of) = (self.data.clone(), self.item.clone(), self.item.clone());
         let read = cx.background_spawn(async move {
             let lines = runes::lines_on(&data, &item).0;
             let (mut art, mut names) = (HashMap::new(), HashMap::new());
@@ -36,11 +38,11 @@ impl Panel {
                     if !from.is_empty() { names.insert(*id, from.into_iter().map(String::from).collect()); }
                 }
             }
-            (art, names)
+            (art, names, runes_in::used(&lines, &item))
         });
         cx.spawn(async move |this, cx| {
             let found = read.await;
-            let _ = this.update(cx, |this, cx| { (this.extras.rune_art, this.extras.rune_names, this.extras.runes_read) = (found.0, found.1, true); cx.notify() });
+            let _ = this.update(cx, |this, cx| { if Arc::ptr_eq(&this.item, &of) { this.offer_runes(found.2) } (this.extras.rune_art, this.extras.rune_names, this.extras.runes_read) = (found.0, found.1, true); cx.notify() });
         }).detach();
     }
 

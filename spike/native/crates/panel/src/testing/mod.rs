@@ -38,6 +38,7 @@ mod past;
 mod pickers;
 mod related;
 mod rows;
+mod runes_in;
 mod saving;
 mod searches;
 mod tablet_box;

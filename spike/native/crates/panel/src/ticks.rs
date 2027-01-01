@@ -79,7 +79,7 @@ impl Panel {
     /// Settings of the window: kept for the next checks, and this one goes by them at once.
     pub(crate) fn set_picks(&mut self, picks: Vec<Pick>, cx: &mut Context<Self>) {
         // What the search doesn't have is no step to undo, and the listings stay good.
-        if picks.iter().all(|p| matches!(p, Pick::TiersAlways(_) | Pick::Ranges(_) | Pick::Tight(_) | Pick::Outline(_) | Pick::RaresAtOnce(_) | Pick::TravelShuts(_))) {
+        if picks.iter().all(|p| matches!(p, Pick::TiersAlways(_) | Pick::Ranges(_) | Pick::Tight(_) | Pick::Outline(_) | Pick::RollPercent(_) | Pick::RunesAdded(_) | Pick::RaresAtOnce(_) | Pick::TravelShuts(_))) {
             let mut player = self.kit.player();
             for p in &picks { player.pick(p) }
             self.kit.set_player(player);
@@ -96,6 +96,9 @@ impl Panel {
         // It's nothing to an item without one.
         let fractured = self.item.is_fractured && any(|p| matches!(p, Pick::Fractured(_)));
         let ticks = ticks || fractured;
+        // Both sides of that are about the item as it is.
+        let runes = if range { self.runes_added() } else { 0 };
+        if runes > 0 { self.put_runes(0) }
         let was = if range { self.fresh(player.start) } else { None };
         for p in &picks { player.pick(p) }
         self.seller = player.seller;
@@ -119,6 +122,7 @@ impl Panel {
                 self.beside_strips(|p| p.act(|p| if on.is_empty() { p.clear_all(); } else { p.tick_only(&on) }));
             }
         }
+        if runes > 0 { self.put_runes(runes) }
         cx.emit(PanelEvent::Picks(picks));
         self.changed(cx);
         self.recount(cx);
