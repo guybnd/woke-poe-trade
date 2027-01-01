@@ -129,6 +129,8 @@ struct Kept {
     need: Option<usize>,
     /// The most prefixes and suffixes one holds.
     holds: (usize, usize),
+    /// The box went, and its mods have the trade site's numbers till it is back.
+    away: bool,
 }
 #[derive(Debug, Clone, Default)]
 pub struct Strip { kept: HashMap<&'static str, Kept> }
@@ -187,18 +189,25 @@ fn put(m: &mut AddedMod, to: Want) {
     if m.group == NEVER && let Some(was) = m.before_not.take() { (m.min, m.max) = (was.min, was.max) }
     m.group = if to == Want::Some { SOME } else { MUST };
 }
-/// Its numbers in the "reduced" wording or the trade site's. One typed the site's way, below zero, asks for the same as before.
-fn reword(m: &mut AddedMod, reversed: bool) {
-    if m.reversed == reversed { return }
-    let turn = |min: &mut Option<f64>, max: &mut Option<f64>| if !reversed || min.or(*max).is_some_and(|v| v < 0.) { (*min, *max) = (max.map(|v| 0. - v), min.map(|v| 0. - v)) };
-    m.reversed = reversed;
+/// Between the "reduced" wording's numbers and the trade site's.
+fn turn(min: &mut Option<f64>, max: &mut Option<f64>) { (*min, *max) = (max.map(|v| 0. - v), min.map(|v| 0. - v)) }
+fn turn_all(m: &mut AddedMod) {
     turn(&mut m.min, &mut m.max);
     if let Some(was) = &mut m.before_not { turn(&mut was.min, &mut was.max) }
 }
-/// The mods stay in a check whose box went: they go by the trade site's numbers there. True: some changed.
-pub fn without_box(f: &mut ItemFilters) -> bool {
-    let all = f.added_mods.iter_mut().filter(|m| m.reversed);
-    all.map(|m| reword(m, false)).count() > 0
+/// Typed the site's way in a "reduced" mod, below zero: -24 meant at least 24.
+fn mend(min: &mut Option<f64>, max: &mut Option<f64>) {
+    match (*min, *max) {
+        (Some(a), Some(b)) if a < 0. || b < 0. => turn(min, max),
+        (Some(v), None) | (None, Some(v)) if v < 0. => (*min, *max) = (Some(-v), None),
+        _ => {}
+    }
+}
+/// A saved search with its "reduced" mods' numbers as they load.
+fn mended(mods: &Mods, t: &TabletSearch) -> TabletSearch {
+    let mut t = t.clone();
+    for l in &mut t.lines { if mods.mods.iter().any(|m| m.reversed && m.key == l.key) { mend(&mut l.min, &mut l.max) } }
+    t
 }
 fn made(stat_ref: &str, trade_id: &[String], min: Option<f64>, on: bool) -> AddedMod {
     AddedMod { stat_ref: stat_ref.into(), group: MUST, weight: None, kind: AddedModKind::Explicit, trade_id: trade_id.to_vec(), options: vec![], min, max: None, disabled: !on, before_not: None, reversed: false }
@@ -225,6 +234,13 @@ impl Strip {
         self.kept.insert(id, k);
         self.lay(at);
     }
+    /// The mods stay in a check whose box went: they go by the trade site's numbers there. True: some changed.
+    pub fn without_box(&mut self, preset: &mut FilterPreset) -> bool {
+        if let Some(k) = self.kept.get_mut(preset.id) { k.away = true }
+        let mut some = false;
+        for m in preset.filters.added_mods.iter_mut().filter(|m| m.reversed) { turn_all(m); m.reversed = false; some = true }
+        some
+    }
     fn of(&self, at: &At) -> Option<&Kept> { self.kept.get(at.preset.id) }
 
     /// The mods that are "any of these", the most of them that fit beside those a tablet must have, and whether those alone are too many.
@@ -237,7 +253,9 @@ impl Strip {
     fn need(k: &Kept, room: usize) -> usize { k.need.unwrap_or(1).min(room).max(1) }
     /// Puts the tablet's own mods in front, and the type and the count into the search.
     fn lay(&mut self, at: &mut At) {
-        let Some(k) = self.kept.get(at.preset.id) else { return };
+        let Some(k) = self.kept.get_mut(at.preset.id) else { return };
+        let away = std::mem::take(&mut k.away);
+        let k = &*k;
         let mut n = 0;
         for o in k.own.iter().filter(|o| !o.gone && o.at.is_none_or(|i| at.mods.mods[i].fits(k.kind))) {
             let all = &mut at.preset.filters.added_mods;
@@ -248,7 +266,14 @@ impl Strip {
         // Its numbers are as the tablet says them, also in a search saved before.
         for m in &mut at.preset.filters.added_mods {
             let own = k.own.iter().find(|o| share(&o.trade_id, &m.trade_id)).map(|o| o.reversed);
-            reword(m, own.or_else(|| at.mods.of_id(&m.trade_id).map(|i| at.mods.mods[i].reversed)).unwrap_or(m.reversed));
+            let reversed = own.or_else(|| at.mods.of_id(&m.trade_id).map(|i| at.mods.mods[i].reversed)).unwrap_or(m.reversed);
+            if reversed && !m.reversed {
+                if away { turn_all(m) } else {
+                    mend(&mut m.min, &mut m.max);
+                    if let Some(was) = &mut m.before_not { mend(&mut was.min, &mut was.max) }
+                }
+            }
+            m.reversed = reversed;
         }
         let (some, room, _) = Self::room(k, at);
         let group = |id, kind, min| AddedGroup { id, kind, min, max: None };
@@ -395,7 +420,7 @@ impl Strip {
         let (some, room, over) = Self::room(k, at);
         let must = at.preset.filters.added_mods.iter().filter(|m| state(m) == Want::Must).count();
         let now = self.as_saved(at, String::new(), String::new())?;
-        let saved = set.poe2.tablet_searches.iter().map(|t| Saved { id: t.id.clone(), name: t.name.clone(), kind: t.kind.as_ref().and_then(|n| (0..TYPES.len()).find(|i| short(*i) == n)), on: Self::same(&now, t) }).collect();
+        let saved = set.poe2.tablet_searches.iter().map(|t| Saved { id: t.id.clone(), name: t.name.clone(), kind: t.kind.as_ref().and_then(|n| (0..TYPES.len()).find(|i| short(*i) == n)), on: Self::same(&now, &mended(at.mods, t)) }).collect();
         let bare = |l: Vec<(bool, Line)>| l.into_iter().map(|l| l.1).collect();
         Some(Facts { kind: k.kind, own: bare(own), added: bare(added), must, some, room, need: Self::need(k, room), over, holds: k.holds, uses: Self::uses(at), saved, owned: k.owned.clone() })
     }

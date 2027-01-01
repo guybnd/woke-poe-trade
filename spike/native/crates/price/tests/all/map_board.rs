@@ -333,15 +333,27 @@ fn a_tablets_reduced_mods_find_it() {
         strip.load(&mut at, &saved);
         assert_eq!(ask(at.preset), turn(high), "{} saved", m.key);
         // Without the box it asks for the same, and so does a search saved with the site's own number.
-        tablet::without_box(&mut at.preset.filters);
+        strip.without_box(at.preset);
         let mine = &at.preset.filters.added_mods[0];
         assert_eq!((mine.reversed, mine.min, mine.max), (false, turn(high).0, turn(high).1), "{}", m.key);
         assert_eq!(ask(at.preset), turn(high), "{} without the box", m.key);
         if less {
             let mut typed = saved.clone();
-            (typed.lines[0].min, typed.lines[0].max) = (None, Some(-high));
-            strip.load(&mut at, &typed);
-            assert_eq!(ask(at.preset), turn(high), "{} typed below zero", m.key);
+            for below in [(None, Some(-high)), (Some(-high), None)] {
+                (typed.lines[0].min, typed.lines[0].max) = below;
+                strip.load(&mut at, &typed);
+                assert_eq!(ask(at.preset), turn(high), "{} typed below zero", m.key);
+                let mut with = MapMods::default();
+                with.poe2.tablet_searches = vec![typed.clone()];
+                assert!(strip.facts(&mut at, &with).unwrap().saved[0].on, "{} is the one in use", m.key);
+            }
+            // Zero too is the same after the box was away.
+            at.preset.filters.added_mods[0].min = Some(0.);
+            let was = ask(at.preset);
+            strip.without_box(at.preset);
+            assert_eq!(ask(at.preset), was);
+            strip.facts(&mut at, &set);
+            assert_eq!(ask(at.preset), was, "{} at zero", m.key);
         }
         // Another tablet of its type, without the mod.
         let other = parse(&TWO.data, &format!("Item Class: Tablet\nRarity: Normal\n{base}\n--------\nItem Level: 80\n")).unwrap();
