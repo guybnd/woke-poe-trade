@@ -1,6 +1,7 @@
 //! What the gear's Look has of its own, and the two settings that search and close by themselves. Every test is of both games.
 use super::tooltip::{click, draw, place, spot, styled};
 use super::*;
+use crate::tooltip::LineId;
 use gpui::{MouseButton, px};
 use serde_json::json;
 use woke_choices::{Pick, Ranges};
@@ -166,24 +167,44 @@ fn the_open_check_follows_fractured_mods(cx: &mut TestAppContext) {
     }
 }
 
-/// Always there, the tiers stand where Alt shows them: beside the item, or at the left of the line without room for that.
-/// Alt moves neither them nor the words.
+/// The tiers stand in one column at the item's left edge, left of the words and clear of the boxes. Neither Alt nor a click
+/// moves them or the words, and a tier that waits for Alt has its place.
 #[gpui::test]
-fn alt_leaves_the_tiers_where_they_are(cx: &mut TestAppContext) {
-    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife")] {
-        for room in [true, false] {
-            let mut o = styled(game, name, cx);
-            let item = place(&mut o, "item");
-            if !room { o.cx.simulate_resize(gpui::size(item.right() + px(20.), px(1800.))); draw(&mut o); draw(&mut o) }
-            let item = place(&mut o, "item");
-            let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head().id.0).collect::<Vec<_>>());
-            let all = |o: &mut Open| ids.iter().map(|id| (spot(o, &format!("tip-tier-{id}")), spot(o, &format!("words-{id}")))).collect::<Vec<_>>();
-            let was = all(&mut o);
-            assert!(was.iter().any(|s| s.0.is_some()), "{name}, room {room}: there");
-            for (tier, words) in was.iter().filter_map(|s| s.0.zip(s.1)) {
-                if room { assert!(tier.right() <= item.left() || tier.left() >= item.right(), "{name}: beside the item, {tier:?}") } else { assert!(tier.left() >= item.left() && tier.right() <= words.left(), "{name}: left of its words, {tier:?} {words:?}") }
-            }
-            for step in ["alt", "alt=off"] { o.step(step); draw(&mut o); assert_eq!(all(&mut o).iter().map(|s| (s.0.map(|b| b.left()), s.1.map(|b| b.left()))).collect::<Vec<_>>(), was.iter().map(|s| (s.0.map(|b| b.left()), s.1.map(|b| b.left()))).collect::<Vec<_>>(), "{name}, room {room}, {step}") }
+fn the_tiers_are_one_column(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "RareRingResLife"), (Game::Poe2, "RareSpear"), (Game::Poe2, "RareStaffSanctified")] {
+        let mut o = styled(game, name, cx);
+        let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head().id).collect::<Vec<_>>());
+        let all = |o: &mut Open| ids.iter().map(|id| (spot(o, &format!("tip-tier-{}", id.0)), spot(o, &format!("words-{}", id.0)))).collect::<Vec<_>>();
+        let lefts = |o: &mut Open| all(o).into_iter().map(|s| (s.0.map(|b| b.left()), s.1.map(|b| b.left()))).collect::<Vec<_>>();
+        let (item, was) = (place(&mut o, "item"), lefts(&mut o));
+        assert!(was.iter().any(|s| s.0.is_some()), "{name}: there");
+        for (tier, words) in all(&mut o).into_iter().filter_map(|s| s.0.zip(s.1)) {
+            assert_eq!(tier.left(), item.left() + px(8.), "{name}");
+            assert!(tier.right() <= words.left(), "{name}: {tier:?} over {words:?}");
         }
+        let rolls = o.panel.read_with(o.cx, |p, _| ids.iter().copied().filter(|id| p.row(*id).is_some_and(|f| f.roll.is_some())).collect::<Vec<_>>());
+        let mut boxes = 0;
+        for id in &rolls {
+            for _ in 0..2 {
+                o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(*id)));
+                draw(&mut o);
+                // A mod of a total that is asked for itself comes out of it.
+                for (now, was) in lefts(&mut o).iter().zip(&was).filter(|(now, was)| now.1.is_some() && was.1.is_some()) { assert_eq!(now, was, "{name} {}: ticked or not", id.0) }
+                let Some(tier) = spot(&mut o, &format!("tip-tier-{}", id.0)) else { continue };
+                for end in ["Min", "Max"] {
+                    let Some(b) = spot(&mut o, &format!("{:?} {end}", LineId::Row(*id))) else { continue };
+                    boxes += 1;
+                    assert!(!b.intersects(&tier), "{name} {}: {tier:?} under its box {b:?}", id.0);
+                }
+            }
+        }
+        assert!(boxes > 0, "{name}: no box was seen");
+        for step in ["alt", "alt=off"] { o.step(step); draw(&mut o); assert_eq!(lefts(&mut o), was, "{name} {step}") }
+        o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::TiersAlways(false)], cx));
+        draw(&mut o);
+        assert!(lefts(&mut o).iter().zip(&was).all(|(now, was)| now.0.is_none() && now.1 == was.1), "{name}: only the tiers wait");
+        o.step("alt");
+        draw(&mut o);
+        assert_eq!(lefts(&mut o), was, "{name}: and come with Alt");
     }
 }
