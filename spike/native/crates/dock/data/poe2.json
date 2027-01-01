@@ -709,6 +709,18 @@
    "show": false
   },
   {
+   "id": "poe2-boss-map-alt-q",
+   "since": "2.0.11",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-runeshape-scan",
+   "goto": "panel",
+   "name": "Expedition Solver",
+   "note": "New: Alt + Q on a boss's map shows its boss and drops",
+   "show": false
+  },
+  {
    "id": "coin-add-mod",
    "since": "2.0.10",
    "games": [
@@ -1707,6 +1719,11 @@
    "art": null,
    "fa": "fa-window-maximize"
   },
+  "woke-runeshape-scan": {
+   "name": "",
+   "art": "/images/runeshape/power.png",
+   "fa": "fa-gem"
+  },
   "woke-craft": {
    "name": "",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
@@ -1716,11 +1733,6 @@
    "name": "",
    "art": null,
    "fa": "fa-cog"
-  },
-  "woke-runeshape-scan": {
-   "name": "",
-   "art": "/images/runeshape/power.png",
-   "fa": "fa-gem"
   },
   "woke-boss-runs": {
    "name": "",

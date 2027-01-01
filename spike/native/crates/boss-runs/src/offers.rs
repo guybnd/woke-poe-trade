@@ -33,9 +33,9 @@ fn percent(chance: f64) -> String {
 fn open(cx: &Cx) -> Option<Action> { (cx.on)(KIND).then(|| Action::tool("Open Boss Runs", KIND)) }
 /// The tool's own settings; none while it's off.
 fn mine(cx: &Cx) -> Option<Prefs> { (cx.on)(KIND).then(|| Prefs::read(&(cx.tool)(KIND).unwrap_or_default(), false)) }
-/// Those named so, or with an entry whose name begins so, the closest first.
+/// Those named so, fought on a map named so, or with an entry whose name begins so, the closest first.
 fn named<'a>(all: &'a [Arc<Boss>], typed: &str) -> Vec<&'a Arc<Boss>> {
-    let near = |b: &Boss| rank(&b.name, typed).into_iter().chain(b.entry.iter().any(|e| rank(&e.name, typed) == Some(0)).then_some(1)).min().filter(|r| *r < 2);
+    let near = |b: &Boss| rank(&b.name, typed).into_iter().chain(b.entry.iter().any(|e| rank(&e.name, typed) == Some(0)).then_some(1)).chain(b.fight.iter().flat_map(|f| &f.maps).filter_map(|m| rank(m, typed)).min().map(|r| r.max(1))).min().filter(|r| *r < 2);
     let mut hits: Vec<_> = all.iter().filter_map(|b| Some((near(b)?, b))).collect();
     hits.sort_by_key(|h| h.0);
     hits.into_iter().take(4).map(|h| h.1).collect()
@@ -256,7 +256,7 @@ impl Offers for Bosses2 {
         let priced = !book.0.is_empty();
         let price = |n: &str| if priced { book.price(n, None) } else { None };
         let mut out: Vec<Card> = named(&all, typed).into_iter().map(|b| card2(b, &price, cx)).collect();
-        out.extend(shortest(all.iter().flat_map(|b| &b.drops).map(|d| &*d.name).filter(|n| boss2::gem(n).is_none()), typed).into_iter().map(|name| {
+        out.extend(shortest(all.iter().flat_map(|b| &b.drops).map(|d| &*d.name).filter(|n| boss2::gem(n).is_none() && !boss2::is_common(n)), typed).into_iter().map(|name| {
             let from = all.iter().filter(|b| b.drops.iter().any(|d| d.name == name)).map(|b| {
                 let row = Row::new(b.fight.and_then(|f| f.said(name)).map_or_else(|| b.name.clone(), |p| format!("{} · {p} of kills", b.name)));
                 (b.name.clone(), match entry_cost(b, &price) { Some(c) => row.value(format!("entry {}", cx.rates.price(c))), None => row })

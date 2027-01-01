@@ -82,7 +82,7 @@ impl One {
     fn on_labels(&self) -> bool { self.read.as_ref().is_some_and(|r| r.starts_with("e:")) }
 }
 /// What a look is at. `first`: the Combinations panel's place alone comes first.
-struct View { mouse: (i32, i32), size: (i32, i32), area: Option<[f64; 4]>, first: bool, essences: bool, crop: Rect }
+struct View { /** What was read last had nothing in it. */ empty: bool, mouse: (i32, i32), size: (i32, i32), area: Option<[f64; 4]>, first: bool, essences: bool, crop: Rect }
 struct All { scans: [One; 2], owner: Option<Kind>, waiting: Vec<Kind>, area: Option<[f64; 4]>, threads: Vec<JoinHandle<()>>, gone: bool }
 
 struct Inner { game: Arc<dyn Game>, marks: Arc<Marks>, emit: Emit, ocr: Arc<Ocr>, all: Mutex<All>, wake: Condvar, rest: Later, /** The last read of every label. Kept as long as the reader. */ last: Arc<Mutex<Option<Arc<Labels>>>>, listening: AtomicBool, /** Shorter in tests. */ minute: Duration, /** How many times as often it looks, in tests. */ faster: u32 }
@@ -489,7 +489,7 @@ impl Inner {
             Rect { x, y: 0, w: b.w.min(mouse.0 + half) - x, h: b.h }
         };
         let first = instant || prev.as_ref().is_some_and(|p| p.starts_with("c:"));
-        let window = View { mouse, size: (b.w, b.h), area, first, essences, crop };
+        let window = View { empty: read.is_some() && told.is_none(), mouse, size: (b.w, b.h), area, first, essences, crop };
         let new = |sig: &Option<String>| sig.is_some() && *sig != read && *sig != filled;
         let mut hidden_marks = None;
         // Looked at as it is, our marks' places filled: only a picture without any is read.
@@ -607,7 +607,7 @@ impl Inner {
             if theirs && let Some(seen) = labels(&c.img, &look, r) { return seen }
             let seen = if v.first { others(&c.img, &look, r) } else { runeshape(&c.img, &look, v.area, r) };
             // What Expedition's own readers found, or wait for, comes first.
-            let its = seen.data.is_some() || seen.sig.is_some() && seen.lines.is_none();
+            let its = seen.data.is_some() || seen.sig.is_some() && seen.lines.is_none() && !(v.empty && seen.sig.as_deref() == last_read);
             if its || theirs || !v.essences { return seen }
             // Read as an island's and wasn't one: it held still already.
             look.instant |= seen.lines.is_some();
@@ -825,13 +825,16 @@ pub fn others(img: &Image, look: &Look, read: rumour::Read) -> Seen {
     let mut tips: Vec<rumour::Tip> = rumour::island(img, look.cursor, look.ref_h).into_iter().collect();
     let middle = (round(img.w as f64 / 2.), round(img.h as f64 / 2.));
     tips.extend(rumour::island(img, middle, look.ref_h).filter(|m| tips.first().is_none_or(|n| n.title.y != m.title.y)));
+    for at in [look.cursor, middle] {
+        if let Some(t) = rumour::plain(img, at, look.ref_h) && tips.iter().all(|o| (o.title.y - t.title.y).abs() > t.title.h) { tips.push(t) }
+    }
     if tips.is_empty() { return Seen::default() }
     let six = |n: i32| round(n as f64 / 6.);
     let sig = "m:".to_string() + &tips.iter().map(|t| format!("{},{},{}", six(t.title.x), six(t.title.y), six(t.title.w))).collect::<Vec<_>>().join("/");
     if !look.reads(&sig) { return Seen { sig: Some(sig), ..Default::default() } }
     match tips.iter().find_map(|t| Some((rumour::island_name(img, t, read)?, t))) {
         None => Seen { sig: Some(sig), lines: Some(vec![]), data: None },
-        Some((title, t)) => Seen { sig: Some(sig), lines: Some(vec!["map".into()]), data: Some(json!({ "kind": "map", "title": title, "rect": place(t.title), "mods": place(t.mods) })) },
+        Some((title, t)) => Seen { sig: Some(sig), lines: Some(vec!["map".into()]), data: Some(json!({ "kind": "map", "title": title, "rect": place(t.title), "mods": t.mods.map(place) })) },
     }
 }
 

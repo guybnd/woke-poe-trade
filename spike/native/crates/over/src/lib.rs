@@ -88,6 +88,9 @@ const GONE: Duration = Duration::from_millis(100);
 /// at again. Today's page reads them after each save, about each half hour.
 const PRICES_KEEP: Duration = Duration::from_secs(120);
 
+/// As long as the reader gives a single look that finds nothing: time for its second read, and to point at another map.
+const IDLE: Duration = Duration::from_secs(3);
+
 pub struct Over {
     from: Sources,
     front: bool,
@@ -110,6 +113,8 @@ pub struct Over {
     beside: Vec<Rect>,
     /// The last key's work.
     asking: Option<Task<()>>,
+    /// Ends a single look with nothing to say.
+    idle: Option<Task<()>>,
     /// The box that sets where Expedition Solver looks.
     area: Option<Entity<AreaBox>>,
     /// The last places told, and of which drawing: one overtaken says nothing more.
@@ -130,7 +135,7 @@ impl Over {
             while let Ok(h) = told.try_recv() { last = h }
             if this.update(cx, |o, cx| o.hold(last, cx)).is_err() { break }
         }).detach();
-        Over { from, front: true, open: false, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, beside: vec![], asking: None, area: None, told: Rc::default(), said: String::new() }
+        Over { from, front: true, open: false, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, beside: vec![], asking: None, idle: None, area: None, told: Rc::default(), said: String::new() }
     }
 
     fn hold(&mut self, hold: bool, cx: &mut Context<Self>) {
@@ -182,6 +187,14 @@ impl Over {
             if d["type"] == "right-click" { self.expedition_click(&d["at"], cx); return false }
             if d["type"] == "state" && d["running"] == true { self.want_table(cx) }
             if self.expedition.heard(d, &self.from) { self.changed(cx) }
+            self.idle = self.expedition.is_idle().then(|| cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(IDLE).await;
+                let Ok(ask) = this.read_with(cx, |o, _| o.from.ask.clone()) else { return };
+                cx.background_executor().spawn(async move {
+                    // Watching by now: that goes on.
+                    if expedition::value(ask("runeshape-scan-status", &Value::Null)).is_ok_and(|s| s["once"] == true) { ask("runeshape-scan-stop", &Value::Null); }
+                }).await;
+            }));
         }
         if event["topic"] == ESSENCE {
             let d = &event["data"];

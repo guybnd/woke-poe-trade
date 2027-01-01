@@ -1,0 +1,1 @@
+- PoE 2, Expedition Solver: Alt + Q on a boss's map on the Atlas shows its boss and drops, with chances and prices. Ctrl + Space also finds a boss by its map.

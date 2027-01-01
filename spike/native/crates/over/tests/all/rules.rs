@@ -141,3 +141,16 @@ fn poe2_essence_options() {
         ("100% increased chance of Essences", ""), ("Lavish Wombgifts", ""),
     ] { assert_eq!(of(line), is, "{line}") }
 }
+
+/// A boss is named by its arena, a letter or two misread too, and never by the name of another map.
+#[test]
+fn bosses_by_their_map() {
+    use woke_over::rules::rumour::boss_of;
+    let who = |map: &str| boss_of(map).map(|f| &*f.name);
+    assert_eq!((who("SPRAWLING lIUNGLE"), who("Obscure lsland")), (Some("Medved, the Fallen Seer"), Some("Olroth, Origin of the Fall")));
+    for (map, f) in woke_net::boss2::arenas() { assert_eq!(who(map), Some(&*f.name), "{map}") }
+    let file = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../renderer/public/data/poe2/areas.json")).unwrap();
+    let areas: serde_json::Value = serde_json::from_slice(&file).unwrap();
+    let odd: Vec<&str> = areas["areas"].as_object().unwrap().values().filter_map(|a| a["name"].as_str()).filter(|n| who(n).is_some() && woke_net::boss2::arenas().all(|a| a.0 != *n)).collect();
+    assert!(odd.is_empty(), "{odd:?}");
+}

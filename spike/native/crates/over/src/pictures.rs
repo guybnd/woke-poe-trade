@@ -37,11 +37,16 @@ fn draw() {
         let screen = woke_screen::picture::decode(&file, u64::MAX).unwrap();
         let held: Vec<&str> = l.get(2).map_or(vec![], |l| l.split(", ").collect());
         let look = woke_screen::tooltip::Look { cursor: (0, 0), instant: true, origin: (0, 0), ref_h: screen.h, whole: false, stable: None, last_read: None };
-        let data = woke_screen::scan::labels(&screen, &look, &|lines| {
+        let data = if l[0].starts_with("over-p2-boss") {
+            let look = woke_screen::tooltip::Look { cursor: (screen.w / 2, screen.h * 48 / 100), ..look };
+            let mut data = woke_screen::scan::others(&screen, &look, &|lines| ocr.lines(lines).unwrap()).data.unwrap();
+            if let [map] = held[..] { data["title"] = map.into() }
+            data
+        } else { woke_screen::scan::labels(&screen, &look, &|lines| {
             let mut names = held.iter();
             // A picture from PoE 2 itself keeps its names.
             ocr.lines(lines).unwrap().into_iter().map(|t| if !held.is_empty() && crate::rules::essence::match_line(&t).is_some() { names.next().copied().unwrap_or_default().to_owned() } else { t }).collect()
-        }).unwrap().data.unwrap();
+        }).unwrap().data.unwrap() };
         let mut game = image::load_from_memory(&file).unwrap().into_rgba8();
         for p in game.chunks_exact_mut(4) { p.swap(0, 2) }
         let (book, icons) = (book.clone(), icons.clone());

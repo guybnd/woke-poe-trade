@@ -139,9 +139,9 @@ fn widest((x0, x1): (i32, i32), (y0, y1): (i32, i32), gap: i32, test: impl Fn(i3
     runs.into_iter().rev().max_by_key(|r| r.1 - r.0).map(|(a, b)| Rect { x: a, y: y0, w: b - a + 1, h: y1 - y0 + 1 })
 }
 
-/// A charted island's tooltip: its map's name, "Biome: …", and its widest mod.
+/// A charted island's tooltip: its map's name, "Biome: …", and its widest mod, if it has any.
 #[derive(Clone, Copy)]
-pub struct Tip { pub title: Rect, biome: Rect, pub mods: Rect }
+pub struct Tip { pub title: Rect, biome: Rect, pub mods: Option<Rect> }
 
 pub fn island(img: &Image, (cx, cy): (i32, i32), ref_h: i32) -> Option<Tip> {
     let h = ref_h as f64;
@@ -168,7 +168,72 @@ pub fn island(img: &Image, (cx, cy): (i32, i32), ref_h: i32) -> Option<Tip> {
         let title = widest(w, title, wide, is_bright)?;
         // Both sit over the middle of the mods.
         let off = |r: &Rect| (r.middle() - cx).abs() > h * 0.05;
-        (!off(&title) && !off(&biome)).then_some(Tip { title, biome, mods })
+        (!off(&title) && !off(&biome)).then_some(Tip { title, biome, mods: Some(mods) })
+    })
+}
+/// A map's title, in the game's light and dark gold.
+fn gold(p: [u8; 3]) -> bool {
+    let [b, g, r] = p.map(|v| v as i32);
+    r >= 110 && r > g && g > b && 100 * (r - b) >= 22 * r && 100 * (r - b) <= 50 * r && (55..=90).contains(&(100 * (g - b) / (r - b)))
+}
+/// The tooltip of a map with no mods, as a boss's island is: a gold line with "Biome: …" under its middle. Nearest the cursor.
+pub fn plain(img: &Image, (cx, cy): (i32, i32), ref_h: i32) -> Option<Tip> {
+    let h = ref_h as f64;
+    // Its middle is over the island, or pushed in from the window's edge.
+    let (x0, x1) = (round(cx as f64 - h * 0.45).max(0), round(cx as f64 + h * 0.45).min(img.w));
+    let (y0, y1) = (round(cy as f64 - h * 0.8).max(0), round(cy as f64 + h * 0.8).min(img.h));
+    if x1 - x0 < 10 || y1 - y0 < 10 { return None }
+    let (gap, wide) = (round(h * 0.02), round(h * 0.03));
+    // Long runs of gold, and those of the rows after that touch them.
+    let (mut open, mut lines): (Vec<Rect>, Vec<Rect>) = (vec![], vec![]);
+    let runs = |y: i32| {
+        let (mut all, mut run): (Vec<(i32, i32)>, Option<(i32, i32)>) = (vec![], None);
+        let mut add = |r: Option<(i32, i32)>| all.extend(r.filter(|(a, b)| (b - a) as f64 >= h * 0.04));
+        for (x, p) in img.row(y)[x0 as usize..x1 as usize].iter().enumerate() {
+            if !gold([p[0], p[1], p[2]]) { continue }
+            let x = x0 + x as i32;
+            match &mut run { Some(r) if x - r.1 <= gap => r.1 = x, _ => add(run.replace((x, x))) }
+        }
+        add(run);
+        all
+    };
+    // A title is many rows tall: a few of them tell where to look at all.
+    let near = (y0..y1).step_by(round(h * 0.004).max(1) as usize).filter(|y| !runs(*y).is_empty()).collect::<Vec<_>>();
+    let tall = round(h * 0.03);
+    for y in y0..y1 {
+        let at = near.partition_point(|n| *n < y - tall);
+        if near.get(at).is_none_or(|n| *n > y + tall) { continue }
+        for (a, b) in runs(y) {
+            match open.iter_mut().find(|o| a < o.right() && b >= o.x) {
+                Some(o) => { let left = o.x.min(a); *o = Rect { x: left, y: o.y, w: o.right().max(b + 1) - left, h: y - o.y + 1 } }
+                None => open.push(Rect { x: a, y, w: b - a + 1, h: 1 }),
+            }
+        }
+        // Two rows without it end a line.
+        open.retain(|o| { let on = y - o.bottom() < 2; if !on { lines.push(*o) } on });
+    }
+    lines.extend(open);
+    lines.retain(|l| l.h as f64 >= h * 0.008 && l.h as f64 <= h * 0.03 && l.w as f64 <= h * 0.45);
+    // Its ground is dark, unlike a panel's.
+    lines.retain(|l| { let dark = (l.y..l.bottom()).flat_map(|y| &img.row(y)[l.x as usize..l.right() as usize]).filter(|p| most([p[0], p[1], p[2]]) < 90).count(); dark as i32 * 5 >= l.w * l.h * 2 });
+    // The tops of its capitals and the tails of its letters are runs too short to count.
+    let more = round(h * 0.008);
+    // Gold that goes on past them is no line of text.
+    lines.retain_mut(|l| {
+        let has = |y: i32| y >= 0 && y < img.h && img.row(y)[l.x as usize..l.right() as usize].iter().filter(|p| gold([p[0], p[1], p[2]])).take(2).count() == 2;
+        let (up, down) = ((1..=more).take_while(|n| has(l.y - n)).count() as i32, (0..more).take_while(|n| has(l.bottom() + n)).count() as i32);
+        (l.y, l.h) = (l.y - up, l.h + up + down);
+        up < more && down < more
+    });
+    lines.sort_by_key(|l| (l.y - cy).abs());
+    lines.into_iter().find_map(|title| {
+        let (middle, half) = (title.middle(), h * 0.14);
+        let w = (round(middle - half).max(0), round(middle + half).min(img.w));
+        let below = (title.bottom() + 1, round(title.bottom() as f64 + h * 0.05).min(img.h));
+        let white = |x, y| { let p = img.at(x, y); bright(p) && 5 * (most(p) as i32 - least(p) as i32) <= most(p) as i32 };
+        let (a, b) = bands(below, w, 2, round(h * 0.003), white).into_iter().find(|b| b.1 - b.0 + 1 >= round(h * 0.008).max(3))?;
+        let biome = widest(w, (a, b), wide, white)?;
+        ((b - a) as f64 <= h * 0.03 && biome.w as f64 >= h * 0.03 && (biome.middle() - middle).abs() <= h * 0.03).then_some(Tip { title, biome, mods: None })
     })
 }
 /// The map's name, once "Biome" is read under it.
