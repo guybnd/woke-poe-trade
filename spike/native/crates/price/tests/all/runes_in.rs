@@ -125,10 +125,10 @@ fn poe_1_has_no_runes() {
 fn runes_in_place_of_others() {
     let options = Options::new("Standard");
     let dps = |item: &ParsedItem| weapon_dps(&TWO.data, item).unwrap();
-    // 1 to 30 each, and 5% attack speed, in an item that has lightning damage of its own.
+    // 1 to 10, and 5% attack speed, in an item that has lightning damage of its own.
     let mods = "{ Prefix Modifier \"Electrocuting\" (Tier: 1) \u{2014} Damage, Elemental, Lightning, Attack }\nAdds 10(10-18) to 290(200-300) Lightning Damage\n{ Prefix Modifier \"Tyrannical\" (Tier: 2) \u{2014} Damage, Physical, Attack }\n150(135-154)% increased Physical Damage\n";
     let plain = read(&bow("150-250 (augmented)", "Lightning Damage: 10-290 (augmented)\n", mods));
-    let full = bow("150-250 (augmented)", "Lightning Damage: 11-320 (augmented)\n", mods).replace("Attacks per Second: 1.20", "Attacks per Second: 1.26 (augmented)").replace("Item Level: 82\n--------\n", "Item Level: 82\n--------\nAdds 1 to 30 Lightning Damage (rune)\n5% increased Attack Speed (rune)\n--------\n");
+    let full = bow("150-250 (augmented)", "Lightning Damage: 11-300 (augmented)\n", mods).replace("Attacks per Second: 1.20", "Attacks per Second: 1.26 (augmented)").replace("Item Level: 82\n--------\n", "Item Level: 82\n--------\nAdds 1 to 10 Lightning Damage (rune)\n5% increased Attack Speed (rune)\n--------\n");
     let full = read(&full);
     let r = offered(&full).unwrap();
     assert_eq!((r.steps.as_slice(), r.empty, r.replaces(2)), (&[2][..], 0, true));

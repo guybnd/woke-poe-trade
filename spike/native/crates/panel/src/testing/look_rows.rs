@@ -165,3 +165,25 @@ fn the_open_check_follows_fractured_mods(cx: &mut TestAppContext) {
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.body()), body, "{plain}: as it was");
     }
 }
+
+/// Always there, the tiers stand where Alt shows them: beside the item, or at the left of the line without room for that.
+/// Alt moves neither them nor the words.
+#[gpui::test]
+fn alt_leaves_the_tiers_where_they_are(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife")] {
+        for room in [true, false] {
+            let mut o = styled(game, name, cx);
+            let item = place(&mut o, "item");
+            if !room { o.cx.simulate_resize(gpui::size(item.right() + px(20.), px(1800.))); draw(&mut o); draw(&mut o) }
+            let item = place(&mut o, "item");
+            let ids = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head().id.0).collect::<Vec<_>>());
+            let all = |o: &mut Open| ids.iter().map(|id| (spot(o, &format!("tip-tier-{id}")), spot(o, &format!("words-{id}")))).collect::<Vec<_>>();
+            let was = all(&mut o);
+            assert!(was.iter().any(|s| s.0.is_some()), "{name}, room {room}: there");
+            for (tier, words) in was.iter().filter_map(|s| s.0.zip(s.1)) {
+                if room { assert!(tier.right() <= item.left() || tier.left() >= item.right(), "{name}: beside the item, {tier:?}") } else { assert!(tier.left() >= item.left() && tier.right() <= words.left(), "{name}: left of its words, {tier:?} {words:?}") }
+            }
+            for step in ["alt", "alt=off"] { o.step(step); draw(&mut o); assert_eq!(all(&mut o).iter().map(|s| (s.0.map(|b| b.left()), s.1.map(|b| b.left()))).collect::<Vec<_>>(), was.iter().map(|s| (s.0.map(|b| b.left()), s.1.map(|b| b.left()))).collect::<Vec<_>>(), "{name}, room {room}, {step}") }
+        }
+    }
+}

@@ -14,6 +14,10 @@ pub(crate) const LINE: f32 = 22.;
 pub(crate) const TIGHT: f32 = 18.;
 /// What stands at a line's left: how wide it is, and it.
 pub(crate) type Tag = (f32, AnyElement);
+/// How wide, and what. None in it: only its place.
+pub(crate) type Lead = (f32, Option<AnyElement>);
+/// The room of a tier and its dot, the same on each line.
+pub(crate) const TIER: f32 = 26.;
 
 pub(crate) struct TipRow {
     pub id: Option<LineId>,
@@ -49,12 +53,12 @@ pub(crate) struct TipRow {
     pub help: Option<String>,
     /// A group's own line: nothing to pick.
     pub head: bool,
-    /// Its tier, beside the item.
-    pub wing: Option<AnyElement>,
+    /// What stands first at its left edge.
+    pub lead: Option<Lead>,
 }
 impl TipRow {
     pub fn plain(words: Vec<Span>) -> TipRow {
-        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, exact: false, before: None, after: None, chips: None, rolled: false, reach: None, value: None, part: false, named: None, skill: None, help: None, head: false, wing: None }
+        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, exact: false, before: None, after: None, chips: None, rolled: false, reach: None, value: None, part: false, named: None, skill: None, help: None, head: false, lead: None }
     }
     /// What its line is called.
     pub fn name(&self) -> (&'static str, usize) { match self.id { Some(LineId::Row(r)) => ("tip-row", r.0 as usize), Some(LineId::Added(i)) => ("tip-added", i), Some(LineId::Group(g)) => ("tip-group", g as usize), Some(LineId::Head(n)) => ("tip-head", n as usize), Some(LineId::Legacy(l)) => ("tip-legacy", l as usize), Some(LineId::Duplicates) => ("tip-duplicates", 0), None => ("tip-line", 0) } }

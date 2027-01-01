@@ -108,8 +108,8 @@ impl Panel {
         (ring > used && ring <= used + added).then_some(o.runes.icon.as_str())
     }
 
-    /// The button after a number: what it would be with all of them, or what it is with those in it.
-    pub(crate) fn runes_chip(&self, l: &TipLine, f: Option<&StatFilter>, w: &Window, cx: &mut Context<Self>) -> Option<Tag> {
+    /// The button after a number: what it would be with all of them, or what it is with those in it. `short`: not how many.
+    pub(crate) fn runes_chip(&self, l: &TipLine, f: Option<&StatFilter>, short: bool, w: &Window, cx: &mut Context<Self>) -> Option<Tag> {
         let (f, Words::Prop { label, key, .. }) = (f?, &l.words) else { return None };
         // With some in, it stays: nothing else takes them out.
         if !self.kit.player().runes_added && self.runes_added() == 0 { return None }
@@ -123,9 +123,10 @@ impl Panel {
         let total = || self.tooltip.tip.iter().flat_map(|t| t.lines()).any(|l| l.row.and_then(|r| self.stats().get(r)).is_some_and(|s| is_total(s.head())));
         if weapon && !is_total(f) && total() { return None }
 
-        let words = format!("{n} = {}", with.trunc());
+        let say = |n: u32, v: f64| if short { v.trunc().to_string() } else { format!("{n} = {}", v.trunc()) };
+        let words = say(n, with);
         // As wide for any number of them: what stands beside it stays.
-        let wide = runes.steps.iter().filter_map(|n| Some(num_width(&format!("{n} = {}", self.with_runes(f, *n)?.1.trunc()), SIZE, w))).fold(0., f32::max).ceil() + ART + 3. + 12.;
+        let wide = runes.steps.iter().filter_map(|n| Some(num_width(&say(*n, self.with_runes(f, *n)?.1), SIZE, w))).fold(0., f32::max).ceil() + ART + 3. + 12.;
         let (ink, edge) = if added > 0 { (ADDED, c(0xa8843e)) } else { (c(0xa89a7c), c(0x4a3d28)) };
         let many = format!("{n} {}{}", runes.rune, if n == 1 { "" } else { "s" });
         let (some, them) = (runes.steps.len() > 1, if n == 1 { "it" } else { "them" });

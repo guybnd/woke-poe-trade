@@ -27,8 +27,6 @@ const BOX: f32 = 34.;
 const HIGH: f32 = 18.;
 /// The range's own row.
 const RAIL: f32 = 21.;
-/// How far what Alt adds reaches out of the item.
-pub(crate) const WING: f32 = 46.;
 /// More than any tier rolls: by a Vaal Orb or a catalyst.
 const PAST: Rgba = c(0xa67fe0);
 const PAST_HI: Rgba = c(0xcfabff);
@@ -130,6 +128,12 @@ impl Panel {
         if std::mem::replace(&mut self.tooltip.half, end) != end { cx.notify() }
     }
 
+    /// Ticked, its numbers have a bar of their own under the words.
+    fn has_bar(&mut self, row: &TipRow) -> bool {
+        let Some(id) = row.id.filter(|_| row.nums.is_some() && (row.after.is_none() || row.rolled)) else { return false };
+        row.reach.clone().or_else(|| self.reach_of(id)).is_some_and(|r| { let r = self.roll_of(id, &r); r.hi > r.lo })
+    }
+
     pub(crate) fn drawn_line(&mut self, mut row: TipRow, wide: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (id, line_high) = (row.id, self.line_high());
         let bw = self.tooltip.box_wide;
@@ -153,13 +157,18 @@ impl Panel {
         if let Some(r) = row.ranges.take() { row.words.push(span(format!(" ({r})"), LINE_FACE, RANGE_INK)) }
 
         // Picked or not, the words stay where they are: the boxes always have their room.
-        let side = if row.nums.is_some() { EDGE + bw + 6. } else { 8. };
+        let far = if row.nums.is_some() { EDGE + bw + 6. } else { 8. };
+        // The tier or the arrow stands at the edge, over the box on its bar. Without a bar the box comes after it.
+        let lead = row.lead.take();
+        let past = lead.as_ref().map_or(0., |l| 8. + l.0 + 5.);
+        let first = if lead.is_some() && row.nums.is_some() && !self.has_bar(&row) { past } else { EDGE };
+        let side = if first > EDGE { past + bw + 6. } else { far.max(past) };
         let tags = std::mem::take(&mut row.tags);
         let left = side + tags.iter().map(|t| t.0 + 5.).sum::<f32>();
         // What stands at the right edge, clear of the boxes where they are on the words' own row.
         let chips = row.chips.take();
-        let chips_end = wide - if numbers && bar.is_none() { side } else { 8. };
-        let right = chips.as_ref().map_or(wide - side, |c| chips_end - c.0);
+        let chips_end = wide - if numbers && bar.is_none() { far } else { 8. };
+        let right = chips.as_ref().map_or(wide - far, |c| chips_end - c.0);
         let more = row.after.as_ref().map_or(0., |a| a.0);
         let glow = (row.on && !row.not && !row.head).then(|| {
             let ink = if row.any { ca(0x3f8f88, 0.05) } else { ca(0xffc85a, 0.035) };
@@ -199,15 +208,16 @@ impl Panel {
             .children(glow.map(|g| div().absolute().top_0().left_0().child(g.draw_glow()))).child(text.draw());
         // What its words say on hover is the tiers too.
         let words = if all.is_some() { words } else { self.says(words, &row) };
+        let in_row = |left: f32, el: AnyElement| div().absolute().left(px(left)).top(px((words_high - line_high) / 2.)).h(px(line_high)).flex().items_center().child(el);
+        let lead = lead.and_then(|l| l.1).map(|el| in_row(8., el));
         let mut at = side;
-        let tags = tags.into_iter().map(|(w, tag)| { let left = at; at += w + 5.; div().absolute().left(px(left)).top(px((words_high - line_high) / 2.)).h(px(line_high)).flex().items_center().child(tag) }).collect::<Vec<_>>();
+        let tags = tags.into_iter().map(|(w, tag)| { let left = at; at += w + 5.; in_row(left, tag) }).collect::<Vec<_>>();
         let after = row.after.take().map(|(_, art)| div().absolute().left(px(x + text.w)).top(px(y)).child(art));
         let before = row.before.take().map(|(w, art)| div().absolute().left(px(x - w - 6.)).top(px((words_high - line_high) / 2.)).h(px(line_high)).flex().items_center().child(art));
-        let wing = row.wing.take().map(|w| self.out_of_item(1, w));
         // Its x is at the left then.
-        let x_left = chips.is_some();
-        let chips = chips.map(|(w, art)| div().absolute().left(px(chips_end - w)).top(px((words_high - line_high) / 2.)).child(art));
-        let mut line = line.child(words).children(chips).children(before).children(after).children(tags).children(wing);
+        let x_left = chips.is_some().then_some(if past > 0. { past } else { 6. });
+        let chips = chips.map(|(_, art)| div().absolute().right(px(wide - chips_end)).top(px((words_high - line_high) / 2.)).child(art));
+        let mut line = line.child(words).children(chips).children(before).children(after).children(lead).children(tags);
 
         let Some(id) = id else { return line.into_any_element() };
         // Where a press goes, unless a box or a handle of the other end is under the mouse.
@@ -217,7 +227,7 @@ impl Panel {
         // The x keeps well clear of the box and of the handle beside it, and lies under both: a press on a number never
         // takes the mod away.
         let away = 16. + if own_row || bare || row.nums.is_none() { 4. } else { EDGE + bw + 14. };
-        line = line.child(self.remove_mark(id, lit, if x_left { 6. } else { wide - away }, cx));
+        line = line.child(self.remove_mark(id, lit, x_left.unwrap_or(wide - away), cx));
         if let Some(all) = &all {
             // Of a scale it is the same bar, so nothing on it moves.
             let from = if scale { inset } else { EDGE + bw + 8. };
@@ -239,7 +249,7 @@ impl Panel {
                 if row.exact && end == End2::Max || lone && v.is_none() || !numbers && !lit && v.is_none() { continue }
                 let rides = own_row && (all.is_none() || scale);
                 let wide_box = if rides { ride } else { bw };
-                let mut from = if end == End2::Min { EDGE } else { wide - EDGE - bw };
+                let mut from = if end == End2::Min { if own_row { EDGE } else { first } } else { wide - EDGE - bw };
                 if let Some([a, b]) = ends.filter(|_| rides && scale && !row.exact) {
                     // Round what is asked for, so that tier shows between them.
                     from = EDGE - 1. + if end == End2::Min { track * a } else { ride + track * b };
@@ -409,51 +419,6 @@ impl Panel {
         true
     }
 
-    // ---- the tiers, out of the item's side: with Alt, or always ----
-
-    /// Where the item is. Before its first drawing it is where the window will be, so nothing moves after it.
-    fn item_stands(&self) -> Bounds<Pixels> { Some(self.tooltip.item_at.get()).filter(|b| b.size.width > px(0.)).unwrap_or_else(|| self.frame.at.get()) }
-    /// The side of the item with room beside the window. None: they stand in the lines, at the left.
-    fn wing(&self, w: &Window) -> Option<bool> {
-        let at = self.item_stands();
-        if at.size.width <= px(0.) { return None }
-        if at.left() >= px(WING + 4.) { Some(true) } else if w.viewport_size().width - at.right() >= px(WING + 4.) { Some(false) } else { None }
-    }
-    pub(crate) fn has_wing(&self, alt: bool, w: &Window) -> bool { self.says_tiers(alt) && self.wing(w).is_some() }
-    /// Draws this beside the item, as high as what it is put in.
-    pub(crate) fn out_of_item(&self, over: usize, el: AnyElement) -> impl IntoElement + use<> {
-        let (item, reach) = (self.tooltip.item_at.clone(), self.frame.reach());
-        canvas(move |b, w, cx| {
-            let at = item.get();
-            let left = at.left() >= px(WING + 4.);
-            let mut whole = div().relative().size_full().child(felt(&reach)).child(el).into_any_element();
-            whole.layout_as_root(size(px(WING), b.size.height).map(gpui::AvailableSpace::Definite), w, cx);
-            let x = if left { at.left() - px(WING) } else { at.right() };
-            let seen = w.content_mask().bounds;
-            let mask = ContentMask { bounds: Bounds::new(point(x, seen.top()), size(px(WING), seen.size.height)) };
-            w.defer_draw(whole, point(x, b.top()), over, Some(mask));
-        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()
-    }
-    /// With Alt it slides out from under the item's edge. Always there, it never moves.
-    fn slides_out(&self, id: impl Into<gpui::ElementId>, el: impl IntoElement) -> AnyElement {
-        if self.kit.player().tiers_always { return el.into_any_element() }
-        let how: fn() -> Moving = if self.item_stands().left() >= px(WING + 4.) { || out(WING) } else { || out(-WING) };
-        self.tooltip.motion.came(id, how, el)
-    }
-    /// The outline of the prefixes or the suffixes, out to their tiers.
-    pub(crate) fn wing_box(&self, ink: Rgba) -> impl IntoElement + use<> {
-        let left = self.item_stands().left() >= px(WING + 4.);
-        let edge = Rgba { a: 0.6, ..ink };
-        let el = div().size_full().bg(ca(0x0a0807, 0.96)).border_t_1().border_b_1().border_color(edge).map(|d| if left { d.border_l_1().rounded_l(px(4.)) } else { d.border_r_1().rounded_r(px(4.)) });
-        self.out_of_item(0, self.slides_out(gpui::SharedString::from(format!("wing {:?}", ink.r)), el))
-    }
-    /// A line's tier there.
-    pub(crate) fn wing_tier(&self, id: RowId, words: String, ink: Rgba, top: bool, alone: bool, cx: &mut Context<Self>) -> AnyElement {
-        let el = div().size_full().flex().items_center().justify_center().when(alone, |d| d.bg(ca(0x0a0807, 0.96)))
-            .child(self.on_tier(id, div().marked(("tip-tier", id.0 as usize)), cx).h(px(self.line_high())).w_full().flex().items_center().justify_center().gap(px(4.)).num(px(12.)).semibold().text_color(ink).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child(words).when(top, |d| d.child(div().size(px(4.)).rounded_full().bg(GOLD_HI))));
-        self.slides_out(("wing tier", id.0 as usize), el)
-    }
-
     // ---- the card of a tier ----
 
     /// What says a tier: the mouse on it brings the card, a click its number's box.
@@ -516,7 +481,6 @@ impl Panel {
 /// How a box is drawn: of a picked line, under the mouse, the one a press would move, as a handle itself.
 struct BoxLook { on: bool, lit: bool, half: bool, rides: bool, exact: bool, wide: f32, /** What a press on it asks for instead. */ under: Option<String> }
 
-fn out(by: f32) -> Moving { let takes = Duration::from_millis(170); Moving::new().slide(point(px(by), px(0.)), takes, woke_ui::parts::moves::ease).fade(0.2, 1., takes, gpui::evenly) }
 /// This item's roll: a small white arrow at the bar.
 fn mark() -> impl IntoElement {
     canvas(|_, _, _| (), move |b, _, w, _| {

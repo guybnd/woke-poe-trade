@@ -106,10 +106,6 @@ pub(crate) struct Tooltip {
     /// The box the wheel turns, and where the mouse was as it began: it slides away under it.
     pub wheel_on: Option<(LineId, End2, Point<Pixels>)>,
     pub box_wide: f32,
-    /// What Alt adds stands beside the item.
-    pub wide_out: bool,
-    /// Its prefixes and suffixes stand apart.
-    pub sided: bool,
     pub half: Option<End>,
     pub card: Option<Card>,
     /// The rarity last searched for: what its word says while any will do.
