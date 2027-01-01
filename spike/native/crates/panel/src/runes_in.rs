@@ -176,7 +176,7 @@ impl Panel {
         if !self.fills_sockets(ring) { return d }
         let runes = self.tooltip.runes.offer.as_ref().map(|o| &o.runes);
         let rune = runes.and_then(|r| r.picks().find(|p| p.0 == ring).map(|p| p.1.rune.clone()).or_else(|| r.rings(self.filled().n).contains(&ring).then(|| r.rune.clone())));
-        let help = format!("{}[[Click]] to search for {ring} or more\n[[Right-click]] to choose its rune", rune.map(|r| format!("Priced with {r}\n")).unwrap_or_default());
+        let help = format!("{}[[Click]] to search for {ring}+\n[[Right-click]] to change its rune", rune.map(|r| format!("Priced with {r}\n")).unwrap_or_default());
         let spots = self.tooltip.spots.clone();
         d.relative().child(canvas(move |b, _, _| { spots.borrow_mut().insert(Pop::Socket(ring), b); }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
             .tooltip(tip(help))
@@ -197,7 +197,7 @@ impl Panel {
             (runes_in::worth(&self.data, &with), c, self.makes(&rows))
         }).collect();
         rows.sort_by(|a, b| b.1.counts.cmp(&a.1.counts).then(b.0.total_cmp(&a.0)).then_with(|| a.1.rune.cmp(&b.1.rune)));
-        let back = if runes_in::holds_own(&self.data, &self.kit.tables, &self.item, used, &others, ring) { "Original rune" } else { "Empty socket" };
+        let back = if runes_in::holds_own(&self.data, &self.kit.tables, &self.item, used, &others, ring) { "Original Rune" } else { "Empty Socket" };
         self.tooltip.runes.list = Some(Rc::new(SocketList { ring, back, rows: rows.into_iter().map(|r| (r.1, r.2)).collect(), scroll: ScrollHandle::new() }));
         self.open_pop(Pop::Socket(ring), w, cx)
     }
@@ -243,7 +243,7 @@ impl Panel {
             .on_click(cx.listener(move |this, _, w, cx| { this.shut_pop(w, cx); this.pick_rune(ring, None, cx) })));
         let counted = list.rows.iter().take_while(|r| r.0.counts).count();
         let rows = list.rows.iter().enumerate().flat_map(|(i, (rune, makes))| {
-            let title = if i == 0 && counted > 0 { Some(head("Modifies base stats")) } else if i == counted { Some(head("Adds modifiers")) } else { None };
+            let title = if i == 0 && counted > 0 { Some(head("Modifies Base Stats")) } else if i == counted { Some(head("Adds Modifiers")) } else { None };
             let name = rune.rune.clone();
             let one = self.names_item(row(("socket-rune", i), now.as_ref() == Some(&rune.rune)), rune.rune.clone())
                 .child(div().flex_none().child(item_picture(&rune.icon, 22.)))
@@ -309,11 +309,11 @@ impl Panel {
         let many = of.iter().map(|(rune, n)| format!("{n} {rune}{}", if *n == 1 { "" } else { "s" })).collect::<Vec<_>>().join(" and ");
         let them = if of.iter().map(|o| o.1).sum::<u32>() == 1 { "it" } else { "them" };
         let some = runes.steps.len() > 1 || !self.filled().picks.is_empty();
-        let held = if !counted.is_empty() { "" } else if runes.replaces(n) { " in place of its own" } else { " in the empty sockets" };
-        let held = runes.more_sockets(n).map_or(held.into(), |s| format!("{held}, as if it had {s} sockets"));
-        let help = if lit { format!("{label} with {many}{held}. Without {them} it is {}.\n[[Click]] to take {} out", none.trunc(), if runes.picks().count() > counted.len() { "all runes you added" } else { them }) }
-            else { format!("{label} with {many}{held}\n[[Click]] to price it like that") };
-        let help = if some { format!("{help}\n[[Scroll]] for fewer or more") } else { help };
+        let held = if !counted.is_empty() { "" } else if runes.replaces(n) { " in place of its own" } else { "" };
+        let held = runes.more_sockets(n).map_or(held.into(), |s| format!("{held} in {s} sockets"));
+        let help = if lit { format!("{label} with {many}{held}. Without {them}: {}\n[[Click]] to remove {}", none.trunc(), if runes.picks().count() > counted.len() { "all added runes" } else { them }) }
+            else { format!("{label} with {many}{held}\n[[Click]] to add {them}") };
+        let help = if some { format!("{help}\n[[Scroll]] to change how many") } else { help };
         let icon = if n == 0 { runes.picks().find(|p| p.1.counts).map_or(runes.icon.as_str(), |p| p.1.icon.as_str()) } else { runes.icon.as_str() };
         let chip = div().marked(gpui::SharedString::from(format!("runes-in-{key}"))).relative().flex().flex_none().items_center().gap(px(3.)).h(px(18.)).w(px(wide)).px(px(5.)).rounded(px(2.)).border_1().border_color(edge).bg(if lit { c(0x2a1f0c) } else { c(0x0a0806) })
             .num(px(SIZE)).semibold().line_height(px(16.)).text_color(ink).whitespace_nowrap().cursor_pointer().hover(|s| s.border_color(FRAME_LIT))

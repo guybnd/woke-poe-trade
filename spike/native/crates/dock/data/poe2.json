@@ -705,7 +705,7 @@
    "wmType": "price-check",
    "topic": "Prices & search",
    "name": "Price check",
-   "note": "New: right-click a socket to price the item with another rune in it; the iron runes button goes by the sockets you ask for",
+   "note": "New: right-click a socket to change its rune; Rune Preview uses the sockets you search for",
    "show": false
   },
   {
