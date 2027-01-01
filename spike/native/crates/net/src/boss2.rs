@@ -78,7 +78,7 @@ pub struct Fight {
     pub drops: BTreeMap<String, Chance>,
     #[serde(default)]
     pub gems: BTreeMap<String, Chance>,
-    /// What else a drop needs, or which of a place's bosses has it: "Only on a run with The Last Flame."
+    /// What else a drop needs, or which of a place's bosses has it: "Only with The Last Flame."
     #[serde(default)]
     how: BTreeMap<String, String>,
 }
@@ -239,7 +239,7 @@ mod tests {
         let things = fights().iter().flat_map(|f| f.drops.keys().chain(f.entry.iter().flatten().map(|e| &e.name)));
         let odd: Vec<&str> = things.map(String::as_str).filter(|n| !known(n, &[Namespace::Item, Namespace::Unique])).chain(gems().iter().map(|g| g.name).filter(|n| !known(n, &[Namespace::Gem]))).collect();
         assert!(odd.is_empty(), "{odd:?}");
-        assert_eq!((fights().len(), gems().len()), (35, 86));
+        assert_eq!((fights().len(), gems().len()), (35, 88));
     }
     #[test]
     fn where_a_lineage_gem_drops_and_what_raises_it() {

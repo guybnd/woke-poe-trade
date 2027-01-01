@@ -1,7 +1,7 @@
 //! Who drops what, and the keystones conquerors give. PoE 1's.
 
 /// Uniques only one boss drops that the drop groups don't list, by poedb or the wiki's item pages (1 Jan 2027).
-pub const BOSS_DROPS: [(&str, &[&str]); 30] = [
+pub const BOSS_DROPS: [(&str, &[&str]); 28] = [
     ("Aul, the Crystal King", &["Ahkeli's Meadow", "Aul's Uprising", "Crown of the Tyrant", "Putembo's Mountain", "Uzaza's Valley"]),
     ("Kurgal, the Blackblooded", &["Ahkeli's Valley", "Command of the Pit", "Hale Negator", "Putembo's Meadow", "Uzaza's Mountain"]),
     ("Ahuatotli, the Blind", &["Ahkeli's Mountain", "Cerberus Limb", "Doryani's Machinarium", "Putembo's Valley", "Uzaza's Meadow", "Curiosity"]),
@@ -27,11 +27,9 @@ pub const BOSS_DROPS: [(&str, &[&str]); 30] = [
     ("Farrul, First of the Plains", &["Farrul's Bite", "Farrul's Chase", "Farrul's Fur", "Farrul's Pounce"]),
     ("Fenumus, First of the Night", &["Fenumus' Shroud", "Fenumus' Spinnerets", "Fenumus' Toxins", "Fenumus' Weave"]),
     ("Saqawal, First of the Sky", &["Saqawal's Flock", "Saqawal's Nest", "Saqawal's Talons", "Saqawal's Winds"]),
-    ("Lycia, Herald of the Scourge", &["The Blood of Innocence", "The Chains of Castigation", "The Original Scripture", "The Power and the Promise", "The Second Sacrament", "The Broken Censer", "The First Crest", "The Gilded Chalice", "The Hour of Divinity", "The Night Lamp", "Unholy Accomplice"]),
-    ("Uber Uber Elder", &["Call of the Void", "Curio of Decay", "Impresence", "Soul Ascension", "Sublime Vision", "The Devourer of Minds", "The Eternity Shroud", "Voidforge"]),
+    ("Lycia, Herald of the Scourge", &["The Blood of Innocence", "The Chains of Castigation", "The Original Scripture", "The Power and the Promise", "The Second Sacrament", "The Broken Censer", "The First Crest", "The Gilded Chalice", "The Hour of Divinity", "The Night Lamp"]),
     ("Uber Hillock", &["Oni-Goroshi"]),
     ("a Delirium Boss", &["Calamitous Visions", "Kitava's Teachings", "Natural Affinity", "One With Nothing", "The Front Line", "The Interrogation", "The Siege"]),
-    ("It That Was Tul and Esh", &["Choir of the Storm", "Esh's Mirror", "Esh's Visage", "Hand of Thought and Motion", "Hand of Wisdom and Action", "Presence of Chayula", "Severed in Sleep", "Skin of the Lords", "Skin of the Loyal", "The Anticipation", "The Blue Dream", "The Blue Nightmare", "The Formless Flame", "The Formless Inferno", "The Green Dream", "The Green Nightmare", "The Halcyon", "The Infinite Pursuit", "The Pandemonius", "The Perfect Form", "The Red Dream", "The Red Nightmare", "The Red Trail", "The Snowblind Grace", "The Surrender", "Tulborn", "Tulfall", "United in Dream", "Uul-Netol's Embrace", "Uul-Netol's Kiss", "Voice of the Storm", "Xoph's Blood", "Xoph's Heart", "Xoph's Inception", "Xoph's Nurture"]),
 ];
 
 pub struct Conqueror {

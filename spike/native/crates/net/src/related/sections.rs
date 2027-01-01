@@ -752,7 +752,14 @@ impl Ask<'_> {
         extras.extend(self.emblems());
         let sources = id.as_deref().map_or(vec![], |id| self.sources(id, cards.is_some(), &in_recipes));
         extras.extend(cards);
-        if sources.is_empty() { extras.extend(self.boss()) } else { extras.extend(sources) }
+        if !sources.is_empty() { extras.extend(sources) } else if let Some(mut boss) = self.boss() {
+            // Nothing stands in both: a group the boss's drops cover goes, and the boss leaves out what other groups list.
+            let falls: HashSet<&str> = boss.rows.iter().map(|r| r.info.name.as_str()).collect();
+            others.retain(|s| s.key != "related" || s.sum.is_some() || !s.rows.iter().all(|r| falls.contains(r.info.name.as_str())));
+            let listed = names(&others);
+            boss.rows.retain(|r| r.own || !listed.contains(&r.info.name));
+            extras.push(boss);
+        }
         // A Nightmare Map's vaults are in its map check's Worth running.
         if own.ref_name != "Nightmare Map" || !self.has_vaults {
             // A vault doesn't repeat what the item's own group lists.
@@ -993,7 +1000,7 @@ mod tests {
         assert_eq!((d.rows.len(), d.rows[0].from.unwrap().raises().len(), d.totals.len()), (4, 2, 0));
     }
 
-    /// Every unique a boss drops, in both games: its section has it, and something else beside it unless the boss has one only.
+    /// Every unique a boss drops, in both games.
     #[test]
     fn a_boss_unique_shows_its_boss_and_what_else_falls_there() {
         let s = shop(Game::Poe2, &[("Currency", "Divine Orb", None, 200.0), ("Currency", "Exalted Orb", None, 2.0), ("UniqueAccessories", "Reins of the Lord", Some("Scarlet Pendant"), 40.0), ("UniqueWeapons", "Penance", None, 900.0)]);
@@ -1003,7 +1010,7 @@ mod tests {
         assert_eq!((d.rows.len(), d.totals.len()), (11, 0));
         let l = s.list(&s.item(Namespace::Unique, "Temporalis"));
         let own = section(&l, "Drops from Zarokh, the Eternal").rows.iter().find(|r| r.own).unwrap();
-        assert_eq!((own.tag.as_deref(), own.tag_tip.as_deref()), (Some("?"), Some("Only on a run with The Last Flame, at level 80 or higher.")));
+        assert_eq!((own.tag.as_deref(), own.tag_tip.as_deref()), (Some("?"), Some("Only with The Last Flame, level 80+.")));
         for (f, n) in boss2::fights().iter().flat_map(|f| f.drops.keys().map(move |n| (f, n))) {
             if s.data.items_by_ref(Namespace::Unique, n).is_none_or(|l| l.is_empty()) { continue }
             let l = s.list(&s.item(Namespace::Unique, n));
@@ -1015,6 +1022,11 @@ mod tests {
             let l = s.list(&s.item(Namespace::Unique, n));
             assert!(l.sections.iter().any(|x| x.key.starts_with("from:") || x.key == "boss" && x.shown_rows(false).iter().any(|r| r.own)), "{n} of {boss}");
         }
+        let l = s.list(&s.item(Namespace::Unique, "Craiceann's Chitin"));
+        assert!(section(&l, "Drops from Craiceann, First of the Deep").rows.len() == 4 && !titles(&l).iter().any(|t| t.starts_with("Related to")));
+        let l = s.list(&s.item(Namespace::Unique, "The Original Scripture"));
+        let rows: Vec<&str> = l.sections.iter().flat_map(|x| &x.rows).filter(|r| !r.own).map(|r| r.info.ref_name.as_str()).collect();
+        assert_eq!(rows.len(), rows.iter().collect::<HashSet<_>>().len(), "{rows:?}");
     }
 
     #[test]
