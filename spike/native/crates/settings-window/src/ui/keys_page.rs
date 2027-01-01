@@ -18,7 +18,6 @@ use woke_ui::parts::states::{chip_button, empty_with, no_match, sign};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::tip;
 
-/// What it's called on its tool's card: without the tool's name before it.
 /// How a key is called on its card, and its sign. Its whole name is what the search looks through.
 const NAMES: &[(&str, &str, char)] = &[
     ("Show / hide the overlay", "Show or Hide", '\u{f06e}'), ("Hide all toolkit panels", "Hide All Windows", '\u{f070}'),
@@ -39,7 +38,7 @@ const NAMES: &[(&str, &str, char)] = &[
     ("Trade: busy reply", "Busy Reply", '\u{f017}'), ("Trade: next step for the top offer", "Next Step", '\u{f061}'), ("Trade: skip to the next offer", "Skip Offer", '\u{f051}'),
 ];
 fn named(k: &Key) -> Option<&'static (&'static str, &'static str, char)> { NAMES.iter().find(|n| n.0 == k.label) }
-fn short(k: &Key) -> String {
+pub(super) fn short(k: &Key) -> String {
     if let Some(n) = named(k) { return n.1.into() }
     let first = |s: &str| s.split(' ').next().unwrap_or("").trim_end_matches('s').to_lowercase();
     match k.label.split_once(": ") { Some((of, rest)) if first(of) == first(&k.group) => woke_base::text::capital(rest), _ => k.label.clone() }
@@ -67,11 +66,13 @@ impl SettingsWindow {
             // Those of a module that's off stand under words that say so.
             None => Some(if wrong { said.wrong } else if k.off && list { String::new() } else { said.note }).filter(|t| !t.is_empty()).map(|text| div().relative().text_right().body(XS).text_color(if wrong { DOWN } else { DIM }).children(word(|| text.clone())).child(text)),
         };
-        let set = { let (cell, at, label, fold) = (cell.clone(), k.at.clone(), label.clone(), SharedString::from(format!("keys-{}", k.group))); told(cx, move |this, v: Option<String>, _, cx| {
+        let set = { let (cell, at, label) = (cell.clone(), k.at.clone(), label.clone()); told(cx, move |this, v: Option<String>, _, cx| {
             // On the page of all keys it goes to those that are set, or to the rest: it's shown where it is then.
-            if v.is_none() { this.open.insert(fold.clone()); }
             this.put(&cell, &at, v.clone().map_or(Value::Null, Value::from), label.clone(), false, cx);
-            if v.is_some() && this.page == "hotkeys" { this.show(&label, cx) }
+            if this.page == "hotkeys" {
+                this.show(&label, cx);
+                if let Some(t) = &mut this.target { t.key = Some(v) }
+            }
         }) };
         let hold = k.hold.clone().map(|at| {
             let (now, cell, label) = (see.get(&at), cell.clone(), label.clone());
@@ -84,7 +85,7 @@ impl SettingsWindow {
         let now = k.now(see);
         let help = k.help(self.poe2);
         let sign = self.signs.then(|| rows::signed(div().children(sign_of(k).map(|s| icon(s, px(12.)).text_color(c(0xb08d4c))))));
-        let name = div().id(SharedString::from(format!("name-{}", k.id))).relative().flex().flex_none().max_w_full().items_center().gap(px(8.)).text_size(LG).line_height(gpui::relative(1.33)).text_color(if k.off { DIM } else { FG }).children(word(|| k.label.clone())).children(sign).child(div().min_w_0().child(short(k)));
+        let name = div().id(SharedString::from(format!("name-{}", k.id))).relative().flex().flex_none().max_w_full().items_center().gap(px(8.)).text_size(LG).line_height(gpui::relative(1.33)).text_color(if k.off { DIM } else { FG }).children(word(|| k.label.clone())).children(sign).child(div().min_w_0().child(if self.whole_names { k.label.clone() } else { short(k) }));
         let name = if help.is_empty() { name } else { name.hover(|s| s.text_color(GOLD_HI)).child(div().placed(SharedString::from(format!("help-{}", k.id))).absolute().inset_0().tooltip(woke_ui::widgets::help_tip(help.to_string()))) };
         rows::frame(self, &cell, &k.label, changed, false, false).flex_col().py(px(3.)).when(wrong && list, |d| d.bg(tint(DOWN, 0.1))).children(word(|| format!("= {}", k.whole(see).unwrap_or_default()))).child(
             div().flex().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).w_full().child(name)
@@ -94,18 +95,27 @@ impl SettingsWindow {
     }
     /// The keys of a tool, in a card under its name. `rest`: those of it without one, behind a line.
     fn key_card(&mut self, name: &str, of: &[&Key], rest: &[&Key], taken: &Taken, see: &See, w: &mut Window, cx: &mut Context<Self>) -> Piece {
-        let page = of.iter().chain(rest).find_map(|k| k.page).filter(|_| name != "Clashes").and_then(|p| self.info(p));
+        let page = of.iter().chain(rest).find_map(|k| k.page).filter(|_| name != "Clashes").filter(|p| *p != "hotkeys").and_then(|p| self.info(p));
         let sign = match page { Some(p) => super::art(&p.icon, 17., false), None => icon(if name == "Clashes" { '\u{f071}' } else { '\u{f2d0}' }, px(12.)).text_color(ACCENT).into_any_element() };
-        let title = rows::card_title(Some(sign), name.to_string()).when_some(page, |d, p| d.child(div().flex_1()).child(icon_button(SharedString::from(format!("open-{}", p.id)), '\u{f013}', format!("{} Settings", p.name)).on_click(cx.listener(|this, _, _, cx| this.turn_to(&p.id, cx)))));
+        let title = rows::card_title(Some(sign), name.to_string()).when_some(page, |d, p| d.child(div().flex_1()).child(icon_button(SharedString::from(format!("open-{name}")), '\u{f013}', format!("{} Settings", p.name)).on_click(cx.listener(|this, _, _, cx| this.turn_to(&p.id, cx)))));
         let fold = SharedString::from(format!("keys-{name}"));
         let open = self.open.contains(&fold);
         self.signs = of.iter().chain(rest).all(|k| sign_of(k).is_some());
+        // Those of many tools together: a short name wouldn't say whose it is.
+        self.whole_names = name == "Clashes";
         let shown: Vec<&Key> = of.iter().chain(rest.iter().filter(|_| open)).copied().collect();
         let tall = 1.6 + shown.len() as f32 + if rest.is_empty() { 0. } else { 1. };
         let rows: Vec<AnyElement> = shown.into_iter().map(|k| self.key_row(k, taken, see, true, w, cx)).collect();
-        self.signs = false;
+        (self.signs, self.whole_names) = (false, false);
         let more = (!rest.is_empty()).then(|| self.fold_line(fold, if open { "Hide unset hotkeys".into() } else { format!("{} more without a hotkey", rest.len()) }, open, cx));
         Piece::Card(rows::card().child(title).children(rows).children(more).into_any_element(), tall)
+    }
+    /// The row looked for is a key's: only the one with that very name is it. One just set is brought in again once it's saved, in its new place.
+    fn key_looked_for(&mut self, all: &[Key], see: &See) {
+        let Some(t) = &mut self.target else { return };
+        let Some(k) = all.iter().find(|k| k.label.to_lowercase() == t.label) else { return };
+        t.exact = true;
+        if t.key.as_ref().is_some_and(|v| k.now(see) == *v) { (t.key, t.there) = (None, false) }
     }
     /// A line that shows more, or less.
     fn fold_line(&self, key: SharedString, says: String, open: bool, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -131,6 +141,7 @@ impl SettingsWindow {
         let taken = Taken::new(&all, &see);
         let mine: Vec<&Key> = all.iter().filter(|k| k.page == Some(page)).collect();
         if mine.is_empty() { return None }
+        self.key_looked_for(&all, &see);
         self.signs = mine.iter().all(|k| sign_of(k).is_some());
         let tall = 1.6 + mine.len() as f32;
         let rows: Vec<AnyElement> = mine.into_iter().map(|k| self.key_row(k, &taken, &see, false, w, cx)).collect();
@@ -141,6 +152,7 @@ impl SettingsWindow {
     pub(super) fn all_keys(&mut self, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Vec<Piece> {
         let see = See { docs, tool: None, poe2: self.poe2 };
         let all = all_keys(&see, docs.app["stashReader"] == true);
+        self.key_looked_for(&all, &see);
         let taken = Taken::new(&all, &see);
         let problems = taken.count(&all, &see);
         let typed = self.key_field.read(cx).text().trim().to_string();

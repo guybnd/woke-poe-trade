@@ -202,6 +202,11 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.settle();
     p.r.shot("search-went");
     assert!(p.r.find("hit-0").is_none(), "the search is over once a row is picked");
+    // A key by the name on its card.
+    p.r.key("ctrl-f");
+    p.typed("open wiki");
+    p.r.wait("hit-0");
+    assert!(p.r.back(ID), "Escape empties the search");
     p.r.key("ctrl-f");
     p.typed("zzzz");
     p.r.shot("search-none");
@@ -232,6 +237,15 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.key("ctrl-z");
     p.r.key("ctrl-z");
     p.until("both keys back", |v| *v == *first);
+    // A tool's only key, taken off: its row stays in sight.
+    let craft: &'static str = format!("box-{}-hotkey", first["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == "woke-craft").unwrap()["wmId"]).leak();
+    p.r.click(craft);
+    p.r.key("backspace");
+    p.until("no Craft key", |v| *v != *first);
+    p.r.wait(craft);
+    p.r.shot("hotkey-off");
+    p.r.key("ctrl-z");
+    p.until("the Craft key back", |v| *v == *first);
 
     // A choice of a tool, while the tool's own window writes something else.
     let of = |v: &Value, kind: &str| v["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == kind).unwrap().clone();

@@ -103,7 +103,7 @@ impl Choices {
             stock_filter: or("activateStockFilter", false),
             stat_range: check["searchStatRange"].as_f64().unwrap_or(10.),
             start: match check["wokeRareAutoTick"].as_str() { Some("off") => Start::Nothing, Some("wanted") => Start::Best, _ => Start::Obvious },
-            most: check["wokeBestMods"].as_u64().map(|n| n as usize).filter(|n| MOST_OF.contains(n)).unwrap_or(MOST),
+            most: check["wokeBestMods"].as_f64().map(|n| n.round() as usize).filter(|n| MOST_OF.contains(n)).unwrap_or(MOST),
             obvious: {
                 let mut o = Obvious::default();
                 if let Some(t) = check["wokeObviousTier"].as_f64().filter(|t| [1., 2., 3.].contains(t)) { o.tier = t }

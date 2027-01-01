@@ -41,7 +41,7 @@ const FLASH: Duration = Duration::from_millis(1800);
 /// One change, to take back.
 struct Step { doc: Doc, label: SharedString, /** The row, for what flows. */ key: Option<SharedString>, before: Arc<Value>, after: Arc<Value>, at: Instant }
 /// A row, or the heading of a part, to scroll to and light up.
-struct Target { label: String, /** A heading, not a row. */ heading: bool, spot: Spot, until: Instant, there: bool, /** Drawn already in this draw: only the first is it. */ met: bool }
+struct Target { label: String, /** A heading, not a row. */ heading: bool, spot: Spot, until: Instant, there: bool, /** Drawn already in this draw: only the first is it. */ met: bool, /** Only a row with these very words. */ exact: bool, /** What a key was just set to, until it's saved. */ key: Option<Option<String>> }
 /// What is brought into sight: the row looked for, the page in the list, or the one lit among those found.
 #[derive(Clone, Copy, PartialEq)]
 enum Of { Row, Page, Hit }
@@ -120,6 +120,8 @@ pub struct SettingsWindow {
     /// Rows stand in a card that shares the width with another; and some have a sign, so that all names start behind one.
     narrow: bool,
     signs: bool,
+    /// Keys by their whole names, in a card with those of many tools.
+    whole_names: bool,
     /// "Report an issue", with what was typed in it; and whether its pop-up is up.
     report: Option<report::Report>,
     reporting: bool,
@@ -162,7 +164,7 @@ impl SettingsWindow {
         let poe2 = at.poe2;
         SettingsWindow {
             at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, lit_seek: None, scroll: ScrollHandle::new(), list: ScrollHandle::new(), seek: None, undo: vec![], saved: None, target: None, made: HashMap::new(),
-            open: HashSet::new(), sure: None, picking: None, paths: HashSet::new(), tab: None, tab_list: ScrollHandle::new(), in_tab: false, key_field, clashes: false, knocks: vec![], shown: false, fresh: false, added: false, told, poe2, in_setup: false, slim: false, narrow: false, signs: false, sums: false, report: None, reporting: false,
+            open: HashSet::new(), sure: None, picking: None, paths: HashSet::new(), tab: None, tab_list: ScrollHandle::new(), in_tab: false, key_field, clashes: false, knocks: vec![], shown: false, fresh: false, added: false, told, poe2, in_setup: false, slim: false, narrow: false, signs: false, whole_names: false, sums: false, report: None, reporting: false,
         }
     }
     /// Everything as it is now. Read on every draw: the window holds no copy.
@@ -312,14 +314,14 @@ impl SettingsWindow {
         if let Some((_, _, _, Some(tab))) = &best { self.tab = Some(tab.clone()) }
         self.in_tab = false;
         if let Some((how @ 1.., name, fold, _)) = best { (needle, heading) = (name, how == 2); self.open.extend(fold) }
-        self.target = Some(Target { label: needle, heading, spot: Spot::default(), until: Instant::now() + FLASH, there: false, met: false });
+        self.target = Some(Target { label: needle, heading, spot: Spot::default(), until: Instant::now() + FLASH, there: false, met: false, exact: false, key: None });
         cx.spawn(async move |this, cx| { cx.background_executor().timer(FLASH).await; let _ = this.update(cx, |this, cx| { if this.target.as_ref().is_some_and(|t| t.until <= Instant::now()) { this.target = None } cx.notify() }); }).detach();
         cx.notify();
     }
     /// Whether these words are the row looked for; its place is taken then.
     fn is_target(&mut self, label: &str) -> Option<Spot> { self.met(label, false) }
     fn met(&mut self, label: &str, heading: bool) -> Option<Spot> {
-        let t = self.target.as_mut().filter(|t| !t.met && t.heading == heading && label.to_lowercase().contains(&t.label))?;
+        let t = self.target.as_mut().filter(|t| !t.met && t.heading == heading && if t.exact { label.to_lowercase() == t.label } else { label.to_lowercase().contains(&t.label) })?;
         t.met = true;
         Some(t.spot.clone())
     }

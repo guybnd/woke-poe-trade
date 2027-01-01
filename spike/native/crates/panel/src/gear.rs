@@ -122,7 +122,7 @@ impl Panel {
         let display = div().flex().items_center().gap(px(4.)).children(shown).child(count).into_any_element();
         body.child(setting("start-on", Sign::Of('\u{f14a}'), "Rare Mods", "Mods selected on a rare\nBest: the most wanted, up to your number", self.start_parts("start-on", cx)))
             .when(p.start == Start::Obvious, |d| d
-                .child(setting("tier", Sign::Of('\u{f012}'), "Minimum Tier", "T2: only T1 and T2 mods are selected", self.gear_of("tier", vec![tier("T1", 1.), tier("T2", 2.), tier("T3", 3.)], cx)))
+                .child(setting("tier", Sign::Of('\u{f012}'), "Minimum Tier", "T2: only T1 and T2 mods are selected\nElemental resistances and weapon DPS: any roll", self.gear_of("tier", vec![tier("T1", 1.), tier("T2", 2.), tier("T3", 3.)], cx)))
                 .child(div().flex().flex_wrap().gap(px(4.)).pt(px(4.)).pb(px(6.)).children(kinds)))
             .child(line())
             .child(setting("range", Sign::Of('\u{f1de}'), "Minimum Roll", "If your roll is 100:\nExact: 100+\n10%: 90+\n20%: 80+\nTier: its tier or better\nNever goes below its tier", self.gear_of("range", vec![range("Exact", 0.), range("10%", 10.), range("20%", 20.), range("Tier", 100.)], cx)))
@@ -130,7 +130,7 @@ impl Panel {
             .child(self.gear_turn("merchant-start", Sign::Of('\u{f54e}'), "Merchant Only", "", p.merchant_only, Pick::MerchantOnly(!p.merchant_only), cx).mb(px(4.)))
             .child(self.gear_fold(Fold::Special, Sign::Art(picture("app-icons/fracturing-orb.png", 17.)), "Fractured, Corrupted", div().child(special).into_any_element(), |cx| vec![
                 setting("fractured-start", Sign::Art(picture("app-icons/fracturing-orb.png", 17.)), "Fractured Mods", "Good: only mods people want on this gear", self.gear_of("fractured-start", vec![fractured("Good", Fractured::Good), fractured("Always", Fractured::Always), fractured("Never", Fractured::Never)], cx)),
-                setting("state", orb("Vaal Orb", '\u{f06a}'), "Corruption", if poe2 { "Match hides corrupted items, unless yours is corrupted\nA sanctified item finds only sanctified ones" } else { "Match hides corrupted items, unless yours is corrupted" }, self.gear_of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Match", p.like_mine, Pick::LikeMine(true))], cx)),
+                setting("state", orb("Vaal Orb", '\u{f06a}'), "Corruption", if poe2 { "Match hides corrupted items, unless yours is corrupted\nUncorrupted jewels: always Any\nA sanctified item finds only sanctified ones" } else { "Match hides corrupted items, unless yours is corrupted\nUncorrupted jewels: always Any" }, self.gear_of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Match", p.like_mine, Pick::LikeMine(true))], cx)),
             ], cx))
             .child(self.gear_fold(Fold::When, Sign::Of('\u{f0e7}'), "Search", plain(when), |cx| vec![
                 self.gear_turn("search-again", Sign::Of('\u{f021}'), "Auto Search", "Searches again after each change\nOff: press Search or [[Enter]]", p.search_again, Pick::SearchAgain(!p.search_again), cx),
@@ -141,7 +141,7 @@ impl Panel {
                 if tooltip {
                     rows.push(self.gear_turn("show-tiers", Sign::Of('\u{f012}'), "Mod Tiers", "Shown beside each mod\nOff: only while you hold [[Alt]]", p.tiers_always, Pick::TiersAlways(!p.tiers_always), cx));
                     rows.push(self.gear_turn("roll-percent", Sign::Art(picture(&coin_art("Divine"), 17.)), "Roll Quality", "How good the DPS and defence rolls are\n100%: perfect roll", p.roll_percent, Pick::RollPercent(!p.roll_percent), cx));
-                    if poe2 { rows.push(setting("runes-added", orb("Iron Rune", '\u{f005}'), "Rune Preview", "Shows DPS and defences with iron runes in the sockets", switch("runes-added", p.runes_added).debug_selector(|| "runes-added".into())).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.show_or_not(super::runes_in::Shown::Runes, !p.runes_added, cx)))) }
+                    if poe2 { rows.push(setting("runes-added", orb("Iron Rune", '\u{f005}'), "Rune Preview", "A button beside DPS and defences: what they would be with iron runes in the sockets", switch("runes-added", p.runes_added).debug_selector(|| "runes-added".into())).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.show_or_not(super::runes_in::Shown::Runes, !p.runes_added, cx)))) }
                 }
                 rows.push(self.gear_turn("travel-shuts", Sign::Of('\u{f015}'), "Close on Travel", "Closes the price check when you travel to a hideout", p.travel_shuts, Pick::TravelShuts(!p.travel_shuts), cx));
                 rows
