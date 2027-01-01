@@ -26,6 +26,10 @@ fn draw() {
         // The two are of different leagues: a Vaal Orb as dear as in the essences' own.
         let exalt = rows.iter().find(|r| r.name == "Exalted Orb").map(|r| r.chaos);
         for r in rows.iter_mut().filter(|r| r.name == "Vaal Orb") { r.chaos = 3.9 * exalt.unwrap() }
+        // Made-up prices for a boss's drops, in exalts.
+        if *t == "Currency" && let Some(like) = rows.first().cloned() {
+            rows.extend([("Medved's Crest of the Circle", 0.2), ("Verisium", 0.03), ("Vestige of Darkness", 2.)].map(|(name, ex)| { let mut r = like.clone(); (r.name, r.chaos) = (name.into(), ex * exalt.unwrap()); r }));
+        }
         poe2::dense_block(t, &rows, |_| vec![], false)
     }).collect();
     let book = Arc::new(PriceBook::read(format!("{{\"currencyOverviews\":[{}],\"itemOverviews\":[]}}", blocks.join(",")), "Standard", true, 1.).unwrap());
