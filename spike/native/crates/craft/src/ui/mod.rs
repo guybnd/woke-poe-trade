@@ -410,7 +410,7 @@ impl CraftWindow {
         let right = div().flex().flex_col().flex_1().min_h_0().min_w(px(MAIN_LEAST)).child(main);
         div().flex().flex_col().flex_auto().h(px(4000.)).min_h_0().gap(px(8.)).pl(px(8.)).pr(px(10.)).py(px(8.))
             .child(setup::strip(self, u, w, cx))
-            .child(div().flex().flex_1().min_h_0().child(picked::rail(u, w.viewport_size().height - px(24.))).child(div().w(px(12.)).flex_none()).child(left).child(self.split(u)).child(right))
+            .child(div().flex().flex_1().min_h_0().child(picked::rail(u, w.viewport_size().height - px(24.), cx)).child(div().w(px(12.)).flex_none()).child(left).child(self.split(u)).child(right))
             .into_any_element()
     }
     /// What the mouse holds is the mouse itself, once its picture is in: nothing is drawn as it moves. Until

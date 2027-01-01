@@ -1,6 +1,6 @@
 //! The left column but for the card: the currencies, the steps, what is in hand (CraftPicked.vue),
 //! the Well of Souls, the Reforging Bench and the log.
-use super::{U, essences};
+use super::{CraftWindow, U, essences};
 use super::bits::*;
 use crate::actions::{Group, Op};
 use crate::bench::{Grade, Orb};
@@ -11,7 +11,7 @@ use crate::Str;
 use crate::item::Mark;
 use crate::pool::Gen;
 use crate::text::s;
-use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, Pixels, ScrollHandle, ScrollEvent, SharedString, Window, anchored, deferred, div, prelude::*, px, relative};
+use gpui::{Animation, AnimationExt as _, AnyElement, App, Context, Div, Pixels, ScrollHandle, ScrollEvent, SharedString, Window, anchored, deferred, div, prelude::*, px, relative};
 use std::time::Duration;
 use woke_ui::look::{tall, wide};
 use woke_ui::parts::bits::{icon_button, info};
@@ -63,7 +63,7 @@ fn beside(u: &U, id: &Str, list: AnyElement) -> AnyElement {
 fn corner(mark: SharedString) -> Div { div().absolute().right(px(1.)).bottom(px(1.)).min_w(px(13.)).px(px(2.)).text_center().label(XS).line_height(px(12.)).text_color(GOLD_HI).bg(ca(0x0a0805, 0.88)).border_1().border_color(FRAME).rounded(px(2.)).child(mark) }
 
 /// The currencies this item takes. The wheel over one goes through those under it.
-pub fn rail(u: &U, tallest: Pixels) -> AnyElement {
+pub fn rail(u: &U, tallest: Pixels, cx: &Context<CraftWindow>) -> AnyElement {
     let b = &u.b;
     let gap = || div().flex_none().h(px(1.)).mx(px(6.)).my(px(3.)).bg(FRAME);
     let orb = |id: SharedString, on: bool| div().placed(id).relative().flex().flex_none().items_center().justify_center().size(px(42.)).border_1().rounded(px(2.)).cursor_pointer().reach()
@@ -95,7 +95,7 @@ pub fn rail(u: &U, tallest: Pixels) -> AnyElement {
         out.push(orb("orb-essences".into(), on).on_hover(u.menu(&id, false)).child(pic(&b.essence_icon, 34., '\u{f0c3}'))
             .when(!mark.is_empty(), |d| d.child(corner(mark.into())))
             .child(div().absolute().right(px(2.)).top(px(2.)).text_color(GOLD_FADE).child(super::bits::more()))
-            .when(open, |d| d.child(beside(u, &id, essences::menu(u, tallest))))
+            .when(open, |d| d.child(beside(u, &id, essences::menu(u, tallest, cx))))
             // The last one picked, as the others do. Before there is one, the list. By keyboard there is no hover: the list again.
             .on_click(move |e, w, cx| match &pick { Some(pick) if !e.is_keyboard() => pick(e, w, cx), _ => { show(e, w, cx); if e.is_keyboard() { let list = list.clone(); w.defer(cx, move |w, cx| w.focus(&list, cx)) } } })
             .when(last.is_some(), |d| d.on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch(("grade", essences::ICON), e, cx) { tell(Do::Rank(up)) }))

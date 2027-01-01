@@ -432,6 +432,7 @@ fn corrupting_poe2() {
 #[test]
 fn a_rank_on_the_other_side() {
     let mut d = Desk::new(true, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
     let base = d.until("bases", |s| s.bases.is_some()).bases.as_ref().unwrap().all.iter().find(|b| b.category == "Sceptre").unwrap().name.clone();
     d.h.act(Do::Start(base, 82));
     d.until("a sceptre", |s| s.bench.is_some());

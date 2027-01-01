@@ -1,11 +1,12 @@
 //! Essences and alloys: the list beside their icon in the rail, and what a search finds of them under the item.
-use super::U;
+use super::{CraftWindow, U};
 use super::bits::*;
 use crate::Str;
 use crate::feature::Do;
 use crate::pool::{Essence, Gen};
 use crate::rows::{essence_grid, essence_type, range_text};
-use gpui::{AnyElement, Div, Pixels, SharedString, Stateful, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, Pixels, SharedString, Stateful, div, prelude::*, px};
+use woke_ui::beside::Beside as _;
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::{ByKey as _, walk};
 use woke_ui::places::Placed as _;
@@ -47,7 +48,7 @@ fn kinds<'a>(u: &U, list: &[&'a Essence], all: &'a [Essence]) -> (Vec<(&'static 
 }
 
 /// The list beside the icon: a row for each, its ranks left to right and what it adds.
-pub fn menu(u: &U, tallest: Pixels) -> AnyElement {
+pub fn menu(u: &U, tallest: Pixels, cx: &Context<CraftWindow>) -> AnyElement {
     let all: Vec<Essence> = u.b.essences.iter().map(|e| e.0.clone()).collect();
     let (heads, kinds) = kinds(u, &all.iter().collect::<Vec<_>>(), &all);
     let ranks = px(heads.len().max(1) as f32 * (CELL + GAP) - GAP);
@@ -66,10 +67,10 @@ pub fn menu(u: &U, tallest: Pixels) -> AnyElement {
         .child(div().flex().flex_none().w(ranks).gap(px(GAP)).children(heads.iter().enumerate().map(|(i, (numeral, says))| div().placed(("rank", i)).flex_none().w(px(CELL)).text_center().child(*numeral).tooltip(tip(*says)))))
         .child(div().flex_1().child("Adds"));
     // By keyboard it's open until something is picked, Escape, or a press beside it; Tab stays in it.
-    let (walks, leaves, shut) = (u.list.clone(), u.list.clone(), u.own(|o| o.menu = None));
+    let walks = u.list.clone();
     boxed().placed("rail-menu").track_focus(&u.list)
         .on_key_down(move |e, w, cx| if e.keystroke.key == "tab" { cx.stop_propagation(); walk(&walks, e.keystroke.modifiers.shift, w, cx) })
-        .on_mouse_down_out(move |_, w, cx| if leaves.contains_focused(w, cx) { shut(cx) })
+        .shuts_beside(cx, |this, _| this.menu_on.is_none() && std::rc::Rc::make_mut(&mut this.own).menu.take().is_some())
         .w(ranks + px(112. + 300. + 16. + 20.)).p(px(4.)).pt(px(6.)).max_h(tallest).bg(SOLID).border_color(FRAME_HI).shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.7), false)])
         .child(head).child(div().placed("essence-list").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().children(rows)).into_any_element()
 }

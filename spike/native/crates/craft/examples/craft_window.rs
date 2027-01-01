@@ -268,6 +268,11 @@ fn essences(p: &mut Play, poe2: bool, rare: &str, all: &[String]) {
     assert!(stops.is_some(), "the keyboard never got there");
     p.r.key("tab");
     p.r.shot("keys");
+    // A press beside it shuts it.
+    p.r.click("mod-search");
+    assert!(p.r.find("rail-menu").is_none(), "a press beside the list shuts it");
+    for _ in 0..stops.unwrap() { if p.r.find("rail-menu").is_some() { break } p.r.click(&last); p.h.act(Do::LetGo); p.r.settle(); for _ in 0..stops.unwrap() { p.r.key("tab") } p.r.key("enter"); p.r.settle(); }
+    p.r.key("tab");
     p.hand("by keyboard", |r| r.key("enter"), |b| b.held && b.pick.as_ref().is_some_and(|x| x.essence.is_some()));
     assert!(p.r.find("rail-menu").is_none());
     p.h.act(Do::LetGo);
