@@ -2,7 +2,7 @@
 //! both games shared (`poe2::list`), so strings made for PoE 1 lie in it, and some made
 //! in PoE 2 are left in PoE 1's. Only a string that is in both lists goes out of one,
 //! and both lists as they were stay beside them, under `before`.
-use crate::KIND;
+use crate::{KIND, POB};
 use crate::list::{each, number, strings};
 use crate::poe2::{BOTH, POE1_FOLDERS};
 use crate::save::{folder_of, text_of, windows};
@@ -12,10 +12,12 @@ use std::collections::HashSet;
 use woke_tree::paths::is_under;
 
 /// Words of one game's items, mods and maps that the other's don't have (renderer/public/data).
-const POE1_WORDS: [&str; 20] = [
-    "scarab", "sextant", "maven", "searing exarch", "eater of worlds", "blueprint", "divination", "map tier", "atlas drops", "ops: ", "item quantity", "tity: ", "t17", "tier 17", "nightmare map",
+const POE1_WORDS: [&str; 18] = [
+    "scarab", "sextant", "maven", "searing exarch", "eater of worlds", "blueprint", "divination", "map tier", "atlas drops", "item quantity", "t17", "tier 17", "nightmare map",
     "bestiary", "runegraft", "cluster jewel", "tincture", "synthesised",
 ];
+/// What is searched for a PoE 1 map's Atlas Drops and its Item Quantity.
+const POE1_SEARCHES: [&str; 2] = ["ops: ", "tity: "];
 const POE2_WORDS: [&str; 6] = ["waystone", "to spirit", "uncut ", "rune of", "greater rune", "freeze buildup"];
 /// Folders only PoE 2's tools and starters file into.
 const POE2_FOLDERS: [&str; 3] = ["PoE 2", "Waystones", "Tablets"];
@@ -27,21 +29,23 @@ enum Made { Poe1, Poe2 }
 fn made(e: &Value, first: Option<i64>) -> Option<Made> {
     let folder = folder_of(e);
     let all = [&e["name"], &e["text"], &e["notes"]].into_iter().chain(each(&e["tags"])).filter_map(Value::as_str).chain([folder.as_str()]).collect::<Vec<_>>().join("\n").to_lowercase();
-    let one = POE1_FOLDERS.contains(&folder.as_str()) || POE1_WORDS.iter().any(|w| all.contains(w));
+    let one = POE1_FOLDERS.contains(&folder.as_str()) || POE1_WORDS.iter().any(|w| all.contains(w)) || POE1_SEARCHES.iter().any(|w| text_of(e).contains(w));
     let two = POE2_FOLDERS.iter().any(|f| is_under(&folder, f)) || POE2_WORDS.iter().any(|w| all.contains(w));
     match (one, two) {
         (true, false) => Some(Made::Poe1),
         (false, true) => Some(Made::Poe2),
+        // Both games' builds keep theirs there, and the clear ones are sorted already.
+        _ if is_under(&folder, POB) => None,
         _ => first.filter(|f| (1..*f).contains(&number(&e["id"]))).map(|_| Made::Poe1),
     }
 }
 fn first_starter(list: &Value) -> Option<i64> {
-    each(&list["entries"]).filter(|e| text_of(e) != BOTH && starters::poe2().iter().any(|s| s["text"] == text_of(e))).map(|e| number(&e["id"])).min()
+    each(&list["entries"]).filter(|e| is_under(&folder_of(e), POE2_FOLDERS[0]) && starters::poe2().iter().any(|s| s["text"] == text_of(e))).map(|e| number(&e["id"])).min()
 }
 /// Takes out of `list` what was made for that game and is in the other's list too, with the folders
-/// that were only there for it. One with a key of its own stays.
+/// that were only there for it. One that was changed since, or has a key of its own, stays.
 fn take_out(list: &mut Value, other: &Value, of: Made, first: Option<i64>) {
-    let twin = |e: &Value| each(&other["entries"]).any(|o| text_of(o) == text_of(e) && (o["negate"] == true) == (e["negate"] == true) && (e["hotkey"].is_null() || o["hotkey"] == e["hotkey"]));
+    let twin = |e: &Value| each(&other["entries"]).any(|o| text_of(o) == text_of(e) && (o["negate"] == true) == (e["negate"] == true) && folder_of(o) == folder_of(e) && ["name", "notes"].iter().all(|k| o[*k] == e[*k]) && (e["hotkey"].is_null() || o["hotkey"] == e["hotkey"]));
     let goes = |e: &Value| !text_of(e).is_empty() && text_of(e) != BOTH && made(e, first) == Some(of) && twin(e);
     let Some(all) = list["entries"].as_array_mut() else { return };
     let had = all.len();
@@ -138,6 +142,7 @@ mod tests {
         // Gone from PoE 1 since, changed for PoE 2, and with a key only PoE 2 has.
         w["entries"].as_array_mut().unwrap().retain(|e| e["id"] != 9);
         list_mut(w, true)["entries"][0]["text"] = "changed".into();
+        for e in w["poe2"]["entries"].as_array_mut().unwrap() { if e["name"] == "t17 rush" { e["name"] = "My t17".into() } }
         // Called another game's thing in each list, and two with one number.
         w["entries"].as_array_mut().unwrap().push(one(50, "For waystones", "both", ""));
         w["poe2"]["entries"].as_array_mut().unwrap().extend([one(51, "For scarabs", "both", ""), one(51, "Other", "another", "")]);
@@ -147,7 +152,7 @@ mod tests {
         set_up(&mut s);
         let w = &s["widgets"][0];
         assert_eq!(names(w), ["90 curr", "t17 rush", "Life", "For waystones"]);
-        assert_eq!(own(&w["poe2"]), ["90 curr", "Map Ele Hit", "Waystone early", "Good waystone", "Life", "Other", "scarab key"]);
+        assert_eq!(own(&w["poe2"]), ["90 curr", "Map Ele Hit", "Waystone early", "My t17", "Good waystone", "Life", "For scarabs", "Other", "scarab key"]);
     }
     #[test]
     fn a_list_only_one_game_had_stays() {
