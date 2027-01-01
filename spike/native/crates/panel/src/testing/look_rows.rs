@@ -165,6 +165,8 @@ fn the_open_check_follows_fractured_mods(cx: &mut TestAppContext) {
         }
         // A finished one goes by its class whatever the setting, and its fire resistance is a row of its own only where the setting leads with it.
         if game == Game::Poe2 {
+            let staff = styled(game, "FracturedCorruptedQuarterstaff", cx);
+            assert_eq!(staff.panel.read_with(staff.cx, |p, _| p.heading().to_string()), "Quarterstaff");
             let o = styled(game, "FracturedFireResBody", cx);
             for to in [Fractured::Always, Fractured::Never, Fractured::Good, Fractured::Always, Fractured::Good] {
                 o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::Fractured(to)], cx));

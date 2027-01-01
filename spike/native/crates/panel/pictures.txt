@@ -56,7 +56,7 @@ p2-tip-ring-alt | poe2 | poe2/RareRingResLife | 900 | tooltip | alt
 p2-tip-helmet-alt | poe2 | poe2/CorruptedHelmetVaalAdvanced | 900 | tooltip | alt
 p1-tip-ring-hover | poe1 | items/rare-ring | 1000 | tooltip | hover=maximum Life
 p1-tip-tiers-box | poe1 | items/rare-body-armour-tiers | 800 | tooltip | box=maximum Life
-p2-tip-tiers-box | poe2 | poe2/FracturedFireResBody | 800 | tooltip | box=to Fire Res
+p2-tip-tiers-box | poe2 | poe2/FracturedFireResBodyFourMods | 800 | tooltip | box=to Fire Res
 p2-tip-ring-box | poe2 | poe2/RareRingResLife | 900 | tooltip | box=maximum Life
 p1-tip-ring-rarity | poe1 | items/magic-ring | 500 | tooltip | rarity-box
 p2-tip-rarity | poe2 | poe2/MagicItem | 600 | tooltip | rarity-box
@@ -82,12 +82,13 @@ p2-tip-tablet-type | poe2 | poe2/TabletRareRemnant | 700 | tooltip | map=type=Br
 p1-tip-catalyst | poe1 | items/rare-belt-catalysed | 700 | tooltip | near
 p1-tip-catalyst-off | poe1 | items/rare-belt-catalysed | 700 | tooltip | near | catalyst | alt
 p2-tip-sockets | poe2 | poe2/UniqueBriskwrapCorrupted3Sockets | 700 | tooltip
-p2-tip-fractured | poe2 | poe2/FracturedFireResBody | 700 | tooltip | alt
-p2-tip-fractured-off | poe2 | poe2/FracturedFireResBody | 700 | tooltip | click=to Fire Res | alt
-p2-tip-not-fractured | poe2 | poe2/FracturedFireResBody | 700 | tooltip | fracture=to Fire Res | fracture=to Fire Res
-p1-not-fractured | poe1 | items/rare-body-fractured-fire-res | 900 | fracture=to Fire Res | fracture=to Fire Res
+p2-tip-fractured | poe2 | poe2/FracturedFireResBodyFourMods | 700 | tooltip | alt
+p2-tip-fractured-off | poe2 | poe2/FracturedFireResBodyFourMods | 700 | tooltip | click=to Fire Res | alt
+p2-tip-not-fractured | poe2 | poe2/FracturedFireResBodyFourMods | 700 | tooltip | fracture=to Fire Res | fracture=to Fire Res
+p2-tip-fractured-done | poe2 | poe2/FracturedCorruptedQuarterstaff | 900 | tooltip
+p1-not-fractured | poe1 | items/rare-body-fractured-four-mods | 900 | fracture=to Fire Res | fracture=to Fire Res
 p2-tip-crossbow | poe2 | poe2/HighDamageRareItem | 800 | tooltip
-p2-tip-wider | poe2 | poe2/HighDamageRareItem | 800 | tooltip | near | wider | wider
+p2-tip-wider | poe2 | poe2/HighDamageRareItem | 800 | tooltip | click=Attack Speed | near | wider | wider
 p2-tip-crossbow-alt | poe2 | poe2/HighDamageRareItem | 800 | tooltip | alt
 p2-tip-skill | poe2 | poe2/MagicOmenSceptre | 700 | tooltip
 p2-tip-skill-alt | poe2 | poe2/WandRareItem | 900 | tooltip | alt
@@ -150,7 +151,7 @@ p1-bar-outside | poe1 | items/rare-ring | 300 | outside
 p2-tip-sanctified-hover | poe2 | poe2/RareBodySanctified | 600 | tooltip | click=Energy Shield: # | hover=Energy Shield: #
 p2-tip-talisman-alt | poe2 | poe2/RareTalisman | 700 | tooltip | alt
 p1-tip-range-alt | poe1 | items/rare-belt-catalysed | 800 | tooltip | outside | near | alt
-p2-tip-range-alt | poe2 | poe2/FracturedFireResBody | 800 | tooltip | outside | alt
+p2-tip-range-alt | poe2 | poe2/FracturedFireResBodyFourMods | 800 | tooltip | outside | alt
 p1-tip-range-card | poe1 | items/rare-sword-local-phys | 1000 | tooltip | outside | craft | alt | tier-card=increased Attack Speed
 p2-tip-range-past | poe2 | poe2/HighDamageRareItem | 800 | tooltip | click=Attack Speed | click=Accuracy | hover=Attack Speed | near
 p2-tip-range-tablet | poe2 | poe2/TabletRareRemnant | 700 | tooltip | map=any=Pack Size
