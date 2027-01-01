@@ -9,7 +9,7 @@ use super::row::kind_colour;
 use super::tooltip::{LineId, Marked as _, Pop};
 use super::tooltip_add::{Finder, PREFIX, SUFFIX, TALL, LEAST, heading, painted};
 use super::tooltip_item::{inked, word};
-use super::tooltip_line::{Tag, TipRow, num_width, tag_chip};
+use super::tooltip_line::{TIER, Tag, TipRow, num_width, tag_chip};
 use super::tooltip_map::rated_as;
 use gpui::{AnyElement, Context, MouseButton, MouseDownEvent, Pixels, Point, Rgba, ScrollDelta, ScrollEvent, SharedString, Window, div, prelude::*, px};
 use std::rc::Rc;
@@ -122,15 +122,16 @@ impl Panel {
                 .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); this.rate_tablet(listed, e.position(), cx) })).into_any_element()));
         }
         let rolled = own.as_ref().map(|o| kind::tier(&o.1)).unwrap_or_default();
-        // At the left, held Alt or not. Alt alone also says the side of one without a tier.
-        if self.says_tiers(alt) && (!rolled.is_empty() || alt && l.prefix.is_some()) {
+        // At the left edge, held Alt or not. Alt alone also says the side of one without a tier.
+        let lead = (!rolled.is_empty() || l.prefix.is_some()).then(|| {
             let (letter, ink) = match l.prefix { Some(true) => ("P", PREFIX), Some(false) => ("S", SUFFIX), None => ("T", c(0x8f8778)) };
             let words = format!("{letter}{}", rolled.strip_prefix('T').unwrap_or(&rolled));
-            tags.push((num_width(&words, 11., w), div().marked(("tablet-tier", l.at)).num(XS).semibold().text_color(ink).child(words).into_any_element()));
-        }
+            let said = self.says_tiers(alt) && !rolled.is_empty() || alt && l.prefix.is_some();
+            (num_width(&words, 11., w).max(TIER), said.then(|| div().marked(("tablet-tier", l.at)).num(XS).semibold().text_color(ink).child(words).into_any_element()))
+        });
         let nums = l.number.then_some([m.min, m.max]);
         let reach = if on && nums.is_some() { self.reach_of(id) } else { None };
-        TipRow { id: Some(id), on, not, any: l.state == Want::Some, nums, reach, tags, help: Some(l.text.clone()), value: own.and_then(|o| o.1.roll).map(|r| r.value),
+        TipRow { lead, id: Some(id), on, not, any: l.state == Want::Some, nums, reach, tags, help: Some(l.text.clone()), value: own.and_then(|o| o.1.roll).map(|r| r.value),
             ..TipRow::plain(inked(pieces, kind_colour(Kind::Explicit), not)) }
     }
     /// Must, Any or Never. A line that asks for nothing keeps its place empty.
