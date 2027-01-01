@@ -123,6 +123,32 @@ Normal · Shield · Vaal Tower Shield
   requiredLevel: 75
   runeSockets: 2
 
+== FracturedCorruptedQuarterstaff.txt
+Rare · Warstaff · Bolting Quarterstaff
+  isCorrupted: true
+  isFractured: true
+  itemLevel: 79
+  quality: 20
+  requiredLevel: 78
+  runeMods: ["Gain 5% of Damage as Extra Damage of all Elements","Gain 20% of Damage as Extra Damage of a random Element","-20% to all Elemental Resistances","Adds 23 to 34 Fire Damage to Attacks against Ignited Enemies"]
+  runeSockets: 3
+  weaponAS: 1.69
+  weaponCRIT: 14
+  weaponELEMENTAL: 290
+  weaponPHYSICAL: 166.5
+  [generation prefix; name Cruel; tier 3; type fractured; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 139 (135 to 154)
+  [generation prefix; name Electrocuting; tier 2; type explicit; tags Damage, Elemental, Lightning, Attack]
+    Adds # to # Lightning Damage = 139 (110 to 145) pair 13 and 265
+  [generation prefix; name Blasting; tier 3; type explicit; tags Damage, Elemental, Fire, Attack]
+    Adds # to # Fire Damage = 100.5 (84.5 to 113) pair 79 and 122
+  [generation suffix; name of Infamy; tier 2; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 25 (23 to 25)
+  [generation suffix; name of Valour; tier 3; type explicit; tags Life]
+    Gain # Life per enemy killed = 53 (41 to 53)
+  [generation suffix; name of Calamity; origin crafted; tier 3; type explicit; tags Attack, Critical]
+    #% increased Critical Hit Chance = 40 (37 to 46)
+
 == FracturedCraftedDagger.txt
 Rare · Dagger · Storm Dagger
   isFractured: true
@@ -162,6 +188,21 @@ Rare · Body Armour · Vile Robe
     #% to Cold Resistance = 27 (26 to 30)
   [generation suffix; name of the Squall; tier 6; type explicit; tags Elemental, Lightning, Resistance]
     #% to Lightning Resistance = 16 (16 to 20)
+
+== FracturedFireResBodyFourMods.txt
+Rare · Body Armour · Vile Robe
+  armourES: 312
+  isFractured: true
+  itemLevel: 80
+  requiredLevel: 65
+  [generation prefix; name Fecund; tier 3; type explicit; tags Life]
+    # to maximum Life = 130 (120 to 149)
+  [generation prefix; name Unassailable; tier 3; type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield = 68 (65 to 78)
+  [generation suffix; name of the Magma; tier 2; type fractured; tags Elemental, Fire, Resistance]
+    #% to Fire Resistance = 38 (36 to 40)
+  [generation suffix; name of the Ice; tier 4; type explicit; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 27 (26 to 30)
 
 == FracturedItem.txt
 Rare · Bow · Obliterator Bow
@@ -359,6 +400,15 @@ Magic · Sceptre · Omen Sceptre
     # to Level of all Minion Skills = 2
   [generation suffix; name of Excitement; tier 6; type explicit; tags Mana]
     #% increased Mana Regeneration Rate = 10 (10 to 19)
+
+== MagicProsperosCoin.txt
+Magic · AssassinCoin · Prospero's Coin
+  isCorrupted: true
+  itemLevel: 80
+  [generation prefix; name ; tier 2; type explicit]
+    Gain Deflection Rating equal to #% of Evasion Rating = 14 (8 to 15)
+  [generation suffix; name - Unbound Avatar; tier 1; type explicit; tags Ailment]
+    #% increased chance to inflict Ailments = 50 (40 to 50)
 
 == MagicRelic.txt
 Magic · Sanctum Relic · Urn Relic
@@ -970,6 +1020,25 @@ Rare · Wand · Volatile Wand
   grantedSkills: ["Level 15 Volatile Dead"]
   isUnidentified: true
   itemLevel: 69
+
+== UnidentifiedGrandSpear.txt
+Unique · Spear · Grand Spear
+  grantedSkills: ["Spear Throw","Level 19 Righteous Descent"]
+  isUnidentified: true
+  itemLevel: 84
+  weaponAS: 1.4
+  weaponCRIT: 5
+  weaponPHYSICAL: 70
+  [type implicit; tags Attack]
+    #% increased Melee Strike Range with this weapon = 25
+
+== UnidentifiedStuddedGreatclub.txt
+Unique · Two-Handed Mace · Studded Greatclub
+  isUnidentified: true
+  itemLevel: 66
+  weaponAS: 1.15
+  weaponCRIT: 5
+  weaponPHYSICAL: 35
 
 == UnidentifiedTier.txt
 Magic · Ring · Sapphire Ring

@@ -13140,6 +13140,91 @@
    }
   ]
  },
+ "UnidentifiedGrandSpear.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Grand Spear",
+   "refName": "Grand Spear",
+   "tradeTag": null
+  },
+  "category": "Spear",
+  "rarity": "Unique",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased Melee Strike Range with this weapon",
+    "type": "implicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_548198834"
+     ],
+     "implicit": [
+      "implicit.stat_548198834"
+     ],
+     "enchant": [
+      "enchant.stat_548198834"
+     ]
+    },
+    "values": [
+     25
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "implicit.stat_548198834",
+         "value": {
+          "min": 25
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "unique"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        },
+        "identified": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Grand Spear"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "UnidentifiedStuddedGreatclub.txt": {
   "item": {
    "namespace": "ITEM",
