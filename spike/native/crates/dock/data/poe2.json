@@ -706,7 +706,7 @@
    "wmType": "woke-craft",
    "name": "Craft",
    "note": "New: see which modifiers a currency or omen can remove, and how likely, before you use it",
-   "show": true
+   "show": false
   },
   {
    "id": "price-check-alt-wheel",

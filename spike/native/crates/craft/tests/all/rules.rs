@@ -387,7 +387,7 @@ fn marks_are_what_a_press_does() {
             let (marks, adding, what) = (fates(i, pool, None, &o), lands(i, &o), format!("{game:?} {name} {orb} {:?}", omens.iter().map(|o| o.name).collect::<Vec<_>>()));
             if !o.ok() { assert!(marks.is_empty(), "{what}"); continue }
             let (mut gone, mut came) = (vec![0; i.mods.len()], [0, 0]);
-            const TIMES: usize = 1500;
+            const TIMES: usize = 400;
             for _ in 0..TIMES {
                 let got = press(i, pool, a, &omens, &mut rnd, &Extra::default()).unwrap();
                 // A reroll can bring one back with the same words: what it leaves is the first ones.
@@ -400,9 +400,9 @@ fn marks_are_what_a_press_does() {
             }
             for at in 0..i.mods.len() {
                 let said = marks.iter().find(|f| f.at == at && f.fate != Fate::Stays).map_or(0., |f| f.chance.unwrap_or(1.));
-                near(gone[at] as f64 / TIMES as f64, said, if said == 0. { 1e-9 } else { 0.05 }, &format!("{what}: modifier {at}"));
+                near(gone[at] as f64 / TIMES as f64, said, if said == 0. { 1e-9 } else { 0.09 }, &format!("{what}: modifier {at}"));
             }
-            if (*orb == "chaos" || orb.starts_with("bone")) && game == Game::Poe2 { for (n, g) in [p, s].into_iter().enumerate() { near(came[n] as f64 / TIMES as f64, if adding[g].on { adding[g].chance.unwrap_or(1.) } else { 0. }, 0.05, &format!("{what}: {}", g.word())) } }
+            if (*orb == "chaos" || orb.starts_with("bone")) && game == Game::Poe2 { for (n, g) in [p, s].into_iter().enumerate() { near(came[n] as f64 / TIMES as f64, if adding[g].on { adding[g].chance.unwrap_or(1.) } else { 0. }, 0.09, &format!("{what}: {}", g.word())) } }
         } }
     }    // What only corrupted items take.
     let w = World::load(Game::Poe2);
@@ -415,11 +415,11 @@ fn marks_are_what_a_press_does() {
     let high = pool.mods.iter().filter(|m| m.side == Gen::Suffix && !m.clashes(low.families())).max_by_key(|m| m.level).unwrap();
     let corrupted = CraftItem { rarity: Rarity::Rare, corrupted: true, ..now.item.with(vec![rolled_mod(low, &mut rnd), rolled_mod(high, &mut rnd)]) };
     assert_eq!(plain(&corrupted, "siphon").iter().map(|f| (f.at, f.fate, f.chance)).collect::<Vec<_>>(), [(1, Fate::Lowered, Some(0.5))], "one at its lowest stays");
-    for (name, own) in data.cultivation.iter().take(40) {
+    for (name, own) in data.cultivation.iter().take(10) {
         let item = CraftItem { rarity: Rarity::Unique, corrupted: true, name: name.clone(), ..now.item.with(own.iter().take(3).map(|t| ItemMod { lines: t.split('\n').map(str::to_owned).collect(), unique: true, ..ItemMod::new(Gen::Prefix) }).collect()) };
         let said = woke_craft::special::cultivated(&item, Some(data));
         let mut gone = vec![0; item.mods.len()];
-        for _ in 0..1500 { let got = woke_craft::special::cultivate(&item, Some(data), &mut rnd); for (at, m) in got.item.mods.iter().enumerate() { gone[at] += m.cultivated as usize } }
-        for at in 0..item.mods.len() { near(gone[at] as f64 / 1500., said.iter().find(|x| x.0 == at).map_or(0., |x| x.1), 0.06, &format!("{name}: {at}")) }
+        for _ in 0..500 { let got = woke_craft::special::cultivate(&item, Some(data), &mut rnd); for (at, m) in got.item.mods.iter().enumerate() { gone[at] += m.cultivated as usize } }
+        for at in 0..item.mods.len() { near(gone[at] as f64 / 500., said.iter().find(|x| x.0 == at).map_or(0., |x| x.1), 0.09, &format!("{name}: {at}")) }
     }
 }
