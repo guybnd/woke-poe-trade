@@ -8,4 +8,5 @@ mod drops;
 mod high_roll;
 mod map_sound;
 mod saved;
+mod units;
 mod unsure;

@@ -166,15 +166,15 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
         let unit = rates.label(base, Some(&name));
         // Three figures to type over; left as they are they change nothing.
         let typed = js::precision(rates.to(base, unit), 3);
-        let set = put.clone();
+        let (set, priced) = (put.clone(), name.clone());
         let words = if r.none && e.price.is_none() { "no price".to_string() } else { format!("~{} {}", text(base), if r.pool.as_ref().is_some_and(|p| !p.uniques.is_empty()) { "avg" } else { "each" }) };
-        let input = shown(format!("price-{name}"), words, typed, on(move |v: f64, _, cx: &mut App| if v > 0. && v != typed { let v = rates.from(v, unit).clamp(0.0001, 1e7); set(&|e| e.price = Some(v), cx) }), window, cx);
+        let input = shown(format!("price-{name}"), words, typed, on(move |v: f64, _, cx: &mut App| if v > 0. && v != typed { let v = rates.from(v, unit).clamp(0.0001, 1e7); set(&|e| edit::set_price(e, v, rates.unit(v, Some(&priced))), cx) }), window, cx);
         div().placed("price").flex().items_center().gap(px(4.)).border_b_1().border_dashed().border_color(ACCENT).child(input).child(div().text_color(ACCENT).child(icon('\u{f304}', px(9.)))).tooltip(tip("Type your own price")).into_any_element()
     };
     let counted = r.pool.as_ref().map_or(0, |p| p.uniques.iter().filter(|u| u.counted).count());
     let from: String = if fixed.is_some() { String::new() } else if e.price.is_some() { "yours".into() } else if counted > 0 { format!("of {counted} unique{}", if counted == 1 { "" } else { "s" }) } else if r.none { "not on poe.ninja".into() }
         else if r.why.is_some() { "base price".into() } else { price_tag(r, false, &rates).filter(|t| t != "est.").unwrap_or_else(|| if r.est { "a guess".into() } else { "poe.ninja".into() }) };
-    let back = e.price.map(|_| { let put = put.clone(); div().placed("price-back").body(XS).text_color(GOLD).cursor_pointer().hover(|s| s.underline()).child(if r.est { "↺ guess" } else { "↺ poe.ninja" }).on_click(move |_, _, cx| put(&|e| e.price = None, cx)) });
+    let back = e.price.map(|_| { let put = put.clone(); div().placed("price-back").body(XS).text_color(GOLD).cursor_pointer().hover(|s| s.underline()).child(if r.est { "↺ guess" } else { "↺ poe.ninja" }).on_click(move |_, _, cx| put(&|e| (e.price, e.price_in) = (None, None), cx)) });
     let top = div().flex().flex_wrap().items_center().gap(px(10.)).child(coin).child(div().flex().items_center().gap(px(4.)).child(chip).child(info("mode", MODE_HELP)))
         .child(div().placed("label").child(label(name.to_string(), &look(step), 0.6, step == 0)).tooltip(move |_, cx| -> AnyView { let p = parts.clone(); cx.new(|_| p).into() }))
         .child(div().flex().items_center().gap(px(5.)).child(answer).children(all_help)).child(div().flex_1())

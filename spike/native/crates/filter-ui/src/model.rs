@@ -24,7 +24,7 @@ use std::time::Duration;
 use woke_core::{GameData, Namespace};
 use woke_loot::build_rules::Switches;
 use woke_loot::compose::{Built, Config, drop_stale};
-use woke_loot::currency::{Currency, Eff, shown_level};
+use woke_loot::currency::{PerUnit, Currency, Eff, shown_level};
 use woke_loot::history::{self, Part, Timeline};
 use woke_loot::id_mods::{self, Counted};
 use woke_loot::matcher::Facts;
@@ -147,6 +147,8 @@ pub struct Filter {
     builds: usize,
     /// `cfg`'s undoable part, and what it was when this profile was opened.
     part: Part,
+    /// `cfg`'s Loot settings at today's rates.
+    today: Currency,
     first: (Part, usize),
     generation: u64,
     /// Grows with each build told: only the newest one read counts.
@@ -189,7 +191,7 @@ impl Filter {
                 let _ = this.update(cx, |_, cx| cx.notify());
             }).detach();
             Filter {
-                game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, no_prices: false, counts: Counts::default(), showing: Rc::default(), resting: None, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
+                game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), today: cfg.presets.currency.clone(), cfg, built: None, building: false, no_prices: false, counts: Counts::default(), showing: Rc::default(), resting: None, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
                 saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, history_shut: false, grown: None, owed: false, keeping: Default::default(), builds: 0, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], leaves: None, looks: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
@@ -283,7 +285,13 @@ impl Filter {
     /// out again only when this has.
     pub fn stamp(&self) -> (u64, usize) { (self.generation, self.builds) }
     pub fn poe2(&self) -> bool { self.game == Game::Poe2 }
-    pub fn currency(&self) -> &Currency { &self.cfg.presets.currency }
+    /// The Loot settings, what you set in exalts or divines at today's rate.
+    pub fn currency(&self) -> &Currency { &self.today }
+    /// `cfg` or the prices changed.
+    fn work_out(&mut self) {
+        self.today = self.cfg.presets.currency.at_rates(self.per_unit());
+    }
+    fn per_unit(&self) -> PerUnit { self.market.prices.as_ref().map(|p| p.per_unit(self.poe2())).unwrap_or_default() }
     pub fn tables(&self) -> Option<&woke_loot::GameTables> { Some(&self.tables.as_ref()?.game) }
     pub fn ctx(&self) -> Option<Ctx<'_>> { Some(self.tables.as_ref()?.game.ctx(self.currency().tuning_id())) }
     /// What a job off the window's thread needs to read the newest build.
@@ -378,6 +386,7 @@ impl Filter {
     pub fn edit(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Config)) {
         if !self.ready() { return }
         f(&mut self.cfg);
+        self.cfg.presets.currency.drop_old_units();
         self.changed(cx);
     }
     /// `edit` for a box being typed in: more of the same `what` grows the last step.
@@ -452,8 +461,13 @@ impl Filter {
     pub fn ruler_do(&mut self, scope: Scope, what: Do, cx: &mut Context<Self>) {
         let Some(e) = self.eff() else { return };
         let (level, gold) = (e.level, if self.currency().gold[4] > 0. { e.gold[4] / self.currency().gold[4] } else { 1. });
-        let mut c = self.currency().clone();
-        if let Some(cx) = self.ctx() { edit::ruler_do(&mut c, &cx, level, gold, scope, what) }
+        let kept = &self.cfg.presets.currency;
+        let mut c = if let Do::Start(..) | Do::Strictness = what { kept.of_today(self.per_unit()) } else { kept.clone() };
+        let (unit, back) = match what {
+            Do::Start(i, v) if scope != Scope::Gold => (self.rates().unit(v, None), (edit::Ruler::new(&e, scope).built_in[i] - v).abs() <= v * 1e-9),
+            _ => (None, false),
+        };
+        if let Some(cx) = self.ctx() { edit::ruler_do(&mut c, &self.today, &cx, level, gold, scope, what, unit, back) }
         self.edit_currency(cx, |now| *now = c);
     }
     pub fn set_level(&mut self, level: usize, cx: &mut Context<Self>) {
@@ -825,6 +839,7 @@ impl Filter {
     // ---- inside ----
 
     fn opened(&mut self, cx: &mut Context<Self>) {
+        self.work_out();
         self.wait_for_save(cx);
         self.part = history::settings(&self.profiles.config);
         self.first = (self.part.clone(), self.cfg.level);
@@ -858,6 +873,7 @@ impl Filter {
     }
     fn changed(&mut self, cx: &mut Context<Self>) { self.changed_by(None, cx) }
     fn changed_by(&mut self, what: Option<&str>, cx: &mut Context<Self>) {
+        self.work_out();
         self.profiles.keep(&self.cfg);
         let after = history::settings(&self.profiles.config);
         let label = history::describe(&self.part, &after, self.game, &|_, _| Patch::default());
@@ -909,6 +925,7 @@ impl Filter {
     /// One build at a time; a change during it makes another right after, and
     /// only a build of the newest settings is shown.
     fn rebuild(&mut self, cx: &mut Context<Self>) {
+        self.work_out();
         self.generation += 1;
         if self.building || self.tables.is_none() { return }
         self.building = true;

@@ -90,7 +90,8 @@ fn number_paths(a: Option<&Value>, b: Option<&Value>, path: &str, out: &mut Vec<
             out.push(path.to_string());
             true
         }
-        (Some(Value::Object(a)), Some(Value::Object(b))) => keys(a, b).all(|k| number_paths(a.get(k), b.get(k), &format!("{path}.{k}"), out)),
+        // The unit goes with its price.
+        (Some(Value::Object(a)), Some(Value::Object(b))) => keys(a, b).filter(|k| *k != "startsIn").all(|k| number_paths(a.get(k), b.get(k), &format!("{path}.{k}"), out)),
         (Some(Value::Array(a)), Some(Value::Array(b))) if a.len() == b.len() => a.iter().zip(b).enumerate().all(|(i, (a, b))| number_paths(Some(a), Some(b), &format!("{path}.{i}"), out)),
         _ => false,
     }
