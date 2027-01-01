@@ -11,7 +11,7 @@ use woke_settings::{Book, Game, Settings};
 
 /// Answers of the reader, by op; what was asked is in `asked`.
 fn answers(op: &str) -> Value {
-    match op { "runeshape-scan-status" => json!({ "running": false }), "runeshape-scan-cursor" => json!({ "x": 0.11, "y": 0.11 }), "runeshape-scan-tooltip" => json!({ "lines": ["Moon Rune"] }), _ => Value::Null }
+    match op { "runeshape-scan-status" => json!({ "running": false, "once": true }), "runeshape-scan-cursor" => json!({ "x": 0.11, "y": 0.11 }), "runeshape-scan-tooltip" => json!({ "lines": ["Moon Rune"] }), _ => Value::Null }
 }
 struct Desk { cx: HeadlessAppContext, over: Entity<Over>, said: Rc<RefCell<Vec<OverEvent>>>, drawn: Rc<Cell<usize>>, asked: Arc<Mutex<Vec<String>>>, prices: Arc<AtomicUsize>, settings: Rc<RefCell<Settings>>, marks: Arc<woke_screen::marks::Marks>, /** Items whose tooltip was opened. */ tips: Rc<RefCell<Vec<String>>> }
 impl Desk {
@@ -267,6 +267,10 @@ fn a_boss_map_shows_its_boss_and_another_ends_the_look() {
     d.expedition(json!({ "type": "clear" }));
     assert_eq!(d.said(), [OverEvent::Shows(false)]);
     d.expedition(map("Bloodwood"));
+    // Time for a second read, or to point at another map.
+    d.later(1);
+    assert!(!d.asked.lock().unwrap().iter().any(|op| op == "runeshape-scan-stop"));
+    d.later(3);
     assert!(d.said().is_empty() && d.asked.lock().unwrap().iter().any(|op| op == "runeshape-scan-stop"));
     // Switched off, a boss's map is like any other.
     d.settings.borrow_mut().widget_mut("woke-runeshape-scan").unwrap()["showBosses"] = json!(false);

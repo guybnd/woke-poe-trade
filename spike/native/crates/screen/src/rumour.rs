@@ -216,6 +216,15 @@ pub fn plain(img: &Image, (cx, cy): (i32, i32), ref_h: i32) -> Option<Tip> {
     lines.retain(|l| l.h as f64 >= h * 0.008 && l.h as f64 <= h * 0.03 && l.w as f64 <= h * 0.45);
     // Its ground is dark, unlike a panel's.
     lines.retain(|l| { let dark = (l.y..l.bottom()).flat_map(|y| &img.row(y)[l.x as usize..l.right() as usize]).filter(|p| most([p[0], p[1], p[2]]) < 90).count(); dark as i32 * 5 >= l.w * l.h * 2 });
+    // The tops of its capitals and the tails of its letters are runs too short to count.
+    let more = round(h * 0.008);
+    // Gold that goes on past them is no line of text.
+    lines.retain_mut(|l| {
+        let has = |y: i32| y >= 0 && y < img.h && img.row(y)[l.x as usize..l.right() as usize].iter().filter(|p| gold([p[0], p[1], p[2]])).take(2).count() == 2;
+        let (up, down) = ((1..=more).take_while(|n| has(l.y - n)).count() as i32, (0..more).take_while(|n| has(l.bottom() + n)).count() as i32);
+        (l.y, l.h) = (l.y - up, l.h + up + down);
+        up < more && down < more
+    });
     lines.sort_by_key(|l| (l.y - cy).abs());
     lines.into_iter().find_map(|title| {
         let (middle, half) = (title.middle(), h * 0.14);

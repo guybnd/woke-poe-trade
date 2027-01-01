@@ -103,5 +103,7 @@ fn lineage_gems_say_where_they_drop() {
 fn a_boss_is_found_by_its_map() {
     let app = App::new("poe2");
     assert_eq!(ask(&app, "sprawling jungle", Some(json!({})))[0].name, "Medved, the Fallen Seer");
+    // What drops all over has no boss as its source.
+    assert!(ask(&app, "exceptional verisium", Some(json!({}))).is_empty());
     assert!(ask(&App::new("poe1"), "sprawling jungle", Some(json!({}))).is_empty());
 }

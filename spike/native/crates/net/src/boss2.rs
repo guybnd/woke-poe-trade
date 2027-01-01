@@ -18,15 +18,17 @@ pub enum Chance {
     Counted { percent: f64, qty: f64 },
     /// Under one percent: no one has a number for it.
     Rare,
+    /// Every kill gives one, as the wiki says: no count.
+    Always,
     /// It drops, nobody has counted how often.
     Unknown,
 }
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum Written { Percent(f64), Several(f64, f64), #[allow(dead_code)] Word(String), Nothing(()) }
+enum Written { Percent(f64), Several(f64, f64), Word(String), Nothing(()) }
 impl std::convert::From<Written> for Chance {
     fn from(w: Written) -> Chance {
-        match w { Written::Percent(percent) => Chance::Counted { percent, qty: 1. }, Written::Several(percent, qty) => Chance::Counted { percent, qty }, Written::Word(_) => Chance::Rare, Written::Nothing(()) => Chance::Unknown }
+        match w { Written::Percent(percent) => Chance::Counted { percent, qty: 1. }, Written::Several(percent, qty) => Chance::Counted { percent, qty }, Written::Word(w) if w == "always" => Chance::Always, Written::Word(_) => Chance::Rare, Written::Nothing(()) => Chance::Unknown }
     }
 }
 impl Chance {
@@ -34,10 +36,10 @@ impl Chance {
     pub fn share(self) -> Option<f64> { match self { Chance::Counted { percent, .. } => Some(percent / 100.), _ => None } }
     pub fn qty(self) -> f64 { match self { Chance::Counted { qty, .. } => qty, _ => 1. } }
     /// "3%", "<1%", "?". `about`: a rounded one, "~2%".
-    pub fn text(self, about: bool) -> String { match self { Chance::Counted { percent, .. } => format!("{}{}%", if about { "~" } else { "" }, js::num(percent)), Chance::Rare => "<1%".into(), Chance::Unknown => "?".into() } }
+    pub fn text(self, about: bool) -> String { match self { Chance::Counted { percent, .. } => format!("{}{}%", if about { "~" } else { "" }, js::num(percent)), Chance::Rare => "<1%".into(), Chance::Always => "100%".into(), Chance::Unknown => "?".into() } }
     /// The same inside a sentence.
     pub fn words(self, about: bool) -> String {
-        match self { Chance::Counted { percent, .. } => format!("{}{}% of kills", if about { "about " } else { "" }, js::num(percent)), Chance::Rare => "under 1% of kills".into(), Chance::Unknown => "chance not known".into() }
+        match self { Chance::Counted { percent, .. } => format!("{}{}% of kills", if about { "about " } else { "" }, js::num(percent)), Chance::Rare => "under 1% of kills".into(), Chance::Always => "every kill".into(), Chance::Unknown => "chance not known".into() }
     }
 }
 
@@ -92,7 +94,10 @@ impl Fight {
     /// A drop's chance as it's written, "~2%" or "<1%". None when nobody knows it.
     pub fn said(&self, name: &str) -> Option<String> { self.drops.get(name).or(self.gems.get(name)).filter(|c| **c != Chance::Unknown).map(|c| c.text(self.about)) }
     /// A drop's hover: what else it needs, then where the chances are from.
-    pub fn drop_basis(&self, name: &str) -> String { self.how.get(name).map_or_else(|| self.basis(), |h| if self.is_counted() { h.clone() } else { format!("{h} {}", self.basis()) }) }
+    pub fn drop_basis(&self, name: &str) -> String {
+        if self.drops.get(name) == Some(&Chance::Always) { return "Every kill gives one, from poe2wiki.".into() }
+        self.how.get(name).map_or_else(|| self.basis(), |h| if self.is_counted() { h.clone() } else { format!("{h} {}", self.basis()) })
+    }
     pub fn is_counted(&self) -> bool { self.all_drops().any(|(_, c)| c.share().is_some()) }
     pub fn is_listed_as(&self, name: &str) -> bool { if self.lists.is_empty() { self.name == name } else { self.lists.iter().any(|l| l == name) } }
     pub fn url(&self) -> String { format!("{}{}", FILE.wiki, js::encode_uri_component(&self.page.as_ref().unwrap_or(&self.name).replace(' ', "_"))) }
@@ -163,6 +168,8 @@ pub fn arenas() -> impl Iterator<Item = (&'static str, &'static Fight)> { fights
 /// The bosses this item opens.
 pub fn opened_by(name: &str) -> impl Iterator<Item = &'static Fight> { fights().iter().filter(move |f| f.entry.iter().flatten().any(|e| e.name == name)) }
 
+/// Much else drops these too: no boss is where they come from.
+pub fn is_common(item: &str) -> bool { ["Expedition Logbook", "Verisium", "Exceptional Verisium"].contains(&item) }
 /// The bosses that drop this unique.
 pub fn dropped_by(unique: &str) -> impl Iterator<Item = &'static Fight> { fights().iter().filter(move |f| f.drops.contains_key(unique)) }
 

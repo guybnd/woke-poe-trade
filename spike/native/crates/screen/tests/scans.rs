@@ -472,8 +472,6 @@ fn a_single_look_reads_a_boss_island() {
         wait("the island", || readings(&d).last().is_some_and(|r| r["kind"] == "map"));
         let is = readings(&d).last().unwrap().clone();
         println!("{h}: {:?} {is}", from.elapsed());
-        // The mouse lies on its J here: blown up, that reads as two letters.
-        let title = is["title"].as_str().unwrap().to_lowercase();
-        assert!((title == "sprawling jungle" || h == 2160 && title == "sprawling liungle") && is["mods"].is_null(), "{is}");
+        assert_eq!((is["title"].as_str().unwrap().to_lowercase().as_str(), is["mods"].is_null()), ("sprawling jungle", true), "{is}");
     }
 }

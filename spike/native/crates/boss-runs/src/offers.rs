@@ -256,7 +256,7 @@ impl Offers for Bosses2 {
         let priced = !book.0.is_empty();
         let price = |n: &str| if priced { book.price(n, None) } else { None };
         let mut out: Vec<Card> = named(&all, typed).into_iter().map(|b| card2(b, &price, cx)).collect();
-        out.extend(shortest(all.iter().flat_map(|b| &b.drops).map(|d| &*d.name).filter(|n| boss2::gem(n).is_none()), typed).into_iter().map(|name| {
+        out.extend(shortest(all.iter().flat_map(|b| &b.drops).map(|d| &*d.name).filter(|n| boss2::gem(n).is_none() && !boss2::is_common(n)), typed).into_iter().map(|name| {
             let from = all.iter().filter(|b| b.drops.iter().any(|d| d.name == name)).map(|b| {
                 let row = Row::new(b.fight.and_then(|f| f.said(name)).map_or_else(|| b.name.clone(), |p| format!("{} · {p} of kills", b.name)));
                 (b.name.clone(), match entry_cost(b, &price) { Some(c) => row.value(format!("entry {}", cx.rates.price(c))), None => row })
