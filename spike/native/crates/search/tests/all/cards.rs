@@ -33,6 +33,16 @@ fn today(v: &Value) -> Value {
         v => v.clone(),
     }
 }
+/// Since 2.0.9 the price check has two keys of its own that are set from the start; today's app has neither.
+fn with_tick_keys(card: &Value) -> Value {
+    let mut card = card.clone();
+    if card["id"] != "keys" { return card }
+    let rows = card["sections"][0]["rows"].as_array_mut().unwrap();
+    let was = rows.len();
+    rows.splice(1..1, [("Price check: untick every mod", "Alt + N"), ("Price check: tick the best mods", "Alt + B")].map(|(label, value)| serde_json::json!({ "label": label, "value": value })));
+    card["sub"] = card["sub"].as_str().unwrap().replace(&format!("{was} hotkeys"), &format!("{} hotkeys", was + 2)).into();
+    card
+}
 fn cards_as_today(game: &str) {
     let app = App::new(game);
     let only = std::env::var("KIND").unwrap_or_default();
@@ -60,7 +70,7 @@ fn cards_as_today(game: &str) {
                 let mut one = vec![];
                 match got.remove(id) {
                     None => { *missing.entry(kind(id)).or_default() += 1; if !only.is_empty() { one.push(format!("{q:?} {id} isn't found")) } }
-                    Some(g) => check(&mut one, &format!("{q:?} {id}"), &g, &today(&e["card"])),
+                    Some(g) => check(&mut one, &format!("{q:?} {id}"), &g, &today(&with_tick_keys(&e["card"]))),
                 }
                 if let Some(o) = one.pop() { let k = wrong.entry(kind(id)).or_default(); k.0 += 1; k.1.push(o) }
             }

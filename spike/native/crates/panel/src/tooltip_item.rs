@@ -10,7 +10,7 @@ use super::numbers::Num;
 use super::row::{kind_colour, word_colour};
 use super::tooltip::{LineId, Pop};
 use super::tooltip_add::{GroupBox, PREFIX, SUFFIX};
-use super::tooltip_line::{Tag, TipRow, chip_width, num_width, tag_chip};
+use super::tooltip_line::{LINE, Tag, TipRow, chip_width, num_width, tag_chip};
 use super::Panel;
 use gpui::{AnyElement, Bounds, Context, Hsla, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
@@ -56,6 +56,9 @@ pub(crate) fn word(id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
 }
 /// What the folds are kept under.
 const RUNES: &str = "runes";
+/// How wide the arrow beside the sockets is to click, and a rune there.
+const FOLD_ARROW: f32 = 14.;
+const RUNE: f32 = 20.;
 /// "3 mods" and whether they are shown, to click.
 fn mods_fold(d: gpui::Stateful<gpui::Div>, n: usize, open: bool, ink: Rgba, w: &Window) -> (f32, gpui::Stateful<gpui::Div>) {
     let words = if n == 1 { "1 mod".to_owned() } else { format!("{n} mods") };
@@ -127,9 +130,9 @@ impl Panel {
         if let Some(mut row) = self.sockets_line(cx).filter(|_| !self.known_by_name()) {
             let enchants = sections.iter_mut().find(|s| s.0 == Part::Enchants);
             // Only what the runes give folds: the item's own enchantments stay.
-            let of_rune = |r: &(Option<AffixSide>, Drawn)| match &r.1 { Drawn::Line(l) => match l.id { Some(LineId::Row(id)) => self.is_rune(id), _ => false }, _ => false };
-            let runes = enchants.as_ref().map_or(0, |s| s.1.iter().filter(|r| of_rune(r)).count());
-            if runes > 0 { row.tags.push(self.runes_fold(runes, window, cx)) }
+            let of_rune = |r: &(Option<AffixSide>, Drawn)| match &r.1 { Drawn::Line(l) => match l.id { Some(LineId::Row(id)) => Some(id).filter(|id| self.is_rune(*id)), _ => None }, _ => None };
+            let runes: Vec<RowId> = enchants.iter().flat_map(|s| s.1.iter().filter_map(of_rune)).collect();
+            if !runes.is_empty() { row.tags.push(self.runes_fold(&runes, window, cx)) }
             let line = (None, Drawn::Line(Box::new(row)));
             match enchants {
                 Some(s) => { s.1.retain(|r| !matches!(&r.1, Drawn::Line(l) if matches!(l.id, Some(LineId::Row(id)) if self.folded_away(id)))); s.1.insert(0, line) }
@@ -483,13 +486,48 @@ impl Panel {
     /// it moves the lines under the mouse. Without a line for the sockets nothing could unfold them.
     pub(crate) fn folded_away(&self, id: RowId) -> bool {
         !self.kit.folds.is_open(RUNES) && self.is_rune(id) && self.row(id).is_some_and(|f| f.disabled) && !self.tooltip.runes_out.contains(&id)
+            && self.tooltip.rune_seen.as_deref().is_none_or(|seen| self.rune_of(id) != Some(seen))
             && self.sockets_row().is_some_and(|f| !self.tooltip.gone.contains(&f.id))
     }
-    /// Beside the sockets: what the runes in them give folds away, for every item from then on.
-    fn runes_fold(&self, n: usize, w: &Window, cx: &mut Context<Self>) -> Tag {
-        let open = self.kit.folds.is_open(RUNES);
-        let (wide, chip) = mods_fold(div().marked("runes-fold").folds(open), n, open, LABEL_INK, w);
-        (wide, chip.on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.kit.folds.toggle(RUNES); this.tooltip.runes_out.clear(); cx.notify() })).into_any_element())
+    /// The rune a line is from, as far as its words tell.
+    fn rune_of(&self, id: RowId) -> Option<&str> { self.extras.rune_names.get(&id)?.first().map(String::as_str) }
+    /// Beside the sockets: an arrow that folds what the runes in them give, for every item from then on, and each rune.
+    fn runes_fold(&self, lines: &[RowId], w: &Window, cx: &mut Context<Self>) -> Tag {
+        let (open, seen) = (self.kit.folds.is_open(RUNES), self.tooltip.rune_seen.as_deref());
+        let mut runes: Vec<(&str, &str)> = vec![];
+        let mut unknown = 0;
+        for id in lines {
+            match self.rune_of(*id).zip(self.extras.rune_art.get(id)) { Some((name, art)) => if !runes.iter().any(|r| r.0 == name) { runes.push((name, art)) }, None => unknown += 1 }
+        }
+        // A line no rune is known for has no picture to stand for it.
+        let words = if unknown == 0 || !self.extras.runes_read { String::new() } else if runes.is_empty() { "Socketed runes".into() } else { format!("+{unknown}") };
+        let said = if words.is_empty() { 0. } else { num_width(&words, 11., w) + 4. };
+        let wide = FOLD_ARROW + said + runes.len() as f32 * (RUNE + 4.);
+        let arrow = div().marked("runes-fold").folds(open || seen.is_some()).h(px(LINE)).w(px(FOLD_ARROW + said)).flex().items_center().num(XS).semibold().text_color(LABEL_INK).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).whitespace_nowrap()
+            .child(div().w(px(FOLD_ARROW)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child(words)
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.kit.folds.toggle(RUNES); this.tooltip.runes_out.clear(); this.tooltip.rune_seen = None; cx.notify() }));
+        let runes = runes.into_iter().enumerate().map(|(i, (name, art))| {
+            let (on, to) = (seen == Some(name), name.to_owned());
+            let rune = div().marked(("rune-seen", i)).size(px(RUNE)).flex_none().rounded(px(2.)).border_1().border_color(if on { LABEL_INK } else { ca(0, 0.) }).when(on, |d| d.bg(ca(0xffffff, 0.11))).hover(|s| s.bg(ca(0xd4a64a, 0.2))).cursor_pointer().child(item_picture(art, RUNE - 2.))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, e: &gpui::ClickEvent, w, cx| {
+                    cx.stop_propagation();
+                    // With Alt a click only keeps its tooltip.
+                    if !(e.modifiers().alt && w.tooltip_kept()) { this.see_rune(&to, cx) }
+                }));
+            self.names_item(rune, name)
+        }).collect::<Vec<_>>();
+        (wide, div().flex().items_center().gap(px(4.)).child(arrow).children(runes).into_any_element())
+    }
+    /// A click on a rune: its lines alone, and none with the next one. Nothing else is searched by it.
+    fn see_rune(&mut self, name: &str, cx: &mut Context<Self>) {
+        if self.kit.folds.is_open(RUNES) { self.kit.folds.toggle(RUNES) }
+        self.tooltip.runes_out.clear();
+        self.tooltip.rune_seen = if self.tooltip.rune_seen.as_deref() == Some(name) { None } else { Some(name.to_owned()) };
+        cx.notify();
     }
     /// The quality has a line though the item says none, to ask for some.
     pub(crate) fn adds_quality(&self) -> bool {

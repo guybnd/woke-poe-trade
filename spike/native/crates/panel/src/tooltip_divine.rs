@@ -55,7 +55,7 @@ fn part(heading: &'static str) -> gpui::Div {
 }
 impl Render for Card {
     fn render(&mut self, w: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let (d, percent) = (&self.of, self.of.percent());
+        let (d, percent) = (&self.of, self.of.percent);
         let note = match d.stuck { Some(why) => Some((format!("{why}, can\u{2019}t be divined"), QUIET)), None if d.worth_it() => Some(("Worth divining".into(), WORTH)), None => None };
         let bold = |v: f64| div().semibold().text_color(NUMBER).child(v.round().to_string());
         let mods: Vec<AnyElement> = d.mods.iter().map(|(words, adds)| {
@@ -81,7 +81,7 @@ impl Panel {
     /// The button after a number's words.
     pub(crate) fn divine_chip(&self, l: &TipLine, w: &Window) -> Option<Tag> {
         let (of, Words::Prop { label, key, .. }) = (l.divine.clone()?, &l.words) else { return None };
-        let percent = of.percent();
+        let percent = of.percent;
         let orb = coin_file("div", self.data.is_poe2());
         let chip = badge(percent, Some((orb, of.stuck.is_none())));
         let (title, dps) = (format!("{label}: {}", of.now.round()), matches!(*key, "dps" | "phys" | "ele" | "chaos"));

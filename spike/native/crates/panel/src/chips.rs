@@ -36,6 +36,8 @@ pub(crate) struct Extras {
     pub rune_art: HashMap<woke_price::RowId, String>,
     /// The runes that give a line on this gear.
     pub rune_names: HashMap<woke_price::RowId, Vec<String>>,
+    /// Both are there, if only to say that no rune is known for a line.
+    pub runes_read: bool,
     /// The left out chip whose runes are shown, and where it stands.
     pub runes_open: Option<(woke_price::RowId, Rc<Cell<Bounds<Pixels>>>)>,
     pub runes_shut: Option<gpui::Task<()>>,
