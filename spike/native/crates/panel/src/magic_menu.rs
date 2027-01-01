@@ -166,7 +166,7 @@ impl Panel {
         let line = |id: (&'static str, usize)| div().placed(id).flex().flex_none().items_center().gap(px(9.)).min_h(look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.));
         let modes = [
             (Mode::Never, '\u{f5fd}', "Never: any item of the category", "Magic items always open on their category, e.g. any Helmet. The name click still switches one check."),
-            (Mode::Group, '\u{f0ae}', "Per group: the ones ticked below", "Each group remembers its own choice. Clicking an item's name ticks or unticks its group."),
+            (Mode::Group, '\u{f0ae}', "Per group: the ones selected below", "Each group remembers its own choice. Clicking an item's name selects or deselects its group."),
             (Mode::Always, '\u{f08d}', "Always: this exact base type", "Magic items always open on their own base type, e.g. Jade Tiara."),
         ].into_iter().enumerate().map(|(i, (mode, sign, words, help))| {
             let on = now == mode;
@@ -185,6 +185,6 @@ impl Panel {
             woke_ui::widgets::on_sheet(div().placed("magic-menu").occlude().min_w(px(260.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
                 .child(head("Magic items: use base type?", true)).children(modes)
-                .child(head(if per_group { "Use base type for" } else { "Use base type for (Per group only)" }, false)).children(groups)).shuts_beside(cx, |this, _| this.magic_menu.take().is_some()))))).with_priority(10).into_any_element())
+                .child(head("Groups", false)).children(groups)).shuts_beside(cx, |this, _| this.magic_menu.take().is_some()))))).with_priority(10).into_any_element())
     }
 }

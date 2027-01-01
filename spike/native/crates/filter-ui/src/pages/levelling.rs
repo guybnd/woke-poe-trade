@@ -206,7 +206,7 @@ impl Levelling {
             .map(|d| match f.build() {
                 Some(b) => d.child(div().flex().items_center().gap(px(8.)).pt(px(8.)).body(SM).text_color(DIM).child(div().flex().child("Rules for\u{a0}").child(div().text_color(ACCENT).child(b.build_name.to_string())))
                     .child(info("rules-info", "Rules for your active build's gems, link colours and uniques.\n- They go at the top of your saved copy, ahead of the filter's own.\n- They show louder than the levelling looks above."))).children(self.rules(b, all, cx)),
-                None => d.child(div().pt(px(8.)).body(XS).text_color(DIM).child("No PoB build in use. Press Use build in PoB builds to add rules for its gems, links and uniques.")),
+                None => d.child(div().pt(px(8.)).body(XS).text_color(DIM).child("No PoB build in use")),
             }).into_any_element()
     }
     /// A switch for each kind of rule your build adds, and what it looks like.
@@ -276,13 +276,13 @@ impl Render for Levelling {
             .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("prices", prices, "Prices decide endgame loot", on(move |v, _, cx: &mut App| put(&p1, cx, |_, x| x.on = v))))
                 .child(div().body(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).px(px(4.)).child("Beta")).child(info("info", if two { TWO } else { ONE })))
             .child(div().flex().flex_none().items_center().gap(px(10.)).child(div().min_w(px(110.)).body(SM).text_color(DIM).child("Loot looks apply")).child(div().flex().border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).overflow_hidden().children(seg)))
-            .child(div().flex().flex_none().items_center().gap(px(10.)).child(toggle("layer", layer, "Levelling rules", on(move |v: bool, _: &mut Window, cx: &mut App| if gate != 0 { put(&p2, cx, |_, x| lv::set_switch(x, "lvon", Some(v.into()))) })).when(gate == 0, |d| d.opacity(0.45))).when(gate == 0, |d| d.child(div().flex_none().body(XS).text_color(DIM).child("Only with the Loot looks below maps."))))
+            .child(div().flex().flex_none().items_center().gap(px(10.)).child(toggle("layer", layer, "Levelling rules", on(move |v: bool, _: &mut Window, cx: &mut App| if gate != 0 { put(&p2, cx, |_, x| lv::set_switch(x, "lvon", Some(v.into()))) })).when(gate == 0, |d| d.opacity(0.45).tooltip(tip("Needs Loot looks below maps")))))
             .child(self.head("Scroll of Wisdom", "Currency while levelling", cx))
             .child(currency)
             .when_some(rules, |d, r| d.child(self.head("Quicksilver Flask", "Also below maps", cx)).child(r))
             .child(self.head("Orb of Regret", "Your build", cx)).child(build)
             .child(div().flex().flex_none().items_center().gap(px(8.)).mt(px(6.)).px(px(10.)).py(px(8.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
-                .child(toggle("ms-boots", boots, "Highlight boots with movement speed while levelling", on(move |v, _, cx: &mut App| p3.filter.update(cx, |f, cx| f.edit(cx, |c| c.presets.ms_boots.on = v)))))
+                .child(toggle("ms-boots", boots, "Movement Speed Boots", on(move |v, _, cx: &mut App| p3.filter.update(cx, |f, cx| f.edit(cx, |c| c.presets.ms_boots.on = v)))))
                 .child(info("ms-info", "Magic and rare boots with Runner's or better, with a border and a sound.")))
     }
 }

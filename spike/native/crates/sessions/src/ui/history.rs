@@ -87,11 +87,11 @@ impl SessionsWindow {
     pub(super) fn history(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(l) = self.listing() else { return if self.now.maps_error.is_empty() { skeleton("history-waits", 6).into_any_element() } else { div().into_any_element() } };
         if l.empty {
-            return empty_with(Some(item_picture(MAP, 24.)), "Run a map. Maps show here as you run them. They're read from the game's log.", vec![]).into_any_element()
+            return empty_with(Some(item_picture(MAP, 24.)), "No maps yet", vec![]).into_any_element()
         }
         let (away, to) = (self.away, std::mem::take(&mut self.to_picked));
         let mut rows: Vec<AnyElement> = vec![self.totals(&l, cx).into_any_element()];
-        rows.extend(away.map(|a| div().flex_none().px(PAD).pb(px(6.)).body(XS).text_color(DIM).child(match a { Away::Range => "That map is outside this range. Pick League or All above to see it.", Away::Later => "That map shows here once you start the next one." }).into_any_element()));
+        rows.extend(away.map(|a| div().flex_none().px(PAD).pb(px(6.)).body(XS).text_color(DIM).child(match a { Away::Range => "Map outside this range", Away::Later => "Not listed until your next map" }).into_any_element()));
         for (i, r) in l.rows.iter().enumerate() {
             if to && matches!(r, Row::Map { map, .. } if Some(map.entered_at) == self.map) { self.scroll[0].scroll_to_item(rows.len()) }
             let (me, l) = (cx.entity(), l.clone());

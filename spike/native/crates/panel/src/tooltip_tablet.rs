@@ -249,7 +249,7 @@ impl Panel {
             lines.push(heading(name, i == 0));
             for m in mods { lines.push(self.tablet_found_line(*m, sel == Some(at), cx)); at += 1 }
         }
-        if lines.is_empty() { lines.push(heading("No mod with those words", true)) }
+        if lines.is_empty() { lines.push(heading("No mods found", true)) }
         let body = div().flex().h(px((TALL - grown).max(LEAST))).child(rail.h_full()).child(div().relative().flex_1().min_w_0().h_full().overflow_hidden()
             .child(div().marked("tip-mods").size_full().overflow_y_scroll().track_scroll(&rows).children(lines).when(grown > 0., |d| d.child(div().flex_none().h(px(grown)))))
             .child(scrollbar("tip-mods-bar", &rows, window, cx)));

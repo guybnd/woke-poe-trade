@@ -258,7 +258,7 @@ impl Panel {
             .on_mouse_move(cx.listener(move |this, e, _, cx| this.sweep(id, e, cx)));
         // Laid over the row, so nothing moves under the mouse.
         let row = match self.will_be(id) {
-            Some(to) => row.relative().when(!to, |d| d.opacity(0.6)).child(sweep_mark(to, on).children(places::word(|| if to { "will tick" } else { "will untick" }))),
+            Some(to) => row.relative().when(!to, |d| d.opacity(0.6)).child(sweep_mark(to, on).children(places::word(|| if to { "will select" } else { "will deselect" }))),
             None => row,
         };
         if on { self.ticked(row, f, &fact, window, cx) } else { self.line(row, f, &fact, cx) }

@@ -280,6 +280,6 @@ impl Render for MapTipView {
             .children(t.cards.iter().map(|c| div().flex().gap(px(8.)).whitespace_nowrap().child(div().text_color(DIVINATION).child(c.name.clone()))
                 .children(c.price.clone().map(|p| div().text_color(gpui::white()).child(p))).children(c.one_in.clone().map(|n| div().text_color(DIM).child(n)))))
             .when(t.cards.is_empty(), |d| d.child(div().text_color(DIM).child("No cards listed")))
-            .children(t.average.as_ref().map(|a| div().flex().flex_col().items_center().w_full().child(line().w_full()).child(div().text_color(DIM).child(format!("About {a} per card from this map's list (by drop weight)")))))
+            .children(t.average.as_ref().map(|a| div().flex().flex_col().items_center().w_full().child(line().w_full()).child(div().text_color(DIM).child(format!("Average: {a} per card")))))
     }
 }

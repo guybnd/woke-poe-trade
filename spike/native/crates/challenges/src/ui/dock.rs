@@ -36,7 +36,7 @@ impl Tool for ChallengesIcon {
         let own = s.widget(KIND);
         let sum = &own["summary"];
         let head = |key: String| ink.row(6.).justify_between().px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(4.)).child(div().text_size(ink.px(11.5)).text_color(DIM).child(key));
-        if !sum.is_object() { return div().px(ink.px(12.)).py(ink.px(6.)).text_size(ink.px(11.5)).text_color(DIM).child("Open the guide once to see your next challenges.").into_any_element() }
+        if !sum.is_object() { return div().id("unread").tooltip(tip("Open the guide to read them")).px(ink.px(12.)).py(ink.px(6.)).text_size(ink.px(11.5)).text_color(DIM).child("No challenges read yet").into_any_element() }
         if !self.fresh(w) { return head(league(&w.league).unwrap_or(&w.league).to_string()).placed("new-league").tooltip(tip("A new league started: open the guide to see its challenges")).child(ink.chip().child("0")).into_any_element() }
         let next = sum["next"].as_array().cloned().unwrap_or_default();
         let synced = own["lastSynced"].as_f64().filter(|t| *t > 0.).map(|t| ago_phrase(Some(t), w.now))

@@ -291,7 +291,7 @@ impl List {
             match ask.cat {
                 Corruption if !r.vaal => continue,
                 Corruption => put(self.vaal_head(), r),
-                First if unusual => put("Not usually on this item".into(), r),
+                First if unusual => put("Unusual on this item".into(), r),
                 // All of a kind, by what they are about.
                 First if !typed => put(r.cat.label().into(), r),
                 First => put(self.head(&r).into(), r),

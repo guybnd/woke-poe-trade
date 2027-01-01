@@ -90,7 +90,7 @@ fn card(b: &Boss, cx: &Cx) -> Card {
     let cost = entry_cost(b, &price);
     let mut entry = entry_rows(b, &price);
     if b.entry.len() > 1 || b.entry.first().is_some_and(|e| e.qty > 1.) { entry.push(Row::new("Entry total").chaos(cost)) }
-    if b.entry.is_empty() { entry.push(Row::new("No entry item: found in the world").dim()) }
+    if b.entry.is_empty() { entry.push(Row::new("No entry item").dim()) }
     // A floor: what nobody counted is worth nothing here.
     let known: Vec<f64> = b.drops.iter().filter_map(|d| Some(d.chance? * drop_price(cx, d)? * d.qty.unwrap_or(1.))).collect();
     let words = match &b.source {
@@ -218,7 +218,7 @@ fn overview(all: &[Worth], vaults: &Vaults, cx: &Cx) -> Card {
         TableRow { chaos: profit(w), ..TableRow::new(vec![Cell::sub(m.name, Some(said.join(" · "))), cx.rates.price(w.loot).into()]) }
     }).collect();
     Card::new("nightmare:all", "Bosses", "Nightmare (T17) maps", all.first().map_or("Boss fragments and uniques".into(), |w| format!("Best: {}", map_of(w).name)), DRAGON).tip(Tip::of(MAP))
-        .section(Section::rows(vec![Row::new(format!("{MAP}, one price for all five")).chaos(cx.price(MAP)).item(MAP)]))
+        .section(Section::rows(vec![Row::new(MAP).chaos(cx.price(MAP)).item(MAP)]))
         .section(Section::table(Table { price_at: Some(2), ..Table::new(&["Map · favoured drops", "Loot", "Profit"], rows) }).label("Run it as"))
 }
 fn map_card(w: &Worth, vaults: &Vaults, cx: &Cx) -> Card {
@@ -229,7 +229,7 @@ fn map_card(w: &Worth, vaults: &Vaults, cx: &Cx) -> Card {
         Row::new("Profit per map").chaos(profit),
     ];
     if let Some(v) = vaults.of(m) {
-        let row = Row::new(format!("Vault: {} · ~typical pick, not in profit", v.name)).action(Action::search("Vault rewards", v.short()));
+        let row = Row::new(format!("Extra: {} (average)", v.name)).action(Action::search("Vault rewards", v.short()));
         summary.push(match nightmare::typical(v, &Exact(Searched(cx.prices))) { Some(c) => row.chaos(c), None => row.value("varies").dim() });
     }
     // They are sorted by what they add.

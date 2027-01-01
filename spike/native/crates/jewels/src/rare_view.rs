@@ -159,24 +159,24 @@ impl View {
     }
     pub fn summary(&self) -> String {
         let (n, must) = (self.ticked.len(), self.musts);
-        if n == 0 { return "Tick the mods you want. Click a tick again for Must: every result has it.".into() }
-        if self.no_fit() { return "No one jewel rolls all the ticked mods: the search finds nothing. Untick the ones in different columns.".into() }
+        if n == 0 { return "No mods selected".into() }
+        if self.no_fit() { return "No jewel can roll all selected mods".into() }
         let musts = if must > 0 { format!("{must} must") } else { String::new() };
         let rule = if self.weighted { format!("weighted total {}+{}{musts}", num(self.total()), if must > 0 { ", " } else { "" }) } else { format!("{musts}{}needs {} of the other {}", if must > 0 { ", " } else { "" }, self.need.min(n - must), n - must) };
         let on = match self.kinds.only(&self.ticks()) {
             Some(c) => format!("{}{} only", c.base, self.kinds.also.map_or(String::new(), |a| format!(" or {a}"))),
             None => format!("any {}", if self.kinds.label == "Jewels" { "jewel".into() } else { format!("{} jewel", self.kinds.label) }),
         };
-        format!("{n} ticked · {rule} · {on}")
+        format!("{n} selected · {rule} · {on}")
     }
     /// The search, and what is said when the site lacks some of the mods.
     pub fn query(&self) -> Result<(Value, Option<String>), &'static str> {
         let stats = &self.read.stats[usize::from(self.alt)];
         let picks: Vec<Pick> = self.ticked.iter().filter_map(|i| { let (r, (stat, flip)) = (self.rows[*i], stats[*i].clone()?); Some(Pick { stat, flip, min: r.min, weight: r.weight, must: r.state == State::Must }) }).collect();
-        if picks.is_empty() { return Err("Tick at least one mod first") }
+        if picks.is_empty() { return Err("Select at least one mod first") }
         let missed = self.ticked.len() - picks.len();
         let (arent, theyre) = if missed == 1 { ("mod isn't", "it's") } else { ("mods aren't", "they're") };
-        let said = (missed > 0).then(|| format!("{missed} ticked {arent} on the trade site, so {theyre} left out"));
+        let said = (missed > 0).then(|| format!("{missed} selected {arent} on the trade site, so {theyre} left out"));
         Ok((rare::query(&picks, &Rule { weighted: self.weighted, need: self.need, least: Some(self.total()), max_div: self.max_div, category: self.kinds.category, base: self.kinds.base(&self.ticks()) }), said))
     }
     /// What its first two mods are called.

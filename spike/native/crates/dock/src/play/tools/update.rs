@@ -28,11 +28,11 @@ impl Tool for Update {
     fn card(&self, _: &World, ink: &Ink) -> AnyElement {
         let col = ink.col(8.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(10.));
         if self.ready {
-            return col.child(format!("{} is downloaded. The app closes and opens again on it; the game keeps running.", self.version))
-                .child(ink.row(0.).child(ink.button("restart", "restart", "").child("Restart now"))).into_any_element();
+            return col.child(format!("{} is ready", self.version))
+                .child(ink.row(0.).child(ink.button("restart", "restart", "Only the app restarts, the game keeps running").child("Restart now"))).into_any_element();
         }
         let far = self.percent().map_or(String::new(), |p| format!(": {p}"));
-        col.child(format!("Downloading {}{far}", self.version)).child(gpui::div().text_color(crate::FAINT).child("You can keep playing. This turns into a restart button when it's done.")).into_any_element()
+        col.child(format!("Downloading {}{far}", self.version)).into_any_element()
     }
     fn act(&mut self, act: &str, _: &str, w: &mut World) {
         match act {

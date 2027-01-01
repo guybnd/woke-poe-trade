@@ -29,7 +29,7 @@ impl SearchBox {
         let picked = self.model.picked().map(|l| l.id().to_string());
         let mut all: Vec<AnyElement> = vec![];
         let mut at = None;
-        if self.model.no_match() { all.push(div().flex_none().px(PAD).pt(px(8.)).body(SM).text_color(DIM).child("No item, tool or setting has all these words.").into_any_element()) }
+        if self.model.no_match() { all.push(div().flex_none().px(PAD).pt(px(8.)).body(SM).text_color(DIM).child("Nothing found").into_any_element()) }
         for (g, group) in self.model.groups.iter().enumerate() {
             if !group.label.is_empty() {
                 let words = format!("{}{}{}", group.label, group.note.as_ref().map_or(String::new(), |n| format!(" · {n}")), if group.capped { format!(" · first {LIMIT}, keep typing") } else { String::new() });
@@ -64,7 +64,7 @@ impl SearchBox {
             }
         }
         if self.model.typed().is_some() && self.model.lines().next().is_none() {
-            all.push(div().flex_none().px(PAD).py(px(12.)).body(MD).text_color(DIM).child("Type an item, a tool or a setting, or ? for ideas. Your searches show here next time.").into_any_element());
+            all.push(div().flex_none().px(PAD).py(px(12.)).body(MD).text_color(DIM).child("Nothing searched yet: ? for ideas").into_any_element());
         }
         if std::mem::take(&mut self.moved) && let Some(i) = at { self.list.scroll_to_item(i) }
         div().relative().flex().flex_col().flex_1().min_h_0()

@@ -171,14 +171,14 @@ fn planned(all: &Mods, reward: Option<&str>, mine: &Mine, cx: &Cx) -> Option<Car
     let (ratings, texts) = (mine.poe2.as_ref().map(|p| p.waystone.ratings.clone()).unwrap_or_default(), Texts::default());
     let avoid = rules::rated_avoid(&mods, &list, &ratings);
     let ticks = rules::ticks(&list, &p, &ratings, &mods, &avoid, &texts);
-    let mut sub = format!("At least {} of {} ticked mods", p.counts.need, ticks.ticked.len());
+    let mut sub = format!("At least {} of {} selected mods", p.counts.need, ticks.ticked.len());
     if let Some(p) = problem(&list, &ticks.ticked, &p.counts) { sub += &format!(" · {p}") }
     let of = format!("More {}", word(reward));
     let rows = list.iter().take(MOST).map(|m| TableRow::new(vec![Cell::sub(m.lines.join(", "), Some(if m.prefix { "Prefix" } else { "Suffix" }.into())), format!("+{}%", num(m.value)).into(), if ticks.ticked.contains(&m.key) { "yes" } else { "no" }.into()])).collect();
     let found = rules::stash_waystones(&ticks.seen, &ticks.ticked, &p, &mods, &avoid, &texts);
     let copy = found.usable().then(|| found.text.clone());
     let says = match &copy { Some(t) => format!("Stash search: {t}"), None => found.problem.unwrap_or_else(|| "Too long for the stash box: use the trade search in Map mods, Planner tab.".into()) };
-    let mut c = card(cx, format!("poe2-waystone-plan:{reward}"), format!("Waystone planner: {}", word(reward)), sub, "fas fa-map", WAYSTONES).section(Section::table(Table::new(&["Mod", &of, "Ticked"], rows))).section(Section::line(says));
+    let mut c = card(cx, format!("poe2-waystone-plan:{reward}"), format!("Waystone planner: {}", word(reward)), sub, "fas fa-map", WAYSTONES).section(Section::table(Table::new(&["Mod", &of, "Selected"], rows))).section(Section::line(says));
     if let Some(t) = copy { c.actions.insert(0, Action::copy("Copy stash search", t)) }
     Some(c)
 }
@@ -212,8 +212,8 @@ fn expedition(all: &Expedition, q: &str, cx: &Cx) -> Option<Card> {
     let bosses: Vec<Row> = all.island.iter().filter(|m| m.boss.is_some()).map(|m| Row::new(m.lines[0].strip_prefix("Area contains ").unwrap_or(&m.lines[0])).value(format!("Area level {}+", m.level.map_or("?".into(), num)))).collect();
     let c = card(cx, "poe2-expedition:sagas".into(), "Logbooks and Sagas", "A Saga picks your next Logbook's boss", "fas fa-book", LOGBOOKS)
         .section(Section::line("Expedition Logbook (0.5): reveals an Ocean Biome on the Atlas with at least one Grand Expedition. Used at a Logbook Expedition node; it has no mods of its own."))
-        .section(Section::rows(sagas.map(|(b, does)| { let name = format!("{b}'s Saga"); Row::new(&name).value(does).item(name) }).collect()).label("Sagas: active in your inventory, they change the next reveal"));
-    Some(if bosses.is_empty() { c } else { c.section(Section::rows(bosses).label("Bosses, by the area level they need")) })
+        .section(Section::rows(sagas.map(|(b, does)| { let name = format!("{b}'s Saga"); Row::new(&name).value(does).item(name) }).collect()).label("Sagas (in your inventory)"));
+    Some(if bosses.is_empty() { c } else { c.section(Section::rows(bosses).label("Bosses by Area Level")) })
 }
 fn remnants(cx: &Cx, id: String, name: String, mut list: Vec<&Remnant>) -> Card {
     let mine = Mine::of(cx).remnants();
@@ -299,7 +299,7 @@ pub fn juice(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     });
     if !add.is_empty() {
         let rows = add.iter().take(8).map(|m| TableRow::new(vec![filled(&m.lines, m.tiers.last().map_or(&[], |t| t)).into(), format!("{}%", num(m.gives(g.reward))).into()])).collect();
-        c = c.section(Section::table(Table::new(&["Mod", "Adds"], rows)).label("Waystone mods that add it")).section(Section::line(format!("{} waystone mods add {label}; it stacks with the tablets. Rate them in Map mods to see them on Alt+M.", add.len())));
+        c = c.section(Section::table(Table::new(&["Mod", "Adds"], rows)).label("Waystone mods")).section(Section::line(format!("{} waystone mods add {label}; it stacks with the tablets. Rate them in Map mods to see them on Alt+M.", add.len())));
     }
     vec![c.section(Section::line("Use tablets in your Map Device to add their mods to a map. Each shows its uses left."))]
 }

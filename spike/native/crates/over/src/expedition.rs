@@ -294,7 +294,7 @@ impl Over {
             let lines: Vec<String> = serde_json::from_value(is["lines"].clone()).unwrap_or_default();
             let Some(r) = rune::of_tooltip(&lines) else { return cx.emit(OverEvent::Say { text: "No rune under the mouse: hover a gilded rune or a socketed rune's tooltip".into(), undo: false }) };
             let on = o.toggle(&r.id, cx);
-            cx.emit(OverEvent::Say { text: if on { format!("{}: taking to the next Remnant", r.name) } else { format!("{}: off the list", r.name) }, undo: false });
+            cx.emit(OverEvent::Say { text: if on { format!("{}: carried", r.name) } else { format!("{}: off the list", r.name) }, undo: false });
         });
         if !matches!(self.expedition.seen, Some(Seen::Combos { .. })) { return by_tip(self, cx) }
         self.asked_for(None, cx, move || value(ask("runeshape-scan-cursor", &Value::Null)), move |o, at, cx| {
@@ -310,7 +310,7 @@ impl Over {
         if was.is_empty() { return }
         self.expedition.before = Some(was);
         self.carry(vec![], cx);
-        cx.emit(OverEvent::Say { text: "Taking to the next Remnant: list cleared".into(), undo: true });
+        cx.emit(OverEvent::Say { text: "Carried Runes cleared".into(), undo: true });
     }
     /// Undo on the note that the list was cleared.
     pub fn undo(&mut self, cx: &mut Context<Self>) { if let Some(l) = self.expedition.before.take() { self.carry(l, cx) } }

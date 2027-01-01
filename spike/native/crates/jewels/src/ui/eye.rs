@@ -28,7 +28,7 @@ use woke_ui::text_input::{Field, FieldEvent, well};
 use woke_ui::widgets::{button, tip};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
 
-const ABOUT: &str = "Pick the auras you run, then the mods you want on your Watcher's Eye.\n- Auras in your **PoB build** start ticked, marked with a gold dot. [[Click]] a chip to drop it.\n- **+ Aura**: type to pick another; your build's come first.\n- **Saved** keeps the auras and picks under a name, and loads them back.\n- A mod matches **any roll**. Tick it and type a number to ask for at least that roll.\n- **Price check** runs one trade search for a jewel with all your picks.\n- With fewer than all picks needed, **Search on trade** finds jewels with some of them, on the trade site.";
+const ABOUT: &str = "Pick the auras you run, then the mods you want on your Watcher's Eye.\n- Auras in your **PoB build** start selected, marked with a gold dot. [[Click]] a chip to drop it.\n- **+ Aura**: type to pick another; your build's come first.\n- **Saved** keeps the auras and picks under a name, and loads them back.\n- A mod matches **any roll**. Select it and type a number to ask for at least that roll.\n- **Price check** runs one trade search for a jewel with all your picks.\n- With fewer than all picks needed, **Search on trade** finds jewels with some of them, on the trade site.";
 /// The button that adds an aura, and the box in its place.
 const ADD: f32 = 104.;
 const ADDS: &str = "auras";
@@ -282,7 +282,7 @@ impl Render for EyeWindow {
             Got::Failed(e) => { let f = self.feature.clone(); body.push(div().placed("load-failed").flex_none().child(banner(Tone::Error, e.clone(), vec![button("retry").child(icon('\u{f01e}', XS)).child("Try again").on_click(move |_, _, _| f.act(Do::Mods(true))).into_any_element()])).into_any_element()) }
             _ => body.push(skeleton("mods-load", 8).into_any_element()),
         }
-        if !mods.is_empty() && v.auras.is_empty() { body.push(div().placed("empty").flex_none().text_color(DIM).child("Add an aura to see its mods.").into_any_element()) }
+        if !mods.is_empty() && v.auras.is_empty() { body.push(div().placed("empty").flex_none().text_color(DIM).child("No auras selected").into_any_element()) }
         for a in v.auras.iter().filter(|_| !mods.is_empty()) {
             if self.asked.to == Some(a) { self.asked.to = None; self.scroll.scroll_to_top_of_item(body.len()) }
             let own: Vec<(usize, &Mod)> = mods.iter().enumerate().filter(|(_, m)| m.aura == *a).collect();

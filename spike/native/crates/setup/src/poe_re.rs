@@ -39,7 +39,7 @@ pub fn once_with(kept: &Path, source: impl FnOnce() -> Option<PathBuf>, waits: &
     if todo.is_empty() { return vec![] }
     let Some(from) = source() else { return vec![] };
     if import::apart(&from, kept).is_err() { return vec![] }
-    if is_open(&from) { return vec!["filters saved on poe.re and poe2.re, and ticks in the challenge guide: the app you had is open, so they come at a later start".into()] }
+    if is_open(&from) { return vec!["filters saved on poe.re and poe2.re, and finished challenges: the app you had is open, so they come at a later start".into()] }
     todo.into_iter().filter_map(|(site, file, had)| one(kept, &from, site, file, had["tries"].as_i64().unwrap_or(0) + 1, waits)).collect()
 }
 fn one(kept: &Path, from: &Path, site: &str, file: &str, tries: i64, waits: &[u64]) -> Option<String> {

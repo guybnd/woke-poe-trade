@@ -315,7 +315,7 @@ impl NetWorthIcon {
         let profit = div().flex().items_baseline().gap(px(8.)).child(div().placed("run-profit").num(px(20.)).text_color(tone(Some(r.profit_chaos))).child(ui.change(r.profit_chaos, 18.))).child(dim("profit"));
         let pair = |id: &'static str, name: &'static str, ink: Rgba, c: f64| div().placed(id).flex().justify_between().items_baseline().gap(px(8.)).pb(px(2.)).border_b_1().border_color(LINE).child(div().text_color(ink).child(name)).child(div().text_color(tone(Some(c))).child(ui.change(c, 13.)));
         let outside = (r.faustus_chaos != 0.).then(|| [
-            pair("run-outside", if ui.poe2 { "Sold, not in your tabs" } else { "Outside the stash" }, FG, r.faustus_chaos).tooltip(tip(if ui.poe2 { "Sold during the run, and its currency isn't in your public tabs" } else { "Listed at Faustus during the run, sold and not collected yet, and items held outside" })),
+            pair("run-outside", if ui.poe2 { "Sold, Not in Tabs" } else { "Outside the stash" }, FG, r.faustus_chaos).tooltip(tip(if ui.poe2 { "Sold during the run, and its currency isn't in your public tabs" } else { "Listed at Faustus during the run, sold and not collected yet, and items held outside" })),
             pair("run-total", "Total", GOLD, r.profit_chaos + r.faustus_chaos),
         ]);
         let ms = rated_ms(r.time, (r.time_to.unwrap_or(r.at) - r.start_at) as f64, s.hours.time, r.craft);
