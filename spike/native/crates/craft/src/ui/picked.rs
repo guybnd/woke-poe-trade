@@ -157,7 +157,7 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
     let room = tall(34.) + words_room + px(22.) + if picking { px(32.) } else { px(0.) };
     let frame = div().placed("picked").flex().flex_none().flex_col().gap(px(4.)).h(room).p(px(8.)).border_1().border_color(FRAME).rounded(px(3.)).bg(vertical(ca(0xe2bb5e, 0.07), ca(0, 0.25))).body(SM);
     let (Some(p), Some(o)) = (&b.pick, &b.outcome) else {
-        return frame.items_center().justify_center().text_color(DIM).child(div().body(MD).child("Nothing held")).child("Pick a currency on the left to see what it does").into_any_element();
+        return frame.items_center().justify_center().text_color(DIM).child(div().body(MD).child("Pick up a currency")).into_any_element();
     };
     let a = &p.action;
     // The bench's and Harvest's are no items: they say what they take instead.
@@ -222,7 +222,7 @@ pub fn well(u: &U) -> Option<AnyElement> {
     let (b, w) = (&u.b, u.b.well.as_ref()?);
     let act = match &w.shown {
         None => primary("well-draw").child("Reveal: show three").off(!w.any).when(w.any, |d| d.on_click(u.click(|| Do::DrawWell))),
-        Some(s) if s.draws == 1 => named(button("well-again").reach(), "Omen of Abyssal Echoes").child("Reroll the three (Abyssal Echoes)").on_click(u.click(|| Do::DrawWell)),
+        Some(s) if s.draws == 1 => named(button("well-again").reach(), "Omen of Abyssal Echoes").child("Reroll (Abyssal Echoes)").on_click(u.click(|| Do::DrawWell)),
         Some(s) => button("well-more").reach().child("Reroll again").child(div().text_color(DIM).child(format!("({})", s.draws - 1))).tooltip(tip("Just for fun: the game allows one reroll")).on_click(u.click(|| Do::DrawWell)),
     };
     let ink = MOD_DESECRATED;
