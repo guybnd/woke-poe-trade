@@ -13,10 +13,10 @@ struct Mod { lines: Vec<String> }
 struct NoTrade { lines: BTreeSet<String> }
 
 /// A stat of one kind of item ("Adds # to # Fire Damage" on a weapon) reads only on that kind.
-const POE2: &[&str] = &["Leather Vest", "Crystal Focus", "Stellar Amulet", "Amethyst Ring", "Fine Belt", "Broadsword", "Adherent Bow", "Ashen Staff",
+pub const POE2: &[&str] = &["Leather Vest", "Crystal Focus", "Stellar Amulet", "Amethyst Ring", "Fine Belt", "Broadsword", "Adherent Bow", "Ashen Staff",
     "Emerald", "Amethyst Charm", "Colossal Life Flask", "Aegis Buckler", "Blunt Quiver", "Acrid Wand", "Aegis Quarterstaff",
     "Alloy Crossbow", "Akoyan Spear", "Alpha Talisman", "Aged Tower Shield", "Adorned Gloves", "Ancient Visor", "Ancient Leggings"];
-const POE1: &[&str] = &["Vaal Regalia", "Onyx Amulet", "Iron Ring", "Leather Belt", "Rusted Sword", "Short Bow", "Gnarled Branch", "Cobalt Jewel",
+pub const POE1: &[&str] = &["Vaal Regalia", "Onyx Amulet", "Iron Ring", "Leather Belt", "Rusted Sword", "Short Bow", "Gnarled Branch", "Cobalt Jewel",
     "Large Cluster Jewel", "Divine Life Flask", "Granite Flask", "Splintered Tower Shield", "Serrated Arrow Quiver", "Driftwood Wand",
     "Iron Hat", "Iron Gauntlets", "Iron Greaves", "Murderous Eye Jewel", "Driftwood Sceptre", "Glass Shank", "Rusted Hatchet",
     "Driftwood Club", "Crude Bow", "Stone Axe", "Corroded Blade", "Nailed Fist"];

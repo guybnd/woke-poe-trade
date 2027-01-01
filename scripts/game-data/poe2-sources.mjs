@@ -169,6 +169,18 @@ export async function poe2StatFiles (game, statFiles) {
 }
 
 /**
+ * The names a stat's number stands for, by the handler that writes them: { [handler]: { [number]: name } }.
+ * Headhunter's corruption lines ("When stealing Increased Area of Effect, instead ...") name a rare monster's modifier.
+ */
+export async function poe2NamedNumbers (game) {
+  const [indexed, named] = await Promise.all([game.table('IndexableMonsterMods', ['Index', 'Mod']), game.table('ArchnemesisMods', ['Mod', 'Name'])])
+  const nameOf = new Map(named.map(m => [m.Mod, m.Name]))
+  const names = Object.fromEntries(indexed.map(m => [m.Index, nameOf.get(m.Mod)]))
+  if (!indexed.length || Object.values(names).some(n => !n)) throw new Error('PoE 2 game files: IndexableMonsterMods has a modifier with no name in ArchnemesisMods')
+  return { headhunter_indexable_monster_mod_name: names }
+}
+
+/**
  * Opens PoE 2's files and reads them, for a build script. The reader's
  * packages load here, so a test can import this file without them.
  */

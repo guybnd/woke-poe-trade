@@ -82,7 +82,7 @@ impl Index {
     /// `map`: only what a map can roll.
     pub fn new(data: &GameData, map: bool) -> Index {
         let mut choices = Vec::new();
-        let mut index = Index::of(data.stats("", &[]).inspect(|s| if !map && s.trade.option == Some(true) { choices.push(s.clone()) }), map);
+        let mut index = Index::of(data.stats("", &[]).inspect(|s| if !map && (s.trade.option == Some(true) || s.is_named_number()) { choices.push(s.clone()) }), map);
         index.entries.extend(choices.into_iter().flat_map(|s| choices_of(s, data.is_poe2())));
         index
     }
@@ -98,7 +98,7 @@ impl Index {
                 if map && !matches!(kind, Explicit | Implicit) { continue }
                 ids[kind as usize] = ids_of(&stat, kind);
             }
-            if ids.iter().all(Vec::is_empty) || stat.trade.option == Some(true) { continue }
+            if ids.iter().all(Vec::is_empty) || stat.trade.option == Some(true) || stat.is_named_number() { continue }
             if let Some(&i) = at.get(&stat.ref_) {
                 for (had, new) in entries[i].ids.iter_mut().zip(ids) { if had.is_empty() { *had = new } }
                 continue;
@@ -126,6 +126,13 @@ fn choices_of(stat: Stat, poe2: bool) -> Vec<Entry> {
         return vec![Entry { ids, options, ..line(&stat.ref_, 1.) }];
     }
     let (mut out, mut at): (Vec<Entry>, HashMap<String, usize>) = Default::default();
+    if stat.is_named_number() {
+        for m in &stat.matchers {
+            if out.iter().any(|e| e.stat_ref == m.string) { continue }
+            out.push(Entry { option: None, ids: ids.each_ref().map(|i| stat.named_ids(&m.string, i)), ..line(&m.string, 0.) });
+        }
+        return out;
+    }
     for m in &stat.matchers {
         let Some(value) = m.value else { continue };
         let words = if stat.ref_ == KEYSTONE { format!("Random keystone: {}", m.string) } else { m.string.clone() };

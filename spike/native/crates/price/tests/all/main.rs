@@ -4,6 +4,7 @@ mod obvious;
 mod add;
 mod bend;
 mod bought_for;
+mod corrupted;
 mod edits;
 mod lists;
 mod map_board;

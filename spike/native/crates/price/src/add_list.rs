@@ -83,12 +83,19 @@ pub struct Section { pub head: String, pub rows: Vec<Arc<Row>> }
 #[derive(Debug, Clone, Default)]
 pub struct Look { pub sections: Vec<Section>, /** How many each category has. */ pub cats: Vec<(Cat, usize)>, /** By their places in `KINDS`. */ pub kinds: [usize; KINDS.len()] }
 
+/// Ids of `Stat::named_ids`: Headhunter's "When stealing Hasted, instead ...", which only a corrupted one has.
+pub fn is_named(ids: &[String]) -> bool { ids.first().is_some_and(|id| id.starts_with("{is_")) }
+
 /// One of the item's own lines as a mod of a group, with its numbers.
 pub fn own_mod(f: &StatFilter, group: u32) -> Option<AddedMod> {
-    let kind = match f.trade_id.first()?.split_once('.')?.0 { "explicit" | "desecrated" => Explicit, "pseudo" => Pseudo, "implicit" => Implicit, "crafted" => Crafted, "fractured" => Fractured, "enchant" => Enchant, "rune" | "augment" => Rune, _ => return None };
+    let id = f.trade_id.first()?;
+    // Searched by a name: it says the name, as one added by hand does.
+    let named = is_named(&f.trade_id);
+    let id = if named { id.split_once('}')?.1 } else { id };
+    let kind = match id.split_once('.')?.0 { "explicit" | "desecrated" => Explicit, "pseudo" => Pseudo, "implicit" => Implicit, "crafted" => Crafted, "fractured" => Fractured, "enchant" => Enchant, "rune" | "augment" => Rune, _ => return None };
     // The trade site can count it the other way.
     let (min, max) = f.roll.as_ref().map_or((None, None), |r| if r.trade_invert { (r.max.map(|v| -v), r.min.map(|v| -v)) } else { (r.min, r.max) });
-    Some(AddedMod { stat_ref: f.stat_ref.clone(), group, weight: None, kind, trade_id: f.trade_id.clone(), options: vec![], min, max, disabled: false, before_not: None })
+    Some(AddedMod { stat_ref: if named { f.text.clone() } else { f.stat_ref.clone() }, group, weight: None, kind, trade_id: f.trade_id.clone(), options: vec![], min, max, disabled: false, before_not: None })
 }
 
 /// What is looked for.

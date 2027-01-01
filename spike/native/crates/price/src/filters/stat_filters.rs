@@ -454,6 +454,10 @@ pub fn row_of(env: &Env, calc: &StatCalculated, mut percent: f64) -> Result<Stat
         }
     }
 
+    if stat.is_named_number() {
+        row.trade_id = stat.named_ids(&wording.string, &row.trade_id);
+        return Ok(row);
+    }
     let Some(filled) = filled.filter(|_| !is_option || option_roll) else { return Ok(row) };
     let roll = filled.roll;
     let magic = item.rarity == Some(ItemRarity::Magic);

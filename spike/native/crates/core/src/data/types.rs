@@ -272,6 +272,17 @@ impl Stat {
     pub fn matcher(&self, text: &str) -> Option<&StatMatcher> {
         self.matchers.iter().find(|m| m.is(text))
     }
+    /// Its number stands for a name and the site has one id for them all, searched by the number: Headhunter's
+    /// "When stealing Hasted, instead ...". Not a choice, which has an id of its own there.
+    pub fn is_named_number(&self) -> bool {
+        self.better == StatBetter::NotComparable && self.trade.option != Some(true) && self.ref_.contains('#')
+            && !self.matchers.is_empty() && self.matchers.iter().all(|m| m.value.is_some() && !m.string.contains('#'))
+    }
+    /// Searches an id by that name's number; by each, where the game has it twice.
+    pub fn named_ids(&self, name: &str, ids: &[String]) -> Vec<String> {
+        let numbers = self.matchers.iter().filter(|m| m.string == name).filter_map(|m| m.value);
+        numbers.flat_map(|n| ids.iter().map(move |id| format!("{{is_{n}}}{id}"))).collect()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

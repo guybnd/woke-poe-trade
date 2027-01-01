@@ -141,12 +141,13 @@ impl<'a> Row<'a> {
         }).collect()
     }
     /// An id can start with how its number is searched: "{empty}" without one,
-    /// "{empty_if_100}" without one at 100, "{div_by_3}" a third of it.
+    /// "{empty_if_100}" without one at 100, "{div_by_3}" a third of it, "{is_67}" by exactly 67.
     fn filter(&self, id: &str, option: Option<f64>) -> Value {
         let (rule, id) = id.strip_prefix('{').and_then(|i| i.split_once('}')).unwrap_or(("", id));
         let open = rule == "empty" || (rule == "empty_if_100" && self.value == Some(100.0));
         let by = rule.strip_prefix("div_by_").map_or(1.0, js::number) * if self.invert { -1.0 } else { 1.0 };
-        let end = |v: Option<f64>| v.filter(|_| !open).map(|v| v / by);
+        let fixed = rule.strip_prefix("is_").map(js::number);
+        let end = |v: Option<f64>| fixed.or(v.filter(|_| !open).map(|v| v / by));
         let (min, max) = (end(self.min), end(self.max));
         let mut value = if self.invert { range(max, min) } else { range(min, max) };
         if let Some(option) = option {

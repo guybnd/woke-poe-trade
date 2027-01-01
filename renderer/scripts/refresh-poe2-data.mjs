@@ -121,6 +121,7 @@ export function carryOver (prevStats, prevItems) {
     factions: prevStats.filter(s => s.ref.startsWith('Has Logbook Faction: ')).map(s => s.ref.slice('Has Logbook Faction: '.length)),
     grantedSkills: prevStats.filter(s => s.ref.startsWith('Grants Skill: ') && !Object.keys(s.trade?.ids ?? {}).length)
       .map(s => ({ name: s.ref.slice('Grants Skill: '.length), id: s.id })),
+    prevStats,
     prevItems
   }
 }
@@ -233,6 +234,8 @@ export function buildAll (src, opts = {}) {
   const keep = src.carry
   const stats = buildStats(src.trade.stats, descs, {
     advanced,
+    namedNumbers: src.namedNumbers,
+    prevStats: keep.prevStats,
     oils: keep.oils,
     areaStatIds: areaStatIds(src.mods, keep.areaStatIds),
     factions: keep.factions,
@@ -297,13 +300,13 @@ async function readGame (statsOnly) {
   // Loaded here, not at the top: the tests import this file without the
   // game reader's packages (npm ci --prefix scripts/game-data).
   const { openGame } = await import('../../scripts/game-data/game-data.mjs')
-  const { poe2Sources, poe2StatFiles } = await import('../../scripts/game-data/poe2-sources.mjs')
+  const { poe2NamedNumbers, poe2Sources, poe2StatFiles } = await import('../../scripts/game-data/poe2-sources.mjs')
   const game = await openGame('poe2')
   const source = `the game's files (${game.version})`
   // Only the stat description files (text, no dat tables): the waystone mod
-  // stats come from the file being replaced.
+  // stats and the names numbers stand for come from the file being replaced.
   if (statsOnly) return { statFiles: await poe2StatFiles(game, STAT_FILES), mods: {}, source }
-  return { ...await poe2Sources(game, STAT_FILES), source }
+  return { ...await poe2Sources(game, STAT_FILES), namedNumbers: await poe2NamedNumbers(game), source }
 }
 
 async function readTrade () {
