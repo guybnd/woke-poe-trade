@@ -2,7 +2,7 @@
 //! move when you want that (step-hold.ts).
 
 use crate::cats::Cat;
-use crate::currency::Eff;
+use crate::currency::{Eff, PerUnit, Unit};
 use crate::rows::{Held, Row};
 use crate::steps::Stacks;
 use crate::Str;
@@ -48,6 +48,11 @@ pub struct League {
     pub hk: Option<Nums>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hz: Option<Nums>,
+    /// What an exalt and a divine cost when these prices were kept, while steps are set in them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ex: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub div: Option<f64>,
 }
 impl League {
     fn read(v: &Value) -> Option<League> {
@@ -70,7 +75,29 @@ impl League {
             z: some("z", over),
             hk: some("hk", one),
             hz: some("hz", one),
+            ex: v["ex"].as_f64().filter(|n| *n > 0.0),
+            div: v["div"].as_f64().filter(|n| *n > 0.0),
         })
+    }
+    /// Steps set in exalts move with the exalt's price, so the prices held against them do too:
+    /// else what is worth just enough is held under a step that only followed the exalt.
+    fn at_rates(&self, eff: &Eff, rates: PerUnit) -> League {
+        let mut out = self.clone();
+        let by = |was: Option<f64>, now: Option<f64>| was.zip(now).map_or(1.0, |(a, b)| b / a);
+        let (ex, div) = (by(self.ex, rates.exalt), by(self.div, rates.divine));
+        if ex != 1.0 || div != 1.0 {
+            for m in [Some(&mut out.p), out.k.as_mut(), out.kf.as_mut()].into_iter().flatten() {
+                for (key, v) in m {
+                    *v *= match key.split('|').next().and_then(Cat::parse).and_then(|c| eff.c.unit_of(c)) {
+                        Some(Unit::Exalt) => ex,
+                        Some(Unit::Divine) => div,
+                        None => 1.0,
+                    };
+                }
+            }
+        }
+        (out.ex, out.div) = if eff.c.starts_in.is_empty() { (None, None) } else { (rates.exalt.or(self.ex), rates.divine.or(self.div)) };
+        out
     }
     fn parts(&mut self) -> [(&'static str, Option<&mut Nums>); 10] {
         [
@@ -197,6 +224,7 @@ pub struct Input<'a> {
     pub review: Review,
     /// Is a row's price doubtful by poe.ninja's own signs?
     pub doubt: &'a dyn Fn(&Row) -> bool,
+    pub rates: PerUnit,
 }
 #[derive(Debug, Default)]
 pub struct Output {
@@ -210,10 +238,10 @@ pub struct Output {
 pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
     let empty = League::default();
     let before = x.hold.and_then(|h| h.of(x.league));
-    let prev = before.unwrap_or(&empty);
+    let prev = &before.unwrap_or(&empty).at_rates(eff, x.rates);
     let get = |m: &Option<Nums>, k: &str| m.as_ref().and_then(|m| m.get(k).copied());
     let asks = x.review != Review::Off;
-    let mut n = League { p: prev.p.clone(), h: Some(Nums::new()), ..League::default() };
+    let mut n = League { p: prev.p.clone(), h: Some(Nums::new()), ex: prev.ex, div: prev.div, ..League::default() };
     if asks {
         n.open();
     } else {

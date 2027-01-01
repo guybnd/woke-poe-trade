@@ -29,6 +29,50 @@ pub mod poe2 {
     pub const EST_MIN: f64 = 0.1;
 }
 
+/// What an exalt (PoE 2) and a divine cost in chaos.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct PerUnit {
+    pub exalt: Option<f64>,
+    pub divine: Option<f64>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum Unit {
+    #[serde(rename = "ex")]
+    Exalt,
+    #[serde(rename = "div")]
+    Divine,
+}
+/// A price you set in exalts or divines: it stays that many of them when their own price moves.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Typed {
+    #[serde(rename = "in")]
+    pub unit: Unit,
+    pub n: f64,
+    /// The price in chaos kept beside it. Another one there now: this says nothing of it.
+    pub chaos: f64,
+}
+impl Typed {
+    fn read(v: &Value) -> Option<Typed> {
+        let unit = match v["in"].as_str()? {
+            "ex" => Unit::Exalt,
+            "div" => Unit::Divine,
+            _ => return None,
+        };
+        Some(Typed { unit, n: within(&v["n"], 1e-9, 1e9)?, chaos: within(&v["chaos"], 1e-9, 1e9)? })
+    }
+    fn holds(&self, chaos: f64) -> bool {
+        (self.chaos - chaos).abs() <= chaos.abs() * 1e-9
+    }
+    fn now(self, rates: PerUnit) -> Typed {
+        let per = match self.unit {
+            Unit::Exalt => rates.exalt,
+            Unit::Divine => rates.divine,
+        };
+        // A hair under, so what is worth exactly that many still counts.
+        per.filter(|p| p.is_finite() && *p > 0.0).map_or(self, |p| Typed { chaos: self.n * p * (1.0 - 1e-9), ..self })
+    }
+}
+
 /// What you changed on one item.
 #[derive(Debug, Clone, PartialEq, Default, Serialize)]
 pub struct ItemEdit {
@@ -36,6 +80,9 @@ pub struct ItemEdit {
     pub step: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub price: Option<f64>,
+    /// What you typed it in, when not chaos.
+    #[serde(rename = "priceIn", skip_serializing_if = "Option::is_none")]
+    pub price_in: Option<Typed>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub supply: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -57,6 +104,7 @@ impl ItemEdit {
         let e = ItemEdit {
             step: step("step", 0.0),
             price: within(&v["price"], 0.0001, 1e7),
+            price_in: Typed::read(&v["priceIn"]).filter(|t| v["price"].as_f64().is_some_and(|p| t.holds(p))),
             supply,
             mult: within(&v["mult"], 0.2, 4.0),
             look: Patch::read(&v["look"]),
@@ -91,6 +139,9 @@ pub struct Currency {
     pub mult: Option<f64>,
     pub off_by: IndexMap<Str, Vec<u8>>,
     pub rulers: IndexMap<Str, [f64; 5]>,
+    /// The starts you set in exalts or divines, by ruler; "all" has the line, then `from`.
+    #[serde(rename = "startsIn", skip_serializing_if = "IndexMap::is_empty")]
+    pub starts_in: IndexMap<Str, [Option<Typed>; 5]>,
     /// Section modes, and other small switches under their own keys.
     pub cat_mode: IndexMap<Str, Value>,
     pub faint: Faint,
@@ -162,6 +213,7 @@ impl Currency {
             mult: None,
             off_by: [(Str::from("all"), vec![])].into(),
             rulers: if p2 { [(Str::from("currency"), poe2::CURRENCY)].into() } else { IndexMap::new() },
+            starts_in: IndexMap::new(),
             cat_mode: IndexMap::new(),
             faint: Faint { on: false, until: 1.25 },
             map_from: 1,
@@ -236,7 +288,9 @@ impl Currency {
                 }
             }
         }
-        Currency {
+        let starts_in = fields(&c["startsIn"]).filter(|(k, v)| section_id(k) && v.as_array().is_some_and(|l| l.len() == 5))
+            .map(|(k, v)| (Str::from(k.as_str()), std::array::from_fn(|i| Typed::read(&v[i])))).collect();
+        let mut out = Currency {
             on: c["on"].as_bool().unwrap_or(false),
             line,
             from,
@@ -248,6 +302,7 @@ impl Currency {
             off_by: off_by(c),
             slot_v: (c.is_null() || c["slotV"] == 1 || (line == d.line && from == d.from && rulers.is_empty())) as u8,
             rulers,
+            starts_in,
             cat_mode: fields(&c["catMode"]).map(|(k, v)| (Str::from(k.as_str()), v.clone())).collect(),
             faint: Faint { on: c["faint"]["on"] == true, until: c["faint"]["until"].as_f64().filter(|n| *n != 0.0).unwrap_or(1.25) },
             map_from: whole(&c["mapFrom"], 1.0, 17.0).map_or(1, |n| n as i64),
@@ -266,7 +321,92 @@ impl Currency {
             review: Some(&c["review"]).filter(|r| **r == true || **r == "drops").cloned(),
             div_v: within(&c["divV"], 1.0, 2.0).filter(|n| n.fract() == 0.0).map(|n| n as u8),
             gold: gold.filter(|g| g.is_sorted()).and_then(|g| g.try_into().ok()).unwrap_or(d.gold),
+        };
+        out.drop_old_units();
+        out
+    }
+
+    /// A ruler's starts as they are kept: "all", a page or a section.
+    fn kept(&self, key: &str) -> Option<[f64; 5]> {
+        if key == "all" {
+            let f = self.from;
+            return Some([self.line, f[0], f[1], f[2], f[3]]);
         }
+        self.rulers.get(key).copied()
+    }
+    /// A unit says how its price was set: gone with that price.
+    pub fn drop_old_units(&mut self) {
+        let mut all = std::mem::take(&mut self.starts_in);
+        all.retain(|k, l| {
+            let now = self.kept(k);
+            for (i, t) in l.iter_mut().enumerate() {
+                *t = t.filter(|t| now.is_some_and(|n| t.holds(n[i])));
+            }
+            l.iter().any(Option::is_some)
+        });
+        self.starts_in = all;
+        for e in self.items.values_mut() {
+            e.price_in = e.price_in.filter(|t| e.price.is_some_and(|p| t.holds(p)));
+        }
+    }
+    /// Every price within what can be read back.
+    pub fn readable(&mut self) {
+        let fit = |v: &mut f64, t: Option<&mut Option<Typed>>, hi: f64| {
+            let to = v.clamp(0.01, hi);
+            if to == *v { return }
+            if let Some(t) = t.and_then(Option::as_mut).filter(|t| t.holds(*v)) {
+                (t.n, t.chaos) = (t.n * to / *v, to);
+            }
+            *v = to;
+        };
+        let mut units = std::mem::take(&mut self.starts_in);
+        fit(&mut self.line, units.get_mut("all").map(|u| &mut u[0]), 10.0);
+        for (i, v) in self.from.iter_mut().enumerate() {
+            fit(v, units.get_mut("all").map(|u| &mut u[i + 1]), 1e6);
+        }
+        for (k, r) in &mut self.rulers {
+            for (i, v) in r.iter_mut().enumerate() {
+                fit(v, units.get_mut(k).map(|u| &mut u[i]), 1e6);
+            }
+        }
+        self.starts_in = units;
+        self.drop_old_units();
+    }
+    /// The unit a section's steps are set in, its first one's that isn't chaos.
+    pub fn unit_of(&self, cat: Cat) -> Option<Unit> {
+        let key = [cat.as_str(), cat.kind().as_str()].into_iter().find(|k| self.rulers.contains_key(*k)).unwrap_or("all");
+        Some(self.starts_in.get(key)?.iter().flatten().next()?.unit)
+    }
+    /// What you set in exalts or divines at what those cost now. Without a rate it stays as it was.
+    pub fn at_rates(&self, rates: PerUnit) -> Currency {
+        let mut c = self.clone();
+        c.drop_old_units();
+        for (k, l) in std::mem::take(&mut c.starts_in) {
+            let Some(mut starts) = c.kept(&k) else { continue };
+            let l = l.map(|t| t.map(|t| t.now(rates)));
+            for (at, t) in starts.iter_mut().zip(&l) {
+                *at = t.map_or(*at, |t| t.chaos);
+            }
+            // A price set in chaos beside it can be passed: the steps stay in order.
+            for i in if k == "all" { 2 } else { 1 }..5 {
+                starts[i] = starts[i].max(starts[i - 1]);
+            }
+            let l: [Option<Typed>; 5] = std::array::from_fn(|i| l[i].map(|t| Typed { chaos: starts[i], ..t }));
+            if k == "all" {
+                c.line = starts[0];
+                c.from = [starts[1], starts[2], starts[3], starts[4]];
+            } else {
+                c.rulers.insert(k.clone(), starts);
+            }
+            c.starts_in.insert(k, l);
+        }
+        for e in c.items.values_mut() {
+            if let Some(t) = e.price_in {
+                let t = t.now(rates);
+                (e.price, e.price_in) = (Some(t.chaos), Some(t));
+            }
+        }
+        c
     }
 
     pub fn vivid(&self) -> bool {
@@ -316,7 +456,7 @@ impl Currency {
         self.from = d.from;
         self.rulers = d.rulers;
         self.items.retain(|_, e| {
-            e.price = None;
+            (e.price, e.price_in) = (None, None);
             *e != ItemEdit::default()
         });
         self.slot_v = 1;

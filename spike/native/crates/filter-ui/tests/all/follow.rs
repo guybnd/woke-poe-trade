@@ -847,3 +847,131 @@ fn undo_gives_back_the_same_settings(cx: &mut TestAppContext) {
         assert_eq!(of(&r), was);
     });
 }
+
+// ---- what you set by hand ----
+
+use woke_filter_ui::edit::{Do, Ruler, Scope, set_item, set_price};
+use woke_loot::cats::{Cat, Kind};
+use woke_loot::currency::ItemEdit;
+use woke_net::prices::units::PriceUnit;
+
+/// Prices in chaos with an exalt and a divine at these.
+fn prices(exalt: f64, divine: f64) -> Market {
+    let mut s = Snapshot { divine: Some(divine), ..Snapshot::default() };
+    for (n, v) in [("Exalted Orb", exalt), ("Divine Orb", divine), ("Chaos Orb", 1.), ("Regal Orb", exalt / 4.), ("Orb of Annulment", 30. * exalt)] { s.two.item.insert(n.into(), v); }
+    Market { prices: Some(Arc::new(s)), league: "Standard".into(), at: Some(woke_filter_ui::store::now()), ..Market::default() }
+}
+fn read(r: &Run, scope: Scope, i: usize) -> String {
+    r.filter.read_with(&r.cx, |f, _| f.rates().ruler_text(Ruler::new(&f.eff().unwrap(), scope).shown[i]))
+}
+
+/// Small at 1 exalt read 1.4 exalts a week later: it was kept in chaos only.
+#[gpui::test]
+fn a_step_price_stays_in_the_unit_it_was_set_in(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let two = game == Game::Poe2;
+        // Small at 1 exalt; in PoE 1 Tink at 2 divines.
+        let (i, n, text) = if two { (0, 1., "1ex") } else { (4, 2., "2div") };
+        for scope in [Scope::All, Scope::Page(Kind::Currency), Scope::Section(if two { Cat::Orbs2 } else { Cat::Orbs })] {
+            let mut r = Run::new(game, true, cx);
+            r.act(|f, cx| f.set_market(prices(0.0566, 170.), cx));
+            r.act(|f, cx| f.edit_currency(cx, |c| c.on = true));
+            r.act(|f, cx| f.ruler_do(scope, Do::Start(i, n * if two { 0.0566 } else { 170. }), cx));
+            assert_eq!(read(&r, scope, i), text, "{scope:?}");
+            r.act(|f, cx| f.save(cx));
+            for (exalt, divine) in [(0.0374, 120.), (0.0816, 300.), (0.05, 171.3)] {
+                r.act(|f, cx| f.set_market(prices(exalt, divine), cx));
+                assert_eq!(read(&r, scope, i), text, "{scope:?} at {exalt}, {divine}");
+                // Prices are no change of yours, and the file goes by them.
+                assert!(r.filter.read_with(&r.cx, |f, _| !f.dirty()));
+            }
+            r = again(r, game, cx);
+            r.act(|f, cx| f.set_market(prices(0.04, 150.), cx));
+            assert_eq!(read(&r, scope, i), text, "{scope:?} after a restart");
+            assert!(r.filter.read_with(&r.cx, |f, _| !f.dirty()));
+            // Taken back, and again.
+            r.act(|f, cx| f.undo(cx));
+            assert_ne!(read(&r, scope, i), text);
+            r.act(|f, cx| f.redo(cx));
+            r.act(|f, cx| f.set_market(prices(0.07, 210.), cx));
+            assert_eq!(read(&r, scope, i), text, "{scope:?} after redo");
+            // Back to the built-in price: no unit is left behind.
+            let built = r.filter.read_with(&r.cx, |f, _| Ruler::new(&f.eff().unwrap(), scope).built_in[i]);
+            r.act(|f, cx| f.ruler_do(scope, Do::Start(i, built), cx));
+            assert!(r.filter.read_with(&r.cx, |f, _| f.cfg.presets.currency.starts_in.is_empty()), "{scope:?}");
+        }
+    }
+}
+
+/// The exalt itself is worth exactly 1 exalt: it shows at Small however its price goes, with nothing held back.
+#[gpui::test]
+fn what_is_worth_the_step_shows_as_rates_move(cx: &mut TestAppContext) {
+    let mut r = Run::new(Game::Poe2, true, cx);
+    r.act(|f, cx| f.set_market(prices(0.0566, 20.), cx));
+    for level in [1, 4, 5, 6] {
+        r.act(|f, cx| { f.set_level(level, cx); f.edit_currency(cx, |c| c.on = true) });
+        r.act(|f, cx| f.ruler_do(Scope::Page(Kind::Currency), Do::Start(0, 1. / (1. / 0.0566)), cx));
+        for exalt in [0.0374, 0.0401, 0.0566, 0.0816, 0.0566] {
+            r.act(|f, cx| f.set_market(prices(exalt, 20.), cx));
+            r.filter.read_with(&r.cx, |f, _| {
+                let b = f.built.clone().unwrap();
+                let row = |n: &str| b.rows.iter().find(|r| r.name == n).unwrap();
+                let eff = f.eff().unwrap();
+                assert!(eff.step_of(row("Exalted Orb"), 1.) >= 1 && row("Exalted Orb").held.is_none(), "level {level}, {exalt}: {:?}", eff.starts(Cat::Orbs2));
+                assert_eq!(eff.starts(Cat::Orbs2)[0] <= exalt && eff.starts(Cat::Orbs2)[0] > exalt * 0.99, true);
+            });
+        }
+    }
+}
+
+#[gpui::test]
+fn your_own_item_price_stays_in_its_unit(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        r.act(|f, cx| f.set_market(prices(0.05, 20.), cx));
+        r.act(|f, cx| f.show_in(PriceUnit::Divine, cx));
+        let unit = r.filter.read_with(&r.cx, |f, _| f.rates().unit(10., None));
+        r.act(|f, cx| f.edit_currency(cx, |c| { c.on = true; let mut e = ItemEdit::default(); set_price(&mut e, 10., unit); set_item(&mut c.items, "Orb of Chance", Some(e)) }));
+        r.act(|f, cx| f.save(cx));
+        r.act(|f, cx| f.set_market(prices(0.05, 40.), cx));
+        r = again(r, game, cx);
+        r.act(|f, cx| f.set_market(prices(0.05, 60.), cx));
+        r.filter.read_with(&r.cx, |f, _| {
+            assert!((f.currency().items["Orb of Chance"].price.unwrap() - 30.).abs() < 1e-6);
+            assert!((f.built.as_ref().unwrap().rows.iter().find(|r| r.name == "Orb of Chance").unwrap().chaos - 30.).abs() < 1e-6);
+            assert!(!f.dirty());
+        });
+    }
+}
+
+/// Hidden stays hidden whatever else happens to the filter.
+#[gpui::test]
+fn a_hidden_item_stays_hidden(cx: &mut TestAppContext) {
+    for (game, [town, _, top, ..]) in [Game::Poe1, Game::Poe2].into_iter().zip(MAPS) {
+        let name = if game == Game::Poe2 { "Djinn Barya" } else { "Offering to the Goddess" };
+        let mut r = Run::new(game, true, cx);
+        r.act(|f, cx| f.set_market(prices(0.0566, 170.), cx));
+        r.act(|f, cx| f.edit_currency(cx, |c| { c.on = true; set_item(&mut c.items, name, Some(ItemEdit { step: Some(0), ..ItemEdit::default() })) }));
+        r.act(|f, cx| f.save(cx));
+        let hidden = |r: &Run, when: &str| {
+            let (set, file) = (r.filter.read_with(&r.cx, |f, _| f.currency().items.get(name).and_then(|e| e.step)), r.file());
+            assert_eq!(set, Some(0), "{name} {when}");
+            // Named in the file, and by no rule that shows it.
+            let quoted = format!("\"{name}\"");
+            let with: Vec<&str> = file.split("\n\n").filter(|b| b.contains(&quoted)).collect();
+            assert!(!with.is_empty() && with.iter().all(|b| b.lines().any(|l| l.starts_with("Hide"))), "{name} {when}: {with:?}");
+        };
+        hidden(&r, "saved");
+        r.act(|f, cx| f.set_market(prices(0.03, 300.), cx));
+        hidden(&r, "at new prices");
+        for _ in 0..3 { r.act(|f, cx| f.step(1, cx)); hidden(&r, "stricter"); }
+        r.act(|f, cx| f.resume_auto(cx));
+        r.go(top); r.go(town); r.wait(5);
+        hidden(&r, "after auto strictness");
+        r = again(r, game, cx);
+        r.act(|f, cx| f.set_market(prices(0.08, 90.), cx));
+        hidden(&r, "after a restart");
+        r.act(|f, cx| f.rebuild_saved(cx));
+        hidden(&r, "rebuilt");
+    }
+}

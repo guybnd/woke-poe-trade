@@ -818,11 +818,15 @@ fn settings_of_another_version_are_left() {
 /// An older version of the app, run over newer settings, drops the presets it doesn't know.
 #[test]
 fn a_filter_an_older_version_wrote_last_keeps_its_sections() {
-    use woke_loot::{compose::Config, profiles::Profiles, tuning::Game as G};
+    use woke_loot::{compose::Config, currency::ItemEdit, profiles::Profiles, tuning::Game as G};
+    const HIDDEN: &str = "Djinn Barya";
     for (top, other) in [("poe1", "poe2"), ("poe2", "poe1")] {
         let filter = |g: &str, saved: bool| {
             let mut c = Config::fresh(if g == "poe2" { G::Poe2 } else { G::Poe1 });
             c.presets.currency.line = 0.5;
+            // Hidden by hand, and step prices of your own.
+            c.presets.currency.items.insert(HIDDEN.into(), ItemEdit { step: Some(0), ..ItemEdit::default() });
+            c.presets.currency.rulers.insert("currency".into(), [0.036, 0.1, 0.3, 1., 6.]);
             let mut v = c.save();
             if saved { v["savedSettings"] = json!({ "edits": [], "rules": [], "presets": v["presets"] }) }
             for k in ["chancing", "currency", "weights"] { v["presets"].as_object_mut().unwrap().remove(k); }
@@ -837,7 +841,7 @@ fn a_filter_an_older_version_wrote_last_keeps_its_sections() {
             for (g, of) in [("poe1", G::Poe1), ("poe2", G::Poe2)] {
                 let p = Profiles::read(kept.json(&format!("loot/{g}/settings.json")), of).settings().presets;
                 assert!(p.currency.on && p.weights.on, "{g}, {top} on top, saved: {saved}");
-                if saved { assert_eq!(p.currency.line, 0.5, "{g}, {top} on top") }
+                if saved { assert_eq!((p.currency.line, p.currency.items[HIDDEN].step, p.currency.rulers["currency"][0]), (0.5, Some(0), 0.036), "{g}, {top} on top") }
             }
         }
     }

@@ -1,4 +1,5 @@
 //! Loot prices as text (loot-game.ts): kept in chaos, read in chaos, exalts or divines.
+use woke_loot::currency::Unit;
 use woke_loot::js;
 pub use woke_net::prices::units::PriceUnit;
 
@@ -41,6 +42,14 @@ impl Rates {
             && rounded(v) >= rounded(d) && rounded(v / d) >= 1. { return Label::Div }
         if self.poe2 && self.exalt.is_some_and(|e| e > 0.) && (self.pick == PriceUnit::Exalt || self.pick == PriceUnit::Chaos && v < 1.) { return Label::Ex }
         Label::C
+    }
+    /// The unit a price is read in, and what one costs: None for chaos.
+    pub fn unit(&self, v: f64, name: Option<&str>) -> crate::edit::In {
+        match self.label(v, name) {
+            Label::C => None,
+            Label::Ex => self.exalt.map(|e| (Unit::Exalt, e)),
+            Label::Div => self.divine.map(|d| (Unit::Divine, d)),
+        }
     }
     fn per(&self, l: Label) -> f64 {
         match l {
