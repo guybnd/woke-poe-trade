@@ -16,7 +16,7 @@ fn clip(s: &str, n: usize) -> String {
     format!("{}…", woke_base::text::cut(s, n - 1).trim_end())
 }
 
-pub fn notes(w: &Worth, poe2: bool, planned_runs: f64) -> Vec<Note> {
+pub fn notes(w: &Worth, planned_runs: f64) -> Vec<Note> {
     let mut out: Vec<Note> = vec![];
     let mut add = |key, sign, text: String, warn, tip: String| out.push(Note { key, sign, text, warn, tip, act: None });
     let s = |n: usize, one: &'static str, many: &'static str| if n == 1 { one } else { many };
@@ -49,8 +49,7 @@ pub fn notes(w: &Worth, poe2: bool, planned_runs: f64) -> Vec<Note> {
     }
     for n in &mut out {
         n.act = match n.key {
-            // PoE 2 has no trade look-up here: the chip only says so.
-            "varies" if !poe2 => Some((Act::CheckTrade, "Check")),
+            "varies" => Some((Act::CheckTrade, "Check")),
             "entry" => Some((Act::FreeEntry, "Count as Free")),
             _ => None,
         }

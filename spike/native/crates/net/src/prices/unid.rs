@@ -9,6 +9,7 @@ use super::variable::{POE1, is_variable, version};
 use super::worth::Worth;
 use crate::client::{Client, ClientOptions, Search, trade_link};
 use crate::job::{Job, lock};
+use crate::trade::allowance::BAD_SHARE;
 use crate::trade::listing::Listing;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -107,20 +108,23 @@ const UNIDENTIFIED: Wares = Wares {
     },
 };
 
+/// Ten listings each.
+const MOST_READS: usize = 3;
 /// Looks one name up.
 fn look_up(client: &Client, wares: Wares, data: Arc<GameData>, league: String, name: String, worth: Worth) -> Job<Quote> {
     client.job(move |c, cancel| {
         let Some((body, min)) = (wares.search)(&data, &name) else { return Ok(Quote { chaos: None, listings: 0.0, ts: c.clock.wall() }) };
         let found = c.search(&Search { body, league, ..Default::default() }, cancel, None)?;
-        let ids = &found.result[..found.result.len().min(10)];
-        let (chaos, listings) = if ids.is_empty() {
-            (None, 0.0)
-        } else {
-            let listings = c.fetch(&found.id, ids, false, cancel, || {})?;
+        let (mut read, mut chaos) = (vec![], None);
+        // The cheapest are often bait in odd orbs, which have no say: then those after them are read too.
+        for ids in found.result.chunks(10).take(MOST_READS) {
+            read.extend(c.fetch(&found.id, ids, false, cancel, || {})?);
             // Tried again later, rather than kept without the asks in exalts.
-            if data.is_poe2() && worth.rates.exalt.is_none() && listings.iter().any(|l| l.price_currency == "exalted") { return Err("No exalt rate yet".into()) }
-            (quote(&listings, &worth, min), found.total)
-        };
+            if data.is_poe2() && worth.rates.exalt.is_none() && read.iter().any(|l| l.price_currency == "exalted") { return Err("No exalt rate yet".into()) }
+            chaos = quote(&read, &worth, min);
+            if chaos.is_some() { break }
+        }
+        let listings = if read.is_empty() { 0.0 } else { found.total };
         Ok(Quote { chaos, listings, ts: c.clock.wall() })
     })
 }
@@ -135,6 +139,8 @@ const SHOW_MS: f64 = 7.0 * DAY;
 /// In a league's first week prices move many-fold in days.
 const EARLY_SHOW_MS: f64 = 2.0 * DAY;
 const RETRY_MS: f64 = 5.0 * 60_000.0;
+/// A price shown where nobody clicked for it is asked for again when older than this.
+const REFILL_MS: f64 = 12.0 * HOUR;
 /// Six searches a minute at most, against the site's limit of 15.
 const GAP_MS: f64 = 10_000.0;
 /// So a penalty doesn't drain the whole queue.
@@ -142,6 +148,13 @@ const FAILED_GAP_MS: f64 = 60_000.0;
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 type Stored = BTreeMap<String, BTreeMap<String, Quote>>;
+
+/// What is known of what a unique sells for unidentified.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Kept { /** Never asked, or too long ago. */ #[default] Unknown, /** In line, with no price yet. */ Asked, /** Looked up, and too few listed for a price. */ TooFew { at: f64 }, Sells { chaos: f64, listings: f64, at: f64 } }
+impl Kept {
+    pub fn chaos(&self) -> Option<f64> { match self { Kept::Sells { chaos, .. } => Some(*chaos), _ => None } }
+}
 
 /// How long a quote taken at `ts` stands in for poe.ninja.
 fn show_ms(ts: f64, league_start: Option<f64>) -> f64 {
@@ -237,6 +250,15 @@ impl Quotes {
         }
     }
 
+    /// Shown without a click: those with no price of the last half day, after all else in line.
+    pub fn refill(&mut self, league: &str, worth: Worth, names: &[&str], now: f64) {
+        self.at(league, worth);
+        for name in names {
+            if self.saved(league, name).is_some_and(|q| now - q.ts < REFILL_MS) || !self.is_due(name, now) { continue }
+            for list in [&mut self.asked, &mut self.queue] { if !list.iter().any(|n| n == name) { list.push(name.to_string()) } }
+        }
+    }
+
     /// Drops the panel's list, not the names asked for one at a time.
     pub fn stop(&mut self) {
         let asked = &self.asked;
@@ -327,6 +349,22 @@ impl UnidPrices {
     }
     pub fn is_pending(&self, name: &str) -> bool {
         self.with(|q, _| q.is_pending(name))
+    }
+    /// A price that is being asked for again still shows.
+    pub fn kept(&self, league: &str, start: Option<f64>, name: &str) -> Kept {
+        self.with(|q, now| match q.get(league, start, name, now) {
+            Some(Quote { chaos: Some(chaos), listings, ts }) => Kept::Sells { chaos, listings, at: ts },
+            _ if q.league == league && q.is_pending(name) => Kept::Asked,
+            _ => q.too_few(league, start, name, now).map_or(Kept::Unknown, |at| Kept::TooFew { at }),
+        })
+    }
+    /// For a list that just opened. Nothing is asked with most of the trade site's allowance used, which the player's
+    /// own searches need, nor before a divine has a price: its asks would be left out.
+    pub fn refill(&self, at: &Shop, names: &[&str]) {
+        let used = self.0.client.allowance().search;
+        let spare = used.is_none_or(|u| u.blocked_for <= 0.0 && u.fullest.is_none_or(|w| w.share() < BAD_SHARE));
+        if names.is_empty() || !spare || at.worth.rates.divine.is_none() || at.data.is_poe2() && at.worth.rates.exalt.is_none() || std::env::var_os("WOKE_NO_SEARCH").is_some() { return }
+        self.tell(Some(&at.data), |q, now| q.refill(&at.league, at.worth.clone(), names, now));
     }
     pub fn request(&self, at: &Shop, names: &[&str]) {
         self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth.clone(), names, now));

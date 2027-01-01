@@ -41,7 +41,7 @@ fn main() {
         let (saved, book) = (saved.clone(), book.clone());
         let from = Sources {
             ask: Arc::new(move |op, _| (op == "market-latest").then(|| Ok(saved.clone()))), settings: Rc::new(RefCell::new(Settings::new(game, value))),
-            book: Rc::new(move || (game == Game::Poe2).then(|| book.clone())), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new(|_| None), marks: Arc::default(),
+            book: Rc::new(move || (game == Game::Poe2).then(|| book.clone())), unid: Rc::new(|_| None), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new(|_| None), marks: Arc::default(),
             file: Arc::new(|f| std::fs::read_to_string(repo("renderer/public/data").join(f)).ok()),
         };
         let mut cx = HeadlessAppContext::new(Arc::new(NoopTextSystem::new()));

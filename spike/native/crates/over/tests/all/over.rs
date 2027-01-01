@@ -37,7 +37,7 @@ impl Desk {
                 Some(once.clone().map(|v| v.to_string()))
             }),
             settings: settings.clone(),
-            book: Rc::new(|| None), unit: Rc::new(Default::default), tip: Rc::new(move |n| { let (t, n) = (t.clone(), n.to_owned()); Some(Rc::new(move |_: &mut gpui::Window, cx: &mut gpui::App| { t.borrow_mut().push(n.clone()); cx.new(|_| gpui::Empty).into() }) as woke_over::ItemTip) }), icon: Rc::new(|_| None), marks: marks.clone(), file: Arc::new(|_| None),
+            book: Rc::new(|| None), unid: Rc::new(|_| None), unit: Rc::new(Default::default), tip: Rc::new(move |n| { let (t, n) = (t.clone(), n.to_owned()); Some(Rc::new(move |_: &mut gpui::Window, cx: &mut gpui::App| { t.borrow_mut().push(n.clone()); cx.new(|_| gpui::Empty).into() }) as woke_over::ItemTip) }), icon: Rc::new(|_| None), marks: marks.clone(), file: Arc::new(|_| None),
         };
         let over = cx.new(|cx| Over::new(from, cx));
         let (said, drawn) = (Rc::new(RefCell::new(vec![])), Rc::new(Cell::new(0)));

@@ -259,6 +259,17 @@ fn unid_quotes_take_turns() {
     assert!(q.is_pending("A"));
     q.ask("Standard", worth(&[]), "D", START + 320_000.0);
     assert!(!q.is_pending("A") && q.is_pending("D"), "another league's questions go");
+
+    // Shown without a click: only what has no price of the last half day, and a click's goes first.
+    q.done("Standard", "D", Ok(Quote { ts: START + 400_000.0, ..quote(Some(5.0)) }), START + 400_000.0);
+    let hour = 3_600_000.0;
+    q.refill("Standard", worth(&[]), &["D", "E"], START + 5.0 * hour);
+    assert!(!q.is_pending("D") && q.is_pending("E"));
+    q.ask("Standard", worth(&[]), "F", START + 5.0 * hour);
+    assert!(matches!(q.next(START + 5.0 * hour), Next::LookUp { name, .. } if name == "F"));
+    q.done("Standard", "F", Ok(quote(None)), START + 5.0 * hour);
+    q.refill("Standard", worth(&[]), &["D", "E"], START + 13.0 * hour);
+    assert!(q.is_pending("D") && q.get("Standard", None, "D", START + 13.0 * hour).is_some(), "the old price stays meanwhile");
 }
 
 // ---- a page's own trade calls ----

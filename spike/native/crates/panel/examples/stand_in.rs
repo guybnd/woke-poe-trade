@@ -85,7 +85,7 @@ mod linux {
             Ok(Check { item, presets })
         }
         fn about(&self, item: &Arc<ParsedItem>) -> About {
-            About { item: item.clone(), data: self.kit.data.clone(), market: self.market.clone(), league: self.league.clone(), unit: self.kit.unit(), league_start: None, chances: self.sources.chances.clone(), own: Default::default() }
+            About { item: item.clone(), data: self.kit.data.clone(), market: self.market.clone(), league: self.league.clone(), unit: self.kit.unit(), league_start: None, chances: self.sources.chances.clone(), own: Default::default(), unid: None }
         }
         fn close(&mut self, cx: &mut Context<Self>) {
             if let Some(Shown::Window(p, _)) = &self.shown { let p = p.read(cx); *self.last.borrow_mut() = Some((p.item().info.ref_name.clone(), p.currency())) }

@@ -326,7 +326,7 @@ impl Shop {
     fn about(&self, site: Site, text: &str) -> About {
         About {
             item: Arc::new(parse(&self.data, text).unwrap_or_else(|_| panic!("can't read {text}"))), data: self.data.clone(), market: self.market(site),
-            league: self.league.into(), unit: PriceUnit::default(), league_start: None, chances: Some(self.chances.clone()), own: Default::default(),
+            league: self.league.into(), unit: PriceUnit::default(), league_start: None, chances: Some(self.chances.clone()), own: Default::default(), unid: None,
         }
     }
     fn market(&self, site: Site) -> Market {
@@ -1032,6 +1032,23 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         add(name, (960., height), 2500, Box::new(move |_, cx| {
             let lists = items.iter().map(|i| side(made(&shop, i), &kept, false, cx).into()).collect();
             (vec![Part::Checks(20., lists)], false)
+        }));
+    }
+
+    // What a boss drops, with its rolled uniques at what unidentified copies sell for: looked up, too few listed, being looked up, never asked.
+    for (name, poe2, item, quotes) in [
+        ("side-unid-poe2", true, "ITEM::Ancient Crisis Fragment", &[("Morior Invictus", Some(210.), 1846.), ("Prism of Belief", Some(190.), 2878.)][..]),
+        ("side-unid-none-poe2", true, "ITEM::Ancient Crisis Fragment", &[("Prism of Belief", None, 1.)]),
+        ("side-unid", false, "ITEM::Incandescent Invitation", &[("Forbidden Flame", Some(3100.), 215.), ("Forbidden Flesh", None, 2.)]),
+    ] {
+        let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.join(name));
+        add(name, (420., 900.), 2500, Box::new(move |_, cx| {
+            std::fs::create_dir_all(&kept).unwrap();
+            let all: serde_json::Map<String, Value> = quotes.iter().map(|(n, chaos, listings)| (n.to_string(), json!({ "chaos": chaos, "listings": listings, "ts": shop.now - 2. * 3_600_000. }))).collect();
+            std::fs::write(kept.join(if poe2 { "unid-prices-poe2.json" } else { "unid-prices.json" }), json!({ shop.league: all }).to_string()).unwrap();
+            let about = made(&shop, item);
+            let unid = Arc::new(UnidPrices::new(&about.market.client, kept.clone(), || {}));
+            (vec![Part::Checks(0., vec![side(About { unid: Some(unid), ..about }, &kept, false, cx).into()])], false)
         }));
     }
 

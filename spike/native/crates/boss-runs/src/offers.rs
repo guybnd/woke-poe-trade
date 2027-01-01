@@ -6,7 +6,7 @@ use crate::calc::{self, RateFrom, Worth, weigh};
 use crate::feature::KIND;
 use crate::nightmare::{self, MAP, MAPS, Map, Vaults, given};
 use crate::prefs::Prefs;
-use crate::prices::{Poe2, Prices, Searched};
+use crate::prices::{Prices, Searched};
 use crate::table::{self, Boss, Drop};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -252,9 +252,8 @@ impl Offers for Bosses2 {
     fn look_up(&self, typed: &str, cx: &Cx) -> Vec<Card> {
         if !cx.poe2 || letters_of(typed) < LEAST { return vec![] }
         let all = self.0.get(cx, |cx| std::fs::read(cx.root.join("data/poe2/uniques.json")).ok().and_then(|b| table::poe2(&b).ok()).unwrap_or_default());
-        let book = Poe2(cx.prices.book.clone());
-        let priced = !book.0.is_empty();
-        let price = |n: &str| if priced { book.price(n, None) } else { None };
+        let book = &cx.prices.book;
+        let price = |n: &str| if book.is_empty() { None } else { boss2::drop_price(book, n, |n| (cx.unid)(n)) };
         let mut out: Vec<Card> = named(&all, typed).into_iter().map(|b| card2(b, &price, cx)).collect();
         out.extend(shortest(all.iter().flat_map(|b| &b.drops).map(|d| &*d.name).filter(|n| boss2::gem(n).is_none() && !boss2::is_common(n)), typed).into_iter().map(|name| {
             let from = all.iter().filter(|b| b.drops.iter().any(|d| d.name == name)).map(|b| {

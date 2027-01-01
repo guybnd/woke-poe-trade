@@ -1,0 +1,1 @@
+- Price check and Boss Runs: boss uniques whose price depends on the roll, such as Morior Invictus, Prism of Belief or Forbidden Flame, show what unidentified copies sell for on trade. Average Loot per Kill counts them at that price.

@@ -44,7 +44,7 @@ fn main() {
     let sources = move || Sources {
         ask: Arc::new({ let saved = saved.clone(); move |op, _| (op == "market-latest").then(|| Ok(saved.clone())) }),
         settings: Rc::new(RefCell::new(Settings::new(Game::Poe1, Book::of(Game::Poe1).default.clone()))),
-        book: Rc::new(|| None), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }), marks: Arc::default(), file: Arc::new(|_| None),
+        book: Rc::new(|| None), unid: Rc::new(|_| None), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }), marks: Arc::default(), file: Arc::new(|_| None),
     };
     let mut shots: Vec<Shot> = had["shots"].as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
         let (name, kind) = (shot["name"].as_str().unwrap().to_owned(), shot["kind"].as_str().unwrap());
@@ -83,7 +83,7 @@ fn main() {
         let book = book.clone();
         let from = move || { let book = book.clone(); Sources {
             ask: Arc::new(|_, _| None), settings: Rc::new(RefCell::new(Settings::new(Game::Poe2, value.clone()))),
-            book: Rc::new(move || Some(book.clone())), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new(|_| None), marks: Arc::default(),
+            book: Rc::new(move || Some(book.clone())), unid: Rc::new(|_| None), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new(|_| None), marks: Arc::default(),
             file: Arc::new(|f| std::fs::read_to_string(repo("renderer/public/data").join(f)).ok()),
         } };
         let shots: Vec<Shot> = had.as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {

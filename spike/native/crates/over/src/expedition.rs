@@ -111,7 +111,7 @@ impl Expedition {
             }
             Some(Found::Map { title, rect, mods }) if w[BOSSES] != false && let Some(fight) = rumour::boss_of(title) => {
                 let book = (s.book)();
-                let mut drops: Vec<_> = fight.all_drops().map(|(n, c)| (n, c, book.as_ref().and_then(|b| boss2::price(b, n)))).collect();
+                let mut drops: Vec<_> = fight.all_drops().map(|(n, c)| (n, c, book.as_ref().and_then(|b| boss2::drop_price(b, n, |n| (s.unid)(n))))).collect();
                 // Those with no price by how often they drop.
                 let worth = |d: &(&str, Chance, Option<f64>)| (d.2.unwrap_or(-1.), d.1.share().unwrap_or(-1.));
                 drops.sort_by(|a, b| { let (a, b) = (worth(a), worth(b)); b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)) });

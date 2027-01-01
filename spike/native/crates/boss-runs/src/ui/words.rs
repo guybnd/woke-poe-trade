@@ -38,7 +38,7 @@ pub const UNLIKELY: &str = "Each drop's chance times its price, minus what the e
 pub fn estimate(w: &crate::calc::Worth) -> String {
     let basis = match (&w.boss.fight, &w.boss.source) { (Some(f), _) => f.basis(), (_, Some(s)) => format!("Chances: {}.", s.label), _ => "No public chances for this boss.".into() };
     let names = |f: &dyn Fn(&Row) -> bool| w.drops.iter().filter(|d| d.included && f(d)).map(|d| d.name.clone()).collect::<Vec<_>>();
-    woke_net::boss2::estimate(&basis, &names(&|d| d.chance.is_none()), &names(&|d| d.chance.is_some_and(|c| c > 0.) && d.price.chaos.is_none()))
+    woke_net::boss2::estimate(&basis, w.drops.iter().any(|d| d.included && d.price.from == Some(PriceFrom::Trade)), &names(&|d| d.chance.is_none()), &names(&|d| d.chance.is_some_and(|c| c > 0.) && d.price.chaos.is_none()))
 }
 
 /// Under a boss in the list.

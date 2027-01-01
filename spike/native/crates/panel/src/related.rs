@@ -19,7 +19,9 @@ use super::tables::Table;
 use std::sync::{Arc, Mutex};
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
-use woke_net::prices::units::{CurrencyValue, PriceUnit};
+use woke_net::prices::unid::{Kept, Shop};
+use woke_net::prices::units::{CurrencyValue, PriceUnit, ago_phrase};
+use woke_net::prices::worth::Worth;
 use woke_net::related::made::{ModLines, make, foul_mods, make_version, shown_mods, unique_mods};
 use woke_net::related::tips::GRANTS;
 use woke_net::related::unique::{Foul, Version};
@@ -46,6 +48,8 @@ pub const CARD_GAP: f32 = 6. * BIG;
 const FIT_MARGIN: f32 = 8.;
 /// How long the window waits for its list, at most.
 const AT_ONCE: Duration = Duration::from_millis(4);
+/// Searches a check makes by itself for what falls unidentified.
+const MOST_ASKED: usize = 4;
 const TIER_FOLD: &str = "tier";
 
 pub enum SideEvent {
@@ -146,7 +150,8 @@ impl Loaded {
     fn read(about: &About, bases: &[&'static str], no_full_stack: bool) -> Option<Loaded> {
         let (data, tips) = (&*about.data, read_tips(&about.data)?);
         let (book, rates) = (about.market.prices.book(), about.rates());
-        let list = Ask { data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, bases, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
+        let unid = |n: &str| about.unid.as_ref().map_or(Kept::Unknown, |u| u.kept(&about.league, about.league_start, n));
+        let list = Ask { unid: &unid, data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, bases, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
         let mut hovers = HashMap::new();
         let own = &about.item.info;
         let foul_name = format!("Foulborn {}", own.ref_name);
@@ -204,6 +209,8 @@ pub struct Side {
     /// The lists' height before they reach down.
     own: Rc<Cell<Pixels>>,
     work: Option<Task<()>>,
+    /// Uniques the trade site was asked about by itself, for this check.
+    asked: HashSet<String>,
     menu: Option<ItemMenu>,
     said: Option<(SharedString, Option<super::ties::Undo>)>,
     said_gone: Option<Task<()>>,
@@ -214,7 +221,7 @@ impl EventEmitter<SideEvent> for Side {}
 impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
-        let mut side = Side { about, folds, bases: vec![], card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
+        let mut side = Side { about, folds, bases: vec![], card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, asked: HashSet::new(), menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
         // Mostly read in a millisecond: then it stands in the window's first picture, not a frame or two after it.
         let (about, card) = (side.about.clone(), side.card);
         let read = cx.background_spawn(async move { Loaded::read(&about, &[], card) });
@@ -279,8 +286,29 @@ impl Side {
             self.open = keys(&loaded).into_iter().filter(|k| self.folds.get(k) != Some(false)).collect();
         }
         self.loaded = Some(loaded);
+        self.look_up_fallen();
         cx.emit(SideEvent::Laid);
         cx.notify();
+    }
+    fn shop(&self) -> Shop {
+        let a = &self.about;
+        let book = a.market.prices.book();
+        Shop { data: a.data.clone(), league: a.league.clone(), worth: Worth::from_book(&book, a.unit, &a.league) }
+    }
+    /// What falls unidentified in the open groups is priced by itself, a few a check: each costs a search.
+    fn look_up_fallen(&mut self) {
+        let (Some(unid), Some(l)) = (self.about.unid.clone(), &self.loaded) else { return };
+        let names: Vec<String> = l.list.sections.iter().filter(|s| self.open.contains(&s.key)).flat_map(|s| s.shown_rows(self.all.contains(&s.key)))
+            .filter(|r| r.unid.is_some()).map(|r| r.info.ref_name.clone()).collect();
+        for n in names { if self.asked.len() < MOST_ASKED { self.asked.insert(n); } }
+        if self.asked.is_empty() { return }
+        unid.refill(&self.shop(), &self.asked.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+    /// A click on a "?".
+    fn look_up(&mut self, name: &str, cx: &mut Context<Self>) {
+        let Some(unid) = self.about.unid.clone() else { return };
+        unid.ask(&self.shop(), name);
+        self.refresh(cx);
     }
     /// Even with every line at its tallest the lists end above the screen's bottom: nothing to fold.
     fn surely_fits(&self, screen: f32) -> bool {
@@ -460,7 +488,7 @@ impl Side {
                 .child(div().min_w_0().truncate().text_color(NAME).child(r.info.name.clone()).children(woke_ui::places::word(|| r.info.name.clone())))
                 .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub)
             .children(r.lines.iter().map(|l| self.small().line_height(relative(1.25)).text_color(MAGIC).child(l.clone())));
-        let price = match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") };
+        let price = if let Some(kept) = &r.unid { self.unid_price(&id, r, kept, cx) } else { match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") } };
         let white = r.white;
         let menu = |units: bool| { let (info, price) = (r.info.clone(), r.price.clone()); cx.listener(move |this: &mut Side, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.open_menu(&info, white, price.as_ref(), e.position, units, cx) }) };
         let (on_row, on_price) = (menu(false), menu(true));
@@ -471,6 +499,25 @@ impl Side {
             .child(item_picture(&r.info.icon, 28. * self.k())).child(name).child(price).on_mouse_down(MouseButton::Right, on_row)
             .when(click, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_3)).on_click(cx.listener(move |this, _, _, cx| this.check_row(&info, white, cx))));
         self.hovered(row, hover).into_any_element()
+    }
+    /// What unidentified copies of it sell for, how sure that is and how old.
+    fn unid_price(&self, id: &str, r: &Row, kept: &Kept, cx: &mut Context<Self>) -> AnyElement {
+        let (id, now) = (SharedString::from(format!("unid/{id}")), self.about.market.client.now());
+        let faint = |text: &'static str| div().text_color(FAINT).child(text);
+        let (d, says) = match (kept, &r.price) {
+            (Kept::Sells { listings, at, .. }, Some(p)) => {
+                let of = format!("Middle of the cheapest unidentified copies\n{} listed", woke_net::js::locale(*listings));
+                (div().flex().items_center().gap(self.z(6.)).child(self.small().text_color(FAINT).child("Unid")).child(self.coins(p).semibold()), format!("{of}, checked {}", ago_phrase(Some(*at), now)))
+            }
+            (Kept::Asked, _) => (faint("…"), "Looking up unidentified copies".into()),
+            (Kept::TooFew { at }, _) => (faint("?"), format!("Too few unidentified copies listed, checked {}", ago_phrase(Some(*at), now))),
+            _ => (faint("?"), "[[Click]] to look up unidentified copies".into()),
+        };
+        // At once: the row's own tooltip, an item's, goes before one that waits.
+        let d = d.placed(id).tooltip_show_delay(Duration::ZERO).tooltip(tip(says));
+        if *kept != Kept::Unknown || self.about.unid.is_none() { return d.into_any_element() }
+        let name = r.info.ref_name.clone();
+        d.px(self.z(4.)).mr(self.z(-4.)).cursor_pointer().hover(|s| s.text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.look_up(&name, cx) })).into_any_element()
     }
     /// Text lines on the left, what they cost on the right.
     fn lines_row(&self, id: String, own: bool, last: bool, lines: Vec<AnyElement>, price: AnyElement) -> Stateful<Div> {

@@ -54,6 +54,8 @@ pub struct About {
     pub chances: Option<Arc<CardChances>>,
     /// The player's own saved prices and decks, once read.
     pub own: Arc<super::own::Own>,
+    /// What uniques sell for unidentified, where a list beside the check shows it.
+    pub unid: Option<Arc<UnidPrices>>,
 }
 
 impl About {

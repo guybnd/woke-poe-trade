@@ -135,10 +135,9 @@ impl BossRuns {
         let book = cx.prices();
         if book.is_empty() { return None }
         if let Some((of, shop)) = &self.book && Arc::ptr_eq(of, book) { return Some(shop.clone()) }
-        let shop = if book.poe2 { Shop::Two(Arc::new(Poe2(book.clone()))) } else {
-            let (out, played) = (self.out.clone(), cx.played().clone());
-            Shop::One(Arc::new(Poe1::new(book).quoted(move |n| out.quote(&played, n))))
-        };
+        let (out, played) = (self.out.clone(), cx.played().clone());
+        let quotes = move |n: &str| out.quote(&played, n);
+        let shop = if book.poe2 { Shop::Two(Arc::new(Poe2::new(book.clone()).quoted(quotes))) } else { Shop::One(Arc::new(Poe1::new(book).quoted(quotes))) };
         self.book = Some((book.clone(), shop.clone()));
         Some(shop)
     }
@@ -167,7 +166,7 @@ impl BossRuns {
             self.now.open = bosses.iter().position(|w| w.worth.boss.id == prefs.selected).unwrap_or(0);
             if let Some(w) = bosses.get(self.now.open) {
                 self.now.kill_values = Arc::new(kill_values(&w.worth.boss.id, poe2, &prefs, px));
-                if !poe2 && shop.is_some() { self.now.to_look_up = Arc::new(to_look_up(&w.worth.boss, poe2, &prefs, px)) }
+                if shop.is_some() { self.now.to_look_up = Arc::new(to_look_up(&w.worth.boss, poe2, &prefs, px)) }
             }
             self.now.asked = Arc::new(bosses.iter().flat_map(|w| &w.worth.drops).filter(|d| self.out.is_asked(&d.name)).map(|d| d.name.clone()).collect());
             self.now.bosses = bosses;
@@ -226,7 +225,7 @@ impl Feature for BossRuns {
             }
             Do::LookUp { all } => {
                 // Without a divine's price, what is asked in divines can't be told.
-                if self.now.poe2 || self.now.shop.is_none() || self.now.rates.divine.is_none() { return }
+                if self.now.shop.is_none() || self.now.rates.divine.is_none() { return }
                 let names: Vec<String> = if all {
                     let mut had = HashSet::new();
                     self.now.bosses.iter().flat_map(|w| &w.worth.varies).filter(|n| had.insert(*n)).cloned().collect()

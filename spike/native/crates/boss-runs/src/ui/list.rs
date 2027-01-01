@@ -28,25 +28,25 @@ impl BossRunsWindow {
         let set = art(s.poe2);
         let mut had = HashSet::new();
         let varies: Vec<&String> = s.bosses.iter().flat_map(|w| &w.worth.varies).filter(|n| had.insert(*n)).collect();
+        // Those count as nothing until one click checks them all.
+        let foot = (!varies.is_empty()).then(|| {
+            let busy = varies.iter().any(|n| s.asked.contains(*n));
+            div().flex().flex_none().flex_wrap().gap_x(px(4.)).px(PAD).py(px(6.)).body(XS).text_color(DIM)
+                .child(div().max_w_full().child(format!("* Leaves out {} unidentified {} with no price yet.", varies.len(), if varies.len() == 1 { "unique" } else { "uniques" })))
+                .child(div().placed("check-varies").text_color(ACCENT).when(!busy, |d| d.cursor_pointer().reach().hover(|s| s.underline()).on_click(cx.listener(|this, _, _, _| this.of.act(Do::LookUp { all: true })))).child(if busy { "Checking…" } else { "Check Them" }))
+                .child(div().text_color(FAINT).child("· 1 trade search each"))
+        });
         if s.poe2 {
             return around(list.children(by_place(&s.bosses, s.sort).into_iter().flat_map(|(place, l)| {
                 let head = group(place, set).child(div().relative().num(SM).text_color(DIM).child(l.len().to_string())).into_any_element();
                 std::iter::once(head).chain(l.into_iter().map(|i| self.boss(i, s.bosses[i].worth.ready, cx).into_any_element()).collect::<Vec<_>>())
-            }).collect::<Vec<_>>()))
+            }).collect::<Vec<_>>()).children(foot))
         }
         around(list.child(group("Profitable Now", set))
             .children(r.good.iter().map(|i| self.boss(*i, true, cx)))
             .when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).body(XS).text_color(FAINT).child("Nothing in profit at these prices.")))
             .when(!r.losing.is_empty(), |d| d.child(group("Likely Unprofitable", set).child(ask("why-unlikely", words::UNLIKELY))).children(r.losing.iter().map(|i| self.boss(*i, true, cx))))
-            .when(!r.no_data.is_empty(), |d| d.child(group("Needs Data", set)).children(r.no_data.iter().map(|i| self.boss(*i, false, cx))))
-            // Those count as nothing until one click checks them all. PoE 2 has no such look-up.
-            .when(!varies.is_empty() && !s.poe2, |d| {
-                let busy = varies.iter().any(|n| s.asked.contains(*n));
-                d.child(div().flex().flex_none().flex_wrap().gap_x(px(4.)).px(PAD).py(px(6.)).body(XS).text_color(DIM)
-                    .child(div().max_w_full().child(format!("* Leaves out {} unidentified {} with no price yet.", varies.len(), if varies.len() == 1 { "unique" } else { "uniques" })))
-                    .child(div().placed("check-varies").text_color(ACCENT).when(!busy, |d| d.cursor_pointer().reach().hover(|s| s.underline()).on_click(cx.listener(|this, _, _, _| this.of.act(Do::LookUp { all: true })))).child(if busy { "Checking…" } else { "Check Them" }))
-                    .child(div().text_color(FAINT).child("· 1 trade search each")))
-            }))
+            .when(!r.no_data.is_empty(), |d| d.child(group("Needs Data", set)).children(r.no_data.iter().map(|i| self.boss(*i, false, cx)))).children(foot))
     }
     /// `known`: its profit means something.
     fn boss(&self, i: usize, known: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {

@@ -177,13 +177,21 @@ fn a_change_touches_only_its_own() {
 
 #[test]
 fn poe2_counts_with_what_players_counted() {
-    let (_, _, all, h) = start(json!({ "wmId": 1, "wmType": KIND }), Game::Poe2, vec![]);
+    let (_, trade, all, h) = start(json!({ "wmId": 1, "wmType": KIND }), Game::Poe2, vec![]);
     all.prices(book(true, &[("Divine Orb", 150.), ("Ancient Crisis Fragment", 10.), ("Faded Crisis Fragment", 10.), ("Weathered Crisis Fragment", 10.), ("Morior Invictus", 1000.)]));
     h.act(Do::Open(true));
     let s = until("the bosses", &h, |s| !s.bosses.is_empty() && s.shop.is_some());
     let w = &s.bosses.iter().find(|w| w.worth.boss.id == "poe2-arbiter-of-ash").unwrap().worth;
-    // 41% of 1,000, less the three fragments.
-    assert_eq!((w.ready, w.entry, w.loot.round(), w.profit.round()), (true, 30., 410., 380.));
+    // Its roll sets its worth, so poe.ninja's 1,000 isn't what a drop is worth.
+    assert_eq!((w.ready, w.loot, &w.varies[..]), (false, 0., &["Morior Invictus".to_string(), "Prism of Belief".into()][..]));
+    h.act(Do::LookUp { all: true });
+    until("the question", &h, |s| s.asked.contains("Morior Invictus"));
+    trade.found.lock().unwrap().insert("Morior Invictus".into());
+    h.act(Do::Quoted);
+    let s = until("its price", &h, |s| s.bosses.iter().any(|w| w.worth.boss.id == "poe2-arbiter-of-ash" && w.worth.loot > 0.));
+    let w = &s.bosses.iter().find(|w| w.worth.boss.id == "poe2-arbiter-of-ash").unwrap().worth;
+    // 41% of 700, less the three fragments.
+    assert_eq!((w.ready, w.entry, w.loot.round(), w.profit.round()), (true, 30., 287., 257.));
     let places = woke_boss_runs::calc::by_place(&s.bosses, s.sort);
     assert_eq!((places.iter().map(|(_, l)| l.len()).sum::<usize>(), places[0].0), (35, "Anomaly Maps"));
     // The best of its place first.

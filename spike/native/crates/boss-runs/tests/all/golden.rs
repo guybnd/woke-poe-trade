@@ -55,7 +55,7 @@ fn poe1() {
             for (key, got) in [("entry", json!(w.entry)), ("missing", json!(w.entry_missing)), ("loot", json!(w.loot)), ("profit", json!(w.profit)), ("perHour", json!(w.per_hour)), ("run", json!(w.run_seconds)),
                 ("counts", json!([w.unpriced, w.unrated, w.estimated, w.excluded, w.kills])), ("varies", json!(w.varies)), ("ready", json!(w.ready)), ("myLoot", json!(w.my_loot)),
                 ("luck", luck.map_or(Value::Null, |l| { let bar = Bar::new(l.top_share); json!([l.beat_entry, l.median_profit, l.top_share, l.top_name, l.runs_for_top, l.profit_without_top, bar.word(), bar.tip]) })),
-                ("notes", notes(&w, false, mine.planned_runs).into_iter().map(|n| json!([n.key, match n.sign { Sign::Icon(i) | Sign::Letter(i) => i }, n.text, n.warn, n.tip, n.act.map(|a| a.1)])).collect()),
+                ("notes", notes(&w, mine.planned_runs).into_iter().map(|n| json!([n.key, match n.sign { Sign::Icon(i) | Sign::Letter(i) => i }, n.text, n.warn, n.tip, n.act.map(|a| a.1)])).collect()),
                 ("dear", dearest(&w.drops, 8).iter().map(|d| d.name.clone()).collect())] { same(&at(key), got, &want[key]) }
             same(&at("wanted"), json!(to_look_up(b, false, &mine, &px)), &want["wanted"]);
         }

@@ -104,12 +104,16 @@ impl Prices for Poe1 {
 }
 
 /// PoE 2: one price a name.
-pub struct Poe2(pub Arc<PriceBook>);
+pub struct Poe2 { pub book: Arc<PriceBook>, quotes: Quotes }
+impl Poe2 {
+    pub fn new(book: Arc<PriceBook>) -> Poe2 { Poe2 { book, quotes: Box::new(|_| None) } }
+    /// The trade site's prices, by name.
+    pub fn quoted(mut self, quotes: impl Fn(&str) -> Option<Quote> + Send + Sync + 'static) -> Poe2 { self.quotes = Box::new(quotes); self }
+}
 impl Prices for Poe2 {
-    fn price(&self, name: &str, _: Option<&str>) -> Option<f64> { woke_net::boss2::price(&self.0, name) }
+    fn price(&self, name: &str, _: Option<&str>) -> Option<f64> { woke_net::boss2::price(&self.book, name) }
     fn thin(&self, _: &str, _: Option<&str>) -> Option<u32> { None }
     fn variants(&self, name: &str, _: bool) -> Option<Spread> { self.price(name, None).map(|p| Spread { min: p, median: p, max: p, count: 1 }) }
     fn all_thin(&self, _: &str) -> bool { false }
-    /// The trade site isn't asked for these in PoE 2.
-    fn quote(&self, _: &str) -> Option<Quote> { None }
+    fn quote(&self, name: &str) -> Option<Quote> { (self.quotes)(name) }
 }

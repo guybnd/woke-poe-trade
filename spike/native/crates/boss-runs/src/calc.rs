@@ -59,9 +59,8 @@ pub fn price(name: &str, variant: Option<&str>, variable: bool, px: &dyn Prices,
         }
     }
 }
-/// Priced by what its unidentified copies sell for. PoE 2's aren't looked up:
-/// there poe.ninja's one price stands.
-fn by_roll(name: &str, poe2: bool) -> bool { !poe2 && is_variable(name, false) }
+/// Priced by what its unidentified copies sell for.
+fn by_roll(name: &str, poe2: bool) -> bool { is_variable(name, poe2) }
 /// A logged drop, priced as its row in the list.
 pub fn logged_price(d: &Got, poe2: bool, px: &dyn Prices, prefs: &Prefs) -> Option<f64> { price(&d.name, d.variant.as_deref(), by_roll(&d.name, poe2), px, prefs).chaos }
 
@@ -198,7 +197,8 @@ pub fn weigh(boss: &Arc<Boss>, poe2: bool, prefs: &Prefs, px: &dyn Prices) -> Wo
 pub fn to_look_up(boss: &Boss, poe2: bool, prefs: &Prefs, px: &dyn Prices) -> Vec<String> {
     drops_of(boss, poe2, prefs).into_iter().filter(|d| match prefs.modes.get(&d.name) {
         Some(m) => *m == Mode::Unid,
-        None => by_roll(&d.name, poe2) || px.price(&d.name, d.variant.as_deref()).is_none(),
+        // Much of what PoE 2's bosses drop has no price anywhere.
+        None => by_roll(&d.name, poe2) || !poe2 && px.price(&d.name, d.variant.as_deref()).is_none(),
     }).map(|d| d.name).collect()
 }
 /// The logged kills, in their order, each with what it gave.

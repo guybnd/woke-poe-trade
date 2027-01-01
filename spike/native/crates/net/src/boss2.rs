@@ -3,6 +3,7 @@
 //! the price check, the search and a gem's own tooltip all read it here, so they say the same.
 use crate::js;
 use crate::prices::book::{PriceBook, Query, Row, is_runic_base};
+use crate::prices::variable::is_variable;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
@@ -130,8 +131,9 @@ impl Fight {
 pub struct Loot { pub chaos: f64, pub uncounted: Vec<String>, pub unpriced: Vec<String> }
 
 /// How an average of a kill came about, for the hover beside it. `basis`: where its chances are from.
-pub fn estimate(basis: &str, uncounted: &[String], unpriced: &[String]) -> String {
-    let mut out = format!("An estimate: each drop's chance times its price, added up.\n\n- {basis}\n- Prices are poe.ninja's.");
+/// `unid`: some of them fall unidentified and are priced so.
+pub fn estimate(basis: &str, unid: bool, uncounted: &[String], unpriced: &[String]) -> String {
+    let mut out = format!("An estimate: each drop's chance times its price, added up.\n\n- {basis}\n- Prices are poe.ninja's{}.", if unid { ", or from trade for unidentified uniques" } else { "" });
     for (why, names) in [("chance not known", uncounted), ("no price", unpriced)] {
         if names.is_empty() { continue }
         let more = names.len().saturating_sub(4);
@@ -237,6 +239,9 @@ pub fn price(book: &PriceBook, name: &str) -> Option<f64> {
     rows.iter().filter(|r| (only_runic || !runic(r)) && r.chaos > 0.).map(|r| r.chaos).reduce(f64::min)
         .or_else(|| book.find(&Query::new("UNIQUE", name, None)).map(|f| f.row.chaos))
 }
+
+/// The same of a drop: one whose roll sets its worth falls unidentified, so only what such copies sell for counts.
+pub fn drop_price(book: &PriceBook, name: &str, unid: impl Fn(&str) -> Option<f64>) -> Option<f64> { if is_variable(name, true) { unid(name) } else { price(book, name) } }
 
 #[cfg(test)]
 mod tests {

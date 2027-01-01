@@ -86,7 +86,7 @@ impl Panel {
         let (unit, poe2) = (self.kit.unit(), self.data.is_poe2());
         let about = About {
             item: self.item.clone(), data: self.data.clone(), market: market.clone(), league: self.preset().filters.trade.league.clone(),
-            unit, league_start: sources.league_start, chances: sources.chances, own: Default::default(),
+            unit, league_start: sources.league_start, chances: sources.chances, own: Default::default(), unid: None,
         };
         let need = self.stack_wanted();
         let tagged = self.has_tag();

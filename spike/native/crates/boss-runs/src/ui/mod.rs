@@ -217,7 +217,10 @@ impl BossRunsWindow {
                 let skip = s.prefs.skip_thin;
                 d.child(chip("skip-thin", skip, true).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip Low Confidence").tooltip(tip("Count drops priced from a thin poe.ninja market as 0, so loot and profit are a floor. Entry costs stay as they are."))
                     .on_click(cx.listener(move |this, _, _, _| this.edit(Edit::SkipThin(!skip)))))
-                    .child(chip("search-trade", asked, true).min_h(woke_ui::look::row_height()).child(icon(if asked { '\u{f110}' } else { '\u{f002}' }, XS)).child("Search Trade").tooltip(tip("Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week."))
+            })
+            .when(!s.poe2 || !self.gems, |d| {
+                let what = if s.poe2 { "Prices this boss's unidentified uniques. One search every 10 seconds, kept for a week." } else { "Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week." };
+                d.child(chip("search-trade", asked, true).min_h(woke_ui::look::row_height()).child(icon(if asked { '\u{f110}' } else { '\u{f002}' }, XS)).child("Search Trade").tooltip(tip(what))
                         .on_click(cx.listener(|this, _, _, cx| this.look_up(cx))))
             })
     }

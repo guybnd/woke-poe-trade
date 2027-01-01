@@ -45,6 +45,8 @@ pub struct Sources {
     pub settings: Rc<RefCell<Settings>>,
     /// poe.ninja's prices as loaded now, with their league.
     pub book: Rc<dyn Fn() -> Option<Arc<PriceBook>>>,
+    /// What a unique sells for unidentified, in chaos. Asked for what is on screen: it looks up what it doesn't know.
+    pub unid: Rc<dyn Fn(&str) -> Option<f64>>,
     pub unit: Rc<dyn Fn() -> PriceUnit>,
     /// An item's picture by its name.
     pub icon: Rc<dyn Fn(&str) -> Option<SharedString>>,
