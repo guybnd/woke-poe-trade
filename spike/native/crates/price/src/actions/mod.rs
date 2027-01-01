@@ -96,13 +96,13 @@ fn sole_mod(f: &StatFilter) -> Option<&Arc<ParsedModifier>> {
 
 /// The switch of PoE 2's Mageblood and of an item picker, for each the search has.
 fn lookups(filters: &mut ItemFilters) -> impl Iterator<Item = &mut bool> {
-    let picker = filters.picker.as_mut().filter(|p| !p.picks.is_empty());
+    let picker = filters.picker.as_mut().filter(|p| p.is_used());
     filters.mageblood.as_mut().map(|m| &mut m.disabled).into_iter().chain(picker.map(|p| &mut p.disabled))
 }
 
 /// For looking only: each legacy of a Mageblood counts as one more row, and so does an item picker. Whether it's on.
 fn lookups_of(filters: &ItemFilters) -> impl Iterator<Item = bool> {
-    let picker = filters.picker.as_ref().filter(|p| !p.picks.is_empty());
+    let picker = filters.picker.as_ref().filter(|p| p.is_used());
     let legacies = filters.mageblood.iter().flat_map(|m| m.shown().into_iter().map(|id| m.lit().contains(&id)));
     legacies.chain(picker.map(|p| !p.disabled))
 }

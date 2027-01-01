@@ -238,7 +238,7 @@ impl Panel {
     }
 
     fn pick_rows(&mut self, f: &PickerFilter, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut out: Vec<AnyElement> = Vec::new();
+        let mut out: Vec<AnyElement> = f.three.map(|on| self.three_row(f.kind, on, cx)).into_iter().collect();
         for (i, k) in f.picks.iter().enumerate() {
             let o = self.picking.option(k).cloned();
             let (must, on) = (f.must.contains(k), f.is_ticked(k));
@@ -263,6 +263,13 @@ impl Panel {
         }
         out.push(self.add_pick(f, ACCENT, window, cx));
         out
+    }
+
+    /// Any copy with three of them, whichever they are.
+    fn three_row(&self, kind: PickerKind, on: bool, cx: &mut Context<Self>) -> AnyElement {
+        div().placed("three").debug_selector(|| "three".into()).flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.)).cursor_pointer()
+            .child(tick_box(on, px(13.))).child(div().text_color(ACCENT).when(!on, |d| d.opacity(0.5)).child(kind.three_words()))
+            .on_click(cx.listener(|this, _, _, cx| this.change_picks(cx, |f, _| f.toggle_three()))).into_any_element()
     }
 
     // ---- whole mods, as the item's other lines ----
@@ -350,6 +357,8 @@ impl Panel {
         let field = self.pick_field(f.kind, window, cx);
         let bar = |d: AnyElement| div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.)).child(icon('\u{2b}', px(10.)).text_color(DIM)).child(d);
         if f.is_full() && f.kind.max() > 1 {
+            // The box's head says so already.
+            if !f.kind.is_mods() { return div().into_any_element() }
             return bar(div().flex_1().h(look::tall(22.)).border_b_1().border_color(LINE).text_color(DIM).opacity(0.7).child(format!("{0} of {0} selected", f.kind.max())).into_any_element()).into_any_element();
         }
         let open = self.is_pick_list_open(f, window, cx);

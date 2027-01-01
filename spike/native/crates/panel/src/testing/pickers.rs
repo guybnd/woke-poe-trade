@@ -128,3 +128,38 @@ fn any_of_the_notables(game: Game, path: &str, words: &str, own: u64, cx: &mut T
 fn any_of_the_notables_poe1(cx: &mut TestAppContext) { any_of_the_notables(Game::Poe1, "pickers/poe1/megalomaniac.txt", "1 Added Passive Skill is Feed the Fury", 3, cx) }
 #[gpui::test]
 fn any_of_the_notables_poe2(cx: &mut TestAppContext) { any_of_the_notables(Game::Poe2, "pickers/poe2/megalomaniac.txt", "Allocates Void", 2, cx) }
+
+/// Copies have two or three Affinities, and one with three costs several times as much. It starts as any
+/// with three; the trade site counts them as modifiers.
+#[gpui::test]
+fn any_three_affinities(cx: &mut TestAppContext) {
+    let jewel = |lines: &[&str]| format!("Item Class: Jewels\nRarity: Unique\nPale Sovereign's Demand\nDiamond\n--------\nLimited to: 1\n--------\nItem Level: 84\n--------\n{}\n--------\nHer endeavours to halt the Waking Decay demanded blood,", lines.iter().map(|l| format!("{{ Unique Modifier }}\nGrants {l} Affinity")).collect::<Vec<_>>().join("\n"));
+    const COUNT: &str = "pseudo.pseudo_number_of_affix_mods";
+    let asked = |o: &Open| {
+        let sent: serde_json::Value = serde_json::from_str(&body(o)).unwrap();
+        let all = sent["query"]["stats"].as_array().unwrap().iter().flat_map(|g| g["filters"].as_array().unwrap().clone());
+        all.filter(|f| f["disabled"] != true).map(|f| (f["id"].as_str().unwrap().to_owned(), f["value"]["min"].as_u64())).collect::<Vec<_>>()
+    };
+    let click = |o: &mut Open, at: &'static str| { let at = o.cx.debug_bounds(at).expect(at).center(); o.cx.simulate_click(at, gpui::Modifiers::none()); draw(o) };
+    let (lesser, moderate, greater) = (("explicit.stat_1867001943|18".to_owned(), None), ("explicit.stat_3850797892|52".to_owned(), None), ("explicit.stat_2541588780|2".to_owned(), None));
+    let three = (COUNT.to_owned(), Some(3));
+    {
+        let mut o = open(Game::Poe2, &jewel(&["Lesser Wasting", "Moderate Insulation", "Greater Glacial"]), empty(), |p, _| p, cx);
+        o.until("the list", |p, _| p.picks_read());
+        draw(&mut o);
+        assert_eq!(asked(&o), [three.clone()]);
+        click(&mut o, "unpick-1");
+        assert_eq!(asked(&o), [three.clone(), moderate.clone()], "any three, this one among them");
+        click(&mut o, "unpick-0");
+        click(&mut o, "unpick-2");
+        assert_eq!(asked(&o), [lesser.clone(), moderate.clone(), greater], "all three by name are three");
+    }
+    let mut o = open(Game::Poe2, &jewel(&["Lesser Wasting", "Moderate Insulation"]), empty(), |p, _| p, cx);
+    o.until("the list", |p, _| p.picks_read());
+    draw(&mut o);
+    assert_eq!(asked(&o), [lesser.clone(), moderate.clone()]);
+    click(&mut o, "three");
+    assert_eq!(asked(&o), [three, lesser.clone(), moderate.clone()], "what the better one costs");
+    click(&mut o, "three");
+    assert_eq!(asked(&o), [lesser, moderate]);
+}

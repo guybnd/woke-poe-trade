@@ -466,6 +466,10 @@ impl PickerKind {
             PickerKind::Imbued => "Imbued Support",
         }
     }
+    /// The line that asks for a copy with three of them.
+    pub fn three_words(self) -> &'static str {
+        if self == PickerKind::Pale { "3 Affinities" } else { "3 Notables" }
+    }
     /// A short list, all on show; else the picks with a box to add more by typing.
     pub fn is_short(self) -> bool {
         matches!(self, PickerKind::Ring | PickerKind::Radius | PickerKind::Cluster | PickerKind::Split)
@@ -531,6 +535,13 @@ impl PickerFilter {
         self.tick(key);
         self.settle();
     }
+    /// Any copy with three of them, or not.
+    pub fn toggle_three(&mut self) {
+        self.three = self.three.map(|on| self.disabled || !on);
+        self.disabled = false;
+    }
+    /// Something the search would ask for, or could.
+    pub fn is_used(&self) -> bool { !self.picks.is_empty() || self.three == Some(true) }
     /// Off as a whole becomes each of them off.
     pub fn wake(&mut self) {
         if self.disabled { self.off = self.picks.clone(); self.disabled = false }
@@ -668,7 +679,7 @@ mod tests {
     use super::*;
 
     fn filter(kind: PickerKind) -> PickerFilter {
-        PickerFilter { kind, picks: vec![], must: vec![], need: kind.counts().then_some(1), num: None, class: None, off: vec![], ranges: vec![], disabled: true }
+        PickerFilter { kind, picks: vec![], must: vec![], need: kind.counts().then_some(1), three: None, num: None, class: None, off: vec![], ranges: vec![], disabled: true }
     }
     fn none(_: &str) -> Option<String> { None }
 
