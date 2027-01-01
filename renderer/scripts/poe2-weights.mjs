@@ -10,10 +10,10 @@
 //      The kinds with weights keep to it within 1% of their pool.
 //   3. The rest of a weapon: the middle of what the other weapons have it with.
 //   4. New in 1.0, on no list: TYPICAL.
-// Jewels, flasks and charms stay unknown (0): nobody has numbers for them.
+// Jewels, flasks, charms and coins stay unknown (0): nobody has numbers for them.
 
 const TYPICAL = 500
-const NONE = /^(?:.*_Flasks|Charms|(?:Time-Lost_)?(?:Diamond|Emerald|Ruby|Sapphire))$/
+const NONE = /^(?:.*_Flasks|Charms|Coins|(?:Time-Lost_)?(?:Diamond|Emerald|Ruby|Sapphire))$/
 const WEAPON = /^(?:Bows|Cannons|Claws|Crossbows|Daggers|Flails|Quarterstaves|Sceptres|Spears|Staves|Talismans|Traps|Wands|(?:One|Two)_Hand_.*)$/
 /** Which kinds, which words, the tiers' weights (the last one's for any after it). */
 const MEASURED = [
