@@ -180,8 +180,6 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
         Op::Add => {
             let mut next = CraftItem { rarity: becomes, ..item.clone() };
             let (from, mut odds) = (next.mods.len(), None);
-            // A Homogenising omen looks at the item as it was: the first of two doesn't count for the second.
-            let a = &Action { like: Some(pool.counts.on(&item.mods)), ..a.clone() };
             for _ in 0..count.max(1) {
                 let Some(got) = add_one(&mut next, pool, a, omens, rnd) else { break };
                 odds.get_or_insert_with(|| if got.chance > 0. { format!("This tier: {} · this line: {}", pct(got.chance), pct(got.line)) } else if let Some((word, times)) = likelier(item, omens) { format!("No weights known: {word} modifiers taken as {} times as likely as the rest", num(round(times * 10.) / 10.)) } else { UNKNOWN_ODDS.into() });

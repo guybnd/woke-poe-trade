@@ -252,39 +252,6 @@ fn listed_items() {
 }
 fn i_name(text: &str) -> &str { text.lines().nth(2).unwrap_or("") }
 
-/// With a Homogenising omen only modifiers sharing a type with one on the item come, by the lists, the chances and the press;
-/// what came first of two doesn't count for the second.
-#[test]
-fn homogenising() {
-    use woke_craft::actions::omens;
-    use woke_craft::edits::{Comes, add_step};
-    use woke_craft::engine::outcome;
-    use woke_craft::rows::{Lock, State, mod_rows};
-    let w = World::load(Game::Poe2);
-    let now = w.white("Ruby Ring").unwrap();
-    let (pool, mut rnd) = (&now.base.pool, random(9));
-    let rare = CraftItem { rarity: Rarity::Rare, ..(*now.item).clone() };
-    let life = pool.mods.iter().find(|m| m.text.ends_with(" to maximum Life") && m.level <= 82).unwrap();
-    let item = (*add_step(&rare, life, &mut rnd, Comes::default()).item).clone();
-    let named = |names: &[&str]| omens(w.game).iter().filter(|o| names.contains(&o.name)).cloned().collect::<Vec<_>>();
-    let (alike, two) = (named(&["Omen of Homogenising Exaltation"]), named(&["Omen of Homogenising Exaltation", "Omen of Greater Exaltation"]));
-    let exalt = action(w.game, "exalt").unwrap();
-    let is_life = |m: &woke_craft::pool::CraftMod| pool.counts.is(m, "life");
-    for (omens, sum) in [(&alike, 1.), (&two, 2.)] {
-        let o = outcome(&item, pool, exalt, omens);
-        assert!(o.ok() && o.lines().flat_map(|l| &l.tiers).all(|t| is_life(&t.0)));
-        near(o.lines().flat_map(|l| &l.tiers).filter_map(|t| t.1).sum(), sum, 1e-9, "their chances");
-        let mut others = 0;
-        for r in Gen::BOTH.iter().flat_map(|g| mod_rows(&item, pool, *g, Some(&o))).filter(|r| r.state != State::On && r.state != State::Special && !r.tiers.iter().any(|t| is_life(&t.data))) {
-            assert!(r.chance.is_none() && r.state == State::Blocked, "{}", r.text);
-            others += (r.lock == Some(Lock::Other) && r.badge == "No shared type") as i32;
-        }
-        assert!(others > 10);
-        for _ in 0..200 { let got = press(&item, pool, exalt, omens, &mut rnd, &Extra::default()).unwrap().item; assert!(got.mods.len() == 1 + sum as usize && got.mods.iter().all(|m| is_life(m.data.as_ref().unwrap()))) }
-    }
-    // Nothing on it to match.
-    assert!(outcome(&rare, pool, exalt, &alike).why.is_some() && outcome(&rare, pool, exalt, &[]).ok());
-}
 /// An Aldur's rune turns what the item has into the same tier of the other element, once: what comes later stays as it came.
 #[test]
 fn aldurs_runes_turn_once() {

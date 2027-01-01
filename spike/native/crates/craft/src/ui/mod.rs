@@ -16,6 +16,7 @@ mod sources;
 mod ways;
 
 pub use lab_gems::{LabGemsIcon, LabGemsWindow};
+use crate::fates::Shows;
 use crate::bench::{Bench, View};
 use crate::feature::{Craft, Do, Edit, KIND, Phase, State};
 use crate::pool::Gen;
@@ -78,6 +79,7 @@ struct Own {
     /// The socket whose rune the next one picked takes the place of.
     slot: Option<usize>,
     outcome: Option<&'static str>,
+    omen: Option<&'static str>,
     /// The icon of the rail whose menu is open.
     menu: Option<crate::Str>,
     /// The mod in hand from the lists, and the one on the item under it, by its place.
@@ -112,7 +114,7 @@ impl Own {
 
 /// What every part of the window is drawn from.
 #[derive(Clone)]
-struct U { s: Arc<State>, b: Arc<Bench>, own: Rc<Own>, tell: Tell, me: WeakEntity<CraftWindow>, popups: Entity<Popups>, focus: FocusHandle, /** The essences' list, for the keyboard. */ list: FocusHandle, poe2: bool }
+struct U { s: Arc<State>, b: Arc<Bench>, own: Rc<Own>, tell: Tell, me: WeakEntity<CraftWindow>, popups: Entity<Popups>, focus: FocusHandle, /** What the item shows of a press, and whether that is with the omen under the mouse. */ shows: Arc<Shows>, tried: bool, /** The essences' list, for the keyboard. */ list: FocusHandle, poe2: bool }
 impl U {
     /// After a click the keys are the window's again: Space uses what is in hand, it doesn't click the button once more.
     fn back(e: &ClickEvent, focus: &FocusHandle, w: &mut Window, cx: &mut App) { if !e.is_keyboard() { w.focus(focus, cx) } }
@@ -166,6 +168,8 @@ pub struct CraftWindow {
     list: FocusHandle,
     seen: bool,
     own: Rc<Own>,
+    /// The omen under the mouse, what it was tried on and what came of it.
+    tried: std::cell::RefCell<Option<(&'static str, Arc<Bench>, Option<Arc<Shows>>)>>,
     /// The item's `rev` and `run` as last drawn, and whether a currency was on the mouse.
     was: (u64, u64),
     /// The part it showed, and what was picked.
@@ -221,7 +225,7 @@ impl CraftWindow {
             cx.observe_window_activation(w, |this, w, cx| if !w.is_window_active() { this.put_down(cx); if this.state().and_then(|s| s.bench.clone()).is_some_and(|b| b.held) { this.feature.act(Do::Drop) } }),
             cx.subscribe(&notable, |_, _, e: &FieldEvent, cx| if let FieldEvent::Changed = e { cx.notify() }),
         ];
-        CraftWindow { at, feature, focus: cx.focus_handle(), list: cx.focus_handle(), seen: false, own: Rc::default(), was: (0, 0), sees: Default::default(), tagged: 0, held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
+        CraftWindow { at, feature, focus: cx.focus_handle(), list: cx.focus_handle(), seen: false, own: Rc::default(), tried: Default::default(), was: (0, 0), sees: Default::default(), tagged: 0, held: false, search, notable, start: setup::Start::default(), pick: None, mouse: Point::default(), slam: None, turn: 0, room: Spot::default(), left_at: Spot::default(),
             split: None, menu_on: None, menu_turn: 0, rests: 0, left: ScrollHandle::new(), main: ScrollHandle::new(), sides: [ScrollHandle::new(), ScrollHandle::new()], steps: ScrollHandle::new(), runes: ScrollHandle::new(), _heard: heard }
     }
     /// What there is to show, unless you have just gone to the other game.
@@ -242,7 +246,7 @@ impl CraftWindow {
             if (seen.1.is_some() && seen.1 != self.sees.1) || (seen.0 != self.sees.0 && seen.0 != View::Mods) {
                 for h in self.sides.iter().chain([&self.main, &self.runes]) { h.set_offset(point(px(0.), px(0.))) }
                 let own = Rc::make_mut(&mut self.own);
-                (own.block, own.touch) = (None, own.touch + 1);
+                (own.block, own.omen, own.touch) = (None, None, own.touch + 1);
             }
             self.sees = seen;
         }
@@ -250,7 +254,7 @@ impl CraftWindow {
         let new = self.was.1 != b.run;
         self.was = (b.rev, b.run);
         let own = Rc::make_mut(&mut self.own);
-        (own.row, own.rune, own.outcome, own.level, own.clashes) = (None, None, None, None, None);
+        (own.row, own.rune, own.outcome, own.omen, own.level, own.clashes) = (None, None, None, None, None, None);
         own.put_down();
         self.steps.scroll_to_item(b.at);
         if new { self.slam = None; own.menu = None; own.open.clear(); own.flash = None; own.outcomes.clear(); own.block = None; for h in self.sides.iter().chain([&self.main, &self.left]) { h.set_offset(point(px(0.), px(0.))) } }
@@ -264,7 +268,13 @@ impl CraftWindow {
         let mut own = self.own.clone();
         // A unique has no search: the words wait for the next item that has.
         if b.stacked() && !own.words.is_empty() { Rc::make_mut(&mut own).words.clear() }
-        Some(U { b, s, own, tell: self.tell(), me: cx.weak_entity(), popups: self.at.popups.clone(), focus: self.focus.clone(), list: self.list.clone(), poe2: self.at.poe2 })
+        // Worked out once for as long as the mouse stays.
+        let tried = own.omen.and_then(|name| {
+            let mut kept = self.tried.borrow_mut();
+            if !kept.as_ref().is_some_and(|k| k.0 == name && Arc::ptr_eq(&k.1, &b)) { *kept = Some((name, b.clone(), crate::fates::with_omen(&b, name).map(Arc::new))) }
+            kept.as_ref().and_then(|k| k.2.clone())
+        });
+        Some(U { shows: tried.clone().unwrap_or_else(|| b.shows.clone()), tried: tried.is_some(), b, s, own, tell: self.tell(), me: cx.weak_entity(), popups: self.at.popups.clone(), focus: self.focus.clone(), list: self.list.clone(), poe2: self.at.poe2 })
     }
     /// A menu opens once the mouse rests on its icon, at once while another is open, and stays until it has left both.
     fn over_menu(&mut self, id: &crate::Str, inside: bool, on: bool, cx: &mut Context<Self>) {

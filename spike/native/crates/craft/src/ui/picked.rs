@@ -186,7 +186,7 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
         .children(b.omens.iter().map(|(o, on)| { let (name, on) = (o.name, *on);
             to_pick(div().placed(SharedString::from(format!("omen-{name}"))).flex().flex_none().items_center().justify_center().size(px(28.)).border_1().rounded(px(2.)).cursor_pointer().reach(), name, 60)
                 .map(|d| if on { d.border_color(FRAME_LIT).bg(CHIP_ON).shadow(vec![shadow(0., 0., 8., 0., ca(0xe3b75f, 0.45), false)]) } else { d.border_color(CHIP_LINE).opacity(0.6).hover(|s| s.opacity(1.)) })
-                .child(pic(name, 24., '\u{f06e}')).on_click(u.click(move || Do::Omen(name)))
+                .child(pic(name, 24., '\u{f06e}')).on_hover(u.over(|o| &mut o.omen, name)).on_click(u.click(move || Do::Omen(name)))
         })));
     // What the item itself shows isn't said again.
     let shown = b.omens.iter().any(|x| x.1 && crate::fates::shown(x.0, o));
@@ -207,8 +207,8 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
     else if a.op == Op::Forgemark { None }
     else if !shown && active.is_empty() && forced.is_empty() { Some(div().text_color(DIM).child(a.text.to_string())) } else { None };
     // The arrows and the locks on the item say these.
-    let locks = b.fates.iter().any(|f| f.fate == crate::fates::Fate::Stays);
-    let says: Vec<&str> = o.says.iter().map(String::as_str).filter(|t| !(a.op == Op::Catalyst && !b.fates.is_empty()) && !(locks && (t.starts_with("keeps prefixes") || *t == "keeps suffixes"))).collect();
+    let locks = b.shows.fates.iter().any(|f| f.fate == crate::fates::Fate::Stays);
+    let says: Vec<&str> = o.says.iter().map(String::as_str).filter(|t| !(a.op == Op::Catalyst && !b.shows.fates.is_empty()) && !(locks && (t.starts_with("keeps prefixes") || *t == "keeps suffixes"))).collect();
     let two = forced.len() > 1;
     let text = div().placed("picked-text").flex().flex_col().h(words_room).min_h_0().overflow_hidden().line_height(relative(1.35)).when(!all.is_empty(), |d| d.tooltip(tip(all.join("\n"))))
         .child(div().flex().items_start().gap(px(4.)).when(o.ok() && !says.is_empty(), |d| d.child(tag(GOLD).child(says.join(", ")))).children(main.map(|m| m.flex_1().min_w_0())))

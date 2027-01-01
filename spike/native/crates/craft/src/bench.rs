@@ -10,7 +10,7 @@ use crate::divine::{RollRow, roll_rows};
 use crate::edits::{Comes, fits};
 use crate::emotions::{EmotionRow, emotion_sides};
 use crate::engine::{Outcome, essence_outcome, free, limits, outcome, rarity_for, used};
-use crate::fates::{Fated, Lands, fates};
+use crate::fates::{Shows, shows};
 use crate::focus::{Part, focus_of, lit_by, own_list};
 use crate::implicits::ImplicitRoll;
 use crate::item::{CraftItem, Mark, Rarity};
@@ -128,8 +128,7 @@ pub struct Bench {
     pub pick: Option<Pick>,
     pub outcome: Option<Outcome>,
     /// What it would do to the item's mods, and the sides it would add to.
-    pub fates: Vec<Fated>,
-    pub adding: Sides<Lands>,
+    pub shows: std::sync::Arc<Shows>,
     pub can_use: bool,
     pub rail: Vec<Orb>,
     /// The omens that change what is in hand, and which are on.
@@ -237,7 +236,7 @@ impl Bench {
 
         let rows = sides(|g| if stacked { vec![] } else { mod_rows(i, p, g, out.as_ref()) });
         let chance = sides(|g| if op == Some(Op::Bench) { None } else { match out.as_ref().filter(|o| o.ok()).and_then(|o| o.lands) { Some(l) => Some(l[g]).filter(|p| *p > 0.), None if op == Some(Op::Swap) => out.as_ref().filter(|o| o.ok() && o.has_chances()).map(|o| o.adds[g].iter().filter_map(|l| l.chance).sum()).filter(|p| *p > 0.), None => side_chance(&rows[g]) } });
-        let (fated, adding) = out.as_ref().filter(|o| usable(i, &o.action, o)).map_or_else(Default::default, |o| (fates(i, p, f.special, o), crate::fates::lands(i, o)));
+        let marked = out.as_ref().map_or_else(Shows::default, |o| shows(i, p, f.special, o));
         let lit = action.map_or(vec![], |a| lit_by(a, essence, out.as_ref()));
         // A bone lands where its own mods can; the side's share of the pool isn't its.
         let lands = |o: &Outcome, g: Gen| !o.adds[g].is_empty() || (o.action.op != Op::Desecrate && chance[g].is_some());
@@ -393,7 +392,7 @@ impl Bench {
             marks: if i.finished() { vec![] } else { i.mods.iter().filter_map(|m| m.mark.as_ref()).map(mark_label).collect() },
             anoint: takes_anoint(&i.class).then(|| Anoint { recipes: f.recipes, refusal: refusal(i) }),
             essences: if grid { essences } else { vec![] },
-            before: f.before, base: f.base.clone(), held: f.held, pick: f.pick, outcome: out, fates: fated, adding,
+            before: f.before, base: f.base.clone(), held: f.held, pick: f.pick, outcome: out, shows: marked.into(),
             view, sockets, lists, bones, crafts, unlocked, rolls, grade, rail, lit, focus, narrow, well, essence_icon, essence_now, emotions, runes, pool, item,
         }
     }

@@ -229,9 +229,9 @@ fn marks(p: &mut Play, poe2: bool, all: &[String]) {
         for o in omens { p.hand(o, |_| h.act(Do::Omen(o)), |b| b.omens.iter().any(|x| x.1 && x.0.name == *o)); }
         p.r.settle();
         let b = p.b();
-        assert!(b.fates.iter().all(|f| p.r.find(&format!("fate-{}", f.at)).is_some()), "{id}: each mark is drawn");
-        println!("{} {id} {omens:?}: {:?} {:?}", p.r.tag, b.fates, b.adding);
-        p.r.shot(&format!("marks-{}{}{}", if b.item.rarity == woke_craft::item::Rarity::Unique { "unique-" } else { "" }, id.replace(':', "-"), omens.iter().map(|o| format!("-{}", o.rsplit(' ').nth(if o.contains("Sinistral") || o.contains("Dextral") { 1 } else { 0 }).unwrap().to_lowercase())).collect::<String>()));
+        assert!(b.shows.fates.iter().all(|f| p.r.find(&format!("fate-{}", f.at)).is_some()), "{id}: each mark is drawn");
+        println!("{} {id} {omens:?}: {:?} {:?}", p.r.tag, b.shows.fates, b.shows.adding);
+        p.r.shot(&format!("marks-{}{}{}", if &*b.item.class == "Rings" { "ring-" } else if b.item.rarity == woke_craft::item::Rarity::Unique { "unique-" } else { "" }, id.replace(':', "-"), omens.iter().map(|o| format!("-{}", o.rsplit(' ').nth(if o.contains("Sinistral") || o.contains("Dextral") { 1 } else { 0 }).unwrap().to_lowercase())).collect::<String>()));
     };
     let not = ["Corrupted", "Mirrored", "Unidentified", "Fractured", "fractured", "desecrated"];
     if poe2 {
@@ -245,6 +245,17 @@ fn marks(p: &mut Play, poe2: bool, all: &[String]) {
         let ring = find(all, &["Item Class: Rings", "Rarity: Rare", "{ Prefix", "Fire Resistance"], &not);
         p.copy(&ring);
         for id in ["exalt", "flux-chaos", "catalyst", "annul", "fracture"] { hold(p, id, &[]) }
+        // An omen under the mouse, not on yet.
+        hold(p, "chaos", &[]);
+        let at = mid(p.r.at("omen-Omen of Whittling"));
+        p.r.hover(at);
+        p.r.settle();
+        assert!(p.r.find("level-0").is_some() && p.b().omens.iter().all(|o| !o.1), "tried, not on");
+        p.r.shot("marks-hover-whittling");
+        p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.)));
+        p.r.settle();
+        assert!(p.r.find("level-0").is_none(), "as before");
+        hold(p, "chaos", &["Omen of Whittling"]);
         let amulet = find(all, &["Item Class: Amulets", "Rarity: Unique"], &["Corrupted", "Mirrored", "Unidentified"]);
         p.copy(&amulet);
         // One of the catalysts that does something for it.
@@ -385,13 +396,6 @@ fn runes(p: &mut Play) {
     p.makes("Aldur", |_| h.act(Do::Rune("Ire of Aldur".into())));
     p.r.settle();
     p.r.shot("aldur-in");
-    // A Homogenising omen: what shares no type is kept out.
-    p.h.act(Do::PickUp("exalt".into()));
-    p.until("exalt", |s| s.bench.as_ref().is_some_and(|b| b.action().is_some_and(|a| &*a.id == "exalt")));
-    p.h.act(Do::Omen("Omen of Homogenising Exaltation"));
-    p.until("the omen", |s| s.bench.as_ref().is_some_and(|b| b.omens.iter().any(|o| o.1)));
-    p.r.settle();
-    p.r.shot("omen");
 }
 /// A mod that gives a skill shows its tooltip from anywhere on its row, in the lists and on the item; a word of the game's its meaning.
 fn skills(p: &mut Play, poe2: bool, all: &[String]) {

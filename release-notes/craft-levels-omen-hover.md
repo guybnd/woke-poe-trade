@@ -1,0 +1,1 @@
+- Craft (PoE 2): hover an omen to see on the item what it would do before you turn it on. With an Omen of Whittling, each modifier shows its level. The Homogenising omens are gone, as they no longer drop.

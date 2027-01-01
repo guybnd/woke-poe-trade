@@ -111,7 +111,6 @@ fn fate_ink(f: &Fated) -> (char, Rgba, String) {
 }
 fn fate_chip(f: &Fated) -> Stateful<Div> {
     let (sign, ink, says) = fate_ink(f);
-    let says = match f.level { Some(l) => format!("{says} · Level {l}"), None => says };
     div().placed(("fate", f.at)).flex().flex_none().items_center().gap(px(3.)).px(px(5.)).rounded(px(2.)).border_1().border_color(dim(ink, 0.6)).bg(SOLID).num(XS).semibold().text_color(ink).whitespace_nowrap().child(icon(sign, px(9.))).children(f.chance.map(pct)).tooltip(tip(says))
 }
 
@@ -148,22 +147,26 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
                 .when(rolls_free, |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
         }).collect() };
     // A click with a mod in hand puts that there, not the currency.
-    let fate = l.at.filter(|_| u.own.drag.is_none() && !u.own.replaces()).and_then(|at| b.fates.iter().find(|f| f.at == at));
+    let free = l.at.filter(|_| u.own.drag.is_none() && !u.own.replaces());
+    let level = free.and_then(|at| u.shows.levels.iter().find(|x| x.0 == at)).map(|x| x.1);
+    let fate = free.and_then(|at| u.shows.fates.iter().find(|f| f.at == at));
     // The one it's sure to be stands out.
-    let alone = fate.is_some_and(|f| f.chance.is_none() && b.fates.iter().filter(|x| x.fate == f.fate).count() == 1 && b.item.mods.len() > 1);
+    let alone = fate.is_some_and(|f| f.chance.is_none() && u.shows.fates.iter().filter(|x| x.fate == f.fate).count() == 1 && b.item.mods.len() > 1);
     let middle = div().flex().flex_col().flex_1().min_w_0().text_center().children(texts);
     let gives = m.lines.iter().map(|t| no_range(with_range(t))).collect::<Vec<_>>().join("\n");
     let row = says(div().placed(("mod", n)), if gone || marked.is_some() || m.unrevealed { "" } else { &gives }, u.poe2, None).group("mod").relative().flex().w_full().items_center().gap(px(4.)).rounded(px(2.)).label(MD).text_color(words)
         .when(m.fractured || marked.is_some(), |d| d.border_l_3().border_color(if marked.is_some() { MARK } else { MOD_FRACTURED }).bg(dim(if marked.is_some() { MARK } else { MOD_FRACTURED }, 0.11)))
-        .when_some(fate.filter(|f| f.fate != Fate::Stays), |d, f| d.child(div().absolute().top_0().bottom_0().left(px(-5.)).right(px(-5.)).rounded(px(2.)).bg(dim(fate_ink(f).1, 0.13 + if alone { 0.13 } else { 0. })).when(alone, |d| d.shadow(vec![shadow(0., 0., 0., 1., dim(fate_ink(f).1, 0.55), true)]))))
+        .when_some(fate.filter(|f| f.fate != Fate::Stays), |d, f| d.child(div().absolute().top_0().bottom_0().left(px(-5.)).right(px(-5.)).rounded(px(2.)).bg(dim(fate_ink(f).1, 0.13 + if alone { 0.13 } else { 0. })).map(|d| if u.tried { d.border_1().border_dashed().border_color(dim(fate_ink(f).1, 0.75)) } else if alone { d.shadow(vec![shadow(0., 0., 0., 1., dim(fate_ink(f).1, 0.55), true)]) } else { d })))
         .when(glows, |d| d.bg(ca(0xffd278, 0.1)).shadow(vec![shadow(0., 0., 0., 1., ca(0xffe2a0, 0.55), true)]));
     // Over what stands there: nothing moves when it comes.
-    let over = fate.map(|f| div().absolute().right_0().top_0().bottom_0().flex().items_center().child(fate_chip(f)));
+    let over = (fate.is_some() || level.is_some()).then(|| div().absolute().right_0().top_0().bottom_0().flex().items_center().gap(px(3.))
+        .children(level.map(|l| { let ink = fate.map_or(DIM, |f| fate_ink(f).1); div().placed(("level", free.unwrap_or_default())).flex_none().min_w(px(22.)).px(px(3.)).text_center().rounded(px(2.)).border_1().border_color(dim(ink, 0.5)).bg(SOLID).num(XS).text_color(ink).child(l.to_string()).tooltip(tip("Modifier Level")) }))
+        .children(fate.map(fate_chip)));
     let row = if m.unique { row.child(middle).children(over) } else {
         let fractured = m.fractured.then(|| part_chip("Fractured", c(0xd8c48c), c(0xd8c48c)));
         let forged = m.mark.as_ref().is_some_and(|k| k.kind == Mark::Upgrade).then(|| part_chip("Forgemarked", c(0xf08a78), MARK));
         row.child(div().flex().flex_none().items_center().gap(px(4.)).min_w(px(GUTTER)).num(XS).child(div().text_color(ink).child(side)).children(tier.map(tier_badge)))
-            .child(middle).child(div().relative().flex_none().min_w(px(GUTTER)).child(div().flex().justify_end().gap(px(3.)).when(fate.is_some(), |d| d.invisible()).children(fractured).children(forged).children((by > 0 && !gone).then(|| part_chip(format!("+{by}%"), MOD_CRAFTED, MOD_CRAFTED).tooltip(tip(b.item.raised_by(m)))))).children(over))
+            .child(middle).child(div().relative().flex_none().min_w(px(GUTTER)).child(div().flex().justify_end().gap(px(3.)).when(over.is_some(), |d| d.invisible()).children(fractured).children(forged).children((by > 0 && !gone).then(|| part_chip(format!("+{by}%"), MOD_CRAFTED, MOD_CRAFTED).tooltip(tip(b.item.raised_by(m)))))).children(over))
     };
     if let Some(at) = l.at {
         let (me, menu, holds, puts, tell) = (u.me.clone(), u.clone(), b.held(), u.puts(at), u.tell.clone());
@@ -354,7 +357,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
         let of = |n: i32, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "es" });
         // The chance to add there stands outside the dots, with room kept for it.
         let side = |g: Gen, l: &'static str| {
-            let Lands { on, chance } = b.adding[g];
+            let Lands { on, chance } = u.shows.adding[g];
             let odds = div().placed(SharedString::from(format!("lands-{}", g.word()))).flex().w(px(36.)).num(XS).semibold().text_color(UP).when(on, |d| d.child(chance.map_or("+".into(), |p| format!("+{}", pct(p)))));
             let dots = div().flex().items_center().gap(px(4.)).child(div().body(XS).text_color(if on { UP } else { DIM }).child(l)).child(pips(b.slots[g]).when(on, |d| d.rounded_full().px(px(3.)).py(px(2.)).mx(px(-3.)).bg(dim(UP, 0.22))));
             if g == Gen::Prefix { div().flex().items_center().gap(px(5.)).child(odds.justify_end()).child(dots) } else { div().flex().items_center().gap(px(5.)).child(dots).child(odds) }

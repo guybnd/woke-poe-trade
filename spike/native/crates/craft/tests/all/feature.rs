@@ -262,9 +262,23 @@ fn omens_that_change_the_work() {
     };
     let with = |d: &mut Desk, orb: &str, omen: &'static str| {
         d.h.act(Do::LetGo);
-        d.hand(orb, Do::PickUp(orb.into()), |b| b.held && b.action().is_some_and(|a| &*a.id == orb));
-        d.hand(omen, Do::Omen(omen), |b| b.omens.iter().any(|o| o.1 && o.0.name == omen))
+        let b = d.hand(orb, Do::PickUp(orb.into()), |b| b.held && b.action().is_some_and(|a| &*a.id == orb));
+        // What hovering it shows is what a click brings.
+        let tried = woke_craft::fates::with_omen(&b, omen);
+        let b = d.hand(omen, Do::Omen(omen), |b| b.omens.iter().any(|o| o.1 && o.0.name == omen));
+        assert!(tried.is_none_or(|t| t == *b.shows) && woke_craft::fates::with_omen(&b, omen).is_none(), "{omen}");
+        b
     };
+    // Whittling, on both sides and on one: the levels of those it can come to.
+    start(&mut d, "Ruby Ring");
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    for _ in 0..4 { d.h.act(Do::LetGo); d.hand("exalt", Do::PickUp("exalt".into()), |b| b.held); d.on("exalt", Edit::Slam(None)); }
+    let b = with(&mut d, "chaos", "Omen of Whittling");
+    let low = b.shows.levels.iter().map(|l| l.1).min().unwrap();
+    assert!(b.shows.levels.len() == 4 && b.shows.fates.iter().all(|f| b.shows.levels.contains(&(f.at, low))));
+    let tried = woke_craft::fates::with_omen(&b, "Omen of Dextral Erasure").unwrap();
+    let b = d.hand("one side", Do::Omen("Omen of Dextral Erasure"), |b| b.omens.iter().filter(|o| o.1).count() == 2);
+    assert!(tried == *b.shows && b.shows.levels.iter().all(|l| b.item.mods[l.0].side == Gen::Suffix));
     // Putrefaction: six unrevealed ones, corrupted, and each still goes to the Well.
     start(&mut d, "Ruby Ring");
     d.item("rare", Do::Rarity(Rarity::Rare));
