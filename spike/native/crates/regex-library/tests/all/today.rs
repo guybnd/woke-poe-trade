@@ -45,7 +45,7 @@ fn poe2_has_its_own_list() {
         assert_eq!(now["widgets"], v["now"], "{}", v["was"]);
         assert!(needs || now["widgets"] == v["was"]);
         // Then the lists are taken apart, once, and every string is still in one of them.
-        let texts = |s: &Value| s["widgets"].as_array().unwrap().iter().map(|w| [&w["entries"], &w["poe2"]["entries"]].into_iter().flat_map(|l| l.as_array().into_iter().flatten()).map(|e| e["text"].as_str().unwrap_or("").trim().to_string()).collect::<std::collections::BTreeSet<_>>()).collect::<Vec<_>>();
+        let texts = |s: &Value| s["widgets"].as_array().unwrap().iter().map(|w| [&w["entries"], &w["poe2"]["entries"]].into_iter().flat_map(|l| l.as_array().into_iter().flatten()).map(|e| woke_base::text::trim(e["text"].as_str().unwrap_or("")).to_string()).collect::<std::collections::BTreeSet<_>>()).collect::<Vec<_>>();
         let had = texts(&now);
         poe2::set_up(&mut now);
         assert_eq!(texts(&now), had, "{}", v["was"]);
