@@ -592,16 +592,18 @@ impl Ask<'_> {
             Some(self.row(info, chaos, mine, format!("boss:{n}")))
         }).collect();
         self.priciest(&mut rows);
-        Some(Section::new("boss", format!("Drops from {boss}"), rows))
+        // A long one folds like a family, the checked unique kept.
+        Some(Section { family: rows.len() > FAMILY_ROWS + 2, ..Section::new("boss", format!("Drops from {boss}"), rows) })
     }
 
-    /// PoE 2: what the boss an item opens drops, or where a lineage gem comes from and what else falls there.
+    /// PoE 2: what the boss an item opens drops, or where a unique or a lineage gem comes from and what else falls there.
     fn bosses2(&self) -> Vec<Section> {
         let own = &self.item.info;
         if !self.data.is_poe2() { return vec![] }
         match own.namespace {
             // A logbook opens far more than its last boss.
             Namespace::Item if own.ref_name != "Expedition Logbook" => boss2::opened_by(&own.ref_name).map(|f| Section { totals: self.totals(f), ..self.fight(f) }).collect(),
+            Namespace::Unique => boss2::dropped_by(&own.ref_name).map(|f| self.fight(f)).collect(),
             Namespace::Gem => boss2::gem(&own.ref_name).into_iter().flat_map(|g| &g.from).filter_map(|o| if let Origin::Boss(f, _) = o { Some(self.fight(f)) } else { None }).collect(),
             _ => vec![],
         }
@@ -612,7 +614,7 @@ impl Ask<'_> {
             let is_gem = f.gems.contains_key(n);
             let info = if is_gem { self.first(Namespace::Gem, n) } else { self.first(Namespace::Unique, n).or_else(|| self.first(Namespace::Item, n)) }?;
             let own = info.namespace == self.item.info.namespace && info.ref_name == self.item.info.ref_name;
-            Some(Row { tag: Some(chance.text(f.about)), plain_tag: true, tag_tip: Some(f.basis()), from: is_gem.then_some(Origin::Boss(f, chance)), ..self.row(info, boss2::price(self.book, n), own, format!("drop:{n}")) })
+            Some(Row { tag: Some(chance.text(f.about)), plain_tag: true, tag_tip: Some(f.drop_basis(n)), from: is_gem.then_some(Origin::Boss(f, chance)), ..self.row(info, boss2::price(self.book, n), own, format!("drop:{n}")) })
         }).collect();
         self.priciest(&mut rows);
         Section::new(format!("boss2:{}", f.id), format!("Drops from {}", f.name), rows)
@@ -989,6 +991,30 @@ mod tests {
         let d = section(&l, "Drops from Manoki, the Chosen");
         assert_eq!(d.rows.iter().map(|r| (r.info.ref_name.as_str(), r.tag.as_deref().unwrap(), r.own)).collect::<Vec<_>>()[..2], [("Rakiata's Flow", "~2%", false), ("Kaom's Madness", "~15%", true)]);
         assert_eq!((d.rows.len(), d.rows[0].from.unwrap().raises().len(), d.totals.len()), (4, 2, 0));
+    }
+
+    /// Every unique a boss drops, in both games: its section has it, and something else beside it unless the boss has one only.
+    #[test]
+    fn a_boss_unique_shows_its_boss_and_what_else_falls_there() {
+        let s = shop(Game::Poe2, &[("Currency", "Divine Orb", None, 200.0), ("Currency", "Exalted Orb", None, 2.0), ("UniqueAccessories", "Reins of the Lord", Some("Scarlet Pendant"), 40.0), ("UniqueWeapons", "Penance", None, 900.0)]);
+        let l = s.list(&s.item(Namespace::Unique, "Reins of the Lord"));
+        let d = section(&l, "Drops from Sevira, Sovereign of Silas");
+        assert_eq!(d.rows.iter().take(2).map(|r| (r.info.ref_name.as_str(), r.tag.as_deref().unwrap(), r.own)).collect::<Vec<_>>(), [("Penance", "4%", false), ("Reins of the Lord", "25%", true)]);
+        assert_eq!((d.rows.len(), d.totals.len()), (11, 0));
+        let l = s.list(&s.item(Namespace::Unique, "Temporalis"));
+        let own = section(&l, "Drops from Zarokh, the Eternal").rows.iter().find(|r| r.own).unwrap();
+        assert_eq!((own.tag.as_deref(), own.tag_tip.as_deref()), (Some("?"), Some("Only on a run with The Last Flame, at level 80 or higher.")));
+        for (f, n) in boss2::fights().iter().flat_map(|f| f.drops.keys().map(move |n| (f, n))) {
+            if s.data.items_by_ref(Namespace::Unique, n).is_none_or(|l| l.is_empty()) { continue }
+            let l = s.list(&s.item(Namespace::Unique, n));
+            assert!(section(&l, &format!("Drops from {}", f.name)).rows.iter().any(|r| r.own), "{n}");
+        }
+        let s = shop(Game::Poe1, &[("Currency", "Divine Orb", None, 200.0)]);
+        for (boss, n) in BOSS_DROPS.iter().flat_map(|(b, l)| l.iter().map(move |n| (b, n))) {
+            assert!(s.data.items_by_ref(Namespace::Unique, n).is_some_and(|l| !l.is_empty()), "{n} of {boss}");
+            let l = s.list(&s.item(Namespace::Unique, n));
+            assert!(l.sections.iter().any(|x| x.key.starts_with("from:") || x.key == "boss" && x.shown_rows(false).iter().any(|r| r.own)), "{n} of {boss}");
+        }
     }
 
     #[test]

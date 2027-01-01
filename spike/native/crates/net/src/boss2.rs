@@ -78,6 +78,9 @@ pub struct Fight {
     pub drops: BTreeMap<String, Chance>,
     #[serde(default)]
     pub gems: BTreeMap<String, Chance>,
+    /// What else a drop needs, or which of a place's bosses has it: "Only on a run with The Last Flame."
+    #[serde(default)]
+    how: BTreeMap<String, String>,
 }
 /// One fight a name in the table.
 impl PartialEq for Fight { fn eq(&self, other: &Fight) -> bool { self.id == other.id } }
@@ -85,6 +88,8 @@ impl Fight {
     pub fn all_drops(&self) -> impl Iterator<Item = (&str, Chance)> { self.drops.iter().chain(&self.gems).map(|(n, c)| (n.as_str(), *c)) }
     /// A drop's chance as it's written, "~2%" or "<1%". None when nobody knows it.
     pub fn said(&self, name: &str) -> Option<String> { self.drops.get(name).or(self.gems.get(name)).filter(|c| **c != Chance::Unknown).map(|c| c.text(self.about)) }
+    /// A drop's hover: what else it needs, then where the chances are from.
+    pub fn drop_basis(&self, name: &str) -> String { self.how.get(name).map_or_else(|| self.basis(), |h| if self.is_counted() { h.clone() } else { format!("{h} {}", self.basis()) }) }
     pub fn is_counted(&self) -> bool { self.all_drops().any(|(_, c)| c.share().is_some()) }
     pub fn is_listed_as(&self, name: &str) -> bool { if self.lists.is_empty() { self.name == name } else { self.lists.iter().any(|l| l == name) } }
     pub fn url(&self) -> String { format!("{}{}", FILE.wiki, js::encode_uri_component(&self.page.as_ref().unwrap_or(&self.name).replace(' ', "_"))) }
@@ -152,6 +157,9 @@ pub fn fights() -> &'static [Fight] { &FILE.bosses }
 pub fn fight(id: &str) -> Option<&'static Fight> { fights().iter().find(|f| f.id == id) }
 /// The bosses this item opens.
 pub fn opened_by(name: &str) -> impl Iterator<Item = &'static Fight> { fights().iter().filter(move |f| f.entry.iter().flatten().any(|e| e.name == name)) }
+
+/// The bosses that drop this unique.
+pub fn dropped_by(unique: &str) -> impl Iterator<Item = &'static Fight> { fights().iter().filter(move |f| f.drops.contains_key(unique)) }
 
 /// One place a lineage gem comes from.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -231,7 +239,7 @@ mod tests {
         let things = fights().iter().flat_map(|f| f.drops.keys().chain(f.entry.iter().flatten().map(|e| &e.name)));
         let odd: Vec<&str> = things.map(String::as_str).filter(|n| !known(n, &[Namespace::Item, Namespace::Unique])).chain(gems().iter().map(|g| g.name).filter(|n| !known(n, &[Namespace::Gem]))).collect();
         assert!(odd.is_empty(), "{odd:?}");
-        assert_eq!((fights().len(), gems().len()), (34, 86));
+        assert_eq!((fights().len(), gems().len()), (35, 86));
     }
     #[test]
     fn where_a_lineage_gem_drops_and_what_raises_it() {

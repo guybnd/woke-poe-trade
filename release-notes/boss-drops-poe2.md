@@ -1,0 +1,2 @@
+- Price check: a PoE 2 unique from a boss now lists that boss and its other drops beside it, with prices and how often each drops (Reins of the Lord shows Sevira's). Bosses were added in both games: PoE 1's Trialmaster, Lycia, Uber Uber Elder, the First Ones and more, PoE 2's Conquerors castles, Corrupted Nexus and Zarokh's relic runs.
+- Price check: the listings' column for less Life loss from Corrupted Blood is called Blood, no longer a second Life.
