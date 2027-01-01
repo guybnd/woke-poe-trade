@@ -101,6 +101,7 @@ Levels: 0 Soft, 1 Regular, 2 Semi-strict, 3 Strict, 4 Very strict, 5 Uber strict
 - Tink is for what is sure to be valuable: a unique base that can also be a cheap unique stops at Big, in the High variance look, whatever its average (2026-12-30).
 - One minimap icon shape per class: Square maps, Circle currency, Cross gold, UpsideDownHouse fragments, Moon cards, Hexagon gear, Raindrop flasks and tinctures.
 - Price moves apply automatically by default, with an optional Review mode (Apply / Keep) on the Prices tab.
+- A step's start or an item's own price set in exalts or divines is kept in that unit beside its chaos (2027-01-02), and read at today's rate. Built-in steps are in chaos.
 - PoE caches its filter file list: a new filter file needs a refresh in Options > Game before it shows up.
 
 ## Releases

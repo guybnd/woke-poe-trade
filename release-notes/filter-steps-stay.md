@@ -1,0 +1,1 @@
+- Loot filter: a step or item price you set in exalts or divines no longer drifts with the exchange rate. Set old ones again to fix them.

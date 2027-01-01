@@ -65,7 +65,7 @@ function waystoneBlocks (from = 1, level = 2): string[] {
     `\tSetTextColor ${rgb(text)} 255`,
     `\tSetBorderColor ${rgb(border)} 255`,
     `\tSetBackgroundColor ${rgb(bg)} 255`,
-    ...(sound ? [`\tPlayAlertSound ${sound} 300`] : []),
+    ...(sound ? [`\tPlayAlertSound ${sound} 210`] : []),
     ...(icon ? [`\tMinimapIcon ${icon}`] : []),
     ''
   ]

@@ -5,7 +5,7 @@ use crate::chancing::ChanceBase;
 use crate::build_rules::{self, BuildInput, Switches};
 use crate::cats::{Cat, Mode};
 use crate::clusters::ClusterPrice;
-use crate::currency::{self, Currency, Edits};
+use crate::currency::{self, Currency, Edits, PerUnit};
 use crate::doc::{self, Doc};
 use crate::economy::{Drops, Index, Lookup, Market, Market2, NET_GROUPS, NoPrices, Price, Prices2};
 use crate::edits::{self, Edit, Status, What};
@@ -129,6 +129,10 @@ pub struct Snapshot {
     pub net2: Option<Prices2>,
 }
 impl Snapshot {
+    /// What the other units cost in chaos now.
+    pub fn per_unit(&self, poe2: bool) -> PerUnit {
+        PerUnit { exalt: self.two.item.get("Exalted Orb").copied().filter(|_| poe2), divine: self.divine }
+    }
     fn live(&self) -> impl Iterator<Item = &Price> {
         self.items.iter().filter(|p| !p.day1)
     }
@@ -248,7 +252,8 @@ pub fn build(t: &GameTables, cfg: &Config, x: &Input) -> Built {
 fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
     let (p, poe2) = (&cfg.presets, cx.poe2());
     let mut d = doc::parse(&own_base::text(cx, Some(head), x.start, if p.currency.on { p.currency.map_from as f64 } else { 1.0 }));
-    let c: Currency = presets::migrated(p);
+    let rates = x.prices.map_or(PerUnit::default(), |s| s.per_unit(poe2));
+    let c: Currency = presets::migrated(p).at_rates(rates);
     let base_level = own_base::level_in(d.strictness.as_deref());
     let level = currency::shown_level(currency::start_capped(c.mult, x.start, base_level), base_level);
 
@@ -300,7 +305,7 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         let no = |_: &Row| false;
         let mut adjust = |rows: Vec<Row>, eff: &currency::Eff| {
             let Some(h) = x.hold.as_ref().filter(|_| snap.is_some()) else { return rows };
-            let input = step_hold::Input { hold: h.hold, league: h.league, now: h.now, review: Review::read(p.currency.review.as_ref()), doubt: h.doubt.unwrap_or(&no) };
+            let input = step_hold::Input { hold: h.hold, league: h.league, now: h.now, review: Review::read(p.currency.review.as_ref()), doubt: h.doubt.unwrap_or(&no), rates };
             let (rows, out) = step_hold::hold(rows, eff, &input);
             held = out;
             holds = true;

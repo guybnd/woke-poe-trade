@@ -1,0 +1,1 @@
+- Loot filter: maps and waystones drop with a 30% quieter sound, in both games. A volume you set yourself stays.

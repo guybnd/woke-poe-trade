@@ -133,7 +133,7 @@ pub struct View<'a> { pub cx: Ctx<'a>, pub eff: Eff<'a>, pub cfg: &'a Config, pu
 impl<'a> View<'a> { pub fn of(f: &'a Filter) -> Option<View<'a>> { Some(View { cx: f.ctx()?, eff: f.eff()?, cfg: &f.cfg, rates: f.rates() }) } }
 
 pub fn says(f: &View, facts: &Facts, x: &Found, score: Option<&Score>) -> Says {
-    let (cx, eff, c, poe2, rates) = (&f.cx, &f.eff, &f.cfg.presets.currency, f.cx.poe2(), f.rates);
+    let (cx, eff, c, poe2, rates) = (&f.cx, &f.eff, f.eff.c, f.cx.poe2(), f.rates);
     let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
     let name = facts.base_type.as_ref().unwrap_or(&facts.name).to_string();
     let net = x.source == Source::Net;

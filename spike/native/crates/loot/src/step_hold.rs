@@ -2,7 +2,7 @@
 //! move when you want that (step-hold.ts).
 
 use crate::cats::Cat;
-use crate::currency::Eff;
+use crate::currency::{Eff, PerUnit, Unit};
 use crate::rows::{Held, Row};
 use crate::steps::Stacks;
 use crate::Str;
@@ -48,6 +48,11 @@ pub struct League {
     pub hk: Option<Nums>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hz: Option<Nums>,
+    /// What an exalt and a divine cost when its price was kept, where a step is set in them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ex: Option<Nums>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub div: Option<Nums>,
 }
 impl League {
     fn read(v: &Value) -> Option<League> {
@@ -70,9 +75,11 @@ impl League {
             z: some("z", over),
             hk: some("hk", one),
             hz: some("hz", one),
+            ex: some("ex", over),
+            div: some("div", over),
         })
     }
-    fn parts(&mut self) -> [(&'static str, Option<&mut Nums>); 10] {
+    fn parts(&mut self) -> [(&'static str, Option<&mut Nums>); 12] {
         [
             ("p", Some(&mut self.p)),
             ("s", Some(&mut self.s)),
@@ -84,7 +91,12 @@ impl League {
             ("z", self.z.as_mut()),
             ("hk", self.hk.as_mut()),
             ("hz", self.hz.as_mut()),
+            ("ex", self.ex.as_mut()),
+            ("div", self.div.as_mut()),
         ]
+    }
+    fn rate(&mut self, unit: Unit) -> &mut Nums {
+        match unit { Unit::Exalt => &mut self.ex, Unit::Divine => &mut self.div }.get_or_insert_default()
     }
     /// Every part there, so answers can be written into them.
     fn open(&mut self) {
@@ -197,6 +209,7 @@ pub struct Input<'a> {
     pub review: Review,
     /// Is a row's price doubtful by poe.ninja's own signs?
     pub doubt: &'a dyn Fn(&Row) -> bool,
+    pub rates: PerUnit,
 }
 #[derive(Debug, Default)]
 pub struct Output {
@@ -206,6 +219,29 @@ pub struct Output {
     pub soon: Vec<StepMove>,
 }
 
+/// The units this row's steps are set in, and what one costs now.
+fn with_rates(r: &Row, eff: &Eff, rates: PerUnit) -> [Option<(Unit, f64)>; 2] {
+    let units = if eff.c.starts_in.is_empty() { [None; 5] } else { eff.c.units_of(r.cat) };
+    [(Unit::Exalt, rates.exalt), (Unit::Divine, rates.divine)].map(|(u, p)| p.filter(|p| *p > 0.0 && p.is_finite() && units.contains(&Some(u))).map(|p| (u, p)))
+}
+
+/// The steps as they were when an exalt and a divine cost this much less: `by` times today's.
+fn eff_then<'a>(eff: &Eff<'a>, by: [f64; 2]) -> Eff<'a> {
+    let mut e = eff.clone();
+    for (k, l) in &eff.c.starts_in {
+        for (i, t) in l.iter().enumerate() {
+            let Some(t) = t else { continue };
+            let by = by[(t.unit == Unit::Divine) as usize];
+            match (k.as_str(), i) {
+                ("all", 0) => (e.line, e.est_line) = (e.line / by, e.est_line / by),
+                ("all", i) => e.from[i - 1] /= by,
+                _ => if let Some(r) = e.rulers.get_mut(k) { r[i] /= by },
+            }
+        }
+    }
+    e
+}
+
 /// Puts the held price on rows that must not move yet (holdSteps).
 pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
     let empty = League::default();
@@ -213,7 +249,7 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
     let prev = before.unwrap_or(&empty);
     let get = |m: &Option<Nums>, k: &str| m.as_ref().and_then(|m| m.get(k).copied());
     let asks = x.review != Review::Off;
-    let mut n = League { p: prev.p.clone(), h: Some(Nums::new()), ..League::default() };
+    let mut n = League { p: prev.p.clone(), h: Some(Nums::new()), ex: prev.ex.clone(), div: prev.div.clone(), ..League::default() };
     if asks {
         n.open();
     } else {
@@ -222,6 +258,7 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
     let mut out = Output::default();
     let mut seen: std::collections::HashSet<Str> = Default::default();
     let mut result = Vec::with_capacity(rows.len());
+    let mut that_day: Option<([f64; 2], Eff)> = None;
     for mut it in rows {
         if !holdable(&it) {
             result.push(it);
@@ -231,21 +268,59 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
         let key = hold_key(&it);
         let live = it.chaos / mult;
         seen.insert(key.clone());
+        // With a step set in exalts: what one cost when this price was kept, and costs now.
+        let rates = with_rates(&it, eff, x.rates);
+        let units = eff.c.units_of(it.cat);
+        for (i, unit) in [Unit::Exalt, Unit::Divine].into_iter().enumerate() {
+            if !units.contains(&Some(unit)) {
+                if let Unit::Exalt = unit { &mut n.ex } else { &mut n.div }.as_mut().map(|m| m.shift_remove(&key));
+            } else if let Some((_, now)) = rates[i] {
+                n.rate(unit).entry(key.clone()).or_insert(now);
+            }
+        }
+        let at_now = |n: &mut League| for (unit, now) in rates.iter().flatten() {
+            n.rate(*unit).insert(key.clone(), *now);
+        };
         let Some(was) = prev.p.get(&key).copied().filter(|w| *w > 0.0 && *w != live) else {
+            at_now(&mut n);
             n.p.insert(key, live);
             result.push(it);
             continue;
         };
         let doubt = big_jump(was, live) || (x.doubt)(&it);
         let stacks = |chaos: f64| eff.stacks(&Row { chaos: chaos * mult, ..it.clone() });
+        // A step set in exalts moves with the exalt's price, and what is worth just enough with it. Held at
+        // its old price it would be under a step that only followed the exalt.
+        // The step it had that day says which price keeps it there; one in chaos keeps its chaos.
         let one = |chaos: f64| one_step(&stacks(chaos));
+        let by = [(0, &prev.ex), (1, &prev.div)].map(|(i, prev)| rates[i].and_then(|(_, now)| Some(now / get(prev, &key)?)).unwrap_or(1.0));
+        let scale = if by == [1.0; 2] { 1.0 } else {
+            if !matches!(&that_day, Some((of, _)) if *of == by) { that_day = Some((by, eff_then(eff, by))); }
+            let then = &that_day.as_ref().unwrap().1;
+            let (had, now) = (one_step(&then.stacks(&Row { chaos: was * mult, ..it.clone() })) as usize, one(live) as usize);
+            let edge = if now > had { had } else { had.max(1) - 1 };
+            let by = match eff.c.units_of(it.cat)[edge] { Some(Unit::Exalt) => by[0], Some(Unit::Divine) => by[1], None => 1.0 };
+            // Only to keep it on its step: else a steady price would drift with the exalt, and its stacks with it.
+            // Never over a step in chaos on the way.
+            if (one(was) as usize != had || now != had) && one(was * by) as usize == had { by } else { 1.0 }
+        };
+        let was = was * scale;
+        let kept_at = |m: &Option<Nums>| get(m, &key).map(|v| v * scale);
+        if scale != 1.0 {
+            at_now(&mut n);
+            if !asks {
+                for (old, new) in [(&prev.k, &mut n.k), (&prev.kf, &mut n.kf)] {
+                    if let (Some(v), Some(new)) = (kept_at(old), new.as_mut()) { new.insert(key.clone(), v); }
+                }
+            }
+        }
         let (from, to) = (one(was), one(live));
         let row = |at: f64| (from != to).then(|| StepMove { key: key.clone(), name: it.name.clone(), cat: it.cat, was, live, from, to, at, doubt });
         if asks {
             let passes = x.review == Review::Drops && to > from && !doubt;
             if passes {
-                for (old, new) in [(&prev.k, &mut n.k), (&prev.kt, &mut n.kt), (&prev.kf, &mut n.kf)] {
-                    if let Some(v) = get(old, &key) {
+                for (old, new) in [(kept_at(&prev.k), &mut n.k), (get(&prev.kt, &key), &mut n.kt), (kept_at(&prev.kf), &mut n.kf)] {
+                    if let Some(v) = old {
                         new.as_mut().unwrap().insert(key.clone(), v);
                     }
                 }
@@ -258,8 +333,8 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
                 put(&mut n.h, 1.0);
                 let mut r = PriceReview { key: key.clone(), name: it.name.clone(), cat: it.cat, was, live, from, to, kept: false, kept_at: None, snoozed: None, doubt };
                 let mut held = Held { live, ..Held::default() };
-                let kept_from = get(&prev.kf, &key);
-                let kept = get(&prev.k, &key).filter(|k| one(*k) == to && kept_from.is_none_or(|f| one(f) == from));
+                let kept_from = kept_at(&prev.kf);
+                let kept = kept_at(&prev.k).filter(|k| one(*k) == to && kept_from.is_none_or(|f| one(f) == from));
                 if let Some(kept) = kept {
                     put(&mut n.k, kept);
                     r.kept = true;
@@ -290,6 +365,7 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
         }
         let mut moves = |out: &mut Output| {
             out.moved.extend(row(x.now));
+            at_now(&mut n);
             n.p.insert(key.clone(), live);
         };
         if !doubt && !big_drop(was, live) && (live >= was * JUMP || live * JUMP <= was) {
@@ -300,6 +376,7 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
         let old = stacks(was);
         if stacks(live) == old {
             let follow = live > was * (1.0 + UP) || live * (1.0 + DOWN) < was;
+            if follow { at_now(&mut n) }
             n.p.insert(key, if follow { live } else { was });
             result.push(it);
             continue;
@@ -331,6 +408,9 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
             unseen(from.as_ref().unwrap_or(&Nums::new()), to.as_mut().unwrap(), &|_| true);
         }
         unseen(prev.z.as_ref().unwrap_or(&Nums::new()), n.z.as_mut().unwrap(), &|until| until > x.now);
+    }
+    for m in [&mut n.ex, &mut n.div] {
+        *m = m.take().filter(|m| !m.is_empty());
     }
     let mut o = IndexMap::new();
     if let Some(h) = x.hold {
@@ -368,8 +448,8 @@ pub fn answer(hold: &StepHold, moves: &[(Str, f64)], how: Answer, now: f64) -> S
             "h" | "s" => how == Answer::Apply,
             _ => false,
         };
-        if clear {
-            m.unwrap().retain(|k, _| !keys.contains(k));
+        if let Some(m) = m.filter(|_| clear) {
+            m.retain(|k, _| !keys.contains(k));
         }
     }
     let put = |m: &mut Option<Nums>, k: &Str, v: f64| m.as_mut().unwrap().insert(k.clone(), v);
@@ -410,7 +490,7 @@ pub fn undo(hold: &StepHold, u: &Undo) -> Option<StepHold> {
     let mut next = hold.clone();
     next.now.open();
     for ((_, m), (_, was)) in next.now.parts().into_iter().zip(&u.was) {
-        let m = m.unwrap();
+        let Some(m) = m else { continue };
         m.retain(|k, _| !u.keys.contains(k));
         m.extend(was.iter().map(|(k, v)| (k.clone(), *v)));
     }

@@ -313,6 +313,8 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     const edge = step === 1 || league ? rgb : lum(ground) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
     Object.assign(out, { text: col(text), border: col(edge), background: col(ground) })
   }
+  // Every map's sound is 30% quieter, unless you set the step's yourself.
+  if (kindOf(cat) === 'maps' && own.sound === undefined && base.sound) out.sound = { ...base.sound, volume: Math.round(base.sound.volume * 0.7) }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
   if (card) Object.assign(out, { text: col(card.text), border: col(card.edge), background: col(card.bg) })
   // Tink's icon is red, in the category's shape; gold's orange.
