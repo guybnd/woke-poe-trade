@@ -1,0 +1,1 @@
+- Craft: the item shows what your currency removes, locks or changes before you use it, with chances, in both games. With an Omen of Whittling, that's the modifier it takes.
