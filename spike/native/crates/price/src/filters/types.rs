@@ -196,6 +196,9 @@ pub struct PickerFilter {
     pub picks: Vec<String>,
     pub must: Vec<String>,
     pub need: Option<u32>,
+    /// A copy with three, whichever they are; none where every copy has as many.
+    #[serde(default)]
+    pub three: Option<bool>,
     pub num: Option<(Option<f64>, Option<f64>)>,
     pub class: Option<String>,
     /// Picks left unticked: still on show, out of the search.

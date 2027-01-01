@@ -140,7 +140,7 @@ impl Panel {
         let body = if kind.is_short() { self.pick_chips(&f, cx) } else { self.pick_rows(&f, window, cx) };
         let head = div().flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).border_b_1().border_color(LINE)
             .child(tick("picker-on", on, kind.title()).tooltip(tip(format!("Search by the {} below. Off, the search leaves them out.", kind.title().to_lowercase())))
-                .on_click(cx.listener(|this, _, _, cx| this.change_picks(cx, |f, _| f.disabled = !f.disabled))))
+                .on_click(cx.listener(|this, _, _, cx| this.change_picks(cx, |f, _| f.turn(f.disabled)))))
             .children(self.class_chip(cx))
             .child(div().flex_1())
             .when(kind.max() > 1, |d| d.child(small().child(format!("{}/{}", f.picks.len(), kind.max()))));
@@ -223,14 +223,14 @@ impl Panel {
             let mods = f.kind.is_mods();
             if mods { f.wake() }
             f.toggle(key, |k| p.option(k)?.group.clone());
-            if mods { f.settle() }
+            if mods { f.settle() } else { f.rest() }
         });
     }
 
     // ---- a long one ----
 
     /// In the search or out of it; it stays in the list either way.
-    pub(crate) fn tick_pick(&mut self, key: &str, cx: &mut Context<Self>) { self.change_picks(cx, |f, _| if f.kind.is_mods() { f.click(key) } else { f.tick(key) }) }
+    pub(crate) fn tick_pick(&mut self, key: &str, cx: &mut Context<Self>) { self.change_picks(cx, |f, _| if f.kind.is_mods() { f.click(key) } else { f.tick(key); f.rest() }) }
     /// A pick, and the number one of its lines rolls.
     pub(crate) fn pick_line(&self, pick: usize, line: usize) -> Option<(String, LineNumber)> {
         let key = self.picker()?.picks.get(pick)?;
@@ -238,7 +238,7 @@ impl Panel {
     }
 
     fn pick_rows(&mut self, f: &PickerFilter, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut out: Vec<AnyElement> = Vec::new();
+        let mut out: Vec<AnyElement> = f.three.map(|on| self.three_row(f.kind, on, cx)).into_iter().collect();
         for (i, k) in f.picks.iter().enumerate() {
             let o = self.picking.option(k).cloned();
             let (must, on) = (f.must.contains(k), f.is_ticked(k));
@@ -263,6 +263,13 @@ impl Panel {
         }
         out.push(self.add_pick(f, ACCENT, window, cx));
         out
+    }
+
+    /// Any copy with three of them, whichever they are.
+    fn three_row(&self, kind: PickerKind, on: bool, cx: &mut Context<Self>) -> AnyElement {
+        div().placed("three").debug_selector(|| "three".into()).flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.)).cursor_pointer()
+            .child(tick_box(on, px(13.))).child(div().text_color(ACCENT).when(!on, |d| d.opacity(0.5)).child(kind.three_words()))
+            .on_click(cx.listener(|this, _, _, cx| this.change_picks(cx, |f, _| f.toggle_three()))).into_any_element()
     }
 
     // ---- whole mods, as the item's other lines ----
@@ -350,6 +357,8 @@ impl Panel {
         let field = self.pick_field(f.kind, window, cx);
         let bar = |d: AnyElement| div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.)).child(icon('\u{2b}', px(10.)).text_color(DIM)).child(d);
         if f.is_full() && f.kind.max() > 1 {
+            // The box's head says so already.
+            if !f.kind.is_mods() { return div().into_any_element() }
             return bar(div().flex_1().h(look::tall(22.)).border_b_1().border_color(LINE).text_color(DIM).opacity(0.7).child(format!("{0} of {0} selected", f.kind.max())).into_any_element()).into_any_element();
         }
         let open = self.is_pick_list_open(f, window, cx);

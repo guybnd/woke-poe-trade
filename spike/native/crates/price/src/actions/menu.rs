@@ -1,6 +1,6 @@
 //! The right-click menu of a row or of an added mod: its lines, and what each does.
 
-use super::{Panel, can_exclude, lookups};
+use super::{Panel, can_exclude, turn_lookups};
 use crate::add;
 use crate::filters::types::*;
 use std::borrow::Cow;
@@ -72,7 +72,7 @@ impl Panel<'_> {
         match action {
             Action::SearchOnly => {
                 self.stats.iter_mut().for_each(|s| s.head_mut().disabled = true);
-                lookups(self.filters).for_each(|off| *off = true);
+                turn_lookups(self.filters, false);
                 for (i, m) in self.filters.added_mods.iter_mut().enumerate() { m.disabled = i != at }
             }
             Action::Exclude => add::toggle_not(self.filters, at),

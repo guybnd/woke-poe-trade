@@ -59,6 +59,15 @@ impl PickerKind {
     pub fn takes_count(self) -> bool {
         self.max() > 1 && !self.is_mods()
     }
+    /// Copies come with two or three of them: the trade site's count that tells these apart.
+    pub fn three_id(self, poe2: bool) -> Option<&'static str> {
+        match self {
+            PickerKind::Pale => Some("pseudo.pseudo_number_of_affix_mods"),
+            // Its notables are enchants there.
+            PickerKind::Megalo if poe2 => Some("pseudo.pseudo_number_of_enchant_mods"),
+            _ => None,
+        }
+    }
     /// Its picks are whole mods of the game's, drawn as the item's other mods are.
     pub fn is_mods(self) -> bool {
         matches!(self, PickerKind::Grip | PickerKind::Lich | PickerKind::Cane)
@@ -205,15 +214,19 @@ fn open_picker(item: &ParsedItem, kind: PickerKind, poe2: bool) -> PickerFilter 
         let mut stats = item.new_mods.iter().flat_map(|m| &m.stats);
         stats.find(|s| s.stat.ref_ == PRISM_REF)?.roll.as_ref().map(|r| r.value)
     };
+    // One with three costs several times one with two, and hardly any other has the same three:
+    // it starts as any with three, its own there to select.
+    let three = kind == PickerKind::Pale && picks.len() == 3;
     PickerFilter {
         kind,
+        three: kind.three_id(poe2).map(|_| three),
+        off: if three { picks.clone() } else { Vec::new() },
         must: if megalo { picks.clone() } else { Vec::new() },
         picks,
         // A PoE 2 Megalomaniac can come with only two notables: more to pick from don't ask for a third.
         need: if kind.counts() { Some(1) } else { (megalo && poe2).then_some(own) },
         num: (kind == PickerKind::Prism).then(|| (prism_level(), None)),
         class: None,
-        off: Vec::new(),
         ranges: Vec::new(),
         disabled: false,
     }

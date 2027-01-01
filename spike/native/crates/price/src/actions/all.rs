@@ -1,6 +1,6 @@
 //! The box over the list that ticks and unticks every row.
 
-use super::{Panel, lookups, lookups_of};
+use super::{Panel, lookups_of, turn_lookups};
 use crate::filters::types::*;
 use crate::look::order::{is_empty_row, is_header_box};
 use std::collections::HashMap;
@@ -40,7 +40,7 @@ impl Panel<'_> {
         if self.clear_all() { return }
         let saved = self.edits.cleared.remove(self.preset);
         if self.edits.cleared_lookup || saved.is_none() {
-            lookups(self.filters).for_each(|off| *off = false);
+            turn_lookups(self.filters, true);
         }
         // Not cleared by the box: all the belt has, like the other rows on show.
         if !self.edits.cleared_lookup && saved.is_none() && let Some(m) = &mut self.filters.mageblood { m.pick_own() }
@@ -62,7 +62,7 @@ impl Panel<'_> {
         let lookup_on = lookups_of(self.filters).any(|on| on);
         if on.is_empty() && !lookup_on { return false }
         self.stats.iter_mut().map(FilterOrGroup::head_mut).filter(|h| on.contains(&h.id)).for_each(|h| h.disabled = true);
-        lookups(self.filters).for_each(|off| *off = true);
+        turn_lookups(self.filters, false);
         self.edits.cleared.insert(self.preset, on);
         self.edits.cleared_lookup = lookup_on;
         true
@@ -101,7 +101,7 @@ impl Panel<'_> {
     }
     /// Only these on. Their numbers stay as they are.
     pub fn tick_only(&mut self, on: &[RowId]) {
-        if self.edits.cleared.remove(self.preset).is_some() && std::mem::take(&mut self.edits.cleared_lookup) { lookups(self.filters).for_each(|off| *off = false) }
+        if self.edits.cleared.remove(self.preset).is_some() && std::mem::take(&mut self.edits.cleared_lookup) { turn_lookups(self.filters, true) }
         for s in self.stats.iter_mut().filter(|s| !is_row(s, is_header_box)) {
             let to = !on.contains(&s.head().id);
             s.head_mut().disabled = to;

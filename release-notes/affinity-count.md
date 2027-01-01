@@ -1,0 +1,1 @@
+- **Price check (PoE 2):** "3 Affinities" on Pale Sovereign's Demand and "3 Notables" on Megalomaniac find any copy with three. A Pale Sovereign's Demand with three starts with only that selected.

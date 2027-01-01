@@ -159,6 +159,8 @@ mod tests {
                 if item.is_unidentified && item.rarity == Some(woke_core::parser::item::ItemRarity::Unique) {
                     for r in made.presets.iter_mut().flat_map(|p| &mut p.stats).map(|s| s.head_mut()).filter(|r| r.is_kind(woke_core::parser::modifiers::ModifierType::Implicit)) { r.disabled = false }
                 }
+                // Three Affinities were all asked by name there.
+                for k in made.presets.iter_mut().filter_map(|p| p.filters.picker.as_mut()).filter(|k| k.three == Some(true)) { k.three = Some(false); k.off.clear() }
                 for today in g["names"].as_array().expect("names") {
                     let Some(p) = made.presets.iter().find(|p| p.id == today[0]) else { other.push(line); continue };
                     let mine = woke_price::trade::search_request(&data, &p.filters, &p.stats).map(|r| log_key("Standard", &r)).unwrap_or_default();

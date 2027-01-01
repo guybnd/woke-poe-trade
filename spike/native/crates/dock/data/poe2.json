@@ -697,6 +697,18 @@
  },
  "news": [
   {
+   "id": "affinity-count",
+   "since": "2.0.11",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: 3 Affinities on Pale Sovereign's Demand, 3 Notables on Megalomaniac",
+   "show": false
+  },
+  {
    "id": "poe2-boss-map-alt-q",
    "since": "2.0.11",
    "games": [
@@ -1702,15 +1714,15 @@
   }
  ],
  "toolIcons": {
-  "woke-runeshape-scan": {
-   "name": "",
-   "art": "/images/runeshape/power.png",
-   "fa": "fa-gem"
-  },
   "price-check": {
    "name": "",
    "art": null,
    "fa": "fa-window-maximize"
+  },
+  "woke-runeshape-scan": {
+   "name": "",
+   "art": "/images/runeshape/power.png",
+   "fa": "fa-gem"
   },
   "woke-craft": {
    "name": "",
