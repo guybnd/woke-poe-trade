@@ -300,8 +300,9 @@ pub fn hold(rows: Vec<Row>, eff: &Eff, x: &Input) -> (Vec<Row>, Output) {
             let (had, now) = (one_step(&then.stacks(&Row { chaos: was * mult, ..it.clone() })) as usize, one(live) as usize);
             let edge = if now > had { had } else { had.max(1) - 1 };
             let by = match eff.c.units_of(it.cat)[edge] { Some(Unit::Exalt) => by[0], Some(Unit::Divine) => by[1], None => 1.0 };
+            // Only to keep it on its step: else a steady price would drift with the exalt, and its stacks with it.
             // Never over a step in chaos on the way.
-            if one(was * by) as usize == had { by } else { 1.0 }
+            if (one(was) as usize != had || now != had) && one(was * by) as usize == had { by } else { 1.0 }
         };
         let was = was * scale;
         let kept_at = |m: &Option<Nums>| get(m, &key).map(|v| v * scale);

@@ -1130,3 +1130,21 @@ fn an_answer_outlasts_the_exalts_price(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// A price in chaos that only wobbles, between a step in exalts and one in chaos: its stacks keep their steps too.
+#[gpui::test]
+fn a_wobbling_item_keeps_its_stacks(cx: &mut TestAppContext) {
+    const ORB: &str = "Orb of Annulment";
+    let at = |exalt: f64, chaos: f64| { let m = prices(exalt, 20.); let mut s = (*m.prices.clone().unwrap()).clone(); s.two.item.insert(ORB.into(), chaos); Market { prices: Some(Arc::new(s)), ..m } };
+    let mut r = Run::new(Game::Poe2, true, cx);
+    r.act(|f, cx| f.set_market(at(0.05, 0.45), cx));
+    r.act(|f, cx| { f.edit_currency(cx, |c| c.on = true); f.ruler_do(PAGE, Do::Start(1, 0.25), cx) });
+    for (exalt, chaos) in [(0.05, 0.452), (0.06, 0.452), (0.07, 0.451), (0.04, 0.452)] {
+        r.act(|f, cx| f.set_market(at(exalt, chaos), cx));
+        r.filter.read_with(&r.cx, |f, _| {
+            let b = f.built.clone().unwrap();
+            let (eff, row) = (f.eff().unwrap(), b.rows.iter().find(|r| r.name == ORB).unwrap());
+            assert_eq!([1., 2., 5.].map(|n| eff.step_of(row, n)), [2, 2, 3], "{exalt}: {}", row.chaos);
+        });
+    }
+}
