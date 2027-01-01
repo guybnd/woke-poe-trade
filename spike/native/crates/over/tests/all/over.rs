@@ -214,10 +214,10 @@ fn expeditions_keys_and_clicks() {
     d.expedition(json!({ "type": "clear" }));
     d.key("woke-runeshape-carry:9");
     let say = |text: &str, undo| OverEvent::Say { text: text.into(), undo };
-    assert_eq!((d.carried(), d.said()), (json!(["moon"]), vec![OverEvent::Shows(false), OverEvent::Settings, say("Moon Rune: taking to the next Remnant", false)]));
+    assert_eq!((d.carried(), d.said()), (json!(["moon"]), vec![OverEvent::Shows(false), OverEvent::Settings, say("Moon Rune: carried", false)]));
     // Cleared, and back.
     d.key("woke-runeshape-reset:9");
-    assert_eq!((d.carried(), d.said()), (json!([]), vec![OverEvent::Settings, say("Taking to the next Remnant: list cleared", true)]));
+    assert_eq!((d.carried(), d.said()), (json!([]), vec![OverEvent::Settings, say("Carried Runes cleared", true)]));
     d.key("woke-runeshape-reset:9");
     assert_eq!(d.said(), []);
     let o = d.over.clone();

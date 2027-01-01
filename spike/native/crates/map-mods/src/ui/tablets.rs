@@ -157,7 +157,7 @@ impl MapModsWindow {
         let trimmed = s.dropped.contains(&key);
         let mut t = tablet_tip(m);
         t.notes.push(match s.token(&key) { Some(x) => format!("Searched as \"{x}\""), None if trimmed => "Left out to fit the search".into(), None => "Not in the search".into() });
-        t.notes.extend(["[[Click]] Search only the ticked ones".into(), "[[Shift + Click]] All up to here".into()]);
+        t.notes.extend(["[[Click]] Search only the selected ones".into(), "[[Shift + Click]] All up to here".into()]);
         let press = key.clone();
         let words: SharedString = line.clone().into();
         div().placed(SharedString::from(format!("tablet-{key}"))).relative().flex().w_full().items_center().gap(px(8.)).min_h(px(27.)).px(px(PAD)).py(px(2.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach_row()
@@ -176,7 +176,7 @@ impl MapModsWindow {
             let words = if i == 0 { m.rolls.first().map_or("chance".into(), |x| format!("{}-{}%", x.0, x.1)) } else { "+1".into() };
             let mut t = tablet_tip(m);
             if let Some(x) = s.token(&key) { t.notes.push(format!("Searched as \"{x}\"")) }
-            t.notes.push("[[Click]] Search only the ticked ones".into());
+            t.notes.push("[[Click]] Search only the selected ones".into());
             let press = key.clone();
             div().placed(SharedString::from(format!("tablet-{key}"))).flex().flex_none().items_center().gap(px(5.)).min_w(woke_ui::look::wide(if i == 0 { 112. } else { 76. })).body(XS).line_height(px(17.)).whitespace_nowrap().cursor_pointer().reach()
                 .text_color(if picked || now != Level::None { FG } else { DIM }).hover(|s| s.text_color(GOLD_HI)).child(self.tick(&key)).child(self.level_chip(&key, now, cx)).child(words)

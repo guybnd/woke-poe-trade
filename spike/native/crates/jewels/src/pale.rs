@@ -71,7 +71,7 @@ pub fn query(picks: &[(Tier, String)], any: Option<usize>, max_div: Option<f64>)
 }
 /// "Jewels with Crushing or Subdual (Moderate) and Assault (Greater)."
 pub fn summary(picks: &[(Tier, &str)], any: Option<usize>) -> String {
-    if picks.is_empty() { return "Tick at least one Affinity to search.".into() }
+    if picks.is_empty() { return "Select at least one Affinity to search.".into() }
     if let Some(need) = any { return format!("Jewels with at least {} of these {} Affinities.", need.min(picks.len()).clamp(1, 3), picks.len()) }
     let parts: Vec<String> = TIERS.iter().map(|t| (t, picks.iter().filter(|p| p.0 == *t).map(|p| p.1).collect::<Vec<_>>())).filter(|p| !p.1.is_empty()).map(|(t, n)| format!("{} ({})", n.join(" or "), t.word())).collect();
     format!("Jewels with {}.", parts.join(" and "))

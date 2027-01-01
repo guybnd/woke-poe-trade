@@ -59,7 +59,7 @@ impl Tabs {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind { All, Special, Plain, Ticked }
-impl Kind { pub const ALL: [(Kind, &str); 4] = [(Kind::All, "All tabs"), (Kind::Special, "Special tabs"), (Kind::Plain, "Normal & quad"), (Kind::Ticked, "Ticked")]; }
+impl Kind { pub const ALL: [(Kind, &str); 4] = [(Kind::All, "All tabs"), (Kind::Special, "Special tabs"), (Kind::Plain, "Normal & quad"), (Kind::Ticked, "Selected")]; }
 /// "QuadStash" as "Quad", "DivinationCardStash" as "Divination Card".
 pub fn kind_label(kind: &str) -> String {
     let (short, mut out, mut low) = (kind.strip_suffix("Stash").unwrap_or(kind), String::new(), false);

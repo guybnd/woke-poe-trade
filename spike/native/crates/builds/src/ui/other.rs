@@ -34,7 +34,7 @@ impl BuildsWindow {
     // ---- the loot filter ----
 
     pub(super) fn rules(&mut self, s: &Shown, o: &Open, l: &Loadout, used: bool, cx: &mut Context<Self>) -> AnyElement {
-        let Some(r) = &s.others.filter else { return empty_with(Some(sign('\u{f0b0}')), "Add the Loot filter editor to put rules for this build into your loot filter.", vec![]).into_any_element() };
+        let Some(r) = &s.others.filter else { return empty_with(Some(sign('\u{f0b0}')), "Needs the Loot filter editor", vec![]).into_any_element() };
         let from = (!used).then(|| div().placed("rules-from").text_color(DIM).child(format!("· from {}", s.active().map_or("no build", name_of))).tooltip(tip(Self::use_hint(s, used))));
         let head = caps_row().child("Loot filter rules").children(from).child(info("rules-info", "Rules from the build in use go at the top of your saved filter copy. Save in the loot filter editor to write them."))
             .children(r.hotkey.as_ref().map(|k| div().id("rules-key").ml_auto().child(keys(k)).tooltip(tip("Opens the loot filter editor, where Save writes them"))));
@@ -124,7 +124,7 @@ impl BuildsWindow {
     // ---- trade searches ----
 
     pub(super) fn trades(&mut self, s: &Shown, o: &Open, b: &Build, cx: &mut Context<Self>) -> AnyElement {
-        let Some(kept) = &s.others.searches else { return empty_with(Some(sign('\u{f002}')), "Add the Trade searches window to keep this build's searches here.", vec![]).into_any_element() };
+        let Some(kept) = &s.others.searches else { return empty_with(Some(sign('\u{f002}')), "Needs the Trade searches window", vec![]).into_any_element() };
         let all = folders(kept);
         let folder = Some(paths::clean(s.mine()["tradeFolders"][&o.rel].as_str().unwrap_or(""))).filter(|f| all.contains(f));
         let mut picks: Vec<(String, SharedString)> = vec![(String::new(), "No folder".into())];
@@ -135,10 +135,10 @@ impl BuildsWindow {
         let Some(folder) = folder else {
             let (rel, name) = (o.rel.clone(), b.e.name.clone());
             let make = button("new-trades").child(format!("New folder \"{name}\"")).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::NewTrades(rel.clone(), name.clone()))));
-            return out.child(empty_with(Some(sign('\u{f0c1}')), "Pick a saved-searches folder for this build, or make one named after it.", vec![make.into_any_element()])).into_any_element()
+            return out.child(empty_with(Some(sign('\u{f0c1}')), "No search folder for this build", vec![make.into_any_element()])).into_any_element()
         };
         let found = searches_in(kept, &folder);
-        if found.is_empty() { return out.child(empty_with(Some(sign('\u{f07c}')), format!("No searches in {folder} or its folders yet. Save one from the price check into this folder."), vec![])).into_any_element() }
+        if found.is_empty() { return out.child(empty_with(Some(sign('\u{f07c}')), format!("No searches in {folder} yet"), vec![])).into_any_element() }
         out.children(found.into_iter().enumerate().filter_map(|(i, (id, sub))| {
             let x = kept.get(id)?;
             let name: SharedString = if x.name.is_empty() { "Untitled search".into() } else { x.name.clone().into() };

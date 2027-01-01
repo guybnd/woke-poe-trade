@@ -69,7 +69,7 @@ impl Render for Card {
             .child(div().flex().items_center().gap(px(9.)).mb(px(5.)).child(div().label(px(16.)).line_height(px(22.)).text_color(c(0xfff3d6)).child(self.title.clone())).child(badge(percent, Some((self.orb, d.stuck.is_none()))))
                 .children(note.map(|(words, ink)| div().num(px(12.5)).text_color(ink).when(d.stuck.is_none(), |d| d.semibold()).child(words))))
             .child(div().flex().flex_wrap().gap_x(px(4.)).num(px(13.)).line_height(px(18.)).text_color(PLAIN).child("Depending on the rolls, these mods give from").child(bold(d.least)).child("to").child(div().flex().child(bold(d.most)).child(if d.below_20 { " at 20% quality." } else { "." })))
-            .child(part("If only this mod was a high roll").children(mods))
+            .child(part("One High Roll").children(mods))
             .child(part("").child(line(said("Perfect roll"), self.adds(d.most - d.now))))
             .children(d.quality.map(|[now, most]| part("At 30% quality").child(line(said("With these rolls"), self.number(now))).child(line(said("Perfect roll"), self.number(most)))))
             .children(d.base.as_ref().map(|b| part("").child(line(

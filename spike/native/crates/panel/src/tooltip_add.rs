@@ -353,7 +353,7 @@ impl Panel {
                 .on_click(cx.listener(move |this, _, _, cx| { let on = this.tooltip.finder.as_ref().is_some_and(|f| f.ask.kind == k); this.to_kind(k.filter(|_| !on), cx) }))
         })));
         let bad = self.map_tip().filter(|t| self.keeps() && t.unwanted.1 > 0).map(|t| div().flex().child(button("tip-rated-bad", false).num(px(11.5)).line_height(px(16.)).px(px(6.)).py(px(0.)).flex().items_center().gap(px(5.))
-            .child(icon('\u{f54c}', px(9.)).text_color(c(0xe0675a))).child(format!("Leave out the {} I rated Bad", t.unwanted.1)).on_click(cx.listener(|this, _, _, cx| this.leave_bad_out(cx)))));
+            .child(icon('\u{f54c}', px(9.)).text_color(c(0xe0675a))).child(format!("Exclude {} Bad Mods", t.unwanted.1)).on_click(cx.listener(|this, _, _, cx| this.leave_bad_out(cx)))));
         let head = div().flex().flex_col().gap(px(6.)).p(px(8.)).pb(px(7.)).border_b_1().border_color(c(0x2c241a))
             .child(well(true).h(px(25.)).num(px(12.5)).child(field)).children(chips).children(bad);
         let is_group = group != groups[0].id;
@@ -381,7 +381,7 @@ impl Panel {
             lines.push(heading(&s.head, i == 0));
             for r in &s.rows { lines.push(self.found_line(at, r, group, sel == Some(at), s.head.starts_with("Not usually"), map, cx)); at += 1 }
         }
-        if lines.is_empty() && list.is_some() { lines.push(heading("No mod with those words", true)) }
+        if lines.is_empty() && list.is_some() { lines.push(heading("No mods found", true)) }
         let body = div().flex().h(px(tall)).child(rail.h_full()).child(div().relative().flex_1().min_w_0().h_full().overflow_hidden()
             .child(div().marked("tip-mods").size_full().overflow_y_scroll().track_scroll(&rows).children(lines)
                 // Room to keep the rows where they are at the list's end.
@@ -551,7 +551,7 @@ impl Panel {
                 .tooltip(tip("Add mods to this group")).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.aim_at(id, w, cx); if this.tooltip.pop != Some(Pop::Add) { this.open_adding(id, w, cx) } })).into_any_element())];
         if add::is_weighted(g.kind) && !self.is_signed_in() {
-            tags.push((12., div().marked(("tip-key", id as usize)).text_color(c(0xa8884f)).child(icon('\u{f084}', px(10.))).tooltip(tip("Weighted sums only search while you are signed in to pathofexile.com in Woke (Net worth settings, Stash reader).")).into_any_element()));
+            tags.push((12., div().marked(("tip-key", id as usize)).text_color(c(0xa8884f)).child(icon('\u{f084}', px(10.))).tooltip(tip("Needs a pathofexile.com sign-in: Net worth settings, Stash reader")).into_any_element()));
         }
         let words = match g.kind {
             _ if n == 0 => "Empty: pick its mods".to_owned(),

@@ -134,7 +134,7 @@ impl Rules {
             let act = |f: fn(&mut Rules, f64, &mut Context<Rules>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |this, cx| f(this, id, cx))) };
             menu(&pop, vec![
                 item(if is_on { "Switch off" } else { "Switch on" }, act(|this, id, cx| this.change(id, cx, |r| r.on = !r.on))).sign(if is_on { '\u{f204}' } else { '\u{f205}' }).into(),
-                item("Move up (wins over the ones below)", act(|this, id, cx| this.shift(id, -1, cx))).sign('\u{f062}').into(),
+                item("Move up", act(|this, id, cx| this.shift(id, -1, cx))).sign('\u{f062}').into(),
                 item("Move down", act(|this, id, cx| this.shift(id, 1, cx))).sign('\u{f063}').into(),
                 item("Duplicate", act(|this, id, cx| this.copy(id, cx))).sign('\u{f24d}').into(),
                 Entry::Line,
@@ -167,7 +167,7 @@ impl Rules {
         div().placed("rules").flex_1().min_w_0().h_full().overflow_y_scroll().p(px(8.)).flex().flex_col().gap(px(4.))
             .child(div().flex().flex_none().items_center().gap(px(8.)).pb(px(4.)).child(div().label(LG).text_color(FG).child("Your rules")).child(div().flex_1())
                 .child(ghost("new").child(icon('\u{f067}', XS)).child("New rule").tooltip(tip("Make a rule from any conditions, ahead of everything else")).on_click(cx.listener(|this, _, _, cx| this.add(cx)))))
-            .when(none, |d| d.child(empty("No rules of your own yet. Make one to show, hide or restyle anything by its conditions.")))
+            .when(none, |d| d.child(empty("No rules yet")))
             .children(rows)
     }
 
@@ -274,7 +274,7 @@ fn base_of(r: &OwnRule) -> Option<Str> { r.conditions.iter().find(|c| c.key == "
 impl Render for Rules {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let picked = self.p.filter.read(cx).cfg.rules.iter().find(|r| Some(r.id) == self.picked).cloned();
-        let side = match picked { Some(r) => self.builder(&r, window, cx), None => empty("Pick a rule to change it, or make a new one.").into_any_element() };
+        let side = match picked { Some(r) => self.builder(&r, window, cx), None => empty("No rule selected").into_any_element() };
         div().flex().size_full().min_h_0().child(self.list(cx))
             .child(div().placed("builder").w(px(384.)).flex_none().h_full().overflow_y_scroll().border_l_1().border_color(LINE).p(px(10.)).flex().flex_col().child(side))
     }

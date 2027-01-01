@@ -97,7 +97,7 @@ impl Render for SolverWindow {
         div().flex().flex_col().flex_1().min_h_0()
             .children(s.message.as_ref().map(|m| trouble(m, false)).or_else(|| s.problem.as_ref().map(|p| trouble(p, true))))
             .child(div().flex().flex_none().gap(px(8.)).px(PAD).pt(px(8.)).pb(px(2.)).child(self.tile(read, cx)).child(self.tile(watch, cx)))
-            .child(head("Taking to the next Remnant").children((!s.carried.is_empty()).then(|| count(s.carried.len()))).child(div().flex_1())
+            .child(head("Carried Runes").children((!s.carried.is_empty()).then(|| count(s.carried.len()))).child(div().flex_1())
                 .children((!s.carried.is_empty()).then(|| icon_button("clear", '\u{f01e}', match &s.clear_key { Some(k) => format!("Clear the list\n[[{k}]]"), None => "Clear the list".into() })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.of.act(Do::Clear);
@@ -112,9 +112,9 @@ impl Render for SolverWindow {
                 .child(div().placed("add").flex().flex_none().h(woke_ui::look::tall(34.)).min_w(woke_ui::look::tall(34.)).items_center().justify_center().px(px(4.)).border_1().border_dashed().border_color(FRAME).rounded(px(2.)).child(add).tooltip(tip(how))))
             .child(div().flex().flex_none().px(PAD).pb(px(8.)).child({
                 let of = self.of.clone();
-                toggle("bar-names", s.names, "Names on the bar in game", on(move |is: bool, _, _| of.act(Do::Names(is)))).tooltip(tip("In the map you took them in, your runes stand in a row above the toolbar. On: with their names, off: only their pictures"))
+                toggle("bar-names", s.names, "Rune Names in Game", on(move |is: bool, _, _| of.act(Do::Names(is)))).tooltip(tip("In the map you took them in, your runes stand in a row above the toolbar. On: with their names, off: only their pictures"))
             }))
-            .when(!s.unnamed.is_empty(), |d| d.child(head("Name these once (the reward beside them can't be read)")).child(div().flex().flex_col().flex_none().pb(px(6.)).children(s.unnamed.iter().enumerate().map(|(i, u)| self.unnamed(i, u)))))
+            .when(!s.unnamed.is_empty(), |d| d.child(head("Unknown Runes")).child(div().flex().flex_col().flex_none().pb(px(6.)).children(s.unnamed.iter().enumerate().map(|(i, u)| self.unnamed(i, u)))))
     }
 }
-pub(super) const CLEARED: &str = "Taking to the next Remnant: list cleared";
+pub(super) const CLEARED: &str = "Carried Runes: list cleared";

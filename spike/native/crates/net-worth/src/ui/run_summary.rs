@@ -23,7 +23,7 @@ use woke_ui::widgets::{picture, tip};
 
 /// A map this many times over the middle one is a slow one.
 const SLOW: f64 = 1.8;
-const DROPS_HELP: &str = "What came into the tabs you track, by value.\n- **Currency** shows too, but its count also holds what you traded and sold.\n- **Plain maps and fragments** are left out: they count as restocks (Spent and kept). Special maps (Nightmare, Valdo...) show.\n- **Map tab**: a ticked one's special maps are read; its tier maps and the unique tab aren't.";
+const DROPS_HELP: &str = "What came into the tabs you track, by value.\n- **Currency** shows too, but its count also holds what you traded and sold.\n- **Plain maps and fragments** are left out: they count as restocks (Spent and kept). Special maps (Nightmare, Valdo...) show.\n- **Map tab**: a selected one's special maps are read; its tier maps and the unique tab aren't.";
 const GAP: f32 = 8.;
 
 fn panel(id: &'static str, title: impl Into<SharedString>, more: Option<AnyElement>, right: Option<String>) -> Stateful<Div> {

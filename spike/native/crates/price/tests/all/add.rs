@@ -19,7 +19,7 @@ impl Set {
         Set { index, pools: poe2.then(|| Pools::load(&files).unwrap()), blood: poe2.then(|| Blood::load(&files).unwrap()), data }
     }
     fn gear(&self, item: &ParsedItem) -> Gear { Gear::new(&self.data, item, self.pools.as_ref(), self.blood.as_ref().map(|b| (b, &self.index))) }
-    /// Text, kind, and whether it is under "Not usually on this item".
+    /// Text, kind, and whether it is under "Unusual on this item".
     fn list(&self, item: &ParsedItem, q: &str, only: Option<AddedModKind>) -> Vec<(String, AddedModKind, bool)> {
         self.index.search(q, only, &self.gear(item), &[]).iter().map(|h| (self.index.entry(h).stat_ref.clone(), h.kind, h.unusual)).collect()
     }

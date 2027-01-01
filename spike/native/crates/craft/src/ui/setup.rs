@@ -253,7 +253,7 @@ pub fn scratch(this: &mut CraftWindow, st: &State, bases: &Bases, w: &mut Window
         Some(b) => div().placed("scratch-card").flex().flex_none().flex_col().self_start().gap(px(4.)).min_w(px(256.)).max_w(px(384.)).p(px(8.)).border_1().border_color(FRAME).rounded(px(3.)).bg(ca(0, 0.4))
             .child(div().flex().items_center().gap(px(8.)).child(pic(&b.name, 44., '\u{f3ed}')).child(div().flex().flex_col().min_w_0().child(name_of("scratch-name", &b.name).label(LG).text_color(NORMAL)).child(small(format!("{} · item level {now}", b.class)))))
             .when(!b.props.is_empty(), |d| d.child(part().children(b.props.clone()))).when(!b.implicits.is_empty(), |d| d.child(part().text_color(MAGIC).children(b.implicits.clone()))).child(div().body(XS).text_color(FAINT).child("Normal · no mods yet")).into_any_element(),
-        None => div().flex().flex_none().items_center().justify_center().min_h(px(96.)).border_1().border_dashed().border_color(LINE).rounded(px(3.)).body(MD).text_color(FAINT).child("Pick a type and a base").into_any_element(),
+        None => div().flex().flex_none().items_center().justify_center().min_h(px(96.)).border_1().border_dashed().border_color(LINE).rounded(px(3.)).body(MD).text_color(FAINT).child("No base selected").into_any_element(),
     };
     div().flex().flex_col().gap(px(8.)).p(px(8.))
         .child(div().flex().flex_wrap().items_center().gap(px(4.)).body(SM).text_color(DIM).children(st.why.clone().map(|t| div().text_color(DOWN).child(t))).map(|d| match &st.hotkey { Some(k) => d.child("Hover an item in game and press").child(keys(k)).child(", or start from a base:"), None => d.child("Start from a base:") }))

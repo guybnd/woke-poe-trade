@@ -584,7 +584,7 @@ impl Panel {
         let blank = self.is_blank();
         // Listings found without a rare's mods say nothing about its price.
         let judged = if blank { insight::build(&[], |_| 1, &worth, now) } else { found.clone() };
-        let warnings = if blank { vec!["No mods are ticked, so these listings can’t price this rare. Tick the mods that matter, then search.".into()] } else { judged.signals.iter().filter(|s| s.kind != insight::SignalKind::Old).map(|s| s.text.clone()).collect() };
+        let warnings = if blank { vec!["No mods are selected, so these listings can’t price this rare. Select the mods that matter, then search.".into()] } else { judged.signals.iter().filter(|s| s.kind != insight::SignalKind::Old).map(|s| s.text.clone()).collect() };
         let mut table = Table {
             // By all of them, so that nothing moves aside when a seller's open.
             any_yours: listings.iter().any(|g| worth.your_unit(g.listing.price_amount, &g.listing.price_currency).is_some()), counts,

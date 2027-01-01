@@ -19,7 +19,7 @@ pub enum Action {
 pub enum MenuItem {
     Heading(&'static str),
     Entry(Entry),
-    /// "Next price checks, tick this mod": Auto, Always, Never. The player's
+    /// "Auto Select This Mod": Auto, Always, Never. The player's
     /// choices are the window's to keep.
     TickPref,
 }
@@ -38,7 +38,7 @@ impl Panel<'_> {
         let line = |label, action, keys, checked| MenuItem::Entry(Entry { label: Cow::Borrowed(label), action, keys, checked });
         let mut out = vec![line("Search only this", Action::SearchOnly, "Ctrl + Click", false)];
         if can_exclude(f) { out.push(line("Leave it out", Action::Exclude, "Alt + Click", f.not)) }
-        if !f.not { out.extend([MenuItem::Heading("Next price checks, tick this mod"), MenuItem::TickPref]) }
+        if !f.not { out.extend([MenuItem::Heading("Auto Select This Mod"), MenuItem::TickPref]) }
         out
     }
 

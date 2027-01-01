@@ -156,7 +156,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         line(div()).child(since("Synced", "Not synced yet").id("source").tooltip(tip("Reprices show on the next hourly sync, new notes within a day. Listed days are rough")))
     } else {
         let f = ui.clone();
-        line(div()).justify_between().gap(px(12.)).child(toggle("listed-auto", s.set["listedAuto"] != false, "Auto-refresh in hideout · every 30 min", on(move |on: bool, _: &mut Window, _: &mut App| f.set("listedAuto", on)))
+        line(div()).justify_between().gap(px(12.)).child(toggle("listed-auto", s.set["listedAuto"] != false, "Auto Refresh in Hideout", on(move |on: bool, _: &mut Window, _: &mut App| f.set("listedAuto", on)))
             .tooltip(tip("One trade search on your account when you enter your hideout, at most every 30 min, after your first Refresh. Never while AFK."))).child(since("Read", "Not read yet"))
     }.into_any_element()];
     // In PoE 2 they come with the sync of your public tabs.
@@ -207,7 +207,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         .child(div().flex_1()).child(div().id("stale-days").flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(DIM).child("Stale after").child(div().px(px(3.)).border_1().border_color(LINE).bg(PANEL_2).child(number::number("stale-after", days, set, w, cx))).child("d")
             .tooltip(tip("A listing unsold this many days counts as stale: the dock icon counts them"))).into_any_element());
 
-    if every.is_empty() { all.push(empty_with(Some(sign('\u{f00c}')), if poe2 { "No item in your public tabs has a price note." } else { "Nothing listed that hasn't sold." }, vec![]).into_any_element()) } else {
+    if every.is_empty() { all.push(empty_with(Some(sign('\u{f00c}')), if poe2 { "No priced items in your public tabs" } else { "Nothing listed that hasn't sold." }, vec![]).into_any_element()) } else {
         let whose = if poe2 { "in your public tab" } else { "at Faustus" };
         let count = |p: Pick| every.iter().filter(|r| fits(ui, r, p)).count();
         let chip = |id: SharedString, p: Pick, ink: Option<Rgba>, art_of: Option<&str>, text: String, says: String| chip_button(id, pick == Some(p)).when_some(ink, |d, c| d.text_color(c)).children(art_of.filter(|a| !a.is_empty()).map(|a| art(a, 16.))).child(text)
@@ -252,7 +252,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             all.push(div().flex().flex_col().flex_auto().flex_shrink(1000.).min_h(px(120.)).child(v.up.table.rows("listed", &cols, Rows::new(n, make), w, cx)).into_any_element());
         }
         foot.tells = Some(Tells::Keys(false));
-        if s.listed.more { all.push(div().flex_none().px(px(PAD)).py(px(4.)).body(SM).text_color(DIM).child("Shows your newest 100 listings.").into_any_element()) }
+        if s.listed.more { all.push(div().flex_none().px(px(PAD)).py(px(4.)).body(SM).text_color(DIM).child("Newest 100 Listings").into_any_element()) }
     }
     v.foot = Some(foot);
     all

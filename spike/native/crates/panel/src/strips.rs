@@ -223,7 +223,7 @@ impl Panel {
             .map(|d| match state { Mine::On => d.child(icon('\u{f00c}', px(9.))), Mine::Mixed => d.child(div().w(px(7.)).h(px(2.)).bg(c(0x1a1206))), Mine::Off => d });
         let important = rooms.iter().filter(|r| r.important && r.row.is_some()).count();
         let mine = temple::my_temple(stats, rooms).map(|state| row().border_t_0().placed("my-temple").cursor_pointer().child(tick(state)).child(div().flex_1().bold().child("My temple")).child(count(important))
-            .tooltip(tip(format!("Ticks Tier 3 rooms, the Apex and rooms worth at least twice a usual Chronicle on poe.ninja ({important} here). Untick to clear them.")))
+            .tooltip(tip(format!("Selects Tier 3 rooms, the Apex and rooms worth at least twice a usual Chronicle on poe.ninja ({important} here). Deselect to clear them.")))
             .on_click(cx.listener(|this, _, _, cx| this.tick_my_temple(cx))));
         let first = mine.is_none();
         let lines: Vec<AnyElement> = rooms.iter().enumerate().map(|(i, r)| {
@@ -245,16 +245,16 @@ impl Panel {
         }).collect();
         let ticked = temple::ticked(stats, rooms);
         let (title, sum) = match &ticked[..] {
-            [] => ("Tick rooms to search a Chronicle with all of them".to_string(), "No room ticked: the search asks for any Chronicle at this area level.".to_string()),
-            [one] => (format!("Trade search: a Chronicle with {} open", one.short()), "Ticked: the search asks for a Chronicle with this room.".into()),
-            all => (format!("Trade search: a Chronicle with all {} ticked rooms open", all.len()), format!("Ticked rooms are searched together: the search asks for a Chronicle with all {}.", all.len())),
+            [] => ("Select rooms to search for".to_string(), "No rooms selected: any Chronicle at this area level".to_string()),
+            [one] => (format!("Trade search: a Chronicle with {} open", one.short()), "Searches for a Chronicle with this room".into()),
+            all => (format!("Trade search: a Chronicle with all {} selected rooms open", all.len()), format!("Searches for a Chronicle with all {} rooms", all.len())),
         };
         let none = ticked.is_empty();
         let foot = rooms.iter().any(|r| r.row.is_some()).then(|| div().mt(px(3.)).pt(px(5.)).border_t_1().border_color(LINE_STRONG).flex().items_center().gap(px(6.))
-            .child(button("search-ticked").child(icon('\u{f5fd}', px(10.))).child("Search all ticked").tooltip(tip(title)).when(none, |d| d.opacity(0.45).cursor_default())
+            .child(button("search-ticked").child(icon('\u{f5fd}', px(10.))).child("Search Selected").tooltip(tip(title)).when(none, |d| d.opacity(0.45).cursor_default())
                 .when(!none, |d| d.on_click(cx.listener(|this, _, _, cx| { let t = temple::ticked(this.stats(), &this.extras.strips.rooms); this.open_rooms(&t, cx) }))))
             .child(div().placed("ticked-count").child(count(ticked.len())).tooltip(tip(sum))));
-        let title: SharedString = "Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.".into();
+        let title: SharedString = "poe.ninja's price for a Chronicle with each room. Select rooms to search for all of them.".into();
         Some(strip().gap(px(1.)).placed("temple").tooltip(tip(title)).children(mine).children(lines).children(foot).into_any_element())
     }
 }

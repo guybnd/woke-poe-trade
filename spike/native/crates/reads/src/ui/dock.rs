@@ -127,7 +127,7 @@ impl Tool for SolverIcon {
                 .children(hint.filter(|_| help).map(small)))
             .children(help.then(|| div().flex().flex_col().gap(px(6.)).px(PAD).pt(px(6.)).child(step("1", sentence(open))).child(step("2", div().child(read).child(legend(s.prices)))).child(step("3", sentence(take)))))
             .children(s.read_key.as_ref().filter(|_| help && !watching && s.rumours).map(|k| sentence(vec![Bit::Keys(k), Bit::Text("also rates "), Bit::Lit("Island Rumours "), Bit::Text("(S+ to D) and a charted island's tooltip.")]).px(PAD).pt(px(6.)).body(XS).text_color(DIM)))
-            .child(head("Taking to the next Remnant").child(div().flex_1()).children((!s.carried.is_empty()).then(|| count(s.carried.len()))))
+            .child(head("Carried Runes").child(div().flex_1()).children((!s.carried.is_empty()).then(|| count(s.carried.len()))))
             .map(|d| if s.carried.is_empty() { d.child(div().px(PAD).pt(px(2.)).pb(px(8.)).body(XS).text_color(FAINT).child("Empty.")) } else {
                 d.child(div().flex().flex_wrap().gap(px(4.)).px(PAD).pt(px(2.)).pb(px(8.)).children(s.carried.iter().map(|r| slot(r, ""))))
                     .child(div().flex().items_center().gap(px(6.)).px(PAD).pb(px(8.))

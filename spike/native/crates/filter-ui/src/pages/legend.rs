@@ -52,7 +52,7 @@ impl Legend {
         let cats: Vec<Cat> = Cat::ALL.iter().copied().filter(|x| x.kind() == kind && in_game(*x, poe2)).collect();
         let note = cats.iter().any(|x| rarity_text(*x, c)).then(|| {
             let one = |t: &'static str, ink: u32| div().font_weight(FontWeight::BOLD).text_color(crate::look::c(ink)).child(t);
-            div().flex().body(XS).text_color(DIM).child("Text: each item's own rarity colour, ").child(one("white", 0xc8c8c8)).child(", ").child(one("magic", 0x8888ff)).child(", ").child(one("rare", 0xffff77)).child(", ").child(one("unique", 0xaf6025)).child("; shown here in the usual one.")
+            div().flex().body(XS).text_color(DIM).child("Text: ").child(one("white", 0xc8c8c8)).child(", ").child(one("magic", 0x8888ff)).child(", ").child(one("rare", 0xffff77)).child(", ").child(one("unique", 0xaf6025))
         });
         // Columns as wide as their widest label, as a table would. All five
         // steps fit the window: columns give way, and a label leaves out what

@@ -25,14 +25,14 @@ export const REFUSED = [
 
 const CALLED = {
   heading: /^(?:head|heads|heading|section_title|caps|group|group_fold|part|tab|Tab::new)$/,
-  button: /^(?:\w*button\w*|ghost|undo_word|bevel|choice|segmented\w*|verb|Button::\w+)$/,
+  button: /^(?:seg|\w*button\w*|ghost|undo_word|bevel|choice|segmented\w*|verb|Button::\w+)$/,
   menu: /^(?:item|Item::\w+|menu_\w+|entry|Entry::\w+|Choice::new)$/,
-  label: /^(?:label|named?|toggle|row|Row::\w+|Col::new|Tile::(?:new|none)|check|chip|field_label|setting|stat|cell|pair|fact|range|start|tier|fractured|who|coin)$/,
+  label: /^(?:col|label|named?|toggle|row|Row::\w+|Col::new|Tile::(?:new|none)|check|chip|field_label|setting|stat|cell|pair|fact|range|start|tier|fractured|who|coin)$/,
   empty: /^(?:empty|empty_with|Row::Words)$/,
   line: /^(?:tells|caption|hint_line|note_line)$/,
 }
 /** Words that come and go with the mouse, or are said once: a hover, a toast, a question, an error. */
-const PASSES = /^(?:tooltip|title|titled|hint|hint_\w+|shown|says?|said|toast|banner|tips?|tip_\w+|help|help_tip|card|ask|info|icon_button|cue|press|go|act|note|notice|notes|Say::\w+|Err|sign|wait|error|fail\w*|refuse|no_match|whole|ok_or|ok_or_else|\w*Event::\w+)$/
+const PASSES = /^(?:tooltip|title|titled|hint|hint_\w+|shown|says?|said|toast|banner|tips?|tip_\w+|help|help_tip|card|ask|info|icon_button|cue|press|go|act|note|notice|notes|Say::\w+|Err|sign|wait|error|fail\w*|refuse|no_match|whole|map_err|value|foot|tick|tick_button|segmented_some|ok_or|ok_or_else|\w*Event::\w+)$/
 /** What no player reads: names for the tests, a log, a file, what the game wrote. */
 const INSIDE = /^(?:on_\w+|debug_selector|id|placed|spot|word|put|expect|expect_err|context|strip_prefix|strip_suffix|starts_with|ends_with|contains|find|split|split_once|rsplit_once|replace|trim_\w+|get|insert|remove|eq|key|group_hover|family|font_family|picture|image|art|text_width|spaced_width|is_match|from_static|panic!|unreachable!|eprintln!|println!|log!|log|json!|assert\w*!|write!|writeln!|matches!|Regex::new|regex!|re|glyph|icon|namespace_for_type|has_word|sample!|cond!|l!|Regex)$/
 
@@ -99,11 +99,12 @@ export function kindOf (s) {
       for (const [kind, is] of Object.entries(CALLED)) if (is.test(name)) {
         // `row("Name", "what it is about", its control)`: the second is a grey line. Everywhere else it is the hover.
         if (c.later) return name === 'row' && c.arg === 1 ? 'line' : 'passes'
-        if (c.signed && kind === 'button') return 'passes'
+        // `chip(id, its sign, how many, "what it does")`: a sign or a name from the data comes first, so this is the hover.
+        if (c.signed && (kind === 'button' || name === 'chip') || kind === 'label' && c.arg > 2 && name !== 'row') return 'passes'
         return kind === 'line' && !explains(s.text) ? '' : kind
       }
     }
-    if (c.call === '.child') return /^(?:No|Nothing|None) [a-z]/.test(s.text) ? 'empty' : s.grey && explains(s.text) ? 'line' : ''
+    if (c.call === '.child') return /^(?:No|Not|Nothing|None) (?:[a-z{]|PoB)/.test(s.text) ? 'empty' : s.grey && explains(s.text) ? 'line' : ''
   }
   return ''
 }
@@ -119,7 +120,7 @@ export function wrongName (kind, text) {
   for (const [no, say, names] of REFUSED) if (!names || kind in LIMITS) { const m = text.replace(/\{[^}]*\}/g, 'x').match(no); if (m) out.push(`says "${m[0]}", use ${say}`) }
   if (kind === 'inside') return []
   if (!(kind in LIMITS)) return out
-  const n = words(text)
+  const n = words(text.replace(/\{[^}]*\}/g, ''))
   if (kind === 'line') out.push('a grey line always on screen: leave it out, or put it on a hover')
   else {
     if (n > LIMITS[kind]) out.push(`${SAID[kind]} of ${n} words, ${LIMITS[kind]} at most`)

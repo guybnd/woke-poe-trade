@@ -17,7 +17,7 @@ use woke_loot::js;
 use woke_loot::presets::Chancing;
 use woke_ui::widgets::tip;
 
-const INFO: &str = "White bases worth a Chance Orb: uniques on them average the line, counted by how often each drops.\n- Or one unique is worth the second number: crown here, gold border on the ground.\n- Chase uniques count: they're why you chance.\n- Boss, league and recipe uniques are left out: a Chance Orb can't make them.\n- Runemastered and Runeforged bases only come as uniques, so they're left out.\n- Untick a base to leave it out; tick one under both lines to add it.\n- Without prices, no chancing rules are written.";
+const INFO: &str = "White bases worth a Chance Orb: uniques on them average the line, counted by how often each drops.\n- Or one unique is worth the second number: crown here, gold border on the ground.\n- Chase uniques count: they're why you chance.\n- Boss, league and recipe uniques are left out: a Chance Orb can't make them.\n- Runemastered and Runeforged bases only come as uniques, so they're left out.\n- Deselect a base to leave it out; select one under both lines to add it.\n- Without prices, no chancing rules are written.";
 
 /// A chase unique's gold, as its base's border on the ground.
 const CROWN: gpui::Rgba = c(0xffc828);
@@ -97,14 +97,14 @@ impl Render for Page {
         let under = under.len();
         div().placed("chancing").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).mb(px(4.))
-                .child(toggle("on", c.on, "Show bases worth chancing: uniques on them average", set_on))
+                .child(toggle("on", c.on, "Chance bases, average from", set_on))
                 .child(boxed(88., field)).child(div().body(SM).child("or one is worth")).child(boxed(96., one))
                 .child(info("info", INFO)))
             .when(c.on, |d| d.child(div().body(XS).text_color(FAINT).child(words)).child(div().flex().flex_col().flex_none().gap(px(2.)).children(above)))
             .when(under > 0, |d| d
                 .child(div().placed("below").folds(open).reach().flex().flex_none().items_center().gap(px(6.)).mt(px(6.)).body(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
                     .child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)))
-                    .child(SharedString::from(format!("Under the line: {under} base{}{}", if under == 1 { "" } else { "s" }, if more > 0 { format!(", {more} ticked") } else { String::new() })))
+                    .child(SharedString::from(format!("Under the line: {under} base{}{}", if under == 1 { "" } else { "s" }, if more > 0 { format!(", {more} selected") } else { String::new() })))
                     .on_click(cx.listener(|this, _, _, cx| { this.below = !this.below; cx.notify() })))
                 .child(div().flex().flex_col().flex_none().gap(px(2.)).children(below)))
     }

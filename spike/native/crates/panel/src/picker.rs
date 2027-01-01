@@ -350,7 +350,7 @@ impl Panel {
         let field = self.pick_field(f.kind, window, cx);
         let bar = |d: AnyElement| div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.)).child(icon('\u{2b}', px(10.)).text_color(DIM)).child(d);
         if f.is_full() && f.kind.max() > 1 {
-            return bar(div().flex_1().h(look::tall(22.)).border_b_1().border_color(LINE).text_color(DIM).opacity(0.7).child(format!("{} picked: take one out to add another", f.kind.max())).into_any_element()).into_any_element();
+            return bar(div().flex_1().h(look::tall(22.)).border_b_1().border_color(LINE).text_color(DIM).opacity(0.7).child(format!("{0} of {0} selected", f.kind.max())).into_any_element()).into_any_element();
         }
         let open = self.is_pick_list_open(f, window, cx);
         div().placed("add-pick").flex().flex_col().on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| this.pick_key(&e.keystroke.key, w, cx)))

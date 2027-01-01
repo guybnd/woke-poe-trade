@@ -26,10 +26,10 @@ pub fn searcher(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     }
     if cx.poe2 && any(&[PALE, "Pale Sovereign finder", "Affinity search"], q) {
         return card("jewel-searcher-pale", "Jewel searcher: Pale Sovereign", "Trade search for the Affinities your build wants", PALE,
-            format!("Pick your build's tags and tick the Affinities you want at each tier: it searches trade for a {PALE} with them."), &["Megalomaniac", PALE], "pale");
+            format!("Pick your build's tags and select the Affinities you want at each tier: it searches trade for a {PALE} with them."), &["Megalomaniac", PALE], "pale");
     }
     if !any(&["Jewel searcher", "Megalomaniac searcher", "Megalo search"], q) { return vec![] }
-    let text = if cx.poe2 { format!("A tab per jewel. Megalomaniac: scores every notable it can roll and searches for jewels with the ones you tick. Pale Sovereign: the Affinities {PALE} can roll, by tag.") }
+    let text = if cx.poe2 { format!("A tab per jewel. Megalomaniac: scores every notable it can roll and searches for jewels with the ones you select. Pale Sovereign: the Affinities {PALE} can roll, by tag.") }
         else { "Megalomaniac: the best notables for your build. Forbidden Flame and Flesh: your class's notables and what each pair costs. Timeless: the best seeds for the stats you want.".into() };
     card("megalo-searcher", "Jewel searcher", "Trade search for the notables your build wants", "Megalomaniac", text, if cx.poe2 { &["Megalomaniac", PALE] } else { &["Megalomaniac", FLAME, FLESH] }, "megalo")
 }
@@ -106,7 +106,7 @@ pub fn watchers_eye(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let mut out: Vec<Card> = AURAS.into_iter().filter(|a| rank(a, q) == Some(0)).map(|aura| {
         let lines: Vec<String> = eye.mods.iter().filter(|m| m.aura == aura).map(|m| m.line.clone()).collect();
         card(format!("we-aura:{aura}"), &format!("{aura} on Watcher's Eye"), format!("{} Watcher's Eye mods, in the finder", if lines.is_empty() { "Its".into() } else { lines.len().to_string() }))
-            .section(if lines.is_empty() { Section::line(EYE_HOW) } else { Section::text(lines).label(format!("What Watcher's Eye can roll for {aura}")) })
+            .section(if lines.is_empty() { Section::line(EYE_HOW) } else { Section::text(lines).label(format!("Watcher's Eye: {aura}")) })
             .action(Action::open("Open in the finder", FINDER, format!("aura:{aura}")))
     }).collect();
     if out.is_empty() && ["Watcher's Eye finder", "Watchers Eye"].iter().any(|n| rank(n, q) == Some(0)) {
@@ -117,12 +117,12 @@ pub fn watchers_eye(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if typed.iter().map(String::len).sum::<usize>() >= 6 {
         out.extend(eye.mods.iter().filter(|m| crate::text::all_start(&m.words, &typed)).take(MOST).map(|m| {
             card(format!("we-mod:{}", m.id), &m.line, format!("Watcher's Eye · {}", m.aura))
-                .section(Section::line(&m.line).label(format!("Watcher's Eye mod, while affected by {}", m.aura))).action(Action::open("Pick it in the finder", FINDER, format!("mod:{}", m.id)))
+                .section(Section::line(&m.line).label(format!("While affected by {}", m.aura))).action(Action::open("Pick it in the finder", FINDER, format!("mod:{}", m.id)))
         }));
     }
     out
 }
-const EYE_HOW: &str = "Tick your auras and the Watcher's Eye mods you want, then price a jewel with them. Your PoB build's auras start ticked.";
+const EYE_HOW: &str = "Select your auras and the Watcher's Eye mods you want, then price a jewel with them. Your PoB build's auras start selected.";
 
 /// PoE 2: "legacy of topaz", "mageblood lookup".
 pub fn mageblood(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
@@ -133,6 +133,6 @@ pub fn mageblood(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if letters_of(q) < 4 || !(low.contains("legac") || low.contains("mage")) { return vec![] }
     if !any(&["Mageblood lookup", "Mage's Legacy", "Legacy search"], q) && !LEGACIES.iter().any(|l| rank(&format!("Legacy of {l}"), q).is_some()) { return vec![] }
     vec![Card::new("mageblood-lookup", "Mageblood lookup", "Mageblood lookup", "Trade search by Mage's Legacies and extra copies", "fas fa-gem").tip(Tip::of("Mageblood"))
-        .section(Section::line("Tick the legacies you want and set the extra copies, of those or of any legacy. An extra copy doesn't repeat the bonus, but raises the effect of all your legacies."))
+        .section(Section::line("Select the legacies you want and set the extra copies, of those or of any legacy. An extra copy doesn't repeat the bonus, but raises the effect of all your legacies."))
         .section(Section::rows(vec![jewel("Mageblood", &ask.cx)])).action(Action::new("Open the lookup", Does::CheckItem { name: "Mageblood".into(), namespace: "UNIQUE".into() }))]
 }

@@ -59,12 +59,12 @@ pub fn clash(step: Step, stats: &[FilterOrGroup]) -> Option<String> {
                 }
             }
             let over: Vec<String> = [(prefixes.len(), "prefixes"), (suffixes.len(), "suffixes")].into_iter().filter(|(n, _)| *n > 1).map(|(n, w)| format!("{n} {w}")).collect();
-            (!over.is_empty()).then(|| format!("Magic items have one prefix and one suffix, but {} are ticked, so few or no magic items will match.", over.join(" and ")))
+            (!over.is_empty()).then(|| format!("Magic items have one prefix and one suffix, but {} are selected, so few or no magic items will match.", over.join(" and ")))
         }
         Step::Normal => {
             // Fractured whites exist.
             let n = on().filter(|f| !is_fractured(f, false)).filter(|f| f.sources.first().is_some_and(|s| matches!(s.modifier.info.generation, Some(Generation::Prefix | Generation::Suffix)))).count();
-            (n > 0).then(|| format!("White items have no prefixes or suffixes, but {n} {} ticked, so no white item will match.", if n == 1 { "mod is" } else { "mods are" }))
+            (n > 0).then(|| format!("White items have no prefixes or suffixes, but {n} {} selected, so no white item will match.", if n == 1 { "mod is" } else { "mods are" }))
         }
         _ => None,
     }

@@ -27,9 +27,9 @@ fn goal_words(g: Goal) -> &'static str { match g { Goal::One(g) => g.bonus().lab
 /// What the trade search asks for, in words.
 fn asked(p: &Planned) -> String {
     let c = &p.counts;
-    let mut all = vec![format!("{} or more of the {} ticked mods", c.need, p.ticked.len())];
-    if c.pre > 0 { all.push(format!("{}+ ticked prefixes", c.pre)) }
-    if c.suf > 0 { all.push(format!("{}+ ticked suffixes", c.suf)) }
+    let mut all = vec![format!("{} or more of the {} selected mods", c.need, p.ticked.len())];
+    if c.pre > 0 { all.push(format!("{}+ selected prefixes", c.pre)) }
+    if c.suf > 0 { all.push(format!("{}+ selected suffixes", c.suf)) }
     if p.total > 0. {
         match p.goal {
             Goal::One(plan::Goal::Pack) => all.push(format!("{}%+ pack size", num(p.total))),
@@ -58,11 +58,11 @@ impl MapModsWindow {
             chip_button(SharedString::from(format!("goal-{}", goal_words(g))), g == p.goal).child(pic.draw(15.)).child(goal_words(g)).on_click(move |_, _, _| tell(Do::PlanGoal(g)))
         }));
         let (how, reset) = match p.goal {
-            Goal::One(g) => (format!("T17 mods that give it{}. Untick the ones your build can't run and the search avoids them.\nMods you rated Bad in Maps start unticked and are avoided even when not listed.", if g == plan::Goal::Pack { " (the 17-20% ones; every mod gives about 5%)" } else { "" }), "Tick and untick by your Maps ratings again"),
-            Goal::Two(_) => ("Waystone mods that add it. The best start ticked, up to 8. Untick the ones your build can't run and the search avoids them.\nThe rest are left out until you tick them. Mods you rated Bad start unticked and are avoided even when not listed.".into(), "Tick and untick by your Waystones ratings again"),
+            Goal::One(g) => (format!("T17 mods that give it{}. Deselect the ones your build can't run and the search avoids them.\nMods you rated Bad in Maps start deselected and are avoided even when not listed.", if g == plan::Goal::Pack { " (the 17-20% ones; every mod gives about 5%)" } else { "" }), "Select and deselect by your Maps ratings again"),
+            Goal::Two(_) => ("Waystone mods that add it. The best start selected, up to 8. Deselect the ones your build can't run and the search avoids them.\nThe rest are left out until you select them. Mods you rated Bad start deselected and are avoided even when not listed.".into(), "Select and deselect by your Waystones ratings again"),
         };
         let tell = n.tell.clone();
-        let words = div().flex().items_center().gap(px(8.)).child(hint(how).flex_1().min_w_0()).when(p.counts.by_hand(), |d| d.child(ghost("reset-ticks").child("Reset ticks").tooltip(tip(reset)).on_click(move |_, _, _| tell(Do::PlanReset))));
+        let words = div().flex().items_center().gap(px(8.)).child(hint(how).flex_1().min_w_0()).when(p.counts.by_hand(), |d| d.child(ghost("reset-ticks").child("Reset Selection").tooltip(tip(reset)).on_click(move |_, _, _| tell(Do::PlanReset))));
         let top = div().flex().flex_col().flex_none().gap(px(6.)).px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE).child(chips).child(words);
         let book = n.s.book.as_deref().map(|b| (b.one().and_then(|b| b.bonuses.as_ref()), b.two().and_then(|b| b.mods.as_ref())));
         // What each row adds, in its column, and which column is the one picked.
@@ -99,7 +99,7 @@ impl MapModsWindow {
                     let m = &b.waystone.mods[r.at];
                     let t = waystone_tip(m);
                     let mut notes = t.notes;
-                    if left { notes.push("Left out: not counted and not avoided. Tick it to count it.".into()) }
+                    if left { notes.push("Left out: not counted and not avoided. Select it to count it.".into()) }
                     (None, m.lines.join(", ").into(), r.desecrated.then_some("Desecrated"), (t.head, t.text.join("\n"), notes))
                 }
                 _ => return div().into_any_element(),
@@ -130,26 +130,26 @@ impl MapModsWindow {
         let mut boxed = |id: &'static str, now: f64, none: &'static str, unit: &'static str, what: Count| { let tell = n.tell.clone(); number_or_none(id, Some(now).filter(|v| *v > 0.), none, unit, 80., on(move |v: Option<f64>, _: &mut Window, _: &mut App| tell(Do::PlanCount(what, v.unwrap_or(0.)))), w, cx) };
         let total = match p.goal { Goal::One(g) => Some(format!("Map total {}", g.bonus().label().to_lowercase())), Goal::Two(g) => Some(format!("Waystone {}", g.word().to_lowercase())) };
         let need = part(true).child(group(format!("A {noun} must have")))
-            .child(line().child("At least").child(count("need", p.counts.need, 6, Count::Need).tooltip(tip("How many of the ticked mods"))).child(format!("of the {} ticked mods", p.ticked.len())))
-            .child(line().child(least("of them prefixes")).child(count("prefixes", p.counts.pre, 3, Count::Pre).tooltip(tip(format!("Ticked prefixes a {noun} needs")))).child(least("suffixes")).child(count("suffixes", p.counts.suf, 3, Count::Suf).tooltip(tip(format!("Ticked suffixes a {noun} needs")))))
+            .child(line().child("At least").child(count("need", p.counts.need, 6, Count::Need).tooltip(tip("How many of the selected mods"))).child(format!("of the {} selected mods", p.ticked.len())))
+            .child(line().child(least("of them prefixes")).child(count("prefixes", p.counts.pre, 3, Count::Pre).tooltip(tip(format!("Selected prefixes a {noun} needs")))).child(least("suffixes")).child(count("suffixes", p.counts.suf, 3, Count::Suf).tooltip(tip(format!("Selected suffixes a {noun} needs")))))
             .children(total.map(|t| line().child(least(t)).child(boxed("total", p.total, "–", "%", Count::Total))))
             .when(two, |d| d.child(line().child(least("Tier")).child(boxed("tier", p.tier, "any", "", Count::Tier)).child(div().text_color(FAINT).child("trade search"))));
         let off = p.ticked.is_empty() || p.problem.is_some();
         let tell = n.tell.clone();
-        let note = p.problem.clone().or_else(|| match &p.no_stat[..] { [] => None, all => Some(format!("The trade site has no filter for {}: it counts the rest.", if let [one] = all { one.clone() } else { format!("{} of the ticked mods", all.len()) })) });
+        let note = p.problem.clone().or_else(|| match &p.no_stat[..] { [] => None, all => Some(format!("The trade site has no filter for {}: it counts the rest.", if let [one] = all { one.clone() } else { format!("{} of the selected mods", all.len()) })) });
         let trade = part(false).child(group("Trade search")).child(hint(format!("{}.", asked(p)))).children(note.map(|t| div().id("trade-note").body(SM).text_color(WARN).child(t).when(p.no_stat.len() > 1, |d| d.tooltip(tip(p.no_stat.join(", "))))))
             .child(small("search-trade", Some('\u{f35d}'), "Search trade", off).w_full().justify_start().when(!off, |d| d.on_click(move |_, _, _| tell(Do::Trade))));
         let s = &p.search;
         let about = (!two && s.usable()).then(|| if s.least > 3 {
-            format!("Most mods are searched by {} or more characters, so few random map names match. Ticking more mods shortens it.", s.least)
+            format!("Most mods are searched by {} or more characters, so few random map names match. Selecting more mods shortens it.", s.least)
         } else { "Each mod is searched by a short piece of its text, which can match a rare map's name. Fewer mods make it longer.".into() });
         let stash = part(false).child(div().flex().items_center().gap(px(8.)).child(group("Stash search").flex_1()).children(about.map(|t| info("about-search", &t))));
         let stash = if s.too_long {
-            stash.child(hint(format!("{} of {} is too long for the stash search box. Tick fewer mods or use the trade search.", p.counts.need, p.ticked.len())))
+            stash.child(hint(format!("{} of {} is too long for the stash search box. Select fewer mods or use the trade search.", p.counts.need, p.ticked.len())))
         } else {
             let off = !s.usable();
             let (copy, paste, tell) = (s.text.clone(), s.text.clone(), n.tell.clone());
-            stash.child(woke_ui::text_input::well(false).px(px(8.)).py(px(6.)).child(code(&s.text, s.problem.as_deref().unwrap_or("Tick mods to build a search"))))
+            stash.child(woke_ui::text_input::well(false).px(px(8.)).py(px(6.)).child(code(&s.text, s.problem.as_deref().unwrap_or("No mods selected"))))
                 .when(!s.is_empty(), |d| d.child(div().flex().items_center().gap(px(8.)).num(XS).text_color(DIM).child(meter(s.len() as f32 / MAX_SEARCH as f32, 4., UP)).child(format!("{} / {MAX_SEARCH}", s.len()))))
                 .child(div().flex().items_center().gap(px(8.)).child(small("copy", Some(if self.copied.is_some() { '\u{f00c}' } else { '\u{f0c5}' }), "Copy", off).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.copy(&copy, cx)))))
                     .child(small("paste", Some('\u{f002}'), "Paste in stash", off).tooltip(tip("Type it into the open stash's search box")).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Paste(paste.clone()))))))

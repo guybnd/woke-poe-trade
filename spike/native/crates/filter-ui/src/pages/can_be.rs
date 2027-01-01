@@ -15,7 +15,7 @@ use woke_loot::economy::{DropUnique, drop_weight};
 use woke_loot::{Str, js};
 use woke_ui::widgets::tip;
 
-const HELP: &str = "Every unique this base can drop as, with its chance, price and the step that price gets.\n- The base is priced by the average drop, shown between the rows at its price.\n- It only tinks when each of them is worth Tink; else it stops at Big.\n- Untick a unique to leave it out of the average (a special drop you never see).\n- A chase unique is never in the average: the base shows in Chase uniques.\n- A boss-only unique is left out. Tick it while you farm that boss to count it in.";
+const HELP: &str = "Every unique this base can drop as, with its chance, price and the step that price gets.\n- The base is priced by the average drop, shown between the rows at its price.\n- It only tinks when each of them is worth Tink; else it stops at Big.\n- Deselect a unique to leave it out of the average (a special drop you never see).\n- A chase unique is never in the average: the base shows in Chase uniques.\n- A boss-only unique is left out. Select it while you farm that boss to count it in.";
 
 /// `of` None: the average.
 #[derive(Debug, Clone, PartialEq)]
@@ -73,7 +73,7 @@ pub fn list(p: &PageCx, rows: Vec<CanBe>, rates: &Rates, _: &mut Window, cx: &mu
             });
             Some(tick("tick", is_on, set).into_any_element())
         };
-        let says = if u.no_drop && u.boss { Some("Only a boss drops it, so it's left out of the average. Tick it while you farm that boss.") }
+        let says = if u.no_drop && u.boss { Some("Only a boss drops it, so it's left out of the average. Select it while you farm that boss.") }
             else if u.no_drop { None }
             else if u.boss_in { Some("A boss drop you count in while you farm that boss") }
             else if u.chase { Some("Chase (T0): never in the average, the base shows in Chase uniques") }

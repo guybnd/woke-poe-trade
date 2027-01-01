@@ -20,7 +20,7 @@ use woke_ui::widgets::{button, tip};
 pub struct Picks { pub find: Entity<Field>, name: Entity<Field>, kind: Kind }
 impl Picks {
     pub fn new(w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Picks {
-        let (find, name) = (cx.new(|cx| Field::new("Find a tab", w, cx)), cx.new(|cx| Field::new("Name these ticks to save them (saves and picks them)", w, cx)));
+        let (find, name) = (cx.new(|cx| Field::new("Find a tab", w, cx)), cx.new(|cx| Field::new("Name this selection", w, cx)));
         cx.subscribe(&find, |_, _, _: &FieldEvent, cx| cx.notify()).detach();
         cx.subscribe(&name, |v, _, e: &FieldEvent, cx| { if matches!(e, FieldEvent::Submit) { v.save_ticks(cx) } cx.notify() }).detach();
         Picks { find, name, kind: Kind::All }
@@ -55,7 +55,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             .child(div().placed(SharedString::from(format!("drop {}", s.name))).pl(px(3.)).text_color(DIM).hover(|s| s.text_color(DOWN)).child(icon('\u{f00d}', px(10.))).tooltip(tip(format!("Delete {}", s.name))).on_click(ui.tells(move || Do::Tabs(PickDo::Drop(gone.clone())))))
             .on_click(pick(to)).into_any_element()
     }));
-    if p.picked == Pick::Mine { chips.push(chip(true).child("Your ticks").into_any_element()) }
+    if p.picked == Pick::Mine { chips.push(chip(true).child("Your Selection").into_any_element()) }
 
     let shown = all.shown(v.picks.find.read(cx).text(), v.picks.kind, &p.ticked);
     let kind = choose("tab-kind", &v.picks.kind, Kind::ALL.iter().map(|(k, l)| (*k, SharedString::from(*l))).collect(), &ui.popups, ui.does(|v, k, _, _| v.picks.kind = k)).w(px(130.));

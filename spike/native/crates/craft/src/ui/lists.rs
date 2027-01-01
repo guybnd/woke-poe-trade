@@ -358,7 +358,7 @@ fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
         }
         if main.is_none() && more.is_empty() && given.is_empty() {
             let name = b.action().map(short_name).filter(|_| b.narrow && u.own.filter.is_none() && u.own.words.is_empty() && u.own.tag.is_none());
-            inside.push(small(name.map_or("Nothing here with this filter.".into(), |n| format!("{n} adds no {} here.", plural(g).to_lowercase()))).into_any_element());
+            inside.push(small(name.map_or("No matches".into(), |n| format!("{n} adds no {} here.", plural(g).to_lowercase()))).into_any_element());
         }
         if bones_first { inside.push(more.remove(0)) }
         inside.extend(main);

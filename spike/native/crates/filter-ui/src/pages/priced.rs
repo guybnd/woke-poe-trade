@@ -37,7 +37,7 @@ use woke_loot::style::{Colour, Patch};
 use crate::look::*;
 use woke_ui::widgets::tip;
 
-const GOLD_INFO: &str = "In maps (area level 68+), a gold pile shows by its size.\n- Slide where each step starts on the **ruler**: bigger piles get a louder step.\n- **Strictness** scales every size.\n- Untick **Show** on a step to hide its piles.\n- The section's chip sets **Hide**, **By price** or **Always**.\n\nYour own rules, build rules and presets still win.";
+const GOLD_INFO: &str = "In maps (area level 68+), a gold pile shows by its size.\n- Slide where each step starts on the **ruler**: bigger piles get a louder step.\n- **Strictness** scales every size.\n- Deselect **Show** on a step to hide its piles.\n- The section's chip sets **Hide**, **By price** or **Always**.\n\nYour own rules, build rules and presets still win.";
 const NORMAL_MAP_HELP: &str = "Normal maps' Show it:\n- **From tier**: the tier slider decides (Loot › Maps).\n- **By price estimate**: each tier by its price; the slider is greyed.\n- **Always show** / **Always hide**: every tier.\n- A tier row set to Always show or Always hide wins over all of these.";
 fn info_text(kind: Kind) -> String {
     if kind == Kind::Gold { return GOLD_INFO.into() }

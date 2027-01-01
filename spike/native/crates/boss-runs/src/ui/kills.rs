@@ -62,7 +62,7 @@ impl BossRunsWindow {
                 .when(n > 1., |d| d.child(format!("×{}", js::num(n)))).on_click(cx.listener(move |this, _, _, cx| this.dropped(&name, variant.as_deref(), cx)))
         }).collect::<Vec<_>>();
         div().flex().flex_col().flex_none().gap(px(8.)).px(PAD).py(px(8.)).body(MD)
-            .child(div().text_color(DIM).child(if several { "Tick what this kill dropped. Click again for 2 or 3 of one." } else { "Tick what this kill dropped." }))
+            .child(div().id("dropped").text_color(DIM).child("Drops").when(several, |d| d.tooltip(tip("[[Click]] a drop again for 2 or 3 of it"))))
             .child(div().flex().flex_wrap().gap(px(4.)).children(chips))
             .when(!self.now.poe2, |d| d.child(self.other.show("other", |this| &mut this.other, |this, name, variant, cx| this.dropped(&name, variant.as_deref(), cx), &self.at.popups, w, cx)))
             .child(div().flex().gap(px(8.))
