@@ -57,10 +57,6 @@ impl Panel {
             out.push(row("Roll ranges", "", self.gear_of("ranges", vec![range("Always", Ranges::Always), range("Ticked", Ranges::Ticked), range("Off", Ranges::Off)], cx)));
             out.push(row("Lines", "", self.gear_of("lines", vec![line("Normal", false), line("Tight", true)], cx)));
         }
-        if tooltip {
-            out.push(row("Roll percentage", "How good the rolls behind DPS and defences are", self.gear_turn("roll-percent", p.roll_percent, Pick::RollPercent(!p.roll_percent), cx)));
-            if self.data.is_poe2() { out.push(row("What runes would add", "DPS and defences with iron runes in the empty sockets", switch("runes-added", p.runes_added).debug_selector(|| "runes-added".into()).on_click(cx.listener(move |this, _, _, cx| this.show_or_not(super::runes_in::Shown::Runes, !p.runes_added, cx))).into_any_element())) }
-        }
         out.push(row("Box around your item", "", self.gear_turn("outline", p.outline, Pick::Outline(!p.outline), cx)));
         out.into_iter().map(|r| r.px(px(4.)).into_any_element()).collect()
     }
@@ -69,7 +65,7 @@ impl Panel {
         match tab { Tab::Settings => Some(self.gear_settings(body, cx)), Tab::Tips => Some(self.gear_tips(body)), Tab::Look => None }
     }
     fn gear_settings(&self, body: Div, cx: &mut Context<Self>) -> Div {
-        let (p, poe2) = (self.kit.player(), self.data.is_poe2());
+        let (p, poe2, tooltip) = (self.kit.player(), self.data.is_poe2(), super::frame::Framed::tooltip_look(self) == Some(true));
         let head = |t: &'static str| div().mt(px(6.)).label(px(13.)).text_color(ACCENT).child(t);
         let chip = |id: String, word: &'static str, help: &'static str, on: bool, pick: Pick, cx: &mut Context<Self>| {
             let at = id.clone();
@@ -100,6 +96,9 @@ impl Panel {
             .child(row("Search rares at once", "With what is ticked at the start", self.gear_turn("rares-at-once", p.rares_at_once, Pick::RaresAtOnce(!p.rares_at_once), cx)))
             .child(row("Merchant Only", "", self.gear_turn("merchant-start", p.merchant_only, Pick::MerchantOnly(!p.merchant_only), cx)))
             .child(row("Currency", "", self.gear_of("currency", coins, cx)))
+            .when(tooltip, |d| d.child(head("Beside DPS and defences"))
+                .child(row("Roll percentage", "How good its rolls are", self.gear_turn("roll-percent", p.roll_percent, Pick::RollPercent(!p.roll_percent), cx)))
+                .when(poe2, |d| d.child(row("What runes would add", "What they would be with them in its sockets", switch("runes-added", p.runes_added).debug_selector(|| "runes-added".into()).on_click(cx.listener(move |this, _, _, cx| this.show_or_not(super::runes_in::Shown::Runes, !p.runes_added, cx))).into_any_element()))))
             .child(head("Listings"))
             .child(row("Show the seller", "", self.gear_of("seller", vec![who("No", Seller::No), who("Account", Seller::Account), who("Character", Seller::Character)], cx)))
             .child(row("Close after Travel to Hideout", "", self.gear_turn("travel-shuts", p.travel_shuts, Pick::TravelShuts(!p.travel_shuts), cx)))

@@ -108,6 +108,8 @@ pub(crate) struct Tooltip {
     pub box_wide: f32,
     /// What Alt adds stands beside the item.
     pub wide_out: bool,
+    /// Its prefixes and suffixes stand apart.
+    pub sided: bool,
     pub half: Option<End>,
     pub card: Option<Card>,
     /// The rarity last searched for: what its word says while any will do.
@@ -156,7 +158,7 @@ impl Panel {
         (gear || map || gem || self.maps.tablet_facts.is_some()) && !it.mods_lost && (named || it.raw_text.contains("--------"))
     }
     /// Its mods say their tier in the lines: with Alt that stands beside the item, where there is room.
-    pub(crate) fn tiers_in_lines(&self, alt: bool, w: &Window) -> bool { self.kit.player().tiers_always && !self.has_wing(alt, w) }
+    pub(crate) fn says_tiers(&self, alt: bool) -> bool { alt || self.kit.player().tiers_always }
     /// How high a line is, for each line of its words.
     pub(crate) fn line_high(&self) -> f32 { if self.kit.player().tight { super::tooltip_line::TIGHT } else { super::tooltip_line::LINE } }
     pub(crate) fn alt_held(&self, w: &Window) -> bool { self.tooltip.alt.unwrap_or_else(|| w.modifiers().alt) }

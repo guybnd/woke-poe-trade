@@ -1,10 +1,11 @@
-//! The button that puts iron runes in the empty sockets, and the two switches beside a DPS and a defence.
+//! The button that puts iron runes in the sockets, and the two switches beside a DPS and a defence.
 use super::tooltip::{click, draw, place, spot, styled, styled_text};
 use super::*;
 use crate::numbers::{End2, NumberBox};
 use crate::tooltip::Pop;
 use gpui::{MouseButton, point, px};
 use woke_price::RowId;
+use woke_price::filters::types::Origin;
 
 const MANTLE: &str = "Item Class: Body Armours\nRarity: Rare\nTorment Mantle\nFeathered Raiment\n--------\nEnergy Shield: 453 (augmented)\n--------\nRequires: Level 65, 121 Int\n--------\nSockets: S S S S \n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"Unfaltering\" (Tier: 1) \u{2014} Energy Shield }\n108(101-110)% increased Energy Shield\n{ Prefix Modifier \"Divine\" (Tier: 1) \u{2014} Energy Shield }\n+28(26-30) to maximum Energy Shield\n42(39-42)% increased Energy Shield\n";
 const CROSSBOW: &str = "Item Class: Crossbows\nRarity: Rare\nDoom Song\nSiege Crossbow\n--------\nPhysical Damage: 120-480 (augmented)\nLightning Damage: 5-80 (augmented)\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.65\nReload Time: 0.80\n--------\nRequires: Level 79, 89 Str, 89 Dex\n--------\nSockets: S S \n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"Tyrannical\" (Tier: 2) \u{2014} Damage, Physical, Attack }\n150(135-154)% increased Physical Damage\n{ Prefix Modifier \"Electrocuting\" (Tier: 1) \u{2014} Damage, Elemental, Lightning, Attack }\nAdds 5(1-5) to 80(70-90) Lightning Damage\n";
@@ -113,7 +114,7 @@ fn either_button_can_be_switched_off(cx: &mut TestAppContext) {
             assert!(spot(&mut o, "runes-in-es").is_none());
             assert_eq!((added(&o), o.panel.read_with(o.cx, |p, _| p.body())), (0, body), "its runes go with it");
         }
-        o.step("look");
+        o.step("gear");
         draw(&mut o);
         press(&mut o, "roll-percent", MouseButton::Left);
         assert_eq!(spot(&mut o, "runes-added").is_some(), runes, "{game:?}: PoE 1 has no runes");
@@ -169,4 +170,54 @@ fn other_steps_still_go_back(cx: &mut TestAppContext) {
     o.panel.update(o.cx, |p, cx| p.reset_changes(cx));
     draw(&mut o);
     assert_eq!((added(&o), es(&o).0), (0, 543.));
+}
+
+const UNIQUE: &str = "Item Class: Body Armours\nRarity: Unique\nCloak of Flame\nSilk Robe\n--------\nEnergy Shield: 120 (augmented)\n--------\nRequires: Level 65, 121 Int\n--------\nSockets: S S \n--------\nItem Level: 80\n--------\n+12% to Fire Resistance (rune)\n+12% to Cold Resistance (rune)\n--------\n{ Unique Modifier \u{2014} Energy Shield }\n100(80-100)% increased Energy Shield\n";
+/// Full of other runes, on a rare and on a unique: a click puts these in their place, and theirs are off the item and out of the search.
+#[gpui::test]
+fn they_go_in_place_of_others(cx: &mut TestAppContext) {
+    let rare = MANTLE.replace("S S S S ", "S S ").replace("--------\n{ Prefix Modifier \"Unf", "--------\n+12% to Fire Resistance (rune)\n+12% to Cold Resistance (rune)\n--------\n{ Prefix Modifier \"Unf");
+    for text in [rare.as_str(), UNIQUE] {
+        let mut o = styled_text(Game::Poe2, text, cx);
+        super::tooltip::runes_read(&mut o);
+        o.panel.update(o.cx, |p, _| if !p.kit.folds.is_open("runes") { p.kit.folds.toggle("runes") });
+        let runes: Vec<RowId> = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).filter(|f| f.origin == Some(Origin::Rune)).map(|f| f.id).collect());
+        assert_eq!(runes.len(), 2);
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.row_mut(runes[0]).unwrap().disabled = false));
+        draw(&mut o);
+        let on = |o: &Open| o.panel.read_with(o.cx, |p, _| runes.iter().map(|r| !p.row(*r).unwrap().disabled).collect::<Vec<_>>());
+        let was = es(&o);
+        assert!(spot(&mut o, &format!("tip-row-{}", runes[0].0)).is_some());
+        press(&mut o, "runes-in-es", MouseButton::Left);
+        assert!(added(&o) == 2 && es(&o).0 > was.0 * 1.1, "{:?} {:?}", was, es(&o));
+        assert_eq!(on(&o), [false, false]);
+        assert!(runes.iter().all(|r| spot(&mut o, &format!("tip-row-{}", r.0)).is_none()));
+        assert!((1..=2).all(|n| spot(&mut o, &format!("added-rune-{n}")).is_some()));
+        wheel(&mut o, "runes-in-es", -1.);
+        assert_eq!((added(&o), es(&o), on(&o)), (0, was, vec![true, false]), "all of them or none");
+        press(&mut o, "runes-in-es", MouseButton::Left);
+        o.panel.update(o.cx, |p, cx| p.undo_change(cx));
+        draw(&mut o);
+        assert_eq!((added(&o), es(&o), on(&o)), (0, was, vec![true, false]));
+    }
+}
+
+/// The buttons are at the right edge, one under the other, and the words in the middle as without them.
+#[gpui::test]
+fn the_words_stay_in_the_middle(cx: &mut TestAppContext) {
+    for (text, line, buttons) in [(CROSSBOW, "item.total_dps", ["divine-dps", "runes-in-dps"]), (MANTLE, "item.energy_shield", ["divine-es", "runes-in-es"])] {
+        let mut o = styled_text(Game::Poe2, text, cx);
+        let words = format!("words-{}", number(&o, line).0.0);
+        let (with, right) = (place(&mut o, &words), place(&mut o, buttons[1]).right());
+        assert!(place(&mut o, buttons[0]).left() > with.right(), "{line}: nothing is over the words");
+        let row = format!("tip-row-{}", number(&o, line).0.0);
+        let edge = place(&mut o, &row).right();
+        assert!(edge - right >= px(0.) && edge - right < px(12.), "{line}: {:?}", edge - right);
+        let before = with.left() - place(&mut o, &row).left();
+        o.panel.update(o.cx, |p, cx| p.set_picks(vec![woke_choices::Pick::RollPercent(false), woke_choices::Pick::RunesAdded(false)], cx));
+        draw(&mut o);
+        let now = place(&mut o, &words).left() - place(&mut o, &row).left();
+        let moved = now - before;
+        assert!(moved < px(if line == "item.total_dps" { 0.5 } else { 16. }), "{line}: {moved:?}");
+    }
 }
