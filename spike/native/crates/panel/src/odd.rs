@@ -261,6 +261,7 @@ fn section(s: &Section) -> Div {
 
 impl Render for Odd {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _still = crate::as_the_check();
         woke_ui::look::draws(self.kit.data.is_poe2());
         let body = match &self.kind {
             Kind::NoLeague => div(),

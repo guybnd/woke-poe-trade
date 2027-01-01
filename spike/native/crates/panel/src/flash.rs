@@ -42,13 +42,15 @@ pub(crate) fn start(spot: &'static str, scroll: Option<ScrollHandle>) {
 /// Goes in the part of that name, which must be `relative`. Nothing unless it's to be shown.
 pub(crate) fn mark(spot: &'static str) -> Option<AnyElement> {
     let wanted = NOW.with_borrow(|n| n.as_ref().is_some_and(|f| f.spot == spot));
-    wanted.then(|| canvas(|_, _, _| (), move |b, _, w, _| NOW.with_borrow_mut(|n| {
+    let still = woke_ui::parts::moves::here();
+    wanted.then(|| canvas(|_, _, _| (), move |b, _, w, cx| NOW.with_borrow_mut(|n| {
         let Some(f) = n.as_mut().filter(|f| f.spot == spot) else { return };
         let done = match f.from { Some(t) => t.elapsed().as_secs_f32() >= PULSE * PULSES, None => f.asked.elapsed() > COMES };
         if done { *n = None; return w.refresh() }
         w.request_animation_frame();
         if let Some(from) = f.from {
-            let fade = 1. - from.elapsed().as_secs_f32() % PULSE / PULSE;
+            // With animations off its frame just stays as long.
+            let fade = if still || cx.reduce_motion() { 1. } else { 1. - from.elapsed().as_secs_f32() % PULSE / PULSE };
             let out = gpui::bounds(b.origin - point(px(3.), px(3.)), b.size + size(px(6.), px(6.)));
             return w.paint_quad(gpui::outline(out, gpui::Hsla::from(ACCENT).opacity(fade), gpui::BorderStyle::Solid).border_widths(px(2.)));
         }

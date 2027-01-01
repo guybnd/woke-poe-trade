@@ -29,6 +29,7 @@ impl FilterChip {
 }
 impl Render for FilterChip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _still = crate::as_the_check();
         let Some(v) = self.verdict.clone() else { return div().into_any_element() };
         let opens = cx.listener(|this: &mut Self, _: &gpui::ClickEvent, _, cx| { this.open = !std::mem::take(&mut this.was); cx.stop_propagation(); cx.notify() });
         let pill = div().flex().flex_none().items_center().gap(px(4.)).h(look::tall(18.)).px(px(6.)).rounded_full().whitespace_nowrap().num(XS);

@@ -524,6 +524,7 @@ fn amount_box(size: Pixels) -> Div {
 
 impl Render for BulkTable {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _still = crate::as_the_check();
         if self.wants_sign_in() { return self.sign_in_box(cx) }
         if let Some(e) = self.error.clone() { return self.error_box(&e, cx) }
         self.make_boxes(window, cx);

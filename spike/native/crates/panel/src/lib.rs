@@ -392,6 +392,10 @@ impl Panel {
 
 /// Settings › Look, "Animations": every fade and motion asks here.
 static MOVING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+thread_local! { static STANDS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
+/// The price check's own "Animations" is off: so it is for what is beside it or in its place.
+pub fn set_still(on: bool) { STANDS.set(on) }
+pub(crate) fn as_the_check() -> woke_ui::parts::moves::Still { woke_ui::parts::moves::still(STANDS.get()) }
 pub fn moving() -> bool { MOVING.load(std::sync::atomic::Ordering::Relaxed) }
 pub fn set_moving(on: bool) { MOVING.store(on, std::sync::atomic::Ordering::Relaxed) }
 

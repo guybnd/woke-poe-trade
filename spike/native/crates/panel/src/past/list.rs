@@ -137,6 +137,7 @@ impl PastList {
 
 impl Render for PastList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _still = crate::as_the_check();
         let found = self.found(cx);
         let mut rows: Vec<AnyElement> = vec![];
         let mut day = String::new();

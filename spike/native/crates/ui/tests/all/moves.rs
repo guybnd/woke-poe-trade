@@ -1,18 +1,19 @@
 //! What opens, shuts and slides: seen on its way, and in its place for a click from the first frame on.
-use gpui::{Context, IntoElement, Modifiers, MouseButton, Quad, Render, Rgba, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px, rgb};
+use gpui::{Context, IntoElement, Modifiers, MouseButton, Quad, Render, Rgba, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px, rgb, size};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
-use woke_ui::parts::moves;
+use woke_ui::parts::{moves, trace::{Trace, trace}};
 
 const RED: u32 = 0xff0000;
 const BLUE: u32 = 0x0000ff;
 #[derive(Default)]
-struct Stage { red: bool, blue: bool, grown: bool, note: Option<u64>, menu: bool, clicks: Rc<Cell<usize>>, drawn: Rc<Cell<usize>> }
+struct Stage { still: bool, line: Option<bool>, red: bool, blue: bool, grown: bool, note: Option<u64>, menu: bool, clicks: Rc<Cell<usize>>, drawn: Rc<Cell<usize>> }
 struct View(Rc<RefCell<Stage>>);
 impl Render for View {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.0.borrow();
+        let _still = moves::still(s.still);
         s.drawn.set(s.drawn.get() + 1);
         let window = |ink: u32, left: f32, clicks: Rc<Cell<usize>>| div().id(("w", ink as usize)).absolute().left(px(left)).top(px(100.)).size(px(50.)).bg(rgb(ink)).occlude().on_mouse_down(MouseButton::Left, move |_, _, _| clicks.set(clicks.get() + 1));
         let mut all = vec![];
@@ -21,7 +22,7 @@ impl Render for View {
         if s.grown { all.push(moves::part(3, div().absolute().left(px(200.)).top(px(100.)).size(px(100.)).rounded(px(10.)).border_2().border_color(rgb(0xffffff)).bg(rgb(0x102030)).occlude().on_mouse_down(MouseButton::Left, { let n = s.clicks.clone(); move |_, _, _| n.set(n.get() + 1) }).child(div().text_color(rgb(0x00ffff)).child("Grown"))).comes(|| moves::grows(point(px(40.), px(300.))))) }
         let windows = moves::come_and_go("windows", all, w, cx);
         let notes = moves::come_and_go("notes", s.note.map(|n| moves::note(n, div().absolute().left(px(300.)).top(px(10.)).size(px(20.)).bg(rgb(0x00ff00 + n as u32)))).into_iter().collect(), w, cx);
-        div().size_full().children(windows).children(notes).children(s.menu.then(|| moves::menu("menu", div().absolute().left(px(5.)).top(px(200.)).size(px(30.)).bg(rgb(0xffff00)))))
+        div().size_full().children(windows).children(notes).children(s.line.map(|still| div().absolute().left(px(400.)).top(px(100.)).size(px(70.)).child(trace(&Trace::round(size(px(70.), px(70.))), still)))).children(s.menu.then(|| moves::menu("menu", div().absolute().left(px(5.)).top(px(200.)).size(px(30.)).bg(rgb(0xffff00)))))
     }
 }
 struct Rig<'a> { of: Rc<RefCell<Stage>>, view: gpui::Entity<View>, cx: &'a mut VisualTestContext }
@@ -107,6 +108,30 @@ fn off_is_off(cx: &mut TestAppContext) {
     assert_eq!((r.one(RED), r.one(0x00ff01), r.one(0xffff00), r.moving()), ((100., 100., 1.), (300., 10., 1.), (5., 200., 1.), false));
     r.set(|s| (s.red, s.note, s.menu) = (false, None, false));
     assert!(r.quads(RED).is_empty() && r.quads(0x00ff01).is_empty() && !r.moving());
+}
+
+/// A window's own switch: what it makes stands still, and nothing else does.
+#[gpui::test]
+fn off_for_one_window(cx: &mut TestAppContext) {
+    let mut r = Rig::new(cx);
+    r.set(|s| (s.still, s.red, s.note, s.menu) = (true, true, Some(1), true));
+    assert_eq!((r.one(RED), r.one(0x00ff01), r.one(0xffff00), r.moving()), ((100., 100., 1.), (300., 10., 1.), (5., 200., 1.), false));
+    r.set(|s| (s.red, s.note, s.menu) = (false, None, false));
+    assert!(r.quads(RED).is_empty() && r.quads(0x00ff01).is_empty() && !r.moving());
+    r.set(|s| (s.still, s.red) = (false, true));
+    assert!(r.moving());
+}
+
+/// The gold box round a checked item: a line that runs round it, or all of it at once.
+#[gpui::test]
+fn the_gold_box_is_there_at_once(cx: &mut TestAppContext) {
+    let mut r = Rig::new(cx);
+    let gold = |r: &mut Rig| r.quads(0xc7a25a).iter().filter(|q| q.background.as_solid().unwrap().a > 0.99).count();
+    r.set(|s| s.line = Some(false));
+    let all = r.quads(0xc7a25a).len();
+    assert!(r.moving() && all > 4 && gold(&mut r) < all);
+    r.set(|s| s.line = Some(true));
+    assert_eq!((gold(&mut r), r.moving()), (all, false));
 }
 
 /// Two parts that fold in a box that scrolls, and something beside it that doesn't move.

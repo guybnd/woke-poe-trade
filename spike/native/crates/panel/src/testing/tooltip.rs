@@ -957,6 +957,25 @@ fn a_click_moves_what_it_changes(cx: &mut TestAppContext) {
     assert_eq!(*told.borrow(), [false, true]);
 }
 
+/// The menus of a check go by its own switch too, in both games.
+#[gpui::test]
+fn its_menus_stand_still_with_animations_off(cx: &mut TestAppContext) {
+    for (game, name, words_of) in [(Game::Poe1, "rare-body-armour-es", "increased Energy Shield"), (Game::Poe2, "RareBodySanctified", "increased Energy Shield")] {
+        let mut o = styled(game, name, cx);
+        let id = row(&o, words_of);
+        for on in [false, true] {
+            o.panel.update(o.cx, |p, cx| { p.menu = None; p.move_tooltip(on, cx) });
+            for _ in 0..12 { o.cx.executor().advance_clock(std::time::Duration::from_millis(50)); draw(&mut o); o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx)) }
+            assert!(!o.cx.update(|w, _| w.is_moving()), "{game:?} at rest");
+            let at = words(place(&mut o, &format!("tip-row-{}", id.0)));
+            click(&mut o, at, MouseButton::Right);
+            o.cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx));
+            assert!(o.panel.read_with(o.cx, |p, _| p.menu.is_some()), "{game:?}: the menu is open");
+            assert_eq!(o.cx.update(|w, _| w.is_moving()), on, "{game:?} {on}");
+        }
+    }
+}
+
 /// The plain strip over the item holds all of the title bar, side by side, whatever the league is called.
 #[gpui::test]
 fn the_strip_has_everything_side_by_side(cx: &mut TestAppContext) {

@@ -2,7 +2,7 @@
 //! where "Trade" opens. The rules are woke_net::travel's.
 use woke_ui::places::Placed as _;
 use super::{Panel, PanelEvent};
-use gpui::{Animation, AnimationExt, AnyElement, Context, Div, FontWeight, Rgba, SharedString, canvas, div, point, prelude::*, px};
+use gpui::{Animation, AnyElement, Context, Div, FontWeight, Rgba, SharedString, canvas, div, point, prelude::*, px};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -103,8 +103,7 @@ fn spinner() -> AnyElement {
         }).size_full())
     };
     let place = div().size(px(11.));
-    if !super::moving() { return notch(place, 0.).into_any_element() }
-    place.with_animation("spin", Animation::new(Duration::from_secs(2)).repeat(), notch).into_any_element()
+    woke_ui::parts::moves::rounds("spin", Animation::new(Duration::from_secs(2)), place, notch)
 }
 fn read(d: travel::Door) -> Shown {
     let tone = match d.look { Look::Idle => None, Look::Dim => Some(DIM), Look::Busy => Some(ACCENT), Look::Ok => Some(UP), Look::Warn | Look::Wait => Some(WARN), Look::Bad => Some(DOWN) };
