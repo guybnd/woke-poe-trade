@@ -111,7 +111,7 @@ fn vaal_card(name: &str, cx: &Cx) -> Option<Card> {
     let title = format!("{name} {start}: Vaal it?");
     let outcomes = r.outcomes.iter().map(|o| TableRow { chaos: o.chaos, ..TableRow::new(vec![Cell::sub(&o.label, o.est.clone()), format!("{}%", num(fixed(o.chance * 100., 1))).into()]) }).collect();
     Some(Card::new(format!("vaal-gem:{name}"), "Vaal it?", &title, format!("{profit}{} on average · {} gain, {} lose", if r.unpriced != 0. { "?" } else { "" }, percent(r.gain), percent(r.lose)), "fas fa-dice").title(&title).tip(Tip::of(name).kind("SkillGem"))
-        .section(Section::rows(vec![Row::new(format!("Clean {start} sells for")).chaos(r.now), Row::new("Average After Corruption").chaos(r.ev), Row::new("Expected profit").value(&profit)]))
+        .section(Section::rows(vec![Row::new(format!("Clean {start} sells for")).chaos(r.now), Row::new("Average After Vaal Orb").chaos(r.ev), Row::new("Expected profit").value(&profit)]))
         .section(Section::table(Table { price_at: Some(2), ..Table::new(&["Outcome", "Chance", "Price"], outcomes) }).label("Outcomes"))
         .sections((r.unpriced != 0.).then(|| Section::line(format!("{} of outcomes have no poe.ninja price and count as 0.", percent(r.unpriced)))))
         .section(Section::line(format!("Assumes a clean {start} gem. A lost level counts as a corrupted level 1.")))

@@ -106,6 +106,6 @@ fn card(f: &Facts, shown: bool, place: String) -> Card {
     Card::new(format!("loot2:{}|{name}", if unique { "unique" } else { "item" }), "Loot filter", name.clone(),
         format!("{}{word} by {place}", if unique { "Unique: " } else { "" }), if shown { "fas fa-filter" } else { "fas fa-eye-slash" })
         .tip(Tip::of(name))
-        .section(Section::rows(vec![Row::new(if unique { "Unique loot filter" } else { "Loot filter" }).value(word), Row::new("Rule").value(place)]))
+        .section(Section::rows(vec![Row::new(if unique { "Loot filter (unique)" } else { "Loot filter" }).value(word), Row::new("Rule").value(place)]))
         .action(Action::tool("Open loot filter", "woke-loot-filter"))
 }

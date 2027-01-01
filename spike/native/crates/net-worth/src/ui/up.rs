@@ -156,7 +156,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         line(div()).child(since("Synced", "Not synced yet").id("source").tooltip(tip("Reprices show on the next hourly sync, new notes within a day. Listed days are rough")))
     } else {
         let f = ui.clone();
-        line(div()).justify_between().gap(px(12.)).child(toggle("listed-auto", s.set["listedAuto"] != false, "Auto Refresh in Hideout", on(move |on: bool, _: &mut Window, _: &mut App| f.set("listedAuto", on)))
+        line(div()).justify_between().gap(px(12.)).child(toggle("listed-auto", s.set["listedAuto"] != false, "Auto Refresh Faustus", on(move |on: bool, _: &mut Window, _: &mut App| f.set("listedAuto", on)))
             .tooltip(tip("One trade search on your account when you enter your hideout, at most every 30 min, after your first Refresh. Never while AFK."))).child(since("Read", "Not read yet"))
     }.into_any_element()];
     // In PoE 2 they come with the sync of your public tabs.

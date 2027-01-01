@@ -116,7 +116,7 @@ impl ChallengesWindow {
     fn problem(&self, s: &State) -> Option<AnyElement> {
         let p = s.problem.as_ref()?;
         let (words, more) = match p {
-            Problem::NoAccount => ("To sync, sign in to pathofexile.com or set your account name in Settings, Challenge guide.".to_string(), None),
+            Problem::NoAccount => ("Sign in to pathofexile.com to sync".to_string(), Some("Or set your account name in Settings, Challenge guide.")),
             Problem::Nobody(who) => (format!("No profile found for {who}. Check the account name in Settings."), None),
             Problem::Private => ("Profile challenges may be private".into(), Some("No challenges visible on your profile. It may be private: public profiles are needed to sync.")),
             Problem::Failed => ("Couldn't read your profile".into(), None),

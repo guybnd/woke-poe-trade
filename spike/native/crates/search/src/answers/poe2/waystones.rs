@@ -212,7 +212,7 @@ fn expedition(all: &Expedition, q: &str, cx: &Cx) -> Option<Card> {
     let bosses: Vec<Row> = all.island.iter().filter(|m| m.boss.is_some()).map(|m| Row::new(m.lines[0].strip_prefix("Area contains ").unwrap_or(&m.lines[0])).value(format!("Area level {}+", m.level.map_or("?".into(), num)))).collect();
     let c = card(cx, "poe2-expedition:sagas".into(), "Logbooks and Sagas", "A Saga picks your next Logbook's boss", "fas fa-book", LOGBOOKS)
         .section(Section::line("Expedition Logbook (0.5): reveals an Ocean Biome on the Atlas with at least one Grand Expedition. Used at a Logbook Expedition node; it has no mods of its own."))
-        .section(Section::rows(sagas.map(|(b, does)| { let name = format!("{b}'s Saga"); Row::new(&name).value(does).item(name) }).collect()).label("Sagas"));
+        .section(Section::rows(sagas.map(|(b, does)| { let name = format!("{b}'s Saga"); Row::new(&name).value(does).item(name) }).collect()).label("Sagas (in your inventory)"));
     Some(if bosses.is_empty() { c } else { c.section(Section::rows(bosses).label("Bosses by Area Level")) })
 }
 fn remnants(cx: &Cx, id: String, name: String, mut list: Vec<&Remnant>) -> Card {
@@ -299,7 +299,7 @@ pub fn juice(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     });
     if !add.is_empty() {
         let rows = add.iter().take(8).map(|m| TableRow::new(vec![filled(&m.lines, m.tiers.last().map_or(&[], |t| t)).into(), format!("{}%", num(m.gives(g.reward))).into()])).collect();
-        c = c.section(Section::table(Table::new(&["Mod", "Adds"], rows)).label("Waystone Mods")).section(Section::line(format!("{} waystone mods add {label}; it stacks with the tablets. Rate them in Map mods to see them on Alt+M.", add.len())));
+        c = c.section(Section::table(Table::new(&["Mod", "Adds"], rows)).label("Waystone mods")).section(Section::line(format!("{} waystone mods add {label}; it stacks with the tablets. Rate them in Map mods to see them on Alt+M.", add.len())));
     }
     vec![c.section(Section::line("Use tablets in your Map Device to add their mods to a map. Each shows its uses left."))]
 }

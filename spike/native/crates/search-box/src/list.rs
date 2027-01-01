@@ -64,7 +64,7 @@ impl SearchBox {
             }
         }
         if self.model.typed().is_some() && self.model.lines().next().is_none() {
-            all.push(div().flex_none().px(PAD).py(px(12.)).body(MD).text_color(DIM).child("No recent searches").into_any_element());
+            all.push(div().flex_none().px(PAD).py(px(12.)).body(MD).text_color(DIM).child("Nothing searched yet: ? for ideas").into_any_element());
         }
         if std::mem::take(&mut self.moved) && let Some(i) = at { self.list.scroll_to_item(i) }
         div().relative().flex().flex_col().flex_1().min_h_0()

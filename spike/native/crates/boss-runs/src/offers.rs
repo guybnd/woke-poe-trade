@@ -229,7 +229,7 @@ fn map_card(w: &Worth, vaults: &Vaults, cx: &Cx) -> Card {
         Row::new("Profit per map").chaos(profit),
     ];
     if let Some(v) = vaults.of(m) {
-        let row = Row::new(format!("Vault: {} (not in profit)", v.name)).action(Action::search("Vault rewards", v.short()));
+        let row = Row::new(format!("Vault: {} (average, not in profit)", v.name)).action(Action::search("Vault rewards", v.short()));
         summary.push(match nightmare::typical(v, &Exact(Searched(cx.prices))) { Some(c) => row.chaos(c), None => row.value("varies").dim() });
     }
     // They are sorted by what they add.

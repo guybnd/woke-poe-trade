@@ -97,7 +97,7 @@ impl Render for Page {
         let under = under.len();
         div().placed("chancing").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).mb(px(4.))
-                .child(toggle("on", c.on, "Chance bases, average from", set_on))
+                .child(toggle("on", c.on, "Chancing bases, average", set_on))
                 .child(boxed(88., field)).child(div().body(SM).child("or one is worth")).child(boxed(96., one))
                 .child(info("info", INFO)))
             .when(c.on, |d| d.child(div().body(XS).text_color(FAINT).child(words)).child(div().flex().flex_col().flex_none().gap(px(2.)).children(above)))

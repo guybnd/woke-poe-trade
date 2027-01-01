@@ -29,7 +29,7 @@ impl Tool for Update {
         let col = ink.col(8.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(10.));
         if self.ready {
             return col.child(format!("{} is ready", self.version))
-                .child(ink.row(0.).child(ink.button("restart", "restart", "").child("Restart now"))).into_any_element();
+                .child(ink.row(0.).child(ink.button("restart", "restart", "Only the app restarts, the game keeps running").child("Restart now"))).into_any_element();
         }
         let far = self.percent().map_or(String::new(), |p| format!(": {p}"));
         col.child(format!("Downloading {}{far}", self.version)).into_any_element()

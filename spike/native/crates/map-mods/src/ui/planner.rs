@@ -58,8 +58,8 @@ impl MapModsWindow {
             chip_button(SharedString::from(format!("goal-{}", goal_words(g))), g == p.goal).child(pic.draw(15.)).child(goal_words(g)).on_click(move |_, _, _| tell(Do::PlanGoal(g)))
         }));
         let (how, reset) = match p.goal {
-            Goal::One(g) => (format!("T17 mods that give it{}. Deselect the ones your build can't run and the search avoids them.\nMods you rated Bad in Maps start deselected and are avoided even when not listed.", if g == plan::Goal::Pack { " (the 17-20% ones; every mod gives about 5%)" } else { "" }), "Select and deselect by your Maps ratings again"),
-            Goal::Two(_) => ("Waystone mods that add it. The best start selected, up to 8. Deselect the ones your build can't run and the search avoids them.\nThe rest are left out until you select them. Mods you rated Bad start deselected and are avoided even when not listed.".into(), "Select and deselect by your Waystones ratings again"),
+            Goal::One(g) => (format!("T17 mods that give it{}. Deselect the ones your build can't run and the search avoids them.\nMods you rated Bad in Maps start deselected and are avoided even when not listed.", if g == plan::Goal::Pack { " (the 17-20% ones; every mod gives about 5%)" } else { "" }), "Back to your Maps ratings"),
+            Goal::Two(_) => ("Waystone mods that add it. The best start selected, up to 8. Deselect the ones your build can't run and the search avoids them.\nThe rest are left out until you select them. Mods you rated Bad start deselected and are avoided even when not listed.".into(), "Back to your Waystones ratings"),
         };
         let tell = n.tell.clone();
         let words = div().flex().items_center().gap(px(8.)).child(hint(how).flex_1().min_w_0()).when(p.counts.by_hand(), |d| d.child(ghost("reset-ticks").child("Reset Selection").tooltip(tip(reset)).on_click(move |_, _, _| tell(Do::PlanReset))));

@@ -168,7 +168,7 @@ impl Panel {
         let lit = field.read(cx).is_focused(window);
         div().flex().flex_col().gap(px(2.)).pt(px(2.)).pl(px(13.))
             .child(div().h(look::tall(21.)).px(px(6.)).num(SM).when(!lit, |d| d.italic().border_dashed()).border_1().border_color(LINE_STRONG).rounded(px(2.)).child(field))
-            .when(!query.is_empty() && hits.is_empty(), |d| d.child(div().text_size(XS).text_color(DIM).child(format!("No Valdo mod matches \"{query}\""))))
+            .when(!query.is_empty() && hits.is_empty(), |d| d.child(div().text_size(XS).text_color(DIM).child(format!("No match: Enter adds \"{query}\""))))
             .children(hits.into_iter().enumerate().map(|(i, m)| div().placed(("valdo-hit", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(m.clone())
                 .on_click(cx.listener(move |this, _, _, cx| this.add_valdo(&m, cx)))))
             .into_any_element()

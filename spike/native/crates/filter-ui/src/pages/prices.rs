@@ -313,7 +313,7 @@ impl Prices {
         let box_ = self.tick("tick-all".into(), ticked > 0, all).tooltip(tip("Select all or none"));
         div().flex().flex_none().items_center().gap(px(10.)).px(px(12.)).py(px(6.)).bg(PANEL_2).border_b_1().border_color(LINE_STRONG).body(SM)
             .child(if n > 0 { box_.on_click(cx.listener(move |this, _, _, cx| this.put_ticks(None, |_| !all, cx))) } else { box_.opacity(0.45).cursor_default() })
-            .child(div().flex().gap(px(4.)).child(strong(if waiting > 0 { waiting.to_string() } else { "Nothing".into() })).child("waiting for you").when(ticked > 0, |d| d.child("·").child(strong(ticked.to_string())).child("ticked")))
+            .child(div().flex().gap(px(4.)).child(strong(if waiting > 0 { waiting.to_string() } else { "Nothing".into() })).child("waiting for you").when(ticked > 0, |d| d.child("·").child(strong(ticked.to_string())).child("selected")))
             .when(n > 0, |d| d
                 .child(div().placed("select").flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.border_color(ACCENT)).child("Select").child(icon('\u{f0d7}', XS)).tooltip(tip("Select a whole list at once")).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.select(e, cx))))
                 .child(div().placed("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(TICK_HELP))))

@@ -114,7 +114,7 @@ impl Render for SolverWindow {
                 let of = self.of.clone();
                 toggle("bar-names", s.names, "Rune Names in Game", on(move |is: bool, _, _| of.act(Do::Names(is)))).tooltip(tip("In the map you took them in, your runes stand in a row above the toolbar. On: with their names, off: only their pictures"))
             }))
-            .when(!s.unnamed.is_empty(), |d| d.child(head("Unknown Runes")).child(div().flex().flex_col().flex_none().pb(px(6.)).children(s.unnamed.iter().enumerate().map(|(i, u)| self.unnamed(i, u)))))
+            .when(!s.unnamed.is_empty(), |d| d.child(head("Unknown Runes").id("unnamed").tooltip(tip("Their reward can't be read. Name each one once."))).child(div().flex().flex_col().flex_none().pb(px(6.)).children(s.unnamed.iter().enumerate().map(|(i, u)| self.unnamed(i, u)))))
     }
 }
-pub(super) const CLEARED: &str = "Carried Runes: list cleared";
+pub(super) const CLEARED: &str = "Carried Runes cleared";

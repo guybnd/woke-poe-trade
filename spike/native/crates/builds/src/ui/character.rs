@@ -50,7 +50,7 @@ impl BuildsWindow {
             Some((name, when, says)) => div().flex().min_w_0().items_baseline().child(div().placed("who").min_w_0().truncate().child(name)).child(small(when).id("when").min_w_0().truncate().map(|mut d| { d.style().flex_shrink = Some(1000.); d }).when_some(says, |d, t| d.tooltip(tip(t)))),
             None => div().text_color(DIM).child(if s.poe2 {
                 if c.pending || !c.looked { "Looking for your character…".into() } else if s.me.name.is_empty() { "No PoB import yet".into() } else { format!("No PoB import of {} yet", s.me.name) }
-            } else if c.pending { "Reading your character…".into() } else { "No character yet".to_string() }),
+            } else if c.pending { "Reading your character…".into() } else { "Character not read yet".to_string() }),
         };
         let little = |d: gpui::Stateful<Div>| d.gap(px(5.));
         let (again, says) = if s.poe2 { ("Look again", "Look in the builds folder again, after importing or re-importing in Path of Building") } else { ("Read now", "Read your character from pathofexile.com") };
@@ -74,7 +74,7 @@ impl BuildsWindow {
             out = out.child(small(format!("In Path of Building (PoE 2), open Import/Export Build › Import from website, pick {} and save. Import again to update it.", if s.me.name.is_empty() { "your character" } else { &s.me.name })).pt(px(4.)))
         }
         if s.poe2 && c.import.as_ref().is_some_and(|i| i.rel == o.rel) {
-            return out.child(div().pt(px(8.)).text_color(DIM).child("No other build to compare with")).into_any_element()
+            return out.child(div().pt(px(8.)).text_color(DIM).child("This is your own character")).into_any_element()
         }
         let Some(a) = c.against.clone().filter(|_| there) else { return out.into_any_element() };
         out.child(self.to_take(s, &a, cx)).children(a.defences.as_ref().map(|d| self.defences(s, o, d))).children(self.to_buy(s, &a, cx)).child(self.worn(s, &a)).child(self.socketed(s, o, &a)).into_any_element()

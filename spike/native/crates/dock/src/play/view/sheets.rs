@@ -78,7 +78,7 @@ impl Play {
         };
         div().flex().flex_col().gap(px(2.))
             .child(line("quick-shown", "shown", on, "Show the icon row"))
-            .when(!on, |d| d.child(div().text_size(SM).text_color(DIM).pb(px(4.)).child("Settings, Icon row")))
+            .when(!on, |d| d.child(div().text_size(SM).text_color(DIM).pb(px(4.)).child("Back in Settings, Icon row")))
             .child(line("quick-hover", "hoverOpens", hover, "Open cards on hover"))
             .child(line("quick-messages", "peeks", peeks, "Messages"))
             .child(line("quick-side", "vertical", side, "Stand the row on its side"))

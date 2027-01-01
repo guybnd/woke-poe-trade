@@ -134,7 +134,7 @@ fn what_was_sold_and_the_last_death() {
     assert!(c.sub.contains(':'));
     let rows: Vec<_> = c.sections[0].rows.iter().map(|r| (&*r.label, r.value.as_deref().unwrap())).collect();
     assert_eq!(rows, [("Death", "2nd in this map"), ("After coming back", "1:57"), ("Character", "Zed"), ("Waystone", "Tier 15"), ("Last voice", "Doryani, 5s before")]);
-    assert_eq!(c.sections[1].label.as_deref(), Some("Likely Waystone Mods (last of 3)"));
+    assert_eq!(c.sections[1].label.as_deref(), Some("Likely Waystone Mods (last of 3 checked)"));
     assert_eq!(c.sections[1].rows.iter().map(|r| (&*r.label, r.dim)).collect::<Vec<_>>(), [("20% increased Monster Damage", false), ("Something new", true)]);
     assert_eq!((c.sections[2].label.as_deref(), &*c.sections[2].rows[0].label, c.sections[2].rows[0].value.as_deref()), (Some("Earlier deaths"), "Clearfell", Some("1st death")));
     assert!(ask(&app, &h, "deathly", true).is_empty() && ask(&app, &h, "death", false).is_empty());

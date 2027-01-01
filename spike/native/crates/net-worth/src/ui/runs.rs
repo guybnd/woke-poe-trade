@@ -304,7 +304,7 @@ fn card(v: &mut NetWorthWindow, ui: &Ui, r: &Run, w: &mut Window, cx: &mut Conte
         all.push(run_summary::draw(v, ui, o, sum, w, cx));
     } else {
         all.extend(columns(v, ui, &opened, w, cx));
-        if r.tally_partial { all.push(div().flex().items_center().gap(px(5.)).body(SM).text_color(DIM).child("Partial Session").child(info("run-partial", "Started in the past: small items from before you pressed Start may be missing.")).into_any_element()) }
+        if r.tally_partial { all.push(div().flex().items_center().gap(px(5.)).body(SM).text_color(DIM).child("Partial Run").child(info("run-partial", "Started in the past: small items from before you pressed Start may be missing.")).into_any_element()) }
     }
     let closes = (!live).then(|| ui.does(|v, (), _, _| v.runs.open(None, false)));
     div().placed("run-card").flex().flex_col().flex_none().gap(px(12.)).px(px(12.)).py(px(8.)).border_1().border_color(LINE).children(all)

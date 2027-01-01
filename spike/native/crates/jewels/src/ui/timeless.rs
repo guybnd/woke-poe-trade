@@ -242,7 +242,7 @@ impl JewelWindow {
                 let (id, art) = (x.0, of(&r1, x.0));
                 choice(&u1, label(&r1, *x), id == s1.socket, move |v| v["socket"] = id.into()).art(move || stat_icon(art.clone(), None, 15.).into_any_element()).into()
             })).collect()
-        }).tooltip(tip("Jewel Sockets"));
+        }).tooltip(tip("Jewel Socket"));
         let parts = if s.ascendancy.is_some() {
             Some(segmented_told("keep", s.keep, &[(false, "Any seed", "Lists seeds that change an ascendancy notable you take, too"), (true, "Keep my ascendancy", "Only seeds that leave the ascendancy notables you take as they are")], u.sets(|k: bool, v: &mut Value| v["timeless"]["keepAsc"] = k.into())))
         } else if s.walks() { None } else {

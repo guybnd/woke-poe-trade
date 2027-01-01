@@ -232,8 +232,8 @@ impl Strip {
             any_of: f.and_then(|f| {
                 let any = f.any_of.as_ref()?;
                 let (on, n, label) = (is_any_of(f), any.ids.len(), &any.label);
-                let title = if on { format!("Selected: Has and Not count any {label} (all {n} kinds). Deselect to count only this one.") }
-                    else { format!("Deselected: Has and Not count only this {label}. Select to count any of the {n} kinds.") };
+                let title = if on { format!("Has and Not count any {label} ({n} kinds)\n[[Click]] to count only this one") }
+                    else { format!("Has and Not count only this {label}\n[[Click]] to count all {n} kinds") };
                 Some(AnyOfBox { label: any.label.clone(), on, title })
             }),
         };

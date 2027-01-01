@@ -186,7 +186,7 @@ fn heads(v: &View, icons: f32, mark: AnyElement) -> AnyElement {
 }
 fn side_head(s: &Side) -> AnyElement {
     let name = if s.prefix { "Prefixes" } else { "Suffixes" };
-    div().placed(name).flex().flex_none().items_end().gap(px(6.)).h(tall(25.)).px(px(4.)).pb(px(2.)).border_b_1().border_color(LINE).label(SM).text_color(FG).child(name).child(div().text_color(DIM).child(format!("{} of 2", s.ticked))).into_any_element()
+    div().placed(name).flex().flex_none().items_end().gap(px(6.)).h(tall(25.)).px(px(4.)).pb(px(2.)).border_b_1().border_color(LINE).label(SM).text_color(FG).child(name).child(div().id("side-count").text_color(DIM).child(format!("{} selected", s.ticked)).tooltip(tip("A jewel has up to 2"))).into_any_element()
 }
 fn row(i: usize, high: f32, icons: f32, v: &Rc<View>, u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let (m, r): (&Mod, _) = (&v.mods()[i], v.rows[i]);

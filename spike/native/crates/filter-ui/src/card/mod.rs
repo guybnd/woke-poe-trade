@@ -425,7 +425,7 @@ impl ItemCard {
         };
         let last = s.keys.last().map_or(1, |k| k.key);
         div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).child(key(&s.auto, cx)).child(key(&s.hide, cx)).children(s.keys.iter().map(|k| key(k, cx))))
-            .when(!lit, |d| d.child(div().body(XS).text_color(FAINT).child(format!("Keys 0 to {last}"))))
+            .when(!lit, |d| d.child(div().body(XS).text_color(FAINT).child(format!("Hover for keys 0 to {last}"))))
     }
     /// The tour's card under the part it is about.
     fn tour(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
