@@ -8,7 +8,7 @@ use std::sync::Arc;
 use woke_choices::Pick;
 use woke_core::parser::item::ParsedItem;
 use woke_core::parser::meta::ItemCategory;
-use woke_price::actions::runes_in::{self, RunesIn};
+use woke_price::actions::runes_in::{self, ByHand, RunesIn};
 use woke_price::look::tooltip::{TipLine, Words};
 use woke_price::*;
 use woke_ui::text_input::wheel;
@@ -31,6 +31,7 @@ pub(crate) struct Added {
     of: Option<Arc<ParsedItem>>,
     offer: Option<Offer>,
     n: u32,
+    by_hand: ByHand,
     /// The item with them in it.
     item: Option<Arc<ParsedItem>>,
 }
@@ -68,10 +69,12 @@ impl Panel {
     pub(crate) fn put_runes(&mut self, n: u32) {
         let was = self.runes_added();
         if n == was { return }
+        let by_value = self.is_by_value();
         self.has_runes(n);
         let Some(o) = &self.tooltip.runes.offer else { return };
         let (was, now) = (self.numbers_with(&o.runes, was), self.numbers_with(&o.runes, self.runes_added()));
-        runes_in::follow(&mut self.presets, &mut self.edits, &was, &now);
+        runes_in::follow(&mut self.presets, &mut self.edits, &mut self.tooltip.runes.by_hand, &was, &now);
+        if by_value { self.by_value = Some(super::edits::ticks(self.stats())) }
         self.tooltip.tip = None;
     }
     /// The player's: one step to undo.
@@ -105,7 +108,8 @@ impl Panel {
     /// The button after a number: what it would be with all of them, or what it is with those in it.
     pub(crate) fn runes_chip(&self, l: &TipLine, f: Option<&StatFilter>, w: &Window, cx: &mut Context<Self>) -> Option<Tag> {
         let (f, Words::Prop { label, key, .. }) = (f?, &l.words) else { return None };
-        if !self.kit.player().runes_added { return None }
+        // With some in, it stays: nothing else takes them out.
+        if !self.kit.player().runes_added && self.runes_added() == 0 { return None }
         let runes = &self.tooltip.runes.offer.as_ref()?.runes;
         let (added, most) = (self.runes_added(), runes.most);
         let n = if added > 0 { added } else { most };

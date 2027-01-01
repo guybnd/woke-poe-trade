@@ -90,6 +90,7 @@ pub fn title(step: Step, category: Option<&ItemCategory>, rarity: Option<ItemRar
 /// What a white search put aside.
 #[derive(Debug, Clone)]
 pub struct White { before: Option<base::Kept>, after: base::Kept, fractured: Option<bool>, rows: Vec<(RowId, bool)> }
+impl White { pub(super) fn kept(&mut self) -> Vec<&mut base::Kept> { std::iter::once(&mut self.after).chain(&mut self.before).collect() } }
 
 impl Panel<'_> {
     /// `base`: identified gear the Base button prices. A jewel only loses its

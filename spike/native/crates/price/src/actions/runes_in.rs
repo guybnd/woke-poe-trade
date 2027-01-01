@@ -8,6 +8,7 @@ use crate::filters::presets::VIRTUAL;
 use crate::filters::types::*;
 use crate::look::dps::{ADDS_LIGHTNING, weapon_dps};
 use crate::tables::Tables;
+use std::collections::HashMap;
 use woke_core::GameData;
 use woke_core::data::Namespace;
 use woke_core::js;
@@ -104,17 +105,40 @@ pub fn raises(f: &StatFilter) -> bool {
     f.tag == FilterTag::Property && f.trade_id.first().is_some_and(|id| matches!(id.as_str(), "item.armour" | "item.evasion_rating" | "item.energy_shield" | "item.total_dps" | "item.physical_dps" | "item.elemental_dps"))
 }
 
-/// The rows of every search go from the numbers `was` has to those of `now`. One set by hand goes up or down as much.
-pub fn follow(presets: &mut Presets, edits: &mut Edits, was: &[StatFilter], now: &[StatFilter]) {
+/// Numbers set by hand: as they were set, the item's own then, and what became of them. From there they go up and back
+/// down, so that no step rounds a rounded one.
+#[derive(Debug, Clone, Default)]
+pub struct ByHand(HashMap<(&'static str, RowId, u8, bool), (f64, f64, f64)>);
+
+/// The rows of every search go from the numbers `was` has to those of `now`. One set by hand goes up or down as much. And
+/// so does what the other clicks would put back.
+pub fn follow(presets: &mut Presets, edits: &mut Edits, by_hand: &mut ByHand, was: &[StatFilter], now: &[StatFilter]) {
     let of = |rows: &[StatFilter], f: &StatFilter| rows.iter().find(|r| r.trade_id == f.trade_id).and_then(|r| r.roll.clone());
-    for f in presets.presets.iter_mut().flat_map(|p| &mut p.stats).filter_map(|s| match s { FilterOrGroup::Row(f) if raises(f) => Some(f), _ => None }) {
-        let (Some(from), Some(to)) = (of(was, f), of(now, f)) else { continue };
-        let asks = |v: Option<f64>, from_v: Option<f64>, to_v: Option<f64>| if v == from_v { to_v } else { v.map(|v| js::round(v * to.value / from.value)) };
-        // A line left out asks for nothing now: what it gets back follows too.
-        if let Some((kept, _)) = edits.before_exclude.get_mut(&f.id) { *kept = (asks(kept.0, from.min, to.min), asks(kept.1, from.max, to.max)) }
-        let Some(r) = &mut f.roll else { continue };
-        if !f.not { (r.min, r.max) = (asks(r.min, from.min, to.min), asks(r.max, from.max, to.max)) }
-        (r.value, r.default, r.bounds) = (to.value, to.default, to.bounds);
+    for p in &mut presets.presets {
+        for f in p.stats.iter_mut().filter_map(|s| match s { FilterOrGroup::Row(f) if raises(f) => Some(f), _ => None }) {
+            let (Some(from), Some(to)) = (of(was, f), of(now, f)) else { continue };
+            let (preset, id) = (p.id, f.id);
+            // `which`: the row's own, or one of those that are put back.
+            let mut one = |which: u8, top: bool, v: Option<f64>| {
+                let (from_end, to_end) = if top { (from.max, to.max) } else { (from.min, to.min) };
+                let scaled = |set: f64, at: f64| if at == to.value { set } else { js::round(set * to.value / at) };
+                let key = (preset, id, which, top);
+                if let (Some(v), Some(k)) = (v, by_hand.0.get_mut(&key)) && k.2 == v { k.2 = scaled(k.0, k.1); return Some(k.2) }
+                if v == from_end { return to_end }
+                let (set, next) = (v?, scaled(v?, from.value));
+                by_hand.0.insert(key, (set, from.value, next));
+                Some(next)
+            };
+            let mut ends = |which, min: &mut Option<f64>, max: &mut Option<f64>| (*min, *max) = (one(which, false, *min), one(which, true, *max));
+            if let Some(((min, max), _)) = edits.before_exclude.get_mut(&id) { ends(1, min, max) }
+            let base = edits.base.get_mut(preset).into_iter().flat_map(|b| b.kept());
+            let white = edits.white.get_mut(preset).into_iter().flat_map(|w| w.kept());
+            // A row left out asks for nothing, there too.
+            for (i, k) in base.chain(white).enumerate() { if let Some(m) = k.1.iter_mut().find(|m| m.0 == id && !f.not) { ends(2 + i as u8, &mut m.2, &mut m.3) } }
+            let Some(r) = &mut f.roll else { continue };
+            if !f.not { ends(0, &mut r.min, &mut r.max) }
+            (r.value, r.default, r.bounds) = (to.value, to.default, to.bounds);
+        }
     }
 }
 
@@ -150,27 +174,47 @@ pub fn used(lines: &[RuneLine], item: &ParsedItem) -> Option<u32> {
         at += 1;
     }
     let near = |sum: f64, v: f64| (sum - v).abs() < 0.01 || sum.trunc() == v;
+    // One that gives a line nothing else does is told by that, and its other lines are then less.
+    let mut left = on;
+    let runes: Vec<&str> = known.iter().enumerate().filter(|(i, k)| !known[..*i].iter().any(|o| o.rune == k.rune)).map(|k| k.1.rune.as_str()).collect();
+    for rune in runes {
+        let gives: Vec<&RuneLine> = known.iter().filter(|k| k.rune == rune).collect();
+        let at = |l: &RuneLine, left: &[(String, Option<f64>)]| left.iter().position(|o| o.0 == l.stat_ref);
+        if gives.len() < 2 || !gives.iter().all(|l| at(l, &left).is_some()) { continue }
+        let Some(own_line) = gives.iter().find(|l| !known.iter().any(|k| k.rune != rune && k.stat_ref == l.stat_ref)) else { continue };
+        let said = at(own_line, &left).and_then(|i| left[i].1);
+        let n = said.zip(own_line.value).and_then(|(v, one)| (1..=own).find(|n| near(one * f64::from(*n), v))).unwrap_or(1);
+        named += n;
+        for l in &gives {
+            let Some(i) = at(l, &left) else { continue };
+            let rest = left[i].1.zip(l.value).map(|(v, one)| v - one * f64::from(n)).filter(|r| *r >= 1.);
+            if rest.is_some() { left[i].1 = rest } else { left.remove(i); }
+        }
+    }
     let mut by: Vec<(&str, u32)> = vec![];
-    for ((line, value), from) in on.iter().zip(runes_for(&known, &on)) {
+    for ((line, value), from) in left.iter().zip(runes_for(&known, &left)) {
         let from = from?;
         let several = known.iter().filter(|l| l.rune == from.rune).count() > 1;
         let n = match value {
             None => 1,
             // One that gives a few lines is the same rune in each of them.
             Some(v) if several => (1..=own).find(|n| from.value.is_some_and(|one| near(one * f64::from(*n), *v))).unwrap_or(1),
-            // The same line from a few kinds: as few as it takes.
+            // The same line from a few kinds. Mostly they are all one kind; where two kinds fit, the one that takes more
+            // sockets, so that none is filled which may be full.
             Some(v) => {
                 let mut ones: Vec<f64> = known.iter().filter(|l| l.stat_ref == *line).filter_map(|l| l.value).collect();
                 // An older patch's number is no sum of today's.
                 let about = (v / ones.iter().copied().fold(1., f64::max)).ceil().max(1.) as u32;
+                let alike = (1..=own).rev().find(|n| ones.iter().any(|one| near(one * f64::from(*n), *v)));
                 let mut sums = vec![0.];
                 let tidy = |v: &mut Vec<f64>| { v.sort_by(f64::total_cmp); v.dedup() };
                 tidy(&mut ones);
-                (1..=own).find(|_| {
+                let mixed = (1..=own).filter(|_| {
                     sums = sums.iter().flat_map(|s| ones.iter().map(move |o| s + o)).collect();
                     tidy(&mut sums);
                     sums.iter().any(|s| near(*s, *v))
-                }).unwrap_or(about)
+                }).last();
+                alike.or(mixed).unwrap_or(about)
             }
         };
         let key = if several { &*from.rune } else { line };

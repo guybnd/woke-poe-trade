@@ -3,7 +3,7 @@ use crate::world::*;
 use woke_core::{ParsedItem, parse};
 use woke_price::actions::Edits;
 use woke_price::actions::runes::lines_on;
-use woke_price::actions::runes_in::{RunesIn, follow, offer, raises, used};
+use woke_price::actions::runes_in::{ByHand, RunesIn, follow, offer, raises, used};
 use woke_price::look::dps::weapon_dps;
 use woke_price::*;
 
@@ -43,6 +43,10 @@ fn only_empty_sockets_are_filled() {
     assert_eq!(left("72% increased Armour, Evasion and Energy Shield (rune)"), None);
     // 12% is what a rune gave before a patch.
     assert_eq!(left("18% increased Armour, Evasion and Energy Shield (rune)\n+12% to Fire Resistance (rune)"), Some(2));
+    // Two Lesser Body Runes say what one Body Rune says: both sockets may be full.
+    assert_eq!(left("+60 to maximum Life (rune)"), Some(2));
+    assert_eq!(left("56% increased Armour, Evasion and Energy Shield (rune)"), None);
+    assert_eq!(left("60% increased Armour, Evasion and Energy Shield (rune)"), Some(1), "three perfect ones");
     // Nobody knows how many sockets this takes: nothing is made up.
     assert_eq!(left("A line from a later patch (rune)"), None);
     assert!(offered(&read(&MANTLE.replace("S S S S ", ""))).is_none());
@@ -64,6 +68,9 @@ fn a_weapon_takes_the_rune_that_gives_more() {
     assert_eq!(r.rune, "Greater Storm Rune");
     let more = dps(&r.put_in(&TWO.data, &ele, 2)) - dps(&ele);
     assert!((more - 2. * 15.5 * 1.2).abs() < 0.01, "{more}");
+    // Two runes here: one gives both lines, the other more of the first.
+    let mace = "Item Class: Two Hand Maces\nRarity: Rare\nDoom Bane\nSledgehammer\n--------\nPhysical Damage: 50-90\nFire Damage: 17-22 (augmented)\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.05\n--------\nSockets: S S S\n--------\nItem Level: 82\n--------\nAdds 17 to 22 Fire Damage (rune)\n15% of Skill Mana Costs Converted to Life Costs (rune)\n--------\n{ Prefix Modifier \"Vigorous\" (Tier: 2) }\n+90(85-99) to maximum Life";
+    assert_eq!(offered(&read(mace)).map(|r| r.most), Some(1));
     // A wand's iron rune gives spell damage.
     let wand = "Item Class: Wands\nRarity: Rare\nDoom Song\nAttuned Wand\n--------\nRequires: Level 2\n--------\nSockets: S S \n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"Apprentice's\" (Tier: 7) \u{2014} Damage, Caster }\n30(25-34)% increased Spell Damage\n";
     assert!(offered(&read(wand)).is_none());
@@ -81,19 +88,29 @@ fn the_search_follows() {
     let at = |p: &Presets| p.presets.iter().flat_map(|p| &p.stats).filter_map(|s| match s { FilterOrGroup::Row(f) if raises(f) => f.roll.clone().map(|r| (r.value, r.min, r.max)), _ => None }).collect::<Vec<_>>();
     let was = at(&presets);
     assert!(!was.is_empty());
-    let mut edits = Edits::default();
-    follow(&mut presets, &mut edits, &none, &two);
+    let (mut edits, mut hand) = (Edits::default(), ByHand::default());
+    follow(&mut presets, &mut edits, &mut hand, &none, &two);
     let up = at(&presets);
     assert!(up.iter().all(|r| r.0.trunc() == 621. && r.1.unwrap() > was[0].1.unwrap() * 1.1), "{was:?} {up:?}");
-    follow(&mut presets, &mut edits, &two, &none);
+    follow(&mut presets, &mut edits, &mut hand, &two, &none);
     assert_eq!(at(&presets), was, "just as it was");
     // A number typed by hand goes up as much.
     let set = |p: &mut Presets, v| for s in p.presets.iter_mut().flat_map(|p| &mut p.stats) { if let FilterOrGroup::Row(f) = s && raises(f) { f.roll.as_mut().unwrap().min = v } };
     set(&mut presets, Some(500.));
-    follow(&mut presets, &mut edits, &none, &two);
+    follow(&mut presets, &mut edits, &mut hand, &none, &two);
     assert_eq!(at(&presets)[0].1, Some((500. * two[0].roll.as_ref().unwrap().value / none[0].roll.as_ref().unwrap().value).round()));
-    follow(&mut presets, &mut edits, &two, &none);
+    follow(&mut presets, &mut edits, &mut hand, &two, &none);
     assert_eq!(at(&presets)[0].1, Some(500.));
+    // By any steps, and wherever it was typed.
+    let all: Vec<_> = (0..=4).map(of).collect();
+    for typed in 300..700 {
+        for start in [0, 4] {
+            set(&mut presets, Some(f64::from(typed)));
+            let way: Vec<usize> = if start == 0 { vec![0, 4, 3, 2, 1, 0] } else { vec![4, 0, 2, 4] };
+            for w in way.windows(2) { follow(&mut presets, &mut edits, &mut hand, &all[w[0]], &all[w[1]]) }
+            assert_eq!(at(&presets)[0].1, Some(f64::from(typed)), "from {start}");
+        }
+    }
 }
 
 #[test]

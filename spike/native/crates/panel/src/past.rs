@@ -222,6 +222,8 @@ impl Panel {
         self.put_runes(past.whole.runes);
         let item = self.item.clone();
         past.whole.filters.put(&item, &mut self.presets);
+        // The other look has no button for them.
+        if !self.as_tooltip() { self.put_runes(0) }
         self.ceilings = self.start_ceilings();
         self.lay_out();
         self.reroll();

@@ -17,6 +17,7 @@ type Marks = Vec<(RowId, bool, Option<f64>, Option<f64>)>;
 
 #[derive(Debug, Clone)]
 pub struct BaseState { before: Kept, after: Kept }
+impl BaseState { pub(super) fn kept(&mut self) -> Vec<&mut Kept> { vec![&mut self.before, &mut self.after] } }
 /// The filters and every row as they stood.
 pub(super) type Kept = (ItemFilters, Marks);
 

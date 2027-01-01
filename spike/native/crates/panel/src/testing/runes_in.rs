@@ -135,3 +135,38 @@ fn a_typed_number_follows(cx: &mut TestAppContext) {
     assert_eq!(es(&o).1, Some(500.));
     assert!(place(&mut o, "runes-in-es").size.width > px(60.));
 }
+
+/// Taken out by "Stop showing" and brought back by an undo, they keep their button: nothing else could take them out.
+#[gpui::test]
+fn undo_after_stop_showing_keeps_a_way_out(cx: &mut TestAppContext) {
+    let mut o = styled_text(Game::Poe2, MANTLE, cx);
+    let was = es(&o);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    press(&mut o, "runes-in-es", MouseButton::Right);
+    press(&mut o, "stop-showing", MouseButton::Left);
+    o.panel.update(o.cx, |p, cx| p.undo_change(cx));
+    draw(&mut o);
+    assert_eq!((added(&o), es(&o).0), (4, 700.));
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o)), (0, was));
+    assert!(spot(&mut o, "runes-in-es").is_none());
+}
+
+/// What other clicks put back goes up with the runes too: the ticks of a rare come back after Normal, and Base still goes off.
+#[gpui::test]
+fn other_steps_still_go_back(cx: &mut TestAppContext) {
+    let marks = |o: &Open| o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).map(|f| (f.id, f.disabled, f.roll.as_ref().map(|r| (r.min, r.max)))).collect::<Vec<_>>());
+    let mut o = styled_text(Game::Poe2, MANTLE, cx);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    let want = marks(&o);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    let base = |o: &mut Open| { o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.toggle_base())); draw(o) };
+    base(&mut o);
+    assert_ne!(marks(&o).iter().map(|m| m.1).collect::<Vec<_>>(), want.iter().map(|m| m.1).collect::<Vec<_>>());
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    base(&mut o);
+    assert_eq!(marks(&o), want);
+    o.panel.update(o.cx, |p, cx| p.reset_changes(cx));
+    draw(&mut o);
+    assert_eq!((added(&o), es(&o).0), (0, 543.));
+}
