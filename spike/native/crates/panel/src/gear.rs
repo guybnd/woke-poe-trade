@@ -55,7 +55,7 @@ impl Panel {
             out.push(row("Roll ranges", "", self.gear_of("ranges", vec![range("Always", Ranges::Always), range("Ticked", Ranges::Ticked), range("Off", Ranges::Off)], cx)));
             out.push(row("Lines", "", self.gear_of("lines", vec![line("Normal", false), line("Tight", true)], cx)));
         }
-        out.push(row("Box around your item", "", self.gear_turn("outline", p.outline, Pick::Outline(!p.outline), cx)));
+        out.push(row("Item Highlight", "", self.gear_turn("outline", p.outline, Pick::Outline(!p.outline), cx)));
         out.into_iter().map(|r| r.px(px(4.)).into_any_element()).collect()
     }
     pub(crate) fn gear_menu(&mut self, tab: Tab, cx: &mut Context<Self>) -> Option<Div> {

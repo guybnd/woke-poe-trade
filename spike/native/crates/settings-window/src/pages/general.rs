@@ -376,7 +376,7 @@ pub fn price_check(poe2: bool) -> Page {
             Row::switch("roll-percent", "Roll percentage", p("wokeRollPercent"), true).hint("How good the rolls behind DPS and defences are, beside each.").when(tooltip),
             Row::switch("runes-added", "What runes would add", p("wokeRunesAdded"), true).hint("A button beside DPS and defences: what they would be with iron runes in the item's sockets.").when(move |see| poe2 && tooltip(see)),
             Row::pick("seller", "Show seller", p("showSeller"), false, Rc::new(|_| vec![(false.into(), "No".into()), ("account".into(), "Account name".into()), ("ign".into(), "Last character name".into())])).hint("Your own listings are highlighted either way."),
-            Row::switch("cursor", "Outline the checked item", p("showCursor"), true),
+            Row::switch("cursor", "Item Highlight", p("showCursor"), true).hint("The gold box around the item you check, in the game.").words("outline the checked item, gold box around, circle"),
             Row::switch("travel-shuts", "Close after Travel to Hideout", p("wokeTravelShuts"), false).hint("Once the trade site lets you go. A pinned check stays."),
             Row::switch("browser", "Enable builtin browser", p("builtinBrowser"), false).hint("Logged in to your PoE account, searches can be more complex, but you may get slightly fewer a minute."),
         ])

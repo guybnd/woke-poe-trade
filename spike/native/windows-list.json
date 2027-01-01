@@ -61,7 +61,7 @@
     2
    ],
    "run": "check",
-   "steps": "With the window's fade made 6 s long, check a rare with the mouse on the game's own picture, wait it out; then turn `Outline the checked item` off and check again.",
+   "steps": "With the window's fade made 6 s long, check a rare with the mouse on the game's own picture, wait it out; then turn `Item Highlight` off and check again.",
    "proof": "Pictures: the window goes from half seen to whole; a gold line runs round the item under the mouse and stays; without the switch there is none.",
    "needs": "",
    "leaves": "",
