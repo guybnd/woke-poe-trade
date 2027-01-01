@@ -1,0 +1,1 @@
+- **Price check:** in PoE 2 a corrupted item's armour, evasion, energy shield and physical damage are searched at the quality it has. They were searched as if it had 20%, but the trade site counts a corrupted item as it is, so a search asked for more than the item gives. PoE 1's site counts 20% for corrupted items too, so nothing changes there.
