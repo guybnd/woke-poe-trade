@@ -15,7 +15,7 @@ use woke_core::js;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory::{self, *};
 use woke_core::parser::modifiers::{
-    ModifierMechanic, ModifierType, StatCalculated, StatRoll, StatSource, TotalMode, stat_sources_total,
+    ModifierMechanic, ModifierType, StatCalculated, is_option_stat, StatRoll, StatSource, TotalMode, stat_sources_total,
     translate_stat_with_roll,
 };
 use super::wanted::{Fractured, Start};
@@ -208,7 +208,7 @@ pub fn mod_rows(env: &Env, range: f64) -> Result<Vec<FilterOrGroup>, Error> {
         StatCalculated { kind: if explicit { Explicit } else { c.kind }, ..c.clone() }
     };
     let range = if item.rarity == Some(ItemRarity::Normal) { 100.0 } else { range };
-    let mut ctx = Ctx::new(env, range, item.stats_by_type.iter().map(as_explicit).collect());
+    let mut ctx = Ctx::new(env, range, lines_of(env).iter().map(as_explicit).collect());
 
     properties::equipment(&mut ctx)?;
     // Only a unique's base roll starts ticked: elsewhere the defence counts it.
@@ -287,8 +287,29 @@ fn count_fractured_in_totals(ctx: &mut Ctx, from: usize, all: Vec<StatCalculated
 }
 
 /// A finished item's fractured mod is a mod like its others, unless the player's word is Always or Never.
-fn leads_by_fractured(env: &Env) -> bool {
+pub(crate) fn leads_by_fractured(env: &Env) -> bool {
     env.item.is_fractured && (env.fractured != Fractured::Good || fractured_base(env.item))
+}
+
+/// The item's lines. A fractured mod that doesn't lead adds up with the same stat's other mods.
+pub(crate) fn lines_of(env: &Env) -> Vec<StatCalculated> {
+    use ModifierType::{Explicit, Fractured};
+    let mut lines = env.item.stats_by_type.clone();
+    if !env.item.is_fractured || leads_by_fractured(env) {
+        return lines;
+    }
+    for mut line in lines.extract_if(.., |c| c.kind == Fractured && c.stat.trade.ids.has("explicit")).collect::<Vec<_>>() {
+        let words = |c: &StatCalculated| c.sources.first().map(|s| s.stat.translation.string.clone());
+        let same = |c: &&mut StatCalculated| c.kind == Explicit && c.stat.ref_ == line.stat.ref_ && (!is_option_stat(&line.stat) || words(c) == words(&line));
+        if let Some(c) = lines.iter_mut().find(same) {
+            c.sources.append(&mut line.sources);
+            c.sources.sort_by_key(|s| place_on_item(env.item, std::slice::from_ref(s)));
+        } else {
+            lines.push(StatCalculated { kind: Explicit, ..line });
+        }
+    }
+    lines.sort_by_key(|c| place_on_item(env.item, &c.sources));
+    lines
 }
 
 /// A fractured item's fractured rows move to the top under the properties,

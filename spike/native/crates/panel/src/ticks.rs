@@ -108,9 +108,7 @@ impl Panel {
             // A finished item's fractured mod stands among its others with "Only good ones": other rows, so a new list of them.
             let leads = |p: &woke_price::FilterPreset| p.stats.iter().any(|s| s.head().frac_lead);
             if fractured && leads(&fresh) != leads(self.preset()) {
-                self.preset_mut().stats = fresh.stats.clone();
-                (self.edits, self.by_value, self.tooltip.raw) = Default::default();
-                self.tooltip.gone.clear();
+                self.at_full(cx, |this, _| this.beside_strips(|p| p.act(|p| p.rows_like(&fresh))));
             }
             if let Some(was) = was { self.at_full(cx, |this, _| this.beside_strips(|p| p.act(|p| p.numbers_like(&was, &fresh)))) }
             let f = &mut self.preset_mut().filters;

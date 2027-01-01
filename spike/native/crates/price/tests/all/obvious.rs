@@ -222,7 +222,17 @@ fn a_finished_fractured_item_starts_as_any_rare() {
             if crafted_on { assert_eq!(on(&good).len(), 1, "{file} {start:?}: for that alone"); continue }
             assert!(on(&always).len() > 1, "{file} {start:?}: and the rest of it");
             // Twins differ only in the word: the flag and the mod's header.
-            assert_eq!(on(&good), on(&at(w, &plain(&own), Fractured::Good, start)), "{file} {start:?}");
+            let twin = at(w, &plain(&own), Fractured::Good, start);
+            let rows = |o: &Open| o.preset.stats.iter().map(|s| s.head()).filter(|r| r.hidden.is_none()).map(|r| (r.tag.as_str().to_owned(), r.stat_ref.clone(), r.trade_id.clone(), r.disabled, r.in_total, r.roll.as_ref().map(|r| (r.value, r.min)))).collect::<Vec<_>>();
+            assert_eq!(rows(&good), rows(&twin), "{file} {start:?}");
+            // Its totals open into the same rows too.
+            let opened = |mut o: Open| {
+                let ids: Vec<_> = o.preset.stats.iter().map(|s| s.head().id).collect();
+                for id in ids { if o.panel().unfolded(id) == Some(false) { o.panel().toggle_unfold(id, 10.) } }
+                assert!(!o.preset.stats.iter().any(|s| s.head().frac_lead));
+                rows(&o)
+            };
+            assert_eq!(opened(good), opened(twin), "{file} {start:?}: opened");
         }
     }
     let staff = open(&TWO, "poe2/FracturedCorruptedQuarterstaff.txt", Start::Obvious);
@@ -238,5 +248,12 @@ fn a_finished_fractured_item_starts_as_any_rare() {
             assert!(o.item.is_fractured && o.item.rarity == Some(woke_core::parser::item::ItemRarity::Magic));
             assert!(base(&o) && on_fractured(&o) == 1, "{:?} {:?}", on(&o), base(&o));
         }
+    }
+    // One stat from two mods, one of them fractured, is one line of both.
+    for (w, class, base, rarity) in [(&*ONE, "Rings", "Ruby Ring", "Magpie's"), (&*TWO, "Rings", "Ruby Ring", "Magpie's")] {
+        let t = format!("Item Class: {class}\r\nRarity: Rare\r\nDoom Loop\r\n{base}\r\n--------\r\nItem Level: 84\r\n--------\r\n{{ Fractured Prefix Modifier \"{rarity}\" (Tier: 1) }}\r\n19(15-19)% increased Rarity of Items found\r\n{{ Prefix Modifier \"Virile\" (Tier: 3) \u{2014} Life }}\r\n+65(60-69) to maximum Life\r\n{{ Prefix Modifier \"Blue\" (Tier: 5) \u{2014} Mana }}\r\n+45(40-49) to maximum Mana\r\n{{ Suffix Modifier \"of Raiding\" (Tier: 1) }}\r\n18(15-18)% increased Rarity of Items found\r\n{{ Suffix Modifier \"of the Seal\" (Tier: 4) \u{2014} Elemental, Cold, Resistance }}\r\n+30(26-30)% to Cold Resistance\r\n--------\r\nFractured Item");
+        let o = at(w, &t, Fractured::Good, Start::Best);
+        let rolls: Vec<_> = o.preset.stats.iter().map(|s| s.head()).filter(|r| r.stat_ref.contains("Rarity of Items") && r.hidden.is_none()).map(|r| r.roll.as_ref().unwrap().value).collect();
+        assert_eq!(rolls, [37.]);
     }
 }

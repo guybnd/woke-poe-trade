@@ -169,6 +169,27 @@ fn the_open_check_follows_fractured_mods(cx: &mut TestAppContext) {
                 o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::Fractured(to)], cx));
                 assert_eq!(now(&o), (to == Fractured::Always, false), "finished {to:?}");
             }
+            // A number typed on another row stays, and so does the switch with a total open.
+            let life = |p: &crate::Panel| p.stats().iter().find(|s| s.head().stat_ref.contains("maximum Life")).unwrap().head().clone();
+            let total = |p: &crate::Panel| p.stats().iter().find(|s| s.head().stat_ref.contains("total Elemental Resistance")).unwrap().head().id;
+            o.panel.update(o.cx, |p, cx| {
+                let id = life(p).id;
+                p.preset_mut().stats.iter_mut().for_each(|s| if s.head().id == id { s.head_mut().roll.as_mut().unwrap().min = Some(7.) });
+                let id = total(p);
+                p.toggle_unfold(id, cx);
+            });
+            for to in [Fractured::Always, Fractured::Never, Fractured::Good] {
+                o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::Fractured(to)], cx));
+                assert_eq!(now(&o), (to == Fractured::Always, false), "opened {to:?}");
+                o.panel.read_with(o.cx, |p, _| {
+                    assert_eq!(life(p).roll.unwrap().min, Some(7.), "{to:?}");
+                    let mut ids: Vec<_> = p.stats().iter().map(|s| s.head().id).collect();
+                    let all = ids.len();
+                    ids.sort_by_key(|i| i.0);
+                    ids.dedup();
+                    assert_eq!(ids.len(), all, "{to:?}: each row its own id");
+                });
+            }
         }
         let o = styled(game, plain, cx);
         o.panel.update(o.cx, |p, cx| p.edit(cx, |p| { p.clear_all(); }));
