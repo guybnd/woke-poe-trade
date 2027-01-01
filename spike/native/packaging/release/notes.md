@@ -1,6 +1,33 @@
-**Version 2.0.8, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.9, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.8
+### New in 2.0.9
+
+- **Price check, fewer mods ticked:** a rare opens with only the obvious ones on, tier 3 or better: total resistances, life, defences, damage per second, crit and the like. The box over the mods ticks or unticks them all, and the arrow beside it has None, Obvious, Best 4 and All. Alt + N unticks all, Alt + B ticks the best ones, and you can change both keys. Corrupted and Sanctified start on Any, and results say when an item is corrupted, sanctified or fractured.
+- **Price check, a gear in the window** opens its settings: what starts ticked and from which tier, how wide the ranges are, and when fractured mods are on. It can search rares at once, and close the check after Travel to Hideout. Under Look you choose the tier beside each mod, the roll ranges, tighter lines and the gold box around your item.
+- **Price check, how good the rolls are:** a weapon's DPS and an armour's armour, evasion, energy shield and ward show a percentage, 0% for the worst rolls and 100% for perfect ones. Hover it for the range and for what a Divine Orb or 30% quality could add.
+- **Price check, type to add a modifier:** with the mouse on the check, the first letter you type opens the list of modifiers. On a pinned check, click "+ Add" first.
+- **Price check, runes (PoE 2):** an item's runes and soul cores stand beside its sockets. Click one to search for its modifiers, and another to add those too. The arrow folds them away for every item.
+- **Price check, every roll at once:** hold Alt and turn the mouse wheel to widen or narrow all ticked rolls, as over the Mine button. It works beside the check, on its empty parts, and over the game during a quick check. Holding Alt no longer hides a quick check that has the Mine button.
+- **Price check, a unique on another base:** when a unique comes on more than one base, press its base's name to search another, with poe.ninja's price for each. In PoE 2 you can hold a Runemastered copy and search the normal one. In PoE 1 it's on Grand Spectrum and the few others like it.
+- **Corruption lines** have a Vaal Orb beside them in both games: in the price check, on listed items and in Craft. In PoE 2, modifiers from a Vaal Cultivation Orb are white, with that orb beside them.
+- **Craft, sockets (PoE 2)** have their own tab, which also opens from the sockets on the item and from a Runes button. There is always a plus for one more rune, also on corrupted items, and a click on a full socket changes its rune.
+- **Craft, search and order:** in PoE 2 the search finds runes. In both games it opens folded groups that have a match, and what the currency in your hand does comes first, such as a unique's corruption outcomes.
+- **Craft, essences** open in a list beside their icon, like the other currencies, with each one's ranks and the modifier it adds. Those your item takes come first.
+- **Tooltips and help texts** are shorter and clearer in every window, with keys and mouse buttons drawn instead of described.
+- **Expedition Solver (PoE 2):** Alt + Q on the atlas passives Essence Dowsing and Crystalline Patterns shows what each essence sells for beside every option. The next click puts it away.
+
+### Fixed in 2.0.9
+
+- **Price check (PoE 2):** Headhunter's corruption mods, such as "When stealing Increased Area of Effect, instead gain a random Abyss Modifier", can be ticked and searched. They were listed as unknown.
+- **Price check (PoE 2):** a line from a Vaal Orb no longer has a rune beside it.
+- **Price check (PoE 2):** "Add a mod" no longer offers about 300 fractured notables, and a few crafted ones, that the trade site doesn't list that way.
+- **Craft (PoE 2), runes:** with a rune like Katla's Gloom or Thrud's Might in the item, the modifiers it unlocks are in the item's own lists with their real chances, and orbs roll them too. Aldur's runes turn the modifiers the item has when you socket them, and leave later ones alone.
+- **Craft (PoE 2), chances:** Omens of Homogenising show chances only for modifiers that can really come, traps take weapon runes, and body armour with all three defences rolls every Soul modifier. A second desecrated modifier is no longer offered.
+- **Craft, damage:** modifiers that raise others count in it, in PoE 1 also a Helical Ring's. In PoE 2, chaos damage from modifiers counts in a weapon's DPS.
+- **Price check, Animations off:** the gold box around the checked item is there at once, and nothing else in the check moves.
+- **Map mods:** a search with many mods ticked is made much faster when some have to be left out to fit.
+
+### New in 2.0.8, if you skipped it
 
 - **Price check, a mod you add yourself** has its tiers too. Its bar shows every tier, and holding Alt lets you click one.
 - **Price check, what is on** is easier to see: the words you search by, such as the rarity, base, class and Corrupted, stand in a bright gold frame instead of on a thin line.
@@ -8,7 +35,7 @@
 - **Craft, skills in modifiers:** a modifier that grants or triggers a skill shows that skill's tooltip when you point at it, in the lists and on the item. In the Bloodforged, Desecrated and rune lists, words such as Chill and Frozen are underlined and say what they mean.
 - **Craft, where modifiers come from:** the Desecrated, rune, Bloodforged and Crafting bench headers show the game's picture of what brings them, and each Bloodforged suffix shows its Bloodvials, with their tooltips.
 
-### Fixed in 2.0.8
+### Fixed in 2.0.8, if you skipped it
 
 - **Price check without signing in:** PoE 2's Mageblood with a repeated legacy and PoE 1's rare maps can be searched now. The trade site refused both as "too complex".
 - **Price check (PoE 1):** Elder, Shaper and Citadel maps find their listings again.
