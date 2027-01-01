@@ -216,7 +216,7 @@ impl Panel {
         let away = 16. + if own_row || bare || row.nums.is_none() { 4. } else { EDGE + bw + 14. };
         line = line.child(self.remove_mark(id, lit, wide - away, cx));
         // The strip of tiers has its own lit, and elsewhere the x can need its place.
-        let hides = lit && away > 20.;
+        let hides = lit && away > 20. && tier.as_ref().is_some_and(|t| t.1.is_some());
         // Hidden, it never says that the mouse left it.
         if hides && all.is_none() && let LineId::Row(r) = id && self.tooltip.card.as_ref().is_some_and(|c| c.row == r && !c.on[1]) { self.tooltip.card = None }
         let tier = tier.and_then(|(w, el)| Some((w, el?))).filter(|_| all.is_none() && !hides);

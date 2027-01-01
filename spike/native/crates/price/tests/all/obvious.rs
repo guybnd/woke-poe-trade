@@ -126,6 +126,8 @@ fn fractured_mods_start_as_the_player_says() {
     for (w, file, good) in [
         (&*ONE, "items/rare-fractured.txt", 1), (&*ONE, "items/rare-ring-fractured.txt", 1), (&*ONE, "items/rare-body-fractured-fire-res.txt", 1),
         (&*TWO, "poe2/NewExplicitTypeDefinitions.txt", 1), (&*TWO, "poe2/RareRubyInstilled.txt", 1),
+        // Two resistances in one mod.
+        (&*ONE, "items/rare-shield-fractured-res.txt", 1),
         // Nobody buys a body armour for no Corrupted Blood, and the resistance is of tier 5.
         (&*TWO, "poe2/RareBodySanctified.txt", 0),
     ] {
@@ -151,6 +153,19 @@ fn fractured_mods_start_as_the_player_says() {
     let mut strict = Obvious::default();
     strict.tier = 1.;
     assert_eq!(on_fractured(&with(&ONE, "items/rare-ring-fractured.txt", Options { start: Start::Obvious, obvious: strict, fractured: Fractured::Good, ..Options::new("Standard") })), 0, "tier 3");
+    // The player's own word for a mod goes before the rule, both ways, and its base goes with it.
+    for (w, file, yes) in [(&*ONE, "items/rare-body-fractured-fire-res.txt", false), (&*TWO, "poe2/RareBodySanctified.txt", true)] {
+        let o = with(w, file, Options { start: Start::Obvious, fractured: Fractured::Good, ..Options::new("Standard") });
+        let row = o.preset.stats.iter().map(|s| s.head()).find(|r| r.frac_lead).unwrap();
+        let ticks = [(woke_price::filters::wanted::tick_key(row.tag.as_str(), row), yes)].into();
+        let own = with(w, file, Options { start: Start::Obvious, fractured: Fractured::Good, ticks, ..Options::new("Standard") });
+        assert_eq!(on_fractured(&own), yes as usize, "{file}");
+    }
+    // No tier said, as in a listing: what the mod is decides.
+    let bare = text("items/rare-fractured.txt").replace("{ Fractured Prefix Modifier \"Merciless\" (Tier: 1)", "{ Fractured Modifier");
+    let item = woke_core::parse(&ONE.data, &bare).unwrap();
+    let made = create_presets(&ONE.data, &ONE.tables, &item, &Options { start: Start::Obvious, fractured: Fractured::Good, ..Options::new("Standard") }).unwrap();
+    assert!(made.presets[0].stats.iter().any(|s| s.head().frac_lead && !s.head().disabled));
     // A copy that marks no mod is asked for as a fractured item only with Always.
     for (to, want) in [(Fractured::Good, None), (Fractured::Always, Some(true)), (Fractured::Never, None)] {
         assert_eq!(with(&TWO, "poe2/FracturedItemNoModMarked.txt", Options { start: Start::Obvious, fractured: to, ..Options::new("Standard") }).preset.filters.fractured, want, "{to:?}");

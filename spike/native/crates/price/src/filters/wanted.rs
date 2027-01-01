@@ -187,7 +187,8 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
     let top = |f: &StatFilter, s: &StatSource| is_top(f, s, 2.0, Some(list));
 
     // Rows the player's own choice decides take no place from the list, or one each.
-    let (open, own): (Vec<usize>, Vec<usize>) = (0..rows.len()).filter(|&i| rows[i].hidden.is_none()).partition(|&i| choice(&env.ticks, &rows[i]).is_none());
+    // A fractured mod is here only when it isn't asked for.
+    let (open, own): (Vec<usize>, Vec<usize>) = (0..rows.len()).filter(|&i| rows[i].hidden.is_none() && !rows[i].frac_lead).partition(|&i| choice(&env.ticks, &rows[i]).is_none());
     let always = own.iter().filter(|&&i| rows[i].tag != property && choice(&env.ticks, &rows[i]) == Some(true)).count();
     // A total made only of mods its gear never sells on: a weapon's resistances.
     for &i in &open {
@@ -244,6 +245,8 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
 
 /// A fractured mod's row starts ticked.
 pub(super) fn ticks_fractured(env: &Env, row: &StatFilter) -> bool {
+    // The player's own Always or Never for this mod goes first.
+    if let Some(on) = choice(&env.ticks, row) { return on }
     match env.fractured {
         Fractured::Always => return true,
         Fractured::Never => return false,
@@ -258,8 +261,12 @@ pub(super) fn ticks_fractured(env: &Env, row: &StatFilter) -> bool {
     row.sources.iter().any(|s| {
         let text = s.stat.stat.ref_.as_str();
         let kind = kind_of(env, text);
-        is_top(row, s, by.tier, Some(list)) && match kind {
+        // A listing's item and an essence's mod say no tier: then what the mod is decides.
+        let high = is_top(row, s, by.tier, Some(list)) || (s.modifier.info.tier.is_none() && !is_filler(text) && !on_list(&list.never, s));
+        high && match kind {
             Some(Kind::Attributes) => by.has(Kind::Attributes),
+            // Two resistances in one mod are on no list.
+            Some(Kind::Resistances) => by.has(Kind::Resistances) && !env.item.category.as_ref().is_some_and(woke_core::parser::meta::ItemCategory::is_weapon),
             Some(k) => by.has(k) && (on_list(&list.wanted, s) || sells(env, text).is_some()),
             None => on_list(&list.wanted, s),
         }
@@ -273,8 +280,8 @@ fn kind_of(env: &Env, text: &str) -> Option<Kind> {
     if has(&["Resistance"]) { return Some(Kind::Resistances) }
     if has(&["maximum Life"]) { return Some(Kind::Life) }
     if has(&["maximum Energy Shield", "increased Armour", "Evasion Rating"]) { return Some(Kind::Defences) }
-    if weapon && has(&["Critical Strike Chance", "Critical Hit Chance"]) { return Some(Kind::Crit) }
-    if weapon && (has(&["increased Physical Damage", "increased Attack Speed", "increased Elemental Damage with Attack"]) || text.starts_with("Adds # to # ")) { return Some(Kind::Dps) }
+    if has(&["Critical Strike Chance", "Critical Hit Chance"]) { return Some(Kind::Crit) }
+    if text.starts_with("Adds # to # ") || has(&["Spell Damage"]) || (weapon && has(&["increased Physical Damage", "increased Attack Speed", "increased Elemental Damage with Attack"])) { return Some(Kind::Dps) }
     if has(&["to Strength", "to Dexterity", "to Intelligence", "to all Attributes"]) { return Some(Kind::Attributes) }
     None
 }

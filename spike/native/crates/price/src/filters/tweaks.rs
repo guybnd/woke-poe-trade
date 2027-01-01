@@ -436,7 +436,7 @@ fn tick_top_tiers(ctx: &mut Ctx, frac_lead: bool) {
     }
     let rows = &mut ctx.filters;
     let mut top: Vec<usize> =
-        (0..rows.len()).filter(|&i| rows[i].hidden.is_none() && is_top_tier_row(env, &rows[i])).collect();
+        (0..rows.len()).filter(|&i| rows[i].hidden.is_none() && !rows[i].frac_lead && is_top_tier_row(env, &rows[i])).collect();
     top.sort_by(|&a, &b| {
         let tier = |i: usize| best_tier(&rows[i], |s| is_top(&rows[i], s, 2.0, None));
         order(tier(a), tier(b)).then_with(|| by_goodness(&rows[a], &rows[b]))

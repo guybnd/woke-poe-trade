@@ -88,7 +88,7 @@ impl Panel {
             .when(obvious, |d| d
                 .child(row("Counts as obvious from", "Elemental resistance and weapon DPS count at any roll", self.gear_of("tier", vec![tier("Tier 1", 1.), tier("Tier 2", 2.), tier("Tier 3", 3.)], cx)))
                 .child(div().flex().flex_wrap().gap(px(4.)).pt(px(3.)).pb(px(5.)).children(kinds)))
-            .child(row("Fractured mods", "Good: what this gear is bought for, at an obvious tier", self.gear_of("fractured-start", vec![fractured("Only good ones", Fractured::Good), fractured("Always", Fractured::Always), fractured("Never", Fractured::Never)], cx)))
+            .child(row("Fractured mods", "Good: what this gear is bought for", self.gear_of("fractured-start", vec![fractured("Only good ones", Fractured::Good), fractured("Always", Fractured::Always), fractured("Never", Fractured::Never)], cx)))
             .child(row(if poe2 { "Corrupted, Sanctified" } else { "Corrupted" }, "Like mine: no corrupted ones, unless yours is", self.gear_of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Like mine", p.like_mine, Pick::LikeMine(true))], cx)))
             .child(head("Search"))
             .child(row("Rolls start at", "How far below yours still counts, inside its tier", self.gear_of("range", vec![range("Exact", 0.), range("10%", 10.), range("20%", 20.), range("Whole tier", 100.)], cx)))

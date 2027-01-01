@@ -316,7 +316,7 @@ pub(crate) fn create_filters(
     {
         f.split = Some(Switch { disabled: true, hidden: true });
     }
-    f.fractured = fractured_at_start(item).filter(|_| opts.fractured == super::wanted::Fractured::Always);
+    f.fractured = fractured_at_start(item).filter(|_| exact || opts.fractured == super::wanted::Fractured::Always);
     if item.is_foil {
         f.foil = Some(Switch::default());
     }

@@ -145,3 +145,23 @@ fn a_tablet_follows_the_look(cx: &mut TestAppContext) {
     draw(&mut o);
     assert!(tiers(&mut o) > 0, "with Alt");
 }
+
+/// "Fractured mods" on the open check: its ticks and its base go along, and an item without one is left as it was set.
+#[gpui::test]
+fn the_open_check_follows_fractured_mods(cx: &mut TestAppContext) {
+    use woke_price::filters::wanted::Fractured;
+    for (game, name, plain) in [(Game::Poe1, "rare-body-fractured-fire-res", "rare-ring"), (Game::Poe2, "NewExplicitTypeDefinitions", "RareRingResLife")] {
+        let o = styled(game, name, cx);
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.stats().iter().any(|s| s.head().frac_lead && !s.head().disabled), p.preset().filters.search_relaxed.as_ref().unwrap().disabled));
+        for to in [Fractured::Never, Fractured::Always, Fractured::Never, Fractured::Good] {
+            o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::Fractured(to)], cx));
+            let on = to != Fractured::Never;
+            assert_eq!(now(&o), (on, on), "{name} {to:?}");
+        }
+        let o = styled(game, plain, cx);
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| { p.clear_all(); }));
+        let body = o.panel.read_with(o.cx, |p, _| p.body());
+        o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::Fractured(Fractured::Never)], cx));
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.body()), body, "{plain}: as it was");
+    }
+}
