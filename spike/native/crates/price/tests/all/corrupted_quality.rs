@@ -39,7 +39,7 @@ fn what_stands_beside_it_goes_along() {
     let item = parse(&TWO.data, &corrupt(ROBE)).unwrap();
     let d = of_defence(&TWO.data, &item, "es").unwrap();
     assert_eq!((d.now, d.below_20, d.quality), (498., false, None));
-    let runes = offer(&TWO.data, &TWO.tables, &item, used(&lines_on(&TWO.data, &item).0, &item)).unwrap();
+    let runes = offer(&TWO.data, &TWO.tables, &item, used(&lines_on(&TWO.data, &item).0, &item), 0, &[]).unwrap();
     let with = runes.put_in(&TWO.data, &item, 2);
     assert!(with.armour_es.unwrap() > 498.);
     let made = create_presets(&TWO.data, &TWO.tables, &with, &Options::new("Standard")).unwrap();
