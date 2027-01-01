@@ -218,7 +218,7 @@ impl Options {
                         woke_choices::keep_league(now, poe2, &l.saved);
                     });
                 }
-                Err(_) if said => me.say("The league list couldn't be loaded".into()),
+                Err(_) if said => me.say("Couldn't load leagues".into()),
                 Err(_) => {}
             }
             me.read(cx);

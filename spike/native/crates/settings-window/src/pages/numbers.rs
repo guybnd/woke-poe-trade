@@ -47,12 +47,12 @@ pub fn numbers(p: &Value, w: &mut Window, cx: &mut App) -> AnyElement {
         line().child(div().relative().flex_1().min_w_0().children(word(|| name(&m["name"]))).child(name(&m["name"]))).child(div().flex_none().text_color(WHERE).child("app")).child(div().flex_none().w(woke_ui::look::wide(48.)).text_right().child(ms(&m["ms"])))
     }));
     let times = section("Timings", "Milliseconds. \"p95\" is the slowest of the usual cases (95th percentile of the last 50).").child(head("What", &["times", "last", "median", "p95", "max"], 52.))
-        .when(timings.is_empty(), |d| d.child(line().text_color(DIM).child("Nothing measured yet. Price check an item or use a tool, then come back.")))
+        .when(timings.is_empty(), |d| d.child(line().text_color(DIM).child("Nothing measured yet")))
         .children(timings.into_iter().map(|t| row(name(&t["name"]), std::iter::once(n(&t["count"]).to_string()).chain(["last", "median", "p95", "max"].map(|k| ms(&t[k]))), 52.)));
     let load = section("CPU and memory", "Sampled every 15 seconds, summed over the app's processes.\n- **CPU**: percent of the whole processor.\n- **Memory**: private memory.");
     let samples = each(&p["processes"]);
     let load = match samples.last() {
-        None => load.child(div().text_color(DIM).child("First sample comes 15 seconds after launch.")),
+        None => load.child(div().text_color(DIM).child("No samples yet")),
         Some(last) => {
             let cpu = playing(p).map_or("–".into(), |c| c.to_string());
             let before = "While playing (game focused): ";
