@@ -78,6 +78,11 @@ pub(crate) fn is(item: &ParsedItem, category: ItemCategory) -> bool {
 pub(crate) fn is_any(item: &ParsedItem, test: fn(&ItemCategory) -> bool) -> bool {
     item.category.as_ref().is_some_and(test)
 }
+/// A fractured item still worth crafting on is bought for its mod on that base. A finished one isn't.
+pub(super) fn fractured_base(item: &ParsedItem) -> bool {
+    let mods = || item.new_mods.iter().filter(|m| crate::look::order::is_random(m.info.kind)).count();
+    item.is_fractured && (item.rarity == Some(ItemRarity::Magic) || !item.is_corrupted && !item.is_sanctified && mods() <= 4)
+}
 /// A new check doesn't mind fractured items. One is asked for only where the mod can't say it:
 /// a PoE 2 copy can read "Fractured Item" with no mod marked.
 fn fractured_at_start(item: &ParsedItem) -> Option<bool> {
@@ -432,8 +437,7 @@ fn searched_base(
             disabled: match c {
                 ClusterJewel | Idol | Graft | HeistBlueprint => true,
                 SanctumRelic | Charm | HeistContract => false,
-                // A fractured mod only means something on its base.
-                _ => exact || item.is_fractured,
+                _ => exact || fractured_base(item),
             },
             magic_group: None,
         });

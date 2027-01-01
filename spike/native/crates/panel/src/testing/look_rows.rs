@@ -154,13 +154,21 @@ fn a_tablet_follows_the_look(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_open_check_follows_fractured_mods(cx: &mut TestAppContext) {
     use woke_price::filters::wanted::Fractured;
-    for (game, name, plain) in [(Game::Poe1, "rare-body-fractured-fire-res", "rare-ring"), (Game::Poe2, "NewExplicitTypeDefinitions", "RareRingResLife")] {
+    for (game, name, plain) in [(Game::Poe1, "rare-shield-fractured-res", "rare-ring"), (Game::Poe2, "RareRubyInstilled", "RareRingResLife")] {
         let o = styled(game, name, cx);
         let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.stats().iter().any(|s| s.head().frac_lead && !s.head().disabled), p.preset().filters.search_relaxed.as_ref().unwrap().disabled));
         for to in [Fractured::Never, Fractured::Always, Fractured::Never, Fractured::Good] {
             o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::Fractured(to)], cx));
             let on = to != Fractured::Never;
             assert_eq!(now(&o), (on, on), "{name} {to:?}");
+        }
+        // A finished one goes by its class whatever the setting, and its fire resistance is a row of its own only where the setting leads with it.
+        if game == Game::Poe2 {
+            let o = styled(game, "FracturedFireResBody", cx);
+            for to in [Fractured::Always, Fractured::Never, Fractured::Good, Fractured::Always, Fractured::Good] {
+                o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::Fractured(to)], cx));
+                assert_eq!(now(&o), (to == Fractured::Always, false), "finished {to:?}");
+            }
         }
         let o = styled(game, plain, cx);
         o.panel.update(o.cx, |p, cx| p.edit(cx, |p| { p.clear_all(); }));

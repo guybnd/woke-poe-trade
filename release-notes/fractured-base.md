@@ -1,0 +1,1 @@
+- Price check: a fractured item starts with its exact base only while you could still craft on it: magic, or a rare with up to 4 modifiers that isn't corrupted or sanctified. A finished one starts like any other rare.

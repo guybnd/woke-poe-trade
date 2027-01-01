@@ -25,7 +25,7 @@ fn a_rare_starts_with_its_obvious_mods() {
         (&*ONE, "items/rare-body-armour-es.txt", vec!["Energy Shield: #", res, "+#% total to Chaos Resistance", life]),
         // A weapon by its DPS and a high critical chance, never its resistance.
         (&*ONE, "items/rare-sword-ele-chaos.txt", vec!["Total DPS: #", "Critical Strike Chance: #%"]),
-        (&*ONE, "items/rare-ring-fractured.txt", vec!["Adds # to # Physical Damage to Attacks"]),
+        (&*ONE, "items/rare-ring-fractured.txt", vec![res, life]),
         (&*TWO, "poe2/RareRingResLife.txt", vec![res2, life]),
         (&*TWO, "poe2/RareFocus.txt", vec![res2, "#% increased Spell Damage"]),
         (&*TWO, "poe2/RareSpear.txt", vec!["Physical DPS: #", "Critical Hit Chance: #%"]),
@@ -124,8 +124,7 @@ fn another_start_goes_on_an_open_check() {
 fn fractured_mods_start_as_the_player_says() {
     let asks = |o: &Open| { let q = o.query().to_string(); q.contains("\"fractured.") && q.contains("\"disabled\":false") && on_fractured(o) > 0 };
     for (w, file, good) in [
-        (&*ONE, "items/rare-fractured.txt", 1), (&*ONE, "items/rare-ring-fractured.txt", 1), (&*ONE, "items/rare-body-fractured-fire-res.txt", 1),
-        (&*TWO, "poe2/NewExplicitTypeDefinitions.txt", 1), (&*TWO, "poe2/RareRubyInstilled.txt", 1),
+        (&*ONE, "items/rare-fractured.txt", 1), (&*TWO, "poe2/RareRubyInstilled.txt", 1),
         // Two resistances in one mod.
         (&*ONE, "items/rare-shield-fractured-res.txt", 1),
         // Nobody buys a body armour for no Corrupted Blood, and the resistance is of tier 5.
@@ -146,19 +145,23 @@ fn fractured_mods_start_as_the_player_says() {
         assert!(on_fractured(&made(Fractured::Always, Start::Nothing)) > 0, "{file}: always is always");
     }
     // By the same switches and tier as the obvious mods.
-    let file = "items/rare-body-fractured-fire-res.txt";
+    let file = "items/rare-shield-fractured-res.txt";
     let mut obvious = Obvious::default();
     obvious.set(Kind::Resistances, false);
     assert_eq!(on_fractured(&with(&ONE, file, Options { start: Start::Obvious, obvious, fractured: Fractured::Good, ..Options::new("Standard") })), 0);
     let mut strict = Obvious::default();
     strict.tier = 1.;
-    assert_eq!(on_fractured(&with(&ONE, "items/rare-ring-fractured.txt", Options { start: Start::Obvious, obvious: strict, fractured: Fractured::Good, ..Options::new("Standard") })), 0, "tier 3");
+    let third = woke_core::parse(&ONE.data, &text(file).replace("\"of the Order\" (Tier: 1)", "\"of the Order\" (Tier: 3)")).unwrap();
+    for (obvious, want) in [(strict, 0), (Obvious::default(), 1)] {
+        let made = create_presets(&ONE.data, &ONE.tables, &third, &Options { start: Start::Obvious, obvious, fractured: Fractured::Good, ..Options::new("Standard") }).unwrap();
+        assert_eq!(made.presets[0].stats.iter().filter(|s| s.head().frac_lead && !s.head().disabled).count(), want, "tier 3");
+    }
     // The player's own word for a mod goes before the rule, both ways, and its base goes with it.
-    for (w, file, yes) in [(&*ONE, "items/rare-body-fractured-fire-res.txt", false), (&*TWO, "poe2/RareBodySanctified.txt", true)] {
-        let o = with(w, file, Options { start: Start::Obvious, fractured: Fractured::Good, ..Options::new("Standard") });
+    for (w, file, fractured, yes) in [(&*ONE, file, Fractured::Good, false), (&*ONE, file, Fractured::Never, true), (&*TWO, "poe2/RareRubyInstilled.txt", Fractured::Never, true)] {
+        let o = with(w, file, Options { start: Start::Obvious, fractured, ..Options::new("Standard") });
         let row = o.preset.stats.iter().map(|s| s.head()).find(|r| r.frac_lead).unwrap();
         let ticks = [(woke_price::filters::wanted::tick_key(row.tag.as_str(), row), yes)].into();
-        let own = with(w, file, Options { start: Start::Obvious, fractured: Fractured::Good, ticks, ..Options::new("Standard") });
+        let own = with(w, file, Options { start: Start::Obvious, fractured, ticks, ..Options::new("Standard") });
         assert_eq!(on_fractured(&own), yes as usize, "{file}");
     }
     // No tier said, as in a listing: what the mod is decides.
@@ -183,4 +186,57 @@ fn an_allies_regeneration_mod_is_not_a_good_one() {
         made.presets[0].stats.iter().filter(|s| s.head().frac_lead && !s.head().disabled).count()
     };
     assert_eq!((count(Fractured::Good), count(Fractured::Always)), (0, 1));
+}
+
+/// Guy's rule: a fractured item starts with its base while it can be crafted on (4 mods at most, not corrupted or sanctified) or is magic.
+/// A finished one starts as the same rare without a fractured mod.
+#[test]
+fn a_finished_fractured_item_starts_as_any_rare() {
+    let base = |o: &Open| o.preset.filters.search_relaxed.as_ref().unwrap().disabled;
+    let at = |w: &'static World, text: &str, fractured, start| {
+        let item = woke_core::parse(&w.data, text).unwrap();
+        let made = create_presets(&w.data, &w.tables, &item, &Options { start, fractured, like_mine: false, ..Options::new("Standard") }).unwrap();
+        let preset = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
+        Open { w, item, preset, edits: Edits::default() }
+    };
+    // "Fractured Item" stands alone on its line; the mod's own header says it too.
+    let corrupted = |t: &str| format!("{}\r\n--------\r\nCorrupted", t.trim_end());
+    let sanctified = |t: &str| format!("{}\r\n--------\r\nSanctified", t.trim_end());
+    let plain = |t: &str| t.trim_end().trim_end_matches("Fractured Item").trim_end().trim_end_matches("--------").replace("{ Fractured ", "{ ");
+    for (w, file, crafted_on) in [
+        (&*ONE, "items/rare-fractured.txt", true), (&*ONE, "items/rare-shield-fractured-res.txt", true),
+        (&*ONE, "items/rare-ring-fractured.txt", false), (&*ONE, "items/rare-body-fractured-fire-res.txt", false),
+        (&*TWO, "poe2/RareRubyInstilled.txt", true), (&*TWO, "poe2/FracturedFireResBody.txt", false), (&*TWO, "poe2/FracturedCraftedDagger.txt", false),
+        (&*TWO, "poe2/FracturedCorruptedQuarterstaff.txt", false),
+    ] {
+        let own = text(file);
+        for start in [Start::Obvious, Start::Best] {
+            for fractured in [Fractured::Good, Fractured::Always, Fractured::Never] {
+                assert_eq!(base(&at(w, &own, fractured, start)), crafted_on && fractured != Fractured::Never, "{file} {start:?} {fractured:?}");
+                assert!(!base(&at(w, &corrupted(&own), fractured, start)), "{file} {start:?} {fractured:?}: corrupted");
+                if w.data.is_poe2() { assert!(!base(&at(w, &sanctified(&own), fractured, start)), "{file} {start:?} {fractured:?}: sanctified") }
+            }
+            let good = at(w, &own, Fractured::Good, start);
+            let always = at(w, &own, Fractured::Always, start);
+            assert_eq!(on_fractured(&always), 1, "{file} {start:?}: always");
+            if crafted_on { assert_eq!(on(&good).len(), 1, "{file} {start:?}: for that alone"); continue }
+            assert!(on(&always).len() > 1, "{file} {start:?}: and the rest of it");
+            // Twins differ only in the word: the flag and the mod's header.
+            assert_eq!(on(&good), on(&at(w, &plain(&own), Fractured::Good, start)), "{file} {start:?}");
+        }
+    }
+    let staff = open(&TWO, "poe2/FracturedCorruptedQuarterstaff.txt", Start::Obvious);
+    assert_eq!(on(&staff), ["Total DPS: #", "#% increased Critical Hit Chance"]);
+    assert!(!staff.query().to_string().contains("Bolting Quarterstaff") && !staff.query().to_string().contains("\"fractured."));
+    // Magic: by its base, corrupted or not.
+    for (w, text) in [
+        (&*ONE, "Item Class: Two Hand Swords\r\nRarity: Magic\r\nMerciless Exquisite Blade\r\n--------\r\nItem Level: 84\r\n--------\r\n{ Fractured Prefix Modifier \"Merciless\" (Tier: 1) \u{2014} Damage, Physical, Attack }\r\n175(170-179)% increased Physical Damage\r\n--------\r\nFractured Item"),
+        (&*TWO, "Item Class: Quarterstaves\r\nRarity: Magic\r\nMerciless Bolting Quarterstaff\r\n--------\r\nItem Level: 82\r\n--------\r\n{ Fractured Prefix Modifier \"Merciless\" (Tier: 1) \u{2014} Damage, Physical, Attack }\r\n175(170-179)% increased Physical Damage\r\n--------\r\nFractured Item"),
+    ] {
+        for t in [text.to_owned(), corrupted(text)] {
+            let o = at(w, &t, Fractured::Good, Start::Obvious);
+            assert!(o.item.is_fractured && o.item.rarity == Some(woke_core::parser::item::ItemRarity::Magic));
+            assert!(base(&o) && on_fractured(&o) == 1, "{:?} {:?}", on(&o), base(&o));
+        }
+    }
 }
