@@ -14,6 +14,7 @@ use woke_core::parser::stats::RollGeneration;
 use woke_net::prices::book::Query;
 use woke_net::prices::units::{CurrencyValue, display_rounding};
 use woke_price::actions::can_exclude;
+use woke_price::look::kind::{CULTIVATION_ORB, VAAL_ORB};
 use woke_price::look::order::Line;
 use woke_price::look::unknown;
 use woke_price::*;
@@ -160,10 +161,10 @@ impl Panel {
         unknown::listed(&self.item).iter().enumerate().map(|(i, line)| {
             let plain = self.no_trade.get(i) == Some(&true);
             let grey = c(0x718096);
-            let vaal = line.mechanic == Some(ModifierMechanic::Corruption);
+            let orb = match line.mechanic { Some(ModifierMechanic::Corruption) => Some(VAAL_ORB), Some(ModifierMechanic::Cultivated) => Some(CULTIVATION_ORB), _ => None };
             div().flex().flex_col().px(px(6.)).py(px(8.)).border_b_1().border_color(c(0x4a5568))
                 .child(div().flex().items_center().pb(px(4.)).child(div().flex_none().w(px(20.)).when(!plain, |d| d.child(icon('\u{f071}', px(13.)).text_color(ORANGE))))
-                    .when(vaal, |d| d.child(div().mr(px(6.)).child(self.vaal_orb(line.text.clone(), 18.))))
+                    .children(orb.map(|orb| div().mr(px(6.)).child(self.gave(orb, line.text.clone(), 18.))))
                     .child(div().placed(("unknown", i)).when(line.mechanic == Some(ModifierMechanic::Cultivated), |d| d.text_color(MOD_CULTIVATED)).min_w_0().truncate().label(px(14.)).line_height(px(16.)).tooltip(tip(line.text.clone())).child(SharedString::from(line.text.clone()))))
                 .child(div().ml(px(20.)).flex().label(px(12.)).line_height(px(12.)).text_color(grey).child(format!("{} \u{2014}\u{a0}", line.kind.as_str())).child(if plain {
                     div().placed(("no-filter", i)).tooltip(tip("The trade site has no filter for this line. It comes with the unique, so searching by its name already covers it.")).child("no trade filter").into_any_element()

@@ -10,6 +10,7 @@ use woke_net::table::detail::{Altar, EldritchMark, LineKind, ModLine};
 use woke_net::table::tip::mod_text;
 use woke_price::filters::pseudo::cluster::{ClusterSpot, cluster_spots, size_of};
 use woke_price::filters::types::Side;
+use woke_price::look::kind::{CULTIVATION_ORB, VAAL_ORB};
 use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::picture;
@@ -23,7 +24,8 @@ struct Line {
     tight: bool,
     text: Rc<Rich>,
     quality: Option<(f32, Rc<Rich>)>,
-    corrupt: bool,
+    /// The orb that gave it.
+    orb: Option<&'static str>,
     icon: Option<String>,
     spot: Option<(ClusterSpot, Rc<Rich>)>,
 }
@@ -101,7 +103,7 @@ impl Line {
         });
         Line {
             tight: place.tight, text: Rc::new(lay(&spans, LINE_FACE, place.middle(), false, window)), quality, spot,
-            corrupt: line.vaal || line.corruption.as_ref().is_some_and(|k| implicits().is_corruption(k)),
+            orb: if line.kind == LineKind::Cultivated { Some(CULTIVATION_ORB) } else { (line.vaal || line.corruption.as_ref().is_some_and(|k| implicits().is_corruption(k))).then_some(VAAL_ORB) },
             icon: line.source.as_ref().filter(|_| !named).map(|s| file(&s.icon)),
         }
     }
@@ -110,7 +112,7 @@ impl Line {
         let under = if self.tight { 0. } else if self.quality.is_some() { 4. } else { 2. };
         let hang = |d: Div| d.absolute().left(relative(1.));
         div().flex().justify_center().child(div().relative().flex_none().w(px(self.text.w)).pb(px(under)).map(|d| match live { Some(poe2) => d.child(self.text.draw_live(poe2)), None => d.child(self.text.draw()) })
-            .when(self.corrupt, |d| d.child(div().absolute().left(px(-21.)).top(px((self.text.h + under) / 2. - 9.)).child(vaal_orb())))
+            .children(self.orb.map(|orb| div().absolute().left(px(-21.)).top(px((self.text.h + under) / 2. - 9.)).child(picture_of(orb))))
             .children(self.icon.iter().map(|i| div().absolute().left(px(-21.)).top(px((self.text.h + under) / 2. - 9.)).child(picture(i, 16.))))
             .children(self.spot.iter().map(|(s, t)| hang(div()).top_0().bottom_0().flex().items_center().child(spot(s, t))))
             .children(self.quality.iter().flat_map(|(q, text)| [
@@ -132,8 +134,7 @@ fn track(q: f32) -> Div {
             .when(glow > 0., |d| d.shadow(vec![shadow(0., 0., glow * 3., 0., hsla(42. / 360., 0.8, 0.6, glow * 0.45), false)])))
 }
 
-/// Beside what a Vaal Orb gave.
-fn vaal_orb() -> AnyElement { woke_ui::parts::item::art(&woke_ui::parts::item::Named::new("Vaal Orb"), 18., '\u{f219}') }
+fn picture_of(orb: &'static str) -> AnyElement { woke_ui::parts::item::art(&woke_ui::parts::item::Named::new(orb), 18., '\u{f219}') }
 fn shape(size: f32, color: Rgba, points: &'static [(f32, f32)]) -> Div {
     div().flex_none().size(px(size)).child(canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| {
         let mut path = PathBuilder::fill();
