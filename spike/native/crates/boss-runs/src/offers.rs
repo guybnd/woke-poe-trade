@@ -76,14 +76,18 @@ impl Offers for Bosses {
         named(table::poe1(), typed).into_iter().map(|b| card(b, cx)).collect()
     }
 }
-/// One that falls unidentified: what such copies sell for if it was looked up, else poe.ninja's.
-fn unidentified(cx: &Cx, name: &str) -> Option<f64> { (cx.unid)(name).or_else(|| cx.price(name)) }
-fn drop_price(cx: &Cx, d: &Drop) -> Option<f64> { if d.variable { unidentified(cx, &d.name) } else { d.variant.as_deref().and_then(|v| cx.price_of(&d.name, Some(v))).or_else(|| cx.price(&d.name)) } }
-fn drop_row(cx: &Cx, d: &Drop, label: String) -> Row {
-    match drop_price(cx, d) {
+/// One whose roll sets its worth has only its unidentified price.
+fn drop_price(cx: &Cx, d: &Drop) -> Option<f64> { if d.variable { (cx.unid)(&d.name) } else { d.variant.as_deref().and_then(|v| cx.price_of(&d.name, Some(v))).or_else(|| cx.price(&d.name)) } }
+fn drop_row(d: &Drop, chaos: Option<f64>, label: String) -> Row {
+    match chaos {
         None if d.variable => Row::new(label).value("Depends on the roll").item(&d.name),
-        chaos => Row::new(if d.variable { format!("{label} · Unidentified") } else { label }).chaos(chaos).item(&d.name).bulk(),
+        _ => Row::new(if d.variable { format!("{label} · Unidentified") } else { label }).chaos(chaos).item(&d.name).bulk(),
     }
+}
+/// Without the dearest of its drops a kill's sum would say far too little: then there's none, and this says why.
+fn not_looked_up(b: &Boss, price: &dyn Fn(&Drop) -> Option<f64>) -> Option<String> {
+    let names: Vec<&str> = b.drops.iter().filter(|d| d.variable && d.chance.is_some() && price(d).is_none()).map(|d| &*d.name).collect();
+    (!names.is_empty()).then(|| format!("No unidentified price yet: {}.", names.join(", ")))
 }
 fn card(b: &Boss, cx: &Cx) -> Card {
     let price = |n: &str| cx.price(n);
@@ -97,11 +101,12 @@ fn card(b: &Boss, cx: &Cx) -> Card {
         Some(s) => format!("Rates: {}. Jewels count at their unidentified price; unknown rates aren't counted.", s.label),
         None => "No public drop rates for this boss.".into(),
     };
+    let missing = not_looked_up(b, &|d| drop_price(cx, d));
     Told {
         id: format!("boss:{}", b.id), entry, cost: cost.filter(|_| !b.entry.is_empty()),
-        loot: (!known.is_empty()).then(|| ("Loot per Kill (Known Rates)", known.iter().sum())),
-        drops: b.drops.iter().map(|d| (drop_price(cx, d).unwrap_or(0.), drop_row(cx, d, d.chance.map_or_else(|| d.name.clone(), |c| format!("{} · {}", d.name, percent(c)))))).collect(),
-        words: vec![words],
+        loot: (!known.is_empty() && missing.is_none()).then(|| ("Loot per Kill (Known Rates)", known.iter().sum())),
+        drops: b.drops.iter().map(|d| (drop_price(cx, d).unwrap_or(0.), drop_row(d, drop_price(cx, d), d.chance.map_or_else(|| d.name.clone(), |c| format!("{} · {}", d.name, percent(c)))))).collect(),
+        words: std::iter::once(words).chain(missing).collect(),
     }.card(b, cx)
         .actions(b.source.as_ref().map(|s| Action::url("Drop Rate Source", &s.url)))
         .action(Action::url("poedb", format!("https://www.google.com/search?q={}", js::encode_uri_component(&format!("site:poedb.tw/us {}", b.name)))))
@@ -151,7 +156,7 @@ impl Offers for DropsFrom {
             // Likeliest first.
             from.sort_by(|a, b| b.0.total_cmp(&a.0));
             let d = by.first().map_or_else(|| Drop::new(name), |(_, d)| (*d).clone());
-            drop_card("drop", &d, drop_row(cx, &d, name.into()), from.into_iter().map(|f| f.1).collect(), cx)
+            drop_card("drop", &d, drop_row(&d, drop_price(cx, &d), name.into()), from.into_iter().map(|f| f.1).collect(), cx)
         }).collect()
     }
 }
@@ -260,7 +265,8 @@ impl Offers for Bosses2 {
                 let row = Row::new(b.fight.and_then(|f| f.said(name)).map_or_else(|| b.name.clone(), |p| format!("{} · {p} of kills", b.name)));
                 (b.name.clone(), match entry_cost(b, &price) { Some(c) => row.value(format!("entry {}", cx.rates.price(c))), None => row })
             }).collect();
-            drop_card("poe2-drop", &Drop::new(name), Row::new(name).chaos(price(name)).item(name).bulk(), from, cx)
+            let d = all.iter().flat_map(|b| &b.drops).find(|d| d.name == name).map_or_else(|| Drop::new(name), Drop::clone);
+            drop_card("poe2-drop", &d, drop_row(&d, price(name), name.into()), from, cx)
         }));
         out
     }
@@ -271,15 +277,17 @@ fn card2(b: &Boss, price: &dyn Fn(&str) -> Option<f64>, cx: &Cx) -> Card {
     if b.entry.len() > 1 { entry.push(Row::new("Entry Total").chaos(cost)) }
     let prices: HashMap<&str, f64> = b.drops.iter().filter_map(|d| Some((&*d.name, price(&d.name)?))).collect();
     let known: Vec<f64> = b.drops.iter().filter_map(|d| Some(d.chance? * d.qty.unwrap_or(1.) * prices.get(&*d.name)?)).collect();
+    let missing = not_looked_up(b, &|d| prices.get(&*d.name).copied());
     let mut words: Vec<String> = b.fight.iter().map(|f| f.basis()).collect();
-    if !known.is_empty() { words.push("Loot is each drop's chance times its price; one without a known chance isn't counted.".into()) }
+    if !known.is_empty() && missing.is_none() { words.push("Loot is each drop's chance times its price; one without a known chance isn't counted.".into()) }
+    words.extend(missing.clone());
     if b.arena_unknown { words.push("Arena unknown: Boss Runs can't tell when you fight it, so log kills by hand.".into()) }
     Told {
         id: format!("poe2-boss:{}", b.id), entry, cost,
-        loot: (!known.is_empty()).then(|| ("Loot per Kill (Estimate)", known.iter().sum())),
+        loot: (!known.is_empty() && missing.is_none()).then(|| ("Loot per Kill (Estimate)", known.iter().sum())),
         drops: b.drops.iter().map(|d| {
             let chaos = prices.get(&*d.name).copied();
-            (chaos.unwrap_or(0.), Row::new(b.fight.and_then(|f| f.said(&d.name)).map_or_else(|| d.name.clone(), |p| format!("{} · {p}", d.name))).chaos(chaos).item(&d.name).bulk())
+            (chaos.unwrap_or(0.), drop_row(d, chaos, b.fight.and_then(|f| f.said(&d.name)).map_or_else(|| d.name.clone(), |p| format!("{} · {p}", d.name))))
         }).collect(),
         words,
     }.card(b, cx).actions(b.source.as_ref().map(|s| Action::url("poe2wiki", &s.url)))

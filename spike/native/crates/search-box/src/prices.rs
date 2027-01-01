@@ -142,7 +142,7 @@ impl SearchBox {
         let all: Vec<_> = versions.iter().chain(&unid).collect();
         if all.is_empty() { return None }
         let due: Vec<String> = all.iter().filter(|v| v.2 == Unid::Unknown || old(&v.2)).map(|v| v.1.clone()).collect();
-        let waiting = all.iter().filter(|v| v.2 == Unid::Asked).count();
+        let waiting = all.iter().filter(|v| matches!(v.2, Unid::Asked { .. })).count();
         let ago = |t: f64| ago_phrase(Some(t), now);
 
         let price = |u: &Unid| {
@@ -150,7 +150,7 @@ impl SearchBox {
             let text = |ink, t: &'static str| div().text_color(ink).child(t);
             div().flex().items_center().min_h(tall(20.)).when(old(u), |d| d.opacity(OLD)).child(match u {
                 Unid::Sells { chaos, .. } => div().num(LG).child(price_text(&money.text(*chaos, true), f32::from(LG), money.poe2)),
-                Unid::Asked => text(FAINT, "…"),
+                Unid::Asked { .. } => text(FAINT, "…"),
                 Unid::TooFew { .. } => text(DIM, "Too few"),
                 Unid::Unknown => text(FAINT, "—"),
             })
@@ -159,7 +159,7 @@ impl SearchBox {
         let says = |key: &str, u: &Unid| {
             let kind = kind(key);
             let found = match u {
-                Unid::Sells { listings, .. } if *listings > 1 => format!("Middle of the cheapest {} of {listings} {kind}instant buyouts on trade", (*listings).min(10)),
+                Unid::Sells { listings, .. } if *listings > 1 => format!("Middle of the cheapest {kind}instant buyouts on trade, {listings} listed"),
                 Unid::Sells { .. } => format!("The only {kind}instant buyout on trade"),
                 Unid::TooFew { .. } => format!("Too few {kind}instant buyouts on trade for a price"),
                 _ => return None,

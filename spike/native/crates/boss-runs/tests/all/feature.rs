@@ -192,6 +192,9 @@ fn poe2_counts_with_what_players_counted() {
     let w = &s.bosses.iter().find(|w| w.worth.boss.id == "poe2-arbiter-of-ash").unwrap().worth;
     // 41% of 700, less the three fragments.
     assert_eq!((w.ready, w.entry, w.loot.round(), w.profit.round()), (true, 30., 287., 257.));
+    // A price typed before they were priced unidentified still counts.
+    let typed = |poe2| woke_boss_runs::prefs::Prefs::read(&json!({ "customPrices": { "Morior Invictus": 300 }, "poe2": { "customPrices": { "Morior Invictus": 300 } } }), poe2).modes.len();
+    assert_eq!((typed(true), typed(false)), (1, 0));
     let places = woke_boss_runs::calc::by_place(&s.bosses, s.sort);
     assert_eq!((places.iter().map(|(_, l)| l.len()).sum::<usize>(), places[0].0), (35, "Anomaly Maps"));
     // The best of its place first.

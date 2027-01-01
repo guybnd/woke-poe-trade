@@ -141,6 +141,8 @@ const EARLY_SHOW_MS: f64 = 2.0 * DAY;
 const RETRY_MS: f64 = 5.0 * 60_000.0;
 /// A price shown where nobody clicked for it is asked for again when older than this.
 const REFILL_MS: f64 = 12.0 * HOUR;
+/// The app's own look-ups in line, at most.
+const MOST_AUTO: usize = 8;
 /// Six searches a minute at most, against the site's limit of 15.
 const GAP_MS: f64 = 10_000.0;
 /// So a penalty doesn't drain the whole queue.
@@ -176,6 +178,8 @@ pub struct Quotes {
     queue: Vec<String>,
     /// Asked for one at a time: kept when a panel replaces its own list.
     asked: Vec<String>,
+    /// Asked for by the app, not the player: last in line, and dropped when the trade site's allowance runs low.
+    auto: Vec<String>,
     failed: HashMap<(String, String), f64>,
     league: String,
     worth: Worth,
@@ -210,7 +214,7 @@ impl Quotes {
     }
 
     pub fn is_pending(&self, name: &str) -> bool {
-        self.queue.iter().any(|n| n == name)
+        self.queue.iter().chain(&self.auto).any(|n| n == name)
     }
 
     fn is_due(&self, name: &str, now: f64) -> bool {
@@ -224,6 +228,7 @@ impl Quotes {
         if self.league != league {
             self.queue.clear();
             self.asked.clear();
+            self.auto.clear();
             self.league = league.into();
         }
         self.worth = worth;
@@ -250,14 +255,19 @@ impl Quotes {
         }
     }
 
-    /// Shown without a click: those with no price of the last half day, after all else in line.
-    pub fn refill(&mut self, league: &str, worth: Worth, names: &[&str], now: f64) {
+    /// Shown without a click: those with no price of the last half day, after all else in line. The newest list goes
+    /// before older ones, whose last names are let go. True when one of them wasn't in line yet.
+    pub fn refill(&mut self, league: &str, worth: Worth, names: &[&str], now: f64) -> bool {
         self.at(league, worth);
-        for name in names {
-            if self.saved(league, name).is_some_and(|q| now - q.ts < REFILL_MS) || !self.is_due(name, now) { continue }
-            for list in [&mut self.asked, &mut self.queue] { if !list.iter().any(|n| n == name) { list.push(name.to_string()) } }
-        }
+        let due: Vec<String> = names.iter().filter(|n| self.saved(league, n).is_none_or(|q| now - q.ts >= REFILL_MS) && self.is_due(n, now) && !self.queue.iter().any(|q| q == *n)).map(|n| n.to_string()).collect();
+        let new = due.iter().any(|n| !self.auto.contains(n));
+        self.auto.retain(|n| !due.contains(n));
+        self.auto.splice(0..0, due);
+        self.auto.truncate(MOST_AUTO);
+        new
     }
+    /// Lets go of what the app asked for by itself. True when there was any.
+    pub fn save_searches(&mut self) -> bool { !std::mem::take(&mut self.auto).is_empty() }
 
     /// Drops the panel's list, not the names asked for one at a time.
     pub fn stop(&mut self) {
@@ -266,7 +276,7 @@ impl Quotes {
     }
 
     pub fn next(&mut self, now: f64) -> Next {
-        let Some(name) = self.queue.first().filter(|_| !self.busy) else { return Next::Nothing };
+        let Some(name) = self.queue.first().or(self.auto.first()).filter(|_| !self.busy) else { return Next::Nothing };
         if self.next_at > now {
             return Next::Wait(self.next_at - now);
         }
@@ -290,8 +300,14 @@ impl Quotes {
         if self.league == league {
             self.queue.retain(|n| n != name);
             self.asked.retain(|n| n != name);
+            self.auto.retain(|n| n != name);
         }
     }
+}
+
+/// Most of the trade site's allowance is left, which the player's own searches need.
+fn spare(client: &Client) -> bool {
+    client.allowance().search.is_none_or(|u| u.blocked_for <= 0.0 && u.fullest.is_none_or(|w| w.share() < BAD_SHARE))
 }
 
 struct Shared {
@@ -307,6 +323,10 @@ struct Shared {
 /// played before.
 #[derive(Clone)]
 pub struct Shop { pub data: Arc<GameData>, pub league: String, /** What orbs are worth there. */ pub worth: Worth }
+impl Shop {
+    /// Without a divine's price, and an exalt's in PoE 2, most asks would be left out of a price.
+    pub fn is_ready(&self) -> bool { self.worth.rates.divine.is_some() && (!self.data.is_poe2() || self.worth.rates.exalt.is_some()) }
+}
 
 /// The app's one store of unidentified prices, or of other things only the trade site
 /// prices (`of`): each has a queue of its own. Dropping it stops it.
@@ -358,18 +378,18 @@ impl UnidPrices {
             _ => q.too_few(league, start, name, now).map_or(Kept::Unknown, |at| Kept::TooFew { at }),
         })
     }
-    /// For a list that just opened. Nothing is asked with most of the trade site's allowance used, which the player's
-    /// own searches need, nor before a divine has a price: its asks would be left out.
-    pub fn refill(&self, at: &Shop, names: &[&str]) {
-        let used = self.0.client.allowance().search;
-        let spare = used.is_none_or(|u| u.blocked_for <= 0.0 && u.fullest.is_none_or(|w| w.share() < BAD_SHARE));
-        if names.is_empty() || !spare || at.worth.rates.divine.is_none() || at.data.is_poe2() && at.worth.rates.exalt.is_none() || std::env::var_os("WOKE_NO_SEARCH").is_some() { return }
-        self.tell(Some(&at.data), |q, now| q.refill(&at.league, at.worth.clone(), names, now));
+    /// For a list that just opened. True when one of them got in line.
+    pub fn refill(&self, at: &Shop, names: &[&str]) -> bool {
+        if names.is_empty() || !at.is_ready() || !spare(&self.0.client) || std::env::var_os("WOKE_NO_SEARCH").is_some() { return false }
+        let mut new = false;
+        self.tell(Some(&at.data), |q, now| new = q.refill(&at.league, at.worth.clone(), names, now));
+        new
     }
     pub fn request(&self, at: &Shop, names: &[&str]) {
         self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth.clone(), names, now));
     }
     pub fn ask(&self, at: &Shop, name: &str) {
+        if !at.is_ready() { return }
         self.tell(Some(&at.data), |q, now| q.ask(&at.league, at.worth.clone(), name, now));
     }
     pub fn stop(&self) {
@@ -389,6 +409,13 @@ fn work(s: &Shared) {
     loop {
         if state.2 {
             return;
+        }
+        // The player's own searches may have used it up since these got in line.
+        if !state.0.auto.is_empty() && !spare(&s.client) && state.0.save_searches() {
+            drop(state);
+            (s.changed)();
+            state = lock(&s.state);
+            continue;
         }
         let next = if state.1.is_some() { state.0.next(s.client.now()) } else { Next::Nothing };
         match (next, state.1.clone()) {

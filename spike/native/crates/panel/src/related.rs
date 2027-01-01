@@ -210,7 +210,9 @@ pub struct Side {
     own: Rc<Cell<Pixels>>,
     work: Option<Task<()>>,
     /// Uniques the trade site was asked about by itself, for this check.
-    asked: HashSet<String>,
+    asked: Vec<String>,
+    /// A click on a "?" can look it up: the prices it needs are there.
+    can_ask: bool,
     menu: Option<ItemMenu>,
     said: Option<(SharedString, Option<super::ties::Undo>)>,
     said_gone: Option<Task<()>>,
@@ -221,7 +223,7 @@ impl EventEmitter<SideEvent> for Side {}
 impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
-        let mut side = Side { about, folds, bases: vec![], card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, asked: HashSet::new(), menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
+        let mut side = Side { about, folds, bases: vec![], card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, asked: vec![], can_ask: false, menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
         // Mostly read in a millisecond: then it stands in the window's first picture, not a frame or two after it.
         let (about, card) = (side.about.clone(), side.card);
         let read = cx.background_spawn(async move { Loaded::read(&about, &[], card) });
@@ -286,7 +288,9 @@ impl Side {
             self.open = keys(&loaded).into_iter().filter(|k| self.folds.get(k) != Some(false)).collect();
         }
         self.loaded = Some(loaded);
-        self.look_up_fallen();
+        self.can_ask = self.about.unid.is_some() && self.shop().is_ready();
+        // What doesn't fit folds first, and isn't asked for.
+        if self.fitted { self.look_up_fallen(cx) }
         cx.emit(SideEvent::Laid);
         cx.notify();
     }
@@ -296,13 +300,13 @@ impl Side {
         Shop { data: a.data.clone(), league: a.league.clone(), worth: Worth::from_book(&book, a.unit, &a.league) }
     }
     /// What falls unidentified in the open groups is priced by itself, a few a check: each costs a search.
-    fn look_up_fallen(&mut self) {
+    fn look_up_fallen(&mut self, cx: &mut Context<Self>) {
         let (Some(unid), Some(l)) = (self.about.unid.clone(), &self.loaded) else { return };
-        let names: Vec<String> = l.list.sections.iter().filter(|s| self.open.contains(&s.key)).flat_map(|s| s.shown_rows(self.all.contains(&s.key)))
-            .filter(|r| r.unid.is_some()).map(|r| r.info.ref_name.clone()).collect();
-        for n in names { if self.asked.len() < MOST_ASKED { self.asked.insert(n); } }
+        let names: Vec<String> = l.list.sections.iter().filter(|s| self.open.contains(&s.key)).flat_map(|s| s.rolled(self.all.contains(&s.key))).map(String::from).collect();
+        for n in names { if self.asked.len() < MOST_ASKED && !self.asked.contains(&n) { self.asked.push(n) } }
         if self.asked.is_empty() { return }
-        unid.refill(&self.shop(), &self.asked.iter().map(String::as_str).collect::<Vec<_>>());
+        // Now in line: the rows say so.
+        if unid.refill(&self.shop(), &self.asked.iter().map(String::as_str).collect::<Vec<_>>()) { self.refresh(cx) }
     }
     /// A click on a "?".
     fn look_up(&mut self, name: &str, cx: &mut Context<Self>) {
@@ -332,6 +336,7 @@ impl Side {
             }
         }
         (self.fitted, self.shown) = (true, true);
+        self.look_up_fallen(cx);
         cx.emit(SideEvent::Laid);
         cx.notify();
     }
@@ -341,12 +346,14 @@ impl Side {
         let open = !self.open.remove(key);
         if open { self.open.insert(key.into()); }
         if KEPT_FOLDS.contains(&key) { self.folds.set(key, open) }
+        self.look_up_fallen(cx);
         cx.emit(SideEvent::Laid);
         cx.notify();
     }
     /// "N more".
     pub fn show_all(&mut self, key: &str, cx: &mut Context<Self>) {
         self.all.insert(key.into());
+        self.look_up_fallen(cx);
         cx.emit(SideEvent::Laid);
         cx.notify();
     }
@@ -511,11 +518,12 @@ impl Side {
             }
             (Kept::Asked, _) => (faint("…"), "Looking up unidentified copies".into()),
             (Kept::TooFew { at }, _) => (faint("?"), format!("Too few unidentified copies listed, checked {}", ago_phrase(Some(*at), now))),
+            _ if !self.can_ask => (faint("?"), "No unidentified price yet".into()),
             _ => (faint("?"), "[[Click]] to look up unidentified copies".into()),
         };
         // At once: the row's own tooltip, an item's, goes before one that waits.
         let d = d.placed(id).tooltip_show_delay(Duration::ZERO).tooltip(tip(says));
-        if *kept != Kept::Unknown || self.about.unid.is_none() { return d.into_any_element() }
+        if *kept != Kept::Unknown || !self.can_ask { return d.into_any_element() }
         let name = r.info.ref_name.clone();
         d.px(self.z(4.)).mr(self.z(-4.)).cursor_pointer().hover(|s| s.text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.look_up(&name, cx) })).into_any_element()
     }
@@ -771,7 +779,7 @@ impl MenuHost for Side {
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _still = crate::as_the_check();
-        if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true) }
+        if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true); self.look_up_fallen(cx) }
         let menu = self.menu.as_ref().map(|m| item_menu::layer(m, None, self.about.unit, self.about.poe2(), cx));
         // The card's own menu shows with no list too.
         let Some(l) = self.loaded.as_ref().filter(|_| !self.is_empty()) else { return div().children(self.said_line(cx).map(|d| div().w(px(320.)).child(d))).children(menu) };

@@ -270,6 +270,14 @@ fn unid_quotes_take_turns() {
     q.done("Standard", "F", Ok(quote(None)), START + 5.0 * hour);
     q.refill("Standard", worth(&[]), &["D", "E"], START + 13.0 * hour);
     assert!(q.is_pending("D") && q.get("Standard", None, "D", START + 13.0 * hour).is_some(), "the old price stays meanwhile");
+    // The newest list first, eight at most, and all let go when the allowance runs low. What was clicked stays.
+    let at = START + 13.0 * hour;
+    assert!(q.refill("Standard", worth(&[]), &["G", "H", "I", "J"], at) && !q.refill("Standard", worth(&[]), &["G"], at));
+    q.refill("Standard", worth(&[]), &["K", "L", "M", "N"], at);
+    assert!(q.is_pending("K") && q.is_pending("J") && !q.is_pending("D"));
+    q.request("Standard", worth(&[]), &["Z"], at);
+    assert!(matches!(q.next(at), Next::LookUp { name, .. } if name == "Z"));
+    assert!(q.save_searches() && !q.is_pending("K") && q.is_pending("Z") && !q.save_searches());
 }
 
 // ---- a page's own trade calls ----

@@ -60,7 +60,7 @@ pub fn mode(d: &Row, asked: bool) -> &'static str {
 pub fn mode_tip(d: &Row, rates: &Rates, asked: bool) -> String {
     const ASK: &str = "\n[[Click]] to choose how to price it";
     if d.price.mode == Some(Mode::Unid) {
-        if let Some(n) = d.price.listings { return format!("Middle of the cheapest 10 of {} unidentified instant buyouts on trade{ASK}", js::num(n)) }
+        if let Some(n) = d.price.listings { return format!("Middle of the cheapest unidentified instant buyouts on trade, {} listed{ASK}", js::num(n)) }
         if asked { return format!("Looking up unidentified listings on trade{ASK}") }
         return format!("Depends on the hidden roll: no price until Search trade checks unidentified listings. poe.ninja's one price for it is a guess{ASK}")
     }

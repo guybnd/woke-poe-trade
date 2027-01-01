@@ -15,7 +15,7 @@ use woke_settings::Settings;
 
 /// What trade had for an unidentified one of a name, or a version of one (`variable::versions`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum Unid { #[default] Unknown, Asked, /** Looked up, and too few listed for a price. */ TooFew { at: f64 }, Sells { chaos: f64, listings: usize, at: f64 } }
+pub enum Unid { #[default] Unknown, /** `was`: its price until the new one is there. */ Asked { was: Option<f64> }, /** Looked up, and too few listed for a price. */ TooFew { at: f64 }, Sells { chaos: f64, listings: usize, at: f64 } }
 
 /// A league's prices, sorted by name the first time they're searched.
 pub struct Shelf { pub book: Arc<PriceBook>, by_name: OnceLock<Prices> }
@@ -71,7 +71,7 @@ impl Given {
     pub fn ask<T>(&self, corrupted: Corrupted, run: impl FnOnce(&Ask) -> T) -> T {
         let on = |k: &str| self.settings.widget_on(k);
         let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null() && (k == "woke-mechanics" || self.settings.widget_on(k))).cloned();
-        let unid = |n: &str| match (self.unid)(n) { Unid::Sells { chaos, .. } => Some(chaos), _ => None };
+        let unid = |n: &str| match (self.unid)(n) { Unid::Sells { chaos, .. } => Some(chaos), Unid::Asked { was } => was, _ => None };
         let world = &self.search.world;
         let cx = Cx {
             poe2: world.poe2, league: &self.league, league_start: self.league_start, now: now_ms() as f64, prices: self.shelf.prices(), rates: self.rates(), data: &world.data, root: &world.root,

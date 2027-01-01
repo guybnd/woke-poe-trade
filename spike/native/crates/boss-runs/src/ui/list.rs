@@ -57,13 +57,14 @@ impl BossRunsWindow {
         let entry = b.entry.first().map(|e| &e.name).or(dearest(&w.worth.drops, 1).first().map(|d| &d.name)).map_or(Named::default(), |n| self.named(n, None));
         let per_run = self.now.sort == Sort::Run;
         let v = if per_run { w.worth.profit } else { w.worth.per_hour };
+        let left_out = (!w.worth.varies.is_empty()).then(|| div().placed("varies").text_color(FAINT).child("*").tooltip(tip(format!("Leaves out {}: unidentified, no price until checked on trade.", w.worth.varies.join(", ")))));
         let end = if known {
             div().flex().flex_none().items_center().num(MD).text_color(sign_of(v)).child(money.show("value", Some(v), MD)).when(!per_run, |d| d.child("/h"))
-                .when(!w.worth.varies.is_empty(), |d| d.child(div().placed("varies").text_color(FAINT).child("*").tooltip(tip(format!("Leaves out {}: unidentified, no price until checked on trade.", w.worth.varies.join(", "))))))
+                .children(left_out)
                 .when(w.worth.estimated > 0, |d| d.child(div().placed("estimate").ml(px(3.)).text_color(WARN).child("~").tooltip(tip("Uses estimated drop chances, not measured kills")))).into_any_element()
         } else if self.now.poe2 {
             let faint = div().placed("no-profit").flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(FAINT);
-            if w.worth.loot > 0. { faint.child("loot").child(money.show("value", Some(w.worth.loot), XS)).tooltip(tip("What a kill gives. Its entry has no price, so the profit isn't known.")).into_any_element() }
+            if w.worth.loot > 0. { faint.child("loot").child(money.show("value", Some(w.worth.loot), XS)).children(left_out).tooltip(tip("What a kill gives. Its entry has no price, so the profit isn't known.")).into_any_element() }
             else { faint.child(if b.drops.is_empty() { "no drop list" } else if b.fight.is_some_and(|f| f.is_counted()) { "no prices" } else { "no rates yet" }).into_any_element() }
         } else {
             div().flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(FAINT).child("entry").child(money.show("value", w.worth.entry_missing.is_empty().then_some(w.worth.entry), XS)).into_any_element()

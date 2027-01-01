@@ -168,7 +168,7 @@
  "news": [
   {
    "id": "unid-drop-prices",
-   "since": "2.0.11",
+   "since": "2.0.12",
    "games": [
     "poe1",
     "poe2"

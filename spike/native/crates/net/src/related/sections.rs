@@ -167,9 +167,22 @@ fn head_and_own<T>(all: &[T], n: usize, own: impl Fn(&T) -> bool) -> Vec<&T> {
     }
 }
 
+/// A unique's versions have one unidentified price, so one row.
+fn one_each(rows: &mut Vec<Row>) {
+    let mut had = HashSet::new();
+    rows.retain(|r| r.unid.is_none() || had.insert(r.info.ref_name.clone()));
+}
+
 impl Section {
     fn new(key: impl Into<String>, title: impl Into<String>, rows: Vec<Row>) -> Section {
         Section { key: key.into(), title: title.into(), rows, ..Section::default() }
+    }
+    /// Uniques that fall unidentified, those in sight first. What else drops stands behind "N more" and waits for it.
+    pub fn rolled(&self, all: bool) -> Vec<&str> {
+        let cut = if all { self.rows.len() } else { self.rows.iter().position(|r| r.lead.as_deref() == Some(ALSO)).unwrap_or(self.rows.len()) };
+        let mut names = vec![];
+        for r in self.shown_rows(all).into_iter().chain(&self.rows[..cut]).filter(|r| r.unid.is_some()) { if !names.contains(&r.info.ref_name.as_str()) { names.push(&r.info.ref_name) } }
+        names
     }
     /// The rows before "N more". `all`: the player asked for the rest.
     pub fn shown_rows(&self, all: bool) -> Vec<&Row> {
@@ -330,13 +343,14 @@ impl Ask<'_> {
         let (at, g) = self.drops().iter().enumerate().find(|(_, g)| g.query.iter().any(|q| q == id) && is_related_group(g))?;
         let row = |q: &String, own| {
             let info = self.by_id(q).ok_or_else(|| format!("Can't find \"{q}\"."))?;
-            Ok(self.fallen(self.row(info, self.price_of_id(q), own, q.clone())))
+            Ok(self.row(info, self.price_of_id(q), own, q.clone()))
         };
         let read = || {
             let related = g.query.iter().map(|q| row(q, q == id)).collect::<Result<Vec<_>, String>>()?;
             // A recipe group's items are what it makes, which the recipe shows.
             let recipe = self.tips.recipes.used.contains(&at);
-            let mut items = real_drops(g).filter(|_| !recipe).map(|q| row(q, false)).collect::<Result<Vec<_>, String>>()?;
+            let mut items = real_drops(g).filter(|_| !recipe).map(|q| row(q, false).map(|r| self.fallen(r))).collect::<Result<Vec<_>, String>>()?;
+            one_each(&mut items);
             self.priciest(&mut items);
             Ok((related, items, g))
         };
@@ -573,11 +587,12 @@ impl Ask<'_> {
             .filter(|(at, g)| !self.tips.recipes.used.contains(at) && real_drops(g).any(|i| i == id))
             .filter(|(_, g)| !cards || !g.query.iter().all(|q| q.starts_with("DIVINATION_CARD::")));
         groups.enumerate().filter_map(|(i, (_, g))| {
-            let row = |q: &String, kind: &str| Some(self.fallen(self.row(self.by_id(q)?, self.price_of_id(q), false, format!("{kind}:{q}"))));
+            let row = |q: &String, kind: &str| Some(self.row(self.by_id(q)?, self.price_of_id(q), false, format!("{kind}:{q}")));
             let mut rows: Vec<Row> = g.query.iter().filter_map(|q| row(q, "from")).collect();
             if rows.is_empty() || rows.iter().any(|r| r.info.name == *name) { return None }
-            let mut also: Vec<Row> = real_drops(g).filter(|q| *q != id).filter_map(|q| row(q, "also"))
+            let mut also: Vec<Row> = real_drops(g).filter(|q| *q != id).filter_map(|q| row(q, "also")).map(|r| self.fallen(r))
                 .filter(|r| r.info.name != *name && !in_recipes.contains(&r.info.name)).collect();
+            one_each(&mut also);
             self.priciest(&mut also);
             if let Some(first) = also.first_mut() { first.lead = Some(ALSO.into()) }
             rows.extend(also);
