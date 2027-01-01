@@ -128,5 +128,15 @@
   "file": "panel/src/name_rows.rs",
   "text": "Added Small Passive Skills grant: {g}",
   "why": "The game's own line."
+ },
+ {
+  "file": "settings-window/src/pages/general.rs",
+  "text": "Unofficial fan project, not affiliated with or endorsed by Grinding Gear Games",
+  "why": "The legal line: it has to be whole."
+ },
+ {
+  "file": "settings-window/src/pages/general.rs",
+  "text": "Woke PoE Trade is an unofficial fan project, not affiliated with or endorsed by Grinding Gear Games.",
+  "why": "The legal line: it has to be whole."
  }
 ]

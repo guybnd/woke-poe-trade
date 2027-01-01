@@ -456,7 +456,7 @@ impl SettingsWindow {
             What::Plain => out.push(wide(div().py(px(8.)).body(MD).text_color(DIM).child("No settings."))),
             What::Missing(kind) => {
                 let add = small(SharedString::from(format!("add-{kind}")), format!("Add {}", b.title)).on_click(cx.listener(move |this, _, _, _| { this.added = true; this.feature.act(Ask::Add(kind.clone())) })).into_any_element();
-                out.push(wide(div().child(empty_with(Some(woke_ui::parts::states::sign('\u{f055}')), "Not on your overlay yet. Add it to set it up; it stays hidden until you open it.", vec![add]))))
+                out.push(wide(div().child(empty_with(Some(woke_ui::parts::states::sign('\u{f055}')), "Not on your overlay yet", vec![add]))))
             }
             What::Keys => { let id = self.page.clone(); out.extend(self.keys_of(&id, docs, w, cx)) }
             What::AllKeys => out.extend(self.all_keys(docs, w, cx)),

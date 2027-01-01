@@ -83,9 +83,9 @@ pub fn regex_library(_poe2: bool) -> Page {
             Row::switch("keys", "String Hotkeys", tool("enableHotkeys"), true).sign('\u{f11c}').words("use string hotkeys use each string's hotkey"),
         ])
         .part("Saved Strings", vec![Row::list("entries", "", List::new(library_list(), name, regex_rows).add("Add a string", |all, _| new_regex(all)).ordered().share(regexes_out, |t, all, _| regexes_in(t, all)))]).sign('\u{f02d}')
-        .opens(|all, id, poe2| if poe2 {
-            if library::poe2::needs(all) { library::poe2::set_up(all) }
-            library::poe2::make_for(all, id);
+        .opens(|all, id, poe2| {
+            if poe2 { library::poe2::make_for(all, id) }
+            if library::poe2::needs(all, poe2) { library::poe2::set_up(all) }
         })
 }
 

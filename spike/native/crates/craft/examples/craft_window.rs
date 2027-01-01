@@ -636,7 +636,7 @@ fn window(p: &mut Play, all: &[String], rare: &String) {
     p.r.right(&format!("mod-{n}"));
     p.r.wait("Remove it");
     p.r.shot("menu");
-    let b = p.makes("fracture", |r| r.click("Fracture it (keeps it through rerolls)"));
+    let b = p.makes("fracture", |r| r.click("Fracture"));
     assert!(b.item.mods[last].fractured);
     p.r.shot("fractured");
     p.r.right(&format!("mod-{n}"));
@@ -654,9 +654,9 @@ fn window(p: &mut Play, all: &[String], rare: &String) {
     assert!(b.item.mods[at].data.is_none());
     let n = woke_craft_card_order(&b).iter().position(|x| *x == at).unwrap();
     p.r.right(&format!("mod-{n}"));
-    p.r.wait("Remove the fracture");
+    p.r.wait("Remove fracture");
     p.r.shot("menu-fractured");
-    let b2 = p.makes("remove the fracture", |r| r.click("Remove the fracture"));
+    let b2 = p.makes("remove the fracture", |r| r.click("Remove fracture"));
     assert!(!b2.item.fractured && b2.item.mods.len() == b.item.mods.len());
     p.r.right(&format!("mod-{n}"));
     let b2 = p.makes("remove", |r| r.click("Remove it"));

@@ -165,7 +165,7 @@ impl SettingsWindow {
         let mut out = vec![Piece::Wide(div().flex().items_center().gap(px(8.)).child(search(&self.key_field, 352., w, cx)).child(chip).into_any_element())];
         if left.is_empty() {
             let field = self.key_field.clone();
-            out.push(Piece::Wide(if !typed.is_empty() && !self.clashes { no_match(&typed, None, on(move |(), _, cx| field.update(cx, |f, cx| f.set("", cx)))).into_any_element() } else { empty_with(Some(sign('\u{f11c}')), if self.clashes && typed.is_empty() { "No clashes. Every key does one thing." } else { "Nothing matches." }, vec![]).into_any_element() }));
+            out.push(Piece::Wide(if !typed.is_empty() && !self.clashes { no_match(&typed, None, on(move |(), _, cx| field.update(cx, |f, cx| f.set("", cx)))).into_any_element() } else { empty_with(Some(sign('\u{f11c}')), if self.clashes && typed.is_empty() { "No clashes" } else { "Nothing matches" }, vec![]).into_any_element() }));
             return out
         }
         if self.clashes || !typed.is_empty() {

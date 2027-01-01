@@ -76,7 +76,7 @@ impl SettingsWindow {
         let small = typed.to_lowercase();
         let hits = self.search(&small, docs);
         let head = |under: Div| div().flex().flex_col().flex_none().pb(px(8.)).child(div().relative().label(px(20.7)).line_height(px(25.)).text_color(super::rows::TITLE).children(word(|| "page Search")).child("Search")).child(under);
-        if hits.is_empty() { return head(div().body(SM).text_color(DIM).child("Nothing matches. Try a shorter word.")) }
+        if hits.is_empty() { return head(div().body(SM).text_color(DIM).child("Nothing matches")) }
         self.lit = self.lit.min(hits.len() - 1);
         let mut out = div().flex().flex_col().flex_none().child(head(div().flex().flex_none().items_center().gap(px(5.)).body(SM).text_color(DIM)
             .child(format!("{} match{} ·", hits.len(), if hits.len() > 1 { "es" } else { "" })).child(caps("Up")).child(caps("Down")).child("move ·").child(caps("Enter")).child("open")));
