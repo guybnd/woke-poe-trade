@@ -1,0 +1,1 @@
+- Price check: a listing that is both corrupted and fractured shows one tag, Corrupted, instead of a second one cut off under its sockets. Hover the listing to see both.
