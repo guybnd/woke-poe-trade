@@ -18,7 +18,7 @@ use woke_ui::theme::*;
 use woke_ui::widgets::{chip, item_picture, picture, tip};
 
 /// The title's words for a trade category.
-fn category_name(id: &str) -> &'static str {
+fn category_name(id: &str, poe2: bool) -> &'static str {
     match id {
         "map" => "Map", "jewel.abyss" => "Abyss Jewel", "accessory.amulet" => "Amulet", "accessory.belt" => "Belt",
         "armour.chest" => "Body Armour", "armour.boots" => "Boots", "weapon.bow" => "Bow", "weapon.claw" => "Claw",
@@ -27,7 +27,7 @@ fn category_name(id: &str) -> &'static str {
         "weapon.onesword" => "One-Handed Sword", "armour.quiver" => "Quiver", "accessory.ring" => "Ring",
         "weapon.runedagger" => "Rune Dagger", "weapon.sceptre" => "Sceptre", "armour.shield" => "Shield", "weapon.staff" => "Staff",
         "weapon.twoaxe" => "Two-Handed Axe", "weapon.twomace" => "Two-Handed Mace", "weapon.twosword" => "Two-Handed Sword",
-        "weapon.wand" => "Wand", "weapon.warstaff" => "Warstaff", "jewel.cluster" => "Cluster Jewel",
+        "weapon.wand" => "Wand", "weapon.warstaff" => if poe2 { "Quarterstaff" } else { "Warstaff" }, "jewel.cluster" => "Cluster Jewel",
         "heistmission.blueprint" => "Heist Blueprint", "heistmission.contract" => "Heist Contract",
         "heistequipment.heisttool" => "Heist Tool", "heistequipment.heistreward" => "Heist Brooch",
         "heistequipment.heistweapon" => "Heist Gear", "heistequipment.heistutility" => "Heist Cloak",
@@ -59,7 +59,7 @@ impl Panel {
             // Any tier (its box off).
             if self.data.is_poe2() && s.category == Some(ItemCategory::Map) { return "Waystone".into() }
             let id = s.category_trade.as_deref().or_else(|| s.category.as_ref().and_then(woke_price::trade::category::trade_id));
-            category_name(id.unwrap_or_default()).into()
+            category_name(id.unwrap_or_default(), self.data.is_poe2()).into()
         })
     }
     /// The base under a unique's name, or beside a name that isn't the base.

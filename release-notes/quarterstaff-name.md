@@ -1,0 +1,1 @@
+- Price check: a PoE 2 quarterstaff is called that, not "Warstaff".
