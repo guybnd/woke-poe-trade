@@ -86,7 +86,7 @@ impl Panel {
         let chip = badge(percent, Some((orb, of.stuck.is_none())));
         let (title, dps) = (format!("{label}: {}", of.now.round()), matches!(*key, "dps" | "phys" | "ele" | "chaos"));
         let wide = num_width(&format!("{percent}%"), SIZE, w).ceil() + ORB + 3. + 12.;
-        let chip = div().marked(gpui::SharedString::from(format!("divine-{key}"))).ml(px(8.)).h(px(22.)).flex().items_center().child(chip)
+        let chip = div().marked(gpui::SharedString::from(format!("divine-{key}"))).ml(px(8.)).h(px(self.line_high())).flex().items_center().child(chip)
             .tooltip(move |_: &mut Window, cx: &mut App| cx.new(|_| Card { of: of.clone(), title: title.clone(), dps, orb }).into());
         Some((wide + 8., chip.into_any_element()))
     }

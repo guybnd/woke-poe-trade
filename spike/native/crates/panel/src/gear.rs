@@ -3,8 +3,8 @@ use super::frame::Tab;
 use super::tooltip_bar::part;
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*, px};
-use woke_choices::{Pick, Seller};
-use woke_price::filters::wanted::{Kind, Start};
+use woke_choices::{Pick, Ranges, Seller};
+use woke_price::filters::wanted::{Fractured, Kind, Start};
 use woke_ui::parts::bits::switch;
 use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
@@ -30,7 +30,36 @@ fn word(kind: Kind) -> (&'static str, &'static str) {
 /// One of a few: its name, whether it is picked, and what it does.
 type One = (&'static str, bool, Pick);
 
+/// A setting's name, what it is about, and its switch.
+fn row(name: &'static str, hint: &'static str, what: AnyElement) -> Div {
+    div().flex().items_center().gap(px(10.)).py(px(3.))
+        .child(div().flex_1().min_w_0().flex().flex_col().child(div().text_color(FG).child(name)).when(!hint.is_empty(), |d| d.child(div().text_size(px(11.)).text_color(DIM).child(hint)))).child(what)
+}
+
 impl Panel {
+    fn gear_of(&self, id: &'static str, all: Vec<One>, cx: &mut Context<Self>) -> AnyElement {
+        div().flex().flex_none().h(px(22.)).border_1().border_color(LINE_STRONG).children(all.into_iter().enumerate().map(|(i, (word, on, pick))|
+            part(SharedString::from(format!("{id}-{word}")), on).when(i == 0, |d| d.border_l_0()).child(word).on_click(cx.listener(move |this, _, _, cx| if !on { this.set_picks(vec![pick.clone()], cx) })))).into_any_element()
+    }
+    fn gear_turn(&self, id: &'static str, on: bool, pick: Pick, cx: &mut Context<Self>) -> AnyElement {
+        switch(id, on).debug_selector(move || id.into()).on_click(cx.listener(move |this, _, _, cx| this.set_picks(vec![pick.clone()], cx))).into_any_element()
+    }
+    /// What the item's look has of its own, and the box around it in the game.
+    pub(crate) fn gear_look(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let p = self.kit.player();
+        let tooltip = super::frame::Framed::tooltip_look(self) == Some(true);
+        let tier = |name: &'static str, to: bool| -> One { (name, p.tiers_always == to, Pick::TiersAlways(to)) };
+        let range = |name: &'static str, to: Ranges| -> One { (name, p.ranges == to, Pick::Ranges(to)) };
+        let line = |name: &'static str, to: bool| -> One { (name, p.tight == to, Pick::Tight(to)) };
+        let mut out = vec![];
+        if tooltip {
+            out.push(row("Mod tiers", "T1, T2 \u{2026} beside each mod", self.gear_of("tiers", vec![tier("Always", true), tier("With Alt", false)], cx)));
+            out.push(row("Roll ranges", "", self.gear_of("ranges", vec![range("Always", Ranges::Always), range("Ticked", Ranges::Ticked), range("Off", Ranges::Off)], cx)));
+            out.push(row("Lines", "", self.gear_of("lines", vec![line("Normal", false), line("Tight", true)], cx)));
+        }
+        out.push(row("Box around your item", "", self.gear_turn("outline", p.outline, Pick::Outline(!p.outline), cx)));
+        out.into_iter().map(|r| r.px(px(4.)).into_any_element()).collect()
+    }
     pub(crate) fn gear_menu(&mut self, tab: Tab, cx: &mut Context<Self>) -> Option<Div> {
         let body = div().px(px(12.)).pb(px(10.)).pt(px(4.)).flex().flex_col();
         match tab { Tab::Settings => Some(self.gear_settings(body, cx)), Tab::Tips => Some(self.gear_tips(body)), Tab::Look => None }
@@ -38,11 +67,6 @@ impl Panel {
     fn gear_settings(&self, body: Div, cx: &mut Context<Self>) -> Div {
         let (p, poe2) = (self.kit.player(), self.data.is_poe2());
         let head = |t: &'static str| div().mt(px(6.)).label(px(13.)).text_color(ACCENT).child(t);
-        let row = |name: &'static str, hint: &'static str, what: AnyElement| div().flex().items_center().gap(px(10.)).py(px(3.))
-            .child(div().flex_1().min_w_0().flex().flex_col().child(div().text_color(FG).child(name)).when(!hint.is_empty(), |d| d.child(div().text_size(px(11.)).text_color(DIM).child(hint)))).child(what);
-        let of = |id: &'static str, all: Vec<One>, cx: &mut Context<Self>| div().flex().flex_none().h(px(22.)).border_1().border_color(LINE_STRONG).children(all.into_iter().enumerate().map(|(i, (word, on, pick))|
-            part(SharedString::from(format!("{id}-{word}")), on).when(i == 0, |d| d.border_l_0()).child(word).on_click(cx.listener(move |this, _, _, cx| if !on { this.set_picks(vec![pick.clone()], cx) })))).into_any_element();
-        let turn = |id: &'static str, on: bool, pick: Pick, cx: &mut Context<Self>| switch(id, on).debug_selector(move || id.into()).on_click(cx.listener(move |this, _, _, cx| this.set_picks(vec![pick.clone()], cx))).into_any_element();
         let chip = |id: String, word: &'static str, help: &'static str, on: bool, pick: Pick, cx: &mut Context<Self>| {
             let at = id.clone();
             div().placed(SharedString::from(id)).debug_selector(move || at.clone()).flex().items_center().gap(px(5.)).h(px(22.)).px(px(7.)).border_1().rounded(px(2.)).whitespace_nowrap().cursor_pointer()
@@ -57,20 +81,24 @@ impl Panel {
         let range = |name: &'static str, to: f64| -> One { (name, p.stat_range == to, Pick::Range(to)) };
         let start = |name: &'static str, to: Start| -> One { (name, p.start == to, Pick::Start(to)) };
         let tier = |name: &'static str, to: f64| -> One { (name, p.obvious.tier == to, Pick::Tier(to)) };
+        let fractured = |name: &'static str, to: Fractured| -> One { (name, p.fractured == to, Pick::Fractured(to)) };
         let who = |name: &'static str, to: Seller| -> One { (name, p.seller == to, Pick::Seller(to)) };
         body.child(head("Ticked at the start"))
-            .child(row("Mods on rares", "", of("start-on", vec![start("None", Start::Nothing), start("Obvious", Start::Obvious), start("Best 4", Start::Best)], cx)))
+            .child(row("Mods on rares", "", self.gear_of("start-on", vec![start("None", Start::Nothing), start("Obvious", Start::Obvious), start("Best 4", Start::Best)], cx)))
             .when(obvious, |d| d
-                .child(row("Counts as obvious from", "Elemental resistance and weapon DPS count at any roll", of("tier", vec![tier("Tier 1", 1.), tier("Tier 2", 2.), tier("Tier 3", 3.)], cx)))
+                .child(row("Counts as obvious from", "Elemental resistance and weapon DPS count at any roll", self.gear_of("tier", vec![tier("Tier 1", 1.), tier("Tier 2", 2.), tier("Tier 3", 3.)], cx)))
                 .child(div().flex().flex_wrap().gap(px(4.)).pt(px(3.)).pb(px(5.)).children(kinds)))
-            .child(row(if poe2 { "Corrupted, Sanctified" } else { "Corrupted" }, "Like mine: no corrupted ones, unless yours is", of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Like mine", p.like_mine, Pick::LikeMine(true))], cx)))
+            .child(row("Fractured mods", "Good: what this gear is bought for", self.gear_of("fractured-start", vec![fractured("Only good ones", Fractured::Good), fractured("Always", Fractured::Always), fractured("Never", Fractured::Never)], cx)))
+            .child(row(if poe2 { "Corrupted, Sanctified" } else { "Corrupted" }, "Like mine: no corrupted ones, unless yours is", self.gear_of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Like mine", p.like_mine, Pick::LikeMine(true))], cx)))
             .child(head("Search"))
-            .child(row("Rolls start at", "How far below yours still counts, inside its tier", of("range", vec![range("Exact", 0.), range("10%", 10.), range("20%", 20.), range("Whole tier", 100.)], cx)))
-            .child(row("Search again after a click", "Off: it waits for Search or Enter", turn("search-again", p.search_again, Pick::SearchAgain(!p.search_again), cx)))
-            .child(row("Merchant Only", "", turn("merchant-start", p.merchant_only, Pick::MerchantOnly(!p.merchant_only), cx)))
-            .child(row("Currency", "", of("currency", coins, cx)))
+            .child(row("Rolls start at", "How far below yours still counts, inside its tier", self.gear_of("range", vec![range("Exact", 0.), range("10%", 10.), range("20%", 20.), range("Whole tier", 100.)], cx)))
+            .child(row("Search again after a click", "Off: it waits for Search or Enter", self.gear_turn("search-again", p.search_again, Pick::SearchAgain(!p.search_again), cx)))
+            .child(row("Search rares at once", "With what is ticked at the start", self.gear_turn("rares-at-once", p.rares_at_once, Pick::RaresAtOnce(!p.rares_at_once), cx)))
+            .child(row("Merchant Only", "", self.gear_turn("merchant-start", p.merchant_only, Pick::MerchantOnly(!p.merchant_only), cx)))
+            .child(row("Currency", "", self.gear_of("currency", coins, cx)))
             .child(head("Listings"))
-            .child(row("Show the seller", "", of("seller", vec![who("No", Seller::No), who("Account", Seller::Account), who("Character", Seller::Character)], cx)))
+            .child(row("Show the seller", "", self.gear_of("seller", vec![who("No", Seller::No), who("Account", Seller::Account), who("Character", Seller::Character)], cx)))
+            .child(row("Close after Travel to Hideout", "", self.gear_turn("travel-shuts", p.travel_shuts, Pick::TravelShuts(!p.travel_shuts), cx)))
             .child(div().mt(px(6.)).pt(px(7.)).border_t_1().border_color(LINE).flex().items_center().justify_between()
                 .child(div().placed("all-settings").debug_selector(|| "all-settings".into()).cursor_pointer().text_color(ACCENT).hover(|s| s.text_color(GOLD_HI)).child("All price check settings").on_click(cx.listener(|this, _, _, cx| { this.frame.shut(); cx.emit(PanelEvent::AllSettings); cx.notify() })))
                 .child(div().placed("gear-defaults").debug_selector(|| "gear-defaults".into()).cursor_pointer().text_color(DIM).hover(|s| s.text_color(GOLD_HI)).child("Back to the defaults").on_click(cx.listener(|this, _, _, cx| this.set_picks(Pick::defaults(), cx)))))
