@@ -23,7 +23,7 @@ fn pasted(json: &str) -> Result<Vec<Value>, String> {
     Ok(list.into_iter().filter(|e| e.is_object()).collect())
 }
 fn copied(all: &[Value], one: impl Fn(&Value) -> Value) -> String { serde_json::to_string_pretty(&all.iter().map(one).collect::<Vec<_>>()).unwrap_or_default() }
-fn title() -> Row { Row::text("title", "Name of its window", tool("wmTitle"), "") }
+fn title() -> Row { Row::text("title", "Window Title", tool("wmTitle"), "").sign('\u{f031}').words("name of its window") }
 
 // ---- Regex library ----
 
@@ -63,7 +63,7 @@ fn regex_rows(at: &At) -> Vec<Row> {
     let string = by(Doc::Tool, |e, _| e["text"].clone(), |e, v, _| { e["text"] = v; e["patch"] = library::starters::patch().into() });
     let (shown, can) = (at.at(by(Doc::Tool, |e, _| e.clone(), |_, _, _| ())), at.field("text"));
     vec![
-        Row::text("text", "Search string", at.at(string), "search string or regex").wide().shown(move |see| match library::list::Regex::read(&see.get(&shown)).marks() {
+        Row::text("text", "Search String", at.at(string), "search string or regex").wide().shown(move |see| match library::list::Regex::read(&see.get(&shown)).marks() {
             m if m.too_long => format!("{}/{} characters: too long, the game cuts it off. Drop terms, or build map strings with the Map regex builder.", m.length, library::starters::most()),
             m => format!("{}/{} characters", m.length, library::starters::most()),
         }),
@@ -72,7 +72,7 @@ fn regex_rows(at: &At) -> Vec<Row> {
         Row::text("tags", "Tags", tags(at.field("tags")), "with commas between them"),
         Row::key("hotkey", "Hotkey", at.field("hotkey")),
         Row::text("notes", "Notes", at.field("notes"), ""),
-        Row::switch("negate", "Highlight items without it", at.field("negate"), false).no_reset().hint("Wraps the term as \"!…\", so the search lights up everything that doesn't have it.").when(move |see| library::text::can_negate(text(&see.get(&can)))),
+        Row::switch("negate", "Exclude Matches", at.field("negate"), false).no_reset().hint("Wraps the term as \"!…\", so the search lights up everything that doesn't have it.").when(move |see| library::text::can_negate(text(&see.get(&can)))),
     ]
 }
 pub fn regex_library(_poe2: bool) -> Page {
@@ -80,9 +80,9 @@ pub fn regex_library(_poe2: bool) -> Page {
     Page::new(library::KIND)
         .part("", vec![
             title(),
-            Row::switch("keys", "Use each string's hotkey", tool("enableHotkeys"), true),
+            Row::switch("keys", "String Hotkeys", tool("enableHotkeys"), true).sign('\u{f11c}').words("use string hotkeys use each string's hotkey"),
         ])
-        .part("Saved strings", vec![Row::list("entries", "", List::new(library_list(), name, regex_rows).add("Add a string", |all, _| new_regex(all)).ordered().share(regexes_out, |t, all, _| regexes_in(t, all)))])
+        .part("Saved Strings", vec![Row::list("entries", "", List::new(library_list(), name, regex_rows).add("Add a string", |all, _| new_regex(all)).ordered().share(regexes_out, |t, all, _| regexes_in(t, all)))]).sign('\u{f02d}')
         .opens(|all, id, poe2| {
             if poe2 { library::poe2::make_for(all, id) }
             if library::poe2::needs(all, poe2) { library::poe2::set_up(all) }
@@ -104,8 +104,8 @@ pub fn trade_searches(poe2: bool) -> Page {
             Row::text("category", "Folder", at.field("category"), "Flips, Gear"),
             Row::text("tags", "Tags", tags(at.field("tags")), "with commas between them"),
             Row::text("notes", "Notes", at.field("notes"), ""),
-            Row::key("overlay", "Key to open it in the overlay", at.field("hotkeyOverlay")),
-            Row::key("browser", "Key to open it in your browser", at.field("hotkeyExternal")),
+            Row::key("overlay", "Overlay Hotkey", at.field("hotkeyOverlay")).words("key to open it in the overlay"),
+            Row::key("browser", "Browser Hotkey", at.field("hotkeyExternal")).words("key to open it in your browser"),
         ]
     };
     let out = |all: &[Value]| copied(all, |e| {
@@ -125,11 +125,11 @@ pub fn trade_searches(poe2: bool) -> Page {
     Page::new("woke-trade-searches")
         .part("", vec![
             title(),
-            Row::switch("keys", "Use each search's hotkey", tool("enableHotkeys"), true),
-            Row::switch("league", "Open searches in the league you play", tool("followLeague"), true).hint("Even if they were saved in an older league. It's the league picked under Game & league."),
+            Row::switch("keys", "Search Hotkeys", tool("enableHotkeys"), true).sign('\u{f11c}').words("use search hotkeys use each search's hotkey"),
+            Row::switch("league", "Current League", tool("followLeague"), true).sign('\u{f024}').words("use current league open searches in the league you play").hint("Even if they were saved in an older league. It's the league picked under Game & league."),
         ])
-        .part("Saved searches", vec![Row::list("entries", "", List::new(list, name, fields).ordered().share(out, back)
-            .add("Add a search", |all, _| json!({ "id": next_id(all), "name": "", "url": "", "category": "", "tags": [], "notes": "", "hotkeyOverlay": null, "hotkeyExternal": null })))])
+        .part("Saved Searches", vec![Row::list("entries", "", List::new(list, name, fields).ordered().share(out, back)
+            .add("Add a search", |all, _| json!({ "id": next_id(all), "name": "", "url": "", "category": "", "tags": [], "notes": "", "hotkeyOverlay": null, "hotkeyExternal": null })))]).sign('\u{f02d}')
 }
 
 // ---- Atlas strategies ----
@@ -165,11 +165,11 @@ pub fn atlas(_poe2: bool) -> Page {
         vec![
             Row::text("name", "Name", at.field("name"), "Strategy name"),
             Row::text("league", "League", at.field("league"), "Optional"),
-            Row::text("tree", "Atlas tree link", url, "pathofexile.com, poeplanner or poeatlasplanner").wide().whole(),
+            Row::text("tree", "Atlas Tree Link", url, "pathofexile.com, poeplanner or poeatlasplanner").wide().whole(),
             Row::text("tags", "Tags", tags(at.field("tags")), "with commas between them"),
             Row::lines("scarabs", "Scarabs", at.field("scarabs"), "One per line"),
-            Row::lines("device", "Map device, crafting, sextants", at.field("device"), ""),
-            Row::text("regex", "Map mod regex", at.field("regex"), ""),
+            Row::lines("device", "Map Device", at.field("device"), ""),
+            Row::text("regex", "Map Regex", at.field("regex"), "").words("map mod regex"),
             Row::lines("notes", "Notes", at.field("notes"), ""),
         ]
     };
@@ -198,8 +198,8 @@ pub fn atlas(_poe2: bool) -> Page {
                 // A strategy added next gets the same number.
                 drop_draft(tool, &s["id"]);
                 if let (Some(at), Some(id)) = (tool["pointsAt"].as_object_mut(), s["id"].as_i64()) { at.remove(&id.to_string()); }
-            }))])
-        .part("Atlas tree data", vec![Row::text("data", "Address", tool("dataUrl"), "https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json").wide().whole().hint("Leave it empty for GGG's own.")])
+            }))]).sign('\u{f279}')
+        .part("Atlas Tree Data", vec![Row::text("data", "Address", tool("dataUrl"), "https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json").wide().whole().hint("Empty: GGG's own.")]).sign('\u{f0ac}')
 }
 
 #[cfg(test)]

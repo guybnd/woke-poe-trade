@@ -442,13 +442,13 @@ fn tick_top_tiers(ctx: &mut Ctx, frac_lead: bool) {
         let tier = |i: usize| best_tier(&rows[i], |s| is_top(&rows[i], s, 2.0, None));
         order(tier(a), tier(b)).then_with(|| by_goodness(&rows[a], &rows[b]))
     });
-    for i in top.into_iter().take(wanted::MOST) {
+    for i in top.into_iter().take(env.most) {
         rows[i].disabled = false;
     }
     // Default totals give way to top mods. Properties like DPS don't count.
     let shown = |f: &StatFilter| !f.disabled && f.hidden.is_none() && f.tag != FilterTag::Property;
     let ticked: Vec<usize> = (0..rows.len()).filter(|&i| shown(&rows[i])).collect();
-    let extra = ticked.len().saturating_sub(wanted::MOST);
+    let extra = ticked.len().saturating_sub(env.most);
     let totals = |&i: &usize| rows[i].is_kind(ModifierType::Pseudo) && !is_top_tier_row(env, &rows[i]);
     let totals: Vec<usize> = ticked.into_iter().filter(totals).take(extra).collect();
     for i in totals {

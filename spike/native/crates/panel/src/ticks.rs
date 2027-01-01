@@ -1,6 +1,5 @@
 //! Which mods are ticked, all at once: the box over them, its menu, and the two keys.
 use super::tooltip::Marked as _;
-use super::tooltip_bar::part;
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Context, div, prelude::*, px};
 use woke_choices::Pick;
@@ -95,7 +94,8 @@ impl Panel {
         let (merchant, currency) = (any(|p| matches!(p, Pick::MerchantOnly(_))), any(|p| matches!(p, Pick::Currency(_))));
         // It's nothing to an item without one.
         let fractured = self.item.is_fractured && any(|p| matches!(p, Pick::Fractured(_)));
-        let ticks = ticks || fractured;
+        let to = { let mut to = player.clone(); for p in &picks { to.pick(p) } to };
+        let ticks = ticks || fractured || (to.start == Start::Best && to.most != player.most);
         // Both sides of that are about the item as it is.
         let runes = if range || fractured { self.runes_added() } else { 0 };
         if runes > 0 { self.put_runes(0) }
@@ -140,18 +140,16 @@ impl Panel {
         let has_list = list_of(&self.kit.tables, &self.item).is_some();
         let obvious = has_list && is(self, Start::Obvious);
         let best = !obvious && is(self, Start::Best);
-        let row = |id: &'static str, on: bool, sign: gpui::AnyElement, word: &'static str, key: Option<String>| div().marked(id).flex().items_center().gap(px(8.)).h(px(26.)).px(px(8.)).cursor_pointer().when(on, |d| d.bg(ca(0xd4a64a, 0.17))).hover(|s| s.bg(CHIP_ON))
+        let row = |id: &'static str, on: bool, sign: gpui::AnyElement, word: gpui::SharedString, key: Option<String>| div().marked(id).flex().items_center().gap(px(8.)).h(px(26.)).px(px(8.)).cursor_pointer().when(on, |d| d.bg(ca(0xd4a64a, 0.17))).hover(|s| s.bg(CHIP_ON))
             .child(div().w(px(14.)).flex().justify_center().text_color(if on { GOLD_HI } else { GOLD }).child(sign)).child(div().flex_1().text_color(if on { GOLD_HI } else { FG }).child(word)).children(key.map(|k| div().text_color(DIM).child(k)));
         let [none_key, best_key] = self.kit.player().tick_keys;
-        let start = self.kit.player().start;
+        let most = self.kit.player().most;
         div().flex().flex_col().py(px(4.))
-            .child(row("ticks-none", state == AllState::None, tick_box(false, px(11.)).into_any_element(), "None", none_key).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Nothing, cx))))
-            .children(has_list.then(|| row("ticks-obvious", obvious, icon('\u{f06a}', px(11.)).into_any_element(), "Obvious mods", None).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Obvious, cx)))))
-            .child(row("ticks-best", best, icon('\u{f005}', px(11.)).into_any_element(), "Best mods, up to 4", best_key).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Best, cx))))
-            .child(row("ticks-all", state == AllState::All && !obvious && !best, tick_box(true, px(11.)).into_any_element(), "Every mod", None).on_click(cx.listener(|this, _, _, cx| { this.before_changes(); this.beside_strips(|p| p.act(|p| p.tick_every())); this.changed(cx) })))
-            .child(div().mt(px(4.)).pt(px(6.)).pb(px(4.)).px(px(8.)).border_t_1().border_color(CHIP_LINE).flex().items_center().child(div().flex_1().text_color(DIM).child("Start with")).child(div().flex().h(px(22.)).border_1().border_color(CHIP_LINE)
-                .children([("start-none", "None", Start::Nothing), ("start-obvious", "Obvious", Start::Obvious), ("start-best", "Best 4", Start::Best)].into_iter().map(|(id, word, to)| part(id, to == start).when(to == Start::Nothing, |d| d.border_l_0()).child(word)
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_picks(vec![Pick::Start(to)], cx)))))))
+            .child(row("ticks-none", state == AllState::None, tick_box(false, px(11.)).into_any_element(), "None".into(), none_key).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Nothing, cx))))
+            .children(has_list.then(|| row("ticks-obvious", obvious, icon('\u{f06a}', px(11.)).into_any_element(), "Obvious mods".into(), None).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Obvious, cx)))))
+            .child(row("ticks-best", best, icon('\u{f005}', px(11.)).into_any_element(), format!("Best, up to {most}").into(), best_key).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Best, cx))))
+            .child(row("ticks-all", state == AllState::All && !obvious && !best, tick_box(true, px(11.)).into_any_element(), "Every mod".into(), None).on_click(cx.listener(|this, _, _, cx| { this.before_changes(); this.beside_strips(|p| p.act(|p| p.tick_every())); this.changed(cx) })))
+            .child(div().mt(px(4.)).pt(px(6.)).pb(px(4.)).px(px(8.)).border_t_1().border_color(CHIP_LINE).flex().items_center().child(div().flex_1().text_color(DIM).child("Start with")).child(self.start_parts("start", cx)))
             .into_any_element()
     }
 }

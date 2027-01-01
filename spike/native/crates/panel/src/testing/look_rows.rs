@@ -25,6 +25,7 @@ fn the_look_changes_the_lines(cx: &mut TestAppContext) {
         assert!(spot(&mut o, &tier).is_none(), "{name}: and goes with it");
         o.step("gear");
         draw(&mut o);
+        press(&mut o, "fold-display");
         press(&mut o, "show-tiers");
         assert!(spot(&mut o, &tier).is_some(), "{name}: switched on");
         o.step("alt");
@@ -38,7 +39,7 @@ fn the_look_changes_the_lines(cx: &mut TestAppContext) {
         press(&mut o, "ranges-Off");
         let bare = place(&mut o, &says).size.width;
         assert!(bare < wide, "{name}: no range");
-        press(&mut o, "ranges-Ticked");
+        press(&mut o, "ranges-Selected");
         let on = o.panel.read_with(o.cx, |p, _| !p.row(woke_price::RowId(id)).unwrap().disabled);
         assert_eq!(place(&mut o, &says).size.width, if on { wide } else { bare }, "{name}");
         o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(woke_price::RowId(id))));
@@ -48,7 +49,7 @@ fn the_look_changes_the_lines(cx: &mut TestAppContext) {
         draw(&mut o);
 
         let high = place(&mut o, &line).size.height;
-        press(&mut o, "lines-Tight");
+        press(&mut o, "lines-Compact");
         assert_eq!(place(&mut o, &line).size.height, high - px(4.), "{name}");
         press(&mut o, "outline");
         let p = o.panel.read_with(o.cx, |p, _| p.kit.player());

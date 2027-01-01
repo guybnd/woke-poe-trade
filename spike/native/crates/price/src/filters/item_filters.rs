@@ -30,6 +30,8 @@ pub struct Options {
     pub use_en: bool,
     /// Settings › Price check › "Mods ticked on rares".
     pub start: Start,
+    /// How many of the best it ticks, with `Start::Best`.
+    pub most: usize,
     pub obvious: super::wanted::Obvious,
     /// Which fractured mods start ticked.
     pub fractured: super::wanted::Fractured,
@@ -55,6 +57,7 @@ impl Options {
             search_stat_range: 10.0,
             use_en: false,
             start: Start::Best,
+            most: super::wanted::MOST,
             obvious: Default::default(),
             fractured: super::wanted::Fractured::Always,
             like_mine: true,

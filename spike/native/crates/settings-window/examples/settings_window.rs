@@ -98,7 +98,7 @@ pub fn main() {
         }
         // A part with columns to type in, unfolded.
         if !poe2 {
-            p.go(json!({ "page": "mechanics", "find": "Betrayal rewards" }));
+            p.go(json!({ "page": "mechanics", "find": "Betrayal Rewards" }));
             p.r.later(Duration::from_millis(300));
             p.r.shot("betrayal");
         }
@@ -163,11 +163,11 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.key("ctrl-z");
     p.until("map mods back", |v| *v == *first);
     // The tick of a saved row stands beside it: the row stays as it is.
-    const LONG: &str = "Extra time to prevent spurious Rate limiting";
+    const LONG: &str = "Request Delay";
     p.go(json!({ "page": "price-check", "find": LONG }));
     p.r.later(Duration::from_secs(2));
     let row = p.r.at(&format!("row {LONG}"));
-    p.r.wheel(gpui::point(row.left() + row.size.width * 0.44, row.center().y), 1.);
+    p.r.wheel(gpui::point(row.left() + row.size.width * 0.84, row.center().y), 1.);
     p.until("a number stepped", |v| *v != *first);
     p.r.shot("saved");
     assert_eq!(p.r.at(&format!("row {LONG}")), row, "a saved row doesn't move");
@@ -202,6 +202,11 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.settle();
     p.r.shot("search-went");
     assert!(p.r.find("hit-0").is_none(), "the search is over once a row is picked");
+    // A key by the name on its card.
+    p.r.key("ctrl-f");
+    p.typed("open wiki");
+    p.r.wait("hit-0");
+    assert!(p.r.back(ID), "Escape empties the search");
     p.r.key("ctrl-f");
     p.typed("zzzz");
     p.r.shot("search-none");
@@ -213,6 +218,9 @@ fn work(p: &mut Play, poe2: bool) {
 
     // A key: recorded, clashing, taken off, and all of it back.
     let hot = |v: &Value| v["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == "price-check").unwrap().clone();
+    // One without a key waits behind its tool's line.
+    assert!(p.r.find("box-pc-pin").is_none(), "only those that are set");
+    p.r.click("keys-Price check");
     p.r.click("box-pc-pin");
     p.r.shot("hotkey-asks");
     p.r.key("ctrl-shift-j");
@@ -229,6 +237,15 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.key("ctrl-z");
     p.r.key("ctrl-z");
     p.until("both keys back", |v| *v == *first);
+    // A tool's only key, taken off: its row stays in sight.
+    let craft: &'static str = format!("box-{}-hotkey", first["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == "woke-craft").unwrap()["wmId"]).leak();
+    p.r.click(craft);
+    p.r.key("backspace");
+    p.until("no Craft key", |v| *v != *first);
+    p.r.wait(craft);
+    p.r.shot("hotkey-off");
+    p.r.key("ctrl-z");
+    p.until("the Craft key back", |v| *v == *first);
 
     // A choice of a tool, while the tool's own window writes something else.
     let of = |v: &Value, kind: &str| v["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == kind).unwrap().clone();
@@ -251,7 +268,7 @@ fn work(p: &mut Play, poe2: bool) {
 
     // Areas not counted as maps: the Sessions window reads this list.
     let skipped = |v: &Value| of(v, "woke-session-analytics")["skipAreas"].clone();
-    p.go(json!({ "page": "farming", "find": "Not counted as maps" }));
+    p.go(json!({ "page": "farming", "find": "Excluded Areas" }));
     assert!(skipped(&p.now()).is_null());
     p.r.click("box One area per line");
     p.r.key("enter");
@@ -302,7 +319,7 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.click("undo");
     p.r.settle();
     println!("{}: looks after Undo {}", p.r.tag, p.app.looks.lock().unwrap());
-    p.go(json!({ "page": "look", "find": "Own colours for the app" }));
+    p.go(json!({ "page": "look", "find": "Custom Colours" }));
     p.r.click("own.own-colours");
     p.r.settle();
     p.r.shot("colours");
@@ -365,9 +382,9 @@ fn work(p: &mut Play, poe2: bool) {
 
     // A report: kept while other pages are looked at, seen first as it will be, then opened, and nothing before that.
     let opened = |p: &Play| p.app.asked.lock().unwrap().iter().filter(|a| a.0 == "issue-report" && a.1["open"] == true).map(|a| a.1.clone()).collect::<Vec<_>>();
-    p.go(json!({ "page": "install", "find": "Report an issue" }));
+    p.go(json!({ "page": "install", "find": "Report an Issue" }));
     p.r.settle();
-    p.r.click("Report an issue…");
+    p.r.click("Report…");
     p.r.click("report-send");
     p.r.click("report-title");
     p.typed("It broke");
@@ -405,7 +422,7 @@ fn work(p: &mut Play, poe2: bool) {
 
     // What's new put off: every line of this game counts as seen, as the app itself lists them.
     let before = p.now();
-    p.go(json!({ "page": "look", "find": "What's new after updates" }));
+    p.go(json!({ "page": "look", "find": "What's New" }));
     p.r.click("own.news");
     let lines = woke_feature::facts::Facts::of(if poe2 { Game::Poe2 } else { Game::Poe1 }).news.len();
     assert!(lines > 0);
