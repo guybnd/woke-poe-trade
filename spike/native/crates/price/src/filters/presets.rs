@@ -4,7 +4,7 @@ use super::item_filters::{Options, create_filters, is, is_any};
 use super::magic_base::apply_magic_base;
 use super::stat_filters::{Env, Mode, exact_rows, mod_rows};
 use super::types::*;
-use super::wanted::{Kind, Start};
+use super::wanted::{Fractured, Kind, Start};
 use super::{pickers, poe2, pseudo::mercenary};
 use crate::Error;
 use crate::tables::Tables;
@@ -26,7 +26,7 @@ const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
 /// The presets of an item and which one opens. Fails where today's app throws.
 pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts: &Options) -> Result<Presets, Error> {
     let mut env = Env::new(data, tables, item, 1);
-    (env.start, env.obvious) = (opts.start, opts.obvious);
+    (env.start, env.obvious, env.fractured) = (opts.start, opts.obvious, opts.fractured);
     env.map_search = opts.map_search;
     env.ticks = opts.ticks.clone();
     let mut out = game_presets(&env, opts)?;
@@ -41,8 +41,9 @@ pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts:
         for p in out.presets.iter_mut().filter(|p| p.id == PSEUDO) {
             for s in &mut p.stats {
                 // "None" is none. "Obvious" leaves out its sockets and the skill its base grants.
+                let kept = opts.fractured == Fractured::Always && matches!(s, FilterOrGroup::Row(r) if r.frac_lead);
                 let by = match s { FilterOrGroup::Row(r) => r.trade_id.first().map_or("", String::as_str), _ => "" };
-                if opts.start == Start::Nothing || by == "item.rune_sockets" || by.starts_with("skill.") || (by == "item.spirit" && !kind(Kind::Spirit)) { s.head_mut().disabled = true }
+                if (opts.start == Start::Nothing && !kept) || by == "item.rune_sockets" || by.starts_with("skill.") || (by == "item.spirit" && !kind(Kind::Spirit)) { s.head_mut().disabled = true }
             }
             if let Some(l) = p.filters.linked_sockets.as_mut().filter(|_| !kind(Kind::Links)) { l.disabled = true }
         }
@@ -116,11 +117,11 @@ fn game_presets(env: &Env, opts: &Options) -> Result<Presets, Error> {
         return Ok(Presets { active: if special { BULK } else { PSEUDO }, presets: vec![props, bulk] });
     }
 
-    let mut finished = FilterPreset {
-        id: PSEUDO,
-        filters: create_filters(env.data, item, opts, false)?,
-        stats: mod_rows(env, range)?,
-    };
+    let stats = mod_rows(env, range)?;
+    // Its base only matters for a fractured mod that is asked for.
+    let asked = !item.is_fractured || opts.fractured == Fractured::Always || stats.iter().any(|s| matches!(s, FilterOrGroup::Row(r) if r.frac_lead && !r.disabled));
+    let plain = (!asked).then(|| ParsedItem { is_fractured: false, ..item.clone() });
+    let mut finished = FilterPreset { id: PSEUDO, filters: create_filters(env.data, plain.as_ref().unwrap_or(item), opts, false)?, stats };
     if is_overquality(item) {
         base_with_quality(&mut finished);
     }

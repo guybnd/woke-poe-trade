@@ -14,10 +14,12 @@ pub const HIGH_QUALITY: f64 = 30.;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Divine {
-    /// At 20% quality, as the search counts it.
+    /// At 20% quality, as the search counts it, and whole as its line and its bar have them.
     pub now: f64,
     pub least: f64,
     pub most: f64,
+    /// How far up that it got: 0 for the worst roll there is, 100 for a perfect one.
+    pub percent: f64,
     /// Why no orb can be used on it: "Sanctified".
     pub stuck: Option<&'static str>,
     /// Each mod that rolls, and what it would add as a high roll. The most first.
@@ -34,9 +36,7 @@ pub struct Base { pub now: f64, pub least: f64, pub most: f64, /** What its best
 
 fn percent(now: f64, least: f64, most: f64) -> f64 { ((now - least) / (most - least) * 100.).clamp(0., 100.).round() + 0. }
 impl Divine {
-    /// 0 for the worst roll there is, 100 for a perfect one.
-    pub fn percent(&self) -> f64 { percent(self.now, self.least, self.most) }
-    pub fn worth_it(&self) -> bool { self.stuck.is_none() && self.percent() < 50. }
+    pub fn worth_it(&self) -> bool { self.stuck.is_none() && self.percent < 50. }
 }
 impl Base { pub fn percent(&self) -> f64 { percent(self.now, self.least, self.most) } }
 
@@ -127,9 +127,10 @@ fn read(data: &GameData, item: &ParsedItem, sum: &Sum, bounds: Option<[f64; 2]>)
         Base { now: own, least, most, adds: js::max(0., sum.total(quality, Some(most), |_, r| r.value) - now) }
     });
     let raises = quality > 0. && sum.terms.iter().any(|t| t.quality);
+    let (down, up) = (|v: f64| (v + 1e-9).floor(), |v: f64| (v - 1e-9).ceil());
     Some(Divine {
-        now, least, most, stuck, mods, base,
-        quality: (stuck.is_none() && raises && quality < HIGH_QUALITY).then(high).filter(|q| q[0].round() > now.round()),
+        now: down(now), least: down(least), most: up(most), percent: percent(now, least, most), stuck, mods, base,
+        quality: (stuck.is_none() && raises && quality < HIGH_QUALITY).then(high).map(|q| q.map(down)).filter(|q| q[0] > down(now)),
         below_20: raises && prop_quality(item) < 20.,
     })
 }

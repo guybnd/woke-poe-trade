@@ -221,7 +221,7 @@ impl Panel {
     pub fn prices_changed(&mut self, cx: &mut Context<Self>) { self.take_prices(true, cx) }
     /// It is shown again: while it was shut nothing told it of prices. Its listings weighed again would count as a new
     /// check of yours, so only when a league change left them without a divine's worth, or with one.
-    pub fn back_again(&mut self, cx: &mut Context<Self>) { self.take_prices(!self.is_weighed(), cx) }
+    pub fn back_again(&mut self, cx: &mut Context<Self>) { self.opened += 1; self.take_prices(!self.is_weighed(), cx) }
     fn take_prices(&mut self, weigh: bool, cx: &mut Context<Self>) {
         self.unid_rows();
         self.weigh_nightmare(cx);

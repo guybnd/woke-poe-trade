@@ -154,3 +154,80 @@ fn an_added_mod_has_a_menu_poe1(cx: &mut TestAppContext) { an_added_mod_has_a_me
 
 #[gpui::test]
 fn open_sides_count_poe1(cx: &mut TestAppContext) { open_sides_count(Game::Poe1, &item(Game::Poe1, "rare-eldritch"), ["Empty or Crafted Prefix", "Empty or Crafted Suffix"], cx) }
+
+/// A letter with no box in focus opens the list with it, in both looks, and the rest is typed on in its box.
+#[gpui::test]
+fn a_letter_opens_add_a_mod(cx: &mut TestAppContext) {
+    use super::tooltip::{draw, styled};
+    cx.update(woke_ui::text_input::bind_keys);
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife")] {
+        for tooltip in [true, false] {
+            let mut o = styled(game, name, cx);
+            if !tooltip { o.panel.update(o.cx, |p, cx| p.wear_tooltip(false, cx)); draw(&mut o) }
+            let key = |o: &mut Open, c: &str| { let did = o.panel.update_in(o.cx, |p, w, cx| p.type_to_add(c, w, cx)); draw(o); did };
+            let words = |o: &Open| o.panel.read_with(o.cx, |p, cx| if tooltip { p.tooltip.finder.as_ref().map(|f| f.field.read(cx).text().to_owned()) } else { p.add_words(cx) }.unwrap_or_default());
+            for stray in ["", " ", "1", "\n"] { assert!(!key(&mut o, stray) && words(&o).is_empty(), "{game:?} {tooltip}: {stray:?}") }
+            // With the gear's tips open, where it is read.
+            o.step("tips");
+            draw(&mut o);
+            assert!(key(&mut o, "s"), "{game:?} {tooltip}");
+            assert!(o.panel.read_with(o.cx, |p, _| p.frame.is_shut()), "{game:?} {tooltip}: the tips lie over the list");
+            o.cx.simulate_keystrokes("p e e d");
+            draw(&mut o);
+            assert_eq!(words(&o), "speed", "{game:?} {tooltip}");
+            o.cx.simulate_keystrokes("enter");
+            draw(&mut o);
+            let added = o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods.iter().map(|m| m.stat_ref.clone()).collect::<Vec<_>>());
+            assert!(added.len() == 1 && added[0].to_lowercase().contains("speed"), "{game:?} {tooltip}: {added:?}");
+        }
+        // Another menu keeps its letters.
+        for menu in ["ticks", "online"] {
+            let mut o = styled(game, name, cx);
+            o.panel.update_in(o.cx, |p, w, cx| if menu == "ticks" { p.open_pop(crate::tooltip::Pop::Ticks, w, cx) } else { p.open_online(Default::default(), false, cx) });
+            assert!(!o.panel.update_in(o.cx, |p, w, cx| p.type_to_add("s", w, cx)), "{game:?} {menu}");
+        }
+    }
+}
+/// Maps, waystones and tablets have lists of their own.
+#[gpui::test]
+fn a_letter_opens_a_maps_list(cx: &mut TestAppContext) {
+    use super::tooltip::{draw, styled};
+    for (game, name) in [(Game::Poe1, "map-rare-t16"), (Game::Poe2, "RareWaystoneT15Corrupted"), (Game::Poe2, "TabletRareRemnant")] {
+        for tooltip in [true, false] {
+            let mut o = styled(game, name, cx);
+            if !tooltip { o.panel.update(o.cx, |p, cx| p.wear_tooltip(false, cx)); draw(&mut o) }
+            assert!(o.panel.update_in(o.cx, |p, w, cx| p.type_to_add("r", w, cx)), "{name} {tooltip}");
+            draw(&mut o);
+            o.cx.simulate_keystrokes("a");
+            let said = o.panel.read_with(o.cx, |p, cx| [p.tooltip.finder.as_ref().map(|f| &f.field), p.maps.finder.as_ref().map(|f| &f.field), p.maps.picking.as_ref().map(|f| &f.field)].into_iter().flatten().map(|f| f.read(cx).text().to_owned()).collect::<Vec<_>>());
+            assert_eq!(said, ["ra"], "{name} {tooltip}");
+        }
+    }
+}
+/// The classic look's box folds away and scrolls off: a letter brings it back into sight.
+#[gpui::test]
+fn a_letter_shows_the_box_it_goes_to(cx: &mut TestAppContext) {
+    use super::tooltip::{draw, styled};
+    for (game, name, spot) in [(Game::Poe1, "rare-ring", "add-line"), (Game::Poe2, "RareRingResLife", "add-line"), (Game::Poe1, "map-rare-t16", "add-map-mod"), (Game::Poe2, "TabletRareRemnant", "tablet-find")] {
+        for folded in [true, false] {
+            let mut o = styled(game, name, cx);
+            o.panel.update(o.cx, |p, cx| p.wear_tooltip(false, cx));
+            draw(&mut o);
+            o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(260.)));
+            draw(&mut o);
+            o.panel.update(o.cx, |p, cx| {
+                if folded { p.list_open = false; p.open_mods(false, cx) }
+                let most = p.scroll.max_offset().y;
+                p.scroll.set_offset(gpui::point(gpui::px(0.), -most));
+                cx.notify();
+            });
+            draw(&mut o);
+            assert!(o.panel.update_in(o.cx, |p, w, cx| p.type_to_add("r", w, cx)), "{name}");
+            draw(&mut o);
+            draw(&mut o);
+            let seen = o.panel.read_with(o.cx, |p, _| p.scroll.bounds());
+            let at = o.cx.debug_bounds(spot).unwrap_or_else(|| panic!("{name} folded {folded}: no box"));
+            assert!(at.top() >= seen.top() && at.top() + gpui::px(26.) <= seen.bottom(), "{name} folded {folded}: {at:?} in {seen:?}");
+        }
+    }
+}

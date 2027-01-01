@@ -1021,7 +1021,10 @@ impl Panel {
             || matches!(item.category, Some(HeistContract | HeistBlueprint | SanctumRelic | Charm | Idol | Viscera))
             || (item.category.as_ref().and_then(woke_price::trade::category::trade_id).is_none() && item.info.ref_name != "Mercenary Warrant")
             || item.is_unidentified || item.is_veiled || (wanted && item.raw_text == "VIRTUAL_ITEM");
-        by_name && (wanted || !self.ninja_holds())
+        // With nothing ticked it would only find the cheapest of its kind.
+        let rare = player.rares_at_once && item.rarity == Some(woke_core::parser::item::ItemRarity::Rare) 
+            && (self.stats().iter().any(|s| !s.head().disabled && s.head().hidden.is_none()) || self.preset().filters.linked_sockets.as_ref().is_some_and(|l| !l.disabled));
+        (by_name || rare) && (wanted || !self.ninja_holds())
     }
     /// The listings are in, or the search ended another way.
     pub fn settled(&self) -> bool {

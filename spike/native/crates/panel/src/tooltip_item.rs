@@ -10,7 +10,7 @@ use super::numbers::Num;
 use super::row::{kind_colour, word_colour};
 use super::tooltip::{LineId, Pop};
 use super::tooltip_add::{GroupBox, PREFIX, SUFFIX};
-use super::tooltip_line::{Tag, TipRow, chip_width, num_width, tag_chip};
+use super::tooltip_line::{LINE, Tag, TipRow, chip_width, num_width, tag_chip};
 use super::Panel;
 use gpui::{AnyElement, Bounds, Context, Hsla, MouseButton, Rgba, Window, canvas, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
@@ -20,6 +20,7 @@ use woke_price::look::kind;
 use woke_price::look::order::{AffixSide, SideSlots, is_empty_row};
 use woke_price::look::text::{self, Part as Piece};
 use woke_price::look::tooltip::{Part, TipLine, Tone, Words};
+use woke_choices::Ranges;
 use woke_price::*;
 use woke_ui::parts::{item_bar, moves::Folds as _};
 use super::tooltip::Marked as _;
@@ -55,6 +56,9 @@ pub(crate) fn word(id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
 }
 /// What the folds are kept under.
 const RUNES: &str = "runes";
+/// How wide the arrow beside the sockets is to click, and a rune there.
+const FOLD_ARROW: f32 = 14.;
+const RUNE: f32 = 20.;
 /// "3 mods" and whether they are shown, to click.
 fn mods_fold(d: gpui::Stateful<gpui::Div>, n: usize, open: bool, ink: Rgba, w: &Window) -> (f32, gpui::Stateful<gpui::Div>) {
     let words = if n == 1 { "1 mod".to_owned() } else { format!("{n} mods") };
@@ -126,9 +130,9 @@ impl Panel {
         if let Some(mut row) = self.sockets_line(cx).filter(|_| !self.known_by_name()) {
             let enchants = sections.iter_mut().find(|s| s.0 == Part::Enchants);
             // Only what the runes give folds: the item's own enchantments stay.
-            let of_rune = |r: &(Option<AffixSide>, Drawn)| match &r.1 { Drawn::Line(l) => match l.id { Some(LineId::Row(id)) => self.is_rune(id), _ => false }, _ => false };
-            let runes = enchants.as_ref().map_or(0, |s| s.1.iter().filter(|r| of_rune(r)).count());
-            if runes > 0 { row.tags.push(self.runes_fold(runes, window, cx)) }
+            let of_rune = |r: &(Option<AffixSide>, Drawn)| match &r.1 { Drawn::Line(l) => match l.id { Some(LineId::Row(id)) => Some(id).filter(|id| self.is_rune(*id)), _ => None }, _ => None };
+            let runes: Vec<RowId> = enchants.iter().flat_map(|s| s.1.iter().filter_map(of_rune)).collect();
+            if !runes.is_empty() { row.tags.push(self.runes_fold(&runes, window, cx)) }
             let line = (None, Drawn::Line(Box::new(row)));
             match enchants {
                 Some(s) => { s.1.retain(|r| !matches!(&r.1, Drawn::Line(l) if matches!(l.id, Some(LineId::Row(id)) if self.folded_away(id)))); s.1.insert(0, line) }
@@ -303,8 +307,11 @@ impl Panel {
 
     // ---- its lines ----
 
+    /// A line that is on or off says what it could have rolled.
+    pub(crate) fn shows_ranges(&self, on: bool) -> bool { match self.kit.player().ranges { Ranges::Always => true, Ranges::Ticked => on, Ranges::Off => false } }
     fn tip_row(&mut self, l: &TipLine, f: Option<&StatFilter>, part: Part, alt: bool, window: &Window, cx: &mut Context<Self>) -> TipRow {
         let (on, not) = (f.is_some_and(|f| !f.disabled && !f.not), f.is_some_and(|f| f.not && !f.disabled));
+        let ranges = self.known_by_name() || self.shows_ranges(on || not);
         let words = match &l.words {
             Words::Prop { label, value, dps, key } => {
                 let mut out = vec![span(format!("{label}: "), LINE_FACE, if not { BAD_FG } else { name_ink(key) })];
@@ -325,12 +332,14 @@ impl Panel {
             Words::Line(t) => {
                 let mut pieces = vec![];
                 text::words(t, &mut pieces);
+                pieces.retain(|p| ranges || p.1 != Piece::Range);
                 inked(pieces, kind_colour(l.kind), not)
             }
             Words::Row if f.is_some_and(|f| f.map_extra) => super::Panel::number_words(&f.map_or(String::new(), text::row_text), not),
             Words::Row | Words::Group => f.map_or(vec![], |f| {
                 let own = text::line_ranges(f, &self.item).or_else(|| if f.sources.len() > 1 && !is_total(f) { look::divine::summed_range(&f.sources) } else { None });
-                let pieces = text::line(&text::row_text(f), f.roll.as_ref().map(|r| r.value), text::roll_pair(f), own.as_ref(), self.data.is_poe2());
+                let mut pieces = text::line(&text::row_text(f), f.roll.as_ref().map(|r| r.value), text::roll_pair(f), own.as_ref(), self.data.is_poe2());
+                pieces.retain(|p| ranges || p.1 != Piece::Range);
                 inked(pieces, kind_colour(l.kind), not)
             }),
         };
@@ -345,9 +354,16 @@ impl Panel {
         let id = f.map(|f| LineId::Row(f.id));
         let reach = id.filter(|_| on).and_then(|id| self.reach_of(id));
         let wing = f.filter(|_| self.has_wing(alt, window) && l.adds.is_none()).and_then(|f| self.tier_said(l, f).map(|(words, ink, top)| self.wing_tier(f.id, words, ink, top, l.side.is_none_or(|s| s == AffixSide::Both), cx)));
+        let tier = f.filter(|_| self.kit.player().tiers_always && l.adds.is_none()).and_then(|f| {
+            let (tier, top) = (kind::tier(f), kind::is_top_tier(&kind::tier(f)));
+            if tier.is_empty() { return None }
+            let wide = num_width(&tier, 11., window).ceil();
+            let el = self.tiers_in_lines(alt, window).then(|| self.on_tier(f.id, div().marked(("tip-tier", f.id.0 as usize)), cx).num(XS).semibold().text_color(if top { GOLD_HI } else { LABEL_INK }).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child(tier).into_any_element());
+            Some((wide, el))
+        });
         TipRow {
-            wing, id, words, on, not, any: false, nums, exact: false, before: None, rolled: l.divine.is_some(), after: self.divine_chip(l, window), reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
-            tags: skill_picture(l, part).into_iter().chain(kind::orb_of(l.kind, l.vaal).map(|orb| (20., self.gave(orb, f.map_or_else(|| match &l.words { Words::Line(t) => t.clone(), _ => String::new() }, |f| f.id.0.to_string()), 20.)))).chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
+            tier, wing, id, words, on, not, any: false, nums, exact: false, before: None, rolled: l.divine.is_some(), after: self.divine_chip(l, window), reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
+            tags: skill_picture(l, part, self.line_high()).into_iter().chain(kind::orb_of(l.kind, l.vaal).map(|orb| (20., self.gave(orb, f.map_or_else(|| match &l.words { Words::Line(t) => t.clone(), _ => String::new() }, |f| f.id.0.to_string()), self.line_high().min(20.))))).chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: None,
             named: f.filter(|f| self.map_row(f.id).is_none() && f.hidden.is_none()).filter(|f| super::row::named_item(f).is_some() || l.adds.is_none() && self.has_tiers(f)).cloned(),
@@ -374,7 +390,7 @@ impl Panel {
                 .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.turn_catalyst(cx) })).into_any_element()));
         }
         if part == Part::Enchants && let Some(art) = self.extras.rune_art.get(&id) {
-            let picture = div().marked(key("tip-rune")).size(px(20.)).flex_none().child(item_picture(art, 20.));
+            let picture = div().marked(key("tip-rune")).size(px(self.line_high().min(20.))).flex_none().child(item_picture(art, self.line_high().min(20.)));
             let picture = match self.extras.rune_names.get(&id).and_then(|n| n.first()) { Some(n) => self.names_item(picture, n.clone()), None => picture };
             out.push((20., picture.into_any_element()));
         }
@@ -382,7 +398,7 @@ impl Panel {
             let (wide, chip) = mods_fold(div().marked(key("tip-open")).debug_selector(move || format!("tip-open-{}", id.0)), n, open, kind_colour(kind::Kind::Pseudo), w);
             out.push((wide, chip.on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.toggle_unfold(id, cx) })).into_any_element()));
         }
-        if alt && l.adds.is_none() && !self.has_wing(alt, w) && let Some((words, ink, top)) = self.tier_said(l, f) {
+        if alt && l.adds.is_none() && !self.kit.player().tiers_always && !self.has_wing(alt, w) && let Some((words, ink, top)) = self.tier_said(l, f) {
             let wide = num_width(&words, 11., w) + if top { 8. } else { 0. };
             out.push((wide, self.on_tier(id, div().marked(key("tip-tier")), cx).flex().items_center().gap(px(4.)).num(XS).semibold().text_color(ink).cursor_pointer().child(words)
                 .when(top, |d| d.child(div().size(px(4.)).rounded_full().bg(GOLD_HI))).into_any_element()));
@@ -470,13 +486,48 @@ impl Panel {
     /// it moves the lines under the mouse. Without a line for the sockets nothing could unfold them.
     pub(crate) fn folded_away(&self, id: RowId) -> bool {
         !self.kit.folds.is_open(RUNES) && self.is_rune(id) && self.row(id).is_some_and(|f| f.disabled) && !self.tooltip.runes_out.contains(&id)
+            && self.tooltip.rune_seen.as_deref().is_none_or(|seen| self.rune_of(id) != Some(seen))
             && self.sockets_row().is_some_and(|f| !self.tooltip.gone.contains(&f.id))
     }
-    /// Beside the sockets: what the runes in them give folds away, for every item from then on.
-    fn runes_fold(&self, n: usize, w: &Window, cx: &mut Context<Self>) -> Tag {
-        let open = self.kit.folds.is_open(RUNES);
-        let (wide, chip) = mods_fold(div().marked("runes-fold").folds(open), n, open, LABEL_INK, w);
-        (wide, chip.on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.kit.folds.toggle(RUNES); this.tooltip.runes_out.clear(); cx.notify() })).into_any_element())
+    /// The rune a line is from, as far as its words tell.
+    fn rune_of(&self, id: RowId) -> Option<&str> { self.extras.rune_names.get(&id)?.first().map(String::as_str) }
+    /// Beside the sockets: an arrow that folds what the runes in them give, for every item from then on, and each rune.
+    fn runes_fold(&self, lines: &[RowId], w: &Window, cx: &mut Context<Self>) -> Tag {
+        let (open, seen) = (self.kit.folds.is_open(RUNES), self.tooltip.rune_seen.as_deref());
+        let mut runes: Vec<(&str, &str)> = vec![];
+        let mut unknown = 0;
+        for id in lines {
+            match self.rune_of(*id).zip(self.extras.rune_art.get(id)) { Some((name, art)) => if !runes.iter().any(|r| r.0 == name) { runes.push((name, art)) }, None => unknown += 1 }
+        }
+        // A line no rune is known for has no picture to stand for it.
+        let words = if unknown == 0 || !self.extras.runes_read { String::new() } else if runes.is_empty() { "Socketed runes".into() } else { format!("+{unknown}") };
+        let said = if words.is_empty() { 0. } else { num_width(&words, 11., w) + 4. };
+        let wide = FOLD_ARROW + said + runes.len() as f32 * (RUNE + 4.);
+        let arrow = div().marked("runes-fold").folds(open || seen.is_some()).h(px(LINE)).w(px(FOLD_ARROW + said)).flex().items_center().num(XS).semibold().text_color(LABEL_INK).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).whitespace_nowrap()
+            .child(div().w(px(FOLD_ARROW)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child(words)
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.kit.folds.toggle(RUNES); this.tooltip.runes_out.clear(); this.tooltip.rune_seen = None; cx.notify() }));
+        let runes = runes.into_iter().enumerate().map(|(i, (name, art))| {
+            let (on, to) = (seen == Some(name), name.to_owned());
+            let rune = div().marked(("rune-seen", i)).size(px(RUNE)).flex_none().rounded(px(2.)).border_1().border_color(if on { LABEL_INK } else { ca(0, 0.) }).when(on, |d| d.bg(ca(0xffffff, 0.11))).hover(|s| s.bg(ca(0xd4a64a, 0.2))).cursor_pointer().child(item_picture(art, RUNE - 2.))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, e: &gpui::ClickEvent, w, cx| {
+                    cx.stop_propagation();
+                    // With Alt a click only keeps its tooltip.
+                    if !(e.modifiers().alt && w.tooltip_kept()) { this.see_rune(&to, cx) }
+                }));
+            self.names_item(rune, name)
+        }).collect::<Vec<_>>();
+        (wide, div().flex().items_center().gap(px(4.)).child(arrow).children(runes).into_any_element())
+    }
+    /// A click on a rune: its lines alone, and none with the next one. Nothing else is searched by it.
+    fn see_rune(&mut self, name: &str, cx: &mut Context<Self>) {
+        if self.kit.folds.is_open(RUNES) { self.kit.folds.toggle(RUNES) }
+        self.tooltip.runes_out.clear();
+        self.tooltip.rune_seen = if self.tooltip.rune_seen.as_deref() == Some(name) { None } else { Some(name.to_owned()) };
+        cx.notify();
     }
     /// The quality has a line though the item says none, to ask for some.
     pub(crate) fn adds_quality(&self) -> bool {
@@ -687,10 +738,10 @@ impl Panel {
     }
 }
 /// The skill's own picture at the left of its line, as the runes have theirs.
-fn skill_picture(l: &TipLine, part: Part) -> Option<Tag> {
+fn skill_picture(l: &TipLine, part: Part, size: f32) -> Option<Tag> {
     let Words::Line(t) = &l.words else { return None };
     let icon = (part == Part::Skills).then(|| super::item_tip::gem::skill_icon(look::tooltip::skill_name(t))).flatten()?;
-    Some((22., div().debug_selector(|| "tip-skill".into()).size(px(22.)).flex_none().child(picture(&icon, 22.)).into_any_element()))
+    Some((size, div().debug_selector(|| "tip-skill".into()).size(px(size)).flex_none().child(picture(&icon, size)).into_any_element()))
 }
 fn small_line(id: &'static str) -> gpui::Stateful<gpui::Div> {
     div().marked(id).h(px(20.)).flex().justify_center().items_center().gap(px(5.)).label(px(11.5)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD_HI))

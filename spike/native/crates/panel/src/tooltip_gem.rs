@@ -196,7 +196,7 @@ impl Panel {
     }
     /// `own` of them bright, and lit up to what's asked for.
     pub(crate) fn rings(&self, id: RowId, own: usize, rings: usize, asked: f64, cx: &mut Context<Self>) -> Tag {
-        let art = div().pl(px(5.)).flex().items_center().h(px(22.)).children((1..=rings).map(|n| {
+        let art = div().pl(px(5.)).flex().items_center().h(px(self.line_high())).children((1..=rings).map(|n| {
             let (has, lit) = (n <= own, n as f64 <= asked);
             div().marked(("tip-ring", n)).w(px(RING)).h_full().flex().items_center().justify_center().cursor_pointer().group("tip-ring")
                 .child(self.tooltip.motion.pops(("ring pops", n), lit, n, div().size(px(11.)).rounded_full().border_2().border_color(if lit { GOLD_HI } else if has { GEM } else { ca(0x1ba29b, 0.28) }).group_hover("tip-ring", |s| s.border_color(FRAME_LIT))))

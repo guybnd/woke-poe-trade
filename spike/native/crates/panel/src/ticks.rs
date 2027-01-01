@@ -7,9 +7,12 @@ use woke_choices::Pick;
 use woke_core::parser::item::ItemRarity;
 use woke_price::RowId;
 use woke_price::actions::AllState;
-use woke_price::filters::create_presets;
+use woke_price::filters::{FilterOrGroup, create_presets};
 use woke_price::filters::wanted::{Start, list_of};
 use woke_ui::theme::*;
+
+/// It asks for a fractured mod, or a fractured item.
+fn asks_fractured(p: &woke_price::FilterPreset) -> bool { p.filters.fractured == Some(true) || p.stats.iter().any(|s| matches!(s, FilterOrGroup::Row(r) if r.frac_lead && !r.disabled)) }
 
 impl Panel {
     /// "Mods ticked on rares" is about this search.
@@ -47,6 +50,8 @@ impl Panel {
         // Nothing is best: what was ticked by hand stays.
         if start == Start::Best && on.is_empty() { return }
         self.before_changes();
+        // Before the ticks: it goes by what was asked for.
+        if start != Start::Nothing { self.fracture_like(&fresh) }
         self.beside_strips(|p| p.act(|p| if start == Start::Nothing { p.clear_all(); } else { p.tick_only(&on) }));
         self.links_like(&fresh);
         self.changed(cx)
@@ -54,6 +59,15 @@ impl Panel {
     fn links_like(&mut self, fresh: &woke_price::FilterPreset) {
         if !self.starts_ticked() { return }
         if let (Some(l), Some(to)) = (&mut self.preset_mut().filters.linked_sockets, &fresh.filters.linked_sockets) { l.disabled = to.disabled }
+    }
+    /// A fractured mod is bought on its base: asked for or not any more, the base and the whole item's word go along.
+    /// Otherwise they stay as they were set.
+    fn fracture_like(&mut self, fresh: &woke_price::FilterPreset) {
+        if !self.item.is_fractured || self.presets.active != "filters.preset_pseudo" || asks_fractured(self.preset()) == asks_fractured(fresh) { return }
+        let (f, to) = (&mut self.preset_mut().filters, &fresh.filters);
+        f.fractured = to.fractured;
+        f.rarity = to.rarity.clone();
+        if let (Some(r), Some(to)) = (&mut f.search_relaxed, &to.search_relaxed) { r.disabled = to.disabled }
     }
     /// Alt + N and Alt + B, in the overlay and in the game under the check. Neither searches.
     pub fn tick_key(&mut self, best: bool, cx: &mut Context<Self>) {
@@ -64,6 +78,14 @@ impl Panel {
     }
     /// Settings of the window: kept for the next checks, and this one goes by them at once.
     pub(crate) fn set_picks(&mut self, picks: Vec<Pick>, cx: &mut Context<Self>) {
+        // What the search doesn't have is no step to undo, and the listings stay good.
+        if picks.iter().all(|p| matches!(p, Pick::TiersAlways(_) | Pick::Ranges(_) | Pick::Tight(_) | Pick::Outline(_) | Pick::RaresAtOnce(_) | Pick::TravelShuts(_))) {
+            let mut player = self.kit.player();
+            for p in &picks { player.pick(p) }
+            self.kit.set_player(player);
+            cx.emit(PanelEvent::Picks(picks));
+            return cx.notify();
+        }
         self.before_changes();
         let mut player = self.kit.player();
         // Only what is new changes this check: the rest may have been set by hand on it.
@@ -71,6 +93,9 @@ impl Panel {
         let any = |test: fn(&Pick) -> bool| news.iter().any(|p| test(p));
         let (ticks, state, range) = (any(|p| matches!(p, Pick::Start(_) | Pick::Tier(_) | Pick::Kind(..))), any(|p| matches!(p, Pick::LikeMine(_))), any(|p| matches!(p, Pick::Range(_))));
         let (merchant, currency) = (any(|p| matches!(p, Pick::MerchantOnly(_))), any(|p| matches!(p, Pick::Currency(_))));
+        // It's nothing to an item without one.
+        let fractured = self.item.is_fractured && any(|p| matches!(p, Pick::Fractured(_)));
+        let ticks = ticks || fractured;
         let was = if range { self.fresh(player.start) } else { None };
         for p in &picks { player.pick(p) }
         self.seller = player.seller;
@@ -82,6 +107,12 @@ impl Panel {
             if state { (f.corrupted, f.sanctified) = (fresh.filters.corrupted, fresh.filters.sanctified) }
             if merchant { f.trade.merchant_only = fresh.filters.trade.merchant_only }
             if currency { f.trade.currency = fresh.filters.trade.currency.clone() }
+            if ticks { self.fracture_like(&fresh) }
+            if fractured && !self.starts_ticked() {
+                // A magic item's other ticks are no matter of this.
+                let on = self.act(|p| p.ticks_like(&fresh));
+                for s in &mut self.preset_mut().stats { if let FilterOrGroup::Row(r) = s && r.frac_lead { r.disabled = !on.contains(&r.id) } }
+            }
             if ticks && self.starts_ticked() {
                 self.links_like(&fresh);
                 let on = self.act(|p| p.ticks_like(&fresh));

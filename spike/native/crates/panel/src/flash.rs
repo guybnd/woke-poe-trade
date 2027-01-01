@@ -11,7 +11,7 @@ const STANDS: Duration = Duration::from_millis(300);
 const PULSE: f32 = 0.7;
 const PULSES: f32 = 3.;
 
-struct Flash { spot: &'static str, scroll: Option<ScrollHandle>, asked: Instant, scrolled: bool, still: Option<(gpui::Bounds<gpui::Pixels>, Instant)>, from: Option<Instant> }
+struct Flash { spot: &'static str, scroll: Option<ScrollHandle>, asked: Instant, scrolled: bool, still: Option<(gpui::Bounds<gpui::Pixels>, Instant)>, from: Option<Instant>, /** Only into sight. */ quiet: bool }
 thread_local! { static NOW: RefCell<Option<Flash>> = const { RefCell::new(None) } }
 
 /// The parts a line can be about.
@@ -37,7 +37,11 @@ pub fn spot_of(line: &str) -> Option<&'static str> {
     })
 }
 pub(crate) fn start(spot: &'static str, scroll: Option<ScrollHandle>) {
-    NOW.with_borrow_mut(|n| *n = Some(Flash { spot, scroll, asked: Instant::now(), scrolled: false, still: None, from: None }));
+    NOW.with_borrow_mut(|n| *n = Some(Flash { spot, scroll, asked: Instant::now(), scrolled: false, still: None, from: None, quiet: false }));
+}
+/// Scrolls that part into sight when it's next drawn, without a flash.
+pub(crate) fn reveal(spot: &'static str, scroll: ScrollHandle) {
+    NOW.with_borrow_mut(|n| *n = Some(Flash { spot, scroll: Some(scroll), asked: Instant::now(), scrolled: false, still: None, from: None, quiet: true }));
 }
 /// Goes in the part of that name, which must be `relative`. Nothing unless it's to be shown.
 pub(crate) fn mark(spot: &'static str) -> Option<AnyElement> {
@@ -48,6 +52,15 @@ pub(crate) fn mark(spot: &'static str) -> Option<AnyElement> {
         let done = match f.from { Some(t) => t.elapsed().as_secs_f32() >= PULSE * PULSES, None => f.asked.elapsed() > COMES };
         if done { *n = None; return w.refresh() }
         w.request_animation_frame();
+        if f.quiet {
+            if let Some(s) = &f.scroll && let seen = s.bounds() && (b.top() < seen.top() || b.bottom() > seen.bottom()) {
+                // Near the top: its list comes under it.
+                let to = s.offset().y + seen.top() + px(40.) - b.top();
+                s.set_offset(point(s.offset().x, to.clamp(-s.max_offset().y, px(0.))));
+            }
+            *n = None;
+            return
+        }
         if let Some(from) = f.from {
             // With animations off its frame just stays as long.
             let fade = if still || cx.reduce_motion() { 1. } else { 1. - from.elapsed().as_secs_f32() % PULSE / PULSE };

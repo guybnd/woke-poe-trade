@@ -355,10 +355,12 @@ pub fn price_check(poe2: bool) -> Page {
     let key = |name: &'static str| move |see: &See| see.other("price-check")[name].as_str().filter(|k| !k.is_empty()).map(String::from);
     let (quick, locked) = (key("hotkey"), key("hotkeyLocked"));
     let hold = |see: &See| see.other("price-check")["hotkeyHold"].as_str().unwrap_or("Ctrl").to_string();
+    let tooltip = |see: &See| see.get(&of_first("price-check", "wokeTooltipLook").or(true)) == true;
     let mut out = Page::new("")
         .part("League and account", vec![game(poe2).parts.remove(0).rows.remove(0), account_name("Account name")]).ask("stash-auth-status", json!({}))
         .part("Search", vec![
             Row::pick("rares", "Mods ticked on rares", p("wokeRareAutoTick"), "obvious", picks(&[("off", "None"), ("obvious", "Obvious only"), ("wanted", "Best 4")])).hint("Obvious only: what that gear is bought for, at tier 3 or better. Best 4 adds rare mods. The price check's gear has more."),
+            Row::pick("fractured-start", "Fractured mods ticked", p("wokeFracturedStart"), "good", picks(&[("good", "Only good ones"), ("always", "Always"), ("never", "Never")])).hint("Only good ones: what that gear is bought for, by the tier that counts as obvious."),
             Row::pick("state", if poe2 { "Corrupted and Sanctified" } else { "Corrupted" }, p("wokeCorruptedStart"), "any", picks(&[("any", "Any"), ("mine", "Like mine")])).hint("Any finds every copy, and the listings say which are corrupted. Like mine leaves corrupted copies out, unless yours is corrupted."),
             Row::number("range", "Fill stat values", p("searchStatRange"), 10., (0., 50.), "% around the roll").hint("0 searches for the exact value.").beside(button("Exact value", Do::Change(Doc::All, Rc::new(|v, x| of_first("price-check", "searchStatRange").write(v, 0.into(), x)))).off(|see| see.other("price-check")["searchStatRange"] == 0)),
             Row::switch("stock", "Always select \"Stock\" filter", p("activateStockFilter"), false),
@@ -367,14 +369,19 @@ pub fn price_check(poe2: bool) -> Page {
         ])
         .part("Window", vec![
             Row::switch("tooltip-look", "Item tooltip style", p("wokeTooltipLook"), true).hint("The price check looks like the item in the game: click its words and lines to search for them."),
-            Row::switch("tooltip-moves", "Animations in that style", p("wokeTooltipMoves"), true).hint("Lines light up, numbers count, and a gold line runs round the checked item. Off, all of it is there at once.").when(|see| see.get(&of_first("price-check", "wokeTooltipLook").or(true)) == true),
+            Row::switch("tooltip-moves", "Animations in that style", p("wokeTooltipMoves"), true).hint("Lines light up, numbers count, and a gold line runs round the checked item. Off, all of it is there at once.").when(tooltip),
+            Row::pick("mod-tiers", "Mod tiers", p("wokeModTiers"), "always", picks(&[("always", "Always"), ("alt", "With Alt")])).hint("T1, T2 and so on beside each mod.").when(tooltip),
+            Row::pick("roll-ranges", "Roll ranges", p("wokeRollRanges"), "always", picks(&[("always", "Always"), ("ticked", "Ticked"), ("off", "Off")])).hint("What each mod could have rolled, in grey.").when(tooltip),
+            Row::switch("tight", "Tight lines", p("wokeTightLines"), false).hint("Fits long items on the screen with less scrolling.").when(tooltip),
             Row::pick("seller", "Show seller", p("showSeller"), false, Rc::new(|_| vec![(false.into(), "No".into()), ("account".into(), "Account name".into()), ("ign".into(), "Last character name".into())])).hint("Your own listings are highlighted either way."),
             Row::switch("cursor", "Outline the checked item", p("showCursor"), true),
+            Row::switch("travel-shuts", "Close after Travel to Hideout", p("wokeTravelShuts"), false).hint("Once the trade site lets you go. A pinned check stays."),
             Row::switch("browser", "Enable builtin browser", p("builtinBrowser"), false).hint("Logged in to your PoE account, searches can be more complex, but you may get slightly fewer a minute."),
         ])
         .part("Requests to the trade site", vec![
             Row::switch("auto-quick", "Search at once", p("smartInitialSearch"), true).shown({ let quick = quick.clone(); move |see| format!("When pressing {} + {}", hold(see), quick(see).unwrap_or_default()) }).when(move |see| quick(see).is_some()),
             Row::switch("auto-locked", "Search at once", p("lockedInitialSearch"), true).shown({ let locked = locked.clone(); move |see| format!("When pressing {}", locked(see).unwrap_or_default()) }).when(move |see| locked(see).is_some()),
+            Row::switch("rares-at-once", "Search rares at once", p("wokeRaresAtOnce"), false).hint("With what is ticked at the start. Each check then uses a search, so many quick ones reach the site's limit sooner."),
             Row::switch("ninja", "poe.ninja price first", p("wokeNinjaFirst"), true).hint("For currency and other exchange items: search live only on a click"),
             Row::switch("instant", "Instant price card", p("wokeNinjaInstant"), true).hint("Show it in a small card next to the item instead of the window (Space for live offers)").when(first),
             Row::number("delay", "Extra time to prevent spurious Rate limiting", delay, 2., (0., f64::MAX), "seconds"),

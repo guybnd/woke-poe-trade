@@ -173,6 +173,8 @@ pub(crate) trait Framed: Metered + EventEmitter<PanelEvent> {
     /// Whether that look moves.
     fn moves(&self) -> bool { true }
     fn set_moves(&mut self, _on: bool, _cx: &mut Context<Self>) where Self: Sized {}
+    /// What else its look has.
+    fn look_rows(&mut self, _cx: &mut Context<Self>) -> Vec<AnyElement> where Self: Sized { vec![] }
     /// Its own settings and tips; false for a window with the look menu alone.
     fn has_gear(&self) -> bool { false }
     fn gear(&mut self, _tab: Tab, _cx: &mut Context<Self>) -> Option<Div> where Self: Sized { None }
@@ -218,7 +220,8 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let (tooltip, moves) = (this.tooltip_look(), this.moves());
     let gear = this.has_gear();
     let own = (this.frame().open == Some(Open::Look) && gear).then(|| { let tab = this.frame().tab; this.gear(tab, cx) }).flatten();
-    let menus = [look_menu(this.frame(), tooltip, moves, gear, own, cx), league_menu(this.frame(), &league, cx)];
+    let more = if this.frame().open == Some(Open::Look) { this.look_rows(cx) } else { vec![] };
+    let menus = [look_menu(this.frame(), tooltip, moves, gear, own, more, cx), league_menu(this.frame(), &league, cx)];
     let tells = tells_menus(this.frame(), cx);
     let f = this.frame();
     f.hung = if f.outside && scroll.bar_room() > px(0.) { HANGS } else { 0. };
@@ -328,7 +331,7 @@ fn tells_menus<T: Framed>(f: &Frame, cx: &mut Context<T>) -> impl IntoElement + 
 }
 
 /// `gear`: under tabs, with `own` in place of the look.
-fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, gear: bool, own: Option<Div>, cx: &mut Context<T>) -> Option<AnyElement> {
+fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, gear: bool, own: Option<Div>, more: Vec<AnyElement>, cx: &mut Context<T>) -> Option<AnyElement> {
     if f.open != Some(Open::Look) { return None }
     let b = f.at.get();
     let at = b.origin + point(b.size.width - px(34.), px(f.title() - 6.));
@@ -385,6 +388,7 @@ fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, gear: boo
     let body = div().w(px(300.)).px(px(10.)).pt(px(8.)).pb(px(10.)).flex().flex_col().gap(px(6.)).num(SM).line_height(relative(1.3))
         .when_some(style, |d, s| d.child(div().id("style-name").text_color(DIM).child("Style").tooltip(tip("How the price check shows the item"))).child(s))
         .children(animated)
+        .children(more)
         .child(div().id("look-name").text_color(DIM).child("Look").tooltip(tip("Changes every panel"))).child(looks)
         .child(div().id("size-name").text_color(DIM).child("Size").tooltip(tip("Sizes this window, map check and Settings. UI size in the toolbar menu or Settings sizes all panels."))).child(sizes);
     let body = if gear { div().w(px(400.)).children(tabs).child(body.w_full()) } else { body };
