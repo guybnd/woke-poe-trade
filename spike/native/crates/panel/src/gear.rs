@@ -97,7 +97,7 @@ impl Panel {
     fn gear_settings(&self, body: Div, cx: &mut Context<Self>) -> Div {
         let (p, poe2, tooltip) = (self.kit.player(), self.data.is_poe2(), super::frame::Framed::tooltip_look(self) == Some(true));
         // Their pictures come from the web once; until then a sign.
-        let orb = |name: &str, sign: char| Sign::Art(woke_ui::widgets::picture_or_sign(self.data.items_by_ref(woke_core::data::Namespace::Item, name).and_then(|i| i.first().map(|i| i.icon.as_str())), 17., sign));
+        let orb = |name: &str, sign: char| Sign::Art(woke_ui::widgets::picture_or_sign(self.data.items_by_ref(woke_core::data::Namespace::Item, name).and_then(|i| i.first().map(|i| i.icon.clone())).as_deref(), 17., sign));
         let kinds: Vec<_> = Kind::ALL.into_iter().filter(|k| k.is_in(poe2)).map(|k| self.obvious_chip(k, p.obvious.has(k), cx)).collect();
         let coin_art = |name: &str| format!("{}{}.png", if poe2 { "poe2/" } else { "" }, match name { "Exalted" => "exa", "Divine" => "divine", _ => "chaos" });
         let coin = |name: &'static str, to: Option<&'static str>, cx: &mut Context<Self>| {
