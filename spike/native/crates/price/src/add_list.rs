@@ -162,6 +162,9 @@ fn words(q: &str) -> Vec<String> { q.to_lowercase().split(|c: char| c.is_whitesp
 /// The kind a corruption's mod is of: PoE 1's implicits, PoE 2's enchantments.
 pub fn vaal_kind(poe2: bool) -> AddedModKind { if poe2 { Enchant } else { Implicit } }
 
+/// The side a list keeps to: both when nothing that fits is on the one picked.
+pub fn live_side(want: Option<char>, sides: [usize; 2]) -> Option<char> { want.filter(|s| sides[(*s == 'S') as usize] > 0) }
+
 /// As Craft's lists say it.
 pub fn side_word(side: char) -> &'static str { if side == 'P' { "Prefixes" } else { "Suffixes" } }
 
@@ -180,19 +183,30 @@ impl List {
         let mut rolled: HashMap<String, Vec<_>> = HashMap::new();
         for l in tiers.map_or(vec![], |t| if sided { t.lines_by_side(item) } else { t.lines_on(item) }) { rolled.entry(key(&l.template)).or_default().push(l) }
         let explicit = index.explicit_by_key();
+        // "15% reduced" is -15% of an increase to the trade site.
+        let less: HashMap<&str, usize> = index.having(Explicit).flat_map(|(at, e)| e.less.iter().map(move |l| (&**l, at))).collect();
         let mut had = HashSet::new();
         for k in &rolls {
-            let Some(&at) = explicit.get(k).filter(|at| had.insert(**at)) else { continue };
+            // "-0.3 seconds to" is a 0.3 of "-# seconds to".
+            let plain = explicit.get(k).or_else(|| explicit.get(&format!("-{k}")));
+            let turned = plain.is_none();
+            let Some(&at) = plain.or_else(|| less.get(&**k)).filter(|at| had.insert(**at)) else { continue };
             let e = index.entry(&Hit::of(at, Explicit));
-            let lines = rolled.get(k).map_or(vec![None], |l| l.iter().map(Some).collect());
+            // The number can be on the second of its lines.
+            let with_number = |k: &String| rolled.get(k).is_some_and(|l| l.iter().any(|l| !l.steps.is_empty()));
+            let whole = Some(k.clone()).filter(with_number).or_else(|| e.stat_ref.split('\n').map(key).find(with_number)).unwrap_or_else(|| k.clone());
+            let lines = rolled.get(&whole).map_or(vec![None], |l| l.iter().map(Some).collect());
             // A number the trade site has in the words isn't part of the roll: "for each 100 current Mana".
             let numbers = e.stat_ref.matches('#').count();
+            let way = |(a, b): (f64, f64)| if turned { (-b, -a) } else { (a, b) };
             for line in if sided { &lines[..] } else { &lines[lines.len() - 1..] } {
-                let rolls = line.filter(|l| l.template.matches('#').count() == numbers);
-                let tiers: Vec<Rung> = rolls.map_or(vec![], |l| l.tiers.iter().enumerate().map(|(i, s)| Rung { tier: i + 1, min: s.0, max: s.1 }).collect());
+                // A stat named for its one fixed value: "Cannot cause Immobilisation buildup" is 100% less of it.
+                let named = numbers == 0 && line.is_some_and(|l| !l.steps.is_empty());
+                let rolls = line.filter(|l| named || l.template.matches('#').count() == numbers);
+                let tiers: Vec<Rung> = rolls.map_or(vec![], |l| l.tiers.iter().enumerate().map(|(i, s)| { let (min, max) = way(*s); Rung { tier: i + 1, min, max } }).collect());
                 let own = Row {
-                    range: rolls.map(|l| &l.steps).filter(|s| !s.is_empty()).map(|s| (s.iter().map(|t| t.0).fold(f64::MAX, f64::min), s.iter().map(|t| t.1).fold(0., f64::max))),
-                    side: line.map(|l| if l.prefix { 'P' } else { 'S' }), tiers, ..row(Hit::of(at, Explicit), e.stat_ref.clone(), about(&e.stat_ref))
+                    range: rolls.map(|l| &l.steps).filter(|s| !s.is_empty()).map(|s| (s.iter().map(|t| t.0).fold(f64::MAX, f64::min), s.iter().map(|t| t.1).fold(0., f64::max))).map(way),
+                    side: line.map(|l| if l.prefix { 'P' } else { 'S' }), tiers, ..row(Hit::of(at, Explicit), line.filter(|_| named).map_or_else(|| e.stat_ref.clone(), |l| l.template.clone()), about(&e.stat_ref))
                 };
                 // The same line, asked for in its own way.
                 for kind in [Crafted, Fractured] { if gear.has(e, kind) { rows.push(Row { hit: Hit::of(at, kind), ..own.clone() }) } }
@@ -266,7 +280,7 @@ impl List {
         let had: Vec<(usize, AddedModKind)> = out.iter().map(|r| (r.1.hit.at, r.1.hit.kind)).collect();
         for h in index.search_up_to(60, &ask.words, ask.kind, &self.gear, &self.known.build).into_iter().filter(|h| h.rune.is_none() && !had.contains(&(h.at, h.kind))) {
             let e = index.entry(&h);
-            let unusual = h.unusual || h.kind == Explicit && !self.rolls.is_empty() && e.option.is_none() && !e.hay.split('\n').any(|l| self.rolls.contains(&key(l)));
+            let unusual = h.unusual || h.kind == Explicit && !self.rolls.is_empty() && e.option.is_none() && !e.hay.split('\n').any(|l| self.rolls.contains(&key(l))) && !e.less.iter().any(|l| self.rolls.contains(l));
             // Fractured and crafted as well only for what it can have.
             if matches!(h.kind, Crafted | Fractured) && (unusual || ask.kind.is_none()) { continue }
             out.push((unusual, Arc::new(Row { text: e.stat_ref.clone(), range: None, tiers: vec![], side: None, cat: about(&e.stat_ref), vaal: false, by: vec![], hit: h })));
@@ -279,7 +293,7 @@ impl List {
         let mut all = self.found(index, ask);
         if self.sided && ask.words.trim().is_empty() { all.retain(|r| r.1.hit.kind != Explicit || !have.contains(&&*index.entry(&r.1.hit).stat_ref)) }
         let sides = ['P', 'S'].map(|s| all.iter().filter(|r| r.1.side == Some(s)).count());
-        if ask.side.is_some() { all.retain(|r| r.1.side == ask.side) }
+        if let Some(s) = live_side(ask.side, sides) { all.retain(|r| r.1.side == Some(s)) }
         let first = self.sections(&all, index, &Ask { cat: First, ..ask.clone() }, have, picked);
         let many = |s: &[Section]| s.iter().map(|s| s.rows.len()).sum::<usize>();
         let cats = [First].into_iter().chain([Corruption]).chain(ON_GEAR).chain(ON_MAPS).map(|c| (c, match c { First => many(&first), Corruption => all.iter().filter(|r| r.1.vaal).count(), c => all.iter().filter(|r| !r.0 && r.1.cat == c).count() })).collect();

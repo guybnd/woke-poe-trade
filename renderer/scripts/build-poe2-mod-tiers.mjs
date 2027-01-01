@@ -369,8 +369,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     const rolls = m => tagSets.some(t => spawn(m, t.tags) > 0)
     const domains = new Set(tagSets.map(t => t.domain))
     const mods = all.filter(m => domains.has(m.domain) && affix(m) && !m.essenceOnly && rolls(m)).map(m => row(m, m.name, lines(m), def.coin)).filter(Boolean)
-    // A coin's are numbered from the worst, all of one level. Listed from the best: apps up to 2.0.9
-    // keep only the first of one level.
+    // A coin's are numbered from the worst, all of one level. Listed from the best.
     const ladderOfRow = def.coin ? addTiers([...mods].reverse(), wording, wording) : addTiers(mods, ladder, wording)
     if (def.coin) mods.splice(0, mods.length, ...new Set(mods.flatMap(m => ladderOfRow.get(m))))
     // Weights: poe2db's, by mod id. A mod it can't weigh borrows the nearest
@@ -549,6 +548,9 @@ async function main () {
   }
 
   const filled = fillWeights(file, built.needs, template, kind => !!KINDS[kind].weightsFrom)
+  // Not gear: apart from it, as Craft and the search take every one of the classes for gear (apps up to 2.0.9 too).
+  file.coins = file.classes.Coins
+  delete file.classes.Coins
 
   if (previous) {
     const report = compare(previous, file)

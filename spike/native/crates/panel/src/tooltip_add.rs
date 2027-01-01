@@ -14,7 +14,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use woke_core::ParsedItem;
 use woke_price::add::{self, GROUP_TYPES, KINDS};
-use woke_price::add_list::{self, Ask, Cat, List, Look, Row, vaal_kind};
+use woke_price::add_list::{self, Ask, Cat, List, Look, Row, live_side, vaal_kind};
 use woke_price::look::text::{self, Part as Piece};
 use woke_price::*;
 use woke_ui::beside::Beside as _;
@@ -272,7 +272,7 @@ impl Panel {
         match e.keystroke.key.as_str() {
             "down" => f.sel = Some(f.sel.map_or(0, |s| (s + 1).min(last))),
             "up" => f.sel = Some(f.sel.map_or(0, |s| s.saturating_sub(1))),
-            "tab" if only => { let to = next_side(f.ask.side, f.look.sides, e.keystroke.modifiers.shift); self.to_side_of(to, cx) }
+            "tab" if only => { let to = next_side(live_side(f.ask.side, f.look.sides), f.look.sides, e.keystroke.modifiers.shift); self.to_side_of(to, cx) }
             "tab" if kinds.len() > 1 => {
                 let at = kinds.iter().position(|k| *k == f.ask.kind).unwrap_or(0);
                 let to = kinds[(at + if e.keystroke.modifiers.shift { kinds.len() - 1 } else { 1 }) % kinds.len()];
@@ -354,7 +354,7 @@ impl Panel {
         let only = list.as_ref().is_some_and(|l| l.only());
         let sides = only.then(|| div().flex().flex_wrap().gap(px(4.)).children(side_chips(look.sides).into_iter().enumerate().map(|(i, (s, word, ink))| {
             div().marked(("tip-side", i)).px(px(7.)).h(px(18.)).flex().items_center().num(px(12.)).rounded(px(2.)).border_1().border_color(c(0x2c241a)).text_color(ink).cursor_pointer().hover(|d| d.border_color(ink))
-                .when(s == ask.side, |d| d.border_color(ink).bg(c(0x201b15))).child(word).on_click(cx.listener(move |this, _, _, cx| this.to_side_of(s, cx)))
+                .when(s == live_side(ask.side, look.sides), |d| d.border_color(ink).bg(c(0x201b15))).child(word).on_click(cx.listener(move |this, _, _, cx| this.to_side_of(s, cx)))
         })));
         let chips = (!map && !only).then(|| div().flex().flex_wrap().gap(px(4.)).children(std::iter::once(None).chain(add::chips(false, poe2).into_iter().map(Some)).enumerate().map(|(i, k)| {
             let ink = k.map_or(GOLD, colour);

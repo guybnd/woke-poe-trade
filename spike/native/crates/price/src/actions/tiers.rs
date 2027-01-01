@@ -301,8 +301,10 @@ fn load_poe2(data: &Path) -> Result<Tiers, TableError> {
     #[derive(Deserialize)]
     struct Gear { cls: String, tag: String, mods: Vec<Vec<f64>>, #[serde(default)] desecrated: Vec<Vec<f64>>, #[serde(default)] otherworldly: Vec<Vec<f64>> }
     #[derive(Deserialize)]
-    struct File { texts: Vec<String>, words: Vec<String>, classes: InOrder<Gear> }
-    let file: File = read(data, "poe2/mod-tiers.json")?;
+    struct File { texts: Vec<String>, words: Vec<String>, classes: InOrder<Gear>, coins: Option<Gear> }
+    let mut file: File = read(data, "poe2/mod-tiers.json")?;
+    // Apart from the gear: what Craft makes and the search answers with is the gear's.
+    if let Some(c) = file.coins.take() { file.classes.0.push(("coins".into(), c)) }
     let raw = |row: &Vec<f64>, source: &str| {
         let [side, family, level, text, ..] = row[..] else { return None };
         let family = format!("{source}{}", file.words.get(family as usize)?);

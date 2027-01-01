@@ -11,7 +11,7 @@ use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, Mo
 use std::sync::Arc;
 use woke_price::actions::{Action, runes};
 use woke_price::add::{self, GROUP_TYPES, Gear, Hit, KINDS};
-use woke_price::add_list::{Ask, List, Look, Row, side_word};
+use woke_price::add_list::{Ask, List, Look, Row, live_side, side_word};
 use woke_price::look::kind::Kind;
 use woke_price::suggest::{self, Known};
 use woke_price::*;
@@ -49,7 +49,7 @@ impl AddLine {
     fn show(&mut self, look: Look) {
         self.sides = look.sides;
         // One side only: its chip is lit already.
-        self.heads = if self.side.is_some() { vec![] } else { look.sections.iter().flat_map(|s| s.rows.iter().map(|_| SharedString::from(s.head.clone()))).collect() };
+        self.heads = if live_side(self.side, self.sides).is_some() { vec![] } else { look.sections.iter().flat_map(|s| s.rows.iter().map(|_| SharedString::from(s.head.clone()))).collect() };
         self.rows = look.sections.into_iter().flat_map(|s| s.rows).collect();
         self.hits = self.rows.iter().map(|r| r.hit.clone()).collect();
         self.scroll.set_offset(Default::default());
@@ -301,7 +301,7 @@ impl Panel {
         let typed = !field.read(cx).text().trim().is_empty();
         let open = field.read(cx).is_focused(window) && (typed || !l.dismissed && !l.hits.is_empty());
         let (kind, sel, counts, hits) = (l.kind(), l.sel, l.counts, if open { l.hits.clone() } else { vec![] });
-        let (heads, rows, side, sides, scroll) = (l.heads.clone(), l.rows.clone(), l.side, l.sides, l.scroll.clone());
+        let (heads, rows, side, sides, scroll) = (l.heads.clone(), l.rows.clone(), live_side(l.side, l.sides), l.sides, l.scroll.clone());
         let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(look::tall(28.)).border_t_1().border_dashed().border_color(LINE).map(|d| if strip { d.num(MD) } else { d.label(LG) })
             .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
             .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().pr(px(20.)).when(blank, |d| d.italic()).child(field));
@@ -346,7 +346,7 @@ impl Panel {
                     Some(r) => line.child(item_picture(&r.icon, 22.)).child(text.flex().flex_wrap().gap_x(px(5.)).child(self.names_item(div().placed(("rune", i)), r.rune.clone()).text_color(GOLD_HI).child(r.rune.clone())).child(format!("\u{b7} {}", r.line))),
                     None => { let e = index.entry(h); line.child(match e.grants() {
                         Some(g) => text.flex().items_center().gap(px(8.)).child(div().flex_none().w(look::tall(146.)).child(e.stat_ref.clone())).child(div().flex_1().min_w_0().body(px(12.)).line_height(look::tall(14.)).text_color(DIM).child(g)),
-                        None => text.child(e.stat_ref.clone()),
+                        None => text.child(rows.get(i).map_or(&e.stat_ref, |r| &r.text).clone()),
                     }) }
                 };
                 let mine = h.rune.is_none() && !h.unusual && build.contains(&index.entry(h).stat_ref);
@@ -477,7 +477,8 @@ impl Panel {
 
     fn to_side(&mut self, group: u32, side: Option<char>, cx: &mut Context<Self>) {
         let Some(l) = self.search_line(group) else { return };
-        (l.side, l.went_by) = (side, None);
+        // No line is pointed at any more: the new list starts at its top.
+        (l.side, l.went_by, l.sel) = (side, None, None);
         if !l.field.read(cx).text().trim().is_empty() { self.look_up(group, cx) }
         cx.notify();
     }
@@ -493,7 +494,7 @@ impl Panel {
             "down" => l.sel = Some(l.sel.map_or(0, |s| (s + 1).min(last))),
             "up" => l.sel = Some(l.sel.map_or(0, |s| s.saturating_sub(1))),
             "tab" if only => {
-                let to = next_side(l.side, l.sides, e.keystroke.modifiers.shift);
+                let to = next_side(live_side(l.side, l.sides), l.sides, e.keystroke.modifiers.shift);
                 self.to_side(group, to, cx);
             }
             "tab" if typed => {

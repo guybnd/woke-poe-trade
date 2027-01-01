@@ -51,6 +51,8 @@ pub struct Entry {
     pub stat_ref: String,
     /// Its wordings in lower case.
     pub(crate) hay: String,
+    /// Those that count it the other way (`suggest::key`): "#% reduced" of an increase.
+    pub(crate) less: Vec<String>,
     ids: [Vec<String>; COUNT],
     /// One choice of a stat that has several ("Legacy of Ruby"): its number on the trade site.
     pub option: Option<f64>,
@@ -109,7 +111,8 @@ impl Index {
             }
             let hay = words.join("\n").to_lowercase();
             at.insert(stat.ref_.clone(), entries.len());
-            entries.push(Entry { stat_ref: stat.ref_, hay, ids, ..Default::default() });
+            let less = stat.matchers.iter().filter(|m| m.negate == Some(true)).map(|m| key(&m.string)).collect();
+            entries.push(Entry { stat_ref: stat.ref_, hay, less, ids, ..Default::default() });
         }
         Index { entries, by_key: OnceLock::new() }
     }

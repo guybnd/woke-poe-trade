@@ -255,10 +255,13 @@ fn a_coin_lists_only_its_mods(cx: &mut TestAppContext) {
     assert!(heads.len() == 2 && heads[0].0 == "Prefixes" && heads[0].1 > 60 && heads[1].0 == "Suffixes" && heads[1].1 > 90, "{heads:?}");
     let all = o.panel.read_with(o.cx, |p, _| p.found_mods());
     assert!(!all.iter().any(|m| m == "#% increased chance to inflict Ailments"), "it has that one");
-    o.cx.simulate_keystrokes("tab tab");
+    // "15% reduced" is a stat counted the other way, and some are two lines: all are there.
+    for m in ["#% increased Slowing Potency of Debuffs on You", "#% increased Movement Speed Penalty from using Skills while moving", "-# second to base Energy Shield Recharge delay"] { assert!(all.iter().any(|x| x == m), "{m}") }
+    // Further down, then Tab: the new list is at its top.
+    o.cx.simulate_keystrokes("down down down tab tab");
     assert_eq!(o.panel.read_with(o.cx, |p, _| p.found_mods()), all[heads[0].1..], "Tab: suffixes only");
     o.cx.simulate_keystrokes("tab");
-    for (typed, wanted) in [("life", true), ("blind", true), ("to level of", false), ("rarity of items", false), ("legacy", false)] {
+    for (typed, wanted) in [("life", true), ("blind", true), ("slowing potency", true), ("rarity of items", false), ("legacy", false)] {
         o.panel.update_in(o.cx, |p, w, cx| p.type_added(typed, false, w, cx));
         o.cx.run_until_parked();
         let found = o.panel.read_with(o.cx, |p, _| p.found_mods());
