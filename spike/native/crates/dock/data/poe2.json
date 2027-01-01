@@ -705,7 +705,7 @@
    "wmType": "price-check",
    "topic": "Prices & search",
    "name": "Price check",
-   "note": "Right-click a socket to change its rune",
+   "note": "New: right-click a socket to change its rune",
    "show": false
   },
   {
