@@ -40,11 +40,16 @@ fn poe2_has_its_own_list() {
         assert_eq!(now["widgets"], v["made"], "{}", v["was"]);
         // And as the library itself comes up.
         let mut now = json!({ "widgets": v["was"] });
-        let needs = poe2::needs(&now);
-        poe2::set_up(&mut now);
+        let needs = poe2::needs(&now, true);
+        poe2::start(&mut now);
         assert_eq!(now["widgets"], v["now"], "{}", v["was"]);
         assert!(needs || now["widgets"] == v["was"]);
-        assert!(!poe2::needs(&now), "{now}");
+        // Then the lists are taken apart, once, and every string is still in one of them.
+        let texts = |s: &Value| s["widgets"].as_array().unwrap().iter().map(|w| [&w["entries"], &w["poe2"]["entries"]].into_iter().flat_map(|l| l.as_array().into_iter().flatten()).map(|e| e["text"].as_str().unwrap_or("").trim().to_string()).collect::<std::collections::BTreeSet<_>>()).collect::<Vec<_>>();
+        let had = texts(&now);
+        poe2::set_up(&mut now);
+        assert_eq!(texts(&now), had, "{}", v["was"]);
+        assert!(!poe2::needs(&now, true) && !poe2::needs(&now, false), "{now}");
         let left = now.clone();
         poe2::set_up(&mut now);
         assert_eq!(now, left);
