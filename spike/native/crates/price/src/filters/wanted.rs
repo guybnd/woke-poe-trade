@@ -176,7 +176,7 @@ pub fn choice(ticks: &std::collections::BTreeMap<String, bool>, row: &StatFilter
 /// Ticks a new rare's rows; false when its gear has no list.
 pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup]) -> bool {
     if env.start == Start::Nothing {
-        rows.iter_mut().for_each(|f| f.disabled = true);
+        rows.iter_mut().filter(|f| !f.frac_lead).for_each(|f| f.disabled = true);
         groups.iter_mut().for_each(FilterGroup::untick);
         return true;
     }
@@ -187,9 +187,10 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
     let top = |f: &StatFilter, s: &StatSource| is_top(f, s, 2.0, Some(list));
 
     // Rows the player's own choice decides take no place from the list, or one each.
-    // A fractured mod is here only when it isn't asked for.
+    // So does a fractured mod that leads.
     let (open, own): (Vec<usize>, Vec<usize>) = (0..rows.len()).filter(|&i| rows[i].hidden.is_none() && !rows[i].frac_lead).partition(|&i| choice(&env.ticks, &rows[i]).is_none());
-    let always = own.iter().filter(|&&i| rows[i].tag != property && choice(&env.ticks, &rows[i]) == Some(true)).count();
+    let always = own.iter().filter(|&&i| rows[i].tag != property && choice(&env.ticks, &rows[i]) == Some(true)).count()
+        + rows.iter().filter(|f| f.frac_lead && !f.disabled).count();
     // A total made only of mods its gear never sells on: a weapon's resistances.
     for &i in &open {
         let f = &rows[i];
@@ -320,7 +321,7 @@ fn obvious_only(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup], 
     let attributes = |text: &str| ["Strength", "Dexterity", "Intelligence", "Attributes"].iter().any(|w| text.contains(w));
     // A PoE 1 wand with high added damage is bought to attack with.
     let attack_wand = |row: &StatFilter| !env.data.is_poe2() && env.item.category == Some(Wand) && row.sources.iter().any(|s| s.modifier.info.tier.is_some_and(|t| t <= tier));
-    for row in rows.iter_mut().filter(|r| r.hidden.is_none()) {
+    for row in rows.iter_mut().filter(|r| r.hidden.is_none() && !r.frac_lead) {
         let top = |s: &StatSource| is_top(row, s, tier, Some(list));
         let has_top = || row.sources.iter().any(top);
         let text = row.stat_ref.as_str();

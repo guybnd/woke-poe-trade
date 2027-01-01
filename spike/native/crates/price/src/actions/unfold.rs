@@ -2,8 +2,9 @@
 //! and folded again. The site is never asked for a total and its own mods at once.
 
 use super::{Panel, lone, lone_mut, rows};
-use crate::filters::stat_filters::{Env, place_on_item, rows_of_lines, same_line, stat_trade_id};
+use crate::filters::stat_filters::{Env, lines_of, place_on_item, rows_of_lines, same_line, stat_trade_id};
 use crate::filters::types::*;
+use crate::filters::wanted::Fractured;
 use std::collections::HashSet;
 use std::sync::Arc;
 use woke_core::parser::modifiers::{ModifierType, StatCalculated, StatSource};
@@ -34,13 +35,19 @@ fn counts(total: &StatFilter, sources: &[StatSource]) -> bool {
 }
 
 impl Panel<'_> {
+    /// As this search was made: with the fractured mod leading, or as one of the mods.
+    fn env(&self) -> Env<'_> {
+        let mut env = Env::new(self.data, self.tables, self.item, FIRST_ID + self.edits.unfolded.given);
+        if !lone(self.stats).any(|f| f.frac_lead) { env.fractured = Fractured::Good }
+        env
+    }
     /// The item's lines behind a total that have no row yet and that the site can search.
     fn missing(&self, total: &StatFilter) -> Vec<StatCalculated> {
         if !is_total(total) { return vec![] }
-        self.item.stats_by_type.iter()
+        lines_of(&self.env()).into_iter()
             .filter(|c| counts(total, &c.sources) && !stat_trade_id(&c.stat, c.kind, self.item.category.as_ref()).is_empty())
             .filter(|c| !lone(self.stats).any(|f| f.hidden.is_none() && same_line(f, c)))
-            .cloned().collect()
+            .collect()
     }
 
     /// Whether this total's mods are open; `None` for a row with nothing to open.
@@ -63,10 +70,11 @@ impl Panel<'_> {
 
     fn unfold_total(&mut self, id: RowId, range: f64) {
         let Some(lines) = self.row(id).map(|f| self.missing(f)) else { return };
-        let env = Env::new(self.data, self.tables, self.item, FIRST_ID + self.edits.unfolded.given);
+        let env = self.env();
         // A line the data has no wording for can't be a row.
         let Ok(new) = rows_of_lines(&env, lines, range) else { return };
-        self.edits.unfolded.given = env.next_id() - FIRST_ID;
+        let given = env.next_id() - FIRST_ID;
+        self.edits.unfolded.given = given;
         if new.is_empty() { return }
         for f in new {
             let mine = place_on_item(self.item, &f.sources).unwrap_or(usize::MAX);
@@ -94,6 +102,28 @@ impl Panel<'_> {
         if searched {
             for f in lone_mut(self.stats) {
                 if f.id == id { f.disabled = false } else if f.opened && counts(&total, &f.sources) && !f.not { f.disabled = true }
+            }
+        }
+        self.edits.unfolded.ticked = self.ticked_rows();
+    }
+
+    /// The rows of another check of this item, where the fractured mod leads or no longer does. Those that are the same stay as they were set.
+    pub fn rows_like(&mut self, fresh: &FilterPreset) {
+        for id in self.edits.unfolded.totals.clone() { self.fold_total(id) }
+        let same = |a: &FilterOrGroup, b: &FilterOrGroup| {
+            let (x, y) = (a.head(), b.head());
+            matches!((a, b), (FilterOrGroup::Row(_), FilterOrGroup::Row(_)) | (FilterOrGroup::Group(_), FilterOrGroup::Group(_)))
+                && x.tag == y.tag && x.stat_ref == y.stat_ref && x.frac_lead == y.frac_lead && x.in_total == y.in_total
+                && x.roll.as_ref().map(|r| r.value) == y.roll.as_ref().map(|r| r.value)
+        };
+        let mut old = std::mem::take(self.stats);
+        for new in &fresh.stats {
+            if let Some(at) = old.iter().position(|o| same(o, new)) { self.stats.push(old.remove(at)); continue }
+            self.stats.push(new.clone());
+            let Some(new) = self.stats.last_mut() else { continue };
+            for f in super::rows_mut(std::slice::from_mut(new)) {
+                f.id = RowId(FIRST_ID + self.edits.unfolded.given);
+                self.edits.unfolded.given += 1;
             }
         }
         self.edits.unfolded.ticked = self.ticked_rows();
