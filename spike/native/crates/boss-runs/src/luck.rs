@@ -38,7 +38,8 @@ pub fn luck(w: &Worth) -> Luck {
         loot - w.entry
     }).collect();
     let (_, median, _) = profits.select_nth_unstable_by(RUNS / 2, f64::total_cmp);
-    let top = rated.first();
+    // What every kill gives is no luck.
+    let top = rated.iter().find(|d| !w.boss.fight.is_some_and(|f| f.always(d.0)));
     Luck {
         beat_entry: f64::from(wins) / RUNS as f64,
         median_profit: *median,

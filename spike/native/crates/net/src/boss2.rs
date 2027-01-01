@@ -33,7 +33,7 @@ impl std::convert::From<Written> for Chance {
 }
 impl Chance {
     /// Of one kill, 0 to 1.
-    pub fn share(self) -> Option<f64> { match self { Chance::Counted { percent, .. } => Some(percent / 100.), _ => None } }
+    pub fn share(self) -> Option<f64> { match self { Chance::Counted { percent, .. } => Some(percent / 100.), Chance::Always => Some(1.), _ => None } }
     pub fn qty(self) -> f64 { match self { Chance::Counted { qty, .. } => qty, _ => 1. } }
     /// "3%", "<1%", "?". `about`: a rounded one, "~2%".
     pub fn text(self, about: bool) -> String { match self { Chance::Counted { percent, .. } => format!("{}{}%", if about { "~" } else { "" }, js::num(percent)), Chance::Rare => "<1%".into(), Chance::Always => "100%".into(), Chance::Unknown => "?".into() } }
@@ -95,10 +95,12 @@ impl Fight {
     pub fn said(&self, name: &str) -> Option<String> { self.drops.get(name).or(self.gems.get(name)).filter(|c| **c != Chance::Unknown).map(|c| c.text(self.about)) }
     /// A drop's hover: what else it needs, then where the chances are from.
     pub fn drop_basis(&self, name: &str) -> String {
-        if self.drops.get(name) == Some(&Chance::Always) { return "Every kill gives one, from poe2wiki.".into() }
+        if self.always(name) { return self.how.get(name).cloned().unwrap_or("Every kill gives one.".into()) }
         self.how.get(name).map_or_else(|| self.basis(), |h| if self.is_counted() { h.clone() } else { format!("{h} {}", self.basis()) })
     }
-    pub fn is_counted(&self) -> bool { self.all_drops().any(|(_, c)| c.share().is_some()) }
+    /// Every kill gives one.
+    pub fn always(&self, name: &str) -> bool { self.drops.get(name) == Some(&Chance::Always) }
+    pub fn is_counted(&self) -> bool { self.all_drops().any(|(_, c)| matches!(c, Chance::Counted { .. })) }
     pub fn is_listed_as(&self, name: &str) -> bool { if self.lists.is_empty() { self.name == name } else { self.lists.iter().any(|l| l == name) } }
     pub fn url(&self) -> String { format!("{}{}", FILE.wiki, js::encode_uri_component(&self.page.as_ref().unwrap_or(&self.name).replace(' ', "_"))) }
     /// Under its name in a list: "Sacred Reservoir, always a lineage gem".
@@ -112,7 +114,7 @@ impl Fight {
     /// Where its chances are from: "Counted by players in 0.5.5, from poe2wiki. Counted in the Uber fight."
     pub fn basis(&self) -> String {
         let since = self.since.as_ref().map_or(String::new(), |s| if s.starts_with("before") { format!(" {s}") } else { format!(" in patch {s}") });
-        let counted = if !self.is_counted() { "Nobody has counted how often it drops these.".into() } else if self.about { "Chances as players rounded them, from poe2wiki.".into() } else { format!("Chances counted by players{since}, from poe2wiki.") };
+        let counted = if !self.is_counted() { if self.drops.values().any(|c| *c == Chance::Always) { "Nobody has counted its other drops." } else { "Nobody has counted how often it drops these." }.into() } else if self.about { "Chances as players rounded them, from poe2wiki.".into() } else { format!("Chances counted by players{since}, from poe2wiki.") };
         self.note.iter().fold(counted, |all, n| format!("{all} {n}"))
     }
     /// What its counted drops add up to, by one price each, and those it leaves out.

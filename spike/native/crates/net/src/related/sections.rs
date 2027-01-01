@@ -1007,7 +1007,7 @@ mod tests {
         let l = s.list(&s.item(Namespace::Unique, "Reins of the Lord"));
         let d = section(&l, "Drops from Sevira, Sovereign of Silas");
         assert_eq!(d.rows.iter().take(2).map(|r| (r.info.ref_name.as_str(), r.tag.as_deref().unwrap(), r.own)).collect::<Vec<_>>(), [("Penance", "4%", false), ("Reins of the Lord", "25%", true)]);
-        assert_eq!((d.rows.len(), d.totals.len()), (11, 0));
+        assert_eq!((d.rows.len(), d.totals.len()), (12, 0));
         let l = s.list(&s.item(Namespace::Unique, "Temporalis"));
         let own = section(&l, "Drops from Zarokh, the Eternal").rows.iter().find(|r| r.own).unwrap();
         assert_eq!((own.tag.as_deref(), own.tag_tip.as_deref()), (Some("?"), Some("Only with The Last Flame, level 80+.")));
