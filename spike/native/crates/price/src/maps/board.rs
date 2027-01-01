@@ -475,7 +475,7 @@ impl Strip {
         let f = &mut at.preset.filters;
         let group = need_group(f, never);
         f.added_mods.push(AddedMod {
-            stat_ref: m.stat_ref.clone(), group, weight: None, kind: AddedModKind::Explicit, trade_id: m.trade_id.clone(), options: vec![], min: None, max: None, disabled: false, before_not: None,
+            stat_ref: m.stat_ref.clone(), group, weight: None, kind: AddedModKind::Explicit, trade_id: m.trade_id.clone(), options: vec![], min: None, max: None, disabled: false, before_not: None, reversed: false,
         });
     }
     /// A mod of the list goes to Must have or Never, or with `Any` out of both.

@@ -275,6 +275,8 @@ impl Index {
     pub fn first(&self) -> Option<&Entry> { self.entries.first() }
     /// The stat an explicit mod's line is.
     pub fn of_line(&self, line: &str) -> Option<&Entry> { self.explicit_by_key().get(&key(line)).map(|i| &self.entries[*i]) }
+    /// The same for a line the trade site has as less than nothing: "30% reduced" of an increase.
+    pub fn of_reduced_line(&self, line: &str) -> Option<&Entry> { let k = key(line); self.entries.iter().find(|e| !e.ids(Explicit).is_empty() && e.less.contains(&k)) }
 
     /// Every typed word must be in the stat's text. Words at a word's start
     /// first, then totals, then the shorter text. `only`: one kind.
@@ -365,7 +367,7 @@ impl Index {
         let trade_id = self.ids_for(data, item, gear, e, hit.kind);
         // The first group is the one a mod with no group sits in.
         let group = if group == groups[0].id { 0 } else { group };
-        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, options: e.options[hit.kind as usize].clone(), min: least, max: None, disabled: false, before_not: None });
+        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, options: e.options[hit.kind as usize].clone(), min: least, max: None, disabled: false, before_not: None, reversed: false });
         filters.added_mods.len() - 1
     }
 

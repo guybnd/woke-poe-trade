@@ -4,4 +4,5 @@ mod cards;
 mod common;
 mod found;
 mod granted;
+mod reduced;
 mod viscera;

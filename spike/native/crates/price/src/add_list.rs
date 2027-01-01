@@ -95,7 +95,7 @@ pub fn own_mod(f: &StatFilter, group: u32) -> Option<AddedMod> {
     let kind = match id.split_once('.')?.0 { "explicit" | "desecrated" => Explicit, "pseudo" => Pseudo, "implicit" => Implicit, "crafted" => Crafted, "fractured" => Fractured, "enchant" => Enchant, "rune" | "augment" => Rune, _ => return None };
     // The trade site can count it the other way.
     let (min, max) = f.roll.as_ref().map_or((None, None), |r| if r.trade_invert { (r.max.map(|v| -v), r.min.map(|v| -v)) } else { (r.min, r.max) });
-    Some(AddedMod { stat_ref: if named { f.text.clone() } else { f.stat_ref.clone() }, group, weight: None, kind, trade_id: f.trade_id.clone(), options: vec![], min, max, disabled: false, before_not: None })
+    Some(AddedMod { stat_ref: if named { f.text.clone() } else { f.stat_ref.clone() }, group, weight: None, kind, trade_id: f.trade_id.clone(), options: vec![], min, max, disabled: false, before_not: None, reversed: false })
 }
 
 /// What is looked for.

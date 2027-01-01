@@ -531,9 +531,11 @@ impl Panel {
         let gear = self.adding.gear.clone().unwrap_or_default();
         let at = kit.add_index(map).add(&data, &item, &gear, &hit, &mut self.preset_mut().filters, group);
         self.changed(cx);
-        // Its min, ready to type.
-        let min = self.number_box(NumberBox::Add(AddBox::Min(at)), "min", window, cx);
-        window.focus(&min.focus_handle(cx), cx);
+        // Its number, ready to type: the most it may be where "reduced" is below zero.
+        let low = self.preset().filters.added_mods.get(at).is_some_and(|m| self.data.stat_by_ref(&m.stat_ref).is_some_and(|s| s.stats().iter().any(|s| s.ref_ == m.stat_ref && s.better == woke_core::data::StatBetter::NegativeRoll && s.trade.inverted != Some(true))));
+        let (of, hint) = if low { (AddBox::Max(at), "max") } else { (AddBox::Min(at), "min") };
+        let field = self.number_box(NumberBox::Add(of), hint, window, cx);
+        window.focus(&field.focus_handle(cx), cx);
     }
 
     /// Esc empties an open search line before it closes anything else.

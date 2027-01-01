@@ -46,7 +46,7 @@ fn uses_field(typed: &str) -> Section { let (rest, value) = take_uses(typed); Se
 #[derive(Clone, Default)]
 struct Item { name: Option<String>, base: Option<String>, category: Option<&'static str>, plain: bool, /** The item classes it can be. */ classes: Vec<String>, label: String }
 /// `ids`: any of which will do.
-struct Stat { ids: Vec<String>, min: f64, label: String }
+struct Stat { ids: Vec<String>, min: f64, /** Its number is of the "reduced" wording: 30 is -30 to the site. */ reversed: bool, label: String }
 struct Prop { group: &'static str, key: &'static str, min: f64, label: &'static str }
 #[derive(Default)]
 struct Wanted { item: Option<Item>, stats: Vec<Stat>, props: Vec<Prop>, level: Option<f64>, uses: Option<f64>, unknown: Vec<String> }
@@ -69,10 +69,11 @@ fn link(w: &Wanted, cx: &Cx) -> Option<String> {
     if let Some(l) = w.level { put("req_filters", "lvl", json!({ "max": n(l) })) }
     if !groups.is_empty() { query.insert("filters".into(), groups.into()); }
     let one = |id: &str, min: f64| json!({ "id": id, "value": { "min": n(min) } });
-    let mut all: Vec<Value> = w.stats.iter().filter(|s| s.ids.len() == 1).map(|s| one(&s.ids[0], s.min)).collect();
+    let of = |id: &str, s: &Stat| if s.reversed { json!({ "id": id, "value": { "max": n(-s.min) } }) } else { one(id, s.min) };
+    let mut all: Vec<Value> = w.stats.iter().filter(|s| s.ids.len() == 1).map(|s| of(&s.ids[0], s)).collect();
     all.extend(w.uses.map(|u| one("pseudo.pseudo_number_of_uses_remaining", u)));
     // Any of a stat's versions, as the price check asks it.
-    let any = w.stats.iter().filter(|s| s.ids.len() > 1).map(|s| json!({ "type": "count", "value": { "min": 1 }, "filters": s.ids.iter().map(|id| one(id, s.min)).collect::<Vec<_>>() }));
+    let any = w.stats.iter().filter(|s| s.ids.len() > 1).map(|s| json!({ "type": "count", "value": { "min": 1 }, "filters": s.ids.iter().map(|id| of(id, s)).collect::<Vec<_>>() }));
     query.insert("stats".into(), std::iter::once(json!({ "type": "and", "filters": all })).chain(any).collect());
     let body = woke_net::trade::poe2::for_game(&json!({ "query": query, "sort": { "price": "asc" } }), cx.poe2);
     Some(woke_net::trade::poe2::search_url("www.pathofexile.com", cx.league, &body, cx.poe2))
@@ -141,18 +142,20 @@ fn ids_of(w: &World, word: &Word, item: Option<&Item>) -> Vec<String> {
     if item.is_some_and(|i| i.category.is_some()) { rolled(w, ids, classes) } else { ids }
 }
 /// A mod line's, on these classes; on anything, any version.
-fn ids_of_line(w: &World, line: &str, classes: &[String]) -> Vec<String> {
+fn ids_of_line(w: &World, line: &str, classes: &[String]) -> (Vec<String>, bool) {
     // Only the stats with its longest run of words are read, not the whole file.
     let run = line.split(|c: char| !c.is_alphabetic() && !" ',%".contains(c)).fold("", |a, b| if b.chars().count() > a.chars().count() { b } else { a }).trim();
-    if run.is_empty() { return vec![] }
+    if run.is_empty() { return (vec![], false) }
     let index = Index::of(w.data.stats(run, &[]), false);
-    let Some(entry) = index.of_line(line) else { return vec![] };
+    let Some(entry) = index.of_line(line).or_else(|| index.of_reduced_line(line)) else { return (vec![], false) };
     let group = w.data.stat_by_ref(&entry.stat_ref);
+    let own = group.as_ref().and_then(|g| g.stats().iter().find(|s| s.ref_ == entry.stat_ref));
+    let reversed = own.is_some_and(|s| s.matchers.iter().find(|m| key(&m.string) == key(line)).is_some_and(|m| m.negates() != (s.trade.inverted == Some(true))));
     if classes.is_empty() {
         let all = group.as_ref().map_or(&[][..], StatOrGroup::stats);
-        return once(entry.explicit().iter().cloned().chain(all.iter().filter(|s| s.ref_ == entry.stat_ref).flat_map(|s| explicit(s).to_vec())));
+        return (once(entry.explicit().iter().cloned().chain(all.iter().filter(|s| s.ref_ == entry.stat_ref).flat_map(|s| explicit(s).to_vec()))), reversed);
     }
-    once(classes.iter().flat_map(|c| rolled(w, explicit_on(group.as_ref(), entry, &ItemCategory::from(c.as_str())), std::slice::from_ref(c))))
+    (once(classes.iter().flat_map(|c| rolled(w, explicit_on(group.as_ref(), entry, &ItemCategory::from(c.as_str())), std::slice::from_ref(c)))), reversed)
 }
 
 // ---- "trade ..." ----
@@ -210,7 +213,7 @@ fn read(w: &World, said: &str) -> Vec<Wanted> {
             };
             if let Some((group, key, label)) = prop { out.props.push(Prop { group, key, min, label }); continue }
             let known = WORDS.iter().find(|s| s.words.split('|').any(|w| w == words)).map(|s| (s, ids_of(w, s, item.as_ref()))).filter(|k| !k.1.is_empty());
-            match known { Some((s, ids)) => out.stats.push(Stat { ids, min, label: s.label.into() }), None => out.unknown.push(format!("{} {words}", &m[1])) }
+            match known { Some((s, ids)) => out.stats.push(Stat { ids, min, reversed: false, label: s.label.into() }), None => out.unknown.push(format!("{} {words}", &m[1])) }
         }
         if item.as_ref().is_some_and(is_tablet) { out.uses = uses }
         out.item = item;
@@ -381,7 +384,7 @@ pub fn affixes(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
 fn affix_card(w: &World, mods: &[&Affix], target: Option<&Target>, item: Option<Item>, typed: &str, level: Option<f64>, cx: &Cx) -> Option<Card> {
     let lines: Vec<&str> = mods.iter().flat_map(|m| m.text.split('\n')).collect();
     let classes = item.as_ref().map_or(&[][..], |i| &i.classes);
-    let stats: Vec<Stat> = lines.iter().filter_map(|l| Some(Stat { ids: Some(ids_of_line(w, l, classes)).filter(|i| !i.is_empty())?, min: low_roll(l)?, label: l.to_string() })).collect();
+    let stats: Vec<Stat> = lines.iter().filter_map(|l| { let (ids, reversed) = ids_of_line(w, l, classes); if ids.is_empty() { return None } Some(Stat { ids, reversed, min: low_roll(l)?, label: l.to_string() }) }).collect();
     if stats.is_empty() { return None }
     let base = target.and_then(|t| t.base.as_ref());
     let label = match (&item, base) { (None, _) => "gear".into(), (_, Some(b)) => b.clone(), (Some(i), _) => i.label.to_lowercase() };

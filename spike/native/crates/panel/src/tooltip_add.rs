@@ -251,15 +251,18 @@ impl Panel {
     // ---- the keyboard ----
 
     fn shown_rows(&self) -> Vec<Arc<Row>> { self.tooltip.finder.iter().flat_map(|f| &f.look.sections).flat_map(|s| &s.rows).cloned().collect() }
-    /// Enter adds the marked mod, with its min ready to type.
-    fn enter_mod(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+    /// Enter adds the marked mod, with its number ready to type.
+    pub(crate) fn enter_mod(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.tablet_tip().is_some() { if let Some(at) = self.tooltip.finder.as_ref().and_then(|f| f.sel) { self.enter_tablet(at, w, cx) } return }
         let Some(row) = self.tooltip.finder.as_ref().filter(|f| f.ask.cat != Cat::Own).and_then(|f| f.sel).and_then(|s| self.shown_rows().get(s).cloned()) else { return };
         let Some(at) = self.press_mod(&row, false, cx) else { return };
         self.shut_pop(w, cx);
         if self.preset().filters.added_mods.get(at).is_some_and(|m| m.stat_ref.contains('#')) {
-            let min = self.number_box(NumberBox::Add(AddBox::Min(at)), "min", w, cx);
-            w.focus(&min.focus_handle(cx), cx);
+            // Where less is better its number is the most it may be.
+            let low = self.added_reach(at).is_some_and(|r| r.is_low());
+            let (of, hint) = if low { (AddBox::Max(at), "max") } else { (AddBox::Min(at), "min") };
+            let field = self.number_box(NumberBox::Add(of), hint, w, cx);
+            w.focus(&field.focus_handle(cx), cx);
             self.tooltip.pop = Some(Pop::Number(LineId::Added(at)));
         }
     }
@@ -600,10 +603,13 @@ impl Panel {
         let own = list.row_of(&m.stat_ref, m.kind, self.kit.add_index(self.is_map()));
         // One nobody knows the rolls of goes around what is typed.
         let range = own.and_then(|r| r.range).or_else(|| self.row_range(&m.stat_ref)).or_else(|| m.min.or(m.max).map(|v| (v, v)))?;
-        Some(woke_price::look::reach::Reach::new(Some(range), range.0, own.map_or(vec![], |r| r.tiers.clone()), [m.min, m.max], range.0.fract() != 0. || range.1.fract() != 0., woke_price::look::reach::Goes::Up))
+        // "30% reduced" is -30 here: where less is better that is its best, and its tiers ask for no more than.
+        let less = range.1 <= 0. && self.data.stat_by_ref(&m.stat_ref).is_some_and(|s| s.stats().iter().any(|s| s.ref_ == m.stat_ref && s.better == woke_core::data::StatBetter::NegativeRoll));
+        let goes = if less { woke_price::look::reach::Goes::Down } else { woke_price::look::reach::Goes::Up };
+        Some(woke_price::look::reach::Reach::new(Some(range), range.0, own.map_or(vec![], |r| r.tiers.clone()), [m.min, m.max], range.0.fract() != 0. || range.1.fract() != 0., goes))
     }
     /// What the item's own line of this stat rolls, for its copy in a group.
-    fn row_range(&self, stat: &str) -> Option<(f64, f64)> { self.stats().iter().map(|s| s.head()).find(|f| f.stat_ref == stat)?.roll.as_ref()?.bounds.map(|b| (b.min, b.max)).filter(|b| b.1 < 1e9) }
+    fn row_range(&self, stat: &str) -> Option<(f64, f64)> { self.stats().iter().map(|s| s.head()).find(|f| f.stat_ref == stat)?.roll.as_ref().and_then(|r| r.bounds.map(|b| if r.trade_invert { (-b.max, -b.min) } else { (b.min, b.max) })).filter(|b| b.1 < 1e9) }
     pub(crate) fn group_reach(&self, group: u32) -> Option<woke_price::look::reach::Reach> {
         let f = &self.preset().filters;
         let g = f.added_groups.iter().find(|g| g.id == group && g.kind == AddedGroupType::Count)?;

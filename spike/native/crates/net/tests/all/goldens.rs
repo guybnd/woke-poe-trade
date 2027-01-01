@@ -584,6 +584,12 @@ fn compare(game: Game, name: &str) {
             let (all, filters) = rest.split_once(". ").expect("what it filters");
             *t = format!("{now} {filters}\n[[Click]] {all}").into();
         }
+        // Your own "12% reduced" is -12 beside the listings' -12; today's app said 12.
+        for (i, m) in case["i"]["mods"].as_array().into_iter().flatten().filter(|m| m["disabled"] != true && m["notGroup"] != true).enumerate().filter(|_| f == "added") {
+            let own = case["i"]["rows"].as_array().into_iter().flatten().any(|r| r["statRef"] == m["statRef"] && r["roll"]["isNegated"] == true);
+            let below = want["values"].as_array().into_iter().flatten().any(|v| v[i].as_f64().is_some_and(|v| v < 0.));
+            if own && below && let Some(n) = want["columns"][i]["yours"].as_f64() { want["columns"][i]["yours"] = (-n).into() }
+        }
         if f == "book" {
             parts = book(&case["i"], &want, poe2);
         } else {
