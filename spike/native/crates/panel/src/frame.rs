@@ -359,7 +359,7 @@ fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, gear: boo
         .child(step("size-bigger", '\u{2b}', "Bigger", 1., cx));
     let style = tooltip.map(|now| {
         let one = |to: bool, id: &'static str, name: &'static str, cx: &mut Context<T>| on_off(id, name, now == to).on_click(cx.listener(move |this, _, _, cx| { this.wear(to, cx); cx.notify() }));
-        setting("style", Sign::Of('\u{f553}'), "Style", "In-Game: the check looks like the item's own tooltip", parts([one(true, "style-tooltip", "In-Game", cx), one(false, "style-list", "Classic", cx)]))
+        setting("style", Sign::Of('\u{f553}'), "Style", "In Game: looks like the item's tooltip", parts([one(true, "style-tooltip", "In Game", cx), one(false, "style-list", "Classic", cx)]))
     });
     // Switched off for all of Woke, or in Windows, nothing moves here either.
     let nowhere = cx.reduce_motion();
@@ -368,7 +368,7 @@ fn look_menu<T: Framed>(f: &Frame, tooltip: Option<bool>, moves: bool, gear: boo
     let more_there = animated.is_some() || !more.is_empty();
     let body = div().w(px(400.)).num(px(12.5)).line_height(relative(1.3)).children(tabs).child(div().px(px(12.)).pt(px(6.)).pb(px(8.)).flex().flex_col()
         .children(style)
-        .child(setting("frame", Sign::Of('\u{f2d0}'), "Frame", "The frame and colors of every window", frames))
+        .child(setting("frame", Sign::Of('\u{f2d0}'), "Frame", "The frame and colours of every window", frames))
         .child(setting("size", Sign::Of('\u{f00e}'), "Size Scaling", "Sizes this window, map check and Settings. UI size in the toolbar menu or Settings sizes all panels.", sizes))
         .when(more_there, |d| d.child(line())).children(more).children(animated));
     Some(popup(f, "look-menu", at, gpui::Anchor::TopRight, body, cx))

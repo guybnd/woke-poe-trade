@@ -571,7 +571,14 @@ impl Render for SettingsWindow {
             let blocks = self.blocks(&id, &docs);
             let about: SharedString = blocks.iter().filter(|b| b.title.is_empty()).map(|b| b.what.about()).find(|t| !t.is_empty()).cloned().unwrap_or_default();
             if let Some(p) = self.info(&id) { main.push(self.heading(p, &about).into_any_element()) }
-            let all: Vec<Piece> = blocks.into_iter().flat_map(|b| self.draw(b, &docs, w, cx)).collect();
+            let mut all: Vec<Piece> = vec![];
+            for b in blocks {
+                let keys = matches!(b.what, What::Keys);
+                let of = self.draw(b, &docs, w, cx);
+                // The hotkeys stand beside the page's last cards, not alone under what is as wide as the page.
+                let at = all.iter().rposition(|p| matches!(p, Piece::Card(..))).filter(|_| keys).map_or(all.len(), |i| i + 1);
+                all.splice(at..at, of);
+            }
             main.push(rows::columns(all).into_any_element())
         } else { main.push(self.results(&typed, &docs, cx).into_any_element()) }
         let report = self.reporting.then(|| self.draw_report(cx));

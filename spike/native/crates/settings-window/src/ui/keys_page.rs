@@ -19,14 +19,32 @@ use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::tip;
 
 /// What it's called on its tool's card: without the tool's name before it.
+/// How a key is called on its card, and its sign. Its whole name is what the search looks through.
+const NAMES: &[(&str, &str, char)] = &[
+    ("Show / hide the overlay", "Show or Hide", '\u{f06e}'), ("Hide all toolkit panels", "Hide All Windows", '\u{f070}'),
+    ("Search items, prices, tools and settings", "Search Everything", '\u{f002}'),
+    ("Price check", "Price Check", '\u{f002}'), ("Price check (closes when the mouse moves away)", "Quick Price Check", '\u{f0e7}'), ("Price check: pin open / unpin", "Pin", '\u{f08d}'),
+    ("Price check: Deselect All", "Deselect All", '\u{f0c8}'), ("Price check: Select Best", "Select Best", '\u{f14a}'),
+    ("Item info", "Item Info", '\u{f05a}'), ("Open item on the wiki", "Open Wiki", '\u{f02d}'), ("Open item on poedb", "Open PoEDB", '\u{f1c0}'), ("Open item on Craft of Exile", "Open Craft of Exile", '\u{f6e3}'), ("Search similar items in stash", "Find in Stash", '\u{f466}'), ("Open bookmarks", "Bookmarks", '\u{f02e}'),
+    ("Campaign: keep the card open", "Keep Guide Open", '\u{f08d}'), ("Campaign: step back", "Step Back", '\u{f060}'), ("Campaign: step done", "Step Done", '\u{f00c}'),
+    ("Run timer: pause / resume", "Pause Timer", '\u{f04c}'), ("Run timer: show / hide splits", "Show Splits", '\u{f0ae}'),
+    ("Check the hovered map", "Check Map", '\u{f279}'), ("Paste the map regex", "Paste Map Regex", '\u{f0ea}'),
+    ("Craft: what each currency can do to the hovered item", "Open Craft", '\u{f6e3}'),
+    ("Essence scan on / off", "Toggle Essence Scan", '\u{f06e}'), ("Read every essence once", "Scan Essences Once", '\u{f030}'),
+    ("Expedition mode on / off", "Toggle Expedition", '\u{f06e}'), ("Read the screen once: rune chart or island", "Scan Expedition", '\u{f030}'), ("Expedition Solver: the rune under the mouse is carried", "Carry Rune", '\u{f466}'), ("Expedition Solver: new run", "New Run", '\u{f2f9}'),
+    ("Lab layout in the overlay", "Lab Layout", '\u{f279}'), ("Lab layout in your browser", "Browser Layout", '\u{f0ac}'),
+    ("Loot filter rule for the hovered item", "Show Item Rule", '\u{f002}'), ("Open the loot filter editor", "Open Editor", '\u{f0b0}'), ("Reload the saved loot filter in game", "Reload Filter", '\u{f2f1}'), ("Loot filter one step stricter", "Stricter", '\u{f062}'), ("Loot filter one step looser", "Looser", '\u{f063}'),
+    ("Net worth: open your Faustus listings", "Faustus Listings", '\u{f54e}'), ("Net worth: show / hide", "Show or Hide", '\u{f06e}'),
+    ("Show / hide the challenge guide", "Show or Hide", '\u{f06e}'), ("Draw the build (or atlas strategy) on the game's tree", "Draw Tree", '\u{f542}'),
+    ("Trade: busy reply", "Busy Reply", '\u{f017}'), ("Trade: next step for the top offer", "Next Step", '\u{f061}'), ("Trade: skip to the next offer", "Skip Offer", '\u{f051}'),
+];
+fn named(k: &Key) -> Option<&'static (&'static str, &'static str, char)> { NAMES.iter().find(|n| n.0 == k.label) }
 fn short(k: &Key) -> String {
-    match k.id.as_str() { "overlay" => return "Show or Hide".into(), _ if k.label.starts_with("Search items, prices") => return "Search Everything".into(), _ => {} }
+    if let Some(n) = named(k) { return n.1.into() }
     let first = |s: &str| s.split(' ').next().unwrap_or("").trim_end_matches('s').to_lowercase();
     match k.label.split_once(": ") { Some((of, rest)) if first(of) == first(&k.group) => woke_base::text::capital(rest), _ => k.label.clone() }
 }
-fn sign_of(k: &Key) -> Option<char> {
-    Some(match k.id.as_str() { "overlay" => '\u{f06e}', "hide-all" => '\u{f070}', "pc" | "pc-locked" => '\u{f002}', "pc-pin" => '\u{f08d}', "pc-no-ticks" => '\u{f0c8}', "pc-best-ticks" => '\u{f14a}', _ => return None })
-}
+fn sign_of(k: &Key) -> Option<char> { named(k).map(|n| n.2) }
 fn tint(ink: Rgba, a: f32) -> Rgba { Rgba { a, ..ink } }
 
 impl SettingsWindow {
@@ -78,7 +96,7 @@ impl SettingsWindow {
     fn key_card(&mut self, name: &str, of: &[&Key], rest: &[&Key], taken: &Taken, see: &See, w: &mut Window, cx: &mut Context<Self>) -> Piece {
         let page = of.iter().chain(rest).find_map(|k| k.page).filter(|_| name != "Clashes").and_then(|p| self.info(p));
         let sign = match page { Some(p) => super::art(&p.icon, 17., false), None => icon(if name == "Clashes" { '\u{f071}' } else { '\u{f2d0}' }, px(12.)).text_color(ACCENT).into_any_element() };
-        let title = rows::card_title(Some(sign), name.to_string()).when_some(page, |d, p| d.child(div().flex_1()).child(icon_button(SharedString::from(format!("open-{}", p.id)), '\u{f013}', format!("Settings of {}", p.name)).on_click(cx.listener(|this, _, _, cx| this.turn_to(&p.id, cx)))));
+        let title = rows::card_title(Some(sign), name.to_string()).when_some(page, |d, p| d.child(div().flex_1()).child(icon_button(SharedString::from(format!("open-{}", p.id)), '\u{f013}', format!("{} Settings", p.name)).on_click(cx.listener(|this, _, _, cx| this.turn_to(&p.id, cx)))));
         let fold = SharedString::from(format!("keys-{name}"));
         let open = self.open.contains(&fold);
         self.signs = of.iter().chain(rest).all(|k| sign_of(k).is_some());
@@ -86,7 +104,7 @@ impl SettingsWindow {
         let tall = 1.6 + shown.len() as f32 + if rest.is_empty() { 0. } else { 1. };
         let rows: Vec<AnyElement> = shown.into_iter().map(|k| self.key_row(k, taken, see, true, w, cx)).collect();
         self.signs = false;
-        let more = (!rest.is_empty()).then(|| self.fold_line(fold, if open { format!("Hide {} without a key", if rest.len() == 1 { "the one" } else { "those" }) } else { format!("{} more without a key", rest.len()) }, open, cx));
+        let more = (!rest.is_empty()).then(|| self.fold_line(fold, if open { "Hide unset hotkeys".into() } else { format!("{} more without a hotkey", rest.len()) }, open, cx));
         Piece::Card(rows::card().child(title).children(rows).children(more).into_any_element(), tall)
     }
     /// A line that shows more, or less.
@@ -98,10 +116,13 @@ impl SettingsWindow {
     /// Those that read the screen, as rows of a page.
     pub(super) fn scan_keys(&self, docs: &Docs) -> Page {
         let see = See { docs, tool: None, poe2: self.poe2 };
-        let rows: Vec<Row> = all_keys(&see, docs.app["stashReader"] == true).into_iter().filter(|k| k.scan).map(|k| Row::key(k.id, k.label, k.at).shown(move |_| if k.off { "Module off.".into() } else { String::new() })).collect();
+        let rows: Vec<Row> = all_keys(&see, docs.app["stashReader"] == true).into_iter().filter(|k| k.scan).map(|k| {
+            let r = Row::key(k.id.clone(), short(&k), k.at.clone());
+            match named(&k) { Some(n) => r.sign(n.2).words(n.0), None => r }.shown(move |_| if k.off { "Module off.".into() } else { String::new() })
+        }).collect();
         let tools: Vec<&str> = Data::of(self.poe2).modules.iter().filter(|m| m.needs.iter().any(|n| n == "ocr")).map(|m| m.name.as_str()).collect();
         let none = format!("Turn on {} above. Keys show here the next time settings opens.", tools.join(" or "));
-        Page::new("").part("Keys", if rows.is_empty() { vec![Row::note("no-keys", "No scan keys yet").shown(move |_| none.clone())] } else { rows })
+        Page::new("").part("Hotkeys", if rows.is_empty() { vec![Row::note("no-keys", "No scan keys yet").shown(move |_| none.clone())] } else { rows }).sign('\u{f11c}')
     }
     /// Those of a page's tools. None: it has none.
     pub(super) fn keys_of(&mut self, page: &str, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Option<Piece> {
@@ -154,7 +175,7 @@ impl SettingsWindow {
             self.open.extend(folds);
         }
         for (name, set, rest) in &mine { out.push(self.key_card(name, set, rest, &taken, &see, w, cx)) }
-        for (key, groups, what) in [("no-key", none, "without a key, in other tools"), ("off-keys", off, "in modules that are off")] {
+        for (key, groups, what) in [("no-key", none, "without a hotkey, in other tools"), ("off-keys", off, "in modules that are off")] {
             let n: usize = groups.iter().map(|g| g.1.len()).sum();
             if n == 0 { continue }
             let open = self.open.contains(key);

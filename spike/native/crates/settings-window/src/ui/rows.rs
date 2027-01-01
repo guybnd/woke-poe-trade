@@ -116,7 +116,7 @@ impl SettingsWindow {
             if p.dress == Dress::Rows {
                 let all = needs_all(p, &see);
                 let signs = self.signs;
-                (self.narrow, self.signs) = (!all, p.rows.iter().any(|r| r.here(&see) && (r.sign.is_some() || r.art.is_some())));
+                (self.narrow, self.signs) = (true, p.rows.iter().any(|r| r.here(&see) && (r.sign.is_some() || r.art.is_some())));
                 let el = card().when(all, |d| d.w_full()).child(self.part(cell, i, p, docs, w, cx)).into_any_element();
                 (self.narrow, self.signs) = (false, signs);
                 let tall = if p.folded { 1. } else { p.rows.iter().filter(|r| r.here(&see)).map(|r| 1. + if r.shown.is_some() { 0.6 } else { 0. } + if let Control::Many { picks, .. } = &r.control { picks(&see).len() as f32 / 4. } else { 0. }).sum() };
@@ -124,6 +124,8 @@ impl SettingsWindow {
                 continue
             }
             let part = self.part(cell, i, p, docs, w, cx);
+            // A table of switches stands in a card of its own.
+            if p.dress == Dress::Close && !p.heads.is_empty() { out.push(Piece::Wide(card().w_full().child(part).into_any_element())); continue }
             if p.dress != Dress::Tools { out.push(Piece::Wide(part.into_any_element())); continue }
             tools = Some(tools.take().unwrap_or_else(|| div().flex().flex_col().flex_none().w_full().max_w(woke_ui::look::wide(TOOLS)).pb(px(6.)).bg(PANEL).border_1().border_color(LINE)).child(part));
         }
@@ -160,7 +162,7 @@ impl SettingsWindow {
         let mut out = div().flex().flex_col().flex_none();
         if p.dress == Dress::Close && !p.heads.is_empty() {
             // Close under the rows before it: it goes on from them.
-            out = out.mt(px(-12.)).child(div().flex().items_center().min_h(woke_ui::look::row_height()).border_b_1().border_color(LINE_SOFT).label(MD).spaced(0.06).text_color(DIM).child(div().relative().flex_1().children(word(|| p.title.clone())).child(p.title.clone()).when_some(self.met(&p.title, true), |d, spot| d.bg(ACCENT_SOFT).child(spot.mark())))
+            out = out.when(self.in_setup, |d| d.mt(px(-12.))).child(div().flex().items_center().min_h(woke_ui::look::row_height()).border_b_1().border_color(LINE_SOFT).label(MD).spaced(0.06).text_color(DIM).child(div().relative().flex_1().children(word(|| p.title.clone())).child(p.title.clone()).when_some(self.met(&p.title, true), |d, spot| d.bg(ACCENT_SOFT).child(spot.mark())))
                 .children(p.heads.iter().map(|h| div().w(woke_ui::look::wide(64.)).child(*h))));
         } else if p.dress == Dress::Close {
             let changed = p.rows.iter().filter_map(|r| Some((r.at()?.clone(), r.changed(&see)?))).collect::<Vec<_>>();
@@ -407,7 +409,7 @@ impl SettingsWindow {
         let right = div().flex().items_center().gap(px(8.)).children(r.before.as_ref().map(|f| f(&see)).filter(|t| !t.is_empty()).map(|t| { div().relative().flex_none().num(MD).text_color(FG).children(word(|| t.clone())).child(t) })).children(status).children(control).children(beside);
         // Beside each other in columns a number box keeps its size, words to type in give way.
         let slim = self.slim && !matches!(r.control, Control::Text { .. });
-        let line = if narrow && !r.wide && !bare {
+        let line = if narrow && !slim && !r.wide && !bare {
             // At the card's edge, or under the name where they don't both fit.
             div().flex().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).w_full().when(!r.label.is_empty() || r.shown.is_some(), |d| d.child(left.flex_none().max_w_full()))
                 .when(!empty || !matches!(r.control, Control::Note), |d| d.child(right.flex_none().max_w_full().ml_auto().flex_wrap().justify_end()))

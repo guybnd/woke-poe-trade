@@ -1,1 +1,1 @@
-- The price check's gear is easier to read: short names, a symbol on every line, stats in the game's colors, and the settings you rarely change folded to one line each. What a setting does shows when you hover it. "Best" has a number you can change, from 1 to 6 mods.
+- Settings are easier to read: short names, a symbol on every line and cards side by side. Hotkeys shows the keys you use first. The price check's gear folds what you rarely change, and "Best" takes 1 to 6 mods.

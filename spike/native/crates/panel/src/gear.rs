@@ -65,10 +65,10 @@ impl Panel {
         let spaced = |name: &'static str, to: bool| -> One { (name, p.tight == to, Pick::Tight(to)) };
         let mut out = vec![];
         if tooltip {
-            out.push(setting("ranges", Sign::Of('\u{f337}'), "Roll Ranges", "What each mod could have rolled, in brackets behind it", self.gear_of("ranges", vec![range("Always", Ranges::Always), range("Selected", Ranges::Ticked), range("Off", Ranges::Off)], cx)));
+            out.push(setting("ranges", Sign::Of('\u{f337}'), "Roll Ranges", "Each mod's lowest and highest roll", self.gear_of("ranges", vec![range("Always", Ranges::Always), range("Selected", Ranges::Ticked), range("Off", Ranges::Off)], cx)));
             out.push(setting("lines", Sign::Of('\u{f7a4}'), "Line Spacing", "", self.gear_of("lines", vec![spaced("Normal", false), spaced("Compact", true)], cx)));
         }
-        out.push(self.gear_turn("outline", Sign::Of('\u{f5cb}'), "Item Highlight", "A gold box around the item you check, in the game", p.outline, Pick::Outline(!p.outline), cx));
+        out.push(self.gear_turn("outline", Sign::Of('\u{f5cb}'), "Item Highlight", "A gold box around the checked item", p.outline, Pick::Outline(!p.outline), cx));
         out.into_iter().map(IntoElement::into_any_element).collect()
     }
     pub(crate) fn gear_menu(&mut self, tab: Tab, cx: &mut Context<Self>) -> Option<Div> {
@@ -82,7 +82,7 @@ impl Panel {
         div().marked(SharedString::from(format!("kind-{}", kind.id()))).flex().items_center().gap(px(5.)).h(px(24.)).pl(px(5.)).pr(px(8.)).border_1().rounded(px(2.)).whitespace_nowrap().cursor_pointer()
             .map(|d| if on { d.border_color(c(0xa9843f)).bg(ca(0xd4a64a, 0.11)).text_color(c(0xf0e6cf)) } else { d.border_dashed().border_color(c(0x5a5044)).text_color(c(0x8a8175)) }).hover(|s| s.text_color(GOLD_HI))
             .child(if on { picture(art, size) } else { woke_ui::widgets::grey_picture(art, size) }).child(name)
-            .tooltip(tip(if on { help.to_string() } else { format!("{help}\nOff: it isn't selected by itself") })).on_click(cx.listener(move |this, _, _, cx| this.set_picks(vec![Pick::Kind(kind, !on)], cx)))
+            .tooltip(tip(if on { help.to_string() } else { format!("{help}\nOff: not auto selected") })).on_click(cx.listener(move |this, _, _, cx| this.set_picks(vec![Pick::Kind(kind, !on)], cx)))
     }
     /// A few settings under one line. Folded it says what they are set to.
     fn gear_fold(&self, fold: Fold, sign: Sign, name: &'static str, now: AnyElement, rows: impl FnOnce(&mut Context<Self>) -> Vec<Stateful<Div>>, cx: &mut Context<Self>) -> Div {
@@ -111,7 +111,7 @@ impl Panel {
         let who = |name: &'static str, to: Seller| -> One { (name, p.seller == to, Pick::Seller(to)) };
         let plain = |words: &'static str| div().child(words).into_any_element();
         let special = format!("{}, {}", match p.fractured { Fractured::Good => "Good", Fractured::Always => "Always", Fractured::Never => "Never" }, if p.like_mine { "Match" } else { "Any" });
-        let when = match (p.search_again, p.rares_at_once) { (false, false) => "On Search or Enter", (true, false) => "Auto", (false, true) => "Instant Rares", (true, true) => "Auto, Instant Rares" };
+        let when = match (p.search_again, p.rares_at_once) { (false, false) => "Manual", (true, false) => "Auto", (false, true) => "Instant Rares", (true, true) => "Auto, Instant Rares" };
         // Those that are switched on, each by its symbol.
         let mut shown: Vec<(Sign, bool)> = vec![(Sign::Of('\u{f007}'), p.seller != Seller::No)];
         if tooltip { shown.push((Sign::Of('\u{f012}'), p.tiers_always)); shown.push((Sign::Art(picture(&coin_art("Divine"), 17.)), p.roll_percent)); if poe2 { shown.push((orb("Iron Rune", '\u{f005}'), p.runes_added)) } }
@@ -120,19 +120,19 @@ impl Panel {
         let shown: Vec<_> = shown.into_iter().filter(|s| s.1).map(|s| s.0.drawn()).collect();
         let count = format!("{} of {all} on", shown.len());
         let display = div().flex().items_center().gap(px(4.)).children(shown).child(count).into_any_element();
-        body.child(setting("start-on", Sign::Of('\u{f14a}'), "Rare Mods", "What is selected when you check a rare\nBest: the most wanted mods, up to your number", self.start_parts("start-on", cx)))
+        body.child(setting("start-on", Sign::Of('\u{f14a}'), "Rare Mods", "Mods selected on a rare\nBest: the most wanted, up to your number", self.start_parts("start-on", cx)))
             .when(p.start == Start::Obvious, |d| d
-                .child(setting("tier", Sign::Of('\u{f012}'), "Minimum Tier", "Mods of a lower tier don't start selected", self.gear_of("tier", vec![tier("T1", 1.), tier("T2", 2.), tier("T3", 3.)], cx)))
+                .child(setting("tier", Sign::Of('\u{f012}'), "Minimum Tier", "T2: only T1 and T2 mods are selected", self.gear_of("tier", vec![tier("T1", 1.), tier("T2", 2.), tier("T3", 3.)], cx)))
                 .child(div().flex().flex_wrap().gap(px(4.)).pt(px(4.)).pb(px(6.)).children(kinds)))
             .child(line())
             .child(setting("range", Sign::Of('\u{f1de}'), "Minimum Roll", "If your roll is 100:\nExact: 100+\n10%: 90+\n20%: 80+\nTier: its tier or better\nNever goes below its tier", self.gear_of("range", vec![range("Exact", 0.), range("10%", 10.), range("20%", 20.), range("Tier", 100.)], cx)))
             .child(setting("currency", Sign::Of('\u{f51e}'), "Currency", "", coins))
             .child(self.gear_turn("merchant-start", Sign::Of('\u{f54e}'), "Merchant Only", "", p.merchant_only, Pick::MerchantOnly(!p.merchant_only), cx).mb(px(4.)))
             .child(self.gear_fold(Fold::Special, Sign::Art(picture("app-icons/fracturing-orb.png", 17.)), "Fractured, Corrupted", div().child(special).into_any_element(), |cx| vec![
-                setting("fractured-start", Sign::Art(picture("app-icons/fracturing-orb.png", 17.)), "Fractured Mods", "Good: only when it's a mod people want on this gear", self.gear_of("fractured-start", vec![fractured("Good", Fractured::Good), fractured("Always", Fractured::Always), fractured("Never", Fractured::Never)], cx)),
-                setting("state", orb("Vaal Orb", '\u{f06a}'), if poe2 { "Corruption, Sanctified" } else { "Corruption" }, if poe2 { "Match hides corrupted and sanctified items, unless yours is one" } else { "Match hides corrupted items, unless yours is corrupted" }, self.gear_of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Match", p.like_mine, Pick::LikeMine(true))], cx)),
+                setting("fractured-start", Sign::Art(picture("app-icons/fracturing-orb.png", 17.)), "Fractured Mods", "Good: only mods people want on this gear", self.gear_of("fractured-start", vec![fractured("Good", Fractured::Good), fractured("Always", Fractured::Always), fractured("Never", Fractured::Never)], cx)),
+                setting("state", orb("Vaal Orb", '\u{f06a}'), "Corruption", if poe2 { "Match hides corrupted items, unless yours is corrupted\nA sanctified item finds only sanctified ones" } else { "Match hides corrupted items, unless yours is corrupted" }, self.gear_of("state", vec![("Any", !p.like_mine, Pick::LikeMine(false)), ("Match", p.like_mine, Pick::LikeMine(true))], cx)),
             ], cx))
-            .child(self.gear_fold(Fold::When, Sign::Of('\u{f0e7}'), "When to Search", plain(when), |cx| vec![
+            .child(self.gear_fold(Fold::When, Sign::Of('\u{f0e7}'), "Search", plain(when), |cx| vec![
                 self.gear_turn("search-again", Sign::Of('\u{f021}'), "Auto Search", "Searches again after each change\nOff: press Search or [[Enter]]", p.search_again, Pick::SearchAgain(!p.search_again), cx),
                 self.gear_turn("rares-at-once", Sign::Of('\u{f0e7}'), "Instant Rare Search", "A rare searches as soon as you check it", p.rares_at_once, Pick::RaresAtOnce(!p.rares_at_once), cx),
             ], cx))
@@ -140,7 +140,7 @@ impl Panel {
                 let mut rows = vec![setting("seller", Sign::Of('\u{f007}'), "Seller Name", "", self.gear_of("seller", vec![who("Off", Seller::No), who("Account", Seller::Account), who("Character", Seller::Character)], cx))];
                 if tooltip {
                     rows.push(self.gear_turn("show-tiers", Sign::Of('\u{f012}'), "Mod Tiers", "Shown beside each mod\nOff: only while you hold [[Alt]]", p.tiers_always, Pick::TiersAlways(!p.tiers_always), cx));
-                    rows.push(self.gear_turn("roll-percent", Sign::Art(picture(&coin_art("Divine"), 17.)), "Roll Quality", "How close the rolls behind DPS and defences are to perfect", p.roll_percent, Pick::RollPercent(!p.roll_percent), cx));
+                    rows.push(self.gear_turn("roll-percent", Sign::Art(picture(&coin_art("Divine"), 17.)), "Roll Quality", "How good the DPS and defence rolls are\n100%: perfect roll", p.roll_percent, Pick::RollPercent(!p.roll_percent), cx));
                     if poe2 { rows.push(setting("runes-added", orb("Iron Rune", '\u{f005}'), "Rune Preview", "Shows DPS and defences with iron runes in the sockets", switch("runes-added", p.runes_added).debug_selector(|| "runes-added".into())).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.show_or_not(super::runes_in::Shown::Runes, !p.runes_added, cx)))) }
                 }
                 rows.push(self.gear_turn("travel-shuts", Sign::Of('\u{f015}'), "Close on Travel", "Closes the price check when you travel to a hideout", p.travel_shuts, Pick::TravelShuts(!p.travel_shuts), cx));

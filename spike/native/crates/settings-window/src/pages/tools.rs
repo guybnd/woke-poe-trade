@@ -63,7 +63,7 @@ fn left_out(at: Place, all: Vec<String>) -> Place {
         write.write(v, json!(gone), x)
     })
 }
-fn title() -> Row { Row::text("title", "Name of its window", tool("wmTitle"), "") }
+fn title() -> Row { Row::text("title", "Window Title", tool("wmTitle"), "").sign('\u{f031}').words("name of its window") }
 const ANY: (f64, f64) = (0., f64::MAX);
 const OVER_NONE: (f64, f64) = (f64::MIN_POSITIVE, f64::MAX);
 
@@ -71,19 +71,19 @@ pub fn pob_builds(poe2: bool) -> Page {
     let signed_in = |see: &See| see.on(&fact("signedIn"));
     let mut rows = vec![
         title(),
-        Row::folder("folder", "Builds folder", by_game("buildsDir"), "Documents\\Path of Building\\Builds", "The usual one"),
-        Row::file("exe", "Path of Building", by_game("pobExe"), &["exe"], "C:\\…\\Path of Building.exe", "The one installed on this PC").hint("\"Open in PoB\" starts this program on the build. Leave it empty to use the Path of Building installed on this PC."),
+        Row::folder("folder", "Builds Folder", by_game("buildsDir"), "Documents\\Path of Building\\Builds", "The usual one").sign('\u{f07c}'),
+        Row::file("exe", "Path of Building", by_game("pobExe"), &["exe"], "C:\\…\\Path of Building.exe", "The one installed on this PC").sign('\u{f542}').hint("What \"Open in PoB\" opens. Empty: the one installed on this PC."),
     ];
     if !poe2 {
         rows.extend([
-            Row::switch("icon", "Dock icon click draws on the passive tree", tool("treeOnIconClick"), true).hint("With the tree open in game, a click on the build's dock icon draws the build over it.\n- A second click hides it.\n- Anywhere else the click opens this window as before.\n- Its [[Right-click]] menu and hover card have the same option."),
-            Row::switch("refunds", "Mark nodes to refund on the passive tree", tool("treeRefunds"), true).hint("The build drawing marks in red the nodes you've taken that this tree doesn't have.\n- Only nodes on screen and joined to your taken ones are checked.\n- Masteries and the ascendancy aren't."),
+            Row::switch("icon", "Draw Tree on Click", tool("treeOnIconClick"), true).sign('\u{f2d0}').words("dock icon draws tree dock icon click draws on the passive tree").hint("With the tree open in game, a click on the build's dock icon draws the build over it.\n- A second click hides it.\n- Anywhere else the click opens this window as before.\n- Its [[Right-click]] menu and hover card have the same option."),
+            Row::switch("refunds", "Mark Refund Nodes", tool("treeRefunds"), true).sign('\u{f0e2}').words("mark nodes to refund on the passive tree").hint("The build drawing marks in red the nodes you've taken that this tree doesn't have.\n- Only nodes on screen and joined to your taken ones are checked.\n- Masteries and the ascendancy aren't."),
         ]);
     }
     rows.extend([
-        Row::switch("marks", "Mark gems against your character", tool("characterGemMarks"), false).hint("In the build window, beside each gem:\n- Your level/quality in amber where yours is lower.\n- **none** where you don't socket it.\n- Hover a gem for your numbers. Also on the Links heading.").when(signed_in),
-        Row::switch("read", "Read your character on area changes", tool("characterAutoRead"), false).hint("For the build window's **Character** tab, which compares the character you play with a build.\n- At most every 5 minutes.\n- Off, it's read only when you press **Read now**.\n- Reading never changes the build.").when(signed_in),
-        Row::switch("live", "Save your character as a PoB build", tool("characterLiveBuild"), true).hint("Each read writes **Live/(character name).xml** to your builds folder, so PoB opens your real gear, gems and tree.\n- The build you picked is never changed.").when(signed_in),
+        Row::switch("marks", "Compare Gems", tool("characterGemMarks"), false).words("mark gems against your character").hint("In the build window, beside each gem:\n- Your level/quality in amber where yours is lower.\n- **none** where you don't socket it.\n- Hover a gem for your numbers. Also on the Links heading.").when(signed_in),
+        Row::switch("read", "Auto Read Character", tool("characterAutoRead"), false).words("read your character on area changes").hint("For the build window's **Character** tab, which compares the character you play with a build.\n- At most every 5 minutes.\n- Off, it's read only when you press **Read now**.\n- Reading never changes the build.").when(signed_in),
+        Row::switch("live", "Save as PoB Build", tool("characterLiveBuild"), true).words("save your character as a pob build").hint("Each read writes **Live/(character name).xml** to your builds folder, so PoB opens your real gear, gems and tree.\n- The build you picked is never changed.").when(signed_in),
     ]);
     Page::new("woke-pob-builds").part("", rows)
 }
@@ -108,33 +108,33 @@ pub fn campaign(poe2: bool) -> Page {
         p["step"] = 0.into();
         if let Some(s) = p["state"].as_object_mut() { s.shift_remove("townTrip"); }
     }));
-    let mut route = vec![Row::switch("start", "League start", league, true).shown(move |_| if poe2 { "Vendor checks, the Act 1 workshop and other extra stops" } else { "Trials, the Den and other extra stops" }.into())];
+    let mut route = vec![Row::switch("start", "League Start", league, true).sign('\u{f024}').shown(move |_| if poe2 { "Vendor checks, the Act 1 workshop and other extra stops" } else { "Trials, the Den and other extra stops" }.into())];
     if !poe2 {
-        route.push(Row::switch("library", "Siosa's library in Act 3", library, true).hint("The stop for gems"));
-        route.push(Row::pick("bandits", "Bandits", bandit, "kill", picks(&[("kill", "Kill all"), ("oak", "Help Oak"), ("kraityn", "Help Kraityn"), ("alira", "Help Alira")])).drop());
+        route.push(Row::switch("library", "Siosa's Library", library, true).sign('\u{f02d}').words("siosa's library in act 3").hint("The stop for gems"));
+        route.push(Row::pick("bandits", "Bandits", bandit, "kill", picks(&[("kill", "Kill all"), ("oak", "Help Oak"), ("kraityn", "Help Kraityn"), ("alira", "Help Alira")])).sign('\u{f0e3}').drop());
     }
-    route.push(Row::buttons("again", "Where you are", vec![button("Restart route", again).sure("Back to step 1?")]).shown(step));
+    route.push(Row::buttons("again", "Current Step", vec![button("Restart route", again).sure("Back to step 1?")]).sign('\u{f3c5}').words("where you are").shown(step));
     let mut card = vec![
-        Row::number("steps", "Steps on the card", tool("cardSteps"), 3., (1., 8.), ""),
-        Row::number("behind", "Finished steps on the card", tool("cardBehind"), 1., (0., 5.), "").hint("Shown faded above the current step, with how long each took. 0 hides them."),
+        Row::number("steps", "Steps Shown", tool("cardSteps"), 3., (1., 8.), "").sign('\u{f0ae}').words("steps on the card"),
+        Row::number("behind", "Finished Steps", tool("cardBehind"), 1., (0., 5.), "").sign('\u{f00c}').words("finished steps shown finished steps on the card").hint("Shown faded above the current step, with how long each took. 0 hides them."),
     ];
-    if !poe2 { card.push(Row::switch("build", "Active build on the card", tool("showBuild"), true).hint("Its tree and main gems, from Path of Building")) }
+    if !poe2 { card.push(Row::switch("build", "Active Build", tool("showBuild"), true).sign('\u{f542}').words("show active build active build on the card").hint("Its tree and main gems, from Path of Building")) }
     let notes = tool("actNotes");
     let acts = if poe2 { 6 } else { 11 };
     let act = |n: i32| if !poe2 && n == 11 { "Epilogue".to_string() } else { format!("Act {n}") };
     Page::new("woke-campaign")
         .part("", vec![title(), follow_char()])
-        .part("Route", route).hint(if poe2 { "Steps move on as you enter each zone." } else { "Steps move on as you enter each zone. Route from exile-leveling (MIT)." })
-        .part("Card", card)
-        .part("On screen while levelling", vec![Row::many("pins", "", tool("pins").or(json!([])), picks(&PINS)).words("pins times level xp")])
+        .part("Route", route).sign('\u{f4d7}').hint(if poe2 { "Steps move on as you enter each zone." } else { "Steps move on as you enter each zone. Route from exile-leveling (MIT)." })
+        .part("Guide Card", card).sign('\u{f2bb}')
+        .part("Levelling Overlay", vec![Row::many("pins", "", tool("pins").or(json!([])), picks(&PINS)).words("pins times level xp")]).sign('\u{f06e}')
         
-        .part("Notes per act", (1..=acts).map(|n| Row::lines(format!("act-{n}"), act(n), notes.at(if poe2 { format!("poe2-{n}") } else { n.to_string() }), "Note for the whole act")).collect())
+        .part("Act Notes", (1..=acts).map(|n| Row::lines(format!("act-{n}"), act(n), notes.at(if poe2 { format!("poe2-{n}") } else { n.to_string() }), "Notes")).collect()).sign('\u{f249}')
         .folded()
-        .part("Notes per zone", vec![Row::list("zones", "", List::new(tool("zoneNotes"), |e| match text(&e["zone"]) { "" => "New note".into(), z => z.into() }, |at| vec![Row::text("zone", "Zone", at.field("zone"), "The Ledge"), Row::lines("text", "Reminder", at.field("text"), "")])
-            .add("Add a zone note", |all, _| json!({ "id": next_id(all), "zone": "", "text": "" })))]).folded()
+        .part("Zone Notes", vec![Row::list("zones", "", List::new(tool("zoneNotes"), |e| match text(&e["zone"]) { "" => "New note".into(), z => z.into() }, |at| vec![Row::text("zone", "Zone", at.field("zone"), "The Ledge"), Row::lines("text", "Reminder", at.field("text"), "")])
+            .add("Add a zone note", |all, _| json!({ "id": next_id(all), "zone": "", "text": "" })))]).sign('\u{f249}').folded()
 }
 /// Campaign's and the run timer's own: each game has one.
-fn follow_char() -> Row { Row::text("char", "Character", or_poe2("charName", "charNamePoe2"), "The one you play").whole().hint("Only follow this character's level-ups. Empty: whoever you played last.") }
+fn follow_char() -> Row { Row::text("char", "Character", or_poe2("charName", "charNamePoe2"), "The one you play").sign('\u{f007}').whole().hint("Only follow this character's level-ups. Empty: whoever you played last.") }
 
 pub fn run_timer(poe2: bool) -> Page {
     let runs = move |see: &See| each(if see.poe2 { &see.tool()["poe2"]["history"] } else { &see.tool()["history"] }).count();
@@ -145,9 +145,9 @@ pub fn run_timer(poe2: bool) -> Page {
     Page::new("woke-run-timer").part("", vec![
         title(),
         follow_char(),
-        Row::switch("start", "Start a run by itself", tool("autoStart"), true).shown(move |_| format!("When a character enters {}", if poe2 { "The Riverbank" } else { "The Twilight Strand" })),
-        Row::switch("sub", if poe2 { "Sub-splits for each act's last boss" } else { "Sub-splits for key bosses" }, tool("subSplits"), true).shown(move |_| if poe2 { "Count Geonor, Jamanra, Doryani…: timed when you enter their area" } else { "Brutus, Merveil, Dominus, Kitava…: timed when they first speak, or when you enter their area" }.into()),
-        Row::buttons("clear", "Saved runs", vec![button("Clear past runs", clear).sure("Delete every saved run, your best too?").off(move |see| runs(see) == 0)]).shown(move |see| match runs(see) { 0 => "None yet".into(), 1 => "1 run".into(), n => format!("{n} runs") }),
+        Row::switch("start", "Auto Start", tool("autoStart"), true).sign('\u{f0e7}').words("start a run by itself").shown(move |_| format!("When a character enters {}", if poe2 { "The Riverbank" } else { "The Twilight Strand" })),
+        Row::switch("sub", "Boss Splits", tool("subSplits"), true).sign('\u{f0ae}').words("sub-splits for key bosses each act's last boss").shown(move |_| if poe2 { "Count Geonor, Jamanra, Doryani…: timed when you enter their area" } else { "Brutus, Merveil, Dominus, Kitava…: timed when they first speak, or when you enter their area" }.into()),
+        Row::buttons("clear", "Saved Runs", vec![button("Clear past runs", clear).sure("Delete every saved run, your best too?").off(move |see| runs(see) == 0)]).sign('\u{f1da}').shown(move |see| match runs(see) { 0 => "None yet".into(), 1 => "1 run".into(), n => format!("{n} runs") }),
     ]).hint(if poe2 {
         "A run splits as you enter each act and ends at The Ziggurat Refuge. PoE 1 and PoE 2 runs are kept apart.\nStart, pause or end it with the buttons at the top of the Run timer window."
     } else {
@@ -159,26 +159,26 @@ pub fn lab(_: bool) -> Page {
     const URLS: [(&str, &str, &str); 4] = [("normal", "Normal", "https://www.poelab.com/gtgax"), ("cruel", "Cruel", "https://www.poelab.com/r8aws"), ("merciless", "Merciless", "https://www.poelab.com/riikv"), ("uber", "Uber", "https://www.poelab.com/wfbra")];
     Page::new("woke-lab")
         .part("", vec![
-            Row::pick("which", "Usual difficulty", tool("defaultDifficulty"), "uber", Rc::new(|_: &See| URLS.iter().map(|u| (u.0.into(), u.1.into())).collect())),
-            Row::switch("auto", "Load the layout at Aspirants' Plaza", tool("autoOpen"), true).hint("Into the lab icon as you enter: the usual difficulty first, then the real one from the first room."),
-            Row::lines("notes", "Lab notes", tool("notes"), "Gems you're after, trial status, tips…"),
+            Row::pick("which", "Default Difficulty", tool("defaultDifficulty"), "uber", Rc::new(|_: &See| URLS.iter().map(|u| (u.0.into(), u.1.into())).collect())).words("usual difficulty").sign('\u{f091}'),
+            Row::switch("auto", "Auto Load Layout", tool("autoOpen"), true).sign('\u{f0e7}').words("load the layout at aspirants' plaza").hint("Into the lab icon as you enter: the usual difficulty first, then the real one from the first room."),
+            Row::lines("notes", "Lab Notes", tool("notes"), "Gems you're after, trial status, tips…").sign('\u{f249}'),
         ])
-        .part("Layout pages", URLS.iter().map(|u| Row::text(format!("url-{}", u.0), u.1, tool("urls").at(u.0), u.2).whole()).collect()).hint("Leave empty to use poelab.com's daily pages.")
+        .part("Layout Pages", URLS.iter().map(|u| Row::text(format!("url-{}", u.0), u.1, tool("urls").at(u.0), u.2).whole()).collect()).sign('\u{f0ac}').hint("Leave empty to use poelab.com's daily pages.")
 }
 pub fn lab_gems(_: bool) -> Page {
     Page::new("woke-lab-gems").part("", vec![
-        Row::pick("top", "Gems shown per colour", tool("topN"), 5, numbers(&[(3, "Top 3"), (5, "Top 5"), (8, "Top 8")])),
-        Row::pick("lab", "Runner: lab", tool("runnerLab"), "merciless", picks(&[("merciless", "Merciless (free entry)"), ("eternal", "Eternal (Offering)")])).hint("The lab you run. The Runner chip in the panel turns these on."),
-        Row::number("cost", "Runner: gem cost", tool("runnerGemCost"), 1., ANY, "c").hint("What the gem you put in the font costs, in chaos."),
-        Row::number("minutes", "Runner: minutes per run", tool("runnerMinutes"), 6., ANY, "min"),
+        Row::pick("top", "Gems per Colour", tool("topN"), 5, numbers(&[(3, "Top 3"), (5, "Top 5"), (8, "Top 8")])).sign('\u{f3a5}').words("gems shown per colour"),
+        Row::pick("lab", "Runner: Lab", tool("runnerLab"), "merciless", picks(&[("merciless", "Merciless"), ("eternal", "Eternal")])).sign('\u{f554}').hint("Merciless: free entry. Eternal: takes an Offering. Used with the panel's Runner chip."),
+        Row::number("cost", "Runner: Gem Cost", tool("runnerGemCost"), 1., ANY, "c").sign('\u{f51e}').hint("What the gem you put in the font costs, in chaos."),
+        Row::number("minutes", "Runner: Minutes per Run", tool("runnerMinutes"), 6., ANY, "min").sign('\u{f2f2}'),
     ])
 }
 pub fn challenges(_: bool) -> Page {
     Page::new("woke-challenges").ask("stash-auth-status", json!({})).part("", vec![
-        super::general::account_name("Name#1234").hint("No login needed, but your profile has to be public for progress to sync. Manual ticks work without it.")
+        super::general::account_name("Name#1234").hint("Progress syncs from your public profile. No login needed.")
             .shown(|see| if text(&see.all()["accountName"]).trim().is_empty() && super::general::signed_name(see.facts()).is_empty() { "Set it to sync progress from your profile".into() } else { String::new() }),
-        Row::switch("dock", "Show an icon in the dock", tool("dockIcon"), false).hint("With your count and the next challenges."),
-        Row::text("url", "Guide page", tool("url"), "https://craniumviolence.github.io/").wide().whole(),
+        Row::switch("dock", "Dock Icon", tool("dockIcon"), false).sign('\u{f2d0}').words("show an icon in the dock").hint("With your count and the next challenges."),
+        Row::text("url", "Guide Page", tool("url"), "https://craniumviolence.github.io/").sign('\u{f0ac}').wide().whole(),
     ])
 }
 
@@ -192,27 +192,27 @@ pub fn sessions(_: bool) -> Page {
     });
     let fields = tool("glanceFields").or(json!(["map", "time", "maps", "profit", "last"]));
     let (after, bar) = (|see: &See| see.tool()["afterMap"] != false, |see: &See| see.tool()["glance"] != false);
-    Page::new("woke-session-analytics").part("After a map", vec![
-        Row::switch("after", "Summary after each map", tool("afterMap"), true).hint("When you leave a map: its time against your usual, deaths and what you met.\n- [[Click]] to dismiss\n- [[Drag]] to move, or its corner to resize"),
-        Row::pick("after-stays", "It stays", tool("chipSeconds"), 8, numbers(&[(5, "5 s"), (8, "8 s"), (15, "15 s"), (30, "30 s"), (0, "Until the next map")])).when(after),
-    ]).part("During a map", vec![
-        Row::switch("bar", "Progress bar", tool("glance"), true).hint("A thin line over the game: the map you're in, its time so far, and this session.\n- [[Drag]] to move, with the overlay open"),
-        Row::pick("bar-shows", "Bar shows", tool("glanceShow"), "map", picks(&[("map", "In maps"), ("run", "While a run goes"), ("game", "All the time in game")])).when(bar).hint("**While a run goes**: also between maps, while a strategy run of Net worth goes.\n**All the time in game**: also between maps, as long as a session goes on."),
-        Row::many("bar-fields", "On the bar", fields, picks(&[("map", "Map and tier"), ("time", "Map time"), ("deaths", "Deaths"), ("mechanics", "Mechanics"), ("maps", "Maps"), ("profit", "Profit"), ("perHour", "Per hour"), ("total", "Total time"), ("avg", "Average map"), ("last", "Last map")])).when(bar)
+    Page::new("woke-session-analytics").part("After a Map", vec![
+        Row::switch("after", "Map Summary", tool("afterMap"), true).sign('\u{f15c}').words("summary after each map").hint("When you leave a map: its time against your usual, deaths and what you met.\n- [[Click]] to dismiss\n- [[Drag]] to move, or its corner to resize"),
+        Row::pick("after-stays", "Summary Duration", tool("chipSeconds"), 8, numbers(&[(5, "5 s"), (8, "8 s"), (15, "15 s"), (30, "30 s"), (0, "Next Map")])).sign('\u{f2f2}').words("it stays until the next map").when(after).hint("**Next Map**: until you enter another map."),
+    ]).sign('\u{f024}').part("During a Map", vec![
+        Row::switch("bar", "Progress Bar", tool("glance"), true).sign('\u{f828}').hint("A thin line over the game: the map you're in, its time so far, and this session.\n- [[Drag]] to move, with the overlay open"),
+        Row::pick("bar-shows", "Bar Visibility", tool("glanceShow"), "map", picks(&[("map", "Maps"), ("run", "Runs"), ("game", "Always")])).sign('\u{f06e}').words("show bar bar shows").when(bar).hint("- **Maps**: only in a map.\n- **Runs**: also between the maps of a Net worth strategy run.\n- **Always**: also between maps, for the whole session."),
+        Row::many("bar-fields", "Bar Contents", fields, picks(&[("map", "Map and tier"), ("time", "Map time"), ("deaths", "Deaths"), ("mechanics", "Mechanics"), ("maps", "Maps"), ("profit", "Profit"), ("perHour", "Per hour"), ("total", "Total time"), ("avg", "Average map"), ("last", "Last map")])).words("on the bar").sign('\u{f0ae}').when(bar)
             .hint("**Map time** turns amber once past your usual time for it.\n**Deaths** and **Mechanics** come up once there are any.\n**Maps** to **Average map** are the strategy run's, or this session's with no run going.\n**Last map** shows between maps."),
-    ]).part("Maps", vec![
-        Row::lines("skip", "Not counted as maps", areas, "One area per line").back(|see| !see.tool()["skipAreas"].is_null())
+    ]).sign('\u{f279}').part("Maps", vec![
+        Row::lines("skip", "Excluded Areas", areas, "One area per line").words("not counted as maps").back(|see| !see.tool()["skipAreas"].is_null())
         .hint("One area per line, by the name the game shows when you enter it.\nFrom now on, left out of the session's maps, map and hideout time, averages and the strip."),
-    ])
+    ]).sign('\u{f5a0}')
 }
 pub fn stacked_decks(_: bool) -> Page {
     Page::new("woke-stacked-decks").part("", vec![
-        Row::number("hit", "Big hit at", tool("hitDiv"), 1., OVER_NONE, "div").hint("A card worth this many divines or more is a big hit."),
-        Row::switch("popup", "Popup on a big hit", tool("hitPopup"), true).hint("Shows the card, its value, which deck it was and the session's result for a few seconds."),
-        Row::switch("sound", "Sound on a big hit", tool("hitSound"), false).hint("A short chime."),
-        Row::number("under", "Hide cards under", tool("cheapUnder"), 2., ANY, "c").hint("Cards worth less than this fold into one line under the card list. 0 lists every card."),
-        Row::switch("count", "Count them in Got and Result", tool("countCheap"), true).hint("Off: Got, Result and the chart only count cards worth the amount above or more, as if you never sold the cheap ones."),
-        Row::buttons("weights", "Card weights from the community's Prohibited Library, with thanks", vec![button("See them", Do::Link("https://docs.google.com/spreadsheets/d/1PmGES_e1on6K7O5ghHuoorEjruAVb7dQ5m7PGrW7t80".into()))]),
+        Row::number("hit", "Big Hit Value", tool("hitDiv"), 1., OVER_NONE, "div").words("big hit at").sign('\u{f51e}').hint("A card worth this many divines or more is a big hit."),
+        Row::switch("popup", "Big Hit Popup", tool("hitPopup"), true).sign('\u{f27a}').words("popup on a big hit").hint("Shows the card, its value, which deck it was and the session's result for a few seconds."),
+        Row::switch("sound", "Big Hit Sound", tool("hitSound"), false).sign('\u{f028}').words("sound on a big hit").hint("A short chime."),
+        Row::number("under", "Hide Below", tool("cheapUnder"), 2., ANY, "c").sign('\u{f070}').words("hide cards under").hint("Cards worth less than this fold into one line under the card list. 0 lists every card."),
+        Row::switch("count", "Count Cheap Cards", tool("countCheap"), true).sign('\u{f1ec}').words("count them in got and result").hint("Off: Got, Result and the chart only count cards worth the amount above or more, as if you never sold the cheap ones."),
+        Row::buttons("weights", "Prohibited Library", vec![button("See them", Do::Link("https://docs.google.com/spreadsheets/d/1PmGES_e1on6K7O5ghHuoorEjruAVb7dQ5m7PGrW7t80".into()))]).sign('\u{f02d}').words("card weights from the community's prohibited library, with thanks"),
     ]).hint("A session starts with the first card and ends after 15 minutes without one. You can start a new one from the icon.\nThe price check of a Stacked Deck says whether to open or sell them.")
 }
 
@@ -226,7 +226,7 @@ fn dead_ratings(tool: &Value, facts: &Value) -> Vec<String> {
     ratings.into_iter().flat_map(|r| r.keys()).filter(|m| each(gone).any(|g| g == m.as_str())).cloned().collect()
 }
 pub fn map_mods(poe2: bool) -> Page {
-    let page = Page::new("woke-map-mods").part("", vec![Row::switch("strip", "Verdict strip on price check and item info", tool("stripOnPriceCheck"), true)]);
+    let page = Page::new("woke-map-mods").part("", vec![Row::switch("strip", "Verdict Strip", tool("stripOnPriceCheck"), true).sign('\u{f06e}').words("verdict strip on price check and item info").hint("Shown on the price check and Item Info.")]);
     if poe2 { return page }
     let names: woke_options::Picks = Rc::new(|see: &See| each(&see.tool()["profiles"]).map(|p| (p["id"].clone(), match text(&p["name"]) { "" => "Unnamed".to_string(), n => n.into() }.into())).collect());
     let name = by(Doc::Tool, |v, _| profile(v).map_or(Value::Null, |i| v["profiles"][i]["name"].clone()), |v, n, _| if let Some(i) = profile(v) { v["profiles"][i]["name"] = if n.is_null() { "".into() } else { n } });
@@ -250,20 +250,20 @@ pub fn map_mods(poe2: bool) -> Page {
         if let Some(r) = profile(v).and_then(|i| v["profiles"][i]["ratings"].as_object_mut()) { r.retain(|m, _| !dead.contains(m)) }
     }));
     page.ask(crate::feature::MAP_MODS_GONE, Value::Null).part("Profiles", vec![
-        Row::pick("profile", "Profile in use", tool("activeProfile"), 1, names).drop().no_reset(),
-        Row::text("name", "Its name", name, "Profile name"),
+        Row::pick("profile", "Active Profile", tool("activeProfile"), 1, names).words("profile in use").drop().no_reset(),
+        Row::text("name", "Profile Name", name, "Profile name").words("its name"),
         Row::buttons("profiles", "", vec![
             button("New", add(|_, id| json!({ "id": id, "name": format!("Build {id}"), "ratings": {}, "mins": {}, "highlight": "good" }))).sign('\u{f067}'),
             button("Copy", add(|was, id| { let mut p = was.clone(); p["id"] = id.into(); p["name"] = format!("{} copy", text(&was["name"])).into(); for k in ["ratings", "heistRatings", "chartRatings", "tabSearch", "mins"] { if p[k].is_null() { p[k] = json!({}) } } p })).sign('\u{f0c5}'),
             button("Remove", gone).sure("Remove this profile, with its ratings?").when(|see| each(&see.tool()["profiles"]).count() > 1),
         ]),
-        Row::buttons("gone", "Ratings of the past", vec![button("Remove them", clean)]).when(|see| !dead_ratings(see.tool(), see.facts()).is_empty()).shown(|see| {
+        Row::buttons("gone", "Removed Mods", vec![button("Remove them", clean)]).words("ratings of the past").when(|see| !dead_ratings(see.tool(), see.facts()).is_empty()).shown(|see| {
             let dead = dead_ratings(see.tool(), see.facts());
             let one = dead.len() == 1;
             format!("{} rated {} in the game any more, so {} can't match a map:\n{}", dead.len(), if one { "mod isn't" } else { "mods aren't" }, if one { "it" } else { "they" }, dead.join("\n"))
         }),
-    ]).hint("Rate mods and set rewards in the Map mods window. Maps, heist and charts each keep their own picks.")
-    .part("Juice weights", WEIGHTS.iter().map(|(k, name, first)| Row::slider(format!("weight-{k}"), *name, tool("weights").at(*k), *first, (0., 2., 0.1), "")).collect()).hint("0 leaves the stat out of the juice score.")
+    ]).sign('\u{f007}').hint("Rate mods and set rewards in the Map mods window. Maps, heist and charts each keep their own picks.")
+    .part("Juice Weights", WEIGHTS.iter().map(|(k, name, first)| Row::slider(format!("weight-{k}"), *name, tool("weights").at(*k), *first, (0., 2., 0.1), "")).collect()).sign('\u{f24e}').hint("0 leaves the stat out of the juice score.")
 }
 
 pub fn essence_scan(_: bool) -> Page {
@@ -272,14 +272,14 @@ pub fn essence_scan(_: bool) -> Page {
     let set = |all: Vec<String>| Do::Change(Doc::Tool, Rc::new(move |v: &mut Value, _: &Around| v["flagTypes"] = json!(all)));
     Page::new("woke-essence-scan")
         .part("", vec![
-            Row::switch("auto", "Start in maps", tool("autoInMaps"), false).hint("Scans by itself in every map, and stops in town and hideout. Uses about 40 MB more memory while in maps."),
-            Row::switch("icon", "In maps, show the dock icon while the scan is off", tool("iconWhenOff"), true).hint("Click it to start."),
-            Row::number("value", "Also highlight a monolith worth at least", tool("valueAlertChaos"), 50., ANY, "c").hint("0: never by its value."),
-        ]).hint("Reads the essence monolith under your mouse and prices it from poe.ninja.\n- **Corrupt**: it holds an essence ticked here. Misery, Envy, Dread and Scorn can become Horror, Hysteria, Insanity or Delirium.\n- The number under it is the best case after corrupting, minus a Vaal Orb, not an average.\n- It only reads the screen. You use the Remnant yourself.")
-        .part("Corrupt when the monolith holds any of these", vec![
+            Row::switch("auto", "Auto Start", tool("autoInMaps"), false).words("auto start in maps").sign('\u{f0e7}').hint("Scans by itself in every map, and stops in town and hideout. Uses about 40 MB more memory while in maps."),
+            Row::switch("icon", "Icon While Off", tool("iconWhenOff"), true).sign('\u{f06e}').words("in maps, show the dock icon while the scan is off").hint("Click it to start."),
+            Row::number("value", "Minimum Value", tool("valueAlertChaos"), 50., ANY, "c").sign('\u{f51e}').words("highlight value also highlight a monolith worth at least").hint("0: never by its value."),
+        ]).hint("Prices the essence monolith under your mouse.\n- **Corrupt**: it holds an essence selected below.\n- Number below: the best case after a Vaal Orb.")
+        .part("Essences to Corrupt", vec![
             Row::many("types", "", flags(), Rc::new(move |_: &See| d.types.iter().map(|t| (t.as_str().into(), t.as_str().into())).collect())).first(json!(d.meds)),
             Row::buttons("sets", "", vec![button("MEDS only", set(d.meds.clone())), button("None", set(vec![]))]),
-        ])
+        ]).sign('\u{f0c3}')
 }
 pub fn runeshape(_: bool) -> Page {
     let mut runes: Vec<_> = Data::of(true).runes.iter().collect();
@@ -292,13 +292,13 @@ pub fn runeshape(_: bool) -> Page {
     let named = |id: &str| Data::of(true).runes.iter().find(|r| r.id == id).map_or(id.to_string(), |r| r.name.clone());
     Page::new("woke-runeshape-scan")
         .part("", vec![
-            Row::switch("prices", "Price each Combinations reward", tool("showPrices"), true).hint("From poe.ninja."),
-            Row::switch("rumours", "Rate Island Rumours", tool("showRumours"), true).hint("Beside the Uncharted Waters panel."),
-            Row::switch("essences", "Price essences", tool("showEssences"), true).hint("Read once on a monster's label: what each essence sells for, and whether a Vaal Orb pays on average. The odds are players' counts.\nOn Essence Dowsing and Crystalline Patterns: what each option's essences sell for."),
+            Row::switch("prices", "Combination Prices", tool("showPrices"), true).sign('\u{f51e}').words("price each combinations reward").hint("From poe.ninja."),
+            Row::switch("rumours", "Island Rumours", tool("showRumours"), true).sign('\u{f5a0}').words("rate island rumours").hint("Beside the Uncharted Waters panel."),
+            Row::switch("essences", "Essence Prices", tool("showEssences"), true).sign('\u{f0c3}').words("price essences").hint("Read once on a monster's label: what each essence sells for, and whether a Vaal Orb pays on average. The odds are players' counts.\nOn Essence Dowsing and Crystalline Patterns: what each option's essences sell for."),
         ]).hint("It only reads the screen. You pick the runes yourself.\n- **Gold glow**: worth carrying.\n- **Green line**: new.\n- **Slash**: you carry it already.\n- **Star**: the best pick, by weight.\n- **Island Rumours**: tier, map and what it holds. A star marks the best.\n\nWeights and tiers are community biased. You can edit the weights below.")
-        .part("Rune weights", runes.into_iter().map(|r| Row::number(format!("rune-{}", r.id), r.name.trim_end_matches(" Rune").to_string(), weights(&r.id, r.weight), r.weight, ANY, "").hint(r.effect.clone())
-            .art(r.icon.then(|| format!("/images/runeshape/{}.png", r.id).into()), match &*r.tier { "gold" => Some(gpui::rgb(0xe6c35c)), "purple" => Some(gpui::rgb(0xb07cff)), "blue" => Some(gpui::rgb(0x5aa0ff)), _ => None })).collect()).columns(2).hint("Higher is more worth carrying. Above 2 gets the gold glow.")
-        .part("Glyphs you named", vec![Row::list("glyphs", "", List::new(tool("glyphs"), move |g| named(text(&g[2])), |_| vec![])).when(|see| each(&see.tool()["glyphs"]).count() > 0)]).hint("Taken off the list, a glyph shows ? again.")
+        .part("Rune Weights", runes.into_iter().map(|r| Row::number(format!("rune-{}", r.id), r.name.trim_end_matches(" Rune").to_string(), weights(&r.id, r.weight), r.weight, ANY, "").hint(r.effect.clone())
+            .art(r.icon.then(|| format!("/images/runeshape/{}.png", r.id).into()), match &*r.tier { "gold" => Some(gpui::rgb(0xe6c35c)), "purple" => Some(gpui::rgb(0xb07cff)), "blue" => Some(gpui::rgb(0x5aa0ff)), _ => None })).collect()).sign('\u{f24e}').columns(2).hint("Higher is more worth carrying. Above 2 gets the gold glow.")
+        .part("Named Glyphs", vec![Row::list("glyphs", "", List::new(tool("glyphs"), move |g| named(text(&g[2])), |_| vec![])).when(|see| each(&see.tool()["glyphs"]).count() > 0)]).sign('\u{f02b}').hint("Taken off the list, a glyph shows ? again.")
 }
 
 /// Where Loot filter saves: what the native editor says, else as its profile is called (loot-filter/widget.ts outputName).
@@ -311,22 +311,22 @@ fn saves_to(see: &See) -> String {
 pub fn loot_filter(_: bool) -> Page {
     let chat = tool("reloadViaChat").or(true);
     Page::new("woke-loot-filter").part("", vec![
-        Row::folder("folder", "Filter folder", by_game("folder").or(""), "Documents\\My Games\\Path of Exile", "The game's own"),
-        Row::note("saves", "Where saves go").shown(|see| format!("{}. Pick it in game once.", saves_to(see))),
-        Row::number("level", "Area level when unknown", by_game("fallbackAreaLevel").as_(|v| v, |v| v.as_f64().map_or(Value::Null, |n| num(n.round()))), 83., (1., 86.), ""),
-        Row::switch("chat", "Reload the filter in game after saving", chat.clone(), true).hint("Types [[/itemfilter]] and its name in chat."),
-        Row::switch("safe", "Quick fixes reload at once only in town or hideout", tool("reloadWhenSafe"), true).off(move |see| !see.on(&chat)).hint("Elsewhere they wait for \"Reload now\". Automatic saves always wait: GGG's rules need a key press or click for every command."),
+        Row::folder("folder", "Filter Folder", by_game("folder").or(""), "Documents\\My Games\\Path of Exile", "The game's own").sign('\u{f07c}'),
+        Row::note("saves", "Save Location").sign('\u{f0c7}').words("saves to where saves go").shown(|see| format!("{}. Pick it in game once.", saves_to(see))),
+        Row::number("level", "Default Area Level", by_game("fallbackAreaLevel").as_(|v| v, |v| v.as_f64().map_or(Value::Null, |n| num(n.round()))), 83., (1., 86.), "").sign('\u{f279}').words("area level when unknown"),
+        Row::switch("chat", "Auto Reload Filter", chat.clone(), true).sign('\u{f2f1}').words("reload the filter in game after saving").hint("Types [[/itemfilter]] and its name in chat."),
+        Row::switch("safe", "Reload Only in Town", tool("reloadWhenSafe"), true).sign('\u{f015}').words("quick fixes reload at once only in town or hideout").off(move |see| !see.on(&chat)).hint("Elsewhere they wait for \"Reload now\". Automatic saves always wait: GGG's rules need a key press or click for every command."),
     ]).hint("Your edits stay when our filter updates. One that no longer fits waits under **History**.\nIf updating fails, try to refresh the filter list in the game's Options › Game.")
 }
 pub fn trades(_: bool) -> Page {
     Page::new("woke-trade")
         .part("Offers", vec![
-            Row::pick("bubble", "Keep the offer bubble", tool("bubbleSeconds"), 30, numbers(&[(0, "Until no offers are open"), (5, "5 seconds"), (30, "30 seconds"), (60, "1 minute"), (300, "5 minutes")])).drop().hint("The bubble with the buyer and item, timed from the last whisper or reply. Offers you haven't looked at leave a ! on the icon."),
-            Row::switch("ping", "Ping on a new offer", tool("ping"), true).hint("A short sound when a buyer whispers you."),
-            Row::switch("buying", "Track whispers I send", tool("trackBuying"), true).hint("Trade whispers you send from the trade site show under your offers, and purchases go into the log."),
-        ])
+            Row::pick("bubble", "Offer Duration", tool("bubbleSeconds"), 30, numbers(&[(0, "Until no offers are open"), (5, "5 seconds"), (30, "30 seconds"), (60, "1 minute"), (300, "5 minutes")])).sign('\u{f2f2}').words("keep the offer bubble").drop().hint("The bubble with the buyer and item, timed from the last whisper or reply. Offers you haven't looked at leave a ! on the icon."),
+            Row::switch("ping", "Offer Sound", tool("ping"), true).sign('\u{f0f3}').words("ping on a new offer").hint("A short sound when a buyer whispers you."),
+            Row::switch("buying", "Track Sent Whispers", tool("trackBuying"), true).sign('\u{f27a}').words("track whispers i send").hint("Trade whispers you send from the trade site show under your offers, and purchases go into the log."),
+        ]).sign('\u{f4ad}')
         // A box left empty turns the button off: that isn't the same as never set.
-        .part("Replies", woke_trades::replies::ALL.iter().map(|(k, name, first)| { let mut r = Row::text(format!("reply-{k}"), *name, tool("replies").at(*k), *first); if let woke_options::Control::Text { at, .. } = &mut r.control { *at = at.clone().or(*first) } r.first(*first).wide() }).collect())
+        .part("Replies", woke_trades::replies::ALL.iter().map(|(k, name, first)| { let mut r = Row::text(format!("reply-{k}"), *name, tool("replies").at(*k), *first); if let woke_options::Control::Text { at, .. } = &mut r.control { *at = at.clone().or(*first) } r.first(*first).wide() }).collect()).sign('\u{f27a}')
         .hint("{who}: the player. {item}: the item. {price}: the price. An empty reply has no button.")
 }
 
@@ -359,10 +359,10 @@ fn weight_row(f: &'static Flip, i: usize) -> Row {
 }
 pub fn flips(_: bool) -> Page {
     let page = Page::new("woke-scarab-flip").part("", vec![
-        Row::number("lifeforce", "Lifeforce per item for Harvest rerolls", tool("lifeforcePerItem"), 30., OVER_NONE, "").clears("30").hint("Lifeforce one item costs at the Horticrafting bench, in the craft's colour.\n- Blank uses 30, from the wiki.\n- Flips times it by poe.ninja's lifeforce price."),
-        Row::pick("discount", "Sell discount", tool("sellDiscount"), 0, numbers(&[(0, "0%"), (5, "5%"), (10, "10%"), (20, "20%")])).hint("What you lose selling results below the listed price."),
-        Row::switch("reroll", "Reroll cheap results", tool("reroll"), false).hint("Flip results again when that is worth more than selling them."),
-        Row::switch("untraded", "Hide untraded", tool("hideUntraded"), true).hint("Hide items with under 1c traded a day. Their price means little."),
+        Row::number("lifeforce", "Lifeforce per Reroll", tool("lifeforcePerItem"), 30., OVER_NONE, "").sign('\u{f06d}').words("lifeforce per item for harvest rerolls").clears("30").hint("Lifeforce one item costs at the Horticrafting bench, in the craft's colour.\n- Blank uses 30, from the wiki.\n- Flips times it by poe.ninja's lifeforce price."),
+        Row::pick("discount", "Sell Discount", tool("sellDiscount"), 0, numbers(&[(0, "0%"), (5, "5%"), (10, "10%"), (20, "20%")])).sign('\u{f295}').hint("What you lose selling results below the listed price."),
+        Row::switch("reroll", "Reroll Cheap Results", tool("reroll"), false).sign('\u{f074}').hint("Flip results again when that is worth more than selling them."),
+        Row::switch("untraded", "Hide Untraded", tool("hideUntraded"), true).sign('\u{f070}').hint("Hide items with under 1c traded a day. Their price means little."),
     ]);
     Data::of(false).flips.iter().fold(page, |p, f| {
         let reset = Do::Change(Doc::Tool, Rc::new(move |v: &mut Value, x: &Around| tool("weights").at(f.id.as_str()).write(v, Value::Null, x)));
@@ -373,15 +373,15 @@ pub fn flips(_: bool) -> Page {
 }
 pub fn disenchant(_: bool) -> Page {
     Page::new("woke-disenchant").part("", vec![
-        Row::pick("level", "Trade link item level", tool("tradeIlvl"), 84, numbers(&[(84, "84+"), (83, "83+"), (82, "82+"), (80, "80+"), (75, "75+")])).hint("Dust in the list is for item level 84. Lower items give less: about 90% at 82 and 65% at 77."),
-        Row::number("gold", "What 10,000 gold is worth", tool("goldChaosPer10k"), 5., ANY, "c").hint("Used by the With gold ranking, which adds the trade fee to the price."),
+        Row::pick("level", "Minimum Item Level", tool("tradeIlvl"), 84, numbers(&[(84, "84+"), (83, "83+"), (82, "82+"), (80, "80+"), (75, "75+")])).sign('\u{f062}').words("trade link item level").hint("Dust in the list is for item level 84. Lower items give less: about 90% at 82 and 65% at 77."),
+        Row::number("gold", "10,000 Gold Value", tool("goldChaosPer10k"), 5., ANY, "c").sign('\u{f51e}').words("what 10,000 gold is worth").hint("Used by the With gold ranking, which adds the trade fee to the price."),
     ])
 }
 pub fn boss_runs(_: bool) -> Page {
     let of = |name| per_game(name, json!({}));
     Page::new("woke-boss-runs").part("", vec![
-        Row::number("runs", "Planned runs", of("plannedRuns"), 0., ANY, "").hint("Leaves out drops rarer than 1 in this many runs. **0** counts every drop."),
-        Row::switch("entry", "I own the entry items", of("ownEntry"), false).hint("Count the entry cost as free."),
+        Row::number("runs", "Planned Runs", of("plannedRuns"), 0., ANY, "").sign('\u{f162}').hint("Leaves out drops rarer than 1 in this many runs. **0** counts every drop."),
+        Row::switch("entry", "Free Entry", of("ownEntry"), false).sign('\u{f3ff}').words("i own the entry items").hint("Count the entry cost as free."),
     ])
 }
 /// Prices are kept in divines, and typed in the player's own unit. In the facts: `unit`, "c", "ex" or
@@ -394,12 +394,12 @@ pub fn market(_: bool) -> Page {
     let short = |n: f64| format!("{n:.5e}").parse().unwrap_or(n);
     let at = by(Doc::Tool, move |v, x| num(short(div.read(v, x).as_f64().unwrap_or(0.03) * per_div(x.facts))), move |v, n, x| write.write(v, n.as_f64().map_or(Value::Null, |n| num(n / per_div(x.facts))), x));
     Page::new("woke-market-tracker").part("", vec![
-        Row::number("least", "Lowest price in Movers", at, 0.03, ANY, "").unit(|see| if per_div(see.facts()) == 1. { "div".into() } else { text(&see.facts()["unit"]).into() }).back(|see| !see.tool().pointer(if see.poe2 { "/poe2/minDiv" } else { "/minDiv" }).unwrap_or(&Value::Null).is_null()).hint("Items below this are left out of Movers."),
-        Row::switch("thin", "Show thin items", tool("showThin"), false).hint("Include items poe.ninja barely saw trade on. Their prices are easy to fix."),
+        Row::number("least", "Minimum Price", at, 0.03, ANY, "").sign('\u{f51e}').words("lowest price in movers").unit(|see| if per_div(see.facts()) == 1. { "div".into() } else { text(&see.facts()["unit"]).into() }).back(|see| !see.tool().pointer(if see.poe2 { "/poe2/minDiv" } else { "/minDiv" }).unwrap_or(&Value::Null).is_null()).hint("Items below this are left out of Movers."),
+        Row::switch("thin", "Low Confidence Items", tool("showThin"), false).words("show thin items").sign('\u{f06e}').hint("Include items poe.ninja barely saw trade on. Their prices are easy to fix."),
     ])
 }
 pub fn net_worth(poe2: bool) -> Page {
-    let icon = Row::switch("dock", "Show an icon in the dock", tool("dockIcon"), true);
+    let icon = Row::switch("dock", "Dock Icon", tool("dockIcon"), true).sign('\u{f2d0}').words("show an icon in the dock");
     // PoE 2's window is your sales only: the stash's settings stay PoE 1's.
     if poe2 { return Page::new("woke-net-worth").part("", vec![icon]) }
     const PARTS: [(&str, &str); 8] = [("chart", "Chart"), ("perHour", "Per hour"), ("numbers", "Numbers"), ("moves", "Price moves"), ("changes", "Since last refresh"), ("sold", "Sold"), ("where", "Where it is"), ("tabs", "Tab labels")];
@@ -412,19 +412,19 @@ pub fn net_worth(poe2: bool) -> Page {
     Page::new("woke-net-worth")
         .part("", vec![
             icon,
-            Row::switch("listed", "Count your unsold Faustus listings", tool("countListed"), true).hint("In your net worth, at poe.ninja's price where known."),
-            Row::switch("auto", "Refresh your Faustus listings by itself", tool("listedAuto"), true).hint("In hideout, at most every 30 minutes, with one trade search. Starts after a Refresh on the Listed tab or a run's Start."),
-            Row::number("hide-div", "Hide items under", tool("hideBelowDiv"), 1., ANY, "div").hint("What the list's \"Hide <\" switch leaves out while prices read in divines."),
-            Row::number("hide-chaos", "Hide items under", tool("hideBelowChaos"), 10., ANY, "c").hint("The same while prices read in chaos."),
+            Row::switch("listed", "Include Faustus Listings", tool("countListed"), true).sign('\u{f54e}').words("count your unsold faustus listings").hint("In your net worth, at poe.ninja's price where known."),
+            Row::switch("auto", "Auto Refresh Faustus", tool("listedAuto"), true).sign('\u{f2f1}').words("refresh your faustus listings by itself").hint("In hideout, at most every 30 minutes, with one trade search. Starts after a Refresh on the Listed tab or a run's Start."),
+            Row::number("hide-div", "Hide Below (Divine)", tool("hideBelowDiv"), 1., ANY, "div").sign('\u{f070}').words("hide below, divine prices hide items under").hint("What the list's \"Hide <\" switch leaves out while prices read in divines."),
+            Row::number("hide-chaos", "Hide Below (Chaos)", tool("hideBelowChaos"), 10., ANY, "c").sign('\u{f070}').words("hide below, chaos prices hide items under").hint("The same while prices read in chaos."),
         ])
-        .part("Goal", vec![Row::text("goal", "Name", goal("name"), "Mirror"), Row::number("goal-div", "Worth", goal("div"), 0., ANY, "div").hint("0: no goal.")])
-        .part("Sections in the window", vec![Row::many("parts", "", left_out(tool("hiddenSections"), PARTS.iter().map(|p| p.0.into()).collect()), picks(&PARTS)).first(json!(PARTS.map(|p| p.0)))])
+        .part("Goal", vec![Row::text("goal", "Name", goal("name"), "Mirror"), Row::number("goal-div", "Worth", goal("div"), 0., ANY, "div").hint("0: no goal.")]).sign('\u{f091}')
+        .part("Window Sections", vec![Row::many("parts", "", left_out(tool("hiddenSections"), PARTS.iter().map(|p| p.0.into()).collect()), picks(&PARTS)).first(json!(PARTS.map(|p| p.0)))]).sign('\u{f0ae}')
 }
 
 pub fn mechanics(poe2: bool) -> Page {
     let d = woke_mechanics::table::table(poe2);
     let name = if poe2 { "poe2Hidden" } else { "hidden" };
-    let mut page = Page::new("woke-mechanics").part("", vec![Row::switch("follow", "Panel follows my zone", tool("autoSwitch"), true).hint("With the panel open, entering a mechanic's zone switches it to that mechanic.")])
+    let mut page = Page::new("woke-mechanics").part("", vec![Row::switch("follow", "Follow Zone", tool("autoSwitch"), true).sign('\u{f3c5}').words("follow my zone panel follows my zone").hint("With the panel open, entering a mechanic's zone switches it to that mechanic.")])
         .hint("An icon shows in the dock in a zone with a mechanic.\nHover it for top prices, click it with the overlay open for the full panel. All tools opens it any time.");
     for g in &d.page.groups {
         let rows = d.mechanics.iter().filter(|m| g.kinds.contains(&m.guide.kind)).map(|m| {
@@ -455,7 +455,7 @@ pub fn mechanics(poe2: bool) -> Page {
         });
         Row::text(id, format!("{member}: {div}"), at, first.clone())
     }));
-    page.part("Betrayal rewards", rows.collect()).columns(2).folded().hint("Only if a patch changes one. Empty keeps the listed one.")
+    page.part("Betrayal Rewards", rows.collect()).sign('\u{f0e3}').columns(2).folded().hint("Only if a patch changes one. Empty keeps the listed one.")
 }
 pub fn search(poe2: bool) -> Page {
     let rows = Data::of(poe2).search_groups.iter().map(|g| {
@@ -467,7 +467,7 @@ pub fn search(poe2: bool) -> Page {
         });
         Row::pick(format!("group-{}", g.name), g.name.clone(), at, "folded", picks(&[("open", "Open"), ("folded", "Folded"), ("off", "Off")])).shown(|_| g.note.clone()).signs(&['\u{f03a}', '\u{f422}', '\u{f070}'])
     });
-    Page::new("woke-search").part("What search shows", rows.collect()).hint("Open shows every result. Folded shows the top 3, then \"+N more\". Off leaves the group out, and the list end says so. Prices and answers always show in full, and a chip above the results shows its groups in full.").dress(Dress::Close)
+    Page::new("woke-search").part("Search Results", rows.collect()).hint("Open shows every result. Folded shows the top 3, then \"+N more\". Off leaves the group out, and the list end says so. Prices and answers always show in full, and a chip above the results shows its groups in full.").dress(Dress::Close)
 }
 
 #[cfg(test)]
