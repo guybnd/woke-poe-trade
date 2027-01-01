@@ -215,7 +215,7 @@ fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
         let mut all = vec![];
         if swaps { let me = u.me.clone(); all.push(entry("Replace with…", on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.replace_with(at, cx)); })).sign('\u{f362}').into()) }
         all.push(entry("Remove it", act(ModEdit::Remove)).sign('\u{f00d}').into());
-        if locks { all.push(entry(if fractured { "Remove the fracture" } else { "Fracture it (keeps it through rerolls)" }, act(ModEdit::Fracture)).sign(if fractured { '\u{f09c}' } else { '\u{f023}' }).into()) }
+        if locks { all.push(entry(if fractured { "Remove fracture" } else { "Fracture" }, act(ModEdit::Fracture)).sign(if fractured { '\u{f09c}' } else { '\u{f023}' }).into()) }
         if turns {
             all.push(entry("Reroll its numbers", act(ModEdit::Reroll)).sign('\u{f522}').into());
             all.push(entry("Best roll of its tier", act(ModEdit::Best)).sign('\u{f005}').into());
