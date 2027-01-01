@@ -72,13 +72,12 @@ struct Own {
     open: HashSet<String>,
     /// A unique's outcomes unfolded or folded by hand: the currency's and the outcome's.
     outcomes: HashMap<(&'static str, &'static str), bool>,
-    /// Under the mouse: a mod that can roll, a rune, an outcome, and Use.
+    /// Under the mouse: a mod that can roll, a rune and an outcome.
     row: Option<(Gen, String)>,
     rune: Option<crate::Str>,
     /// The socket whose rune the next one picked takes the place of.
     slot: Option<usize>,
     outcome: Option<&'static str>,
-    on_use: bool,
     /// The icon of the rail whose menu is open.
     menu: Option<crate::Str>,
     /// The mod in hand from the lists, and the one on the item under it, by its place.

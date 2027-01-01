@@ -41,7 +41,7 @@ pub fn report(p: &Value) -> String {
     let mut out = vec!["Poetools performance report".to_string(), String::new(), "Startup (ms after launch)".into()];
     out.extend(each(&p["marks"]).iter().map(|m| format!("  {}: {}", m["name"].as_str().unwrap_or(""), ms(&m["ms"]))));
     out.extend([String::new(), "Timings (ms): times / last / median / p95 / max".into()]);
-    if each(&p["timings"]).is_empty() { out.push("  Nothing measured yet. Price check an item or use a tool, then come back.".into()) }
+    if each(&p["timings"]).is_empty() { out.push("  Nothing measured yet".into()) }
     out.extend(each(&p["timings"]).iter().map(|t| format!("  {}: {} / {} / {} / {} / {}", t["name"].as_str().unwrap_or(""), n(&t["count"]), ms(&t["last"]), ms(&t["median"]), ms(&t["p95"]), ms(&t["max"]))));
     if let Some(last) = each(&p["processes"]).last() {
         out.extend([String::new(), format!("CPU while playing: {}% avg; now {}%, {} MB", playing(p).map_or("-".into(), |c| c.to_string()), n(&last["cpuPercent"]), n(&last["memoryMb"]))]);

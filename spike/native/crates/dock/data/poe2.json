@@ -697,6 +697,18 @@
  },
  "news": [
   {
+   "id": "craft-marks",
+   "since": "2.0.10",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: see which modifiers a currency or omen can remove, and how likely, before you use it",
+   "show": false
+  },
+  {
    "id": "readable-settings",
    "since": "2.0.10",
    "games": [
@@ -1643,6 +1655,11 @@
   }
  ],
  "toolIcons": {
+  "woke-craft": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
+   "fa": "fa-hammer"
+  },
   "settings": {
    "name": "",
    "art": null,
@@ -1657,11 +1674,6 @@
    "name": "",
    "art": "/images/runeshape/power.png",
    "fa": "fa-gem"
-  },
-  "woke-craft": {
-   "name": "",
-   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
-   "fa": "fa-hammer"
   },
   "woke-boss-runs": {
    "name": "",
