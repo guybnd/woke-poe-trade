@@ -6,6 +6,7 @@ use super::item_tip::text::{Face, LINE_FACE, Rich, Span, brighter, lay, span};
 use super::motion::Fill;
 use super::numbers::{End2, Num};
 use super::tooltip::{Grab, LineId, Marked as _, Pop};
+use woke_ui::beside::Beside as _;
 use super::tooltip_line::{TipRow, num_width};
 use super::{Drag, Panel, PanelEvent};
 use gpui::{AnyElement, AnyView, Bounds, ContentMask, Context, MouseButton, MouseDownEvent, Moving, PathBuilder, Pixels, Rgba, Window, anchored, canvas, deferred, div, point, prelude::*, px, relative, size};
@@ -428,8 +429,10 @@ impl Panel {
         d.relative().child(canvas(move |b, _, _| spot.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
             .on_hover(cx.listener(move |this, on: &bool, w, cx| this.over_tier(id, at.get(), *on, w, cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .shuts_again(cx, move |this| this.tooltip.pop == Some(Pop::Number(LineId::Row(id))))
             .on_click(cx.listener(move |this, _, w, cx| {
                 cx.stop_propagation();
+                if woke_ui::beside::was_open() { return }
                 if this.row(id).is_some_and(|f| f.disabled) { this.tip_click(id, false, cx) }
                 this.tooltip.card = None;
                 // A mod without a number has no box to open.

@@ -15,7 +15,7 @@ use woke_core::Namespace;
 use woke_ui::look::{row_height, tall, wide};
 use woke_ui::parts::item::{self, Named, art, tipped};
 use woke_ui::parts::look::*;
-use woke_ui::parts::popup::{Entry, item as choice, open_menu};
+use woke_ui::parts::popup::{Entry, click_menu, item as choice};
 use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{empty_with, skeleton};
@@ -140,7 +140,7 @@ impl SessionsWindow {
         if l.died_in > 0 { all.push(line(format!("a death ({})", l.died_in), Filter::Death)) }
         let (of, vaults) = (self.of.clone(), self.now.desk.vaults);
         all.extend([Entry::Line, choice("Also List Vaults", on(move |(), _: &mut Window, _: &mut App| of.act(Do::ListVaults(!vaults)))).checked(vaults).into()]);
-        open_menu("history-filters", all, e.position(), &self.at.popups, cx);
+        click_menu("history-filters", all, e.position(), &self.at.popups, cx);
     }
 
     fn line(&self, r: &Row, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {

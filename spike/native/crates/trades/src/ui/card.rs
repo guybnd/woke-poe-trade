@@ -14,7 +14,7 @@ use woke_core::Game;
 use woke_ui::parts::bits::{ghost, keys};
 use woke_ui::parts::item;
 use woke_ui::parts::look::*;
-use woke_ui::parts::popup::{Entry, Popups, item as line, open_menu};
+use woke_ui::parts::popup::{Entry, Popups, item as line, click_menu};
 use woke_ui::parts::price::{price_text, window_price};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::on;
@@ -233,7 +233,7 @@ impl Draw<'_> {
                 }),
             }
         });
-        let menu = { let (entries, popups) = (self.replies(o), self.popups.clone()); move |e: &ClickEvent, _: &mut Window, cx: &mut App| { cx.stop_propagation(); open_menu("replies", entries.clone(), e.position(), &popups, cx) } };
+        let menu = { let (entries, popups, id) = (self.replies(o), self.popups.clone(), format!("replies-{}", o.id)); move |e: &ClickEvent, _: &mut Window, cx: &mut App| { cx.stop_propagation(); click_menu(id.clone(), entries.clone(), e.position(), &popups, cx) } };
         bar.child(div().flex().flex_1().min_w_0().when(!states.iter().any(|s| s.1 == StepState::Now), |d| d.justify_start()).children(steps))
             .child(small("replies", false).px_0().w(px(TALL)).h(px(TALL)).child(icon('\u{f141}', px(13.))).tooltip(tip("Replies")).on_click(menu))
             .child(small("dismiss", false).px_0().w(px(TALL)).h(px(TALL)).child(icon('\u{f00d}', px(13.))).tooltip(tip(if all.len() > 1 { "Remove these offers" } else { "Remove this offer" })).on_click(self.act(Do::DismissAll(all)))).into_any_element()

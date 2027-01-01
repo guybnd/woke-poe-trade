@@ -1,5 +1,6 @@
 //! A PoE 2 tablet in the tooltip look: its own lines are its search box. What a mod is searched as is one icon at its
 //! left, and nothing on the item moves as that changes. The searching itself is the usual box's (`tablet_board`).
+use woke_ui::beside::Beside as _;
 use super::Panel;
 use super::item_tip::text::{LINE_FACE, span};
 use super::map_board::rating_word;
@@ -119,7 +120,8 @@ impl Panel {
             let listed = l.listed;
             tags.push((SIGN, tag_chip(("tablet-rated", l.at), "", ink, Rgba { a: 0.55, ..ink }).gap(px(0.)).child(icon(art, px(10.)))
                 .tooltip(tip(if rating == Rating::Good { "High value: starts in the search on every tablet you check\n[[Click]] to change it".to_owned() } else { format!("You rated it {}\n[[Click]] to change it", rating_word(rating)) }))
-                .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); this.rate_tablet(listed, e.position(), cx) })).into_any_element()));
+                .shuts_again(cx, move |this| this.tablet_rating(listed).0.is_some_and(|key| this.rating_open(&Rated::Poe2(tablet::TAB, key))))
+                .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); if !woke_ui::beside::was_open() { this.rate_tablet(listed, e.position(), cx) } })).into_any_element()));
         }
         let rolled = own.as_ref().map(|o| kind::tier(&o.1)).unwrap_or_default();
         // At the left edge, held Alt or not. Alt alone also says the side of one without a tier.

@@ -13,7 +13,7 @@ use woke_feature::Handle;
 use woke_settings::Game;
 use woke_ui::parts::bits::{empty, icon_button};
 use woke_ui::parts::blocks::At as BlockAt;
-use woke_ui::parts::popup::{Entry, item, open_menu};
+use woke_ui::parts::popup::{Entry, click_menu, item, open_menu};
 use woke_ui::parts::tabs::{page, tab, tabs};
 use woke_ui::widgets::{Act, tip_acts};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
@@ -190,7 +190,7 @@ impl TimerWindow {
         let who = if r.class_name.is_empty() { "Open This Run's Timeline".into() } else { format!("{} {}. Open this run's timeline", r.class_name, r.level.map_or(String::new(), |l| l.to_string())) };
         let quit_in = (!whole).then(|| tag("quit-in", false).child(t.rules.label(r.act)).tooltip(tip(format!("Quit in {}", t.rules.label(r.act)))));
         let mark = if best { Some(div().placed("best").flex_none().child(crown()).tooltip(tip("Personal best")).into_any_element()) } else if racing { Some(flag(XS).tooltip(tip("Racing this run")).into_any_element()) } else { None };
-        let menu = { let me = cx.entity(); move |at, cx: &mut App| me.update(cx, |s, cx| s.row_menu(id, whole && !racing, at, cx)) };
+        let menu = { let me = cx.entity(); move |click, at, cx: &mut App| me.update(cx, |s, cx| s.row_menu(id, whole && !racing, click, at, cx)) };
         let more = menu.clone();
         let line = SharedString::from(format!("run-{id}"));
         row(line.clone()).group(line.clone()).when(racing, here).cursor(woke_ui::cursors::ROW).reach()
@@ -199,11 +199,11 @@ impl TimerWindow {
             .child(cell(TOTAL).gap(px(2.)).num(MD).text_color(if !whole { FAINT } else if best { WARN } else { FG }).children(rough("rough", is_rough, ROUGH)).child(clock(ms)))
             .child(number(50., date(r.started_at)).text_color(DIM))
             // Its place is kept, so nothing moves when it shows.
-            .child(icon_button("more", '\u{f141}', "More").invisible().group_hover(line, |s| s.visible()).on_click(move |e: &ClickEvent, _, cx| { cx.stop_propagation(); more(e.position(), cx) }))
-            .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, _, cx| { cx.stop_propagation(); menu(e.position, cx) })
+            .child(icon_button("more", '\u{f141}', "More").invisible().group_hover(line, |s| s.visible()).on_click(move |e: &ClickEvent, _, cx| { cx.stop_propagation(); more(true, e.position(), cx) }))
+            .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, _, cx| { cx.stop_propagation(); menu(false, e.position, cx) })
             .on_click(cx.listener(move |s, _, _, cx| { s.past = Some(id); s.look(cx); cx.notify() })).into_any_element()
     }
-    fn row_menu(&self, id: i64, can_race: bool, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+    fn row_menu(&self, id: i64, can_race: bool, click: bool, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
         let me = cx.entity();
         let act = |f: fn(&mut Self, i64, &mut Context<Self>)| tell(&me, move |s: &mut Self, (), cx| f(s, id, cx));
         let mut all: Vec<Entry> = vec![item("Open Its Timeline", act(|s, id, cx| { s.past = Some(id); s.look(cx) })).sign('\u{f4d7}').into()];
@@ -213,7 +213,7 @@ impl TimerWindow {
             let runs = s.runs.clone();
             cx.emit(Say::Note("Run deleted".into(), Some(on(move |(), _: &mut Window, _: &mut App| runs.act(Do::Undo)))));
         })).sign('\u{f1f8}').ink(DOWN).title("You can undo.").into());
-        open_menu("run-menu", all, at, &self.at.popups, cx);
+        if click { click_menu(format!("run-menu-{id}"), all, at, &self.at.popups, cx) } else { open_menu("run-menu", all, at, &self.at.popups, cx) }
     }
     fn foot(&self, t: &Times, l: &Look, cx: &mut Context<Self>) -> Option<Div> {
         let foot = div().flex().flex_none().items_center().gap(px(12.)).min_h(tall(28.)).px(px(PAD)).border_t_1().border_color(WELL_LINE).num(SM).text_color(DIM).whitespace_nowrap();

@@ -1,5 +1,6 @@
 //! A map or waystone in the tooltip look: what its lines ask for and how you rated them, its tier, "8 mods", its verdict
 //! and your saved searches. All of it is the map box's own search (`woke_price::maps::board`), on the item's lines.
+use woke_ui::beside::Beside as _;
 use super::Panel;
 use super::frame::text_width;
 use super::item_tip::text::{LINE_FACE, Span, span};
@@ -100,7 +101,8 @@ impl Panel {
             let (art, ink) = sign?;
             let word = rating_word(rating);
             let chip = tag_chip(id, word, ink, Rgba { a: 0.55, ..ink }).tooltip(tip(format!("You rated this {word}\n[[Click]] to change"))).child(icon(art, px(9.)))
-                .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); if let Some(key) = key.clone() { this.open_rating(key, rating, e.position(), cx) } }));
+                .shuts_again(cx, { let key = key.clone(); move |this| key.as_ref().is_some_and(|k| this.rating_open(&this.rated(k))) })
+                .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); if let Some(key) = key.clone().filter(|_| !woke_ui::beside::was_open()) { this.open_rating(key, rating, e.position(), cx) } }));
             return Some((chip_width(word, w) + 13., chip.into_any_element()))
         }
         let want = state == State::Has;

@@ -68,12 +68,18 @@ impl Profit {
     /// mouse is on the row `id`: leave out, and the rest of the menu when there is more.
     pub fn acts(self, id: impl Into<SharedString>, of: Named, popups: &Entity<Popups>, act: &On<Ask>) -> Div {
         let button = |id: &'static str, sign: char, says: &'static str| div().placed(id).px(px(1.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD)).child(icon(sign, XS)).tooltip(tip(says));
-        let (leave, more, popups) = (act.clone(), act.clone(), popups.clone());
+        let (id, leave, more, popups): (SharedString, _, _, _) = (id.into(), act.clone(), act.clone(), popups.clone());
+        let from = SharedString::from(format!("more of {id}"));
         let rest = self.asks().iter().any(|a| !matches!(a, Ask::Out(_)));
-        div().absolute().right_0().top_0().bottom_0().flex().items_center().invisible().group_hover(id.into(), |s| s.visible()).child(
+        div().absolute().right_0().top_0().bottom_0().flex().items_center().invisible().group_hover(id, |s| s.visible()).child(
             div().flex().items_center().gap(px(6.)).pl(px(6.)).pr(px(4.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).shadow(vec![shadow(-10., 0., 8., 2., PANEL_SOLID, false), shadow(0., 0., 0., 1., LINE, false)])
                 .children(self.leaves.then(|| if self.out { button("back", '\u{f0e2}', "Count It Again") } else { button("leave", '\u{f05e}', "Leave out: it stops counting") }.on_click(move |_, w, cx| { cx.stop_propagation(); leave(Ask::Out(!self.out), w, cx) })))
-                .children(rest.then(|| button("more", '\u{f141}', "More").on_click(move |e: &ClickEvent, w, cx| { cx.stop_propagation(); item::menu(&of, self.menu(&more), e.position(), &popups, w, cx) }))))
+                .children(rest.then(|| button("more", '\u{f141}', "More").on_click(move |e: &ClickEvent, w, cx| { cx.stop_propagation();
+                    // A second click shuts it.
+                    if popups.update(cx, |p, cx| p.shut_by(&from, cx)) { return }
+                    item::menu(&of, self.menu(&more), e.position(), &popups, w, cx);
+                    popups.update(cx, |p, _| p.came_from(from.clone()));
+                }))))
     }
     /// Its number: a click opens the box for your own, which is gold with a pin. Left out it is struck.
     pub fn number(self, id: impl Into<ElementId>, shown: impl IntoElement, act: &On<Ask>) -> Stateful<Div> {
