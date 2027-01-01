@@ -52,6 +52,9 @@ pub struct Fight {
     pub via: String,
     /// Its arenas, by the ids the log has.
     pub areas: Vec<String>,
+    /// Those arenas' names, as the Atlas has them: "Sprawling Jungle".
+    #[serde(default)]
+    pub maps: Vec<String>,
     /// Empty: found on the Atlas. None: not known.
     pub entry: Option<Vec<Part>>,
     pub run_seconds: f64,
@@ -155,6 +158,8 @@ static FILE: LazyLock<File> = LazyLock::new(|| serde_json::from_str(include_str!
 
 pub fn fights() -> &'static [Fight] { &FILE.bosses }
 pub fn fight(id: &str) -> Option<&'static Fight> { fights().iter().find(|f| f.id == id) }
+/// Every arena's name, with who is fought there.
+pub fn arenas() -> impl Iterator<Item = (&'static str, &'static Fight)> { fights().iter().flat_map(|f| f.maps.iter().map(move |m| (m.as_str(), f))) }
 /// The bosses this item opens.
 pub fn opened_by(name: &str) -> impl Iterator<Item = &'static Fight> { fights().iter().filter(move |f| f.entry.iter().flatten().any(|e| e.name == name)) }
 
@@ -240,6 +245,22 @@ mod tests {
         let odd: Vec<&str> = things.map(String::as_str).filter(|n| !known(n, &[Namespace::Item, Namespace::Unique])).chain(gems().iter().map(|g| g.name).filter(|n| !known(n, &[Namespace::Gem]))).collect();
         assert!(odd.is_empty(), "{odd:?}");
         assert_eq!((fights().len(), gems().len()), (35, 88));
+    }
+    /// Each fight's arenas are called as in the game's files, and no name stands for two fights.
+    #[test]
+    fn arenas_have_the_games_own_names() {
+        let file = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data/poe2/areas.json")).unwrap();
+        let areas = serde_json::from_slice::<serde_json::Value>(&file).unwrap()["areas"].take();
+        for f in fights() {
+            let mut names: Vec<&str> = f.areas.iter().filter(|a| !a.starts_with('G')).map(|a| areas[a]["name"].as_str().unwrap_or_else(|| panic!("no area {a}"))).collect();
+            names.dedup();
+            assert_eq!(f.maps, names, "{}", f.name);
+        }
+        let mut all: Vec<&str> = arenas().map(|a| a.0).collect();
+        let many = all.len();
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), many);
     }
     #[test]
     fn where_a_lineage_gem_drops_and_what_raises_it() {

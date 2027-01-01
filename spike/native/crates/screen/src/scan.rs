@@ -825,13 +825,16 @@ pub fn others(img: &Image, look: &Look, read: rumour::Read) -> Seen {
     let mut tips: Vec<rumour::Tip> = rumour::island(img, look.cursor, look.ref_h).into_iter().collect();
     let middle = (round(img.w as f64 / 2.), round(img.h as f64 / 2.));
     tips.extend(rumour::island(img, middle, look.ref_h).filter(|m| tips.first().is_none_or(|n| n.title.y != m.title.y)));
+    for at in [look.cursor, middle] {
+        if let Some(t) = rumour::plain(img, at, look.ref_h) && tips.iter().all(|o| (o.title.y - t.title.y).abs() > t.title.h) { tips.push(t) }
+    }
     if tips.is_empty() { return Seen::default() }
     let six = |n: i32| round(n as f64 / 6.);
     let sig = "m:".to_string() + &tips.iter().map(|t| format!("{},{},{}", six(t.title.x), six(t.title.y), six(t.title.w))).collect::<Vec<_>>().join("/");
     if !look.reads(&sig) { return Seen { sig: Some(sig), ..Default::default() } }
     match tips.iter().find_map(|t| Some((rumour::island_name(img, t, read)?, t))) {
         None => Seen { sig: Some(sig), lines: Some(vec![]), data: None },
-        Some((title, t)) => Seen { sig: Some(sig), lines: Some(vec!["map".into()]), data: Some(json!({ "kind": "map", "title": title, "rect": place(t.title), "mods": place(t.mods) })) },
+        Some((title, t)) => Seen { sig: Some(sig), lines: Some(vec!["map".into()]), data: Some(json!({ "kind": "map", "title": title, "rect": place(t.title), "mods": t.mods.map(place) })) },
     }
 }
 

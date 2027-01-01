@@ -38,6 +38,7 @@ The gilded runes to take, what each row pays, the island rumours' and islands' r
 
 - An imprisoned monster's essences, at the read key alone, when none of Expedition's panels is there: a price beside each and the word under the label (`rules/essence2.rs`). The odds are players' counts, and every kind counts as equally likely. `showEssences` leaves them out.
 - The options of an atlas passive that names essences (Essence Dowsing, Crystalline Patterns), at the same key: each essence's price beside its option, the dearest Greater and Perfect in green. The other passives with options name nothing that has a price.
+- A boss's map (`boss2::arenas`, by the game's own area names): who is fought there and its drops, beside the tooltip (`showBosses`). Such an island has no mods, so the reader finds it by its gold title over "Biome: …" (`rumour::plain`). Any other map without mods shows nothing and ends the single look.
 - Native keys: `woke-runeshape-read:`, `-carry:`, `-reset:`. `-scan:` (watching on and off) stays the page's.
 - `heard` gives false for a right-click on the panel: it's done here, so the page isn't to get that event.
 - The reader ends a single read itself, 3 s with nothing found or 1.5 s after it's gone. Its state event and status say `once`, so the page leaves those stops alone.

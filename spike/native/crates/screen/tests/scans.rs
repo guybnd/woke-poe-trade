@@ -457,3 +457,23 @@ fn a_single_look_reads_a_passives_options() {
         assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], false);
     }
 }
+
+/// A boss's island has no mods: Guy's screenshot of Sprawling Jungle, as his screen has it, and smaller and larger. The mouse is on the island.
+#[test]
+fn a_single_look_reads_a_boss_island() {
+    let png = std::fs::read(at("testing/fixtures/screens/atlas-boss-island-1440p.png")).unwrap();
+    for (w, h) in [(2560, 1440), (1920, 1080), (3840, 2160)] {
+        let mut img = image::load_from_memory(&png).unwrap().resize_exact(w, h, image::imageops::FilterType::Triangle).into_rgba8();
+        for p in img.chunks_exact_mut(4) { p.swap(0, 2) }
+        let d = desk(Image { w: w as i32, h: h as i32, data: img.into_raw().into() }, 60_000);
+        *d.game.mouse.lock().unwrap() = (1290 * w as i32 / 2560, 690 * h as i32 / 1440);
+        let from = Instant::now();
+        d.ask("runeshape-scan-start", json!({ "once": true, "essences": true }));
+        wait("the island", || readings(&d).last().is_some_and(|r| r["kind"] == "map"));
+        let is = readings(&d).last().unwrap().clone();
+        println!("{h}: {:?} {is}", from.elapsed());
+        // The mouse lies on its J here: blown up, that reads as two letters.
+        let title = is["title"].as_str().unwrap().to_lowercase();
+        assert!((title == "sprawling jungle" || h == 2160 && title == "sprawling liungle") && is["mods"].is_null(), "{is}");
+    }
+}

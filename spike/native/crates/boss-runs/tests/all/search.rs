@@ -99,3 +99,9 @@ fn lineage_gems_say_where_they_drop() {
     assert!(said.contains("Relevant Atlas Modifiers") && said.contains("~2%"), "{said}");
     assert!(ask(&App::new("poe1"), "lineage gems", on()).is_empty());
 }
+#[test]
+fn a_boss_is_found_by_its_map() {
+    let app = App::new("poe2");
+    assert_eq!(ask(&app, "sprawling jungle", Some(json!({})))[0].name, "Medved, the Fallen Seer");
+    assert!(ask(&App::new("poe1"), "sprawling jungle", Some(json!({}))).is_empty());
+}

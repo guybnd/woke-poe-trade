@@ -10,6 +10,7 @@ use gpui::{AnyElement, Context, Div, Pixels, Rgba, Size, div, prelude::*, px, re
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
+use woke_net::boss2::{self, Chance, Fight};
 use woke_net::prices::book::Query;
 use woke_net::prices::units::Rates;
 use woke_ui::theme::*;
@@ -34,6 +35,8 @@ enum Seen {
     Combos { rows: Vec<(Row, Place, Option<(Reward, Option<f64>)>)>, best: Option<f64>, priced: bool },
     Rumours { right: f64, lines: Vec<(Place, Option<&'static Rumour>)>, best: Option<usize> },
     Map { title: String, rect: Place, mods: Option<Place>, rumour: Option<&'static Rumour> },
+    /// A boss's map: its drops, the dearest first.
+    Boss { fight: &'static Fight, rect: Place, mods: Option<Place>, rumour: Option<&'static Rumour>, drops: Vec<(&'static str, Chance, Option<f64>)> },
     Essences(Vec<Monster>),
     Options(Vec<Choice>),
 }
@@ -41,7 +44,7 @@ enum Seen {
 struct Choice { rect: Place, held: Vec<(Essence, Option<f64>, bool)> }
 struct Monster { held: Vec<(String, Place)>, rated: Rated, /** Its middle and its foot. */ at: (f64, f64) }
 #[derive(Default)]
-pub(crate) struct Expedition { running: bool, found: Option<Found>, seen: Option<Seen>, table: Arc<Table>, /** The list before it was cleared. */ before: Option<Vec<String>> }
+pub(crate) struct Expedition { running: bool, /** A single look. */ once: bool, found: Option<Found>, seen: Option<Seen>, table: Arc<Table>, /** The list before it was cleared. */ before: Option<Vec<String>> }
 
 impl Expedition {
     pub fn any(&self) -> bool { self.running && self.seen.is_some() }
@@ -50,13 +53,15 @@ impl Expedition {
     pub fn heard(&mut self, d: &Value, s: &Sources) -> bool {
         let had = self.any();
         match d["type"].as_str() {
-            Some("state") => { self.running = d["running"] == true; if !self.running { (self.found, self.seen) = (None, None) } }
+            Some("state") => { (self.running, self.once) = (d["running"] == true, d["once"] == true); if !self.running { (self.found, self.seen) = (None, None) } }
             Some("clear") => (self.found, self.seen) = (None, None),
             Some("reading") => { self.found = serde_json::from_value(d["reading"]["data"].clone()).ok(); self.work_out(s); return had || self.any() }
             _ => {}
         }
         had && !self.any()
     }
+    /// A single look found a map there is nothing to say about: it may end.
+    pub fn is_idle(&self) -> bool { self.running && self.once && self.seen.is_none() && matches!(self.found, Some(Found::Map { mods: None, .. })) }
     pub fn table(&mut self, table: Table) { self.table = Arc::new(table) }
 
     /// From the reading, with the prices, the list and the settings of now.
@@ -104,7 +109,16 @@ impl Expedition {
                 }
                 (!all.is_empty()).then_some(Seen::Options(all))
             }
-            Some(Found::Map { title, rect, mods }) if rumours => Some(Seen::Map { title: title.clone(), rect: *rect, mods: *mods, rumour: rumour::of_map(title) }),
+            Some(Found::Map { title, rect, mods }) if w[BOSSES] != false && let Some(fight) = rumour::boss_of(title) => {
+                let book = (s.book)();
+                let mut drops: Vec<_> = fight.all_drops().map(|(n, c)| (n, c, book.as_ref().and_then(|b| boss2::price(b, n)))).collect();
+                // Those with no price by how often they drop.
+                let worth = |d: &(&str, Chance, Option<f64>)| (d.2.unwrap_or(-1.), d.1.share().unwrap_or(-1.));
+                drops.sort_by(|a, b| { let (a, b) = (worth(a), worth(b)); b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)) });
+                Some(Seen::Boss { fight, rect: *rect, mods: *mods, rumour: rumour::of_map(title).filter(|_| rumours), drops })
+            }
+            // One with no mods is no island with a rumour.
+            Some(Found::Map { title, rect, mods }) if rumours && mods.is_some() => Some(Seen::Map { title: title.clone(), rect: *rect, mods: *mods, rumour: rumour::of_map(title) }),
             _ => None,
         };
     }
@@ -130,6 +144,7 @@ impl Expedition {
             Some(Seen::Rumours { lines, best, .. }) => json!({ "rumours": lines.iter().map(|(_, r)| r.map(|r| [&r.name, &r.map, &r.rating])).collect::<Vec<_>>(), "best": best }),
             Some(Seen::Essences(all)) => json!({ "essences": all.iter().map(|m| json!({ "held": m.held.iter().map(|h| &h.0).collect::<Vec<_>>(), "prices": m.rated.rows.iter().map(|r| r.map(|c| c.chaos)).collect::<Vec<_>>(), "total": m.rated.total, "verdict": m.rated.verdict, "gain": m.rated.gain })).collect::<Vec<_>>() }),
             Some(Seen::Options(all)) => json!({ "options": all.iter().map(|c| c.held.iter().map(|h| json!([h.0.name, h.1, h.2])).collect::<Vec<_>>()).collect::<Vec<_>>() }),
+            Some(Seen::Boss { fight, rumour, drops, .. }) => json!({ "boss": fight.name, "rating": rumour.map(|r| &r.rating), "drops": drops.iter().map(|(n, c, p)| json!([n, c.text(fight.about), p])).collect::<Vec<_>>() }),
             Some(Seen::Map { title, rumour, .. }) => json!({ "map": title, "rumour": rumour.map(|r| [&r.name, &r.map, &r.rating]) }),
         }
     }
@@ -164,6 +179,7 @@ impl Expedition {
                     None => rated(false).child(div().text_color(FAINT).child("Can't read this one")),
                 }.child(places.note())).into_any_element()
             }).collect(),
+            Some(Seen::Boss { fight, rect, mods, rumour, drops }) => vec![boss(fight, rect, mods.as_ref(), *rumour, drops, s, rates, all, places, tips)],
             Some(Seen::Map { title, rect, mods: under, rumour }) => {
                 let said = match rumour {
                     Some(r) => rated(true).child(div().flex_none().text_color(MAP).child(r.name.as_str())).child(tips.words(mods(r), "over-mods", r.mods.clone())).child(tier(&r.rating, false, true, tips, 0)),
@@ -180,8 +196,33 @@ impl Expedition {
     }
 }
 
-/// The setting that leaves essences out.
+/// The settings that leave essences and bosses out.
 const ESSENCES: &str = "showEssences";
+const BOSSES: &str = "showBosses";
+
+/// Beside a boss's map: who is there and what it drops.
+#[allow(clippy::too_many_arguments)]
+fn boss(f: &'static Fight, title: &Place, mods: Option<&Place>, rumour: Option<&'static Rumour>, drops: &[(&'static str, Chance, Option<f64>)], s: &Sources, rates: &Rates, all: Size<Pixels>, places: &Places, tips: Tips) -> AnyElement {
+    let (wide, high_up) = (all.width.as_f32(), all.height.as_f32());
+    let line = high(LG) + px(4.);
+    let (width, tall) = (high(LG).as_f32() * 16.5, line.as_f32() * drops.len() as f32 + high(XL).as_f32() + 24.);
+    // The tooltip's own frame: a part of the window's height, or as wide as its mods.
+    let half = (high_up * 0.215).max(mods.map_or(0., |m| m.width as f32 * wide / 2. + high_up * 0.04));
+    let middle = (title.x + title.width / 2.) as f32 * wide;
+    let left = if middle + half + width <= wide { middle + half } else { (middle - half - width).max(0.) };
+    let top = (title.y as f32 * high_up - 8.).min(high_up - tall - 8.).max(0.);
+    let rows = drops.iter().enumerate().map(|(i, (name, chance, chaos))| {
+        let item = tips.item(div().flex().flex_1().min_w_0().items_center().gap(px(6.))
+            .child(div().flex().flex_none().size(px(20.)).items_center().justify_center().children((s.icon)(name).map(|url| picture_or(&url, 20., || div().into_any_element()))))
+            .child(div().min_w_0().truncate().text_color(FG).child(*name)), ("over-drop", i), name);
+        div().flex().items_center().h(line).gap(px(10.)).child(item)
+            .child(tips.words(div().flex_none().num(LG).text_color(DIM).child(chance.text(f.about)), ("over-chance", i), f.drop_basis(name)))
+            .child(price(rates, *chaos, LG, true).min_w(px(58.)).justify_end())
+    });
+    div().absolute().left(px(left)).top(px(top)).w(px(width)).flex().flex_col().px(px(10.)).py(px(6.)).rounded(px(2.)).bg(PANEL).border_1().border_color(LINE_STRONG).shadow(panel_shadow()).body(LG)
+        .child(div().flex().items_center().justify_between().gap(px(10.)).pb(px(4.)).child(div().min_w_0().truncate().body(XL).text_color(GOLD).child(f.name.as_str())).children(rumour.map(|r| tier(&r.rating, false, false, tips, 0))))
+        .children(rows).child(places.note()).into_any_element()
+}
 
 fn chip() -> Div { div().relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(high(LG) + px(6.)).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).border_1().border_color(LINE_STRONG).text_color(FG) }
 

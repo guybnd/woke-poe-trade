@@ -182,6 +182,10 @@ impl Over {
             if d["type"] == "right-click" { self.expedition_click(&d["at"], cx); return false }
             if d["type"] == "state" && d["running"] == true { self.want_table(cx) }
             if self.expedition.heard(d, &self.from) { self.changed(cx) }
+            if d["type"] == "reading" && self.expedition.is_idle() {
+                let ask = self.from.ask.clone();
+                cx.background_executor().spawn(async move { ask("runeshape-scan-stop", &Value::Null) }).detach();
+            }
         }
         if event["topic"] == ESSENCE {
             let d = &event["data"];

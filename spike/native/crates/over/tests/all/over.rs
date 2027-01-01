@@ -253,3 +253,23 @@ fn a_mark_has_its_tooltip_over_the_open_overlay() {
         assert_eq!(tips, if open { vec!["Chaos Orb"] } else { vec![] });
     }
 }
+
+/// A boss's map shows its card while it's read. A map there is nothing to say about ends the single look.
+#[test]
+fn a_boss_map_shows_its_boss_and_another_ends_the_look() {
+    let mut d = Desk::of(Game::Poe2, Ok(Value::Null));
+    let map = |title: &str| json!({ "type": "reading", "reading": { "data": { "kind": "map", "title": title, "rect": { "x": 0.4, "y": 0.5, "width": 0.1, "height": 0.02 }, "mods": null } } });
+    let once = json!({ "type": "state", "running": true, "once": true });
+    d.expedition(once.clone());
+    d.expedition(map("Sprawling Jungle"));
+    assert_eq!(d.said(), [OverEvent::Shows(true)]);
+    assert!(!d.asked.lock().unwrap().iter().any(|op| op == "runeshape-scan-stop"));
+    d.expedition(json!({ "type": "clear" }));
+    assert_eq!(d.said(), [OverEvent::Shows(false)]);
+    d.expedition(map("Bloodwood"));
+    assert!(d.said().is_empty() && d.asked.lock().unwrap().iter().any(|op| op == "runeshape-scan-stop"));
+    // Switched off, a boss's map is like any other.
+    d.settings.borrow_mut().widget_mut("woke-runeshape-scan").unwrap()["showBosses"] = json!(false);
+    d.expedition(map("Sprawling Jungle"));
+    assert!(d.said().is_empty());
+}
