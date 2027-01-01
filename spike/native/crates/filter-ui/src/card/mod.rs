@@ -533,7 +533,7 @@ impl Render for ItemCard {
     }
 }
 
-const TITLE: &str = "Filter rule for this item";
+const TITLE: &str = "Filter Rule for This Item";
 const KEYS: [(&str, &str); 4] = [("Ctrl + Z", "Undo"), ("Ctrl + Y", "Redo"), ("Ctrl + S", "Save"), ("Double-click", "On the title: minimize")];
 /// "Briskwrap Rhoahide Coat": the name on top, the base under it.
 fn named(f: &Facts) -> (&str, &str) {
