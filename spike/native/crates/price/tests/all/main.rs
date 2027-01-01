@@ -5,6 +5,7 @@ mod add;
 mod bend;
 mod bought_for;
 mod corrupted;
+mod divine;
 mod edits;
 mod lists;
 mod map_board;
