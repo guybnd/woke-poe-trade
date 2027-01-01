@@ -1,4 +1,4 @@
-//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes|bench|replace|sockets|outcomes|essences|skills]`.
+//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2] [window|currencies|changes|bench|replace|sockets|outcomes|essences|skills|marks]`.
 //! On Linux. It's worked as a player does, and a step that does nothing fails it.
 #[cfg(not(target_os = "linux"))]
 fn main() {}
@@ -124,6 +124,7 @@ fn play(out: PathBuf, poe2: bool, part: Option<&str>) {
     if on("sockets") { sockets(&mut p, poe2) }
     if on("outcomes") { outcomes(&mut p, poe2, &all) }
     if on("essences") { essences(&mut p, poe2, &rare, &all) }
+    if on("marks") { marks(&mut p, poe2, &all) }
     if on("skills") { skills(&mut p, poe2, &all) }
     let _ = &p.app;
 }
@@ -217,6 +218,53 @@ fn outcomes(p: &mut Play, poe2: bool, all: &[String]) {
     p.r.shot("essence");
     assert!(p.r.find("given").is_some());
     for id in ["annul", "chaos"] { hold(p, id); p.r.shot(id) }
+}
+/// What the currency in hand would do to each mod stands on the item: those that can go and how likely, the one a Whittling takes, the side it adds to.
+fn marks(p: &mut Play, poe2: bool, all: &[String]) {
+    use woke_craft::pool::Gen;
+    let hold = |p: &mut Play, id: &str, omens: &[&'static str]| {
+        let h = p.h.clone();
+        if p.b().pick.is_some() { h.act(Do::LetGo); p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none())); }
+        p.hand(id, |_| h.act(Do::PickUp(id.into())), |b| b.held && b.action().is_some_and(|a| &*a.id == id));
+        for o in omens { p.hand(o, |_| h.act(Do::Omen(o)), |b| b.omens.iter().any(|x| x.1 && x.0.name == *o)); }
+        p.r.settle();
+        let b = p.b();
+        assert!(b.fates.iter().all(|f| p.r.find(&format!("fate-{}", f.at)).is_some()), "{id}: each mark is drawn");
+        println!("{} {id} {omens:?}: {:?} {:?}", p.r.tag, b.fates, b.adding);
+        p.r.shot(&format!("marks-{}{}{}", if b.item.rarity == woke_craft::item::Rarity::Unique { "unique-" } else { "" }, id.replace(':', "-"), omens.iter().map(|o| format!("-{}", o.rsplit(' ').nth(if o.contains("Sinistral") || o.contains("Dextral") { 1 } else { 0 }).unwrap().to_lowercase())).collect::<String>()));
+    };
+    let not = ["Corrupted", "Mirrored", "Unidentified", "Fractured", "fractured", "desecrated"];
+    if poe2 {
+        let listed: Vec<Value> = serde_json::from_str(include_str!("../tests/all/listed.json")).unwrap();
+        let sword = listed.iter().find(|l| l["base"] == "Greatsword").unwrap()["text"].as_str().unwrap().replace("{class}", "Item Class: Two Hand Swords");
+        p.copy(&sword);
+        for (id, omens) in [("chaos", &["Omen of Whittling"][..]), ("chaos", &["Omen of Dextral Erasure", "Omen of Whittling"]), ("chaos", &[]), ("annul", &["Omen of Sinistral Annulment"])] { hold(p, id, omens) }
+        let sword = find(all, &["Attacks per Second", "Rarity: Rare", "{ Prefix", "{ Suffix"], &not);
+        p.copy(&sword);
+        for (id, omens) in [("fracture", &[][..]), ("chaos", &["Omen of Whittling"]), ("bone:preserved-jawbone", &[]), ("forge-iron", &[])] { hold(p, id, omens) }
+        let ring = find(all, &["Item Class: Rings", "Rarity: Rare", "{ Prefix", "Fire Resistance"], &not);
+        p.copy(&ring);
+        for id in ["exalt", "flux-chaos", "catalyst", "annul", "fracture"] { hold(p, id, &[]) }
+        let amulet = find(all, &["Item Class: Amulets", "Rarity: Unique"], &["Corrupted", "Mirrored", "Unidentified"]);
+        p.copy(&amulet);
+        // One of the catalysts that does something for it.
+        let ids: Vec<String> = p.b().rail.iter().flat_map(|o| o.grades.iter()).map(|g| g.id.to_string()).filter(|id| id.starts_with("catalyst")).collect();
+        let fits = ids.into_iter().find(|id| { let b = p.b(); let a = woke_craft::actions::action(b.item.game, id).unwrap(); !woke_craft::fates::fates(&b.item, &b.pool, None, &woke_craft::engine::outcome(&b.item, &b.pool, a, &[])).is_empty() }).expect("a catalyst for it");
+        hold(p, &fits, &[]);
+        return
+    }
+    let rare = all.iter().find(|t| t.contains("Item Class: Body Armours") && t.contains("Rarity: Rare") && t.contains("{ Prefix") && !not.iter().any(|n| t.contains(n))).unwrap();
+    p.copy(rare);
+    for id in ["exalt", "annul", "chaos", "bench:three"] { hold(p, id, &[]) }
+    // A bench modifier that locks a side.
+    let b = p.b();
+    if b.item.mods.iter().filter(|m| m.side == Gen::Suffix).count() > 2 { let at = b.item.mods.iter().position(|m| m.side == Gen::Suffix).unwrap(); let (h, rev) = (p.h.clone(), b.rev); p.makes("room", |_| h.act(Do::On(rev, Edit::TakeOff(at)))); }
+    hold(p, "bench", &[]);
+    let b = p.b();
+    let m = b.pool.bench.iter().find(|m| &*m.text == "Prefix Modifiers cannot be changed").expect("the bench's lock").clone();
+    let (h, rev) = (p.h.clone(), b.rev);
+    p.makes("locked", |_| h.act(Do::On(rev, Edit::Add(m, woke_craft::edits::Comes { crafted: true, ..Default::default() }))));
+    for id in ["annul", "divine", "scour"] { hold(p, id, &[]) }
 }
 /// The essences' list beside their icon: open on hover, one picked, the icon stays at it, the wheel, the keys and the search.
 fn essences(p: &mut Play, poe2: bool, rare: &str, all: &[String]) {

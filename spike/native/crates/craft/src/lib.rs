@@ -16,6 +16,7 @@ pub mod divine;
 pub mod edits;
 pub mod emotions;
 pub mod engine;
+pub mod fates;
 pub mod feature;
 pub mod focus;
 pub mod gems;
