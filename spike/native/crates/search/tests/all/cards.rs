@@ -39,7 +39,7 @@ fn with_tick_keys(card: &Value) -> Value {
     if card["id"] != "keys" { return card }
     let rows = card["sections"][0]["rows"].as_array_mut().unwrap();
     let was = rows.len();
-    rows.splice(1..1, [("Price check: untick every mod", "Alt + N"), ("Price check: tick the best mods", "Alt + B")].map(|(label, value)| serde_json::json!({ "label": label, "value": value })));
+    rows.splice(1..1, [("Price check: Deselect All", "Alt + N"), ("Price check: Select Best", "Alt + B")].map(|(label, value)| serde_json::json!({ "label": label, "value": value })));
     card["sub"] = card["sub"].as_str().unwrap().replace(&format!("{was} hotkeys"), &format!("{} hotkeys", was + 2)).into();
     card
 }

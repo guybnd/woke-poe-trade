@@ -219,6 +219,14 @@ pub fn picture(path: &str, size: f32) -> AnyElement {
     }
 }
 
+/// The same for what is switched off: grey, and faint.
+pub fn grey_picture(path: &str, size: f32) -> AnyElement {
+    match super::art::image(path) {
+        Some(img) => gpui::img(img).grayscale(true).size(px(size)).aspect_square().flex_none().opacity(0.45).into_any_element(),
+        None => div().size(px(size)).flex_none().into_any_element(),
+    }
+}
+
 /// A key, as it's named on the keyboard.
 /// "Wheel", with the mouse it's on.
 pub fn wheel_cap() -> Div { key_cap("").flex().items_center().gap(px(4.)).child(Act::Wheel.sign()).child("Wheel") }

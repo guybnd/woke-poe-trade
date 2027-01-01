@@ -27,6 +27,8 @@ const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
 pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts: &Options) -> Result<Presets, Error> {
     let mut env = Env::new(data, tables, item, 1);
     (env.start, env.obvious, env.fractured) = (opts.start, opts.obvious, opts.fractured);
+    // The number is a choice of "Best" alone.
+    if opts.start == Start::Best { env.most = opts.most }
     env.map_search = opts.map_search;
     env.ticks = opts.ticks.clone();
     let mut out = game_presets(&env, opts)?;

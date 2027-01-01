@@ -42,6 +42,7 @@ pub struct Part {
     pub when: Option<When>,
     pub dress: Dress,
     pub tab: Option<Tab>,
+    /** Before its heading. */ pub sign: Option<char>,
 }
 /// One of several alike, side by side: all of them take the place of the first, one is seen at a time.
 pub struct Tab {
@@ -72,6 +73,7 @@ impl Page {
     /// The next heading and what is under it.
     pub fn part(mut self, title: impl Into<SharedString>, rows: Vec<Row>) -> Page { self.parts.push(Part { title: title.into(), rows, ..Part::default() }); self }
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Page { if let Some(p) = self.parts.last_mut() { p.hint = hint.into() } self }
+    pub fn sign(mut self, sign: char) -> Page { if let Some(p) = self.parts.last_mut() { p.sign = Some(sign) } self }
     pub fn columns(mut self, n: u8) -> Page { if let Some(p) = self.parts.last_mut() { p.columns = n } self }
     pub fn folded(mut self) -> Page { if let Some(p) = self.parts.last_mut() { p.folded = true } self }
     /// Folded, until `at` says it's open.
@@ -137,6 +139,8 @@ pub struct Row {
     pub signs: &'static [char],
     /// A picture before the label, and the colour of the line at its left.
     pub art: Option<(Option<SharedString>, Option<gpui::Rgba>)>,
+    /// A sign there instead.
+    pub sign: Option<char>,
 }
 
 #[derive(Clone)]
@@ -268,7 +272,7 @@ pub struct Hands {
 // ---- rows ----
 
 fn row(id: impl Into<SharedString>, label: impl Into<SharedString>, control: Control) -> Row {
-    Row { id: id.into(), label: label.into(), hint: "".into(), tells: None, shown: None, words: "", restart: false, wide: false, when: None, off: None, control, first: None, own: None, status: None, before: None, beside: vec![], sure: None, tag: None, over: "".into(), signs: &[], art: None }
+    Row { id: id.into(), label: label.into(), hint: "".into(), tells: None, shown: None, words: "", restart: false, wide: false, when: None, off: None, control, first: None, own: None, status: None, before: None, beside: vec![], sure: None, tag: None, over: "".into(), signs: &[], art: None, sign: None }
 }
 /// Names for fixed values.
 pub fn picks(all: &'static [(&'static str, &'static str)]) -> Picks { Rc::new(move |_| all.iter().map(|(v, n)| (Value::from(*v), SharedString::from(*n))).collect()) }
@@ -319,6 +323,7 @@ impl Row {
     pub fn over(mut self, title: impl Into<SharedString>) -> Row { self.over = title.into(); self }
     pub fn signs(mut self, signs: &'static [char]) -> Row { self.signs = signs; self }
     pub fn art(mut self, picture: Option<SharedString>, line: Option<gpui::Rgba>) -> Row { self.art = Some((picture, line)); self }
+    pub fn sign(mut self, sign: char) -> Row { self.sign = Some(sign); self }
     pub fn beside(mut self, b: Button) -> Row { self.beside.push(b); self }
     pub fn sure(mut self, question: impl Into<SharedString>, know: impl Into<SharedString>) -> Row { self.sure = Some((question.into(), know.into())); self }
     /// Of chips: see `Control::Chips`.

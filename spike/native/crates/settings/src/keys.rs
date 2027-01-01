@@ -159,7 +159,7 @@ impl Settings {
             let hold = Some(text(&w["hotkeyHold"])).filter(|h| !h.is_empty()).unwrap_or("Ctrl");
             if truthy(&w["hotkey"]) { add("Price check (closes when the mouse moves away)", &format!("{hold} + {}", text(&w["hotkey"]))) }
             add("Price check: pin open / unpin", text(&w["wokePinKey"]));
-            for (label, key) in ["Price check: untick every mod", "Price check: tick the best mods"].into_iter().zip(tick_keys(w)) { add(label, key.as_deref().unwrap_or("")) }
+            for (label, key) in ["Price check: Deselect All", "Price check: Select Best"].into_iter().zip(tick_keys(w)) { add(label, key.as_deref().unwrap_or("")) }
         }
         if self.module_on("apt-item-info") {
             let w = self.widget("item-check");

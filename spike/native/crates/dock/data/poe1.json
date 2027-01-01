@@ -167,6 +167,19 @@
  "kinds": {},
  "news": [
   {
+   "id": "readable-settings",
+   "since": "2.0.10",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "settings",
+   "settingsPage": "Hotkeys",
+   "name": "Settings",
+   "note": "New: short names and a symbol on every setting, side by side in cards, and the hotkeys you use come first",
+   "show": true
+  },
+  {
    "id": "price-check-alt-wheel",
    "since": "2.0.9",
    "games": [
@@ -1162,6 +1175,11 @@
   }
  ],
  "toolIcons": {
+  "settings": {
+   "name": "",
+   "art": null,
+   "fa": "fa-cog"
+  },
   "price-check": {
    "name": "",
    "art": null,
@@ -1171,11 +1189,6 @@
    "name": "",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
    "fa": "fa-hammer"
-  },
-  "settings": {
-   "name": "",
-   "art": null,
-   "fa": "fa-cog"
   },
   "woke-loot-filter": {
    "name": "",
