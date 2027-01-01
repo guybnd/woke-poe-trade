@@ -31,7 +31,7 @@ static VERSION: OnceLock<String> = OnceLock::new();
 /// The app's version, told once at the start: each update writes a saved filter once.
 pub fn app_version(v: &str) { let _ = VERSION.set(v.into()); }
 /// A default that must reach the file without an update (defaults-stamp.ts).
-const DEFAULTS_V: u32 = 2;
+const DEFAULTS_V: u32 = 3;
 fn stamp(r: &ranks::Ranks, app: Option<&str>) -> String {
     let mut v = vec![json!(DEFAULTS_V), json!(r.x1), json!(r.x2), json!(r.r1), json!(r.r2), json!(r.r3)];
     v.extend(app.map(|a| json!(a)));

@@ -93,6 +93,8 @@ pub fn text(cx: &Ctx, strictness: Option<&str>, cap: Option<usize>, waystones_fr
     out
 }
 
+/// Maps and waystones drop often: 30% quieter than the other sounds (Guy, 1 Jan 2027).
+const MAP_VOLUME: i64 = 210;
 fn maps(out: &mut String) {
     for (i, band) in t::MAP_BANDS.iter().enumerate() {
         let _ = write!(out, "\nShow # $type->woke->rest $tier->maps{}\n\tClass == \"Maps\"\n\tMapTier >= {}", band.from, band.from);
@@ -103,7 +105,7 @@ fn maps(out: &mut String) {
         let _ = write!(out, "\n\tSetFontSize {size}\n\tSetTextColor {}\n\tSetBorderColor {}\n\tSetBackgroundColor {}", joined(band.text), joined(band.border), joined(band.background));
         if band.from >= 6 {
             let (sound, icon) = if band.from >= 11 { (5, 1) } else { (4, 2) };
-            let _ = write!(out, "\n\tPlayAlertSound {sound} 300\n\tMinimapIcon {icon} White Square");
+            let _ = write!(out, "\n\tPlayAlertSound {sound} {MAP_VOLUME}\n\tMinimapIcon {icon} White Square");
         }
         out.push('\n');
     }
@@ -111,7 +113,7 @@ fn maps(out: &mut String) {
     let b = &t::MAP_BANDS[0];
     let _ = write!(
         out,
-        "\nShow # $type->woke->rest $tier->mapsother\n\tClass == \"Maps\"\n\tSetFontSize 45\n\tSetTextColor {}\n\tSetBorderColor {}\n\tSetBackgroundColor {}\n\tPlayAlertSound 5 300\n\tMinimapIcon 1 White Square\n",
+        "\nShow # $type->woke->rest $tier->mapsother\n\tClass == \"Maps\"\n\tSetFontSize 45\n\tSetTextColor {}\n\tSetBorderColor {}\n\tSetBackgroundColor {}\n\tPlayAlertSound 5 {MAP_VOLUME}\n\tMinimapIcon 1 White Square\n",
         joined(b.text), joined(b.border), joined(b.background)
     );
 }
@@ -143,7 +145,7 @@ fn waystones(out: &mut String, from: f64, level: usize) {
     let look = |out: &mut String, k: Look| {
         let _ = write!(out, "\n\tSetFontSize {}\n\tSetTextColor {} 255\n\tSetBorderColor {} 255\n\tSetBackgroundColor {} 255", k.0, joined(k.1), joined(k.2), joined(k.3));
         if let Some(s) = k.4 {
-            let _ = write!(out, "\n\tPlayAlertSound {s} 300");
+            let _ = write!(out, "\n\tPlayAlertSound {s} {MAP_VOLUME}");
         }
         if let Some(i) = k.5 {
             let _ = write!(out, "\n\tMinimapIcon {i}");

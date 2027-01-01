@@ -112,7 +112,7 @@ function mapBlocks (): string[] {
     `\tSetTextColor ${rgba(band.style.text!)}`,
     `\tSetBorderColor ${rgba(band.style.border!)}`,
     `\tSetBackgroundColor ${rgba(band.style.background!)}`,
-    ...(band.from >= 6 ? [`\tPlayAlertSound ${band.from >= 11 ? 5 : 4} 300`, `\tMinimapIcon ${band.from >= 11 ? 1 : 2} White Square`] : []),
+    ...(band.from >= 6 ? [`\tPlayAlertSound ${band.from >= 11 ? 5 : 4} 210`, `\tMinimapIcon ${band.from >= 11 ? 1 : 2} White Square`] : []),
     ''
   ]).concat([
     // Maps with no tier (Valdo, Nightmare, Shaper guardian, Vaal Temple...).
@@ -122,7 +122,7 @@ function mapBlocks (): string[] {
     `\tSetTextColor ${rgba(MAP_BANDS[0].style.text!)}`,
     `\tSetBorderColor ${rgba(MAP_BANDS[0].style.border!)}`,
     `\tSetBackgroundColor ${rgba(MAP_BANDS[0].style.background!)}`,
-    '\tPlayAlertSound 5 300',
+    '\tPlayAlertSound 5 210',
     '\tMinimapIcon 1 White Square',
     ''
   ])
@@ -247,7 +247,7 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
     '\tSetTextColor 145 30 220 255',
     '\tSetBorderColor 145 30 220 255',
     '\tSetBackgroundColor 235 220 245 255',
-    '\tPlayAlertSound 5 300',
+    '\tPlayAlertSound 5 210',
     '\tMinimapIcon 1 Purple Square',
     '',
     `Show # $type->${OWN_REST_TYPE} $tier->blightedmaps`,
