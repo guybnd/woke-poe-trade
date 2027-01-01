@@ -94,10 +94,10 @@ fn sole_mod(f: &StatFilter) -> Option<&Arc<ParsedModifier>> {
     match &f.sources[..] { [s] => Some(&s.modifier), _ => None }
 }
 
-/// The switch of PoE 2's Mageblood and of an item picker, for each the search has.
-fn lookups(filters: &mut ItemFilters) -> impl Iterator<Item = &mut bool> {
-    let picker = filters.picker.as_mut().filter(|p| p.is_used());
-    filters.mageblood.as_mut().map(|m| &mut m.disabled).into_iter().chain(picker.map(|p| &mut p.disabled))
+/// Switches PoE 2's Mageblood and an item picker, where the search has them.
+fn turn_lookups(filters: &mut ItemFilters, on: bool) {
+    if let Some(m) = &mut filters.mageblood { m.disabled = !on }
+    if let Some(p) = filters.picker.as_mut().filter(|p| p.is_used()) { p.turn(on) }
 }
 
 /// For looking only: each legacy of a Mageblood counts as one more row, and so does an item picker. Whether it's on.
@@ -168,13 +168,13 @@ impl<'a> Panel<'a> {
         }
         // A group's own switch, or a row inside one.
         if let Some(r) = rows_mut(self.stats).find(|r| r.id == id) { r.disabled = false }
-        lookups(self.filters).for_each(|off| *off = true);
+        turn_lookups(self.filters, false);
         self.filters.added_mods.iter_mut().for_each(|m| m.disabled = true);
     }
     /// Only this legacy of a Mageblood.
     pub fn search_only_legacy(&mut self, id: u32) {
         self.stats.iter_mut().for_each(|s| s.head_mut().disabled = true);
-        lookups(self.filters).for_each(|off| *off = true);
+        turn_lookups(self.filters, false);
         self.filters.added_mods.iter_mut().for_each(|m| m.disabled = true);
         if let Some(m) = &mut self.filters.mageblood { m.pick_only(id) }
     }

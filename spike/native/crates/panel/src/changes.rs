@@ -54,7 +54,7 @@ pub(crate) struct Changes {
 impl Panel {
     fn kept_now(&self) -> Kept {
         let p = self.preset();
-        let asks = Asks { preset: self.presets.active, filters: ItemFilters { picker: None, ..p.filters.clone() }, stats: format!("{:?}", p.stats) };
+        let asks = Asks { preset: self.presets.active, filters: p.filters.clone(), stats: format!("{:?}", p.stats) };
         Kept {
             asks, presets: self.presets.clone(), item: self.item.clone(), swapped: self.swapped.clone(), edits: self.edits.clone(), runes: self.filled().clone(), by_hand: self.runes_by_hand().clone(), by_value: self.by_value.clone(), raw: self.tooltip.raw.clone(), gone: self.tooltip.gone.clone(),
             tablet_was: self.tooltip.tablet_was.clone(), strips: (self.maps.strip.clone(), self.maps.tablet.clone(), self.maps.valdo.clone()),

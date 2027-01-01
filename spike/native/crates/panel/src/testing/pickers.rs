@@ -153,6 +153,17 @@ fn any_three_affinities(cx: &mut TestAppContext) {
         click(&mut o, "unpick-0");
         click(&mut o, "unpick-2");
         assert_eq!(asked(&o), [lesser.clone(), moderate.clone(), greater], "all three by name are three");
+        for at in ["unpick-0", "unpick-1", "unpick-2"] { click(&mut o, at) }
+        let count = |o: &Open| o.panel.read_with(o.cx, |p, _| p.counted());
+        assert_eq!((asked(&o), count(&o).as_str()), (vec![three.clone()], "1 of 1 mod"));
+        click(&mut o, "three");
+        assert_eq!((asked(&o), count(&o).as_str()), (vec![], "0 of 1 mod"), "nothing selected, so the box is off");
+        o.panel.update(o.cx, |p, cx| p.tick_box(cx));
+        assert_eq!(asked(&o), [three.clone()], "selected again as it began");
+        o.panel.update(o.cx, |p, _| p.before_changes());
+        click(&mut o, "unpick-1");
+        assert!(o.panel.update(o.cx, |p, cx| p.is_changed() && p.undo_change(cx)));
+        assert_eq!(asked(&o), [three.clone()], "a pick is a change that can be taken back");
     }
     let mut o = open(Game::Poe2, &jewel(&["Lesser Wasting", "Moderate Insulation"]), empty(), |p, _| p, cx);
     o.until("the list", |p, _| p.picks_read());
