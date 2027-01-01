@@ -136,7 +136,9 @@ impl Panel {
             ("least", Some(id)) => { use super::numbers::{End2, NumberBox}; let v = self.number(NumberBox::Row(id, End2::Min)).unwrap_or(10.); self.set_number(NumberBox::Row(id, End2::Min), Some((v * 1.3).ceil()), cx) }
             ("tier-card", Some(id)) => { let at = self.tooltip.item_at.get(); self.over_tier(id, at, true, window, cx) }
             ("vaal", _) => self.vaal_step(text, cx),
-            ("runes-in", _) => match text { "" => self.turn_runes(cx), n => self.add_runes(n.parse().unwrap(), true, cx) },
+            ("runes-in", _) => match text { "" => self.turn_runes(false, cx), n => self.add_runes(n.parse().unwrap(), true, cx) },
+            ("socket", _) => self.open_socket(text.parse().unwrap(), window, cx),
+            ("put-rune", _) => if let Some((ring, rune)) = text.split_once(' ') { self.pick_rune(ring.parse().unwrap(), Some(rune.into()), cx) },
             ("stop-box", _) => self.open_pop(super::tooltip::Pop::Stop(if text == "percent" { super::runes_in::Shown::Percent } else { super::runes_in::Shown::Runes }, "es"), window, cx),
             ("catalyst", _) => self.turn_catalyst(cx),
             ("fracture", Some(id)) => self.edit(cx, |p| p.turn_fracture(id)),

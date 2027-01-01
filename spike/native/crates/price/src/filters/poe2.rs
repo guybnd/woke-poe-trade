@@ -139,7 +139,7 @@ fn find_rune(data: &GameData, text: &str) -> Option<(Stat, StatMatcher)> {
     Some((stat, matcher))
 }
 
-fn rune_rows(env: &Env, range: f64) -> Result<Vec<StatFilter>, Error> {
+pub(crate) fn rune_rows(env: &Env, range: f64) -> Result<Vec<StatFilter>, Error> {
     let mut out = Vec::new();
     for line in env.item.rune_mods.iter().flatten() {
         let Some(parsed) = rune_stat(env.data, line) else { continue };
@@ -212,9 +212,6 @@ pub(crate) fn bound_runes(data: &GameData, tables: &Tables, item: &ParsedItem) -
     }
     (found, theirs)
 }
-/// The ids the trade site has for a rune's line.
-pub(crate) fn rune_ids(data: &GameData, line: &str) -> Vec<String> { rune_stat(data, line).and_then(|s| Some(s.stat.trade.ids.get("rune")?.to_vec())).unwrap_or_default() }
-
 /// Without its numbers and their signs.
 fn only_words(text: &str) -> String {
     let words = text.split(|c: char| c.is_ascii_digit() || matches!(c, '#' | '+' | '-' | '.')).filter(|w| !w.is_empty());

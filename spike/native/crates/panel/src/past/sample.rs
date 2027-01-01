@@ -53,7 +53,7 @@ pub fn fill(kit: &Kit, shelf: &Shelf, texts: &[String]) {
             account_status: woke_net::trade::listing::AccountStatus::Online, indexed_at: Some(woke_base::time::iso((ts - f64::from(n * n + 1) * 3_000_000.) as i64)), listed_item: Arc::new(json!({ "ilvl": 84, "identified": true })), ..Default::default()
         }).collect();
         let entry = Entry { slot: 0, key: format!("sample-{i}"), ts, league: "Standard".into(), name: propose_name(&item, &[], p.filters.map_tier), ref_name: item.info.ref_name.clone(), rarity: rarity(&item).into(), mods: mods_line(p), price: Some(format!("{} div", 13 + 5 * i)) };
-        let whole = Whole { runes: 0, key: entry.key.clone(), ts, item: item_words(&item), filters: Kept::of(p), found: SearchResult { total: 9., ..Default::default() }, listings };
+        let whole = Whole { runes: 0, picked: vec![], key: entry.key.clone(), ts, item: item_words(&item), filters: Kept::of(p), found: SearchResult { total: 9., ..Default::default() }, listings };
         write(shelf, kit.data.is_poe2(), entry, whole).expect("kept");
     }
 }

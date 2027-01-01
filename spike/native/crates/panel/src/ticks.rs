@@ -97,8 +97,8 @@ impl Panel {
         let fractured = self.item.is_fractured && any(|p| matches!(p, Pick::Fractured(_)));
         let ticks = ticks || fractured;
         // Both sides of that are about the item as it is.
-        let runes = if range { self.runes_added() } else { 0 };
-        if runes > 0 { self.put_runes(0) }
+        let runes = if range { self.filled().clone() } else { Default::default() };
+        if !runes.is_empty() { self.put_runes(&Default::default()) }
         let was = if range { self.fresh(player.start) } else { None };
         for p in &picks { player.pick(p) }
         self.seller = player.seller;
@@ -122,7 +122,7 @@ impl Panel {
                 self.beside_strips(|p| p.act(|p| if on.is_empty() { p.clear_all(); } else { p.tick_only(&on) }));
             }
         }
-        if runes > 0 { self.put_runes(runes) }
+        if !runes.is_empty() { self.put_runes(&runes) }
         cx.emit(PanelEvent::Picks(picks));
         self.changed(cx);
         self.recount(cx);

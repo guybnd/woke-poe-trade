@@ -20,7 +20,7 @@ fn wheel(o: &mut Open, what: &str, y: f32) {
     o.cx.simulate_event(gpui::ScrollEvent { position: at, delta: gpui::ScrollDelta::Lines(point(0., y)), ..Default::default() });
     draw(o);
 }
-fn added(o: &Open) -> u32 { o.panel.read_with(o.cx, |p, _| p.runes_added()) }
+fn added(o: &Open) -> u32 { o.panel.read_with(o.cx, |p, _| { let f = p.filled(); f.n + f.picks.len() as u32 }) }
 fn es(o: &Open) -> (f64, Option<f64>) { let n = number(o, "item.energy_shield"); (n.1, n.2) }
 
 /// Click, wheel and undo, and the sockets and the search with them.
@@ -202,7 +202,7 @@ fn they_go_in_place_of_others(cx: &mut TestAppContext) {
         o.panel.update(o.cx, |p, cx| { p.edit(cx, |p| p.tick_every()); });
         draw(&mut o);
         assert!(!asks(&o) && on(&o) == [false, false]);
-        o.panel.update(o.cx, |p, cx| while p.runes_added() > 0 { p.undo_change(cx); });
+        o.panel.update(o.cx, |p, cx| while !p.filled().is_empty() { p.undo_change(cx); });
         draw(&mut o);
         assert_eq!((added(&o), es(&o), on(&o)), (0, was, vec![true, false]));
         // Out, in, and back by undo: the tick is still the player's.
@@ -286,4 +286,68 @@ fn a_socket_more_beside_its_own(cx: &mut TestAppContext) {
     assert!(spot(&mut o, "added-rune-2").is_none() && spot(&mut o, "added-rune-3").is_some());
     press(&mut o, "tip-ring-3", MouseButton::Left);
     assert_eq!((added(&o), es(&o), out(&o)), (0, was, 0));
+}
+
+fn pick(o: &mut Open, ring: u32, what: &str) {
+    press(o, &format!("tip-ring-{ring}"), MouseButton::Right);
+    draw(o);
+    let at = match what { "" => "socket-back-0".into(), name => { let i = o.panel.read_with(o.cx, |p, _| p.in_list(name)); format!("socket-rune-{i}") } };
+    assert!(spot(o, &at).is_some(), "{what}: {at}");
+    if what.is_empty() { press(o, &at, MouseButton::Left) } else { o.panel.update(o.cx, |p, cx| { p.tooltip.pop = None; p.pick_rune(ring, Some(what.into()), cx) }); draw(o) }
+}
+fn sent(o: &Open) -> String { o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string()) }
+
+/// A right click on a socket: one that changes the numbers changes them, another is searched by what it gives, and back.
+#[gpui::test]
+fn a_rune_for_one_socket(cx: &mut TestAppContext) {
+    let mut o = styled_text(Game::Poe2, &MANTLE.replace("S S S S ", "S S "), cx);
+    let (was, body) = (es(&o), sent(&o));
+    press(&mut o, "tip-ring-1", MouseButton::Right);
+    assert!(spot(&mut o, "socket-makes-0").is_some() && spot(&mut o, "socket-back-0").is_none());
+    o.panel.read_with(o.cx, |p, _| assert!(p.in_list("Greater Iron Rune") < p.in_list("Iron Rune") && p.in_list("Iron Rune") < p.in_list("Greater Desert Rune")));
+    let iron = o.panel.read_with(o.cx, |p, _| p.in_list("Greater Iron Rune"));
+    press(&mut o, &format!("socket-rune-{iron}"), MouseButton::Left);
+    assert!(added(&o) == 1 && es(&o).0 > was.0, "{:?}", es(&o));
+    let one = es(&o);
+    // One that gives a resistance: asked for, and two of them are asked for together.
+    pick(&mut o, 2, "Greater Desert Rune");
+    let fire = |o: &Open| o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods.iter().map(|m| (m.stat_ref.clone(), m.min)).collect::<Vec<_>>());
+    let each = fire(&o)[0].1.unwrap();
+    assert_eq!((added(&o), es(&o), fire(&o).len()), (2, one, 1));
+    assert!(sent(&o).contains("rune.stat"));
+    pick(&mut o, 1, "Greater Desert Rune");
+    assert_eq!((es(&o), fire(&o)[0].1), (was, Some(each * 2.)));
+    for _ in 0..3 { o.panel.update(o.cx, |p, cx| p.undo_change(cx)); }
+    draw(&mut o);
+    assert_eq!((added(&o), es(&o), sent(&o)), (0, was, body.clone()));
+    // The button fills the rest, and takes out all. A socket is put back from its list.
+    pick(&mut o, 1, "Greater Desert Rune");
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o)), (2, one));
+    pick(&mut o, 1, "");
+    assert_eq!((added(&o), es(&o), fire(&o).len()), (1, one, 0));
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o), sent(&o)), (0, was, body));
+    // One it doesn't have is asked for.
+    pick(&mut o, 3, "Greater Iron Rune");
+    assert!(added(&o) == 1 && sent(&o).contains(r#""rune_sockets":{"min":3}"#), "{}", sent(&o));
+}
+
+/// In place of one of its own: only that one goes.
+#[gpui::test]
+fn in_place_of_one_of_its_own(cx: &mut TestAppContext) {
+    let text = MANTLE.replace("S S S S ", "S S ").replace("--------\n{ Prefix Modifier \"Unf", "--------\n+28% to Fire Resistance (rune)\n--------\n{ Prefix Modifier \"Unf");
+    let mut o = styled_text(Game::Poe2, &text, cx);
+    super::tooltip::runes_read(&mut o);
+    let (was, row) = (es(&o), o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.origin == Some(Origin::Rune)).unwrap().id));
+    let fire = |o: &Open| o.panel.read_with(o.cx, |p, _| { let f = p.row(row).unwrap(); (f.out, f.roll.as_ref().unwrap().value, f.roll.as_ref().unwrap().min) });
+    assert_eq!(fire(&o), (false, 28., Some(28.)));
+    pick(&mut o, 2, "Greater Iron Rune");
+    assert!(es(&o).0 > was.0);
+    assert_eq!(fire(&o), (false, 14., Some(14.)));
+    pick(&mut o, 1, "Greater Iron Rune");
+    assert!(fire(&o).0);
+    pick(&mut o, 1, "");
+    pick(&mut o, 2, "");
+    assert_eq!((added(&o), es(&o), fire(&o)), (0, was, (false, 28., Some(28.))));
 }

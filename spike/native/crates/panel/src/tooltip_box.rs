@@ -45,11 +45,12 @@ impl Panel {
             Pop::Tablets => (self.tablets_pop(cx), 170.),
             Pop::Bases => (self.bases_pop(cx), 310.),
             Pop::Kind(g) => (self.group_kinds(g, cx), 250.),
+            Pop::Socket(ring) => (self.socket_pop(ring, cx), 340.),
             Pop::Stop(what, _) => (self.stop_pop(what, cx), 118.),
             // It stands in the page, under the bar.
             Pop::Add => return None,
         };
-        let x = match pop { Pop::Number(_) => item.right() - px(wide + 6.), Pop::Farms => spot.right() - px(wide), Pop::Stop(..) => spot.left().min(item.right() - px(wide + 6.)), _ => spot.left() };
+        let x = match pop { Pop::Number(_) => item.right() - px(wide + 6.), Pop::Farms => spot.right() - px(wide), Pop::Stop(..) | Pop::Socket(_) => spot.left().min(item.right() - px(wide + 6.)), _ => spot.left() };
         let at = self.tooltip.pop_at.clone();
         Some(deferred(anchored().position(point(x, spot.bottom() + px(4.))).snap_to_window_with_margin(px(4.)).child(self.frame.reaches(self.tooltip.motion.came(gpui::SharedString::from(format!("{pop:?} comes")), woke_ui::parts::moves::opens,
             div().marked("tip-pop").relative().occlude().w(px(wide)).bg(c(0x0a0807)).border_1().border_color(FRAME_HI).shadow(vec![shadow(0., 8., 24., 0., c(0), false)]).num(px(12.5)).text_color(FG)
