@@ -30,7 +30,7 @@ use woke_ui::widgets::{button, shaded, tip};
 pub const SIZE: (f32, f32) = (1088., 860.);
 
 pub enum EditorEvent { Close, /** To its title bar alone, or back. */ Small, /** Back to its own size, where it stands. */ OwnSize, /** The mouse went down on the title bar: whoever shows the window moves it. */ Bar(gpui::MouseDownEvent) }
-const KEYS: &str = "Keys and mouse in this window\n- Ctrl + Z: Undo\n- Ctrl + Y: Redo\n- Ctrl + S: Save\n- Tab: To the next button; Enter presses it, arrow keys move a slider\n- Mouse back: Back\n- Double-click: The title: minimize";
+const KEYS: [(&str, &str); 7] = [("Ctrl + Z", "Undo"), ("Ctrl + Y", "Redo"), ("Ctrl + S", "Save"), ("Tab", "To the next button"), ("Enter", "Press it"), ("Mouse back", "Back"), ("Double-click", "On the title: minimize")];
 const BAR: f32 = 40.;
 /// Its title bar alone, and as wide.
 pub const SMALL: (f32, f32) = (256., BAR);
@@ -223,7 +223,7 @@ impl Editor {
         let small = self.small;
         div().absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).h(px(22.))
             .child(div().placed("small").absolute().right(px(if poe2 { 62. } else { 66. })).flex().items_center().justify_center().w(px(20.)).h_full().cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Small))))
-            .child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(woke_ui::look::art(poe2))).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Close))))
+            .child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(woke_ui::look::art(poe2))).tooltip(tip("Close\n[[Esc]]")).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Close))))
     }
     fn tabs(&self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let turns = woke_ui::parts::tabs::turns("filter-tabs", w, cx);
@@ -256,7 +256,7 @@ impl Editor {
         let text = match (&f.error, f.homeless()) {
             (Some(e), _) => e.to_string(),
             (None, 0) if f.rejected => "The game would reject this filter as it is. See History for the rule to fix.".into(),
-            (None, 0) if f.game_failed() => return Some(bar("The game couldn't load your filter last time it tried. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Save again; the syntax check will name the rule if one is broken.".into())),
+            (None, 0) if f.game_failed() => return Some(bar("The game couldn't load your filter. In Options › Game, press Reload next to Item Filter, then Reload now here. Still failing? Save again.".into())),
             (None, 0) if let Some(why) = f.says_it_waits() => return Some(bar(why)),
             (None, 0) => {
                 let filter = self.p.filter.clone();
@@ -330,7 +330,7 @@ impl Render for Editor {
                 art::crest(w, set, bounds(point(bar.center().x - px(name / 2.), bar.origin.y + px(14.)), size(px(name), px(10.))));
             }).absolute().size_full())
             .child(self.bar(cx))
-            .child(div().absolute().top_0().right(px(102.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(info("window-keys", KEYS)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
+            .child(div().absolute().top_0().right(px(102.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(woke_ui::parts::help::help("window-keys", "Keys and mouse in this window", KEYS.to_vec())).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
             .child(self.ends(poe2, cx))
             .child(tour::mark("window")).child(self.tour.clone())
             .child(div().absolute().top(px(40.)).right(px(102.)).child(self.share.clone()))

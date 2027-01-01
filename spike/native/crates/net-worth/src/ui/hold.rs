@@ -206,7 +206,7 @@ pub fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, priced: Option<AnyElement>,
     };
     let i = n.window;
     let rate = s.hours.each[i].per_hour.filter(|_| !(n.details && on_section("perHour"))).map(|p| div().placed("rate").flex().items_center().gap(px(4.)).text_color(tone(Some(p))).child(ui.change(p, 13.)).child(format!("/h {}", rates::WINDOWS[i])).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))));
-    let sold = (n.sold[0].count > 0).then(|| link("sold-today", GOLD).num(SM).child(div().child("Sold")).child(ui.sum(n.sold[0].chaos, 13.)).child(div().child("today")).tooltip(tip(format!("{} today. Click for the Sales view", words::many(n.sold[0].count, "sale", "sales")))).on_click(ui.tells({ let poe2 = ui.poe2; move || View::Sales.save(poe2) })));
+    let sold = (n.sold[0].count > 0).then(|| link("sold-today", GOLD).num(SM).child(div().child("Sold")).child(ui.sum(n.sold[0].chaos, 13.)).child(div().child("today")).tooltip(tip(format!("{} today\n[[Click]] for the Sales view", words::many(n.sold[0].count, "sale", "sales")))).on_click(ui.tells({ let poe2 = ui.poe2; move || View::Sales.save(poe2) })));
     let counts = s.set["countListed"] != false;
     let faustus = (n.listed.count > 0 && !ui.poe2).then(|| {
         let l = n.listed;
@@ -215,10 +215,10 @@ pub fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, priced: Option<AnyElement>,
             if l.stale > 0 { format!("{} unsold {} days or more", l.stale, woke_net::js::num(s.set["staleDays"].as_f64().unwrap_or(listed::STALE_DAYS))) } else { String::new() }, "Click for the Listed view".into(),
         ]);
         let f = ui.clone();
-        div().placed("faustus-box").flex().flex_none().items_center().gap(px(5.)).child(tick("count-listed", counts, Some(on(move |to: bool, _: &mut Window, _: &mut gpui::App| f.set("countListed", to)))).tooltip(tip(if counts { "Counted in your total. Click to leave it out" } else { "Left out of your total. Click to count it" })))
+        div().placed("faustus-box").flex().flex_none().items_center().gap(px(5.)).child(tick("count-listed", counts, Some(on(move |to: bool, _: &mut Window, _: &mut gpui::App| f.set("countListed", to)))).tooltip(tip(if counts { "Counted in your total\n[[Click]] to leave it out" } else { "Left out of your total\n[[Click]] to count it" })))
             .child(link("at-faustus", GOLD).num(SM).child(div().flex().items_center().gap(px(4.)).when(!counts, |d| d.text_color(DIM).line_through()).child("At Faustus").child(ui.sum(l.worth, 13.))).children((l.stale > 0).then(|| div().text_color(WARN).child(format!("· {} stale", l.stale)))).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(says)).on_click(ui.tells(|| View::Listed.save(false))))
     });
-    let run = s.run.as_ref().filter(|_| s.runs.live.is_some()).map(|g| link("run-chip", tone(Some(g.profit_chaos))).num(SM).child(div().child("Run")).child(ui.change(g.profit_chaos, 13.)).tooltip(tip(format!("Run {}: {}. Click for the Runs view", g.name, runs::count_label(g.maps, g.fights)))).on_click(ui.tells(|| View::Runs.save(false))));
+    let run = s.run.as_ref().filter(|_| s.runs.live.is_some()).map(|g| link("run-chip", tone(Some(g.profit_chaos))).num(SM).child(div().child("Run")).child(ui.change(g.profit_chaos, 13.)).tooltip(tip(format!("Run {}: {}\n[[Click]] for the Runs view", g.name, runs::count_label(g.maps, g.fights)))).on_click(ui.tells(|| View::Runs.save(false))));
     let week = v.hold.last_week(s, ui.now);
     let line = (week.len() > 1 && !(n.details && on_section("chart"))).then(|| { let all: Vec<f64> = week.iter().map(|p| p.div).collect(); div().w(px(90.)).h(px(18.)).flex_none().child(spark(&all, trend(&all))) });
     let named_sum = |t: &'static str, c: f64| div().id(t).flex().flex_none().items_center().gap(px(4.)).child(caps(t)).child(ui.sum(c, 12.)).tooltip(tip(ui.money.raw(c)));
@@ -323,7 +323,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     all.push(div().flex().flex_none().flex_wrap().items_center().gap(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).child(search(&v.hold.find, 200., w, cx))
         .children((cut.changed > 0).then(|| chip_button("changed", p.changed).child(format!("Changed {}", cut.changed)).tooltip(tip(if p.changed { "Show every item" } else { "Only the items you priced yourself or left out" })).on_click(set(|p| { p.changed = !p.changed; p.falling = false }))))
         .children((!known.selling.is_empty() || ui.now - v.hold.revealed < SHOWN_FOR).then(|| chip_button("worth-selling", p.falling).child(format!("Falling {}", known.selling.len())).tooltip(tip(falls)).on_click(set(|p| { p.falling = !p.falling; p.changed = false }))))
-        .children(p.category.map(|c| chip_button("category", true).child(format!("{} ×", c.label())).tooltip(tip(format!("Only {}. Click to show every category", c.label()))).on_click(set(|p| p.category = None))))
+        .children(p.category.map(|c| chip_button("category", true).child(format!("{} ×", c.label())).tooltip(tip(format!("Only {}\n[[Click]] to show every category", c.label()))).on_click(set(|p| p.category = None))))
         .children(s.divine.map(|_| hide_chip(ui, Limit::Div, w, cx))).child(hide_chip(ui, Limit::Chaos, w, cx)).into_any_element());
 
     let some = !cut.rows.is_empty();
@@ -349,11 +349,11 @@ fn cues(ui: &Ui, worth: &Worth, cut: &Cut, p: &Picks) -> Foot {
         None => cue("cue-tabs", '\u{f5fd}', format!("{} tabs", worth.tabs.len()), "Tabs read", None),
     }];
     if let Some(n) = r.skipped.filter(|n| *n > 0) { all.push(cue("cue-skipped", '\u{f023}', format!("{n} skipped"), "Remove-only tabs: pathofexile.com doesn't let them be read, so they're always left out", None)) }
-    if worth.unpriced > 0 { all.push(cue("cue-unpriced", '\u{f059}', format!("{} no price", worth.unpriced), format!("{} no poe.ninja price (rares aren't searched). Click to {}", words::many(worth.unpriced, "item has", "items have"), if p.unpriced { "hide them" } else { "list them, to set your own price" }), Some((p.unpriced, flips(ui, |h| h.picks.unpriced = !h.picks.unpriced))))) }
+    if worth.unpriced > 0 { all.push(cue("cue-unpriced", '\u{f059}', format!("{} no price", worth.unpriced), format!("{} no poe.ninja price (rares aren't searched)\n[[Click]] to {}", words::many(worth.unpriced, "item has", "items have"), if p.unpriced { "hide them" } else { "list them, to set your own price" }), Some((p.unpriced, flips(ui, |h| h.picks.unpriced = !h.picks.unpriced))))) }
     if cut.hidden > 0 {
         let f = ui.clone();
-        all.push(cue("cue-hidden", '\u{f0b0}', format!("{} hidden", cut.hidden), "Hidden by the Hide < limits. Click to switch them off", Some((false, on(move |(), _: &mut Window, _: &mut gpui::App| for k in ["hideDivOn", "hideChaosOn"] { f.set(k, false) })))));
+        all.push(cue("cue-hidden", '\u{f0b0}', format!("{} hidden", cut.hidden), "Hidden by the Hide < limits\n[[Click]] to switch them off", Some((false, on(move |(), _: &mut Window, _: &mut gpui::App| for k in ["hideDivOn", "hideChaosOn"] { f.set(k, false) })))));
     }
-    if !worth.ignored_lines.is_empty() { all.push(cue("cue-out", '\u{f05e}', format!("{} left out", worth.ignored_lines.len()), format!("Left out of your total by you. Click to {}", if p.ignored { "hide them" } else { "list them, to count one again" }), Some((p.ignored, flips(ui, |h| { h.picks.ignored = !h.picks.ignored; h.just_out.clear() }))))) }
+    if !worth.ignored_lines.is_empty() { all.push(cue("cue-out", '\u{f05e}', format!("{} left out", worth.ignored_lines.len()), format!("Left out of your total by you\n[[Click]] to {}", if p.ignored { "hide them" } else { "list them, to count one again" }), Some((p.ignored, flips(ui, |h| { h.picks.ignored = !h.picks.ignored; h.just_out.clear() }))))) }
     Foot::new(all, read_age(ui, "Stash", s.reader.last_read_at, s.reader.running))
 }

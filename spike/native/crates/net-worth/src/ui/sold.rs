@@ -219,7 +219,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
 
     let changed = v.sold.changed;
     all.push(div().flex().flex_none().flex_wrap().items_center().gap(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).child(search(&v.sold.find, 200., w, cx))
-        .children(v.sold.kind.map(|k| chip_button("sales-kind", true).child(format!("{} ×", k.label())).tooltip(tip(format!("Only {}. Click to show every type", k.label()))).on_click(pick(None))))
+        .children(v.sold.kind.map(|k| chip_button("sales-kind", true).child(format!("{} ×", k.label())).tooltip(tip(format!("Only {}\n[[Click]] to show every type", k.label()))).on_click(pick(None))))
         .children((cut.out > 0 || changed).then(|| chip_button("sales-changed", changed).child(format!("Changed {}", cut.out)).tooltip(tip("Only the sales you left out of the totals")).on_click(ui.click(|v, _, _| { v.sold.changed = !v.sold.changed; v.sold.table.top() })))).into_any_element());
 
     let coin = { let ui = ui.clone(); move || div().flex_none().child(ui.coin(13.)).into_any_element() };

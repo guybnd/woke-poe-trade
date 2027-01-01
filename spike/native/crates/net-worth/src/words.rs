@@ -63,16 +63,16 @@ pub fn held_note(l: &Line, price: impl Fn(f64) -> String) -> Option<String> {
     let ((since, why), ninja) = (l.held?, l.ninja?);
     let on = l.unit > 0.;
     Some(match why {
-        Why::DropRate => format!("{}. poe.ninja says {}, far too much for how often this card drops, so likely fake listings. Counts again once that price comes down. Right-click to set your own price",
+        Why::DropRate => format!("{}. poe.ninja says {}, far too much for how often this card drops\nCounts again once that price comes down\n[[Right-click]] to set your own price",
             if on { format!("Held at its last solid price, {}", price(l.unit)) } else { "Not counted".into() }, price(ninja)),
-        Why::OneDay => format!("{}. poe.ninja says {}, from only one of the last 7 days{}, so it may be fake. Counts once a second day has a price. Right-click to set your own price",
-            if on { "Held at its last solid price" } else { "Not counted" }, price(ninja), if on { ", at 5× or more its earlier price" } else { " (10c or more, with no earlier price to check it against)" }),
+        Why::OneDay => format!("{}. poe.ninja says {}, from only one of the last 7 days{}. Counts once a second day has a price\n[[Right-click]] to set your own price",
+            if on { "Held at its last solid price" } else { "Not counted" }, price(ninja), if on { ", at 5× or more its earlier price" } else { ", with no earlier price" }),
         Why::Spike => {
             let huge = on && ninja >= l.unit * NEVER_RATIO;
-            format!("Counted at {}, its usual price. poe.ninja says {} now, a sudden step of {}× or more, which a few fake listings can cause. {}Right-click to set your own price",
-                price(l.unit), price(ninja), if huge { NEVER_RATIO } else { HOLD_RATIO }, if huge { "A step this big counts only once it has been the price for about 2 weeks. " } else { "Counts once it has held 3 days. " })
+            format!("Counted at {}, its usual price. poe.ninja says {} now, a sudden step of {}× or more\n{}\n[[Right-click]] to set your own price",
+                price(l.unit), price(ninja), if huge { NEVER_RATIO } else { HOLD_RATIO }, if huge { "Counts once it has held about 2 weeks" } else { "Counts once it has held 3 days" })
         }
-        Why::Jump => format!("Held at the last read's price. poe.ninja says {}, a jump of 5× or more in a thin market, which one fake listing can cause. Counts at {} if it holds, sooner if it falls back. Right-click to set your own price",
+        Why::Jump => format!("Held at the last read's price. poe.ninja says {}, a jump of 5× or more. Counts at {} if it holds\n[[Right-click]] to set your own price",
             price(ninja), crate::ledger::clock(since + crate::guard::HOLD_MS)),
     })
 }

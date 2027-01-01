@@ -116,7 +116,7 @@ pub fn table(ui: &Ui, s: Show, w: &mut Window, cx: &mut App) -> Vec<AnyElement> 
             let (this, set, small) = (now[at], ui.clone(), if ui.poe2 { "exalted" } else { "chaos" });
             let coin = div().placed(id).flex_none().child(ui.coin_of(if this { ui.money.small_unit() } else { "div" }, 13.));
             if ui.money.divine.is_none() { return coin.into_any_element() }
-            coin.cursor_pointer().rounded(px(2.)).hover(|s| s.bg(ACCENT_SOFT)).tooltip(tip(if this { format!("In {small}. Click for divines") } else { format!("In divines. Click for {small}") })).on_click(move |_, _, cx| {
+            coin.cursor_pointer().rounded(px(2.)).hover(|s| s.bg(ACCENT_SOFT)).tooltip(tip(if this { format!("In {small}\n[[Click]] for divines") } else { format!("In divines\n[[Click]] for {small}") })).on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 let mut to = now;
                 to[at] = !to[at];
@@ -159,7 +159,7 @@ fn row(ui: &Ui, line: &woke_ui::parts::table::Line, r: &Row, tabs: &Rc<Vec<Share
     let own = r.whole();
     let name = match &own { Some(o) => item::whole_tip(name, Whole { named: o.named.clone().note(note), ..o.clone() }), None => item::tipped(name, of.clone()) };
     let worth = if unpriced { "—".to_string() } else { shown(ui, each, l.unit) };
-    let says = if l.mine { Some(format!("Your price (poe.ninja: {})", l.ninja.map_or("none".into(), price))) } else if unpriced { Some("No poe.ninja price. Right-click to set yours".into()) } else { words::held_note(l, price).or_else(|| other(ui, each, l.unit)) };
+    let says = if l.mine { Some(format!("Your price (poe.ninja: {})", l.ninja.map_or("none".into(), price))) } else if unpriced { Some("No poe.ninja price\n[[Right-click]] to set yours".into()) } else { words::held_note(l, price).or_else(|| other(ui, each, l.unit)) };
     let one = edit_box(ui, edit, &id).unwrap_or_else(|| div().flex().items_center().gap(px(4.)).when(!l.mine, |d| d.text_color(DIM))
         .children((!l.mine && l.held.is_some()).then(|| icon('\u{f28b}', px(9.)).text_color(WARN)))
         .child(p.number("price", worth, &act).when(!l.mine && !out, |d| d.text_color(DIM)).when_some(says, |d, t| d.tooltip(tip(t)))).into_any_element());

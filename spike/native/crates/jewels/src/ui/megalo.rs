@@ -22,9 +22,9 @@ use woke_ui::text_input::Field;
 use woke_ui::widgets::tip;
 
 const ROW: f32 = 22.;
-const TAGS: &str = "Tags found in your build by itself have the gold •; the crown marks your main skill's tags, which count most.\n- Click a tag to drop it, or add any tag below.\n- Your changes stay with this build.";
-const TAGS_2: &str = "Pick the tags your build uses: each notable is scored by the ones it fits.\n- Click a tag to drop it, or add any tag below.\n- With Minions picked, minion lines count in full and your own damage lines count less.";
-const NOTABLES: &str = "Which notables count, and how much.\n- Click a notable to step it through Want (it counts), Must (up to 3: every result has it) and off.\n- The box on a tag's head ticks all of it; the one by Notables ticks every fit. Unticking keeps must-haves.\n- The number is its weight; the best fit is 100. Click it to change it, ↺ goes back to the suggestion.\n- Hover a notable to see what it does.";
+const TAGS: &str = "Tags found in your build by itself have the gold •; the crown marks your main skill's tags, which count most.\n- [[Click]] a tag to drop it, or add any tag below.\n- Your changes stay with this build.";
+const TAGS_2: &str = "Pick the tags your build uses: each notable is scored by the ones it fits.\n- [[Click]] a tag to drop it, or add any tag below.\n- With Minions picked, minion lines count in full and your own damage lines count less.";
+const NOTABLES: &str = "Which notables count, and how much.\n- [[Click]] a notable for Want (it counts), Must (up to 3: every result has it) or off.\n- The box on a tag's head ticks all of it; the one by Notables ticks every fit. Unticking keeps must-haves.\n- The number is its weight; the best fit is 100. [[Click]] it to change it, ↺ goes back to the suggestion.\n- Hover a notable to see what it does.";
 const FULL: &str = "Up to 3 must-haves: a Megalomaniac has 3 notables";
 
 pub struct Megalo { browse: bool, others: bool, tags: Entity<Field>, pub filter: Entity<Field>, seen: Option<(From, Rc<View>)> }
@@ -72,7 +72,7 @@ impl JewelWindow {
         let chips = v.map(|v| div().flex().flex_none().flex_wrap().gap(px(4.)).children(v.weights.iter().map(|(id, _)| {
             let found = v.found.found.contains(id);
             tag_chip(SharedString::from(format!("tag-{id}")), id, Tagged { lit: true, found, main: v.found.main.contains(id), count: None }, poe2)
-                .tooltip(tip(if found { "Found in your build. Click to drop it." } else { "Added by you. Click to remove it." })).on_click(flip(v, id))
+                .tooltip(tip(if found { "Found in your build\n[[Click]] to drop it" } else { "Added by you\n[[Click]] to remove it" })).on_click(flip(v, id))
         })).when(v.weights.is_empty(), |d| d.child(small("No tags yet. Add the ones your build uses."))));
         let browser = v.filter(|_| open).map(|v| {
             let typed = self.megalo.tags.read(cx).text().trim().to_string();

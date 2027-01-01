@@ -29,7 +29,7 @@ impl Play {
             .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); if !this.was_drag { this.with(cx, Core::shut_pop) } }));
         let ink = self.ink(id, 1., cx);
         let cog = p.cog.map(|(act, says)| ink.does_there(div().absolute().top(px((HEAD - 24.) / 2.)).left(px(8.)).size(px(24.)).flex().items_center().justify_center().text_color(c(0xcdbb98)).hover(|s| s.text_color(ACCENT)).child(ink.sign("fa-cog", 13.)), "summary-cog", act, "").tooltip(tip(says)));
-        let title = div().placed("summary-title").flex_none().relative().h(px(HEAD)).flex().items_center().justify_center().gap(px(6.)).px(px(52.)).label(px(18.)).text_color(c(0xe7d3a8)).when(ours, |d| d.tooltip(tip("Drag to move")))
+        let title = div().placed("summary-title").flex_none().relative().h(px(HEAD)).flex().items_center().justify_center().gap(px(6.)).px(px(52.)).label(px(18.)).text_color(c(0xe7d3a8)).when(ours, |d| d.tooltip(tip("[[Drag]] to move")))
             .child(canvas(|_, _, _| (), move |b, _, w, _| art::title_bar(w, set, b)).absolute().inset_0())
             .child(div().relative().min_w_0().truncate().child(p.title)).child(div().relative().flex_none().text_size(px(13.)).text_color(DIM).child(p.small)).children(cog).child(close);
         let (of, had) = (Float::Pop(id), p.size);
@@ -37,7 +37,7 @@ impl Play {
         let live = match &self.drag { Some(Drag::Corner { id: d, live, .. }) if *d == id => *live, _ => None };
         let big = live.or(self.resized.filter(|r| r.0 == id).map(|r| r.2)).or(p.size);
         // Grown from its top middle, both its sides move.
-        let grip = div().placed("summary-grip").absolute().right(px(1.)).bottom(px(1.)).size(px(16.)).cursor(CursorStyle::ResizeUpLeftDownRight).tooltip(tip("Drag to resize"))
+        let grip = div().placed("summary-grip").absolute().right(px(1.)).bottom(px(1.)).size(px(16.)).cursor(CursorStyle::ResizeUpLeftDownRight).tooltip(tip("[[Drag]] to resize"))
             .child(canvas(|_, _, _| (), |b, _, w, _| for by in [5., 10.] {
                 let mut p = PathBuilder::stroke(px(1.));
                 p.move_to(point(b.right() - px(by + 2.), b.bottom() - px(2.)));
@@ -64,7 +64,7 @@ impl Play {
             let line = div().placed(("tool-bar", super::super::row::order(id))).relative().flex().items_center().h(px(24.)).px(px(10.)).whitespace_nowrap().num(SM).text_color(FG).bg(Rgba { a: 0.86, ..PANEL }).border_1().border_color(LINE)
                 .child(self.floats_at(of)).child(body)
                 // While you play it's only to look at.
-                .when(active, |d| d.child(self.lifts(0.)).occlude().cursor_grab().hover(|s| s.border_color(ACCENT)).tooltip(tip("Drag to move"))
+                .when(active, |d| d.child(self.lifts(0.)).occlude().cursor_grab().hover(|s| s.border_color(ACCENT)).tooltip(tip("[[Drag]] to move"))
                     .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.lift(of, e.position) })));
             Some(self.float(of, bar.at, |s| point(s.width / 2., px(BAR_TOP)), screen, line.into_any_element()))
         }).collect()

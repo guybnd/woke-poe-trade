@@ -105,7 +105,7 @@ impl Flasks {
         }
         let (p, set, level) = (self.p.clone(), self.set, self.level);
         let put = on(move |(i, v): (usize, f64), _, cx: &mut App| change(&p, cx, |_, w| set_handle(w.flasks.get_mut(set), i, v, level)));
-        let titles = ["Drops under this line hide. Drag it to hide more or fewer. Strictness still moves it.", "Normal from here", "Big, with a sound, from here", "Beam from here"].map(String::from);
+        let titles = ["Drops under this line hide. Strictness still moves it\n[[Drag]] to hide more or fewer", "Normal from here", "Big, with a sound, from here", "Beam from here"].map(String::from);
         points_ruler(PointsRuler { id: "flask-ruler", starts: at, colours: FLASK_CSS, shares: Default::default(), titles }, &state, put, window, cx)
     }
     fn ranks(&self, f: &FlaskSettings, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

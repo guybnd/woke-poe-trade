@@ -108,7 +108,7 @@ fn per_hour(s: &State, typed: &str, cx: &Cx) -> Option<Card> {
     let left = if r.from_log { "Hideout, town, closed and AFK time left out." } else { "Client.txt wasn't found: hideout time isn't left out." };
     Some(card("answer:net-worth-per-hour", name, "Net worth, per hour of play", "fas fa-coins").section(Section::rows(rows.into())).section(Section::text(vec![
         format!("{read} {left}"),
-        "When 10 div or more, mostly currency, leaves your stash, it counts as a purchase, not a loss. Mark or dismiss one in Net worth's change list.".into(),
+        "10 div or more leaving your stash, mostly currency, counts as a purchase, not a loss. Change it in Net worth's change list.".into(),
     ])))
 }
 

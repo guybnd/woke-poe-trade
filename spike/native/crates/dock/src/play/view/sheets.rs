@@ -47,7 +47,7 @@ impl Play {
         let plus = self.opens(Self::sign("row-plus", "fa-plus", SIGN, vertical).tooltip(tip("Add and remove icons")), What::Icons, cx);
         let gear = self.opens(Self::sign("row-gear", "fa-cog", SIGN, vertical).tooltip(tip("Icon row settings")), What::Switches, cx);
         let silent = self.core.silent();
-        let says = match silent { Some(t) => format!("Messages are quiet, {}. Click for messages again", row::time_left(t, self.core.world.now)), None => "No messages for 30 minutes".into() };
+        let says = match silent { Some(t) => format!("Messages are quiet, {}\n[[Click]] for messages again", row::time_left(t, self.core.world.now)), None => "No messages for 30 minutes".into() };
         // Nothing to silence with the messages off in Settings.
         let bell = Row::of(&self.core.world.settings.borrow()).all_peeks().then(|| Self::sign("row-bell", if silent.is_some() { "fa-bell-slash" } else { "fa-bell" }, BELL, vertical).when(silent.is_some(), |d| d.text_color(GOLD_HI)).tooltip(tip(says))
             .on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.hush(silent.is_none())))));
@@ -98,10 +98,10 @@ impl Play {
             let fa = look.map(|l| l.icon.clone()).or_else(|| of.map(|i| i.fa.clone())).unwrap_or_else(|| if id == super::super::tools::update::ID { "fas fa-download" } else { "fas fa-clock-rotate-left" }.into());
             let elsewhere = !Row::of(&self.core.world.settings.borrow()).wanted_in(id, &self.core.world.zone);
             let says = match away.get(id) {
-                Some(how) if how == "always" => "Click to add it".to_string(),
-                Some(how) => format!("Put away: {how}. Click to bring it back"),
+                Some(how) if how == "always" => "Add it".to_string(),
+                Some(how) => format!("Put away: {how}\n[[Click]] to bring it back"),
                 None if elsewhere => if home { "Not in town, by your settings".into() } else { "Not in maps, by your settings".into() },
-                None if here.contains(id) => "Click to remove it".into(),
+                None if here.contains(id) => "Remove it".into(),
                 None => "Comes up when it has something for you".into(),
             };
             div().placed(("row-icon", row::order(id))).w(relative(0.5)).flex().items_center().gap(px(6.)).pr(px(6.)).min_h(woke_ui::look::row_height()).rounded(px(2.)).text_color(if here.contains(id) { FG } else { DIM }).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))

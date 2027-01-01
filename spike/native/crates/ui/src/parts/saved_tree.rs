@@ -159,7 +159,7 @@ fn folders<H: Host>(h: &mut H, cx: &mut Context<H>) {
 }
 
 /// The keys of every such list, for the window's "?".
-pub const KEYS: [(&str, &str); 6] = [("F2", "Rename"), ("Del", "Remove (Undo for a moment after)"), ("Ctrl + C", "Copy"), ("Ctrl + Click", "Pick another row"), ("Shift + Click", "Pick the rows between"), ("Alt + Up", "Move it up (Alt + ↓: down)")];
+pub const KEYS: [(&str, &str); 7] = [("F2", "Rename"), ("Del", "Remove"), ("Ctrl + C", "Copy"), ("Ctrl + Click", "Pick another row"), ("Shift + Click", "Pick the rows between"), ("Alt + Up", "Move it up"), ("Alt + Down", "Move it down")];
 
 /// The button in the title bar that sorts the list. `all`: your own order first.
 pub fn sorter<S: Copy + PartialEq + 'static>(at: &Spot, popups: &Entity<Popups>, all: &'static [(S, &'static str)], now: S, set: impl Fn(S) + 'static) -> Stateful<Div> {

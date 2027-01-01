@@ -321,7 +321,7 @@ impl Ranks {
             let n = self.scope.iter().filter(|i| self.lanes[**i] == l).count();
             let (lit, painting) = (self.only == Some(l), self.brush == Some(l));
             let brush = div().placed("brush").flex().flex_none().items_center().justify_center().w(px(22.)).h(woke_ui::look::tall(20.)).border_1().border_color(if painting { ink } else { NONE }).text_color(if painting { ink } else { c(0x6d6458) }).map(|d| {
-                let says = if self.picked.is_empty() { format!("Paint {label}: click or sweep bases · key {}", l.key()) } else { format!("Rank the {} picked {label}", self.picked.len()) };
+                let says = if self.picked.is_empty() { format!("Paint {label}\n[[Click]] or [[Drag]] over bases\n[[{}]]", l.key()) } else { format!("Rank the {} picked {label}", self.picked.len()) };
                 d.cursor_pointer().hover(|s| s.text_color(ink).border_color(c(0x3a3026))).child(icon('\u{f1fc}', XS)).tooltip(tip(says)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.use_brush(l, cx) }))
             });
             div().placed(label).flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(2.)).py(px(1.)).border_1().border_l(px(3.)).border_color(if lit { ink } else { Rgba { a: 0.55, ..ink } }).bg(if lit { Rgba { a: 0.14, ..ink } } else { c(0x100d0a) }).label(SM).text_color(ink).cursor_pointer().hover(|s| s.bg(c(0x18130d)))
@@ -359,7 +359,7 @@ impl Ranks {
                 let n = bases.len();
                 line(lane.ink()).folds(*open).when(bases.iter().all(|i| self.picked.contains(i)), picked).child(art(b.list[bases[0]].icon.as_deref())).child(name(*open, label, n))
                     .child(self.ranks(bases.iter().all(|i| b.list[*i].exotic), same, |l| lane_tip(l, &format!("{}: all {n}", l.label()), poe2), move |this, l, cx| this.rank(&of, l, false, cx), cx))
-                    .tooltip(tip(format!("{label}: {n} bases. Click to open; its ranks set them all.")))
+                    .tooltip(tip(format!("{label}: {n} bases\n[[Click]] to open. Its ranks set them all")))
                     .when(self.brush.is_none(), |d| d.on_drag(Dragged { list: mine.clone(), words: format!("{n} bases").into() }, |d, _, _, cx| cx.new(|_| d.clone())))
                     .on_click(cx.listener(move |this, _, _, cx| match this.brush { Some(l) => this.rank(&mine, l, true, cx), None => this.toggle(&key, cx) })).into_any_element()
             }

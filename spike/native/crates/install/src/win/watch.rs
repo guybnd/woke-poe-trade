@@ -56,7 +56,7 @@ fn guard(n: u32) -> Option<Guard> {
 
 pub fn run(root: &Root, args: Vec<String>) -> i32 {
     let who = match Identity::at(&root.0) { Ok(w) => w, Err(e) => { say("Woke PoE Trade", &format!("{e}\n\nRun setup again. Your settings stay."), false); return 2 } };
-    let blocked = || { say(&who.name, "It runs already, but this copy can't reach it. It may have been opened as administrator, or by another program: close it there and try again.", false); 2 };
+    let blocked = || { say(&who.name, "It runs already, but this copy can't reach it. It may have been opened as administrator: close it and try again.", false); 2 };
     let after = args.iter().any(|a| a == AFTER);
     // To the starter this one takes over from: this one works here.
     if after { signal(&name(&who.id, "-took")); }

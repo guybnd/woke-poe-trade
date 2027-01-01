@@ -270,7 +270,7 @@ pub fn state_tip(r: &RowFacts) -> String {
         State::Always => "Always shows: every stack, at least Small, at every Strictness",
         State::Price => "Shows in maps as its price decides",
     };
-    format!("{now}. Click: {}", crate::edit::next_state(r.state, r.pinnable).words())
+    format!("{now}\n[[Click]] {}", crate::edit::next_state(r.state, r.pinnable).words())
 }
 pub fn price_tip(r: &Row, fixed: bool, eff: &Eff, rates: &Rates, now: f64) -> String {
     const EDIT: &str = "Set a step or price to change it";

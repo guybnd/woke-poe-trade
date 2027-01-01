@@ -79,7 +79,7 @@ pub fn title(view: View, searched: Option<&str>, poe2: bool) -> String {
         "Showing listings in chaos and divines.".into()
     };
     let labels: Vec<_> = steps.iter().map(|s| s.label()).collect();
-    format!("{now} Click to change: {}. Filters the listings already loaded, without a new search.", labels.join(", "))
+    format!("{now} Filters the listings already loaded, without a new search.\n[[Click]] {}", labels.join(", "))
 }
 
 /// How far the opening fetch goes looking for chaos listings behind divine ones.

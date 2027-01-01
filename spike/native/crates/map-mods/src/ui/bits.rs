@@ -31,7 +31,7 @@ pub fn heading(r: Rating) -> &'static str { if r == Rating::Ok { "Not rated" } e
 
 /// A mod's rating: a click makes it the next, a right-click picks. `profile`: where it's saved, on hover.
 pub fn rate_chip(id: impl Into<ElementId>, now: Rating, profile: Option<&str>, popups: &Entity<Popups>, set: On<Rating>) -> Stateful<Div> {
-    let title = format!("{}. Click for the next: Bad, Care, Good, none; right-click to pick{}.", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")));
+    let title = format!("{}{}\n[[Click]] Bad, Care, Good, none\n[[Right-click]] Pick one", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")));
     let (popups, pick) = (popups.clone(), set.clone());
     let none = now == Rating::Ok;
     woke_panel::rating_box(div().placed(id), now).w(px(CHIP)).flex().justify_center().cursor_pointer().reach().hover(move |s| if none { s.border_color(LINE_STRONG).text_color(FG) } else { s })

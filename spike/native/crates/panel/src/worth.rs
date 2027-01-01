@@ -18,10 +18,10 @@ use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
 /// "Smart"'s hover.
-pub(crate) const BY_VALUE: &str = "Tight on mods that carry the price, loose on the rest: a rough guess from each mod and its roll. Runs the search.";
+pub(crate) const BY_VALUE: &str = "Tight on mods that carry the price, loose on the rest: a rough guess from each mod and its roll";
 
 /// PoE 2's.
-pub(crate) const BY_WANTED: &str = "Tight on the good mods this kind of gear is bought for, loose on the rest. Runs the search.";
+pub(crate) const BY_WANTED: &str = "Tight on the good mods this kind of gear is bought for, loose on the rest";
 
 #[derive(Default)]
 pub(crate) struct Worth {

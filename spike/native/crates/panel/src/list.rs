@@ -269,7 +269,7 @@ impl Panel {
             } else { d.tooltip(tip(if not {
                 format!("{}\nLeaves out listings with this line from a rune or soul core", chip.full)
             } else if on { chip.full.clone() } else {
-                let more = if can_exclude(row) { "\nAlt + Click or right-click: leave it out" } else { "" };
+                let more = if can_exclude(row) { "\n[[Alt + Click]] or [[Right-click]] to leave it out" } else { "" };
                 format!("{}{more}", chip.full)
             })) })
             .when(not, |d| d.child("Not"))
@@ -317,9 +317,9 @@ impl Panel {
     }
     pub(crate) fn roll_help(&self, word: &str) -> &'static str {
         match word {
-            ANY => "Any roll of each ticked mod. Runs the search.",
-            MINE => "Close to this item's rolls (map stats: this roll or better). Scroll, or Alt + scroll beside the mods, widens them. Runs the search.",
-            TOP => "The best quarter of each ticked mod's range. Runs the search.",
+            ANY => "Any roll of each ticked mod",
+            MINE => "Close to this item's rolls (map stats: this roll or better)\n[[Scroll]] or [[Alt + Scroll]] beside the mods to widen",
+            TOP => "The best quarter of each ticked mod's range",
             _ if self.has_worth() => super::worth::BY_VALUE,
             _ => super::worth::BY_WANTED,
         }

@@ -328,9 +328,9 @@ impl Strip {
     pub(super) fn base(&self, at: &At) -> (bool, &'static str) {
         let on = self.is_base(at);
         (on, match (on, self.cleared.is_some()) {
-            (true, true) => "Searching the plain map. Click to bring back the numbers and mods you had ticked.",
+            (true, true) => "Searching the plain map\n[[Click]] to bring back your numbers and mods",
             (true, false) => "Searching the plain map: no number or mod is ticked.",
-            _ => "Plain map: unticks every number and mod (its kind stays). Click again to undo. Press Search to run it.",
+            _ => "Plain map: no numbers or mods, same kind",
         })
     }
     /// Unticks everything but what the map is; a second time brings it back.
@@ -405,7 +405,7 @@ impl Strip {
 }
 
 pub(super) fn tile_title(label: &str, on: bool) -> String {
-    format!("{label}: {}\n\n{}", raises(label), if on { "In the search. Scroll, drag or type to change it, higher than this one has too. Click to leave it out." } else { "Click to search at least this. Scroll or drag to change it." })
+    format!("{label}: {}\n\n{}", raises(label), if on { "[[Scroll]], [[Drag]] or type to change\n[[Click]] to leave it out" } else { "[[Click]] to search at least this\n[[Scroll]] or [[Drag]] to change" })
 }
 /// A number tile's text: "84%", or a dash for one the map hasn't got.
 pub fn tile_text(t: &Tile) -> String { t.value.map_or("\u{2013}".into(), |v| format!("{}%", num(v))) }

@@ -68,8 +68,8 @@ impl History {
             if lit { b.on_click(move |_, _, cx| filter.update(cx, |f, cx| if back { f.undo(cx) } else { f.redo(cx) })) } else { b.opacity(0.4).cursor_default() }
         };
         let last = f.undo_label().map_or("Nothing to undo".to_string(), |l| format!("Last change: {l}"));
-        line().child(step("undo", '\u{f0e2}', "Undo", f.undo_label().is_some(), "Undo (Ctrl + Z)".into(), true))
-            .child(step("redo", '\u{f01e}', "Redo", f.redo_label().is_some(), f.redo_label().map_or("Redo (Ctrl + Y)".into(), |l| format!("Redo: {l} (Ctrl + Y)")), false))
+        line().child(step("undo", '\u{f0e2}', "Undo", f.undo_label().is_some(), "Undo\n[[Ctrl + Z]]".into(), true))
+            .child(step("redo", '\u{f01e}', "Redo", f.redo_label().is_some(), f.redo_label().map_or("Redo\n[[Ctrl + Y]]".into(), |l| format!("Redo: {l}\n[[Ctrl + Y]]")), false))
             .child(div().flex_1().min_w_0().truncate().body(SM).text_color(DIM).child(last))
     }
     fn drop_button(&self, i: usize, e: &Edit, cx: &App) -> impl IntoElement + use<> {

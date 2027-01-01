@@ -42,7 +42,7 @@ fn spot(name: &str, cx: &App) -> Option<Bounds<Pixels>> {
 
 struct Step { title: &'static str, at: &'static [&'static str], text: &'static str }
 static STEPS: [Step; 6] = [
-    Step { title: "All loot", at: &["all"], text: "One set of step prices for everything. Open it and drag a handle to see more or less. Click a step's dot to turn it off." },
+    Step { title: "All loot", at: &["all"], text: "One set of step prices for everything. Open it, drag a handle, or click a step's dot to turn it off." },
     Step { title: "Custom steps", at: &["page-steps"], text: "Under Customize, a page or section gets its own steps. They win over All loot. The undo arrow goes back to All loot." },
     Step { title: "Steps", at: &["all-steps", "all-open"], text: "Small, Normal, Decent, Big, Tink. Each is bigger and louder. Decent and up get a beam." },
     Step { title: "Section choice", at: &["mode"], text: "By price estimate follows the step prices. Always show or Always hide sets the whole section, whatever the price." },

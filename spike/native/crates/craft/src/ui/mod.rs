@@ -344,7 +344,7 @@ impl CraftWindow {
     fn split(&self, u: &U) -> AnyElement {
         let (me, held, left) = (u.me.clone(), self.split, self.left_at.clone());
         let (grab, at, tell) = (u.me.clone(), self.left_at.clone(), u.tell.clone());
-        div().placed("split").group("split").relative().flex_none().w(px(12.)).cursor_col_resize().tooltip(woke_ui::widgets::tip("Drag to resize. Double-click to reset."))
+        div().placed("split").group("split").relative().flex_none().w(px(12.)).cursor_col_resize().tooltip(woke_ui::widgets::tip("[[Drag]] to resize\n[[Double-click]] to reset"))
             .on_mouse_down(MouseButton::Left, move |e, _, cx| {
                 cx.stop_propagation();
                 if e.click_count == 2 { return tell(Do::Left(None)) }

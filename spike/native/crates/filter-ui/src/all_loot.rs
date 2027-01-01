@@ -80,7 +80,7 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
         let f = p.filter.clone();
         div().placed("league").flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(1.)).rounded(px(10.)).border_1().border_color(c_(0x6fbf7a)).body(XS).text_color(c_(0x8fd49a)).cursor_pointer().whitespace_nowrap()
             .child(icon('\u{f024}', XS)).child(format!("League start · {days}d"))
-            .tooltip(tip(format!("League start: all currency and fragments show, Strictness at most {}, until prices settle. Click to turn off for this league", LEVEL_NAMES[cap])))
+            .tooltip(tip(format!("League start: all currency and fragments show, Strictness at most {}, until prices settle\n[[Click]] to turn off for this league", LEVEL_NAMES[cap])))
             .on_click(move |_, _, cx| f.update(cx, |f, cx| f.start_off(cx)))
     });
     let mine = f.by_hand();
@@ -88,7 +88,7 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
         let nav = p.nav.clone();
         div().placed("by-hand").flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(1.)).rounded(px(10.)).border_1().border_color(ACCENT).body(XS).text_color(ACCENT).cursor_pointer()
             .child(icon('\u{f007}', XS)).child(mine.to_string())
-            .tooltip(tip(format!("Set by hand: {mine} {} Strictness doesn't move (a step, Always or hidden). Click to list them", if mine == 1 { "row or section" } else { "rows and sections" })))
+            .tooltip(tip(format!("Set by hand: {mine} {} Strictness doesn't move (a step, Always or hidden)\n[[Click]] to list them", if mine == 1 { "row or section" } else { "rows and sections" })))
             .on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(crate::nav::Tab::Loot, Some(Loot::AlwaysOn), cx)))
     });
     let (maps, fold) = crate::ladder::maps(p, window, cx);
@@ -124,7 +124,7 @@ pub fn all_loot(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
     let vivid = c.vivid();
     let customs: usize = { let mut keys: Vec<&str> = c.rulers.keys().map(|k| k.as_str()).chain(c.off_by.keys().map(|k| k.as_str()).filter(|k| *k != "all")).collect(); keys.sort(); keys.dedup(); keys.len() };
     let starts = f.eff().map(|e| { let r = crate::edit::Ruler::new(&e, Scope::All); let rates = f.rates(); (1..=5).map(|s| format!("{} {}", STEP_NAMES[s], rates.text(r.shown[s - 1], None))).collect::<Vec<_>>().join(", ") }).unwrap_or_default();
-    let title = format!("All loot: every page and section, unless it has custom steps{}. Steps start at {starts}. Click to {} the step prices", if customs > 0 { format!(" ({customs} have)") } else { String::new() }, if is_open { "fold" } else { "open" });
+    let title = format!("All loot: every page and section, unless it has custom steps{}. Steps start at {starts}\n[[Click]] to {} the step prices", if customs > 0 { format!(" ({customs} have)") } else { String::new() }, if is_open { "fold" } else { "open" });
     let fold = p.filter.clone();
     let filter = p.filter.clone();
     let row = div().flex().flex_wrap().items_center().gap(px(10.))
@@ -134,7 +134,7 @@ pub fn all_loot(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
         .child(icon_button("palette", '\u{f53f}', if vivid { "Palette: Colourful. Each section its own colours and map icon colour" } else { "Palette: Classic. Each step has one look and one map icon; a section only colours the edge" })
             .when(vivid, |d| d.text_color(ACCENT)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.palette = if c.vivid() { None } else { Some("vivid".into()) }))))
         .when(customs > 0, |d| d.child(div().placed("customs").flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(ACCENT).child(icon('\u{f1de}', XS)).child(customs.to_string())
-            .tooltip(tip(format!("Custom steps: {customs} {} not on All loot's steps. Strictness still moves them. Click to list", if customs == 1 { "page or section" } else { "pages and sections" })))
+            .tooltip(tip(format!("Custom steps: {customs} {} not on All loot's steps. Strictness still moves them\n[[Click]] to list", if customs == 1 { "page or section" } else { "pages and sections" })))
             .cursor_pointer().on_click({ let nav = p.nav.clone(); move |_, _, cx| nav.update(cx, |n, cx| n.go(crate::nav::Tab::Loot, Some(Loot::AlwaysOn), cx)) })));
     let steps = is_open.then(|| div().relative().child(crate::tour::mark("all-steps")).child(ruler("all-steps", &p.filter, &p.popups, RulerOpts { scope: Scope::All, cat, name: None, samples: Default::default(), built_in: "Built-in".into(), others: vec![] }, window, cx)));
     div().relative().child(crate::tour::mark("all")).flex_none().mx(px(6.)).mt(px(6.)).flex().flex_col().gap(px(6.)).px(px(10.)).py(px(5.)).border_1().border_color(ACCENT).rounded(px(2.)).bg(PANEL).child(row).children(steps).into_any_element()

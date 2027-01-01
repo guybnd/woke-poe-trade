@@ -86,7 +86,7 @@ pub fn maps(p: &PageCx, window: &mut Window, cx: &mut App) -> (AnyElement, Optio
     let chip = div().placed("maps").flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).border_1().rounded(px(2.)).bg(PANEL_2).body(XS).cursor_pointer().whitespace_nowrap()
         .border_color(if a.on { ACCENT } else { LINE }).text_color(if a.on { FG } else { DIM }).hover(|s| s.text_color(FG)).child(icon('\u{f2f1}', XS)).child("Maps")
         .when(a.on && a.paused, |d| d.child(div().text_color(WARN).child("paused")))
-        .tooltip(tip(if a.on { "Strictness follows your maps: click for the ladder" } else { "Strictness stays put: click to follow your maps" }))
+        .tooltip(tip(if a.on { "Strictness follows your maps\n[[Click]] for the ladder" } else { "Strictness stays put\n[[Click]] to follow your maps" }))
         .on_click(move |_, _, cx| open.update(cx, |o, cx| { *o = !*o; cx.notify() }));
     if !is_open { return (chip.into_any_element(), None) }
     let follow = { let f = p.filter.clone(); on(move |v: bool, _: &mut Window, cx: &mut App| set(&f, cx, |a| a.on = v)) };

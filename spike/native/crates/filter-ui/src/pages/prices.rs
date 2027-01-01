@@ -35,7 +35,7 @@ const MODES: [(&str, &str, &str); 3] = [
     ("drops", "Ask about drops", "Rises move by themselves; drops wait here for Apply, Keep or Tomorrow"),
     ("all", "Ask about every move", "Every move waits here for Apply, Keep or Tomorrow"),
 ];
-const TICK_HELP: &str = "Tick moves, then Apply.\n- [[Shift + Click]] a box to tick every row between it and the last one you clicked.\n- The box on each list header ticks every row in that list.\n- Doubtful rows and rows that would hide an item start unticked.\n- Right-click a ticked row to keep the ticked ones or ask about them tomorrow.";
+const TICK_HELP: &str = "Tick moves, then Apply.\n- [[Shift + Click]] a box to tick every row between it and the last one you clicked.\n- The box on each list header ticks every row in that list.\n- Doubtful rows and rows that would hide an item start unticked.\n- [[Right-click]] a ticked row to keep the ticked ones or ask about them tomorrow.";
 
 struct LogRow { m: Logged, item: Item, week: Vec<f64>, days: usize }
 struct Prices {
@@ -318,7 +318,7 @@ impl Prices {
                 .child(div().placed("select").flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.border_color(ACCENT)).child("Select").child(icon('\u{f0d7}', XS)).tooltip(tip("Tick a whole list at once")).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.select(e, cx))))
                 .child(div().placed("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(TICK_HELP))))
             .child(div().flex_1())
-            .when(undo, |d| d.child(ghost("undo-answer").child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last answer (Ctrl + Z)")).on_click(cx.listener(|this, _, _, cx| this.undo(cx)))))
+            .when(undo, |d| d.child(ghost("undo-answer").child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last answer\n[[Ctrl + Z]]")).on_click(cx.listener(|this, _, _, cx| this.undo(cx)))))
             .when(n > 0, |d| {
                 let b = div().placed("apply-picked").flex().flex_none().items_center().h(woke_ui::look::tall(22.)).px(px(10.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI).label(SM).child(if ticked > 0 { format!("Apply {ticked}") } else { "Apply".into() }).tooltip(tip("Move the ticked items to today's price"));
                 d.child(if ticked > 0 { b.cursor_pointer().on_click(cx.listener(|this, _, _, cx| { let l = this.ticked(); this.answer(l, Answer::Apply, false, cx) })) } else { b.opacity(0.45) })
@@ -391,13 +391,13 @@ impl Prices {
         if rows.is_empty() && !undo { return None }
         let (n, list) = (rows.len(), answers(rows));
         let head = self.head(Fold::Soon, GOLD_HI, "soon", cx).child("Moving soon").map(|d| if n > 0 { d.child(badge(n, GOLD_HI)).child(hint_("moves by itself if the price holds")) } else { d.child(hint_("all applied")) }).child(div().flex_1())
-            .when(undo, |d| d.child(link("undo-soon").flex().items_center().gap(px(4.)).child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last Apply now (Ctrl + Z)")).on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.undo(cx) }))))
+            .when(undo, |d| d.child(link("undo-soon").flex().items_center().gap(px(4.)).child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last Apply now\n[[Ctrl + Z]]")).on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.undo(cx) }))))
             .when(n > 0, |d| d.child(fold_button("soon-all").child(format!("Apply all {n} now")).tooltip(tip("Move every item here to today's price now")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.answer(list.clone(), Answer::Apply, true, cx) }))));
         let open = !self.shut.contains(&Fold::Soon) && n > 0;
         let sorts = open.then(|| {
             let col = |by: Sort, name: &'static str| {
                 let sign = (self.sort.0 == by).then(|| icon(if self.sort.1 { '\u{f0d8}' } else { '\u{f0d7}' }, XS));
-                div().placed(name).flex().items_center().gap(px(4.)).cursor_pointer().hover(|s| s.text_color(ACCENT)).child(name).children(sign).tooltip(tip(format!("Sort by {}; click again to turn it round", name.to_lowercase())))
+                div().placed(name).flex().items_center().gap(px(4.)).cursor_pointer().hover(|s| s.text_color(ACCENT)).child(name).children(sign).tooltip(tip(format!("Sort by {}\n[[Click]] again to turn it round", name.to_lowercase())))
                     .on_click(cx.listener(move |this, _, _, cx| { this.sort = (by, this.sort.0 == by && !this.sort.1); review::sort(&mut this.lists.soon, this.sort.0, this.sort.1); cx.notify() }))
             };
             columns(22.).body(XS).text_color(DIM).child(name_col().child(col(Sort::Name, "Item"))).child(step_col().flex().justify_center().child(col(Sort::Step, "Step"))).child(price_col().child(col(Sort::Price, "Price")))

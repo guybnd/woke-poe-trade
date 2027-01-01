@@ -131,7 +131,7 @@ pub fn name_of(held: Option<&super::hold::Known>, key: Option<&str>, name: &str)
     match key.and_then(|k| held?.line(k)).or_else(|| held?.called(name)) { Some(l) => named(&l.tip, l.frame, l.variant.as_ref()), None => named(words::plain_name(name), -1, None) }
 }
 
-pub fn stop_says(poe2: bool) -> &'static str { if poe2 { "Syncs your public tabs one last time, then shows the summary. When the trade site can't be asked yet, the run ends with the last sync" } else { "Reads your stash one last time and your Faustus listings, then shows the summary" } }
+pub fn stop_says(poe2: bool) -> &'static str { if poe2 { "Syncs your public tabs one last time, then shows the summary" } else { "Reads your stash one last time and your Faustus listings, then shows the summary" } }
 
 // ---- what you do ----
 
@@ -227,7 +227,7 @@ fn start(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthW
     let from = match at {
         None => div().child(if ui.poe2 { "Sync your tabs once first" } else { "Refresh your stash once first" }),
         Some(at) if v.hold.more.run_from.is_some() => div().flex().gap(px(4.)).child(format!("From {} ·", when(at, ui.now))).child(link("run-last-read", ACCENT).body(SM).child(if ui.poe2 { "use the last sync" } else { "use the last read" }).on_click(ui.click(|v, _, _| v.hold.more.run_from = None))),
-        Some(at) => div().flex().items_center().gap(px(5.)).child(format!("From {}", when(at, ui.now))).child(info("run-from", if ui.poe2 { "The last sync. To start earlier, click a point on the chart." } else { "The last stash read. To start earlier, click a point on the chart." })),
+        Some(at) => div().flex().items_center().gap(px(5.)).child(format!("From {}", when(at, ui.now))).child(info("run-from", if ui.poe2 { "The last sync. To start earlier, [[Click]] a point on the chart." } else { "The last stash read. To start earlier, [[Click]] a point on the chart." })),
     };
     let chips = div().flex().flex_wrap().items_center().gap(px(4.)).children(names.iter().map(|n| {
         let to = n.to_string();
@@ -272,7 +272,7 @@ fn card(v: &mut NetWorthWindow, ui: &Ui, r: &Run, w: &mut Window, cx: &mut Conte
     let id = r.id.clone();
     let name = typed_box(v.runs.typed.as_ref(), &format!("rename {id}"), 200.).unwrap_or_else(|| {
         let (id, name) = (id.clone(), r.name.clone());
-        div().placed("run-title").min_w_0().truncate().label(px(15.)).text_color(GOLD).cursor_text().hover(|s| s.underline()).child(r.name.clone()).tooltip(tip("Rename (F2)")).on_click(ui.click(move |v, w, cx| v.rename_run(&id, &name, w, cx))).into_any_element()
+        div().placed("run-title").min_w_0().truncate().label(px(15.)).text_color(GOLD).cursor_text().hover(|s| s.underline()).child(r.name.clone()).tooltip(tip("Rename\n[[F2]]")).on_click(ui.click(move |v, w, cx| v.rename_run(&id, &name, w, cx))).into_any_element()
     });
     let said = format!("{} → {} · {} · {}", clock(r.start_at), r.stopped_at.map_or("now".into(), clock), span(t.ms), if craft { "Crafting".into() } else { count_label(t.maps, t.fights) });
     let end = if live {
@@ -376,7 +376,7 @@ impl Cols<'_> {
         let live = run.stopped_at.is_none();
         for c in &run.costs {
             let (cid, key, name, was) = (c.id.clone(), c.key.clone(), c.name.clone(), c.live);
-            let says = match (c.live, live) { (true, true) => "Follows the price at each stash read. Click to keep this price", (true, false) => "Was live; kept at its price at Stop", _ => "Kept at your price. Click to follow the price at each stash read" };
+            let says = match (c.live, live) { (true, true) => "Follows the price at each stash read\n[[Click]] to keep this price", (true, false) => "Was live; kept at its price at Stop", _ => "Kept at your price\n[[Click]] to follow the price at each stash read" };
             let id = run.id.clone();
             // It starts at today's price again.
             let flip = ui.click(move |v, _, _| {
@@ -409,7 +409,7 @@ impl Cols<'_> {
     fn sold_row(&self, r: &outside::Row, w: &mut Window, cx: &mut App) -> AnyElement {
         let (id, before) = (r.item.id.clone(), r.before);
         let run = self.run.id.clone();
-        let marks = chip_button("before", before).child("before").tooltip(tip(if before { "From before the run: not its profit. Click: it is the run's" } else { "The run's. Click if the item was from before the run" }))
+        let marks = chip_button("before", before).child("before").tooltip(tip(if before { "From before the run, so not its profit\n[[Click]] if it is the run's" } else { "Counts as the run's\n[[Click]] if the item was from before the run" }))
             .on_click(self.ui.tells(move || { let id = id.clone(); Do::Edit { id: run.clone(), keep: false, with: Box::new(move |r| r.sale_marks.entry(id.clone()).or_default().before = Some(!before)) } }));
         let says = div().id("sold").flex_none().body(XS).text_color(DIM).child(if r.collected { "collected" } else { "sold" }).tooltip(tip(if r.collected { "A stash read saw its currency come in" } else if self.ui.poe2 { "Its currency wasn't seen in your public tabs" } else { "Its currency isn't in your stash yet" }));
         // From before: off the profit once collected. The run's: at Faustus until then.

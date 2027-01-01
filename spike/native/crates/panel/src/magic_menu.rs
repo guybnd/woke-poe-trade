@@ -70,22 +70,22 @@ impl Panel {
     /// The name's tooltip: what is searched, what a click does, and the menu.
     pub(crate) fn scope_help(&self) -> String {
         let now = match self.scope() {
-            Scope::Any => "Searching by its mods, on any item of this kind.",
-            Scope::Own => "Searching by its mods, on this base only.",
-            Scope::Base => "Searching it as a base to craft on: this base and item level.",
+            Scope::Any => "By its mods, on any item of this kind",
+            Scope::Own => "By its mods, on this base only",
+            Scope::Base => "As a base to craft on: this base and item level",
         };
         let next = self.next_scope();
         let click = match next {
-            Scope::Any => "Click: by its mods, on any item of this kind",
-            Scope::Own => "Click: only this base",
-            Scope::Base => "Click: price it as a base to craft on",
+            Scope::Any => "[[Click]] Any item of this kind",
+            Scope::Own => "[[Click]] Only this base",
+            Scope::Base => "[[Click]] As a base to craft on",
         };
         // What a magic item starts on is only about the first two.
         match self.magic_group().filter(|_| next != Scope::Base) {
-            None if self.magic_group().is_none() => format!("{now}\n{click}."),
-            None => format!("{now}\n{click}.\nRight-click: when magic items use the base type."),
-            Some(_) if self.magic_mode() == Mode::Group => format!("{now}\n{click}, and remember it for magic items like this.\nRight-click: when magic items use the base type."),
-            Some(_) => format!("{now}\n{click} (this check only).\nRight-click: when magic items use the base type."),
+            None if self.magic_group().is_none() => format!("{now}\n{click}"),
+            None => format!("{now}\n{click}\n[[Right-click]] When magic items use the base type"),
+            Some(_) if self.magic_mode() == Mode::Group => format!("{now}\n{click}, remembered for magic items like this\n[[Right-click]] When magic items use the base type"),
+            Some(_) => format!("{now}\n{click}, this check only\n[[Right-click]] When magic items use the base type"),
         }
     }
     /// A click on the name: the next of its searches.
@@ -111,7 +111,7 @@ impl Panel {
     pub(crate) fn magic_pin(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let group = self.magic_group()?;
         if !self.preset().filters.search_relaxed.as_ref()?.disabled || !self.starts_on_base(&group) { return None }
-        let why = if self.magic_mode() == Mode::Always { "Magic items always use their base type.\nClick to change." } else { "Remembered: magic items like this use their base type.\nClick to change." };
+        let why = if self.magic_mode() == Mode::Always { "Magic items always use their base type\n[[Click]] to change" } else { "Magic items like this use their base type\n[[Click]] to change" };
         Some(div().placed("magic-pin").flex_none().size(px(22.)).flex().items_center().justify_center().border_1().border_color(LINE_SOFT).rounded(px(2.)).text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(FG))
             .child(icon('\u{f08d}', px(10.))).tooltip(tip(why)).on_click(cx.listener(|this, e: &gpui::ClickEvent, _, cx| this.open_magic_menu(e.position(), cx))).into_any_element())
     }

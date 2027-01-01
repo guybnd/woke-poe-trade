@@ -184,8 +184,8 @@ impl Panel {
             };
             let red = k.search == CorruptedSearch::Corrupted;
             out.push(chip("corrupted", lit).relative().tooltip(tip(if k.twice {
-                    "This item is twice corrupted. Corrupted filter: click to change: any, corrupted only (once or twice), or not corrupted."
-                } else { "Corrupted filter. Click to change: any, corrupted only, or not corrupted." }))
+                    "This item is twice corrupted\n[[Click]] Any, corrupted once or twice, not corrupted"
+                } else { "[[Click]] Any, corrupted only, not corrupted" }))
                 .when(lit, |d| d.bg(ACCENT_SOFT)).gap(px(5.))
                 .when(red, |d| d.border_color(DOWN).text_color(DOWN).bg(Rgba { a: 0.12, ..DOWN }))
                 .child(self.orb("Vaal Orb", 16.)).child(word)
@@ -204,7 +204,7 @@ impl Panel {
         // The base's price is this button as well, where there is one.
         if base && self.can_price_as_base() && !self.has_base_price() {
             out.push(chip("as-base", self.facts.base).child("As base")
-                .tooltip(tip("Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo."))
+                .tooltip(tip("Price it as its base: item level, influence and quality over 20, no mods"))
                 .on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());
         }
         let exact = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };

@@ -117,7 +117,7 @@ pub fn ruler(id: impl Into<SharedString>, filter: &Entity<Filter>, popups: &Enti
             let what = if ghost {
                 if r.off.contains(&s) { Some(Do::Toggle(s)) } else if r.is_gold() && under(s) { Some(Do::GoldSmall(true)) } else if !r.is_gold() && under(s) { Some(Do::Start(0, r.nominal[s as usize - 1])) } else { None }
             } else { Some(eye_does(&r, s)) };
-            let title = if ghost { format!("{} · click to turn on", ghost_title(s)) } else if off { format!("{}: off · click to turn on", name(s)) } else { format!("{}: on · click to turn off", name(s)) };
+            let title = if ghost { format!("{}\n[[Click]] to turn on", ghost_title(s)) } else if off { format!("{}: off\n[[Click]] to turn on", name(s)) } else { format!("{}: on\n[[Click]] to turn off", name(s)) };
             let act = act.clone();
             div().placed("eye").flex().flex_none().items_center().justify_center().size(px(12.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(format!("{head}{title}")))
                 .child(icon(if off { '\u{f070}' } else { '\u{f06e}' }, px(9.))).when_some(what, |d, what| d.on_click(move |_, w, cx| { cx.stop_propagation(); act(what.clone(), w, cx) }))

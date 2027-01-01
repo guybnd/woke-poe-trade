@@ -122,7 +122,7 @@ impl Always {
             .child(div().placed("why").w(px(12.)).flex_none().flex().justify_center().text_color(if l.mine() { ACCENT } else { FAINT }).child(icon(sign, XS)).tooltip(tip(format!("{word}: {}", l.why))))
             .child(self.picture(&l.art, cx))
             .child(div().placed("name").min_w_0().truncate().body(SM).text_color(NAME).child(l.name.to_string())
-                .map(|d| if l.item { d.tooltip(name_tip(&self.p.filter, l.name.to_string(), frame, None)) } else { d.tooltip(tip(if l.open { format!("{}. Click to open", l.why) } else { l.why.clone() })) })
+                .map(|d| if l.item { d.tooltip(name_tip(&self.p.filter, l.name.to_string(), frame, None)) } else { d.tooltip(tip(if l.open { format!("{}\n[[Click]] to open", l.why) } else { l.why.clone() })) })
                 .when(l.open, |d| d.cursor_pointer().hover(|s| s.underline()).on_click(cx.listener(move |this, _, _, cx| this.go(&b, cx)))))
             .child(div().flex_1()).children(l.count.map(|n| div().placed("count").body(XS).text_color(FAINT).child(n.to_string()).tooltip(tip(l.why.clone())))).children(least).child(state)
             .when(l.mine(), |d| d.child(icon_button("reset", '\u{f0e2}', format!("Reset: back to what Strictness and prices say for {}", l.name)).opacity(0.45).group_hover(id, |s| s.opacity(1.)).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| always::reset(c, &d_))))))

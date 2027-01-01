@@ -138,7 +138,7 @@ pub struct Grab { pub what: Edge, pub from: f32, pub wide: f32, pub was: crate::
 pub enum Edge { Chart, Half, Cols, Middle }
 impl Edge {
     fn upright(self) -> bool { matches!(self, Edge::Half | Edge::Cols) }
-    fn says(self) -> &'static str { match self { Edge::Chart => "Drag to change the chart's height · double-click to reset", Edge::Middle => "Drag to change this row's height · double-click to fit", _ => "Drag to resize · double-click to reset" } }
+    fn says(self) -> &'static str { match self { Edge::Chart => "[[Drag]] to change the chart's height\n[[Double-click]] to reset", Edge::Middle => "[[Drag]] to change this row's height\n[[Double-click]] to fit", _ => "[[Drag]] to resize\n[[Double-click]] to reset" } }
 }
 /// Its handle, over the edge: put it where the edge is, in what is `relative`.
 /// `room`: how wide that is, or how high the part is now.
@@ -218,7 +218,7 @@ pub fn edit_box(ui: &Ui, open: Option<&(SharedString, Entity<Field>, bool)>, id:
     Some(well(true).id("price-box").flex().flex_none().items_center().h(px(20.)).w(px(84.)).pl(px(5.)).on_click(|_, _, cx| cx.stop_propagation()).child(div().flex_1().min_w_0().child(field.clone()))
         .child(div().placed("price-unit").flex_none().px(px(3.)).cursor_pointer().child(ui.coin_of(unit, 13.))
             // Before the box loses the keyboard.
-            .when(ui.money.divine.is_some(), |d| d.on_mouse_down(MouseButton::Left, move |_, w, cx| { cx.stop_propagation(); w.prevent_default(); flip((), w, cx) }).tooltip(tip("Click for the other unit"))))
+            .when(ui.money.divine.is_some(), |d| d.on_mouse_down(MouseButton::Left, move |_, w, cx| { cx.stop_propagation(); w.prevent_default(); flip((), w, cx) }).tooltip(tip("The other unit"))))
         .into_any_element())
 }
 

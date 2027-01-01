@@ -264,7 +264,7 @@ impl Body for BuildsWindow {
         let feature = self.feature.clone();
         Head {
             busy: loading && some,
-            keys: vec![("F2", "Rename"), ("Del", "Remove (Undo for a moment after)"), ("Ctrl + Click", "Pick another row"), ("Shift + Click", "Pick the rows between"), ("Alt + Up", "Move it up (Alt + ↓: down)"), ("P", "Pin to top (again: unpin)"), ("/", "Filter")],
+            keys: vec![("F2", "Rename"), ("Del", "Remove"), ("Ctrl + Click", "Pick another row"), ("Shift + Click", "Pick the rows between"), ("Alt + Up", "Move it up"), ("Alt + Down", "Move it down"), ("P", "Pin to top, or unpin"), ("/", "Filter")],
             buttons: vec![
                 icon_button("import", '\u{f56f}', "Import a build link (pobb.in, poe.ninja, maxroll…) or PoB code").when(self.importing, |d| d.text_color(ACCENT)).on_click(cx.listener(|this, _, w, cx| this.import_box(!this.importing, w, cx))).into_any_element(),
                 sorts.into_any_element(),

@@ -47,7 +47,7 @@ fn totals(u: &U) -> Option<AnyElement> {
     let cell = |text: SharedString, ink: Rgba| div().flex_1().min_w_0().flex().justify_end().px(px(4.)).num(MD).text_color(ink).child(text);
     let head = |t: &'static str| div().flex_1().min_w_0().flex().justify_end().items_center().gap(px(3.)).px(px(4.)).body(SM).text_color(DIM).child(t);
     let name = || div().flex_none().w(relative(0.3)).px(px(4.)).truncate();
-    Some(div().flex().flex_none().flex_col().max_w(px(736.)).w_full().child(div().flex().child(name()).children(["Now", "Worst", "Typical", "Best"].map(head)).child(head("Upgrade").child(help("upgrade-help", "Chance one Divine raises this above what it is now. Worst and best: every number at its low or high end; typical: the middle of 600 Divines."))))
+    Some(div().flex().flex_none().flex_col().max_w(px(736.)).w_full().child(div().flex().child(name()).children(["Now", "Worst", "Typical", "Best"].map(head)).child(head("Upgrade").child(help("upgrade-help", "Chance one Divine raises this. Worst and best: every number at its low or high end. Typical: the middle of 600 Divines."))))
         .children(all.iter().map(|s| {
             let f = |v: f64| -> SharedString { if s.key.ends_with("dps") { to_fixed(v, 1) } else { num(v.round()) }.into() };
             div().flex().py(px(1.)).border_t_1().border_color(LINE).child(name().body(MD).child(s.label)).child(cell(f(s.now), FG).semibold()).child(cell(f(s.worst), DOWN)).child(cell(f(s.typical), FG)).child(cell(f(s.best), UP)).child(cell(pct(s.beat).into(), if s.beat >= 0.5 { UP } else if s.beat < 0.2 { DOWN } else { FG }))

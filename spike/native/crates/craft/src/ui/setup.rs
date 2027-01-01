@@ -184,7 +184,7 @@ fn level(u: &U, w: &mut Window, cx: &mut App) -> Vec<AnyElement> {
     });
     vec![
         lab("ilvl").into_any_element(),
-        div().placed("ilvl-box").child(typed).on_scroll(turn("ilvl")).tooltip(tip("Type a level, or scroll over it (Shift: 5 at a time)")).into_any_element(),
+        div().placed("ilvl-box").child(typed).on_scroll(turn("ilvl")).tooltip(tip("[[Scroll]] or type to change\n[[Shift + Scroll]] 5 at a time")).into_any_element(),
         div().placed("ilvl-slider").relative().flex().flex_col().w(px(160.)).flex_grow(1000.).max_w(px(256.)).pb(px(14.)).on_scroll(turn("ilvl-range")).child(div().flex().child(bar)).child(div().absolute().left_0().right_0().bottom_0().h(px(14.)).children(ticks)).into_any_element(),
     ]
 }
@@ -219,7 +219,7 @@ pub fn strip(this: &CraftWindow, u: &U, w: &mut Window, cx: &mut Context<CraftWi
         let most = past.max(q);
         let row = div().flex().flex_none().items_center().gap(px(6.)).child(dot()).child(lab("Quality")).children(catalyst);
         if i.jewellery() && i.catalyst.is_none() { return row }
-        row.child(div().placed("quality-box").flex().items_center().gap(px(2.)).child(number_box("quality", woke_ui::steps::Steps::within(0., most as f64).keys_only().at(q as f64), 40., on(move |v: f64, _: &mut Window, _: &mut App| tell(Do::Quality((v.round() as i32).clamp(0, most)))), w, cx)).child(div().num(SM).text_color(DIM).child("%")).tooltip(tip("Type it, or scroll over it. An exceptional base drops with up to 30%."))
+        row.child(div().placed("quality-box").flex().items_center().gap(px(2.)).child(number_box("quality", woke_ui::steps::Steps::within(0., most as f64).keys_only().at(q as f64), 40., on(move |v: f64, _: &mut Window, _: &mut App| tell(Do::Quality((v.round() as i32).clamp(0, most)))), w, cx)).child(div().num(SM).text_color(DIM).child("%")).tooltip(tip("An exceptional base drops with up to 30%\n[[Scroll]] or type to change"))
                 .on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("quality", e, cx) { let to = (q + if up { 1 } else { -1 }).clamp(0, most); if to != q { wheel_tell(Do::Quality(to)) } }))
             .children([0, top, past].into_iter().take(if past > top { 3 } else { 2 }).map(|n| chip_button(("quality-set", n as usize), q == n).child(n.to_string()).on_click(u.click(move || Do::Quality(n)))))
     });

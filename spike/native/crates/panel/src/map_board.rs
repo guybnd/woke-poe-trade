@@ -139,7 +139,7 @@ impl Panel {
         let never = board::never_many(&self.preset().filters, self.data.is_poe2());
         if never && !on { return None }
         let title = if never { "Only waystones with 8 mods or more. A Tier 16 has six at most, so this finds nothing there." }
-            else if on { "Only maps with 8 mods or more. Click to find any number." } else { "Click for maps with 8 mods or more. Only corrupting gives that many, so Not corrupted goes off." };
+            else if on { "Only maps with 8 mods or more\n[[Click]] to find any number" } else { "Only maps with 8 mods or more. Only corrupting gives that many, so Not corrupted goes off" };
         Some(chip("many-mods", on).debug_selector(|| "many-mods".into()).tooltip(tip(title)).gap(px(5.)).child(self.orb("Exalted Orb", 16.)).child("8 mods").on_click(cx.listener(|this, _, _, cx| this.toggle_many(cx))).into_any_element())
     }
     pub(crate) fn save_farm(&mut self, name: &str, ms: u64) { self.board_edit(|s, at, with, set, _| s.save_farm(at, with, set, name, ms)); }
@@ -194,7 +194,7 @@ impl Panel {
         let (many, listed) = (!behind.is_empty(), self.maps.why_open);
         let head = div().seen("map-head").flex().items_center().gap(px(8.))
             .child(div().flex_none().px(px(6.)).py(px(1.)).rounded(px(2.)).text_size(XS).line_height(px(15.)).semibold().map(|d| match tone { Some(t) => d.bg(t).text_color(ON_ACCENT), None => d.bg(HIGH).text_color(DIM) }).child(badge))
-            .child(div().seen("headline").flex_1().min_w_0().truncate().text_size(SM).text_color(words_ink).when(!words.is_empty(), |d| d.tooltip(tip(if many { "The mods behind this, each with its rating. Press to see them." } else { "What this one's mods come to, by your ratings" })))
+            .child(div().seen("headline").flex_1().min_w_0().truncate().text_size(SM).text_color(words_ink).when(!words.is_empty(), |d| d.tooltip(tip(if many { "The mods behind this, each with its rating" } else { "What this one's mods come to, by your ratings" })))
                 .when(many, |d| d.flex().items_center().gap(px(5.)).cursor_pointer().hover(|s| s.text_color(FG)).on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.maps.why_open = !this.maps.why_open; cx.notify() })))
                 .child(div().min_w_0().truncate().child(words.clone())).when(many, |d| d.child(chevron(listed))))
             .when_some(juice, |d, j| d.child(div().seen("juice").flex().items_center().gap(px(4.)).tooltip(tip("Juice: how much this map gives, by your weights in Map mods")).child(div().text_size(XS).text_color(DIM).child("Juice")).child(div().num(MD).semibold().text_color(ACCENT).child(num(j)))))
@@ -234,7 +234,7 @@ impl Panel {
     fn rate_tag(&self, id: (&'static str, usize), of: Rated, now: Rating, cx: &mut Context<Self>) -> AnyElement {
         rating_box(div().seen(id), now).w(px(44.)).flex().items_center().justify_center().gap(px(3.)).cursor_pointer().child(if now == Rating::Ok { "Rate" } else { rating_word(now) }).child(icon('\u{f0d7}', px(8.)))
             .when(now == Rating::Ok, |d| d.border_color(LINE_STRONG).opacity(0.).group_hover("rated-mod", |s| s.opacity(1.)).hover(|s| s.text_color(FG)))
-            .tooltip(tip(if now == Rating::Ok { "Rate this mod" } else { "Press to change its rating" }))
+            .tooltip(tip(if now == Rating::Ok { "Rate this mod" } else { "Change its rating" }))
             .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); this.maps.menu = Some(MapMenu::Rate { at: e.position(), of: of.clone(), now }); cx.notify() }))
             .into_any_element()
     }
@@ -266,7 +266,7 @@ impl Panel {
         for (i, b) in f.farms.iter().enumerate() {
             let (id, menu, on) = (b.id.clone(), b.clone(), b.on);
             let renamed = naming.as_ref().filter(|(_, of)| of.as_ref() == Some(&b.id)).map(|(n, _)| field(n.clone()));
-            let more = if b.goal.is_none() { "Right-click to replace, rename or delete" } else { "Right-click to change what it asks for" };
+            let more = if b.goal.is_none() { "[[Right-click]] to replace, rename or delete" } else { "[[Right-click]] to change what it asks for" };
             let pictured = b.goal != Some(Goal::Any);
             let wide = 11. + if pictured { 20. } else { 0. } + if renamed.is_some() { NAMING } else { b.name.chars().count() as f32 * LETTER * gpui::text_scale() };
             cells.push((wide, part(("farm", i).into()).cursor_pointer()
@@ -364,7 +364,7 @@ impl Panel {
         if !f.never.is_empty() || f.by_name && !f.bulk && self.keeps() {
             let (all, left) = f.unwanted;
             let title = match (all, left) {
-                (0, _) => "You have rated no mod Bad yet. Right-click a mod to rate it.".to_owned(),
+                (0, _) => "No mod is rated Bad yet\n[[Right-click]] a mod to rate it".to_owned(),
                 (_, 0) => "Every mod you rated Bad is in Never".to_owned(),
                 (_, n) => format!("Puts the {} you rated Bad in Never", woke_price::maps::count(n, "mod", "mods")),
             };
@@ -387,8 +387,8 @@ impl Panel {
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); set(this, if on { State::Any } else { to }, cx) }))
         };
         div().flex().flex_none().gap(px(4.))
-            .child(button(0, State::Has, '\u{f00c}', UP, if now == State::Has { "In Must have. Click to remove." } else { "Must have: only maps with this mod" }))
-            .child(button(1, State::Not, '\u{f05e}', DOWN, if now == State::Not { "In Never. Click to remove." } else { "Never: only maps without this mod" }))
+            .child(button(0, State::Has, '\u{f00c}', UP, if now == State::Has { "Take out of Must have" } else { "Must have: only maps with this mod" }))
+            .child(button(1, State::Not, '\u{f05e}', DOWN, if now == State::Not { "Take out of Never" } else { "Never: only maps without this mod" }))
             .into_any_element()
     }
     fn picked_row(&self, list: &'static str, i: usize, r: &Row, state: State, cx: &mut Context<Self>) -> AnyElement {
@@ -397,7 +397,7 @@ impl Panel {
         if !r.gives.is_empty() { notes.push(format!("Gives {}", r.gives)) }
         if r.rare_only { notes.push("Only on rare maps".into()) }
         let rated = r.key.clone().filter(|_| self.keeps());
-        if rated.is_some() { notes.push(if r.rating == Rating::Ok { "Right-click to rate it".into() } else { format!("Rated {}. Right-click to change it.", rating_word(r.rating)) }) }
+        if rated.is_some() { notes.push(if r.rating == Rating::Ok { "[[Right-click]] to rate it".into() } else { format!("Rated {}\n[[Right-click]] to change it", rating_word(r.rating)) }) }
         let head = if self.data.is_poe2() { "Waystone mod" } else { "Map mod" };
         let ids = match list { "must" => ("must-set", "must-text", "must-drop"), "never" => ("never-set", "never-text", "never-drop"), _ => ("map-state", "map-mod-text", "own-drop") };
         let row = match list { "must" => ("must-mod", i), "never" => ("never-mod", i), _ => ("map-mod", i) };
@@ -536,7 +536,7 @@ impl Panel {
         let mut notes: Vec<String> = vec![];
         if !m.gives.is_empty() { notes.push(format!("Gives {}", m.gives)) }
         let keeps = self.keeps();
-        if keeps { notes.push(if rating == Rating::Ok { "Right-click to rate it".into() } else { format!("Rated {}. Right-click to change it.", rating_word(rating)) }) }
+        if keeps { notes.push(if rating == Rating::Ok { "[[Right-click]] to rate it".into() } else { format!("Rated {}\n[[Right-click]] to change it", rating_word(rating)) }) }
         div().w_full().pb(px(2.)).child(div().seen(("listed", i)).flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(2.)).py(px(3.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(edge(rating))
             .map(|d| match tint { Some(t) => d.bg(faint(t, 0.13)), None if sel => d.bg(ACCENT_SOFT), None => d.hover(|s| s.bg(CHIP_GROUND)) })
             .when(keeps, |d| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {

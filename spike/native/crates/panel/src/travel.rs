@@ -12,7 +12,7 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
-const SIGN_IN: &str = "Travel needs a pathofexile.com sign-in: the trade site only sends the travel pass to signed-in searches. Click to sign in.";
+const SIGN_IN: &str = "Travel needs a pathofexile.com sign-in: the trade site only sends the travel pass to signed-in searches\n[[Click]] to sign in";
 /// A door slid out to read its word covers this much.
 const WIDE: f32 = 64.;
 const BAR: f32 = 28.;

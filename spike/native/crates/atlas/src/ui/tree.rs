@@ -181,9 +181,9 @@ impl TreeView {
         let typed = m.variants.contains_key(&n.id);
         let picked = m.variant(n.id, self.plan.now.picks.get(&n.id).copied()).map(|v| v.text.as_str());
         let says = if !m.takes(n.id) { None } else if self.stepping() {
-            Some(self.plan.now.order.iter().position(|o| *o == n.id).map_or("Click to show the whole plan".into(), |i| format!("Point {} of the plan{}. Click to show the whole plan", i + 1, if i >= self.at() { ", still to take" } else { "" })))
-        } else if self.plan.has(n.id) { Some(if typed { format!("Type: {}. Click to change or refund", picked.unwrap_or("none picked")) } else { "Taken. Click to refund".into() }) }
-        else { match m.way(&self.plan.now.order, n.id).len() { 0 => Some("Out of reach".into()), far => Some(format!("Click to {}: {}", if typed { "pick a type" } else { "take" }, points(far))) } };
+            Some(self.plan.now.order.iter().position(|o| *o == n.id).map_or("Not in the plan".into(), |i| format!("Point {} of the plan{}", i + 1, if i >= self.at() { ", still to take" } else { "" })))
+        } else if self.plan.has(n.id) { Some(if typed { format!("Type: {}", picked.unwrap_or("none picked")) } else { "Taken".into() }) }
+        else { match m.way(&self.plan.now.order, n.id).len() { 0 => Some("Out of reach".into()), far => Some(format!("{} away", points(far))) } };
         let note = [m.mechanic.get(&n.id).map(|m| m.to_string()), says.filter(|_| self.plan.unreadable.is_none())].into_iter().flatten().collect::<Vec<_>>().join(" · ");
         d.cursor(woke_ui::cursors::ROW).tooltip_show_delay(std::time::Duration::ZERO).tooltip(passive::tip(false, node_tip(n, picked, note))).into_any_element()
     }
@@ -253,8 +253,8 @@ impl TreeView {
         div().flex().flex_none().items_center().gap(px(2.)).h(px(32.)).pl(px(12.)).pr(px(8.)).border_b_1().border_color(LINE).child(div().min_w_0().truncate().label(LG).text_color(GOLD).child("Atlas tree")).child(div().flex_1())
             .children(dirty.then(|| icon_button("save-as", '\u{f24d}', "Save as a new strategy, leaving this one as it was").on_click(cx.listener(move |this, _, w, cx| this.ask_name(&name, w, cx)))))
             .child(icon_button("mechanics", '\u{f03a}', "Mechanics: light a mechanic's passives").when(open, |d| d.text_color(ACCENT)).on_click(move |_, _, _| feature.act(Do::Edit(Edit::HideMechanics(open)))))
-            .child(step("tree-undo", '\u{f0e2}', "Undo (Ctrl + Z)", self.plan.can_undo(), true)).child(step("tree-redo", '\u{f01e}', "Redo (Ctrl + Y)", self.plan.can_redo(), false))
-            .child(icon_button("tree-fit", '\u{f78c}', "Fit the allocated part (or double-click the tree)").on_click(cx.listener(|this, _, _, cx| this.board.update(cx, |b, cx| b.fit(cx)))))
+            .child(step("tree-undo", '\u{f0e2}', "Undo\n[[Ctrl + Z]]", self.plan.can_undo(), true)).child(step("tree-redo", '\u{f01e}', "Redo\n[[Ctrl + Y]]", self.plan.can_redo(), false))
+            .child(icon_button("tree-fit", '\u{f78c}', "Fit the allocated part\n[[Double-click]] the tree does it too").on_click(cx.listener(|this, _, _, cx| this.board.update(cx, |b, cx| b.fit(cx)))))
             .child(icon_button("tree-close", '\u{f00d}', "Hide the tree").on_click(cx.listener(|_, _, _, cx| cx.emit(Closed))))
     }
     /// How far it's shown now, and the row that says and sets it.
@@ -323,7 +323,7 @@ impl TreeView {
         div().placed("unsaved").absolute().left(px(8.)).top(px(8.)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(5.)).occlude().bg(ca(0x0a0806, 0.9)).border_1().border_color(ACCENT).rounded(px(2.)).whitespace_nowrap().tooltip(tip("The tree has changes you haven't saved"))
             .child(div().flex_none().size(px(8.)).rounded_full().bg(ACCENT).with_animation("unsaved-dot", Animation::new(Duration::from_millis(2400)).repeat(), |d, t| d.opacity(1. - 0.65 * (1. - (2. * t - 1.).abs()))))
             .child(div().label(MD).font_weight(FontWeight::SEMIBOLD).text_color(ACCENT).child("Unsaved"))
-            .child(primary("tree-save").gap(px(5.)).child(icon('\u{f0c7}', XS)).child("Save").child(div().mono(px(10.)).opacity(0.75).child("Ctrl S")).tooltip(tip("Save the tree to this strategy (Ctrl + S)")).on_click(act(Edit::Save(self.id))))
+            .child(primary("tree-save").gap(px(5.)).child(icon('\u{f0c7}', XS)).child("Save").child(div().mono(px(10.)).opacity(0.75).child("Ctrl S")).tooltip(tip("Save the tree to this strategy")).on_click(act(Edit::Save(self.id))))
             .child(ghost("tree-discard").child("Discard").tooltip(tip("Discard: go back to the saved tree")).on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.sent.clear(); this.feature.act(Do::Edit(Edit::Discard(this.id))) })))
     }
 }

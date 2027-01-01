@@ -59,7 +59,7 @@ pub(super) fn after(a: &After, rules: &Rules, at: Option<(f32, f32)>, size: Opti
         div().flex().gap(px(6.)).child(small("pop-off", "Don't show again")).child(small("pop-settings", "Settings")).into_any_element()
     } else {
         div().flex().items_end().gap(px(8.)).child(div().flex().flex_1().min_w_0().flex_wrap().gap(px(4.)).children(died).children(met).children(level))
-            .child(div().flex_none().text_size(SM).text_color(FAINT).mr(px(12.)).child("Click to dismiss")).into_any_element()
+            .child(div().flex_none().text_size(SM).text_color(FAINT).mr(px(12.)).child(woke_ui::parts::help::line("[[Click]] to dismiss"))).into_any_element()
     };
     let body = div().flex().flex_col().flex_1().body(MD).text_color(FG)
         .child(div().flex_1().flex().items_center().gap(px(14.)).pt(px(8.)).pb(px(4.)).child(lead).children(bars).child(div().flex_1().min_w_0().num(MD).children(rows)))

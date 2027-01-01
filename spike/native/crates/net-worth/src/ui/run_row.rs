@@ -153,7 +153,7 @@ pub fn row(ui: &Ui, open: Option<&Editor>, run: &str, r: Row, w: &mut Window, cx
     let words = SharedString::from(r.name.clone());
     let shown = r.chaos.map_or("—".to_string(), |c| format!("{}{}", r.sign.text(), ui.money.text(c)));
     let value = match r.chaos { Some(_) => ui.with_coin(shown, 12.), None => div().child(shown) }.when(!out && !p.mine, |d| d.text_color(r.sign.ink()));
-    let title = r.chaos.map_or("No price: click to set one".into(), |c| format!("{}{}", ui.money.raw(c), if p.mine { ". Your count or price" } else { "" }));
+    let title = r.chaos.map_or("No price\n[[Click]] to set one".into(), |c| format!("{}{}", ui.money.raw(c), if p.mine { ". Your count or price" } else { "" }));
     let plain = |d: gpui::Div| d.when(r.struck, |d| d.line_through().text_color(DIM));
     let many = r.count.filter(|c| *c != 1.).map(|c| div().flex().flex_none().items_center().child(p.number("count", plain(div()).child(format_amount(c)), &asks)).child("\u{a0}×\u{a0}"));
     let name = r.of.tipped(div().placed("name").min_w_0().truncate().when(out, |d| d.line_through().text_color(DIM))).children(word(|| words.clone())).child(words);

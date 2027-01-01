@@ -108,7 +108,7 @@ impl Body for SessionsWindow {
         Head {
             title: s.desk.title.clone().map(Into::into), hotkey: s.desk.hotkey.clone(),
             lights: if waits { vec![(WARN, "Waiting for poe.ninja prices: sessions saved without a divine rate need today's".into())] } else { vec![] },
-            keys: vec![("Esc", "Back out of an open session"), ("Shift + ←", "The range before (Shift + →: after)"), ("Del", "Remove or leave out (Undo for a moment after)")],
+            keys: vec![("Esc", "Back out of an open session"), ("Shift + Left", "The range before"), ("Shift + Right", "The range after"), ("Del", "Remove or leave out")],
             ..Head::default()
         }
     }

@@ -65,7 +65,7 @@ impl BossRunsWindow {
             .child(chance)
             .child(div().flex().flex_none().w(wide(44.))
                 .when(d.rate_from == RateFrom::Typed, |x| x.child(icon_button("own-rate", '\u{f0e2}', "Remove my rate").on_click(cx.listener(move |this, _, _, _| this.edit(Edit::Rate { boss: this.boss.clone(), drop: back.clone(), chance: None })))))
-                .when(added, |x| x.child(icon_button("remove", '\u{f1f8}', "Remove this drop. You can undo.").on_click(cx.listener(move |this, _, _, cx| this.remove_drop(&gone, cx))))))
+                .when(added, |x| x.child(icon_button("remove", '\u{f1f8}', "Remove this drop").on_click(cx.listener(move |this, _, _, cx| this.remove_drop(&gone, cx))))))
     }
     fn remove_drop(&mut self, name: &str, cx: &mut Context<Self>) {
         let boss = self.boss.clone();

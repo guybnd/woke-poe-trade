@@ -88,7 +88,7 @@ impl Filter {
         }
         if settled && let Some(n) = self.file_note(now) { out.push(n) }
         if self.game_failed() {
-            out.push(note("load", 1, true, Some(Tab::History), "The game couldn't load your filter. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Open the editor and save again."));
+            out.push(note("load", 1, true, Some(Tab::History), "The game couldn't load your filter. In Options › Game, press Reload next to Item Filter, then Reload now here. Still failing? Save again."));
         } else if let Some(name) = self.wrong_in_game() {
             if is_offline(name) {
                 let at = self.cfg.rest.get("noApp").and_then(|n| n["at"].as_f64());

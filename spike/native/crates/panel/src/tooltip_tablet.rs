@@ -116,7 +116,7 @@ impl Panel {
         if let Some((art, ink)) = rated_as(rating).filter(|_| key.is_some()) {
             let listed = l.listed;
             tags.push((SIGN, tag_chip(("tablet-rated", l.at), "", ink, Rgba { a: 0.55, ..ink }).gap(px(0.)).child(icon(art, px(10.)))
-                .tooltip(tip(if rating == Rating::Good { "High value: starts in the search on every tablet you check. Click to change it".to_owned() } else { format!("You rated it {}. Click to change it", rating_word(rating)) }))
+                .tooltip(tip(if rating == Rating::Good { "High value: starts in the search on every tablet you check\n[[Click]] to change it".to_owned() } else { format!("You rated it {}\n[[Click]] to change it", rating_word(rating)) }))
                 .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| { cx.stop_propagation(); this.rate_tablet(listed, e.position(), cx) })).into_any_element()));
         }
         if let Some(prefix) = l.prefix.filter(|_| alt) {
@@ -133,7 +133,7 @@ impl Panel {
     fn tablet_sign(&self, l: &Line, cx: &mut Context<Self>) -> Tag {
         let (at, to) = (l.at, after(l.state));
         let chip = match sign(l.state) {
-            Some((art, ink, edge, help)) => tag_chip(("tablet-sign", at), "", ink, edge).gap(px(0.)).child(icon(art, px(10.))).tooltip(tip(format!("{help}. Click for the next one")))
+            Some((art, ink, edge, help)) => tag_chip(("tablet-sign", at), "", ink, edge).gap(px(0.)).child(icon(art, px(10.))).tooltip(tip(format!("{help}\n[[Click]] for the next one")))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.set_tablet(at, to, cx) })).into_any_element(),
             None => div().into_any_element(),
         };
@@ -184,7 +184,7 @@ impl Panel {
     }
     /// The saved searches, as a map's are told.
     pub(crate) fn tablet_farms(&self) -> Option<Vec<Farm>> {
-        Some(self.tablet_tip()?.saved.iter().map(|s| Farm { id: s.id.clone(), name: s.name.clone(), goal: None, changed: false, on: s.on, title: "Your saved search. Right-click to replace, rename or delete it".into() }).collect())
+        Some(self.tablet_tip()?.saved.iter().map(|s| Farm { id: s.id.clone(), name: s.name.clone(), goal: None, changed: false, on: s.on, title: "Your saved search\n[[Right-click]] to replace, rename or delete it".into() }).collect())
     }
 
     // ---- "Add a mod" ----
@@ -259,7 +259,7 @@ impl Panel {
         let choice = |n: usize, to: Want| {
             let (art, ink, edge, help) = sign(to)?;
             let on = now == to;
-            Some(div().marked(("tablet-put", i * 3 + n)).flex_none().w(px(22.)).h(px(17.)).flex().items_center().justify_center().rounded(px(2.)).border_1().cursor_pointer().tooltip(tip(if on { "Click to take it out" } else { help }))
+            Some(div().marked(("tablet-put", i * 3 + n)).flex_none().w(px(22.)).h(px(17.)).flex().items_center().justify_center().rounded(px(2.)).border_1().cursor_pointer().tooltip(tip(if on { "Take it out" } else { help }))
                 .map(|d| if on { d.border_color(edge).bg(Rgba { a: 0.35, ..edge }).text_color(ink) } else { d.border_color(c(0x2c241a)).text_color(c(0x6a6256)).hover(move |s| s.border_color(edge).text_color(ink)) }).child(icon(art, px(10.)))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.turn_listed(i, to, cx) })))
         };

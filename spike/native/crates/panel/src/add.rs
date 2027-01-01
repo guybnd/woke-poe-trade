@@ -291,7 +291,7 @@ impl Panel {
                 }
                 if h.unusual && !(i > 0 && hits[i - 1].unusual) {
                     lines.push(div().placed("unusual").mt(px(2.)).pt(px(4.)).pb(px(2.)).px(px(8.)).border_t_1().border_color(LINE).label(px(12.)).text_color(DIM)
-                        .tooltip(tip("Mods this kind of item doesn't roll as a prefix or suffix, by the game's data. Still searchable: a unique, a corruption or an older item can have them."))
+                        .tooltip(tip("Not a prefix or suffix on this kind of item. A unique, a corruption or an older item can have them."))
                         .child("Not usually on this item").into_any_element());
                 }
                 let mut line = div().placed(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor(woke_ui::cursors::ROW).body(LG).text_color(colour(h.kind))

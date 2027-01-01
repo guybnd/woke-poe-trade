@@ -15,14 +15,14 @@ pub(crate) fn count(found: Option<(f64, bool)>, shown: usize, no_answer: bool) -
 /// `least`: how many a seller has at least.
 pub(crate) fn bulk(on: bool, more_pages: bool, least: u32) -> String {
     let said = match (on, more_pages) {
-        (true, _) => format!("Showing sellers with {least} or more. Click to show all."),
-        (_, true) => format!("Only sellers with {least} or more. Loads more listings if fewer than {BULK_ENOUGH} sellers show (up to 100)."),
-        _ => format!("Only sellers with {least} or more."),
+        (true, _) => format!("Showing sellers with {least} or more\n[[Click]] to show all"),
+        (_, true) => format!("Only sellers with {least} or more. Loads up to 100 listings if fewer than {BULK_ENOUGH} sellers show"),
+        _ => format!("Only sellers with {least} or more"),
     };
-    format!("{said} Scroll to change how many.")
+    format!("{said}\n[[Scroll]] to change how many")
 }
 pub(crate) fn bulk_search(least: u32) -> String {
-    format!("The same search, showing only sellers with {least} or more. Loads up to 100 listings if fewer than {BULK_ENOUGH} sellers show.\n\nScroll here, or drag the number, to change how many.")
+    format!("Only sellers with {least} or more. Loads up to 100 listings if fewer than {BULK_ENOUGH} sellers show\n[[Scroll]] or [[Drag]] the number to change it")
 }
 /// Sellers with fewer than asked for, but more than one.
 pub(crate) fn fewer(sellers: usize, least: u32) -> String {

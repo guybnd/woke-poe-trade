@@ -73,7 +73,7 @@ pub fn list(p: &PageCx, rows: Vec<CanBe>, rates: &Rates, _: &mut Window, cx: &mu
             });
             Some(tick("tick", is_on, set).into_any_element())
         };
-        let says = if u.no_drop && u.boss { Some("Only a boss drops it, so it's left out of the average. Tick it while you farm that boss to count it in this base's price.") }
+        let says = if u.no_drop && u.boss { Some("Only a boss drops it, so it's left out of the average. Tick it while you farm that boss.") }
             else if u.no_drop { None }
             else if u.boss_in { Some("A boss drop you count in while you farm that boss") }
             else if u.chase { Some("Chase (T0): never in the average, the base shows in Chase uniques") }

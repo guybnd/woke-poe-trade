@@ -286,7 +286,7 @@ impl SearchBox {
                 let pick = f.name.clone();
                 div().placed(("foul", i)).flex().items_start().gap(px(12.)).px(px(4.)).py(px(3.)).rounded(px(2.)).border_1().cursor_pointer()
                     .map(|d| if on { d.border_color(MOD_FOULBORN).bg(PANEL_2) } else { d.border_color(gpui::transparent_black()).hover(|s| s.bg(PANEL_2)) })
-                    .tooltip(tip(if on { "Trade site searches this Foulborn kind. Click to search the plain unique again" } else { "Pick to make Trade site search Foulborn copies" }))
+                    .tooltip(tip(if on { "Trade site searches this Foulborn kind\n[[Click]] to search the plain unique again" } else { "Pick to make Trade site search Foulborn copies" }))
                     .child(note(f.name.clone().unwrap_or_else(|| "Foulborn".into())).flex_none().w(wider(150.)).pt(px(1.)))
                     .child(wide().flex().flex_col().children(f.adds.iter().enumerate().map(|(n, l)| mod_line(("adds", n), l, MOD_FOULBORN, is_lit(l), poe2))).children(f.replaces.iter().enumerate().map(|(n, l)| mod_line(("replaces", n), l, DIM, false, poe2).line_through())))
                     .children(f.chaos.map(|c| money.price(Some(c), true)))

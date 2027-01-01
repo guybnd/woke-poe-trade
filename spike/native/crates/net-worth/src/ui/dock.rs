@@ -278,7 +278,7 @@ impl NetWorthIcon {
         let all = frame().children(Self::stale(ui));
         let reader = &s.reader;
         if !s.open {
-            let text = match (&reader.error, reader.last_read_at) { (Some(e), _) => e.message.clone(), _ if reader.running => "Reading your stash…".into(), (_, Some(at)) => format!("Read {}. Click to open.", words::ago_phrase(at, ui.now)), _ => "Not read yet. Click to open.".into() };
+            let text = match (&reader.error, reader.last_read_at) { (Some(e), _) => e.message.clone(), _ if reader.running => "Reading your stash…".into(), (_, Some(at)) => format!("Read {}\n[[Click]] to open", words::ago_phrase(at, ui.now)), _ => "Not read yet\n[[Click]] to open".into() };
             return all.child(dim(text));
         }
         if signed_out(s) { return all.child(dim("Signed out of pathofexile.com.")).child(div().flex().child(link("sign-in", GOLD).underline().child("Sign in in Settings").on_click(ui.tells(|| Do::Settings("Game & league"))))) }
