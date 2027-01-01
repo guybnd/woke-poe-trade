@@ -213,7 +213,7 @@ pub struct Hit {
     pub kind: AddedModKind,
     /// Found by the name of a rune or soul core.
     pub rune: Option<Arc<runes::RuneLine>>,
-    /// Outside the item's own mods: "Not usually on this item".
+    /// Outside the item's own mods: "Unusual on this item".
     pub unusual: bool,
 }
 

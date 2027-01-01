@@ -213,7 +213,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
             let mut b = body().child(div().flex().items_center().gap(px(4.))
                 .child(dot("no-icon", mark.is_none(), "No minimap icon").text_color(FAINT).child(icon('\u{f05e}', XS)).on_click(to(None)))
                 .children([15., 11., 8.].into_iter().enumerate().filter(|_| s.edits != Edits::Section).map(|(i, big)| dot(size_name(i as f64), mark.as_ref().is_some_and(|m| m.size == i as f64), format!("{} icon", size_name(i as f64))).text_size(px(big)).text_color(ink).child(glyph(&cur.shape)).on_click(to(Some(Icon { size: i as f64, ..cur.clone() }))))));
-            if s.edits == Edits::Step { b = b.child(div().body(XS).text_color(FAINT).child("Shape and colour: each section's own.")) } else if mark.is_some() {
+            if s.edits != Edits::Step && mark.is_some() {
                 b = b.child(div().flex().flex_wrap().gap(px(4.)).children(COLOURS.iter().map(|(n, ink)| dot(*n, *cur.color == **n, *n).child(div().size(px(10.)).rounded_full().bg(*ink)).on_click(to(Some(Icon { color: (*n).into(), ..cur.clone() }))))))
                     .child(div().flex().flex_wrap().gap(px(4.)).children(SHAPES.iter().map(|(n, g)| dot(*n, *cur.shape == **n, *n).text_size(px(13.)).text_color(ink).child(*g).on_click(to(Some(Icon { shape: (*n).into(), ..cur.clone() }))))));
             }

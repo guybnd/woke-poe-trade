@@ -35,7 +35,7 @@ const MODES: [(&str, &str, &str); 3] = [
     ("drops", "Ask about drops", "Rises move by themselves; drops wait here for Apply, Keep or Tomorrow"),
     ("all", "Ask about every move", "Every move waits here for Apply, Keep or Tomorrow"),
 ];
-const TICK_HELP: &str = "Tick moves, then Apply.\n- [[Shift + Click]] a box to tick every row between it and the last one you clicked.\n- The box on each list header ticks every row in that list.\n- Doubtful rows and rows that would hide an item start unticked.\n- [[Right-click]] a ticked row to keep the ticked ones or ask about them tomorrow.";
+const TICK_HELP: &str = "Select moves, then Apply.\n- [[Shift + Click]] a box to select every row between it and the last one you clicked.\n- The box on each list header selects every row in that list.\n- Doubtful rows and rows that would hide an item start deselected.\n- [[Right-click]] a selected row to keep the selected ones or ask about them tomorrow.";
 
 struct LogRow { m: Logged, item: Item, week: Vec<f64>, days: usize }
 struct Prices {
@@ -286,7 +286,7 @@ impl Prices {
             let mut out = vec![line(format!("Apply: {to} at {live}"), '\u{f00c}', &one, Answer::Apply), line(format!("Keep it at {from}"), '\u{f023}', &one, Answer::Keep), line("Ask me tomorrow".into(), '\u{f017}', &one, Answer::Snooze)];
             let n = ticked.len();
             if n > 1 {
-                out.extend([Entry::Line, Entry::Head(format!("{n} ticked").into()), line(format!("Apply {n}"), '\u{f00c}', &ticked, Answer::Apply), line(format!("Keep {n} where they are"), '\u{f023}', &ticked, Answer::Keep), line(format!("Ask about {n} tomorrow"), '\u{f017}', &ticked, Answer::Snooze)]);
+                out.extend([Entry::Line, Entry::Head(format!("{n} selected").into()), line(format!("Apply {n}"), '\u{f00c}', &ticked, Answer::Apply), line(format!("Keep {n} where they are"), '\u{f023}', &ticked, Answer::Keep), line(format!("Ask about {n} tomorrow"), '\u{f017}', &ticked, Answer::Snooze)]);
             }
             menu(&popups, out)
         }));
@@ -310,17 +310,17 @@ impl Prices {
         let strong = |t: String| div().flex_none().font_weight(gpui::FontWeight::BOLD).child(t);
         let all = n > 0 && ticked == n;
         let undo = self.p.filter.read(cx).can_undo_answer().is_some();
-        let box_ = self.tick("tick-all".into(), ticked > 0, all).tooltip(tip("Tick all or none"));
+        let box_ = self.tick("tick-all".into(), ticked > 0, all).tooltip(tip("Select all or none"));
         div().flex().flex_none().items_center().gap(px(10.)).px(px(12.)).py(px(6.)).bg(PANEL_2).border_b_1().border_color(LINE_STRONG).body(SM)
             .child(if n > 0 { box_.on_click(cx.listener(move |this, _, _, cx| this.put_ticks(None, |_| !all, cx))) } else { box_.opacity(0.45).cursor_default() })
-            .child(div().flex().gap(px(4.)).child(strong(if waiting > 0 { waiting.to_string() } else { "Nothing".into() })).child("waiting for you").when(ticked > 0, |d| d.child("·").child(strong(ticked.to_string())).child("ticked")))
+            .child(div().flex().gap(px(4.)).child(strong(if waiting > 0 { waiting.to_string() } else { "Nothing".into() })).child("waiting for you").when(ticked > 0, |d| d.child("·").child(strong(ticked.to_string())).child("selected")))
             .when(n > 0, |d| d
-                .child(div().placed("select").flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.border_color(ACCENT)).child("Select").child(icon('\u{f0d7}', XS)).tooltip(tip("Tick a whole list at once")).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.select(e, cx))))
+                .child(div().placed("select").flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.border_color(ACCENT)).child("Select").child(icon('\u{f0d7}', XS)).tooltip(tip("Select a whole list at once")).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.select(e, cx))))
                 .child(div().placed("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(TICK_HELP))))
             .child(div().flex_1())
             .when(undo, |d| d.child(ghost("undo-answer").child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last answer\n[[Ctrl + Z]]")).on_click(cx.listener(|this, _, _, cx| this.undo(cx)))))
             .when(n > 0, |d| {
-                let b = div().placed("apply-picked").flex().flex_none().items_center().h(woke_ui::look::tall(22.)).px(px(10.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI).label(SM).child(if ticked > 0 { format!("Apply {ticked}") } else { "Apply".into() }).tooltip(tip("Move the ticked items to today's price"));
+                let b = div().placed("apply-picked").flex().flex_none().items_center().h(woke_ui::look::tall(22.)).px(px(10.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI).label(SM).child(if ticked > 0 { format!("Apply {ticked}") } else { "Apply".into() }).tooltip(tip("Move the selected items to today's price"));
                 d.child(if ticked > 0 { b.cursor_pointer().on_click(cx.listener(|this, _, _, cx| { let l = this.ticked(); this.answer(l, Answer::Apply, false, cx) })) } else { b.opacity(0.45) })
             }).into_any_element()
     }
@@ -347,7 +347,7 @@ impl Prices {
         let ink = if f == Fold::Second { WARN } else { GOLD_HI };
         let open = !self.shut.contains(&f);
         let all = ticked == n;
-        let tick = self.tick("fold-tick".into(), ticked > 0, all).tooltip(tip(format!("Tick or untick every move in {name}"))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.put_ticks(Some(f), |_| !all, cx) }));
+        let tick = self.tick("fold-tick".into(), ticked > 0, all).tooltip(tip(format!("Select or deselect every move in {name}"))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.put_ticks(Some(f), |_| !all, cx) }));
         let act = if f == Fold::Up {
             fold_button("apply-all").child(format!("Apply all {n}")).tooltip(tip("Move every rise in this list to today's price. Drops and doubtful prices stay for you.")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.answer(list.clone(), Answer::Apply, false, cx) }))
         } else {

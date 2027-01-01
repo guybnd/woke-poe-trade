@@ -144,7 +144,7 @@ impl Panel {
         div().flex().flex_wrap().items_center().min_h(look::tall(BAR)).whitespace_nowrap().label(px(11.5)).line_height(look::tall(BAR)).bg(CHIP_GROUND)
             .children(has_all.then(|| div().placed("all").flex().flex_none().items_center().h(look::tall(BAR)).pl(px(8.)).pr(px(6.)).cursor_pointer()
                 .text_color(if none { DIM } else { FG }).hover(|s| s.text_color(GOLD_HI)).child(glyph)
-                .tooltip(tip(if !none { "Untick every mod" } else { "Tick the mods back" }))
+                .tooltip(tip(if !none { "Deselect every mod" } else { "Select the mods again" }))
                 .on_click(cx.listener(|this, _, _, cx| { this.tick_box(cx) }))))
             .child(div().placed("fold").folds(self.list_open).flex().flex_none().items_center().gap(px(5.)).pr(px(8.)).when(!has_all, |d| d.pl(px(8.))).cursor_pointer()
                 .text_color(FG).hover(|s| s.text_color(GOLD_HI))
@@ -317,9 +317,9 @@ impl Panel {
     }
     pub(crate) fn roll_help(&self, word: &str) -> &'static str {
         match word {
-            ANY => "Any roll of each ticked mod",
+            ANY => "Any roll of each selected mod",
             MINE => "Close to this item's rolls (map stats: this roll or better)\n[[Scroll]] or [[Alt + Scroll]] beside the mods to widen",
-            TOP => "The best quarter of each ticked mod's range",
+            TOP => "The best quarter of each selected mod's range",
             _ if self.has_worth() => super::worth::BY_VALUE,
             _ => super::worth::BY_WANTED,
         }

@@ -258,7 +258,7 @@ impl SessionsWindow {
         let Some(all) = &s.desk.farming else { return if s.desk.farming_error.is_empty() { skeleton("maps-wait", 5).into_any_element() } else { div().into_any_element() } };
         let (money, now) = (self.money(), now_ms());
         let tiles = by_map(all.iter().filter(|x| in_view(x, s.desk.range, &s.desk.league, now)), money.unit(), s.desk.time);
-        if tiles.is_empty() { return empty_with(Some(item_picture(MAP, 24.)), "No maps in this range. They show here for sessions that recorded them one by one.", vec![]).into_any_element() }
+        if tiles.is_empty() { return empty_with(Some(item_picture(MAP, 24.)), "No maps in this range", vec![]).into_any_element() }
         let cols = [Col::new("map", "Map").plain(), Col::new("runs", "Runs").wide(36.).right().plain(), Col::new("avg", "Avg").wide(56.).right().plain(), Col::new("typical", "Typical").wide(56.).right().plain().title("Median map"),
             Col::new("best", "Best").wide(56.).right().plain(), Col::new("time", "Time").wide(56.).right().plain().beside(|| bits::info("maps-time", "Each map includes its share of hideout time and of loot not tied to a map. Maps you left out are not counted.").into_any_element())];
         let rows = Rows::new(tiles.len(), move |line, _, _| {

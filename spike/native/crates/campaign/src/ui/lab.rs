@@ -107,7 +107,7 @@ impl Render for LabWindow {
         self.beat = self.seen.then(|| cx.spawn(async move |this, cx| { cx.background_executor().timer(Duration::from_secs(30)).await; let _ = this.update(cx, |_, cx| cx.notify()); }));
         let right: AnyElement = match &s.layout {
             Some(l) => self.layout(l, w, cx).into_any_element(),
-            None => { self.page = None; div().flex().flex_col().flex_1().min_w_0().items_center().justify_center().gap(px(10.)).body(MD).text_color(DIM).child(item_picture(ART, 40.)).child("Pick a lab to see today's layout.").child(tag("plaza", false).child("Aspirants' Plaza").tooltip(tip("Loads when you enter"))).into_any_element() }
+            None => { self.page = None; div().flex().flex_col().flex_1().min_w_0().items_center().justify_center().gap(px(10.)).body(MD).text_color(DIM).child(item_picture(ART, 40.)).child("No lab selected").child(tag("plaza", false).child("Aspirants' Plaza").tooltip(tip("Loads when you enter"))).into_any_element() }
         };
         div().flex().flex_1().min_h_0().child(self.list(&s)).child(right)
     }

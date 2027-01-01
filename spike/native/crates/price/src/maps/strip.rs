@@ -232,8 +232,8 @@ impl Strip {
             any_of: f.and_then(|f| {
                 let any = f.any_of.as_ref()?;
                 let (on, n, label) = (is_any_of(f), any.ids.len(), &any.label);
-                let title = if on { format!("Ticked: Has and Not count any {label} (all {n} kinds). Untick to count only this one.") }
-                    else { format!("Unticked: Has and Not count only this {label}. Tick to count any of the {n} kinds.") };
+                let title = if on { format!("Has and Not count any {label} ({n} kinds)\n[[Click]] to count only this one") }
+                    else { format!("Has and Not count only this {label}\n[[Click]] to count all {n} kinds") };
                 Some(AnyOfBox { label: any.label.clone(), on, title })
             }),
         };
@@ -329,7 +329,7 @@ impl Strip {
         let on = self.is_base(at);
         (on, match (on, self.cleared.is_some()) {
             (true, true) => "Searching the plain map\n[[Click]] to bring back your numbers and mods",
-            (true, false) => "Searching the plain map: no number or mod is ticked.",
+            (true, false) => "Searching the plain map: no number or mod is selected.",
             _ => "Plain map: no numbers or mods, same kind",
         })
     }

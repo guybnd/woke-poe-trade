@@ -24,7 +24,7 @@ use woke_ui::widgets::tip;
 const ROW: f32 = 22.;
 const TAGS: &str = "Tags found in your build by itself have the gold •; the crown marks your main skill's tags, which count most.\n- [[Click]] a tag to drop it, or add any tag below.\n- Your changes stay with this build.";
 const TAGS_2: &str = "Pick the tags your build uses: each notable is scored by the ones it fits.\n- [[Click]] a tag to drop it, or add any tag below.\n- With Minions picked, minion lines count in full and your own damage lines count less.";
-const NOTABLES: &str = "Which notables count, and how much.\n- [[Click]] a notable for Want (it counts), Must (up to 3: every result has it) or off.\n- The box on a tag's head ticks all of it; the one by Notables ticks every fit. Unticking keeps must-haves.\n- The number is its weight; the best fit is 100. [[Click]] it to change it, ↺ goes back to the suggestion.\n- Hover a notable to see what it does.";
+const NOTABLES: &str = "Which notables count, and how much.\n- [[Click]] a notable for Want (it counts), Must (up to 3: every result has it) or off.\n- The box on a tag's head selects all of it; the one by Notables selects every fit. Deselecting keeps must-haves.\n- The number is its weight; the best fit is 100. [[Click]] it to change it, ↺ goes back to the suggestion.\n- Hover a notable to see what it does.";
 const FULL: &str = "Up to 3 must-haves: a Megalomaniac has 3 notables";
 
 pub struct Megalo { browse: bool, others: bool, tags: Entity<Field>, pub filter: Entity<Field>, seen: Option<(From, Rc<View>)> }
@@ -91,12 +91,12 @@ impl JewelWindow {
         let mode = segmented("mode", usize::from(v.weighted), &plain(&[(0, "Count"), (1, "Weight")]), u.sets(|m: usize, t: &mut Value| t["mode"] = ["count", "weight"][m].into()));
         let how = if v.weighted {
             let least = u.s.tool["minWeight"].as_f64();
-            number("least", icon('\u{f5cd}', px(11.)).text_color(DIM).into_any_element(), woke_ui::steps::Steps::from(0.).by(10.).at(least), megalo::num(v.suggested).to_string(), "The lowest total weight of the ticked notables a jewel has", u.sets(|n: Option<f64>, t: &mut Value| t["minWeight"] = n.map_or(Value::Null, |n| megalo::num(whole(n)))), w, cx).into_any_element()
+            number("least", icon('\u{f5cd}', px(11.)).text_color(DIM).into_any_element(), woke_ui::steps::Steps::from(0.).by(10.).at(least), megalo::num(v.suggested).to_string(), "The lowest total weight of the selected notables a jewel has", u.sets(|n: Option<f64>, t: &mut Value| t["minWeight"] = n.map_or(Value::Null, |n| megalo::num(whole(n)))), w, cx).into_any_element()
         } else {
-            div().placed("need-box").child(segmented("need", v.need, &plain(&[(1, "1"), (2, "2"), (3, "3")]), u.sets(|n: usize, t: &mut Value| t["need"] = json!(n)))).tooltip(tip("How many of the ticked notables a jewel needs")).into_any_element()
+            div().placed("need-box").child(segmented("need", v.need, &plain(&[(1, "1"), (2, "2"), (3, "3")]), u.sets(|n: usize, t: &mut Value| t["need"] = json!(n)))).tooltip(tip("How many of the selected notables a jewel needs")).into_any_element()
         };
         let (asked, titled, cleared, poe2, me) = (v.clone(), v.clone(), v.clone(), u.s.poe2, u.clone());
-        let ask: Ask = Rc::new(move || asked.query(poe2).map(|q| (q, None)).ok_or("Tick at least one notable first"));
+        let ask: Ask = Rc::new(move || asked.query(poe2).map(|q| (q, None)).ok_or("Select at least one notable first"));
         foot(Foot {
             own: vec![mode.into_any_element(), how], rule: v.rule(), tip: v.summary(), max_div: v.max_div, set_max: super::set_max(u, None), can: !v.ticked.is_empty(),
             clear: on(move |(), _: &mut Window, _: &mut App| me.does(cleared.clear())), ask, title: Rc::new(move || titled.title()), warn: v.over().then(only_top),
@@ -108,7 +108,7 @@ fn notables_head(v: Option<&Rc<View>>, filter: &Entity<Field>, u: &U, w: &Window
         let fits = v.fits();
         if fits.is_empty() { return None }
         let (state, v) = (v.state(&fits), v.clone());
-        Some(tick_button("tick-fits", boxed(state), if state == Ticked::All { "Untick every notable that fits your tags" } else { "Tick every notable that fits your tags" }).ml(px(4.)).on_click(u.click(move || v.tick(&fits, state != Ticked::All))))
+        Some(tick_button("tick-fits", boxed(state), if state == Ticked::All { "Deselect every notable that fits your tags" } else { "Select every notable that fits your tags" }).ml(px(4.)).on_click(u.click(move || v.tick(&fits, state != Ticked::All))))
     });
     head().children(all).child("Notables").child(info("about-notables", NOTABLES)).child(grow()).child(finder("find-notable", filter, 176., w, cx)).into_any_element()
 }
@@ -116,7 +116,7 @@ fn group(at: usize, g: &crate::picks::Group, v: &Rc<View>, u: &U, out: &mut Vec<
     let state = v.state(&g.rows);
     let all = g.fits.then(|| {
         let (v, rows) = (v.clone(), g.rows.clone());
-        tick_button(SharedString::from(format!("tick-{}", g.tag)), boxed(state), format!("{} every {} notable", if state == Ticked::All { "Untick" } else { "Tick" }, g.tag)).ml(px(4.)).mr(px(1.)).on_click(u.click(move || v.tick(&rows, state != Ticked::All)))
+        tick_button(SharedString::from(format!("tick-{}", g.tag)), boxed(state), format!("{} every {} notable", if state == Ticked::All { "Deselect" } else { "Select" }, g.tag)).ml(px(4.)).mr(px(1.)).on_click(u.click(move || v.tick(&rows, state != Ticked::All)))
     });
     out.push(div().placed(SharedString::from(format!("group-{}", g.tag))).flex().flex_none().items_center().gap(px(6.)).pt(px(4.)).label(SM).children(all).child(tag_icon(g.tag, 14., u.s.poe2)).child(g.tag).child(div().num(XS).text_color(DIM).child(g.rows.len().to_string())).into_any_element());
     // Two to a line.

@@ -68,7 +68,7 @@ impl MechanicsWindow {
             group("Goals", set).child(div().relative().ml(px(-3.)).text_color(FAINT).child("(starred slots)")).into_any_element(),
         ];
         if goals.is_empty() {
-            out.push(div().flex_none().px(PAD).pt(px(4.)).pb(px(8.)).body(SM).text_color(DIM).child("Star the slots you want (left) and this turns into a to-do list.").into_any_element());
+            out.push(div().flex_none().px(PAD).pt(px(4.)).pb(px(8.)).body(SM).text_color(DIM).child("No starred slots yet").into_any_element());
             return out;
         }
         out.extend(goals.iter().map(|g| {

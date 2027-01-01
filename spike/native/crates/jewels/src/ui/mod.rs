@@ -166,7 +166,7 @@ impl JewelWindow {
         };
         let back = other_path(entry, &u.s, u.b.as_deref()).map(|_| {
             let f = u.feature.clone();
-            ghost("use-active").child("Use the build in use").tooltip(tip(if on_forbidden { "Use the PoB build other windows use" } else { "Score against the PoB build other windows use" })).on_click(move |_, _, _| { f.act(Do::Change(Box::new(|v| v["pobPath"] = Value::Null))); f.act(Do::ChangeForbidden(Box::new(|v| v["pobPath"] = Value::Null))) })
+            ghost("use-active").child("Use Active Build").tooltip(tip(if on_forbidden { "Use the PoB build other windows use" } else { "Score against the PoB build other windows use" })).on_click(move |_, _, _| { f.act(Do::Change(Box::new(|v| v["pobPath"] = Value::Null))); f.act(Do::ChangeForbidden(Box::new(|v| v["pobPath"] = Value::Null))) })
         });
         row.children(near).children(back).child(grow()).children(extra).into_any_element()
     }
