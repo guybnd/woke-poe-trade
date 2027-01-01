@@ -129,7 +129,7 @@ fn poe2_has_its_own() {
     h.act(Do::Open(true));
     h.act(Do::LogKill { boss: "poe2-xesht".into(), drops: vec![] });
     let s = until("the kill", &h, |s| s.here[0].worth.kills == 1);
-    assert_eq!((s.bosses.len(), s.no_table), (34, false));
+    assert_eq!((s.bosses.len(), s.no_table), (35, false));
     let saved = app.settings();
     let w = &saved["widgets"][0];
     assert_eq!((w["kills"]["maven"].as_array().unwrap().len(), w["kills"].as_object().unwrap().len(), w["selected"].as_str()), (1, 1, Some("maven")));
@@ -185,7 +185,7 @@ fn poe2_counts_with_what_players_counted() {
     // 41% of 1,000, less the three fragments.
     assert_eq!((w.ready, w.entry, w.loot.round(), w.profit.round()), (true, 30., 410., 380.));
     let places = woke_boss_runs::calc::by_place(&s.bosses, s.sort);
-    assert_eq!((places.iter().map(|(_, l)| l.len()).sum::<usize>(), places[0].0), (34, "Anomaly Maps"));
+    assert_eq!((places.iter().map(|(_, l)| l.len()).sum::<usize>(), places[0].0), (35, "Anomaly Maps"));
     // The best of its place first.
     let atlas = &places.iter().find(|(p, _)| *p == "Atlas").unwrap().1;
     assert_eq!(s.bosses[atlas[0]].worth.boss.id, "poe2-arbiter-of-ash");

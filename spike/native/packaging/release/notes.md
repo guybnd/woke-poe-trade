@@ -1,6 +1,27 @@
-**Version 2.0.9, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.10, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.9
+### New in 2.0.10
+
+- **Settings** are easier to read: short names, a symbol on every line and cards side by side. Hotkeys shows the keys you use first. In the price check's gear, what you rarely change is folded away, and Best takes 1 to 6 mods.
+- **Names across the app** are shorter and use the game's own words. The gold box around the item you check is now called Item Highlight.
+- **Craft, before you click:** the item shows what the currency in your hand removes, locks or changes, with the chances. In PoE 2, hover an omen to see what it would do before you turn it on, and Omen of Whittling shows modifier levels.
+- **Price Check, runes (PoE 2):** right-click a socket to change its rune or soul core. Rune Preview uses the number of sockets you search for.
+- **Price Check, boss drops:** a PoE 2 boss unique shows what else its boss drops, with prices and chances. New bosses: Trialmaster, the First Ones and the Delirium bosses in PoE 1; Corrupted Nexus, the Conquerors' castles and Zarokh's relic runs in PoE 2.
+- **Price Check, Prospero's Coin (PoE 2):** Add a mod lists every mod the coin can have, by prefix and suffix. The list is no longer empty on flasks, charms and uniques.
+- **Regex Library:** each game has its own saved strings. A string made for one game no longer shows in the other's list.
+- **Buttons that open a small panel or menu** close it again on a second click, such as the gear of the price check.
+
+### Fixed in 2.0.10
+
+- **Price Check, corrupted items (PoE 2)** are searched at their own quality, as the trade site counts them, instead of at 20%.
+- **Price Check, fractured items** start with their exact base only while you can still craft on them: magic, or rare with up to 4 modifiers, and not corrupted or sanctified. A finished one starts like any other rare.
+- **Price Check, uniques** start without their base implicit and granted skill selected.
+- **Price Check, unidentified uniques:** the In Game Tooltip Style shows the name once only one is possible or you picked it. In PoE 2, the first check after a start no longer asks which one when only one can drop.
+- **Price Check, listings:** one that is both corrupted and fractured shows one tag, Corrupted, and its hover says both. The Corrupted Blood column is called Blood, not Life.
+- **Price Check (PoE 2):** a quarterstaff is called that, not "Warstaff".
+- **Craft (PoE 2), omens:** those you can't get any more are gone: both Homogenising ones, Alchemy, Coronation, Greater Annulment and Corruption.
+
+### New in 2.0.9, if you skipped it
 
 - **Price check, fewer mods ticked:** a rare opens with only the obvious ones on: total elemental resistance, a weapon's damage per second, and life, defences, crit and the like from tier 3 or better. The box over the mods ticks or unticks them all, and the arrow beside it has None, Obvious, Best 4 and All. Alt + N unticks all, Alt + B ticks the best ones, and you can change both keys. Corrupted and Sanctified start on Any, and results say when an item is corrupted, sanctified or fractured.
 - **Price check, a gear in the window** opens its settings: what starts ticked and from which tier, how wide the ranges are, and when fractured mods are on. It can search rares at once, and close the check after Travel to Hideout. Hold Alt to see the tier beside each mod, or turn on Show mod tiers to have them there without Alt; it's off at first. Under Look are the roll ranges, tighter lines and the gold box around your item.
@@ -17,7 +38,7 @@
 - **Tooltips and help texts** are shorter and clearer in every window, with keys and mouse buttons drawn instead of described.
 - **Expedition Solver (PoE 2):** Alt + Q on the atlas passives Essence Dowsing and Crystalline Patterns shows what each essence sells for beside every option. The next click puts it away.
 
-### Fixed in 2.0.9
+### Fixed in 2.0.9, if you skipped it
 
 - **Price check (PoE 2):** Headhunter's corruption mods, such as "When stealing Increased Area of Effect, instead gain a random Abyss Modifier", can be ticked and searched. They were listed as unknown.
 - **Price check (PoE 2):** a line from a Vaal Orb no longer has a rune beside it.
