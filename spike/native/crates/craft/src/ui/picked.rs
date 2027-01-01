@@ -166,8 +166,7 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
         .child({ let name = name_alone("picked-name", &a.name); if made { name.tooltip(tip(a.text.to_string())) } else { to_pick(name, &a.name, 60) } }.body(MD).semibold().text_color(FG))
         .when(!o.notes.is_empty(), |d| d.child(help("notes", o.notes.join("\n")))).child(grow())
         .when(a.op != Op::Bench, |d| d.child(if made { u.money("picked-price", u.cost(a.cost.iter().copied()), "") } else { u.money("picked-price", u.worth(&a.name), &a.name) }))
-        .when(!matches!(a.op, Op::Forgemark | Op::Bench), |d| { let over = { let on = u.own(|o| o.on_use = true); let out = u.own(|o| o.on_use = false); move |is: &bool, _: &mut Window, cx: &mut App| if *is { on(cx) } else { out(cx) } };
-            d.child(primary("use").child("Use").off(!b.can_use).on_hover(over).when(b.can_use, |d| d.on_click(u.click(|| Do::Use)))) });
+        .when(!matches!(a.op, Op::Forgemark | Op::Bench), |d| d.child(primary("use").child("Use").off(!b.can_use).when(b.can_use, |d| d.on_click(u.click(|| Do::Use)))));
     let grades = b.rail.iter().find(|o| o.on).map_or(&[][..], |o| &o.grades);
     let picks = picking.then(|| div().placed("picks").flex().flex_none().items_center().gap(px(4.)).h(px(28.)).min_w_0().overflow_x_scroll()
         .when(made && !a.cost.is_empty(), |d| d.child(small("Costs")).child(cost_row("picked-cost", &a.cost, 20.)))
@@ -189,7 +188,9 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
                 .map(|d| if on { d.border_color(FRAME_LIT).bg(CHIP_ON).shadow(vec![shadow(0., 0., 8., 0., ca(0xe3b75f, 0.45), false)]) } else { d.border_color(CHIP_LINE).opacity(0.6).hover(|s| s.opacity(1.)) })
                 .child(pic(name, 24., '\u{f06e}')).on_click(u.click(move || Do::Omen(name)))
         })));
-    let active: Vec<&str> = b.omens.iter().filter(|o| o.1).map(|o| o.0.text).collect();
+    // What the item itself shows isn't said again.
+    let shown = o.ok() && b.omens.iter().any(|x| x.1 && crate::fates::shown(x.0, a));
+    let active: Vec<&str> = b.omens.iter().filter(|x| x.1 && !(o.ok() && crate::fates::shown(x.0, a))).map(|o| o.0.text).collect();
     let forced = forced(u, o);
     let why = o.why.as_deref().unwrap_or_default();
     let low = why.to_lowercase();
@@ -204,7 +205,7 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
     else if let Some(w) = warn { Some(div().text_color(DOWN).child(w)) }
     else if let Some(v) = vial { Some(div().text_color(DIM).child(v)) }
     else if a.op == Op::Forgemark { Some(div().text_color(DIM).child("Click a modifier on the item")) }
-    else if active.is_empty() && forced.is_empty() { Some(div().text_color(DIM).child(a.text.to_string())) } else { None };
+    else if !shown && active.is_empty() && forced.is_empty() { Some(div().text_color(DIM).child(a.text.to_string())) } else { None };
     let two = forced.len() > 1;
     let text = div().placed("picked-text").flex().flex_col().h(words_room).min_h_0().overflow_hidden().line_height(relative(1.35)).when(!all.is_empty(), |d| d.tooltip(tip(all.join("\n"))))
         .child(div().flex().items_start().gap(px(4.)).when(o.ok() && !o.says.is_empty(), |d| d.child(tag(GOLD).child(o.says.join(", ")))).children(main.map(|m| m.flex_1().min_w_0())))

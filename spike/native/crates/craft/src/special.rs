@@ -117,12 +117,14 @@ pub fn cultivate(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> P
     Pressed { item: next, note: format!("Vaal Cultivation Orb: {k} modifier{} replaced", s(k)), odds: format!("1 or 2 replaced, each from {} in this unique's pool (equal odds taken)", own.len()) }
 }
 
+/// The mods an Orb of Sacrifice or a Vaal Siphoner picks from, each as likely.
+pub fn pickable(item: &CraftItem) -> Vec<usize> { item.mods.iter().enumerate().filter(|(_, m)| !m.fractured && !m.unrevealed).map(|m| m.0).collect() }
 /// An Orb of Sacrifice: the corruption enchantment upgraded, a random modifier gone.
 pub fn sacrifice(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> Option<Pressed> {
     let second = item.enchant2.is_some() && rnd() < 0.5;
     let now = if second { item.enchant2.as_ref() } else { item.enchant.as_ref() }?;
     let up = data.and_then(|d| d.upgrade(now, &item.class));
-    let can: Vec<usize> = item.mods.iter().enumerate().filter(|(_, m)| !m.fractured && !m.unrevealed).map(|m| m.0).collect();
+    let can = pickable(item);
     let gone = (!can.is_empty()).then(|| *one(&can, rnd));
     let mut next = gone.map_or_else(|| item.clone(), |g| item.without(g));
     if let Some(up) = up { *(if second { &mut next.enchant2 } else { &mut next.enchant }) = Some(roll_keep(up, rnd)) }
@@ -136,7 +138,7 @@ pub fn sacrifice(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> O
 /// A Vaal Siphoner once it has its kills: a random modifier gone (the game's own text), the other
 /// numbers anywhere from what they are to 10% past their best (poe2db).
 pub fn siphon(item: &CraftItem, pool: &ModPool, rnd: Random) -> Option<Pressed> {
-    let can: Vec<usize> = item.mods.iter().enumerate().filter(|(_, m)| !m.fractured && !m.unrevealed).map(|m| m.0).collect();
+    let can = pickable(item);
     if can.is_empty() { return None }
     let at = *one(&can, rnd);
     let mut next = item.clone();

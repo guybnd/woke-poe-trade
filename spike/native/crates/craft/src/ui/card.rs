@@ -5,6 +5,7 @@ use super::frame::{header, inks, section};
 use super::{CraftWindow, U, drag};
 use crate::catalysts::raised;
 use crate::defence::NAMES;
+use crate::fates::{Fate, Fated, Lands};
 use crate::feature::Edit;
 use crate::edits::ModEdit;
 use crate::item::{CraftItem, Gone, ItemMod, Mark, Rarity};
@@ -14,7 +15,7 @@ use crate::pool::{CraftMod, Gen};
 use crate::rolls::{Roll, rolls, set_roll};
 use crate::runes::Rune;
 use crate::sim::{aldur, copied_sockets, mark_label, socket};
-use crate::text::{clean, no_range, template};
+use crate::text::{clean, no_range, pct, template};
 use crate::weapon::Damage;
 use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, ElementId, MouseButton, MouseDownEvent, Rgba, ScrollEvent, SharedString, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use std::rc::Rc;
@@ -100,6 +101,20 @@ fn roll_bar(u: &U, at: usize, line: usize, k: usize, r: Roll, free: bool, w: &mu
     (now, set.when(dragged.is_none() && sent.is_none(), |d| d.opacity(0.).group_hover("mod", |s| s.opacity(1.))).into_any_element())
 }
 
+/// What the press would do to a mod: a sign, its chance unless it's sure, and the row's tint.
+fn fate_ink(f: &Fated) -> (char, Rgba, String) {
+    match f.fate {
+        Fate::Goes => ('\u{f00d}', DOWN, "Removed".into()), Fate::Stays => ('\u{f023}', DIM, "Cannot be changed".into()), Fate::Fractures => ('\u{f023}', MOD_FRACTURED, "Fractured".into()),
+        Fate::Turns(to) => ('\u{f362}', match to { "Fire" => c(0xff7a52), "Cold" => c(0x6cc0ff), "Lightning" => c(0xffd84a), _ => c(0xd77bff) }, format!("Turns to {to}")),
+        Fate::Raised => ('\u{f062}', MOD_CRAFTED, "Raised".into()), Fate::Lowered => ('\u{f063}', DOWN, "Tier down".into()), Fate::Takes(_) => ('\u{f6e3}', MARK, "Forgemark".into()),
+    }
+}
+fn fate_chip(f: &Fated) -> Stateful<Div> {
+    let (sign, ink, says) = fate_ink(f);
+    let says = match f.level { Some(l) => format!("{says} · Modifier level {l}"), None => says };
+    div().placed(("fate", f.at)).flex().flex_none().items_center().gap(px(3.)).px(px(5.)).rounded(px(2.)).border_1().border_color(dim(ink, 0.6)).bg(SOLID).num(XS).semibold().text_color(ink).whitespace_nowrap().child(icon(sign, px(9.))).children(f.chance.map(pct)).tooltip(tip(says))
+}
+
 fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App) -> AnyElement {
     let (m, b) = (l.of, &u.b);
     let gone = l.at.is_none();
@@ -132,16 +147,22 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
             div().relative().pb(px(9.)).child(given(line(&said).into_any_element())).children(word(|| said))
                 .when(rolls_free, |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
         }).collect() };
+    let fate = l.at.and_then(|at| b.fates.iter().find(|f| f.at == at));
+    // The one it's sure to be stands out.
+    let alone = fate.is_some_and(|f| f.chance.is_none() && b.fates.iter().filter(|x| x.fate == f.fate).count() == 1 && b.item.mods.len() > 1);
     let middle = div().flex().flex_col().flex_1().min_w_0().text_center().children(texts);
     let gives = m.lines.iter().map(|t| no_range(with_range(t))).collect::<Vec<_>>().join("\n");
     let row = says(div().placed(("mod", n)), if gone || marked.is_some() || m.unrevealed { "" } else { &gives }, u.poe2, None).group("mod").relative().flex().w_full().items_center().gap(px(4.)).rounded(px(2.)).label(MD).text_color(words)
         .when(m.fractured || marked.is_some(), |d| d.border_l_3().border_color(if marked.is_some() { MARK } else { MOD_FRACTURED }).bg(dim(if marked.is_some() { MARK } else { MOD_FRACTURED }, 0.11)))
+        .when_some(fate.filter(|f| f.fate != Fate::Stays), |d, f| d.bg(dim(fate_ink(f).1, 0.13 + if alone { 0.13 } else { 0. })).when(alone, |d| d.shadow(vec![shadow(0., 0., 0., 1., dim(fate_ink(f).1, 0.55), true)])))
         .when(glows, |d| d.bg(ca(0xffd278, 0.1)).shadow(vec![shadow(0., 0., 0., 1., ca(0xffe2a0, 0.55), true)]));
     let row = if m.unique { row.child(middle) } else {
         let fractured = m.fractured.then(|| part_chip("Fractured", c(0xd8c48c), c(0xd8c48c)));
         let forged = m.mark.as_ref().is_some_and(|k| k.kind == Mark::Upgrade).then(|| part_chip("Forgemarked", c(0xf08a78), MARK));
         row.child(div().flex().flex_none().items_center().gap(px(4.)).min_w(px(GUTTER)).num(XS).child(div().text_color(ink).child(side)).children(tier.map(tier_badge)))
-            .child(middle).child(div().flex().flex_none().justify_end().gap(px(3.)).min_w(px(GUTTER)).children(fractured).children(forged).children((by > 0 && !gone).then(|| part_chip(format!("+{by}%"), MOD_CRAFTED, MOD_CRAFTED).tooltip(tip(b.item.raised_by(m))))))
+            .child(middle).child(div().relative().flex().flex_none().justify_end().gap(px(3.)).min_w(px(GUTTER)).children(fractured).children(forged).children((by > 0 && !gone).then(|| part_chip(format!("+{by}%"), MOD_CRAFTED, MOD_CRAFTED).tooltip(tip(b.item.raised_by(m)))))
+                // Over those: nothing moves when it comes.
+                .children(fate.map(|f| div().absolute().right_0().top_0().bottom_0().flex().items_center().child(fate_chip(f)))))
     };
     if let Some(at) = l.at {
         let (me, menu, holds, puts, tell) = (u.me.clone(), u.clone(), b.held(), u.puts(at), u.tell.clone());
@@ -318,7 +339,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let glows = |at: usize| match u.own.outcome {
         Some("brick") => keeps.as_ref().is_some_and(|k| !k[at]),
         Some("reroll" | "multiply") => !i.mods[at].unique || u.own.outcome == Some("multiply"),
-        _ => u.own.on_use && b.outcome.as_ref().is_some_and(|o| o.removes.iter().any(|r| r.0 == at)),
+        _ => false,
     };
     let more = previews(u);
     let rows: Vec<AnyElement> = lines_of(i, before).iter().enumerate().map(|(n, l)| mod_row(u, n, l, l.at.is_some_and(&glows), w, cx)).collect();
@@ -330,7 +351,13 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let state = (i.fractured || i.finished()).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(lit(div().text_color(MOD_CORRUPTED).child(if i.twice() { "Twice Corrupted" } else { "Corrupted" }), "new-corrupted", before.is_some_and(|p| !p.corrupted || p.twice() != i.twice())))).when(i.sanctified, |d| d.child(lit(div().text_color(GOLD_HI).child("Sanctified"), "new-sanctified", before.is_some_and(|p| !p.sanctified)))));
     let open = (!i.finished() && i.rarity != Rarity::Unique).then(|| {
         let of = |n: i32, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "es" });
-        let side = |g: Gen, l: &'static str| div().flex().items_center().gap(px(4.)).child(div().body(XS).text_color(DIM).child(l)).child(pips(b.slots[g]));
+        // The chance to add there stands outside the dots, with room kept for it.
+        let side = |g: Gen, l: &'static str| {
+            let Lands { on, chance } = b.adding[g];
+            let odds = div().placed(SharedString::from(format!("lands-{}", g.word()))).flex().w(px(36.)).num(XS).semibold().text_color(UP).when(on, |d| d.child(chance.map_or("+".into(), |p| format!("+{}", pct(p)))));
+            let dots = div().flex().items_center().gap(px(4.)).child(div().body(XS).text_color(if on { UP } else { DIM }).child(l)).child(pips(b.slots[g]).when(on, |d| d.rounded_full().px(px(3.)).py(px(2.)).mx(px(-3.)).bg(dim(UP, 0.22))));
+            if g == Gen::Prefix { div().flex().items_center().gap(px(5.)).child(odds.justify_end()).child(dots) } else { div().flex().items_center().gap(px(5.)).child(dots).child(odds) }
+        };
         block().child(div().placed("open").flex().gap(px(16.)).child(side(Gen::Prefix, "P")).child(side(Gen::Suffix, "S")).tooltip(tip(format!("Open: {} · {}", of(b.free.prefix, "prefix"), of(b.free.suffix, "suffix")))))
     });
     let one = |v: f64| to_fixed(v, 1);

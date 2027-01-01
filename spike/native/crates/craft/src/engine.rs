@@ -65,7 +65,7 @@ pub fn essence_cap(name: &str) -> Option<i32> { [("Whispering ", 35), ("Mutterin
 /// The item's room at this rarity, with what a rune gives and its base gives or takes.
 pub fn limits(item: &CraftItem, rarity: Rarity) -> Sides<i32> { limits_with(item, rarity, &item.mods) }
 /// The same with only these of its mods: what one gives goes with it.
-fn limits_with<'a>(item: &'a CraftItem, rarity: Rarity, mods: impl IntoIterator<Item = &'a ItemMod>) -> Sides<i32> {
+pub fn limits_with<'a>(item: &'a CraftItem, rarity: Rarity, mods: impl IntoIterator<Item = &'a ItemMod>) -> Sides<i32> {
     let mut l = limits_of(rarity, item.kind.as_deref());
     let extra = item.extra_with(mods);
     let more = |g| extra[g] + item.base_room.map_or(0, |x| x[g]);
@@ -326,7 +326,7 @@ fn removable(item: &CraftItem, omens: &[Omen]) -> Vec<usize> {
     let side = omens.iter().find_map(|o| o.side);
     let mut list: Vec<usize> = (0..item.mods.len()).filter(|&i| !stay[i] && side.is_none_or(|s| s == item.mods[i].side) && (item.mods[i].desecrated || !omens.iter().any(|o| o.desecrated))).collect();
     if omens.iter().any(|o| o.lowest) {
-        let level = |i: usize| item.mods[i].data.as_ref().map(|m| m.level);
+        let level = |i: usize| crate::fates::mod_level(&item.mods[i]);
         if let Some(low) = list.iter().filter_map(|&i| level(i)).min() { list.retain(|&i| level(i) == Some(low)) }
     }
     list
@@ -538,6 +538,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
         Op::Swap => {
             o.destructive = true;
             if removable(item, omens).is_empty() { return o.refuse("No modifier it can remove.") }
+            if omens.iter().any(|x| x.lowest) { for m in item.mods.iter().filter(|m| !m.fractured && m.mark.is_none() && crate::fates::mod_level(m).is_none()) { o.notes.push(format!("Modifier level unknown: {}", m.lines.join(" / "))) } }
             let rarity = o.rarity;
             // What the item is with these gone. A side omen limits what goes, not what comes (sim.rs leaves it off the add).
             let after = |gone: &[usize]| {

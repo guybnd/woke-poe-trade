@@ -344,3 +344,64 @@ fn a_rings_own_raise() {
     let moved = base_step(&odd, &plain.item, &plain.base.pool, None).item;
     assert_eq!(moved.raise(&moved.mods[0]), 0);
 }
+
+/// What the item shows before a press is what the press does, as often as it says: for what comes off, what a Whittling
+/// takes (the lowest modifier level, ties shared, an unrevealed one counted as level 1) and the side added to.
+#[test]
+fn marks_are_what_a_press_does() {
+    use woke_craft::engine::outcome;
+    use woke_craft::fates::{Fate, fates, lands};
+    use woke_craft::sim::{mod_text, rolled_mod};
+    for game in [Game::Poe1, Game::Poe2] {
+        let w = World::load(game);
+        let now = w.white("Ruby Ring").unwrap();
+        let pool = &now.base.pool;
+        let mut rnd = random(5);
+        // Of these levels, no two of one family.
+        let mut filled = |sides: &[(Gen, i32)]| { let mut out: Vec<ItemMod> = vec![]; for (g, level) in sides { let m = pool.mods.iter().filter(|m| m.side == *g && out.iter().all(|o| !m.clashes(o.data.as_ref().unwrap().families()))).min_by_key(|m| (m.level - level).abs()).unwrap(); out.push(rolled_mod(m, &mut rnd)) } CraftItem { rarity: Rarity::Rare, ..now.item.with(out) } };
+        let (p, s) = (Gen::Prefix, Gen::Suffix);
+        let item = filled(&[(p, 40), (p, 1), (p, 60), (s, 1), (s, 30)]);
+        let mut all = vec![("annul", vec![]), ("chaos", vec![])];
+        let mut items = vec![("plain", item.clone()), ("fractured", { let mut i = item.clone(); i.mods[1].fractured = true; i })];
+        if game == Game::Poe2 {
+            all.extend([("chaos", vec!["Omen of Whittling"]), ("chaos", vec!["Omen of Dextral Erasure"]), ("chaos", vec!["Omen of Sinistral Erasure", "Omen of Whittling"]), ("annul", vec!["Omen of Sinistral Annulment"]), ("fracture", vec![])]);
+            items.push(("unrevealed", { let mut i = filled(&[(p, 40), (p, 60), (s, 20)]); i.mods.push(ItemMod { desecrated: true, unrevealed: true, ..ItemMod::new(s) }); i }));
+            let low = |i: &CraftItem, omens: &[&str]| { let a = action(game, "chaos").unwrap(); let omens: Vec<_> = omens_for(a, i).into_iter().filter(|o| omens.contains(&o.name)).cloned().collect(); fates(i, &outcome(i, pool, a, &omens)).into_iter().map(|f| (f.at, f.chance)).collect::<Vec<_>>() };
+            // By the level, not the tier; two of the same share it.
+            assert_eq!(item.mods.iter().map(|m| m.data.as_ref().unwrap().level).filter(|l| *l == 1).count(), 2, "two of level 1");
+            assert_eq!(low(&item, &["Omen of Whittling"]), [(1, Some(0.5)), (3, Some(0.5))]);
+            assert_eq!(low(&items[1].1, &["Omen of Whittling"]), [(3, None)], "a fractured one stays");
+            assert_eq!(low(&item, &["Omen of Whittling", "Omen of Sinistral Erasure"]), [(1, None)]);
+            assert_eq!(low(&items[2].1, &["Omen of Whittling"]), [(3, None)], "an unrevealed one counts as level 1");
+        } else {
+            all.extend([("scour", vec![]), ("bench:three", vec![])]);
+            items.push(("locked", { let mut i = item.clone(); i.mods[4] = ItemMod { lines: vec!["Prefixes Cannot Be Changed".into()], crafted: true, ..ItemMod::new(s) }; i }));
+            let (locked, annul) = (&items[2].1, action(game, "annul").unwrap());
+            assert_eq!(fates(locked, &outcome(locked, pool, annul, &[])).iter().filter(|f| f.fate == Fate::Stays).map(|f| f.at).collect::<Vec<_>>(), [0, 1, 2]);
+        }
+        for (name, i) in &items { for (orb, omens) in &all {
+            let a = action(game, orb).unwrap();
+            let omens: Vec<_> = omens_for(a, i).into_iter().filter(|o| omens.contains(&o.name)).cloned().collect();
+            let o = outcome(i, pool, a, &omens);
+            let (marks, adding, what) = (fates(i, &o), lands(i, &o), format!("{game:?} {name} {orb} {:?}", omens.iter().map(|o| o.name).collect::<Vec<_>>()));
+            if !o.ok() { assert!(marks.is_empty(), "{what}"); continue }
+            let (mut gone, mut came) = (vec![0; i.mods.len()], [0, 0]);
+            const TIMES: usize = 1500;
+            for _ in 0..TIMES {
+                let got = press(i, pool, a, &omens, &mut rnd, &Extra::default()).unwrap();
+                // A reroll can bring one back with the same words: what it leaves is the first ones.
+                let off = got.note.split("added ").next().unwrap();
+                for (at, m) in i.mods.iter().enumerate() {
+                    let hit = if a.op == woke_craft::actions::Op::Reroll { !got.item.mods.iter().any(|x| x.lines == m.lines && x.fractured == m.fractured) } else if *orb == "scour" { !got.item.mods.iter().any(|x| x.lines == m.lines) } else { off.contains(&mod_text(m)) };
+                    gone[at] += hit as usize;
+                }
+                if *orb == "chaos" && game == Game::Poe2 { came[(got.item.mods.last().unwrap().side == s) as usize] += 1 }
+            }
+            for at in 0..i.mods.len() {
+                let said = marks.iter().find(|f| f.at == at && f.fate != Fate::Stays).map_or(0., |f| f.chance.unwrap_or(1.));
+                near(gone[at] as f64 / TIMES as f64, said, if said == 0. { 1e-9 } else { 0.05 }, &format!("{what}: modifier {at}"));
+            }
+            if *orb == "chaos" && game == Game::Poe2 { for (n, g) in [p, s].into_iter().enumerate() { near(came[n] as f64 / TIMES as f64, if adding[g].on { adding[g].chance.unwrap_or(1.) } else { 0. }, 0.05, &format!("{what}: {}", g.word())) } }
+        } }
+    }
+}
