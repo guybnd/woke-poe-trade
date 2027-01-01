@@ -68,36 +68,36 @@ pub fn all_keys(see: &See, reader: bool) -> Vec<Key> {
     let on = |id: &str| modules::on(settings, poe2, id);
     let mut out: Vec<Key> = vec![];
     let key = |id: String, label: &str, group: &str, page, at: Place, off| Key { help: id.clone(), id, label: label.into(), group: group.into(), page, at: at.nulls(), required: false, hold: None, off, scan: false, first: "" };
-    out.push(Key { required: true, first: "Shift + Space", ..key("overlay".into(), "Show / hide the overlay", "Overlay", None, all("overlayKey"), false) });
-    out.push(key("hide-all".into(), "Hide all toolkit panels", "Overlay", None, all("woke.hideAllHotkey"), false));
+    out.push(Key { required: true, first: "Shift + Space", ..key("overlay".into(), "Show / Hide the Overlay", "Overlay", None, all("overlayKey"), false) });
+    out.push(key("hide-all".into(), "Hide All Toolkit Panels", "Overlay", None, all("woke.hideAllHotkey"), false));
     let widgets: Vec<&Value> = settings["widgets"].as_array().into_iter().flatten().collect();
     let find = |kind: &str| widgets.iter().find(|w| w["wmType"] == kind).and_then(|w| w["wmId"].as_i64());
     let field = |id: i64, name: String| at_tool(id, woke_options::tool_field(name));
     if let Some(id) = find("price-check") {
         let off = !on("apt-price-check");
-        let k = |name: &str, label, prop: &str| key(name.into(), label, "Price check", Some("price-check"), field(id, prop.into()), off);
-        out.push(k("pc-locked", "Price check", "hotkeyLocked"));
-        out.push(Key { hold: Some(field(id, "hotkeyHold".into()).or("Ctrl")), ..k("pc", "Price check (closes when the mouse moves away)", "hotkey") });
-        out.push(k("pc-pin", "Price check: pin open / unpin", "wokePinKey"));
-        for ((name, label), (prop, first)) in [("pc-no-ticks", "Price check: Deselect All"), ("pc-best-ticks", "Price check: Select Best")].into_iter().zip(woke_settings::keys::TICK_KEYS) {
+        let k = |name: &str, label, prop: &str| key(name.into(), label, "Price Check", Some("price-check"), field(id, prop.into()), off);
+        out.push(k("pc-locked", "Price Check", "hotkeyLocked"));
+        out.push(Key { hold: Some(field(id, "hotkeyHold".into()).or("Ctrl")), ..k("pc", "Price Check (Closes When the Mouse Moves Away)", "hotkey") });
+        out.push(k("pc-pin", "Price Check: Pin Open / Unpin", "wokePinKey"));
+        for ((name, label), (prop, first)) in [("pc-no-ticks", "Price Check: Deselect All"), ("pc-best-ticks", "Price Check: Select Best")].into_iter().zip(woke_settings::keys::TICK_KEYS) {
             let (a, b) = (field(id, prop.into()), field(id, prop.into()));
             let at = by(Doc::All, move |v, x| if entry_of(v, id).is_some_and(|w| w.get(prop).is_none()) { first.into() } else { a.read(v, x) }, move |v, k, x| b.write_as_is(v, k, x));
-            out.push(Key { first, ..key(name.into(), label, "Price check", Some("price-check"), at, off) });
+            out.push(Key { first, ..key(name.into(), label, "Price Check", Some("price-check"), at, off) });
         }
     }
     if let Some(id) = find("item-check") {
-        for (prop, label) in [("hotkey", "Item info"), ("wikiKey", "Open item on the wiki"), ("poedbKey", "Open item on poedb"), ("craftOfExileKey", "Open item on Craft of Exile"), ("stashSearchKey", "Search similar items in stash"), ("bookmarksKey", "Open bookmarks")] {
-            out.push(key(format!("ic-{prop}"), label, "Item info", Some("item-info"), field(id, prop.into()), !on("apt-item-info")));
+        for (prop, label) in [("hotkey", "Item Info"), ("wikiKey", "Open Item on the Wiki"), ("poedbKey", "Open Item on poedb"), ("craftOfExileKey", "Open Item on Craft of Exile"), ("stashSearchKey", "Search Similar Items in Stash"), ("bookmarksKey", "Open Bookmarks")] {
+            out.push(key(format!("ic-{prop}"), label, "Item Info", Some("item-info"), field(id, prop.into()), !on("apt-item-info")));
         }
     }
     for (i, c) in settings["commands"].as_array().into_iter().flatten().enumerate() {
         let what = match text(&c["text"]) { "" => "(empty)", t => t };
-        out.push(Key { help: "chat".into(), ..key(format!("chat-{i}"), &format!("Chat: {what}"), "Chat commands", Some("chat"), command(i), false) });
+        out.push(Key { help: "chat".into(), ..key(format!("chat-{i}"), &format!("Chat: {what}"), "Chat Commands", Some("chat"), command(i), false) });
     }
     let name = |kind: &str| data.modules.iter().find(|m| m.kinds.iter().any(|k| k == kind)).map_or("Toolkit", |m| m.name.as_str());
     // The map check works before its window was ever placed: another key places it.
     if on("map-mods") && find("woke-map-mods").is_none() {
-        out.push(Key { first: MAP_KEY, ..key("map-check-default".into(), "Check the hovered map", name("woke-map-mods"), Some("map-mods"), by(Doc::All, |_, _| MAP_KEY.into(), |v, k, x| {
+        out.push(Key { first: MAP_KEY, ..key("map-check-default".into(), "Check the Hovered Map", name("woke-map-mods"), Some("map-mods"), by(Doc::All, |_, _| MAP_KEY.into(), |v, k, x| {
             let mut s = Settings::new(if x.poe2 { Game::Poe2 } else { Game::Poe1 }, v.take());
             let id = s.place("woke-map-mods");
             if let Some(w) = s.widget_by_id(id) { w["wmWants"] = "hide".into(); w["hotkey"] = k }
@@ -201,7 +201,7 @@ impl Taken {
 }
 
 /// Right after the price check, while one of their keys is on.
-const LIFTED: [&str; 4] = ["Toolkit", "Craft", "Loot filter editor", "Expedition Solver"];
+const LIFTED: [&str; 4] = ["Toolkit", "Craft", "Loot Filter Editor", "Expedition Solver"];
 /// As the page shows them. `clash`: what is wrong comes first.
 pub fn grouped<'a>(keys: &[&'a Key], clash: impl Fn(&Key) -> bool) -> Vec<(String, Vec<&'a Key>)> {
     let mut groups: Vec<(String, Vec<&Key>)> = vec![];
@@ -211,7 +211,7 @@ pub fn grouped<'a>(keys: &[&'a Key], clash: impl Fn(&Key) -> bool) -> Vec<(Strin
     for k in rest { match groups.iter_mut().skip(first).find(|g| g.0 == k.group) { Some(g) => g.1.push(k), None => groups.push((k.group.clone(), vec![k])) } }
     let mut up = vec![];
     for name in LIFTED { if let Some(i) = groups.iter().position(|g| g.0 == name && g.1.iter().any(|k| !k.off)) { up.push(groups.remove(i)) } }
-    let at = groups.iter().rposition(|g| ["Clashes", "Overlay", "Price check"].contains(&g.0.as_str())).map_or(0, |i| i + 1);
+    let at = groups.iter().rposition(|g| ["Clashes", "Overlay", "Price Check"].contains(&g.0.as_str())).map_or(0, |i| i + 1);
     groups.splice(at..at, up);
     groups
 }

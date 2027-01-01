@@ -14,7 +14,7 @@ use woke_ui::widgets::{Act, tip_acts};
 use crate::FAINT;
 
 pub const ID: Id = "last-searches";
-pub const NAME: &str = "Last searches";
+pub const NAME: &str = "Last Searches";
 /// How many its card shows.
 pub const SHOWN: usize = 5;
 
@@ -40,8 +40,8 @@ impl Tool for LastSearches {
         let last = self.all.first();
         Look {
             art: last.and_then(|e| picture(&e.named())), icon: "fas fa-history".into(), game_click: true,
-            head: Some(Choice::new("Dismiss until your next search", "fas fa-times", "dismiss")),
-            menu: vec![Choice::new("All past searches", "fas fa-history", "all"), Choice::new("Dismiss until your next search", "fas fa-times", "dismiss")],
+            head: Some(Choice::new("Dismiss Until Your Next Search", "fas fa-times", "dismiss")),
+            menu: vec![Choice::new("All Past Searches", "fas fa-history", "all"), Choice::new("Dismiss Until Your Next Search", "fas fa-times", "dismiss")],
             ..Look::of(w.facts, ID, NAME, last.is_some() && !self.gone)
         }
     }
@@ -58,7 +58,7 @@ impl Tool for LastSearches {
                 .child(match &e.price { Some(p) => crate::price(p, w.poe2(), ink.z).flex_none().text_color(GOLD_HI), None => div().flex_none().text_color(FAINT).child("\u{2013}") });
             ink.does(row, ("search", i), "open", &e.ts.to_string())
         });
-        let all = ink.row(6.).justify_center().py(ink.px(5.)).text_color(GOLD).hover(|s| s.bg(ACCENT_SOFT).text_color(GOLD_HI)).child(ink.sign("fa-history", 11.)).child("All past searches");
+        let all = ink.row(6.).justify_center().py(ink.px(5.)).text_color(GOLD).hover(|s| s.bg(ACCENT_SOFT).text_color(GOLD_HI)).child(ink.sign("fa-history", 11.)).child("All Past Searches");
         ink.col(0.).pb(ink.px(2.)).children(rows)
             .child(ink.does(all, "all-searches", "all", "").tooltip(tip_acts("Your last search, with the list of all of them beside it", vec![(Act::Click, "Open".into())], None))).into_any_element()
     }

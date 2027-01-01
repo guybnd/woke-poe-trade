@@ -16,7 +16,7 @@ impl Page {
         for i in 0..maps {
             parts.push(Part { long: 120. + (i * 97 % 240) as f64, fill: Fill::Full(ACCENT), tip: format!("Map {i}").into(), opens: true });
             let fill = match i % 7 { 3 => Fill::Faint, 5 => Fill::Nothing, _ => Fill::Ticks };
-            parts.push(Part { long: 30. + (i * 53 % 90) as f64, fill, tip: "Out of maps".into(), opens: false });
+            parts.push(Part { long: 30. + (i * 53 % 90) as f64, fill, tip: "Out of Maps".into(), opens: false });
         }
         let all: f64 = parts.iter().map(|p| p.long).sum();
         strip::strip(id, parts, vec![Mark { at: all * 0.31, ink: DOWN }, Mark { at: all * 0.8, ink: DOWN }], picked, Some(on(|_, _, _| ())))
@@ -31,7 +31,7 @@ impl Render for Page {
             .child(name("strip: a night, one map picked")).child(Page::night(14, Some(6), "night"))
             .child(name("strip: 300 maps")).child(Page::night(300, None, "long"))
             .child(name("tiles")).child(tiles::tiles("tiles", 5, vec![
-                Tile::new("Profit", "+4.2 div").ink(UP).tip("From stash reads"), Tile::new("Per hour", "1.6 div"), Tile::new("Per map", "+31c").ink(UP), Tile::new("Avg map", "3:41"), Tile::new("Maps/h", "11.4"),
+                Tile::new("Profit", "+4.2 div").ink(UP).tip("From stash reads"), Tile::new("Per Hour", "1.6 div"), Tile::new("Per Map", "+31c").ink(UP), Tile::new("Avg Map", "3:41"), Tile::new("Maps/h", "11.4"),
                 Tile::new("Hideout", "31m"), Tile::none("Other"), Tile::none("AFK"), Tile::new("Break", "12:08"), Tile::new("Deaths", "2").ink(DOWN)]))
             .child(name("cells")).child(tiles::cells("cells", vec![Tile::new("Profit per kill", "82c").big().ink(UP), Tile::new("Entry", "55c"), Tile::new("Kills", "14"), Tile::none("Vaults")]))
             .child(name("share")).child(div().w(px(200.)).flex().flex_col().gap(px(8.)).child(bars::share(0.27, UP, Some(0.4))).child(bars::share(0.72, WARN, Some(0.4))).child(bars::share(0.5, ACCENT, None)))

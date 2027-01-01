@@ -122,7 +122,7 @@ pub fn sign_in(ui: &Ui, text: &'static str) -> Div {
     let waits = ui.s.signing;
     empty_with(Some(sign('\u{f51e}')), text, vec![]).pb(px(8.))
         .child(div().max_w(px(380.)).body(SM).text_color(DIM).child("It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared."))
-        .child(button("sign-in").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).when(waits, |d| d.opacity(0.5).cursor_default()).child(if waits { "Waiting for sign-in…" } else { "Sign in" }).when(!waits, |d| d.on_click(ui.tells(|| Do::SignIn))))
+        .child(button("sign-in").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).when(waits, |d| d.opacity(0.5).cursor_default()).child(if waits { "Waiting for sign-in…" } else { "Sign In" }).when(!waits, |d| d.on_click(ui.tells(|| Do::SignIn))))
 }
 
 /// "Hide < 1 div": its words switch it, its number is typed or turned by the
@@ -169,7 +169,7 @@ pub fn counts_chip(ui: &Ui) -> Stateful<Div> {
         let (a, b) = (feature.clone(), feature.clone());
         let head = |c: char, t: &'static str| div().flex().items_center().gap(px(6.)).label(MD).text_color(GOLD).child(icon(c, XS)).child(t);
         div().placed("counts-menu").flex().flex_col().gap(px(6.)).p(px(8.)).bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
-            .child(head('\u{f017}', "Time counted")).child(times(&a, "counts-time", s.hours.time))
+            .child(head('\u{f017}', "Time Counted")).child(times(&a, "counts-time", s.hours.time))
             .child(head('\u{f51e}', "Counts")).child(segmented_told("counts-loot", s.inflation, &LOOT, on(move |i, _: &mut Window, _: &mut App| b.act(Do::Inflation(i))))).into_any_element()
     });
     chip_button("counts", false).relative().child(spot.mark()).child(div().num(XS).child(format!("{} · {}", t.1, l.1))).child(icon('\u{f0d7}', px(9.)).opacity(0.7))

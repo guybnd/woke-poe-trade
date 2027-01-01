@@ -30,7 +30,7 @@ pub fn all(s: &State) -> impl Iterator<Item = (&Night, bool)> { s.live.as_deref(
 pub struct Earned { pub chaos: f64, pub from: String }
 /// From the stash reads in it, else what you sold (PoE 2) or Farming's loot (PoE 1).
 pub fn earned(s: &State, n: &Night, live: bool) -> Option<Earned> {
-    if let Some(chaos) = n.profit_chaos { return Some(Earned { chaos, from: "From stash reads (Net worth)".into() }) }
+    if let Some(chaos) = n.profit_chaos { return Some(Earned { chaos, from: "From stash reads (Net Worth)".into() }) }
     let mut next = None;
     for (x, _) in all(s) { if x.id == n.id { break } next = Some(x.started_at) }
     if s.poe2 { return sales::profit(s.desk.sold.as_ref()?, sales::window(n, next, live)).map(|p| Earned { chaos: p.chaos, from: p.words() }) }

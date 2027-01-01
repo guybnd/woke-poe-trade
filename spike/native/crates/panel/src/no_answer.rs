@@ -40,7 +40,7 @@ impl Slow {
                 Stage::AskedAgain => d.child(aside("asked again")),
                 Stage::Ready => d.child(small("ask-again")
                     .tooltip(tip("Asks the trade site again. Uses one more trade request."))
-                    .child("Try again").map(|d| if wait > 0 { d.gap(px(4.)).opacity(0.5).child(wait_clock(wait as f64)) } else { d.on_click(press) })),
+                    .child("Try Again").map(|d| if wait > 0 { d.gap(px(4.)).opacity(0.5).child(wait_clock(wait as f64)) } else { d.on_click(press) })),
             })).into_any_element())
     }
 }
@@ -50,7 +50,7 @@ pub(crate) fn silent_strip(old: bool, again: impl Fn(&ClickEvent, &mut Window, &
     shell("no-answer", "The search went out, but the trade site sent nothing back. It can be down or very busy. Woke doesn't try again by itself.")
         .child(line('\u{f253}', NO_ANSWER)
             .when(old, |d| d.child(div().placed("no-answer-old").tooltip(tip("These listings are from your last search of this item.")).child(aside("last search"))))
-            .child(div().flex_1()).child(small("try-again").child("Try again").on_click(again)).child(browser)).into_any_element()
+            .child(div().flex_1()).child(small("try-again").child("Try Again").on_click(again)).child(browser)).into_any_element()
 }
 
 fn shell(id: &'static str, words: &'static str) -> Stateful<Div> {

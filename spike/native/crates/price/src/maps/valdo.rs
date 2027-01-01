@@ -215,7 +215,7 @@ impl Strip {
         }).collect();
         let n = |s: State| rows.iter().filter(|r| !r.is_void && r.state == s).count();
         let reward = preset.filters.map_completion_reward.as_ref().map(|r| Reward {
-            text: if r.disabled { "Any reward".into() } else { format!("Foil {}", r.name) },
+            text: if r.disabled { "Any Reward".into() } else { format!("Foil {}", r.name) },
             on: !r.disabled, is_own: !r.disabled && item.map_completion_reward.as_ref().is_some_and(|o| o.name == r.name),
         });
         Facts { not: n(State::Not), has: n(State::Has), reward, rows }
@@ -229,7 +229,7 @@ pub fn state_title(is_void: bool, s: State) -> &'static str {
         (true, State::Not) => "Trade search finds only Valdo maps without the Void mod",
         (false, State::Any) => "Show listings with or without this mod",
         (false, State::Has) => "Show only the loaded listings with this mod (this price check only)",
-        (false, State::Not) => "Hide the loaded listings with this mod. Remembered on your Map mods profile",
+        (false, State::Not) => "Hide the loaded listings with this mod. Remembered on your Map Mods profile",
     }
 }
 

@@ -815,7 +815,7 @@ impl Core {
 
     pub fn here(&self) -> String {
         let p = zone::Here::of(&self.world.zone).phrase;
-        p[..1].to_uppercase() + &p[1..]
+        woke_base::text::game_caps(p)
     }
     /// The module a menu can turn off.
     pub fn module(&self, id: Id) -> Option<(String, String)> {
@@ -823,7 +823,7 @@ impl Core {
         let s = self.world.settings.borrow();
         s.book().modules.iter().find(|m| m.id == own && self.world.facts.modules.contains(&m.id)).map(|m| (m.id.clone(), m.name.clone()))
     }
-    pub fn name(&self, id: Id) -> String { if id == tools::update::ID { return "App update".into() } if id == tools::past::ID { return tools::past::NAME.into() } self.world.facts.icons.get(id).filter(|_| id != "pob-builds").map(|i| i.name.clone()).or_else(|| self.look(id).map(|l| l.title.clone())).unwrap_or_default() }
+    pub fn name(&self, id: Id) -> String { if id == tools::update::ID { return "App Update".into() } if id == tools::past::ID { return tools::past::NAME.into() } self.world.facts.icons.get(id).filter(|_| id != "pob-builds").map(|i| i.name.clone()).or_else(|| self.look(id).map(|l| l.title.clone())).unwrap_or_default() }
     pub fn dismiss(&mut self, id: Id, how: For) {
         self.close();
         let Some(title) = self.look(id).map(|l| l.title.clone()) else { return };

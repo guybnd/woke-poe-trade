@@ -189,7 +189,7 @@ impl Atlas {
         if all.iter().any(saves) { self.set(cx, |s, at| ops::apply(s, at, &all)); }
         for c in all {
             match c {
-                Change::OwnOrder => self.say("Sorted by My order", None, cx),
+                Change::OwnOrder => self.say("Sorted by My Order", None, cx),
                 Change::Remove(ids) => self.remove(&ids, cx),
                 Change::Note(text) => self.say(text, None, cx),
                 _ => {}
@@ -421,7 +421,7 @@ impl Feature for Atlas {
         match what {
             Do::Tree(all) => self.tree(all, cx),
             Do::Edit(e) => self.edit(e, cx),
-            Do::New(folder) => if let Some(id) = self.add(&[(Strategy { name: "New strategy".into(), folder, ..Strategy::default() }, vec![])], cx).first() { self.now.new = Some((self.notes.next(), *id)); cx.changed() },
+            Do::New(folder) => if let Some(id) = self.add(&[(Strategy { name: "New Strategy".into(), folder, ..Strategy::default() }, vec![])], cx).first() { self.now.new = Some((self.notes.next(), *id)); cx.changed() },
             Do::Duplicate(id) => { let now = cx.now() as f64; self.set(cx, |s, at| ops::duplicate(s, at, id, now)); }
             Do::SaveAs(id, name) => {
                 let was = self.now.library.get(id).map(|s| s.shown().to_string()).unwrap_or_default();
@@ -439,8 +439,8 @@ impl Feature for Atlas {
                 let how = self.set(cx, |s, at| { ops::settle(s, at); save::add(s, false, name, trim(&text), &folder) });
                 if let Some(how) = how.filter(|h| *h != Kept::Saved) { self.say(how.words(), None, cx) }
             },
-            Do::RemoveRegex(e) => if let Some(Some(gone)) = self.set(cx, |s, _| save::remove(s, false, &e)) { self.say(format!("Removed \"{}\" from the Regex library", if e.name.is_empty() { &e.text } else { &e.name }), Some(Undo::Regex(gone)), cx) },
-            Do::RegexLibrary => { self.set(cx, |s, _| library(s, true)); self.say("Regex library turned on", Some(Undo::Library), cx) }
+            Do::RemoveRegex(e) => if let Some(Some(gone)) = self.set(cx, |s, _| save::remove(s, false, &e)) { self.say(format!("Removed \"{}\" from the Regex Library", if e.name.is_empty() { &e.text } else { &e.name }), Some(Undo::Regex(gone)), cx) },
+            Do::RegexLibrary => { self.set(cx, |s, _| library(s, true)); self.say("Regex Library turned on", Some(Undo::Library), cx) }
             Do::ShowRegexes(id) => if let Some(s) = self.now.library.get(id) { cx.open(woke_regex_library::KIND, json!({ "folder": s.regexes })) },
             Do::ShowRuns => cx.open(WORTH, json!({ "tab": "runs", "spot": "past-runs" })),
             Do::DropThread(id, i) => if let Some(all) = self.now.library.get(id).map(|s| s.threads.clone()).filter(|t| i < t.len()) {

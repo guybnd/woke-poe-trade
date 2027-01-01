@@ -64,8 +64,8 @@ fn run(game: Game, name: &str) {
             });
             n += 1;
             for (k, v) in got.as_object().unwrap() {
-                // Not asked where the settings before these aren't in the file.
-                if *v != w[k] && w.get(k).is_some() {
+                // Not asked where the settings before these aren't in the file. Names have the game's capitals now, also inside a sentence.
+                if v.to_string().to_lowercase() != w[k].to_string().to_lowercase() && w.get(k).is_some() {
                     let k = ["name", "verdict", "why", "price", "keys", "hide", "auto", "go", "own", "maybe", "older"].into_iter().find(|x| x == k).unwrap();
                     bad.entry(k).or_default().push(format!("{} · {} · area {} · {}\n  got  {v}\n  want {}", c.id, text.replace('\n', " | "), w["area"], w["tier"], w[k]));
                 }

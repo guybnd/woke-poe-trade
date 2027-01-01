@@ -23,6 +23,22 @@ export const REFUSED = [
   [/\bbuilt?in browser\b/i, '"Built-in Browser"'],
 ]
 
+const SMALL = /^(?:a|an|the|of|in|on|for|to|and|or|per|with|at|by|from|as|via|vs|×|x|c|div|ex|s|min|h|d|m)$/, UNIT = /^(?:x|c|div|ex|s|min|h|d|m)$/
+/** What the word is left as it is: a hole, a key, an address, a site that writes itself small. */
+const AS_IS = /\{[^}]*\}|\[\[.*?\]\]|(?:poe|www|poe2?db|poelab|pobb|divicards)(?:\.\p{L}+)?(?:'s)?(?!\p{L})/u
+/** A name with the game's capitals: "Move Up", "Loot per Map", "Where It Drops". Guy, 1 January 2027: on every name. */
+export function gameCaps (name) {
+  return name.replace(new RegExp(`(${AS_IS.source})|(?<![\\p{L}\\p{N}'’./}-])(\\p{Ll}[\\p{L}'’]*)(?![\\p{L}]*\\.\\p{L})(?!\\p{N})`, 'gu'), (all, kept, w, at) => {
+    if (kept || w === 'ilvl') return all
+    const before = name.slice(0, at), after = name.slice(at + w.length)
+    const first = /^[^\p{L}\p{N}{]*$|[:›|]\s$/u.test(before), last = !/[\p{L}\p{N}{]/u.test(after) && !UNIT.test(w)
+    const own = w === 'on' && (/\bTurn $/i.test(before) || /^ \/ off/i.test(after)) || w === 'div' && /^ cards/i.test(after)
+    return SMALL.test(w) && !first && !last && !own ? w : w[0].toUpperCase() + w.slice(1)
+  })
+}
+/** Says how it is, not what it is called: "Not signed in", "Loading leagues…". */
+const STATE = /^(?:No|Not|Nothing|Couldn't|Can't|Loading|Reading|Signing|Waiting|Only|You|You're|This isn't|Similar ones)\b(?! (?:Corrupted|Fractured|Counted|Rated)$)|^(?:\+?\{[^}]*\}\s*)+(?:more|of|·|ago|buyers|selected|is)\b|^\+?\{[^}]*\} ·|^Act \{/
+
 const CALLED = {
   heading: /^(?:head|heads|heading|section_title|caps|group|group_fold|part|tab|Tab::new)$/,
   button: /^(?:seg|\w*button\w*|ghost|undo_word|bevel|choice|segmented\w*|verb|Button::\w+)$/,
@@ -128,6 +144,7 @@ export function wrongName (kind, text) {
     if (n > LIMITS[kind]) out.push(`${SAID[kind]} of ${n} words, ${LIMITS[kind]} at most`)
     if (/[.!?]\s+\p{Lu}/u.test(text)) out.push(`${SAID[kind]} with a second sentence`)
     else if (kind !== 'empty' && /[^.…]\.$/.test(text)) out.push(`${SAID[kind]} that is a sentence`)
+    if (kind !== 'empty' && !STATE.test(text) && !/\n|\\t/.test(text) && gameCaps(text) !== text) out.push(`without the game's capitals: "${gameCaps(text)}"`)
   }
   return out
 }

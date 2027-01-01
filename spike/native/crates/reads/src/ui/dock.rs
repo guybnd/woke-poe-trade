@@ -33,16 +33,16 @@ impl EssenceIcon { pub fn new(of: Handle<Essences>) -> EssenceIcon { EssenceIcon
 impl Tool for EssenceIcon {
     fn id(&self) -> Id { ESSENCE }
     fn look(&self, w: &World) -> Look {
-        const TITLE: &str = "Essence scan";
+        const TITLE: &str = "Essence Scan";
         let Some(s) = self.0.state().filter(|_| !w.poe2()) else { return Look::of(w.facts, ESSENCE, TITLE, false) };
         let runs = s.now != Now::Off;
         Look {
             badge: (s.unseen > 0).then(|| s.unseen.to_string()), wake: s.unseen, wm_id: Some(w.window(essence::KIND)), card_width: 288., game_click: !runs,
             led: if s.message.is_some() { Some(Led::Error) } else { match s.now { Now::Off => None, Now::Paused => Some(Led::Warn), Now::Scanning => Some(Led::On) } },
             menu: vec![
-                Choice::new("Read the screen once", "fas fa-eye", "once"),
-                if runs { Choice::new("Stop scanning", "fas fa-stop", "toggle") } else { Choice::new("Start scanning", "fas fa-play", "toggle") },
-                Choice { disabled: s.entries.is_empty(), ..Choice::new("Clear the list", "fas fa-broom", "clear") },
+                Choice::new("Read the Screen Once", "fas fa-eye", "once"),
+                if runs { Choice::new("Stop Scanning", "fas fa-stop", "toggle") } else { Choice::new("Start Scanning", "fas fa-play", "toggle") },
+                Choice { disabled: s.entries.is_empty(), ..Choice::new("Clear the List", "fas fa-broom", "clear") },
             ],
             ..Look::of(w.facts, ESSENCE, TITLE, runs || s.message.is_some() || (s.icon_when_off && s.in_map))
         }
@@ -52,7 +52,7 @@ impl Tool for EssenceIcon {
         let off = s.now == Now::Off;
         let says = div().placed("state").flex().flex_wrap().items_center().gap(px(6.)).px(PAD).py(px(6.)).whitespace_nowrap().child(light(light_of(s.now), s.now == Now::Scanning))
             .child(div().id("now").semibold().child(match s.now { Now::Off => "Off", Now::Scanning => "Scanning", Now::Paused => "Paused" }).when(s.now == Now::Paused, |d| d.tooltip(tip(WAITS))))
-            .children((off && s.auto_in_maps).then(|| chip(false).placed("auto").child("Auto in maps").tooltip(tip("Starts by itself when you enter a map"))))
+            .children((off && s.auto_in_maps).then(|| chip(false).placed("auto").child("Auto in Maps").tooltip(tip("Starts by itself when you enter a map"))))
             .child(div().flex_1())
             .child(div().flex().flex_none().items_center().gap(px(4.)).text_color(DIM).children(s.hotkey.as_ref().map(|k| keys(k))).children(off.then_some(if s.hotkey.is_some() { "or left-click icon" } else { "left-click icon" })));
         card(ink, div().child(match &s.message { Some(m) => trouble(m, false).pb(px(4.)), None => div().child(says) })
@@ -88,9 +88,9 @@ impl Tool for SolverIcon {
             wake: s.woken, wm_id: Some(w.window(solver::KIND)), card_width: 320., game_click: true,
             led: if s.message.is_some() { Some(Led::Error) } else if s.paused() { Some(Led::Warn) } else if watches { Some(Led::On) } else { None },
             menu: vec![
-                if s.watch == Light::On { Choice::new("Stop scanning", "fas fa-stop", "watch") } else { Choice::new("Start scanning", "fas fa-play", "watch") },
-                Choice { disabled: s.carried.is_empty(), ..Choice::new("Clear rune list", "fas fa-redo", "clear") },
-                Choice::new("Set scan area", "fas fa-vector-square", "area"),
+                if s.watch == Light::On { Choice::new("Stop Scanning", "fas fa-stop", "watch") } else { Choice::new("Start Scanning", "fas fa-play", "watch") },
+                Choice { disabled: s.carried.is_empty(), ..Choice::new("Clear Rune List", "fas fa-redo", "clear") },
+                Choice::new("Set Scan Area", "fas fa-vector-square", "area"),
             ],
             ..Look::of(w.facts, SOLVER, TITLE, s.icon_on || watches || s.message.is_some() || !s.carried.is_empty())
         }
@@ -118,11 +118,11 @@ impl Tool for SolverIcon {
         if watching { open.push(Bit::Text(" Marks appear on their own, no key needed.")) }
         card(ink, div().child(match (&s.message, s.paused()) { (Some(m), _) => trouble(m, false), (None, true) => small(WAITS.into()).px(PAD).pt(px(8.)), _ => div() })
             .child(div().flex().flex_col().items_start().gap(px(4.)).px(PAD).pt(px(8.)).pb(px(2.))
-                .child(div().flex().w_full().items_center().gap(px(8.)).child(div().placed("mode").flex_none().flex().border_1().border_color(FRAME).rounded(px(2.)).bg(WELL).overflow_hidden().child(way("passive", "Passive", !watching, false)).child(div().w(px(1.)).bg(FRAME)).child(way("always", "Always on", watching, watching)))
+                .child(div().flex().w_full().items_center().gap(px(8.)).child(div().placed("mode").flex_none().flex().border_1().border_color(FRAME).rounded(px(2.)).bg(WELL).overflow_hidden().child(way("passive", "Passive", !watching, false)).child(div().w(px(1.)).bg(FRAME)).child(way("always", "Always On", watching, watching)))
                     // With the instructions away its key is said here.
                     .children(if help { None } else if watching { s.watch_key.as_ref() } else { s.read_key.as_ref() }.map(|k| keys(k).placed("mode-key").tooltip(tip(if watching { "Always on: on or off" } else { "Reads the screen once" }))))
                     .child(div().flex_1())
-                    .child(if help { ink.does(div().flex().items_center().gap(px(4.)).body(XS).text_color(FAINT), "help-close", "help", "").child("Hide help").child(icon('\u{f00d}', XS)).tooltip(tip("Put these instructions away for good. A small ? brings them back")) }
+                    .child(if help { ink.does(div().flex().items_center().gap(px(4.)).body(XS).text_color(FAINT), "help-close", "help", "").child("Hide Help").child(icon('\u{f00d}', XS)).tooltip(tip("Put these instructions away for good. A small ? brings them back")) }
                         else { ink.does(div().flex().size(tall(18.)).items_center().justify_center().rounded_full().border_1().border_color(LINE_STRONG).num(XS).text_color(DIM), "help-open", "help", "").child("?").tooltip(tip("How it works, and what the marks mean")) }.flex_none().hover(|s| s.text_color(GOLD_HI))))
                 .children(hint.filter(|_| help).map(small)))
             .children(help.then(|| div().flex().flex_col().gap(px(6.)).px(PAD).pt(px(6.)).child(step("1", sentence(open))).child(step("2", div().child(read).child(legend(s.prices)))).child(step("3", sentence(take)))))
@@ -131,7 +131,7 @@ impl Tool for SolverIcon {
             .map(|d| if s.carried.is_empty() { d.child(div().px(PAD).pt(px(2.)).pb(px(8.)).body(XS).text_color(FAINT).child("Empty.")) } else {
                 d.child(div().flex().flex_wrap().gap(px(4.)).px(PAD).pt(px(2.)).pb(px(8.)).children(s.carried.iter().map(|r| slot(r, ""))))
                     .child(div().flex().items_center().gap(px(6.)).px(PAD).pb(px(8.))
-                        .child(ink.does(div().flex().items_center().gap(px(5.)).px(px(7.)).h(tall(22.)).label(SM).text_color(GOLD), "clear-list", "clear", "").hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f01e}', XS)).child("Clear list").tooltip(tip("Forget these runes")))
+                        .child(ink.does(div().flex().items_center().gap(px(5.)).px(px(7.)).h(tall(22.)).label(SM).text_color(GOLD), "clear-list", "clear", "").hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f01e}', XS)).child("Clear List").tooltip(tip("Forget these runes")))
                         .children(s.clear_key.as_ref().map(|k| keys(k))))
             }))
     }

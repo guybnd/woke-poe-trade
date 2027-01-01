@@ -41,7 +41,7 @@ impl BuildsWindow {
             (_, Some(i)) if s.poe2 => {
                 let d = &i.d;
                 let class = if d.summary.ascend_class_name.is_empty() { &d.summary.class_name } else { &d.summary.ascend_class_name };
-                Some((format!("{} · {class}{}", if s.me.name.is_empty() { &i.name } else { &s.me.name }, d.summary.level.map_or(String::new(), |l| format!(" {l}"))), format!(" · PoB import {}", ago_phrase(Some(i.mtime), now_ms() as f64)), Some(format!("{} in your PoB builds folder", i.rel))))
+                Some((format!("{} · {class}{}", if s.me.name.is_empty() { &i.name } else { &s.me.name }, d.summary.level.map_or(String::new(), |l| format!(" {l}"))), format!(" · PoB import {}", ago_phrase(Some(i.mtime), now_ms() as f64)), Some(format!("{} in your PoB Builds folder", i.rel))))
             }
             _ => None,
         };
@@ -53,7 +53,7 @@ impl BuildsWindow {
             } else if c.pending { "Reading your character…".into() } else { "Character not read yet".to_string() }),
         };
         let little = |d: gpui::Stateful<Div>| d.gap(px(5.));
-        let (again, says) = if s.poe2 { ("Look again", "Look in the builds folder again, after importing or re-importing in Path of Building") } else { ("Read now", "Read your character from pathofexile.com") };
+        let (again, says) = if s.poe2 { ("Look Again", "Look in the builds folder again, after importing or re-importing in Path of Building") } else { ("Read Now", "Read your character from pathofexile.com") };
         let pending = c.pending;
         let read = little(button("read-now")).placed("read-now").ml_auto().when(pending, |d| d.opacity(0.5).cursor_default()).child(icon('\u{f2f1}', XS)).child(again).tooltip(tip(says))
             .on_click(cx.listener(move |this, _, _, _| if !pending { this.feature.act(Do::ReadCharacter) }));
@@ -74,14 +74,14 @@ impl BuildsWindow {
             out = out.child(small(format!("In Path of Building (PoE 2), open Import/Export Build › Import from website, pick {} and save. Import again to update it.", if s.me.name.is_empty() { "your character" } else { &s.me.name })).pt(px(4.)))
         }
         if s.poe2 && c.import.as_ref().is_some_and(|i| i.rel == o.rel) {
-            return out.child(div().pt(px(8.)).text_color(DIM).child("Your own character")).into_any_element()
+            return out.child(div().pt(px(8.)).text_color(DIM).child("Your Own Character")).into_any_element()
         }
         let Some(a) = c.against.clone().filter(|_| there) else { return out.into_any_element() };
         out.child(self.to_take(s, &a, cx)).children(a.defences.as_ref().map(|d| self.defences(s, o, d))).children(self.to_buy(s, &a, cx)).child(self.worn(s, &a)).child(self.socketed(s, o, &a)).into_any_element()
     }
     /// The passives to take and to refund, and which of them have names.
     fn to_take(&mut self, s: &Shown, a: &Against, cx: &mut Context<Self>) -> AnyElement {
-        let out = div().placed("to-take").flex().flex_col().flex_none().child(caps(a.it.tree_title.as_ref().map_or("Passive tree".into(), |t| format!("Passive tree · {t}"))));
+        let out = div().placed("to-take").flex().flex_col().flex_none().child(caps(a.it.tree_title.as_ref().map_or("Passive Tree".into(), |t| format!("Passive Tree · {t}"))));
         let Some(d) = &a.it.tree else { return out.child(dim("The build has no passive tree to compare.")).into_any_element() };
         let open = s.tool["notablesOpen"] == true;
         let counts = [div().text_color(ACCENT).child(format!("{} to take", d.added)), div().text_color(DOWN).child(format!("{} to refund", d.removed))];
@@ -90,7 +90,7 @@ impl BuildsWindow {
             line.placed("notables").folds(open).cursor_pointer().reach_row().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS).text_color(FAINT)).children(counts).tooltip(tip(if open { "Hide the notables" } else { "Show which notables" }))
                 .on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Set("notablesOpen", json!(!open))))).into_any_element()
         };
-        let show = a.it.tree_title.clone().map(|t| button("show-tree").placed("show-tree").ml_auto().gap(px(5.)).child(icon('\u{f542}', XS)).child("Show on tree").on_click(cx.listener(move |this, _, w, cx| this.open_tree(&t, true, w, cx))));
+        let show = a.it.tree_title.clone().map(|t| button("show-tree").placed("show-tree").ml_auto().gap(px(5.)).child(icon('\u{f542}', XS)).child("Show on Tree").on_click(cx.listener(move |this, _, w, cx| this.open_tree(&t, true, w, cx))));
         let named = |word: &'static str, all: &[Arc<Node>], c: Rgba| (open && !all.is_empty()).then(|| {
             let more = all.len().saturating_sub(NAMED);
             let text = format!("{word}: {}{}", all.iter().take(NAMED).map(|n| n.name.as_str()).collect::<Vec<_>>().join(", "), if more > 0 { format!(" and {more} more") } else { String::new() });
@@ -116,12 +116,12 @@ impl BuildsWindow {
         let col = |id: &'static str, words: &'static str, x: Side| div().flex().flex_col().flex_none().gap(px(1.)).child(small(words)).children(x.res.into_iter().enumerate().map(|(n, (t, c, says))| div().id((id, n)).num(MD).text_color(c).child(t).when_some(says, |d, t| d.tooltip(tip(t)))))
             .children(x.attr.iter().map(|v| div().num(MD).child(v.to_string())));
         let names = div().flex().flex_col().flex_none().gap(px(1.)).w(woke_ui::look::wide(96.)).child(small(" ")).children(RESISTS.iter().zip(INKS).map(|(r, c)| div().text_color(gpui::rgb(c)).child(*r))).children(ATTRIBUTES.iter().map(|a| div().text_color(DIM).child(*a)));
-        let mut out = div().placed("defences").flex().flex_col().flex_none().child(caps("Resists and attributes"))
-            .child(div().flex().flex_none().gap(px(16.)).child(names).child(col("you", "You", now)).children(then.map(|x| col("build", "With the build's gear", x))));
+        let mut out = div().placed("defences").flex().flex_col().flex_none().child(caps("Resists and Attributes"))
+            .child(div().flex().flex_none().gap(px(16.)).child(names).child(col("you", "You", now)).children(then.map(|x| col("build", "With the Build's Gear", x))));
         let row = || div().flex().flex_none().items_baseline().justify_between().gap(px(8.)).min_w_0();
         match d {
             Defences::One(d) if !d.needs.is_empty() => {
-                out = out.child(caps("Can't use yet"));
+                out = out.child(caps("Can't Use Yet"));
                 for (i, n) in d.needs.iter().enumerate() {
                     let gem = n.slot.is_none();
                     let name = if gem {
@@ -132,7 +132,7 @@ impl BuildsWindow {
                     out = out.child(row().child(name).child(dim(format!("needs {}", n.short.join(", "))).flex_none().text_color(DOWN)));
                 }
             }
-            Defences::Two(d) if !d.needs.is_empty() => out = out.child(caps("Can't use yet")).children(d.needs.iter().map(|(attr, need, have)| row().child(div().min_w_0().child("The build's gear and skills, with your gear now")).child(dim(format!("need {need} {attr}, you have {have}")).min_w_0().text_color(DOWN)))),
+            Defences::Two(d) if !d.needs.is_empty() => out = out.child(caps("Can't Use Yet")).children(d.needs.iter().map(|(attr, need, have)| row().child(div().min_w_0().child("The build's gear and skills, with your gear now")).child(dim(format!("need {need} {attr}, you have {have}")).min_w_0().text_color(DOWN)))),
             _ => {}
         }
         out.into_any_element()
@@ -141,7 +141,7 @@ impl BuildsWindow {
     fn to_buy(&mut self, s: &Shown, a: &Against, cx: &mut Context<Self>) -> Option<AnyElement> {
         if a.get.rows.is_empty() { return None }
         let sum = (a.get.chaos > 0.).then(|| div().ml_auto().flex().items_center().gap(px(4.)).label(MD).spaced(0.).children(a.get.at_least.then_some("from")).child(price(Some(a.get.chaos), &s.rates, s.poe2)).child("to finish"));
-        let mut out = div().placed("to-buy").flex().flex_col().flex_none().child(caps_row().child("Next to buy").children(sum));
+        let mut out = div().placed("to-buy").flex().flex_col().flex_none().child(caps_row().child("Next to Buy").children(sum));
         for (i, u) in a.get.rows.iter().enumerate() { out = out.child(self.buy(i, u, s, cx)) }
         Some(out.into_any_element())
     }

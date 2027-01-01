@@ -47,7 +47,7 @@ fn totals(s: &Shown, now: i64) -> Div {
     let (all, of_today) = (s.totals, Totals::of(s.sales.iter().take_while(|x| day_of(x.at) >= today)));
     let mut cells = vec![
         cell("Today", true, signed(of_today.net() >= 0.), net(s, of_today.net()), None, None),
-        cell("League net", false, signed(all.net() >= 0.), net(s, all.net()), None, None),
+        cell("League Net", false, signed(all.net() >= 0.), net(s, all.net()), None, None),
         cell("Sold", false, FG, sum(s, all.sold), Some(all.sales), Some(format!("Sold {} in {} trades this league", sum(s, all.sold), all.sales))),
         cell("Spent", false, FG, sum(s, all.spent), Some(all.buys), Some(format!("Spent {} in {} trades this league", sum(s, all.spent), all.buys))),
     ];
@@ -62,7 +62,7 @@ fn sale(s: &Shown, x: &Sale, popups: &Entity<Popups>, tell: &Tell) -> AnyElement
         let sold = x.dir == Dir::Sell;
         let price = format!("{}{}", if sold { "+" } else { "−" }, price_label(x.price.as_ref(), game));
         let who = if sold { x.who.clone() } else { format!("from {}", x.who) };
-        let lines = { let (tell, id) = (tell.clone(), x.id.clone()); move || { let (tell, id) = (tell.clone(), id.clone()); vec![item("Remove from the log", on(move |(), _, _| tell(Do::RemoveSale(id.clone())))).sign('\u{f1f8}').ink(DOWN).into()] } };
+        let lines = { let (tell, id) = (tell.clone(), x.id.clone()); move || { let (tell, id) = (tell.clone(), id.clone()); vec![item("Remove from the Log", on(move |(), _, _| tell(Do::RemoveSale(id.clone())))).sign('\u{f1f8}').ink(DOWN).into()] } };
         div().placed(SharedString::from(format!("sale-{}", x.id))).flex().flex_none().items_center().gap(px(6.)).h(px(tall)).px(px(PAD)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))
             .on_mouse_down(MouseButton::Right, { let (popups, lines) = (popups.clone(), lines.clone()); move |e: &MouseDownEvent, _, cx| { cx.stop_propagation(); open_menu("sale-menu", lines(), e.position, &popups, cx) } })
             .child(div().flex_none().w(woke_ui::look::wide(51.)).num(MD).text_color(FAINT).child(clock(x.at)))

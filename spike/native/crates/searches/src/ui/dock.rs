@@ -25,17 +25,17 @@ fn came(s: &Shown) -> (u32, u32) { (s.site.as_ref().map_or(0, |s| s.visit), s.li
 impl Tool for LiveIcon {
     fn id(&self) -> Id { ID }
     fn look(&self, w: &World) -> Look {
-        let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Live search", false) };
+        let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Live Search", false) };
         let new = s.live.unseen;
         Look {
             icon: "fas fa-bolt".into(), badge: (new > 0).then(|| new.to_string()), tone: if new > 0 { Tone::Down } else { Tone::Accent }, led: Some(Led::On), wm_id: Some(w.window(KIND)), wake: new as u32,
             menu: vec![
-                Choice::new("Stop live search", "fas fa-stop", "stop"),
-                Choice { disabled: new == 0, ..Choice::new("Mark results as seen", "fas fa-check-double", "seen") },
-                Choice::new("Beep on new results", "fas fa-volume-up", "ping").checked(s.ping),
-                Choice::new("Open in your browser", "fas fa-external-link-alt", "browser"),
+                Choice::new("Stop Live Search", "fas fa-stop", "stop"),
+                Choice { disabled: new == 0, ..Choice::new("Mark Results as Seen", "fas fa-check-double", "seen") },
+                Choice::new("Beep on New Results", "fas fa-volume-up", "ping").checked(s.ping),
+                Choice::new("Open in Your Browser", "fas fa-external-link-alt", "browser"),
             ],
-            ..Look::of(w.facts, ID, s.open().map(|o| o.name.as_str()).filter(|n| !n.is_empty()).unwrap_or("Live search"), true)
+            ..Look::of(w.facts, ID, s.open().map(|o| o.name.as_str()).filter(|n| !n.is_empty()).unwrap_or("Live Search"), true)
         }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {

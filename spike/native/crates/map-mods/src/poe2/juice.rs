@@ -20,17 +20,17 @@ pub struct Goal {
 macro_rules! by { ($id:expr, $label:expr, $words:expr, $reward:expr, $re:expr) => { Goal { id: $id, label: $label, words: &$words, reward: $reward, lines: Some(LazyLock::new(|| Regex::new($re).unwrap())), tablet: None } } }
 macro_rules! tablet { ($id:expr, $label:expr, $words:expr, $tablet:expr) => { Goal { id: $id, label: $label, words: &$words, reward: None, lines: None, tablet: Some($tablet) } } }
 pub static GOALS: [Goal; 14] = [
-    by!("rarity", "Item rarity", ["rarity", "item rarity", "iir"], Some(Reward::Rarity), "Rarity of Items"),
-    by!("pack", "Pack size", ["pack", "pack size", "packs", "density"], Some(Reward::Pack), r"(?i)Pack Size|extra packs?\b"),
+    by!("rarity", "Item Rarity", ["rarity", "item rarity", "iir"], Some(Reward::Rarity), "Rarity of Items"),
+    by!("pack", "Pack Size", ["pack", "pack size", "packs", "density"], Some(Reward::Pack), r"(?i)Pack Size|extra packs?\b"),
     by!("waystones", "Waystones", ["waystones", "waystone", "sustain", "maps", "quantity", "quant"], Some(Reward::Waystones), "Quantity of Waystones"),
     // "Monster Rarity" is more magic and rare monsters, not better items.
-    by!("monsters", "Magic and rare monsters", ["magic", "rares", "rare monsters", "monsters", "monster rarity"], Some(Reward::Monsters), "increased (?:number of )?(?:Magic|Rare) Monsters|Monster Rarity|additional Rare Monsters"),
+    by!("monsters", "Magic and Rare Monsters", ["magic", "rares", "rare monsters", "monsters", "monster rarity"], Some(Reward::Monsters), "increased (?:number of )?(?:Magic|Rare) Monsters|Monster Rarity|additional Rare Monsters"),
     by!("encounters", "Encounters", ["encounters", "shrines", "strongboxes", "essences", "exiles", "chests", "spirits"], None, "Shrine|Strongbox|Essence|Rogue Exile|Rare Chest|Azmeri Spirit|Summoning Circle"),
     by!("gold", "Gold", ["gold"], None, "Gold found"),
     by!("xp", "Experience", ["xp", "exp", "experience"], None, "Experience"),
     tablet!("abyss", "Abyss", ["abyss"], "Abyss"), tablet!("breach", "Breach", ["breach"], "Breach"), tablet!("delirium", "Delirium", ["delirium"], "Delirium"),
     tablet!("expedition", "Expedition", ["expedition"], "Expedition"), tablet!("ritual", "Ritual", ["ritual"], "Ritual"), tablet!("temple", "Temple", ["temple"], "Temple"),
-    tablet!("overseer", "Map bosses", ["boss", "bosses", "overseer"], "Overseer"),
+    tablet!("overseer", "Map Bosses", ["boss", "bosses", "overseer"], "Overseer"),
 ];
 /// One the settings don't know is the first.
 pub fn goal(id: &str) -> &'static Goal { GOALS.iter().find(|g| g.id == id).unwrap_or(&GOALS[0]) }
@@ -64,4 +64,4 @@ fn rolled(m: &Family, rolls: &[(f64, f64)]) -> String {
 pub fn tablet_line(m: &Family) -> String { rolled(m, &m.rolls) }
 /// With its best tier's rolls.
 pub fn waystone_line(m: &Family) -> String { rolled(m, m.tiers.last().map_or(&[], |t| t.as_slice())) }
-pub fn tablets(m: &Family) -> String { m.tablets.as_ref().filter(|t| !t.is_empty()).map_or("Any tablet".into(), |t| t.join(", ")) }
+pub fn tablets(m: &Family) -> String { m.tablets.as_ref().filter(|t| !t.is_empty()).map_or("Any Tablet".into(), |t| t.join(", ")) }

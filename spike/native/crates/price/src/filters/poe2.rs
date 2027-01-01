@@ -226,7 +226,7 @@ fn spirit_row(env: &Env, spirit: f64, range: f64) -> Result<StatFilter, Error> {
     let ticked = is(env.item, Sceptre) && raised;
     let prop = Prop { sources: prop.sources, ..Prop::new("Spirit: #", "item.spirit", Some(prop.roll), ticked) };
     let mut row = prop_row(env, prop, range)?;
-    let tip = "Spirit: the base and its Spirit mods. Quality doesn't raise Spirit. Ticked only when mods raised it.";
+    let tip = "Spirit: the base and its Spirit mods. Quality doesn't raise it. Selected only when mods did.";
     row.tip = Some(tip.into());
     Ok(row)
 }
@@ -272,7 +272,7 @@ fn top_rows(env: &Env, range: f64, base: bool) -> Result<Vec<StatFilter>, Error>
         let tip = if bound > 0 {
             format!("Augmentable sockets: {open} of its {sockets}. The trade site doesn't count one whose rune can't be replaced.")
         } else if extra {
-            format!("More augmentable sockets than this base usually has ({usual}). Ticked for you.")
+            format!("More augmentable sockets than this base usually has ({usual}). Selected for you.")
         } else {
             "Augmentable sockets, for runes and soul cores.".into()
         };

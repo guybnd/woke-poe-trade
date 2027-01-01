@@ -210,19 +210,19 @@ impl Host for RegexWindow {
         if group.len() > 1 {
             let (n, copies, gone) = (group.len(), group.clone(), group);
             return vec![
-                self.says(format!("Move {n} to folder"), '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit_group(l, id))).into(),
-                self.says("Copy strings", '\u{f0c5}', cx, move |this, _, cx| this.copy(&copies, cx)).keys("Ctrl + C").into(),
+                self.says(format!("Move {n} to Folder"), '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit_group(l, id))).into(),
+                self.says("Copy Strings", '\u{f0c5}', cx, move |this, _, cx| this.copy(&copies, cx)).keys("Ctrl + C").into(),
                 Entry::Line,
-                self.says(format!("Remove {n} strings"), '\u{f1f8}', cx, move |this, w, cx| this.remove(gone.clone(), w, cx)).keys("Del").ink(DOWN).into(),
+                self.says(format!("Remove {n} Strings"), '\u{f1f8}', cx, move |this, w, cx| this.remove(gone.clone(), w, cx)).keys("Del").ink(DOWN).into(),
             ]
         }
         let tag = self.state().and_then(|s| s.library.get(id)?.tags.first().cloned());
         let mut out: Vec<Entry> = vec![
-            self.says("Search stash", '\u{f002}', cx, move |this, _, _| this.feature.act(Do::Search(id))).keys("Enter").into(),
-            self.says("Copy string", '\u{f0c5}', cx, move |this, _, cx| this.copy(&[id], cx)).keys("Ctrl + C").into(),
+            self.says("Search Stash", '\u{f002}', cx, move |this, _, _| this.feature.act(Do::Search(id))).keys("Enter").into(),
+            self.says("Copy String", '\u{f0c5}', cx, move |this, _, cx| this.copy(&[id], cx)).keys("Ctrl + C").into(),
             self.says("Edit", '\u{f304}', cx, move |this, w, cx| this.edit(id, w, cx)).into(),
             self.says("Rename", '\u{f246}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename))).keys("F2").into(),
-            self.says("Move to folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
+            self.says("Move to Folder", '\u{f07c}', cx, move |this, w, cx| saved_tree::act(this, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Move))).into(),
         ];
         out.extend(tag.map(|t| self.says(format!("Filter by \"{t}\""), '\u{f0b0}', cx, move |this, _, cx| this.typed(&t, cx)).into()));
         out.extend([Entry::Line, self.says("Remove", '\u{f1f8}', cx, move |this, w, cx| this.remove(vec![id], w, cx)).keys("Del").ink(DOWN).into()]);
@@ -230,7 +230,7 @@ impl Host for RegexWindow {
     }
     fn folder_menu(&mut self, path: &str, cx: &mut Context<Self>) -> Vec<Entry> {
         let (here, gone) = (path.to_string(), path.to_string());
-        let new = self.says("New string here", '+', cx, move |this, w, cx| this.add(Some(here.clone()), w, cx));
+        let new = self.says("New String Here", '+', cx, move |this, w, cx| this.add(Some(here.clone()), w, cx));
         let remove = self.says("Remove folder", '\u{f1f8}', cx, move |this, _, cx| {
             let inside = this.state().and_then(|s| Some(is_under(&woke_tree::paths::clean(&s.library.get(this.form.as_ref()?.of.as_ref()?.0)?.folder), &gone))) == Some(true);
             if inside { this.form = None }
@@ -243,7 +243,7 @@ impl Host for RegexWindow {
 
 impl Body for RegexWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Regex library", picture: Some("/images/stash.png"), width: 352., tall: Tall::Fits(0.7), least: (280., 200.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Regex Library", picture: Some("/images/stash.png"), width: 352., tall: Tall::Fits(0.7), least: (280., 200.) } }
     fn first(_: bool) -> Value { first() }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let sort = self.state().map(|s| s.library.sort).unwrap_or_default();

@@ -50,7 +50,7 @@ impl Family {
     pub fn tip(&self) -> Tip {
         let n = self.tiers.len();
         Tip {
-            head: "Trial of Chaos modifier".into(), text: self.tiers.iter().map(|t| format!("{}: {}", t.name, one_line(&t.text))).collect(),
+            head: "Trial of Chaos Modifier".into(), text: self.tiers.iter().map(|t| format!("{}: {}", t.name, one_line(&t.text))).collect(),
             notes: vec![if self.wager() { "A wager: more rewards for more danger".into() } else { format!("{n} tier{}, rated at the top one", if n == 1 { "" } else { "s" }) }],
         }
     }

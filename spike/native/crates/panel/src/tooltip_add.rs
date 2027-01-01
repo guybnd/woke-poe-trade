@@ -54,7 +54,7 @@ impl Panel {
     /// Opens it on the suggestions, or for a group on the item's own lines.
     pub(crate) fn open_adding(&mut self, group: u32, w: &mut Window, cx: &mut Context<Self>) {
         let first = add::groups_of(&self.preset().filters)[0].id;
-        let hint = if self.data.is_poe2() && !self.is_map() && self.tablet_tip().is_none() { "Find a mod, rune or soul core" } else { "Find a mod" };
+        let hint = if self.data.is_poe2() && !self.is_map() && self.tablet_tip().is_none() { "Find a mod, rune or soul core" } else { "Find a Mod" };
         let field = cx.new(|cx| Field::new(hint, w, cx));
         let events = cx.subscribe_in(&field, w, |this: &mut Panel, _, e: &FieldEvent, w, cx| match e {
             FieldEvent::Changed => this.typed_mod(cx),
@@ -373,7 +373,7 @@ impl Panel {
         let room = wide - 130.;
         let mut lines: Vec<AnyElement> = vec![];
         if ask.cat == Cat::Own {
-            lines.push(heading("On this item", true));
+            lines.push(heading("On This Item", true));
             lines.extend(own.into_iter().map(|(id, words, on)| self.own_line(id, words, on, room, cx)));
         }
         let mut at = 0;
@@ -551,7 +551,7 @@ impl Panel {
                 .tooltip(tip("Add mods to this group")).on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.aim_at(id, w, cx); if this.tooltip.pop != Some(Pop::Add) { this.open_adding(id, w, cx) } })).into_any_element())];
         if add::is_weighted(g.kind) && !self.is_signed_in() {
-            tags.push((12., div().marked(("tip-key", id as usize)).text_color(c(0xa8884f)).child(icon('\u{f084}', px(10.))).tooltip(tip("Needs pathofexile.com sign-in\nNet worth settings, Stash reader")).into_any_element()));
+            tags.push((12., div().marked(("tip-key", id as usize)).text_color(c(0xa8884f)).child(icon('\u{f084}', px(10.))).tooltip(tip("Needs pathofexile.com sign-in\nNet Worth settings, Stash reader")).into_any_element()));
         }
         let words = match g.kind {
             _ if n == 0 => "Empty: pick its mods".to_owned(),

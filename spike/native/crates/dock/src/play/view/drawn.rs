@@ -209,7 +209,7 @@ impl Play {
             let (act, arg) = (h.act.clone(), h.arg.clone());
             acts.push(Self::head_button("head", sign(&h.icon), &h.label, 1.).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.act(id, &act, &arg)))).into_any_element());
         }
-        acts.push(Self::head_button("pin", "fa-thumbtack", "Pin on screen", 1.).on_click(cx.listener(move |this, _, w, cx| {
+        acts.push(Self::head_button("pin", "fa-thumbtack", "Pin on Screen", 1.).on_click(cx.listener(move |this, _, w, cx| {
             let (screen, at) = (w.viewport_size(), this.cards.borrow().get(&id).copied());
             let at = at.map(|b| super::super::pins::Spot { x: f64::from(b.left() / screen.width) * 100., y: f64::from(b.top() / screen.height) * 100. });
             this.with(cx, |c| c.pin(id, at));
@@ -233,7 +233,7 @@ impl Play {
             rows.push(choice(("own", i), a).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| { c.close(); c.act(id, &act, &arg) })))).into_any_element());
         }
         let pinned = self.core.pins.has(id);
-        rows.push(choice("pin-card", &Choice::new(if pinned { "Unpin card" } else { "Pin card on screen" }, "fas fa-thumbtack", "").checked(pinned)).on_click(cx.listener(move |this, _, w, cx| {
+        rows.push(choice("pin-card", &Choice::new(if pinned { "Unpin Card" } else { "Pin Card on Screen" }, "fas fa-thumbtack", "").checked(pinned)).on_click(cx.listener(move |this, _, w, cx| {
             if pinned { return this.with(cx, |c| c.unpin(id)) }
             let (screen, at) = (w.viewport_size(), this.icons.borrow().get(&id).copied().unwrap_or_default());
             // Beside its icon; above one low on the screen, once its height is known (`pins`).
@@ -244,7 +244,7 @@ impl Play {
         })).into_any_element());
         if l.wm_id.is_some() { rows.push(choice("open-window", &Choice::new(format!("Open {}", self.core.name(id)), "fas fa-expand-alt", "")).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.open_window(id)))).into_any_element()) }
         rows.push(line().into_any_element());
-        rows.push(div().px(px(8.)).pt(px(2.)).pb(px(4.)).text_size(SM).text_color(DIM).child("Dismiss this icon").into_any_element());
+        rows.push(div().px(px(8.)).pt(px(2.)).pb(px(4.)).text_size(SM).text_color(DIM).child("Dismiss This Icon").into_any_element());
         // The toolkit speaks up only when something is wrong: never for good.
         let ways = [(self.core.here(), For::Here), ("30 min".into(), For::HalfHour), ("Today".into(), For::Today), ("Always".into(), For::Always)];
         rows.push(div().flex().flex_wrap().gap(px(4.)).px(px(4.)).pb(px(4.)).children(ways.into_iter().filter(|w| w.1 != For::Always || id != "toolkit").enumerate().map(|(i, (name, how))| {
@@ -256,10 +256,10 @@ impl Play {
         if peeks || module.is_some() { rows.push(line().into_any_element()) }
         if peeks {
             let on = Row::of(&self.core.world.settings.borrow()).peeks(id);
-            rows.push(choice("peeks", &Choice::new("No pop-ups from this", "fas fa-bell-slash", "").checked(!on)).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| { c.close(); c.world.change(|s| row::set_peeks(s, id, !on)) }))).into_any_element());
+            rows.push(choice("peeks", &Choice::new("No Pop-ups from This", "fas fa-bell-slash", "").checked(!on)).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| { c.close(); c.world.change(|s| row::set_peeks(s, id, !on)) }))).into_any_element());
         }
         if let Some((_, name)) = module {
-            rows.push(choice("off", &Choice::new(format!("Turn off {name}"), "fas fa-power-off", "")).text_color(DOWN).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.turn_off(id)))).into_any_element());
+            rows.push(choice("off", &Choice::new(format!("Turn Off {name}"), "fas fa-power-off", "")).text_color(DOWN).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.turn_off(id)))).into_any_element());
         }
         div().p(px(4.)).children(rows).into_any_element()
     }
@@ -299,8 +299,8 @@ impl Play {
                     let (act, arg) = (a.act.clone(), a.arg.clone());
                     d = d.child(button(crate::plate(self.set(), ("hide", n * 10 + i), a.label.clone()).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| { c.asking = None; c.act(id, &act, &arg) })))));
                 }
-                d = d.child(button(cross(n, "Keep it").on_click(cx.listener(|this, _, _, cx| this.with(cx, |c| c.asking = None)))));
-            } else if !s.menu.is_empty() { d = d.child(button(cross(n, "Hide this line").on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.asking = Some(id)))))) }
+                d = d.child(button(cross(n, "Keep It").on_click(cx.listener(|this, _, _, cx| this.with(cx, |c| c.asking = None)))));
+            } else if !s.menu.is_empty() { d = d.child(button(cross(n, "Hide This Line").on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.asking = Some(id)))))) }
             rows.push(d);
         }
         let all = lines.len();
@@ -314,7 +314,7 @@ impl Play {
                 .child(button(cross(n, "Close").on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.close_line(id, &key))))))
                 .children(left.map(|f| div().absolute().left_0().bottom_0().h(px(2.)).w(relative(f)).bg(ca(0xd4a64a, 0.6)))));
         }
-        let fold = if more > 0 { Some(format!("+{more} more")) } else { (self.core.all_lines && all > shelf::SHOWN).then(|| "Show fewer".to_string()) };
+        let fold = if more > 0 { Some(format!("+{more} more")) } else { (self.core.all_lines && all > shelf::SHOWN).then(|| "Show Fewer".to_string()) };
         if let Some(t) = fold {
             let open = more > 0;
             rows.push(div().flex().child(button(div().id("more").pl(px(4.)).pr(px(8.)).pt(px(2.)).pb(px(3.)).text_color(ACCENT).cursor_pointer().hover(|s| s.underline()).child(t).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.all_lines = open))))));
@@ -397,7 +397,7 @@ impl Play {
             line(i, (*id).into(), &Choice::new(format!("{name} · {left}"), "fas fa-eye", ""), cx)
         }).collect();
         if !rows.is_empty() { rows.push(div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE).into_any_element()) }
-        rows.push(line(away.len(), "row-settings".into(), &Choice::new("Icon row settings", "fas fa-cog", ""), cx));
+        rows.push(line(away.len(), "row-settings".into(), &Choice::new("Icon Row Settings", "fas fa-cog", ""), cx));
         let up = at.y > screen.height / 2.;
         Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_any_mouse_down(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
             .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(woke_ui::parts::moves::menu("menu comes", window(self.set()).child(self.lifts(0.)).child(div().p(px(4.)).min_w(px(200.)).children(rows)))))).with_priority(3).into_any_element())

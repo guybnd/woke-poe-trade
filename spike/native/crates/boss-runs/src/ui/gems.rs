@@ -25,13 +25,13 @@ impl BossRunsWindow {
         let rows = all.into_iter().map(|(g, p)| self.lineage_row(g, p, cx).into_any_element()).collect::<Vec<_>>();
         div().flex().flex_col().flex_1().min_h_0().border_t_1().border_color(LINE)
             // As far from the edge as the rows, which have the bar beside them.
-            .child(head().pr(PAD + BAR).child(div().flex_1().min_w_0().child("Gem")).child(col(COLS[0]).justify_start().child("Drops from")).child(col(COLS[1]).child("Chance")).child(col(COLS[2]).child("Price")).child(col(COLS[3]).gap(px(5.)).child("Per kill").child(ask("why-gems", WHY))))
+            .child(head().pr(PAD + BAR).child(div().flex_1().min_w_0().child("Gem")).child(col(COLS[0]).justify_start().child("Drops From")).child(col(COLS[1]).child("Chance")).child(col(COLS[2]).child("Price")).child(col(COLS[3]).gap(px(5.)).child("Per Kill").child(ask("why-gems", WHY))))
             .child(div().placed("gems").flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().children(rows))
     }
     fn lineage_row(&self, g: &'static boss2::Gem, price: Option<f64>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (o, money, named) = (g.from[0], self.money(), self.named(g.name, None));
         let more = g.from.len() - 1;
-        let from = match o { Origin::AnyMap => "Any map".to_string(), o => { let t = o.full(); let mut c = t.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()) } };
+        let from = match o { Origin::AnyMap => "Any Map".to_string(), o => { let t = o.full(); let mut c = t.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()) } };
         let (title, basis, lines) = o.hover(g.name);
         let boss = if let Origin::Boss(f, _) = o { Some(f.id.clone()) } else { None };
         let name = item::names(div().id("name"), named.clone(), &self.at.popups, Vec::new).flex().flex_1().min_w_0().items_center().gap(px(6.)).child(item::art(&named, 18., '\u{f3a5}')).child(div().min_w_0().truncate().child(g.name));

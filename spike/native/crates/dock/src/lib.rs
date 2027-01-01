@@ -441,15 +441,15 @@ impl Dock {
         let top = div().placed("layout").relative().flex_none().w(px(34. * z)).h(px(24. * z)).flex().items_center().justify_center().cursor_pointer()
             .on_click(cx.listener(|this, _, w, cx| this.open_popup(Popup::Layout, Point::default(), w, cx)))
             .map(|d| if self.over { d.child(icon('\u{f1de}', px(13. * z)).text_color(c(0xa38d6d))) } else { d.children(picture.map(|p| img(p).size(px(20. * z)))) });
-        let mut row: Vec<AnyElement> = vec![self.named(top, "Layout and size", false, None, cx).into_any_element(), sep().into_any_element()];
+        let mut row: Vec<AnyElement> = vec![self.named(top, "Layout and Size", false, None, cx).into_any_element(), sep().into_any_element()];
         let on = matches!(self.popup, Some((Popup::Launcher, _)));
         let news = self.news_count();
         let tools = self.slot("all-tools", on, z).when(!on, |d| d.text_color(c(0xe3c48d))).child(icon('\u{f00a}', px(13. * z)).relative())
             .when(news > 0, |d| d.child(div().absolute().right(px(-1. * z)).top(px(-2. * z)).min_w(px(15. * z)).h(woke_ui::look::tall(15. * z)).px(px(3. * z)).flex().justify_center().rounded(px(8.)).bg(GOLD).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)])
                 .num(XS * z).bold().line_height(px(13. * z)).text_color(c(0x1a1408)).child(news.to_string())))
             .on_click(cx.listener(|this, _, w, cx| this.open_popup(Popup::Launcher, Point::default(), w, cx)));
-        let tools = self.marked(tools, "All tools");
-        row.push(self.named(tools, if news > 0 { format!("All tools · {news} new") } else { "All tools".into() }, false, None, cx).into_any_element());
+        let tools = self.marked(tools, "All Tools");
+        row.push(self.named(tools, if news > 0 { format!("All Tools · {news} New") } else { "All Tools".into() }, false, None, cx).into_any_element());
         if !rail.fixed.is_empty() { row.push(sep().into_any_element()) }
         for t in &rail.fixed { row.push(self.tab_slot(t, z, cx).into_any_element()) }
         if !rail.pins.is_empty() || !rail.starters.is_empty() { row.push(sep().into_any_element()) }

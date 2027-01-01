@@ -88,7 +88,7 @@ pub fn pob_builds(poe2: bool) -> Page {
     Page::new("woke-pob-builds").part("", rows)
 }
 
-pub const PINS: [(&str, &str); 8] = [("run", "Run time"), ("act", "Act time"), ("delta", "Ahead or behind your best"), ("boss", "Time to next boss, against your best"), ("zone", "Time in this zone"), ("level", "Level and XP penalty"), ("step", "Current step"), ("hint", "Area hint for the current step")];
+pub const PINS: [(&str, &str); 8] = [("run", "Run Time"), ("act", "Act Time"), ("delta", "Ahead or Behind Your Best"), ("boss", "Time to Next Boss, Against Your Best"), ("zone", "Time in This Zone"), ("level", "Level and XP Penalty"), ("step", "Current Step"), ("hint", "Area Hint for the Current Step")];
 pub fn campaign(poe2: bool) -> Page {
     let fresh = json!({ "step": 0, "state": { "townTrip": null }, "route": { "leagueStart": true, "library": true, "bandit": "kill" }, "craftsFolded": true });
     let fresh = { let mut f = fresh; f["state"] = json!({}); f };
@@ -111,9 +111,9 @@ pub fn campaign(poe2: bool) -> Page {
     let mut route = vec![Row::switch("start", "League Start", league, true).sign('\u{f024}').shown(move |_| if poe2 { "Vendor checks, the Act 1 workshop and other extra stops" } else { "Trials, the Den and other extra stops" }.into())];
     if !poe2 {
         route.push(Row::switch("library", "Siosa's Library", library, true).sign('\u{f02d}').words("siosa's library in act 3").hint("The stop for gems"));
-        route.push(Row::pick("bandits", "Bandits", bandit, "kill", picks(&[("kill", "Kill all"), ("oak", "Help Oak"), ("kraityn", "Help Kraityn"), ("alira", "Help Alira")])).sign('\u{f0e3}').drop());
+        route.push(Row::pick("bandits", "Bandits", bandit, "kill", picks(&[("kill", "Kill All"), ("oak", "Help Oak"), ("kraityn", "Help Kraityn"), ("alira", "Help Alira")])).sign('\u{f0e3}').drop());
     }
-    route.push(Row::buttons("again", "Current Step", vec![button("Restart route", again).sure("Back to step 1?")]).sign('\u{f3c5}').words("where you are").shown(step));
+    route.push(Row::buttons("again", "Current Step", vec![button("Restart Route", again).sure("Back to step 1?")]).sign('\u{f3c5}').words("where you are").shown(step));
     let mut card = vec![
         Row::number("steps", "Steps Shown", tool("cardSteps"), 3., (1., 8.), "").sign('\u{f0ae}').words("steps on the card"),
         Row::number("behind", "Finished Steps", tool("cardBehind"), 1., (0., 5.), "").sign('\u{f00c}').words("finished steps shown finished steps on the card").hint("Shown faded above the current step, with how long each took. 0 hides them."),
@@ -130,11 +130,11 @@ pub fn campaign(poe2: bool) -> Page {
         
         .part("Act Notes", (1..=acts).map(|n| Row::lines(format!("act-{n}"), act(n), notes.at(if poe2 { format!("poe2-{n}") } else { n.to_string() }), "Notes")).collect()).sign('\u{f249}')
         .folded()
-        .part("Zone Notes", vec![Row::list("zones", "", List::new(tool("zoneNotes"), |e| match text(&e["zone"]) { "" => "New note".into(), z => z.into() }, |at| vec![Row::text("zone", "Zone", at.field("zone"), "The Ledge"), Row::lines("text", "Reminder", at.field("text"), "")])
-            .add("Add a zone note", |all, _| json!({ "id": next_id(all), "zone": "", "text": "" })))]).sign('\u{f249}').folded()
+        .part("Zone Notes", vec![Row::list("zones", "", List::new(tool("zoneNotes"), |e| match text(&e["zone"]) { "" => "New Note".into(), z => z.into() }, |at| vec![Row::text("zone", "Zone", at.field("zone"), "The Ledge"), Row::lines("text", "Reminder", at.field("text"), "")])
+            .add("Add a Zone Note", |all, _| json!({ "id": next_id(all), "zone": "", "text": "" })))]).sign('\u{f249}').folded()
 }
 /// Campaign's and the run timer's own: each game has one.
-fn follow_char() -> Row { Row::text("char", "Character", or_poe2("charName", "charNamePoe2"), "The one you play").sign('\u{f007}').whole().hint("Only follow this character's level-ups. Empty: whoever you played last.") }
+fn follow_char() -> Row { Row::text("char", "Character", or_poe2("charName", "charNamePoe2"), "The One You Play").sign('\u{f007}').whole().hint("Only follow this character's level-ups. Empty: whoever you played last.") }
 
 pub fn run_timer(poe2: bool) -> Page {
     let runs = move |see: &See| each(if see.poe2 { &see.tool()["poe2"]["history"] } else { &see.tool()["history"] }).count();
@@ -147,11 +147,11 @@ pub fn run_timer(poe2: bool) -> Page {
         follow_char(),
         Row::switch("start", "Auto Start", tool("autoStart"), true).sign('\u{f0e7}').words("start a run by itself").shown(move |_| format!("When a character enters {}", if poe2 { "The Riverbank" } else { "The Twilight Strand" })),
         Row::switch("sub", "Boss Splits", tool("subSplits"), true).sign('\u{f0ae}').words("sub-splits for key bosses each act's last boss").shown(move |_| if poe2 { "Count Geonor, Jamanra, Doryani…: timed when you enter their area" } else { "Brutus, Merveil, Dominus, Kitava…: timed when they first speak, or when you enter their area" }.into()),
-        Row::buttons("clear", "Saved Runs", vec![button("Clear past runs", clear).sure("Delete every saved run, your best too?").off(move |see| runs(see) == 0)]).sign('\u{f1da}').shown(move |see| match runs(see) { 0 => "None yet".into(), 1 => "1 run".into(), n => format!("{n} runs") }),
+        Row::buttons("clear", "Saved Runs", vec![button("Clear Past Runs", clear).sure("Delete every saved run, your best too?").off(move |see| runs(see) == 0)]).sign('\u{f1da}').shown(move |see| match runs(see) { 0 => "None yet".into(), 1 => "1 run".into(), n => format!("{n} runs") }),
     ]).hint(if poe2 {
-        "A run splits as you enter each act and ends at The Ziggurat Refuge. PoE 1 and PoE 2 runs are kept apart.\nStart, pause or end it with the buttons at the top of the Run timer window."
+        "A run splits as you enter each act and ends at The Ziggurat Refuge. PoE 1 and PoE 2 runs are kept apart.\nStart, pause or end it with the buttons at the top of the Run Timer window."
     } else {
-        "A run splits as you enter each act and ends at the Epilogue after Kitava.\nStart, pause or end it with the buttons at the top of the Run timer window."
+        "A run splits as you enter each act and ends at the Epilogue after Kitava.\nStart, pause or end it with the buttons at the top of the Run Timer window."
     })
 }
 
@@ -197,8 +197,8 @@ pub fn sessions(_: bool) -> Page {
         Row::pick("after-stays", "Summary Duration", tool("chipSeconds"), 8, numbers(&[(5, "5 s"), (8, "8 s"), (15, "15 s"), (30, "30 s"), (0, "Next Map")])).sign('\u{f2f2}').words("it stays until the next map").when(after).hint("**Next Map**: until you enter another map."),
     ]).sign('\u{f024}').part("During a Map", vec![
         Row::switch("bar", "Progress Bar", tool("glance"), true).sign('\u{f828}').hint("A thin line over the game: the map you're in, its time so far, and this session.\n- [[Drag]] to move, with the overlay open"),
-        Row::pick("bar-shows", "Bar Visibility", tool("glanceShow"), "map", picks(&[("map", "Maps"), ("run", "Runs"), ("game", "Always")])).sign('\u{f06e}').words("show bar bar shows").when(bar).hint("- **Maps**: only in a map.\n- **Runs**: also between the maps of a Net worth strategy run.\n- **Always**: also between maps, for the whole session."),
-        Row::many("bar-fields", "Bar Contents", fields, picks(&[("map", "Map and tier"), ("time", "Map time"), ("deaths", "Deaths"), ("mechanics", "Mechanics"), ("maps", "Maps"), ("profit", "Profit"), ("perHour", "Per hour"), ("total", "Total time"), ("avg", "Average map"), ("last", "Last map")])).words("on the bar").sign('\u{f0ae}').when(bar)
+        Row::pick("bar-shows", "Bar Visibility", tool("glanceShow"), "map", picks(&[("map", "Maps"), ("run", "Runs"), ("game", "Always")])).sign('\u{f06e}').words("show bar bar shows").when(bar).hint("- **Maps**: only in a map.\n- **Runs**: also between the maps of a Net Worth strategy run.\n- **Always**: also between maps, for the whole session."),
+        Row::many("bar-fields", "Bar Contents", fields, picks(&[("map", "Map and Tier"), ("time", "Map Time"), ("deaths", "Deaths"), ("mechanics", "Mechanics"), ("maps", "Maps"), ("profit", "Profit"), ("perHour", "Per Hour"), ("total", "Total Time"), ("avg", "Average Map"), ("last", "Last Map")])).words("on the bar").sign('\u{f0ae}').when(bar)
             .hint("**Map time** turns amber once past your usual time for it.\n**Deaths** and **Mechanics** come up once there are any.\n**Maps** to **Average map** are the strategy run's, or this session's with no run going.\n**Last map** shows between maps."),
     ]).sign('\u{f279}').part("Maps", vec![
         Row::lines("skip", "Excluded Areas", areas, "One area per line").words("not counted as maps").back(|see| !see.tool()["skipAreas"].is_null())
@@ -212,11 +212,11 @@ pub fn stacked_decks(_: bool) -> Page {
         Row::switch("sound", "Big Hit Sound", tool("hitSound"), false).sign('\u{f028}').words("sound on a big hit").hint("A short chime."),
         Row::number("under", "Hide Below", tool("cheapUnder"), 2., ANY, "c").sign('\u{f070}').words("hide cards under").hint("Cards worth less than this fold into one line under the card list. 0 lists every card."),
         Row::switch("count", "Count Cheap Cards", tool("countCheap"), true).sign('\u{f1ec}').words("count them in got and result").hint("Off: Got, Result and the chart only count cards worth the amount above or more, as if you never sold the cheap ones."),
-        Row::buttons("weights", "Prohibited Library", vec![button("See them", Do::Link("https://docs.google.com/spreadsheets/d/1PmGES_e1on6K7O5ghHuoorEjruAVb7dQ5m7PGrW7t80".into()))]).sign('\u{f02d}').words("card weights from the community's prohibited library, with thanks"),
+        Row::buttons("weights", "Prohibited Library", vec![button("See Them", Do::Link("https://docs.google.com/spreadsheets/d/1PmGES_e1on6K7O5ghHuoorEjruAVb7dQ5m7PGrW7t80".into()))]).sign('\u{f02d}').words("card weights from the community's prohibited library, with thanks"),
     ]).hint("A session starts with the first card and ends after 15 minutes without one. You can start a new one from the icon.\nThe price check of a Stacked Deck says whether to open or sell them.")
 }
 
-const WEIGHTS: [(&str, &str, f64); 7] = [("quantity", "Atlas drops", 1.), ("rarity", "Item rarity", 0.4), ("packSize", "Pack size", 0.8), ("currency", "More currency", 1.), ("scarabs", "More threads", 1.), ("maps", "More maps", 0.6), ("divCards", "More div cards", 0.6)];
+const WEIGHTS: [(&str, &str, f64); 7] = [("quantity", "Atlas Drops", 1.), ("rarity", "Item Rarity", 0.4), ("packSize", "Pack Size", 0.8), ("currency", "More Currency", 1.), ("scarabs", "More Threads", 1.), ("maps", "More Maps", 0.6), ("divCards", "More Div Cards", 0.6)];
 /// The profile in use, else the first.
 fn profile(v: &Value) -> Option<usize> { let l = v["profiles"].as_array()?; l.iter().position(|p| p["id"] == v["activeProfile"]).or((!l.is_empty()).then_some(0)) }
 /// What the profile in use rates that isn't in the game any more.
@@ -257,12 +257,12 @@ pub fn map_mods(poe2: bool) -> Page {
             button("Copy", add(|was, id| { let mut p = was.clone(); p["id"] = id.into(); p["name"] = format!("{} copy", text(&was["name"])).into(); for k in ["ratings", "heistRatings", "chartRatings", "tabSearch", "mins"] { if p[k].is_null() { p[k] = json!({}) } } p })).sign('\u{f0c5}'),
             button("Remove", gone).sure("Remove this profile, with its ratings?").when(|see| each(&see.tool()["profiles"]).count() > 1),
         ]),
-        Row::buttons("gone", "Removed Mods", vec![button("Remove them", clean)]).words("ratings of the past").when(|see| !dead_ratings(see.tool(), see.facts()).is_empty()).shown(|see| {
+        Row::buttons("gone", "Removed Mods", vec![button("Remove Them", clean)]).words("ratings of the past").when(|see| !dead_ratings(see.tool(), see.facts()).is_empty()).shown(|see| {
             let dead = dead_ratings(see.tool(), see.facts());
             let one = dead.len() == 1;
             format!("{} rated {} in the game any more, so {} can't match a map:\n{}", dead.len(), if one { "mod isn't" } else { "mods aren't" }, if one { "it" } else { "they" }, dead.join("\n"))
         }),
-    ]).sign('\u{f007}').hint("Rate mods and set rewards in the Map mods window. Maps, heist and charts each keep their own picks.")
+    ]).sign('\u{f007}').hint("Rate mods and set rewards in the Map Mods window. Maps, heist and charts each keep their own picks.")
     .part("Juice Weights", WEIGHTS.iter().map(|(k, name, first)| Row::slider(format!("weight-{k}"), *name, tool("weights").at(*k), *first, (0., 2., 0.1), "")).collect()).sign('\u{f24e}').hint("0 leaves the stat out of the juice score.")
 }
 
@@ -278,7 +278,7 @@ pub fn essence_scan(_: bool) -> Page {
         ]).hint("Prices the essence monolith under your mouse.\n- **Corrupt**: it holds an essence selected below.\n- Number below: the best case after a Vaal Orb.")
         .part("Essences to Corrupt", vec![
             Row::many("types", "", flags(), Rc::new(move |_: &See| d.types.iter().map(|t| (t.as_str().into(), t.as_str().into())).collect())).first(json!(d.meds)),
-            Row::buttons("sets", "", vec![button("MEDS only", set(d.meds.clone())), button("None", set(vec![]))]),
+            Row::buttons("sets", "", vec![button("MEDS Only", set(d.meds.clone())), button("None", set(vec![]))]),
         ]).sign('\u{f0c3}')
 }
 pub fn runeshape(_: bool) -> Page {
@@ -321,7 +321,7 @@ pub fn loot_filter(_: bool) -> Page {
 pub fn trades(_: bool) -> Page {
     Page::new("woke-trade")
         .part("Offers", vec![
-            Row::pick("bubble", "Offer Duration", tool("bubbleSeconds"), 30, numbers(&[(0, "Until no offers are open"), (5, "5 seconds"), (30, "30 seconds"), (60, "1 minute"), (300, "5 minutes")])).sign('\u{f2f2}').words("keep the offer bubble").drop().hint("The bubble with the buyer and item, timed from the last whisper or reply. Offers you haven't looked at leave a ! on the icon."),
+            Row::pick("bubble", "Offer Duration", tool("bubbleSeconds"), 30, numbers(&[(0, "Until No Offers Are Open"), (5, "5 Seconds"), (30, "30 Seconds"), (60, "1 Minute"), (300, "5 Minutes")])).sign('\u{f2f2}').words("keep the offer bubble").drop().hint("The bubble with the buyer and item, timed from the last whisper or reply. Offers you haven't looked at leave a ! on the icon."),
             Row::switch("ping", "Offer Sound", tool("ping"), true).sign('\u{f0f3}').words("ping on a new offer").hint("A short sound when a buyer whispers you."),
             Row::switch("buying", "Track Sent Whispers", tool("trackBuying"), true).sign('\u{f27a}').words("track whispers i send").hint("Trade whispers you send from the trade site show under your offers, and purchases go into the log."),
         ]).sign('\u{f4ad}')
@@ -367,8 +367,8 @@ pub fn flips(_: bool) -> Page {
     Data::of(false).flips.iter().fold(page, |p, f| {
         let reset = Do::Change(Doc::Tool, Rc::new(move |v: &mut Value, x: &Around| tool("weights").at(f.id.as_str()).write(v, Value::Null, x)));
         let mut rows: Vec<Row> = (0..f.items.len()).map(|i| weight_row(f, i)).collect();
-        rows.push(Row::buttons(format!("{}-reset", f.id), "", vec![button("Reset this tab", reset).when(move |see| see.tool()["weights"][&f.id].is_object())]));
-        p.part(format!("Drop weights: {}", f.name), rows).tab(f.name.clone(), woke_base::text::capital(&f.noun), move |see| see.tool()["family"] == f.id).hint("Changing one weight changes the share of the rest. Blank: the listed weight. 0: never comes up. Yours stay through updates.")
+        rows.push(Row::buttons(format!("{}-reset", f.id), "", vec![button("Reset This Tab", reset).when(move |see| see.tool()["weights"][&f.id].is_object())]));
+        p.part(format!("Drop Weights: {}", f.name), rows).tab(f.name.clone(), woke_base::text::capital(&f.noun), move |see| see.tool()["family"] == f.id).hint("Changing one weight changes the share of the rest. Blank: the listed weight. 0: never comes up. Yours stay through updates.")
     })
 }
 pub fn disenchant(_: bool) -> Page {
@@ -402,7 +402,7 @@ pub fn net_worth(poe2: bool) -> Page {
     let icon = Row::switch("dock", "Dock Icon", tool("dockIcon"), true).sign('\u{f2d0}').words("show an icon in the dock");
     // PoE 2's window is your sales only: the stash's settings stay PoE 1's.
     if poe2 { return Page::new("woke-net-worth").part("", vec![icon]) }
-    const PARTS: [(&str, &str); 8] = [("chart", "Chart"), ("perHour", "Per hour"), ("numbers", "Numbers"), ("moves", "Price moves"), ("changes", "Since last refresh"), ("sold", "Sold"), ("where", "Where it is"), ("tabs", "Tab labels")];
+    const PARTS: [(&str, &str); 8] = [("chart", "Chart"), ("perHour", "Per Hour"), ("numbers", "Numbers"), ("moves", "Price Moves"), ("changes", "Since Last Refresh"), ("sold", "Sold"), ("where", "Where It Is"), ("tabs", "Tab Labels")];
     // Its two parts go together, as the window reads them.
     let goal = |k: &'static str| by(Doc::Tool, move |v, _| v["goal"][k].clone(), move |v, n, _| {
         let mut g = json!({ "name": text(&v["goal"]["name"]), "div": if v["goal"]["div"].is_null() { json!(0) } else { v["goal"]["div"].clone() } });

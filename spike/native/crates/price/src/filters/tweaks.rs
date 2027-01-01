@@ -184,6 +184,11 @@ fn is_variable_sockets(item: &ParsedItem, row: &StatFilter) -> bool {
 fn is_charm_slots(env: &Env, row: &StatFilter) -> bool {
     env.data.is_poe2() && row.stat_ref == CHARM_SLOTS
 }
+/// More of them than its base always has.
+pub(super) fn has_more_charm_slots(env: &Env, row: &StatFilter) -> bool {
+    let lowest = stat_sources_total(&row.sources, TotalMode::Sum).map(|r| r.min);
+    is_charm_slots(env, row) && row.roll.as_ref().is_some_and(|r| r.value > lowest.unwrap_or(r.value))
+}
 
 /// On a unique, a line every copy has the same is no search.
 fn hide_fixed_stat(env: &Env, row: &mut StatFilter) -> Result<(), Error> {
@@ -384,8 +389,7 @@ fn tick_unique_standout(env: &Env, row: &mut StatFilter) -> Result<(), Error> {
         return Ok(());
     }
     if is_charm_slots(env, row) {
-        let lowest = stat_sources_total(&row.sources, TotalMode::Sum).map(|r| r.min);
-        row.disabled = !row.roll.as_ref().is_some_and(|r| r.value > lowest.unwrap_or(r.value));
+        row.disabled = !has_more_charm_slots(env, row);
         return Ok(());
     }
     let standout = |m: Option<ModifierMechanic>| {

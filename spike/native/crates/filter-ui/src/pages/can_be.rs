@@ -58,7 +58,7 @@ pub fn list(p: &PageCx, rows: Vec<CanBe>, rates: &Rates, _: &mut Window, cx: &mu
             .child(div().flex().flex_none().justify_end().w(px(44.)).num(XS).text_color(DIM).child(price)).child(div().flex_none().w(px(44.)).body(XS).text_color(FG).child(step))
     };
     let word = |s: &str| div().child(SharedString::from(s.to_string())).into_any_element();
-    let head = line(None, None, div().flex().items_center().gap(px(4.)).body(XS).child("Can be").child(info("can-be-info", HELP)).into_any_element(), word("Chance"), word("Price"), word("Step")).text_color(FAINT);
+    let head = line(None, None, div().flex().items_center().gap(px(4.)).body(XS).child("Can Be").child(info("can-be-info", HELP)).into_any_element(), word("Chance"), word("Price"), word("Step")).text_color(FAINT);
     let lines: Vec<AnyElement> = rows.into_iter().enumerate().map(|(i, r)| {
         let Some(u) = r.of else {
             return line(None, None, div().placed("average").text_color(FG).child("Average").tooltip(tip("The average drop: what the filter prices the base by")).into_any_element(), word(""), word(&price(r.chaos)), word(STEP_NAMES[r.step as usize]))

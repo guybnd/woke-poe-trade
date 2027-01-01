@@ -105,7 +105,7 @@ fn asked_in_town_or_in_sight_only() {
     until("oils", || h.state().filter(|s| s.family.id == "oils"));
     h.act(Do::Weights);
     until("weights", || (!app.shown.lock().unwrap().is_empty()).then_some(()));
-    assert_eq!(*app.shown.lock().unwrap(), [json!(["open", "settings", { "page": "market", "find": "Drop weights: Oils" }])]);
+    assert_eq!(*app.shown.lock().unwrap(), [json!(["open", "settings", { "page": "market", "find": "Drop Weights: Oils" }])]);
     h.act(Do::Method(How::Upgrade));
     h.act(Do::Sort(flips::By::Profit));
     until("sorted", || h.state().filter(|s: &Arc<Shown>| !s.sort.desc && s.family.id == "oils"));

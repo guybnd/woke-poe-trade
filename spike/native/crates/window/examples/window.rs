@@ -32,7 +32,7 @@ impl<const N: usize> Body for Offers<N> {
     const PIN: bool = N == 0;
     fn spec(_: bool) -> Spec {
         if N == 0 { Spec { title: "Offers and sales", picture: Some("/images/chaos.png"), width: 520., tall: Tall::Fits(0.6), least: (280., 200.) } }
-        else { Spec { title: "Boss runs", picture: None, width: 300., tall: Tall::Px(260.), least: (200., 120.) } }
+        else { Spec { title: "Boss Runs", picture: None, width: 300., tall: Tall::Px(260.), least: (200., 120.) } }
     }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         if N == 1 { return Head::default() }
@@ -94,7 +94,7 @@ fn steps(r: &mut Run) {
     assert_eq!(r.place(1).size.width, moved.size.width + px(120.));
     r.press(MouseButton::Right, moved.origin + point(px(60.), px(20.)), 1, Modifiers::default());
     r.shot("menu");
-    r.click("Reset size");
+    r.click("Reset Size");
     assert_eq!(r.place(1).size, moved.size);
     // To its bar and back, by a double click and by the button.
     let title = r.at("title").center();
@@ -139,7 +139,7 @@ fn steps(r: &mut Run) {
     // The points it's held by: one pressed holds it there, and it stays where it was.
     let at = r.place(1);
     r.press(MouseButton::Right, at.origin + point(px(60.), px(20.)), 1, Modifiers::default());
-    r.click("Choose anchor corner");
+    r.click("Choose Anchor Corner");
     r.shot("holds");
     r.click("br");
     assert_eq!(r.with(|s, _, _| s.entries[0]["anchor"]["pos"].clone()), "br");

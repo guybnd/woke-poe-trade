@@ -84,7 +84,7 @@ impl Focusable for BossRunsWindow { fn focus_handle(&self, _: &gpui::App) -> Foc
 
 impl Body for BossRunsWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Boss runs", picture: Some("/images/maven-witness.png"), width: 1088., tall: Tall::Px(640.), least: (760., 300.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Boss Runs", picture: Some("/images/maven-witness.png"), width: 1088., tall: Tall::Px(640.), least: (760., 300.) } }
     fn first(_: bool) -> Value {
         json!({
             "wmFlags": ["invisible-on-blur"], "wmTitle": "Boss runs", "anchor": { "pos": "tl", "x": 10, "y": 12 },
@@ -207,17 +207,17 @@ impl BossRunsWindow {
         let asked = s.to_look_up.iter().any(|n| s.asked.contains(n));
         let page = |set: fn(&mut Self, bool)| { let me = me.clone(); on(move |v: bool, _: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| { set(this, v); cx.notify() }); }) };
         let kind = { let me = me.clone(); on(move |k: Kind, _: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| { this.kind = k; cx.notify() }); }) };
-        let kinds = [(Kind::All, "All"), (Kind::Pinnacle, "Pinnacle"), (Kind::Anomaly, "Anomaly maps"), (Kind::League, "League"), (Kind::AnyMap, "Any map")].map(|(k, w)| (k, w, None, GOLD_HI));
+        let kinds = [(Kind::All, "All"), (Kind::Pinnacle, "Pinnacle"), (Kind::Anomaly, "Anomaly Maps"), (Kind::League, "League"), (Kind::AnyMap, "Any Map")].map(|(k, w)| (k, w, None, GOLD_HI));
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.))
-            .when(s.poe2, |d| d.child(segmented("page", self.gems, &[(false, "Bosses", None, GOLD_HI), (true, "Lineage gems", None, GOLD_HI)], page(|this, v| this.gems = v)).min_h(woke_ui::look::row_height())))
+            .when(s.poe2, |d| d.child(segmented("page", self.gems, &[(false, "Bosses", None, GOLD_HI), (true, "Lineage Gems", None, GOLD_HI)], page(|this, v| this.gems = v)).min_h(woke_ui::look::row_height())))
             .when(s.poe2 && self.gems, |d| d.child(segmented("kind", self.kind, &kinds, kind).min_h(woke_ui::look::row_height())))
             .when(!s.poe2, |d| d.child(segmented("tier", s.shown, &[(Shown::All, "All", None, GOLD_HI), (Shown::Uber, "Uber", None, GOLD_HI), (Shown::Pinnacle, "Normal", None, GOLD_HI), (Shown::Nightmare, "Nightmare", None, GOLD_HI)], on(move |t, _, cx| tier(Sort::Hour, t, cx))).min_h(woke_ui::look::row_height())))
-            .when(!s.poe2 || !self.gems, |d| d.child(segmented("sort", s.sort, &[(Sort::Hour, "Per hour", None, GOLD_HI), (Sort::Run, "Per run", None, GOLD_HI), (Sort::Safe, "Safest", None, GOLD_HI)], on(move |v, _, cx| sort(v, Shown::All, cx))).min_h(woke_ui::look::row_height())))
+            .when(!s.poe2 || !self.gems, |d| d.child(segmented("sort", s.sort, &[(Sort::Hour, "Per Hour", None, GOLD_HI), (Sort::Run, "Per Run", None, GOLD_HI), (Sort::Safe, "Safest", None, GOLD_HI)], on(move |v, _, cx| sort(v, Shown::All, cx))).min_h(woke_ui::look::row_height())))
             .when(!s.poe2, |d| {
                 let skip = s.prefs.skip_thin;
-                d.child(chip("skip-thin", skip, true).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip("Count drops priced from a thin poe.ninja market as 0, so loot and profit are a floor. Entry costs stay as they are."))
+                d.child(chip("skip-thin", skip, true).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip Low Confidence").tooltip(tip("Count drops priced from a thin poe.ninja market as 0, so loot and profit are a floor. Entry costs stay as they are."))
                     .on_click(cx.listener(move |this, _, _, _| this.edit(Edit::SkipThin(!skip)))))
-                    .child(chip("search-trade", asked, true).min_h(woke_ui::look::row_height()).child(icon(if asked { '\u{f110}' } else { '\u{f002}' }, XS)).child("Search trade").tooltip(tip("Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week."))
+                    .child(chip("search-trade", asked, true).min_h(woke_ui::look::row_height()).child(icon(if asked { '\u{f110}' } else { '\u{f002}' }, XS)).child("Search Trade").tooltip(tip("Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week."))
                         .on_click(cx.listener(|this, _, _, cx| this.look_up(cx))))
             })
     }

@@ -122,10 +122,10 @@ fn what_was_sold_and_the_last_death() {
     let (all, h) = ready(files(true), sold, true, |s| s.nights.len() == 1 && s.deaths.deaths.len() == 2 && s.desk.sold.is_some());
     let card = |q: &str| ask(&app, &h, q, true).into_iter().next().unwrap_or_else(|| panic!("nothing for {q}"));
     let c = card("per map");
-    assert_eq!((&*c.id, &*c.name), ("answer:session-profit", "Last session: profit"));
+    assert_eq!((&*c.id, &*c.name), ("answer:session-profit", "Last Session: Profit"));
     let rows: Vec<_> = c.sections[0].rows.iter().map(|r| (&*r.label, r.chaos, r.note.as_deref().or(r.value.as_deref()))).collect();
     // The hour in the hideout isn't counted.
-    assert_eq!(rows, [("Sold", Some(120.), Some("2 sales")), ("Per hour", Some(120.), None), ("Per map", Some(60.), None), ("Without a price", None, Some("1 left out")), ("Played", None, Some("2h 00m")), ("Maps", None, Some("2"))]);
+    assert_eq!(rows, [("Sold", Some(120.), Some("2 sales")), ("Per Hour", Some(120.), None), ("Per Map", Some(60.), None), ("Without a Price", None, Some("1 left out")), ("Played", None, Some("2h 00m")), ("Maps", None, Some("2"))]);
     assert!(c.sub.contains(" sold · ") && c.sub.contains("/h · ") && c.sub.ends_with(" per map"), "{}", c.sub);
     assert!(ask(&app, &h, "pro", true).is_empty());
 
@@ -133,10 +133,10 @@ fn what_was_sold_and_the_last_death() {
     assert_eq!((&*c.id, &*c.name, c.title.as_deref()), ("poe2-death-last", "Last death: Sump", Some("Sump")));
     assert!(c.sub.contains(':'));
     let rows: Vec<_> = c.sections[0].rows.iter().map(|r| (&*r.label, r.value.as_deref().unwrap())).collect();
-    assert_eq!(rows, [("Death", "2nd in this map"), ("After coming back", "1:57"), ("Character", "Zed"), ("Waystone", "Tier 15"), ("Last voice", "Doryani, 5s before")]);
+    assert_eq!(rows, [("Death", "2nd in this map"), ("After Coming Back", "1:57"), ("Character", "Zed"), ("Waystone", "Tier 15"), ("Last Voice", "Doryani, 5s before")]);
     assert_eq!(c.sections[1].label.as_deref(), Some("Likely Waystone Mods (last of 3 checked)"));
     assert_eq!(c.sections[1].rows.iter().map(|r| (&*r.label, r.dim)).collect::<Vec<_>>(), [("20% increased Monster Damage", false), ("Something new", true)]);
-    assert_eq!((c.sections[2].label.as_deref(), &*c.sections[2].rows[0].label, c.sections[2].rows[0].value.as_deref()), (Some("Earlier deaths"), "Clearfell", Some("1st death")));
+    assert_eq!((c.sections[2].label.as_deref(), &*c.sections[2].rows[0].label, c.sections[2].rows[0].value.as_deref()), (Some("Earlier Deaths"), "Clearfell", Some("1st death")));
     assert!(ask(&app, &h, "deathly", true).is_empty() && ask(&app, &h, "death", false).is_empty());
     assert!(all.stop(Duration::from_secs(60)));
 

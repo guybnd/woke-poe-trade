@@ -84,10 +84,10 @@ impl AtlasWindow {
                 }
                 cx.stop_propagation()
             })
-            .child(div().px(px(14.)).py(px(9.)).border_b_1().border_color(LINE).label(LG).text_color(GOLD).child(if many { "Unsaved trees" } else { "Unsaved tree" }))
+            .child(div().px(px(14.)).py(px(9.)).border_b_1().border_color(LINE).label(LG).text_color(GOLD).child(if many { "Unsaved Trees" } else { "Unsaved Tree" }))
             .child(div().px(px(14.)).py(px(12.)).child(body))
-            .child(div().flex().flex_wrap().justify_end().gap(px(8.)).px(px(14.)).pb(px(12.)).child(ghost("ask-keep").child("Keep editing").on_click(act(keep)))
-                .child(button("ask-drop").reach().h(woke_ui::look::tall(22.)).child(if kind == Kind::Window { "Close without saving" } else { "Hide without saving" }).tooltip(tip("Your changes stay as unsaved edits for next time")).on_click(act(|t, w, cx| t.answer(false, w, cx))))
+            .child(div().flex().flex_wrap().justify_end().gap(px(8.)).px(px(14.)).pb(px(12.)).child(ghost("ask-keep").child("Keep Editing").on_click(act(keep)))
+                .child(button("ask-drop").reach().h(woke_ui::look::tall(22.)).child(if kind == Kind::Window { "Close Without Saving" } else { "Hide Without Saving" }).tooltip(tip("Your changes stay as unsaved edits for next time")).on_click(act(|t, w, cx| t.answer(false, w, cx))))
                 .child(primary("ask-save").gap(px(5.)).child(icon('\u{f0c7}', XS)).child(format!("Save {}and {goes}", if many { "all " } else { "" })).on_click(act(|t, w, cx| t.answer(true, w, cx)))));
         // Dimmed all over, so it's on the screen wherever the window is.
         let screen = w.viewport_size();

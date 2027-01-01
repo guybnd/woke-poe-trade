@@ -42,10 +42,10 @@ impl ChartRange {
     pub fn label(self) -> &'static str {
         match self {
             ChartRange::Day => "24h",
-            ChartRange::ThreeDays => "3 days",
-            ChartRange::Week => "7 days",
+            ChartRange::ThreeDays => "3 Days",
+            ChartRange::Week => "7 Days",
             ChartRange::League => "League",
-            ChartRange::Mine => "My checks",
+            ChartRange::Mine => "My Checks",
         }
     }
 

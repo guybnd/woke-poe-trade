@@ -260,7 +260,7 @@ impl Panel {
         if self.lists && !self.listed.asked && self.swapped.is_none() { self.read_listed(cx) }
         self.listed.copy()?;
         if self.listed.typed.is_none() {
-            let field = cx.new(|cx| Field::number("Your price", window, cx).stepped());
+            let field = cx.new(|cx| Field::number("Your Price", window, cx).stepped());
             let events = cx.subscribe(&field, |this: &mut Panel, _, e: &FieldEvent, cx| match e { FieldEvent::Submit => this.save_typed(cx), FieldEvent::Changed => cx.notify(), FieldEvent::Step(up) => this.step_typed(*up, cx), _ => {} });
             self.listed.typed = Some((field, events));
         }
@@ -313,7 +313,7 @@ impl Panel {
             Some([None, None]) => second.push(dim().child("Already the cheapest").into_any_element()),
             Some([under, same]) => {
                 let mut offer = |id: &'static str, p: Option<Price>, word: &str, what: &str| if let Some(p) = p {
-                    let help = format!("Saves {}, {what}, as this listing's new price on Net worth \u{203a} Listed. {change}", words(&p));
+                    let help = format!("Saves {}, {what}, as this listing's new price on Net Worth \u{203a} Listed. {change}", words(&p));
                     second.push(small(id).child(format!("Set {} ({word})", words(&p))).tooltip(tip(help)).on_click(cx.listener(move |this, _, _, cx| this.set_listed(Some(p.clone()), cx))).into_any_element());
                 };
                 offer("listed-under", under, if poe2 { "under" } else { "under cheapest" }, "one step under the cheapest other listing");
@@ -336,7 +336,7 @@ impl Panel {
             div().relative().child(div().placed("listed-coin").flex().items_center().gap(px(5.)).h(look::tall(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).label(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(|this, _, _, cx| { this.listed.coin_open = !this.listed.coin_open; cx.notify() }))).children(list).into_any_element(),
-            small("listed-save").child("Save").tooltip(tip("Saves the price you typed as this listing's new price on Net worth \u{203a} Listed"))
+            small("listed-save").child("Save").tooltip(tip("Saves the price you typed as this listing's new price on Net Worth \u{203a} Listed"))
                 .map(|d| if ready { d.on_click(cx.listener(|this, _, _, cx| this.save_typed(cx))) } else { d.opacity(0.5) }).into_any_element(),
         ];
         if set.is_some() {

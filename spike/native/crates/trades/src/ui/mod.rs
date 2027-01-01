@@ -157,7 +157,7 @@ impl Render for TradesWindow {
         let page = if s.on_log { page.children(log::page(&s, &self.at.popups, &tell)) } else {
             let more = { let me = cx.weak_entity(); on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.older += history::PAGE; cx.notify() }); }) };
             let none = s.offers.is_empty().then(|| {
-                let set = s.step_key.is_none().then(|| { let tell = tell.clone(); button("set-next-step").reach().child(icon('\u{f11c}', XS)).child("Set next-step key").on_click(move |_, _, _| tell(Do::Settings)) });
+                let set = s.step_key.is_none().then(|| { let tell = tell.clone(); button("set-next-step").reach().child(icon('\u{f11c}', XS)).child("Set Next-step Key").on_click(move |_, _, _| tell(Do::Settings)) });
                 nothing("no-offers", coin_file("div", s.game == Game::Poe2), "No open offers", "Trade whispers you get (and send) show up here and in the trade icon while you play.").children(set)
             });
             page.children(none).children(cards(&s, &self.at.popups, &tell)).children(history::history(&s, self.older, more, &self.at.popups, &tell))

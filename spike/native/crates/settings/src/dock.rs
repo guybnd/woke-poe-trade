@@ -141,7 +141,8 @@ impl Settings {
             let tool = self.book().tool(kind);
             Tab {
                 id, kind: kind.into(),
-                name: if title.is_empty() { tool.map_or(kind, |t| &t.name).into() } else { title.into() },
+                // Settings from before have its name in other capitals.
+                name: tool.map(|t| &t.name).filter(|n| title.is_empty() || n.eq_ignore_ascii_case(title)).map_or(if title.is_empty() { kind } else { title }, |n| n).into(),
                 icon: icon.or(tool.map(|t| t.icon.as_str())).unwrap_or("fa-window-maximize").into(),
                 art: tool.and_then(|t| t.art.clone()),
                 open: w["wmWants"] == "show",
@@ -184,7 +185,7 @@ impl Settings {
         let state = if self.reader { State::Available } else { State::Off };
         let art = book.tool(NET_WORTH).filter(|_| self.reader).and_then(|t| t.art.clone());
         let mut mine: Vec<Entry> = tabs.iter().filter(|t| t.kind == NET_WORTH).map(placed).collect();
-        if mine.is_empty() { mine.push(Entry { kind: NET_WORTH.into(), name: "Net worth".into(), icon: "fa-scale-balanced".into(), art, state, tab: None }) }
+        if mine.is_empty() { mine.push(Entry { kind: NET_WORTH.into(), name: "Net Worth".into(), icon: "fa-scale-balanced".into(), art, state, tab: None }) }
         let at = all.iter().rposition(|e| self.reader && e.kind == "woke-disenchant").map_or(all.len(), |i| i + 1);
         all.splice(at..at, mine);
         // Settings and search are on the dock; here only once taken off it.

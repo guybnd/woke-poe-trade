@@ -34,17 +34,17 @@ impl BossRunsWindow {
                 std::iter::once(head).chain(l.into_iter().map(|i| self.boss(i, s.bosses[i].worth.ready, cx).into_any_element()).collect::<Vec<_>>())
             }).collect::<Vec<_>>()))
         }
-        around(list.child(group("Profitable now", set))
+        around(list.child(group("Profitable Now", set))
             .children(r.good.iter().map(|i| self.boss(*i, true, cx)))
             .when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).body(XS).text_color(FAINT).child("Nothing in profit at these prices.")))
-            .when(!r.losing.is_empty(), |d| d.child(group("Likely unprofitable", set).child(ask("why-unlikely", words::UNLIKELY))).children(r.losing.iter().map(|i| self.boss(*i, true, cx))))
-            .when(!r.no_data.is_empty(), |d| d.child(group("Needs data", set)).children(r.no_data.iter().map(|i| self.boss(*i, false, cx))))
+            .when(!r.losing.is_empty(), |d| d.child(group("Likely Unprofitable", set).child(ask("why-unlikely", words::UNLIKELY))).children(r.losing.iter().map(|i| self.boss(*i, true, cx))))
+            .when(!r.no_data.is_empty(), |d| d.child(group("Needs Data", set)).children(r.no_data.iter().map(|i| self.boss(*i, false, cx))))
             // Those count as nothing until one click checks them all. PoE 2 has no such look-up.
             .when(!varies.is_empty() && !s.poe2, |d| {
                 let busy = varies.iter().any(|n| s.asked.contains(*n));
                 d.child(div().flex().flex_none().flex_wrap().gap_x(px(4.)).px(PAD).py(px(6.)).body(XS).text_color(DIM)
                     .child(div().max_w_full().child(format!("* Leaves out {} unidentified {} with no price yet.", varies.len(), if varies.len() == 1 { "unique" } else { "uniques" })))
-                    .child(div().placed("check-varies").text_color(ACCENT).when(!busy, |d| d.cursor_pointer().reach().hover(|s| s.underline()).on_click(cx.listener(|this, _, _, _| this.of.act(Do::LookUp { all: true })))).child(if busy { "Checking…" } else { "Check them" }))
+                    .child(div().placed("check-varies").text_color(ACCENT).when(!busy, |d| d.cursor_pointer().reach().hover(|s| s.underline()).on_click(cx.listener(|this, _, _, _| this.of.act(Do::LookUp { all: true })))).child(if busy { "Checking…" } else { "Check Them" }))
                     .child(div().text_color(FAINT).child("· 1 trade search each")))
             }))
     }
@@ -85,10 +85,10 @@ impl BossRunsWindow {
                 match tab { Some(t) => { this.tab = t; cx.notify() } None => this.start_log(id.clone(), cx) }
             }); })).sign(sign).into()
         };
-        let mut all: Vec<Entry> = vec![go("Log a kill", '\u{2b}', None), go("Drops", '\u{f3a5}', Some(Tab::Drops)), go("My kills", '\u{f54c}', Some(Tab::Kills)), go("Rates & sources", '\u{25}', Some(Tab::Rates))];
+        let mut all: Vec<Entry> = vec![go("Log a Kill", '\u{2b}', None), go("Drops", '\u{f3a5}', Some(Tab::Drops)), go("My Kills", '\u{f54c}', Some(Tab::Kills)), go("Rates & Sources", '\u{25}', Some(Tab::Rates))];
         if let Some(src) = self.now.bosses.iter().find(|w| w.worth.boss.id == id).and_then(|w| w.worth.boss.source.as_ref()) {
             let url = src.url.clone();
-            all.push(line("Open drop-rate source", on(move |(), _, cx: &mut gpui::App| woke_ui::open_link(&url, cx))).sign('\u{f35d}').into());
+            all.push(line("Open Drop-rate Source", on(move |(), _, cx: &mut gpui::App| woke_ui::open_link(&url, cx))).sign('\u{f35d}').into());
         }
         all
     }

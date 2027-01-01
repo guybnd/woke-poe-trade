@@ -37,7 +37,7 @@ pub fn view(ask: &Ask, window: &mut Window, cx: &mut App) -> AnyView {
         let play = cx.new(|cx| {
             let mut p = Play::new(Rc::new(RefCell::new(s)), woke_panel::chart::local(0.) / 60_000., cx);
             p.state(true, true, false, cx);
-            p.from_page(serde_json::json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "icon": "fas fa-comments-dollar", "badge": "2" }, { "id": "boss-runs", "title": "Boss runs", "show": true, "icon": "fas fa-skull" }] }), cx);
+            p.from_page(serde_json::json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "icon": "fas fa-comments-dollar", "badge": "2" }, { "id": "boss-runs", "title": "Boss Runs", "show": true, "icon": "fas fa-skull" }] }), cx);
             let last: Vec<_> = read_all(&shelf, poe2).into_iter().rev().take(SHOWN).collect();
             p.tell(ID, "kept", &serde_json::to_value(last).unwrap(), cx);
             p

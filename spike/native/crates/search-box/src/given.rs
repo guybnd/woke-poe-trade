@@ -86,7 +86,7 @@ impl Given {
         const HOUR: u32 = 3_600_000;
         if self.poe2() || !self.market || self.saved.is_none() || self.league.is_empty() { return None }
         let (label, long, hours) = match self.settings.widget("woke-market-tracker")["priceRange"].as_str()? {
-            "3h" => ("3h", "Last 3 hours", 3), "6h" => ("6h", "Last 6 hours", 6), "12h" => ("12h", "Last 12 hours", 12), "2d" => ("2d", "Last 2 days", 48), _ => return None,
+            "3h" => ("3h", "Last 3 Hours", 3), "6h" => ("6h", "Last 6 Hours", 6), "12h" => ("12h", "Last 12 Hours", 12), "2d" => ("2d", "Last 2 Days", 48), _ => return None,
         };
         Some(Range { label, long, ms: hours * HOUR })
     }

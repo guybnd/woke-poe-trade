@@ -107,7 +107,7 @@ impl Reports {
         info.extend(context.map(Into::into));
         build(&Draft {
             kind: if manual { "bug" } else { "crash" },
-            title: if manual { "Problem report".into() } else { format!("Crash: {}", text("title")) },
+            title: if manual { "Problem Report".into() } else { format!("Crash: {}", text("title")) },
             prompt: Some(if manual { "What went wrong?" } else { "What were you doing when it happened?" }),
             hint: Some("e.g. price checking a map, alt-tabbing, starting a map"),
             info, error: if manual { String::new() } else { text("detail") }, overlay_errors: words(&r["rendererErrors"]).join("\n\n"), log: text("log"), ..Default::default()
@@ -152,7 +152,7 @@ impl Reports {
                         self.write(&r);
                         r
                     }
-                    None => self.report("manual", "Problem report", ""),
+                    None => self.report("manual", "Problem Report", ""),
                 };
                 self.show(&self.crash_issue(&report, args["context"].as_str(), &self.hide(words(&args["names"]))))?;
                 Ok(ok)

@@ -276,7 +276,7 @@ impl Craft {
             Err(why) => { self.empty(); self.why = Some(why) }
             Ok((item, base)) => {
                 self.bases = HashMap::from([(key(&item), base)]);
-                self.begin(item, "Your item", "The item as you copied it".into(), cx);
+                self.begin(item, "Your Item", "The item as you copied it".into(), cx);
                 self.last_copy = text.into();
             }
         }

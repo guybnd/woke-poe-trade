@@ -48,6 +48,9 @@ test('it knows a name from a hover, and a button from a grey line', () => {
   assert.match(wrongName('empty', 'No sales yet. Sell something.').join(), /second sentence/)
   assert.match(wrongName('passes', 'Untick every mod').join(), /"deselect"/)
   assert.deepEqual(wrongName('button', 'Apply {ticked}'), [])
+  // Every name has the game's capitals; a state and a hover don't.
+  assert.match(wrongName('menu', 'Pin to the toolbar').join(), /"Pin to the Toolbar"/)
+  for (const [kind, text] of [['menu', 'Pin to the Toolbar'], ['label', 'Loot per Map'], ['button', 'Turn On'], ['label', 'Opens poe.ninja'], ['label', 'Not signed in'], ['passes', 'Move it up']]) assert.deepEqual(wrongName(kind, text), [], text)
   for (const [, say] of REFUSED) assert.deepEqual(wrongName('passes', say.match(/"([^"]+)"/)?.[1] ?? ''), [])
 })
 test('a branch\'s texts are told from what moved or stayed', () => {

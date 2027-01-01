@@ -38,8 +38,8 @@ fn take_uses(text: &str) -> (String, Option<f64>) {
     let (all, end) = (m.get(0).map_or(0..0, |m| m.range()), m.get(4).map_or(0, |m| m.start()));
     (tidy(&format!("{} {}", &text[..all.start], &text[end..])), m.get(2).or(m.get(3)).and_then(|n| n.as_str().parse().ok()))
 }
-fn level_field(typed: &str) -> Section { let (rest, value) = take_level(typed); Section::field(Field { label: "Max level".into(), value, max: 100, with: format!("{rest} max level {{n}}"), without: rest }) }
-fn uses_field(typed: &str) -> Section { let (rest, value) = take_uses(typed); Section::field(Field { label: "Uses left".into(), value, max: 20, with: format!("{rest} {{n}} uses"), without: rest }) }
+fn level_field(typed: &str) -> Section { let (rest, value) = take_level(typed); Section::field(Field { label: "Max Level".into(), value, max: 100, with: format!("{rest} max level {{n}}"), without: rest }) }
+fn uses_field(typed: &str) -> Section { let (rest, value) = take_uses(typed); Section::field(Field { label: "Uses Left".into(), value, max: 20, with: format!("{rest} {{n}} uses"), without: rest }) }
 
 // ---- the site's search ----
 
@@ -77,14 +77,14 @@ fn link(w: &Wanted, cx: &Cx) -> Option<String> {
     let body = woke_net::trade::poe2::for_game(&json!({ "query": query, "sort": { "price": "asc" } }), cx.poe2);
     Some(woke_net::trade::poe2::search_url("www.pathofexile.com", cx.league, &body, cx.poe2))
 }
-fn with_link(card: Card, url: Option<String>) -> Card { match url { Some(u) => card.action(Action::url("Open in trade", u)), None => card.section(Section::line("Pick a league in the settings first.")) } }
+fn with_link(card: Card, url: Option<String>) -> Card { match url { Some(u) => card.action(Action::url("Open in Trade", u)), None => card.section(Section::line("Pick a league in the settings first.")) } }
 
 /// The site's name for a class; it has axes, maces and swords by hand only: a search each.
 fn on_site(class: &Class) -> Vec<Item> {
     let hands = |one, two| [("One", one), ("Two", two)].into_iter().zip(class.classes).map(|((hand, category), c)| Item { category: Some(category), classes: vec![(*c).into()], label: format!("{hand}-handed {}", class.label.to_lowercase()), ..Item::default() }).collect();
     let category = match class.label {
         "Axes" => return hands("weapon.oneaxe", "weapon.twoaxe"), "Maces" => return hands("weapon.onemace", "weapon.twomace"), "Swords" => return hands("weapon.onesword", "weapon.twosword"),
-        "Helmets" => "armour.helmet", "Body armours" => "armour.chest", "Boots" => "armour.boots", "Gloves" => "armour.gloves", "Shields" => "armour.shield", "Bucklers" => "armour.buckler", "Foci" => "armour.focus", "Quivers" => "armour.quiver",
+        "Helmets" => "armour.helmet", "Body Armours" => "armour.chest", "Boots" => "armour.boots", "Gloves" => "armour.gloves", "Shields" => "armour.shield", "Bucklers" => "armour.buckler", "Foci" => "armour.focus", "Quivers" => "armour.quiver",
         "Amulets" => "accessory.amulet", "Rings" => "accessory.ring", "Belts" => "accessory.belt", "Flasks" => "flask", "Charms" => "azmeri.charm", "Jewels" => "jewel", "Tinctures" => "tincture",
         "Bows" => "weapon.bow", "Crossbows" => "weapon.crossbow", "Spears" => "weapon.spear", "Flails" => "weapon.flail", "Talismans" => "weapon.talisman", "Traps" => "weapon.trap", "Claws" => "weapon.claw", "Daggers" => "weapon.dagger",
         "Wands" => "weapon.wand", "Sceptres" => "weapon.sceptre", "Staves" => "weapon.staff", "Quarterstaves" => "weapon.warstaff", "Weapons" => "weapon", _ => return vec![],
@@ -187,7 +187,7 @@ fn read(w: &World, said: &str) -> Vec<Wanted> {
     let mut items = vec![];
     if !head.is_empty() {
         if let Some(c) = asked(head, w.poe2).class { items = on_site(c) }
-        if tablet(head) && re!(r"^(?:any )?(?:precursor )?tablets?$").is_match(head) { items = vec![Item { category: Some("map.tablet"), classes: vec![TABLETS.into()], label: "Any tablet".into(), ..Item::default() }] }
+        if tablet(head) && re!(r"^(?:any )?(?:precursor )?tablets?$").is_match(head) { items = vec![Item { category: Some("map.tablet"), classes: vec![TABLETS.into()], label: "Any Tablet".into(), ..Item::default() }] }
         if items.is_empty() {
             let name = if tablet(head) { let h = head.replacen("precursor ", "", 1); h.strip_suffix("tablets").map_or(h.clone(), |h| format!("{h}tablet")) } else { head.into() };
             if let Some((name, unique, class)) = w.kept(names).0.get(&name).cloned() {
@@ -237,13 +237,13 @@ pub fn words(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         let row = |label: &str, min: f64| Row::new(label).value(format!("{} or more", num(min)));
         let rows: Vec<Row> = r.props.iter().map(|p| row(p.label, p.min)).chain(r.stats.iter().map(|s| row(&s.label, s.min))).collect();
         let tablet = r.item.as_ref().is_some_and(is_tablet);
-        let mut sub = if tablet { r.uses.map_or("any uses left".into(), |u| format!("{}+ uses left", num(u))) } else if rows.is_empty() { "no stat filters".into() } else { crate::text::count(rows.len(), "stat filter") };
+        let mut sub = if tablet { r.uses.map_or("any uses left".into(), |u| format!("{}+ Uses Left", num(u))) } else if rows.is_empty() { "no stat filters".into() } else { crate::text::count(rows.len(), "stat filter") };
         if let Some(l) = r.level { sub += &format!(" · up to level {}", num(l)) }
         // Not its numbers: the card stays picked while its boxes change them.
         let id = format!("trade-words:{}{}", take_uses(&take_level(said).0).0, if i > 0 { format!(":{i}") } else { String::new() });
         let url = link(&r, &ask.cx);
-        let (label, name, base) = r.item.map_or(("Any item".into(), None, None), |i| (i.label, i.name, i.base));
-        let mut card = Card::new(id, "Trade", format!("Search trade: {label}"), sub, "fas fa-scale-balanced");
+        let (label, name, base) = r.item.map_or(("Any Item".into(), None, None), |i| (i.label, i.name, i.base));
+        let mut card = Card::new(id, "Trade", format!("Search Trade: {label}"), sub, "fas fa-scale-balanced");
         card.tip = name.clone().or(base).map(Tip::of);
         with_link(card.section(if tablet { uses_field(typed) } else { level_field(typed) }).sections(name.map(|n| Section::rows(vec![Row::new(&n).item(&n)])))
             .sections((!rows.is_empty()).then(|| Section::rows(rows).label("Stats")))

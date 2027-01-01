@@ -36,9 +36,9 @@ impl Offers for Betrayal {
         hits.into_iter().map(|m| {
             let rows = divisions().iter().enumerate().map(|(i, d)| { let r = reward(m, i); Row::new(format!("{}: {r}", d.0)).chaos(worth(&r, &all).map(|w| w.chaos)) }).collect();
             Card::new(format!("betrayal:{}", m.0), "Betrayal", &m.0, format!("Betrayal · Research: {}", reward(m, 2)), "fas fa-user-secret")
-                .section(Section::rows(rows).label("Rewards as safehouse leader"))
-                .section(Section::line("Prices are the typical item of that kind on poe.ninja. Edit a slot in League mechanics if a patch changed it."))
-                .action(if (cx.on)(TOOL) { Action::tool("Open League mechanics", TOOL) } else { Action::url("poedb", "https://poedb.tw/us/Immortal_Syndicate") })
+                .section(Section::rows(rows).label("Rewards as Safehouse Leader"))
+                .section(Section::line("Prices are the typical item of that kind on poe.ninja. Edit a slot in League Mechanics if a patch changed it."))
+                .action(if (cx.on)(TOOL) { Action::tool("Open League Mechanics", TOOL) } else { Action::url("poedb", "https://poedb.tw/us/Immortal_Syndicate") })
         }).collect()
     }
 }
@@ -58,7 +58,7 @@ impl Offers for Drops {
         let hit = |m: &&Mechanic| n >= m.label.len().clamp(4, 5) && rank(&m.label, &q) == Some(0);
         let Some(m) = table(true).mechanics.iter().find(hit) else { return vec![] };
         let mut guessed = true;
-        let mut c = Card::new(format!("poe2-mechanic:{}", m.id), "Atlas", format!("{} prices", m.label), "League mechanics", &m.sign);
+        let mut c = Card::new(format!("poe2-mechanic:{}", m.id), "Atlas", format!("{} prices", m.label), "League Mechanics", &m.sign);
         for g in &m.groups {
             // By their names only: poe.ninja files them wherever it likes.
             let Some(names) = &g.names else { continue };
@@ -70,6 +70,6 @@ impl Offers for Drops {
         if c.sections.is_empty() { c = c.section(Section::line("No poe.ninja prices for it yet.")) }
         else if guessed { c.sections.insert(0, Section::line("No poe.ninja prices for it yet: est. is what it sold for in the last league's first days.")) }
         if !m.tips.is_empty() { c = c.section(Section::text(m.tips.clone())) }
-        vec![c.actions((cx.on)(TOOL).then(|| Action::tool("Open League mechanics", TOOL)))]
+        vec![c.actions((cx.on)(TOOL).then(|| Action::tool("Open League Mechanics", TOOL)))]
     }
 }

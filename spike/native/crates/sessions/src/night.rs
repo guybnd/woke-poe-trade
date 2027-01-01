@@ -398,7 +398,7 @@ pub fn keep(mut nights: Vec<Night>, night: Night) -> Vec<Night> {
 /// Time out of maps, for the tiles and the search: hideout, then the rest from
 /// a minute on. Nights from before hideout was kept have one line.
 pub fn out_of_maps(n: &Night) -> Vec<(&'static str, i64)> {
-    let Some(hub) = n.hub_ms else { return vec![("Out of maps", n.other_ms)] };
+    let Some(hub) = n.hub_ms else { return vec![("Out of Maps", n.other_ms)] };
     let other = (n.other_ms - hub).max(0);
     let mut out = vec![("Hideout", hub)];
     if other >= 60_000 { out.push(("Other", other)) }
@@ -433,9 +433,9 @@ pub fn tiles(n: &Night, profit: Option<f64>, ms: f64) -> [Tile; 10] {
     let tile = |key, label, value, shows| Tile { key, label, value, shows };
     [
         tile("profit", "Profit", profit, Shows::Signed),
-        tile("perHour", "Per hour", profit.and_then(rate), Shows::Chaos),
-        tile("perMap", "Per map", profit.zip(maps).map(|(p, m)| p / m), Shows::Signed),
-        tile("avgMap", "Avg map", maps.map(|m| n.map_ms as f64 / m), Shows::Clock),
+        tile("perHour", "Per Hour", profit.and_then(rate), Shows::Chaos),
+        tile("perMap", "Per Map", profit.zip(maps).map(|(p, m)| p / m), Shows::Signed),
+        tile("avgMap", "Avg Map", maps.map(|m| n.map_ms as f64 / m), Shows::Clock),
         tile("mapsPerHour", "Maps/h", maps.and_then(rate), Shows::Rate),
         tile("out", out[0].0, Some(out[0].1 as f64), Shows::Duration),
         tile("other", "Other", out.get(1).map(|o| o.1 as f64), Shows::Duration),

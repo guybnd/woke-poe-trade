@@ -31,6 +31,8 @@ fn same(a: &Value, b: &Value) -> bool {
         (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
         (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b)),
         (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w))),
+        // Names have the game's capitals now, also inside a list of them.
+        (Value::String(a), Value::String(b)) => a.to_lowercase() == b.to_lowercase(),
         _ => a == b,
     }
 }

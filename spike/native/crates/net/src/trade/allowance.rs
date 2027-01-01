@@ -12,7 +12,7 @@ use woke_core::parser::meta::ItemCategory;
 pub enum Kind { Search, Fetch }
 impl Kind {
     pub const ALL: [Kind; 2] = [Kind::Search, Kind::Fetch];
-    pub fn label(self) -> &'static str { match self { Kind::Search => "Searches", Kind::Fetch => "Item reads" } }
+    pub fn label(self) -> &'static str { match self { Kind::Search => "Searches", Kind::Fetch => "Item Reads" } }
     pub fn unit(self, n: usize) -> &'static str {
         match (self, n) { (Kind::Search, 1) => "search", (Kind::Search, _) => "searches", (Kind::Fetch, 1) => "read", _ => "reads" }
     }
@@ -111,7 +111,7 @@ impl Ledger {
 pub enum Tool { PriceCheck, StashSync, Other }
 impl Tool {
     pub const ALL: [Tool; 3] = [Tool::PriceCheck, Tool::StashSync, Tool::Other];
-    pub fn label(self) -> &'static str { ["Price check", "Stash sync", "Other tools"][self as usize] }
+    pub fn label(self) -> &'static str { ["Price Check", "Stash Sync", "Other Tools"][self as usize] }
 }
 
 /// The calls of one window's length: searches and reads, by tool and by what they were for.
@@ -316,7 +316,7 @@ mod tests {
         l.record(Kind::Fetch, 429, &Headers::default(), 0.);
         let a = l.snapshot(1000.);
         assert_eq!((a.worst(), a.top_share()), (Some(Kind::Fetch), 1.));
-        assert_eq!(a.bar().unwrap().3, "Item reads Locked");
+        assert_eq!(a.bar().unwrap().3, "Item Reads Locked");
         assert_eq!(l.snapshot(60_000.).top_share(), 0.2);
     }
     /// The app's count has every tool in it, the PoE 2 stash sync's kinds of item too.

@@ -15,8 +15,8 @@ use woke_ui::places::Placed as _;
 use woke_ui::widgets::{button, tip};
 
 const GROUPS: [(RuneGroup, &str, &str); 6] = [
-    (RuneGroup::Special, "Changes what the item can have", ""), (RuneGroup::Legacy, "Legacy runes", "several lines each"), (RuneGroup::Rune, "Runes", "the best tier of each"),
-    (RuneGroup::Named, "Named runes", ""), (RuneGroup::Core, "Soul cores", ""), (RuneGroup::Other, "Idols and others", ""),
+    (RuneGroup::Special, "Changes What the Item Can Have", ""), (RuneGroup::Legacy, "Legacy Runes", "several lines each"), (RuneGroup::Rune, "Runes", "the best tier of each"),
+    (RuneGroup::Named, "Named Runes", ""), (RuneGroup::Core, "Soul Cores", ""), (RuneGroup::Other, "Idols and Others", ""),
 ];
 /// What stands for sockets: a rune.
 pub const PICTURE: &str = "Perfect Iron Rune";
@@ -60,10 +60,10 @@ fn body(u: &U, w: &mut Window, cx: &mut App) -> gpui::Div {
             tile(("held", n)).map(|d| if on { d.border_color(c(0xffcf6a)).bg(ca(0xd4a64a, 0.14)).shadow(vec![shadow(0., 0., 7., 0., ca(0xffc85a, 0.28), false)]) } else { d.border_color(dim(RUNE, 0.5)).bg(dim(RUNE, 0.1)).hover(|s| s.border_color(RUNE)) })
                 .child(pic(r, 22., '\u{f3a5}')).child(name_of(("held-rune", n), r)).child(icon_button(("unsocket", n), '\u{f00d}', "Take it out").on_click(u.edit(move || Edit::Unsocket(n))))
                 .on_click(u.own_click(move |o| o.slot = if on { None } else { Some(n) })) }))
-        .children((0..free).map(|n| plus(("tile-free", n as usize), "Empty socket")))
-        .when(free == 0, |d| d.child(plus(("tile-next", 0), if i.sockets > 0 { "Add another" } else { "Add a rune" })))
+        .children((0..free).map(|n| plus(("tile-free", n as usize), "Empty Socket")))
+        .when(free == 0, |d| d.child(plus(("tile-next", 0), if i.sockets > 0 { "Add Another" } else { "Add a Rune" })))
         .children(slot.map(|n| small(format!("Pick the rune that takes the place of {}", i.runes[n])).text_color(ACCENT)))
-        .when(!i.rune_lines.is_empty(), |d| d.child(button("runes-out").reach().child("Take out its runes").tooltip(tip("The copy doesn't say which runes it holds, so they come out together")).on_click(u.click(|| Do::EmptySockets))));
+        .when(!i.rune_lines.is_empty(), |d| d.child(button("runes-out").reach().child("Take Out Its Runes").tooltip(tip("The copy doesn't say which runes it holds, so they come out together")).on_click(u.click(|| Do::EmptySockets))));
     let (width, mark) = measured("rune-grid", 900., w, cx);
     let across = ((width / COLUMN) as usize).max(1);
     let away = |r: &Rune| i.rarity == Rarity::Unique && r.craft_only();
@@ -73,7 +73,7 @@ fn body(u: &U, w: &mut Window, cx: &mut App) -> gpui::Div {
             .child(div().flex_none().child(pic(&r.name, 20., '\u{f3a5}')))
             .child(name_of("name", &r.name).flex_none().w(wide(144.)))
             .child(div().flex().flex_col().flex_1().min_w_0().children(r.lines.iter().map(|l| line(l))).children(note(r).map(|t| div().body(SM).text_color(ACCENT).child(t))))
-            .child(button("put").reach().child(if slot.is_some() { "Change to it" } else { "Socket it" }).map(|d| match slot { Some(n) => d.on_click(u.edit(move || Edit::ChangeRune(n, name.clone()))), None => d.on_click(u.click(move || Do::Rune(name.clone()))) }))
+            .child(button("put").reach().child(if slot.is_some() { "Change to It" } else { "Socket It" }).map(|d| match slot { Some(n) => d.on_click(u.edit(move || Edit::ChangeRune(n, name.clone()))), None => d.on_click(u.click(move || Do::Rune(name.clone()))) }))
     };
     let part = |fold: Fold, title: &'static str, sub: &'static str, list: Vec<&Rune>| (!list.is_empty()).then(|| {
         let open = seeks || u.s.folds.open(&fold);
@@ -82,7 +82,7 @@ fn body(u: &U, w: &mut Window, cx: &mut App) -> gpui::Div {
             .when(open, |d| d.children(list.chunks(across).enumerate().map(|(n, row)| div().flex().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).children(row.iter().map(|r| rune(r))).children((row.len()..across).map(|_| div().flex_1()))))).into_any_element()
     });
     let groups = GROUPS.iter().filter_map(|(g, title, sub)| part(Fold::Runes(*g), title, sub, b.runes.iter().filter(|r| r.group == *g && !away(r) && found(u, r)).collect()))
-        .chain(part(Fold::Part(Part::CraftRunes), "Only matter when crafting", "no use on a unique", b.runes.iter().filter(|r| away(r) && found(u, r)).collect())).collect::<Vec<_>>();
+        .chain(part(Fold::Part(Part::CraftRunes), "Only Matter When Crafting", "no use on a unique", b.runes.iter().filter(|r| away(r) && found(u, r)).collect())).collect::<Vec<_>>();
     div().relative().flex().flex_col().flex_none().gap(px(8.)).p(px(8.)).child(mark).children(says.map(small)).child(holds).children(groups)
 }
 /// The sockets in a box of their own: the tab's, or what a search found.

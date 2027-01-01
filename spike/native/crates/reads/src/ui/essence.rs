@@ -29,7 +29,7 @@ impl EssenceWindow {
 
 impl Body for EssenceWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Essence scan", picture: Some("/images/essence.png"), width: 484., ..Spec::default() } }
+    fn spec(_: bool) -> Spec { Spec { title: "Essence Scan", picture: Some("/images/essence.png"), width: 484., ..Spec::default() } }
     fn first(_: bool) -> Value {
         json!({
             "wmFlags": ["invisible-on-blur"], "wmTitle": "Essence scan", "anchor": { "pos": "tr", "x": 98, "y": 30 },
@@ -47,7 +47,7 @@ impl Body for EssenceWindow {
             wider: 37.4 * (caps_in as f32 - 2.),
             title: s.title.clone().map(Into::into), updated: s.prices_at.map(|at| (at as i64, Age { fresh: 40, old: 180 })),
             buttons: vec![
-                bar_button("read-once").reach().child("Read once").children(caps(&s.once_hotkey)).tooltip(tip("Read every essence on screen once")).on_click(act(|| Do::Once)).into_any_element(),
+                bar_button("read-once").reach().child("Read Once").children(caps(&s.once_hotkey)).tooltip(tip("Read every essence on screen once")).on_click(act(|| Do::Once)).into_any_element(),
                 bar_button("toggle").reach().child(light(ink, s.now == Now::Scanning)).child(if runs { "Stop" } else { "Start" }).children(caps(&s.hotkey))
                     .on_click(act(|| Do::Toggle)).into_any_element(),
             ],

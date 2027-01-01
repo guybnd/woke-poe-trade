@@ -336,7 +336,7 @@ impl Panel {
             .on_mouse_up(MouseButton::Right, cx.listener(move |this, _: &MouseUpEvent, w, cx| { cx.stop_propagation(); this.open_pop(pop, w, cx) }))
     }
     pub(crate) fn stop_pop(&self, what: Shown, cx: &mut Context<Self>) -> AnyElement {
-        div().p(px(4.)).child(div().marked("stop-showing").px(px(8.)).py(px(4.)).label(px(14.)).line_height(px(18.)).whitespace_nowrap().cursor_pointer().hover(|h| h.bg(ACCENT_SOFT)).child("Stop showing").tooltip(tip("On every item. The gear at the top turns it on again."))
+        div().p(px(4.)).child(div().marked("stop-showing").px(px(8.)).py(px(4.)).label(px(14.)).line_height(px(18.)).whitespace_nowrap().cursor_pointer().hover(|h| h.bg(ACCENT_SOFT)).child("Stop Showing").tooltip(tip("On every item. The gear at the top turns it on again."))
             .on_click(cx.listener(move |this, _, w, cx| { this.shut_pop(w, cx); this.show_or_not(what, false, cx) }))).into_any_element()
     }
     /// Without its button nothing could take the runes out.

@@ -30,7 +30,7 @@ fn percent(chance: f64) -> String {
     let p = chance * 100.;
     format!("{}%", js::num(if p >= 10. { js::round(p) } else { js::precision(p, 2) }))
 }
-fn open(cx: &Cx) -> Option<Action> { (cx.on)(KIND).then(|| Action::tool("Open Boss runs", KIND)) }
+fn open(cx: &Cx) -> Option<Action> { (cx.on)(KIND).then(|| Action::tool("Open Boss Runs", KIND)) }
 /// The tool's own settings; none while it's off.
 fn mine(cx: &Cx) -> Option<Prefs> { (cx.on)(KIND).then(|| Prefs::read(&(cx.tool)(KIND).unwrap_or_default(), false)) }
 /// Those named so, or with an entry whose name begins so, the closest first.
@@ -52,12 +52,12 @@ impl Told {
         let mut summary = vec![];
         if let Some((label, loot)) = self.loot {
             summary.push(Row::new(label).chaos(loot));
-            if let Some(cost) = self.cost { summary.push(Row::new("After entry cost").chaos(loot - cost)) }
+            if let Some(cost) = self.cost { summary.push(Row::new("After Entry Cost").chaos(loot - cost)) }
         }
         let many = self.drops.len();
         self.drops.sort_by(|a, b| b.0.total_cmp(&a.0));
         self.drops.truncate(DROPS);
-        let drops = (many > 0).then(|| Section::rows(self.drops.into_iter().map(|d| d.1).collect()).label(if many > DROPS { format!("Top {DROPS} drops by price") } else { "Drops".into() }));
+        let drops = (many > 0).then(|| Section::rows(self.drops.into_iter().map(|d| d.1).collect()).label(if many > DROPS { format!("Top {DROPS} Drops by Price") } else { "Drops".into() }));
         Card::new(self.id, "Bosses", &b.name, self.cost.map_or("Boss".into(), |c| format!("Boss · entry {}", cx.rates.price(c))), DRAGON)
             .section(Section::rows(self.entry).label("Entry")).sections((!summary.is_empty()).then(|| Section::rows(summary))).sections(drops)
             .section(Section::text(self.words)).actions(open(cx))
@@ -82,14 +82,14 @@ fn drop_price(cx: &Cx, d: &Drop) -> Option<f64> { if d.variable { unidentified(c
 fn drop_row(cx: &Cx, d: &Drop, label: String) -> Row {
     match drop_price(cx, d) {
         None if d.variable => Row::new(label).value("Depends on the roll").item(&d.name),
-        chaos => Row::new(if d.variable { format!("{label} · unidentified") } else { label }).chaos(chaos).item(&d.name).bulk(),
+        chaos => Row::new(if d.variable { format!("{label} · Unidentified") } else { label }).chaos(chaos).item(&d.name).bulk(),
     }
 }
 fn card(b: &Boss, cx: &Cx) -> Card {
     let price = |n: &str| cx.price(n);
     let cost = entry_cost(b, &price);
     let mut entry = entry_rows(b, &price);
-    if b.entry.len() > 1 || b.entry.first().is_some_and(|e| e.qty > 1.) { entry.push(Row::new("Entry total").chaos(cost)) }
+    if b.entry.len() > 1 || b.entry.first().is_some_and(|e| e.qty > 1.) { entry.push(Row::new("Entry Total").chaos(cost)) }
     if b.entry.is_empty() { entry.push(Row::new("No entry item").dim()) }
     // A floor: what nobody counted is worth nothing here.
     let known: Vec<f64> = b.drops.iter().filter_map(|d| Some(d.chance? * drop_price(cx, d)? * d.qty.unwrap_or(1.))).collect();
@@ -99,11 +99,11 @@ fn card(b: &Boss, cx: &Cx) -> Card {
     };
     Told {
         id: format!("boss:{}", b.id), entry, cost: cost.filter(|_| !b.entry.is_empty()),
-        loot: (!known.is_empty()).then(|| ("Loot per kill (known rates)", known.iter().sum())),
+        loot: (!known.is_empty()).then(|| ("Loot per Kill (Known Rates)", known.iter().sum())),
         drops: b.drops.iter().map(|d| (drop_price(cx, d).unwrap_or(0.), drop_row(cx, d, d.chance.map_or_else(|| d.name.clone(), |c| format!("{} · {}", d.name, percent(c)))))).collect(),
         words: vec![words],
     }.card(b, cx)
-        .actions(b.source.as_ref().map(|s| Action::url("Drop rate source", &s.url)))
+        .actions(b.source.as_ref().map(|s| Action::url("Drop Rate Source", &s.url)))
         .action(Action::url("poedb", format!("https://www.google.com/search?q={}", js::encode_uri_component(&format!("site:poedb.tw/us {}", b.name)))))
 }
 
@@ -120,10 +120,10 @@ fn shortest<'a>(names: impl Iterator<Item = &'a str>, typed: &str) -> Vec<&'a st
 /// `from`: each boss, and its line.
 fn drop_card(id: &str, d: &Drop, price: Row, from: Vec<(String, Row)>, cx: &Cx) -> Card {
     let place = if from.len() == 1 { from[0].0.clone() } else { format!("{} bosses", from.len()) };
-    Card::new(format!("{id}:{}", d.name), "Where it drops", format!("{} drops from {place}", d.name), "Boss drop", "fas fa-gift").tip(Tip::of(&d.name))
+    Card::new(format!("{id}:{}", d.name), "Where It Drops", format!("{} drops from {place}", d.name), "Boss Drop", "fas fa-gift").tip(Tip::of(&d.name))
         .section(Section::rows(vec![price]))
         .actions(from.iter().take(3).map(|f| Action::search(&f.0, &f.0))).actions(open(cx))
-        .section(Section::rows(from.into_iter().map(|f| f.1).collect()).label("Dropped by"))
+        .section(Section::rows(from.into_iter().map(|f| f.1).collect()).label("Dropped By"))
 }
 struct DropsFrom;
 impl Offers for DropsFrom {
@@ -146,7 +146,7 @@ impl Offers for DropsFrom {
                 let (about, end) = if d.rate_from == RateFrom::Estimate { ("~", " (est.)") } else { ("", "") };
                 let copies = d.chance.map(|_| given(d));
                 let label = match copies { None => w.boss.name.clone(), Some(n) => format!("{} · {about}{} a kill{end}", w.boss.name, if n > 1. { js::num(js::fixed(n, 1)) } else { percent(n) }) };
-                (copies.unwrap_or(-1.), (w.boss.name.clone(), Row::new(label).value("Nightmare map")))
+                (copies.unwrap_or(-1.), (w.boss.name.clone(), Row::new(label).value("Nightmare Map")))
             }));
             // Likeliest first.
             from.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -200,12 +200,12 @@ impl Offers for Nightmare {
         let hits: Vec<&Map> = if every || n < LEAST { vec![] } else { MAPS.iter().filter(|m| near(&format!("{} Map", m.name)) || near(m.name) || m.bosses.iter().any(|b| near(b))).collect() };
         if !every && hits.is_empty() { return vec![] }
         let Some(mine) = mine(cx) else { return vec![] };
-        let note = format!("~ is an estimate: no drop rates are published. {} fragments a kill, 80% from the boss's favoured ones, 5% for the unique (3.29 guide). % is copies a kill. Change it or log kills in Boss runs › Nightmare.", js::num(mine.frags.unwrap_or(nightmare::PER_KILL)));
+        let note = format!("~ is an estimate: no drop rates are published. {} fragments a kill, 80% from the boss's favoured ones, 5% for the unique (3.29 guide). % is copies a kill. Change it or log kills in Boss Runs › Nightmare.", js::num(mine.frags.unwrap_or(nightmare::PER_KILL)));
         let vaults = self.0.get(cx, |cx| std::fs::read(cx.root.join("data/league/vaults.json")).ok().and_then(|b| Vaults::read(&b).ok()).unwrap_or_default());
         let all = evaluate(mine, cx);
         // "nightmare of" names every boss: all five say it best.
         let cards = if every || hits.len() > 2 { vec![overview(&all, &vaults, cx)] } else { hits.iter().filter_map(|m| all.iter().find(|w| w.boss.id == m.id)).map(|w| map_card(w, &vaults, cx)).collect() };
-        cards.into_iter().map(|c| c.section(Section::line(&note)).actions(open(cx)).action(Action::url("Rates source", nightmare::SOURCE.1))).collect()
+        cards.into_iter().map(|c| c.section(Section::line(&note)).actions(open(cx)).action(Action::url("Rates Source", nightmare::SOURCE.1))).collect()
     }
 }
 fn overview(all: &[Worth], vaults: &Vaults, cx: &Cx) -> Card {
@@ -217,19 +217,19 @@ fn overview(all: &[Worth], vaults: &Vaults, cx: &Cx) -> Card {
         said.extend(vaults.of(m).map(|v| format!("{} vault", v.short())));
         TableRow { chaos: profit(w), ..TableRow::new(vec![Cell::sub(m.name, Some(said.join(" · "))), cx.rates.price(w.loot).into()]) }
     }).collect();
-    Card::new("nightmare:all", "Bosses", "Nightmare (T17) maps", all.first().map_or("Boss fragments and uniques".into(), |w| format!("Best: {}", map_of(w).name)), DRAGON).tip(Tip::of(MAP))
+    Card::new("nightmare:all", "Bosses", "Nightmare (T17) Maps", all.first().map_or("Boss Fragments and Uniques".into(), |w| format!("Best: {}", map_of(w).name)), DRAGON).tip(Tip::of(MAP))
         .section(Section::rows(vec![Row::new(MAP).chaos(cx.price(MAP)).item(MAP)]))
-        .section(Section::table(Table { price_at: Some(2), ..Table::new(&["Map · favoured drops", "Loot", "Profit"], rows) }).label("Run it as"))
+        .section(Section::table(Table { price_at: Some(2), ..Table::new(&["Map · Favoured Drops", "Loot", "Profit"], rows) }).label("Run It As"))
 }
 fn map_card(w: &Worth, vaults: &Vaults, cx: &Cx) -> Card {
     let (m, profit) = (map_of(w), profit(w));
     let mut summary = vec![
         Row::new(format!("Entry: {MAP}")).chaos(profit.map(|_| w.entry)).item(MAP),
-        Row::new("Loot per kill").chaos(w.loot),
-        Row::new("Profit per map").chaos(profit),
+        Row::new("Loot per Kill").chaos(w.loot),
+        Row::new("Profit per Map").chaos(profit),
     ];
     if let Some(v) = vaults.of(m) {
-        let row = Row::new(format!("Extra: {} (average)", v.name)).action(Action::search("Vault rewards", v.short()));
+        let row = Row::new(format!("Extra: {} (Average)", v.name)).action(Action::search("Vault Rewards", v.short()));
         summary.push(match nightmare::typical(v, &Exact(Searched(cx.prices))) { Some(c) => row.chaos(c), None => row.value("varies").dim() });
     }
     // They are sorted by what they add.
@@ -269,15 +269,15 @@ impl Offers for Bosses2 {
 fn card2(b: &Boss, price: &dyn Fn(&str) -> Option<f64>, cx: &Cx) -> Card {
     let cost = entry_cost(b, price);
     let mut entry = if b.entry_unknown { vec![Row::new("Not known yet").dim()] } else { entry_rows(b, price) };
-    if b.entry.len() > 1 { entry.push(Row::new("Entry total").chaos(cost)) }
+    if b.entry.len() > 1 { entry.push(Row::new("Entry Total").chaos(cost)) }
     let prices: HashMap<&str, f64> = b.drops.iter().filter_map(|d| Some((&*d.name, price(&d.name)?))).collect();
     let known: Vec<f64> = b.drops.iter().filter_map(|d| Some(d.chance? * d.qty.unwrap_or(1.) * prices.get(&*d.name)?)).collect();
     let mut words: Vec<String> = b.fight.iter().map(|f| f.basis()).collect();
     if !known.is_empty() { words.push("Loot is each drop's chance times its price; one without a known chance isn't counted.".into()) }
-    if b.arena_unknown { words.push("Arena unknown: Boss runs can't tell when you fight it, so log kills by hand.".into()) }
+    if b.arena_unknown { words.push("Arena unknown: Boss Runs can't tell when you fight it, so log kills by hand.".into()) }
     Told {
         id: format!("poe2-boss:{}", b.id), entry, cost,
-        loot: (!known.is_empty()).then(|| ("Loot per kill (estimate)", known.iter().sum())),
+        loot: (!known.is_empty()).then(|| ("Loot per Kill (Estimate)", known.iter().sum())),
         drops: b.drops.iter().map(|d| {
             let chaos = prices.get(&*d.name).copied();
             (chaos.unwrap_or(0.), Row::new(b.fight.and_then(|f| f.said(&d.name)).map_or_else(|| d.name.clone(), |p| format!("{} · {p}", d.name))).chaos(chaos).item(&d.name).bulk())
@@ -306,7 +306,7 @@ impl Offers for TopGems {
         all.into_iter().take(TOP).map(|(g, p)| {
             let o = g.from[0];
             let from = match o { Origin::AnyMap => "drops in any map".into(), o => format!("drops from {}{}", o.name(), if o.chance() == boss2::Chance::Unknown { String::new() } else { format!(", {}", o.text()) }) };
-            gem_card(g, p, "Lineage gems, top 5 by price", g.name.into(), from, cx)
+            gem_card(g, p, "Lineage Gems, Top 5 by Price", g.name.into(), from, cx)
         }).collect()
     }
 }
@@ -317,7 +317,7 @@ impl Offers for OneGem {
     fn look_up(&self, typed: &str, cx: &Cx) -> Vec<Card> {
         if !cx.poe2 || letters_of(typed) < LEAST { return vec![] }
         shortest(boss2::gems().iter().map(|g| g.name), typed).into_iter().filter_map(boss2::gem)
-            .map(|g| { let from = if g.from.len() == 1 { g.from[0].name().to_string() } else { format!("{} places", g.from.len()) }; gem_card(g, boss2::price(&cx.prices.book, g.name), "Where it drops", match g.from[0] { Origin::AnyMap => format!("{} drops in any map", g.name), _ => format!("{} drops from {from}", g.name) }, g.from[0].words(), cx) }).collect()
+            .map(|g| { let from = if g.from.len() == 1 { g.from[0].name().to_string() } else { format!("{} places", g.from.len()) }; gem_card(g, boss2::price(&cx.prices.book, g.name), "Where It Drops", match g.from[0] { Origin::AnyMap => format!("{} drops in any map", g.name), _ => format!("{} drops from {from}", g.name) }, g.from[0].words(), cx) }).collect()
     }
 }
 /// `says`: after its price, under its name.
@@ -325,15 +325,15 @@ fn gem_card(g: &Gem, price: Option<f64>, group: &str, name: String, says: String
     let first = g.from[0];
     let mut rows = vec![];
     for o in &g.from {
-        rows.push(match o { Origin::AnyMap => Row::new("Any map"), o => Row::new(o.full()) }.value(if o.chance() == boss2::Chance::Unknown { "chance not known".into() } else { o.text() }));
+        rows.push(match o { Origin::AnyMap => Row::new("Any Map"), o => Row::new(o.full()) }.value(if o.chance() == boss2::Chance::Unknown { "chance not known".into() } else { o.text() }));
         if let Origin::Boss(f, _) = o { rows.extend(f.entry.iter().flatten().map(|e| Row::new(format!("Entry: {} × {}", js::num(e.qty), e.name)).chaos(boss2::price(&cx.prices.book, &e.name).map(|p| p * e.qty)).item(&e.name))) }
     }
     let mut seen = HashSet::new();
     let raises: Vec<String> = g.from.iter().flat_map(|o| o.raises()).filter(|m| seen.insert(&m.text)).map(|m| format!("{}: {}", m.name, m.text)).collect();
     Card::new(format!("lineage:{}", g.name), group, name, match price { Some(p) => format!("{} · {says}", cx.rates.price(p)), None => format!("Lineage gem · {says}") }, "fas fa-gem").tip(Tip::of(g.name))
         .section(Section::rows(vec![Row::new(g.name).chaos(price).item(g.name).bulk()]))
-        .section(Section::rows(rows).label("Drops from")).sections((!raises.is_empty()).then(|| Section::text(raises).label(RAISES)))
+        .section(Section::rows(rows).label("Drops From")).sections((!raises.is_empty()).then(|| Section::text(raises).label(RAISES)))
         .sections((first != Origin::AnyMap).then(|| Section::line(first.hover(g.name).1)))
-        .actions((cx.on)(KIND).then(|| Action::open("All lineage gems, in Boss runs", KIND, "gems")))
+        .actions((cx.on)(KIND).then(|| Action::open("All Lineage Gems, in Boss Runs", KIND, "gems")))
         .actions(g.from.iter().filter_map(|o| if let Origin::Boss(f, _) = o { Some(Action::search(&f.name, &f.name)) } else { None }))
 }

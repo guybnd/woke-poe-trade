@@ -294,7 +294,7 @@ fn the_first_read_says_where_it_stands() {
     let none = at(json!({ "readAt": now - 60_000, "nextSyncAt": now + 14 * 60_000, "excluded": ["nonunique"] }));
     assert_eq!(none.start(Some(true)), Start::Nothing);
     let words = said(&none, Some(true));
-    for has in ["public", "a while to be listed", "Rare and magic gear", "in 14 min"] { assert!(words.contains(has), "{has}: {words}") }
+    for has in ["public", "a while to be listed", "Rare and Magic Gear", "in 14 min"] { assert!(words.contains(has), "{has}: {words}") }
     // Known only while the app runs: after a start the site's own count tells what is missing.
     let item = json!({ "id": "1", "typeLine": "Divine Orb", "frameType": 5, "category": "currency", "stack": 1, "tab": "a" });
     let some = at(json!({ "readAt": now, "listed": 31, "readOnce": [], "items": [item] }));

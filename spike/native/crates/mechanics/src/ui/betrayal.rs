@@ -62,7 +62,7 @@ impl MechanicsWindow {
         let (p, set) = (self.now.prefs.clone(), art(self.now.poe2));
         let at = |m: &str| p.at.get(m).copied();
         let goals = goals(&p.stars);
-        let board = woke_ui::widgets::button("board").reach().child(icon('\u{f00a}', XS)).child(if self.board { "Hide board" } else { "Full board" }).on_click(cx.listener(|this, _, _, cx| { this.board = !this.board; cx.notify() }));
+        let board = woke_ui::widgets::button("board").reach().child(icon('\u{f00a}', XS)).child(if self.board { "Hide Board" } else { "Full Board" }).on_click(cx.listener(|this, _, _, cx| { this.board = !this.board; cx.notify() }));
         let mut out: Vec<AnyElement> = vec![
             div().flex().flex_none().px(PAD).pt(px(8.)).pb(px(4.)).child(board).into_any_element(),
             group("Goals", set).child(div().relative().ml(px(-3.)).text_color(FAINT).child("(starred slots)")).into_any_element(),
@@ -82,7 +82,7 @@ impl MechanicsWindow {
         let me = cx.entity().downgrade();
         let pick = on(move |m: SharedString, _, cx| { let _ = me.update(cx, |this, cx| { this.met = m; cx.notify() }); });
         let ink = match what { Advice::Move => ACCENT, Advice::Keep => UP, Advice::Any => DIM };
-        out.push(group("When you meet", set).into_any_element());
+        out.push(group("When You Meet", set).into_any_element());
         out.push(div().flex().flex_none().flex_col().items_start().gap(px(5.)).px(PAD).pt(px(4.)).pb(px(8.)).body(SM)
             .child(choose("met", &self.met, members().map(|m| (m.into(), m.into())).collect(), &self.at.popups, pick).w(wide(130.)))
             .when(!says.is_empty(), |d| d.child(div().placed("advice").text_color(ink).child(says)))
@@ -115,7 +115,7 @@ impl MechanicsWindow {
         let along = (most.x >= px(1.)).then(|| div().absolute().bottom_0().h(px(6.)).left(part(-by.x)).w(part(wide_now)).rounded(px(2.)).bg(PANEL_3));
         div().flex().flex_col().size_full().min_h_0()
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).border_b_1().border_color(LINE)
-                .child(div().flex_1().min_w_0().truncate().label(MD).text_color(GOLD_HI).child("Syndicate board"))
+                .child(div().flex_1().min_w_0().truncate().label(MD).text_color(GOLD_HI).child("Syndicate Board"))
                 .child(info("board-help", "Green: top 10% by value now\n[[Click]] a slot to star it")).child(search(&self.query, 180., w, cx))
                 .child(icon_button("board-shut", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| { this.board = false; cx.notify() }))))
             .child(div().relative().flex().flex_1().min_h_0()

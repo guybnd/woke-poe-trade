@@ -42,9 +42,9 @@ pub fn rank_pick(id: impl Into<SharedString>, popups: &Entity<Popups>, name: &st
                         .on_click(move |_, w, cx| { cx.stop_propagation(); inner.update(cx, |p, cx| p.close(cx)); if to != Some(rank) { pick(to, w, cx) } })
                 };
                 div().w(px(230.)).pb(px(3.)).bg(vertical(c(0x1c1711), c(0x120e0a))).border_1().border_color(FRAME).rounded(px(2.)).shadow(vec![shadow(0., 8., 22., 0., ca(0, 0.7), false)])
-                    .child(div().flex().items_center().gap(px(5.)).label(MD).text_color(GOLD).px(px(10.)).py(px(4.)).mb(px(3.)).border_b_1().border_color(LINE).child(icon('\u{f3ed}', XS).opacity(0.8)).child("Base rank"))
+                    .child(div().flex().items_center().gap(px(5.)).label(MD).text_color(GOLD).px(px(10.)).py(px(4.)).mb(px(3.)).border_b_1().border_color(LINE).child(icon('\u{f3ed}', XS).opacity(0.8)).child("Base Rank"))
                     .children(RANKS.iter().enumerate().map(|(i, k)| line(i, rank_sign(*k), rank_ink(&mult, *k), rank_text(*k), k.label(), Some(points_text(pts(mult[*k]))), *k == rank, Some(*k))))
-                    .when_some(was, |d, was| d.child(div().h(px(1.)).mx(px(6.)).my(px(3.)).bg(LINE)).child(line(9, '\u{f0e2}', DIM, rank_text(was), "Filter's rank", None, false, None)))
+                    .when_some(was, |d, was| d.child(div().h(px(1.)).mx(px(6.)).my(px(3.)).bg(LINE)).child(line(9, '\u{f0e2}', DIM, rank_text(was), "Filter's Rank", None, false, None)))
                     .into_any_element()
             }));
         }).into_any_element()

@@ -271,7 +271,7 @@ fn a_saved_number_stays_as_it_was_set() {
     o.with(|s, at, w, set| {
         s.press_tile(at, "Drops");
         s.type_min(at, "Drops", Some(500.));
-        s.press_tile(at, "Div cards");
+        s.press_tile(at, "Div Cards");
         s.save_farm(at, w, set, "Rich", 5);
     });
     let id = o.facts().farms.last().unwrap().id.clone();
@@ -279,7 +279,7 @@ fn a_saved_number_stays_as_it_was_set() {
     assert!(o.facts().farms.iter().any(|f| f.id == id && f.on), "remembered for the next map");
     let f = o.facts();
     let tile = |l: &str| f.tiles.iter().find(|t| t.label == l).unwrap();
-    assert_eq!((tile("Drops").min, tile("Div cards").on), (Some(500.), false));
+    assert_eq!((tile("Drops").min, tile("Div Cards").on), (Some(500.), false));
     // Any is the map as it was made.
     let mut plain = Open::copied(&ONE, "items/map-rare-t16-330.txt", MapMods::default());
     o.farm("goal-any");

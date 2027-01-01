@@ -15,7 +15,7 @@ use woke_loot::weights::BaseRow;
 use woke_loot::weights::score::{Corrupt, Item, look_in_game, look_of};
 use woke_ui::widgets::tip;
 
-const RANKS: [(Wk, &str); 7] = [(X1, "Exotic top"), (X2, "Exotic"), (R1, "Rank 1"), (R2, "Rank 2"), (R3, "Rank 3"), (R0, "No rank"), (Rj, "Don’t care")];
+const RANKS: [(Wk, &str); 7] = [(X1, "Exotic Top"), (X2, "Exotic"), (R1, "Rank 1"), (R2, "Rank 2"), (R3, "Rank 3"), (R0, "No Rank"), (Rj, "Don’t care")];
 const STEPS: [&str; 4] = ["Small", "Normal", "Big, sound", "Beam"];
 const COL: f32 = 100.;
 /// One mark on a plain drop.
@@ -61,14 +61,14 @@ pub(super) fn legend(p: &PageCx, bases: &Bases, cx: &App) -> AnyElement {
     let line = |name: &'static str, cells: Vec<AnyElement>| div().flex().items_center().gap(px(8.)).child(div().flex_none().w(px(112.)).truncate().text_color(DIM).child(name)).children(cells);
     let mut out = vec![];
     let Some((sample, _)) = [R2, R1, R3, R0].into_iter().find_map(base) else { return div().flex().flex_col().children(order).into_any_element() };
-    out.push(head('\u{f3ed}', "Base rank", RANKS.iter().map(|r| r.1).collect()));
+    out.push(head('\u{f3ed}', "Base Rank", RANKS.iter().map(|r| r.1).collect()));
     for (rarity, name) in [(Wr, "Rare"), (Wm, "Magic"), (Wn, "White")] {
         out.push(line(name, RANKS.iter().map(|(k, what)| base(*k).map_or_else(none, |(b, lent)| cell(format!("rank-{name}-{what}"), b, &|it| it.rarity = rarity, 2, lent.then(|| format!("{what}: no {} has this rank, so another class", class.map_or("base", |c| c.as_str())))))).collect()));
     }
-    out.push(head('\u{f012}', "Score step", STEPS.to_vec()));
+    out.push(head('\u{f012}', "Score Step", STEPS.to_vec()));
     out.push(line("Rank 2", (1..=4).map(|s| cell(format!("step-{s}"), sample, &|_| (), s, None)).collect()));
-    if let Some((top, _)) = base(X1) { out.push(line("Exotic top", (1..=4).map(|s| cell(format!("top-{s}"), top, &|_| (), s, None)).collect())) }
-    out.push(head('\u{f5fd}', "Drop tier", vec!["T1", "T2", "T3", "T4", "T5"]));
+    if let Some((top, _)) = base(X1) { out.push(line("Exotic Top", (1..=4).map(|s| cell(format!("top-{s}"), top, &|_| (), s, None)).collect())) }
+    out.push(head('\u{f5fd}', "Drop Tier", vec!["T1", "T2", "T3", "T4", "T5"]));
     out.push(line("Rank 2", (1..=5).map(|t| cell(format!("tier-{t}"), sample, &|it| it.tier = t, 2, None)).collect()));
     out.push(head('\u{f005}', "Marks", vec![STEPS[2]]));
     for k in look.border.iter().chain(&look.bg).chain(&look.text).copied().filter(|k| look_in_game(&c_, *k) && mark(*k, &mut Item::plain(sample))) {

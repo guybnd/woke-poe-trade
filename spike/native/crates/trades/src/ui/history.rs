@@ -22,6 +22,6 @@ pub fn history(s: &Shown, most: usize, more: On<()>, popups: &Entity<Popups>, te
     let (open, now, all) = (s.history_open, now_ms(), s.older.len());
     let fold = { let tell = tell.clone(); line("history").folds(open).child(div().w(px(10.)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS))).child("History").child(div().num(SM).text_color(FAINT).child(all.to_string())).on_click(move |_, _, _| tell(Do::HistoryOpen(!open))) };
     let rows = s.older.iter().take(if open { most } else { 0 }).map(|o| offer(o, Look { now, game: s.game, first: false, popups }, tell));
-    let rest = (open && all > most).then(|| line("older").border_t_1().border_color(LINE).child(format!("Show older ({} more)", all - most)).on_click(move |_, w, cx| more((), w, cx)));
+    let rest = (open && all > most).then(|| line("older").border_t_1().border_color(LINE).child(format!("Show Older ({} more)", all - most)).on_click(move |_, w, cx| more((), w, cx)));
     Some(div().flex().flex_none().flex_col().border_t_1().border_color(LINE).child(fold).children(rows).children(rest))
 }

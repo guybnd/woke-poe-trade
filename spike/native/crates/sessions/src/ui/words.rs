@@ -90,7 +90,7 @@ impl Money {
 
 // ---- a session ----
 
-pub fn night_title(n: &Night, live: bool) -> String { if live { "This session".into() } else { format!("Session of {}", date(n.started_at)) } }
+pub fn night_title(n: &Night, live: bool) -> String { if live { "This Session".into() } else { format!("Session of {}", date(n.started_at)) } }
 /// The card's tier: small letters in the middle of a line.
 fn tier(rules: &Rules, m: &NightMap) -> String { rules.tier_text(m.level.max(0) as u32, &m.name).replacen("Level", "level", 1) }
 pub fn part(rules: &Rules, n: &Night, p: &Part) -> String {
@@ -137,7 +137,7 @@ pub fn read(r: &Income, money: Money) -> String {
 }
 /// The faint part of a read's line.
 pub fn read_line(r: &Income, money: Money) -> String {
-    let mut out = r.sales.map_or("Stash read".to_string(), |s| format!("{} sold", s.0));
+    let mut out = r.sales.map_or("Stash Read".to_string(), |s| format!("{} sold", s.0));
     if r.maps > 0 { out += &format!(" · {}", maps(r.maps)) }
     if r.purchase { out += " · purchase"; if r.spent != 0. { out += &format!(" ({} spent)", money.row(r.spent, r.rate)) } }
     else if let Some(h) = r.per_hour { out += &format!(" · {}/h", money.row(h, r.rate)) }
@@ -152,7 +152,7 @@ pub fn sure(run: Option<&Run>) -> (String, String) {
     let Some(r) = run else { return ("Unknown".into(), String::new()) };
     let checked = checked(r).unwrap_or_default();
     match r.matched {
-        Some(Match::Screen) => ("From screen".into(), "Read from the game's mod list while you were in this map".into()),
+        Some(Match::Screen) => ("From Screen".into(), "Read from the game's mod list while you were in this map".into()),
         Some(Match::Exact) => ("Exact".into(), checked),
         _ if r.by_tier => ("likely".into(), checked),
         Some(Match::Likely) => (match r.candidates { Some(n) if n > 1 => format!("Likely, 1 of {n}"), _ => "Likely".into() }, checked),

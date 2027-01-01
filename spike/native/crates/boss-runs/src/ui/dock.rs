@@ -29,11 +29,11 @@ impl BossRunsIcon {
 impl Tool for BossRunsIcon {
     fn id(&self) -> Id { ID }
     fn look(&self, w: &World) -> Look {
-        let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Boss runs", false) };
+        let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Boss Runs", false) };
         let kills = match &s.here[..] { [one] => one.worth.kills, _ => 0 };
         Look {
-            badge: (kills > 0).then(|| kills.to_string()), wm_id: Some(w.window(KIND)), card_width: 352., menu: vec![Choice::new("Log a kill", "fas fa-plus", "log")],
-            ..Look::of(w.facts, ID, "Boss runs", !s.here.is_empty())
+            badge: (kills > 0).then(|| kills.to_string()), wm_id: Some(w.window(KIND)), card_width: 352., menu: vec![Choice::new("Log a Kill", "fas fa-plus", "log")],
+            ..Look::of(w.facts, ID, "Boss Runs", !s.here.is_empty())
         }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
@@ -55,7 +55,7 @@ fn boss(s: &State, b: &Weighed, popups: &Entity<Popups>) -> impl IntoElement + u
     let line = |label: &'static str| div().flex().justify_between().child(div().text_color(DIM).child(label));
     let drops = dearest(&w.drops, DROPS).into_iter().map(|d| {
         let named = Named::new(SharedString::from(d.name.clone())).kind(s.shop.as_ref().and_then(|p| p.kind(&d.name)).map(|k| k.to_string())).variant(d.variant.clone());
-        let hidden = (d.price.mode == Some(Mode::Unid)).then(|| d.price.listings.map_or("Depends on the hidden roll. Open Boss runs to check unidentified copies on trade.".into(), |n| format!("Unidentified: middle of the cheapest 10 of {} instant buyouts on trade.", woke_net::js::num(n))));
+        let hidden = (d.price.mode == Some(Mode::Unid)).then(|| d.price.listings.map_or("Depends on the hidden roll. Open Boss Runs to check unidentified copies on trade.".into(), |n| format!("Unidentified: middle of the cheapest 10 of {} instant buyouts on trade.", woke_net::js::num(n))));
         div().flex().items_center().gap(px(6.))
             .child(names(div().placed(SharedString::from(format!("here-{}", d.name))), named, popups, Vec::new).flex_1().min_w_0().truncate().child(d.name.clone()))
             .child(div().flex_none().w(px(46.)).text_right().text_color(if d.chance.is_none() { FAINT } else { DIM }).child(d.chance.map_or("?".into(), words::percent)))
@@ -71,8 +71,8 @@ fn boss(s: &State, b: &Weighed, popups: &Entity<Popups>) -> impl IntoElement + u
             let missing = !w.entry_missing.is_empty();
             let entry = if missing { div().placed("no-entry").text_color(FAINT).child(window_price("\u{2014}", MD.into(), money.poe2)).tooltip(tip(format!("No poe.ninja price yet for {}", w.entry_missing.join(", ")))) } else { money.show("entry", Some(-w.entry), MD) };
             x.child(line("Entry").mt(px(4.)).child(entry.when(!missing, |d| d.text_color(DOWN))))
-                .child(line("Your average drop").child(money.show("average", w.my_loot, MD)))
-                .when(w.ready, |x| x.child(line("Per run").child(money.show("per-run", Some(w.profit), MD).text_color(sign_of(w.profit)))))
+                .child(line("Your Average Drop").child(money.show("average", w.my_loot, MD)))
+                .when(w.ready, |x| x.child(line("Per Run").child(money.show("per-run", Some(w.profit), MD).text_color(sign_of(w.profit)))))
                 .child(div().text_size(XS).text_color(DIM).child(format!("{} kill{} logged", w.kills, if w.kills == 1 { "" } else { "s" })))
         })
 }

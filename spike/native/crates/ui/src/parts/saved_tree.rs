@@ -181,16 +181,16 @@ pub fn folder_menu<H: Host>(path: &str, extra: Vec<Entry>, remove: Option<Entry>
         item(words, on(move |(), w: &mut Window, cx: &mut App| { let _ = me.update(cx, |h, cx| act(h, w, cx, |t, l| f(t, l, &path))); })).sign(sign)
     };
     let mut out: Vec<Entry> = vec![
-        line("New folder inside", '\u{f65e}', |t, l, p| t.new_folder(l, p)).into(),
+        line("New Folder Inside", '\u{f65e}', |t, l, p| t.new_folder(l, p)).into(),
         line("Rename", '\u{f246}', |t, l, p| t.edit(l, At::Folder(p.into()), Kind::Rename)).keys("F2").off(locked).into(),
         line("Move", '\u{f07c}', |t, l, p| t.edit(l, At::Folder(p.into()), Kind::Move)).off(locked).into(),
     ];
     out.extend(extra);
     out.extend([
         Entry::Line,
-        line("Sort this folder A to Z", '\u{f15d}', |t, l, p| t.sort(l, p)).into(),
-        line("Fold all folders", '\u{f422}', |t, l, _| t.close_all(l)).into(),
-        line("Open all folders", '\u{f424}', |t, l, _| t.open_all(l)).into(),
+        line("Sort This Folder A to Z", '\u{f15d}', |t, l, p| t.sort(l, p)).into(),
+        line("Fold All Folders", '\u{f422}', |t, l, _| t.close_all(l)).into(),
+        line("Open All Folders", '\u{f424}', |t, l, _| t.open_all(l)).into(),
     ]);
     if let Some(r) = remove { out.extend([Entry::Line, r]) }
     out

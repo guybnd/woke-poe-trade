@@ -132,11 +132,11 @@ impl Panel {
         let row = |first: AnyElement, cells: Vec<AnyElement>, apart: bool| div().flex().items_center().when(apart, |d| d.border_t_1().border_color(LINE).pt(px(2.))).min_h(px(17.))
             .child(div().flex_none().w(relative(0.34)).pr(px(2.)).overflow_hidden().whitespace_nowrap().child(first))
             .children(cells.into_iter().map(|e| div().flex_none().w(relative(0.66 / n)).overflow_hidden().whitespace_nowrap().flex().justify_center().child(e)));
-        let about = format!("{}Fragments a kill and your kill log: Boss runs \u{203a} Nightmare", if f.estimated { format!("~ is an estimate: no drop rates are published.\n{} fragments a kill. % is copies a kill.\nThe unique's 5% is from a 3.29 guide.\n", js::num(f.per_kill)) } else { String::new() });
+        let about = format!("{}Fragments a kill and your kill log: Boss Runs \u{203a} Nightmare", if f.estimated { format!("~ is an estimate: no drop rates are published.\n{} fragments a kill. % is copies a kill.\nThe unique's 5% is from a 3.29 guide.\n", js::num(f.per_kill)) } else { String::new() });
         let words = |s: &'static str| div().text_color(DIM).child(s).into_any_element();
         let price = |p: Option<f64>| price_text(&chaos(rates, p), 11., false);
         let mut out = div().mt(px(3.)).flex().flex_col().num(XS)
-            .child(row(div().text_color(FAINT).child("Fragment \u{b7} price").into_any_element(), f.columns.iter().enumerate().map(|(i, m)| div().placed(("map", i)).label(XS).text_color(GOLD).tooltip(tip(m.name)).child(m.short).into_any_element()).collect(), false));
+            .child(row(div().text_color(FAINT).child("Fragment \u{b7} Price").into_any_element(), f.columns.iter().enumerate().map(|(i, m)| div().placed(("map", i)).label(XS).text_color(GOLD).tooltip(tip(m.name)).child(m.short).into_any_element()).collect(), false));
         for x in &f.fragments {
             out = out.child(row(
                 div().flex().items_center().gap(px(4.)).child(self.orb(&format!("{} Fragment", x.short), 16.)).child(x.short).child(price(x.price).text_color(DIM)).into_any_element(),

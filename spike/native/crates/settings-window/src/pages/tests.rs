@@ -31,7 +31,13 @@ pub fn diff(a: &Value, b: &Value, at: &str, out: &mut Map<String, Value>) {
     for (k, x, y) in steps { diff(x, y, &if at.is_empty() { k } else { format!("{at}.{k}") }, out) }
 }
 /// Numbers alike, and what isn't there is null.
-fn alike(a: &Value, b: &Value) -> bool { let mut d = Map::new(); diff(a, b, "x", &mut d); d.is_empty() }
+/// The search's groups are kept by their names, which have the game's capitals now; the old ones are still read.
+fn alike(a: &Value, b: &Value) -> bool {
+    let low = |v: &Value| serde_json::from_str::<Value>(&v.to_string().to_lowercase()).unwrap();
+    let mut d = Map::new();
+    diff(&low(a), &low(b), "x", &mut d);
+    d.is_empty()
+}
 
 struct Try<'a> { settings: &'a Value, looks: &'a Value, facts: &'a Value, tool: Option<i64>, poe2: bool }
 impl Try<'_> {

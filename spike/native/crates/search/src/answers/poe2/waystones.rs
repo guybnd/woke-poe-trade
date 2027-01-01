@@ -30,7 +30,7 @@ impl Waystone {
     fn gives_text(&self) -> String { self.rewards.iter().map(|(k, v)| format!("{}% more {}", num(*v), word(k))).collect::<Vec<_>>().join(", ") }
 }
 impl Tablet { fn is_on(&self, tablet: &str) -> bool { self.tablets.iter().flatten().any(|t| t == tablet) } }
-fn word(reward: &str) -> &str { match reward { "rarity" => "Item Rarity", "pack" => "Pack Size", "waystones" => "Waystones found", "magicRare" => "Monster Rarity", "effect" => "Monster Effectiveness", r => r } }
+fn word(reward: &str) -> &str { match reward { "rarity" => "Item Rarity", "pack" => "Pack Size", "waystones" => "Waystones Found", "magicRare" => "Monster Rarity", "effect" => "Monster Effectiveness", r => r } }
 fn side(kind: &str) -> &'static str { if kind == "P" { "Prefix" } else { "Suffix" } }
 /// "5–9 / 11–15".
 fn rolls(r: &[Roll]) -> String { r.iter().map(|[a, b]| if a == b { num(*a) } else { format!("{}–{}", num(*a), num(*b)) }).collect::<Vec<_>>().join(" / ") }
@@ -50,7 +50,7 @@ impl Mine {
     fn remnants(&self) -> Ratings { self.poe2.as_ref().map(|p| p.expedition.ratings.clone()).unwrap_or_default() }
 }
 fn card(cx: &Cx, id: String, name: impl Into<String>, sub: impl Into<String>, icon: &str, source: &str) -> Card {
-    Card::new(id, "Atlas", name, sub, icon).actions((cx.on)(MAP_MODS).then(|| Action::tool("Open Map mods", MAP_MODS))).action(Action::url("Source: poe2db", source))
+    Card::new(id, "Atlas", name, sub, icon).actions((cx.on)(MAP_MODS).then(|| Action::tool("Open Map Mods", MAP_MODS))).action(Action::url("Source: poe2db", source))
 }
 
 pub fn look_up(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
@@ -72,7 +72,7 @@ fn mods(all: &Mods, q: &str, cx: &Cx) -> Vec<Card> {
         let says = |m: &Tablet| letters_of(&rest) < 3 || m.name.to_lowercase().contains(&rest) || m.lines.iter().any(|l| l.to_lowercase().contains(&rest));
         let mut list: Vec<&Tablet> = all.tablet.iter().filter(|m| kind.is_none_or(|k| m.tablets.is_none() || m.is_on(k)) && says(m)).collect();
         list.sort_by_key(|m| m.tablets.is_none());
-        let name = kind.map_or("Precursor tablet mods".into(), |k| format!("{k} Tablet mods"));
+        let name = kind.map_or("Precursor Tablet Mods".into(), |k| format!("{k} Tablet Mods"));
         let id = format!("poe2-tablet:{}:{rest}", kind.map_or("all", |k| k));
         return if list.is_empty() { vec![] } else { vec![tablets(cx, &mine, id, name, &list, kind.map(|k| &**k))] };
     }
@@ -85,22 +85,22 @@ fn mods(all: &Mods, q: &str, cx: &Cx) -> Vec<Card> {
     if waystone && asked && re!(r"\bmore\b|\bbest\b|\bfor\b").is_match(q) && let Some(r) = reward() { return by_reward(all, r, &mine, cx).into_iter().collect() }
     if waystone && re!(r"\bdanger(?:ous)?\b|\bpresets?\b|\bweaknesses\b|\bdeadly\b|\bbad\b|\bavoid\b").is_match(q) { return vec![dangers(&mine, cx)] }
     let of = |source: &str| all.waystone.iter().filter(|m| m.source == source).collect::<Vec<_>>();
-    if waystone && asked && re!(r"\bdesecrated\b|\babyss").is_match(q) { return vec![waystones(cx, &mine, "poe2-waystone:desecrated".into(), "Desecrated waystone mods".into(), &of("desecrated"))] }
+    if waystone && asked && re!(r"\bdesecrated\b|\babyss").is_match(q) { return vec![waystones(cx, &mine, "poe2-waystone:desecrated".into(), "Desecrated Waystone Mods".into(), &of("desecrated"))] }
     let name = of_mods.replace(q, "");
     let mut out: Vec<Card> = all.tablet.iter().filter(|m| !m.name.is_empty() && (m.name.to_lowercase() == q || (asked && rank(&m.name, name.trim()) == Some(0)))).take(3)
-        .map(|m| tablets(cx, &mine, format!("poe2-tablet-name:{}:{}", m.name, m.lines[0]), format!("Tablet mod: {}", m.name), &[m], None)).collect();
+        .map(|m| tablets(cx, &mine, format!("poe2-tablet-name:{}:{}", m.name, m.lines[0]), format!("Tablet Mod: {}", m.name), &[m], None)).collect();
     // By what it says only with "waystone" or "mod", or plain searches would fill with them.
     if !waystone && !asked { return out }
     let rest = one(&of_mods.replace(&of_waystones.replace(q, " "), " "));
     if letters_of(&rest) < 3 {
-        if waystone && asked { out.push(waystones(cx, &mine, "poe2-waystone:all".into(), "Waystone mods".into(), &of("waystone"))) }
+        if waystone && asked { out.push(waystones(cx, &mine, "poe2-waystone:all".into(), "Waystone Mods".into(), &of("waystone"))) }
         return out;
     }
     let hits: Vec<&Waystone> = all.waystone.iter().filter(|m| m.lines.iter().any(|l| l.to_lowercase().contains(&rest))).collect();
     if !hits.is_empty() { out.push(waystones(cx, &mine, format!("poe2-waystone:text:{rest}"), format!("Waystone mods with \"{rest}\""), &hits)) }
     out
 }
-fn rated(r: Option<Rating>, tab: &str) -> String { r.map_or_else(|| format!("Not rated yet: rate it in Map mods, {tab} tab"), |r| format!("Your rating: {}", r.title())) }
+fn rated(r: Option<Rating>, tab: &str) -> String { r.map_or_else(|| format!("Not rated yet: rate it in Map Mods, {tab} tab"), |r| format!("Your rating: {}", r.title())) }
 fn waystones(cx: &Cx, mine: &Mine, id: String, name: String, list: &[&Waystone]) -> Card {
     let sub = if let [m] = list { Some(m.gives_text()).filter(|t| !t.is_empty()).unwrap_or(m.lines[0].clone()) } else { format!("{} mods", list.len()) };
     card(cx, id, name, sub, "fas fa-map", WAYSTONES).sections(list.iter().take(MOST).map(|m| {
@@ -116,7 +116,7 @@ fn tablets(cx: &Cx, mine: &Mine, id: String, name: String, list: &[&Tablet], kin
     let c = card(cx, id, name, sub, "fas fa-map", &format!("https://poe2db.tw/us/{}_Tablet", kind.unwrap_or("Breach"))).sections(list.iter().take(MOST).map(|m| {
         let mut text = m.lines.clone();
         if !m.rolls.is_empty() { text.push(format!("Rolls {}", rolls(&m.rolls))) }
-        text.push(m.tablets.as_ref().map_or("Every tablet type".into(), |t| format!("{} Tablet only", t.join(", "))));
+        text.push(m.tablets.as_ref().map_or("Every Tablet Type".into(), |t| format!("{} Tablet only", t.join(", "))));
         text.push(rated(mine.tablet(&m.lines[0]), "Tablets"));
         Section::text(text).label(if m.name.is_empty() { side(&m.kind).into() } else { format!("{} · {}", m.name, side(&m.kind)) })
     }));
@@ -127,37 +127,37 @@ fn by_reward(all: &Mods, reward: &str, mine: &Mine, cx: &Cx) -> Option<Card> {
     list.sort_by(|a, b| b.gives(reward).total_cmp(&a.gives(reward)).then_with(|| locale_cmp(&a.lines[0], &b.lines[0])));
     let (best, of) = (list.first()?.gives(reward), format!("More {}", word(reward)));
     let rows = list.iter().take(MOST).map(|m| TableRow::new(vec![Cell::sub(m.lines.join(", "), Some(m.gives_text())), format!("+{}%", num(m.gives(reward))).into(), mine.waystone(&m.lines[0]).unwrap_or(Rating::Ok).word().into()])).collect();
-    Some(card(cx, format!("poe2-waystone-reward:{reward}"), format!("Waystone mods with more {}", word(reward)), format!("{} mods, best +{}%", list.len(), num(best)), "fas fa-map", WAYSTONES)
+    Some(card(cx, format!("poe2-waystone-reward:{reward}"), format!("Waystone Mods with More {}", word(reward)), format!("{} mods, best +{}%", list.len(), num(best)), "fas fa-map", WAYSTONES)
         .section(Section::table(Table::new(&["Mod", &of, "Yours"], rows))).section(Section::line("Every waystone mod adds a reward. Skip your Bad mods and you lose theirs.")))
 }
 
 /// What a build can't or shouldn't run: a name, whom it hurts, and the mods.
 const DANGERS: [(&str, &str, &[&str]); 15] = [
-    ("Less recovery", "Life and Energy Shield recovery is cut: leech, regen and recoup builds", &["Players have #% less Recovery Rate of Life and Energy Shield"]),
-    ("Max res down", "Lower maximum resistances: every build takes more elemental damage", &["#% maximum Player Resistances"]),
-    ("No damage windows", "You deal no damage for part of every few seconds: slow or channelled builds", &["Players and their Minions deal no damage for # out of every # seconds"]),
-    ("Skill spam", "Each skill used recently slows you: builds that cast or attack a lot", &["Players have #% less Movement and Skill Speed for each time they've used a Skill Recently"]),
+    ("Less Recovery", "Life and Energy Shield recovery is cut: leech, regen and recoup builds", &["Players have #% less Recovery Rate of Life and Energy Shield"]),
+    ("Max Res Down", "Lower maximum resistances: every build takes more elemental damage", &["#% maximum Player Resistances"]),
+    ("No Damage Windows", "You deal no damage for part of every few seconds: slow or channelled builds", &["Players and their Minions deal no damage for # out of every # seconds"]),
+    ("Skill Spam", "Each skill used recently slows you: builds that cast or attack a lot", &["Players have #% less Movement and Skill Speed for each time they've used a Skill Recently"]),
     ("Cursed", "Enfeeble, Temporal Chains or Elemental Weakness on you", &["Players are periodically Cursed with Enfeeble", "Players are periodically Cursed with Temporal Chains", "Players are periodically Cursed with Elemental Weakness"]),
-    ("Less cooldown", "Slower cooldowns: builds on cooldown skills", &["Players have #% less Cooldown Recovery Rate"]),
-    ("Fewer flask charges", "Flask-reliant builds", &["Players gain #% reduced Flask Charges"]),
-    ("Crit builds", "Monsters take less extra damage from critical hits", &["Monsters take #% reduced Extra Damage from Critical Hits"]),
-    ("Curse builds", "Your curses are weaker on monsters", &["#% less effect of Curses on Monsters"]),
-    ("Elemental penetration", "Monster hits ignore part of your elemental resistances", &["Monster Damage Penetrates #% Elemental Resistances"]),
-    ("Extra chaos", "Monsters add chaos damage: low chaos resistance or Chaos Inoculation", &["Monsters deal #% of Damage as Extra Chaos"]),
-    ("Armour break", "Monsters break your armour: armour builds", &["Monsters Break Armour equal to #% of Physical Damage dealt"]),
-    ("Monster accuracy", "Monsters hit more often: evasion builds", &["Monsters have #% increased Accuracy Rating"]),
-    ("Bad ground", "Ignited, chilled, shocked or mana siphoning ground", &["Area has patches of Ignited Ground", "Area has patches of Chilled Ground", "Area has patches of Shocked Ground", "Area has patches of Mana Siphoning Ground"]),
+    ("Less Cooldown", "Slower cooldowns: builds on cooldown skills", &["Players have #% less Cooldown Recovery Rate"]),
+    ("Fewer Flask Charges", "Flask-reliant builds", &["Players gain #% reduced Flask Charges"]),
+    ("Crit Builds", "Monsters take less extra damage from critical hits", &["Monsters take #% reduced Extra Damage from Critical Hits"]),
+    ("Curse Builds", "Your curses are weaker on monsters", &["#% less effect of Curses on Monsters"]),
+    ("Elemental Penetration", "Monster hits ignore part of your elemental resistances", &["Monster Damage Penetrates #% Elemental Resistances"]),
+    ("Extra Chaos", "Monsters add chaos damage: low chaos resistance or Chaos Inoculation", &["Monsters deal #% of Damage as Extra Chaos"]),
+    ("Armour Break", "Monsters break your armour: armour builds", &["Monsters Break Armour equal to #% of Physical Damage dealt"]),
+    ("Monster Accuracy", "Monsters hit more often: evasion builds", &["Monsters have #% increased Accuracy Rating"]),
+    ("Bad Ground", "Ignited, chilled, shocked or mana siphoning ground", &["Area has patches of Ignited Ground", "Area has patches of Chilled Ground", "Area has patches of Shocked Ground", "Area has patches of Mana Siphoning Ground"]),
     ("Marked for Death", "Killing a rare or unique marks you for death", &["Players are Marked for Death for # seconds"]),
 ];
 fn dangers(mine: &Mine, cx: &Cx) -> Card {
     // A group's rating is the one all of its mods have.
     let of = |mods: &[&str]| { let r = mine.waystone(mods[0]); r.filter(|r| *r != Rating::Ok && mods.iter().all(|m| mine.waystone(m) == Some(*r))) };
     let used = DANGERS.iter().filter(|d| of(d.2).is_some()).count();
-    let rows = DANGERS.iter().map(|(name, whom, mods)| { let row = Row::new(*name).note(*whom); match of(mods) { Some(r) => row.value(r.word()), None => row.value("Not rated").dim() } }).collect();
+    let rows = DANGERS.iter().map(|(name, whom, mods)| { let row = Row::new(*name).note(*whom); match of(mods) { Some(r) => row.value(r.word()), None => row.value("Not Rated").dim() } }).collect();
     let sub = format!("{} build weaknesses{}", DANGERS.len(), if used > 0 { format!(" · {used} rated") } else { String::new() });
-    card(cx, "poe2-waystone:presets".into(), "Dangerous waystone mods", sub, "fas fa-skull-crossbones", WAYSTONES).section(Section::rows(rows))
+    card(cx, "poe2-waystone:presets".into(), "Dangerous Waystone Mods", sub, "fas fa-skull-crossbones", WAYSTONES).section(Section::rows(rows))
         .sections(DANGERS.iter().map(|d| Section::text(d.2.iter().map(|m| m.to_string()).collect()).label(d.0)))
-        .section(Section::line("Rate a whole group at once from the Presets row in Map mods, Waystones tab: Care, then Bad."))
+        .section(Section::line("Rate a whole group at once from the Presets row in Map Mods, Waystones tab: Care, then Bad."))
 }
 
 /// The Planner's mods for a reward, ticked as the player has them, and its search.
@@ -177,9 +177,9 @@ fn planned(all: &Mods, reward: Option<&str>, mine: &Mine, cx: &Cx) -> Option<Car
     let rows = list.iter().take(MOST).map(|m| TableRow::new(vec![Cell::sub(m.lines.join(", "), Some(if m.prefix { "Prefix" } else { "Suffix" }.into())), format!("+{}%", num(m.value)).into(), if ticks.ticked.contains(&m.key) { "yes" } else { "no" }.into()])).collect();
     let found = rules::stash_waystones(&ticks.seen, &ticks.ticked, &p, &mods, &avoid, &texts);
     let copy = found.usable().then(|| found.text.clone());
-    let says = match &copy { Some(t) => format!("Stash search: {t}"), None => found.problem.unwrap_or_else(|| "Too long for the stash box: use the trade search in Map mods, Planner tab.".into()) };
+    let says = match &copy { Some(t) => format!("Stash search: {t}"), None => found.problem.unwrap_or_else(|| "Too long for the stash box: use the trade search in Map Mods, Planner tab.".into()) };
     let mut c = card(cx, format!("poe2-waystone-plan:{reward}"), format!("Waystone planner: {}", word(reward)), sub, "fas fa-map", WAYSTONES).section(Section::table(Table::new(&["Mod", &of, "Selected"], rows))).section(Section::line(says));
-    if let Some(t) = copy { c.actions.insert(0, Action::copy("Copy stash search", t)) }
+    if let Some(t) = copy { c.actions.insert(0, Action::copy("Copy Stash Search", t)) }
     Some(c)
 }
 
@@ -199,20 +199,20 @@ fn expedition(all: &Expedition, q: &str, cx: &Cx) -> Option<Card> {
     let (of_mods, logbook) = (re!(r"\bmods?\b|\bmodifiers?\b"), re!(r"\blog ?books?\b").is_match(q));
     if re!(r"\bremnants?\b").is_match(q) {
         let rest = crate::text::one_line(&re!(r"\bexpedition\b").replace(&of_mods.replace(&re!(r"\bremnants?\b").replace(q, " "), " "), " "));
-        if letters_of(&rest) < 3 { return Some(remnants(cx, "poe2-remnant:all".into(), "Remnant mods".into(), all.remnant.iter().collect())) }
+        if letters_of(&rest) < 3 { return Some(remnants(cx, "poe2-remnant:all".into(), "Remnant Mods".into(), all.remnant.iter().collect())) }
         let hits: Vec<&Remnant> = all.remnant.iter().filter(|m| m.lines.iter().any(|l| l.to_lowercase().contains(&rest))).collect();
         return (!hits.is_empty()).then(|| remnants(cx, format!("poe2-remnant:text:{rest}"), format!("Remnant mods with \"{rest}\""), hits));
     }
     if (logbook || re!(r"\bislands?\b").is_match(q)) && of_mods.is_match(q) {
         let list: Vec<String> = all.island.iter().filter(|m| m.boss.is_none()).map(|m| m.lines.join(", ")).collect();
-        return Some(card(cx, "poe2-expedition:islands".into(), "Logbook island mods", format!("{} mods a revealed island can have", list.len()), "fas fa-book", LOGBOOKS).section(Section::text(list)));
+        return Some(card(cx, "poe2-expedition:islands".into(), "Logbook Island Mods", format!("{} mods a revealed island can have", list.len()), "fas fa-book", LOGBOOKS).section(Section::text(list)));
     }
     if !re!(r"\bsagas?\b").is_match(q) && !(logbook && re!(r"\bboss(?:es)?\b|\bhow\b|\bsaga").is_match(q)) { return None }
     let sagas = ["Medved", "Vorana", "Uhtred", "Olroth"].map(|b| (b, format!("Your next Logbook's biome has {b} in it"))).into_iter().chain([("Aldur", "Adds special mods to the Grand Expeditions your next Logbook reveals".into())]);
     let bosses: Vec<Row> = all.island.iter().filter(|m| m.boss.is_some()).map(|m| Row::new(m.lines[0].strip_prefix("Area contains ").unwrap_or(&m.lines[0])).value(format!("Area level {}+", m.level.map_or("?".into(), num)))).collect();
     let c = card(cx, "poe2-expedition:sagas".into(), "Logbooks and Sagas", "A Saga picks your next Logbook's boss", "fas fa-book", LOGBOOKS)
         .section(Section::line("Expedition Logbook (0.5): reveals an Ocean Biome on the Atlas with at least one Grand Expedition. Used at a Logbook Expedition node; it has no mods of its own."))
-        .section(Section::rows(sagas.map(|(b, does)| { let name = format!("{b}'s Saga"); Row::new(&name).value(does).item(name) }).collect()).label("Sagas (in your inventory)"));
+        .section(Section::rows(sagas.map(|(b, does)| { let name = format!("{b}'s Saga"); Row::new(&name).value(does).item(name) }).collect()).label("Sagas (in Your Inventory)"));
     Some(if bosses.is_empty() { c } else { c.section(Section::rows(bosses).label("Bosses by Area Level")) })
 }
 fn remnants(cx: &Cx, id: String, name: String, mut list: Vec<&Remnant>) -> Card {
@@ -224,7 +224,7 @@ fn remnants(cx: &Cx, id: String, name: String, mut list: Vec<&Remnant>) -> Card 
     list.sort_by_key(|m| of(m));
     let rows = list.iter().take(40).map(|m| TableRow::new(vec![m.lines.join(", ").into(), if m.kind == "S" { "Upside" } else { "Downside" }.into(), of(m).word().into()])).collect();
     card(cx, id, name, sub, "fas fa-gem", "https://poe2db.tw/us/Expedition#RemnantMod").section(Section::table(Table::new(&["Mod", "Side", "Yours"], rows)))
-        .section(Section::line("Rate remnant mods in Map mods, Expedition tab: the price check of a Logbook or Saga lists your Bad and Care ones."))
+        .section(Section::line("Rate remnant mods in Map Mods, Expedition tab: the price check of a Logbook or Saga lists your Bad and Care ones."))
 }
 
 // ---- juice ----
@@ -233,10 +233,10 @@ fn remnants(cx: &Cx, id: String, name: String, mut list: Vec<&Remnant>) -> Card 
 struct Want { id: &'static str, label: &'static str, words: &'static [&'static str], reward: &'static str, lines: &'static str, tablet: &'static str }
 const fn want(id: &'static str, label: &'static str, words: &'static [&'static str], reward: &'static str, lines: &'static str, tablet: &'static str) -> Want { Want { id, label, words, reward, lines, tablet } }
 const WANTS: [Want; 14] = [
-    want("rarity", "Item rarity", &["rarity", "item rarity", "iir"], "rarity", "Rarity of Items", ""),
-    want("pack", "Pack size", &["pack", "pack size", "packs", "density"], "pack", r"(?i)Pack Size|extra packs?\b", ""),
+    want("rarity", "Item Rarity", &["rarity", "item rarity", "iir"], "rarity", "Rarity of Items", ""),
+    want("pack", "Pack Size", &["pack", "pack size", "packs", "density"], "pack", r"(?i)Pack Size|extra packs?\b", ""),
     want("waystones", "Waystones", &["waystones", "waystone", "sustain", "maps", "quantity", "quant"], "waystones", "Quantity of Waystones", ""),
-    want("monsters", "Magic and rare monsters", &["magic", "rares", "rare monsters", "monsters", "monster rarity"], "magicRare", "increased (?:number of )?(?:Magic|Rare) Monsters|Monster Rarity|additional Rare Monsters", ""),
+    want("monsters", "Magic and Rare Monsters", &["magic", "rares", "rare monsters", "monsters", "monster rarity"], "magicRare", "increased (?:number of )?(?:Magic|Rare) Monsters|Monster Rarity|additional Rare Monsters", ""),
     want("encounters", "Encounters", &["encounters", "shrines", "strongboxes", "essences", "exiles", "chests", "spirits"], "", "Shrine|Strongbox|Essence|Rogue Exile|Rare Chest|Azmeri Spirit|Summoning Circle", ""),
     want("gold", "Gold", &["gold"], "", "Gold found", ""),
     want("xp", "Experience", &["xp", "exp", "experience"], "", "Experience", ""),
@@ -246,7 +246,7 @@ const WANTS: [Want; 14] = [
     want("expedition", "Expedition", &["expedition"], "", "", "Expedition"),
     want("ritual", "Ritual", &["ritual"], "", "", "Ritual"),
     want("temple", "Temple", &["temple"], "", "", "Temple"),
-    want("overseer", "Map bosses", &["boss", "bosses", "overseer"], "", "", "Overseer"),
+    want("overseer", "Map Bosses", &["boss", "bosses", "overseer"], "", "", "Overseer"),
 ];
 /// Each want's tablet mods, any tablet's first, then the biggest roll.
 struct Juice(Vec<Vec<usize>>);
@@ -272,7 +272,7 @@ impl Tablet {
     /// Temple's have no name in the data.
     fn named(&self) -> String { if self.name.is_empty() || self.name.starts_with("TowerIncursion") { format!("{} mod", self.tablets.as_ref().and_then(|t| t.first()).map_or("Tablet", |t| t)) } else { self.name.clone() } }
     fn cell(&self) -> Cell { Cell::sub(self.named(), Some(filled(&self.lines, &self.rolls))) }
-    fn on(&self) -> String { self.tablets.as_ref().filter(|t| !t.is_empty()).map_or("Any tablet".into(), |t| t.join(", ")) }
+    fn on(&self) -> String { self.tablets.as_ref().filter(|t| !t.is_empty()).map_or("Any Tablet".into(), |t| t.join(", ")) }
 }
 pub fn juice(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let q = plain(typed);
@@ -284,22 +284,22 @@ pub fn juice(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if !all_of_it && goal.is_none() { return vec![] }
     let (all, lists) = (w.kept(|w| w.json::<Mods>("poe2/waystone-mods.json")), w.kept(Juice::read));
     if all.tablet.is_empty() { return vec![] }
-    let card = |id: String, name: String, sub: String| Card::new(id, "Juice", name, sub, "fas fa-flask").actions((ask.cx.on)(MAP_MODS).then(|| Action::tool("Open Map mods", MAP_MODS)));
+    let card = |id: String, name: String, sub: String| Card::new(id, "Juice", name, sub, "fas fa-flask").actions((ask.cx.on)(MAP_MODS).then(|| Action::tool("Open Map Mods", MAP_MODS)));
     let Some((i, g)) = goal.filter(|_| !all_of_it).map(|i| (i, &WANTS[i])) else {
         let rows = WANTS.iter().zip(&lists.0).map(|(g, list)| TableRow::new(match list.first().map(|i| &all.tablet[*i]) { Some(m) => vec![g.label.into(), m.cell(), m.on().into()], None => vec![g.label.into(), "—".into(), "—".into()] })).collect();
-        return vec![card("poe2:juice".into(), "Juice advisor".into(), "Tablet and waystone mods by what you want more of".into())
-            .section(Section::line("Type juice and a goal (\"juice rarity\", \"juice breach\") for every tablet mod and waystone mod that gives it.")).section(Section::table(Table::new(&["Goal", "Best tablet mod", "Tablet"], rows)))];
+        return vec![card("poe2:juice".into(), "Juice Advisor".into(), "Tablet and waystone mods by what you want more of".into())
+            .section(Section::line("Type juice and a goal (\"juice rarity\", \"juice breach\") for every tablet mod and waystone mod that gives it.")).section(Section::table(Table::new(&["Goal", "Best Tablet Mod", "Tablet"], rows)))];
     };
     let (tablets, label) = (&lists.0[i], g.label.to_lowercase());
     let mut add: Vec<&Waystone> = all.waystone.iter().filter(|m| !g.reward.is_empty() && m.gives(g.reward) > 0.).collect();
     add.sort_by(|a, b| b.gives(g.reward).total_cmp(&a.gives(g.reward)));
     let mut c = card(format!("poe2:juice:{}", g.id), format!("Juice for {label}"), format!("{}{}", crate::text::count(tablets.len(), "tablet mod"), if add.is_empty() { String::new() } else { format!(" · {} waystone mods", add.len()) }));
     c = c.section(if tablets.is_empty() { Section::line("No precursor tablet mod gives this.") } else {
-        Section::table(Table::new(&["Mod", "Kind", "Tablet"], tablets.iter().take(20).map(|i| { let m = &all.tablet[*i]; TableRow::new(vec![m.cell(), side(&m.kind).into(), m.on().into()]) }).collect())).label("Tablet mods")
+        Section::table(Table::new(&["Mod", "Kind", "Tablet"], tablets.iter().take(20).map(|i| { let m = &all.tablet[*i]; TableRow::new(vec![m.cell(), side(&m.kind).into(), m.on().into()]) }).collect())).label("Tablet Mods")
     });
     if !add.is_empty() {
         let rows = add.iter().take(8).map(|m| TableRow::new(vec![filled(&m.lines, m.tiers.last().map_or(&[], |t| t)).into(), format!("{}%", num(m.gives(g.reward))).into()])).collect();
-        c = c.section(Section::table(Table::new(&["Mod", "Adds"], rows)).label("Waystone mods")).section(Section::line(format!("{} waystone mods add {label}; it stacks with the tablets. Rate them in Map mods to see them on Alt+M.", add.len())));
+        c = c.section(Section::table(Table::new(&["Mod", "Adds"], rows)).label("Waystone Mods")).section(Section::line(format!("{} waystone mods add {label}; it stacks with the tablets. Rate them in Map Mods to see them on Alt+M.", add.len())));
     }
     vec![c.section(Section::line("Use tablets in your Map Device to add their mods to a map. Each shows its uses left."))]
 }

@@ -257,7 +257,7 @@ fn work(p: &mut Play, poe2: bool) {
     p.app.change(&mut |v| { let w = v["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmType"] == "woke-trade").unwrap(); w["own"] = 7.into(); v["elsewhere"] = true.into(); });
     p.r.click("t34.bubble");
     p.r.shot("menu");
-    p.r.click("5 minutes");
+    p.r.click("5 Minutes");
     p.until("the bubble's time", |v| { let mut now = of(v, "woke-trade"); let own = now["own"] == 7 && v["elsewhere"] == true; now.as_object_mut().unwrap().remove("own"); own && now != ping });
     p.r.shot("changed");
     p.r.click("undo");
@@ -431,11 +431,11 @@ fn work(p: &mut Play, poe2: bool) {
     p.until("What's new back", |v| *v == *before);
 
     // Other tools' buttons land on a row, or on the heading of a part, unfolded and in sight.
-    let mut asks = vec![("market", "Drop weights: Essences", "Drop weights", true), ("Game & league", "League", "League", false), ("Trades", "", "", false), ("Trade searches", "", "", false)];
+    let mut asks = vec![("market", "Drop Weights: Essences", "Drop Weights", true), ("Game & League", "League", "League", false), ("Trades", "", "", false), ("Trade Searches", "", "", false)];
     if poe2 { asks.remove(0); }
     for (page, find, at, heading) in asks {
         p.go(json!({ "page": page, "find": find }));
-        let name = if page == "market" { "Market & flips" } else { page };
+        let name = if page == "market" { "Market & Flips" } else { page };
         // The page's own heading is scrolled away where a part further down is landed on.
         assert!(heading || p.r.find(&format!("page {name}")).is_some(), "{page} didn't open");
         if find.is_empty() { continue }
@@ -447,7 +447,7 @@ fn work(p: &mut Play, poe2: bool) {
 
     // Drop weights: one tab at a time, and a weight of another tab found by its name, in sight in its own list.
     if !poe2 {
-        p.go(json!({ "page": "market", "find": "Drop weights: Essences" }));
+        p.go(json!({ "page": "market", "find": "Drop Weights: Essences" }));
         assert!(p.r.find("Essence").is_some() && p.r.find("Catalyst").is_none(), "Essences' tab isn't open");
         p.r.click("tab-Catalysts");
         assert!(p.r.find("Catalyst").is_some() && p.r.find("Essence").is_none(), "a click on a tab doesn't open it");
@@ -459,10 +459,10 @@ fn work(p: &mut Play, poe2: bool) {
         assert!(it.top() >= list.top() - gpui::px(2.) && it.bottom() <= list.bottom() + gpui::px(2.), "{last}: at {it:?} of {list:?}");
         p.r.shot("weight-found");
         // The wheel moves the list alone while it can.
-        let title = p.r.at("Drop weights").top();
+        let title = p.r.at("Drop Weights").top();
         p.r.wheel(list.center(), 1.);
         // One notch can take the last row out of the list.
-        assert!(p.r.at("Drop weights").top() == title && p.r.find(&format!("row {last}")).is_none_or(|r| r.top() > it.top()), "the wheel moves the page too");
+        assert!(p.r.at("Drop Weights").top() == title && p.r.find(&format!("row {last}")).is_none_or(|r| r.top() > it.top()), "the wheel moves the page too");
         p.go(json!({ "page": "market", "find": "Suffering" }));
         p.r.later(Duration::from_millis(300));
         assert!(p.r.find("Runegraft").is_some() && p.r.find("row Suffering").is_some(), "Suffering is among the runegrafts");
@@ -471,7 +471,7 @@ fn work(p: &mut Play, poe2: bool) {
     p.go(json!({ "page": "performance" }));
     p.r.click("own.more");
     p.r.wait("row This session");
-    for t in ["Startup", "Timings", "CPU and memory", "price check ready", "Screen reader"] { assert!(p.r.find(t).is_some(), "no {t}") }
+    for t in ["Startup", "Timings", "CPU and Memory", "price check ready", "Screen reader"] { assert!(p.r.find(t).is_some(), "no {t}") }
     p.r.click("own.report-copy");
     assert!(p.r.find("Copied").is_some(), "the copy isn't told");
     p.r.click("own.more");

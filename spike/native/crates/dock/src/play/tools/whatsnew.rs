@@ -39,7 +39,7 @@ pub fn groups(lines: &[&'static News]) -> Vec<Lines> {
     let mut all: Vec<Lines> = vec![];
     for &n in lines {
         let key = n.topic.as_ref().map_or(n.wm_type.clone(), |t| format!("{}:{t}", n.wm_type));
-        match all.iter_mut().find(|g| g.key == key) { Some(g) => g.lines.push(n), None => all.push(Lines { key, name: n.name.clone(), topic: n.topic.clone(), lines: vec![n] }) }
+        match all.iter_mut().find(|g| g.key == key) { Some(g) => g.lines.push(n), None => all.push(Lines { key, name: woke_base::text::game_caps(&n.name), topic: n.topic.clone(), lines: vec![n] }) }
     }
     all
 }
@@ -174,9 +174,9 @@ impl Tool for WhatsNew {
         let n = lines.len() + usize::from(self.worth(w, &lines).is_some());
         Look {
             badge: Some(n.to_string()), wake: n as u32, card_width: 384., pinnable: true,
-            head: Some(Choice::new("Dismiss all", "fas fa-check-double", "all")),
-            menu: vec![Choice::new("Dismiss all", "fas fa-check", "all"), Choice::new("Turn off What's new", "fas fa-bell-slash", "off")],
-            ..Look::of(w.facts, "whats-new", "What's new", n > 0)
+            head: Some(Choice::new("Dismiss All", "fas fa-check-double", "all")),
+            menu: vec![Choice::new("Dismiss All", "fas fa-check", "all"), Choice::new("Turn Off What's New", "fas fa-bell-slash", "off")],
+            ..Look::of(w.facts, "whats-new", "What's New", n > 0)
         }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
@@ -193,7 +193,7 @@ impl Tool for WhatsNew {
         let ghost = |d: Div| d.flex_none().flex().items_center().h(woke_ui::look::tall(22. * ink.z)).px(ink.px(8.)).rounded(ink.px(2.)).label(ink.px(13.)).text_color(c(0xab774c));
         let cross = |id: String, act: &str, arg: &str| ink.does(ghost(ink.row(0.)).child(ink.sign("fa-times", 11.)), gpui::SharedString::from(id), act, arg).hover(|s| s.text_color(c(0xf0dcb2)));
         let line = |n: &News, head: Option<Div>, text: AnyElement| ink.row(4.).child(ink.col(1.).flex_1().min_w_0().children(head).child(text))
-            .children(self.shows(n).then(|| ink.does(ghost(div()).child("Show me"), gpui::SharedString::from(format!("show-{}", n.id)), "show", &n.id).hover(|s| s.text_color(c(0xf0dcb2)))))
+            .children(self.shows(n).then(|| ink.does(ghost(div()).child("Show Me"), gpui::SharedString::from(format!("show-{}", n.id)), "show", &n.id).hover(|s| s.text_color(c(0xf0dcb2)))))
             .child(cross(format!("seen-{}", n.id), "seen", &n.id).tooltip(tip("Dismiss")));
         let mut out: Vec<Div> = groups.iter().map(|g| {
             let many = g.lines.len() > 1;
@@ -207,7 +207,7 @@ impl Tool for WhatsNew {
             let list = (!many || on).then(|| ink.col(6.).pl(ink.px(16.)).when(many, |d| d.pt(ink.px(4.))).children(g.lines.iter().map(|n| line(n, (!many).then(|| name(&n.wm_type, &n.name, None)), sentence(&n.note).into_any_element()))));
             div().children(head).children(list)
         }).collect();
-        if let Some(n) = worth { out.push(div().child(ink.col(6.).pl(ink.px(16.)).child(line(n, Some(name(&n.wm_type, &n.name, Some("Worth knowing"))), note(ink, &n.note, key.as_deref()).into_any_element())))) }
+        if let Some(n) = worth { out.push(div().child(ink.col(6.).pl(ink.px(16.)).child(line(n, Some(name(&n.wm_type, &n.name, Some("Worth Knowing"))), note(ink, &n.note, key.as_deref()).into_any_element())))) }
         if !groups.is_empty() { out.push(div().pl(ink.px(16.)).text_size(ink.px(11.5)).text_color(FAINT).child(format!("Version {}, made for {}", w.facts.version, super::super::facts::made_for()))) }
         ink.col(6.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(8.)).children(out.into_iter().enumerate().map(|(i, d)| d.when(i > 0, |d| d.border_t_1().border_color(LINE_SOFT).pt(ink.px(6.))))).into_any_element()
     }

@@ -46,7 +46,7 @@ const MIN: f64 = 60_000.;
 const GROUPS: usize = 5;
 /// A long AFK after its last log line doesn't drag a session's rate down.
 const TAIL: i64 = 2 * 60_000;
-const HERE: &str = "Play, + Hideout or All in Net worth's Per hour changes it for every tool";
+const HERE: &str = "Play, + Hideout or All in Net Worth's Per hour changes it for every tool";
 
 /// A group with the sales in it, and its changes without what they explain.
 struct Came { group: Group, sales: Vec<usize>, lines: Vec<Change> }
@@ -152,7 +152,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut C
 fn chart_part(v: &NetWorthWindow, ui: &Ui, n: &Now, l: &Layout, beside: bool, tonight: Option<&Session>, groups: &[Came], _: &mut Window, _: &mut Context<NetWorthWindow>) -> AnyElement {
     let (s, d) = (&ui.s, &v.hold.more);
     let block = div().relative().flex().flex_col().size_full().gap(px(4.)).p(px(8.)).border_1().border_color(LINE).rounded(px(2.));
-    if folded(&s.set, "chart") { return block.child(div().flex().child(shut(ui, "chart", "Open the chart", "Chart"))).into_any_element() }
+    if folded(&s.set, "chart") { return block.child(div().flex().child(shut(ui, "chart", "Open the Chart", "Chart"))).into_any_element() }
     let series = v.hold.series(s, ui.now);
     let div_of = |c: f64| s.divine.filter(|d| *d > 0.).map_or(c, |d| c / d);
     let goal = s.set["goal"]["div"].as_f64().filter(|g| *g > 0.);
@@ -172,8 +172,8 @@ fn chart_part(v: &NetWorthWindow, ui: &Ui, n: &Now, l: &Layout, beside: bool, to
         div().flex().items_center().gap(px(3.)).body(SM).text_color(UP).child(format!("{name}:")).child(ui.with_coin_of(format_amount(g), "div", 12.)).child(format!("· {when}"))
     });
     let (f, set_kind) = (ui.clone(), ui.does(|v, k: bool, _, _| v.hold.more.by_kind = k));
-    let head = div().flex().flex_wrap().items_center().gap(px(8.)).child(fold("fold-chart", true, None, Some("Fold the chart"), folds(ui, "chart")))
-        .child(segmented("chart-shows", d.by_kind, &[(false, "Total", None, FG), (true, "By category", None, FG)], set_kind)).children(words).child(div().flex_1())
+    let head = div().flex().flex_wrap().items_center().gap(px(8.)).child(fold("fold-chart", true, None, Some("Fold the Chart"), folds(ui, "chart")))
+        .child(segmented("chart-shows", d.by_kind, &[(false, "Total", None, FG), (true, "By Category", None, FG)], set_kind)).children(words).child(div().flex_1())
         .children((!d.by_kind && !ran.is_empty()).then(|| div().placed("chart-maps").label(SM).cursor_pointer().reach().text_color(if maps_on { GOLD } else { FAINT }).border_b_1().border_dashed().border_color(if maps_on { GOLD } else { Rgba { a: 0., ..GOLD } }).hover(|s| s.text_color(FG)).child("Maps")
             .tooltip(tip(if maps_on { "Hide your maps behind the line" } else { "Show your maps behind the line" })).on_click(move |_, _, _| f.set("chartMaps", !maps_on))))
         .child(segmented("chart-range", v.hold.range, &line::RANGES.map(|(r, t)| (r, t, None, FG)), ui.does(|v, r, _, _| v.hold.range = r)));
@@ -227,10 +227,10 @@ fn hour_part(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Cont
     let rate = |size: f32| match r.per_hour { Some(p) => ui.change(p, size), None => div().child(if r.hub_only { "No maps" } else { "—" }) };
     let block = div().placed("per-hour").flex().flex_col().size_full().gap(px(6.)).p(px(8.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2);
     if folded(&s.set, "perHour") {
-        return block.child(div().flex().items_center().justify_between().child(shut(ui, "perHour", "Open Per hour", "Per hour")).child(div().id("rate-folded").num(MD).text_color(tone(r.per_hour)).child(rate(13.)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))))).into_any_element();
+        return block.child(div().flex().items_center().justify_between().child(shut(ui, "perHour", "Open Per Hour", "Per Hour")).child(div().id("rate-folded").num(MD).text_color(tone(r.per_hour)).child(rate(13.)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))))).into_any_element();
     }
     let f = ui.clone();
-    let head = div().flex().flex_wrap().items_center().gap(px(8.)).child(fold("fold-hour", true, None, Some("Fold Per hour"), folds(ui, "perHour")))
+    let head = div().flex().flex_wrap().items_center().gap(px(8.)).child(fold("fold-hour", true, None, Some("Fold Per Hour"), folds(ui, "perHour")))
         .child(segmented("rate-window", i, &[(0, "1h", None, FG), (1, "2h", None, FG), (2, "3h", None, FG), (3, "Today", None, FG)], on(move |i: usize, _: &mut Window, _: &mut App| f.set("rateWindow", rates::WINDOWS[i])))).child(div().flex_1()).child(div().placed("inflation").child(counts_chip(ui)));
     let four = |a: [Stateful<Div>; 4]| { let [a, b, c, d] = a; div().flex().gap(px(12.)).child(grows(div(), 1.3).child(a)).children([b, c, d].map(|x| grows(div(), 1.).child(x))) };
     use woke_sessions::rates::RateTime;
@@ -241,9 +241,9 @@ fn hour_part(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Cont
         if way.is_some() { u.with_coin_of(t.clone(), coin, 16.) } else { div().child(t.clone()) }.text_color(ink).into_any_element()
     }, w, cx);
     let tiles = four([
-        div().placed("rate-big").flex().flex_col().gap(px(1.)).child(caps("Per hour")).child(div().num(px(18.)).child(big)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))),
+        div().placed("rate-big").flex().flex_col().gap(px(1.)).child(caps("Per Hour")).child(div().num(px(18.)).child(big)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))),
         number("Maps", r.maps.to_string()),
-        number("Median map", r.median_map.map_or("—".into(), rates::short_span)).tooltip(tip("The middle map's time: short visits barely move it")),
+        number("Median Map", r.median_map.map_or("—".into(), rates::short_span)).tooltip(tip("The middle map's time: short visits barely move it")),
         number("Played", span(r.rate_ms)).tooltip(tip(words::played_tip(r, h.from_log, with_hub, with_off))),
     ]);
     // Time with no map and sales, apart from the rate. A sale counts when it sold.
@@ -257,7 +257,7 @@ fn hour_part(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Cont
         four([
             number("Hideout", span(r.times.hub)).tooltip(tip(x.tip)),
             number("Sold", if sold.chaos != 0. { sum(sold.chaos) } else { div().child(ui.with_coin("0", 13.)) }).tooltip(tip(format!("{} in the window, counted when they sold. Their currency reaches the stash when you collect it", words::many(sold.count, "sale", "sales")))),
-            number("Stash in hideout", x.chaos.map_or_else(|| div().child("—"), sum)).tooltip(tip(x.stash_tip)),
+            number("Stash in Hideout", x.chaos.map_or_else(|| div().child("—"), sum)).tooltip(tip(x.stash_tip)),
             number("Net", sum(r.chaos)).children(moved.filter(|m| ui.money.of(*m).abs() >= 0.05).map(|m| div().num(XS).text_color(DIM).truncate().flex().items_center().gap(px(3.)).child("incl.").child(ui.change(m, 11.)).child("inflation"))).tooltip(tip(words::net_tip(r, moved, sold.chaos, |c| ui.said(c)))),
         ]).pt(px(8.)).border_t_1().border_dashed().border_color(LINE)
     });
@@ -271,14 +271,14 @@ fn hour_part(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Cont
         div().placed("basket").flex().items_center().gap(px(8.)).mt(px(2.)).pt(px(8.)).border_t_1().border_dashed().border_color(LINE).num(XS).whitespace_nowrap().overflow_hidden().child(one("Divine", b.divine)).child(dot()).child(one("Basket", b.chaos)).child(dot()).child(div().text_color(DIM).child(b.span.clone())).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(says))
     });
     // PoE 2 says what the market did in the window in place of the divine's own line.
-    let swing = Some(s.moved[i]).filter(|m| ui.poe2 && ui.money.of(*m).abs() >= 0.01).map(|m| div().placed("price-moves").flex().items_center().justify_between().gap(px(8.)).pt(px(8.)).border_t_1().border_dashed().border_color(LINE).body(SM).text_color(DIM).child("Price moves").child(div().text_color(tone(Some(m))).child(ui.change(m, 12.)))
+    let swing = Some(s.moved[i]).filter(|m| ui.poe2 && ui.money.of(*m).abs() >= 0.01).map(|m| div().placed("price-moves").flex().items_center().justify_between().gap(px(8.)).pt(px(8.)).border_t_1().border_dashed().border_color(LINE).body(SM).text_color(DIM).child("Price Moves").child(div().text_color(tone(Some(m))).child(ui.change(m, 12.)))
         .tooltip(tip("What poe.ninja's price changes did to items you already had")));
     block.child(head).child(tiles).children(hub).children(split(v, ui, r, w, cx)).children(moved).children(swing).into_any_element()
 }
 /// The window's time by what it went on, as one bar.
 pub fn split(v: &NetWorthWindow, ui: &Ui, r: &rates::Rate, w: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let t = r.times;
-    let parts: Vec<(&'static str, &'static str, f64, Rgba)> = [("Maps", "Maps", t.map, UP), ("Other", "Other areas (campaign, bosses)", t.play, INFO), ("Hideout", "Hideout and town", t.hub, GOLD), ("Off", "Closed or AFK", t.off, Rgba { a: 0.22, ..FG })].into_iter().filter(|p| p.2 >= MIN).collect();
+    let parts: Vec<(&'static str, &'static str, f64, Rgba)> = [("Maps", "Maps", t.map, UP), ("Other", "Other Areas (Campaign, Bosses)", t.play, INFO), ("Hideout", "Hideout and Town", t.hub, GOLD), ("Off", "Closed or AFK", t.off, Rgba { a: 0.22, ..FG })].into_iter().filter(|p| p.2 >= MIN).collect();
     let total: f64 = parts.iter().map(|p| p.2).sum();
     if total <= 0. { return None }
     let (wide, mark) = woke_ui::parts::bits::measured("split-wide", 280., w, cx);
@@ -327,7 +327,7 @@ fn mark(id: &'static str, text: &'static str, ink: Rgba, says: &'static str) -> 
 fn changes_col(v: &NetWorthWindow, ui: &Ui, n: &Now, tonight: Option<&Session>, groups: &[Came], fixed: bool, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
     let (s, d) = (&ui.s, &v.hold.more);
     let shut = folded(&s.set, "changes");
-    let name = tonight.map_or(if ui.poe2 { "Since last sync" } else { "Since last refresh" }.into(), |t| format!("Session · {} · {}", span(t.ms), words::many(t.maps, "map", "maps")));
+    let name = tonight.map_or(if ui.poe2 { "Since Last Sync" } else { "Since Last Refresh" }.into(), |t| format!("Session · {} · {}", span(t.ms), words::many(t.maps, "map", "maps")));
     let head = div().flex().flex_none().flex_wrap().items_center().justify_between().gap_x(px(8.)).mb(px(2.)).child(fold("fold-changes", !shut, Some(caps(name).into_any_element()), None, folds(ui, "changes")))
         .children(tonight.map(|t| div().id("session").flex().items_center().gap(px(4.)).num(SM).text_color(tone(Some(t.chaos))).child(ui.change(t.chaos, 13.)).children(t.per_hour.map(|p| div().flex().items_center().child("· ").child(ui.with_coin(format_amount(ui.money.of(p)), 13.)).child("/h"))).tooltip(tip(format!("Per hour, {}. {HERE}", s.hours.time.left_out())))
             .children((t.spent > 0.).then(|| div().id("session-spent").flex().items_center().gap(px(3.)).ml(px(6.)).num(XS).text_color(INFO).child("spent").child(ui.sum(t.spent, 12.)).tooltip(tip("Purchases in this session: left out of its profit"))))));
@@ -351,7 +351,7 @@ fn changes_col(v: &NetWorthWindow, ui: &Ui, n: &Now, tonight: Option<&Session>, 
         if g.lines.len() > 5 { rows.push(div().body(XS).text_color(DIM).child(format!("+{} more", g.lines.len() - 5)).into_any_element()) }
         for r in spends { let (at, mark) = (r.at, r.mark); rows.push(div().flex().items_center().justify_between().gap(px(6.)).body(XS).text_color(DIM).child(div().id(("spend-says", at as usize)).flex().items_center().gap(px(3.)).min_w_0().overflow_hidden().whitespace_nowrap().child(div().min_w_0().truncate().child(r.text)).children(r.not.map(|c| div().flex().flex_none().gap(px(3.)).child(ui.sum(c, 11.)).child("not counted"))).tooltip(tip("Purchases count 0 toward profit per hour or in Sessions"))).child(small_link(("spend", at as usize), r.label).text_color(ACCENT).on_click(ui.tells(move || Do::Spend { at, mark, chaos: None }))).into_any_element()) }
     }
-    if groups.len() > most { rows.push(small_link("older", format!("Show older ({})", groups.len() - most)).mt(px(4.)).on_click(ui.click(|v, _, _| v.hold.more.more += GROUPS)).into_any_element()) }
+    if groups.len() > most { rows.push(small_link("older", format!("Show Older ({})", groups.len() - most)).mt(px(4.)).on_click(ui.click(|v, _, _| v.hold.more.more += GROUPS)).into_any_element()) }
     out.push(div().id("changes-list").flex().flex_col().gap(px(1.)).pr(px(2.)).when(!fixed, |d| d.max_h(px(320.)).overflow_y_scroll()).children(rows).into_any_element());
     out
 }
@@ -385,7 +385,7 @@ fn side_col(v: &NetWorthWindow, ui: &Ui, n: &Now, [sold, place, moves]: [bool; 3
     let s = &ui.s;
     let is = |id| folded(&s.set, id);
     let recent = s.sales.list.len().min(6);
-    let chips = [(sold, "sold", "Sold", recent), (place, "where", "Where it is", 0), (moves, "moves", "Price moves", n.known.moves.len())].into_iter().filter(|c| c.0).map(|(_, id, label, count)| {
+    let chips = [(sold, "sold", "Sold", recent), (place, "where", "Where It Is", 0), (moves, "moves", "Price Moves", n.known.moves.len())].into_iter().filter(|c| c.0).map(|(_, id, label, count)| {
         chip_button(SharedString::from(format!("side-{id}")), !is(id)).child(label).children((count > 0).then(|| div().ml(px(5.)).num(XS).text_color(FG).child(count.to_string()))).on_click(ui.click(move |v, _, _| v.fold(id)))
     });
     let head = |t: &'static str| div().flex().items_center().justify_between().gap(px(8.)).mb(px(4.)).child(caps(t));
@@ -399,18 +399,18 @@ fn side_col(v: &NetWorthWindow, ui: &Ui, n: &Now, [sold, place, moves]: [bool; 3
             sale_line(ui, SaleLine { id: format!("side {i}").into(), at: i, sale: x, lead: "", beside, end: Some(line_word(x.at, ui.now)) }, w, cx)
         }).collect();
         out.push(part().child(head("Sold").child(div().flex().items_center().gap(px(4.)).num(XS).text_color(DIM).child("today").child(sum(n.sold[0].chaos)).child("· 7 days").child(sum(n.sold[1].chaos)).child(ui.coin(12.)))).children(rows)
-            .child(div().flex().child(div().placed("all-sales").mt(px(2.)).pl(px(22.)).body(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(GOLD)).child("All sales ›").on_click(ui.tells({ let poe2 = ui.poe2; move || View::Sales.save(poe2) })))).into_any_element());
+            .child(div().flex().child(div().placed("all-sales").mt(px(2.)).pl(px(22.)).body(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(GOLD)).child("All Sales ›").on_click(ui.tells({ let poe2 = ui.poe2; move || View::Sales.save(poe2) })))).into_any_element());
     }
     if place && !is("where") {
         let most = n.worth.by_category.iter().copied().fold(1., f64::max);
         // PoE 2 has kinds of its own.
         if let Some(rows) = s.two.as_ref().filter(|_| ui.poe2) {
             let most = rows.kinds.first().map_or(1., |k| k.chaos).max(f64::MIN_POSITIVE);
-            out.push(part().child(head("Where it is")).children(rows.kinds.iter().map(|k| {
+            out.push(part().child(head("Where It Is")).children(rows.kinds.iter().map(|k| {
                 let (kind, lit) = (k.kind, v.hold.picks.kind == Some(k.kind));
                 kind_row(ui, kind, &k.icon, kind, k.chaos, (k.chaos / most).max(0.02), lit).on_click(ui.click(move |v, _, _| { let p = &mut v.hold.picks; p.kind = if p.kind == Some(kind) { None } else { Some(kind) }; v.hold.list.table.top() }))
             })).children(rows.kinds.is_empty().then(|| div().body(SM).text_color(DIM).child("Nothing with a poe.ninja price yet."))).into_any_element());
-        } else { out.push(part().child(head("Where it is")).children(Category::ALL.map(|c| {
+        } else { out.push(part().child(head("Where It Is")).children(Category::ALL.map(|c| {
             let (chaos, lit) = (n.worth.by_category[c as usize], v.hold.picks.category == Some(c));
             kind_row(ui, c.id(), &n.known.icons[c as usize], c.label(), chaos, chaos / most, lit).on_click(ui.click(move |v, _, _| { let p = &mut v.hold.picks; p.category = if p.category == Some(c) { None } else { Some(c) }; v.hold.list.table.top() }))
         })).into_any_element()); }
@@ -419,7 +419,7 @@ fn side_col(v: &NetWorthWindow, ui: &Ui, n: &Now, [sold, place, moves]: [bool; 3
         let (all, edit) = (&n.known.moves, v.open_box());
         let said = |m: &ledger::Move| format!("{} {} ({})", n.worth.lines[m.at].name, words::percent(Some(m.change)), ui.said(m.chaos));
         let rows: Vec<AnyElement> = all.iter().take(8).map(|m| move_line(ui, m, &n.worth.lines[m.at], edit.as_ref(), w, cx)).collect();
-        out.push(part().gap(px(2.)).child(head("Price moves today")).children(rows).children((all.len() > 8).then(|| div().id("more-moves").body(XS).text_color(DIM).child(format!("+{} more", all.len() - 8)).tooltip(tip(all[8..].iter().map(said).collect::<Vec<_>>().join("\n"))))).into_any_element());
+        out.push(part().gap(px(2.)).child(head("Price Moves Today")).children(rows).children((all.len() > 8).then(|| div().id("more-moves").body(XS).text_color(DIM).child(format!("+{} more", all.len() - 8)).tooltip(tip(all[8..].iter().map(said).collect::<Vec<_>>().join("\n"))))).into_any_element());
     }
     out
 }

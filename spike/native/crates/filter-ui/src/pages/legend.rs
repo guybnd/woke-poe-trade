@@ -18,7 +18,7 @@ use woke_ui::widgets::tip;
 /// None: rare gear.
 const TABS: [(Option<Kind>, &str, &str, &str); 12] = [
     (Some(Kind::Currency), "Currency", "Yellow", "Circle"), (Some(Kind::Uniques), "Uniques", "Brown", "Star"), (Some(Kind::Cards), "Cards", "Blue", "Moon"), (Some(Kind::Fragments), "Fragments", "Purple", "UpsideDownHouse"),
-    (Some(Kind::Gems), "Gems", "Cyan", "Triangle"), (Some(Kind::Jewels), "Jewels", "Pink", "Diamond"), (Some(Kind::Maps), "Maps", "White", "Square"), (Some(Kind::Special), "Special gear", "White", "Hexagon"), (None, "Rare gear", "Green", "Hexagon"),
+    (Some(Kind::Gems), "Gems", "Cyan", "Triangle"), (Some(Kind::Jewels), "Jewels", "Pink", "Diamond"), (Some(Kind::Maps), "Maps", "White", "Square"), (Some(Kind::Special), "Special Gear", "White", "Hexagon"), (None, "Rare Gear", "Green", "Hexagon"),
     (Some(Kind::League), "League", "Grey", "Pentagon"), (Some(Kind::Flasks), "Flasks", "Pink", "Raindrop"), (Some(Kind::Gold), "Gold", "Yellow", "Cross"),
 ];
 

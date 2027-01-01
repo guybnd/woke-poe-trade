@@ -30,7 +30,7 @@ pub fn line(this: &mut SearchesWindow, id: i64, cx: &mut Context<SearchesWindow>
     let mut inside = vec![picture.into_any_element()];
     let sign = |id: &'static str, c: char, says: &'static str| div().id(id).flex_none().text_color(ACCENT).child(icon(c, XS)).tooltip(tip(says)).into_any_element();
     if x.pinned { inside.push(sign("pinned", '\u{f08d}', "Pinned")) }
-    if x.is_live() { inside.push(sign("is-live", '\u{f0e7}', "Live search")) }
+    if x.is_live() { inside.push(sign("is-live", '\u{f0e7}', "Live Search")) }
     let title: SharedString = title(&s, x).into();
     let name: SharedString = x.shown().to_string().into();
     let named = div().placed("name").relative().flex_1().min_w_0().truncate().children(word(|| name.clone())).child(name);
@@ -45,7 +45,7 @@ pub fn line(this: &mut SearchesWindow, id: i64, cx: &mut Context<SearchesWindow>
     Line {
         inside,
         on_hover: vec![
-            small("pin", '\u{f08d}', if x.pinned { "Unpin" } else { "Pin to the top" }, "P", x.pinned).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.feature.act(Do::Pin(id)) })).into_any_element(),
+            small("pin", '\u{f08d}', if x.pinned { "Unpin" } else { "Pin to the Top" }, "P", x.pinned).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.feature.act(Do::Pin(id)) })).into_any_element(),
             small("rename", '\u{f304}', "Rename", "F2", false).on_click(cx.listener(move |this, _: &ClickEvent, w, cx| { cx.stop_propagation(); saved_tree::act(this, w, cx, |t, l| t.edit(l, At::Item(id), Kind::Rename)) })).into_any_element(),
             small("remove", '\u{f1f8}', "Remove", "Del", false).on_click(cx.listener(move |this, _: &ClickEvent, w, cx| { cx.stop_propagation(); this.done(vec![Change::Remove(vec![id])], w, cx) })).into_any_element(),
         ],

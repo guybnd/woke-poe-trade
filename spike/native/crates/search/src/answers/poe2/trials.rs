@@ -72,7 +72,7 @@ fn chaos(all: &Trials, rated: &Rated) -> Card {
         let (top, names) = (&f[f.len() - 1], numerals(f));
         TableRow::new(vec![Cell::sub(&top.name, Some(line(&top.text))), if names.len() > 1 { format!("{}-{}", names[0], names[names.len() - 1]) } else { names[0].into() }.into(), rated.chaos(top, top.tier).into()])
     }).collect();
-    Card::new("poe2:trials:chaos", "Trials", "Trial of Chaos modifiers", format!("{} modifiers a round can offer · danger at the top tier", all.families.len()), "fas fa-skull")
+    Card::new("poe2:trials:chaos", "Trials", "Trial of Chaos Modifiers", format!("{} modifiers a round can offer · danger at the top tier", all.families.len()), "fas fa-skull")
         .section(Section::line("An Inscribed Ultimatum shows no modifiers: the trial offers three each round. Type one's name (\"drought\") for every tier.")).section(Section::table(Table::new(&["Modifier", "Tiers", "Danger"], rows)))
 }
 fn family(f: &[Modifier], rated: &Rated) -> Card {
@@ -87,7 +87,7 @@ fn sekhemas(all: &Trials, rated: &Rated) -> Card {
     let (major, minor) = (of(true), of(false));
     let sub = format!("{} major, {} minor", major.len(), minor.len());
     let list = |rows, label: &str| Section::table(Table::new(&["Affliction", "Does", "Danger"], rows)).label(label);
-    Card::new("poe2:trials:afflictions", "Trials", "Trial of the Sekhemas afflictions", sub, "fas fa-hourglass-half").section(list(major, "Major")).section(list(minor, "Minor"))
+    Card::new("poe2:trials:afflictions", "Trials", "Trial of the Sekhemas Afflictions", sub, "fas fa-hourglass-half").section(list(major, "Major")).section(list(minor, "Minor"))
 }
 fn affliction(all: &Trials, name: &str, rated: &Rated) -> Card {
     let mine: Vec<&Affliction> = all.afflictions.iter().filter(|a| a.name == name).collect();

@@ -49,12 +49,12 @@ impl BuildsWindow {
             let main = main_group(groups);
             out = out.child(caps(if s.poe2 { "Skills" } else { "Other Gems" })).children(all.loose.iter().enumerate().map(|(i, g)| {
                 div().id(("loose", i)).flex().flex_col().flex_none().pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE_SOFT)
-                    .children(main.is_some_and(|m| std::ptr::eq(m, *g)).then(|| dim("Main skill").text_color(ACCENT))).child(self.chain(s, o, "chain", g))
+                    .children(main.is_some_and(|m| std::ptr::eq(m, *g)).then(|| dim("Main Skill").text_color(ACCENT))).child(self.chain(s, o, "chain", g))
             }));
         }
         if !all.linked.is_empty() {
             let title = set.filter(|_| real(&o.d.item_sets).len() > 1).map_or(String::new(), |x| format!(" · {}", x.title));
-            out = out.child(caps(format!("{}{title}", if all.main.is_some() || !all.loose.is_empty() { "Other links" } else { "Gear" })));
+            out = out.child(caps(format!("{}{title}", if all.main.is_some() || !all.loose.is_empty() { "Other Links" } else { "Gear" })));
             for (i, r) in all.linked.iter().enumerate() {
                 let head = self.row_head(r, false, false, cx);
                 out = out.child(div().id(("item", i)).flex().flex_col().flex_none().min_w_0().pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE_SOFT).child(head).children(chains(self, r)));
@@ -62,12 +62,12 @@ impl BuildsWindow {
         }
         if !all.plain.is_empty() {
             let rows: Vec<_> = all.plain.iter().enumerate().map(|(i, r)| { let head = self.row_head(r, false, true, cx); div().id(("plain", i)).min_w_0().overflow_hidden().child(head) }).collect();
-            out = out.child(caps(if s.poe2 { "Gear" } else { "Other gear" })).child(div().grid().grid_cols(2).gap_x(px(10.)).gap_y(px(2.)).flex_none().children(rows));
+            out = out.child(caps(if s.poe2 { "Gear" } else { "Other Gear" })).child(div().grid().grid_cols(2).gap_x(px(10.)).gap_y(px(2.)).flex_none().children(rows));
         }
         out = out.children(self.costs(s, cx));
         let trees = o.trees();
         if trees.len() > 1 {
-            out = out.child(caps("Passive trees")).children(trees.into_iter().enumerate().map(|(i, t)| {
+            out = out.child(caps("Passive Trees")).children(trees.into_iter().enumerate().map(|(i, t)| {
                 let now = l.tree.is_some_and(|n| std::ptr::eq(n, t));
                 // Its link is out of a build's file, which someone else may have made: only the web's are opened.
                 let url = Some(t.url.clone()).filter(|u| { let u = u.to_ascii_lowercase(); u.starts_with("https://") || u.starts_with("http://") });
@@ -106,7 +106,7 @@ impl BuildsWindow {
         let all = s.costs.clone().filter(|c| s.rates.divine.is_some() && (c.len() > 1 || c.iter().any(|x| !x.uniques.is_empty())))?;
         let open = s.tool["costsOpen"].as_str().map(str::to_string);
         let mut out = div().placed("costs").flex().flex_col().flex_none()
-            .child(caps_row().child("Cost of each stage").child(info("costs-info", "Prices from poe.ninja, for gear and tree jewels.\n- A range means its variants differ.\n- Rares have no price without a search.")));
+            .child(caps_row().child("Cost of Each Stage").child(info("costs-info", "Prices from poe.ninja, for gear and tree jewels.\n- A range means its variants differ.\n- Rares have no price without a search.")));
         for (n, x) in all.iter().enumerate() {
             let is_open = open.as_deref() == Some(&x.title);
             let set: Value = if is_open { Value::Null } else { json!(x.title) };

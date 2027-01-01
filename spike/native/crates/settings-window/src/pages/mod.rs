@@ -56,7 +56,7 @@ pub fn of_page(id: &str, poe2: bool) -> Option<Page> {
         "debug" => general::debug(poe2),
         "about" => general::about(poe2),
         "credits" => general::credits(poe2),
-        "net-worth" if poe2 => Page::new("").part("PoE 2 stash sync", general::sync()).ask(general::SYNC_KINDS, serde_json::json!({})),
+        "net-worth" if poe2 => Page::new("").part("PoE 2 Stash Sync", general::sync()).ask(general::SYNC_KINDS, serde_json::json!({})),
         _ => return None,
     })
 }

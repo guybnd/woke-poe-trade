@@ -11,18 +11,18 @@ use crate::rule_names::own_tier_label;
 use crate::tuning::Game;
 
 const EDITOR_GROUPS: &[(&str, &str)] = &[
-    ("woke->own", "Your own rules"),
-    ("woke->build", "Your build"),
-    ("woke->safety", "Safety net"),
-    ("woke->rule", "Rules you made"),
+    ("woke->own", "Your Own Rules"),
+    ("woke->build", "Your Build"),
+    ("woke->safety", "Safety Net"),
+    ("woke->rule", "Rules You Made"),
     ("woke->preset", "Presets"),
     ("woke->levelling", "Levelling"),
-    ("woke->chancing", "Bases worth chancing"),
-    ("woke->look", "Label look"),
+    ("woke->chancing", "Bases Worth Chancing"),
+    ("woke->look", "Label Look"),
     // By their tabs.
     ("woke->weights", "Gear"),
     ("woke->currency", "Loot"),
-    ("woke->rest", "Everything else"),
+    ("woke->rest", "Everything Else"),
 ];
 const ITEM_WORDS: [&str; 10] = ["exalted", "divine", "annul", "chaos", "alchemy", "chrom", "chance", "trans", "armour", "lifeforce"];
 pub const UNTAGGED: &str = "untagged:";

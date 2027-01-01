@@ -528,4 +528,4 @@ impl Feature for MapMods {
         }
     }
 }
-fn gone(settings: &Value) -> &'static str { if library::is_on(settings) { "It isn't in the Regex library any more" } else { library::Kept::Off.words() } }
+fn gone(settings: &Value) -> &'static str { if library::is_on(settings) { "It isn't in the Regex Library any more" } else { library::Kept::Off.words() } }

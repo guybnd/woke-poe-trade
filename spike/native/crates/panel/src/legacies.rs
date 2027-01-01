@@ -61,7 +61,7 @@ impl Panel {
         let open = self.legacies_open;
         let button = div().marked("add-legacy").flex().items_center().h(px(22.)).px(px(10.)).border_1().rounded(px(2.)).cursor_pointer().label(px(13.))
             .map(|d| if open { d.border_color(ACCENT).bg(ca(0xd4a64a, 0.14)).text_color(GOLD_HI) } else { d.border_dashed().border_color(LINE_STRONG).text_color(GOLD).hover(|s| s.border_color(ACCENT).text_color(GOLD_HI)) })
-            .child("+ Add a legacy").on_click(cx.listener(|this, _, _, cx| { this.legacies_open = !this.legacies_open; cx.notify() }));
+            .child("+ Add a Legacy").on_click(cx.listener(|this, _, _, cx| { this.legacies_open = !this.legacies_open; cx.notify() }));
         let mut out = div().relative().w(px(wide)).flex().flex_col().children(lines).child(div().flex().justify_center().py(px(4.)).child(button)).children(super::flash::mark("mageblood-lookup"));
         if open {
             let mut tiles = LEGACIES.iter().filter(|l| !shown.contains(&l.0)).map(|l| legacy_tile(*l, f.is_full(), cx)).peekable();
@@ -96,7 +96,7 @@ impl Panel {
         TipRow {
             id: Some(LineId::Duplicates), on: n > 0, after: Some((wide, after.into_any_element())),
             help: Some("How many of its 4 lines at least repeat a legacy that is on, whichever one.".into()),
-            ..TipRow::plain(vec![span("At least", LINE_FACE, ink)])
+            ..TipRow::plain(vec![span("At Least", LINE_FACE, ink)])
         }
     }
 }

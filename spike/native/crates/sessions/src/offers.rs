@@ -59,16 +59,16 @@ fn told(s: &State, cx: &Cx) -> Option<Card> {
     let line = |label: &str, value: String| Row::new(label).value(value);
     let mut rows = vec![line("Played", played.clone()), line("Maps", count.to_string())];
     rows.extend(profit.iter().map(|p| line("Profit", p.clone())));
-    rows.extend(n.best.as_ref().map(|b| line("Best drop", format!("{} · {}", b.name, chaos(b.chaos))).item(b.item())));
-    if count > 0 { rows.push(line("Average map", clock(n.map_ms as f64 / count as f64))) }
-    rows.extend(per_hour(count as f64, n.rate_ms(s.desk.time) as f64, MIN_NIGHT).filter(|h| *h > 0.).map(|h| line("Maps per hour", js::to_fixed(h, 1))));
+    rows.extend(n.best.as_ref().map(|b| line("Best Drop", format!("{} · {}", b.name, chaos(b.chaos))).item(b.item())));
+    if count > 0 { rows.push(line("Average Map", clock(n.map_ms as f64 / count as f64))) }
+    rows.extend(per_hour(count as f64, n.rate_ms(s.desk.time) as f64, MIN_NIGHT).filter(|h| *h > 0.).map(|h| line("Maps per Hour", js::to_fixed(h, 1))));
     let ups = n.level_ups.as_deref().unwrap_or_default();
     rows.extend(ups.iter().map(|l| line(if ups.len() > 1 { &l.char } else { "Level" }, format!("{} \u{2192} {}", l.from, l.to))));
     rows.push(line("Deaths", n.deaths_at.len().to_string()));
     rows.extend(out_of_maps(n).into_iter().map(|(label, ms)| line(label, duration(ms as f64))));
     let minute = |ms: Option<i64>| ms.filter(|m| *m >= 60_000).map(|m| m as f64);
     rows.extend(minute(n.afk_ms).map(|ms| line("AFK", duration(ms))));
-    rows.extend(minute(n.longest_break_ms).map(|ms| line("Longest break", clock(ms))));
+    rows.extend(minute(n.longest_break_ms).map(|ms| line("Longest Break", clock(ms))));
     let sub = format!("{played} · {}{}", maps_word(count), profit.map_or(String::new(), |p| format!(" · {p}")));
     Some(Card::new("answer:session-story", "Answer", night_title(n, live), sub, if s.poe2 { "fas fa-moon" } else { ART }).section(Section::rows(rows)).action(open("Open Sessions", "history")))
 }
@@ -86,7 +86,7 @@ fn last_maps(s: &State, cx: &Cx) -> Option<Card> {
         match maps::item_of(rules, m, |n| known(Namespace::Area, n), |n| known(Namespace::Unique, n)) { Item::Named(n) => row.item(n), Item::None => row }
     }).collect();
     let usual = maps::usual(rules, all.iter().copied()).map_or(String::new(), |ms| format!(": average {}", clock(ms)));
-    Some(Card::new("answer:map-history", "Answer", format!("Last maps{usual}"), format!("Your last {}", maps_word(all.len())), "fas fa-map").section(Section::rows(rows)).action(open("Open Map history", "history")))
+    Some(Card::new("answer:map-history", "Answer", format!("Last maps{usual}"), format!("Your last {}", maps_word(all.len())), "fas fa-map").section(Section::rows(rows)).action(open("Open Map History", "history")))
 }
 
 // ---- PoE 2: what it earned ----
@@ -113,13 +113,13 @@ fn earned(s: &State, cx: &Cx) -> Option<Card> {
         let map = (count > 0).then(|| p.chaos / count as f64);
         let money = |c| cx.rates.price(c);
         rows.push(Row::new("Sold").chaos(p.chaos).note(many(p.sales, "sale", "sales")));
-        rows.push(match hour { Some(h) => Row::new("Per hour").chaos(h), None => Row::new("Per hour").value("under 15 min played").dim() });
-        rows.push(match map { Some(m) => Row::new("Per map").chaos(m), None => Row::new("Per map").value("no maps yet").dim() });
-        if p.unpriced > 0 { rows.push(Row::new("Without a price").value(format!("{} left out", p.unpriced)).dim()) }
+        rows.push(match hour { Some(h) => Row::new("Per Hour").chaos(h), None => Row::new("Per Hour").value("under 15 min played").dim() });
+        rows.push(match map { Some(m) => Row::new("Per Map").chaos(m), None => Row::new("Per Map").value("no maps yet").dim() });
+        if p.unpriced > 0 { rows.push(Row::new("Without a Price").value(format!("{} left out", p.unpriced)).dim()) }
         sub = format!("{} sold{}{}", money(p.chaos), hour.map_or(String::new(), |h| format!(" · {}/h", money(h))), map.map_or(String::new(), |m| format!(" · {} per map", money(m))));
     } else { rows.push(Row::new("Sold").value("nothing yet").dim()) }
     rows.extend([Row::new("Played").value(duration(n.played_ms() as f64)), Row::new("Maps").value(count.to_string())]);
-    Some(Card::new("answer:session-profit", "Answer", if live { "This session: profit" } else { "Last session: profit" }, sub, "fas fa-chart-bar").section(Section::rows(rows))
+    Some(Card::new("answer:session-profit", "Answer", if live { "This Session: Profit" } else { "Last Session: Profit" }, sub, "fas fa-chart-bar").section(Section::rows(rows))
         .section(Section::line("Counts your trade site sales, not your loot.")).action(open("Open Sessions", "history")))
 }
 
@@ -143,11 +143,11 @@ fn last_death(s: &State, cx: &Cx) -> Option<Card> {
     let run = last.run_key.as_deref().and_then(|k| s.deaths.run(k));
     let mut rows = vec![
         Row::new("Death").value(format!("{} in this {}", ordinal(last.nth), if last.run_key.is_some() { "map" } else { "area" })),
-        Row::new(if last.returned { "After coming back" } else { "After entering" }).value(short_time(last.since_enter_ms)),
+        Row::new(if last.returned { "After Coming Back" } else { "After Entering" }).value(short_time(last.since_enter_ms)),
         Row::new("Character").value(&last.character),
     ];
     rows.extend(run.and_then(|r| r.tier).filter(|t| *t != 0).map(|t| Row::new("Waystone").value(format!("Tier {t}"))));
-    rows.extend(last.voice.as_ref().map(|v| Row::new("Last voice").value(format!("{}, {} before", v.name, short_time(v.ms_before)))));
+    rows.extend(last.voice.as_ref().map(|v| Row::new("Last Voice").value(format!("{}, {} before", v.name, short_time(v.ms_before)))));
     let of_map = last.run_key.as_ref().map(|_| match run.map(|r| (r, mods(r))).filter(|m| !m.1.is_empty()) {
         Some((r, rows)) => {
             let of = r.candidates.filter(|n| *n > 1).map_or(String::new(), |n| format!(" (last of {n} checked)"));
@@ -157,5 +157,5 @@ fn last_death(s: &State, cx: &Cx) -> Option<Card> {
     });
     let earlier: Vec<Row> = before.iter().take(EARLIER).map(|d: &Death| Row::new(&d.name).value(format!("{} death", ordinal(d.nth))).note(when(d.at, cx.now as i64))).collect();
     Some(Card::new("poe2-death-last", "Deaths", format!("Last death: {}", last.name), when(last.at, cx.now as i64), "fas fa-skull").title(&last.name)
-        .section(Section::rows(rows)).sections(of_map).sections((!earlier.is_empty()).then(|| Section::rows(earlier).label("Earlier deaths"))).action(open("Open Sessions", "history")))
+        .section(Section::rows(rows)).sections(of_map).sections((!earlier.is_empty()).then(|| Section::rows(earlier).label("Earlier Deaths"))).action(open("Open Sessions", "history")))
 }

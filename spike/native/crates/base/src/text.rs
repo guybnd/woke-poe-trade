@@ -27,6 +27,11 @@ pub fn capital(s: &str) -> String {
     let mut c = s.chars();
     c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
+/// A name with the game's capitals, for one that settings or a table keep in others: "Damage over time" is "Damage Over Time".
+pub fn game_caps(name: &str) -> String {
+    let small = |w: &str| matches!(w, "a" | "an" | "the" | "of" | "in" | "on" | "for" | "to" | "and" | "or" | "per" | "with" | "at" | "by" | "from" | "as");
+    name.split(' ').enumerate().map(|(i, w)| if i > 0 && small(w) { w.into() } else { capital(w) }).collect::<Vec<_>>().join(" ")
+}
 /// A file's bytes as text, as Node reads them: what isn't UTF-8 becomes the replacement character.
 pub fn lossy(bytes: Vec<u8>) -> String { String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()) }
 

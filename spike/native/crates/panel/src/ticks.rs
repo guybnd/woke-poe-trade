@@ -146,9 +146,9 @@ impl Panel {
         let most = self.kit.player().most;
         div().flex().flex_col().py(px(4.))
             .child(row("ticks-none", state == AllState::None, tick_box(false, px(11.)).into_any_element(), "None".into(), none_key).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Nothing, cx))))
-            .children(has_list.then(|| row("ticks-obvious", obvious, icon('\u{f06a}', px(11.)).into_any_element(), "Obvious mods".into(), None).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Obvious, cx)))))
-            .child(row("ticks-best", best, icon('\u{f005}', px(11.)).into_any_element(), format!("Best, up to {most}").into(), best_key).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Best, cx))))
-            .child(row("ticks-all", state == AllState::All && !obvious && !best, tick_box(true, px(11.)).into_any_element(), "Every mod".into(), None).on_click(cx.listener(|this, _, _, cx| { this.before_changes(); this.beside_strips(|p| p.act(|p| p.tick_every())); this.changed(cx) })))
+            .children(has_list.then(|| row("ticks-obvious", obvious, icon('\u{f06a}', px(11.)).into_any_element(), "Obvious Mods".into(), None).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Obvious, cx)))))
+            .child(row("ticks-best", best, icon('\u{f005}', px(11.)).into_any_element(), format!("Best, Up to {most}").into(), best_key).on_click(cx.listener(|this, _, _, cx| this.start_as(Start::Best, cx))))
+            .child(row("ticks-all", state == AllState::All && !obvious && !best, tick_box(true, px(11.)).into_any_element(), "Every Mod".into(), None).on_click(cx.listener(|this, _, _, cx| { this.before_changes(); this.beside_strips(|p| p.act(|p| p.tick_every())); this.changed(cx) })))
             .child(div().mt(px(4.)).pt(px(6.)).pb(px(4.)).px(px(8.)).border_t_1().border_color(CHIP_LINE).flex().items_center().child(div().flex_1().text_color(DIM).child("Start with")).child(self.start_parts("start", cx)))
             .into_any_element()
     }

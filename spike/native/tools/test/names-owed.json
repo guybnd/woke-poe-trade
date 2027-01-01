@@ -1,8 +1,3 @@
 [
-{"file":"panel/src/menu.rs","text":"Ticked or not as the price check decides"},
-{"file":"panel/src/menu.rs","text":"Always tick this mod on new price checks"},
-{"file":"panel/src/menu.rs","text":"Never tick this mod on new price checks"},
-{"file":"panel/src/tooltip_gem.rs","text":"Corrupted, more than 20% quality"},
-{"file":"price/src/filters/poe2.rs","text":"Spirit: the base and its Spirit mods. Quality doesn't raise Spirit. Ticked only when mods raised it."},
-{"file":"price/src/filters/poe2.rs","text":"More augmentable sockets than this base usually has ({usual}). Ticked for you."}
+
 ]

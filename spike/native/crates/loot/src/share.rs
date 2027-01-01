@@ -43,7 +43,7 @@ crate::words! {
 impl Page {
     pub fn label(self) -> &'static str {
         match self {
-            Page::Loot => "All loot (ruler, steps, bias)",
+            Page::Loot => "All Loot (ruler, steps, bias)",
             Page::Currency => "Currency",
             Page::Fragments => "Fragments",
             Page::Cards => "Cards",
@@ -52,9 +52,9 @@ impl Page {
             Page::Maps => "Maps",
             Page::Jewels => "Jewels",
             Page::League => "League",
-            Page::Gear => "Equipment, flasks, recipes",
-            Page::Presets => "Looks, sounds, presets",
-            Page::Changes => "Rule changes, own rules",
+            Page::Gear => "Equipment, Flasks, Recipes",
+            Page::Presets => "Looks, Sounds, Presets",
+            Page::Changes => "Rule Changes, Own Rules",
         }
     }
 }

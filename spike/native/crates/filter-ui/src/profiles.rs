@@ -86,12 +86,12 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &Ap
                         .title(if id == active { "In use".to_string() } else { "Switch to it; the game loads it too.".into() }).into()
                 }).collect();
                 out.push(Entry::Line);
-                out.push(item("New profile", ask_for(Asking::New, f.profiles.new_name())).sign('\u{f067}').into());
+                out.push(item("New Profile", ask_for(Asking::New, f.profiles.new_name())).sign('\u{f067}').into());
                 out.push(item(format!("Copy of “{name}”"), ask_for(Asking::Copy(name.clone()), f.profiles.copy_name(&name))).sign('\u{f24d}').into());
                 out.push(item(format!("Rename “{name}”"), ask_for(Asking::Rename(active), name.clone())).sign('\u{f304}').into());
                 let shares = |import: bool| { let share = share.clone(); on(move |(), w: &mut Window, cx: &mut App| share.update(cx, |s, cx| s.start(import, w, cx))) };
                 out.push(item(format!("Share “{name}”…"), shares(false)).sign('\u{f1e0}').into());
-                out.push(item("Import a shared filter…", shares(true)).sign('\u{f56f}').into());
+                out.push(item("Import a Shared Filter…", shares(true)).sign('\u{f56f}').into());
                 out.push(item(format!("Remove “{name}”"), ask_for(Asking::Remove(active), String::new())).sign('\u{f2ed}').ink(DOWN).off(list.len() < 2).into());
                 menu(&inner, out)
             }));

@@ -59,7 +59,7 @@ fn a_note_outlives_its_window(cx: &mut TestAppContext) {
         act!(|a, _, cx| a.see(true, cx));
         assert!(took().is_empty());
         // One with a way on has nothing to take back, for Ctrl + Z neither, and goes on as words alone.
-        made.borrow()[0].clone().update(cx, |_, cx| cx.emit(Say::Door("sign in first".into(), "Sign in".into(), on(|(), _, _| ()))));
+        made.borrow()[0].clone().update(cx, |_, cx| cx.emit(Say::Door("sign in first".into(), "Sign In".into(), on(|(), _, _| ()))));
         cx.run_until_parked();
         act!(|a, _, cx| { assert!(a.undo_since(cx).is_none()); a.see(false, cx) });
         let had = took();

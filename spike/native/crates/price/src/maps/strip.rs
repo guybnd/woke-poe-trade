@@ -21,10 +21,10 @@ pub const PROPS: [(&str, &str); 12] = [
     ("Currency", "pseudo.pseudo_map_more_currency_drops"),
     ("Threads", "pseudo.pseudo_map_more_scarab_drops"),
     ("Maps", "pseudo.pseudo_map_more_map_drops"),
-    ("Div cards", "pseudo.pseudo_map_more_card_drops"),
+    ("Div Cards", "pseudo.pseudo_map_more_card_drops"),
     // PoE 2's, with Rarity and Pack.
     ("Waystones", "item.map_drop_chance"),
-    ("Mon. rarity", "item.map_rare_monsters"),
+    ("Mon. Rarity", "item.map_rare_monsters"),
     ("Effect", "item.map_magic_monsters"),
     ("Revives", "item.map_revives"),
 ];
@@ -42,7 +42,7 @@ fn raises(label: &str) -> &'static str {
         "Threads" => "More Threads dropped.",
         "Maps" => "More maps dropped.",
         "Waystones" => "Waystone Drop Chance: more waystones drop.",
-        "Mon. rarity" => "Monster Rarity: more magic and rare monsters.",
+        "Mon. Rarity" => "Monster Rarity: more magic and rare monsters.",
         "Effect" => "Monster Effectiveness: harder monsters that give more.",
         "Revives" => "Revives Available: how many times you can come back.",
         _ => "More divination cards dropped.",
@@ -87,7 +87,7 @@ impl Kind {
         }
         let any = |key: &str, label: &str, orig: &str| KindChoice { key: key.into(), label: label.into(), picks: ["off".into(), "off".into(), orig.into()] };
         out.push(any("any-originator", "Any Originator", "has"));
-        out.push(any("any", "Any kind", "off"));
+        out.push(any("any", "Any Kind", "off"));
         out
     }
 }

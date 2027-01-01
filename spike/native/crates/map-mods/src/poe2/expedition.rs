@@ -10,5 +10,5 @@ pub const SAGAS: [&str; 5] = ["Medved's Saga", "Vorana's Saga", "Uhtred's Saga",
 pub fn key(m: &Family) -> String { m.lines.join("\n") }
 pub fn upside(m: &Family) -> bool { m.kind == "S" }
 pub fn tip(m: &Family, r: Rating) -> Tip {
-    Tip { head: if upside(m) { "Remnant upside" } else { "Remnant downside" }.into(), text: m.lines.clone(), notes: vec![r.title().into()] }
+    Tip { head: if upside(m) { "Remnant Upside" } else { "Remnant Downside" }.into(), text: m.lines.clone(), notes: vec![r.title().into()] }
 }
