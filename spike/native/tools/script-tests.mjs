@@ -13,7 +13,7 @@ const ALWAYS = ['tools/test/source.test.mjs', 'tools/test/words.test.mjs', 'tool
 const COMPILES = /^tools\/(line\/|keep-dates)/
 const RUNNER = HERE + 'tools/test/'
 /** Read by one of those that run at every join, and by nothing else. */
-const WORDS = 'words-kept.json'
+const WORDS = ['words-kept.json', 'names-owed.json', 'names.mjs', 'words.mjs']
 
 /** `files` as git names them. `there`: is that file there. */
 export function scriptTests (files, there = f => existsSync(path.join(native, f))) {
@@ -23,7 +23,7 @@ export function scriptTests (files, there = f => existsSync(path.join(native, f)
 /** The tests of what plays the on-screen tests, when these files change it: all of them, or only the
     test files that changed. Not those that run at every join. */
 export function runnerTests (files, all = () => readdirSync(path.join(native, 'tools/test')).filter(f => f.endsWith('.test.mjs'))) {
-  const own = files.filter(f => f.startsWith(RUNNER) && !f.endsWith('.md')).map(f => f.slice(RUNNER.length)).filter(f => f !== WORDS)
+  const own = files.filter(f => f.startsWith(RUNNER) && !f.endsWith('.md')).map(f => f.slice(RUNNER.length)).filter(f => !WORDS.includes(f))
   return (own.length ? all() : []).filter(f => own.includes(f) || own.some(x => !x.endsWith('.test.mjs'))).map(f => `tools/test/${f}`).filter(f => !ALWAYS.includes(f))
 }
 export const args = tests => ['--test', '--test-reporter=tap', ...tests]
