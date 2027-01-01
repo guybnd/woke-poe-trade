@@ -5,7 +5,7 @@ use super::numbers::Num;
 use super::Panel;
 use woke_price::look::kind::CULTIVATION_ORB;
 use super::magic_menu::Scope;
-use gpui::{AnimationExt as _, AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::data::Namespace;
 use woke_core::parser::item::ItemRarity;
 use woke_core::parser::meta::ItemCategory;
@@ -331,8 +331,8 @@ impl Panel {
 /// The button to press next: its glow comes and goes, slowly enough to cost next to nothing.
 /// It lies behind the button, which stays the same one as the glow starts and stops.
 pub(crate) fn glowing(on: bool, button: gpui::Stateful<gpui::Div>) -> gpui::Div {
-    let pulse = gpui::Animation::new(std::time::Duration::from_millis(1600)).repeat().with_max_fps(12.);
-    div().relative().flex().flex_none().when(on, |d| d.child(div().absolute().inset_0().rounded(px(2.)).with_animation("glow", pulse, |d, t| {
+    let pulse = gpui::Animation::new(std::time::Duration::from_millis(1600)).with_max_fps(12.);
+    div().relative().flex().flex_none().when(on, |d| d.child(woke_ui::parts::moves::rounds("glow", pulse, div().absolute().inset_0().rounded(px(2.)), |d, t| {
         let far = gpui::ease_in_out(1. - (2. * t - 1.).abs());
         d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10. - 6. * far, 2. - 2. * far, Rgba { a: 0.55 - 0.25 * far, ..ACCENT }, false)])
     }))).child(button)

@@ -33,7 +33,7 @@ impl<T: Clone + PartialEq> Rolls<T> {
 
 /// `now`: all that `draw` draws from, so also its colour. `high`: a line of it, in pixels.
 pub fn roll<T: Clone + PartialEq + 'static>(id: impl Into<ElementId>, now: T, high: f32, draw: impl Fn(&T) -> AnyElement, w: &mut Window, cx: &mut App) -> Div {
-    let moves = !cx.reduce_motion();
+    let moves = !super::moves::off(cx);
     let kept = w.use_keyed_state(id.into(), cx, |_, _| Rc::new(RefCell::new(Rolls { now: None, was: None }))).read(cx).clone();
     let going = kept.borrow_mut().at(&now, moves, Instant::now());
     let Some((was, part)) = going else { return div().relative().child(draw(&now)) };

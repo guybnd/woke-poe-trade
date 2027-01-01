@@ -215,6 +215,8 @@ impl Overlay {
         self.layers.raise(Layer::Check);
         let (fade, grows) = (fade_now(), self.grows_from.take().filter(|_| matches!(shown, Shown::Window(_))));
         let comes = if matches!(shown, Shown::Rule { .. }) { Some(moves::opens()) } else if matches!(shown, Shown::Ready) { Some(moves::ready_comes()) } else { (!fade.is_zero()).then(|| grows.map_or_else(|| gpui::Moving::new().fade(SEEN, 1., fade, |t| 1. - (1. - t).powi(5)), moves::grows)) };
+        // Nothing is left to play for when animations are switched on again.
+        let comes = comes.filter(|_| !(matches!(shown, Shown::Window(_) | Shown::Card { .. }) && self.check_still()));
         self.open = Some(Open { shown, fade: Some(fade), comes, _events: events });
         let built = pressed.elapsed();
         // None without a key: a click made it.

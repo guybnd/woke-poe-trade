@@ -66,6 +66,8 @@ pub struct Choices {
 }
 
 impl Choices {
+    /// The price check stands still: its own "Animations", in the look that has the switch.
+    pub fn stands_still(&self) -> bool { self.tooltip_look && !self.tooltip_moves }
     /// `settings`: all of them, as saved.
     pub fn read(settings: &Value, poe2: bool) -> Choices {
         let check = settings["widgets"].as_array().into_iter().flatten().find(|w| w["wmType"] == "price-check").unwrap_or(&Value::Null);
@@ -295,7 +297,9 @@ mod tests {
         assert!(!Choices::read(&kept, false).tooltip_look && !keep_tooltip(&mut Value::Null, true));
         // It moves until that's switched off.
         assert!(c.tooltip_moves && Choices::read(&kept, false).tooltip_moves && !keep_tooltip_moves(&mut kept, true));
-        assert!(keep_tooltip_moves(&mut kept, false) && !Choices::read(&kept, false).tooltip_moves && !keep_tooltip_moves(&mut kept, false));
+        assert!(!c.stands_still() && keep_tooltip_moves(&mut kept, false) && !Choices::read(&kept, false).tooltip_moves && !keep_tooltip_moves(&mut kept, false));
+        // The classic look has no such switch, so it goes on as it was.
+        assert!(!Choices::read(&kept, false).stands_still() && keep_tooltip(&mut kept, true) && Choices::read(&kept, false).stands_still());
         // The window's own settings come back as they were picked, and the defaults are a new player's.
         for poe2 in [false, true] {
             let mut kept = json!({ "widgets": [{ "wmType": "price-check" }], "woke": {} });

@@ -665,6 +665,7 @@ fn left_click(width: f32) -> Div {
 
 impl Render for InstantCard {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _still = crate::as_the_check();
         let found = self.about.found();
         let info = &self.about.item.info;
         let (tint, art) = match () {
@@ -824,6 +825,7 @@ impl NinjaVerdict {
 
 impl Render for NinjaVerdict {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _still = crate::as_the_check();
         let found = self.about.found();
         let gamble = is_unid_variable_unique(&self.about.item, self.about.poe2());
         let body = match (&self.unid, &found) {
