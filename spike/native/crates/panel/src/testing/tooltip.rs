@@ -1498,3 +1498,25 @@ fn how_good_its_rolls_are(cx: &mut TestAppContext) {
         assert_eq!(on(&o), !was, "{game:?}: a click is the line's");
     }
 }
+
+/// The ornament at the left of a glove's plate says something on hover, the same each time, and nothing on other items.
+#[gpui::test]
+fn the_plate_of_gloves(cx: &mut TestAppContext) {
+    for (game, class, base, boots) in [(Game::Poe1, "Gloves", "Crusader Gloves", "Crusader Boots"), (Game::Poe2, "Gloves", "Blacksteel Gauntlets", "Rawhide Boots")] {
+        let text = |class: &str, base: &str, end: &str| format!("Item Class: {class}\nRarity: Rare\nEntropy Clutches\n{base}\n--------\nItem Level: 82\n--------\n{{ Prefix Modifier \"Rotund\" (Tier: 3) \u{2014} Life }}\n+64(60-69) to maximum Life\n{end}");
+        let roll = |o: &Open| o.panel.read_with(o.cx, |p, _| crate::tooltip_plate::rolled(&p.item));
+        let mut o = styled_text(game, &text(class, base, ""), cx);
+        let (at, plate) = (place(&mut o, "plate-end"), place(&mut o, "plate"));
+        assert!(plate.contains(&at.origin) && plate.contains(&at.bottom_right()), "{game:?}");
+        o.cx.simulate_mouse_move(at.center(), None, gpui::Modifiers::none());
+        o.cx.executor().advance_clock(std::time::Duration::from_secs(2));
+        draw(&mut o);
+        place(&mut o, "plate-said");
+        let first = roll(&o);
+        assert!((3. ..=9.).contains(&first) && (first * 10.).fract() == 0., "{game:?}: {first}");
+        let o = styled_text(game, &text(class, base, "--------\nNote: ~price 1 divine\n"), cx);
+        assert_eq!(roll(&o), first, "{game:?}: with a price on it");
+        let mut o = styled_text(game, &text("Boots", boots, ""), cx);
+        assert!(spot(&mut o, "plate").is_some() && spot(&mut o, "plate-end").is_none(), "{game:?}: boots");
+    }
+}
