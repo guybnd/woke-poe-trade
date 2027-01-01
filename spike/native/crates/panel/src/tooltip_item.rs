@@ -86,6 +86,7 @@ impl Panel {
         let tablet = self.tablet_tip();
         // A tablet's mods are lines of its search, and its sides aren't searched.
         let slots = tip_now.slots.filter(|_| tablet.is_none());
+        self.tooltip.sided = slots.is_some();
         let gem = self.gem_tip();
         let listed = self.picked_lines();
         self.find_map_rows();
@@ -173,17 +174,18 @@ impl Panel {
         for (part, rows) in sections {
             // The prefixes and the suffixes stand apart where the item tells them.
             let sides = part == Part::Mods && slots.is_some();
-            let mut group: Vec<(Option<AffixSide>, Vec<AnyElement>)> = vec![];
+            let mut group: Vec<(Option<AffixSide>, Vec<AnyElement>, bool)> = vec![];
             for (side, row) in rows {
                 let side = side.filter(|s| sides && *s != AffixSide::Both);
+                let tier = matches!(&row, Drawn::Line(l) if l.wing.is_some());
                 let el = match row { Drawn::Whole(el) => el, Drawn::Line(l) => self.drawn_line(*l, wide, window, cx), Drawn::Group(g) => self.drawn_group(*g, wide, window, cx) };
-                match group.last_mut() { Some(g) if g.0 == side => g.1.push(el), _ => group.push((side, vec![el])) }
+                match group.last_mut() { Some(g) if g.0 == side => { g.1.push(el); g.2 |= tier } _ => group.push((side, vec![el], tier)) }
             }
             let mut heads = slots.filter(|_| alt && sides).map(|s| (Some(s.prefix), Some(s.suffix)));
             let suffix = group.iter().rposition(|g| g.0 == Some(AffixSide::Suffix));
-            let rows = div().relative().flex().flex_col().children(group.into_iter().enumerate().map(|(i, (side, rows))| {
+            let rows = div().relative().flex().flex_col().children(group.into_iter().enumerate().map(|(i, (side, rows, tiers))| {
                 let head = heads.as_mut().and_then(|h| match side { Some(AffixSide::Prefix) => h.0.take(), Some(AffixSide::Suffix) if Some(i) == suffix => h.1.take(), _ => None });
-                self.side_box(side.filter(|_| alt), head, tip_now.empty, rows, cx)
+                self.side_box(side, head, tip_now.empty, rows, (alt, tiers), cx)
             }));
             // A side without a mod has its open slot all the same.
             let rows = rows.children(heads.map(|h| [(AffixSide::Prefix, h.0), (AffixSide::Suffix, h.1)].into_iter().filter_map(|(s, h)| Some(self.side_head_line(s, h?, tip_now.empty, cx))).collect::<Vec<_>>()).unwrap_or_default());
@@ -354,16 +356,9 @@ impl Panel {
         let nums = f.filter(|f| f.roll.is_some() && (f.option.is_none() || is_empty_row(f)) && f.oils.is_empty()).and_then(|f| f.roll.as_ref()).map(|r| [r.min, r.max]);
         let id = f.map(|f| LineId::Row(f.id));
         let reach = id.filter(|_| on).and_then(|id| self.reach_of(id));
-        let wing = f.filter(|_| self.has_wing(alt, window) && l.adds.is_none()).and_then(|f| self.tier_said(l, f).map(|(words, ink, top)| self.wing_tier(f.id, words, ink, top, l.side.is_none_or(|s| s == AffixSide::Both), cx)));
-        let tier = f.filter(|_| self.kit.player().tiers_always && l.adds.is_none()).and_then(|f| {
-            let (tier, top) = (kind::tier(f), kind::is_top_tier(&kind::tier(f)));
-            if tier.is_empty() { return None }
-            let wide = num_width(&tier, 11., window).ceil();
-            let el = self.tiers_in_lines(alt, window).then(|| self.on_tier(f.id, div().marked(("tip-tier", f.id.0 as usize)), cx).num(XS).semibold().text_color(if top { GOLD_HI } else { LABEL_INK }).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child(tier).into_any_element());
-            Some((wide, el))
-        });
+        let wing = f.filter(|_| self.tooltip.wide_out && l.adds.is_none()).and_then(|f| self.tier_said(l, f).map(|(words, ink, top)| self.wing_tier(f.id, words, ink, top, !self.tooltip.sided || l.side.is_none_or(|s| s == AffixSide::Both), cx)));
         TipRow {
-            tier, wing, id, words, on, not, any: false, nums, exact: false, before: None, rolled: l.divine.is_some(), after: self.divine_chip(l, window), reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
+            wing, id, words, on, not, any: false, nums, exact: false, before: None, rolled: l.divine.is_some(), after: self.divine_chip(l, window), reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
             tags: skill_picture(l, part, self.line_high()).into_iter().chain(kind::orb_of(l.kind, l.vaal).map(|orb| (20., self.gave(orb, f.map_or_else(|| match &l.words { Words::Line(t) => t.clone(), _ => String::new() }, |f| f.id.0.to_string()), self.line_high().min(20.))))).chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: None,
@@ -399,7 +394,7 @@ impl Panel {
             let (wide, chip) = mods_fold(div().marked(key("tip-open")).debug_selector(move || format!("tip-open-{}", id.0)), n, open, kind_colour(kind::Kind::Pseudo), w);
             out.push((wide, chip.on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.toggle_unfold(id, cx) })).into_any_element()));
         }
-        if alt && l.adds.is_none() && !self.kit.player().tiers_always && !self.has_wing(alt, w) && let Some((words, ink, top)) = self.tier_said(l, f) {
+        if self.says_tiers(alt) && l.adds.is_none() && !self.tooltip.wide_out && let Some((words, ink, top)) = self.tier_said(l, f) {
             let wide = num_width(&words, 11., w) + if top { 8. } else { 0. };
             out.push((wide, self.on_tier(id, div().marked(key("tip-tier")), cx).flex().items_center().gap(px(4.)).num(XS).semibold().text_color(ink).cursor_pointer().child(words)
                 .when(top, |d| d.child(div().size(px(4.)).rounded_full().bg(GOLD_HI))).into_any_element()));
@@ -417,12 +412,13 @@ impl Panel {
         let (letter, ink) = match l.side { Some(AffixSide::Prefix) => ("P", PREFIX), Some(AffixSide::Suffix) => ("S", SUFFIX), _ => ("T", c(0x6a6256)) };
         (!tier.is_empty()).then(|| (tier.strip_prefix('T').map_or_else(|| tier.clone(), |n| format!("{letter}{n}")), ink, kind::is_top_tier(&tier)))
     }
-    /// With Alt a side's mods are outlined, with its count and its open slot. Neither takes any room.
-    fn side_box(&self, side: Option<AffixSide>, head: Option<SideSlots>, empty: [Option<usize>; 2], rows: Vec<AnyElement>, cx: &mut Context<Self>) -> AnyElement {
+    /// With Alt a side's mods are outlined, with its count and its open slot. Neither takes any room. Their tiers beside
+    /// the item have a ground of their own, held Alt or not.
+    fn side_box(&self, side: Option<AffixSide>, head: Option<SideSlots>, empty: [Option<usize>; 2], rows: Vec<AnyElement>, (alt, tiers): (bool, bool), cx: &mut Context<Self>) -> AnyElement {
         let ink = match side { Some(AffixSide::Prefix) => PREFIX, Some(AffixSide::Suffix) => SUFFIX, _ => return div().relative().flex().flex_col().children(rows).into_any_element() };
-        let wing = self.tooltip.wide_out;
+        let wing = self.tooltip.wide_out && tiers;
         div().relative().flex().flex_col().when(wing, |d| d.child(self.wing_box(ink))).children(rows)
-            .child(div().absolute().top_0().bottom_0().left(px(3.)).right(px(3.)).rounded(px(3.)).border_1().border_color(Rgba { a: 0.42, ..ink }))
+            .when(alt, |d| d.child(div().absolute().top_0().bottom_0().left(px(3.)).right(px(3.)).rounded(px(3.)).border_1().border_color(Rgba { a: 0.42, ..ink })))
             .children(head.zip(side).map(|(s, side)| self.side_head_line(side, s, empty, cx))).into_any_element()
     }
     /// "Prefixes 2/3" and "+ Open prefix", on the line between the sections.
