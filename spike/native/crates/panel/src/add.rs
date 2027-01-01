@@ -5,6 +5,7 @@ use woke_ui::places::Placed as _;
 use super::numbers::{AddBox, NumberBox};
 use super::row::kind_colour;
 use super::Panel;
+use super::tooltip::Pop;
 use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, MouseDownEvent, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
 use std::sync::Arc;
 use woke_price::actions::{Action, runes};
@@ -269,7 +270,8 @@ impl Panel {
         let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(look::tall(28.)).border_t_1().border_dashed().border_color(LINE).map(|d| if strip { d.num(MD) } else { d.label(LG) })
             .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
             .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().pr(px(20.)).when(blank, |d| d.italic()).child(field));
-        let mut out = div().placed(("add", group as usize)).flex().flex_col()
+        let mut out = div().placed(("add", group as usize)).relative().flex().flex_col()
+            .when(add::groups_of(&self.preset().filters)[0].id == group, |d| d.debug_selector(|| "add-line".into()).children(super::flash::mark("add-line")))
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| this.add_key(group, e, cx)))
             .child(bar);
         if open {
@@ -321,6 +323,8 @@ impl Panel {
         out.into_any_element()
     }
 
+    #[cfg(test)]
+    pub(crate) fn add_words(&self, cx: &gpui::App) -> Option<String> { self.adding.lines.first().map(|l| l.1.field.read(cx).text().to_owned()) }
     #[cfg(test)]
     pub(crate) fn found_mods(&self) -> Vec<String> { let index = self.kit.add_index(self.on_map()); self.adding.lines.iter().flat_map(|l| &l.1.hits).map(|h| index.entry(h).stat_ref.clone()).collect() }
     /// The empty box's list, while it has the keyboard.
@@ -435,6 +439,52 @@ impl Panel {
         if self.adding.menu.take().is_some() { self.shut_group_menu(cx); return true }
         open.is_some()
     }
+
+    /// A key's character with no box in focus: a letter opens "Add a mod" with it, and the list that is open takes any.
+    /// Not a digit: that is a stray flask. False: nothing was done.
+    pub fn type_to_add(&mut self, c: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let listed = self.tooltip.pop == Some(Pop::Add);
+        if c.is_empty() || !c.chars().all(|c| if listed { !c.is_control() } else { c.is_alphabetic() }) || !self.can_type_to_add() { return false }
+        if self.tooltip.pop.is_some() && !listed || self.has_list_up(cx) { return false }
+        let first = add::groups_of(&self.preset().filters)[0].id;
+        let field = if self.as_tooltip() {
+            if !listed { self.open_adding(first, window, cx) }
+            self.tooltip.finder.as_ref().map(|f| f.field.clone())
+        } else if self.maps.tablet_facts.is_some() {
+            if self.maps.finder.is_none() { self.open_finder(window, cx) }
+            self.show_typed("add-mod", cx);
+            self.maps.finder.as_ref().map(|f| f.field.clone())
+        } else if self.maps.board.is_some() {
+            if self.maps.picking.is_none() { self.open_picking(window, cx) }
+            self.show_typed("add-mod", cx);
+            self.maps.picking.as_ref().map(|p| p.field.clone())
+        } else {
+            self.show_typed("add-line", cx);
+            self.search_line(first).map(|l| l.field.clone())
+        };
+        let Some(field) = field else { return false };
+        // The gear's tips say it, and lie over the list.
+        self.frame.shut();
+        let text = format!("{}{c}", field.read(cx).text());
+        field.update(cx, |f, cx| { f.set(text, cx); cx.emit(FieldEvent::Changed) });
+        window.focus(&field.focus_handle(cx), cx);
+        cx.notify();
+        true
+    }
+    /// The classic look's box lies in what scrolls and folds: it is brought into sight.
+    fn show_typed(&mut self, spot: &'static str, cx: &mut Context<Self>) {
+        self.list_open = true;
+        if self.on_strip() && !self.mods_open() { self.open_mods(true, cx) }
+        super::flash::reveal(spot, self.scroll.clone());
+    }
+    /// A menu or a small window over the check, which the next key is for.
+    fn has_list_up(&self, cx: &gpui::App) -> bool {
+        let m = &self.maps;
+        self.has_menu() || self.menu.is_some() || self.magic_menu.is_some() || self.cluster.is_some() || self.online.is_some() || self.adding.menu.is_some() || self.picking.class_open
+            || m.kinds_open || m.reward.is_some() || m.naming.is_some() || self.parts.as_ref().is_some_and(|p| p.unit_menu.is_some()) || self.saving.as_ref().is_some_and(|s| s.read(cx).is_open())
+    }
+    /// Whether that works for this item: not for a Valdo's map, nor a map with no list of its own.
+    pub(crate) fn can_type_to_add(&self) -> bool { self.can_add() && !self.asks_which() && (self.as_tooltip() || !self.on_strip() || !self.is_valdo() && (self.maps.board.is_some() || self.maps.tablet_facts.is_some())) }
 
     /// For off-screen drawing: `group:words` typed and, with `pick`, its first line taken.
     pub(crate) fn type_added(&mut self, text: &str, pick: bool, window: &mut Window, cx: &mut Context<Self>) {
