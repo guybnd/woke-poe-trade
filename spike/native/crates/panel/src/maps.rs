@@ -396,9 +396,9 @@ impl Panel {
                 line(i, r == now, super::map_board::rating_word(r).into()).when_some(rating_colour(r), |d, c| d.text_color(c)).child(div().text_size(XS).text_color(DIM).child(hint)).on_click(cx.listener(move |this, _, _, cx| {
                     if r == now { this.maps.menu = None; cx.notify() } else { this.rate_said(&of, now, r, cx) }
                 })).into_any_element()
-            }).chain(std::iter::once(div().placed("map-menu-all").mt(px(3.)).pt(px(3.)).border_t_1().border_color(LINE).flex().items_center().h(look::tall(26.)).px(px(8.)).cursor_pointer().text_color(ACCENT).hover(|s| s.bg(ACCENT_SOFT)).child("All ratings in Map mods")
+            }).chain(std::iter::once(div().placed("map-menu-all").mt(px(3.)).pt(px(3.)).border_t_1().border_color(LINE).flex().items_center().h(look::tall(26.)).px(px(8.)).cursor_pointer().text_color(ACCENT).hover(|s| s.bg(ACCENT_SOFT)).child("All Ratings in Map Mods")
                 .on_click(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.emit(super::PanelEvent::MapMods); cx.notify() })).into_any_element())).collect()),
-            MapMenu::Tablet { at, id } => (*at, ["Replace with current search", "Rename", "Delete"].into_iter().enumerate().map(|(i, words)| {
+            MapMenu::Tablet { at, id } => (*at, ["Replace with Current Search", "Rename", "Delete"].into_iter().enumerate().map(|(i, words)| {
                 let id = id.clone();
                 div().placed(("map-menu", i)).flex().items_center().h(look::tall(24.)).px(px(8.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).child(words)
                     .on_click(cx.listener(move |this, _, w, cx| this.tablet_does(i, &id, w, cx))).into_any_element()

@@ -106,7 +106,7 @@ impl SessionsWindow {
             rows.push(match fate { Some(f) => div().flex().flex_none().flex_col().child(line).child(f).into_any_element(), None => line });
         }
         if l.more > 0 {
-            rows.push(div().flex().flex_none().px(PAD).py(px(6.)).child(bits::ghost("show-more").child(format!("Show more ({} older)", l.more)).on_click(cx.listener(|this, _, _, cx| { this.pick.rows += PAGE; cx.notify() }))).into_any_element());
+            rows.push(div().flex().flex_none().px(PAD).py(px(6.)).child(bits::ghost("show-more").child(format!("Show More ({} Older)", l.more)).on_click(cx.listener(|this, _, _, cx| { this.pick.rows += PAGE; cx.notify() }))).into_any_element());
         }
         // The list has an `id` alone: a place would be a child before the first row, which it counts from.
         div().placed("history").relative().flex().flex_col().flex_1().min_h_0()
@@ -122,7 +122,7 @@ impl SessionsWindow {
         div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(8.))
             .child(div().flex_1().min_w_0().child(cells("history-totals", vec![
                 Tile::new("Maps", bold(l.maps.to_string())).tip(format!("Maps {}", words::range(s.desk.range, s.desk.sold.is_some()))),
-                Tile::new("Avg map", bold(l.avg_ms.map_or(DASH.into(), words::clock))).tip("Average map time; quick looks under 30 s left out"),
+                Tile::new("Avg Map", bold(l.avg_ms.map_or(DASH.into(), words::clock))).tip("Average map time; quick looks under 30 s left out"),
                 Tile::new("Deaths", n).tip(died),
                 Tile::new("Vaults", bold(if l.vaults > 0 { format!("{} out", l.vaults) } else { DASH.into() })).ink(DIM).tip("Vaults and other side areas are never counted. Filter › Also list vaults shows them."),
             ])))
@@ -134,12 +134,12 @@ impl SessionsWindow {
             let (me, lit) = (cx.entity().downgrade(), l.filter == f);
             choice(label, on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.pick.filter = if lit { Filter::All } else { f.clone() }; cx.notify() }); })).checked(lit).into()
         };
-        let mut all = vec![line("All maps".into(), Filter::All)];
-        if !l.met.is_empty() || l.died_in > 0 { all.extend([Entry::Line, Entry::Head("Only maps with".into())]) }
+        let mut all = vec![line("All Maps".into(), Filter::All)];
+        if !l.met.is_empty() || l.died_in > 0 { all.extend([Entry::Line, Entry::Head("Only Maps With".into())]) }
         all.extend(l.met.iter().map(|(n, k)| line(format!("{n} ({k})"), Filter::Met(n.clone()))));
         if l.died_in > 0 { all.push(line(format!("a death ({})", l.died_in), Filter::Death)) }
         let (of, vaults) = (self.of.clone(), self.now.desk.vaults);
-        all.extend([Entry::Line, choice("Also list vaults", on(move |(), _: &mut Window, _: &mut App| of.act(Do::ListVaults(!vaults)))).checked(vaults).into()]);
+        all.extend([Entry::Line, choice("Also List Vaults", on(move |(), _: &mut Window, _: &mut App| of.act(Do::ListVaults(!vaults)))).checked(vaults).into()]);
         open_menu("history-filters", all, e.position(), &self.at.popups, cx);
     }
 

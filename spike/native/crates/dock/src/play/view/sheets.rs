@@ -45,7 +45,7 @@ impl Play {
     pub(super) fn signs(&self, vertical: bool, at: (f32, f32), screen: Size<Pixels>, cx: &mut Context<Self>) -> (AnyElement, Option<Div>) {
         if !self.core.active { return (div().flex_none().map(|d| if vertical { d.w(px(30.)).h(px(SIGN)) } else { d.w(px(SIGN)).h(px(30.)) }).into_any_element(), None) }
         let plus = self.opens(Self::sign("row-plus", "fa-plus", SIGN, vertical).tooltip(tip("Add and remove icons")), What::Icons, cx);
-        let gear = self.opens(Self::sign("row-gear", "fa-cog", SIGN, vertical).tooltip(tip("Icon row settings")), What::Switches, cx);
+        let gear = self.opens(Self::sign("row-gear", "fa-cog", SIGN, vertical).tooltip(tip("Icon Row Settings")), What::Switches, cx);
         let silent = self.core.silent();
         let says = match silent { Some(t) => format!("Messages are quiet, {}\n[[Click]] for messages again", row::time_left(t, self.core.world.now)), None => "No messages for 30 minutes".into() };
         // Nothing to silence with the messages off in Settings.
@@ -77,13 +77,13 @@ impl Play {
             bits::toggle(id, is, words, woke_ui::parts::on(move |to: bool, _, cx| { let _ = me.update(cx, |p, cx| p.with(cx, |c| c.set_row(|s| row::set(s, key, to.into())))); })).w_full()
         };
         div().flex().flex_col().gap(px(2.))
-            .child(line("quick-shown", "shown", on, "Show the icon row"))
-            .when(!on, |d| d.child(div().text_size(SM).text_color(DIM).pb(px(4.)).child("Back: Settings, Icon row")))
-            .child(line("quick-hover", "hoverOpens", hover, "Open cards on hover"))
+            .child(line("quick-shown", "shown", on, "Show the Icon Row"))
+            .when(!on, |d| d.child(div().text_size(SM).text_color(DIM).pb(px(4.)).child("Back: Settings, Icon Row")))
+            .child(line("quick-hover", "hoverOpens", hover, "Open Cards on Hover"))
             .child(line("quick-messages", "peeks", peeks, "Messages"))
-            .child(line("quick-side", "vertical", side, "Stand the row on its side"))
+            .child(line("quick-side", "vertical", side, "Stand the Row on Its Side"))
             .child(div().h(px(1.)).my(px(4.)).bg(LINE))
-            .child(choice("quick-all", &Choice::new("All settings", "fas fa-cog", "")).on_click(cx.listener(|this, _, _, cx| { this.sheet = None; this.with(cx, |c| c.world.say(PlayEvent::Settings("Icon row".into()))) })))
+            .child(choice("quick-all", &Choice::new("All Settings", "fas fa-cog", "")).on_click(cx.listener(|this, _, _, cx| { this.sheet = None; this.with(cx, |c| c.world.say(PlayEvent::Settings("Icon Row".into()))) })))
             .into_any_element()
     }
     /// Every icon with a tick. Many come only when they have something to say: those not in the row now say why.
@@ -98,10 +98,10 @@ impl Play {
             let fa = look.map(|l| l.icon.clone()).or_else(|| of.map(|i| i.fa.clone())).unwrap_or_else(|| if id == super::super::tools::update::ID { "fas fa-download" } else { "fas fa-clock-rotate-left" }.into());
             let elsewhere = !Row::of(&self.core.world.settings.borrow()).wanted_in(id, &self.core.world.zone);
             let says = match away.get(id) {
-                Some(how) if how == "always" => "Add it".to_string(),
+                Some(how) if how == "always" => "Add It".to_string(),
                 Some(how) => format!("Put away: {how}\n[[Click]] to bring it back"),
                 None if elsewhere => if home { "Not in town, by your settings".into() } else { "Not in maps, by your settings".into() },
-                None if here.contains(id) => "Remove it".into(),
+                None if here.contains(id) => "Remove It".into(),
                 None => "Comes up when it has something for you".into(),
             };
             div().placed(("row-icon", row::order(id))).w(relative(0.5)).flex().items_center().gap(px(6.)).pr(px(6.)).min_h(woke_ui::look::row_height()).rounded(px(2.)).text_color(if here.contains(id) { FG } else { DIM }).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))

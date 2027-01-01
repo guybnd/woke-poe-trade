@@ -22,14 +22,14 @@ type Groups = &'static [(&'static str, &'static [&'static str])];
 /// In poe.ninja's order. What it adds for a league stands at the end of the first.
 const POE1: Groups = &[
     ("General", &["Currency", "Fragment", "Viscera", "Wombgift", "Runegraft", "AllflameEmber", "Corpse", "Tattoo", "Omen", "DjinnCoin", "Ducat", "EnshroudingCrystal", "DivinationCard", "Artifact", "Oil", "Incubator", "Coffin", "ScryingOrb"]),
-    ("Equipment & gems", &["UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueJewel", "UniqueTincture", "UniqueRelic", "UniqueIdol", "SkillGem", "ImbuedGem", "Flask", "ForbiddenJewel", "ShrineBelt"]),
+    ("Equipment & Gems", &["UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueJewel", "UniqueTincture", "UniqueRelic", "UniqueIdol", "SkillGem", "ImbuedGem", "Flask", "ForbiddenJewel", "ShrineBelt"]),
     ("Atlas", &["Map", "UniqueMap", "BlightedMap", "BlightRavagedMap", "ValdoMap", "Invitation", "Thread", "Scarab", "DeliriumOrb", "Astrolabe", "Memory", "IncursionTemple"]),
     ("Crafting", &["Essence", "Fossil", "Resonator", "Vial", "Beast"]),
 ];
 const POE2: Groups = &[
     ("General", &["Currency", "Fragment", "Abyss", "Delirium", "Breach", "Expedition", "Verisium"]),
     ("Crafting", &["Runes", "Essence", "SoulCores", "Ritual", "Idols"]),
-    ("Equipment & gems", &["UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueCharm", "UniqueJewel", "UniqueTablet", "UniqueSanctumRelic", "UncutGems", "LineageSupportGems"]),
+    ("Equipment & Gems", &["UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueCharm", "UniqueJewel", "UniqueTablet", "UniqueSanctumRelic", "UncutGems", "LineageSupportGems"]),
 ];
 type Words = &'static [(&'static str, &'static str)];
 const LABELS: Words = &[
@@ -203,7 +203,7 @@ impl Range {
     pub const ALL: [Range; 7] = [Range::H3, Range::H6, Range::H12, Range::H24, Range::D2, Range::D3, Range::D7];
     pub fn id(self) -> &'static str { match self { Range::H3 => "3h", Range::H6 => "6h", Range::H12 => "12h", Range::H24 => "24h", Range::D2 => "2d", Range::D3 => "3d", Range::D7 => "7d" } }
     pub fn of(id: &str) -> Range { Range::ALL.into_iter().find(|r| r.id() == id).unwrap_or_default() }
-    pub fn long(self) -> &'static str { match self { Range::H3 => "Last 3 hours", Range::H6 => "Last 6 hours", Range::H12 => "Last 12 hours", Range::H24 => "Last 24 hours", Range::D2 => "Last 2 days", Range::D3 => "Last 3 days", Range::D7 => "Last 7 days" } }
+    pub fn long(self) -> &'static str { match self { Range::H3 => "Last 3 Hours", Range::H6 => "Last 6 Hours", Range::H12 => "Last 12 Hours", Range::H24 => "Last 24 Hours", Range::D2 => "Last 2 Days", Range::D3 => "Last 3 Days", Range::D7 => "Last 7 Days" } }
     pub fn ms(self) -> f64 { HOUR * match self { Range::H3 => 3., Range::H6 => 6., Range::H12 => 12., Range::H24 => 24., Range::D2 => 48., Range::D3 => 72., Range::D7 => 168. } }
     /// From the prices the app saved: poe.ninja has one a day.
     pub fn saved(self) -> bool { self.ms() < 72. * HOUR }
@@ -371,7 +371,7 @@ pub fn note(r: &Price, range: Range) -> String {
     // A shorter past isn't called a week.
     let covers = if r.week.change.is_some() { r.week.covers() } else { WEEK };
     if covers == WEEK { out += &format!(" · 7 days: {}", said(r.week.change)) } else if covers > 1 { out += &format!(" · {}: {}", days_text(covers), said(r.week.change)) }
-    if range != Range::D7 && r.short.is_none() { out += &format!(" · {}: {}", range.long(), said(r.change)) }
+    if range != Range::D7 && r.short.is_none() { out += &format!(" · {}: {}", woke_base::text::capital(&range.long().to_lowercase()), said(r.change)) }
     // Today last. A row poe.ninja sent no line for says nothing of its days.
     let had: Vec<bool> = (0..GRAPH_DAYS).rev().map(|ago| r.graph.is_empty() || r.week.days.iter().any(|d| d.ago == ago)).collect();
     let count = had.iter().filter(|h| **h).count();

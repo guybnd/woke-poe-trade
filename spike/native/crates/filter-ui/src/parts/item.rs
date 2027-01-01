@@ -40,7 +40,7 @@ pub fn frame_of(r: &Row) -> &'static str {
     match r.cat.kind() { Kind::Uniques => "unique", Kind::Gems => "gem", Kind::Cards | Kind::Maps | Kind::Jewels | Kind::Flasks => "normal", _ => "currency" }
 }
 /// Where a price in a note comes from: yours, a guess, or the site.
-const FROM: [&str; 3] = ["Your price", "A guess", "poe.ninja"];
+const FROM: [&str; 3] = ["Your Price", "A Guess", "poe.ninja"];
 /// Its price with where that comes from, as the tooltip's last line.
 pub fn price_note(f: &Filter, r: &Row) -> Option<String> { price_note_in(&f.rates(), r) }
 pub fn price_note_in(rates: &Rates, r: &Row) -> Option<String> {

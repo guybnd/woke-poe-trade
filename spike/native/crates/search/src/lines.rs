@@ -114,7 +114,7 @@ impl Lines {
                 else { stock.exact(name, Some(kind)).map(|g| price_row(Cow::Borrowed(g))) };
             // One saved stays listed without a price, to be searched or taken off.
             let left = || saved.then(|| {
-                let sub = if cx.poe2 { "Search again" } else if !cx.prices.list.items.is_empty() { "No price right now" } else if cx.poe2 { NOT_YET } else { LOADING };
+                let sub = if cx.poe2 { "Search Again" } else if !cx.prices.list.items.is_empty() { "No price right now" } else if cx.poe2 { NOT_YET } else { LOADING };
                 Entry { id: format!("s:{kind}:{name}"), sub: sub.into(), ..again(name) }
             });
             Some(Entry { line: Some(l.clone()), saved, ..found.or_else(left)? })
@@ -126,7 +126,7 @@ impl Lines {
 }
 pub fn again(q: &str) -> Entry {
     let what = Do { icon: "fas fa-history".into(), about: "Puts this search back in the box.".into(), verb: "Search", keys: None, aliases: vec![], act: Act::Again(q.into()) };
-    Entry::new(format!("q:{q}"), q, "Search again", What::Do(Arc::new(what)))
+    Entry::new(format!("q:{q}"), q, "Search Again", What::Do(Arc::new(what)))
 }
 
 #[cfg(test)]

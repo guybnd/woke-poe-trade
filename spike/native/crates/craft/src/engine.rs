@@ -397,8 +397,6 @@ pub fn fluxed(item: &CraftItem, pool: &ModPool, at: usize, to: &str) -> Option<A
 pub const PUTREFIED: i32 = 6;
 /// The item as an Omen of Putrefaction leaves it for its unrevealed mods: only the fractured ones still on.
 pub fn putrefied(item: &CraftItem) -> CraftItem { item.changed(item.pick(|i| item.mods[i].fractured)) }
-/// An Omen of Homogenising Exaltation or Coronation is among them.
-pub(crate) fn homogenises(omens: &[Omen]) -> bool { omens.iter().any(|o| o.name.contains("Homogenising")) }
 /// The outcome of using `action` with `omens` active on the item.
 pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]) -> Outcome {
     let mut o = Outcome { action: action.clone(), omens: omens.to_vec(), why: None, destructive: false, rarity: action.becomes.unwrap_or(item.rarity), mode: Mode::Exact, adds: Sides::default(), removes: vec![], forced: None, unknown: 0, notes: vec![], says: vec![], lands: None };
@@ -459,13 +457,6 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
     let sure = action.harvest.and_then(Harvest::sure);
     if let Some(Harvest::Same(times)) = action.harvest { let on = action.like.unwrap_or_else(|| pool.counts.on(&item.mods)); f.likelier = Some((pool.mods.iter().map(|m| pool.counts.share(m, on)).collect(), times)) }
     if action.op != Op::Reroll && let Some(t) = sure { f.only = Some(typed(t)); if matches!(action.harvest, Some(Harvest::With(_))) { f.blocks = item.cannot_roll.clone() } }
-    // "Homogenising": only those sharing a type with one it had when it was pressed.
-    let alike = homogenises(omens);
-    if alike && !pool.counts.empty() {
-        let on = action.like.unwrap_or_else(|| pool.counts.on(&item.mods));
-        if on == 0 { return o.refuse("No modifier on it has a type for the omen to match.") }
-        f.only = Some(pool.mods.iter().map(|m| pool.counts.share(m, on)).collect());
-    }
     let base = &item.cannot_roll;
     if !base.is_empty() && matches!(action.op, Op::Add | Op::Reroll) { o.notes.push(format!("Its implicit: can't roll {}.", types_text(base, "or"))) }
     let limits = limits(item, o.rarity);
@@ -523,16 +514,13 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
                 o.notes.push(format!("The item can't roll {what}, so it adds none."));
             }
             let all = candidates(&pool.mods, &s, &f);
-            if all.is_empty() { return o.refuse(if alike { "No modifier that fits shares a type with one on the item.".into() } else if f.blocks.is_empty() { "No modifier can roll: every family is taken or the item level is too low.".into() } else { format!("No modifier can roll: the item can't roll {}, and no other fits.", types_text(&f.blocks, "or")) }) }
-            // Without their types there's no telling what can come: no chance is better than a made-up one.
-            let blind = alike && pool.counts.empty();
-            o.lists(&pool.mods, &all, &if blind { vec![None; pool.mods.len()] } else { draw_many(&pool.mods, &s, &f, count.min(open as usize)) });
+            if all.is_empty() { return o.refuse(if f.blocks.is_empty() { "No modifier can roll: every family is taken or the item level is too low.".into() } else { format!("No modifier can roll: the item can't roll {}, and no other fits.", types_text(&f.blocks, "or")) }) }
+            o.lists(&pool.mods, &all, &draw_many(&pool.mods, &s, &f, count.min(open as usize)));
             if count > 1 { o.notes.push(format!("Adds {count}: the chance is of each one being among them.")) }
             if omens.iter().any(|x| x.name.contains("Catalysing")) { o.notes.push(match likelier(item, omens) {
                 Some((word, times)) => format!("Catalysing: uses up its {}% quality; {word} modifiers come {} times as often (Craft of Exile's numbers, GGG publishes none).", item.quality, num(round(times * 10.) / 10.)),
                 None => "Catalysing: it has no catalyst quality to use up, so this omen changes nothing.".into(),
             }) }
-            if alike { o.notes.push(if blind { "Homogenising: only modifiers sharing a type with one on the item can roll. The data doesn't say which do, so no chances." } else { "Homogenising: only modifiers sharing a type with one on the item can roll." }.into()) }
             o
         }
         Op::Swap => {
@@ -624,20 +612,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             }
             if let Some(Harvest::Same(times)) = action.harvest { o.notes.push(format!("Modifiers that share a type with one on the item come {} times as often.", num(times))) }
             o.lists(&pool.mods, &all, &chances);
-            let (lo, hi) = rolls_of(action, kind, limits);
             o.notes.push(format!("Rolls {} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.", spread_text(&spread(action, kind, limits))));
-            if let Some((most, name)) = omens.iter().find_map(|x| x.most.map(|m| (m, x.name))) {
-                // The omen fills its side first, so the split is known; each mod's share within its side is unchanged.
-                let split = |n: usize| {
-                    let fresh = n.saturating_sub(n_kept) as i32;
-                    let a = s.free[most].min(fresh);
-                    let b = s.free[most.other()].min(fresh - a);
-                    let say = |k: i32, g: Gen| format!("{k} {}{}", g.word(), if k == 1 { "" } else { "es" });
-                    if most == Gen::Prefix { format!("{} and {}", say(a, most), say(b, Gen::Suffix)) } else { format!("{} and {}", say(b, Gen::Prefix), say(a, most)) }
-                };
-                let how = if lo == hi { split(lo) } else { format!("{} to {}", split(lo), split(hi)) };
-                o.notes.push(format!("Most {}es ({name}): {how}{}.", most.word(), if n_kept > 0 { " new" } else { "" }));
-            }
             if stay().any(|m| m.fractured) { o.notes.push("Fractured modifiers stay.".into()) }
             o
         }

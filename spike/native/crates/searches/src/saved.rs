@@ -51,7 +51,7 @@ impl View {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sort { Manual, #[default] Opened, Name, Count, Added }
 impl Sort {
-    pub const ALL: [(Sort, &str); 5] = [(Sort::Manual, "My order"), (Sort::Opened, "Last opened"), (Sort::Name, "Name"), (Sort::Count, "Times opened"), (Sort::Added, "Newest")];
+    pub const ALL: [(Sort, &str); 5] = [(Sort::Manual, "My Order"), (Sort::Opened, "Last Opened"), (Sort::Name, "Name"), (Sort::Count, "Times Opened"), (Sort::Added, "Newest")];
     pub fn key(self) -> &'static str { match self { Sort::Manual => "manual", Sort::Opened => "opened", Sort::Name => "name", Sort::Count => "count", Sort::Added => "added" } }
     fn of(v: &Value) -> Sort { Sort::ALL.into_iter().map(|s| s.0).find(|s| v == s.key()).unwrap_or_default() }
 }

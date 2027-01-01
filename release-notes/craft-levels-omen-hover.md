@@ -1,0 +1,1 @@
+- Craft (PoE 2): hover an omen to see which modifiers it would remove or where it would add, before you turn it on. Omen of Whittling shows modifier levels. Omens that can no longer be obtained are gone: both Homogenising, Alchemy and Coronation ones, Greater Annulment and Corruption.

@@ -186,7 +186,7 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
         .children(b.omens.iter().map(|(o, on)| { let (name, on) = (o.name, *on);
             to_pick(div().placed(SharedString::from(format!("omen-{name}"))).flex().flex_none().items_center().justify_center().size(px(28.)).border_1().rounded(px(2.)).cursor_pointer().reach(), name, 60)
                 .map(|d| if on { d.border_color(FRAME_LIT).bg(CHIP_ON).shadow(vec![shadow(0., 0., 8., 0., ca(0xe3b75f, 0.45), false)]) } else { d.border_color(CHIP_LINE).opacity(0.6).hover(|s| s.opacity(1.)) })
-                .child(pic(name, 24., '\u{f06e}')).on_click(u.click(move || Do::Omen(name)))
+                .child(pic(name, 24., '\u{f06e}')).on_hover(u.over(|o| &mut o.omen, name)).on_click(u.click(move || Do::Omen(name)))
         })));
     // What the item itself shows isn't said again.
     let shown = b.omens.iter().any(|x| x.1 && crate::fates::shown(x.0, o));
@@ -207,8 +207,8 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
     else if a.op == Op::Forgemark { None }
     else if !shown && active.is_empty() && forced.is_empty() { Some(div().text_color(DIM).child(a.text.to_string())) } else { None };
     // The arrows and the locks on the item say these.
-    let locks = b.fates.iter().any(|f| f.fate == crate::fates::Fate::Stays);
-    let says: Vec<&str> = o.says.iter().map(String::as_str).filter(|t| !(a.op == Op::Catalyst && !b.fates.is_empty()) && !(locks && (t.starts_with("keeps prefixes") || *t == "keeps suffixes"))).collect();
+    let locks = b.shows.fates.iter().any(|f| f.fate == crate::fates::Fate::Stays);
+    let says: Vec<&str> = o.says.iter().map(String::as_str).filter(|t| !(a.op == Op::Catalyst && !b.shows.fates.is_empty()) && !(locks && (t.starts_with("keeps prefixes") || *t == "keeps suffixes"))).collect();
     let two = forced.len() > 1;
     let text = div().placed("picked-text").flex().flex_col().h(words_room).min_h_0().overflow_hidden().line_height(relative(1.35)).when(!all.is_empty(), |d| d.tooltip(tip(all.join("\n"))))
         .child(div().flex().items_start().gap(px(4.)).when(o.ok() && !says.is_empty(), |d| d.child(tag(GOLD).child(says.join(", ")))).children(main.map(|m| m.flex_1().min_w_0())))
@@ -223,7 +223,7 @@ pub fn well(u: &U) -> Option<AnyElement> {
     let act = match &w.shown {
         None => primary("well-draw").child("Reveal: show three").off(!w.any).when(w.any, |d| d.on_click(u.click(|| Do::DrawWell))),
         Some(s) if s.draws == 1 => named(button("well-again").reach(), "Omen of Abyssal Echoes").child("Reroll (Abyssal Echoes)").on_click(u.click(|| Do::DrawWell)),
-        Some(s) => button("well-more").reach().child("Reroll again").child(div().text_color(DIM).child(format!("({})", s.draws - 1))).tooltip(tip("Just for fun: the game allows one reroll")).on_click(u.click(|| Do::DrawWell)),
+        Some(s) => button("well-more").reach().child("Reroll Again").child(div().text_color(DIM).child(format!("({})", s.draws - 1))).tooltip(tip("Just for fun: the game allows one reroll")).on_click(u.click(|| Do::DrawWell)),
     };
     let ink = MOD_DESECRATED;
     Some(div().placed("well").flex().flex_none().flex_col().gap(px(8.)).p(px(8.)).border_1().border_color(ink).rounded(px(3.)).bg(vertical(dim(ink, 0.1), ca(0, 0.25)))
@@ -259,11 +259,11 @@ pub fn log(u: &U) -> AnyElement {
     let n = b.steps.len() - 1;
     let head = div().placed("log-head").flex().flex_none().items_center().gap(px(8.)).min_h(tall(28.)).px(px(8.)).label(MD).text_color(GOLD).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(ROW_LIT)).on_click(u.click(move || Do::Fold(fold.clone())))
         .child(caret(open))
-        .map(|d| if b.at == 0 { d.child("Craft log").child(grow()) } else { d.child(sign(now, b.at)).child(div().flex_1().min_w_0().truncate().text_color(FG).child(line(&now.note))).when(!now.odds.is_empty(), |d| d.child(help("last-odds", now.odds.clone()))) })
+        .map(|d| if b.at == 0 { d.child("Craft Log").child(grow()) } else { d.child(sign(now, b.at)).child(div().flex_1().min_w_0().truncate().text_color(FG).child(line(&now.note))).when(!now.odds.is_empty(), |d| d.child(help("last-odds", now.odds.clone()))) })
         .child(div().flex().flex_none().items_center().gap(px(4.)).label(SM).text_color(DIM).child(format!("{n} step{}", s(n))).when(!used.is_empty(), |d| d.child("·").child(u.money("spent", (!known.is_empty()).then(|| known.iter().sum()), ""))));
     boxed().placed("log").flex_none().child(head).when(open, |d| d.children(b.steps.iter().enumerate().map(|(i, s)| {
         div().placed(("log", i)).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(2.)).border_t_1().border_color(ROW_LINE).body(SM).cursor_pointer().reach().hover(|s| s.bg(ROW_LIT)).when(i == b.at, |d| d.bg(ca(0xe2bb5e, 0.1))).when(i > b.at, |d| d.opacity(0.5)).on_click(u.click(move || Do::Go(i)))
-            .child(sign(s, i)).child(div().flex_1().min_w_0().child(line(if i == 0 { "Your item" } else { &s.note })))
+            .child(sign(s, i)).child(div().flex_1().min_w_0().child(line(if i == 0 { "Your Item" } else { &s.note })))
             .children(s.used.as_ref().map(|n| u.money(("log-cost", i), u.spent(s), if s.uses.is_empty() && s.cost.is_empty() { n } else { "" }).when(!s.cost.is_empty(), |d| d.tooltip(tip(cost_words(s.cost.iter().map(|c| (c.0, &*c.1))))))))
     }))).into_any_element()
 }

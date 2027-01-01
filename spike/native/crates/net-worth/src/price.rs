@@ -22,7 +22,7 @@ use woke_net::prices::variable::is_variable;
 pub enum Category { Currency, Fragments, Cards, Gear, #[default] Other }
 impl Category {
     pub const ALL: [Category; 5] = [Category::Currency, Category::Fragments, Category::Cards, Category::Gear, Category::Other];
-    pub fn label(self) -> &'static str { ["Currency", "Fragments", "Div cards", "Gear (priced)", "Other"][self as usize] }
+    pub fn label(self) -> &'static str { ["Currency", "Fragments", "Div Cards", "Gear (Priced)", "Other"][self as usize] }
     pub fn id(self) -> &'static str { ["currency", "fragments", "cards", "gear", "other"][self as usize] }
     /// By the page it's on. Omens trade as currency does.
     pub fn of_page(slug: &str) -> Category {

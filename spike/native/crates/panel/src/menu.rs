@@ -82,9 +82,9 @@ impl Panel {
         let now = self.row(id).and_then(|r| self.kit.choices.get(r));
         let line = ca(0x6b5636, 0.8);
         let options = [
-            ("Auto", None, None, "Ticked or not as the price check decides"),
-            ("Always", Some(true), Some('\u{f00c}'), "Always tick this mod on new price checks"),
-            ("Never", Some(false), Some('\u{f05e}'), "Never tick this mod on new price checks"),
+            ("Auto", None, None, "The price check decides"),
+            ("Always", Some(true), Some('\u{f00c}'), "Selected on every new price check"),
+            ("Never", Some(false), Some('\u{f05e}'), "Never selected on a new price check"),
         ];
         div().flex().flex_none().mx(px(6.)).mt(px(2.)).mb(px(6.)).border_1().border_color(line).rounded(px(2.)).overflow_hidden()
             .children(options.into_iter().enumerate().map(|(i, (word, choice, mark, help))| {

@@ -11,7 +11,7 @@ use std::sync::Arc;
 /// Fills its parent. `big`: at its real size; `set` gets what a click makes it.
 pub fn zoomable(id: impl Into<ElementId>, picture: Arc<RenderImage>, big: bool, set: On<bool>, window: &mut Window, cx: &mut App) -> impl IntoElement {
     let id = id.into();
-    let words: SharedString = if big { "Click to fit" } else { "Click to zoom" }.into();
+    let words: SharedString = if big { "Click to Fit" } else { "Click to Zoom" }.into();
     let natural = picture.size(0);
     let (w, h) = (natural.width.0 as f32, natural.height.0 as f32);
     let click = on(move |_: (), w: &mut Window, cx: &mut App| set(!big, w, cx));

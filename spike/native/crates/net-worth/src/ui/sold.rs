@@ -127,7 +127,7 @@ pub struct Cut { pub sum: sale::Totals, pub out: usize, pub kinds: Vec<(sale::Ki
 pub struct SoldList { pub table: Table, pub find: Entity<Field>, kind: Option<Kind>, changed: bool, cut: Memo<SoldKey, Cut> }
 impl SoldList {
     pub fn new(w: &mut Window, cx: &mut Context<NetWorthWindow>) -> SoldList {
-        let find = cx.new(|cx| Field::new("Filter sales", w, cx));
+        let find = cx.new(|cx| Field::new("Filter Sales", w, cx));
         cx.subscribe(&find, |v, _, e: &FieldEvent, cx| { if matches!(e, FieldEvent::Changed) { v.sold.table.top() } cx.notify() }).detach();
         SoldList { table: Table::new(), find, kind: None, changed: false, cut: Memo::default() }
     }
@@ -182,7 +182,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     if s.sales.list.is_empty() {
         v.foot = Some(foot);
         return vec![if s.sales.reading { progress("Reading your sales", None, None, false) } else {
-            empty_with(Some(sign('\u{f51e}')), "No sales read yet", vec![button("read-now").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Read now").on_click(ui.tells(|| Do::ReadSales)).into_any_element()])
+            empty_with(Some(sign('\u{f51e}')), "No sales read yet", vec![button("read-now").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Read Now").on_click(ui.tells(|| Do::ReadSales)).into_any_element()])
         }.into_any_element(), div().flex_1().into_any_element()]
     }
     let query = v.sold.find.read(cx).text().to_string();
@@ -223,7 +223,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         .children((cut.out > 0 || changed).then(|| chip_button("sales-changed", changed).child(format!("Changed {}", cut.out)).tooltip(tip("Only the sales you left out of the totals")).on_click(ui.click(|v, _, _| { v.sold.changed = !v.sold.changed; v.sold.table.top() })))).into_any_element());
 
     let coin = { let ui = ui.clone(); move || div().flex_none().child(ui.coin(13.)).into_any_element() };
-    let cols = [Col::new("item", "Item").up_first().part(2.1).title("Sort by item name"), Col::new("price", "Price").right().title("Sort by price, compared by chaos value"), Col::new("value", "Sold for").wide(86.).right().title("Sort by what it sold for").beside(coin),
+    let cols = [Col::new("item", "Item").up_first().part(2.1).title("Sort by item name"), Col::new("price", "Price").right().title("Sort by price, compared by chaos value"), Col::new("value", "Sold For").wide(86.).right().title("Sort by what it sold for").beside(coin),
         Col::new("market", "vs ninja").wide(74.).right().title("Sort by price against poe.ninja's price for it now"), Col::new("when", "When").wide(92.).right().title("Sort by when it sold")];
     let f = ui.clone();
     let top = v.sold.table.clone();

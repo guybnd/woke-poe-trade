@@ -63,11 +63,11 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
         .when(custom, |d| d.child(div().placed("custom").flex().items_center().gap(px(4.)).px(px(6.)).border_1().border_color(ACCENT).rounded(px(2.)).label(XS).text_color(GOLD_HI)
             .child(div().size(px(6.)).rounded_full().bg(GOLD_HI)).child("Custom").tooltip(tip(format!("Built-in: {built_words}. The look is {name}'s for every section")))))
         .when_some(own_bias, |d, b| d.child(control("bias").cursor_pointer().when(b != 100., |d| d.border_color(ACCENT).text_color(GOLD_HI)).when(open == Fold::Bias, |d| d.border_color(FRAME))
-            .tooltip(tip(format!("Price bias for every item in {}: {}%", o.name.clone().unwrap_or_default(), js::num(b)))).child(icon('\u{f337}', XS)).child("Price bias").child(div().text_color(GOLD_HI).child(format!("{}%", js::num(b)))).on_click(flip(Fold::Bias))))
+            .tooltip(tip(format!("Price bias for every item in {}: {}%", o.name.clone().unwrap_or_default(), js::num(b)))).child(icon('\u{f337}', XS)).child("Price Bias").child(div().text_color(GOLD_HI).child(format!("{}%", js::num(b)))).on_click(flip(Fold::Bias))))
         .child(div().flex_1())
         .when(s > 0, |d| {
             let act = act.clone();
-            d.child(icon_button("back", '\u{f0e2}', if custom { format!("{name} back to built-in, every section: {built_words}") } else { "Same as built-in".into() })
+            d.child(icon_button("back", '\u{f0e2}', if custom { format!("{name} back to built-in, every section: {built_words}") } else { "Same as Built-in".into() })
                 .when(!custom, |d| d.opacity(0.35)).when(custom, |d| d.on_click(move |_, w, cx| act(Do::StepLook(s, None), w, cx))))
         })
         .child({ let popups = popups.clone(); icon_button("close", '\u{f00d}', "Close\n[[Esc]]").on_click(move |_, _, cx| popups.update(cx, |p, cx| p.close(cx))) });
@@ -76,7 +76,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
     let box_ = || div().flex().flex_col().gap(px(6.)).p(px(6.)).bg(c(0x100c08)).border_1().border_color(FRAME).rounded(px(2.));
     if let Some(b) = own_bias.filter(|_| open == Fold::Bias) {
         let act = act.clone();
-        rows.push(box_().child(bias("step-bias", "Price bias", b, false, on(move |n, w, cx| act(Do::Bias(n), w, cx)), window, cx)).into_any_element());
+        rows.push(box_().child(bias("step-bias", "Price Bias", b, false, on(move |n, w, cx| act(Do::Bias(n), w, cx)), window, cx)).into_any_element());
     }
     if s == 0 {
         let until = [1., 1.25, 1.55, 1.95, 2.45, 99.];

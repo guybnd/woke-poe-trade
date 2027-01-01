@@ -94,7 +94,7 @@ impl Draw<'_> {
     /// The price check's own window on it.
     fn full(&self, c: &Card) -> Option<AnyElement> {
         let (text, id) = c.own.as_ref().filter(|w| !w.text.is_empty()).map(|w| (w.text.clone(), w.id.clone()))?;
-        Some(ghost("full-check").text_color(DIM).child("Price check").child(icon('\u{f35d}', px(11.))).on_click(move |e, w, cx| { item::check(&text, Some(&id), e.position(), w, cx); }).into_any_element())
+        Some(ghost("full-check").text_color(DIM).child("Price Check").child(icon('\u{f35d}', px(11.))).on_click(move |e, w, cx| { item::check(&text, Some(&id), e.position(), w, cx); }).into_any_element())
     }
     fn value(&self, c: &Card) -> Vec<AnyElement> {
         let o = self.of(c);
@@ -106,17 +106,17 @@ impl Draw<'_> {
         }
         let line = match &c.check {
             Check::Asking => Self::says_line("checking", None, "Checking similar items".into(), Some(icon('\u{f110}', px(12.)).pr(px(6.)).into_any_element())),
-            Check::Failed(why) => Self::says_line("check-failed", None, why.clone(), Some(self.check_button(o, false, "Try again"))),
+            Check::Failed(why) => Self::says_line("check-failed", None, why.clone(), Some(self.check_button(o, false, "Try Again"))),
             Check::Done(seen) => return { out.push(self.seen(c, seen)); out },
             Check::None => {
                 let near = |d: f64| { if d >= 1. { return format!("{} times poe.ninja's price", woke_net::js::num(woke_net::js::fixed(d + 1., 1))) } let n = woke_base::num::half_up(d.abs() * 100.); if n == 0. { "Same as poe.ninja".into() } else { format!("{n}% {} poe.ninja", if d > 0. { "over" } else { "under" }) } };
                 let (n, minutes) = self.rush(c);
                 match c.ninja {
-                    Some(d) => Self::says_line("poe-ninja", None, near(d), (!o.bulk && d.abs() >= OFF).then(|| self.check_button(o, sell == (d < 0.), "Check price"))),
+                    Some(d) => Self::says_line("poe-ninja", None, near(d), (!o.bulk && d.abs() >= OFF).then(|| self.check_button(o, sell == (d < 0.), "Check Price"))),
                     // Nothing to compare it with, and nothing to search by.
                     None if o.bulk => return out,
-                    None if n > 1 => Self::says_line("rush", Some(WARN), format!("{n} buyers in {minutes} minute{}", if minutes == 1 { "" } else { "s" }), Some(self.check_button(o, true, "Check price"))),
-                    None => Self::says_line("unchecked", None, "Price not checked".into(), Some(self.check_button(o, c.listed.is_some(), "Check price"))),
+                    None if n > 1 => Self::says_line("rush", Some(WARN), format!("{n} buyers in {minutes} minute{}", if minutes == 1 { "" } else { "s" }), Some(self.check_button(o, true, "Check Price"))),
+                    None => Self::says_line("unchecked", None, "Price not checked".into(), Some(self.check_button(o, c.listed.is_some(), "Check Price"))),
                 }
             }
         };
@@ -166,9 +166,9 @@ impl Draw<'_> {
         let set = c.better.map(|(amount, tag)| {
             let to = price_label(Some(&Price { amount, currency: currency::name(tag, self.s.game) }), self.s.game);
             wide("set-price").child(icon(if c.is_set { '\u{f00c}' } else { '\u{f02b}' }, px(11.))).child(if c.is_set { format!("New price {to}") } else { format!("Set {to}") })
-                .tooltip(tip(if c.is_set { "Change it in your stash too\n[[Click]] to take it back" } else { "Saves it as the new price for this item in Net worth" })).on_click(self.act(Do::SetPrice(o.id.clone())))
+                .tooltip(tip(if c.is_set { "Change it in your stash too\n[[Click]] to take it back" } else { "Saves it as the new price for this item in Net Worth" })).on_click(self.act(Do::SetPrice(o.id.clone())))
         });
-        let wrong = (sell && verdict == Verdict::Low).then(|| wide("wrong-price").child(icon('\u{f05e}', px(11.))).child("Wrong price").tooltip(tip(self.says(o, Reply::Wrong))).on_click(self.act(Do::Reply(o.id.clone(), Reply::Wrong))));
+        let wrong = (sell && verdict == Verdict::Low).then(|| wide("wrong-price").child(icon('\u{f05e}', px(11.))).child("Wrong Price").tooltip(tip(self.says(o, Reply::Wrong))).on_click(self.act(Do::Reply(o.id.clone(), Reply::Wrong))));
         let last = (set.is_some() || wrong.is_some()).then(|| div().flex().gap(px(6.)).children(set).children(wrong));
         div().flex().flex_none().flex_col().gap(px(6.)).px(px(11.)).py(px(9.)).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).child(head).child(strip).children(last).into_any_element()
     }
@@ -204,7 +204,7 @@ impl Draw<'_> {
         if !coming { return o.tab.as_ref().map(|t| d.child(div().flex().min_w_0().gap(px(4.)).child("Tab").child(name(t))).child(div().flex_none().child(format!("left {}, top {}", t.left, t.top))).into_any_element()) }
         Some(d.children(o.tab.as_ref().map(grid))
             .children(o.tab.as_ref().map(|t| div().min_w_0().child(div().flex().gap(px(4.)).child("Tab").child(name(t))).child(format!("left {}, top {}", t.left, t.top))))
-            .child(div().ml_auto().flex().flex_none().flex_col().items_end().child(if o.dir == Dir::Sell { "Expect" } else { "You pay" }).child(self.price(o, 19.))).into_any_element())
+            .child(div().ml_auto().flex().flex_none().flex_col().items_end().child(if o.dir == Dir::Sell { "Expect" } else { "You Pay" }).child(self.price(o, 19.))).into_any_element())
     }
 
     // ---- what can be sent ----
@@ -242,10 +242,10 @@ impl Draw<'_> {
         let does = |what: Do| { let tell = self.tell.clone(); on(move |(), _: &mut Window, _: &mut App| tell(what.clone())) };
         let send = |r: Reply, name: &'static str, sign: char| line(name, does(Do::Reply(o.id.clone(), r))).sign(sign).title(self.says(o, r)).into();
         let mut all: Vec<Entry> = match o.dir {
-            Dir::Sell => vec![send(Reply::Busy, "Busy", '\u{f017}'), send(Reply::Still, "Still interested?", '\u{f128}'), send(Reply::Sold, "Already sold", '\u{f05e}')],
-            Dir::Buy => vec![send(Reply::Again, "Send my whisper again", '\u{f2f9}')],
+            Dir::Sell => vec![send(Reply::Busy, "Busy", '\u{f017}'), send(Reply::Still, "Still Interested?", '\u{f128}'), send(Reply::Sold, "Already Sold", '\u{f05e}')],
+            Dir::Buy => vec![send(Reply::Again, "Send My Whisper Again", '\u{f2f9}')],
         };
-        all.extend([Entry::Line, line(if o.dir == Dir::Sell { "Log as sold" } else { "Log as bought" }, does(Do::Traded(o.id.clone()))).sign('\u{f00c}').into()]);
+        all.extend([Entry::Line, line(if o.dir == Dir::Sell { "Log as Sold" } else { "Log as Bought" }, does(Do::Traded(o.id.clone()))).sign('\u{f00c}').into()]);
         all
     }
 

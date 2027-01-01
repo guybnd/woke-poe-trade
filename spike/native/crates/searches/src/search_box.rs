@@ -17,12 +17,12 @@ impl Keeps for InSearch {
 pub fn kept(all: &Saved) -> Vec<Kept> { all.searches.iter().map(one).collect() }
 fn one(s: &Search) -> Kept {
     let folder = Some(trim(&s.folder)).filter(|f| !f.is_empty()).unwrap_or(NO_FOLDER);
-    let mut rows = vec![Row::new("Trade searches").value(folder)];
+    let mut rows = vec![Row::new("Trade Searches").value(folder)];
     if s.times != 0 { rows.push(Row::new("Opened").value(format!("{} time{}", s.times, if s.times == 1 { "" } else { "s" }))) }
     let mut sections = vec![Section::rows(rows)];
     if !trim(s.notes()).is_empty() { sections.push(Section::text(vec![trim(s.notes()).into()])) }
     Kept {
-        card: Card { id: format!("saved:trade:{}", s.id), name: s.shown().into(), sub: format!("Trade search · {folder}"), icon: "fas fa-search-dollar".into(), sections, actions: vec![Action::new("Open in Trade searches", Does::Open { tool: KIND.into(), id: s.id.to_string() })], ..Card::default() },
+        card: Card { id: format!("saved:trade:{}", s.id), name: s.shown().into(), sub: format!("Trade search · {folder}"), icon: "fas fa-search-dollar".into(), sections, actions: vec![Action::new("Open in Trade Searches", Does::Open { tool: KIND.into(), id: s.id.to_string() })], ..Card::default() },
         folder: folder.into(), tags: s.tag_list().to_vec(),
     }
 }

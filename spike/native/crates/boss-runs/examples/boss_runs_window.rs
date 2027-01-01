@@ -265,7 +265,7 @@ fn steps(p: &mut Play) {
     };
     let at = price(p);
     p.r.right_at(at.center());
-    assert!(p.r.find("Leave out").is_some() && p.r.find("Hide window").is_none(), "the row's own menu too");
+    assert!(p.r.find("Leave Out").is_some() && p.r.find("Hide Window").is_none(), "the row's own menu too");
     p.r.shot("units-in-row");
     unit(p, "a row's price", "Divines", "div");
     p.r.shot("units-picked");
@@ -273,19 +273,19 @@ fn steps(p: &mut Play) {
     assert!(p.r.back(3));
     let row = p.r.at(&format!("drop-{drop}"));
     p.r.right_at(point(row.left() + px(60.), row.center().y));
-    assert!(p.r.find("Leave out").is_some() && p.r.find("Divines").is_none(), "only on the price");
+    assert!(p.r.find("Leave Out").is_some() && p.r.find("Divines").is_none(), "only on the price");
     assert!(p.r.back(3));
     // A drop without a price: its dash has them too, as in today's app.
     let none = { let s = p.h.state().unwrap(); s.bosses[s.open].worth.drops.iter().position(|d| d.price.chaos.is_none()) }.expect("a drop without a price");
     let (row, line) = (p.r.at(&format!("price-{none}")), p.r.at("loot"));
     assert!(row.center().y > line.center().y);
     p.r.right_at(row.center());
-    assert!(p.r.find("Leave out").is_some() && p.r.find("Divines").is_some(), "a price that isn't there");
+    assert!(p.r.find("Leave Out").is_some() && p.r.find("Divines").is_some(), "a price that isn't there");
     p.r.shot("units-no-price");
     assert!(p.r.back(3));
     let loose = p.r.at("loot");
     p.r.right_at(loose.center());
-    assert!(p.r.find("Hide window").is_none());
+    assert!(p.r.find("Hide Window").is_none());
     p.r.shot("units-alone");
     unit(p, "a price alone", "Chaos", "chaos");
     assert!(p.r.back(3));
@@ -314,11 +314,11 @@ fn steps(p: &mut Play) {
     p.saved("the kill", |s| s["kills"][boss].as_array().is_some_and(|k| k.len() == 1));
     p.r.shot("kills");
     p.r.right("kill-0");
-    p.r.click("Remove kill");
+    p.r.click("Remove Kill");
     p.saved("no kill", |s| s["kills"][boss].as_array().unwrap().is_empty());
     p.r.click("note-undo");
     p.saved("the kill again", |s| s["kills"][boss].as_array().unwrap().len() == 1);
-    p.r.click("Rates & sources");
+    p.r.click("Rates & Sources");
     p.r.shot("rates");
     let row = p.r.at(&format!("rate-{drop}"));
     let at = p.beside("rate", row);

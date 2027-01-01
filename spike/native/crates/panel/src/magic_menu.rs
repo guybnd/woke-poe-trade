@@ -18,11 +18,11 @@ pub type KeepMagicBase = Rc<dyn Fn(&MagicBase, &[String], &mut App)>;
 /// Each group: its name, bases to draw it with (the first the game has), and a sign without one.
 const GROUPS: [(&str, &str, &[&str], char); 10] = [
     ("weapons", "Weapons", &["Crude Bow"], '\u{f66d}'),
-    ("body", "Body armours", &["Plate Vest", "Rusted Cuirass"], '\u{f553}'),
+    ("body", "Body Armours", &["Plate Vest", "Rusted Cuirass"], '\u{f553}'),
     ("helmets", "Helmets", &["Iron Hat", "Rusted Greathelm"], '\u{f807}'),
     ("gloves", "Gloves", &["Iron Gauntlets", "Stocky Mitts"], '\u{f7b5}'),
     ("boots", "Boots", &["Iron Greaves"], '\u{f54b}'),
-    ("offhand", "Shields, foci, quivers", &["Splintered Tower Shield"], '\u{f3ed}'),
+    ("offhand", "Shields, Foci, Quivers", &["Splintered Tower Shield"], '\u{f3ed}'),
     ("rings", "Rings", &["Iron Ring"], '\u{f70b}'),
     ("amulets", "Amulets", &["Jade Amulet"], '\u{f3a5}'),
     ("belts", "Belts", &["Heavy Belt"], '\u{f7a4}'),

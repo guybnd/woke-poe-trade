@@ -188,6 +188,7 @@ impl Panel {
     pub fn begin(&mut self, cx: &mut Context<Self>) { self.begin_for(false, cx) }
     /// `wanted`: asked for inside the overlay (a tool's list, a paste), where listings are wanted.
     pub fn begin_for(&mut self, wanted: bool, cx: &mut Context<Self>) {
+        self.asked_early(super::unid::Asked::Begin(wanted));
         // `WOKE_NO_SEARCH`: a measurement asks the trade site nothing.
         if self.searches_itself(wanted) && std::env::var_os("WOKE_NO_SEARCH").is_none() {
             // Prices on their way might make the search unneeded.
@@ -365,7 +366,7 @@ impl Panel {
     }
     pub(crate) fn retired_note(&self) -> Option<AnyElement> {
         self.retired().then(|| div().flex().flex_col().mb(px(8.)).px(px(10.)).py(px(8.)).bg(WELL).border_1().border_color(CHIP_LINE).num(MD).text_color(DIM)
-            .child(div().label(LG).text_color(FG).child("Retired item"))
+            .child(div().label(LG).text_color(FG).child("Retired Item"))
             .child("No longer on the trade site").into_any_element())
     }
     pub(crate) fn chart(&self, cx: &Context<Self>) -> Option<AnyElement> {

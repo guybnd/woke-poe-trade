@@ -129,6 +129,8 @@ pub fn even(v: &Value) -> Value {
     match v {
         Value::Number(n) => json!(n.as_f64().unwrap() + 0.),
         Value::Array(l) => l.iter().map(even).collect(),
+        // Names have the game's capitals now, also inside a sentence or an id.
+        Value::String(s) => s.to_lowercase().into(),
         Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), even(v))).collect(),
         v => v.clone(),
     }

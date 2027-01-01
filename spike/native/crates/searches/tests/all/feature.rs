@@ -189,7 +189,7 @@ fn moved_by_hand_it_is_your_own_order() {
         let r = run(g);
         r.h.act(Do::Tree(vec![Change::Moved { from: "x".into(), to: "y".into() }, Change::OwnOrder, Change::Order(vec![4, 3, 1]), Change::Refile(3, "Gear".into()), Change::Rename(1, "Boots!".into())]));
         let s = r.until("sorted", |s| s.note.is_some());
-        assert_eq!((s.note.as_ref().unwrap().text.as_str(), s.saved.sort), ("Sorted by My order", Sort::Manual));
+        assert_eq!((s.note.as_ref().unwrap().text.as_str(), s.saved.sort), ("Sorted by My Order", Sort::Manual));
         assert_eq!(s.saved.searches.iter().map(|s| (s.id, s.name.as_str(), s.folder.as_str())).collect::<Vec<_>>(), [(4, "belt", "Gear"), (3, "live", "Gear"), (1, "Boots!", "Gear"), (2, "ring", "Gear/Small")]);
         r.stop();
     }

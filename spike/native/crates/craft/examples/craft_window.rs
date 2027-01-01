@@ -229,9 +229,9 @@ fn marks(p: &mut Play, poe2: bool, all: &[String]) {
         for o in omens { p.hand(o, |_| h.act(Do::Omen(o)), |b| b.omens.iter().any(|x| x.1 && x.0.name == *o)); }
         p.r.settle();
         let b = p.b();
-        assert!(b.fates.iter().all(|f| p.r.find(&format!("fate-{}", f.at)).is_some()), "{id}: each mark is drawn");
-        println!("{} {id} {omens:?}: {:?} {:?}", p.r.tag, b.fates, b.adding);
-        p.r.shot(&format!("marks-{}{}{}", if b.item.rarity == woke_craft::item::Rarity::Unique { "unique-" } else { "" }, id.replace(':', "-"), omens.iter().map(|o| format!("-{}", o.rsplit(' ').nth(if o.contains("Sinistral") || o.contains("Dextral") { 1 } else { 0 }).unwrap().to_lowercase())).collect::<String>()));
+        assert!(b.shows.fates.iter().all(|f| p.r.find(&format!("fate-{}", f.at)).is_some()), "{id}: each mark is drawn");
+        println!("{} {id} {omens:?}: {:?} {:?}", p.r.tag, b.shows.fates, b.shows.adding);
+        p.r.shot(&format!("marks-{}{}{}", if &*b.item.class == "Rings" { "ring-" } else if b.item.rarity == woke_craft::item::Rarity::Unique { "unique-" } else { "" }, id.replace(':', "-"), omens.iter().map(|o| format!("-{}", o.rsplit(' ').nth(if o.contains("Sinistral") || o.contains("Dextral") { 1 } else { 0 }).unwrap().to_lowercase())).collect::<String>()));
     };
     let not = ["Corrupted", "Mirrored", "Unidentified", "Fractured", "fractured", "desecrated"];
     if poe2 {
@@ -245,6 +245,28 @@ fn marks(p: &mut Play, poe2: bool, all: &[String]) {
         let ring = find(all, &["Item Class: Rings", "Rarity: Rare", "{ Prefix", "Fire Resistance"], &not);
         p.copy(&ring);
         for id in ["exalt", "flux-chaos", "catalyst", "annul", "fracture"] { hold(p, id, &[]) }
+        // An omen under the mouse, not on yet.
+        hold(p, "chaos", &[]);
+        let at = mid(p.r.at("omen-Omen of Whittling"));
+        p.r.hover(at);
+        p.r.settle();
+        assert!(p.r.find("level-0").is_some() && p.b().omens.iter().all(|o| !o.1), "tried, not on");
+        p.r.shot("marks-hover-whittling");
+        p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.)));
+        p.r.settle();
+        assert!(p.r.find("level-0").is_none(), "as before");
+        hold(p, "chaos", &["Omen of Whittling"]);
+        // Its catalyst quality stays in sight beside the levels.
+        for id in ["catalyst", "chaos"] { hold(p, id, &[]); if id == "catalyst" { let (h, rev) = (p.h.clone(), p.b().rev); p.makes("quality", |_| h.act(Do::On(rev, Edit::Slam(None)))); } }
+        hold(p, "chaos", &["Omen of Whittling"]);
+        // Two of the lowest level, either of which can go.
+        p.copy(&sword);
+        let b = p.b();
+        let on = |m: &woke_craft::pool::CraftMod| b.item.mods.iter().any(|x| x.data.as_ref().is_some_and(|d| d.family == m.family));
+        let low: Vec<_> = b.pool.mods.iter().filter(|m| m.level == 1 && m.side == Gen::Suffix && !on(m)).fold(vec![], |mut l: Vec<std::sync::Arc<woke_craft::pool::CraftMod>>, m| { if l.len() < 2 && l.iter().all(|x| x.family != m.family) { l.push(m.clone()) } l });
+        for m in low { let (h, rev) = (p.h.clone(), p.b().rev); p.makes("low", |_| h.act(Do::On(rev, Edit::Add(m, Default::default())))); }
+        hold(p, "chaos", &["Omen of Whittling"]);
+        p.r.shot("marks-tied");
         let amulet = find(all, &["Item Class: Amulets", "Rarity: Unique"], &["Corrupted", "Mirrored", "Unidentified"]);
         p.copy(&amulet);
         // One of the catalysts that does something for it.
@@ -385,13 +407,6 @@ fn runes(p: &mut Play) {
     p.makes("Aldur", |_| h.act(Do::Rune("Ire of Aldur".into())));
     p.r.settle();
     p.r.shot("aldur-in");
-    // A Homogenising omen: what shares no type is kept out.
-    p.h.act(Do::PickUp("exalt".into()));
-    p.until("exalt", |s| s.bench.as_ref().is_some_and(|b| b.action().is_some_and(|a| &*a.id == "exalt")));
-    p.h.act(Do::Omen("Omen of Homogenising Exaltation"));
-    p.until("the omen", |s| s.bench.as_ref().is_some_and(|b| b.omens.iter().any(|o| o.1)));
-    p.r.settle();
-    p.r.shot("omen");
 }
 /// A mod that gives a skill shows its tooltip from anywhere on its row, in the lists and on the item; a word of the game's its meaning.
 fn skills(p: &mut Play, poe2: bool, all: &[String]) {
@@ -493,7 +508,7 @@ fn by_hand(p: &mut Play, rare: &str) {
         let at = p.b().item.mods.iter().position(|m| m.side == g).unwrap();
         let n = woke_craft_card_order(&p.b()).iter().position(|x| *x == at).unwrap();
         p.r.right(&format!("mod-{n}"));
-        p.r.click("Replace with…");
+        p.r.click("Replace With…");
         p.r.wait("in-place");
         let rows = p.r.all("instead");
         assert!(rows.len() > 3 && p.r.find("not-here").is_some());
@@ -524,7 +539,7 @@ fn numbers(p: &mut Play, sword: &str) {
     let at = b.item.mods.iter().position(|m| m.side == woke_craft::pool::Gen::Prefix && !m.fractured).unwrap();
     let n = woke_craft_card_order(&b).iter().position(|x| *x == at).unwrap();
     p.r.right(&format!("mod-{n}"));
-    p.r.click("Replace with…");
+    p.r.click("Replace With…");
     p.r.wait("in-place");
     let rows = p.r.all("instead");
     let Some(to) = rows.iter().take(12).map(|r| mid(*r)).find(|to| { p.r.hover(*to); p.r.settle(); !p.r.all("differs").is_empty() }) else { panic!("none changes the damage") };
@@ -634,13 +649,13 @@ fn window(p: &mut Play, all: &[String], rare: &String) {
     p.r.hover(on);
     p.r.shot("tier-remove");
     p.r.right(&format!("mod-{n}"));
-    p.r.wait("Remove it");
+    p.r.wait("Remove It");
     p.r.shot("menu");
     let b = p.makes("fracture", |r| r.click("Fracture"));
     assert!(b.item.mods[last].fractured);
     p.r.shot("fractured");
     p.r.right(&format!("mod-{n}"));
-    let b = p.makes("remove", |r| r.click("Remove it"));
+    let b = p.makes("remove", |r| r.click("Remove It"));
     assert_eq!(b.item.mods.len(), mods);
     p.h.act(Do::Go(0));
     p.until("at its start", |s| s.bench.as_ref().is_some_and(|b| b.at == 0));
@@ -654,12 +669,12 @@ fn window(p: &mut Play, all: &[String], rare: &String) {
     assert!(b.item.mods[at].data.is_none());
     let n = woke_craft_card_order(&b).iter().position(|x| *x == at).unwrap();
     p.r.right(&format!("mod-{n}"));
-    p.r.wait("Remove fracture");
+    p.r.wait("Remove Fracture");
     p.r.shot("menu-fractured");
-    let b2 = p.makes("remove the fracture", |r| r.click("Remove fracture"));
+    let b2 = p.makes("remove the fracture", |r| r.click("Remove Fracture"));
     assert!(!b2.item.fractured && b2.item.mods.len() == b.item.mods.len());
     p.r.right(&format!("mod-{n}"));
-    let b2 = p.makes("remove", |r| r.click("Remove it"));
+    let b2 = p.makes("remove", |r| r.click("Remove It"));
     assert_eq!(b2.item.mods.len(), b.item.mods.len() - 1);
     p.copy(rare);
 

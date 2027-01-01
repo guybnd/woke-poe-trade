@@ -157,3 +157,35 @@ fn its_name_shows_its_own_base(game: Game, class: &str, base: &str, line: &str, 
 fn its_name_shows_its_own_base_poe1(cx: &mut TestAppContext) { its_name_shows_its_own_base(Game::Poe1, "Boots", "Velour Boots", "increased Movement Speed", "Leviathan Greaves", cx) }
 #[gpui::test]
 fn its_name_shows_its_own_base_poe2(cx: &mut TestAppContext) { its_name_shows_its_own_base(Game::Poe2, "Jewels", "Emerald", "increased Spirit", "maximum Life", cx) }
+
+/// Right after the app starts, what can't drop is still being read: the only one that can is taken then, and searched as
+/// the check was opened. One of several is still yours to pick.
+fn the_first_check_waits_for_the_rules(base: &str, class: &str, one: Option<&str>, open_as: Option<fn(&mut crate::Panel, &mut gpui::Context<crate::Panel>)>, cx: &mut TestAppContext) {
+    let asked = Arc::new(AtomicU32::new(0));
+    let count = asked.clone();
+    let text = format!("Item Class: {class}\r\nRarity: Unique\r\n{base}\r\n--------\r\nItem Level: 80\r\n--------\r\nUnidentified\r\n");
+    let mut o = open(Game::Poe2, &text, Arc::new(move |r| { count.fetch_add(r.path.contains("/search/") as u32, Ordering::SeqCst); json(200, json!({ "id": "Q", "total": 0, "result": [] })) }), move |p, cx| {
+        assert!(p.kit.ruled_out.get().is_none());
+        let mut p = p.with_unid(cx);
+        assert!(p.asks_which());
+        if let Some(ask) = open_as { ask(&mut p, cx) }
+        p
+    }, cx);
+    o.until("the rules", |p, _| p.kit.ruled_out.get().is_some());
+    o.cx.run_until_parked();
+    assert_eq!(o.panel.read_with(o.cx, |p, _| (!p.asks_which()).then(|| p.given_name())).as_deref(), one);
+    if open_as.is_some() && one.is_some() {
+        o.until("its search", |p, _| p.listings.is_some());
+        let end = Instant::now() + Duration::from_secs(20);
+        while asked.load(Ordering::SeqCst) == 0 { assert!(Instant::now() < end, "never searched"); std::thread::sleep(Duration::from_millis(3)) }
+        o.cx.run_until_parked();
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+    } else { assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_none())) }
+}
+#[gpui::test]
+fn the_first_check_waits_for_the_rules_poe2(cx: &mut TestAppContext) {
+    the_first_check_waits_for_the_rules("Chain Tiara", "Helmets", Some("Sandstorm Visage"), Some(|p, cx| p.search(false, false, cx)), cx);
+    the_first_check_waits_for_the_rules("Chain Tiara", "Helmets", Some("Sandstorm Visage"), Some(|p, cx| p.begin_for(true, cx)), cx);
+    the_first_check_waits_for_the_rules("Chain Tiara", "Helmets", Some("Sandstorm Visage"), None, cx);
+    the_first_check_waits_for_the_rules("Heavy Belt", "Belts", None, Some(|p, cx| p.begin_for(true, cx)), cx);
+}

@@ -27,7 +27,7 @@ const HEAD: &str = "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXM
 const BONE: char = '\u{f5d7}';
 /// The sign of all slots.
 const CHILD: char = '\u{f1ae}';
-const SLOTS: [(&str, &str); 5] = [("", "All slots"), ("Head", "Head"), ("Torso", "Torso"), ("Upper Limb", "Upper"), ("Lower Limb", "Lower")];
+const SLOTS: [(&str, &str); 5] = [("", "All Slots"), ("Head", "Head"), ("Torso", "Torso"), ("Upper Limb", "Upper"), ("Lower Limb", "Lower")];
 const TIERS: &str = "Rows show the version for your last zone's area level. GGG hasn't published these, so they are a guess:\n- **Lesser** in the acts\n- **Plain** in maps up to area level 77\n- **Greater** from area level 78\n\nHover a row for every version. [[Click]] it for prices and sources.";
 /// Fewer letters find nothing.
 const LETTERS: usize = 3;

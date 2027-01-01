@@ -236,7 +236,7 @@ pub fn pane(site: &Entity<Site>, cx: &App) -> Div {
     // Seen only while there is no page over it.
     let under = if s.failed && !s.there {
         let again = site.clone();
-        Some(empty_with(Some(sign('\u{f071}')), "The page didn't load.", vec![button("site-again").child("Try again").on_click(move |_, _, cx| again.update(cx, |s, cx| { let to = s.url().to_string(); s.go(to, cx) })).into_any_element()]))
+        Some(empty_with(Some(sign('\u{f071}')), "The page didn't load.", vec![button("site-again").child("Try Again").on_click(move |_, _, cx| again.update(cx, |s, cx| { let to = s.url().to_string(); s.go(to, cx) })).into_any_element()]))
     } else { (!s.asked.is_empty()).then(|| empty_with(None, "Loading the page", vec![])) };
     let gives_way = s.failed && !s.there;
     div().relative().size_full().overflow_hidden().flex().items_center().justify_center().children(under)
@@ -263,7 +263,7 @@ pub fn bar_as(site: &Entity<Site>, title: Option<SharedString>, ends: Vec<AnyEle
     div().relative().flex().flex_none().items_center().gap(px(4.)).h(px(28.)).px(px(8.)).border_b_1().border_color(LINE)
         .child(icon_button("site-back", '\u{f060}', "Back").when(!s.back, |d| d.opacity(0.35).cursor_default()).on_click(act(Site::go_back)))
         .child(icon_button("site-forward", '\u{f061}', "Forward").when(!s.forward, |d| d.opacity(0.35).cursor_default()).on_click(act(Site::go_forward)))
-        .child(icon_button("site-reload", '\u{f2f9}', "Load again").on_click(act(Site::reload)))
+        .child(icon_button("site-reload", '\u{f2f9}', "Load Again").on_click(act(Site::reload)))
         .child(div().flex_1().min_w_0().truncate().body(SM).text_color(DIM).child(words))
         .children((!url.is_empty()).then(|| icon_button("site-out", '\u{f35d}', "Open in your browser").on_click(move |_, _, cx| woke_ui::open_link(&url, cx))))
         .children(ends)

@@ -1,0 +1,1 @@
+- **Price check:** uniques start without their base implicit and granted skill selected.

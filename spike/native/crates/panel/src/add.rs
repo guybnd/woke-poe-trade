@@ -193,7 +193,7 @@ impl Panel {
         }
         if add::is_weighted(g.kind) { self.ask_signed_in(cx) }
         if add::is_weighted(g.kind) && self.adding.signed_in != Some(true) {
-            out = out.child(div().id("weighted-sign-in").tooltip(tip("In Net worth settings, Stash reader")).px(px(8.)).pt(px(2.)).pb(px(3.)).body(px(12.)).text_color(DIM).child("Needs pathofexile.com sign-in"));
+            out = out.child(div().id("weighted-sign-in").tooltip(tip("In Net Worth settings, Stash reader")).px(px(8.)).pt(px(2.)).pb(px(3.)).body(px(12.)).text_color(DIM).child("Needs pathofexile.com sign-in"));
         }
         if all.len() > 1 { out = out.child(self.add_line(id, "Add a mod to this group\u{2026}", window, cx)) }
         out.into_any_element()

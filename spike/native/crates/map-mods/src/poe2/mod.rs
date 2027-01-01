@@ -23,7 +23,7 @@ pub fn tiers(m: &Family) -> String { m.tiers.iter().map(|t| rolls(t)).collect::<
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tip { pub head: String, pub text: Vec<String>, pub notes: Vec<String> }
 pub fn waystone_tip(m: &Family) -> Tip {
-    let head = if m.desecrated() { "Desecrated waystone mod" } else if m.prefix() { "Waystone prefix" } else { "Waystone suffix" };
+    let head = if m.desecrated() { "Desecrated Waystone Mod" } else if m.prefix() { "Waystone Prefix" } else { "Waystone Suffix" };
     let mut notes = vec![];
     if !m.tiers.is_empty() { notes.push(format!("Rolls {}", tiers(m))) }
     if !m.rewards.is_empty() { notes.push(format!("Adds {}", adds(m))) }

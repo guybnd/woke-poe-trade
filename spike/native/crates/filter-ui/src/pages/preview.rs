@@ -160,7 +160,7 @@ impl Preview {
 
     fn name(&self, against: Against, cx: &App) -> String {
         match against {
-            Against::Off => format!("Your filter · {}", LEVEL_NAMES[self.p.filter.read(cx).cfg.level.min(6)]),
+            Against::Off => format!("Your Filter · {}", LEVEL_NAMES[self.p.filter.read(cx).cfg.level.min(6)]),
             Against::Untouched => "our base, no rules on it".into(),
             Against::Level(l) => format!("{}, with your changes", LEVEL_NAMES[l]),
         }
@@ -175,16 +175,16 @@ impl Preview {
         let set = { let this = this.clone(); on(move |a, _: &mut Window, cx: &mut App| this.update(cx, |t, cx| { t.area = a; t.read(cx) })) };
         let area = choose("preview-area", &self.area, areas, &self.p.popups, set).tooltip(tip("Area level the pile drops in"));
         let level = self.p.filter.read(cx).cfg.level;
-        let mut others: Vec<(u8, SharedString)> = vec![(0, "No comparison".into()), (1, "vs our base, no rules on it".into())];
+        let mut others: Vec<(u8, SharedString)> = vec![(0, "No Comparison".into()), (1, "vs our base, no rules on it".into())];
         others.extend(LEVEL_NAMES.iter().enumerate().filter(|(i, _)| *i != level).map(|(i, n)| (i as u8 + 2, format!("vs {n}, with your changes").into())));
         let now = match self.against { Against::Off => 0, Against::Untouched => 1, Against::Level(l) => l as u8 + 2 };
         let set = { let this = this.clone(); on(move |a: u8, _: &mut Window, cx: &mut App| this.update(cx, |t, cx| { t.against = match a { 0 => Against::Off, 1 => Against::Untouched, l => Against::Level(l as usize - 2) }; t.stir(); t.read(cx) })) };
         let compare = choose("preview-compare", &now, others, &self.p.popups, set).w(px(224.));
         let set = { let this = this.clone(); on(move |m, _: &mut Window, cx: &mut App| this.update(cx, |t, cx| { t.pile = m; t.read(cx) })) };
-        let kind = segmented("preview-kind", self.pile, &[(Pile::Steps, "Every step", None, GOLD_HI), (Pile::Real, "Real pile", None, GOLD_HI)], set)
+        let kind = segmented("preview-kind", self.pile, &[(Pile::Steps, "Every Step", None, GOLD_HI), (Pile::Real, "Real Pile", None, GOLD_HI)], set)
             .tooltip(tip(if self.pile == Pile::Steps { "A few drops from each step, Hidden to Tink, as your filter shows them" } else { "Drops as often as they really fall: on a strict filter, mostly hidden" }));
         let show = on(move |v, _: &mut Window, cx: &mut App| this.update(cx, |t, cx| { t.ghosts = v; t.stir(); cx.notify() }));
-        div().flex().flex_none().flex_wrap().items_center().gap(px(12.)).child(area).child(compare).child(kind).child(toggle("preview-ghosts", self.ghosts, "Show hidden", show)).child(div().flex_1())
+        div().flex().flex_none().flex_wrap().items_center().gap(px(12.)).child(area).child(compare).child(kind).child(toggle("preview-ghosts", self.ghosts, "Show Hidden", show)).child(div().flex_1())
             .child(button("reroll").child(icon('\u{f522}', XS)).child("Reroll").tooltip(tip("Drop a new pile")).on_click(cx.listener(|t, _, _, cx| { t.seed += 1; t.read(cx) }))).into_any_element()
     }
     fn searched(&self, cx: &App) -> Option<AnyElement> {

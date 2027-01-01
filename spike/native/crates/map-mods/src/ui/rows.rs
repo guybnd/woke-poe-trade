@@ -103,7 +103,7 @@ fn draw(i: usize, row: &Row, does: &Does, _: &mut Window, _: &mut App) -> AnyEle
                 .children((!m.cells.is_empty()).then(|| div().flex().flex_none().gap(px(8.)).children(m.cells.iter().enumerate().map(|(n, c)| div().id(("cell", i * 10 + n)).flex().flex_none().items_center().justify_end().gap(px(2.)).w(px(c.wide)).num(SM).text_color(c.ink).opacity(c.light)
                     .children(c.pic.map(|p| p.draw(15.))).child(c.text.clone()).tooltip(tip(c.title.clone()))))))
                 .children(m.found.as_ref().map(|f| found(i, f)))
-                .children(m.tablets.as_ref().map(|all| div().flex().flex_none().gap(px(8.)).body(XS).text_color(DIM).whitespace_nowrap().map(|d| if all.is_empty() { d.items_center().gap(px(3.)).child(icon('\u{f5fd}', XS)).child("Any tablet") }
+                .children(m.tablets.as_ref().map(|all| div().flex().flex_none().gap(px(8.)).body(XS).text_color(DIM).whitespace_nowrap().map(|d| if all.is_empty() { d.items_center().gap(px(3.)).child(icon('\u{f5fd}', XS)).child("Any Tablet") }
                     else { d.children(all.iter().map(|t| div().flex().items_center().gap(px(3.)).child(art(&Named::new(format!("{t} Tablet")), 15., '\u{f5fd}')).child(t.clone()))) })))
                 .when(!m.rewards.is_empty(), |d| d.child(rewards(format!("adds-{i}"), m.rewards.iter().copied())))
                 .into_any_element()

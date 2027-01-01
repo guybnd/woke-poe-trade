@@ -512,9 +512,9 @@
    "about": "Every poe.ninja price by category, plus movers and a watchlist",
    "offered": true,
    "names": [
-    "Market movers"
+    "Market Movers"
    ],
-   "page": "Market & flips",
+   "page": "Market & Flips",
    "keys": []
   },
   {
@@ -526,7 +526,7 @@
    "about": "Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more",
    "offered": true,
    "names": [],
-   "page": "Market & flips",
+   "page": "Market & Flips",
    "keys": []
   },
   {
@@ -538,24 +538,24 @@
    "about": "Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant",
    "offered": true,
    "names": [],
-   "page": "Market & flips",
+   "page": "Market & Flips",
    "keys": []
   },
   {
    "type": "woke-soul-cores",
-   "name": "Soul cores",
+   "name": "Soul Cores",
    "group": "Economy",
    "icon": "fa-gem",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bGNvcmVzL1NvdWxDb3JlR2VuZXJpYyIsInNjYWxlIjoxfV0/df392887b5/SoulCoreGeneric.png",
    "about": "Which skill gems pay most with each Soul Core",
    "offered": true,
    "names": [],
-   "page": "Market & flips",
+   "page": "Market & Flips",
    "keys": []
   },
   {
    "type": "woke-stacked-decks",
-   "name": "Stacked decks",
+   "name": "Stacked Decks",
    "group": "Economy",
    "icon": "fa-layer-group",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9EZWNrIiwic2NhbGUiOjF9XQ/8e83aea79a/Deck.png",
@@ -605,7 +605,7 @@
   },
   {
    "type": "woke-boss-runs",
-   "name": "Boss runs",
+   "name": "Boss Runs",
    "group": "Economy",
    "icon": "fa-skull",
    "art": "/images/maven-witness.png",
@@ -617,7 +617,7 @@
   },
   {
    "type": "woke-map-mods",
-   "name": "Map mods",
+   "name": "Map Mods",
    "group": "Mapping",
    "icon": "fa-map",
    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9BdGxhczJNYXBzL05ldy9OaWdodG1hcmVNYXBTeW1ib2wiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwibW4iOjI0LCJtdCI6MCwibW5tIjp0cnVlfV0/1dbcda3237/NightmareMapSymbol.png",
@@ -628,7 +628,7 @@
    "keys": [
     {
      "prop": "hotkey",
-     "label": "Check the hovered map",
+     "label": "Check the Hovered Map",
      "action": {
       "type": "copy-item",
       "target": "woke-map-mods",
@@ -637,7 +637,7 @@
     },
     {
      "prop": "regexHotkey",
-     "label": "Paste the map regex",
+     "label": "Paste the Map Regex",
      "when": true,
      "action": {
       "type": "stash-search"
@@ -647,7 +647,7 @@
   },
   {
    "type": "woke-essence-scan",
-   "name": "Essence scan",
+   "name": "Essence Scan",
    "group": "Mapping",
    "icon": "fa-flask",
    "art": "/images/essence.png",
@@ -658,7 +658,7 @@
    "keys": [
     {
      "prop": "hotkey",
-     "label": "Essence scan on / off",
+     "label": "Essence Scan On / Off",
      "keep": true,
      "action": {
       "type": "trigger-event",
@@ -667,7 +667,7 @@
     },
     {
      "prop": "onceHotkey",
-     "label": "Read every essence once",
+     "label": "Read Every Essence Once",
      "keep": true,
      "action": {
       "type": "trigger-event",
@@ -678,20 +678,20 @@
   },
   {
    "type": "woke-loot-filter",
-   "name": "Loot filter",
+   "name": "Loot Filter",
    "group": "Mapping",
    "icon": "fa-filter",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
    "about": "Your own filter priced daily; Alt+F on a drop opens its rule",
    "offered": true,
    "names": [
-    "Loot filter editor"
+    "Loot Filter Editor"
    ],
    "page": null,
    "keys": [
     {
      "prop": "sampleHotkey",
-     "label": "Loot filter rule for the hovered item",
+     "label": "Loot Filter Rule for the Hovered Item",
      "keep": true,
      "action": {
       "type": "copy-item",
@@ -701,7 +701,7 @@
     },
     {
      "prop": "editorHotkey",
-     "label": "Open the loot filter editor",
+     "label": "Open the Loot Filter Editor",
      "keep": true,
      "opens": true,
      "action": {
@@ -712,7 +712,7 @@
     },
     {
      "prop": "reloadHotkey",
-     "label": "Reload the saved loot filter in game",
+     "label": "Reload the Saved Loot Filter in Game",
      "when": true,
      "action": {
       "type": "trigger-event",
@@ -721,7 +721,7 @@
     },
     {
      "prop": "stricterHotkey",
-     "label": "Loot filter one step stricter",
+     "label": "Loot Filter One Step Stricter",
      "when": true,
      "keep": true,
      "action": {
@@ -731,7 +731,7 @@
     },
     {
      "prop": "looserHotkey",
-     "label": "Loot filter one step looser",
+     "label": "Loot Filter One Step Looser",
      "when": true,
      "keep": true,
      "action": {
@@ -743,21 +743,21 @@
   },
   {
    "type": "woke-atlas-strategies",
-   "name": "Atlas strategies",
+   "name": "Atlas Strategies",
    "group": "Mapping",
    "icon": "fa-globe",
    "art": "/images/art/atlas-maps-wheel.png",
    "about": "Atlas tree, Threads and regex per strategy",
    "offered": true,
    "names": [
-    "Atlas strategy"
+    "Atlas Strategy"
    ],
    "page": null,
    "keys": []
   },
   {
    "type": "woke-mechanics",
-   "name": "League mechanics",
+   "name": "League Mechanics",
    "group": "Mapping",
    "icon": "fa-puzzle-piece",
    "art": "/images/incursion.png",
@@ -770,17 +770,17 @@
   {
    "type": "woke-campaign",
    "name": "Campaign",
-   "group": "Campaign & lab",
+   "group": "Campaign & Lab",
    "icon": "fa-route",
    "art": "/images/art/admiral-darnaws-papers.png",
    "about": "Next steps for the act you are in",
    "offered": true,
    "names": [],
-   "page": "Campaign & run timer",
+   "page": "Campaign & Run Timer",
    "keys": [
     {
      "prop": "hotkeyCard",
-     "label": "Campaign: keep the card open",
+     "label": "Campaign: Keep the Card Open",
      "keep": true,
      "action": {
       "type": "trigger-event",
@@ -789,7 +789,7 @@
     },
     {
      "prop": "hotkeyNext",
-     "label": "Campaign: step done",
+     "label": "Campaign: Step Done",
      "keep": true,
      "action": {
       "type": "trigger-event",
@@ -798,7 +798,7 @@
     },
     {
      "prop": "hotkeyPrev",
-     "label": "Campaign: step back",
+     "label": "Campaign: Step Back",
      "keep": true,
      "action": {
       "type": "trigger-event",
@@ -809,18 +809,18 @@
   },
   {
    "type": "woke-run-timer",
-   "name": "Run timer",
-   "group": "Campaign & lab",
+   "name": "Run Timer",
+   "group": "Campaign & Lab",
    "icon": "fa-stopwatch",
    "art": null,
    "about": "Act splits and personal bests",
    "offered": true,
    "names": [],
-   "page": "Campaign & run timer",
+   "page": "Campaign & Run Timer",
    "keys": [
     {
      "prop": "hotkeyPause",
-     "label": "Run timer: pause / resume",
+     "label": "Run Timer: Pause / Resume",
      "keep": true,
      "action": {
       "type": "trigger-event",
@@ -829,7 +829,7 @@
     },
     {
      "prop": "hotkeySplits",
-     "label": "Run timer: show / hide splits",
+     "label": "Run Timer: Show / Hide Splits",
      "keep": true,
      "action": {
       "type": "trigger-event",
@@ -841,19 +841,19 @@
   {
    "type": "woke-lab",
    "name": "Labyrinth",
-   "group": "Campaign & lab",
+   "group": "Campaign & Lab",
    "icon": "fa-dungeon",
    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9MYWJ5cmludGgiLCJzY2FsZSI6MX1d/24fe6dc261/Labyrinth.png",
    "about": "Today's poelab layout and reset countdown",
    "offered": true,
    "names": [
-    "Lab layouts"
+    "Lab Layouts"
    ],
-   "page": "Lab & lab gems",
+   "page": "Lab & Lab Gems",
    "keys": [
     {
      "prop": "hotkeyOverlay",
-     "label": "Lab layout in the overlay",
+     "label": "Lab Layout in the Overlay",
      "keep": true,
      "opens": true,
      "action": {
@@ -863,7 +863,7 @@
     },
     {
      "prop": "hotkeyExternal",
-     "label": "Lab layout in your browser",
+     "label": "Lab Layout in Your Browser",
      "keep": true,
      "action": {
       "type": "trigger-event",
@@ -874,32 +874,32 @@
   },
   {
    "type": "woke-lab-gems",
-   "name": "Lab gems",
-   "group": "Campaign & lab",
+   "name": "Lab Gems",
+   "group": "Campaign & Lab",
    "icon": "fa-gem",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1RdWFsaXR5Iiwic2NhbGUiOjF9XQ/dbe9678a28/CurrencyGemQuality.png",
    "about": "Divine Font gem values by colour",
    "offered": true,
    "names": [],
-   "page": "Lab & lab gems",
+   "page": "Lab & Lab Gems",
    "keys": []
   },
   {
    "type": "woke-challenges",
    "name": "Challenges",
-   "group": "Campaign & lab",
+   "group": "Campaign & Lab",
    "icon": "fa-trophy",
    "art": "/images/art/ez-myrae-tome.png",
    "about": "League challenge guide with your progress",
    "offered": true,
    "names": [
-    "Challenge guide"
+    "Challenge Guide"
    ],
    "page": null,
    "keys": [
     {
      "prop": "hotkey",
-     "label": "Show / hide the challenge guide",
+     "label": "Show / Hide the Challenge Guide",
      "keep": true,
      "opens": true,
      "action": {
@@ -912,8 +912,8 @@
   },
   {
    "type": "woke-pob-builds",
-   "name": "PoB builds",
-   "group": "Builds & trade",
+   "name": "PoB Builds",
+   "group": "Builds & Trade",
    "icon": "fa-diagram-project",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0VubGlnaHRlbiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/05a949e270/Enlighten.png",
    "about": "Your Path of Building folder",
@@ -926,8 +926,8 @@
   },
   {
    "type": "woke-trade-searches",
-   "name": "Trade searches",
-   "group": "Builds & trade",
+   "name": "Trade Searches",
+   "group": "Builds & Trade",
    "icon": "fa-search-dollar",
    "art": "/images/exa.png",
    "about": "Saved trade site searches",
@@ -939,7 +939,7 @@
   {
    "type": "woke-trade",
    "name": "Trades",
-   "group": "Builds & trade",
+   "group": "Builds & Trade",
    "icon": "fa-handshake",
    "art": "/images/art/bust-of-emperor-caspiro.png",
    "about": "Trade whispers, quick replies and a sales log",
@@ -949,7 +949,7 @@
    "keys": [
     {
      "prop": "stepHotkey",
-     "label": "Trade: next step for the top offer",
+     "label": "Trade: Next Step for the Top Offer",
      "action": {
       "type": "trigger-event",
       "target": "woke-trade:{id}:step"
@@ -957,7 +957,7 @@
     },
     {
      "prop": "busyHotkey",
-     "label": "Trade: busy reply",
+     "label": "Trade: Busy Reply",
      "action": {
       "type": "trigger-event",
       "target": "woke-trade:{id}:busy"
@@ -965,7 +965,7 @@
     },
     {
      "prop": "skipHotkey",
-     "label": "Trade: skip to the next offer",
+     "label": "Trade: Skip to the Next Offer",
      "action": {
       "type": "trigger-event",
       "target": "woke-trade:{id}:skip"
@@ -975,8 +975,8 @@
   },
   {
    "type": "woke-megalo",
-   "name": "Jewel searcher",
-   "group": "Builds & trade",
+   "name": "Jewel Searcher",
+   "group": "Builds & Trade",
    "icon": "fa-circle-nodes",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL05ld0dlbUJhc2UyIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/78f6bf8356/NewGemBase2.png",
    "about": "Trade searches for jewels that roll notables or Affinities: Megalomaniac, Forbidden Flame and Flesh, Pale Sovereign's Demand",
@@ -988,7 +988,7 @@
   {
    "type": "woke-craft",
    "name": "Craft",
-   "group": "Builds & trade",
+   "group": "Builds & Trade",
    "icon": "fa-hammer",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
    "about": "Hover an item and press Alt + C: its tiers, free slots, and what each currency, essence and omen can add, with chances",
@@ -998,7 +998,7 @@
    "keys": [
     {
      "prop": "hotkey",
-     "label": "Craft: what each currency can do to the hovered item",
+     "label": "Craft: What Each Currency Can Do to the Hovered Item",
      "action": {
       "type": "copy-item",
       "target": "woke-craft-item",
@@ -1009,8 +1009,8 @@
   },
   {
    "type": "woke-watchers-eye",
-   "name": "Watcher's Eye finder",
-   "group": "Builds & trade",
+   "name": "Watcher's Eye Finder",
+   "group": "Builds & Trade",
    "icon": "fa-eye",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL0VsZGVySmV3ZWwiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/278c673716/ElderJewel.png",
    "about": "Every Watcher's Eye mod for the auras you run, picked and priced in one search",
@@ -1021,8 +1021,8 @@
   },
   {
    "type": "woke-regex-library",
-   "name": "Regex library",
-   "group": "Builds & trade",
+   "name": "Regex Library",
+   "group": "Builds & Trade",
    "icon": "fa-search",
    "art": "/images/stash.png",
    "about": "Saved stash search strings",
@@ -1057,7 +1057,7 @@
   },
   {
    "type": "item-search",
-   "name": "Item search",
+   "name": "Item Search",
    "group": "Overlay",
    "icon": "fa-window-maximize",
    "art": null,
@@ -1116,7 +1116,7 @@
    "keys": [
     {
      "prop": "hotkey",
-     "label": "Expedition mode on / off",
+     "label": "Expedition Mode On / Off",
      "games": [
       "poe2"
      ],
@@ -1128,7 +1128,7 @@
     },
     {
      "prop": "scanHotkey",
-     "label": "Read the screen once: rune chart or island",
+     "label": "Read the Screen Once: Rune Chart or Island",
      "games": [
       "poe2"
      ],
@@ -1140,7 +1140,7 @@
     },
     {
      "prop": "carryHotkey",
-     "label": "Expedition Solver: the rune under the mouse is carried",
+     "label": "Expedition Solver: The Rune Under the Mouse Is Carried",
      "games": [
       "poe2"
      ],
@@ -1152,7 +1152,7 @@
     },
     {
      "prop": "resetHotkey",
-     "label": "Expedition Solver: new run",
+     "label": "Expedition Solver: New Run",
      "games": [
       "poe2"
      ],
@@ -1177,7 +1177,7 @@
    "keys": [
     {
      "prop": "hotkey",
-     "label": "Search items, prices, tools and settings",
+     "label": "Search Items, Prices, Tools and Settings",
      "opens": true,
      "action": {
       "type": "trigger-event",
@@ -1201,7 +1201,7 @@
   },
   {
    "type": "woke-forbidden",
-   "name": "Jewel searcher: Forbidden Flame and Flesh",
+   "name": "Jewel Searcher: Forbidden Flame and Flesh",
    "group": "Overlay",
    "icon": "fa-window-maximize",
    "art": null,
@@ -1213,7 +1213,7 @@
   },
   {
    "type": "woke-net-worth",
-   "name": "Net worth",
+   "name": "Net Worth",
    "group": "Economy",
    "icon": "fa-scale-balanced",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
@@ -1224,7 +1224,7 @@
    "keys": [
     {
      "prop": "hotkey",
-     "label": "Net worth: show / hide",
+     "label": "Net Worth: Show / Hide",
      "keep": true,
      "action": {
       "type": "trigger-event",
@@ -1234,7 +1234,7 @@
     },
     {
      "prop": "listedHotkey",
-     "label": "Net worth: open your Faustus listings",
+     "label": "Net Worth: Open Your Faustus Listings",
      "games": [
       "poe1"
      ],
@@ -1251,8 +1251,8 @@
  "groups": [
   "Economy",
   "Mapping",
-  "Campaign & lab",
-  "Builds & trade",
+  "Campaign & Lab",
+  "Builds & Trade",
   "Overlay"
  ],
  "modules": [
@@ -1292,7 +1292,7 @@
   },
   {
    "id": "soul-cores",
-   "name": "Soul cores",
+   "name": "Soul Cores",
    "widgets": [
     "woke-soul-cores"
    ],
@@ -1304,7 +1304,7 @@
   },
   {
    "id": "stacked-decks",
-   "name": "Stacked decks",
+   "name": "Stacked Decks",
    "widgets": [
     "woke-stacked-decks"
    ],
@@ -1350,7 +1350,7 @@
   },
   {
    "id": "boss-runs",
-   "name": "Boss runs",
+   "name": "Boss Runs",
    "widgets": [
     "woke-boss-runs"
    ],
@@ -1362,7 +1362,7 @@
   },
   {
    "id": "map-mods",
-   "name": "Map mods",
+   "name": "Map Mods",
    "widgets": [
     "woke-map-mods"
    ],
@@ -1373,7 +1373,7 @@
   },
   {
    "id": "essence-scan",
-   "name": "Essence scan",
+   "name": "Essence Scan",
    "widgets": [
     "woke-essence-scan"
    ],
@@ -1387,7 +1387,7 @@
   },
   {
    "id": "loot-filter",
-   "name": "Loot filter editor",
+   "name": "Loot Filter Editor",
    "widgets": [
     "woke-loot-filter"
    ],
@@ -1399,7 +1399,7 @@
   },
   {
    "id": "atlas",
-   "name": "Atlas strategies",
+   "name": "Atlas Strategies",
    "widgets": [
     "woke-atlas-strategies"
    ],
@@ -1411,7 +1411,7 @@
   },
   {
    "id": "mechanics",
-   "name": "League mechanics",
+   "name": "League Mechanics",
    "widgets": [
     "woke-mechanics"
    ],
@@ -1434,7 +1434,7 @@
   },
   {
    "id": "run-timer",
-   "name": "Run timer",
+   "name": "Run Timer",
    "widgets": [
     "woke-run-timer"
    ],
@@ -1445,7 +1445,7 @@
   },
   {
    "id": "lab",
-   "name": "Lab layouts",
+   "name": "Lab Layouts",
    "widgets": [
     "woke-lab"
    ],
@@ -1456,7 +1456,7 @@
   },
   {
    "id": "lab-gems",
-   "name": "Lab gems",
+   "name": "Lab Gems",
    "widgets": [
     "woke-lab-gems"
    ],
@@ -1467,7 +1467,7 @@
   },
   {
    "id": "challenges",
-   "name": "Challenge guide",
+   "name": "Challenge Guide",
    "widgets": [
     "woke-challenges"
    ],
@@ -1480,7 +1480,7 @@
   },
   {
    "id": "pob-builds",
-   "name": "PoB builds",
+   "name": "PoB Builds",
    "widgets": [
     "woke-pob-builds"
    ],
@@ -1489,7 +1489,7 @@
   },
   {
    "id": "trade-searches",
-   "name": "Trade searches",
+   "name": "Trade Searches",
    "widgets": [
     "woke-trade-searches"
    ],
@@ -1513,7 +1513,7 @@
   },
   {
    "id": "megalo",
-   "name": "Jewel searcher",
+   "name": "Jewel Searcher",
    "widgets": [
     "woke-megalo"
    ],
@@ -1533,7 +1533,7 @@
   },
   {
    "id": "watchers-eye",
-   "name": "Watcher's Eye finder",
+   "name": "Watcher's Eye Finder",
    "widgets": [
     "woke-watchers-eye"
    ],
@@ -1542,7 +1542,7 @@
   },
   {
    "id": "regex-library",
-   "name": "Regex library",
+   "name": "Regex Library",
    "widgets": [
     "woke-regex-library"
    ],
@@ -1553,7 +1553,7 @@
   },
   {
    "id": "apt-price-check",
-   "name": "Price check hotkeys",
+   "name": "Price Check Hotkeys",
    "widgets": [],
    "needs": [
     "hotkeys"
@@ -1562,7 +1562,7 @@
   },
   {
    "id": "apt-item-info",
-   "name": "Item info hotkeys",
+   "name": "Item Info Hotkeys",
    "widgets": [],
    "needs": [
     "hotkeys"

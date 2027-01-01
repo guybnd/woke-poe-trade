@@ -18,7 +18,7 @@ use crate::safety::{self, NetList, SafetyNet};
 use crate::step_hold::{self, PriceReview, Review, StepHold, StepMove};
 use crate::tuning::Game;
 use crate::weight_settings::{self, Weights, from_pts};
-use crate::{Ctx, GameTables, LEVEL_NAMES, Str, chancing, dust, flask_weights, gem_bases, id_mods, js, levelling, levelling_gear, loot, map_floor, names2, own_base, tables_gen as t, weights};
+use crate::{Ctx, GameTables, LEVELS_IN_FILE, Str, chancing, dust, flask_weights, gem_bases, id_mods, js, levelling, levelling_gear, loot, map_floor, names2, own_base, tables_gen as t, weights};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
@@ -443,7 +443,7 @@ pub fn header(level: usize, changes: usize) -> Vec<Str> {
     let s = if changes == 1 { "" } else { "s" };
     vec![
         crate::l!("# WOKE-LOOT-FILTER-EDITOR"),
-        Str::from(format!("# woke-poe-trade's own loot filter, {}, with {changes} change{s}.", LEVEL_NAMES[level])),
+        Str::from(format!("# woke-poe-trade's own loot filter, {}, with {changes} change{s}.", LEVELS_IN_FILE[level])),
         crate::l!("# This file is rewritten on every save from the loot filter editor; change it there."),
         Str::new(),
     ]

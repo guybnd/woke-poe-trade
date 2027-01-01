@@ -38,8 +38,9 @@ pub fn tag_icon(name: &str, size: f32, poe2: bool) -> AnyElement {
 }
 #[derive(Clone, Copy, Default)]
 pub struct Tagged { pub lit: bool, /** The build has it by itself. */ pub found: bool, /** Its main skill has. */ pub main: bool, pub count: Option<usize> }
+pub use woke_base::text::game_caps as tag_name;
 pub fn tag_chip(id: impl Into<ElementId>, name: &'static str, t: Tagged, poe2: bool) -> Stateful<Div> {
-    chip_button(id, t.lit).relative().child(div().opacity(if t.lit { 1. } else { 0.45 }).child(tag_icon(name, 13., poe2))).child(name)
+    chip_button(id, t.lit).relative().child(div().opacity(if t.lit { 1. } else { 0.45 }).child(tag_icon(name, 13., poe2))).child(tag_name(name))
         .when(t.found, |d| d.child(div().text_color(GOLD_HI).child("•"))).when(t.main, |d| d.child(icon('\u{f521}', px(8.)).text_color(GOLD_HI)))
         .children(t.count.map(|n| div().num(XS).text_color(DIM).child(n.to_string())))
 }

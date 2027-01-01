@@ -229,8 +229,8 @@ fn wickerman(out: &Path, g: &Value) {
     // A click so soon after the pick would count as the one that shut the list.
     std::thread::sleep(Duration::from_millis(400));
     p.r.click("slot");
-    p.r.wait("All slots");
-    p.r.click("All slots");
+    p.r.wait("All Slots");
+    p.r.click("All Slots");
     p.r.wait("viscera-Adherent's Crown");
     p.r.left(point(at.right(), at.bottom() + px(18.)));
     for c in "life".chars() { p.r.key(Box::leak(c.to_string().into_boxed_str())) }

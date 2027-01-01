@@ -141,8 +141,8 @@ impl SettingsWindow {
         let (title, text) = (r.title.clone(), r.text.clone());
         let kind = segmented("report-kind", r.idea, &[(false, "Bug", None, GOLD_HI), (true, "Idea", None, GOLD_HI)], told(cx, |this, idea, _, cx| { if let Some(r) = &mut this.report { r.idea = idea } this.preview_soon(cx); cx.notify() }));
         let switches = div().flex().flex_wrap().gap(px(20.))
-            .child(toggle("report-info", r.info, "Include app info", told(cx, |this, on, _, cx| { if let Some(r) = &mut this.report { r.info = on } this.preview_soon(cx); cx.notify() })).tooltip(woke_ui::widgets::tip("Version, Windows, tools on and league")))
-            .child(toggle("report-log", r.log, "Include recent log", told(cx, |this, on, _, cx| { if let Some(r) = &mut this.report { r.log = on } this.preview_soon(cx); cx.notify() })).tooltip(woke_ui::widgets::tip("The app's recent log, with your names and folders hidden")));
+            .child(toggle("report-info", r.info, "Include App Info", told(cx, |this, on, _, cx| { if let Some(r) = &mut this.report { r.info = on } this.preview_soon(cx); cx.notify() })).tooltip(woke_ui::widgets::tip("Version, Windows, tools on and league")))
+            .child(toggle("report-log", r.log, "Include Recent Log", told(cx, |this, on, _, cx| { if let Some(r) = &mut this.report { r.log = on } this.preview_soon(cx); cx.notify() })).tooltip(woke_ui::widgets::tip("The app's recent log, with your names and folders hidden")));
         let preview = r.preview.then(|| {
             let (of, issue) = (&r.seen, &r.seen["issue"]);
             let t = |k: &str| issue[k].as_str().unwrap_or("").to_string();
@@ -153,7 +153,7 @@ impl SettingsWindow {
                 .when(issue["clipboard"].is_string(), |d| d.child(div().text_color(GOLD).child(format!("The issue gets the last {} of {} lines. The whole log is on your clipboard to paste.", issue["logLinesShown"], issue["logLines"]))))
                 .child(div().id("report-body").max_h(px(220.)).overflow_y_scroll().p(px(8.)).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).num(SM).text_color(DIM).child(t("body")))
         });
-        let (previews, preview_words) = (r.preview, if r.preview { "Hide preview" } else { "Preview" });
+        let (previews, preview_words) = (r.preview, if r.preview { "Hide Preview" } else { "Preview" });
         let foot = div().flex().flex_none().items_center().gap(px(8.))
             .child(small("report-preview", preview_words).on_click(cx.listener(move |this, _, _, cx| { if let Some(r) = &mut this.report { (r.preview, r.seen) = (!previews, Value::Null); r.since = r.nth } this.preview_soon(cx); cx.notify() })))
             .child(div().flex_1())
@@ -161,7 +161,7 @@ impl SettingsWindow {
             .child(small("report-send", "Open on GitHub").tooltip(tip("Opens in your browser, where you can edit it before sending")).when(off, |b| b.opacity(0.45).cursor_default()).when(!off, |b| b.on_click(cx.listener(|this, _, _, cx| this.send_report(cx)))));
         let head = div().placed("report-head").flex().flex_none().items_center().gap(px(8.)).pl(px(12.)).pr(px(8.)).py(px(8.)).cursor_grab().border_b_1().border_color(LINE)
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| if let Some(r) = &mut this.report { r.drag = Some((e.position, r.spot)); cx.notify() }))
-            .child(icon('\u{f188}', px(14.)).text_color(GOLD)).child(div().flex_1().label(LG).text_color(GOLD_HI).child("Report an issue"))
+            .child(icon('\u{f188}', px(14.)).text_color(GOLD)).child(div().flex_1().label(LG).text_color(GOLD_HI).child("Report an Issue"))
             .child(div().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(icon_button("report-shut", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); }))));
         let form = div().id("report-form").flex().flex_col().min_h_0().overflow_y_scroll().track_scroll(&r.scroll).gap(px(10.)).p(px(12.))
             .child(div().flex().flex_none().child(kind)).child(boxed(&title, "report-title", like, false, cx)).child(boxed(&text, "report-text", like_text, true, cx)).child(switches.flex_none()).children(preview)

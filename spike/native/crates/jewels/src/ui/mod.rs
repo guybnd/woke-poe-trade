@@ -81,8 +81,8 @@ fn load(u: &U, t: Tab, failed: Option<String>, rows: usize, builds: bool) -> Any
     let Some(text) = failed else { return skeleton(SharedString::from(format!("{}-load", t.id())), rows).into_any_element() };
     let (again, open) = (u.feature.clone(), u.feature.clone());
     let mut buttons = vec![];
-    if builds { buttons.push(ghost("open-builds").child("Open PoB builds").on_click(move |_, _, _| open.act(Do::OpenBuilds)).into_any_element()) }
-    buttons.push(button("retry").child(icon('\u{f01e}', XS)).child("Try again").on_click(move |_, _, _| again.act(Do::Again(t))).into_any_element());
+    if builds { buttons.push(ghost("open-builds").child("Open PoB Builds").on_click(move |_, _, _| open.act(Do::OpenBuilds)).into_any_element()) }
+    buttons.push(button("retry").child(icon('\u{f01e}', XS)).child("Try Again").on_click(move |_, _, _| again.act(Do::Again(t))).into_any_element());
     div().placed("load-failed").flex_none().child(banner(Tone::Error, text, buttons)).into_any_element()
 }
 
@@ -110,7 +110,7 @@ impl Focusable for JewelWindow { fn focus_handle(&self, _: &App) -> FocusHandle 
 
 impl Tab {
     /// As tab-bar/goto-targets.ts has it.
-    pub fn label(self) -> &'static str { ["Megalomaniac", "Forbidden Flame and Flesh", "Pale Sovereign", "Rare jewels", "Timeless"][self as usize] }
+    pub fn label(self) -> &'static str { ["Megalomaniac", "Forbidden Flame and Flesh", "Pale Sovereign", "Rare Jewels", "Timeless"][self as usize] }
     fn wide(self) -> f32 { [592., 592., 592., 704., 800.][self as usize] }
     /// Whose picture is over the title, and whether the tab is about that one item.
     fn item(self, poe2: bool) -> (Namespace, &'static str, bool) {
@@ -158,7 +158,7 @@ impl JewelWindow {
         let open = u.feature.clone();
         let row = match &strip.problem {
             Some(p) => row.child(div().placed("build-problem").flex().min_w_0().items_center().gap(px(5.)).text_color(BAD_FG).child(icon('\u{f06a}', SM)).child(div().relative().min_w_0().truncate().children(word(|| p.clone())).child(p.clone())).tooltip(tip(p.clone())))
-                .child(if on_forbidden { ghost("fix").child("Pick a class").on_click(move |_, _, _| set_source(&open, From::Class, true)) } else { ghost("fix").child("Open PoB builds").on_click(move |_, _, _| open.act(Do::OpenBuilds)) }),
+                .child(if on_forbidden { ghost("fix").child("Pick a Class").on_click(move |_, _, _| set_source(&open, From::Class, true)) } else { ghost("fix").child("Open PoB Builds").on_click(move |_, _, _| open.act(Do::OpenBuilds)) }),
             None => row.children(strip.name.clone().map(|n| {
                 let whole = strip.sub.as_ref().map_or(n.clone(), |s| format!("{n} · {s}"));
                 div().placed("build-name").relative().min_w_0().truncate().text_color(GOLD_HI).children(word(|| n.clone())).child(n).tooltip(tip(whole))
@@ -181,7 +181,7 @@ fn set_source(feature: &Handle<Jewels>, to: From, on_forbidden: bool) {
 
 impl Body for JewelWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Jewel searcher", picture: Some(ART), width: Tab::Megalo.wide(), tall: Tall::Fits(0.8), least: (460., 260.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Jewel Searcher", picture: Some(ART), width: Tab::Megalo.wide(), tall: Tall::Fits(0.8), least: (460., 260.) } }
     fn first(_: bool) -> Value {
         let rare = crate::rare_view::first();
         json!({

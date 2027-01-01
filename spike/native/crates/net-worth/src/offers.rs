@@ -77,7 +77,7 @@ fn starts(words: &[&str], q: &str) -> bool { words.iter().any(|w| w.starts_with(
 /// Once at least the first word is there: "pro" stays an item's name.
 fn asks(words: &[&str], q: &str) -> bool { words.iter().any(|w| w.starts_with(q) && q.len() >= w.find(' ').unwrap_or(w.len())) }
 fn card(id: &str, name: String, sub: impl Into<String>, icon: &str) -> Card { Card::new(id, "Answer", name, sub, icon).action(open()) }
-fn open() -> Action { Action::tool("Open Net worth", KIND) }
+fn open() -> Action { Action::tool("Open Net Worth", KIND) }
 /// Prices as text, by the divine they were counted at.
 fn unit(cx: &Cx, divine: Option<f64>) -> Unit { Unit { divine: divine.filter(|d| *d != 0.).or(cx.rates.divine), ..cx.rates } }
 
@@ -90,7 +90,7 @@ fn per_hour(s: &State, typed: &str, cx: &Cx) -> Option<Card> {
     let r = g.rates.as_ref()?;
     let u = unit(cx, g.divine);
     let amount = |c: f64| format!("{}{}/h", if c > 0. { "+" } else if c < 0. { "−" } else { "" }, u.price(c.abs()));
-    let rows = [("Last hour", &r.one), ("Last 2 hours", &r.two), ("Last 3 hours", &r.three), ("Today", &r.today)].map(|(label, h)| {
+    let rows = [("Last Hour", &r.one), ("Last 2 Hours", &r.two), ("Last 3 Hours", &r.three), ("Today", &r.today)].map(|(label, h)| {
         let Some(c) = h.per_hour else { return Row::new(label).value(if h.hub_only { "no maps, hideout only" } else { "under 10 min played" }).dim() };
         // What the read counted: the setting may be another one by now.
         let mut parts = vec![amount(c), format!("{} {}", span(h.play_ms), if r.with_off { "counted" } else { "played" })];
@@ -106,9 +106,9 @@ fn per_hour(s: &State, typed: &str, cx: &Cx) -> Option<Card> {
     let ms = round((cx.now - g.at as f64) / 60_000.).max(0.) * 60_000.;
     let read = if ms < 60_000. { "From the stash read just now.".into() } else { format!("From the stash read {} ago.", span(ms)) };
     let left = if r.from_log { "Hideout, town, closed and AFK time left out." } else { "Client.txt wasn't found: hideout time isn't left out." };
-    Some(card("answer:net-worth-per-hour", name, "Net worth, per hour of play", "fas fa-coins").section(Section::rows(rows.into())).section(Section::text(vec![
+    Some(card("answer:net-worth-per-hour", name, "Net Worth, per hour of play", "fas fa-coins").section(Section::rows(rows.into())).section(Section::text(vec![
         format!("{read} {left}"),
-        "10 div or more leaving your stash, mostly currency, counts as a purchase, not a loss. Change it in Net worth's change list.".into(),
+        "10 div or more leaving your stash, mostly currency, counts as a purchase, not a loss. Change it in Net Worth's change list.".into(),
     ])))
 }
 
@@ -125,7 +125,7 @@ fn selling(s: &State, typed: &str, cx: &Cx) -> Option<Card> {
         Row::new(format!("{many}{}", x.name)).item(x.tip.as_ref().unwrap_or(&x.name)).note(format!("{} · 7d {}", percent(x.d1), percent(x.d7))).chaos(x.chaos)
     }).collect();
     let rule = "Down 5% today and 15% this week, or 20% today in a down week. 1 div+ held. No thin markets or own prices.";
-    let c = |name| card("answer:net-worth-selling", name, "Net worth, from the last stash read", "fas fa-arrow-trend-down");
+    let c = |name| card("answer:net-worth-selling", name, "Net Worth, from the last stash read", "fas fa-arrow-trend-down");
     if rows.is_empty() { return Some(c("Worth selling: nothing you hold much of is falling".into()).section(Section::line(rule))) }
     let lost = unit(cx, g.divine).price(list.iter().map(|x| x.lost_chaos).sum());
     Some(c(format!("Worth selling: {} {} falling", rows.len(), if rows.len() == 1 { "item" } else { "items" })).section(Section::rows(rows)).section(Section::line(format!("Worth {lost} more a week ago. {rule}"))))
@@ -162,43 +162,43 @@ fn going(r: &runs::Glance, time: RateTime, divine: Option<f64>, now: f64) -> Car
     let hour = an_hour(r.profit_chaos, ms, MIN_RUN);
     let mut rows = vec![Row::new("Profit").value(amount(r.profit_chaos, divine, ""))];
     if r.faustus_chaos != 0. {
-        rows.push(Row::new("Outside the stash").value(amount(r.faustus_chaos, divine, "")));
+        rows.push(Row::new("Outside the Stash").value(amount(r.faustus_chaos, divine, "")));
         rows.push(Row::new("Total").value(amount(r.profit_chaos + r.faustus_chaos, divine, "")));
     }
     // Crafting has no maps to go by.
     if r.craft { rows.push(Row::new("Kind").value("Crafting")) } else {
         rows.push(Row::new("Maps").value(num(r.maps)));
-        if r.fights != 0. { rows.push(Row::new("Boss fights").value(num(r.fights))) }
+        if r.fights != 0. { rows.push(Row::new("Boss Fights").value(num(r.fights))) }
         rows.push(if n > 0. { Row::new(format!("Per {unit}")).value(amount(r.profit_chaos / n, divine, "")) } else { Row::new(format!("Per {unit}")).value("—").dim() });
     }
-    rows.push(hour.map_or_else(|| Row::new("Per hour").value("under 10 min").dim(), |h| Row::new("Per hour").value(amount(h, divine, "/h"))));
+    rows.push(hour.map_or_else(|| Row::new("Per Hour").value("under 10 min").dim(), |h| Row::new("Per Hour").value(amount(h, divine, "/h"))));
     let mut text = vec![];
     if !r.craft {
         let label = format!("Cost per {unit}");
         rows.push(r.cost_per_map_chaos.map_or_else(|| Row::new(&label).value("—").dim(), |c| Row::new(&label).value(cost(c, divine))));
-        if let Some(t) = r.top.as_ref().filter(|t| n > 0. && worth_without(Some(t), r.profit_chaos)) { rows.push(Row::new(format!("Per {unit} without {}", t.name)).value(amount((r.profit_chaos - t.chaos) / n, divine, ""))) }
+        if let Some(t) = r.top.as_ref().filter(|t| n > 0. && worth_without(Some(t), r.profit_chaos)) { rows.push(Row::new(format!("Per {unit} Without {}", t.name)).value(amount((r.profit_chaos - t.chaos) / n, divine, ""))) }
         if let Some(s) = small(n, r.profit_chaos, r.top.as_ref()) {
             text.push(if s.few { format!("Small sample: only {} so far, so per {unit} can swing a lot.", num(n)) } else { format!("Small sample: one drop ({}) is over half the profit.", r.top.as_ref().map_or("", |t| &t.name)) });
         }
     }
     rows.push(Row::new("Running").value(span(now - r.start_at as f64)));
-    text.push("From the last stash read. Open Net worth › Runs to stop it or add costs.".into());
-    card("answer:strategy-run", format!("Run {}: {}", r.name, amount(r.profit_chaos, divine, "")), "Net worth, strategy run", "fas fa-flag").section(Section::rows(rows)).section(Section::text(text))
+    text.push("From the last stash read. Open Net Worth › Runs to stop it or add costs.".into());
+    card("answer:strategy-run", format!("Run {}: {}", r.name, amount(r.profit_chaos, divine, "")), "Net Worth, strategy run", "fas fa-flag").section(Section::rows(rows)).section(Section::text(text))
 }
 fn over(l: &Last, divine: Option<f64>) -> Card {
     let fights = l.fights.unwrap_or(0.);
     let (n, unit) = (l.maps + fights, unit_of(l.maps, fights));
     let profit = amount(l.profit_chaos, divine, "");
     let mut rows = vec![Row::new("Profit").value(&profit), Row::new("Maps").value(num(l.maps))];
-    if fights != 0. { rows.push(Row::new("Boss fights").value(num(fights))) }
+    if fights != 0. { rows.push(Row::new("Boss Fights").value(num(fights))) }
     let per = Row::new(format!("Per {unit}"));
     rows.push(match l.per_map_chaos { Some(c) => per.value(amount(c, divine, "")), None => per.value("—").dim() });
-    if let Some(c) = l.usual_per_map_chaos { rows.push(Row::new(format!("Your usual per {unit}")).value(amount(c, divine, ""))) }
-    if let Some(b) = &l.best { rows.push(Row::new("Best drop").value(format!("{}, {}", b.name, amount(b.chaos, divine, "").trim_start_matches('+')))) }
+    if let Some(c) = l.usual_per_map_chaos { rows.push(Row::new(format!("Your Usual per {unit}")).value(amount(c, divine, ""))) }
+    if let Some(b) = &l.best { rows.push(Row::new("Best Drop").value(format!("{}, {}", b.name, amount(b.chaos, divine, "").trim_start_matches('+')))) }
     rows.push(Row::new("Took").value(span((l.stopped_at - l.start_at) as f64)));
     let tips = if l.tips.is_empty() { vec!["Nothing stood out in this run.".to_string()] } else { l.tips.iter().map(|t| format!("{}. {}", t.lead, t.text)).collect() };
     let of = if n != 0. { format!(" over {}", many(n, unit)) } else { String::new() };
-    card("answer:strategy-run-last", format!("Last run {}: {profit}{of}", l.name), "Net worth, run summary", "fas fa-flag-checkered").section(Section::rows(rows)).section(Section::text(tips))
+    card("answer:strategy-run-last", format!("Last run {}: {profit}{of}", l.name), "Net Worth, run summary", "fas fa-flag-checkered").section(Section::rows(rows)).section(Section::text(tips))
 }
 /// The best per map first, small samples last: theirs is a guess.
 fn compared(b: &Board, time: RateTime, divine: Option<f64>) -> Option<Card> {
@@ -213,7 +213,7 @@ fn compared(b: &Board, time: RateTime, divine: Option<f64>) -> Option<Card> {
         Row { dim: r.small, ..Row::new(&r.name).value(bits.into_iter().flatten().collect::<Vec<_>>().join(" · ")) }
     });
     let name = format!("Best strategy so far: {}, {} a {}", best.name, amount(per, divine, ""), unit_of(best.maps, best.fights));
-    Some(card("answer:strategy-runs-compare", name, "Net worth, past runs by strategy", "fas fa-flag").section(Section::rows(lines.collect()))
+    Some(card("answer:strategy-runs-compare", name, "Net Worth, past runs by strategy", "fas fa-flag").section(Section::rows(lines.collect()))
         .section(Section::line("Runs with the same name are added up.")))
 }
 
@@ -242,7 +242,7 @@ fn sales(s: &State, typed: &str, cx: &Cx) -> Vec<Card> {
         let out: HashSet<&str> = s.out.sale.iter().map(String::as_str).collect();
         let [today, week] = [Range::Today, Range::Week].map(|r| total(all.iter().filter(|x| r.keeps(x.at, now) && !out.contains(x.id.as_str())), &s.rates));
         cards.push(card("answer:sales", format!("Sold today: {} {}", today.1, if today.1 == 1 { "sale" } else { "sales" }), "Your sales on pathofexile.com", "fas fa-coins")
-            .section(Section::rows(vec![Row::new(format!("Today · {}", today.1)).chaos(today.0), Row::new(format!("Last 7 days · {}", week.1)).chaos(week.0)]))
+            .section(Section::rows(vec![Row::new(format!("Today · {}", today.1)).chaos(today.0), Row::new(format!("Last 7 Days · {}", week.1)).chaos(week.0)]))
             .section(Section::rows(all.iter().take(6).map(row).collect()).label("Latest")));
     }
     if utf16(trim(typed)) >= 3 {
@@ -251,7 +251,7 @@ fn sales(s: &State, typed: &str, cx: &Cx) -> Vec<Card> {
         if let Some(first) = found.first() {
             let n = if found.len() == MOST { format!("{MOST}+") } else { found.len().to_string() };
             let sub = format!("{n} matching {}, last {}", if found.len() == 1 { "sale" } else { "sales" }, when(first.at, now));
-            cards.push(Card::new(format!("sales:{}", first.title()), "Your sales", format!("Sold {}", first.label()), sub, icon(first, "fas fa-coins")).tip(tip(first)).section(Section::rows(found.iter().map(|x| row(x)).collect())).action(open()));
+            cards.push(Card::new(format!("sales:{}", first.title()), "Your Sales", format!("Sold {}", first.label()), sub, icon(first, "fas fa-coins")).tip(tip(first)).section(Section::rows(found.iter().map(|x| row(x)).collect())).action(open()));
         }
     }
     cards
@@ -289,7 +289,7 @@ fn listed(s: &State, typed: &str, cx: &Cx) -> Vec<Card> {
         if t.stale > 0 { sums.push(Row::new(format!("Stale · {}", t.stale)).chaos(t.stale_chaos)) }
         let old = if t.stale > 0 { format!("{} unsold for days", t.stale) } else { "Your listings not sold yet".into() };
         let sub = format!("{old} · {}", if s.set["countListed"] == false { "left out of your net worth" } else { "counted in your net worth" });
-        cards.push(card("answer:listed", format!("Listed at Faustus: {} unsold", t.count), sub, "fas fa-store").section(Section::rows(sums)).section(Section::rows(oldest.into_iter().take(6).map(row).collect()).label("Longest unsold")));
+        cards.push(card("answer:listed", format!("Listed at Faustus: {} unsold", t.count), sub, "fas fa-store").section(Section::rows(sums)).section(Section::rows(oldest.into_iter().take(6).map(row).collect()).label("Longest Unsold")));
     }
     if named {
         let typed = Typed::new(typed);
@@ -297,7 +297,7 @@ fn listed(s: &State, typed: &str, cx: &Cx) -> Vec<Card> {
         if let Some(r) = found.first() {
             let l = of(r);
             let sub = format!("At Faustus {}, asking {} {}{}", listed::age(r.age), num(l.price.amount), l.price.currency, rank(l));
-            cards.push(Card::new(format!("listed:{}", l.title()), "Your sales", format!("Listed {}", l.label()), sub, icon(l, "fas fa-store")).tip(tip(l)).section(Section::rows(found.into_iter().map(row).collect())).action(open()));
+            cards.push(Card::new(format!("listed:{}", l.title()), "Your Sales", format!("Listed {}", l.label()), sub, icon(l, "fas fa-store")).tip(tip(l)).section(Section::rows(found.into_iter().map(row).collect())).action(open()));
         }
     }
     cards

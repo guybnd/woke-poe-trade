@@ -51,9 +51,9 @@ impl Panel {
         if self.scopes().len() < 2 { return None }
         let next = if self.has_base_search() { "price it as a base to craft on" } else { "search every size" };
         let (on, word, help) = match self.scope() {
-            Scope::Any => (false, "Any size", "Every size\n[[Click]] for this size only".to_string()),
-            Scope::Own => (true, "This size", format!("This size only\n[[Click]] to {next}")),
-            Scope::Base => (true, "As a base", "As a base to craft on: this size and item level\n[[Click]] for every size, by its mods".into()),
+            Scope::Any => (false, "Any Size", "Every size\n[[Click]] for this size only".to_string()),
+            Scope::Own => (true, "This Size", format!("This size only\n[[Click]] to {next}")),
+            Scope::Base => (true, "As a Base", "As a base to craft on: this size and item level\n[[Click]] for every size, by its mods".into()),
         };
         Some(woke_ui::widgets::chip("cluster-scope", on).when(on, |d| d.bg(ACCENT_SOFT)).child(word).tooltip(tip(help))
             .on_click(cx.listener(|this, _, _, cx| this.step_scope(cx))).into_any_element())

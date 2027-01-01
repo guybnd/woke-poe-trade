@@ -39,7 +39,7 @@ const PATIENCE: Duration = Duration::from_secs(120);
 /// Listings come ten to a request, the cheapest first.
 const PAGE: usize = 10;
 const PAGES: usize = 3;
-const NO_TREE: &str = "Couldn't read the notable list: the passive tree isn't downloaded yet. Open PoB builds once to get it.";
+const NO_TREE: &str = "Couldn't read the notable list: the passive tree isn't downloaded yet. Open PoB Builds once to get it.";
 const NO_TREE_2: &str = "Couldn't read PoE 2's passive tree.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

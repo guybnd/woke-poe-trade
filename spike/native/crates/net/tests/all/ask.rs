@@ -74,7 +74,7 @@ fn asked_again_the_first_answer_counts() {
         assert_eq!(s.stage(), Stage::Early);
         assert_eq!(s.ask_again(), Ok(()), "too early: a press does nothing");
         assert_eq!(site.count(), 1);
-        until("Try again", || (s.stage() == Stage::Ready).then_some(()));
+        until("Try Again", || (s.stage() == Stage::Ready).then_some(()));
         s.ask_again().unwrap();
         assert_eq!(s.stage(), Stage::AskedAgain);
         site.at(1);
@@ -138,7 +138,7 @@ fn no_place_under_the_sites_rules_sends_nothing() {
     settled(&s);
     s.search(query("b"));
     site.at(1);
-    until("Try again", || (s.stage() == Stage::Ready).then_some(()));
+    until("Try Again", || (s.stage() == Stage::Ready).then_some(()));
     let refused = s.ask_again().unwrap_err();
     assert!(refused.starts_with("Retry after "), "{refused}");
     assert_eq!((site.count(), s.stage()), (2, Stage::Ready));

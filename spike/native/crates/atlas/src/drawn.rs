@@ -12,7 +12,7 @@ use woke_on_tree::plan::{Inks, Plan, Stage};
 const WAIT: Duration = Duration::from_secs(8);
 
 pub fn plan(s: &Shown) -> Result<Plan, No> {
-    let pick = || No::Picked("Pick a strategy with an atlas tree in Atlas strategies first.".into());
+    let pick = || No::Picked("Pick a strategy with an atlas tree in Atlas Strategies first.".into());
     let one = s.library.picked().filter(|_| !s.poe2).ok_or_else(pick)?;
     let url = s.library.tree_of(one).trim();
     if url.is_empty() { return Err(pick()) }
@@ -34,7 +34,7 @@ pub fn source(h: Handle<Atlas>) -> Source {
         let until = Instant::now() + WAIT;
         h.act(Do::Need { again: false });
         loop {
-            let s = h.state().ok_or_else(|| No::Picked("Pick a strategy with an atlas tree in Atlas strategies first.".into()))?;
+            let s = h.state().ok_or_else(|| No::Picked("Pick a strategy with an atlas tree in Atlas Strategies first.".into()))?;
             let waits = s.tree.is_none() && s.no_tree.is_none() && Instant::now() < until;
             match plan(&s) { Err(No::Broken(_)) if waits => std::thread::sleep(Duration::from_millis(15)), found => return found }
         }

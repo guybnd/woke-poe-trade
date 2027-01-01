@@ -174,7 +174,7 @@ impl Panel {
         let now = self.maps.tablet_facts.as_ref().and_then(|f| f.kind);
         div().p(px(4.)).flex().flex_col().children(std::iter::once(None).chain((0..tablet::TYPES.len()).map(Some)).enumerate().map(|(i, k)| {
             div().marked(("tablet-type", i)).flex().items_center().gap(px(7.)).px(px(8.)).py(px(3.)).label(px(14.)).line_height(px(18.)).cursor_pointer().hover(|h| h.bg(ACCENT_SOFT)).when(k == now, |d| d.bg(ca(0xd4a64a, 0.18)))
-                .child(match k { Some(k) => self.orb(tablet::TYPES[k].0, 18.), None => div().flex_none().w(px(18.)).into_any_element() }).child(k.map_or("Any type", tablet::short))
+                .child(match k { Some(k) => self.orb(tablet::TYPES[k].0, 18.), None => div().flex_none().w(px(18.)).into_any_element() }).child(k.map_or("Any Type", tablet::short))
                 .on_click(cx.listener(move |this, _, w, cx| { this.shut_pop(w, cx); this.tooltip.tablet_was.clear(); this.pick_type(k, cx) }))
         })).into_any_element()
     }

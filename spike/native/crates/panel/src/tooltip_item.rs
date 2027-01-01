@@ -388,9 +388,9 @@ impl Panel {
         let mut out: Vec<Tag> = vec![];
         if self.map_row(id).is_some() { out.extend(self.map_line_tags(id, alt, w, cx)) }
         if let Some(at) = fact.fractured {
-            let (word, ink, edge) = match at { Fracture::Only if f.disabled => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Only => ("Fractured", c(0xc9b77c), c(0x8a7a4a)), Fracture::Any => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Not => ("Not fractured", BAD_FG, BAD_LINE) };
+            let (word, ink, edge) = match at { Fracture::Only if f.disabled => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Only => ("Fractured", c(0xc9b77c), c(0x8a7a4a)), Fracture::Any => ("Fractured", c(0x77705f), c(0x4a4536)), Fracture::Not => ("Not Fractured", BAD_FG, BAD_LINE) };
             // Room for its longest word, so that no click moves the line.
-            out.push((chip_width("Not fractured", w), tag_chip(key("tip-fractured"), word, ink, edge).when(at == Fracture::Any, |d| d.border_dashed().line_through()).tooltip(tip(if at == Fracture::Only && f.disabled { "Not searched\n[[Click]] to leave out fractured items" } else { super::row::fracture_help(at) }))
+            out.push((chip_width("Not Fractured", w), tag_chip(key("tip-fractured"), word, ink, edge).when(at == Fracture::Any, |d| d.border_dashed().line_through()).tooltip(tip(if at == Fracture::Only && f.disabled { "Not searched\n[[Click]] to leave out fractured items" } else { super::row::fracture_help(at) }))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.turn_fracture(id)) })).into_any_element()));
         }
         // An implicit can raise a mod too: only a catalyst's part can be taken off.
@@ -443,7 +443,7 @@ impl Panel {
     /// "Prefixes 2/3" and "+ Open prefix", on the line between the sections.
     fn side_head_line(&self, side: AffixSide, s: SideSlots, empty: [Option<usize>; 2], cx: &mut Context<Self>) -> AnyElement {
         let prefix = side == AffixSide::Prefix;
-        let (ink, word, open, id) = if prefix { (PREFIX, "Prefixes", "Open prefix", "open-prefix") } else { (SUFFIX, "Suffixes", "Open suffix", "open-suffix") };
+        let (ink, word, open, id) = if prefix { (PREFIX, "Prefixes", "Open Prefix", "open-prefix") } else { (SUFFIX, "Suffixes", "Open Suffix", "open-suffix") };
         let row = empty[usize::from(!prefix)].map(|at| self.stats()[at].head());
         let on = row.is_some_and(|f| !f.disabled);
         let can = row.is_some() || s.max > 0;
@@ -455,7 +455,7 @@ impl Panel {
     }
     /// An open prefix or suffix that is searched has a line of its own.
     fn picked_slots(&mut self, tip: &look::tooltip::Tip) -> Vec<TipRow> {
-        [("Open prefix", PREFIX), ("Open suffix", SUFFIX)].into_iter().zip(tip.empty).filter_map(|((word, ink), at)| {
+        [("Open Prefix", PREFIX), ("Open Suffix", SUFFIX)].into_iter().zip(tip.empty).filter_map(|((word, ink), at)| {
             let f = self.stats()[at?].head();
             if f.disabled { return None }
             let nums = f.roll.as_ref().map(|r| [r.min, r.max]);
@@ -513,7 +513,7 @@ impl Panel {
             match self.rune_of(*id).zip(self.extras.rune_art.get(id)) { Some((name, art)) => match runes.iter_mut().find(|r| r.0 == name) { Some(r) => r.2.push(*id), None => runes.push((name, art, vec![*id])) }, None => unknown += 1 }
         }
         // A line no rune is known for has no picture to stand for it.
-        let words = if unknown == 0 || !self.extras.runes_read { String::new() } else if runes.is_empty() { "Socketed runes".into() } else { format!("+{unknown}") };
+        let words = if unknown == 0 || !self.extras.runes_read { String::new() } else if runes.is_empty() { "Socketed Runes".into() } else { format!("+{unknown}") };
         let said = if words.is_empty() { 0. } else { num_width(&words, 11., w) + 4. };
         let wide = FOLD_ARROW + said + runes.len() as f32 * (RUNE + 4.);
         let arrow = div().marked("runes-fold").folds(open).h(px(LINE)).w(px(FOLD_ARROW + said)).flex().items_center().num(XS).semibold().text_color(LABEL_INK).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).whitespace_nowrap()
@@ -693,7 +693,7 @@ impl Panel {
         let alone = match self.preset().filters.fractured { Some(true) => true, Some(false) => !self.tip_rows().iter().any(|id| self.facts.of(*id).fractured.is_some()), None => false };
         if !can_be_fractured(&self.item) || !(alt || alone || self.tooltip.held == Some("fractured")) { return None }
         let now = self.facts.fracture.unwrap_or(Fracture::Any);
-        let (words, ink) = match now { Fracture::Not => ("Not Fractured", LABEL_INK), Fracture::Only => ("Fractured", MOD_FRACTURED), Fracture::Any => ("Fractured or not", c(0x7a6a4c)) };
+        let (words, ink) = match now { Fracture::Not => ("Not Fractured", LABEL_INK), Fracture::Only => ("Fractured", MOD_FRACTURED), Fracture::Any => ("Fractured or Not", c(0x7a6a4c)) };
         // As wide with each of its words, so nothing beside it moves.
         Some(word("fractured", now != Fracture::Any).w(px(128.)).justify_center().text_color(lit(ink, now != Fracture::Any)).children(places::word(|| words)).child(words)
             .on_hover(cx.listener(|this, on: &bool, _, cx| this.hold("fractured", *on, cx)))
@@ -741,7 +741,7 @@ impl Panel {
             CorruptedSearch::Corrupted if gem => (if self.preset().filters.gem_vaal.twice { "Twice Corrupted" } else { "Corrupted" }, MOD_CORRUPTED),
             CorruptedSearch::Corrupted => (own, MOD_CORRUPTED),
             CorruptedSearch::Any if self.item.is_corrupted => (own, MOD_CORRUPTED),
-            CorruptedSearch::Any => ("Corrupted or not", c(0x7a6a4c)),
+            CorruptedSearch::Any => ("Corrupted or Not", c(0x7a6a4c)),
         };
         Some(word("corrupted", false).child(spotted(at)).text_color(lit(ink, k.search != CorruptedSearch::Any && !self.is_sanctified())).children(places::word(|| words)).child(words)
                 // From Sanctified a click here takes its light: that one stays until the mouse is off.

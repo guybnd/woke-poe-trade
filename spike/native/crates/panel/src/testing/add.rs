@@ -119,20 +119,20 @@ fn an_added_mod_has_a_menu(game: Game, cx: &mut TestAppContext) {
     let groups = |o: &Open| o.panel.read_with(o.cx, |p, _| woke_price::add::groups_of(&p.preset().filters).len());
     let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
     assert_eq!(now(&o), [(And, Some(30.), false), (And, None, false)], "{game:?}");
-    pick(&mut o, 0, "Leave it out");
+    pick(&mut o, 0, "Leave It Out");
     assert_eq!(now(&o)[0], (Not, None, false), "{game:?}: items without it, whatever its roll");
     assert!(body(&o).contains("\"type\":\"not\""), "{game:?}: {}", body(&o));
-    pick(&mut o, 0, "Leave it out");
+    pick(&mut o, 0, "Leave It Out");
     assert_eq!((now(&o)[0], groups(&o)), ((And, Some(30.), false), 1), "{game:?}: back with its number, the Not gone");
     // A group of its own, of any kind, and back into the first.
-    pick(&mut o, 0, "New group");
+    pick(&mut o, 0, "New Group");
     for kind in [And, If, Count, Weight, Weight2, Not] {
         o.panel.update(o.cx, |p, cx| { let id = p.preset().filters.added_groups[1].id; woke_price::add::set_type(&mut p.preset_mut().filters, id, kind); p.changed(cx) });
         assert_eq!((now(&o)[0].0, groups(&o)), (kind, 2), "{game:?}");
-        pick(&mut o, 1, "Search only this");
+        pick(&mut o, 1, "Search Only This");
         assert_eq!(now(&o).iter().map(|m| m.2).collect::<Vec<_>>(), [true, false], "{game:?}, {kind:?}: only the other");
         assert!(o.panel.read_with(o.cx, |p, _| p.stats().iter().all(|s| s.head().disabled)), "{game:?}: nor the item's own");
-        pick(&mut o, 0, "Search only this");
+        pick(&mut o, 0, "Search Only This");
         assert_eq!(now(&o).iter().map(|m| m.2).collect::<Vec<_>>(), [false, true], "{game:?}, {kind:?}");
     }
     pick(&mut o, 0, "And: ");
@@ -285,9 +285,9 @@ fn never_empty(game: Game, items: &[(&str, &[&str])], cx: &mut TestAppContext) {
 #[gpui::test]
 fn no_list_is_empty_poe2(cx: &mut TestAppContext) {
     let flask = "Item Class: Life Flasks\r\nRarity: Magic\r\nUltimate Life Flask of the Distiller\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Suffix Modifier \"of the Distiller\" (Tier: 1) }\r\n30(28-31)% reduced Charges per use";
-    never_empty(Game::Poe2, &[(flask, &["Prefixes", "Suffixes"]), (&item(Game::Poe2, "CharmQuality"), &["Prefixes", "Suffixes"]), (&item(Game::Poe2, "UniqueItem"), &["Corruption enchantments on"])], cx)
+    never_empty(Game::Poe2, &[(flask, &["Prefixes", "Suffixes"]), (&item(Game::Poe2, "CharmQuality"), &["Prefixes", "Suffixes"]), (&item(Game::Poe2, "UniqueItem"), &["Corruption Enchantments on"])], cx)
 }
 #[gpui::test]
 fn no_list_is_empty_poe1(cx: &mut TestAppContext) {
-    never_empty(Game::Poe1, &[(&item(Game::Poe1, "unique-belt-catalysed"), &["Corrupted implicits on"]), (&full("Rings", "Ruby Ring"), &["Popular"]), (&item(Game::Poe1, "magic-flask"), &["Open slots"]), (&item(Game::Poe1, "rare-cluster-large"), &["Open slots"])], cx)
+    never_empty(Game::Poe1, &[(&item(Game::Poe1, "unique-belt-catalysed"), &["Corrupted Implicits on"]), (&full("Rings", "Ruby Ring"), &["Popular"]), (&item(Game::Poe1, "magic-flask"), &["Open Slots"]), (&item(Game::Poe1, "rare-cluster-large"), &["Open Slots"])], cx)
 }

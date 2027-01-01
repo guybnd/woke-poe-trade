@@ -60,7 +60,7 @@ struct SaveBox {
 impl SaveBox {
     /// The Replace list: "New search", then every saved one.
     fn options(&self) -> Vec<(Option<i64>, String)> {
-        std::iter::once((None, "New search".to_owned())).chain(self.list.replaceable().into_iter().map(|e| (Some(e.id), e.label()))).collect()
+        std::iter::once((None, "New Search".to_owned())).chain(self.list.replaceable().into_iter().map(|e| (Some(e.id), e.label()))).collect()
     }
     fn picked(&self) -> usize { self.options().iter().position(|o| o.0 == self.replace).unwrap_or(0) }
     fn fill(&mut self, cx: &mut App) {
@@ -302,7 +302,7 @@ impl Saving {
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_replace(id, cx))))));
         let replace = any.then(|| line().child(label("Replace")).child(div().relative().flex_1().min_w_0()
             .child(well(b.picks_focus.is_focused(window)).placed("replace").track_focus(&b.picks_focus).h(look::tall(26.)).px(px(8.)).flex().items_center().gap(px(6.)).cursor_pointer()
-                .child(icon('\u{f362}', px(12.)).text_color(FAINT)).child(div().flex_1().min_w_0().truncate().child(replaced.map_or("New search".into(), |e| e.label())))
+                .child(icon('\u{f362}', px(12.)).text_color(FAINT)).child(div().flex_1().min_w_0().truncate().child(replaced.map_or("New Search".into(), |e| e.label())))
                 .child(icon('\u{f078}', px(11.)).text_color(FAINT))
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.replace_key(e, cx)))
                 // Before the list hears of the press and shuts.
@@ -335,7 +335,7 @@ impl Saving {
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| if e.keystroke.key == "tab" { this.save_tab(e.keystroke.modifiers.shift, w, cx); cx.stop_propagation() }))
             // Asked for after this drawing: a refresh during it does nothing.
             .child(canvas(move |b, w, cx| if high.replace(Some(b.size.height)) != Some(b.size.height) { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| {}).absolute().size_full().top_0().left_0())
-            .child(div().label(MD).text_color(GOLD).child(if b.list.saved_as(&b.url).is_some() { "Saved search" } else { "Save search" }))
+            .child(div().label(MD).text_color(GOLD).child(if b.list.saved_as(&b.url).is_some() { "Saved Search" } else { "Save Search" }))
             .child(line().child(label("Name")).child(field(&b.name, cx)))
             .child(line().items_start().child(label("Folder").line_height(px(22.))).child(div().id("save-folders").flex_1().min_w_0().max_h(px(104.)).overflow_y_scroll().flex().flex_wrap().gap(px(4.)).children(chips)))
             .when(b.typing, |d| d.child(line().child(label("New")).child(field(&b.fresh, cx))))

@@ -139,8 +139,8 @@ fn first_button(ui: &Ui, start: &Start, st: &poe2::Status) -> Option<AnyElement>
     let big = |id: &'static str, sign: char, text: SharedString, off: bool| button(id).gap(px(5.)).child(icon(sign, XS)).child(text).when(off, |d| d.opacity(0.5).cursor_default());
     Some(match start {
         Start::Reading | Start::Done | Start::Pick(_) | Start::SignIn => return None,
-        Start::AllOut => big("pick-tabs", '\u{f5fd}', "Pick tabs".into(), false).on_click(ui.click(|v, _, _| v.two.tabs.toggle())),
-        Start::Never | Start::Nothing | Start::Failed(_) => big("sync-tabs", '\u{f2f1}', if *start == Start::Never { "Read my stash now" } else { "Try again" }.into(), waits).when(!waits, |d| d.on_click(ui.tells(|| Do::ReadStash))),
+        Start::AllOut => big("pick-tabs", '\u{f5fd}', "Pick Tabs".into(), false).on_click(ui.click(|v, _, _| v.two.tabs.toggle())),
+        Start::Never | Start::Nothing | Start::Failed(_) => big("sync-tabs", '\u{f2f1}', if *start == Start::Never { "Read My Stash Now" } else { "Try Again" }.into(), waits).when(!waits, |d| d.on_click(ui.tells(|| Do::ReadStash))),
     }.into_any_element())
 }
 /// The bars of the site's limit say nothing to someone who has read nothing, unless they are what it waits for.
@@ -196,7 +196,7 @@ fn tab_line(v: &mut NetWorthWindow, ui: &Ui, t: &Told) -> Div {
     // One that is gone drops out of the pick.
     picked.retain(|p| t.rows.tabs.iter().any(|x| x.name == *p));
     div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE).body(SM).child(caps("Tabs"))
-        .child(tab_label("tab-all", "All tabs", "", None, picked.is_empty(), false).on_click(ui.click(|v, _, _| { v.hold.picks.tabs.clear(); v.hold.list.table.top() })))
+        .child(tab_label("tab-all", "All Tabs", "", None, picked.is_empty(), false).on_click(ui.click(|v, _, _| { v.hold.picks.tabs.clear(); v.hold.list.table.top() })))
         .children(t.rows.tabs_by_worth().into_iter().map(|i| {
             let x = &t.rows.tabs[i];
             let name = x.name.clone();
@@ -259,7 +259,7 @@ fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Foot {
     let flips = |f: fn(&mut super::hold::Picks)| ui.does(move |v, (), _, _| f(&mut v.hold.picks));
     let mut all = vec![];
     // How many there are isn't known before they are counted.
-    if !uncounted(&ui.s, items) { all.push(cue("cue-tabs", '\u{f0ac}', if st.read_at.is_none() { "Public tabs".into() } else { count(t.rows.tabs.len(), "public tab", "public tabs") }, "Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings.", None)) }
+    if !uncounted(&ui.s, items) { all.push(cue("cue-tabs", '\u{f0ac}', if st.read_at.is_none() { "Public Tabs".into() } else { count(t.rows.tabs.len(), "public tab", "public tabs") }, "Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings.", None)) }
     let picks = |id: &'static str, symbol: char, text: String, says: &'static str| cue(id, symbol, text, says, Some((false, ui.does(|v, (), _, _| v.two.tabs.toggle()))));
     let (new, left) = (new_tabs(&ui.s), ui.s.sync.as_ref().map_or(0, |x| x.tabs.iter().filter(|t| !t.on).count()));
     if new > 0 { all.push(picks("cue-new-tabs", '\u{f067}', count(new, "new tab", "new tabs"), "Not there when you picked\n[[Click]] to choose which tabs count")) }
@@ -272,11 +272,11 @@ fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Foot {
     let label = |k: &str| ui.s.kinds["options"].as_array().and_then(|l| l.iter().find(|o| o["key"] == k)).and_then(|o| o["label"].as_str()).unwrap_or(poe2::kind_name(k)).to_string();
     let left = st.left_out(label);
     if !left.is_empty() { all.push(cue("cue-kinds", '\u{f0b0}', left.clone(), left, None)) }
-    Foot::new(all, read_age(ui, "Public tabs", st.read_at, st.running))
+    Foot::new(all, read_age(ui, "Public Tabs", st.read_at, st.running))
 }
 /// Under your sales while the sync is off.
 pub fn turn_on(ui: &Ui, s: &State) -> Option<AnyElement> {
     if !ui.poe2 || s.league.is_empty() || s.signed_in == Some(false) || s.sync_on != Some(false) { return None }
     Some(div().placed("sync-hint").flex().flex_none().items_center().justify_between().gap(px(8.)).mx(px(PAD)).my(px(8.)).px(px(8.)).py(px(6.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).body(SM).text_color(DIM)
-        .child(div().min_w_0().child("Count your public stash tabs too, read from the trade site.")).child(button("sync-on").flex_none().gap(px(5.)).child(icon('\u{f013}', XS)).child("Turn on stash sync").on_click(ui.tells(|| Do::Settings("Net worth")))).into_any_element())
+        .child(div().min_w_0().child("Count your public stash tabs too, read from the trade site.")).child(button("sync-on").flex_none().gap(px(5.)).child(icon('\u{f013}', XS)).child("Turn On Stash Sync").on_click(ui.tells(|| Do::Settings("Net Worth")))).into_any_element())
 }

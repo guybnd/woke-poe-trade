@@ -161,7 +161,7 @@ impl Panel {
             // In the map search Rarity is a number as well.
             let map = self.maps.board.is_some();
             let help = if map { format!("The {}'s own colour: white, blue or yellow. How much Item Rarity it gives is the number further down.\n\n{help}", if poe2 { "waystone" } else { "map" }) } else { help };
-            let word = match step { Step::Any if map => "Any colour", Step::Any => "Rarity", _ => step.label() };
+            let word = match step { Step::Any if map => "Any Colour", Step::Any => "Rarity", _ => step.label() };
             out.push(chip("rarity", ink.is_some()).relative().children(super::flash::mark("rarity-chip")).tooltip(tip(help))
                 .when_some(ink, |d, ink| d.border_color(ink).text_color(ink).bg(gpui::Rgba { a: 0.12, ..ink }))
                 .gap(px(5.)).child(self.orb(orb, 16.)).child(word)
@@ -177,9 +177,9 @@ impl Panel {
         if let Some(k) = f.corrupted {
             let lit = k.search != CorruptedSearch::Any && !self.is_sanctified();
             let word = match k.search {
-                CorruptedSearch::NotCorrupted => "Not corrupted",
+                CorruptedSearch::NotCorrupted => "Not Corrupted",
                 CorruptedSearch::Corrupted if k.twice => "Twice Corrupted",
-                CorruptedSearch::Any if self.maps.board.is_some() => "Corrupted: any",
+                CorruptedSearch::Any if self.maps.board.is_some() => "Corrupted: Any",
                 _ => "Corrupted",
             };
             let red = k.search == CorruptedSearch::Corrupted;
@@ -203,7 +203,7 @@ impl Panel {
         let (f, mut out) = (&self.preset().filters, vec![]);
         // The base's price is this button as well, where there is one.
         if base && self.can_price_as_base() && !self.has_base_price() {
-            out.push(chip("as-base", self.facts.base).child("As base")
+            out.push(chip("as-base", self.facts.base).child("As Base")
                 .tooltip(tip("Price it as its base: item level, influence and quality over 20, no mods"))
                 .on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());
         }
@@ -312,7 +312,7 @@ impl Panel {
             .child(glowing(glow, woke_ui::widgets::bevel("search").min_w(px(80.)).h(look::tall(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_search(*on, cx)))
                 .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) }))))
-            .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::bevel("bulk").h(look::tall(26.)).child("Search bulk")
+            .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::bevel("bulk").h(look::tall(26.)).child("Search Bulk")
                 .debug_selector(|| "bulk".into()).pr(px(3.)).tooltip(tip(super::listing_words::bulk_search(least)))
                 .child(div().placed("bulk-least").debug_selector(|| "bulk-least".into()).flex().items_center().justify_center().h(look::tall(18.)).min_w(look::tall(28.)).px(px(4.)).num(SM).text_color(ACCENT).bg(c(0x0f0b07)).border_1().border_color(LINE_STRONG).rounded(px(2.))
                     .cursor(woke_ui::cursors::NUMBER).child(format!("{least}+"))

@@ -16,7 +16,7 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
-const HELP: &str = "**Void** and **Reward** go into this price check's search. Nothing is searched until you press **Search**.\n- The trade site can't search a Valdo map's other mods, so their **Has** and **Not** filter the listings already loaded.\n- **Not** is remembered on your Map mods profile.\n- **Red dots** are the mods that profile says you can't run.";
+const HELP: &str = "**Void** and **Reward** go into this price check's search. Nothing is searched until you press **Search**.\n- The trade site can't search a Valdo map's other mods, so their **Has** and **Not** filter the listings already loaded.\n- **Not** is remembered on your Map Mods profile.\n- **Red dots** are the mods that profile says you can't run.";
 
 impl Panel {
     pub(crate) fn valdo_strip(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -25,7 +25,7 @@ impl Panel {
         let hidden = self.hidden_by_valdo().filter(|(n, _)| *n > 0).map(|(n, all)| format!("{n} of {all} listings hidden"));
         let headline = [(f.not > 0).then(|| format!("{} Not", f.not)), (f.has > 0).then(|| format!("{} Has", f.has)), hidden].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
         let head = div().placed("valdo-head").folds(open).flex().items_center().gap(px(8.)).cursor_pointer()
-            .child(div().flex_none().label(SM).text_color(GOLD).child("Trade search")).child(div().flex_1())
+            .child(div().flex_none().label(SM).text_color(GOLD).child("Trade Search")).child(div().flex_1())
             .when(!headline.is_empty(), |d| d.child(div().min_w_0().truncate().text_size(SM).font_weight(FontWeight::MEDIUM).child(headline)))
             .child(help("valdo-help", HELP)).child(chevron(open))
             .on_click(cx.listener(move |this, _, _, cx| { this.kit.maps.fold(VALDO, !open); cx.notify() }));
@@ -38,7 +38,7 @@ impl Panel {
                     .child(r.text.clone()).child(icon('\u{f078}', px(10.)).text_color(DIM))
                     .on_click(cx.listener(|this, _: &ClickEvent, w, cx| if this.maps.reward.is_some() { this.maps.reward = None; cx.notify() } else { this.open_rewards("", w, cx) })))
                 .when(!r.is_own, |d| d.child(div().placed("own-reward").text_size(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG).underline())
-                    .tooltip(tip(format!("Back to this map's reward, Foil {own}"))).child("This map's")
+                    .tooltip(tip(format!("Back to this map's reward, Foil {own}"))).child("This Map's")
                     .on_click(cx.listener(|this, _, _, cx| {
                         let own = this.item.map_completion_reward.as_ref().and_then(|o| this.data.items_by_name(woke_core::Namespace::Unique, &o.name)).and_then(|u| u.first().cloned());
                         if let Some(u) = own { this.pick_reward(Some(&u), cx) }
@@ -51,7 +51,7 @@ impl Panel {
         let (name, several) = { let set = self.kit.maps.set(); (set.profile().name.clone(), set.profiles.len()) };
         if on { zone = zone.child(div().flex().items_center().gap(px(8.)).child(label("Profile"))
             .child(tool("valdo-profile", false).text_size(SM).px(px(8.)).gap(px(6.)).text_color(FG)
-                .tooltip(tip("Your Not mods are kept on this Map mods profile and apply to every Valdo map. Switching it switches Map mods too.")).child(name.clone()).child(icon('\u{f078}', px(10.)).text_color(DIM))
+                .tooltip(tip("Your Not mods are kept on this Map Mods profile and apply to every Valdo map. Switching it switches Map Mods too.")).child(name.clone()).child(icon('\u{f078}', px(10.)).text_color(DIM))
                 .when(several > 0, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| { this.maps.menu = Some(MapMenu::Profiles(e.position)); cx.notify() }))))
             .when(self.maps.saved, |d| d.child(div().min_w_0().truncate().text_size(XS).text_color(DIM).child(format!("Saved to {name}"))))) }
 
@@ -137,7 +137,7 @@ impl Panel {
         let option = |i: usize, words: String| div().placed(("reward-option", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(words);
         Some(div().flex().flex_col().gap(px(2.)).pl(px(60.)).py(px(4.))
             .child(div().h(look::tall(22.)).px(px(6.)).num(SM).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(RAISED).child(field.clone()))
-            .child(option(0, "Any reward".into()).on_click(cx.listener(|this, _, _, cx| this.pick_reward(None, cx))))
+            .child(option(0, "Any Reward".into()).on_click(cx.listener(|this, _, _, cx| this.pick_reward(None, cx))))
             .children(self.maps.rewards.iter().enumerate().map(|(i, u)| {
                 let to = u.clone();
                 self.names_item(option(i + 1, format!("Foil {}", u.name)), u.ref_name.clone()).on_click(cx.listener(move |this, _, _, cx| this.pick_reward(Some(&to), cx)))

@@ -75,5 +75,5 @@ impl Data {
         BOTH[usize::from(poe2)].get_or_init(|| serde_json::from_str(text).expect("the pages of Settings"))
     }
     /// By its id, its name, or one it had.
-    pub fn page(&self, id: &str) -> Option<&PageInfo> { self.pages.iter().find(|p| p.id == id || p.name == id || p.aliases.iter().any(|a| a == id)) }
+    pub fn page(&self, id: &str) -> Option<&PageInfo> { self.pages.iter().find(|p| p.id == id || p.name.eq_ignore_ascii_case(id) || p.aliases.iter().any(|a| a.eq_ignore_ascii_case(id))) }
 }

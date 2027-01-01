@@ -108,7 +108,7 @@ fn typed(w: &mut Window, cx: &mut Context<NetWorthWindow>, hint: &'static str) -
 }
 impl Hold {
     pub fn new(w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Hold {
-        Hold { list: List::default(), range: Range::default(), rows: None, find: typed(w, cx, "Filter items"), just_out: HashSet::new(), picks: Picks::default(), revealed: 0, read: Default::default(), known: Memo::default(), cut: Memo::default(), week: Memo::default(), line: Memo::default(), more: details::Details::default(), spread: Default::default() }
+        Hold { list: List::default(), range: Range::default(), rows: None, find: typed(w, cx, "Filter Items"), just_out: HashSet::new(), picks: Picks::default(), revealed: 0, read: Default::default(), known: Memo::default(), cut: Memo::default(), week: Memo::default(), line: Memo::default(), more: details::Details::default(), spread: Default::default() }
     }
     pub fn heard(&mut self, s: &State) {
         let read = (s.league.clone(), s.reader.last_read_at);
@@ -191,7 +191,7 @@ pub fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, priced: Option<AnyElement>,
     let d = |c: f64| ui.amount(c);
     let (stash, liquid, all) = (n.worth.chaos, n.worth.by_category[0] + n.worth.by_category[1], n.worth.chaos + n.counted);
     let total = list(format!("**{}** · {}", d(all), ui.money.raw(all)), [
-        format!("**{}** {}", if ui.poe2 { "Public tabs" } else { "Stash" }, d(stash)), format!("**Liquid** {}", d(liquid)),
+        format!("**{}** {}", if ui.poe2 { "Public Tabs" } else { "Stash" }, d(stash)), format!("**Liquid** {}", d(liquid)),
         if n.counted != 0. { format!("**At Faustus** {} ({} unsold)", d(n.counted), n.listed.count) } else { String::new() },
         if n.counted != 0. { "Sold listings drop out at the next sales read. Their currency counts once you collect it, twice if you collect before that read.".into() } else { String::new() },
     ]);
@@ -277,7 +277,7 @@ fn tab_line(v: &NetWorthWindow, ui: &Ui, worth: &Worth, w: &mut Window, cx: &mut
         });
     let sum: f64 = ui.s.stash.iter().flat_map(|x| x.tabs.iter().zip(&worth.tabs)).filter(|(t, _)| picked.contains(&t.id)).map(|(_, c)| c).sum();
     let line = div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE).body(SM).child(lead)
-        .child(tab_label("tab-all", "All tabs", "", None, picked.is_empty(), false).tooltip(tip("Every tab")).on_click(ui.click(|v, _, _| { v.hold.picks.tabs.clear(); v.hold.list.table.top() })))
+        .child(tab_label("tab-all", "All Tabs", "", None, picked.is_empty(), false).tooltip(tip("Every tab")).on_click(ui.click(|v, _, _| { v.hold.picks.tabs.clear(); v.hold.list.table.top() })))
         .child(strip).children((!picked.is_empty()).then(|| div().id("tabs-picked").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(GOLD).child(format!("{} picked ·", picked.len())).child(ui.sum(sum, 12.)).tooltip(tip(ui.money.raw(sum)))))
         .child(div().flex_none().body(SM).text_color(DIM).child(format!("{count} synced")));
     let mut out = vec![line.into_any_element()];

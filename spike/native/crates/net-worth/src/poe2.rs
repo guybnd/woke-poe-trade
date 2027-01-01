@@ -24,7 +24,7 @@ use woke_sessions::saved::{num, num_or, rows, soft, whole, whole_or};
 pub struct Held { pub sale: Sale, pub category: String, pub read_at: i64 }
 impl Weigh for Held {}
 impl Held {
-    pub fn tab(&self) -> &str { self.sale.tab.as_ref().map(|t| t.name.as_str()).filter(|n| !n.is_empty()).unwrap_or("Unnamed tab") }
+    pub fn tab(&self) -> &str { self.sale.tab.as_ref().map(|t| t.name.as_str()).filter(|n| !n.is_empty()).unwrap_or("Unnamed Tab") }
     pub fn asks(&self) -> bool { !self.sale.price.currency.is_empty() }
     /// Currency and cards are one row by name, anything else its own.
     pub fn key(&self) -> String { let s = &self.sale; if matches!(s.frame, 5 | 6) { format!("{}|{}|{}", s.frame, s.name, s.type_line) } else { format!("id|{}", s.id) } }
@@ -203,7 +203,7 @@ impl Start {
 }
 /// A kind a sync can leave out, as Settings names it.
 pub fn kind_name(key: &str) -> &str {
-    match key { "nonunique" => "Rare and magic gear", "weapon" => "Weapons", "armour" => "Armour", "accessory" => "Jewellery", "gem" => "Gems", "jewel" => "Jewels", "flask" => "Flasks and charms", "map" => "Waystones and fragments", "card" => "Cards", "sanctum.relic" => "Relics", "currency" => "Currency", _ => key }
+    match key { "nonunique" => "Rare and Magic Gear", "weapon" => "Weapons", "armour" => "Armour", "accessory" => "Jewellery", "gem" => "Gems", "jewel" => "Jewels", "flask" => "Flasks and Charms", "map" => "Waystones and Fragments", "card" => "Cards", "sanctum.relic" => "Relics", "currency" => "Currency", _ => key }
 }
 impl Sync {
     pub fn read(v: Value) -> Option<Sync> {
@@ -312,7 +312,7 @@ impl Status {
         out.join(" · ")
     }
     pub fn button(&self, now: i64) -> String {
-        match self.next_sync_at.filter(|at| *at > now) { Some(at) => format!("Sync now in {} min", ((at - now) as f64 / 60_000.).ceil().max(1.)), None => "Sync now".into() }
+        match self.next_sync_at.filter(|at| *at > now) { Some(at) => format!("Sync now in {} min", ((at - now) as f64 / 60_000.).ceil().max(1.)), None => "Sync Now".into() }
     }
     /// "Gems and Currency not counted (left out in Settings)".
     pub fn left_out(&self, label: impl Fn(&str) -> String) -> String {

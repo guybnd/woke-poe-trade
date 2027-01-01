@@ -87,7 +87,7 @@ impl SavedList {
         let was = self.saved_as(url);
         let name = was.map(|e| e.name.clone()).filter(|n| !n.is_empty())
             .or_else(|| Some(proposed.to_owned()).filter(|n| !n.is_empty()))
-            .or_else(|| Some(name_from_url(url)).filter(|n| !n.is_empty())).unwrap_or_else(|| "Saved search".into());
+            .or_else(|| Some(name_from_url(url)).filter(|n| !n.is_empty())).unwrap_or_else(|| "Saved Search".into());
         (name, was.map(|e| e.category.clone()).or_else(|| self.last_folder.clone()).unwrap_or_else(|| SAVED_FROM_PRICE_CHECK.into()))
     }
     /// What saving will do, and its sentence; none for a new search.

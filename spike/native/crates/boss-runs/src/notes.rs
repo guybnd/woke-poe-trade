@@ -51,7 +51,7 @@ pub fn notes(w: &Worth, poe2: bool, planned_runs: f64) -> Vec<Note> {
         n.act = match n.key {
             // PoE 2 has no trade look-up here: the chip only says so.
             "varies" if !poe2 => Some((Act::CheckTrade, "Check")),
-            "entry" => Some((Act::FreeEntry, "Count as free")),
+            "entry" => Some((Act::FreeEntry, "Count as Free")),
             _ => None,
         }
     }

@@ -48,7 +48,7 @@ pub fn strong(id: impl Into<ElementId>) -> Stateful<Div> { woke_ui::widgets::but
 /// A page on the web.
 pub fn link(id: impl Into<ElementId>, url: &str) -> Stateful<Div> {
     let url = url.to_string();
-    div().placed(id).flex().flex_none().items_center().gap(px(4.)).text_color(ACCENT).cursor_pointer().reach().hover(|s| s.underline()).child("Open source").child(icon('\u{f35d}', px(9.)))
+    div().placed(id).flex().flex_none().items_center().gap(px(4.)).text_color(ACCENT).cursor_pointer().reach().hover(|s| s.underline()).child("Open Source").child(icon('\u{f35d}', px(9.)))
         .on_click(move |_, _, cx| woke_ui::open_link(&url, cx))
 }
 

@@ -56,7 +56,7 @@ impl Focusable for SoulCoresWindow { fn focus_handle(&self, _: &gpui::App) -> Fo
 impl SoulCoresWindow {
     pub fn new(of: Handle<SoulCores>, at: At, w: &mut Window, cx: &mut Context<Self>) -> Self {
         follow(&of, cx);
-        let typed = cx.new(|cx| Field::new("Skill gem", w, cx));
+        let typed = cx.new(|cx| Field::new("Skill Gem", w, cx));
         let _typed = cx.subscribe(&typed, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.table.top(); cx.notify() });
         SoulCoresWindow { of, focus: cx.focus_handle(), popups: at.popups, typed, _typed, in_sight: false, open: None, all_rolls: false, core: 0, table: Table::new() }
     }
@@ -77,7 +77,7 @@ impl SoulCoresWindow {
         div().flex().flex_none().items_center().gap(px(6.)).px(PAD).py(px(6.)).border_b_1().border_color(LINE)
             .child(div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(cores))
             .child(div().flex_1().min_w(px(80.)).max_w(px(160.)).child(search(&self.typed, 0., w, cx)))
-            .child(chip_button("pays-only", pays).min_h(woke_ui::look::row_height()).child(icon('\u{f51e}', XS)).child("Pays only").tooltip(tip("Only skills whose average result sells for more than the core and the clean gem")).on_click(move |_, _, _| of.act(Do::PaysOnly(!pays))))
+            .child(chip_button("pays-only", pays).min_h(woke_ui::look::row_height()).child(icon('\u{f51e}', XS)).child("Pays Only").tooltip(tip("Only skills whose average result sells for more than the core and the clean gem")).on_click(move |_, _, _| of.act(Do::PaysOnly(!pays))))
             .child(div().flex_1()).child(info("about", &about()))
     }
     fn lines(&self, s: &State, list: Vec<Ranked>) -> Vec<Line> {
@@ -98,12 +98,12 @@ impl SoulCoresWindow {
     }
     fn rows(&mut self, s: &Arc<State>, list: Vec<Ranked>, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let cols = [
-            Col::new("gem", "Skill gem").plain(),
+            Col::new("gem", "Skill Gem").plain(),
             Col::new("clean", "Clean").wide(58.).right().plain().title("A clean level 20/20 copy on poe.ninja: what you give up by imbuing it"),
-            Col::new("bad", "Bad roll").wide(52.).right().plain().title("Chance of one of the bad supports"),
+            Col::new("bad", "Bad Roll").wide(52.).right().plain().title("Chance of one of the bad supports"),
             Col::new("chance", "Profit %").wide(60.).right().plain().title("Profit chance: how often the result sells for more than the core and the clean gem"),
             Col::new("average", "Average").wide(62.).right().plain().title("Average price of the imbued gem"),
-            Col::new("vs", "vs cost").wide(66.).right().plain().title("Average minus the core and the clean gem"),
+            Col::new("vs", "vs Cost").wide(66.).right().plain().title("Average minus the core and the clean gem"),
         ];
         let (width, mark) = measured("soul-width", 780., w, cx);
         let lines = Arc::new(self.lines(s, list));
@@ -163,7 +163,7 @@ fn bad_lines(all: &[Roll], room: f32, w: &Window) -> usize {
 
 impl Body for SoulCoresWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Soul cores", picture: None, width: 800., tall: Tall::Share(0.7), least: (640., 240.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Soul Cores", picture: None, width: 800., tall: Tall::Share(0.7), least: (640., 240.) } }
     fn first(_: bool) -> Value { json!({ "wmFlags": ["invisible-on-blur"], "wmTitle": "Soul cores", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "core": "instability", "paysOnly": false }) }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let Some(s) = self.of.state() else { return Head::default() };

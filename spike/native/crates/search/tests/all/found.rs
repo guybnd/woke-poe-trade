@@ -33,7 +33,7 @@ fn today(e: &Value) -> Value {
     if o.get("line").is_some() { o.shift_remove("line"); }
     if e["kind"] == "lookup" { o.shift_remove("icon"); }
     // The dock's names for them.
-    let dock = [("Loot filter editor", "Loot filter"), ("Wickerman (3.30)", "Wickerman")].into_iter().find(|n| e["kind"] == "tool" && v["name"] == n.0);
+    let dock = [("Loot Filter Editor", "Loot Filter"), ("Wickerman (3.30)", "Wickerman")].into_iter().find(|n| e["kind"] == "tool" && v["name"] == n.0);
     if let Some(n) = dock { v["name"] = n.1.into() }
     v
 }
@@ -41,7 +41,7 @@ fn today(e: &Value) -> Value {
 /// The rows that aren't answers.
 fn rows_as_today(game: &str) {
     let app = App::new(game);
-    let own = |l: &str| ["Prices", MODS, "Other items", "Tools", "Do it now", "Settings", "Saved", "Recent"].contains(&l) || l.starts_with("Uniques on ");
+    let own = |l: &str| ["Prices", MODS, "Other Items", "Tools", "Do It Now", "Settings", "Saved", "Recent"].contains(&l) || l.starts_with("Uniques on ");
     let mut wrong = vec![];
     let mut rows = 0;
     for l in &app.searches.of(one_of_each(app.poe2)) {
@@ -58,7 +58,7 @@ fn rows_as_today(game: &str) {
             let want = s["entries"].as_array().unwrap();
             // Market's cards under Tools are its own crate's; there the search lists itself.
             if want.iter().any(|e| label == "Tools" && e["kind"] == "lookup") { continue }
-            let want: Vec<Value> = want.iter().filter(|e| label != "Tools" || (e["name"] != "Search" && e["name"] != "Net worth")).map(today).collect();
+            let want: Vec<Value> = want.iter().filter(|e| label != "Tools" || (e["name"] != "Search" && e["name"] != "Net Worth")).map(today).collect();
             rows += want.len();
             check(&mut wrong, &format!("{q:?} {label}"), &got.into(), &want.into());
             check(&mut wrong, &format!("{q:?} {label} note"), &json!([mine.map(|m| m.capped), mine.and_then(|m| m.note.clone())]), &json!([mine.map(|_| s["capped"] == true), s["note"]]));

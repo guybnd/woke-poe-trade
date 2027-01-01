@@ -27,7 +27,7 @@ impl Level {
     pub fn title(self) -> &'static str {
         match self {
             Level::Must => "Must: only tablets with it light up", Level::Best => "Best: what you want most", Level::Good => "Good: you want it",
-            Level::None => "Not rated", Level::Care => "Care: rated in the price check, the search doesn't mind it", Level::Bad => "Bad: tablets with it never light up",
+            Level::None => "Not Rated", Level::Care => "Care: rated in the price check, the search doesn't mind it", Level::Bad => "Bad: tablets with it never light up",
         }
     }
 }

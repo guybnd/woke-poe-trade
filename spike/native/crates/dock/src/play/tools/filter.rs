@@ -16,7 +16,7 @@ use woke_ui::widgets::tip;
 /// Words on the accent colour.
 const ACCENT_FG: gpui::Rgba = c(0x17130c);
 const KIND: &str = "woke-loot-filter";
-pub const NAMES: [&str; 7] = ["Soft", "Regular", "Semi-strict", "Strict", "Very strict", "Uber strict", "Uber plus"];
+pub const NAMES: [&str; 7] = ["Soft", "Regular", "Semi-strict", "Strict", "Very Strict", "Uber Strict", "Uber Plus"];
 const SHORT: [&str; 7] = ["So", "R", "SS", "S", "VS", "U", "U+"];
 /// Scrolling shows each step at once and saves once it stops, so five notches write one file.
 const SETTLE: f64 = 350.;
@@ -60,9 +60,9 @@ fn answer(n: &Note) -> String {
     let one = n.value == 1;
     match n.id.as_str() {
         "prices" => format!("Review {} move{}", n.value, if one { "" } else { "s" }),
-        "prices-old" => "See prices".into(), "load" => "See changes".into(),
-        "failed" => if one { "Fix it" } else { "Fix them" }.into(),
-        _ => "Open editor".into(),
+        "prices-old" => "See Prices".into(), "load" => "See Changes".into(),
+        "failed" => if one { "Fix It" } else { "Fix Them" }.into(),
+        _ => "Open Editor".into(),
     }
 }
 impl LootFilter {
@@ -87,14 +87,14 @@ impl Tool for LootFilter {
         if s.levels { menu.extend([Choice::new("Stricter", "fas fa-filter", "step").arg("1"), Choice::new("Looser", "fas fa-border-none", "step").arg("-1")]) }
         if s.ready { menu.extend(s.copies.iter().map(|(l, t)| Choice::new(t.clone(), "fas fa-file-export", "copy").arg(l.to_string()))) }
         if self.dismissable() {
-            if self.seeable().is_some() { menu.push(Choice::new("See the notice", "fas fa-eye", "see")) }
-            menu.push(Choice::new("Got it", "fas fa-check", "got-it"));
-            if self.can_turn_off() { menu.push(Choice::new("Don't tell me about this", "fas fa-bell-slash", "off")) }
+            if self.seeable().is_some() { menu.push(Choice::new("See the Notice", "fas fa-eye", "see")) }
+            menu.push(Choice::new("Got It", "fas fa-check", "got-it"));
+            if self.can_turn_off() { menu.push(Choice::new("Don't Tell Me About This", "fas fa-bell-slash", "off")) }
         }
         Look {
             badge: Some(s.notes.len()).filter(|n| *n > 0).map(|n| n.to_string()), tone: if s.notes.iter().any(|n| n.warn) { Tone::Warn } else { Tone::Accent },
             readouts: s.reload.iter().map(|_| Readout { text: "Reload".into(), tone: Some(Tone::Up), min_ch: 0. }).collect(),
-            wm_id: Some(super::window(w, KIND)), card_width: 384., menu, ..Look::of(w.facts, "loot-filter", "Loot filter", show)
+            wm_id: Some(super::window(w, KIND)), card_width: 384., menu, ..Look::of(w.facts, "loot-filter", "Loot Filter", show)
         }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
@@ -111,11 +111,11 @@ impl Tool for LootFilter {
         let mut d = ink.col(5.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(8.));
         if s.levels {
             let now = self.level();
-            let keys: Vec<String> = [("sampleHotkey", "On an item: the rule that shows or hides it"), ("looserHotkey", "Looser"), ("stricterHotkey", "Stricter"), ("", "Over the levels: step through them"), ("reloadHotkey", "Reload it in game"), ("editorHotkey", "Editor")]
+            let keys: Vec<String> = [("sampleHotkey", "On an item: the rule that shows or hides it"), ("looserHotkey", "Looser"), ("stricterHotkey", "Stricter"), ("", "Over the levels: step through them"), ("reloadHotkey", "Reload It in Game"), ("editorHotkey", "Editor")]
                 .into_iter().filter_map(|(k, words)| Some(format!("{}: {words}", if k.is_empty() { "Wheel".into() } else { key(k)? }))).collect();
             d = d.child(row().min_h(ink.px(26.)).child(div().text_size(ink.px(15.)).child(NAMES[now]).children(woke_ui::places::word(|| NAMES[now])))
                 .child(small().text_color(FAINT).child(if !s.auto { "manual" } else if s.paused { "auto paused" } else { "auto" })).child(div().flex_1())
-                .children((s.auto && s.paused).then(|| ghost("auto", "auto", "").child("Back to auto").tooltip(tip("Let your map tier pick the strictness again"))))
+                .children((s.auto && s.paused).then(|| ghost("auto", "auto", "").child("Back to Auto").tooltip(tip("Let your map tier pick the strictness again"))))
                 .child(ink.help("filter-keys", &keys.join("\n"))));
             let wanted = self.wanted();
             let levels = ink.row(2.).children(SHORT.iter().enumerate().map(|(i, short)| {
@@ -137,17 +137,17 @@ impl Tool for LootFilter {
         if let Some(r) = &s.reload {
             let words = if r.new_file { "New filter saved. In the game's Options › Game, press Reload next to Item Filter, then reload here.".into() } else { format!("{} The game still uses your old filter.", r.text) };
             d = d.child(ink.col(6.).p(ink.px(8.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(ACCENT_SOFT).child(small().child(words))
-                .child(row().child(main("reload", "reload", "", false).child("Reload now")).children(key("reloadHotkey").map(|k| ink.row(4.).text_size(ink.px(11.5)).text_color(DIM).child("or press").child(ink.keys(&k))))));
+                .child(row().child(main("reload", "reload", "", false).child("Reload Now")).children(key("reloadHotkey").map(|k| ink.row(4.).text_size(ink.px(11.5)).text_color(DIM).child("or press").child(ink.keys(&k))))));
         }
         d = d.children(s.notes.iter().map(|n| small().when(n.warn, |d| d.text_color(WARN)).child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))));
-        if self.has("prices-file") { d = d.child(row().child(main("rebuild", "rebuild", "", s.saving).child(s.league.as_ref().map_or("Rebuild".into(), |l| format!("Rebuild for {l}")))).child(ghost("league", "league", "").child("Other league"))) }
-        if self.has("noapp") { d = d.child(row().child(main("back", "reload", "", false).child("Switch back"))) }
-        if self.has("update-waits") { d = d.child(row().child(main("save", "save", "", s.saving).child(if s.via_chat { "Save + reload" } else { "Save" })).child(ghost("unsaved", "open", "changes").child("Open editor"))) }
+        if self.has("prices-file") { d = d.child(row().child(main("rebuild", "rebuild", "", s.saving).child(s.league.as_ref().map_or("Rebuild".into(), |l| format!("Rebuild for {l}")))).child(ghost("league", "league", "").child("Other League"))) }
+        if self.has("noapp") { d = d.child(row().child(main("back", "reload", "", false).child("Switch Back"))) }
+        if self.has("update-waits") { d = d.child(row().child(main("save", "save", "", s.saving).child(if s.via_chat { "Save + Reload" } else { "Save" })).child(ghost("unsaved", "open", "changes").child("Open Editor"))) }
         if self.dismissable() {
-            d = d.child(row().children(self.seeable().map(|n| main("see", "see", "", false).child(answer(n)))).child(ghost("got-it", "got-it", "").child("Got it")).child(div().flex_1())
+            d = d.child(row().children(self.seeable().map(|n| main("see", "see", "", false).child(answer(n)))).child(ghost("got-it", "got-it", "").child("Got It")).child(div().flex_1())
                 .children(self.can_turn_off().then(|| ghost("off", "off", "").child(ink.sign("fa-bell-slash", 13.)).tooltip(tip("Don't tell me about this again. You can turn it back on in the editor's History tab")))));
         }
-        if let Some(k) = key("editorHotkey").filter(|_| !s.levels) { d = d.child(faint().child("Open the editor with").child(ink.keys(&k))) }
+        if let Some(k) = key("editorHotkey").filter(|_| !s.levels) { d = d.child(faint().child("Open the Editor With").child(ink.keys(&k))) }
         if let Some(k) = key("sampleHotkey") { d = d.child(faint().child(ink.keys(&k)).child("on an item: the rule that shows or hides it")) }
         d.into_any_element()
     }
@@ -158,7 +158,7 @@ impl Tool for LootFilter {
             "scroll" => self.scrolled = Some(((self.level() as i32 + if arg == "1" { 1 } else { -1 }).clamp(0, 6) as usize, w.now + SETTLE)),
             "auto" => { self.scrolled = None; ask(w, "auto", "") }
             "see" => if let Some(n) = self.seeable() { let tab = n.tab.clone().unwrap_or_default(); ask(w, "open", tab) },
-            "league" => w.say(PlayEvent::Settings("Game & league".into())),
+            "league" => w.say(PlayEvent::Settings("Game & League".into())),
             // The icon, or the card's Open row: straight to what the card is telling you.
             "activate" => if let Some(tab) = self.seeable().and_then(|n| n.tab.clone()) { ask(w, "tab", tab) },
             "step" | "copy" | "reload" | "rebuild" | "save" | "open" | "got-it" | "off" => ask(w, act, arg),

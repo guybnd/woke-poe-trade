@@ -76,7 +76,7 @@ pub fn gem_rule(note: &str) -> Option<(Cat, &'static str, bool)> {
     let (cat, how) = rest.split_once(", ")?;
     let (cat, shows) = (Cat::parse(cat)?, how.starts_with("always"));
     if !shows && !how.starts_with("off") { return None }
-    let name = match cat { Cat::Gemexc => "Exceptional gems", Cat::Gemawk => "Awakened gems", Cat::Gemtrans => "Transfigured gems", _ => names::section(cat).map_or(cat.as_str(), |s| s.name) };
+    let name = match cat { Cat::Gemexc => "Exceptional Gems", Cat::Gemawk => "Awakened Gems", Cat::Gemtrans => "Transfigured Gems", _ => names::section(cat).map_or(cat.as_str(), |s| s.name) };
     Some((cat, name, shows))
 }
 /// Why an item with no row shows or hides: which of the tab's own rules it is.
@@ -287,9 +287,9 @@ pub fn says(f: &View, facts: &Facts, x: &Found, score: Option<&Score>) -> Says {
     // below decides again.
     let auto = {
         let (label, set, act) = match (&loot, score) {
-            (Some(a), _) => (if a.normal_map { "By tier" } else if a.mode == Mode::Auto { "By price" } else { "As its section" }, a.edit.step.is_some() || a.edit.supply == Some(1.) || a.edit.priced, Act::Back),
-            (_, Some(_)) => ("By score", base_mode.is_some() || own_rank, Act::Unrank),
-            _ => ("Filter decides", is_own, Act::DropOwn),
+            (Some(a), _) => (if a.normal_map { "By Tier" } else if a.mode == Mode::Auto { "By Price" } else { "As Its Section" }, a.edit.step.is_some() || a.edit.supply == Some(1.) || a.edit.priced, Act::Back),
+            (_, Some(_)) => ("By Score", base_mode.is_some() || own_rank, Act::Unrank),
+            _ => ("Filter Decides", is_own, Act::DropOwn),
         };
         let low = label.to_lowercase();
         Key { key: 9, label: label.into(), title: if set { format!("Back to {low}") } else { format!("Nothing set for this item: {low}") }, css: None, on: !set, act: set.then_some(act) }

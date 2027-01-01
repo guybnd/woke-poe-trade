@@ -35,7 +35,7 @@ impl Places {
             // Every one is called "Basic Jewel Socket": its keystones tell them apart, or the nearest notable.
             let keys: Vec<&Arc<Node>> = ring.iter().copied().filter(|n| n.kind == Point::Key).collect();
             let near = ring.iter().copied().filter(|n| n.kind == Point::Notable).min_by(|a, b| far(a).total_cmp(&far(b)));
-            let name = if keys.is_empty() { near.map_or("Jewel socket".into(), |n| format!("Near {}", n.name)) } else { keys.iter().map(|n| &*n.name).collect::<Vec<_>>().join(", ") };
+            let name = if keys.is_empty() { near.map_or("Jewel Socket".into(), |n| format!("Near {}", n.name)) } else { keys.iter().map(|n| &*n.name).collect::<Vec<_>>().join(", ") };
             let picture = |n: &Arc<Node>| { let file = n.icon.rsplit('/').next()?; art.get(&*file.rsplit_once('.').map_or(file, |f| f.0).to_lowercase()).copied() };
             Socket { id: at.id as u32, by: keys.first().copied().or(near).and_then(picture), name, ring: ring.iter().map(|n| n.id as u32).collect() }
         }).collect();
@@ -141,7 +141,7 @@ impl Setup {
         let notes = vec!["The conqueror sets the keystone. It doesn't change which seeds are good.".into()];
         match self.conqueror.and_then(|c| c.keystone) {
             Some((name, stats)) => Card { head: name.into(), text: stats.iter().map(|s| (*s).into()).collect(), notes },
-            None => Card { head: "Any conqueror".into(), text: vec![self.lords.iter().map(|l| l.name).collect::<Vec<_>>().join(", ")], notes },
+            None => Card { head: "Any Conqueror".into(), text: vec![self.lords.iter().map(|l| l.name).collect::<Vec<_>>().join(", ")], notes },
         }
     }
     /// The ascendancy notable a seed changes.
@@ -190,7 +190,7 @@ impl Setup {
         }
         self.scope.is_empty().then(|| ("Your build takes no passives this jewel changes here.".into(), !self.walks()))
     }
-    pub fn whole_label(&self) -> &'static str { if self.jewel.rule().spreads { "Every passive" } else { "Whole ring" } }
+    pub fn whole_label(&self) -> &'static str { if self.jewel.rule().spreads { "Every Passive" } else { "Whole Ring" } }
     /// What the ring's picture shows, and how far from its middle: the ring, or all that the seeds listed reach.
     pub fn view<'a>(&self, p: &Passives, listed: impl Iterator<Item = &'a [Hit]>) -> (f64, f64, f64) {
         let Some(at) = p.nodes.get(&u64::from(self.socket)) else { return (0., 0., RING) };

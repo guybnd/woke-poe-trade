@@ -103,9 +103,9 @@ pub fn named(items: &[(Facts, String)], typed: &str) -> Vec<usize> {
 fn card(f: &Facts, shown: bool, place: String) -> Card {
     let unique = f.rarity.as_deref() == Some("Unique");
     let (word, name) = (if shown { "Shown" } else { "Hidden" }, f.name.to_string());
-    Card::new(format!("loot2:{}|{name}", if unique { "unique" } else { "item" }), "Loot filter", name.clone(),
+    Card::new(format!("loot2:{}|{name}", if unique { "unique" } else { "item" }), "Loot Filter", name.clone(),
         format!("{}{word} by {place}", if unique { "Unique: " } else { "" }), if shown { "fas fa-filter" } else { "fas fa-eye-slash" })
         .tip(Tip::of(name))
-        .section(Section::rows(vec![Row::new(if unique { "Loot filter (unique)" } else { "Loot filter" }).value(word), Row::new("Rule").value(place)]))
-        .action(Action::tool("Open loot filter", "woke-loot-filter"))
+        .section(Section::rows(vec![Row::new(if unique { "Loot Filter (Unique)" } else { "Loot Filter" }).value(word), Row::new("Rule").value(place)]))
+        .action(Action::tool("Open Loot Filter", "woke-loot-filter"))
 }

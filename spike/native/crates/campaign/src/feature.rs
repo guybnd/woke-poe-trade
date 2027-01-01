@@ -420,7 +420,7 @@ impl Levelling {
             plan: self.plan.clone(),
             viscera: self.viscera.iter().flat_map(|t| t.in_zone(&s.zone, g.game.act_of(&s.area_id).and_then(|a| a.try_into().ok()))).map(|h| h.v.clone()).collect(),
             back_key: self.key_of("hotkeyPrev"), on_key: self.key_of("hotkeyNext"), tree_key: self.tree_key.clone(),
-            now_is: if self.run_goes() { "This run" } else if s.char_name.is_empty() { "For now" } else { "This character" },
+            now_is: if self.run_goes() { "This Run" } else if s.char_name.is_empty() { "For Now" } else { "This Character" },
             hold: self.hold,
             got: s.gems_got.clone(),
             quest_points: s.quest_points,

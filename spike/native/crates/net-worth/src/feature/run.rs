@@ -329,7 +329,7 @@ impl NetWorth {
         self.summary = Some((id.into(), self.now()));
         let view = if self.poe2() { "poe2View" } else { "view" };
         self.change(cx, |w| w[view] = "runs".into());
-        if self.in_field() { self.tell("Run stopped. Its summary is in Net worth › Runs", None, cx) } else if !self.shown { cx.open(KIND, json!({ "tab": "runs" })) }
+        if self.in_field() { self.tell("Run stopped. Its summary is in Net Worth › Runs", None, cx) } else if !self.shown { cx.open(KIND, json!({ "tab": "runs" })) }
     }
 
     // ---- the Runs tab ----

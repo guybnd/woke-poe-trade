@@ -44,9 +44,9 @@ pub fn joined(args: &[String]) -> String {
 pub const TITLE: &str = "PoE window - No access";
 pub const ASKS: &str = "Path of Exile is running as admin";
 pub const WHY: &str = "Windows blocks this app from reading items and sending keys to the game until it runs as admin too.";
-pub const RESTART: &str = "Restart as admin";
-pub const NOT_NOW: &str = "Not now";
-pub const ALWAYS: &str = "Always start as admin";
+pub const RESTART: &str = "Restart as Admin";
+pub const NOT_NOW: &str = "Not Now";
+pub const ALWAYS: &str = "Always Start as Admin";
 const BY_HAND: &str = "Path of Exile is running with administrator rights.\n\nYou need to restart Woke PoE Trade with administrator rights.";
 const BOTH_ARE: &str = "Path of Exile is running with rights this app doesn't have, though it runs as admin too.\n\nStart both from the same Windows account.";
 

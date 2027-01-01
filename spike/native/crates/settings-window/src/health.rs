@@ -17,9 +17,9 @@ pub fn problems(settings: &Arc<Value>, poe2: bool, reader: bool, failed: &[Strin
         modules::on(settings, false, "campaign") && settings["widgets"].as_array().into_iter().flatten().any(|w| w["wmType"] == "woke-campaign")
     };
     let log = files.filter(|f| !f.log && wants_log()).map(|_| if poe2 {
-        "Path of Exile 2's Client.txt isn't found yet, so nothing follows your zones. Start the game, or set it in Settings › Game & league."
-    } else { "Client.txt not found, so the campaign tracker can't follow you. Set its path in Settings › Game & league." }.to_string());
-    let config = files.filter(|f| poe2 && !f.config).map(|_| "poe2_production_Config.ini isn't found, so your in-game keys and loot filter can't be read. Set it in Settings › Game & league.".to_string());
+        "Path of Exile 2's Client.txt isn't found yet, so nothing follows your zones. Start the game, or set it in Settings › Game & League."
+    } else { "Client.txt not found, so the campaign tracker can't follow you. Set its path in Settings › Game & League." }.to_string());
+    let config = files.filter(|f| poe2 && !f.config).map(|_| "poe2_production_Config.ini isn't found, so your in-game keys and loot filter can't be read. Set it in Settings › Game & League.".to_string());
     [("hotkeys", hotkeys(settings, poe2, reader, failed)), ("client-log", log), ("game-settings", config)]
 }
 fn hotkeys(settings: &Arc<Value>, poe2: bool, reader: bool, failed: &[String]) -> Option<String> {

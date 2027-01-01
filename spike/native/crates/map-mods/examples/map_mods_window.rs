@@ -144,7 +144,7 @@ fn one(out: PathBuf) {
     p.is("T17", "/profiles/0/hideT17", |v| v != true);
     p.r.click("sort");
     p.shot("sort-menu");
-    p.r.click("More currency");
+    p.r.click("More Currency");
     p.r.wait("want-all");
     p.shot("sorted");
     let row = p.r.at("mod-1").center();
@@ -154,7 +154,7 @@ fn one(out: PathBuf) {
     p.r.click("want-all");
     p.is("wanted", "/profiles/0/ratings", |v| v.as_object().is_some_and(|o| o.values().filter(|r| *r == "good").count() > 5));
     p.r.click("sort");
-    p.r.click("Rated first");
+    p.r.click("Rated First");
     p.shot("wanted");
     for t in ["Heist", "Charts", "Planner"] { p.r.click(t); p.r.settle(); p.shot(&t.to_lowercase()) }
     p.r.wait("search-trade");

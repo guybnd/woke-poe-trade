@@ -41,7 +41,7 @@ pub fn stage(p: &Passives, title: &str, ids: Vec<u64>, alone: bool) -> Stage {
 /// `tree`: the whole one, made once for the same data.
 pub fn plan(s: &Shown, tree: impl FnOnce(&Arc<Passives>) -> Arc<Whole>) -> Result<Plan, No> {
     let none = |t: &str| Err(No::Picked(t.into()));
-    let Some(o) = s.in_use.as_ref().filter(|_| !s.poe2) else { return none("Pick an active build in PoB builds first.") };
+    let Some(o) = s.in_use.as_ref().filter(|_| !s.poe2) else { return none("Pick an active build in PoB Builds first.") };
     let trees = o.ahead();
     if trees.first().is_none_or(|t| t.ids().next().is_none()) { return none("The active build has no passive tree.") }
     let Some(p) = &s.passives else { return Err(No::Broken(s.no_passives.clone().unwrap_or_else(|| "The passive tree is still loading. Press again in a moment.".into()))) };
@@ -50,7 +50,7 @@ pub fn plan(s: &Shown, tree: impl FnOnce(&Arc<Passives>) -> Arc<Whole>) -> Resul
 }
 pub fn source(h: Handle<Builds>) -> Source {
     let kept: Mutex<Option<(Arc<Passives>, Arc<Whole>)>> = Mutex::new(None);
-    Arc::new(move || plan(&*h.state().ok_or_else(|| No::Picked("Pick an active build in PoB builds first.".into()))?, |p| {
+    Arc::new(move || plan(&*h.state().ok_or_else(|| No::Picked("Pick an active build in PoB Builds first.".into()))?, |p| {
         let mut kept = woke_base::lock(&kept);
         if let Some((of, t)) = &*kept && Arc::ptr_eq(of, p) { return t.clone() }
         let t = Arc::new(whole(p));

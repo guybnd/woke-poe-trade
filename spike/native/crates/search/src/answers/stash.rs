@@ -7,22 +7,22 @@ use woke_search_rows::Row;
 /// `after`: the line's text past the number, as short as stays unique; PoE 2's when it says it another way.
 struct Stat { label: &'static str, words: &'static str, after: &'static str, poe2: Option<&'static str>, percent: bool }
 const fn s(label: &'static str, words: &'static str, after: &'static str, percent: bool) -> Stat { Stat { label, words, after, poe2: None, percent } }
-const LEVEL: &str = "Item level";
-const SKILLS: &str = "Skill levels";
+const LEVEL: &str = "Item Level";
+const SKILLS: &str = "Skill Levels";
 const STATS: [Stat; 16] = [
-    s("Movement speed", "movement speed|ms|move speed|movespeed", " increased mov", true),
-    s("Maximum life", "life|max life|maximum life", " to maximum life", false),
-    s("Maximum mana", "mana|max mana", " to maximum mana", false),
-    s("Energy shield", "es|energy shield", " to maximum energy", false),
-    s("Fire resistance", "fire res|fire resistance", " to fire res", true),
-    s("Cold resistance", "cold res|cold resistance", " to cold res", true),
-    s("Lightning resistance", "lightning res|light res|lightning resistance", " to lightning res", true),
-    s("Chaos resistance", "chaos res|chaos resistance", " to chaos res", true),
-    s("All elemental resistances", "all res|ele res|all resistances", " to all ele", true),
-    s("Item rarity", "rarity|item rarity|iir", " increased rarity", true),
-    s("Attack speed", "attack speed", " increased attack speed", true),
-    s("Cast speed", "cast speed", " increased cast speed", true),
-    Stat { poe2: Some(" increased critical hit chance"), ..s("Critical chance", "crit|crit chance", " increased global crit", true) },
+    s("Movement Speed", "movement speed|ms|move speed|movespeed", " increased mov", true),
+    s("Maximum Life", "life|max life|maximum life", " to maximum life", false),
+    s("Maximum Mana", "mana|max mana", " to maximum mana", false),
+    s("Energy Shield", "es|energy shield", " to maximum energy", false),
+    s("Fire Resistance", "fire res|fire resistance", " to fire res", true),
+    s("Cold Resistance", "cold res|cold resistance", " to cold res", true),
+    s("Lightning Resistance", "lightning res|light res|lightning resistance", " to lightning res", true),
+    s("Chaos Resistance", "chaos res|chaos resistance", " to chaos res", true),
+    s("All Elemental Resistances", "all res|ele res|all resistances", " to all ele", true),
+    s("Item Rarity", "rarity|item rarity|iir", " increased rarity", true),
+    s("Attack Speed", "attack speed", " increased attack speed", true),
+    s("Cast Speed", "cast speed", " increased cast speed", true),
+    Stat { poe2: Some(" increased critical hit chance"), ..s("Critical Chance", "crit|crit chance", " increased global crit", true) },
     s("Spirit", "spirit", " to spirit", false),
     s(LEVEL, "ilvl|item level", "", false),
     s(SKILLS, "skill levels|+skills|level of all|skill level", "level of all", false),

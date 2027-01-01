@@ -53,7 +53,7 @@ impl EventEmitter<Say> for LabGemsWindow {}
 impl Focusable for LabGemsWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
 impl Body for LabGemsWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Lab gems", picture: Some(ART), width: 480., tall: Tall::Fits(0.75), least: (380., 220.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Lab Gems", picture: Some(ART), width: 480., tall: Tall::Fits(0.75), least: (380., 220.) } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Lab gems", "wmFlags": ["invisible-on-blur"], "view": "color", "gemState": "20/20", "specificMode": "random", "topN": 5, "minProfit": 0 }) }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let s = self.state();
@@ -73,7 +73,7 @@ impl LabGemsWindow {
         let switch = |id: &'static str, sign: char, lit: bool, title: &'static str| icon_button(id, sign, title).border_1().map(|d| if lit { d.border_color(FRAME_HI).text_color(GOLD_HI).bg(ACCENT_SOFT) } else { d.border_color(super::bits::NONE) });
         let (skip, runner) = (!s.set.skip_thin, !s.set.runner);
         div().relative().flex().flex_none().flex_col().px(px(8.)).pt(px(8.)).bg(ca(0, 0.18))
-            .child(tabs("lab-gems-tabs", &s.set.one_gem, vec![tab(false, "Colour roll"), tab(true, "Specific gem")], woke_ui::look::art(false), self.sets(Do::OneGem), w, cx))
+            .child(tabs("lab-gems-tabs", &s.set.one_gem, vec![tab(false, "Colour Roll"), tab(true, "Specific Gem")], woke_ui::look::art(false), self.sets(Do::OneGem), w, cx))
             .child(div().absolute().right(px(8.)).bottom(px(4.)).flex().gap(px(2.))
                 .child(switch("skip-thin", '\u{f06a}', s.set.skip_thin, SKIP).on_click(self.click(move || Do::SkipThin(skip))))
                 .child(switch("runner", '\u{f70c}', s.set.runner, "Runner: count the lab entry, the gem you insert and your run time").on_click(self.click(move || Do::Runner(runner)))))
@@ -85,8 +85,8 @@ impl LabGemsWindow {
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.)).child(label("Bring"))
             .child(choose("gem-state", &s.set.state, states, &self.popups, self.sets(Do::State)).tooltip(tip("The gem's level / quality you bring")))
             .when(s.set.one_gem, |d| d
-                .child(choose("gem-mode", &s.set.mode, vec![(Mode::Choose, "I pick the version".into()), (Mode::Random, "Random version".into())], &self.popups, self.sets(Do::Mode)).tooltip(tip("The font only sometimes offers the choice of version; otherwise it's a random gem of that colour")))
-                .child(grow()).child(label("Min profit"))
+                .child(choose("gem-mode", &s.set.mode, vec![(Mode::Choose, "I Pick the Version".into()), (Mode::Random, "Random Version".into())], &self.popups, self.sets(Do::Mode)).tooltip(tip("The font only sometimes offers the choice of version; otherwise it's a random gem of that colour")))
+                .child(grow()).child(label("Min Profit"))
                 .child(div().placed("min-profit").flex().flex_none().items_center().gap(px(3.)).child(number_box("min-profit-box", woke_ui::steps::Steps::from(0.).at(s.set.min_profit), 56., self.sets(Do::MinProfit), w, cx)).child(picture("chaos.png", 16.)).tooltip(tip("Minimum profit, in chaos"))))
             .when(!s.set.one_gem, |d| d.child(grow()))
             .child(info("about-ev", &about))
@@ -122,7 +122,7 @@ impl LabGemsWindow {
             let share = if s.set.skip_thin { format!("{} thin left out", sums.prices.thin_in(r.colour)) } else { format!("{:.1}% each", r.each * 100.) };
             div().flex().flex_none().flex_col().pb(px(4.))
                 .child(div().placed(SharedString::from(format!("pool-{name}"))).flex().flex_none().items_center().gap(px(6.)).min_h(row_height()).mt(px(4.)).px(PAD).border_b_1().border_color(LINE)
-                    .child(dot(ink_of(r.colour), 8.)).child(div().label(MD).text_color(GOLD).child(name)).child(chip(false).child(format!("{} / {} priced", r.listed, r.pool))).child(chip(false).child(share)).child(grow())
+                    .child(dot(ink_of(r.colour), 8.)).child(div().label(MD).text_color(GOLD).child(name)).child(chip(false).child(format!("{} / {} Priced", r.listed, r.pool))).child(chip(false).child(share)).child(grow())
                     .child(div().placed(SharedString::from(format!("ev-{name}"))).flex().flex_none().items_center().gap(px(3.)).num(MD).when(r.ev > 0. && r.ev == most, |d| d.text_color(UP)).child("EV").child(price(&s.rates, r.ev)).tooltip(tip("Expected value of the best of the 3 offered gems"))))
                 .children(r.top.iter().map(|g| self.gem_row(s, sums, &g.name, g.chaos, 30., None))).into_any_element()
         });
@@ -139,7 +139,7 @@ impl LabGemsWindow {
 
     fn bases(&self, s: &Shown, sums: &Sums, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if sums.picks.is_empty() { return vec![empty_with(Some(item_picture(ART, 40.)), "No gems match these filters.", vec![]).into_any_element()] }
-        let head = heads().child(div().w(px(39.)).flex_none()).child("Base gem").child(grow()).children([("Base", 70.), ("Value", 70.), ("Profit", 80.)].map(|(t, w)| cell(w).label(MD).child(t)));
+        let head = heads().child(div().w(px(39.)).flex_none()).child("Base Gem").child(grow()).children([("Base", 70.), ("Value", 70.), ("Profit", 80.)].map(|(t, w)| cell(w).label(MD).child(t)));
         std::iter::once(head.into_any_element()).chain(sums.picks.iter().flat_map(|p| {
             let open = self.open.as_deref() == Some(&*p.pick.base);
             std::iter::once(self.base(s, p, open, cx)).chain(open.then(|| self.versions(s, sums, p)))
@@ -194,7 +194,7 @@ impl Tool for LabGemsIcon {
     fn id(&self) -> Id { ICON }
     fn look(&self, w: &World) -> Look {
         let show = !w.poe2() && w.zone.kind == Some(Kind::Lab) && self.0.state().is_some();
-        Look { into: Some("lab".into()), wm_id: Some(w.window(KIND)), ..Look::of(w.facts, ICON, "Lab gems, best per colour", show) }
+        Look { into: Some("lab".into()), wm_id: Some(w.window(KIND)), ..Look::of(w.facts, ICON, "Lab Gems, Best per Colour", show) }
     }
     fn card(&self, _: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.0.state() else { return div().into_any_element() };

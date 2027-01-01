@@ -50,10 +50,10 @@ fn god(id: &str) -> String {
 impl Tool for BuildIcon {
     fn id(&self) -> Id { ID }
     fn look(&self, w: &World) -> Look {
-        let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "PoB builds", false) };
-        let name = s.in_use.as_ref().map(|o| leaf(&o.rel)).filter(|n| !n.is_empty()).unwrap_or("PoB builds");
+        let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "PoB Builds", false) };
+        let name = s.in_use.as_ref().map(|o| leaf(&o.rel)).filter(|n| !n.is_empty()).unwrap_or("PoB Builds");
         // PoE 2's tree isn't read off the screen yet.
-        let menu = if s.poe2 { vec![] } else { vec![Choice::new(format!("Draw on the game's tree{}", key(&s).map(|k| format!(" ({k})")).unwrap_or_default()), "fas fa-diagram-project", "tree").checked(self.drawn())] };
+        let menu = if s.poe2 { vec![] } else { vec![Choice::new(format!("Draw on the Game's Tree{}", key(&s).map(|k| format!(" ({k})")).unwrap_or_default()), "fas fa-diagram-project", "tree").checked(self.drawn())] };
         Look { wm_id: Some(w.window(KIND)), game_click: s.tool["treeOnIconClick"] != false, card_width: 384., menu, ..Look::of(w.facts, ID, name, true) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
@@ -68,7 +68,7 @@ impl Tool for BuildIcon {
         let mut d = ink.col(0.).px(ink.px(PAD)).pt(ink.px(6.)).pb(ink.px(8.)).text_size(ink.px(13.)).line_height(ink.px(20.))
             .child(small().placed("who").flex().min_w_0().child(div().flex_none().child(format!("{class}{}", s.me.level.map(|l| format!(" · Level {l}")).unwrap_or_default())))
                 .children(set.map(|x| div().flex().min_w_0().child(div().flex_none().whitespace_nowrap().child("\u{a0}· ")).child(div().min_w_0().truncate().text_color(ACCENT).child(x.title.clone())))));
-        if !all.is_empty() { d = d.child(head(if s.poe2 { "Your skills" } else { "Your links" }.into())) }
+        if !all.is_empty() { d = d.child(head(if s.poe2 { "Your Skills" } else { "Your Links" }.into())) }
         for (i, g) in all.iter().enumerate() {
             let gems = ordered(g).enumerate().flat_map(|(j, x)| {
                 let name = x.name.strip_suffix(" Support").unwrap_or(&x.name).to_string();

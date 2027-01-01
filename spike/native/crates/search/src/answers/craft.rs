@@ -80,10 +80,10 @@ fn read(typed: &str) -> Query {
 
 // ---- cards ----
 
-const BENCH: &str = "Crafting bench";
-const HARVEST: &str = "Harvest crafts";
-fn bench_page() -> Action { Action::url("Bench list on poedb", "https://poedb.tw/us/Crafting_Bench") }
-fn harvest_page() -> Action { Action::url("Harvest crafts on poedb", "https://poedb.tw/us/Horticrafting") }
+const BENCH: &str = "Crafting Bench";
+const HARVEST: &str = "Harvest Crafts";
+fn bench_page() -> Action { Action::url("Bench List on poedb", "https://poedb.tw/us/Crafting_Bench") }
+fn harvest_page() -> Action { Action::url("Harvest Crafts on poedb", "https://poedb.tw/us/Horticrafting") }
 
 fn short(currency: &str) -> &str {
     match currency {
@@ -105,7 +105,7 @@ fn on_items(of: &[&str]) -> String {
     for (set, name) in [(&WEAPONS[..], "Weapons"), (&ARMOUR[..], "Armour")] {
         if set.iter().all(|c| left.contains(c)) { left.retain(|c| !set.contains(c)); out.push(name.into()) }
     }
-    for c in left { let name = if c == "Map Like Items" { "Other map items" } else { c }; out.push(if out.is_empty() { name.into() } else { name.to_lowercase() }) }
+    for c in left { let name = if c == "Map Like Items" { "Other Map Items" } else { c }; out.push(if out.is_empty() { name.into() } else { name.to_lowercase() }) }
     out.join(", ")
 }
 /// "+(15–25) to maximum Life" is "15–25"; a line without a number stays whole.
@@ -251,11 +251,11 @@ pub fn beasts(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
 fn beast_card(all: &Altar, i: usize, cx: &Cx) -> Card {
     let r = &all.recipes[i];
     let trade = |label: String, b: &str| Action::new(label, Does::Trade(b.into()));
-    let mut rows: Vec<Row> = r.b.iter().map(|b| Row::new(b).tip(Tip::of(b).kind("Beast")).chaos(cx.price(b)).action(trade(format!("Search trade for {b}"), b))).collect();
-    if r.red > 0 { rows.push(Row::new(format!("{} of any kind", count(r.red, "red beast"))).dim().value("any red")) }
-    if r.b.len() > 1 && let Some(sum) = r.b.iter().map(|b| cx.price(b)).sum::<Option<f64>>() { rows.push(Row::new("Named beasts").chaos(sum)) }
+    let mut rows: Vec<Row> = r.b.iter().map(|b| Row::new(b).tip(Tip::of(b).kind("Beast")).chaos(cx.price(b)).action(trade(format!("Search Trade for {b}"), b))).collect();
+    if r.red > 0 { rows.push(Row::new(format!("{} of Any Kind", count(r.red, "red beast"))).dim().value("any red")) }
+    if r.b.len() > 1 && let Some(sum) = r.b.iter().map(|b| cx.price(b)).sum::<Option<f64>>() { rows.push(Row::new("Named Beasts").chaos(sum)) }
     let boss = (r.g == "Open a Portal").then(|| re!(r"^to ([A-Z][a-z]+)'").captures(&r.r)).flatten().map(|m| m[1].to_string());
-    let den = boss.and_then(|b| Some((all.dens.get(&b).filter(|d| !d.is_empty())?, b))).map(|(drops, b)| Section::rows(drops.iter().map(|d| Row::new(d).item(d).chaos(cx.price(d))).collect()).label(format!("{b} drops")));
+    let den = boss.and_then(|b| Some((all.dens.get(&b).filter(|d| !d.is_empty())?, b))).map(|(drops, b)| Section::rows(drops.iter().map(|d| Row::new(d).item(d).chaos(cx.price(d))).collect()).label(format!("{b} Drops")));
     let needs = r.b.iter().map(|b| short_beast(b).to_string()).chain((r.red > 0).then(|| format!("{} red beast", r.red))).filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" + ");
     Card::new(format!("beast:{i}"), "Blood Altar", r.title(), needs, "fas fa-paw").section(Section::text(std::iter::once(format!("{}: {}", r.g, r.r)).chain(r.n.iter().cloned()).collect()))
         .section(Section::rows(rows).label("Beasts")).sections(den).actions(r.b.iter().map(|b| trade(format!("Trade: {}", short_beast(b)), b))).action(Action::url("poedb", "https://poedb.tw/us/Bestiary_Recipe"))

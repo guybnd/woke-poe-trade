@@ -127,7 +127,7 @@ impl Special {
         const WIDE: [f32; 5] = [70., 52., 80., 70., 62.];
         let cell = |w: f32| div().w(px(w)).flex_none().flex().justify_end().px(px(4.)).py(px(2.)).whitespace_nowrap();
         let first = || div().flex_1().min_w_0().px(px(4.)).py(px(2.));
-        let head = ["Core", "Bad roll", "Profit chance", "Average", "vs cost"];
+        let head = ["Core", "Bad Roll", "Profit Chance", "Average", "vs Cost"];
         let good: Vec<_> = best.rolls.iter().filter(|r| !r.bad).take(5).collect();
         let bad = best.rolls.iter().filter(|r| r.bad).map(|r| r.support.as_str()).collect::<Vec<_>>().join(", ");
         let more = if best.good > good.len() { format!("{} more supports, then ", best.good - good.len()) } else { String::new() };
@@ -276,7 +276,7 @@ impl Render for MapTipView {
         tip_frame().min_w(px(240.)).flex().flex_col().items_center().label(MD)
             .child(div().text_size(LG).text_color(if t.tier.is_some() { NORMAL } else { UNIQUE }).child(t.name.clone()))
             .children(t.tier.map(|n| div().text_color(NORMAL).child(format!("Map Tier {n}"))))
-            .child(line().w_full()).child(div().text_color(FAINT).child("Divination cards here")).child(line().w_full())
+            .child(line().w_full()).child(div().text_color(FAINT).child("Divination Cards Here")).child(line().w_full())
             .children(t.cards.iter().map(|c| div().flex().gap(px(8.)).whitespace_nowrap().child(div().text_color(DIVINATION).child(c.name.clone()))
                 .children(c.price.clone().map(|p| div().text_color(gpui::white()).child(p))).children(c.one_in.clone().map(|n| div().text_color(DIM).child(n)))))
             .when(t.cards.is_empty(), |d| d.child(div().text_color(DIM).child("No cards listed")))

@@ -140,7 +140,7 @@ impl Facts {
 /// The tooltip look's own words for leaving a mod out.
 fn tooltip_words(items: Vec<MenuItem>) -> Vec<MenuItem> {
     items.into_iter().map(|i| match i {
-        MenuItem::Entry(e) if e.action == Action::Exclude => MenuItem::Entry(Entry { label: if e.checked { "Stop excluding" } else { "Exclude" }.into(), keys: "Middle-click", checked: false, ..e }),
+        MenuItem::Entry(e) if e.action == Action::Exclude => MenuItem::Entry(Entry { label: if e.checked { "Stop Excluding" } else { "Exclude" }.into(), keys: "Middle-click", checked: false, ..e }),
         i => i,
     }).collect()
 }
@@ -216,7 +216,7 @@ impl Panel {
         if self.as_tooltip() {
             items = tooltip_words(items);
             let at = items.iter().position(|i| matches!(i, MenuItem::Heading(_))).unwrap_or(items.len());
-            items.insert(at, MenuItem::Entry(Entry { label: "Remove this line".into(), action: Action::Remove, keys: "", checked: false }));
+            items.insert(at, MenuItem::Entry(Entry { label: "Remove This Line".into(), action: Action::Remove, keys: "", checked: false }));
         }
         // A row that names an item has that item's menu over its own.
         let item = self.row(id).and_then(super::row::named_item);

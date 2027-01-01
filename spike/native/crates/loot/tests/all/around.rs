@@ -93,7 +93,7 @@ fn saves_hold_the_whole_filter() {
     assert!(!history::put_save(&mut saves, &ask, Poe1, 6.0) && !history::changed_since(&on, &ask, Poe1));
     let edited = whole(json!({ "edits": [hide(1, "t1")], "presets": { "currency": { "on": true } } }));
     assert!(history::put_save(&mut saves, &edited, Poe1, 7.0) && history::changed_since(&on, &edited, Poe1));
-    assert_eq!(saves.iter().map(|s| s["label"].as_str().unwrap()).collect::<Vec<_>>(), ["Hide General currency › Tier 1", "Your whole filter", "2 changes"]);
+    assert_eq!(saves.iter().map(|s| s["label"].as_str().unwrap()).collect::<Vec<_>>(), ["Hide General Currency › Tier 1", "Your Whole Filter", "2 changes"]);
     assert_eq!(history::read_saves(&Value::Array(saves.clone())), saves);
 }
 #[test]
@@ -293,9 +293,9 @@ fn a_bad_line_is_found() {
     assert_eq!(
         said,
         [
-            "General currency › Tier 1: font size 46 is outside 1-45",
-            "General currency › Tier 1: SetTextColor needs 3 or 4 numbers from 0 to 255",
-            "General currency › Tier 1: minimap icon size 3 isn't 0, 1 or 2"
+            "General Currency › Tier 1: font size 46 is outside 1-45",
+            "General Currency › Tier 1: SetTextColor needs 3 or 4 numbers from 0 to 255",
+            "General Currency › Tier 1: minimap icon size 3 isn't 0, 1 or 2"
         ]
     );
 }

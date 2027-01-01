@@ -124,7 +124,7 @@ impl Tiers {
         let category = item.category.as_ref().map(|c| c.as_str());
         if f.sources.len() == 1 && let Some(altar) = info.eldritch {
             let (steps, mine) = eldritch_steps(tables, item, s)?;
-            let altar = if altar == Eldritch::Exarch { "Searing Exarch implicit" } else { "Eater of Worlds implicit" };
+            let altar = if altar == Eldritch::Exarch { "Searing Exarch Implicit" } else { "Eater of Worlds Implicit" };
             let title = match &f.roll { Some(r) => f.text.replacen('#', &r.value.to_string(), 1), None => f.text.clone() };
             let steps = steps.iter().rev().map(|s| TableStep { tier: s.rank as usize, range: range(s.min, s.max), level: None, label: ELDRITCH_TIERS.get(s.rank as usize - 1).copied() });
             return Some(TierTable { title, sub: joined([Some(altar), category, None]), steps: steps.collect(), mine: mine.rank as usize, item_level: None, raised: None, only: false, bench: None });

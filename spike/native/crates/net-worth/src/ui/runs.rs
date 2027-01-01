@@ -253,7 +253,7 @@ fn start(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthW
     }
     div().flex().flex_col().flex_none().gap(px(8.)).child(line).child(chips).when(!kit.is_empty(), |d| d.child(
         div().flex().flex_col().gap(px(2.)).border_l_2().border_color(LINE_STRONG).pl(px(8.))
-            .child(div().flex().items_baseline().gap(px(8.)).child(caps("Kit, per map")).child(div().flex().items_center().num(XS).text_color(DIM).child(ui.sum(sum, 12.)).child(format!("\u{a0}a map · from your last {} run", if name.is_empty() { "Run" } else { &name })))).children(lines))).into_any_element()
+            .child(div().flex().items_baseline().gap(px(8.)).child(caps("Kit, per Map")).child(div().flex().items_center().num(XS).text_color(DIM).child(ui.sum(sum, 12.)).child(format!("\u{a0}a map · from your last {} run", if name.is_empty() { "Run" } else { &name })))).children(lines))).into_any_element()
 }
 
 /// The run that goes, or one that is over and was opened.
@@ -289,13 +289,13 @@ fn card(v: &mut NetWorthWindow, ui: &Ui, r: &Run, w: &mut Window, cx: &mut Conte
     let mut hero = vec![div().id("run-profit").flex().flex_col().child(caps("Profit")).child(div().num(px(24.)).line_height(relative(1.1)).text_color(ink(Some(t.profit))).child(ui.with_coin(exact(ui, t.profit), 20.))).tooltip(tip(profit_title(ui, o)))];
     if !craft {
         let label = div().flex().items_center().gap(px(5.)).child(caps(format!("Per {unit}"))).children(few.map(|f| tag("small-sample", "small sample").tooltip(tip(small_text(ui, t.runs(), t.profit, top.as_ref(), f, unit)))));
-        hero.push(big("run-per", label.into_any_element(), t.per_map, (unit != "map").then(|| "Per map or boss fight".into())));
+        hero.push(big("run-per", label.into_any_element(), t.per_map, (unit != "map").then(|| "Per Map or Boss Fight".into())));
     }
     let time = if craft && s.hours.time == RateTime::Play { RateTime::Hub } else { s.hours.time };
     let spent = o.shown.as_ref().and_then(|x| x.spent);
-    hero.push(big("run-hour", per("Per hour"), o.per_hour, Some(if spent.is_some() { format!("Per hour, {}. {EVERYWHERE}", time.left_out()) } else { "Per hour of the whole run: Client.txt not read".into() })));
-    if t.faustus != 0. { hero.push(big("run-total", per(if ui.poe2 { "With sales" } else { "With Faustus" }), Some(t.total()), Some(if ui.poe2 { "Profit plus what sold, whose currency isn't in your public tabs" } else { "Profit plus what's at Faustus or held outside the stash" }.into()))) }
-    if t.left_out != 0. { hero.push(div().id("run-left-out").flex().flex_col().child(caps("Left out")).child(div().num(px(15.)).text_color(DIM).child(ui.money.text(t.left_out))).tooltip(tip("Long shots you left out. None of it counts"))) }
+    hero.push(big("run-hour", per("Per Hour"), o.per_hour, Some(if spent.is_some() { format!("Per hour, {}. {EVERYWHERE}", time.left_out()) } else { "Per hour of the whole run: Client.txt not read".into() })));
+    if t.faustus != 0. { hero.push(big("run-total", per(if ui.poe2 { "With Sales" } else { "With Faustus" }), Some(t.total()), Some(if ui.poe2 { "Profit plus what sold, whose currency isn't in your public tabs" } else { "Profit plus what's at Faustus or held outside the stash" }.into()))) }
+    if t.left_out != 0. { hero.push(div().id("run-left-out").flex().flex_col().child(caps("Left Out")).child(div().num(px(15.)).text_color(DIM).child(ui.money.text(t.left_out))).tooltip(tip("Long shots you left out. None of it counts"))) }
 
     let mut all = vec![head.into_any_element(), div().flex().flex_wrap().items_end().gap_x(px(24.)).gap_y(px(8.)).children(hero).into_any_element()];
     all.extend(time_bar(ui, spent.map(|x| x.time).or(r.done.as_ref().and_then(|d| d.time)), t.runs(), unit));
@@ -316,7 +316,7 @@ fn tag(id: &'static str, text: &'static str) -> gpui::Stateful<gpui::Div> { div(
 /// Where its time went.
 fn time_bar(ui: &Ui, t: Option<crate::marks::Times>, runs: f64, unit: &str) -> Option<AnyElement> {
     let t = t?;
-    let parts: Vec<(&str, f64, Rgba)> = [("Maps", t.map, UP), ("Other zones", t.play, INFO), ("Hideout and town", t.hub, GOLD), ("Away", t.off, LINE_STRONG)].into_iter().filter(|p| p.1 >= 60_000.).collect();
+    let parts: Vec<(&str, f64, Rgba)> = [("Maps", t.map, UP), ("Other Zones", t.play, INFO), ("Hideout and Town", t.hub, GOLD), ("Away", t.off, LINE_STRONG)].into_iter().filter(|p| p.1 >= 60_000.).collect();
     if parts.is_empty() { return None }
     let sum: f64 = parts.iter().map(|p| p.1).sum();
     let part = |ms: f64| js::num(js::round(ms / sum * 100.));
@@ -401,7 +401,7 @@ impl Cols<'_> {
         }
         out.extend(self.more(List::Used, used.len(), ""));
         if f.other != 0. && !self.only {
-            out.push(div().id("other-out").flex().justify_between().py(px(2.)).num(XS).child(div().text_color(DIM).child("Other, not this run's")).child(div().text_color(if f.other > 0. { DOWN } else { UP }).child(format!("{}{}", if f.other > 0. { "−" } else { "+" }, ui.money.text(f.other.abs()))))
+            out.push(div().id("other-out").flex().justify_between().py(px(2.)).num(XS).child(div().text_color(DIM).child("Other, Not This Run's")).child(div().text_color(if f.other > 0. { DOWN } else { UP }).child(format!("{}{}", if f.other > 0. { "−" } else { "+" }, ui.money.text(f.other.abs()))))
                 .tooltip(tip("Not this run's: items held from your last run, collected sales you left out, oversized pre-run listings and small rows.")).into_any_element());
         }
         out
@@ -453,7 +453,7 @@ impl Cols<'_> {
         if listed.is_empty() && held.is_empty() && if self.only { sold.is_empty() } else { x.sold.is_empty() } { out.push(self.empty(if ui.poe2 { "Nothing sold" } else { "Nothing listed" })) }
         let read = run.faustus.as_ref().map(|f| format!("Read {}{}", clock(f.at), if f.more { " · newest 100" } else { "" }));
         let (id, busy) = (run.id.clone(), ui.s.reading_listed || ui.s.stopping.is_some());
-        let again = (run.stopped_at.is_none() && !ui.poe2).then(|| link("run-listings", ACCENT).body(SM).child(if busy { "Reading…" } else { "Read now" }).tooltip(tip("One trade search on your account, plus a fetch per 10 listings")).when(!busy, |d| d.on_click(ui.tells(move || Do::ReadRun(id.clone())))));
+        let again = (run.stopped_at.is_none() && !ui.poe2).then(|| link("run-listings", ACCENT).body(SM).child(if busy { "Reading…" } else { "Read Now" }).tooltip(tip("One trade search on your account, plus a fetch per 10 listings")).when(!busy, |d| d.on_click(ui.tells(move || Do::ReadRun(id.clone())))));
         out.push(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).mt(px(4.)).body(SM).text_color(DIM).children(read).children((x.unpriced > 0).then(|| format!("{} unpriced", x.unpriced))).children(again).into_any_element());
         out
     }
@@ -497,9 +497,9 @@ fn past(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWor
     let unit = if rows.iter().any(|r| r.fights > 0.) { if rows.iter().any(|r| r.maps > 0.) { "run" } else { "fight" } } else { "map" };
     let col = |by: By, label: String, says: &'static str| { let c = Col::new(by.id(), label).title(says); if by == By::New { c } else { c.wide(WIDE[by as usize]).right() } };
     let mut cols = vec![
-        col(By::New, "Run".into(), "Newest first"), col(By::Maps, "Maps".into(), "Most maps and boss fights first"), col(By::Profit, "Profit".into(), "Biggest profit first"), col(By::PerMap, format!("Per {unit}"), "Best per map or fight first"), col(By::PerHour, "Per hour".into(), "Best per hour first"),
+        col(By::New, "Run".into(), "Newest first"), col(By::Maps, "Maps".into(), "Most maps and boss fights first"), col(By::Profit, "Profit".into(), "Biggest profit first"), col(By::PerMap, format!("Per {unit}"), "Best per map or fight first"), col(By::PerHour, "Per Hour".into(), "Best per hour first"),
         col(By::Cost, "Cost".into(), "Cost a map: maps, scarabs and fragments used up, plus costs typed on older runs. Cheapest first").up_first(),
-        col(By::WithoutTop, format!("Per {unit}, no best drop"), "Per map without the run's biggest drop, shown under the number. Currency and plain maps aren't drops. Best first"),
+        col(By::WithoutTop, format!("Per {unit}, No Best Drop"), "Per map without the run's biggest drop, shown under the number. Currency and plain maps aren't drops. Best first"),
     ];
     if !by_name { cols.push(Col::new("acts", "").wide(ACTS).plain()) }
     let head = heads(&cols, Sort { by: sort.id(), down: sort != By::Cost }, ui.does(|v, to: Sort, _, _| if let Some(by) = By::ALL.into_iter().find(|b| b.id() == to.by) { v.runs.sort = by })).px(px(4.));
@@ -508,7 +508,7 @@ fn past(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWor
     let _ = (w, cx);
     let mut foot = format!("In {}. Per hour: {}.", if ui.money.divine.is_some() { "divines" } else { "chaos" }, s.hours.time.left_out());
     if !by_name && s.runs.done.len() > rows.len() { foot += &format!(" · {} without totals", s.runs.done.len() - rows.len()) }
-    div().placed("past-runs").flex().flex_col().flex_none().gap(px(8.)).child(div().flex().items_center().justify_between().child(caps("Past runs")).child(segmented("past-shows", by_name, &[(false, "Each run", None, FG), (true, "By strategy", None, FG)], ui.does(|v, b: bool, _, _| v.runs.by_name = b))))
+    div().placed("past-runs").flex().flex_col().flex_none().gap(px(8.)).child(div().flex().items_center().justify_between().child(caps("Past Runs")).child(segmented("past-shows", by_name, &[(false, "Each Run", None, FG), (true, "By Strategy", None, FG)], ui.does(|v, b: bool, _, _| v.runs.by_name = b))))
         .child(div().flex().flex_col().child(head).children(lines)).child(div().body(SM).text_color(DIM).child(foot)).into_any_element()
 }
 const ACTS: f32 = 38.;

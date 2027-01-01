@@ -29,7 +29,7 @@ pub fn numbers(p: &Value, w: &mut Window, cx: &mut App) -> AnyElement {
     let report = says::report(p);
     // "Copied", for a moment.
     let copied = w.use_keyed_state("report-copied", cx, |_, _| 0u32);
-    let (says, state, text) = (if *copied.read(cx) > 0 { "Copied" } else { "Copy report" }, copied, report.clone());
+    let (says, state, text) = (if *copied.read(cx) > 0 { "Copied" } else { "Copy Report" }, copied, report.clone());
     let copy = chip_button("own.report-copy", false).text_color(GOLD_HI).children(word(|| says)).child(says).on_click(move |_, _, cx| {
         if !woke_ui::copy(text.clone(), cx) { return }
         state.update(cx, |n, cx| {
@@ -49,7 +49,7 @@ pub fn numbers(p: &Value, w: &mut Window, cx: &mut App) -> AnyElement {
     let times = section("Timings", "Milliseconds. \"p95\" is the slowest of the usual cases (95th percentile of the last 50).").child(head("What", &["times", "last", "median", "p95", "max"], 52.))
         .when(timings.is_empty(), |d| d.child(line().text_color(DIM).child("Nothing measured yet")))
         .children(timings.into_iter().map(|t| row(name(&t["name"]), std::iter::once(n(&t["count"]).to_string()).chain(["last", "median", "p95", "max"].map(|k| ms(&t[k]))), 52.)));
-    let load = section("CPU and memory", "Sampled every 15 seconds, summed over the app's processes.\n- **CPU**: percent of the whole processor.\n- **Memory**: private memory.");
+    let load = section("CPU and Memory", "Sampled every 15 seconds, summed over the app's processes.\n- **CPU**: percent of the whole processor.\n- **Memory**: private memory.");
     let samples = each(&p["processes"]);
     let load = match samples.last() {
         None => load.child(div().text_color(DIM).child("No samples yet")),
@@ -65,6 +65,6 @@ pub fn numbers(p: &Value, w: &mut Window, cx: &mut App) -> AnyElement {
         }
     };
     div().relative().flex().flex_col().gap(px(16.)).mt(px(-14.)).w_full().max_w(woke_ui::look::wide(672.)).px(px(8.)).body(MD).text_color(FG).children(word(|| format!("text {report}")))
-        .child(div().flex().items_center().gap(px(8.)).child(div().relative().flex_1().flex().items_center().gap(px(8.)).text_color(DIM).children(word(|| "This session")).child("This session").children(hint("own.report-hint", "Timings from this session.\n- Updates every few seconds while this page is open.\n- To share the numbers, press **Copy report** and paste them."))).child(copy))
+        .child(div().flex().items_center().gap(px(8.)).child(div().relative().flex_1().flex().items_center().gap(px(8.)).text_color(DIM).children(word(|| "This Session")).child("This Session").children(hint("own.report-hint", "Timings from this session.\n- Updates every few seconds while this page is open.\n- To share the numbers, press **Copy Report** and paste them."))).child(copy))
         .child(start).child(times).child(load).into_any_element()
 }

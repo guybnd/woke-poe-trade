@@ -133,9 +133,9 @@ impl Rules {
         self.p.popups.update(cx, |p, cx| p.show("rule-menu", e.position, cx, move |_, _| {
             let act = |f: fn(&mut Rules, f64, &mut Context<Rules>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |this, cx| f(this, id, cx))) };
             menu(&pop, vec![
-                item(if is_on { "Switch off" } else { "Switch on" }, act(|this, id, cx| this.change(id, cx, |r| r.on = !r.on))).sign(if is_on { '\u{f204}' } else { '\u{f205}' }).into(),
-                item("Move up", act(|this, id, cx| this.shift(id, -1, cx))).sign('\u{f062}').into(),
-                item("Move down", act(|this, id, cx| this.shift(id, 1, cx))).sign('\u{f063}').into(),
+                item(if is_on { "Switch Off" } else { "Switch On" }, act(|this, id, cx| this.change(id, cx, |r| r.on = !r.on))).sign(if is_on { '\u{f204}' } else { '\u{f205}' }).into(),
+                item("Move Up", act(|this, id, cx| this.shift(id, -1, cx))).sign('\u{f062}').into(),
+                item("Move Down", act(|this, id, cx| this.shift(id, 1, cx))).sign('\u{f063}').into(),
                 item("Duplicate", act(|this, id, cx| this.copy(id, cx))).sign('\u{f24d}').into(),
                 Entry::Line,
                 item("Remove", act(|this, id, cx| this.remove(id, cx))).sign('\u{f1f8}').ink(DOWN).into(),
@@ -165,8 +165,8 @@ impl Rules {
         }).collect();
         let none = rows.is_empty();
         div().placed("rules").flex_1().min_w_0().h_full().overflow_y_scroll().p(px(8.)).flex().flex_col().gap(px(4.))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).pb(px(4.)).child(div().id("your-rules").label(LG).text_color(FG).child("Your rules").tooltip(tip("The first rule that matches wins"))).child(div().flex_1())
-                .child(ghost("new").child(icon('\u{f067}', XS)).child("New rule").tooltip(tip("Make a rule from any conditions, ahead of everything else")).on_click(cx.listener(|this, _, _, cx| this.add(cx)))))
+            .child(div().flex().flex_none().items_center().gap(px(8.)).pb(px(4.)).child(div().id("your-rules").label(LG).text_color(FG).child("Your Rules").tooltip(tip("The first rule that matches wins"))).child(div().flex_1())
+                .child(ghost("new").child(icon('\u{f067}', XS)).child("New Rule").tooltip(tip("Make a rule from any conditions, ahead of everything else")).on_click(cx.listener(|this, _, _, cx| this.add(cx)))))
             .when(none, |d| d.child(empty("No rules yet")))
             .children(rows)
     }
@@ -265,8 +265,8 @@ impl Rules {
                 .child(slide("on", is_on).tooltip(tip(if is_on { "Switch this rule off" } else { "Switch it on" })).on_click(cx.listener(move |this, _, _, cx| this.change(id, cx, |r| r.on = !is_on))))
                 .child(icon_button("remove", '\u{f1f8}', "Remove this rule").on_click(cx.listener(move |this, _, _, cx| this.remove(id, cx))))
                 .child(info("first", "Goes above every other rule, so it wins for every item it catches.")))
-            .child(heading("When the item is")).children(conditions).child(div().flex().child(more)).child(line.body(XS))
-            .child(heading("Show it like")).child(look).into_any_element()
+            .child(heading("When the Item Is")).children(conditions).child(div().flex().child(more)).child(line.body(XS))
+            .child(heading("Show It Like")).child(look).into_any_element()
     }
 }
 fn base_of(r: &OwnRule) -> Option<Str> { r.conditions.iter().find(|c| c.key == "BaseType")?.values.first().cloned() }

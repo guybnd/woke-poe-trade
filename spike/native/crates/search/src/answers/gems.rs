@@ -43,24 +43,24 @@ fn drop_of(all: &Gems, name: &str) -> Option<(String, Vec<String>)> {
 fn card(all: &Gems, name: &str) -> Option<Card> {
     let from = plain_of(&all.table, name);
     let gem = all.table.get(from.unwrap_or(name))?;
-    let mut rows = vec![Row::new("Needs level").value(gem.l.to_string())];
+    let mut rows = vec![Row::new("Needs Level").value(gem.l.to_string())];
     if let Some(a) = gem.a.as_deref().filter(|a| !a.is_empty()) { rows.push(Row::new("Colour").value(match a { "r" => "Strength (red)", "g" => "Dexterity (green)", "b" => "Intelligence (blue)", "w" => "White", a => a })) }
     let mut parts = vec![Section::rows(rows)];
     let sub;
     if let Some(base) = from {
         parts.push(Section::line(format!("A transfigured {base}. No quest or vendor gives it: use the Divine Font in the Labyrinth on {base}, find one, or buy one.")));
-        sub = "Transfigured gem".into();
+        sub = "Transfigured Gem".into();
     } else {
         let of = |how: &str| { let mut s: Vec<_> = gem.s.iter().filter(|s| s.3 == how).collect(); s.sort_by_key(|s| s.0); s };
         let (given, sold) = (of("q"), of("v"));
         let who = |s: &(u32, String, Option<String>, String, String)| s.2.clone().unwrap_or("null".into());
-        if !given.is_empty() { parts.push(Section::rows(given.iter().map(|s| Row::new(format!("Act {} · {}", s.0, s.1)).value(classes(&s.4))).collect()).label("Quest reward (free)")) }
-        if !sold.is_empty() { parts.push(Section::rows(sold.iter().map(|s| Row::new(format!("Act {} · {}, after {}", s.0, who(s), s.1)).value(classes(&s.4))).collect()).label("Sold by")) }
+        if !given.is_empty() { parts.push(Section::rows(given.iter().map(|s| Row::new(format!("Act {} · {}", s.0, s.1)).value(classes(&s.4))).collect()).label("Quest Reward (Free)")) }
+        if !sold.is_empty() { parts.push(Section::rows(sold.iter().map(|s| Row::new(format!("Act {} · {}, after {}", s.0, who(s), s.1)).value(classes(&s.4))).collect()).label("Sold By")) }
         sub = match (given.first(), sold.first()) {
             (Some(s), _) => format!("Reward, Act {}", s.0),
             (_, Some(s)) => format!("Sold by {}, Act {}", who(s), s.0),
             _ => match drop_of(all, name) {
-                Some((sub, text)) => { parts.push(Section::text(text).label("Where it drops")); sub }
+                Some((sub, text)) => { parts.push(Section::text(text).label("Where It Drops")); sub }
                 None => {
                     parts.push(Section::line(match name.strip_prefix("Vaal ").filter(|n| all.table.contains_key(*n)) {
                         Some(n) => format!("No quest or vendor gives it: corrupt a {n} with a Vaal Orb (it may turn into this), find one, or buy one."),
@@ -71,7 +71,7 @@ fn card(all: &Gems, name: &str) -> Option<Card> {
             },
         };
     }
-    Some(Card::new(format!("gem:{name}"), "Where to get gems", format!("Where to get {name}"), sub, "fas fa-gem").title(name).tip(Tip::of(name).kind("SkillGem")).sections(parts).action(Action::url("poedb", db_page(false, name))))
+    Some(Card::new(format!("gem:{name}"), "Where to Get Gems", format!("Where to Get {name}"), sub, "fas fa-gem").title(name).tip(Tip::of(name).kind("SkillGem")).sections(parts).action(Action::url("poedb", db_page(false, name))))
 }
 pub fn sources(w: &World, typed: &str, _: &Ask) -> Vec<Card> {
     const MOST: usize = 3;
@@ -110,13 +110,13 @@ fn vaal_card(name: &str, cx: &Cx) -> Option<Card> {
     let profit = signed(r.profit, |n| cx.rates.price(n));
     let title = format!("{name} {start}: Vaal it?");
     let outcomes = r.outcomes.iter().map(|o| TableRow { chaos: o.chaos, ..TableRow::new(vec![Cell::sub(&o.label, o.est.clone()), format!("{}%", num(fixed(o.chance * 100., 1))).into()]) }).collect();
-    Some(Card::new(format!("vaal-gem:{name}"), "Vaal it?", &title, format!("{profit}{} on average · {} gain, {} lose", if r.unpriced != 0. { "?" } else { "" }, percent(r.gain), percent(r.lose)), "fas fa-dice").title(&title).tip(Tip::of(name).kind("SkillGem"))
-        .section(Section::rows(vec![Row::new(format!("Clean {start} sells for")).chaos(r.now), Row::new("Average After Vaal Orb").chaos(r.ev), Row::new("Expected profit").value(&profit)]))
+    Some(Card::new(format!("vaal-gem:{name}"), "Vaal It?", &title, format!("{profit}{} on average · {} gain, {} lose", if r.unpriced != 0. { "?" } else { "" }, percent(r.gain), percent(r.lose)), "fas fa-dice").title(&title).tip(Tip::of(name).kind("SkillGem"))
+        .section(Section::rows(vec![Row::new(format!("Clean {start} Sells For")).chaos(r.now), Row::new("Average After Vaal Orb").chaos(r.ev), Row::new("Expected Profit").value(&profit)]))
         .section(Section::table(Table { price_at: Some(2), ..Table::new(&["Outcome", "Chance", "Price"], outcomes) }).label("Outcomes"))
         .sections((r.unpriced != 0.).then(|| Section::line(format!("{} of outcomes have no poe.ninja price and count as 0.", percent(r.unpriced)))))
         .section(Section::line(format!("Assumes a clean {start} gem. A lost level counts as a corrupted level 1.")))
         .section(Section::line("Community odds, 25% each: no change, Vaal form, level ±1, quality ±1 to 10 (max 23). poe.ninja prices."))
-        .action(Action::copy("Copy name", name)))
+        .action(Action::copy("Copy Name", name)))
 }
 
 /// A god's own soul, then those that upgrade it.
@@ -132,12 +132,12 @@ struct Soul { name: String, lines: Vec<String>, map: Option<String> }
 struct Gods { gods: Vec<God>, #[serde(skip)] killed: HashMap<String, Vec<(String, String)>> }
 fn god(g: &God, all: &Gods) -> Card {
     let ups = g.souls.get(1..).unwrap_or_default();
-    let killed = all.killed.get(&g.id).into_iter().flatten().map(|(boss, at)| Row::new("Unlocked by").value(format!("{boss} · {at}"))).collect();
+    let killed = all.killed.get(&g.id).into_iter().flatten().map(|(boss, at)| Row::new("Unlocked By").value(format!("{boss} · {at}"))).collect();
     let rank = if g.major { "Major" } else { "Minor" };
     Card::new(format!("god:{}", g.id), "Pantheon", &g.name, format!("{rank} god · {}", crate::text::count(ups.len(), "upgrade")), if g.major { "fas fa-sun" } else { "fas fa-moon" })
-        .section(Section { rows: killed, ..Section::text(g.souls.first().map(|s| s.lines.clone()).unwrap_or_default()).label(format!("Base power · {rank} god")) })
+        .section(Section { rows: killed, ..Section::text(g.souls.first().map(|s| s.lines.clone()).unwrap_or_default()).label(format!("Base Power · {rank} God")) })
         .sections(ups.iter().enumerate().map(|(i, s)| Section {
-            rows: vec![s.map.as_ref().map_or_else(|| Row::new("Soul from").value("Map not in the game's data").dim(), |m| Row::new("Soul from").value(format!("{m} Map boss")))],
+            rows: vec![s.map.as_ref().map_or_else(|| Row::new("Soul From").value("Map not in the game's data").dim(), |m| Row::new("Soul From").value(format!("{m} Map boss")))],
             ..Section::text(s.lines.clone()).label(format!("Upgrade {} · {}", i + 1, s.name))
         }))
         .sections((!ups.is_empty()).then(|| Section::line("Put a Divine Vessel in the map device and kill the map boss; the filled vessel waits in the device. Give the Captured Soul to Sin or right-click it.")))

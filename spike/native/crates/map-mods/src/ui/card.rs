@@ -41,7 +41,7 @@ impl Body for MapCheckWindow {
     const SETTINGS: bool = false;
     const ALONE: bool = true;
     const FOLDS: bool = true;
-    fn spec(_: bool) -> Spec { Spec { title: "Map check", picture: Some(PICTURE), width: 416., tall: Tall::Fits(0.8), least: (320., 160.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Map Check", picture: Some(PICTURE), width: 416., tall: Tall::Fits(0.8), least: (320., 160.) } }
     fn first(_: bool) -> Value { card_first() }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let Some(s) = self.state() else { return Head::default() };
@@ -51,7 +51,7 @@ impl Body for MapCheckWindow {
     fn row_under(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.state()?;
         Some(div().flex().items_center().justify_between()
-            .child(ghost("to-map-mods").child(icon('\u{f060}', XS)).child("Map mods").on_click(cx.listener(|this, _, _, cx| this.to_window(false, cx))))
+            .child(ghost("to-map-mods").child(icon('\u{f060}', XS)).child("Map Mods").on_click(cx.listener(|this, _, _, cx| this.to_window(false, cx))))
             .child(ghost("close-card").child(icon('\u{f00d}', XS)).child("Close").on_click(cx.listener(|_, _, _, cx| cx.emit(Say::ToGame)))).into_any_element())
     }
     fn shown(&mut self, on: bool, cx: &mut Context<Self>) { self.feature.act(Do::Card(on)); cx.notify() }
@@ -111,8 +111,8 @@ impl MapCheckWindow {
         let wanted: Vec<_> = k.mods.iter().filter(|m| m.rating == Rating::Good).collect();
         let goals = c.goals.as_ref().filter(|_| !k.unidentified).map(|goals| {
             let met = c.met();
-            let edit = div().placed("edit-rewards").flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(ACCENT).whitespace_nowrap().cursor_pointer().reach().hover(|s| s.underline()).child(if goals.is_empty() && wanted.is_empty() { "Set rewards" } else { "Edit rewards" }).child(icon('\u{f054}', px(8.))).on_click(cx.listener(|this, _, _, cx| this.to_window(true, cx)));
-            section().gap(px(4.)).child(div().flex().items_baseline().gap(px(8.)).child(group("Your rewards").flex_1()).when(!goals.is_empty(), |d| d.child(div().num(SM).text_color(if c.all_met() { UP } else { DOWN }).child(format!("{met} of {} met{}", goals.len(), if c.any { " · any one" } else { "" })))))
+            let edit = div().placed("edit-rewards").flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(ACCENT).whitespace_nowrap().cursor_pointer().reach().hover(|s| s.underline()).child(if goals.is_empty() && wanted.is_empty() { "Set Rewards" } else { "Edit Rewards" }).child(icon('\u{f054}', px(8.))).on_click(cx.listener(|this, _, _, cx| this.to_window(true, cx)));
+            section().gap(px(4.)).child(div().flex().items_baseline().gap(px(8.)).child(group("Your Rewards").flex_1()).when(!goals.is_empty(), |d| d.child(div().num(SM).text_color(if c.all_met() { UP } else { DOWN }).child(format!("{met} of {} met{}", goals.len(), if c.any { " · any one" } else { "" })))))
                 .children(goals.iter().map(|g| div().flex().items_baseline().gap(px(10.)).body(SM).child(div().flex_1().child(g.label)).child(div().body(SM).text_color(DIM).child(format!("need {}", num(g.need))))
                     .child(div().flex().items_center().justify_end().gap(px(4.)).num(SM).w(px(88.)).text_color(if g.met() { UP } else { DOWN }).child(format!("+{}%", num(g.value))).child(icon(if g.met() { '\u{f00c}' } else { '\u{f00d}' }, XS)))))
                 .child(div().flex().flex_wrap().items_center().gap(px(4.)).when(goals.is_empty() && wanted.is_empty(), |d| d.child(div().body(SM).text_color(DIM).child("No rewards set")))
@@ -131,8 +131,8 @@ impl MapCheckWindow {
             div().placed(k.key()).flex().flex_1().flex_col().items_center().px(px(6.)).py(px(4.)).rounded(px(2.)).bg(PANEL_2)
                 .child(div().num(LG).semibold().when_some(c.meets(k), |d, met| d.text_color(if met { UP } else { DOWN })).child(k.shown(c.value(k)))).child(div().flex().items_center().gap(px(4.)).body(SM).text_color(DIM).child(number_pic(k).draw(13.)).child(k.word())).tooltip(tip(title))
         })));
-        let met = (!c.mins.is_empty()).then(|| div().flex().flex_none().px(px(PAD)).py(px(4.)).body(SM).child(div().flex_1().text_color(DIM).child("Your minimums")).child(div().num(SM).text_color(if c.met() == c.mins.len() { UP } else { DOWN }).child(format!("{} of {} met", c.met(), c.mins.len()))));
-        let kind = if c.tab == Tab::Tablet { "Tablet mod" } else { "Waystone mod" };
+        let met = (!c.mins.is_empty()).then(|| div().flex().flex_none().px(px(PAD)).py(px(4.)).body(SM).child(div().flex_1().text_color(DIM).child("Your Minimums")).child(div().num(SM).text_color(if c.met() == c.mins.len() { UP } else { DOWN }).child(format!("{} of {} met", c.met(), c.mins.len()))));
+        let kind = if c.tab == Tab::Tablet { "Tablet Mod" } else { "Waystone Mod" };
         let list = c.lines.iter().enumerate().map(|(i, m)| {
             let Some(f) = &m.family else { return lined().child(div().flex_none().w(px(CHIP))).child(words(i, "Mod", &m.text, UNREAD, true, true)) };
             lined().child(self.chip(i, m.rating, f.key(), None, tell)).child(words(i, kind, &m.text, m.rating.title(), m.rating == Rating::Ok, false))

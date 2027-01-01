@@ -177,13 +177,13 @@ impl Odd {
         match notes {
             Notes::Read(Some((q, sections))) => wrap.child(head(q.art.as_deref()).body(LG).child(q.name.clone())).child(self.quest_tip(q)).children(sections.iter().map(section)),
             Notes::Failed => wrap.child(note_box(DOWN, '\u{f06a}', "Couldn't read the quest item notes",
-                vec![button("quest-again").child(icon('\u{f01e}', px(10.))).child("Try again").on_click(cx.listener(|this, _, _, cx| this.load(cx))).into_any_element()])),
+                vec![button("quest-again").child(icon('\u{f01e}', px(10.))).child("Try Again").on_click(cx.listener(|this, _, _, cx| this.load(cx))).into_any_element()])),
             _ => {
                 let none = matches!(notes, Notes::Read(None));
                 let grey = |w: f32| div().h(px(10.)).w(relative(w)).rounded(px(2.)).bg(CHIP_ON);
                 wrap.child(head(None).when(!none, |d| d.child(div().size(px(32.)).flex_none().rounded(px(2.)).bg(CHIP_ON)))
                     .child(div().flex().flex_col().min_w_0().child(div().body(LG).text_color(QUEST).child(name.to_string()))
-                        .child(div().flex().items_center().gap(px(8.)).num(SM).text_color(DIM).child("Quest item").when(none, |d| d.child(small_chip("No notes yet").opacity(0.75))))))
+                        .child(div().flex().items_center().gap(px(8.)).num(SM).text_color(DIM).child("Quest Item").when(none, |d| d.child(small_chip("No notes yet").opacity(0.75))))))
                     .when(!none, |d| d.children([0.78, 0.64, 0.70].map(|w| div().h(look::tall(26.)).flex().items_center().border_b_1().border_color(LINE_SOFT).child(grey(w)))))
             }
         }
@@ -213,7 +213,7 @@ impl Odd {
         let body = match found {
             Found::Loading => div().flex().flex_col().gap(px(6.)).children((0..3).map(|_| div().h(look::tall(20.)).bg(CHIP_ON).rounded(px(2.)))),
             Found::Failed(e) => note_box(DOWN, '\u{f06a}', format!("Trade search failed: {e}"),
-                vec![button("new-again").child(icon('\u{f01e}', px(10.))).child("Try again").on_click(cx.listener(|this, _, _, cx| this.load(cx))).into_any_element()]),
+                vec![button("new-again").child(icon('\u{f01e}', px(10.))).child("Try Again").on_click(cx.listener(|this, _, _, cx| this.load(cx))).into_any_element()]),
             Found::Done { rows, .. } => {
                 let (worth, now) = (self.worth(), self.market.as_ref().map_or(0., |m| m.client.now()));
                 div().flex().flex_col().children(rows.iter().enumerate().map(|(i, l)| {
@@ -228,7 +228,7 @@ impl Odd {
             }
         };
         let link = self.link(item);
-        out.child(body).child(div().flex().child(button("new-open").child(icon('\u{f35d}', px(11.))).child("Open on trade site").on_click(move |_, _, cx| woke_ui::open_link(&link, cx))))
+        out.child(body).child(div().flex().child(button("new-open").child(icon('\u{f35d}', px(11.))).child("Open on Trade Site").on_click(move |_, _, cx| woke_ui::open_link(&link, cx))))
     }
 
     fn bad(&self, unknown: bool, search: Option<&NewItem>, cx: &mut Context<Self>) -> Div {
@@ -241,8 +241,8 @@ impl Odd {
         div().flex().flex_col()
             .child(div().m(px(16.)).px(px(16.)).py(px(8.)).border_1().border_color(c(0xfc8181)).rounded(px(4.)).body(MD).child(div().text_color(c(0xfc8181)).child(name)).child(help))
             .child(div().mx(px(16.)).flex().flex_wrap().gap(px(8.))
-                .children(link.map(|url| button("bad-search").child(icon('\u{f35d}', px(10.))).child("Search on trade").on_click(move |_, _, cx| woke_ui::open_link(&url, cx))))
-                .child(button("bad-copy").child(icon(if self.copied { '\u{f00c}' } else { '\u{f0c5}' }, px(10.))).child(if self.copied { "Copied" } else { "Copy text" }).on_click(cx.listener(|this, _, _, cx| this.copy(cx)))))
+                .children(link.map(|url| button("bad-search").child(icon('\u{f35d}', px(10.))).child("Search on Trade").on_click(move |_, _, cx| woke_ui::open_link(&url, cx))))
+                .child(button("bad-copy").child(icon(if self.copied { '\u{f00c}' } else { '\u{f0c5}' }, px(10.))).child(if self.copied { "Copied" } else { "Copy Text" }).on_click(cx.listener(|this, _, _, cx| this.copy(cx)))))
             .child(div().m(px(16.)).p(px(8.)).bg(WELL).rounded(px(4.)).num(MD).line_height(relative(1.5)).overflow_hidden().flex().flex_col()
                 .children(self.text.trim_end().lines().map(|l| div().min_h(px(19.5)).child(l.trim_end().to_string()))))
     }

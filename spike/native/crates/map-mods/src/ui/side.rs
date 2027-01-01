@@ -42,14 +42,14 @@ impl MapModsWindow {
         let folder = match list { List::Maps => "Maps", List::Heist => "Heist", List::Charts => "Charts", List::Waystones => "Waystones", List::Tablets => "Tablets" };
         self.keep_saving(s, folder);
         let sides: [(bool, &'static str, Option<char>, Rgba); 2] = match list {
-            List::Waystones => [(false, "Waystones to run", None, GOLD_HI), (true, "Waystones to skip", None, GOLD_HI)],
-            _ => [(false, "Maps to run", None, GOLD_HI), (true, "Maps to skip", None, GOLD_HI)],
+            List::Waystones => [(false, "Waystones to Run", None, GOLD_HI), (true, "Waystones to Skip", None, GOLD_HI)],
+            _ => [(false, "Maps to Run", None, GOLD_HI), (true, "Maps to Skip", None, GOLD_HI)],
         };
         let light = { let tell = n.tell.clone(); segmented("highlight", bad, &sides, on(move |to: bool, _: &mut Window, _: &mut App| tell(Do::Bad(list, to)))) };
         let none = if matches!(list, List::Maps | List::Waystones) { "Rate mods or set a minimum" } else { "Rate mods to build a search" };
         let text = self.search_text(s, none);
         let name = if list.poe2() { folder.to_owned() } else { let p = &n.own.set.profile().name; format!("{folder}: {}", if p.is_empty() { "Unnamed" } else { p }) };
-        part(true).child(div().flex().flex_col().items_start().gap(px(5.)).child(group("Stash search")).child(light)).child(text).children(self.problems(s, cx))
+        part(true).child(div().flex().flex_col().items_start().gap(px(5.)).child(group("Stash Search")).child(light)).child(text).children(self.problems(s, cx))
             .child(if self.saving.is_some() { self.save_box(n, w, cx).into_any_element() } else { self.actions(n, list, s, Some(trim), name, folder, cx).into_any_element() })
     }
     /// What doesn't fit, and what can't be found.
@@ -82,7 +82,7 @@ impl MapModsWindow {
         div().flex().flex_wrap().items_center().gap(px(6.))
             .child(small("copy", Some(if self.copied.is_some() { '\u{f00c}' } else { '\u{f0c5}' }), "Copy", off).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.copy(&copy, cx)))))
             .child(small("paste", Some('\u{f002}'), "Paste", off).children(key).tooltip(tip("Paste in stash: type it into the open stash's search box")).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Paste(paste.clone())))))
-            .child(ghost("save").child(icon('\u{f02e}', XS)).child("Save…").tooltip(tip("Keep this search in the Regex library")).when(off, |d| d.opacity(0.45).cursor_default()).when(!off, |d| d.on_click(cx.listener(move |this, _, w, cx| this.start_save(&save, &name, folder, w, cx)))))
+            .child(ghost("save").child(icon('\u{f02e}', XS)).child("Save…").tooltip(tip("Keep this search in the Regex Library")).when(off, |d| d.opacity(0.45).cursor_default()).when(!off, |d| d.on_click(cx.listener(move |this, _, w, cx| this.start_save(&save, &name, folder, w, cx)))))
             .children(trim.map(|trim| div().placed("trim").ml_auto().flex().flex_none().items_center().justify_center().w(px(26.)).h(px(24.)).rounded(px(2.)).border_1().cursor_pointer().reach_row().map(|d| if trim { d.text_color(GOLD_HI).bg(CHIP_ON).border_color(FRAME_HI) } else { d.text_color(DIM).bg(CHIP_GROUND).border_color(CHIP_LINE) })
                 .hover(|s| s.border_color(FRAME_HI)).child(icon('\u{f0c4}', XS)).tooltip(tip(words(trim))).on_click(cx.listener(move |this, _, _, cx| this.set_trim(list, !trim, cx)))))
     }
@@ -133,8 +133,8 @@ impl MapModsWindow {
         let words = match (&x.existing, &over) {
             (Some(e), _) => format!("Already saved as \"{e}\"."),
             (_, Some(o)) => format!("Replaces the search saved as \"{}\". Its notes and hotkey stay.", o.name),
-            _ if !all.is_empty() => format!("Goes into the Regex library under {}. The arrow picks a saved one to overwrite.", x.folder),
-            _ => format!("Goes into the Regex library under {}. Enter saves.", x.folder),
+            _ if !all.is_empty() => format!("Goes into the Regex Library under {}. The arrow picks a saved one to overwrite.", x.folder),
+            _ => format!("Goes into the Regex Library under {}. Enter saves.", x.folder),
         };
         let focused = x.name.read(cx).is_focused(w);
         let open = x.open;
@@ -158,13 +158,13 @@ impl MapModsWindow {
         let any = n.own.options(Mode::Maps).any;
         let set = MINS.iter().filter(|m| n.own.min(**m) > 0.).count();
         let tell = n.tell.clone();
-        let meet = segmented("must-meet", any, &[(false, "Every", None, GOLD_HI), (true, "Any one", None, GOLD_HI)], on(move |to: bool, _: &mut Window, _: &mut App| tell(Do::Any(to))));
+        let meet = segmented("must-meet", any, &[(false, "Every", None, GOLD_HI), (true, "Any One", None, GOLD_HI)], on(move |to: bool, _: &mut Window, _: &mut App| tell(Do::Any(to))));
         // Its words may stand on two lines, but none is broken.
         let head = div().flex().items_center().gap(px(8.)).child(group("Rewards")).child(info("rewards-help", REWARDS)).child(div().flex_1().min_w_0())
-            .child(div().id("must-meet-words").min_w(woke_ui::look::wide(32.)).line_height(px(13.)).body(SM).text_color(DIM).child("Must meet").tooltip(tip(format!("{set} {} set", if set == 1 { "minimum" } else { "minimums" })))).child(meet);
+            .child(div().id("must-meet-words").min_w(woke_ui::look::wide(32.)).line_height(px(13.)).body(SM).text_color(DIM).child("Must Meet").tooltip(tip(format!("{set} {} set", if set == 1 { "minimum" } else { "minimums" })))).child(meet);
         let cols = || div().flex().items_center().gap(px(8.)).px(px(4.));
         let table = div().flex().flex_col()
-            .child(cols().pb(px(3.)).body(XS).text_color(DIM).child(div().flex_1()).child(div().id("must-have").w(px(80.)).child("Map must have").whitespace_nowrap().tooltip(tip("Leave blank for no minimum"))).child(div().w(px(104.)).pl(px(8.)).child("Juice score")))
+            .child(cols().pb(px(3.)).body(XS).text_color(DIM).child(div().flex_1()).child(div().id("must-have").w(px(80.)).child("Map Must Have").whitespace_nowrap().tooltip(tip("Leave blank for no minimum"))).child(div().w(px(104.)).pl(px(8.)).child("Juice Score")))
             .children(MINS.map(|m| {
                 let v = Some(n.own.min(m)).filter(|v| *v > 0.);
                 let weight = if m == Min::Quality { 0. } else { n.own.raw["weights"][m.key()].as_f64().unwrap_or(0.) };
