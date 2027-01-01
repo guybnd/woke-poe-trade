@@ -245,8 +245,12 @@ impl Currency {
                 *at = within(v, 0.01, 1e6).unwrap_or(*at);
             }
         }
-        for i in 1..4 {
-            from[i] = from[i].max(from[i - 1]);
+        // Those with units are put in order at today's rates.
+        let has_units = |k: &str| c["startsIn"][k].as_array().is_some_and(|l| l.len() == 5);
+        if !has_units("all") {
+            for i in 1..4 {
+                from[i] = from[i].max(from[i - 1]);
+            }
         }
         let mut bias = IndexMap::new();
         let mut set = |k: &str, v: Option<f64>| {
@@ -266,7 +270,7 @@ impl Currency {
         let mut rulers = IndexMap::new();
         for (k, r) in fields(&c["rulers"]).filter(|(k, _)| section_id(k)) {
             let r: Option<Vec<f64>> = r.as_array().and_then(|r| r.iter().map(|x| within(x, 0.01, 1e6)).collect());
-            if let Some(Ok(r)) = r.filter(|r| r.is_sorted()).map(<[f64; 5]>::try_from) {
+            if let Some(Ok(r)) = r.filter(|r| r.is_sorted() || has_units(k)).map(<[f64; 5]>::try_from) {
                 rulers.insert(Str::from(k.as_str()), r);
             }
         }
@@ -334,7 +338,8 @@ impl Currency {
         }
         self.rulers.get(key).copied()
     }
-    /// A unit says how its price was set: gone with that price.
+    /// A unit says how its price was set: gone with that price. Kept prices of two units can be out of
+    /// order, as each has the rate of its day; with no unit left nothing puts them in order later.
     pub fn drop_old_units(&mut self) {
         let mut all = std::mem::take(&mut self.starts_in);
         all.retain(|k, l| {
@@ -342,40 +347,25 @@ impl Currency {
             for (i, t) in l.iter_mut().enumerate() {
                 *t = t.filter(|t| now.is_some_and(|n| t.holds(n[i])));
             }
-            l.iter().any(Option::is_some)
+            let any = l.iter().any(Option::is_some);
+            if !any {
+                let mut r = if k == "all" { Some(&mut self.from[..]) } else { self.rulers.get_mut(k).map(|r| &mut r[..]) };
+                for i in 1..r.as_ref().map_or(0, |r| r.len()) {
+                    let r = r.as_mut().unwrap();
+                    r[i] = r[i].max(r[i - 1]);
+                }
+            }
+            any
         });
         self.starts_in = all;
         for e in self.items.values_mut() {
             e.price_in = e.price_in.filter(|t| e.price.is_some_and(|p| t.holds(p)));
         }
     }
-    /// Every price within what can be read back.
-    pub fn readable(&mut self) {
-        let fit = |v: &mut f64, t: Option<&mut Option<Typed>>, hi: f64| {
-            let to = v.clamp(0.01, hi);
-            if to == *v { return }
-            if let Some(t) = t.and_then(Option::as_mut).filter(|t| t.holds(*v)) {
-                (t.n, t.chaos) = (t.n * to / *v, to);
-            }
-            *v = to;
-        };
-        let mut units = std::mem::take(&mut self.starts_in);
-        fit(&mut self.line, units.get_mut("all").map(|u| &mut u[0]), 10.0);
-        for (i, v) in self.from.iter_mut().enumerate() {
-            fit(v, units.get_mut("all").map(|u| &mut u[i + 1]), 1e6);
-        }
-        for (k, r) in &mut self.rulers {
-            for (i, v) in r.iter_mut().enumerate() {
-                fit(v, units.get_mut(k).map(|u| &mut u[i]), 1e6);
-            }
-        }
-        self.starts_in = units;
-        self.drop_old_units();
-    }
-    /// The unit a section's steps are set in, its first one's that isn't chaos.
-    pub fn unit_of(&self, cat: Cat) -> Option<Unit> {
+    /// What a section's starts are set in.
+    pub fn units_of(&self, cat: Cat) -> [Option<Unit>; 5] {
         let key = [cat.as_str(), cat.kind().as_str()].into_iter().find(|k| self.rulers.contains_key(*k)).unwrap_or("all");
-        Some(self.starts_in.get(key)?.iter().flatten().next()?.unit)
+        self.starts_in.get(key).map_or([None; 5], |l| l.map(|t| t.map(|t| t.unit)))
     }
     /// What you set in exalts or divines at what those cost now. Without a rate it stays as it was.
     pub fn at_rates(&self, rates: PerUnit) -> Currency {

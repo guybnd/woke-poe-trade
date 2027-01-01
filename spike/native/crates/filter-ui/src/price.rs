@@ -47,9 +47,12 @@ impl Rates {
     pub fn unit(&self, v: f64, name: Option<&str>) -> crate::edit::In {
         match self.label(v, name) {
             Label::C => None,
-            Label::Ex => self.exalt.map(|e| (Unit::Exalt, e)),
-            Label::Div => self.divine.map(|d| (Unit::Divine, d)),
+            Label::Ex => self.of(Unit::Exalt),
+            Label::Div => self.of(Unit::Divine),
         }
+    }
+    pub fn of(&self, u: Unit) -> crate::edit::In {
+        match u { Unit::Exalt => self.exalt, Unit::Divine => self.divine }.filter(|p| *p > 0.).map(|p| (u, p))
     }
     fn per(&self, l: Label) -> f64 {
         match l {

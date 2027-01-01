@@ -461,11 +461,16 @@ impl Filter {
     pub fn ruler_do(&mut self, scope: Scope, what: Do, cx: &mut Context<Self>) {
         let Some(e) = self.eff() else { return };
         let (level, gold) = (e.level, if self.currency().gold[4] > 0. { e.gold[4] / self.currency().gold[4] } else { 1. });
-        // A price is set among today's; anything else leaves them as they are kept.
-        let mut c = if let Do::Start(..) | Do::Strictness = what { self.currency() } else { &self.cfg.presets.currency }.clone();
-        // Back to the built-in price: that one is in chaos.
-        let unit = match what { Do::Start(i, v) if scope != Scope::Gold && (edit::Ruler::new(&e, scope).built_in[i] - v).abs() > v * 1e-9 => self.rates().unit(v, None), _ => None };
-        if let Some(cx) = self.ctx() { edit::ruler_do(&mut c, &cx, level, gold, scope, what, unit) }
+        let mut c = self.cfg.presets.currency.clone();
+        // Back to the price without your change: in its own unit, so chaos unless you set that one too.
+        let unit = match what {
+            Do::Start(i, v) if scope != Scope::Gold => {
+                let above = edit::above_unit(&self.today, scope, i);
+                if (edit::Ruler::new(&e, scope).built_in[i] - v).abs() > v * 1e-9 { self.rates().unit(v, None) } else { above.and_then(|u| self.rates().of(u)) }
+            }
+            _ => None,
+        };
+        if let Some(cx) = self.ctx() { edit::ruler_do(&mut c, &self.today, &cx, level, gold, scope, what, unit) }
         self.edit_currency(cx, |now| *now = c);
     }
     pub fn set_level(&mut self, level: usize, cx: &mut Context<Self>) {

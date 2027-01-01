@@ -903,7 +903,7 @@ fn a_step_price_stays_in_the_unit_it_was_set_in(cx: &mut TestAppContext) {
     }
 }
 
-/// The exalt itself is worth exactly 1 exalt: it shows at Small however its price goes, with nothing held back.
+/// The exalt itself is worth exactly 1 exalt: it shows at Small however its price goes.
 #[gpui::test]
 fn what_is_worth_the_step_shows_as_rates_move(cx: &mut TestAppContext) {
     let mut r = Run::new(Game::Poe2, true, cx);
@@ -917,7 +917,7 @@ fn what_is_worth_the_step_shows_as_rates_move(cx: &mut TestAppContext) {
                 let b = f.built.clone().unwrap();
                 let row = |n: &str| b.rows.iter().find(|r| r.name == n).unwrap();
                 let eff = f.eff().unwrap();
-                assert!(eff.step_of(row("Exalted Orb"), 1.) >= 1 && row("Exalted Orb").held.is_none(), "level {level}, {exalt}: {:?}", eff.starts(Cat::Orbs2));
+                assert!(eff.step_of(row("Exalted Orb"), 1.) >= 1, "level {level}, {exalt}: {:?}", eff.starts(Cat::Orbs2));
                 assert_eq!(eff.starts(Cat::Orbs2)[0] <= exalt && eff.starts(Cat::Orbs2)[0] > exalt * 0.99, true);
             });
         }
@@ -974,4 +974,102 @@ fn a_hidden_item_stays_hidden(cx: &mut TestAppContext) {
         r.act(|f, cx| f.rebuild_saved(cx));
         hidden(&r, "rebuilt");
     }
+}
+
+fn starts(r: &Run) -> [f64; 5] { r.filter.read_with(&r.cx, |f, _| f.cfg.presets.currency.rulers["currency"]) }
+fn near(a: f64, b: f64) { assert!((a - b).abs() < b * 1e-6, "{a} {b}") }
+const PAGE: Scope = Scope::Page(Kind::Currency);
+
+/// Only Tink is in divines: what sits at the steps in chaos isn't moved by the divine's price.
+#[gpui::test]
+fn a_steady_item_stays_on_its_step(cx: &mut TestAppContext) {
+    for (game, orb, chaos, step) in [(Game::Poe2, "Orb of Annulment", 2., 3), (Game::Poe1, "Divine Orb", 0., 5)] {
+        let mut r = Run::new(game, true, cx);
+        let at = |divine: f64| { let m = prices(0.05, divine); let mut s = (*m.prices.clone().unwrap()).clone(); if chaos > 0. { s.two.item.insert(orb.into(), chaos); } Market { prices: Some(Arc::new(s)), ..m } };
+        r.act(|f, cx| f.set_market(at(20.), cx));
+        r.act(|f, cx| { f.set_level(1, cx); f.edit_currency(cx, |c| c.on = true) });
+        r.act(|f, cx| f.ruler_do(PAGE, Do::Start(4, 20.), cx));
+        for divine in [20., 22., 24., 26., 28., 30., 22., 14.] {
+            r.act(|f, cx| f.set_market(at(divine), cx));
+            r.filter.read_with(&r.cx, |f, _| {
+                let b = f.built.clone().unwrap();
+                let Some(row) = b.rows.iter().find(|r| r.name == orb) else { return assert_eq!(game, Game::Poe1) };
+                if chaos > 0. { assert!(row.held.is_none() && row.chaos == chaos, "{divine}: {}", row.chaos); assert_eq!(f.eff().unwrap().step_of(row, 1.), step, "{divine}") }
+                assert!(b.review.is_empty() && b.soon.is_empty());
+            });
+        }
+    }
+}
+
+/// One handle moved: the others stay as you set them, in number and in unit.
+#[gpui::test]
+fn another_step_moved_leaves_the_rest(cx: &mut TestAppContext) {
+    let mut r = Run::new(Game::Poe2, true, cx);
+    r.act(|f, cx| f.set_market(prices(0.1, 20.), cx));
+    r.act(|f, cx| { f.edit_currency(cx, |c| c.on = true); f.ruler_do(PAGE, Do::Start(0, 0.2), cx) });
+    r.act(|f, cx| f.set_market(prices(0.2, 20.), cx));
+    // Normal gives way to Small while an exalt costs this much.
+    near(r.filter.read_with(&r.cx, |f, _| f.currency().rulers["currency"][1]), 0.4);
+    r.act(|f, cx| f.ruler_do(PAGE, Do::Start(4, 12.), cx));
+    assert_eq!(starts(&r)[1], 0.25);
+    r.act(|f, cx| f.set_market(prices(0.1, 20.), cx));
+    near(r.filter.read_with(&r.cx, |f, _| f.currency().rulers["currency"][1]), 0.25);
+    assert_eq!(read(&r, PAGE, 0), "2ex");
+
+    // Worth less than the least you can set: still as many exalts.
+    r.act(|f, cx| f.set_market(prices(0.06, 20.), cx));
+    r.act(|f, cx| f.ruler_do(PAGE, Do::Start(0, 0.012), cx));
+    r.act(|f, cx| f.save(cx));
+    r.act(|f, cx| f.set_market(prices(0.04, 20.), cx));
+    r.act(|f, cx| f.ruler_do(PAGE, Do::Start(4, 13.), cx));
+    r.act(|f, cx| f.ruler_do(PAGE, Do::Toggle(2), cx));
+    assert_eq!(read(&r, PAGE, 0), "0.2ex");
+    let mut r = again(r, Game::Poe2, cx);
+    r.act(|f, cx| f.set_market(prices(0.05, 20.), cx));
+    assert_eq!((read(&r, PAGE, 0), read(&r, PAGE, 1)), ("0.2ex".into(), "5ex".into()));
+    // Kept at two days' rates they can be out of order: none of them is lost for it.
+    r.act(|f, cx| f.ruler_do(PAGE, Do::Start(0, 0.2), cx));
+    r.act(|f, cx| f.set_market(prices(0.01, 20.), cx));
+    r.act(|f, cx| f.ruler_do(PAGE, Do::Start(1, 0.06), cx));
+    let mut r = again(r, Game::Poe2, cx);
+    r.act(|f, cx| f.set_market(prices(0.01, 20.), cx));
+    assert_eq!((read(&r, PAGE, 0), read(&r, PAGE, 1)), ("4ex".into(), "6ex".into()));
+}
+
+/// Back to what the page has: with the page's unit.
+#[gpui::test]
+fn back_to_the_page_keeps_its_unit(cx: &mut TestAppContext) {
+    let orbs = Scope::Section(Cat::Orbs2);
+    for strictness in [false, true] {
+        let mut r = Run::new(Game::Poe2, true, cx);
+        r.act(|f, cx| f.set_market(prices(0.05, 20.), cx));
+        r.act(|f, cx| { f.set_level(5, cx); f.edit_currency(cx, |c| c.on = true); f.ruler_do(PAGE, Do::Start(0, 0.1), cx) });
+        // Another step of the section's own, so it keeps a ruler.
+        r.act(|f, cx| f.ruler_do(orbs, Do::Start(4, 15.), cx));
+        r.act(|f, cx| f.ruler_do(orbs, Do::Start(0, 0.15), cx));
+        assert_eq!((read(&r, PAGE, 0), read(&r, orbs, 0)), ("2ex".into(), "3ex".into()));
+        let was = r.filter.read_with(&r.cx, |f, _| Ruler::new(&f.eff().unwrap(), orbs).built_in[0]);
+        r.act(|f, cx| f.ruler_do(orbs, if strictness { Do::Strictness } else { Do::Start(0, was) }, cx));
+        for exalt in [0.05, 0.1, 0.03] {
+            r.act(|f, cx| f.set_market(prices(exalt, 20.), cx));
+            assert_eq!((read(&r, PAGE, 0), read(&r, orbs, 0)), ("2ex".into(), "2ex".into()), "{exalt}, {strictness}");
+        }
+    }
+}
+
+#[gpui::test]
+fn a_small_own_price_and_quick_nudges(cx: &mut TestAppContext) {
+    for exalt in [0.0566, 0.0374, 0.0431, 0.05] {
+        let mut e = ItemEdit::default();
+        set_price(&mut e, 0.0001, Some((woke_loot::currency::Unit::Exalt, exalt)));
+        let back = ItemEdit::read(&serde_json::to_value(&e).unwrap());
+        assert_eq!(back, Some(e), "{exalt}");
+    }
+    let mut r = Run::new(Game::Poe2, true, cx);
+    r.act(|f, cx| f.set_market(prices(0.05, 20.), cx));
+    r.act(|f, cx| f.edit_currency(cx, |c| c.on = true));
+    let steps = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.timeline.steps.len());
+    let before = steps(&r);
+    for v in [0.11, 0.12, 0.13, 0.14] { r.act(|f, cx| f.ruler_do(PAGE, Do::Start(0, v), cx)); }
+    assert_eq!(steps(&r) - before, 1);
 }

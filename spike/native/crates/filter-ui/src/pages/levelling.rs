@@ -75,7 +75,7 @@ const TYPES: [(Archetype, &str, &str); 5] = [(Archetype::Auto, "Auto (PoB)", "")
 /// Changes the Loot settings with the game's tables at hand.
 fn put(p: &PageCx, cx: &mut App, f: impl FnOnce(&Ctx, &mut Currency)) {
     p.filter.update(cx, |x, cx| {
-        let mut now = x.currency().clone();
+        let mut now = x.cfg.presets.currency.clone();
         let Some(c) = x.ctx() else { return };
         f(&c, &mut now);
         x.edit_currency(cx, |c| *c = now);

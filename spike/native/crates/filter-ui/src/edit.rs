@@ -289,52 +289,64 @@ impl Ruler {
 /// The unit a price is read in, and what one costs in chaos; None for chaos.
 pub type In = Option<(Unit, f64)>;
 /// What is kept for a price read in exalts or divines: as many of them, whatever they cost later.
-pub fn typed(chaos: f64, unit: In) -> (f64, Option<Typed>) {
-    let Some((unit, per)) = unit else { return (js::precision(chaos, 3), None) };
+pub fn typed(chaos: f64, unit: In, lo: f64, hi: f64) -> (f64, Option<Typed>) {
+    let Some((unit, per)) = unit else { return (js::precision(chaos, 3).clamp(lo, hi), None) };
     let n = js::precision(chaos / per, 9);
-    (n * per, Some(Typed { unit, n, chaos: n * per }))
+    let v = (n * per).clamp(lo, hi);
+    (v, Some(Typed { unit, n: if v == n * per { n } else { v / per }, chaos: v }))
 }
 /// Your own price for an item.
 pub fn set_price(e: &mut ItemEdit, chaos: f64, unit: In) {
-    let (v, t) = typed(chaos, unit);
-    (e.price, e.price_in) = if t.is_some() { (Some(v), t) } else { (Some(chaos), None) };
+    (e.price, e.price_in) = match typed(chaos, unit, 0.0001, 1e7) { (v, Some(t)) => (Some(v), Some(t)), _ => (Some(chaos), None) };
 }
-/// A handle let go at `shown` (a price after Strictness): kept as before it.
-pub fn set_start(c: &mut Currency, cx: &Ctx, level: usize, gold_mult: f64, scope: Scope, i: usize, shown: f64, unit: In) {
-    match scope {
-        Scope::Gold => {
-            let i = if i == 0 && c.gold_small.is_none() && level as f64 >= cx.tuning.gold_small_off_from { 1 } else { i };
-            c.gold[i] = js::round(shown / gold_mult).max(1.);
-            in_order(&mut c.gold, i);
-        }
-        Scope::All => {
-            let (n, t) = typed(shown / if i == 0 { slot_mult(cx, level) } else { 1. }, unit);
-            let mut units = c.starts_in.get("all").copied().unwrap_or_default();
-            units[i] = t;
-            if i == 0 { c.line = n } else {
-                let was = c.from;
-                c.from[i - 1] = n;
-                in_order(&mut c.from, i - 1);
-                for j in (0..4).filter(|j| c.from[*j] != was[*j]) { units[j + 1] = t }
-            }
-            c.starts_in.insert("all".into(), units);
-        }
-        Scope::Page(_) | Scope::Section(_) => {
-            let (was, mut units) = (own_starts(c, scope), own_units(c, scope));
-            let mut r = was;
-            let div = match i {
-                0 if cx.game == Game::Poe2 && kind_of_key(scope.key()) == Kind::Currency => poe2::CURRENCY_STRICT[level],
-                0 => slot_mult(cx, level),
-                _ => 1.,
-            };
-            (r[i], units[i]) = typed(shown / div, unit);
-            in_order(&mut r, i);
-            for j in (0..5).filter(|j| *j != i && r[*j] != was[*j]) { units[j] = units[i] }
-            c.starts_in.insert(scope.key().into(), units);
-            set_ruler(c, scope.key(), Some(r));
-        }
+/// A handle let go at `shown` (a price after Strictness): kept as before it. `today`: `c` at today's
+/// rates, which says what it pushes along. What it doesn't touch stays as it was kept.
+#[allow(clippy::too_many_arguments)]
+pub fn set_start(c: &mut Currency, today: &Currency, cx: &Ctx, level: usize, gold_mult: f64, scope: Scope, i: usize, shown: f64, unit: In) {
+    if scope == Scope::Gold {
+        let i = if i == 0 && c.gold_small.is_none() && level as f64 >= cx.tuning.gold_small_off_from { 1 } else { i };
+        c.gold[i] = js::round(shown / gold_mult).max(1.);
+        return in_order(&mut c.gold, i);
     }
-    c.readable();
+    let all = scope == Scope::All;
+    let mult = match i {
+        0 if cx.game == Game::Poe2 && !all && kind_of_key(scope.key()) == Kind::Currency => poe2::CURRENCY_STRICT[level],
+        0 => slot_mult(cx, level),
+        _ => 1.,
+    };
+    // Back to the price it has without your change here: with that one's unit.
+    let above = above(c, scope).1[i];
+    let back = above.zip(unit).filter(|(t, (u, per))| t.unit == *u && (t.n * per * mult - shown).abs() < shown * 1e-6).map(|(t, _)| (t.chaos, Some(t)));
+    let (at, t) = back.unwrap_or_else(|| typed(shown / mult, unit, 0.01, if all && i == 0 { 10. } else { 1e6 }));
+    let starts = |c: &Currency| if all { raw(c.line, c.from, None, 1.) } else { own_starts(c, scope) };
+    let was = starts(today);
+    let (mut next, mut kept, mut units) = (was, starts(c), own_units(c, scope));
+    // All Loot's line goes its own way.
+    let from = usize::from(all && i > 0);
+    if !(all && i == 0) {
+        next[i] = shown / mult;
+        in_order(&mut next[from..], i - from);
+    }
+    for j in 0..5 {
+        if j == i || next[j] != was[j] { (kept[j], units[j]) = (at, t) }
+    }
+    c.starts_in.insert(scope.key().into(), units);
+    if all {
+        c.line = kept[0];
+        c.from = [kept[1], kept[2], kept[3], kept[4]];
+        c.drop_old_units();
+    } else {
+        set_ruler(c, scope.key(), Some(kept));
+    }
+}
+/// The unit a start has without a ruler of its own.
+pub fn above_unit(c: &Currency, scope: Scope, i: usize) -> Option<Unit> { above(c, scope).1[i].map(|t| t.unit) }
+/// A scope's starts and their units without a ruler of its own.
+fn above(c: &Currency, scope: Scope) -> ([f64; 5], [Option<Typed>; 5]) {
+    if scope == Scope::All { return (Default::default(), Default::default()) }
+    let mut c = c.clone();
+    set_ruler(&mut c, scope.key(), None);
+    (own_starts(&c, scope), own_units(&c, scope))
 }
 /// The units of `own_starts`.
 fn own_units(c: &Currency, scope: Scope) -> [Option<Typed>; 5] {
@@ -346,6 +358,7 @@ fn own_units(c: &Currency, scope: Scope) -> [Option<Typed>; 5] {
     };
     let k = bias_mult(c, scope);
     let units = if c.rulers.contains_key(key) { at(key) } else { at("all").map(|t| t.map(|t| Typed { n: t.n * k, chaos: t.chaos * k, ..t })) };
+    if scope == Scope::All { return units }
     let own = raw(c.line, c.from, ruler_of(&c.rulers, scope), k);
     std::array::from_fn(|i| if own[i] < own[0] { units[0] } else { units[i] })
 }
@@ -368,6 +381,10 @@ pub fn back_to_strictness(c: &mut Currency, game: Game, scope: Scope) {
     let plain = held(raw(line, c.from, above, bias_mult(c, scope)));
     let next = [plain[0], r[1].max(plain[0]), r[2].max(plain[0]), r[3].max(plain[0]), r[4].max(plain[0])];
     let same = next.iter().zip(plain).all(|(a, b)| (a - b).abs() < 1e-9);
+    // The line is the page's again, with its unit; so is a step it holds up.
+    let line = if above.is_some() { self::above(c, scope).1[0] } else { None };
+    let own = c.starts_in.get(scope.key()).copied().unwrap_or_default();
+    c.starts_in.insert(scope.key().into(), std::array::from_fn(|i| if i == 0 || r[i] < plain[0] { line } else { own[i] }));
     set_ruler(c, scope.key(), (!same).then_some(next));
 }
 
@@ -387,9 +404,10 @@ pub enum Do {
     FaintUntil(f64),
 }
 /// `level`: the Strictness shown; `gold_mult`: what it does to Gold's sizes; `unit`: what a start is read in.
-pub fn ruler_do(c: &mut Currency, cx: &Ctx, level: usize, gold_mult: f64, scope: Scope, what: Do, unit: In) {
+#[allow(clippy::too_many_arguments)]
+pub fn ruler_do(c: &mut Currency, today: &Currency, cx: &Ctx, level: usize, gold_mult: f64, scope: Scope, what: Do, unit: In) {
     match what {
-        Do::Start(i, v) => set_start(c, cx, level, gold_mult, scope, i, v, unit),
+        Do::Start(i, v) => set_start(c, today, cx, level, gold_mult, scope, i, v, unit),
         Do::Toggle(s) => toggle_step(c, scope, s),
         Do::Strictness => back_to_strictness(c, cx.game, scope),
         Do::GoldSmall(on) => c.gold_small = on.then_some(true),
