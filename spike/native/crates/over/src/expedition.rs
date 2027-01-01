@@ -219,7 +219,7 @@ fn boss(f: &'static Fight, title: &Place, mods: Option<&Place>, rumour: Option<&
             .child(tips.words(div().flex_none().num(LG).text_color(DIM).child(chance.text(f.about)), ("over-chance", i), f.drop_basis(name)))
             .child(price(rates, *chaos, LG, true).min_w(px(58.)).justify_end())
     });
-    div().absolute().left(px(left)).top(px(top)).w(px(width)).flex().flex_col().px(px(10.)).py(px(6.)).rounded(px(2.)).bg(PANEL).border_1().border_color(LINE_STRONG).shadow(panel_shadow()).body(LG)
+    div().absolute().left(px(left)).top(px(top)).w(px(width)).flex().flex_col().px(px(10.)).py(px(6.)).rounded(px(2.)).bg(PANEL).border_1().border_color(LINE_STRONG).shadow(panel_shadow()).text_color(FG).body(LG)
         .child(div().flex().items_center().justify_between().gap(px(10.)).pb(px(4.)).child(div().min_w_0().truncate().body(XL).text_color(GOLD).child(f.name.as_str())).children(rumour.map(|r| tier(&r.rating, false, false, tips, 0))))
         .children(rows).child(places.note()).into_any_element()
 }
