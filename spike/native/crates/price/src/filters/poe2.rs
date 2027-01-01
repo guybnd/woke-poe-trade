@@ -290,6 +290,12 @@ fn untick_spirit_mods(stats: &mut [FilterOrGroup]) {
     if spirit != Some(true) {
         return;
     }
+    // Asked for as the fractured mod, it's not the total that counts.
+    let is_mod = |r: &StatFilter| SPIRIT.flat.contains(&r.stat_ref.as_str()) || SPIRIT.incr.contains(&r.stat_ref.as_str());
+    if stats.iter().any(|s| matches!(s, FilterOrGroup::Row(r) if r.frac_lead && !r.disabled && is_mod(r))) {
+        for stat in stats { if let FilterOrGroup::Row(row) = stat && is_spirit(row) { row.disabled = true } }
+        return;
+    }
     for stat in stats {
         if let FilterOrGroup::Row(row) = stat
             && (SPIRIT.flat.contains(&row.stat_ref.as_str()) || SPIRIT.incr.contains(&row.stat_ref.as_str()))

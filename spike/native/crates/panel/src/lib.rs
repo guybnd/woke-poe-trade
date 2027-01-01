@@ -70,6 +70,7 @@ mod tooltip;
 mod tooltip_add;
 mod tooltip_bar;
 mod tooltip_box;
+mod tooltip_divine;
 mod tooltip_gem;
 mod tooltip_item;
 mod tooltip_line;
@@ -256,6 +257,8 @@ pub struct Panel {
     /// The site said so, though no listing came with a travel pass.
     signed_in_anyway: bool,
     door_clock: Option<Task<()>>,
+    /// How often this check was brought back.
+    opened: u32,
     pub frame: Frame,
     shelf: Option<docs::Shelf>,
     log: check_log::CheckLog,
@@ -301,7 +304,7 @@ impl Panel {
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(), typed: None,
             drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), who_at: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: maps::Maps::opened(plain), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), tooltip: Default::default(), no_trade: vec![],
-            web: Web::default(), signed_in_anyway: false, door_clock: None,
+            web: Web::default(), signed_in_anyway: false, door_clock: None, opened: 0,
         };
         panel.seller = panel.kit.player().seller;
         panel.ceilings = panel.start_ceilings();

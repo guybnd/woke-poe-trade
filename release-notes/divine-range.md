@@ -1,0 +1,1 @@
+- Price check: a weapon's DPS and an armour's armour, evasion, energy shield and ward say how good their rolls are, from 0% for the worst to 100% for a perfect roll. Hover the percentage for the range, what each mod would add as a high roll, and how high 30% quality takes it. Weapon lines now say their DPS in place of the damage, and a line that adds up two mods shows its range.
