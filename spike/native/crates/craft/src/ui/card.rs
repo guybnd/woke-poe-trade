@@ -153,9 +153,9 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
     let alone = fate.is_some_and(|f| f.chance.is_none() && b.fates.iter().filter(|x| x.fate == f.fate).count() == 1 && b.item.mods.len() > 1);
     let middle = div().flex().flex_col().flex_1().min_w_0().text_center().children(texts);
     let gives = m.lines.iter().map(|t| no_range(with_range(t))).collect::<Vec<_>>().join("\n");
-    let row = says(div().placed(("mod", n)), if gone || marked.is_some() || m.unrevealed { "" } else { &gives }, u.poe2, None).group("mod").relative().flex().mx(px(-5.)).px(px(5.)).items_center().gap(px(4.)).rounded(px(2.)).label(MD).text_color(words)
+    let row = says(div().placed(("mod", n)), if gone || marked.is_some() || m.unrevealed { "" } else { &gives }, u.poe2, None).group("mod").relative().flex().w_full().items_center().gap(px(4.)).rounded(px(2.)).label(MD).text_color(words)
         .when(m.fractured || marked.is_some(), |d| d.border_l_3().border_color(if marked.is_some() { MARK } else { MOD_FRACTURED }).bg(dim(if marked.is_some() { MARK } else { MOD_FRACTURED }, 0.11)))
-        .when_some(fate.filter(|f| f.fate != Fate::Stays), |d, f| d.bg(dim(fate_ink(f).1, 0.13 + if alone { 0.13 } else { 0. })).when(alone, |d| d.shadow(vec![shadow(0., 0., 0., 1., dim(fate_ink(f).1, 0.55), true)])))
+        .when_some(fate.filter(|f| f.fate != Fate::Stays), |d, f| d.child(div().absolute().top_0().bottom_0().left(px(-5.)).right(px(-5.)).rounded(px(2.)).bg(dim(fate_ink(f).1, 0.13 + if alone { 0.13 } else { 0. })).when(alone, |d| d.shadow(vec![shadow(0., 0., 0., 1., dim(fate_ink(f).1, 0.55), true)]))))
         .when(glows, |d| d.bg(ca(0xffd278, 0.1)).shadow(vec![shadow(0., 0., 0., 1., ca(0xffe2a0, 0.55), true)]));
     // Over what stands there: nothing moves when it comes.
     let over = fate.map(|f| div().absolute().right_0().top_0().bottom_0().flex().items_center().child(fate_chip(f)));
