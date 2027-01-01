@@ -20,16 +20,37 @@ pub enum Fate {
     /** A click puts the Forgemark on it. */ Takes(Mark),
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Fated { pub at: usize, pub fate: Fate, /** None: for sure. */ pub chance: Option<f64>, /** Its modifier level, where that is why. */ pub level: Option<i32> }
+pub struct Fated { pub at: usize, pub fate: Fate, /** None: for sure. */ pub chance: Option<f64> }
 
 /// A modifier's level, as an Omen of Whittling goes by. An unrevealed one counts as 1 (PoE 2 wiki, 0.5; open for 1.0).
 pub fn mod_level(m: &crate::item::ItemMod) -> Option<i32> { if m.unrevealed { Some(1) } else { m.data.as_ref().map(|d| d.level) } }
+
+/// All the item shows of a press.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Shows { pub fates: Vec<Fated>, pub adding: Sides<Lands>, /** With an Omen of Whittling on: the level of each it could come to. */ pub levels: Vec<(usize, i32)> }
+pub fn shows(item: &CraftItem, pool: &ModPool, special: Option<&SpecialData>, o: &Outcome) -> Shows {
+    if !crate::bench::usable(item, &o.action, o) { return Shows::default() }
+    let side = o.omens.iter().find_map(|x| x.side);
+    let levels = if !o.omens.iter().any(|x| x.lowest) { vec![] } else {
+        item.mods.iter().enumerate().filter(|(_, m)| !m.fractured && side.is_none_or(|g| g == m.side)).filter_map(|(at, m)| Some((at, mod_level(m)?))).collect()
+    };
+    Shows { fates: fates(item, pool, special, o), adding: lands(item, o), levels }
+}
+/// The same with one more omen on, as a click on it would have it. None when it is on already, or not for this.
+pub fn with_omen(b: &crate::bench::Bench, name: &str) -> Option<Shows> {
+    if !b.omens.iter().any(|(o, on)| o.name == name && !on) { return None }
+    let (pick, all) = (b.pick.as_ref()?, crate::actions::omens(b.item.game));
+    let on: Vec<String> = b.omens.iter().filter(|o| o.1).map(|o| o.0.name.to_owned()).collect();
+    let on = crate::rail::toggled(&on, name, all);
+    let pick = crate::bench::Pick { omens: all.iter().filter(|o| on.iter().any(|n| n == o.name)).cloned().collect(), ..pick.clone() };
+    Some(shows(&b.item, &b.pool, None, &crate::bench::outcome_of(&b.item, &b.pool, &pick)))
+}
 
 pub fn fates(item: &CraftItem, pool: &ModPool, special: Option<&SpecialData>, o: &Outcome) -> Vec<Fated> {
     if !o.ok() { return vec![] }
     let a = &o.action;
     let sure = |p: f64| (p < 1. - 1e-9).then_some(p);
-    let all = |fate, list: &[(usize, f64)]| list.iter().map(|&(at, p)| Fated { at, fate, chance: sure(p), level: None }).collect::<Vec<_>>();
+    let all = |fate, list: &[(usize, f64)]| list.iter().map(|&(at, p)| Fated { at, fate, chance: sure(p) }).collect::<Vec<_>>();
     let one_of = |list: Vec<usize>| { let p = 1. / list.len() as f64; list.into_iter().map(|i| (i, p)).collect::<Vec<_>>() };
     let to_all = |list: Vec<usize>| list.into_iter().map(|i| (i, 1.)).collect::<Vec<_>>();
     let mut out = match a.op {
@@ -56,10 +77,9 @@ pub fn fates(item: &CraftItem, pool: &ModPool, special: Option<&SpecialData>, o:
         Op::Forgemark => all(Fate::Takes(a.mark.unwrap_or(Mark::Forge)), &to_all(markable(item, a))),
         _ => vec![],
     };
-    if o.omens.iter().any(|x| x.lowest) { for f in &mut out { f.level = mod_level(&item.mods[f.at]) } }
     // A fractured one says so itself.
     if matches!(a.op, Op::Remove | Op::Swap | Op::Clear | Op::Reroll | Op::Values | Op::Flux) && does(&o.omens) != Some(Does::Implicits) {
-        out.extend(kept(item).iter().enumerate().filter(|(i, k)| **k && !item.mods[*i].fractured).map(|(at, _)| Fated { at, fate: Fate::Stays, chance: None, level: None }));
+        out.extend(kept(item).iter().enumerate().filter(|(i, k)| **k && !item.mods[*i].fractured).map(|(at, _)| Fated { at, fate: Fate::Stays, chance: None }));
     }
     out
 }

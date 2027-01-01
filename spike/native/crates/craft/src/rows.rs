@@ -3,7 +3,7 @@
 //! blocked and each tier's chance for the picked currency.
 use crate::Str;
 use crate::actions::{Action, Group, Op, essence_action};
-use crate::engine::{Outcome, essence_outcome, free, homogenises, lines_of, outcome, rarity_for};
+use crate::engine::{Outcome, essence_outcome, free, lines_of, outcome, rarity_for};
 use crate::item::{CraftItem, ItemMod, Rarity};
 use crate::metamods::{blocked_by, blocks_on, is_block, types_text};
 use crate::pool::{CraftMod, Essence, Gen, ModPool, parts, same};
@@ -92,8 +92,6 @@ pub fn range_text<'a>(mods: impl Iterator<Item = &'a CraftMod> + Clone) -> Strin
 /// Every mod of one side, grouped and explained. `held`: the picked currency's outcome.
 pub fn mod_rows(item: &CraftItem, pool: &ModPool, side: Gen, held: Option<&Outcome>) -> Vec<ModRow> {
     let action = held.map(|o| &o.action);
-    // What a Homogenising omen matches, while one is on.
-    let alike = held.filter(|o| o.ok() && homogenises(&o.omens) && !pool.counts.empty()).map(|_| pool.counts.on(&item.mods));
     let desecrates = action.is_some_and(|a| a.op == Op::Desecrate);
     let held = held.filter(|o| o.has_chances());
     // What "could it roll at all" means: a plain add, any level.
@@ -137,8 +135,6 @@ pub fn mod_rows(item: &CraftItem, pool: &ModPool, side: Gen, held: Option<&Outco
         } else if min > 0 && fits && fit().all(|m| m.level < min) && (can() || (desecrates && full)) {
             // Rolls here, just not with this grade of orb.
             blocked(&mut row, Lock::Grade, format!("Below level {min}"), format!("Every tier that fits item level {} is under this {}'s level {min}: a lower grade can roll it", item.level, if desecrates { "bone" } else { "orb" }));
-        } else if can() && alike.is_some_and(|on| !mods().any(|m| pool.counts.share(m, on))) {
-            blocked(&mut row, Lock::Other, "No shared type".into(), "Shares no type with a modifier on the item: the omen keeps it out".into());
         } else if row.chance.is_some_and(|p| p > 0.) || can() {
             // Which tiers this press can give.
             row.badge = span(fit().filter(|m| m.level >= min).map(|m| m.tier));
