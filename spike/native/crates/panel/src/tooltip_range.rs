@@ -6,7 +6,7 @@ use super::item_tip::text::{Face, LINE_FACE, Rich, Span, brighter, lay, span};
 use super::motion::Fill;
 use super::numbers::{End2, Num};
 use super::tooltip::{Grab, LineId, Marked as _, Pop};
-use super::tooltip_line::{LINE, TipRow, num_width};
+use super::tooltip_line::{TipRow, num_width};
 use super::{Drag, Panel, PanelEvent};
 use gpui::{AnyElement, AnyView, Bounds, ContentMask, Context, MouseButton, MouseDownEvent, Moving, PathBuilder, Pixels, Rgba, Window, anchored, canvas, deferred, div, point, prelude::*, px, relative, size};
 use std::cell::Cell;
@@ -50,13 +50,13 @@ pub(crate) fn box_width(rows: &[&TipRow], w: &Window) -> f32 {
 }
 
 /// The words between `left` and `right`, in the item's middle where they fit there.
-fn seat(words: &[Span], more: f32, left: f32, right: f32, wide: f32, w: &Window) -> (Rc<Rich>, f32) {
+fn seat(words: &[Span], more: f32, left: f32, right: f32, wide: f32, high: f32, w: &Window) -> (Rc<Rich>, f32) {
     let sized = |size: f32, most: f32| {
-        let lead = LINE * gpui::text_scale() / size;
-        let spans: Vec<Span> = words.iter().map(|s| { let size = s.face.size * size / LINE_FACE.size; Span { face: Face { size, lead: LINE * gpui::text_scale() / size, ..s.face }, ..s.clone() } }).collect();
+        let lead = high * gpui::text_scale() / size;
+        let spans: Vec<Span> = words.iter().map(|s| { let size = s.face.size * size / LINE_FACE.size; Span { face: Face { size, lead: high * gpui::text_scale() / size, ..s.face }, ..s.clone() } }).collect();
         lay(&spans, Face { size, lead, ..LINE_FACE }, most, false, w)
     };
-    let one = LINE * gpui::text_scale() * 1.5;
+    let one = high * gpui::text_scale() * 1.5;
     let room = (right - left - more).max(100.);
     let text = [15., 14.5, 14., 13.5, 13.].into_iter().map(|s| sized(s, room)).find(|t| t.h < one).unwrap_or_else(|| {
         let whole = [15., 14., 13.].into_iter().map(|s| (s, sized(s, room))).find(|t| t.1.h < 2. * one || t.0 == 13.).unwrap();
@@ -131,7 +131,7 @@ impl Panel {
     }
 
     pub(crate) fn drawn_line(&mut self, mut row: TipRow, wide: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let id = row.id;
+        let (id, line_high) = (row.id, self.line_high());
         let bw = self.tooltip.box_wide;
         let pointed = matches!((id, self.tooltip.hover), (Some(LineId::Row(a)), Some(b)) if a == b);
         let held = match self.drag { Some(Drag::Along { id: d, end, moved: true, .. }) if Some(d) == id => Some(end), _ => None };
@@ -156,16 +156,17 @@ impl Panel {
         let side = if row.nums.is_some() { EDGE + bw + 6. } else { 8. };
         let tags = std::mem::take(&mut row.tags);
         let left = side + tags.iter().map(|t| t.0 + 5.).sum::<f32>();
-        let right = wide - side;
+        let tier = row.tier.take();
+        let right = wide - side - tier.as_ref().map_or(0., |t| t.0 + 5.);
         let more = row.after.as_ref().map_or(0., |a| a.0);
         let glow = (row.on && !row.not && !row.head).then(|| {
             let ink = if row.any { ca(0x3f8f88, 0.05) } else { ca(0xffc85a, 0.035) };
             let words: Vec<Span> = row.words.iter().map(|s| Span { color: ink.into(), under: None, say: None, ..s.clone() }).collect();
             for s in &mut row.words { s.color = if s.color == gpui::Hsla::from(RANGE_INK) { c(0xa89c82).into() } else { brighter(s.color) } }
-            seat(&words, more, left, right, wide, window).0
+            seat(&words, more, left, right, wide, line_high, window).0
         });
-        let (text, x) = seat(&row.words, more, left, right, wide, window);
-        let words_high = text.h.max(LINE);
+        let (text, x) = seat(&row.words, more, left, right, wide, line_high, window);
+        let words_high = text.h.max(line_high);
         let own_row = bar.is_some();
         let high = words_high + if own_row { RAIL } else { 0. };
 
@@ -197,9 +198,9 @@ impl Panel {
         // What its words say on hover is the tiers too.
         let words = if all.is_some() { words } else { self.says(words, &row) };
         let mut at = side;
-        let tags = tags.into_iter().map(|(w, tag)| { let left = at; at += w + 5.; div().absolute().left(px(left)).top(px((words_high - LINE) / 2.)).h(px(LINE)).flex().items_center().child(tag) }).collect::<Vec<_>>();
+        let tags = tags.into_iter().map(|(w, tag)| { let left = at; at += w + 5.; div().absolute().left(px(left)).top(px((words_high - line_high) / 2.)).h(px(line_high)).flex().items_center().child(tag) }).collect::<Vec<_>>();
         let after = row.after.take().map(|(_, art)| div().absolute().left(px(x + text.w)).top(px(y)).child(art));
-        let before = row.before.take().map(|(w, art)| div().absolute().left(px(x - w - 6.)).top(px((words_high - LINE) / 2.)).h(px(LINE)).flex().items_center().child(art));
+        let before = row.before.take().map(|(w, art)| div().absolute().left(px(x - w - 6.)).top(px((words_high - line_high) / 2.)).h(px(line_high)).flex().items_center().child(art));
         let wing = row.wing.take().map(|w| self.out_of_item(1, w));
         let mut line = line.child(words).children(before).children(after).children(tags).children(wing);
 
@@ -212,6 +213,9 @@ impl Panel {
         // takes the mod away.
         let away = 16. + if own_row || bare || row.nums.is_none() { 4. } else { EDGE + bw + 14. };
         line = line.child(self.remove_mark(id, lit, wide - away, cx));
+        // The strip of tiers has its own lit, and elsewhere the x can need its place.
+        let tier = tier.and_then(|(w, el)| Some((w, el?))).filter(|_| all.is_none() && (!lit || away <= 20.));
+        line = line.children(tier.map(|(w, el)| div().absolute().left(px(wide - side - w)).top(px((words_high - line_high) / 2.)).h(px(line_high)).flex().items_center().child(el)));
         if let Some(all) = &all {
             // Of a scale it is the same bar, so nothing on it moves.
             let from = if scale { inset } else { EDGE + bw + 8. };
@@ -440,7 +444,7 @@ impl Panel {
     /// A line's tier there.
     pub(crate) fn wing_tier(&self, id: RowId, words: String, ink: Rgba, top: bool, alone: bool, cx: &mut Context<Self>) -> AnyElement {
         let el = div().size_full().flex().items_center().justify_center().when(alone, |d| d.bg(ca(0x0a0807, 0.96)))
-            .child(self.on_tier(id, div().marked(("tip-tier", id.0 as usize)), cx).h(px(LINE)).w_full().flex().items_center().justify_center().gap(px(4.)).num(px(12.)).semibold().text_color(ink).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child(words).when(top, |d| d.child(div().size(px(4.)).rounded_full().bg(GOLD_HI))));
+            .child(self.on_tier(id, div().marked(("tip-tier", id.0 as usize)), cx).h(px(self.line_high())).w_full().flex().items_center().justify_center().gap(px(4.)).num(px(12.)).semibold().text_color(ink).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child(words).when(top, |d| d.child(div().size(px(4.)).rounded_full().bg(GOLD_HI))));
         self.slides_out(("wing tier", id.0 as usize), el)
     }
 
@@ -485,7 +489,7 @@ impl Panel {
     }
     pub(crate) fn card_layer(&mut self, alt: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         // Its tier went with Alt: only the mouse on the card keeps it.
-        if !alt && self.tooltip.card.as_ref().is_some_and(|c| !c.on[1]) { self.tooltip.card = None }
+        if !alt && !self.kit.player().tiers_always && self.tooltip.card.as_ref().is_some_and(|c| !c.on[1]) { self.tooltip.card = None }
         let (id, tiers, at) = self.tooltip.card.as_ref().map(|c| (c.row, c.tiers.clone(), c.at))?;
         let tags = self.mod_tags(id);
         if tiers.is_none() && tags.is_empty() { return None }

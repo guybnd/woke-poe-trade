@@ -64,6 +64,14 @@ impl Panel {
     }
     /// Settings of the window: kept for the next checks, and this one goes by them at once.
     pub(crate) fn set_picks(&mut self, picks: Vec<Pick>, cx: &mut Context<Self>) {
+        // What the search doesn't have is no step to undo, and the listings stay good.
+        if picks.iter().all(|p| matches!(p, Pick::TiersAlways(_) | Pick::Ranges(_) | Pick::Tight(_) | Pick::Outline(_) | Pick::RaresAtOnce(_) | Pick::TravelShuts(_))) {
+            let mut player = self.kit.player();
+            for p in &picks { player.pick(p) }
+            self.kit.set_player(player);
+            cx.emit(PanelEvent::Picks(picks));
+            return cx.notify();
+        }
         self.before_changes();
         let mut player = self.kit.player();
         // Only what is new changes this check: the rest may have been set by hand on it.

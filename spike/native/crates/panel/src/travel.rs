@@ -177,9 +177,13 @@ impl Panel {
         self.wind_clock(cx);
         let Some(job) = trip else { return };
         let done = cx.background_spawn(async move { job.wait() });
+        let (client, token) = (market.client.clone(), token.to_string());
         cx.spawn(async move |this, cx| {
             let _ = done.await;
-            let _ = this.update(cx, |this, cx| this.wind_clock(cx));
+            let _ = this.update(cx, |this, cx| {
+                this.wind_clock(cx);
+                if this.kit.player().travel_shuts && !this.pinned && matches!(client.trips().get(&token), Some(travel::Trip::Travelling(_))) { cx.emit(PanelEvent::Close) }
+            });
         }).detach();
     }
 

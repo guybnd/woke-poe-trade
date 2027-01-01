@@ -1,0 +1,90 @@
+//! What the gear's Look has of its own, and the two settings that search and close by themselves. Every test is of both games.
+use super::tooltip::{click, draw, place, spot, styled};
+use super::*;
+use gpui::{MouseButton, px};
+use serde_json::json;
+use woke_choices::{Pick, Ranges};
+
+/// Tiers stand in the lines or wait for Alt, ranges leave the words, and lines come closer: each from the Look tab.
+#[gpui::test]
+fn the_look_changes_the_lines(cx: &mut TestAppContext) {
+    for (game, name, words) in [(Game::Poe1, "rare-ring", "maximum Life"), (Game::Poe2, "RareRingResLife", "maximum Mana")] {
+        let mut o = styled(game, name, cx);
+        let id = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.text.contains(words) && !f.sources.is_empty() && f.sources.iter().all(|s| s.modifier.info.tier.is_some())).unwrap_or_else(|| panic!("no row {words}")).id.0);
+        let (tier, line, says) = (format!("tip-tier-{id}"), format!("tip-row-{id}"), format!("words-{id}"));
+        let press = |o: &mut Open, what: &str| { let at = place(o, what).center(); click(o, at, MouseButton::Left); draw(o) };
+        let searched = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body());
+        let body = searched(&o);
+        assert!(spot(&mut o, &tier).is_some(), "{name}: there from the start");
+        // With Alt it is there once: beside the item, where there is room, or in the line.
+        let inside = place(&mut o, &tier);
+        o.step("alt");
+        draw(&mut o);
+        assert!(place(&mut o, &tier).left() != inside.left() || place(&mut o, &tier) == inside, "{name}");
+        o.step("alt=off");
+        o.step("look");
+        draw(&mut o);
+        press(&mut o, "tiers-With Alt");
+        assert!(spot(&mut o, &tier).is_none(), "{name}: waits for Alt");
+        o.step("alt");
+        draw(&mut o);
+        assert!(spot(&mut o, &tier).is_some(), "{name}: with Alt");
+        o.step("alt=off");
+        draw(&mut o);
+        press(&mut o, "tiers-Always");
+        assert!(spot(&mut o, &tier).is_some(), "{name}: back");
+
+        let wide = place(&mut o, &says).size.width;
+        press(&mut o, "ranges-Off");
+        let bare = place(&mut o, &says).size.width;
+        assert!(bare < wide, "{name}: no range");
+        press(&mut o, "ranges-Ticked");
+        let on = o.panel.read_with(o.cx, |p, _| !p.row(woke_price::RowId(id)).unwrap().disabled);
+        assert_eq!(place(&mut o, &says).size.width, if on { wide } else { bare }, "{name}");
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(woke_price::RowId(id))));
+        draw(&mut o);
+        assert_eq!(place(&mut o, &says).size.width, if on { bare } else { wide }, "{name}: by its tick");
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(woke_price::RowId(id))));
+        draw(&mut o);
+
+        let high = place(&mut o, &line).size.height;
+        press(&mut o, "lines-Tight");
+        assert_eq!(place(&mut o, &line).size.height, high - px(4.), "{name}");
+        press(&mut o, "outline");
+        let p = o.panel.read_with(o.cx, |p, _| p.kit.player());
+        assert_eq!((p.tiers_always, p.ranges, p.tight, p.outline), (true, Ranges::Ticked, true, false), "{name}");
+        assert_eq!(searched(&o), body, "{name}: none of it is searched");
+    }
+}
+
+/// A rare waits for its mods unless that's switched on, and then only with something ticked.
+#[gpui::test]
+fn a_rare_can_search_at_once(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife")] {
+        let o = styled(game, name, cx);
+        let itself = |o: &Open| o.panel.read_with(o.cx, |p, _| p.searches_itself(false));
+        assert!(!itself(&o), "{name}");
+        o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::RaresAtOnce(true)], cx));
+        assert!(itself(&o), "{name}: on");
+        o.panel.update(o.cx, |p, cx| p.tick_key(false, cx));
+        assert!(!itself(&o), "{name}: nothing ticked");
+    }
+}
+
+/// Only a trip the site allowed closes the check, and only with the setting on and the check not pinned.
+#[gpui::test]
+fn a_trip_closes_the_check(cx: &mut TestAppContext) {
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife")] {
+        for (on, pinned, allowed, closes) in [(false, false, true, false), (true, false, true, true), (true, true, true, false), (true, false, false, false)] {
+            let site: Trade = Arc::new(move |_| json(200, json!({ "success": allowed })));
+            let mut o = open(game, &item(game, name), site, |p, _| p, cx);
+            let shut = std::rc::Rc::new(std::cell::Cell::new(false));
+            let (panel, to) = (o.panel.clone(), shut.clone());
+            let _heard = o.cx.update(|_, cx| cx.subscribe(&panel, move |_, e: &crate::PanelEvent, _| if matches!(e, crate::PanelEvent::Close) { to.set(true) }));
+            o.panel.update(o.cx, |p, cx| { p.pinned = pinned; p.set_picks(vec![Pick::TravelShuts(on)], cx); p.travel("a-pass", cx) });
+            o.until("the site's answer", |p, _| p.market.as_ref().unwrap().client.trips().get("a-pass").is_some_and(|t| t != woke_net::travel::Trip::Sending));
+            draw(&mut o);
+            assert_eq!(shut.get(), closes, "{name}: on {on}, pinned {pinned}, allowed {allowed}");
+        }
+    }
+}
