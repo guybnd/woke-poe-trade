@@ -16,7 +16,7 @@ use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip};
 
 /// A number that added runes raised, and the ring around one.
-pub(crate) const ADDED: Rgba = c(0xffd98a);
+pub(crate) const ADDED: Rgba = c(0xffb52e);
 const SIZE: f32 = 11.5;
 const ART: f32 = 15.;
 

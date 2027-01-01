@@ -1,0 +1,1 @@
+- **Price check:** in PoE 2 a button beside an item's DPS, armour, evasion and energy shield says what Greater Iron Runes in its empty sockets would make it. Click it to price the item like that, and scroll on it for fewer runes. Right-click that button, or the roll percentage in either game, to stop showing it. Both have a switch in the gear's Look tab.

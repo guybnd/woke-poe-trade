@@ -320,8 +320,8 @@ impl Panel {
                     if i > 0 { out.push(span(", ", LINE_FACE, LABEL_INK)) }
                     out.push(span(v.clone(), LINE_FACE, if *key == "dps" { if on { GOLD_HI } else { DPS } } else { tone(*t) }));
                 }
-                if f.is_some_and(|f| self.raised_by_runes(f)) { out[1..].iter_mut().filter(|s| &*s.text != ", ").for_each(|s| s.color = super::runes_in::ADDED.into()) }
                 if let Some(d) = dps { out.push(span(format!(" ({d})"), LINE_FACE, if on { GOLD_HI } else { DPS })) }
+                if f.is_some_and(|f| self.raised_by_runes(f)) { out[1..].iter_mut().filter(|s| &*s.text != ", ").for_each(|s| s.color = super::runes_in::ADDED.into()) }
                 out
             }
             // In the game's violet, the skill's own name underlined.
