@@ -1,0 +1,1006 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>
+:root { color-scheme: light dark; }
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: #111827;
+  background: #ffffff;
+}
+.docs-editor-content > *:first-child { margin-top: 0; }
+.docs-editor-content > *:last-child { margin-bottom: 0; }
+.docs-editor-content p { margin: 0.75rem 0; }
+.docs-editor-content strong { font-weight: 700; }
+.docs-editor-content em { font-style: italic; }
+.docs-editor-content h1 { margin: 1.5rem 0 0.75rem; font-size: 1.875rem; line-height: 2.25rem; font-weight: 700; letter-spacing: -0.025em; color: #030712; }
+.docs-editor-content h2 { margin: 1.5rem 0 0.75rem; font-size: 1.5rem; line-height: 2rem; font-weight: 600; color: #111827; }
+.docs-editor-content h3 { margin: 1.25rem 0 0.5rem; font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; color: #111827; }
+.docs-editor-content ul { margin: 1rem 0; padding-left: 1.5rem; list-style-type: disc; }
+.docs-editor-content ol { margin: 1rem 0; padding-left: 1.5rem; list-style-type: decimal; }
+.docs-editor-content li { margin: 0.25rem 0; }
+.docs-editor-content blockquote {
+  margin: 1rem 0;
+  border-left: 4px solid rgba(99, 102, 241, 0.4);
+  border-top-right-radius: 1rem;
+  border-bottom-right-radius: 1rem;
+  background: #f9fafb;
+  padding: 0.75rem 1rem;
+  font-style: italic;
+  color: #374151;
+}
+.docs-editor-content pre {
+  margin: 1rem 0;
+  overflow-x: auto;
+  border-radius: 1rem;
+  background: #030712;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: #f3f4f6;
+}
+.docs-editor-content pre code { background: transparent; padding: 0; color: inherit; }
+.docs-editor-content :not(pre) > code {
+  border-radius: 0.375rem;
+  background: #f3f4f6;
+  padding: 0.125rem 0.375rem;
+  font-size: 0.9em;
+  color: #1f2937;
+}
+.docs-editor-content a { cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.docs-editor-content a[href^="wiki:"] {
+  border-radius: 9999px;
+  background: rgba(99, 102, 241, 0.1);
+  padding: 0.125rem 0.5rem;
+  color: #6366f1;
+  text-decoration: none;
+}
+.docs-editor-content a[href^="wiki:"]:hover { background: rgba(99, 102, 241, 0.15); }
+.docs-editor-content a[href^="broken:"] {
+  border-radius: 9999px;
+  background: #ffe4e6;
+  padding: 0.125rem 0.5rem;
+  color: #be123c;
+  text-decoration: none;
+}
+.docs-editor-content img {
+  margin: 1rem 0;
+  max-height: 32rem;
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  object-fit: contain;
+}
+.docs-editor-content table { margin: 1rem 0; width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 1rem; }
+.docs-editor-content th { border: 1px solid #e5e7eb; background: #f3f4f6; padding: 0.5rem 0.75rem; text-align: left; font-weight: 600; }
+.docs-editor-content td { border: 1px solid #e5e7eb; padding: 0.5rem 0.75rem; vertical-align: top; }
+.docs-editor-content table p { margin: 0; }
+.docs-editor-content .eh-mermaid-diagram { margin: 1rem 0; }
+.docs-editor-content .eh-mermaid-diagram svg { max-width: 100%; height: auto; }
+.docs-editor-content .mermaid-error {
+  margin: 1rem 0;
+  border-radius: 0.5rem;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: #b91c1c;
+}
+
+:root[data-eh-theme="light"] { color-scheme: light; }
+:root[data-eh-theme="dark"] { color-scheme: dark;
+  body { color: #e5e7eb; background: #0b0b0d; }
+  .docs-editor-content h1 { color: #ffffff; }
+  .docs-editor-content h2 { color: #f9fafb; }
+  .docs-editor-content h3 { color: #f3f4f6; }
+  .docs-editor-content blockquote { background: rgba(255, 255, 255, 0.05); color: #e5e7eb; }
+  .docs-editor-content :not(pre) > code { background: rgba(255, 255, 255, 0.1); color: #f3f4f6; }
+  .docs-editor-content a[href^="broken:"] { background: rgba(244, 63, 94, 0.1); color: #fda4af; }
+  .docs-editor-content img { border-color: rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.2); }
+  .docs-editor-content th { border-color: rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); }
+  .docs-editor-content td { border-color: rgba(255, 255, 255, 0.1); }
+  .docs-editor-content .mermaid-error { border-color: rgba(244, 63, 94, 0.4); background: rgba(244, 63, 94, 0.1); color: #fda4af; }
+}
+@media (prefers-color-scheme: dark) { :root:not([data-eh-theme]) {
+  body { color: #e5e7eb; background: #0b0b0d; }
+  .docs-editor-content h1 { color: #ffffff; }
+  .docs-editor-content h2 { color: #f9fafb; }
+  .docs-editor-content h3 { color: #f3f4f6; }
+  .docs-editor-content blockquote { background: rgba(255, 255, 255, 0.05); color: #e5e7eb; }
+  .docs-editor-content :not(pre) > code { background: rgba(255, 255, 255, 0.1); color: #f3f4f6; }
+  .docs-editor-content a[href^="broken:"] { background: rgba(244, 63, 94, 0.1); color: #fda4af; }
+  .docs-editor-content img { border-color: rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.2); }
+  .docs-editor-content th { border-color: rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); }
+  .docs-editor-content td { border-color: rgba(255, 255, 255, 0.1); }
+  .docs-editor-content .mermaid-error { border-color: rgba(244, 63, 94, 0.4); background: rgba(244, 63, 94, 0.1); color: #fda4af; }
+} }
+</style></head>
+<body>
+<table class="eh-doc-recap-header">
+<thead><tr><th>File</th><th>Changes</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>.docs/release-notes/0000.md</td><td>+876 -0</td><td class="eh-doc-recap-badge">Modified</td></tr>
+</tbody>
+</table>
+<div class="docs-editor-content">
+<section data-eh-doc-path=".docs/release-notes/0000.md">
+<h2>.docs/release-notes/0000.md</h2>
+<h2>Release 0000</h2>
+<p><em>Released at 2026-12-21T16:13:57.842Z</em></p>
+<h3>Tickets</h3>
+<ul>
+<li><strong>WOKEPOET-1119</strong>: Craft on uniques: open questions (Astrid&#39;s Creativity, PoE 1 special corruption)</li>
+<li><strong>WOKEPOET-945</strong>: PoE 2 1.0 data run</li>
+<li><strong>WOKEPOET-736</strong>: PoE2 7: 1.0 launch data + league swap (Dec 11)</li>
+<li><strong>WOKEPOET-396</strong>: Shorter test runs: shards, caching, and PRs run only what they touch</li>
+<li><strong>WOKEPOET-1056</strong>: Pale Sovereign finder (PoE 2): tick tags, see every Affinity, search trade</li>
+<li><strong>WOKEPOET-149</strong>: Epic: 3.30 Covens of Umbra readiness</li>
+<li><strong>WOKEPOET-1134</strong>: Icon row: messages stop shifting icons (shelf / Campaign plate redesign)</li>
+<li><strong>PR-1783</strong>: PR #1783: Icon row: messages in one strip that counts down; icons never move</li>
+<li><strong>PR-1085</strong>: PR #1085: Recompute historical spend totals after the FLUX-1923 over-count fix</li>
+<li><strong>PR-1782</strong>: PR #1782: Release 1.330.45</li>
+<li><strong>WOKEPOET-1133</strong>: Prefix/suffix audit: fix wrong sides across Craft, price check, tooltips, mod data</li>
+<li><strong>WOKEPOET-1131</strong>: Missing data hunt Dec 20 (PoE 1 + PoE 2)</li>
+<li><strong>WOKEPOET-1128</strong>: Tooltip polish: drag pinned tooltips, PoE 2 unique attributes, essence table</li>
+<li><strong>PR-1781</strong>: PR #1781: Fix prefix/suffix mistakes across Craft, price check, tooltips and mod data</li>
+<li><strong>PR-1780</strong>: PR #1780: Essence tooltips: Prefix or Suffix on each slot row (both games)</li>
+<li><strong>WOKEPOET-1132</strong>: Campaign card: open run times + leave town/hideout/AFK out of splits</li>
+<li><strong>WOKEPOET-1130</strong>: Craft: tidier mod rows and Delirium list spacing</li>
+<li><strong>PR-1779</strong>: PR #1779: Campaign card: Splits and Runs buttons on one line</li>
+<li><strong>PR-1778</strong>: PR #1778: Craft essence list: each rank under the side it adds to</li>
+<li><strong>PR-1777</strong>: PR #1777: Campaign card opens Splits and Past runs; leave town, hideout and AFK out of splits</li>
+<li><strong>PR-1776</strong>: PR #1776: Data hunt picks: imbued/Scrying/Vaal/Screams prices, Essence + jewel tiers, retired scarabs, PoE 2 Forgemarks + old names</li>
+<li><strong>PR-1775</strong>: PR #1775: Missing data hunt: prices by flask count and kind, lab enchants, Ward tiers, PoE 2 craft odds and radius lines</li>
+<li><strong>PR-1774</strong>: PR #1774: Craft: number keys work right after opening it from the game</li>
+<li><strong>PR-1773</strong>: PR #1773: Craft: resize bar, tier column hugs its labels, Delirium grade under the name</li>
+<li><strong>PR-1772</strong>: PR #1772: PoE 2: tooltip mod tiers and price-varies uniques read PoE 2 data</li>
+<li><strong>PR-1771</strong>: PR #1771: Craft: tidier mod lists and Delirium list (PoE 1 and PoE 2)</li>
+<li><strong>PR-1769</strong>: PR #1769: Tooltips: compare two kept ones, keep one over the game, number breakdown; quality multiplies</li>
+<li><strong>WOKEPOET-1092</strong>: Pin a trade search open to buy several items from one search</li>
+<li><strong>PR-1768</strong>: PR #1768: Price check: the last check on empty space stays open, like Alt+D</li>
+<li><strong>WOKEPOET-1129</strong>: Trade offer bubble times out after 1 min, unseen offers leave ! on trade icon</li>
+<li><strong>PR-1767</strong>: PR #1767: Tooltips: drag a pinned tooltip to keep it, PoE 2 unique attributes, essence rows as a table</li>
+<li><strong>PR-1766</strong>: PR #1766: Trades: offer bubble goes after a minute, unseen offers leave a ! on the icon</li>
+<li><strong>PR-1765</strong>: PR #1765: Price check: pin the window open to buy from one search; the key on empty space reopens the last check</li>
+<li><strong>WOKEPOET-1127</strong>: Auto update installs without closing PoE or the app</li>
+<li><strong>PR-1764</strong>: PR #1764: Updates install on opening the app, plus opt-in restart while playing</li>
+<li><strong>PR-1763</strong>: PR #1763: Expedition Solver (PoE 2): slot unique rewards priced at the dearest unique that can drop</li>
+<li><strong>WOKEPOET-1118</strong>: Tag icons: real in-theme art instead of web glyphs (PoE 1 and PoE 2)</li>
+<li><strong>PR-1762</strong>: PR #1762: Market Prices: the footer&#39;s no-price count uses the shared dash (fixes master&#39;s Unit tests)</li>
+<li><strong>WOKEPOET-1126</strong>: Rare jewels: Meta group so Time-Lost radius-effect lines can be ticked</li>
+<li><strong>WOKEPOET-1108</strong>: Market &amp; trade tools polish (round 2 picks, all A)</li>
+<li><strong>PR-1761</strong>: PR #1761: Rare jewels: Meta group for lines that change the jewel itself, always shown (PoE 2)</li>
+<li><strong>WOKEPOET-1122</strong>: Perf: DOM nodes budget (10678) after the polish passes</li>
+<li><strong>PR-1760</strong>: PR #1760: Perf: DOM nodes budget 10900 (Guy raised it from 10678)</li>
+<li><strong>WOKEPOET-1125</strong>: Megalomaniac: tick boxes on tag groups and Notables head</li>
+<li><strong>PR-1759</strong>: PR #1759: Tag icons: each game&#39;s own passive art per tag, Jewel searcher and Loot build type (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-1124</strong>: PoE 2 Rare jewels: list desecrated and Liquid Emotion mods</li>
+<li><strong>WOKEPOET-1120</strong>: Craft (PoE 2): Well of Souls reveals normal mods too, unlimited rerolls</li>
+<li><strong>WOKEPOET-1123</strong>: PoE 2: Prism of Belief on post-1.0 skills reads as &quot;No mods&quot; (stale stat data)</li>
+<li><strong>PR-1758</strong>: PR #1758: Font floor: list the Campaign and Run timer icon glyphs (master is red)</li>
+<li><strong>PR-1757</strong>: PR #1757: Jewel searcher: tick boxes on Megalomaniac&#39;s tag groups</li>
+<li><strong>WOKEPOET-1103</strong>: Loot filter (PoE 2): Chase uniques = Mythic list, not a price test</li>
+<li><strong>PR-1756</strong>: PR #1756: Craft (PoE 2): the Well of Souls offers the item&#39;s own mods too, reroll as often as you like</li>
+<li><strong>WOKEPOET-1117</strong>: PoE 2 Megalomaniac search uses explicit instead of enchant stat</li>
+<li><strong>WOKEPOET-1116</strong>: Framed buttons look cut off in PoE 2: button art has a see-through stripe in its end cap</li>
+<li><strong>WOKEPOET-1110</strong>: Levelling tools polish: Campaign, Run timer, Lab, Challenges, Quest items, Hideout travel (round 2 picks)</li>
+<li><strong>PR-1755</strong>: PR #1755: Rare jewels (PoE 2): list desecrated and Liquid Emotion mods</li>
+<li><strong>WOKEPOET-1105</strong>: League mechanics tools polish (round 2 picks, all A)</li>
+<li><strong>WOKEPOET-1104</strong>: Price check (PoE 2): Rite of Passage spirit line has no mod row</li>
+<li><strong>WOKEPOET-1096</strong>: Craft on uniques: merge Rolls and Socketed views, hide crafting-only runes</li>
+<li><strong>WOKEPOET-1115</strong>: Expedition Solver card (PoE 2): uncentred step circles, tall lines, legend marks, Empty.</li>
+<li><strong>PR-1754</strong>: PR #1754: Jewel searcher: PoE 2 Megalomaniac searches its notables as enchants</li>
+<li><strong>PR-1753</strong>: PR #1753: Framed buttons (PoE 2): the whole frame at both ends, no cut-off left cap</li>
+<li><strong>PR-1752</strong>: PR #1752: Craft: a unique in one view, with what corrupting it can do; crafting-only runes fold away (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-1114</strong>: Icon row slots: nicer look (outline, translucent ground, readout plate)</li>
+<li><strong>PR-1751</strong>: PR #1751: PoE 2 data refresh: skill-level mods for post-1.0 skills (Prism of Belief), Runeforged Array Buckler</li>
+<li><strong>PR-1750</strong>: PR #1750: Icon row and toolbar: smoked slots, one plate for readouts (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-1095</strong>: Net worth polish: PoE 2 window tabs, reading states, icon footers, help-card hovers, Per hour tidy, Share in Total</li>
+<li><strong>WOKEPOET-1107</strong>: Jewel tools polish: shared search bar, loading/retry states, notable columns, tags, Forbidden prices, Saved menu, Watcher&#39;s Eye, cluster picker</li>
+<li><strong>PR-1749</strong>: PR #1749: Expedition Solver card (PoE 2): step circles, line height, legend marks and Empty. line up</li>
+<li><strong>WOKEPOET-1113</strong>: Perf: All JS budget over 7100 after the polish passes</li>
+<li><strong>PR-1748</strong>: PR #1748: Icon row and toolbar (PoE 2): slot art cropped to its frame, so icons sit centred</li>
+<li><strong>PR-1747</strong>: PR #1747: Perf: All JS budget 7500 KB, plus the #1741 font-floor fix</li>
+<li><strong>PR-1746</strong>: PR #1746: Font floor: icon sizes from #1741 use --w-fs-xs (PoE 1 and PoE 2)</li>
+<li><strong>PR-1745</strong>: PR #1745: Market &amp; trade tools polish: one Market search, alert lines, trade step path, league chips, Flips recipe strip, deck stat strip, age dots (PoE 1 and PoE 2)</li>
+<li><strong>PR-1744</strong>: PR #1744: Jewel tools polish: one search bar, loading and Try again, notable columns, tag icons, build strip, Forbidden price column, Saved menu, Watcher&#39;s Eye, cluster picker (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-1111</strong>: Smaller tools polish (round 2): regex, lookup, dust, pins, new item, solver, temple</li>
+<li><strong>WOKEPOET-1109</strong>: Polish round 2: PoB builds, Lab gems, Gem versions, Atlas strategies (Guy&#39;s picks)</li>
+<li><strong>WOKEPOET-1106</strong>: Run and session tools polish (round 2): Stopwatch, Run timer, Session story, Session analytics, Boss runs, Drop counter, Death recap, Card drops</li>
+<li><strong>PR-1743</strong>: PR #1743: Levelling tools polish: Campaign, Run timer, Lab, Challenges, Quest items, Hideout travel (PoE 1 and PoE 2)</li>
+<li><strong>PR-1742</strong>: PR #1742: League mechanics tools polish: rail art, best/next tags, Scrying baseline row, Essence verdict icons, Soul core art, Wickerman only where it drops (PoE 1 and PoE 2)</li>
+<li><strong>PR-1740</strong>: PR #1740: Smaller tools polish: regex key slot + chips, lookup load states, dust chips, quiet pin heads, new item rows, solver tiles, temple Search all ticked (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-1097</strong>: Settings polish: grouped search, row ticks + Undo, clash chips, sidebar switches, changed marks, league chips, one update check</li>
+<li><strong>WOKEPOET-1091</strong>: Price check polish: wait strip, steady loading, one count, stack rows, divine chip, banners</li>
+<li><strong>WOKEPOET-1099</strong>: Shell polish: icon row bag slots, one themed tip, one badge, bar names (picks A x6)</li>
+<li><strong>WOKEPOET-1101</strong>: Price check (PoE 2): exclude and add rune / soul core (Augment) lines</li>
+<li><strong>WOKEPOET-1094</strong>: Craft polish pass: locks, history, essence grid, tier column, rail keys, loose ends</li>
+<li><strong>WOKEPOET-1100</strong>: Ctrl+Space search polish: closest name on no match, mod rows, group counts, footer key hints, price status</li>
+<li><strong>WOKEPOET-1098</strong>: Map mods polish: reward columns, search card, load states, rewards pane, scan tiles, PoE 2 cues</li>
+<li><strong>PR-1738</strong>: PR #1738: Craft: rail key numbers above the font floor (fixes master Unit tests)</li>
+<li><strong>PR-1737</strong>: PR #1737: Map mods polish: number columns, one search card, Try again on load failures, scan tiles, PoE 2 counts and trial chips (PoE 1 and PoE 2)</li>
+<li><strong>PR-1735</strong>: PR #1735: Price check (PoE 2): unique charms show their spirit line (Rite of Passage)</li>
+<li><strong>PR-1736</strong>: PR #1736: Net worth polish: PoE 2 window tabs, reading states, icon footers, Per hour chip, Share under Total, dock stat strip (PoE 1 and PoE 2)</li>
+<li><strong>PR-1734</strong>: PR #1734: Loot filter (PoE 2): Chase uniques are the Mythic list, not a price test</li>
+<li><strong>PR-1733</strong>: PR #1733: Price check (PoE 2): exclude and add rune / soul core (Augment) lines</li>
+<li><strong>WOKEPOET-1093</strong>: Loot filter editor polish: quiet rows, Strictness notches, one search, pile fit, rail exceptions, icon heads</li>
+<li><strong>PR-1732</strong>: PR #1732: Settings polish: grouped search, row tick + Undo, changed marks, clash chips, sidebar On/Off, league chips, one update place (PoE 1 and PoE 2)</li>
+<li><strong>PR-1730</strong>: PR #1730: Craft: polish pass (lock reasons, one history box, essence grid heads, quiet tiers, rail keys) (PoE 1 and PoE 2)</li>
+<li><strong>PR-1731</strong>: PR #1731: Ctrl+Space polish: closest name on a typo, group counts, roomier mod rows, footer key hints, price status dot (PoE 1 and PoE 2)</li>
+<li><strong>PR-1729</strong>: PR #1729: Icon row and toolbar: bag slots, one badge, gesture tips, no hint lines (PoE 1 and PoE 2)</li>
+<li><strong>PR-1728</strong>: PR #1728: Price check polish: trade wait strip, steady loading, one count, stack rows, divine chip, banners (PoE 1 and PoE 2)</li>
+<li><strong>PR-1727</strong>: PR #1727: Loot filter editor polish: Strictness notches, one row state spot, one search, fitted preview, quiet rail and tabs, icon heads (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-1090</strong>: Ctrl+Space: search a game keyword, see its definition and everything that mentions it</li>
+<li><strong>PR-1726</strong>: PR #1726: Ctrl+Space: search a tooltip keyword, see what it means and what mentions it (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-1088</strong>: Expedition Solver: clearer dock card (Watch button, 3 steps, marks legend)</li>
+<li><strong>PR-1725</strong>: PR #1725: Expedition Solver (PoE 2): clearer dock card, Passive / Always on switch, marks legend</li>
+<li><strong>WOKEPOET-1089</strong>: PoE 2 prices: under 1c in ex, 1c and up in chaos (mix by size)?</li>
+<li><strong>PR-1724</strong>: PR #1724: PoE 2, Chaos picked: prices under 1c read in exalts</li>
+<li><strong>WOKEPOET-1086</strong>: PoE 2 Loot tab: chaos-sized numbers read as 1/200 div (Chaos Orb hidden, Small can&#39;t turn on)</li>
+<li><strong>WOKEPOET-1087</strong>: Craft (PoE 2): Genesis Tree caster and minion pools on rings and belts</li>
+<li><strong>PR-1723</strong>: PR #1723: Craft (PoE 2): the Genesis Tree&#39;s caster and minion pools on rings and belts</li>
+<li><strong>PR-1722</strong>: PR #1722: Loot filter (PoE 2): count in chaos, every PoE 2 number in one file</li>
+<li><strong>WOKEPOET-1075</strong>: One price formatter: hand-rolled c/ex/div, orb toggles, divine cutoffs, listings</li>
+<li><strong>WOKEPOET-1084</strong>: Loot filter (PoE 2): louder tablet drops</li>
+<li><strong>WOKEPOET-1085</strong>: Price check: a failure while building rows shows the error box, not the previous item</li>
+<li><strong>PR-1721</strong>: PR #1721: Loot filter (PoE 2): louder tablet drops, a colour per mechanic</li>
+<li><strong>WOKEPOET-1082</strong>: Craft (PoE 2): show alloys and their mods</li>
+<li><strong>WOKEPOET-1083</strong>: Loot filter: gold&#39;s Small step can&#39;t be turned on at Very strict</li>
+<li><strong>PR-1720</strong>: PR #1720: Loot filter: gold&#39;s Small step turns on at Very strict and up</li>
+<li><strong>PR-1719</strong>: PR #1719: Price check: rows that fail to build show the error box, not the previous item</li>
+<li><strong>PR-1718</strong>: PR #1718: Craft (PoE 2): alloys, a row under the essence grid and Alloy mod rows</li>
+<li><strong>WOKEPOET-1081</strong>: Price check: The Taming (PoE 2) keeps the previous item in the window</li>
+<li><strong>PR-1717</strong>: PR #1717: Prices follow your unit everywhere: shared price text, one divine cutoff, listings with your unit beside them (PoE 1 and PoE 2)</li>
+<li><strong>PR-1716</strong>: PR #1716: Price check (PoE 2): The Taming no longer leaves the window on the previous item</li>
+<li><strong>WOKEPOET-1076</strong>: Tooltips: colour damage types, Life/Mana/ES, keywords by kind, rolls, essence gear groups</li>
+<li><strong>WOKEPOET-1074</strong>: Typed price fields and Market tracker alerts kept in divines</li>
+<li><strong>PR-1715</strong>: PR #1715: Market alerts and lowest price kept in divines, typed in your unit</li>
+<li><strong>WOKEPOET-1073</strong>: Loot tab: thresholds kept in divines, fresh div defaults (move C)</li>
+<li><strong>PR-1714</strong>: PR #1714: Loot filter (PoE 2): steps kept in divines, shown in your unit</li>
+<li><strong>WOKEPOET-1077</strong>: Craft: roll bars on hover with range ends; bar no longer vanishes after setting a roll</li>
+<li><strong>PR-1713</strong>: PR #1713: Prices: one unit per game (Exalted/Chaos/Divines), switched in Settings or by right-clicking any price</li>
+<li><strong>PR-1712</strong>: PR #1712: Tooltips: coloured damage types, Life/Mana/ES and ailments, gold buff keywords, bright rolls, essence gear tags (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-1072</strong>: Price check: Movement Speed row searches the mod itself, not the pseudo total</li>
+<li><strong>PR-1710</strong>: PR #1710: Craft: roll bars show on hover with the range&#39;s ends, and stay after a roll is set</li>
+<li><strong>WOKEPOET-1070</strong>: Loot filter (PoE 2): Gear weights skips traps (Hook Trap → Everything else › Rares)</li>
+<li><strong>PR-1709</strong>: PR #1709: Loot filter (PoE 2): Gear weights covers traps</li>
+<li><strong>PR-1708</strong>: PR #1708: Release 1.330.43</li>
+<li><strong>PR-1707</strong>: PR #1707: Expedition Solver (PoE 2): Start on the panel keeps watching; a click in the game no longer stops it</li>
+<li><strong>PR-1706</strong>: PR #1706: Jewel searcher: search box, marked counts and pinned marks; Save search can replace an existing search</li>
+<li><strong>PR-1705</strong>: PR #1705: Pale Sovereign tab: open a row to see each line and the items with the tag it needs (PoE 2)</li>
+<li><strong>WOKEPOET-1069</strong>: Price check (PoE 2): Vaal Orb outcome shows &quot;Not recognized modifier&quot;</li>
+<li><strong>PR-1704</strong>: PR #1704: Price check (PoE 2): Vaal Orb outcomes read as enchantments, not unknown implicits</li>
+<li><strong>WOKEPOET-1066</strong>: Jewel searcher: Rare jewels tab, build a weighted trade search by jewel type and mod tag (PoE 1 + PoE 2)</li>
+<li><strong>WOKEPOET-1068</strong>: Craft: jewel mods and Delirium (odds unknown, PoE 1 jewels, Liquid Emotions, Anoint/Instil)</li>
+<li><strong>PR-1703</strong>: PR #1703: Craft: Anoint (PoE 1, oils) / Instil (PoE 2, emotions) row on amulets</li>
+<li><strong>PR-1701</strong>: PR #1701: Jewel searcher: Rare jewels tab, a weighted trade search for rare jewels (PoE 1 and PoE 2)</li>
+<li><strong>PR-1699</strong>: PR #1699: Craft: odds unknown on gear with no spawn weights (PoE 2 jewels, flasks, charms)</li>
+<li><strong>WOKEPOET-1067</strong>: Loot filter: every mechanic looks like PoE 1&#39;s mechanic currency (edge, map icon, beam), both games</li>
+<li><strong>PR-1698</strong>: PR #1698: Loot filter: every mechanic looks like PoE 1&#39;s mechanic currency (edge, map icon, beam), both games</li>
+<li><strong>WOKEPOET-1065</strong>: Runeshape scan: price Uncut Skill Gem (Level N) rewards (PoE 2)</li>
+<li><strong>PR-1697</strong>: PR #1697: Runeshape scan (PoE 2): Uncut Skill Gem (Level N) rewards get their price</li>
+<li><strong>WOKEPOET-1064</strong>: Loot filter (PoE 1): should items with no price always show, like PoE 2?</li>
+<li><strong>WOKEPOET-1062</strong>: Loot filter: chancing bases on their own page, a tick per base, no Runemastered/Runeforged</li>
+<li><strong>WOKEPOET-1063</strong>: Loot filter (PoE 2): Precursor tablets + Unique tablets sections, always shown; unpriced items always show</li>
+<li><strong>PR-1695</strong>: PR #1695: Loot filter (PoE 2): Precursor tablets + Unique tablets sections, always shown; unpriced items always show</li>
+<li><strong>WOKEPOET-1060</strong>: Loot filter: PoE 2 step prices in exalts; calmer unique Big</li>
+<li><strong>PR-1694</strong>: PR #1694: Loot filter: Big plays sound 3, calmer than Tink (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-1061</strong>: Loot filter (PoE 2): search jumps go nowhere; logbooks purple with keys; rarity chips on currency</li>
+<li><strong>PR-1693</strong>: PR #1693: Loot filter (PoE 2): search jumps land, logbooks get their own orange section, no rarity chips on currency</li>
+<li><strong>PR-1692</strong>: PR #1692: Loot filter: PoE 2 Big from 25 ex at Strict, 50 ex at Uber; unique Big off Tink&#39;s white</li>
+<li><strong>PR-1691</strong>: PR #1691: Expedition Solver (PoE 2): Esc takes the marks down at once; a click looks again sooner</li>
+<li><strong>WOKEPOET-1059</strong>: Loot filter (PoE 2): unique tablets always show at every Strictness</li>
+<li><strong>PR-1690</strong>: PR #1690: Loot filter (PoE 2): unique tablets always show, at every Strictness</li>
+<li><strong>PR-1689</strong>: PR #1689: Expedition Solver (PoE 2): a click no longer stops Expedition mode; the icon stays and toggles it</li>
+<li><strong>WOKEPOET-1058</strong>: PoE 2 price check: &quot;Exceptional Vaal Tower Shield&quot; shows Unknown item base type</li>
+<li><strong>PR-1688</strong>: PR #1688: Price check (PoE 2): Exceptional gear reads as its base</li>
+<li><strong>PR-1687</strong>: PR #1687: Release 1.330.42</li>
+<li><strong>PR-1686</strong>: PR #1686: What&#39;s new: Craft&#39;s remove-a-mod line has no Show me; master&#39;s news test passes again</li>
+<li><strong>PR-1685</strong>: PR #1685: Price check: AR / EV / ES with shorter bars, three defences on one line (PoE 1 and PoE 2)</li>
+<li><strong>PR-1683</strong>: PR #1683: Expedition Solver (PoE 2): a two-row Combinations panel gets read and priced</li>
+<li><strong>PR-1684</strong>: PR #1684: League mechanics (PoE 2): Expedition card tip with the Runeshape scan key</li>
+<li><strong>PR-1680</strong>: PR #1680: Jewel searcher: a tab per jewel; Pale Sovereign&#39;s Demand (PoE 2), Forbidden Flame and Flesh (PoE 1)</li>
+<li><strong>WOKEPOET-947</strong>: PoE 2 PoB: 1.0 gaps (uncut gem sources, weapon sets, old tree, links)</li>
+<li><strong>PR-1463</strong>: PR #1463: PoE 2 PoB for 1.0: gems by uncut gem, weapon sets, old-tree note, pob.codes</li>
+<li><strong>PR-1462</strong>: PR #1462: PoE 2 1.0: new bases and gems from the game files before the trade site opens</li>
+<li><strong>PR-1461</strong>: PR #1461: Version 1.330.31</li>
+<li><strong>PR-1460</strong>: PR #1460: PoE 2 1.0: game-file data from patch 1.0.0.1</li>
+<li><strong>PR-1458</strong>: PR #1458: Version 1.330.30</li>
+<li><strong>WOKEPOET-946</strong>: PoE 2 day-one prices for 1.0 launch</li>
+<li><strong>PR-1457</strong>: PR #1457: PoE 2 day-one prices: 0.5&#39;s first days and NeverSink 2 tier estimates until poe.ninja prices 1.0</li>
+<li><strong>PR-1456</strong>: PR #1456: PoE 2 1.0: new stackables show before they&#39;re priced (test), and watch NeverSink 2&#39;s repo</li>
+<li><strong>PR-1455</strong>: PR #1455: PoE 2 1.0 passive tree, and GGG&#39;s 1.0 filter list for the data run</li>
+<li><strong>PR-1454</strong>: PR #1454: PoE 2 filter names: keep NeverSink&#39;s capitals, save 0.5.5&#39;s base names</li>
+<li><strong>WOKEPOET-944</strong>: PoE 2 item data updates without a release</li>
+<li><strong>PR-1453</strong>: PR #1453: Version 1.330.29 and fold release-notes/ into release-next-notes.md</li>
+<li><strong>PR-1452</strong>: PR #1452: PoE 2 1.0: new leagues without a restart, Acts 5 and 6 zones, filter safety pass</li>
+<li><strong>PR-1451</strong>: PR #1451: PoE 2 item data updates without a release</li>
+<li><strong>WOKEPOET-943</strong>: PoE 2 1.0 launch readiness: league name and hour, Acts 5 and 6, maps build</li>
+<li><strong>PR-1450</strong>: PR #1450: PoE 2 1.0: league, launch hour, Acts 5 and 6, maps data step</li>
+<li><strong>WOKEPOET-942</strong>: Trade allowance meter with usage breakdown</li>
+<li><strong>PR-1448</strong>: PR #1448: Trade allowance meter, price check bar and lockout reason</li>
+<li><strong>WOKEPOET-941</strong>: PoE 2 stash value without a stash API</li>
+<li><strong>PR-1447</strong>: PR #1447: PoE 2 stash sync (experimental): Net worth values your public tabs from the trade site</li>
+<li><strong>PR-1446</strong>: PR #1446: Version 1.330.28 and fold release-notes/ into release-next-notes.md</li>
+<li><strong>WOKEPOET-933</strong>: Price check: top of the card says each fact once</li>
+<li><strong>PR-1445</strong>: PR #1445: Price check: three-line top, no price row, poe.ninja as an icon</li>
+<li><strong>WOKEPOET-940</strong>: Fractured res left out of price check&#39;s total res</li>
+<li><strong>PR-1444</strong>: PR #1444: Price check: a fractured item&#39;s totals count the fractured mod</li>
+<li><strong>WOKEPOET-939</strong>: Soul core imbue calculator (price check chip + ranking tool)</li>
+<li><strong>PR-1443</strong>: PR #1443: Soul Core imbue calculator: Imbue it? chip and Soul cores tool (PoE 1)</li>
+<li><strong>PR-1442</strong>: PR #1442: Price check: a calmer top row with a mini histogram of the listings</li>
+<li><strong>PR-1441</strong>: PR #1441: Version 1.330.27 and fold release notes</li>
+<li><strong>WOKEPOET-938</strong>: Plain wording sweep: dear/dearest → pricey/priciest</li>
+<li><strong>PR-1440</strong>: PR #1440: Plain wording: dear/dearest become pricey/priciest</li>
+<li><strong>PR-1439</strong>: PR #1439: Website: league answers shot lists Headhunter near its poe.ninja price</li>
+<li><strong>PR-1438</strong>: PR #1438: Patch marks: the patch list comes through the live data, in PoE 1 and PoE 2</li>
+<li><strong>WOKEPOET-936</strong>: Price check: tick several Chronicle rooms (and My temple) to price that exact temple</li>
+<li><strong>WOKEPOET-929</strong>: Looks off batch: PoE 2 row labels, per-game patch marks, thousands separators, Holdings icons</li>
+<li><strong>WOKEPOET-927</strong>: Hover cards: game-look frame; chart hovers in the app card</li>
+<li><strong>WOKEPOET-935</strong>: Price check: empty strip under the verdict while the table waits</li>
+<li><strong>WOKEPOET-930</strong>: Market map: item art on tiles, word-safe names, &quot;N more&quot; category tiles, grouped thousands</li>
+<li><strong>PR-1437</strong>: PR #1437: Price check: one-row top card, 24h and 3-day chart views, folded Foulborn list</li>
+<li><strong>WOKEPOET-937</strong>: Price check: band bar marks instant buyouts apart from whisper listings</li>
+<li><strong>PR-1431</strong>: PR #1431: Price check League chart: hover names each line&#39;s league, date and price</li>
+<li><strong>WOKEPOET-934</strong>: Ctrl+Space anoints: show each oil&#39;s icon (PoE 2: emotion)</li>
+<li><strong>PR-1436</strong>: PR #1436: Price check: band bar ticks instant buyouts apart from whisper listings</li>
+<li><strong>PR-1434</strong>: PR #1434: Price check: band bar and listing funnel draw with the price (no empty strip)</li>
+<li><strong>PR-1430</strong>: PR #1430: Price check: Worth vs plain on one line (+N), currency icons on premium and gem target chips</li>
+<li><strong>PR-1435</strong>: PR #1435: Price check: tick a Chronicle&#39;s rooms, or My temple, to price that exact temple</li>
+<li><strong>WOKEPOET-932</strong>: Price check: hide the chip&#39;s small line while the big price chart is open</li>
+<li><strong>PR-1433</strong>: PR #1433: Looks off: PoE 2 row labels, per-game patch marks, thousands separators, Holdings icons</li>
+<li><strong>PR-1432</strong>: PR #1432: Ctrl+Space anoints: oil and emotion icons</li>
+<li><strong>PR-1429</strong>: PR #1429: Price check: the chip&#39;s small line hides while the big price chart is open</li>
+<li><strong>WOKEPOET-931</strong>: Website: Contextual info clip on the Shield Charge, search clip ends on rarity vestigial</li>
+<li><strong>PR-1428</strong>: PR #1428: Website: Contextual info clip on the Shield Charge, search clip ends on rarity vestigial</li>
+<li><strong>PR-1427</strong>: PR #1427: Market map: item art on tiles, word-safe names, &quot;N more&quot; category tiles, grouped thousands</li>
+<li><strong>WOKEPOET-928</strong>: Price check: Keep only chip for a beast&#39;s Blood Altar keep mod</li>
+<li><strong>PR-1426</strong>: PR #1426: Hover cards wear the game look; chart hovers use the app card</li>
+<li><strong>PR-1425</strong>: PR #1425: Price check: Keep only chip for a beast&#39;s Blood Altar keep mod</li>
+<li><strong>WOKEPOET-926</strong>: Website: At a Glance clip panel, new loot filter clip, demo removed</li>
+<li><strong>WOKEPOET-809</strong>: Gear strictness: per-level Small/Normal/Big/Beam ladder</li>
+<li><strong>PR-1424</strong>: PR #1424: Website: At a Glance clip panel, new loot filter clip, demo removed</li>
+<li><strong>WOKEPOET-924</strong>: Website refresh: standout features, hero, retake outdated shots</li>
+<li><strong>WOKEPOET-925</strong>: Patch labels: keep them off the price line on the League chart</li>
+<li><strong>PR-1423</strong>: PR #1423: Website: rotating demo hero, six feature sections plus PoE 2, every shot retaken</li>
+<li><strong>PR-1422</strong>: PR #1422: Price history: patch labels stay off the price line (WOKEPOET-925)</li>
+<li><strong>WOKEPOET-917</strong>: Backlog (Maybe): keyboard search in tables</li>
+<li><strong>WOKEPOET-922</strong>: Price check League range: fall back to poe.ninja daily prices when Market has none</li>
+<li><strong>PR-1421</strong>: PR #1421: Price check: League chart falls back to poe.ninja&#39;s daily prices; y labels no longer clipped (WOKEPOET-922)</li>
+<li><strong>WOKEPOET-923</strong>: Loot filter: cluster enchant rows never match (EnchantmentPassiveNode got the grant text)</li>
+<li><strong>WOKEPOET-906</strong>: Price range band (p10-p90) + one thin-market flag everywhere</li>
+<li><strong>WOKEPOET-902</strong>: Price check: listing funnel line (&quot;Used 14 of 40 listings: 18 price-fixers, 8 stale left out&quot;)</li>
+<li><strong>WOKEPOET-913</strong>: Market tracker: Market map tiles (size = traded value, colour = 24h change)</li>
+<li><strong>PR-1420</strong>: PR #1420: Loot filter: cluster jewels match their enchant rows (WOKEPOET-923)</li>
+<li><strong>WOKEPOET-901</strong>: Price check: unique premiums line (6L/5L/corrupted/foil/foulborn multipliers)</li>
+<li><strong>WOKEPOET-911</strong>: Flips: divine-vs-chaos sell gap column</li>
+<li><strong>WOKEPOET-908</strong>: Price check: Chronicle of Atzoatl by room (room prices + trade search)</li>
+<li><strong>WOKEPOET-907</strong>: Price check: Inscribed Ultimatum payoff (reward vs sacrifice)</li>
+<li><strong>WOKEPOET-912</strong>: Price history: last league&#39;s price as faint dashed line (aligned by league day)</li>
+<li><strong>WOKEPOET-904</strong>: Ctrl+Space anoint: total oil cost + sort by cost</li>
+<li><strong>WOKEPOET-916</strong>: Backlog (Maybe): gem corruption-target prices (21/20, 20/23)</li>
+<li><strong>WOKEPOET-903</strong>: Charts: patch marks on Price history + Market tracker</li>
+<li><strong>PR-1419</strong>: PR #1419: Market: Map tab, the market as tiles by traded value (WOKEPOET-913)</li>
+<li><strong>PR-1418</strong>: PR #1418: Price check: gems get the instant poe.ninja card with corruption targets (WOKEPOET-916)</li>
+<li><strong>PR-1417</strong>: PR #1417: Price check: what each version of a unique is worth (WOKEPOET-901)</li>
+<li><strong>PR-1415</strong>: PR #1415: Price check: Inscribed Ultimatum deal and Chronicle rooms (PoE 1)</li>
+<li><strong>PR-1416</strong>: PR #1416: Price check: listing funnel, price band bar, one thin-market rule (WOKEPOET-902, 906)</li>
+<li><strong>PR-1414</strong>: PR #1414: Tables: the same keys everywhere (/ search, arrows, Enter, Shift+arrows time window)</li>
+<li><strong>WOKEPOET-905</strong>: Net worth: inflation basket split (divine fell vs chaos squeezed)</li>
+<li><strong>PR-1413</strong>: PR #1413: Price history: last league&#39;s price on the same league day (WOKEPOET-912)</li>
+<li><strong>PR-1412</strong>: PR #1412: Flips: Sell for tab, divines or chaos (exalts in PoE 2) per currency</li>
+<li><strong>PR-1411</strong>: PR #1411: Patch marks on the price charts (WOKEPOET-903)</li>
+<li><strong>PR-1410</strong>: PR #1410: Ctrl+Space: amulet anoints with their oil cost, cheapest first (WOKEPOET-904)</li>
+<li><strong>WOKEPOET-921</strong>: PoE 2 trials and Expedition mods from the game&#39;s own tables</li>
+<li><strong>PR-1409</strong>: PR #1409: PoE 2 trials and Expedition mods from the game&#39;s own tables</li>
+<li><strong>WOKEPOET-920</strong>: PoE 2 waystone and tablet mods from the game&#39;s own tables</li>
+<li><strong>PR-1408</strong>: PR #1408: Net worth: inflation hover says whether the divine or chaos moved (basket)</li>
+<li><strong>PR-1407</strong>: PR #1407: PoE 2 waystone and tablet mods from the game&#39;s own tables</li>
+<li><strong>WOKEPOET-900</strong>: PoE 2 Ctrl+Space gem and currency text from the game&#39;s own files</li>
+<li><strong>PR-1406</strong>: PR #1406: PoE 2 Ctrl+Space gem and currency text from the game&#39;s own files</li>
+<li><strong>WOKEPOET-899</strong>: PoE 2 gem levels from the game&#39;s own files</li>
+<li><strong>PR-1405</strong>: PR #1405: PoE 2 gem levels from the game&#39;s own files</li>
+<li><strong>WOKEPOET-898</strong>: PoE 2 areas, route, drop levels, Vaal outcomes from game files</li>
+<li><strong>PR-1404</strong>: PR #1404: PoE 2 areas, route, drop levels and Vaal outcomes from the game&#39;s files</li>
+<li><strong>WOKEPOET-897</strong>: PoE 2 items and stats from the game&#39;s own files (no RePoE)</li>
+<li><strong>PR-1403</strong>: PR #1403: PoE 2 data build reads the game&#39;s own files</li>
+<li><strong>WOKEPOET-896</strong>: Alt+F card counts phantom changes after a quick reset (flaky Currency weights e2e)</li>
+<li><strong>PR-1402</strong>: PR #1402: Alt+F card: a change put back right before the next one cancels out (flaky Currency weights e2e)</li>
+<li><strong>PR-1401</strong>: PR #1401: League patch: game wordings from the game files, not RePoE</li>
+<li><strong>WOKEPOET-892</strong>: Spike: unique item text from game files</li>
+<li><strong>WOKEPOET-891</strong>: Tooltip, bestiary and map-bonus data from game tables</li>
+<li><strong>PR-1400</strong>: PR #1400: Loot filter item lists from the game&#39;s own files</li>
+<li><strong>PR-1399</strong>: PR #1399: PoE 1 data builds: never word a mod with a gem&#39;s quality line</li>
+<li><strong>WOKEPOET-887</strong>: PoE 2 mod tiers from the game files</li>
+<li><strong>PR-1398</strong>: PR #1398: PoE 2 mod tiers from the game files (WOKEPOET-887)</li>
+<li><strong>PR-1397</strong>: PR #1397: Essences, base extras, pantheon, corpses, Blood Altar and map bonuses from the game files</li>
+<li><strong>WOKEPOET-888</strong>: Launch-day mode: read game data from local Steam installs</li>
+<li><strong>WOKEPOET-895</strong>: Beast price check: hide unsearchable mods, show Blood Altar keep chance</li>
+<li><strong>PR-1396</strong>: PR #1396: Game data: launch-day mode reads the local Steam installs (PoE 1 + PoE 2)</li>
+<li><strong>PR-1395</strong>: PR #1395: PoE 2 mod tiers from the game files (WOKEPOET-887)</li>
+<li><strong>PR-1394</strong>: PR #1394: Base, currency and tattoo tooltips from the game&#39;s own files</li>
+<li><strong>PR-1393</strong>: PR #1393: Beasts: hide unsearchable mods, show the Blood Altar keep chance</li>
+<li><strong>WOKEPOET-894</strong>: Beast price check: show the way to trade on the quick card</li>
+<li><strong>PR-1392</strong>: PR #1392: Gem tooltips from the game&#39;s own files</li>
+<li><strong>PR-1391</strong>: PR #1391: Beast price check: unique beasts get the quick card; beast cards show the Price check bar</li>
+<li><strong>PR-1390</strong>: PR #1390: Game wording checked against the game&#39;s own text (English)</li>
+<li><strong>PR-1389</strong>: PR #1389: PoE 1 item list refreshed from the game&#39;s own files</li>
+<li><strong>PR-1388</strong>: PR #1388: PoE 1 stat list refreshed from the game&#39;s own files (WOKEPOET-890)</li>
+<li><strong>WOKEPOET-893</strong>: Loot filter round-trip tests + proof-before-merge rule</li>
+<li><strong>PR-1387</strong>: PR #1387: Loot filter round-trip tests (PoE 1 + PoE 2), always quote spaced values</li>
+<li><strong>WOKEPOET-889</strong>: Own PoE 1 stat wording parser, RePoE out of tier and craft data</li>
+<li><strong>PR-1386</strong>: PR #1386: PoE 1 mod data from our own game extraction, no RePoE</li>
+<li><strong>WOKEPOET-886</strong>: Game-data extractor + PoE 1 bench and Harvest data from game files</li>
+<li><strong>PR-1385</strong>: PR #1385: Read the game&#39;s own data files; crafting bench and Harvest from them</li>
+<li><strong>WOKEPOET-882</strong>: Transfigured gem colours from RePoE instead of GemCheck</li>
+<li><strong>WOKEPOET-884</strong>: Mod tiers from RePoE instead of poedb (PoE 1 and PoE 2)</li>
+<li><strong>WOKEPOET-885</strong>: Own PoE 2 item and stat data instead of Exiled Exchange 2 (before 1.0)</li>
+<li><strong>WOKEPOET-878</strong>: Licence texts, data credits, drop paid font</li>
+<li><strong>PR-1382</strong>: PR #1382: Ship licence texts, credit data and game files, drop paid font</li>
+<li><strong>WOKEPOET-877</strong>: Pick page look file for the global pick-page skill</li>
+<li><strong>PR-1379</strong>: PR #1379: Version 1.330.26</li>
+<li><strong>WOKEPOET-862</strong>: PoE 2 tests for untested tools + shared price check</li>
+<li><strong>WOKEPOET-863</strong>: PoE 2 bug hunt across every PoE 2 tool</li>
+<li><strong>PR-1378</strong>: PR #1378: PoB builds in PoE 2 follows your level</li>
+<li><strong>WOKEPOET-867</strong>: PoE 2 loot filter: league start mode + sticky steps</li>
+<li><strong>PR-1377</strong>: PR #1377: Session story counts logbook runs as maps; PoE 2 bulk says when too few sellers are online</li>
+<li><strong>WOKEPOET-876</strong>: Woke tuned: apply Guy&#39;s per-setting picks</li>
+<li><strong>PR-1376</strong>: PR #1376: PoE 2 league start: no Strictness cap</li>
+<li><strong>PR-1375</strong>: PR #1375: Loot filter: Guy&#39;s Woke tuned picks</li>
+<li><strong>WOKEPOET-865</strong>: PoE 2 Ctrl+Space full parity: inventory + missing data</li>
+<li><strong>WOKEPOET-875</strong>: Listed at Faustus bar: wrong-unit Set buttons and chip wall</li>
+<li><strong>PR-1374</strong>: PR #1374: Listed at Faustus bar: no bait-based Set buttons, this copy only, fewer chips</li>
+<li><strong>WOKEPOET-870</strong>: Loot filter tuning switch: Standard default (NeverSink parity) vs Woke tuned</li>
+<li><strong>WOKEPOET-874</strong>: PoE 2 loot filter: per-level test against NeverSink 2, own filter tuned to it</li>
+<li><strong>PR-1372</strong>: PR #1372: Loot filter: Standard / Woke tuned switch beside Strictness</li>
+<li><strong>WOKEPOET-569</strong>: Flaky e2e: map-mods-tabs &#39;checking a chart shows the verdict card&#39;</li>
+<li><strong>WOKEPOET-495</strong>: Overflow gate in CI</li>
+<li><strong>PR-1371</strong>: PR #1371: Tests: turn the layout gate on in CI</li>
+<li><strong>WOKEPOET-869</strong>: PoE 2 bug hunt follow-up: open items (waystone monster lines, listing currencies, regexText, missing stats, tablet names, league-start exhide, discord test)</li>
+<li><strong>WOKEPOET-658</strong>: Run tracker: remember more than the last map instance</li>
+<li><strong>WOKEPOET-756</strong>: Untangle Session story, Net worth and Session analytics</li>
+<li><strong>PR-1370</strong>: PR #1370: PoE 2 bug hunt follow-up: per-game paste key, waystone crit line, longer search words, league start catch-alls</li>
+<li><strong>WOKEPOET-872</strong>: PoE 2 shadow filter: close NeverSink gaps (rares by base, exotic bases, unpriced currency)</li>
+<li><strong>PR-1368</strong>: PR #1368: Tests: fix PoE 2 live Timeline spec (master red)</li>
+<li><strong>PR-1369</strong>: PR #1369: One shared map tracker for Session story, Net worth, Drop counter and Death recap</li>
+<li><strong>WOKEPOET-871</strong>: PoE 2: welcome card and rail name labels (first run)</li>
+<li><strong>PR-1367</strong>: PR #1367: PoE 2 shadow filter: rares by base rank, exotic bases, unpriced currency beams</li>
+<li><strong>PR-1366</strong>: PR #1366: PoE 2 first run: welcome card specs + quick-start PoE 2 section</li>
+<li><strong>PR-1110</strong>: PR #1110: PR #1096: Loot tab: the Jewels tick box on every row</li>
+<li><strong>PR-1105</strong>: PR #1105: PR #1102: Price check: drop the duplicate Arkhon&#39;s Vault panel on a Nightmare Map</li>
+<li><strong>WOKEPOET-733</strong>: PoE2 4: trades + session log</li>
+<li><strong>WOKEPOET-729</strong>: PoE2 support: audit + plan (poe2 branch)</li>
+<li><strong>WOKEPOET-686</strong>: PoE2 prep C: mark the PoE1-only modules</li>
+<li><strong>WOKEPOET-685</strong>: PoE2 prep B: put PoE1-only features inside tools behind per-module switches</li>
+<li><strong>WOKEPOET-684</strong>: PoE2 prep A: check each tool&#39;s on/off switches are robust</li>
+<li><strong>WOKEPOET-683</strong>: PoE2 rewrite: gem versions</li>
+<li><strong>WOKEPOET-682</strong>: PoE2 rewrite: boss runs</li>
+<li><strong>WOKEPOET-679</strong>: PoE2 rewrite: PoB builds (PoB 2)</li>
+<li><strong>WOKEPOET-678</strong>: PoE2 rewrite: campaign</li>
+<li><strong>WOKEPOET-673</strong>: PoE2 12: medium ports</li>
+<li><strong>WOKEPOET-672</strong>: PoE2 11: small ports</li>
+<li><strong>WOKEPOET-671</strong>: PoE2 10: PoE2 item tooltips and art</li>
+<li><strong>WOKEPOET-669</strong>: PoE2 8: PoE2 fake game and gate tests</li>
+<li><strong>WOKEPOET-668</strong>: PoE2 7: poe.ninja PoE2 prices</li>
+<li><strong>WOKEPOET-667</strong>: PoE2 6: Trade2 search, fetch, bulk exchange, league list</li>
+<li><strong>WOKEPOET-666</strong>: PoE2 5: copy the PoE2 parser beside ours, lazy loaded</li>
+<li><strong>WOKEPOET-665</strong>: PoE2 4: PoE2 data from Exiled Exchange 2</li>
+<li><strong>WOKEPOET-664</strong>: PoE2 3: per-game feature lists</li>
+<li><strong>WOKEPOET-662</strong>: PoE2 1: check open questions</li>
+<li><strong>WOKEPOET-800</strong>: PoE 2 stash and character API spike (F5)</li>
+<li><strong>WOKEPOET-856</strong>: Close the gaps where our loot filter trails NeverSink</li>
+<li><strong>WOKEPOET-692</strong>: Loot filter: own item lists and price guesses (NeverSink retirement M1)</li>
+<li><strong>WOKEPOET-788</strong>: Gear tab premium redesign</li>
+<li><strong>WOKEPOET-370</strong>: Alt+F unique list + tier tooltip: mark drop-restricted uniques</li>
+<li><strong>WOKEPOET-786</strong>: Runs: held 3.30 maps aren&#39;t priced or matched to the stash key</li>
+<li><strong>WOKEPOET-663</strong>: PoE2 2: detect the game at launch, with a Settings override</li>
+<li><strong>WOKEPOET-409</strong>: Alt+T dead with PoB builds off (atlas drawing lost too)</li>
+<li><strong>WOKEPOET-868</strong>: PoE 1 loot filter strictness test: ~2,500 real items labelled per level</li>
+<li><strong>PR-1365</strong>: PR #1365: PoE 2 Ctrl+Space: gem numbers by level and recommended supports</li>
+<li><strong>WOKEPOET-864</strong>: PoE 2 loot filter: Gear, Weights, Charms, Preview, Style editor, Always on pages</li>
+<li><strong>PR-1364</strong>: PR #1364: Loot filter (PoE 2): Gear ranks page and Weights page</li>
+<li><strong>PR-1363</strong>: PR #1363: Loot filter: strictness picks, campaign gear by Strictness, shard prices</li>
+<li><strong>PR-1362</strong>: PR #1362: Loot filter (PoE 2): Charms page and Always on page</li>
+<li><strong>PR-1361</strong>: PR #1361: PoE 2 Ctrl+Space parity: map cards, essences, Vaal Orb outcomes, waystone presets</li>
+<li><strong>PR-1360</strong>: PR #1360: PoE 2 bug hunt: fixes across every PoE 2 tool</li>
+<li><strong>PR-1359</strong>: PR #1359: What&#39;s new: Show me spot for the PoE 2 league start line</li>
+<li><strong>WOKEPOET-866</strong>: PoE 2: one data refresh command + launch-day checklist</li>
+<li><strong>PR-1358</strong>: PR #1358: PoE 2 tests on real items, logs and trade2 replies; four PoE 2 fixes</li>
+<li><strong>PR-1357</strong>: PR #1357: Loot filter (PoE 2): Preview page, Style page, Style editor on each step</li>
+<li><strong>PR-1355</strong>: PR #1355: PoE 2: one command reruns every data build for 1.0, with a change report</li>
+<li><strong>PR-1356</strong>: PR #1356: PoE 2 loot filter: league start mode and sticky steps</li>
+<li><strong>PR-1354</strong>: PR #1354: Strictness corpus test: 2,503 real PoE 1 items per level</li>
+<li><strong>WOKEPOET-857</strong>: Filter coverage: CI check every game item hits a rule + weekly NeverSink diff</li>
+<li><strong>WOKEPOET-861</strong>: Standalone filter export + stale-price warning with rebuild</li>
+<li><strong>PR-1353</strong>: PR #1353: Loot filter: atlas-only bases are Rank 1</li>
+<li><strong>PR-1352</strong>: PR #1352: Loot filter: Offline copy (was Export filter), Strictness picked as you save it</li>
+<li><strong>PR-1351</strong>: PR #1351: Loot filter: Vermillion Ring is an exotic base</li>
+<li><strong>WOKEPOET-859</strong>: Drop corpus: real PoE 1 drops with expected steps, checked on every PR</li>
+<li><strong>PR-1349</strong>: PR #1349: Loot filter: Export filter (was No-app copy) at your Strictness, Looser switch, info icon</li>
+<li><strong>PR-1350</strong>: PR #1350: Loot filter: exotic bases and stack cards show up to Very strict (NeverSink diff picks)</li>
+<li><strong>PR-1348</strong>: PR #1348: Loot filter: special maps never under their tier&#39;s plain look</li>
+<li><strong>PR-1347</strong>: PR #1347: Loot filter: No-app copy one Strictness looser + stale saved-price prompt</li>
+<li><strong>WOKEPOET-858</strong>: Sticky steps: items change step only after a lasting price move</li>
+<li><strong>WOKEPOET-860</strong>: League start mode: first 3 days show all currency, cap strictness</li>
+<li><strong>PR-1346</strong>: PR #1346: Loot filter: real-drop corpus checked on every PR (WOKEPOET-859)</li>
+<li><strong>PR-1344</strong>: PR #1344: Loot filter: league start mode (all currency, Strictness capped for a new league&#39;s first days)</li>
+<li><strong>PR-1345</strong>: PR #1345: Loot filter: every item reaches our rules (CI) + weekly NeverSink diff</li>
+<li><strong>WOKEPOET-853</strong>: PoE 2: own loot filter in shadow mode (NeverSink stays live, log disagreements)</li>
+<li><strong>WOKEPOET-849</strong>: PoE 2 fake-game specs: 9 tools + price check (tests-tools A, tests-pc B)</li>
+<li><strong>PR-1343</strong>: PR #1343: Sticky steps: loot steps change only after a lasting price move</li>
+<li><strong>WOKEPOET-855</strong>: PoE 2 loot filter: Your rules, History, Share codes + strictness by waystone tier (lf-pages A, lf-autostrict A)</li>
+<li><strong>PR-1342</strong>: PR #1342: PoE 2 fake-game specs for 9 tools and the price check; PoE 2 trade links open PoE 2&#39;s site</li>
+<li><strong>PR-1341</strong>: PR #1341: PoE 2 loot filter: our own filter in shadow beside NeverSink (Shadow page, sweep, price check chip)</li>
+<li><strong>WOKEPOET-850</strong>: PoE 2: PoB build Filter tab (build rules in the PoE 2 loot filter)</li>
+<li><strong>WOKEPOET-851</strong>: PoE 2 price check picks: Rarity/Build fit port, hide PoE 1-only chips, unid ninja verdict, filter chip Fix</li>
+<li><strong>PR-1340</strong>: PR #1340: PoE 2 build rules: weapon hiding for flails, daggers, axes and swords</li>
+<li><strong>PR-1339</strong>: PR #1339: PoE 2 price check: unid poe.ninja verdict, filter chip Fix, Build fit + Rarity, PoE 1-only chips hidden</li>
+<li><strong>WOKEPOET-854</strong>: Score labels: points everywhere, rows add up to the total</li>
+<li><strong>PR-1338</strong>: PR #1338: Loot filter: score rows add up to the total, history in points</li>
+<li><strong>PR-1336</strong>: PR #1336: PoE 2: PoB build Filter tab (build rules in the PoE 2 loot filter)</li>
+<li><strong>PR-1337</strong>: PR #1337: PoE 2 loot filter: Your rules, History, Share codes, strictness by waystone tier</li>
+<li><strong>WOKEPOET-852</strong>: PoE 2 run timer: Timeline tab (gaps pick rt-timeline A)</li>
+<li><strong>PR-1335</strong>: PR #1335: Run timer: Timeline tab in PoE 2</li>
+<li><strong>WOKEPOET-848</strong>: Tier table missing on pair, hybrid, veiled and crafted mods</li>
+<li><strong>WOKEPOET-825</strong>: PoE 2: Expedition Logbook price check + remnant mod danger (feature map brief 39)</li>
+<li><strong>PR-1334</strong>: PR #1334: PoE 2 Map mods: no remnant mods rated on a fresh profile</li>
+<li><strong>PR-1333</strong>: PR #1333: Tier table on every tiered price check mod (pairs, hybrids, Jun&#39;s, crafts)</li>
+<li><strong>WOKEPOET-847</strong>: Price check: tier table opens at once on the tier label</li>
+<li><strong>PR-1332</strong>: PR #1332: Price check: tier table opens at once on the tier label</li>
+<li><strong>PR-1331</strong>: PR #1331: Base ranks: Kalandra&#39;s Touch art for Ring, unique-only note on Ring and Ruby Amulet</li>
+<li><strong>WOKEPOET-842</strong>: Base ranks page redesign (pick page A-D)</li>
+<li><strong>PR-1330</strong>: PR #1330: CI: runners on Guy&#39;s PC take unit and e2e jobs when up and free</li>
+<li><strong>WOKEPOET-846</strong>: Gear page: hovering rows lags</li>
+<li><strong>PR-1329</strong>: PR #1329: Loot filter editor: Gear page row hover no longer re-packs the columns</li>
+<li><strong>WOKEPOET-844</strong>: Work doctor: process fixes from 30 Nov to 1 Dec sessions</li>
+<li><strong>WOKEPOET-845</strong>: Gear page slow: every click freezes the editor</li>
+<li><strong>PR-1328</strong>: PR #1328: CI: PoE 2 PRs run PoE 2 specs, e2e on 3 workers</li>
+<li><strong>PR-1326</strong>: PR #1326: What&#39;s new: one file per pull request, so news.ts stops conflicting</li>
+<li><strong>PR-1327</strong>: PR #1327: Loot filter editor: faster Gear page clicks (reuse unchanged Loot tab compiles)</li>
+<li><strong>PR-1325</strong>: PR #1325: Loot filter: Base ranks as a paper doll, every base&#39;s implicits in its tooltip</li>
+<li><strong>PR-1293</strong>: PR #1293: PoE 2: name unidentified uniques from their art, big items too</li>
+<li><strong>WOKEPOET-843</strong>: Net worth: inflation measured against divines</li>
+<li><strong>PR-1323</strong>: PR #1323: Net worth: inflation measured against divines</li>
+<li><strong>PR-1322</strong>: PR #1322: Gear: Guy&#39;s icon picks for special mods</li>
+<li><strong>WOKEPOET-841</strong>: Net worth Per hour card numbers don&#39;t add up (Today, + Hideout, + Inflation)</li>
+<li><strong>PR-1321</strong>: PR #1321: Net worth: Per hour numbers add up (overnight read, inflation, hovers)</li>
+<li><strong>PR-1320</strong>: PR #1320: PR #1319: Loot filter: price white top flasks from trade, not poe.ninja&#39;s Flask page</li>
+<li><strong>PR-1319</strong>: PR #1319: Loot filter: price white top flasks from trade, not poe.ninja&#39;s Flask page</li>
+<li><strong>WOKEPOET-839</strong>: PoE 2: idea picks B builds (omen siblings, unit switch, exchange on price card, Juice tab, Trials tab)</li>
+<li><strong>PR-1318</strong>: PR #1318: Gear: packed boxes, game art icons, tick box on hover, full flask labels</li>
+<li><strong>PR-1317</strong>: PR #1317: PoE 2 loot filter: rulers by poe.ninja price (pick B)</li>
+<li><strong>WOKEPOET-823</strong>: Adopt NeverSink 8.21.2 in the PoE 1 loot filter</li>
+<li><strong>PR-1289</strong>: PR #1289: PoE 2 app shell: per-game follow character, presets, file health, Alt+F tour</li>
+<li><strong>PR-1316</strong>: PR #1316: PR #1289: PoE 2 app shell: per-game follow character, presets, file health, Alt+F tour</li>
+<li><strong>PR-1315</strong>: PR #1315: Loot filter: plain magic takes no crafting base cut, weighted by its own drop tiers</li>
+<li><strong>WOKEPOET-840</strong>: PoE 2 maintenance audit + shared-code merges</li>
+<li><strong>WOKEPOET-832</strong>: PoE 2: Atlas progress from map history</li>
+<li><strong>PR-1314</strong>: PR #1314: PoE 2 Map mods: a Trials tab to rate trial modifiers and afflictions; Ctrl+Space uses your ratings</li>
+<li><strong>PR-1313</strong>: PR #1313: PoE 2 Map mods: a Juice tab, tablet and waystone mods by goal</li>
+<li><strong>PR-1312</strong>: PR #1312: PoE 2 price check: a currency&#39;s Currency Exchange pairs and flip on the price card</li>
+<li><strong>WOKEPOET-834</strong>: PoE 2: Tablet and waystone juice advisor</li>
+<li><strong>WOKEPOET-833</strong>: PoE 2: Trial of Chaos keys and Barya price check / danger</li>
+<li><strong>WOKEPOET-830</strong>: PoE 2: Currency Exchange helper (flips) in Ctrl+Space</li>
+<li><strong>WOKEPOET-829</strong>: PoE 2: Instilling helper (cheapest anoints) in Ctrl+Space</li>
+<li><strong>WOKEPOET-836</strong>: PoE 2: League mechanics with PoE 2&#39;s own mechanics</li>
+<li><strong>PR-1311</strong>: PR #1311: Share PoE 1/PoE 2 copies: run timer, loot filter matching, tree view</li>
+<li><strong>WOKEPOET-837</strong>: PoE 2: Map mods Planner tab for waystones</li>
+<li><strong>WOKEPOET-828</strong>: PoE 2: Uncut gem pricing by level in Ctrl+Space</li>
+<li><strong>PR-1310</strong>: PR #1310: PoE 2 Character tab: resists, attributes and Next to buy</li>
+<li><strong>WOKEPOET-835</strong>: PoE 2: PoB Character tab (your character from its PoB import)</li>
+<li><strong>PR-1309</strong>: PR #1309: PoE 2: one setting for the small price unit (exalts or chaos)</li>
+<li><strong>PR-1308</strong>: PR #1308: PoE 2: Map mods Planner tab for waystones</li>
+<li><strong>PR-1306</strong>: PR #1306: PoE 2 price check: an omen&#39;s side list is the omens for the same craft</li>
+<li><strong>PR-1307</strong>: PR #1307: PoE 2: League mechanics with PoE 2&#39;s own mechanics</li>
+<li><strong>WOKEPOET-831</strong>: PoE 2: Exalt-first prices everywhere</li>
+<li><strong>WOKEPOET-827</strong>: PoE 2: Socketables lookup by kind and slot in Ctrl+Space</li>
+<li><strong>PR-1305</strong>: PR #1305: PoE 2: prices in exalts and divines everywhere (Sales, Session analytics, Ctrl+Space, price check, Boss runs)</li>
+<li><strong>PR-1304</strong>: PR #1304: PoE 2 Ctrl+Space: atlas progress from the map log</li>
+<li><strong>PR-1303</strong>: PR #1303: PoE 2 Ctrl+Space: juice advisor, tablet and waystone mods by goal</li>
+<li><strong>PR-1302</strong>: PR #1302: PoE 2 Ctrl+Space: Trial of Chaos modifiers and Sekhemas afflictions with danger ratings</li>
+<li><strong>PR-1300</strong>: PR #1300: PoE 2 Ctrl+Space: instilling, cheapest amulet anoints by Distilled Emotion price</li>
+<li><strong>PR-1301</strong>: PR #1301: PoE 2 Ctrl+Space: Currency Exchange flips and pairs from poe.ninja&#39;s exchange read</li>
+<li><strong>PR-1299</strong>: PR #1299: PoE 2 Ctrl+Space: uncut gems priced by level, and a gem&#39;s uncut gem priced</li>
+<li><strong>PR-1297</strong>: PR #1297: Loot filter: retire NeverSink for good (no update offer, no GitHub download)</li>
+<li><strong>PR-1298</strong>: PR #1298: PoE 2 Ctrl+Space: socketables by kind and by slot, priced, with what each gives</li>
+<li><strong>WOKEPOET-826</strong>: PoE 2: Omen guide in Ctrl+Space (feature map idea)</li>
+<li><strong>PR-1296</strong>: PR #1296: PoE 2: PoB Character tab from your PoB import</li>
+<li><strong>PR-1295</strong>: PR #1295: Loot filter: NeverSink 8.21.2 ideas (plain magic one tier behind rares, Crystal Belt and Opal Ring exotic, rank moves)</li>
+<li><strong>PR-1294</strong>: PR #1294: PoE 2 Ctrl+Space: omen guide by craft, priced, with each omen&#39;s effect</li>
+<li><strong>WOKEPOET-824</strong>: PoE 2: pins, item hover and per-game stores (feature map Build picks)</li>
+<li><strong>PR-1291</strong>: PR #1291: PoE 2: Net worth docs per game, atlas pin PoE 1 only, item hover notes in exalts</li>
+<li><strong>PR-1292</strong>: PR #1292: PR #1288: PoE 2 price check: Runes column, loot filter chip, catalyst quality</li>
+<li><strong>PR-1290</strong>: PR #1290: PoE 2: Expedition Logbooks and Sagas price check, remnant mods in Map mods</li>
+<li><strong>PR-1288</strong>: PR #1288: PoE 2 price check: Runes column, loot filter chip, catalyst quality</li>
+<li><strong>WOKEPOET-795</strong>: Release 1.330.25 (PoE 1)</li>
+<li><strong>WOKEPOET-670</strong>: PoE2 9: price check audit, PoE1-only sections behind has()</li>
+<li><strong>WOKEPOET-820</strong>: PoE 2 Session analytics: profit per session, map and hour from sales (brief 19)</li>
+<li><strong>PR-1287</strong>: PR #1287: PoE 2 Session analytics: All range sales rows count only this league&#39;s maps</li>
+<li><strong>WOKEPOET-818</strong>: PoE 2 Run timer: act and interlude splits, own PB store (brief 13)</li>
+<li><strong>WOKEPOET-813</strong>: PoE 2 Market: every ninja category, exalt prices, movers, watchlist (brief 17)</li>
+<li><strong>WOKEPOET-735</strong>: PoE2 6: PoB features with PoB for PoE2</li>
+<li><strong>WOKEPOET-819</strong>: PoE 2 Trades: whispers, quick replies, trade window (brief 16)</li>
+<li><strong>PR-1284</strong>: PR #1284: Boss runs PoE 2: the Delirium pinnacle (The Withered Willow)</li>
+<li><strong>PR-1285</strong>: PR #1285: PR #1273: PoE 2: Megalomaniac searcher (Diamond, tree notables, trade2 search)</li>
+<li><strong>PR-1286</strong>: PR #1286: PoE 2: claimable hideouts run with a waystone count as maps</li>
+<li><strong>PR-1273</strong>: PR #1273: PoE 2: Megalomaniac searcher (Diamond, tree notables, trade2 search)</li>
+<li><strong>WOKEPOET-817</strong>: PoE 2 Drop counter: PoE 2 item names, maps from the area table (brief 15)</li>
+<li><strong>WOKEPOET-812</strong>: PoE 2 Session story: waystone maps, hideout time, toast, tonight&#39;s card (brief 14)</li>
+<li><strong>PR-1283</strong>: PR #1283: PoE 2 price check: granted skill, Spirit/sockets/rune rows, desecrated look, sanctified, magic waystones, PoE 2 families</li>
+<li><strong>PR-1281</strong>: PR #1281: PoE 2 Death recap: waystone ratings on deaths, real-log side area fixes</li>
+<li><strong>PR-1282</strong>: PR #1282: PR #1264: PoE 2: Death recap (deaths, zone, waystone mods, Ctrl+Space)</li>
+<li><strong>PR-1264</strong>: PR #1264: PoE 2: Death recap (deaths, zone, waystone mods, Ctrl+Space)</li>
+<li><strong>PR-1280</strong>: PR #1280: PoE 2 price check: exalt prices, Exalted in paid-in and exchange, thin by volume, Runes of Aldur first, tier marks</li>
+<li><strong>PR-1279</strong>: PR #1279: Item data from upstream (038ff62, data version 40)</li>
+<li><strong>PR-1278</strong>: PR #1278: PoE 2 Ctrl+Space: providers found by file name, no shared list</li>
+<li><strong>WOKEPOET-677</strong>: PoE2 rewrite: loot filter</li>
+<li><strong>PR-1277</strong>: PR #1277: PoE 2 Trades: buyers who logged off show as offline</li>
+<li><strong>WOKEPOET-734</strong>: PoE2 5: campaign runner for PoE2 acts</li>
+<li><strong>WOKEPOET-801</strong>: PoE 2: import GGG&#39;s passive tree export (tree + ascendancies)</li>
+<li><strong>WOKEPOET-822</strong>: PoE 2 price check: searches crash / missing rows / exalt prices</li>
+<li><strong>WOKEPOET-680</strong>: PoE2 rewrite: waystones / map check</li>
+<li><strong>PR-1245</strong>: PR #1245: PoE 2: Trade searches with its own saved list and trade2 links</li>
+<li><strong>WOKEPOET-805</strong>: PoE 2 sales from trade2 history (brief 10)</li>
+<li><strong>WOKEPOET-797</strong>: PoE 2 Client.txt reader (F2)</li>
+<li><strong>PR-1275</strong>: PR #1275: PoE 2 price check: new weapon/armour classes, repeated uniques, pseudo totals, waystone and relic rows, thousands</li>
+<li><strong>WOKEPOET-799</strong>: PoE 2 poe.ninja coverage + own price record (F3)</li>
+<li><strong>WOKEPOET-821</strong>: PoE 2 setup wizard + Settings wording (gap brief)</li>
+<li><strong>WOKEPOET-810</strong>: Strictness slider: stay open, hold until Save + reload / Discard</li>
+<li><strong>PR-1274</strong>: PR #1274: PoE 2 price check: exalt asks, PoE 1 data kept out, poe.ninja gems/waystones/links, poedb search</li>
+<li><strong>WOKEPOET-811</strong>: Loot filter: hide unpriced, small gold, plain flasks and jewels at high strictness</li>
+<li><strong>WOKEPOET-803</strong>: PoE 2 Ctrl+Space: item lookups + provider registry (brief 9)</li>
+<li><strong>WOKEPOET-816</strong>: PoE 2 Claude link: per-game tool list and wording (brief 22)</li>
+<li><strong>PR-1272</strong>: PR #1272: PoE 2: setup and Settings follow the game</li>
+<li><strong>PR-1271</strong>: PR #1271: PoE 2: PoB builds read PoE 2&#39;s Path of Building, with PoE 2&#39;s tree, pins and Ctrl+Space</li>
+<li><strong>PR-1270</strong>: PR #1270: PoE 2: Loot filter tool (NeverSink&#39;s PoE 2 filter, Loot tab, Alt+F, Ctrl+Space)</li>
+<li><strong>PR-1269</strong>: PR #1269: Ctrl+Space in PoE 2: 1.0 countdown, Reforging Bench, where to get gems, Do it now hook</li>
+<li><strong>WOKEPOET-814</strong>: PoE 2 Regex library starters: waystones, rares, runes (brief 23)</li>
+<li><strong>PR-1267</strong>: PR #1267: PoE 2: Market with every poe.ninja category, exalt prices, movers and its own watchlist</li>
+<li><strong>PR-1268</strong>: PR #1268: PoE 2: Session story counts waystone maps, hideout time, a toast per run and tonight&#39;s card</li>
+<li><strong>PR-1265</strong>: PR #1265: PoE 2: Session analytics, profit from your sales per session, map and hour</li>
+<li><strong>PR-1266</strong>: PR #1266: PoE 2: Claude link with its own tool list and wording</li>
+<li><strong>PR-1263</strong>: PR #1263: PoE 2: Trades reads PoE 2 whispers, bulk lines and trade2 currency</li>
+<li><strong>PR-1258</strong>: PR #1258: CI: one release-notes file per PR; lint, types and unit tests in one job</li>
+<li><strong>PR-1259</strong>: PR #1259: Boss runs in PoE 2: pinnacle arenas, profit per kill, Ctrl+Space bosses</li>
+<li><strong>PR-1260</strong>: PR #1260: Perf: All JS budget 7000 KB for PoE 2&#39;s lazy chunks</li>
+<li><strong>PR-1261</strong>: PR #1261: PoE 2: Run timer with act and interlude splits and its own PB</li>
+<li><strong>PR-1262</strong>: PR #1262: Drop counter in PoE 2: PoE 2 item names, maps from the area table</li>
+<li><strong>PR-1255</strong>: PR #1255: Loot filter: hide unpriced, small gold, plain flasks and jewels at high strictness</li>
+<li><strong>PR-1256</strong>: PR #1256: Strictness hold: Discard keeps the saved Loot multiplier</li>
+<li><strong>PR-1257</strong>: PR #1257: PoE 2: Regex library starter searches for waystones, rares and runes</li>
+<li><strong>WOKEPOET-798</strong>: PoE 2 game seam (F1)</li>
+<li><strong>WOKEPOET-808</strong>: PoE 2 price check: tier table and Ctrl+Space mod tiers from poe2db data</li>
+<li><strong>PR-1251</strong>: PR #1251: Ctrl+Space in PoE 2: PoE 1&#39;s item buttons, unique mods, gem details, item text, mod tiers</li>
+<li><strong>PR-1252</strong>: PR #1252: Gear strictness: per-level step ladder, no Small from Very strict</li>
+<li><strong>WOKEPOET-806</strong>: PoE 2 mod tiers, weights and essences from poe2db</li>
+<li><strong>PR-1248</strong>: PR #1248: Loot filter: Guy&#39;s flask/tincture ranks as defaults, points on chart labels</li>
+<li><strong>PR-1249</strong>: PR #1249: PoE 2 price check: option mods search by their own trade ids; trade2 data sync and check</li>
+<li><strong>PR-1250</strong>: PR #1250: PoE 2: Campaign tool follows a PoE 2 route, and Ctrl+Space finds campaign zones</li>
+<li><strong>WOKEPOET-802</strong>: PoE 2 data refresh from EE2 + rerunnable script</li>
+<li><strong>WOKEPOET-807</strong>: PoE 2 wiki data: uniques, gems, currency text, bosses by area (poe2wiki)</li>
+<li><strong>WOKEPOET-804</strong>: PoE 2 currency art: own chaos/divine/exalt icons + tier marks</li>
+<li><strong>WOKEPOET-796</strong>: PoE 2 areas data file (F4)</li>
+<li><strong>PR-1247</strong>: PR #1247: PoE 2 Map mods: waystones and precursor tablets</li>
+<li><strong>PR-1246</strong>: PR #1246: PoE 2 price check: PoE 2&#39;s own tier table on mod rows, Ctrl+Space mod tiers</li>
+<li><strong>PR-1243</strong>: PR #1243: Loot filter Gear: Special gear as special cases on Rare gear (points, pin, off)</li>
+<li><strong>PR-1244</strong>: PR #1244: PoE 2: your sales in Net worth (trade2 history, div / chaos switch)</li>
+<li><strong>PR-1242</strong>: PR #1242: PoE 2 price check: skill level mods search the right skill and level</li>
+<li><strong>PR-1241</strong>: PR #1241: Gear points: no gap between + and the number</li>
+<li><strong>PR-1240</strong>: PR #1240: PoE 2: mod tiers, weights and essences per kind of gear from poe2db</li>
+<li><strong>PR-1239</strong>: PR #1239: PoE 2: uniques, gems, currency text and bosses by area from poe2wiki.net</li>
+<li><strong>PR-1238</strong>: PR #1238: PoE 2: read PoE 2&#39;s Client.txt (zone names from scene lines)</li>
+<li><strong>PR-1237</strong>: PR #1237: Version 1.330.25</li>
+<li><strong>PR-1236</strong>: PR #1236: PoE 2: refresh item data from Exiled Exchange 2, as one rerunnable script</li>
+<li><strong>PR-1235</strong>: PR #1235: PoE 2: passive tree from GGG&#39;s export, and Ctrl+Space passive lookups</li>
+<li><strong>PR-1233</strong>: PR #1233: PoE 2: own currency art for prices, tier marks on Greater/Perfect orbs</li>
+<li><strong>PR-1234</strong>: PR #1234: PoE 2 prices: uniques from poe.ninja, and a daily price record so prices aren&#39;t all thin</li>
+<li><strong>PR-1232</strong>: PR #1232: Ctrl+Space in PoE 2: a card for every item, and a provider registry</li>
+<li><strong>PR-1229</strong>: PR #1229: PoE 2 seam: tools declare their games, game profile, per-game stores</li>
+<li><strong>PR-1230</strong>: PR #1230: PoE 2: item info hotkeys open poe2wiki, poe2db and Craft of Exile PoE 2</li>
+<li><strong>PR-1231</strong>: PR #1231: Loot filter Gear: Flasks and Tinctures in Rare gear&#39;s words (F3)</li>
+<li><strong>PR-1228</strong>: PR #1228: PoE 2: area table by Client.txt area id, loaded only in PoE 2</li>
+<li><strong>PR-1227</strong>: PR #1227: PoE 2 instant card: exalt prices</li>
+<li><strong>PR-1226</strong>: PR #1226: PoE 2 price check: rare items keep Spell Damage, Fire Damage and other mods</li>
+<li><strong>PR-1224</strong>: PR #1224: PoE 2 price check: waystones and Mageblood no longer crash the window</li>
+<li><strong>PR-1225</strong>: PR #1225: PoE 2: no false Thin market warning on poe.ninja prices</li>
+<li><strong>PR-1223</strong>: PR #1223: Loot filter Gear: quality per %, rows you turn off, ordered boxes</li>
+<li><strong>PR-1222</strong>: PR #1222: PoE 2: follow the game you start (Auto by default, fast check), PoE 1 tools out of All tools</li>
+<li><strong>WOKEPOET-794</strong>: Loot filter: new filter file fails to load in game (&quot;Failed to load Item Filter&quot;)</li>
+<li><strong>PR-1221</strong>: PR #1221: Loot filter Gear page: S5 redesign (ruler, cards, drops preview)</li>
+<li><strong>PR-1220</strong>: PR #1220: Loot filter: a new filter file waits for the game&#39;s refresh before /itemfilter</li>
+<li><strong>WOKEPOET-793</strong>: Step panel on/off everywhere, Gold steps can be turned off, popups close on alt-tab</li>
+<li><strong>PR-1218</strong>: PR #1218: Font floor: the ruler tag&#39;s eye is an icon (master unit tests green)</li>
+<li><strong>PR-1217</strong>: PR #1217: Loot filter: cap stack sizes so Uber plus loads in the game</li>
+<li><strong>WOKEPOET-792</strong>: Alt+F ruler: drag from the faint needle made the bright needle jump</li>
+<li><strong>PR-1216</strong>: PR #1216: Alt+F ruler: a needle drag moves by how far you drag, never jumps</li>
+<li><strong>WOKEPOET-787</strong>: Overlay vanishes from Win+Shift+S snips</li>
+<li><strong>WOKEPOET-790</strong>: Loot filter editor feels sluggish: performance pass</li>
+<li><strong>PR-1215</strong>: PR #1215: Overlay stays while the Snipping Tool is in front</li>
+<li><strong>WOKEPOET-791</strong>: Ruler redesign A: track and tags, one shared ruler (Loot tab + Alt+F)</li>
+<li><strong>PR-1214</strong>: PR #1214: Loot rulers: track and tags (pick A), one shared ruler for the Loot tab and Alt+F</li>
+<li><strong>PR-1213</strong>: PR #1213: Loot filter editor: faster matching, rebuild and redraw</li>
+<li><strong>WOKEPOET-789</strong>: Loot rulers: drags snap back, hidden widths, hatching, boxed prices, hint text</li>
+<li><strong>PR-1212</strong>: PR #1212: Loot rulers: drags stick, hidden steps keep their price width, hatching back, dotted prices, no hint text</li>
+<li><strong>WOKEPOET-785</strong>: Net worth: leave price moves out of today and per hour</li>
+<li><strong>PR-1211</strong>: PR #1211: Overlay stays in Win+Shift+S snips</li>
+<li><strong>PR-1210</strong>: PR #1210: Net worth: per hour and today leave inflation out, Loot / + Inflation switch</li>
+<li><strong>WOKEPOET-784</strong>: Loot rulers: gaps, overlapping squeezed steps and stacked price boxes at high Strictness</li>
+<li><strong>PR-1209</strong>: PR #1209: Net worth, Runs: hold a 3.30 map under the stash&#39;s key, at its boss&#39;s price</li>
+<li><strong>PR-1208</strong>: PR #1208: Loot filter rulers: one tile per step, no gaps or overlaps</li>
+<li><strong>WOKEPOET-783</strong>: Net worth: conqueror, Elder guardian and Valdo maps from the map tab go unpriced</li>
+<li><strong>WOKEPOET-782</strong>: Ruler step panel redesign (Alt+F / Loot)</li>
+<li><strong>PR-1207</strong>: PR #1207: Net worth: price 3.30 conqueror, Elder guardian and Valdo maps</li>
+<li><strong>WOKEPOET-781</strong>: CI speedups: scoped hand runs, lint/types job, build cache, loot spec split, flaky specs</li>
+<li><strong>PR-1205</strong>: PR #1205: Tests: fix the four specs that flaked most on master</li>
+<li><strong>PR-1206</strong>: PR #1206: Loot filter: ruler step name opens a popover under it (pick A)</li>
+<li><strong>PR-1204</strong>: PR #1204: CI: lint and types beside the unit tests, overlay build cached, loot filter spec in four files, hand runs scoped</li>
+<li><strong>WOKEPOET-780</strong>: Net worth: read the map tab&#39;s special maps (/api/stash)</li>
+<li><strong>PR-1201</strong>: PR #1201: Net worth, Runs: Best drops shows currency and special maps, clearer counts, no misleading &#39;without&#39; line</li>
+<li><strong>PR-1203</strong>: PR #1203: Loot filter: at high Strictness, Small and Normal keep their slot on the rulers and turn back on</li>
+<li><strong>PR-1202</strong>: PR #1202: Net worth: read the map tab&#39;s special maps</li>
+<li><strong>PR-1200</strong>: PR #1200: Loot filter: full section looks (size, colours, sound, beam, icon), edited in the look box</li>
+<li><strong>WOKEPOET-776</strong>: Unify Alt+F and Loot editor (audit)</li>
+<li><strong>WOKEPOET-779</strong>: Always on: mouse Back, and open/change rows in place</li>
+<li><strong>PR-1199</strong>: PR #1199: Loot filter Always on: unfold a section in place, mode and step chips, right-click menu</li>
+<li><strong>PR-1198</strong>: PR #1198: Loot filter: Alt+F and Loot row layouts (rule path, one row line, editor footer, row editor = card body, score card frame)</li>
+<li><strong>PR-1196</strong>: PR #1196: Loot filter: the Alt+F + Loot kit (label-bar ruler, 12 | 1 needles, Price bias, flags, look box, Show it chip)</li>
+<li><strong>PR-1195</strong>: PR #1195: Loot filter: Normal maps get a Loot row per tier, Alt+F opens it</li>
+<li><strong>PR-1194</strong>: PR #1194: Loot tab: mouse Back and a Back link return to the page you came from (Always on)</li>
+<li><strong>WOKEPOET-777</strong>: Alt+F on a plain T16 map (Shrouded Vale) opens the old NeverSink card on our own filter</li>
+<li><strong>PR-1193</strong>: PR #1193: Loot filter, Alt+F: a normal map opens the Loot card, not the old tier keys</li>
+<li><strong>WOKEPOET-778</strong>: Loot: unique base panel layout A + boss uniques you can tick in</li>
+<li><strong>WOKEPOET-773</strong>: Loot tab clean-up: top bars, preview, wording, section header</li>
+<li><strong>WOKEPOET-768</strong>: Chaos Orb card: graph + bulk summary slop + junk 1-div listings</li>
+<li><strong>PR-1192</strong>: PR #1192: Loot: unique base panel (layout A) and boss uniques you can tick in</li>
+<li><strong>WOKEPOET-775</strong>: Loot: Boss drops, also world drops section is always empty</li>
+<li><strong>WOKEPOET-774</strong>: Gold pile look: no outlines, gold glass, louder by sound and beam</li>
+<li><strong>PR-1190</strong>: PR #1190: Loot filter: gold glass look, own gold sound, Gold sound switch</li>
+<li><strong>PR-1191</strong>: PR #1191: Price check: one-line bulk summary, junk asks left out, no Chaos Orb trade search</li>
+<li><strong>WOKEPOET-770</strong>: Loot filter Always on page: icons, less text, and which rules start Always</li>
+<li><strong>PR-1189</strong>: PR #1189: Loot tab: one-line section header, look and Customize on hover</li>
+<li><strong>PR-1187</strong>: PR #1187: Loot: fill Boss drops, also world drops</li>
+<li><strong>PR-1188</strong>: PR #1188: Loot tab: less text on the top bars, icons with detail on hover</li>
+<li><strong>PR-1186</strong>: PR #1186: Loot filter Always on: by page with art and reason icons, Yours + filter, own steps fold, cluster jewels start By price</li>
+<li><strong>WOKEPOET-769</strong>: Loot item rows: column headers, bar, Look sample, step lines</li>
+<li><strong>WOKEPOET-771</strong>: Loot: game-art icon on every section row</li>
+<li><strong>PR-1185</strong>: PR #1185: Loot rows: icon headers, step-look bars, step lines, Normal sample</li>
+<li><strong>PR-1184</strong>: PR #1184: Loot: game-art icon on every section row</li>
+<li><strong>WOKEPOET-772</strong>: Card rewards: average a by-roll unique, estimate a corrupted one</li>
+<li><strong>PR-1183</strong>: PR #1183: Card rewards: average a by-roll unique, estimate a corrupted one</li>
+<li><strong>PR-1182</strong>: PR #1182: Price check: Chaos Orb card gets a graph</li>
+<li><strong>WOKEPOET-732</strong>: PoE2 3: price check, trade2 search, ninja PoE2 prices, Ctrl+Space</li>
+<li><strong>PR-1181</strong>: PR #1181: Ctrl+Space in PoE 2: only the answers that work there</li>
+<li><strong>WOKEPOET-763</strong>: Preview label click opens the old tier editor</li>
+<li><strong>WOKEPOET-761</strong>: Loot filter: one Strictness (per-slot min price, lowest step, overrides)</li>
+<li><strong>PR-1180</strong>: PR #1180: poe.ninja&#39;s PoE 2 prices</li>
+<li><strong>PR-1179</strong>: PR #1179: Loot filter: overrides chip, own-steps hint, Gear Small at high lines</li>
+<li><strong>PR-1178</strong>: PR #1178: Price check on PoE 2&#39;s trade site</li>
+<li><strong>PR-1177</strong>: PR #1177: Loot filter: an Always on page</li>
+<li><strong>WOKEPOET-767</strong>: Net worth: Hideout stat shows 0m while the time bar shows hideout time</li>
+<li><strong>PR-1176</strong>: PR #1176: Loot filter: one stack bar per Loot row instead of the step chips</li>
+<li><strong>WOKEPOET-766</strong>: Loot filter: the Legend is its own tab, next to Preview</li>
+<li><strong>WOKEPOET-762</strong>: Instant card side list fits its rows; card drops chip per stacked deck</li>
+<li><strong>PR-1175</strong>: PR #1175: Loot filter: Preview label click opens the item&#39;s Loot row, not the old tier editor</li>
+<li><strong>PR-1174</strong>: PR #1174: Instant card: side list fits its rows, no Full stack beside a card, deck chip</li>
+<li><strong>PR-1173</strong>: PR #1173: Loot filter: the Legend is its own tab, next to Preview</li>
+<li><strong>PR-1172</strong>: PR #1172: Net worth: Hideout stat matches the time bar, not 0m</li>
+<li><strong>WOKEPOET-765</strong>: Alt+F card: label chips only on hover</li>
+<li><strong>PR-1171</strong>: PR #1171: Loot filter, Alt+F card: label chips only on hover</li>
+<li><strong>WOKEPOET-760</strong>: Loot filter: lime text for item level 86 rares, teal Decent ground</li>
+<li><strong>PR-1170</strong>: PR #1170: Loot filter: lime text for item level 86 rares, Decent on deep teal</li>
+<li><strong>PR-1169</strong>: PR #1169: Loot filter: Strictness sets a min price per inventory slot</li>
+<li><strong>WOKEPOET-731</strong>: PoE2 2: item data + parser (from Exiled Exchange 2)</li>
+<li><strong>PR-1168</strong>: PR #1168: Loot filter: the section swatch card shows a real item on each step</li>
+<li><strong>PR-1167</strong>: PR #1167: Loot filter: section rows line up in fixed columns, one bar per section, named swatches</li>
+<li><strong>WOKEPOET-759</strong>: Loot filter: one Strictness moves the Gear line too</li>
+<li><strong>WOKEPOET-738</strong>: Price check: hover Listed time to show seller and highlight their other listings</li>
+<li><strong>PR-1166</strong>: PR #1166: Loot filter: one Strictness moves the Gear line too</li>
+<li><strong>WOKEPOET-755</strong>: One shared map runs tracker (Runs showed 0 maps with Session story off)</li>
+<li><strong>WOKEPOET-753</strong>: Preview: Every step pile (a few drops from each step)</li>
+<li><strong>WOKEPOET-758</strong>: Loot filter: previews, Legend and header strips show the game&#39;s rarity text colour</li>
+<li><strong>WOKEPOET-757</strong>: Alt+F card: size cut ignored, Can be says Decent while filter hides</li>
+<li><strong>PR-1165</strong>: PR #1165: Net worth Runs: count maps from Client.txt, not only Session story</li>
+<li><strong>PR-1164</strong>: PR #1164: Loot filter, Alt+F card: show the size cut so the card agrees with the filter</li>
+<li><strong>PR-1162</strong>: PR #1162: Loot filter: Discard unsaved changes, Undo names the last one, hover lists them</li>
+<li><strong>PR-1163</strong>: PR #1163: Loot filter: previews, Legend and header strips show the game&#39;s rarity text colour</li>
+<li><strong>WOKEPOET-754</strong>: Loot filter: Legend hub, section ladder strips, Alt+F label parts, Preview levelling marks</li>
+<li><strong>PR-1161</strong>: PR #1161: Loot filter Preview: Every step pile, a few drops from each step</li>
+<li><strong>PR-1160</strong>: PR #1160: Price check: point at a Listed time to see its seller</li>
+<li><strong>WOKEPOET-752</strong>: Loot filter: hideouts (area level 1) skip the levelling floors</li>
+<li><strong>WOKEPOET-751</strong>: Loot filter: own hue per class, special gear white hexagon, rarity text everywhere</li>
+<li><strong>PR-1159</strong>: PR #1159: Loot filter: click a label&#39;s sound mark to hear it</li>
+<li><strong>PR-1158</strong>: PR #1158: Loot filter: Legend hub, section ladder strips, Alt+F label parts, Preview levelling marks</li>
+<li><strong>WOKEPOET-750</strong>: Alt+F card: Can be uniques have no hover tooltip</li>
+<li><strong>PR-1157</strong>: PR #1157: Loot filter: hideouts (area level 1) skip the levelling floors</li>
+<li><strong>PR-1155</strong>: PR #1155: Loot filter: own hue per class, special gear white hexagon, rarity text everywhere</li>
+<li><strong>PR-1156</strong>: PR #1156: Alt+F card: Can be uniques show their item tooltip again</li>
+<li><strong>WOKEPOET-748</strong>: Loot filter: Rare gear legend card (live looks, edge order, real ranked bases)</li>
+<li><strong>PR-1154</strong>: PR #1154: Loot filter: Rare gear legend with the edge order and real ranked bases</li>
+<li><strong>WOKEPOET-745</strong>: Loot filter: rare gear looks (purple Big, rank text tints per rarity, one yellow hexagon)</li>
+<li><strong>WOKEPOET-746</strong>: Alt+F card: Undo offers older steps after switching Show it back</li>
+<li><strong>PR-1153</strong>: PR #1153: Alt+F card: Undo only takes back the card&#39;s own changes</li>
+<li><strong>WOKEPOET-747</strong>: Blurry step names on Classic fills (Alt+F ruler)</li>
+<li><strong>PR-1152</strong>: PR #1152: Loot filter: rare text by base rank per rarity, purple Big rares, step-colour hexagon</li>
+<li><strong>PR-1151</strong>: PR #1151: Alt+F rare card: Show it uses ModeTrack</li>
+<li><strong>PR-1149</strong>: PR #1149: Loot filter: sharp step names on the Classic fills</li>
+<li><strong>PR-1150</strong>: PR #1150: Slim T1 bronze look for choice rows, dropdowns for long rows, orb toggle</li>
+<li><strong>WOKEPOET-744</strong>: Loot filter: 6-linked uniques green, 5-linked cyan (not like plain uniques)</li>
+<li><strong>PR-1148</strong>: PR #1148: Loot filter: 6-linked uniques green, 5-linked cyan</li>
+<li><strong>PR-1147</strong>: PR #1147: Loot filter: Classic palette as the default, one ladder and map icon per class</li>
+<li><strong>WOKEPOET-743</strong>: Loot filter: Classic palette (NeverSink-style ladders per class, strict map icon per class) as default</li>
+<li><strong>PR-1146</strong>: PR #1146: Alt+F card: Always show works on jewel rows in a By price section</li>
+<li><strong>PR-1145</strong>: PR #1145: Alt+F card: fold the At steps into Always show</li>
+<li><strong>WOKEPOET-737</strong>: Colour the whole Trade search mod row for Has / Not</li>
+<li><strong>PR-1144</strong>: PR #1144: Colour the whole Trade search mod row for Has / Not</li>
+<li><strong>PR-1143</strong>: PR #1143: Read PoE 2 items with their own step list</li>
+<li><strong>PR-1142</strong>: PR #1142: Rare weights: identified rares count their base rank</li>
+<li><strong>WOKEPOET-742</strong>: Gear Weights test drops: rank chip opens a dropdown, not click/right-click</li>
+<li><strong>PR-1141</strong>: PR #1141: Gear weights: rank chip opens a menu, no click/right-click changes</li>
+<li><strong>PR-1140</strong>: PR #1140: Alt+F card: Show it as a slim icon track; icons on Loot tab chips</li>
+<li><strong>WOKEPOET-741</strong>: Loot tab: retire items that no longer drop (Guy&#39;s review)</li>
+<li><strong>PR-1139</strong>: PR #1139: Loot tab: retire 164 items that no longer drop</li>
+<li><strong>PR-1138</strong>: PR #1138: Alt+F card: drop the Decides and why lines, the status&#39;s hover says it</li>
+<li><strong>PR-1137</strong>: PR #1137: Loot tab: Drops preview, Show filtered, no line under Strictness</li>
+<li><strong>PR-1136</strong>: PR #1136: Loot tab: On the ground is its own side panel that folds to a strip</li>
+<li><strong>WOKEPOET-740</strong>: Unid Shaper Prismatic Jewel guessed as Anima Stone</li>
+<li><strong>WOKEPOET-739</strong>: Loot filter Alt+F card: unchanged price edit pins rounded price over poe.ninja</li>
+<li><strong>PR-1135</strong>: PR #1135: Price check: unid uniques narrowed by influence, no best match on a weak art guess</li>
+<li><strong>PR-1134</strong>: PR #1134: Loot filter Alt+F card: unchanged price edit keeps poe.ninja&#39;s price</li>
+<li><strong>PR-1133</strong>: PR #1133: Alt+F card: footer names the last change and shows Undo with Ctrl+Z</li>
+<li><strong>PR-1132</strong>: PR #1132: Ship PoE 2 item and stat data, loaded only for PoE 2</li>
+<li><strong>WOKEPOET-730</strong>: PoE2 1: game switch (detect game, PoE2 folders, hide PoE1-only tools)</li>
+<li><strong>PR-1131</strong>: PR #1131: Add a game switch for Path of Exile 2 (experimental)</li>
+<li><strong>PR-1130</strong>: PR #1130: Version 1.330.24, and fix master&#39;s red no-price test</li>
+<li><strong>WOKEPOET-728</strong>: Loot filter tutorial: first-open tour, ? How the filter works page, first Alt+F cards</li>
+<li><strong>PR-1129</strong>: PR #1129: Loot filter tutorial: first-open tour, How the filter works behind ?, first Alt+F cards</li>
+<li><strong>PR-1073</strong>: PR #1073: Loot filter: share a profile, or some of its pages, as a code or file</li>
+<li><strong>PR-1128</strong>: PR #1128: NeverSink watch: weekly issue with what changed in his latest release</li>
+<li><strong>PR-1127</strong>: PR #1127: Loot tab: All loot opens full and folds, each page&#39;s ground beside its ruler</li>
+<li><strong>PR-1126</strong>: PR #1126: Loot tab: real poe.ninja prices for flasks, Chronicles and relics; &quot;no price&quot; instead of 0.3c</li>
+<li><strong>PR-1123</strong>: PR #1123: Alt+F rare card: rule path, Show it per base, drag the needle through base ranks (Guy&#39;s R1)</li>
+<li><strong>PR-1125</strong>: PR #1125: Loot filter window: Loot, Gear, Style, Preview and History tabs for our own filter</li>
+<li><strong>PR-1124</strong>: PR #1124: Loot filter: ship the game&#39;s alert sounds and play previews at the game&#39;s volume</li>
+<li><strong>PR-1068</strong>: PR #1068: Short hover tooltips: one per roll button, gate follows title names</li>
+<li><strong>WOKEPOET-727</strong>: Loot tab: On the ground shows an example pile for every step</li>
+<li><strong>PR-1122</strong>: PR #1122: Loot tab: On the ground shows an example pile for every step</li>
+<li><strong>PR-1121</strong>: PR #1121: Alt+F card: step chips under Always show, no duplicate Step/Price, Ctrl+Z</li>
+<li><strong>PR-1070</strong>: PR #1070: Loot filter: valuable exotics get the Tink look; Base ranks folds base families</li>
+<li><strong>PR-1120</strong>: PR #1120: Alt+F card: rule path picks the level, Show it, typed price, drag the needle for bias</li>
+<li><strong>WOKEPOET-726</strong>: Loot tab: redesign the cluster jewel section</li>
+<li><strong>PR-1119</strong>: PR #1119: Alt+F: no old Tier list under the Loot card</li>
+<li><strong>PR-1118</strong>: PR #1118: Loot filter: fractured jewels and over-quality flasks show at Decent at least; every real drop gets a row</li>
+<li><strong>PR-1117</strong>: PR #1117: Loot rows for unpriced gems and every Viscera</li>
+<li><strong>PR-1116</strong>: PR #1116: Loot › Levelling: act timeline instead of prose; build section mirrored on the Build tab</li>
+<li><strong>PR-1115</strong>: PR #1115: Loot filter: our own filter clears changes saved against NeverSink tiers</li>
+<li><strong>PR-1114</strong>: PR #1114: Loot filter: fractured jewels and over-quality flasks always show</li>
+<li><strong>PR-1113</strong>: PR #1113: Loot tab: a row for every item (Wombgifts, Viscera, keys, unpriced), so Alt+F gives the Loot card</li>
+<li><strong>WOKEPOET-720</strong>: NeverSink retirement M7: retire NeverSink UI, migrate Changes, default on</li>
+<li><strong>PR-1111</strong>: PR #1111: Loot tab: a full ruler per category, coloured labels on the All loot fold</li>
+<li><strong>PR-1112</strong>: PR #1112: Loot tab: cluster jewels as one section folded by size, priced enchant rows</li>
+<li><strong>PR-1096</strong>: PR #1096: Loot tab: the Jewels tick box on every row</li>
+<li><strong>PR-1109</strong>: PR #1109: Rare weights: exotic bases never Large; top 5 mods per class; flask line 4, Iron Flask Top (M8)</li>
+<li><strong>PR-1108</strong>: PR #1108: Loot filter: Equipment › Tinctures, and item icons on flask rows</li>
+<li><strong>WOKEPOET-725</strong>: Filter editor: preview the game&#39;s real alert sounds</li>
+<li><strong>PR-1106</strong>: PR #1106: Map check: Trade search open on every check unless Worth running is</li>
+<li><strong>PR-1107</strong>: PR #1107: Loot filter: Base ranks lanes from our own table on our own filter</li>
+<li><strong>WOKEPOET-717</strong>: NeverSink retirement M4a: endgame item gaps (heist, replicas, unique maps, cluster bases, life/mana flasks, tinctures, corpses)</li>
+<li><strong>PR-1102</strong>: PR #1102: Price check: drop the duplicate Arkhon&#39;s Vault panel on a Nightmare Map</li>
+<li><strong>PR-1104</strong>: PR #1104: Loot filter: play the game&#39;s own alert sounds in the sound picker</li>
+<li><strong>PR-1103</strong>: PR #1103: Loot tab: All loot on one line, and each page&#39;s own bar</li>
+<li><strong>PR-1101</strong>: PR #1101: Loot filter: special maps on a card in their kind&#39;s tint, with a Style picker</li>
+<li><strong>PR-1100</strong>: PR #1100: Loot filter: our own rules show every item class in its plain look, not pink</li>
+<li><strong>WOKEPOET-724</strong>: Loot filter: unique 6-links at least Big, not Tink</li>
+<li><strong>PR-1099</strong>: PR #1099: Loot filter: 6-linked uniques get their own look, not Tink</li>
+<li><strong>WOKEPOET-723</strong>: Loot filter: setting changes take seconds to apply</li>
+<li><strong>PR-1097</strong>: PR #1097: Loot tab: All loot card at the top with one Strictness control</li>
+<li><strong>PR-1098</strong>: PR #1098: Loot filter: our own filter replaces NeverSink by default (M7 full cut)</li>
+<li><strong>PR-1095</strong>: PR #1095: Loot filter: setting changes apply in ~0.6 s instead of 2-4 s</li>
+<li><strong>WOKEPOET-722</strong>: Alt+F on a magic Crimson Jewel shows the unique jewel card</li>
+<li><strong>PR-1093</strong>: PR #1093: Rare weights: white and magic at ×1, plain crafting bases take their own cut; Special gear over the weights&#39; Hide</li>
+<li><strong>PR-1092</strong>: PR #1092: Loot filter: Alt+F on a magic or rare jewel shows its own row, not the unique</li>
+<li><strong>PR-1091</strong>: PR #1091: Loot filter: our own skeleton keeps uniques, maps, jewels and special gear without NeverSink, plus a proof test (M8)</li>
+<li><strong>PR-1090</strong>: PR #1090: Loot filter: own skeleton hides white and blue gear while levelling too</li>
+<li><strong>WOKEPOET-719</strong>: NeverSink retirement M6: identified rares score</li>
+<li><strong>PR-1089</strong>: PR #1089: Loot filter: retire the NeverSink tab; Loot and Equipment on for everyone and out of beta (M7)</li>
+<li><strong>WOKEPOET-716</strong>: NeverSink retirement M3: own skeleton (empty filter file, own BaseType check, strictness on Loot line)</li>
+<li><strong>PR-1088</strong>: PR #1088: Loot filter: day-1 prices for cards, essences, omens and other exchange items</li>
+<li><strong>WOKEPOET-707</strong>: Levelling 8: NeverSink levelling rules off when ours are on + in-game walk</li>
+<li><strong>WOKEPOET-706</strong>: Levelling 7: gems + uniques while levelling</li>
+<li><strong>PR-1087</strong>: PR #1087: Loot filter: Special gear moves to the Equipment tab</li>
+<li><strong>PR-1086</strong>: PR #1086: Perf: raise the All JS target from 5120 to 5600 KB</li>
+<li><strong>WOKEPOET-718</strong>: NeverSink retirement M4b: special rules (exotic mods, variations/classes, influenced normal/magic, idols, enshrouded)</li>
+<li><strong>PR-1084</strong>: PR #1084: Loot filter: Rare weights score identified rares and magic items by their mods</li>
+<li><strong>WOKEPOET-715</strong>: NeverSink retirement M2: own base ranks + exotic split from game data</li>
+<li><strong>PR-1083</strong>: PR #1083: Loot filter: own Loot sections for replicas, unique maps, cluster bases, heist gear, corpses, flasks and tinctures</li>
+<li><strong>PR-1082</strong>: PR #1082: Loot filter: Special gear page, our own rules for exotic mods, variations, item kinds, influenced gear, enshrouded items and idols (M4b)</li>
+<li><strong>PR-1081</strong>: PR #1081: Loot filter: our own base ranks table instead of NeverSink&#39;s lists (M2)</li>
+<li><strong>WOKEPOET-697</strong>: M1: own unique bases and unique sections (early league, high variance, boss) from our data</li>
+<li><strong>PR-1080</strong>: PR #1080: Loot filter: NeverSink&#39;s levelling rules off when ours are on; quest-like items</li>
+<li><strong>PR-1079</strong>: PR #1079: Startup JS: load vuedraggable when the image strip shows (-98 KB)</li>
+<li><strong>WOKEPOET-714</strong>: Originator maps recognised and priced; guessed special maps never hide on a step that&#39;s off</li>
+<li><strong>WOKEPOET-713</strong>: Price check: one-click Base step + poe.ninja base price chip</li>
+<li><strong>WOKEPOET-712</strong>: Recipes: rows default to the reward&#39;s live price</li>
+<li><strong>PR-1078</strong>: PR #1078: Loot filter: recognise Originator maps</li>
+<li><strong>WOKEPOET-705</strong>: Levelling 6: gear ramp</li>
+<li><strong>WOKEPOET-704</strong>: Levelling 5: links/sockets + movement speed boots</li>
+<li><strong>WOKEPOET-703</strong>: Levelling 4: flasks by level</li>
+<li><strong>WOKEPOET-701</strong>: Levelling 2: Levelling section UI</li>
+<li><strong>PR-1069</strong>: PR #1069: Loot filter: Loot looks while levelling and in the hideout, Levelling page with build template and gear</li>
+<li><strong>WOKEPOET-702</strong>: Levelling 3: currency floor</li>
+<li><strong>WOKEPOET-700</strong>: Levelling 1: gate + hideout</li>
+<li><strong>PR-1077</strong>: PR #1077: Loot filter: unique bases from the game data, sections from our own data (M1, part 3)</li>
+<li><strong>WOKEPOET-698</strong>: Alt+F item score card for rares and flasks</li>
+<li><strong>PR-1063</strong>: PR #1063: Alt+F Item score card: answer first, step ruler, tunable rows, flask card alike; No rank and Large cost points</li>
+<li><strong>WOKEPOET-711</strong>: Price check: div card quick card shows full-set reward and set vs reward price</li>
+<li><strong>PR-1076</strong>: PR #1076: Loot filter Jewels: the section header decides (Always by default, or By price)</li>
+<li><strong>WOKEPOET-710</strong>: Readable filter change history (rows say what changed, fold repeats, expand, section chips)</li>
+<li><strong>WOKEPOET-695</strong>: M1: Loot tab rows from our lists, not NeverSink&#39;s BaseType lists</li>
+<li><strong>WOKEPOET-694</strong>: M1: our own price guesses from poe.ninja league history</li>
+<li><strong>PR-1075</strong>: PR #1075: Perf: overlay heap budget 22 -&gt; 25 MB</li>
+<li><strong>PR-1074</strong>: PR #1074: Loot filter: Changes history says what each change moved, folds repeats</li>
+<li><strong>PR-1072</strong>: PR #1072: Loot filter: day-1 prices table from Covens</li>
+<li><strong>PR-1071</strong>: PR #1071: Loot filter: All loot header (H1) and Alt+F layers line with one bias slider (F1)</li>
+<li><strong>WOKEPOET-709</strong>: Base ranks: split Exotic into valuable and the rest</li>
+<li><strong>PR-1067</strong>: PR #1067: Price check: Base step prices gear as its base, poe.ninja Base chip</li>
+<li><strong>WOKEPOET-708</strong>: Loot filter: &quot;Every page&quot; global step row restored</li>
+<li><strong>PR-1058</strong>: PR #1058: Loot filter: Every page step row above the page and section ones</li>
+<li><strong>PR-1066</strong>: PR #1066: Loot filter: gold&#39;s minimap icon is a cross</li>
+<li><strong>PR-1065</strong>: PR #1065: Price check: div card quick card shows its full set&#39;s reward and value</li>
+<li><strong>PR-1064</strong>: PR #1064: Loot filter: Recipes rows default to their reward&#39;s price</li>
+<li><strong>PR-1062</strong>: PR #1062: Price check: compact unique Tier panel</li>
+<li><strong>WOKEPOET-693</strong>: M1: item lists from game data (RePoE → item-lists.json)</li>
+<li><strong>PR-1061</strong>: PR #1061: Loot filter: Loot rows from our own item lists, guesses from last league (M1, part 2)</li>
+<li><strong>PR-1060</strong>: PR #1060: Alt+F card: Price bias &quot;?&quot;, and Go to rule opens the item&#39;s own Loot page</li>
+<li><strong>PR-1059</strong>: PR #1059: Loot filter: one minimap shape per class, squares only for maps</li>
+<li><strong>WOKEPOET-696</strong>: Loot tab: icons and Gold page</li>
+<li><strong>PR-1048</strong>: PR #1048: Loot tab: item art on every class, Gold gets its own page</li>
+<li><strong>PR-1056</strong>: PR #1056: Alt+F card ruler: solid step bar, named needle, start price and stack per step</li>
+<li><strong>WOKEPOET-691</strong>: Loot filter: per-section steps and rulers</li>
+<li><strong>PR-1055</strong>: PR #1055: Loot tab Jewels: no guessed price for what a filter can&#39;t judge</li>
+<li><strong>PR-1054</strong>: PR #1054: Alt+F card: answer first, Shows switch, step ruler, Price bias, Can be list</li>
+<li><strong>WOKEPOET-690</strong>: Loot filter: new default map looks</li>
+<li><strong>PR-1053</strong>: PR #1053: Loot filter: new default map looks (black on white, kind tint on the edge, square icons)</li>
+<li><strong>PR-1052</strong>: PR #1052: Loot tab: variant uniques priced by their cheapest real variant; Unique jewels rows line up</li>
+<li><strong>PR-1051</strong>: PR #1051: Price check filter chip: name Loot tab rules by section, Go to rule opens the row</li>
+<li><strong>WOKEPOET-689</strong>: Rethink unique base tiers (average drop, chase look, boss-only split, 6-link rule)</li>
+<li><strong>PR-1045</strong>: PR #1045: Loot filter: uniques by average drop, Chase uniques, boss split, size cut; exotic bases rose</li>
+<li><strong>PR-1047</strong>: PR #1047: Loot filter: League items you chose to run are Always by default</li>
+<li><strong>PR-1046</strong>: PR #1046: Alt+F: Go to rule on a Loot tab item opens its row and names its section</li>
+<li><strong>PR-1044</strong>: PR #1044: Maps &quot;?&quot; in help format A; help gate has nothing pending</li>
+<li><strong>PR-1036</strong>: PR #1036: Loot tab: maps ground, special maps, gold, jewels, league items, flask line, gold ruler</li>
+<li><strong>PR-1040</strong>: PR #1040: Loot filter: a Decent and Big look per class</li>
+<li><strong>WOKEPOET-688</strong>: Dock &quot;Always&quot; hide on What&#39;s new doesn&#39;t survive updates</li>
+<li><strong>PR-1043</strong>: PR #1043: Loot filter: Base ranks is a section of Equipment; the Prices tab folds into Loot</li>
+<li><strong>PR-1041</strong>: PR #1041: What&#39;s new hidden for good stays quiet after updates</li>
+<li><strong>WOKEPOET-687</strong>: Calmer filter controls (replace Off/Weighted/Always buttons and the Strictness dropdown)</li>
+<li><strong>WOKEPOET-618</strong>: Help tooltips: Settings hints + long hover titles</li>
+<li><strong>WOKEPOET-617</strong>: Help tooltips: rewrite other tools&#39; tips</li>
+<li><strong>WOKEPOET-616</strong>: Help tooltips: rewrite loot filter tips</li>
+<li><strong>PR-1037</strong>: PR #1037: Loot filter: Recipes page, covered presets leave maps to the Loot tab, Alt+F catch-up</li>
+<li><strong>PR-1035</strong>: PR #1035: Loot filter: one rank list (Base ranks moves set Equipment ranks)</li>
+<li><strong>PR-1034</strong>: PR #1034: Loot filter: build Guy&#39;s bug-hunt picks (Off steps hide, ruler nudge, hide all maps, Off gems, quiet/beams, Alt+F rule names)</li>
+<li><strong>PR-1033</strong>: PR #1033: Loot tab: special unique rolls priced per base</li>
+<li><strong>PR-1032</strong>: PR #1032: Loot tab: blighted and blight-ravaged maps priced by tier</li>
+<li><strong>PR-1031</strong>: PR #1031: Loot tab: Foulborn uniques as their own fold</li>
+<li><strong>PR-1030</strong>: PR #1030: Equipment: resist flasks ranked Good by default</li>
+<li><strong>PR-1029</strong>: PR #1029: Equipment: flask ilvl 85 column; Drop tiers and Base ranks say when Equipment decides maps gear</li>
+<li><strong>PR-1028</strong>: PR #1028: Loot tab: Ritual Splinter sits with the splinters</li>
+<li><strong>PR-1027</strong>: PR #1027: Loot tab: uniques priced by their best unique; card folds read two-line rewards</li>
+<li><strong>PR-1026</strong>: PR #1026: Loot filter Alt+F fixes: section defaults, gem bands, flask score, Open on the Loot tab; colour-blind for Loot/Equipment</li>
+<li><strong>PR-1025</strong>: PR #1025: Loot tab fixes: gem Off at 20% quality, no red below Tink, Foulborn orb fold, Jewels text</li>
+<li><strong>PR-1024</strong>: PR #1024: Loot filter: day-1 fallback prices from poe.ninja&#39;s history</li>
+<li><strong>PR-1023</strong>: PR #1023: Equipment tab: a rail with Rare gear and Flasks scored on the same line</li>
+<li><strong>PR-1022</strong>: PR #1022: Loot tab: League items, a mechanic Off in one click</li>
+<li><strong>PR-1021</strong>: PR #1021: Loot tab: Jewels, the cluster price rules on the rail</li>
+<li><strong>PR-1020</strong>: PR #1020: Loot tab: Maps, a tier slider for normal maps</li>
+<li><strong>PR-1019</strong>: PR #1019: Loot tab: Gems, a row per poe.ninja band, with Always folds</li>
+<li><strong>PR-1018</strong>: PR #1018: Loot tab: Uniques, each base priced by its best natural unique</li>
+<li><strong>PR-1016</strong>: PR #1016: Loot tab: the steps as one price ruler</li>
+</ul>
+
+</section>
+</div>
+</body>
+</html>
