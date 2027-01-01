@@ -329,7 +329,7 @@ impl Panel {
             }
             Words::Row if f.is_some_and(|f| f.map_extra) => super::Panel::number_words(&f.map_or(String::new(), text::row_text), not),
             Words::Row | Words::Group => f.map_or(vec![], |f| {
-                let own = text::line_ranges(f, &self.item);
+                let own = text::line_ranges(f, &self.item).or_else(|| if f.sources.len() > 1 && !is_total(f) { look::divine::summed_range(&f.sources) } else { None });
                 let pieces = text::line(&text::row_text(f), f.roll.as_ref().map(|r| r.value), text::roll_pair(f), own.as_ref(), self.data.is_poe2());
                 inked(pieces, kind_colour(l.kind), not)
             }),
@@ -346,7 +346,7 @@ impl Panel {
         let reach = id.filter(|_| on).and_then(|id| self.reach_of(id));
         let wing = f.filter(|_| self.has_wing(alt, window) && l.adds.is_none()).and_then(|f| self.tier_said(l, f).map(|(words, ink, top)| self.wing_tier(f.id, words, ink, top, l.side.is_none_or(|s| s == AffixSide::Both), cx)));
         TipRow {
-            wing, id, words, on, not, any: false, nums, exact: false, before: None, after: None, reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
+            wing, id, words, on, not, any: false, nums, exact: false, before: None, rolled: l.divine.is_some(), after: self.divine_chip(l, window), reach, value: f.and_then(|f| f.roll.as_ref()).map(|r| match l.raised { Some(by) if self.tooltip.raw.is_some() => (r.value / (1. + by / 100.)).ceil(), _ => r.value }), part: l.part,
             tags: skill_picture(l, part).into_iter().chain(kind::orb_of(l.kind, l.vaal).map(|orb| (20., self.gave(orb, f.map_or_else(|| match &l.words { Words::Line(t) => t.clone(), _ => String::new() }, |f| f.id.0.to_string()), 20.)))).chain(f.map_or(vec![], |f| self.line_tags(l, f, part, alt, window, cx))).collect(),
             skill: match &l.words { Words::Line(t) if part == Part::Skills => Some(t.clone()), _ => None },
             ranges: None,

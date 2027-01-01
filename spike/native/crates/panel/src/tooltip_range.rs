@@ -141,7 +141,7 @@ impl Panel {
         // What a line that is off could ask for, as its boxes come up.
         if row.reach.is_none() && boxes && lit && let Some(id) = id { row.reach = self.reach_of(id) }
         let roll = row.reach.as_ref().zip(id).map(|(r, id)| Rc::new(self.roll_of(id, r)));
-        let bar = roll.clone().filter(|r| numbers && row.after.is_none() && r.hi > r.lo);
+        let bar = roll.clone().filter(|r| numbers && (row.after.is_none() || row.rolled) && r.hi > r.lo);
         let scale = bar.as_ref().is_some_and(|r| r.scale);
         // With Alt the bar of the picked line under the mouse is every tier, each to press. Its words stay, and a line that
         // is off has no bar.

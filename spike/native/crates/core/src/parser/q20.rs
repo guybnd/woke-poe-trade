@@ -149,13 +149,14 @@ fn without_parts(sources: Vec<StatSource>) -> Vec<StatSource> {
     sources.into_iter().map(|s| StatSource { contributes: None, ..s }).collect()
 }
 
-struct PropBase {
-    incr: StatRoll,
-    flat: StatRoll,
-    sources: Vec<StatSource>,
+/// A property's mods: what they come to, and each of them.
+pub struct PropBase {
+    pub incr: StatRoll,
+    pub flat: StatRoll,
+    pub sources: Vec<StatSource>,
 }
 
-fn prop_parts(data: &GameData, stats: &PropStats, item: &ParsedItem) -> Result<PropBase, ParseError> {
+pub fn prop_parts(data: &GameData, stats: &PropStats, item: &ParsedItem) -> Result<PropBase, ParseError> {
     let mut out = PropBase { incr: StatRoll::default(), flat: StatRoll::default(), sources: Vec::new() };
     for calc in &item.stats_by_type {
         let total = if has_ref(data, stats.flat, &calc.stat.ref_) {

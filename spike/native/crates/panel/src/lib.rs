@@ -70,6 +70,7 @@ mod tooltip;
 mod tooltip_add;
 mod tooltip_bar;
 mod tooltip_box;
+mod tooltip_divine;
 mod tooltip_gem;
 mod tooltip_item;
 mod tooltip_line;

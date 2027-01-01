@@ -31,6 +31,8 @@ pub(crate) struct TipRow {
     pub before: Option<Tag>,
     /// What stands right after its words: a gem's sockets.
     pub after: Option<Tag>,
+    /// That is how good its rolls are, so its bar stays.
+    pub rolled: bool,
     pub reach: Option<Reach>,
     pub value: Option<f64>,
     /// One of the mods of the total over it.
@@ -48,7 +50,7 @@ pub(crate) struct TipRow {
 }
 impl TipRow {
     pub fn plain(words: Vec<Span>) -> TipRow {
-        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, exact: false, before: None, after: None, reach: None, value: None, part: false, named: None, skill: None, help: None, head: false, wing: None }
+        TipRow { id: None, words, tags: vec![], ranges: None, on: false, not: false, any: false, nums: None, exact: false, before: None, after: None, rolled: false, reach: None, value: None, part: false, named: None, skill: None, help: None, head: false, wing: None }
     }
     /// What its line is called.
     pub fn name(&self) -> (&'static str, usize) { match self.id { Some(LineId::Row(r)) => ("tip-row", r.0 as usize), Some(LineId::Added(i)) => ("tip-added", i), Some(LineId::Group(g)) => ("tip-group", g as usize), Some(LineId::Head(n)) => ("tip-head", n as usize), Some(LineId::Legacy(l)) => ("tip-legacy", l as usize), Some(LineId::Duplicates) => ("tip-duplicates", 0), None => ("tip-line", 0) } }
