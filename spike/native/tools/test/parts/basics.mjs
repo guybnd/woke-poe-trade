@@ -26,7 +26,7 @@ const second = part('second-start', 30, 'A second start ends within 2 seconds, a
 })
 
 const MINE = 'what I had copied'
-const check = part('overlay-and-check', 40, "The overlay's key opens it over the game and shuts it, Escape too, and the game gets neither. Ctrl + D copies the item once, the price check comes with it, Escape gives the game the keyboard, and the clipboard has what it had, for who wants that.", 'The prices: nothing is searched here.', async (p, finds) => {
+const check = part('overlay-and-check', 50, "The overlay's key opens it over the game and shuts it, Escape too, and the game gets neither. Ctrl + D copies the item once, the price check comes with it, Escape gives the game the keyboard, and the clipboard has what it had, for who wants that. Letters typed with the mouse on the check look for a mod to add, and the game gets none.", 'The prices: nothing is searched here.', async (p, finds) => {
   await p.got()
   finds.check('the key opens the overlay', await p.overlay(true) && await p.at(O, 'all-tools'), names(p))
   finds.check('and shuts it', await p.overlay(false))
@@ -50,6 +50,29 @@ const check = part('overlay-and-check', 40, "The overlay's key opens it over the
   finds.check('the clipboard has what it had', await p.wait(async () => await p.act('clip') === MINE, 2000), 'something else')
   await p.key('Escape')
   finds.check('Escape gives the game the keyboard', await p.wait(() => p.front(), 2000))
+
+  // Held until the mouse is on the check, as a player does it: then the check has the keyboard.
+  await p.act('move 600 500')
+  await p.act('down Ctrl')
+  await p.key('D')
+  const lines = await p.at(O, 'filters', 6000)
+  if (lines) await p.act(`move ${middle(lines).map(Math.round).join(' ')}`)
+  const ours = await p.wait(() => p.handed(), 3000)
+  await p.act('up Ctrl')
+  await sleep(200)
+  await p.got()
+  await p.act('type speed')
+  finds.check('letters typed over the check open its list of mods', ours && await p.at(O, 'tip-add'), names(p))
+  const typed = await p.got()
+  finds.check('and none of them is the game\'s', !typed, typed)
+  await p.key('Escape')
+  finds.check('Escape shuts the list and not the check', await p.gone(O, 'tip-add') && p.place(O, 'filters') && await p.handed(), names(p))
+  await p.key('Escape')
+  finds.check('and then the check', await p.wait(() => p.front(), 2000))
+  await p.key('W')
+  await sleep(200)
+  const walks = await p.got()
+  finds.check('the game has its letters again', /W/.test(walks), walks || 'nothing')
   const held = await p.act('held')
   finds.check('no key is stuck', !held, held)
 })

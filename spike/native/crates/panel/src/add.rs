@@ -5,6 +5,7 @@ use woke_ui::places::Placed as _;
 use super::numbers::{AddBox, NumberBox};
 use super::row::kind_colour;
 use super::Panel;
+use super::tooltip::Pop;
 use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, MouseDownEvent, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
 use std::sync::Arc;
 use woke_price::actions::{Action, runes};
@@ -322,6 +323,8 @@ impl Panel {
     }
 
     #[cfg(test)]
+    pub(crate) fn add_words(&self, cx: &gpui::App) -> Option<String> { self.adding.lines.first().map(|l| l.1.field.read(cx).text().to_owned()) }
+    #[cfg(test)]
     pub(crate) fn found_mods(&self) -> Vec<String> { let index = self.kit.add_index(self.on_map()); self.adding.lines.iter().flat_map(|l| &l.1.hits).map(|h| index.entry(h).stat_ref.clone()).collect() }
     /// The empty box's list, while it has the keyboard.
     fn offer(&mut self, group: u32, window: &Window, cx: &mut Context<Self>) {
@@ -435,6 +438,37 @@ impl Panel {
         if self.adding.menu.take().is_some() { self.shut_group_menu(cx); return true }
         open.is_some()
     }
+
+    /// A key's character with no box in focus: a letter opens "Add a mod" with it, and the list that is open takes any.
+    /// Not a digit: that is a stray flask. False: nothing was done.
+    pub fn type_to_add(&mut self, c: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let listed = self.tooltip.pop == Some(Pop::Add);
+        if c.is_empty() || !c.chars().all(|c| if listed { !c.is_control() } else { c.is_alphabetic() }) || !self.can_type_to_add() { return false }
+        if self.tooltip.pop.is_some() && !listed || self.has_menu() || self.menu.is_some() || self.magic_menu.is_some() || self.cluster.is_some() || self.saving.as_ref().is_some_and(|s| s.read(cx).is_open()) { return false }
+        let first = add::groups_of(&self.preset().filters)[0].id;
+        let field = if self.as_tooltip() {
+            if !listed { self.open_adding(first, window, cx) }
+            self.tooltip.finder.as_ref().map(|f| f.field.clone())
+        } else if self.maps.tablet_facts.is_some() {
+            if self.maps.finder.is_none() { self.open_finder(window, cx) }
+            self.maps.finder.as_ref().map(|f| f.field.clone())
+        } else if self.maps.board.is_some() {
+            if self.maps.picking.is_none() { self.open_picking(window, cx) }
+            self.maps.picking.as_ref().map(|p| p.field.clone())
+        } else {
+            self.search_line(first).map(|l| l.field.clone())
+        };
+        let Some(field) = field else { return false };
+        // The gear's tips say it, and lie over the list.
+        self.frame.shut();
+        let text = format!("{}{c}", field.read(cx).text());
+        field.update(cx, |f, cx| { f.set(text, cx); cx.emit(FieldEvent::Changed) });
+        window.focus(&field.focus_handle(cx), cx);
+        cx.notify();
+        true
+    }
+    /// Whether that works for this item: not for a Valdo's map, nor a map with no list of its own.
+    pub(crate) fn can_type_to_add(&self) -> bool { self.can_add() && !self.asks_which() && (self.as_tooltip() || !self.on_strip() || !self.is_valdo() && (self.maps.board.is_some() || self.maps.tablet_facts.is_some())) }
 
     /// For off-screen drawing: `group:words` typed and, with `pick`, its first line taken.
     pub(crate) fn type_added(&mut self, text: &str, pick: bool, window: &mut Window, cx: &mut Context<Self>) {

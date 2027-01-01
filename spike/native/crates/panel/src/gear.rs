@@ -90,6 +90,8 @@ impl Panel {
             .child(head("On all of them"))
             .children(none.map(|k| say(caps(&k), "Untick all"))).children(best.map(|k| say(caps(&k), "Tick the best")))
             .child(say(with("Alt", mouse(Act::Wheel, "Wheel")), "Widen or narrow the rolls"))
+            // A pinned check leaves the keyboard to the game.
+            .when(self.can_type_to_add(), |d| d.child(if self.pinned { say(vec![key_cap("+ Add")], "Click it, then type a modifier") } else { say(vec![key_cap("A"), key_cap("\u{2026}"), key_cap("Z")], "Type to add a modifier") }))
             .child(say(caps("Ctrl + Z"), "Undo"))
     }
 }

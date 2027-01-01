@@ -62,6 +62,8 @@ impl Overlay {
         }
         // The check's key once more, with its Ctrl held all along.
         if crate::platform::ctrl_lifted() { return false }
+        // A price check with the keyboard looks for a mod to add by it. A pinned one leaves letters to search.
+        if self.check_alone() && let Some(p) = self.check_seen(cx) { return p.update(cx, |p, cx| p.type_to_add(k.key_char.as_deref().unwrap_or_default(), window, cx)) }
         // A stray flask key would lose a check, a menu or the filter's card.
         if !self.dock_up() || self.dock.read(cx).has_popup() { return false }
         {
