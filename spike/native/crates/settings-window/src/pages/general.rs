@@ -180,7 +180,7 @@ pub fn look_page(poe2: bool) -> Page {
     let see_through = |see: &See| look_number("woke.panelOpacity", 100.).read(&see.docs.looks, &see.around()).as_f64() < Some(100.);
     let app_icons: Picks = Rc::new(move |_| d.icons.iter().map(|i| (i.id.as_str().into(), i.name.clone().into())).collect());
     let mut colour_rows = vec![
-        Row::switch("own-colours", "Own colours for the app", own, false).hint("Settings, the tab bar and the dock in colours you pick. Tool panels keep the theme."),
+        Row::switch("own-colours", "Custom Colours", own, false).words("own colours for the app colors").hint("Settings, the tab bar and the dock in colours you pick. Tool panels keep the theme."),
         Row::cards("colours", "Presets", colours.clone(), presets, |v, _, _| div().size(px(16.)).child(ink::swatch(says::hex(&v["panel"]), Some(says::hex(&v["accent"])))).into_any_element()).when(coloured.clone()),
     ];
     for (key, label) in [("accent", "Accent"), ("panel", "Background"), ("fg", "Text")] { colour_rows.push(Row::colour(key, label, colours.at(key)).when(coloured.clone())) }
@@ -356,38 +356,43 @@ pub fn price_check(poe2: bool) -> Page {
     let (quick, locked) = (key("hotkey"), key("hotkeyLocked"));
     let hold = |see: &See| see.other("price-check")["hotkeyHold"].as_str().unwrap_or("Ctrl").to_string();
     let tooltip = |see: &See| see.get(&of_first("price-check", "wokeTooltipLook").or(true)) == true;
-    let mut out = Page::new("")
-        .part("League and account", vec![game(poe2).parts.remove(0).rows.remove(0), account_name("Account name")]).ask("stash-auth-status", json!({}))
-        .part("Search", vec![
-            Row::pick("rares", "Mods ticked on rares", p("wokeRareAutoTick"), "obvious", picks(&[("off", "None"), ("obvious", "Obvious only"), ("wanted", "Best 4")])).hint("Obvious only: what that gear is bought for, at tier 3 or better. Best 4 adds rare mods. The price check's gear has more."),
-            Row::pick("fractured-start", "Fractured mods ticked", p("wokeFracturedStart"), "good", picks(&[("good", "Only good ones"), ("always", "Always"), ("never", "Never")])).hint("Only good ones: what that gear is bought for, by the tier that counts as obvious."),
-            Row::pick("state", if poe2 { "Corrupted and Sanctified" } else { "Corrupted" }, p("wokeCorruptedStart"), "any", picks(&[("any", "Any"), ("mine", "Like mine")])).hint("Any finds every copy, and the listings say which are corrupted. Like mine leaves corrupted copies out, unless yours is corrupted."),
-            Row::number("range", "Fill stat values", p("searchStatRange"), 10., (0., 50.), "% around the roll").hint("0 searches for the exact value.").beside(button("Exact value", Do::Change(Doc::All, Rc::new(|v, x| of_first("price-check", "searchStatRange").write(v, 0.into(), x)))).off(|see| see.other("price-check")["searchStatRange"] == 0)),
-            Row::switch("stock", "Always select \"Stock\" filter", p("activateStockFilter"), false),
-            Row::switch("merchant", "Merchant Only", p("merchantOnly"), true).hint("Every search starts with this and the currency below."),
-            Row::pick("currency", "Currency", currency, Value::Null, if poe2 { any(&[("exalted", "Exalted Orb"), ("divine", "Divine Orb"), ("chaos", "Chaos Orb"), ("exalted_divine", "Exalted or Divine Orbs")]) } else { any(&[("chaos", "Chaos Orb"), ("divine", "Divine Orb"), ("chaos_divine", "Both Orbs")]) }).drop(),
-        ])
+    let good = |see: &See| see.get(&of_first("price-check", "wokeRareAutoTick")) == "wanted";
+    // The pictures of the price check's own gear.
+    let coin = |name: &str| Some(format!("/images/{}{name}.png", if poe2 { "poe2/" } else { "" }).into());
+    let mut out = Page::new("").ask("stash-auth-status", json!({}))
+        .part("Auto Select", vec![
+            Row::pick("rares", "Rare Mods", p("wokeRareAutoTick"), "obvious", picks(&[("off", "None"), ("obvious", "Obvious"), ("wanted", "Best")])).sign('\u{f521}').words("mods ticked on rares").hint("What a new check of a rare searches for.\n- **Obvious**: what that gear is bought for, such as life on boots.\n- **Best**: those, and the rarer mods people pay for.\n\nThe gear on the price check has more."),
+            Row::number("most", "Best Mods, Up To", p("wokeBestMods"), 4., (1., 6.), "").sign('\u{f162}').when(good),
+            Row::pick("fractured-start", "Fractured Mods", p("wokeFracturedStart"), "good", picks(&[("good", "Good"), ("always", "Always"), ("never", "Never")])).art(Some("/images/app-icons/fracturing-orb.png".into()), None).words("fractured mods ticked only good ones").hint("Good: only when it's a mod people want on this gear."),
+            Row::pick("state", "Corruption", p("wokeCorruptedStart"), "any", picks(&[("any", "Any"), ("mine", "Match")])).sign('\u{f0e7}').words("corrupted and sanctified like mine").hint(if poe2 { "Any: every copy, and the listings say which are corrupted.\nMatch: only copies that are corrupted or sanctified as yours is." } else { "Any: every copy, and the listings say which are corrupted.\nMatch: only corrupted copies if yours is, else only clean ones." }),
+            Row::number("range", "Minimum Roll", p("searchStatRange"), 10., (0., 50.), "%").sign('\u{f1de}').words("fill stat values rolls start at around the roll exact value").hint("How far below your roll a search starts.\nAt 10%, 100 life on your item finds 90 and up. 0 finds your exact roll.").beside(button("Exact", Do::Change(Doc::All, Rc::new(|v, x| of_first("price-check", "searchStatRange").write(v, 0.into(), x)))).off(|see| see.other("price-check")["searchStatRange"] == 0)),
+        ]).sign('\u{f14a}')
         .part("Window", vec![
-            Row::switch("tooltip-look", "Item tooltip style", p("wokeTooltipLook"), true).hint("The price check looks like the item in the game: click its words and lines to search for them."),
-            Row::switch("tooltip-moves", "Animations in that style", p("wokeTooltipMoves"), true).hint("Lines light up, numbers count, and a gold line runs round the checked item. Off, all of it is there at once.").when(tooltip),
-            Row::switch("mod-tiers", "Show mod tiers", p("wokeTiersShown"), false).hint("P1, S2 and so on beside each mod. Off, they show while you hold Alt.").when(tooltip),
-            Row::pick("roll-ranges", "Roll ranges", p("wokeRollRanges"), "always", picks(&[("always", "Always"), ("ticked", "Ticked"), ("off", "Off")])).hint("What each mod could have rolled, in grey.").when(tooltip),
-            Row::switch("tight", "Tight lines", p("wokeTightLines"), false).hint("Fits long items on the screen with less scrolling.").when(tooltip),
-            Row::switch("roll-percent", "Roll percentage", p("wokeRollPercent"), true).hint("How good the rolls behind DPS and defences are, beside each.").when(tooltip),
-            Row::switch("runes-added", "What runes would add", p("wokeRunesAdded"), true).hint("A button beside DPS and defences: what they would be with iron runes in the item's sockets.").when(move |see| poe2 && tooltip(see)),
-            Row::pick("seller", "Show seller", p("showSeller"), false, Rc::new(|_| vec![(false.into(), "No".into()), ("account".into(), "Account name".into()), ("ign".into(), "Last character name".into())])).hint("Your own listings are highlighted either way."),
-            Row::switch("cursor", "Item Highlight", p("showCursor"), true).hint("The gold box around the item you check, in the game.").words("outline the checked item, gold box around, circle"),
-            Row::switch("travel-shuts", "Close after Travel to Hideout", p("wokeTravelShuts"), false).hint("Once the trade site lets you go. A pinned check stays."),
-            Row::switch("browser", "Enable builtin browser", p("builtinBrowser"), false).hint("Logged in to your PoE account, searches can be more complex, but you may get slightly fewer a minute."),
-        ])
-        .part("Requests to the trade site", vec![
-            Row::switch("auto-quick", "Search at once", p("smartInitialSearch"), true).shown({ let quick = quick.clone(); move |see| format!("When pressing {} + {}", hold(see), quick(see).unwrap_or_default()) }).when(move |see| quick(see).is_some()),
-            Row::switch("auto-locked", "Search at once", p("lockedInitialSearch"), true).shown({ let locked = locked.clone(); move |see| format!("When pressing {}", locked(see).unwrap_or_default()) }).when(move |see| locked(see).is_some()),
-            Row::switch("rares-at-once", "Search rares at once", p("wokeRaresAtOnce"), false).hint("With what is ticked at the start. Each check then uses a search, so many quick ones reach the site's limit sooner."),
-            Row::switch("ninja", "poe.ninja price first", p("wokeNinjaFirst"), true).hint("For currency and other exchange items: search live only on a click"),
-            Row::switch("instant", "Instant price card", p("wokeNinjaInstant"), true).hint("Show it in a small card next to the item instead of the window (Space for live offers)").when(first),
-            Row::number("delay", "Extra time to prevent spurious Rate limiting", delay, 2., (0., f64::MAX), "seconds"),
-        ]);
+            Row::switch("tooltip-look", "In Game Tooltip Style", p("wokeTooltipLook"), true).sign('\u{f553}').words("item tooltip style").hint("The price check looks like the item in the game: click its words and lines to search for them."),
+            Row::switch("tooltip-moves", "Tooltip Animations", p("wokeTooltipMoves"), true).sign('\u{f72b}').words("animations in that style").hint("Lines light up, numbers count, and a gold line runs round the checked item. Off, all of it is there at once.").when(tooltip),
+            Row::switch("cursor", "Item Highlight", p("showCursor"), true).sign('\u{f5cb}').hint("The gold box around the item you check, in the game.").words("outline the checked item, gold box around, circle"),
+            Row::pick("roll-ranges", "Roll Ranges", p("wokeRollRanges"), "always", picks(&[("always", "Always"), ("ticked", "Selected"), ("off", "Off")])).sign('\u{f337}').words("ticked").hint("What each mod could have rolled, in grey.").when(tooltip),
+            Row::switch("tight", "Compact Lines", p("wokeTightLines"), false).sign('\u{f7a4}').words("tight lines line spacing").hint("Fits long items on the screen with less scrolling.").when(tooltip),
+            Row::switch("mod-tiers", "Mod Tiers", p("wokeTiersShown"), false).sign('\u{f012}').words("show mod tiers").hint("P1, S2 and so on beside each mod. Off, they show while you hold [[Alt]].").when(tooltip),
+            Row::switch("roll-percent", "Roll Quality", p("wokeRollPercent"), true).art(coin("divine"), None).words("roll percentage").hint("How good the rolls behind DPS and defences are, beside each.").when(tooltip),
+            Row::switch("runes-added", "Rune Preview", p("wokeRunesAdded"), true).sign('\u{f3a5}').words("what runes would add").hint("A button beside DPS and defences: what they would be with iron runes in the item's sockets.").when(move |see| poe2 && tooltip(see)),
+        ]).sign('\u{f06e}')
+        .part("Search", vec![
+            Row::switch("merchant", "Merchant Only", p("merchantOnly"), true).sign('\u{f54e}').hint("Every search starts with this and the currency below."),
+            Row::pick("currency", "Currency", currency, Value::Null, if poe2 { any(&[("exalted", "Exalted Orb"), ("divine", "Divine Orb"), ("chaos", "Chaos Orb"), ("exalted_divine", "Exalted or Divine Orbs")]) } else { any(&[("chaos", "Chaos Orb"), ("divine", "Divine Orb"), ("chaos_divine", "Both Orbs")]) }).drop().art(coin("chaos"), None),
+            Row::switch("stock", "Stock Filter", p("activateStockFilter"), false).sign('\u{f466}').words("always select \"stock\" filter").hint("For items that stack: only sellers with at least as many as you checked."),
+            Row::switch("auto-quick", "Instant Search", p("smartInitialSearch"), true).sign('\u{f0e7}').words("search at once auto search").shown({ let quick = quick.clone(); move |see| format!("With {} + {}", hold(see), quick(see).unwrap_or_default()) }).when(move |see| quick(see).is_some()),
+            Row::switch("auto-locked", "Instant Search", p("lockedInitialSearch"), true).sign('\u{f0e7}').words("search at once auto search").shown({ let locked = locked.clone(); move |see| format!("With {}", locked(see).unwrap_or_default()) }).when(move |see| locked(see).is_some()),
+            Row::switch("rares-at-once", "Instant Rare Search", p("wokeRaresAtOnce"), false).sign('\u{f0e7}').words("search rares at once").hint("With the mods selected at the start. Each check then uses a search, so many quick ones reach the site's limit sooner."),
+            Row::switch("ninja", "poe.ninja First", p("wokeNinjaFirst"), true).sign('\u{f201}').words("poe.ninja price first").hint("For currency and other exchange items: search live only on a click."),
+            Row::switch("instant", "Instant Price Card", p("wokeNinjaInstant"), true).sign('\u{f2bb}').hint("A small card next to the item instead of the window. [[Space]] brings the live offers.").when(first),
+            Row::number("delay", "Request Delay", delay, 2., (0., f64::MAX), "s").sign('\u{f2f2}').words("extra time to prevent spurious rate limiting requests to the trade site").hint("Extra seconds between requests to the trade site, so it doesn't make you wait."),
+        ]).sign('\u{f002}')
+        .part("Listings", vec![
+            Row::pick("seller", "Seller Name", p("showSeller"), false, Rc::new(|_| vec![(false.into(), "Off".into()), ("account".into(), "Account".into()), ("ign".into(), "Character".into())])).sign('\u{f007}').words("show seller last character name").hint("Your own listings are highlighted either way."),
+            Row::switch("travel-shuts", "Close on Travel", p("wokeTravelShuts"), false).sign('\u{f015}').words("close after travel to hideout").hint("The price check closes once the trade site lets you travel to the seller's hideout. A pinned check stays."),
+            Row::switch("browser", "Built-in Browser", p("builtinBrowser"), false).sign('\u{f0ac}').words("enable builtin browser").hint("Logged in to your PoE account, searches can be more complex, but you may get slightly fewer a minute."),
+        ]).sign('\u{f03a}');
     if !poe2 {
         let verdict = |field: &'static str| by(Doc::All, move |v, _| v["woke"]["disenchantVerdict"][field].clone(), move |v, n, _| {
             let d = &mut v["woke"]["disenchantVerdict"];
@@ -395,11 +400,11 @@ pub fn price_check(poe2: bool) -> Page {
             d[field] = n;
         });
         out = out.part("Disenchant or sell", vec![
-            Row::switch("dust", "Show dust per chaos", verdict("on"), false).hint("For a unique, price check shows its dust per chaos, and says to disenchant it when that's at the line or above."),
+            Row::switch("dust", "Dust per Chaos", verdict("on"), false).hint("For a unique, price check shows its dust per chaos, and says to disenchant it when that's at the line or above."),
             Row::number("dust-line", "Disenchant at", verdict("line"), 5000., (f64::MIN_POSITIVE, f64::MAX), "dust/c").hint("Dust per chaos. 5,000 is a common line.").when(|see| see.all()["woke"]["disenchantVerdict"]["on"] == true),
-        ]);
+        ]).sign('\u{f1b8}');
     }
-    out
+    out.part("League and account", vec![game(poe2).parts.remove(0).rows.remove(0), account_name("Account name")]).sign('\u{f024}')
 }
 /// Its keys are all it has.
 pub fn item_info(poe2: bool) -> Page {

@@ -10,6 +10,7 @@ use crate::data::{Art, Data, PageInfo};
 use crate::feature::{Do as Ask, GAMES, KIND, Options};
 use crate::{keys, modules, pages};
 use find::Hit;
+use rows::Piece;
 use futures::StreamExt;
 use gpui::{AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, SharedString, Stateful, Window, div, point, prelude::*, px};
 use serde_json::{Value, json};
@@ -116,6 +117,9 @@ pub struct SettingsWindow {
     in_setup: bool,
     /// Rows stand in columns: names as wide as they need, the control at the end.
     slim: bool,
+    /// Rows stand in a card that shares the width with another; and some have a sign, so that all names start behind one.
+    narrow: bool,
+    signs: bool,
     /// "Report an issue", with what was typed in it; and whether its pop-up is up.
     report: Option<report::Report>,
     reporting: bool,
@@ -158,7 +162,7 @@ impl SettingsWindow {
         let poe2 = at.poe2;
         SettingsWindow {
             at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, lit_seek: None, scroll: ScrollHandle::new(), list: ScrollHandle::new(), seek: None, undo: vec![], saved: None, target: None, made: HashMap::new(),
-            open: HashSet::new(), sure: None, picking: None, paths: HashSet::new(), tab: None, tab_list: ScrollHandle::new(), in_tab: false, key_field, clashes: false, knocks: vec![], shown: false, fresh: false, added: false, told, poe2, in_setup: false, slim: false, sums: false, report: None, reporting: false,
+            open: HashSet::new(), sure: None, picking: None, paths: HashSet::new(), tab: None, tab_list: ScrollHandle::new(), in_tab: false, key_field, clashes: false, knocks: vec![], shown: false, fresh: false, added: false, told, poe2, in_setup: false, slim: false, narrow: false, signs: false, sums: false, report: None, reporting: false,
         }
     }
     /// Everything as it is now. Read on every draw: the window holds no copy.
@@ -425,28 +429,37 @@ impl SettingsWindow {
     }
     /// A tool's name over its settings, or nothing.
     fn title(&self, t: &SharedString) -> Option<Div> { (!t.is_empty()).then(|| rows::section_title(self.in_setup, t.clone())) }
-    fn draw(&mut self, b: Block, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn draw(&mut self, b: Block, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Vec<Piece> {
         let title = self.title(&b.title).map(|d| d.gap(px(8.)).children(hint(SharedString::from(format!("{}-hint", b.title)), b.what.about())));
-        let room = div().flex().flex_col().flex_none().children(title);
-        Some(match b.what {
+        let mut out: Vec<Piece> = vec![];
+        let wide = |d: Div| Piece::Wide(d.into_any_element());
+        // Hotkeys have theirs on their card.
+        if !matches!(b.what, What::Keys) { out.extend(title.map(wide)) }
+        match b.what {
             What::Switches(p, uses) => {
-                let rows = self.parts(&b.cell, &p, docs, w, cx);
-                room.child(rows).when(!uses.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap(px(8.)).pt(px(8.)).body(MD).text_color(DIM).child("Uses").children(uses.into_iter().map(|u| {
+                let uses = (!uses.is_empty()).then(|| div().flex().flex_wrap().items_center().gap(px(8.)).py(px(6.)).body(MD).text_color(DIM).child("Uses").children(uses.into_iter().map(|u| {
                     let where_ = self.info(u.page).map_or("", |p| p.name.as_str());
                     let chip = SharedString::from(format!("uses-{}", u.label));
                     if self.in_setup { small(chip, u.label) } else { chip_button(chip, false).relative().text_color(GOLD).children(word(|| u.label)).child(u.label) }.children(u.value.map(|v| div().text_color(if u.warn { WARN } else { DIM }).child(format!("· {v}")))).child(icon('\u{f061}', XS))
                         .tooltip(tip(format!("Set in {where_}"))).on_click(cx.listener(move |this, _, _, cx| { this.turn_to(u.page, cx); if u.page != "hotkeys" && u.page != "screen" { this.show(u.label, cx) } }))
-                }))))
+                })));
+                // Its tools' switches beside each other: the page is about them.
+                let mut switches: Vec<AnyElement> = vec![];
+                self.narrow = true;
+                for r in p.rows() { switches.push(div().flex_1().min_w(woke_ui::look::wide(260.)).child(self.row(&b.cell, r, docs, w, cx)).into_any_element()) }
+                self.narrow = false;
+                out.push(wide(rows::card().w_full().when(!switches.is_empty(), |d| d.child(div().flex().flex_wrap().gap_x(px(40.)).children(switches))).children(uses)))
             }
-            What::Rows(p) => room.child(self.parts(&b.cell, &p, docs, w, cx)),
-            What::Plain => room.child(div().py(px(8.)).body(MD).text_color(DIM).child("No settings.")),
+            What::Rows(p) => out.extend(self.pieces(&b.cell, &p, docs, w, cx)),
+            What::Plain => out.push(wide(div().py(px(8.)).body(MD).text_color(DIM).child("No settings."))),
             What::Missing(kind) => {
                 let add = small(SharedString::from(format!("add-{kind}")), format!("Add {}", b.title)).on_click(cx.listener(move |this, _, _, _| { this.added = true; this.feature.act(Ask::Add(kind.clone())) })).into_any_element();
-                room.child(empty_with(Some(woke_ui::parts::states::sign('\u{f055}')), "Not on your overlay yet. Add it to set it up; it stays hidden until you open it.", vec![add]))
+                out.push(wide(div().child(empty_with(Some(woke_ui::parts::states::sign('\u{f055}')), "Not on your overlay yet. Add it to set it up; it stays hidden until you open it.", vec![add]))))
             }
-            What::Keys => { let id = self.page.clone(); let rows = self.keys_of(&id, docs, w, cx)?; room.child(rows) }
-            What::AllKeys => room.child(self.all_keys(docs, w, cx)),
-        }.into_any_element())
+            What::Keys => { let id = self.page.clone(); out.extend(self.keys_of(&id, docs, w, cx)) }
+            What::AllKeys => out.extend(self.all_keys(docs, w, cx)),
+        }
+        out
     }
     /// After the row looked for was drawn: it's brought to the middle, once. The page's own
     /// row in the list only when it's out of sight.
@@ -558,8 +571,8 @@ impl Render for SettingsWindow {
             let blocks = self.blocks(&id, &docs);
             let about: SharedString = blocks.iter().filter(|b| b.title.is_empty()).map(|b| b.what.about()).find(|t| !t.is_empty()).cloned().unwrap_or_default();
             if let Some(p) = self.info(&id) { main.push(self.heading(p, &about).into_any_element()) }
-            let blocks: Vec<AnyElement> = blocks.into_iter().filter_map(|b| self.draw(b, &docs, w, cx)).collect();
-            main.push(div().flex().flex_col().flex_none().gap(px(20.)).children(blocks).into_any_element())
+            let all: Vec<Piece> = blocks.into_iter().flat_map(|b| self.draw(b, &docs, w, cx)).collect();
+            main.push(rows::columns(all).into_any_element())
         } else { main.push(self.results(&typed, &docs, cx).into_any_element()) }
         let report = self.reporting.then(|| self.draw_report(cx));
         div().relative().flex().flex_1().min_h_0().min_w_0().track_focus(&self.focus).child(side).child(carved::rule_down(woke_ui::look::worn())).child(
