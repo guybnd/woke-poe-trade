@@ -225,6 +225,7 @@ impl Panel {
         let size = [18., 17., 16., 15., 14.].into_iter().find(|s| text_width(&name, px(*s), window) < wide - 90.).unwrap_or(13.);
         div().marked("plate").relative().w(px(wide)).h(px(PLATE)).pt(px(6.)).flex().flex_col().items_center()
             .child(item_bar::name_bar(Some(kind.0), true, self.data.is_poe2(), c(kind.1)))
+            .children(self.plate_end())
             .child(div().relative().label(px(size)).line_height(px(22.)).whitespace_nowrap().text_color(rarity_colour(self.item.rarity)).children(places::word(|| name.clone())).child(name))
             .child(div().relative().flex().items_center().label(px(15.)).line_height(px(20.)).whitespace_nowrap().text_color(rarity_colour(self.item.rarity)).children(self.base_line(window, cx)))
             .into_any_element()
