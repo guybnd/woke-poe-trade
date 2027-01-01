@@ -190,7 +190,10 @@ impl SearchBox {
             None if versions.is_empty() => "Unidentified copy".into(),
             None => format!("{} and unidentified", d.by),
         };
-        let fetch = (waiting == 0 && n > 0).then(|| {
+        // Without what a divine sells for, asks in it couldn't be counted.
+        let rates = g.rates();
+        let ready = rates.divine.is_some() && (!self.money().poe2 || rates.exalt.is_some());
+        let fetch = (waiting == 0 && n > 0 && ready).then(|| {
             let what = if stale.is_some() { "Refresh" } else { "Fetch" };
             button("fetch").child(if n == 1 { format!("{what} Price") } else { format!("{what} {n} Prices") })
                 .tooltip(tip(if n == 1 { "One search on the trade site".into() } else { format!("{n} searches on the trade site, about {} seconds", n * 10) }))

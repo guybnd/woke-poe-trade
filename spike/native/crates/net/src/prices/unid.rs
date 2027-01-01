@@ -259,8 +259,8 @@ impl Quotes {
     /// before older ones, whose last names are let go. True when one of them wasn't in line yet.
     pub fn refill(&mut self, league: &str, worth: Worth, names: &[&str], now: f64) -> bool {
         self.at(league, worth);
-        let due: Vec<String> = names.iter().filter(|n| self.saved(league, n).is_none_or(|q| now - q.ts >= REFILL_MS) && self.is_due(n, now) && !self.queue.iter().any(|q| q == *n)).map(|n| n.to_string()).collect();
-        let new = due.iter().any(|n| !self.auto.contains(n));
+        let due: Vec<String> = names.iter().filter(|n| self.saved(league, n).is_none_or(|q| now - q.ts >= REFILL_MS) && self.is_due(n, now)).map(|n| n.to_string()).collect();
+        let new = due.iter().any(|n| !self.is_pending(n));
         self.auto.retain(|n| !due.contains(n));
         self.auto.splice(0..0, due);
         self.auto.truncate(MOST_AUTO);
@@ -386,6 +386,7 @@ impl UnidPrices {
         new
     }
     pub fn request(&self, at: &Shop, names: &[&str]) {
+        if !names.is_empty() && !at.is_ready() { return }
         self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth.clone(), names, now));
     }
     pub fn ask(&self, at: &Shop, name: &str) {

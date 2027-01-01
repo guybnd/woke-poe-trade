@@ -41,7 +41,9 @@ fn poe1() {
         let quotes: std::collections::HashMap<String, Quote> = c["quotes"].as_object().unwrap().iter().map(|(k, q)| (k.clone(), Quote { chaos: q["chaos"].as_f64().unwrap(), listings: q["listings"].as_f64().unwrap() })).collect();
         let px = Poe1::new(&book).quoted(move |n| quotes.get(n).copied());
         let mine = Prefs::read(&c["tool"], false);
-        let bosses: Vec<_> = table::poe1().iter().cloned().chain(nightmare::bosses(nightmare::per_kill(&mine))).collect();
+        // Today's app has poe.ninja's price for The Dark Seer, whose roll sets its worth.
+        let plain = |b: std::sync::Arc<table::Boss>| { let mut b = (*b).clone(); b.drops.iter_mut().for_each(|d| d.variable = false); std::sync::Arc::new(b) };
+        let bosses: Vec<_> = table::poe1().iter().cloned().chain(nightmare::bosses(nightmare::per_kill(&mine)).into_iter().map(plain)).collect();
         let want = c["bosses"].as_array().unwrap();
         assert_eq!(bosses.len(), want.len());
         for (b, want) in bosses.iter().zip(want) {

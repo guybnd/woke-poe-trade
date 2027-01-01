@@ -52,13 +52,13 @@ fn spread<'a>(rows: impl Iterator<Item = &'a Item>, skip_thin: bool) -> Option<S
     Some(Spread { min: all[0], median, max: *all.last()?, count: all.len() })
 }
 /// PoE 1's rows as the Ctrl + Space search has them: nothing is kept twice for its answers.
-pub(crate) struct Searched<'a>(pub &'a woke_search_rows::Prices);
+pub(crate) struct Searched<'a>(pub &'a woke_search_rows::Prices, /** What unidentified copies sell for, by name. */ pub HashMap<&'static str, f64>);
 impl Prices for Searched<'_> {
     fn price(&self, name: &str, variant: Option<&str>) -> Option<f64> { pick(|| self.0.rows(name), name, variant).map(|r| r.chaos) }
     fn thin(&self, name: &str, variant: Option<&str>) -> Option<u32> { pick(|| self.0.rows(name), name, variant).filter(|r| is_thin(r)).map(|r| r.gaps) }
     fn variants(&self, name: &str, skip_thin: bool) -> Option<Spread> { spread(self.0.rows(name), skip_thin) }
     fn all_thin(&self, name: &str) -> bool { self.0.rows(name).next().is_some() && self.0.rows(name).all(is_thin) }
-    fn quote(&self, _: &str) -> Option<Quote> { None }
+    fn quote(&self, name: &str) -> Option<Quote> { self.1.get(name).map(|&chaos| Quote { chaos, listings: 0. }) }
 }
 
 fn cheapest<'a>(rows: impl Iterator<Item = &'a Item>) -> Option<&'a Item> { rows.reduce(|m, r| if r.chaos < m.chaos { r } else { m }) }

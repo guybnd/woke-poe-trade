@@ -14,6 +14,7 @@ use woke_base::text::{trim, utf16};
 use woke_net::boss2::{self, Gem, Origin, RAISES};
 use woke_net::js;
 use woke_net::prices::gems::signed;
+use woke_net::prices::variable::is_variable;
 use woke_search_rows::text::{letters_of, rank};
 use woke_search_rows::{Action, Card, Cell, Cx, Offers, Read, Row, Section, Table, TableRow, Tip};
 
@@ -87,7 +88,7 @@ fn drop_row(d: &Drop, chaos: Option<f64>, label: String) -> Row {
 /// Without the dearest of its drops a kill's sum would say far too little: then there's none, and this says why.
 fn not_looked_up(b: &Boss, price: &dyn Fn(&Drop) -> Option<f64>) -> Option<String> {
     let names: Vec<&str> = b.drops.iter().filter(|d| d.variable && d.chance.is_some() && price(d).is_none()).map(|d| &*d.name).collect();
-    (!names.is_empty()).then(|| format!("No unidentified price yet: {}.", names.join(", ")))
+    (!names.is_empty()).then(|| format!("No unidentified price: {}.", names.join(", ")))
 }
 fn card(b: &Boss, cx: &Cx) -> Card {
     let price = |n: &str| cx.price(n);
@@ -155,7 +156,7 @@ impl Offers for DropsFrom {
             }));
             // Likeliest first.
             from.sort_by(|a, b| b.0.total_cmp(&a.0));
-            let d = by.first().map_or_else(|| Drop::new(name), |(_, d)| (*d).clone());
+            let d = by.first().map_or_else(|| Drop { variable: is_variable(name, false), ..Drop::new(name) }, |(_, d)| (*d).clone());
             drop_card("drop", &d, drop_row(&d, drop_price(cx, &d), name.into()), from.into_iter().map(|f| f.1).collect(), cx)
         }).collect()
     }
@@ -163,10 +164,11 @@ impl Offers for DropsFrom {
 
 // ---- PoE 1's Nightmare maps ----
 
+fn searched<'a>(cx: &'a Cx) -> Searched<'a> { Searched(cx.prices, MAPS.iter().filter_map(|m| Some((m.unique, (cx.unid)(m.unique)?))).collect()) }
 /// The five by what their loot is worth, by the player's own numbers. The map you run is the entry, and every drop counts.
 fn evaluate(mine: Prefs, cx: &Cx) -> Vec<Worth> {
     let p = Prefs { own_entry: false, planned_runs: 0., ..mine };
-    let mut all: Vec<Worth> = nightmare::bosses(nightmare::per_kill(&p)).iter().map(|b| weigh(b, false, &p, &Searched(cx.prices))).collect();
+    let mut all: Vec<Worth> = nightmare::bosses(nightmare::per_kill(&p)).iter().map(|b| weigh(b, false, &p, &searched(cx))).collect();
     all.sort_by(|a, b| b.loot.total_cmp(&a.loot));
     all
 }
@@ -235,12 +237,14 @@ fn map_card(w: &Worth, vaults: &Vaults, cx: &Cx) -> Card {
     ];
     if let Some(v) = vaults.of(m) {
         let row = Row::new(format!("Extra: {} (Average)", v.name)).action(Action::search("Vault Rewards", v.short()));
-        summary.push(match nightmare::typical(v, &Exact(Searched(cx.prices))) { Some(c) => row.chaos(c), None => row.value("varies").dim() });
+        summary.push(match nightmare::typical(v, &Exact(searched(cx))) { Some(c) => row.chaos(c), None => row.value("varies").dim() });
     }
     // They are sorted by what they add.
     let drops = w.drops.iter().map(|d| {
         let what = if d.name.strip_suffix(" Fragment").is_some_and(|f| m.favoured.contains(&f)) { " · favoured" } else if d.name == m.unique { " · its unique" } else { "" };
-        Row::new(format!("{} · {}{what}", d.name, share(d))).chaos(d.price.chaos).item(&d.name).bulk()
+        let label = format!("{} · {}{what}", d.name, share(d));
+        if is_variable(&d.name, false) { return drop_row(&Drop { variable: true, ..Drop::new(&d.name) }, d.price.chaos, label) }
+        Row::new(label).chaos(d.price.chaos).item(&d.name).bulk()
     }).collect();
     let worth = profit.map_or("T17".into(), |p| format!("{} a map", signed(p, |c| cx.rates.price(c))));
     Card::new(format!("nightmare:{}", m.id), "Bosses", format!("{} (Nightmare)", w.boss.name), format!("{} · {worth}", m.bosses[0]), DRAGON).tip(Tip::of(MAP))
