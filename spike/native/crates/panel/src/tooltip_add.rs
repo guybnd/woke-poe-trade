@@ -251,15 +251,18 @@ impl Panel {
     // ---- the keyboard ----
 
     fn shown_rows(&self) -> Vec<Arc<Row>> { self.tooltip.finder.iter().flat_map(|f| &f.look.sections).flat_map(|s| &s.rows).cloned().collect() }
-    /// Enter adds the marked mod, with its min ready to type.
-    fn enter_mod(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+    /// Enter adds the marked mod, with its number ready to type.
+    pub(crate) fn enter_mod(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.tablet_tip().is_some() { if let Some(at) = self.tooltip.finder.as_ref().and_then(|f| f.sel) { self.enter_tablet(at, w, cx) } return }
         let Some(row) = self.tooltip.finder.as_ref().filter(|f| f.ask.cat != Cat::Own).and_then(|f| f.sel).and_then(|s| self.shown_rows().get(s).cloned()) else { return };
         let Some(at) = self.press_mod(&row, false, cx) else { return };
         self.shut_pop(w, cx);
         if self.preset().filters.added_mods.get(at).is_some_and(|m| m.stat_ref.contains('#')) {
-            let min = self.number_box(NumberBox::Add(AddBox::Min(at)), "min", w, cx);
-            w.focus(&min.focus_handle(cx), cx);
+            // Where less is better its number is the most it may be.
+            let low = self.added_reach(at).is_some_and(|r| r.is_low());
+            let (of, hint) = if low { (AddBox::Max(at), "max") } else { (AddBox::Min(at), "min") };
+            let field = self.number_box(NumberBox::Add(of), hint, w, cx);
+            w.focus(&field.focus_handle(cx), cx);
             self.tooltip.pop = Some(Pop::Number(LineId::Added(at)));
         }
     }

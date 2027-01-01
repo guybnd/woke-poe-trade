@@ -262,7 +262,7 @@ impl Panel {
             let mut at = tablet::At { data: &data, item: &item, mods: &mods, preset: &mut self.presets.presets[i] };
             self.maps.tablet.open(&mut at, &set);
             self.maps.tablet_facts = self.maps.tablet.facts(&mut at, &set).map(Rc::new);
-        }
+        } else if tablet::without_box(&mut self.presets.presets[i].filters) { self.boxes.retain(|b, _| !matches!(b, super::numbers::NumberBox::Add(_))) }
         self.maps.owned = strip::owned(self.stats(), self.maps.facts.is_some() || self.maps.board.is_some());
         if let Some(b) = &self.maps.board { self.maps.owned.extend(b.owned.iter().copied()) }
         if let Some(t) = &self.maps.tablet_facts { self.maps.owned.extend(t.owned.iter().copied()) }

@@ -324,6 +324,15 @@ fn an_added_reduced_mod_asks_for_less(cx: &mut TestAppContext) {
             let r = p.reach_of(LineId::Added(0)).unwrap();
             assert!(r.is_low() && r.own.1 < 0. && r.hi < 0., "{game:?} {r:?}");
             if let Some(best) = r.tiers.first() { assert_eq!(r.tier_of([None, Some(best.max)]), Some(best.tier), "{game:?}") }
+            // The item's own number beside the listings', which have it below zero.
+            assert_eq!(p.columns().iter().find(|c| c.key.starts_with("added")).and_then(|c| c.yours), Some(-v), "{game:?}");
         });
+        // From the list, Enter leaves the most it may be ready to type.
+        let without = text.lines().map(|l| if l.contains(" reduced ") { "+20(15-25) to maximum Life" } else { l }).collect::<Vec<_>>().join("\n");
+        let mut o = styled_text(game, &without, cx);
+        o.step("find=Poison Duration on you");
+        o.panel.update_in(o.cx, |p, w, cx| { p.tooltip.finder.as_mut().unwrap().sel = Some(0); p.enter_mod(w, cx) });
+        let field = o.panel.read_with(o.cx, |p, _| p.boxes[&crate::numbers::NumberBox::Add(crate::numbers::AddBox::Max(0))].0.clone());
+        assert!(o.cx.update(|w, cx| gpui::Focusable::focus_handle(&field, cx).is_focused(w)), "{game:?}");
     }
 }

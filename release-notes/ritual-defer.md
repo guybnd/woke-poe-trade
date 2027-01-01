@@ -1,1 +1,2 @@
-- Price check (PoE 2): a Tablet's "reduced" and "slower" modifiers find listings again: Deferring Favours, Rerolling Favours and Delirium Fog found none.
+- Price check (PoE 2): Tablets with reduced Tribute costs for Deferring or Rerolling Favours, or slower Delirium Fog, find listings again.
+- Search (Ctrl + Space): affixes with "reduced", such as "of the Antitoxin", now search for that modifier too.

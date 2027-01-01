@@ -388,9 +388,10 @@ fn ref_negated(data: &GameData, ref_: &str) -> bool {
 /// Your item's number for an added mod it has anyway: its row's, or its own lines added up.
 fn own_number(data: &GameData, m: &AddedRow, rows: &[StatRow], item: Option<&ParsedItem>) -> Option<f64> {
     let kinds: &[&str] = if m.kind == "explicit" { &["explicit", "fractured"] } else { &[&m.kind] };
+    let less = m.reversed || ref_negated(data, &m.stat_ref);
     let row = rows.iter().find_map(|r| {
         let roll = r.roll.filter(|_| !r.is_group && r.stat_ref == m.stat_ref)?;
-        kinds.contains(&domain(r.trade_id.first().map_or("", String::as_str))).then_some(roll.value)
+        kinds.contains(&domain(r.trade_id.first().map_or("", String::as_str))).then_some(if roll.is_negated != less { 0. - roll.value } else { roll.value })
     });
     if row.is_some() || m.kind == "pseudo" {
         return row;
@@ -401,7 +402,7 @@ fn own_number(data: &GameData, m: &AddedRow, rows: &[StatRow], item: Option<&Par
         .filter(|c| c.stat.ref_ == m.stat_ref && kinds.contains(&c.kind.as_str()))
         .flat_map(|c| &c.sources)
         .filter_map(|s| s.contributes.map(|r| r.value).or(s.stat.roll.as_ref().map(|r| r.value))))?;
-    Some(if m.reversed || ref_negated(data, &m.stat_ref) { -total } else { total })
+    Some(if less { -total } else { total })
 }
 
 /// An added mod's line, in the wording its numbers are of.

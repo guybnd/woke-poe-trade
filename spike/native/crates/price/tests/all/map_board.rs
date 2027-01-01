@@ -332,6 +332,17 @@ fn a_tablets_reduced_mods_find_it() {
         strip.remove(&mut at, 0);
         strip.load(&mut at, &saved);
         assert_eq!(ask(at.preset), turn(high), "{} saved", m.key);
+        // Without the box it asks for the same, and so does a search saved with the site's own number.
+        tablet::without_box(&mut at.preset.filters);
+        let mine = &at.preset.filters.added_mods[0];
+        assert_eq!((mine.reversed, mine.min, mine.max), (false, turn(high).0, turn(high).1), "{}", m.key);
+        assert_eq!(ask(at.preset), turn(high), "{} without the box", m.key);
+        if less {
+            let mut typed = saved.clone();
+            (typed.lines[0].min, typed.lines[0].max) = (None, Some(-high));
+            strip.load(&mut at, &typed);
+            assert_eq!(ask(at.preset), turn(high), "{} typed below zero", m.key);
+        }
         // Another tablet of its type, without the mod.
         let other = parse(&TWO.data, &format!("Item Class: Tablet\nRarity: Normal\n{base}\n--------\nItem Level: 80\n")).unwrap();
         let mut p = create_presets(&TWO.data, &TWO.tables, &other, &Options::new("Standard")).unwrap().presets.remove(0);

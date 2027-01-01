@@ -187,6 +187,19 @@ fn put(m: &mut AddedMod, to: Want) {
     if m.group == NEVER && let Some(was) = m.before_not.take() { (m.min, m.max) = (was.min, was.max) }
     m.group = if to == Want::Some { SOME } else { MUST };
 }
+/// Its numbers in the "reduced" wording or the trade site's. One typed the site's way, below zero, asks for the same as before.
+fn reword(m: &mut AddedMod, reversed: bool) {
+    if m.reversed == reversed { return }
+    let turn = |min: &mut Option<f64>, max: &mut Option<f64>| if !reversed || min.or(*max).is_some_and(|v| v < 0.) { (*min, *max) = (max.map(|v| 0. - v), min.map(|v| 0. - v)) };
+    m.reversed = reversed;
+    turn(&mut m.min, &mut m.max);
+    if let Some(was) = &mut m.before_not { turn(&mut was.min, &mut was.max) }
+}
+/// The mods stay in a check whose box went: they go by the trade site's numbers there. True: some changed.
+pub fn without_box(f: &mut ItemFilters) -> bool {
+    let all = f.added_mods.iter_mut().filter(|m| m.reversed);
+    all.map(|m| reword(m, false)).count() > 0
+}
 fn made(stat_ref: &str, trade_id: &[String], min: Option<f64>, on: bool) -> AddedMod {
     AddedMod { stat_ref: stat_ref.into(), group: MUST, weight: None, kind: AddedModKind::Explicit, trade_id: trade_id.to_vec(), options: vec![], min, max: None, disabled: !on, before_not: None, reversed: false }
 }
@@ -235,7 +248,7 @@ impl Strip {
         // Its numbers are as the tablet says them, also in a search saved before.
         for m in &mut at.preset.filters.added_mods {
             let own = k.own.iter().find(|o| share(&o.trade_id, &m.trade_id)).map(|o| o.reversed);
-            m.reversed = own.or_else(|| at.mods.of_id(&m.trade_id).map(|i| at.mods.mods[i].reversed)).unwrap_or(m.reversed);
+            reword(m, own.or_else(|| at.mods.of_id(&m.trade_id).map(|i| at.mods.mods[i].reversed)).unwrap_or(m.reversed));
         }
         let (some, room, _) = Self::room(k, at);
         let group = |id, kind, min| AddedGroup { id, kind, min, max: None };
