@@ -1,0 +1,2 @@
+- Price check: a PoE 2 boss unique now shows its boss's other drops, with prices and drop chances. Bosses were added in both games: Trialmaster, the First Ones and Delirium bosses in PoE 1, Corrupted Nexus, the Conquerors' castles and Zarokh's relic runs in PoE 2.
+- Price check: the Corrupted Blood column in listings is now called Blood, not Life.

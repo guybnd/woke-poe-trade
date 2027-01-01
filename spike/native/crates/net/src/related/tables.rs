@@ -1,19 +1,19 @@
 //! Who drops what, and the keystones conquerors give. PoE 1's.
 
-/// Uniques only one boss drops that the drop groups don't list.
-pub const BOSS_DROPS: [(&str, &[&str]); 20] = [
+/// Uniques only one boss drops that the drop groups don't list, by poedb or the wiki's item pages (1 Jan 2027).
+pub const BOSS_DROPS: [(&str, &[&str]); 28] = [
     ("Aul, the Crystal King", &["Ahkeli's Meadow", "Aul's Uprising", "Crown of the Tyrant", "Putembo's Mountain", "Uzaza's Valley"]),
     ("Kurgal, the Blackblooded", &["Ahkeli's Valley", "Command of the Pit", "Hale Negator", "Putembo's Meadow", "Uzaza's Mountain"]),
-    ("Ahuatotli, the Blind", &["Ahkeli's Mountain", "Cerberus Limb", "Doryani's Machinarium", "Putembo's Valley", "Uzaza's Meadow"]),
+    ("Ahuatotli, the Blind", &["Ahkeli's Mountain", "Cerberus Limb", "Doryani's Machinarium", "Putembo's Valley", "Uzaza's Meadow", "Curiosity"]),
     ("Atziri, Queen of the Vaal", &["Atziri's Promise", "Atziri's Step", "Doryani's Invitation", "Pledge of Hands"]),
     ("Uber Atziri", &["Atziri's Acuity", "Atziri's Disfavour", "Atziri's Reflection", "Atziri's Rule", "Atziri's Splendour", "Beauty", "The Vertex", "Triumvirate Authority"]),
     ("Incarnation of Dread", &["Bonemeld", "Seven Teachings", "The Dark Monarch", "Wine of the Prophet"]),
     ("Incarnation of Fear", &["Enmity's Embrace", "Servant of Decay", "Starcaller", "The Unseen Hue"]),
     ("Olroth, Origin of the Fall", &["Cadigan's Crown", "Heroic Tragedy", "Olroth's Resolve", "Vorana's March"]),
     ("Velka, the Tide Witch", &["Pearl of Tsoatha", "Seablister", "Stormblood", "The Crustacean's Call"]),
-    ("an Abyss Lich", &["Amanamu's Gaze", "Bubonic Trail", "Darkness Enthroned", "Kurgal's Gaze", "Lightpoacher", "Shroud of the Lightless", "Tombfist", "Ulaman's Gaze"]),
-    ("The Trialmaster", &["Ambition", "Yaomac's Accord"]),
-    ("Sasan, the Bandit Lord", &["The Living Blade"]),
+    ("an Abyss Lich", &["Amanamu's Gaze", "Bubonic Trail", "Darkness Enthroned", "Kurgal's Gaze", "Lightpoacher", "Shroud of the Lightless", "Tombfist", "Ulaman's Gaze", "Tecrod's Gaze"]),
+    ("The Trialmaster", &["Ambition", "Yaomac's Accord", "Glimpse of Chaos", "Hateforge", "Ixchel's Temptation", "Mahuxotl's Machination"]),
+    ("Sasan, the Bandit Lord", &["The Living Blade", "The Bandit Lord's Band"]),
     ("Admiral Valerius", &["Admiral's Arrogance"]),
     ("Ersi, Mother of Thorns", &["Bear's Girdle"]),
     ("Captainsbane", &["Dread Captain's Cutlass"]),
@@ -22,6 +22,14 @@ pub const BOSS_DROPS: [(&str, &[&str]); 20] = [
     ("The Black Knight", &["Svalinn"]),
     ("Namharim, Born of Night", &["The Felbog Fang"]),
     ("Effulgent Blightworm", &["Putrid Seed"]),
+    ("Uber Incarnation of Dread", &["The Hallowed Monarch", "Whispers of Infinity", "Wellwater Phylactery", "The Golden Charlatan", "Mantle of Dreams"]),
+    ("Craiceann, First of the Deep", &["Craiceann's Carapace", "Craiceann's Chitin", "Craiceann's Pincers", "Craiceann's Tracks"]),
+    ("Farrul, First of the Plains", &["Farrul's Bite", "Farrul's Chase", "Farrul's Fur", "Farrul's Pounce"]),
+    ("Fenumus, First of the Night", &["Fenumus' Shroud", "Fenumus' Spinnerets", "Fenumus' Toxins", "Fenumus' Weave"]),
+    ("Saqawal, First of the Sky", &["Saqawal's Flock", "Saqawal's Nest", "Saqawal's Talons", "Saqawal's Winds"]),
+    ("Lycia, Herald of the Scourge", &["The Blood of Innocence", "The Chains of Castigation", "The Original Scripture", "The Power and the Promise", "The Second Sacrament", "The Broken Censer", "The First Crest", "The Gilded Chalice", "The Hour of Divinity", "The Night Lamp"]),
+    ("Uber Hillock", &["Oni-Goroshi"]),
+    ("a Delirium Boss", &["Calamitous Visions", "Kitava's Teachings", "Natural Affinity", "One With Nothing", "The Front Line", "The Interrogation", "The Siege"]),
 ];
 
 pub struct Conqueror {

@@ -211,6 +211,7 @@ const LABELS: &[(&[&str], &str)] = &[
     (&["lightning resistance"], "Light"),
     (&["chaos resistance"], "Chaos"),
     (&["elemental resistance"], "Res"),
+    (&["life loss from corrupted blood"], "Blood"),
     (&["maximum life"], "Life"),
     (&["maximum mana"], "Mana"),
     (&["energy shield per second"], "Regen"),
