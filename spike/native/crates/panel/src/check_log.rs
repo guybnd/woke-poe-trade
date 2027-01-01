@@ -154,7 +154,11 @@ mod tests {
             for line in text.lines() {
                 let g: Value = serde_json::from_str(line).expect("json");
                 let item = parse(&data, g["text"].as_str().expect("text")).expect("an item");
-                let made = woke_price::create_presets(&data, &tables, &item, &woke_price::Options::new("Standard")).expect("presets");
+                let mut made = woke_price::create_presets(&data, &tables, &item, &woke_price::Options::new("Standard")).expect("presets");
+                // Its base's implicit started on in today's app: the same search has the same name still.
+                if item.is_unidentified && item.rarity == Some(woke_core::parser::item::ItemRarity::Unique) {
+                    for r in made.presets.iter_mut().flat_map(|p| &mut p.stats).map(|s| s.head_mut()).filter(|r| r.is_kind(woke_core::parser::modifiers::ModifierType::Implicit)) { r.disabled = false }
+                }
                 for today in g["names"].as_array().expect("names") {
                     let Some(p) = made.presets.iter().find(|p| p.id == today[0]) else { other.push(line); continue };
                     let mine = woke_price::trade::search_request(&data, &p.filters, &p.stats).map(|r| log_key("Standard", &r)).unwrap_or_default();
