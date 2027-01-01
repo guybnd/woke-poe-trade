@@ -1,0 +1,1 @@
+- Price check (PoE 2): a Tablet's "reduced" and "slower" modifiers find listings again: Deferring Favours, Rerolling Favours and Delirium Fog found none.

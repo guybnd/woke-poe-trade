@@ -1,5 +1,5 @@
 //! A line's numbers and the range between them, in both games.
-use super::tooltip::{click, drag, draw, place, spot, styled};
+use super::tooltip::{click, drag, draw, place, spot, styled, styled_text};
 use super::*;
 use crate::numbers::{End2, NumberBox};
 use crate::tooltip::LineId;
@@ -304,5 +304,26 @@ fn a_tag_opens_craft(cx: &mut TestAppContext) {
         draw(&mut o);
         click(&mut o, chip, MouseButton::Left);
         assert_eq!(heard.borrow().as_deref(), Some(&*tag), "{game:?}");
+    }
+}
+
+/// "30% reduced" is -30 in Add a mod: where less is better its best tier asks for no more than that.
+#[gpui::test]
+fn an_added_reduced_mod_asks_for_less(cx: &mut TestAppContext) {
+    let jewel = "Item Class: Jewels\nRarity: Rare\nDoom Hold\nCrimson Jewel\n--------\nItem Level: 84\n--------\n{ Suffix Modifier \"of Testing\" (Tier: 1) }\n32(30-35)% reduced Poison Duration on you\n";
+    let boots = "Item Class: Boots\nRarity: Rare\nDoom Hold\nRawhide Boots\n--------\nItem Level: 84\n--------\n{ Suffix Modifier \"of Testing\" (Tier: 1) }\n58(56-60)% reduced Poison Duration on you\n";
+    for (game, text, v) in [(Game::Poe1, jewel, 32.), (Game::Poe2, boots, 58.)] {
+        let mut o = styled_text(game, text, cx);
+        o.step("find-group=Count");
+        o.step("find-own=Poison Duration");
+        o.step("shut-box");
+        draw(&mut o);
+        o.panel.update(o.cx, |p, _| {
+            let m = p.preset().filters.added_mods[0].clone();
+            assert!(m.min.is_none() && m.max.is_some_and(|m| m < 0. && m >= -v), "{game:?} {m:?}");
+            let r = p.reach_of(LineId::Added(0)).unwrap();
+            assert!(r.is_low() && r.own.1 < 0. && r.hi < 0., "{game:?} {r:?}");
+            if let Some(best) = r.tiers.first() { assert_eq!(r.tier_of([None, Some(best.max)]), Some(best.tier), "{game:?}") }
+        });
     }
 }

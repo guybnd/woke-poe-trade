@@ -63,6 +63,8 @@ pub struct Mod {
     low: Option<f64>,
     /// The least and the most it rolls.
     pub rolls: Option<(f64, f64)>,
+    /// "24% reduced" is -24 to the trade site.
+    reversed: bool,
     hay: String,
 }
 impl Mod {
@@ -81,10 +83,12 @@ impl Mods {
             let f = Family { tiers: vec![f.rolls.clone()], ..f.clone() };
             let ids = trade_ids(data, &f);
             if ids.is_empty() { return None }
-            let stat_ref = data.stat_by_match(f.key()).map_or_else(|| f.key().to_owned(), |s| s.0.ref_.clone());
+            let found = data.stat_by_match(f.key());
+            let reversed = found.as_ref().is_some_and(|(s, m)| m.negates() != (s.trade.inverted == Some(true)));
+            let stat_ref = found.map_or_else(|| f.key().to_owned(), |s| s.0.ref_.clone());
             let text = filled(&f);
             let only = f.tablets.as_ref().and_then(|t| (0..TYPES.len()).find(|k| t.iter().any(|t| t == short(*k))));
-            Some(Mod { key: f.key().into(), hay: format!("{text}\n{}", f.lines.join("\n")).to_lowercase(), text, prefix: f.prefix(), only, stat_ref, trade_id: ids, low: f.rolls.first().map(|r| r.0), rolls: f.rolls.first().copied() })
+            Some(Mod { key: f.key().into(), hay: format!("{text}\n{}", f.lines.join("\n")).to_lowercase(), text, prefix: f.prefix(), only, stat_ref, trade_id: ids, low: f.rolls.first().map(|r| r.0), rolls: f.rolls.first().copied(), reversed })
         }).collect();
         let lines = TYPES.iter().map(|t| data.stat_by_match(&format!("{}\n# uses remaining", t.1)).and_then(|s| s.0.trade.ids.get("implicit").map(<[String]>::to_vec)).unwrap_or_default()).collect();
         Mods { mods, lines }
@@ -113,7 +117,7 @@ impl Mods {
 
 /// A mod of the tablet in hand.
 #[derive(Debug, Clone)]
-struct Own { at: Option<usize>, stat_ref: String, trade_id: Vec<String>, text: String, value: Option<f64>, gone: bool }
+struct Own { at: Option<usize>, stat_ref: String, trade_id: Vec<String>, text: String, value: Option<f64>, reversed: bool, gone: bool }
 /// What the box remembers of one of the check's searches.
 #[derive(Debug, Clone, Default)]
 struct Kept {
@@ -184,7 +188,7 @@ fn put(m: &mut AddedMod, to: Want) {
     m.group = if to == Want::Some { SOME } else { MUST };
 }
 fn made(stat_ref: &str, trade_id: &[String], min: Option<f64>, on: bool) -> AddedMod {
-    AddedMod { stat_ref: stat_ref.into(), group: MUST, weight: None, kind: AddedModKind::Explicit, trade_id: trade_id.to_vec(), options: vec![], min, max: None, disabled: !on, before_not: None }
+    AddedMod { stat_ref: stat_ref.into(), group: MUST, weight: None, kind: AddedModKind::Explicit, trade_id: trade_id.to_vec(), options: vec![], min, max: None, disabled: !on, before_not: None, reversed: false }
 }
 
 impl Strip {
@@ -200,7 +204,7 @@ impl Strip {
             if !matches!(f.tag, FilterTag::Type(t) if t != ModifierType::Implicit) || f.trade_id.iter().all(|i| i.starts_with("item.")) { continue }
             let listed = at.mods.of_id(&f.trade_id);
             on.push(id != "filters.preset_base_item" && listed.is_some_and(|i| at.mods.rating(&at.mods.mods[i], set) == Rating::Good));
-            k.own.push(Own { at: listed, stat_ref: f.stat_ref.clone(), trade_id: f.trade_id.clone(), text: match &f.roll { Some(r) => f.text.replacen('#', &num(r.value), 1), None => f.text.clone() }, value: f.roll.as_ref().map(|r| r.value), gone: false });
+            k.own.push(Own { at: listed, stat_ref: f.stat_ref.clone(), trade_id: f.trade_id.clone(), text: match &f.roll { Some(r) => f.text.replacen('#', &num(r.value), 1), None => f.text.clone() }, value: f.roll.as_ref().map(|r| r.value), reversed: f.roll.as_ref().is_some_and(|r| r.trade_invert), gone: false });
         }
         let many = |prefix: bool| k.own.iter().filter(|o| o.at.is_some_and(|i| at.mods.mods[i].prefix == prefix)).count().max(HOLDS);
         k.holds = (many(true), many(false));
@@ -227,6 +231,11 @@ impl Strip {
             let m = match all.iter().position(|m| share(&m.trade_id, &o.trade_id)) { Some(i) => all.remove(i), None => made(&o.stat_ref, &o.trade_id, o.value, false) };
             all.insert(n, m);
             n += 1;
+        }
+        // Its numbers are as the tablet says them, also in a search saved before.
+        for m in &mut at.preset.filters.added_mods {
+            let own = k.own.iter().find(|o| share(&o.trade_id, &m.trade_id)).map(|o| o.reversed);
+            m.reversed = own.or_else(|| at.mods.of_id(&m.trade_id).map(|i| at.mods.mods[i].reversed)).unwrap_or(m.reversed);
         }
         let (some, room, _) = Self::room(k, at);
         let group = |id, kind, min| AddedGroup { id, kind, min, max: None };

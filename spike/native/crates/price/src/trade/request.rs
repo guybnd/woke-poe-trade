@@ -132,7 +132,7 @@ impl<'a> Row<'a> {
         }
     }
     fn added(m: &'a AddedMod) -> Row<'a> {
-        Row { min: m.min, max: m.max, options: &m.options, ..Row::new(&m.trade_id, m.disabled) }
+        Row { min: m.min, max: m.max, invert: m.reversed, options: &m.options, ..Row::new(&m.trade_id, m.disabled) }
     }
     fn all(&self) -> Vec<Value> {
         self.ids.iter().flat_map(|id| {

@@ -61,6 +61,8 @@ pub struct AddedRow {
     pub group: u32,
     /// In a Not group: no listing has it, so it gets no column.
     pub not_group: bool,
+    /// Its numbers are of the "reduced" wording.
+    pub reversed: bool,
     pub total: Option<Vec<(String, f64)>>,
 }
 
@@ -399,7 +401,19 @@ fn own_number(data: &GameData, m: &AddedRow, rows: &[StatRow], item: Option<&Par
         .filter(|c| c.stat.ref_ == m.stat_ref && kinds.contains(&c.kind.as_str()))
         .flat_map(|c| &c.sources)
         .filter_map(|s| s.contributes.map(|r| r.value).or(s.stat.roll.as_ref().map(|r| r.value))))?;
-    Some(if ref_negated(data, &m.stat_ref) { -total } else { total })
+    Some(if m.reversed || ref_negated(data, &m.stat_ref) { -total } else { total })
+}
+
+/// An added mod's line, in the wording its numbers are of.
+fn said(data: &GameData, m: &AddedRow) -> String {
+    let less = || {
+        let found = data.stat_by_ref(&m.stat_ref)?;
+        let stat = found.stats().iter().find(|s| s.ref_ == m.stat_ref)?;
+        let at = stat.matchers.iter().filter(|w| !w.negates()).position(|w| w.string == m.stat_ref)?;
+        let all: Vec<_> = stat.matchers.iter().filter(|w| w.negates()).collect();
+        all.get(at).or(all.first()).map(|w| w.string.clone())
+    };
+    m.reversed.then(less).flatten().unwrap_or_else(|| m.stat_ref.clone())
 }
 
 fn range_text(min: Option<f64>, max: Option<f64>) -> String {
@@ -430,13 +444,13 @@ pub fn added_columns(data: &GameData, added: &[AddedRow], rows: &[StatRow], item
             // The index: the same mod can sit in a group twice.
             key: format!("added|{index}|{}|{}|{}", m.group, m.kind, m.stat_ref),
             label: property(&m.trade_id[0]).map_or_else(|| column_label(&m.stat_ref), |p| p.0.into()),
-            title: format!("{}\nAdded mod ({kind}), {}", m.stat_ref, range_text(m.min, m.max)),
+            title: format!("{}\nAdded mod ({kind}), {}", said(data, m), range_text(m.min, m.max)),
             yours: own_number(data, m, rows, item).map(|v| round_roll(v, dp, None)),
             better: 1,
             dp,
             places: None,
             show_only: false,
-            source: source_of(&row, ref_negated(data, &m.stat_ref))?,
+            source: source_of(&row, m.reversed || ref_negated(data, &m.stat_ref))?,
         })
     };
     added.iter().enumerate().filter_map(column).collect()

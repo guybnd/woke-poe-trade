@@ -489,6 +489,8 @@ pub fn row_of(env: &Env, calc: &StatCalculated, mut percent: f64) -> Result<Stat
     }
     let Some(filled) = filled.filter(|_| !is_option || option_roll) else { return Ok(row) };
     let roll = filled.roll;
+    // What a tablet does to its map is good for the player: Delirium Fog that dissipates 30% slower is wanted as much as it can be.
+    let better = if comparable && roll.max < 0.0 && super::item_filters::is_tablet(item) { StatBetter::NegativeRoll } else { stat.better };
     let magic = item.rarity == Some(ItemRarity::Magic);
     if magic && (item.is_unmodifiable || item.is_corrupted || item.is_mirrored) {
         percent = 0.0;
@@ -500,7 +502,7 @@ pub fn row_of(env: &Env, calc: &StatCalculated, mut percent: f64) -> Result<Stat
                 s.modifier.info.tier == Some(1.0) && s.modifier.info.kind == ModifierType::Fractured
             }))
     {
-        let perfect = match stat.better {
+        let perfect = match better {
             StatBetter::PositiveRoll => roll.value >= roll.max,
             StatBetter::NegativeRoll => roll.value <= roll.min,
             StatBetter::NotComparable => false,
@@ -515,7 +517,7 @@ pub fn row_of(env: &Env, calc: &StatCalculated, mut percent: f64) -> Result<Stat
             return 1.0;
         }
         let up = (roll.value - roll.min) / (roll.max - roll.min);
-        if (stat.better == StatBetter::NegativeRoll) != filled.counts_down { 1.0 - up } else { up }
+        if (better == StatBetter::NegativeRoll) != filled.counts_down { 1.0 - up } else { up }
     });
     let dp = stat.dp.filter(|dp| dp.is_on()).unwrap_or_else(|| {
         Decimals::Flag(sources.iter().any(|s| {
@@ -571,7 +573,7 @@ pub fn row_of(env: &Env, calc: &StatCalculated, mut percent: f64) -> Result<Stat
         better: None,
     };
     // An eldritch "every # seconds" counts down: at most, not at least.
-    let higher = (stat.better == StatBetter::PositiveRoll) != filled.counts_down;
+    let higher = (better == StatBetter::PositiveRoll) != filled.counts_down;
     if !comparable || higher {
         out.min = Some(default.min);
     }

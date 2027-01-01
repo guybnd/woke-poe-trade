@@ -293,3 +293,52 @@ fn a_saved_number_stays_as_it_was_set() {
     let t = o.set.poe2.farms.farm_templates[0].clone();
     assert_eq!((t.min_pct.contains_key("Rarity"), t.min_pct.contains_key("Pack"), t.min["Rarity"]), (false, true, 40.));
 }
+
+/// A tablet's mod is asked for as the same line of any item: "24% reduced" is -24 to the trade site. Its own, one from
+/// the list, and one of a search that was saved.
+#[test]
+fn a_tablets_reduced_mods_find_it() {
+    use woke_price::maps::tablet::{self, Want};
+    let mods = tablet::Mods::new(&TWO.data, TWO.mods.as_ref().unwrap());
+    let mut reduced = vec![];
+    for (i, m) in mods.mods.iter().enumerate() {
+        let Some((low, high)) = m.rolls else { continue };
+        let (base, said) = (tablet::TYPES[m.only.unwrap_or(0)].0, if m.key.contains(" reduced ") || m.key.contains(" slower") { format!("{high}-{low}") } else { format!("{low}-{high}") });
+        let text = format!("Item Class: Tablet\nRarity: Rare\nDoom Hold\n{base}\n--------\nItem Level: 80\n--------\n{{ {} Modifier \"of Testing\" (Tier: 1) }}\n{}\n", if m.prefix { "Prefix" } else { "Suffix" }, m.key.replace('#', &format!("{high}({said})")));
+        let item = parse(&TWO.data, &text).unwrap();
+        let made = || create_presets(&TWO.data, &TWO.tables, &item, &Options::new("Standard")).unwrap().presets.into_iter().find(|p| p.id != "filters.preset_bulk").unwrap();
+        let ask = |p: &FilterPreset| {
+            let q = search_body(&TWO.data, &p.filters, &p.stats).unwrap();
+            let all: Vec<Value> = q["query"]["stats"].as_array().unwrap().iter().flat_map(|g| g["filters"].as_array().unwrap().clone()).filter(|f| f["disabled"] != true && f["id"].as_str().is_some_and(|i| i.starts_with("explicit."))).collect();
+            assert!(!all.is_empty() && all.iter().all(|f| f["value"] == all[0]["value"]), "{}: {all:?}", m.key);
+            let v = &all[0]["value"];
+            (v["min"].as_f64(), v["max"].as_f64())
+        };
+        let mut plain = made();
+        for s in &mut plain.stats { if let FilterOrGroup::Row(r) = s { r.disabled = !r.trade_id[0].starts_with("explicit."); if let Some(r) = &mut r.roll { let end = if r.better == Some(-1) { &mut r.max } else { &mut r.min }; *end = Some(r.value) } } }
+        // The list asks for the least it rolls, the tablet's own for what it has; and always for at least that.
+        let want = ask(&plain);
+        let less = want.1.is_some_and(|v| v < 0.);
+        if less { reduced.push(m.key.clone()) }
+        let turn = |v: f64| if less { (None, Some(-v)) } else { (Some(v), None) };
+        let set = MapMods::default();
+        let (mut own, mut strip) = (made(), tablet::Strip::default());
+        let mut at = tablet::At { data: &TWO.data, item: &item, mods: &mods, preset: &mut own };
+        strip.open(&mut at, &set);
+        strip.set(&mut at, 0, Want::Must);
+        assert_eq!(ask(at.preset), turn(high), "{}", m.key);
+        let saved = strip.as_saved(&at, "a".into(), "A".into()).unwrap();
+        for (to, back) in [(Want::Never, (None, None)), (Want::Must, turn(high))] { strip.set(&mut at, 0, to); assert_eq!(ask(at.preset), back, "{}", m.key) }
+        strip.remove(&mut at, 0);
+        strip.load(&mut at, &saved);
+        assert_eq!(ask(at.preset), turn(high), "{} saved", m.key);
+        // Another tablet of its type, without the mod.
+        let other = parse(&TWO.data, &format!("Item Class: Tablet\nRarity: Normal\n{base}\n--------\nItem Level: 80\n")).unwrap();
+        let mut p = create_presets(&TWO.data, &TWO.tables, &other, &Options::new("Standard")).unwrap().presets.remove(0);
+        let (mut strip, mut at) = (tablet::Strip::default(), tablet::At { data: &TWO.data, item: &other, mods: &mods, preset: &mut p });
+        strip.open(&mut at, &set);
+        strip.put_listed(&mut at, i, Want::Must);
+        assert_eq!(ask(at.preset), turn(low), "{} from the list", m.key);
+    }
+    assert_eq!(reduced.len(), 3, "{reduced:?}");
+}

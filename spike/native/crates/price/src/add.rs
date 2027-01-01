@@ -365,7 +365,7 @@ impl Index {
         let trade_id = self.ids_for(data, item, gear, e, hit.kind);
         // The first group is the one a mod with no group sits in.
         let group = if group == groups[0].id { 0 } else { group };
-        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, options: e.options[hit.kind as usize].clone(), min: least, max: None, disabled: false, before_not: None });
+        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, options: e.options[hit.kind as usize].clone(), min: least, max: None, disabled: false, before_not: None, reversed: false });
         filters.added_mods.len() - 1
     }
 

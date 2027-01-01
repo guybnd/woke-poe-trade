@@ -240,6 +240,9 @@ pub struct AddedMod {
     pub disabled: bool,
     /// While it is left out.
     pub before_not: Option<BeforeNot>,
+    /// Its numbers are of the "reduced" wording, which the trade site counts below nothing: 24 is searched as -24.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reversed: bool,
 }
 /// Where an added mod was before it went into a Not, and its numbers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

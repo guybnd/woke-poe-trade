@@ -118,3 +118,16 @@ fn a_high_value_mod_is_yours_to_pick(cx: &mut TestAppContext) {
     press(&mut o, "high-value-1");
     assert_eq!((high(&o), states(&o)[1]), (HIGH_VALUE.len() - 1, Want::Must), "this search stays as it is");
 }
+/// The table's column of a "reduced" mod has the tablet's own number and a listing's in the same words.
+#[gpui::test]
+fn a_reduced_mods_column_reads_as_the_tablet_does(cx: &mut TestAppContext) {
+    let text = "Item Class: Tablet\nRarity: Rare\nDoom Reach\nRitual Tablet\n--------\nItem Level: 80\n--------\n{ Suffix Modifier \"of Devotion\" (Tier: 1) }\nDeferring Favours at Ritual Altars in Map costs 24(30-20)% reduced Tribute\n";
+    let o = open(Game::Poe2, text, empty(), |p, _| p, cx);
+    o.panel.update(o.cx, |p, cx| p.tablet_step(false, cx, |s, at, _| s.set(at, 0, Want::Must)));
+    let column = o.panel.read_with(o.cx, |p, _| p.columns().into_iter().find(|c| c.title.contains("Deferring")).expect("its column"));
+    assert!(column.yours == Some(24.) && column.title.contains("reduced Tribute") && column.title.contains("24 or more"), "{column:?}");
+    let listing = serde_json::json!({ "explicitMods": [{ "description": "Deferring Favours at [ContainsRitual|Ritual Altars] in Map costs 27% reduced Tribute", "domain": "explicit", "hash": "stat.explicit.stat_1345835998" }] });
+    let data = game_data(Game::Poe2);
+    let read = woke_net::table::columns::ListedStats::read(&data, &listing, None);
+    assert_eq!(column.value(&listing, &read, true), Some(27.));
+}
