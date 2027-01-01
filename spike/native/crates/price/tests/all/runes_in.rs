@@ -3,7 +3,7 @@ use crate::world::*;
 use woke_core::{ParsedItem, parse};
 use woke_price::actions::Edits;
 use woke_price::actions::runes::lines_on;
-use woke_price::actions::runes_in::{ByHand, RunesIn, follow, offer, raises, used};
+use woke_price::actions::runes_in::{ByHand, Pick, RunesIn, choices, follow, offer, raises, used};
 use woke_price::look::dps::weapon_dps;
 use woke_price::*;
 
@@ -195,4 +195,25 @@ fn as_many_as_the_sockets_asked_for() {
     // None yet: nothing, until it is asked for.
     let none = MANTLE.replace("Sockets: S S S S \n--------\n", "");
     assert_eq!((asked(&none, 0), asked(&none, 2)), (None, Some(vec![1, 2])));
+}
+
+/// An item that makes runes stronger: 0.45% of life a second is 0.54%, not none.
+#[test]
+fn a_small_number_raised() {
+    let item = read(&format!("{MANTLE}{{ Suffix Modifier \"of Runes\" (Tier: 1) }}\n20(10-20)% increased effect of Socketed Runes\n"));
+    let all = choices(&TWO.data, &TWO.tables, &item);
+    let says = |name: &str| all.iter().find(|c| c.rune == name).unwrap().words().map(String::from).collect::<Vec<_>>();
+    assert_eq!((says("Greater Rebirth Rune"), says("Greater Iron Rune")), (vec!["Regenerate 0.54% of maximum Life per second".into()], vec!["21% increased Armour, Evasion and Energy Shield".into()]));
+}
+
+/// 60 Life is one strong rune or two weak ones: with another rune in one of the sockets none of it is sure to be left.
+#[test]
+fn what_can_not_be_told_goes() {
+    let with = |line: &str| {
+        let item = read(&MANTLE.replace("S S S S ", "S S ").replace("--------\n{ Prefix Modifier \"Unf", &format!("--------\n{line} (rune)\n--------\n{{ Prefix Modifier \"Unf")));
+        let picks = [Pick { ring: 1, rune: "Greater Desert Rune".into() }];
+        offer(&TWO.data, &TWO.tables, &item, used(&lines_on(&TWO.data, &item).0, &item), 0, &picks).unwrap().put_in(&TWO.data, &item, 0).rune_mods.unwrap()
+    };
+    assert_eq!(with("+60 to maximum Life").len(), 1);
+    assert_eq!(with("+150 to maximum Life")[0], "+75 to maximum Life");
 }

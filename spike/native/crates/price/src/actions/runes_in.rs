@@ -52,14 +52,15 @@ impl Choice {
 fn choice(data: &GameData, tables: &Tables, item: &ParsedItem, classes: &[String], rune: &BaseType) -> Option<Choice> {
     let more = 1. + raised(item) / 100.;
     let lines: Vec<(String, String)> = rune.augment.iter().flatten().filter(|a| a.categories.iter().any(|c| classes.contains(c)))
-        .map(|a| (a.string.clone(), fill(&Augment { values: a.values.iter().map(|v| if more > 1. { (v * more + 1e-9).floor() } else { *v }).collect(), ..a.clone() }))).collect();
+        .map(|a| (a.string.clone(), fill(&Augment { values: a.values.iter().map(|v| scaled(*v, more)).collect(), ..a.clone() }))).collect();
     // The trade site doesn't count the socket of one that never leaves it.
     if lines.is_empty() || tables.bound_augments.contains(&rune.name) { return None }
     let mut out = Choice { rune: rune.name.clone(), icon: rune.icon.clone(), lines, counts: false };
     let own = item.rune_mods.clone().unwrap_or_default();
     let with = with_lines(data, item, own.iter().cloned().chain(out.words().map(String::from)).collect());
     let numbers = |i: &ParsedItem| [i.armour_ar, i.armour_ev, i.armour_es, i.armour_ward, i.armour_block, i.weapon_physical, i.weapon_elemental, i.weapon_as].map(|v| v.unwrap_or(0.));
-    out.counts = numbers(&with).iter().zip(numbers(item)).any(|(a, b)| (a - b).abs() > 1e-6);
+    // A number the item doesn't have has no row: damage of another kind on a weapon is then searched by its line.
+    out.counts = numbers(&with).iter().zip(numbers(item)).any(|(a, b)| b != 0. && (a - b).abs() > 1e-6);
     Some(out)
 }
 /// Every one that goes in it. Reads the whole item list: for when it's asked for.
@@ -82,6 +83,8 @@ pub struct RunesIn {
     pub steps: Vec<u32>,
 }
 
+/// A rune's number on an item that raises it: whole ones stay whole, the others have two places.
+fn scaled(v: f64, more: f64) -> f64 { let places = if v.fract() == 0. { 1. } else { 100. }; if more > 1. { (v * more * places + 1e-9).floor() / places } else { v } }
 /// What runes and soul cores add is raised by some items.
 fn raised(item: &ParsedItem) -> f64 {
     const RAISES: [&str; 2] = ["#% increased effect of Socketed Runes", "#% increased effect of Socketed Augment Items"];
@@ -156,7 +159,9 @@ fn told(data: &GameData, item: &ParsedItem, classes: &[String], lines: &[String]
         let times: Vec<u32> = (1..=sockets).filter(fits).collect();
         ways = ways.iter().flat_map(|w| times.iter().map(move |n| w.iter().copied().chain(std::iter::repeat_n(i, *n as usize)).collect::<Vec<_>>())).filter(|w| w.len() <= sockets as usize).collect();
     }
-    ways.into_iter().find(|w| w.len() == sockets as usize)
+    // One of a strong rune or two of a weaker one: either can be it.
+    let mut ways = ways.into_iter();
+    ways.next().filter(|w| w.len() == sockets as usize && ways.next().is_none())
 }
 
 fn rune(data: &GameData, item: &ParsedItem, name: &str, line: &'static str, room: &Room) -> Option<RunesIn> {
@@ -164,7 +169,7 @@ fn rune(data: &GameData, item: &ParsedItem, name: &str, line: &'static str, room
     let rune = data.items_by_ref(Namespace::Item, name)?.first()?.clone();
     let gives = rune.augment.iter().flatten().find(|a| a.string == line && a.categories.iter().any(|c| classes.contains(c)))?;
     let more = 1. + raised(item) / 100.;
-    let gives = gives.values.iter().map(|v| (v * more + 1e-9).floor()).collect();
+    let gives = gives.values.iter().map(|v| scaled(*v, more)).collect();
     let mut out = RunesIn { rune: rune.name.clone(), icon: rune.icon.clone(), line, gives, room: room.clone(), steps: vec![] };
     let mut best = worth(data, &out.put_in(data, item, 0));
     let (empty, free) = (room.empty.len() as u32, room.free.len() as u32);
@@ -198,6 +203,10 @@ fn room(data: &GameData, tables: &Tables, item: &ParsedItem, used: Option<u32>, 
 }
 /// The first socket a rune can be put in: those before it never let go of theirs. None: nothing can go in it.
 pub fn first_free(data: &GameData, tables: &Tables, item: &ParsedItem) -> Option<u32> { Some(room(data, tables, item, None, 0, &[])?.bound + 1) }
+/// With these picked, one of the item's own runes is still in that socket.
+pub fn holds_own(data: &GameData, tables: &Tables, item: &ParsedItem, used: Option<u32>, picks: &[Pick], ring: u32) -> bool {
+    room(data, tables, item, used, 0, picks).is_some_and(|r| ring <= r.own && !r.empty.contains(&ring))
+}
 fn best(data: &GameData, item: &ParsedItem, room: &Room) -> Option<RunesIn> {
     let there = |x| js::truthy(x).is_some();
     if item.category.as_ref().is_some_and(ItemCategory::is_armour) {
@@ -232,7 +241,10 @@ impl RunesIn {
         next.unwrap_or(n)
     }
     /// The nearest to `n` that can be.
-    pub fn fits(&self, n: u32) -> u32 { if n == 0 { 0 } else { self.steps.iter().rev().copied().find(|s| *s <= n).unwrap_or(0) } }
+    pub fn fits(&self, n: u32) -> u32 { self.fits_if(n, |_| true) }
+    /// The same, with what is in its sockets left there.
+    pub fn fits_beside(&self, n: u32) -> u32 { self.fits_if(n, |s| !self.replaces(s)) }
+    fn fits_if(&self, n: u32, can: impl Fn(u32) -> bool) -> u32 { self.steps.iter().rev().copied().find(|s| *s <= n && can(*s)).unwrap_or(0) }
     /// Its own runes' lines that are left with `n` of them in it.
     fn left(&self, n: u32) -> &[String] { if self.replaces(n) { &self.room.stays } else { &self.room.left } }
     /// The item with the picked ones and `n` of them in it, as far as its DPS, its defences and their lines go.
@@ -381,15 +393,30 @@ fn says(f: &mut StatFilter, to: &RowRoll) {
     if let Some(r) = &mut f.roll { (r.value, r.default, r.bounds) = (to.value, to.default, to.bounds) }
 }
 
-/// The mods the search asks for go from what runes asked for to what they ask for now. One that was changed by hand since
-/// stays as it is.
-pub fn asks_follow(mods: &mut Vec<AddedMod>, was: &[AddedMod], now: &[AddedMod]) {
+/// What a search asked for because of runes that are out of it now, and whether it was still there then.
+pub type Parked = Vec<(&'static str, AddedMod, bool)>;
+/// The mods a search asks for go from what runes asked for to what they ask for now. One that was changed by hand since
+/// stays as it is, and one that comes back is as it went: off, in its group, or not there.
+pub fn asks_follow(preset: &'static str, mods: &mut Vec<AddedMod>, was: &[AddedMod], now: &[AddedMod], parked: &mut Parked) {
     let same = |a: &AddedMod, b: &AddedMod| a.kind == b.kind && a.stat_ref == b.stat_ref;
     for w in was {
-        let Some(at) = mods.iter().position(|m| same(m, w) && m.min == w.min && m.max == w.max) else { continue };
-        match now.iter().find(|n| same(n, w)) { Some(n) => (mods[at].min, mods[at].max) = (n.min, n.max), None => { mods.remove(at); } }
+        let at = mods.iter().position(|m| same(m, w) && m.min == w.min && m.max == w.max);
+        match (at, now.iter().find(|n| same(n, w))) {
+            (Some(at), Some(n)) => (mods[at].min, mods[at].max) = (n.min, n.max),
+            (Some(at), None) => parked.push((preset, mods.remove(at), true)),
+            (None, None) if !mods.iter().any(|m| same(m, w)) => parked.push((preset, w.clone(), false)),
+            _ => {}
+        }
     }
-    for n in now.iter().filter(|n| !was.iter().any(|w| same(n, w))) { if !mods.iter().any(|m| same(m, n)) { mods.push(n.clone()) } }
+    for n in now.iter().filter(|n| !was.iter().any(|w| same(n, w))) {
+        let before = parked.iter().position(|p| p.0 == preset && same(&p.1, n)).map(|i| parked.remove(i));
+        if mods.iter().any(|m| same(m, n)) { continue }
+        match before {
+            Some((_, m, true)) => mods.push(AddedMod { min: n.min, max: n.max, ..m }),
+            Some((_, _, false)) => {}
+            None => mods.push(n.clone()),
+        }
+    }
 }
 
 /// How many of its sockets hold something, by the lines runes gave it. `lines`: each line one can give on this gear.
@@ -400,7 +427,7 @@ pub fn used(lines: &[RuneLine], item: &ParsedItem) -> Option<u32> {
     let more = 1. + raised(item) / 100.;
     let shape = |l: &str, more: f64| {
         let (words, numbers) = q20::numbers_out(l);
-        let value = (!numbers.is_empty()).then(|| numbers.iter().map(|v| if more > 1. { (v * more + 1e-9).floor() } else { *v }).sum::<f64>() / numbers.len() as f64);
+        let value = (!numbers.is_empty()).then(|| numbers.iter().map(|v| scaled(*v, more)).sum::<f64>() / numbers.len() as f64);
         (words.replace("+#", "#"), value)
     };
     let mut known: Vec<RuneLine> = vec![];

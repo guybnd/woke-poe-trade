@@ -9,7 +9,7 @@ use std::sync::Arc;
 use woke_choices::Pick as Choose;
 use woke_core::parser::item::ParsedItem;
 use woke_core::parser::meta::ItemCategory;
-use woke_price::actions::runes_in::{self, ByHand, Choice, Filled, Pick, RunesIn};
+use woke_price::actions::runes_in::{self, ByHand, Choice, Filled, Parked, Pick, RunesIn};
 use woke_price::look::order::is_socket_box;
 use woke_price::look::tooltip::{TipLine, Words};
 use woke_price::*;
@@ -41,13 +41,17 @@ pub(crate) struct Added {
     asked: u32,
     filled: Filled,
     by_hand: ByHand,
+    /// What runes that are out for now asked for.
+    parked: Parked,
+    /// Before other sockets were asked for: how many those were, how many of the best ones were in, and how many that left.
+    before: Option<(u32, u32, u32)>,
     /// The item with them in it.
     item: Option<Arc<ParsedItem>>,
     /// The open list for a socket.
     list: Option<Rc<SocketList>>,
 }
 /// What goes in one socket: those that change the item's numbers first, each with the numbers it makes.
-struct SocketList { ring: u32, rows: Vec<(Choice, String)>, scroll: ScrollHandle }
+struct SocketList { ring: u32, /** What the socket holds without a picked one. */ back: &'static str, rows: Vec<(Choice, String)>, scroll: ScrollHandle }
 
 fn id_of(f: &StatFilter) -> &str { f.trade_id.first().map_or("", String::as_str) }
 
@@ -71,20 +75,29 @@ impl Panel {
     fn sockets_asked(&self) -> u32 {
         self.stats().iter().map(FilterOrGroup::head).find(|f| is_socket_box(f) && !f.disabled && !f.not).and_then(|f| f.roll.as_ref()?.min).map_or(0, |n| n.max(0.) as u32)
     }
-    /// After a change: with other sockets asked for, as many runes as those hold. Fewer that were picked stay so many.
+    /// After a change: with other sockets asked for, as many runes as those hold. Fewer that were picked stay so many, and
+    /// the item's own stay in where they were.
     pub(crate) fn runes_follow_sockets(&mut self) {
-        if !self.knows_runes() || self.sockets_asked() == self.tooltip.runes.asked { return }
-        let (now, was) = (self.filled().clone(), self.rune_rows_now());
-        let full = !now.is_empty() && self.tooltip.runes.offer.as_ref().is_some_and(|o| now.n == o.runes.most());
-        self.has_runes(&now);
-        if full { let n = self.most_runes(); self.has_runes(&Filled { n, ..self.filled().clone() }) }
+        let asked = self.sockets_asked();
+        if !self.knows_runes() || asked == self.tooltip.runes.asked { return }
+        let (now, was, r) = (self.filled().clone(), self.rune_rows_now(), &self.tooltip.runes);
+        let (before, had) = (r.before, r.asked);
+        let of = r.offer.as_ref().filter(|_| now.n > 0);
+        let (full, replaced) = (of.is_some_and(|o| now.n == o.runes.most()), of.is_some_and(|o| o.runes.replaces(now.n)));
+        self.has_runes(&Filled { n: 0, ..now.clone() });
+        // Back at the sockets it came from.
+        let back = before.filter(|b| b.0 == asked && b.2 == now.n).map(|b| b.1);
+        let n = back.unwrap_or(if full { u32::MAX } else { now.n });
+        let n = self.tooltip.runes.offer.as_ref().map_or(0, |o| if replaced || back.is_some() { o.runes.fits(n) } else { o.runes.fits_beside(n) });
+        self.has_runes(&Filled { n, ..now.clone() });
+        self.tooltip.runes.before = Some((had, now.n, n));
         self.rows_follow(was);
     }
     fn numbers_with(&self, runes: &RunesIn, n: u32) -> Vec<StatFilter> { runes.numbers(&self.data, &self.kit.tables, &self.item, n, self.kit.player().stat_range) }
     /// The numbers with what is in it now, and what the search asks for because of it.
     fn rune_rows_now(&self) -> (Vec<StatFilter>, Vec<AddedMod>) {
         let (r, n) = (&self.tooltip.runes, self.filled().n);
-        match r.offer.as_ref().filter(|_| !r.filled.is_empty()) {
+        match r.offer.as_ref() {
             Some(o) => (self.numbers_with(&o.runes, n), o.runes.asks(&self.data, &self.kit.tables, &self.item, n)),
             // The range can be another one since.
             None => (runes_in::numbers(&self.data, &self.kit.tables, &self.item, self.item.rune_mods.as_deref().unwrap_or_default(), self.kit.player().stat_range), vec![]),
@@ -109,10 +122,10 @@ impl Panel {
             (self.tooltip.runes.offer, self.tooltip.runes.asked) = (offer, asked);
         }
         let r = &mut self.tooltip.runes;
-        // Those no socket is left for are gone.
-        r.filled = r.offer.as_ref().map_or(Filled::default(), |o| Filled { n: o.runes.fits(to.n), picks: o.runes.apart(0) });
-        let (n, some) = (r.filled.n, !r.filled.is_empty());
-        r.item = r.offer.as_ref().filter(|_| some).map(|o| Arc::new(o.runes.put_in(&self.data, &self.item, n)));
+        // Those picked for a socket that isn't asked for now wait for it.
+        r.filled = Filled { n: r.offer.as_ref().map_or(0, |o| o.runes.fits(to.n)), picks: to.picks.clone() };
+        let n = r.filled.n;
+        r.item = r.offer.as_ref().filter(|o| n > 0 || o.runes.picks().next().is_some()).map(|o| Arc::new(o.runes.put_in(&self.data, &self.item, n)));
     }
     /// Puts these in, or takes them out, and every search of the item follows. No change of its own yet.
     pub(crate) fn put_runes(&mut self, to: &Filled) {
@@ -125,7 +138,7 @@ impl Panel {
         let by_value = self.is_by_value();
         let (now, asks) = self.rune_rows_now();
         runes_in::follow(&mut self.presets, &mut self.edits, &mut self.tooltip.runes.by_hand, &was, &now);
-        for p in &mut self.presets.presets { runes_in::asks_follow(&mut p.filters.added_mods, &asked, &asks) }
+        for p in &mut self.presets.presets { runes_in::asks_follow(p.id, &mut p.filters.added_mods, &asked, &asks, &mut self.tooltip.runes.parked) }
         if by_value { self.by_value = Some(super::edits::ticks(self.stats())) }
         self.tooltip.tip = None;
     }
@@ -133,6 +146,7 @@ impl Panel {
     pub(crate) fn fill_runes(&mut self, to: &Filled, wheel: bool, cx: &mut Context<Self>) {
         let was = self.filled().clone();
         self.before_changes();
+        self.tooltip.runes.parked.clear();
         self.put_runes(to);
         if *self.filled() == was { return }
         self.changes.number = wheel;
@@ -148,8 +162,8 @@ impl Panel {
         let now = self.filled().clone();
         let Some(o) = &self.tooltip.runes.offer else { return };
         if !up && now.n == 0 {
-            let Some((_, left)) = now.picks.split_last() else { return };
-            return self.fill_runes(&Filled { n: 0, picks: left.to_vec() }, true, cx)
+            let Some(last) = o.runes.picks().map(|p| p.0).max() else { return };
+            return self.fill_runes(&Filled { n: 0, picks: now.picks.into_iter().filter(|p| p.ring != last).collect() }, true, cx)
         }
         let n = o.runes.step(now.n, up);
         self.add_runes(n, true, cx)
@@ -162,7 +176,7 @@ impl Panel {
         if !self.fills_sockets(ring) { return d }
         let runes = self.tooltip.runes.offer.as_ref().map(|o| &o.runes);
         let rune = runes.and_then(|r| r.picks().find(|p| p.0 == ring).map(|p| p.1.rune.clone()).or_else(|| r.rings(self.filled().n).contains(&ring).then(|| r.rune.clone())));
-        let help = format!("{}[[Click]] to search for {ring} or more\n[[Right-click]] to pick its rune", rune.map(|r| format!("Priced with {r}\n")).unwrap_or_default());
+        let help = format!("{}[[Click]] to search for {ring} or more\n[[Right-click]] to choose its rune", rune.map(|r| format!("Priced with {r}\n")).unwrap_or_default());
         let spots = self.tooltip.spots.clone();
         d.relative().child(canvas(move |b, _, _| { spots.borrow_mut().insert(Pop::Socket(ring), b); }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
             .tooltip(tip(help))
@@ -173,7 +187,7 @@ impl Panel {
     pub(crate) fn open_socket(&mut self, ring: u32, w: &mut Window, cx: &mut Context<Self>) {
         if !self.fills_sockets(ring) { return }
         let choices = runes_in::choices(&self.data, &self.kit.tables, &self.item);
-        let (now, used, asked) = (self.runes_apart(), self.tooltip.runes.used, self.tooltip.runes.asked.max(ring));
+        let (now, used, asked) = (self.runes_apart(), self.tooltip.runes.used, self.tooltip.runes.asked.max(self.sockets_for(ring)));
         let others: Vec<Pick> = now.into_iter().filter(|p| p.ring != ring).collect();
         let mut rows: Vec<(f64, Choice, String)> = choices.into_iter().map(|c| {
             if !c.counts { return (0., c, String::new()) }
@@ -183,9 +197,12 @@ impl Panel {
             (runes_in::worth(&self.data, &with), c, self.makes(&rows))
         }).collect();
         rows.sort_by(|a, b| b.1.counts.cmp(&a.1.counts).then(b.0.total_cmp(&a.0)).then_with(|| a.1.rune.cmp(&b.1.rune)));
-        self.tooltip.runes.list = Some(Rc::new(SocketList { ring, rows: rows.into_iter().map(|r| (r.1, r.2)).collect(), scroll: ScrollHandle::new() }));
+        let back = if runes_in::holds_own(&self.data, &self.kit.tables, &self.item, used, &others, ring) { "Original rune" } else { "Empty socket" };
+        self.tooltip.runes.list = Some(Rc::new(SocketList { ring, back, rows: rows.into_iter().map(|r| (r.1, r.2)).collect(), scroll: ScrollHandle::new() }));
         self.open_pop(Pop::Socket(ring), w, cx)
     }
+    /// The sockets to search for so that it has this one. The site doesn't count one whose rune never leaves it.
+    fn sockets_for(&self, ring: u32) -> u32 { ring + 1 - self.tooltip.runes.first.unwrap_or(1).min(ring) }
     pub(crate) fn fills_sockets(&self, ring: u32) -> bool { self.knows_runes() && self.tooltip.runes.first.is_some_and(|f| ring >= f) }
     #[cfg(test)]
     pub(crate) fn in_list(&self, rune: &str) -> usize { self.tooltip.runes.list.as_ref().unwrap().rows.iter().position(|r| r.0.rune == rune).unwrap_or_else(|| panic!("no {rune}")) }
@@ -193,21 +210,27 @@ impl Panel {
     fn runes_apart(&self) -> Vec<Pick> { self.tooltip.runes.offer.as_ref().map_or(vec![], |o| o.runes.apart(self.filled().n)) }
     /// The item's numbers of these rows that runes can change, in words.
     fn makes(&self, rows: &[StatFilter]) -> String {
-        let of = |id: &str| rows.iter().find(|f| id_of(f) == id).and_then(|f| f.roll.as_ref()).map(|r| r.value.trunc());
+        // As its rows do: one kind of damage that gets another has no total of its own.
+        let of = |id: &str| rows.iter().filter(|_| self.tooltip.runes.bare.iter().any(|b| id_of(b) == id)).find(|f| id_of(f) == id).and_then(|f| f.roll.as_ref()).map(|r| r.value.trunc());
         let weapon = [("item.total_dps", "DPS"), ("item.physical_dps", "DPS"), ("item.elemental_dps", "DPS")].into_iter().find_map(|(id, w)| Some(format!("{} {w}", of(id)?)));
         weapon.unwrap_or_else(|| [("item.armour", "AR"), ("item.evasion_rating", "EV"), ("item.energy_shield", "ES"), ("item.ward", "Ward")].into_iter().filter_map(|(id, w)| Some(format!("{} {w}", of(id)?))).collect::<Vec<_>>().join(" \u{b7} "))
     }
     /// That one in the socket, or None: what is in it on the item. A socket it doesn't have is asked for.
     pub(crate) fn pick_rune(&mut self, ring: u32, rune: Option<String>, cx: &mut Context<Self>) {
-        let mut picks: Vec<Pick> = self.runes_apart().into_iter().filter(|p| p.ring != ring).collect();
-        let more = rune.is_some() && ring > self.tooltip.runes.asked.max(self.item.rune_sockets.unwrap_or(0));
+        let mut picks = self.runes_apart();
+        // Those that wait for their socket still do.
+        picks.extend(self.filled().picks.iter().filter(|p| !picks.iter().any(|a| a.ring == p.ring)).cloned().collect::<Vec<_>>());
+        picks.retain(|p| p.ring != ring);
+        let asks = self.sockets_for(ring);
+        let more = rune.is_some() && ring > self.item.rune_sockets.unwrap_or(0) && asks > self.tooltip.runes.asked;
         picks.extend(rune.map(|rune| Pick { ring, rune }));
         picks.sort_by_key(|p| p.ring);
         self.before_changes();
         if more && let Some(f) = self.stats().iter().map(FilterOrGroup::head).find(|f| is_socket_box(f)).map(|f| f.id).and_then(|id| self.row_mut(id)) {
             (f.disabled, f.not) = (false, false);
-            if let Some(r) = &mut f.roll { r.min = Some(f64::from(ring)); if r.max.is_some_and(|m| m < f64::from(ring)) { r.max = None } }
+            if let Some(r) = &mut f.roll { r.min = Some(f64::from(asks)); if r.max.is_some_and(|m| m < f64::from(asks)) { r.max = None } }
         }
+        self.tooltip.runes.parked.clear();
         self.put_runes(&Filled { n: 0, picks });
         self.changed(cx);
     }
@@ -216,11 +239,11 @@ impl Panel {
         let now = self.runes_apart().into_iter().find(|p| p.ring == ring).map(|p| p.rune);
         let head = |words: &'static str| div().flex_none().px(px(8.)).pt(px(6.)).pb(px(2.)).label(px(12.)).text_color(c(0xa0978a)).child(words);
         let row = |id: (&'static str, usize), on: bool| div().marked(id).flex_none().flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor_pointer().hover(|h| h.bg(ACCENT_SOFT)).when(on, |d| d.bg(ca(0xd4a64a, 0.18)));
-        let back = now.is_some().then(|| row(("socket-back", 0), false).label(px(14.)).line_height(px(20.)).child(if ring > self.item.rune_sockets.unwrap_or(0) { "Leave it empty" } else { "As it is on your item" })
+        let back = now.is_some().then(|| row(("socket-back", 0), false).label(px(14.)).line_height(px(20.)).child(list.back)
             .on_click(cx.listener(move |this, _, w, cx| { this.shut_pop(w, cx); this.pick_rune(ring, None, cx) })));
         let counted = list.rows.iter().take_while(|r| r.0.counts).count();
         let rows = list.rows.iter().enumerate().flat_map(|(i, (rune, makes))| {
-            let title = if i == 0 && counted > 0 { Some(head("Change its numbers")) } else if i == counted { Some(head("Others, searched by what they give")) } else { None };
+            let title = if i == 0 && counted > 0 { Some(head("Modifies base stats")) } else if i == counted { Some(head("Adds modifiers")) } else { None };
             let name = rune.rune.clone();
             let one = self.names_item(row(("socket-rune", i), now.as_ref() == Some(&rune.rune)), rune.rune.clone())
                 .child(div().flex_none().child(item_picture(&rune.icon, 22.)))
@@ -250,15 +273,22 @@ impl Panel {
     /// The button after a number: what it would be with all of them, or what it is with those in it. `short`: not how many.
     pub(crate) fn runes_chip(&self, l: &TipLine, f: Option<&StatFilter>, short: bool, w: &Window, cx: &mut Context<Self>) -> Option<Tag> {
         let (f, Words::Prop { label, key, .. }) = (f?, &l.words) else { return None };
-        // With some in, it stays: nothing else takes them out.
-        if !self.kit.player().runes_added && self.filled().is_empty() { return None }
-        let runes = &self.tooltip.runes.offer.as_ref()?.runes;
+        let offer = self.tooltip.runes.offer.as_ref()?;
+        let runes = &offer.runes;
         let (now, most) = (self.filled().n, runes.most());
-        let lit = self.raised_by_runes(f);
-        let n = if lit { now } else { most };
-        // Not lit it offers more, never less.
-        let (none, with) = self.with_runes(f, n).filter(|(none, with)| lit || with > none)?;
         let counted: Vec<&str> = runes.picks().filter(|p| p.1.counts).map(|p| p.1.rune.as_str()).collect();
+        let number = |rows: &[StatFilter]| Some(runes_in::same_number(rows, f).filter(|_| runes_in::raises(f))?.roll.as_ref()?.value);
+        let at = |n: u32| number(&offer.with.iter().find(|w| w.0 == n)?.1);
+        let (none, with_now) = (number(&self.tooltip.runes.bare)?, at(now)?);
+        // No rune does anything to this one.
+        if offer.with.iter().all(|w| number(&w.1).is_none_or(|v| v.trunc() == none.trunc())) { return None }
+        // With some in, it stays whatever they come to.
+        let lit = now > 0 || !counted.is_empty();
+        if !lit && !self.kit.player().runes_added { return None }
+        let n = if lit { now } else { most };
+        let with = at(n)?;
+        // Not lit it offers more, never less.
+        if !lit && with.trunc() <= with_now.trunc() { return None }
         // A weapon's goes by all its damage.
         let is_total = |f: &StatFilter| id_of(f) == "item.total_dps";
         let weapon = self.item.category.as_ref().is_some_and(ItemCategory::is_weapon);
@@ -272,7 +302,7 @@ impl Panel {
         };
         let words = say(n, with, lit);
         // As wide for any number of them: what stands beside it stays.
-        let wide = runes.steps.iter().filter_map(|n| Some((*n, self.with_runes(f, *n)?.1))).flat_map(|(n, v)| [false, true].map(|on| num_width(&say(n, v, on), SIZE, w))).fold(num_width(&words, SIZE, w), f32::max).ceil() + ART + 3. + 12.;
+        let wide = runes.steps.iter().filter_map(|n| Some((*n, at(*n)?))).flat_map(|(n, v)| [false, true].map(|on| num_width(&say(n, v, on), SIZE, w))).fold(num_width(&words, SIZE, w), f32::max).ceil() + ART + 3. + 12.;
         let (ink, edge) = if lit { (ADDED, c(0xa8843e)) } else { (c(0xa89a7c), c(0x4a3d28)) };
         let mut of: Vec<(&str, u32)> = vec![];
         for rune in counted.iter().copied().chain(std::iter::repeat_n(runes.rune.as_str(), n as usize)) { match of.iter_mut().find(|o| o.0 == rune) { Some(o) => o.1 += 1, None => of.push((rune, 1)) } }

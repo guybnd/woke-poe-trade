@@ -351,3 +351,73 @@ fn in_place_of_one_of_its_own(cx: &mut TestAppContext) {
     pick(&mut o, 2, "");
     assert_eq!((added(&o), es(&o), fire(&o)), (0, was, (false, 28., Some(28.))));
 }
+
+/// Other sockets asked for, and back: what was picked is as it was, edits to its line too, and nothing else went in or out.
+#[gpui::test]
+fn sockets_there_and_back(cx: &mut TestAppContext) {
+    let own = MANTLE.replace("S S S S ", "S S ").replace("--------\n{ Prefix Modifier \"Unf", "--------\n+12% to Fire Resistance (rune)\n+12% to Cold Resistance (rune)\n--------\n{ Prefix Modifier \"Unf");
+    let mut o = styled_text(Game::Poe2, &own, cx);
+    super::tooltip::runes_read(&mut o);
+    let was = es(&o);
+    let out = |o: &Open| o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| s.head().out).count());
+    // Two beside its own go out with their sockets, and come back with them. Its own stay all along.
+    press(&mut o, "tip-ring-4", MouseButton::Left);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    wheel(&mut o, "runes-in-es", -1.);
+    let two = es(&o);
+    assert_eq!((added(&o), out(&o)), (2, 0));
+    press(&mut o, "tip-ring-4", MouseButton::Left);
+    assert_eq!((added(&o), es(&o), out(&o)), (0, was, 0));
+    press(&mut o, "tip-ring-4", MouseButton::Left);
+    assert_eq!((added(&o), es(&o), out(&o)), (2, two, 0));
+
+    // A picked one in a socket that isn't asked for now waits for it, its line unticked as it was.
+    let mut o = styled_text(Game::Poe2, &MANTLE.replace("S S S S ", "S S "), cx);
+    pick(&mut o, 3, "Greater Desert Rune");
+    let lines = |o: &Open| o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods.iter().map(|m| (m.disabled, m.min)).collect::<Vec<_>>());
+    o.panel.update(o.cx, |p, _| p.preset_mut().filters.added_mods[0].disabled = true);
+    draw(&mut o);
+    let line = lines(&o);
+    assert!(line.len() == 1 && line[0].0);
+    press(&mut o, "tip-ring-3", MouseButton::Left);
+    assert!(lines(&o).is_empty() && spot(&mut o, "added-rune-3").is_none());
+    press(&mut o, "tip-ring-3", MouseButton::Left);
+    assert_eq!(lines(&o), line);
+    o.panel.update(o.cx, |p, cx| p.set_picks(vec![woke_choices::Pick::Range(20.)], cx));
+    draw(&mut o);
+    assert_eq!(lines(&o), line, "a new range leaves it unticked");
+
+    // Every socket picked by hand: one more stays empty.
+    let mut o = styled_text(Game::Poe2, &MANTLE.replace("S S S S ", "S "), cx);
+    let was = es(&o).0;
+    pick(&mut o, 1, "Greater Desert Rune");
+    press(&mut o, "tip-ring-2", MouseButton::Left);
+    assert_eq!((added(&o), es(&o).0), (1, was));
+}
+
+/// With some in, the button that takes them out stays, whatever they come to. With only others picked it offers, never less.
+#[gpui::test]
+fn the_button_stays_while_runes_are_in(cx: &mut TestAppContext) {
+    let text = MANTLE.replace("S S S S ", "S S ").replace("--------\n{ Prefix Modifier \"Unf", "--------\n18% increased Armour, Evasion and Energy Shield (rune)\n--------\n{ Prefix Modifier \"Unf");
+    let mut o = styled_text(Game::Poe2, &text, cx);
+    super::tooltip::runes_read(&mut o);
+    let was = es(&o);
+    pick(&mut o, 1, "Greater Desert Rune");
+    let less = es(&o).0;
+    assert!(less < was.0);
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o).0), (2, was.0), "as with its own one");
+    press(&mut o, "runes-in-es", MouseButton::Left);
+    assert_eq!((added(&o), es(&o)), (0, was));
+}
+
+/// A weapon with physical damage only has no number a lightning rune would change: it is searched by its line.
+#[gpui::test]
+fn another_kind_of_damage_is_searched(cx: &mut TestAppContext) {
+    let text = CROSSBOW.replace("Lightning Damage: 5-80 (augmented)\n", "").split("{ Prefix Modifier \"Electrocuting\"").next().unwrap().to_string();
+    let mut o = styled_text(Game::Poe2, &text, cx);
+    press(&mut o, "tip-ring-1", MouseButton::Right);
+    o.panel.read_with(o.cx, |p, _| assert!(p.in_list("Iron Rune") < p.in_list("Greater Storm Rune")));
+    pick(&mut o, 1, "Greater Storm Rune");
+    assert!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods.len()) == 1 && sent(&o).contains("rune.stat"), "{}", sent(&o));
+}
