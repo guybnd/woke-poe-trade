@@ -1,0 +1,12 @@
+Item Class: Coin
+Rarity: Magic
+Prospero's Coin - Unbound Avatar
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "" (Tier: 2) }
+Gain Deflection Rating equal to 14(8-15)% of Evasion Rating
+{ Suffix Modifier "- Unbound Avatar" (Tier: 1) — Ailment }
+50(40-50)% increased chance to inflict Ailments
+--------
+Corrupted

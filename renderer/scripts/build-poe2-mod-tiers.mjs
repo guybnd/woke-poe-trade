@@ -243,7 +243,9 @@ export const KINDS = {
   Two_Hand_Swords: { cls: 'Two Hand Sword' },
   Wands: { cls: 'Wand' },
   ...Object.fromEntries(['Diamond', 'Emerald', 'Ruby', 'Sapphire', 'Time-Lost Diamond', 'Time-Lost Emerald', 'Time-Lost Ruby', 'Time-Lost Sapphire']
-    .map(name => [name.replace(/ /g, '_'), { cls: 'Jewel', base: name }]))
+    .map(name => [name.replace(/ /g, '_'), { cls: 'Jewel', base: name }])),
+  // Prospero's Coins: prefixes without a name, and every mod of level 1.
+  Coins: { cls: 'AssassinCoin', coin: true }
 }
 
 // The mod pools a rune unlocks, by spawn tag: the pool's name as the rune
@@ -332,8 +334,8 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
   const affix = m => m.gen === PREFIX || m.gen === SUFFIX
   // [gen, family, level, text, name] for a prefix or suffix with wording.
   // text: a line the game shows instead of the mod's own (an essence's).
-  const row = (m, name = m.name, text = lines(m)) => {
-    if (!affix(m) || !name || !text) return null
+  const row = (m, name = m.name, text = lines(m), coin = false) => {
+    if (!affix(m) || !(name || coin) || !text) return null
     const r = [m.gen, words.id(m.families.join('+')), m.level || 1, texts.id(text), words.id(name)]
     ladders.set(r, ladderOf(m.id))
     ids.set(r, m.id)
@@ -366,8 +368,10 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     }
     const rolls = m => tagSets.some(t => spawn(m, t.tags) > 0)
     const domains = new Set(tagSets.map(t => t.domain))
-    const mods = all.filter(m => domains.has(m.domain) && affix(m) && !m.essenceOnly && rolls(m)).map(m => row(m)).filter(Boolean)
-    const ladderOfRow = addTiers(mods, ladder, wording)
+    const mods = all.filter(m => domains.has(m.domain) && affix(m) && !m.essenceOnly && rolls(m)).map(m => row(m, m.name, lines(m), def.coin)).filter(Boolean)
+    // A coin's are numbered from the worst, all of one level. Listed from the best.
+    const ladderOfRow = def.coin ? addTiers([...mods].reverse(), wording, wording) : addTiers(mods, ladder, wording)
+    if (def.coin) mods.splice(0, mods.length, ...new Set(mods.flatMap(m => ladderOfRow.get(m))))
     // Weights: poe2db's, by mod id. A mod it can't weigh borrows the nearest
     // known weight of its ladder (flagged) where the page has weights; on a
     // page without any (flasks, charms, jewels, some weapons) it's 0, unknown.
@@ -523,7 +527,7 @@ async function main () {
   const raw = await poe2Mods(game)
   const pages = new Map()
   for (const [kind, def] of Object.entries(KINDS)) {
-    if (def.weightsFrom) continue
+    if (def.weightsFrom || def.coin) continue
     // A failed fetch stops the build: a kind without its page would ship with every weight unknown.
     pages.set(kind, pageWeights(await page(def.page ?? kind)))
   }
@@ -544,6 +548,9 @@ async function main () {
   }
 
   const filled = fillWeights(file, built.needs, template, kind => !!KINDS[kind].weightsFrom)
+  // Not gear: apart from it, as Craft and the search take every one of the classes for gear (apps up to 2.0.9 too).
+  file.coins = file.classes.Coins
+  delete file.classes.Coins
 
   if (previous) {
     const report = compare(previous, file)
