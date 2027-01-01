@@ -1,0 +1,1 @@
+- **Price check:** the In Game Tooltip Style names an unidentified unique, once it's the only one possible or you picked it.
