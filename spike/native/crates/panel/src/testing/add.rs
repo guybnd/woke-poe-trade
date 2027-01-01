@@ -231,3 +231,60 @@ fn a_letter_shows_the_box_it_goes_to(cx: &mut TestAppContext) {
         }
     }
 }
+
+const COIN: &str = "Item Class: Coin\r\nRarity: Magic\r\nProspero's Coin - Unbound Avatar\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Prefix Modifier \"\" (Tier: 2) }\r\nGain Deflection Rating equal to 14(8-15)% of Evasion Rating\r\n{ Suffix Modifier \"- Unbound Avatar\" (Tier: 1) — Ailment }\r\n50(40-50)% increased chance to inflict Ailments\r\n--------\r\nCorrupted";
+
+/// The empty box of a check, clicked into: each heading with how many lines it has.
+fn offered<'a>(game: Game, text: &str, cx: &'a mut TestAppContext) -> (Open<'a>, Vec<(String, usize)>) {
+    let mut o = open(game, text, empty(), |p, _| p, cx);
+    o.cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(1400.)));
+    o.panel.update(o.cx, |p, cx| { let _ = p.kit.tiers.set(woke_price::actions::Tiers::load(&public().join("data"), game).unwrap()); cx.notify() });
+    o.cx.run_until_parked();
+    let at = o.cx.debug_bounds("add-line").unwrap().center();
+    o.cx.simulate_click(at, gpui::Modifiers::none());
+    o.until("what it can have", |p, _| p.adding_known());
+    o.cx.run_until_parked();
+    let heads = o.panel.read_with(o.cx, |p, _| p.add_heads());
+    (o, heads)
+}
+
+/// A Prospero's Coin lists its own mods before anything is typed, by side, and nothing else when something is.
+#[gpui::test]
+fn a_coin_lists_only_its_mods(cx: &mut TestAppContext) {
+    let (mut o, heads) = offered(Game::Poe2, COIN, cx);
+    assert!(heads.len() == 2 && heads[0].0 == "Prefixes" && heads[0].1 > 60 && heads[1].0 == "Suffixes" && heads[1].1 > 90, "{heads:?}");
+    let all = o.panel.read_with(o.cx, |p, _| p.found_mods());
+    assert!(!all.iter().any(|m| m == "#% increased chance to inflict Ailments"), "it has that one");
+    o.cx.simulate_keystrokes("tab tab");
+    assert_eq!(o.panel.read_with(o.cx, |p, _| p.found_mods()), all[heads[0].1..], "Tab: suffixes only");
+    o.cx.simulate_keystrokes("tab");
+    for (typed, wanted) in [("life", true), ("blind", true), ("to level of", false), ("rarity of items", false), ("legacy", false)] {
+        o.panel.update_in(o.cx, |p, w, cx| p.type_added(typed, false, w, cx));
+        o.cx.run_until_parked();
+        let found = o.panel.read_with(o.cx, |p, _| p.found_mods());
+        assert!(found.iter().all(|m| all.contains(m) || m.contains("Ailments")), "{typed}: {found:?}");
+        assert_eq!(!found.is_empty(), wanted, "{typed}: {found:?}");
+    }
+    o.panel.update_in(o.cx, |p, w, cx| p.type_added("blind", true, w, cx));
+    o.cx.run_until_parked();
+    let body = o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
+    assert!(body.contains("explicit.stat_"), "{body}");
+}
+
+/// Nothing known to sell on it is no reason for an empty list.
+fn never_empty(game: Game, items: &[(&str, &[&str])], cx: &mut TestAppContext) {
+    for &(text, wanted) in items {
+        let (_, heads) = offered(game, text, cx);
+        for w in wanted { assert!(heads.iter().any(|h| h.0.starts_with(w) && h.1 > 0), "{text}: {heads:?}") }
+    }
+}
+
+#[gpui::test]
+fn no_list_is_empty_poe2(cx: &mut TestAppContext) {
+    let flask = "Item Class: Life Flasks\r\nRarity: Magic\r\nUltimate Life Flask of the Distiller\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Suffix Modifier \"of the Distiller\" (Tier: 1) }\r\n30(28-31)% reduced Charges per use";
+    never_empty(Game::Poe2, &[(flask, &["Prefixes", "Suffixes"]), (&item(Game::Poe2, "CharmQuality"), &["Prefixes", "Suffixes"]), (&item(Game::Poe2, "UniqueItem"), &["Corruption enchantments on"])], cx)
+}
+#[gpui::test]
+fn no_list_is_empty_poe1(cx: &mut TestAppContext) {
+    never_empty(Game::Poe1, &[(&item(Game::Poe1, "unique-belt-catalysed"), &["Corrupted implicits on"]), (&full("Rings", "Ruby Ring"), &["Popular"]), (&item(Game::Poe1, "magic-flask"), &["Open slots"]), (&item(Game::Poe1, "rare-cluster-large"), &["Open slots"])], cx)
+}

@@ -19,7 +19,7 @@ use woke_net::js::num;
 /// Rare jewels take two of each (PoE 2's jewel kinds are named after their base).
 fn is_jewel(kind: &str) -> bool { kind.contains("Jewel") || matches!(kind.strip_prefix("Time-Lost_").unwrap_or(kind), "Ruby" | "Emerald" | "Sapphire" | "Diamond") }
 /// PoE 2's flasks and charms are never Rare. (PoE 1's flasks have no mod list here.)
-pub fn magic_only(kind: Option<&str>) -> bool { matches!(kind, Some("Life_Flasks" | "Mana_Flasks" | "Charms")) }
+pub fn magic_only(kind: Option<&str>) -> bool { matches!(kind, Some("Life_Flasks" | "Mana_Flasks" | "Charms" | "Coins")) }
 /// How far past its maximum a Vaal Infuser takes an item's quality.
 pub const INFUSED: i32 = 10;
 const NO_RARE: &str = "Flasks and charms can't be Rare: they are Normal, Magic or Unique only.";

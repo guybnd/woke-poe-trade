@@ -81,7 +81,7 @@ pub struct Row {
 pub struct Section { pub head: String, pub rows: Vec<Arc<Row>> }
 /// All there is to show for what is asked.
 #[derive(Debug, Clone, Default)]
-pub struct Look { pub sections: Vec<Section>, /** How many each category has. */ pub cats: Vec<(Cat, usize)>, /** By their places in `KINDS`. */ pub kinds: [usize; KINDS.len()] }
+pub struct Look { pub sections: Vec<Section>, /** How many each category has. */ pub cats: Vec<(Cat, usize)>, /** By their places in `KINDS`. */ pub kinds: [usize; KINDS.len()], /** Prefixes and suffixes. */ pub sides: [usize; 2] }
 
 /// Ids of `Stat::named_ids`: Headhunter's "When stealing Hasted, instead ...", which only a corrupted one has.
 pub fn is_named(ids: &[String]) -> bool { ids.first().is_some_and(|id| id.starts_with("{is_")) }
@@ -100,7 +100,7 @@ pub fn own_mod(f: &StatFilter, group: u32) -> Option<AddedMod> {
 
 /// What is looked for.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Ask { pub words: String, pub kind: Option<AddedModKind>, pub cat: Cat }
+pub struct Ask { pub words: String, pub kind: Option<AddedModKind>, pub cat: Cat, /** Prefixes or suffixes only: 'P' or 'S'. */ pub side: Option<char> }
 
 #[derive(Default)]
 pub struct List {
@@ -112,6 +112,8 @@ pub struct List {
     unique: bool,
     map: bool,
     poe2: bool,
+    /// No mods are known to sell on it: all it can roll, prefixes and suffixes apart.
+    sided: bool,
     /// "gloves".
     pub on: String,
 }
@@ -160,6 +162,9 @@ fn words(q: &str) -> Vec<String> { q.to_lowercase().split(|c: char| c.is_whitesp
 /// The kind a corruption's mod is of: PoE 1's implicits, PoE 2's enchantments.
 pub fn vaal_kind(poe2: bool) -> AddedModKind { if poe2 { Enchant } else { Implicit } }
 
+/// As Craft's lists say it.
+pub fn side_word(side: char) -> &'static str { if side == 'P' { "Prefixes" } else { "Suffixes" } }
+
 impl List {
     /// Reads files: off the window's thread.
     pub fn new(folder: &Path, data: &GameData, item: &ParsedItem, tiers: Option<&Tiers>, index: &Index, gear: Gear, known: Known, map: bool) -> List {
@@ -171,21 +176,28 @@ impl List {
         }
         let mut rows: Vec<Row> = vec![];
         let rolls = tiers.and_then(|t| suggest::class_rolls(folder, data.game, t, item)).unwrap_or_default();
-        let rolled: HashMap<String, _> = tiers.map_or(vec![], |t| t.lines_on(item)).into_iter().map(|l| (key(&l.template), l)).collect();
+        let sided = !unique && known.popular.is_empty() && !rolls.is_empty();
+        let mut rolled: HashMap<String, Vec<_>> = HashMap::new();
+        for l in tiers.map_or(vec![], |t| if sided { t.lines_by_side(item) } else { t.lines_on(item) }) { rolled.entry(key(&l.template)).or_default().push(l) }
         let explicit = index.explicit_by_key();
         let mut had = HashSet::new();
         for k in &rolls {
             let Some(&at) = explicit.get(k).filter(|at| had.insert(**at)) else { continue };
             let e = index.entry(&Hit::of(at, Explicit));
-            let line = rolled.get(k);
-            let tiers: Vec<Rung> = line.map_or(vec![], |l| l.tiers.iter().enumerate().map(|(i, s)| Rung { tier: i + 1, min: s.0, max: s.1 }).collect());
-            let own = Row {
-                range: line.map(|l| &l.steps).filter(|s| !s.is_empty()).map(|s| (s.iter().map(|t| t.0).fold(f64::MAX, f64::min), s.iter().map(|t| t.1).fold(0., f64::max))),
-                side: line.map(|l| if l.prefix { 'P' } else { 'S' }), tiers, ..row(Hit::of(at, Explicit), e.stat_ref.clone(), about(&e.stat_ref))
-            };
-            // The same line, asked for in its own way.
-            for kind in [Crafted, Fractured] { if gear.has(e, kind) { rows.push(Row { hit: Hit::of(at, kind), ..own.clone() }) } }
-            rows.push(own);
+            let lines = rolled.get(k).map_or(vec![None], |l| l.iter().map(Some).collect());
+            // A number the trade site has in the words isn't part of the roll: "for each 100 current Mana".
+            let numbers = e.stat_ref.matches('#').count();
+            for line in if sided { &lines[..] } else { &lines[lines.len() - 1..] } {
+                let rolls = line.filter(|l| l.template.matches('#').count() == numbers);
+                let tiers: Vec<Rung> = rolls.map_or(vec![], |l| l.tiers.iter().enumerate().map(|(i, s)| Rung { tier: i + 1, min: s.0, max: s.1 }).collect());
+                let own = Row {
+                    range: rolls.map(|l| &l.steps).filter(|s| !s.is_empty()).map(|s| (s.iter().map(|t| t.0).fold(f64::MAX, f64::min), s.iter().map(|t| t.1).fold(0., f64::max))),
+                    side: line.map(|l| if l.prefix { 'P' } else { 'S' }), tiers, ..row(Hit::of(at, Explicit), e.stat_ref.clone(), about(&e.stat_ref))
+                };
+                // The same line, asked for in its own way.
+                for kind in [Crafted, Fractured] { if gear.has(e, kind) { rows.push(Row { hit: Hit::of(at, kind), ..own.clone() }) } }
+                rows.push(own);
+            }
         }
         // Those with a number: the others are a room's or a memory's, and are found by typing.
         for (at, e) in index.having(Pseudo).filter(|(_, e)| e.stat_ref.contains('#') && gear.has(e, Pseudo) && (about(&e.stat_ref) != Other || e.stat_ref.ends_with("Modifiers"))) { rows.push(row(Hit::of(at, Pseudo), e.stat_ref.clone(), about(&e.stat_ref))) }
@@ -215,7 +227,7 @@ impl List {
                 None => rows.push(Row { by: vec![r.rune.clone()], ..row(Hit { rune: Some(r.clone()), ..Hit::of(at, Rune) }, r.line.clone(), about(&r.line)) }),
             }
         }
-        List { rows: rows.into_iter().map(Arc::new).collect(), known, gear, rolls: rolls.into_iter().collect(), unique, map, poe2, on: plural(item) }
+        List { rows: rows.into_iter().map(Arc::new).collect(), known, gear, rolls: rolls.into_iter().collect(), unique, map, poe2, sided, on: plural(item) }
     }
     /// The categories down its left. A group's list starts with the item's own lines.
     pub fn cats(&self, group: bool) -> Vec<Cat> {
@@ -227,13 +239,15 @@ impl List {
     /// The first one goes by what is typed.
     pub fn first(&self, ask: &Ask) -> String {
         if !ask.words.trim().is_empty() { return "Matches".into() }
-        match ask.kind { Some(k) => label(k).into(), None if self.map || self.unique => "All".into(), None => "Suggested".into() }
+        match ask.kind { Some(k) => label(k).into(), None if self.map || self.unique || self.sided => "All".into(), None => "Suggested".into() }
     }
+    /// Only its own mods are shown, whatever is typed: by side, not by kind.
+    pub fn only(&self) -> bool { self.gear.only }
     pub fn is_unique(&self) -> bool { self.unique }
     /// What the list opens on: a unique's mods are fixed, but for what corrupting it can add.
     pub fn start(&self) -> Cat { if self.unique && self.rows.iter().any(|r| r.vaal) { Corruption } else { First } }
     fn vaal_head(&self) -> String { format!("{} on {}", if self.poe2 { "Corruption enchantments" } else { "Corrupted implicits" }, self.on) }
-    fn head(&self, r: &Row) -> &'static str { if r.vaal { if self.poe2 { "Corruption enchantments" } else { "Corrupted implicits" } } else { match r.hit.kind { Rune => "Runes and soul cores", k => label(k) } } }
+    fn head(&self, r: &Row) -> &'static str { if let Some(s) = r.side.filter(|_| self.sided && r.hit.kind == Explicit) { side_word(s) } else if r.vaal { if self.poe2 { "Corruption enchantments" } else { "Corrupted implicits" } } else { match r.hit.kind { Rune => "Runes and soul cores", k => label(k) } } }
 
     /// All that fits what is typed and the kind, in the order of the kinds; the ones it doesn't usually have at the end.
     fn found(&self, index: &Index, ask: &Ask) -> Vec<(bool, Arc<Row>)> {
@@ -247,8 +261,8 @@ impl List {
         if self.map { return out }
         let corrupt = ws.iter().any(|w| is_vaal(w));
         let order = [Explicit, Pseudo, Implicit, Crafted, Fractured, Enchant, Rune];
-        let sort = |out: &mut Vec<(bool, Arc<Row>)>| out.sort_by_key(|(unusual, r)| (*unusual, !(corrupt && r.vaal), order.iter().position(|k| *k == r.hit.kind)));
-        if ws.is_empty() { sort(&mut out); return out }
+        let sort = |out: &mut Vec<(bool, Arc<Row>)>| out.sort_by_key(|(unusual, r)| (*unusual, !(corrupt && r.vaal), order.iter().position(|k| *k == r.hit.kind), self.sided.then(|| (r.side, ON_GEAR.iter().position(|c| *c == r.cat)))));
+        if ws.is_empty() || self.only() { sort(&mut out); return out }
         let had: Vec<(usize, AddedModKind)> = out.iter().map(|r| (r.1.hit.at, r.1.hit.kind)).collect();
         for h in index.search_up_to(60, &ask.words, ask.kind, &self.gear, &self.known.build).into_iter().filter(|h| h.rune.is_none() && !had.contains(&(h.at, h.kind))) {
             let e = index.entry(&h);
@@ -262,13 +276,16 @@ impl List {
     }
     /// `have`: the item's own stats, which are offered no more. `picked`: those of them ticked.
     pub fn look(&self, index: &Index, ask: &Ask, have: &[&str], picked: &[&str]) -> Look {
-        let all = self.found(index, ask);
+        let mut all = self.found(index, ask);
+        if self.sided && ask.words.trim().is_empty() { all.retain(|r| r.1.hit.kind != Explicit || !have.contains(&&*index.entry(&r.1.hit).stat_ref)) }
+        let sides = ['P', 'S'].map(|s| all.iter().filter(|r| r.1.side == Some(s)).count());
+        if ask.side.is_some() { all.retain(|r| r.1.side == ask.side) }
         let first = self.sections(&all, index, &Ask { cat: First, ..ask.clone() }, have, picked);
         let many = |s: &[Section]| s.iter().map(|s| s.rows.len()).sum::<usize>();
         let cats = [First].into_iter().chain([Corruption]).chain(ON_GEAR).chain(ON_MAPS).map(|c| (c, match c { First => many(&first), Corruption => all.iter().filter(|r| r.1.vaal).count(), c => all.iter().filter(|r| !r.0 && r.1.cat == c).count() })).collect();
         let typed = !ask.words.trim().is_empty();
         let kinds = KINDS.map(|k| if self.map || !typed { self.rows.iter().filter(|r| r.hit.kind == k.0).count() } else { self.found(index, &Ask { kind: Some(k.0), ..ask.clone() }).len() });
-        Look { sections: if ask.cat == First { first } else { self.sections(&all, index, ask, have, picked) }, cats, kinds }
+        Look { sections: if ask.cat == First { first } else { self.sections(&all, index, ask, have, picked) }, cats, kinds, sides }
     }
     fn sections(&self, all: &[(bool, Arc<Row>)], index: &Index, ask: &Ask, have: &[&str], picked: &[&str]) -> Vec<Section> {
         let typed = !ask.words.trim().is_empty();
@@ -280,11 +297,15 @@ impl List {
                 for (_, r) in all.iter().filter(|r| !r.1.vaal) { put(self.head(r).into(), r.clone()) }
                 return out;
             }
+            if self.sided {
+                for (_, r) in all.iter().filter(|r| r.1.hit.kind == Explicit) { put(self.head(r).into(), r.clone()) }
+                return out;
+            }
             for (hit, from) in suggest::suggest_up_to(24, index, &self.known, have, picked) {
                 let Some(r) = self.rows.iter().find(|r| r.hit.at == hit.at && r.hit.kind == hit.kind) else { continue };
                 put(match from { From::Build => "Your build".into(), From::Like => "Like your picks".into(), From::Popular => format!("Popular on {}", self.on) }, r.clone());
             }
-            for r in self.rows.iter().filter(|r| r.hit.kind == Pseudo && (r.cat == Open || ["+#% total Elemental Resistance", "+# total maximum Life", "+#% total to Chaos Resistance"].contains(&&*r.text)) && !have.contains(&&*r.text)) { put(if r.cat == Open { "Open slots" } else { "Totals" }.into(), r.clone()) }
+            for r in self.rows.iter().filter(|r| r.hit.kind == Pseudo && (r.cat == Open || !self.rolls.is_empty() && ["+#% total Elemental Resistance", "+# total maximum Life", "+#% total to Chaos Resistance"].contains(&&*r.text)) && !have.contains(&&*r.text)) { put(if r.cat == Open { "Open slots" } else { "Totals" }.into(), r.clone()) }
             return out;
         }
         for (unusual, r) in all.iter().cloned() {

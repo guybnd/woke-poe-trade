@@ -1,7 +1,7 @@
 //! "Add a mod" of the tooltip look: the list under the item, with what a mod can be about down its left. What it finds
 //! and adds is the usual search's (`woke_price::add`, `add_list`).
 use super::Panel;
-use super::add::colour;
+use super::add::{colour, next_side, side_chips, span};
 use super::numbers::{AddBox, NumberBox};
 use super::row::word_colour;
 use super::tooltip::{LineId, Marked as _, Pop};
@@ -61,7 +61,7 @@ impl Panel {
             FieldEvent::Submit => this.enter_mod(w, cx),
             _ => cx.notify(),
         });
-        let ask = Ask { words: String::new(), kind: None, cat: if group == first { self.start_cat() } else { Cat::Own } };
+        let ask = Ask { words: String::new(), kind: None, cat: if group == first { self.start_cat() } else { Cat::Own }, side: None };
         self.tooltip.finder = Some(Finder { field: field.clone(), _events: events, ask, part: None, group, fresh: true, look: Look::default(), sel: None, rows: ScrollHandle::new(), top: Rc::default(), grown: Rc::default() });
         self.open_pop(Pop::Add, w, cx);
         w.focus(&field.focus_handle(cx), cx);
@@ -71,6 +71,7 @@ impl Panel {
     /// Reads what the item can have, off the window's thread. The build may have changed since the last time.
     fn know_mods(&mut self, cx: &mut Context<Self>) {
         let (kit, item, map) = (self.kit.clone(), self.item.clone(), self.is_map());
+        if !map && kit.tiers.get().is_none() { self.when_tiers_are_read(Self::know_mods, cx) }
         let read = cx.background_spawn({ let item = item.clone(); async move { kit.mod_list(&item, map) } });
         cx.spawn(async move |this, cx| {
             let list = Arc::new(read.await);
@@ -266,10 +267,12 @@ impl Panel {
         let tablet = self.tablet_found_rows();
         let last = tablet.as_ref().map_or_else(|| self.shown_rows().len(), |t| t.iter().sum()).saturating_sub(1);
         let kinds = self.live_kinds();
+        let only = self.known_mods().is_some_and(|l| l.only());
         let Some(f) = &mut self.tooltip.finder else { return };
         match e.keystroke.key.as_str() {
             "down" => f.sel = Some(f.sel.map_or(0, |s| (s + 1).min(last))),
             "up" => f.sel = Some(f.sel.map_or(0, |s| s.saturating_sub(1))),
+            "tab" if only => { let to = next_side(f.ask.side, f.look.sides, e.keystroke.modifiers.shift); self.to_side_of(to, cx) }
             "tab" if kinds.len() > 1 => {
                 let at = kinds.iter().position(|k| *k == f.ask.kind).unwrap_or(0);
                 let to = kinds[(at + if e.keystroke.modifiers.shift { kinds.len() - 1 } else { 1 }) % kinds.len()];
@@ -284,6 +287,10 @@ impl Panel {
         }
         cx.stop_propagation();
         cx.notify();
+    }
+    fn to_side_of(&mut self, side: Option<char>, cx: &mut Context<Self>) {
+        if let Some(f) = &mut self.tooltip.finder { f.ask.side = side }
+        self.look_for_mods(cx);
     }
     fn to_kind(&mut self, kind: Option<AddedModKind>, cx: &mut Context<Self>) {
         let vaal = vaal_kind(self.data.is_poe2());
@@ -344,7 +351,12 @@ impl Panel {
         let grown = f.grown.get();
         let tall = (TALL - grown).max(LEAST);
         let groups = add::groups_of(&self.preset().filters);
-        let chips = (!map).then(|| div().flex().flex_wrap().gap(px(4.)).children(std::iter::once(None).chain(add::chips(false, poe2).into_iter().map(Some)).enumerate().map(|(i, k)| {
+        let only = list.as_ref().is_some_and(|l| l.only());
+        let sides = only.then(|| div().flex().flex_wrap().gap(px(4.)).children(side_chips(look.sides).into_iter().enumerate().map(|(i, (s, word, ink))| {
+            div().marked(("tip-side", i)).px(px(7.)).h(px(18.)).flex().items_center().num(px(12.)).rounded(px(2.)).border_1().border_color(c(0x2c241a)).text_color(ink).cursor_pointer().hover(|d| d.border_color(ink))
+                .when(s == ask.side, |d| d.border_color(ink).bg(c(0x201b15))).child(word).on_click(cx.listener(move |this, _, _, cx| this.to_side_of(s, cx)))
+        })));
+        let chips = (!map && !only).then(|| div().flex().flex_wrap().gap(px(4.)).children(std::iter::once(None).chain(add::chips(false, poe2).into_iter().map(Some)).enumerate().map(|(i, k)| {
             let ink = k.map_or(GOLD, colour);
             let none = k.is_some_and(|k| look.kinds[k as usize] == 0);
             div().marked(("tip-kind", i)).px(px(7.)).h(px(18.)).flex().items_center().num(px(12.)).rounded(px(2.)).border_1().border_color(c(0x2c241a)).text_color(ink).cursor_pointer().hover(|s| s.border_color(ink))
@@ -355,7 +367,7 @@ impl Panel {
         let bad = self.map_tip().filter(|t| self.keeps() && t.unwanted.1 > 0).map(|t| div().flex().child(button("tip-rated-bad", false).num(px(11.5)).line_height(px(16.)).px(px(6.)).py(px(0.)).flex().items_center().gap(px(5.))
             .child(icon('\u{f54c}', px(9.)).text_color(c(0xe0675a))).child(format!("Exclude {} Bad Mod{}", t.unwanted.1, if t.unwanted.1 == 1 { "" } else { "s" })).on_click(cx.listener(|this, _, _, cx| this.leave_bad_out(cx)))));
         let head = div().flex().flex_col().gap(px(6.)).p(px(8.)).pb(px(7.)).border_b_1().border_color(c(0x2c241a))
-            .child(well(true).h(px(25.)).num(px(12.5)).child(field)).children(chips).children(bad);
+            .child(well(true).h(px(25.)).num(px(12.5)).child(field)).children(chips).children(sides).children(bad);
         let is_group = group != groups[0].id;
         let cats = list.as_ref().map_or(vec![], |l| l.cats(is_group));
         let own = self.own_lines();
@@ -422,7 +434,6 @@ impl Panel {
         let state = self.state_of(r, group);
         let ink = colour(r.hit.kind);
         let words = r.text.replace('\n', " ");
-        let span = |a: f64, b: f64| if a == b { show_number(a) } else { format!("{}{}{}", show_number(a), if b < 0. { " to " } else { "-" }, show_number(b)) };
         let range = r.range.map(|(a, b)| span(a, b));
         let mut help = words.clone();
         for t in &r.tiers { help += &format!("\nT{}   {}", t.tier, span(t.min, t.max)) }

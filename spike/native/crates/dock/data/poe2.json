@@ -697,6 +697,18 @@
  },
  "news": [
   {
+   "id": "coin-add-mod",
+   "since": "2.0.10",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: Prospero's Coin mods in Add a mod, by prefix and suffix",
+   "show": false
+  },
+  {
    "id": "craft-marks",
    "since": "2.0.10",
    "games": [
@@ -1667,6 +1679,11 @@
   }
  ],
  "toolIcons": {
+  "price-check": {
+   "name": "",
+   "art": null,
+   "fa": "fa-window-maximize"
+  },
   "woke-craft": {
    "name": "",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
@@ -1676,11 +1693,6 @@
    "name": "",
    "art": null,
    "fa": "fa-cog"
-  },
-  "price-check": {
-   "name": "",
-   "art": null,
-   "fa": "fa-window-maximize"
   },
   "woke-runeshape-scan": {
    "name": "",

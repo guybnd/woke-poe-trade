@@ -1,0 +1,1 @@
+- **Price check:** Add a mod now lists every mod a Prospero's Coin can have, by prefix and suffix, before you type. The list is no longer empty on flasks, charms and uniques.
