@@ -28,7 +28,6 @@
 {"file":"craft/src/ui/card.rs","text":"Fracture it (keeps it through rerolls)"},
 {"file":"craft/src/ui/mod.rs","text":"Couldn't load the mod list. Press the key again to retry."},
 {"file":"craft/src/ui/picked.rs","text":"Pick a currency on the left to see what it does"},
-{"file":"craft/src/ui/picked.rs","text":"Click a modifier on the item"},
 {"file":"craft/src/ui/picked.rs","text":"Reroll the three (Abyssal Echoes)"},
 {"file":"net-worth/src/ui/parts.rs","text":"It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared."},
 {"file":"price/src/filters/poe2.rs","text":"Spirit: the base and its Spirit mods. Quality doesn't raise Spirit. Ticked only when mods raised it."},
