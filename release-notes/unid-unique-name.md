@@ -1,1 +1,1 @@
-- **Price check:** an unidentified unique shows its name over its base, so you see which unique the price is for. Hover the name for its mods.
+- **Price check:** the In Game Tooltip Style names an unidentified unique, once it's the only one possible or you picked it.

@@ -229,7 +229,10 @@ impl Panel {
             .children(self.plate_end())
             .child(div().marked("plate-name").relative().label(px(size)).line_height(px(22.)).whitespace_nowrap().text_color(rarity_colour(self.item.rarity)).children(places::word(|| name.clone())).child(name)
                 // Its mods can't be read on the item, so the name shows them.
-                .map(|d| if self.as_unique() { self.names_item(d, self.item.info.ref_name.clone()) } else { d }))
+                .map(|d| if self.as_unique() {
+                    let tip = super::by_name::in_check::unique_tip(&self.data, &self.item.info);
+                    self.with_name_menu(d, super::item_menu::Named::Item(self.item.info.ref_name.clone())).tooltip(super::item_tip::inspect::kept_by(self.tip_keeps(), super::item_tip::inspect::with_menu(tip)))
+                } else { d }))
             .child(div().relative().flex().items_center().label(px(15.)).line_height(px(20.)).whitespace_nowrap().text_color(rarity_colour(self.item.rarity)).children(self.base_line(window, cx)))
             .into_any_element()
     }

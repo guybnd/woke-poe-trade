@@ -124,9 +124,6 @@ fn a_price_says_whose_it_is(game: Game, text: &str, name: &str, one: bool, cx: &
         });
     }
     o.panel.read_with(o.cx, |p, _| assert_eq!((&*p.given_name(), &*p.heading()), (name, name)));
-    o.step("tooltip");
-    draw(o.cx);
-    assert!(o.cx.debug_bounds("plate-name").is_some());
 }
 #[gpui::test]
 fn a_price_says_whose_it_is_poe1(cx: &mut TestAppContext) {
@@ -138,3 +135,25 @@ fn a_price_says_whose_it_is_poe1(cx: &mut TestAppContext) {
 fn a_price_says_whose_it_is_poe2(cx: &mut TestAppContext) {
     a_price_says_whose_it_is(Game::Poe2, include_str!("../../../../../../testing/fixtures/poe2/UnidentifiedStuddedGreatclub.txt"), "Brain Rattler", true, cx);
 }
+
+/// The name's tooltip has the mods of the unique on this base, where another base of it has others.
+fn its_name_shows_its_own_base(game: Game, class: &str, base: &str, line: &str, not: &str, cx: &mut TestAppContext) {
+    let text = format!("Item Class: {class}\r\nRarity: Unique\r\n{base}\r\n--------\r\nItem Level: 80\r\n--------\r\nUnidentified\r\n");
+    woke_ui::places::on();
+    let mut o = open(game, &text, Arc::new(|_| json(200, json!({ "id": "Q", "total": 0, "result": [] }))), |p, cx| p.with_unid(cx), cx);
+    crate::related::read_tips(&o.panel.read_with(o.cx, |p, _| p.data.clone()));
+    o.step("tooltip");
+    draw(o.cx);
+    let at = o.cx.debug_bounds("plate-name").unwrap().center();
+    o.cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
+    o.cx.executor().advance_clock(Duration::from_millis(600));
+    o.cx.run_until_parked();
+    let _ = woke_ui::places::taken();
+    draw(o.cx);
+    let said: Vec<String> = woke_ui::places::taken().into_iter().flatten().map(|p| p.0).collect();
+    assert!(said.iter().any(|s| s.contains(line)) && !said.iter().any(|s| s.contains(not)), "{said:?}");
+}
+#[gpui::test]
+fn its_name_shows_its_own_base_poe1(cx: &mut TestAppContext) { its_name_shows_its_own_base(Game::Poe1, "Boots", "Velour Boots", "increased Movement Speed", "Leviathan Greaves", cx) }
+#[gpui::test]
+fn its_name_shows_its_own_base_poe2(cx: &mut TestAppContext) { its_name_shows_its_own_base(Game::Poe2, "Jewels", "Emerald", "increased Spirit", "maximum Life", cx) }
