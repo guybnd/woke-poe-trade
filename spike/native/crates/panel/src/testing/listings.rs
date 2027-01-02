@@ -302,7 +302,9 @@ fn a_line_has_one_tag_in_its_own_column(game: Game, name: &str, cx: &mut TestApp
             o.panel.update(o.cx, |p, cx| { p.seller = seller; p.recount(cx); });
             o.cx.run_until_parked();
             let cell = o.cx.debug_bounds("tag-cell").unwrap();
-            for (i, tag) in o.panel.read_with(o.cx, |p, _| p.tags_shown()).into_iter().enumerate() {
+            let shown = o.panel.read_with(o.cx, |p, _| p.tags_shown());
+            assert!(scale > 1.5 || shown[0].is_some(), "{name} at {scale}: no room for its tags");
+            for (i, tag) in shown.into_iter().enumerate() {
                 let Some(tag) = tag else { continue };
                 let at = o.cx.debug_bounds(format!("tag-{i}").leak()).unwrap();
                 assert!(at.right() <= cell.right(), "{name} at {scale}: {tag} ends at {:?}, its column at {:?}", at.right(), cell.right());

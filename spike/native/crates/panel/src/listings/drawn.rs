@@ -185,9 +185,9 @@ impl Panel {
         let x = &t.listings[line.row.members[0]].listing;
         let chip = |s: &'static str, w: f32| div().flex_none().when(w > 0., |d| d.w(look::wide(w)).flex().justify_center()).px(px(4.)).border_1().border_color(DOWN).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(DOWN).whitespace_nowrap().child(s.to_uppercase());
         // One chip with the line between its halves: each has its own colour and edge.
-        let split = || div().flex().flex_none()
-            .child(chip("Frac.", 0.).rounded_r(px(0.)).border_r_0().text_color(MOD_FRACTURED).border_color(FRACTURED_EDGE))
-            .child(chip("Desec.", 0.).rounded_l(px(0.)).text_color(MOD_DESECRATED).border_color(DESECRATED_EDGE));
+        let split = |(left, right): (&'static str, &'static str)| div().flex().flex_none()
+            .child(chip(left, 0.).rounded_r(px(0.)).border_r_0().text_color(MOD_FRACTURED).border_color(FRACTURED_EDGE))
+            .child(chip(right, 0.).rounded_l(px(0.)).text_color(MOD_DESECRATED).border_color(DESECRATED_EDGE));
         let found = coin(&x.price_currency);
         let amount = woke_net::client::number_text(x.price_amount);
         let (amount_wide, yours_wide) = t.snug.map_or((36., 75.), |s| (s.amount, s.yours));
@@ -203,7 +203,7 @@ impl Panel {
         let covered = t.ways.covers_tags(&line.way, over == Some(i));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.)).when(!line.marks.is_empty(), |d| d.w_full().overflow_hidden())
             .child(self.way(i, &line.way, x.has_note, t.ways, over == Some(i), t.counts.then_some(line.row.count), cx))
-            .children(t.tag(line.row.dropped, x).map(|(what, s)| if what == Tag::Both { split() } else { chip(s, t.even(what)) }.debug_selector(|| format!("tag-{i}")).map(|d| match what {
+            .children(t.tag(line.row.dropped, x).map(|(what, s)| if what == Tag::Both { split(s.split_once(' ').unwrap_or((s, ""))) } else { chip(s, t.even(what)) }.debug_selector(|| format!("tag-{i}")).map(|d| match what {
                 Tag::Sanctified => d.text_color(c(0xf2dc96)).border_color(ca(0xf2dc96, 0.45)),
                 Tag::Fractured => d.text_color(MOD_FRACTURED).border_color(FRACTURED_EDGE),
                 Tag::Desecrated => d.text_color(MOD_DESECRATED).border_color(DESECRATED_EDGE),

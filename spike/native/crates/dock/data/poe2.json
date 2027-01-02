@@ -705,7 +705,7 @@
    "wmType": "price-check",
    "topic": "Prices & search",
    "name": "Price check",
-   "note": "New: a Desecrated tag on listings, split with Fractured when an item is both",
+   "note": "New: a Desecrated tag on listings",
    "show": false
   },
   {

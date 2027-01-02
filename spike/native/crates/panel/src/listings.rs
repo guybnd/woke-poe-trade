@@ -102,7 +102,7 @@ impl Table {
         if x.corrupted == Some(true) { return Some((Tag::Corrupted, if x.twice_corrupted { word("Twice Corrupted", "2\u{d7} Corr.") } else { word("Corrupted", "Corr.") })) }
         if x.sanctified { return Some((Tag::Sanctified, word("Sanctified", "Sanct."))) }
         match (x.fractured, x.desecrated) {
-            (true, true) => Some((Tag::Both, "Frac. Desec.")),
+            (true, true) => Some((Tag::Both, word("Frac. Desec.", "F D"))),
             (true, _) => Some((Tag::Fractured, word("Fractured", "Frac."))),
             (_, true) => Some((Tag::Desecrated, word("Desecrated", "Desec."))),
             _ => None,
@@ -537,12 +537,12 @@ impl Panel {
         let (corrupted, sanctified, fractured, desecrated) = (|g: &Grouped| g.listing.corrupted == Some(true), |g: &Grouped| g.listing.sanctified, |g: &Grouped| g.listing.fractured, |g: &Grouped| g.listing.desecrated);
         let tags = listings.iter().any(|g| corrupted(g) || sanctified(g) || fractured(g) || desecrated(g) || found.dropped.contains_key(&g.listing.id));
         let twice = listings.iter().any(|g| corrupted(g) && g.listing.twice_corrupted);
-        let tags_more = listings.iter().map(|g| match (corrupted(g) || sanctified(g), fractured(g), desecrated(g)) {
-            (true, ..) => if twice { 40f32 } else { 0. },
+        let tags_more = listings.iter().map(|g| match (corrupted(g) || sanctified(g) || found.dropped.contains_key(&g.listing.id), fractured(g), desecrated(g)) {
+            (true, ..) => 0f32,
             (_, true, true) => 24.,
             (_, _, true) => 8.,
             _ => 0.,
-        }).fold(0., f32::max);
+        }).fold(if twice { 40. } else { 0. }, f32::max);
         let (gem, level, quality, stack) = (self.is_gem(), self.shows_level(), self.shows_quality(), self.item.stack_size.is_some());
         let mut width = 200. + if self.seller == Seller::No { 0. } else { SELLER as f64 };
         for on in [stack, level, gem, quality, self.six_sockets()] { if on { width += NUMBER as f64 } }
