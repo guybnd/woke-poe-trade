@@ -107,6 +107,7 @@ use woke_price::*;
 
 use woke_ui::text_input::{Field, FieldEvent};
 
+pub use add::Typed;
 pub use edits::{BuildGear, Kit};
 pub use item_menu::Names;
 pub use frame::{Banner, Edge, Frame, LeagueAct};

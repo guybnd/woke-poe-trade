@@ -1,0 +1,1 @@
+- Price check: new "Type to Search Mods" setting, in the gear under Search and in Settings. Off: a letter or number key closes the check, and the game gets the keyboard back. "+ Add" works either way.

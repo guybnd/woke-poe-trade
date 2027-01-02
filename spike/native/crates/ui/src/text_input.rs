@@ -594,7 +594,7 @@ impl Render for Field {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full().flex().map(|d| if self.tall { d.items_start() } else { d.items_center() })
-            .key_context(if self.steps != Stepping::No { "Field Steps" } else if self.tall { "Field Lines" } else { "Field" }).track_focus(&self.focus).cursor(CursorStyle::IBeam)
+            .key_context(if self.numeric { "Field Steps Number" } else if self.steps != Stepping::No { "Field Steps" } else if self.tall { "Field Lines" } else { "Field" }).track_focus(&self.focus).cursor(CursorStyle::IBeam)
             .text_color(self.colour)
             .on_action(cx.listener(|f, _: &Backspace, w, cx| f.erase(f.before(f.cursor()), w, cx)))
             .on_action(cx.listener(|f, _: &DeleteWord, w, cx| f.erase(f.word_before(f.cursor()), w, cx)))

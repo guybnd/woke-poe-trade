@@ -61,7 +61,7 @@ pub(crate) struct Listed {
     /// The copy picked on a chip.
     picked: Option<String>,
     all_chips: bool,
-    typed: Option<(Entity<Field>, Subscription)>,
+    pub(crate) typed: Option<(Entity<Field>, Subscription)>,
     /// Which listing the typed price's coin was set for, and the coin.
     coin: Option<(String, &'static str)>,
     pub(crate) coin_open: bool,
