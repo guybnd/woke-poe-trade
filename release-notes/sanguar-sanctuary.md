@@ -1,1 +1,2 @@
-- PoE 2, Expedition Solver: Alt + Q also shows the boss and drops on places with no biome, such as The Sanguar Sanctuary, Caer Tarth and Monastery of the Keepers, and on maps not yet revealed. Boss Runs: Xesht is opened with a Breachlord Sac.
+- Expedition Solver (PoE 2): Alt + Q also shows the boss and drops on Atlas places without a biome, such as The Sanguar Sanctuary, Caer Tarth and Monastery of the Keepers.
+- Boss Runs (PoE 2): Xesht's entry is a Breachlord Sac.

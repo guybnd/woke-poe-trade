@@ -135,7 +135,7 @@ fn an_added_drop_has_its_unidentified_price() {
     let row = |more: Value| {
         let mut tool = json!({ "extraDrops": { "nightmare-abomination": [{ "name": "Impossible Escape", "qty": 1 }] } });
         tool.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
-        let card = ask(&app, "abomination", Some(tool)).into_iter().find(|c| c.id == "nightmare:nightmare-abomination").unwrap();
+        let card = ask_with(&app, "abomination", Some(tool), true).into_iter().find(|c| c.id == "nightmare:nightmare-abomination").unwrap();
         card.sections.into_iter().flat_map(|s| s.rows).find(|r| r.label.starts_with("Impossible Escape")).unwrap()
     };
     let (found, mine) = (row(json!({})), row(json!({ "priceModes": { "Impossible Escape": "custom" }, "customPrices": { "Impossible Escape": 50 } })));

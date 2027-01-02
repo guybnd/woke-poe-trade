@@ -1,13 +1,28 @@
-**Version 2.0.11, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.12, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.11
+### New in 2.0.12
+
+- **Expedition Solver, boss places (PoE 2):** Alt + Q shows the boss and drops on Atlas places without a biome too, such as The Sanguar Sanctuary, Caer Tarth and Monastery of the Keepers.
+- **Price Check, currency:** the Currency button searches the trade site for listings in that currency, in both games. Refresh, Load More, Trade and saved searches keep it.
+- **Price Check, Type to Search Mods:** a new setting, in the gear under Search. Off: a letter or number key closes the check and the game gets the keyboard back. Add a mod works either way.
+- **Price Check, Rare Mods (PoE 2):** Deflection and Armour as Ele are new, both on by default.
+- **Price Check, listings (PoE 2):** a Desecrated tag. An item that is also Fractured shows both in one tag.
+- **Item tooltips** are shorter: mod names and repeated totals show while you hold Alt. In PoE 2 so do Bonded modifiers, or always with Bonded Modifiers on in the gear.
+- **Desecrated modifiers (PoE 2)** are green in the tooltips of listings, sales and builds. Unrevealed ones read Desecrated Prefix or Desecrated Suffix.
+- **Loot Filter, waystones (PoE 2):** the name's colour shows the rarity, like other items.
+
+### Fixed in 2.0.12
+
+- **Boss Runs (PoE 2):** Xesht's entry is a Breachlord Sac, no longer a Breachstone.
+
+### New in 2.0.11, if you skipped it
 
 - **Expedition Solver, boss maps (PoE 2):** Alt + Q on a boss's map on the Atlas shows its boss and drops, with chances and prices. Ctrl + Space finds a boss by its map too.
 - **Boss Runs (PoE 2):** Sevira and the three castle bosses list the signets and Bloodvials they drop.
 - **Price Check, item lists (PoE 2):** 3 Affinities on Pale Sovereign's Demand and 3 Notables on Megalomaniac find any copy with three. A Pale Sovereign's Demand with three starts with only that selected.
 - **Loot Filter, maps and waystones** drop with a 30% quieter sound, in both games. A volume you set yourself stays.
 
-### Fixed in 2.0.11
+### Fixed in 2.0.11, if you skipped it
 
 - **Loot Filter, prices in exalts or divines:** a step or item price you set in them no longer drifts with the exchange rate. Set old ones again to fix them.
 - **Price Check, tablets (PoE 2):** those with reduced Tribute costs for Deferring or Rerolling Favours, or slower Delirium Fog, find listings again.

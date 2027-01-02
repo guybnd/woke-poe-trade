@@ -168,7 +168,7 @@
  "news": [
   {
    "id": "unid-drop-prices",
-   "since": "2.0.12",
+   "since": "2.0.13",
    "games": [
     "poe1",
     "poe2"
@@ -177,6 +177,32 @@
    "topic": "Prices & search",
    "name": "Price check",
    "note": "New: prices of unidentified boss drops",
+   "show": false
+  },
+  {
+   "id": "currency-search",
+   "since": "2.0.12",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: the Currency button searches for listings in that currency",
+   "show": false
+  },
+  {
+   "id": "type-to-search-mods",
+   "since": "2.0.12",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: Type to Search Mods can be turned off in the gear",
    "show": false
   },
   {
