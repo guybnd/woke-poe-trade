@@ -26,9 +26,9 @@ const OTHER_CLASSES = ['Charms', 'Jewels', 'Relics', 'Small Relics', 'Medium Rel
 const GEM_CLASSES = ['Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems', 'Skill Gems', 'Support Gems']
 // Waystone tiers in bands, as the map floor's PoE 1 bands (map-floor.ts).
 const WAYSTONE_BANDS = [
-  { from: 11, size: 45, text: [255, 255, 255], border: [255, 255, 255], bg: [40, 40, 40], sound: '5', icon: '1 White Square' },
-  { from: 6, size: 40, text: [235, 235, 235], border: [200, 200, 200], bg: [25, 25, 25], sound: '4', icon: '2 White Square' },
-  { from: 1, size: 35, text: [200, 200, 200], border: [150, 150, 150], bg: [0, 0, 0], sound: null, icon: null }
+  { from: 11, size: 45, border: [255, 255, 255], bg: [40, 40, 40], sound: '5', icon: '1 White Square' },
+  { from: 6, size: 40, border: [200, 200, 200], bg: [25, 25, 25], sound: '4', icon: '2 White Square' },
+  { from: 1, size: 35, border: [150, 150, 150], bg: [0, 0, 0], sound: null, icon: null }
 ]
 
 export const ALL_CLASSES_2 = [...GEAR_CLASSES_2, ...FLASK_CLASSES, ...CURRENCY_LIKE, ...OTHER_CLASSES, ...GEM_CLASSES, 'Waystones', 'Abyss Jewels']
@@ -47,7 +47,7 @@ export const WAYSTONE_AREA = [0, ...Array.from({ length: 16 }, (_, i) => 65 + i)
 // From Uber strict, normal and magic waystones this many tiers under the map
 // you're in hide (0: none hide), as our own PoE 2 filter's WAYSTONE_GAP.
 const WAYSTONE_GAP = [0, 0, 0, 0, 0, 5, 4]
-const SPECIAL_WAY = { text: [255, 120, 165], bg: [60, 18, 34], icon: 'Pink Square' }
+const SPECIAL_WAY = { edge: [255, 120, 165], bg: [60, 18, 34], bg7: [72, 26, 42], icon: 'Pink Square' }
 
 // Waystones (Guy 2026-12-12, after the jewels: check the other PoE 2 pages
 // against PoE 1). PoE 1's maps have special kinds that always show and a
@@ -60,9 +60,9 @@ const SPECIAL_WAY = { text: [255, 120, 165], bg: [60, 18, 34], icon: 'Pink Squar
 // - an upgrade (a tier above the map you're in) shows a band louder;
 // - then the tier bands.
 function waystoneBlocks (from = 1, level = 2): string[] {
-  const look = (size: number, text: readonly number[], border: readonly number[], bg: readonly number[], sound: string | null, icon: string | null) => [
+  // No text colour: the game's own shows a waystone's rarity.
+  const look = (size: number, border: readonly number[], bg: readonly number[], sound: string | null, icon: string | null) => [
     `\tSetFontSize ${size}`,
-    `\tSetTextColor ${rgb(text)} 255`,
     `\tSetBorderColor ${rgb(border)} 255`,
     `\tSetBackgroundColor ${rgb(bg)} 255`,
     ...(sound ? [`\tPlayAlertSound ${sound} 210`] : []),
@@ -74,11 +74,11 @@ function waystoneBlocks (from = 1, level = 2): string[] {
     '\tClass == "Waystones"',
     '\tCorrupted True',
     '\tHasExplicitMod >= 7 "a" "e" "i" "o" "u" "y"',
-    ...look(45, [255, 255, 255], SPECIAL_WAY.text, SPECIAL_WAY.text.map(v => Math.round(v * 0.55)), '5', `0 ${SPECIAL_WAY.icon}`),
+    ...look(45, SPECIAL_WAY.edge, SPECIAL_WAY.bg7, '5', `0 ${SPECIAL_WAY.icon}`),
     `Show # $type->${OWN_REST_TYPE} $tier->mapsenchanted`,
     '\tClass == "Waystones"',
     '\tAnyEnchantment True',
-    ...look(42, SPECIAL_WAY.text, SPECIAL_WAY.text, SPECIAL_WAY.bg, '4', `1 ${SPECIAL_WAY.icon}`)
+    ...look(42, SPECIAL_WAY.edge, SPECIAL_WAY.bg, '4', `1 ${SPECIAL_WAY.icon}`)
   ]
   // The Loot tab's Waystones page: "Show waystones from tier", past 16 none.
   const floor = from > 1
@@ -105,7 +105,7 @@ function waystoneBlocks (from = 1, level = 2): string[] {
       `\tWaystoneTier == ${t}`,
       `\tAreaLevel < ${WAYSTONE_AREA[t]}`,
       // Louder than its own band even at the top: a beam and a bigger icon.
-      ...look(Math.min(45, b.size + 2), b.text, [255, 255, 255], b.bg, b.sound ?? '4', '0 White Square').slice(0, -1),
+      ...look(Math.min(45, b.size + 2), [255, 255, 255], b.bg, b.sound ?? '4', '0 White Square').slice(0, -1),
       '\tPlayEffect White Temp',
       ''
     ]
@@ -115,7 +115,7 @@ function waystoneBlocks (from = 1, level = 2): string[] {
     '\tClass == "Waystones"',
     `\tWaystoneTier >= ${band.from}`,
     ...(i > 0 ? [`\tWaystoneTier < ${WAYSTONE_BANDS[i - 1].from}`] : []),
-    ...look(band.size, band.text, band.border, band.bg, band.sound, band.icon)
+    ...look(band.size, band.border, band.bg, band.sound, band.icon)
   ])]
 }
 

@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): waystones show their rarity in the colour of their name, like other items. The size, box, sound and map icon still show the tier.
