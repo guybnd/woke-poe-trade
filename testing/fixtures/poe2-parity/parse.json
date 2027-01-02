@@ -6540,6 +6540,273 @@
    }
   ]
  },
+ "RareBodyDeflectionArmourAsEle.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Lizardscale Coat",
+   "refName": "Lizardscale Coat",
+   "tradeTag": null
+  },
+  "category": "Body Armour",
+  "rarity": "Rare",
+  "itemLevel": 82,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "# to maximum Life",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3299347043"
+     ],
+     "implicit": [
+      "implicit.stat_3299347043"
+     ],
+     "fractured": [
+      "fractured.stat_3299347043"
+     ],
+     "enchant": [
+      "enchant.stat_3299347043"
+     ],
+     "rune": [
+      "rune.stat_3299347043"
+     ],
+     "desecrated": [
+      "desecrated.stat_3299347043"
+     ],
+     "crafted": [
+      "crafted.stat_3299347043"
+     ]
+    },
+    "values": [
+     75
+    ]
+   },
+   {
+    "ref": "Gain Deflection Rating equal to #% of Evasion Rating",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3033371881"
+     ],
+     "implicit": [
+      "implicit.stat_3033371881"
+     ],
+     "fractured": [
+      "fractured.stat_3033371881"
+     ],
+     "rune": [
+      "rune.stat_3033371881"
+     ],
+     "desecrated": [
+      "desecrated.stat_3033371881"
+     ]
+    },
+    "values": [
+     22
+    ]
+   },
+   {
+    "ref": "#% of Armour also applies to Elemental Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3362812763"
+     ],
+     "implicit": [
+      "implicit.stat_3362812763"
+     ],
+     "fractured": [
+      "fractured.stat_3362812763"
+     ],
+     "rune": [
+      "rune.stat_3362812763"
+     ],
+     "desecrated": [
+      "desecrated.stat_3362812763"
+     ]
+    },
+    "values": [
+     47
+    ]
+   },
+   {
+    "ref": "#% to Cold Resistance",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4220027924"
+     ],
+     "implicit": [
+      "implicit.stat_4220027924"
+     ],
+     "fractured": [
+      "fractured.stat_4220027924"
+     ],
+     "enchant": [
+      "enchant.stat_4220027924"
+     ],
+     "rune": [
+      "rune.stat_4220027924"
+     ],
+     "desecrated": [
+      "desecrated.stat_4220027924"
+     ],
+     "crafted": [
+      "crafted.stat_4220027924"
+     ]
+    },
+    "values": [
+     27
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_total_elemental_resistance",
+         "value": {
+          "min": 26
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_cold_resistance",
+         "value": {
+          "min": 26
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_life",
+         "value": {
+          "min": 70
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3033371881",
+         "value": {
+          "min": 21
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3362812763",
+         "value": {
+          "min": 44
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "armour.chest"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      },
+      "equipment_filters": {
+       "filters": {
+        "ar": {
+         "min": 482
+        },
+        "ev": {
+         "min": 465
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "ilvl": {
+         "min": 82
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Lizardscale Coat"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareBodySanctified.txt": {
   "item": {
    "namespace": "ITEM",
