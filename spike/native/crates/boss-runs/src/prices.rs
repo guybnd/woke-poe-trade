@@ -9,7 +9,7 @@ use woke_net::prices::trust::THIN_GAPS;
 
 /// From the trade site's listings.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Quote { pub chaos: f64, pub listings: f64 }
+pub struct Quote { pub chaos: f64, pub listings: f64, /** When it was looked up. */ pub at: f64 }
 
 /// The versions poe.ninja has of one item, in chaos.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,7 +58,7 @@ impl Prices for Searched<'_> {
     fn thin(&self, name: &str, variant: Option<&str>) -> Option<u32> { pick(|| self.0.rows(name), name, variant).filter(|r| is_thin(r)).map(|r| r.gaps) }
     fn variants(&self, name: &str, skip_thin: bool) -> Option<Spread> { spread(self.0.rows(name), skip_thin) }
     fn all_thin(&self, name: &str) -> bool { self.0.rows(name).next().is_some() && self.0.rows(name).all(is_thin) }
-    fn quote(&self, name: &str) -> Option<Quote> { self.1.get(name).map(|&chaos| Quote { chaos, listings: 0. }) }
+    fn quote(&self, name: &str) -> Option<Quote> { self.1.get(name).map(|&chaos| Quote { chaos, listings: 0., at: 0. }) }
 }
 
 fn cheapest<'a>(rows: impl Iterator<Item = &'a Item>) -> Option<&'a Item> { rows.reduce(|m, r| if r.chaos < m.chaos { r } else { m }) }

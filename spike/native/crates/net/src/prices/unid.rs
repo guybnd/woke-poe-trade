@@ -139,8 +139,9 @@ const SHOW_MS: f64 = 7.0 * DAY;
 /// In a league's first week prices move many-fold in days.
 const EARLY_SHOW_MS: f64 = 2.0 * DAY;
 const RETRY_MS: f64 = 5.0 * 60_000.0;
-/// A price shown where nobody clicked for it is asked for again when older than this.
-const REFILL_MS: f64 = 12.0 * HOUR;
+/// Past this a price is marked old, and where nobody clicks for it it's asked for again by itself.
+const OLD_MS: f64 = 12.0 * HOUR;
+pub fn is_old(at: f64, now: f64) -> bool { now - at >= OLD_MS }
 /// The app's own look-ups in line, at most.
 const MOST_AUTO: usize = 8;
 /// Six searches a minute at most, against the site's limit of 15.
@@ -259,7 +260,7 @@ impl Quotes {
     /// before older ones, whose last names are let go. True when one of them wasn't in line yet.
     pub fn refill(&mut self, league: &str, worth: Worth, names: &[&str], now: f64) -> bool {
         self.at(league, worth);
-        let due: Vec<String> = names.iter().filter(|n| self.saved(league, n).is_none_or(|q| now - q.ts >= REFILL_MS) && self.is_due(n, now)).map(|n| n.to_string()).collect();
+        let due: Vec<String> = names.iter().filter(|n| self.saved(league, n).is_none_or(|q| is_old(q.ts, now)) && self.is_due(n, now)).map(|n| n.to_string()).collect();
         let new = due.iter().any(|n| !self.is_pending(n));
         self.auto.retain(|n| !due.contains(n));
         self.auto.splice(0..0, due);

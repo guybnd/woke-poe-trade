@@ -8,6 +8,10 @@ use woke_net::prices::list::{Item, List};
 use woke_net::prices::lookup::{ASSUMED_LEVEL, wombgift_level};
 use woke_net::prices::units::Rates;
 
+/// Of an unidentified price: it's being looked up, too few are listed for one, it's old, and it can be looked up now.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Checked { pub asked: bool, pub few: bool, pub old: bool, pub can: bool }
+
 pub struct Cx<'a> {
     pub poe2: bool,
     /// The league picked; empty when none is.
@@ -27,6 +31,8 @@ pub struct Cx<'a> {
     pub on: &'a dyn Fn(&str) -> bool,
     /// What an unidentified one sells for, when anybody looked it up.
     pub unid: &'a dyn Fn(&str) -> Option<f64>,
+    /// How that look-up stands.
+    pub checked: &'a dyn Fn(&str) -> Checked,
     /// The settings of a tool's window; none while it's off, but for League
     /// mechanics': the Syndicate rewards written over there always count.
     pub tool: &'a dyn Fn(&str) -> Option<serde_json::Value>,

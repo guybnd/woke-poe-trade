@@ -38,7 +38,7 @@ fn poe1() {
     let (last, cases) = all.split_last().unwrap();
     for (n, c) in cases.iter().enumerate() {
         let book = PriceBook::read(c["text"].as_str().unwrap().into(), "Mirage", false, 1.).unwrap();
-        let quotes: std::collections::HashMap<String, Quote> = c["quotes"].as_object().unwrap().iter().map(|(k, q)| (k.clone(), Quote { chaos: q["chaos"].as_f64().unwrap(), listings: q["listings"].as_f64().unwrap() })).collect();
+        let quotes: std::collections::HashMap<String, Quote> = c["quotes"].as_object().unwrap().iter().map(|(k, q)| (k.clone(), Quote { chaos: q["chaos"].as_f64().unwrap(), listings: q["listings"].as_f64().unwrap(), at: 0. })).collect();
         let px = Poe1::new(&book).quoted(move |n| quotes.get(n).copied());
         let mine = Prefs::read(&c["tool"], false);
         // Today's app has poe.ninja's price for The Dark Seer, whose roll sets its worth.

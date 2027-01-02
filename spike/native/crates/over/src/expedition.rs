@@ -13,6 +13,7 @@ use std::sync::Arc;
 use woke_net::boss2::{self, Chance, Fight};
 use woke_net::prices::book::Query;
 use woke_net::prices::units::Rates;
+use woke_net::prices::variable::is_variable;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, picture_or};
 
@@ -36,7 +37,7 @@ enum Seen {
     Rumours { right: f64, lines: Vec<(Place, Option<&'static Rumour>)>, best: Option<usize> },
     Map { title: String, rect: Place, mods: Option<Place>, rumour: Option<&'static Rumour> },
     /// A boss's map: its drops, the dearest first.
-    Boss { fight: &'static Fight, rect: Place, mods: Option<Place>, rumour: Option<&'static Rumour>, drops: Vec<(&'static str, Chance, Option<f64>)> },
+    Boss { fight: &'static Fight, rect: Place, mods: Option<Place>, rumour: Option<&'static Rumour>, drops: Vec<Drop> },
     Essences(Vec<Monster>),
     Options(Vec<Choice>),
 }
@@ -111,9 +112,13 @@ impl Expedition {
             }
             Some(Found::Map { title, rect, mods }) if w[BOSSES] != false && let Some(fight) = rumour::boss_of(title) => {
                 let book = (s.book)();
-                let mut drops: Vec<_> = fight.all_drops().map(|(n, c)| (n, c, book.as_ref().and_then(|b| boss2::drop_price(b, n, |n| (s.unid)(n))))).collect();
+                let mut drops: Vec<_> = fight.all_drops().map(|(name, chance)| {
+                    // None: its roll doesn't set its worth.
+                    let unid = is_variable(name, true).then(|| (s.unid)(name));
+                    Drop { name, chance, chaos: book.as_ref().and_then(|b| boss2::drop_price(b, name, |_| unid.flatten().map(|u| u.0))), unid: unid.map(|u| u.is_some_and(|u| u.1)) }
+                }).collect();
                 // Those with no price by how often they drop.
-                let worth = |d: &(&str, Chance, Option<f64>)| (d.2.unwrap_or(-1.), d.1.share().unwrap_or(-1.));
+                let worth = |d: &Drop| (d.chaos.unwrap_or(-1.), d.chance.share().unwrap_or(-1.));
                 drops.sort_by(|a, b| { let (a, b) = (worth(a), worth(b)); b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)) });
                 Some(Seen::Boss { fight, rect: *rect, mods: *mods, rumour: rumour::of_map(title).filter(|_| rumours), drops })
             }
@@ -144,7 +149,7 @@ impl Expedition {
             Some(Seen::Rumours { lines, best, .. }) => json!({ "rumours": lines.iter().map(|(_, r)| r.map(|r| [&r.name, &r.map, &r.rating])).collect::<Vec<_>>(), "best": best }),
             Some(Seen::Essences(all)) => json!({ "essences": all.iter().map(|m| json!({ "held": m.held.iter().map(|h| &h.0).collect::<Vec<_>>(), "prices": m.rated.rows.iter().map(|r| r.map(|c| c.chaos)).collect::<Vec<_>>(), "total": m.rated.total, "verdict": m.rated.verdict, "gain": m.rated.gain })).collect::<Vec<_>>() }),
             Some(Seen::Options(all)) => json!({ "options": all.iter().map(|c| c.held.iter().map(|h| json!([h.0.name, h.1, h.2])).collect::<Vec<_>>()).collect::<Vec<_>>() }),
-            Some(Seen::Boss { fight, rumour, drops, .. }) => json!({ "boss": fight.name, "rating": rumour.map(|r| &r.rating), "drops": drops.iter().map(|(n, c, p)| json!([n, c.text(fight.about), p])).collect::<Vec<_>>() }),
+            Some(Seen::Boss { fight, rumour, drops, .. }) => json!({ "boss": fight.name, "rating": rumour.map(|r| &r.rating), "drops": drops.iter().map(|d| json!([d.name, d.chance.text(fight.about), d.chaos])).collect::<Vec<_>>() }),
             Some(Seen::Map { title, rumour, .. }) => json!({ "map": title, "rumour": rumour.map(|r| [&r.name, &r.map, &r.rating]) }),
         }
     }
@@ -200,21 +205,26 @@ impl Expedition {
 const ESSENCES: &str = "showEssences";
 const BOSSES: &str = "showBosses";
 
+/// `unid`: shown at what unidentified copies sell for, and whether that price is old.
+struct Drop { name: &'static str, chance: Chance, chaos: Option<f64>, unid: Option<bool> }
+
 /// Beside a boss's map: who is there and what it drops.
 #[allow(clippy::too_many_arguments)]
-fn boss(f: &'static Fight, title: &Place, mods: Option<&Place>, rumour: Option<&'static Rumour>, drops: &[(&'static str, Chance, Option<f64>)], s: &Sources, rates: &Rates, all: Size<Pixels>, places: &Places, tips: Tips) -> AnyElement {
+fn boss(f: &'static Fight, title: &Place, mods: Option<&Place>, rumour: Option<&'static Rumour>, drops: &[Drop], s: &Sources, rates: &Rates, all: Size<Pixels>, places: &Places, tips: Tips) -> AnyElement {
     let (wide, high_up) = (all.width.as_f32(), all.height.as_f32());
     let line = high(LG) + px(4.);
-    let (width, tall) = (high(LG).as_f32() * 16.5, line.as_f32() * drops.len() as f32 + high(XL).as_f32() + 24.);
+    let (width, tall) = (high(LG).as_f32() * if drops.iter().any(|d| d.unid.is_some()) { 21. } else { 16.5 }, line.as_f32() * drops.len() as f32 + high(XL).as_f32() + 24.);
     // The tooltip's own frame: a part of the window's height, or as wide as its mods.
     let half = (high_up * 0.215).max(mods.map_or(0., |m| m.width as f32 * wide / 2. + high_up * 0.04));
     let middle = (title.x + title.width / 2.) as f32 * wide;
     let left = if middle + half + width <= wide { middle + half } else { (middle - half - width).max(0.) };
     let top = (title.y as f32 * high_up - 8.).min(high_up - tall - 8.).max(0.);
-    let rows = drops.iter().enumerate().map(|(i, (name, chance, chaos))| {
+    let rows = drops.iter().enumerate().map(|(i, Drop { name, chance, chaos, unid })| {
         let item = tips.item(div().flex().flex_1().min_w_0().items_center().gap(px(6.))
             .child(div().flex().flex_none().size(px(20.)).items_center().justify_center().children((s.icon)(name).map(|url| picture_or(&url, 20., || div().into_any_element()))))
-            .child(div().min_w_0().truncate().text_color(FG).child(*name)), ("over-drop", i), name);
+            .child(div().min_w_0().truncate().text_color(FG).child(*name))
+            .when(unid.is_some(), |d| d.child(div().flex_none().body(MD).text_color(MOD_CORRUPTED).child("Unidentified")))
+            .children((*unid == Some(true) && chaos.is_some()).then(|| div().flex_none().body(MD).text_color(WARN).child("Old"))), ("over-drop", i), name);
         div().flex().items_center().h(line).gap(px(10.)).child(item)
             .child(tips.words(div().flex_none().num(LG).text_color(DIM).child(chance.text(f.about)), ("over-chance", i), f.drop_basis(name)))
             .child(price(rates, *chaos, LG, true).min_w(px(58.)).justify_end())

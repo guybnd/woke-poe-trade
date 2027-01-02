@@ -11,7 +11,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use woke_core::{GameData, Namespace};
 use woke_net::prices::book::PriceBook;
-use woke_net::prices::unid::{Shop, UnidPrices};
+use woke_base::time::now_ms;
+use woke_net::prices::unid::{Kept, Shop, UnidPrices, is_old};
 use woke_net::prices::units::PriceUnit;
 use woke_net::prices::worth::Worth;
 use woke_over::{Over, OverEvent, Sources};
@@ -35,7 +36,7 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
             let known = unid.borrow();
             let ((prices, start), book, data) = (known.unid.as_ref()?, known.book.as_ref()?, known.data.as_ref()?);
             prices.refill(&Shop { data: data.clone(), league: book.league.clone(), worth: Worth::from_book(book, known.unit, &book.league) }, &[name]);
-            prices.kept(&book.league, *start, name).chaos()
+            match prices.kept(&book.league, *start, name) { Kept::Sells { chaos, at, .. } => Some((chaos, is_old(at, now_ms() as f64))), _ => None }
         }),
         unit: Rc::new(move || unit.borrow().unit),
         icon: Rc::new(move |name| {

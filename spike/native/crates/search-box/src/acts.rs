@@ -124,6 +124,7 @@ impl SearchBox {
                 let info = self.given.as_ref().and_then(|g| g.data().items_by_ref(crate::detail::space(namespace)?, name)?.first().cloned());
                 match info { Some(i) => self.check_made(move |data| made(data, &i, None), None, cx), None => self.say(NO_CHECK, cx) }
             }
+            Does::CheckUnid(name) => cx.emit(Event::Unid(name.clone())),
             Does::Stash(name) => if let Some(t) = ties(cx) { t.stash(name) },
         }
     }

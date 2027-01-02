@@ -7,7 +7,9 @@ use crate::feature::Do;
 use crate::notes;
 use crate::prefs::{Edit, Mode};
 use gpui::{AnyElement, Context, IntoElement, SharedString, Window, div, prelude::*, px};
+use woke_base::time::now_ms;
 use woke_net::js;
+use woke_net::prices::unid::{FRESH_MS, is_old};
 use woke_ui::look::{tall, wide};
 use woke_ui::parts::bits::{empty, ghost, parted_tip};
 use woke_ui::parts::choose::segmented;
@@ -57,9 +59,15 @@ impl BossRunsWindow {
         let act = self.acts(d, cx);
         let tag = if d.too_rare { Some(chip("rare", false, false).child("rare").tooltip(tip(format!("Rarer than 1 in {} runs", js::num(s.prefs.planned_runs)))).into_any_element()) }
             else { line.tag().map(IntoElement::into_any_element) };
+        // How a drop with a hidden roll is priced: under its name, as the game says it.
+        let mode = d.price.mode.map(|m| {
+            let name = d.name.clone();
+            div().placed(("mode", i)).text_size(XS).line_height(gpui::relative(1.2)).cursor_pointer().text_color(if m == Mode::Unid { MOD_CORRUPTED } else { DIM }).hover(|s| s.text_color(FG)).child(words::mode(d)).tooltip(tip(words::mode_tip(d, &s.rates)))
+                .on_click(cx.listener(move |this, _, _, cx| { this.keep(cx); this.pricing = if this.pricing.as_ref() == Some(&name) { None } else { Some(name.clone()) }; cx.notify() }))
+        });
         let name = tipped(div().id("name"), named.clone()).relative().flex().flex_1().min_w_0().h_full().items_center().gap(px(4.))
             .child(div().when(out, |d| d.opacity(0.5)).child(item::art(&named, 16., '\u{f3a5}')))
-            .child(div().min_w_0().truncate().when(out, |d| d.opacity(0.5)).child(d.name.clone()))
+            .child(div().flex().flex_col().items_start().min_w_0().child(div().max_w_full().truncate().when(out, |d| d.opacity(0.5)).child(d.name.clone())).children(mode))
             .when(d.qty > 1., |x| x.child(div().flex_none().num(MD).text_color(DIM).child(format!("×{}", js::num(js::fixed(d.qty, 2))))))
             .children(tag).child(line.acts(id.clone(), named.clone(), &self.at.popups, &act));
         let ink = match d.rate_from { RateFrom::Typed | RateFrom::Mine => GOLD, RateFrom::Counted => DIM, RateFrom::Estimate => WARN, RateFrom::Nowhere => FAINT };
@@ -87,16 +95,27 @@ impl BossRunsWindow {
                 // The box's own, not the row's menu.
                 .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| cx.stop_propagation()).tooltip(tip(format!("Your price for one, in {word}. Enter keeps it, Esc cancels"))))
         }
-        let asked = s.asked.contains(&d.name);
-        let tag = if d.price.mode.is_some() {
+        let now = now_ms() as f64;
+        let (asked, can) = (s.asked.contains(&d.name), s.can_check());
+        let again = |at: f64| can && now - at >= FRESH_MS;
+        let check = |id: &'static str, clicks: bool, cx: &mut Context<Self>| {
             let name = d.name.clone();
-            Some(chip(("mode", i), d.price.mode == Some(Mode::Custom), true).child(words::mode(d, asked)).tooltip(tip(words::mode_tip(d, &s.rates, asked)))
-                .on_click(cx.listener(move |this, _, _, cx| { this.keep(cx); this.pricing = if this.pricing.as_ref() == Some(&name) { None } else { Some(name.clone()) }; cx.notify() })))
-        } else if d.price.from == Some(PriceFrom::Trade) {
+            chip((id, i), false, clicks).when(clicks, |c| c.on_click(cx.listener(move |this, _, _, _| this.of.act(Do::Check(name.clone())))))
+        };
+        // The trade site's alone: looked up here in the row.
+        if d.price.chaos.is_none() && (d.price.mode == Some(Mode::Unid) || d.price.mode.is_none() && s.to_look_up.contains(&d.name)) {
+            return cell.child(if asked { check("checking", false, cx).child(icon('\u{f110}', XS)).child("Checking") }
+                else if let Some(at) = s.too_few.get(&d.name) { check("too-few", again(*at), cx).child("Too Few").tooltip(tip(words::checked(*at, now, again(*at)))) }
+                else if can { check("check", true, cx).text_color(ACCENT).child(icon('\u{f002}', XS)).child("Check").tooltip(tip("One search on the trade site")) }
+                else { check("no-rates", false, cx).child("No Price") })
+        }
+        let old = d.price.at.filter(|at| is_old(*at, now)).map(|at| if asked { check("checking", false, cx).child(icon('\u{f110}', XS)) }
+            else { check("old", can, cx).text_color(WARN).child(icon('\u{f2f1}', XS)).child("Old").tooltip(tip(words::checked(at, now, can))) });
+        let tag = if d.price.mode.is_none() && d.price.from == Some(PriceFrom::Trade) {
             Some(chip(("trade", i), false, false).child("trade").tooltip(tip(format!("poe.ninja doesn't list this. Price from {} instant buyouts on trade.", js::num(d.price.listings.unwrap_or(0.))))))
         } else { None };
         let price = line.number(("price", i), self.money().show("cost", d.price.chaos, MD), act);
-        cell.children(tag).child(price).children(words::thin(d).filter(|_| d.price.chaos.is_some()).map(|says| div().placed(("thin", i)).flex_none().num(MD).bold().text_color(WARN).child("!").tooltip(tip(says))))
+        cell.children(old).children(tag).child(price.when(d.price.at.is_some_and(|at| is_old(at, now)), |p| p.opacity(0.6))).children(words::thin(d).filter(|_| d.price.chaos.is_some()).map(|says| div().placed(("thin", i)).flex_none().num(MD).bold().text_color(WARN).child("!").tooltip(tip(says))))
     }
     /// How a drop with a hidden roll is priced.
     fn pricing_row(&self, d: &Row, cx: &mut Context<Self>) -> AnyElement {
@@ -127,14 +146,15 @@ impl BossRunsWindow {
             .child(ghost("unid-page").child(icon('\u{f35d}', XS)).child("Unidentified on Trade").on_click(cx.listener(move |this, _, _, _| this.of.act(Do::UnidPage(page.clone())))))
             .into_any_element()
     }
+    /// Unidentified ones have their check in their row.
     fn notes(&self, it: &Weighed, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        div().flex().flex_none().flex_wrap().gap(px(4.)).px(PAD).py(px(6.)).children(notes::notes(&it.worth, self.now.prefs.planned_runs).into_iter().map(|n| {
+        div().flex().flex_none().flex_wrap().gap(px(4.)).px(PAD).py(px(6.)).children(notes::notes(&it.worth, self.now.prefs.planned_runs).into_iter().filter(|n| n.key != "varies").map(|n| {
             let mark = match words::sign(n.sign) { Ok(s) => icon(s, XS), Err(l) => div().semibold().child(l) };
             let acts = n.act.map(|(_, says)| (Act::Click, SharedString::from(says))).into_iter().collect();
             chip(SharedString::from(format!("note-{}", n.key)), false, n.act.is_some()).child(mark).child(n.text)
                 .children(n.act.map(|(_, says)| div().flex().gap(px(4.)).child("·").child(div().text_color(ACCENT).child(says))))
                 .tooltip(tip_acts(n.tip, acts, None))
-                .when_some(n.act, |d, (act, _)| d.on_click(cx.listener(move |this, _, _, cx| match act { notes::Act::CheckTrade => this.look_up(cx), notes::Act::FreeEntry => this.edit(Edit::OwnEntry(true)) })))
+                .when_some(n.act, |d, (act, _)| d.on_click(cx.listener(move |this, _, _, cx| if act == notes::Act::FreeEntry { this.edit(Edit::OwnEntry(true)) })))
         }))
     }
 

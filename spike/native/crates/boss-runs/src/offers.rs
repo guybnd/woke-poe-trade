@@ -16,7 +16,7 @@ use woke_net::js;
 use woke_net::prices::gems::signed;
 use woke_net::prices::variable::is_variable;
 use woke_search_rows::text::{letters_of, rank};
-use woke_search_rows::{Action, Card, Cell, Cx, Offers, Read, Row, Section, Table, TableRow, Tip};
+use woke_search_rows::{Action, Card, Cell, Cx, Does, Offers, Read, Row, Section, Table, TableRow, Tip};
 
 const DRAGON: &str = "fas fa-dragon";
 /// So many drops of a boss.
@@ -79,11 +79,13 @@ impl Offers for Bosses {
 }
 /// One whose roll sets its worth has only its unidentified price.
 fn drop_price(cx: &Cx, d: &Drop) -> Option<f64> { if d.variable { (cx.unid)(&d.name) } else { d.variant.as_deref().and_then(|v| cx.price_of(&d.name, Some(v))).or_else(|| cx.price(&d.name)) } }
-fn drop_row(d: &Drop, chaos: Option<f64>, label: String) -> Row {
-    match chaos {
-        None if d.variable => Row::new(label).value("Depends on the roll").item(&d.name),
-        _ => Row::new(if d.variable { format!("{label} · Unidentified") } else { label }).chaos(chaos).item(&d.name).bulk(),
-    }
+/// An unidentified one's price says so, says when it's old, and can be looked up from here.
+fn drop_row(cx: &Cx, d: &Drop, chaos: Option<f64>, label: String) -> Row {
+    if !d.variable { return Row::new(label).chaos(chaos).item(&d.name).bulk() }
+    let c = (cx.checked)(&d.name);
+    let row = Row::new(format!("{label} · Unidentified{}", if chaos.is_some() && c.old { " · Old" } else { "" })).item(&d.name);
+    let row = match chaos { Some(_) => row.chaos(chaos).bulk(), None => row.value(if c.asked { "…" } else if c.few { "Too Few" } else { "—" }) };
+    if c.can && (chaos.is_none() || c.old) { row.action(Action::new(if chaos.is_some() { "Check Again" } else { "Check" }, Does::CheckUnid(d.name.clone()))) } else { row }
 }
 /// Without the dearest of its drops a kill's sum would say far too little: then there's none, and this says why.
 fn not_looked_up(b: &Boss, price: &dyn Fn(&Drop) -> Option<f64>) -> Option<String> {
@@ -106,7 +108,7 @@ fn card(b: &Boss, cx: &Cx) -> Card {
     Told {
         id: format!("boss:{}", b.id), entry, cost: cost.filter(|_| !b.entry.is_empty()),
         loot: (!known.is_empty() && missing.is_none()).then(|| ("Loot per Kill (Known Rates)", known.iter().sum())),
-        drops: b.drops.iter().map(|d| (drop_price(cx, d).unwrap_or(0.), drop_row(d, drop_price(cx, d), d.chance.map_or_else(|| d.name.clone(), |c| format!("{} · {}", d.name, percent(c)))))).collect(),
+        drops: b.drops.iter().map(|d| (drop_price(cx, d).unwrap_or(0.), drop_row(cx, d, drop_price(cx, d), d.chance.map_or_else(|| d.name.clone(), |c| format!("{} · {}", d.name, percent(c)))))).collect(),
         words: std::iter::once(words).chain(missing).collect(),
     }.card(b, cx)
         .actions(b.source.as_ref().map(|s| Action::url("Drop Rate Source", &s.url)))
@@ -157,7 +159,7 @@ impl Offers for DropsFrom {
             // Likeliest first.
             from.sort_by(|a, b| b.0.total_cmp(&a.0));
             let d = by.first().map_or_else(|| Drop { variable: is_variable(name, false), ..Drop::new(name) }, |(_, d)| (*d).clone());
-            drop_card("drop", &d, drop_row(&d, drop_price(cx, &d), name.into()), from.into_iter().map(|f| f.1).collect(), cx)
+            drop_card("drop", &d, drop_row(cx, &d, drop_price(cx, &d), name.into()), from.into_iter().map(|f| f.1).collect(), cx)
         }).collect()
     }
 }
@@ -243,7 +245,7 @@ fn map_card(w: &Worth, vaults: &Vaults, cx: &Cx) -> Card {
     let drops = w.drops.iter().map(|d| {
         let what = if d.name.strip_suffix(" Fragment").is_some_and(|f| m.favoured.contains(&f)) { " · favoured" } else if d.name == m.unique { " · its unique" } else { "" };
         let label = format!("{} · {}{what}", d.name, share(d));
-        if is_variable(&d.name, false) { return drop_row(&Drop { variable: true, ..Drop::new(&d.name) }, d.price.chaos, label) }
+        if is_variable(&d.name, false) { return drop_row(cx, &Drop { variable: true, ..Drop::new(&d.name) }, d.price.chaos, label) }
         Row::new(label).chaos(d.price.chaos).item(&d.name).bulk()
     }).collect();
     let worth = profit.map_or("T17".into(), |p| format!("{} a map", signed(p, |c| cx.rates.price(c))));
@@ -270,7 +272,7 @@ impl Offers for Bosses2 {
                 (b.name.clone(), match entry_cost(b, &price) { Some(c) => row.value(format!("entry {}", cx.rates.price(c))), None => row })
             }).collect();
             let d = all.iter().flat_map(|b| &b.drops).find(|d| d.name == name).map_or_else(|| Drop::new(name), Drop::clone);
-            drop_card("poe2-drop", &d, drop_row(&d, price(name), name.into()), from, cx)
+            drop_card("poe2-drop", &d, drop_row(cx, &d, price(name), name.into()), from, cx)
         }));
         out
     }
@@ -291,7 +293,7 @@ fn card2(b: &Boss, price: &dyn Fn(&str) -> Option<f64>, cx: &Cx) -> Card {
         loot: (!known.is_empty() && missing.is_none()).then(|| ("Loot per Kill (Estimate)", known.iter().sum())),
         drops: b.drops.iter().map(|d| {
             let chaos = prices.get(&*d.name).copied();
-            (chaos.unwrap_or(0.), drop_row(d, chaos, b.fight.and_then(|f| f.said(&d.name)).map_or_else(|| d.name.clone(), |p| format!("{} · {p}", d.name))))
+            (chaos.unwrap_or(0.), drop_row(cx, d, chaos, b.fight.and_then(|f| f.said(&d.name)).map_or_else(|| d.name.clone(), |p| format!("{} · {p}", d.name))))
         }).collect(),
         words,
     }.card(b, cx).actions(b.source.as_ref().map(|s| Action::url("poe2wiki", &s.url)))

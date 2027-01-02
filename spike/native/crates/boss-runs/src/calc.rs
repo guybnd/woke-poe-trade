@@ -29,7 +29,7 @@ pub enum PriceFrom {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Price { pub chaos: Option<f64>, pub spread: Option<Spread>, pub mode: Option<Mode>, pub from: Option<PriceFrom>, /** Behind a trade price. */ pub listings: Option<f64>, /** poe.ninja's price is of a thin market: so many days of 7 without one. */ pub gaps: Option<u32> }
+pub struct Price { pub chaos: Option<f64>, pub spread: Option<Spread>, pub mode: Option<Mode>, pub from: Option<PriceFrom>, /** Behind a trade price. */ pub listings: Option<f64>, /** When the trade site said it. */ pub at: Option<f64>, /** poe.ninja's price is of a thin market: so many days of 7 without one. */ pub gaps: Option<u32> }
 
 /// `variable`: its roll sets its price.
 pub fn price(name: &str, variant: Option<&str>, variable: bool, px: &dyn Prices, prefs: &Prefs) -> Price {
@@ -37,7 +37,7 @@ pub fn price(name: &str, variant: Option<&str>, variable: bool, px: &dyn Prices,
     let mode = prefs.modes.get(name).copied().or(variable.then_some(Mode::Unid));
     let quote = px.quote(name);
     let gaps = || if mode.is_none() { px.thin(name, variant) } else if px.all_thin(name) { px.thin(name, None) } else { None };
-    let of = |chaos, spread, from| Price { chaos, spread, mode, from, listings: quote.filter(|_| from == Some(PriceFrom::Trade)).map(|q| q.listings), gaps: matches!(from, Some(PriceFrom::Ninja | PriceFrom::Thin)).then(gaps).flatten() };
+    let of = |chaos, spread, from| Price { chaos, spread, mode, from, listings: quote.filter(|_| from == Some(PriceFrom::Trade)).map(|q| q.listings), at: quote.filter(|_| from == Some(PriceFrom::Trade)).map(|q| q.at), gaps: matches!(from, Some(PriceFrom::Ninja | PriceFrom::Thin)).then(gaps).flatten() };
     let Some(m) = mode else {
         if custom.is_some() { return of(custom, None, Some(PriceFrom::Typed)) }
         return match (px.price(name, variant), quote) {

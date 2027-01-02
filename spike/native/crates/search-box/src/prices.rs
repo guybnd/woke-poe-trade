@@ -9,7 +9,7 @@ use crate::{Event, SearchBox};
 use gpui::{AnyElement, Context, Div, Pixels, SharedString, Window, div, prelude::*, px};
 use woke_base::time::now_ms;
 use woke_net::prices::list::Item;
-use woke_net::prices::unid::FRESH_MS;
+use woke_net::prices::unid::{FRESH_MS, is_old};
 use woke_net::prices::units::ago_phrase;
 use woke_search_rows::Tip;
 use woke_ui::look::{tall, wide as wider};
@@ -200,7 +200,7 @@ impl SearchBox {
                 // The last asked for is looked up first.
                 .on_click(cx.listener(move |_, _, _, cx| for k in due.iter().rev() { cx.emit(Event::Unid(k.clone())) }))
         });
-        let ask = (waiting > 0 || n > 0).then(|| strip().placed("ask").min_h(tall(44.)).when(known || unid_row.is_some(), |d| d.border_t_0()).child(div().when(stale.is_some() || waiting > 0, |d| d.text_color(DIM)).child(words)).children(fetch));
+        let ask = (waiting > 0 || n > 0).then(|| strip().placed("ask").min_h(tall(44.)).when(known || unid_row.is_some(), |d| d.border_t_0()).child(div().when(stale.is_some() || waiting > 0, |d| d.text_color(DIM)).when(waiting == 0 && stale.is_some_and(|t| is_old(t, now)), |d| d.text_color(WARN)).child(words)).children(fetch));
         Some(div().placed("from-trade").flex().flex_col().children(plates).children(unid_row).children(ask).into_any_element())
     }
 }

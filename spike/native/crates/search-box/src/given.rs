@@ -10,7 +10,8 @@ use woke_net::prices::units::{PriceUnit, Rates, ago_phrase};
 use woke_search::found::Section;
 use woke_search::items::{Corrupted, LOADING, NOT_YET, Stock};
 use woke_search::{Ask, Reading, Search};
-use woke_search_rows::{Cx, Offers, Prices, Ran};
+use woke_net::prices::unid::{FRESH_MS, is_old};
+use woke_search_rows::{Checked, Cx, Offers, Prices, Ran};
 use woke_settings::Settings;
 
 /// What trade had for an unidentified one of a name, or a version of one (`variable::versions`).
@@ -73,9 +74,17 @@ impl Given {
         let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null() && (k == "woke-mechanics" || self.settings.widget_on(k))).cloned();
         let unid = |n: &str| match (self.unid)(n) { Unid::Sells { chaos, .. } => Some(chaos), Unid::Asked { was } => was, _ => None };
         let world = &self.search.world;
+        let (rates, now) = (self.rates(), now_ms() as f64);
+        let can = rates.divine.is_some() && (!world.poe2 || rates.exalt.is_some()) && !self.league.is_empty();
+        let checked = |n: &str| match (self.unid)(n) {
+            Unid::Asked { .. } => Checked { asked: true, ..Default::default() },
+            Unid::Sells { at, .. } => Checked { old: is_old(at, now), can, ..Default::default() },
+            Unid::TooFew { at } => Checked { few: true, can: can && now - at >= FRESH_MS, ..Default::default() },
+            Unid::Unknown => Checked { can, ..Default::default() },
+        };
         let cx = Cx {
             poe2: world.poe2, league: &self.league, league_start: self.league_start, now: now_ms() as f64, prices: self.shelf.prices(), rates: self.rates(), data: &world.data, root: &world.root,
-            on: &on, unid: &unid, tool: &tool, ran: self.ran.as_ref().map(|r| &r[..]),
+            on: &on, unid: &unid, checked: &checked, tool: &tool, ran: self.ran.as_ref().map(|r| &r[..]),
         };
         run(&Ask { cx, settings: &self.settings, offers: &self.offers, corrupted, exchange: self.exchange.clone(), version: &self.version, ui_size: self.ui_size })
     }

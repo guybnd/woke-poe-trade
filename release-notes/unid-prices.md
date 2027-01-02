@@ -1,1 +1,2 @@
 - Price check and Boss Runs: boss uniques whose price depends on the roll, such as Morior Invictus, Prism of Belief or Forbidden Flame, show what unidentified copies sell for on trade. Average Loot per Kill counts them at that price.
+- Every such price says Unidentified, and Old once it is 12 hours old. Boss Runs, the drop lists and search have a Check button in the row.

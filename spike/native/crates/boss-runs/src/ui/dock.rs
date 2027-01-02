@@ -55,11 +55,13 @@ fn boss(s: &State, b: &Weighed, popups: &Entity<Popups>) -> impl IntoElement + u
     let line = |label: &'static str| div().flex().justify_between().child(div().text_color(DIM).child(label));
     let drops = dearest(&w.drops, DROPS).into_iter().map(|d| {
         let named = Named::new(SharedString::from(d.name.clone())).kind(s.shop.as_ref().and_then(|p| p.kind(&d.name)).map(|k| k.to_string())).variant(d.variant.clone());
-        let hidden = (d.price.mode == Some(Mode::Unid)).then(|| d.price.listings.map_or("Depends on the hidden roll. Open Boss Runs to check unidentified copies on trade.".into(), |n| format!("Middle of the cheapest unidentified instant buyouts on trade, {} listed.", woke_net::js::num(n))));
+        let now = woke_base::time::now_ms() as f64;
+        let old = d.price.at.is_some_and(|at| woke_net::prices::unid::is_old(at, now));
+        let hidden = (d.price.mode == Some(Mode::Unid)).then(|| d.price.listings.map_or("Depends on the hidden roll. Open Boss Runs to check unidentified copies on trade.".into(), |n| format!("Middle of the cheapest unidentified instant buyouts on trade, {} listed\n{}", woke_net::js::num(n), words::checked(d.price.at.unwrap_or(now), now, false))));
         div().flex().items_center().gap(px(6.))
-            .child(names(div().placed(SharedString::from(format!("here-{}", d.name))), named, popups, Vec::new).flex_1().min_w_0().truncate().child(d.name.clone()))
+            .child(names(div().placed(SharedString::from(format!("here-{}", d.name))), named, popups, Vec::new).flex_1().min_w_0().flex().flex_col().child(div().truncate().child(d.name.clone())).when(d.price.mode == Some(Mode::Unid), |x| x.child(div().text_size(XS).text_color(MOD_CORRUPTED).child("Unidentified"))))
             .child(div().flex_none().w(px(46.)).text_right().text_color(if d.chance.is_none() { FAINT } else { DIM }).child(d.chance.map_or("?".into(), words::percent)))
-            .child(div().placed(SharedString::from(format!("price-{}", d.name))).flex().flex_none().justify_end().w(px(58.)).child(money.show("cost", d.price.chaos, MD)).when_some(hidden, |x, says| x.tooltip(tip(says))))
+            .child(div().placed(SharedString::from(format!("price-{}", d.name))).flex().flex_none().justify_end().w(px(58.)).child(money.show("cost", d.price.chaos, MD).when(old, |p| p.text_color(WARN))).when_some(hidden, |x, says| x.tooltip(tip(says))))
     }).collect::<Vec<_>>();
     let more = w.drops.len().saturating_sub(DROPS);
     div().placed(id("here")).flex().flex_col().gap(px(2.)).num(MD)

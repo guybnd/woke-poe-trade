@@ -22,7 +22,7 @@ use super::saved_day::{Ask, PATIENCE, SavedPrices};
 use woke_net::prices::lookup::{is_instant_kind, is_unid_variable_unique};
 use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, doubt};
 use woke_net::prices::worth::Worth;
-use woke_net::prices::unid::{Shop, UnidPrices, identified_spread, range_text, trade_url, unid_read};
+use woke_net::prices::unid::{Shop, UnidPrices, identified_spread, is_old, range_text, trade_url, unid_read};
 use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_rounding};
 use woke_ui::look;
 use woke_ui::parts::draw::{dot, ground, stroke};
@@ -766,17 +766,17 @@ impl NinjaVerdict {
         div().flex().flex_col().gap(px(2.)).num(SM)
             .child(match &quote {
                 Some((chaos, listed, at)) => div().flex().flex_wrap().items_baseline().gap(px(8.)).child(headline(&ninja_total(*chaos, &rates), poe2))
-                    .child(div().text_color(DIM).child(format!("unid on trade · {listed} listed · {}", ago_phrase(Some(*at), now)))),
+                    .child(div().flex().text_color(DIM).child(format!("Unidentified on trade · {listed} listed ·\u{a0}")).child(div().when(is_old(*at, now), |d| d.text_color(WARN)).child(ago_phrase(Some(*at), now)))),
                 None => div().label(px(16.)).child("Depends on the hidden roll"),
             })
             .when(quote.is_none() || old, |d| d.child(div().flex().items_center().gap(px(10.)).text_color(DIM).map(|d| if unid.is_pending(&name) {
-                d.child("Checking unid listings…")
+                d.child("Checking unidentified listings…")
             } else if unid.none_listed(&a.league, &name) {
-                d.child("Too few unid listings to price")
+                d.child("Too few unidentified listings to price")
             } else if { let r = a.rates(); r.divine.is_none() || poe2 && r.exalt.is_none() } {
                 d.child("Can be checked once poe.ninja's rates are in")
             } else {
-                d.child(Self::button("unid-ask", if quote.is_some() { "Check Again" } else { "Check Unid Price" })
+                d.child(Self::button("unid-ask", if quote.is_some() { "Check Again" } else { "Check Unidentified" })
                     .tooltip(tip("One trade search: the middle of the cheapest unidentified instant buyouts. Saved for a week, for every window.")).on_click(ask))
                     .child("1 Search")
             })))

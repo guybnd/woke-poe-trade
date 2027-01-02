@@ -5,7 +5,7 @@ use crate::prefs::Mode;
 use crate::times::clock;
 use woke_net::js;
 use woke_net::prices::trust::Thin;
-use woke_net::prices::units::{PriceUnit, Rates, format_amount, group_amount};
+use woke_net::prices::units::{PriceUnit, Rates, ago_phrase, format_amount, group_amount};
 
 /// "498,837 c", "6.9 div".
 pub fn cost(rates: &Rates, chaos: f64) -> String {
@@ -48,21 +48,19 @@ pub fn subline(w: &Weighed) -> String {
     match &w.luck { Some(l) => format!("{time} · {}% of runs beat entry", whole_percent(l.beat_entry)), None => time }
 }
 /// The chip on a price that depends on a roll.
-pub fn mode(d: &Row, asked: bool) -> &'static str {
+pub fn mode(d: &Row) -> &'static str {
     match d.price.mode {
-        Some(Mode::Unid) if d.price.from != Some(PriceFrom::Trade) => if asked { "…" } else { "varies" },
-        Some(Mode::Unid) => "unid",
-        Some(Mode::Min) => "cheapest",
-        Some(Mode::Median) | None => "ninja",
-        Some(Mode::Custom) => "my price",
+        Some(Mode::Unid) => "Unidentified",
+        Some(Mode::Min) => "Cheapest",
+        Some(Mode::Median) | None => "poe.ninja",
+        Some(Mode::Custom) => "My Price",
     }
 }
-pub fn mode_tip(d: &Row, rates: &Rates, asked: bool) -> String {
+pub fn mode_tip(d: &Row, rates: &Rates) -> String {
     const ASK: &str = "\n[[Click]] to choose how to price it";
     if d.price.mode == Some(Mode::Unid) {
         if let Some(n) = d.price.listings { return format!("Middle of the cheapest unidentified instant buyouts on trade, {} listed{ASK}", js::num(n)) }
-        if asked { return format!("Looking up unidentified listings on trade{ASK}") }
-        return format!("Depends on the hidden roll: no price until Search trade checks unidentified listings. poe.ninja's one price for it is a guess{ASK}")
+        return format!("Depends on the hidden roll{ASK}")
     }
     let Some(s) = d.price.spread else { return format!("No poe.ninja price{ASK}") };
     let v = rates.auto_currency(&[s.min, s.max]);
@@ -70,6 +68,8 @@ pub fn mode_tip(d: &Row, rates: &Rates, asked: bool) -> String {
     let unit = match v.currency { "div" => " div", "ex" => " ex", _ => "c" };
     format!("{} poe.ninja {}, {} to {}{unit}{ASK}", s.count, if s.count == 1 { "row" } else { "rows" }, n(v.min), n(v.max))
 }
+/// How old a looked up price is, and what a click does when there's a newer one to get.
+pub fn checked(at: f64, now: f64, again: bool) -> String { format!("Checked {}{}", ago_phrase(Some(at), now), if again { "\n[[Click]] to check again" } else { "" }) }
 /// Why a price may be no real one.
 pub fn thin(d: &Row) -> Option<String> {
     let says = Thin { gaps: d.price.gaps?, vol: None }.text();

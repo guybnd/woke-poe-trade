@@ -74,7 +74,7 @@ impl App {
         // The stash reader was on when they were written down, and its page of the settings wasn't in yet.
         let on = |k: &str| k == "woke-net-worth" || self.settings.widget_on(k);
         let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null()).cloned();
-        let cx = Cx { poe2: self.poe2, league: &self.prices.book.league, league_start: self.start, now: self.now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.search.world.data, root: &self.search.world.root, on: &on, unid: &|_| None, tool: &tool, ran: Some(&[]) };
+        let cx = Cx { poe2: self.poe2, league: &self.prices.book.league, league_start: self.start, now: self.now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.search.world.data, root: &self.search.world.root, on: &on, unid: &|_| None, checked: &|_| Default::default(), tool: &tool, ran: Some(&[]) };
         run(&Ask { cx, settings: &self.settings, offers: &self.offers, corrupted: Corrupted::Any, exchange: exchange(), version: "0.0.00000", ui_size: 100 })
     }
     /// With nothing from other tools, and no map runs read.

@@ -64,6 +64,8 @@ fn as_today() {
             // Sublime Vision has no price there: no sum now, where today's leaves it out without a word.
             // And today's doesn't know The Dark Seer goes by its roll.
             let summed = |l: Vec<Value>| -> Vec<Value> { l.into_iter().filter(|c| c["id"] != "boss:uber-shaper" && c["id"] != "drop:the dark seer").collect() };
+            // One without its unidentified price said "Depends on the roll".
+            let today: Vec<Value> = serde_json::from_str(&json!(today).to_string().replace("\",\"value\":\"depends on the roll\"", " · unidentified\",\"value\":\"—\"")).unwrap();
             let (ours, today) = (summed(ours), summed(today));
             if sorted(&ours) != sorted(&today) { wrong.push(format!("{q:?}\n  ours  {}\n  today {}", json!(sorted(&ours)), json!(sorted(&today)))) }
         }
@@ -121,7 +123,7 @@ fn a_kill_has_no_sum_without_its_unidentified_prices() {
         let app = App::new(game);
         let card = |looked_up| serde_json::to_string(&ask_with(&app, typed, None, looked_up)[0]).unwrap();
         let (not, yes) = (card(false), card(true));
-        assert!(not.contains("No unidentified price: ") && not.contains(drop) && not.contains("Depends on the roll") && !not.contains("Loot per Kill (") && !not.contains("Unidentified"), "{not}");
+        assert!(not.contains("No unidentified price: ") && not.contains(drop) && not.contains(" · Unidentified\",\"value\":\"—\"") && !not.contains("Loot per Kill ("), "{not}");
         if game == "poe1" { assert!(yes.contains("Loot per Kill (") && yes.contains(" · Unidentified") && !yes.contains("No unidentified price"), "{yes}") }
     }
 }

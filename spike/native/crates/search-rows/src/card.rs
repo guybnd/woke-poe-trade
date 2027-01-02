@@ -275,6 +275,8 @@ pub enum Does {
     PriceCheck(String),
     /// A price check of an item by name.
     CheckItem { name: String, namespace: String },
+    /// Looks up what a unique sells for unidentified.
+    CheckUnid(String),
     /// Searches the stash in the game.
     Stash(String),
 }

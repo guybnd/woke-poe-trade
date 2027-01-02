@@ -19,7 +19,7 @@ use super::tables::Table;
 use std::sync::{Arc, Mutex};
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
-use woke_net::prices::unid::{Kept, Shop};
+use woke_net::prices::unid::{FRESH_MS, Kept, Shop, is_old};
 use woke_net::prices::units::{CurrencyValue, PriceUnit, ago_phrase};
 use woke_net::prices::worth::Worth;
 use woke_net::related::made::{ModLines, make, foul_mods, make_version, shown_mods, unique_mods};
@@ -28,7 +28,7 @@ use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
 use woke_price::{FilterOrGroup, GroupKind};
 use woke_ui::parts::look::{PANEL_2, PANEL_3};
-use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, SM, XS, Type, c, ca, icon, shadow, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
+use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, SM, XS, Type, c, ca, icon, shadow, MD, MAGIC, MOD_CORRUPTED, MOD_FOULBORN, MOD_VESTIGIAL, WARN};
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
 // The warmer, stronger shades are `look::check`'s.
@@ -494,6 +494,7 @@ impl Side {
                 .children(r.qty.filter(|q| *q > 1.).map(|q| faint(format!("{} ×", woke_net::js::num(q))).mr(self.z(4.))))
                 .child(div().min_w_0().truncate().text_color(NAME).child(r.info.name.clone()).children(woke_ui::places::word(|| r.info.name.clone())))
                 .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub)
+            .children(r.unid.as_ref().map(|_| self.small().line_height(relative(1.2)).text_color(MOD_CORRUPTED).child("Unidentified")))
             .children(r.lines.iter().map(|l| self.small().line_height(relative(1.25)).text_color(MAGIC).child(l.clone())));
         let price = if let Some(kept) = &r.unid { self.unid_price(&id, r, kept, cx) } else { match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") } };
         let white = r.white;
@@ -507,25 +508,33 @@ impl Side {
             .when(click, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_3)).on_click(cx.listener(move |this, _, _, cx| this.check_row(&info, white, cx))));
         self.hovered(row, hover).into_any_element()
     }
-    /// What unidentified copies of it sell for, how sure that is and how old.
+    /// What unidentified copies of it sell for, how sure that is and how old. A click looks it up, again when it's old.
     fn unid_price(&self, id: &str, r: &Row, kept: &Kept, cx: &mut Context<Self>) -> AnyElement {
         let (id, now) = (SharedString::from(format!("unid/{id}")), self.about.market.client.now());
         let faint = |text: &'static str| div().text_color(FAINT).child(text);
-        let (d, says) = match (kept, &r.price) {
+        let button = |sign, text: &'static str| self.small().flex().items_center().gap(self.z(4.)).px(self.z(6.)).py(self.z(1.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).text_color(ACCENT).child(icon(sign, XS * self.k())).child(text);
+        let pending = self.about.unid.as_ref().is_some_and(|u| u.is_pending(&r.info.ref_name));
+        let checked = |at: f64, again: bool| format!("Checked {}{}", ago_phrase(Some(at), now), if again { "\n[[Click]] to check again" } else { "" });
+        let (d, says, clicks) = match (kept, &r.price) {
             (Kept::Sells { listings, at, .. }, Some(p)) => {
-                let of = format!("Middle of the cheapest unidentified copies\n{} listed", woke_net::js::locale(*listings));
-                (div().flex().items_center().gap(self.z(6.)).child(self.small().text_color(FAINT).child("Unid")).child(self.coins(p).semibold()), format!("{of}, checked {}", ago_phrase(Some(*at), now)))
+                let old = is_old(*at, now);
+                let again = old && !pending && self.can_ask;
+                let mark = old.then(|| if pending { faint("…") } else { self.small().line_height(relative(1.2)).flex().items_center().gap(self.z(4.)).text_color(WARN).child(icon('\u{f2f1}', XS * self.k())).child("Old") });
+                (div().flex().flex_col().items_end().child(self.coins(p).semibold()).children(mark), format!("Middle of the cheapest unidentified copies\n{} listed\n{}", woke_net::js::locale(*listings), checked(*at, again)), again)
             }
-            (Kept::Asked, _) => (faint("…"), "Looking up unidentified copies".into()),
-            (Kept::TooFew { at }, _) => (faint("?"), format!("Too few unidentified copies listed, checked {}", ago_phrase(Some(*at), now))),
-            _ if !self.can_ask => (faint("?"), "No unidentified price yet".into()),
-            _ => (faint("?"), "[[Click]] to look up unidentified copies".into()),
+            (Kept::Asked, _) => (faint("…"), "Looking up unidentified copies".into(), false),
+            (Kept::TooFew { at }, _) => {
+                let again = self.can_ask && !pending && now - at >= FRESH_MS;
+                (faint(if pending { "…" } else { "Too Few" }), checked(*at, again), again)
+            }
+            _ if !self.can_ask => (faint("?"), "No unidentified price yet".into(), false),
+            _ => (button('\u{f002}', "Check"), "One search on the trade site".into(), true),
         };
         // At once: the row's own tooltip, an item's, goes before one that waits.
         let d = d.placed(id).tooltip_show_delay(Duration::ZERO).tooltip(tip(says));
-        if *kept != Kept::Unknown || !self.can_ask { return d.into_any_element() }
+        if !clicks { return d.into_any_element() }
         let name = r.info.ref_name.clone();
-        d.px(self.z(4.)).mr(self.z(-4.)).cursor_pointer().hover(|s| s.text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.look_up(&name, cx) })).into_any_element()
+        d.cursor_pointer().hover(|s| s.text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.look_up(&name, cx) })).into_any_element()
     }
     /// Text lines on the left, what they cost on the right.
     fn lines_row(&self, id: String, own: bool, last: bool, lines: Vec<AnyElement>, price: AnyElement) -> Stateful<Div> {

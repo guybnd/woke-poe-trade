@@ -12,7 +12,7 @@ use woke_search_rows::{Card, Cx, Prices};
 fn ask(typed: &str, poe2: bool, prices: &Prices, data: &Arc<GameData>, tool: Option<&Value>) -> Vec<Card> {
     let all = offers::all();
     let tool = |k: &str| tool.filter(|_| k == KIND).cloned();
-    let cx = Cx { poe2, league: "L", league_start: None, now: 0., prices, rates: prices.book.rates(Default::default()), data, root: Path::new(""), on: &|_| true, unid: &|_| None, tool: &tool, ran: None };
+    let cx = Cx { poe2, league: "L", league_start: None, now: 0., prices, rates: prices.book.rates(Default::default()), data, root: Path::new(""), on: &|_| true, unid: &|_| None, checked: &|_| Default::default(), tool: &tool, ran: None };
     assert_eq!((all.len(), all[0].id(), all[0].order(true)), (1, "market", 22));
     all[0].look_up(typed, &cx)
 }
