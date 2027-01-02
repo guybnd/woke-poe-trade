@@ -94,6 +94,8 @@ const check = part('overlay-and-check', 65, "The overlay's key opens it over the
   await p.got()
   await p.key('W')
   finds.check('with the switch off a letter shuts the check, and the game has the keyboard', await p.wait(() => p.front(), 2000) && await p.gone(O, 'filters'), names(p))
+  const first = await p.got()
+  finds.check('which did not get that one letter', !first, first)
   await p.key('W')
   await sleep(200)
   const out = await p.got()

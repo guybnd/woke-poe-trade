@@ -562,8 +562,8 @@ impl Panel {
         let listed = self.tooltip.pop == Some(Pop::Add) || self.maps.finder.is_some() || self.maps.picking.is_some();
         if !number && (listed || self.kit.player().type_adds) { return if self.type_to_add(c, window, cx) { Typed::Added } else { Typed::Nothing } }
         let plain = !c.is_empty() && c.chars().all(|c| if number { c.is_alphabetic() } else { !c.is_control() });
-        // A name that isn't saved yet would be lost.
-        let naming = self.maps.naming.is_some() || self.saving.as_ref().is_some_and(|s| s.read(cx).is_open());
+        // A name or a price of yours that isn't saved yet would be lost.
+        let naming = number && self.listed.typed.as_ref().is_some_and(|(f, _)| f.read(cx).is_focused(window)) || self.maps.naming.is_some() || self.saving.as_ref().is_some_and(|s| s.read(cx).is_open());
         if plain && !naming && !self.kit.player().type_adds { Typed::Leaves } else { Typed::Nothing }
     }
     /// A key's character with no box in focus: a letter opens "Add a mod" with it, and the list that is open takes any.

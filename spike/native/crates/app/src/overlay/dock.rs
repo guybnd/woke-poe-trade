@@ -78,6 +78,12 @@ impl Overlay {
             }
             return did != Typed::Nothing
         }
+        // The price card, and an item that can't be read, have nothing to type in. Space shows the card's live offers.
+        if self.check_alone() && self.by_itself(cx).is_none() && self.books.as_ref().is_some_and(|b| !b.kit.player().type_adds)
+            && k.key != "space" && k.key_char.as_deref().is_some_and(|c| !c.is_empty() && !c.chars().any(char::is_control)) {
+            self.shut(cx);
+            return true
+        }
         if number { return false }
         // A stray flask key would lose a check, a menu or the filter's card.
         if !self.dock_up() || self.dock.read(cx).has_popup() { return false }
