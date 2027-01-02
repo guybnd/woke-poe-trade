@@ -1,0 +1,1 @@
+- PoE 2: Bonded modifiers are hidden in item tooltips until you hold Alt. To always see them, turn on Bonded Modifiers in the price check's settings.

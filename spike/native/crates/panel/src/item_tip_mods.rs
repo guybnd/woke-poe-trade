@@ -39,6 +39,8 @@ pub struct Group {
     tags: Vec<(String, bool)>,
     mark: Option<EldritchMark>,
     lines: Vec<Line>,
+    /// A rune's line that only a Shaman's passive turns on (PoE 2): there with Alt, or always by the player's choice.
+    pub bonded: bool,
 }
 
 /// Where each notable of a cluster jewel sits, by its name.
@@ -208,6 +210,7 @@ impl Group {
             heading: named.then(|| (Rc::new(lay(&[span(heading, HEADING_FACE, DIM)], HEADING_FACE, place.middle() - 80., false, window)), lines.iter().find_map(|l| l.source.as_ref()).map(|s| file(&s.icon)))),
             mark: lines[0].eldritch.as_ref().filter(|_| !named).and_then(|k| implicits().eldritch_mark(k)),
             lines: lines.iter().map(|l| Line::read(l, named, look, kw, spots, place, window)).collect(),
+            bonded: look.poe2 && lines[0].parts.first().is_some_and(|p| p.text.starts_with("Bonded:")),
         }
     }
 

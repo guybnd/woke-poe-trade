@@ -141,7 +141,7 @@ enum Block {
 
 struct Foot { stats: Vec<Rc<Rich>>, note: Option<Rc<Rich>> }
 
-struct ItemTip { look: Look, w: f32, head: Head, blocks: Vec<Block>, foot: Option<Foot>, strip: Option<Rc<named::Priced>>, /** As wide as it can be. */ max: f32, /** Drawn in place, where the pointer reaches its words. */ live: bool }
+struct ItemTip { look: Look, w: f32, head: Head, blocks: Vec<Block>, foot: Option<Foot>, strip: Option<Rc<named::Priced>>, /** Its Bonded lines need this much. 0: it has none. */ bonded_w: f32, /** As wide as it can be. */ max: f32, /** Drawn in place, where the pointer reaches its words. */ live: bool }
 
 impl Head {
     fn read(tip: &TipItem, look: &Look, max: f32, window: &Window) -> Head {
@@ -309,7 +309,9 @@ impl ItemTip {
         });
         let head = Head::read(&tip, &look, max, window);
         let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), foot.as_ref().map_or(0., Foot::width)]).fold(0., f32::max);
-        ItemTip { w: (inner + 2.).ceil().clamp(MIN.min(max), max), look, head, blocks, foot, strip: None, max, live: place.here }
+        let fit = |inner: f32| (inner + 2.).ceil().clamp(MIN.min(max), max);
+        let bonded = blocks.iter().map(Block::bonded).fold(0., f32::max);
+        ItemTip { w: fit(inner), bonded_w: if bonded > 0. { fit(bonded) } else { 0. }, look, head, blocks, foot, strip: None, max, live: place.here }
     }
 }
 
@@ -344,7 +346,7 @@ impl Block {
             Block::Slots(r) => r.width(),
             Block::List(l) => l.width(),
             Block::On(b) => b.width(window),
-            Block::Mods(g) => g.iter().map(Group::width).fold(0., f32::max),
+            Block::Mods(g) => g.iter().filter(|g| !g.bonded).map(Group::width).fold(0., f32::max),
             Block::Sockets { label, count, groups, .. } => {
                 let count = lay(&[span(count.as_str(), BADGE_FACE, FG)], LINE_FACE, MAX, false, window).w + 14.;
                 let group = |g: &Vec<char>| if g.len() > 1 { 24. * g.len() as f32 + 2. } else { 18. };
@@ -352,8 +354,12 @@ impl Block {
             }
         }
     }
-    /// `live`: in place, and in which game.
-    fn draw(&self, live: Option<bool>) -> Div {
+    /// What its Bonded lines need, 0 for none.
+    fn bonded(&self) -> f32 { if let Block::Mods(g) = self { g.iter().filter(|g| g.bonded).map(Group::width).fold(0., f32::max) } else { 0. } }
+    /// Something is left of it without its Bonded lines.
+    fn shows(&self, bonded: bool) -> bool { bonded || !matches!(self, Block::Mods(g) if g.iter().all(|g| g.bonded)) }
+    /// `live`: in place, and in which game. `bonded`: with its Bonded lines.
+    fn draw(&self, live: Option<bool>, bonded: bool) -> Div {
         let body = div().relative().flex().flex_col().items_center().px(px(14.)).py(px(5.));
         match self {
             Block::Lines(l) => match live { Some(poe2) => body.child(stack_live(l, poe2)), None => body.child(stack(l, true)) },
@@ -363,8 +369,8 @@ impl Block {
             }
             Block::Slots(r) => body.child(r.draw()),
             Block::List(l) => return l.draw(),
-            Block::On(b) => return b.draw(live).pt(px(0.)),
-            Block::Mods(g) => body.px(px(6.)).items_stretch().children(g.iter().map(|g| g.draw(live))),
+            Block::On(b) => return b.draw(live, bonded).pt(px(0.)),
+            Block::Mods(g) => body.px(px(6.)).items_stretch().children(g.iter().filter(|g| bonded || !g.bonded).map(|g| g.draw(live))),
             Block::Sockets { label, count, full, groups } => {
                 let count = div().flex_none().num(SM).font_weight(FontWeight::SEMIBOLD).line_height(px(17.25)).px(px(6.)).border_1().map(|d| if *full {
                     d.text_color(c(0x1a1209)).bg(vertical(c(0xe8c470), c(0xa8792a))).border_color(c(0x7a5518))
@@ -389,11 +395,15 @@ impl Foot {
 }
 
 impl Render for ItemTip {
-    fn render(&mut self, w: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = self.look;
         let live = self.live.then_some(look.poe2);
-        look.shell(self.w).child(self.head.draw(&look))
-            .children(self.blocks.iter().enumerate().map(|(i, b)| b.draw(live).when(i > 0 && !matches!(b, Block::On(_) | Block::List(_)), |d| d.child(look.separator()))))
+        let has = self.bonded_w > 0.;
+        let always = has && (self.live || cx.try_global::<crate::ties::Ties>().and_then(|t| t.kit.as_ref()).is_some_and(|k| k.player().bonded_always));
+        let bonded = has && (always || woke_ui::kept::shows_all(w));
+        if has && !always { woke_ui::kept::says() }
+        look.shell(if bonded { self.w.max(self.bonded_w) } else { self.w }).child(self.head.draw(&look))
+            .children(self.blocks.iter().filter(|b| b.shows(bonded)).enumerate().map(|(i, b)| b.draw(live, bonded).when(i > 0 && !matches!(b, Block::On(_) | Block::List(_)), |d| d.child(look.separator()))))
             .children(self.foot.as_ref().map(|f| f.draw(&look)))
             .children(self.strip.as_ref().map(|s| s.draw(look.edge, w)))
     }
@@ -471,7 +481,7 @@ pub(crate) fn ladder_tip(poe2: bool, name: &str, sub: &str, ladder: &[([String; 
     let mut blocks = vec![Block::Lines(vec![line(sub, LINE_FACE, look.label)]), Block::Ladder(ladder.iter().map(|(t, color)| [cell(&t[0], *color), cell(&t[1], *color), cell(&t[2], *color)]).collect())];
     blocks.extend(sections.iter().filter(|s| !s.is_empty()).map(|s| Block::Lines(s.iter().map(|(t, color, face)| line(t, *face, *color)).collect())));
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, bonded_w: 0., max: MAX, live: false };
     let view = cx.new(|_| view).into();
     wrap(view, poe2, cx)
 }
@@ -491,7 +501,7 @@ pub(crate) fn bare_words(poe2: bool, frame: &'static str, name: &str, sections: 
     }).collect();
     let head = Head::read(&tip, &look, MAX, window);
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, bonded_w: 0., max: MAX, live: false };
     cx.new(|_| view).into()
 }
 /// A passive's, for `woke_ui::parts::passive::set`. Its stats have the game's underlined words.
@@ -505,7 +515,7 @@ pub fn passive_tip(poe2: bool, of: &passive::Passive, window: &mut Window, cx: &
     let blocks: Vec<Block> = [stats, note].into_iter().filter(|l| !l.is_empty()).map(Block::Lines).collect();
     let head = Head::read(&TipItem { name: of.name.to_string(), ..TipItem::default() }, &look, MAX, window);
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, bonded_w: 0., max: MAX, live: false };
     let view = cx.new(|_| view).into();
     wrap(view, poe2, cx)
 }
