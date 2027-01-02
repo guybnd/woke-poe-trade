@@ -380,7 +380,7 @@ pub fn price_check(poe2: bool) -> Page {
         ]).sign('\u{f06e}')
         .part("Search", vec![
             Row::switch("merchant", "Merchant Only", p("merchantOnly"), true).sign('\u{f54e}').hint("Every search starts with this and the currency below."),
-            Row::pick("currency", "Currency", currency, Value::Null, if poe2 { any(&[("exalted", "Exalted Orb"), ("divine", "Divine Orb"), ("chaos", "Chaos Orb"), ("exalted_divine", "Exalted or Divine Orbs")]) } else { any(&[("chaos", "Chaos Orb"), ("divine", "Divine Orb"), ("chaos_divine", "Both Orbs")]) }).drop().art(coin("chaos"), None),
+            Row::pick("currency", "Currency", currency, Value::Null, if poe2 { any(&[("exalted", "Exalted Orb"), ("divine", "Divine Orb"), ("chaos", "Chaos Orb"), ("exalted_divine", "Exalted or Divine Orbs")]) } else { any(&[("chaos", "Chaos Orb"), ("divine", "Divine Orb"), ("chaos_divine", "Chaos or Divine Orbs")]) }).drop().art(coin("chaos"), None),
             Row::switch("stock", "Stock Filter", p("activateStockFilter"), false).sign('\u{f466}').words("always select \"stock\" filter").hint("Only sellers with at least as many as you checked."),
             Row::switch("auto-quick", "Instant Search", p("smartInitialSearch"), true).sign('\u{f0e7}').words("search at once auto search").shown({ let quick = quick.clone(); move |see| format!("With {} + {}", hold(see), quick(see).unwrap_or_default()) }).when(move |see| quick(see).is_some()),
             Row::switch("auto-locked", "Instant Search", p("lockedInitialSearch"), true).sign('\u{f0e7}').words("search at once auto search").shown({ let locked = locked.clone(); move |see| format!("With {}", locked(see).unwrap_or_default()) }).when(move |see| locked(see).is_some()),
