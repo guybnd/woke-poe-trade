@@ -109,7 +109,7 @@ describe('special maps on the Loot tab', () => {
     expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
   })
 
-  it('special maps are black on white with their kind's edge from Normal up, and a square icon', () => {
+  it('special maps are black on white, edged by their kind, from Normal up, and a square icon', () => {
     const cfg = defaultCurrency()
     cfg.on = true
     const doc = parseFilter(REGULAR)
