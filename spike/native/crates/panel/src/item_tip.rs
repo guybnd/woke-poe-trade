@@ -139,7 +139,7 @@ enum Block {
     Ladder(Vec<[Rc<Rich>; 3]>),
 }
 
-struct Foot { stats: Vec<(Rc<Rich>, /** The top says it already. */ bool)>, note: Option<Rc<Rich>> }
+struct Foot { /** With whether the top says it already. */ stats: Vec<(Rc<Rich>, bool)>, note: Option<Rc<Rich>> }
 /// What a tooltip has only with Alt, and how wide it then has to be. 0: it has none.
 #[derive(Clone, Copy, Default)]
 struct More { bonded: f32, names: f32, /** A foot with something the top says already. */ foot: f32 }
