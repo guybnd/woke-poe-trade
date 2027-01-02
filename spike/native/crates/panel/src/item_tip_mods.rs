@@ -35,6 +35,7 @@ pub struct Group {
     pub gap: f32,
     /// Room either side of its lines.
     margin: f32,
+    /// The mods' names: there with Alt. Without them the tiers stand beside the lines.
     heading: Option<(Rc<Rich>, Option<String>)>,
     tags: Vec<(String, bool)>,
     mark: Option<EldritchMark>,
@@ -72,7 +73,7 @@ fn side_colour(side: Option<Side>) -> Rgba {
 }
 
 impl Line {
-    fn read(line: &ModLine, named: bool, look: Look, kw: &Keywords, spots: &HashMap<String, ClusterSpot>, place: &Place, window: &Window) -> Line {
+    fn read(line: &ModLine, look: Look, kw: &Keywords, spots: &HashMap<String, ClusterSpot>, place: &Place, window: &Window) -> Line {
         let color = match line.kind {
             LineKind::Plain => MAGIC,
             LineKind::Crafted => MOD_CRAFTED,
@@ -107,16 +108,17 @@ impl Line {
         Line {
             tight: place.tight, text: Rc::new(lay(&spans, LINE_FACE, place.middle(), false, window)), quality, spot,
             orb: if line.kind == LineKind::Cultivated { Some(CULTIVATION_ORB) } else { (line.vaal || line.corruption.as_ref().is_some_and(|k| implicits().is_corruption(k))).then_some(VAAL_ORB) },
-            icon: line.source.as_ref().filter(|_| !named).map(|s| file(&s.icon)),
+            icon: line.source.as_ref().map(|s| file(&s.icon)),
         }
     }
 
-    fn draw(&self, live: Option<bool>) -> Div {
+    /// `icon`: with what its mod is from, where no heading has it.
+    fn draw(&self, live: Option<bool>, icon: bool) -> Div {
         let under = if self.tight { 0. } else if self.quality.is_some() { 4. } else { 2. };
         let hang = |d: Div| d.absolute().left(relative(1.));
         div().flex().justify_center().child(div().relative().flex_none().w(px(self.text.w)).pb(px(under)).map(|d| match live { Some(poe2) => d.child(self.text.draw_live(poe2)), None => d.child(self.text.draw()) })
             .children(self.orb.map(|orb| div().absolute().left(px(-21.)).top(px((self.text.h + under) / 2. - 9.)).child(picture_of(orb))))
-            .children(self.icon.iter().map(|i| div().absolute().left(px(-21.)).top(px((self.text.h + under) / 2. - 9.)).child(picture(i, 16.))))
+            .children(self.icon.iter().filter(|_| icon).map(|i| div().absolute().left(px(-21.)).top(px((self.text.h + under) / 2. - 9.)).child(picture(i, 16.))))
             .children(self.spot.iter().map(|(s, t)| hang(div()).top_0().bottom_0().flex().items_center().child(spot(s, t))))
             .children(self.quality.iter().flat_map(|(q, text)| [
                 track(*q).into_any_element(),
@@ -209,28 +211,33 @@ impl Group {
             gap: 0., margin: place.margin(), tags,
             heading: named.then(|| (Rc::new(lay(&[span(heading, HEADING_FACE, DIM)], HEADING_FACE, place.middle() - 80., false, window)), lines.iter().find_map(|l| l.source.as_ref()).map(|s| file(&s.icon)))),
             mark: lines[0].eldritch.as_ref().filter(|_| !named).and_then(|k| implicits().eldritch_mark(k)),
-            lines: lines.iter().map(|l| Line::read(l, named, look, kw, spots, place, window)).collect(),
+            lines: lines.iter().map(|l| Line::read(l, look, kw, spots, place, window)).collect(),
             bonded: look.poe2 && lines[0].parts.first().is_some_and(|p| p.text.starts_with("Bonded:")),
         }
     }
 
-    /// With the section's own sides.
-    pub fn width(&self) -> f32 {
-        let head = self.heading.as_ref().map_or(0., |(t, icon)| t.w + if icon.is_some() { 20. } else { 0. } + 4. + 26. * self.tags.len() as f32);
-        self.lines.iter().map(|l| l.text.w).fold(head, f32::max) + 2. * self.margin + 12.
+    pub fn is_named(&self) -> bool { self.heading.is_some() }
+    /// Room either side of its lines. More than two tiers beside them need more.
+    fn side(&self, names: bool) -> f32 { if self.is_named() && !names { self.margin.max(26. * self.tags.len() as f32 + 6.) } else { self.margin } }
+
+    /// With the section's own sides. `names`: with its heading.
+    pub fn width(&self, names: bool) -> f32 {
+        let head = self.heading.as_ref().filter(|_| names).map_or(0., |(t, icon)| t.w + if icon.is_some() { 20. } else { 0. } + 4. + 26. * self.tags.len() as f32);
+        self.lines.iter().map(|l| l.text.w).fold(head, f32::max) + 2. * self.side(names) + 12.
     }
 
-    pub fn draw(&self, live: Option<bool>) -> Div {
+    pub fn draw(&self, live: Option<bool>, names: bool) -> Div {
+        let heading = self.heading.as_ref().filter(|_| names);
         let badges = |by_name: bool| self.tags.iter().map(move |(t, crafted)| badge(t, *crafted, by_name));
-        div().relative().flex().flex_col().px(px(self.margin)).mt(px(self.gap))
-            .children(self.heading.as_ref().map(|(text, icon)| div().flex().justify_center().h(px(text.h))
+        div().relative().flex().flex_col().px(px(self.side(names))).mt(px(self.gap))
+            .children(heading.map(|(text, icon)| div().flex().justify_center().h(px(text.h))
                 .children(icon.iter().map(|i| div().flex_none().mr(px(5.)).pt(px(0.5)).child(picture(i, 15.))))
                 .child(text.draw())
                 .when(!self.tags.is_empty(), |d| d.child(div().flex().flex_none().ml(px(6.)).gap(px(2.)).children(badges(true))))))
-            .when(self.heading.is_none(), |d| d.child(div().absolute().left_0().top_0().bottom_0().flex().items_center().gap(px(2.)).map(|d| match &self.mark {
+            .when(heading.is_none(), |d| d.child(div().absolute().left_0().top_0().bottom_0().flex().items_center().gap(px(2.)).map(|d| match &self.mark {
                 Some(m) => d.child(altar(m)),
                 None => d.children(badges(false)),
             })))
-            .children(self.lines.iter().map(|l| l.draw(live)))
+            .children(self.lines.iter().map(|l| l.draw(live, heading.is_none())))
     }
 }
