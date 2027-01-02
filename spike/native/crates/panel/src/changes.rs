@@ -96,6 +96,15 @@ impl Panel {
             });
         }).detach();
     }
+    /// A currency picked on its chip is no change to the filters: taking one of those back leaves it.
+    pub(crate) fn keep_currency(&mut self, to: Option<String>) {
+        let active = self.presets.active;
+        let c = &mut self.changes;
+        for k in c.ends.iter_mut().flat_map(|e| [&mut e.0, &mut e.1]).chain(&mut c.before) {
+            if k.asks.preset == active { k.asks.filters.trade.currency = to.clone() }
+            for p in k.presets.presets.iter_mut().filter(|p| p.id == active) { p.filters.trade.currency = to.clone() }
+        }
+    }
     /// It isn't as it opened.
     pub(crate) fn is_changed(&self) -> bool { self.changes.ends.as_ref().is_some_and(|e| e.0.asks != e.1.asks) }
     /// Ctrl + Z: the last change is taken back. False: there is none.
