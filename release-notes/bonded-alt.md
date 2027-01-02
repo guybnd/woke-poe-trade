@@ -1,0 +1,1 @@
+- PoE 2: Item tooltips show Bonded modifiers only while you hold Alt, or always with Bonded Modifiers on in the price check's settings.

@@ -38,6 +38,7 @@ fn item_of(data: &Arc<GameData>, item: &Value, w: &mut Window, cx: &mut App) -> 
         let level = item["ilvl"].as_i64().filter(|n| *n > 0).map(|n| vec![(format!("Item Level: {n}"), DIM)]);
         let mut said = vec![("Unidentified".to_owned(), DOWN)];
         if item["fractured"] == true { said.push(("Fractured".into(), MOD_FRACTURED)) }
+        if item["desecrated"] == true { said.push(("Desecrated".into(), MOD_DESECRATED)) }
         if item["corrupted"] == true { said.push(("Corrupted".into(), DOWN)) }
         return bare_words(data.is_poe2(), frame, name, &level.into_iter().chain([said]).collect::<Vec<_>>(), w, cx);
     }

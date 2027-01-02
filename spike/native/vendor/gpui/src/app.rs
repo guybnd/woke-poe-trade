@@ -3878,6 +3878,8 @@ pub struct AnyTooltip {
 
     /// The mouse in the window's own pixels: where it was when the tooltip came, or for one that goes along with it, where it is.
     pub mouse_position: Rc<Cell<Point<Pixels>>>,
+    /// Its top left where it stood last, in the same pixels: one kept with Alt stays there, though Alt shows more in it.
+    pub(crate) stood: Rc<Cell<Option<Point<Pixels>>>>,
 
     /// Which rules it follows (`tips.rs`).
     pub(crate) kind: crate::TipKind,

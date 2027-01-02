@@ -4856,7 +4856,13 @@ impl Window {
             crate::zoom::zoom_bounds(s.get().bounds, request.drawn.zoom)
         });
         let own = size.map(|s| s * self.zoom - around * 2.);
-        let origin = crate::tips::place(tooltip.kind, at, source, own, self.viewport_size) - point(around, around);
+        let held = tooltip.stood.get().filter(|_| matches!(tooltip.kind, crate::TipKind::Item { .. }) && self.modifiers().alt && tooltip.stays());
+        let corner = match held {
+            Some(at) => crate::tips::hold(at, own, self.viewport_size),
+            None => crate::tips::place(tooltip.kind, at, source, own, self.viewport_size),
+        };
+        tooltip.stood.set(Some(corner));
+        let origin = corner - point(around, around);
         let tooltip_bounds = Bounds::new(origin / self.zoom, size);
 
         // It's possible for an element to have an active tooltip while not being painted (e.g.
