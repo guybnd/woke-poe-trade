@@ -499,7 +499,7 @@ pub(crate) fn ladder_tip(poe2: bool, name: &str, sub: &str, ladder: &[([String; 
     let mut blocks = vec![Block::Lines(vec![line(sub, LINE_FACE, look.label)]), Block::Ladder(ladder.iter().map(|(t, color)| [cell(&t[0], *color), cell(&t[1], *color), cell(&t[2], *color)]).collect())];
     blocks.extend(sections.iter().filter(|s| !s.is_empty()).map(|s| Block::Lines(s.iter().map(|(t, color, face)| line(t, *face, *color)).collect())));
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, more: More::default(), max: MAX, live: false };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, more: Default::default(), max: MAX, live: false };
     let view = cx.new(|_| view).into();
     wrap(view, poe2, cx)
 }
@@ -519,7 +519,7 @@ pub(crate) fn bare_words(poe2: bool, frame: &'static str, name: &str, sections: 
     }).collect();
     let head = Head::read(&tip, &look, MAX, window);
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, more: More::default(), max: MAX, live: false };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, more: Default::default(), max: MAX, live: false };
     cx.new(|_| view).into()
 }
 /// A passive's, for `woke_ui::parts::passive::set`. Its stats have the game's underlined words.
@@ -533,7 +533,7 @@ pub fn passive_tip(poe2: bool, of: &passive::Passive, window: &mut Window, cx: &
     let blocks: Vec<Block> = [stats, note].into_iter().filter(|l| !l.is_empty()).map(Block::Lines).collect();
     let head = Head::read(&TipItem { name: of.name.to_string(), ..TipItem::default() }, &look, MAX, window);
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, more: More::default(), max: MAX, live: false };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, more: Default::default(), max: MAX, live: false };
     let view = cx.new(|_| view).into();
     wrap(view, poe2, cx)
 }
