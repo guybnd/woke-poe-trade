@@ -78,7 +78,7 @@ impl Panel {
     /// Settings of the window: kept for the next checks, and this one goes by them at once.
     pub(crate) fn set_picks(&mut self, picks: Vec<Pick>, cx: &mut Context<Self>) {
         // What the search doesn't have is no step to undo, and the listings stay good.
-        if picks.iter().all(|p| matches!(p, Pick::TiersAlways(_) | Pick::Ranges(_) | Pick::Tight(_) | Pick::Outline(_) | Pick::RollPercent(_) | Pick::RunesAdded(_) | Pick::RaresAtOnce(_) | Pick::TravelShuts(_))) {
+        if picks.iter().all(|p| matches!(p, Pick::TiersAlways(_) | Pick::Ranges(_) | Pick::Tight(_) | Pick::Outline(_) | Pick::RollPercent(_) | Pick::RunesAdded(_) | Pick::RaresAtOnce(_) | Pick::TravelShuts(_) | Pick::TypeAdds(_))) {
             let mut player = self.kit.player();
             for p in &picks { player.pick(p) }
             self.kit.set_player(player);

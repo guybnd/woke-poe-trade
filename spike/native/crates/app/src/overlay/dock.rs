@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use woke_core::Namespace;
 use woke_dock::{DockEvent, ItemLook, Items, ReadsItem};
 use woke_net::prices::search::Group;
+use woke_panel::Typed;
 use woke_panel::by_name::name_tip;
 use woke_search_box::By;
 use woke_settings::opens::{Opens, SEARCH, opens};
@@ -51,7 +52,10 @@ impl Overlay {
     /// tool's window, they are that one's.
     pub(super) fn typed_beside(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let (k, m) = (&e.keystroke, e.keystroke.modifiers);
-        if e.is_held || !self.active || self.hidden || m.alt || m.platform || window.context_stack().iter().any(|c| c.contains("Field")) { return false }
+        if e.is_held || !self.active || self.hidden || m.alt || m.platform { return false }
+        let boxes = window.context_stack();
+        let number = self.check_alone() && !m.control && boxes.iter().any(|c| c.contains("Number"));
+        if !number && boxes.iter().any(|c| c.contains("Field")) { return false }
         if m.control {
             // A price check would shut Settings, which a stray paste there doesn't mean.
             if k.key != "v" || m.shift || self.settings_up() { return false }
@@ -64,11 +68,17 @@ impl Overlay {
         if crate::platform::ctrl_lifted() { return false }
         // A price check with the keyboard looks for a mod to add by it. A pinned one leaves letters to search.
         if self.check_alone() && let Some(p) = self.check_seen(cx) {
-            let took = p.update(cx, |p, cx| p.type_to_add(k.key_char.as_deref().unwrap_or_default(), window, cx));
-            // In use now, as after a click: the mouse off it would send the rest of the word to the game.
-            if took { crate::platform::send(crate::platform::Cmd::StopTrack) }
-            return took
+            let did = p.update(cx, |p, cx| p.key_typed(k.key_char.as_deref().unwrap_or_default(), number, window, cx));
+            match did {
+                // In use now, as after a click: the mouse off it would send the rest of the word to the game.
+                Typed::Added => crate::platform::send(crate::platform::Cmd::StopTrack),
+                // Held on, it reaches the game by Windows' own repeat.
+                Typed::Leaves => self.shut(cx),
+                Typed::Nothing => {}
+            }
+            return did != Typed::Nothing
         }
+        if number { return false }
         // A stray flask key would lose a check, a menu or the filter's card.
         if !self.dock_up() || self.dock.read(cx).has_popup() { return false }
         {

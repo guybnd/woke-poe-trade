@@ -26,7 +26,7 @@ const second = part('second-start', 30, 'A second start ends within 2 seconds, a
 })
 
 const MINE = 'what I had copied'
-const check = part('overlay-and-check', 50, "The overlay's key opens it over the game and shuts it, Escape too, and the game gets neither. Ctrl + D copies the item once, the price check comes with it, Escape gives the game the keyboard, and the clipboard has what it had, for who wants that. Letters typed with the mouse on the check look for a mod to add, and the game gets none.", 'The prices: nothing is searched here.', async (p, finds) => {
+const check = part('overlay-and-check', 65, "The overlay's key opens it over the game and shuts it, Escape too, and the game gets neither. Ctrl + D copies the item once, the price check comes with it, Escape gives the game the keyboard, and the clipboard has what it had, for who wants that. Letters typed with the mouse on the check look for a mod to add, and the game gets none. With that switched off a letter shuts the check.", 'The prices: nothing is searched here.', async (p, finds) => {
   await p.got()
   finds.check('the key opens the overlay', await p.overlay(true) && await p.at(O, 'all-tools'), names(p))
   finds.check('and shuts it', await p.overlay(false))
@@ -80,6 +80,24 @@ const check = part('overlay-and-check', 50, "The overlay's key opens it over the
   await sleep(200)
   const walks = await p.got()
   finds.check('the game has its letters again', /W/.test(walks), walks || 'nothing')
+
+  // With "Type to Search Mods" off the keys lead out of the check.
+  await p.act('move 600 500')
+  await p.act('down Ctrl')
+  await p.key('D')
+  const again = await p.at(O, 'filters', 6000)
+  if (again) await p.act(`move ${middle(again).map(Math.round).join(' ')}`)
+  await p.wait(() => p.handed(), 3000)
+  await p.act('up Ctrl')
+  for (const name of ['look', 'fold-when', 'type-adds']) await p.tap(O, name)
+  await sleep(300)
+  await p.got()
+  await p.key('W')
+  finds.check('with the switch off a letter shuts the check, and the game has the keyboard', await p.wait(() => p.front(), 2000) && await p.gone(O, 'filters'), names(p))
+  await p.key('W')
+  await sleep(200)
+  const out = await p.got()
+  finds.check('so the next one walks', /W/.test(out), out || 'nothing')
   const held = await p.act('held')
   finds.check('no key is stuck', !held, held)
 })

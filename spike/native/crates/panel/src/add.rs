@@ -56,6 +56,10 @@ impl AddLine {
     }
 }
 
+/// What a key over the check did, see [`Panel::key_typed`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Typed { Nothing, /** It is in the list of mods. */ Added, /** The check is to close. */ Leaves }
+
 #[derive(Default)]
 pub(crate) struct Adding {
     lines: Vec<(u32, AddLine)>,
@@ -552,6 +556,16 @@ impl Panel {
         open.is_some()
     }
 
+    /// A key's character for the check, which has the keyboard. `number`: a box for numbers has it, and no use for a letter.
+    /// With "Type to Search Mods" off it goes back to the game, which is where that key was meant for.
+    pub fn key_typed(&mut self, c: &str, number: bool, window: &mut Window, cx: &mut Context<Self>) -> Typed {
+        let listed = self.tooltip.pop == Some(Pop::Add) || self.maps.finder.is_some() || self.maps.picking.is_some();
+        if !number && (listed || self.kit.player().type_adds) { return if self.type_to_add(c, window, cx) { Typed::Added } else { Typed::Nothing } }
+        let plain = !c.is_empty() && c.chars().all(|c| if number { c.is_alphabetic() } else { !c.is_control() });
+        // A name that isn't saved yet would be lost.
+        let naming = self.maps.naming.is_some() || self.saving.as_ref().is_some_and(|s| s.read(cx).is_open());
+        if plain && !naming && !self.kit.player().type_adds { Typed::Leaves } else { Typed::Nothing }
+    }
     /// A key's character with no box in focus: a letter opens "Add a mod" with it, and the list that is open takes any.
     /// Not a digit: that is a stray flask. False: nothing was done.
     pub fn type_to_add(&mut self, c: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
