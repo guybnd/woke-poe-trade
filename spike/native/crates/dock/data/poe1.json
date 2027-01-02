@@ -167,6 +167,32 @@
  "kinds": {},
  "news": [
   {
+   "id": "currency-search",
+   "since": "2.0.12",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: the Currency button searches for listings in that currency",
+   "show": false
+  },
+  {
+   "id": "type-to-search-mods",
+   "since": "2.0.12",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Prices & search",
+   "name": "Price check",
+   "note": "New: Type to Search Mods can be turned off in the gear",
+   "show": false
+  },
+  {
    "id": "craft-marks",
    "since": "2.0.10",
    "games": [
@@ -1187,6 +1213,11 @@
   }
  ],
  "toolIcons": {
+  "price-check": {
+   "name": "",
+   "art": null,
+   "fa": "fa-window-maximize"
+  },
   "woke-craft": {
    "name": "",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
@@ -1196,11 +1227,6 @@
    "name": "",
    "art": null,
    "fa": "fa-cog"
-  },
-  "price-check": {
-   "name": "",
-   "art": null,
-   "fa": "fa-window-maximize"
   },
   "woke-loot-filter": {
    "name": "",
