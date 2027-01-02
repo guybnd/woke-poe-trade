@@ -54,10 +54,10 @@ const COINS_REST: Duration = Duration::from_millis(500);
 /// The currency chip, over all of an item's searches.
 #[derive(Default)]
 pub(crate) struct PaidIn {
-    /// What Any searches in: none, or two currencies at once.
-    mixed: Option<String>,
-    /// Clicked, and searched for once the clicks rest: from which currency, and to which.
-    to: Option<(Option<String>, Option<String>)>,
+    /// What Any searches in, once known: no currency of its own, or two at once.
+    mixed: Option<Option<String>>,
+    /// Clicked, and searched for once the clicks rest: in which preset, from which currency, and to which.
+    to: Option<(&'static str, Option<String>, Option<String>)>,
     turn: usize,
 }
 /// A list this short suggests a new search.
@@ -320,6 +320,13 @@ impl Listings {
     }
 }
 
+/// A search without its currency: the same for all of them.
+fn any_currency(asked: &serde_json::Value) -> String {
+    let mut asked = asked.clone();
+    if let Some(price) = asked.pointer_mut("/query/filters/trade_filters/filters").and_then(|f| f.as_object_mut()) { price.remove("price"); }
+    asked.to_string()
+}
+
 /// The rows a search is about: their places in this list are the ones its columns and checks go by.
 fn stat_rows(stats: &[FilterOrGroup], poe2: bool) -> Vec<StatRow> {
     stats.iter().filter(|s| s.is_sent()).map(|s| {
@@ -449,13 +456,14 @@ impl Panel {
         if self.asks_which() { return if !bulk { self.asked_early(super::unid::Asked::Search) } }
         if self.answered_elsewhere(cx) { return }
         let by_coin = self.take_coins() || self.listings.as_ref().is_some_and(|l| l.by_coin);
+        self.know_any();
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
         let (columns, name) = (self.columns(), self.log_name());
         let (rows, query) = (stat_rows(self.stats(), self.data.is_poe2()), self.query_of(&body, &columns, fresh));
         market.prices.want();
         market.client.count_as(woke_net::trade::allowance::type_label(&self.item));
         let keep = self.listings.as_ref().is_some_and(|l| l.keep);
-        let before = self.listings.as_ref().filter(|l| !l.table.view.listings.is_empty()).map(|l| l.bulk);
+        let before = self.listings.as_ref().filter(|l| !l.table.view.listings.is_empty()).map(|l| l.bulk).or_else(|| self.listings.as_ref().and_then(|l| l.before));
         self.chart_gives_way(cx);
         // The same verdict again is a new point when it's from a new search.
         self.log.last = None;
@@ -469,7 +477,7 @@ impl Panel {
         self.listings = Some(Listings { gem: self.gem_wants(), before, keep, by_coin, bulk, least, want: Arc::new(Mutex::new((bulk, keep, least))), ..Listings::new(search, query, columns, body, name, rows) });
         self.recount(cx);
         self.count_up(cx);
-        if bulk { self.load_enough(Spot::Bulk, cx) } else if !self.gem_wants().vaal.is_none() { self.load_enough(Spot::Gem, cx) }
+        if bulk { self.load_enough(Spot::Bulk, cx) } else if keep { self.load_enough(Spot::Keep, cx) } else if !self.gem_wants().vaal.is_none() { self.load_enough(Spot::Gem, cx) }
     }
 
     fn six_sockets(&self) -> bool {
@@ -533,9 +541,11 @@ impl Panel {
         let once = l.query.sellers_once;
         let cheapest = |all: &[Listing]| -> Vec<Listing> { rows::cheapest_of_each(all, |x| worth.listing(x)).into_iter().map(|i| all[i].clone()).collect() };
         let found: Insight = if once { insight::build(&cheapest(&plain), |_| 1, &worth, now) } else { insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now) };
-        // Your place among all sellers, not among those of one currency: it stays as the search before found it.
-        let one_coin = l.by_coin && Coins::of(l.query.currency.as_deref()) != Coins::All;
-        let asks = (view.then.is_none() && !one_coin && self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league), once));
+        // Your place among all sellers, not among those of one currency, unless that is how you always search.
+        // It stays as the same search in any currency found it.
+        let one_coin = Coins::of(l.query.currency.as_deref()) != Coins::All && l.query.currency != self.kit.player().currency;
+        let ranks = self.listed.is_shown().then(|| (any_currency(&l.asked), one_coin));
+        let asks = (view.then.is_none() && !one_coin && !view.limit_old && self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league), once));
         let mut listings = grouped.clone();
         let many = if l.bulk { rows::sellers(rows::of_bulk_sellers(&listings, 2)) } else { 0 };
         if l.bulk { listings = rows::of_bulk_sellers(&listings, l.least).into_iter().cloned().collect() }
@@ -691,6 +701,7 @@ impl Panel {
         self.tell_mark(judged.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
         self.log_check(settled.then_some(&judged), cx);
         self.keep_past(settled.then_some(&judged), cx);
+        if let Some((of, one_coin)) = ranks { self.listed.found_by(of, asks.is_some(), one_coin) }
         if let Some(asks) = asks { self.tell_asks(asks, cx) }
         self.tell_worth(settled.then_some(judged));
         cx.notify();
@@ -841,9 +852,21 @@ impl Panel {
     /// What the chip shows, and what Any is: the currency clicked to, before its search goes out too.
     pub(crate) fn coins(&self) -> (Coins, Option<&str>) {
         let now = self.preset().filters.trade.currency.as_deref();
-        let asked = self.paid_in.to.as_ref().filter(|t| t.0.as_deref() == now).map_or(now, |t| t.1.as_deref());
+        let asked = self.clicked_to().map_or(now, |t| t.as_deref());
         let shown = Coins::of(asked);
-        (shown, if shown == Coins::All { asked } else { self.paid_in.mixed.as_deref() })
+        (shown, if shown == Coins::All { asked } else { self.paid_in.mixed.as_ref().and_then(|m| m.as_deref()) })
+    }
+    /// The currency clicked to, unless another was picked elsewhere since or the preset is another.
+    fn clicked_to(&self) -> Option<&Option<String>> {
+        let (preset, from, to) = self.paid_in.to.as_ref()?;
+        (*preset == self.presets.active && *from == self.preset().filters.trade.currency).then_some(to)
+    }
+    /// What Any goes back to: the last search in more than one currency, or how this item's checks start.
+    fn know_any(&mut self) {
+        let mixed = |c: &Option<String>| Coins::of(c.as_deref()) == Coins::All;
+        let now = &self.preset().filters.trade.currency;
+        if mixed(now) { self.paid_in.mixed = Some(now.clone()) }
+        else if self.paid_in.mixed.is_none() { self.paid_in.mixed = Some(self.fresh(self.kit.player().start).and_then(|p| p.filters.trade.currency).filter(|c| mixed(&Some(c.clone())))) }
     }
     /// The next currency, searched for once the clicks rest. Any search before that takes it along.
     pub(crate) fn step_coins(&mut self, cx: &mut Context<Self>) {
@@ -853,25 +876,26 @@ impl Panel {
         let now = self.preset().filters.trade.currency.clone();
         let to = to.tag().map(Into::into).or_else(|| mixed.clone());
         let turn = self.paid_in.turn + 1;
-        self.paid_in = PaidIn { mixed, to: Some((now, to)), turn };
+        self.paid_in = PaidIn { mixed: Some(mixed), to: Some((self.presets.active, now, to)), turn };
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(COINS_REST).await;
             let _ = this.update(cx, |this, cx| {
                 if this.paid_in.turn != turn { return }
-                let changed = this.paid_in.to.as_ref().is_some_and(|(from, to)| from != to && *from == this.preset().filters.trade.currency);
+                let changed = this.clicked_to().is_some_and(|to| *to != this.preset().filters.trade.currency);
                 if !changed { this.paid_in.to = None; return cx.notify() }
                 if let Some(bulk) = this.listings.as_ref().map(Listings::is_bulk) { this.search(bulk, false, cx) }
             });
         }).detach();
     }
-    /// The currency clicked to becomes the search's own, unless another was picked elsewhere since.
+    /// The currency clicked to becomes the search's own.
     fn take_coins(&mut self) -> bool {
-        let Some((from, to)) = self.paid_in.to.take() else { return false };
-        let trade = &mut self.preset_mut().filters.trade;
-        let takes = trade.currency == from;
-        if takes { trade.currency = to }
-        takes
+        let to = self.clicked_to().cloned();
+        self.paid_in.to = None;
+        let Some(to) = to else { return false };
+        self.preset_mut().filters.trade.currency = to.clone();
+        self.keep_currency(to);
+        true
     }
     pub(crate) fn load_more(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut().filter(|l| !l.loading_more && !l.table.view.fetching && l.more_wait() == 0.) else { return };

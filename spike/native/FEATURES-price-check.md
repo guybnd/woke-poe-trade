@@ -2019,7 +2019,7 @@ After the list: [Module map](#module-map), [How to capture goldens](#how-to-capt
 - [ ] PC-1651 (PoE 2) The currency chip steps Any, Exalted, Divine, Chaos; no Chaos step after an exalted_divine search (`renderer/src/web/woke/price-insight/price-currency.ts`)
 - [ ] PC-1652 (both) The currency chip sets the search's own currency and searches, once the clicks rest for half a second; an answer under 5 minutes old is used again (`renderer/src/web/woke/price-insight/price-currency.ts`)
 - [ ] PC-1653 (both) The chip always shows, and Any goes back to what the search began with (any currency, or two at once) (`renderer/src/web/woke/price-insight/price-currency.ts`)
-- [ ] PC-1654 (both) Chip hover: "Showing listings in every currency." or "Showing only listings priced in X.", then "Click to change: ... Filters the listings already loaded, without a new search." (`renderer/src/web/woke/price-insight/price-currency.ts`)
+- [ ] PC-1654 (both) Chip hover: "Currency: X", then a click and the currencies it steps through (`renderer/src/web/woke/price-insight/price-currency.ts`)
 - [ ] PC-1655 (PoE 1) Captured beasts have a "Keep only" chip per mod, filtering loaded listings because the trade site can't search that mod (`renderer/src/web/price-check/trade/TradeListing.vue`)
 - [ ] PC-1656 (both) Refresh searches again past the cache; its hover says "Search again: results are otherwise kept for 5 minutes" (`renderer/src/web/price-check/trade/TradeListing.vue`)
 - [ ] PC-1657 (both) Refresh checks the rate limit first; when refused it shows the reason for 3 s and keeps the results (`renderer/src/web/price-check/trade/TradeListing.vue`)

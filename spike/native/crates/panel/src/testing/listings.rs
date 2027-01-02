@@ -237,11 +237,14 @@ fn a_currency_is_searched_for(game: Game, name: &str, clicks: usize, coin: &'sta
     let log = asked.clone();
     let refuse = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let no = refuse.clone();
+    let slow = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let holds = slow.clone();
     let site: Trade = Arc::new(move |req| {
         let mut answer = if req.path.contains("/search/") {
             let body: serde_json::Value = serde_json::from_str(req.body.as_deref().unwrap()).unwrap();
             let coin = body.pointer("/query/filters/trade_filters/filters/price/option").map_or("any", |o| o.as_str().unwrap()).to_owned();
             log.lock().unwrap().push(coin.clone());
+            while holds.load(Ordering::Relaxed) { std::thread::sleep(Duration::from_millis(2)) }
             if no.load(Ordering::Relaxed) { return Ok(Response { status: 429, headers: Headers::new([("Retry-After", "60")]), body: vec![] }) }
             super::json(200, json!({ "id": format!("Q{coin}"), "total": 60, "result": (0..60).map(|i| format!("{coin}-{i}")).collect::<Vec<_>>() }))?
         } else {
@@ -271,10 +274,20 @@ fn a_currency_is_searched_for(game: Game, name: &str, clicks: usize, coin: &'sta
     let log = || asked.lock().unwrap().join(" ");
     let steps = if game == Game::Poe2 { 4 } else { 3 };
     std::thread::sleep(Duration::from_millis(100));
+    o.panel.update(o.cx, |p, _| p.before_changes());
     click(&mut o, clicks);
     o.until("the currency's listings", |p, _| of(p, coin, 20));
     assert_eq!(log(), format!("any {coin}"), "{game:?}: one search for all the clicks");
     assert!(o.panel.read_with(o.cx, |p, _| p.trade_link()).unwrap().ends_with(&format!("/Q{coin}")), "{game:?}");
+    // Ctrl + Z on a filter leaves it.
+    o.panel.update(o.cx, |p, cx| {
+        assert!(!p.is_changed());
+        p.preset_mut().filters.trade.offline ^= true;
+        p.changed(cx);
+        assert!(p.undo_change(cx));
+        let t = &p.preset().filters.trade;
+        assert_eq!((t.offline, t.currency.as_deref()), (false, Some(coin)), "{game:?}");
+    });
     // All the way round and back to the same: nothing to search for. On to Any and back: both are kept.
     click(&mut o, steps);
     click(&mut o, steps - clicks);
@@ -288,19 +301,38 @@ fn a_currency_is_searched_for(game: Game, name: &str, clicks: usize, coin: &'sta
     o.panel.update(o.cx, |p, cx| p.refresh(cx));
     o.until("the arrow's listings", |p, _| of(p, coin, 20));
     assert_eq!(log(), format!("any {coin} {coin}"), "{game:?}: the arrow keeps it");
-    // Told to wait: the older listings stay, and the link is of the new search.
+    // One more click before the answer, and told to wait: the listings from before both stay, and the link is of the new search.
     refuse.store(true, Ordering::Relaxed);
+    slow.store(true, Ordering::Relaxed);
     std::thread::sleep(Duration::from_millis(100));
-    click(&mut o, steps - clicks);
+    for _ in 0..2 { click(&mut o, 1) }
+    slow.store(false, Ordering::Relaxed);
     o.until("the wait", |p, _| p.settled() && p.listings.as_ref().is_some_and(|l| l.is_put_back()));
+    assert!(o.panel.read_with(o.cx, |p, _| p.loaded()) == 20, "{game:?}");
     let (link, shown) = o.panel.read_with(o.cx, |p, _| (p.trade_link().unwrap(), p.coins().0));
-    assert!(!link.contains(&format!("Q{coin}")) && shown == woke_net::table::currency::View::All, "{game:?}: {link}");
+    assert!(!link.contains(&format!("Q{coin}")) && shown == if game == Game::Poe2 { woke_net::table::currency::View::Exalted } else { woke_net::table::currency::View::All }, "{game:?}: {link}");
 }
 
 #[gpui::test]
 fn a_currency_is_searched_for_poe1(cx: &mut TestAppContext) { a_currency_is_searched_for(Game::Poe1, "rare-ring", 1, "chaos", cx) }
 #[gpui::test]
 fn a_currency_is_searched_for_poe2(cx: &mut TestAppContext) { a_currency_is_searched_for(Game::Poe2, "MoriorInvictus", 3, "chaos", cx) }
+
+/// A check that opens in one currency, as the same item's again does: Any is what the player's checks start with.
+#[gpui::test]
+fn any_currency_is_how_checks_start_poe2(cx: &mut TestAppContext) {
+    let (site, _) = sells(|_| None);
+    let mut o = open(Game::Poe2, &item(Game::Poe2, "MoriorInvictus"), site, |p, _| p, cx);
+    o.panel.update(o.cx, |p, _| {
+        let mut player = p.kit.player();
+        player.currency = Some("exalted_divine".into());
+        p.kit.set_player(player);
+        p.preset_mut().filters.trade.currency = Some("divine".into());
+    });
+    o.step("search");
+    o.until("the listings", |p, _| p.settled() && p.loaded() == 20);
+    o.panel.update(o.cx, |p, cx| { p.step_coins(cx); assert_eq!(p.coins(), (woke_net::table::currency::View::All, Some("exalted_divine"))) });
+}
 
 /// Signed out, the trade site refuses every currency search: the window asks for a sign-in, and the offers come after it.
 #[gpui::test]

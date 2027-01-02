@@ -76,6 +76,8 @@ struct State {
     item: u64,
     query: String,
     asked: Option<Asked>,
+    /// The listings on screen before this search, until it has an answer: a newer search puts these back too.
+    behind: Option<Box<State>>,
 }
 
 /// The parts of the query later pages need.
@@ -92,6 +94,7 @@ impl State {
     }
     fn settle(&mut self) {
         self.view.fetching = false;
+        if self.view.result.is_some() { self.behind = None }
         self.view.more_pages = self.can_fetch_more();
         self.view.left_to_load = self.source.as_ref().map_or(0, |s| s.result.len().min(API_FETCH_LIMIT).saturating_sub(self.fetched));
     }
@@ -423,6 +426,10 @@ impl ListingSearch {
                 kept.fetched = kept.fetched.saturating_sub(PAGE);
                 kept.page_loading = false;
             }
+            // Replaced before its listings came: those before it are the ones to put back.
+            let behind = kept.behind.take();
+            if kept.view.listings.is_empty() && let Some(b) = behind { kept = *b }
+            if !kept.view.listings.is_empty() { state.behind = Some(Box::new(kept.clone())) }
             state.view.fetching = true;
             kept
         };

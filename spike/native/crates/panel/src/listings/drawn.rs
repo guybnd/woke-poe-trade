@@ -343,11 +343,12 @@ impl Panel {
         let link = |cx: &mut Context<Self>| to_site(self.small("browser", false), cx);
         let why = |limited: bool, cx: &mut Context<Self>| if limited { crate::allowance::why(&self.frame.meter, self.frame.client.as_ref(), cx) } else { None };
         if let Some(e) = &v.error {
-            return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
+            let failed = div().p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
                 .relative().children(woke_ui::places::word(|| format!("failed {}", words::failure(e)))).child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))
                 .children(why(wait_named(e).is_some(), cx))
-                .child(div().flex().gap(px(6.)).child(woke_ui::widgets::bevel("retry").child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, false, cx)))).child(to_site(woke_ui::widgets::bevel("browser"), cx)))
-                .into_any_element());
+                .child(div().flex().gap(px(6.)).child(woke_ui::widgets::bevel("retry").child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, false, cx)))).child(to_site(woke_ui::widgets::bevel("browser"), cx)));
+            // Another currency can be picked there.
+            return Some(div().mt(px(8.)).children(l.by_coin.then(|| self.bar(l, cx))).child(failed).into_any_element());
         }
         let loading = v.fetching && t.lines.is_empty();
         let settled = !v.fetching && v.result.is_some() && v.then.is_none();
