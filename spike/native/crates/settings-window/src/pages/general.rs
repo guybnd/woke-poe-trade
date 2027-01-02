@@ -374,6 +374,7 @@ pub fn price_check(poe2: bool) -> Page {
             Row::pick("roll-ranges", "Roll Ranges", p("wokeRollRanges"), "always", picks(&[("always", "Always"), ("ticked", "Selected"), ("off", "Off")])).sign('\u{f337}').words("ticked").hint("Each mod's lowest and highest roll").when(tooltip),
             Row::pick("tight", "Line Spacing", p("wokeTightLines"), false, Rc::new(|_| vec![(false.into(), "Normal".into()), (true.into(), "Compact".into())])).sign('\u{f7a4}').words("tight lines compact lines").hint("Fits long items on the screen with less scrolling.").when(tooltip),
             Row::switch("mod-tiers", "Mod Tiers", p("wokeTiersShown"), false).sign('\u{f012}').words("show mod tiers").hint("P1, S2 beside each mod\nOff: only while you hold [[Alt]]").when(tooltip),
+            Row::switch("bonded", "Bonded Modifiers", p("wokeBondedShown"), false).sign('\u{f0c1}').words("show bonded mods runes idols shaman").hint("Shown in item tooltips\nOff: only while you hold [[Alt]]").when(move |_| poe2),
             Row::switch("roll-percent", "Roll Quality", p("wokeRollPercent"), true).art(coin("divine"), None).words("roll percentage").hint("How good the DPS and defence rolls are\n100%: perfect roll").when(tooltip),
             Row::switch("runes-added", "Rune Preview", p("wokeRunesAdded"), true).sign('\u{f3a5}').words("what runes would add").hint("A button beside DPS and defences: what they would be with iron runes in the item's sockets.").when(move |see| poe2 && tooltip(see)),
         ]).sign('\u{f06e}')

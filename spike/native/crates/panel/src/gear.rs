@@ -117,6 +117,7 @@ impl Panel {
         // Those that are switched on, each by its symbol.
         let mut shown: Vec<(Sign, bool)> = vec![(Sign::Of('\u{f007}'), p.seller != Seller::No)];
         if tooltip { shown.push((Sign::Of('\u{f012}'), p.tiers_always)); shown.push((Sign::Art(picture(&coin_art("Divine"), 17.)), p.roll_percent)); if poe2 { shown.push((orb("Iron Rune", '\u{f005}'), p.runes_added)) } }
+        if poe2 { shown.push((Sign::Of('\u{f0c1}'), p.bonded_always)) }
         shown.push((Sign::Of('\u{f015}'), p.travel_shuts));
         let all = shown.len();
         let shown: Vec<_> = shown.into_iter().filter(|s| s.1).map(|s| s.0.drawn()).collect();
@@ -145,6 +146,7 @@ impl Panel {
                     rows.push(self.gear_turn("roll-percent", Sign::Art(picture(&coin_art("Divine"), 17.)), "Roll Quality", "How good the DPS and defence rolls are\n100%: perfect roll", p.roll_percent, Pick::RollPercent(!p.roll_percent), cx));
                     if poe2 { rows.push(setting("runes-added", orb("Iron Rune", '\u{f005}'), "Rune Preview", "A button beside DPS and defences: what they would be with iron runes in the sockets", switch("runes-added", p.runes_added).debug_selector(|| "runes-added".into())).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.show_or_not(super::runes_in::Shown::Runes, !p.runes_added, cx)))) }
                 }
+                if poe2 { rows.push(self.gear_turn("show-bonded", Sign::Of('\u{f0c1}'), "Bonded Modifiers", "Shown in item tooltips\nOff: only while you hold [[Alt]]", p.bonded_always, Pick::BondedAlways(!p.bonded_always), cx)) }
                 rows.push(self.gear_turn("travel-shuts", Sign::Of('\u{f015}'), "Close on Travel", "Closes the price check when you travel to a hideout", p.travel_shuts, Pick::TravelShuts(!p.travel_shuts), cx));
                 rows
             }, cx))

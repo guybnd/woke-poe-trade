@@ -369,7 +369,7 @@ pub(crate) fn view(data: &GameData, mut s: Says, window: &mut Window, cx: &mut A
         Part::Slots(rows) => Block::Slots(Rows::read(data, rows, &look, window)),
     })).map(|b| if on.take() { Block::On(Box::new(b)) } else { b }).chain(s.list.map(|l| Block::List(list::Lines::read(l, &look, MAX, window)))).collect();
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let mut tip = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
+    let mut tip = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, bonded_w: 0., max: MAX, live: false };
     tip.sell(s.price);
     cx.new(|_| tip).into()
 }
