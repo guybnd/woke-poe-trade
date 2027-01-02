@@ -102,7 +102,7 @@ pub fn poe2(uniques: &[u8]) -> Result<Vec<Arc<Boss>>, serde_json::Error> {
             id: f.id.clone(), name: f.name.clone(), tier: Tier::Pinnacle,
             entry: f.entry.iter().flatten().map(|e| Entry { name: e.name.clone(), qty: e.qty }).collect(), entry_unknown: f.entry.is_none(), arena_unknown: f.areas.is_empty(),
             run_seconds: f.run_seconds,
-            drops: f.all_drops().map(|(n, c)| Drop { chance: c.share(), qty: Some(c.qty()), ..Drop::new(n) }).chain(others.into_iter().map(Drop::new)).collect(),
+            drops: f.all_drops().map(|(n, c)| Drop { chance: c.share(), qty: Some(c.qty()), ..Drop::new(n) }).chain(others.into_iter().map(Drop::new)).map(|d| Drop { variable: is_variable(&d.name, true), ..d }).collect(),
             source: Some(Source { label, url: f.url(), kills: None, note: f.note.clone() }),
             estimates: HashMap::new(), estimate_source: None, fight: Some(f),
         })

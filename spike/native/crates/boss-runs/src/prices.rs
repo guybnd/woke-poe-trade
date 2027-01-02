@@ -9,7 +9,7 @@ use woke_net::prices::trust::THIN_GAPS;
 
 /// From the trade site's listings.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Quote { pub chaos: f64, pub listings: f64 }
+pub struct Quote { pub chaos: f64, pub listings: f64, /** When it was looked up. */ pub at: f64 }
 
 /// The versions poe.ninja has of one item, in chaos.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,13 +52,13 @@ fn spread<'a>(rows: impl Iterator<Item = &'a Item>, skip_thin: bool) -> Option<S
     Some(Spread { min: all[0], median, max: *all.last()?, count: all.len() })
 }
 /// PoE 1's rows as the Ctrl + Space search has them: nothing is kept twice for its answers.
-pub(crate) struct Searched<'a>(pub &'a woke_search_rows::Prices);
+pub(crate) struct Searched<'a>(pub &'a woke_search_rows::Prices, /** What unidentified copies sell for, by name. */ pub HashMap<&'static str, f64>);
 impl Prices for Searched<'_> {
     fn price(&self, name: &str, variant: Option<&str>) -> Option<f64> { pick(|| self.0.rows(name), name, variant).map(|r| r.chaos) }
     fn thin(&self, name: &str, variant: Option<&str>) -> Option<u32> { pick(|| self.0.rows(name), name, variant).filter(|r| is_thin(r)).map(|r| r.gaps) }
     fn variants(&self, name: &str, skip_thin: bool) -> Option<Spread> { spread(self.0.rows(name), skip_thin) }
     fn all_thin(&self, name: &str) -> bool { self.0.rows(name).next().is_some() && self.0.rows(name).all(is_thin) }
-    fn quote(&self, _: &str) -> Option<Quote> { None }
+    fn quote(&self, name: &str) -> Option<Quote> { self.1.get(name).map(|&chaos| Quote { chaos, listings: 0., at: 0. }) }
 }
 
 fn cheapest<'a>(rows: impl Iterator<Item = &'a Item>) -> Option<&'a Item> { rows.reduce(|m, r| if r.chaos < m.chaos { r } else { m }) }
@@ -104,12 +104,16 @@ impl Prices for Poe1 {
 }
 
 /// PoE 2: one price a name.
-pub struct Poe2(pub Arc<PriceBook>);
+pub struct Poe2 { pub book: Arc<PriceBook>, quotes: Quotes }
+impl Poe2 {
+    pub fn new(book: Arc<PriceBook>) -> Poe2 { Poe2 { book, quotes: Box::new(|_| None) } }
+    /// The trade site's prices, by name.
+    pub fn quoted(mut self, quotes: impl Fn(&str) -> Option<Quote> + Send + Sync + 'static) -> Poe2 { self.quotes = Box::new(quotes); self }
+}
 impl Prices for Poe2 {
-    fn price(&self, name: &str, _: Option<&str>) -> Option<f64> { woke_net::boss2::price(&self.0, name) }
+    fn price(&self, name: &str, _: Option<&str>) -> Option<f64> { woke_net::boss2::price(&self.book, name) }
     fn thin(&self, _: &str, _: Option<&str>) -> Option<u32> { None }
     fn variants(&self, name: &str, _: bool) -> Option<Spread> { self.price(name, None).map(|p| Spread { min: p, median: p, max: p, count: 1 }) }
     fn all_thin(&self, _: &str) -> bool { false }
-    /// The trade site isn't asked for these in PoE 2.
-    fn quote(&self, _: &str) -> Option<Quote> { None }
+    fn quote(&self, name: &str) -> Option<Quote> { (self.quotes)(name) }
 }

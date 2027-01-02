@@ -300,7 +300,7 @@ fn main() {
                     w.resize(size(px(shot.size.0), px(shot.size.1)));
                     let stage = view.downcast::<Bare>().unwrap();
                     if shot.card {
-                        let about = About { item, data: kit.data.clone(), market: market.clone(), league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default() };
+                        let about = About { item, data: kit.data.clone(), market: market.clone(), league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default(), unid: None };
                         // The sample's prices, moved to end at the item's own.
                         let book = market.prices.book();
                         let own = move |q: Value| {
@@ -325,7 +325,7 @@ fn main() {
                         return None;
                     }
                     let beside = shot.name.contains("side-step").then(|| {
-                        let about = About { item: item.clone(), data: kit.data.clone(), market: market.clone(), league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default() };
+                        let about = About { item: item.clone(), data: kit.data.clone(), market: market.clone(), league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default(), unid: None };
                         std::fs::write(kept.join("side-folds.json"), json!({ "tier": shot.name.ends_with("open") }).to_string()).unwrap();
                         cx.new(|cx| Side::new(about, Arc::new(Folds::open(&kept)), false, cx))
                     });

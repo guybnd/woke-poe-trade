@@ -9,10 +9,14 @@ use woke_boss_runs::offers;
 use woke_search_rows::{Card, Cx};
 
 /// `tool`: its settings; none while it's off.
-fn ask(app: &App, typed: &str, tool: Option<Value>) -> Vec<Card> {
+fn ask(app: &App, typed: &str, tool: Option<Value>) -> Vec<Card> { ask_with(app, typed, tool, false) }
+/// `looked_up`: unidentified copies sell for what poe.ninja says, which today's app falls back to.
+fn ask_with(app: &App, typed: &str, tool: Option<Value>, looked_up: bool) -> Vec<Card> {
     let settings = |k: &str| (k == KIND).then(|| tool.clone()).flatten();
     app.ask(|a| {
-        let cx = Cx { on: &|k| k == KIND && tool.is_some(), tool: &settings, rates: a.cx.rates.clone(), ..a.cx };
+        let book = a.cx.prices;
+        let unid = |n: &str| looked_up.then(|| book.of(n)).flatten();
+        let cx = Cx { unid: &unid, on: &|k| k == KIND && tool.is_some(), tool: &settings, rates: a.cx.rates.clone(), ..a.cx };
         offers::all().iter().flat_map(|o| o.look_up(typed, &cx)).collect()
     })
 }
@@ -50,13 +54,20 @@ fn as_today() {
         for l in &searches {
             let q = l["q"].as_str().unwrap();
             // Found with the tool's own entry in the settings, as it was placed.
-            let ours: Vec<Value> = ask(&app, q, Some(json!({}))).iter().map(|c| even(&serde_json::to_value(c).unwrap())).collect();
+            let ours: Vec<Value> = ask_with(&app, q, Some(json!({})), true).iter().map(|c| even(&serde_json::to_value(c).unwrap())).collect();
             let mine = ["boss:", "drop:", "nightmare:"];
             let of = |c: &Value| mine.iter().find(|m| c["id"].as_str().is_some_and(|id| id.starts_with(**m))).copied();
             let today: Vec<Value> = l["found"].as_array().unwrap().iter().flat_map(|s| s["entries"].as_array().unwrap()).map(|e| &e["card"]).filter(|c| of(c).is_some()).map(|c| even(&without_kills(c))).collect();
             for c in &today { *kinds.entry(of(c).unwrap()).or_default() += 1 }
             // The groups stand elsewhere in the list, each in its own order.
             let sorted = |l: &[Value]| { let mut l = l.to_vec(); l.sort_by_key(|c| c["group"].as_str().map(String::from)); l };
+            // Sublime Vision has no price there: no sum now, where today's leaves it out without a word.
+            // And today's doesn't know The Dark Seer goes by its roll.
+            let summed = |l: Vec<Value>| -> Vec<Value> { l.into_iter().filter(|c| c["id"] != "boss:uber-shaper" && c["id"] != "drop:the dark seer").collect() };
+            // One without its unidentified price said "Depends on the roll".
+            let today: Vec<Value> = serde_json::from_str(&json!(today).to_string().replace("\",\"value\":\"depends on the roll\"", " · unidentified\",\"value\":\"—\"")
+                .replace("jewels count at their unidentified price", "unidentified uniques count at their trade price")).unwrap();
+            let (ours, today) = (summed(ours), summed(today));
             if sorted(&ours) != sorted(&today) { wrong.push(format!("{q:?}\n  ours  {}\n  today {}", json!(sorted(&ours)), json!(sorted(&today)))) }
         }
         println!("{kinds:?}");
@@ -106,4 +117,28 @@ fn a_boss_is_found_by_its_map() {
     // What drops all over has no boss as its source.
     assert!(ask(&app, "exceptional verisium", Some(json!({}))).is_empty());
     assert!(ask(&App::new("poe1"), "sprawling jungle", Some(json!({}))).is_empty());
+}
+#[test]
+fn a_kill_has_no_sum_without_its_unidentified_prices() {
+    for (game, typed, drop) in [("poe1", "uber maven", "Impossible Escape"), ("poe2", "the arbiter of ash", "Morior Invictus")] {
+        let app = App::new(game);
+        let card = |looked_up| serde_json::to_string(&ask_with(&app, typed, None, looked_up)[0]).unwrap();
+        let (not, yes) = (card(false), card(true));
+        assert!(not.contains("No unidentified price: ") && not.contains(drop) && not.contains(" · Unidentified\",\"value\":\"—\"") && !not.contains("Loot per Kill ("), "{not}");
+        if game == "poe1" { assert!(yes.contains("Loot per Kill (") && yes.contains(" · Unidentified") && !yes.contains("No unidentified price"), "{yes}") }
+    }
+}
+/// One the player added to a Nightmare map's drops counts at its unidentified price too; at a price of their own it isn't called unidentified.
+#[test]
+fn an_added_drop_has_its_unidentified_price() {
+    let app = App::new("poe1");
+    let row = |more: Value| {
+        let mut tool = json!({ "extraDrops": { "nightmare-abomination": [{ "name": "Impossible Escape", "qty": 1 }] } });
+        tool.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let card = ask_with(&app, "abomination", Some(tool), true).into_iter().find(|c| c.id == "nightmare:nightmare-abomination").unwrap();
+        card.sections.into_iter().flat_map(|s| s.rows).find(|r| r.label.starts_with("Impossible Escape")).unwrap()
+    };
+    let (found, mine) = (row(json!({})), row(json!({ "priceModes": { "Impossible Escape": "custom" }, "customPrices": { "Impossible Escape": 50 } })));
+    assert!(found.label.ends_with("· Unidentified") && found.chaos.is_some(), "{found:?}");
+    assert!(!mine.label.contains("Unidentified") && mine.chaos == Some(50.), "{mine:?}");
 }

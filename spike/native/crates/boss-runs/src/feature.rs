@@ -7,7 +7,7 @@ use crate::prefs::{self, Edit, Got, Kill, Prefs, Shown, Sort};
 use crate::prices::{NoPrices, Poe1, Poe2, Prices, Quote, Spread};
 use crate::table::{self, Boss, Tier};
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use woke_feature::facts::Facts;
 use woke_feature::zone::{Kind, Zone};
@@ -26,10 +26,14 @@ pub trait Outside: Send + Sync + 'static {
     fn uniques(&self) -> Option<Vec<u8>>;
     /// The trade site's price of a name, if it was looked up lately.
     fn quote(&self, played: &Played, name: &str) -> Option<Quote>;
+    /// When it was looked up with too few listed for a price, if that was lately.
+    fn too_few(&self, played: &Played, name: &str) -> Option<f64>;
     /// It's in line to be looked up.
     fn is_asked(&self, name: &str) -> bool;
     /// Looks these up, one at a time; `Do::Quoted` says when there's one more.
     fn look_up(&self, played: &Played, names: &[String]);
+    /// Looks one up, before all others.
+    fn check(&self, played: &Played, name: &str);
     /// Its window was put away: nothing more is looked up for it.
     fn stop(&self);
     /// The trade site's page of its unidentified copies.
@@ -67,6 +71,8 @@ pub struct State {
     pub to_look_up: Arc<Vec<String>>,
     /// Being looked up.
     pub asked: Arc<HashSet<String>>,
+    /// Looked up, with too few listed for a price, and when.
+    pub too_few: Arc<HashMap<String, f64>>,
     pub shop: Option<Shop>,
     /// The bosses of PoE 2 couldn't be read.
     pub no_table: bool,
@@ -79,6 +85,10 @@ pub struct State {
     pub opened: u32,
     /// It works for a window. Not after a fault: the window says so again.
     pub looked_at: bool,
+}
+impl State {
+    /// Without a divine's price, and an exalt's in PoE 2, most asks would be left out of a price.
+    pub fn can_check(&self) -> bool { self.rates.divine.is_some() && (!self.poe2 || self.rates.exalt.is_some()) }
 }
 pub enum Do {
     /// Its window came into sight, or went.
@@ -94,6 +104,8 @@ pub enum Do {
     LogHere,
     /// What the open boss drops; or every unidentified one the list leaves out.
     LookUp { all: bool },
+    /// One of them, from its row.
+    Check(String),
     /// The trade site's prices changed.
     Quoted,
     /// The trade site's page of unidentified copies, in the browser.
@@ -135,10 +147,9 @@ impl BossRuns {
         let book = cx.prices();
         if book.is_empty() { return None }
         if let Some((of, shop)) = &self.book && Arc::ptr_eq(of, book) { return Some(shop.clone()) }
-        let shop = if book.poe2 { Shop::Two(Arc::new(Poe2(book.clone()))) } else {
-            let (out, played) = (self.out.clone(), cx.played().clone());
-            Shop::One(Arc::new(Poe1::new(book).quoted(move |n| out.quote(&played, n))))
-        };
+        let (out, played) = (self.out.clone(), cx.played().clone());
+        let quotes = move |n: &str| out.quote(&played, n);
+        let shop = if book.poe2 { Shop::Two(Arc::new(Poe2::new(book.clone()).quoted(quotes))) } else { Shop::One(Arc::new(Poe1::new(book).quoted(quotes))) };
         self.book = Some((book.clone(), shop.clone()));
         Some(shop)
     }
@@ -167,9 +178,11 @@ impl BossRuns {
             self.now.open = bosses.iter().position(|w| w.worth.boss.id == prefs.selected).unwrap_or(0);
             if let Some(w) = bosses.get(self.now.open) {
                 self.now.kill_values = Arc::new(kill_values(&w.worth.boss.id, poe2, &prefs, px));
-                if !poe2 && shop.is_some() { self.now.to_look_up = Arc::new(to_look_up(&w.worth.boss, poe2, &prefs, px)) }
+                if shop.is_some() { self.now.to_look_up = Arc::new(to_look_up(&w.worth.boss, poe2, &prefs, px)) }
             }
             self.now.asked = Arc::new(bosses.iter().flat_map(|w| &w.worth.drops).filter(|d| self.out.is_asked(&d.name)).map(|d| d.name.clone()).collect());
+            let open = bosses.get(self.now.open).into_iter().flat_map(|w| &w.worth.drops).filter(|d| d.price.chaos.is_none());
+            self.now.too_few = Arc::new(open.filter_map(|d| Some((d.name.clone(), self.out.too_few(cx.played(), &d.name)?))).collect());
             self.now.bosses = bosses;
         }
         self.now.shop = shop;
@@ -226,7 +239,7 @@ impl Feature for BossRuns {
             }
             Do::LookUp { all } => {
                 // Without a divine's price, what is asked in divines can't be told.
-                if self.now.poe2 || self.now.shop.is_none() || self.now.rates.divine.is_none() { return }
+                if self.now.shop.is_none() || !self.now.can_check() { return }
                 let names: Vec<String> = if all {
                     let mut had = HashSet::new();
                     self.now.bosses.iter().flat_map(|w| &w.worth.varies).filter(|n| had.insert(*n)).cloned().collect()
@@ -237,6 +250,11 @@ impl Feature for BossRuns {
                     if !me.up { me.out.stop() }
                     me.work(cx);
                 });
+            }
+            Do::Check(name) => {
+                if self.now.shop.is_none() || !self.now.can_check() { return }
+                let (out, played) = (self.out.clone(), cx.played().clone());
+                cx.later(Lane::Aside, move || out.check(&played, &name), |(), me, cx| me.work(cx));
             }
             Do::UnidPage(name) => {
                 let (out, played) = (self.out.clone(), cx.played().clone());

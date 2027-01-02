@@ -13,6 +13,7 @@ use crate::js;
 use crate::prices::book::{PriceBook, Query, Row as PriceRow, is_runic_base};
 use crate::prices::lookup::{ns_name, query_for};
 use crate::prices::trust::{Category, category_of_ns, held_price};
+use crate::prices::unid::Kept;
 use crate::prices::units::{CurrencyValue, Rates, display_rounding};
 use crate::prices::variable::is_variable;
 use serde_json::json;
@@ -39,6 +40,8 @@ pub struct Ask<'a> {
     pub bases: &'a [&'static str],
     /// The check itself has a Nightmare Map's vaults, under Worth running.
     pub has_vaults: bool,
+    /// What a unique sells for unidentified.
+    pub unid: &'a dyn Fn(&str) -> Kept,
 }
 
 /// A second name under a row's: the keystone an Abyss jewel gives.
@@ -55,6 +58,8 @@ pub struct Row {
     pub key: String,
     pub info: Arc<BaseType>,
     pub price: Option<CurrencyValue>,
+    /// It falls unidentified and its roll sets its worth: `price` is such a copy's.
+    pub unid: Option<Kept>,
     /// The checked item.
     pub own: bool,
     /// A click checks it.
@@ -143,7 +148,8 @@ pub const KEPT_FOLDS: [&str; 5] = ["versions", "foulborn", "vestigial", "vestigi
 
 /// "3.5", "1 / 12", "2–5", as today's side list writes a price.
 pub fn price_text(p: &CurrencyValue) -> String {
-    let one = |v| display_rounding(v, true);
+    // "0.9", not "1 / 1.1".
+    let one = |v: f64| display_rounding(v, v.abs() < 0.5);
     if p.min == p.max { one(p.min) } else { format!("{}–{}", one(p.min), one(p.max)) }
 }
 fn with_unit(p: &CurrencyValue) -> String {
@@ -161,9 +167,22 @@ fn head_and_own<T>(all: &[T], n: usize, own: impl Fn(&T) -> bool) -> Vec<&T> {
     }
 }
 
+/// A unique's versions have one unidentified price, so one row.
+fn one_each(rows: &mut Vec<Row>) {
+    let mut had = HashSet::new();
+    rows.retain(|r| r.unid.is_none() || had.insert(r.info.ref_name.clone()));
+}
+
 impl Section {
     fn new(key: impl Into<String>, title: impl Into<String>, rows: Vec<Row>) -> Section {
         Section { key: key.into(), title: title.into(), rows, ..Section::default() }
+    }
+    /// Uniques that fall unidentified, those in sight first. What else drops stands behind "N more" and waits for it.
+    pub fn rolled(&self, all: bool) -> Vec<&str> {
+        let cut = if all { self.rows.len() } else { self.rows.iter().position(|r| r.lead.as_deref() == Some(ALSO)).unwrap_or(self.rows.len()) };
+        let mut names = vec![];
+        for r in self.shown_rows(all).into_iter().chain(&self.rows[..cut]).filter(|r| r.unid.is_some()) { if !names.contains(&r.info.ref_name.as_str()) { names.push(&r.info.ref_name) } }
+        names
     }
     /// The rows before "N more". `all`: the player asked for the rest.
     pub fn shown_rows(&self, all: bool) -> Vec<&Row> {
@@ -244,7 +263,14 @@ impl Ask<'_> {
             *p = CurrencyValue { min: p.min * e, max: p.max * e, currency: "chaos" };
         }
         let clickable = can_make(&info, self.data.is_poe2());
-        Row { key, info, price, own, clickable, white: false, qty: None, lead: None, gives: None, tag: None, plain_tag: false, tag_tip: None, from: None, sub: None, lines: vec![] }
+        Row { key, info, price, unid: None, own, clickable, white: false, qty: None, lead: None, gives: None, tag: None, plain_tag: false, tag_tip: None, from: None, sub: None, lines: vec![] }
+    }
+
+    /// One that fell: a unique whose roll sets its worth has only its unidentified price.
+    fn fallen(&self, row: Row) -> Row {
+        if row.info.namespace != Namespace::Unique || !is_variable(&row.info.ref_name, self.data.is_poe2()) { return row }
+        let kept = (self.unid)(&row.info.ref_name);
+        Row { price: self.auto(kept.chaos()), unid: Some(kept), ..row }
     }
 
     /// The price of a named item: a unique's on its own base, else its cheapest
@@ -323,7 +349,8 @@ impl Ask<'_> {
             let related = g.query.iter().map(|q| row(q, q == id)).collect::<Result<Vec<_>, String>>()?;
             // A recipe group's items are what it makes, which the recipe shows.
             let recipe = self.tips.recipes.used.contains(&at);
-            let mut items = real_drops(g).filter(|_| !recipe).map(|q| row(q, false)).collect::<Result<Vec<_>, String>>()?;
+            let mut items = real_drops(g).filter(|_| !recipe).map(|q| row(q, false).map(|r| self.fallen(r))).collect::<Result<Vec<_>, String>>()?;
+            one_each(&mut items);
             self.priciest(&mut items);
             Ok((related, items, g))
         };
@@ -563,8 +590,9 @@ impl Ask<'_> {
             let row = |q: &String, kind: &str| Some(self.row(self.by_id(q)?, self.price_of_id(q), false, format!("{kind}:{q}")));
             let mut rows: Vec<Row> = g.query.iter().filter_map(|q| row(q, "from")).collect();
             if rows.is_empty() || rows.iter().any(|r| r.info.name == *name) { return None }
-            let mut also: Vec<Row> = real_drops(g).filter(|q| *q != id).filter_map(|q| row(q, "also"))
+            let mut also: Vec<Row> = real_drops(g).filter(|q| *q != id).filter_map(|q| row(q, "also")).map(|r| self.fallen(r))
                 .filter(|r| r.info.name != *name && !in_recipes.contains(&r.info.name)).collect();
+            one_each(&mut also);
             self.priciest(&mut also);
             if let Some(first) = also.first_mut() { first.lead = Some(ALSO.into()) }
             rows.extend(also);
@@ -589,7 +617,7 @@ impl Ask<'_> {
             let mine = own.ref_name == *n;
             let info = if mine { own.clone() } else { self.first(Namespace::Unique, n)? };
             let chaos = self.chaos_of(&info);
-            Some(self.row(info, chaos, mine, format!("boss:{n}")))
+            Some(self.fallen(self.row(info, chaos, mine, format!("boss:{n}"))))
         }).collect();
         self.priciest(&mut rows);
         // A long one folds like a family, the checked unique kept.
@@ -614,7 +642,7 @@ impl Ask<'_> {
             let is_gem = f.gems.contains_key(n);
             let info = if is_gem { self.first(Namespace::Gem, n) } else { self.first(Namespace::Unique, n).or_else(|| self.first(Namespace::Item, n)) }?;
             let own = info.namespace == self.item.info.namespace && info.ref_name == self.item.info.ref_name;
-            Some(Row { tag: Some(chance.text(f.about)), plain_tag: true, tag_tip: Some(f.drop_basis(n)), from: is_gem.then_some(Origin::Boss(f, chance)), ..self.row(info, boss2::price(self.book, n), own, format!("drop:{n}")) })
+            Some(Row { tag: Some(chance.text(f.about)), plain_tag: true, tag_tip: Some(f.drop_basis(n)), from: is_gem.then_some(Origin::Boss(f, chance)), ..self.fallen(self.row(info, boss2::price(self.book, n), own, format!("drop:{n}"))) })
         }).collect();
         self.priciest(&mut rows);
         Section::new(format!("boss2:{}", f.id), format!("Drops from {}", f.name), rows)
@@ -627,8 +655,11 @@ impl Ask<'_> {
         let cost = entry.iter().try_fold(0., |sum, e| Some(sum + boss2::price(self.book, &e.name)? * e.qty));
         let label = match entry { [e] if e.qty == 1. => None, [e] => Some(format!("{} of it, one fight", js::num(e.qty))), l if l.iter().all(|e| e.name.ends_with(" Fragment")) => Some("One of Each Fragment".into()), _ => Some("One of Each".into()) };
         out.extend(label.zip(cost).map(|(label, c)| Total { label, value: text(c), tip: None }));
-        let loot = f.loot(|n| boss2::price(self.book, n));
-        if loot.chaos > 0. { out.push(Total { label: "Average Loot per Kill".into(), value: text(loot.chaos), tip: Some(boss2::estimate(&f.basis(), &loot.uncounted, &loot.unpriced)) }) }
+        let loot = f.loot(|n| boss2::drop_price(self.book, n, |n| (self.unid)(n).chaos()));
+        // Without the dearest of them a sum would say far too little.
+        let rolled: Vec<Kept> = f.all_drops().filter(|(n, c)| c.share().is_some() && is_variable(n, true)).map(|(n, _)| (self.unid)(n)).collect();
+        let value = if rolled.contains(&Kept::Asked) { "…".into() } else if rolled.contains(&Kept::Unknown) { "?".into() } else { text(loot.chaos) };
+        if loot.chaos > 0. || value == "…" || value == "?" { out.push(Total { label: "Average Loot per Kill".into(), value, tip: Some(boss2::estimate(&f.basis(), !rolled.is_empty(), &loot.uncounted, &loot.unpriced)) }) }
         out
     }
 
@@ -915,16 +946,17 @@ mod tests {
         data: GameData,
         tips: Tips,
         book: PriceBook,
+        unid: Vec<(&'static str, Kept)>,
     }
     fn shop(game: Game, rows: &[(&str, &str, Option<&str>, f64)]) -> Shop {
         let public = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
         let data = GameData::load(&public, game).unwrap();
-        Shop { tips: Tips::load(&public, &data), book: book(game == Game::Poe2, rows), data }
+        Shop { tips: Tips::load(&public, &data), book: book(game == Game::Poe2, rows), unid: vec![], data }
     }
     impl Shop {
         fn list(&self, item: &ParsedItem) -> List {
             let rates = self.book.rates(PriceUnit::Exalt);
-            Ask { data: &self.data, item, book: &self.book, rates, tips: &self.tips, no_full_stack: false, bases: &[], has_vaults: true }.list()
+            Ask { data: &self.data, item, book: &self.book, rates, tips: &self.tips, no_full_stack: false, bases: &[], has_vaults: true, unid: &|n| self.unid.iter().find(|u| u.0 == n).map_or(Kept::Unknown, |u| u.1) }.list()
         }
         fn item(&self, ns: Namespace, name: &str) -> ParsedItem {
             let info = self.data.items_by_ref(ns, name).unwrap().remove(0);
@@ -984,14 +1016,23 @@ mod tests {
 
     #[test]
     fn a_crisis_fragment_shows_what_its_boss_drops_and_a_lineage_gem_where_it_falls() {
-        let s = shop(Game::Poe2, &[("Currency", "Divine Orb", None, 200.0), ("Currency", "Exalted Orb", None, 2.0), ("Currency", "Ancient Crisis Fragment", None, 40.0), ("Currency", "Faded Crisis Fragment", None, 20.0), ("Currency", "Weathered Crisis Fragment", None, 30.0),
-            ("UniqueArmours", "Morior Invictus", Some("Grand Regalia"), 100.0), ("LineageSupportGems", "Arbiter's Ignition", None, 1000.0), ("LineageSupportGems", "Rakiata's Flow", None, 400.0), ("LineageSupportGems", "Kaom's Madness", None, 10.0)]);
+        let mut s = shop(Game::Poe2, &[("Currency", "Divine Orb", None, 200.0), ("Currency", "Exalted Orb", None, 2.0), ("Currency", "Ancient Crisis Fragment", None, 40.0), ("Currency", "Faded Crisis Fragment", None, 20.0), ("Currency", "Weathered Crisis Fragment", None, 30.0),
+            ("UniqueArmours", "Morior Invictus", Some("Grand Regalia"), 30.0), ("UniqueJewels", "Prism of Belief", Some("Diamond"), 0.1), ("LineageSupportGems", "Arbiter's Ignition", None, 1000.0), ("LineageSupportGems", "Rakiata's Flow", None, 400.0), ("LineageSupportGems", "Kaom's Madness", None, 10.0)]);
+        // poe.ninja's price of a rolled one is no drop's: nothing is said until unidentified copies were looked up.
+        let l = s.list(&s.item(Namespace::Item, "Weathered Crisis Fragment"));
+        let d = section(&l, "Drops from The Arbiter of Ash");
+        assert_eq!(d.rows.iter().filter(|r| r.unid.is_some()).map(|r| (r.info.ref_name.as_str(), r.price)).collect::<Vec<_>>(), [("Morior Invictus", None), ("Prism of Belief", None)]);
+        assert_eq!(d.totals[1].value, "?");
+        s.unid = vec![("Morior Invictus", Kept::Sells { chaos: 100., listings: 1846., at: 1. }), ("Prism of Belief", Kept::Asked)];
+        assert_eq!(section(&s.list(&s.item(Namespace::Item, "Weathered Crisis Fragment")), "Drops from The Arbiter of Ash").totals[1].value, "…");
+        // One with too few listed is left out, and named.
+        s.unid[1].1 = Kept::TooFew { at: 1. };
         let l = s.list(&s.item(Namespace::Item, "Weathered Crisis Fragment"));
         let d = section(&l, "Drops from The Arbiter of Ash");
         assert_eq!(d.rows.iter().take(2).map(|r| (r.info.ref_name.as_str(), r.tag.as_deref())).collect::<Vec<_>>(), [("Arbiter's Ignition", Some("6%")), ("Morior Invictus", Some("41%"))]);
         // 41% of 100 and 6% of 1,000.
         assert_eq!(d.totals.iter().map(|t| (t.label.as_str(), t.value.as_str())).collect::<Vec<_>>(), [("One of Each Fragment", "45 ex"), ("Average Loot per Kill", "51 ex")]);
-        assert!(d.totals[1].tip.as_ref().unwrap().contains("Left out, no price"));
+        assert!(d.totals[1].tip.as_ref().unwrap().contains("Prism of Belief"));
         assert!(titles(&l).contains(&"Crisis fragments"));
 
         let l = s.list(&s.item(Namespace::Gem, "Kaom's Madness"));

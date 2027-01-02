@@ -33,7 +33,9 @@ fn repo() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..")
 struct Trade { asked: Mutex<HashSet<String>>, found: Mutex<HashSet<String>> }
 impl Outside for Trade {
     fn uniques(&self) -> Option<Vec<u8>> { std::fs::read(repo().join("renderer/public/data/poe2/uniques.json")).ok() }
-    fn quote(&self, _: &Played, name: &str) -> Option<Quote> { self.found.lock().unwrap().contains(name).then_some(Quote { chaos: 2100., listings: 1234. }) }
+    fn quote(&self, _: &Played, name: &str) -> Option<Quote> { self.found.lock().unwrap().contains(name).then_some(Quote { chaos: 2100., listings: 1234., at: now_ms() as f64 }) }
+    fn too_few(&self, _: &Played, _: &str) -> Option<f64> { None }
+    fn check(&self, _: &Played, name: &str) { self.asked.lock().unwrap().insert(name.into()); }
     fn is_asked(&self, name: &str) -> bool { self.asked.lock().unwrap().contains(name) }
     fn look_up(&self, _: &Played, names: &[String]) { *self.asked.lock().unwrap() = names.iter().cloned().collect() }
     fn stop(&self) {}
@@ -340,7 +342,7 @@ fn steps(p: &mut Play) {
         loop {
             p.r.settle();
             let row = p.r.at("drop-Impossible Escape");
-            if !p.r.all("varies").into_iter().chain(p.r.all("…")).any(|b| row.contains(&b.center())) { break }
+            if !p.r.all("Check").into_iter().chain(p.r.all("Checking")).any(|b| row.contains(&b.center())) { break }
             assert!(Instant::now() < end, "the trade price never came");
         }
         p.r.shot("found");

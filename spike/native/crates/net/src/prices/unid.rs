@@ -9,6 +9,7 @@ use super::variable::{POE1, is_variable, version};
 use super::worth::Worth;
 use crate::client::{Client, ClientOptions, Search, trade_link};
 use crate::job::{Job, lock};
+use crate::trade::allowance::BAD_SHARE;
 use crate::trade::listing::Listing;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -107,20 +108,23 @@ const UNIDENTIFIED: Wares = Wares {
     },
 };
 
+/// Ten listings each.
+const MOST_READS: usize = 3;
 /// Looks one name up.
 fn look_up(client: &Client, wares: Wares, data: Arc<GameData>, league: String, name: String, worth: Worth) -> Job<Quote> {
     client.job(move |c, cancel| {
         let Some((body, min)) = (wares.search)(&data, &name) else { return Ok(Quote { chaos: None, listings: 0.0, ts: c.clock.wall() }) };
         let found = c.search(&Search { body, league, ..Default::default() }, cancel, None)?;
-        let ids = &found.result[..found.result.len().min(10)];
-        let (chaos, listings) = if ids.is_empty() {
-            (None, 0.0)
-        } else {
-            let listings = c.fetch(&found.id, ids, false, cancel, || {})?;
+        let (mut read, mut chaos) = (vec![], None);
+        // The cheapest are often bait in odd orbs, which have no say: then those after them are read too.
+        for ids in found.result.chunks(10).take(MOST_READS) {
+            read.extend(c.fetch(&found.id, ids, false, cancel, || {})?);
             // Tried again later, rather than kept without the asks in exalts.
-            if data.is_poe2() && worth.rates.exalt.is_none() && listings.iter().any(|l| l.price_currency == "exalted") { return Err("No exalt rate yet".into()) }
-            (quote(&listings, &worth, min), found.total)
-        };
+            if data.is_poe2() && worth.rates.exalt.is_none() && read.iter().any(|l| l.price_currency == "exalted") { return Err("No exalt rate yet".into()) }
+            chaos = quote(&read, &worth, min);
+            if chaos.is_some() { break }
+        }
+        let listings = if read.is_empty() { 0.0 } else { found.total };
         Ok(Quote { chaos, listings, ts: c.clock.wall() })
     })
 }
@@ -135,6 +139,11 @@ const SHOW_MS: f64 = 7.0 * DAY;
 /// In a league's first week prices move many-fold in days.
 const EARLY_SHOW_MS: f64 = 2.0 * DAY;
 const RETRY_MS: f64 = 5.0 * 60_000.0;
+/// Past this a price is marked old, and where nobody clicks for it it's asked for again by itself.
+const OLD_MS: f64 = 12.0 * HOUR;
+pub fn is_old(at: f64, now: f64) -> bool { now - at >= OLD_MS }
+/// The app's own look-ups in line, at most.
+const MOST_AUTO: usize = 8;
 /// Six searches a minute at most, against the site's limit of 15.
 const GAP_MS: f64 = 10_000.0;
 /// So a penalty doesn't drain the whole queue.
@@ -142,6 +151,13 @@ const FAILED_GAP_MS: f64 = 60_000.0;
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 type Stored = BTreeMap<String, BTreeMap<String, Quote>>;
+
+/// What is known of what a unique sells for unidentified.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Kept { /** Never asked, or too long ago. */ #[default] Unknown, /** In line, with no price yet. */ Asked, /** Looked up, and too few listed for a price. */ TooFew { at: f64 }, Sells { chaos: f64, listings: f64, at: f64 } }
+impl Kept {
+    pub fn chaos(&self) -> Option<f64> { match self { Kept::Sells { chaos, .. } => Some(*chaos), _ => None } }
+}
 
 /// How long a quote taken at `ts` stands in for poe.ninja.
 fn show_ms(ts: f64, league_start: Option<f64>) -> f64 {
@@ -163,6 +179,8 @@ pub struct Quotes {
     queue: Vec<String>,
     /// Asked for one at a time: kept when a panel replaces its own list.
     asked: Vec<String>,
+    /// Asked for by the app, not the player: last in line, and dropped when the trade site's allowance runs low.
+    auto: Vec<String>,
     failed: HashMap<(String, String), f64>,
     league: String,
     worth: Worth,
@@ -197,7 +215,7 @@ impl Quotes {
     }
 
     pub fn is_pending(&self, name: &str) -> bool {
-        self.queue.iter().any(|n| n == name)
+        self.queue.iter().chain(&self.auto).any(|n| n == name)
     }
 
     fn is_due(&self, name: &str, now: f64) -> bool {
@@ -211,6 +229,7 @@ impl Quotes {
         if self.league != league {
             self.queue.clear();
             self.asked.clear();
+            self.auto.clear();
             self.league = league.into();
         }
         self.worth = worth;
@@ -237,6 +256,20 @@ impl Quotes {
         }
     }
 
+    /// Shown without a click: those with no price of the last half day, after all else in line. The newest list goes
+    /// before older ones, whose last names are let go. True when one of them wasn't in line yet.
+    pub fn refill(&mut self, league: &str, worth: Worth, names: &[&str], now: f64) -> bool {
+        self.at(league, worth);
+        let due: Vec<String> = names.iter().filter(|n| self.saved(league, n).is_none_or(|q| is_old(q.ts, now)) && self.is_due(n, now)).map(|n| n.to_string()).collect();
+        let new = due.iter().any(|n| !self.is_pending(n));
+        self.auto.retain(|n| !due.contains(n));
+        self.auto.splice(0..0, due);
+        self.auto.truncate(MOST_AUTO);
+        new
+    }
+    /// Lets go of what the app asked for by itself. True when there was any.
+    pub fn save_searches(&mut self) -> bool { !std::mem::take(&mut self.auto).is_empty() }
+
     /// Drops the panel's list, not the names asked for one at a time.
     pub fn stop(&mut self) {
         let asked = &self.asked;
@@ -244,7 +277,7 @@ impl Quotes {
     }
 
     pub fn next(&mut self, now: f64) -> Next {
-        let Some(name) = self.queue.first().filter(|_| !self.busy) else { return Next::Nothing };
+        let Some(name) = self.queue.first().or(self.auto.first()).filter(|_| !self.busy) else { return Next::Nothing };
         if self.next_at > now {
             return Next::Wait(self.next_at - now);
         }
@@ -268,8 +301,14 @@ impl Quotes {
         if self.league == league {
             self.queue.retain(|n| n != name);
             self.asked.retain(|n| n != name);
+            self.auto.retain(|n| n != name);
         }
     }
+}
+
+/// Most of the trade site's allowance is left, which the player's own searches need.
+fn spare(client: &Client) -> bool {
+    client.allowance().search.is_none_or(|u| u.blocked_for <= 0.0 && u.fullest.is_none_or(|w| w.share() < BAD_SHARE))
 }
 
 struct Shared {
@@ -285,6 +324,10 @@ struct Shared {
 /// played before.
 #[derive(Clone)]
 pub struct Shop { pub data: Arc<GameData>, pub league: String, /** What orbs are worth there. */ pub worth: Worth }
+impl Shop {
+    /// Without a divine's price, and an exalt's in PoE 2, most asks would be left out of a price.
+    pub fn is_ready(&self) -> bool { self.worth.rates.divine.is_some() && (!self.data.is_poe2() || self.worth.rates.exalt.is_some()) }
+}
 
 /// The app's one store of unidentified prices, or of other things only the trade site
 /// prices (`of`): each has a queue of its own. Dropping it stops it.
@@ -328,10 +371,27 @@ impl UnidPrices {
     pub fn is_pending(&self, name: &str) -> bool {
         self.with(|q, _| q.is_pending(name))
     }
+    /// A price that is being asked for again still shows.
+    pub fn kept(&self, league: &str, start: Option<f64>, name: &str) -> Kept {
+        self.with(|q, now| match q.get(league, start, name, now) {
+            Some(Quote { chaos: Some(chaos), listings, ts }) => Kept::Sells { chaos, listings, at: ts },
+            _ if q.league == league && q.is_pending(name) => Kept::Asked,
+            _ => q.too_few(league, start, name, now).map_or(Kept::Unknown, |at| Kept::TooFew { at }),
+        })
+    }
+    /// For a list that just opened. True when one of them got in line.
+    pub fn refill(&self, at: &Shop, names: &[&str]) -> bool {
+        if names.is_empty() || !at.is_ready() || !spare(&self.0.client) || std::env::var_os("WOKE_NO_SEARCH").is_some() { return false }
+        let mut new = false;
+        self.tell(Some(&at.data), |q, now| new = q.refill(&at.league, at.worth.clone(), names, now));
+        new
+    }
     pub fn request(&self, at: &Shop, names: &[&str]) {
+        if !names.is_empty() && !at.is_ready() { return }
         self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth.clone(), names, now));
     }
     pub fn ask(&self, at: &Shop, name: &str) {
+        if !at.is_ready() { return }
         self.tell(Some(&at.data), |q, now| q.ask(&at.league, at.worth.clone(), name, now));
     }
     pub fn stop(&self) {
@@ -351,6 +411,13 @@ fn work(s: &Shared) {
     loop {
         if state.2 {
             return;
+        }
+        // The player's own searches may have used it up since these got in line.
+        if !state.0.auto.is_empty() && !spare(&s.client) && state.0.save_searches() {
+            drop(state);
+            (s.changed)();
+            state = lock(&s.state);
+            continue;
         }
         let next = if state.1.is_some() { state.0.next(s.client.now()) } else { Next::Nothing };
         match (next, state.1.clone()) {

@@ -77,7 +77,7 @@ mod play {
                     "Voices, 2 sockets" => Unid::Sells { chaos: 61_000., listings: 21, at: asked_at() },
                     "Voices, 3 sockets" => Unid::Sells { chaos: 240_000., listings: 9, at: asked_at() },
                     "Voices, 4 sockets" if LATER.load(Relaxed) => Unid::TooFew { at: asked_at() },
-                    "Voices, 4 sockets" => Unid::Asked,
+                    "Voices, 4 sockets" => Unid::Asked { was: None },
                     "Voices" => Unid::Sells { chaos: 92_000., listings: 14, at: asked_at() },
                     _ => Unid::Unknown,
                 }), ran: Some(Arc::new(vec![])), exchange: Reading::Waiting,

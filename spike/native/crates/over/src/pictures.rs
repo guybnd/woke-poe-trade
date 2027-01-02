@@ -57,7 +57,7 @@ fn draw() {
         Shot { name: l[0].into(), size: (screen.w as f32, screen.h as f32), open: Box::new(move |_, cx| {
             let from = Sources {
                 ask: Arc::new(|_, _| None), settings: Rc::new(RefCell::new(Settings::new(Game::Poe2, Book::of(Game::Poe2).default.clone()))),
-                book: Rc::new(move || Some(book.clone())), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new(move |n| icons.get(n).map(|i| i.clone().into())), marks: Arc::default(), file: Arc::new(|_| None),
+                book: Rc::new(move || Some(book.clone())), unid: Rc::new(|n| Some((2100., n.len() % 2 == 0))), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new(move |n| icons.get(n).map(|i| i.clone().into())), marks: Arc::default(), file: Arc::new(|_| None),
             };
             let over = cx.new(|cx| Over::new(from, cx));
             over.update(cx, |o, cx| for data in [json!({ "type": "state", "running": true }), json!({ "type": "reading", "reading": { "data": data } })] { o.heard(&json!({ "topic": "runeshape-scan", "data": data }), cx); });

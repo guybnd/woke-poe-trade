@@ -13,7 +13,7 @@ fn a_point_of_the_line_says_what_it_was(cx: &mut TestAppContext) {
     let (kit, market) = o.panel.read_with(o.cx, |p, _| (p.kit.clone(), p.market.clone().unwrap()));
     let text = "Item Class: Stackable Currency\r\nRarity: Currency\r\nExalted Orb\r\n--------\r\nStack Size: 1/20\r\n--------\r\nx";
     let start = market.client.now() - 20. * HOUR;
-    let about = crate::ninja::About { item: Arc::new(parse(&kit.data, text).unwrap()), data: kit.data.clone(), market, league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default() };
+    let about = crate::ninja::About { item: Arc::new(parse(&kit.data, text).unwrap()), data: kit.data.clone(), market, league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default(), unid: None };
     let card = o.cx.new(|cx| {
         let mut c = InstantCard::new(about, Span::Day);
         c.read_saved(Arc::new(move |q: Value| {

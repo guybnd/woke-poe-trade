@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
+use woke_base::time::now_ms;
 use woke_boss_runs::calc::PriceFrom;
 use woke_boss_runs::feature::{BossRuns, Do, KIND, Outside, State};
 use woke_boss_runs::prefs::{Edit, Got, Kill, Mode, Prefs, Shown, Sort, change};
@@ -17,7 +18,9 @@ use woke_settings::Game;
 struct Trade { asked: Mutex<HashSet<String>>, found: Mutex<HashSet<String>>, stopped: Mutex<usize> }
 impl Outside for Trade {
     fn uniques(&self) -> Option<Vec<u8>> { std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data/poe2/uniques.json")).ok() }
-    fn quote(&self, _: &Played, name: &str) -> Option<Quote> { self.found.lock().unwrap().contains(name).then_some(Quote { chaos: 700., listings: 12. }) }
+    fn quote(&self, _: &Played, name: &str) -> Option<Quote> { self.found.lock().unwrap().contains(name).then_some(Quote { chaos: 700., listings: 12., at: now_ms() as f64 }) }
+    fn too_few(&self, _: &Played, _: &str) -> Option<f64> { None }
+    fn check(&self, _: &Played, name: &str) { self.asked.lock().unwrap().insert(name.into()); }
     fn is_asked(&self, name: &str) -> bool { self.asked.lock().unwrap().contains(name) }
     fn look_up(&self, _: &Played, names: &[String]) { *self.asked.lock().unwrap() = names.iter().cloned().collect() }
     fn unid_page(&self, _: &Played, name: &str) -> Option<String> { Some(format!("https://example.test/{name}")) }
@@ -177,13 +180,27 @@ fn a_change_touches_only_its_own() {
 
 #[test]
 fn poe2_counts_with_what_players_counted() {
-    let (_, _, all, h) = start(json!({ "wmId": 1, "wmType": KIND }), Game::Poe2, vec![]);
-    all.prices(book(true, &[("Divine Orb", 150.), ("Ancient Crisis Fragment", 10.), ("Faded Crisis Fragment", 10.), ("Weathered Crisis Fragment", 10.), ("Morior Invictus", 1000.)]));
+    let (_, trade, all, h) = start(json!({ "wmId": 1, "wmType": KIND }), Game::Poe2, vec![]);
+    all.prices(book(true, &[("Divine Orb", 150.), ("Exalted Orb", 1.), ("Ancient Crisis Fragment", 10.), ("Faded Crisis Fragment", 10.), ("Weathered Crisis Fragment", 10.), ("Morior Invictus", 1000.)]));
     h.act(Do::Open(true));
     let s = until("the bosses", &h, |s| !s.bosses.is_empty() && s.shop.is_some());
     let w = &s.bosses.iter().find(|w| w.worth.boss.id == "poe2-arbiter-of-ash").unwrap().worth;
-    // 41% of 1,000, less the three fragments.
-    assert_eq!((w.ready, w.entry, w.loot.round(), w.profit.round()), (true, 30., 410., 380.));
+    // Its roll sets its worth, so poe.ninja's 1,000 isn't what a drop is worth.
+    assert_eq!((w.ready, w.loot, &w.varies[..]), (false, 0., &["Morior Invictus".to_string(), "Prism of Belief".into()][..]));
+    // One from its row, then all.
+    h.act(Do::Check("Morior Invictus".into()));
+    until("the one question", &h, |s| s.asked.len() == 1 && s.asked.contains("Morior Invictus"));
+    h.act(Do::LookUp { all: true });
+    until("the question", &h, |s| s.asked.len() > 1 && s.asked.contains("Morior Invictus"));
+    trade.found.lock().unwrap().insert("Morior Invictus".into());
+    h.act(Do::Quoted);
+    let s = until("its price", &h, |s| s.bosses.iter().any(|w| w.worth.boss.id == "poe2-arbiter-of-ash" && w.worth.loot > 0.));
+    let w = &s.bosses.iter().find(|w| w.worth.boss.id == "poe2-arbiter-of-ash").unwrap().worth;
+    // 41% of 700, less the three fragments.
+    assert_eq!((w.ready, w.entry, w.loot.round(), w.profit.round()), (true, 30., 287., 257.));
+    // A price typed before they were priced unidentified still counts.
+    let typed = |poe2| woke_boss_runs::prefs::Prefs::read(&json!({ "customPrices": { "Morior Invictus": 300 }, "poe2": { "customPrices": { "Morior Invictus": 300 } } }), poe2).modes.len();
+    assert_eq!((typed(true), typed(false)), (1, 0));
     let places = woke_boss_runs::calc::by_place(&s.bosses, s.sort);
     assert_eq!((places.iter().map(|(_, l)| l.len()).sum::<usize>(), places[0].0), (35, "Anomaly Maps"));
     // The best of its place first.

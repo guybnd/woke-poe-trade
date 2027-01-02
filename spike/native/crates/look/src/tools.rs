@@ -147,8 +147,14 @@ pub fn boss_runs(ask: &Ask, w: &mut Window, cx: &mut App) -> AnyView {
     struct Trade(PathBuf);
     impl Outside for Trade {
         fn uniques(&self) -> Option<Vec<u8>> { std::fs::read(self.0.join("data/poe2/uniques.json")).ok() }
-        fn quote(&self, _: &Played, _: &str) -> Option<Quote> { None }
-        fn is_asked(&self, _: &str) -> bool { false }
+        // One of each: fresh, old, too few, looked up just now, and never asked.
+        fn quote(&self, _: &Played, name: &str) -> Option<Quote> {
+            let ago = match name { "Mageblood" | "Prism of Belief" => 2., "Impossible Escape" | "Controlled Metamorphosis" => 14., _ => return None };
+            Some(Quote { chaos: 2100., listings: 84., at: woke_base::time::now_ms() as f64 - ago * 3_600_000. })
+        }
+        fn too_few(&self, _: &Played, name: &str) -> Option<f64> { (name == "Morior Invictus").then(|| woke_base::time::now_ms() as f64 - 2. * 3_600_000.) }
+        fn is_asked(&self, name: &str) -> bool { name == "Megalomaniac" }
+        fn check(&self, _: &Played, _: &str) {}
         fn look_up(&self, _: &Played, _: &[String]) {}
         fn stop(&self) {}
         fn unid_page(&self, _: &Played, _: &str) -> Option<String> { None }

@@ -15,7 +15,7 @@ fn a_tablets_uniques_follow_the_type() {
     let (item, mut book) = (parse(&data, &text).unwrap(), PriceBook::default());
     book.updated_at = Some(1.);
     let list = |bases: &[&'static str]| {
-        let l = Ask { data: &data, item: &item, book: &book, rates: book.rates(PriceUnit::default()), tips: &tips, no_full_stack: false, bases, has_vaults: true }.list();
+        let l = Ask { data: &data, item: &item, book: &book, rates: book.rates(PriceUnit::default()), tips: &tips, no_full_stack: false, bases, has_vaults: true, unid: &|_| Default::default() }.list();
         l.sections.into_iter().find(|s| s.key == "chance").expect("its uniques")
     };
     let names = |bases: &[&'static str]| { let mut n: Vec<String> = list(bases).rows.iter().map(|r| r.info.name.clone()).collect(); n.sort(); n };

@@ -5,6 +5,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
+use woke_net::prices::variable::is_variable;
 
 /// How a drop with an unknown roll is priced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -60,7 +61,7 @@ fn mine(tool: &Value, poe2: bool) -> &Value { if poe2 { &tool["poe2"] } else { t
 impl Prefs {
     pub fn read(tool: &Value, poe2: bool) -> Prefs {
         let v = mine(tool, poe2);
-        Prefs {
+        let mut p = Prefs {
             selected: part(&v["selected"]).unwrap_or_default(),
             run_seconds: by_name(&v["runSeconds"], part),
             rates: by_name(&v["rates"], |b| Some(by_name(b, part))),
@@ -73,7 +74,10 @@ impl Prefs {
             custom: by_name(&v["customPrices"], part),
             skip_thin: v["skipThin"] == true,
             frags: part(&v["nightmareFrags"]),
-        }
+        };
+        // Typed before PoE 2's rolled uniques could be priced unidentified, when that alone chose it.
+        if poe2 { for n in p.custom.keys().filter(|n| is_variable(n, true)) { p.modes.entry(n.clone()).or_insert(Mode::Custom); } }
+        p
     }
     pub fn kills_of(&self, boss: &str) -> &[Kill] { self.kills.get(boss).map_or(&[], |k| k) }
 }

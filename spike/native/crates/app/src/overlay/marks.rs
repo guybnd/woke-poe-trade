@@ -11,24 +11,33 @@ use std::rc::Rc;
 use std::sync::Arc;
 use woke_core::{GameData, Namespace};
 use woke_net::prices::book::PriceBook;
+use woke_base::time::now_ms;
+use woke_net::prices::unid::{Kept, Shop, UnidPrices, is_old};
 use woke_net::prices::units::PriceUnit;
+use woke_net::prices::worth::Worth;
 use woke_over::{Over, OverEvent, Sources};
 use woke_ui::theme::*;
 
 /// What the marks are drawn with, as the overlay last had it.
 #[derive(Default)]
-pub(super) struct Known { book: Option<Arc<PriceBook>>, unit: PriceUnit, data: Option<Arc<GameData>> }
+pub(super) struct Known { book: Option<Arc<PriceBook>>, /** What falls unidentified: who knows its price, and since when the league runs. */ unid: Option<(Arc<UnidPrices>, Option<f64>)>, unit: PriceUnit, data: Option<Arc<GameData>> }
 
 pub(super) struct Marks { pub(super) over: Entity<Over>, known: Rc<RefCell<Known>>, /** There's something to draw. */ up: bool, _heard: Subscription }
 
 pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Marks {
     let known = Rc::<RefCell<Known>>::default();
-    let (book, unit, data, tips) = (known.clone(), known.clone(), known.clone(), known.clone());
+    let (book, unit, data, tips, unid) = (known.clone(), known.clone(), known.clone(), known.clone(), known.clone());
     let marks = host.marks.clone();
     let over = cx.new(|cx| Over::new(Sources {
         ask: Arc::new(move |op, args| host.ask(op, args)),
         settings, marks,
         book: Rc::new(move || book.borrow().book.clone()),
+        unid: Rc::new(move |name| {
+            let known = unid.borrow();
+            let ((prices, start), book, data) = (known.unid.as_ref()?, known.book.as_ref()?, known.data.as_ref()?);
+            prices.refill(&Shop { data: data.clone(), league: book.league.clone(), worth: Worth::from_book(book, known.unit, &book.league) }, &[name]);
+            match prices.kept(&book.league, *start, name) { Kept::Sells { chaos, at, .. } => Some((chaos, is_old(at, now_ms() as f64))), _ => None }
+        }),
         unit: Rc::new(move || unit.borrow().unit),
         icon: Rc::new(move |name| {
             let known = data.borrow();
@@ -65,6 +74,7 @@ impl Overlay {
     pub(super) fn marks_know(&self, cx: &mut Context<Self>) {
         *self.marks.known.borrow_mut() = Known {
             book: self.market.as_ref().map(|(m, _)| m.prices.book()),
+            unid: self.market.as_ref().map(|(_, s)| (s.unid.clone(), s.league_start)),
             unit: self.books.as_ref().map(|b| b.kit.unit()).unwrap_or_default(),
             data: self.books.as_ref().map(|b| b.kit.data.clone()),
         };

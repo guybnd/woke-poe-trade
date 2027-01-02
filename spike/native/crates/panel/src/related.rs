@@ -19,14 +19,16 @@ use super::tables::Table;
 use std::sync::{Arc, Mutex};
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
-use woke_net::prices::units::{CurrencyValue, PriceUnit};
+use woke_net::prices::unid::{FRESH_MS, Kept, Shop, is_old};
+use woke_net::prices::units::{CurrencyValue, PriceUnit, ago_phrase};
+use woke_net::prices::worth::Worth;
 use woke_net::related::made::{ModLines, make, foul_mods, make_version, shown_mods, unique_mods};
 use woke_net::related::tips::GRANTS;
 use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
 use woke_price::{FilterOrGroup, GroupKind};
 use woke_ui::parts::look::{PANEL_2, PANEL_3};
-use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, SM, XS, Type, c, ca, icon, shadow, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
+use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, SM, XS, Type, c, ca, icon, shadow, MD, MAGIC, MOD_CORRUPTED, MOD_FOULBORN, MOD_VESTIGIAL, WARN};
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
 // The warmer, stronger shades are `look::check`'s.
@@ -46,6 +48,8 @@ pub const CARD_GAP: f32 = 6. * BIG;
 const FIT_MARGIN: f32 = 8.;
 /// How long the window waits for its list, at most.
 const AT_ONCE: Duration = Duration::from_millis(4);
+/// Searches a check makes by itself for what falls unidentified.
+const MOST_ASKED: usize = 4;
 const TIER_FOLD: &str = "tier";
 
 pub enum SideEvent {
@@ -146,7 +150,8 @@ impl Loaded {
     fn read(about: &About, bases: &[&'static str], no_full_stack: bool) -> Option<Loaded> {
         let (data, tips) = (&*about.data, read_tips(&about.data)?);
         let (book, rates) = (about.market.prices.book(), about.rates());
-        let list = Ask { data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, bases, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
+        let unid = |n: &str| about.unid.as_ref().map_or(Kept::Unknown, |u| u.kept(&about.league, about.league_start, n));
+        let list = Ask { unid: &unid, data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, bases, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
         let mut hovers = HashMap::new();
         let own = &about.item.info;
         let foul_name = format!("Foulborn {}", own.ref_name);
@@ -204,6 +209,10 @@ pub struct Side {
     /// The lists' height before they reach down.
     own: Rc<Cell<Pixels>>,
     work: Option<Task<()>>,
+    /// Uniques the trade site was asked about by itself, for this check.
+    asked: Vec<String>,
+    /// A click on a "?" can look it up: the prices it needs are there.
+    can_ask: bool,
     menu: Option<ItemMenu>,
     said: Option<(SharedString, Option<super::ties::Undo>)>,
     said_gone: Option<Task<()>>,
@@ -214,7 +223,7 @@ impl EventEmitter<SideEvent> for Side {}
 impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
-        let mut side = Side { about, folds, bases: vec![], card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
+        let mut side = Side { about, folds, bases: vec![], card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, asked: vec![], can_ask: false, menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
         // Mostly read in a millisecond: then it stands in the window's first picture, not a frame or two after it.
         let (about, card) = (side.about.clone(), side.card);
         let read = cx.background_spawn(async move { Loaded::read(&about, &[], card) });
@@ -279,8 +288,31 @@ impl Side {
             self.open = keys(&loaded).into_iter().filter(|k| self.folds.get(k) != Some(false)).collect();
         }
         self.loaded = Some(loaded);
+        self.can_ask = self.about.unid.is_some() && self.shop().is_ready();
+        // What doesn't fit folds first, and isn't asked for.
+        if self.fitted { self.look_up_fallen(cx) }
         cx.emit(SideEvent::Laid);
         cx.notify();
+    }
+    fn shop(&self) -> Shop {
+        let a = &self.about;
+        let book = a.market.prices.book();
+        Shop { data: a.data.clone(), league: a.league.clone(), worth: Worth::from_book(&book, a.unit, &a.league) }
+    }
+    /// What falls unidentified in the open groups is priced by itself, a few a check: each costs a search.
+    fn look_up_fallen(&mut self, cx: &mut Context<Self>) {
+        let (Some(unid), Some(l)) = (self.about.unid.clone(), &self.loaded) else { return };
+        let names: Vec<String> = l.list.sections.iter().filter(|s| self.open.contains(&s.key)).flat_map(|s| s.rolled(self.all.contains(&s.key))).map(String::from).collect();
+        for n in names { if self.asked.len() < MOST_ASKED && !self.asked.contains(&n) { self.asked.push(n) } }
+        if self.asked.is_empty() { return }
+        // Now in line: the rows say so.
+        if unid.refill(&self.shop(), &self.asked.iter().map(String::as_str).collect::<Vec<_>>()) { self.refresh(cx) }
+    }
+    /// A click on a "?".
+    fn look_up(&mut self, name: &str, cx: &mut Context<Self>) {
+        let Some(unid) = self.about.unid.clone() else { return };
+        unid.ask(&self.shop(), name);
+        self.refresh(cx);
     }
     /// Even with every line at its tallest the lists end above the screen's bottom: nothing to fold.
     fn surely_fits(&self, screen: f32) -> bool {
@@ -304,6 +336,7 @@ impl Side {
             }
         }
         (self.fitted, self.shown) = (true, true);
+        self.look_up_fallen(cx);
         cx.emit(SideEvent::Laid);
         cx.notify();
     }
@@ -313,12 +346,14 @@ impl Side {
         let open = !self.open.remove(key);
         if open { self.open.insert(key.into()); }
         if KEPT_FOLDS.contains(&key) { self.folds.set(key, open) }
+        self.look_up_fallen(cx);
         cx.emit(SideEvent::Laid);
         cx.notify();
     }
     /// "N more".
     pub fn show_all(&mut self, key: &str, cx: &mut Context<Self>) {
         self.all.insert(key.into());
+        self.look_up_fallen(cx);
         cx.emit(SideEvent::Laid);
         cx.notify();
     }
@@ -459,8 +494,9 @@ impl Side {
                 .children(r.qty.filter(|q| *q > 1.).map(|q| faint(format!("{} ×", woke_net::js::num(q))).mr(self.z(4.))))
                 .child(div().min_w_0().truncate().text_color(NAME).child(r.info.name.clone()).children(woke_ui::places::word(|| r.info.name.clone())))
                 .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub)
+            .children(r.unid.as_ref().map(|_| self.small().line_height(relative(1.2)).text_color(MOD_CORRUPTED).child("Unidentified")))
             .children(r.lines.iter().map(|l| self.small().line_height(relative(1.25)).text_color(MAGIC).child(l.clone())));
-        let price = match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") };
+        let price = if let Some(kept) = &r.unid { self.unid_price(&id, r, kept, cx) } else { match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") } };
         let white = r.white;
         let menu = |units: bool| { let (info, price) = (r.info.clone(), r.price.clone()); cx.listener(move |this: &mut Side, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.open_menu(&info, white, price.as_ref(), e.position, units, cx) }) };
         let (on_row, on_price) = (menu(false), menu(true));
@@ -471,6 +507,35 @@ impl Side {
             .child(item_picture(&r.info.icon, 28. * self.k())).child(name).child(price).on_mouse_down(MouseButton::Right, on_row)
             .when(click, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_3)).on_click(cx.listener(move |this, _, _, cx| this.check_row(&info, white, cx))));
         self.hovered(row, hover).into_any_element()
+    }
+    /// What unidentified copies of it sell for, how sure that is and how old. A click looks it up, again when it's old.
+    fn unid_price(&self, id: &str, r: &Row, kept: &Kept, cx: &mut Context<Self>) -> AnyElement {
+        let (id, now) = (SharedString::from(format!("unid/{id}")), self.about.market.client.now());
+        let faint = |text: &'static str| div().text_color(FAINT).child(text);
+        let button = |sign, text: &'static str| self.small().flex().items_center().gap(self.z(4.)).px(self.z(6.)).py(self.z(1.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).text_color(ACCENT).child(icon(sign, XS * self.k())).child(text);
+        let pending = self.about.unid.as_ref().is_some_and(|u| u.is_pending(&r.info.ref_name));
+        let checked = |at: f64, again: bool| format!("Checked {}{}", ago_phrase(Some(at), now), if again { "\n[[Click]] to check again" } else { "" });
+        let (d, says, clicks) = match (kept, &r.price) {
+            (Kept::Sells { listings, at, .. }, Some(p)) => {
+                let old = is_old(*at, now);
+                let again = old && !pending && self.can_ask;
+                let mark = old.then(|| if pending { faint("…") } else { self.small().line_height(relative(1.2)).flex().items_center().gap(self.z(4.)).text_color(WARN).child(icon('\u{f2f1}', XS * self.k())).child("Old") });
+                (div().flex().flex_col().items_end().child(self.coins(p).semibold()).children(mark), format!("Middle of the cheapest unidentified instant buyouts on trade, {} listed\n{}", woke_net::js::locale(*listings), checked(*at, again)), again)
+            }
+            (Kept::Asked, _) => (faint("…"), "Looking up unidentified copies".into(), false),
+            (Kept::TooFew { at }, _) => {
+                let again = self.can_ask && !pending && now - at >= FRESH_MS;
+                (faint(if pending { "…" } else { "Too Few" }), checked(*at, again), again)
+            }
+            _ if !self.can_ask => (faint("?"), "No unidentified price yet".into(), false),
+            _ => (button('\u{f002}', "Check"), "One search on the trade site".into(), true),
+        };
+        // At once: the row's own tooltip, an item's, goes before one that waits.
+        let d = d.placed(id).tooltip_show_delay(Duration::ZERO).tooltip(tip(says));
+        // Not the row's click, which checks the item itself.
+        if !clicks { return d.on_click(|_, _, cx| cx.stop_propagation()).into_any_element() }
+        let name = r.info.ref_name.clone();
+        d.cursor_pointer().hover(|s| s.text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.look_up(&name, cx) })).into_any_element()
     }
     /// Text lines on the left, what they cost on the right.
     fn lines_row(&self, id: String, own: bool, last: bool, lines: Vec<AnyElement>, price: AnyElement) -> Stateful<Div> {
@@ -724,7 +789,7 @@ impl MenuHost for Side {
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _still = crate::as_the_check();
-        if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true) }
+        if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true); self.look_up_fallen(cx) }
         let menu = self.menu.as_ref().map(|m| item_menu::layer(m, None, self.about.unit, self.about.poe2(), cx));
         // The card's own menu shows with no list too.
         let Some(l) = self.loaded.as_ref().filter(|_| !self.is_empty()) else { return div().children(self.said_line(cx).map(|d| div().w(px(320.)).child(d))).children(menu) };

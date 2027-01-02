@@ -55,7 +55,12 @@ impl Outside for Asks {
     fn uniques(&self) -> Option<Vec<u8>> { std::fs::read((self.root)(Game::Poe2).join("data/poe2/uniques.json")).ok() }
     fn quote(&self, played: &Played, name: &str) -> Option<Quote> {
         let q = self.unid(played.poe2())?.get(&played.league, played.league_start.map(|t| t as f64), name)?;
-        Some(Quote { chaos: q.chaos?, listings: q.listings as f64 })
+        Some(Quote { chaos: q.chaos?, listings: q.listings as f64, at: q.ts })
+    }
+    fn too_few(&self, played: &Played, name: &str) -> Option<f64> { self.unid(played.poe2())?.too_few(&played.league, played.league_start.map(|t| t as f64), name) }
+    fn check(&self, played: &Played, name: &str) {
+        let (Some(unid), Some(data), Some(worth)) = (self.unid(played.poe2()), self.data(played.game), worth()) else { return };
+        unid.ask(&Shop { data, league: played.league.to_string(), worth }, name);
     }
     fn is_asked(&self, name: &str) -> bool { let unid = lock(&OPEN).as_ref().and_then(|o| o.unid.upgrade()); unid.is_some_and(|u| u.is_pending(name)) }
     fn look_up(&self, played: &Played, names: &[String]) {

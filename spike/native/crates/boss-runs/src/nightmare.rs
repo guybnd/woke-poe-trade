@@ -9,6 +9,7 @@ use crate::table::{Boss, Drop, Entry, EstimateSource, Tier};
 use serde::Deserialize;
 use std::sync::Arc;
 use woke_net::prices::book::PriceBook;
+use woke_net::prices::variable::is_variable;
 
 pub const MAP: &str = "Nightmare Map";
 /// poe.ninja's names, without " Fragment".
@@ -112,7 +113,7 @@ pub fn bosses(per_kill: f64) -> Vec<Arc<Boss>> {
             if n > 1. { Drop { qty: Some((n * 100. + 0.5).floor() / 100.), estimate_qty: true, ..Drop::new(&name) } } else { Drop::new(&name) }
         }).collect();
         estimates.insert(m.unique.into(), UNIQUE_CHANCE);
-        drops.push(Drop::new(m.unique));
+        drops.push(Drop { variable: is_variable(m.unique, false), ..Drop::new(m.unique) });
         Arc::new(Boss {
             id: m.id.into(), name: format!("{} Map", m.name), tier: Tier::Nightmare, entry: vec![Entry { name: MAP.into(), qty: 1. }],
             entry_unknown: false, arena_unknown: false, run_seconds: RUN_SECONDS, drops, source: None, estimates,

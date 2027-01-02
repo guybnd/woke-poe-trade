@@ -217,12 +217,21 @@ impl BossRunsWindow {
                 let skip = s.prefs.skip_thin;
                 d.child(chip("skip-thin", skip, true).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip Low Confidence").tooltip(tip("Count drops priced from a thin poe.ninja market as 0, so loot and profit are a floor. Entry costs stay as they are."))
                     .on_click(cx.listener(move |this, _, _, _| this.edit(Edit::SkipThin(!skip)))))
-                    .child(chip("search-trade", asked, true).min_h(woke_ui::look::row_height()).child(icon(if asked { '\u{f110}' } else { '\u{f002}' }, XS)).child("Search Trade").tooltip(tip("Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week."))
+            })
+            .when(!s.poe2 || !self.gems, |d| {
+                let what = if s.poe2 { "This boss's unidentified uniques. One search every 10 seconds" } else { "This boss's unidentified uniques, and drops poe.ninja doesn't list. One search every 10 seconds" };
+                d.child(chip("search-trade", asked, true).min_h(woke_ui::look::row_height()).child(icon(if asked { '\u{f110}' } else { '\u{f002}' }, XS)).child("Search Trade").tooltip(tip(what))
                         .on_click(cx.listener(|this, _, _, cx| this.look_up(cx))))
             })
     }
+    /// Says so when it can't.
+    fn can_look_up(&self, cx: &mut Context<Self>) -> bool {
+        let can = self.now.shop.is_some() && self.now.can_check();
+        if !can { cx.emit(Say::Note("No currency prices yet".into(), None)) }
+        can
+    }
     fn look_up(&self, cx: &mut Context<Self>) {
-        if self.now.shop.is_none() { return }
+        if !self.can_look_up(cx) { return }
         if self.now.to_look_up.is_empty() { cx.emit(Say::Note("Nothing to look up for this boss".into(), None)) } else { self.of.act(Do::LookUp { all: false }) }
     }
 }

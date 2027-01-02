@@ -10,7 +10,7 @@ fn the_filter_step_draws(cx: &mut TestAppContext) {
     use crate::related::{FilterTier, Folds, Side};
     for name in ["unique-carcass-jack-6l", "rare-ring"] {
         let o = open(Game::Poe1, &item(Game::Poe1, name), empty(), |p, _| p, cx);
-        let about = o.panel.read_with(o.cx, |p, _| crate::ninja::About { item: p.item().clone(), data: p.data.clone(), market: p.market.clone().unwrap(), league: p.title.clone(), unit: p.kit.unit(), league_start: None, chances: None, own: Default::default() });
+        let about = o.panel.read_with(o.cx, |p, _| crate::ninja::About { item: p.item().clone(), data: p.data.clone(), market: p.market.clone().unwrap(), league: p.title.clone(), unit: p.kit.unit(), league_start: None, chances: None, own: Default::default(), unid: None });
         let kept = std::env::temp_dir().join(format!("woke-side-{}", std::process::id()));
         std::fs::create_dir_all(&kept).unwrap();
         let words: Rc<RefCell<Vec<(String, bool)>>> = Default::default();

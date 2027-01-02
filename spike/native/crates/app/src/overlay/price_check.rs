@@ -44,7 +44,7 @@ impl Overlay {
     pub(crate) fn about(&self, books: &Books, item: &Arc<ParsedItem>) -> Option<About> {
         let (market, sources) = self.market.clone()?;
         Some(About {
-            item: item.clone(), data: books.kit.data.clone(), market, league: self.played.league.to_string(), unit: books.kit.unit(), league_start: sources.league_start, chances: sources.chances, own: Default::default(),
+            item: item.clone(), data: books.kit.data.clone(), market, league: self.played.league.to_string(), unit: books.kit.unit(), league_start: sources.league_start, chances: sources.chances, own: Default::default(), unid: Some(sources.unid),
         })
     }
     /// The list beside a check, and what its clicks do.

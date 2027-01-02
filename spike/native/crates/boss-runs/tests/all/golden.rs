@@ -38,10 +38,12 @@ fn poe1() {
     let (last, cases) = all.split_last().unwrap();
     for (n, c) in cases.iter().enumerate() {
         let book = PriceBook::read(c["text"].as_str().unwrap().into(), "Mirage", false, 1.).unwrap();
-        let quotes: std::collections::HashMap<String, Quote> = c["quotes"].as_object().unwrap().iter().map(|(k, q)| (k.clone(), Quote { chaos: q["chaos"].as_f64().unwrap(), listings: q["listings"].as_f64().unwrap() })).collect();
+        let quotes: std::collections::HashMap<String, Quote> = c["quotes"].as_object().unwrap().iter().map(|(k, q)| (k.clone(), Quote { chaos: q["chaos"].as_f64().unwrap(), listings: q["listings"].as_f64().unwrap(), at: 0. })).collect();
         let px = Poe1::new(&book).quoted(move |n| quotes.get(n).copied());
         let mine = Prefs::read(&c["tool"], false);
-        let bosses: Vec<_> = table::poe1().iter().cloned().chain(nightmare::bosses(nightmare::per_kill(&mine))).collect();
+        // Today's app has poe.ninja's price for The Dark Seer, whose roll sets its worth.
+        let plain = |b: std::sync::Arc<table::Boss>| { let mut b = (*b).clone(); b.drops.iter_mut().for_each(|d| d.variable = false); std::sync::Arc::new(b) };
+        let bosses: Vec<_> = table::poe1().iter().cloned().chain(nightmare::bosses(nightmare::per_kill(&mine)).into_iter().map(plain)).collect();
         let want = c["bosses"].as_array().unwrap();
         assert_eq!(bosses.len(), want.len());
         for (b, want) in bosses.iter().zip(want) {
@@ -55,7 +57,7 @@ fn poe1() {
             for (key, got) in [("entry", json!(w.entry)), ("missing", json!(w.entry_missing)), ("loot", json!(w.loot)), ("profit", json!(w.profit)), ("perHour", json!(w.per_hour)), ("run", json!(w.run_seconds)),
                 ("counts", json!([w.unpriced, w.unrated, w.estimated, w.excluded, w.kills])), ("varies", json!(w.varies)), ("ready", json!(w.ready)), ("myLoot", json!(w.my_loot)),
                 ("luck", luck.map_or(Value::Null, |l| { let bar = Bar::new(l.top_share); json!([l.beat_entry, l.median_profit, l.top_share, l.top_name, l.runs_for_top, l.profit_without_top, bar.word(), bar.tip]) })),
-                ("notes", notes(&w, false, mine.planned_runs).into_iter().map(|n| json!([n.key, match n.sign { Sign::Icon(i) | Sign::Letter(i) => i }, n.text, n.warn, n.tip, n.act.map(|a| a.1)])).collect()),
+                ("notes", notes(&w, mine.planned_runs).into_iter().map(|n| json!([n.key, match n.sign { Sign::Icon(i) | Sign::Letter(i) => i }, n.text, n.warn, n.tip, n.act.map(|a| a.1)])).collect()),
                 ("dear", dearest(&w.drops, 8).iter().map(|d| d.name.clone()).collect())] { same(&at(key), got, &want[key]) }
             same(&at("wanted"), json!(to_look_up(b, false, &mine, &px)), &want["wanted"]);
         }

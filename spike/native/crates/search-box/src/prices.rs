@@ -9,7 +9,7 @@ use crate::{Event, SearchBox};
 use gpui::{AnyElement, Context, Div, Pixels, SharedString, Window, div, prelude::*, px};
 use woke_base::time::now_ms;
 use woke_net::prices::list::Item;
-use woke_net::prices::unid::FRESH_MS;
+use woke_net::prices::unid::{FRESH_MS, is_old};
 use woke_net::prices::units::ago_phrase;
 use woke_search_rows::Tip;
 use woke_ui::look::{tall, wide as wider};
@@ -142,7 +142,7 @@ impl SearchBox {
         let all: Vec<_> = versions.iter().chain(&unid).collect();
         if all.is_empty() { return None }
         let due: Vec<String> = all.iter().filter(|v| v.2 == Unid::Unknown || old(&v.2)).map(|v| v.1.clone()).collect();
-        let waiting = all.iter().filter(|v| v.2 == Unid::Asked).count();
+        let waiting = all.iter().filter(|v| matches!(v.2, Unid::Asked { .. })).count();
         let ago = |t: f64| ago_phrase(Some(t), now);
 
         let price = |u: &Unid| {
@@ -150,8 +150,8 @@ impl SearchBox {
             let text = |ink, t: &'static str| div().text_color(ink).child(t);
             div().flex().items_center().min_h(tall(20.)).when(old(u), |d| d.opacity(OLD)).child(match u {
                 Unid::Sells { chaos, .. } => div().num(LG).child(price_text(&money.text(*chaos, true), f32::from(LG), money.poe2)),
-                Unid::Asked => text(FAINT, "…"),
-                Unid::TooFew { .. } => text(DIM, "Too few"),
+                Unid::Asked { .. } => text(FAINT, "…"),
+                Unid::TooFew { .. } => text(DIM, "Too Few"),
                 Unid::Unknown => text(FAINT, "—"),
             })
         };
@@ -159,7 +159,7 @@ impl SearchBox {
         let says = |key: &str, u: &Unid| {
             let kind = kind(key);
             let found = match u {
-                Unid::Sells { listings, .. } if *listings > 1 => format!("Middle of the cheapest {} of {listings} {kind}instant buyouts on trade", (*listings).min(10)),
+                Unid::Sells { listings, .. } if *listings > 1 => format!("Middle of the cheapest {kind}instant buyouts on trade, {listings} listed"),
                 Unid::Sells { .. } => format!("The only {kind}instant buyout on trade"),
                 Unid::TooFew { .. } => format!("Too few {kind}instant buyouts on trade for a price"),
                 _ => return None,
@@ -190,14 +190,17 @@ impl SearchBox {
             None if versions.is_empty() => "Unidentified copy".into(),
             None => format!("{} and unidentified", d.by),
         };
-        let fetch = (waiting == 0 && n > 0).then(|| {
+        // Without what a divine sells for, asks in it couldn't be counted.
+        let rates = g.rates();
+        let ready = rates.divine.is_some() && (!self.money().poe2 || rates.exalt.is_some());
+        let fetch = (waiting == 0 && n > 0 && ready).then(|| {
             let what = if stale.is_some() { "Refresh" } else { "Fetch" };
             button("fetch").child(if n == 1 { format!("{what} Price") } else { format!("{what} {n} Prices") })
                 .tooltip(tip(if n == 1 { "One search on the trade site".into() } else { format!("{n} searches on the trade site, about {} seconds", n * 10) }))
                 // The last asked for is looked up first.
                 .on_click(cx.listener(move |_, _, _, cx| for k in due.iter().rev() { cx.emit(Event::Unid(k.clone())) }))
         });
-        let ask = (waiting > 0 || n > 0).then(|| strip().placed("ask").min_h(tall(44.)).when(known || unid_row.is_some(), |d| d.border_t_0()).child(div().when(stale.is_some() || waiting > 0, |d| d.text_color(DIM)).child(words)).children(fetch));
+        let ask = (waiting > 0 || n > 0).then(|| strip().placed("ask").min_h(tall(44.)).when(known || unid_row.is_some(), |d| d.border_t_0()).child(div().when(stale.is_some() || waiting > 0, |d| d.text_color(DIM)).when(waiting == 0 && stale.is_some_and(|t| is_old(t, now)), |d| d.text_color(WARN)).child(words)).children(fetch));
         Some(div().placed("from-trade").flex().flex_col().children(plates).children(unid_row).children(ask).into_any_element())
     }
 }
