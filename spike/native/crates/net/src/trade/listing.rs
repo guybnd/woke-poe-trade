@@ -50,6 +50,9 @@ pub struct Listing {
     pub sanctified: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fractured: bool,
+    /// PoE 2, at the Well of Souls.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub desecrated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quality: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -173,6 +176,7 @@ pub fn read_listing(raw: &RawListing, account_name: &str, now: f64) -> Listing {
         twice_corrupted: item.get("doubleCorrupted") == Some(&Value::Bool(true)),
         sanctified: item.get("sanctified") == Some(&Value::Bool(true)),
         fractured: item.get("fractured") == Some(&Value::Bool(true)),
+        desecrated: item.get("desecrated") == Some(&Value::Bool(true)),
         quality: property(item, 6),
         level: property(item, 5),
         corrupt_level: corrupt_level_of(item),
