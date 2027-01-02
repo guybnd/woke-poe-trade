@@ -256,8 +256,7 @@ impl Run {
                 let id = |v: View| v.tag().unwrap_or("all");
                 json!({
                     "steps": currency::steps(poe2, searched).iter().map(|v| json!([id(*v), v.label(), v.what()])).collect::<Vec<_>>(),
-                    "next": views.map(|v| id(currency::next(v, poe2, searched))),
-                    "titles": views.map(|v| currency::title(v, searched, poe2))
+                    "next": views.map(|v| id(currency::next(v, poe2, searched)))
                 })
             }
             "chaosHides" => js(currency::chaos_may_hide(&list(&i["listings"], listing), i["searched"].as_str(), poe2)),
@@ -578,11 +577,10 @@ fn compare(game: Game, name: &str) {
         let f = text(&case["f"]);
         let mut parts = vec![];
         let mut want = case.get("o").cloned().unwrap_or_default();
-        // Said with a key cap since 2.0.9, on its own line.
-        for t in want.get_mut("titles").and_then(Value::as_array_mut).into_iter().flatten().filter(|_| f == "currency") {
-            let (now, rest) = t.as_str().and_then(|t| t.split_once(" Click to change: ")).expect("a title");
-            let (all, filters) = rest.split_once(". ").expect("what it filters");
-            *t = format!("{now} {filters}\n[[Click]] {all}").into();
+        // It searches since 2.0.12, so its hover no longer says that it filters, and All is called Any.
+        if f == "currency" {
+            want.as_object_mut().expect("the chip").remove("titles");
+            want["steps"][0][1] = "Any".into();
         }
         // Your own "12% reduced" is -12 beside the listings' -12; today's app said 12.
         for (i, m) in case["i"]["mods"].as_array().into_iter().flatten().filter(|m| m["disabled"] != true && m["notGroup"] != true).enumerate().filter(|_| f == "added") {

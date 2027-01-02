@@ -1893,7 +1893,7 @@ After the list: [Module map](#module-map), [How to capture goldens](#how-to-capt
 - [ ] PC-1543 (both) Listed choices: Any Time, 1 day, 3 days, 1 week, 2 weeks, 1 month, 2 months (`renderer/src/web/price-check/trade/OnlineFilterCore.vue`)
 - [ ] PC-1544 (both) The second toggle is "Merchant Only" for listings and "In League" for the bulk exchange, and is hidden while offline is on (`renderer/src/web/price-check/trade/OnlineFilterCore.vue`)
 - [ ] PC-1545 (both) League radios change the league for this check (`renderer/src/web/price-check/trade/OnlineFilterCore.vue`)
-- [ ] PC-1546 (PoE 1) Currency choices: Any, Chaos Orb, Divine Orb, Both Orbs (chaos_divine) (`renderer/src/web/price-check/trade/OnlineFilterCore.vue`)
+- [ ] PC-1546 (PoE 1) Currency choices: Any, Chaos Orb, Divine Orb, Chaos or Divine Orbs (chaos_divine) (`renderer/src/web/price-check/trade/OnlineFilterCore.vue`)
 - [ ] PC-1547 (PoE 2) Currency choices: Any, Exalted Orb, Divine Orb, Chaos Orb, Exalted or Divine Orbs (exalted_divine); chaos_divine shows as Any (`renderer/src/web/price-check/trade/OnlineFilterCore.vue`)
 - [ ] PC-1548 (both) In settings the same panel has offline, listed and league disabled (`renderer/src/web/price-check/trade/OnlineFilterCore.vue`)
 - [ ] PC-1549 (both) Changing any trade option after a search searches again at once (`renderer/src/web/price-check/CheckedItem.vue`)
