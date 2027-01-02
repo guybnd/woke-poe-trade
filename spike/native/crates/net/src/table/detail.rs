@@ -63,6 +63,8 @@ pub enum LineKind {
     Foulborn,
     /// By a Vaal Cultivation Orb (PoE 2).
     Cultivated,
+    /// From the Well of Souls (PoE 2), and one not revealed there yet.
+    Desecrated,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -563,6 +565,12 @@ fn veiled(m: &Value) -> Value {
     out
 }
 
+/// PoE 2's: the trade site still calls it veiled, the game "Desecrated Suffix".
+fn unrevealed(m: &Value) -> Value {
+    let side = if mod_text(m).starts_with("Suffix") { "Suffix" } else { "Prefix" };
+    serde_json::json!({ "description": format!("Desecrated {side}") })
+}
+
 /// The notable a cluster jewel's mod line names.
 fn notable_of(text: &str) -> Option<&str> {
     js::trim(text).strip_prefix("1 Added Passive Skill is ").filter(|n| !n.is_empty() && *n != "a Jewel Socket")
@@ -576,6 +584,7 @@ fn build_groups(data: &GameData, item: &Value, catalyst: Option<&Catalyst>) -> V
             "fractured" => LineKind::Fractured,
             "crafted" => LineKind::Crafted,
             "foulborn" => LineKind::Foulborn,
+            "desecrated" => LineKind::Desecrated,
             _ if data.is_poe2() && m.get("flags").is_some_and(|f| on(f, "mutated")) => LineKind::Cultivated,
             _ => LineKind::Plain,
         };
@@ -587,7 +596,7 @@ fn build_groups(data: &GameData, item: &Value, catalyst: Option<&Catalyst>) -> V
         .chain(listed)
         .chain(of("craftedMods", LineKind::Crafted))
         .chain(of("scourgeMods", LineKind::Scourge))
-        .chain(mods(item, "veiledMods").iter().map(|m| (veiled(m), LineKind::Plain)));
+        .chain(mods(item, "veiledMods").iter().map(|m| if data.is_poe2() { (unrevealed(m), LineKind::Desecrated) } else { (veiled(m), LineKind::Plain) }));
     let base = item.get("baseType").and_then(Value::as_str).unwrap_or("");
     let unique = item.get("rarity").and_then(Value::as_str) == Some("Unique") || item.get("frameType").and_then(Value::as_u64) == Some(3);
     let cluster = base.ends_with(" Cluster Jewel") && !unique;

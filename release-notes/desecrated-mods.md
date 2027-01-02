@@ -1,0 +1,1 @@
+- PoE 2: a desecrated modifier has its own green in the tooltips of listings, worn items and builds, as in the price check. One not revealed yet reads Desecrated Prefix or Desecrated Suffix.

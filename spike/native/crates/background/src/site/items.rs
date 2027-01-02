@@ -429,7 +429,7 @@ fn mod_lines(v: &Value, kind: &'static str) -> Vec<Line> {
         // A mod over two lines (a flask's two immunities) stays one.
         let text = clean_mod(&mod_text(m)?.replace("\r\n", "\n"));
         let on = |k: &str| !m.is_string() && m["flags"][k] == json!(true);
-        let kind = if on("fractured") { "fractured" } else if on("crafted") { "crafted" } else if on("mutated") { "cultivated" } else { kind };
+        let kind = if on("fractured") { "fractured" } else if on("crafted") { "crafted" } else if on("mutated") { "cultivated" } else if on("desecrated") { "desecrated" } else { kind };
         (!text.is_empty()).then_some(Line { text, kind, vestigial: on("vestigial") })
     };
     list(v).iter().filter_map(one).collect()

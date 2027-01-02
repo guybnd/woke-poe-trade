@@ -28,6 +28,8 @@ pub fn mod_domain(m: &Value) -> &str {
         "fractured"
     } else if flag("crafted") {
         "crafted"
+    } else if flag("desecrated") {
+        "desecrated"
     } else {
         text(m, "domain").unwrap_or("")
     }
@@ -154,7 +156,7 @@ pub struct TipItem {
     #[serde(skip)]
     pub enchant_lines: usize,
     pub mods: Vec<String>,
-    /// "fractured", "crafted", "cultivated" (PoE 2) or "", one a mod.
+    /// "fractured", "crafted", "cultivated", "desecrated" (both PoE 2) or "", one a mod.
     pub mod_kinds: Vec<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quality: Option<f64>,
@@ -217,7 +219,7 @@ pub fn tip_item(item: &Value) -> Option<TipItem> {
     let is_plain = |m: &&Value| !["enchant", "implicit", "fractured", "crafted"].contains(&mod_domain(m)) && !mod_text(m).is_empty();
     let own: Vec<&Value> = mods(item, "explicitMods").iter().filter(is_plain).collect();
     let utility = texts("utilityMods");
-    let plain_kinds: Vec<&str> = std::iter::repeat_n("", utility.len()).chain(own.iter().map(|m| if m.get("flags").is_some_and(|f| on(f, "mutated")) { "cultivated" } else { "" })).collect();
+    let plain_kinds: Vec<&str> = std::iter::repeat_n("", utility.len()).chain(own.iter().map(|m| if m.get("flags").is_some_and(|f| on(f, "mutated")) { "cultivated" } else if mod_domain(m) == "desecrated" { "desecrated" } else { "" })).collect();
     let plain = [utility, own.into_iter().map(mod_text).collect()].concat();
     let crafted = [texts("craftedMods"), of("crafted")].concat();
     let mod_kinds = [vec!["fractured"; fractured.len()], plain_kinds, vec!["crafted"; crafted.len()]].concat();

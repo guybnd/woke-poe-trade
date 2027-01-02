@@ -59,7 +59,7 @@ fn listed(i: &Item, poe2: bool, weapons: Option<&Weapons>) -> Value {
     }
     for (n, line) in i.mods.iter().enumerate() {
         let kind = i.mod_kinds.as_ref().and_then(|k| k.get(n)).copied();
-        let line = if kind == Some("cultivated") { json!({ "description": line, "flags": { "mutated": true } }) } else { json!(line) };
+        let line = match kind { Some("cultivated") => json!({ "description": line, "flags": { "mutated": true } }), Some("desecrated") => json!({ "description": line, "flags": { "desecrated": true } }), _ => json!(line) };
         lists[match kind { Some("fractured") => 3, Some("crafted") => 5, _ => 4 }].1.push(line)
     }
     for (k, lines) in lists { if !lines.is_empty() { put(k, json!(lines)) } }
