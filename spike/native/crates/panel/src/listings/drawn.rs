@@ -45,24 +45,23 @@ impl Panel {
         let count = count.children(woke_ui::places::word(|| v.result.as_ref().map_or("…".into(), |r| format!("{shown} of {}{} found", r.total, plus(r)))));
         let bar = div().flex().items_center().gap(px(5.)).h(look::tall(24.)).mb(px(8.)).label(SM).whitespace_nowrap().child(count);
         // Until the answer: the dots alone.
-        if v.result.is_none() { return bar.into_any_element() }
+        if v.result.is_none() && !l.by_coin { return bar.into_any_element() }
         let (who, narrow) = self.who(false);
         let bar = bar.child(div().placed("who").debug_selector(|| "who".into()).relative().child(crate::online::keeps_spot(&self.who_at)).flex().items_center().gap(px(4.)).min_w_0().px(px(4.)).cursor_pointer().text_color(if narrow { WARN } else { DIM }).hover(|s| s.text_color(FG))
                 .child(Self::icon("\u{f1da}", 10.)).children(woke_ui::places::word(|| who.to_string())).child(div().truncate().child(who))
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_who(*on, false, this.who_at.get(), cx)))
                 .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| this.open_online(this.who_at.get(), false, cx))));
         let poe2 = self.data.is_poe2();
-        let cur = l.query.currency.as_deref();
+        let (coins, mixed) = self.coins();
         bar.child(self.small("bulk-only", l.bulk).tooltip(tip(words::bulk(l.bulk, v.more_pages, if l.bulk { l.least } else { self.kit.maps.bulk_least() }))).child("Bulk").children(l.said(Spot::Bulk))
                 .on_scroll(cx.listener(|this, e: &gpui::ScrollEvent, _, cx| this.wheel_bulk(e, cx)))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_bulk(cx))))
-            .when(currency::has_choice(cur, poe2), |d| {
-                let coins: Vec<&str> = ["chaos", "divine", "exalted"].into_iter().filter(|c| (poe2 || *c != "exalted") && l.coins.holds(c)).collect();
-                d.child(self.small("coins", l.coins != Coins::All).px(px(3.)).tooltip(tip(currency::title(l.coins, cur, poe2)))
-                    .child(div().flex().justify_center().w(px(if poe2 { 29. } else { 21. })).children(coins.into_iter().enumerate().filter_map(|(i, c)| {
+            .map(|d| {
+                let pictures: Vec<&str> = ["chaos", "divine", "exalted"].into_iter().filter(|c| match coins.tag() { Some(t) => t == *c, None => currency::steps(poe2, mixed).iter().any(|s| s.tag() == Some(c)) }).collect();
+                d.child(self.small("coins", coins != Coins::All).debug_selector(|| "coins".into()).px(px(3.)).tooltip(tip(currency::title(coins, mixed, poe2)))
+                    .child(div().flex().justify_center().w(px(if poe2 { 29. } else { 21. })).children(pictures.into_iter().enumerate().filter_map(|(i, c)| {
                         Some(div().when(i > 0, |d| d.ml(px(-5.))).child(picture(coin(c)?.0, 13.)))
                     })))
-                    .children(l.said(Spot::Coins))
                     .on_click(cx.listener(|this, _, _, cx| this.step_coins(cx))))
             })
             .when(self.item.category == Some(ItemCategory::CapturedBeast), |d| d.child(self.small("keep-only", l.keep).gap(px(4.))
@@ -302,7 +301,6 @@ impl Panel {
         let mut out: Vec<(String, Rgba)> = vec![];
         if t.all_stale && wide { out.push((if t.all_shops { "All unsold for over a week" } else { "All over a week old, so they may be gone" }.into(), WARN)) }
         let some = |n: usize, none: &str| if n > 0 { n.to_string() } else { none.into() };
-        if l.coins != Coins::All { out.push((format!("{} in {}", some(t.in_coin, "None"), l.coins.what()), DIM)) }
         if l.bulk && wide { out.push((format!("{} {} with {}+", some(t.bulk_sellers, "No"), if t.bulk_sellers == 1 { "seller" } else { "sellers" }, l.least), DIM)) }
         if t.hidden > 0 && wide { out.push((format!("{} hidden by your Valdo Has / Not", t.hidden), DIM)) }
         if let Some(said) = t.left_out.clone().filter(|_| wide) { out.push((said, DIM)) }
@@ -358,9 +356,9 @@ impl Panel {
         let old = self.is_old();
         let then = l.then();
         let total = v.result.as_ref().map(|r| r.total);
-        let whites = total.filter(|t| settled && !old && *t < FEW_WHITES && self.preset().filters.rarity.as_ref().is_some_and(|r| !r.disabled && r.value == "normal"));
+        let coins = Coins::of(l.query.currency.as_deref());
+        let whites = total.filter(|t| settled && !old && coins == Coins::All && *t < FEW_WHITES && self.preset().filters.rarity.as_ref().is_some_and(|r| !r.disabled && r.value == "normal"));
         let short = self.matched().filter(|m| settled && m.0 < SHORT_LIST);
-        let no_coin = settled && !old && !l.bulk && l.coins != Coins::All && t.loaded > 0 && t.listings.is_empty();
         let everyone = |cx: &mut Context<Self>| div().placed("everyone").text_color(ACCENT).underline().cursor_pointer().tooltip(tip("Turn Merchant only off and search again: every online seller, in person too.")).child("Search every online seller").on_click(cx.listener(|this, _, _, cx| this.everyone(cx)));
         let wait = l.wait.map(|(from, all)| {
             let left = all.saturating_sub(from.elapsed());
@@ -386,10 +384,13 @@ impl Panel {
             } else {
                 d.children(lines)
             })
-            .when(no_coin, |d| d.child(self.notice_of(format!("No listings priced in {} among the {} loaded.", l.coins.what(), t.loaded))))
             .when(then.is_some() && total == Some(0.), |d| d.child(self.notice_of("It found no listings then.")))
             .when(settled && !old && total == Some(0.) && whites.is_none(), |d| d.child(self.notice()
-                .child(if merchant { "No listings from Merchant sellers." } else { "No listings." })
+                .child(match coins {
+                    Coins::All if merchant => "No listings from Merchant sellers.".into(),
+                    Coins::All => "No listings.".into(),
+                    one => format!("No listings in {}.", one.what()),
+                })
                 .children(self.lower_first().map(|w| div().placed("lower-first").debug_selector(|| "lower-first".into()).max_w_full().text_color(FG).child(w)))
                 .when(merchant, |d| d.child(everyone(cx)))))
             .when_some(whites, |d, n| {

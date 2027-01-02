@@ -14,7 +14,7 @@ const LISTED: [(Option<&str>, &str); 7] = [
     (None, "Listed: Any Time"), (Some("1day"), "1 Day Ago"), (Some("3days"), "3 Days Ago"), (Some("1week"), "1 Week Ago"),
     (Some("2weeks"), "2 Weeks Ago"), (Some("1month"), "1 Month Ago"), (Some("2months"), "2 Months Ago"),
 ];
-const COINS: [(Option<&str>, &str); 4] = [(None, "Any Currency"), (Some("chaos"), "Chaos Orb"), (Some("divine"), "Divine Orb"), (Some("chaos_divine"), "Both Orbs")];
+const COINS: [(Option<&str>, &str); 4] = [(None, "Any Currency"), (Some("chaos"), "Chaos Orb"), (Some("divine"), "Divine Orb"), (Some("chaos_divine"), "Chaos or Divine Orbs")];
 const COINS_POE2: [(Option<&str>, &str); 5] = [
     (None, "Any Currency"), (Some("exalted"), "Exalted Orb"), (Some("divine"), "Divine Orb"), (Some("chaos"), "Chaos Orb"), (Some("exalted_divine"), "Exalted or Divine Orbs"),
 ];
@@ -43,7 +43,7 @@ impl Panel {
         let t = &self.preset().filters.trade;
         let word = if t.offline { "Offline" } else if t.merchant_only && !bulk { "Merchant Only" } else { "Online" };
         let league = if t.league == self.title { String::new() } else { format!(", {}", t.league) };
-        let narrow = matches!(t.listed.as_deref(), Some("1day" | "3days" | "1week")) || t.currency.as_deref().is_some_and(|c| c != "chaos_divine");
+        let narrow = matches!(t.listed.as_deref(), Some("1day" | "3days" | "1week"));
         (format!("{word}{league}").into(), narrow)
     }
     pub(crate) fn open_online(&mut self, under: Bounds<Pixels>, bulk: bool, cx: &mut Context<Self>) {
@@ -117,7 +117,7 @@ impl Panel {
                 left.push(pick(word.into(), radio(on), on, word.into(), Box::new(move |t| t.listed = value.map(Into::into)), cx));
             }
             right.push(div().h(px(12.)).into_any_element());
-            // PoE 1's "Both Orbs" means any currency in PoE 2.
+            // PoE 1's "Chaos or Divine Orbs" means any currency in PoE 2.
             let now = t.currency.as_deref().filter(|c| !(poe2 && *c == "chaos_divine"));
             for (value, word) in if poe2 { &COINS_POE2[..] } else { &COINS[..] }.iter().copied() {
                 let on = now == value;

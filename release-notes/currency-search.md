@@ -1,0 +1,1 @@
+- Price check: the Currency button now searches the trade site for that currency, in both games. Refresh, Load More, Trade and saved searches keep it.

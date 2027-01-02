@@ -231,6 +231,77 @@ fn searching_anew_leaves_the_listings_while_the_site_says_wait(cx: &mut TestAppC
     assert_eq!(o.panel.read_with(o.cx, |p, _| p.said_on(Spot::Again)), None, "gone after a moment");
 }
 
+/// The currency chip: a search of its own once the clicks rest, kept by the arrow, Load More and the link. Going back to one just found asks nothing.
+fn a_currency_is_searched_for(game: Game, name: &str, clicks: usize, coin: &'static str, cx: &mut TestAppContext) {
+    let asked: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+    let log = asked.clone();
+    let refuse = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let no = refuse.clone();
+    let site: Trade = Arc::new(move |req| {
+        let mut answer = if req.path.contains("/search/") {
+            let body: serde_json::Value = serde_json::from_str(req.body.as_deref().unwrap()).unwrap();
+            let coin = body.pointer("/query/filters/trade_filters/filters/price/option").map_or("any", |o| o.as_str().unwrap()).to_owned();
+            log.lock().unwrap().push(coin.clone());
+            if no.load(Ordering::Relaxed) { return Ok(Response { status: 429, headers: Headers::new([("Retry-After", "60")]), body: vec![] }) }
+            super::json(200, json!({ "id": format!("Q{coin}"), "total": 60, "result": (0..60).map(|i| format!("{coin}-{i}")).collect::<Vec<_>>() }))?
+        } else {
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
+            super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                let (coin, n) = id.split_once('-').unwrap();
+                json!({ "id": id, "item": { "ilvl": 84, "identified": true }, "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": n.parse::<u32>().unwrap() + 20, "currency": if coin == "any" { "divine" } else { coin } },
+                    "account": { "name": format!("{id}#1234"), "lastCharacterName": "x", "online": {} }, "whisper": "@x hi" } })
+            }).collect::<Vec<_>>() }))?
+        };
+        answer.headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:60:60"), ("X-Rate-Limit-Ip-State", "1:60:0")]);
+        Ok(answer)
+    });
+    let mut o = searched(game, name, site, cx);
+    o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(1600.)));
+    let click = |o: &mut Open, times: usize| {
+        for _ in 0..times {
+            o.cx.run_until_parked();
+            let chip = o.cx.debug_bounds("coins").expect("the chip").center();
+            o.cx.simulate_click(chip, gpui::Modifiers::none());
+            o.cx.executor().advance_clock(Duration::from_millis(200));
+        }
+        o.cx.executor().advance_clock(Duration::from_secs(1));
+        o.cx.run_until_parked();
+    };
+    let of = |p: &Panel, coin: &str, n: usize| p.settled() && p.loaded() == n && p.listings.as_ref().is_some_and(|l| !l.is_put_back() && l.loaded().iter().all(|x| x.price_currency == coin));
+    let log = || asked.lock().unwrap().join(" ");
+    let steps = if game == Game::Poe2 { 4 } else { 3 };
+    std::thread::sleep(Duration::from_millis(100));
+    click(&mut o, clicks);
+    o.until("the currency's listings", |p, _| of(p, coin, 20));
+    assert_eq!(log(), format!("any {coin}"), "{game:?}: one search for all the clicks");
+    assert!(o.panel.read_with(o.cx, |p, _| p.trade_link()).unwrap().ends_with(&format!("/Q{coin}")), "{game:?}");
+    // All the way round and back to the same: nothing to search for. On to Any and back: both are kept.
+    click(&mut o, steps);
+    click(&mut o, steps - clicks);
+    o.until("any currency again", |p, _| of(p, "divine", 20));
+    click(&mut o, clicks);
+    o.until("the currency again", |p, _| of(p, coin, 20));
+    assert_eq!(log(), format!("any {coin}"), "{game:?}: kept");
+    more(&mut o);
+    o.until("more in that currency", |p, _| of(p, coin, 40));
+    std::thread::sleep(Duration::from_millis(100));
+    o.panel.update(o.cx, |p, cx| p.refresh(cx));
+    o.until("the arrow's listings", |p, _| of(p, coin, 20));
+    assert_eq!(log(), format!("any {coin} {coin}"), "{game:?}: the arrow keeps it");
+    // Told to wait: the older listings stay, and the link is of the new search.
+    refuse.store(true, Ordering::Relaxed);
+    std::thread::sleep(Duration::from_millis(100));
+    click(&mut o, steps - clicks);
+    o.until("the wait", |p, _| p.settled() && p.listings.as_ref().is_some_and(|l| l.is_put_back()));
+    let (link, shown) = o.panel.read_with(o.cx, |p, _| (p.trade_link().unwrap(), p.coins().0));
+    assert!(!link.contains(&format!("Q{coin}")) && shown == woke_net::table::currency::View::All, "{game:?}: {link}");
+}
+
+#[gpui::test]
+fn a_currency_is_searched_for_poe1(cx: &mut TestAppContext) { a_currency_is_searched_for(Game::Poe1, "rare-ring", 1, "chaos", cx) }
+#[gpui::test]
+fn a_currency_is_searched_for_poe2(cx: &mut TestAppContext) { a_currency_is_searched_for(Game::Poe2, "MoriorInvictus", 3, "chaos", cx) }
+
 /// Signed out, the trade site refuses every currency search: the window asks for a sign-in, and the offers come after it.
 #[gpui::test]
 fn currency_offers_ask_for_a_sign_in_and_come_after_it(cx: &mut TestAppContext) {

@@ -48,6 +48,18 @@ pub struct Market {
 }
 
 const WAITING_ROWS: usize = 10;
+/// Clicks on the currency this close together are searched for once.
+const COINS_REST: Duration = Duration::from_millis(500);
+
+/// The currency chip, over all of an item's searches.
+#[derive(Default)]
+pub(crate) struct PaidIn {
+    /// What Any searches in: none, or two currencies at once.
+    mixed: Option<String>,
+    /// Clicked, and searched for once the clicks rest: from which currency, and to which.
+    to: Option<(Option<String>, Option<String>)>,
+    turn: usize,
+}
 /// A list this short suggests a new search.
 const SHORT_LIST: usize = 5;
 /// Fewer white copies than this offer a search for any rarity.
@@ -198,8 +210,7 @@ pub(crate) struct Table {
     keeps: usize,
     /// Every row is a merchant's.
     all_shops: bool,
-    /// Priced in the coin picked, and sellers with two or more.
-    in_coin: usize,
+    /// Sellers with enough of them.
     bulk_sellers: usize,
     /// Those with fewer than asked for, but more than one.
     fewer: usize,
@@ -210,7 +221,7 @@ const SELLER: f32 = 92.;
 const SELLER_LEAST: f32 = 54.;
 /// The button a word is said on, for a moment.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Spot { Bulk, Coins, Keep, Pricier, Again, /** Nothing says it: enough of the gem as it is asked for. */ Gem }
+pub(crate) enum Spot { Bulk, Keep, Pricier, Again, /** Nothing says it: enough of the gem as it is asked for. */ Gem }
 /// How many pages a gem's search loads by itself until enough of them fit.
 const GEM_PAGES: usize = 3;
 /// Why Load more brought nothing, and until when the trade site wants no more.
@@ -239,10 +250,10 @@ pub(crate) struct Listings {
     gem: super::tooltip_gem::GemWant,
     /// How the filters now relate to that search.
     pub(crate) now: Results,
-    /// What's picked of the three below, read by a loading that runs: it ends when its own is put off.
-    want: Arc<Mutex<(bool, bool, Coins, u32)>>,
-    /// How the listings before were looked at, for when the trade site puts them back.
-    before: Option<(bool, Coins)>,
+    /// What's picked of the two below, read by a loading that runs: it ends when its own is put off.
+    want: Arc<Mutex<(bool, bool, u32)>>,
+    /// Whether the listings before were looked at as Bulk, for when the trade site puts them back.
+    before: Option<bool>,
     /// They're back: whether the search still to come was asked for as Bulk.
     to_come: Option<bool>,
     bulk: bool,
@@ -252,7 +263,8 @@ pub(crate) struct Listings {
     open: HashSet<String>,
     /// Only beasts with a chance not to be used up.
     keep: bool,
-    coins: Coins,
+    /// The currency was picked on the chip: it stays while the next answer is awaited.
+    by_coin: bool,
     past: Option<f64>,
     note: Option<(Spot, SharedString)>,
     loading_more: bool,
@@ -277,7 +289,7 @@ impl Listings {
     pub(crate) fn is_bulk(&self) -> bool { self.to_come.unwrap_or(self.bulk) }
     fn new(search: ListingSearch, query: ListingQuery, columns: Vec<Column>, asked: serde_json::Value, name: String, searched: Vec<StatRow>) -> Listings {
         Listings {
-            search, query, columns, asked, made_at: now_ms().round(), name, searched, gem: Default::default(), now: Results::Current, want: Arc::new(Mutex::new((false, false, Coins::All, 0))), before: None, to_come: None, bulk: false, least: 0, open: HashSet::new(), keep: false, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), folding: Folding::default(), rated: false, over: None,
+            search, query, columns, asked, made_at: now_ms().round(), name, searched, gem: Default::default(), now: Results::Current, want: Arc::new(Mutex::new((false, false, 0))), before: None, to_come: None, bulk: false, least: 0, open: HashSet::new(), keep: false, by_coin: false, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), folding: Folding::default(), rated: false, over: None,
         }
     }
     /// Whose lines are lit.
@@ -436,13 +448,14 @@ impl Panel {
         for id in self.boxes.keys().copied().collect::<Vec<_>>() { self.left_box(id, cx) }
         if self.asks_which() { return if !bulk { self.asked_early(super::unid::Asked::Search) } }
         if self.answered_elsewhere(cx) { return }
+        let by_coin = self.take_coins() || self.listings.as_ref().is_some_and(|l| l.by_coin);
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
         let (columns, name) = (self.columns(), self.log_name());
         let (rows, query) = (stat_rows(self.stats(), self.data.is_poe2()), self.query_of(&body, &columns, fresh));
         market.prices.want();
         market.client.count_as(woke_net::trade::allowance::type_label(&self.item));
         let keep = self.listings.as_ref().is_some_and(|l| l.keep);
-        let before = self.listings.as_ref().filter(|l| !l.table.view.listings.is_empty()).map(|l| (l.bulk, l.coins));
+        let before = self.listings.as_ref().filter(|l| !l.table.view.listings.is_empty()).map(|l| l.bulk);
         self.chart_gives_way(cx);
         // The same verdict again is a new point when it's from a new search.
         self.log.last = None;
@@ -453,7 +466,7 @@ impl Panel {
         let least = self.kit.maps.bulk_least();
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.tooltip.motion.searched();
-        self.listings = Some(Listings { gem: self.gem_wants(), before, keep, bulk, least, want: Arc::new(Mutex::new((bulk, keep, Coins::All, least))), ..Listings::new(search, query, columns, body, name, rows) });
+        self.listings = Some(Listings { gem: self.gem_wants(), before, keep, by_coin, bulk, least, want: Arc::new(Mutex::new((bulk, keep, least))), ..Listings::new(search, query, columns, body, name, rows) });
         self.recount(cx);
         self.count_up(cx);
         if bulk { self.load_enough(Spot::Bulk, cx) } else if !self.gem_wants().vaal.is_none() { self.load_enough(Spot::Gem, cx) }
@@ -484,9 +497,9 @@ impl Panel {
         // Refused for now, or not answered: the listings from before stay as they were looked at.
         if !view.fetching && view.result.is_some() && (view.limit_wait.is_some() || view.no_answer) && let Some(b) = l.before.take() {
             l.to_come = Some(l.bulk);
-            (l.bulk, l.coins) = b;
+            l.bulk = b;
         }
-        *l.want.lock().unwrap_or_else(|e| e.into_inner()) = (l.bulk, l.keep, l.coins, l.least);
+        *l.want.lock().unwrap_or_else(|e| e.into_inner()) = (l.bulk, l.keep, l.least);
         let Some(l) = self.listings.as_ref() else { return };
         let grouped = l.search.grouped();
         let loaded = view.listings.len();
@@ -520,10 +533,10 @@ impl Panel {
         let once = l.query.sellers_once;
         let cheapest = |all: &[Listing]| -> Vec<Listing> { rows::cheapest_of_each(all, |x| worth.listing(x)).into_iter().map(|i| all[i].clone()).collect() };
         let found: Insight = if once { insight::build(&cheapest(&plain), |_| 1, &worth, now) } else { insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now) };
-        let asks = (view.then.is_none() && self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league), once));
-        let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
-        let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
-        let in_coin = listings.len();
+        // Your place among all sellers, not among those of one currency: it stays as the search before found it.
+        let one_coin = l.by_coin && Coins::of(l.query.currency.as_deref()) != Coins::All;
+        let asks = (view.then.is_none() && !one_coin && self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league), once));
+        let mut listings = grouped.clone();
         let many = if l.bulk { rows::sellers(rows::of_bulk_sellers(&listings, 2)) } else { 0 };
         if l.bulk { listings = rows::of_bulk_sellers(&listings, l.least).into_iter().cloned().collect() }
         let bulk_sellers = if l.bulk { rows::sellers(&listings) } else { 0 };
@@ -603,7 +616,7 @@ impl Panel {
             // By all of them, so that nothing moves aside when a seller's open.
             any_yours: listings.iter().any(|g| worth.your_unit(g.listing.price_amount, &g.listing.price_currency).is_some()), counts,
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
-            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, tags_more, loaded, hidden, left_out, marks, ways, keeps, in_coin, bulk_sellers, fewer,
+            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, tags_more, loaded, hidden, left_out, marks, ways, keeps, bulk_sellers, fewer,
             narrowed: false, all_shops: false, blank, snug: None, no_quality: false, no_sockets: false, terse: Terse::No, tags_need: 0.,
         };
         table.all_shops = table.listings.iter().all(|g| g.listing.has_fee);
@@ -772,21 +785,21 @@ impl Panel {
         }).detach();
     }
 
-    /// Bulk and the currency chip filter what's loaded, so they load on until enough show.
+    /// Bulk and Keep Only filter what's loaded, so they load on until enough show.
     fn load_enough(&mut self, spot: Spot, cx: &mut Context<Self>) {
         let category = self.item.category.clone();
         let Some(l) = self.listings.as_ref() else { return };
-        let (want, gem, picked, collapse, same) = (l.want.clone(), l.gem, l.coins, l.query.collapse_merchant, l.query.same.clone());
+        let (want, gem, collapse, same) = (l.want.clone(), l.gem, l.query.collapse_merchant, l.query.same.clone());
         let job = l.search.load_more(if spot == Spot::Gem { GEM_PAGES } else { usize::MAX }, move |v| {
-            let (bulk, keep, coins, least) = *want.lock().unwrap_or_else(|e| e.into_inner());
+            let (bulk, keep, least) = *want.lock().unwrap_or_else(|e| e.into_inner());
             // Put off meanwhile, or the search has to wait: these would be the older one's pages.
-            if v.limit_wait.is_some() || !match spot { Spot::Bulk => bulk, Spot::Keep => keep, Spot::Gem => !bulk, _ => coins == picked } { return true }
+            if v.limit_wait.is_some() || !match spot { Spot::Bulk => bulk, Spot::Keep => keep, _ => !bulk } { return true }
             let all: Vec<Grouped> = woke_net::trade::listing::fold_seller_listings(&v.listings, collapse, &*same).into_iter()
-                .filter(|g| gem.fits(&g.listing) && coins.holds(&g.listing.price_currency) && (!keep || beast_keep(category.as_ref(), &g.listing.listed_item).is_some())).collect();
+                .filter(|g| gem.fits(&g.listing) && (!keep || beast_keep(category.as_ref(), &g.listing.listed_item).is_some())).collect();
             if bulk { rows::sellers(rows::of_bulk_sellers(&all, least)) >= rows::BULK_ENOUGH } else { rows::sellers(&all) >= currency::ENOUGH }
         });
         self.after(job, move |this, note, cx| {
-            let still = this.listings.as_ref().is_some_and(|l| match spot { Spot::Bulk => l.bulk, Spot::Keep => l.keep, Spot::Gem => false, _ => l.coins == picked });
+            let still = this.listings.as_ref().is_some_and(|l| match spot { Spot::Bulk => l.bulk, Spot::Keep => l.keep, _ => false });
             if let Some(n) = note.filter(|_| still) { this.say_there(spot, n, cx) }
         }, cx);
     }
@@ -825,14 +838,40 @@ impl Panel {
         self.recount(cx);
         if on { self.load_enough(Spot::Keep, cx) }
     }
-    fn step_coins(&mut self, cx: &mut Context<Self>) {
-        let poe2 = self.data.is_poe2();
-        let Some(l) = self.listings.as_mut() else { return };
-        l.coins = currency::next(l.coins, poe2, l.query.currency.as_deref());
-        l.note = None;
-        let on = l.coins != Coins::All;
-        self.recount(cx);
-        if on { self.load_enough(Spot::Coins, cx) }
+    /// What the chip shows, and what Any is: the currency clicked to, before its search goes out too.
+    pub(crate) fn coins(&self) -> (Coins, Option<&str>) {
+        let now = self.preset().filters.trade.currency.as_deref();
+        let asked = self.paid_in.to.as_ref().filter(|t| t.0.as_deref() == now).map_or(now, |t| t.1.as_deref());
+        let shown = Coins::of(asked);
+        (shown, if shown == Coins::All { asked } else { self.paid_in.mixed.as_deref() })
+    }
+    /// The next currency, searched for once the clicks rest. Any search before that takes it along.
+    pub(crate) fn step_coins(&mut self, cx: &mut Context<Self>) {
+        let (shown, mixed) = self.coins();
+        let mixed = mixed.map(str::to_owned);
+        let to = currency::next(shown, self.data.is_poe2(), mixed.as_deref());
+        let now = self.preset().filters.trade.currency.clone();
+        let to = to.tag().map(Into::into).or_else(|| mixed.clone());
+        let turn = self.paid_in.turn + 1;
+        self.paid_in = PaidIn { mixed, to: Some((now, to)), turn };
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(COINS_REST).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.paid_in.turn != turn { return }
+                let changed = this.paid_in.to.as_ref().is_some_and(|(from, to)| from != to && *from == this.preset().filters.trade.currency);
+                if !changed { this.paid_in.to = None; return cx.notify() }
+                if let Some(bulk) = this.listings.as_ref().map(Listings::is_bulk) { this.search(bulk, false, cx) }
+            });
+        }).detach();
+    }
+    /// The currency clicked to becomes the search's own, unless another was picked elsewhere since.
+    fn take_coins(&mut self) -> bool {
+        let Some((from, to)) = self.paid_in.to.take() else { return false };
+        let trade = &mut self.preset_mut().filters.trade;
+        let takes = trade.currency == from;
+        if takes { trade.currency = to }
+        takes
     }
     pub(crate) fn load_more(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut().filter(|l| !l.loading_more && !l.table.view.fetching && l.more_wait() == 0.) else { return };
@@ -870,7 +909,8 @@ impl Panel {
     }
     fn floor(&self) -> Option<currency::Floor> {
         let l = self.listings.as_ref()?;
-        if !l.table.view.source_capped || self.is_old() { return None }
+        // Older listings under a wait are in the currency of their own search.
+        if !l.table.view.source_capped || self.is_old() || l.is_put_back() { return None }
         currency::pricier_floor(&l.table.view.listings, l.query.currency.as_deref(), self.data.is_poe2(), l.past)
     }
     fn pricier(&mut self, cx: &mut Context<Self>) {
@@ -894,7 +934,7 @@ impl Panel {
     /// The search on the trade site: the answer on screen, or the filters as they are.
     pub(crate) fn trade_link(&self) -> Option<String> {
         let market = self.market.as_ref()?;
-        let shown = self.listings.as_ref().filter(|_| !self.is_old());
+        let shown = self.listings.as_ref().filter(|l| !self.is_old() && !l.is_put_back());
         let id = shown.and_then(|l| l.table.view.result.as_ref()).map(|r| r.id.as_str());
         Some(woke_net::client::trade_link(&market.client.options(), &self.preset().filters.trade.league, &self.body()?, id))
     }
