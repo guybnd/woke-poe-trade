@@ -1,1 +1,1 @@
-- Price check: two new chips under Rare Mods for PoE 2, both on. Deflection selects deflection modifiers, and Armour as Ele selects armour that also applies to elemental damage.
+- Price check: new Deflection and Armour as Ele chips under Rare Mods in PoE 2, both on by default.
