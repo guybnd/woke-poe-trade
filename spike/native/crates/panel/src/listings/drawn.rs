@@ -1,6 +1,9 @@
 //! How the listings are drawn: the bar over them, each line, how wide its columns are, and what stands there with none.
 use super::*;
 
+const FRACTURED_EDGE: Rgba = ca(0xa29162, 0.5);
+const DESECRATED_EDGE: Rgba = ca(0x9fd36a, 0.5);
+
 /// Words on hover for a cell without its own.
 pub(super) fn told(id: &'static str, words: impl Into<SharedString>, cell: AnyElement) -> AnyElement {
     let words: SharedString = words.into();
@@ -105,7 +108,7 @@ impl Panel {
         let all = 16. + 18. * t.runes as f32;
         if t.runes == 0 { 0. } else if t.snug.is_some() { (all / look::widened()).max(46.) } else { all }
     }
-    pub(super) fn count_width(t: &Table) -> f32 { t.snug.map_or(21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. }, |s| s.count) + if t.twice && t.snug.is_none() { 40. } else { 0. } + if t.keeps > 0 { KEEP } else { 0. } + t.marks }
+    pub(super) fn count_width(t: &Table) -> f32 { t.snug.map_or(21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. }, |s| s.count) + if t.snug.is_none() { t.tags_more } else { 0. } + if t.keeps > 0 { KEEP } else { 0. } + t.marks }
     /// The table's other columns, in order: a cell of each for one line. `fade` leaves the last
     /// one out: a time says how old it is in its full colour.
     pub(super) fn cells(&self, t: &Table, fade: f32, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
@@ -181,6 +184,10 @@ impl Panel {
         let line = &t.lines[i];
         let x = &t.listings[line.row.members[0]].listing;
         let chip = |s: &'static str, w: f32| div().flex_none().when(w > 0., |d| d.w(look::wide(w)).flex().justify_center()).px(px(4.)).border_1().border_color(DOWN).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(DOWN).whitespace_nowrap().child(s.to_uppercase());
+        // One chip with the line between its halves: each has its own colour and edge.
+        let split = || div().flex().flex_none()
+            .child(chip("Frac.", 0.).rounded_r(px(0.)).border_r_0().text_color(MOD_FRACTURED).border_color(FRACTURED_EDGE))
+            .child(chip("Desec.", 0.).rounded_l(px(0.)).text_color(MOD_DESECRATED).border_color(DESECRATED_EDGE));
         let found = coin(&x.price_currency);
         let amount = woke_net::client::number_text(x.price_amount);
         let (amount_wide, yours_wide) = t.snug.map_or((36., 75.), |s| (s.amount, s.yours));
@@ -196,10 +203,11 @@ impl Panel {
         let covered = t.ways.covers_tags(&line.way, over == Some(i));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.)).when(!line.marks.is_empty(), |d| d.w_full().overflow_hidden())
             .child(self.way(i, &line.way, x.has_note, t.ways, over == Some(i), t.counts.then_some(line.row.count), cx))
-            .children(t.tag(line.row.dropped, x).map(|(what, s)| chip(s, t.even(what)).debug_selector(|| format!("tag-{i}")).map(|d| match what {
+            .children(t.tag(line.row.dropped, x).map(|(what, s)| if what == Tag::Both { split() } else { chip(s, t.even(what)) }.debug_selector(|| format!("tag-{i}")).map(|d| match what {
                 Tag::Sanctified => d.text_color(c(0xf2dc96)).border_color(ca(0xf2dc96, 0.45)),
-                Tag::Fractured => d.text_color(MOD_FRACTURED).border_color(ca(0xa29162, 0.5)),
-                Tag::LeftOut | Tag::Corrupted => d,
+                Tag::Fractured => d.text_color(MOD_FRACTURED).border_color(FRACTURED_EDGE),
+                Tag::Desecrated => d.text_color(MOD_DESECRATED).border_color(DESECRATED_EDGE),
+                Tag::LeftOut | Tag::Corrupted | Tag::Both => d,
             }).when(covered, |d| d.invisible())))
             .children(beast_keep(self.item.category.as_ref(), &x.listed_item).map(|n| div().placed(("keep", i)).flex_none().px(px(4.)).border_1().border_color(UP).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(UP).whitespace_nowrap()
                 .tooltip(tip(format!("{n}% chance not to be consumed when sacrificed at the Blood Altar"))).child(format!("{n}% keep"))))

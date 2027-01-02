@@ -1,0 +1,1 @@
+- PoE 2: a Desecrated tag on the price check's listings. Fractured and Desecrated share one, split down the middle.

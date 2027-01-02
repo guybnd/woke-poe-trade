@@ -280,22 +280,22 @@ fn a_whisper_that_never_went_out_isnt_said_to_have(cx: &mut TestAppContext) {
     }
 }
 
-/// One tag a line: corrupted goes before fractured, and no tag reaches into the next column, at any text size.
+/// One tag a line: corrupted goes before fractured and desecrated, those two share one, and no tag reaches into the next column, at any text size.
 fn a_line_has_one_tag_in_its_own_column(game: Game, name: &str, cx: &mut TestAppContext) {
     let site: Trade = Arc::new(|req| {
-        if req.path.contains("/search/") { return super::json(200, json!({ "id": "Q", "total": 6, "result": (0..6).map(|i| format!("row{i}")).collect::<Vec<_>>() })) }
+        if req.path.contains("/search/") { return super::json(200, json!({ "id": "Q", "total": 9, "result": (0..9).map(|i| format!("row{i}")).collect::<Vec<_>>() })) }
         let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
         super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
             let n = id[3..].parse::<u32>().unwrap();
-            json!({ "id": id, "item": { "ilvl": 84, "identified": true, "corrupted": n < 2, "sanctified": n == 2, "fractured": n != 4,
+            json!({ "id": id, "item": { "ilvl": 84, "identified": true, "corrupted": n < 2, "sanctified": n == 2, "fractured": n != 4 && n != 6, "desecrated": matches!(n, 1 | 2 | 6 | 7),
                 "sockets": [{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }], "socketedItems": [{ "socket": 0, "baseType": "Body Rune" }] },
                 "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": n + 100, "currency": "chaos" }, "account": { "name": format!("seller{n}#1234"), "lastCharacterName": "x", "online": {} }, "whisper": "@x hi" } })
         }).collect::<Vec<_>>() }))
     });
     let mut o = open(game, &item(game, name), site, |p, _| p, cx);
     o.step("search");
-    o.until("six listings", |p, _| p.settled() && p.loaded() == 6);
-    assert_eq!(o.panel.read_with(o.cx, |p, _| p.tags_shown()), [Some("Corrupted"), Some("Corrupted"), Some("Sanctified"), Some("Fractured"), None, Some("Fractured")], "{name}");
+    o.until("nine listings", |p, _| p.settled() && p.loaded() == 9);
+    assert_eq!(o.panel.read_with(o.cx, |p, _| p.tags_shown()), [Some("Corrupted"), Some("Corrupted"), Some("Sanctified"), Some("Fractured"), None, Some("Fractured"), Some("Desecrated"), Some("Frac. Desec."), Some("Fractured")], "{name}");
     for seller in [woke_choices::Seller::No, woke_choices::Seller::Account] {
         for scale in [1., 1.25, 1.5, 2.] {
             gpui::set_text_scale(scale);
