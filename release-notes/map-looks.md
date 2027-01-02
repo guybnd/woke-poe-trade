@@ -1,3 +1,3 @@
-- Loot filter (PoE 2): a waystone's box shows its tier.
-- Loot filter (PoE 1): a map's box shows its rarity.
-- Loot filter: corrupted maps and waystones have a red outline.
+- Loot filter (PoE 2): a waystone's box colour shows its tier.
+- Loot filter (PoE 1): a map's box colour shows its rarity.
+- Loot filter: corrupted maps and waystones have a red outline and minimap square.
