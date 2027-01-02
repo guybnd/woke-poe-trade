@@ -38,6 +38,32 @@ fn a_rare_starts_with_its_obvious_mods() {
     }
 }
 
+/// Deflection and armour that applies to elemental damage: PoE 2 only, each by its own switch and its tier.
+#[test]
+fn deflection_and_armour_as_ele_are_kinds() {
+    let (deflect, armour) = ("Gain Deflection Rating equal to #% of Evasion Rating", "#% of Armour also applies to Elemental Damage");
+    let own = text("poe2/RareBodyDeflectionArmourAsEle.txt");
+    let ticks = |w: &'static World, t: &str, obvious| {
+        let item = woke_core::parse(&w.data, t).unwrap();
+        let made = create_presets(&w.data, &w.tables, &item, &Options { start: Start::Obvious, obvious, ..Options::new("Standard") }).unwrap();
+        let preset = made.presets.into_iter().find(|p| p.id == made.active).unwrap();
+        on(&Open { w, item, preset, edits: Edits::default() }).into_iter().filter(|r| [deflect, armour].contains(r)).map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(ticks(&TWO, &own, Obvious::default()), [deflect, armour]);
+    for (kind, left) in [(Kind::Deflection, armour), (Kind::ArmourAsEle, deflect)] {
+        let mut o = Obvious::default();
+        o.set(kind, false);
+        assert_eq!(ticks(&TWO, &own, o), [left], "without {kind:?}");
+        assert!(kind.is_in(true) && !kind.is_in(false));
+    }
+    let low = own.replace("(Tier: 2)", "(Tier: 4)").replace("(Tier: 1)", "(Tier: 4)");
+    assert!(ticks(&TWO, &low, Obvious::default()).is_empty(), "tier 4");
+    // On boots too, which sell on little else, and a shield.
+    for (class, base) in [("Body Armours", "Lizardscale Coat"), ("Boots", "Steeltoe Boots"), ("Shields", "Bulwark Tower Shield"), ("Helmets", "Brimmed Helm")] {
+        assert_eq!(ticks(&TWO, &own.replace("Body Armours", class).replace("Lizardscale Coat", base), Obvious::default()), [deflect, armour], "{base}");
+    }
+}
+
 /// What gear nobody made a list for sells on isn't known: it starts with its best mods, and a cluster jewel with what makes it one.
 #[test]
 fn jewels_start_with_their_best_mods() {

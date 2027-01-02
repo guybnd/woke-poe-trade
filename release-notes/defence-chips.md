@@ -1,0 +1,1 @@
+- Price check: new Deflection and Armour as Ele chips under Rare Mods in PoE 2, both on by default.
