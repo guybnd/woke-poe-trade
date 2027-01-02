@@ -1,0 +1,1 @@
+- PoE 2, Expedition Solver: Alt + Q also shows the boss and drops on The Sanguar Sanctuary and other places with no biome, and on maps not yet revealed, such as Eye of the Storm.

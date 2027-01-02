@@ -2,6 +2,7 @@
 //! their look. Ported from main/src/woke/rumour-vision.ts.
 use crate::image::{Image, Line, Rect, least, most, round};
 use crate::tooltip::LINE_H;
+use std::sync::LazyLock;
 
 /// Reads lines, several at once.
 pub type Read<'a> = &'a dyn Fn(&[Line]) -> Vec<String>;
@@ -141,7 +142,7 @@ fn widest((x0, x1): (i32, i32), (y0, y1): (i32, i32), gap: i32, test: impl Fn(i3
 
 /// A charted island's tooltip: its map's name, "Biome: …", and its widest mod, if it has any.
 #[derive(Clone, Copy)]
-pub struct Tip { pub title: Rect, biome: Rect, pub mods: Option<Rect> }
+pub struct Tip { pub title: Rect, biome: Option<Rect>, pub mods: Option<Rect> }
 
 pub fn island(img: &Image, (cx, cy): (i32, i32), ref_h: i32) -> Option<Tip> {
     let h = ref_h as f64;
@@ -168,7 +169,7 @@ pub fn island(img: &Image, (cx, cy): (i32, i32), ref_h: i32) -> Option<Tip> {
         let title = widest(w, title, wide, is_bright)?;
         // Both sit over the middle of the mods.
         let off = |r: &Rect| (r.middle() - cx).abs() > h * 0.05;
-        (!off(&title) && !off(&biome)).then_some(Tip { title, biome, mods: Some(mods) })
+        (!off(&title) && !off(&biome)).then_some(Tip { title, biome: Some(biome), mods: Some(mods) })
     })
 }
 /// A map's title, in the game's light and dark gold.
@@ -176,7 +177,13 @@ fn gold(p: [u8; 3]) -> bool {
     let [b, g, r] = p.map(|v| v as i32);
     r >= 110 && r > g && g > b && 100 * (r - b) >= 22 * r && 100 * (r - b) <= 50 * r && (55..=90).contains(&(100 * (g - b) / (r - b)))
 }
-/// The tooltip of a map with no mods, as a boss's island is: a gold line with "Biome: …" under its middle. Nearest the cursor.
+/// The line about a place, in the game's orange: "Surrounded by the rising crimson lakes, …"
+fn orange(p: [u8; 3]) -> bool {
+    let [b, g, r] = p.map(|v| v as i32);
+    r >= 110 && (42..=66).contains(&(100 * g / r)) && 100 * b <= 32 * r
+}
+/// The tooltip of a map with no mods, as a boss's island is: a gold line with "Biome: …" under its middle, or the
+/// line about the place, as at The Sanguar Sanctuary. Nearest the cursor.
 pub fn plain(img: &Image, (cx, cy): (i32, i32), ref_h: i32) -> Option<Tip> {
     let h = ref_h as f64;
     // Its middle is over the island, or pushed in from the window's edge.
@@ -231,14 +238,44 @@ pub fn plain(img: &Image, (cx, cy): (i32, i32), ref_h: i32) -> Option<Tip> {
         let w = (round(middle - half).max(0), round(middle + half).min(img.w));
         let below = (title.bottom() + 1, round(title.bottom() as f64 + h * 0.05).min(img.h));
         let white = |x, y| { let p = img.at(x, y); bright(p) && 5 * (most(p) as i32 - least(p) as i32) <= most(p) as i32 };
-        let (a, b) = bands(below, w, 2, round(h * 0.003), white).into_iter().find(|b| b.1 - b.0 + 1 >= round(h * 0.008).max(3))?;
-        let biome = widest(w, (a, b), wide, white)?;
-        ((b - a) as f64 <= h * 0.03 && biome.w as f64 >= h * 0.03 && (biome.middle() - middle).abs() <= h * 0.03).then_some(Tip { title, biome, mods: None })
+        let tall = |b: &(i32, i32)| b.1 - b.0 + 1 >= round(h * 0.008).max(3) && (b.1 - b.0) as f64 <= h * 0.03;
+        let centred = |r: &Rect, least: f64| r.w as f64 >= h * least && (r.middle() - middle).abs() <= h * 0.03;
+        let biome = bands(below, w, 2, round(h * 0.003), white).into_iter().find(|b| b.1 - b.0 + 1 >= round(h * 0.008).max(3)).filter(tall).and_then(|b| widest(w, b, wide, white)).filter(|r| centred(r, 0.03));
+        if biome.is_some() { return Some(Tip { title, biome, mods: None }) }
+        // Icons and a Waystone can stand between the two.
+        let w = (round(middle - h * 0.3).max(0), round(middle + h * 0.3).min(img.w));
+        let lit = |x, y| orange(img.at(x, y));
+        let below = (title.bottom() + 1, round(title.bottom() as f64 + h * 0.16).min(img.h));
+        bands(below, w, round(h * 0.01).max(4), round(h * 0.002), lit).into_iter().filter(tall).any(|b| widest(w, b, wide, lit).is_some_and(|r| centred(&r, 0.08))).then_some(Tip { title, biome: None, mods: None })
     })
 }
-/// The map's name, once "Biome" is read under it.
+/// The places a boss is fought, as the Atlas has them: with no "Biome" under it only such a name is one.
+static ARENAS: LazyLock<Vec<String>> = LazyLock::new(|| {
+    let file: serde_json::Value = serde_json::from_str(include_str!("../../net/data/poe2-bosses.json")).expect("the app's own file");
+    file["bosses"].as_array().into_iter().flatten().flat_map(|f| [&f["maps"], &f["also"]]).filter_map(|m| m.as_array()).flatten().filter_map(|m| m.as_str()).map(letters).collect()
+});
+fn letters(s: &str) -> String { s.to_lowercase().chars().filter(char::is_ascii_lowercase).collect() }
+/// One of them, two letters off at most. Who is fought there is the marks' to say.
+fn is_arena(said: &str) -> bool {
+    let said = letters(said);
+    ARENAS.iter().any(|a| {
+        let (a, b) = (a.as_bytes(), said.as_bytes());
+        if a.len().abs_diff(b.len()) > 2 { return false }
+        let mut row: Vec<usize> = (0..=b.len()).collect();
+        for (i, x) in a.iter().enumerate() {
+            let mut corner = std::mem::replace(&mut row[0], i + 1);
+            for (j, y) in b.iter().enumerate() {
+                let next = (corner + usize::from(x != y)).min(row[j] + 1).min(row[j + 1] + 1);
+                corner = std::mem::replace(&mut row[j + 1], next);
+            }
+        }
+        row[b.len()] <= 2
+    })
+}
+/// The map's name, once "Biome" is read under it, or it's a boss's.
 pub fn island_name(img: &Image, t: &Tip, read: Read) -> Option<String> {
-    let biome: String = one(read, line(img, t.biome, true)).to_lowercase().chars().filter(char::is_ascii_lowercase).collect();
+    let Some(biome) = t.biome else { return Some(one(read, line(img, t.title, true)).trim().to_string()).filter(|t| is_arena(t)) };
+    let biome: String = one(read, line(img, biome, true)).to_lowercase().chars().filter(char::is_ascii_lowercase).collect();
     if !["biom", "blom"].iter().any(|b| biome.starts_with(b)) { return None }
     Some(one(read, line(img, t.title, true)).trim().to_string()).filter(|t| !t.is_empty())
 }

@@ -458,20 +458,20 @@ fn a_single_look_reads_a_passives_options() {
     }
 }
 
-/// A boss's island has no mods: Guy's screenshot of Sprawling Jungle, as his screen has it, and smaller and larger. The mouse is on the island.
+/// A boss's place has no mods: Guy's screenshots of Sprawling Jungle, and of The Sanguar Sanctuary with no Biome either, as his screen has them, and smaller and larger. The mouse is on the place.
 #[test]
 fn a_single_look_reads_a_boss_island() {
-    let png = std::fs::read(at("testing/fixtures/screens/atlas-boss-island-1440p.png")).unwrap();
-    for (w, h) in [(2560, 1440), (1920, 1080), (3840, 2160)] {
+    for (file, mouse, name) in [("atlas-boss-island-1440p", (1290, 690), "sprawling jungle"), ("atlas-sanguar-sanctuary-1440p", (1221, 540), "the sanguar sanctuary")] { for (w, h) in [(2560, 1440), (1920, 1080), (3840, 2160)] {
+        let png = std::fs::read(at(&format!("testing/fixtures/screens/{file}.png"))).unwrap();
         let mut img = image::load_from_memory(&png).unwrap().resize_exact(w, h, image::imageops::FilterType::Triangle).into_rgba8();
         for p in img.chunks_exact_mut(4) { p.swap(0, 2) }
         let d = desk(Image { w: w as i32, h: h as i32, data: img.into_raw().into() }, 60_000);
-        *d.game.mouse.lock().unwrap() = (1290 * w as i32 / 2560, 690 * h as i32 / 1440);
+        *d.game.mouse.lock().unwrap() = (mouse.0 * w as i32 / 2560, mouse.1 * h as i32 / 1440);
         let from = Instant::now();
         d.ask("runeshape-scan-start", json!({ "once": true, "essences": true }));
         wait("the island", || readings(&d).last().is_some_and(|r| r["kind"] == "map"));
         let is = readings(&d).last().unwrap().clone();
         println!("{h}: {:?} {is}", from.elapsed());
-        assert_eq!((is["title"].as_str().unwrap().to_lowercase().as_str(), is["mods"].is_null()), ("sprawling jungle", true), "{is}");
-    }
+        assert_eq!((is["title"].as_str().unwrap().to_lowercase().as_str(), is["mods"].is_null()), (name, true), "{is}");
+    } }
 }

@@ -57,6 +57,9 @@ pub struct Fight {
     /// Those arenas' names, as the Atlas has them: "Sprawling Jungle".
     #[serde(default)]
     pub maps: Vec<String>,
+    /// What the Atlas calls them until they're revealed, and an arena the log has no kills from: "Eye of the Storm".
+    #[serde(default)]
+    also: Vec<String>,
     /// Empty: found on the Atlas. None: not known.
     pub entry: Option<Vec<Part>>,
     pub run_seconds: f64,
@@ -166,7 +169,7 @@ static FILE: LazyLock<File> = LazyLock::new(|| serde_json::from_str(include_str!
 pub fn fights() -> &'static [Fight] { &FILE.bosses }
 pub fn fight(id: &str) -> Option<&'static Fight> { fights().iter().find(|f| f.id == id) }
 /// Every arena's name, with who is fought there.
-pub fn arenas() -> impl Iterator<Item = (&'static str, &'static Fight)> { fights().iter().flat_map(|f| f.maps.iter().map(move |m| (m.as_str(), f))) }
+pub fn arenas() -> impl Iterator<Item = (&'static str, &'static Fight)> { fights().iter().flat_map(|f| f.maps.iter().chain(&f.also).map(move |m| (m.as_str(), f))) }
 /// The bosses this item opens.
 pub fn opened_by(name: &str) -> impl Iterator<Item = &'static Fight> { fights().iter().filter(move |f| f.entry.iter().flatten().any(|e| e.name == name)) }
 
