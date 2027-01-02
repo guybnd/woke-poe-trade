@@ -1,0 +1,18 @@
+Item Class: Body Armours
+Rarity: Rare
+Storm Shell
+Lizardscale Coat
+--------
+Armour: 402 (augmented)
+Evasion Rating: 388 (augmented)
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Virile" (Tier: 6) — Life }
++75(70-84) to maximum Life
+{ Suffix Modifier "of Deflecting" (Tier: 2) — Defences, Evasion }
+Gain Deflection Rating equal to 22(21-23)% of Evasion Rating
+{ Suffix Modifier "of Plating" (Tier: 1) — Defences, Armour, Elemental }
++47(44-50)% of Armour also applies to Elemental Damage
+{ Suffix Modifier "of the Ice" (Tier: 4) — Elemental, Cold, Resistance }
++27(26-30)% to Cold Resistance

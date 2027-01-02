@@ -80,6 +80,7 @@ impl Line {
             LineKind::Vestigial => MOD_VESTIGIAL,
             LineKind::Foulborn => MOD_FOULBORN,
             LineKind::Cultivated => MOD_CULTIVATED,
+            LineKind::Desecrated => MOD_DESECRATED,
         };
         let whole: String = line.parts.iter().filter(|p| !p.raw).map(|p| p.text.as_str()).collect();
         let color = place.shade(&whole).unwrap_or(color);

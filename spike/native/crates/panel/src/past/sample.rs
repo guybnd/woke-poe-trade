@@ -50,7 +50,9 @@ pub fn fill(kit: &Kit, shelf: &Shelf, texts: &[String]) {
         let ts = now_ms() - [9., 47., 1300., 1420., 4400., 4500.][(texts.len() - 1 - i) % 6] * 60_000.;
         let listings: Vec<Listing> = (0..9).map(|n| Listing {
             id: format!("s{i}-{n}"), price_amount: f64::from(12 + 2 * n + 5 * i as i32), price_currency: "divine".into(), account_name: format!("Seller{n}#1234"), ign: format!("Seller{n}"), has_note: true, has_fee: n % 3 == 0,
-            account_status: woke_net::trade::listing::AccountStatus::Online, indexed_at: Some(woke_base::time::iso((ts - f64::from(n * n + 1) * 3_000_000.) as i64)), listed_item: Arc::new(json!({ "ilvl": 84, "identified": true })), ..Default::default()
+            account_status: woke_net::trade::listing::AccountStatus::Online, indexed_at: Some(woke_base::time::iso((ts - f64::from(n * n + 1) * 3_000_000.) as i64)), listed_item: Arc::new(json!({ "ilvl": 84, "identified": true })),
+            // Each of their tags once.
+            corrupted: Some(n == 4), fractured: matches!(n, 1 | 3 | 4), desecrated: kit.data.is_poe2() && matches!(n, 2..=4), sanctified: kit.data.is_poe2() && n == 5, ..Default::default()
         }).collect();
         let entry = Entry { slot: 0, key: format!("sample-{i}"), ts, league: "Standard".into(), name: propose_name(&item, &[], p.filters.map_tier), ref_name: item.info.ref_name.clone(), rarity: rarity(&item).into(), mods: mods_line(p), price: Some(format!("{} div", 13 + 5 * i)) };
         let whole = Whole { runes: 0, picked: vec![], key: entry.key.clone(), ts, item: item_words(&item), filters: Kept::of(p), found: SearchResult { total: 9., ..Default::default() }, listings };

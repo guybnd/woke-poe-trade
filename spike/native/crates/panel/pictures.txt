@@ -175,3 +175,6 @@ p2-tip-scale-past | poe2 | poe2/RareRingResLife | 900 | tooltip | outside | clic
 p2-unique-base | poe2 | poe2/UniqueBriskwrapCorrupted3Sockets | 700 | tooltip | base-pick=Runemastered Rhoahide Coat | base-box
 p2-unique-base-usual | poe2 | poe2/UniqueBriskwrapCorrupted3Sockets | 800 | base-box
 p1-unique-base | poe1 | items/unique-grand-spectrum-endurance | 500 | tooltip | base-box
+p2-tip-deflection | poe2 | poe2/RareBodyDeflectionArmourAsEle | 900 | tooltip | alt
+p2-tip-gear-kinds | poe2 | poe2/RareBodyDeflectionArmourAsEle | 900 | tooltip | gear
+p1-tip-gear-kinds | poe1 | items/rare-body-armour-tiers | 900 | tooltip | gear

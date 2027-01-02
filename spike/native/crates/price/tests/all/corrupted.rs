@@ -89,3 +89,22 @@ fn every_corruption_line_is_read() {
     read(&ONE, "Corruption Implicit Modifier", ModifierType::Implicit, crate::unique_lines::POE1, &list(&file("corrupted-implicits.json")["texts"]));
     assert!(lost.is_empty(), "{lost:#?}");
 }
+
+/// Omen of Putrefaction makes every mod a desecrated one and corrupts the item: all of them say so. On any other item only the one does.
+#[test]
+fn each_desecrated_mod_says_so() {
+    let gloves = |plain: &str| format!("Item Class: Gloves\nRarity: Rare\nFate Talons\nMassive Mitts\n--------\nQuality: +20% (augmented)\nArmour: 599 (augmented)\n--------\nRequires: Level 80, 101 Str\n--------\nItem Level: 82\n--------\n{{ {plain}Prefix Modifier \"Studded\" (Tier: 6) \u{2014} Defences, Armour }}\n+53(28-56) to Armour\n{{ {plain}Suffix Modifier \"of the Titan\" (Tier: 1) \u{2014} Attribute }}\n+32(31-33) to Strength\n{{ Desecrated Suffix Modifier \"of Haast\" (Tier: 1) \u{2014} Elemental, Cold, Resistance }}\n+45(41-45)% to Cold Resistance\n--------\nCorrupted\n");
+    for (plain, all) in [("Desecrated ", 3), ("", 1)] {
+        let item = parse(&TWO.data, &gloves(plain)).unwrap();
+        let origins: Vec<bool> = item.new_mods.iter().map(|m| m.info.origin.is_some()).collect();
+        assert_eq!((origins.len(), origins.iter().filter(|o| **o).count(), origins[2]), (3, all, true), "{plain}");
+        // Its rows, whatever totals stand beside them.
+        let made = create_presets(&TWO.data, &TWO.tables, &item, &Options::new("Standard")).unwrap();
+        for p in &made.presets {
+            for row in p.stats.iter().filter_map(|s| match s { FilterOrGroup::Row(r) if r.is_kind(ModifierType::Explicit) => Some(r), _ => None }) {
+                let own = row.sources.iter().all(|s| s.modifier.info.origin.is_some());
+                assert_eq!(row.origin.is_some(), own && !row.sources.is_empty(), "{}", row.text);
+            }
+        }
+    }
+}

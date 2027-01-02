@@ -35,18 +35,18 @@ pub enum Fractured {
 }
 /// What "Obvious" can be about, each on or off in the check's own settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind { Resistances, Life, Defences, /** Spell damage and extra arrows too. */ Dps, Crit, Levels, /** Boots' speed, and the attack speed of gloves. */ Speed, Suppression, Links, Spirit, Rarity, Attributes }
+pub enum Kind { Resistances, Life, Defences, Deflection, /** "% of Armour also applies to Elemental Damage". */ ArmourAsEle, /** Spell damage and extra arrows too. */ Dps, Crit, Levels, /** Boots' speed, and the attack speed of gloves. */ Speed, Suppression, Links, Spirit, Rarity, Attributes }
 impl Kind {
-    pub const ALL: [Kind; 12] = [Kind::Resistances, Kind::Life, Kind::Defences, Kind::Dps, Kind::Crit, Kind::Levels, Kind::Speed, Kind::Suppression, Kind::Links, Kind::Spirit, Kind::Rarity, Kind::Attributes];
+    pub const ALL: [Kind; 14] = [Kind::Resistances, Kind::Life, Kind::Defences, Kind::Deflection, Kind::ArmourAsEle, Kind::Dps, Kind::Crit, Kind::Levels, Kind::Speed, Kind::Suppression, Kind::Links, Kind::Spirit, Kind::Rarity, Kind::Attributes];
     /// Its name in the settings.
     pub fn id(self) -> &'static str {
         match self {
-            Kind::Resistances => "resistances", Kind::Life => "life", Kind::Defences => "defences", Kind::Dps => "dps", Kind::Crit => "crit", Kind::Levels => "levels", Kind::Speed => "speed",
+            Kind::Resistances => "resistances", Kind::Life => "life", Kind::Defences => "defences", Kind::Deflection => "deflection", Kind::ArmourAsEle => "armour-as-ele", Kind::Dps => "dps", Kind::Crit => "crit", Kind::Levels => "levels", Kind::Speed => "speed",
             Kind::Suppression => "suppression", Kind::Links => "links", Kind::Spirit => "spirit", Kind::Rarity => "rarity", Kind::Attributes => "attributes",
         }
     }
     /// What the game has of it.
-    pub fn is_in(self, poe2: bool) -> bool { match self { Kind::Suppression | Kind::Links => !poe2, Kind::Spirit | Kind::Rarity => poe2, _ => true } }
+    pub fn is_in(self, poe2: bool) -> bool { match self { Kind::Suppression | Kind::Links => !poe2, Kind::Deflection | Kind::ArmourAsEle | Kind::Spirit | Kind::Rarity => poe2, _ => true } }
     pub fn starts_on(self) -> bool { self != Kind::Attributes }
 }
 /// How "Obvious" is judged.
@@ -295,6 +295,9 @@ fn sells(env: &Env, text: &str) -> Option<Kind> {
     let (poe2, of) = (env.data.is_poe2(), env.item.category.as_ref());
     let suppress = has(&["chance to Suppress Spell"]);
     let spell = has(&["more Spell Damage", "increased Spell Damage"]);
+    // On armour, and an amulet's increased Deflection Rating.
+    if poe2 && has(&["Deflection Rating", "Damage from Deflected Hits"]) { return Some(Kind::Deflection) }
+    if poe2 && has(&["of Armour also applies to Elemental Damage"]) { return Some(Kind::ArmourAsEle) }
     match of {
         Some(Boots) if has(&["increased Movement Speed"]) => Some(Kind::Speed),
         Some(Gloves) if has(&["increased Attack Speed"]) => Some(Kind::Speed),
