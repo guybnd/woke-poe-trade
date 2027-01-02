@@ -95,7 +95,7 @@ const TINT = [
 const isRgb = (c: readonly number[] | null | undefined, want: readonly number[]) => !!c && want.every((v, i) => c[i] === v)
 
 // Every map rule still in its own white box gets a copy per rarity above it, and a plain one a red
-// outline while corrupted. It runs last, so a map in colours of your own stays as you set it.
+// outline while corrupted. It runs after your own changes, so a map in colours of your own stays as you set it.
 export function tintMaps (doc: FilterDoc, colourBlind: boolean): void {
   for (const b of [...doc.blocks]) {
     const cls = b.conditions.find(c => c.key === 'Class')
@@ -121,7 +121,7 @@ function tinted (b: FilterBlock, colourBlind: boolean): FilterBlock[] {
     for (const t of [...TINT, ...(corrupt ? [{ rarity: null, bg: [255, 255, 255], edge: [0, 0, 0] }] : [])]) {
       if (t.rarity && own && !(own.op === '' && own.values.includes(t.rarity))) continue
       const x: FilterBlock = { ...b, conditions: t.rarity ? [...b.conditions.filter(c => c.key !== 'Rarity'), cond('Rarity', '', [t.rarity])] : [...b.conditions], actions: [...b.actions], added: true }
-      const look: StylePatch = { background: [...t.bg.map(v => Math.round(v * grey / 255)), 255] as StylePatch['background'] }
+      const look: StylePatch = { background: [...t.bg.map(v => Math.round(v * grey / 255)), p.background?.[3] ?? 255] as StylePatch['background'] }
       if (corrupt) {
         x.conditions.push(cond('Corrupted', '', ['True']))
         look.border = [215, 0, 0, 255]

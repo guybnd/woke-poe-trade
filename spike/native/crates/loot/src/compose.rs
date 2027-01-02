@@ -391,6 +391,9 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         }
         statuses.push(s);
     }
+    if !poe2 {
+        map_floor::tint(&mut d, p.colour_blind.on);
+    }
     label_look::apply(&mut d, &p.look, |b| presets::label_floor(b, &p.bigger));
     gem_bases::rename(cx, &mut d);
     names2::drop_unknown(cx, &mut d, c.on);
@@ -399,9 +402,6 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
             n.keep(&mut d);
         }
         names2::keep_conditions2(&mut d);
-    }
-    if !poe2 {
-        map_floor::tint(&mut d, p.colour_blind.on);
     }
     // An item's own rule that lost its only name is out of the file: say so.
     for id in d.blocks().filter(|b| b.kind == edits::OWN && b.disabled).filter_map(|b| b.edit_id) {

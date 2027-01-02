@@ -73,7 +73,7 @@ pub fn apply(doc: &mut Doc, c: &Currency) {
 /// A map's box by rarity, and its outline while nothing else colours it.
 const TINT: [(&str, [f64; 3], [f64; 3]); 2] = [("Rare", [255., 238., 110.], [190., 140., 0.]), ("Magic", [168., 172., 255.], [70., 70., 210.])];
 /// Every map rule still in its own white box gets a copy per rarity above it, and a plain one a red outline while
-/// corrupted. It runs last, so a map in colours of your own stays as you set it.
+/// corrupted. It runs after your own changes, so a map in colours of your own stays as you set it.
 pub fn tint(doc: &mut Doc, colour_blind: bool) {
     let old = std::mem::take(&mut doc.chunks);
     for chunk in old {
@@ -92,6 +92,7 @@ fn is_map(b: &Block) -> bool {
 }
 fn tinted(b: &Block, colour_blind: bool) -> Vec<Block> {
     let p = style::read(&b.actions);
+    let alpha = p.background.as_ref().and_then(|c| c.values().get(3)).copied().unwrap_or(255.0);
     let (Some(text), Some(bg)) = (p.text.as_ref().map(|c| c.rgb()), p.background.as_ref().map(|c| c.rgb())) else { return vec![] };
     if text != [0.0; 3] || ![255.0, 214.0, 168.0].iter().any(|g| bg == [*g; 3]) {
         return vec![];
@@ -112,7 +113,7 @@ fn tinted(b: &Block, colour_blind: bool) -> Vec<Block> {
                 x.conditions.retain(|c| c.key != "Rarity");
                 x.conditions.push(cond!("Rarity", "", r));
             }
-            let mut look = Patch { background: Some(style::Colour::new(rgb.map(|v| crate::js::round(v * bg[0] / 255.0)), 255.0)), ..Patch::default() };
+            let mut look = Patch { background: Some(style::Colour::new(rgb.map(|v| crate::js::round(v * bg[0] / 255.0)), alpha)), ..Patch::default() };
             if corrupt {
                 x.conditions.push(cond!("Corrupted", "", "True"));
                 look.border = Some(Some(style::Colour::new([215., 0., 0.], 255.0)));

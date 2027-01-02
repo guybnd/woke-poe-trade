@@ -332,6 +332,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
     const waiting = !r.ok && cfg.safetyNet.on && typeof tier === 'string' && NET_TIER.test(tier) && !next.blocks.some(b => b.type === SAFETY_RULE_TYPE && b.tier === tier)
     results.set(r.edit.id, waiting ? { ...r, ok: true, blocks: 0, message: 'Waits until the safety net lists something for this rule.' } : r)
   }
+  if (!poe2) tintMaps(next, cfg.presets.colourBlind.on)
   // The look strip last, over every rule the net included. Bigger labels
   // stays the floor for shown rules, as it was set.
   applyLook(next, cfg.presets.look, b => labelFloor(b, cfg.presets.bigger))
@@ -344,7 +345,6 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   if (poe2) cfg.gameNames?.(next)
   // And no condition PoE 2 can't parse (PoE 1's socket colours, links...).
   if (poe2) keepPoe2Conditions(next)
-  if (!poe2) tintMaps(next, cfg.presets.colourBlind.on)
   // An item's own rule that lost its only name is out of the file: say so.
   for (const b of next.blocks) {
     const r = b.type === OWN_RULE_TYPE && b.disabled && b.editId != null ? results.get(b.editId) : undefined
