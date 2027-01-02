@@ -36,12 +36,12 @@ const on = (f?: (c: CurrencySettings) => void): CurrencySettings => {
 }
 
 describe('loot tab bug hunt', () => {
-  it('keeps red beams and red map icons for Tink', () => {
+  it('keeps red beams for Tink, and red map icons for Tink and corrupted maps', () => {
     const cfg = defaultCurrency()
     for (const cat of ALL_CATEGORIES) {
       for (const s of [1, 2, 3, 4] as CStep[]) {
         const l = currencyLook(s, cat.id, cfg)
-        expect(l.icon?.color, `${cat.id} step ${s}`).not.toBe('Red')
+        if (cat.id !== 'mapcorr') expect(l.icon?.color, `${cat.id} step ${s}`).not.toBe('Red')
         expect(l.effect?.color, `${cat.id} step ${s}`).not.toBe('Red')
       }
     }

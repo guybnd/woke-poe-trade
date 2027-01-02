@@ -114,7 +114,8 @@ describe('saving', () => {
     expect(await store.save()).toBe(true)
     const written = host.files.get('NeverSink (woke).filter')!
     expect(written.startsWith(WOKE_MARK)).toBe(true)
-    const rules = (text: string) => parseFilter(text).blocks.map(b => `${b.visibility} ${b.tier}`)
+    // A map rule comes once per rarity.
+    const rules = (text: string) => parseFilter(text).blocks.map(b => `${b.visibility} ${b.tier}`).filter((r, i, all) => r !== all[i - 1])
     // Bases that are always worth a look go on top of every filter.
     expect(rules(written).filter(r => r !== 'Show exoticgear')).toEqual(rules(ownBaseText('1-REGULAR')))
   })

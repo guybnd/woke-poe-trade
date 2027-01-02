@@ -447,17 +447,17 @@ describe('currency weights', () => {
     const fills = (cat: string) => [3, 4].map(s => currencyLook(s as 3 | 4, cat, c).background?.slice(0, 3))
     const kinds = ['orbs', 'gemskill', 'uniqplain', 'cardcur', 'invites', 'mapblight']
     const all = kinds.filter(k => k !== 'mapblight').flatMap(fills).map(x => x!.join(','))
-    // Special maps: a pale tint card on Decent, the full tint on Big with a
-    // white edge, never a plain map's white.
-    expect(fills('mapblight')).toEqual([[182, 227, 143], [150, 215, 95]])
-    expect(currencyLook(4, 'mapblight', c).border?.slice(0, 3)).toEqual([255, 255, 255])
-    expect(currencyLook(4, 'mapblight', c).background).not.toEqual(currencyLook(4, 'maporig', c).background)
+    // Special maps: a white box (tintMaps colours it by rarity), and each kind its own edge,
+    // never a plain map's grey.
+    expect(fills('mapblight')).toEqual([[214, 214, 214], [255, 255, 255]])
+    expect(currencyLook(4, 'mapblight', c).border?.slice(0, 3)).toEqual([50, 150, 20])
+    expect(currencyLook(4, 'mapblight', c).border).not.toEqual(currencyLook(4, 'maporig', c).border)
     for (const cat of ['mapend', 'mapguard', 'maporig', 'mapmods', 'mapcorr', 'mapblight', 'mapravaged']) {
-      for (const s of [2, 3, 4] as const) expect(currencyLook(s, cat, c).background?.slice(0, 3)).not.toEqual([255, 255, 255])
+      for (const s of [2, 3, 4] as const) expect(currencyLook(s, cat, c).border?.slice(0, 3)).not.toEqual([150, 150, 150])
     }
-    // A dark colour you pick for a section gets white text on Big.
+    // A colour you pick for a section is its edge.
     const dark = { ...c, cats: { ...c.cats, mapguard: { text: [60, 30, 90, 255] } } } as typeof c
-    expect(currencyLook(4, 'mapguard', dark).text?.slice(0, 3)).toEqual([255, 255, 255])
+    expect(currencyLook(4, 'mapguard', dark).border?.slice(0, 3)).toEqual([39, 20, 59])
     expect(currencyLook(4, 'mapguard', c).text?.slice(0, 3)).toEqual([0, 0, 0])
     // The Style picker: a dark card, or white with the tint on the edge.
     const dk = currencyLook(4, 'maporig', { ...c, mapLook: 'dark' })
