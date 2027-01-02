@@ -777,12 +777,11 @@ impl NinjaVerdict {
                 d.child("Can be checked once poe.ninja's rates are in")
             } else {
                 d.child(Self::button("unid-ask", if quote.is_some() { "Check Again" } else { "Check Unidentified" })
-                    .tooltip(tip("One trade search: the middle of the cheapest unidentified instant buyouts. Saved for a week, for every window.")).on_click(ask))
-                    .child("1 Search")
+                    .tooltip(tip("One search on the trade site")).on_click(ask))
             })))
             .child(div().flex().flex_wrap().items_center().text_color(DIM)
                 .children(f.map(|f| div().flex().items_center().child("poe.ninja\u{a0}")
-                    .child(price_text(&ninja_price(f.row.chaos, &rates, false).main, 11.5, poe2).line_through()).child("\u{a0}· not reliable unid")))
+                    .child(price_text(&ninja_price(f.row.chaos, &rates, false).main, 11.5, poe2).line_through()).child("\u{a0}· not reliable unidentified")))
                 .when(f.is_some(), |d| d.child(dot()))
                 .child(match &spread {
                     Some(s) => {

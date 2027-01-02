@@ -85,7 +85,7 @@ fn drop_row(cx: &Cx, d: &Drop, chaos: Option<f64>, label: String) -> Row {
     let c = (cx.checked)(&d.name);
     let row = Row::new(format!("{label} · Unidentified{}", if chaos.is_some() && c.old { " · Old" } else { "" })).item(&d.name);
     let row = match chaos { Some(_) => row.chaos(chaos).bulk(), None => row.value(if c.asked { "…" } else if c.few { "Too Few" } else { "—" }) };
-    if c.can && (chaos.is_none() || c.old) { row.action(Action::new(if chaos.is_some() { "Check Again" } else { "Check" }, Does::CheckUnid(d.name.clone()))) } else { row }
+    if c.can && (chaos.is_none() || c.old) { row.action(Action::new("Check", Does::CheckUnid(d.name.clone()))) } else { row }
 }
 /// Without the dearest of its drops a kill's sum would say far too little: then there's none, and this says why.
 fn not_looked_up(b: &Boss, price: &dyn Fn(&Drop) -> Option<f64>) -> Option<String> {
@@ -101,7 +101,7 @@ fn card(b: &Boss, cx: &Cx) -> Card {
     // A floor: what nobody counted is worth nothing here.
     let known: Vec<f64> = b.drops.iter().filter_map(|d| Some(d.chance? * drop_price(cx, d)? * d.qty.unwrap_or(1.))).collect();
     let words = match &b.source {
-        Some(s) => format!("Rates: {}. Jewels count at their unidentified price; unknown rates aren't counted.", s.label),
+        Some(s) => format!("Rates: {}. Unidentified uniques count at their trade price; unknown rates aren't counted.", s.label),
         None => "No public drop rates for this boss.".into(),
     };
     let missing = not_looked_up(b, &|d| drop_price(cx, d));

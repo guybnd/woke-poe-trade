@@ -65,7 +65,8 @@ fn as_today() {
             // And today's doesn't know The Dark Seer goes by its roll.
             let summed = |l: Vec<Value>| -> Vec<Value> { l.into_iter().filter(|c| c["id"] != "boss:uber-shaper" && c["id"] != "drop:the dark seer").collect() };
             // One without its unidentified price said "Depends on the roll".
-            let today: Vec<Value> = serde_json::from_str(&json!(today).to_string().replace("\",\"value\":\"depends on the roll\"", " · unidentified\",\"value\":\"—\"")).unwrap();
+            let today: Vec<Value> = serde_json::from_str(&json!(today).to_string().replace("\",\"value\":\"depends on the roll\"", " · unidentified\",\"value\":\"—\"")
+                .replace("jewels count at their unidentified price", "unidentified uniques count at their trade price")).unwrap();
             let (ours, today) = (summed(ours), summed(today));
             if sorted(&ours) != sorted(&today) { wrong.push(format!("{q:?}\n  ours  {}\n  today {}", json!(sorted(&ours)), json!(sorted(&today)))) }
         }

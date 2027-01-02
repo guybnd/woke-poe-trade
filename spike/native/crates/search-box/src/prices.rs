@@ -151,7 +151,7 @@ impl SearchBox {
             div().flex().items_center().min_h(tall(20.)).when(old(u), |d| d.opacity(OLD)).child(match u {
                 Unid::Sells { chaos, .. } => div().num(LG).child(price_text(&money.text(*chaos, true), f32::from(LG), money.poe2)),
                 Unid::Asked { .. } => text(FAINT, "…"),
-                Unid::TooFew { .. } => text(DIM, "Too few"),
+                Unid::TooFew { .. } => text(DIM, "Too Few"),
                 Unid::Unknown => text(FAINT, "—"),
             })
         };

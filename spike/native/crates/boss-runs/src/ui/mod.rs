@@ -219,7 +219,7 @@ impl BossRunsWindow {
                     .on_click(cx.listener(move |this, _, _, _| this.edit(Edit::SkipThin(!skip)))))
             })
             .when(!s.poe2 || !self.gems, |d| {
-                let what = if s.poe2 { "Prices this boss's unidentified uniques. One search every 10 seconds, kept for a week." } else { "Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week." };
+                let what = if s.poe2 { "This boss's unidentified uniques. One search every 10 seconds" } else { "This boss's unidentified uniques, and drops poe.ninja doesn't list. One search every 10 seconds" };
                 d.child(chip("search-trade", asked, true).min_h(woke_ui::look::row_height()).child(icon(if asked { '\u{f110}' } else { '\u{f002}' }, XS)).child("Search Trade").tooltip(tip(what))
                         .on_click(cx.listener(|this, _, _, cx| this.look_up(cx))))
             })

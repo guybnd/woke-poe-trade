@@ -520,7 +520,7 @@ impl Side {
                 let old = is_old(*at, now);
                 let again = old && !pending && self.can_ask;
                 let mark = old.then(|| if pending { faint("…") } else { self.small().line_height(relative(1.2)).flex().items_center().gap(self.z(4.)).text_color(WARN).child(icon('\u{f2f1}', XS * self.k())).child("Old") });
-                (div().flex().flex_col().items_end().child(self.coins(p).semibold()).children(mark), format!("Middle of the cheapest unidentified copies\n{} listed\n{}", woke_net::js::locale(*listings), checked(*at, again)), again)
+                (div().flex().flex_col().items_end().child(self.coins(p).semibold()).children(mark), format!("Middle of the cheapest unidentified instant buyouts on trade, {} listed\n{}", woke_net::js::locale(*listings), checked(*at, again)), again)
             }
             (Kept::Asked, _) => (faint("…"), "Looking up unidentified copies".into(), false),
             (Kept::TooFew { at }, _) => {
