@@ -86,3 +86,50 @@ export function applyMapLooks (doc: FilterDoc, cfg: Pick<CurrencySettings, 'on'>
   }
   return n
 }
+
+// A map's box by rarity, and its outline while nothing else colours it.
+const TINT = [
+  { rarity: 'Rare', bg: [255, 238, 110], edge: [190, 140, 0] },
+  { rarity: 'Magic', bg: [168, 172, 255], edge: [70, 70, 210] }
+]
+const isRgb = (c: readonly number[] | null | undefined, want: readonly number[]) => !!c && want.every((v, i) => c[i] === v)
+
+// Every map rule still in its own white box gets a copy per rarity above it, and a plain one a red
+// outline while corrupted. It runs last, so a map in colours of your own stays as you set it.
+export function tintMaps (doc: FilterDoc, colourBlind: boolean): void {
+  for (const b of [...doc.blocks]) {
+    const cls = b.conditions.find(c => c.key === 'Class')
+    const bases = b.conditions.find(c => c.key === 'BaseType')?.values ?? []
+    const map = (b.type === CURRENCY_TYPE || b.type === OWN_REST_TYPE) &&
+      ((cls?.values.length === 1 && cls.values[0] === 'Maps') || (bases.length > 0 && bases.every(v => v.startsWith('Map (Tier ') || v.endsWith(' Map'))))
+    if (b.visibility !== 'Show' || !map) continue
+    const copies = tinted(b, colourBlind)
+    const line = b.line
+    insertBlocks(doc, doc.chunks.indexOf(b), copies)
+    copies.forEach(x => { x.line = line })
+  }
+}
+function tinted (b: FilterBlock, colourBlind: boolean): FilterBlock[] {
+  const p = readStyle(b.actions)
+  const grey = [255, 214, 168].find(v => isRgb(p.background, [v, v, v]))
+  if (!isRgb(p.text, [0, 0, 0]) || grey == null) return []
+  const own = b.conditions.find(c => c.key === 'Rarity')
+  const plain = isRgb(p.border, [150, 150, 150])
+  const out: FilterBlock[] = []
+  for (const corrupt of [true, false]) {
+    if (corrupt && (!plain || b.conditions.some(c => c.key === 'Corrupted'))) continue
+    for (const t of [...TINT, ...(corrupt ? [{ rarity: null, bg: [255, 255, 255], edge: [0, 0, 0] }] : [])]) {
+      if (t.rarity && own && !(own.op === '' && own.values.includes(t.rarity))) continue
+      const x: FilterBlock = { ...b, conditions: t.rarity ? [...b.conditions.filter(c => c.key !== 'Rarity'), cond('Rarity', '', [t.rarity])] : [...b.conditions], actions: [...b.actions], added: true }
+      const look: StylePatch = { background: [...t.bg.map(v => Math.round(v * grey / 255)), 255] as StylePatch['background'] }
+      if (corrupt) {
+        x.conditions.push(cond('Corrupted', '', ['True']))
+        look.border = [215, 0, 0, 255]
+        if (p.icon?.color === 'White') look.icon = { ...p.icon, color: colourBlind ? 'Orange' : 'Red' }
+      } else if (plain) look.border = [...t.edge, 255] as StylePatch['border']
+      applyStyle(x, look)
+      out.push(x)
+    }
+  }
+  return out
+}

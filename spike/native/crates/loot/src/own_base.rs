@@ -104,9 +104,9 @@ fn maps(out: &mut String) {
         let size = if band.from >= 11 { 45 } else if band.from >= 6 { 40 } else { 35 };
         let _ = write!(out, "\n\tSetFontSize {size}\n\tSetTextColor {}\n\tSetBorderColor {}\n\tSetBackgroundColor {}", joined(band.text), joined(band.border), joined(band.background));
         if band.from >= 6 {
-            let (sound, icon) = if band.from >= 11 { (5, 1) } else { (4, 2) };
-            let _ = write!(out, "\n\tPlayAlertSound {sound} {MAP_VOLUME}\n\tMinimapIcon {icon} White Square");
+            let _ = write!(out, "\n\tPlayAlertSound {} {MAP_VOLUME}", if band.from >= 11 { 5 } else { 4 });
         }
+        let _ = write!(out, "\n\tMinimapIcon {} White Square", if band.from >= 11 { 1 } else { 2 });
         out.push('\n');
     }
     // Maps with no tier (Valdo, Nightmare, Shaper guardian, Vaal Temple...).
@@ -124,13 +124,12 @@ struct Band {
     border: [f64; 3],
     bg: [f64; 3],
     sound: Option<&'static str>,
-    icon: Option<&'static str>,
+    icon: u8,
 }
-const W: [f64; 3] = [255.0; 3];
 const WAYSTONE_BANDS: [Band; 3] = [
-    Band { from: 11, size: 45, border: W, bg: [40.0; 3], sound: Some("5"), icon: Some("1 White Square") },
-    Band { from: 6, size: 40, border: [200.0; 3], bg: [25.0; 3], sound: Some("4"), icon: Some("2 White Square") },
-    Band { from: 1, size: 35, border: [150.0; 3], bg: [0.0; 3], sound: None, icon: None },
+    Band { from: 11, size: 45, border: [255.0, 170.0, 90.0], bg: [104.0, 40.0, 0.0], sound: Some("5"), icon: 1 },
+    Band { from: 6, size: 40, border: [255.0, 205.0, 60.0], bg: [74.0, 56.0, 0.0], sound: Some("4"), icon: 2 },
+    Band { from: 1, size: 35, border: [225.0; 3], bg: [44.0, 48.0, 56.0], sound: None, icon: 2 },
 ];
 
 /// The area level a waystone tier plays at.
@@ -139,24 +138,31 @@ pub fn waystone_area(tier: i64) -> i64 {
 }
 const WAYSTONE_GAP: [i64; 7] = [0, 0, 0, 0, 0, 5, 4];
 
-/// No text colour: the game's own shows a waystone's rarity. Its tier is the size, box, sound and icon.
+/// No text colour: the game's own shows a waystone's rarity. Its tier is the box, size and sound;
+/// a red outline and icon say corrupted.
 fn waystones(out: &mut String, from: f64, level: usize) {
-    struct Look<'a>(i64, &'a [f64; 3], &'a [f64; 3], Option<&'a str>, Option<&'a str>);
-    let look = |out: &mut String, k: Look| {
-        let _ = write!(out, "\n\tSetFontSize {}\n\tSetBorderColor {} 255\n\tSetBackgroundColor {} 255", k.0, joined(k.1), joined(k.2));
-        if let Some(s) = k.3 {
+    const RED: [f64; 3] = [255.0, 35.0, 35.0];
+    let rule = |out: &mut String, tier: &str, conds: &str, b: &Band, red: bool, (size, sound, icon): (i64, Option<&str>, u8)| {
+        let _ = write!(out, "\nShow # $type->woke->rest $tier->{tier}\n\tClass == \"Waystones\"{conds}");
+        let _ = write!(out, "\n\tSetFontSize {size}\n\tSetBorderColor {} 255\n\tSetBackgroundColor {} 255", joined(if red { &RED } else { &b.border }), joined(&b.bg));
+        if let Some(s) = sound {
             let _ = write!(out, "\n\tPlayAlertSound {s} {MAP_VOLUME}");
         }
-        if let Some(i) = k.4 {
-            let _ = write!(out, "\n\tMinimapIcon {i}");
-        }
+        let _ = write!(out, "\n\tMinimapIcon {icon} {} Square", if red { "Red" } else { "White" });
     };
-    let pink = [255.0, 120.0, 165.0];
-    out.push_str("\nShow # $type->woke->rest $tier->mapscorrupt7\n\tClass == \"Waystones\"\n\tCorrupted True\n\tHasExplicitMod >= 7 \"a\" \"e\" \"i\" \"o\" \"u\" \"y\"");
-    look(out, Look(45, &pink, &[72.0, 26.0, 42.0], Some("5"), Some("0 Pink Square")));
-    out.push_str("\n\nShow # $type->woke->rest $tier->mapsenchanted\n\tClass == \"Waystones\"\n\tAnyEnchantment True");
-    look(out, Look(42, &pink, &[60.0, 18.0, 34.0], Some("4"), Some("1 Pink Square")));
-    out.push('\n');
+    let span = |i: usize| {
+        let mut s = format!("\n\tWaystoneTier >= {}", WAYSTONE_BANDS[i].from);
+        if i > 0 {
+            let _ = write!(s, "\n\tWaystoneTier < {}", WAYSTONE_BANDS[i - 1].from);
+        }
+        s
+    };
+    for (tier, conds, sound, icon) in [("mapscorrupt7", "\n\tCorrupted True\n\tHasExplicitMod >= 7 \"a\" \"e\" \"i\" \"o\" \"u\" \"y\"", "5", 0), ("mapsenchanted", "\n\tAnyEnchantment True", "4", 1)] {
+        for (i, b) in WAYSTONE_BANDS.iter().enumerate() {
+            rule(out, tier, &format!("{conds}{}", span(i)), b, true, (b.size, Some(sound), icon));
+            out.push('\n');
+        }
+    }
     if from > 1.0 {
         let _ = write!(out, "\nHide # $type->woke->rest $tier->mapsbelow\n\tClass == \"Waystones\"\n\tWaystoneTier < {}\n\tSetFontSize 18\n", js::num(from.min(17.0)));
     }
@@ -166,20 +172,22 @@ fn waystones(out: &mut String, from: f64, level: usize) {
             let _ = write!(out, "\nHide # $type->woke->rest $tier->mapsunder\n\tClass == \"Waystones\"\n\tRarity Normal Magic\n\tWaystoneTier <= {}\n\tAreaLevel >= {}\n\tSetFontSize 18\n", tier - gap, waystone_area(tier));
         }
     }
+    let corrupted = [("\n\tCorrupted True", true), ("", false)];
     for tier in (1..=16).rev().filter(|x| *x as f64 >= from) {
+        // An upgrade: its own colours, a band louder, with a beam.
         let at = WAYSTONE_BANDS.iter().position(|b| tier >= b.from).unwrap();
-        let b = &WAYSTONE_BANDS[at.saturating_sub(1)];
-        let _ = write!(out, "\nShow # $type->woke->rest $tier->mapsup{tier}\n\tClass == \"Waystones\"\n\tWaystoneTier == {tier}\n\tAreaLevel < {}", waystone_area(tier));
-        look(out, Look((b.size + 2).min(45), &W, &b.bg, Some(b.sound.unwrap_or("4")), Some("0 White Square")));
-        out.push_str("\n\tPlayEffect White Temp\n");
+        let up = &WAYSTONE_BANDS[at.saturating_sub(1)];
+        for (more, red) in corrupted {
+            let conds = format!("\n\tWaystoneTier == {tier}\n\tAreaLevel < {}{more}", waystone_area(tier));
+            rule(out, &format!("mapsup{tier}"), &conds, &WAYSTONE_BANDS[at], red, ((up.size + 2).min(45), Some(up.sound.unwrap_or("4")), 0));
+            out.push_str("\n\tPlayEffect White Temp\n");
+        }
     }
     for (i, b) in WAYSTONE_BANDS.iter().enumerate() {
-        let _ = write!(out, "\nShow # $type->woke->rest $tier->maps{}\n\tClass == \"Waystones\"\n\tWaystoneTier >= {}", b.from, b.from);
-        if i > 0 {
-            let _ = write!(out, "\n\tWaystoneTier < {}", WAYSTONE_BANDS[i - 1].from);
+        for (more, red) in corrupted {
+            rule(out, &format!("maps{}", b.from), &format!("{}{more}", span(i)), b, red, (b.size, b.sound, b.icon));
+            out.push('\n');
         }
-        look(out, Look(b.size, &b.border, &b.bg, b.sound, b.icon));
-        out.push('\n');
     }
 }
 

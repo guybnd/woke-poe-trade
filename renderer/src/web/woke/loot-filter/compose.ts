@@ -35,7 +35,7 @@ import { shownLevel, startCapped, withStart } from './loot-strictness'
 import { stacksFor } from './loot-steps'
 import { levellingGearBlocks, questlikeBlocks } from './levelling-gear'
 import { lvConds } from './levelling'
-import { applyMapFloor, applyMapLooks } from './map-floor'
+import { applyMapFloor, applyMapLooks, tintMaps } from './map-floor'
 import type { CardFacts } from './card-classes'
 import type { GemLine } from './gem-classes'
 import type { OwnTables } from './own-lists'
@@ -344,6 +344,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   if (poe2) cfg.gameNames?.(next)
   // And no condition PoE 2 can't parse (PoE 1's socket colours, links...).
   if (poe2) keepPoe2Conditions(next)
+  if (!poe2) tintMaps(next, cfg.presets.colourBlind.on)
   // An item's own rule that lost its only name is out of the file: say so.
   for (const b of next.blocks) {
     const r = b.type === OWN_RULE_TYPE && b.disabled && b.editId != null ? results.get(b.editId) : undefined

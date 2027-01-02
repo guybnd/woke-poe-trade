@@ -172,14 +172,29 @@ pub fn cat_colour(cat: Cat, c: &Currency) -> CatColour {
     }
 }
 
-/// Maps stay cards: bright, dark, or white with a coloured edge.
-fn map_card(step: u8, rgb: Rgb, style: Option<&str>) -> Option<(Rgb, Rgb, Rgb)> {
+/// A special map's outline says its kind, readable on a white, blue or yellow box.
+fn map_edge(cat: Cat) -> Option<Rgb> {
+    Some(match cat {
+        Cat::Mapend => [215., 85., 0.],
+        Cat::Mapguard => [130., 60., 220.],
+        Cat::Maporig => [130., 95., 0.],
+        Cat::Mapmods => [0., 125., 155.],
+        Cat::Mapcorr => [215., 0., 0.],
+        Cat::Mapblight => [50., 150., 20.],
+        Cat::Mapravaged => [130., 70., 10.],
+        _ => return None,
+    })
+}
+/// Maps stay cards: black on a box that `map_floor::tint` colours by rarity, dimmer on a lower step.
+/// Unique maps and the styles saved before keep their own.
+fn map_card(step: u8, rgb: Rgb, style: Option<&str>, edge: Option<Rgb>) -> Option<(Rgb, Rgb, Rgb)> {
     if !(2..=4).contains(&step) {
         return None;
     }
     Some(match style {
         Some("edge") => (if step == 2 { [205.0; 3] } else { WHITE }, rgb, BLACK),
         Some("dark") => (mix(rgb, 0.0, if step == 4 { 0.62 } else if step == 3 { 0.8 } else { 0.85 }), rgb, if step == 4 || lum(rgb) < 0.45 { WHITE } else { rgb }),
+        _ if edge.is_some() => ([[168.; 3], [214.; 3], WHITE][step as usize - 2], edge.unwrap_or(rgb), BLACK),
         _ => {
             let bg = if step == 4 { rgb } else { mix(rgb, 255.0, if step == 3 { 0.3 } else { 0.5 }) };
             (bg, if step == 4 { WHITE } else { mix(rgb, 0.0, if step == 3 { 0.45 } else { 0.35 }) }, if lum(bg) < 0.4 { WHITE } else { BLACK })
@@ -269,14 +284,16 @@ pub fn look(step: u8, cat: Cat, c: &Currency, name: Option<&str>) -> Patch {
         if let (None, Some(Some(s))) = (&own.sound, &base.sound) {
             out.sound = Some(Some(Sound { volume: round(s.volume * 0.7), ..s.clone() }));
         }
-        if let Some((bg, edge, text)) = map_card(step, rgb, c.map_look.as_deref()) {
+        if let Some((bg, edge, text)) = map_card(step, rgb, c.map_look.as_deref(), map_edge(cat).map(|e| if c.cats.get(cat.as_str()).is_some_and(|p| p.text.is_some()) { mix(rgb, 0.0, 0.35) } else { e })) {
             put(&mut out, text, edge, col(bg));
         }
     }
     let top = if cat == Cat::Gold { l!("Orange") } else { l!("Red") };
     let shade = if step == 5 { top } else { color.clone() };
     out.icon = Some(size.map(|size| Icon { size, color: shade.clone(), shape: shape.clone() }));
-    out.effect = Some(effect.map(|e| Effect { color: shade, temp: e.temp }));
+    // A red beam is Tink's alone.
+    let beam = if cat == Cat::Mapcorr && step < 5 && shade == "Red" { l!("Pink") } else { shade };
+    out.effect = Some(effect.map(|e| Effect { color: beam, temp: e.temp }));
     if cat == Cat::Tablets2 {
         tablet(step, name, &mut out, own.sound.is_some(), rgb, sec_text);
     }

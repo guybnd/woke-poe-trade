@@ -26,9 +26,9 @@ const OTHER_CLASSES = ['Charms', 'Jewels', 'Relics', 'Small Relics', 'Medium Rel
 const GEM_CLASSES = ['Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems', 'Skill Gems', 'Support Gems']
 // Waystone tiers in bands, as the map floor's PoE 1 bands (map-floor.ts).
 const WAYSTONE_BANDS = [
-  { from: 11, size: 45, border: [255, 255, 255], bg: [40, 40, 40], sound: '5', icon: '1 White Square' },
-  { from: 6, size: 40, border: [200, 200, 200], bg: [25, 25, 25], sound: '4', icon: '2 White Square' },
-  { from: 1, size: 35, border: [150, 150, 150], bg: [0, 0, 0], sound: null, icon: null }
+  { from: 11, size: 45, border: [255, 170, 90], bg: [104, 40, 0], sound: '5', icon: 1 },
+  { from: 6, size: 40, border: [255, 205, 60], bg: [74, 56, 0], sound: '4', icon: 2 },
+  { from: 1, size: 35, border: [225, 225, 225], bg: [44, 48, 56], sound: null, icon: 2 }
 ]
 
 export const ALL_CLASSES_2 = [...GEAR_CLASSES_2, ...FLASK_CLASSES, ...CURRENCY_LIKE, ...OTHER_CLASSES, ...GEM_CLASSES, 'Waystones', 'Abyss Jewels']
@@ -47,7 +47,7 @@ export const WAYSTONE_AREA = [0, ...Array.from({ length: 16 }, (_, i) => 65 + i)
 // From Uber strict, normal and magic waystones this many tiers under the map
 // you're in hide (0: none hide), as our own PoE 2 filter's WAYSTONE_GAP.
 const WAYSTONE_GAP = [0, 0, 0, 0, 0, 5, 4]
-const SPECIAL_WAY = { edge: [255, 120, 165], bg: [60, 18, 34], bg7: [72, 26, 42], icon: 'Pink Square' }
+const CORRUPT_EDGE = [255, 35, 35]
 
 // Waystones (Guy 2026-12-12, after the jewels: check the other PoE 2 pages
 // against PoE 1). PoE 1's maps have special kinds that always show and a
@@ -60,25 +60,23 @@ const SPECIAL_WAY = { edge: [255, 120, 165], bg: [60, 18, 34], bg7: [72, 26, 42]
 // - an upgrade (a tier above the map you're in) shows a band louder;
 // - then the tier bands.
 function waystoneBlocks (from = 1, level = 2): string[] {
-  // No text colour: the game's own shows a waystone's rarity.
-  const look = (size: number, border: readonly number[], bg: readonly number[], sound: string | null, icon: string | null) => [
+  // No text colour: the game's own shows a waystone's rarity. The box is its tier; red is corrupted.
+  const rule = (tier: string, conds: string[], b: typeof WAYSTONE_BANDS[number], red: boolean, [size, sound, icon]: [number, string | null, number]) => [
+    `Show # $type->${OWN_REST_TYPE} $tier->${tier}`,
+    '\tClass == "Waystones"',
+    ...conds,
     `\tSetFontSize ${size}`,
-    `\tSetBorderColor ${rgb(border)} 255`,
-    `\tSetBackgroundColor ${rgb(bg)} 255`,
+    `\tSetBorderColor ${rgb(red ? CORRUPT_EDGE : b.border)} 255`,
+    `\tSetBackgroundColor ${rgb(b.bg)} 255`,
     ...(sound ? [`\tPlayAlertSound ${sound} 210`] : []),
-    ...(icon ? [`\tMinimapIcon ${icon}`] : []),
+    `\tMinimapIcon ${icon} ${red ? 'Red' : 'White'} Square`,
     ''
   ]
+  const span = (i: number) => [`\tWaystoneTier >= ${WAYSTONE_BANDS[i].from}`, ...(i > 0 ? [`\tWaystoneTier < ${WAYSTONE_BANDS[i - 1].from}`] : [])]
+  const corrupted: Array<[string[], boolean]> = [[['\tCorrupted True'], true], [[], false]]
   const special = [
-    `Show # $type->${OWN_REST_TYPE} $tier->mapscorrupt7`,
-    '\tClass == "Waystones"',
-    '\tCorrupted True',
-    '\tHasExplicitMod >= 7 "a" "e" "i" "o" "u" "y"',
-    ...look(45, SPECIAL_WAY.edge, SPECIAL_WAY.bg7, '5', `0 ${SPECIAL_WAY.icon}`),
-    `Show # $type->${OWN_REST_TYPE} $tier->mapsenchanted`,
-    '\tClass == "Waystones"',
-    '\tAnyEnchantment True',
-    ...look(42, SPECIAL_WAY.edge, SPECIAL_WAY.bg, '4', `1 ${SPECIAL_WAY.icon}`)
+    ...WAYSTONE_BANDS.flatMap((b, i) => rule('mapscorrupt7', ['\tCorrupted True', '\tHasExplicitMod >= 7 "a" "e" "i" "o" "u" "y"', ...span(i)], b, true, [b.size, '5', 0])),
+    ...WAYSTONE_BANDS.flatMap((b, i) => rule('mapsenchanted', ['\tAnyEnchantment True', ...span(i)], b, true, [b.size, '4', 1]))
   ]
   // The Loot tab's Waystones page: "Show waystones from tier", past 16 none.
   const floor = from > 1
@@ -98,25 +96,15 @@ function waystoneBlocks (from = 1, level = 2): string[] {
     : []
   const bandOf = (t: number) => WAYSTONE_BANDS.findIndex(b => t >= b.from)
   const upgrade = [...Array(16).keys()].map(i => 16 - i).filter(t => t >= from).flatMap(t => {
-    const b = WAYSTONE_BANDS[Math.max(0, bandOf(t) - 1)]
-    return [
-      `Show # $type->${OWN_REST_TYPE} $tier->mapsup${t}`,
-      '\tClass == "Waystones"',
-      `\tWaystoneTier == ${t}`,
-      `\tAreaLevel < ${WAYSTONE_AREA[t]}`,
-      // Louder than its own band even at the top: a beam and a bigger icon.
-      ...look(Math.min(45, b.size + 2), [255, 255, 255], b.bg, b.sound ?? '4', '0 White Square').slice(0, -1),
+    // Its own colours, a band louder, with a beam.
+    const up = WAYSTONE_BANDS[Math.max(0, bandOf(t) - 1)]
+    return corrupted.flatMap(([more, red]) => [
+      ...rule(`mapsup${t}`, [`\tWaystoneTier == ${t}`, `\tAreaLevel < ${WAYSTONE_AREA[t]}`, ...more], WAYSTONE_BANDS[bandOf(t)], red, [Math.min(45, up.size + 2), up.sound ?? '4', 0]).slice(0, -1),
       '\tPlayEffect White Temp',
       ''
-    ]
+    ])
   })
-  return [...special, ...floor, ...under, ...upgrade, ...WAYSTONE_BANDS.flatMap((band, i) => [
-    `Show # $type->${OWN_REST_TYPE} $tier->maps${band.from}`,
-    '\tClass == "Waystones"',
-    `\tWaystoneTier >= ${band.from}`,
-    ...(i > 0 ? [`\tWaystoneTier < ${WAYSTONE_BANDS[i - 1].from}`] : []),
-    ...look(band.size, band.border, band.bg, band.sound, band.icon)
-  ])]
+  return [...special, ...floor, ...under, ...upgrade, ...WAYSTONE_BANDS.flatMap((b, i) => corrupted.flatMap(([more, red]) => rule(`maps${b.from}`, [...span(i), ...more], b, red, [b.size, b.sound, b.icon])))]
 }
 
 // Vaal uniques (the parity table's unique specials): PoE 1's special uniques

@@ -98,6 +98,7 @@ Levels: 0 Soft, 1 Regular, 2 Semi-strict, 3 Strict, 4 Very strict, 5 Uber strict
 - The **Classic** palette is the default: classic in-game ladders per class. The top step keeps the iconic red text and red border on white.
 - Label text colour always shows item rarity, the same way in every section.
 - PoE 2 waystones carry no text colour of their own, so the game's rarity colour shows; the tier is the size, box, sound and icon (2027-01-02).
+- Waystones have a box by tier: burnt orange, dark yellow, slate. PoE 1 maps are black on a white box tinted by rarity (light blue magic, light yellow rare), dimmer on lower tiers; the outline and icon say the kind of special map. Red outline and red square mean corrupted, in both games (Guy, 2027-01-02).
 - PoE 2 tablets have one stone box, whatever their mechanic: charcoal, umber, bronze, then ember as the price goes up. The outline is the mechanic, the text the rarity (2026-12-30).
 - Tink is for what is sure to be valuable: a unique base that can also be a cheap unique stops at Big, in the High variance look, whatever its average (2026-12-30).
 - One minimap icon shape per class: Square maps, Circle currency, Cross gold, UpsideDownHouse fragments, Moon cards, Hexagon gear, Raindrop flasks and tinctures.

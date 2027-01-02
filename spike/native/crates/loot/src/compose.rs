@@ -400,6 +400,9 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         }
         names2::keep_conditions2(&mut d);
     }
+    if !poe2 {
+        map_floor::tint(&mut d, p.colour_blind.on);
+    }
     // An item's own rule that lost its only name is out of the file: say so.
     for id in d.blocks().filter(|b| b.kind == edits::OWN && b.disabled).filter_map(|b| b.edit_id) {
         if let Some(s) = statuses.iter_mut().find(|s| s.id == id && s.ok) {

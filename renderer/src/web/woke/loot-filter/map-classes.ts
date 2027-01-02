@@ -30,16 +30,26 @@ export const normalMapTier = (name: string): number | null => { const m = /^Map 
 // Each kind's tint: the card's fill from Normal up (loot-looks.ts mapCard;
 // plain maps stay white), the beam and the minimap icon. Map icons are
 // always squares in the kind's tint ("always square with content tint").
-// Red stays Tink's.
+// A corrupted one's square is red; a red beam stays Tink's.
 export const MAP_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
   mapend: { text: [255, 175, 70], color: 'Orange', shape: 'Square' },
   mapguard: { text: [200, 165, 255], color: 'Purple', shape: 'Square' },
   maporig: { text: [255, 225, 120], color: 'Yellow', shape: 'Square' },
   mapmods: { text: [110, 220, 235], color: 'Cyan', shape: 'Square' },
-  mapcorr: { text: [255, 120, 165], color: 'Pink', shape: 'Square' },
+  mapcorr: { text: [255, 35, 35], color: 'Red', shape: 'Square' },
   mapblight: { text: [150, 215, 95], color: 'Green', shape: 'Square' },
   mapravaged: { text: [220, 150, 70], color: 'Brown', shape: 'Square' },
   mapuniq: { text: [175, 96, 37], color: 'Brown', shape: 'Square' }
+}
+// The outline that says each kind, readable on a white, blue or yellow box (map-floor.ts tintMaps).
+export const MAP_EDGE: Record<string, [number, number, number]> = {
+  mapend: [215, 85, 0],
+  mapguard: [130, 60, 220],
+  maporig: [130, 95, 0],
+  mapmods: [0, 125, 155],
+  mapcorr: [215, 0, 0],
+  mapblight: [50, 150, 20],
+  mapravaged: [130, 70, 10]
 }
 // A unique map is a rare drop: Always, its price lifts it above Small.
 export const MAP_MODES: Record<string, 'always'> = { mapuniq: 'always' }
@@ -104,14 +114,13 @@ export const SPECIAL_MAPS: SpecialMap[] = [
 export const SPECIAL_MAP_CATS = new Set(SPECIAL_MAPS.map(m => m.cat))
 
 // Normal maps' look: the black on white map players know, darker for lower tiers, and a white
-// square icon (NeverSink's red one read as Tink). T16's edge is grey, not gold: a coloured
-// card or edge means a special map. Only NeverSink's plain tier rules; size, sound and beam
+// square icon. map-floor.ts tintMaps colours the box by rarity and the outline of corrupted ones. Only NeverSink's plain tier rules; size, sound and beam
 // stay its own, and your restyles still go on top.
 export const MAP_BANDS: Array<{ from: number, style: StylePatch }> = [
   { from: 16, style: { text: [0, 0, 0, 255], border: [150, 150, 150, 255], background: [255, 255, 255, 255] } },
-  { from: 11, style: { text: [0, 0, 0, 255], border: [150, 150, 150, 255], background: [235, 235, 235, 255] } },
-  { from: 6, style: { text: [0, 0, 0, 255], border: [120, 120, 120, 255], background: [190, 190, 190, 255] } },
-  { from: 1, style: { text: [180, 180, 180, 255], border: [70, 70, 70, 255], background: [0, 0, 0, 200] } }
+  { from: 11, style: { text: [0, 0, 0, 255], border: [150, 150, 150, 255], background: [255, 255, 255, 255] } },
+  { from: 6, style: { text: [0, 0, 0, 255], border: [150, 150, 150, 255], background: [214, 214, 214, 255] } },
+  { from: 1, style: { text: [0, 0, 0, 255], border: [150, 150, 150, 255], background: [168, 168, 168, 255] } }
 ]
 
 // A normal map's look by its tier, with the icon they all have.

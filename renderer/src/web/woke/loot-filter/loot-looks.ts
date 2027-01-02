@@ -13,7 +13,7 @@ import { JEWEL_LOOK } from './jewel-classes'
 import { LEAGUE_LOOK } from './league-classes'
 import { kindOf, sectionMode } from './loot-sections'
 import type { LootKind } from './loot-sections'
-import { MAP_LOOK, NORMAL_MAP_CAT, normalMapLook } from './map-classes'
+import { MAP_EDGE, MAP_LOOK, NORMAL_MAP_CAT, normalMapLook } from './map-classes'
 import type { FilterAction, FilterCondition } from './parse'
 import { SPECIAL_LOOK } from './special-gear'
 import { topStepActions } from './top-step'
@@ -135,13 +135,15 @@ type MapStyle = NonNullable<CurrencySettings['mapLook']>
 const lum = (c: number[]) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255
 // Black text, or white on a dark colour you picked for the section.
 const ink = (bg: number[]) => lum(bg) < 0.4 ? [255, 255, 255] : [0, 0, 0]
-const mapCard = (step: CStep, rgb: number[], style: MapStyle | undefined): { bg: number[], edge: number[], text: number[] } | undefined => {
+const mapCard = (step: CStep, rgb: number[], style: MapStyle | undefined, edge?: number[]): { bg: number[], edge: number[], text: number[] } | undefined => {
   if (step < 2 || step > 4) return undefined
   if (style === 'edge') { const bg = step === 2 ? [205, 205, 205] : [255, 255, 255]; return { bg, edge: rgb, text: [0, 0, 0] } }
   if (style === 'dark') {
     const bg = mixTo(rgb, 0, step === 4 ? 0.62 : step === 3 ? 0.8 : 0.85)
     return { bg, edge: rgb, text: step === 4 ? [255, 255, 255] : lum(rgb) < 0.45 ? [255, 255, 255] : rgb }
   }
+  // White here; map-floor.ts tintMaps colours it by rarity. Unique maps keep their own brown.
+  if (edge) { const v = [168, 214, 255][step - 2]; return { bg: [v, v, v], edge, text: [0, 0, 0] } }
   const bg = step === 4 ? rgb : mixTo(rgb, 255, step === 3 ? 0.3 : 0.5)
   return { bg, edge: step === 4 ? [255, 255, 255] : mixTo(rgb, 0, step === 3 ? 0.45 : 0.35), text: ink(bg) }
 }
@@ -315,12 +317,13 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   }
   // Every map's sound is 30% quieter, unless you set the step's yourself.
   if (kindOf(cat) === 'maps' && own.sound === undefined && base.sound) out.sound = { ...base.sound, volume: Math.round(base.sound.volume * 0.7) }
-  const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
+  const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook, MAP_EDGE[cat] && c.cats[cat]?.text ? mixTo(rgb, 0, 0.35) : MAP_EDGE[cat]) : undefined
   if (card) Object.assign(out, { text: col(card.text), border: col(card.edge), background: col(card.bg) })
   // Tink's icon is red, in the category's shape; gold's orange.
   const top = cat === 'gold' ? 'Orange' : 'Red'
   out.icon = size == null ? null : { size, color: step === 5 ? top : color, shape }
-  out.effect = effect ? { ...effect, color: step === 5 ? top : color } : null
+  // A red beam is Tink's alone.
+  out.effect = effect ? { ...effect, color: step === 5 ? top : cat === 'mapcorr' && color === 'Red' ? 'Pink' : color } : null
   if (cat === TABLET_CAT) tabletLook(step, name, out, own, rgb, c.cats[cat]?.text)
   if (cat === 'gold') {
     const t = c.cats[cat]?.text
