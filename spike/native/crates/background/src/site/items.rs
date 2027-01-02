@@ -349,7 +349,9 @@ fn tip(item: &Value) -> Option<Value> {
         Some(Value::Object(out))
     };
     let mut out = Map::new();
-    for k in ["implicitMods", "enchantMods", "utilityMods", "fracturedMods", "explicitMods", "craftedMods"] {
+    // PoE 2's unrevealed desecrated mods; PoE 1's tooltips of sales never had their veiled ones.
+    let unrevealed = (item["realm"] == "poe2").then_some("veiledMods");
+    for k in ["implicitMods", "enchantMods", "utilityMods", "fracturedMods", "explicitMods", "craftedMods"].into_iter().chain(unrevealed) {
         let mods: Vec<Value> = list(&item[k]).iter().filter_map(slim).collect();
         if !mods.is_empty() {
             out.insert(k.into(), mods.into());
@@ -429,7 +431,7 @@ fn mod_lines(v: &Value, kind: &'static str) -> Vec<Line> {
         // A mod over two lines (a flask's two immunities) stays one.
         let text = clean_mod(&mod_text(m)?.replace("\r\n", "\n"));
         let on = |k: &str| !m.is_string() && m["flags"][k] == json!(true);
-        let kind = if on("fractured") { "fractured" } else if on("crafted") { "crafted" } else if on("mutated") { "cultivated" } else if on("desecrated") { "desecrated" } else { kind };
+        let kind = if on("fractured") { "fractured" } else if on("crafted") { "crafted" } else if on("mutated") { "cultivated" } else { kind };
         (!text.is_empty()).then_some(Line { text, kind, vestigial: on("vestigial") })
     };
     list(v).iter().filter_map(one).collect()
@@ -572,6 +574,16 @@ mod tests {
         for (text, is) in [("Waystone (Tier 15)", Some(15.)), ("(Tier x) (Tier 3)", Some(3.)), ("(Tier ) (Tier 3", None), ("Tier 4", None)] {
             assert_eq!(tier(text), is, "{text}");
         }
+    }
+
+    /// A PoE 2 sale keeps what marks a desecrated mod, and its unrevealed ones. A PoE 1 sale is as it was.
+    #[test]
+    fn a_sale_keeps_desecrated_mods() {
+        let desecrated = json!({ "description": "+13% to Cold and Chaos Resistances", "domain": "desecrated", "flags": { "desecrated": true } });
+        let veiled = json!({ "description": "Suffix Modifier \"of the Veil\"", "flags": { "veiled": true } });
+        let sale = |realm: &str| tip(&json!({ "realm": realm, "frameType": 2, "typeLine": "Lazuli Ring", "explicitMods": [desecrated], "veiledMods": [veiled] })).unwrap();
+        assert_eq!((&sale("poe2")["explicitMods"], &sale("poe2")["veiledMods"]), (&json!([desecrated]), &json!([veiled])));
+        assert!(sale("pc")["veiledMods"].is_null());
     }
 
     /// The quick way and the careful way write the same.

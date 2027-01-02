@@ -60,3 +60,10 @@ fn game(poe2: bool) {
 fn as_today_poe1() { game(false) }
 #[test]
 fn as_today_poe2() { game(true) }
+
+/// Path of Building marks a desecrated mod; one that is fractured too counts as fractured, whichever mark comes first.
+#[test]
+fn a_desecrated_mod_keeps_its_mark() {
+    let item = woke_pob::item::read("Rarity: RARE\nAgony Knuckle\nLazuli Ring\nImplicits: 0\n{desecrated}+13% to Cold and Chaos Resistances\n{desecrated}{fractured}+20 to Strength\n{fractured}{desecrated}+20 to Dexterity\n+30 to maximum Life", &[]);
+    assert_eq!(item.mod_kinds.unwrap(), ["desecrated", "fractured", "fractured", ""]);
+}
