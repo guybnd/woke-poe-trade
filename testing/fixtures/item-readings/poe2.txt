@@ -527,6 +527,20 @@ Rare · Shield · Blazon Crest Shield
   requiredLevel: 60
   runeSockets: 2
 
+== RareBodyDeflectionArmourAsEle.txt
+Rare · Body Armour · Lizardscale Coat
+  armourAR: 402
+  armourEV: 388
+  itemLevel: 82
+  [generation prefix; name Virile; tier 6; type explicit; tags Life]
+    # to maximum Life = 75 (70 to 84)
+  [generation suffix; name of Deflecting; tier 2; type explicit; tags Defences, Evasion]
+    Gain Deflection Rating equal to #% of Evasion Rating = 22 (21 to 23)
+  [generation suffix; name of Plating; tier 1; type explicit; tags Defences, Armour, Elemental]
+    #% of Armour also applies to Elemental Damage = 47 (44 to 50)
+  [generation suffix; name of the Ice; tier 4; type explicit; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 27 (26 to 30)
+
 == RareBodySanctified.txt
 Rare · Body Armour · Vile Robe
   armourES: 1104
