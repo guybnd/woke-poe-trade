@@ -297,7 +297,7 @@ fn names_wait_for_alt(game: Game, cx: &mut TestAppContext) {
             "properties": [{ "name": "Quality", "values": [[format!("+{quality}%"), 1]], "displayMode": 0, "type": 6 }, { "name": "Armour", "values": [[top.to_string(), 1]], "displayMode": 0, "type": 16 }],
             "explicitMods": [of("+53 to Armour", "Studded", "P6"), of("+32 to Strength", "of the Titan", "S1")], "extended": { "ar": 599 } })
     };
-    for (quality, top, twice) in [(20, 599, true), (0, 520, false)] {
+    let [twice, once] = [(20, 599), (0, 520)].map(|(quality, top)| {
         let (_, cx) = cx.add_window_view(|_, _| Listed { data: data.clone(), item: Arc::new(gloves(quality, top)) });
         cx.simulate_resize(size(px(1200.), px(900.)));
         let row = point(px(20.), px(310.));
@@ -314,12 +314,10 @@ fn names_wait_for_alt(game: Game, cx: &mut TestAppContext) {
         assert!(!has(cx), "{game:?}");
         cx.simulate_mouse_move(row, None, Modifiers::alt());
         assert!(has(cx), "{game:?}");
-        let grown = cx.debug_bounds("item-tip").unwrap().size.height - small.height;
-        // Two headings, and the foot where it only says 599 again.
-        assert_eq!(grown > px(45.), twice, "{game:?} {grown:?}");
-        cx.simulate_mouse_move(OFF, None, Modifiers::none());
-        shows(cx);
-    }
+        cx.debug_bounds("item-tip").unwrap().size.height - small.height
+    });
+    // Both grow by their two headings, and by the foot where it only says 599 again.
+    assert!(once > px(20.) && twice > once + px(15.), "{game:?} {once:?} {twice:?}");
 }
 #[gpui::test]
 fn names_wait_for_alt_poe1(cx: &mut TestAppContext) { names_wait_for_alt(Game::Poe1, cx) }
