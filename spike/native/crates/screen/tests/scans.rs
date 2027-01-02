@@ -458,12 +458,23 @@ fn a_single_look_reads_a_passives_options() {
     }
 }
 
-/// A boss's place has no mods: Guy's screenshots of Sprawling Jungle, and of The Sanguar Sanctuary with no Biome either, as his screen has them, and smaller and larger. The mouse is on the place.
+/// A boss's place has no mods, and most have no Biome either: Guy's screenshots, as his screen has them, and smaller and larger. The mouse is on the place.
 #[test]
 fn a_single_look_reads_a_boss_island() {
-    for (file, mouse, name) in [("atlas-boss-island-1440p", (1290, 690), "sprawling jungle"), ("atlas-sanguar-sanctuary-1440p", (1221, 540), "the sanguar sanctuary")] { for (w, h) in [(2560, 1440), (1920, 1080), (3840, 2160)] {
-        let png = std::fs::read(at(&format!("testing/fixtures/screens/{file}.png"))).unwrap();
-        let mut img = image::load_from_memory(&png).unwrap().resize_exact(w, h, image::imageops::FilterType::Triangle).into_rgba8();
+    for (name, mouse) in [
+        ("sprawling jungle", (1290, 690)), ("the sanguar sanctuary", (1221, 540)), ("caer tarth", (1123, 428)), ("monastery of the keepers", (1121, 426)), ("the withered willow", (1124, 428)),
+        ("ruins of kingsmarch", (1159, 418)), ("the origin tower", (1131, 422)), ("the burning monolith", (1120, 416)), ("the well of souls", (1162, 416)),
+    ] { for (w, h) in [(2560, 1440), (1920, 1080), (3840, 2160)] {
+        let file = match name { "sprawling jungle" => "boss-island-1440p".into(), "the sanguar sanctuary" => "sanguar-sanctuary-1440p".into(), _ => name.replace(' ', "-") };
+        let png = std::fs::read(at(&format!("testing/fixtures/screens/atlas-{file}.png"))).unwrap();
+        let mut img = image::load_from_memory(&png).unwrap().into_rgba8();
+        // Only the tooltip and what is around it: on a dark ground, where it was.
+        if img.width() < 2560 {
+            let mut all = image::RgbaImage::from_pixel(2560, 1440, image::Rgba([12, 12, 14, 255]));
+            image::imageops::replace(&mut all, &img, 800, 400);
+            img = all;
+        }
+        let mut img = image::DynamicImage::from(img).resize_exact(w, h, image::imageops::FilterType::Triangle).into_rgba8();
         for p in img.chunks_exact_mut(4) { p.swap(0, 2) }
         let d = desk(Image { w: w as i32, h: h as i32, data: img.into_raw().into() }, 60_000);
         *d.game.mouse.lock().unwrap() = (mouse.0 * w as i32 / 2560, mouse.1 * h as i32 / 1440);

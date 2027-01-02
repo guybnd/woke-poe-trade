@@ -50,14 +50,14 @@ pub struct Fight {
     pub name: String,
     /// The group it stands in: "Breach".
     pub place: String,
-    /// What opens it, or the map it's in: "Breachstone", "The Jade Isles".
+    /// What opens it, or the map it's in: "Breachlord Sac", "The Jade Isles".
     pub via: String,
     /// Its arenas, by the ids the log has.
     pub areas: Vec<String>,
     /// Those arenas' names, as the Atlas has them: "Sprawling Jungle".
     #[serde(default)]
     pub maps: Vec<String>,
-    /// What the Atlas calls them until they're revealed, and an arena the log has no kills from: "Eye of the Storm".
+    /// What the Atlas calls them until they're revealed, an arena the log has no kills from, and the place the fight is opened at: "Eye of the Storm", "Monastery of the Keepers".
     #[serde(default)]
     also: Vec<String>,
     /// Empty: found on the Atlas. None: not known.

@@ -250,17 +250,17 @@ pub fn plain(img: &Image, (cx, cy): (i32, i32), ref_h: i32) -> Option<Tip> {
     })
 }
 /// The places a boss is fought, as the Atlas has them: with no "Biome" under it only such a name is one.
-static ARENAS: LazyLock<Vec<String>> = LazyLock::new(|| {
+static ARENAS: LazyLock<Vec<(String, String)>> = LazyLock::new(|| {
     let file: serde_json::Value = serde_json::from_str(include_str!("../../net/data/poe2-bosses.json")).expect("the app's own file");
-    file["bosses"].as_array().into_iter().flatten().flat_map(|f| [&f["maps"], &f["also"]]).filter_map(|m| m.as_array()).flatten().filter_map(|m| m.as_str()).map(letters).collect()
+    file["bosses"].as_array().into_iter().flatten().flat_map(|f| [&f["maps"], &f["also"]]).filter_map(|m| m.as_array()).flatten().filter_map(|m| m.as_str()).map(|m| (letters(m), m.into())).collect()
 });
 fn letters(s: &str) -> String { s.to_lowercase().chars().filter(char::is_ascii_lowercase).collect() }
-/// One of them, two letters off at most. Who is fought there is the marks' to say.
-fn is_arena(said: &str) -> bool {
+/// Which of them it is, two letters off at most. Who is fought there is the marks' to say.
+fn arena(said: &str) -> Option<&'static str> {
     let said = letters(said);
-    ARENAS.iter().any(|a| {
+    ARENAS.iter().filter_map(|(a, name)| {
         let (a, b) = (a.as_bytes(), said.as_bytes());
-        if a.len().abs_diff(b.len()) > 2 { return false }
+        if a.len().abs_diff(b.len()) > 2 { return None }
         let mut row: Vec<usize> = (0..=b.len()).collect();
         for (i, x) in a.iter().enumerate() {
             let mut corner = std::mem::replace(&mut row[0], i + 1);
@@ -269,12 +269,12 @@ fn is_arena(said: &str) -> bool {
                 corner = std::mem::replace(&mut row[j + 1], next);
             }
         }
-        row[b.len()] <= 2
-    })
+        Some((row[b.len()], &**name)).filter(|r| r.0 <= 2)
+    }).min_by_key(|r| r.0).map(|r| r.1)
 }
 /// The map's name, once "Biome" is read under it, or it's a boss's.
 pub fn island_name(img: &Image, t: &Tip, read: Read) -> Option<String> {
-    let Some(biome) = t.biome else { return Some(one(read, line(img, t.title, true)).trim().to_string()).filter(|t| is_arena(t)) };
+    let Some(biome) = t.biome else { return arena(&one(read, line(img, t.title, true))).map(String::from) };
     let biome: String = one(read, line(img, biome, true)).to_lowercase().chars().filter(char::is_ascii_lowercase).collect();
     if !["biom", "blom"].iter().any(|b| biome.starts_with(b)) { return None }
     Some(one(read, line(img, t.title, true)).trim().to_string()).filter(|t| !t.is_empty())

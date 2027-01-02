@@ -8,3 +8,4 @@ over-p2-options | atlas-options-essences-1440p
 over-p2-boss-island | atlas-boss-island-1440p
 over-p2-boss-long | atlas-boss-island-1440p | Caer Tarth
 over-p2-boss-sanguar | atlas-sanguar-sanctuary-1440p
+over-p2-boss-monastery | atlas-boss-island-1440p | Monastery of the Keepers
