@@ -1,1 +1,1 @@
-- Item tooltips are shorter: mod names, and a total that is already at the top, show only while you hold Alt.
+- Item tooltips are shorter: mod names and repeated totals show only while you hold Alt.

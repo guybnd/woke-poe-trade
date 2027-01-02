@@ -139,20 +139,20 @@ enum Block {
     Ladder(Vec<[Rc<Rich>; 3]>),
 }
 
-struct Foot { stats: Vec<Rc<Rich>>, note: Option<Rc<Rich>> }
+struct Foot { stats: Vec<(Rc<Rich>, /** The top says it already. */ bool)>, note: Option<Rc<Rich>> }
 /// What a tooltip has only with Alt, and how wide it then has to be. 0: it has none.
 #[derive(Clone, Copy, Default)]
-struct More { bonded: f32, names: f32, /** A foot that only says again what the top does. */ foot: f32 }
+struct More { bonded: f32, names: f32, /** A foot with something the top says already. */ foot: f32 }
 /// What is drawn of those.
 #[derive(Clone, Copy)]
 struct Shown { bonded: bool, names: bool }
-/// The foot's numbers all stand at the top already.
-fn repeats(d: &detail::Detail) -> bool {
+/// This number of the foot stands at the top already.
+fn repeats(d: &detail::Detail, s: &detail::FootStat) -> bool {
     let number = |t: &str| t.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect::<String>();
-    d.foot_note.is_empty() && !d.foot.is_empty() && d.foot.iter().all(|s| d.props.iter().any(|l| {
+    d.foot_note.is_empty() && d.props.iter().any(|l| {
         let Some((label, value)) = l.split_first() else { return false };
-        label.text.starts_with(s.label) && number(&value.iter().map(|p| p.text.as_str()).collect::<String>()) == number(&s.value)
-    }))
+        label.text.contains(s.label) && number(&value.iter().map(|p| p.text.as_str()).collect::<String>()) == number(&s.value)
+    })
 }
 
 struct ItemTip { look: Look, w: f32, head: Head, blocks: Vec<Block>, foot: Option<Foot>, strip: Option<Rc<named::Priced>>, /** What waits for Alt. */ more: More, /** As wide as it can be. */ max: f32, /** Drawn in place, where the pointer reaches its words. */ live: bool }
@@ -318,15 +318,14 @@ impl ItemTip {
 
         let small = |spans: Vec<Span>| Rc::new(lay(&spans, FOOT_FACE, MAX, false, window));
         let foot = (!detail.foot.is_empty()).then(|| Foot {
-            stats: detail.foot.iter().map(|s| small(vec![span(format!("{} ", s.label), FOOT_FACE, look.label), span(s.value.as_str(), FOOT_FACE, look.value)])).collect(),
+            stats: detail.foot.iter().map(|s| (small(vec![span(format!("{} ", s.label), FOOT_FACE, look.label), span(s.value.as_str(), FOOT_FACE, look.value)]), repeats(&detail, s))).collect(),
             note: (!detail.foot_note.is_empty()).then(|| small(vec![span(detail.foot_note, FOOT_FACE, FAINT)])),
         });
-        let again = repeats(&detail);
         let head = Head::read(&tip, &look, max, window);
-        let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), foot.as_ref().filter(|_| !again).map_or(0., Foot::width)]).fold(0., f32::max);
+        let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), foot.as_ref().map_or(0., |f| f.width(false))]).fold(0., f32::max);
         let fit = |inner: f32| (inner + 2.).ceil().clamp(MIN.min(max), max);
         let need = |of: fn(&Group) -> bool| Some(blocks.iter().map(|b| b.need(of)).fold(0., f32::max)).filter(|w| *w > 0.).map_or(0., fit);
-        let more = More { bonded: need(|g| g.bonded), names: need(Group::is_named), foot: foot.as_ref().filter(|_| again).map_or(0., |f| fit(f.width())) };
+        let more = More { bonded: need(|g| g.bonded), names: need(|g| g.waits), foot: foot.as_ref().filter(|f| f.stats.iter().any(|s| s.1)).map_or(0., |f| fit(f.width(true))) };
         ItemTip { w: fit(inner), more, look, head, blocks, foot, strip: None, max, live: place.here }
     }
 }
@@ -400,13 +399,15 @@ impl Block {
 }
 
 impl Foot {
-    fn width(&self) -> f32 {
-        let parts = self.stats.iter().chain(&self.note);
+    /// `all`: with what the top says already.
+    fn parts(&self, all: bool) -> impl Iterator<Item = &Rc<Rich>> + Clone { self.stats.iter().filter(move |s| all || !s.1).map(|s| &s.0) }
+    fn width(&self, all: bool) -> f32 {
+        let parts = self.parts(all).chain(&self.note);
         24. + parts.clone().map(|p| p.w).sum::<f32>() + 8. * parts.count().saturating_sub(1) as f32
     }
-    fn draw(&self, look: &Look) -> Div {
+    fn draw(&self, look: &Look, all: bool) -> Div {
         div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).px(px(12.)).py(px(6.)).bg(ca(0xffffff, 0.03)).border_t_1().border_color(ca(look.edge, 0.4))
-            .children(self.stats.iter().map(Rich::draw_plain)).children(self.note.iter().map(|n| div().ml_auto().child(n.draw_plain())))
+            .children(self.parts(all).map(Rich::draw_plain)).children(self.note.iter().map(|n| div().ml_auto().child(n.draw_plain())))
     }
 }
 
@@ -422,7 +423,7 @@ impl Render for ItemTip {
         let wide = [(shown.bonded, bonded), (all, names), (all, foot)].into_iter().filter(|s| s.0).fold(self.w, |w, s| w.max(s.1));
         look.shell(wide).child(self.head.draw(&look))
             .children(self.blocks.iter().filter(|b| b.shows(shown.bonded)).enumerate().map(|(i, b)| b.draw(live, shown).when(i > 0 && !matches!(b, Block::On(_) | Block::List(_)), |d| d.child(look.separator()))))
-            .children(self.foot.as_ref().filter(|_| all || foot == 0.).map(|f| f.draw(&look)))
+            .children(self.foot.as_ref().filter(|f| f.parts(all).next().is_some()).map(|f| f.draw(&look, all)))
             .children(self.strip.as_ref().map(|s| s.draw(look.edge, w)))
     }
 }
