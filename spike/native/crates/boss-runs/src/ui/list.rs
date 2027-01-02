@@ -33,7 +33,7 @@ impl BossRunsWindow {
             let busy = varies.iter().any(|n| s.asked.contains(*n));
             div().flex().flex_none().flex_wrap().gap_x(px(4.)).px(PAD).py(px(6.)).body(XS).text_color(DIM)
                 .child(div().max_w_full().child(format!("* Leaves out {} unidentified {} with no price yet.", varies.len(), if varies.len() == 1 { "unique" } else { "uniques" })))
-                .child(div().placed("check-varies").text_color(ACCENT).when(!busy, |d| d.cursor_pointer().reach().hover(|s| s.underline()).on_click(cx.listener(|this, _, _, _| this.of.act(Do::LookUp { all: true })))).child(if busy { "Checking…" } else { "Check Them" }))
+                .child(div().placed("check-varies").text_color(ACCENT).when(!busy, |d| d.cursor_pointer().reach().hover(|s| s.underline()).on_click(cx.listener(|this, _, _, cx| if this.can_look_up(cx) { this.of.act(Do::LookUp { all: true }) }))).child(if busy { "Checking…" } else { "Check Them" }))
                 .child(div().text_color(FAINT).child("· 1 trade search each"))
         });
         if s.poe2 {

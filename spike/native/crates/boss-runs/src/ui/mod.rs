@@ -224,8 +224,14 @@ impl BossRunsWindow {
                         .on_click(cx.listener(|this, _, _, cx| this.look_up(cx))))
             })
     }
+    /// Says so when it can't.
+    fn can_look_up(&self, cx: &mut Context<Self>) -> bool {
+        let can = self.now.shop.is_some() && self.now.can_check();
+        if !can { cx.emit(Say::Note("No currency prices yet".into(), None)) }
+        can
+    }
     fn look_up(&self, cx: &mut Context<Self>) {
-        if self.now.shop.is_none() { return }
+        if !self.can_look_up(cx) { return }
         if self.now.to_look_up.is_empty() { cx.emit(Say::Note("Nothing to look up for this boss".into(), None)) } else { self.of.act(Do::LookUp { all: false }) }
     }
 }

@@ -23,7 +23,7 @@ use woke_ui::text_input::well;
 use woke_ui::widgets::{Act, tip, tip_acts};
 use woke_window::Say;
 
-const COLS: [f32; 4] = [62., 104., 72., 48.];
+const COLS: [f32; 4] = [62., 112., 72., 48.];
 
 /// PoE 2: what players counted, as they wrote it.
 fn counted(b: &crate::table::Boss, d: &Row) -> Option<String> { b.fight.filter(|_| matches!(d.rate_from, RateFrom::Counted | RateFrom::Nowhere))?.said(&d.name) }
@@ -62,7 +62,9 @@ impl BossRunsWindow {
         // How a drop with a hidden roll is priced: under its name, as the game says it.
         let mode = d.price.mode.map(|m| {
             let name = d.name.clone();
-            div().placed(("mode", i)).text_size(XS).line_height(gpui::relative(1.2)).cursor_pointer().text_color(if m == Mode::Unid { MOD_CORRUPTED } else { DIM }).hover(|s| s.text_color(FG)).child(words::mode(d)).tooltip(tip(words::mode_tip(d, &s.rates)))
+            div().placed(("mode", i)).text_size(XS).line_height(gpui::relative(1.2)).cursor_pointer().text_color(if m == Mode::Unid { MOD_CORRUPTED } else { DIM }).hover(|s| s.text_color(FG)).child(words::mode(d))
+                // At once: the name's own tooltip, an item's, goes before one that waits.
+                .tooltip_show_delay(std::time::Duration::ZERO).tooltip(tip(words::mode_tip(d, &s.rates)))
                 .on_click(cx.listener(move |this, _, _, cx| { this.keep(cx); this.pricing = if this.pricing.as_ref() == Some(&name) { None } else { Some(name.clone()) }; cx.notify() }))
         });
         let name = tipped(div().id("name"), named.clone()).relative().flex().flex_1().min_w_0().h_full().items_center().gap(px(4.))
@@ -108,10 +110,11 @@ impl BossRunsWindow {
                 else if let Some(at) = s.too_few.get(&d.name) { check("too-few", again(*at), cx).child("Too Few").tooltip(tip(words::checked(*at, now, again(*at)))) }
                 else if can { check("check", true, cx).text_color(ACCENT).child(icon('\u{f002}', XS)).child("Check").tooltip(tip("One search on the trade site")) }
                 else { check("no-rates", false, cx).child("No Price") })
+                .child(line.number(("price", i), self.money().show("cost", None, MD), act))
         }
         let old = d.price.at.filter(|at| is_old(*at, now)).map(|at| if asked { check("checking", false, cx).child(icon('\u{f110}', XS)) }
             else { check("old", can, cx).text_color(WARN).child(icon('\u{f2f1}', XS)).child("Old").tooltip(tip(words::checked(at, now, can))) });
-        let tag = if d.price.mode.is_none() && d.price.from == Some(PriceFrom::Trade) {
+        let tag = if old.is_none() && d.price.mode.is_none() && d.price.from == Some(PriceFrom::Trade) {
             Some(chip(("trade", i), false, false).child("trade").tooltip(tip(format!("poe.ninja doesn't list this. Price from {} instant buyouts on trade.", js::num(d.price.listings.unwrap_or(0.))))))
         } else { None };
         let price = line.number(("price", i), self.money().show("cost", d.price.chaos, MD), act);

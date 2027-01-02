@@ -532,7 +532,8 @@ impl Side {
         };
         // At once: the row's own tooltip, an item's, goes before one that waits.
         let d = d.placed(id).tooltip_show_delay(Duration::ZERO).tooltip(tip(says));
-        if !clicks { return d.into_any_element() }
+        // Not the row's click, which checks the item itself.
+        if !clicks { return d.on_click(|_, _, cx| cx.stop_propagation()).into_any_element() }
         let name = r.info.ref_name.clone();
         d.cursor_pointer().hover(|s| s.text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.look_up(&name, cx) })).into_any_element()
     }

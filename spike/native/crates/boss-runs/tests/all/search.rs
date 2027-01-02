@@ -128,3 +128,17 @@ fn a_kill_has_no_sum_without_its_unidentified_prices() {
         if game == "poe1" { assert!(yes.contains("Loot per Kill (") && yes.contains(" · Unidentified") && !yes.contains("No unidentified price"), "{yes}") }
     }
 }
+/// One the player added to a Nightmare map's drops counts at its unidentified price too; at a price of their own it isn't called unidentified.
+#[test]
+fn an_added_drop_has_its_unidentified_price() {
+    let app = App::new("poe1");
+    let row = |more: Value| {
+        let mut tool = json!({ "extraDrops": { "nightmare-abomination": [{ "name": "Impossible Escape", "qty": 1 }] } });
+        tool.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let card = ask(&app, "abomination", Some(tool)).into_iter().find(|c| c.id == "nightmare:nightmare-abomination").unwrap();
+        card.sections.into_iter().flat_map(|s| s.rows).find(|r| r.label.starts_with("Impossible Escape")).unwrap()
+    };
+    let (found, mine) = (row(json!({})), row(json!({ "priceModes": { "Impossible Escape": "custom" }, "customPrices": { "Impossible Escape": 50 } })));
+    assert!(found.label.ends_with("· Unidentified") && found.chaos.is_some(), "{found:?}");
+    assert!(!mine.label.contains("Unidentified") && mine.chaos == Some(50.), "{mine:?}");
+}

@@ -5,7 +5,7 @@
 use crate::calc::{self, RateFrom, Worth, weigh};
 use crate::feature::KIND;
 use crate::nightmare::{self, MAP, MAPS, Map, Vaults, given};
-use crate::prefs::Prefs;
+use crate::prefs::{Mode, Prefs};
 use crate::prices::{Prices, Searched};
 use crate::table::{self, Boss, Drop};
 use std::collections::{HashMap, HashSet};
@@ -14,7 +14,7 @@ use woke_base::text::{trim, utf16};
 use woke_net::boss2::{self, Gem, Origin, RAISES};
 use woke_net::js;
 use woke_net::prices::gems::signed;
-use woke_net::prices::variable::is_variable;
+use woke_net::prices::variable::{self, is_variable};
 use woke_search_rows::text::{letters_of, rank};
 use woke_search_rows::{Action, Card, Cell, Cx, Does, Offers, Read, Row, Section, Table, TableRow, Tip};
 
@@ -83,7 +83,7 @@ fn drop_price(cx: &Cx, d: &Drop) -> Option<f64> { if d.variable { (cx.unid)(&d.n
 fn drop_row(cx: &Cx, d: &Drop, chaos: Option<f64>, label: String) -> Row {
     if !d.variable { return Row::new(label).chaos(chaos).item(&d.name).bulk() }
     let c = (cx.checked)(&d.name);
-    let row = Row::new(format!("{label} · Unidentified{}", if chaos.is_some() && c.old { " · Old" } else { "" })).item(&d.name);
+    let row = Row::new(format!("{label} · Unidentified{}", match chaos { Some(_) if c.asked => " · Checking", Some(_) if c.old => " · Old", _ => "" })).item(&d.name);
     let row = match chaos { Some(_) => row.chaos(chaos).bulk(), None => row.value(if c.asked { "…" } else if c.few { "Too Few" } else { "—" }) };
     if c.can && (chaos.is_none() || c.old) { row.action(Action::new("Check", Does::CheckUnid(d.name.clone()))) } else { row }
 }
@@ -166,7 +166,8 @@ impl Offers for DropsFrom {
 
 // ---- PoE 1's Nightmare maps ----
 
-fn searched<'a>(cx: &'a Cx) -> Searched<'a> { Searched(cx.prices, MAPS.iter().filter_map(|m| Some((m.unique, (cx.unid)(m.unique)?))).collect()) }
+/// Also those the player added to a map's drops.
+fn searched<'a>(cx: &'a Cx) -> Searched<'a> { Searched(cx.prices, MAPS.iter().map(|m| m.unique).chain(variable::POE1.iter().map(|v| v.0)).filter_map(|n| Some((n, (cx.unid)(n)?))).collect()) }
 /// The five by what their loot is worth, by the player's own numbers. The map you run is the entry, and every drop counts.
 fn evaluate(mine: Prefs, cx: &Cx) -> Vec<Worth> {
     let p = Prefs { own_entry: false, planned_runs: 0., ..mine };
@@ -245,7 +246,7 @@ fn map_card(w: &Worth, vaults: &Vaults, cx: &Cx) -> Card {
     let drops = w.drops.iter().map(|d| {
         let what = if d.name.strip_suffix(" Fragment").is_some_and(|f| m.favoured.contains(&f)) { " · favoured" } else if d.name == m.unique { " · its unique" } else { "" };
         let label = format!("{} · {}{what}", d.name, share(d));
-        if is_variable(&d.name, false) { return drop_row(cx, &Drop { variable: true, ..Drop::new(&d.name) }, d.price.chaos, label) }
+        if d.price.mode == Some(Mode::Unid) { return drop_row(cx, &Drop { variable: true, ..Drop::new(&d.name) }, d.price.chaos, label) }
         Row::new(label).chaos(d.price.chaos).item(&d.name).bulk()
     }).collect();
     let worth = profit.map_or("T17".into(), |p| format!("{} a map", signed(p, |c| cx.rates.price(c))));

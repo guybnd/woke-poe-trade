@@ -179,7 +179,7 @@ impl SearchBox {
             (None, Some(v)) => Some(say(div().min_w_0().map(|d| if r.note.is_some() { d.flex_shrink(1.) } else { d.flex_1() }).when(r.dim, |d| d.text_color(DIM)), v).into_any_element()),
             _ => None,
         };
-        let act = r.action.as_ref().map(|a| self.action(icon_button(("line-act", i * 1000 + j), if matches!(a.does, Does::Trade(_) | Does::CheckUnid(_)) { '\u{f002}' } else { '\u{f061}' }, a.label.clone()), a, cx));
+        let act = r.action.as_ref().map(|a| self.action(icon_button(("line-act", i * 1000 + j), if matches!(a.does, Does::Trade(_) | Does::CheckUnid(_)) { '\u{f002}' } else { '\u{f061}' }, a.label.clone()).tooltip_show_delay(std::time::Duration::ZERO), a, cx));
         let d = div().placed(("line", i * 1000 + j)).flex().flex_none().items_center().gap(px(12.)).min_h(row_height()).border_b_1().border_color(LINE_SOFT);
         maybe_about(d, r.item.as_ref(), &self.popups).child(name).children(value).children(note).children(act).into_any_element()
     }
