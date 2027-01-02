@@ -69,7 +69,7 @@ const NAME: f32 = 50.;
 #[derive(Clone, Copy)]
 struct Snug { amount: f32, yours: f32, price: f32, count: f32 }
 impl Snug {
-    /// Letters and digits are about `each` wide, the rest half that. Only words grow with the text size: pictures and gaps don't.
+    /// Letters and digits are about `each` wide, the rest half that (the split tag has no space in it, so it adds less). Only words grow with the text size: pictures and gaps don't.
     fn of(t: &Table) -> Snug {
         let words = |s: &str, each: f32| s.chars().map(|c| if c.is_alphanumeric() || c == '\u{2248}' { each } else { each / 2. }).sum::<f32>();
         let still = |v: f32| v / look::widened();
@@ -79,7 +79,7 @@ impl Snug {
             amount = amount.max(words(&woke_net::client::number_text(x.price_amount), 8.4));
             yours = yours.max(l.yours.as_deref().map_or(0., |s| words(s, 6.8)));
             unit = unit.max(match coin(&x.price_currency) { Some((_, word)) => still(19.) + still(18.).max(words(word, 6.8)), None => words(&x.price_currency, 7.4) });
-            tags = tags.max(t.tag(l.row.dropped, x).map_or(0., |(what, s)| words(s, 6.8).max(t.even(what)) + still(if what == Tag::Both { 21. } else { 15. })));
+            tags = tags.max(t.tag(l.row.dropped, x).map_or(0., |(what, s)| words(s, 6.8).max(t.even(what)) + still(if what == Tag::Both { 13. } else { 15. })));
         }
         let (amount, yours) = (amount.min(36.), yours.min(75.));
         let price = still(19.) + amount + unit + if t.any_yours { still(3.) + yours } else { 0. };
