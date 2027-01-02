@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): a waystone's name shows its rarity by colour, like other items.
