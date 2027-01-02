@@ -285,6 +285,44 @@ fn bonded_modifiers_wait_for_alt(cx: &mut TestAppContext) {
     let always = bonded(cx);
     assert!(always.0 >= 2, "{always:?}");
 }
+/// Mod names and a total said twice wait for Alt; the tiers and a total worked out at 20% quality don't.
+fn names_wait_for_alt(game: Game, cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    crate::item_tip::set_data_root(public());
+    woke_ui::places::on();
+    let data = game_data(game);
+    let gloves = |quality: u32, top: u32, base: Option<u32>| {
+        let of = |t: &str, name: &str, tier: &str| serde_json::json!({ "description": t, "domain": "explicit", "mods": [{ "name": name, "tier": tier, "level": 60, "magnitudes": [{ "min": "28", "max": "56" }] }] });
+        serde_json::json!({ "frameType": 2, "rarity": "Rare", "name": "Fate Talons", "typeLine": "Titan Gauntlets", "baseType": "Titan Gauntlets", "ilvl": 80,
+            "properties": [{ "name": "Quality", "values": [[format!("+{quality}%"), 1]], "displayMode": 0, "type": 6 }, { "name": "Armour", "values": [[top.to_string(), 1]], "displayMode": 0, "type": 16 }],
+            "explicitMods": [of("+53 to Armour", "Studded", "P6"), of("+32 to Strength", "of the Titan", "S1")], "extended": { "ar": 599, "base_defence_percentile": base } })
+    };
+    let [twice, based, once] = [(20, 599, None), (20, 599, Some(87)), (0, 520, None)].map(|(quality, top, base)| {
+        let (_, cx) = cx.add_window_view(|_, _| Listed { data: data.clone(), item: Arc::new(gloves(quality, top, base)) });
+        cx.simulate_resize(size(px(1200.), px(900.)));
+        let row = point(px(20.), px(310.));
+        point_at(cx, row);
+        let has = |cx: &mut VisualTestContext| {
+            let _ = woke_ui::places::taken();
+            shows(cx);
+            let all = woke_ui::places::taken();
+            let has = |t: &str| all.iter().flatten().any(|(n, _)| n.contains(t));
+            assert!(has("Strength") && has("tier P6") && has("tier S1"), "{game:?}");
+            has("Studded") || has("of the Titan")
+        };
+        let small = cx.debug_bounds("item-tip").unwrap().size;
+        assert!(!has(cx), "{game:?}");
+        cx.simulate_mouse_move(row, None, Modifiers::alt());
+        assert!(has(cx), "{game:?}");
+        cx.debug_bounds("item-tip").unwrap().size.height - small.height
+    });
+    // All grow by their two headings, and by the foot where it only says 599 again.
+    assert!(once > px(20.) && based == once && twice > once + px(15.), "{game:?} {once:?} {based:?} {twice:?}");
+}
+#[gpui::test]
+fn names_wait_for_alt_poe1(cx: &mut TestAppContext) { names_wait_for_alt(Game::Poe1, cx) }
+#[gpui::test]
+fn names_wait_for_alt_poe2(cx: &mut TestAppContext) { names_wait_for_alt(Game::Poe2, cx) }
 struct Kept { of: Listed, tips: Entity<KeptTips> }
 impl Render for Kept {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

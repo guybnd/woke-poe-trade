@@ -184,7 +184,7 @@ pub fn base_in_place(data: &GameData, name: &str, wide: f32, window: &Window, cx
     let groups = name_facts::base_of(data, name);
     if groups.is_empty() { return None }
     let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, wide, window);
-    let mut view = ItemTip { w: wide.max(MIN.min(wide)), look, head, blocks: vec![], foot: None, strip: None, bonded_w: 0., max: wide, live: true };
+    let mut view = ItemTip { w: wide.max(MIN.min(wide)), look, head, blocks: vec![], foot: None, strip: None, more: Default::default(), max: wide, live: true };
     let ink = |c: Rgba| if c == DIM { look.label } else if c == FG { look.value } else { c };
     for g in groups {
         let lines = g.into_iter().map(|l| {
