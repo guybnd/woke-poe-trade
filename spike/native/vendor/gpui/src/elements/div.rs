@@ -4284,6 +4284,7 @@ fn show_tooltip(
     let tooltip = AnyTooltip {
         view,
         mouse_position,
+        stood: Default::default(),
         kind: said.kind,
         at_once: said.kind == TipKind::Words && said.wait == Some(Duration::ZERO),
         keeps: said.keeps,

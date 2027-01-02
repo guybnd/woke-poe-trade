@@ -248,7 +248,7 @@ fn bonded_modifiers_wait_for_alt(cx: &mut TestAppContext) {
     let kit = { let o = open(Game::Poe2, &item(Game::Poe2, "RareItem"), empty(), |p, _| p, cx); o.panel.read_with(o.cx, |p, _| p.kit.clone()) };
     woke_ui::places::on();
     let tips = cx.update(KeptTips::host);
-    let (row, own, none) = (point(px(20.), px(310.)), kit.clone(), Modifiers::none());
+    let (row, own, none) = (point(px(20.), px(510.)), kit.clone(), Modifiers::none());
     cx.update(|cx| cx.set_global(crate::ties::Ties { kit: Some(own), ..Default::default() }));
     let (_, cx) = cx.add_window_view(|_, cx| { cx.observe(&tips, |_, _, cx| cx.notify()).detach(); Kept { of: Listed { data: kit.data.clone(), item: Arc::new(mitts()) }, tips: tips.clone() } });
     cx.simulate_resize(size(px(2400.), px(900.)));
@@ -260,6 +260,22 @@ fn bonded_modifiers_wait_for_alt(cx: &mut TestAppContext) {
     assert!(bonded(cx).0 >= 2);
     let big = cx.debug_bounds("item-tip").unwrap();
     assert!(big.size.height > small.size.height && big.origin == small.origin, "{small:?} {big:?}");
+    // In a window it then is too tall for, it slides up and doesn't jump over the pointer.
+    cx.simulate_mouse_move(OFF, None, none);
+    shows(cx);
+    cx.simulate_resize(size(px(2400.), small.bottom()));
+    point_at(cx, row);
+    assert_eq!(cx.debug_bounds("item-tip").map(|b| b.origin), Some(small.origin));
+    cx.simulate_mouse_move(row, None, Modifiers::alt());
+    assert!(bonded(cx).0 >= 2);
+    let up = small.top() - cx.debug_bounds("item-tip").unwrap().top();
+    assert!(up > px(0.) && up <= big.size.height - small.size.height, "{up:?}");
+    cx.simulate_mouse_move(OFF, None, none);
+    shows(cx);
+    cx.simulate_resize(size(px(2400.), px(900.)));
+    point_at(cx, row);
+    cx.simulate_mouse_move(row, None, Modifiers::alt());
+    shows(cx);
     drag(cx, big.origin + point(px(60.), px(30.)), point(px(900.), px(80.)));
     cx.simulate_mouse_move(OFF, None, none);
     assert!(cx.debug_bounds("kept-1").is_some() && bonded(cx).0 >= 2, "a kept one has all of it");
@@ -273,6 +289,6 @@ struct Kept { of: Listed, tips: Entity<KeptTips> }
 impl Render for Kept {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let busy = self.tips.read(cx).busy();
-        div().size_full().relative().child(div().id("row").mt(px(300.)).w(px(80.)).h(px(20.)).tooltip(crate::item_tip::item_tip(self.of.data.clone(), self.of.item.clone()))).children(busy.then(|| self.tips.clone()))
+        div().size_full().relative().child(div().id("row").mt(px(500.)).w(px(80.)).h(px(20.)).tooltip(crate::item_tip::item_tip(self.of.data.clone(), self.of.item.clone()))).children(busy.then(|| self.tips.clone()))
     }
 }

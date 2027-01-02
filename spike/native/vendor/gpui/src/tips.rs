@@ -207,6 +207,11 @@ pub(crate) fn place(kind: TipKind, at: Point<Pixels>, of: Bounds<Pixels>, size: 
     }
 }
 
+/// One that stood at `at` and may have grown: there still, moved only as far as all of it needs to show.
+pub(crate) fn hold(at: Point<Pixels>, size: Size<Pixels>, all: Size<Pixels>) -> Point<Pixels> {
+    point(at.x.min(all.width - size.width - EDGE).max(EDGE), at.y.min(all.height - size.height - EDGE).max(EDGE))
+}
+
 /// How much smaller one is drawn so that all of it shows, never under its size at 100 %.
 /// `size` as it is at `zoom`.
 pub(crate) fn fit(size: Size<Pixels>, zoom: f32, all: Size<Pixels>) -> f32 {

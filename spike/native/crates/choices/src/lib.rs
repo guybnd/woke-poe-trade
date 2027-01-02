@@ -285,7 +285,8 @@ pub fn keep_picks(settings: &mut Value, poe2: bool, picks: &[Pick]) -> bool {
             Pick::RaresAtOnce(on) => check["wokeRaresAtOnce"] = (*on).into(),
             Pick::TravelShuts(on) => check["wokeTravelShuts"] = (*on).into(),
             Pick::TiersAlways(on) => check["wokeTiersShown"] = (*on).into(),
-            Pick::BondedAlways(on) => check["wokeBondedShown"] = (*on).into(),
+            // PoE 1 has no row for it: its defaults leave it alone.
+            Pick::BondedAlways(on) => if poe2 { check["wokeBondedShown"] = (*on).into() },
             Pick::Ranges(to) => check["wokeRollRanges"] = match to { Ranges::Always => "always", Ranges::Ticked => "ticked", Ranges::Off => "off" }.into(),
             Pick::Tight(on) => check["wokeTightLines"] = (*on).into(),
             Pick::Outline(on) => check["showCursor"] = (*on).into(),
@@ -353,7 +354,7 @@ mod tests {
         for poe2 in [false, true] {
             let mut kept = json!({ "widgets": [{ "wmType": "price-check" }], "woke": {} });
             let new = Choices::read(&kept, poe2);
-            let picks = [Pick::Start(Start::Best), Pick::Most(6), Pick::Tier(1.), Pick::Fractured(Fractured::Never), Pick::Kind(Kind::Life, false), Pick::Kind(Kind::Attributes, true), Pick::LikeMine(true), Pick::Range(0.), Pick::SearchAgain(true), Pick::MerchantOnly(false), Pick::Currency(Some("divine".into())), Pick::Seller(Seller::Character), Pick::RaresAtOnce(true), Pick::TravelShuts(true), Pick::TiersAlways(true), Pick::BondedAlways(true)];
+            let picks = [Pick::Start(Start::Best), Pick::Most(6), Pick::Tier(1.), Pick::Fractured(Fractured::Never), Pick::Kind(Kind::Life, false), Pick::Kind(Kind::Attributes, true), Pick::LikeMine(true), Pick::Range(0.), Pick::SearchAgain(true), Pick::MerchantOnly(false), Pick::Currency(Some("divine".into())), Pick::Seller(Seller::Character), Pick::RaresAtOnce(true), Pick::TravelShuts(true), Pick::TiersAlways(true), Pick::BondedAlways(poe2)];
             let mut want = new.clone();
             picks.iter().for_each(|p| want.pick(p));
             assert!(keep_picks(&mut kept, poe2, &picks) && !keep_picks(&mut kept, poe2, &picks));
