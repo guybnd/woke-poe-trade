@@ -117,6 +117,7 @@ impl Panel {
         // Those that are switched on, each by its symbol.
         let mut shown: Vec<(Sign, bool)> = vec![(Sign::Of('\u{f007}'), p.seller != Seller::No)];
         if tooltip { shown.push((Sign::Of('\u{f012}'), p.tiers_always)); shown.push((Sign::Art(picture(&coin_art("Divine"), 17.)), p.roll_percent)); if poe2 { shown.push((orb("Iron Rune", '\u{f005}'), p.runes_added)) } }
+        if poe2 { shown.push((Sign::Of('\u{f0c1}'), p.bonded_always)) }
         shown.push((Sign::Of('\u{f015}'), p.travel_shuts));
         let all = shown.len();
         let shown: Vec<_> = shown.into_iter().filter(|s| s.1).map(|s| s.0.drawn()).collect();
@@ -137,6 +138,7 @@ impl Panel {
             .child(self.gear_fold(Fold::When, Sign::Of('\u{f0e7}'), "Search", plain(when), |cx| vec![
                 self.gear_turn("search-again", Sign::Of('\u{f021}'), "Auto Search", "Searches again after each change\nOff: press Search or [[Enter]]", p.search_again, Pick::SearchAgain(!p.search_again), cx),
                 self.gear_turn("rares-at-once", Sign::Of('\u{f0e7}'), "Instant Rare Search", "A rare searches as soon as you check it", p.rares_at_once, Pick::RaresAtOnce(!p.rares_at_once), cx),
+                self.gear_turn("type-adds", Sign::Of('\u{f11c}'), "Type to Search Mods", "", p.type_adds, Pick::TypeAdds(!p.type_adds), cx),
             ], cx))
             .child(self.gear_fold(Fold::Display, Sign::Of('\u{f06e}'), "Display", display, |cx| {
                 let mut rows = vec![setting("seller", Sign::Of('\u{f007}'), "Seller Name", "", self.gear_of("seller", vec![who("Off", Seller::No), who("Account", Seller::Account), who("Character", Seller::Character)], cx))];
@@ -145,6 +147,7 @@ impl Panel {
                     rows.push(self.gear_turn("roll-percent", Sign::Art(picture(&coin_art("Divine"), 17.)), "Roll Quality", "How good the DPS and defence rolls are\n100%: perfect roll", p.roll_percent, Pick::RollPercent(!p.roll_percent), cx));
                     if poe2 { rows.push(setting("runes-added", orb("Iron Rune", '\u{f005}'), "Rune Preview", "A button beside DPS and defences: what they would be with iron runes in the sockets", switch("runes-added", p.runes_added).debug_selector(|| "runes-added".into())).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.show_or_not(super::runes_in::Shown::Runes, !p.runes_added, cx)))) }
                 }
+                if poe2 { rows.push(self.gear_turn("show-bonded", Sign::Of('\u{f0c1}'), "Bonded Modifiers", "Shown in item tooltips\nOff: only while you hold [[Alt]]", p.bonded_always, Pick::BondedAlways(!p.bonded_always), cx)) }
                 rows.push(self.gear_turn("travel-shuts", Sign::Of('\u{f015}'), "Close on Travel", "Closes the price check when you travel to a hideout", p.travel_shuts, Pick::TravelShuts(!p.travel_shuts), cx));
                 rows
             }, cx))
@@ -168,7 +171,8 @@ impl Panel {
             .children(none.map(|k| say(caps(&k), "Deselect all"))).children(best.map(|k| say(caps(&k), "Select the best")))
             .child(say(with("Alt", mouse(Act::Wheel, "Wheel")), "Widen or narrow the rolls"))
             // A pinned check leaves the keyboard to the game.
-            .when(self.can_type_to_add(), |d| d.child(if self.pinned { say(vec![mouse(Act::Click, "Click")], "\u{201c}Add a mod\u{201d}, then type") } else { say(vec![key_cap("A"), key_cap("\u{2026}"), key_cap("Z")], "Type to add a modifier") }))
+            .when(!self.pinned && !self.kit.player().type_adds, |d| d.child(say(vec![key_cap("A"), key_cap("\u{2026}"), key_cap("Z")], "Back to the game")))
+            .when(self.can_type_to_add() && (self.pinned || self.kit.player().type_adds), |d| d.child(if self.pinned { say(vec![mouse(Act::Click, "Click")], "\u{201c}Add a mod\u{201d}, then type") } else { say(vec![key_cap("A"), key_cap("\u{2026}"), key_cap("Z")], "Type to add a modifier") }))
             .child(say(caps("Ctrl + Z"), "Undo"))
     }
 }

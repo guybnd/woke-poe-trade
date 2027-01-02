@@ -58,10 +58,12 @@ pub(crate) struct Listed {
     prices: Value,
     rates: Rates,
     found: Option<Found>,
+    /// The search that found it, without its currency.
+    search: String,
     /// The copy picked on a chip.
     picked: Option<String>,
     all_chips: bool,
-    typed: Option<(Entity<Field>, Subscription)>,
+    pub(crate) typed: Option<(Entity<Field>, Subscription)>,
     /// Which listing the typed price's coin was set for, and the coin.
     coin: Option<(String, &'static str)>,
     pub(crate) coin_open: bool,
@@ -76,6 +78,10 @@ pub(crate) struct Listed {
 }
 impl Listed {
     pub fn is_shown(&self) -> bool { !self.copies.is_empty() }
+    /// The listings are of this search. In one currency alone they rank nothing, and what another search found goes.
+    pub fn found_by(&mut self, search: String, ranks: bool, one_coin: bool) {
+        if ranks { self.search = search } else if one_coin && self.search != search { self.found = None }
+    }
     fn copy(&self) -> Option<&Copy> {
         self.picked.as_ref().and_then(|id| self.copies.iter().find(|c| c.id == *id)).or(self.copies.first())
     }

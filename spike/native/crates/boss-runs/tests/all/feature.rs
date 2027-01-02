@@ -120,7 +120,7 @@ fn poe2_has_its_own() {
     // Kept by the first version of this window: PoE 1's only.
     let tool = json!({ "wmId": 1, "wmType": KIND, "selected": "maven", "tier": "uber", "kills": { "maven": [{ "ts": 1, "drops": [] }] } });
     let (app, _, all, h) = start(tool, Game::Poe2, vec![]);
-    all.prices(book(true, &[("Divine Orb", 150.), ("Breachstone", 30.)]));
+    all.prices(book(true, &[("Divine Orb", 150.), ("Breachlord Sac", 30.)]));
     all.log_opened(Opened { path: "b".into(), poe2: true, id: 1, at: 0 });
     let line = |t: &str| format!("2026/12/24 20:00:00 1 abc [INFO Client 1] {t}");
     all.log_lines("b", &[line("Generating level 82 area \"BreachDomain_01\" with seed 5")], |_| None, 1);

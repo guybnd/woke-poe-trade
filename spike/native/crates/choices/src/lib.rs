@@ -70,6 +70,8 @@ pub struct Choices {
     pub tooltip_moves: bool,
     /// Its mods say their tier without Alt too.
     pub tiers_always: bool,
+    /// An item's tooltip has its Bonded modifiers without Alt too (PoE 2).
+    pub bonded_always: bool,
     pub ranges: Ranges,
     /// Its lines stand closer together.
     pub tight: bool,
@@ -82,6 +84,8 @@ pub struct Choices {
     pub rares_at_once: bool,
     /// The check closes once the site lets you travel to a seller.
     pub travel_shuts: bool,
+    /// A letter over the check looks for a mod to add. Off: any key there goes back to the game.
+    pub type_adds: bool,
     /// Unticks every mod, and ticks the best: while a check is open. None: taken off.
     pub tick_keys: [Option<String>; 2],
 }
@@ -130,6 +134,7 @@ impl Choices {
             tooltip_look: check["wokeTooltipLook"] != false,
             tooltip_moves: check["wokeTooltipMoves"] != false,
             tiers_always: check["wokeTiersShown"] == true,
+            bonded_always: check["wokeBondedShown"] == true,
             ranges: match check["wokeRollRanges"].as_str() { Some("ticked") => Ranges::Ticked, Some("off") => Ranges::Off, _ => Ranges::Always },
             tight: check["wokeTightLines"] == true,
             roll_percent: check["wokeRollPercent"] != false,
@@ -137,6 +142,7 @@ impl Choices {
             outline: check["showCursor"] != false,
             rares_at_once: check["wokeRaresAtOnce"] == true,
             travel_shuts: check["wokeTravelShuts"] == true,
+            type_adds: check["wokeTypeAdds"] != false,
             tick_keys: woke_settings::keys::tick_keys(check),
         }
     }
@@ -241,11 +247,11 @@ pub fn keep_tooltip_moves(settings: &mut Value, on: bool) -> bool {
 
 /// One choice of the price check window's own settings, which Settings has too or keeps for it.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Pick { Start(Start), Most(usize), Tier(f64), Kind(Kind, bool), Fractured(Fractured), LikeMine(bool), Range(f64), SearchAgain(bool), MerchantOnly(bool), Currency(Option<String>), Seller(Seller), RaresAtOnce(bool), TravelShuts(bool), TiersAlways(bool), /** The rest are in Look. */ Ranges(Ranges), Tight(bool), Outline(bool), RollPercent(bool), RunesAdded(bool) }
+pub enum Pick { Start(Start), Most(usize), Tier(f64), Kind(Kind, bool), Fractured(Fractured), LikeMine(bool), Range(f64), SearchAgain(bool), MerchantOnly(bool), Currency(Option<String>), Seller(Seller), RaresAtOnce(bool), TravelShuts(bool), TypeAdds(bool), TiersAlways(bool), BondedAlways(bool), /** The rest are in Look. */ Ranges(Ranges), Tight(bool), Outline(bool), RollPercent(bool), RunesAdded(bool) }
 impl Pick {
     /// What a new player has in Settings: the look stays as it is.
     pub fn defaults() -> Vec<Pick> {
-        let mut all = vec![Pick::Start(Start::Obvious), Pick::Most(MOST), Pick::Tier(3.), Pick::Fractured(Fractured::Good), Pick::LikeMine(false), Pick::Range(10.), Pick::SearchAgain(false), Pick::MerchantOnly(true), Pick::Currency(None), Pick::Seller(Seller::No), Pick::RaresAtOnce(false), Pick::TravelShuts(false), Pick::TiersAlways(false)];
+        let mut all = vec![Pick::Start(Start::Obvious), Pick::Most(MOST), Pick::Tier(3.), Pick::Fractured(Fractured::Good), Pick::LikeMine(false), Pick::Range(10.), Pick::SearchAgain(false), Pick::MerchantOnly(true), Pick::Currency(None), Pick::Seller(Seller::No), Pick::RaresAtOnce(false), Pick::TravelShuts(false), Pick::TypeAdds(true), Pick::TiersAlways(false), Pick::BondedAlways(false)];
         all.extend(Kind::ALL.map(|k| Pick::Kind(k, k.starts_on())));
         all
     }
@@ -256,8 +262,8 @@ impl Choices {
             Pick::Start(to) => self.start = *to, Pick::Most(n) => self.most = *n, Pick::Tier(to) => self.obvious.tier = *to, Pick::Kind(k, on) => self.obvious.set(*k, *on), Pick::Fractured(to) => self.fractured = *to, Pick::LikeMine(on) => self.like_mine = *on,
             Pick::Range(to) => self.stat_range = *to, Pick::SearchAgain(on) => self.search_again = *on, Pick::MerchantOnly(on) => self.merchant_only = *on,
             Pick::Currency(to) => self.currency = to.clone(), Pick::Seller(to) => self.seller = *to,
-            Pick::RaresAtOnce(on) => self.rares_at_once = *on, Pick::TravelShuts(on) => self.travel_shuts = *on,
-            Pick::TiersAlways(on) => self.tiers_always = *on, Pick::Ranges(to) => self.ranges = *to, Pick::Tight(on) => self.tight = *on, Pick::Outline(on) => self.outline = *on, Pick::RollPercent(on) => self.roll_percent = *on, Pick::RunesAdded(on) => self.runes_added = *on,
+            Pick::RaresAtOnce(on) => self.rares_at_once = *on, Pick::TravelShuts(on) => self.travel_shuts = *on, Pick::TypeAdds(on) => self.type_adds = *on,
+            Pick::TiersAlways(on) => self.tiers_always = *on, Pick::BondedAlways(on) => self.bonded_always = *on, Pick::Ranges(to) => self.ranges = *to, Pick::Tight(on) => self.tight = *on, Pick::Outline(on) => self.outline = *on, Pick::RollPercent(on) => self.roll_percent = *on, Pick::RunesAdded(on) => self.runes_added = *on,
         }
     }
 }
@@ -281,7 +287,10 @@ pub fn keep_picks(settings: &mut Value, poe2: bool, picks: &[Pick]) -> bool {
             Pick::Seller(to) => check["showSeller"] = match to { Seller::No => false.into(), Seller::Account => "account".into(), Seller::Character => "ign".into() },
             Pick::RaresAtOnce(on) => check["wokeRaresAtOnce"] = (*on).into(),
             Pick::TravelShuts(on) => check["wokeTravelShuts"] = (*on).into(),
+            Pick::TypeAdds(on) => check["wokeTypeAdds"] = (*on).into(),
             Pick::TiersAlways(on) => check["wokeTiersShown"] = (*on).into(),
+            // PoE 1 has no row for it: its defaults leave it alone.
+            Pick::BondedAlways(on) => if poe2 { check["wokeBondedShown"] = (*on).into() },
             Pick::Ranges(to) => check["wokeRollRanges"] = match to { Ranges::Always => "always", Ranges::Ticked => "ticked", Ranges::Off => "off" }.into(),
             Pick::Tight(on) => check["wokeTightLines"] = (*on).into(),
             Pick::Outline(on) => check["showCursor"] = (*on).into(),
@@ -349,7 +358,7 @@ mod tests {
         for poe2 in [false, true] {
             let mut kept = json!({ "widgets": [{ "wmType": "price-check" }], "woke": {} });
             let new = Choices::read(&kept, poe2);
-            let picks = [Pick::Start(Start::Best), Pick::Most(6), Pick::Tier(1.), Pick::Fractured(Fractured::Never), Pick::Kind(Kind::Life, false), Pick::Kind(Kind::Attributes, true), Pick::LikeMine(true), Pick::Range(0.), Pick::SearchAgain(true), Pick::MerchantOnly(false), Pick::Currency(Some("divine".into())), Pick::Seller(Seller::Character), Pick::RaresAtOnce(true), Pick::TravelShuts(true), Pick::TiersAlways(true)];
+            let picks = [Pick::Start(Start::Best), Pick::Most(6), Pick::Tier(1.), Pick::Fractured(Fractured::Never), Pick::Kind(Kind::Life, false), Pick::Kind(Kind::Attributes, true), Pick::LikeMine(true), Pick::Range(0.), Pick::SearchAgain(true), Pick::MerchantOnly(false), Pick::Currency(Some("divine".into())), Pick::Seller(Seller::Character), Pick::RaresAtOnce(true), Pick::TravelShuts(true), Pick::TypeAdds(false), Pick::TiersAlways(true), Pick::BondedAlways(poe2)];
             let mut want = new.clone();
             picks.iter().for_each(|p| want.pick(p));
             assert!(keep_picks(&mut kept, poe2, &picks) && !keep_picks(&mut kept, poe2, &picks));
@@ -357,7 +366,7 @@ mod tests {
             assert!(keep_picks(&mut kept, poe2, &Pick::defaults()));
             assert_eq!(Choices::read(&kept, poe2), new);
             // The look starts as agreed, and the defaults of Settings leave it alone.
-            assert!(!new.tiers_always && new.ranges == Ranges::Always && !new.tight && new.outline && new.roll_percent && new.runes_added);
+            assert!(!new.tiers_always && !new.bonded_always && new.ranges == Ranges::Always && !new.tight && new.outline && new.roll_percent && new.runes_added);
             let look = [Pick::Ranges(Ranges::Ticked), Pick::Tight(true), Pick::Outline(false), Pick::RollPercent(false), Pick::RunesAdded(false)];
             let mut want = new.clone();
             look.iter().for_each(|p| want.pick(p));

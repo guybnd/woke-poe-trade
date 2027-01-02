@@ -107,6 +107,7 @@ use woke_price::*;
 
 use woke_ui::text_input::{Field, FieldEvent};
 
+pub use add::Typed;
 pub use edits::{BuildGear, Kit};
 pub use item_menu::Names;
 pub use frame::{Banner, Edge, Frame, LeagueAct};
@@ -229,6 +230,7 @@ pub struct Panel {
     scroll: ScrollHandle,
     market: Option<Market>,
     listings: Option<listings::Listings>,
+    paid_in: listings::PaidIn,
     parts: Option<prices::Parts>,
     pinned: bool,
     /// Opened to be used, not only while the key is held: the settings say for each whether it searches.
@@ -305,7 +307,7 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, by_value: None, changes: Default::default(), widened: 0, offers_mine: Default::default(),
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(), typed: None,
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), who_at: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: maps::Maps::opened(plain), extras: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, paid_in: Default::default(), parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), who_at: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: maps::Maps::opened(plain), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), tooltip: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None, opened: 0,
         };

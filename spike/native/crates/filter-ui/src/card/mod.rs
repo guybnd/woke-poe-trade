@@ -35,6 +35,7 @@ use woke_loot::edits::{self, Edit, What};
 use woke_loot::history::Part;
 use woke_loot::matcher::{Facts, Matcher};
 use woke_loot::rows::Row;
+use woke_loot::style::{Colour, Patch};
 use woke_loot::weight_settings::{BaseMode, Weights};
 use woke_ui::art;
 use woke_ui::widgets::{button, shaded, tip};
@@ -405,7 +406,9 @@ impl ItemCard {
         let up = s.visible || s.verdict == "Faint";
         let stack = facts.stack_size.unwrap_or(1.);
         let text = if s.look.is_some() && stack > 1. { format!("{}x {}", woke_loot::js::num(stack), s.name) } else { s.name.clone() };
-        let drawn = match &s.look { Some(l) => div().min_w_0().child(label(text, l, 0.6, !s.visible)), None => div().flex().min_w_0().items_center().gap(px(6.)).child(label(text, &found.look, 1.15, !s.visible)).child(extras(&found.look, &self.p.filter)) };
+        // A look without a text colour: the game's own, by rarity.
+        let inked = |l: &Patch| Patch { text: l.text.clone().or_else(|| Some(Colour::new(crate::ground::text_colour(facts), 255.))), ..l.clone() };
+        let drawn = match &s.look { Some(l) => div().min_w_0().child(label(text, &inked(l), 0.6, !s.visible)), None => div().flex().min_w_0().items_center().gap(px(6.)).child(label(text, &inked(&found.look), 1.15, !s.visible)).child(extras(&found.look, &self.p.filter)) };
         div().flex().flex_col().gap(px(4.)).px(px(10.)).py(px(8.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.))
             .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().label(LG).text_color(if s.maybe { WARN } else if up { UP } else { DOWN }).child(s.verdict.clone()).children(places::word(|| format!("card says: {}", s.verdict))).children(places::word(|| format!("card keys: {}", std::iter::once(&s.hide).chain(&s.keys).chain([&s.auto]).filter(|k| k.on).map(|k| k.label.as_ref()).collect::<Vec<_>>().join(", "))))).child(drawn))
             .child(div().body(XS).text_color(DIM).child(s.why.clone()).children(places::word(|| format!("card why: {}", s.why))))

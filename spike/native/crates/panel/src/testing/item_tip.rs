@@ -235,3 +235,98 @@ fn a_kept_tooltip_stays_over_the_game(game: Game, cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_kept_tooltip_stays_over_the_game_poe1(cx: &mut TestAppContext) { a_kept_tooltip_stays_over_the_game(Game::Poe1, cx) }
+
+/// PoE 2's mitts of 2 January 2027: a rune's line, and two that only a Shaman has the good of.
+fn mitts() -> serde_json::Value {
+    let line = |t: &str| serde_json::json!({ "description": t });
+    serde_json::json!({ "frameType": 2, "rarity": "Rare", "name": "Fate Talons", "typeLine": "Massive Mitts", "baseType": "Massive Mitts", "ilvl": 80, "runeMods": [line("+75 to maximum Life"), line("[ShamanOnlyMods|Bonded:] +20 to maximum [Mana|Mana]"), line("[ShamanOnlyMods|Bonded:] 30% increased [Armour|Armour] if you haven't Dodge Rolled Recently")], "explicitMods": [line("+41 to Strength")] })
+}
+
+/// Bonded modifiers wait for Alt, unless the player has them always, and a kept tooltip has them.
+#[gpui::test]
+fn bonded_modifiers_wait_for_alt(cx: &mut TestAppContext) {
+    let kit = { let o = open(Game::Poe2, &item(Game::Poe2, "RareItem"), empty(), |p, _| p, cx); o.panel.read_with(o.cx, |p, _| p.kit.clone()) };
+    woke_ui::places::on();
+    let tips = cx.update(KeptTips::host);
+    let (row, own, none) = (point(px(20.), px(510.)), kit.clone(), Modifiers::none());
+    cx.update(|cx| cx.set_global(crate::ties::Ties { kit: Some(own), ..Default::default() }));
+    let (_, cx) = cx.add_window_view(|_, cx| { cx.observe(&tips, |_, _, cx| cx.notify()).detach(); Kept { of: Listed { data: kit.data.clone(), item: Arc::new(mitts()) }, tips: tips.clone() } });
+    cx.simulate_resize(size(px(2400.), px(900.)));
+    let bonded = |cx: &mut VisualTestContext| { let _ = woke_ui::places::taken(); shows(cx); let all = woke_ui::places::taken(); let has = |t: &str| all.iter().flatten().filter(|(n, _)| n.contains(t)).count(); assert!(has("+75 to maximum Life") > 0); (has("Bonded"), has("Hold to Inspect")) };
+    point_at(cx, row);
+    let small = cx.debug_bounds("item-tip").unwrap();
+    assert_eq!(bonded(cx), (0, 1));
+    cx.simulate_mouse_move(row, None, Modifiers::alt());
+    assert!(bonded(cx).0 >= 2);
+    let big = cx.debug_bounds("item-tip").unwrap();
+    assert!(big.size.height > small.size.height && big.origin == small.origin, "{small:?} {big:?}");
+    // In a window it then is too tall for, it slides up and doesn't jump over the pointer.
+    cx.simulate_mouse_move(OFF, None, none);
+    shows(cx);
+    cx.simulate_resize(size(px(2400.), small.bottom()));
+    point_at(cx, row);
+    assert_eq!(cx.debug_bounds("item-tip").map(|b| b.origin), Some(small.origin));
+    cx.simulate_mouse_move(row, None, Modifiers::alt());
+    assert!(bonded(cx).0 >= 2);
+    let up = small.top() - cx.debug_bounds("item-tip").unwrap().top();
+    assert!(up > px(0.) && up <= big.size.height - small.size.height, "{up:?}");
+    cx.simulate_mouse_move(OFF, None, none);
+    shows(cx);
+    cx.simulate_resize(size(px(2400.), px(900.)));
+    point_at(cx, row);
+    cx.simulate_mouse_move(row, None, Modifiers::alt());
+    shows(cx);
+    drag(cx, big.origin + point(px(60.), px(30.)), point(px(900.), px(80.)));
+    cx.simulate_mouse_move(OFF, None, none);
+    assert!(cx.debug_bounds("kept-1").is_some() && bonded(cx).0 >= 2, "a kept one has all of it");
+    tips.update(cx, |t, cx| t.clear(cx));
+    kit.set_player({ let mut p = kit.player(); p.pick(&woke_choices::Pick::BondedAlways(true)); p });
+    point_at(cx, row);
+    let always = bonded(cx);
+    assert!(always.0 >= 2, "{always:?}");
+}
+/// Mod names and a total said twice wait for Alt; the tiers and a total worked out at 20% quality don't.
+fn names_wait_for_alt(game: Game, cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    crate::item_tip::set_data_root(public());
+    woke_ui::places::on();
+    let data = game_data(game);
+    let gloves = |quality: u32, top: u32, base: Option<u32>| {
+        let of = |t: &str, name: &str, tier: &str| serde_json::json!({ "description": t, "domain": "explicit", "mods": [{ "name": name, "tier": tier, "level": 60, "magnitudes": [{ "min": "28", "max": "56" }] }] });
+        serde_json::json!({ "frameType": 2, "rarity": "Rare", "name": "Fate Talons", "typeLine": "Titan Gauntlets", "baseType": "Titan Gauntlets", "ilvl": 80,
+            "properties": [{ "name": "Quality", "values": [[format!("+{quality}%"), 1]], "displayMode": 0, "type": 6 }, { "name": "Armour", "values": [[top.to_string(), 1]], "displayMode": 0, "type": 16 }],
+            "explicitMods": [of("+53 to Armour", "Studded", "P6"), of("+32 to Strength", "of the Titan", "S1")], "extended": { "ar": 599, "base_defence_percentile": base } })
+    };
+    let [twice, based, once] = [(20, 599, None), (20, 599, Some(87)), (0, 520, None)].map(|(quality, top, base)| {
+        let (_, cx) = cx.add_window_view(|_, _| Listed { data: data.clone(), item: Arc::new(gloves(quality, top, base)) });
+        cx.simulate_resize(size(px(1200.), px(900.)));
+        let row = point(px(20.), px(310.));
+        point_at(cx, row);
+        let has = |cx: &mut VisualTestContext| {
+            let _ = woke_ui::places::taken();
+            shows(cx);
+            let all = woke_ui::places::taken();
+            let has = |t: &str| all.iter().flatten().any(|(n, _)| n.contains(t));
+            assert!(has("Strength") && has("tier P6") && has("tier S1"), "{game:?}");
+            has("Studded") || has("of the Titan")
+        };
+        let small = cx.debug_bounds("item-tip").unwrap().size;
+        assert!(!has(cx), "{game:?}");
+        cx.simulate_mouse_move(row, None, Modifiers::alt());
+        assert!(has(cx), "{game:?}");
+        cx.debug_bounds("item-tip").unwrap().size.height - small.height
+    });
+    // All grow by their two headings, and by the foot where it only says 599 again.
+    assert!(once > px(20.) && based == once && twice > once + px(15.), "{game:?} {once:?} {based:?} {twice:?}");
+}
+#[gpui::test]
+fn names_wait_for_alt_poe1(cx: &mut TestAppContext) { names_wait_for_alt(Game::Poe1, cx) }
+#[gpui::test]
+fn names_wait_for_alt_poe2(cx: &mut TestAppContext) { names_wait_for_alt(Game::Poe2, cx) }
+struct Kept { of: Listed, tips: Entity<KeptTips> }
+impl Render for Kept {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let busy = self.tips.read(cx).busy();
+        div().size_full().relative().child(div().id("row").mt(px(500.)).w(px(80.)).h(px(20.)).tooltip(crate::item_tip::item_tip(self.of.data.clone(), self.of.item.clone()))).children(busy.then(|| self.tips.clone()))
+    }
+}

@@ -14,8 +14,8 @@
 import type { BaseRankTable } from './base-ranks'
 
 // 2: chancing bases from prices (chancing.ts), on from the start.
-// 3: quieter maps.
-export const DEFAULTS_V = 3
+// 3: quieter maps. 4: waystones' text by rarity.
+export const DEFAULTS_V = 4
 
 // `app`: the running app's version ('' when not known yet). Kept out of the
 // list when empty, so a stamp from before it existed differs only by it.

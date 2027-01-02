@@ -204,6 +204,35 @@ fn a_letter_opens_a_maps_list(cx: &mut TestAppContext) {
         }
     }
 }
+/// "Type to Search Mods" off: a key goes back to the game, but "+ Add" and a name being typed keep theirs.
+#[gpui::test]
+fn with_the_switch_off_a_key_leaves(cx: &mut TestAppContext) {
+    use super::tooltip::{draw, styled};
+    use crate::Typed;
+    use woke_choices::Pick;
+    for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife"), (Game::Poe1, "map-rare-t16"), (Game::Poe2, "TabletRareRemnant")] {
+        for tooltip in [true, false] {
+            let mut o = styled(game, name, cx);
+            if !tooltip { o.panel.update(o.cx, |p, cx| p.wear_tooltip(false, cx)); draw(&mut o) }
+            let key = |o: &mut Open, c: &str, number: bool| { let did = o.panel.update_in(o.cx, |p, w, cx| p.key_typed(c, number, w, cx)); draw(o); did };
+            assert_eq!([key(&mut o, "1", false), key(&mut o, "w", true)], [Typed::Nothing; 2], "{name} {tooltip}: on, as it starts");
+            o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::TypeAdds(false)], cx));
+            for c in ["w", "W", "1", " "] { assert_eq!(key(&mut o, c, false), Typed::Leaves, "{name} {tooltip}: {c:?}") }
+            for c in ["", "\n", "\u{1b}"] { assert_eq!(key(&mut o, c, false), Typed::Nothing, "{name} {tooltip}: {c:?}") }
+            // A number box drops a letter, and takes its digits.
+            assert_eq!([key(&mut o, "w", true), key(&mut o, "1", true)], [Typed::Leaves, Typed::Nothing], "{name} {tooltip}");
+            // The list, opened by its button and no longer with the keyboard.
+            if tooltip {
+                o.panel.update_in(o.cx, |p, w, cx| { p.open_adding(0, w, cx); w.blur(cx) });
+                draw(&mut o);
+                assert_eq!(key(&mut o, "r", false), Typed::Added, "{name}");
+            }
+            o.panel.update(o.cx, |p, cx| p.set_picks(vec![Pick::TypeAdds(true)], cx));
+            o.panel.update_in(o.cx, |p, w, cx| { p.shut_pop(w, cx); });
+            assert_eq!(key(&mut o, "r", false), Typed::Added, "{name} {tooltip}");
+        }
+    }
+}
 /// The classic look's box folds away and scrolls off: a letter brings it back into sight.
 #[gpui::test]
 fn a_letter_shows_the_box_it_goes_to(cx: &mut TestAppContext) {

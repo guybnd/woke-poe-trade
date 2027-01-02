@@ -19,7 +19,7 @@ impl Panel {
         self.item.rarity == Some(ItemRarity::Rare) && !self.item.is_unidentified && self.presets.active == "filters.preset_pseudo" && self.map_counted().is_none() && self.tablet_counted().is_none()
     }
     /// This search as a new check of this item has it.
-    fn fresh(&self, start: Start) -> Option<woke_price::FilterPreset> {
+    pub(crate) fn fresh(&self, start: Start) -> Option<woke_price::FilterPreset> {
         let options = woke_price::Options { start, ..self.kit.choices.count_in(self.kit.player().options(&self.title, None)) };
         let mut made = create_presets(&self.data, &self.kit.tables, &self.item, &options).ok()?;
         let at = made.presets.iter().position(|p| p.id == self.presets.active)?;
@@ -78,7 +78,7 @@ impl Panel {
     /// Settings of the window: kept for the next checks, and this one goes by them at once.
     pub(crate) fn set_picks(&mut self, picks: Vec<Pick>, cx: &mut Context<Self>) {
         // What the search doesn't have is no step to undo, and the listings stay good.
-        if picks.iter().all(|p| matches!(p, Pick::TiersAlways(_) | Pick::Ranges(_) | Pick::Tight(_) | Pick::Outline(_) | Pick::RollPercent(_) | Pick::RunesAdded(_) | Pick::RaresAtOnce(_) | Pick::TravelShuts(_))) {
+        if picks.iter().all(|p| matches!(p, Pick::TiersAlways(_) | Pick::BondedAlways(_) | Pick::Ranges(_) | Pick::Tight(_) | Pick::Outline(_) | Pick::RollPercent(_) | Pick::RunesAdded(_) | Pick::RaresAtOnce(_) | Pick::TravelShuts(_) | Pick::TypeAdds(_))) {
             let mut player = self.kit.player();
             for p in &picks { player.pick(p) }
             self.kit.set_player(player);

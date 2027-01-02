@@ -1,5 +1,5 @@
-//! The currency chip beside Bulk, and Pricier's floor: which of the loaded
-//! listings show, by what they ask. Neither searches by itself.
+//! The currency chip beside Bulk, which searches for listings in one currency,
+//! and Pricier's floor.
 
 use crate::trade::listing::Listing;
 use crate::js;
@@ -24,7 +24,7 @@ impl View {
     }
     pub fn label(self) -> &'static str {
         match self {
-            View::All => "All",
+            View::All => "Any",
             View::Chaos => "Chaos",
             View::Divine => "Divine",
             View::Exalted => "Exalted",
@@ -39,21 +39,22 @@ impl View {
             View::Exalted => "exalts",
         }
     }
-    pub fn holds(self, currency: &str) -> bool {
-        self.tag().is_none_or(|t| t == currency)
+    /// What a search in `searched` is for. All: more than one currency.
+    pub fn of(searched: Option<&str>) -> View {
+        [View::Chaos, View::Divine, View::Exalted].into_iter().find(|v| v.tag() == searched).unwrap_or(View::All)
     }
 }
 
-/// The chip's steps for a search in `searched` currency.
-pub fn steps(poe2: bool, searched: Option<&str>) -> &'static [View] {
-    match (poe2, searched) {
+/// The chip's steps, where Any is a search in `mixed`.
+pub fn steps(poe2: bool, mixed: Option<&str>) -> &'static [View] {
+    match (poe2, mixed) {
         (false, _) => &[View::All, View::Chaos, View::Divine],
         (true, Some("exalted_divine")) => &[View::All, View::Exalted, View::Divine],
         (true, _) => &[View::All, View::Exalted, View::Divine, View::Chaos],
     }
 }
 
-/// Enough listings in the picked currency to stop loading pages.
+/// Enough sellers to stop loading pages.
 pub const ENOUGH: usize = 10;
 
 /// Whether the search's price filter lets more than one currency through.
@@ -61,25 +62,21 @@ pub fn has_choice(searched: Option<&str>, poe2: bool) -> bool {
     matches!(searched, None | Some("chaos_divine")) || (poe2 && searched == Some("exalted_divine"))
 }
 
-pub fn next(now: View, poe2: bool, searched: Option<&str>) -> View {
-    let steps = steps(poe2, searched);
+pub fn next(now: View, poe2: bool, mixed: Option<&str>) -> View {
+    let steps = steps(poe2, mixed);
     let at = steps.iter().position(|s| *s == now).map_or(0, |i| i + 1);
     steps[at % steps.len()]
 }
 
-pub fn title(view: View, searched: Option<&str>, poe2: bool) -> String {
-    let steps = steps(poe2, searched);
-    let now = if view != View::All {
-        format!("Showing only listings priced in {}.", if steps.contains(&view) { view } else { View::All }.what())
-    } else if searched.is_none() || (poe2 && searched == Some("chaos_divine")) {
-        "Showing listings in every currency.".into()
-    } else if searched == Some("exalted_divine") {
-        "Showing listings in exalts and divines.".into()
-    } else {
-        "Showing listings in chaos and divines.".into()
+pub fn title(view: View, mixed: Option<&str>, poe2: bool) -> String {
+    let now = match (view, mixed) {
+        (View::All, Some("exalted_divine")) => "Exalted or Divine Orbs",
+        // In PoE 2 that means any currency.
+        (View::All, Some("chaos_divine")) if !poe2 => "Chaos or Divine Orbs",
+        _ => view.label(),
     };
-    let labels: Vec<_> = steps.iter().map(|s| s.label()).collect();
-    format!("{now} Filters the listings already loaded, without a new search.\n[[Click]] {}", labels.join(", "))
+    let labels: Vec<_> = steps(poe2, mixed).iter().map(|s| s.label()).collect();
+    format!("Currency: {now}\n[[Click]] {}", labels.join(", "))
 }
 
 /// How far the opening fetch goes looking for chaos listings behind divine ones.

@@ -17,3 +17,17 @@ fn changed_rules() {
         (c.id, got, c.text)
     }));
 }
+
+/// The game's own text colour says a waystone's rarity, at every Strictness and from every tier.
+#[test]
+fn waystones_keep_their_rarity_colour() {
+    let t = tables(Game::Poe2);
+    for (level, from) in [("0-SOFT", 1.0), ("3-STRICT", 1.0), ("6-UBER-PLUS-STRICT", 11.0)] {
+        let d = doc::parse(&own_base::text(&t.ctx(TuningId::Std), Some(level), None, from));
+        let all: Vec<_> = d.blocks().filter(|b| b.tier.starts_with("maps")).collect();
+        assert!(all.len() > 8);
+        for b in all {
+            assert!(b.actions.iter().all(|a| a.key != "SetTextColor"), "{level}: {}", b.tier);
+        }
+    }
+}
