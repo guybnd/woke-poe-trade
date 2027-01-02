@@ -2,6 +2,7 @@
 //! One program, so it links once; by topic: `cargo test -p woke-net --test all ask`.
 mod ask;
 mod client;
+mod desecrated;
 mod goldens;
 mod lines;
 mod refresh;

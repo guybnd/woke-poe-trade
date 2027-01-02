@@ -108,7 +108,7 @@ fn tagged(line: &str) -> (Vec<&str>, String) {
 }
 
 /// What a mod can be, as PoB marks it or the site's read says it.
-const KINDS: [&str; 7] = ["cultivated", "crafted", "fractured", "rune", "enchant", "vestigial", ""];
+const KINDS: [&str; 8] = ["cultivated", "desecrated", "crafted", "fractured", "rune", "enchant", "vestigial", ""];
 impl Item {
     /// Back from its JSON: worn gear as the reader of your character says it.
     pub fn of(v: &serde_json::Value) -> Item {
@@ -224,6 +224,7 @@ pub fn read(text: &str, ranges: &[(f64, f64)]) -> Item {
             match tag {
                 "crafted" => kind = "crafted",
                 "fractured" => kind = "fractured",
+                "desecrated" if kind.is_empty() => kind = "desecrated",
                 "rune" => added = "rune",
                 "enchant" if added.is_empty() => added = "enchant",
                 _ => {}

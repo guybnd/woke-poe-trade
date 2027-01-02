@@ -1,0 +1,1 @@
+- PoE 2: desecrated mods are green in the tooltips of listings, sales and builds. Unrevealed ones read Desecrated Prefix or Desecrated Suffix.
